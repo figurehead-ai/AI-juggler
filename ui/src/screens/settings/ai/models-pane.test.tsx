@@ -45,7 +45,7 @@ describe("AJ-E3812 Settings › AI › Models", () => {
     expect(rec.textContent).toContain("no download, no disk");
     expect(within(rec).getByTestId("models-recommended-action").textContent).toBe("Use it");
     // AJ-E3826: only the Beta jobs this version has (the turn review isn't built yet).
-    expect(rec.textContent).toContain("Turns on Turn reviews, Bot’s AI and Digest as Beta, on this model.");
+    expect(rec.textContent).toContain("Turns on Bot’s AI as Beta, on this model.");
     expect(screen.getAllByTestId("model-card").map((card) => card.dataset.model)).toEqual(["qwen3-1-7b-q8", "granite-4-1-3b-q4km", "nemotron-3-nano-4b-q4km", "gemma-4-e2b-q4-0"]);
     expect(screen.getByTestId("models-total").textContent).toBe("0 GB");
     expect(document.getElementById("settings-ai-installed")?.textContent).toContain("Nothing downloaded yet");
@@ -58,7 +58,8 @@ describe("AJ-E3812 Settings › AI › Models", () => {
     const pane = await show(STATES.models!);
     expect(pane.textContent).not.toContain("Beta reviews");
     const { PAGE } = await import("./models-words");
-    expect(PAGE.lead).toMatch(/^The AI that writes Bot's answers\./);
+    // D-157: the jobs on by default are named too.
+    expect(PAGE.lead).toMatch(/^The AI that writes Bot's answers, the feed's summaries, turn reviews and the digest\./);
   });
 
   it("fix 2: each card's memory is the list's own minimum (8 GB, Gemma 16 GB), never a flat figure", async () => {
@@ -80,10 +81,10 @@ describe("AJ-E3812 Settings › AI › Models", () => {
     expect(window.__AIJ_OPENED__).toContainEqual({ kind: "guide", id: "ai-models#how-we-test-models" });
   });
 
-  it("Use it turns on the Beta jobs the model passed", async () => {
+  it("Use it turns on the Beta jobs the model passed: Bot's AI alone (D-157: the others are on by default)", async () => {
     await show(STATES.models!);
     fireEvent.click(screen.getByTestId("models-recommended-action"));
-    await waitFor(() => expect(window.__AIJ_AI_JOBS__?.filter((job) => job.beta_on).map((job) => job.job)).toEqual(["review", "chat", "digest"]));
+    await waitFor(() => expect(window.__AIJ_AI_JOBS__?.filter((job) => job.beta_on).map((job) => job.job)).toEqual(["chat"]));
   });
 
   it("a download recommended where Apple's AI can't run: Download names it, its size and what it needs", async () => {
@@ -208,7 +209,9 @@ describe("AJ-E3812 Settings › AI › Models", () => {
     const menu = await screen.findByRole("menu");
     const items = within(menu).getAllByRole("menuitemradio");
     expect(items[0]!.textContent).toMatch(/^Automatic/);
-    expect(items.slice(1).map((line) => (line.textContent ?? "").split("Beta")[0])).toEqual(["Apple's on-device model"]);
+    // D-157: a job on by default calls a passed model "Tested", never Beta.
+    expect(items.slice(1).map((line) => (line.textContent ?? "").split("Tested")[0])).toEqual(["Apple's on-device model"]);
+    expect(within(menu).queryByText(/Beta/)).toBeNull();
     for (const item of items) expect(item.querySelector("svg"), `${item.textContent}: its icon`).not.toBeNull();
     // The chosen one's icon is in the field.
     expect(screen.getByTestId("models-pick-digest").querySelector("svg:not(:last-child)")).not.toBeNull();

@@ -51,6 +51,11 @@ export const VERDICT_WORDS: Record<ModelVerdict, string> = {
   not_tested: "Not tested",
 };
 
+/** D-157: a job on by default (all but Bot's AI) is never called Beta;
+ * a model that passed it as `beta` is "Tested", its note saying how
+ * often it was wrong. */
+export const VERDICT_WORDS_ON_BY_DEFAULT: Record<ModelVerdict, string> = { ...VERDICT_WORDS, beta: "Tested" };
+
 export const SPEED_WORDS: Record<ModelSpeed, string> = { quick: "Quick", moderate: "Moderate", slow: "Slow" };
 
 /** A list of names in a sentence: "A", "A and B", "A, B and C". */
@@ -62,8 +67,8 @@ export function listWords(names: readonly string[]): string {
 export const PAGE = {
   crumb: "AI",
   title: "Models",
-  // AJ-E1548 #7: only what ships.
-  lead: `The AI that writes Bot's answers. It runs on ${THIS_MACHINE_IN_TEXT}; nothing you write is sent anywhere.`,
+  // AJ-E1548 #7: only what ships; D-157: the jobs on by default too.
+  lead: `The AI that writes Bot's answers, the feed's summaries, turn reviews and the digest. It runs on ${THIS_MACHINE_IN_TEXT}; nothing you write is sent anywhere.`,
   howWeTest: "How we test models",
   thisMac: THIS_MACHINE,
   free: (bytes: number) => `${gb(bytes)} free`,
@@ -84,7 +89,12 @@ export const RECOMMENDED = {
   notYet: (count: number) => `${count} not yet`,
   adopt: "Use it",
   adoptLine: (jobs: string) => `Turns on ${jobs} as Beta, on this model. Off again any time below.`,
-  downloadLine: (jobs: string) => `Stays on ${THIS_MACHINE_IN_TEXT}. Then ${jobs} ${jobs.includes(" and ") ? "start" : "starts"} as Beta; off again any time below.`,
+  /** D-157: what the download starts, the jobs on by default (`runs`)
+   * and the Beta it turns on (`betas`), each named. */
+  downloadLine: (runs: string, betas: string) => {
+    const then = [runs && `${runs} ${runs.includes(" and ") ? "run" : "runs"} on it`, betas && `${betas} ${betas.includes(" and ") ? "start" : "starts"} as Beta`].filter(Boolean);
+    return then.length ? `Stays on ${THIS_MACHINE_IN_TEXT}. Then ${then.join(", and ")}; each off again any time below.` : `Stays on ${THIS_MACHINE_IN_TEXT}.`;
+  },
   inUse: "In use",
   inUseLine: "Automatic sends every job it passes here.",
   tipAppleLead: `${THIS_MACHINE} can also run`,
@@ -255,6 +265,8 @@ const NOT_BUILT = "Not built yet";
 export const JOBS = {
   title: "Each job uses",
   help: "Automatic follows the recommendation. Pick a model only if you want a different one.",
+  /** D-157: the four on by default, said once under the rows. */
+  legend: `All but Bot’s AI run by default wherever a model can. What they write is tagged AI, with This is wrong beside it to mark a line that's wrong; your marks stay on ${THIS_MACHINE_IN_TEXT}. Switch any job off here.`,
   beta: "Beta",
   automatic: "Automatic",
   automaticHint: (model: string | null) => (model ? `Uses the recommended model: ${model}` : "Uses the recommended model"),
@@ -268,6 +280,10 @@ export const JOBS = {
   onWith: (model: string) => `Beta with ${model}`,
   onPicked: (model: string) => `Beta, your pick: ${model}`,
   onShips: (model: string) => `with ${model}`,
+  /** D-157: a job on by default, on the user's own pick. */
+  onPickedPlain: (model: string) => `your pick: ${model}`,
+  /** D-157: a job on by default that the user switched off. */
+  switchedOff: "You switched it off",
   gettingReady: (model: string) => `getting ${model} ready`,
   needsModel: "Needs a model: download one above",
   /** A job switched off by AI Juggler's own update (the remote file). */
@@ -286,16 +302,18 @@ export const JOBS = {
   } as Partial<Record<AiJobWhy, string>>,
   pickHint: (verdict: string, note: string | null) => (note ? `${verdict} · ${note}` : verdict),
   pickGone: "no longer listed",
-  switchLabel: (job: string) => `${job} Beta`,
-  /** AJ-E3820 R5: a job that covers only some tools (the turn review:
-   * turns whose end AI Juggler sees). */
-  covers: (tools: string) => `For ${tools} in the terminal, whose turn ends AI Juggler sees`,
-  /** AJ-E3830 (0.5.2): Watches uses Bot's AI; its Beta is Bot's card. */
+  switchLabel: (job: string, beta: boolean) => (beta ? `${job} Beta` : job),
+  /** AJ-E3820 R5: a job that covers only some tools (the turn review and
+   * the feed's summaries: turns whose end AI Juggler sees); AJ-E3705 Part
+   * A: in their apps as well as in the terminal. */
+  covers: (tools: string) => `For ${tools}, in the terminal or their app, when AI Juggler sees the turn end`,
+  /** AJ-E3830 (0.5.2): Watches uses Bot's AI; its switch is Bot's card,
+   * on by default (D-157). */
   watchesNeedBot: "Uses Bot’s AI: turn it on above",
-  /** 0.5.2 G72: the Beta's state, said (it read the same on and off). */
-  watchesBetaOn: "Beta with Bot’s own card",
-  watchesCard: "Beta off: Bot opens the Watches form for you to check. Turn it on and, when Bot understands every part of a request, it asks you to confirm in its own card instead",
-  watchesCardOn: "Beta on: when Bot understands every part of a request, it asks you to confirm in its own card instead of the form",
+  /** 0.5.2 G72: the switch's state, said (it read the same on and off). */
+  watchesCardLine: "with Bot’s own card",
+  watchesCard: "Off: Bot opens the Watches form for you to check. Switch it on and, when Bot understands every part of a request, it asks you to confirm in its own card instead",
+  watchesCardOn: "On by default: when Bot understands every part of a request, it asks you to confirm in its own card instead of the form. Nothing is saved until you click",
 };
 
 /** AJ-E3826 — Bot's AI: which model writes Bot's answers, whether it

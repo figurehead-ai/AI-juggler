@@ -14,8 +14,8 @@ import type { ModelSpeed } from "../../../types/generated/ModelSpeed";
 import type { ModelVerdict } from "../../../types/generated/ModelVerdict";
 import { IconInfo } from "../../../components/icons-actions";
 import { IconChip, JobIcon } from "./model-icons";
-import { initials, verdictOf } from "./models-view";
-import { FACTS, HONESTY, JOB_NAMES, PAGE, SPEED_WORDS, VERDICT_WORDS, gb } from "./models-words";
+import { initials, verdictOf, verdictWord } from "./models-view";
+import { FACTS, HONESTY, JOB_NAMES, PAGE, SPEED_WORDS, gb } from "./models-words";
 
 /** The guide page "How we test models" opens. */
 const HOW_WE_TEST = "ai-models#how-we-test-models";
@@ -44,8 +44,10 @@ const VERDICT_TONES: Record<ModelVerdict, string> = {
   not_tested: "font-medium text-muted",
 };
 
-export function Verdict({ verdict }: { verdict: ModelVerdict }): JSX.Element {
-  return <span className={VERDICT_TONES[verdict]}>{VERDICT_WORDS[verdict]}</span>;
+/** A verdict's word for `job` (D-157: a job on by default is never
+ * "Beta"). */
+export function Verdict({ job, verdict }: { job: ModelJob; verdict: ModelVerdict }): JSX.Element {
+  return <span className={VERDICT_TONES[verdict]}>{verdictWord(job, verdict)}</span>;
 }
 
 const SPEED_BARS: Record<ModelSpeed, number> = { quick: 3, moderate: 2, slow: 1 };
@@ -113,7 +115,7 @@ function JobVerdictRow({ job, verdict, note, quiet = false }: { job: ModelJob; v
       </span>
       <span className={`text-meta font-medium ${quiet ? "text-ink-2" : "text-ink"}`}>{JOB_NAMES[job]}</span>
       <span className="text-label">
-        <Verdict verdict={verdict} />
+        <Verdict job={job} verdict={verdict} />
       </span>
       {note && <span className="col-span-2 col-start-2 text-label leading-snug text-muted">{note}</span>}
     </li>
