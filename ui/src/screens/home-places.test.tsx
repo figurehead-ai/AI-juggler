@@ -4,7 +4,7 @@
  * most six, then "+n"); Needs you holding every kind, each with its own
  * primary; Runway by account with its profiles, or the way to measure it.
  */
-import { cleanup, fireEvent, render, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { HomeScreen } from "./Home";
 import { ActionHostProvider } from "../components/ItemMenu";
@@ -350,6 +350,30 @@ describe("Home, desktop first", () => {
     fireEvent.click(within(filters).getByTestId("feed-state-failed"));
     expect(view.getByRole("region", { name: /Needs you now/ })).toBe(zone);
     expect(needs()).toBe(before);
+  });
+
+  it("a resolved need leaves the zone, and the feed keeps its quiet history line (AJ-E3702 R2)", async () => {
+    const asking = own("ask", { status: "waiting_user", needs_attention: "waiting_user", title: "Cart endpoints" });
+    Reflect.set(window, "__AIJ_FEED__", [feedItem({ id: "n:answered", at_ms: NOW - 30_000, kind: "answered", category: "sessions", level: 0, coalesce: "s:ask", subject: "Cart endpoints", facts: { need: "asks" }, target: { session_id: "ask" } })]);
+    const view = home([asking], []);
+    const zone = await view.findByRole("region", { name: /Needs you now/ });
+    expect(within(zone).getByTestId("home-needs").textContent).not.toBe("");
+    // Answered: the backend's Needs you no longer holds it.
+    const { refreshPaged } = await import("../lib/paged");
+    needsFor({ sessions: [own("ask")], conversations: [], accounts: ACCOUNTS, thisMac: null });
+    view.rerender(
+      <ConversationsProvider>
+        <HomeScreen sessions={[own("ask")]} accounts={ACCOUNTS} projects={[]} now={NOW} onOpenSession={vi.fn()} onNewSession={vi.fn()} onAddAccounts={vi.fn()} />
+      </ConversationsProvider>,
+    );
+    await act(async () => refreshPaged("notices:needs"));
+    await waitFor(() => expect(view.queryByRole("region", { name: /Needs you now/ })).toBeNull());
+    // The history line stays, calm (level 0), in the stream.
+    const card = (await view.findAllByTestId("feed-card")).find((one) => one.getAttribute("data-kind") === "answered");
+    expect(card?.getAttribute("data-level")).toBe("0");
+    // Its session named as Home names it (the rail's one rule), the story what came of it.
+    expect(within(card!).getByTestId("feed-sentence").textContent).toMatch(/^You answered .+ — it's moving again\.$/);
+    expect(card!.querySelector(".level-mark")).toBeNull();
   });
 
   it("a need keeps the zone in its place, over the feed", async () => {
