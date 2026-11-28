@@ -6,6 +6,7 @@
  * demand. Its folder is said on its App's page, and its renewal on its
  * Account's card, not here (the 0.4 review).
  */
+import { sessionsCount } from "../../lib/session-count-words";
 import { AppIcon } from "../../components/AppIcon";
 import type { AppRef } from "../../lib/app-of";
 import { useState, type JSX } from "react";
@@ -131,7 +132,7 @@ export function ProfileRow(props: ProfileRowProps): JSX.Element {
         <div className="ml-auto flex shrink-0 items-center gap-2">
           {loggedIn ? (
             <span className="text-meta text-muted" data-testid="account-activity">
-              {props.openNow > 0 ? `${props.openNow} open now` : "Nothing open"}
+              {props.openNow > 0 ? `${sessionsCount(props.openNow)} now` : "No sessions"}
             </span>
           ) : service ? (
             <span className="text-label text-warning" data-testid="profile-key-missing">

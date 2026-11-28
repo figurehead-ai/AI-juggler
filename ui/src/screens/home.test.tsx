@@ -157,7 +157,7 @@ describe("D-25 Home — the screen", () => {
     // AJ-E2105: one sentence; the other counts are links under it.
     expect(getByTestId("home-heading").textContent).toBe("2 need you: 2 sessions");
     // D-47: the one asking is open too (the failed one has ended).
-    expect(getByTestId("home-counts").textContent).toContain("2 open");
+    expect(getByTestId("home-counts").textContent).toContain("2 sessions");
     // Its page here (the maintainer's review of 0.1.4: a click never leaves).
     fireEvent.click(within(home).getByRole("button", { name: /^Open its page/ }));
     expect(onOpenSession).toHaveBeenCalledWith("w");

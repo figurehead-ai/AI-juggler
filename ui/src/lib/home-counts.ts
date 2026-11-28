@@ -28,7 +28,7 @@ const sessionsWords = (count: number, what: string) => `${count} ${what} ${count
 
 export function homeCounts(facts: { open: number; finishedToday: number; toReview: number; inactive: number; hidden: readonly { app: string; count: number }[] }): HomeCount[] {
   return [
-    { key: "open", words: `${facts.open} open`, run: () => document.querySelector<HTMLElement>("[data-testid='rail'] [data-rail-item]")?.focus() },
+    { key: "open", words: `${facts.open} ${facts.open === 1 ? "session" : "sessions"}`, run: () => document.querySelector<HTMLElement>("[data-testid='rail'] [data-rail-item]")?.focus() },
     // The backend's count of today's finished sessions (the digest the
     // feed's Finished items come from): it shows the Finished chip.
     { key: "finished", words: `${facts.finishedToday} finished today`, run: () => showInFeed("finished") },

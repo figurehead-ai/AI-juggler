@@ -99,7 +99,7 @@ export function AppOverview({
           until then Open now takes the whole width (47, 78). */}
       <div className={"grid grid-cols-1 gap-grid" + (recent.length > 0 ? " @min-[900px]:grid-cols-2" : "")}>
         <Section title="Open now" icon={<IconPlay />} testId="app-open">
-          <RowList rows={rows(open)} empty={app.kind === "desktop" ? `Nothing open in ${app.name} now.` : `Nothing running on ${app.name} now.`} />
+          <RowList rows={rows(open)} empty={app.kind === "desktop" ? `No sessions in ${app.name} now.` : `Nothing running on ${app.name} now.`} />
         </Section>
         {recent.length > 0 && (
           <Section

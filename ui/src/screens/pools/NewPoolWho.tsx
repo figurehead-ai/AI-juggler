@@ -140,7 +140,7 @@ export function NewPoolWho({
           </span>
           <span className="text-label text-faint">{open.length}</span>
         </h4>
-        <CandidateList rows={open} kind="session" search="Search sessions open now" none={`Nothing open in ${where} now.`} labelled={false} by={by} testId="new-pool-sessions-open" {...list} />
+        <CandidateList rows={open} kind="session" search="Search sessions open now" none={`No sessions in ${where} now.`} labelled={false} by={by} testId="new-pool-sessions-open" {...list} />
         {other.length > 0 && (
           <Disclosure
             summary={

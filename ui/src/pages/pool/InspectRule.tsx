@@ -94,7 +94,7 @@ export function InspectRule({
         )}
         {!watched && (
           <span className="text-meta text-ink-2">
-            {`${rule?.sessions ? `${rule.sessions} open here now` : "None open here now"}; its new sessions in this pool's projects join by themselves, and its ended ones are in the List view.`}
+            {`${rule?.sessions ? `${rule.sessions} ${rule.sessions === 1 ? "session" : "sessions"} here now` : "No sessions here now"}; its new sessions in this pool's projects join by themselves, and its ended ones are in the List view.`}
           </span>
         )}
       </div>

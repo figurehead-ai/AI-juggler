@@ -35,7 +35,7 @@ describe("Account members to add", () => {
   it("counts what's open in every App signed in to it", () => {
     const session = (id: string, account_id: string, status = "running") => ({ id, account_id, status, machine_id: "this-mac" });
     const [work] = rows([session("s1", "claude-work"), session("s2", "claude-work-2"), session("s3", "claude-other"), session("s4", "claude-work", "finished")]);
-    expect(work!.detail).toBe("2 open now");
+    expect(work!.detail).toBe("2 sessions now");
   });
 });
 

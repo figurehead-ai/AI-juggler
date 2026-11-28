@@ -18,6 +18,7 @@
  * screen readers and the tests). The sessions open now are Who's in's
  * own section under them (NewPoolWho), each saying who brings it in.
  */
+import { sessionsCount } from "../../lib/session-count-words";
 import { useId, useState, type JSX } from "react";
 
 import { CheckCard } from "../../components/controls";
@@ -37,10 +38,10 @@ import { logoOf, MemberLogo } from "../../components/MemberLogo";
 /** App cards shown at first; Show all adds the rest (instant and paged). */
 export const APP_CARDS = 6;
 
-/** What's open of an App in the pool's projects now: "1 open in web". */
+/** An App's sessions in the pool's projects now: "1 session in web" (H12). */
 export function openInWords(count: number, where: string): string {
   const place = where === "every project" ? "any project" : where;
-  return count > 0 ? `${count} open in ${place}` : `Nothing open in ${place}`;
+  return count > 0 ? `${sessionsCount(count)} in ${place}` : `No sessions in ${place}`;
 }
 
 /** The sessions open now that a chosen App (or everyone) brings in,

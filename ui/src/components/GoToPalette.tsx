@@ -345,7 +345,7 @@ export function GoToPalette({
             {onlySearch && <NoMatches typed={typed.trim()} />}
             {rows.length === 0 && (
               <li role="presentation" className="px-2.5 py-3 text-meta text-muted">
-                Nothing open yet — start one with New session.
+                No sessions yet — start one with New session.
               </li>
             )}
             {groups.map((group) => (

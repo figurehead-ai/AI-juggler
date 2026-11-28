@@ -115,7 +115,7 @@ describe("AJ-E1554 R4 a group's footer", () => {
     expect(screen.getByTestId("rail-group-footer").textContent).toBe("+12 more·3 recent");
     const more = screen.getByTestId("rail-more-quiet");
     // It agrees with the list it opens: its page's Open now lists all 17.
-    expect(more.getAttribute("title")).toBe("Opens Work's page on Open now: all 17 open");
+    expect(more.getAttribute("title")).toBe("Opens Work's page on Open now: all 17 sessions");
     fireEvent.click(more);
     expect(onMore).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByTestId("place-recent"));

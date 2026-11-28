@@ -98,10 +98,11 @@ export function conversationWorking(conversation: ConversationInfo): boolean {
   return conversation.live && conversation.state === "working";
 }
 
-/** "2 working · 3 open", or nothing open. */
+/** "3 sessions · 2 working", or "No sessions" (H12: never "open"). */
 export function openWords(open: ProjectOpen | undefined): string {
-  if (!open || open.open === 0) return "Nothing open";
-  return open.working > 0 ? `${open.working} working · ${open.open} open` : `${open.open} open`;
+  if (!open || open.open === 0) return "No sessions";
+  const count = `${open.open} ${open.open === 1 ? "session" : "sessions"}`;
+  return open.working > 0 ? `${count} · ${open.working} working` : count;
 }
 
 /** P6 (the R3 persona walk: "Sessions" counted only the open ones, its
@@ -123,14 +124,14 @@ export function sessionsWords(total: number | null, open: ProjectOpen | undefine
   const all = Math.max(total, now);
   if (all === 0) return "None yet";
   if (now === 0) return String(all);
-  return now === all ? openWords(open) : `${all} · ${now} open`;
+  return now === all ? openWords(open) : `${all} · ${now} running`;
 }
 
-/** The same in full, for its tooltip: "14 sessions · 2 working · 3 open". */
+/** The same in full, for its tooltip: "14 sessions · 3 running · 2 working". */
 export function sessionsTitle(total: number | null, open: ProjectOpen | undefined): string | undefined {
   if (total === null) return undefined;
   const all = Math.max(total, open?.open ?? 0);
-  return `${all} ${all === 1 ? "session" : "sessions"} · ${openWords(open).toLowerCase()}`;
+  return `${all} ${all === 1 ? "session" : "sessions"} · ${(open?.open ?? 0) === 0 ? "none running" : `${open!.open} running${open!.working > 0 ? ` · ${open!.working} working` : ""}`}`;
 }
 
 /** The open work, counted: every open task, ready and in review. */

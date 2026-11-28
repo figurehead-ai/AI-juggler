@@ -92,7 +92,7 @@ function AppList({ apps, now, compact }: { apps: AccountApp[]; now: number; comp
               )}
             </span>
             <span className="shrink-0 text-meta text-ink-2">
-              {sessions === 0 ? (lastMs > 0 ? `seen ${agoWords(lastMs, now)}` : "not used yet") : open > 0 ? `${open} open · ${sessions} in all` : `${sessions === 1 ? "1 session" : `${sessions} sessions`} · ${agoWords(lastMs, now)}`}
+              {sessions === 0 ? (lastMs > 0 ? `seen ${agoWords(lastMs, now)}` : "not used yet") : open > 0 ? `${sessions} ${sessions === 1 ? "session" : "sessions"} · ${open} running` : `${sessions === 1 ? "1 session" : `${sessions} sessions`} · ${agoWords(lastMs, now)}`}
             </span>
             <span className="shrink-0 text-label text-muted" aria-hidden="true">
               ›

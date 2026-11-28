@@ -36,9 +36,9 @@ describe("AJ-E2327 the rail's empty state", () => {
   });
 
   it("shows when nothing is open, worded for its lens", () => {
-    expect(railEmptyWords("place", lines([known("work")]))?.title).toBe("No apps open yet");
-    expect(railEmptyWords("account", lines([], "account"))?.title).toBe("Nothing open on your accounts yet");
-    expect(railEmptyWords("pool", lines([]))?.title).toBe("Nothing open in your pools yet");
+    expect(railEmptyWords("place", lines([known("work")]))?.title).toBe("No sessions yet");
+    expect(railEmptyWords("account", lines([], "account"))?.title).toBe("No sessions on your accounts yet");
+    expect(railEmptyWords("pool", lines([]))?.title).toBe("No sessions in your pools yet");
   });
 
   it("points at Running, not added when an app there can be added", () => {

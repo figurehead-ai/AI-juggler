@@ -91,7 +91,7 @@ describe("a Pools card's team in small", () => {
     expect(team.members.map((one) => [one.role, one.count])).toEqual([["member", 2]]);
     render(<PoolMini lead={team.lead} members={team.members} />);
     expect(screen.getByTestId("pool-mini").textContent).not.toContain("No one in it yet");
-    expect(screen.getAllByTestId("pool-mini-card").map((card) => card.textContent)).toEqual(["PlannerLead", "Sessions2 open · Member"]);
+    expect(screen.getAllByTestId("pool-mini-card").map((card) => card.textContent)).toEqual(["PlannerLead", "Sessions2 sessions · Member"]);
   });
 
   it("a one-session pool draws a card with the session's name, not a lone logo in an empty box", () => {

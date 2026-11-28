@@ -162,7 +162,7 @@ function ListCount({ total, open }: { total: number; open: number }): JSX.Elemen
   return (
     <p className="text-meta text-ink-2" data-testid="page-sessions-count">
       {total === 1 ? "1 session" : `${total} sessions`}
-      {open > 0 && ` · ${open} open`}
+      {open > 0 && ` · ${open} running`}
     </p>
   );
 }

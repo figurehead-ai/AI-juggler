@@ -160,7 +160,7 @@ export function AlsoLine({ also, hidden, offRail = [], openApp }: { also: AlsoCo
       {offRail.map((part) => (
         <Fragment key={part.key}>
           <button type="button" data-testid="rail-also-off" className={link} title={`${part.name} isn't shown in the rail: open its Settings`} onClick={() => openApp?.(part.key)}>
-            {part.short} off the rail{part.open > 0 ? ` (${part.open} open)` : ""}
+            {part.short} off the rail{part.open > 0 ? ` (${part.open} ${part.open === 1 ? "session" : "sessions"})` : ""}
           </button>
           <span aria-hidden="true">·</span>
         </Fragment>

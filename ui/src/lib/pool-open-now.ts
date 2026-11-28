@@ -71,18 +71,18 @@ export function openNowByMember(draft: Pick<Draft, "every" | "projects" | "membe
  * here, now and later", then its open ones. */
 export function everyoneJoins(count: number, where?: string): string {
   const place = !where ? "these projects" : where === "every project" ? "any project" : where;
-  return `Every new session in ${place} joins here, now and later${count > 0 ? ` · ${count} open now` : ""}`;
+  return `Every new session in ${place} joins here, now and later${count > 0 ? ` · ${count} ${count === 1 ? "session" : "sessions"} now` : ""}`;
 }
 
 /** A broad member's open sessions now, as Review and its diagram card say
- * it: "1 open now · new ones in web join", "No session open yet · new ones
+ * it: "1 session now · new ones in web join", "No sessions yet · new ones
  * in web join" (round 2, #15: "none open now" read as broken). */
 export function openNowWords(count: number, where?: string, quiet = 0): string {
   const joins = !where ? "new ones join" : where === "every project" ? "new ones in any project join" : `new ones in ${where} join`;
   // AJ-E3013: a desktop App's sessions in the pool that haven't called
-  // lately are in it, drawn under its card: never "No session open yet".
-  const none = quiet > 0 ? `${quiet} in the pool, quiet lately` : "No session open yet";
-  return `${count > 0 ? `${count} open now` : none} · ${joins}`;
+  // lately are in it, drawn under its card: never "No sessions yet".
+  const none = quiet > 0 ? `${quiet} in the pool, quiet lately` : "No sessions yet";
+  return `${count > 0 ? `${count} ${count === 1 ? "session" : "sessions"} now` : none} · ${joins}`;
 }
 
 /** AJ-E3014 item 4: who joins now and who later, in a line, for New
@@ -92,7 +92,7 @@ export function openNowWords(count: number, where?: string, quiet = 0): string {
  * sessions · Later: every new session in web". */
 export function joinsLine(members: readonly { ref: string; label: string; later: boolean }[], openNow: ReadonlyMap<string, number>, where: string): string {
   const open = members.reduce((sum, member) => sum + (openNow.get(member.ref) ?? 0), 0);
-  const now = open === 0 ? "no session open" : open === 1 ? "1 open session" : `${open} open sessions`;
+  const now = open === 0 ? "no sessions" : open === 1 ? "1 session" : `${open} sessions`;
   const laters = members.filter((member) => member.ref !== "all" && member.later).map((member) => member.label);
   const later = members.some((member) => member.ref === "all")
     ? `every new session in ${where}`
@@ -115,5 +115,5 @@ export function joinsShort(members: readonly { ref: string; label: string; later
       : laters.length > 1
         ? `new ones of ${laters.length} apps join`
         : "no one joins by itself";
-  return `${open === 0 ? "None open now" : `${open} open now`} · ${later}`;
+  return `${open === 0 ? "No sessions now" : `${open} ${open === 1 ? "session" : "sessions"} now`} · ${later}`;
 }

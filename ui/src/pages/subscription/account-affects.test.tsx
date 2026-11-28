@@ -113,7 +113,7 @@ describe("A5 an out-of-room Account's page: what it affects", () => {
   it("with nothing open, says so plainly, with when it resets", async () => {
     page({ sessions: [], conversations: [], host: { continueSession: vi.fn() } });
     const none = await screen.findByTestId("account-affects-none");
-    expect(none.textContent).toMatch(/^Nothing open on this account now · resets at .+\.$/);
+    expect(none.textContent).toMatch(/^No sessions on this account now · resets at .+\.$/);
     expect(screen.queryByTestId("account-affects-switch")).toBeNull();
   });
 

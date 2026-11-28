@@ -336,7 +336,7 @@ export function broadCandidates(input: {
     label,
     // What's open now; that new ones join is the reach's own word (the
     // wizard's chip, the palette's line), said once (the P6 walk).
-    detail: count > 0 ? `${count} open now` : "none open now",
+    detail: count > 0 ? `${count} ${count === 1 ? "session" : "sessions"} now` : "no sessions now",
     group: count > 0 ? "open" : "all",
     reach: "later",
     blocked,

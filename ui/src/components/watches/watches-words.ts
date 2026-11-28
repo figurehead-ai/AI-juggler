@@ -70,7 +70,7 @@ export const KIND = {
   targets: (n: number) => `${n} targets`,
   everySessionInIt: "every session in it",
   members: (n: number) => `${n} ${n === 1 ? "member" : "members"}`,
-  openSessions: (n: number) => `${n} ${n === 1 ? "session" : "sessions"} open`,
+  openSessions: (n: number) => `${n} ${n === 1 ? "session" : "sessions"} running`,
   appsSignIn: (n: number) => `${n} ${n === 1 ? "app signs" : "apps sign"} in with it`,
   roomAndLimits: "its room and limits",
 } as const;

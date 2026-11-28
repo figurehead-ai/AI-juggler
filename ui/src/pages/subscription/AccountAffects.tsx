@@ -70,7 +70,7 @@ export function AccountAffects({
     >
       {shown.length === 0 ? (
         <p className="text-meta text-ink-2" data-testid="account-affects-none">
-          Nothing open on this account now{reset ? ` · ${reset}` : ""}.
+          No sessions on this account now{reset ? ` · ${reset}` : ""}.
         </p>
       ) : (
         <ul className="-mx-2 flex flex-col">

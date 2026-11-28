@@ -37,27 +37,27 @@ describe("an App member's sessions now (the rc27 P1 walk)", () => {
   });
 
   it("says it as the canvas's card says it", () => {
-    expect(openNowWords(1)).toBe("1 open now · new ones join");
+    expect(openNowWords(1)).toBe("1 session now · new ones join");
     // AJ-E3011 round 2 (#15): "none open now" read as broken.
-    expect(openNowWords(0, "web")).toBe("No session open yet · new ones in web join");
-    expect(openNowWords(2, "web")).toBe("2 open now · new ones in web join");
-    expect(openNowWords(1, "every project")).toBe("1 open now · new ones in any project join");
+    expect(openNowWords(0, "web")).toBe("No sessions yet · new ones in web join");
+    expect(openNowWords(2, "web")).toBe("2 sessions now · new ones in web join");
+    expect(openNowWords(1, "every project")).toBe("1 session now · new ones in any project join");
     // AJ-E3013: desktop sessions in the pool, none calling lately.
     expect(openNowWords(0, "web", 2)).toBe("2 in the pool, quiet lately · new ones in web join");
-    expect(openNowWords(1, "web", 1)).toBe("1 open now · new ones in web join");
+    expect(openNowWords(1, "web", 1)).toBe("1 session now · new ones in web join");
   });
 
   it("AJ-E3014 item 4: who joins now and who later, in a line", () => {
     const one = (ref: string, label: string, later: boolean) => ({ ref, label, later });
-    expect(joinsLine([one("all", "Everyone", true), one("session:a", "p1-writer", false)], new Map([["session:a", 1], ["all", 2]]), "web")).toBe("Now: 3 open sessions · Later: every new session in web");
-    expect(joinsLine([one("app:cli:work", "Claude Code · Work", true)], new Map(), "web")).toBe("Now: no session open · Later: new sessions of Claude Code · Work in web");
-    expect(joinsLine([one("session:a", "p1-writer", false)], new Map([["session:a", 1]]), "web")).toBe("Now: 1 open session · Later: no one by itself: add sessions on its diagram");
+    expect(joinsLine([one("all", "Everyone", true), one("session:a", "p1-writer", false)], new Map([["session:a", 1], ["all", 2]]), "web")).toBe("Now: 3 sessions · Later: every new session in web");
+    expect(joinsLine([one("app:cli:work", "Claude Code · Work", true)], new Map(), "web")).toBe("Now: no sessions · Later: new sessions of Claude Code · Work in web");
+    expect(joinsLine([one("session:a", "p1-writer", false)], new Map([["session:a", 1]]), "web")).toBe("Now: 1 session · Later: no one by itself: add sessions on its diagram");
   });
 
   it("and in one short line for the side panel", () => {
     const one = (ref: string, label: string, later: boolean) => ({ ref, label, later });
-    expect(joinsShort([one("all", "Everyone", true)], new Map([["all", 1]]))).toBe("1 open now · new ones join");
-    expect(joinsShort([one("app:cli:work", "Claude Code · Work", true)], new Map())).toBe("None open now · new ones of Claude Code · Work join");
-    expect(joinsShort([one("session:a", "p1-writer", false)], new Map([["session:a", 1]]))).toBe("1 open now · no one joins by itself");
+    expect(joinsShort([one("all", "Everyone", true)], new Map([["all", 1]]))).toBe("1 session now · new ones join");
+    expect(joinsShort([one("app:cli:work", "Claude Code · Work", true)], new Map())).toBe("No sessions now · new ones of Claude Code · Work join");
+    expect(joinsShort([one("session:a", "p1-writer", false)], new Map([["session:a", 1]]))).toBe("1 session now · no one joins by itself");
   });
 });

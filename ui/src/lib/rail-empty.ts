@@ -22,10 +22,10 @@ export function railEmptyWords(lens: string, lines: readonly Line[]): EmptyWords
   const then = offered ? "Add a running app below to see its sessions here." : "Start one with New session, or open one in your apps: it shows here.";
   switch (lens) {
     case "account":
-      return { title: "Nothing open on your accounts yet", body: then };
+      return { title: "No sessions on your accounts yet", body: then };
     case "pool":
-      return { title: "Nothing open in your pools yet", body: then };
+      return { title: "No sessions in your pools yet", body: then };
     default:
-      return { title: "No apps open yet", body: then };
+      return { title: "No sessions yet", body: then };
   }
 }

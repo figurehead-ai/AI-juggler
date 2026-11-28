@@ -52,7 +52,7 @@ describe("a pool whose sessions are all ended (walk K1)", () => {
         </ActionHostProvider>
       </ConversationsProvider>,
     );
-    await waitFor(() => expect(screen.getByTestId("canvas-rules-only").textContent).toContain("None of its sessions is open: they show here as they start"));
+    await waitFor(() => expect(screen.getByTestId("canvas-rules-only").textContent).toContain("None of its sessions is running: they show here as they start"));
     expect(screen.queryByText("Three steps to a working pool")).toBeNull();
     expect(screen.queryAllByTestId("canvas-node")).toHaveLength(0);
   });

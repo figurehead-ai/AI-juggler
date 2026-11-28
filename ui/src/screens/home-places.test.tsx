@@ -73,7 +73,7 @@ describe("Home, desktop first", () => {
     // (they stay in their places in Open now); Needs you counts them once.
     // D-118's mock order: open, finished today, to review; then what is
     // set aside. "Ended today" is the rail's own view (its Also line).
-    expect(counts.textContent).toMatch(/^7 open.*1 to review.*1 inactive session$/);
+    expect(counts.textContent).toMatch(/^7 sessions.*1 to review.*1 inactive session$/);
     expect(counts.textContent).not.toContain("ended today");
     fireEvent.click(within(counts).getByRole("button", { name: "1 inactive session" }));
     expect(railView().show.inactive).toBe(true);
@@ -87,17 +87,17 @@ describe("Home, desktop first", () => {
     // The mock's two lines: the name, then the profile and what's open;
     // the needs mark on the right by Open.
     expect(within(work).getByTestId("home-app-profile").textContent).toBe("Work Max");
-    expect(within(work).getByTestId("home-app-line").textContent).toBe("2 open");
-    expect(within(work).getByTestId("home-app-line").parentElement!.title).toBe("Work Max · 2 open · 1 needs you");
+    expect(within(work).getByTestId("home-app-line").textContent).toBe("2 sessions · 1 working");
+    expect(within(work).getByTestId("home-app-line").parentElement!.title).toBe("Work Max · 2 sessions · 1 working · 1 needs you");
     expect(within(work).getByTestId("home-app-needs").textContent).toBe("1 needs you");
-    expect(within(work).getByRole("button", { name: /^Open Claude/ })).toBeTruthy();
+    expect(within(work).getByRole("button", { name: /^Go to Claude/ })).toBeTruthy();
     // The rows sit in the right column, under its own head.
     expect(view.getByTestId("home-side").contains(work)).toBe(true);
     // A CLI App with nothing open is under Not running, its page by its
     // name, Start opening New session on it (D-100, the mock's Start).
     const idle = await view.findByTestId("home-app-cli");
     expect(idle.dataset.place).toBe("cli|claude-code|claude-personal");
-    expect(within(idle).getByTestId("home-app-line").textContent).toBe("Nothing open");
+    expect(within(idle).getByTestId("home-app-line").textContent).toBe("No sessions");
     expect(within(idle).getByRole("button", { name: /Claude Code CLI · Personal's page/ })).toBeTruthy();
     const asked = vi.fn();
     window.addEventListener("aij:new-session", asked);
@@ -142,11 +142,11 @@ describe("Home, desktop first", () => {
     const view = home([own("w1"), own("w2", { status: "waiting_user", needs_attention: "waiting_user" })], []);
     const running = await view.findByTestId("home-app-tile");
     expect(running.dataset.place).toBe("cli|claude-code|claude-work");
-    expect(within(running).getByTestId("home-app-line").textContent).toBe("2 open");
+    expect(within(running).getByTestId("home-app-line").textContent).toBe("2 sessions · 1 working");
     expect(within(running).getByTestId("home-app-needs").textContent).toBe("1 needs you");
     // You're in it: nothing to bring forward, so Open (the mock's Open on
     // every running row) is its page, as its name is.
-    expect(within(running).getByTestId("home-app-open-page").getAttribute("aria-label")).toBe("Open Claude Code CLI · Work Max's page");
+    expect(within(running).getByTestId("home-app-open-page").getAttribute("aria-label")).toBe("Go to Claude Code CLI · Work Max's page");
     expect(within(running).getAllByRole("button", { name: /Claude Code CLI · Work Max's page/ })).toHaveLength(2);
     expect((await view.findByTestId("home-app-cli")).dataset.place).toBe("cli|claude-code|claude-personal");
     expect(view.getByTestId("home-apps-section").textContent).toMatch(/^Your apps 2/);
@@ -309,7 +309,7 @@ describe("Home, desktop first", () => {
     const view = home([], []);
     const icons = await view.findByTestId("home-apps-strip");
     await waitFor(() => expect(within(icons).getByRole("button", { name: /Start Claude.*Down/ })).toBeTruthy());
-    const up = within(icons).getByRole("button", { name: /Open Claude.*Up/ }).closest("li")!;
+    const up = within(icons).getByRole("button", { name: /Go to Claude.*Up/ }).closest("li")!;
     const down = within(icons).getByRole("button", { name: /Start Claude.*Down/ }).closest("li")!;
     expect(up.getAttribute("data-group")).toBeNull();
     expect(down.getAttribute("data-group")).toBe("not-running");

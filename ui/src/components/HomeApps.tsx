@@ -34,6 +34,7 @@ import { appFolderOf, knownAppWord, ownersOf } from "../lib/rail-apps";
 import { appIdOfRailKey, openApp, useCliApps, type AppModel } from "../lib/apps";
 import { appName, desktopProfile } from "../lib/app-name";
 import type { RailItem } from "../lib/rail-items";
+import { sessionsWords } from "../lib/session-count-words";
 import type { AccountInfo } from "../types/generated/AccountInfo";
 import { useBackendNeeds } from "../lib/needs-you";
 import { HOME_APPS_PLACE, keptShape, useKeepShape } from "../lib/needs-place";
@@ -163,15 +164,17 @@ function OpenRow({ group, appId, kept, needsKnown }: { group: RailGroup; appId: 
   const loud = group.items.filter((item) => counted(itemLevel(item)));
   const level = highest(loud.map(itemLevel));
   const name = appName(place.app, place.profile);
-  const count = group.items.length;
   return (
     <Row
       id={appId}
       icon={<AppIcon appId={place.appId} appPid={place.appPid} name={place.app} size={20} className={appTone(level >= 2)} tip={toneTip()} />}
       app={place.app}
-      profile={place.profile ?? null}
+      // H12: the profile always named; a desktop app's unnamed one is its default.
+      profile={place.profile ?? (place.appPid !== null ? "Default" : null)}
       slot={place.key}
-      line={`${count} open`}
+      // H12: what the count counts, in the rail's words, never "open" (its
+      // needs are the row's own mark).
+      line={sessionsWords(group.items)}
       kept={kept}
       needs={loud.length}
       level={level}
@@ -182,12 +185,11 @@ function OpenRow({ group, appId, kept, needsKnown }: { group: RailGroup; appId: 
       needsKnown={needsKnown}
       action={
         place.appPid !== null ? (
-          <button type="button" className={GHOST} aria-label={`Open ${name}`} onClick={() => bringForward(place.appPid, name)}>Open</button>
+          <button type="button" className={GHOST} aria-label={`Go to ${name}`} onClick={() => bringForward(place.appPid, name)}>Go to</button>
         ) : appId !== null ? (
           // In AI Juggler's own terminal there's nothing to bring forward:
-          // Open is its page, where its sessions are (the mock's Open on
-          // every running row).
-          <button type="button" className={GHOST} aria-label={`Open ${name}'s page`} title={`Open ${name}'s page`} onClick={() => openApp(appId)} data-testid="home-app-open-page">Open</button>
+          // Go to is its page, where its sessions are.
+          <button type="button" className={GHOST} aria-label={`Go to ${name}'s page`} title={`Go to ${name}'s page`} onClick={() => openApp(appId)} data-testid="home-app-open-page">Go to</button>
         ) : null
       }
     />
@@ -208,7 +210,7 @@ function CliRow({ app }: { app: AppModel }): JSX.Element {
       app={app.app}
       profile={app.profile}
       slot={app.slot}
-      line="Nothing open"
+      line="No sessions"
       needs={0}
       level={0}
       broken={[]}
@@ -232,11 +234,12 @@ function KeptRow({ place }: { place: KnownPlaceInfo }): JSX.Element {
   const app = knownAppWord(place);
   const profile = desktopProfile(place.instance, place.profile);
   const name = appName(app, profile);
-  const verb = running ? "Open" : "Start";
+  const verb = running ? "Go to" : "Start";
   // Its state in the words every place line uses (lib/places); a closed
   // one under "Not running" says only when it was seen (the full words
   // in its tooltip and name).
-  const line = running ? placeWords(place, now) : placeShortWords(place, now);
+  // H12: a running App with no session says so ("Running · no sessions").
+  const line = running ? placeWords(place, now).replace(/^Running/, "Running · no sessions") : placeShortWords(place, now);
   return (
     <Row
       id={place.id}
@@ -288,7 +291,7 @@ function Strip({ places, runningKept, down, cli, pageOf }: { places: RailGroup[]
         const go = () => (page !== null ? openApp(page) : bringForward(place.appPid, name));
         return (
           <li key={group.key}>
-            <button type="button" className={cell} aria-label={`Open ${name}${page !== null ? "'s page" : ""}${level >= 2 ? ", needs you" : ""}`} title={name} onClick={go} data-testid="home-app-tile" data-place={place.key} data-level={level}>
+            <button type="button" className={cell} aria-label={`Go to ${name}${page !== null ? "'s page" : ""}${level >= 2 ? ", needs you" : ""}`} title={name} onClick={go} data-testid="home-app-tile" data-place={place.key} data-level={level}>
               <AppIcon appId={place.appId} appPid={place.appPid} name={place.app} size={24} className={appTone(level >= 2)} tip={toneTip()} />
               {level >= 2 && <span aria-hidden="true" className="level-mark absolute right-0.5 top-0.5" data-level={level} />}
             </button>
@@ -299,7 +302,7 @@ function Strip({ places, runningKept, down, cli, pageOf }: { places: RailGroup[]
         const name = appName(knownAppWord(place), desktopProfile(place.instance, place.profile));
         return (
           <li key={place.id} className={divider(`p:${place.id}`)} data-group={running ? undefined : "not-running"}>
-            <button type="button" className={cell} aria-label={`${place.app_pid !== null ? "Open" : "Start"} ${name}`} title={name} onClick={() => start(place, name)} disabled={place.app_pid === null && place.cannot_start !== null} data-testid={place.app_pid !== null ? "home-app-kept" : "home-app-closed"}>
+            <button type="button" className={cell} aria-label={`${place.app_pid !== null ? "Go to" : "Start"} ${name}`} title={name} onClick={() => start(place, name)} disabled={place.app_pid === null && place.cannot_start !== null} data-testid={place.app_pid !== null ? "home-app-kept" : "home-app-closed"}>
               <AppIcon appId={place.app_id} appPid={null} name={knownAppWord(place)} size={24} className={appTone(false)} tip={toneTip(place.folder)} />
             </button>
           </li>
@@ -307,7 +310,7 @@ function Strip({ places, runningKept, down, cli, pageOf }: { places: RailGroup[]
       })}
       {cli.map((app) => (
         <li key={app.id} className={divider(`c:${app.id}`)} data-group="not-running">
-          <button type="button" className={cell} aria-label={`Open ${app.defaultName}'s page`} title={app.defaultName} onClick={() => openApp(app.id)} data-testid="home-app-cli">
+          <button type="button" className={cell} aria-label={`Go to ${app.defaultName}'s page`} title={app.defaultName} onClick={() => openApp(app.id)} data-testid="home-app-cli">
             <AppIcon appId={app.appId} appPid={null} name={app.app} size={24} className={appTone(false)} tip={toneTip()} />
           </button>
         </li>

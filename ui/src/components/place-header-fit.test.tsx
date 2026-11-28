@@ -4,7 +4,7 @@
  * Code CLI"): two Apps on one Account read "Work Max" twice when the app
  * word gave way, told apart by their icons alone. Its other words fit
  * whole or not at all after them: an App that runs with nothing open
- * says "nothing open" when there is room (its spoken name always does).
+ * says "no sessions" when there is room (its spoken name always does).
  */
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -12,7 +12,7 @@ import { PlaceHeader } from "./PlaceHeader";
 
 /** Each part's box as measured in the rail at its default 264 px (the
  * design preview, a profile named "Research"): the words' box 91 px after
- * the name and its app word, "nothing open" 74 px. */
+ * the name and its app word, "no sessions" 74 px. */
 const RECTS: Record<string, { left: number; width: number }> = {
   "place-name-line": { left: 100, width: 91 },
   "place-app-word": { left: 100, width: 64 },
@@ -68,7 +68,7 @@ describe("D-100 / D-118 an Open now header: its Account, then its app, always", 
       expect(shown("place-nothing-open")).toBe(false);
       expect(shown("place-app-word")).toBe(true);
       expect(screen.getByTestId("place-profile").textContent).toBe("acme-research");
-      expect(screen.getByTestId("place-page").querySelector(".sr-only")?.textContent).toContain("nothing open");
+      expect(screen.getByTestId("place-page").querySelector(".sr-only")?.textContent).toContain("no sessions");
     } finally {
       RECTS["place-name-line"] = { left: 100, width: 91 };
     }

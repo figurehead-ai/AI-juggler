@@ -342,7 +342,7 @@ export function PlaceBoard({ sessions, projects, accounts, snooze, now, selected
       case "past": // an ended one; under its App (past), nested in its family
         return <SessionRow {...rowOf(line.item)} depth={line.kind === "past" ? line.depth : undefined} parent={line.kind === "past" ? line.parent : undefined} />;
       case "more": return <RailFooter line={line} app={line.words === "more" ? appPageOfGroup(lens, line.group, places) : null} toggle={toggle} />; // AJ-E1554 R4
-      case "recent": return <RailCaption>Recent</RailCaption>; // D-103.1: an App with nothing open
+      case "recent": return <RailCaption>Recent</RailCaption>; // D-103.1: an App with no sessions
       case "all": return <RailAllSessions page={line.group ? appPageOfGroup(lens, line.group, places) : line.idle ? idleAppPage(line.idle) : null} loaded={line.count} onOpen={openAppSessions} />; // 0.4.3 (D-64): its page
       case "idle": {
         const known = line.app.placeId !== null ? (places?.find((place) => place.id === line.app.placeId) ?? null) : null;
