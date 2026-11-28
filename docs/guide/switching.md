@@ -144,6 +144,10 @@ resume").
 - Between two Claude app profiles signed in to the **same** account nothing
   stays behind. The replies keep working after the move, and the
   conversation still lists what it published.
+- Moving it back to the account that published them brings their automatic
+  replies back, as they were; the switch screen says so under **Also moves**.
+  Artifacts you or Claude stopped watching stay stopped, and so do those of
+  any third account.
 - **Undo** puts the conversation back exactly as it was, replies included.
 
 ### Beta

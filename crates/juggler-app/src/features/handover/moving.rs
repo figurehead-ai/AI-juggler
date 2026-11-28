@@ -78,6 +78,9 @@ struct Sides {
     /// The app profiles that quit and start again: (place id, place).
     source_place: Option<(String, KnownPlace)>,
     target_place: Option<(String, KnownPlace)>,
+    /// AJ-E2329 R11: AI Juggler's earlier committed moves and repairs of
+    /// this tool, oldest first (what a published page's replies follow).
+    earlier: Vec<juggler_adapter::moving::Moved>,
     /// The two accounts' names.
     source_label: String,
     target_label: String,
@@ -544,7 +547,7 @@ fn plan_of(sides: &Sides) -> AppResult<MovePlan> {
         .in_place_move()
         .ok_or_else(|| refused("this tool's conversations travel as a copy"))?;
     mover
-        .plan(&sides.request)
+        .plan_with(&sides.request, &sides.earlier)
         .map_err(|error| refused(error.to_string()))
 }
 
@@ -741,6 +744,17 @@ fn carried_words(plan: &MovePlan, target: &str) -> Vec<String> {
                     "Its worktree {name}: {target} owns it after the move; its files stay where they are"
                 ),
             },
+            Carried::CommentReplies { pages, called } => {
+                let them = if *pages == 1 {
+                    format!("1 {called} it watches for comments starts")
+                } else {
+                    format!("{pages} {called}s it watches for comments start")
+                };
+                format!(
+                    "{them} answering again on {target}, the account that published {}",
+                    if *pages == 1 { "it" } else { "them" }
+                )
+            }
             Carried::Notes { of, files } => format!(
                 "The side-session notes of “{of}” ({files} file{})",
                 if *files == 1 { "" } else { "s" }

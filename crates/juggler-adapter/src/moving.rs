@@ -339,6 +339,15 @@ pub enum Carried {
         /// The branch it is on (read from the worktree itself).
         branch: Option<String>,
     },
+    /// AJ-E2329 R11: published pages AI Juggler had stopped answering
+    /// comments for that answer again on the target, the account that
+    /// published them.
+    CommentReplies {
+        /// How many pages.
+        pages: usize,
+        /// The tool's own name for one ("Artifact").
+        called: String,
+    },
     /// A conversation's side-session notes folder.
     Notes {
         /// The conversation's title, else its id.
@@ -538,9 +547,10 @@ pub struct LeftWatching {
     pub title: Option<String>,
     /// Its history, where it is now.
     pub history: PathBuf,
-    /// The history's bytes when it moved (what was watched then).
-    pub bytes_at_move: u64,
-    /// How many pages it still watches from the old account.
+    /// AJ-E2329 R11: the pages it still watches that aren't the holding
+    /// account's (what its repair stops), by their id.
+    pub stale: Vec<String>,
+    /// How many.
     pub pages: usize,
     /// The tool's own name for one ("Artifact").
     pub called: String,
@@ -565,6 +575,23 @@ pub trait InPlaceMove: Send + Sync {
     ///
     /// A side can't be read at all.
     fn plan(&self, request: &MoveRequest) -> Result<MovePlan, AdapterError>;
+
+    /// AJ-E2329 R11: [`InPlaceMove::plan`] with AI Juggler's own record of
+    /// its earlier committed moves and repairs (`earlier`, oldest first),
+    /// so what follows the account that made it (a published page's
+    /// comment replies) can follow it back. Default: `plan`.
+    ///
+    /// # Errors
+    ///
+    /// As [`InPlaceMove::plan`].
+    fn plan_with(
+        &self,
+        request: &MoveRequest,
+        earlier: &[Moved],
+    ) -> Result<MovePlan, AdapterError> {
+        let _ = earlier;
+        self.plan(request)
+    }
 
     /// The adapter's checks of its own records once `plan` was applied
     /// (before the apps start again): every member is where the plan put

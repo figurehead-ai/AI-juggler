@@ -571,6 +571,7 @@ fn lab() -> Lab {
         adapter,
         source_place: Some((a_id, a_place)),
         target_place: Some((b_id, b_place)),
+        earlier: Vec::new(),
         source_label: "A".into(),
         target_label: "B".into(),
         source_live: false,
@@ -694,6 +695,7 @@ fn moved_back(lab: &Lab) -> Sides {
         target_place: lab.sides.source_place.clone(),
         adapter: lab.sides.adapter.clone(),
         tool: lab.sides.tool.clone(),
+        earlier: Vec::new(),
         source_label: "B".into(),
         target_label: "A".into(),
         source_live: false,
@@ -1426,6 +1428,34 @@ fn what_stays_with_the_old_account_is_said_plainly() {
         stays_words(&plan, "Claude app · Work"),
         [
             "1 Artifact it watches for comments stays with Claude app · Work, and its comments are no longer answered automatically: it belongs to the account that published it"
+        ]
+    );
+}
+
+/// AJ-E2329 R11: what answers again on the account a move goes back to,
+/// in plain words, under "Also moves".
+#[test]
+fn what_answers_again_on_the_publishing_account_is_said_plainly() {
+    use juggler_adapter::moving::Carried;
+    let mut plan = MovePlan::default();
+    plan.carried.push(Carried::CommentReplies {
+        pages: 17,
+        called: "Artifact".into(),
+    });
+    assert_eq!(
+        carried_words(&plan, "Claude app · Work"),
+        [
+            "17 Artifacts it watches for comments start answering again on Claude app · Work, the account that published them"
+        ]
+    );
+    plan.carried[0] = Carried::CommentReplies {
+        pages: 1,
+        called: "Artifact".into(),
+    };
+    assert_eq!(
+        carried_words(&plan, "Claude app · Work"),
+        [
+            "1 Artifact it watches for comments starts answering again on Claude app · Work, the account that published it"
         ]
     );
 }

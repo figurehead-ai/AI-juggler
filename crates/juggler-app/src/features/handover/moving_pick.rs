@@ -194,6 +194,8 @@ pub(super) fn sides(
         target: side(&account_b, target_place.as_ref()),
         notes: NotesChoice::KeepTarget,
     };
+    // AJ-E2329 R11: what its earlier moves did, for the replies.
+    let earlier = super::repair::moved_of(state, adapter.id().as_str());
     Ok(Sides {
         request,
         tool: account_a.harness.as_str().to_owned(),
@@ -201,6 +203,7 @@ pub(super) fn sides(
         source_live: crate::features::switch::execute::source_is_live(state, &source),
         source_place,
         target_place,
+        earlier,
         source_label: account_a.label.clone(),
         target_label: account_b.label.clone(),
         accounts: vec![

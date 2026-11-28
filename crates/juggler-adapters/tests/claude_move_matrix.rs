@@ -1924,10 +1924,25 @@ fn e2329_an_unknown_target_account_counts_as_another() {
 /// AJ-E2329 R9: a move as 0.5.0 to 0.5.2 made it between two accounts
 /// (the history carried as it was), recorded as the engine records one.
 fn moved_as_052(lab: &Lab, request: &MoveRequest, id: &str) -> juggler_adapter::moving::Moved {
-    let mut plan = ClaudeMove.plan(request).unwrap();
-    plan.steps
-        .retain(|step| !matches!(step, MoveStep::AppendLine { .. }));
-    plan.left.clear();
+    moved_after(lab, request, id, &[], true).0
+}
+
+/// AJ-E2329 R11: a move planned with AI Juggler's record of `earlier`
+/// (without the watch line, as 0.5.2 made it, when `as_052`), backed up and
+/// applied, and recorded as the journal keeps it.
+fn moved_after(
+    lab: &Lab,
+    request: &MoveRequest,
+    id: &str,
+    earlier: &[juggler_adapter::moving::Moved],
+    as_052: bool,
+) -> (juggler_adapter::moving::Moved, Transaction) {
+    let mut plan = ClaudeMove.plan_with(request, earlier).unwrap();
+    if as_052 {
+        plan.steps
+            .retain(|step| !matches!(step, MoveStep::AppendLine { .. }));
+        plan.left.clear();
+    }
     let mut txn = Transaction::begin(
         &lab.moves,
         id,
@@ -1941,6 +1956,8 @@ fn moved_as_052(lab: &Lab, request: &MoveRequest, id: &str) -> juggler_adapter::
     let stopped = Stopped::checked();
     txn.back_up(&stopped).unwrap();
     txn.apply(&stopped, 0).unwrap();
+    let cold = txn.verify_cold(Vec::new()).unwrap();
+    assert!(cold.passed(), "{:?}", cold.failures());
     let at_move = txn
         .manifest
         .entries
@@ -1950,11 +1967,164 @@ fn moved_as_052(lab: &Lab, request: &MoveRequest, id: &str) -> juggler_adapter::
             _ => None,
         })
         .collect();
-    juggler_adapter::moving::Moved {
+    let moved = juggler_adapter::moving::Moved {
         request: request.clone(),
         plan,
         at_move,
-    }
+    };
+    (moved, txn)
+}
+
+/// AJ-E2329 R11: the pages the last watch line of `cli` in `path` names,
+/// with their states.
+fn last_watch(path: &Path, cli: &str) -> serde_json::Value {
+    lines_of(path, "artifact-comment-monitor")
+        .into_iter()
+        .rfind(|line| line["sessionId"] == cli)
+        .map_or(serde_json::Value::Null, |line| line["artifacts"].clone())
+}
+
+/// AJ-E2329 R11: A to B on 0.5.3 stops A's pages; back to A brings back
+/// exactly those, as they were (the move screen says so), and leaves the
+/// page the user stopped themselves stopped; Undo of the way back puts the
+/// history back byte for byte.
+#[test]
+fn e2329_a_to_b_and_back_to_a_brings_the_replies_back() {
+    needs_clones!();
+    let lab = Lab::new();
+    let (a, b) = (lab.account("a"), lab.account("b"));
+    let cwd = lab.cwd();
+    record(&a, "local_main", "main", None, false, &cwd);
+    let main = history(&a, SLUG, "main", 4, "a");
+    let armed = |ms: u64| serde_json::json!({"state": "armed", "writtenAtMs": ms, "title": "Page"});
+    let user_stop = serde_json::json!({"state": "stopped", "writtenAtMs": 3, "title": "Mine"});
+    add_lines(
+        &main,
+        &[watch_line(
+            "main",
+            &serde_json::json!({"p1": armed(1), "p2": armed(2), "p3": user_stop}),
+        )],
+    );
+    let (there, _) = moved_after(&lab, &lab.request(&a, &b, "main"), "e2329-ab", &[], false);
+    let on_b = b.code.join("projects").join(SLUG).join("main.jsonl");
+    assert_eq!(
+        last_watch(&on_b, "main"),
+        serde_json::json!({"p3": user_stop})
+    );
+    let back = lab.request(&b, &a, "main");
+    let plan = ClaudeMove
+        .plan_with(&back, std::slice::from_ref(&there))
+        .unwrap();
+    assert_eq!(
+        plan.carried,
+        vec![juggler_adapter::moving::Carried::CommentReplies {
+            pages: 2,
+            called: "Artifact".into()
+        }]
+    );
+    assert!(plan.left.is_empty(), "{:?}", plan.left);
+    let before = std::fs::read(&on_b).unwrap();
+    let (_, mut txn) = moved_after(&lab, &back, "e2329-ba", std::slice::from_ref(&there), false);
+    assert_eq!(
+        last_watch(&main, "main"),
+        serde_json::json!({"p1": armed(1), "p2": armed(2), "p3": user_stop})
+    );
+    txn.undo(&Stopped::checked(), 5).unwrap();
+    assert_eq!(std::fs::read(&on_b).unwrap(), before);
+}
+
+/// AJ-E2329 R11 (a): 0.5.2 moved A to B (nothing added); 0.5.3 moves it
+/// back to A: A's own pages are never stopped; a page B watched since is.
+#[test]
+fn e2329_back_to_the_publisher_after_052_keeps_its_own_pages() {
+    needs_clones!();
+    let lab = Lab::new();
+    let (a, b) = (lab.account("a"), lab.account("b"));
+    record(&a, "local_main", "main", None, false, &lab.cwd());
+    let main = history(&a, SLUG, "main", 4, "a");
+    let armed = |ms: u64| serde_json::json!({"state": "armed", "writtenAtMs": ms, "title": "Page"});
+    add_lines(
+        &main,
+        &[watch_line("main", &serde_json::json!({"p1": armed(1)}))],
+    );
+    let first = moved_as_052(&lab, &lab.request(&a, &b, "main"), "e2329-052-ab");
+    let on_b = b.code.join("projects").join(SLUG).join("main.jsonl");
+    add_lines(
+        &on_b,
+        &[watch_line(
+            "main",
+            &serde_json::json!({"p1": armed(1), "p5": armed(5)}),
+        )],
+    );
+    let back = lab.request(&b, &a, "main");
+    let plan = ClaudeMove
+        .plan_with(&back, std::slice::from_ref(&first))
+        .unwrap();
+    assert!(plan.carried.is_empty(), "{:?}", plan.carried);
+    assert_eq!(
+        plan.left,
+        vec![juggler_adapter::moving::Left::CommentReplies {
+            pages: 1,
+            called: "Artifact".into()
+        }]
+    );
+    moved_after(
+        &lab,
+        &back,
+        "e2329-052-ba",
+        std::slice::from_ref(&first),
+        false,
+    );
+    assert_eq!(
+        last_watch(&main, "main"),
+        serde_json::json!({"p1": armed(1)})
+    );
+}
+
+/// AJ-E2329 R11: a conversation started on C (its page p9), moved to A on
+/// 0.5.3 (C's page stopped), to B, and back to A: only A's page answers
+/// again on A; C's stays stopped.
+#[test]
+fn e2329_a_third_accounts_page_stays_stopped() {
+    needs_clones!();
+    let lab = Lab::new();
+    let (c, a, b) = (lab.account("c"), lab.account("a"), lab.account("b"));
+    record(&c, "local_main", "main", None, false, &lab.cwd());
+    let main = history(&c, SLUG, "main", 4, "c");
+    let armed = |ms: u64| serde_json::json!({"state": "armed", "writtenAtMs": ms, "title": "Page"});
+    add_lines(
+        &main,
+        &[watch_line("main", &serde_json::json!({"p9": armed(9)}))],
+    );
+    let (to_a, _) = moved_after(&lab, &lab.request(&c, &a, "main"), "e2329-ca", &[], false);
+    let on_a = a.code.join("projects").join(SLUG).join("main.jsonl");
+    add_lines(
+        &on_a,
+        &[watch_line("main", &serde_json::json!({"p1": armed(1)}))],
+    );
+    let mut journal = vec![to_a];
+    let (to_b, _) = moved_after(
+        &lab,
+        &lab.request(&a, &b, "main"),
+        "e2329-ab3",
+        &journal,
+        false,
+    );
+    journal.push(to_b);
+    let back = lab.request(&b, &a, "main");
+    let plan = ClaudeMove.plan_with(&back, &journal).unwrap();
+    assert_eq!(
+        plan.carried,
+        vec![juggler_adapter::moving::Carried::CommentReplies {
+            pages: 1,
+            called: "Artifact".into()
+        }]
+    );
+    moved_after(&lab, &back, "e2329-ba3", &journal, false);
+    assert_eq!(
+        last_watch(&on_a, "main"),
+        serde_json::json!({"p1": armed(1)})
+    );
 }
 
 /// AJ-E2329 R9 and R10: a conversation 0.5.2 moved to another account

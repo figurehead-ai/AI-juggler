@@ -85,7 +85,13 @@ resume"). The line goes after the history's last byte, never inside it;
 the engine checks the old bytes and exactly that line before the apps
 start, and Undo restores the original from its backup. A move between two
 profiles of the **same** account adds nothing and keeps the record's
-`publishedArtifacts` list. `artifacts.json`, which a profile may keep
+`publishedArtifacts` list. AJ-E2329 R11: each page has a publisher, the
+account the history was under where a line first named it watched (AI
+Juggler's own move records say where each move cut the history and whose
+each part is), so a move never stops a page of the account it goes to, and
+a move back to a page's publisher adds one line that watches again what AI
+Juggler itself stopped (found by where its own lines start and their exact
+bytes), never a page the user or Claude stopped or named since. `artifacts.json`, which a profile may keep
 beside its records, is the app's list of files its local agent mode saved;
 it has nothing of a conversation's published Artifacts, and a move leaves
 it where it is.

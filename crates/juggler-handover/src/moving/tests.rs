@@ -118,12 +118,25 @@ fn run_steps(txn: &mut Transaction, until: usize, crash: bool) {
 /// A move of `id` backed up, then a step started that the journal never
 /// heard end: only its intent line.
 fn interrupted_at_start(lab: &Lab, id: &str) -> Transaction {
-    let mut txn = begin(lab, id);
+    started_only(begin(lab, id))
+}
+
+/// `txn` backed up, then its first step started that the journal never
+/// heard end.
+fn started_only(mut txn: Transaction) -> Transaction {
     txn.back_up(&Stopped::checked()).unwrap();
     txn.set_phase(Phase::Applying).unwrap();
     txn.log(&serde_json::json!({"event": "intent", "step": 0}))
         .unwrap();
     txn
+}
+
+/// The check after the apps started passes for `txn`.
+fn passes_after(txn: &mut Transaction) {
+    let report = txn
+        .verify_opened(&|_| Appended::Bookkeeping, Vec::new())
+        .unwrap();
+    assert!(report.passed(), "{:?}", report.failures());
 }
 
 fn clones() -> bool {
@@ -1255,10 +1268,7 @@ fn a_line_added_in_place_is_checked_and_undone_byte_for_byte() {
     expected.push(b'\n');
     assert_eq!(std::fs::read(&history).unwrap(), expected);
     appends(&history, b"{\"type\":\"custom-title\"}\n");
-    let report = txn
-        .verify_opened(&|_| Appended::Bookkeeping, Vec::new())
-        .unwrap();
-    assert!(report.passed(), "{:?}", report.failures());
+    passes_after(&mut txn);
     txn.undo(&stopped, 6).unwrap();
     assert_eq!(std::fs::read(&history).unwrap(), original);
     // Cut back by hand after a second repair: the check after says so.
@@ -1269,4 +1279,37 @@ fn a_line_added_in_place_is_checked_and_undone_byte_for_byte() {
         .verify_opened(&|_| Appended::Bookkeeping, Vec::new())
         .unwrap();
     assert!(!report.passed());
+}
+
+/// AJ-E2329 R11: a line that brings pages back is the same step: applied
+/// only on the history as backed up, checked before and after, read back
+/// from the disk when interrupted, and undone byte for byte.
+#[test]
+fn a_line_that_brings_pages_back_is_checked_interrupted_and_undone() {
+    if !clones() {
+        return;
+    }
+    const BACK: &str = r#"{"type":"bookkeeping","v":1,"sessionId":"s","items":{"p1":{"state":"armed","writtenAtMs":1}}}"#;
+    let lab = lab();
+    let history = lab.a.join("p/s.jsonl");
+    let original = std::fs::read(&history).unwrap();
+    let mut plan = in_place_plan(&lab, &history);
+    plan.steps = vec![MoveStep::AppendLine {
+        path: history.clone(),
+        line: BACK.to_owned(),
+    }];
+    // Interrupted after the line went in: done; before: runs again.
+    let mut txn = begin_plan(&lab, "back-1", plan.clone());
+    txn.back_up(&Stopped::checked()).unwrap();
+    run_steps(&mut txn, 1, true);
+    let reopened = Transaction::open(txn.dir()).unwrap();
+    assert_eq!(reopened.recover().unwrap(), Recovery::Applying { next: 1 });
+    let mut txn = reopened;
+    assert!(txn.verify_cold(Vec::new()).unwrap().passed());
+    passes_after(&mut txn);
+    txn.undo(&Stopped::checked(), 8).unwrap();
+    assert_eq!(std::fs::read(&history).unwrap(), original);
+    let txn = started_only(begin_plan(&lab, "back-2", plan));
+    let reopened = Transaction::open(txn.dir()).unwrap();
+    assert_eq!(reopened.recover().unwrap(), Recovery::Applying { next: 0 });
 }

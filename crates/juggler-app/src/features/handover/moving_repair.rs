@@ -379,7 +379,12 @@ pub fn findings(state: &Arc<AppState>, system: &dyn MoveSystem) -> OwnershipInfo
 /// AJ-E2329 R9: the committed moves of `hosts`' tool that AI Juggler
 /// recorded, oldest first, each with its moved histories' bytes then.
 fn moved_by(state: &Arc<AppState>, hosts: &Hosts) -> Vec<Moved> {
-    let tool = hosts.adapter.id().as_str().to_owned();
+    moved_of(state, hosts.adapter.id().as_str())
+}
+
+/// AJ-E2329 R9/R11: the committed moves and repairs of `tool` that AI
+/// Juggler recorded, oldest first, each with its histories' bytes then.
+pub(super) fn moved_of(state: &Arc<AppState>, tool: &str) -> Vec<Moved> {
     let mut all: Vec<Transaction> = Transaction::all(&moves_dir(state))
         .into_iter()
         .filter(|txn| txn.manifest.phase == Phase::Committed && txn.manifest.tool == tool)

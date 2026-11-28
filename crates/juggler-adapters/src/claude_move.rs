@@ -31,12 +31,13 @@ use std::path::{Path, PathBuf};
 use juggler_adapter::compat::{CompatFeature, Gate, Span};
 use juggler_adapter::error::AdapterError;
 use juggler_adapter::moving::{
-    Appended, Carried, HoldWhy, InPlaceMove, Left, LeftWatching, MemberSide, MoveCheck, MoveMember,
+    Appended, Carried, HoldWhy, InPlaceMove, LeftWatching, MemberSide, MoveCheck, MoveMember,
     MovePlan, MoveRequest, MoveStep, Moved, NotesChoice, ProcView, Refusal, Retained, Split,
     Tidied, Writer,
 };
 
 mod monitors;
+mod publishers;
 mod shape;
 mod watching;
 mod worktrees;
@@ -103,10 +104,6 @@ const ACCOUNT_BOUND: [&str; 6] = [
     "peerMessaged",
     "steeredByRemoteClient",
 ];
-/// AJ-E2329: the account-bound fields that are the claude.ai account's
-/// own rather than the profile's: kept when both sides are one account
-/// (the published Artifacts the conversation lists stay its own there).
-const ACCOUNT_OWNED: [&str; 1] = ["publishedArtifacts"];
 /// A moved record's runtime state of its last run, which the app makes
 /// again (the record's backup keeps the originals; the saved error cards in
 /// the history stay).
@@ -548,7 +545,7 @@ fn moved_record(
     }
     if let Some(object) = value.as_object_mut() {
         for key in ACCOUNT_BOUND.iter().chain(STALE_RUNTIME.iter()) {
-            if !(one_account && ACCOUNT_OWNED.contains(key)) {
+            if !(one_account && watching::ACCOUNT_OWNED.contains(key)) {
                 object.remove(*key);
             }
         }
@@ -609,8 +606,16 @@ fn rebound(value: &mut serde_json::Value, rebind: &HashMap<String, String>) -> b
 }
 
 impl InPlaceMove for ClaudeMove {
-    #[allow(clippy::too_many_lines, reason = "one plan, read top to bottom")]
     fn plan(&self, request: &MoveRequest) -> Result<MovePlan, AdapterError> {
+        self.plan_with(request, &[])
+    }
+
+    #[allow(clippy::too_many_lines, reason = "one plan, read top to bottom")]
+    fn plan_with(
+        &self,
+        request: &MoveRequest,
+        earlier: &[Moved],
+    ) -> Result<MovePlan, AdapterError> {
         let source = &request.source;
         let target = &request.target;
         let mut b = Builder {
@@ -722,8 +727,9 @@ impl InPlaceMove for ClaudeMove {
         let record = canonical
             .as_ref()
             .map(|id| source_records[id].path.as_path());
-        let one_account = watching::one_account(request, record);
-        let mut left_watched: BTreeSet<String> = BTreeSet::new();
+        let owners = watching::owners(request, record);
+        let one_account = owners.0.is_some() && owners.0 == owners.1;
+        let mut tally = watching::Tally::default();
         let mut rebind: HashMap<String, String> = HashMap::new();
         let mut family: BTreeSet<String> = BTreeSet::new();
         if let Some(canonical) = &canonical {
@@ -915,7 +921,13 @@ impl InPlaceMove for ClaudeMove {
                     // AJ-E2329: on another account its watched Artifacts
                     // can't be watched; the moved history stops them.
                     if !one_account {
-                        watching::leave(&mut b, history, &to, &conversation, &name, &mut left_watched);
+                        watching::leave(
+                            &mut b,
+                            (history, &to),
+                            (&conversation, &name),
+                            (earlier, &owners),
+                            &mut tally,
+                        );
                     }
                     // Its folder: everything but its outputs, which old
                     // messages name by their full path.
@@ -1002,12 +1014,7 @@ impl InPlaceMove for ClaudeMove {
             b.plan.members.push(member);
         }
 
-        if !left_watched.is_empty() {
-            b.plan.left.push(Left::CommentReplies {
-                pages: left_watched.len(),
-                called: "Artifact".to_owned(),
-            });
-        }
+        tally.into_plan(&mut b.plan);
 
         // The project's shared notes, for the moved conversation's project.
         if let Some(project) = b

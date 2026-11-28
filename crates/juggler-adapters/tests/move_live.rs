@@ -5,7 +5,7 @@
 //! `seed`, `move` and `undo` (the harness refuses while either runs):
 //!
 //! ```sh
-//! AIJ_MOVE_PHASE=seed|plant|move|move052|link|after|undo|watches|stop|unstop \
+//! AIJ_MOVE_PHASE=seed|plant|move|move052|moveback|link|after|undo|watches|stop|unstop \
 //! AIJ_MOVE_FROM_HOST=… AIJ_MOVE_FROM_CODE=… \
 //! AIJ_MOVE_TO_HOST=…   AIJ_MOVE_TO_CODE=… \
 //! AIJ_MOVE_STATE=<a folder for the run's notes and moves> \
@@ -31,7 +31,9 @@
 //! accounts (the history carried as it was, no watch line added) and
 //! commits it; `watches` runs the check over this run's committed moves
 //! and keeps what it found; `stop` makes that finding's repair (the real
-//! planner and engine, the profile quit first); `unstop` undoes it.
+//! planner and engine, the profile quit first); `unstop` undoes it. R11:
+//! `moveback` moves it from the target back to the source (with the
+//! run's journal, so what AI Juggler stopped answers again there).
 //!
 //! D-128 (2026-11-18, the Claude app 5.x): the seeded side sessions carry
 //! the app's own `spawnedFrom.taskId` (they nest by it) and the 5.x start
@@ -294,7 +296,8 @@ fn moves_dir(s: &Sides) -> PathBuf {
 
 fn do_move(s: &Sides, as_052: bool) {
     quit_first(s);
-    let mut plan = ClaudeMove.plan(&s.request).unwrap();
+    let mut plan = ClaudeMove.plan_with(&s.request, &journal(s)).unwrap();
+    println!("carried {:?}, left {:?}", plan.carried, plan.left);
     if as_052 {
         plan.steps
             .retain(|step| !matches!(step, MoveStep::AppendLine { .. }));
@@ -347,11 +350,15 @@ fn do_move(s: &Sides, as_052: bool) {
         );
     }
     std::fs::write(s.state.join("last-move"), &id).unwrap();
+    let mut made = std::fs::read_to_string(s.state.join("made")).unwrap_or_default();
+    made.push_str(&format!("{id}\n"));
+    std::fs::write(s.state.join("made"), made).unwrap();
     println!("move {id} applied and checked; start both profiles, then phase link and after");
 }
 
-/// AJ-E2329 R9: the check over this run's committed moves.
-fn watches(s: &Sides) -> Vec<juggler_adapter::moving::LeftWatching> {
+/// AJ-E2329 R9/R11: this run's committed moves and repairs, oldest
+/// first, as the app reads its journal.
+fn journal(s: &Sides) -> Vec<Moved> {
     let mut all: Vec<Transaction> = Transaction::all(&moves_dir(s))
         .into_iter()
         .filter(|t| t.manifest.phase == juggler_handover::moving::Phase::Committed)
@@ -375,7 +382,12 @@ fn watches(s: &Sides) -> Vec<juggler_adapter::moving::LeftWatching> {
             plan: t.manifest.plan,
         })
         .collect();
-    let found = ClaudeMove.left_watching(&moved);
+    moved
+}
+
+/// AJ-E2329 R9: the check over this run's committed moves.
+fn watches(s: &Sides) -> Vec<juggler_adapter::moving::LeftWatching> {
+    let found = ClaudeMove.left_watching(&journal(s));
     for one in &found {
         println!(
             "found: {:?} watches {} {}(s) of the account it left, unknown {}",
@@ -452,10 +464,12 @@ fn after(s: &Sides) {
     let id = std::fs::read_to_string(s.state.join("last-move")).unwrap();
     let mut txn = Transaction::open(&moves_dir(s).join(id.trim())).unwrap();
     let plan = txn.manifest.plan.clone();
+    // The move's own sides (a `moveback` runs the other way).
+    let request = txn.manifest.request.clone();
     let report = txn
         .verify_opened(
             &|line| ClaudeMove.appended(line),
-            ClaudeMove.verify(&s.request, &plan),
+            ClaudeMove.verify(&request, &plan),
         )
         .unwrap();
     println!(
@@ -472,12 +486,18 @@ fn after(s: &Sides) {
     assert_eq!(report.added.turns, 0, "no turn written by the move");
 }
 
+/// Undoes every move this run made, newest first.
 fn undo(s: &Sides) {
     quit_first(s);
-    let id = std::fs::read_to_string(s.state.join("last-move")).unwrap();
-    let mut txn = Transaction::open(&moves_dir(s).join(id.trim())).unwrap();
-    let kept = txn.undo(&Stopped::checked(), 1).unwrap();
-    println!("undone; kept aside in {}", kept.display());
+    let made = std::fs::read_to_string(s.state.join("made")).unwrap();
+    for id in made.lines().rev() {
+        let mut txn = Transaction::open(&moves_dir(s).join(id.trim())).unwrap();
+        if txn.manifest.phase == juggler_handover::moving::Phase::Undone {
+            continue;
+        }
+        let kept = txn.undo(&Stopped::checked(), 1).unwrap();
+        println!("{id} undone; kept aside in {}", kept.display());
+    }
 }
 
 #[test]
@@ -489,6 +509,15 @@ fn move_live() {
         "plant" => plant(&s),
         "move" => do_move(&s, false),
         "move052" => do_move(&s, true),
+        // AJ-E2329 R11: the way back, the target to the source.
+        "moveback" => {
+            let mut back = Sides {
+                request: s.request.clone(),
+                state: s.state.clone(),
+            };
+            std::mem::swap(&mut back.request.source, &mut back.request.target);
+            do_move(&back, false);
+        }
         "watches" => {
             watches(&s);
         }
