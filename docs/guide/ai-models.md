@@ -1,8 +1,15 @@
 # AI models, and how we test them
 
-AI Juggler can write a short review when an agent's turn ends, and answer
-Chat's questions in your own words. Both are Beta and off until you turn
-them on. They run on this Mac: nothing you write is sent anywhere.
+AI Juggler can sum up an agent's finished turn in the feed, write a short
+review of it, put a digest together while you're away, and fill in a watch
+from what you ask Bot. These are **on by default** wherever a model can run
+them, and each can be switched off on its own. Bot's written answers are a
+Beta you turn on yourself. Everything runs on this Mac: nothing you write
+is sent anywhere.
+
+Whatever a model writes is tagged **AI**. If a line is wrong, mark it with
+**This is wrong** beside it. Your marks stay on this Mac; they never leave
+it.
 
 Open **Settings › AI › Models** to see which model AI Juggler recommends
 for your Mac, the other models we tested, what is installed and how much
@@ -51,19 +58,28 @@ found).
   version and the plain one without knowing which was which, and picked
   the better one. "Preferred in 89 % of blind checks" means the model's
   version won 89 times in 100.
-- **Mistakes count most.** A model fails a job if its text states
-  something the facts contradict (an agent says it pushed when it didn't,
-  for example). AI Juggler's own checks also stop such a claim being shown
-  as a fact, whatever the model writes.
+- **Mistakes count most,** and we say how often they happened: "about 1
+  line in 5 got something wrong" means that in our tests about one in five
+  of the model's lines stated something the facts didn't support (an agent
+  says it pushed when it didn't, for example). We round these against
+  ourselves, never in our favour. AI Juggler's own checks stop a claim it
+  can't trace to the facts, and then you see the agent's own words or the
+  plain version instead.
+- **Every release we test each job again** and record its figures and one
+  improvement, so the numbers on the Models screen are the latest ones.
 - **Speed** ("Quick", "Moderate") is how fast the model answered on our
   test Mac. Your Mac may be faster or slower.
 
 ### What each verdict means
 
 - **Works well:** passed, and on by default.
-- **Beta:** passed, and offered as a Beta you turn on yourself.
-- **Not yet:** tested, and the plain version is still better. That job
-  keeps its plain version.
+- **Tested:** on by default, with how often it was wrong in our tests in
+  its note. Switch it off in **Each job uses** if you'd rather have the
+  plain version.
+- **Beta** (Bot's written answers): offered as a Beta you turn on
+  yourself.
+- **Not yet:** not tested in its current form on that model, or the plain
+  version is still better. That job keeps its plain version.
 
 Attention hints need no model at all: they are built from the facts.
 

@@ -425,6 +425,36 @@ retries only Apple's known transient failures (up to four tries, 30 s,
 60 s, 120 s apart) and fails at once on anything else. If a run still
 fails on one of them, re-run its failed jobs from the run page.
 
+**The AI jobs' accuracy round (D-157), every release.** The AI jobs run
+by default wherever an engine runs them (the feed's summaries, turn
+reviews, the digest, Bot's watch card); their accuracy bars (D-130,
+D-149) are targets each release moves towards, not ship gates. So every
+release, before its Beta promotion, runs one short round per AI job:
+1. **Cases:** the job's held-out set, plus new ones from "This is wrong"
+   reports. Those stay on the Mac they were made on; on the maintainer's
+   and the lab's Macs, export them from a copy of the database
+   (`cargo run --offline -p juggler-app --example wrong_cases -- --db
+   <copy>/juggler.sqlite --out <scratch>/cases.jsonl`) and turn each into a
+   made-up lab turn of the same shape
+   (`docs/qa/evidence/AJ-E3709/harness/wrong_cases.py seeds`). The export
+   and the seeds never enter the repository; only their counts do
+   (`wrong_cases.py counts`).
+2. **Measure** each job on each engine it runs on, blind, as the last
+   round did (AJ-E3709's harness): preference against the plain version
+   and verified wrong details.
+3. **Record** in the job's evidence manifest a row for the release: its
+   numbers, the count of "This is wrong" reports per job, and **one
+   concrete improvement** made from what the round found (or the next one
+   chosen, with why).
+4. **Update the notes** in `config/remote/models-ledger.json`, the
+   built-in list (`features/ai/models/builtin.json`) and the channel's
+   `config/remote/<channel>.json` with the new figures, rounded against
+   us, never in our favour. A changed channel file is live only after a
+   **Publish config** run (Remote configuration, below).
+The hard lines are never traded for a default: nothing acted on or saved
+without the user's click, the injection guards, and the support check
+that refuses an unsupported claim (a refused draft shows the plain words).
+
 **When to promote (D-138).** Releases flow continuously: every good batch goes to main and Nightly, at most one planned nightly a day. Promotions are periodic, not per version: at each beta promotion point, about every 3 days, the latest nightly that has been tested long enough goes to beta, and the nightlies in between are skipped. Stable works the same way from beta, at its own, longer cadence, and takes the latest beta with enough soak and testing, whatever its version. Nothing is frozen for a soak.
 
 **Promoting a version to beta:**
@@ -450,7 +480,11 @@ fails on one of them, re-run its failed jobs from the run page.
      confirm they still allow a user's own installed `claude -p` on their
      own subscription. If they no longer do, the Beta is switched off in
      that release (its gate fails), and the notes say so.
-4. **Notes for users.** Write `docs/releases/X.Y.Z.md` on `main` (they
+4. **The AI jobs' accuracy round** (D-157, above): each AI job's row for
+   this release in its evidence manifest (its numbers, its "This is
+   wrong" count, one improvement), and the models' notes updated and
+   published if they changed.
+5. **Notes for users.** Write `docs/releases/X.Y.Z.md` on `main` (they
    replace the generated nightly notes). The website shows this text as is,
    and `scripts/release_notes_check.sh X.Y.Z` enforces the rules:
    - The first line is one plain sentence on what the release is about.
@@ -462,7 +496,7 @@ fails on one of them, re-run its failed jobs from the run page.
      features as beta, and never call switching lossless.
    - No task IDs, PR numbers, internal names or file paths. No raw HTML:
      screenshots are uploaded to the release and linked with Markdown.
-5. **The update on a real setup.** Updates are where real data and real
+6. **The update on a real setup.** Updates are where real data and real
    signing meet, and two updates in a row failed there and nowhere else
    (0.1.0: a signature without its version; 0.1.3: a project name read as
    a key by the backup before the update). On the Mac with the real setup,
@@ -489,7 +523,7 @@ fails on one of them, re-run its failed jobs from the run page.
    It runs the app in a throwaway home, and must say `first-open: OK`
    (the updating window, then the main window, then a clean quit). Every
    release candidate runs it.
-6. **Run Promote** (`workflow_dispatch`): version `X.Y.Z`, channel `beta`.
+7. **Run Promote** (`workflow_dispatch`): version `X.Y.Z`, channel `beta`.
    It checks the build, the notes and the D-24 requirements
    (`scripts/promotion_rules.py`: the build exists and no `blocker` is
    open; D-99 moved D-24's days of use from nightly to beta), that usage statistics are collected for the version
@@ -504,7 +538,7 @@ fails on one of them, re-run its failed jobs from the run page.
    tree; every shard passed) counts, otherwise it runs there (ADR-0025).
    Then it waits for your approval in the run. Approving points the beta feed at the build, puts the notes on
    the release and in its feed, and tags it `beta/vX.Y.Z`.
-7. **Check it.** Install the `.dmg` on a clean Mac and open it: Gatekeeper
+8. **Check it.** Install the `.dmg` on a clean Mac and open it: Gatekeeper
    must not complain. Settings › About & updates shows the version.
 
 **Promoting a version to stable** works the same way, with channel
