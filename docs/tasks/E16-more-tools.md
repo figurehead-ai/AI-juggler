@@ -63,7 +63,7 @@
 **Research basis**: `opencode.md`.
 **Handover note**: The maintainer chooses v1, v2 or both; default both.
 
-### AJ-E1603 Kimi Code CLI | Status: IN-PROGRESS (R1, R2 and R4 evidenced; R3 built 2026-11-13 under D-106 and evidenced on fixtures — limit hits keyless, the windows from `kimi web` attached or started briefly, labelled experimental; the monthly window's display and the website's privacy line left; live check pending, AJ-E1612) | Priority P0 | Effort M | Depends: AJ-E1521
+### AJ-E1603 Kimi Code CLI | Status: IN-PROGRESS (R1, R2 and R4 evidenced; R3 built 2026-11-13 under D-106 and evidenced on fixtures — limit hits keyless, the windows from `kimi web` attached or started briefly, labelled experimental; the month shown as its own limit 2026-11-28; the month's code share left for the walk batch, the website's privacy line for the website's repo; live check pending, AJ-E1612) | Priority P0 | Effort M | Depends: AJ-E1521
 **Goal**: Kimi Code runs with separate accounts and real quota windows.
 **User story**: As a Kimi member, I see my 5-hour, 7-day and monthly windows and juggle Kimi accounts.
 **Requirements**:
@@ -80,7 +80,7 @@
 **Research basis**: `kimi.md`.
 **Handover note**: The device quota per home is unknown; the live check finds out.
 
-### AJ-E1604 Grok Build CLI | Status: IN-PROGRESS (Req.1–3 evidenced; Req.4's token reading awaits the live check of signals.json; live check pending, AJ-E1612) | Priority P1 | Effort M | Depends: AJ-E1521
+### AJ-E1604 Grok Build CLI | Status: IN-PROGRESS (Req.1–3 evidenced, R3's `-c` on 2026-11-28; Req.4's token reading awaits the live check of signals.json; live check pending, AJ-E1612) | Priority P1 | Effort M | Depends: AJ-E1521
 **Goal**: Grok Build runs with separate accounts and never touches the user's Claude setup.
 **User story**: As an X Subscription user, I run Grok sessions beside the rest.
 **Requirements**:
@@ -97,7 +97,7 @@
 **Research basis**: `grok.md`.
 **Handover note**: —
 
-### AJ-E1605 ZCode | Status: IN-PROGRESS (rounds 1–3 built 2026-11-13: ZCode.app ships no terminal UI, so round 3 runs it driven over its engine's own app-server on the app's own runtime; R1–R7 on fixtures and a stand-in app-server, limit hits from its store, a pack into ZCode by its own import proven live with no sign-in; sending a turn, the provider-headers reply and the reset's zone UNPROVEN until AJ-E1612) | Priority P1 | Effort L | Depends: AJ-E1521
+### AJ-E1605 ZCode | Status: IN-PROGRESS (rounds 1–3 built 2026-11-13: ZCode.app ships no terminal UI, so round 3 runs it driven over its engine's own app-server on the app's own runtime; R1–R7 on fixtures and a stand-in app-server, limit hits from its store, a pack into ZCode by its own import proven live with no sign-in; sending a turn, the provider-headers reply and the reset's zone UNPROVEN until AJ-E1612; 2026-11-28: the launch check wired into the driven start, the screens with ZCode captured and its App page no longer saying it runs in a terminal) | Priority P1 | Effort L | Depends: AJ-E1521
 **Goal**: ZCode, promised in the README and SPEC, ships.
 **User story**: As a GLM subscriber, I juggle ZCode with my other tools.
 **Requirements** (SPEC §4.3; numbered 2026-11-13 after re-checking the research on the installed app, desktop 3.15.3 / engine 0.16.9):
@@ -132,7 +132,7 @@
 **Research basis**: `kiro.md`.
 **Handover note**: Old Kiro CLI builds stop connecting on 2026-11-09; support V3 only.
 
-### AJ-E1607 Hermes Agent | Status: IN-PROGRESS (built 2026-11-13 from its MIT source at 422ad186: a HERMES_HOME and gateway lock folder per account, the guard through Hermes' own policy layer, sessions from state.db, `hermes usage --json`, an owned gateway ended by its process group; nothing run live until AJ-E1612) | Priority P2 | Effort M | Depends: AJ-E1521
+### AJ-E1607 Hermes Agent | Status: IN-PROGRESS (built 2026-11-13 from its MIT source at 422ad186: a HERMES_HOME and gateway lock folder per account, the guard through Hermes' own policy layer, sessions from state.db, `hermes usage --json`, an owned gateway ended by its process group; nothing run live until AJ-E1612; the app tying an owned gateway to a session's life needs an adapter-contract seam, not built, 2026-11-28) | Priority P2 | Effort M | Depends: AJ-E1521
 **Goal**: Hermes Agent runs with its own profiles, kept away from managed Codex and Claude homes.
 **User story**: As a Nous Portal user, I juggle Hermes profiles.
 **Requirements**:
@@ -148,7 +148,7 @@
 **Research basis**: `hermes.md`.
 **Handover note**: The Nous Portal allows one account per person (§5.1).
 
-### AJ-E1608 Muse (Meta) CLI | Status: IN-PROGRESS (built 2026-11-13: R1–R3 on fixtures, the MIT SDK's transcripts and a live `muse serve --provider echo`; API-key accounts for every account but the user's own, whose Keychain sign-in is one per Mac; separate subscription sign-ins wired behind a flag that stays off; a real turn, real usage and two subscription accounts apart UNPROVEN until AJ-E1612, D-107) | Priority P2 | Effort M | Depends: AJ-E1521
+### AJ-E1608 Muse (Meta) CLI | Status: IN-PROGRESS (built 2026-11-13: R1–R3 on fixtures, the MIT SDK's transcripts and a live `muse serve --provider echo`; API-key accounts for every account but the user's own, whose Keychain sign-in is one per Mac; separate subscription sign-ins wired behind a flag that stays off; a real turn, real usage and two subscription accounts apart UNPROVEN until AJ-E1612, D-107; the usage read on the App's own sign-in backend (ad1bd25ae) built and tested 2026-11-28) | Priority P2 | Effort M | Depends: AJ-E1521
 **Goal**: Meta's `muse` CLI runs, API-key accounts first.
 **User story**: As a Muse user, I see its 5-hour and weekly windows beside my other tools.
 **Requirements**:
@@ -212,7 +212,7 @@
 **Files to touch**: `crates/juggler-adapters/src/opencode.rs`, `grok_build.rs`.
 **Handover note**: —
 
-### AJ-E1615 The sign-in surface: each App's own accessible name, the right provider, a fresh state on exit | Status: IN-PROGRESS (found 2026-11-16 by the AJ-E1612 sitting-2 dry run, `docs/qa/evidence/AJ-E1612/dry-run.md`; all three fixes are built on release/0.5: finding 1 in 11f3df7b3, finding 2 in 67266d82f, finding 3 in b1f51a136 and 045c97acb, with tests; also on release/0.4.6, where findings 1 and 2 are cherry-picked. Open: the a11y gate on the Sign in terminal page, [manifest](../qa/evidence/AJ-E1615/manifest.md) R4) | Priority P1 | Effort S | Depends: AJ-E1612
+### AJ-E1615 The sign-in surface: each App's own accessible name, the right provider, a fresh state on exit | Status: DONE-EVIDENCED (found 2026-11-16 by the AJ-E1612 sitting-2 dry run, `docs/qa/evidence/AJ-E1612/dry-run.md`; the three fixes built on release/0.5 in 11f3df7b3, 67266d82f, b1f51a136 and 045c97acb, with tests; the a11y gate on the Sign in terminal page run 2026-11-28, `ui/tests/visual/sign-in-a11y.spec.ts`, [manifest](../qa/evidence/AJ-E1615/manifest.md)) | Priority P1 | Effort S | Depends: AJ-E1612
 **Goal**: The sign-in row, its button and its terminal belong to one App, name the right provider, and leave Home correct when the sign-in ends.
 **User story**: As a user with two Apps of the same label, or an assistive-tech user, I start the sign-in of the App I mean, and Home stops asking once I have signed in.
 **Findings**:
@@ -230,7 +230,7 @@
 **Files to touch**: `ui/src/screens/WorkPanels.tsx`, Home's Needs-you row, the sign-in terminal's exit event path.
 **Handover note**: —
 
-### AJ-E1610 Desktop apps: open, keep alive, focus, and reply where a route exists | Status: IN-PROGRESS (built 2026-11-15 on fixtures: one table of the AI desktop apps in `juggler-adapters` (`desktop_apps.json`), each found by its bundle or bundle id (Kimi Code by its own folder), offered when seen running, opened, kept alive and focused as every App; only documented or live-checked links are sent, the Claude app's `code/continue` and `needs-input` declared unverified; replies only through Hermes' gateway; each track-only part says why on the App page; Antigravity's consumer plans never driven; every live part pending AJ-E1612) | Priority P1 | Effort M | Depends: AJ-E413, AJ-E414
+### AJ-E1610 Desktop apps: open, keep alive, focus, and reply where a route exists | Status: IN-PROGRESS (built 2026-11-15 on fixtures: one table of the AI desktop apps in `juggler-adapters` (`desktop_apps.json`), each found by its bundle or bundle id (Kimi Code by its own folder), offered when seen running, opened, kept alive and focused as every App; only documented or live-checked links are sent, the Claude app's `code/continue` and `needs-input` declared unverified; replies only through Hermes' gateway; each track-only part says why on the App page; Antigravity's consumer plans never driven; What works from here captured in both themes 2026-11-28; every live part pending AJ-E1612) | Priority P1 | Effort M | Depends: AJ-E413, AJ-E414
 **Goal**: Every AI desktop app on the Mac shows up in AI Juggler as an App, opens, stays alive and comes into focus like every other App, and takes replies and shows its sessions wherever a sanctioned route exists (D-105, D-66, D-106).
 **User story**: As a user with the Claude app, Cursor, Kiro IDE and Antigravity open, I see them in This Mac and the rail, open or keep each one running, jump to the right window, and answer their sessions from AI Juggler where the app allows it.
 **Requirements** (rewritten 2026-11-13 against D-105, D-66 and D-106; "track-only" was the old default):
