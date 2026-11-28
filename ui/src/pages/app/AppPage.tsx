@@ -42,6 +42,7 @@ import { useLaunchSettings } from "./useLaunchSettings";
 import { RelatedPools, usePagePools } from "../../components/RelatedPools";
 import { AccountDoor, Dot, MacDoor, SessionToolChip, SharedRoom } from "../session/HeaderDoors";
 import { useApps, type AppModel } from "../../lib/apps";
+import { useTools } from "../../lib/tools";
 import { signInUnchecked, useSubscriptions } from "../../lib/subscriptions";
 import { accountForApp } from "./AppTerms";
 import { appItems, openHere, useWorkedProjects } from "../../lib/app-items";
@@ -246,13 +247,17 @@ function soonestReset(sessions: InstanceInfo[], folder: string | null): number |
 /** Whether it runs and where, then its Account (a door, AJ-E3104). A
  * desktop App starts at its state: its app is its title's first word, and
  * its sessions are counted on the Sessions tab and in Open now, not here
- * again (the 0.4 review, 47). A CLI App says it runs in a terminal. */
-export function appFactParts(app: Pick<AppModel, "kind" | "tool" | "app" | "place">, now: number): string[] {
-  return [app.kind === "cli" ? (app.tool ? "runs in a terminal" : `${app.app} in a terminal`) : null, app.place ? placeWords(app.place, now) : null].filter((part): part is string => part !== null);
+ * again (the 0.4 review, 47). A CLI App says it runs in a terminal, or,
+ * for a tool with no terminal (AJ-E1605 R7: ZCode's app ships none), how
+ * its sessions run instead (`drivenOnly`, its runtime's words). */
+export function appFactParts(app: Pick<AppModel, "kind" | "tool" | "app" | "place">, now: number, drivenOnly: string | null = null): string[] {
+  const runs = drivenOnly ? `runs through ${drivenOnly}` : app.tool ? "runs in a terminal" : `${app.app} in a terminal`;
+  return [app.kind === "cli" ? runs : null, app.place ? placeWords(app.place, now) : null].filter((part): part is string => part !== null);
 }
 
 function AppFacts({ app, now, sharedWith, unchecked }: { app: AppModel; now: number; sharedWith: readonly string[]; unchecked: string | null }): JSX.Element {
-  const parts = appFactParts(app, now);
+  const runtime = useTools().find((tool) => tool.id === app.tool)?.runtime;
+  const parts = appFactParts(app, now, runtime?.terminal === false ? runtime.label : null);
   return (
     <>
       {app.kind === "cli" && app.tool && <SessionToolChip tool={app.tool} />}

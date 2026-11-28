@@ -133,6 +133,7 @@ pub fn spec_info(adapter: &dyn HarnessAdapter) -> ToolSpecInfo {
             label: driven.label().to_owned(),
             beta: driven.maturity() == juggler_adapter::runtime::Maturity::Beta,
             terms_note: driven.terms_note().map(str::to_owned),
+            terminal: driven.terminal_ui(),
         }),
     }
 }

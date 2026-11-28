@@ -53,6 +53,10 @@ pub struct ToolRuntimeInfo {
     pub beta: bool,
     /// How it stands under the tool's terms, in one line.
     pub terms_note: Option<String>,
+    /// AJ-E1605 R7: whether the tool has a terminal too; `false` when its
+    /// sessions run only this way (`ZCode`, whose app ships no terminal
+    /// UI), so no screen says it runs in a terminal.
+    pub terminal: bool,
 }
 
 /// What a screen needs to know a tool can do.

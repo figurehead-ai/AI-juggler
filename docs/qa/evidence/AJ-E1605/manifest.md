@@ -74,7 +74,7 @@ endpoint table; nothing calls them). Each finding is sourced in § D.
 | R6 switching from ZCode (a replay into Claude Code or Codex) and every pair unvalidated until the live check | live: AJ-E1612 | — | — | UNPROVEN | branch head | 2026-11-13 | claude-opus |
 | R7 ADR-0019: ZCode is data (its spec; its terms in AJ-E1518's register, read 2026-11-13; its letter mark), registered with no new tool-id literal outside its adapter (the usage pipeline's own ZCode branch removed); shown in Add account, first run and its page from its spec alone | `zcode_adapter::the_spec_describes_zcode_as_data`; `trust::every_tool_names_its_terms_and_the_preview_matches`; `just tool-literals`; `zcode_provider::zcode_is_listed_isolated_and_its_shell_line_pins_its_tree` | pass | pass | PASS | branch head | 2026-11-13 | claude-opus |
 | R7 it passes the kit (AJ-E1521), now with driven-only tools (a refused terminal launch checked on the driven launch, no terminal view) and store-kept limit hits (`limit_records`) | `cargo test -p juggler-adapters --test adapter_conformance` — 120 of 120 (ZCode 15 of 15) | 120 pass | 120 pass | PASS | branch head | 2026-11-13 | claude-opus |
-| R7 the screens with ZCode in them, looked at | not captured this round (the preview catalog carries ZCode; no visual baseline was regenerated) | — | — | UNPROVEN | branch head | 2026-11-13 | claude-opus |
+| R7 the screens with ZCode in them, looked at (2026-11-28) | `cd ui && ./node_modules/.bin/playwright test tests/visual/zcode-gallery.spec.ts --workers=1` (fixtures only): Add account's chooser lists ZCode ([dark](add-account-zcode-dark.png), [light](add-account-zcode-light.png)); a ZCode App's page ([dark](app-page-zcode-dark.png), [light](app-page-zcode-light.png)); axe 0 critical/serious | each screen right, both themes | the first capture showed the App page saying "runs in a terminal" for ZCode, which has none (a real bug): fixed, the tools catalog's runtime now carries `terminal` from the adapter (`DrivenRuntime::terminal_ui`) and the page says "runs through ZCode's app server" (vitest `app-facts-driven.test.tsx`, 2); recaptured and looked at; 4 passed. Left for the walk batch: the App still reads "ZCode CLI" with a CLI chip, and its limits read "Not measured yet" until the plan's caps are entered | PASS (test: `zcode-gallery.spec.ts`, `app-facts-driven.test.tsx`) | this commit | 2026-11-28 | claude-opus |
 
 ## Live import run (2026-11-13, claude-opus)
 
@@ -118,3 +118,18 @@ throwaway folder was deleted afterwards.
 - The plan's pools read from anywhere: the engine never asks for them.
 - Its sub-agents: "not supported" with the reason; the agent tools; the
   desktop app per App.
+
+## Verdicts per requirement (2026-11-28, claude-opus, release/0.5.3)
+
+| R | Verdict |
+|---|---|
+| R1 discovery by bundle, engine, version | PASS (test: `zcode_adapter::zcode_is_found_by_its_app_bundle_and_versioned_by_its_engine`) |
+| R2 isolation, sign-in probe, driven runtime | PASS on fixtures and the stand-in (test: `zcode_adapter::each_app_has_its_own_tree_and_zcodes_own_runs_with_the_variables_unset`, `zcode_app_server::a_session_opens_subscribes_and_runs_a_turn_with_the_users_answers`) |
+| R2 the launch check, wired | PASS (test: `zcode_app_server::the_app_refuses_a_session_whose_store_is_not_in_the_apps_tree`) |
+| R2 the variables honoured by a signed-in engine; a turn sent live | sign-in sitting |
+| R3 sessions read-only, resume, `-c` recognised | PASS (test: `zcode_adapter::sessions_come_from_the_store_read_only_and_byte_for_byte_unchanged`; live import read back 2 turns) |
+| R4 Computed credits, plan caps, limit hits | PASS on fixtures (test: `quota_ingest::zcode_events_compute_credits_with_peak_and_offpeak`, `zcode_provider::its_limits_are_the_plans_caps_and_never_claimed_read`); real credits and the reset's zone: sign-in sitting |
+| R5 rules, skills, MCP join the sync; bring-in | PASS (test: `zcode_adapter::every_app_shares_the_rules_skills_and_servers_in_the_home_folder`, `a_tree_is_used_in_place_or_copied_without_its_sign_in_store_or_logs`); a server reaching a managed engine: sign-in sitting |
+| R6 packs both ways; unproven routes hidden by default, shown only under Settings › Beta | into ZCode PASS (test: `zcode_app_server::a_pack_comes_in_by_zcodes_own_import`, live import); out of ZCode: sign-in sitting. The default-hidden rule was read, not changed (the switch builder holds those files): `targets.rs` drops a pair that isn't validated unless beta switches are on, and every ZCode pair is unvalidated (`validation.rs`: ZCode isn't one of the CI-green adapters); the row's badge carries "· Beta" only with beta on. Its test with ZCode targets: walk batch (D-137), after the switch builder's work |
+| R7 ADR-0019 data, the kit | PASS (test: kit 120/120, `zcode_adapter::the_spec_describes_zcode_as_data`) |
+| R7 the screens with ZCode, looked at | PASS (test: `zcode-gallery.spec.ts`; captures in this folder, see the row above) |
