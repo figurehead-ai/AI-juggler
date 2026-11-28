@@ -116,7 +116,10 @@ export function hostWords(host: string | null | undefined): string | null {
  * (`app:<host>:<instance>`); `fallback`: the label the item came with,
  * shown when no remembered place matches (a CLI App's Account name is
  * already its display name). */
-export function profileWords(appKey: string | null | undefined, fallback: string | null | undefined, places: readonly { app_id: string | null; instance: string | null; profile: string | null }[] | null | undefined): string | null {
+/** What `profileWords` reads of a remembered app or profile. */
+export type ProfileSource = { app_id: string | null; instance: string | null; profile: string | null };
+
+export function profileWords(appKey: string | null | undefined, fallback: string | null | undefined, places: readonly ProfileSource[] | null | undefined): string | null {
   const parts = appKey?.startsWith("app:") ? appKey.split(":") : null;
   if (parts && parts.length >= 3 && places) {
     const host = parts[1];
