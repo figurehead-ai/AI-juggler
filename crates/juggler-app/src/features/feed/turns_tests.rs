@@ -353,6 +353,9 @@ fn a_transcript_gone_falls_back_to_saying_only_when_it_was_active() {
 
 #[test]
 fn with_last_messages_off_no_transcript_is_read_for_its_words() {
+    let _alone = super::FORGETTING
+        .write()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let lab = lab(turns);
     // Read once while on: kept; turning it off forgets what was kept.
     assert_eq!(mine(&page(&lab.state, None, 30).items).len(), 2);
@@ -688,4 +691,299 @@ fn a_working_sessions_open_turn_isnt_read_again_at_each_page() {
         Some("Now add div")
     );
     assert_eq!(after.as_slice(), super::whole(&path).unwrap().as_slice());
+}
+
+/// A working session's transcript, a step at a time: `turns` turns, each
+/// a request, a thought and a command (its result, failed every third),
+/// an edit and its result, a reply (a question every fourth), and a tool's
+/// own line now and then (it ends the turn before it).
+fn work(cwd: &Path, turns: usize) -> Vec<String> {
+    let mut lines = Vec::new();
+    let file = cwd.join("src/calc.rs");
+    for n in 0..turns {
+        let at = |second: usize| format!("2026-11-26T11:{:02}:{:02}Z", n % 60, second);
+        lines.push(line(
+            "user",
+            &at(0),
+            &json!(format!("Step {n}: add op{n}")),
+            cwd,
+        ));
+        lines.push(line(
+            "assistant",
+            &at(2),
+            &json!([
+                {"type": "thinking", "thinking": format!("op{n} goes after the others")},
+                {"type": "tool_use", "id": format!("b{n}"), "name": "Bash", "input": {"command": format!("cargo test op{n}")}},
+            ]),
+            cwd,
+        ));
+        lines.push(line(
+            "user",
+            &at(4),
+            &json!([{"type": "tool_result", "tool_use_id": format!("b{n}"), "content": "x".repeat(2_000), "is_error": n % 3 == 0}]),
+            cwd,
+        ));
+        lines.push(line(
+            "assistant",
+            &at(6),
+            &json!([
+                {"type": "tool_use", "id": format!("e{n}"), "name": "Edit", "input": {"file_path": file, "old_string": "fn add", "new_string": format!("fn op{n}\nfn add")}},
+            ]),
+            cwd,
+        ));
+        lines.push(line(
+            "user",
+            &at(8),
+            &json!([{"type": "tool_result", "tool_use_id": format!("e{n}"), "content": "ok"}]),
+            cwd,
+        ));
+        let reply = if n % 4 == 3 {
+            format!("Added op{n}. Should it round?")
+        } else {
+            format!("Added op{n}; the tests pass.")
+        };
+        lines.push(line(
+            "assistant",
+            &at(10),
+            &json!([{"type": "text", "text": reply}]),
+            cwd,
+        ));
+        if n % 5 == 4 {
+            lines.push(line(
+                "user",
+                &at(12),
+                &json!("<command-name>/clear</command-name>"),
+                cwd,
+            ));
+        }
+    }
+    lines
+}
+
+fn append_bytes(path: &Path, bytes: &[u8]) {
+    use std::io::Write as _;
+    std::fs::OpenOptions::new()
+        .append(true)
+        .open(path)
+        .unwrap()
+        .write_all(bytes)
+        .unwrap();
+}
+
+/// AJ-E805 R3: a transcript that grows a step at a time (some lines in two
+/// writes, the page reading between them) is read on, never again from its
+/// newest request: each read parses only the bytes appended since, and its
+/// turn ends equal a whole read's at every step.
+#[test]
+fn a_growing_transcript_read_on_parses_only_what_was_appended_and_equals_a_whole_read() {
+    let _counted = super::FORGETTING
+        .read()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path().join("calc");
+    let path = dir.path().join("t.jsonl");
+    let lines = work(&cwd, 14);
+    std::fs::write(&path, lines[..2].join("\n") + "\n").unwrap();
+    let budget = super::Budget::of(std::time::Duration::from_secs(60));
+    let first = super::ends_of(&path, &budget).unwrap();
+    assert_eq!(first.as_slice(), super::whole(&path).unwrap().as_slice());
+    let mut steps = 0;
+    for (n, one) in lines[2..].iter().enumerate() {
+        let one = format!("{one}\n");
+        let pieces: Vec<&[u8]> = if n % 3 == 1 {
+            let (a, b) = one.as_bytes().split_at(one.len() / 2);
+            vec![a, b]
+        } else {
+            vec![one.as_bytes()]
+        };
+        for piece in pieces {
+            append_bytes(&path, piece);
+            let before = crate::features::conversations::last_messages::parsed();
+            let ends = super::ends_of(&path, &budget).unwrap();
+            let parsed = crate::features::conversations::last_messages::parsed() - before;
+            assert_eq!(
+                parsed,
+                piece.len() as u64,
+                "step {n}: only the appended bytes"
+            );
+            assert_eq!(
+                ends.as_slice(),
+                super::whole(&path).unwrap().as_slice(),
+                "step {n}: as a whole read"
+            );
+            steps += 1;
+        }
+    }
+    assert!(steps > 90, "{steps}");
+    let ends = super::ends_of(&path, &budget).unwrap();
+    assert_eq!(ends.len(), 14, "every turn told");
+    assert_eq!(
+        ends.last().unwrap().facts.request.as_deref(),
+        Some("Step 13: add op13")
+    );
+    // Unchanged: nothing parsed.
+    let before = crate::features::conversations::last_messages::parsed();
+    super::ends_of(&path, &budget).unwrap();
+    assert_eq!(
+        crate::features::conversations::last_messages::parsed(),
+        before
+    );
+}
+
+/// AJ-E805 R3: a transcript written over (its first bytes changed, longer
+/// than it was), replaced by another file or cut shorter is read again
+/// from its end, never read on from where the last read stopped.
+#[test]
+fn a_transcript_written_over_replaced_or_shorter_is_read_again_whole() {
+    let _counted = super::FORGETTING
+        .read()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path().join("calc");
+    let path = dir.path().join("t.jsonl");
+    let lines = work(&cwd, 6);
+    std::fs::write(&path, lines[..20].join("\n") + "\n").unwrap();
+    let budget = super::Budget::of(std::time::Duration::from_secs(60));
+    super::ends_of(&path, &budget).unwrap();
+    let len = std::fs::metadata(&path).unwrap().len();
+    // Written over in place, longer: the other turns from the start.
+    {
+        use std::io::{Seek as _, Write as _};
+        let mut file = std::fs::OpenOptions::new().write(true).open(&path).unwrap();
+        let other = work(&cwd.join("other"), 6);
+        let text = other.join("\n") + "\n";
+        assert!(text.len() as u64 > len);
+        file.seek(std::io::SeekFrom::Start(0)).unwrap();
+        file.write_all(text.as_bytes()).unwrap();
+    }
+    let before = crate::features::conversations::last_messages::parsed();
+    let ends = super::ends_of(&path, &budget).unwrap();
+    assert!(
+        crate::features::conversations::last_messages::parsed() - before
+            >= std::fs::metadata(&path).unwrap().len(),
+        "read again whole"
+    );
+    assert_eq!(ends.as_slice(), super::whole(&path).unwrap().as_slice());
+    // Replaced by another file, longer.
+    let next = dir.path().join("next.jsonl");
+    std::fs::write(&next, work(&cwd, 7).join("\n") + "\n").unwrap();
+    std::fs::rename(&next, &path).unwrap();
+    let ends = super::ends_of(&path, &budget).unwrap();
+    assert_eq!(ends.as_slice(), super::whole(&path).unwrap().as_slice());
+    assert_eq!(ends.len(), 7);
+    // Cut shorter.
+    std::fs::write(&path, lines[..8].join("\n") + "\n").unwrap();
+    let ends = super::ends_of(&path, &budget).unwrap();
+    assert_eq!(ends.as_slice(), super::whole(&path).unwrap().as_slice());
+    // The first turn, and the second's request and first call.
+    assert_eq!(ends.len(), 2);
+}
+
+/// AJ-E805 R3, the page's own count: after its first page, pages over a
+/// transcript that only grows parse only the bytes appended, a page over
+/// an unchanged one parses nothing, and no finished turn's diff stat is
+/// read again (only a turn newly told is).
+#[test]
+fn pages_over_append_only_growth_parse_only_what_was_appended() {
+    let _counted = super::FORGETTING
+        .read()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    use crate::features::conversations::last_messages::parsed;
+    use crate::features::feed::changes::reads;
+    let lab = lab(|cwd| work(cwd, 3));
+    let rest = work(&lab.cwd, 6);
+    let told = |feed: &Page<FeedItemInfo>| mine(&feed.items).len();
+    assert_eq!(told(&page(&lab.state, None, 30)), 3);
+    // Unchanged: nothing read.
+    let (bytes, stats) = (parsed(), reads());
+    assert_eq!(told(&page(&lab.state, None, 30)), 3);
+    assert_eq!((parsed() - bytes, reads() - stats), (0, 0));
+    let mut posts = 3;
+    for (n, one) in rest[work(&lab.cwd, 3).len()..].iter().enumerate() {
+        let one = format!("{one}\n");
+        append_bytes(&lab.transcript, one.as_bytes());
+        let (bytes, stats) = (parsed(), reads());
+        let feed = page(&lab.state, None, 30);
+        let now = told(&feed);
+        assert_eq!(
+            parsed() - bytes,
+            one.len() as u64,
+            "line {n}: the page parsed only what was appended"
+        );
+        assert_eq!(
+            reads() - stats,
+            (now - posts) as u64,
+            "line {n}: only a newly told turn's diff stat is read"
+        );
+        posts = now;
+    }
+    assert_eq!(posts, 6);
+}
+
+/// AJ-E805 R3: the page ranks its candidates a few chunks at a time (never
+/// every conversation copied and sorted): over many conversations, paged
+/// one and three at a time, every post comes once, newest first, as one
+/// page of them all gives.
+#[test]
+fn many_conversations_paged_a_few_at_a_time_come_once_each_in_order() {
+    let lab = lab(turns);
+    let folder = lab.transcript.parent().unwrap().to_path_buf();
+    for n in 0..23 {
+        let id = format!("0a1b2c3d-0000-4000-8000-{n:012}");
+        let at = |minute: usize, second: usize| {
+            format!(
+                "2026-11-2{}T{:02}:{minute:02}:{second:02}Z",
+                1 + n % 5,
+                8 + n % 7
+            )
+        };
+        let one = |kind: &str, when: String, content: Value| {
+            json!({"type": kind, "sessionId": id, "cwd": lab.cwd, "timestamp": when, "message": {"role": kind, "content": content}}).to_string()
+        };
+        write_lines(
+            &folder.join(format!("{id}.jsonl")),
+            &[
+                one("user", at(n, 0), json!(format!("Ask {n}"))),
+                one(
+                    "assistant",
+                    at(n, 5),
+                    json!([{"type": "text", "text": format!("Done {n}.")}]),
+                ),
+                one("user", at(n, 30), json!(format!("Again {n}"))),
+                one(
+                    "assistant",
+                    at(n, 40),
+                    json!([{"type": "text", "text": format!("Again done {n}.")}]),
+                ),
+            ],
+        );
+    }
+    crate::features::conversations::refresh_impl(&lab.state).unwrap();
+    let all = page(&lab.state, None, 200);
+    assert!(all.next_cursor.is_none());
+    assert!(all.items.len() >= 40, "{}", all.items.len());
+    let whole: Vec<(i64, String)> = all.items.iter().map(|p| (p.at_ms, p.id.clone())).collect();
+    let mut sorted = whole.clone();
+    sorted.sort_by_key(|p| std::cmp::Reverse(p.0));
+    assert_eq!(
+        whole.iter().map(|p| p.0).collect::<Vec<_>>(),
+        sorted.iter().map(|p| p.0).collect::<Vec<_>>(),
+        "newest first"
+    );
+    for limit in [1, 3] {
+        let mut seen = Vec::new();
+        let mut cursor = None;
+        for _ in 0..200 {
+            let feed = page(&lab.state, cursor, limit);
+            seen.extend(feed.items.iter().map(|p| (p.at_ms, p.id.clone())));
+            cursor = feed.next_cursor;
+            if cursor.is_none() {
+                break;
+            }
+        }
+        assert_eq!(
+            seen, whole,
+            "{limit} at a time: nothing repeated or skipped"
+        );
+    }
 }

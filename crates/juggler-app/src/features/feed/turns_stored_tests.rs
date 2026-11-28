@@ -247,6 +247,9 @@ fn the_review_reads_a_stores_turn_too() {
 
 #[test]
 fn with_last_messages_off_no_store_is_read_for_its_words() {
+    let _alone = super::FORGETTING
+        .write()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let lab = lab();
     lab.state
         .storage

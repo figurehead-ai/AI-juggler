@@ -407,6 +407,105 @@ impl ConversationIndex {
         )))
     }
 
+    /// AJ-E805 R3 (idle CPU, 0.5.3): the `most` conversations `rank` ranks
+    /// highest, merged as [`Self::all`] gives them, each with its rank,
+    /// and how many it ranks in all. `keep` is [`Self::all_where`]'s (it
+    /// holds of any of a conversation's files); `rank` sees each kept
+    /// conversation by its newest file (its time, its path, its tool, as
+    /// merged), `None` leaving it out. Ties go newest first, as
+    /// [`Self::all`]'s order. Nothing is copied but the ones returned: the
+    /// feed's page copied, merged and sorted all of a heavy Mac's 5,442
+    /// conversations to read its first few (about 10 ms a page). `rank`
+    /// runs under the index's lock: it must be quick and take no lock of
+    /// the index's.
+    ///
+    /// # Errors
+    ///
+    /// [`AppError::StatePoisoned`] when the index's lock is poisoned.
+    pub fn top_where<T>(
+        &self,
+        keep: impl Fn(&Conversation) -> bool,
+        mut rank: impl FnMut(&Conversation) -> Option<(i64, T)>,
+        most: usize,
+    ) -> AppResult<Ranked<T>> {
+        type Key<'a> = (&'a str, &'a str, &'a str);
+        let files = self.files.lock().map_err(|_| AppError::StatePoisoned)?;
+        // Each conversation's newest file, and whether `keep` holds of
+        // any of its files.
+        let mut newest: HashMap<Key<'_>, (&Conversation, bool)> = HashMap::new();
+        for c in files
+            .values()
+            .filter_map(|entry| entry.conversation.as_ref())
+        {
+            let kept = keep(c);
+            let at = (
+                c.account_id.as_str(),
+                c.tool.as_str(),
+                c.summary.id.as_str(),
+            );
+            newest
+                .entry(at)
+                .and_modify(|(was, any)| {
+                    if (c.summary.last_ms, &c.path) > (was.summary.last_ms, &was.path) {
+                        *was = c;
+                    }
+                    *any |= kept;
+                })
+                .or_insert((c, kept));
+        }
+        let mut ranked: Vec<(i64, T, &Conversation)> = newest
+            .into_values()
+            .filter(|(_, kept)| *kept)
+            .filter_map(|(c, _)| rank(c).map(|(at, with)| (at, with, c)))
+            .collect();
+        let total = ranked.len();
+        let order = |a: &(i64, T, &Conversation), b: &(i64, T, &Conversation)| {
+            b.0.cmp(&a.0)
+                .then_with(|| b.2.summary.last_ms.cmp(&a.2.summary.last_ms))
+                .then_with(|| a.2.path.cmp(&b.2.path))
+        };
+        if ranked.len() > most && most > 0 {
+            ranked.select_nth_unstable_by(most - 1, order);
+        }
+        ranked.truncate(most);
+        ranked.sort_by(order);
+        // The ones returned, merged with their threads' other files.
+        let wanted: HashMap<Key<'_>, usize> = ranked
+            .iter()
+            .enumerate()
+            .map(|(at, (_, _, c))| {
+                (
+                    (
+                        c.account_id.as_str(),
+                        c.tool.as_str(),
+                        c.summary.id.as_str(),
+                    ),
+                    at,
+                )
+            })
+            .collect();
+        let mut threads: Vec<Vec<Conversation>> = vec![Vec::new(); ranked.len()];
+        for c in files
+            .values()
+            .filter_map(|entry| entry.conversation.as_ref())
+        {
+            if let Some(at) = wanted.get(&(
+                c.account_id.as_str(),
+                c.tool.as_str(),
+                c.summary.id.as_str(),
+            )) {
+                threads[*at].push(c.clone());
+            }
+        }
+        let mut out = Vec::with_capacity(ranked.len());
+        for ((at, with, _), thread) in ranked.into_iter().zip(threads) {
+            if let Some(merged) = merged(thread.into_iter()).pop() {
+                out.push((at, with, merged));
+            }
+        }
+        Ok((out, total))
+    }
+
     /// 0.4.3: the list has been read whole once since the start (what a
     /// folder holds can be told from it).
     #[must_use]
@@ -677,6 +776,11 @@ impl ConversationIndex {
 }
 
 /// Newest activity first (then by file, so the order holds still).
+/// [`ConversationIndex::top_where`]'s answer: the conversations returned,
+/// each with its rank and what `rank` said with it, and how many it
+/// ranked in all.
+pub type Ranked<T> = (Vec<(i64, T, Conversation)>, usize);
+
 fn newest_first(mut conversations: Vec<Conversation>) -> Vec<Conversation> {
     conversations.sort_by(|a, b| {
         b.summary

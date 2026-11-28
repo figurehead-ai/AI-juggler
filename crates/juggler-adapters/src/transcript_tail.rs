@@ -119,6 +119,45 @@ impl<L: TailLog> TranscriptTail<L> {
         Ok(chunk.len() as u64)
     }
 
+    /// AJ-E805 R3: what was appended to `path` since the last read, at
+    /// most `most` bytes, read [`READ_PER_CALL`] at a time at most; how
+    /// many were read. Unlike [`Self::read_up_to`] it never starts over:
+    /// `None` when the file is no longer the one read (another file at the
+    /// path, or a shorter one), the tail left as it was, so a log made
+    /// with a scrub never goes on as a default one; the caller reads the
+    /// file again its own way.
+    ///
+    /// # Errors
+    ///
+    /// As [`TranscriptTail::read`].
+    pub fn grow(&mut self, path: &Path, most: u64) -> std::io::Result<Option<u64>> {
+        let mut file = std::fs::File::open(path)?;
+        let metadata = file.metadata()?;
+        if self.replaced_by(&metadata) {
+            return Ok(None);
+        }
+        self.file = Some(file_identity(&metadata));
+        let want = metadata.len().saturating_sub(self.offset).min(most);
+        if want == 0 {
+            return Ok(Some(0));
+        }
+        file.seek(SeekFrom::Start(self.offset))?;
+        let mut reader = file.take(want);
+        let mut chunk = vec![0u8; usize::try_from(want.min(256 * 1024)).unwrap_or(256 * 1024)];
+        let mut read = 0;
+        loop {
+            let got = reader.read(&mut chunk)?;
+            if got == 0 {
+                break;
+            }
+            let start = self.offset;
+            self.offset += got as u64;
+            self.take_in(&chunk[..got], start);
+            read += got as u64;
+        }
+        Ok(Some(read))
+    }
+
     /// The bytes `chunk`, which start at `start` in the file: whole lines
     /// to the log, the line still being written held (bounded).
     fn take_in(&mut self, chunk: &[u8], start: u64) {

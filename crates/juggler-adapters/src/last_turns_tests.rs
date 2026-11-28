@@ -565,3 +565,57 @@ fn the_last_turns_of_a_long_transcript_read_inside_the_budget() {
         times[2]
     );
 }
+
+/// AJ-E805 R3: a [`Follow`] goes on from a scan with only the bytes
+/// appended, its turns those a fresh scan gives; a file written over (its
+/// first bytes changed), replaced or shorter is not read on.
+#[test]
+fn a_follow_reads_only_what_was_appended_and_never_a_file_written_over() {
+    use std::io::Write as _;
+    let dir = tempfile::tempdir().unwrap();
+    let path = write(
+        dir.path(),
+        "s.jsonl",
+        &[claude("user", "one"), claude("assistant", "first")],
+    );
+    let page = page(&path, None, 10);
+    let mut follow = Follow::after(&path, page).unwrap();
+    assert_eq!(follow.grow(&path).unwrap(), Some(0), "nothing new");
+    let more = format!(
+        "{}\n{}\n",
+        claude("user", "two"),
+        claude("assistant", "second")
+    );
+    std::fs::OpenOptions::new()
+        .append(true)
+        .open(&path)
+        .unwrap()
+        .write_all(more.as_bytes())
+        .unwrap();
+    assert_eq!(follow.grow(&path).unwrap(), Some(more.len() as u64));
+    let fresh = page_of(&path, None, 10, Lines::Session);
+    assert_eq!(
+        texts(&follow.log().turns().iter().cloned().collect::<Vec<_>>()),
+        texts(&turns(&fresh))
+    );
+    follow.keep_from(follow.log().turns()[2].offset);
+    assert_eq!(follow.log().turns().len(), 2);
+    // Written over, longer: not read on.
+    let len = std::fs::metadata(&path).unwrap().len();
+    let other = [
+        claude("user", "ONE"),
+        claude("assistant", "other words, longer than the first"),
+    ]
+    .join("\n")
+        + "\n"
+        + &more
+        + &claude("user", "three")
+        + "\n";
+    assert!(other.len() as u64 > len);
+    std::fs::write(&path, &other).unwrap();
+    assert_eq!(follow.grow(&path).unwrap(), None);
+    // Shorter: not read on.
+    let mut short = Follow::after(&path, page_of(&path, None, 10, Lines::Session)).unwrap();
+    std::fs::write(&path, claude("user", "one") + "\n").unwrap();
+    assert_eq!(short.grow(&path).unwrap(), None);
+}

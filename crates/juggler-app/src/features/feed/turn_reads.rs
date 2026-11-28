@@ -52,7 +52,8 @@ impl Seen {
 
     /// Whether `now` is this file grown by lines appended (the same file,
     /// no shorter).
-    fn still(&self, now: &Self) -> bool {
+    #[must_use]
+    pub fn still(&self, now: &Self) -> bool {
         self.dev == now.dev && self.ino == now.ino && now.len >= self.len
     }
 }

@@ -14,11 +14,14 @@
 //!
 //! **Speed** (instant-and-paged). A transcript is read from its end (the
 //! last-messages reader's windows: 256 KB first, never the whole file),
-//! kept by its stamp (size and modification time), and when it grew read
-//! again only from its newest request on. A page spends at most
-//! [`PAGE_BUDGET`] on transcripts it hasn't read; past it, the rest are
-//! told without their facts until a later read finds them kept. Kept in
-//! memory only, never written anywhere.
+//! kept by its stamp (size and modification time), and when it grew only
+//! what was appended is parsed (AJ-E805 R3: the reading goes on,
+//! [`Following`], holding its turns from the newest turn end's request
+//! on; a file written over, replaced or shorter is read again from its
+//! end; a store's conversation is read again from its newest request on).
+//! A page spends at most [`PAGE_BUDGET`] on transcripts it hasn't read;
+//! past it, the rest are told without their facts until a later read
+//! finds them kept. Kept in memory only, never written anywhere.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -30,7 +33,7 @@ use juggler_adapters::turn_changes::SLACK_MS;
 use super::dto::{FeedItemInfo, FeedToolInfo, FeedTurnInfo};
 use crate::features::bot::guard::guard;
 use crate::features::conversations::feed::dto::TurnInfo;
-use crate::features::conversations::last_messages::{self, Ask, TURNS_MAX};
+use crate::features::conversations::last_messages::{self, Ask, Following, TURNS_MAX};
 use crate::features::digest::rollup::{cap, first_sentence};
 use crate::features::review::read::sees_turn_ends;
 use crate::features::review::turn::{TurnRead, ends_in, not_done_in, read_in, shown};
@@ -117,13 +120,26 @@ impl Budget {
     }
 }
 
-#[derive(Clone)]
+/// The most transcripts whose reading goes on ([`Following`]) at once:
+/// the ones read most lately (a working session's, read at every page),
+/// each holding only its newest turns.
+const FOLLOWS_MAX: usize = 48;
+
 struct Kept {
     stamp: String,
     len: u64,
     ends: Arc<Vec<TurnEnd>>,
     /// When it was read.
     read: Instant,
+    /// AJ-E805 R3: its reading, to go on from when the file grows: its
+    /// turns from its newest turn end's request on.
+    following: Option<Box<Following>>,
+}
+
+/// What was kept of a transcript, without its reading.
+struct Was {
+    len: u64,
+    ends: Arc<Vec<TurnEnd>>,
 }
 
 static KEPT: LazyLock<Mutex<HashMap<PathBuf, Kept>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
@@ -146,6 +162,12 @@ pub fn kept(path: &Path) -> Option<Arc<Vec<TurnEnd>>> {
         .map(|was| Arc::clone(&was.ends))
 }
 
+/// The tests that turn Last messages off forget what every other test
+/// kept (it is one memory): they hold this for writing, the tests that
+/// count what a read parses hold it for reading.
+#[cfg(test)]
+pub(crate) static FORGETTING: std::sync::RwLock<()> = std::sync::RwLock::new(());
+
 /// Forgets every transcript read (Last messages turned off).
 pub fn forget() {
     if let Ok(mut kept) = KEPT.lock() {
@@ -154,10 +176,11 @@ pub fn forget() {
 }
 
 /// The turn ends of the transcript at `path`, oldest first, at most
-/// [`ENDS_MAX`]: kept while the file is unchanged; when it grew, read
-/// again from its newest request on; else read from its end, while
-/// `budget` lasts. `None` when it can't be read (gone, stored compressed,
-/// no turns) or the budget is spent.
+/// [`ENDS_MAX`]: kept while the file is unchanged; when it grew, only
+/// what was appended is read (the reading goes on, [`Following`]; a
+/// store's conversation is read again from its newest request on); else
+/// read from its end, while `budget` lasts. `None` when it can't be read
+/// (gone, stored compressed, no turns) or the budget is spent.
 #[must_use]
 pub fn ends_of(path: &Path, budget: &Budget) -> Option<Arc<Vec<TurnEnd>>> {
     ends_while(path, budget, false)
@@ -170,27 +193,44 @@ pub fn ends_of(path: &Path, budget: &Budget) -> Option<Arc<Vec<TurnEnd>>> {
 #[must_use]
 pub fn ends_while(path: &Path, budget: &Budget, at_work: bool) -> Option<Arc<Vec<TurnEnd>>> {
     let (stamp, len) = now_of(path)?;
-    let was = KEPT.lock().ok()?.get(path).cloned();
-    if let Some(was) = &was
-        && (was.stamp == stamp
-            || (at_work
-                && len > was.len
-                && was.ends.last().is_some_and(|end| end.last)
-                && was.read.elapsed() < AT_WORK_EVERY))
-    {
-        return Some(Arc::clone(&was.ends));
-    }
-    if !budget.left() {
-        return None;
-    }
-    let ends = was
-        .filter(|was| len > was.len)
-        .and_then(|was| grown(path, &was))
-        .or_else(|| whole(path))?;
-    let ends = Arc::new(ends);
+    let (was, following) = {
+        let mut kept = KEPT.lock().ok()?;
+        match kept.get_mut(path) {
+            Some(was)
+                if was.stamp == stamp
+                    || (at_work
+                        && len > was.len
+                        && was.ends.last().is_some_and(|end| end.last)
+                        && was.read.elapsed() < AT_WORK_EVERY) =>
+            {
+                return Some(Arc::clone(&was.ends));
+            }
+            _ if !budget.left() => return None,
+            Some(was) => (
+                Some(Was {
+                    len: was.len,
+                    ends: Arc::clone(&was.ends),
+                }),
+                was.following.take(),
+            ),
+            None => (None, None),
+        }
+    };
+    let store = juggler_adapters::stored_turns::is_store(path);
+    let read = match (was, following) {
+        (Some(was), Some(following)) if len > was.len => followed(path, &was, following),
+        // A store's session grows by its parts too, its message count
+        // the same.
+        (Some(was), None) if len > was.len || (store && len >= was.len) => grown(path, &was),
+        _ => None,
+    };
+    let (ends, following) = read.or_else(|| whole_following(path))?;
     if let Ok(mut kept) = KEPT.lock() {
         if kept.len() >= KEPT_MAX && !kept.contains_key(path) {
             kept.clear();
+        }
+        if following.is_some() {
+            make_room(&mut kept, path);
         }
         kept.insert(
             path.to_path_buf(),
@@ -199,16 +239,42 @@ pub fn ends_while(path: &Path, budget: &Budget, at_work: bool) -> Option<Arc<Vec
                 len,
                 ends: Arc::clone(&ends),
                 read: Instant::now(),
+                following,
             },
         );
     }
     Some(ends)
 }
 
-/// The transcript's last turns, read from its end.
+/// Room for a reading of `path`: at most [`FOLLOWS_MAX`] are kept, the
+/// one read longest ago let go first.
+fn make_room(kept: &mut HashMap<PathBuf, Kept>, path: &Path) {
+    let mut others: Vec<&mut Kept> = kept
+        .iter_mut()
+        .filter(|(at, was)| at.as_path() != path && was.following.is_some())
+        .map(|(_, was)| was)
+        .collect();
+    if others.len() < FOLLOWS_MAX {
+        return;
+    }
+    if let Some(oldest) = others.iter_mut().min_by_key(|was| was.read) {
+        oldest.following = None;
+    }
+}
+
+/// What was read, and the reading that goes on from it.
+type Reading = (Arc<Vec<TurnEnd>>, Option<Box<Following>>);
+
+/// The transcript's last turns, read from its end (the tests' reference).
+#[cfg(test)]
 fn whole(path: &Path) -> Option<Vec<TurnEnd>> {
-    let page = last_messages::read(
-        Some(path),
+    whole_following(path).map(|(ends, _)| ends.as_ref().clone())
+}
+
+/// [`whole`], with the reading that goes on from it.
+fn whole_following(path: &Path) -> Option<Reading> {
+    let (page, following) = last_messages::read_following(
+        path,
         &Ask {
             max: Some(TURNS_MAX),
             ..Ask::default()
@@ -216,22 +282,65 @@ fn whole(path: &Path) -> Option<Vec<TurnEnd>> {
     );
     let mut ends = ends_from(shown(&page).ok()?);
     keep_newest(&mut ends);
-    Some(ends)
+    Some(trimmed(ends, following))
 }
 
-/// A grown transcript: what was kept before its newest request, and every
-/// turn from that request on, read forward. `None` when the read doesn't
-/// start at that request (the file was written over): read it whole.
-fn grown(path: &Path, was: &Kept) -> Option<Vec<TurnEnd>> {
+/// The ends, and the reading cut to the newest one's request on (the
+/// turns before it stand as told).
+fn trimmed(ends: Vec<TurnEnd>, following: Option<Following>) -> Reading {
+    let following = following.map(|mut following| {
+        if let Some(end) = ends.last() {
+            following.keep_from(end.offset);
+        }
+        Box::new(following)
+    });
+    (Arc::new(ends), following)
+}
+
+/// AJ-E805 R3: a grown transcript whose reading goes on: what was kept
+/// before the reading's first turn, and every turn from it, fed only what
+/// was appended. `None` when the file isn't read on, or the reading no
+/// longer starts at the newest end's request (its bound let it go): read
+/// it whole.
+fn followed(path: &Path, was: &Was, mut following: Box<Following>) -> Option<Reading> {
+    let Some(page) = last_messages::read_on(path, &mut following)? else {
+        // No line came whole since: the turns are as they were.
+        return Some((Arc::clone(&was.ends), Some(following)));
+    };
+    let turns = shown(&page).ok()?;
+    let first = turns.first()?.offset;
+    if was.ends.last().is_some_and(|end| end.offset != first) {
+        return None;
+    }
+    let mut ends: Vec<TurnEnd> = was
+        .ends
+        .iter()
+        .filter(|end| end.offset < first)
+        .cloned()
+        .collect();
+    ends.extend(ends_from(turns));
+    keep_newest(&mut ends);
+    let (ends, following) = trimmed(ends, Some(*following));
+    Some((ends, following))
+}
+
+/// A grown transcript with no reading kept (a store's conversation, or
+/// one let go): what was kept before its newest request, and every turn
+/// from that request on, read forward, the reading kept to go on from.
+/// `None` when the read doesn't start at that request (the file was
+/// written over): read it whole.
+fn grown(path: &Path, was: &Was) -> Option<Reading> {
     let from = was.ends.last()?.offset;
-    let page = last_messages::read(
-        Some(path),
-        &Ask {
-            from: Some(from),
-            max: Some(TURNS_MAX),
-            ..Ask::default()
-        },
-    );
+    let ask = Ask {
+        from: Some(from),
+        max: Some(TURNS_MAX),
+        ..Ask::default()
+    };
+    let (page, following) = if juggler_adapters::stored_turns::is_store(path) {
+        (last_messages::read(Some(path), &ask), None)
+    } else {
+        last_messages::read_following(path, &ask)
+    };
     let turns = shown(&page).ok()?;
     if turns.first().is_none_or(|turn| turn.offset != from) {
         return None;
@@ -244,7 +353,7 @@ fn grown(path: &Path, was: &Kept) -> Option<Vec<TurnEnd>> {
         .collect();
     ends.extend(ends_from(turns));
     keep_newest(&mut ends);
-    Some(ends)
+    Some(trimmed(ends, following))
 }
 
 fn keep_newest(ends: &mut Vec<TurnEnd>) {

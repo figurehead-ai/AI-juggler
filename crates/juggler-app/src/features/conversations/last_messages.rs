@@ -13,11 +13,12 @@
 //! search index; the text goes to the page and nowhere else. Off in
 //! Settings, nothing is read at all.
 
+use std::cell::Cell;
 use std::path::Path;
 use std::sync::Arc;
 
-use juggler_adapters::conversation_feed::Lines;
-use juggler_adapters::last_turns::{Back, read_forward, scan_back, stamp};
+use juggler_adapters::conversation_feed::{Lines, TurnLog};
+use juggler_adapters::last_turns::{Back, Follow, read_forward, scan_back, stamp};
 
 use super::feed::dto::{TurnInfo, turn_info};
 use crate::error::AppResult;
@@ -138,19 +139,121 @@ pub fn read_subagent(path: Option<&Path>, ask: &Ask) -> LastMessagesInfo {
 }
 
 fn read_by(path: Option<&Path>, ask: &Ask, lines: Lines) -> LastMessagesInfo {
+    read_page(path, ask, lines, false).0
+}
+
+thread_local! {
+    /// Transcript bytes this thread's reads parsed, for the tests that
+    /// hold a page to what was written since the last one (AJ-E805 R3).
+    static PARSED: Cell<u64> = const { Cell::new(0) };
+}
+
+/// How many transcript bytes this thread's reads have parsed so far
+/// (AJ-E805 R3: a page's turn reads are measured by it).
+#[must_use]
+pub fn parsed() -> u64 {
+    PARSED.with(Cell::get)
+}
+
+fn parsed_more(bytes: u64) {
+    PARSED.with(|parsed| parsed.replace(parsed.get().saturating_add(bytes)));
+}
+
+/// AJ-E805 R3: a read of a transcript's end that goes on as the file
+/// grows ([`Follow`]): [`read_following`] starts one, [`read_on`] feeds it
+/// what was appended since. In memory only, never written anywhere.
+#[derive(Debug)]
+pub struct Following {
+    follow: Follow,
+    generation: u32,
+}
+
+impl Following {
+    /// Lets go of its turns that start before `offset` (kept elsewhere as
+    /// what they were).
+    pub fn keep_from(&mut self, offset: u64) {
+        self.follow.keep_from(offset);
+    }
+
+    /// Where its reading of the file is.
+    #[must_use]
+    pub fn offset(&self) -> u64 {
+        self.follow.offset()
+    }
+}
+
+/// [`read`], and, for a transcript file whose end it read (not a store's
+/// conversation, not an earlier page), the [`Following`] that goes on
+/// from it.
+#[must_use]
+pub fn read_following(path: &Path, ask: &Ask) -> (LastMessagesInfo, Option<Following>) {
+    read_page(Some(path), ask, Lines::Session, ask.before.is_none())
+}
+
+/// AJ-E805 R3: what `following` holds once fed what was appended to the
+/// transcript at `path` since its last read: what [`read`] from its first
+/// turn on (`Ask::from`) gives, parsing only the bytes appended. `None`
+/// when the file isn't read on (written over, replaced, shorter, or grown
+/// past a window at once): read it again with [`read_following`].
+/// `Some(None)` when no line came whole since: its turns are as they were.
+#[must_use]
+pub fn read_on(path: &Path, following: &mut Following) -> Option<Option<LastMessagesInfo>> {
+    let now = stamp(path).ok();
+    let read = following.follow.grow(path).ok()??;
+    parsed_more(read);
+    if following.follow.log_mut().take_delta().is_empty() {
+        return Some(None);
+    }
+    Some(Some(info_of(
+        following.follow.log(),
+        following.generation,
+        true,
+        now,
+    )))
+}
+
+/// A log's turns as a read answers them.
+fn info_of(log: &TurnLog, generation: u32, open: bool, stamp: Option<String>) -> LastMessagesInfo {
+    let layout = log.layout();
+    let turns = log.turns();
+    let last = turns.len().saturating_sub(1);
+    let open = open && log.last_open();
+    let turns: Vec<TurnInfo> = turns
+        .iter()
+        .enumerate()
+        .map(|(index, turn)| turn_info(turn, generation, open && index == last, layout))
+        .collect();
+    LastMessagesInfo {
+        state: "shown".to_owned(),
+        redacted: turns.iter().map(|turn| turn.redacted).sum(),
+        turns,
+        earlier: log.earlier(),
+        stamp,
+    }
+}
+
+/// The read `ask` names of `path`, and, when `follow`, the
+/// [`Following`] that goes on from it.
+fn read_page(
+    path: Option<&Path>,
+    ask: &Ask,
+    lines: Lines,
+    follow: bool,
+) -> (LastMessagesInfo, Option<Following>) {
     let Some(path) = path else {
-        return LastMessagesInfo::without("none");
+        return (LastMessagesInfo::without("none"), None);
     };
     if juggler_adapters::stored_turns::is_store(path) {
-        return read_stored(path, ask, lines);
+        return (read_stored(path, ask, lines), None);
     }
     let now = stamp(path).ok();
     // The page shows the end already and the file hasn't changed: no read.
     if ask.before.is_none() && now.is_some() && ask.known == now {
-        return LastMessagesInfo {
+        let info = LastMessagesInfo {
             stamp: now,
             ..LastMessagesInfo::without("unchanged")
         };
+        return (info, None);
     }
     let max = ask.max.unwrap_or(TURNS).clamp(1, TURNS_MAX);
     // The feed's own reader and redaction (ADR-0024).
@@ -162,26 +265,17 @@ fn read_by(path: Option<&Path>, ask: &Ask, lines: Lines) -> LastMessagesInfo {
     };
     match read {
         Ok(Back::Page(page)) => {
-            let layout = page.log.layout();
+            parsed_more(page.read);
             let generation = super::feed::generation_of(path, page.file, 0);
-            let turns = page.log.turns();
-            let last = turns.len().saturating_sub(1);
-            let open = ask.before.is_none() && page.log.last_open();
-            let turns: Vec<TurnInfo> = turns
-                .iter()
-                .enumerate()
-                .map(|(index, turn)| turn_info(turn, generation, open && index == last, layout))
-                .collect();
-            LastMessagesInfo {
-                state: "shown".to_owned(),
-                redacted: turns.iter().map(|turn| turn.redacted).sum(),
-                turns,
-                earlier: page.log.earlier(),
-                stamp: now,
-            }
+            let info = info_of(&page.log, generation, ask.before.is_none(), now);
+            let following = follow
+                .then(|| Follow::after(path, page).ok())
+                .flatten()
+                .map(|follow| Following { follow, generation });
+            (info, following)
         }
-        Ok(Back::Compressed) => LastMessagesInfo::without("compressed"),
-        Err(_) => LastMessagesInfo::without("unreadable"),
+        Ok(Back::Compressed) => (LastMessagesInfo::without("compressed"), None),
+        Err(_) => (LastMessagesInfo::without("unreadable"), None),
     }
 }
 

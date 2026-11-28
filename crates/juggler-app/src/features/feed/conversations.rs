@@ -22,6 +22,8 @@
 //! activity, at most the start), and read in that order until the page
 //! has its items and no conversation left can hold a newer one.
 
+use std::collections::HashSet;
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use juggler_core::storage::feed::FeedKey;
@@ -37,6 +39,10 @@ use crate::features::conversations::last_messages;
 use crate::features::notifications::centre::NoticeTarget;
 use crate::features::review::read::sees_turn_ends;
 use crate::state::AppState;
+
+/// How many of a page's chunks of candidates are ranked and copied at a
+/// time (most pages read one chunk).
+const CHUNKS: usize = 4;
 
 /// A stable row id for a conversation's item (it has no row of its own):
 /// FNV-1a of its account, its id and its turn, kept positive.
@@ -239,31 +245,51 @@ pub fn read(
     }
     let start = before.map_or(i64::MAX, |key| key.at_ms);
     let on = last_messages::enabled(state);
-    let found = state.conversations.all_where(|c| {
-        c.summary.last_ms.is_some_and(|last| {
-            last <= start || (on && c.summary.started_ms.unwrap_or(last) < start)
-        })
-    })?;
-    let mut order: Vec<(i64, bool, Conversation)> = found
-        .into_iter()
-        .filter_map(|conversation| {
-            let seen = seen(state, &conversation);
-            let rank = ranked(&conversation, start, on && seen)?;
-            Some((rank, seen, conversation))
-        })
-        .collect();
-    order.sort_by_key(|(rank, _, _)| std::cmp::Reverse(*rank));
     let limit = limit.max(1);
+    // AJ-E805 R3: the candidates a few chunks at a time, the ones read left
+    // out of the next (a read changes what a conversation ranks), never
+    // every conversation on the Mac copied and sorted.
+    let mut done: HashSet<PathBuf> = HashSet::new();
+    let next = |done: &HashSet<PathBuf>| {
+        state.conversations.top_where(
+            |c| {
+                c.summary.last_ms.is_some_and(|last| {
+                    last <= start || (on && c.summary.started_ms.unwrap_or(last) < start)
+                })
+            },
+            |conversation| {
+                if done.contains(&conversation.path) {
+                    return None;
+                }
+                let seen = seen(state, conversation);
+                ranked(conversation, start, on && seen).map(|rank| (rank, seen))
+            },
+            limit * CHUNKS,
+        )
+    };
+    let (mut order, mut total) = next(&done)?;
+    let mut at = 0;
     let mut items: Vec<Placed> = Vec::new();
-    let mut used = 0;
-    for chunk in order.chunks(limit) {
-        if items.len() >= limit {
-            items.sort_by_key(|(key, _)| std::cmp::Reverse(*key));
-            if chunk[0].0 < items[limit - 1].0.at_ms {
+    loop {
+        if at == order.len() {
+            if total <= order.len() {
+                break;
+            }
+            (order, total) = next(&done)?;
+            at = 0;
+            if order.is_empty() {
                 break;
             }
         }
-        used += chunk.len();
+        if items.len() >= limit {
+            items.sort_by_key(|(key, _)| std::cmp::Reverse(*key));
+            if order[at].0 < items[limit - 1].0.at_ms {
+                break;
+            }
+        }
+        let chunk = &order[at..(at + limit).min(order.len())];
+        at += chunk.len();
+        done.extend(chunk.iter().map(|(_, _, c)| c.path.clone()));
         let conversations: Vec<Conversation> = chunk.iter().map(|(_, _, c)| c.clone()).collect();
         let rows = crate::features::conversations::commands::feed_rows(state, conversations)?;
         for ((_, seen, conversation), row) in chunk.iter().zip(rows) {
@@ -289,9 +315,9 @@ pub fn read(
             }
         }
     }
+    let full = total > at || items.len() > limit;
     items.retain(|(key, _)| before.is_none_or(|start| *key < start));
     items.sort_by_key(|(key, _)| std::cmp::Reverse(*key));
-    let full = used < order.len() || items.len() > limit;
     items.truncate(limit);
     Ok(Read { items, full })
 }
