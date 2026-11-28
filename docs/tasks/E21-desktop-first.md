@@ -263,3 +263,25 @@
 **Quality gates**: the fixture's cases pass in Rust and the UI; the presence check passes on a real Mac.
 **Evidence/validation proof**: a fixture diff, plus a presence record showing such a conversation under the profile once ended.
 **Handover note**: 0.4.6 keeps the documented rule. While such a conversation is open in the Claude app, the rail must show it open there; 0.4.6's rc2 checks that live on aij-test.
+
+### AJ-E2114 Every page with a side column can hide or show it, remembered per page type; a narrow page collapses it instead of stacking it | Status: TODO (0.5.4) | Priority P1 | Effort M | Depends: AJ-E2104
+**Found:** the maintainer, 2026-11-28, on 0.5.2 Nightly, with Bot docked on a session's page: "it is pushing sidebar content below the main chat content when bot sidepanel is enabled… I remember asking at one point to be able to hide / show side panels on overview and other similar pages, or collapsing them." The hide/show request had no task, so it was lost; it's filed here (the 0.5.3 findings list, H17).
+**UI**: yes
+**Usability reasoning** (Opus, 2026-11-28, before the mock; re-checked against the mock and the built pages):
+1. **Who uses it, and what they expect.** Someone on a session's, App's, Account's, Project's or Pool's page who wants more room for the main content, or who works in a narrow window. They expect a familiar panel toggle in the page header, like an editor's sidebar.
+2. **What a newcomer sees.** A quiet toggle at the page header's end, its tooltip naming the panel and the shortcut ("Hide the side panel  ⌘⌥\"). Pressing it slides the side column to a slim edge holding the toggle; the content reflows to full width.
+3. **The value, in one place.** Room for the conversation or the page's main list, on demand, the same way on every page with a side column. One component, one setting per page type, no per-page variants.
+4. **When it's unavailable or empty.** A page with no side column has no toggle. Below a page's own width threshold, the side column starts collapsed (never stacked under the content), and the toggle opens it as an overlay.
+5. **System prompts.** None.
+6. **What could surprise.** A collapsed panel hiding a need. Its slim edge keeps the panel's highest attention mark (D-117) so nothing that needs you is hidden silently. Docking Bot alone never triggers the narrow layout (H17: layouts read the page's own width).
+**Requirements**:
+1. Page layouts respond to the main area's own width (CSS container queries on the page container), never the window's. Docking Bot doesn't trigger the narrow layout on its own (H17).
+2. Below a page's container threshold, its side column turns into the collapsed panel of R3, never stacked under the main content.
+3. Every page with a side column (Session › Overview, Home's right column, the App, Account and Project pages, and Pool if it has one) gets a quiet toggle in its page header that hides or shows the column. Collapsed: a slim edge with the toggle and the panel's highest attention mark; the content reflows to full width.
+4. A keyboard shortcut (⌘⌥\ or the nearest free one, checked against the shortcut registry), listed in the keyboard help.
+5. The state is remembered per page type, as a local setting (try/catch around storage; a blocked store means the default, shown).
+6. Accessible: the toggle has `aria-expanded` and `aria-controls`, and focus stays on it after a press; Reduce Motion turns the slide off.
+7. Tests: the container-query layouts at 1280 and 1440 with Bot docked and at 1024 without; the toggle's state per page type; the shortcut; the attention mark on the slim edge.
+**Quality gates**: verify-static; vitest; the a11y gate; captures in both themes at 1024, 1280 and 1440, with Bot docked and not; an Opus design critique.
+**Evidence/validation proof**: `docs/qa/evidence/AJ-E2114/manifest.md`.
+**Handover note**: a mock of the toggle and the collapsed edge goes to the coordinating session for review before the build.

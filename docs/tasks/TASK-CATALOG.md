@@ -298,6 +298,7 @@
 | AJ-E2111 | Open starts an app or profile that isn't running | E21-desktop-first.md | P0 | M | AJ-E2104, AJ-E2105 |
 | AJ-E2112 | Keep alive per app and profile | E21-desktop-first.md | P0 | M | AJ-E2111 |
 | AJ-E2113 | An ended session files under the App whose own list shows it; a running one where it runs | E21-desktop-first.md | P1 | M | ADR-0032, D-102 |
+| AJ-E2114 | Every page with a side column can hide or show it, remembered per page type; a narrow page collapses it instead of stacking it | E21-desktop-first.md | P1 | M | AJ-E2104 |
 | AJ-E2201 | The readability scale as tokens | E22-visual-usage.md | P0 | S | — |
 | AJ-E2202 | A hand-built chart kit | E22-visual-usage.md | P0 | M | AJ-E2201 |
 | AJ-E2203 | The usage history's summaries | E22-visual-usage.md | P0 | L | — |
@@ -534,5 +535,6 @@
 | AJ-E3831 | Feed line ("pick, don't write") and digest (map and reduce): one harness round each, on only if preferred | E38-chat.md | P1 | M | AJ-E3709 |
 | AJ-E3832 | Bot's world model: the `gyrus` crate, a typed graph in memory over SQLite (ADR-0038, D-150) | E38-chat.md | P0 | XL | ADR-0037, ADR-0038 |
 | AJ-E3833 | 0.5.2's walk polish carried to 0.5.3: Bot's found rows, the form's reply, a small untitled window, the edits turn's review lines | E38-chat.md | P2 | S | AJ-E3820, AJ-E3830 |
-Total: 532 tasks. Regenerate/verify: `grep -h '^### AJ-' docs/tasks/E*.md | wc -l` must equal this count.
+| AJ-E3834 | Bot's panel has two modes, docked and overlay, with a pin to switch; the default follows the room left | E38-chat.md | P1 | M | AJ-E3804, AJ-E2114 |
+Total: 534 tasks. Regenerate/verify: `grep -h '^### AJ-' docs/tasks/E*.md | wc -l` must equal this count.
 Status of every task at generation: TODO. The epic files are canonical; this catalog is an index, never edited to claim progress.

@@ -774,3 +774,25 @@ The bars are ≥ 60 % preference and ≤ 1 % critical. All three stay `not_yet` 
 3. G62's leftover: the turn review's model lines on an edits turn the model writes as fragments ("moved the price sum out of"). They stay refused (the check is not loosened); find a prompt or shape that yields whole clauses on Apple's model, proven with `review/real_model_tests.rs`.
 **Quality gates**: verify-static; vitest where UI changes; the RW1 rows that showed each, re-walked.
 **Evidence/validation proof**: `docs/qa/evidence/AJ-E3833/manifest.md`.
+
+### AJ-E3834 Bot's panel has two modes, docked and overlay, with a pin to switch; the default follows the room left | Status: TODO (0.5.4) | Priority P1 | Effort M | Depends: AJ-E3804, AJ-E2114
+**Found:** the maintainer, 2026-11-28, on 0.5.2 Nightly: "we should have chat as two modes, overlay and stick (like it is now), for those with more narrow windows".
+**UI**: yes
+**Usability reasoning** (Opus, 2026-11-28, before the mock; re-checked against the mock and the built panel):
+1. **Who uses it, and what they expect.** Someone asking Bot while looking at a page, on a wide or a narrow window. They expect Bot not to squeeze the page they're reading, and a pin to keep it open.
+2. **What a newcomer sees.** Bot opens docked when the page keeps enough room (about 900 px), else floating over it with a soft shadow. A pin in Bot's header switches between the two; its tooltip says what each does ("Keep Bot beside the page" / "Float Bot over the page").
+3. **The value, in one place.** Bot fits any window without breaking the page beneath it. One panel and two modes, its conversation the same in both (D-136).
+4. **When it's unavailable or empty.** With no AI, Bot's panel shows Set up Bot in either mode (D-144).
+5. **System prompts.** None.
+6. **What could surprise.** An overlay closing on an outside click while the user is reading the page; a pinned overlay stays. Esc closes the overlay; focus returns to where it was.
+**Requirements**:
+1. **Docked:** today's behaviour; it reflows the content (the page's own layout, AJ-E2114 R1).
+2. **Overlay:** floats over the content with a soft shadow, with no reflow; it closes with Esc or a click outside, unless pinned.
+3. A pin icon in Bot's header switches between docked and overlay.
+4. The default is docked when the main area would keep at least about 900 px, else overlay. The user's explicit choice wins and is remembered.
+5. Both modes keep Bot's conversation, its draft and focus; switching modes loses nothing.
+6. Accessible: the overlay is a non-modal dialog with a label; focus moves into it on open and back on close; Reduce Motion turns the slide off.
+7. Tests: the default by width; the pin; Esc and the outside click; state kept across modes; the remembered choice.
+**Quality gates**: verify-static; vitest; the a11y gate; captures in both themes at 1024, 1280 and 1440, docked and overlay; an Opus design critique.
+**Evidence/validation proof**: `docs/qa/evidence/AJ-E3834/manifest.md`.
+**Handover note**: a mock of both modes goes to the coordinating session for review before the build; built with AJ-E2114.
