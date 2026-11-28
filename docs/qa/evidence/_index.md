@@ -176,7 +176,7 @@
 | AJ-E2018 | PASS4 | 2026-11-06 | [manifest](AJ-E2018/manifest.md) |
 | AJ-E2019 | PASS2 | 2026-11-06 | [manifest](AJ-E2019/manifest.md) |
 | AJ-E202 | PASS7 | 2026-10-16 | [manifest](AJ-E202/manifest.md) |
-| AJ-E2020 | PASS8 | 2026-11-13 | [manifest](AJ-E2020/manifest.md) |
+| AJ-E2020 | PASS9 | 2026-11-13 | [manifest](AJ-E2020/manifest.md) |
 | AJ-E2024 | PASS5 | 2026-11-18 | [manifest](AJ-E2024/manifest.md) |
 | AJ-E2025 | PASS2 | — | [manifest](AJ-E2025/manifest.md) |
 | AJ-E2026 | PASS4 | 2026-11-26 | [manifest](AJ-E2026/manifest.md) |
@@ -343,7 +343,7 @@
 | AJ-E3601 | PASS12 | 2026-11-14 | [manifest](AJ-E3601/manifest.md) |
 | AJ-E3603 | PASS13 | 2026-11-03 | [manifest](AJ-E3603/manifest.md) |
 | AJ-E3618 | (directory without manifest — add one) | — | — |
-| AJ-E3701 | PASS7 | 2026-11-14 | [manifest](AJ-E3701/manifest.md) |
+| AJ-E3701 | PASS7 | 2026-11-16 | [manifest](AJ-E3701/manifest.md) |
 | AJ-E3702 | PASS13 | 2026-11-15 | [manifest](AJ-E3702/manifest.md) |
 | AJ-E3709 | FAIL4 PASS12 UNPROVEN5 | 2026-11-16 | [manifest](AJ-E3709/manifest.md) |
 | AJ-E3712 | (no claims yet) | 2026-11-20 | [manifest](AJ-E3712/manifest.md) |

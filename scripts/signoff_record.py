@@ -119,7 +119,7 @@ def render(*, version: str, sha: str, environment: str, repo: str, run_id: str, 
     reviewers = ", ".join(f"`{a['user']['login']}`" for a in approved)
     comments = "; ".join(a["comment"].replace("|", "/").replace("\n", " ") for a in approved if a.get("comment")) or "none"
     tasks = scope.get("tasks", [])
-    counts = {state: sum(1 for t in tasks if t["state"] == state) for state in ("proven", "deferred", "open", "unproven", "unknown")}
+    counts = {state: sum(1 for t in tasks if t["state"] == state) for state in ("proven", "deferred", "open", "unproven", "unknown", "superseded", "at-stable")}
     verdict = "complete" if scope.get("exit") == 0 else f"NOT complete (exit {scope.get('exit')})"
     rows = []
     for t in tasks:
@@ -146,7 +146,8 @@ def render(*, version: str, sha: str, environment: str, repo: str, run_id: str, 
         f"| Recorded at | {now} |",
         f"| Run | {run_url} |",
         f"| Roadmap scope | {verdict}: {counts['proven']} done and proven, {counts['deferred']} deferred, "
-        f"{counts['open']} open, {counts['unproven']} unproven, {counts['unknown']} unknown; checked at `{scope_sha[:10]}` |",
+        f"{counts['open']} open, {counts['unproven']} unproven, {counts['unknown']} unknown, "
+        f"{counts['superseded']} superseded, {counts['at-stable']} proven at this Stable (D-156); checked at `{scope_sha[:10]}` |",
         "",
         f"## Roadmap scope (`release_scope.py check {version} --channel stable`)",
         "",
@@ -237,6 +238,8 @@ def selftest() -> int:
         "tasks": [
             {"id": "AJ-E7", "title": "Made up | piped", "status": "DONE-EVIDENCED", "state": "proven"},
             {"id": "AJ-E8", "title": "Moved", "status": "TODO", "state": "deferred", "decision": "D-1"},
+            {"id": "AJ-E6", "title": "Replaced", "status": "SUPERSEDED", "state": "superseded"},
+            {"id": "AJ-E5", "title": "Rehearsed", "status": "IN-PROGRESS", "state": "at-stable", "decision": "D-156"},
         ],
     }
     user = {"login": "octocat", "type": "User"}
@@ -256,7 +259,8 @@ def selftest() -> int:
                  "/octo-org/octo-repo/actions/runs/42", "| Roadmap scope | complete: 1 done and proven, 1 deferred",
                  f"| AJ-E7 Made up / piped | proven | [manifest](https://github.com/octo-org/octo-repo/blob/{'b' * 40}/docs/qa/evidence/AJ-E7/manifest.md) |",
                  "| AJ-E8 Moved | deferred (D-1) | no manifest |", "  - deferred  AJ-E8 (D-1)",
-                 "**Visual gallery:** 3 captures", "AJ-E805/manifest.md#measured-budgets"):
+                 "**Visual gallery:** 3 captures", "AJ-E805/manifest.md#measured-budgets",
+                 "0 unknown, 1 superseded, 1 proven at this Stable (D-156)", "| AJ-E5 Rehearsed | at-stable (D-156) |"):
         assert want in text, (want, text)
     assert "hubot" not in text and "Rehearsal" not in text, text
     # No approval of the environment (only beta's, or a rejection): no record.

@@ -163,7 +163,7 @@ under D-24.
 | Each release's sign-off recorded from the Stable approval (D-109) | AJ-E807 |
 | What walking 0.4.8 found and its beta soak finds, fixed on release/0.4.9 and merged in (no separate 0.4.9: every known bug ships in 0.5.0): limits after a reset read the same everywhere, the Parked card, short time words, Bring in's running sessions, New session's sheet and memory, the pool wizard's pick, This Mac's room, the lab and test tools | AJ-E2312 |
 | Release speed: beta promotes the tested nightly, CI builds once and tests what changed (D-99; planned after 0.4.1) | AJ-E2020 |
-| Calm attention: four levels read from one place, each need loud once per area, a quieter look (section labels, no borders, App icons muted until they need you), every collapsible kept, on every screen: the 0.5 Stable doesn't ship with a screen on the old look (D-117) | E36 |
+| Calm attention: four levels read from one place, each need loud once per area, a quieter look (section labels, no borders, App icons in full colour with state in the dot, the words and the order (PAT-COLOR-4, rewritten 2026-11-28)), every collapsible kept, on every screen: the 0.5 Stable doesn't ship with a screen on the old look (D-117) | E36 |
 | Home as an activity feed: what needs you pinned on top, then what happened, newest first and rolled up, with a "while you were away" digest; Your apps and Runway by account beside it (D-118) | E37 |
 | AI jobs through one router, and Chat v1. **Rescoped 2026-11-18 (ADR-0033, 659da7fec):** 0.5 ships no model-written text; Chat v1 ships as the look-up view (found records with links, no written answer); the downloaded-model parts and written answers are not shipped (D-120, D-121) | E38 |
 | The digest: a cross-agent scheduler posting short items to the feed, consolidated notifications and a non-AI rollup (D-132, ADR-0036) | AJ-E3712 |
@@ -171,7 +171,7 @@ under D-24.
 | The Models area: a `models` section of the remote config, a recommendation for this Mac, Settings > AI > Models, downloads with size, free-disk check and hash, and the disk rules of AJ-E3803 (D-131) | AJ-E3803, AJ-E3810, AJ-E3811, AJ-E3812, AJ-E3813 |
 | Chat memory, short and long term, with context budgets (D-133, ADR-0037) | AJ-E3819 |
 | The turn review: the code-only review and the model's Beta lines (D-131; found missing by the pre-push walk, F-02) | AJ-E3820 |
-| Feed summaries: A's excerpts built in the apps; B's research and its evaluation are done and its design is ADR-0033 (Proposed); B's build is not shipped | AJ-E3708, AJ-E3709, AJ-E3710, AJ-E3711 |
+| Feed summaries: A's excerpts built in the apps; B's research and its evaluation are done and its design is ADR-0033 (superseded in part by ADR-0034's one engine seam and D-131's Models area); D-154 ships the feed's AI summary as an opt-in Beta (AJ-E3831) | AJ-E3708, AJ-E3709, AJ-E3710, AJ-E3711 |
 | The signed remote configuration: the crate and its trust rules (step 1 built and reviewed, ADR-0035), the compat section and its publish workflow, then flags and notices with their screens; hosted on the website, on by default (D-129). Params and endpoints and the account layer (ADR-0035 order, steps 3 and 4) come with the features that need them, in later releases | AJ-E2021, AJ-E2022, AJ-E2023 |
 | The lab-Mac compatibility run on the installed tool versions (D-128) | AJ-E819 |
 | Making and editing screens get a rich, polished design, from the screen audit's worst-25 list (Notifications, Add app and Add account first), built on 0.4.6's pool-wizard kit (D-126) | AJ-E3618, AJ-E3619 |
