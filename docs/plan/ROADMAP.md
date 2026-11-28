@@ -95,6 +95,8 @@ rule (D-24's three days of use) applies from then on.
 candidate with nothing scored under 4, the full preflight passes, the
 maintainer has used it, and its findings are fixed.
 
+**Deferred (D-155):** AJ-E2113, AJ-E3210, AJ-E3304, AJ-E3306, AJ-E3307, AJ-E2311 — to 0.5, the first Stable: 0.4.9 stays on Beta and is never promoted (the maintainer, 2026-11-28); each is finished in 0.5's scope, or marked there with evidence where 0.5's changes made it no longer apply.
+
 ### 0.4.1 — the Floor from the maintainer's findings
 
 Added after 0.4.0 from the maintainer's Floor findings. D-90
@@ -138,8 +140,8 @@ The bugs 0.4.6's exit RC (rc3h) deferred and the soak's findings, shipped as a 0
 
 **Intent.** Bring the tools people use next, let work move between
 people as easily as between accounts, and make AI Juggler a macOS
-release people can rely on. It may start before the first Stable, a
-0.4.x, and 0.4.x fixes preempt it (D-104, amending D-85); the order is
+release people can rely on. **0.5 is the first Stable (D-155, superseding D-85's "a 0.4.x")**;
+0.4.x fixes preempted it until then (D-104); the order is
 [0.5-order.md](0.5-order.md). 0.5 ships to Beta first, then to Stable
 under D-24.
 
@@ -176,6 +178,7 @@ under D-24.
 | Switches through another service (the `+service` pairs) validated live, or kept Beta-only by a logged choice (D-127, D-128) | AJ-E818 |
 | The sign-in surface fixes the sign-in sitting found; an ended session filed under the App whose own list shows it (D-102) | AJ-E1615, AJ-E2113 |
 | A 64-bit number reaches the window only below 2^53 (done) | AJ-E2024 |
+| 0.4's open tasks, folded into the first Stable (D-155): an ended session under the App whose list shows it; each App on its own sign-in's Account; pools validated; the release candidate walked whole; persona validation; 0.4.6's deferred findings' R9 | AJ-E2113, AJ-E3210, AJ-E3304, AJ-E3306, AJ-E3307, AJ-E2311 |
 
 **Deferred (D-120):** AJ-E3711 — not shipped by D-120's rule (ADR-0033 verdicts: 861ee2015, 1b8b7cbec, 659da7fec; D-121 point 4): written lines ship only if blind reviewers prefer them to A's excerpt with 0 FAILs, and they did not; 0.5 ships A's excerpts and no model text.
 

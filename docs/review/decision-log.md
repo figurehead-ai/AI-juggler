@@ -3932,3 +3932,19 @@ With an AI ready, a question with no AI Juggler records in it ("what is 3+5") ge
 - **Ruling** (the maintainer, 2026-11-27, relayed and clarified by the coordinating session): the feed line is "a summary of what happened in that time period… written as a tweet… like if I had a real human watching the agent and summarizing to me". That is the AI line AJ-E3831 built and measured in v14 (what the turn came to compared with what was asked), not the plain excerpt.
 - **Supersedes** the earlier reading of the same day ("I want the agent words": the feed line as the agent's own excerpt, no AI line). That reading was a misunderstanding; nothing it implied was committed.
 - **How it ships** ("best now, optimize later"): one re-measure of v14 on HEAD (the code's facts fixed by G48–G50), Apple's model, the same 44 held-out lab turns, prompts and two blind judges. Verified critical errors ≤ 1 %: the AI line is the default feed line on Apple's model, with the agent's own words one tap away. Otherwise an opt-in Beta switch ("AI summaries in the feed"), off by default, with an honest Models note, the agent's words one tap away and "This is wrong" on each line; the plain excerpt stays the default. Either way a refused draft shows the excerpt and the safety guard stays. The result is recorded under AJ-E3831.
+
+### D-155 — 0.5 is the first Stable; 0.4.9 is never promoted; 0.4's open tasks fold into 0.5 (2026-11-28)
+
+- **Ruling** (the maintainer, 2026-11-28, relayed by the coordinating session): "We are going to make 0.5 the stable release. There is just so much more important things there than in 0.4.9 that I think it deserves to be the first stable release." This supersedes D-85's "the first Stable is a 0.4.x".
+  - 0.4.9 stays on Beta and is never promoted to Stable.
+  - 0.4's open and unproven tasks move into 0.5's scope: AJ-E2113, AJ-E3210, AJ-E3304, AJ-E3306, AJ-E3307 and AJ-E2311 (R9's evidence). ROADMAP's 0.4 section defers them to 0.5 by this decision, and 0.5's section lists them. Each one is finished there, or marked with evidence where 0.5's changes made it no longer apply.
+- **The path to Stable:**
+  1. 0.5's scope clean (`scripts/release_scope.py report 0.5`): every task done and proven, or deferred by the maintainer, and every known bug fixed.
+  2. One 0.5 release on Nightly.
+  3. Beta after the maintainer's real use.
+  4. Stable after 7 days on its own beta tag (D-114), with the maintainer's `stable` approval (D-109).
+  - The open-source readiness work (README, docs, the guide, and screenshots from the replica only, in both themes) is part of the 0.5 Stable gate (`docs/qa/0.5-beta-readiness.md`).
+- **The same day's release rule** (release-scope-gate, restated):
+  - An x.y.0 is cut only when its planned scope is complete.
+  - Patch releases (x.y.1, x.y.2…) continue, for bugs, design changes and the like, never for unfinished planned work.
+  - A line is promoted to Beta or Stable only with a clean scope report.
