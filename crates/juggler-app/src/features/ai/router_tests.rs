@@ -585,6 +585,14 @@ fn the_jobs_flags_are_declared_and_off_only() {
         );
         assert_eq!(jobs::by_name(spec.job.name()), Some(spec));
     }
+    // An engine's stop the signed file can't reach is no stop (AJ-E3810 R2).
+    for stop in super::engines::STOPS {
+        assert!(
+            crate::features::flags::DECLARED.contains(&stop.flag),
+            "{} isn't in the app's flags",
+            stop.flag.name
+        );
+    }
     let on: Vec<&str> = jobs::JOBS
         .iter()
         .filter(|spec| spec.flag.default)

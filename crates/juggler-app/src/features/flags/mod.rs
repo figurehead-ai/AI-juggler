@@ -51,6 +51,9 @@ pub const DECLARED: &[&Flag] = &[
     &crate::features::ai::jobs::BOT_ON,
     &crate::features::ai::jobs::DIGEST_ON,
     &crate::features::ai::jobs::WATCHES_ON,
+    // The engines' own stops (ADR-0035 §11.4); `router_tests` holds that
+    // every one of `engines::STOPS` is here.
+    crate::features::ai::engines::STOPS[0].flag,
 ];
 
 /// The `flags` section for `flags`, to register with the app's
