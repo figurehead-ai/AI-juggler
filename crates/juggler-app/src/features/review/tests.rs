@@ -561,6 +561,50 @@ fn a_line_that_is_a_fragment_is_refused() {
     assert_eq!(kept.notes.len(), 2);
 }
 
+/// AJ-E3833 R3: a path written as the agent's message names the file
+/// ("format.ts") is that changed file when only one has that name; two of
+/// that name, or a reverted file under any spelling, stay refused.
+#[test]
+fn a_file_named_as_the_message_names_it_is_that_file() {
+    let reply = "I switched the API dates to ISO 8601 in format.ts. I reverted the change to locale.ts because the German invoices still need their own format.";
+    let said = super::facts::said(reply);
+    let note = |path: &str| {
+        format!(
+            r#"{{"notes":[{{"path":"{path}","says":"switched the API dates to ISO 8601"}}],"risk_reason":"none","risk":"unknown"}}"#
+        )
+    };
+    let one = of(
+        &[
+            ("src/format.ts", Some((1, 1))),
+            ("src/locale.ts", Some((2, 2))),
+        ],
+        reply,
+        false,
+    );
+    assert_eq!(one.reverted, vec!["src/locale.ts".to_owned()]);
+    let kept = lines::decide(&note("format.ts"), &one, &said, &[]).unwrap();
+    assert_eq!(
+        kept.notes,
+        vec![(
+            "src/format.ts".to_owned(),
+            "switched the API dates to ISO 8601".to_owned()
+        )]
+    );
+    let two = of(
+        &[
+            ("src/format.ts", Some((1, 1))),
+            ("web/format.ts", Some((2, 0))),
+            ("src/locale.ts", Some((2, 2))),
+        ],
+        reply,
+        false,
+    );
+    let why = lines::decide(&note("format.ts"), &two, &said, &[]).unwrap_err();
+    assert!(why.contains("not one of files_changed"), "{why}");
+    let why = lines::decide(&note("locale.ts"), &one, &said, &[]).unwrap_err();
+    assert!(why.contains("not one of files_changed"), "{why}");
+}
+
 #[test]
 fn a_risk_below_the_facts_is_refused_and_a_raised_one_is_kept() {
     let said = super::facts::said(REPLY);
