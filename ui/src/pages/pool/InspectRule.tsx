@@ -8,6 +8,7 @@
  * in its card's menu. Its name, kind and role are the inspector's title
  * and subtitle (AJ-E3012).
  */
+import { sessionsCount } from "../../lib/session-count-words";
 import { useState, type JSX } from "react";
 
 import { Button } from "../../components/primitives";
@@ -94,7 +95,7 @@ export function InspectRule({
         )}
         {!watched && (
           <span className="text-meta text-ink-2">
-            {`${rule?.sessions ? `${rule.sessions} ${rule.sessions === 1 ? "session" : "sessions"} here now` : "No sessions here now"}; its new sessions in this pool's projects join by themselves, and its ended ones are in the List view.`}
+            {`${rule?.sessions ? `${sessionsCount(rule.sessions)} here now` : "No sessions here now"}; its new sessions in this pool's projects join by themselves, and its ended ones are in the List view.`}
           </span>
         )}
       </div>

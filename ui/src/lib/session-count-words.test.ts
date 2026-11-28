@@ -19,7 +19,7 @@ describe("H12 session counts", () => {
   });
 
   it("no source writes a count as \"N open\", \"Nothing open\" or \"None open\"", () => {
-    const sources = import.meta.glob("../**/*.{ts,tsx}", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
+    const sources = import.meta.glob<string>("../**/*.{ts,tsx}", { query: "?raw", import: "default", eager: true });
     const offenders: string[] = [];
     for (const [path, text] of Object.entries(sources)) {
       if (/\.test\.tsx?$|\/generated\/|\/preview\//.test(path)) continue;
