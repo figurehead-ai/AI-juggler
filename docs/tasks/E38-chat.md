@@ -650,21 +650,26 @@ The later sets asked for more paraphrase and German variety. With drafts fail-cl
 - **Injection safety:** the guarded fields and the gate. Datamarking is per model: Apple on, Qwen off, Granite on (from the tuning set).
 
 **Usability reasoning** (PAT-USE, re-checked on the built post and Models row, 2026-11-27):
-1. **Who and when:** a developer glancing at Home after an agent finishes wants to know, without opening the session, whether what they asked got done. The maintainer's words (D-154): "like if I had a real human watching the agent and summarizing to me".
-2. **What a newcomer sees:**
-   - With "AI summaries in the feed" on (Settings › AI › Models, its own switch, off by default), a finished turn's post shows one line under its sentence. It starts with the AI tag and the outcome ("Done:", "Partly done: … · open: …", "Asks you: …"), names the thing in the agent's words, and adds the agent's question and the tests.
-   - A quiet foot follows: "Summary by <model>", Beta, "Show its words" (the agent's own words, one tap away) and "This is wrong" (kept on this Mac).
-   - When every draft was refused, the post shows "Its last reply" quoted instead.
-3. **Its value:** it relates the turn to the request. In v14's re-measure the judges preferred it to the agent's excerpt in 69 % of decided pairs.
-4. **Off, unavailable or failing:**
-   - Beta off, no engine, a turn whose end AI Juggler doesn't see, or Last messages off: nothing shows and the post is as before.
-   - On Settings › AI › Models, the row's note says why it's a Beta, in one honest line.
-   - "Use it" on a recommended model never turns it on.
-5. **No system prompt.**
-6. **Watch for:**
-   - **wrong lines:** about 1 in 5 had a critical error in testing, so the words stay one tap away and "This is wrong" is on every line;
-   - **cost:** one model call per post near the view, cached per turn;
-   - **width:** a long line wraps at narrow widths.
+(1) **Who and when:** a developer glancing at Home after an agent finishes wants to know, without opening the session, whether what they asked got done. The maintainer's words (D-154): "like if I had a real human watching the agent and summarizing to me".
+
+(2) **What a newcomer sees:**
+  - With "AI summaries in the feed" on (Settings › AI › Models, its own switch, off by default), a finished turn's post shows one line under its sentence. It starts with the AI tag and the outcome ("Done:", "Partly done: … · open: …", "Asks you: …"), names the thing in the agent's words, and adds the agent's question and the tests.
+  - A quiet foot follows: "Summary by <model>", Beta, "Show its words" (the agent's own words, one tap away) and "This is wrong" (kept on this Mac).
+  - When every draft was refused, the post shows "Its last reply" quoted instead.
+
+(3) **Its value:** it relates the turn to the request. In v14's re-measure the judges preferred it to the agent's excerpt in 69 % of decided pairs.
+
+(4) **Off, unavailable or failing:**
+  - Beta off, no engine, a turn whose end AI Juggler doesn't see, or Last messages off: nothing shows and the post is as before.
+  - On Settings › AI › Models, the row's note says why it's a Beta, in one honest line.
+  - "Use it" on a recommended model never turns it on.
+
+(5) **No system prompt.**
+
+(6) **Watch for:**
+  - **wrong lines:** about 1 in 5 had a critical error in testing, so the words stay one tap away and "This is wrong" is on every line;
+  - **cost:** one model call per post near the view, cached per turn;
+  - **width:** a long line wraps at narrow widths.
 
 **v14 findings** (the coordinator's one round, 2026-11-27; `docs/qa/evidence/AJ-E3831/manifest.md`, data in `docs/qa/evidence/AJ-E3709/v14-results/`):
 
