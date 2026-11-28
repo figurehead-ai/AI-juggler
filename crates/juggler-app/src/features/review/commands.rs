@@ -1,6 +1,7 @@
 //! The turn review over IPC (AJ-E3820): the code-only review at once,
-//! the model's lines after it when the Beta is on (never blocking the
-//! page), and "This is wrong" about them.
+//! the model's lines after it when the router serves the review (on by
+//! default where an engine runs, D-157; never blocking the page), and
+//! "This is wrong" about them.
 
 use std::sync::{Arc, LazyLock};
 use std::time::{Duration, Instant};
@@ -56,8 +57,8 @@ pub fn review_turn_impl(state: &Arc<AppState>, ask: &ReviewAsk) -> TurnReviewInf
 }
 
 /// The review with the model's lines (R2), when the router serves the
-/// review job (its flag, a `beta` or `ships` verdict, its Beta on, an
-/// engine ready); otherwise, or when every draft is refused, the
+/// review job (its flag, a `beta` or `ships` verdict, the user's switch
+/// on, D-157, an engine ready); otherwise, or when every draft is refused, the
 /// code-only review unchanged.
 #[must_use]
 pub fn review_turn_ai_impl(state: &Arc<AppState>, ask: &ReviewAsk) -> TurnReviewInfo {
@@ -129,7 +130,8 @@ pub fn review_wrong_impl(
 
 /// "This is wrong" (or its Undo) about a model's lines on a turn, whose
 /// they are by `kind` (`turn_review`, `feed_line`): the AI log on this
-/// Mac only, the lines in a sidecar for the next harness round.
+/// Mac only, the lines in a sidecar for the next harness round (D-157:
+/// [`super::wrong_cases`] reads them back as that round's cases).
 ///
 /// # Errors
 ///

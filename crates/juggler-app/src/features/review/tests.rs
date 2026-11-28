@@ -793,3 +793,56 @@ fn a_reason_repeating_a_shown_fact_is_left_out() {
     assert_eq!(written.notes.len(), 1);
     assert_eq!(written.risk_reason, None);
 }
+
+/// D-157: "This is wrong" reports, kept on this Mac only, are the next
+/// accuracy round's cases: the export reads the standing ones (an Undo
+/// removes its report), oldest first, each with the words it was about,
+/// marked agent-written; Bot's carry their turn's words while it is kept.
+#[test]
+fn the_wrong_reports_still_standing_are_the_next_rounds_cases() {
+    use juggler_core::storage::memory::{Actor, NewEvent, Stream};
+
+    use super::commands::record_wrong;
+    use super::wrong_cases::{to_json_lines, wrong_cases};
+
+    let dir = tempfile::tempdir().unwrap();
+    let state = crate::test_support::bare_state(dir.path().to_path_buf());
+    record_wrong(
+        &state,
+        "feed_line",
+        "turn-a",
+        "Done: the api tests pass.",
+        true,
+    )
+    .unwrap();
+    record_wrong(&state, "turn_review", "turn-b", "Risk: low", true).unwrap();
+    record_wrong(&state, "turn_review", "turn-b", "", false).unwrap();
+    record_wrong(&state, "turn_review", "turn-c", "Changed parser.rs", true).unwrap();
+    {
+        let storage = state.storage.lock().unwrap();
+        let mut bot = NewEvent::new(1, Stream::Feedback, "wrong", Actor::User);
+        bot.subject = Some(("chat_turn", "gone-turn".to_owned()));
+        storage.ai_log().append(&bot, None).unwrap();
+    }
+    let storage = state.storage.lock().unwrap();
+    let cases = wrong_cases(&storage.ai_log(), &storage.chat()).unwrap();
+    let seen: Vec<(&str, &str, Option<&str>)> = cases
+        .iter()
+        .map(|case| (case.job.as_str(), case.id.as_str(), case.words.as_deref()))
+        .collect();
+    assert_eq!(
+        seen,
+        [
+            ("chat", "gone-turn", None),
+            ("feed", "turn-a", Some("Done: the api tests pass.")),
+            ("review", "turn-c", Some("Changed parser.rs")),
+        ],
+        "turn-b's report was undone"
+    );
+    assert!(cases.iter().all(|case| case.untrusted));
+    let lines = to_json_lines(&cases);
+    assert_eq!(lines.lines().count(), 3);
+    let first: serde_json::Value = serde_json::from_str(lines.lines().nth(1).unwrap()).unwrap();
+    assert_eq!(first["kind"], "feed_line");
+    assert_eq!(first["job"], "feed");
+}
