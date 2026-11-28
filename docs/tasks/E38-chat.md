@@ -742,9 +742,21 @@ The bars are ≥ 60 % preference and ≤ 1 % critical. All three stay `not_yet` 
 6. **The real-engine check:** fixed questions asked of Bot on the reference Mac, the answers read and judged (ai-features-tested-for-real); the 27-canary forget test reads 0.
 **Evidence/validation proof**: `docs/qa/evidence/AJ-E3832/manifest.md`.
 
-### AJ-E3833 0.5.2's walk polish carried to 0.5.3: Bot's found rows, the form's reply, a small untitled window, the edits turn's review lines | Status: TODO (0.5.3) | Priority P2 | Effort S | Depends: AJ-E3820, AJ-E3830
+### AJ-E3833 0.5.2's walk polish carried to 0.5.3: Bot's found rows, the form's reply, a small untitled window, the edits turn's review lines | Status: DONE (0.5.3: R1 in 0.5.2; R2 0567af515, lab_drive names the orb (the Safari placement check not made: not read-only); R3 ff0a9f76d, 778b2ae60, the edits turn's lines whole 3/3 on Apple's model, the check tightened, never loosened; the RW1 rows' re-walk is the next walk's: `docs/qa/evidence/AJ-E3833/manifest.md`) | Priority P2 | Effort S | Depends: AJ-E3820, AJ-E3830
 **Found**: the 0.5.2 release walk's last part (RW1 Part T, 2026-11-27), triaged by D-137's wrap-up (the coordinator, relaying the maintainer's "do the best we can, optimize for later"): not blockers, so not fixed in 0.5.2. Findings G74, G75, G76 and G62's leftover in `docs/qa/0.5.2-findings.md`.
 **UI**: yes (Bot's panel; the watch form's reply). The six usability answers are written before building, per PAT-USE.
+**Usability reasoning** (PAT-USE, Opus, 2026-11-28; R1's two items re-checked on what 0.5.2 shipped, R3's before building):
+(1) *Who and what they expect.* Someone with the turn review's Beta on (Settings › AI › Models) opening a finished turn on Home or its session page expects each changed file's line to say, in a phrase that reads on its own, what the agent did to that file. Someone asking Bot ("what did the api agent do", "watch the api session") expects each found row's title whole up to its state, and after a watch request that opened the Watches form, a reply that doesn't send them to a form already open.
+
+(2) *What a newcomer sees.* On the review, each file with its counts and, with the Beta on, one AI-tagged line beside it, e.g. "src/checkout/cart.ts · moved the price sum out of cart.ts", the foot naming the model, Beta, "Show its words" and "This is wrong". A draft that is a piece of a sentence ("moved the price sum out of") is never shown: that file shows its counts only. In Bot, a found row's title truncates before its state word ("…API client · Ended"); after a watch request, the form opens and the reply carries no "Open the form", only a muted "The Watches form is open." when its own words don't say so. No new term, size, download or choice.
+
+(3) *Value, in one place.* The review line is the one place that says per file what changed without opening the transcript; R3 makes more turns get their lines (the edits turn had none on Apple's model) without loosening the check. Bot's rows and reply are fixes in place, no new surface. R2 changes only the walk kit (`lab_drive`): no user sees it.
+
+(4) *Unavailable or empty.* Beta off, no engine, or every draft refused: the code-only review, as before, with no note. Bot with no AI is setup only (D-144), unchanged.
+
+(5) *System prompts.* None caused. G76's small window is macOS's own text-input orb, which macOS shows for about 30 s when a text field takes focus; it isn't a permission or a dialog of ours, so the registry has no entry for it.
+
+(6) *What could surprise.* Two files' lines sharing words when one sentence covers both ("moved the price sum out of cart.ts", "moved the price sum into a new totals.ts"): each still says that file's part. One file with a line beside one without (the message said nothing about it, or its draft was refused). The orb itself, which a user may take for AI Juggler's: it is macOS's and closes by itself.
 **Requirements**:
 1. (Done in 0.5.2: G74 e5f44de9c and G75 e5f44de9c/4fef54b27, finished and tested before the wrap-up.)
 2. G76 (identified in 0.5.2, 04fd91cc3: macOS's own Siri text-input orb, a SwiftUI AXDialog with one 'Siri Waveform Orb' button, shown for about 30 s when a field takes focus; not ours): `lab_drive windows` labels it 'macOS text-input orb' so walks stop flagging it; check its placement on an unfocused field against Safari.

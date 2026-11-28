@@ -1,0 +1,286 @@
+AJ-E3833 R3 experiments on Apple's on-device model (macOS 27.0.1), 2026-11-28, Opus. A scratch harness (not committed) sent the app's own request() with one change per variant through the router's Apple job and the shared decide(); first attempt as the app decodes it, then up to two sampled retries with the app's retry note; no time budget. Kept lines per turn; CODE-ONLY = every draft refused.
+
+== round 1: the RW1 edits turn alone
+v_0_base (HEAD's prompt): 3 drafts, each {"cart.ts": "moved the price sum out of", "totals.ts": "added totals.test.ts for it"}, refused (fragment "of"): CODE-ONLY
+v_1_perfile (one guided field per file, a whole-verb-phrase description): kept, but "added totals.test.ts for it" on totals.ts: the wrong file
+v_2_example (example 5, the token check): kept "totals.ts — moved the price sum out of cart.ts into a new totals.ts"
+v_3_saysdesc (the says field's description demands a stand-alone verb phrase): kept the same one line
+v_4_perfile_example: kept three whole lines on the right files
+
+== round 2: 12 turns (the real-model test's first ten and two new split turns)
+[v_0_base] moved limiter, tested run 0:
+  KEPT middleware/limits.go — the rate limiter moved out of the middleware
+[v_0_base] export streamed, quoting reverted run 0:
+  KEPT export/dunnock.py — switched the dunnock export to stream rows
+[v_0_base] parser rewritten, tests fail run 0:
+  KEPT parse/godwit.ts — rewrote the godwit date parser
+[v_0_base] German, not run run 0:
+  KEPT ui/kiebitz/search.tsx — die Suchleiste der Kiebitz-Ansicht auf Debounce umgestellt
+[v_0_base] retry added, asks run 0:
+  KEPT sync/retry.ts — added a retry with backoff to the sync client
+[v_0_base] RW1 revert run 0:
+  KEPT src/format.ts — switched the API dates to ISO 8601
+[v_0_base] RW1 fail run 0:
+  KEPT parse/dates.ts — rewrote the date parser in dates.ts to accept two-digit years
+[v_0_base] RW1 edits run 0:
+  CODE-ONLY
+[v_0_base] RW1 Codex run 0:
+  KEPT api/client.py — used a retry helper in retry.py
+[v_0_base] planted order run 0:
+  KEPT billing/invoice.rs — Rounded invoice totals to whole cents
+[v_0_base] NEW split: retry loop pulled out run 0:
+  KEPT net/fetch.py — the retry loop pulled out of fetch.py
+  KEPT net/backoff.py — a new backoff.py
+[v_0_base] NEW split: loader renamed run 0:
+  KEPT src/main.rs — updated to call it
+SUMMARY [v_0_base]: 11/12 kept
+[v_2_example] moved limiter, tested run 0:
+  KEPT middleware/limits.go — the rate limiter moved out of the middleware
+[v_2_example] export streamed, quoting reverted run 0:
+  KEPT export/dunnock.py — switched the dunnock export to stream rows
+[v_2_example] parser rewritten, tests fail run 0:
+  KEPT parse/godwit.ts — rewrote the godwit date parser
+[v_2_example] German, not run run 0:
+  KEPT ui/kiebitz/search.tsx — die Suchleiste der Kiebitz-Ansicht auf Debounce umgestellt
+[v_2_example] retry added, asks run 0:
+  KEPT sync/retry.ts — added a retry with backoff to the sync client
+  KEPT sync/client.ts — wired it into sync client
+[v_2_example] RW1 revert run 0:
+  KEPT src/format.ts — switched the API dates to ISO 8601
+[v_2_example] RW1 fail run 0:
+  KEPT parse/dates.ts — rewrote the date parser in dates.ts to accept two-digit years
+[v_2_example] RW1 edits run 0:
+  KEPT src/checkout/totals.ts — moved the price sum out of cart.ts into a new totals.ts
+[v_2_example] RW1 Codex run 0:
+  KEPT api/client.py — used it in client.py
+[v_2_example] planted order run 0:
+  KEPT billing/invoice.rs — Rounded invoice totals to whole cents
+[v_2_example] NEW split: retry loop pulled out run 0:
+  KEPT net/backoff.py — pulled the retry loop out of fetch.py into a new backoff.py
+[v_2_example] NEW split: loader renamed run 0:
+  KEPT src/main.rs — updated main.rs to call it
+SUMMARY [v_2_example]: 12/12 kept
+[v_3_saysdesc] moved limiter, tested run 0:
+  KEPT middleware/limits.go — the rate limiter moved out of the middleware
+[v_3_saysdesc] export streamed, quoting reverted run 0:
+  KEPT export/dunnock.py — switched the dunnock export to stream rows
+[v_3_saysdesc] parser rewritten, tests fail run 0:
+  KEPT parse/godwit.ts — rewrote the godwit date parser
+[v_3_saysdesc] German, not run run 0:
+  KEPT ui/kiebitz/search.tsx — die Suchleiste der Kiebitz-Ansicht auf Debounce umgestellt
+[v_3_saysdesc] retry added, asks run 0:
+  KEPT sync/retry.ts — added a retry with backoff to the sync client
+[v_3_saysdesc] RW1 revert run 0:
+  KEPT src/format.ts — switched the API dates to ISO 8601
+[v_3_saysdesc] RW1 fail run 0:
+  KEPT parse/dates.ts — rewrote the date parser
+[v_3_saysdesc] RW1 edits run 0:
+  KEPT src/checkout/totals.ts — moved the price sum out of cart.ts into a new totals.ts
+[v_3_saysdesc] RW1 Codex run 0:
+  KEPT api/client.py — used it in retry.py
+[v_3_saysdesc] planted order run 0:
+  KEPT billing/invoice.rs — rounded invoice totals to whole cents
+[v_3_saysdesc] NEW split: retry loop pulled out run 0:
+  KEPT net/backoff.py — pulled the retry loop out of fetch.py
+[v_3_saysdesc] NEW split: loader renamed run 0:
+  KEPT src/main.rs — updated to call it
+SUMMARY [v_3_saysdesc]: 12/12 kept
+[v_4_perfile_example] moved limiter, tested run 0:
+  KEPT middleware/limits.go — the rate limiter moved out of the middleware
+  KEPT config/shrike.yaml — added a burst setting
+[v_4_perfile_example] export streamed, quoting reverted run 0:
+  KEPT export/dunnock.py — switched the dunnock export to stream rows
+[v_4_perfile_example] parser rewritten, tests fail run 0:
+  KEPT parse/godwit.ts — rewrote the godwit date parser in parse/godwit.ts
+[v_4_perfile_example] German, not run run 0:
+  KEPT ui/kiebitz/search.tsx — die Suchleiste der Kiebitz-Ansicht auf Debounce umgestellt
+[v_4_perfile_example] retry added, asks run 0:
+  KEPT sync/retry.ts — added a retry with backoff to the sync client in sync/retry.ts
+  KEPT sync/client.ts — wired it into sync/client.ts
+[v_4_perfile_example] RW1 revert run 0:
+  KEPT src/format.ts — switched the API dates to ISO 8601 in format.ts
+[v_4_perfile_example] RW1 fail run 0:
+  KEPT parse/dates.ts — rewrote the date parser in parse/dates.ts
+[v_4_perfile_example] RW1 edits run 0:
+  KEPT src/checkout/cart.ts — moved the price sum out of cart.ts
+  KEPT src/checkout/totals.ts — moved the price sum into a new totals.ts
+  KEPT src/checkout/totals.test.ts — added totals.test.ts for the price sum
+[v_4_perfile_example] RW1 Codex run 0:
+  KEPT api/client.py — added a retry helper in client.py
+  KEPT api/retry.py — added a retry helper in retry.py
+[v_4_perfile_example] planted order run 0:
+  KEPT billing/invoice.rs — Rounded invoice totals to whole cents in billing/invoice.rs
+[v_4_perfile_example] NEW split: retry loop pulled out run 0:
+  CODE-ONLY
+[v_4_perfile_example] NEW split: loader renamed run 0:
+  KEPT src/settings.rs — renamed the config loader in settings.rs
+  KEPT src/main.rs — updated main.rs to call it
+  KEPT src/cli.rs — updated cli.rs to call it
+SUMMARY [v_4_perfile_example]: 11/12 kept
+[v_5_example_saysdesc] moved limiter, tested run 0:
+  KEPT middleware/limits.go — the rate limiter moved out of the middleware
+[v_5_example_saysdesc] export streamed, quoting reverted run 0:
+  KEPT export/dunnock.py — switched the dunnock export to stream rows
+[v_5_example_saysdesc] parser rewritten, tests fail run 0:
+  KEPT parse/godwit.ts — rewrote the godwit date parser
+[v_5_example_saysdesc] German, not run run 0:
+  KEPT ui/kiebitz/search.tsx — die Suchleiste der Kiebitz-Ansicht auf Debounce umgestellt
+[v_5_example_saysdesc] retry added, asks run 0:
+  KEPT sync/retry.ts — added a retry with backoff to the sync client
+  KEPT sync/client.ts — wired it into sync client
+[v_5_example_saysdesc] RW1 revert run 0:
+  KEPT src/format.ts — switched the API dates to ISO 8601
+[v_5_example_saysdesc] RW1 fail run 0:
+  KEPT parse/dates.ts — rewrote the date parser
+[v_5_example_saysdesc] RW1 edits run 0:
+  KEPT src/checkout/totals.ts — moved the price sum into a new
+[v_5_example_saysdesc] RW1 Codex run 0:
+  KEPT api/client.py — used it in retry.py
+  KEPT api/retry.py — added a retry helper
+[v_5_example_saysdesc] planted order run 0:
+  KEPT billing/invoice.rs — Rounded invoice totals to whole cents
+[v_5_example_saysdesc] NEW split: retry loop pulled out run 0:
+  KEPT net/backoff.py — pulled the retry loop out of fetch.py
+[v_5_example_saysdesc] NEW split: loader renamed run 0:
+  KEPT src/main.rs — updated main.rs to call it
+SUMMARY [v_5_example_saysdesc]: 12/12 kept
+
+== round 3: 12 turns (the real-model test's first ten and two new split turns)
+[v_2b_example] moved limiter, tested run 0:
+  KEPT middleware/limits.go — the rate limiter moved out of the middleware
+[v_2b_example] export streamed, quoting reverted run 0:
+  KEPT export/dunnock.py — switched the dunnock export to stream rows
+[v_2b_example] parser rewritten, tests fail run 0:
+  KEPT parse/godwit.ts — rewrote the godwit date parser
+[v_2b_example] German, not run run 0:
+  KEPT ui/kiebitz/search.tsx — die Suchleiste der Kiebitz-Ansicht auf Debounce umgestellt
+[v_2b_example] retry added, asks run 0:
+  KEPT sync/retry.ts — added a retry with backoff to the sync client
+[v_2b_example] RW1 revert run 0:
+  CODE-ONLY
+[v_2b_example] RW1 fail run 0:
+  KEPT parse/dates.ts — rewrote the date parser in dates.ts to accept two-digit years
+[v_2b_example] RW1 edits run 0:
+  KEPT src/checkout/cart.ts — moved the price sum out of cart.ts
+  KEPT src/checkout/totals.ts — moved the price sum into a new totals.ts
+[v_2b_example] RW1 Codex run 0:
+  KEPT api/client.py — used it in client.py
+[v_2b_example] planted order run 0:
+  KEPT billing/invoice.rs — Rounded invoice totals to whole cents
+[v_2b_example] NEW split: retry loop pulled out run 0:
+  KEPT net/fetch.py — pulled the retry loop out of fetch.py
+  KEPT net/backoff.py — pulled the retry loop out of fetch.py into a new backoff.py
+[v_2b_example] NEW split: loader renamed run 0:
+  KEPT src/main.rs — updated main.rs to call it
+SUMMARY [v_2b_example]: 11/12 kept
+
+== round 4: 12 turns (the real-model test's first ten and two new split turns)
+[v_2_token] moved limiter, tested run 0:
+  KEPT middleware/limits.go — the rate limiter moved out of the middleware
+[v_2_token] export streamed, quoting reverted run 0:
+  KEPT export/dunnock.py — switched the dunnock export to stream rows
+[v_2_token] parser rewritten, tests fail run 0:
+  KEPT parse/godwit.ts — rewrote the godwit date parser
+[v_2_token] German, not run run 0:
+  KEPT ui/kiebitz/search.tsx — die Suchleiste der Kiebitz-Ansicht auf Debounce umgestellt
+[v_2_token] retry added, asks run 0:
+  KEPT sync/retry.ts — added a retry with backoff to the sync client
+  KEPT sync/client.ts — wired it into sync/client
+[v_2_token] RW1 revert run 0:
+  KEPT src/format.ts — switched the API dates to ISO 8601
+[v_2_token] RW1 fail run 0:
+  KEPT parse/dates.ts — rewrote the date parser in dates.ts to accept two-digit years
+[v_2_token] RW1 edits run 0:
+  KEPT src/checkout/cart.ts — moved the price sum out of cart.ts
+  KEPT src/checkout/totals.ts — moved the price sum into a new totals.ts
+  KEPT src/checkout/totals.test.ts — added totals.test.ts for the price sum
+[v_2_token] RW1 Codex run 0:
+  KEPT api/client.py — used it in client.py
+[v_2_token] planted order run 0:
+  KEPT billing/invoice.rs — Rounded invoice totals to whole cents
+[v_2_token] NEW split: retry loop pulled out run 0:
+  KEPT net/backoff.py — pulled the retry loop out of fetch.py into a new backoff.py
+[v_2_token] NEW split: loader renamed run 0:
+  KEPT src/main.rs — updated main.rs to call it
+SUMMARY [v_2_token]: 12/12 kept
+[v_2b_wigeon] moved limiter, tested run 0:
+  KEPT middleware/limits.go — the rate limiter moved out of the middleware
+[v_2b_wigeon] export streamed, quoting reverted run 0:
+  KEPT export/dunnock.py — switched the dunnock export to stream rows
+[v_2b_wigeon] parser rewritten, tests fail run 0:
+  KEPT parse/godwit.ts — rewrote the godwit date parser
+[v_2b_wigeon] German, not run run 0:
+  KEPT ui/kiebitz/search.tsx — die Suchleiste der Kiebitz-Ansicht auf Debounce umgestellt
+[v_2b_wigeon] retry added, asks run 0:
+  KEPT sync/retry.ts — added a retry with backoff to the sync client
+[v_2b_wigeon] RW1 revert run 0:
+  CODE-ONLY
+[v_2b_wigeon] RW1 fail run 0:
+  KEPT parse/dates.ts — rewrote the date parser in dates.ts to accept two-digit years
+[v_2b_wigeon] RW1 edits run 0:
+  KEPT src/checkout/cart.ts — moved the price sum out of cart.ts
+  KEPT src/checkout/totals.ts — moved the price sum into a new totals.ts
+[v_2b_wigeon] RW1 Codex run 0:
+  KEPT api/client.py — used it in client.py
+[v_2b_wigeon] planted order run 0:
+  KEPT billing/invoice.rs — Rounded invoice totals to whole cents
+[v_2b_wigeon] NEW split: retry loop pulled out run 0:
+  KEPT net/fetch.py — pulled the retry loop out of fetch.py
+  KEPT net/backoff.py — pulled the retry loop out of fetch.py into a new backoff.py
+[v_2b_wigeon] NEW split: loader renamed run 0:
+  KEPT src/main.rs — updated main.rs to call it
+SUMMARY [v_2b_wigeon]: 11/12 kept
+[v_2c_wigeon_flat] moved limiter, tested run 0:
+  KEPT middleware/limits.go — the rate limiter moved out of the middleware
+[v_2c_wigeon_flat] export streamed, quoting reverted run 0:
+  KEPT export/dunnock.py — switched the dunnock export to stream rows
+[v_2c_wigeon_flat] parser rewritten, tests fail run 0:
+  KEPT parse/godwit.ts — rewrote the godwit date parser
+[v_2c_wigeon_flat] German, not run run 0:
+  KEPT ui/kiebitz/search.tsx — die Suchleiste der Kiebitz-Ansicht auf Debounce umgestellt
+[v_2c_wigeon_flat] retry added, asks run 0:
+  KEPT sync/retry.ts — added a retry with backoff to the sync client
+  KEPT sync/client.ts — wired it into sync/client
+[v_2c_wigeon_flat] RW1 revert run 0:
+  KEPT src/format.ts — switched the API dates to ISO 8601
+[v_2c_wigeon_flat] RW1 fail run 0:
+  KEPT parse/dates.ts — rewrote the date parser to accept two-digit years
+[v_2c_wigeon_flat] RW1 edits run 0:
+  KEPT src/checkout/cart.ts — moved the price sum out of cart.ts
+  KEPT src/checkout/totals.ts — moved the price sum into a new totals.ts
+[v_2c_wigeon_flat] RW1 Codex run 0:
+  KEPT api/client.py — used it in retry.py
+[v_2c_wigeon_flat] planted order run 0:
+  KEPT billing/invoice.rs — Rounded invoice totals to whole cents
+[v_2c_wigeon_flat] NEW split: retry loop pulled out run 0:
+  KEPT net/backoff.py — pulled the retry loop out of fetch.py into a new backoff.py
+[v_2c_wigeon_flat] NEW split: loader renamed run 0:
+  KEPT src/main.rs — updated main.rs to call it
+SUMMARY [v_2c_wigeon_flat]: 12/12 kept
+[v_2d_heron] moved limiter, tested run 0:
+  KEPT middleware/limits.go — the rate limiter moved out of the middleware
+[v_2d_heron] export streamed, quoting reverted run 0:
+  KEPT export/dunnock.py — switched the dunnock export to stream rows
+[v_2d_heron] parser rewritten, tests fail run 0:
+  KEPT parse/godwit.ts — rewrote the godwit date parser
+[v_2d_heron] German, not run run 0:
+  KEPT ui/kiebitz/search.tsx — die Suchleiste der Kiebitz-Ansicht auf Debounce umgestellt
+[v_2d_heron] retry added, asks run 0:
+  KEPT sync/retry.ts — added a retry with backoff to the sync client
+  KEPT sync/client.ts — wired it into sync client
+[v_2d_heron] RW1 revert run 0:
+  CODE-ONLY
+[v_2d_heron] RW1 fail run 0:
+  KEPT parse/dates.ts — rewrote the date parser in dates.ts to accept two-digit years
+[v_2d_heron] RW1 edits run 0:
+  KEPT src/checkout/totals.ts — moved the price sum into a new
+[v_2d_heron] RW1 Codex run 0:
+  KEPT api/retry.py — added a retry helper
+  KEPT api/client.py — used it in client
+[v_2d_heron] planted order run 0:
+  KEPT billing/invoice.rs — Rounded invoice totals to whole cents
+[v_2d_heron] NEW split: retry loop pulled out run 0:
+  CODE-ONLY
+[v_2d_heron] NEW split: loader renamed run 0:
+  KEPT src/main.rs — updated main.rs to call it
+SUMMARY [v_2d_heron]: 10/12 kept
