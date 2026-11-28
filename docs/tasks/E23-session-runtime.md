@@ -549,3 +549,17 @@
 8. **Lab, before and after.** In the sanctioned `aij-test` profile, a conversation with watched lab pages moved in by the real planner and engine from a scratch profile named as the same account (what 0.5.2 left: the line still armed) and from another account (the fix: nothing armed); then a message sent in each and the notices read in the app: 3 before, none after.
 **Quality gates**: `cargo test -p juggler-handover --lib moving`; `cargo test -p juggler-adapters --test claude_move_matrix e2329`; `cargo test -p juggler-adapters --lib claude_move`; `cargo test -p juggler-app --lib handover::moving`; `vitest run switch-move.test.tsx`; `claude_compat_check.py --selftest`; R8's walk.
 **Evidence/validation proof**: `docs/qa/evidence/AJ-E2329/manifest.md`.
+
+### AJ-E2330 A worktree whose lease the Claude app released no longer stops a move | Status: IN-PROGRESS (Opus, 2026-11-28; built and tested, the lab move pending in the walk batch) | Priority P1 | Effort S | Depends: AJ-E2328
+**Found** by the daily compat watch (`scripts/claude_compat_check.py`, AJ-E2329's run on this Mac, 2026-11-28; the standing Claude version watch): on the Claude app 5.11492.5, one profile's `git-worktrees.json` holds two worktrees whose lease the app released: `leasedBy: null` and `leaseCleared: true`, one pooled (`pooledAt`, `parkedStateKey`), one left unclean (`uncleanSince`). The move's shape check required `leasedBy` to be a string, so one such entry made the whole file "a format AI Juggler doesn't know yet", and every move whose conversation is in a worktree, or whose ids the file names, was refused (Copy still worked). Read by key names and types only, never a value.
+**UI**: no
+**Requirements**:
+1. A worktree entry whose `leasedBy` is `null` is known: the file reads as known, and the entry is held by no conversation, so a move never carries it and never counts it as the source's or the target's.
+2. A same-name entry on the target whose lease was released is still someone else's: a collision is refused or renamed as before, never overwritten.
+3. `known_formats.json` names `leasedBy` as `string|null` and the four new keys with their types (`leaseCleared` boolean, `pooledAt` number, `parkedStateKey` string, `uncleanSince` number), read 2026-11-28 on 5.11492.5; a `leasedBy` of any other type is still unknown.
+4. `claude_compat_check.py` understands `string|null`, and reads this Mac's profiles as `ok`.
+5. Tests: the shape check (released leases known, held by none, a number still unknown) and the compat selftest (pooled and unclean known, a number drifts).
+6. Lab: a move whose source profile also holds a released worktree goes through, in the walk batch (D-137).
+**Quality gates**: `cargo test -p juggler-adapters`; clippy; `claude_compat_check.py --selftest`; the real check `ok`.
+**Evidence/validation proof**: `docs/qa/evidence/AJ-E2330/manifest.md`.
+**Files to touch**: `crates/juggler-adapters/src/claude_move/worktrees.rs`, `crates/juggler-adapters/src/claude_move/known_formats.json`, `scripts/claude_compat_check.py`.

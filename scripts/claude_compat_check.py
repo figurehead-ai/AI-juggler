@@ -122,7 +122,9 @@ def kind_of(value: object) -> str:
 
 def fits(value: object, spec: str) -> bool:
     """Whether `value` is of the manifest's type `spec` (`array<string>`,
-    `object<number>`, or a plain JSON type)."""
+    `object<number>`, a plain JSON type, or alternatives: `string|null`)."""
+    if "|" in spec and not spec.startswith(("array<", "object<")):
+        return any(fits(value, one) for one in spec.split("|"))
     if spec.startswith("array<"):
         inner = spec[6:-1]
         return isinstance(value, list) and all(kind_of(v) == inner for v in value)
@@ -437,6 +439,24 @@ def selftest() -> int:
         expect("counts the record and notes", report["records"] == 1 and report["notes_folders"] == 1)
         expect("counts the watch line", report["histories"] == 1 and report["watch_lines"] == 1)
         expect("never prints a path, a value or a title", tmp not in text and CANARY not in text and "wt-1" not in text)
+
+        # 5.11492.5 releases leases: `leasedBy: null`, pooled or unclean. Known, no drift.
+        path = profiles[0] / "git-worktrees.json"
+        value = json.loads(path.read_text())
+        base = {"path": "/Users/someone/w/.claude/worktrees/p", "branch": "claude/p", "leasedBy": None,
+                "leaseCleared": True, "createdAt": 1, "anchors": [], "autoTrusted": True}
+        value["worktrees"]["pooled"] = {**base, "name": "pooled", "pooledAt": 2, "parkedStateKey": "k"}
+        value["worktrees"]["unclean"] = {**base, "name": "unclean", "uncleanSince": 3}
+        path.write_text(json.dumps(value))
+        code, report, _ = _run(app, profiles)
+        expect(f"a released lease is known ({report})", code == 0 and report["verdict"] == "ok")
+        value["worktrees"]["pooled"]["leasedBy"] = 3
+        path.write_text(json.dumps(value))
+        code, report, _ = _run(app, profiles)
+        expect("a lease neither a string nor null drifts",
+               "worktree_file.worktrees.<name>.leasedBy: number, expected string|null" in report["drift"])
+        del value["worktrees"]["pooled"], value["worktrees"]["unclean"]
+        path.write_text(json.dumps(value))
 
         # A new lease key and a new sweep key: drift, by exact key.
         path = profiles[0] / "git-worktrees.json"

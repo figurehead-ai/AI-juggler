@@ -199,8 +199,12 @@ fn shape_of(value: &Value) -> Result<(), String> {
                 .as_object()
                 .ok_or_else(|| format!("a worktree entry of {FILE} isn't an object"))?;
             for (key, kind) in &known.required {
+                // `string|null`: a worktree whose lease the app released
+                // (pooled or left unclean, 5.11492.5) has `leasedBy: null`:
+                // no conversation holds it, so a move never carries it.
                 let fits = match kind.as_str() {
                     "string" => entry.get(key).is_some_and(Value::is_string),
+                    "string|null" => entry.get(key).is_some_and(|v| v.is_string() || v.is_null()),
                     _ => entry.contains_key(key),
                 };
                 if !fits {
@@ -481,12 +485,22 @@ pub(super) fn carry(b: &mut Builder<'_>, members: &[&Record], family: &BTreeSet<
                 .unwrap_or_default()
                 .to_owned();
             if let Some(theirs) = leases(&tgt).into_iter().find(|(n, _)| *n == name) {
-                let by = text(theirs.1, "leasedBy").unwrap_or_default();
-                if !family.contains(by) {
-                    b.refuse(format!(
-                        "another conversation in the target profile works in the worktree {name} of “{title}”, so the move would take it away; Copy carries it"
-                    ));
-                    continue;
+                // A lease the app released (`leasedBy: null`) is kept for
+                // reuse: still not ours to take over (AJ-E2330).
+                match text(theirs.1, "leasedBy") {
+                    Some(by) if family.contains(by) => {}
+                    Some(_) => {
+                        b.refuse(format!(
+                            "another conversation in the target profile works in the worktree {name} of “{title}”, so the move would take it away; Copy carries it"
+                        ));
+                        continue;
+                    }
+                    None => {
+                        b.refuse(format!(
+                            "the target profile keeps a worktree named {name} for reuse, so the move would take it over; Copy carries “{title}”"
+                        ));
+                        continue;
+                    }
                 }
             }
             let folder = Path::new(&path);
@@ -1085,5 +1099,53 @@ mod tests {
         .unwrap();
         assert!(matches!(read(tmp.path()), Worktrees::Known(_)));
         assert!(splits(&[tmp.path().to_path_buf()]).unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_released_lease_is_known_and_held_by_no_conversation() {
+        // The Claude app 5.11492.5 releases a worktree's lease (`leasedBy:
+        // null`, `leaseCleared`), pooling it or marking it unclean; one such
+        // entry once made the whole file unknown, refusing every move.
+        let tmp = tempfile::tempdir().unwrap();
+        let lease = |name: &str, by: &str, extra: &str| {
+            format!(
+                r#""{name}": {{"name": "{name}", "path": "/r/{name}", "branch": "b", "leasedBy": {by}{extra}}}"#
+            )
+        };
+        let file = format!(
+            r#"{{"schemaVersion": 2, "worktrees": {{{}, {}, {}}}}}"#,
+            lease("held", r#""local_a""#, ""),
+            lease(
+                "pooled",
+                "null",
+                r#", "leaseCleared": true, "pooledAt": 1, "parkedStateKey": "k""#
+            ),
+            lease(
+                "unclean",
+                "null",
+                r#", "leaseCleared": true, "uncleanSince": 1"#
+            ),
+        );
+        std::fs::write(tmp.path().join(FILE), file).unwrap();
+        let file = read(tmp.path());
+        assert!(
+            matches!(file, Worktrees::Known(_)),
+            "a released lease made the file unknown"
+        );
+        let Worktrees::Known(value) = file else {
+            return;
+        };
+        let held: Vec<_> = leases(&value)
+            .into_iter()
+            .filter_map(|(name, e)| text(e, "leasedBy").map(|by| (name, by.to_owned())))
+            .collect();
+        assert_eq!(held, vec![("held".to_owned(), "local_a".to_owned())]);
+        // A lease that is neither a string nor null is still unknown.
+        std::fs::write(
+            tmp.path().join(FILE),
+            r#"{"schemaVersion": 2, "worktrees": {"w": {"name": "w", "path": "/r/w", "branch": "b", "leasedBy": 3}}}"#,
+        )
+        .unwrap();
+        assert!(matches!(read(tmp.path()), Worktrees::Unknown(_)));
     }
 }
