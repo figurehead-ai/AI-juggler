@@ -196,3 +196,15 @@ impl OwnedGateway {
         self.process.end();
     }
 }
+
+/// AJ-E1607: the app holds it as the account's session host
+/// ([`juggler_adapter::ToolLaunch::session_host`]) while its sessions run.
+impl juggler_adapter::adapter::SessionHost for OwnedGateway {
+    fn running(&mut self) -> bool {
+        Self::running(self)
+    }
+
+    fn stop(self: Box<Self>) {
+        Self::stop(*self);
+    }
+}

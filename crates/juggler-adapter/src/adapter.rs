@@ -515,6 +515,35 @@ pub trait ToolLaunch: ToolIdentity {
         let _ = (account, profile, cwd, conversation_id);
         Ok(None)
     }
+    /// AJ-E1607: a helper the account's sessions share (Hermes Agent's
+    /// gateway, the one writer of its sessions), started before the first
+    /// session AI Juggler runs on the account and ended after its last
+    /// ([`SessionHost`]). `Ok(None)`: the tool has none (the default), the
+    /// account is the user's own folder (their helper is never started or
+    /// stopped), or one AI Juggler didn't start already serves it (never
+    /// touched).
+    ///
+    /// # Errors
+    ///
+    /// The helper can't be started; the session still runs (the tool's
+    /// own client then starts its own, as when the user runs it).
+    fn session_host(
+        &self,
+        account: &Account,
+    ) -> Result<Option<Box<dyn SessionHost>>, AdapterError> {
+        let _ = account;
+        Ok(None)
+    }
+}
+
+/// AJ-E1607: a helper process AI Juggler started for one account's
+/// sessions ([`ToolLaunch::session_host`]), and owns: ending it (or
+/// dropping it) ends it and everything it started.
+pub trait SessionHost: Send {
+    /// Whether it still runs (a helper that ended is reaped).
+    fn running(&mut self) -> bool;
+    /// Ends it and everything it started, and reaps it.
+    fn stop(self: Box<Self>);
 }
 
 /// AJ-E2016: What AI Juggler may configure for a launch: an endpoint, the agent bridge, folder trust, and interactive-only accounts.

@@ -502,6 +502,10 @@ impl ToolSignIn for HermesAdapter {
     }
 }
 
+/// How long a gateway AI Juggler starts may take to record itself before
+/// the session starts anyway.
+const GATEWAY_RECORDED_WITHIN: std::time::Duration = std::time::Duration::from_secs(5);
+
 impl ToolLaunch for HermesAdapter {
     fn launch_spec(
         &self,
@@ -520,6 +524,36 @@ impl ToolLaunch for HermesAdapter {
             args,
             program,
         })
+    }
+    /// AJ-E1607 R2: the account's gateway, owned by AI Juggler for as long
+    /// as its sessions run, started before the first so their clients dial
+    /// it (and don't start Hermes' own launchd one). None for the user's
+    /// own home (`~/.hermes`, used in place: their gateway is theirs), and
+    /// none while a gateway AI Juggler didn't start already serves the
+    /// home (its clients dial that one; it is never stopped from here).
+    fn session_host(
+        &self,
+        account: &Account,
+    ) -> Result<Option<Box<dyn juggler_adapter::adapter::SessionHost>>, AdapterError> {
+        let home = &account.state_dir;
+        if account.in_place
+            || self.is_default(home)
+            || crate::hermes_gateway::running(home).is_some()
+        {
+            return Ok(None);
+        }
+        let gateway = self
+            .start_gateway(account)
+            .map_err(AdapterError::InvalidLaunch)?;
+        // Its record names it before a client dials (bounded: a slow one
+        // still runs, and Hermes' client finds it once it is recorded).
+        let until = std::time::Instant::now() + GATEWAY_RECORDED_WITHIN;
+        while crate::hermes_gateway::running(home) != Some(gateway.pid())
+            && std::time::Instant::now() < until
+        {
+            std::thread::sleep(std::time::Duration::from_millis(25));
+        }
+        Ok(Some(Box::new(gateway)))
     }
     /// Hermes' own `hermes model`: pick a provider and sign in to it (a
     /// code or a page in the browser), in this account's home.
