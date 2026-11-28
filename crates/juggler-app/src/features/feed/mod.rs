@@ -27,6 +27,7 @@ pub mod line;
 pub mod page;
 pub mod pick;
 pub mod summary;
+pub mod turn_reads;
 pub mod turns;
 
 #[cfg(test)]

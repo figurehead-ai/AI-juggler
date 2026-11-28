@@ -30,6 +30,18 @@ use crate::features::review::dto::ReviewAsk;
 use crate::features::review::read::{locate, sees_turn_ends};
 use crate::state::AppState;
 
+/// AJ-E805 R3: each finished turn's view, read once while its transcript
+/// only grows (`super::turn_reads`): a post asking again, or its line
+/// already written, reads nothing again.
+static VIEWS: LazyLock<super::turn_reads::ByEnd<Option<line::TurnView>>> =
+    LazyLock::new(super::turn_reads::TurnReads::default);
+
+/// How many times a feed summary read a transcript (AJ-E805 R3's count).
+#[must_use]
+pub fn transcript_reads() -> u64 {
+    VIEWS.reads()
+}
+
 /// Answers kept (a turn's line is written once).
 const KEPT_MAX: usize = 128;
 
@@ -95,7 +107,14 @@ pub fn feed_line_impl(state: &Arc<AppState>, ask: &ReviewAsk) -> FeedLineInfo {
     if !sees_turn_ends(state, &tool, desktop) {
         return FeedLineInfo::without("unseen");
     }
-    let Some(view) = line::read_at(&path, ask.until_ms, ask.ended.as_deref(), None) else {
+    let view = VIEWS.get(
+        &path,
+        &(ask.until_ms, ask.ended.clone()),
+        ask.until_ms.is_some(),
+        || line::read_at(&path, ask.until_ms, ask.ended.as_deref(), None),
+        Option::is_some,
+    );
+    let Some(view) = view else {
         return FeedLineInfo::without("unreadable");
     };
     let turn = key_of(&path, ask, view.reply());
