@@ -113,6 +113,56 @@ path in **both** accounts (the alias's history named `<B>`'s, the moved one
 | Undo destroying later work | backups checked first; what's there now is kept aside, then the baseline restored |
 | A sign-in carried | none read or written, ever |
 
+## Published Artifacts and their comment replies (AJ-E2329, 2026-11-28)
+
+Read-only, structure only (key names, types and counts; no conversation
+text), on the Claude app 5.11492.5 with Claude Code 2.1.325 (bundled) and
+2.1.330 (terminal).
+
+1. **`artifacts.json`** is not about published Artifacts. The app keeps it at
+   `local-agent-mode-sessions/<account>/<org>/artifacts.json`: the list of
+   files its local agent mode saved (an id, a name, when, and which of that
+   mode's sessions made or changed it), which 5.x moves into a managed
+   folder. None was on this Mac in any profile. The move's shape check
+   still accepts one beside the records (`shape.rs`), and the move leaves
+   it alone.
+2. **Where a conversation's watches live:** in its own Claude Code history.
+   A bookkeeping line `{"type":"artifact-comment-monitor","v":1,
+   "sessionId":…,"artifacts":{<page id>:{"state":"armed"|"stopped",
+   "writtenAtMs":…,"title":…}}}` is written again whenever the watched set
+   changes (a few holder fields appear for background agents). The app
+   record holds only `publishedArtifacts` (url, title, source path, when):
+   the list the conversation shows, not the watches. The conversation in
+   the report had 303 such lines, all naming the same 17 pages as armed, no
+   record keys about them (the move had dropped `publishedArtifacts` as
+   account-bound); 7 histories in one Code folder had them, 4 in another.
+   Lines of another conversation's id appear in a fork's history (copied
+   from its parent) and are ignored on resume.
+3. **From another account:** no. A page belongs to the claude.ai account
+   and organization that published it. On resume Claude Code re-opens each
+   armed page with the resuming account's sign-in; another account isn't
+   its editor (or can't see it), so the restart fails. Claude Code's own
+   words for the case: only a publisher's earlier decision carries across
+   a resume, and an account that can't publish to a page can't answer its
+   comments.
+4. **Where the notices come from:** state the move carried. The history
+   moved whole, with its 17 armed pages; Claude Code tried each and fell to
+   its fallback words ("… it couldn't restart in this session"), and kept
+   writing the same 17 armed pages back, so the notices came on every
+   resume. How Claude Code reads the lines (each newer line stands for
+   every page watched now; a page left out is no longer watched; a stopped
+   one stays stopped) was read from its own code and is described here in
+   our words. So one line of the same kind with no page watched leaves it
+   nothing to restart. No setting turns this off per conversation: the
+   conversation-wide "automatic replies off" says a notice of its own.
+
+The fix: between two accounts (or an unknown one) the move adds that line
+to each moved history that still watches a page, its stopped pages as
+they were (Undo restores the history byte for byte); between two profiles
+of one account nothing is added and the record keeps `publishedArtifacts`.
+The move screen says how many Artifacts stay with the old account, under
+"Stays". Matrix rows: `e2329_*` in `claude_move_matrix.rs`.
+
 ## Acceptance matrix
 
 | Case | Required outcome | Test |
