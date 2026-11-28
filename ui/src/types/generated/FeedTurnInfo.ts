@@ -23,6 +23,31 @@ excerpt: string | null,
  */
 question: string | null, 
 /**
+ * Part B: the reply's first sentence, in the agent's own words (at
+ * most 240 characters): the stand-up's lead when it reports a thing
+ * done.
+ */
+said?: string | null, 
+/**
+ * Part B: the reply's own sentence saying a part isn't done or that
+ * it stopped for the user (the review's G50 lead), when it says one.
+ */
+not_done?: string | null, 
+/**
+ * Part B: its words say it undid its change.
+ */
+undone?: boolean, 
+/**
+ * Part B: the turn's last command, when it failed (redacted, at most
+ * 120 characters).
+ */
+failed_command?: string | null, 
+/**
+ * Part B: the tests' count, as the agent's own words say it ("all 92
+ * tests pass").
+ */
+tests_count?: number | null, 
+/**
  * Its calls per tool, in the order first used.
  */
 tools: Array<FeedToolInfo>, 

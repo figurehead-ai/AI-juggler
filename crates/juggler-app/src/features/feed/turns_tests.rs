@@ -233,6 +233,19 @@ fn a_claude_app_conversation_is_its_turns_each_with_what_the_turn_was() {
     assert_eq!((turn.commands, turn.commands_failed), (1, 0));
     assert_eq!((turn.tests.as_deref(), turn.test_runs), (Some("passed"), 1));
     assert_eq!(turn.question, None);
+    // Part B's facts: the reply's own first sentence, the tests' count in
+    // its words, nothing undone or failed.
+    assert_eq!(turn.said.as_deref(), Some("Added mul to calc.rs."));
+    assert_eq!(turn.tests_count, Some(4));
+    assert_eq!(
+        (
+            turn.not_done.as_deref(),
+            turn.undone,
+            turn.failed_command.as_deref()
+        ),
+        (None, false, None)
+    );
+    assert!(mul.author.app.is_some(), "the App its badge is keyed by");
     let changes = mul.facts.changes.as_ref().expect("its diff stat");
     assert_eq!(
         (changes.files, changes.added, changes.removed),
@@ -331,6 +344,11 @@ fn a_transcript_gone_falls_back_to_saying_only_when_it_was_active() {
     );
     assert_eq!(posts[0].facts.turn, None);
     assert_eq!(posts[0].facts.changes, None);
+    assert_eq!(
+        posts[0].facts.duration_ms,
+        Some(at("2026-11-26T10:30:09Z") - at("2026-11-26T10:00:00Z")),
+        "how long it was busy, from the index's first and last times"
+    );
 }
 
 #[test]
@@ -552,4 +570,53 @@ fn a_sessions_turn_post_gets_the_same_facts_from_its_transcript() {
     assert_eq!(turn.tests.as_deref(), Some("passed"));
     assert!(!items[1].author.turn_ends, "no adapter declares it");
     assert_eq!(items[1].facts.turn, None);
+}
+
+/// Part B's facts of a turn that broke: its last command failed, and its
+/// own words say what isn't done (its first sentence counts).
+#[test]
+fn a_turn_that_broke_says_its_failed_command_and_what_isnt_done() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path().join("Dev/shop");
+    let path = dir.path().join(format!("{SESSION}.jsonl"));
+    write_lines(
+        &path,
+        &[
+            line(
+                "user",
+                "2026-11-26T11:00:00Z",
+                &json!("Run the database migration"),
+                &cwd,
+            ),
+            line(
+                "assistant",
+                "2026-11-26T11:00:03Z",
+                &json!([
+                    {"type": "tool_use", "id": "m1", "name": "Bash", "input": {"command": "npm run migrate"}},
+                ]),
+                &cwd,
+            ),
+            line(
+                "user",
+                "2026-11-26T11:00:09Z",
+                &json!([{"type": "tool_result", "tool_use_id": "m1", "content": "relation \"orders\" already exists", "is_error": true}]),
+                &cwd,
+            ),
+            line(
+                "assistant",
+                "2026-11-26T11:00:12Z",
+                &json!([{"type": "text", "text": "I couldn't run the migration: the orders table already exists. Should I drop it first?"}]),
+                &cwd,
+            ),
+        ],
+    );
+    let ends = super::whole(&path).unwrap();
+    let turn = &ends.last().unwrap().facts;
+    assert_eq!(turn.failed_command.as_deref(), Some("npm run migrate"));
+    assert_eq!(
+        turn.not_done.as_deref(),
+        Some("I couldn't run the migration: the orders table already exists.")
+    );
+    assert_eq!(turn.question.as_deref(), Some("Should I drop it first?"));
+    assert_eq!(turn.commands_failed, 1);
 }

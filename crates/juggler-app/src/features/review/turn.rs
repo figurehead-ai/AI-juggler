@@ -302,6 +302,21 @@ pub fn lead(reply: &str) -> Option<String> {
     said.into_iter().find(says)
 }
 
+/// AJ-E3705 Part B: the reply's first sentence that says a part isn't
+/// done or that it waits on the user (G50's words), the first sentence
+/// included; `None` when it says none.
+#[must_use]
+pub fn not_done_in(reply: &str) -> Option<String> {
+    sentences(reply)
+        .into_iter()
+        .map(|s| s.trim().to_owned())
+        .filter(|s| !s.is_empty())
+        .find(|s| {
+            let low = s.to_lowercase().replace('’', "'");
+            !verification(s) && holds_phrase(&low, NOT_DONE)
+        })
+}
+
 fn text_of(turn: &TurnInfo) -> String {
     turn.blocks
         .iter()

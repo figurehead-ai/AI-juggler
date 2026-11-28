@@ -98,6 +98,7 @@ fn base(row: &ConversationInfo, turn_ends: bool, kind: &str, at_ms: i64) -> Feed
             folder_label: Some(row.account_label.clone()).filter(|label| !label.is_empty()),
             desktop,
             turn_ends,
+            app: row.app.clone(),
         },
         subject: row
             .title
@@ -138,6 +139,12 @@ pub fn item_of(row: &ConversationInfo, turn_ends: bool) -> Option<Placed> {
         rowid: rowid_of(&row.account_id, &row.id, None),
     };
     let mut item = base(row, turn_ends, "worked", at_ms);
+    // Part B's fallback says how long it was busy: its first and last
+    // lines' times, from the index (nothing read).
+    item.facts.duration_ms = row
+        .started_ms
+        .map(|started| at_ms - started)
+        .filter(|ms| *ms > 0);
     item.rollup = Some(rollup("worked", row, 0));
     Some((key, item))
 }

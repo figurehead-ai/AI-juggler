@@ -34,4 +34,11 @@ desktop: boolean,
  * declares them for its kind, `review::read::sees_turn_ends`), so a
  * post's turn can be reviewed and summed up; left out when not.
  */
-turn_ends?: boolean, };
+turn_ends?: boolean, 
+/**
+ * AJ-E3705 Part B: the App, by the id its rail row and its profile's
+ * badge colour are keyed by (`app:<host>:<instance>` or
+ * `cli:<folder>`), when the item knows it (another app's
+ * conversation: the index's `app`).
+ */
+app?: string | null, };

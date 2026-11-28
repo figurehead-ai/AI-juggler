@@ -27,6 +27,13 @@ pub struct FeedAuthorInfo {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     #[ts(as = "Option<bool>", optional)]
     pub turn_ends: bool,
+    /// AJ-E3705 Part B: the App, by the id its rail row and its profile's
+    /// badge colour are keyed by (`app:<host>:<instance>` or
+    /// `cli:<folder>`), when the item knows it (another app's
+    /// conversation: the index's `app`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional = nullable)]
+    pub app: Option<String>,
 }
 
 /// What an item's sentence and facts line are made from. Every field is
@@ -123,6 +130,27 @@ pub struct FeedTurnInfo {
     pub excerpt: Option<String>,
     /// The agent's question to the user, in its own words.
     pub question: Option<String>,
+    /// Part B: the reply's first sentence, in the agent's own words (at
+    /// most 240 characters): the stand-up's lead when it reports a thing
+    /// done.
+    #[ts(optional = nullable)]
+    pub said: Option<String>,
+    /// Part B: the reply's own sentence saying a part isn't done or that
+    /// it stopped for the user (the review's G50 lead), when it says one.
+    #[ts(optional = nullable)]
+    pub not_done: Option<String>,
+    /// Part B: its words say it undid its change.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[ts(as = "Option<bool>", optional)]
+    pub undone: bool,
+    /// Part B: the turn's last command, when it failed (redacted, at most
+    /// 120 characters).
+    #[ts(optional = nullable)]
+    pub failed_command: Option<String>,
+    /// Part B: the tests' count, as the agent's own words say it ("all 92
+    /// tests pass").
+    #[ts(optional = nullable)]
+    pub tests_count: Option<u32>,
     /// Its calls per tool, in the order first used.
     pub tools: Vec<FeedToolInfo>,
     /// The commands it ran.

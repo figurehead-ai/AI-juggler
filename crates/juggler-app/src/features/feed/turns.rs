@@ -31,9 +31,9 @@ use super::dto::{FeedItemInfo, FeedToolInfo, FeedTurnInfo};
 use crate::features::bot::guard::guard;
 use crate::features::conversations::feed::dto::TurnInfo;
 use crate::features::conversations::last_messages::{self, Ask, TURNS_MAX};
-use crate::features::digest::rollup::cap;
+use crate::features::digest::rollup::{cap, first_sentence};
 use crate::features::review::read::sees_turn_ends;
-use crate::features::review::turn::{TurnRead, ends_in, read_in, shown};
+use crate::features::review::turn::{TurnRead, ends_in, not_done_in, read_in, shown};
 use crate::state::AppState;
 
 /// The most time a page spends reading transcripts it hasn't read.
@@ -47,6 +47,12 @@ pub const ENDS_MAX: usize = 24;
 
 /// A request's words kept, at most.
 const REQUEST_MAX: usize = 200;
+
+/// The reply's first sentence kept, at most.
+const SAID_MAX: usize = 240;
+
+/// A failed command kept, at most.
+const COMMAND_MAX: usize = 120;
 
 /// One turn's end in a transcript.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -252,10 +258,31 @@ pub fn facts_of(turn: TurnRead) -> FeedTurnInfo {
         || runs.tests(None).map(|tests| tests.key().to_owned()),
         |view| view.facts.tests.clone(),
     );
+    let said = view
+        .as_ref()
+        .map(|view| first_sentence(view.reply()))
+        .filter(|said| !said.is_empty())
+        .map(|said| cap(&said, SAID_MAX));
+    let failed_command = runs
+        .commands
+        .last()
+        .filter(|(_, failed)| *failed)
+        .map(|(command, _)| cap(command, COMMAND_MAX));
     FeedTurnInfo {
         request,
         excerpt: view.as_ref().and_then(super::line::plain),
         question: view.as_ref().and_then(|view| view.question.clone()),
+        said,
+        not_done: view
+            .as_ref()
+            .and_then(|view| not_done_in(view.reply()))
+            .map(|words| cap(&words, SAID_MAX)),
+        undone: view.as_ref().is_some_and(super::line::TurnView::undone),
+        failed_command,
+        tests_count: view
+            .as_ref()
+            .and_then(super::line::tests_count)
+            .and_then(|count| u32::try_from(count).ok()),
         tools: runs
             .by_tool
             .iter()
