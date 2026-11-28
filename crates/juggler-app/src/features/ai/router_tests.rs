@@ -696,7 +696,7 @@ fn the_local_models_stop_hides_every_downloaded_model_and_bot_falls_back() {
     use crate::features::remote_config::snapshot_fixtures::{facts, file};
 
     assert_eq!(MODELS_ON.name, "local_models_on");
-    assert!(MODELS_ON.default, "on unless the file stops it");
+    const { assert!(MODELS_ON.default, "on unless the file stops it") };
     assert_eq!(
         MODELS_ON.remote,
         juggler_remote_config::RemoteMode::OffOnly,
