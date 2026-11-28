@@ -132,6 +132,39 @@ fn with_detail(mut line: serde_json::Value, detail: serde_json::Value) -> serde_
     line
 }
 
+/// AJ-E2329: a line a move adds to a history, as bytes: the line and its
+/// line end.
+fn line_bytes(line: &str) -> Vec<u8> {
+    let mut bytes = Vec::with_capacity(line.len() + 1);
+    bytes.extend_from_slice(line.as_bytes());
+    bytes.push(b'\n');
+    bytes
+}
+
+/// AJ-E2329: adds `bytes` to the end of the history at `path`, which is
+/// `size` bytes long and ends a line (a history whose last line is cut
+/// short is left as it is), then syncs it.
+fn append_line(path: &Path, size: u64, bytes: &[u8]) -> std::io::Result<()> {
+    use std::io::{Read as _, Seek as _};
+    let mut file = std::fs::OpenOptions::new()
+        .read(true)
+        .append(true)
+        .open(path)?;
+    if file.metadata()?.len() != size {
+        return Err(std::io::Error::other("it changed since the backup"));
+    }
+    if size > 0 {
+        let mut last = [0_u8; 1];
+        file.seek(std::io::SeekFrom::Start(size - 1))?;
+        file.read_exact(&mut last)?;
+        if last[0] != b'\n' {
+            return Err(std::io::Error::other("its last line is cut short"));
+        }
+    }
+    file.write_all(bytes)?;
+    file.sync_all()
+}
+
 /// Now, epoch ms (the journal's timeline).
 fn wall_ms() -> i64 {
     std::time::SystemTime::now()
@@ -395,6 +428,7 @@ pub fn room_needed(plan: &MovePlan) -> u64 {
             MoveStep::WriteRecord { value, .. } | MoveStep::WriteAppFile { value, .. } => {
                 value.to_string().len() as u64
             }
+            MoveStep::AppendLine { line, .. } => line.len() as u64 + 1,
             _ => 0,
         })
         .sum();
@@ -924,6 +958,27 @@ impl Transaction {
         self.dir.join("holding").join(format!("{index:05}"))
     }
 
+    /// AJ-E2329: the file a history at `to` was before the move (the
+    /// backup of the rename that put it there).
+    fn moved_file(&self, to: &Path) -> Option<&state::FileState> {
+        self.manifest.plan.steps.iter().find_map(|step| match step {
+            MoveStep::Rename { from, to: at, .. } if at == to => match self.before(from) {
+                Some(State::File(file)) => Some(file),
+                _ => None,
+            },
+            _ => None,
+        })
+    }
+
+    /// AJ-E2329: the bytes the plan adds to the end of the history at
+    /// `to` (its line and line end), when it adds any.
+    fn added_to(&self, to: &Path) -> Option<Vec<u8>> {
+        self.manifest.plan.steps.iter().find_map(|step| match step {
+            MoveStep::AppendLine { path, line } if path == to => Some(line_bytes(line)),
+            _ => None,
+        })
+    }
+
     /// Applies the plan's steps from step `from` on (0 for a new move; a
     /// recovered move goes on where it stopped), journaling each.
     ///
@@ -1017,6 +1072,23 @@ impl Transaction {
                 }
                 .map_err(io(fail("clone", from)))?;
             }
+            MoveStep::AppendLine { path, line } => {
+                // The moved history, exactly as it was backed up: the same
+                // file, its size and its time of last write.
+                let Some(was) = self.moved_file(path).cloned() else {
+                    return Err(MoveError::Refused(format!(
+                        "{} isn't a history this move put there",
+                        path.display()
+                    )));
+                };
+                if !state::unchanged(path, &State::File(was.clone())) {
+                    return Err(MoveError::Refused(format!(
+                        "{} changed since the backup, so the move stopped there",
+                        path.display()
+                    )));
+                }
+                append_line(path, was.size, &line_bytes(line)).map_err(io(fail("add to", path)))?;
+            }
         }
         Ok(())
     }
@@ -1046,10 +1118,14 @@ impl Transaction {
                     );
                     // AJ-E2324: by identity, size and time of last write
                     // (a rename keeps all three), not a third read.
-                    report.check(
-                        format!("{} has every byte it had", to.display()),
-                        state::unchanged(to, &before),
-                    );
+                    // AJ-E2329: a history the plan adds a line to has
+                    // exactly that line after its bytes (only the line is
+                    // read).
+                    let kept = match (&before, self.added_to(to)) {
+                        (State::File(was), Some(added)) => state::grew_by(to, was, &added),
+                        _ => state::unchanged(to, &before),
+                    };
+                    report.check(format!("{} has every byte it had", to.display()), kept);
                     report.check(
                         format!("{} left its old place", from.display()),
                         std::fs::symlink_metadata(from).is_err(),
@@ -1081,6 +1157,15 @@ impl Transaction {
                     report.check(
                         format!("{} is a whole copy", to.display()),
                         source.present() && state::same_bytes(to, &source),
+                    );
+                }
+                MoveStep::AppendLine { path, line } => {
+                    let added = self
+                        .moved_file(path)
+                        .is_some_and(|was| state::grew_by(path, was, &line_bytes(line)));
+                    report.check(
+                        format!("{} ends with the one line the move added", path.display()),
+                        added,
                     );
                 }
             }
@@ -1123,12 +1208,24 @@ impl Transaction {
                     .collect(),
                 State::Absent => Vec::new(),
             };
+            let ours = self.added_to(to);
             for (path, file) in files {
-                let added = state::starts_with(&path, &file);
+                let mut added = state::starts_with(&path, &file);
                 report.check(
                     format!("{} still starts with every byte it had", path.display()),
                     added.is_some(),
                 );
+                // AJ-E2329: the line the move added comes first; what the
+                // app added after it is sorted below.
+                if let (Some(ours), Some(after)) = (ours.as_deref().filter(|_| path == *to), &added)
+                {
+                    let kept = after.starts_with(ours);
+                    report.check(
+                        format!("{} still has the line the move added", path.display()),
+                        kept,
+                    );
+                    added = kept.then(|| after[ours.len()..].to_vec());
+                }
                 if *history && let Some(added) = added {
                     for line in added.split(|b| *b == b'\n').filter(|l| !l.is_empty()) {
                         match appended(line) {
@@ -1208,6 +1305,15 @@ impl Transaction {
             // is for a person or Undo (which keeps it aside), never removed
             // by reading.
             MoveStep::Clone { to, .. } => std::fs::symlink_metadata(to).is_err().then_some(false),
+            // The whole line after the backed-up bytes, or nothing after
+            // them; a part of it can't be told from a person's edit.
+            MoveStep::AppendLine { path, line } => self.moved_file(path).and_then(|was| {
+                if state::grew_by(path, was, &line_bytes(line)) {
+                    Some(true)
+                } else {
+                    state::unchanged(path, &State::File(was.clone())).then_some(false)
+                }
+            }),
         };
         match happened {
             Some(true) => Ok(Recovery::Applying { next: open + 1 }),

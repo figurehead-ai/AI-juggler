@@ -58,4 +58,5 @@ export const GUIDE = {
   room: "switching#an-account-with-little-or-no-room",
   notes: "switching#this-projects-notes",
   move: "switching#move-or-copy-claude-to-claude",
+  stays: "switching#artifacts-stay-with-their-account",
 } as const;

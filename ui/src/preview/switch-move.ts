@@ -25,4 +25,5 @@ export const EXAMPLE_MOVE_OFFER: MoveOfferInfo = {
   app: true,
   prompts: [],
   carried: [],
+  stays: [],
 };

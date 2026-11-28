@@ -62,4 +62,12 @@ prompts: Array<string>,
  * worktree fix-login (branch main): Claude app · Work owns it
  * after the move"); empty when there is nothing.
  */
-carried: Array<string>, };
+carried: Array<string>, 
+/**
+ * AJ-E2329: what belongs to the account it leaves and stays there,
+ * in words ("3 Artifacts it watches for comments stay with Claude app ·
+ * Work, and their comments are no longer answered automatically…");
+ * empty when there is nothing (one account on both sides, or nothing
+ * watched).
+ */
+stays: Array<string>, };

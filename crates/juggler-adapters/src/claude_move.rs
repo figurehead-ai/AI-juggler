@@ -31,10 +31,12 @@ use std::path::{Path, PathBuf};
 use juggler_adapter::compat::{CompatFeature, Gate, Span};
 use juggler_adapter::error::AdapterError;
 use juggler_adapter::moving::{
-    Appended, Carried, HoldWhy, InPlaceMove, MemberSide, MoveCheck, MoveMember, MovePlan,
-    MoveRequest, MoveStep, NotesChoice, ProcView, Refusal, Retained, Split, Tidied, Writer,
+    Appended, Carried, HoldWhy, InPlaceMove, Left, MemberSide, MoveCheck, MoveMember, MovePlan,
+    MoveRequest, MoveSide, MoveStep, NotesChoice, ProcView, Refusal, Retained, Split, Tidied,
+    Writer,
 };
 
+mod monitors;
 mod shape;
 mod worktrees;
 mod writers;
@@ -100,6 +102,10 @@ const ACCOUNT_BOUND: [&str; 6] = [
     "peerMessaged",
     "steeredByRemoteClient",
 ];
+/// AJ-E2329: the account-bound fields that are the claude.ai account's
+/// own rather than the profile's: kept when both sides are one account
+/// (the published Artifacts the conversation lists stay its own there).
+const ACCOUNT_OWNED: [&str; 1] = ["publishedArtifacts"];
 /// A moved record's runtime state of its last run, which the app makes
 /// again (the record's backup keeps the originals; the saved error cards in
 /// the history stay).
@@ -347,6 +353,32 @@ fn target_records_folder(request: &MoveRequest, host: &Path) -> Result<PathBuf, 
     }
 }
 
+/// AJ-E2329: the claude.ai account and organization an app records
+/// folder (`<account>/<org>/`) is.
+fn folder_owner(folder: &Path) -> Option<(String, String)> {
+    let org = folder.file_name()?.to_str()?.to_owned();
+    let account = folder.parent()?.file_name()?.to_str()?.to_owned();
+    Some((account, org))
+}
+
+/// AJ-E2329: the claude.ai account and organization a Claude Code folder
+/// is signed in to (two ids, nothing else read).
+fn signed_in_owner(tool_dir: &Path) -> Option<(String, String)> {
+    crate::claude_limits::profile_limits(tool_dir)
+        .and_then(|limits| limits.sign_in)
+        .map(|sign_in| (sign_in.account, sign_in.org))
+}
+
+/// AJ-E2329: whose the conversation is on `side`: the account folder its
+/// app record is in (`record`), else the account the side's Claude Code
+/// folder is signed in to.
+fn owner_of(side: &MoveSide, record: Option<&Path>) -> Option<(String, String)> {
+    match (side.host_dir.as_ref(), record) {
+        (Some(_), Some(folder)) => folder_owner(folder),
+        _ => signed_in_owner(&side.tool_dir),
+    }
+}
+
 /// The plan as it is built.
 struct Builder<'a> {
     request: &'a MoveRequest,
@@ -532,6 +564,7 @@ fn moved_record(
     root: bool,
     family: &BTreeSet<String>,
     edits: &Edits,
+    one_account: bool,
 ) -> serde_json::Value {
     let mut value = record.value.clone();
     edits.rehome(&mut value);
@@ -540,7 +573,9 @@ fn moved_record(
     }
     if let Some(object) = value.as_object_mut() {
         for key in ACCOUNT_BOUND.iter().chain(STALE_RUNTIME.iter()) {
-            object.remove(*key);
+            if !(one_account && ACCOUNT_OWNED.contains(key)) {
+                object.remove(*key);
+            }
         }
         object.retain(|key, _| !key.starts_with("remoteControl"));
         // The moved conversation's own parent stays behind: on the target
@@ -708,6 +743,22 @@ impl InPlaceMove for ClaudeMove {
         if source.host_dir.is_some() && canonical.is_none() {
             b.refuse("the Claude app has no record of this conversation in the source profile");
         }
+        // AJ-E2329: one claude.ai account (and organization) on both
+        // sides, or two. What the conversation published belongs to the
+        // account it was made under; unknown on either side counts as two.
+        let source_owner = owner_of(
+            source,
+            canonical
+                .as_ref()
+                .and_then(|id| source_records[id].path.parent()),
+        );
+        let target_folder = target
+            .host_dir
+            .as_deref()
+            .and_then(|host| target_records_folder(request, host).ok());
+        let target_owner = owner_of(target, target_folder.as_deref());
+        let one_account = source_owner.is_some() && source_owner == target_owner;
+        let mut left_watched: BTreeSet<String> = BTreeSet::new();
         let mut rebind: HashMap<String, String> = HashMap::new();
         let mut family: BTreeSet<String> = BTreeSet::new();
         if let Some(canonical) = &canonical {
@@ -896,6 +947,22 @@ impl InPlaceMove for ClaudeMove {
                         }
                     }
                     b.carry(history, &to, true, HoldWhy::DivergentBranch);
+                    // AJ-E2329: on another account its watched Artifacts
+                    // can't be watched; the moved history stops them.
+                    if !one_account {
+                        let watches = monitors::read(history, &conversation);
+                        if let Some(line) = watches.line {
+                            b.plan.steps.push(MoveStep::AppendLine {
+                                path: to.clone(),
+                                line,
+                            });
+                            left_watched.extend(watches.armed);
+                        } else if watches.unknown {
+                            b.note(format!(
+                                "“{name}” keeps its Artifacts' comment replies in a form AI Juggler doesn't know, so the other account may say once per Artifact that they couldn't restart"
+                            ));
+                        }
+                    }
                     // Its folder: everything but its outputs, which old
                     // messages name by their full path.
                     let folder = project.join(&conversation);
@@ -981,6 +1048,13 @@ impl InPlaceMove for ClaudeMove {
             b.plan.members.push(member);
         }
 
+        if !left_watched.is_empty() {
+            b.plan.left.push(Left::CommentReplies {
+                pages: left_watched.len(),
+                called: "Artifact".to_owned(),
+            });
+        }
+
         // The project's shared notes, for the moved conversation's project.
         if let Some(project) = b
             .plan
@@ -1064,7 +1138,7 @@ impl InPlaceMove for ClaudeMove {
                     let root = record.conversation == request.conversation;
                     b.plan.steps.push(MoveStep::WriteRecord {
                         path: folder.join(format!("{id}.json")),
-                        value: moved_record(record, &rebind, root, &family, &edits),
+                        value: moved_record(record, &rebind, root, &family, &edits, one_account),
                     });
                 }
             }

@@ -5,7 +5,7 @@
 //! `seed`, `move` and `undo` (the harness refuses while either runs):
 //!
 //! ```sh
-//! AIJ_MOVE_PHASE=seed|move|link|after|undo \
+//! AIJ_MOVE_PHASE=seed|plant|move|link|after|undo \
 //! AIJ_MOVE_FROM_HOST=… AIJ_MOVE_FROM_CODE=… \
 //! AIJ_MOVE_TO_HOST=…   AIJ_MOVE_TO_CODE=… \
 //! AIJ_MOVE_STATE=<a folder for the run's notes and moves> \
@@ -17,6 +17,15 @@
 //! sends a model prompt; `link` only opens the conversation by its id.
 //! Start each profile through `scripts/qa/lab_env.sh` (never `open`), with
 //! `--user-data-dir=…` last, and check every process of it by `ps -E`.
+//!
+//! AJ-E2329: `plant` (after `seed`) adds a comment-watch line to the
+//! seeded parent's history with three lab pages watched (ids no account
+//! has, so no account can restart them, as another account can't restart
+//! the source's) and titles it "E2329 lab". Moved from a scratch account
+//! folder named like the target's, the history arrives as it was (what
+//! 0.5.2 did between two accounts: send a message there and the app says
+//! once per page that it couldn't restart); from any other account the
+//! move turns them off (no notice).
 //!
 //! D-128 (2026-11-18, the Claude app 5.x): the seeded side sessions carry
 //! the app's own `spawnedFrom.taskId` (they nest by it) and the 5.x start
@@ -243,6 +252,36 @@ fn seed(s: &Sides) {
     println!("seeded {ids:?}");
 }
 
+/// AJ-E2329: three lab pages watched in the seeded parent's history.
+fn plant(s: &Sides) {
+    quit_first(s);
+    let family: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(s.state.join("family.json")).unwrap()).unwrap();
+    let parent = family["parent"].as_str().unwrap();
+    let project = PathBuf::from(family["project"].as_str().unwrap());
+    let folder = PathBuf::from(family["folder"].as_str().unwrap());
+    let pages: serde_json::Map<String, serde_json::Value> = (1..=3)
+        .map(|n| {
+            (
+                new_id(&format!("page-{n}")),
+                serde_json::json!({"state": "armed", "writtenAtMs": 1_795_000_000_000_u64 + n, "title": format!("Lab page {n}")}),
+            )
+        })
+        .collect();
+    let line = serde_json::json!({"type": "artifact-comment-monitor", "v": 1, "sessionId": parent, "artifacts": pages});
+    let history = project.join(format!("{parent}.jsonl"));
+    let mut bytes = std::fs::read(&history).unwrap();
+    bytes.extend_from_slice(line.to_string().as_bytes());
+    bytes.push(b'\n');
+    std::fs::write(&history, bytes).unwrap();
+    let record = folder.join(format!("local_{parent}.json"));
+    let mut value: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&record).unwrap()).unwrap();
+    value["title"] = serde_json::Value::String("E2329 lab".into());
+    std::fs::write(&record, serde_json::to_vec(&value).unwrap()).unwrap();
+    println!("planted 3 watched lab pages in {parent}");
+}
+
 fn moves_dir(s: &Sides) -> PathBuf {
     s.state.join("moves")
 }
@@ -336,6 +375,7 @@ fn move_live() {
     let s = sides();
     match std::env::var("AIJ_MOVE_PHASE").unwrap().as_str() {
         "seed" => seed(&s),
+        "plant" => plant(&s),
         "move" => do_move(&s),
         "link" => link(&s),
         "after" => after(&s),

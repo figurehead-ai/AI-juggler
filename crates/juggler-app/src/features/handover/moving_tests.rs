@@ -1400,3 +1400,32 @@ mod speed;
 mod stops;
 #[path = "moving_wait_tests.rs"]
 mod wait;
+
+/// AJ-E2329: what stays with the account a move leaves, in plain words:
+/// the count, the App it stays with, and why; nothing when nothing does.
+#[test]
+fn what_stays_with_the_old_account_is_said_plainly() {
+    use juggler_adapter::moving::Left;
+    let mut plan = MovePlan::default();
+    assert!(stays_words(&plan, "Claude app · Work").is_empty());
+    plan.left.push(Left::CommentReplies {
+        pages: 17,
+        called: "Artifact".into(),
+    });
+    assert_eq!(
+        stays_words(&plan, "Claude app · Work"),
+        [
+            "17 Artifacts it watches for comments stay with Claude app · Work, and their comments are no longer answered automatically: they belong to the account that published them"
+        ]
+    );
+    plan.left[0] = Left::CommentReplies {
+        pages: 1,
+        called: "Artifact".into(),
+    };
+    assert_eq!(
+        stays_words(&plan, "Claude app · Work"),
+        [
+            "1 Artifact it watches for comments stays with Claude app · Work, and its comments are no longer answered automatically: it belongs to the account that published it"
+        ]
+    );
+}

@@ -702,7 +702,36 @@ fn offer_of(state: &Arc<AppState>, sides: &Sides, system: &dyn MoveSystem) -> Mo
                 |(_, place)| place_name(state, place),
             ),
         ),
+        stays: stays_words(
+            &plan,
+            &sides.source_place.as_ref().map_or_else(
+                || sides.source_label.clone(),
+                |(_, place)| place_name(state, place),
+            ),
+        ),
     }
+}
+
+/// AJ-E2329: what `plan` leaves with the account it moves from, in words,
+/// `source` that account's App.
+fn stays_words(plan: &MovePlan, source: &str) -> Vec<String> {
+    use juggler_adapter::moving::Left;
+    plan.left
+        .iter()
+        .map(|left| match left {
+            Left::CommentReplies { pages, called } => {
+                if *pages == 1 {
+                    format!(
+                        "1 {called} it watches for comments stays with {source}, and its comments are no longer answered automatically: it belongs to the account that published it"
+                    )
+                } else {
+                    format!(
+                        "{pages} {called}s it watches for comments stay with {source}, and their comments are no longer answered automatically: they belong to the account that published them"
+                    )
+                }
+            }
+        })
+        .collect()
 }
 
 /// AJ-E2328: what `plan` carries beside the family, in words, `target`

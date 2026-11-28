@@ -176,6 +176,18 @@ pub enum MoveStep {
         /// Its whole new content.
         value: serde_json::Value,
     },
+    /// AJ-E2329: adds one line of the tool's own bookkeeping to the end
+    /// of a history an earlier step of the plan renamed to `path` (never a
+    /// turn: the adapter's `appended` sorts `line` as bookkeeping). It is
+    /// applied only while the file is the moved one with exactly the
+    /// bytes it was backed up with, and Undo puts the original back from
+    /// that backup, byte for byte.
+    AppendLine {
+        /// The history, where the move put it.
+        path: PathBuf,
+        /// The line, without its line end.
+        line: String,
+    },
 }
 
 impl MoveStep {
@@ -186,7 +198,8 @@ impl MoveStep {
             Self::MakeDir { path }
             | Self::Hold { path, .. }
             | Self::WriteRecord { path, .. }
-            | Self::WriteAppFile { path, .. } => vec![path],
+            | Self::WriteAppFile { path, .. }
+            | Self::AppendLine { path, .. } => vec![path],
             Self::Rename { from, to, .. } | Self::Clone { from, to } => vec![from, to],
         }
     }
@@ -290,6 +303,27 @@ pub struct MovePlan {
     /// notes), for the preview's words.
     #[serde(default)]
     pub carried: Vec<Carried>,
+    /// AJ-E2329: what belongs to the source account and stays with it,
+    /// for the preview's words (empty when the two sides are one account).
+    #[serde(default)]
+    pub left: Vec<Left>,
+}
+
+/// AJ-E2329: something of the family's that belongs to the account it
+/// was made under, so a move to another account leaves it there.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum Left {
+    /// Published pages the family watched for comments and answered by
+    /// itself: they stay the source account's, and the move turns their
+    /// automatic replies off in the moved histories, so the other account
+    /// never tries to restart them.
+    CommentReplies {
+        /// How many pages.
+        pages: usize,
+        /// The tool's own name for one ("Artifact"), for the words.
+        called: String,
+    },
 }
 
 /// AJ-E2328: one thing outside the records and histories that a move
@@ -346,6 +380,7 @@ impl MovePlan {
                 MoveStep::WriteRecord { .. } => "write",
                 MoveStep::Clone { .. } => "clone",
                 MoveStep::WriteAppFile { .. } => "edit",
+                MoveStep::AppendLine { .. } => "append",
             };
             let paths: Vec<String> = step
                 .paths()

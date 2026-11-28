@@ -1072,3 +1072,175 @@ fn fixture_move_timings() {
     );
     assert!(*waits_cpu.last().unwrap() <= Duration::from_millis(50));
 }
+
+/// AJ-E2329: the plan with one bookkeeping line added to the moved
+/// history after its rename.
+fn plan_with_line(lab: &Lab, line: &str) -> MovePlan {
+    let mut plan = plan(lab);
+    plan.steps.insert(
+        1,
+        MoveStep::AppendLine {
+            path: lab.b.join("p/s.jsonl"),
+            line: line.to_owned(),
+        },
+    );
+    plan
+}
+
+const LINE: &str = r#"{"type":"bookkeeping","v":1,"sessionId":"s","items":{}}"#;
+
+/// AJ-E2329: a line the move adds to a history it moved is checked before
+/// the apps start (the old bytes and exactly that line), is not counted as
+/// the app's when they did, and Undo puts the original back byte for byte.
+#[test]
+fn a_line_added_to_a_moved_history_is_checked_and_undone_byte_for_byte() {
+    if !clones() {
+        return;
+    }
+    let lab = lab();
+    let original = std::fs::read(lab.a.join("p/s.jsonl")).unwrap();
+    let plan = plan_with_line(&lab, LINE);
+    assert!(plan.shape().iter().any(|line| line.starts_with("append ")));
+    let mut txn =
+        Transaction::begin(&lab.moves, "line-1", "fake", request(&lab), plan, None, 1).unwrap();
+    let stopped = applied_and_checked(&mut txn);
+    let moved = std::fs::read(lab.b.join("p/s.jsonl")).unwrap();
+    let mut expected = original.clone();
+    expected.extend_from_slice(LINE.as_bytes());
+    expected.push(b'\n');
+    assert_eq!(moved, expected);
+    // The app adds one bookkeeping line when it starts; the move's own
+    // isn't counted among what it added.
+    let mut grown = moved.clone();
+    grown.extend_from_slice(b"{\"type\":\"custom-title\"}\n");
+    std::fs::write(lab.b.join("p/s.jsonl"), &grown).unwrap();
+    let report = txn
+        .verify_opened(&|_| Appended::Bookkeeping, Vec::new())
+        .unwrap();
+    assert!(report.passed(), "{:?}", report.failures());
+    assert_eq!(report.added.bookkeeping, 1);
+    txn.undo(&stopped, 3).unwrap();
+    assert_eq!(std::fs::read(lab.a.join("p/s.jsonl")).unwrap(), original);
+    assert!(!lab.b.join("p/s.jsonl").exists());
+}
+
+/// AJ-E2329: the check after the apps start fails when the line the move
+/// added is gone (someone cut the history back).
+#[test]
+fn a_moved_history_without_the_moves_line_fails_the_check_after() {
+    if !clones() {
+        return;
+    }
+    let lab = lab();
+    let original = std::fs::read(lab.a.join("p/s.jsonl")).unwrap();
+    let mut txn = Transaction::begin(
+        &lab.moves,
+        "line-2",
+        "fake",
+        request(&lab),
+        plan_with_line(&lab, LINE),
+        None,
+        1,
+    )
+    .unwrap();
+    let _stopped = applied_and_checked(&mut txn);
+    let mut other = original;
+    other.extend_from_slice(b"{\"type\":\"custom-title\"}\n");
+    std::fs::write(lab.b.join("p/s.jsonl"), &other).unwrap();
+    let report = txn
+        .verify_opened(&|_| Appended::Bookkeeping, Vec::new())
+        .unwrap();
+    assert!(!report.passed());
+    assert!(
+        report
+            .failures()
+            .iter()
+            .any(|f| f.contains("the line the move added")),
+        "{:?}",
+        report.failures()
+    );
+}
+
+/// AJ-E2329: an add that started is read back from the disk: the whole
+/// line there is done, nothing there runs it again, part of it goes to a
+/// person; a history that changed since its backup stops the step.
+#[test]
+fn an_interrupted_line_add_is_read_back_from_the_disk() {
+    if !clones() {
+        return;
+    }
+    let lab = lab();
+    let original = std::fs::read(lab.a.join("p/s.jsonl")).unwrap();
+    let begin_line = |id: &str| {
+        let mut txn = Transaction::begin(
+            &lab.moves,
+            id,
+            "fake",
+            request(&lab),
+            plan_with_line(&lab, LINE),
+            None,
+            1,
+        )
+        .unwrap();
+        txn.back_up(&Stopped::checked()).unwrap();
+        txn
+    };
+    // Done, the journal never heard.
+    let mut txn = begin_line("line-3");
+    run_steps(&mut txn, 2, true);
+    let reopened = Transaction::open(txn.dir()).unwrap();
+    assert_eq!(reopened.recover().unwrap(), Recovery::Applying { next: 2 });
+    // Not started on the disk: runs again.
+    let mut txn = reopened;
+    txn.undo(&Stopped::checked(), 4).unwrap();
+    assert_eq!(std::fs::read(lab.a.join("p/s.jsonl")).unwrap(), original);
+    let mut txn = begin_line("line-4");
+    run_steps(&mut txn, 1, false);
+    txn.log(&serde_json::json!({"event": "intent", "step": 1}))
+        .unwrap();
+    let reopened = Transaction::open(txn.dir()).unwrap();
+    assert_eq!(reopened.recover().unwrap(), Recovery::Applying { next: 1 });
+    // Part of the line: a person's.
+    appends(&lab.b.join("p/s.jsonl"), b"{\"type\":");
+    let reopened = Transaction::open(txn.dir()).unwrap();
+    assert!(matches!(reopened.recover().unwrap(), Recovery::Unclear(_)));
+    // And the step itself refuses a history that changed.
+    let error = reopened
+        .step(1, &reopened.manifest.plan.steps[1].clone())
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("changed since the backup"), "{error}");
+}
+
+/// AJ-E2329: a history whose last line is cut short gets no line after
+/// it: the step stops instead of joining the two.
+#[test]
+fn a_line_is_never_added_after_a_cut_short_last_line() {
+    if !clones() {
+        return;
+    }
+    let lab = lab();
+    std::fs::write(
+        lab.a.join("p/s.jsonl"),
+        b"{\"type\":\"user\"}\n{\"type\":\"assi",
+    )
+    .unwrap();
+    let mut txn = Transaction::begin(
+        &lab.moves,
+        "line-5",
+        "fake",
+        request(&lab),
+        plan_with_line(&lab, LINE),
+        None,
+        1,
+    )
+    .unwrap();
+    let stopped = Stopped::checked();
+    txn.back_up(&stopped).unwrap();
+    let error = txn.apply(&stopped, 0).unwrap_err().to_string();
+    assert!(error.contains("cut short"), "{error}");
+    assert_eq!(
+        std::fs::read(lab.b.join("p/s.jsonl")).unwrap(),
+        b"{\"type\":\"user\"}\n{\"type\":\"assi"
+    );
+}
