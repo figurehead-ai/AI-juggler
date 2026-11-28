@@ -28,7 +28,11 @@ started with its own `--user-data-dir`).
 - **The worktree file** (`worktree_file`): `git-worktrees.json`, one per
   profile, at schema version 2. Its `worktrees` map has one entry per
   worktree the profile created and owns: the folder, the branch it was made
-  on, and which conversation record holds it. Other top-level parts
+  on, and which conversation record holds it, or none: a lease the app
+  released (`leasedBy` null, `leaseCleared`; pooled for reuse or left
+  unclean, read 2026-11-28, AJ-E2330) is held by no conversation, so a move
+  never carries it, and one of the same name on the target stops the move.
+  Other top-level parts
   (remote URLs and pins, pending removals) are kept exactly as they are,
   as is any field AI Juggler doesn't know.
 - **The cleanup** (`cleanup_sightings`): inside the worktree file, the

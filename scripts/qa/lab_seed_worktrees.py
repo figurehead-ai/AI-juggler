@@ -556,10 +556,11 @@ def selftest() -> None:
         assert file["schemaVersion"] == spec["worktree_file"]["schemaVersion"]
         assert set(spec["worktree_file"]["top"]) <= set(file), file.keys()
         lease = file["worktrees"][WORKTREE]
-        kinds = {"string": str, "number": int, "boolean": bool, "object": dict, "array": list}
+        kinds = {"string": str, "number": int, "boolean": bool, "object": dict, "array": list, "null": type(None)}
         for key, kind in {**spec["worktree_file"]["lease"]["required"], **spec["worktree_file"]["lease"]["typed"]}.items():
             if key in lease:
-                assert isinstance(lease[key], kinds[kind]), key
+                # A type may name alternatives, `string|null` (AJ-E2330).
+                assert isinstance(lease[key], tuple(kinds[one] for one in kind.split("|"))), key
         assert set(spec["worktree_file"]["lease"]["required"]) <= set(lease)
         assert set(spec["cleanup_sightings"]["keys"]) <= set(file["untrackedDirGc"])
         state = show(home)
