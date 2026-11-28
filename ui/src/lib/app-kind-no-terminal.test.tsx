@@ -11,6 +11,9 @@ import { cliAppName, cliAppWord } from "./app-name";
 import { hasTerminal } from "./tools";
 import { previewTools } from "./ipc/tools";
 import { AppKindBadge } from "../components/AppKindBadge";
+import { RailIdleApp } from "../components/RailIdleApp";
+import { shownAppKind, toolOfKey } from "./app-kind";
+import type { IdleApp } from "./rail-apps";
 
 afterEach(cleanup);
 
@@ -44,5 +47,40 @@ describe("an App whose tool has no terminal", () => {
     // A desktop App stays one, whatever its tool.
     render(<AppKindBadge kind="desktop" tool="claude-code" variant="chip" />);
     expect(screen.getByTestId("app-kind").dataset.kind).toBe("desktop");
+  });
+});
+
+describe("the rail's mark for an App whose tool has no terminal", () => {
+  const idle = (tool: string, name: string): IdleApp => ({
+    key: `cli|${tool}|f1`,
+    kind: "cli",
+    folder: null,
+    name: `${name} · GLM Pro`,
+    app: name,
+    profile: "GLM Pro",
+    appId: null,
+    lastMs: 0,
+    appPid: null,
+    placeId: null,
+    cannotStart: null,
+    accountId: "f1",
+    tool,
+    sessions: [],
+  });
+
+  it("an idle ZCode App is the Desktop mark, said so too; a Claude Code one stays CLI", () => {
+    render(<RailIdleApp app={idle("zcode", "ZCode")} open={false} onToggle={() => undefined} now={0} />);
+    expect(screen.getByTestId("app-kind").dataset.kind).toBe("desktop");
+    expect(screen.getByTestId("rail-idle-app").textContent).toContain("Desktop app");
+    cleanup();
+    render(<RailIdleApp app={idle("claude-code", "Claude Code CLI")} open={false} onToggle={() => undefined} now={0} />);
+    expect(screen.getByTestId("app-kind").dataset.kind).toBe("cli");
+  });
+
+  it("a place header reads its tool from its key", () => {
+    expect(toolOfKey("cli|zcode|f1")).toBe("zcode");
+    expect(toolOfKey("app|claude-app|Work")).toBeNull();
+    expect(shownAppKind("cli", toolOfKey("cli|zcode|f1"))).toBe("desktop");
+    expect(shownAppKind("cli", toolOfKey("cli|codex|f2"))).toBe("cli");
   });
 });

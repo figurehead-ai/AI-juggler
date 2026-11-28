@@ -17,7 +17,7 @@ import { ProfileBadge } from "./ProfileBadge";
 import { AppIcon } from "./AppIcon";
 import { AppKindBadge } from "./AppKindBadge";
 import { useFitWhole } from "./use-fit-whole";
-import { appKindOfKey } from "../lib/app-kind";
+import { appKindOfKey, toolOfKey } from "../lib/app-kind";
 import { FoldButton, HeadNeeds, headNeedsWords } from "./rail-groups";
 import { IconHistory, IconUpRight } from "./icons-places";
 import { IconFolderOpen, IconPage, IconPlus, IconReplay, IconStop } from "./icons-actions";
@@ -176,7 +176,7 @@ export function PlaceHeader({
           {children ?? (place && (
             <>
               <AppIcon appId={place.appId} appPid={place.appPid} name={place.app} size={16} className={appTone(level >= 2 || lit) + (arrange?.enabled ? GIVES_WAY : "")} tip={tip} />
-              <AppKindBadge kind={appKindOfKey(place.key)} />
+              <AppKindBadge kind={appKindOfKey(place.key)} tool={toolOfKey(place.key)} />
             </>
           ))}
           {place?.profile && <ProfileBadge app={place.key} name={place.profile} size={6} className={appTone(level >= 2 || lit)} />}
