@@ -14,6 +14,17 @@
 //! `--idle` runs without writing: a resumed session left waiting, whose
 //! conversation only its `--resume` id names (nothing newer is written).
 //!
+//! `--work` (AJ-E805 R3a, 0.5.3; `claude` only) writes each turn as a
+//! working Claude Code 2.1.3xx session does: a tool step's lines (its
+//! data-flow record, an attachment, the assistant's tool call with its
+//! usage, the tool's result, the request's blob and record), the thinking
+//! and the reply every third turn, a large attachment every fifth: about
+//! 7.5 lines and 22 KB a turn, 110 lines and 330 KB a minute at the 4 s
+//! cadence, as a real session measured in the lab (`docs/qa/evidence/
+//! AJ-E805/idle-0.5.3.md`). Every 90 s it runs a short child process, as
+//! a tool call runs one. The default turn (two short lines) is the
+//! replica's walks' as before.
+//!
 //! `claude` writes Claude Code's `projects/<cwd>/<id>.jsonl` lines (user
 //! and assistant turns, with `message.usage`); `codex` writes a rollout
 //! (`session_meta`, then `turn_context`, `token_usage_record` and
@@ -38,6 +49,8 @@ struct WriteOptions {
     ask: Option<String>,
     /// Running, writing nothing.
     idle: bool,
+    /// Each turn as a working session writes it (`--work`).
+    work: bool,
     /// When this run started (epoch s): a resumed thread's new responses
     /// get ids of their own.
     started: u64,
@@ -53,6 +66,7 @@ fn parse(args: &[String]) -> Result<WriteOptions, String> {
         used: (0.0, 0.0),
         ask: None,
         idle: false,
+        work: false,
         started: now_secs(),
     };
     let mut i = 0;
@@ -64,6 +78,11 @@ fn parse(args: &[String]) -> Result<WriteOptions, String> {
         };
         if args[i] == "--idle" {
             opts.idle = true;
+            i += 1;
+            continue;
+        }
+        if args[i] == "--work" {
+            opts.work = true;
             i += 1;
             continue;
         }
@@ -160,6 +179,104 @@ fn claude_lines(
     out
 }
 
+/// Placeholder words `bytes` long (never real content).
+fn filler(bytes: usize) -> String {
+    const WORDS: &str = "replica placeholder text for a working session's tool output ";
+    WORDS.repeat(bytes / WORDS.len() + 1)[..bytes].to_owned()
+}
+
+/// `--work`: one turn's lines as a working Claude Code session writes
+/// them (see the module's doc): sizes and kinds as measured, words
+/// placeholder.
+fn claude_work_lines(
+    opts: &WriteOptions,
+    turn: u64,
+    parent: &mut Option<String>,
+) -> Vec<serde_json::Value> {
+    let at = stamp(now_secs());
+    let base = |kind: &str, uuid: &str, parent: &Option<String>| {
+        serde_json::json!({
+            "parentUuid": parent, "isSidechain": false, "userType": "external",
+            "cwd": opts.cwd, "sessionId": opts.session_id, "version": "2.1.330",
+            "gitBranch": "main", "uuid": uuid, "timestamp": at, "type": kind,
+            "entrypoint": "cli",
+        })
+    };
+    let message = format!("msg_{}_{turn}", opts.started);
+    let request = format!("req_{}_{turn}", opts.started);
+    let usage = serde_json::json!({"input_tokens": 6 + turn % 5, "cache_creation_input_tokens": 900,
+        "cache_read_input_tokens": 24_000 + turn * 40, "output_tokens": 180, "service_tier": "standard"});
+    let assistant = |content: serde_json::Value| {
+        serde_json::json!({"id": message, "type": "message", "role": "assistant",
+            "model": "claude-opus-4-6", "content": [content], "stop_reason": "tool_use",
+            "usage": usage})
+    };
+    let mut out = Vec::new();
+    // One chained line (each names the one before as its parent).
+    let mut next = |out: &mut Vec<serde_json::Value>,
+                    kind: &str,
+                    part: &str,
+                    fill: &dyn Fn(&mut serde_json::Value)| {
+        let uuid = format!("{}-{turn}-{part}", opts.session_id);
+        let mut line = base(kind, &uuid, parent);
+        fill(&mut line);
+        *parent = Some(uuid);
+        out.push(line);
+    };
+    if turn == 0
+        && let Some(ask) = opts.ask.as_deref()
+    {
+        next(&mut out, "user", "ask", &|line| {
+            line["message"] = serde_json::json!({"role": "user", "content": ask});
+        });
+    }
+    out.push(
+        serde_json::json!({"type": "data-flow-records", "sessionId": opts.session_id, "v": 1,
+        "records": [{"kind": "tool", "at": at, "note": filler(60)}]}),
+    );
+    let big = turn % 5 == 4;
+    next(&mut out, "attachment", "attachment", &|line| {
+        line["attachment"] = serde_json::json!({"type": "environment", "content": filler(if big { 20_000 } else { 300 })});
+    });
+    if turn.is_multiple_of(3) {
+        next(&mut out, "assistant", "thinking", &|line| {
+            line["requestId"] = serde_json::json!(request);
+            line["message"] = assistant(
+                serde_json::json!({"type": "thinking", "thinking": filler(2_200), "signature": filler(200)}),
+            );
+        });
+        next(&mut out, "assistant", "text", &|line| {
+            line["requestId"] = serde_json::json!(request);
+            line["message"] = assistant(serde_json::json!({"type": "text", "text": filler(1_200)}));
+        });
+    }
+    let tool = format!("toolu_{}_{turn}", opts.started);
+    next(&mut out, "assistant", "tool", &|line| {
+        line["requestId"] = serde_json::json!(request);
+        line["message"] = assistant(
+            serde_json::json!({"type": "tool_use", "id": tool, "name": "Bash",
+            "input": {"command": "python3 -m unittest", "description": filler(1_800)}}),
+        );
+    });
+    next(&mut out, "user", "result", &|line| {
+        line["message"] = serde_json::json!({"role": "user", "content": [{"type": "tool_result",
+            "tool_use_id": tool, "content": filler(5_000)}]});
+        line["toolUseResult"] =
+            serde_json::json!({"stdout": filler(4_500), "stderr": "", "interrupted": false});
+    });
+    out.push(
+        serde_json::json!({"type": "api-request-blob", "sessionId": opts.session_id,
+        "hash": format!("{:016x}", turn.wrapping_mul(0x9e37_79b9)),
+        "message": {"role": "user", "content": [{"type": "tool_result", "content": filler(500)}]}}),
+    );
+    out.push(
+        serde_json::json!({"type": "api-request", "sessionId": opts.session_id, "id": request,
+        "timestamp": at, "version": "2.1.330", "querySource": "repl_main_thread",
+        "params": {"model": "claude-opus-4-6", "max_tokens": 32_000}, "tail": filler(1_200)}),
+    );
+    out
+}
+
 fn codex_lines(opts: &WriteOptions, turn: u64) -> Vec<serde_json::Value> {
     let secs = now_secs();
     let at = stamp(secs);
@@ -206,9 +323,12 @@ pub fn run(args: &[String]) -> Result<(), String> {
     }
     let mut previous: Option<String> = None;
     let mut turn: u64 = 0;
+    let mut children: Vec<std::process::Child> = Vec::new();
     loop {
         let lines = if opts.idle {
             Vec::new()
+        } else if opts.format == "claude" && opts.work {
+            claude_work_lines(&opts, turn, &mut previous)
         } else if opts.format == "claude" {
             claude_lines(&opts, turn, &mut previous)
         } else {
@@ -223,6 +343,16 @@ pub fn run(args: &[String]) -> Result<(), String> {
             for line in lines {
                 writeln!(file, "{line}").map_err(|e| e.to_string())?;
             }
+        }
+        // `--work`: a tool call's short child process, every 90 s (waited
+        // for, so none is left a zombie).
+        children.retain_mut(|child| !matches!(child.try_wait(), Ok(Some(_))));
+        if opts.work
+            && !opts.idle
+            && (turn * opts.every_ms) % 90_000 < opts.every_ms
+            && let Ok(child) = std::process::Command::new("/bin/sleep").arg("1.5").spawn()
+        {
+            children.push(child);
         }
         thread::sleep(Duration::from_millis(opts.every_ms));
         #[cfg(unix)]

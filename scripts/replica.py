@@ -35,7 +35,7 @@ a HOME that looks real (one that already holds anything it didn't make).
 Usage:
   replica.py build --home DIR [--seed N] [--days N] [--now ISO]
   replica.py live  --home DIR --harness PATH --desktop PATH
-                   [--claude N] [--codex N] [--pressure-mb N] [--minutes N]
+                   [--claude N] [--codex N] [--pressure-mb N] [--minutes N] [--work]
   replica.py truth --home DIR
   replica.py conversation --folder DIR --cwd DIR --session ID [--entrypoint E] [--app-record DIR] [...]
   replica.py codex-thread --home DIR --cwd DIR --thread ID --originator O --source S [...]
@@ -646,6 +646,11 @@ def live(args: argparse.Namespace) -> None:
             options += ["--ask", rng.choice(TOPICS)]  # a fresh one starts with a real ask
         if idle:
             options += ["--idle"]
+        elif args.work:
+            # AJ-E805 R3a: each turn as a working Claude Code session writes
+            # it (lines, sizes, a tool's child process), measured against a
+            # real one (docs/qa/evidence/AJ-E805/idle-0.5.3.md).
+            options += ["--work"]
         if i == 0:
             # QA (the real setup): Claude Code runs its search helpers as the
             # same `claude` binary under another name (`ugrep`), and they can
@@ -1132,6 +1137,8 @@ def main() -> None:
     l.add_argument("--no-desktop", dest="desktop_app", action="store_false")
     l.add_argument("--pressure-mb", type=int, default=0)
     l.add_argument("--minutes", type=int, default=60)
+    l.add_argument("--work", action="store_true",
+                   help="the Claude stand-ins write each turn as a working session does (AJ-E805 R3a)")
     c = sub.add_parser("conversation", help="a lab session's conversation, a few harmless turns")
     c.add_argument("--folder", required=True, help="the App's Claude Code folder")
     c.add_argument("--cwd", required=True)
