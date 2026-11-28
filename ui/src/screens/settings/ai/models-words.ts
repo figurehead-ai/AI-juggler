@@ -44,17 +44,14 @@ export const JOB_NAMES: Record<ModelJob, string> = {
   watches: "Watches",
 };
 
+/** D-157 (amended): every job is on by default, so `beta` is "Tested",
+ * its note saying how often it was wrong; Beta is never said. */
 export const VERDICT_WORDS: Record<ModelVerdict, string> = {
   ships: "Works well",
-  beta: "Beta",
+  beta: "Tested",
   not_yet: "Not yet",
   not_tested: "Not tested",
 };
-
-/** D-157: a job on by default (all but Bot's AI) is never called Beta;
- * a model that passed it as `beta` is "Tested", its note saying how
- * often it was wrong. */
-export const VERDICT_WORDS_ON_BY_DEFAULT: Record<ModelVerdict, string> = { ...VERDICT_WORDS, beta: "Tested" };
 
 export const SPEED_WORDS: Record<ModelSpeed, string> = { quick: "Quick", moderate: "Moderate", slow: "Slow" };
 
@@ -88,13 +85,9 @@ export const RECOMMENDED = {
   needsTitle: "What it needs",
   notYet: (count: number) => `${count} not yet`,
   adopt: "Use it",
-  adoptLine: (jobs: string) => `Turns on ${jobs} as Beta, on this model. Off again any time below.`,
-  /** D-157: what the download starts, the jobs on by default (`runs`)
-   * and the Beta it turns on (`betas`), each named. */
-  downloadLine: (runs: string, betas: string) => {
-    const then = [runs && `${runs} ${runs.includes(" and ") ? "run" : "runs"} on it`, betas && `${betas} ${betas.includes(" and ") ? "start" : "starts"} as Beta`].filter(Boolean);
-    return then.length ? `Stays on ${THIS_MACHINE_IN_TEXT}. Then ${then.join(", and ")}; each off again any time below.` : `Stays on ${THIS_MACHINE_IN_TEXT}.`;
-  },
+  adoptLine: (jobs: string) => `Turns ${jobs} back on, on this model. Off again any time below.`,
+  /** D-157: what the download starts, each job named. */
+  downloadLine: (runs: string) => (runs ? `Stays on ${THIS_MACHINE_IN_TEXT}. Then ${runs} ${runs.includes(" and ") ? "run" : "runs"} on it; each off again any time below.` : `Stays on ${THIS_MACHINE_IN_TEXT}.`),
   inUse: "In use",
   inUseLine: "Automatic sends every job it passes here.",
   tipAppleLead: `${THIS_MACHINE} can also run`,
@@ -266,8 +259,7 @@ export const JOBS = {
   title: "Each job uses",
   help: "Automatic follows the recommendation. Pick a model only if you want a different one.",
   /** D-157: the four on by default, said once under the rows. */
-  legend: `All but Bot’s AI run by default wherever a model can. What they write is tagged AI, with This is wrong beside it to mark a line that's wrong; your marks stay on ${THIS_MACHINE_IN_TEXT}. Switch any job off here.`,
-  beta: "Beta",
+  legend: `Every job runs by default wherever a model can. What they write is tagged AI, with This is wrong beside it to mark a line that's wrong; your marks stay on ${THIS_MACHINE_IN_TEXT}. Switch any job off here.`,
   automatic: "Automatic",
   automaticHint: (model: string | null) => (model ? `Uses the recommended model: ${model}` : "Uses the recommended model"),
   pickerLabel: (job: string) => `Model for ${job}`,
@@ -277,8 +269,6 @@ export const JOBS = {
   offLine: "Off",
   /** Attention hints: code, never a model. */
   attention: "Built from the facts, so it needs no model",
-  onWith: (model: string) => `Beta with ${model}`,
-  onPicked: (model: string) => `Beta, your pick: ${model}`,
   onShips: (model: string) => `with ${model}`,
   /** D-157: a job on by default, on the user's own pick. */
   onPickedPlain: (model: string) => `your pick: ${model}`,
@@ -302,7 +292,7 @@ export const JOBS = {
   } as Partial<Record<AiJobWhy, string>>,
   pickHint: (verdict: string, note: string | null) => (note ? `${verdict} · ${note}` : verdict),
   pickGone: "no longer listed",
-  switchLabel: (job: string, beta: boolean) => (beta ? `${job} Beta` : job),
+  switchLabel: (job: string) => job,
   /** AJ-E3820 R5: a job that covers only some tools (the turn review and
    * the feed's summaries: turns whose end AI Juggler sees); AJ-E3705 Part
    * A: in their apps as well as in the terminal. */

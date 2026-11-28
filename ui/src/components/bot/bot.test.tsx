@@ -124,7 +124,9 @@ describe("every state of the mock-up", () => {
     seed("beta");
     panel();
     const card = await screen.findByTestId("bot-written");
-    expect((card)?.textContent ?? '').toContain("Written by AI · Beta");
+    expect((card)?.textContent ?? '').toContain("Written by AI");
+    // D-157 (amended): tagged AI, never Beta.
+    expect((card)?.textContent ?? '').not.toContain("Beta");
     expect((card)?.textContent ?? '').toContain("Checked against the 2 records below");
     fireEvent.click(screen.getByTestId("bot-how-made"));
     expect((screen.getByTestId("bot-made"))?.textContent ?? '').toContain("Written by Apple’s built-in AI, on this Mac.");

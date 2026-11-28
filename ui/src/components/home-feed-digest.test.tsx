@@ -168,3 +168,31 @@ describe("0.5.2 G21: a digest never hides a post", () => {
     expect(whenOf(apart!, NOW)).toMatch(/^20 min–2 min$/);
   });
 });
+
+describe("D-157 — a digest line the model wrote", () => {
+  it("is tagged AI with This is wrong and its Undo, kept on this Mac; a rollup line carries neither", () => {
+    Reflect.deleteProperty(window, "__AIJ_DIGEST_LINE_WRONG__");
+    const item = feedItem({ id: "d:7", at_ms: 1_000, kind: "agent_digest", category: "digest" });
+    const ai = line("sync", { state: "finished", picked: "Added a flush after the final batch, 14 passed" });
+    const plain = line("docs", { state: "finished", quote: "Done.", quote_kind: "last" });
+    const { getAllByTestId, getByTestId, queryByTestId } = render(
+      <HomeFeedDigest item={item} digest={{ start_ms: 0, end_ms: 1, lines: [ai, plain], shown: 2, quiet: 0, ai: true, model: "Apple's on-device model" }} when="10:45 AM" onOpen={() => {}} />,
+    );
+    const [first, second] = getAllByTestId("digest-line");
+    const tagged = within(first!).getByTestId("digest-line-ai");
+    expect(tagged.textContent).toContain("AI");
+    expect(tagged.textContent).toContain("Added a flush after the final batch, 14 passed");
+    expect(tagged.textContent).not.toContain("Beta");
+    expect(within(second!).queryByTestId("digest-line-ai")).toBeNull();
+    expect(within(second!).queryByText("This is wrong")).toBeNull();
+    // Whose they are, said once and plainly; no Beta anywhere on the post.
+    expect(getByTestId("digest-ai-by").textContent).toBe("Summary by Apple's on-device model");
+    expect(getByTestId("feed-digest").textContent).not.toContain("Beta");
+    fireEvent.click(getByTestId("digest-line-wrong"));
+    expect(window.__AIJ_DIGEST_LINE_WRONG__).toEqual(["d:7:s-sync"]);
+    expect(getByTestId("digest-line-wrong-kept").textContent).toContain("kept on this Mac");
+    fireEvent.click(within(getByTestId("digest-line-wrong-kept")).getByRole("button", { name: "Undo" }));
+    expect(window.__AIJ_DIGEST_LINE_WRONG__).toEqual([]);
+    expect(queryByTestId("digest-line-wrong-kept")).toBeNull();
+  });
+});

@@ -10,7 +10,7 @@ import type { CatalogModel, ModelsCatalog, ModelsInfo } from "../../../lib/ipc/m
 import type { ModelJob } from "../../../types/generated/ModelJob";
 import type { ModelSpeed } from "../../../types/generated/ModelSpeed";
 import type { ModelVerdict } from "../../../types/generated/ModelVerdict";
-import { FIT, JOBS, VERDICT_WORDS, VERDICT_WORDS_ON_BY_DEFAULT, chipWords, listWords, memoryWords } from "./models-words";
+import { FIT, JOBS, VERDICT_WORDS, chipWords, listWords, memoryWords } from "./models-words";
 import { toolSpec } from "../../../lib/tools";
 
 /** The jobs a model card lists (attention is code, never the model's:
@@ -48,20 +48,11 @@ export function absentJobs(jobs: readonly AiJobInfo[] | null): AiJob[] {
   return (jobs ?? []).filter((info) => info.state === "off").map((info) => info.job);
 }
 
-/** D-157 (0.5.3): the one job the user opts in to, a Beta: Bot's written
- * answers (D-130). Every other routed job (the feed's summaries, turn
- * reviews, the digest, Bot's watch card) is on by default wherever a model
- * can run it, never labelled Beta, and switched off by the user here. */
-const OPT_IN_JOBS: readonly ModelJob[] = ["chat"];
-
-/** Whether `job` is an opt-in Beta (D-157: only Bot's AI). */
-export function optIn(job: ModelJob): boolean {
-  return OPT_IN_JOBS.includes(job);
-}
-
-/** A verdict's word for `job`: a job on by default is never "Beta". */
-export function verdictWord(job: ModelJob, verdict: ModelVerdict): string {
-  return (optIn(job) ? VERDICT_WORDS : VERDICT_WORDS_ON_BY_DEFAULT)[verdict];
+/** A verdict's word for a job (D-157, amended: every job is on by
+ * default, so a model that passed one as `beta` is "Tested", its note
+ * saying how often it was wrong; Beta is never said). */
+export function verdictWord(verdict: ModelVerdict): string {
+  return VERDICT_WORDS[verdict];
 }
 
 /** A job this version has (AJ-E3826: one that isn't built yet is never
@@ -70,17 +61,16 @@ function present(jobs: readonly AiJobInfo[] | null | undefined, job: AiJob): boo
   return jobs?.find((info) => info.job === job)?.state !== "off";
 }
 
-/** The jobs it passed as a Beta: what Use it and Download turn on (D-157:
- * only Bot's AI is an opt-in Beta). */
-export function betaJobs(model: CatalogModel, jobs?: readonly AiJobInfo[] | null): AiJob[] {
-  return MODEL_JOBS.filter((job) => optIn(job) && verdictOf(model, job).verdict === "beta" && present(jobs, job));
+/** The jobs it passed whose switch the user turned off: what Use it turns
+ * back on (D-157: none needs turning on otherwise). */
+export function offJobs(model: CatalogModel, jobs?: readonly AiJobInfo[] | null): AiJob[] {
+  return MODEL_JOBS.filter((job) => job !== "watches" && passed(model, job) && present(jobs, job) && jobs?.find((info) => info.job === job)?.beta_on === false);
 }
 
-/** D-157: the jobs on by default that it would run once it is here (its
- * passed ones, not Watches, which rides Bot's AI): what a Download starts
- * besides the Beta, so its line names them. */
+/** D-157: the jobs it runs once it is here (its passed ones, not Watches,
+ * which rides Bot's AI): what a Download starts, so its line names them. */
 export function defaultJobs(model: CatalogModel, jobs?: readonly AiJobInfo[] | null): AiJob[] {
-  return MODEL_JOBS.filter((job) => !optIn(job) && job !== "watches" && passed(model, job) && present(jobs, job));
+  return MODEL_JOBS.filter((job) => job !== "watches" && passed(model, job) && present(jobs, job));
 }
 
 /** What the Recommended card's action is. */
@@ -88,7 +78,8 @@ type RecommendedAction = "use" | "in-use" | "download" | "downloading" | "no-dis
 
 export interface Recommended {
   model: CatalogModel;
-  /** The Beta jobs its Use it or Download turns on (this version's). */
+  /** The jobs switched off that its Use it turns back on (this
+   * version's). */
   turnsOn: AiJob[];
   /** D-157: the jobs on by default it runs once downloaded. */
   runs: AiJob[];
@@ -110,12 +101,6 @@ function installedIds(installed: ModelsInfo | null): Set<string> {
   return new Set(installed?.installed.map((model) => model.id) ?? []);
 }
 
-/** Whether the jobs a model passed as Beta are on (Use it was said). */
-function betaOn(model: CatalogModel, jobs: readonly AiJobInfo[] | null): boolean {
-  const wanted = betaJobs(model, jobs);
-  return wanted.length > 0 && wanted.every((job) => jobs?.find((info) => info.job === job)?.beta_on);
-}
-
 /** The recommended model and its action; with nothing recommended for
  * want of free disk, the model needing the least of it, its Download
  * held (the card says what it needs). `null`: nothing to show. */
@@ -125,7 +110,7 @@ export function recommended(catalog: ModelsCatalog, installed: ModelsInfo | null
   const smallestId = offered[0]?.id;
   if (pick?.nothing === "not_enough_disk") {
     const short = [...offered].sort((a, b) => a.free_disk_needed_bytes - b.free_disk_needed_bytes)[0];
-    return short ? { model: short, turnsOn: betaJobs(short, jobs), runs: defaultJobs(short, jobs), absent: absentJobs(jobs), action: "no-disk", smallest: short.id === smallestId } : null;
+    return short ? { model: short, turnsOn: offJobs(short, jobs), runs: defaultJobs(short, jobs), absent: absentJobs(jobs), action: "no-disk", smallest: short.id === smallestId } : null;
   }
   const model = catalog.models.find((known) => known.id === pick?.model_id);
   if (!model) return null;
@@ -133,9 +118,9 @@ export function recommended(catalog: ModelsCatalog, installed: ModelsInfo | null
   const download = installed?.download;
   const running = download?.id === model.id && ["running", "waiting", "verifying"].includes(download.state);
   let action: RecommendedAction = "download";
-  if (here) action = betaOn(model, jobs) ? "in-use" : "use";
+  if (here) action = offJobs(model, jobs).length > 0 ? "use" : "in-use";
   else if (running) action = "downloading";
-  return { model, turnsOn: betaJobs(model, jobs), runs: defaultJobs(model, jobs), absent: absentJobs(jobs), action, smallest: model.id === smallestId };
+  return { model, turnsOn: offJobs(model, jobs), runs: defaultJobs(model, jobs), absent: absentJobs(jobs), action, smallest: model.id === smallestId };
 }
 
 /** The other tested models: offered downloads not on this Mac and not
@@ -220,17 +205,15 @@ export function referenceModel(catalog: ModelsCatalog | null, jobs: readonly AiJ
   return byId(own?.model_id) ?? byId(own?.pick) ?? byId(catalog?.recommendation?.model_id) ?? byId(chat?.model_id) ?? models.find((model) => model.built_in) ?? models[0] ?? null;
 }
 
-/** A job's row, worked out: its chip lit, its Beta tag, its switch, its
- * picker, and its lines (D-149 #4: on, Beta, or off and why; never a bare
- * "not yet"; D-157: the four on by default, never labelled Beta, each
- * with its own switch off and its tests' plain numbers). */
+/** A job's row, worked out: its chip lit, its switch, its picker, and
+ * its lines (D-149 #4: on, or off and why; never a bare "not yet";
+ * D-157 and its amendment: every job on by default, never labelled Beta,
+ * each with its own switch off and its tests' plain numbers). */
 export interface JobRowView {
   /** The job runs (or is getting its model ready): the chip is lit. */
   on: boolean;
-  /** An opt-in Beta (Bot's AI, where a model passed it as Beta): its tag. */
-  beta: boolean;
-  /** Its switch: Bot's Beta, or (D-157) the user's off for a job on by
-   * default, shown wherever a model can serve it (D-127). */
+  /** Its switch: the user's off (D-157), shown wherever a model can
+   * serve the job (D-127). */
   toggle: boolean;
   /** Its model picker (the routed jobs other than Bot's, which the card
    * above chooses). */
@@ -269,12 +252,10 @@ function noEngineWhy(job: ModelJob, info: AiJobInfo, models: readonly CatalogMod
   return noteFor(models, reference, job, (verdict) => verdict !== "beta" && verdict !== "ships");
 }
 
-/** A running job's model in words: "Beta with …", "Beta, your pick: …"
- * for Bot's opt-in Beta; "with …", "your pick: …" otherwise (D-157). */
-function runsWith(job: ModelJob, info: AiJobInfo, model: string | null): string | null {
+/** A running job's model in words: "with …", "your pick: …" (D-157). */
+function runsWith(info: AiJobInfo, model: string | null): string | null {
   if (!model) return null;
-  if (!(optIn(job) && info.beta)) return info.pick ? JOBS.onPickedPlain(model) : JOBS.onShips(model);
-  return info.pick ? JOBS.onPicked(model) : JOBS.onWith(model);
+  return info.pick ? JOBS.onPickedPlain(model) : JOBS.onShips(model);
 }
 
 /** The note of the model a running job is on, else the reference's. */
@@ -293,7 +274,6 @@ function watchesRow(info: AiJobInfo, note: string | null): JobRowView {
   const card = info.beta_on;
   return {
     on,
-    beta: false,
     toggle: on,
     picker: false,
     line: on ? line(JOBS.on, card ? JOBS.watchesCardLine : note) : line(JOBS.offLine, JOBS.watchesNeedBot),
@@ -305,26 +285,25 @@ function watchesRow(info: AiJobInfo, note: string | null): JobRowView {
 const passedVerdict = (verdict: string) => verdict === "beta" || verdict === "ships";
 
 export function jobRowView(job: ModelJob, info: AiJobInfo | undefined, catalog: ModelsCatalog | null, installed: ModelsInfo | null, reference: CatalogModel | null): JobRowView {
-  const none = { on: false, beta: false, toggle: false, picker: false, line: "", note: null, covers: null };
+  const none = { on: false, toggle: false, picker: false, line: "", note: null, covers: null };
   if (job === "attention") return { ...none, on: true, line: line(JOBS.on, JOBS.attention) };
   if (!info) return none;
   const models = catalog?.models ?? [];
   if (job === "watches" && info.state !== "off") return watchesRow(info, noteFor(models, reference, job, () => true));
-  const beta = optIn(job) && info.state !== "off" && models.some((model) => verdictOf(model, job).verdict === "beta");
   const servable = ["ready", "waiting", "beta_off"].includes(info.state);
   const model = info.model_name ?? nameOf(info.pick ?? info.model_id, catalog, installed);
   const covers = info.state !== "off" && info.covers.length > 0 ? JOBS.covers(listWords(info.covers.map((tool) => toolSpec(tool).display_name))) : null;
-  const base = { beta, toggle: optIn(job) ? beta : servable, picker: job !== "chat" && servable && pickable(catalog, installed, job).length > 0, covers };
+  const base = { toggle: servable, picker: job !== "chat" && servable && pickable(catalog, installed, job).length > 0, covers };
   const row = (on: boolean, state: string, why: string | null, note: string | null = null): JobRowView => ({ ...base, on, line: line(state, why), note });
   switch (info.state) {
     case "off":
       return { ...row(false, JOBS.offLine, info.why === "not_built" ? JOBS.notBuilt : JOBS.paused), toggle: false };
     case "ready":
-      return row(true, JOBS.on, runsWith(job, info, model), optIn(job) ? null : runningNote(job, info, models, reference));
+      return row(true, JOBS.on, runsWith(info, model), runningNote(job, info, models, reference));
     case "waiting":
       return row(true, JOBS.on, model ? JOBS.gettingReady(model) : null);
     case "beta_off":
-      return optIn(job) ? row(false, JOBS.offLine, noteFor(models, reference, job, (verdict) => verdict === "beta")) : row(false, JOBS.offLine, JOBS.switchedOff, noteFor(models, reference, job, passedVerdict));
+      return row(false, JOBS.offLine, JOBS.switchedOff, noteFor(models, reference, job, passedVerdict));
     default:
       return row(false, JOBS.offLine, noEngineWhy(job, info, models, reference));
   }

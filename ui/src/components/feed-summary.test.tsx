@@ -1,11 +1,11 @@
 /**
  * AJ-E3831 (D-154) vitest — a finished turn's AI summary on its feed
  * post: only while its Beta runs ("AI summaries in the feed"), only for a
- * turn the job covers; tagged AI with whose it is and Beta, the agent's
+ * turn the job covers; tagged AI with whose it is (D-157: never Beta), the agent's
  * own words one tap away, "This is wrong" kept on this Mac; a refused
  * draft shows the agent's words in the line's place; off, nothing shows.
  */
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { HomeFeed } from "./HomeFeed";
 import { feedItem } from "../preview/feed";
@@ -46,7 +46,7 @@ afterEach(() => {
 });
 
 describe("AJ-E3831 — the feed's AI summary on a finished turn's post", () => {
-  it("shows the line tagged AI and Beta, the agent's words one tap away, and keeps 'This is wrong'", async () => {
+  it("shows the line tagged AI (D-157: never Beta), the agent's words one tap away, and keeps 'This is wrong'", async () => {
     Reflect.set(window, "__AIJ_FEED__", [done("s1")]);
     window.__AIJ_AI_JOBS__ = [job({})];
     window.__AIJ_FEED_LINES__ = { s1: SHOWN };
@@ -54,7 +54,9 @@ describe("AJ-E3831 — the feed's AI summary on a finished turn's post", () => {
     expect((await screen.findByTestId("feed-summary-line")).textContent).toBe(SHOWN.line);
     const summary = screen.getByTestId("feed-summary");
     expect(summary.textContent).toContain("Summary by Apple's on-device model");
-    expect(summary.textContent).toContain("Beta");
+    expect(summary.textContent).not.toContain("Beta");
+    expect(within(summary).getAllByText("AI").length).toBeGreaterThan(0);
+    expect(summary.textContent).toContain("This is wrong");
     expect(screen.queryByTestId("feed-summary-words")).toBeNull();
     fireEvent.click(screen.getByTestId("feed-summary-words-toggle"));
     expect(screen.getByTestId("feed-summary-words").textContent).toContain(SHOWN.excerpt!);

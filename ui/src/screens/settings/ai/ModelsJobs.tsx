@@ -53,7 +53,7 @@ function ModelPicker({
     ...models.map((model) => {
       const verdict = verdictOf(model, job);
       const gone = !model.offered && !model.built_in;
-      return { value: model.id, label: model.name, icon: modelIcon(model), hint: JOBS.pickHint(verdictWord(job, verdict.verdict), gone ? JOBS.pickGone : verdict.note) };
+      return { value: model.id, label: model.name, icon: modelIcon(model), hint: JOBS.pickHint(verdictWord(verdict.verdict), gone ? JOBS.pickGone : verdict.note) };
     }),
   ];
   return (
@@ -98,7 +98,6 @@ function JobRow({
       <span className="flex min-w-0 flex-col">
         <span id={titleId} className="flex items-center gap-1.5 text-body font-medium text-ink">
           {JOB_NAMES[job]}
-          {view.beta && <span className="rounded-full bg-accent-soft px-1.5 text-label font-medium text-accent-hi">{JOBS.beta}</span>}
         </span>
         <span className="text-meta text-muted" data-testid={`models-job-line-${job}`}>
           {view.line}
@@ -115,7 +114,7 @@ function JobRow({
         )}
       </span>
       <span className="flex justify-end">
-        {view.toggle && info && <Switch checked={info.beta_on} onChange={(on) => actions.onBeta(info.job, on)} label={JOBS.switchLabel(JOB_NAMES[job], view.beta)} testId={`models-beta-${job}`} />}
+        {view.toggle && info && <Switch checked={info.beta_on} onChange={(on) => actions.onBeta(info.job, on)} label={JOBS.switchLabel(JOB_NAMES[job])} testId={`models-beta-${job}`} />}
       </span>
       <span className="col-span-2 col-start-2 flex justify-end @min-[560px]:col-span-1 @min-[560px]:col-start-auto">
         {view.picker && info && <ModelPicker job={info.job} info={info} catalog={catalog} installed={installed} onPick={actions.onPick} />}

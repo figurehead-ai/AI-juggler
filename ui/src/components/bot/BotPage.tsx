@@ -124,7 +124,7 @@ export function BotPage({ onBack }: { onBack: () => void }): JSX.Element {
           <h2 className="text-title text-ink">{WORDS.title}</h2>
           <span className="text-meta whitespace-nowrap text-muted max-[1100px]:hidden">{WORDS.pageLead}</span>
         </div>
-        {ready && job && <BotEngineBadge beta={job.beta} />}
+        {ready && job && <BotEngineBadge />}
         <Segmented
           className="ml-[18px]"
           label="Bot"

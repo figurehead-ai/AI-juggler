@@ -1,11 +1,12 @@
 /**
  * AJ-E3831 (D-154) — a finished turn's AI summary on its feed post: what
  * the turn came to against what was asked, in one line, like someone
- * watching the agent and telling you. An opt-in Beta ("AI summaries in
- * the feed" in Settings › AI › Models); off, nothing here shows or runs.
+ * watching the agent and telling you. On by default wherever an engine
+ * runs it (D-157); switched off ("AI summaries in the feed" in Settings ›
+ * AI › Models), nothing here shows or runs.
  *
  *   [AI] Partly done: added the priority option · open: calendar sync
- *   Summary by Apple's on-device model · Beta   Show its words · This is wrong
+ *   Summary by Apple's on-device model   Show its words · This is wrong
  *
  * The agent's own words are one tap away ("Show its words"), and stand in
  * the line's place when every draft was refused. Asked once the post is
@@ -48,8 +49,8 @@ function Line({ info, inline = false }: { info: FeedLineInfo; inline?: boolean }
         </p>
       )}
       <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-label text-faint">
+        {/* D-157: on by default: a plain attribution, never a Beta chip. */}
         {info.model && <span>{REVIEW.summaryBy(info.model)}</span>}
-        <span className="rounded-full bg-accent-soft px-1.5 font-medium text-accent-hi">{REVIEW.beta}</span>
         <span className="flex-1" />
         {info.excerpt && (
           <button type="button" aria-expanded={words} onClick={() => setWords((was) => !was)} className={LINK} data-testid="feed-summary-words-toggle">
@@ -72,7 +73,7 @@ function Line({ info, inline = false }: { info: FeedLineInfo; inline?: boolean }
   );
 }
 
-/** The summary of the post's turn, while its Beta runs. `onLine` (AJ-E3705
+/** The summary of the post's turn, while its job runs. `onLine` (AJ-E3705
  * Part B): the post puts the line in its lead's place, told it here. */
 export function FeedSummary({ ask, onLine }: { ask: ReviewAsk; onLine?: (line: string | null) => void }): JSX.Element | null {
   const ready = isShown(useAiJob("feed"));

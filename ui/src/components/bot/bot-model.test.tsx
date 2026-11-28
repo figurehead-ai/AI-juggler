@@ -158,18 +158,19 @@ describe("the header", () => {
   it("names the model and its live state", async () => {
     window.__AIJ_AI_ENGINE__ = status({ state: "running" });
     await act(async () => refreshEngine());
-    render(<BotEngineBadge beta />);
-    expect(screen.getByTestId("bot-engine").textContent).toContain("Apple on-device · Running");
-    expect(screen.getByTestId("bot-engine").textContent).toContain("Beta");
+    render(<BotEngineBadge />);
+    expect(screen.getByTestId("bot-engine").textContent).toBe("Apple on-device · Running");
+    // D-157 (amended): Bot answers by default; no Beta beside it.
+    expect(screen.getByTestId("bot-engine").textContent).not.toContain("Beta");
   });
 
   /** 0.5.2 G35 (RW1 F-RW1-17: "Apple on-d…" at 1755 wide): in the
    * panel's head the model and its state are the line under "Bot", whole,
-   * with Beta beside the title. */
-  it("in the panel's head, puts the model on the line under Bot, Beta beside the title", async () => {
+   * (D-157, amended: no Beta beside the title). */
+  it("in the panel's head, puts the model on the line under Bot", async () => {
     window.__AIJ_AI_ENGINE__ = status({ state: "running" });
     await act(async () => refreshEngine());
-    render(<BotEngineBadge beta={false} under />);
+    render(<BotEngineBadge under />);
     const line = screen.getByTestId("bot-engine");
     expect(line.textContent).toBe("Apple on-device · Running");
     expect(line.getAttribute("title")).toBe("Apple on-device · Running");

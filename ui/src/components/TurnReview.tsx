@@ -7,8 +7,8 @@
  *
  * What it shows is the code-only review (the backend's facts: the turn's
  * own edit calls and the agent's own sentences, never git). With the
- * review's Beta on and its model ready, opening it asks for the model's
- * lines after the facts are on screen (never blocking them): a short
+ * review job on (by default where an engine runs, D-157) and its model
+ * ready, opening it asks for the model's lines after the facts are on screen (never blocking them): a short
  * description per changed file, each tagged AI, with whose lines they
  * are, the source one tap away (on the feed) and "This is wrong". While
  * they are written (a draft takes Apple's model about 2 s, the router's
@@ -124,7 +124,6 @@ function AiFoot({ review, quote }: { review: TurnReviewInfo; quote: boolean }): 
       <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-label text-faint">
         <AiTag />
         <span>{REVIEW.aiBy(ai.model)}</span>
-        <span className="rounded-full bg-accent-soft px-1.5 font-medium text-accent-hi">{REVIEW.beta}</span>
         <span className="flex-1" />
         {quote && ai.source && (
           <button type="button" aria-expanded={source} onClick={() => setSource((was) => !was)} className={link} data-testid="turn-review-source-toggle">

@@ -4,8 +4,8 @@
  * leads with "Let's get you set up" and one primary, Get started, which
  * opens the setup wizard (find your apps, the permissions, Meet Bot, keep
  * it running, the tour): nobody is left on their own. Below, what it does
- * for you — Bot first, full width, with its Beta tag (the maintainer's
- * amendment) — each card with a short clip of the effect (AJ-E1546), a
+ * for you — Bot first, full width (the maintainer's amendment; D-157,
+ * amended: no Beta tag, Bot answers by default) — each card with a short clip of the effect (AJ-E1546), a
  * trust line, and "How it works" behind a quiet disclosure.
  *
  * The large mark is the app's real icon (`AppMark`); its one rise-in is
@@ -18,7 +18,6 @@ import { Button, Card } from "./primitives";
 import { Disclosure } from "./controls";
 import { AppMark } from "./AppMark";
 import { Clip } from "./Clip";
-import { Pill } from "./Pill";
 import { IconBot } from "./bot/bot-icons";
 import { IconDashboard, IconProjects, IconSessions, IconShield, IconTerminal, IconUsage } from "./icons";
 import { providersDiscover, type ProviderInstallData } from "../lib/ipc/providers";
@@ -73,7 +72,6 @@ function BotCard(): JSX.Element {
             <IconBot width={20} height={20} />
           </span>
           <span className="text-section font-semibold text-ink">{BOT_CARD.title}</span>
-          <Pill tone="neutral">Beta</Pill>
         </span>
         <p className="text-body text-ink-2">{BOT_CARD.text}</p>
       </div>

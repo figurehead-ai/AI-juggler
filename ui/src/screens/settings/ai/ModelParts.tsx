@@ -44,10 +44,9 @@ const VERDICT_TONES: Record<ModelVerdict, string> = {
   not_tested: "font-medium text-muted",
 };
 
-/** A verdict's word for `job` (D-157: a job on by default is never
- * "Beta"). */
-export function Verdict({ job, verdict }: { job: ModelJob; verdict: ModelVerdict }): JSX.Element {
-  return <span className={VERDICT_TONES[verdict]}>{verdictWord(job, verdict)}</span>;
+/** A verdict's word (D-157: never "Beta"). */
+export function Verdict({ verdict }: { verdict: ModelVerdict }): JSX.Element {
+  return <span className={VERDICT_TONES[verdict]}>{verdictWord(verdict)}</span>;
 }
 
 const SPEED_BARS: Record<ModelSpeed, number> = { quick: 3, moderate: 2, slow: 1 };
@@ -115,7 +114,7 @@ function JobVerdictRow({ job, verdict, note, quiet = false }: { job: ModelJob; v
       </span>
       <span className={`text-meta font-medium ${quiet ? "text-ink-2" : "text-ink"}`}>{JOB_NAMES[job]}</span>
       <span className="text-label">
-        <Verdict job={job} verdict={verdict} />
+        <Verdict verdict={verdict} />
       </span>
       {note && <span className="col-span-2 col-start-2 text-label leading-snug text-muted">{note}</span>}
     </li>

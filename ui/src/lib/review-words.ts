@@ -49,7 +49,6 @@ export const REVIEW = {
   aiBy: (model: string) => `Lines by ${model}`,
   /** 0.5.2 G28: while the model's lines are written (after the facts). */
   writing: (model: string | null) => `${model ?? "The model"} is writing lines on this turn…`,
-  beta: "Beta",
   showWords: "Show its words",
   hideWords: "Hide its words",
   wordsLabel: "Its last reply, as the lines were checked against",

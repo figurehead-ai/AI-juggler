@@ -97,7 +97,8 @@ describe("AJ-E1548 #23 #25: the Floor says what it is; the watch limit shows onl
 describe("AJ-E1548 #6: one name for Bot's written-answers switch", () => {
   it("Settings and Bot both call it Bot’s AI", () => {
     expect(JOB_NAMES.chat).toBe("Bot’s AI");
-    expect(BOT_WORDS.betaSwitch).toBe(`${JOB_NAMES.chat} · Beta`);
+    // D-157 (amended): its switch says the name, never Beta.
+    expect(BOT_WORDS.betaSwitch).toBe(JOB_NAMES.chat);
     expect(Object.values(JOB_NAMES)).not.toContain("Bot answers");
   });
 });

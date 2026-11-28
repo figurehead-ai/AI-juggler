@@ -10,7 +10,6 @@
  */
 import type { JSX } from "react";
 import { EngineSetup } from "../ai/EngineSetup";
-import { Pill } from "../Pill";
 import { IconBot } from "../bot/bot-icons";
 import { IconCheck } from "../icons-controls";
 import { IconSessions, IconShield, IconUsage } from "../icons";
@@ -56,8 +55,7 @@ export function MeetBotStep({ onSkip, onChosen }: { onSkip: () => void; onChosen
           <IconBot width={22} height={22} />
         </span>
         <p className="text-body text-ink-2">
-          Ask Bot in plain words about your sessions, your usage and your apps, from anywhere with ⌘J. To find a session or a task, Search (⌘K) is the quicker way.{" "}
-          <Pill tone="neutral">Beta</Pill>
+          Ask Bot in plain words about your sessions, your usage and your apps, from anywhere with ⌘J. To find a session or a task, Search (⌘K) is the quicker way.
         </p>
       </div>
       <ul className="grid gap-3 sm:grid-cols-3">

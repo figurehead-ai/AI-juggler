@@ -72,7 +72,7 @@ function JobsLine({ pick }: { pick: Recommended }): JSX.Element {
             <span aria-hidden="true" className="text-faint">
               ·
             </span>
-            <Verdict job={job} verdict={verdictOf(pick.model, job).verdict} />
+            <Verdict verdict={verdictOf(pick.model, job).verdict} />
           </li>
         ))}
       </ul>
@@ -198,7 +198,7 @@ function Action({ pick, catalog, download, actions }: { pick: Recommended; catal
           {adopt ? <IconCheck width={15} height={15} strokeWidth={2.2} aria-hidden="true" /> : <IconDownload width={16} height={16} aria-hidden="true" />}
           {adopt ? RECOMMENDED.adopt : DOWNLOAD.button(pick.model.name, pick.model.size_bytes ?? 0)}
         </Button>
-        <Consequence>{adopt ? RECOMMENDED.adoptLine(jobs) : RECOMMENDED.downloadLine(runs, jobs)}</Consequence>
+        <Consequence>{adopt ? RECOMMENDED.adoptLine(jobs) : RECOMMENDED.downloadLine(runs)}</Consequence>
       </div>
     </div>
   );

@@ -11,7 +11,6 @@ import { IconChevronDown, IconClose } from "../icons-controls";
 import { IconMore } from "../icons-canvas";
 import { IconPlus, IconTrash } from "../icons-actions";
 import { IconBookmark, IconBot, IconExpand, IconEye, IconGrid, IconSearch, IconSparkle } from "./bot-icons";
-import { BetaPill } from "./BotWritten";
 import { useBotEngine } from "../../lib/bot-engine";
 import { engineLabel, engineStateWords, failureWords, modelName } from "../../lib/bot-engine-words";
 import { useBotNav } from "./bot-nav";
@@ -25,7 +24,8 @@ import { belowEnd, useTip } from "../WhyTip";
 
 const ICON_BUTTON = "grid size-[30px] place-items-center rounded-lg text-muted outline-none hover:bg-surface-2 hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60";
 
-/** Whether the Beta switch is offered: a model passes Bot's tests here. */
+/** Whether Bot's AI switch is offered: a model passes Bot's tests here
+ * (D-157, amended: on by default; this is the user's off). */
 function betaOffered(job: AiJobInfo | null): boolean {
   return job?.state === "ready" || job?.state === "waiting" || job?.state === "beta_off";
 }
@@ -144,7 +144,7 @@ export function BotFindBar(): JSX.Element | null {
 /** AJ-E1556: its tip is the app's one tip (`useTip`): drawn over the
  * page, under the button's right end, its words whole and wrapping (the
  * head's nowrap cut it to "Nothing is do…", and a count was drawn over it). */
-function TopicButton({ compact }: { compact: boolean }): JSX.Element {
+function TopicButton(): JSX.Element {
   const words = (
     <>
       <b className="block font-semibold">{WORDS.newTopic}</b>
@@ -156,7 +156,7 @@ function TopicButton({ compact }: { compact: boolean }): JSX.Element {
     <>
       <button ref={ref} type="button" className="mr-0.5 inline-flex h-7 items-center gap-1.5 rounded-lg px-2 text-meta font-medium text-ink-2 outline-none hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent/60" aria-describedby={shown ? tipId : undefined} onPointerEnter={show} onPointerLeave={hide} onFocus={show} onBlur={hide} onClick={() => void newTopic()} data-testid="bot-new-topic">
         <IconPlus width={13} height={13} aria-hidden="true" />
-        <span className={compact ? "sr-only" : "whitespace-nowrap"}>{WORDS.newTopic}</span>
+        <span className="whitespace-nowrap">{WORDS.newTopic}</span>
       </button>
       {tip}
     </>
@@ -181,12 +181,12 @@ function WatchCount(): JSX.Element | null {
 }
 
 /** AJ-E3825 R5: the model in use and how it stands, calm and muted:
- * "Apple on-device · Running", "· Starting…", "· Idle", "· Failed: …",
- * then the Beta pill. `under`: the panel's head draws it as the line
- * under "Bot" (0.5.2 G35: beside it, between "Bot" and the head's
- * buttons, it was cut to "Apple on-d…" at the panel's usual width), its
- * Beta pill beside the title instead. */
-export function BotEngineBadge({ beta, under = false }: { beta: boolean; under?: boolean }): JSX.Element {
+ * "Apple on-device · Running", "· Starting…", "· Idle", "· Failed: …"
+ * (D-157, amended: no Beta pill). `under`: the panel's head draws it as
+ * the line under "Bot" (0.5.2 G35: beside it, between "Bot" and the
+ * head's buttons, it was cut to "Apple on-d…" at the panel's usual
+ * width). */
+export function BotEngineBadge({ under = false }: { under?: boolean }): JSX.Element {
   const engine = useBotEngine(false);
   const state = engineStateWords(engine.status, engine.starting);
   const failed = engine.status?.state === "failed";
@@ -198,7 +198,6 @@ export function BotEngineBadge({ beta, under = false }: { beta: boolean; under?:
         {engineLabel(engine.status)}
         {state && <span className={failed ? "text-danger" : undefined}> · {state}</span>}
       </span>
-      {beta && <BetaPill>Beta</BetaPill>}
     </span>
   );
 }
@@ -218,14 +217,13 @@ export function BotHead({ job, onClear, onMemories, setup = false }: { job: AiJo
           <IconBot width={18} height={18} aria-hidden="true" className="text-accent-hi" />
           {WORDS.title}
         </h2>
-        {ready && job?.beta && <BetaPill>Beta</BetaPill>}
       </div>
       <div className="flex items-center gap-0.5">
         {/* D-144: "Set up Bot" has no conversation to start, search or count in. */}
         {!setup && (
           <>
             <WatchCount />
-            <TopicButton compact={job?.state === "ready" && job.beta} />
+            <TopicButton />
             <button type="button" className={ICON_BUTTON + (bot.find ? " bg-surface-3 text-ink" : "")} title={`${WORDS.searchLabel} (⌘F)`} aria-label={WORDS.searchLabel} aria-pressed={bot.find !== null} onClick={() => (bot.find ? closeFind() : openFind())} data-testid="bot-search">
               <IconSearch width={16} height={16} aria-hidden="true" />
             </button>
@@ -243,7 +241,7 @@ export function BotHead({ job, onClear, onMemories, setup = false }: { job: AiJo
       </div>
       {ready && (
         <div className="col-span-2 -mt-1 min-w-0">
-          <BotEngineBadge beta={false} under />
+          <BotEngineBadge under />
         </div>
       )}
       {menu && <BotMenu job={job} onClose={() => setMenu(false)} onClear={onClear} onMemories={onMemories} setup={setup} at="right-2.5 top-[calc(100%-2px)]" />}

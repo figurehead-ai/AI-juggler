@@ -24,7 +24,7 @@ import {
 } from "../../../lib/ipc/models";
 import { refreshModels } from "../../../lib/ai-models";
 import { BOT_HELPER, osPromptRequest } from "../../../lib/ipc/os-prompts";
-import { betaJobs } from "./models-view";
+import { offJobs } from "./models-view";
 import { REFUSALS } from "./models-words";
 
 export interface ModelActions {
@@ -54,7 +54,7 @@ export interface ModelActions {
 
 /** Turns on each of `model`'s Beta jobs that is off (`only`: of these). */
 async function turnOnBetas(model: CatalogModel, jobs: readonly AiJobInfo[] | null, only?: readonly AiJob[]): Promise<void> {
-  for (const job of betaJobs(model, jobs).filter((one) => !only || only.includes(one))) {
+  for (const job of offJobs(model, jobs).filter((one) => !only || only.includes(one))) {
     if (!jobs?.find((info) => info.job === job)?.beta_on) await aiBetaSet(job, true);
   }
 }
