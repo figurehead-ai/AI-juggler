@@ -92,7 +92,7 @@ export function LocalCacheSection(): JSX.Element {
       <PaneSection
         id="local-cache"
         title="Local cache"
-        footer="On this computer only, readable by you only, and never sent. Everything in it can be rebuilt from your tools' files."
+        footer="On this computer only, readable by you only, and never sent. Everything in it can be rebuilt from your tools' files, except Bot's conversation, which is your own words."
       >
         {info === null ? (
           <SettingRow icon={IconStorage} title="Keep a cache on this computer" description={error ?? "Reading its size…"} testId="cache-loading" />
