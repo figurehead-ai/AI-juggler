@@ -59,17 +59,41 @@ EVENTS = [
 
 
 def pids(app: int) -> dict[int, str]:
-    """The app and the WebKit processes whose responsible pid is it."""
+    """The app and the WebKit processes whose responsible pid is it.
+
+    An app started by its binary from a shell (lab_scenario.sh's way, not
+    `open`) isn't responsible for itself: the program that ran the shell
+    is, and its WebKit processes say that pid too. Then they are the WebKit
+    processes with the app's responsible pid that started within 5 s after
+    the app (one of each role, the earliest)."""
     found = {app: "app"}
-    out = subprocess.run(["ps", "-A", "-o", "pid=,comm="], capture_output=True, text=True, check=False).stdout
+    out = subprocess.run(["ps", "-A", "-o", "pid=,lstart=,comm="], capture_output=True, text=True, check=False).stdout
+    started: dict[int, float] = {}
+    webkit: list[tuple[int, str]] = []
     for line in out.splitlines():
-        parts = line.strip().split(None, 1)
-        if len(parts) != 2:
+        parts = line.strip().split(None, 6)
+        if len(parts) != 7:
             continue
-        pid, comm = int(parts[0]), parts[1]
+        pid, comm = int(parts[0]), parts[6]
+        try:
+            started[pid] = time.mktime(time.strptime(" ".join(parts[1:6]), "%a %b %d %H:%M:%S %Y"))
+        except ValueError:
+            continue
         role = next((r for name, r in ROLES.items() if comm.endswith(name)), None)
-        if role and _responsible(pid) == app:
-            found[pid] = role
+        if role:
+            webkit.append((pid, role))
+    own = [(pid, role) for pid, role in webkit if _responsible(pid) == app]
+    if not own and app in started:
+        boss = _responsible(app)
+        if boss != app:
+            near = sorted((started[pid], pid, role) for pid, role in webkit
+                          if _responsible(pid) == boss and 0 <= started[pid] - started[app] <= 5)
+            for _, pid, role in near:
+                if role not in found.values():
+                    own.append((pid, role))
+                    found[pid] = role
+    for pid, role in own:
+        found[pid] = role
     return found
 
 
