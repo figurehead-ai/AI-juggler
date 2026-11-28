@@ -168,9 +168,9 @@ pub fn moves(state: &Arc<AppState>) -> Vec<MoveRecordInfo> {
             let repair = super::repair::is_repair(txn);
             let undo_why = match label {
                 // 0.5.1 F91: a later repair of the same files says so.
-                "committed" if later(&all, txn).is_some_and(super::repair::is_repair) => Some(
-                    "its worktree's ownership was repaired since: undo the repair first".to_owned(),
-                ),
+                "committed" if later(&all, txn).is_some_and(super::repair::is_repair) => {
+                    Some("it was repaired since: undo the repair first".to_owned())
+                }
                 "committed" if moved_again(&all, txn) => {
                     Some("moved again since: undo the later move first".to_owned())
                 }

@@ -24,7 +24,7 @@
 //! of them are never touched; publishing again from the other account
 //! makes a page of its own there.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::Read as _;
 use std::path::Path;
 
@@ -55,9 +55,93 @@ pub(super) struct Watches {
 /// conversation, which a fork carries over, are left out). A history
 /// that can't be read has none.
 pub(super) fn read(history: &Path, conversation: &str) -> Watches {
-    let mut state: Option<BTreeMap<String, serde_json::Value>> = None;
-    let mut unknown = false;
-    lines_with(history, NEEDLE, &mut |line| {
+    let scan = scan(history, conversation, u64::MAX);
+    let armed = armed(&scan.now);
+    let stopping: BTreeSet<String> = armed.iter().cloned().collect();
+    let line = (!armed.is_empty() && !scan.unknown)
+        .then(|| line_without(conversation, &scan.now, &stopping));
+    Watches {
+        armed,
+        line,
+        unknown: scan.unknown,
+    }
+}
+
+/// AJ-E2329 R9: what a history an older move took to another account
+/// still watches of what it watched when it moved.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(super) struct Left {
+    /// The pages watched when it moved (its first `at` bytes) and still
+    /// watched now; a page first watched since is the new account's.
+    pub stale: Vec<String>,
+    /// The line that stops those (everything else as it is), when any.
+    pub line: Option<String>,
+    /// A line of this kind in a format the move doesn't know.
+    pub unknown: bool,
+}
+
+/// AJ-E2329 R9: [`Left`] for `history` of `conversation`, `at` its bytes
+/// when it moved. One pass; remembered while the file is the same (the
+/// ownership check reads it each time Settings opens).
+pub(super) fn left(history: &Path, conversation: &str, at: u64) -> Left {
+    let stamp = std::fs::metadata(history)
+        .ok()
+        .map(|meta| (meta.len(), meta.modified().ok()));
+    let key = (history.to_path_buf(), conversation.to_owned(), at, stamp);
+    let memo = MEMO
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if let Some((_, found)) = memo.iter().find(|(k, _)| *k == key) {
+        return found.clone();
+    }
+    drop(memo);
+    let scan = scan(history, conversation, at);
+    let then: BTreeSet<String> = armed(&scan.then).into_iter().collect();
+    let stale: Vec<String> = armed(&scan.now)
+        .into_iter()
+        .filter(|page| then.contains(page))
+        .collect();
+    let stopping: BTreeSet<String> = stale.iter().cloned().collect();
+    let found = Left {
+        line: (!stale.is_empty() && !scan.unknown)
+            .then(|| line_without(conversation, &scan.now, &stopping)),
+        stale,
+        unknown: scan.unknown,
+    };
+    let mut memo = MEMO
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if memo.len() >= MEMO_MAX {
+        memo.clear();
+    }
+    memo.push((key, found.clone()));
+    found
+}
+
+/// What [`left`] read, by file (its path, conversation, bytes at the move,
+/// and size and time of last write).
+type MemoKey = (
+    std::path::PathBuf,
+    String,
+    u64,
+    Option<(u64, Option<std::time::SystemTime>)>,
+);
+static MEMO: std::sync::Mutex<Vec<(MemoKey, Left)>> = std::sync::Mutex::new(Vec::new());
+/// How many histories [`left`] remembers.
+const MEMO_MAX: usize = 256;
+
+/// The watched pages, merged as Claude Code merges them: after the
+/// history's first `at` bytes, and after all of it.
+#[derive(Default)]
+struct Scan {
+    then: BTreeMap<String, serde_json::Value>,
+    now: BTreeMap<String, serde_json::Value>,
+    unknown: bool,
+}
+
+fn scan(history: &Path, conversation: &str, at: u64) -> Scan {
+    let mut out = Scan::default();
+    lines_with(history, NEEDLE, &mut |line, end| {
         let Ok(value) = serde_json::from_slice::<serde_json::Value>(line) else {
             return;
         };
@@ -75,26 +159,24 @@ pub(super) fn read(history: &Path, conversation: &str) -> Watches {
                     .iter()
                     .map(|(page, entry)| (page.clone(), entry.clone()))
                     .collect();
-                state = Some(match state.take() {
-                    None => newer,
-                    Some(older) => merged(older, newer),
-                });
+                out.now = merged(std::mem::take(&mut out.now), newer);
+                if end <= at {
+                    out.then = out.now.clone();
+                }
             }
-            _ => unknown = true,
+            _ => out.unknown = true,
         }
     });
-    let state = state.unwrap_or_default();
-    let armed: Vec<String> = state
+    out
+}
+
+/// The pages `state` watches.
+fn armed(state: &BTreeMap<String, serde_json::Value>) -> Vec<String> {
+    state
         .iter()
         .filter(|(_, entry)| state_of(entry) == Some("armed"))
         .map(|(page, _)| page.clone())
-        .collect();
-    let line = (!armed.is_empty() && !unknown).then(|| clearing_line(conversation, &state));
-    Watches {
-        armed,
-        line,
-        unknown,
-    }
+        .collect()
 }
 
 /// An entry's state, when it is one the line knows.
@@ -141,20 +223,27 @@ fn merged(
     newer
 }
 
-/// The line that leaves `conversation` watching nothing: its stopped
-/// pages as they were (newest first, as many as Claude Code keeps), its
-/// watched ones left out.
-fn clearing_line(conversation: &str, state: &BTreeMap<String, serde_json::Value>) -> String {
-    let mut stopped: Vec<(&String, &serde_json::Value)> = state
+/// The line that leaves `conversation` watching everything in `state`
+/// but `drop`: the rest as it was (the watched first, then the stopped,
+/// newest first, as many as Claude Code keeps).
+fn line_without(
+    conversation: &str,
+    state: &BTreeMap<String, serde_json::Value>,
+    drop: &BTreeSet<String>,
+) -> String {
+    let mut kept: Vec<(&String, &serde_json::Value)> = state
         .iter()
-        .filter(|(_, entry)| state_of(entry) == Some("stopped"))
+        .filter(|(page, entry)| !drop.contains(*page) && state_of(entry).is_some())
         .collect();
-    stopped.sort_by(|a, b| {
-        written(b.1, 0.0)
-            .partial_cmp(&written(a.1, 0.0))
-            .unwrap_or(std::cmp::Ordering::Equal)
+    kept.sort_by(|a, b| {
+        let stopped = |entry: &serde_json::Value| state_of(entry) == Some("stopped");
+        stopped(a.1).cmp(&stopped(b.1)).then(
+            written(b.1, 0.0)
+                .partial_cmp(&written(a.1, 0.0))
+                .unwrap_or(std::cmp::Ordering::Equal),
+        )
     });
-    let pages: serde_json::Map<String, serde_json::Value> = stopped
+    let pages: serde_json::Map<String, serde_json::Value> = kept
         .into_iter()
         .take(KEPT)
         .map(|(page, entry)| (page.clone(), entry.clone()))
@@ -168,16 +257,18 @@ fn clearing_line(conversation: &str, state: &BTreeMap<String, serde_json::Value>
     .to_string()
 }
 
-/// Calls `each` with every whole line of `path` that holds `needle`,
-/// reading the file once, a chunk at a time (a history can be a
-/// gigabyte; only the lines that match are parsed).
-fn lines_with(path: &Path, needle: &[u8], each: &mut dyn FnMut(&[u8])) {
+/// Calls `each` with every whole line of `path` that holds `needle` and
+/// the file's byte just after it (its line end included), reading the
+/// file once, a chunk at a time (a history can be a gigabyte; only the
+/// lines that match are parsed).
+fn lines_with(path: &Path, needle: &[u8], each: &mut dyn FnMut(&[u8], u64)) {
     let Ok(mut file) = std::fs::File::open(path) else {
         return;
     };
     let finder = memchr::memmem::Finder::new(needle);
     let mut buffer: Vec<u8> = Vec::with_capacity(CHUNK);
     let mut chunk = vec![0_u8; CHUNK];
+    let mut base = 0_u64;
     loop {
         let read = match file.read(&mut chunk) {
             Ok(0) | Err(_) => break,
@@ -195,13 +286,14 @@ fn lines_with(path: &Path, needle: &[u8], each: &mut dyn FnMut(&[u8])) {
             let hit = at + hit;
             let start = memchr::memrchr(b'\n', &buffer[..hit]).map_or(0, |n| n + 1);
             let end = hit + memchr::memchr(b'\n', &buffer[hit..]).unwrap_or(0);
-            each(&buffer[start..end]);
+            each(&buffer[start..end], base + end as u64 + 1);
             at = end + 1;
             if at > last_end {
                 break;
             }
         }
         buffer.drain(..=last_end);
+        base += last_end as u64 + 1;
     }
 }
 
@@ -323,9 +415,57 @@ mod tests {
         );
         std::fs::write(&path, bytes).unwrap();
         let mut seen = 0;
-        lines_with(&path, NEEDLE, &mut |_| seen += 1);
+        lines_with(&path, NEEDLE, &mut |_, _| seen += 1);
         assert_eq!(seen, 2);
         assert_eq!(read(&path, "s").armed, ["p2"]);
+    }
+
+    /// AJ-E2329 R9: what it watched when it moved and still watches is
+    /// stopped; a page first watched since (the new account's) and a
+    /// stopped one stay as they are.
+    #[test]
+    fn only_what_it_watched_when_it_moved_is_stopped() {
+        let before = [
+            line(
+                "s",
+                &serde_json::json!({"p1": armed(1), "p2": armed(2), "p3": stopped(3)}),
+            ),
+            line("parent", &serde_json::json!({"p9": armed(9)})),
+        ];
+        let (_tmp, path) = history(&before);
+        let at = std::fs::metadata(&path).unwrap().len();
+        let mut bytes = std::fs::read(&path).unwrap();
+        bytes.extend_from_slice(
+            line("s", &serde_json::json!({"p1": armed(1), "p2": armed(2), "p3": stopped(3), "p4": armed(4)})).as_bytes(),
+        );
+        bytes.push(b'\n');
+        std::fs::write(&path, &bytes).unwrap();
+        let found = left(&path, "s", at);
+        assert_eq!(found.stale, ["p1", "p2"]);
+        let line: serde_json::Value = serde_json::from_str(found.line.as_deref().unwrap()).unwrap();
+        assert_eq!(
+            line["artifacts"],
+            serde_json::json!({"p3": stopped(3), "p4": armed(4)})
+        );
+        // Written after it: nothing left (the memo sees the new size).
+        bytes.extend_from_slice(found.line.unwrap().as_bytes());
+        bytes.push(b'\n');
+        std::fs::write(&path, &bytes).unwrap();
+        assert_eq!(left(&path, "s", at).stale, Vec::<String>::new());
+    }
+
+    /// AJ-E2329 R9: a history the move already turned off (0.5.3) has
+    /// nothing left.
+    #[test]
+    fn a_history_already_turned_off_has_nothing_left() {
+        let (_tmp, path) = history(&[line("s", &serde_json::json!({"p1": armed(1)}))]);
+        let at = std::fs::metadata(&path).unwrap().len();
+        let line = read(&path, "s").line.unwrap();
+        let mut bytes = std::fs::read(&path).unwrap();
+        bytes.extend_from_slice(line.as_bytes());
+        bytes.push(b'\n');
+        std::fs::write(&path, bytes).unwrap();
+        assert_eq!(left(&path, "s", at), Left::default());
     }
 
     #[test]

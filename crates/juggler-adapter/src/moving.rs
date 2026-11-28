@@ -513,6 +513,48 @@ pub struct Tidied {
     pub by: Vec<PathBuf>,
 }
 
+/// AJ-E2329 R9: a move AI Juggler made, as its own record keeps it, for
+/// the check of what an older move left behind.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Moved {
+    /// What was asked.
+    pub request: MoveRequest,
+    /// What it did.
+    pub plan: MovePlan,
+    /// Each moved history's old place and its bytes when it moved.
+    pub at_move: Vec<(PathBuf, u64)>,
+}
+
+/// AJ-E2329 R9: a conversation an older move took to another account
+/// whose history still watches pages it watched there, so the new
+/// account tries to restart each and says it can't on every resume.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct LeftWatching {
+    /// A stable key for it.
+    pub key: String,
+    /// The conversation's id in the tool.
+    pub conversation: String,
+    /// The app's title for it, when it has one.
+    pub title: Option<String>,
+    /// Its history, where it is now.
+    pub history: PathBuf,
+    /// The history's bytes when it moved (what was watched then).
+    pub bytes_at_move: u64,
+    /// How many pages it still watches from the old account.
+    pub pages: usize,
+    /// The tool's own name for one ("Artifact").
+    pub called: String,
+    /// The tool folder that holds it now.
+    pub tool_dir: PathBuf,
+    /// The app profile that holds it now, when it is an app's.
+    pub host: Option<PathBuf>,
+    /// The app profile it left, when it was an app's.
+    pub left: Option<PathBuf>,
+    /// Its watches are in a form the adapter doesn't know: nothing can
+    /// be changed, and the words say so.
+    pub unknown: bool,
+}
+
 /// A tool's in-place move ([`crate::ToolHandover::in_place_move`]).
 pub trait InPlaceMove: Send + Sync {
     /// Plans a move of `request.conversation` and its whole family from
@@ -594,6 +636,28 @@ pub trait InPlaceMove: Send + Sync {
         let _ = (split, version);
         MovePlan {
             refusals: vec![Refusal::setup("this tool has nothing to repair")],
+            ..MovePlan::default()
+        }
+    }
+
+    /// AJ-E2329 R9: the conversations `moves` (AI Juggler's committed
+    /// moves, oldest first) took to another account whose histories still
+    /// watch pages they watched when they moved ([`LeftWatching`]). Only
+    /// each conversation's latest move counts. Reads only. Default: none.
+    fn left_watching(&self, moves: &[Moved]) -> Vec<LeftWatching> {
+        let _ = moves;
+        Vec::new()
+    }
+
+    /// AJ-E2329 R10: the plan that stops `found`'s pages being watched
+    /// (made again from the disk now): one line of the tool's own
+    /// bookkeeping after the history's last byte, nothing else. A finding
+    /// that no longer holds, or whose format the adapter doesn't know, is
+    /// a plan with refusals. Reads only.
+    fn stop_watching(&self, found: &LeftWatching) -> MovePlan {
+        let _ = found;
+        MovePlan {
+            refusals: vec![Refusal::setup("this tool has nothing to stop")],
             ..MovePlan::default()
         }
     }

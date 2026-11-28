@@ -31,13 +31,14 @@ use std::path::{Path, PathBuf};
 use juggler_adapter::compat::{CompatFeature, Gate, Span};
 use juggler_adapter::error::AdapterError;
 use juggler_adapter::moving::{
-    Appended, Carried, HoldWhy, InPlaceMove, Left, MemberSide, MoveCheck, MoveMember, MovePlan,
-    MoveRequest, MoveSide, MoveStep, NotesChoice, ProcView, Refusal, Retained, Split, Tidied,
-    Writer,
+    Appended, Carried, HoldWhy, InPlaceMove, Left, LeftWatching, MemberSide, MoveCheck, MoveMember,
+    MovePlan, MoveRequest, MoveStep, Moved, NotesChoice, ProcView, Refusal, Retained, Split,
+    Tidied, Writer,
 };
 
 mod monitors;
 mod shape;
+mod watching;
 mod worktrees;
 mod writers;
 
@@ -350,32 +351,6 @@ fn target_records_folder(request: &MoveRequest, host: &Path) -> Result<PathBuf, 
         [one] => Ok(root.join(&one.account).join(&one.org)),
         [] => Err("the target profile isn't signed in yet; Move becomes available once you sign in there".to_owned()),
         _ => Err("the target profile has sessions of more than one account and isn't signed in to one; Move becomes available once you sign in there".to_owned()),
-    }
-}
-
-/// AJ-E2329: the claude.ai account and organization an app records
-/// folder (`<account>/<org>/`) is.
-fn folder_owner(folder: &Path) -> Option<(String, String)> {
-    let org = folder.file_name()?.to_str()?.to_owned();
-    let account = folder.parent()?.file_name()?.to_str()?.to_owned();
-    Some((account, org))
-}
-
-/// AJ-E2329: the claude.ai account and organization a Claude Code folder
-/// is signed in to (two ids, nothing else read).
-fn signed_in_owner(tool_dir: &Path) -> Option<(String, String)> {
-    crate::claude_limits::profile_limits(tool_dir)
-        .and_then(|limits| limits.sign_in)
-        .map(|sign_in| (sign_in.account, sign_in.org))
-}
-
-/// AJ-E2329: whose the conversation is on `side`: the account folder its
-/// app record is in (`record`), else the account the side's Claude Code
-/// folder is signed in to.
-fn owner_of(side: &MoveSide, record: Option<&Path>) -> Option<(String, String)> {
-    match (side.host_dir.as_ref(), record) {
-        (Some(_), Some(folder)) => folder_owner(folder),
-        _ => signed_in_owner(&side.tool_dir),
     }
 }
 
@@ -743,21 +718,11 @@ impl InPlaceMove for ClaudeMove {
         if source.host_dir.is_some() && canonical.is_none() {
             b.refuse("the Claude app has no record of this conversation in the source profile");
         }
-        // AJ-E2329: one claude.ai account (and organization) on both
-        // sides, or two. What the conversation published belongs to the
-        // account it was made under; unknown on either side counts as two.
-        let source_owner = owner_of(
-            source,
-            canonical
-                .as_ref()
-                .and_then(|id| source_records[id].path.parent()),
-        );
-        let target_folder = target
-            .host_dir
-            .as_deref()
-            .and_then(|host| target_records_folder(request, host).ok());
-        let target_owner = owner_of(target, target_folder.as_deref());
-        let one_account = source_owner.is_some() && source_owner == target_owner;
+        // AJ-E2329: one claude.ai account (and organization) on both sides?
+        let record = canonical
+            .as_ref()
+            .map(|id| source_records[id].path.as_path());
+        let one_account = watching::one_account(request, record);
         let mut left_watched: BTreeSet<String> = BTreeSet::new();
         let mut rebind: HashMap<String, String> = HashMap::new();
         let mut family: BTreeSet<String> = BTreeSet::new();
@@ -950,18 +915,7 @@ impl InPlaceMove for ClaudeMove {
                     // AJ-E2329: on another account its watched Artifacts
                     // can't be watched; the moved history stops them.
                     if !one_account {
-                        let watches = monitors::read(history, &conversation);
-                        if let Some(line) = watches.line {
-                            b.plan.steps.push(MoveStep::AppendLine {
-                                path: to.clone(),
-                                line,
-                            });
-                            left_watched.extend(watches.armed);
-                        } else if watches.unknown {
-                            b.note(format!(
-                                "“{name}” keeps its Artifacts' comment replies in a form AI Juggler doesn't know, so the other account may say once per Artifact that they couldn't restart"
-                            ));
-                        }
+                        watching::leave(&mut b, history, &to, &conversation, &name, &mut left_watched);
                     }
                     // Its folder: everything but its outputs, which old
                     // messages name by their full path.
@@ -1381,6 +1335,14 @@ impl InPlaceMove for ClaudeMove {
 
     fn repair(&self, split: &Split, version: Option<&str>) -> MovePlan {
         worktrees::repair(split, version)
+    }
+
+    fn left_watching(&self, moves: &[Moved]) -> Vec<LeftWatching> {
+        watching::left_watching(moves)
+    }
+
+    fn stop_watching(&self, found: &LeftWatching) -> MovePlan {
+        watching::stop_watching(found)
     }
 
     fn also_tidied(&self, hosts: &[PathBuf]) -> Result<Vec<Tidied>, String> {

@@ -720,15 +720,7 @@ fn stays_words(plan: &MovePlan, source: &str) -> Vec<String> {
         .iter()
         .map(|left| match left {
             Left::CommentReplies { pages, called } => {
-                if *pages == 1 {
-                    format!(
-                        "1 {called} it watches for comments stays with {source}, and its comments are no longer answered automatically: it belongs to the account that published it"
-                    )
-                } else {
-                    format!(
-                        "{pages} {called}s it watches for comments stay with {source}, and their comments are no longer answered automatically: they belong to the account that published them"
-                    )
-                }
+                repair::comment_replies_words(*pages, called, source)
             }
         })
         .collect()

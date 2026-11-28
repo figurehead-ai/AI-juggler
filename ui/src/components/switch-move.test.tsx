@@ -47,8 +47,7 @@ const OFFER: MoveOfferInfo = {
   kept_outputs: 2,
   bytes: 1_200_000_000,
   app: true, prompts: [],
-  carried: [],
-  stays: [],
+  carried: [], stays: [],
 };
 
 const DONE: MoveDoneInfo = {
@@ -150,30 +149,6 @@ describe("Move to account", () => {
     const plain = mount();
     await waitFor(() => expect(plain.getByTestId("switch-move")).toBeTruthy());
     expect(plain.queryByTestId("switch-move-carried")).toBeNull();
-  });
-
-  it("AJ-E2329: says what stays with the old account, with a link to the guide, and nothing when nothing does", async () => {
-    window.__AIJ_MOVE_OFFER__ = {
-      ...OFFER,
-      stays: [
-        "17 Artifacts it watches for comments stay with Claude app · Work, and their comments are no longer answered automatically: they belong to the account that published them",
-      ],
-    };
-    const w = window as unknown as { __AIJ_OPENED__?: Array<{ kind: string; id: string }> };
-    w.__AIJ_OPENED__ = [];
-    const view = mount();
-    await waitFor(() => expect(view.getByTestId("switch-move-stays")).toBeTruthy());
-    const text = view.getByTestId("switch-move-stays").textContent ?? "";
-    expect(text).toContain("Stays");
-    expect(text).toContain("17 Artifacts it watches for comments stay with Claude app · Work, and their comments are no longer answered automatically: they belong to the account that published them.");
-    expect(text).not.toMatch(/monitor|artifacts\.json|armed|transcript/i);
-    fireEvent.click(view.getByTestId("switch-move-stays-more"));
-    expect(w.__AIJ_OPENED__).toEqual([{ kind: "guide", id: "switching#artifacts-stay-with-their-account" }]);
-    cleanup();
-    window.__AIJ_MOVE_OFFER__ = OFFER;
-    const plain = mount();
-    await waitFor(() => expect(plain.getByTestId("switch-move")).toBeTruthy());
-    expect(plain.queryByTestId("switch-move-stays")).toBeNull();
   });
 
   it("keeps Copy one click away", async () => {

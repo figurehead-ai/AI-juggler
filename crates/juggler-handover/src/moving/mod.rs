@@ -32,6 +32,8 @@
 //! caller's: this engine only touches files, and refuses to start without
 //! the caller's word that the writers are stopped ([`Stopped`]).
 
+mod append;
+use append::{append_line, line_bytes};
 pub mod state;
 
 use std::io::Write as _;
@@ -130,39 +132,6 @@ fn with_detail(mut line: serde_json::Value, detail: serde_json::Value) -> serde_
         }
     }
     line
-}
-
-/// AJ-E2329: a line a move adds to a history, as bytes: the line and its
-/// line end.
-fn line_bytes(line: &str) -> Vec<u8> {
-    let mut bytes = Vec::with_capacity(line.len() + 1);
-    bytes.extend_from_slice(line.as_bytes());
-    bytes.push(b'\n');
-    bytes
-}
-
-/// AJ-E2329: adds `bytes` to the end of the history at `path`, which is
-/// `size` bytes long and ends a line (a history whose last line is cut
-/// short is left as it is), then syncs it.
-fn append_line(path: &Path, size: u64, bytes: &[u8]) -> std::io::Result<()> {
-    use std::io::{Read as _, Seek as _};
-    let mut file = std::fs::OpenOptions::new()
-        .read(true)
-        .append(true)
-        .open(path)?;
-    if file.metadata()?.len() != size {
-        return Err(std::io::Error::other("it changed since the backup"));
-    }
-    if size > 0 {
-        let mut last = [0_u8; 1];
-        file.seek(std::io::SeekFrom::Start(size - 1))?;
-        file.read_exact(&mut last)?;
-        if last[0] != b'\n' {
-            return Err(std::io::Error::other("its last line is cut short"));
-        }
-    }
-    file.write_all(bytes)?;
-    file.sync_all()
 }
 
 /// Now, epoch ms (the journal's timeline).
@@ -958,27 +927,6 @@ impl Transaction {
         self.dir.join("holding").join(format!("{index:05}"))
     }
 
-    /// AJ-E2329: the file a history at `to` was before the move (the
-    /// backup of the rename that put it there).
-    fn moved_file(&self, to: &Path) -> Option<&state::FileState> {
-        self.manifest.plan.steps.iter().find_map(|step| match step {
-            MoveStep::Rename { from, to: at, .. } if at == to => match self.before(from) {
-                Some(State::File(file)) => Some(file),
-                _ => None,
-            },
-            _ => None,
-        })
-    }
-
-    /// AJ-E2329: the bytes the plan adds to the end of the history at
-    /// `to` (its line and line end), when it adds any.
-    fn added_to(&self, to: &Path) -> Option<Vec<u8>> {
-        self.manifest.plan.steps.iter().find_map(|step| match step {
-            MoveStep::AppendLine { path, line } if path == to => Some(line_bytes(line)),
-            _ => None,
-        })
-    }
-
     /// Applies the plan's steps from step `from` on (0 for a new move; a
     /// recovered move goes on where it stopped), journaling each.
     ///
@@ -1238,6 +1186,7 @@ impl Transaction {
                 }
             }
         }
+        self.check_in_place(&mut report);
         report.checks.extend(adapter);
         if report.passed() && self.manifest.phase == Phase::Verified {
             self.set_phase(Phase::Committed)?;

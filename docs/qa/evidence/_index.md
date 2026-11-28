@@ -233,7 +233,7 @@
 | AJ-E2326 | PASS6 | 2026-11-24 | [manifest](AJ-E2326/manifest.md) |
 | AJ-E2327 | PASS6 | 2026-11-23 | [manifest](AJ-E2327/manifest.md) |
 | AJ-E2328 | PASS11 | 2026-11-24 | [manifest](AJ-E2328/manifest.md) |
-| AJ-E2329 | PASS8 | 2026-11-28 | [manifest](AJ-E2329/manifest.md) |
+| AJ-E2329 | PASS11 | 2026-11-28 | [manifest](AJ-E2329/manifest.md) |
 | AJ-E2330 | PASS5 | 2026-11-28 | [manifest](AJ-E2330/manifest.md) |
 | AJ-E2401 | PASS8 | 2026-10-31 | [manifest](AJ-E2401/manifest.md) |
 | AJ-E2402 | PASS5 | 2026-10-31 | [manifest](AJ-E2402/manifest.md) |

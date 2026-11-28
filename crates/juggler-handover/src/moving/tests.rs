@@ -1073,6 +1073,25 @@ fn fixture_move_timings() {
     assert!(*waits_cpu.last().unwrap() <= Duration::from_millis(50));
 }
 
+/// AJ-E2329: a move of `plan` in `lab`, begun.
+fn begin_plan(lab: &Lab, id: &str, plan: MovePlan) -> Transaction {
+    Transaction::begin(&lab.moves, id, "fake", request(lab), plan, None, 1).unwrap()
+}
+
+/// AJ-E2329 R10: a repair's plan: the line added to `history` in place.
+fn in_place_plan(lab: &Lab, history: &Path) -> MovePlan {
+    MovePlan {
+        conversation: "s".into(),
+        resume: "s".into(),
+        roots: vec![lab.a.clone()],
+        steps: vec![MoveStep::AppendLine {
+            path: history.to_path_buf(),
+            line: LINE.to_owned(),
+        }],
+        ..MovePlan::default()
+    }
+}
+
 /// AJ-E2329: the plan with one bookkeeping line added to the moved
 /// history after its rename.
 fn plan_with_line(lab: &Lab, line: &str) -> MovePlan {
@@ -1101,8 +1120,7 @@ fn a_line_added_to_a_moved_history_is_checked_and_undone_byte_for_byte() {
     let original = std::fs::read(lab.a.join("p/s.jsonl")).unwrap();
     let plan = plan_with_line(&lab, LINE);
     assert!(plan.shape().iter().any(|line| line.starts_with("append ")));
-    let mut txn =
-        Transaction::begin(&lab.moves, "line-1", "fake", request(&lab), plan, None, 1).unwrap();
+    let mut txn = begin_plan(&lab, "line-1", plan);
     let stopped = applied_and_checked(&mut txn);
     let moved = std::fs::read(lab.b.join("p/s.jsonl")).unwrap();
     let mut expected = original.clone();
@@ -1133,16 +1151,7 @@ fn a_moved_history_without_the_moves_line_fails_the_check_after() {
     }
     let lab = lab();
     let original = std::fs::read(lab.a.join("p/s.jsonl")).unwrap();
-    let mut txn = Transaction::begin(
-        &lab.moves,
-        "line-2",
-        "fake",
-        request(&lab),
-        plan_with_line(&lab, LINE),
-        None,
-        1,
-    )
-    .unwrap();
+    let mut txn = begin_plan(&lab, "line-2", plan_with_line(&lab, LINE));
     let _stopped = applied_and_checked(&mut txn);
     let mut other = original;
     other.extend_from_slice(b"{\"type\":\"custom-title\"}\n");
@@ -1172,16 +1181,7 @@ fn an_interrupted_line_add_is_read_back_from_the_disk() {
     let lab = lab();
     let original = std::fs::read(lab.a.join("p/s.jsonl")).unwrap();
     let begin_line = |id: &str| {
-        let mut txn = Transaction::begin(
-            &lab.moves,
-            id,
-            "fake",
-            request(&lab),
-            plan_with_line(&lab, LINE),
-            None,
-            1,
-        )
-        .unwrap();
+        let mut txn = begin_plan(&lab, id, plan_with_line(&lab, LINE));
         txn.back_up(&Stopped::checked()).unwrap();
         txn
     };
@@ -1225,16 +1225,7 @@ fn a_line_is_never_added_after_a_cut_short_last_line() {
         b"{\"type\":\"user\"}\n{\"type\":\"assi",
     )
     .unwrap();
-    let mut txn = Transaction::begin(
-        &lab.moves,
-        "line-5",
-        "fake",
-        request(&lab),
-        plan_with_line(&lab, LINE),
-        None,
-        1,
-    )
-    .unwrap();
+    let mut txn = begin_plan(&lab, "line-5", plan_with_line(&lab, LINE));
     let stopped = Stopped::checked();
     txn.back_up(&stopped).unwrap();
     let error = txn.apply(&stopped, 0).unwrap_err().to_string();
@@ -1243,4 +1234,39 @@ fn a_line_is_never_added_after_a_cut_short_last_line() {
         std::fs::read(lab.b.join("p/s.jsonl")).unwrap(),
         b"{\"type\":\"user\"}\n{\"type\":\"assi"
     );
+}
+
+/// AJ-E2329 R10: a repair adds the line to a history where it is (no
+/// rename): checked before and after the apps start, and undone byte for
+/// byte.
+#[test]
+fn a_line_added_in_place_is_checked_and_undone_byte_for_byte() {
+    if !clones() {
+        return;
+    }
+    let lab = lab();
+    let history = lab.a.join("p/s.jsonl");
+    let original = std::fs::read(&history).unwrap();
+    let plan = in_place_plan(&lab, &history);
+    let mut txn = begin_plan(&lab, "line-6", plan);
+    let stopped = applied_and_checked(&mut txn);
+    let mut expected = original.clone();
+    expected.extend_from_slice(LINE.as_bytes());
+    expected.push(b'\n');
+    assert_eq!(std::fs::read(&history).unwrap(), expected);
+    appends(&history, b"{\"type\":\"custom-title\"}\n");
+    let report = txn
+        .verify_opened(&|_| Appended::Bookkeeping, Vec::new())
+        .unwrap();
+    assert!(report.passed(), "{:?}", report.failures());
+    txn.undo(&stopped, 6).unwrap();
+    assert_eq!(std::fs::read(&history).unwrap(), original);
+    // Cut back by hand after a second repair: the check after says so.
+    let mut txn = begin_plan(&lab, "line-7", in_place_plan(&lab, &history));
+    let _stopped = applied_and_checked(&mut txn);
+    std::fs::write(&history, &original).unwrap();
+    let report = txn
+        .verify_opened(&|_| Appended::Bookkeeping, Vec::new())
+        .unwrap();
+    assert!(!report.passed());
 }

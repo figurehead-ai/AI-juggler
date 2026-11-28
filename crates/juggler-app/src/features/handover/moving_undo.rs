@@ -162,6 +162,22 @@ pub(crate) fn undo_as(
     // 0.5.1 F91: a repair's Undo gives the worktree back; it opens
     // nothing (no conversation moved).
     if let Some(line) = txn.notes(repair::REPAIR).pop() {
+        // AJ-E2329 R10: a repair of an older move's watched Artifacts.
+        if let Some(pages) = line["watches"].as_u64() {
+            let called = line["called"].as_str().unwrap_or("Artifact");
+            let them = if pages == 1 {
+                format!("1 {called}")
+            } else {
+                format!("{pages} {called}s")
+            };
+            return Ok(MoveUndoneInfo {
+                words: format!(
+                    "Repair undone: the conversation's history is as it was, and {them} ask to be published again when it opens."
+                ),
+                kept: kept.display().to_string(),
+                notes: kept_running,
+            });
+        }
         let worktree = line["worktree"].as_str().unwrap_or("its worktree");
         let owner = places.first().map_or_else(
             || "the App it belonged to".to_owned(),
