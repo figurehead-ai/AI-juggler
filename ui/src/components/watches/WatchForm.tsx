@@ -22,7 +22,7 @@ import type { Param } from "../../types/generated/Param";
 import { WatchPreview, WatchPreviewStrip } from "./WatchPreview";
 import { WatchTargetPicker } from "./WatchTargetPicker";
 import { botLeft, codesNow, draftFrom, defaultParam, lifeAsked, lifeOf, lifeWaits, paramSteps, previewFacts, touched, untilMs, type FormState } from "./watch-form-state";
-import { MAX_CONDITIONS, splitConditions, type TargetOption } from "./watches-view";
+import { MAX_CONDITIONS, noneRunning, splitConditions, type TargetOption } from "./watches-view";
 import { CONDITION_LINE, FORM, PARAM } from "./watches-words";
 import { CONDITION_ICONS, IconBin, IconCheckCircle, IconChevronD, IconChevronL, IconChevronR, IconEye, IconMoon } from "./watch-icons";
 import { pastWhen } from "../../lib/time-words";
@@ -337,6 +337,11 @@ export function WatchForm(props: WatchFormProps): JSX.Element {
           <BotFillNote state={state} />
           <FormSection n={1} done={many > 0} title={FORM.what} help={helps.what} id={`${ids}-what`}>
             <WatchTargetPicker picked={state.targets} book={book} onChange={(targets) => set({ targets })} labelledBy={`${ids}-what`} suggested={choices} startOpen={choices.length > 0} />
+            {noneRunning(state.targets, book) && (
+              <p className="text-meta text-ink-2" data-testid="watch-not-running">
+                {FORM.notRunning(many)}
+              </p>
+            )}
             {many > 1 && <Matching state={state} set={set} />}
           </FormSection>
           <FormSection n={2} done={state.codes.length > 0} title={FORM.forWhat} help={helps.forWhat} id={`${ids}-for`}>

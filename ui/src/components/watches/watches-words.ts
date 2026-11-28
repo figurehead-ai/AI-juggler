@@ -195,6 +195,10 @@ export const FORM = {
   limitReached: (limit: number) => `${limit} watches is the most AI Juggler keeps at once. Remove one first.`,
   endedNote: "This watch has ended. Saving brings it back with these choices.",
   targetGone: "What it watched is gone. Pick a new target.",
+  /** The 0.5 walk's N-09: every picked session has ended, so what it is
+   * watched for happens only once it's resumed (Bot's watch card says the
+   * same). */
+  notRunning: (n: number) => (n > 1 ? "None of them is running now: the watch tells you once one is resumed." : "It isn't running now: the watch tells you once it's resumed."),
   /** AJ-E3830 (0.5.2): the form as Bot pre-filled it. */
   pickLifeFirst: "Pick how long first.",
 } as const;
