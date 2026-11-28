@@ -347,7 +347,7 @@
 | AJ-E3618 | (directory without manifest — add one) | — | — |
 | AJ-E3701 | PASS6 | 2026-11-28 | [manifest](AJ-E3701/manifest.md) |
 | AJ-E3702 | PASS10 | 2026-11-16 | [manifest](AJ-E3702/manifest.md) |
-| AJ-E3705 | FAIL1 PASS5 UNPROVEN1 | 2026-11-28 | [manifest](AJ-E3705/manifest.md) |
+| AJ-E3705 | PASS9 UNPROVEN1 | 2026-11-28 | [manifest](AJ-E3705/manifest.md) |
 | AJ-E3709 | FAIL4 PASS12 UNPROVEN5 | 2026-11-16 | [manifest](AJ-E3709/manifest.md) |
 | AJ-E3712 | (no claims yet) | 2026-11-20 | [manifest](AJ-E3712/manifest.md) |
 | AJ-E3713 | FAIL1 PASS8 | 2026-11-26 | [manifest](AJ-E3713/manifest.md) |

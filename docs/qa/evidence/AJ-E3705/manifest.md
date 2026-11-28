@@ -5,8 +5,9 @@ conversation state changes and a turn's end (F2: G4), built in 0.5.3 as
 Part A of the P0 "a sea of 'Claude app worked on <title>'" (found by the
 maintainer on 0.5.2, 2026-11-28). Part A gives the facts; Part B, the
 stand-up templates that word them, is mocked and built after it.
-Status: **IN-PROGRESS**: Part A passes on fixtures; Part B, R1's live
-states while closed, and the walk on the lab Mac are open.
+Status: **IN-PROGRESS**: Parts A and B pass on fixtures and in the
+gallery; R1's live states while closed, and the walk on the lab (scenario
+SU1), are open.
 
 Commits: 9fade7990 (the adapter contract: `Capabilities::APP_TRANSCRIPTS`
 backs a desktop app's `Observes::TURN_ENDS`; Claude Code and Codex declare
@@ -30,7 +31,10 @@ or profile was read.
 | R4 | Times from the tool's own files; a transcript that can't be read falls back honestly | PASS | Each item's time is the turn's last answer's line time. `feed::turns::tests::a_transcript_gone_falls_back_to_saying_only_when_it_was_active` (one `worked` item at the last activity, no facts) |
 | R5 | Last messages gates every read of a transcript's words | PASS | `conversations::read` reads turns only while `last_messages::enabled`; `turns::attach` drops what was kept when off. `feed::turns::tests::with_last_messages_off_no_transcript_is_read_for_its_words` (the fallback only, no facts, nothing kept) |
 | R6 | Read from the end, kept by the file's stamp, read again only where it grew, never in full; a page's time capped | PASS | Debug build on the shared build Mac, 2026-11-28 (`feed::turns::tests`): a 48 MB history: first read 61 ms, kept 0.02 ms, grown by one turn 16 ms; a 1 GB history (`a_one_gigabyte_history_measured`, ignored, run by hand): first read 146 ms, kept 0.7 ms, grown 6 ms. A page spends at most 250 ms on transcripts it hasn't read (`turns::PAGE_BUDGET`); the feed's command runs off the main thread (`ipc::blocking`) |
-| B | No post says "worked on" (Part B's templates) | FAIL | `ui/src/lib/feed-standup.test.ts`, `it.fails` until Part B: every kind's template and follow-up, for the Claude app and a CLI App; today the fallback says "Claude app worked on Calculator in shop." |
+| R7 | Part B: a turn told as at a stand-up: the lead its reply's own first sentence made third person only when it reports a thing done, else the facts; the facts; the status code's | PASS | 1cd8f1bae (the facts: `said`, `not_done`, `undone`, `failed_command`, `tests_count`; `author.app`; the fallback's duration), 2f7bad973 (`ui/src/lib/feed-standup.ts`). `feed-standup.test.ts` "leads with the reply's first sentence…", "lets the facts lead…", "decides the status by code…"; `feed::turns::tests::a_turn_that_broke_says_its_failed_command_and_what_isnt_done` |
+| R8 | Part B: the title said once: verb first and the chip on the meta line when the lead holds its every significant word, else "<chip>: <lead>" | PASS | `feed-standup.test.ts` "says the title once…" and "else names the session as a chip…"; `feed-summary.test.tsx` (the meta chip on the template) |
+| R9 | Part B: a session's turns in a period one post with its thread; many sessions of one App the rollup; the fallback honest | PASS | `feed-rollup.ts` (a conversation's coalesce key by period); `feed-standup.test.ts` "folds one session's turns in a period…", "rolls many sessions…", "says the fallback honestly…" |
+| R10 | Part B (D-157): with an engine the AI line takes a single turn's lead's place, tagged AI, Show its words and This is wrong, the facts and status code's; the templates the fallback; no banned phrase in either; the avatar's profile badge; Last messages off, one note | PASS | `feed-summary.test.tsx` "AJ-E3705 Part B (D-157)…" (the post with an AI line; on the template with no engine and with a refused draft); `feed-standup.test.ts` "no story, follow-up, thread or rollup … says a banned phrase or a bare title" (was Part A's `it.fails`); `HomeFeedReadNote.tsx`; gallery `68-home-feed/standup-{template,ai,off}-1280-{dark,light}.png` (ebfea37b0), opened by eye, critique stamped |
 
 ## The UI
 
@@ -39,6 +43,14 @@ review and AI summary when the post says its turn ends are seen
 (`author.turn_ends`) and the job covers its tool. vitest:
 `feed-summary.test.tsx` "AJ-E3705: a Claude app post asks for its summary
 when its turn ends are seen, and one whose aren't asks nothing".
+
+## Captures
+
+`docs/qa/evidence/_gallery/68-home-feed/`: `standup-template-1280-{dark,light}.png` (no engine: the templates), `standup-ai-1280-{dark,light}.png` (an engine runs: the AI line in the lead's place), `standup-off-1280-{dark,light}.png` (Last messages off: the fallback and its one note). From the gallery's fixtures (`ui/tests/visual/fixtures/home-feed.ts` `standupHome`), each opened by eye; the critique is in that folder's `critique.md`.
+
+## The lab
+
+`docs/qa/scenarios/SU1-the-stand-up-feed.toml` (sheet `docs/qa/0.5-walks/0.5.3-SU1.md`): two signed-in lab Claude app profiles (work-max, personal) on five lab projects; `scripts/qa/lab_turns.py seed-app` writes their Code-tab sessions as the Code tab keeps them (the transcript in the profile's Claude Code folder, `entrypoint: claude-desktop`, and the app's record naming it by `cliSessionId`), generic content only.
 
 ## Usability answers
 
