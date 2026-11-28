@@ -78,6 +78,46 @@ describe("D-118 R4 — one thing, one card; rollups by key", () => {
   });
 });
 
+// The keys and windows the read model gives (features/feed/items.rs:
+// `m:<thread>:L<level>` for THREAD_MS, 30 min; `t:<pool>:<change>:L<level>`
+// for TASKS_MS, 1 h; its Rust test holds the keys).
+function note(id: string, ago: number, thread = "th-1", level = 1): FeedItemInfo {
+  return feedItem({ id: `m:${id}`, at_ms: NOW - ago, kind: "message", category: "pools", level, rollup: `m:${thread}:L${level}`, rollup_window_ms: 30 * MIN, scope: "p:pool-rel", subject: `Note ${id}`, target: { pool_id: "pool-rel", thread_id: thread } });
+}
+function task(id: string, ago: number, { pool = "pool-rel", kind = "task_done", level = 0 } = {}): FeedItemInfo {
+  return feedItem({ id: `t:${id}`, at_ms: NOW - ago, kind, category: "tasks", level, rollup: `t:${pool}:${kind}:L${level}`, rollup_window_ms: HOUR, scope: `p:${pool}`, subject: `Task ${id}`, target: { pool_id: pool, task_id: id } });
+}
+
+describe("D-118 R4's pool and task keys (as AJ-E3713 R2's threads keep them)", () => {
+  it("rolls a pool thread's notes up within 30 min; past it, or another thread, a new card", () => {
+    // Newest first, as the feed reads.
+    const cards = cardsOf([note("a", 5 * MIN), note("e", 10 * MIN, "th-2"), note("b", 20 * MIN), note("c", 34 * MIN), note("d", 70 * MIN)]);
+    expect(cards.map((card) => card.things.map((thing) => thing.head.id))).toEqual([["m:a", "m:b", "m:c"], ["m:e"], ["m:d"]]);
+  });
+
+  it("rolls a pool's tasks of one change up within an hour, never another pool's", () => {
+    const cards = cardsOf([task("1", 5 * MIN), task("2", 30 * MIN), task("3", 40 * MIN, { pool: "pool-web" }), task("5", 64 * MIN), task("6", 2 * HOUR)]);
+    expect(cards.map((card) => card.things.map((thing) => thing.head.id))).toEqual([["t:1", "t:2", "t:5"], ["t:3"], ["t:6"]]);
+  });
+
+  it("another change in the same pool stands apart and starts the window again", () => {
+    const cards = cardsOf([task("1", 5 * MIN), task("4", 20 * MIN, { kind: "task_review", level: 1 }), task("2", 30 * MIN)]);
+    expect(cards.map((card) => card.things.map((thing) => thing.head.id))).toEqual([["t:1"], ["t:4"], ["t:2"]]);
+  });
+
+  it("keeps one task's own changes one thing (its thread), whatever its rollup", () => {
+    const [card] = cardsOf([task("7", 5 * MIN, { kind: "task_review", level: 1 }), { ...task("7", 20 * MIN), id: "t:7-done" }]);
+    expect(card!.things).toHaveLength(1);
+    expect(card!.things[0]!.items.map((one) => one.id)).toEqual(["t:7", "t:7-done"]);
+  });
+
+  it("never folds a broken note or task into its quiet neighbours", () => {
+    const cards = cardsOf([note("a", 5 * MIN), note("x", 6 * MIN, "th-1", 3), note("b", 7 * MIN)]);
+    expect(cards.find((card) => card.level === 3)?.rolled).toBe(false);
+    expect(cards.filter((card) => card.things.some((thing) => thing.head.level === 3))).toHaveLength(1);
+  });
+});
+
 describe("D-118 R5 — the away divider and digest", () => {
   const items = [finished("a", 10 * MIN), crashed("x", 3 * HOUR), finished("b", 5 * HOUR, { folder: "home" }), finished("old", 10 * HOUR)];
 

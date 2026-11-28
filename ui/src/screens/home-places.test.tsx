@@ -22,6 +22,7 @@ import { chooseApp } from "../lib/new-session-choice";
 import type { InstanceInfo } from "../types/generated/InstanceInfo";
 import { needsFor } from "../test/needs-kit";
 import { keptShape, NEEDS_PLACE } from "../lib/needs-place";
+import { feedItem } from "../preview/feed";
 
 const NOW = new Date(2026, 9, 24, 15, 0, 0).getTime();
 const seams = () => window as unknown as Record<string, unknown>;
@@ -315,6 +316,25 @@ describe("Home, desktop first", () => {
     expect(view.queryByTestId("home-this-mac")).toBeNull();
     // Kept so the next look's skeleton doesn't hold an empty place (D-103.6).
     expect(keptShape(NEEDS_PLACE)).toEqual({ rows: 0, height: 0 });
+  });
+
+  it("the feed's filters never hide the pinned zone (AJ-E3702 R2): every tab and state chip leaves Needs you now as it was", async () => {
+    Reflect.set(window, "__AIJ_FEED__", [feedItem({ id: "l:done", at_ms: NOW - 60_000, kind: "finished", category: "finished", level: 1, coalesce: "s:done", subject: "Done one", target: { session_id: "done" } })]);
+    const view = home([own("ask", { status: "waiting_user", needs_attention: "waiting_user" })], []);
+    const zone = await view.findByRole("region", { name: /Needs you now/ });
+    await waitFor(() => expect(within(zone).getByTestId("home-needs").textContent).not.toBe(""));
+    const needs = () => within(zone).getByTestId("home-needs").textContent;
+    const before = needs();
+    const filters = await view.findByTestId("feed-filters");
+    for (const name of ["Tasks", "This Mac", "Sessions"]) {
+      fireEvent.click(within(filters).getByRole("button", { name }));
+      expect(within(filters).getByRole("button", { name }).getAttribute("aria-pressed")).toBe("true");
+      expect(view.getByRole("region", { name: /Needs you now/ })).toBe(zone);
+      expect(needs()).toBe(before);
+    }
+    fireEvent.click(within(filters).getByTestId("feed-state-failed"));
+    expect(view.getByRole("region", { name: /Needs you now/ })).toBe(zone);
+    expect(needs()).toBe(before);
   });
 
   it("a need keeps the zone in its place, over the feed", async () => {
