@@ -133,7 +133,7 @@
 | AJ-E1602 | PASS15 UNPROVEN1 | 2026-10-24 | [manifest](AJ-E1602/manifest.md) |
 | AJ-E1603 | PASS24 UNPROVEN2 | 2026-11-28 | [manifest](AJ-E1603/manifest.md) |
 | AJ-E1604 | PASS15 UNPROVEN2 | 2026-11-28 | [manifest](AJ-E1604/manifest.md) |
-| AJ-E1605 | PASS27 UNPROVEN5 | 2026-11-28 | [manifest](AJ-E1605/manifest.md) |
+| AJ-E1605 | PASS28 UNPROVEN5 | 2026-11-28 | [manifest](AJ-E1605/manifest.md) |
 | AJ-E1607 | PASS14 | 2026-11-28 | [manifest](AJ-E1607/manifest.md) |
 | AJ-E1608 | PASS19 UNPROVEN5 | 2026-11-28 | [manifest](AJ-E1608/manifest.md) |
 | AJ-E1610 | PASS17 | 2026-11-15 | [manifest](AJ-E1610/manifest.md) |

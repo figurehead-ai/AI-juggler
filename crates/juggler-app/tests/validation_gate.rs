@@ -23,6 +23,8 @@ use juggler_adapters::{CLAUDE_CODE_ID, ClaudeCodeAdapter, FakeHarnessAdapter};
 use juggler_app::state::AppState;
 #[path = "../../juggler-supervisor/tests/fixtures/stand_in.rs"]
 mod stand_in;
+#[path = "../../juggler-adapters/tests/zcode_fixture/mod.rs"]
+mod zcode_fixture;
 
 fn claude_stub(dir: &Path) -> PathBuf {
     let path = dir.join("claude-stub");
@@ -314,4 +316,72 @@ fn switch_target_badges_derive_from_the_recorded_cells() {
         "Same conversation, another app (a check failed) · Beta"
     );
     assert!(!target.validated);
+}
+
+/// AJ-E1605 R6 (D-127's extension, rewritten 2026-11-28): a switch into
+/// ZCode isn't validated live yet, so it isn't offered by default; with
+/// beta switches on (Settings › Beta) it is listed, labelled Beta in plain
+/// words, and never "Not proven yet".
+#[test]
+fn a_switch_into_zcode_is_hidden_until_beta_switches_are_on() {
+    use std::os::unix::fs::PermissionsExt;
+    let work = tempfile::tempdir().unwrap();
+    let dir = work.path();
+    let stub = claude_stub(dir);
+    let runtime = dir.join("bin/ZCode");
+    std::fs::create_dir_all(runtime.parent().unwrap()).unwrap();
+    std::fs::write(&runtime, "#!/bin/sh\necho '0.16.9'\n").unwrap();
+    std::fs::set_permissions(&runtime, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let engine = zcode_fixture::app(&dir.join("Applications"), "dev.zcode.app");
+    let mut registry = AdapterRegistry::new();
+    let claude = Arc::new(ClaudeCodeAdapter::with_bin(&stub));
+    registry.register(claude.clone());
+    registry.register_handover(claude);
+    registry.register(Arc::new(
+        juggler_adapters::ZCodeAdapter::with_engine(engine)
+            .with_runtime(runtime)
+            .with_home(dir.join("home")),
+    ));
+    let state = Arc::new(AppState::init_with_registry(dir.join("app-data"), registry).unwrap());
+    let source = launched_source(&state, dir);
+    let zcode = juggler_app::features::account::create_account(
+        &state,
+        juggler_adapters::ZCODE_ID,
+        "GLM Pro",
+        None,
+    )
+    .unwrap();
+    juggler_app::features::profile::create_profile(&state, &zcode.id, "Main", None, None).unwrap();
+    assert!(
+        !juggler_handover::validation::pair_cell("claude-code", "zcode")
+            .unwrap()
+            .validated(),
+        "the pair isn't validated live yet"
+    );
+
+    // Off (the default): not offered at all.
+    let targets =
+        juggler_app::features::switch::targets::switch_targets_impl(&state, &source).unwrap();
+    assert!(
+        !targets.iter().any(|t| t.account_label == "GLM Pro"),
+        "an unvalidated ZCode route is hidden by default"
+    );
+
+    // On, in Settings › Beta: listed, labelled Beta, never "Not proven yet".
+    juggler_app::settings_policy::app_setting_set_impl(
+        &state,
+        juggler_app::features::validation::BETA_SWITCHES_KEY,
+        "1",
+    )
+    .unwrap();
+    let targets =
+        juggler_app::features::switch::targets::switch_targets_impl(&state, &source).unwrap();
+    let target = targets
+        .iter()
+        .find(|t| t.account_label == "GLM Pro")
+        .expect("listed once beta switches are on");
+    assert!(!target.validated);
+    assert!(target.badge.ends_with(" · Beta"), "{}", target.badge);
+    let words = format!("{target:?}");
+    assert!(!words.contains("Not proven"), "{words}");
 }
