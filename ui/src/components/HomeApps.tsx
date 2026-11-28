@@ -104,7 +104,6 @@ function Row({ id, icon, app, profile, slot, line, long, kept = false, needs, le
   const name = appName(app, profile);
   const needWords = `${needs} ${needs === 1 ? "needs" : "need"} you`;
   const full = [profile, long ?? line, kept ? "kept alive" : null, needs > 0 ? needWords : null].filter(Boolean).join(" · ");
-  const dot = <span aria-hidden="true"> · </span>;
   return (
     <li ref={box} style={held && held.height > 0 ? { minHeight: held.height } : undefined} className="tone-host flex min-w-0 items-center gap-3 rounded-lg px-2 py-1.5 hover:bg-surface-2" data-testid={testId} data-place={place} data-level={level} data-lit={lit || undefined}>
       {icon}
@@ -132,25 +131,21 @@ function Row({ id, icon, app, profile, slot, line, long, kept = false, needs, le
             </span>
           )}
         </span>
-        {/* Inline words, so a wrap falls between words, never leaving a
-            line of a lone "·". */}
-        <span className="block min-w-0 break-words text-label text-muted" title={full}>
-          {profile && (
-            <>
-              <ProfileBadge app={slot} name={profile} className="mr-1 inline-block align-middle" />
-              <span className="font-medium text-ink-2" data-testid="home-app-profile">{profile}</span>
-              {dot}
-            </>
-          )}
-          <span data-testid="home-app-line">
-            {/* H12: the count wraps as one ("4 sessions · 2 working"), never
-                leaving a lone word on the next line. */}
-            <span className="whitespace-nowrap">{line}</span>
+        {/* H12: its parts (the profile, the count, kept alive) wrap as
+            wholes, and the "·" between two parts is drawn by `.meta-line`,
+            which clips the one a wrapped part would start its line with:
+            a separator never ends a line, nor starts one. */}
+        <span className="block min-w-0 overflow-hidden text-label text-muted">
+          <span className="meta-line" title={full}>
+            {profile && (
+              <span className="whitespace-nowrap">
+                <ProfileBadge app={slot} name={profile} className="mr-1 inline-block align-middle" />
+                <span className="font-medium text-ink-2" data-testid="home-app-profile">{profile}</span>
+              </span>
+            )}
+            <span className="whitespace-nowrap" data-testid="home-app-line">{line}</span>
             {kept && (
-              <>
-                {dot}
-                <span data-testid="home-app-kept-mark" title="Kept alive: AI Juggler starts it again if it stops">kept alive</span>
-              </>
+              <span className="whitespace-nowrap" data-testid="home-app-kept-mark" title="Kept alive: AI Juggler starts it again if it stops">kept alive</span>
             )}
           </span>
         </span>
