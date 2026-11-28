@@ -1,4 +1,4 @@
-<!-- captures: 913025386261 -->
+<!-- captures: 0a19285c6b6b -->
 # 67-home: Home in its states (welcome, no sessions, all clear, sessions that need you) with the legend, the account menu and the rail's View menu
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design passes.
@@ -132,5 +132,25 @@ Re-captured at 1280, both themes, with `home-gallery.spec.ts`. Opened all eight:
 | 9 | Actions | 5 | Go to and Start say what happens; nothing named Open beside a number. |
 | 13 | States | 4 | Running with sessions, running with none, not running, all worded; the two-line row is the one cost. |
 | 19 | Rich-mode colour | 4 | Unchanged: calm Home, the accent kept for actions. |
+
+The other lines are as the sections above scored them (lowest 4).
+
+## 0.5.3 H12, round 2: the separator never ends a line (Opus, 2026-11-28)
+
+Re-captured: the whole family, both themes, all 28. A Sonnet checker opened every one; Opus opened needs-you at 1280, the 1024 and 1280 Your apps crops, and the flagged ones.
+
+**What changed.**
+- Your apps' second line is made of parts (the profile, the count, kept alive). Each part draws its own "·", and a part that wraps drops its dot.
+- At 1280, "Work Max" now sits alone on its line, with "4 sessions · 2 working" below it. It used to end the line with "Work Max ·".
+- "Personal · 2 sessions" stays on one line where it fits.
+
+**Weak.**
+- At 390 px, the first post's header ("Claude Code CLI") overlaps its time ("Yesterday 8:23 PM"). It predates this change: H18 on the 0.5.3 findings list.
+- A row with a needs mark at 1024 puts the mark under the name. That's unchanged, and readable.
+
+| # | Line | Score | Note |
+|---|---|---|---|
+| 3 | Words | 5 | As round 1. |
+| 13 | States | 5 | No separator ends or starts a line, at 1024, 1280 or 1440 (checked geometrically too). |
 
 The other lines are as the sections above scored them (lowest 4).
