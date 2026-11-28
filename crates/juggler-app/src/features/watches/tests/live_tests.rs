@@ -315,6 +315,138 @@ fn quiet_hours_hold_an_alert_unless_its_watch_breaks_through() {
     assert_eq!(list.lock().unwrap().len(), 2, "told once");
 }
 
+/// Writes a stand-in program from a child `sh`, never from this process
+/// (a file the test process held open for writing stays busy for a child
+/// another test forked: ETXTBSY, AJ-E806).
+#[cfg(unix)]
+fn write_stand_in(path: &std::path::Path, body: &str) {
+    use std::io::Write as _;
+    let mut writer = std::process::Command::new("/bin/sh")
+        .args(["-c", "cat > \"$1\" && chmod 755 \"$1\"", "sh"])
+        .arg(path)
+        .stdin(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    writer
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(body.as_bytes())
+        .unwrap();
+    assert!(writer.wait().unwrap().success());
+}
+
+/// AJ-E3817, the lab walk's finish proven on its own event path: a
+/// session started as the lab bridge's `launch_session` starts one (its
+/// body, `launch::launch_profile_as`) with a stand-in program for the
+/// tool, which ends by itself, is told exactly as a real tool's finish.
+/// Its process exit reaches the supervisor, the app's own forwarder
+/// (`lifecycle::spawn_forwarder`, as the app starts it) stores it as
+/// finished and publishes `session_status`, the watch fires on its thread,
+/// and its alert goes out once through the notification path. Nothing on
+/// that path knows the program is a stand-in: only the adapter's command
+/// line names it.
+#[cfg(unix)]
+#[test]
+fn a_stand_in_session_that_finishes_is_told_through_the_real_exit_path() {
+    let dir = tempfile::tempdir().unwrap();
+    let gate = dir.path().join("finish-now");
+    let tool = dir.path().join("agent-stand-in");
+    // It waits for the gate (at most 20 s, so it never outlives the test),
+    // then ends cleanly.
+    write_stand_in(
+        &tool,
+        &format!(
+            "#!/bin/sh\ni=0\nwhile [ ! -f '{}' ] && [ $i -lt 400 ]; do sleep 0.05; i=$((i+1)); done\nexit 0\n",
+            gate.display()
+        ),
+    );
+    let mut registry = juggler_adapter::AdapterRegistry::new();
+    registry.register(Arc::new(juggler_adapters::ClaudeCodeAdapter::with_bin(
+        &tool,
+    )));
+    let state =
+        Arc::new(AppState::init_with_registry(dir.path().join("app-data"), registry).unwrap());
+    let account = crate::features::account::create_account(
+        &state,
+        juggler_adapters::CLAUDE_CODE_ID,
+        "Lab",
+        None,
+    )
+    .unwrap();
+    let work = dir.path().join("work");
+    std::fs::create_dir_all(&work).unwrap();
+    let profile = crate::features::profile::create_profile(
+        &state,
+        &account.id,
+        "Lab terminal",
+        None,
+        Some(work.to_string_lossy().into_owned()),
+    )
+    .unwrap()
+    .id;
+    crate::features::sessions::lifecycle::spawn_forwarder(Arc::clone(&state));
+    let started = crate::features::launch::launch_profile_as(&state, &profile, None, None).unwrap();
+    let id = started.session_id;
+    // Made as the window's New watch makes it, after the session started
+    // (the engine is loaded by then: the command tells it).
+    let made = commands::watches_create_impl(
+        &state,
+        &commands::WatchDraftInfo {
+            targets: vec![WatchTarget::Session(id.clone())],
+            matching: Matching::Each,
+            conditions: vec![cond("finishes")],
+            lifetime: LifetimeChoice::Once,
+            even_in_quiet_hours: false,
+            chat_turn: None,
+        },
+        Lang::En,
+    )
+    .unwrap();
+    let now = crate::commands::now_millis();
+    let list = sink(&state);
+    // Midday: outside the default quiet hours.
+    state.notifier.local_hour_seen(Some(12), now);
+
+    std::fs::write(&gate, "").unwrap();
+    let told = wait_for_notices(&state, 1);
+    let status = state
+        .storage
+        .lock()
+        .unwrap()
+        .sessions()
+        .get(&juggler_core::model::SessionId::new(id.as_str()))
+        .unwrap()
+        .status;
+    assert_eq!(
+        told.len(),
+        1,
+        "the finish was told once ({status:?}): {told:?}"
+    );
+    assert_eq!(status, SessionStatus::Finished, "stored as finished");
+    let (key, title, detail) = &told[0];
+    assert!(
+        key.starts_with(&format!("watch:{}:{id}:finishes:", made.watch.id.0)),
+        "{key}"
+    );
+    assert!(title.ends_with("” finished its turn"), "{title}");
+    assert_eq!(detail, "Your watch");
+    // A finish is a calm note (L1): it waits for the minute's batch, then
+    // goes out once.
+    crate::features::notifications::show_due_at(&state, crate::commands::now_millis() + 120_000);
+    let sent = wait_for_sent(&list, 1);
+    assert_eq!(sent.len(), 1, "one alert: {sent:?}");
+    assert_eq!(sent[0].body, "Finished its turn · your watch", "{sent:?}");
+    crate::features::notifications::show_due_at(&state, crate::commands::now_millis() + 240_000);
+    std::thread::sleep(Duration::from_millis(200));
+    assert_eq!(
+        list.lock().unwrap().len(),
+        1,
+        "never repeated for one event"
+    );
+    assert_eq!(state.watches.hearing(), 0, "a once watch is heard no more");
+}
+
 /// AJ-E3817, ADR-0036 §2.3: what happened while AI Juggler was closed is
 /// replayed from the journals past the cursor, once, and told so.
 #[test]
