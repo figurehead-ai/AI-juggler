@@ -41,6 +41,9 @@ const memory = new Map<string, Entry<unknown>>();
 const shown = new Map<string, Set<() => void>>();
 /** Shared lists shown (`shared`), by key: each one's "show this read". */
 const sharing = new Map<string, Map<object, () => void>>();
+/** Of the shown lists' "read again", the shared ones' (AJ-E805 R3: a
+ * change reads a shared list once, the others show that read). */
+const sharedReads = new Set<() => void>();
 /** Shared lists' first-page reads, by key: the last one asked for, and
  * the newest one shown (an older answer landing after it is dropped). */
 const asked = new Map<string, number>();
@@ -79,10 +82,23 @@ export async function prefetchPaged<T>(key: string, fetchPage: FetchPage<T>, pag
 }
 
 /** Reads every shown list whose key starts with `prefix` again (and
- * marks the remembered ones stale). */
+ * marks the remembered ones stale). AJ-E805 R3 (idle CPU, 0.5.3): a
+ * shared list is read once, whatever number of places show it, and the
+ * others show that read (Needs you's list was read four times for each
+ * change, once by each place showing it: the rail, Home, the bell). */
 export function refreshPaged(prefix: string): void {
   for (const key of [...memory.keys()]) if (key.startsWith(prefix)) (memory.get(key) as Entry<unknown>).at = 0;
-  for (const [key, listeners] of shown) if (key.startsWith(prefix)) listeners.forEach((again) => again());
+  for (const [key, listeners] of shown) {
+    if (!key.startsWith(prefix)) continue;
+    let sharedRead = false;
+    for (const again of listeners) {
+      if (sharedReads.has(again)) {
+        if (sharedRead) continue;
+        sharedRead = true;
+      }
+      again();
+    }
+  }
 }
 
 export type PagedList<T> = {
@@ -237,12 +253,14 @@ export function usePagedList<T>(
     const listeners = shown.get(key) ?? new Set<() => void>();
     listeners.add(readFirst);
     shown.set(key, listeners);
+    if (shared) sharedReads.add(readFirst);
     return () => {
       generation.current++;
       listeners.delete(readFirst);
+      sharedReads.delete(readFirst);
       if (listeners.size === 0) shown.delete(key);
     };
-  }, [key, readFirst]);
+  }, [key, readFirst, shared]);
 
   useEffect(() => {
     if (key === null || !shared) return undefined;
