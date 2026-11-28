@@ -200,6 +200,18 @@ describe("AJ-E3816 Ended", () => {
     fireEvent.click(document.querySelector("[data-reason='first_fire'] [data-testid=watch-ended-forward]")!);
     await waitFor(() => expect(calls().some(([name, args]) => name === "watches_update" && Reflect.get(Object(args), "id") === "w-e2")).toBe(true));
   });
+
+  it("R4: an orphaned watch (its target removed) can be removed, by id", async () => {
+    await show(STATES.ended!);
+    fireEvent.click(await screen.findByTestId("watches-ended-fold"));
+    await waitFor(() => expect(screen.getAllByTestId("watch-ended-row")).toHaveLength(5));
+    const orphan = document.querySelector<HTMLElement>("[data-reason='target_gone']")!;
+    const id = orphan.dataset.watchId!;
+    const remove = within(orphan).getByTestId("watch-ended-remove");
+    expect(remove.getAttribute("aria-label")).toMatch(/^Remove/);
+    fireEvent.click(remove);
+    await waitFor(() => expect(calls()).toContainEqual(["watches_remove", { id }]));
+  });
 });
 
 describe("AJ-E3816 empty and many", () => {
