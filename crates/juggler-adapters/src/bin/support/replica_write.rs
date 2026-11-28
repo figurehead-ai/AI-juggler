@@ -323,7 +323,6 @@ pub fn run(args: &[String]) -> Result<(), String> {
     }
     let mut previous: Option<String> = None;
     let mut turn: u64 = 0;
-    let mut children: Vec<std::process::Child> = Vec::new();
     loop {
         let lines = if opts.idle {
             Vec::new()
@@ -344,15 +343,14 @@ pub fn run(args: &[String]) -> Result<(), String> {
                 writeln!(file, "{line}").map_err(|e| e.to_string())?;
             }
         }
-        // `--work`: a tool call's short child process, every 90 s (waited
-        // for, so none is left a zombie).
-        children.retain_mut(|child| !matches!(child.try_wait(), Ok(Some(_))));
+        // `--work`: a tool call's short child process, every 90 s, waited
+        // for as it ends (as a tool's is), so none is left a zombie.
         if opts.work
             && !opts.idle
             && (turn * opts.every_ms) % 90_000 < opts.every_ms
-            && let Ok(child) = std::process::Command::new("/bin/sleep").arg("1.5").spawn()
+            && let Ok(mut child) = std::process::Command::new("/bin/sleep").arg("1.5").spawn()
         {
-            children.push(child);
+            thread::spawn(move || child.wait());
         }
         thread::sleep(Duration::from_millis(opts.every_ms));
         #[cfg(unix)]
