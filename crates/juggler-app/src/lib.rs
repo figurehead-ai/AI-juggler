@@ -1244,7 +1244,11 @@ pub fn run() {
             // watchdog ends with the app.
             use tauri::Manager;
             match app.try_state::<Arc<state::AppState>>() {
-                Some(state) => features::app::crash::before_exit(&state),
+                Some(state) => {
+                    // 0.5.3 (AJ-E805 R3): the usage reading kept in memory.
+                    usage_pipeline::save_kept(&state);
+                    features::app::crash::before_exit(&state);
+                }
                 None => features::app::crash::end_run(&data_dir),
             }
             if let Some(handover) = &handover {
