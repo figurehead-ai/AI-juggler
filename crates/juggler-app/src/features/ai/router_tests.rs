@@ -634,12 +634,12 @@ fn the_local_engine_serves_its_installed_model_and_automatic_picks_it() {
     let local = roomy_local(program, (dir.path().to_path_buf(), vec![installed]));
     let apple = Apple::with_program(Some(dir.path().join("no-apple-helper")));
     let engines = Registry::with(apple, local);
-    engines.probe();
+    engines.probe(&|_| true);
     let offered = [
         entry(SYSTEM, Engine::AppleBuiltin, Verdict::Beta),
         local_entry.clone(),
     ];
-    let cards = engines.cards(&offered);
+    let cards = engines.cards(&offered, &|_| true);
     let card = cards.iter().find(|c| c.model == LOCAL).unwrap();
     assert_eq!(card.ready, Readiness::Ready);
     assert!(card.uses_download && !card.running);
@@ -670,5 +670,145 @@ fn the_local_engine_serves_its_installed_model_and_automatic_picks_it() {
         AiJobState::BetaOff,
         "the review is a Beta waiting for its switch (AJ-E3820 R4)"
     );
+    engines.release();
+}
+
+/// AJ-E3810 R2, ADR-0035 §11.4: `local_models_on` is the local engine's
+/// own stop, an `OffOnly` flag on by default. Turned off by the signed
+/// file, the engine gives no card, its helper isn't started by a probe,
+/// no downloaded model is recommended, and Bot falls back to Apple's
+/// model; the installed file stays. The same engines with the stop on
+/// start the helper and run Bot on the downloaded model (the control).
+/// macOS only, as every test that starts the local helper.
+#[cfg(target_os = "macos")]
+#[test]
+fn the_local_models_stop_hides_every_downloaded_model_and_bot_falls_back() {
+    use serde_json::json;
+
+    use super::dto::{AiJob, AiJobState, AiJobWhy};
+    use super::engines::apple::Apple;
+    use super::engines::local::{MODELS_ON, STOP};
+    use super::engines::{Registry, STOPS, stopped_formats};
+    use super::models::recommend::{AppleAi, HostChip, MacFacts};
+    use super::service::answer_for;
+    use crate::features::flags::{self, Flag};
+    use crate::features::remote_config::Snapshot;
+    use crate::features::remote_config::snapshot_fixtures::{facts, file};
+
+    assert_eq!(MODELS_ON.name, "local_models_on");
+    assert!(MODELS_ON.default, "on unless the file stops it");
+    assert_eq!(
+        MODELS_ON.remote,
+        juggler_remote_config::RemoteMode::OffOnly,
+        "the file may stop it, never start it"
+    );
+    assert_eq!(STOPS, [STOP], "the local engine's stop is the one listed");
+
+    let mut registry = juggler_remote_config::Registry::new();
+    registry
+        .register(flags::section(&[&MODELS_ON]).unwrap())
+        .unwrap();
+    let with = |values: serde_json::Value| {
+        let file = file(json!({ "flags": { "schema": 1, "values": values } }));
+        Snapshot::build(&registry, Some(&file), &facts(1))
+    };
+    let stopped = with(json!({ "local_models_on": false }));
+    assert!(!flags::on_in(&stopped.effective, &MODELS_ON));
+    assert!(
+        flags::on_in(
+            &with(json!({ "local_models_on": true })).effective,
+            &MODELS_ON
+        ),
+        "on stays on"
+    );
+
+    let dir = tempfile::tempdir().unwrap();
+    let marker = dir.path().join("local-helper-started");
+    let program = dir.path().join("juggler-local-ai");
+    crate::test_support::script(
+        &program,
+        &format!(
+            "#!/bin/sh\ntouch '{}'\necho '{{\"kind\":\"hello\",\"protocol\":3,\"gpu\":true,\"sandboxed\":false}}'\ncat > /dev/null\n",
+            marker.display()
+        ),
+    );
+    let apple_helper = crate::test_support::script(
+        &dir.path().join("apple-helper"),
+        "#!/bin/sh\necho '{\"hello\":true,\"protocol\":2,\"available\":\"available\",\"context_size\":8192}'\ncat > /dev/null\n",
+    );
+    let local_entry = entry(LOCAL, Engine::GgufLocal, Verdict::Beta);
+    let installed = Installed {
+        entry: local_entry.clone(),
+        sha256: "a".repeat(64),
+        size_bytes: 1,
+        installed_at_ms: 0,
+    };
+    let engines = Registry::with(
+        Apple::with_program(Some(apple_helper)),
+        roomy_local(program, (dir.path().to_path_buf(), vec![installed])),
+    );
+    let offered = [
+        entry(SYSTEM, Engine::AppleBuiltin, Verdict::Beta),
+        local_entry.clone(),
+    ];
+    // Apple's model is ready, but Apple Intelligence reads as unavailable
+    // to the recommendation, so with the stop on Automatic names the
+    // downloaded model.
+    let mac = MacFacts {
+        chip: HostChip::Apple(Chip::M2),
+        memory_gb: 32,
+        free_disk_bytes: u64::MAX / 2,
+        apple_ai: AppleAi::Unavailable,
+    };
+    let beta = |job: Job| job == Job::Bot;
+    let bot = |snapshot: &Snapshot| {
+        let jobs = answer_for(
+            &engines,
+            &offered,
+            std::slice::from_ref(&local_entry),
+            Some(&mac),
+            snapshot,
+            &beta,
+            &BTreeMap::new(),
+        );
+        jobs.into_iter()
+            .find(|info| info.job == AiJob::Bot)
+            .unwrap()
+    };
+    let stop_off = |flag: &Flag| flags::on_in(&stopped.effective, flag);
+
+    // Stopped: nothing of the local engine runs or is offered.
+    engines.probe(&stop_off);
+    assert!(!marker.exists(), "a stopped engine's helper isn't started");
+    assert_eq!(engines.stopped(&stop_off), [Engine::GgufLocal]);
+    assert_eq!(stopped_formats(&stop_off), [Engine::GgufLocal]);
+    assert!(
+        engines
+            .cards(&offered, &stop_off)
+            .iter()
+            .all(|card| card.model != LOCAL),
+        "no card for a downloaded model"
+    );
+    let fallback = bot(&stopped);
+    assert_eq!(fallback.state, AiJobState::Ready);
+    assert_eq!(
+        fallback.model_id.as_deref(),
+        Some(SYSTEM),
+        "Bot falls back to Apple's model"
+    );
+    assert_eq!(fallback.why, Some(AiJobWhy::Only));
+    assert!(dir.path().exists(), "the installed file's folder stays");
+
+    // The control: the same engines with the stop on.
+    let compiled = Snapshot::default();
+    engines.probe(&|flag: &Flag| flags::on_in(&compiled.effective, flag));
+    assert!(
+        marker.exists(),
+        "with the stop on the probe starts the helper"
+    );
+    assert!(stopped_formats(&|_| true).is_empty());
+    let local = bot(&compiled);
+    assert_eq!(local.model_id.as_deref(), Some(LOCAL));
+    assert_eq!(local.why, Some(AiJobWhy::Recommended));
     engines.release();
 }

@@ -49,9 +49,16 @@ fn listing() -> Listing {
     super::listing(&crate::features::remote_config::current().lists)
 }
 
+/// What the app offers now: the list without the models of an engine
+/// whose own stop is off (`local_models_on`, ADR-0035 §11.4).
+fn offered_now(listing: &Listing) -> Vec<ModelEntry> {
+    let stopped = crate::features::ai::engines::stopped_formats(&crate::features::flags::is_on);
+    crate::features::ai::engines::runnable(&super::offered(listing), &stopped)
+}
+
 /// The downloadable model `id` the app offers now.
 fn offered(listing: &Listing, id: &str) -> Option<ModelEntry> {
-    super::offered(listing)
+    offered_now(listing)
         .into_iter()
         .find(|entry| entry.id == id && entry.engine == Engine::GgufLocal)
 }
@@ -193,7 +200,7 @@ pub async fn ai_engines_check(
 /// (else only when their last look is stale).
 fn catalog_now(state: &Arc<AppState>, fresh: bool) -> ModelsCatalog {
     let listing = listing();
-    let offered = super::offered(&listing);
+    let offered = offered_now(&listing);
     let installed = super::installed_entries(&store::shared(&state.data_dir).installed(), &listing);
     // Free disk read now, not at the engines' last look: Check again
     // after freeing space shows it at once.
@@ -208,10 +215,14 @@ fn catalog_now(state: &Arc<AppState>, fresh: bool) -> ModelsCatalog {
         }
         mac
     });
-    let usable = crate::features::ai::service::usable(&offered, &installed);
+    // A stopped engine's installed models stay listed (they keep their
+    // files), but none is recommended (ADR-0035 §11.4).
+    let stopped = crate::features::ai::engines::stopped_formats(&crate::features::flags::is_on);
+    let runnable = crate::features::ai::engines::runnable(&installed, &stopped);
+    let usable = crate::features::ai::service::usable(&offered, &runnable);
     let recommendation = mac
         .as_ref()
-        .map(|mac| crate::features::ai::service::recommendation(mac, &usable, &installed));
+        .map(|mac| crate::features::ai::service::recommendation(mac, &usable, &runnable));
     catalog(
         mac.as_ref(),
         // The memory as the system names it ("18 GB"), from the OS

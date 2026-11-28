@@ -8,6 +8,11 @@
 //! isn't read), every engine's card, and the recommendation for this Mac
 //! as the Automatic default (AJ-E3811).
 //!
+//! **An engine's own stop** (`local_models_on`, ADR-0035 §11.4): a
+//! stopped engine gives no card and isn't probed, its models are left out
+//! of what is offered, recommended and picked, and a helper it still runs
+//! is let go at the next answer.
+//!
 //! **Lazy, and no timer.** Nothing exists until the first query: then the
 //! engines are made and probed (the Apple helper says hello and exits; no
 //! model is loaded). A later query probes again only when the last probe
@@ -23,13 +28,13 @@ use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use super::dto::{AiJob, AiJobInfo, AiJobWhy};
-use super::engines::Registry;
+use super::engines::{Registry, runnable};
 use super::jobs::{self, JobSpec};
 use super::models::recommend::{MacFacts, Recommendation, recommend};
 use super::models::{self, Job, ModelEntry};
 use super::router::{self, Inputs, Switches};
 use crate::error::{AppError, AppResult};
-use crate::features::flags;
+use crate::features::flags::{self, Flag};
 use crate::features::remote_config::Snapshot;
 use crate::state::AppState;
 
@@ -88,7 +93,9 @@ impl Service {
         data_dir: &Path,
         probe: Probe,
     ) -> (Vec<AiJobInfo>, bool) {
-        let mac = self.mac_facts(data_dir, probe);
+        let on = |flag: &Flag| flags::on_in(&snapshot.effective, flag);
+        let mac = self.mac_facts(data_dir, probe, &on);
+        self.engines.release_stopped(&on);
         let listing = models::listing(&snapshot.lists);
         let offered = models::offered(&listing);
         let installed = models::installed_entries(&models::store::shared_installed(), &listing);
@@ -114,18 +121,24 @@ impl Service {
     pub fn ensure_probed(&self, data_dir: &Path) {
         let never = self.probed.lock().is_ok_and(|probed| probed.is_none());
         if never {
-            let _ = self.mac_facts(data_dir, Probe::IfStale);
+            let _ = self.mac_facts(data_dir, Probe::IfStale, &flags::is_on);
         }
     }
 
-    /// This Mac's facts, probing first when `probe` says so.
-    fn mac_facts(&self, data_dir: &Path, probe: Probe) -> Option<MacFacts> {
+    /// This Mac's facts, probing first when `probe` says so (`on` reads
+    /// the engines' own stops).
+    fn mac_facts(
+        &self,
+        data_dir: &Path,
+        probe: Probe,
+        on: &dyn Fn(&Flag) -> bool,
+    ) -> Option<MacFacts> {
         let mut probed = self.probed.lock().ok()?;
         let stale = probed
             .as_ref()
             .is_none_or(|(at, _)| at.elapsed() >= FRESH_FOR);
         if probe == Probe::Now || (probe == Probe::IfStale && stale) {
-            self.engines.probe();
+            self.engines.probe(on);
             *probed = Some((Instant::now(), self.engines.mac_facts(data_dir)));
         }
         probed.as_ref().map(|(_, mac)| *mac)
@@ -175,9 +188,13 @@ pub fn answer_for(
     beta: &dyn Fn(Job) -> bool,
     picks: &BTreeMap<Job, String>,
 ) -> Vec<AiJobInfo> {
-    let usable = usable(offered, installed);
+    let on = |flag: &Flag| flags::on_in(&snapshot.effective, flag);
+    let stopped = engines.stopped(&on);
+    let installed = runnable(installed, &stopped);
+    let installed = installed.as_slice();
+    let usable = usable(&runnable(offered, &stopped), installed);
     let offered = usable.as_slice();
-    let cards = engines.cards(offered);
+    let cards = engines.cards(offered, &on);
     let automatic = mac.and_then(|mac| match recommendation(mac, offered, installed) {
         Recommendation::Model { id, .. } => Some(id),
         Recommendation::Nothing(_) => None,
@@ -314,14 +331,14 @@ fn with_covers(state: &AppState, jobs: &mut [AiJobInfo]) {
 /// engines first when the last probe is stale (the Models screen).
 #[must_use]
 pub fn mac_now(state: &AppState) -> Option<MacFacts> {
-    service().mac_facts(&state.data_dir, Probe::IfStale)
+    service().mac_facts(&state.data_dir, Probe::IfStale, &flags::is_on)
 }
 
 /// This Mac's facts after asking the engines again now (Check again,
 /// AJ-E3823).
 #[must_use]
 pub fn mac_checked(state: &AppState) -> Option<MacFacts> {
-    service().mac_facts(&state.data_dir, Probe::Now)
+    service().mac_facts(&state.data_dir, Probe::Now, &flags::is_on)
 }
 
 /// The query: every routed job's answer, probing the engines when the
@@ -374,8 +391,12 @@ pub fn set_pick(
         let snapshot = crate::features::remote_config::current();
         let listing = models::listing(&snapshot.lists);
         let installed = models::installed_entries(&models::store::shared_installed(), &listing);
+        let stopped = service().engines.stopped(&flags::is_on);
         if !may_pick(
-            &usable(&models::offered(&listing), &installed),
+            &usable(
+                &runnable(&models::offered(&listing), &stopped),
+                &runnable(&installed, &stopped),
+            ),
             job.job(),
             id,
         ) {
@@ -471,12 +492,17 @@ pub fn route_on(
     let switches = beta_switches(state).map_err(|_| not_here)?;
     let picks = picks(state).map_err(|_| not_here)?;
     let snapshot = crate::features::remote_config::current();
-    let mac = service.mac_facts(&state.data_dir, Probe::Never);
+    let on = |flag: &Flag| flags::on_in(&snapshot.effective, flag);
+    let mac = service.mac_facts(&state.data_dir, Probe::Never, &on);
     let listing = models::listing(&snapshot.lists);
-    let offered = models::offered(&listing);
-    let installed = models::installed_entries(&models::store::shared_installed(), &listing);
+    let stopped = service.engines.stopped(&on);
+    let offered = runnable(&models::offered(&listing), &stopped);
+    let installed = runnable(
+        &models::installed_entries(&models::store::shared_installed(), &listing),
+        &stopped,
+    );
     let usable = usable(&offered, &installed);
-    let cards = service.engines.cards(&usable);
+    let cards = service.engines.cards(&usable, &on);
     let automatic = mac
         .as_ref()
         .and_then(|mac| match recommendation(mac, &usable, &installed) {

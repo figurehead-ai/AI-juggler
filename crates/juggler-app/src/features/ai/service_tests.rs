@@ -259,7 +259,7 @@ fn nothing_is_started_before_a_query_asks() {
 fn the_recommendation_is_the_automatic_default() {
     let dir = tempfile::tempdir().unwrap();
     let engines = apple_only(dir.path());
-    engines.probe();
+    engines.probe(&|_| true);
     let mac = |apple_ai| MacFacts {
         chip: HostChip::Apple(Chip::M4),
         memory_gb: 16,
@@ -297,7 +297,7 @@ fn the_recommendation_is_the_automatic_default() {
 fn a_pick_wins_and_only_a_model_that_passed_may_be_picked() {
     let dir = tempfile::tempdir().unwrap();
     let engines = apple_only(dir.path());
-    engines.probe();
+    engines.probe(&|_| true);
     let off = MacFacts {
         chip: HostChip::Apple(Chip::M4),
         memory_gb: 16,

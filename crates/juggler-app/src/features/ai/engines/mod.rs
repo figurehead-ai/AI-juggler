@@ -9,6 +9,12 @@
 //! | [`local::Local`], downloaded GGUF files | real, behind the llama.cpp helper (D-131) |
 //! | [`server::Server`], the user's own server | a stub, last to build |
 //!
+//! **An engine's own stop** ([`AiEngine::stop_switch`], ADR-0035 §11.4):
+//! while its flag is off it gives no card, isn't probed, and lets go of
+//! what it holds; [`Registry::stopped`] names its format so nothing of it
+//! is offered for download. Only the local engine has one
+//! ([`local::MODELS_ON`], `local_models_on`); [`STOPS`] lists them.
+//!
 //! Windows and Linux compile all three: the OS seam
 //! ([`juggler_platform::ai`]) says there is no system model there, so the
 //! Apple helper is never started; the local engine has no helper there
@@ -23,9 +29,14 @@ use std::path::Path;
 
 use juggler_platform::ai::Chip as HostCpu;
 
-use super::engine::{AiEngine, Card, Draft, EngineError, Request, Started, Stop};
+use super::engine::{AiEngine, Card, Draft, EngineError, Request, Started, Stop, StopSwitch};
 use super::models::recommend::{HostChip, MacFacts};
-use super::models::{Chip, ModelEntry};
+use super::models::{Chip, Engine as ModelFormat, ModelEntry};
+use crate::features::flags::Flag;
+
+/// Every engine's own stop (ADR-0035 §11.4), each declared in its
+/// engine's module: the one list the app's flags and the offer read.
+pub const STOPS: &[StopSwitch] = &[local::STOP];
 
 /// Every engine, in the router's order.
 #[derive(Debug)]
@@ -64,21 +75,50 @@ impl Registry {
         [&self.apple, &self.local, &self.server]
     }
 
-    /// Every engine's cards for `models`, in order: pure, no I/O.
+    /// Every engine's cards for `models`, in order: pure, no I/O. An
+    /// engine whose stop is off (`on` reads a flag) gives none.
     #[must_use]
-    pub fn cards(&self, models: &[ModelEntry]) -> Vec<Card> {
+    pub fn cards(&self, models: &[ModelEntry], on: &dyn Fn(&Flag) -> bool) -> Vec<Card> {
         self.engines()
             .iter()
             .enumerate()
+            .filter(|(_, it)| !stopped_by(**it, on))
             .flat_map(|(engine, it)| it.cards(engine, models))
             .collect()
     }
 
-    /// Asks every engine again (may start a short-lived helper).
-    pub fn probe(&self) {
+    /// Asks every engine again (may start a short-lived helper); an
+    /// engine whose stop is off isn't asked, and lets go of what it holds.
+    pub fn probe(&self, on: &dyn Fn(&Flag) -> bool) {
         for engine in self.engines() {
-            engine.probe();
+            if stopped_by(engine, on) {
+                engine.release();
+            } else {
+                engine.probe();
+            }
         }
+    }
+
+    /// Lets every stopped engine go of what it holds (a stop that
+    /// arrives while a helper runs ends it at the next answer).
+    pub fn release_stopped(&self, on: &dyn Fn(&Flag) -> bool) {
+        for engine in self.engines() {
+            if stopped_by(engine, on) {
+                engine.release();
+            }
+        }
+    }
+
+    /// The formats whose engine is stopped now: no model of one is
+    /// offered, recommended or picked (ADR-0035 §11.4).
+    #[must_use]
+    pub fn stopped(&self, on: &dyn Fn(&Flag) -> bool) -> Vec<ModelFormat> {
+        self.engines()
+            .iter()
+            .filter_map(|engine| engine.stop_switch())
+            .filter(|stop| !on(stop.flag))
+            .map(|stop| stop.format)
+            .collect()
     }
 
     /// One generation on `card`'s engine.
@@ -142,6 +182,32 @@ impl Registry {
             apple_ai: self.apple.seen().apple_ai(),
         }
     }
+}
+
+/// Whether `engine`'s own stop is off.
+fn stopped_by(engine: &dyn AiEngine, on: &dyn Fn(&Flag) -> bool) -> bool {
+    engine.stop_switch().is_some_and(|stop| !on(stop.flag))
+}
+
+/// The formats [`STOPS`] stops now, with no engine made (the Models
+/// screen's offer and Download).
+#[must_use]
+pub fn stopped_formats(on: &dyn Fn(&Flag) -> bool) -> Vec<ModelFormat> {
+    STOPS
+        .iter()
+        .filter(|stop| !on(stop.flag))
+        .map(|stop| stop.format)
+        .collect()
+}
+
+/// `models` without those of a `stopped` format (ADR-0035 §11.4).
+#[must_use]
+pub fn runnable(models: &[ModelEntry], stopped: &[ModelFormat]) -> Vec<ModelEntry> {
+    models
+        .iter()
+        .filter(|model| !stopped.contains(&model.engine))
+        .cloned()
+        .collect()
 }
 
 /// The app's own helpers on disk, where they may run (AJ-E1555: the
