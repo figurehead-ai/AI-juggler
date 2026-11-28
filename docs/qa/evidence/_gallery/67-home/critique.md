@@ -1,4 +1,4 @@
-<!-- captures: 5a5b73151f91 -->
+<!-- captures: 913025386261 -->
 # 67-home: Home in its states (welcome, no sessions, all clear, sessions that need you) with the legend, the account menu and the rail's View menu
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design passes.
@@ -110,5 +110,27 @@ All twelve changed frames re-captured from a clean export of 0fd6b8528 (`home-ga
 | 13 | States | 4 | Wide, narrow and the phone width each keep one row (fits-its-room.spec). |
 | 14 | Consistency | 4 | The overflow uses the toolbar's own ⋯ menu, its lines with icons (F60). |
 | 19 | Rich-mode colour | 4 | Not a create or settings surface; calm Home, the accent kept for actions. |
+
+The other lines are as the sections above scored them (lowest 4).
+
+## 0.5.3 H12: counts say sessions, the button says Go to (Opus, 2026-11-28)
+
+Re-captured at 1280, both themes, with `home-gallery.spec.ts`. Opened all eight: needs-you, all-clear, no-sessions and no-accounts, light and dark.
+
+**What changed.**
+- Your apps' rows read "Work Max · 4 sessions · 2 working", "Personal · 2 sessions", "Fake Desk · 1 session working", "Personal · No sessions". They used to read "2 open". The needs mark stays on its own at the row's top right ("2 need you").
+- The button is "Go to" on a running App and "Start" on one that isn't. There is no "Open" beside a count any more.
+- The heading's count reads "6 sessions", not "6 open".
+- The rail's empty state reads "No sessions yet".
+- The count wraps as one unit: "Work Max ·" on the first line, "4 sessions · 2 working" on the second. Before this fix, "working" sat alone on a line.
+
+**Weak.** At 1280 a row with a needs mark takes two lines for the profile and the count. It's readable, but taller than the one-line "2 open" was.
+
+| # | Line | Score | Note |
+|---|---|---|---|
+| 3 | Words | 5 | Each count says what it counts, in the rail's words; one rule on every row (H12). |
+| 9 | Actions | 5 | Go to and Start say what happens; nothing named Open beside a number. |
+| 13 | States | 4 | Running with sessions, running with none, not running, all worded; the two-line row is the one cost. |
+| 19 | Rich-mode colour | 4 | Unchanged: calm Home, the accent kept for actions. |
 
 The other lines are as the sections above scored them (lowest 4).
