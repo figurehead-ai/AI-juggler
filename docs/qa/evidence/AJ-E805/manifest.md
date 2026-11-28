@@ -103,3 +103,21 @@ Measured on a release build, not the test harnesses: CI's release candidate of m
 | R3 idle CPU, release app | < 2 % with 10 live Instances | **5.7 %** of one core mean (3.9–8.5 %) idle on the fixture with **no** live Instance: over budget before any Instance is live. The backend alone measured 0.39 % (above), so the cost is in the app process's other work (the UI's refreshes over IPC, the window). The installed beta seen the same day used about 20 % of a core with real data. Not attributed yet: the release binary has no symbols | FAIL | 2026-11-13 | claude-opus |
 
 The idle CPU is a 0.4.x performance bug (D-104: it comes before 0.5 work), reported to the coordinating session on 2026-11-13. With 10 live provider Instances the maintainer's step 8 still applies once it's fixed.
+
+## 0.5.3: R3, R3a, R3b (2026-11-28)
+
+The record: [`idle-0.5.3.md`](idle-0.5.3.md) (method, every reading with
+its load, the causes by thread and by the page's own counts). The Mac
+was never quiet that day (load 4 to 111 from other projects' work); every
+reading carries its load.
+
+| Claim | Threshold | Observed | Verdict | Date | Reviewer |
+|---|---|---|---|---|---|
+| R3 idle CPU, shown, 10 sessions, before (c074d659e) | under 2 % on 60 s medians of 5 and 180 s | default stand-ins: 60 s median **3.06 %** (2.63 to 3.60, load 4 to 13), 180 s **4.06 %**; `--work` stand-ins: median **5.88 %**, load 23 to 111 | FAIL | 2026-11-28 | claude-opus |
+| R3 idle CPU, hidden, 10 sessions, before (c074d659e) | under 2 % | `--work` stand-ins: 60 s median **3.45 %** (load 22 to 55), 180 s **3.38 %** (load 19) | FAIL | 2026-11-28 | claude-opus |
+| R3 idle CPU after the fixes (c79f8b477, ad3cc4e1c) | under 2 %, shown and hidden, the same window | not measured cleanly: 4.98 % (load 43) and 12.06 % (load 73) on c79f8b477, 13.65 and 13.10 % (load 69, 86) on ad3cc4e1c; stopped at load 70 to 86 before any 180 s or hidden reading. Two causes left open: the usage store (about 1.1 %) and a regression after c79f8b477 in the command reads (5 to 12 %, the feed's AJ-E3705/D-157 commits); see the record | FAIL | 2026-11-28 | claude-opus |
+| R3 cause: the usage pipeline wrote its whole state each second | the thread no longer does it | 68ea3d2f4: kept in memory, stored at most every 30 s, on a whole re-read, a forgotten account and on quit; the thread 0.40 to 0.54 % to under 0.01 % on the default stand-ins; `usage_pipeline::kept_tests` (3), the usage integration tests (7 files) pass | PASS | 2026-11-28 | claude-opus |
+| R3 cause: Home drew every post and runway row on each draw | a post or row draws only when what it shows changed | cc2dc34c2: about 12,000 to 2,800 draws a minute (probe build); `home-feed-draws.test.tsx`, `home-runway-draws.test.tsx` (fail without the memo: 18 and 12 draws) | PASS | 2026-11-28 | claude-opus |
+| R3 cause: reads answering nothing new | no read while nothing can have changed | dc9a69d08 (`fleet_remote` only while a Mac is paired: 42 a minute shown to 0), c79f8b477 (a shared list read once per change: 4 reads to 2), 6e30e1088 (an index change reads the projects alone: 5 reads to 1); `paired-macs.test.tsx`, `paged.test.tsx`, `use-app-data-reads.test.ts`, each failing without its fix | PASS | 2026-11-28 | claude-opus |
+| R3a the stand-ins' event and process load against a real session | within the run-to-run spread | Claude Code 2.1.330 on the Lab CLI App (`claude -p`, a 101 s coding task) against the stand-ins: file events 14.5 against 15.0 a minute (match); lines 112 against 30, bytes 330 against 16 KB a minute (no match), so `--work` (2899d62fd, 8e5d39192): 100 lines, 314 KB, 15.0 events, rows 1.0, 0.5 to 0.67 child processes a minute against 0.66 (match). Not matched: subagents (none in either), Codex (no lab Codex sign-in), an interactive session, hooks | UNPROVEN | 2026-11-28 | claude-opus |
+| R3b the real Mac, read-only by pid | under 2 % | the Nightly wasn't running (not started: not this reading's to do); the installed AI Juggler 0.4.9 with the maintainer's apps: 60 s **6.31 to 6.58 %**, 180 s **6.40 %**, 120 s **7.98 %** (load 5 to 18), its `subagents` thread **4.73 %** (every live session's subagent folder listed and every subagent built again every 2 s; HEAD does the same) | FAIL | 2026-11-28 | claude-opus |
