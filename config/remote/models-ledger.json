@@ -25,7 +25,7 @@
       "jobs": {
         "feed": {
           "verdict": "beta",
-          "note": "Beta: preferred in 69 % of blind checks, but about 1 line in 5 got something wrong.",
+          "note": "Preferred in 69 % of blind checks; about 1 line in 5 got something wrong.",
           "evidence": "docs/qa/evidence/AJ-E3831/manifest.md",
           "confirmed_by": "opus",
           "date": "2026-11-27",
@@ -33,7 +33,7 @@
         },
         "review": {
           "verdict": "beta",
-          "note": "Preferred over the plain review in 81 % of blind checks.",
+          "note": "Preferred over the plain review in 81 % of blind checks; about 1 in 7 had a wrong detail.",
           "evidence": "docs/qa/evidence/AJ-E3709/v5-final.md",
           "confirmed_by": "opus",
           "date": "2026-11-18",
@@ -57,7 +57,7 @@
         },
         "digest": {
           "verdict": "beta",
-          "note": "Preferred over the plain roundup in 64 % of blind checks.",
+          "note": "Preferred over the plain roundup in 64 % of blind checks; none of the 17 tested had a wrong detail.",
           "evidence": "docs/qa/evidence/AJ-E3709/v6-results/review-opus.md",
           "confirmed_by": "opus",
           "date": "2026-11-26",
@@ -65,7 +65,7 @@
         },
         "watches": {
           "verdict": "not_yet",
-          "note": "Fills in what it understands from your words; you check the form and save.",
+          "note": "Fills in only what it understands, and you save. In testing it filled no field wrong.",
           "evidence": "docs/qa/evidence/AJ-E3830/manifest.md",
           "confirmed_by": "opus",
           "date": "2026-11-27",
@@ -94,16 +94,16 @@
       "manifest": "docs/qa/evidence/AJ-E3709/models-manifest.md",
       "jobs": {
         "feed": {
-          "verdict": "not_yet",
-          "note": "Not yet: in testing the line got the outcome wrong too often, so the plain line stays.",
+          "verdict": "beta",
+          "note": "Preferred in 65 % of blind checks; about 3 lines in 10 got something wrong.",
           "evidence": "docs/qa/evidence/AJ-E3831/manifest.md",
           "confirmed_by": "opus",
-          "date": "2026-11-27",
+          "date": "2026-11-28",
           "commit": "e249b088e"
         },
         "review": {
           "verdict": "beta",
-          "note": "Preferred over the plain review in 89 % of blind checks.",
+          "note": "Preferred over the plain review in 89 % of blind checks; about 1 in 12 had a wrong detail.",
           "evidence": "docs/qa/evidence/AJ-E3709/v5-final.md",
           "confirmed_by": "opus",
           "date": "2026-11-18",
@@ -127,7 +127,7 @@
         },
         "digest": {
           "verdict": "not_yet",
-          "note": "The plain roundup reads better for now.",
+          "note": "Not tested in its current form on this model yet, so the plain roundup shows.",
           "evidence": "docs/qa/evidence/AJ-E3709/v5-final.md",
           "confirmed_by": "opus",
           "date": "2026-11-18",
@@ -135,7 +135,7 @@
         },
         "watches": {
           "verdict": "not_yet",
-          "note": "Fills in what it understands from your words; you check the form and save.",
+          "note": "Fills in only what it understands, and you save. In testing it filled no field wrong.",
           "evidence": "docs/qa/evidence/AJ-E3830/manifest.md",
           "confirmed_by": "opus",
           "date": "2026-11-27",
@@ -164,7 +164,7 @@
       "jobs": {
         "feed": {
           "verdict": "not_yet",
-          "note": "The plain line reads better for now.",
+          "note": "Not tested in its current form on this model yet, so the plain line shows.",
           "evidence": "docs/qa/evidence/AJ-E3709/v5-final.md",
           "confirmed_by": "opus",
           "date": "2026-11-18",
@@ -172,7 +172,7 @@
         },
         "review": {
           "verdict": "beta",
-          "note": "Preferred over the plain review in 71 % of blind checks.",
+          "note": "Preferred over the plain review in 71 % of blind checks; about 1 in 8 had a wrong detail.",
           "evidence": "docs/qa/evidence/AJ-E3709/v5-final.md",
           "confirmed_by": "opus",
           "date": "2026-11-18",
@@ -196,7 +196,7 @@
         },
         "digest": {
           "verdict": "not_yet",
-          "note": "The plain roundup reads better for now.",
+          "note": "Not tested in its current form on this model yet, so the plain roundup shows.",
           "evidence": "docs/qa/evidence/AJ-E3709/v5-final.md",
           "confirmed_by": "opus",
           "date": "2026-11-18",
@@ -232,16 +232,16 @@
       "manifest": "docs/qa/evidence/AJ-E3709/models-manifest.md",
       "jobs": {
         "feed": {
-          "verdict": "not_yet",
-          "note": "Not yet: in testing the line got the outcome wrong too often, so the plain line stays.",
+          "verdict": "beta",
+          "note": "Preferred in 59 % of blind checks; about 1 line in 3 got something wrong.",
           "evidence": "docs/qa/evidence/AJ-E3831/manifest.md",
           "confirmed_by": "opus",
-          "date": "2026-11-27",
+          "date": "2026-11-28",
           "commit": "e249b088e"
         },
         "review": {
           "verdict": "beta",
-          "note": "Preferred over the plain review in 77 % of blind checks.",
+          "note": "Preferred over the plain review in 77 % of blind checks; about 1 in 8 had a wrong detail.",
           "evidence": "docs/qa/evidence/AJ-E3709/v5-final.md",
           "confirmed_by": "opus",
           "date": "2026-11-18",
@@ -265,7 +265,7 @@
         },
         "digest": {
           "verdict": "not_yet",
-          "note": "The plain roundup reads better for now.",
+          "note": "Not tested in its current form on this model yet, so the plain roundup shows.",
           "evidence": "docs/qa/evidence/AJ-E3709/v5-final.md",
           "confirmed_by": "opus",
           "date": "2026-11-18",
@@ -273,7 +273,7 @@
         },
         "watches": {
           "verdict": "not_yet",
-          "note": "Fills in what it understands from your words; you check the form and save.",
+          "note": "Fills in only what it understands, and you save. In testing it filled no field wrong.",
           "evidence": "docs/qa/evidence/AJ-E3830/manifest.md",
           "confirmed_by": "opus",
           "date": "2026-11-27",
@@ -296,7 +296,7 @@
       "jobs": {
         "feed": {
           "verdict": "not_yet",
-          "note": "The plain line reads better for now.",
+          "note": "Not tested in its current form on this model yet, so the plain line shows.",
           "evidence": "docs/qa/evidence/AJ-E3709/v5-final.md",
           "confirmed_by": "opus",
           "date": "2026-11-18",
@@ -304,7 +304,7 @@
         },
         "review": {
           "verdict": "beta",
-          "note": "Preferred over the plain review in 79 % of blind checks.",
+          "note": "Preferred over the plain review in 79 % of blind checks; about 1 in 5 had a wrong detail.",
           "evidence": "docs/qa/evidence/AJ-E3709/v5-final.md",
           "confirmed_by": "opus",
           "date": "2026-11-18",
@@ -328,7 +328,7 @@
         },
         "digest": {
           "verdict": "not_yet",
-          "note": "The plain roundup reads better for now.",
+          "note": "Not tested in its current form on this model yet, so the plain roundup shows.",
           "evidence": "docs/qa/evidence/AJ-E3709/v5-final.md",
           "confirmed_by": "opus",
           "date": "2026-11-18",
@@ -365,7 +365,7 @@
       "jobs": {
         "feed": {
           "verdict": "not_yet",
-          "note": "The plain line reads better for now.",
+          "note": "Not tested in its current form on this model yet, so the plain line shows.",
           "evidence": "docs/qa/evidence/AJ-E3709/v5-final.md",
           "confirmed_by": "opus",
           "date": "2026-11-18",
@@ -373,7 +373,7 @@
         },
         "review": {
           "verdict": "beta",
-          "note": "Preferred over the plain review in 74 % of blind checks.",
+          "note": "Preferred over the plain review in 74 % of blind checks; about 1 in 12 had a wrong detail.",
           "evidence": "docs/qa/evidence/AJ-E3709/v5-final.md",
           "confirmed_by": "opus",
           "date": "2026-11-18",
@@ -397,7 +397,7 @@
         },
         "digest": {
           "verdict": "not_yet",
-          "note": "The plain roundup reads better for now.",
+          "note": "Not tested in its current form on this model yet, so the plain roundup shows.",
           "evidence": "docs/qa/evidence/AJ-E3709/v5-final.md",
           "confirmed_by": "opus",
           "date": "2026-11-18",

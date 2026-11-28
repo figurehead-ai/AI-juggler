@@ -1,7 +1,7 @@
 //! AJ-E3802's matrix: engines (none, the system model, the local engine
 //! with its helper missing, a ready local engine, both, the system model
 //! removed mid-session) ×
-//! every routed job × verdicts × Beta switches × the job's flag. The whole
+//! every routed job × verdicts × the user's switch × the job's flag. The whole
 //! table is `fixtures/router-matrix.txt` (regenerate with
 //! `AIJ_WRITE_MATRIX=1`); the properties every row must hold are checked
 //! one by one beside it.
@@ -187,17 +187,17 @@ fn each_case(mut each: impl FnMut((Verdict, &str), &str, &Inputs<'_>)) {
 }
 
 fn table() -> String {
-    let mut out = String::from("engines | job | verdict | beta | flag -> route\n");
+    let mut out = String::from("engines | job | verdict | switch | flag -> route\n");
     each_case(|(_, verdict_name), set, inputs| {
         for spec in jobs::JOBS {
-            for beta in [false, true] {
+            for user in [false, true] {
                 for on in [true, false] {
-                    let got = route(spec, Switches { on, beta }, inputs);
+                    let got = route(spec, Switches { on, user }, inputs);
                     let _ = writeln!(
                         out,
                         "{set} | {} | {verdict_name} | {} | {} -> {}",
                         spec.job.name(),
-                        if beta { "on" } else { "off" },
+                        if user { "on" } else { "off" },
                         if on { "on" } else { "off" },
                         words(got, inputs.cards),
                     );
@@ -233,14 +233,22 @@ fn every_row_keeps_the_rules() {
             .iter()
             .any(|c| !matches!(c.ready, Readiness::NotHere(_)));
         for spec in jobs::JOBS {
-            for beta in [false, true] {
-                let off = route(spec, Switches { on: false, beta }, inputs);
+            for user in [false, true] {
+                let off = route(spec, Switches { on: false, user }, inputs);
                 assert_eq!(off, Route::Off, "a job whose flag is off doesn't exist");
-                let got = route(spec, Switches { on: true, beta }, inputs);
-                let what = format!("{set} {:?} {verdict:?} beta {beta}", spec.job);
+                let got = route(spec, Switches { on: true, user }, inputs);
+                let what = format!("{set} {:?} {verdict:?} switch {user}", spec.job);
+                // D-157: a job on by default runs on any passing verdict
+                // while its switch is on; an opt-in job (Bot) on `ships`,
+                // or on `beta` with its Beta on (D-130).
+                let allowed = if spec.opt_in {
+                    verdict == Verdict::Ships || user
+                } else {
+                    user
+                };
                 if !verdict.passed() || !any_here {
                     assert!(matches!(got, Route::NoEngine(_)), "{what}: {got:?}");
-                } else if verdict == Verdict::Beta && !beta {
+                } else if !allowed {
                     assert_eq!(got, Route::BetaOff, "{what}");
                 } else if any_ready {
                     let Route::Run {
@@ -251,7 +259,11 @@ fn every_row_keeps_the_rules() {
                     else {
                         panic!("{what}: {got:?}");
                     };
-                    assert_eq!(as_beta, verdict == Verdict::Beta, "{what}");
+                    assert_eq!(
+                        as_beta,
+                        spec.opt_in && verdict == Verdict::Beta,
+                        "{what}: only an opt-in job is labelled Beta (D-157)"
+                    );
                     assert_eq!(cards[card].ready, Readiness::Ready, "{what}");
                     if cards
                         .iter()
@@ -290,7 +302,7 @@ fn a_job_with_no_engine_is_absent_from_the_query_answer() {
                 spec,
                 Switches {
                     on: true,
-                    beta: true,
+                    user: true,
                 },
                 &inputs,
             );
@@ -308,7 +320,7 @@ fn removing_the_system_model_mid_session_hides_only_what_it_alone_served() {
     let none = BTreeMap::new();
     let on = Switches {
         on: true,
-        beta: false,
+        user: false,
     };
     let before = vec![system_card(Readiness::Ready)];
     let after = vec![system_card(Readiness::NotHere(Reason::TurnedOff))];
@@ -356,7 +368,7 @@ fn the_order_picked_then_recommended_then_no_download_then_tier_then_running() {
     let cards = vec![system_card(Readiness::Ready), local_card(Readiness::Ready)];
     let on = Switches {
         on: true,
-        beta: false,
+        user: false,
     };
     let none = BTreeMap::new();
     let picked = BTreeMap::from([(Job::Bot, LOCAL.to_owned())]);
@@ -474,7 +486,7 @@ fn apple_s_ready_card_comes_first_over_an_installed_download() {
     let none = BTreeMap::new();
     let on = Switches {
         on: true,
-        beta: true,
+        user: true,
     };
     for automatic in [automatic.as_deref(), None] {
         let route = route(
@@ -504,9 +516,10 @@ fn apple_s_ready_card_comes_first_over_an_installed_download() {
 fn needs_decide_which_cards_can_serve_a_job() {
     let models = [entry(SYSTEM, Engine::AppleBuiltin, Verdict::Ships)];
     let none = BTreeMap::new();
+    // Every switch as never touched: on, but Bot's Beta (D-157).
     let on = Switches {
         on: true,
-        beta: false,
+        user: true,
     };
     let mut small = system_card(Readiness::Ready);
     small.context_tokens = 2_048;
@@ -561,7 +574,7 @@ fn a_model_missing_from_the_list_serves_nothing() {
                 spec,
                 Switches {
                     on: true,
-                    beta: true
+                    user: true
                 },
                 &inputs
             ),
@@ -676,7 +689,7 @@ fn the_local_engine_serves_its_installed_model_and_automatic_picks_it() {
     assert_eq!(
         review.state,
         AiJobState::BetaOff,
-        "the review is a Beta waiting for its switch (AJ-E3820 R4)"
+        "the review with its switch off stays off (D-157)"
     );
     engines.release();
 }

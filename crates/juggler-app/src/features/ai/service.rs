@@ -3,7 +3,8 @@
 //! surface shows or hides itself through it, never by a check of its own.
 //!
 //! **What it combines, per job:** the job's flag (compiled default and the
-//! remote kill, D-130), the user's Beta switch for it, the `models`
+//! remote kill, D-130), the user's own switch for it (D-157: on by
+//! default, Bot's Beta off by default), the `models`
 //! section's verdicts (ADR-0035 §11; the built-in list when the section
 //! isn't read), every engine's card, and the recommendation for this Mac
 //! as the Automatic default (AJ-E3811).
@@ -82,9 +83,9 @@ impl Service {
     }
 
     /// Every routed job's answer, and whether it differs from the last
-    /// one given. `beta` reads a job's Beta switch, `picks` the user's own
-    /// model per job; `data_dir` is where AI files would live (the
-    /// recommendation's free disk).
+    /// one given. `beta` reads a job's own switch, its default applied
+    /// (D-157), `picks` the user's own model per job; `data_dir` is where
+    /// AI files would live (the recommendation's free disk).
     pub fn answer(
         &self,
         snapshot: &Snapshot,
@@ -207,7 +208,7 @@ pub fn answer_for(
     };
     let switches = |spec: &JobSpec| Switches {
         on: flags::on_in(&snapshot.effective, spec.flag),
-        beta: beta(spec.job),
+        user: beta(spec.job),
     };
     router::routes(&jobs::JOBS, switches, &inputs)
         .into_iter()
@@ -251,15 +252,16 @@ pub fn shared() -> &'static Service {
     service()
 }
 
-/// A job's Beta switch as stored (`1` is on).
+/// Each job's own switch, as stored, its default applied (D-157: on
+/// unless the user turned it off; Bot's Beta off unless turned on).
 fn beta_switches(state: &AppState) -> AppResult<BTreeMap<Job, bool>> {
     let storage = state.storage.lock().map_err(|_| AppError::StatePoisoned)?;
     let settings = storage.app_settings();
     jobs::JOBS
         .iter()
         .map(|spec| {
-            let on = settings.get(&jobs::beta_key(spec.job))?.as_deref() == Some("1");
-            Ok((spec.job, on))
+            let stored = settings.get(&jobs::beta_key(spec.job))?;
+            Ok((spec.job, jobs::switch_on(spec, stored.as_deref())))
         })
         .collect()
 }
@@ -293,8 +295,9 @@ fn answer_now(state: &AppState, probe: Probe) -> AppResult<(Vec<AiJobInfo>, bool
 /// AJ-E3830 (0.5.2): Bot pre-fills the Watches form on Bot's own model,
 /// whatever the Watches verdict (it stays `not_yet`: Bot doesn't draft a
 /// whole watch by default), so the Watches row says Bot's state and model;
-/// its Beta switch is Bot's confirm card, offered while Bot's AI runs. A
-/// Watches job switched off by an update stays off.
+/// its switch is Bot's confirm card, on by default (D-157) and never
+/// labelled Beta, offered while Bot's AI runs. A Watches job switched off
+/// by an update stays off.
 fn with_watch_help(jobs: &mut [AiJobInfo]) {
     let Some(bot) = jobs.iter().find(|info| info.job == AiJob::Bot).cloned() else {
         return;
@@ -308,10 +311,7 @@ fn with_watch_help(jobs: &mut [AiJobInfo]) {
         info.model_name.clone_from(&bot.model_name);
         info.why = bot.why;
         info.pick = None;
-        info.beta = matches!(
-            bot.state,
-            super::dto::AiJobState::Ready | super::dto::AiJobState::Waiting
-        );
+        info.beta = false;
     }
 }
 
@@ -351,7 +351,8 @@ pub fn jobs_now(state: &AppState) -> AppResult<(Vec<AiJobInfo>, bool)> {
     answer_now(state, Probe::IfStale)
 }
 
-/// Turns `job`'s Beta switch on or off, then answers again.
+/// Turns `job`'s own switch on or off (its Beta, for an opt-in job),
+/// then answers again.
 ///
 /// # Errors
 ///
@@ -522,7 +523,7 @@ pub fn route_on(
         .ok_or(not_here)?;
     let on = Switches {
         on: flags::on_in(&snapshot.effective, spec.flag),
-        beta: switches.get(&job).copied().unwrap_or(false),
+        user: switches.get(&job).copied().unwrap_or(false),
     };
     let card = match router::route(spec, on, &inputs) {
         router::Route::Run { card, .. } => card,

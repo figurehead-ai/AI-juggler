@@ -435,3 +435,41 @@ fn words_naming_another_target_than_the_chip_leave_the_target_with_both() {
     assert_eq!(p.left, vec![PrefillField::Target]);
     assert!(!p.card);
 }
+
+/// D-157: Bot's confirm card is on by default and the user's switch alone
+/// turns it off; either way a watch request saves nothing until the
+/// user's click (D-153).
+#[test]
+fn the_confirm_card_is_on_by_default_and_saves_nothing_without_a_click() {
+    let (_dir, state) = crate::features::bot::tests::state();
+    assert!(card_on(&state), "never touched: on (D-157)");
+    let ask = || {
+        crate::features::bot::commands::bot_ask_with(
+            &state,
+            &BotAskInput {
+                question: "Let me know when api finishes.".into(),
+                scope: None,
+                again: None,
+            },
+            &crate::features::bot::fake::Fake::new(),
+        )
+        .unwrap()
+    };
+    let turn = ask();
+    assert_eq!(turn.outcome, BotOutcome::WatchDraft);
+    {
+        let storage = state.storage.lock().unwrap();
+        assert_eq!(crate::features::bot::commands::kept_watches(&storage), 0);
+        storage
+            .app_settings()
+            .set(&jobs::beta_key(jobs::WATCHES.job), "0")
+            .unwrap();
+    }
+    assert!(!card_on(&state), "switched off by the user");
+    let turn = ask();
+    if let Some(WatchDrafted::Prefilled { prefill }) = turn.watch_draft {
+        assert!(!prefill.card, "no card with the switch off");
+    }
+    let storage = state.storage.lock().unwrap();
+    assert_eq!(crate::features::bot::commands::kept_watches(&storage), 0);
+}
