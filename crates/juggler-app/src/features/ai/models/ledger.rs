@@ -216,7 +216,7 @@ fn every_channel_source_passes_the_ledger() {
 
 /// D-157: the list the app ships and the published one say the same of
 /// Apple's model, and every passing note of a job on by default (the feed
-/// summary, the review, the digest) says how often it was wrong in plain
+/// summary, the review, the digest, Bot's answers) says how often it was wrong in plain
 /// numbers, never only how often it was preferred.
 #[test]
 fn the_built_in_list_matches_the_published_one_and_its_notes_say_how_often_it_was_wrong() {
@@ -234,7 +234,7 @@ fn the_built_in_list_matches_the_published_one_and_its_notes_say_how_often_it_wa
     assert_eq!(apple(&built_in), apple(&nightly));
     for section in [&built_in, &nightly] {
         for item in section["items"].as_array().unwrap() {
-            for job in ["feed", "review", "digest"] {
+            for job in ["feed", "review", "digest", "chat"] {
                 if !matches!(item[job].as_str(), Some("beta" | "ships")) {
                     continue;
                 }

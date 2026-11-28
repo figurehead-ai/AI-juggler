@@ -112,9 +112,10 @@ impl LocalCache for BotConversation {
     }
 
     fn is_on(&self) -> bool {
-        self.state
-            .upgrade()
-            .is_some_and(|state| state.app_setting(&beta_key(Job::Bot)).as_deref() == Some("1"))
+        self.state.upgrade().is_some_and(|state| {
+            let stored = state.app_setting(&beta_key(Job::Bot));
+            crate::features::ai::jobs::switch_on(&crate::features::ai::jobs::BOT, stored.as_deref())
+        })
     }
 
     /// Never for the budget: it is the user's own words (the module).

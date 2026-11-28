@@ -846,3 +846,45 @@ fn the_wrong_reports_still_standing_are_the_next_rounds_cases() {
     assert_eq!(first["kind"], "feed_line");
     assert_eq!(first["job"], "feed");
 }
+
+/// D-157: a digest line the model wrote is marked wrong as `digest_line`
+/// (its digest item and session one code, hashed when the session's id
+/// isn't one), its Undo removes it, and the export reads it as the
+/// digest's case.
+#[test]
+fn a_digest_lines_report_is_a_digest_case() {
+    use super::wrong_cases::wrong_cases;
+    use crate::features::digest::wrong::{digest_line_wrong_impl, subject_of};
+
+    assert_eq!(subject_of("d:12", "s-api"), "d:12:s-api");
+    let odd = subject_of("d:12", "a session with spaces");
+    assert!(odd.starts_with("dl:") && odd.len() == 19, "{odd}");
+
+    let dir = tempfile::tempdir().unwrap();
+    let state = crate::test_support::bare_state(dir.path().to_path_buf());
+    digest_line_wrong_impl(&state, "d:12", "s-api", "Added the retry, 8 passed", true).unwrap();
+    digest_line_wrong_impl(&state, "d:12", "s-web", "Fixed the header", true).unwrap();
+    digest_line_wrong_impl(&state, "d:12", "s-web", "", false).unwrap();
+    let storage = state.storage.lock().unwrap();
+    let cases = wrong_cases(&storage.ai_log(), &storage.chat()).unwrap();
+    let seen: Vec<(&str, &str, &str, Option<&str>)> = cases
+        .iter()
+        .map(|c| {
+            (
+                c.job.as_str(),
+                c.kind.as_str(),
+                c.id.as_str(),
+                c.words.as_deref(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        seen,
+        [(
+            "digest",
+            "digest_line",
+            "d:12:s-api",
+            Some("Added the retry, 8 passed")
+        )]
+    );
+}

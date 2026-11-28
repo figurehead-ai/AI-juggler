@@ -320,7 +320,7 @@ fn removing_the_system_model_mid_session_hides_only_what_it_alone_served() {
     let none = BTreeMap::new();
     let on = Switches {
         on: true,
-        user: false,
+        user: true,
     };
     let before = vec![system_card(Readiness::Ready)];
     let after = vec![system_card(Readiness::NotHere(Reason::TurnedOff))];
@@ -368,7 +368,7 @@ fn the_order_picked_then_recommended_then_no_download_then_tier_then_running() {
     let cards = vec![system_card(Readiness::Ready), local_card(Readiness::Ready)];
     let on = Switches {
         on: true,
-        user: false,
+        user: true,
     };
     let none = BTreeMap::new();
     let picked = BTreeMap::from([(Job::Bot, LOCAL.to_owned())]);

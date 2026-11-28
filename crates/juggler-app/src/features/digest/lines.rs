@@ -6,8 +6,10 @@
 //! no words, or whose pick fails keeps its rollup line, and so does a
 //! turn that reverted or abandoned its change (G7, D-149's amendment).
 //!
-//! It runs only when the router serves the digest job (its verdict), so
-//! until a harness v6 round passes every digest is the rollup.
+//! It runs only when the router serves the digest job: on by default
+//! wherever an engine runs it (D-157), the user's switch off or no engine
+//! leaving the rollup. A line the model wrote is tagged AI with "This is
+//! wrong" ([`super::wrong`]).
 
 use crate::features::ai::engine::Stop;
 use crate::features::ai::run::JobModel;

@@ -49,7 +49,7 @@
         },
         "chat": {
           "verdict": "beta",
-          "note": "Preferred over the plain answer in 75 % of blind checks.",
+          "note": "Preferred over the plain answer in 75 % of blind checks; about 1 in 50 had a wrong detail.",
           "evidence": "docs/qa/evidence/AJ-E3709/v5-final.md",
           "confirmed_by": "opus",
           "date": "2026-11-18",
@@ -119,7 +119,7 @@
         },
         "chat": {
           "verdict": "beta",
-          "note": "Answers in about half a second; preferred in 76 % of blind checks.",
+          "note": "Answers in about half a second; preferred in 76 % of blind checks; about 1 in 16 had a wrong detail.",
           "evidence": "docs/qa/evidence/AJ-E3709/v5-final.md",
           "confirmed_by": "opus",
           "date": "2026-11-18",
@@ -188,7 +188,7 @@
         },
         "chat": {
           "verdict": "beta",
-          "note": "Preferred over the plain answer in 80 % of blind checks.",
+          "note": "Preferred over the plain answer in 80 % of blind checks; about 1 in 50 had a wrong detail.",
           "evidence": "docs/qa/evidence/AJ-E3709/v5-final.md",
           "confirmed_by": "opus",
           "date": "2026-11-18",
@@ -257,7 +257,7 @@
         },
         "chat": {
           "verdict": "beta",
-          "note": "Preferred over the plain answer in 79 % of blind checks.",
+          "note": "Preferred over the plain answer in 79 % of blind checks; about 1 in 25 had a wrong detail.",
           "evidence": "docs/qa/evidence/AJ-E3709/v5-final.md",
           "confirmed_by": "opus",
           "date": "2026-11-18",
@@ -320,7 +320,7 @@
         },
         "chat": {
           "verdict": "beta",
-          "note": "Preferred over the plain answer in 83 % of blind checks.",
+          "note": "Preferred over the plain answer in 83 % of blind checks; about 1 in 50 had a wrong detail.",
           "evidence": "docs/qa/evidence/AJ-E3709/v5-final.md",
           "confirmed_by": "opus",
           "date": "2026-11-18",
@@ -389,7 +389,7 @@
         },
         "chat": {
           "verdict": "beta",
-          "note": "Preferred over the plain answer in 89 % of blind checks.",
+          "note": "Preferred over the plain answer in 89 % of blind checks; none of the 50 tested had a wrong detail.",
           "evidence": "docs/qa/evidence/AJ-E3709/v5-final.md",
           "confirmed_by": "opus",
           "date": "2026-11-18",

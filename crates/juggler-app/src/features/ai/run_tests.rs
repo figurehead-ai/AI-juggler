@@ -277,12 +277,20 @@ fn a_stop_mid_answer_ends_the_helper_and_is_no_failure() {
     service.engines().release();
 }
 
-/// No AI chosen (Bot's Beta off): the engine is Off, never started.
+/// No AI chosen (Bot's switch turned off: D-157 has it on by default):
+/// the engine is Off, never started.
 #[cfg(unix)]
 #[test]
 fn with_no_ai_chosen_nothing_starts() {
     let dir = tempfile::tempdir().unwrap();
     let state = crate::test_support::bare_state(dir.path().join("data"));
+    state
+        .storage
+        .lock()
+        .unwrap()
+        .app_settings()
+        .set(&crate::features::ai::jobs::beta_key(Job::Bot), "0")
+        .unwrap();
     let (service, status) = started(dir.path(), &state, "helper", "available");
     assert_eq!((status.state, status.failure), (AiEngineState::Off, None));
     assert_eq!(apple_of(&service).helper_pid(), None);

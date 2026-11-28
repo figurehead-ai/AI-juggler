@@ -201,9 +201,15 @@ pub struct DigestInfo {
     pub shown: u32,
     /// Open agents that didn't change ("2 quiet").
     pub quiet: u32,
-    /// Written by a model and checked (never in 0.5: the AI digest is
-    /// "not yet", v5-final.md).
+    /// Some of its lines were written by a model and checked (D-149's map
+    /// step; on by default where an engine runs, D-157).
     pub ai: bool,
+    /// D-157: the model that wrote its AI lines, by its display name (the
+    /// Models page's words), for the post's attribution; none for the
+    /// rollup.
+    #[serde(default)]
+    #[ts(optional = nullable)]
+    pub model: Option<String>,
 }
 
 /// The rollup over `agents` (the changed ones; an agent with no event
@@ -232,6 +238,7 @@ pub fn rollup(window: Window, agents: &[AgentFacts], quiet: u32) -> DigestInfo {
         lines,
         quiet: quiet + idle,
         ai: false,
+        model: None,
     }
 }
 

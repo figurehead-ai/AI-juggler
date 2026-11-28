@@ -112,6 +112,15 @@ fn the_conversation_is_listed_cleared_by_clear_cache_and_nothing_else() {
 #[test]
 fn with_bot_off_it_says_so() {
     let (_dir, state) = state();
+    // D-157 (amended): on unless the user turned it off.
+    assert!(super::local_cache(&state).is_on(), "never touched: on");
+    state
+        .storage
+        .lock()
+        .unwrap()
+        .app_settings()
+        .set(&beta_key(Job::Bot), "0")
+        .unwrap();
     let entry = super::local_cache(&state);
     assert!(!entry.is_on());
     assert!(entry.items(10).is_empty(), "nothing asked, nothing kept");

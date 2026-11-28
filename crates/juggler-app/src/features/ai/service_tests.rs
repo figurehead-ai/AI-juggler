@@ -53,14 +53,14 @@ fn defaults(job: Job) -> bool {
     jobs::switch_on(jobs::of(job).unwrap(), None)
 }
 
-/// D-157 (0.5.3): on a Mac with Apple Intelligence and no switch ever
-/// touched, the feed's summaries, the turn review and the digest run on
-/// Apple's model with no opt-in, none of them labelled Beta; Bot's
-/// written answers stay an opt-in Beta; Watches keeps the plain path by
-/// its `not_yet` verdict.
+/// D-157 (0.5.3, and its amendment): on a Mac with Apple Intelligence and
+/// no switch ever touched, the feed's summaries, the turn review, the
+/// digest and Bot's written answers run on Apple's model with no opt-in,
+/// none of them labelled Beta; Watches keeps the plain path by its
+/// `not_yet` verdict.
 #[cfg(unix)]
 #[test]
-fn on_a_mac_with_apple_intelligence_the_four_jobs_run_by_default_and_bot_waits_for_its_beta() {
+fn on_a_mac_with_apple_intelligence_every_job_runs_by_default() {
     let dir = tempfile::tempdir().unwrap();
     let service = Service::new(apple_only(dir.path()));
     let compiled = Snapshot::default();
@@ -73,7 +73,7 @@ fn on_a_mac_with_apple_intelligence_the_four_jobs_run_by_default_and_bot_waits_f
     );
     assert!(changed, "the first answer is news");
     assert_eq!(jobs.len(), 5, "every routed job, attention aside");
-    for job in [AiJob::Feed, AiJob::Review, AiJob::Digest] {
+    for job in [AiJob::Feed, AiJob::Review, AiJob::Digest, AiJob::Bot] {
         let info = jobs.iter().find(|info| info.job == job).unwrap();
         assert_eq!(
             (info.state, info.beta, info.beta_on),
@@ -87,26 +87,7 @@ fn on_a_mac_with_apple_intelligence_the_four_jobs_run_by_default_and_bot_waits_f
         AiJobState::NoEngine,
         "watches: on, and Bot fills the form by its not_yet verdict (D-153)"
     );
-    assert_eq!(
-        state_of(&jobs, AiJob::Bot).0,
-        AiJobState::BetaOff,
-        "Bot's written answers stay an opt-in Beta"
-    );
-
-    let with_bot = |job: Job| job == Job::Bot || defaults(job);
-    let (jobs, changed) = service.answer(
-        &compiled,
-        &with_bot,
-        &BTreeMap::new(),
-        dir.path(),
-        Probe::Never,
-    );
-    assert!(changed);
     let chat = jobs.iter().find(|info| info.job == AiJob::Bot).unwrap();
-    assert_eq!(
-        (chat.state, chat.beta, chat.beta_on),
-        (AiJobState::Ready, true, true)
-    );
     assert_eq!(chat.model_id.as_deref(), Some(builtin()[0].id.as_str()));
     assert_eq!(chat.model_name.as_deref(), Some(builtin()[0].name.as_str()));
     assert!(
@@ -116,7 +97,7 @@ fn on_a_mac_with_apple_intelligence_the_four_jobs_run_by_default_and_bot_waits_f
 
     let (_, changed) = service.answer(
         &compiled,
-        &with_bot,
+        &defaults,
         &BTreeMap::new(),
         dir.path(),
         Probe::IfStale,
@@ -127,10 +108,10 @@ fn on_a_mac_with_apple_intelligence_the_four_jobs_run_by_default_and_bot_waits_f
     );
 }
 
-/// D-157: each job's switch is the user's, one by one. Never set, the four
-/// jobs read on and Bot's Beta off; a job turned off is stored `0` and
-/// stays off (a choice made under the opt-in Betas included), and only
-/// that job goes off.
+/// D-157: each job's switch is the user's, one by one. Never set, every
+/// job reads on (Bot's too, by the amendment); a job turned off is stored
+/// `0` and stays off (a choice made under the opt-in Betas included), and
+/// only that job goes off.
 #[cfg(unix)]
 #[test]
 fn each_job_is_switched_off_by_the_user_alone() {
@@ -145,11 +126,11 @@ fn each_job_is_switched_off_by_the_user_alone() {
         BTreeMap::from([
             (Job::Feed, true),
             (Job::Review, true),
-            (Job::Bot, false),
+            (Job::Bot, true),
             (Job::Digest, true),
             (Job::Watches, true),
         ]),
-        "never touched: on by default, Bot's Beta off"
+        "never touched: on by default, Bot's included"
     );
     let dir = tempfile::tempdir().unwrap();
     let service = Service::new(apple_only(dir.path()));
@@ -161,7 +142,7 @@ fn each_job_is_switched_off_by_the_user_alone() {
         dir.path(),
         Probe::Now,
     );
-    for off in [Job::Feed, Job::Review, Job::Digest, Job::Watches] {
+    for off in [Job::Feed, Job::Review, Job::Digest, Job::Bot, Job::Watches] {
         let key = jobs::beta_key(off);
         state
             .storage
@@ -172,7 +153,7 @@ fn each_job_is_switched_off_by_the_user_alone() {
             .unwrap();
         let switches = super::beta_switches(&state).unwrap();
         for (job, on) in &switches {
-            let expected = *job != off && *job != Job::Bot;
+            let expected = *job != off;
             assert_eq!(*on, expected, "{off:?} off: {job:?}");
         }
         let (answer, _) = service.answer(
@@ -189,7 +170,7 @@ fn each_job_is_switched_off_by_the_user_alone() {
                 "{off:?} switched off by the user"
             );
         }
-        for other in [Job::Feed, Job::Review, Job::Digest] {
+        for other in [Job::Feed, Job::Review, Job::Digest, Job::Bot] {
             if other != off {
                 let wire = AiJob::of(other).unwrap();
                 assert_eq!(
@@ -209,8 +190,8 @@ fn each_job_is_switched_off_by_the_user_alone() {
     }
 }
 
-/// D-157: the remote file still stops each of the four everywhere
-/// (`OffOnly`), whatever the user's switch.
+/// D-157: the remote file still stops each job everywhere (`OffOnly`),
+/// whatever the user's switch, Bot's included.
 #[cfg(unix)]
 #[test]
 fn the_remote_kill_stops_each_of_the_four_whatever_the_switch() {
@@ -221,6 +202,7 @@ fn the_remote_kill_stops_each_of_the_four_whatever_the_switch() {
         ("ai_review_on", AiJob::Review),
         ("ai_digest_on", AiJob::Digest),
         ("ai_watches_on", AiJob::Watches),
+        ("ai_chat_on", AiJob::Bot),
     ] {
         let killed = Snapshot::build(
             &registry(),
@@ -236,7 +218,7 @@ fn the_remote_kill_stops_each_of_the_four_whatever_the_switch() {
             (AiJobState::Off, false, None),
             "{flag}"
         );
-        for other in [AiJob::Feed, AiJob::Review, AiJob::Digest] {
+        for other in [AiJob::Feed, AiJob::Review, AiJob::Digest, AiJob::Bot] {
             if other != job {
                 assert_eq!(
                     state_of(&jobs, other).0,
@@ -331,9 +313,14 @@ fn a_remote_kill_and_a_narrowed_verdict_each_hide_a_job() {
     );
 
     apple["chat"] = json!("ships");
-    let shipped = bot_with(&apple, &beta_for(&[]));
-    assert_eq!(shipped.0, AiJobState::Ready, "ships needs no Beta switch");
+    let shipped = bot_with(&apple, &beta_for(&[Job::Bot]));
+    assert_eq!(shipped.0, AiJobState::Ready, "ships, its switch on");
     assert!(!shipped.1, "and isn't labelled Beta");
+    assert_eq!(
+        bot_with(&apple, &beta_for(&[])).0,
+        AiJobState::BetaOff,
+        "D-157: the user's switch off stops even a ships verdict"
+    );
 
     apple["withdrawn"] = json!(true);
     assert_eq!(
@@ -409,13 +396,13 @@ fn the_recommendation_is_the_automatic_default() {
     };
     assert_eq!(
         chat(Some(&mac(AppleAi::On))),
-        (AiJobState::Ready, true, Some(AiJobWhy::Recommended))
+        (AiJobState::Ready, false, Some(AiJobWhy::Recommended))
     );
     assert_eq!(
         chat(Some(&mac(AppleAi::Off))),
-        (AiJobState::Ready, true, Some(AiJobWhy::Only))
+        (AiJobState::Ready, false, Some(AiJobWhy::Only))
     );
-    assert_eq!(chat(None), (AiJobState::Ready, true, Some(AiJobWhy::Only)));
+    assert_eq!(chat(None), (AiJobState::Ready, false, Some(AiJobWhy::Only)));
 }
 
 /// AJ-E3812's per-job override: the user's pick wins and the answer says

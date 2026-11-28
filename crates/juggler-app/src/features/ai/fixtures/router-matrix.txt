@@ -27,7 +27,7 @@ system | review | ships | off | on -> beta_off
 system | review | ships | off | off -> off
 system | review | ships | on | on -> run system-model (Only)
 system | review | ships | on | off -> off
-system | chat | ships | off | on -> run system-model (Only)
+system | chat | ships | off | on -> beta_off
 system | chat | ships | off | off -> off
 system | chat | ships | on | on -> run system-model (Only)
 system | chat | ships | on | off -> off
@@ -67,7 +67,7 @@ local | review | ships | off | on -> beta_off
 local | review | ships | off | off -> off
 local | review | ships | on | on -> run local-model (Only)
 local | review | ships | on | off -> off
-local | chat | ships | off | on -> run local-model (Only)
+local | chat | ships | off | on -> beta_off
 local | chat | ships | off | off -> off
 local | chat | ships | on | on -> run local-model (Only)
 local | chat | ships | on | off -> off
@@ -87,7 +87,7 @@ both | review | ships | off | on -> beta_off
 both | review | ships | off | off -> off
 both | review | ships | on | on -> run system-model (NoDownload)
 both | review | ships | on | off -> off
-both | chat | ships | off | on -> run system-model (NoDownload)
+both | chat | ships | off | on -> beta_off
 both | chat | ships | off | off -> off
 both | chat | ships | on | on -> run system-model (NoDownload)
 both | chat | ships | on | off -> off
@@ -107,7 +107,7 @@ system-removed | review | ships | off | on -> beta_off
 system-removed | review | ships | off | off -> off
 system-removed | review | ships | on | on -> run local-model (Only)
 system-removed | review | ships | on | off -> off
-system-removed | chat | ships | off | on -> run local-model (Only)
+system-removed | chat | ships | off | on -> beta_off
 system-removed | chat | ships | off | off -> off
 system-removed | chat | ships | on | on -> run local-model (Only)
 system-removed | chat | ships | on | off -> off
@@ -147,7 +147,7 @@ system-preparing | review | ships | off | on -> beta_off
 system-preparing | review | ships | off | off -> off
 system-preparing | review | ships | on | on -> waiting system-model (GettingReady)
 system-preparing | review | ships | on | off -> off
-system-preparing | chat | ships | off | on -> waiting system-model (GettingReady)
+system-preparing | chat | ships | off | on -> beta_off
 system-preparing | chat | ships | off | off -> off
 system-preparing | chat | ships | on | on -> waiting system-model (GettingReady)
 system-preparing | chat | ships | on | off -> off
@@ -189,7 +189,7 @@ system | review | beta | on | on -> run system-model (Only)
 system | review | beta | on | off -> off
 system | chat | beta | off | on -> beta_off
 system | chat | beta | off | off -> off
-system | chat | beta | on | on -> run system-model (Only, beta)
+system | chat | beta | on | on -> run system-model (Only)
 system | chat | beta | on | off -> off
 system | digest | beta | off | on -> beta_off
 system | digest | beta | off | off -> off
@@ -229,7 +229,7 @@ local | review | beta | on | on -> run local-model (Only)
 local | review | beta | on | off -> off
 local | chat | beta | off | on -> beta_off
 local | chat | beta | off | off -> off
-local | chat | beta | on | on -> run local-model (Only, beta)
+local | chat | beta | on | on -> run local-model (Only)
 local | chat | beta | on | off -> off
 local | digest | beta | off | on -> beta_off
 local | digest | beta | off | off -> off
@@ -249,7 +249,7 @@ both | review | beta | on | on -> run system-model (NoDownload)
 both | review | beta | on | off -> off
 both | chat | beta | off | on -> beta_off
 both | chat | beta | off | off -> off
-both | chat | beta | on | on -> run system-model (NoDownload, beta)
+both | chat | beta | on | on -> run system-model (NoDownload)
 both | chat | beta | on | off -> off
 both | digest | beta | off | on -> beta_off
 both | digest | beta | off | off -> off
@@ -269,7 +269,7 @@ system-removed | review | beta | on | on -> run local-model (Only)
 system-removed | review | beta | on | off -> off
 system-removed | chat | beta | off | on -> beta_off
 system-removed | chat | beta | off | off -> off
-system-removed | chat | beta | on | on -> run local-model (Only, beta)
+system-removed | chat | beta | on | on -> run local-model (Only)
 system-removed | chat | beta | on | off -> off
 system-removed | digest | beta | off | on -> beta_off
 system-removed | digest | beta | off | off -> off

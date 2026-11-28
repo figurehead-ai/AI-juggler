@@ -68,7 +68,8 @@ impl ModelJob {
 pub enum ModelVerdict {
     /// Passed, on by default.
     Ships,
-    /// Passed, as an opt-in Beta.
+    /// Passed, below our accuracy targets: on by default, its note saying
+    /// how often it was wrong (D-157).
     Beta,
     /// Tested, not good enough yet.
     NotYet,

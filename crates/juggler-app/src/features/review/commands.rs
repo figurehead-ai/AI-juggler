@@ -129,7 +129,7 @@ pub fn review_wrong_impl(
 }
 
 /// "This is wrong" (or its Undo) about a model's lines on a turn, whose
-/// they are by `kind` (`turn_review`, `feed_line`): the AI log on this
+/// they are by `kind` (`turn_review`, `feed_line`, `digest_line`): the AI log on this
 /// Mac only, the lines in a sidecar for the next harness round (D-157:
 /// [`super::wrong_cases`] reads them back as that round's cases).
 ///

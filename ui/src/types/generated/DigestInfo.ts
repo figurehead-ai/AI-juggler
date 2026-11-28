@@ -27,7 +27,13 @@ shown: number,
  */
 quiet: number, 
 /**
- * Written by a model and checked (never in 0.5: the AI digest is
- * "not yet", v5-final.md).
+ * Some of its lines were written by a model and checked (D-149's map
+ * step; on by default where an engine runs, D-157).
  */
-ai: boolean, };
+ai: boolean, 
+/**
+ * D-157: the model that wrote its AI lines, by its display name (the
+ * Models page's words), for the post's attribution; none for the
+ * rollup.
+ */
+model?: string | null, };

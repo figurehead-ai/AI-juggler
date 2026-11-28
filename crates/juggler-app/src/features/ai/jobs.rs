@@ -16,15 +16,17 @@
 //!   labelled Beta: what they write is tagged AI, with "This is wrong".
 //!   The accuracy bars (D-130, D-149) are per-release targets, measured
 //!   each release (`docs/RELEASING.md`), not ship gates.
-//! - Bot's written answers stay an **opt-in Beta** (D-130, D-131): a
-//!   `beta` verdict serves Bot only with its Beta on; `ships` needs no
-//!   switch.
+//! - D-157 amended the same day: **Bot's written answers too** (Bot is AI
+//!   only, D-144), with their own switch. No job is an opt-in Beta now;
+//!   [`JobSpec::opt_in`] stays for one that must be (the 0.6 orchestrator's
+//!   stricter bar, D-123): its `beta` verdict serves only with its switch
+//!   turned on, `ships` with none.
 //!
 //! | Job | Flag default | Switch default | Verdict on Apple's model today |
 //! |---|---|---|---|
 //! | Feed summary | on | on (D-157) | `beta`: on, tagged AI; the agent's words are the fallback |
 //! | Turn review | on | on (D-157) | `beta`: on; the code-only review is the no-model path (AJ-E3820) |
-//! | Bot | on | off (opt-in Beta) | `beta`: opt-in Beta |
+//! | Bot | on | on (D-157, amended) | `beta`: on, tagged AI; refuses to records when a draft fails its check |
 //! | Digest | on | on (D-157) | `beta`: on; the code roundup is the no-model path |
 //! | Watches from Bot | on | on (D-157: the confirm card) | `not_yet`: Bot fills the Watches form; its confirm card rides Bot's AI (AJ-E3830) |
 //!
@@ -47,8 +49,8 @@ pub struct JobSpec {
     pub needs: Needs,
     /// Its own flag: whether it exists in this build.
     pub flag: &'static Flag,
-    /// The user turns it on (an opt-in Beta: Bot's written answers,
-    /// D-130); `false`: on by default where an engine runs it, the user
+    /// The user turns it on (an opt-in Beta, D-130; none since D-157's
+    /// amendment); `false`: on by default where an engine runs it, the user
     /// may turn it off (D-157).
     pub opt_in: bool,
 }
@@ -71,7 +73,7 @@ pub const REVIEW_ON: Flag = Flag {
     remote: RemoteMode::OffOnly,
 };
 
-/// Bot's flag (opt-in Beta, D-131; named `ai_chat_on` on the wire, D-136 kept it).
+/// Bot's flag (named `ai_chat_on` on the wire, D-136 kept it).
 pub const BOT_ON: Flag = Flag {
     name: "ai_chat_on",
     default: true,
@@ -127,7 +129,7 @@ pub const BOT: JobSpec = JobSpec {
         tier: Tier::Unknown,
     },
     flag: &BOT_ON,
-    opt_in: true,
+    opt_in: false,
 };
 
 /// The digest: a rollup of what happened while away.

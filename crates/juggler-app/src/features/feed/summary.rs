@@ -1,9 +1,10 @@
 //! AJ-E3831 (D-154): a finished turn's AI summary in the feed, what the
 //! turn came to against what was asked ([`super::line`]), written by the
-//! model the router serves the feed job on. An opt-in Beta (v14's
-//! re-measure, 2026-11-27: preferred in 69 % of blind pairs, but 19 % of
-//! its lines carried a critical error, over D-130's 1 %), so the user
-//! turns it on in Settings › AI › Models; off, nothing here runs.
+//! model the router serves the feed job on. On by default wherever an
+//! engine runs it (D-157; v14's re-measure, 2026-11-27: preferred in 69 %
+//! of blind pairs, about 1 line in 5 with something wrong, now a target
+//! each release's accuracy round moves, not a gate); the user switches it
+//! off in Settings › AI › Models, and then nothing here runs.
 //!
 //! The agent's own words (the plain excerpt, [`super::line::plain`]) come
 //! with every answer, so the post shows them one tap away, and in place

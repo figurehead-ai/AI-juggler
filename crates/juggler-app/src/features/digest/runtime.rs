@@ -306,9 +306,17 @@ pub fn make_with(
         state,
         job: crate::features::ai::dto::AiJob::Digest,
     };
-    let why = if live.served() {
+    let routed = crate::features::ai::service::route_on(
+        live.service,
+        state,
+        crate::features::ai::models::Job::Digest,
+    )
+    .ok();
+    let why = if let Some(routed) = routed {
         let stop = crate::features::ai::engine::Stop::at(std::time::Instant::now() + MAP_WAIT);
         if super::lines::map(&live, &agents, &mut digest, &stop) > 0 {
+            // D-157: the post says which model wrote its AI lines.
+            digest.model = Some(routed.name);
             Why::Mapped
         } else {
             why_rollup()

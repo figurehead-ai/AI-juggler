@@ -4,7 +4,7 @@
 //! user made on this Mac seed its cases.
 //!
 //! **Where they are:** `commands::record_wrong` (the feed's
-//! summaries and the turn review) and Bot's own (`bot_wrong_impl`) append
+//! summaries, the turn review and the digest's lines) and Bot's own (`bot_wrong_impl`) append
 //! a `wrong` or `wrong_undone` event to the AI log's feedback stream,
 //! subject `(kind, id)`; the feed's and the review's lines are in its
 //! sidecar for 30 days, secrets masked, marked agent-written.
@@ -28,10 +28,11 @@ const PAGE: u32 = 500;
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct WrongCase {
     /// The AI job it is about (its field in the `models` section): `feed`,
-    /// `review` or `chat`; the subject's kind for one not known here.
+    /// `review`, `digest` or `chat`; the subject's kind for one not known
+    /// here.
     pub job: String,
     /// The subject's kind as recorded (`feed_line`, `turn_review`,
-    /// `chat_turn`).
+    /// `digest_line`, `chat_turn`).
     pub kind: String,
     /// The subject's id: the turn's key, or Bot's turn id.
     pub id: String,
@@ -50,6 +51,7 @@ fn job_of(kind: &str) -> &str {
     match kind {
         "feed_line" => "feed",
         "turn_review" => "review",
+        "digest_line" => "digest",
         "chat_turn" => "chat",
         other => other,
     }

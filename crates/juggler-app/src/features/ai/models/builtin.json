@@ -14,7 +14,7 @@
       "attention": "ships",
       "attention_note": "Built from the facts; no misses in testing.",
       "chat": "beta",
-      "chat_note": "Preferred over the plain answer in 75 % of blind checks.",
+      "chat_note": "Preferred over the plain answer in 75 % of blind checks; about 1 in 50 had a wrong detail.",
       "digest": "beta",
       "digest_note": "Preferred over the plain roundup in 64 % of blind checks; none of the 17 tested had a wrong detail.",
       "watches": "not_yet",
