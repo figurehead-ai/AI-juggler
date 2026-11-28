@@ -143,7 +143,7 @@ function AppRow({ row, account, now }: { row: AccountApp; account: string | null
             two Apps on one Account never read as one; then what it's
             doing and the Account it runs on. */}
         <span className="flex min-w-0 max-w-full items-center gap-1.5 text-meta text-ink-2">
-          <AppKindBadge kind={app.kind} variant="chip" />
+          <AppKindBadge kind={app.kind} tool={app.tool} variant="chip" />
           <span className="truncate" data-testid="accounts-app-line">{appLine(row, account, now)}</span>
         </span>
       </button>

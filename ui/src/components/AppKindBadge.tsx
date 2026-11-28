@@ -14,18 +14,24 @@ import { memo, type JSX } from "react";
 import { IconTerminal } from "./icons";
 import { IconWindow } from "./icons-places";
 import { appKindWords, type AppKind } from "../lib/app-kind";
+import { hasTerminal } from "../lib/tools";
 
 export type { AppKind } from "../lib/app-kind";
 
 /** AJ-E812: draws again only when its own props change. */
 export const AppKindBadge = memo(function AppKindBadge({
-  kind,
+  kind: given,
   variant = "glyph",
   className = "",
   wordClass = "",
   decorative = false,
+  tool = null,
 }: {
   kind: AppKind | null | undefined;
+  /** AJ-E1605 R7: the App's tool, when known: a folder App of a tool with
+   * no terminal (ZCode, run through its app) is marked as the app it is,
+   * never as a CLI (its adapter's data, `hasTerminal`). */
+  tool?: string | null;
   variant?: "glyph" | "chip";
   className?: string;
   /** Its kind is said in words beside it already ("Desktop · open now"):
@@ -36,7 +42,8 @@ export const AppKindBadge = memo(function AppKindBadge({
    * never cut for it. */
   wordClass?: string;
 }): JSX.Element | null {
-  if (!kind) return null;
+  if (!given) return null;
+  const kind: AppKind = given === "cli" && !hasTerminal(tool) ? "desktop" : given;
   const { word, name } = appKindWords(kind);
   const Glyph = kind === "cli" ? IconTerminal : IconWindow;
   // Its name is text ("CLI app"), read where the mark is; the glyph and

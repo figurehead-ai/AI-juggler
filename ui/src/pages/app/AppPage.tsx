@@ -170,7 +170,7 @@ function AppBody({
             chips={
               <>
                 {/* D-100: Desktop or CLI, by icon and word. */}
-                <AppKindBadge kind={app.kind} variant="chip" />
+                <AppKindBadge kind={app.kind} tool={app.tool} variant="chip" />
                 <ProfileRoomChip profileId={app.folder?.id} appId={app.id} size="md" testId="app-room-chip" />
               </>
             }

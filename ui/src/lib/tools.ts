@@ -86,6 +86,14 @@ export function toolSpec(id: string): ToolSpecInfo {
   return current().find((tool) => tool.id === id) ?? genericTool(id);
 }
 
+/** AJ-E1605 R7: whether a tool has a terminal (its adapter's data); false
+ * only for one whose sessions run solely through its app (ZCode, whose
+ * app ships no terminal UI): its App is named and marked as the app it
+ * is, never as a CLI. An unknown tool, or an older backend, has one. */
+export function hasTerminal(id: string | null | undefined): boolean {
+  return !id || toolSpec(id).runtime?.terminal !== false;
+}
+
 /** The tool a fresh account or a folder import is for when nothing else
  * says; the first tool when none is marked; null with no catalog. */
 export function primaryToolId(): string | null {

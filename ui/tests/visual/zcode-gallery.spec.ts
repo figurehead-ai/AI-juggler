@@ -75,7 +75,9 @@ for (const theme of ["dark", "light"] as const) {
     await goTo(page, "Accounts");
     await page.locator('[data-profile="zcode-glm"]').getByTestId("profile-open").click();
     await expect(page.getByTestId("app-page")).toBeVisible();
-    await expect(page.getByTestId("page-name")).toContainText("ZCode");
+    // The app it is, never a CLI: its name and its mark (its adapter's data).
+    await expect(page.getByTestId("page-name")).toHaveText("ZCode · GLM Pro");
+    await expect(page.getByTestId("app-page").getByTestId("app-kind").first()).toHaveAttribute("data-kind", "desktop");
     // Its app ships no terminal UI: the page says how its sessions run.
     await expect(page.getByTestId("app-page")).toContainText("runs through ZCode's app server");
     await expect(page.getByTestId("app-page")).not.toContainText("runs in a terminal");

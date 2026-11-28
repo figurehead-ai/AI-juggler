@@ -12,7 +12,7 @@
  * - A CLI App is its tool plus its folder. The terminal or editor it runs
  *   in is where its window is, a detail of the session, never its name.
  */
-import { toolSpec } from "./tools";
+import { hasTerminal, toolSpec } from "./tools";
 
 /** A desktop app's name on screen: the adapter's (`shown`) when given;
  * else "Claude app" for a tool's own desktop app whose name the tool's
@@ -54,6 +54,9 @@ export function appShortName(words: AppWords): string {
  * Account ("Claude app"). */
 export function cliAppWord(tool: string): string {
   const name = toolSpec(tool).display_name || tool || "";
+  // AJ-E1605 R7: a tool with no terminal (ZCode) is the app it is, never
+  // a CLI ("ZCode · GLM Pro").
+  if (!hasTerminal(tool)) return name;
   return name === "" || name.endsWith(" CLI") ? name : `${name} CLI`;
 }
 
