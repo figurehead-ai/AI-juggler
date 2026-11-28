@@ -239,7 +239,7 @@
 **Research basis**: D-121; the persona-validation and test-by-hand rules.
 **Handover note**: Set up the persona lab first and validate it on the real app before the testers start (one batch, one report). Redact captures only with the fail-closed tool.
 
-### AJ-E3810 The `models` section of the remote config: an ADR amendment first (D-131) | Status: IN-PROGRESS (2026-11-28: R1–R6 PASS; R2's `local_models_on` built 910b59b11, the local engine's own stop (no card, no helper, nothing offered, Bot back on Apple's model); open: registering it in `features/flags` DECLARED and the regenerated `config/remote/schema.json`, outside the E38 builder's files; the nightly config is published, serial 3) | Priority P0 | Effort M | Depends: AJ-E3802
+### AJ-E3810 The `models` section of the remote config: an ADR amendment first (D-131) | Status: DONE-EVIDENCED (2026-11-28: R1–R6 PASS; R2's `local_models_on`, the local engine's own stop, built 910b59b11 and registered in the app's flags and the published schema; the nightly config is published, serial 3) | Priority P0 | Effort M | Depends: AJ-E3802
 **Goal**: The list of models AI Juggler supports comes from the signed remote config, so a tested model can be added or withdrawn without an app release, and the config can never add an engine.
 **User story**: As the maintainer, I want to list a newly tested model, or withdraw a bad one, by publishing a signed file, with no release.
 **Requirements**:
