@@ -274,7 +274,33 @@ describe("Home, desktop first", () => {
     cleanup();
     const narrow = width(600);
     const strip = home([], placesConversations(NOW));
-    expect(await strip.findByTestId("home-apps-strip")).toBeTruthy();
+    const icons = await strip.findByTestId("home-apps-strip");
+    // PAT-COLOR-4: every icon in full colour, the not-running ones too
+    // (they were faded to 70 %); they follow a divider, said "Start …".
+    await waitFor(() => expect(icons.querySelectorAll("[data-group='not-running']").length).toBeGreaterThan(0));
+    expect(Array.from(icons.querySelectorAll("*")).filter((element) => /\bopacity-/.test(element.getAttribute("class") ?? ""))).toEqual([]);
+    const after = Array.from(icons.querySelectorAll("[data-group='not-running']"));
+    expect(after[0]!.className).toContain("border-l");
+    expect(after.slice(1).every((element) => !element.className.includes("border-l"))).toBe(true);
+    expect(icons.querySelector("[data-group='not-running']")!.compareDocumentPosition(icons.querySelector("[data-testid='home-app-tile']")!) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+    narrow.mockRestore();
+  });
+
+  it("the strip keeps the list's order: a running App with nothing open among the running, then after a divider what isn't running, every icon in full colour (PAT-COLOR-4)", async () => {
+    const place = (id: string, instance: string, pid: number | null) => ({ id, app_id: "claude-app", app: "Claude", instance, profile: instance, label: `Claude · ${instance}`, app_pid: pid, lost: false, keep_alive: false, paused: null, account_id: null, seen_ms: NOW, cannot_start: null, recent: [], found: false });
+    seams().__AIJ_PLACES__ = { places: [place("app:claude-app:/p/Down", "Down", null), place("app:claude-app:/p/Up", "Up", 4242)] };
+    const narrow = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ width: 600, height: 800, top: 0, left: 0, right: 600, bottom: 800, x: 0, y: 0, toJSON: () => ({}) });
+    const view = home([], []);
+    const icons = await view.findByTestId("home-apps-strip");
+    await waitFor(() => expect(within(icons).getByRole("button", { name: /Start Claude.*Down/ })).toBeTruthy());
+    const up = within(icons).getByRole("button", { name: /Open Claude.*Up/ }).closest("li")!;
+    const down = within(icons).getByRole("button", { name: /Start Claude.*Down/ }).closest("li")!;
+    expect(up.getAttribute("data-group")).toBeNull();
+    expect(down.getAttribute("data-group")).toBe("not-running");
+    expect(up.compareDocumentPosition(down) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(down.className).toContain("border-l");
+    expect(up.className).not.toContain("border-l");
+    expect(Array.from(icons.querySelectorAll("*")).filter((element) => /\bopacity-/.test(element.getAttribute("class") ?? ""))).toEqual([]);
     narrow.mockRestore();
   });
 

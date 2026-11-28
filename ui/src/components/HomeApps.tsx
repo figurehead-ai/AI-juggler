@@ -262,9 +262,21 @@ function KeptRow({ place }: { place: KnownPlaceInfo }): JSX.Element {
 }
 
 /** Under 640 px (AJ-E3701 R4): a strip of App icons, each its App forward
- * (or started), its needs a dot on its corner, its name in its own. */
-function Strip({ places, kept, cli, pageOf }: { places: RailGroup[]; kept: KnownPlaceInfo[]; cli: AppModel[]; pageOf: (group: RailGroup) => string | null }): JSX.Element {
+ * (or started), its needs a dot on its corner, its name in its own. In
+ * the list's order: what runs first, then, after a divider, what isn't
+ * running; every icon in full colour (PAT-COLOR-4: state is the order and
+ * the words, "Start …", never a faded icon). Until 2026-11-28 the strip
+ * drew every remembered App at 70 %, a running one with nothing open
+ * among the closed. */
+function Strip({ places, runningKept, down, cli, pageOf }: { places: RailGroup[]; runningKept: KnownPlaceInfo[]; down: KnownPlaceInfo[]; cli: AppModel[]; pageOf: (group: RailGroup) => string | null }): JSX.Element {
   const cell = "tone-host relative flex size-9 shrink-0 items-center justify-center rounded-lg bg-surface outline-none hover:bg-surface-2 focus-visible:ring-1 focus-visible:ring-accent/60";
+  // As the list's rows: running (with sessions, then with none open yet),
+  // then what isn't running (down desktop Apps, then idle CLI Apps).
+  const kept = [...runningKept.map((place) => ({ place, running: true })), ...down.map((place) => ({ place, running: false }))];
+  const downKeys = [...down.map((place) => `p:${place.id}`), ...cli.map((app) => `c:${app.id}`)];
+  const firstDown = places.length + runningKept.length > 0 ? (downKeys[0] ?? null) : null;
+  // The not-running group's start, only after something that runs.
+  const divider = (key: string) => (key === firstDown ? "ml-1 border-l border-divider pl-3" : undefined);
   return (
     <ul className="flex gap-2 overflow-x-auto pb-1" data-testid="home-apps-strip">
       {places.map((group) => {
@@ -283,19 +295,19 @@ function Strip({ places, kept, cli, pageOf }: { places: RailGroup[]; kept: Known
           </li>
         );
       })}
-      {kept.map((place) => {
+      {kept.map(({ place, running }) => {
         const name = appName(knownAppWord(place), desktopProfile(place.instance, place.profile));
         return (
-          <li key={place.id}>
-            <button type="button" className={cell + " opacity-70"} aria-label={`${place.app_pid !== null ? "Open" : "Start"} ${name}`} title={name} onClick={() => start(place, name)} disabled={place.app_pid === null && place.cannot_start !== null} data-testid={place.app_pid !== null ? "home-app-kept" : "home-app-closed"}>
+          <li key={place.id} className={divider(`p:${place.id}`)} data-group={running ? undefined : "not-running"}>
+            <button type="button" className={cell} aria-label={`${place.app_pid !== null ? "Open" : "Start"} ${name}`} title={name} onClick={() => start(place, name)} disabled={place.app_pid === null && place.cannot_start !== null} data-testid={place.app_pid !== null ? "home-app-kept" : "home-app-closed"}>
               <AppIcon appId={place.app_id} appPid={null} name={knownAppWord(place)} size={24} className={appTone(false)} tip={toneTip(false, place.folder)} />
             </button>
           </li>
         );
       })}
       {cli.map((app) => (
-        <li key={app.id}>
-          <button type="button" className={cell + " opacity-70"} aria-label={`Open ${app.defaultName}'s page`} title={app.defaultName} onClick={() => openApp(app.id)} data-testid="home-app-cli">
+        <li key={app.id} className={divider(`c:${app.id}`)} data-group="not-running">
+          <button type="button" className={cell} aria-label={`Open ${app.defaultName}'s page`} title={app.defaultName} onClick={() => openApp(app.id)} data-testid="home-app-cli">
             <AppIcon appId={app.appId} appPid={null} name={app.app} size={24} className={appTone(false)} tip={toneTip(false)} />
           </button>
         </li>
@@ -337,7 +349,7 @@ export function HomeApps({ items, accounts = NO_ACCOUNTS, strip = false }: { ite
   if (strip) {
     return (
       <HomeSection id="home-apps" label="Your apps" count={total} className="min-w-0">
-        <Strip places={places} kept={kept} cli={idleCli} pageOf={pageOf} />
+        <Strip places={places} runningKept={runningKept} down={down} cli={idleCli} pageOf={pageOf} />
       </HomeSection>
     );
   }
