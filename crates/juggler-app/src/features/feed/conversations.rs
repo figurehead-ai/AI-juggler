@@ -177,10 +177,10 @@ fn items_of(
     seen: bool,
     read: Option<&Budget>,
 ) -> Vec<Placed> {
+    let at_work = matches!(row.state.as_deref(), Some("working" | "asks_you"));
     if let Some(budget) = read
-        && let Some(ends) = super::turns::ends_of(&conversation.path, budget)
+        && let Some(ends) = super::turns::ends_while(&conversation.path, budget, at_work)
     {
-        let at_work = matches!(row.state.as_deref(), Some("working" | "asks_you"));
         let told: Vec<&TurnEnd> = ends.iter().filter(|end| end.ended(at_work)).collect();
         if !told.is_empty() {
             return told

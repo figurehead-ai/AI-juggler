@@ -660,3 +660,32 @@ fn the_su1_labs_sessions_are_turn_posts() {
     assert!(turns >= 8, "{turns} turn posts");
     assert!(feed.items.iter().all(|item| item.kind != "worked"));
 }
+
+/// AJ-E805 R3 (idle CPU, 0.5.3): while its session works, a transcript
+/// whose newest turn is the open one read isn't read again at each page
+/// (it grows with every step: read from the turn's request on, it cost
+/// the feed 200 to 650 ms a page); once the session stops, it is.
+#[test]
+fn a_working_sessions_open_turn_isnt_read_again_at_each_page() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path().join("calc");
+    let path = dir.path().join("t.jsonl");
+    let mut lines = turns(&cwd);
+    lines.truncate(8);
+    std::fs::write(&path, lines.join("\n") + "\n").unwrap();
+    let budget = super::Budget::of(std::time::Duration::from_secs(60));
+    let first = super::ends_while(&path, &budget, true).unwrap();
+    assert!(first.last().unwrap().last, "its newest turn is open");
+    append(&path, &turns(&cwd)[8..]);
+    // At work: what was read stands, nothing is read.
+    let again = super::ends_while(&path, &budget, true).unwrap();
+    assert!(Arc::ptr_eq(&first, &again));
+    // Stopped: read, and the turn that came is there.
+    let after = super::ends_while(&path, &budget, false).unwrap();
+    assert!(!Arc::ptr_eq(&first, &after));
+    assert_eq!(
+        after.last().unwrap().facts.request.as_deref(),
+        Some("Now add div")
+    );
+    assert_eq!(after.as_slice(), super::whole(&path).unwrap().as_slice());
+}

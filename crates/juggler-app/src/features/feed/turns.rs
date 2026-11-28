@@ -39,6 +39,15 @@ use crate::state::AppState;
 /// The most time a page spends reading transcripts it hasn't read.
 pub const PAGE_BUDGET: Duration = Duration::from_millis(250);
 
+/// AJ-E805 R3 (idle CPU, 0.5.3): while its session works, a transcript's
+/// newest turn is open (its post comes when it ends), and the file grows
+/// with every step: read again from the turn's request on at every page,
+/// it cost the feed 200 to 650 ms a page (0.5.2's page: 48 ms), growing
+/// with the turn (`docs/qa/evidence/AJ-E805/idle-0.5.3.md`). So while it
+/// works its transcript is read at most this often (a new request that
+/// ends the turn before it is told within it), and at once when it stops.
+pub const AT_WORK_EVERY: Duration = Duration::from_secs(60);
+
 /// The most transcripts kept.
 const KEPT_MAX: usize = 256;
 
@@ -113,6 +122,8 @@ struct Kept {
     stamp: String,
     len: u64,
     ends: Arc<Vec<TurnEnd>>,
+    /// When it was read.
+    read: Instant,
 }
 
 static KEPT: LazyLock<Mutex<HashMap<PathBuf, Kept>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
@@ -149,10 +160,23 @@ pub fn forget() {
 /// no turns) or the budget is spent.
 #[must_use]
 pub fn ends_of(path: &Path, budget: &Budget) -> Option<Arc<Vec<TurnEnd>>> {
+    ends_while(path, budget, false)
+}
+
+/// [`ends_of`], for a conversation `at_work` (its live look says working
+/// or asking): what was read stands while its newest turn is still the
+/// open one it read and [`AT_WORK_EVERY`] hasn't passed (that turn isn't
+/// told while it works; the turns before it are as read).
+#[must_use]
+pub fn ends_while(path: &Path, budget: &Budget, at_work: bool) -> Option<Arc<Vec<TurnEnd>>> {
     let (stamp, len) = now_of(path)?;
     let was = KEPT.lock().ok()?.get(path).cloned();
     if let Some(was) = &was
-        && was.stamp == stamp
+        && (was.stamp == stamp
+            || (at_work
+                && len > was.len
+                && was.ends.last().is_some_and(|end| end.last)
+                && was.read.elapsed() < AT_WORK_EVERY))
     {
         return Some(Arc::clone(&was.ends));
     }
@@ -174,6 +198,7 @@ pub fn ends_of(path: &Path, budget: &Budget) -> Option<Arc<Vec<TurnEnd>>> {
                 stamp,
                 len,
                 ends: Arc::clone(&ends),
+                read: Instant::now(),
             },
         );
     }
