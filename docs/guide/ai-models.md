@@ -1,11 +1,10 @@
 # AI models, and how we test them
 
-AI Juggler can sum up an agent's finished turn in the feed, write a short
-review of it, put a digest together while you're away, and fill in a watch
-from what you ask Bot. These are **on by default** wherever a model can run
-them, and each can be switched off on its own. Bot's written answers are a
-Beta you turn on yourself. Everything runs on this Mac: nothing you write
-is sent anywhere.
+AI Juggler can answer your questions in Bot, sum up an agent's finished
+turn in the feed, write a short review of it, put a digest together while
+you're away, and fill in a watch from what you ask Bot. These are **on by
+default** wherever a model can run them, and each can be switched off on
+its own. Everything runs on this Mac: nothing you write is sent anywhere.
 
 Whatever a model writes is tagged **AI**. If a line is wrong, mark it with
 **This is wrong** beside it. Your marks stay on this Mac; they never leave
@@ -76,8 +75,6 @@ found).
 - **Tested:** on by default, with how often it was wrong in our tests in
   its note. Switch it off in **Each job uses** if you'd rather have the
   plain version.
-- **Beta** (Bot's written answers): offered as a Beta you turn on
-  yourself.
 - **Not yet:** not tested in its current form on that model, or the plain
   version is still better. That job keeps its plain version.
 

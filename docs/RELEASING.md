@@ -426,8 +426,8 @@ retries only Apple's known transient failures (up to four tries, 30 s,
 fails on one of them, re-run its failed jobs from the run page.
 
 **The AI jobs' accuracy round (D-157), every release.** The AI jobs run
-by default wherever an engine runs them (the feed's summaries, turn
-reviews, the digest, Bot's watch card); their accuracy bars (D-130,
+by default wherever an engine runs them (Bot's answers, the feed's
+summaries, turn reviews, the digest, Bot's watch card); their accuracy bars (D-130,
 D-149) are targets each release moves towards, not ship gates. So every
 release, before its Beta promotion, runs one short round per AI job:
 1. **Cases:** the job's held-out set, plus new ones from "This is wrong"
@@ -454,6 +454,26 @@ release, before its Beta promotion, runs one short round per AI job:
 The hard lines are never traded for a default: nothing acted on or saved
 without the user's click, the injection guards, and the support check
 that refuses an unsupported claim (a refused draft shows the plain words).
+
+**The round's open list** (each round starts here, and strikes what it
+measured; first written for 0.5.4 from D-157's gaps):
+- **Qwen3 1.7B's feed summary** was measured in v14 with datamarking off;
+  the app runs downloaded models with it on (`feed::line::Options::LOCAL`).
+  Measure it as it ships.
+- **Qwen3 1.7B's and Granite 4.1 3B's feed summaries** predate the facts
+  fixes G48–G50 and the piped-test and verify-and-restore fixes after
+  v14's re-measure (Apple's model alone was re-measured): measure both
+  again on the same held-out turns.
+- **Nemotron 3 Nano 4B and Gemma 4 E2B** have never run the current feed
+  summary (D-152's design): measure them, or keep their `not_yet` with its
+  note.
+- **The digest on every downloaded model** has never run map and reduce
+  (D-149): measure Qwen3 1.7B and Granite 4.1 3B first.
+- **The turn review's figures** are v5 round 3's as run (code-template
+  errors included, fixed since); re-measure on a fresh blind set.
+- **The digest on Apple's model** rests on 17 pairs (v6): a larger set.
+- **The watch card's figures** aren't blind (v13's misses were read
+  before the code was written): a fresh blind set.
 
 **When to promote (D-138).** Releases flow continuously: every good batch goes to main and Nightly, at most one planned nightly a day. Promotions are periodic, not per version: at each beta promotion point, about every 3 days, the latest nightly that has been tested long enough goes to beta, and the nightlies in between are skipped. Stable works the same way from beta, at its own, longer cadence, and takes the latest beta with enough soak and testing, whatever its version. Nothing is frozen for a soak.
 
