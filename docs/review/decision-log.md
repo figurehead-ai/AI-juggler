@@ -3960,3 +3960,21 @@ With an AI ready, a question with no AI Juggler records in it ("what is 3+5") ge
   - a task with no such row stays open, so Stable still fails on it.
 - **Where:** ROADMAP's 0.5 section carries the line; AJ-E807's and AJ-E1010's status lines say "proven during the first 0.5 Stable promotion (D-156); rehearsals are the gate evidence". The selftest covers each case.
 - **Amends** D-155's "a line is promoted to Beta or Stable only with a clean scope report" for these named tasks only: every other task still needs to be done and proven, or deferred by the maintainer, before Beta and before Stable.
+
+### D-157 — AI on by default where an engine runs: the feed summary, the digest, the turn reviews and Bot's watch confirm card; accuracy bars are improvement targets, not ship gates (2026-11-28)
+
+- **Ruling** (the maintainer, 2026-11-28, relayed by the coordinating session): "I told you to enable it by default. If they are wrong we work on fixing them every release until they have improved; we work on them but we keep them… if we are aiming for 100% perfection we will never release anything… we do 100% our best but we can't be held hostage either."
+- **On by default, from 0.5.3**, wherever an engine runs (Apple's model first):
+  - the feed's AI summary of a turn (AJ-E3831);
+  - the digest (AJ-E3712, AJ-E3831);
+  - the turn reviews' lines (AJ-E3820);
+  - Bot's watch confirm card (D-153's opt-in Beta).
+  - Each is tagged AI and carries "Show its words" (where it summarises) and "This is wrong". Each can still be turned off by the user, one by one. The Watches form pre-fill stays as it is.
+- **Code keeps what is code's:** the status a post ends on, the facts, the counts and the citations. The templates (D-154's plain path, 0.5.3's stand-up templates) are the fallback when no engine runs or the support check refuses a draft.
+- **What stays hard, never traded for a default:**
+  - nothing is acted on or saved without the user's click;
+  - security, privacy and the injection guards;
+  - no record or citation that doesn't exist: the support gate keeps refusing unsupported claims (D-149 amendment 2), and a refused draft falls back.
+- **Accuracy:** D-130's and D-149's bars become per-release improvement targets, not ship gates. The model notes stay honest, in plain numbers (e.g. "about 1 in 5 has a wrong detail; tell us with This is wrong").
+- **Every release from now on:** a short accuracy round per AI job, recording its numbers and one concrete improvement. "This is wrong" reports, kept on this Mac only (nothing leaves it), feed the next round's test cases.
+- **Supersedes** D-149's and D-154's opt-in lines (the four jobs "still off", the feed line "an opt-in Beta"), and D-153's opt-in for the confirm card. D-149 amendment 2's support gate stands. The model lists (builtin, nightly), the ledger notes, Settings › AI › Models and the settings copy follow.
