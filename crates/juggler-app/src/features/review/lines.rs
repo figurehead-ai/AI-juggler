@@ -34,7 +34,7 @@
 //! lines whole and on the right file (`docs/qa/evidence/AJ-E3833/`). With
 //! it the model wrote one file's path as the message spells it
 //! ("format.ts"), so a path is read as the one changed file of that name
-//! ([`file_named`]); the check on the words is unchanged.
+//! (`file_named`); the check on the words is unchanged.
 
 use std::fmt::Write as _;
 use std::time::{Duration, Instant};
