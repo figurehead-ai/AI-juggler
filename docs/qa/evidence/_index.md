@@ -351,13 +351,11 @@
 | AJ-E3712 | (no claims yet) | 2026-11-20 | [manifest](AJ-E3712/manifest.md) |
 | AJ-E3713 | FAIL1 PASS8 | 2026-11-26 | [manifest](AJ-E3713/manifest.md) |
 | AJ-E3801 | PASS5 | 2026-11-16 | [manifest](AJ-E3801/manifest.md) |
-| AJ-E3802 | PASS8 | 2026-11-28 | [manifest](AJ-E3802/manifest.md) |
-| AJ-E3803 | PASS8 | 2026-11-28 | [manifest](AJ-E3803/manifest.md) |
 | AJ-E3804 | PASS3 | 2026-11-20 | [manifest](AJ-E3804/manifest.md) |
 | AJ-E3805 | PASS3 | 2026-11-20 | [manifest](AJ-E3805/manifest.md) |
 | AJ-E3806 | PASS6 | 2026-11-28 | [manifest](AJ-E3806/manifest.md) |
 | AJ-E3808 | PASS3 | 2026-11-20 | [manifest](AJ-E3808/manifest.md) |
-| AJ-E3810 | PASS13 | 2026-11-28 | [manifest](AJ-E3810/manifest.md) |
+| AJ-E3810 | PASS12 | 2026-11-18 | [manifest](AJ-E3810/manifest.md) |
 | AJ-E3811 | PASS3 | 2026-11-18 | [manifest](AJ-E3811/manifest.md) |
 | AJ-E3812 | (no claims yet) | 2026-11-20 | [manifest](AJ-E3812/manifest.md) |
 | AJ-E3813 | (no claims yet) | 2026-11-20 | [manifest](AJ-E3813/manifest.md) |
