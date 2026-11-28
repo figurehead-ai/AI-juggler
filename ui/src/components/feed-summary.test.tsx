@@ -88,4 +88,23 @@ describe("AJ-E3831 — the feed's AI summary on a finished turn's post", () => {
     expect(screen.queryByTestId("feed-summary")).toBeNull();
     expect(screen.queryByTestId("feed-summary-probe")).toBeNull();
   });
+
+  it("AJ-E3705: a Claude app post asks for its summary when its turn ends are seen, and one whose aren't asks nothing", async () => {
+    const APP = { ...CLI, desktop: true };
+    const conversation = (id: string, seen: boolean) =>
+      done(id, { coalesce: `c:acc-work:${id}`, author: seen ? { ...APP, turn_ends: true } : APP, target: { session_id: null, account_id: "acc-work", conversation_id: id, project_id: null, page: null, task_id: null, pool_id: null, thread_id: null } });
+    Reflect.set(window, "__AIJ_FEED__", [conversation("c1", true)]);
+    window.__AIJ_AI_JOBS__ = [job({})];
+    window.__AIJ_FEED_LINES__ = { c1: SHOWN, c2: SHOWN };
+    feed();
+    expect((await screen.findByTestId("feed-summary-line")).textContent).toBe(SHOWN.line);
+    cleanup();
+    forgetSharedReads();
+    window.__AIJ_AI_JOBS__ = [job({})];
+    Reflect.set(window, "__AIJ_FEED__", [conversation("c2", false)]);
+    feed();
+    await screen.findAllByTestId("feed-card");
+    expect(screen.queryByTestId("feed-summary")).toBeNull();
+    expect(screen.queryByTestId("feed-summary-probe")).toBeNull();
+  });
 });

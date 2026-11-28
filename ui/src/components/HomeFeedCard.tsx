@@ -102,12 +102,16 @@ function Review({ sessionId, subject, onReview }: { sessionId: string; subject: 
 const TURN_ENDS = new Set(["finished", "failed", "crashed", "ended", "stopped"]);
 
 /** AJ-E3820 R3, R5: the post's turn, as its review asks for it, when the
- * review covers it: a turn's end of a command-line App whose tool the
- * review job covers (the AI query says which), with its session or
- * conversation. */
-function reviewAskOf(card: FeedCard, post: FeedItemInfo, covers: readonly string[] | undefined): ReviewAsk | null {
+ * review covers it: a turn's end of an App whose tool the review job
+ * covers (the AI query says which) and whose turn ends AI Juggler sees
+ * (AJ-E3705: the post says so, `turn_ends`, for a desktop app's too:
+ * the Claude app's Code tab, the Codex app), with its session or
+ * conversation. A post that doesn't say keeps the old rule: a
+ * command-line App's. */
+export function reviewAskOf(card: Pick<FeedCard, "rolled">, post: FeedItemInfo, covers: readonly string[] | undefined): ReviewAsk | null {
   const provider = post.author.provider;
-  if (card.rolled || !TURN_ENDS.has(post.kind) || !provider || post.author.desktop || !covers?.includes(provider)) return null;
+  const seen = post.author.turn_ends ?? !post.author.desktop;
+  if (card.rolled || !TURN_ENDS.has(post.kind) || !provider || !seen || !covers?.includes(provider)) return null;
   const { session_id, account_id, conversation_id } = post.target;
   if (!session_id && !(account_id && conversation_id)) return null;
   return { session_id, account_id, conversation_id, until_ms: post.at_ms, ended: post.kind };
