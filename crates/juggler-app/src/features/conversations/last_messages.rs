@@ -141,6 +141,9 @@ fn read_by(path: Option<&Path>, ask: &Ask, lines: Lines) -> LastMessagesInfo {
     let Some(path) = path else {
         return LastMessagesInfo::without("none");
     };
+    if juggler_adapters::stored_turns::is_store(path) {
+        return read_stored(path, ask, lines);
+    }
     let now = stamp(path).ok();
     // The page shows the end already and the file hasn't changed: no read.
     if ask.before.is_none() && now.is_some() && ask.known == now {
@@ -179,6 +182,67 @@ fn read_by(path: Option<&Path>, ask: &Ask, lines: Lines) -> LastMessagesInfo {
         }
         Ok(Back::Compressed) => LastMessagesInfo::without("compressed"),
         Err(_) => LastMessagesInfo::without("unreadable"),
+    }
+}
+
+/// AJ-E3705 Part C: the same of a conversation a tool keeps in a store
+/// (its link, `<store>#<id>`): its adapter's turns, through the feed's
+/// bounds and redaction, keyed by their rows (the offsets a page passes
+/// back), stamped by the session's rows.
+fn read_stored(path: &Path, ask: &Ask, lines: Lines) -> LastMessagesInfo {
+    use juggler_adapter::stored_turns::StoredWindow;
+    let now = stamp(path).ok();
+    if ask.before.is_none() && now.is_some() && ask.known == now {
+        return LastMessagesInfo {
+            stamp: now,
+            ..LastMessagesInfo::without("unchanged")
+        };
+    }
+    let max = ask.max.unwrap_or(TURNS).clamp(1, TURNS_MAX);
+    let window = match (ask.before, ask.from) {
+        (Some(before), _) => StoredWindow::Before(before),
+        (None, Some(from)) => StoredWindow::From(from),
+        (None, None) => StoredWindow::Last,
+    };
+    let Some(read) = juggler_adapters::stored_turns::read(path, window) else {
+        return LastMessagesInfo::without("unreadable");
+    };
+    let mut turns = juggler_adapters::conversation_feed::stored_feed_turns(
+        &read,
+        &super::feed::template(lines),
+    );
+    let mut earlier = read.earlier;
+    if turns.len() > max {
+        if ask.from.is_some() {
+            // Following along: the turns from where it asked, the rest
+            // the next read's.
+            turns.truncate(max);
+        } else {
+            turns.drain(..turns.len() - max);
+            earlier = turns.first().map(|turn| turn.offset);
+        }
+    }
+    let generation = super::feed::generation_of(path, 0, 0);
+    let last = turns.len().saturating_sub(1);
+    let open = ask.before.is_none();
+    let turns: Vec<TurnInfo> = turns
+        .iter()
+        .enumerate()
+        .map(|(index, turn)| {
+            turn_info(
+                turn,
+                generation,
+                open && index == last,
+                juggler_adapters::conversation_feed::Layout::Stretches,
+            )
+        })
+        .collect();
+    LastMessagesInfo {
+        state: "shown".to_owned(),
+        redacted: turns.iter().map(|turn| turn.redacted).sum(),
+        turns,
+        earlier,
+        stamp: now,
     }
 }
 

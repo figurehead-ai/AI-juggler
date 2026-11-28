@@ -21,7 +21,10 @@ bitflags::bitflags! {
         /// state reports); for a desktop app whose conversations are
         /// transcripts the adapter reads ([`Capabilities::APP_TRANSCRIPTS`]),
         /// each turn's end as its transcript records it, read after the
-        /// fact (AJ-E3705).
+        /// fact (AJ-E3705); for a tool that keeps its conversations in a
+        /// store whose turns the adapter reads
+        /// ([`Capabilities::STORED_TURNS`]), each turn's end as the store
+        /// records it (AJ-E3705 Part C).
         const TURN_ENDS = 1 << 0;
         /// A question or an approval the session asks, and its answer.
         const ASKS = 1 << 1;
@@ -132,8 +135,9 @@ impl ToolObserves {
 
     /// The most a tool with these capabilities and kinds can declare:
     ///
-    /// - a command-line session: [`Observes::TERMINAL`]; exact turn ends
-    ///   with the tool's protocol or state reports; limit hits with a
+    /// - a command-line session: [`Observes::TERMINAL`]; turn ends with
+    ///   the tool's protocol or state reports, or a store whose turns the
+    ///   adapter reads ([`Capabilities::STORED_TURNS`], AJ-E3705 Part C); limit hits with a
     ///   limit reader, a quota feed or the protocol (its rate-limit
     ///   errors); the account's room with a quota feed, reported windows
     ///   or plan caps;
@@ -158,8 +162,11 @@ impl ToolObserves {
         );
         let mut room = Observes::empty();
         room.set(Observes::RUNWAY, runway);
+        // AJ-E3705 Part C: a store whose turns the adapter reads holds
+        // each turn's end, whichever kind of App wrote it.
+        let stored = caps.contains(Capabilities::STORED_TURNS);
         let mut cli = Observes::TERMINAL | room;
-        cli.set(Observes::TURN_ENDS, exact);
+        cli.set(Observes::TURN_ENDS, exact || stored);
         cli.set(Observes::LIMIT_HITS, limits);
         let mut desktop =
             if kinds.contains(&ToolKind::Desktop) || caps.contains(Capabilities::DESKTOP_APP) {
@@ -169,7 +176,7 @@ impl ToolObserves {
             };
         desktop.set(
             Observes::TURN_ENDS,
-            caps.contains(Capabilities::APP_TRANSCRIPTS),
+            caps.contains(Capabilities::APP_TRANSCRIPTS) || (stored && !desktop.is_empty()),
         );
         Self {
             cli: if kinds.contains(&ToolKind::Cli) {
@@ -243,6 +250,21 @@ mod tests {
         assert_eq!(rollouts.desktop, Observes::TURN_ENDS);
         let plain = ToolObserves::backed_by(Capabilities::DESKTOP_APP, &[ToolKind::Desktop]);
         assert!(!plain.desktop.contains(Observes::TURN_ENDS));
+    }
+
+    #[test]
+    fn a_store_whose_turns_are_read_backs_turn_ends_for_its_kinds_only() {
+        let store = ToolObserves::backed_by(Capabilities::STORED_TURNS, &[ToolKind::Cli]);
+        assert!(store.cli.contains(Observes::TURN_ENDS));
+        assert!(!store.cli.contains(Observes::LIMIT_HITS));
+        assert!(store.desktop.is_empty(), "no desktop kind: nothing there");
+        let app = ToolObserves::backed_by(
+            Capabilities::STORED_TURNS | Capabilities::DESKTOP_APP,
+            &[ToolKind::Desktop],
+        );
+        assert!(app.desktop.contains(Observes::TURN_ENDS));
+        let plain = ToolObserves::backed_by(Capabilities::RESUME, &[ToolKind::Cli]);
+        assert!(!plain.cli.contains(Observes::TURN_ENDS));
     }
 
     #[test]

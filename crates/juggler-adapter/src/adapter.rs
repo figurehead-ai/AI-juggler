@@ -964,6 +964,30 @@ pub trait ToolTranscripts: ToolIdentity {
         let _ = transcript;
         None
     }
+    /// AJ-E3705 Part C: the turns of the session a store's link names
+    /// (`<store>#<id>`), read-only ([`crate::stored_turns`]), the messages
+    /// `window` names. `None` (the default): not a link to
+    /// this tool's store, the tool doesn't keep its turns there, or the
+    /// rows aren't in the shape the reader knows (never half read). An
+    /// adapter that answers declares [`crate::Capabilities::STORED_TURNS`].
+    #[must_use]
+    fn stored_turns(
+        &self,
+        reference: &Path,
+        window: crate::stored_turns::StoredWindow,
+    ) -> Option<crate::stored_turns::StoredTurns> {
+        let _ = (reference, window);
+        None
+    }
+    /// AJ-E3705 Part C: what the session a store's link names is now (its
+    /// message count and newest change), from one small query, so a read
+    /// kept by it is read again only when it changed. `None` as for
+    /// [`crate::ToolTranscripts::stored_turns`].
+    #[must_use]
+    fn stored_turns_stamp(&self, reference: &Path) -> Option<crate::stored_turns::StoreStamp> {
+        let _ = reference;
+        None
+    }
     /// Creates a watcher over the account's transcript root.
     ///
     /// # Errors

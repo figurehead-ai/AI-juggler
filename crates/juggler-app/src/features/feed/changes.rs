@@ -4,8 +4,9 @@
 //! write calls, never git in the user's projects).
 //!
 //! Only a tool whose adapter reads its transcripts' work
-//! (`reports_activity`: Claude Code, Codex) is read; another tool's posts
-//! carry no stat. A read is kept by the file's stamp, so a page read again
+//! (`reports_activity`: Claude Code, Codex) or its store's turns
+//! (`STORED_TURNS`, AJ-E3705 Part C: `ZCode`, `OpenCode`) is read; another
+//! tool's posts carry no stat. A read is kept by the file's stamp, so a page read again
 //! reads only what changed, and a page spends at most `PAGE_BUDGET` (250 ms) on
 //! files it hasn't read (each read is at most 8 MB back from a file's
 //! end, most a 256 KB window).
@@ -70,7 +71,12 @@ fn read_here(state: &AppState, item: &FeedItemInfo) -> bool {
         state
             .registry
             .get(&HarnessId::new(provider))
-            .is_some_and(|adapter| adapter.reports_activity())
+            .is_some_and(|adapter| {
+                adapter.reports_activity()
+                    || adapter
+                        .capabilities()
+                        .contains(juggler_adapter::Capabilities::STORED_TURNS)
+            })
     })
 }
 

@@ -37,6 +37,35 @@ use rusqlite::{Connection, OptionalExtension};
 /// channels, the ones the installers ship).
 pub const DB_FILE: &str = "opencode.db";
 
+/// AJ-E3705 Part C: its store as the turn reader reads it
+/// (`common::store_turns`): the 1.x `message` and `part` rows (a 2.x
+/// store's `session_message` isn't read: its sessions stay the fallback).
+pub(crate) static TURNS: crate::common::store_turns::Family = crate::common::store_turns::Family {
+    tool: "OpenCode",
+    db_file: DB_FILE,
+    db_folders: &[],
+    canonical: canonical_tool,
+};
+
+/// The name the tool summary knows an OpenCode tool by (its own are
+/// lower case: `packages/opencode/src/tool/*.ts`).
+fn canonical_tool(tool: &str) -> &str {
+    match tool {
+        "bash" => "Bash",
+        "edit" => "Edit",
+        "multiedit" => "MultiEdit",
+        "write" => "Write",
+        "read" => "Read",
+        "glob" => "Glob",
+        "grep" => "Grep",
+        "task" => "Task",
+        "webfetch" => "WebFetch",
+        "websearch" => "WebSearch",
+        "todowrite" => "TodoWrite",
+        other => other,
+    }
+}
+
 /// One OpenCode session, as the list and the linker need it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct OpenCodeSession {

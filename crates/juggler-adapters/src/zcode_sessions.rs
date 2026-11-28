@@ -22,6 +22,16 @@ use std::path::{Path, PathBuf};
 /// The store's file name.
 pub const DB_FILE: &str = "db.sqlite";
 
+/// AJ-E3705 Part C: its store as the turn reader reads it
+/// (`common::store_turns`): the `OpenCode` family's `message` and `part`
+/// rows, its tools named as Claude Code names them (`Bash`, `Edit`).
+pub(crate) static TURNS: crate::common::store_turns::Family = crate::common::store_turns::Family {
+    tool: "ZCode",
+    db_file: DB_FILE,
+    db_folders: &["cli", "db"],
+    canonical: |tool| tool,
+};
+
 /// The store inside a `ZCode` tree (the `.zcode` folder).
 #[must_use]
 pub fn db_of(tree: &Path) -> PathBuf {

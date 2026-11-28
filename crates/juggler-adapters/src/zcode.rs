@@ -496,6 +496,8 @@ impl ToolIdentity for ZCodeAdapter {
             | Capabilities::LIMITS_FROM_PLAN_CAPS
             | Capabilities::LIMIT_HITS
             | Capabilities::PROTOCOL_SERVER
+            // AJ-E3705 Part C: its sessions' turns, from its store.
+            | Capabilities::STORED_TURNS
     }
     fn verified_against(&self) -> &'static [&'static str] {
         VERIFIED_AGAINST
@@ -748,6 +750,21 @@ impl ToolTranscripts for ZCodeAdapter {
                 })
                 .collect()
         })
+    }
+    /// AJ-E3705 Part C: a session's turns from the store, read-only
+    /// ([`crate::common::store_turns`]).
+    fn stored_turns(
+        &self,
+        reference: &Path,
+        window: juggler_adapter::stored_turns::StoredWindow,
+    ) -> Option<juggler_adapter::stored_turns::StoredTurns> {
+        crate::common::store_turns::read(&crate::zcode_sessions::TURNS, reference, window)
+    }
+    fn stored_turns_stamp(
+        &self,
+        reference: &Path,
+    ) -> Option<juggler_adapter::stored_turns::StoreStamp> {
+        crate::common::store_turns::stamp(&crate::zcode_sessions::TURNS, reference)
     }
     fn subagent_support(&self) -> juggler_adapter::SubagentSupport {
         juggler_adapter::SubagentSupport::NotSupported(

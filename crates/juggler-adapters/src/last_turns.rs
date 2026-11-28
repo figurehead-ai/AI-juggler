@@ -222,7 +222,16 @@ fn feed_range(
 ///
 /// The file's metadata can't be read.
 pub fn stamp(path: &Path) -> std::io::Result<String> {
-    let meta = std::fs::metadata(path)?;
+    let meta = match std::fs::metadata(path) {
+        Ok(meta) => meta,
+        // AJ-E3705 Part C: a link into a store whose turns are read is
+        // stamped by its session's rows, its message count for the length.
+        Err(error) => {
+            return crate::stored_turns::stamp(path)
+                .map(|stamp| stamp.text())
+                .ok_or(error);
+        }
+    };
     let changed = meta
         .modified()
         .ok()

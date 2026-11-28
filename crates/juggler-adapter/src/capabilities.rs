@@ -79,6 +79,16 @@ bitflags::bitflags! {
         /// running. A desktop app whose chats live only on the vendor's
         /// servers, or in a store the reader doesn't read, doesn't have it.
         const APP_TRANSCRIPTS = 1 << 18;
+        /// AJ-E3705 Part C (0.5.3): its conversations live in one store
+        /// (a database for every session), and its adapter reads each
+        /// session's turns from it, read-only, after the fact
+        /// (`crate::ToolTranscripts::stored_turns`: the request, the
+        /// agent's words, its calls with their results and the lines an
+        /// edit changed), for every kind of App whose sessions it keeps
+        /// there. Declared only for the record shapes the reader knows; a
+        /// store in any other shape is refused whole and its posts stay
+        /// the honest fallback.
+        const STORED_TURNS = 1 << 19;
     }
 }
 

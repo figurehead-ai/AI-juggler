@@ -92,6 +92,10 @@ pub struct FileChange {
 ///
 /// The file can't be opened or read.
 pub fn turn_changes(path: &Path, until: Option<i64>) -> std::io::Result<Option<TurnChanges>> {
+    // AJ-E3705 Part C: a link into a store whose turns are read.
+    if let Some(changes) = crate::stored_turns::changes(path, until) {
+        return Ok(changes);
+    }
     if is_compressed(path) {
         return Ok(None);
     }

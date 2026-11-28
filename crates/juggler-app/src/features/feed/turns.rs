@@ -358,3 +358,7 @@ pub fn attach(state: &Arc<AppState>, items: &mut [FeedItemInfo], budget: &Budget
 #[cfg(test)]
 #[path = "turns_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "turns_stored_tests.rs"]
+mod stored_tests;

@@ -375,6 +375,8 @@ impl ToolIdentity for OpenCodeAdapter {
             | Capabilities::TRANSCRIPT_WATCH
             | Capabilities::USAGE_TOKENS
             | Capabilities::AGENT_BRIDGE
+            // AJ-E3705 Part C: its sessions' turns, from its 1.x store.
+            | Capabilities::STORED_TURNS
     }
     fn verified_against(&self) -> &'static [&'static str] {
         VERIFIED_AGAINST
@@ -710,6 +712,21 @@ impl ToolTranscripts for OpenCodeAdapter {
     ) -> Vec<juggler_adapter::conversation::StoredConversation> {
         crate::opencode_store::stored_conversations(&self.db_path(state_dir))
     }
+    /// AJ-E3705 Part C: a session's turns from the 1.x store, read-only
+    /// ([`crate::common::store_turns`]).
+    fn stored_turns(
+        &self,
+        reference: &Path,
+        window: juggler_adapter::stored_turns::StoredWindow,
+    ) -> Option<juggler_adapter::stored_turns::StoredTurns> {
+        crate::common::store_turns::read(&crate::opencode_store::TURNS, reference, window)
+    }
+    fn stored_turns_stamp(
+        &self,
+        reference: &Path,
+    ) -> Option<juggler_adapter::stored_turns::StoreStamp> {
+        crate::common::store_turns::stamp(&crate::opencode_store::TURNS, reference)
+    }
 }
 
 impl ToolQuota for OpenCodeAdapter {
@@ -863,7 +880,10 @@ pub fn opencode_spec() -> juggler_adapter::ToolSpec {
         more_release_feeds: Vec::new(),
         update_command: Some("opencode upgrade".to_owned()),
         // ADR-0036 §2.2: inside `ToolObserves::backed_by` its capabilities.
-        observes: juggler_adapter::ToolObserves::cli(juggler_adapter::Observes::TERMINAL),
+        // AJ-E3705 Part C: each turn's end as its store records it.
+        observes: juggler_adapter::ToolObserves::cli(
+            juggler_adapter::Observes::TERMINAL.union(juggler_adapter::Observes::TURN_ENDS),
+        ),
         floor: juggler_adapter::FloorFamilies::all("maker-garage"),
     }
 }

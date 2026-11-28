@@ -19,7 +19,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use juggler_adapter::Observes;
+use juggler_adapter::{Capabilities, Observes};
 use juggler_adapters::turn_changes::{TurnChanges, turn_changes};
 use juggler_core::model::{HarnessId, SessionId};
 
@@ -56,7 +56,8 @@ impl Read {
 }
 
 /// Whether a tool's App of this kind tells each turn's end, and the turn
-/// reader reads its transcripts.
+/// reader reads its transcripts (or, AJ-E3705 Part C, its store's turns:
+/// the readers below take a store's link as they take a file).
 pub(crate) fn sees_turn_ends(state: &AppState, tool: &str, desktop: bool) -> bool {
     state
         .registry
@@ -68,7 +69,11 @@ pub(crate) fn sees_turn_ends(state: &AppState, tool: &str, desktop: bool) -> boo
             } else {
                 observes.cli
             };
-            kind.contains(Observes::TURN_ENDS) && adapter.reports_activity()
+            // Its transcripts' work is read, or (AJ-E3705 Part C) its
+            // store's turns.
+            kind.contains(Observes::TURN_ENDS)
+                && (adapter.reports_activity()
+                    || adapter.capabilities().contains(Capabilities::STORED_TURNS))
         })
 }
 
