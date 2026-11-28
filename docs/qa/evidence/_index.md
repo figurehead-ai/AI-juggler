@@ -358,6 +358,7 @@
 | AJ-E3811 | PASS3 | 2026-11-18 | [manifest](AJ-E3811/manifest.md) |
 | AJ-E3812 | (no claims yet) | 2026-11-20 | [manifest](AJ-E3812/manifest.md) |
 | AJ-E3813 | (no claims yet) | 2026-11-20 | [manifest](AJ-E3813/manifest.md) |
+| AJ-E3814 | PASS7 | 2026-11-28 | [manifest](AJ-E3814/manifest.md) |
 | AJ-E3816 | (no claims yet) | 2026-11-20 | [manifest](AJ-E3816/manifest.md) |
 | AJ-E3817 | (no claims yet) | 2026-11-20 | [manifest](AJ-E3817/manifest.md) |
 | AJ-E3820 | PASS5 UNPROVEN1 | 2026-11-26 | [manifest](AJ-E3820/manifest.md) |

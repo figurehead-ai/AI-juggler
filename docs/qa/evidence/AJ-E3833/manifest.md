@@ -10,7 +10,7 @@ and 1300, both themes; 99-bot-breakdown re-captured, critiqued and stamped). G75
 open." when the line doesn't say so (vitest `bot-watch-draft.test.tsx`; 99-watch-prefill
 re-captured). All five commits are ancestors of this branch's HEAD (`git merge-base --is-ancestor`).
 
-R2: PASS (the walk kit; the Safari comparison not made) — 0567af515, `scripts/qa/lab_drive.swift`.
+R2: the walk kit PASS (test: `lab_drive --selftest`); the lab-Safari placement check: walk batch (D-137), not run yet — 0567af515, `scripts/qa/lab_drive.swift`.
 An untitled window of Dev's pid whose control is the AXButton described "Siri Waveform Orb" (G76's
 identification, 04fd91cc3) is macOS's text-input orb: `windows` labels its AX line and its CG line
 "macOS text-input orb at X,Y (macOS's own, shown for about 30 s after a field takes focus; not AI
@@ -84,6 +84,6 @@ Usability reasoning: written in the task, (1) to (6) (PAT-USE). Nothing visible 
 gallery: the review's fixtures carry no model lines, so no family is re-captured and no gate
 baseline is expected to change.
 
-Left: the task's quality gate "the RW1 rows that showed each, re-walked" (R27's edits turn on a lab
-Dev, the Part T rows) is a Sonnet walk on a lab, not run in this build; the Safari placement check
-(R2).
+Left, in the walk batch (D-137), so the task is IN-PROGRESS (2026-11-28), not DONE: the task's
+quality gate "the RW1 rows that showed each, re-walked" (R27's edits turn on a lab Dev, the Part T
+rows), a Sonnet walk on a lab not run in this build; and R2's lab-Safari placement check.
