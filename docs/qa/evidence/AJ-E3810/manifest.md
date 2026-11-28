@@ -1,7 +1,9 @@
 # Evidence manifest — AJ-E3810
 
 Task: AJ-E3810 (the `models` section of the remote config, D-131).
-Status: **DONE for the design, the schema and the typed section.** The
+Status: **IN-PROGRESS (2026-11-28).** The design, the schema, the typed section and the stop
+(`local_models_on`, built 910b59b11) are done and tested; the stop's registration in the app's
+flags and the published schema is the one row left. The
 amendment is [ADR-0035 §11](../../../adr/0035-remote-config.md),
 accepted 2026-11-18 by the coordinating session's review. Open question
 3 (where our own model files are hosted) waits for the maintainer.
@@ -20,7 +22,8 @@ cargo `juggler-remote-config` `tests/lists.rs`.
 | R2 the schema in `config/remote/schema.json` | `remote_config::service::tests::the_published_schema_is_the_apps_own` (the registry's export, every channel source checked against it) | equal to the export | pass | PASS | the AJ-E3810 section commit | 2026-11-18 | Claude Opus (self) |
 | R2 the trust rules: an unsigned or forged section is never read | `models::tests::an_unsigned_or_forged_models_section_is_never_read` (a genuine file is read; the same payload under another signature and a file with no signed part are refused; the app then offers the built-in list) | refused; built-in list only | pass | PASS | the AJ-E3810 section commit | 2026-11-18 | Claude Opus (self) |
 | R2 the kill switch and an absent section (§11.4) | `models::tests::the_listing_tells_unread_from_empty` (no file, no section and a newer schema read as unread; an empty section as read; the section's Apple entry replaces the built-in one); `juggler-remote-config` `tests/lists.rs` `a_newer_or_broken_list_gives_nothing` | unread is not empty | pass | PASS | the AJ-E3810 section commit | 2026-11-18 | Claude Opus (self) |
-| R2 `local_models_on`, the engine-wide stop | declared with the local engine (AJ-E3802, AJ-E3813) | — | not built here: no engine runs a downloaded model yet | PENDING | — | — | — |
+| R2 `local_models_on`, the engine-wide stop (§11.4) | `features::ai::router_tests::the_local_models_stop_hides_every_downloaded_model_and_bot_falls_back` (a fake local helper that marks its start; a signed file with `local_models_on: false`) | `OffOnly`, on by default; off: no card, no helper started, a running one let go, no downloaded model offered, recommended or picked, Bot on Apple's model, the files kept; on: the same engines run Bot on the downloaded model | passed | PASS (test) | 910b59b11 | 2026-11-28 | Claude Opus (self) |
+| R2 `local_models_on` registered with the app's flags | `features/flags/mod.rs` `DECLARED` and the regenerated `config/remote/schema.json` | the published file can reach it | not done: both files are outside this builder's scope; asked of the coordinating session | open (coordinator) | — | — | — |
 | R3 the config can't add an engine | `models::tests::an_unknown_engine_or_format_drops_the_whole_entry`; `apples_entry_can_never_fetch_and_only_one_is_read` (Apple with a URL or a hash dropped; a second Apple entry dropped) | dropped whole | pass | PASS | the AJ-E3810 section commit | 2026-11-18 | Claude Opus (self) |
 | R4 a withdrawn model stays usable with a note | `models::tests::withdrawn_models_stay_usable_with_a_note`; `a_downgraded_entry_never_replaces_the_installed_file` | withdrawn or absent: Withdrawn (works, note); unread: Unknown (works, no note); another file under the same id: ignored | pass | PASS | the AJ-E3810 section commit | 2026-11-18 | Claude Opus (self) |
 | R5 listed only after passing D-130 for a job other than attention; the verdict recorded in `config/remote/models-ledger.json`, confirmed by Opus | `models::ledger::every_channel_source_passes_the_ledger`; `the_ledger_states_round_3s_basis_honestly`; `the_publisher_refuses_what_the_ledger_does_not_back` (a raised verdict, a changed file under an old id, only attention passing, a link in a line, an id not in the ledger; a narrowed verdict accepted); `the_ledger_must_back_each_pass` (missing evidence, not confirmed by Opus, round 3's basis on another id, no file recorded yet) | refused as listed | pass | PASS | the AJ-E3810 section commit | 2026-11-18 | Claude Opus (self) |
@@ -29,7 +32,8 @@ cargo `juggler-remote-config` `tests/lists.rs`.
 
 **The nightly source** now lists Apple's model, Qwen3 1.7B, Nemotron 3
 Nano 4B, Granite 4.1 3B and Gemma 4 E2B, with the verdicts and lines of
-round 3's recommendation table. The source changes nothing live until
-Publish config runs with the maintainer's approval. Qwen3 4B Instruct
+round 3's recommendation table. 2026-11-28: the nightly
+file is published (serial 3, read by the coordinating session); beta and
+stable answer 404 until their own Publish config. Qwen3 4B Instruct
 waits for our own conversion (open question 3) and its verification
 run. Beta and stable list nothing yet.

@@ -67,7 +67,7 @@
 **Research basis**: D-121; ADR-0033 and its amendments; the AJ-E3709 evaluation and blind review under `docs/qa/evidence/AJ-E3709/`; `docs/research/feed-summaries-and-orchestrator-options.md`.
 **Handover note**: Opus writes this (architecture). Build nothing here. Keep the seam small: three needs, three capabilities. The router must not know any one tool or model by name outside the engines' own modules.
 
-### AJ-E3802 The router and the seam: jobs, engines, capabilities, hidden when no engine | Status: IN-PROGRESS (2026-11-18: Req 2 and Req 4 restored under D-131, see the note below. Built: the seam, the router, the one query (`ai_jobs`, `ai://jobs-changed`, `ui/src/lib/ai-availability.ts`), Apple's engine behind the Swift helper, the local and server stubs, the matrix (`features/ai/fixtures/router-matrix.txt`) and the engine-name lint. On the reference Mac (Apple Intelligence on, 8,192 tokens) the query says review and Chat `beta_off` with their Beta off and `ready` on Apple's model, chosen as recommended, with it on; feed, digest and watches `off`. Open: the walk with Apple Intelligence turned off by hand, `docs/qa/evidence/AJ-E3802/manifest.md`, and the helper in the signed .app) | Priority P0 | Effort L | Depends: AJ-E3801, AJ-E3708
+### AJ-E3802 The router and the seam: jobs, engines, capabilities, hidden when no engine | Status: IN-PROGRESS (2026-11-28: R1, R3, R4 and R5 PASS and R2's engines PASS by test, `docs/qa/evidence/AJ-E3802/manifest.md`; open: the real-Mac walk with Apple Intelligence on and off, idle CPU and the with-and-without captures (walk batch, D-137), and the Windows and Linux builds at the release's CI; the helper in the signed .app is the release workflow's, outside this task) | Priority P0 | Effort L | Depends: AJ-E3801, AJ-E3708
 **Rescoped 2026-11-18**: Chat v1 ships as the look-up view: found records with links, no written answer (ADR-0033, 659da7fec; D-120's rule, D-121 point 4). Req 2's Apple engine bridge and the local-model stub, and Req 4's move of "AJ-E3711's detection and tiers" (nothing of it is built) are not shipped by D-120's rule (ADR-0033 verdicts). Req 1, 3 and 5 stand for the look-up view, whose job is always available (no engine needed).
 **Restored 2026-11-18 under D-131 (the coordinating session's call)**: D-131's accepted table ([v5-final.md](../qa/evidence/AJ-E3709/v5-final.md)) ships the turn review and Chat as opt-in Beta, attention as code, and the feed line, the digest and watches as "not yet". So the rescope above no longer holds for Req 2 and Req 4:
 - **Req 2 is back:** Apple's engine is real, behind a small Swift helper (ADR-0033 §4.1), and works only when Apple Intelligence is available and on, detected through the OS seams (D-52; Windows and Linux compile with stubs). The local GGUF engine and the user's own server stay stubs that report "not available": the local engine's runtime crate (`llama-cpp-2`, ADR-0033 §4.2) is a new dependency waiting for the maintainer's yes, so it is not added here.
@@ -91,7 +91,7 @@
 **Research basis**: AJ-E3801's ADR; ADR-0033; D-121 point 1.
 **Handover note**: Opus builds this. Keep AJ-E3711's tests green through the move; the summary behaviour must not change. A hidden job must be hidden by the one query, never by a per-job check in the UI.
 
-### AJ-E3803 Disk rules: one downloaded model, approval for more, Settings total and Remove, free-disk margin | Status: IN-PROGRESS (2026-11-20: built eeaf3eebb, the model store, disk rules and verified download (backend; D-131 back in 0.5); open: the Models screen (AJ-E3812), the walk, no manifest yet) | Priority P0 | Effort M | Depends: AJ-E3802
+### AJ-E3803 Disk rules: one downloaded model, approval for more, Settings total and Remove, free-disk margin | Status: IN-PROGRESS (2026-11-28: R1, R2, R4, R5, R6 and R7 PASS and R3's rule PASS by test, the 150 ms open measured, `docs/qa/evidence/AJ-E3803/manifest.md`; open: the offer card, the Settings rows and the refusal in the walk batch (D-137), and one real Remove, which needs the maintainer's download yes) | Priority P0 | Effort M | Depends: AJ-E3802
 **Part of D-131's Models area (2026-11-18)**: these disk rules are no longer deferred. D-130 withdrew the cap on model work and D-131 amends D-121 point 2: one downloaded model is the default, and more need the user's explicit approval each time (AJ-E3813). The Settings total and Remove rows live in the Models screen (AJ-E3812); the rules here are the engine under it.
 **Goal**: AI models never fill the user's disk behind their back: Apple's first, one downloaded model at most, anything more only after the user agrees.
 **User story**: As someone with a nearly full 256 GB Mac, I am never asked to download a second model, I always see how much space the AI uses, and I can remove it in one click.
@@ -239,7 +239,7 @@
 **Research basis**: D-121; the persona-validation and test-by-hand rules.
 **Handover note**: Set up the persona lab first and validate it on the real app before the testers start (one batch, one report). Redact captures only with the fail-closed tool.
 
-### AJ-E3810 The `models` section of the remote config: an ADR amendment first (D-131) | Status: IN-PROGRESS (2026-11-20: built c11dba0be, f9021410b (ADR-0035 §11 accepted) and d25187736 (the typed section); open: local_models_on, the engine-wide stop (R2, PENDING)) | Priority P0 | Effort M | Depends: AJ-E3802
+### AJ-E3810 The `models` section of the remote config: an ADR amendment first (D-131) | Status: IN-PROGRESS (2026-11-28: R1–R6 PASS; R2's `local_models_on` built 910b59b11, the local engine's own stop (no card, no helper, nothing offered, Bot back on Apple's model); open: registering it in `features/flags` DECLARED and the regenerated `config/remote/schema.json`, outside the E38 builder's files; the nightly config is published, serial 3) | Priority P0 | Effort M | Depends: AJ-E3802
 **Goal**: The list of models AI Juggler supports comes from the signed remote config, so a tested model can be added or withdrawn without an app release, and the config can never add an engine.
 **User story**: As the maintainer, I want to list a newly tested model, or withdraw a bad one, by publishing a signed file, with no release.
 **Requirements**:
@@ -258,7 +258,7 @@
 **Research basis**: D-131 point 3; ADR-0035; D-130; the public-repo security guide.
 **Handover note**: The amendment comes before the schema and the code. The section describes models; it never carries code, an engine or a URL outside the allow-list. No model is downloaded to build this.
 
-### AJ-E3811 The recommendation: the best model for this Mac, Apple's first when it passes (D-131) | Status: IN-PROGRESS (2026-11-20: built 205265182, the pure recommendation function and its matrix; open: reading the Mac's facts through the seams (R1), the reason line (R4), feeding the router and Models (R6), the timing) | Priority P0 | Effort M | Depends: AJ-E3810, AJ-E3802
+### AJ-E3811 The recommendation: the best model for this Mac, Apple's first when it passes (D-131) | Status: IN-PROGRESS (2026-11-28: R1–R6 PASS by test (the seam reader, the words file's reason lines, Automatic and the Models screen from one function), R1 read on the real Mac in the first walk, the 10 ms budget measured a7d94e57d, `docs/qa/evidence/AJ-E3811/manifest.md`; open: Apple Intelligence turned off by hand on the real Mac (walk batch, D-137)) | Priority P0 | Effort M | Depends: AJ-E3810, AJ-E3802
 **Goal**: The app picks one recommended model for this Mac and can say why in one plain line.
 **User story**: As a vibe-coder who does not know what a quantised model is, I see one recommendation and why it fits my Mac.
 **Requirements**:
@@ -277,7 +277,7 @@
 **Research basis**: D-131 points 1 and 3; D-121; `docs/research/on-device-model-selection.md`.
 **Handover note**: Keep it a table-driven function over the typed section; no per-model branches. A Mac with no Apple Intelligence and under 16 GB may well get no recommendation, and that is a correct answer.
 
-### AJ-E3812 Settings > AI > Models: Recommended, Other tested models, Installed (D-131, D-126 rich mode) | Status: IN-PROGRESS (2026-11-20: built 9978d6b29, a040d6be2 and the Models screen commits; open: R3 waits for the `models` section to be published after the 0.5 merge (F-01, a release step, not an app fault), then the download and per-job override walk on that nightly) | Priority P0 | Effort XL | Depends: AJ-E3810, AJ-E3811, AJ-E3803, AJ-E3618
+### AJ-E3812 Settings > AI > Models: Recommended, Other tested models, Installed (D-131, D-126 rich mode) | Status: IN-PROGRESS (2026-11-28: R1, R2, R4, R5 and R6 PASS and R3's cards PASS by test, the 150 ms open measured 9d8ebebdb, `docs/qa/evidence/AJ-E3812/manifest.md`; open: R3 on the published nightly list, the a11y gate, the design review and the captures (walk batch, D-137), and Remove and a per-job override, which need the maintainer's download yes) | Priority P0 | Effort XL | Depends: AJ-E3810, AJ-E3811, AJ-E3803, AJ-E3618
 **Goal**: One screen to see, choose, install and remove the AI models, in the making-and-editing design of D-126.
 **User story**: As a user, I see what AI Juggler recommends for my Mac, what else it has tested, what is installed and how much disk it uses, and I can remove anything in one click.
 **Requirements**:
@@ -296,7 +296,7 @@
 **Research basis**: D-131 point 1; D-126; ui-consistency; the a11y and design-quality reviews.
 **Handover note**: Reuse the Settings storage row and the card pattern of the kit. Design with the stubbed section; no real model is downloaded in development.
 
-### AJ-E3813 Downloads: one click, the size shown, a free-disk check, a verified hash, approval for each extra model (D-131) | Status: IN-PROGRESS (2026-11-20: built eeaf3eebb, 860df2f13, 69fb1df26 (store, verified download, metered pause); open: the download walked once the `models` section is published after the 0.5 merge (F-01); manifest not run yet) | Priority P0 | Effort L | Depends: AJ-E3810, AJ-E3803
+### AJ-E3813 Downloads: one click, the size shown, a free-disk check, a verified hash, approval for each extra model (D-131) | Status: IN-PROGRESS (2026-11-28: R1–R6 PASS by test against a stub server with stub-sized files, `docs/qa/evidence/AJ-E3813/manifest.md`; open: one real download walked (progress, hash, install, the sandboxed helper, Remove), which needs the maintainer's yes, and the approval card's a11y gate and captures (walk batch, D-137)) | Priority P0 | Effort L | Depends: AJ-E3810, AJ-E3803
 **Goal**: A model is fetched only on the user's click, safely and visibly, and never fills the disk.
 **User story**: As someone with a nearly full Mac, I am told what a download costs before I click and it never starts if it would not fit.
 **Requirements**:
@@ -355,7 +355,7 @@
 **Research basis**: D-132 points 2 to 4; D-123; D-130; ADR-0036.
 **Handover note**: The model proposes; code validates against the closed set and renders the words. A wrong proposal must fail closed to a question, not to a watch.
 
-### AJ-E3816 The Watches view: list, edit and expire watches in rich mode (D-132, D-126) | Status: IN-PROGRESS (2026-11-20: built e66d9de86, c2ad77851, ce7bb9c0f and the Watches view; the second walk shows create, pause, edit, remove, Go to and quiet hours working; open: expired and orphaned watches (R4) not walked, manifest rows carry no R ids) | Priority P0 | Effort L | Depends: AJ-E3814, AJ-E3618
+### AJ-E3816 The Watches view: list, edit and expire watches in rich mode (D-132, D-126) | Status: IN-PROGRESS (2026-11-28: R1–R5 PASS by test, the 150 ms open with 50 watches measured 965e9b985, N-09 fixed e1c9d7bf9 and N-10 held by a test, `docs/qa/evidence/AJ-E3816/manifest.md`; open: expired and orphaned watches on the real Mac, dark and narrow captures, the a11y gate and the design review (walk batch, D-137)) | Priority P0 | Effort L | Depends: AJ-E3814, AJ-E3618
 **Goal**: Every watch is visible and manageable in one screen, with or without AI.
 **User story**: As a user, I see all my watches in plain words, change a target, extend or end one, and know which have alerted.
 **Requirements**:
@@ -373,7 +373,7 @@
 **Research basis**: D-132 point 2; D-126; view-and-edit-in-place.
 **Handover note**: This is the only creation path when no engine exists, so build it to stand alone.
 
-### AJ-E3817 Watch alerts through the existing notification path: quiet hours, consolidation, dismissal (D-132) | Status: IN-PROGRESS (2026-11-19: built 529549af9: fires as `watch` notices told once, batched and consolidated with needs, held through quiet hours unless the watch's own switch, never while in front, "Watches you set" on by default, the replay of session endings on start. Open: other apps' states on start (AJ-E3705), the Sonnet lab walk and `docs/qa/evidence/AJ-E3817/manifest.md`) | Priority P0 | Effort M | Depends: AJ-E3814, AJ-E3712, AJ-E3819 (step 1: the store and log)
+### AJ-E3817 Watch alerts through the existing notification path: quiet hours, consolidation, dismissal (D-132) | Status: IN-PROGRESS (2026-11-28: R1, R2, R3 and R5 PASS and R4's no-repeat PASS by test; a stand-in session's finish proven on the real exit path e3cd30451, dismissal keeps the watch and nothing leaves the Mac abd1442c3, `docs/qa/evidence/AJ-E3817/manifest.md`; open: the feed item and the alerts on screen, delivery timing (walk batch, D-137), a live finish of a signed-in tool (the sign-in sitting), and other apps' states on start (AJ-E3705)) | Priority P0 | Effort M | Depends: AJ-E3814, AJ-E3712, AJ-E3819 (step 1: the store and log)
 **Goal**: A watch alerts the user the way every other need does, once, calmly and consolidated.
 **User story**: As a user with three watches firing together, I get one grouped alert, and none at night.
 **Requirements**:
