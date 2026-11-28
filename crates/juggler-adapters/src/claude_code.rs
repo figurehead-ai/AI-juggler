@@ -146,6 +146,9 @@ impl ToolIdentity for ClaudeCodeAdapter {
             | Capabilities::SESSION_PROCESS_RECORDED
             // 0.3: a limit hit stays open; its transcript records it.
             | Capabilities::LIMIT_HITS
+            // AJ-E3705: the Claude app's Code tab writes the CLI's own
+            // transcripts (`projects/*.jsonl`, its record's `cliSessionId`).
+            | Capabilities::APP_TRANSCRIPTS
     }
     fn verified_against(&self) -> &'static [&'static str] {
         VERIFIED_AGAINST
@@ -1318,7 +1321,11 @@ pub fn claude_code_spec() -> juggler_adapter::ToolSpec {
         // ADR-0036 §2.2: inside `ToolObserves::backed_by` its capabilities.
         observes: juggler_adapter::ToolObserves {
             cli: juggler_adapter::Observes::TERMINAL_TURNS.union(juggler_adapter::Observes::RUNWAY),
-            desktop: juggler_adapter::Observes::RESTARTS.union(juggler_adapter::Observes::RUNWAY),
+            // AJ-E3705: its Code-tab conversations' turn ends, read from
+            // their transcripts (`APP_TRANSCRIPTS`).
+            desktop: juggler_adapter::Observes::RESTARTS
+                .union(juggler_adapter::Observes::RUNWAY)
+                .union(juggler_adapter::Observes::TURN_ENDS),
         },
         floor: juggler_adapter::FloorFamilies {
             desktop: Some("studio".to_owned()),

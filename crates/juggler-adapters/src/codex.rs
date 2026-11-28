@@ -460,6 +460,10 @@ impl ToolIdentity for CodexAdapter {
             // A session process holds its thread's lock and rollout open
             // (`held_sessions`), so its files name the process.
             | Capabilities::SESSION_PROCESS_RECORDED
+            // AJ-E3705: the Codex app writes the same rollouts (its
+            // `originator`), read by the same reader (a finished one
+            // stored compressed is not).
+            | Capabilities::APP_TRANSCRIPTS
     }
     fn verified_against(&self) -> &'static [&'static str] {
         VERIFIED_AGAINST
@@ -1011,9 +1015,12 @@ pub fn codex_spec() -> juggler_adapter::ToolSpec {
         }],
         update_command: Some("npm install -g @openai/codex@latest".to_owned()),
         // ADR-0036 §2.2: inside `ToolObserves::backed_by` its capabilities.
-        observes: juggler_adapter::ToolObserves::cli(
-            juggler_adapter::Observes::TERMINAL_TURNS.union(juggler_adapter::Observes::RUNWAY),
-        ),
+        observes: juggler_adapter::ToolObserves {
+            cli: juggler_adapter::Observes::TERMINAL_TURNS.union(juggler_adapter::Observes::RUNWAY),
+            // AJ-E3705: the Codex app's conversations' turn ends, read from
+            // their rollouts (`APP_TRANSCRIPTS`).
+            desktop: juggler_adapter::Observes::TURN_ENDS,
+        },
         floor: juggler_adapter::FloorFamilies::all("industrial"),
     }
 }
