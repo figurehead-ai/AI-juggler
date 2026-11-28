@@ -32,6 +32,7 @@ import { needWord, type RailItem } from "../lib/rail-items";
 import type { FeedItemInfo } from "../lib/ipc/feed";
 import type { ReviewAsk } from "../lib/ipc/turn-review";
 import { useAiJob } from "../lib/ai-availability";
+import { useKnownPlaces } from "../lib/places";
 
 /** What a post's controls do (Home's handlers). */
 export interface CardActions {
@@ -263,6 +264,8 @@ export const HomeFeedCard = memo(function HomeFeedCard({ card, pos, now, unread,
   const [why, setWhy] = useState(false);
   const [allThread, setAllThread] = useState(false);
   const [ai, setAi] = useState<string | null>(null);
+  // H16: profiles in the rail's words ("Work Max"), from the remembered places.
+  const places = useKnownPlaces();
   const item = card.head;
   // AJ-E3712: the agent digest, its own post: a line per session.
   if (item.kind === "agent_digest" && item.digest) {
@@ -275,7 +278,7 @@ export const HomeFeedCard = memo(function HomeFeedCard({ card, pos, now, unread,
   const id = `feed-${item.id.replace(/[^a-zA-Z0-9_-]/g, "_")}`;
   const thread = card.rolled ? null : threadOf(card.things[0]!);
   const post = thread?.post ?? item;
-  const author = postAuthor(post);
+  const author = postAuthor(post, places);
   const view = viewOf(card, post, thread?.follow, author, now);
   const attachment = attachmentOfCard(card, post, thread?.follow);
   const open = () => void actions.open(item);

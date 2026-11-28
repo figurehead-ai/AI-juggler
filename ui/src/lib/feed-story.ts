@@ -14,7 +14,8 @@
  * must be parts of the same shape, and without it (no AI) the template's
  * story still shows.
  */
-import { appName, cliAppWord, desktopAppWord } from "./app-name";
+import { appName, cliAppWord, desktopAppWord, profileWords } from "./app-name";
+import type { KnownPlaceInfo } from "./ipc/places";
 import { toolSpec } from "./tools";
 import { clock } from "./time-words";
 import { durationWords } from "./feed-words";
@@ -55,9 +56,10 @@ function appWord(provider: string, desktop: boolean): string {
 
 /** Who a post is by: a session's App, else AI Juggler, which tells what
  * the pools, the Accounts and This Mac did (the mock's own posts). */
-export function postAuthor(item: Pick<FeedItemInfo, "author" | "kind">): PostAuthor {
+export function postAuthor(item: Pick<FeedItemInfo, "author" | "kind">, places?: readonly Pick<KnownPlaceInfo, "app_id" | "instance" | "profile">[] | null): PostAuthor {
   const { author } = item;
-  if (author.kind === "app" && author.provider) return { kind: "app", name: appWord(author.provider, author.desktop), place: author.folder_label || null };
+  // H16: the profile in the rail's words ("Work Max"), never its folder's id.
+  if (author.kind === "app" && author.provider) return { kind: "app", name: appWord(author.provider, author.desktop), place: profileWords(author.app, author.folder_label, places) };
   return { kind: "juggler", name: "AI Juggler", place: null };
 }
 
