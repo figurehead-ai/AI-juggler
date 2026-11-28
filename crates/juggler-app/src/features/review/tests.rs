@@ -540,6 +540,12 @@ fn a_line_that_is_a_fragment_is_refused() {
             "and added totals.test.ts for it",
             "fragment (\"and\")",
         ),
+        // AJ-E3833: a trial prompt's draft, cut before its noun.
+        (
+            "moved the price sum out of cart.ts",
+            "moved the price sum into a new",
+            "fragment (\"new\")",
+        ),
     ] {
         let refused = lines::decide(&draft(cart, totals), &r, &said, &[]).unwrap_err();
         assert!(refused.contains(why), "{refused}");
