@@ -182,6 +182,8 @@ under D-24.
 
 **Deferred (D-120):** AJ-E3711 — not shipped by D-120's rule (ADR-0033 verdicts: 861ee2015, 1b8b7cbec, 659da7fec; D-121 point 4): written lines ship only if blind reviewers prefer them to A's excerpt with 0 FAILs, and they did not; 0.5 ships A's excerpts and no model text.
 
+**At the Stable promotion (D-156):** AJ-E807, AJ-E1010 — only a Stable promotion can prove them (the sign-off record's first live run, the Stable channel's rollback), so they don't block Beta; at Stable their rehearsal PASS rows are the gate evidence and Promote's record job proves them live.
+
 Accessibility stays proven by the automated gates on every release
 (axe on every gallery state, keyboard traversals, contrast); the manual
 VoiceOver pass per release is dropped (D-65).

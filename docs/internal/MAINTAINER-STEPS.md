@@ -209,13 +209,14 @@ two come from the real, signed app.
 **Why:** crash reports are scrubbed on the Mac and sent only if the user
 allows it, but there is no service to receive them yet.
 
-- [ ] Create a crash-reporting project (the spec names Sentry; native /
+- [ ] Create a Sentry project (D-108: Sentry, through its Rust SDK;
       Rust platform) under the company account. Set a rate limit.
 - [ ] Copy its ingestion address (the DSN) and add it as a repository
       secret named `AI_JUGGLER_CRASH_ENDPOINT`. Release builds read it at
       compile time; debug builds never send.
-- [ ] Tell the agent. It wires the release build to it and runs the
-      native-crash test with you on a signed build.
+- [ ] Tell the agent. It wires the release build to it and sends one
+      test report from a signed build to the project (native minidumps
+      aren't built, D-108).
 
 ---
 

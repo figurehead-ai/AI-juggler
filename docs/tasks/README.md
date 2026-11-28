@@ -12,7 +12,7 @@
 1. [AGENT-HANDOVER.md](../internal/AGENT-HANDOVER.md) — state snapshot, invariants,
    claiming protocol, compaction-recovery steps.
 2. [../review/decision-log.md](../review/decision-log.md) — settled
-   decisions D-01..D-155. Do not re-litigate them; supersede only via a
+   decisions D-01..D-156. Do not re-litigate them; supersede only via a
    new recorded decision.
 3. [TASK-CATALOG.md](TASK-CATALOG.md) — every task ID, epic, priority.
 4. The epic file for the task you claim (E1-E38 below).
@@ -100,6 +100,13 @@ UI item lacks it (design system §5.11, PAT-USE).
   exists at its stated path and passes at its stated threshold, and
   its Visual testing artifacts are stored. Code merged without
   evidence is not done.
+- `SUPERSEDED (date, by <D-number or task>; …)` — closed with nothing to
+  build: later rulings or tasks replaced the whole of it. The body stays,
+  with a line under the header naming what replaced it. It must name its
+  replacement with "by D-NN" or "by AJ-E…": `scripts/release_scope.py`
+  counts it closed for the scope only then, and reports one without the
+  pointer as UNPROVEN. A task only partly replaced keeps its status and
+  marks each replaced requirement "Superseded by <ruling>: …" instead.
 
 Flip status only in the same PR that adds the evidence link. Never
 delete a task; supersede it with a new ID and a forward link.

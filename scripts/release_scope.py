@@ -13,6 +13,21 @@ section's deferral line, which names the maintainer's decision:
 
     **Deferred (D-90):** AJ-E2008, AJ-E2010 — to 0.5, scheduled fuzzing ...
 
+A task replaced by later work is closed by its status, `SUPERSEDED (date,
+by D-NN or AJ-E…; …)`, with nothing to build (docs/tasks/README.md). It
+counts as closed only with its "by <D-number or task>" pointer; without
+one it is UNPROVEN, so a task can't be dropped by a status word alone.
+
+The Stable promotion's own tasks (D-156) are named on a line of the
+section, which the Beta check and every build check leave out:
+
+    **At the Stable promotion (D-156):** AJ-E807, AJ-E1010 — ...
+
+In the Stable check each counts as done when its manifest has a table row
+naming a rehearsal with a PASS verdict (printed as AT-STABLE: the rehearsal
+is the gate evidence, and Promote's record job proves it live); one with no
+such row stays open.
+
 A table row that names no task at all is reported too, so a promise can't
 hide in a row nothing checks.
 
@@ -88,6 +103,10 @@ RANGE = re.compile(r"AJ-E(\d+)\s*(?:…|\.\.\.?)\s*AJ-E(\d+)")
 SINGLE = re.compile(r"AJ-E\d+")
 EPIC = re.compile(r"(?<![\w-])E(\d{1,2})(?![\d\w])")
 DEFERRED = re.compile(r"^\*\*Deferred \((D-\d+)\):\*\*(.*)$", re.M)
+# D-156: tasks the Stable promotion itself proves (its rehearsal first).
+AT_STABLE = re.compile(r"^\*\*At the Stable promotion \((D-\d+)\):\*\*(.*)$", re.M)
+# A SUPERSEDED status closes a task only with what replaced it.
+SUPERSEDED_BY = re.compile(r"\bby (D-\d+|AJ-E\d+)")
 
 
 EVIDENCE = ROOT / "docs/qa/evidence"
@@ -211,6 +230,27 @@ def unproven(task: str) -> str | None:
     return f"manifest has no PASS line for {', '.join(gaps)}" if gaps else None
 
 
+def superseded_by(status: str) -> str | None:
+    """What replaced a SUPERSEDED task ("" when it names nothing; None when
+    the status isn't SUPERSEDED)."""
+    if not status.startswith("SUPERSEDED"):
+        return None
+    m = SUPERSEDED_BY.search(status)
+    return m.group(1) if m else ""
+
+
+def rehearsed(task: str) -> bool:
+    """D-156: the task's manifest has a table row naming a rehearsal with a
+    PASS verdict."""
+    manifest = EVIDENCE / task / "manifest.md"
+    if not manifest.exists():
+        return False
+    return any(
+        line.startswith("|") and re.search(r"rehears", line, re.I) and re.search(r"\bPASS\b", line)
+        for line in manifest.read_text(encoding="utf-8").splitlines()
+    )
+
+
 def section(minor: str) -> str:
     text = ROADMAP.read_text(encoding="utf-8")
     m = re.search(rf"^## {re.escape(minor)}\b.*?$(.*?)(?=^## )", text, re.M | re.S)
@@ -268,7 +308,13 @@ def rows(body: str):
         yield cells[0], cells[-1]
 
 
-def scope(minor: str, upto: tuple[int, int, int] | None = None):
+def scope(minor: str, upto: tuple[int, int, int] | None = None, stable: bool = False):
+    """The section's scope for a release up to `upto` (the whole section
+    for None); `stable` for the Stable promotion, which alone takes D-156's
+    tasks. `notes` gives each task closed in a way other than DONE, or left
+    out for the Stable promotion: id -> (kind, detail), kind "superseded"
+    (by what), "at-stable" (rehearsed, proven at this Stable) or "later"
+    (left out until the Stable promotion)."""
     known = tasks()
     body, later_body = promised(section(minor), upto)
     wanted: set[str] = set()
@@ -287,24 +333,42 @@ def scope(minor: str, upto: tuple[int, int, int] | None = None):
     for decision, rest in DEFERRED.findall(body):
         for t in named(rest.split("—")[0], known):
             deferred[t] = decision
+    notes: dict[str, tuple[str, str]] = {}
+    # D-156: the Stable promotion's own tasks; every other check leaves them out.
+    for decision, rest in AT_STABLE.findall(body):
+        for t in named(rest.split("—")[0], known) & wanted:
+            if not stable:
+                wanted.discard(t)
+                notes[t] = ("later", decision)
+            elif t in known and rehearsed(t):
+                notes[t] = ("at-stable", decision)
+    for t in wanted:
+        by = superseded_by(known[t][1]) if t in known else None
+        if by:
+            notes[t] = ("superseded", by)
     missing = sorted(t for t in wanted if t not in known)
     open_ = sorted(
-        (t for t in wanted if t in known and not known[t][1].startswith("DONE") and t not in deferred),
+        (t for t in wanted if t in known and not known[t][1].startswith(("DONE", "SUPERSEDED"))
+         and t not in deferred and t not in notes),
         key=lambda t: int(t[4:]),
     )
-    weak = {
-        t: why for t in sorted(wanted, key=lambda t: int(t[4:]))
-        if t in known and known[t][1].startswith("DONE") and t not in deferred
-        and (why := unproven(t))
-    }
-    return known, wanted, open_, deferred, missing, unchecked, weak
+    weak = {}
+    for t in sorted(wanted, key=lambda t: int(t[4:])):
+        if t not in known or t in deferred or t in notes:
+            continue
+        if known[t][1].startswith("DONE") and (why := unproven(t)):
+            weak[t] = why
+        elif superseded_by(known[t][1]) == "":
+            weak[t] = "SUPERSEDED names nothing that replaced it: add 'by <D-number or task>'"
+    return known, wanted, open_, deferred, missing, unchecked, weak, notes
 
 
 def selftest() -> int:
     """The manifest rules on made-up manifests (no repository state)."""
     import tempfile
 
-    global EVIDENCE
+    # Every module name the cases swap for made-up ones.
+    global EVIDENCE, ROADMAP, TASKS, OS_PROMPTS_REGISTRY, scope, gate_lines
     saved = EVIDENCE
     try:
         EVIDENCE = pathlib.Path(tempfile.mkdtemp())
@@ -324,21 +388,85 @@ def selftest() -> int:
     finally:
         EVIDENCE = saved
         REQS.pop("AJ-E9", None)
-    # D-155: open scope fails a promotion, Beta or Stable.
     import contextlib
     import io
+    import json
 
-    global scope, gate_lines
+    # A SUPERSEDED task and D-156's Stable-promotion tasks, on a made-up
+    # roadmap, epic and manifests.
+    saved_roadmap, saved_tasks, saved, real_gate = ROADMAP, TASKS, EVIDENCE, gate_lines
+    try:
+        gate_lines = lambda: []
+        root = pathlib.Path(tempfile.mkdtemp())
+        ROADMAP, TASKS, EVIDENCE = root / "ROADMAP.md", root / "tasks", root / "evidence"
+        TASKS.mkdir()
+        EVIDENCE.mkdir()
+        (TASKS / "E99-made-up.md").write_text(
+            "### AJ-E9901 replaced | Status: SUPERSEDED (2026-11-28, by D-1; nothing to build) | Priority P1\n"
+            "**Requirements**:\n1. a\n"
+            "### AJ-E9902 replaced, no pointer | Status: SUPERSEDED (2026-11-28) | Priority P1\n"
+            "### AJ-E9903 the Stable's own, rehearsed | Status: IN-PROGRESS | Priority P1\n"
+            "### AJ-E9904 the Stable's own, not rehearsed | Status: IN-PROGRESS | Priority P1\n",
+            encoding="utf-8")
+        for task, row in [("AJ-E9903", "| R1 the rehearsal against a past run | R1 | it named the reviewer | PASS |"),
+                          ("AJ-E9904", "| R2 rollback rehearsed | R2 | pending | PARTIAL |")]:
+            (EVIDENCE / task).mkdir()
+            (EVIDENCE / task / "manifest.md").write_text(f"| Claim | Verdict |\n|---|---|\n{row}\n", encoding="utf-8")
+
+        def roadmap(ids: str) -> None:
+            ROADMAP.write_text(
+                f"## 9.9 — made up\n\n| Area | Tasks |\n|---|---|\n| a | {ids} |\n\n"
+                "**At the Stable promotion (D-156):** AJ-E9903, AJ-E9904 — proven by the promotion itself\n\n"
+                "## 9.10 — next\n", encoding="utf-8")
+
+        def check(channel: str) -> tuple[int, str]:
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                got = run(["check", "9.9", "--channel", channel])
+            return got, out.getvalue()
+
+        roadmap("AJ-E9901, AJ-E9902, AJ-E9903, AJ-E9904")
+        # A build's check and Beta leave D-156's tasks out; a SUPERSEDED task
+        # with its pointer is closed, one without is UNPROVEN.
+        _, wanted, open_, _, _, _, weak, notes = scope("9.9")
+        assert wanted == {"AJ-E9901", "AJ-E9902"} and open_ == [], (wanted, open_)
+        assert notes["AJ-E9901"] == ("superseded", "D-1") and "names nothing" in weak["AJ-E9902"], (notes, weak)
+        assert notes["AJ-E9903"] == notes["AJ-E9904"] == ("later", "D-156"), notes
+        got, text = check("beta")
+        assert got == 1 and "UNPROVEN  AJ-E9902" in text and "superseded AJ-E9901 (by D-1)" in text, text
+        assert "at-stable AJ-E9904 (D-156)" in text and "OPEN" not in text, text
+        # Stable takes them: rehearsed is done (AT-STABLE), unrehearsed open.
+        _, wanted, open_, _, _, _, _, notes = scope("9.9", None, stable=True)
+        assert len(wanted) == 4 and open_ == ["AJ-E9904"] and notes["AJ-E9903"] == ("at-stable", "D-156"), (wanted, open_, notes)
+        roadmap("AJ-E9901, AJ-E9903, AJ-E9904")
+        got, text = check("beta")
+        assert got == 0 and text.startswith("release scope 9.9 (beta: the whole 9.9): 1 tasks named, 1 done"), text
+        got, text = check("stable")
+        assert got == 1 and "OPEN      AJ-E9904" in text and "AT-STABLE AJ-E9903" in text, text
+        (EVIDENCE / "AJ-E9904" / "manifest.md").write_text(
+            "| Claim | Verdict |\n|---|---|\n| R2 rollback rehearsed on the channel | R2 | back and forth | PASS |\n",
+            encoding="utf-8")
+        got, text = check("stable")
+        assert got == 0 and "AT-STABLE AJ-E9904" in text and "3 done and proven" in text, text
+        target = root / "scope.json"
+        with contextlib.redirect_stdout(io.StringIO()):
+            assert run(["check", "9.9", "--channel", "stable", "--json", str(target)]) == 0
+        states = {t["id"]: t["state"] for t in json.loads(target.read_text(encoding="utf-8"))["tasks"]}
+        assert states == {"AJ-E9901": "superseded", "AJ-E9903": "at-stable", "AJ-E9904": "at-stable"}, states
+    finally:
+        ROADMAP, TASKS, EVIDENCE, gate_lines = saved_roadmap, saved_tasks, saved, real_gate
+
+    # D-155: open scope fails a promotion, Beta or Stable.
+
     real = scope
     real_gate = gate_lines
     gate_lines = lambda: ["gate watch (D-127/D-128): made up", "  DUE        a→b: b is 2.0, the runs used 1.0 (1 area)"]
 
-    def fake(minor, upto=None):
+    def fake(minor, upto=None, stable=False):
         known = {"AJ-E9": ("made up", "TODO", "9")}
-        return known, {"AJ-E9"}, ["AJ-E9"], {}, [], [], {}
+        return known, {"AJ-E9"}, ["AJ-E9"], {}, [], [], {}, {}
 
     saved = EVIDENCE
-    global TASKS
     saved_tasks = TASKS
     try:
         scope = fake
@@ -355,7 +483,6 @@ def selftest() -> int:
                 assert run(["check", "9.9.1", "--channel", "beta"]) == want, text
         (EVIDENCE / "presence" / "9.9.1.txt").write_text("presence-check\nPASS Open now is exactly your running Apps\n", encoding="utf-8")
         # AJ-E1547: no registry, no log, an unprimed dialog or no PASS fail every channel.
-        global OS_PROMPTS_REGISTRY
         saved_registry = OS_PROMPTS_REGISTRY
         OS_PROMPTS_REGISTRY = EVIDENCE / "os-prompts.md"
         (EVIDENCE / "os-prompts").mkdir()
@@ -407,7 +534,6 @@ def selftest() -> int:
         target = EVIDENCE / "scope.json"
         with contextlib.redirect_stdout(io.StringIO()):
             assert run(["check", "9.9.1", "--channel", "stable", "--json", str(target)]) == 1
-        import json
         got = json.loads(target.read_text(encoding="utf-8"))
         assert got["exit"] == 1 and got["channel"] == "stable", got
         assert got["tasks"] == [{"id": "AJ-E9", "title": "made up", "status": "TODO", "state": "open"}], got
@@ -472,7 +598,7 @@ def run(args: list[str]) -> int:
         if len(parts) == 3 and all(part.isdigit() for part in parts) and not promotion
         else None
     )
-    known, wanted, open_, deferred, missing, unchecked, weak = scope(minor, upto)
+    known, wanted, open_, deferred, missing, unchecked, weak, notes = scope(minor, upto, channel == "stable")
     done = len(wanted) - len(open_) - len([t for t in wanted if t in deferred]) - len(missing) - len(weak)
     lines = [f"release scope {version}{f' ({channel}: the whole {minor})' if promotion else ''}: {len(wanted)} tasks named, {done} done and proven, "
              f"{len(weak)} marked done but unproven, {len(deferred)} deferred, {len(open_)} open"]
@@ -483,6 +609,14 @@ def run(args: list[str]) -> int:
         lines.append(f"  UNPROVEN  {t} {known[t][0][:60]} — {why}")
     for t, d in sorted(deferred.items()):
         lines.append(f"  deferred  {t} ({d})")
+    for t, (kind, detail) in sorted(notes.items(), key=lambda kv: int(kv[0][4:])):
+        if kind == "at-stable":
+            lines.append(f"  AT-STABLE {t} {known[t][0][:60]} — its rehearsal PASS is the gate evidence; "
+                         f"Promote's record job proves it live ({detail})")
+        elif kind == "later":
+            lines.append(f"  at-stable {t} ({detail}): proven during the Stable promotion, not before")
+        else:
+            lines.append(f"  superseded {t} (by {detail})")
     for t in missing:
         lines.append(f"  UNKNOWN   {t}: named in the roadmap, no task header in docs/tasks")
     for row in unchecked:
@@ -519,11 +653,11 @@ def run(args: list[str]) -> int:
     lines += gate_lines()
     print("\n".join(lines))
     if json_path:
-        write_json(json_path, version, minor, channel, code, lines, known, wanted, open_, deferred, missing, weak)
+        write_json(json_path, version, minor, channel, code, lines, known, wanted, open_, deferred, missing, weak, notes)
     return code
 
 
-def write_json(path, version, minor, channel, code, lines, known, wanted, open_, deferred, missing, weak) -> None:
+def write_json(path, version, minor, channel, code, lines, known, wanted, open_, deferred, missing, weak, notes=None) -> None:
     """Every named task's state, for the Stable sign-off record (D-109)."""
     import json
 
@@ -538,6 +672,11 @@ def write_json(path, version, minor, channel, code, lines, known, wanted, open_,
             return row | {"state": "open"}
         if t in weak:
             return row | {"state": "unproven", "why": weak[t]}
+        kind, detail = (notes or {}).get(t, ("", ""))
+        if kind == "superseded":
+            return row | {"state": "superseded", "by": detail}
+        if kind == "at-stable":
+            return row | {"state": "at-stable", "decision": detail}
         return row | {"state": "proven"}
 
     path.write_text(json.dumps({

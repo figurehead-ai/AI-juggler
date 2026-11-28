@@ -258,8 +258,8 @@
 **Requirements**:
 1. A **running** session SHALL file under the App it runs in, as today.
 2. An **ended** session SHALL file under the App whose own list shows it: the Claude app profile when its records name the conversation, even if AI Juggler ran it last in a terminal; otherwise the App it ran in.
-3. Nothing SHALL appear twice (D-102). Each surface (the rail, App pages, Go to, Accounts' counts) follows the one rule.
-4. `places::app_of` (backend), the shared fixture `session-apps.json` (new cases: a profile's conversation resumed in a terminal, ended and running), `appKeyOf` (UI) and the D-102 test SHALL change together. The presence check (`scripts/qa/presence_sessions.py`) SHALL follow the same rule.
+3. Nothing SHALL appear twice (D-102). Each surface (the rail, App pages, Search (⌘K), Accounts' counts) follows the one rule. (rewritten 2026-11-28: D-144, all search is Search (⌘K), so it takes Go to's place in this list)
+4. `places::app_of` (backend), the shared fixture `session-apps.json` (new cases: a profile's conversation resumed in a terminal, ended and running), `appKeyOf` (UI) and the D-102 test SHALL change together. The presence check (`scripts/qa/presence_sessions.py`) SHALL follow the same rule. Before building, a D-number SHALL be recorded amending ADR-0032's amendments 6 (who started an ended session decides its App) and 10 ("the ended rule is unchanged"), which this changes; `selftest_046` in `presence_sessions.py` and the `sessions/rows.rs` test "AI Juggler's own: its CLI App" assert the old rule and change with it. (rewritten 2026-11-28: ADR-0032 amendments 6 and 10 need that D-number first)
 **Quality gates**: the fixture's cases pass in Rust and the UI; the presence check passes on a real Mac.
 **Evidence/validation proof**: a fixture diff, plus a presence record showing such a conversation under the profile once ended.
 **Handover note**: 0.4.6 keeps the documented rule. While such a conversation is open in the Claude app, the rail must show it open there; 0.4.6's rc2 checks that live on aij-test.

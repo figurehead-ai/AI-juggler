@@ -3949,3 +3949,14 @@ With an AI ready, a question with no AI Juggler records in it ("what is 3+5") ge
   - Patch releases (x.y.1, x.y.2…) continue, for bugs, design changes and the like, never for unfinished planned work.
   - A line is promoted to Beta or Stable only with a clean scope report.
   - **Amends D-99 point 1** (open scope failed only the Stable promotion): `release_scope.py check X.Y.Z --channel beta` now needs the whole minor, like Stable, and Promote's Beta run fails on it. A build's own check (the release pull request, the nightly, preflight) stays report-only, so patches keep shipping.
+
+### D-156 — The Stable promotion's own tasks (AJ-E807, AJ-E1010) are proven during the first 0.5 Stable promotion; their rehearsals are the gate evidence; they don't block Beta (2026-11-28)
+
+- **Ruling** (the coordinating session, 2026-11-28; a process call): AJ-E807 (the sign-off record) and AJ-E1010's Stable-channel rollback can only be proven by a Stable promotion itself: the record job's first live run, and a rollback on the Stable channel. Under D-155's clean-scope gate they would block the very Stable that proves them, and Beta before it.
+- **The mechanism** (`scripts/release_scope.py`): a line in a minor's ROADMAP section, `**At the Stable promotion (D-156):** AJ-E807, AJ-E1010 — <reason>`. Its tasks:
+  - drop out of the Beta check and every build check (the release pull request, the nightly, preflight, `report`), listed there as `at-stable` lines so they stay visible;
+  - in the Stable check, count as done when their evidence manifest has a table row naming a rehearsal with a PASS verdict, printed as `AT-STABLE` lines;
+  - then Promote's `record` job proves them live, and the live rows close the tasks after that Stable (AJ-E807's handover note: `signoff_record.py pull`);
+  - a task with no such row stays open, so Stable still fails on it.
+- **Where:** ROADMAP's 0.5 section carries the line; AJ-E807's and AJ-E1010's status lines say "proven during the first 0.5 Stable promotion (D-156); rehearsals are the gate evidence". The selftest covers each case.
+- **Amends** D-155's "a line is promoted to Beta or Stable only with a clean scope report" for these named tasks only: every other task still needs to be done and proven, or deferred by the maintainer, before Beta and before Stable.

@@ -127,14 +127,14 @@
 2. `ask` keeps the report locally and asks on next launch with a full read-only preview: Send / Don't send / Always send.
 3. Scrubbing on the Mac before anything is sent: no PII defaults, no server name, user or environment, the home directory replaced with `~`, no query strings or URLs, app-internal breadcrumbs only (≤ 50), no attachments other than the minidump.
 4. On-device limits: one report per crash signature per day, five per day in total.
-5. The reporting service's address is compiled into release builds only; minidumps are tested in a signed, notarized build before they are enabled.
+5. Reports go to Sentry as events built by Sentry's own Rust SDK, its defaults off, every event through AI Juggler's scrubber in `before_send` (D-108); the address (the DSN, `AI_JUGGLER_CRASH_ENDPOINT`) is compiled into release builds only, and debug builds never send. Crashes outside Rust are read from macOS's own report at the next launch (AJ-E1516); native minidumps are not built, and if built later they stay off until tested in a signed, notarized build. (rewritten 2026-11-28: D-108 amends R5 by name; was "the reporting service's address … minidumps are tested in a signed, notarized build before they are enabled")
 **UI/UX reasoning**: Preview before send (NN-g #1, #3).
 **Performance budget**: no cost when `never`.
 **Quality gates**: a scrubbing test over a seeded crash (home path, user name, a secret-shaped string); limits test.
-**Evidence/validation proof**: `docs/qa/evidence/AJ-E1107/manifest.md`; pass = the scrub test green and a notarized-build minidump test recorded.
+**Evidence/validation proof**: `docs/qa/evidence/AJ-E1107/manifest.md`; pass = the scrub test green and one report from a signed build reaching the Sentry project (D-108; rewritten 2026-11-28: was "a notarized-build minidump test").
 **Visual testing**: the ask dialog and the setting, 1280×800 both themes.
-**Files to touch**: `crates/juggler-app/src/crash.rs`, Settings ▸ Privacy.
-**Research basis**: spec §10.
+**Files to touch**: `crates/juggler-app/src/crash.rs`, `crash_sentry.rs`, `crash_send.rs`, `crash_native.rs`, Settings ▸ Privacy.
+**Research basis**: spec §10; D-108.
 **Handover note**: R1–R4 and R5's code side are done (2026-11-13, D-108): reports go to Sentry as events built by Sentry's SDK (`crash_sentry.rs`, defaults off, our scrubber in `before_send`), sent by `crash_send.rs` over the app's own HTTPS client. Left for the maintainer: the Sentry project and its DSN as the `AI_JUGGLER_CRASH_ENDPOINT` release secret, then one report sent from a signed build. Minidumps are not built (plan and cost in the manifest); if built later they stay off until a signed, notarized build's test (AJ-E1010).
 
 ### AJ-E1108 Puzzle solver and the user agent | Status: DONE-EVIDENCED | Priority P1 | Effort S | Depends: AJ-E1104
