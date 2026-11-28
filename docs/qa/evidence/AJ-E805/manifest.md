@@ -121,3 +121,27 @@ reading carries its load.
 | R3 cause: reads answering nothing new | no read while nothing can have changed | dc9a69d08 (`fleet_remote` only while a Mac is paired: 42 a minute shown to 0), c79f8b477 (a shared list read once per change: 4 reads to 2), 6e30e1088 (an index change reads the projects alone: 5 reads to 1); `paired-macs.test.tsx`, `paged.test.tsx`, `use-app-data-reads.test.ts`, each failing without its fix | PASS | 2026-11-28 | claude-opus |
 | R3a the stand-ins' event and process load against a real session | within the run-to-run spread | Claude Code 2.1.330 on the Lab CLI App (`claude -p`, a 101 s coding task) against the stand-ins: file events 14.5 against 15.0 a minute (match); lines 112 against 30, bytes 330 against 16 KB a minute (no match), so `--work` (2899d62fd, 8e5d39192): 100 lines, 314 KB, 15.0 events, rows 1.0, 0.5 to 0.67 child processes a minute against 0.66 (match). Not matched: subagents (none in either), Codex (no lab Codex sign-in), an interactive session, hooks | UNPROVEN | 2026-11-28 | claude-opus |
 | R3b the real Mac, read-only by pid | under 2 % | the Nightly wasn't running (not started: not this reading's to do); the installed AI Juggler 0.4.9 with the maintainer's apps: 60 s **6.31 to 6.58 %**, 180 s **6.40 %**, 120 s **7.98 %** (load 5 to 18), its `subagents` thread **4.73 %** (every live session's subagent folder listed and every subagent built again every 2 s; HEAD does the same) | FAIL | 2026-11-28 | claude-opus |
+
+### The feed's regression after c79f8b477 (blocks 0.5.3)
+
+Probe builds of v0.5.2, dcf0fb375, ee2a879b2 and 339876a3f on one lab with
+`--work` stand-ins, 16 to 25 minutes each, 14:33 to 16:20
+([`idle-0.5.3.md`](idle-0.5.3.md), "The feed's regression"). **Quiet
+rule:** a CPU reading counts only when the 1-minute load stayed under 8
+for the minute before it and through it; no minute qualified (load 9 to
+126 from other projects' work), so the verdicts rest on what doesn't
+depend on the load: commands, their times, the command-read threads.
+
+| Claim | Threshold | Observed | Verdict | Date | Reviewer |
+|---|---|---|---|---|---|
+| A finished turn's summary and review are asked for once per turn | none asked again for a turn answered | d34f43cb0: `turn-asks.test.tsx` (five mounts: one ask; failing without it). In the lab no `feed_line` or `review_turn` was asked at all (no engine served) | PASS | 2026-11-28 | claude-opus |
+| A finished turn is read from its transcript once while the file only grows | no read after the first for an unchanged or grown transcript | 8b88a2d85: `feed::turn_reads` tests (twenty asks, one read; appended lines, none; a file written shorter, one) | PASS | 2026-11-28 | claude-opus |
+| The feed doesn't make AI Juggler busier at idle than 0.5.2 | command reads no higher than v0.5.2's | v0.5.2: `feed_page` 48 ms a call, command-read threads 0.04 % of a core. HEAD before: 295 to 359 ms, 1.51 to 1.75 %. After 339876a3f: 261 ms, 1.24 % (its open-turn bound applies only to conversations seen at work; the lab's stand-ins aren't). The rest is the page's turn reads growing with each open turn (1 to 95 ms a page in 13 minutes) | FAIL | 2026-11-28 | claude-opus |
+| final1's jump to 5 to 12 % twelve minutes after launch | reproduced, then gone | not reproduced in 25 minutes of the same code (dcf0fb375) | UNPROVEN | 2026-11-28 | claude-opus |
+
+**0.5.4 condition (the coordinator's, 2026-11-28):** the remaining usage
+store (about 1.1 %) and the path to under 2 % may move to 0.5.4 once the
+feed's regression is fixed and HEAD measures no worse than 0.5.2. **Not
+met yet:** HEAD's command reads are still above 0.5.2's (1.24 % against
+0.04 %). The next fix is the feed's turn reads reading only what an open
+turn appended since the last page.

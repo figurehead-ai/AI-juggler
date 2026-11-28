@@ -194,6 +194,86 @@ launch, `idle_threads.py`):
    shell's list reads on a conversation change.
 
 
+## The feed's regression (after c79f8b477), root-caused and fixed
+
+The coordinator's ruling (2026-11-28): the new feed must not make AI
+Juggler busier at idle; it blocks 0.5.3.
+
+**Method.** Measurement-only probe builds (never committed) of four
+commits, each launched on the same lab (`/tmp/aij-lab-e805`, set up again:
+PD3 imported, grown to 5,376 transcripts) with fresh `--work` stand-ins
+(ten sessions, the six Claude transcripts set to 1 MB), the window shown,
+for 16 to 25 minutes, one after another from 14:33 to 16:20. The probe
+counts each command the page calls and its time from ask to answer
+(`lib/ipc/transport.ts`), every 10 s into the lab's web storage; the
+app's threads and the three processes' CPU are read by pid as above.
+Figures below leave out each launch's first 5 minutes.
+
+**The quiet rule.** A CPU reading counts only when the 1-minute load
+stayed under 8 for the minute before it and through it
+(`quiet.py` over each launch's 1 s samples). **No minute qualified in
+any launch** (lowest loads 9.4, 12.6 and 5.5 for a moment; the Mac held
+14 to 125 from other projects' work). So the CPU figures are given with
+their loads and compared only launch against launch, and the decision
+rests on what doesn't depend on the load: the commands, their times and
+the threads they run on.
+
+| Build | Commands a minute | Command time a minute | `feed_page` | ended threads (command reads) | CPU, all three (load) |
+|---|---|---|---|---|---|
+| v0.5.2 (cf60583a8) | 115 (`fleet_remote` 42, five lists 8 each) | 1,174 ms | 2.3 a minute, **48 ms** each | **0.04 %** | 3.91 % over 16 min (load to 41) |
+| dcf0fb375 (the code final1 ran) | 27.6 | 1,569 ms | 2.6 a minute, **295 ms** each, 200 to 650 ms growing | **1.75 %** | 4.6 to 8.7 % in 5-min windows (load 27 to 57) |
+| ee2a879b2 (+ d34f43cb0, 8b88a2d85) | 42.8 (`link_status` 12, new) | 1,716 ms | 2.6 a minute, **359 ms** each | **1.51 %** | 6.65 % over 19 min (load to 125) |
+| 339876a3f (+ the open-turn bound, 339876a3f) | 37.9 | 1,327 ms | 2.5 a minute, **261 ms** each | **1.24 %** | 6.78 % over 16 min (load to 126) |
+
+1. **The coordinator's lead, confirmed in the code and fixed, but not
+   what the lab showed.** `feed_line` read its turn (the transcript,
+   then its changes) before looking at the line it kept, `review_turn`
+   read it before anything, and `FeedSummary` and `TurnReview` asked
+   again each time a post mounted. Fixed: d34f43cb0 (a finished turn is
+   asked for once in the page; `turn-asks.test.tsx`: five mounts, one
+   ask) and 8b88a2d85 (a finished turn read once while its transcript
+   only grows; `turn_reads` tests: twenty asks, one read). In the lab no
+   `feed_line` or `review_turn` was ever asked: the AI jobs aren't served
+   there (no engine ready), so the summary and the review never showed.
+   final1's jump to 5 to 12 % twelve minutes after launch was **not
+   reproduced** in 25 minutes of the same code (dcf0fb375); with an
+   engine ready, these two fixes bound it to one read per new post.
+2. **What the lab showed: `feed_page` reading working sessions' open
+   turns again at every page.** AJ-E3705 reads each conversation's turn
+   ends from its transcript (`feed::turns`), and a file that grew was
+   read again from its newest request on. While a session works its
+   newest turn is open and the file grows with every step, so every page
+   read the whole open turn again (up to 16 MB a transcript): 295 to
+   359 ms a page against 0.5.2's 48 ms, growing as the turns grow, and
+   the command reads' threads at 1.5 to 1.75 % of a core against 0.5.2's
+   0.04 %. Fixed in 339876a3f: while the conversation is at work and its
+   newest turn is the open one read, what was read stands for up to 60 s
+   (the open turn isn't told while it works; a new request that ends the
+   turn before it is told within that minute; once the session stops the
+   next page reads at once). Test: at work, lines appended read nothing;
+   stopped, the turn that came is read and equals a whole read.
+   **It didn't bite in the lab**: a timing build of 339876a3f (never
+   committed) put `feed_page`'s own time at 14 ms at first and 82 to
+   108 ms thirteen minutes later, almost all of it the turn reads of the
+   page's conversations (1 ms to 95 ms, growing with the open turns); the
+   ranking of all 5,442 conversations about 10 ms a page, their rows
+   1.3 ms, the diff stats 2 to 8 ms (the rest of the 261 ms was waiting,
+   at load 30 to 126). The stand-ins' conversations aren't at work by
+   their live look (a session another app runs is often seen only by its
+   file), so the bound never applied. Using "written in the last 30 s" as
+   at work too was tried and dropped: a turn that just ended on its words
+   would wait up to a minute for its post.
+3. **Open, and the next fix: read only what a working turn appended.**
+   A transcript that grew should be read from where the last read
+   stopped, its open turn's pieces kept, not from the turn's request
+   (`feed::turns::grown`, `last_messages::read`'s `from`): then a page's
+   turn reads cost what was written since the last page, not the turn.
+   With it the ranking's 10 ms a page over every conversation is next.
+4. **Still higher than 0.5.2**, open: the page draws (7,100 to 8,500
+   component draws a minute with the work-shaped stand-ins, 0.5.2 7,177;
+   commits 60 to 67 against 47), `link_status` 12 a minute from
+   ee2a879b2's commits (3 before), and the usage store (above).
+
 ## R3a: the stand-ins against a real session
 
 **Method.** The same two readings for a stand-in and a real session,
