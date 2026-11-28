@@ -36,6 +36,8 @@ pub fn spawn_forwarder(state: Arc<AppState>) {
 pub fn forward(state: &Arc<AppState>, event: LifecycleEvent) {
     // F-rc3g-4: an ended process holds nothing open, before its ending is stored.
     crate::features::conversations::after_exit(state, &event);
+    // AJ-E1607: an ended session (a crash too) lets go of its session host.
+    super::spawn::release_at_exit(&event);
     // 0.4.1 (the rc27 P1 walk): a switch's stop is the switch's, not the
     // user's ("Stopped by you" on the original). Taken once, at its exit.
     let by_switch =
