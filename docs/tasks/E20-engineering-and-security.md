@@ -477,3 +477,13 @@ Every check starts with an allowlist that may only shrink.
 5. Migrations, one per commit, behaviour-unchanged tests: cloud backup, the cleanup sweep, watches' time conditions, the bell; risky ones listed, not forced.
 6. Settings › Advanced's read-only list; a Sonnet walk, an Opus critique, and the real-app check: a reminder fires after a restart and after sleep.
 **Evidence/validation proof**: `docs/qa/evidence/AJ-E2027/manifest.md`.
+
+### AJ-E2028 The DMG step says why hdiutil failed, and retries only the failures known to pass on a second try | Status: TODO (0.5.3) | Priority P1 | Effort S | Depends: AJ-E2020
+**Found**: the 0.5.2 Nightly (2026-11-28): the dispatched run 46100223190 on cf60583a8 stopped in `scripts/sign_macos.sh` right after "updater signature OK", in the DMG section: `hdi create -quiet …` printed nothing and exited non-zero (not 16). The scheduled run on the same commit passed, so it was transient, but `-quiet` and the wrapper's silent `return` hid the cause.
+**UI**: no
+**Requirements**:
+1. The `hdi` wrapper (`scripts/sign_macos.sh`) keeps hdiutil's stderr (no `-quiet` swallowing a failure's reason) and, on **any** failure, prints the command, its exit code and that stderr before it stops, not only on 16.
+2. It retries only the exit codes proven transient (16, EBUSY, today), plus any the investigation proves transient from real failed runs' logs, each with its evidence in the script's comment; any other code stops at once, as now.
+3. A selftest of the wrapper with a stand-in `hdiutil` (an exit code and stderr given): a transient code is retried and then succeeds, a non-transient one stops at once, and both print the command, the code and the stderr.
+**Quality gates**: verify-static; the wrapper's selftest; one Nightly or rehearsal run whose log shows the new failure line if hdiutil fails.
+**Evidence/validation proof**: `docs/qa/evidence/AJ-E2028/manifest.md`.
