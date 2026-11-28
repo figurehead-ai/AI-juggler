@@ -39,7 +39,9 @@ pub fn feed_page_impl(
     }
     // The conversation index first, with no storage lock held: it takes
     // its own.
-    let more = super::conversations::read(state, before, &ask, limit)?;
+    // AJ-E3705: one time budget for the transcripts the page reads.
+    let budget = super::turns::Budget::page();
+    let more = super::conversations::read(state, before, &ask, limit, &budget)?;
     let mut page = {
         let storage = state.storage.lock().map_err(|_| AppError::StatePoisoned)?;
         page::page_for(&storage, request, &ask, more)?
@@ -47,6 +49,10 @@ pub fn feed_page_impl(
     // 0.5.2 G44: each post about a session named as the rail names it
     // (the one rule over its row), with no storage lock held.
     name_sessions(state, &mut page.items);
+    // AJ-E3705: what each turn was, from its transcript, where its App's
+    // turn ends are seen (Last messages on), with no storage lock held.
+    super::turns::mark(state, &mut page.items);
+    super::turns::attach(state, &mut page.items, &budget);
     // AJ-E3713 R6a: each turn's diff stat, with no storage lock held.
     super::changes::attach(state, &mut page.items);
     Ok(page)

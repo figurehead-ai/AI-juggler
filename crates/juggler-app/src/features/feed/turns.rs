@@ -1,0 +1,333 @@
+//! AJ-E3705 (0.5.3): each turn's end, and what the turn was, read from
+//! its conversation's own transcript: the request, the agent's words, its
+//! calls and its tests ([`FeedTurnInfo`]). One reading serves every post
+//! about a transcript: another app's conversation (the Claude app's Code
+//! tab, the Codex app, a terminal the user opened) and AI Juggler's own
+//! sessions alike, through the readers the turn review and the feed's
+//! summary use (`review::turn`, `feed::line::assemble`; the page's
+//! last-messages reader underneath, redacted).
+//!
+//! **Gates.** Read only for a tool whose adapter declares the turn ends of
+//! that kind of App (`review::read::sees_turn_ends`) and only while Last
+//! messages is on (the agent's words are read): off, nothing is read and
+//! what was kept is dropped.
+//!
+//! **Speed** (instant-and-paged). A transcript is read from its end (the
+//! last-messages reader's windows: 256 KB first, never the whole file),
+//! kept by its stamp (size and modification time), and when it grew read
+//! again only from its newest request on. A page spends at most
+//! [`PAGE_BUDGET`] on transcripts it hasn't read; past it, the rest are
+//! told without their facts until a later read finds them kept. Kept in
+//! memory only, never written anywhere.
+
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, LazyLock, Mutex};
+use std::time::{Duration, Instant};
+
+use juggler_adapters::turn_changes::SLACK_MS;
+
+use super::dto::{FeedItemInfo, FeedToolInfo, FeedTurnInfo};
+use crate::features::bot::guard::guard;
+use crate::features::conversations::feed::dto::TurnInfo;
+use crate::features::conversations::last_messages::{self, Ask, TURNS_MAX};
+use crate::features::digest::rollup::cap;
+use crate::features::review::read::sees_turn_ends;
+use crate::features::review::turn::{TurnRead, ends_in, read_in, shown};
+use crate::state::AppState;
+
+/// The most time a page spends reading transcripts it hasn't read.
+pub const PAGE_BUDGET: Duration = Duration::from_millis(250);
+
+/// The most transcripts kept.
+const KEPT_MAX: usize = 256;
+
+/// The most turn ends told of one transcript (its newest).
+pub const ENDS_MAX: usize = 24;
+
+/// A request's words kept, at most.
+const REQUEST_MAX: usize = 200;
+
+/// One turn's end in a transcript.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TurnEnd {
+    /// Where its request starts in the file: the turn, as a key (it stays
+    /// while the turn grows).
+    pub offset: u64,
+    /// When the agent's last answer in it was written, epoch ms.
+    pub at_ms: i64,
+    /// Nothing came after it: the transcript's last turn.
+    pub last: bool,
+    /// It ends on the agent's words (a turn at work ends on its calls).
+    pub on_words: bool,
+    /// What the turn was.
+    pub facts: FeedTurnInfo,
+}
+
+impl TurnEnd {
+    /// It ended: another request came after it, or it ends on the
+    /// agent's words while its conversation isn't at work (`at_work`: the
+    /// index's live look says working or asking).
+    #[must_use]
+    pub const fn ended(&self, at_work: bool) -> bool {
+        !self.last || (self.on_words && !at_work)
+    }
+}
+
+/// A page's time for reading transcripts it hasn't read.
+#[derive(Clone, Copy, Debug)]
+pub struct Budget {
+    started: Instant,
+    limit: Duration,
+}
+
+impl Budget {
+    /// A page's: [`PAGE_BUDGET`] from now.
+    #[must_use]
+    pub fn page() -> Self {
+        Self::of(PAGE_BUDGET)
+    }
+
+    /// `limit` from now.
+    #[must_use]
+    pub fn of(limit: Duration) -> Self {
+        Self {
+            started: Instant::now(),
+            limit,
+        }
+    }
+
+    fn left(&self) -> bool {
+        self.started.elapsed() < self.limit
+    }
+}
+
+#[derive(Clone)]
+struct Kept {
+    stamp: String,
+    len: u64,
+    ends: Arc<Vec<TurnEnd>>,
+}
+
+static KEPT: LazyLock<Mutex<HashMap<PathBuf, Kept>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+
+/// What a file is now: its stamp and its length.
+fn now_of(path: &Path) -> Option<(String, u64)> {
+    let stamp = juggler_adapters::last_turns::stamp(path).ok()?;
+    let len = stamp.split(':').next()?.parse().ok()?;
+    Some((stamp, len))
+}
+
+/// The turn ends of the transcript at `path` as last read, when the file
+/// hasn't changed since (nothing is read).
+#[must_use]
+pub fn kept(path: &Path) -> Option<Arc<Vec<TurnEnd>>> {
+    let (stamp, _) = now_of(path)?;
+    let kept = KEPT.lock().ok()?;
+    kept.get(path)
+        .filter(|was| was.stamp == stamp)
+        .map(|was| Arc::clone(&was.ends))
+}
+
+/// Forgets every transcript read (Last messages turned off).
+pub fn forget() {
+    if let Ok(mut kept) = KEPT.lock() {
+        kept.clear();
+    }
+}
+
+/// The turn ends of the transcript at `path`, oldest first, at most
+/// [`ENDS_MAX`]: kept while the file is unchanged; when it grew, read
+/// again from its newest request on; else read from its end, while
+/// `budget` lasts. `None` when it can't be read (gone, stored compressed,
+/// no turns) or the budget is spent.
+#[must_use]
+pub fn ends_of(path: &Path, budget: &Budget) -> Option<Arc<Vec<TurnEnd>>> {
+    let (stamp, len) = now_of(path)?;
+    let was = KEPT.lock().ok()?.get(path).cloned();
+    if let Some(was) = &was
+        && was.stamp == stamp
+    {
+        return Some(Arc::clone(&was.ends));
+    }
+    if !budget.left() {
+        return None;
+    }
+    let ends = was
+        .filter(|was| len > was.len)
+        .and_then(|was| grown(path, &was))
+        .or_else(|| whole(path))?;
+    let ends = Arc::new(ends);
+    if let Ok(mut kept) = KEPT.lock() {
+        if kept.len() >= KEPT_MAX && !kept.contains_key(path) {
+            kept.clear();
+        }
+        kept.insert(
+            path.to_path_buf(),
+            Kept {
+                stamp,
+                len,
+                ends: Arc::clone(&ends),
+            },
+        );
+    }
+    Some(ends)
+}
+
+/// The transcript's last turns, read from its end.
+fn whole(path: &Path) -> Option<Vec<TurnEnd>> {
+    let page = last_messages::read(
+        Some(path),
+        &Ask {
+            max: Some(TURNS_MAX),
+            ..Ask::default()
+        },
+    );
+    let mut ends = ends_from(shown(&page).ok()?);
+    keep_newest(&mut ends);
+    Some(ends)
+}
+
+/// A grown transcript: what was kept before its newest request, and every
+/// turn from that request on, read forward. `None` when the read doesn't
+/// start at that request (the file was written over): read it whole.
+fn grown(path: &Path, was: &Kept) -> Option<Vec<TurnEnd>> {
+    let from = was.ends.last()?.offset;
+    let page = last_messages::read(
+        Some(path),
+        &Ask {
+            from: Some(from),
+            max: Some(TURNS_MAX),
+            ..Ask::default()
+        },
+    );
+    let turns = shown(&page).ok()?;
+    if turns.first().is_none_or(|turn| turn.offset != from) {
+        return None;
+    }
+    let mut ends: Vec<TurnEnd> = was
+        .ends
+        .iter()
+        .filter(|end| end.offset < from)
+        .cloned()
+        .collect();
+    ends.extend(ends_from(turns));
+    keep_newest(&mut ends);
+    Some(ends)
+}
+
+fn keep_newest(ends: &mut Vec<TurnEnd>) {
+    let over = ends.len().saturating_sub(ENDS_MAX);
+    ends.drain(..over);
+}
+
+/// Each turn of a read with its request and an answer, as a turn end.
+fn ends_from(turns: &[TurnInfo]) -> Vec<TurnEnd> {
+    ends_in(turns)
+        .into_iter()
+        .filter_map(|end| {
+            Some(TurnEnd {
+                offset: turns[end.start].offset,
+                at_ms: turns[end.end].at_ms?,
+                last: end.last,
+                on_words: end.on_words,
+                facts: facts_of(read_in(turns, Some(end.start), end.end)),
+            })
+        })
+        .collect()
+}
+
+/// A turn's facts, through the summary's reading (its words guarded, its
+/// tests results first).
+#[must_use]
+pub fn facts_of(turn: TurnRead) -> FeedTurnInfo {
+    let request = turn
+        .request
+        .as_deref()
+        .map(|request| cap(guard(request).cleaned.trim(), REQUEST_MAX))
+        .filter(|request| !request.is_empty());
+    let runs = turn.runs.clone();
+    let view = super::line::assemble(turn, None, false);
+    let tests = view.as_ref().map_or_else(
+        || runs.tests(None).map(|tests| tests.key().to_owned()),
+        |view| view.facts.tests.clone(),
+    );
+    FeedTurnInfo {
+        request,
+        excerpt: view.as_ref().and_then(super::line::plain),
+        question: view.as_ref().and_then(|view| view.question.clone()),
+        tools: runs
+            .by_tool
+            .iter()
+            .map(|(tool, calls)| FeedToolInfo {
+                tool: tool.clone(),
+                calls: *calls,
+            })
+            .collect(),
+        commands: u32::try_from(runs.commands.len()).unwrap_or(u32::MAX),
+        commands_failed: u32::try_from(runs.commands.iter().filter(|(_, failed)| *failed).count())
+            .unwrap_or(u32::MAX),
+        tests,
+        test_runs: runs.test_runs,
+    }
+}
+
+/// The turn that ended by `until`: the newest end at or before it (the
+/// review's rule, `review::turn::read`).
+#[must_use]
+pub fn at(ends: &[TurnEnd], until: i64) -> Option<&TurnEnd> {
+    ends.iter().rev().find(|end| end.at_ms <= until + SLACK_MS)
+}
+
+/// Whether each item's App's turn ends are seen: another app's
+/// conversation's by its kind (set where it is made, `c:` items), AI
+/// Juggler's own sessions as the terminal sessions they are (the review's
+/// `locate`).
+pub fn mark(state: &AppState, items: &mut [FeedItemInfo]) {
+    for item in items.iter_mut() {
+        if item.author.kind != "app" || item.id.starts_with("c:") {
+            continue;
+        }
+        if let Some(provider) = item.author.provider.as_deref() {
+            item.author.turn_ends = sees_turn_ends(state, provider, false);
+        }
+    }
+}
+
+/// Gives each turn's post of `items` its turn's facts, when its App's
+/// turn ends are seen ([`mark`]) and Last messages is on; a post that has
+/// them (another app's, read with its turns) is left as it is.
+pub fn attach(state: &Arc<AppState>, items: &mut [FeedItemInfo], budget: &Budget) {
+    if !last_messages::enabled(state) {
+        forget();
+        return;
+    }
+    let wanted: Vec<usize> = items
+        .iter()
+        .enumerate()
+        .filter(|(_, item)| {
+            item.author.turn_ends
+                && item.facts.turn.is_none()
+                && item.kind != "worked"
+                && super::changes::TURN_KINDS.contains(&item.kind.as_str())
+        })
+        .map(|(at, _)| at)
+        .collect();
+    if wanted.is_empty() {
+        return;
+    }
+    let sessions = super::changes::session_transcripts(state, wanted.iter().map(|at| &items[*at]));
+    for at in wanted {
+        let item = &mut items[at];
+        let Some(path) = super::changes::path_of(state, item, &sessions) else {
+            continue;
+        };
+        if let Some(ends) = ends_of(&path, budget) {
+            item.facts.turn = self::at(&ends, item.at_ms).map(|end| end.facts.clone());
+        }
+    }
+}
+
+#[cfg(test)]
+#[path = "turns_tests.rs"]
+mod tests;

@@ -78,31 +78,23 @@ pub fn list_indexed(state: &Arc<AppState>) -> AppResult<Vec<ConversationInfo>> {
     rows_of(state, state.conversations.all()?)
 }
 
-/// `conversations` as the list's rows.
-/// D-118 (AJ-E3702): the activity feed's conversations: other apps'
-/// conversations last active at or before `before_ms`, newest first, at
-/// most `limit`, named as the list names them. AI Juggler's own are left
-/// out (their endings are the feed's own items), and nothing is read from
-/// disk here: what the index holds now.
+/// D-118 (AJ-E3702, AJ-E3705): the activity feed's rows of
+/// `conversations` (the feed picks them from the index), in their order,
+/// named as the list names them; `None` for one AI Juggler runs (its
+/// turns and endings are the feed's own items). Nothing is read from disk
+/// here: what the index holds now.
 ///
 /// # Errors
 ///
 /// Storage errors; a poisoned lock.
 pub fn feed_rows(
     state: &Arc<AppState>,
-    before_ms: i64,
-    limit: usize,
-) -> AppResult<Vec<ConversationInfo>> {
-    let mut found = state
-        .conversations
-        .all_where(|c| c.summary.last_ms.is_some_and(|at| at <= before_ms))?;
-    found.sort_by_key(|c| std::cmp::Reverse(c.summary.last_ms));
-    // Some may be AI Juggler's own: read a few more than asked.
-    found.truncate(limit.saturating_mul(2).max(8));
-    let mut rows = rows_of(state, found)?;
-    rows.retain(|row| row.session_id.is_none());
-    rows.truncate(limit);
-    Ok(rows)
+    conversations: Vec<super::Conversation>,
+) -> AppResult<Vec<Option<ConversationInfo>>> {
+    Ok(rows_of(state, conversations)?
+        .into_iter()
+        .map(|row| row.session_id.is_none().then_some(row))
+        .collect())
 }
 
 /// 0.5.2 G45: the rows of these conversations (`(account, id)`), made as

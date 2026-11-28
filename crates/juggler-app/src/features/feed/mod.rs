@@ -7,7 +7,10 @@
 //!   attention table, D-117), filter chip, and the keys that coalesce and
 //!   roll them up. A rollup key carries the level, so nothing broken is
 //!   ever folded into a quiet rollup.
-//! - [`conversations`]: other apps' conversations, from the index.
+//! - [`conversations`]: other apps' conversations, from the index: each
+//!   turn that ended a post, at its transcript's own time (AJ-E3705).
+//! - [`turns`]: each turn's end and what the turn was, read from its
+//!   transcript (kept by the file's stamp, read from its end).
 //! - [`changes`]: a turn's diff stat, from its session's own transcript
 //!   (AJ-E3713 R6a; never git).
 //! - Facts only: every sentence is the window's (`ui/src/lib/feed-words.ts`).
@@ -24,6 +27,7 @@ pub mod line;
 pub mod page;
 pub mod pick;
 pub mod summary;
+pub mod turns;
 
 #[cfg(test)]
 mod tests;

@@ -736,11 +736,12 @@ fn the_instructions_are_harness_v5s_but_for_the_facts_source() {
 
 // ---- R5: no review for a turn whose end AI Juggler can't see -----------
 
-/// The router's query names the tools whose turns are reviewed: command-
-/// line Apps that tell each turn's end and whose transcripts are read
-/// (Claude Code and Codex); a tool that only says it is busy, and a
-/// desktop app's conversation, get none. With no transcript, or Last
-/// messages off, nothing is reviewed (off: nothing is read).
+/// The router's query names the tools whose turns are reviewed: Apps
+/// that tell each turn's end and whose transcripts are read (Claude Code
+/// and Codex, in the terminal and, AJ-E3705, their desktop apps'
+/// conversations, which are transcripts read); a tool that only says it
+/// is busy gets none. With no transcript, or Last messages off, nothing
+/// is reviewed (off: nothing is read).
 #[test]
 fn only_a_turn_whose_end_is_seen_is_reviewed() {
     let dir = tempfile::tempdir().unwrap();
@@ -755,10 +756,15 @@ fn only_a_turn_whose_end_is_seen_is_reviewed() {
     assert_eq!(super::read::covered_tools(&state), ["claude-code", "codex"]);
     assert!(super::read::sees_turn_ends(&state, "claude-code", false));
     assert!(
-        !super::read::sees_turn_ends(&state, "claude-code", true),
-        "the Claude app's conversations"
+        super::read::sees_turn_ends(&state, "claude-code", true),
+        "AJ-E3705: the Claude app's Code tab writes transcripts read"
+    );
+    assert!(
+        super::read::sees_turn_ends(&state, "codex", true),
+        "AJ-E3705: the Codex app's rollouts"
     );
     assert!(!super::read::sees_turn_ends(&state, "grok-build", false));
+    assert!(!super::read::sees_turn_ends(&state, "grok-build", true));
     let ask = ReviewAsk {
         session_id: Some("no-such-session".into()),
         ..ReviewAsk::default()

@@ -68,7 +68,9 @@ pub enum Tests {
 }
 
 impl Tests {
-    const fn key(self) -> &'static str {
+    /// Its word on the wire (`passed`, `failed`, `not_run`).
+    #[must_use]
+    pub const fn key(self) -> &'static str {
         match self {
             Self::Passed => "passed",
             Self::Failed => "failed",

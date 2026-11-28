@@ -75,7 +75,7 @@ fn read_here(state: &AppState, item: &FeedItemInfo) -> bool {
 }
 
 /// The sessions' linked transcripts, by session id (one storage read).
-fn session_transcripts<'a>(
+pub(super) fn session_transcripts<'a>(
     state: &Arc<AppState>,
     items: impl Iterator<Item = &'a FeedItemInfo>,
 ) -> HashMap<String, PathBuf> {
@@ -103,7 +103,7 @@ fn session_transcripts<'a>(
 
 /// The transcript an item's turn is in: another app's conversation's
 /// file (the index's), or the session's linked transcript.
-fn path_of(
+pub(super) fn path_of(
     state: &AppState,
     item: &FeedItemInfo,
     sessions: &HashMap<String, PathBuf>,

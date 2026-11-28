@@ -28,4 +28,10 @@ folder_label: string | null,
 /**
  * The App runs on the desktop (the Claude app), not in a terminal.
  */
-desktop: boolean, };
+desktop: boolean, 
+/**
+ * AJ-E3705: AI Juggler sees this App's turn ends (its adapter
+ * declares them for its kind, `review::read::sees_turn_ends`), so a
+ * post's turn can be reviewed and summed up; left out when not.
+ */
+turn_ends?: boolean, };

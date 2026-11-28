@@ -21,6 +21,12 @@ pub struct FeedAuthorInfo {
     pub folder_label: Option<String>,
     /// The App runs on the desktop (the Claude app), not in a terminal.
     pub desktop: bool,
+    /// AJ-E3705: AI Juggler sees this App's turn ends (its adapter
+    /// declares them for its kind, `review::read::sees_turn_ends`), so a
+    /// post's turn can be reviewed and summed up; left out when not.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[ts(as = "Option<bool>", optional)]
+    pub turn_ends: bool,
 }
 
 /// What an item's sentence and facts line are made from. Every field is
@@ -95,6 +101,49 @@ pub struct FeedFactsInfo {
     /// no file or its tool's transcript isn't read.
     #[ts(optional = nullable)]
     pub changes: Option<FeedChangesInfo>,
+    /// AJ-E3705: what the turn was, from its own transcript (the request,
+    /// the agent's words, its calls, its tests), while Last messages is
+    /// on and its App's turn ends are seen; none otherwise.
+    #[ts(optional = nullable)]
+    pub turn: Option<FeedTurnInfo>,
+}
+
+/// AJ-E3705: a turn as its transcript tells it, through the readers the
+/// turn review and the feed's summary use (`review::turn`,
+/// `feed::line::assemble`): the user's and the agent's words redacted
+/// and through Bot's input guard, each cut short. Facts only: the words
+/// are the window's.
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, ts_rs::TS)]
+#[ts(export, export_to = "../../../ui/src/types/generated/")]
+pub struct FeedTurnInfo {
+    /// What the user asked, in their own words (at most 200 characters).
+    pub request: Option<String>,
+    /// The agent's own words for what came of it (`feed::line::plain`:
+    /// its question when it asks, else its reply's lead; at most 240).
+    pub excerpt: Option<String>,
+    /// The agent's question to the user, in its own words.
+    pub question: Option<String>,
+    /// Its calls per tool, in the order first used.
+    pub tools: Vec<FeedToolInfo>,
+    /// The commands it ran.
+    pub commands: u32,
+    /// The commands that failed.
+    pub commands_failed: u32,
+    /// Its tests, results first: `passed`, `failed` or `not_run`; none
+    /// when it ran none and its words don't say.
+    pub tests: Option<String>,
+    /// How many test runs.
+    pub test_runs: u32,
+}
+
+/// AJ-E3705: one tool's calls in a turn.
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, ts_rs::TS)]
+#[ts(export, export_to = "../../../ui/src/types/generated/")]
+pub struct FeedToolInfo {
+    /// The tool, as its transcript names it (`Edit`, `Bash`).
+    pub tool: String,
+    /// Its calls.
+    pub calls: u32,
 }
 
 /// AJ-E3713 R6a: the files a turn changed and, when every call says, the
