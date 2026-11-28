@@ -257,6 +257,12 @@ pub struct QuotaDisplayInfo {
     /// maintainer's report, 0.1.6: a team seat's only week read as "no
     /// weekly limit"). Empty when the tool reports none.
     pub model_weeks: Vec<ModelWeekDisplay>,
+    /// AJ-E1603 R3: the month, for a tool whose service reports one (Kimi
+    /// Code's `kimi web`), as every window is shown (its percent, reset,
+    /// source and age). Shown only; like a model's own week it doesn't
+    /// rank the account or alert on it yet. `None` when none is read.
+    #[ts(optional = nullable)]
+    pub monthly: Option<WindowDisplay>,
     /// The first read of the tools' history is still running, so what
     /// isn't measured may only not be read yet (the 0.2 walk, F6). Set
     /// by the commands that show it.
@@ -919,6 +925,40 @@ pub fn quota_display_as(
             })
             .collect()
     };
+    // AJ-E1603 R3: the month a tool's service reports, from its own
+    // readings alone (the last month's, the newest first).
+    let monthly = if unavailable_reason.is_some() {
+        None
+    } else {
+        let sourced = usage
+            .sourced_samples_since_as(
+                account_id,
+                WindowKind::Monthly,
+                now_ms - quota::MONTH_MS,
+                who,
+            )
+            .unwrap_or_default();
+        let samples: Vec<_> = sourced.iter().map(|(sample, _)| *sample).collect();
+        (!samples.is_empty())
+            .then(|| {
+                let month = WindowKind::Monthly;
+                let reading = quota::evaluate_window(
+                    &[],
+                    &samples,
+                    account_id,
+                    month,
+                    QuotaCap::default(),
+                    now_ms,
+                );
+                let runway = runway_display(&samples, &[], month, now_ms);
+                let mut window = window_display(&reading, QuotaCap::default(), &runway);
+                window.stale_note_ms = reading
+                    .measured_at
+                    .filter(|ts| now_ms.saturating_sub(*ts) > quota::STALE_AFTER_MS);
+                named(Some(window), &sourced)
+            })
+            .flatten()
+    };
     // Each window shown, as the one rule reads it (a window the plan
     // doesn't report never keeps it out).
     let rooms: Vec<(RoomWindow, quota::WindowRoom)> = [
@@ -960,6 +1000,7 @@ pub fn quota_display_as(
         unavailable_reason,
         credits: credits_of(storage, account, now_ms),
         model_weeks,
+        monthly,
         history_reading: false,
         refreshing: false,
     }

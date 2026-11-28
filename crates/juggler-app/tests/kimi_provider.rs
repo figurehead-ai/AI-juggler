@@ -213,6 +213,29 @@ fn measure_now_reads_the_windows_from_kimi_web_labelled_experimental() {
         .unwrap();
     assert_eq!(month.len(), 1);
     assert!((month[0].used_pct - 20.0).abs() < 1e-9);
+    // AJ-E1603 R3: and shown, as every window is: its percent, its source.
+    let shown = display.monthly.expect("the month it named is shown");
+    assert_eq!(shown.percentage.map(f64::round), Some(20.0));
+    assert_eq!(shown.source.as_deref(), Some("local_server"));
+    assert_eq!(
+        shown.source_words.as_deref(),
+        Some("Kimi Code's own local server (experimental)")
+    );
+    // An App with no month read shows none (never an empty month).
+    drop(storage);
+    let other =
+        juggler_app::features::account::create_account(&state, KIMI_CODE_ID, "Kimi 2", None)
+            .unwrap();
+    let storage = state.storage.lock().unwrap();
+    let other = storage
+        .accounts()
+        .list()
+        .unwrap()
+        .into_iter()
+        .find(|a| a.id.as_str() == other.id)
+        .unwrap();
+    let none = juggler_app::features::quota::quota_display_inner(&storage, &other, now + 1_000);
+    assert!(none.monthly.is_none());
 }
 
 #[test]

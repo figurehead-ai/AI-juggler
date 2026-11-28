@@ -112,6 +112,10 @@ export interface QuotaDisplayData {
    * real limit shown beside the all-models windows; it limits that model
    * alone, so it never ranks the account. */
   model_weeks?: ModelWeekDisplay[];
+  /** AJ-E1603 R3: the month, for a tool whose service reports one (Kimi
+   * Code's); shown only, it doesn't rank the account. Absent or `null`
+   * when none is read. */
+  monthly?: WindowDisplay | null;
   /** 0.4.4: out of room, when it has room again: the latest reset among
    * its used-up windows (`juggler_core::quota::room_back`), the one time
    * every surface gives; `null` when no window is used up. */

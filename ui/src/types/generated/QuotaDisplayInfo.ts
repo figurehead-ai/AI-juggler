@@ -63,6 +63,13 @@ credits: CreditsDisplay | null,
  */
 model_weeks: Array<ModelWeekDisplay>, 
 /**
+ * AJ-E1603 R3: the month, for a tool whose service reports one (Kimi
+ * Code's `kimi web`), as every window is shown (its percent, reset,
+ * source and age). Shown only; like a model's own week it doesn't
+ * rank the account or alert on it yet. `None` when none is read.
+ */
+monthly?: WindowDisplay | null, 
+/**
  * The first read of the tools' history is still running, so what
  * isn't measured may only not be read yet (the 0.2 walk, F6). Set
  * by the commands that show it.
