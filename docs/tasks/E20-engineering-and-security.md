@@ -478,7 +478,7 @@ Every check starts with an allowlist that may only shrink.
 6. Settings › Advanced's read-only list; a Sonnet walk, an Opus critique, and the real-app check: a reminder fires after a restart and after sleep.
 **Evidence/validation proof**: `docs/qa/evidence/AJ-E2027/manifest.md`.
 
-### AJ-E2028 The DMG step says why hdiutil failed, and retries only the failures known to pass on a second try | Status: TODO (0.5.3) | Priority P1 | Effort S | Depends: AJ-E2020
+### AJ-E2028 The DMG step says why hdiutil failed, and retries only the failures known to pass on a second try | Status: DONE (0.5.3: d0ca7d516, R1–R3 PASS in `docs/qa/evidence/AJ-E2028/manifest.md`; the Nightly or rehearsal log is read on the release's push) | Priority P1 | Effort S | Depends: AJ-E2020
 **Found**: the 0.5.2 Nightly (2026-11-28): the dispatched run 46100223190 on cf60583a8 stopped in `scripts/sign_macos.sh` right after "updater signature OK", in the DMG section: `hdi create -quiet …` printed nothing and exited non-zero (not 16). The scheduled run on the same commit passed, so it was transient, but `-quiet` and the wrapper's silent `return` hid the cause.
 **UI**: no
 **Requirements**:
