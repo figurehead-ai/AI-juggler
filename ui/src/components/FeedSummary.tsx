@@ -18,7 +18,12 @@ import { isShown, useAiJob } from "../lib/ai-availability";
 import { feedLine, feedLineWrong, type FeedLineInfo } from "../lib/ipc/feed-line";
 import type { ReviewAsk } from "../lib/ipc/turn-review";
 import { REVIEW } from "../lib/review-words";
+import { onceByTurn } from "../lib/turn-asks";
 import { AiTag, useNear } from "./TurnReview";
+
+/** AJ-E805 R3: a turn's summary, asked once (an answer saying why there
+ * is none yet is asked again). */
+const lineOnce = onceByTurn(feedLine, (got) => got.state === "shown" || got.state === "plain");
 
 const LINK = "rounded text-label text-muted outline-none hover:text-ink hover:underline focus-visible:ring-1 focus-visible:ring-accent/60";
 
@@ -84,7 +89,8 @@ export function FeedSummary({ ask, onLine }: { ask: ReviewAsk; onLine?: (line: s
     let live = ready && near;
     if (live) {
       setInfo(null);
-      feedLine(ask).then(
+      // AJ-E805 R3: once per turn, however often the post is drawn again.
+      lineOnce(ask).then(
         (got) => live && setInfo(got),
         () => live && setInfo(null),
       );

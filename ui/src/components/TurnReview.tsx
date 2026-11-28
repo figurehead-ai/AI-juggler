@@ -22,6 +22,7 @@ import { useAiJob } from "../lib/ai-availability";
 import { reviewTurn, reviewTurnAi, reviewWrong, type ReviewAsk, type TurnReviewInfo } from "../lib/ipc/turn-review";
 import { aiLines, foldWords, hasFindings, REVIEW, riskKey, whyWords } from "../lib/review-words";
 import { FoldRow } from "../pages/session/TurnWork";
+import { onceByTurn } from "../lib/turn-asks";
 
 /** Each risk's words and mark (PAT-COLOR: red failed, amber needs a look,
  * green fine; never colour alone: the word goes with it). */
@@ -229,6 +230,10 @@ function Panel({ review, quote, writing }: { review: TurnReviewInfo; quote: bool
 }
 
 /** A stable key for an ask (its fields, never the object). */
+/** AJ-E805 R3: a turn's code-only review, asked once (an answer saying
+ * why there is none yet is asked again). */
+const reviewOnce = onceByTurn(reviewTurn, (got) => got.state === "shown");
+
 function keyOf(ask: ReviewAsk): string {
   return [ask.session_id, ask.account_id, ask.conversation_id, ask.until_ms, ask.ended].join("\u0000");
 }
@@ -248,7 +253,8 @@ export function TurnReview({ ask, quote, card = false }: { ask: ReviewAsk; quote
     let live = near;
     if (live) {
       setReview(null);
-      reviewTurn(ask).then(
+      // AJ-E805 R3: once per turn, however often its post is drawn again.
+      reviewOnce(ask).then(
         (got) => live && setReview(got),
         () => live && setReview(null),
       );
