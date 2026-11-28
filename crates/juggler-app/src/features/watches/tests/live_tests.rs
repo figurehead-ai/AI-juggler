@@ -447,6 +447,66 @@ fn a_stand_in_session_that_finishes_is_told_through_the_real_exit_path() {
     assert_eq!(state.watches.hearing(), 0, "a once watch is heard no more");
 }
 
+/// AJ-E3817 R3: dismissing a watch's alert (the centre's Dismiss, as its
+/// command does it) removes the notice, never the watch: an "always"
+/// watch stays active and keeps hearing. Only the watch's own lifetime
+/// ends it (a "once" watch after its first alert,
+/// `a_session_status_fires_a_watch_on_its_thread`).
+#[test]
+fn dismissing_an_alert_keeps_its_watch() {
+    let dir = tempfile::tempdir().unwrap();
+    let state = lab(dir.path());
+    let made = commands::watches_create_impl(
+        &state,
+        &commands::WatchDraftInfo {
+            targets: vec![WatchTarget::Session("s1".into())],
+            matching: Matching::Each,
+            conditions: vec![cond("asks_you")],
+            lifetime: LifetimeChoice::Always,
+            even_in_quiet_hours: true,
+            chat_turn: None,
+        },
+        Lang::En,
+    )
+    .unwrap();
+    crate::features::notifications::session_status(&state, "s1", "waiting_user");
+    assert_eq!(wait_for_notices(&state, 1).len(), 1, "told once");
+    let id: i64 = state
+        .storage
+        .lock()
+        .unwrap()
+        .raw_conn()
+        .query_row("SELECT id FROM notices WHERE kind = 'watch'", [], |row| {
+            row.get(0)
+        })
+        .unwrap();
+    {
+        let storage = state.storage.lock().unwrap();
+        crate::features::notifications::centre::dismiss(
+            &storage,
+            id,
+            crate::commands::now_millis(),
+        )
+        .unwrap();
+    }
+    crate::features::notifications::changed(&state);
+    let listed =
+        commands::watches_list_impl(&state, &crate::paging::PageRequest::first(50), Lang::En)
+            .unwrap()
+            .items;
+    let mine = listed
+        .iter()
+        .find(|info| info.watch.id == made.watch.id)
+        .unwrap();
+    assert_eq!(
+        mine.state,
+        commands::WatchStateInfo::Active,
+        "the watch stays"
+    );
+    assert_eq!(mine.told, 1);
+    assert_eq!(state.watches.hearing(), 1, "and keeps hearing");
+}
+
 /// AJ-E3817, ADR-0036 §2.3: what happened while AI Juggler was closed is
 /// replayed from the journals past the cursor, once, and told so.
 #[test]

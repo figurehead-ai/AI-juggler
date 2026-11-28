@@ -1261,6 +1261,54 @@ fn the_engine_names_no_condition() {
     }
 }
 
+/// AJ-E3817 R5: no watch alert leaves the Mac. The watches and the
+/// notification path they tell through (their shipped code, tests aside)
+/// name none of the app's ways off the Mac: no network crate or socket,
+/// and none of the modules that send (the signed configuration's fetch,
+/// the account client, the stats service, crash reports, the model
+/// download). An alert ends at the system's own local notification.
+#[test]
+fn no_watch_alert_path_reaches_off_the_mac() {
+    fn shipped(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
+        for entry in std::fs::read_dir(dir).unwrap() {
+            let path = entry.unwrap().path();
+            let name = path.file_name().unwrap().to_string_lossy().into_owned();
+            if path.is_dir() {
+                if name != "tests" && name != "fixtures" {
+                    shipped(&path, out);
+                }
+            } else if name.ends_with(".rs") && !name.ends_with("tests.rs") {
+                out.push(path);
+            }
+        }
+    }
+    let features = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/features");
+    let mut files = Vec::new();
+    shipped(&features.join("watches"), &mut files);
+    shipped(&features.join("notifications"), &mut files);
+    assert!(files.len() > 20, "found the sources: {}", files.len());
+    let off_the_mac = [
+        "reqwest",
+        "ureq",
+        "hyper",
+        "TcpStream",
+        "UdpSocket",
+        "juggler_account",
+        "remote_config::fetch",
+        "remote_config::transport",
+        "usage_stats",
+        "crash_sentry",
+        "models::transfer",
+        "models::download",
+    ];
+    for file in files {
+        let source = std::fs::read_to_string(&file).unwrap();
+        for word in off_the_mac {
+            assert!(!source.contains(word), "{} names {word}", file.display());
+        }
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Performance
 // ---------------------------------------------------------------------------
