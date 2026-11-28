@@ -17,6 +17,7 @@
 import { Fragment, useCallback, useLayoutEffect, useMemo, useRef, useState, type JSX } from "react";
 import { HomeFeedCard, type CardActions } from "./HomeFeedCard";
 import { HomeFeedAway, useLastLook } from "./HomeFeedAway";
+import { HomeFeedReadNote } from "./HomeFeedReadNote";
 import { HomeFeedFilters, stateOf as chipOf, tabOf, type Facets } from "./HomeFeedFilters";
 import { Button } from "./primitives";
 import { cardsOf, keepCards, splitAway, type FeedCard } from "../lib/feed-rollup";
@@ -339,6 +340,8 @@ export function HomeFeed({ stacked, now, actions, nameOf, facets, toReview, onRe
       <States stream={stream} quiet={quiet} onNewSession={onNewSession} onOpenApp={onOpenApp} includeMine={empty && !filters.include_mine ? () => setFilters({ ...filters, include_mine: true }) : null}
         filteredAs={filtered(filters) ? [tab !== "all" ? TABS.find((one) => one.value === tab)?.label : null, state ? STATES.find((one) => one.value === state)?.label : null].filter(Boolean).join(" · ") || "this filter" : null}
         onShowAll={() => setFilters({ include_mine: filters.include_mine })} />
+      {/* AJ-E3705 Part B: Last messages off, said once, not per post. */}
+      <HomeFeedReadNote needed={stream.shown.some((one) => one.kind === "worked")} />
       {(cards.length > 0 || away) && (
         <div role="feed" aria-busy={stream.list.loadingMore || stream.list.stale} aria-labelledby="activity-h" className="flex flex-col gap-3" data-testid="feed">
           {plan.rows.map((row, at) => (

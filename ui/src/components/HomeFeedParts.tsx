@@ -12,6 +12,8 @@
  */
 import type { FocusEvent, JSX } from "react";
 import { AppIconTile } from "./AppIcon";
+import { PlaceMark } from "./PlaceMarks";
+import { cliAppId } from "../lib/app-name";
 import { keyboardFocus, useTip } from "./WhyTip";
 import { IconJuggler } from "./icons";
 import { appOfTool } from "../lib/app-of";
@@ -24,10 +26,16 @@ import type { FeedItemInfo } from "../lib/ipc/feed";
 export const POST =
   "group/card tone-host relative grid min-w-0 grid-cols-[40px_minmax(0,1fr)] gap-x-3 rounded-[14px] bg-surface px-4 pb-2 pt-3.5 outline-none has-[[data-home-row]:focus-visible]:ring-1 has-[[data-home-row]:focus-visible]:ring-accent/60";
 
-/** The author's picture, 40 px (the mock's). */
+/** The author's picture, 40 px (the mock's): an App's own icon, read at
+ * run time, with its profile's badge at the corner (AJ-E3705 Part B: the
+ * App's one colour, keyed by the App, as the rail's marks are). */
 export function PostAvatar({ item, author }: { item: FeedItemInfo; author: PostAuthor }): JSX.Element {
   if (author.kind === "app" && item.author.provider) {
     const app = appOfTool(item.author.provider);
+    const key = item.author.app ?? (item.author.folder ? cliAppId(item.author.folder) : null);
+    if (key && author.place) {
+      return <PlaceMark place={{ key, app: author.name, appId: app.appId, kind: item.author.desktop ? "desktop" : null, profile: author.place, appPid: null, host: null }} size={40} ring="var(--color-surface)" />;
+    }
     return <AppIconTile appId={app.appId} appPid={null} name={author.name} size={40} />;
   }
   return (
@@ -41,14 +49,16 @@ export function PostAvatar({ item, author }: { item: FeedItemInfo; author: PostA
 const CHIP =
   "inline-block max-w-[min(100%,22rem)] truncate whitespace-nowrap rounded-md bg-accent-soft px-1.5 text-left align-bottom font-semibold text-accent-hi outline-none hover:bg-accent/20 focus-visible:ring-1 focus-visible:ring-accent/60";
 
-/** A story's parts: a chip opens its thing. */
-export function Story({ parts, onOpen, onPool }: { parts: readonly StoryPart[]; onOpen: () => void; onPool: () => void }): JSX.Element {
+/** A story's parts: a chip opens its thing (a rollup's chips, each its
+ * own: `onItem`). */
+export function Story({ parts, onOpen, onPool, onItem }: { parts: readonly StoryPart[]; onOpen: () => void; onPool: () => void; onItem?: (item: FeedItemInfo) => void }): JSX.Element {
   return (
     <>
       {parts.map((part, at) => {
         if (part.chip) {
+          const open = part.open && onItem ? () => onItem(part.open!) : part.chip === "pool" ? onPool : onOpen;
           return (
-            <button key={at} type="button" title={part.text} onClick={part.chip === "pool" ? onPool : onOpen} className={CHIP} data-testid={part.chip === "pool" ? "feed-pool" : "feed-subject"}>
+            <button key={at} type="button" title={part.text} onClick={open} className={CHIP} data-testid={part.chip === "pool" ? "feed-pool" : "feed-subject"}>
               {part.text}
             </button>
           );

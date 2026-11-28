@@ -89,6 +89,45 @@ describe("AJ-E3831 — the feed's AI summary on a finished turn's post", () => {
     expect(screen.queryByTestId("feed-summary-probe")).toBeNull();
   });
 
+  it("AJ-E3705 Part B (D-157): with an engine, the AI line takes the lead's place and code keeps the facts and the status; without one, the stand-up template; neither says a banned phrase", async () => {
+    const turn = { request: "Make it read ISO week dates", excerpt: "Rewrote the date parser.", question: null, said: "I rewrote the date parser so it reads ISO week dates.", not_done: null, failed_command: null, tests_count: 92, tools: [], commands: 1, commands_failed: 0, tests: "passed", test_runs: 1 };
+    const parser = done("c9", {
+      coalesce: "c:acc-work:c9", subject: "Date parser", author: { ...CLI, desktop: true, turn_ends: true },
+      facts: { ...feedItem({ id: "", at_ms: 0, kind: "", category: "" }).facts, project: "api", turn, changes: { turn: "t9", files: 4, names: [], added: 118, removed: 41 } },
+      target: { session_id: null, account_id: "acc-work", conversation_id: "c9", project_id: null, page: null, task_id: null, pool_id: null, thread_id: null },
+    });
+    const bannedIn = (text: string) => /\bworked on\b|\bwas active\b|\bactivity in\b|\bwas busy\b/iu.test(text);
+    Reflect.set(window, "__AIJ_FEED__", [parser]);
+    window.__AIJ_AI_JOBS__ = [job({})];
+    window.__AIJ_FEED_LINES__ = { c9: { ...SHOWN, line: "Done: the parser reads ISO week dates" } };
+    feed();
+    expect((await screen.findByTestId("feed-summary-line")).textContent).toBe("Done: the parser reads ISO week dates");
+    const withAi = screen.getByTestId("feed-sentence").textContent ?? "";
+    expect(withAi).toContain("4 files changed, and all 92 tests pass.");
+    expect(withAi).toContain("Finished; nothing waits on you.");
+    expect(withAi).not.toContain("Rewrote the date parser");
+    expect(bannedIn(withAi)).toBe(false);
+    expect(screen.getByTestId("feed-summary-words-toggle")).toBeTruthy();
+    expect(screen.getByTestId("feed-summary-wrong")).toBeTruthy();
+    expect(screen.getAllByTestId("feed-summary-line")).toHaveLength(1);
+    cleanup();
+    forgetSharedReads();
+    // A refused draft, or no engine: the stand-up template.
+    for (const jobs of [[job({})], [job({ state: "no_engine", why: "not_this_computer" })]]) {
+      window.__AIJ_AI_JOBS__ = jobs;
+      window.__AIJ_FEED_LINES__ = { c9: { ...SHOWN, state: "plain", line: null, model: null } };
+      Reflect.set(window, "__AIJ_FEED__", [parser]);
+      feed();
+      await screen.findAllByTestId("feed-card");
+      const template = screen.getByTestId("feed-sentence").textContent ?? "";
+      expect(template).toBe("Rewrote the date parser so it reads ISO week dates. 4 files changed, and all 92 tests pass. Finished; nothing waits on you.");
+      expect(screen.getByTestId("feed-meta-title").textContent).toBe("Date parser");
+      expect(bannedIn(template)).toBe(false);
+      cleanup();
+      forgetSharedReads();
+    }
+  });
+
   it("AJ-E3705: a Claude app post asks for its summary when its turn ends are seen, and one whose aren't asks nothing", async () => {
     const APP = { ...CLI, desktop: true };
     const conversation = (id: string, seen: boolean) =>

@@ -30,7 +30,9 @@ function Words({ text, label }: { text: string; label: string }): JSX.Element {
   );
 }
 
-function Line({ info }: { info: FeedLineInfo }): JSX.Element {
+/** `inline`: the post shows the line in its lead's place (AJ-E3705 Part
+ * B); here only who wrote it and the links. */
+function Line({ info, inline = false }: { info: FeedLineInfo; inline?: boolean }): JSX.Element {
   const [words, setWords] = useState(false);
   const [wrong, setWrong] = useState(false);
   const mark = (on: boolean) => {
@@ -39,10 +41,12 @@ function Line({ info }: { info: FeedLineInfo }): JSX.Element {
   };
   return (
     <div className="mb-2 flex flex-col gap-1.5" data-testid="feed-summary">
-      <p className="flex items-baseline gap-2 text-body text-ink">
-        <AiTag />
-        <span data-testid="feed-summary-line">{info.line}</span>
-      </p>
+      {!inline && (
+        <p className="flex items-baseline gap-2 text-body text-ink">
+          <AiTag />
+          <span data-testid="feed-summary-line">{info.line}</span>
+        </p>
+      )}
       <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-label text-faint">
         {info.model && <span>{REVIEW.summaryBy(info.model)}</span>}
         <span className="rounded-full bg-accent-soft px-1.5 font-medium text-accent-hi">{REVIEW.beta}</span>
@@ -68,8 +72,9 @@ function Line({ info }: { info: FeedLineInfo }): JSX.Element {
   );
 }
 
-/** The summary of the post's turn, while its Beta runs. */
-export function FeedSummary({ ask }: { ask: ReviewAsk }): JSX.Element | null {
+/** The summary of the post's turn, while its Beta runs. `onLine` (AJ-E3705
+ * Part B): the post puts the line in its lead's place, told it here. */
+export function FeedSummary({ ask, onLine }: { ask: ReviewAsk; onLine?: (line: string | null) => void }): JSX.Element | null {
   const ready = isShown(useAiJob("feed"));
   const [ref, near] = useNear();
   const [info, setInfo] = useState<FeedLineInfo | null>(null);
@@ -89,8 +94,12 @@ export function FeedSummary({ ask }: { ask: ReviewAsk }): JSX.Element | null {
     // `key` stands for `ask`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, near, key]);
+  const line = ready && info?.state === "shown" ? info.line : null;
+  useEffect(() => {
+    onLine?.(line);
+  }, [onLine, line]);
   if (!ready) return null;
-  if (info?.state === "shown" && info.line) return <Line info={info} />;
+  if (info?.state === "shown" && info.line) return <Line info={info} inline={onLine !== undefined} />;
   // A refused draft: the agent's own words in the line's place.
   if (info?.state === "plain" && info.excerpt) {
     return (

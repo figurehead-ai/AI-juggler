@@ -300,3 +300,56 @@ export function releaseWalkFeed(now: number): FeedItemInfo[] {
     worked("cx-delete", 40 * MIN, "Remove the old handlers module", "api", "proj-2", ["src/old_handlers.py", "src/routes.py"], null, null),
   ];
 }
+
+/**
+ * AJ-E3705 Part B (0.5.3 P0): the Claude app's Code-tab sessions told as
+ * at a stand-up (the approved mock, `AIJuggler-design-refs/
+ * story-feed-standup/`), their turns' facts as the backend reads them from
+ * the transcripts (`facts.turn`): a done report whose lead says the title
+ * (the chip on the meta line), a morning's thread of three turns ending
+ * on a question, an answer quoted, three sessions of one App rolled up
+ * (finished, stopped halfway, an error), an error on a failed command.
+ * `off`: Last messages off, so the backend tells each conversation only
+ * by the fallback (how long it was busy), and the feed's one note shows.
+ * Generic names only. `now` is 15:00 (UTC in the gallery).
+ */
+export function standupHome(now: number, off = false) {
+  const base = storyHome(now);
+  const at = (minutes: number) => now - minutes * MIN;
+  const WORK_MAX = { kind: "app", name: null, provider: "claude-code", folder: "claude-work", folder_label: "work-max", desktop: true, turn_ends: true, app: "app:claude-app:work-max" } as const;
+  const PERSONAL_APP = { kind: "app", name: null, provider: "claude-code", folder: "claude-personal", folder_label: "personal", desktop: true, turn_ends: true, app: "app:claude-app:personal" } as const;
+  type Turn = NonNullable<FeedItemInfo["facts"]["turn"]>;
+  const TURN: Turn = { request: null, excerpt: null, question: null, said: null, not_done: null, undone: false, failed_command: null, tests_count: null, tools: [], commands: 0, commands_failed: 0, tests: null, test_runs: 0 };
+  const turn = (id: string, ago: number, subject: string, project: string, over: Partial<Turn>, files: [number, number, number] | null = null, author: FeedItemInfo["author"] = WORK_MAX) =>
+    feedItem({
+      id: `c:${author.folder}:${subject}:${ago}`, at_ms: at(ago), kind: "finished", category: "finished", level: 1, coalesce: `c:${author.folder}:${id}`,
+      rollup: `v:finished:${author.folder}:${project}:L1`, rollup_window_ms: 2 * HOUR, scope: `f:${author.folder}`, subject, author,
+      facts: { project, project_id: `proj-${project}`, turn: { ...TURN, ...over }, changes: files ? changed(`${id}:${ago}`, ...files) : null },
+      target: { conversation_id: id, account_id: author.folder, project_id: `proj-${project}` },
+    });
+  const busy = (id: string, ago: number, minutes: number, subject: string, project: string, author: FeedItemInfo["author"] = WORK_MAX) =>
+    feedItem({
+      id: `c:${author.folder}:${id}`, at_ms: at(ago), kind: "worked", category: "other", level: 0, coalesce: `c:${author.folder}:${id}`,
+      rollup: `v:worked:${author.folder}:${project}:L0`, rollup_window_ms: 2 * HOUR, scope: `f:${author.folder}`, subject, author: { ...author, turn_ends: false },
+      facts: { project, project_id: `proj-${project}`, duration_ms: minutes * MIN },
+      target: { conversation_id: id, account_id: author.folder, project_id: `proj-${project}` },
+    });
+  const feed: FeedItemInfo[] = off
+    ? [
+        busy("parser", 12, 25, "Date parser", "api"),
+        busy("notes", 41, 18, "Release steps", "docs", PERSONAL_APP),
+        busy("gallery", 320, 28, "Gallery lazy loading", "web"),
+      ]
+    : [
+        turn("parser", 12, "Date parser", "api", { said: "I rewrote the date parser so it reads ISO week dates.", tests: "passed", tests_count: 92, commands: 1, test_runs: 1, tools: [{ tool: "Edit", calls: 4 }, { tool: "Bash", calls: 1 }] }, [4, 118, 41]),
+        turn("steps", 41, "Release steps", "docs", { said: "Tag first, then run the Nightly job; Promote moves it to Beta.", tools: [{ tool: "Read", calls: 5 }] }, null, PERSONAL_APP),
+        turn("checks", 70, "Release checks", "shop", { said: "I ran every release check and they all pass.", tests: "passed", commands: 3, test_runs: 1 }, [2, 12, 3]),
+        turn("cart", 95, "Cart endpoints", "shop", { said: "I added the cart endpoints, but the refund one isn't done.", not_done: "I added the cart endpoints, but the refund one isn't done." }, [3, 64, 8]),
+        turn("login", 110, "Login refactor", "shop", { said: "I moved the session code into its own module.", tests: "failed", commands: 2, commands_failed: 1, failed_command: "npm test", test_runs: 1 }, [5, 140, 52]),
+        turn("migrations", 170, "Migrations", "db", { said: "I couldn't run the migration: the orders table already exists.", not_done: "I couldn't run the migration: the orders table already exists.", failed_command: "npm run migrate", commands: 1, commands_failed: 1 }, [1, 14, 0]),
+        turn("gallery", 320, "Gallery lazy loading", "web", { said: "Should I try again with a batch of 10 images?", question: "Should I try again with a batch of 10 images?" }),
+        turn("gallery", 329, "Gallery lazy loading", "web", { said: "I rolled the lazy loading back and kept the alt-text fixes.", tests: "passed", tests_count: 48, commands: 1, test_runs: 1 }, [5, 22, 61]),
+        turn("gallery", 348, "Gallery lazy loading", "web", { said: "I tried lazy loading on the gallery, but 2 of the 48 tests fail now.", tests: "failed", commands: 1, commands_failed: 1, failed_command: "npm test", test_runs: 1 }, [6, 61, 22]),
+      ];
+  return { ...base, feed, summary: away(now, 0.1, 0) };
+}
