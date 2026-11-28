@@ -63,6 +63,14 @@
 ### AJ-E3601 The calm foundation: tokens, attentionLevel(), the OS settings, the beta-only classic flag and the validation kit | Status: IN-PROGRESS (2026-11-28: R1, R2, R4–R7 and R9 pass; R3 superseded by PAT-COLOR-4, its replacement open on two stale lines of words (`toneTip()` and the legend's last line still say App icons are muted); R8's baseline glance run on 0.5.3 and the Increase Contrast captures left for the walk batch (D-137): docs/qa/evidence/AJ-E3601/manifest.md) | Priority P0 | Effort L | Depends: —
 **Goal**: One source for how loud anything is, the tokens that draw it, and the tests that keep the noise from growing back.
 **User story**: As someone with eight sessions on three Apps, I see at a glance the two things that need me, because nothing else on screen is shouting.
+**UI**: yes
+**Usability reasoning** (Opus, 2026-11-28, written down for the 0.5.3 release gate and re-checked against the built tokens, attentionLevel() and the OS settings; the walk batch re-checks it on screen):
+(1) Everyone who opens AI Juggler: they expect the screen to be quiet when nothing needs them, and the one thing that does to stand out. No name or icon of its own: it is the look of every screen.
+(2) A newcomer sees four levels told apart by words and marks, never by colour alone (PAT-COLOR-5): a count's mark for what needs you, "To review" for what finished, plain rows for the rest. App icons in full colour, their state in the dot, the words and the order (PAT-COLOR-4). Nothing to choose or download.
+(3) Value: the one thing that needs you is found at a glance across the rail, Home and the header, because each need is loud once per area (D-117). It lives in one place, `attentionLevel()` and the tokens, so no screen invents its own loudness.
+(4) Empty: nothing needs you, so nothing is loud, and the rail and Home say so in plain words. The hidden classic flag is for comparison only and never offered (Beta only, R5).
+(5) None: it follows macOS's own Increase Contrast and Reduce Motion, read with no prompt.
+(6) Watch for a muted or faded App icon reading as "closed" or "broken" (removed by PAT-COLOR-4); an amber fill behind words (COL-5); a level that a colour-blind person can't tell (every level has its word or mark).
 **Requirements**:
 1. `attentionLevel(item): 0 | 1 | 2 | 3` SHALL live in `ui/src/lib/attention.ts`, beside `attentionWords`, and be the one source the rail, Home, the bell, the tray and the legend read. It is fed by the item's need, state, "probably" flag, runway, This Mac's pressure and notices, with no per-tool branch (the architecture standard). The mapping is the proposal's §(a) table: L3 for stopped with an error or crashed, a limit with no Account that has room, an Account out while a session runs on it, a failed or rolled-back switch, degraded readings, critical memory pressure; L2 for asks you, probably asks you, probably stuck, a limit with somewhere to continue, cut off, a sign-in an App's sessions need, a budget cap hit, an agent's message waiting, ≤ 10 % left on a live session, warning pressure; L1 for done and to review, low runway no live session depends on, leftovers, an update, not measured, renewal within 7 days, kept alive or paused, uncommitted files; L0 for the rest.
 2. The tokens SHALL be added to `ui/src/styles.css` under the names agreed with the 0.4 line (which reuses them for 0.4.6's pools): `--color-section`, `--color-fill`, `--tone-saturate`, `--tone-opacity`, `--color-divider`, `--color-count` / `--color-count-ink`, `--color-count-alarm` and its ink, `--level-3`, `--level-2`, `--level-1-done`, `--level-1-live`; the dark status colours retuned to the proposal's §(c) values (danger `#ff8578`, warning `#e8b25a`, live `#7bbfcc`, success `#79c3a0`, danger-soft `#ff857824`), light unchanged; the body's radial washes and the logo glow removed.
@@ -101,7 +109,7 @@
 **Research basis**: `docs/research/calm-attention/proposal.md` §(a) rules 4–5, §(d) "The one change that needs a ruling"; D-47; D-117 point 5.
 **Handover note**: the tray reads its count in Rust; compute the level there from the same rules (one table, tested against the TypeScript one with a shared fixture) rather than a second mapping that can drift.
 
-### AJ-E3603 The rail and the header, calm | Status: IN-PROGRESS (2026-11-28: R1–R4, the first R5 (the L3 rows), R6 and R8 pass; ← and → fold and unfold every collapsible in the rail; the persona walk (the second R5) and R7's before and after captures left for the walk batch (D-137); the list numbers two items 5: docs/qa/evidence/AJ-E3603/manifest.md) | Priority P0 | Effort M | Depends: AJ-E3601, AJ-E3602
+### AJ-E3603 The rail and the header, calm | Status: IN-PROGRESS (2026-11-28: R1–R5 (R5: the L3 rows), R7 and R9 pass; ← and → fold and unfold every collapsible in the rail; R6's persona walk and R8's before and after captures left for the walk batch (D-137); the list renumbered 2026-11-28, so the legend is R9) | Priority P0 | Effort M | Depends: AJ-E3601, AJ-E3602
 **Goal**: The rail is calmer than the content, and the header spends no colour on chrome.
 **User story**: As someone with the rail open all day, I see my sessions in quiet rows and only the ones that need me stand out.
 **Requirements**:
@@ -110,14 +118,14 @@
 3. The attention-budget test SHALL cover the rail and the header on its three fixtures.
 4. Contrast and axe, both themes, every rail density (Comfortable, Compact, Minimal).
 5. (Added 2026-11-19, the coordinating session's check of the Models screen captures.) The rail's L3 rows ("✕ Stopped with an error" and the like) SHALL follow the same budget on every page, Settings included: one quiet mark per need, never a whole line of loud text; the rail-and-header budget test SHALL include an L3-heavy fixture.
-5. A Sonnet persona glance and walk by hand (the vibe-coder with 8 sessions on 3 Apps, a newcomer with 1 App, a heavy day with 14 open, 7 needs and a crash), verified by Opus.
-6. The design-quality critique.
-7. Before and after captures on the review page, each with what changed.
-8. The legend (`LegendPopover`, `indicator.tsx`) SHALL describe the four levels and drop "a row's left edge is its app's colour".
+6. A Sonnet persona glance and walk by hand (the vibe-coder with 8 sessions on 3 Apps, a newcomer with 1 App, a heavy day with 14 open, 7 needs and a crash), verified by Opus.
+7. The design-quality critique.
+8. Before and after captures on the review page, each with what changed.
+9. The legend (`LegendPopover`, `indicator.tsx`) SHALL describe the four levels and drop "a row's left edge is its app's colour".
 **UI/UX reasoning**: the rail is periphery (calm technology, research §4); Linear's dimmer sidebar; PRINCIPLES §5 (say a thing once) and D-69 (one colour, its App's dot).
 **Performance budget**: no new render on hover beyond the hovered row; rail scroll at 60 fps with 50 rows.
 **Quality gates**: verify-static; the rail's existing keyboard, drag and order tests green; the attention-budget test.
-**Evidence/validation proof**: `docs/qa/evidence/AJ-E3603/manifest.md`, R1–R8; the colourfulness report on the rail captures (rail M ≤ main M + 1).
+**Evidence/validation proof**: `docs/qa/evidence/AJ-E3603/manifest.md`, R1–R9; the colourfulness report on the rail captures (rail M ≤ main M + 1).
 **Visual testing**: the rail in all three densities, folded and open, App, Project and Account lenses, all-clear, typical and flood, both themes, 1024 and 1280.
 **Files to touch**: `ui/src/components/RailSections.tsx`, `rail-groups.tsx`, `RailFolded.tsx`, `RailHeader.tsx`, `PlaceBoardParts.tsx`, `PlaceHeader.tsx`, `row/SessionRow.tsx`, `AppHeader.tsx`, `MainNav.tsx`, `UserMenu.tsx`, `LegendPopover.tsx`, `ui/src/lib/rail-items.ts`.
 **Research basis**: `docs/research/calm-attention/audit.md` §§3–4 (the rail and header inventory); `proposal.md` §(c2), §(d) rows R1–R33 and H1–H6.

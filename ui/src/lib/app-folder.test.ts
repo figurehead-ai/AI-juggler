@@ -31,8 +31,9 @@ describe("AJ-E2327 an App's folder in words", () => {
   });
 
   it("the grey icon is explained: muted at rest, why when sessions can't show", () => {
-    expect(toneTip(false, folder)).toContain("Muted while nothing here needs you");
-    expect(toneTip(true, folder)).toBeNull();
-    expect(toneTip(true, none)).toBe(`Its sessions can't be shown: ${none.why}`);
+    // PAT-COLOR-4: never "muted"; the one note is why sessions can't be shown.
+    expect(toneTip(folder)).toBeNull();
+    expect(toneTip()).toBeNull();
+    expect(toneTip(none)).toBe(`Its sessions can't be shown: ${none.why}`);
   });
 });

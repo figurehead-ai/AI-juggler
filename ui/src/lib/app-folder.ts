@@ -60,8 +60,9 @@ export const NOT_SHOWN = "sessions not shown";
 /** D-117's calm tone, said (the icon's tooltip): an App whose sessions
  * can't be shown says why; a muted one at rest, what muted means. `null`
  * when it's in full colour (its name is its tooltip then). */
-export function toneTip(lit: boolean, folder?: PlaceFolderInfo | null): string | null {
+export function toneTip(folder?: PlaceFolderInfo | null): string | null {
+  // App icons are always in full colour (PAT-COLOR-4): the only note an
+  // icon carries is why its sessions can't be shown.
   if (unlinked(folder)) return `Its sessions can't be shown: ${folder.why}`;
-  if (lit) return null;
-  return "Muted while nothing here needs you; in full colour when something does, or when you point at it.";
+  return null;
 }

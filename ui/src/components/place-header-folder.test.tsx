@@ -29,10 +29,10 @@ describe("AJ-E2327 an App with no folder", () => {
     expect(choose).toHaveBeenCalledTimes(1);
   });
 
-  it("linked, with nothing open: \"nothing open\", and its grey icon says what muted means", () => {
+  it("linked, with nothing open: \"nothing open\", and its icon is in full colour with no muted note (PAT-COLOR-4)", () => {
     render(<PlaceHeader place={place} label="Claude app" count={0} needs={0} folded={null} onToggle={vi.fn()} folder={{ tool: "Claude Code", name: "client-a", path: null, by: "running", why: null }} />);
     expect(screen.getByTestId("place-nothing-open")).toBeTruthy();
-    expect(screen.getByTestId("app-icon").getAttribute("title")).toContain("Muted while nothing here needs you");
+    expect(screen.getByTestId("app-icon").getAttribute("title")).not.toMatch(/muted/i);
   });
 
   it("the note under it says why and chooses", () => {

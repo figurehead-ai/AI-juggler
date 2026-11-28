@@ -335,7 +335,7 @@ body {
  * macOS Increase Contrast (prefers-contrast: more), with no setting of
  * our own: the one divider rises to the hairline, the hairline (and
  * border-subtle) to faint, ghost buttons take a border, section labels
- * rise to ink-2 and Apps' icons keep half their colour at full opacity.
+ * rise to ink-2; Apps' icons stay in full colour, as everywhere (PAT-COLOR-4).
  * AJ-E1550 (PAT-SURF): the lines tone took away come back here: cards and
  * filled controls get their edge, and what is selected its ring.
  */

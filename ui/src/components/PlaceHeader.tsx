@@ -78,7 +78,7 @@ export function PlaceHeader({
   broken?: readonly string[];
   /** D-117: the highest level of what needs you here (its count's mark),
    * a ring when every one is a guess; `lit`: it is current (a row of it
-   * is open). At L2/L3 or lit, its icon is in full colour. */
+   * is open); its icon is in full colour either way (PAT-COLOR-4). */
   level?: AttentionLevel;
   probably?: boolean;
   lit?: boolean;
@@ -130,7 +130,7 @@ export function PlaceHeader({
   // AJ-E2327: no folder linked: its sessions can't be shown, and it says
   // why (the row's words and its icon's tooltip), not "nothing open".
   const notShown = empty && unlinked(folder) ? folder.why : null;
-  const tip = toneTip(level >= 2 || lit, folder);
+  const tip = toneTip(folder);
   const mark = useRoomMark(roomOf, [], roomApp);
   const room = mark ? <RoomChip mark={mark} iconOnly testId="place-room" /> : null;
   const [menu, setMenu] = useState<MenuAt | null>(null);

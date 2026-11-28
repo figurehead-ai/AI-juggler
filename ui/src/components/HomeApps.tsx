@@ -167,7 +167,7 @@ function OpenRow({ group, appId, kept, needsKnown }: { group: RailGroup; appId: 
   return (
     <Row
       id={appId}
-      icon={<AppIcon appId={place.appId} appPid={place.appPid} name={place.app} size={20} className={appTone(level >= 2)} tip={toneTip(level >= 2)} />}
+      icon={<AppIcon appId={place.appId} appPid={place.appPid} name={place.app} size={20} className={appTone(level >= 2)} tip={toneTip()} />}
       app={place.app}
       profile={place.profile ?? null}
       slot={place.key}
@@ -204,7 +204,7 @@ function CliRow({ app }: { app: AppModel }): JSX.Element {
   return (
     <Row
       id={app.id}
-      icon={<AppIcon appId={app.appId} appPid={null} name={app.app} size={20} className={appTone(false)} tip={toneTip(false)} />}
+      icon={<AppIcon appId={app.appId} appPid={null} name={app.app} size={20} className={appTone(false)} tip={toneTip()} />}
       app={app.app}
       profile={app.profile}
       slot={app.slot}
@@ -240,7 +240,7 @@ function KeptRow({ place }: { place: KnownPlaceInfo }): JSX.Element {
   return (
     <Row
       id={place.id}
-      icon={<AppIcon appId={place.app_id} appPid={null} name={app} size={20} className={appTone(false)} tip={toneTip(false, place.folder)} />}
+      icon={<AppIcon appId={place.app_id} appPid={null} name={app} size={20} className={appTone(false)} tip={toneTip(place.folder)} />}
       app={app}
       profile={profile}
       slot={place.colour_slot ?? place.id}
@@ -289,7 +289,7 @@ function Strip({ places, runningKept, down, cli, pageOf }: { places: RailGroup[]
         return (
           <li key={group.key}>
             <button type="button" className={cell} aria-label={`Open ${name}${page !== null ? "'s page" : ""}${level >= 2 ? ", needs you" : ""}`} title={name} onClick={go} data-testid="home-app-tile" data-place={place.key} data-level={level}>
-              <AppIcon appId={place.appId} appPid={place.appPid} name={place.app} size={24} className={appTone(level >= 2)} tip={toneTip(level >= 2)} />
+              <AppIcon appId={place.appId} appPid={place.appPid} name={place.app} size={24} className={appTone(level >= 2)} tip={toneTip()} />
               {level >= 2 && <span aria-hidden="true" className="level-mark absolute right-0.5 top-0.5" data-level={level} />}
             </button>
           </li>
@@ -300,7 +300,7 @@ function Strip({ places, runningKept, down, cli, pageOf }: { places: RailGroup[]
         return (
           <li key={place.id} className={divider(`p:${place.id}`)} data-group={running ? undefined : "not-running"}>
             <button type="button" className={cell} aria-label={`${place.app_pid !== null ? "Open" : "Start"} ${name}`} title={name} onClick={() => start(place, name)} disabled={place.app_pid === null && place.cannot_start !== null} data-testid={place.app_pid !== null ? "home-app-kept" : "home-app-closed"}>
-              <AppIcon appId={place.app_id} appPid={null} name={knownAppWord(place)} size={24} className={appTone(false)} tip={toneTip(false, place.folder)} />
+              <AppIcon appId={place.app_id} appPid={null} name={knownAppWord(place)} size={24} className={appTone(false)} tip={toneTip(place.folder)} />
             </button>
           </li>
         );
@@ -308,7 +308,7 @@ function Strip({ places, runningKept, down, cli, pageOf }: { places: RailGroup[]
       {cli.map((app) => (
         <li key={app.id} className={divider(`c:${app.id}`)} data-group="not-running">
           <button type="button" className={cell} aria-label={`Open ${app.defaultName}'s page`} title={app.defaultName} onClick={() => openApp(app.id)} data-testid="home-app-cli">
-            <AppIcon appId={app.appId} appPid={null} name={app.app} size={24} className={appTone(false)} tip={toneTip(false)} />
+            <AppIcon appId={app.appId} appPid={null} name={app.app} size={24} className={appTone(false)} tip={toneTip()} />
           </button>
         </li>
       ))}

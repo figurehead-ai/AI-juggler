@@ -1,16 +1,16 @@
 # Evidence manifest — AJ-E3603
 
 Task: AJ-E3603 (the rail and the header, calm, E36, D-117). Status:
-**IN-PROGRESS**: R1 to R4, the first R5 (the L3 rows), R6 and R8 pass;
+**IN-PROGRESS**: R1 to R5 (R5: the L3 rows), R7 and R9 pass;
 the keyboard's ← and → on every fold was built 2026-11-28 (a98ff632d);
-the second R5 (the Sonnet persona walk, verified by Opus) and R7 (before
+R6 (the Sonnet persona walk, verified by Opus) and R8 (before
 and after captures on the review page) are left for the walk batch
 (D-137).
 
-Numbering: the task's list has two items numbered 5 (the L3 rows, added
-2026-11-19, and the persona walk). This manifest keeps the task's printed
-numbers, so R8 is the legend; `scripts/release_scope.py` counts nine
-numbered items and will ask for an R9 until the task text renumbers them.
+Numbering: the task's list had two items numbered 5 (the L3 rows, added
+2026-11-19, and the persona walk); the task text was renumbered
+2026-11-28, so the persona walk is R6, the critique R7, the captures R8
+and the legend R9, as the rows below say.
 
 | Claim / Req ID | Command / fixture / live step (exact) | Threshold | Observed | Verdict | Commit SHA | Date | Reviewer |
 |---|---|---|---|---|---|---|---|
@@ -19,10 +19,10 @@ numbered items and will ask for an R9 until the task text renumbers them.
 | R3 the attention-budget test covers the rail and the header on its three fixtures | `ui/tests/visual/attention-budget.spec.ts` (x) "the rail and the header are calm": all-statuses, typical, flood and the L3-heavy fixture × Comfortable, Compact, Minimal × both themes, on Home and Settings | only Needs you's count amber or red; every need row carries `.level-mark`; no amber fill; no tinted row | 34 passed; a mutation (the L3 word back to `text-danger`) fails it | PASS | 7989b7b5c | 2026-11-19 | Claude Opus (self) |
 | R4 contrast and axe, both themes, every rail density | the same gate's axe on the rail and the header (WCAG 2.0–2.2 A/AA); `ui/tests/visual/contrast.spec.ts` (tokens) | 0 critical or serious | 0 in all 24 density × fixture × theme states, on Home and Settings | PASS | 7989b7b5c | 2026-11-19 | Claude Opus (self) |
 | R5 (the L3 rows, added 2026-11-19) one quiet mark per need on every page, Settings included: the level's colour on its small mark, never a whole loud line; the budget test with an L3-heavy fixture | vitest `rail-calm-lenses`, `rail-folded-levels`, `rail-notice-row`, `glyph-names`, `row-runway`; `attention-budget.spec.ts` (x) with the L3-heavy fixture | no amber or red words in the rail but Needs you's count | pass (vitest re-run 2026-11-28; the gate 2026-11-19) | PASS | d07bb2fe0, 7989b7b5c | 2026-11-28 | Claude Opus (self) |
-| R5 (the persona walk) a Sonnet persona glance and walk by hand: the vibe-coder with 8 sessions on 3 Apps, a newcomer with 1 App, a heavy day with 14 open, 7 needs and a crash; verified by Opus | per the task; `docs/qa/0.5-walks/calm-glance.md` | scores recorded; low ones to the maintainer | not run | walk batch (D-137) | — | 2026-11-28 | — |
-| R6 the design-quality critique | below: "Design critique against the approved mocks (2026-11-18)" and "Side by side against the round-2 mock (2026-11-19)" | each deviation named with its reason | written | PASS | ea5e13512 | 2026-11-19 | Claude Opus (self) |
-| R7 before and after captures on the review page, each with what changed, every collapsible with its chevron at rest and on hover (the handover note) | the review page's rail captures | each capture opened by eye; a note per capture | not captured | walk batch (D-137) | — | 2026-11-28 | — |
-| R8 the legend (`LegendPopover`, `indicator.tsx`) describes the four levels and drops "a row's left edge is its app's colour" | vitest `ui/src/components/rail-legend.test.tsx` "names the four levels, loudest first, and only the top two as counted", "no longer says a row's left edge is its App's colour"; `ui/src/lib/usability-words.test.tsx` "the legend draws the rail's own marks and says where they sit" | Broken, Needs you, To review, Calm, marks 3 to 0, only the top two counted; no "left edge" | pass (2026-11-28). The legend's last line still says App icons are muted when nothing needs you (AJ-E3601 R3's open words, outside this requirement and this batch's files) | PASS | d07bb2fe0, 4d113449c | 2026-11-28 | Claude Opus (self) |
+| R6 (the persona walk) a Sonnet persona glance and walk by hand: the vibe-coder with 8 sessions on 3 Apps, a newcomer with 1 App, a heavy day with 14 open, 7 needs and a crash; verified by Opus | per the task; `docs/qa/0.5-walks/calm-glance.md` | scores recorded; low ones to the maintainer | not run | walk batch (D-137) | — | 2026-11-28 | — |
+| R7 the design-quality critique | below: "Design critique against the approved mocks (2026-11-18)" and "Side by side against the round-2 mock (2026-11-19)" | each deviation named with its reason | written | PASS | ea5e13512 | 2026-11-19 | Claude Opus (self) |
+| R8 before and after captures on the review page, each with what changed, every collapsible with its chevron at rest and on hover (the handover note) | the review page's rail captures | each capture opened by eye; a note per capture | not captured | walk batch (D-137) | — | 2026-11-28 | — |
+| R9 the legend (`LegendPopover`, `indicator.tsx`) describes the four levels and drops "a row's left edge is its app's colour" | vitest `ui/src/components/rail-legend.test.tsx` "names the four levels, loudest first, and only the top two as counted", "no longer says a row's left edge is its App's colour"; `ui/src/lib/usability-words.test.tsx` "the legend draws the rail's own marks and says where they sit" | Broken, Needs you, To review, Calm, marks 3 to 0, only the top two counted; no "left edge" | pass (2026-11-28). The legend's last line still says App icons are muted when nothing needs you (AJ-E3601 R3's open words, outside this requirement and this batch's files) | PASS | d07bb2fe0, 4d113449c | 2026-11-28 | Claude Opus (self) |
 | The 2026-11-18 gate run (Home and the rail, the a11y gate's subset) | `./node_modules/.bin/playwright test tests/visual/attention-budget.spec.ts tests/visual/a11y-glyph-names.spec.ts tests/visual/contrast.spec.ts tests/visual/a11y.spec.ts tests/visual/idle.spec.ts` (122 passed); `home-feed-gallery`, `home-gallery`, `rail-narrow`, `inactive-apps-gallery` (115 passed, axe inside) | 0 critical or serious; idle green | pass | PASS | the 2026-11-18 rail commit | 2026-11-18 | Claude Opus (self) |
 | The a11y gate's spec list plus the nav, places, session-pages, project-manage, launch-advisor, rail-narrow, home and home-feed galleries, on the 2026-11-19 batch | `AJ_AXE_GALLERY=1 AJ_A11Y_EVIDENCE=1 playwright test …` against the batch's build; the failing specs again against e66d9de86's build | no failure this batch adds | 1262 passed, 31 failed; every one also fails on e66d9de86 except four this batch caused and then fixed (ea5e13512) | PASS (pre-existing failures named for their owners, below) | ea5e13512 | 2026-11-19 | Claude Opus (self) |
 | Captures: the capture fixture's sessions have real titles; "Session started …" only where a state tests it | `ui/tests/visual/fixtures.ts` `SESSION_TITLES`, `ui/src/preview/fixtures.ts`; the clock pin of 3e8f835d2 kept | no "Session started" in the rail captures | checked by eye in the side-by-side captures | PASS | d7b1f8c6d | 2026-11-19 | Claude Opus (self) |
