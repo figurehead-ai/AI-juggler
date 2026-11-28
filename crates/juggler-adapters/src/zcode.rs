@@ -180,7 +180,8 @@ pub fn db_path_of(state_dir: &Path) -> PathBuf {
 
 /// The launch check (Req.2): after a launch, the engine wrote its session
 /// store inside the App's tree, so the variables took. `Err` says why the
-/// App can't be used, in words.
+/// App can't be used, in words. Called by the driven runtime once a
+/// session is open ([`crate::zcode_appserver`]'s `connect`).
 ///
 /// # Errors
 ///
