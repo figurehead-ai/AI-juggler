@@ -37,6 +37,11 @@ export interface BotSeam {
   scope?: BotScope;
   /** Calls made, for tests: `[command, args]`. */
   calls?: [string, unknown][];
+  /** AJ-E3804 R3: hold each answer until `finish()` or Stop (the
+   * thinking state, for the preview and tests). */
+  hold?: boolean;
+  /** Ends the held answer as answered. */
+  finish?: () => void;
 }
 
 declare global {
@@ -56,10 +61,46 @@ function note(command: string, args: unknown): void {
 
 const PREVIEW_PAGE = 20;
 
-/** Asks Bot; the turn as kept. */
-export async function botAsk(input: BotAskInput): Promise<BotTurnInfo> {
+/** The held preview answer's Stop, by its ask's id. */
+const held = new Map<string, () => void>();
+
+/** Asks Bot; the turn as kept. `ask` is this ask's own id, for Stop
+ * (AJ-E3804 R3). */
+export async function botAsk(input: BotAskInput, ask?: string): Promise<BotTurnInfo> {
   if (!hasLiveBackend()) {
     note("bot_ask", input);
+    if (seam().hold && ask) {
+      const stopped = await new Promise<boolean>((resolve) => {
+        held.set(ask, () => resolve(true));
+        seam().finish = () => resolve(false);
+      });
+      held.delete(ask);
+      seam().finish = undefined;
+      if (stopped) {
+        const turn: BotTurnInfo = {
+          id: `t-${Date.now()}-${(seam().turns ?? []).length}`,
+          at_ms: Date.now(),
+          question: input.question,
+          lang: "en",
+          outcome: "stopped",
+          scope: input.scope,
+          rows: [],
+          total: 0,
+          tallies: [],
+          unknown: null,
+          shortcut: null,
+          looked: { reach: "searched", scope: input.scope, memories: 0 },
+          written: null,
+          memory: null,
+          used: [],
+          live: true,
+          redacted: false,
+          flagged: false,
+        };
+        seam().turns = [turn, ...(seam().turns ?? [])];
+        return turn;
+      }
+    }
     const preset = seam().answers?.[input.question];
     const turn: BotTurnInfo = {
       id: `t-${Date.now()}-${(seam().turns ?? []).length}`,
@@ -86,7 +127,19 @@ export async function botAsk(input: BotAskInput): Promise<BotTurnInfo> {
     seam().turns = [turn, ...(seam().turns ?? [])];
     return turn;
   }
-  return call("bot_ask", { input });
+  return call("bot_ask", { input, ask: ask ?? null });
+}
+
+/** AJ-E3804 R3: stops the running ask `ask` (its engine's generation
+ * ends); whether it was running. */
+export async function botStop(ask: string): Promise<boolean> {
+  if (!hasLiveBackend()) {
+    note("bot_stop", ask);
+    const stop = held.get(ask);
+    stop?.();
+    return stop !== undefined;
+  }
+  return call("bot_stop", { ask });
 }
 
 /** A page of the conversation, newest first: before `before` (the oldest

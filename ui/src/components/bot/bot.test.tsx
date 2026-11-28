@@ -108,14 +108,16 @@ describe("every state of the mock-up", () => {
     expect((screen.getByTestId("bot-watch-count"))?.textContent ?? '').toContain("5");
   });
 
-  it("dontknow: says why, the nearest record labelled, or the nearest screen", async () => {
+  it("dontknow: says why, the nearest record labelled, or Search for finding records (AJ-E3805 R4, D-144)", async () => {
     seed("dontknow");
     panel();
     const leads = await screen.findAllByTestId("bot-lead");
     expect((leads[0])?.textContent ?? '').toContain("I don’t know. AI Juggler doesn’t record how long tests take.");
     expect((leads[1])?.textContent ?? '').toContain("I don’t know: I couldn’t find anything about that in AI Juggler.");
     expect(screen.getByText(/The nearest record is about the/)).toBeTruthy();
-    expect(screen.getByTestId("bot-shortcut-finished_today")).toBeTruthy();
+    // Nothing found: finding records is Search's (⌘K), never a shortcut card.
+    expect(screen.getByTestId("bot-search-pointer").textContent).toBe("To find records yourself, use Search (⌘K)");
+    expect(screen.queryByTestId("bot-shortcut-finished_today")).toBeNull();
   });
 
   it("beta: written by AI, checked, How this was made, This is wrong kept on this Mac", async () => {

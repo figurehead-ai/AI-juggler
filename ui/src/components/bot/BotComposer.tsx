@@ -7,10 +7,10 @@
  */
 import { useEffect, useRef, useState, type JSX } from "react";
 import { IconClose } from "../icons-controls";
-import { IconPlus } from "../icons-actions";
+import { IconPlus, IconStop } from "../icons-actions";
 import { IconBookmark, IconEye, IconLock, IconUp } from "./bot-icons";
 import { WORDS } from "../../lib/bot-words";
-import { ask, newTopic, setDraft, startDraft, useBot, widenScope } from "../../lib/bot-store";
+import { ask, newTopic, setDraft, startDraft, stopAnswer, useBot, widenScope } from "../../lib/bot-store";
 import { useMenuCloses } from "../../lib/use-menu-closes";
 
 function PlusMenu({ onClose }: { onClose: () => void }): JSX.Element {
@@ -57,6 +57,23 @@ export function BotComposer({ footnote }: { footnote?: string }): JSX.Element {
     // After what's already there ("Remember: "), not before it.
     el.setSelectionRange(el.value.length, el.value.length);
   }, [bot.focusKey]);
+  // AJ-E3804 R3: Esc while an answer runs stops it (and only that: the
+  // next Esc closes the panel). Taken before the panel's own Esc, and only
+  // from inside Bot, so an Esc meant for another screen stays its own.
+  const running = bot.pending !== null;
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (!running || event.key !== "Escape" || document.querySelector('[aria-modal="true"]')) return;
+      const region = box.current?.closest("[data-testid=bot-panel], [data-testid=bot-page]");
+      const at = document.activeElement;
+      if (!region?.contains(at) && at !== document.body) return;
+      event.preventDefault();
+      event.stopPropagation();
+      stopAnswer();
+    };
+    window.addEventListener("keydown", onKey, { capture: true });
+    return () => window.removeEventListener("keydown", onKey, { capture: true });
+  }, [running]);
   const typed = bot.draft.trim().length > 0;
   const placeholder = bot.scope ? WORDS.placeholderAbout(bot.scope.name) : WORDS.placeholder;
   return (
@@ -96,9 +113,18 @@ export function BotComposer({ footnote }: { footnote?: string }): JSX.Element {
             {plus && <PlusMenu onClose={() => setPlus(false)} />}
           </span>
           <span className="grow" />
-          <button type="button" disabled={!typed || bot.asking} className={"grid size-[30px] place-items-center rounded-[9px] outline-none focus-visible:ring-2 focus-visible:ring-accent/60 " + (typed ? "bg-accent-fill text-white" : "bg-surface-3 text-faint")} aria-label={WORDS.askLabel} onClick={() => void ask()} data-testid="bot-send">
-            <IconUp width={15} height={15} aria-hidden="true" />
-          </button>
+          {bot.pending ? (
+            // AJ-E3804 R3: while an answer runs, Ask is its Stop (Esc too);
+            // once pressed it waits for the answer to end, a second press
+            // doing nothing (BTN-6).
+            <button type="button" disabled={bot.pending.stopping} className="grid size-[30px] place-items-center rounded-[9px] bg-surface-3 text-ink outline-none hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent/60 disabled:text-faint" title={WORDS.stopTip} aria-label={bot.pending.stopping ? WORDS.stopping : WORDS.stopLabel} onClick={stopAnswer} data-testid="bot-stop">
+              <IconStop width={16} height={16} aria-hidden="true" />
+            </button>
+          ) : (
+            <button type="button" disabled={!typed || bot.asking} className={"grid size-[30px] place-items-center rounded-[9px] outline-none focus-visible:ring-2 focus-visible:ring-accent/60 " + (typed ? "bg-accent-fill text-white" : "bg-surface-3 text-faint")} aria-label={WORDS.askLabel} onClick={() => void ask()} data-testid="bot-send">
+              <IconUp width={15} height={15} aria-hidden="true" />
+            </button>
+          )}
         </div>
       </div>
       {footnote && (

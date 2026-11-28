@@ -5,12 +5,17 @@
  *   question outside AI Juggler, one line saying what Bot is for.
  * - **Failed**: one plain line with its fix, and Try again; never a
  *   records-only answer in its place.
+ * - **Search** (AJ-E3805 R4, D-144): when the look-ups found nothing,
+ *   finding records yourself is Search's (⌘K), one click away.
  * - **Details**: a small, calm line under each answer: the model, tokens
  *   in and out (the engine's own counts; an estimate says "≈ … est."),
  *   how long it took, and the records it rested on when grounded.
  */
 import type { JSX } from "react";
-import { ask } from "../../lib/bot-store";
+import { ask, closeBot } from "../../lib/bot-store";
+import { focusRailSearch } from "../../lib/rail-view";
+import { keysOf } from "../../lib/shortcuts";
+import { WORDS } from "../../lib/bot-words";
 import { useBotNav } from "./bot-nav";
 import { GENERAL_LABEL, SCOPE_LINE, countWords, failureWords, modelName, secondsWords } from "../../lib/bot-engine-words";
 import { useBotEngine } from "../../lib/bot-engine";
@@ -61,6 +66,31 @@ export function BotDetailsLine({ turn }: { turn: BotTurnInfo }): JSX.Element | n
   return (
     <p className="text-label text-faint tabular-nums" data-testid="bot-details">
       {parts.join(" · ")}
+    </p>
+  );
+}
+
+/** Opens Search (⌘K's first step: the caret in the rail's search). Over
+ * the narrow sheet, Bot closes first, so the search is in sight. */
+function openSearch(): void {
+  if (document.querySelector('[data-testid="bot-panel"][data-sheet="1"]')) {
+    closeBot();
+    // After closeBot's own focus (the Bot icon), so the search keeps it.
+    window.requestAnimationFrame(() => window.requestAnimationFrame(focusRailSearch));
+  } else {
+    focusRailSearch();
+  }
+}
+
+/** AJ-E3805 R4: under an answer whose look-ups found nothing. */
+export function BotSearchPointer(): JSX.Element {
+  const keys = keysOf("palette")[0] ?? "⌘K";
+  return (
+    <p className="text-meta text-muted" data-testid="bot-search-pointer">
+      {WORDS.findYourself}{" "}
+      <button type="button" className="rounded-md font-medium text-accent-hi outline-none hover:underline focus-visible:ring-2 focus-visible:ring-accent/60" aria-keyshortcuts="Meta+K" onClick={openSearch} data-testid="bot-open-search">
+        {WORDS.searchButton(keys)}
+      </button>
     </p>
   );
 }

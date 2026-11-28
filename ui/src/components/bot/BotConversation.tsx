@@ -7,7 +7,7 @@
  */
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type JSX, type ReactNode } from "react";
 import { IconChevronDown } from "../icons-controls";
-import { BotTurn } from "./BotTurn";
+import { BotPendingTurn, BotTurn } from "./BotTurn";
 import { BotWatchCard } from "./BotWatchCard";
 import { WORDS, dayDivider, dayKey, lead, leadText } from "../../lib/bot-words";
 import { loadEarlier, setAnchor, useBot } from "../../lib/bot-store";
@@ -39,6 +39,7 @@ function TopicDivider({ topic, withNote }: { topic: BotTopicInfo; withNote: bool
 function announcement(turn: BotTurnInfo | undefined): string {
   if (!turn) return "";
   if (turn.outcome === "dont_know") return "Bot: I don’t know.";
+  if (turn.outcome === "stopped") return `Bot: ${WORDS.stopped}`;
   if (turn.outcome === "rows" || turn.outcome === "answered") return WORDS.answered(leadText(lead(turn.rows, turn.lang, turn.scope, turn.tallies)));
   return "Bot answered.";
 }
@@ -56,17 +57,19 @@ export function BotConversation({ now, empty, wide = false }: { now: number; emp
   }, [bot.more, since]);
   // A New topic with nothing asked yet: its divider is the newest thing
   // in the thread (the 0.5 walk's N-08: it was drawn below the fold).
+  const pendingAsk = bot.pending?.ask;
   const openTopic = bot.topics.find((t) => !t.first && t.started_ms > (last?.at_ms ?? Number.NEGATIVE_INFINITY))?.id;
   // Opens at the newest; a new turn, or a new topic, scrolls to it.
   useLayoutEffect(() => {
     const el = scroller.current;
     if (!el) return;
     const anchor = bot.anchor ? el.querySelector<HTMLElement>(`[data-turn="${bot.anchor}"]`) : null;
-    // A topic just started is newer than any anchor: the end shows it.
-    if (anchor && !lastId && !openTopic) anchor.scrollIntoView?.({ block: "start" });
+    // A topic just started, or a question being answered, is newer than
+    // any anchor: the end shows it.
+    if (anchor && !lastId && !openTopic && !pendingAsk) anchor.scrollIntoView?.({ block: "start" });
     else el.scrollTop = el.scrollHeight;
     setEdge({ up: el.scrollTop > 0, more: el.scrollTop + el.clientHeight < el.scrollHeight - 1 });
-  }, [lastId, openTopic, bot.anchor]);
+  }, [lastId, openTopic, bot.anchor, pendingAsk]);
   // Find: the current match brought into view.
   const current = bot.find?.matches[bot.find.at] ?? null;
   const turns = bot.turns;
@@ -119,7 +122,7 @@ export function BotConversation({ now, empty, wide = false }: { now: number; emp
           </button>
         </div>
       )}
-      {bot.turns.length === 0 && !bot.loading ? (
+      {bot.turns.length === 0 && !bot.loading && !bot.pending ? (
         <>
           {bot.more && fresh}
           {empty}
@@ -127,11 +130,7 @@ export function BotConversation({ now, empty, wide = false }: { now: number; emp
       ) : (
         items
       )}
-      {bot.asking && (
-        <output className="text-meta text-muted">
-          {WORDS.asking}
-        </output>
-      )}
+      {bot.pending && <BotPendingTurn key={bot.pending.ask} pending={bot.pending} />}
       {bot.error && (
         <p className="text-meta text-danger" role="alert">
           {bot.error}

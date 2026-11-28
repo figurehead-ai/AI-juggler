@@ -260,6 +260,7 @@ macro_rules! app_commands {
             Read  features::review::commands::review_turn_ai,
             Write features::review::commands::review_wrong,
             Write features::bot::commands::bot_ask,
+            Write features::bot::commands::bot_stop,
             Read  features::bot::commands::bot_page,
             Read  features::bot::commands::bot_find,
             Read  features::bot::commands::bot_count,

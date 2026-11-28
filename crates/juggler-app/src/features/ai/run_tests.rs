@@ -230,6 +230,53 @@ fn every_failure_is_its_kind_and_logged() {
     }
 }
 
+/// AJ-E3804 R3: Stop cancels the engine's work. A generation the job
+/// stops mid-answer ends at once (not at its deadline or the helper's
+/// reply), the helper is let go and reaped, and the stop is no failure:
+/// the status isn't Failed and nothing is logged as one.
+#[cfg(unix)]
+#[test]
+fn a_stop_mid_answer_ends_the_helper_and_is_no_failure() {
+    let dir = tempfile::tempdir().unwrap();
+    let state = bot_on(dir.path());
+    let service = engine_service(
+        fake_helper(dir.path(), "slow", "available", OK, 5),
+        Duration::from_secs(60),
+    );
+    assert_eq!(
+        start_on(&service, &state, AiJob::Bot).state,
+        AiEngineState::Running
+    );
+    let pid = apple_of(&service).helper_pid().expect("the started helper");
+    let stop = Stop::at(Instant::now() + Duration::from_secs(30));
+    let stopper = stop.clone();
+    let pressed = std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(300));
+        stopper.stop();
+    });
+    let began = Instant::now();
+    let result = generate_on(&service, &state, AiJob::Bot, &request(), &stop);
+    let took = began.elapsed();
+    pressed.join().unwrap();
+    assert!(result.is_err(), "nothing written is handed back");
+    assert!(
+        took < Duration::from_secs(3),
+        "ended at the stop, not the 5 s reply: {took:?}"
+    );
+    assert_eq!(apple_of(&service).helper_pid(), None, "the helper let go");
+    let until = Instant::now() + Duration::from_secs(3);
+    while process_alive(pid) && Instant::now() < until {
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    assert!(!process_alive(pid), "stopped and reaped, not orphaned");
+    let status = status_on(&service, &state, AiJob::Bot);
+    assert_ne!(status.state, AiEngineState::Failed, "{status:?}");
+    assert_eq!(status.failure, None);
+    assert!(logged(&state, "engine_failed").is_empty(), "no failure");
+    assert_eq!(logged(&state, "answer_stopped").len(), 1);
+    service.engines().release();
+}
+
 /// No AI chosen (Bot's Beta off): the engine is Off, never started.
 #[cfg(unix)]
 #[test]

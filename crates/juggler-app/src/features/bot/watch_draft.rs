@@ -134,6 +134,24 @@ pub fn drafted(
     question: &str,
     scope: Option<&BotScope>,
 ) -> Option<WatchDrafted> {
+    drafted_until(
+        state,
+        world,
+        question,
+        scope,
+        &Stop::at(Instant::now() + WAIT),
+    )
+}
+
+/// [`drafted`], its model's generations ended by `stop` too (AJ-E3804
+/// R3: the ask's Stop).
+pub fn drafted_until(
+    state: &Arc<AppState>,
+    world: &World,
+    question: &str,
+    scope: Option<&BotScope>,
+    stop: &Stop,
+) -> Option<WatchDrafted> {
     let asked = super::question::after_post(question);
     let chip = chip_record(scope);
     // AJ-E2027: a reminder is code's alone (no model call): its time and
@@ -156,7 +174,11 @@ pub fn drafted(
     let card = card_on(state);
     let chip = chip.map(|(target, _)| target);
     if live.served() {
-        drafted_with(&live, state, world, asked, card, chip.as_ref())
+        let stoppable = super::running::Stoppable {
+            inner: &live as &dyn crate::features::ai::run::JobModel,
+            stop,
+        };
+        drafted_with(&stoppable, state, world, asked, card, chip.as_ref())
     } else {
         drafted_with(&NoModel, state, world, asked, card, chip.as_ref())
     }

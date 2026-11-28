@@ -113,7 +113,17 @@ export const WORDS = {
   watchSet: (words: string) => `Watching: ${words}`,
   outOfScope: OUT_OF_SCOPE,
   help: HELP,
-  asking: "Looking it up…",
+  // AJ-E3804 R3: a running answer, and Stop.
+  thinking: "Thinking…",
+  stillThinking: "Still thinking…",
+  stopping: "Stopping…",
+  stopLabel: "Stop the answer",
+  stopTip: "Stop the answer (Esc)",
+  stopped: "Stopped.",
+  stoppedRest: " You stopped this answer, so nothing from it was kept.",
+  // AJ-E3805 R4 (D-144): finding records is Search's.
+  findYourself: "To find records yourself, use",
+  searchButton: (keys: string) => `Search (${keys})`,
   answered: (said: string) => `Bot: ${said}`,
 };
 

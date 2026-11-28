@@ -8,10 +8,10 @@
  * records it checked, never the records alone as an answer.
  */
 import { BotWatchDraft } from "./BotWatchDraft";
-import { useState, type JSX, type SVGProps } from "react";
+import { useEffect, useState, type JSX, type SVGProps } from "react";
 import { BotRows } from "./BotRows";
 import { BotWrittenCard } from "./BotWritten";
-import { BotDetailsLine, BotFailedAnswer, BotGeneralAnswer } from "./BotAnswerParts";
+import { BotDetailsLine, BotFailedAnswer, BotGeneralAnswer, BotSearchPointer } from "./BotAnswerParts";
 import { BotMemoryEcho, BotUsedMemories } from "./BotMemoryParts";
 import { Marked } from "./Marked";
 import { useBotNav } from "./bot-nav";
@@ -21,7 +21,7 @@ import { LogoTile } from "../ToolLogo";
 import { FoldChevron } from "../controls";
 import { HELP, OUT_OF_SCOPE, SHORTCUTS, WORDS, lead, lookedWords, nearestWords, unknownWords, type Piece } from "../../lib/bot-words";
 import { clock, dayWords } from "../../lib/time-words";
-import { ask, openBot, widenScope } from "../../lib/bot-store";
+import { ask, openBot, widenScope, type BotPending } from "../../lib/bot-store";
 import type { BotRowInfo } from "../../types/generated/BotRowInfo";
 import type { BotShortcut } from "../../types/generated/BotShortcut";
 import type { BotTurnInfo } from "../../types/generated/BotTurnInfo";
@@ -57,7 +57,7 @@ function Shortcut({ shortcut }: { shortcut: BotShortcut }): JSX.Element {
   );
 }
 
-function Question({ turn, find, current }: { turn: BotTurnInfo; find?: string; current: boolean }): JSX.Element {
+function Question({ turn, find, current }: { turn: Pick<BotTurnInfo, "question" | "scope" | "at_ms" | "redacted">; find?: string; current: boolean }): JSX.Element {
   return (
     <div className="max-w-[86%] self-end rounded-[14px_14px_4px_14px] bg-surface-3 px-3 py-2 text-body leading-snug text-ink" data-testid="bot-question">
       {turn.scope && (
@@ -68,6 +68,59 @@ function Question({ turn, find, current }: { turn: BotTurnInfo; find?: string; c
       )}
       {turn.redacted ? <span className="text-muted italic">Forgotten</span> : <Marked text={turn.question} words={find} current={current} />}
       <span className="mt-0.5 block text-right text-label text-muted">{clock(turn.at_ms)}</span>
+    </div>
+  );
+}
+
+/** After this long, "Thinking…" says it is still going (a small model on
+ * this Mac can take a while). */
+const STILL_AFTER_MS = 10_000;
+
+/** AJ-E3804 R3: the question being answered, shown at once, and Bot's
+ * thinking under it: words, no endless animation (MOT-2); "Stopping…"
+ * once Stop is pressed. Announced politely by its status role. */
+export function BotPendingTurn({ pending }: { pending: BotPending }): JSX.Element {
+  // One per ask (the conversation keys it by the ask's id).
+  const [still, setStill] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setStill(true), STILL_AFTER_MS);
+    return () => window.clearTimeout(timer);
+  }, []);
+  const words = pending.stopping ? WORDS.stopping : still ? WORDS.stillThinking : WORDS.thinking;
+  return (
+    <div className="flex flex-col gap-[18px]" data-testid="bot-pending">
+      <Question turn={{ ...pending, redacted: false }} current={false} />
+      <output className="flex items-center gap-2 text-body text-muted" data-testid="bot-thinking" data-stopping={pending.stopping ? "" : undefined}>
+        <IconBot width={15} height={15} aria-hidden="true" className="shrink-0 text-accent-hi" />
+        <span>{words}</span>
+      </output>
+    </div>
+  );
+}
+
+/** AJ-E3804 R3: an answer the user stopped: said so, nothing of it shown,
+ * and one click asks the same question again (with its chip). */
+function Stopped({ turn }: { turn: BotTurnInfo }): JSX.Element {
+  return (
+    <div className="flex flex-col gap-1.5" data-testid="bot-stopped">
+      <p className="text-body leading-normal text-ink-2">
+        <span aria-hidden="true" className="mr-1.5 text-muted">■</span>
+        <b className="font-semibold text-ink">{WORDS.stopped}</b>
+        {WORDS.stoppedRest}
+      </p>
+      <span className="text-meta">
+        <button
+          type="button"
+          className="rounded-md font-medium text-accent-hi outline-none hover:underline focus-visible:ring-2 focus-visible:ring-accent/60"
+          onClick={() => {
+            if (turn.scope) openBot(turn.scope);
+            void ask(turn.question);
+          }}
+          data-testid="bot-ask-again"
+        >
+          {WORDS.askAgain}
+        </button>
+      </span>
     </div>
   );
 }
@@ -148,6 +201,9 @@ function Unknown({ turn, now, find, onWatch }: { turn: BotTurnInfo; now: number;
             </span>
           )}
         </>
+      ) : turn.unknown === "nothing_found" || !turn.unknown ? (
+        // AJ-E3805 R4 (D-144): nothing found; finding records is Search's.
+        <BotSearchPointer />
       ) : (
         turn.shortcut && <Shortcut shortcut={turn.shortcut} />
       )}
@@ -179,6 +235,7 @@ function Answer({ turn, now, latest, find, onWatch }: { turn: BotTurnInfo; now: 
   if (turn.outcome === "remembered" || turn.outcome === "refused") return <BotMemoryEcho turn={turn} />;
   if (turn.outcome === "dont_know") return <Unknown turn={turn} now={now} find={find} onWatch={onWatch} />;
   if (turn.outcome === "failed") return <BotFailedAnswer turn={turn} />;
+  if (turn.outcome === "stopped") return <Stopped turn={turn} />;
   if (turn.outcome === "watch_draft") return <BotWatchDraft turn={turn} />;
   if (turn.outcome === "general") {
     return (
@@ -201,6 +258,7 @@ function Answer({ turn, now, latest, find, onWatch }: { turn: BotTurnInfo; now: 
       )}
       {turn.rows.length > 0 && <BotRows rows={turn.rows} numbered={written !== null} now={now} find={find} onWatch={onWatch} label="What Bot found" aliases={aliasesOf(turn)} />}
       {turn.total > turn.rows.length && <span className="pl-1 text-meta text-muted">{WORDS.more(turn.total - turn.rows.length)}</span>}
+      {written && turn.rows.length === 0 && turn.total === 0 && <BotSearchPointer />}
       <BotDetailsLine turn={turn} />
       <Looked turn={turn} now={now} />
       {latest && <Refine turn={turn} />}
