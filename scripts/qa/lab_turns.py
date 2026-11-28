@@ -25,7 +25,26 @@ The folder is the lab's Codex App's, read from the lab's Dev data
 (`accounts`, read-only); every path written is inside the lab and the
 lab's own repos are only named, never written. Nothing real is read.
 
+`seed-app` (AJ-E3705 Part B, the stand-up feed, scenario SU1) writes the
+Claude app's Code-tab sessions into the lab's Claude app profiles, as the
+Code tab keeps them: each conversation's transcript in the profile's
+Claude Code folder (`ClaudeCodeProfiles/<profile>/projects/<cwd>/<id>.jsonl`,
+`entrypoint: claude-desktop` on every line) and the app's own record of
+it (`ClaudeProfiles/<profile>/claude-code-sessions/<account>/<org>/
+local_<id>.json`, its `cliSessionId` naming the transcript). Generic
+content only; every turn ends on the agent's words or a question, with
+edits, a test run and its result as Claude Code writes them:
+
+- work-max: Date parser (api, 12 min ago: 4 files, 92 tests pass, its
+  reply says the title), Release checks, Cart endpoints and Login
+  refactor (shop, within two hours: one App's rollup: passing, stopped
+  halfway, a failing test), Migrations (db: a failed command), Gallery
+  lazy loading (web, three turns 5½ hours ago: a thread ending on a
+  question);
+- personal: Release steps (docs: an answer, no edits).
+
   lab_turns.py seed --home /tmp/aij-lab-rw1 [--dry-run]
+  lab_turns.py seed-app --home /tmp/aij-lab-su1 [--work work-max] [--personal personal] [--dry-run]
   lab_turns.py --selftest
 """
 from __future__ import annotations
@@ -186,6 +205,134 @@ def seed(lab: Path, dry_run: bool) -> list[str]:
     return writes
 
 
+# ---- the Claude app's Code-tab sessions (seed-app) ---------------------------
+
+PROFILES = "Library/Application Support/ClaudeProfiles"
+CODE_PROFILES = "Library/Application Support/ClaudeCodeProfiles"
+
+# (id, owner, project, title, turns): each turn (minutes ago it ends, ask,
+# files changed (path, lines added), command run (and whether it fails),
+# reply).
+APP_SESSIONS = [
+    ("parser", "work", "api", "Date parser", [
+        (12, "Make the date parser read ISO week dates", [("src/parse.ts", 40), ("src/weeks.ts", 52), ("src/parse.test.ts", 20), ("README.md", 6)],
+         ("npm test", False, "Tests: 92 passed, 92 total"),
+         "I rewrote the date parser so it reads ISO week dates. All 92 tests pass."),
+    ]),
+    ("steps", "personal", "docs", "Release steps", [
+        (41, "What are the release steps?", [], None, "Tag first, then run the Nightly job; Promote moves it to Beta."),
+    ]),
+    ("checks", "work", "shop", "Release checks", [
+        (70, "Run the release checks", [("checks/release.ts", 9), ("checks/list.md", 3)], ("npm run checks", False, "12 checks passed"),
+         "I ran every release check and they all pass."),
+    ]),
+    ("cart", "work", "shop", "Cart endpoints", [
+        (95, "Add the cart endpoints", [("src/cart/routes.ts", 40), ("src/cart/totals.ts", 16), ("src/cart/refund.ts", 8)], None,
+         "I added the cart endpoints, but I couldn't finish the refund one."),
+    ]),
+    ("login", "work", "shop", "Login refactor", [
+        (110, "Move the session code into its own module", [("src/session/index.ts", 60), ("src/login.ts", 20), ("src/session/cookie.ts", 30), ("src/session/store.ts", 18), ("src/login.test.ts", 12)],
+         ("npm test", True, "Tests: 1 failed, 40 passed, 41 total"), "I moved the session code into its own module. One login test fails now."),
+    ]),
+    ("migrations", "work", "db", "Migrations", [
+        (170, "Run the database migration", [("migrations/0042_orders.sql", 14)], ("npm run migrate", True, 'relation "orders" already exists'),
+         "I couldn't run the migration: the orders table already exists."),
+    ]),
+    ("gallery", "work", "web", "Gallery lazy loading", [
+        (348, "Lazy-load the gallery images", [(f"src/gallery/{n}.tsx", 10) for n in ("Grid", "Item", "Lazy", "Image", "Alt", "index")],
+         ("npm test", True, "Tests: 2 failed, 46 passed, 48 total"), "I tried lazy loading on the gallery, but 2 of the 48 tests fail now."),
+        (329, "Roll it back but keep the alt-text fixes", [(f"src/gallery/{n}.tsx", 4) for n in ("Grid", "Item", "Lazy", "Image", "index")],
+         ("npm test", False, "Tests: 48 passed, 48 total"), "I rolled the lazy loading back and kept the alt-text fixes. All 48 tests pass."),
+        (320, "What next?", [], None, "Should I try again with a batch of 10 images?"),
+    ]),
+]
+
+
+def app_folders(lab: Path, profile: str) -> tuple[Path, Path]:
+    """A lab Claude app profile's Claude Code folder and its records'
+    folder (`claude-code-sessions/<account>/<org>`: the one its signed-in
+    setup made)."""
+    code = lab / CODE_PROFILES / profile
+    sessions = lab / PROFILES / profile / "claude-code-sessions"
+    records = sorted(p for p in sessions.glob("*/*") if p.is_dir()) if sessions.is_dir() else []
+    if not code.is_dir() or not records:
+        sys.exit(f"lab_turns: the lab has no signed-in Claude app profile {profile!r} "
+                 f"(its {code} and a records folder under {sessions}); lab_scenario.sh setup SU1 first")
+    return code, records[0]
+
+
+def app_conversation(session: str, cwd: str, turns: list, now: dt.datetime) -> tuple[list[str], dt.datetime, dt.datetime]:
+    """A Code-tab conversation's lines, as Claude Code writes them."""
+    lines: list[str] = []
+    parent = None
+    n = 0
+
+    def put(kind: str, at: dt.datetime, content) -> None:
+        nonlocal parent, n
+        n += 1
+        uid = str(uuid.uuid5(uuid.NAMESPACE_URL, f"aij-lab-su1/{session}/{n}"))
+        line = {"parentUuid": parent, "isSidechain": False, "userType": "external", "cwd": cwd, "sessionId": session,
+                "version": "2.1.296", "gitBranch": "main", "entrypoint": "claude-desktop", "type": kind, "uuid": uid,
+                "timestamp": iso(at)}
+        if kind == "user":
+            line["message"] = {"role": "user", "content": content}
+        else:
+            line["message"] = {"id": f"msg_{uid[:12]}", "type": "message", "role": "assistant", "model": "claude-opus-4-6",
+                               "content": content, "stop_reason": "end_turn" if content[-1]["type"] == "text" else "tool_use",
+                               "usage": {"input_tokens": 1200, "output_tokens": 300}}
+        lines.append(json.dumps(line, separators=(",", ":")))
+        parent = uid
+
+    first = None
+    for ago, ask, files, command, reply in turns:
+        end = now - dt.timedelta(minutes=ago)
+        at = end - dt.timedelta(seconds=10 + 6 * (len(files) + 2))
+        first = first or at
+        put("user", at, ask)
+        for k, (name, added) in enumerate(files):
+            at += dt.timedelta(seconds=3)
+            call = f"e{ago}-{k}"
+            new = "\n".join(f"line {i}" for i in range(added + 1))
+            put("assistant", at, [{"type": "tool_use", "id": call, "name": "Edit",
+                                   "input": {"file_path": f"{cwd}/{name}", "old_string": "line 0", "new_string": new}}])
+            at += dt.timedelta(seconds=2)
+            put("user", at, [{"type": "tool_result", "tool_use_id": call, "content": "The file has been updated."}])
+        if command:
+            run, fails, output = command
+            at += dt.timedelta(seconds=3)
+            call = f"b{ago}"
+            put("assistant", at, [{"type": "tool_use", "id": call, "name": "Bash", "input": {"command": run}}])
+            at += dt.timedelta(seconds=4)
+            put("user", at, [{"type": "tool_result", "tool_use_id": call, "content": output, "is_error": fails}])
+        put("assistant", end, [{"type": "text", "text": reply}])
+    return lines, first, now - dt.timedelta(minutes=turns[-1][0])
+
+
+def seed_app(lab: Path, work: str, personal: str, dry_run: bool) -> list[str]:
+    now = dt.datetime.now(dt.timezone.utc)
+    rep = replica()
+    folders = {"work": app_folders(lab, work), "personal": app_folders(lab, personal)}
+    writes = []
+    for sid, owner, project, title, turns in APP_SESSIONS:
+        code, records = folders[owner]
+        lab_only(code, lab)
+        lab_only(records, lab)
+        cwd = str((lab / "repos" / project).resolve())
+        lab_only(Path(cwd), lab)
+        session = str(uuid.uuid5(uuid.NAMESPACE_URL, f"aij-lab-su1/{sid}"))
+        lines, start, end = app_conversation(session, cwd, turns, now)
+        path = code / "projects" / rep.claude_dir_name(cwd) / f"{session}.jsonl"
+        writes.append(f"{path} ({title}, {len(turns)} turn{'s' if len(turns) > 1 else ''}, in {project})")
+        writes.append(f"{records} (the Claude app's record of {title}, cliSessionId {session})")
+        if dry_run:
+            continue
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({"type": "summary", "summary": title, "leafUuid": "leaf"}) + "\n" + "\n".join(lines) + "\n")
+        rep.touch(path, end)
+        rep.write_app_record(records, session, cwd, title, start, end, len(turns))
+    return writes
+
+
 def selftest() -> None:
     with tempfile.TemporaryDirectory(prefix="aij-lab-turns-", dir="/tmp") as tmp:
         lab = Path(tmp)
@@ -193,6 +340,11 @@ def selftest() -> None:
         kinds = [json.loads(line)["payload"].get("type") for line in lines]
         assert "user_message" in kinds and "custom_tool_call" in kinds and "task_complete" in kinds, kinds
         assert all('": ' not in line.split('"input"')[0] for line in lines), "compact JSON"
+        lines, _, _ = app_conversation("s-1", "/w", APP_SESSIONS[0][4], dt.datetime.now(dt.timezone.utc))
+        parsed = [json.loads(line) for line in lines]
+        assert all(one["entrypoint"] == "claude-desktop" and one["sessionId"] == "s-1" for one in parsed)
+        assert parsed[-1]["message"]["content"][-1]["type"] == "text", "a turn ends on the agent's words"
+        assert [one["message"]["content"][0]["name"] for one in parsed if one["type"] == "assistant" and one["message"]["content"][0]["type"] == "tool_use"] == ["Edit"] * 4 + ["Bash"]
         for bad in (Path("/Users/someone/.codex"), lab.parent):
             try:
                 lab_only(bad, lab)
@@ -211,10 +363,16 @@ def main() -> None:
     s = sub.add_parser("seed")
     s.add_argument("--home", required=True)
     s.add_argument("--dry-run", action="store_true")
+    a = sub.add_parser("seed-app")
+    a.add_argument("--home", required=True)
+    a.add_argument("--work", default="work-max")
+    a.add_argument("--personal", default="personal")
+    a.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
     lab = Path(args.home)
     lab_only(lab, lab)
-    for line in seed(lab, args.dry_run):
+    written = seed_app(lab, args.work, args.personal, args.dry_run) if args.cmd == "seed-app" else seed(lab, args.dry_run)
+    for line in written:
         removing = "(removed:" in line
         verb = ("would remove " if removing else "would write ") if args.dry_run else ("" if removing else "wrote ")
         print(verb + line)

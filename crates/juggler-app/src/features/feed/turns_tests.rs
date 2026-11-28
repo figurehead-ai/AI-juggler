@@ -620,3 +620,43 @@ fn a_turn_that_broke_says_its_failed_command_and_what_isnt_done() {
     assert_eq!(turn.question.as_deref(), Some("Should I drop it first?"));
     assert_eq!(turn.commands_failed, 1);
 }
+
+/// The SU1 lab's check by hand (`docs/qa/scenarios/SU1-…`): a copy of a
+/// lab's Dev data folder (`AIJ_LAB_DATA`, never a real one), its Claude
+/// app sessions seeded by `scripts/qa/lab_turns.py seed-app`, read by the
+/// real index and feed: every conversation a turn post with its facts.
+#[test]
+#[ignore = "reads a lab's data folder copy: run by hand (AIJ_LAB_DATA)"]
+fn the_su1_labs_sessions_are_turn_posts() {
+    let data = PathBuf::from(std::env::var("AIJ_LAB_DATA").expect("AIJ_LAB_DATA"));
+    assert!(
+        data.to_string_lossy().contains("aij-lab"),
+        "a lab's copy only"
+    );
+    let mut registry = juggler_adapter::AdapterRegistry::new();
+    registry.register(Arc::new(juggler_adapters::ClaudeCodeAdapter::with_bin(
+        "/bin/true",
+    )));
+    let state = Arc::new(AppState::init_with_registry(data, registry).unwrap());
+    crate::features::conversations::refresh_impl(&state).unwrap();
+    let feed = page(&state, None, 30);
+    for item in &feed.items {
+        let turn = item.facts.turn.as_ref();
+        eprintln!(
+            "{} · {} · {} · said={:?} tests={:?} files={:?}",
+            item.kind,
+            item.subject,
+            item.author.folder_label.as_deref().unwrap_or("-"),
+            turn.and_then(|t| t.said.as_deref()),
+            turn.and_then(|t| t.tests.as_deref()),
+            item.facts.changes.as_ref().map(|c| c.files)
+        );
+    }
+    let turns = feed
+        .items
+        .iter()
+        .filter(|item| item.facts.turn.is_some())
+        .count();
+    assert!(turns >= 8, "{turns} turn posts");
+    assert!(feed.items.iter().all(|item| item.kind != "worked"));
+}

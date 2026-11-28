@@ -1,0 +1,57 @@
+id = "SU1"
+title = "0.5.3's stand-up feed: the Claude app's sessions told as at a stand-up"
+epic = "E37"
+decisions = ["D-118", "D-157"]
+layers = ["L4"]
+exercises = ["the stand-up templates (AJ-E3705 Part B)", "a turn's facts from the Code tab's transcripts (AJ-E3705 Part A)", "the AI summary on by default (D-157)", "Last messages off: the fallback and its one note"]
+needs = ["lab"]
+sheet = "docs/qa/0.5-walks/0.5.3-SU1.md"
+
+# The Claude app's Code-tab sessions, seeded as the Code tab keeps them
+# (scripts/qa/lab_turns.py seed-app: each transcript in the profile's
+# Claude Code folder, `entrypoint: claude-desktop`, and the app's own
+# record naming it by `cliSessionId`). Generic content only; nothing real
+# is read or signed in. The lab's Dev build is the one the walker drives.
+[setup]
+replica = false
+projects = ["api", "docs", "shop", "db", "web"]
+
+[[setup.apps]]
+id = "app-work"
+tool = "claude-desktop"
+account = "Work"
+profile = "work-max"
+
+[[setup.apps]]
+id = "app-personal"
+tool = "claude-desktop"
+account = "Personal"
+profile = "personal"
+
+[[steps]]
+do = "After setup: scripts/qa/lab_turns.py seed-app --home <lab> --dry-run, then without --dry-run, then open Dev on the lab and go Home"
+expect = "Home's feed shows the Claude app's sessions as posts, none saying \"worked on\", \"was active\" or \"activity in\""
+
+[[steps]]
+do = "Read the Date parser post (work-max · api)"
+expect = "With an engine running (D-157), the AI tag and its line, then \"4 files changed, and all 92 tests pass. Finished; nothing waits on you.\", Show its words and This is wrong; without one, \"Rewrote the date parser so it reads ISO week dates. 4 files changed, and all 92 tests pass. Finished; nothing waits on you.\" with Date parser as a chip on the meta line"
+
+[[steps]]
+do = "Read the shop post (work-max · shop)"
+expect = "One rollup: work-max had 3 sessions: Release checks finished, Cart endpoints stopped halfway, and Login refactor hit an error and stopped; each name opens its own session"
+
+[[steps]]
+do = "Read the Migrations and Release steps posts"
+expect = "Migrations: changed 1 file. Hit an error: `npm run migrate` failed. Release steps (personal · docs): its reply quoted, Finished; nothing waits on you"
+
+[[steps]]
+do = "Read the Gallery lazy loading post (work-max · web, earlier today)"
+expect = "One post for its three turns: N turns on Gallery lazy loading, its first turn's lead, Needs your call with the agent's own question; the two later turns threaded under it"
+
+[[steps]]
+do = "Settings › Desktop apps: turn Last messages off, back to Home"
+expect = "One note at the feed's top (Turn on · Not now), and each conversation one post: <title> was busy for N minutes <period>. Open it to see what changed."
+
+[[steps]]
+do = "Click Turn on in the note"
+expect = "The note goes and the posts tell their turns again (the next read)"
