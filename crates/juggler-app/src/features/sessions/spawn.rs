@@ -29,7 +29,6 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use juggler_adapter::adapter::SessionHost;
 use juggler_adapter::{HarnessAdapter, LaunchSpec, Runtime};
 use juggler_core::model::{
     Account, AttentionReason, ConversationId, InstanceKind, InstanceRecord, Profile, ProfileId,
@@ -408,7 +407,7 @@ pub(crate) fn spawn_process(
     let launched = launched_spec(state, row.account, spec)?;
     // AJ-E1607: the account's session host first (Hermes' gateway), so the
     // session's client dials the one AI Juggler owns.
-    hold_host(adapter, row.account, id);
+    super::hosts::hold(state, adapter, row.account, id);
     let ctx = crate::commands::ledger_ctx(state, row.account, project);
     // AJ-E2912: the launch's steps, for debug mode (no arguments,
     // environment values or paths: what it is and how it went).
@@ -426,7 +425,7 @@ pub(crate) fn spawn_process(
     };
     let ms = u64::try_from(at.elapsed().as_millis()).unwrap_or(u64::MAX);
     if spawned.is_err() {
-        release_host(id);
+        super::hosts::release(state, id);
     }
     match &spawned {
         Ok(_) => tracing::info!(
@@ -449,92 +448,6 @@ pub(crate) fn spawn_process(
         ),
     }
     Ok(spawned?)
-}
-
-/// AJ-E1607: an account's session host ([`juggler_adapter::ToolLaunch::session_host`]) and
-/// the sessions holding it, by account id.
-struct HeldHost {
-    host: Box<dyn SessionHost>,
-    sessions: std::collections::BTreeSet<String>,
-}
-
-fn hosts() -> &'static std::sync::Mutex<std::collections::BTreeMap<String, HeldHost>> {
-    static HOSTS: std::sync::OnceLock<
-        std::sync::Mutex<std::collections::BTreeMap<String, HeldHost>>,
-    > = std::sync::OnceLock::new();
-    HOSTS.get_or_init(Default::default)
-}
-
-/// AJ-E1607: session `id` holds `account`'s session host, started now if
-/// none runs: once for all its sessions; one that ended (crashed) is
-/// reaped and started again. A tool with none, or a host that can't start,
-/// leaves the session as it was (its own client starts the tool's own).
-fn hold_host(adapter: &dyn HarnessAdapter, account: &Account, id: &SessionId) {
-    let Ok(mut hosts) = hosts().lock() else {
-        return;
-    };
-    let key = account.id.as_str().to_owned();
-    let mut sessions = std::collections::BTreeSet::new();
-    if let Some(mut held) = hosts.remove(&key) {
-        if held.host.running() {
-            held.sessions.insert(id.as_str().to_owned());
-            hosts.insert(key, held);
-            return;
-        }
-        sessions = held.sessions;
-        held.host.stop();
-    }
-    match adapter.session_host(account) {
-        Ok(Some(host)) => {
-            sessions.insert(id.as_str().to_owned());
-            hosts.insert(key, HeldHost { host, sessions });
-        }
-        Ok(None) => {}
-        Err(error) => tracing::info!(
-            target: "aij::flow",
-            flow = "launch",
-            step = "session-host",
-            tool = account.harness.as_str(),
-            said = %error,
-        ),
-    }
-}
-
-/// AJ-E1607: session `id` no longer holds its account's session host (it
-/// ended, or never started); the host ends with the last.
-pub(crate) fn release_host(id: &SessionId) {
-    let Ok(mut hosts) = hosts().lock() else {
-        return;
-    };
-    let Some(key) = hosts
-        .iter_mut()
-        .find_map(|(key, held)| held.sessions.remove(id.as_str()).then(|| key.clone()))
-    else {
-        return;
-    };
-    if hosts.get(&key).is_some_and(|held| held.sessions.is_empty())
-        && let Some(held) = hosts.remove(&key)
-    {
-        held.host.stop();
-    }
-}
-
-/// AJ-E1607: an ended session lets go of its account's session host
-/// (Hermes' gateway), which ends with the last; a crash included.
-pub(crate) fn release_at_exit(event: &juggler_supervisor::LifecycleEvent) {
-    if let juggler_supervisor::LifecycleEvent::Exited { session, .. } = event {
-        release_host(session);
-    }
-}
-
-/// AJ-E1607: how many sessions hold `account`'s session host, `None` when
-/// none runs (for tests and diagnostics).
-#[must_use]
-pub fn host_holders(account: &str) -> Option<usize> {
-    hosts()
-        .lock()
-        .ok()
-        .and_then(|hosts| hosts.get(account).map(|held| held.sessions.len()))
 }
 
 /// AJ-E2304: the tool's own terminal UI on a driven session's

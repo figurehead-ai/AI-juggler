@@ -205,6 +205,9 @@ pub fn before_exit(state: &crate::state::AppState) {
 /// session and one on the user's own Codex sign-in), and the logs say
 /// "restore skipped (test run)".
 pub fn restore_at_start(state: &std::sync::Arc<crate::state::AppState>) {
+    // AJ-E1607: a session host the last crash left, ended before any
+    // session comes back.
+    crate::features::sessions::hosts::reap_left(state);
     restore(state, Restores::this_run());
 }
 

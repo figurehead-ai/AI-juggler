@@ -19,7 +19,7 @@ use std::time::{Duration, Instant};
 
 use juggler_adapter::AdapterRegistry;
 use juggler_adapters::{HERMES_ID, HermesAdapter};
-use juggler_app::features::sessions::{lifecycle, spawn::host_holders};
+use juggler_app::features::sessions::{hosts, lifecycle};
 use juggler_app::state::AppState;
 
 /// The stand-in: a chat that waits until it is ended; the gateway as
@@ -166,7 +166,7 @@ fn one_gateway_serves_an_apps_sessions_and_ends_after_the_last_even_a_crash() {
     });
     let gateway = juggler_adapters::hermes_gateway::running(&dir).unwrap();
     let (second, second_pid) = launch(&kit, &profile);
-    assert_eq!(host_holders(&account), Some(2));
+    assert_eq!(hosts::holders(&account), Some(2));
     assert_eq!(starts(&dir), 1, "started once for both");
     assert_eq!(
         juggler_adapters::hermes_gateway::running(&dir),
@@ -177,13 +177,13 @@ fn one_gateway_serves_an_apps_sessions_and_ends_after_the_last_even_a_crash() {
 
     // The first ends (a crash): the gateway serves the second still.
     crash(&kit, &first, first_pid);
-    assert_eq!(host_holders(&account), Some(1));
+    assert_eq!(hosts::holders(&account), Some(1));
     assert!(alive(gateway) && alive(worker));
 
     // The last ends (a crash too): the gateway ends with everything it
     // forked; nothing is left behind.
     crash(&kit, &second, second_pid);
-    assert_eq!(host_holders(&account), None);
+    assert_eq!(hosts::holders(&account), None);
     wait_for("the gateway and its worker gone", || {
         !alive(gateway) && !alive(worker)
     });
@@ -204,7 +204,7 @@ fn a_gateway_ai_juggler_did_not_start_is_used_and_never_stopped() {
         juggler_adapters::hermes_gateway::running(&dir) == Some(theirs.id())
     });
     let (session, pid) = launch(&kit, &profile);
-    assert_eq!(host_holders(&account), None, "not AI Juggler's to hold");
+    assert_eq!(hosts::holders(&account), None, "not AI Juggler's to hold");
     crash(&kit, &session, pid);
     assert!(alive(theirs.id()), "never stopped from here");
     assert_eq!(
@@ -249,7 +249,7 @@ fn a_gateway_that_crashed_is_started_again_for_the_next_session() {
     });
     assert_eq!(starts(&dir), 2);
     assert_eq!(
-        host_holders(&account),
+        hosts::holders(&account),
         Some(2),
         "both sessions hold the new one"
     );
@@ -257,4 +257,120 @@ fn a_gateway_that_crashed_is_started_again_for_the_next_session() {
     crash(&kit, &first, first_pid);
     crash(&kit, &second, second_pid);
     wait_for("the new gateway gone", || !alive(again));
+}
+
+/// The process table's row for `pid`, unless it is gone or a zombie.
+fn running(pid: u32) -> bool {
+    juggler_proc_list::list()
+        .unwrap()
+        .iter()
+        .any(|row| row.pid == pid && !row.zombie)
+}
+
+/// A crash of AI Juggler leaves its gateway running; the next start
+/// ends it, and its worker, before any session; the record is cleared.
+#[test]
+fn a_gateway_left_by_a_crash_is_ended_at_the_next_start() {
+    let kit = kit();
+    let (account, dir, profile) = app(&kit, "Nous");
+    let (session, pid) = launch(&kit, &profile);
+    wait_for("the gateway recorded", || {
+        juggler_adapters::hermes_gateway::running(&dir).is_some()
+    });
+    let gateway = juggler_adapters::hermes_gateway::running(&dir).unwrap();
+    wait_for("its worker", || dir.join(".worker.pid").is_file());
+    let worker = pid_in(&dir.join(".worker.pid"));
+    let record = hosts::recorded(&kit.state.data_dir);
+    assert_eq!(record.len(), 1);
+    assert_eq!(
+        (record[0].account.as_str(), record[0].pid),
+        (account.as_str(), gateway)
+    );
+
+    // The crash: nothing is let go of or stopped; the session ends too.
+    hosts::forget_as_a_crash_does(&account);
+    std::process::Command::new("kill")
+        .args(["-9", &pid.to_string()])
+        .status()
+        .unwrap();
+    let _ = session;
+    assert!(running(gateway) && running(worker), "left running");
+
+    // The next start: a fresh app on the same folder.
+    let next = Arc::new(
+        AppState::init_with_registry(kit.base.join("app-data"), {
+            let mut registry = AdapterRegistry::new();
+            registry.register(Arc::new(
+                HermesAdapter::new()
+                    .with_home(kit.base.join("home"))
+                    .with_system_policy(kit.base.join("no-system-policy")),
+            ));
+            registry
+        })
+        .unwrap(),
+    );
+    // What `crash::restore_at_start` runs first, before any session.
+    assert_eq!(hosts::reap_left(&next), vec![gateway]);
+    wait_for("the gateway and its worker ended", || {
+        !running(gateway) && !running(worker)
+    });
+    assert!(hosts::recorded(&next.data_dir).is_empty());
+}
+
+/// A recorded pid that is now another process (another start time) is
+/// never signalled; the record is cleared.
+#[test]
+fn a_recorded_pid_now_another_process_is_never_signalled() {
+    let kit = kit();
+    let mut other = std::process::Command::new("sleep")
+        .arg("60")
+        .spawn()
+        .unwrap();
+    let row = juggler_proc_list::list()
+        .unwrap()
+        .into_iter()
+        .find(|row| row.pid == other.id())
+        .unwrap();
+    let stale = vec![hosts::Recorded {
+        account: "gone".into(),
+        pid: other.id(),
+        start_secs: row.start_secs.saturating_sub(100),
+        start_micros: row.start_micros,
+        name: row.name.clone(),
+    }];
+    std::fs::write(
+        kit.state.data_dir.join("session-hosts.json"),
+        serde_json::to_vec(&stale).unwrap(),
+    )
+    .unwrap();
+    assert!(hosts::reap_left(&kit.state).is_empty());
+    assert!(running(other.id()), "never signalled");
+    assert!(hosts::recorded(&kit.state.data_dir).is_empty());
+    other.kill().unwrap();
+    other.wait().unwrap();
+}
+
+/// A gateway the user started is in no record, so a start never ends it.
+#[test]
+fn a_gateway_the_user_started_is_untouched_at_a_start() {
+    let kit = kit();
+    let (_, dir, _) = app(&kit, "Nous");
+    let mut theirs = std::process::Command::new(kit.base.join("home/.local/bin/hermes"))
+        .args(["gateway", "run"])
+        .env("HERMES_HOME", &dir)
+        .spawn()
+        .unwrap();
+    wait_for("their gateway recorded", || {
+        juggler_adapters::hermes_gateway::running(&dir) == Some(theirs.id())
+    });
+    assert!(hosts::reap_left(&kit.state).is_empty());
+    assert!(running(theirs.id()), "untouched");
+    std::process::Command::new("kill")
+        .arg(theirs.id().to_string())
+        .status()
+        .unwrap();
+    theirs.wait().unwrap();
+    wait_for("its worker gone", || {
+        !dir.join(".worker.pid").is_file() || !alive(pid_in(&dir.join(".worker.pid")))
+    });
 }

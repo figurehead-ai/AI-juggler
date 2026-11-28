@@ -540,6 +540,9 @@ pub trait ToolLaunch: ToolIdentity {
 /// sessions ([`ToolLaunch::session_host`]), and owns: ending it (or
 /// dropping it) ends it and everything it started.
 pub trait SessionHost: Send {
+    /// Its process (the leader of its group), which the app records so a
+    /// helper left by a crash of AI Juggler is ended at its next start.
+    fn pid(&self) -> u32;
     /// Whether it still runs (a helper that ended is reaped).
     fn running(&mut self) -> bool;
     /// Ends it and everything it started, and reaps it.
