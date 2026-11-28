@@ -60,7 +60,7 @@
 > screens by traffic ([0.5-order.md](../plan/0.5-order.md) batch 5);
 > AJ-E3617 closes the epic before the 0.5 Stable.
 
-### AJ-E3601 The calm foundation: tokens, attentionLevel(), the OS settings, the beta-only classic flag and the validation kit | Status: IN-PROGRESS (R1–R7, R9 done; R8's baseline run and the Increase Contrast captures left: docs/qa/evidence/AJ-E3601/manifest.md) | Priority P0 | Effort L | Depends: —
+### AJ-E3601 The calm foundation: tokens, attentionLevel(), the OS settings, the beta-only classic flag and the validation kit | Status: IN-PROGRESS (2026-11-28: R1, R2, R4–R7 and R9 pass; R3 superseded by PAT-COLOR-4, its replacement open on two stale lines of words (`toneTip()` and the legend's last line still say App icons are muted); R8's baseline glance run on 0.5.3 and the Increase Contrast captures left for the walk batch (D-137): docs/qa/evidence/AJ-E3601/manifest.md) | Priority P0 | Effort L | Depends: —
 **Goal**: One source for how loud anything is, the tokens that draw it, and the tests that keep the noise from growing back.
 **User story**: As someone with eight sessions on three Apps, I see at a glance the two things that need me, because nothing else on screen is shouting.
 **Requirements**:
@@ -101,7 +101,7 @@
 **Research basis**: `docs/research/calm-attention/proposal.md` §(a) rules 4–5, §(d) "The one change that needs a ruling"; D-47; D-117 point 5.
 **Handover note**: the tray reads its count in Rust; compute the level there from the same rules (one table, tested against the TypeScript one with a shared fixture) rather than a second mapping that can drift.
 
-### AJ-E3603 The rail and the header, calm | Status: IN-PROGRESS (the audit, the calm pass on every page and density, R5 and the budget gate built 2026-11-19; the persona walk and the review page left: docs/qa/evidence/AJ-E3603/manifest.md) | Priority P0 | Effort M | Depends: AJ-E3601, AJ-E3602
+### AJ-E3603 The rail and the header, calm | Status: IN-PROGRESS (2026-11-28: R1–R4, the first R5 (the L3 rows), R6 and R8 pass; ← and → fold and unfold every collapsible in the rail; the persona walk (the second R5) and R7's before and after captures left for the walk batch (D-137); the list numbers two items 5: docs/qa/evidence/AJ-E3603/manifest.md) | Priority P0 | Effort M | Depends: AJ-E3601, AJ-E3602
 **Goal**: The rail is calmer than the content, and the header spends no colour on chrome.
 **User story**: As someone with the rail open all day, I see my sessions in quiet rows and only the ones that need me stand out.
 **Requirements**:
