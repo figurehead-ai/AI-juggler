@@ -143,7 +143,9 @@ function Row({ id, icon, app, profile, slot, line, long, kept = false, needs, le
             </>
           )}
           <span data-testid="home-app-line">
-            {line}
+            {/* H12: the count wraps as one ("4 sessions · 2 working"), never
+                leaving a lone word on the next line. */}
+            <span className="whitespace-nowrap">{line}</span>
             {kept && (
               <>
                 {dot}
