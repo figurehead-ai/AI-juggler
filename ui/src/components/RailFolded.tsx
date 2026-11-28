@@ -38,6 +38,7 @@ import { usePrimary, whereWords } from "./PlaceRows";
 import { ariaSummary } from "./row-details";
 import { useBackendNeeds } from "../lib/needs-you";
 import { useRoving } from "../lib/roving";
+import { useRailFoldKeys } from "./rail-fold-keys";
 import { useKeys } from "../lib/use-keys";
 import { useShownConversations } from "../lib/shown-apps";
 import { useSeen } from "../lib/seen";
@@ -114,9 +115,10 @@ export function FoldedRail({
   // a fill; what broke is said in its name.
   const level = highest(needs.rows.map(noticeLevel).filter(counted));
   const broken = brokenOf(needs.rows, noticeLevel, (row) => row.kind);
-  // F11: one stop on the Tab path; ↑↓ move through the icons.
+  // F11: one stop on the Tab path; ↑↓ move through the icons, ← → fold a group (AJ-E3603).
   const root = useRef<HTMLDivElement | null>(null);
   useRoving(root);
+  useRailFoldKeys(root);
   return (
     <div ref={root} className="flex flex-col items-center gap-1 pt-1" data-testid="rail-folded">
       {onShowList && (

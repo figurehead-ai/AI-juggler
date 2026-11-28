@@ -6,9 +6,11 @@
  * above, not as the list's start), whether more is below (its foot fades,
  * so a row cut at the bottom reads as more below), and the slot between the head and the
  * list where the "new above" pill takes its own space (rail-hold: it
- * pushes the list's view down while it shows, never covers a line).
+ * pushes the list's view down while it shows, never covers a line), and
+ * its folds' ← and → (rail-fold-keys, AJ-E3603 R2).
  */
 import { useEffect, useRef, useState, type RefObject, type UIEvent } from "react";
+import { useRailFoldKeys } from "./rail-fold-keys";
 
 interface RailListScroll {
   ref: RefObject<HTMLDivElement | null>;
@@ -27,6 +29,7 @@ export function useRailListScroll(): RailListScroll {
   const [height, setHeight] = useState(640);
   const [cueSlot, setCueSlot] = useState<HTMLDivElement | null>(null);
   const [more, setMore] = useState(false);
+  useRailFoldKeys(ref);
   useEffect(() => {
     const element = ref.current;
     if (!element) return undefined;
