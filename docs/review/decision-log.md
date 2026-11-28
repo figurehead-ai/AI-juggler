@@ -3948,3 +3948,4 @@ With an AI ready, a question with no AI Juggler records in it ("what is 3+5") ge
   - An x.y.0 is cut only when its planned scope is complete.
   - Patch releases (x.y.1, x.y.2…) continue, for bugs, design changes and the like, never for unfinished planned work.
   - A line is promoted to Beta or Stable only with a clean scope report.
+  - **Amends D-99 point 1** (open scope failed only the Stable promotion): `release_scope.py check X.Y.Z --channel beta` now needs the whole minor, like Stable, and Promote's Beta run fails on it. A build's own check (the release pull request, the nightly, preflight) stays report-only, so patches keep shipping.

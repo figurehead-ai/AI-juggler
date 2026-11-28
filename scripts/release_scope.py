@@ -19,13 +19,15 @@ hide in a row nothing checks.
 Work added for a later patch goes under its own sub-section of the
 minor's section (`### 0.4.2 — …`). `check 0.4.1` then needs the section's
 own rows and the sub-sections up to 0.4.1, not 0.4.2's; `check 0.4.2`
-needs all of them up to 0.4.2. A Stable promotion (`--channel stable`)
-needs the whole section, every sub-section included: the minor's first
-Stable is the minor complete (D-85).
+needs all of them up to 0.4.2. A promotion (`--channel beta` or
+`--channel stable`) needs the whole section, every sub-section included:
+a line goes to Beta or Stable only with its planned scope complete (D-155,
+which extends D-85 to Beta).
 
-Only the Stable promotion is gated (D-99, from 0.4.1): everywhere else the
-scope is reported, never enforced, because a release is built and tried on
-nightly and beta while its scope is still open.
+Only promotions are gated (D-155, amending D-99's Stable-only gate): a
+build's own check is reported, never enforced, because patch releases
+(x.y.1, x.y.2…) keep shipping to nightly for bugs and design changes
+while the minor's planned tasks are finished.
 
 Presence (ADR-0032, D-100) is the exception, on every channel from 0.4.2:
 `check x.y.z` fails unless docs/qa/evidence/presence/x.y.z.txt ends in a
@@ -37,9 +39,9 @@ release isn't tried without it.
 Usage:
     release_scope.py report 0.4      # the list, exit 0
     release_scope.py check 0.4.1     # the list, exit 0 (report only, D-99)
-    release_scope.py check 0.4.1 --channel beta     # the same
-    release_scope.py check 0.4.3 --channel stable   # the whole 0.4; exit 1
+    release_scope.py check 0.4.1 --channel beta     # the whole 0.4; exit 1
                                                     # when anything is open
+    release_scope.py check 0.4.3 --channel stable   # the same
     release_scope.py check 0.4.3 --channel stable --json scope.json
                      # also writes every named task's state and the output
                      # (promote.yml's sign-off record reads it, D-109)
@@ -65,7 +67,7 @@ lab before the release. It reports and never changes the exit code.
 
 CI reports it on a release pull request, the nightly before it builds a
 new minor (x.y.0), and promote.yml before beta; preflight prints its first
-line on release/* branches. Only promote.yml's Stable run fails on it.
+line on release/* branches. promote.yml's Beta and Stable runs fail on it.
 (The cause, 2026-11-06: 0.4.0 shipped to beta with all of E20 and part of
 E33 not built, because nothing compared the roadmap with the task
 statuses. D-83 then failed every release pull request on it; D-99 moved
@@ -322,7 +324,7 @@ def selftest() -> int:
     finally:
         EVIDENCE = saved
         REQS.pop("AJ-E9", None)
-    # D-99: open scope fails only the Stable channel.
+    # D-155: open scope fails a promotion, Beta or Stable.
     import contextlib
     import io
 
@@ -391,7 +393,7 @@ def selftest() -> int:
         for argv, want in [
             (["report", "9.9"], 0),
             (["check", "9.9.1"], 0),
-            (["check", "9.9.1", "--channel", "beta"], 0),
+            (["check", "9.9.1", "--channel", "beta"], 1),
             (["check", "9.9.1", "--channel", "stable"], 1),
         ]:
             out = io.StringIO()
@@ -439,6 +441,10 @@ def main() -> int:
     return run(args)
 
 
+# The channels a line is promoted to; each needs the minor complete (D-155).
+PROMOTIONS = ("beta", "stable")
+
+
 def run(args: list[str]) -> int:
     args = list(args)
     json_path = None
@@ -458,16 +464,17 @@ def run(args: list[str]) -> int:
     version = re.sub(r"^(\d+\.\d+\.\d+)-[a-z0-9-]+$", r"\1", version)
     minor = ".".join(version.split(".")[:2])
     parts = version.split(".")
-    # A patch is held to the patches up to it; a minor alone, or a Stable
-    # promotion, to the whole section.
+    # A patch is held to the patches up to it; a minor alone, or a
+    # promotion (Beta or Stable, D-155), to the whole section.
+    promotion = channel in PROMOTIONS
     upto = (
         tuple(int(part) for part in parts)
-        if len(parts) == 3 and all(part.isdigit() for part in parts) and channel != "stable"
+        if len(parts) == 3 and all(part.isdigit() for part in parts) and not promotion
         else None
     )
     known, wanted, open_, deferred, missing, unchecked, weak = scope(minor, upto)
     done = len(wanted) - len(open_) - len([t for t in wanted if t in deferred]) - len(missing) - len(weak)
-    lines = [f"release scope {version}{' (stable: the whole ' + minor + ')' if channel == 'stable' else ''}: {len(wanted)} tasks named, {done} done and proven, "
+    lines = [f"release scope {version}{f' ({channel}: the whole {minor})' if promotion else ''}: {len(wanted)} tasks named, {done} done and proven, "
              f"{len(weak)} marked done but unproven, {len(deferred)} deferred, {len(open_)} open"]
     for t in open_:
         title, status, _ = known[t]
@@ -501,10 +508,10 @@ def run(args: list[str]) -> int:
         lines.append("release_scope: a system dialog isn't proven primed (the standing rule, AJ-E1547).")
         code = 1
     elif mode == "check" and (open_ or missing or unchecked or weak):
-        if channel != "stable":
-            # D-99: only the Stable promotion is gated; elsewhere it reports.
+        if not promotion:
+            # D-155: only a promotion is gated; a build's own check reports.
             lines.append(f"release_scope: {minor} is not complete yet; report only "
-                         "(the Stable promotion fails on it, D-99).")
+                         "(a Beta or Stable promotion fails on it, D-155).")
         else:
             lines.append(f"release_scope: {minor} is not complete. Finish the open tasks, or "
                          "list them under '**Deferred (D-NN):**' with the maintainer's decision.")

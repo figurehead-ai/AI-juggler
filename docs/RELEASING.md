@@ -521,10 +521,13 @@ also needs:
 - the minor's whole roadmap scope (`docs/plan/ROADMAP.md`, every patch
   sub-section included) done and proven, or deferred by a decision:
   `python3 scripts/release_scope.py check X.Y.Z --channel stable` exits 1
-  otherwise (D-85, D-99). Everywhere else the scope is reported, never
-  enforced (D-99, from 0.4.1): the release pull request, the nightly of a
-  new minor, the beta promotion and preflight print what is still open
-  (`release_scope.py report X.Y.Z`) and carry on.
+  otherwise (D-85). The Beta promotion is gated the same way (D-155,
+  amending D-99): `--channel beta` needs the whole minor too, since a line
+  goes to Beta only with its planned scope complete. Everywhere else the
+  scope is reported, never enforced: the release pull request, the
+  nightly of a new minor and preflight print what is still open
+  (`release_scope.py report X.Y.Z`) and carry on, so patch releases keep
+  shipping to nightly for bugs and design changes.
 
 Approving makes it GitHub's **Latest** release (the website's download
 button uses it) and tags it `stable/vX.Y.Z`.
