@@ -257,6 +257,11 @@
 | AJ-E1613 | Antigravity on work plans | E16-more-tools.md | P2 | L | AJ-E1521 |
 | AJ-E1614 | Spot a running tool by more than its file name | E16-more-tools.md | P2 | S | AJ-E1602, AJ-E1604 |
 | AJ-E1615 | The sign-in surface: each App's own accessible name, the right provider, a fresh state on exit | E16-more-tools.md | P1 | S | AJ-E1612 |
+| AJ-E1616 | Muse Code's turns from its session logs, for the feed, the review and the summary | E16-more-tools.md | P1 | M | AJ-E3705 |
+| AJ-E1617 | Kimi Code's turns from its wire log | E16-more-tools.md | P2 | M | AJ-E3705, AJ-E1612 |
+| AJ-E1618 | Grok Build's turns from its session updates | E16-more-tools.md | P2 | M | AJ-E3705, AJ-E1612 |
+| AJ-E1619 | Hermes Agent's turns from its store | E16-more-tools.md | P2 | M | AJ-E3705, AJ-E1612 |
+| AJ-E1620 | A store's conversation page follows along, and OpenCode 2.x's turns | E16-more-tools.md | P2 | S | AJ-E3705 |
 | AJ-E2001 | Sign and publish separately from the build | E20-engineering-and-security.md | P0 | L | — |
 | AJ-E2002 | Agent bridge security design | E20-engineering-and-security.md | P0 | M | — |
 | AJ-E2003 | Lock down the webview: command allowlist, capabilities, navigation | E20-engineering-and-security.md | P1 | M | — |
@@ -536,5 +541,5 @@
 | AJ-E3832 | Bot's world model: the `gyrus` crate, a typed graph in memory over SQLite (ADR-0038, D-150) | E38-chat.md | P0 | XL | ADR-0037, ADR-0038 |
 | AJ-E3833 | 0.5.2's walk polish carried to 0.5.3: Bot's found rows, the form's reply, a small untitled window, the edits turn's review lines | E38-chat.md | P2 | S | AJ-E3820, AJ-E3830 |
 | AJ-E3834 | Bot's panel has two modes, docked and overlay, with a pin to switch; the default follows the room left | E38-chat.md | P1 | M | AJ-E3804, AJ-E2114 |
-Total: 534 tasks. Regenerate/verify: `grep -h '^### AJ-' docs/tasks/E*.md | wc -l` must equal this count.
+Total: 539 tasks. Regenerate/verify: `grep -h '^### AJ-' docs/tasks/E*.md | wc -l` must equal this count.
 Status of every task at generation: TODO. The epic files are canonical; this catalog is an index, never edited to claim progress.

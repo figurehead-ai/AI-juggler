@@ -6,7 +6,7 @@ Part A of the P0 "a sea of 'Claude app worked on <title>'" (found by the
 maintainer on 0.5.2, 2026-11-28). Part A gives the facts; Part B, the
 stand-up templates that word them, is mocked and built after it.
 Status: **IN-PROGRESS**: Parts A and B pass on fixtures and in the
-gallery; R1's live states while closed, and the walk on the lab (scenario
+gallery, Part C (the other tools' turns, C1–C5) on fixtures; R1's live states while closed, and the walk on the lab (scenario
 SU1), are open.
 
 Commits: 9fade7990 (the adapter contract: `Capabilities::APP_TRANSCRIPTS`
@@ -35,6 +35,20 @@ or profile was read.
 | R8 | Part B: the title said once: verb first and the chip on the meta line when the lead holds its every significant word, else "<chip>: <lead>" | PASS | `feed-standup.test.ts` "says the title once…" and "else names the session as a chip…"; `feed-summary.test.tsx` (the meta chip on the template) |
 | R9 | Part B: a session's turns in a period one post with its thread; many sessions of one App the rollup; the fallback honest | PASS | `feed-rollup.ts` (a conversation's coalesce key by period); `feed-standup.test.ts` "folds one session's turns in a period…", "rolls many sessions…", "says the fallback honestly…" |
 | R10 | Part B (D-157): with an engine the AI line takes a single turn's lead's place, tagged AI, Show its words and This is wrong, the facts and status code's; the templates the fallback; no banned phrase in either; the avatar's profile badge; Last messages off, one note | PASS | `feed-summary.test.tsx` "AJ-E3705 Part B (D-157)…" (the post with an AI line; on the template with no engine and with a refused draft); `feed-standup.test.ts` "no story, follow-up, thread or rollup … says a banned phrase or a bare title" (was Part A's `it.fails`); `HomeFeedReadNote.tsx`; gallery `68-home-feed/standup-{template,ai,off}-1280-{dark,light}.png` (ebfea37b0), opened by eye, critique stamped |
+
+## Part C: the other tools' turns (2026-11-28)
+
+The brief: give the other tools' sessions real turn facts, read from each tool's own local history unless that is truly impossible. Research and per-tool evidence: [tool-turn-history.md](../../../research/tool-turn-history.md). The seam is in ADR-0024's amendment.
+
+| C | Claim | Verdict | Proof |
+|---|---|---|---|
+| C1 | One seam, no tool check outside the adapters | PASS | `juggler-adapter` `stored_turns` + `Capabilities::STORED_TURNS` (backs `TURN_ENDS`, `observes::tests::a_store_whose_turns_are_read_backs_turn_ends_for_its_kinds_only`). One reader per store family (`common::store_turns`) and one conversion to the feed's turns (`conversation_feed::stored_feed_turns`). The path readers take a store's link, so the feed, the review, the summary and the diff stat need no per-tool code. Conformance check 16, `reads_stored_turns_honestly`, passes for all ten subjects. |
+| C2 | ZCode's and OpenCode's 1.x sessions are turn posts with their facts, review and summary | PASS | Feed tests: `feed::turns::stored_tests` (a fixture ZCode store indexed by the real adapter). It covers two `finished` posts with their request, first sentence, tests passed (results first), tools, commands, question and diff stat (4+/1−); the turn review `shown`; the summary's reading; and Last messages off as the one fallback. Adapter tests: `juggler-adapters/tests/stored_turns.rs` (ZCode and OpenCode 1.x fixture stores). They cover a failed command (ZCode `providerIsError`, OpenCode `exit`), a hidden reminder that ends no turn, a timeline note that is no answer, edit lines, and files only. |
+| C3 | Read-only, safe beside the tool, incremental, refused whole when its shape changed | PASS | `tests/stored_turns.rs`. A read changes no byte. A WAL writer's uncommitted turn isn't read and blocks nothing. A store locked whole gives up within the busy wait. A grown session's stamp moves and it is read from its newest request on. A message without its role, and a 2.x-only store, read none. |
+| C4 | Speed: within R6's budget, from the end | PASS | A 2,500-message fixture session read in 5.0 ms and stamped in 0.33 ms. On the real ZCode store (structural columns only), the largest session's window queries took 6.3 ms and its stamp's lookups were under 10 ms. |
+| C5 | Kimi Code, Grok Build, Muse Code and Hermes audited; nothing left on the fallback without its evidence | PASS | `docs/research/tool-turn-history.md`. Each of the four keeps its turns locally, and none is "nothing stored". Muse has data on this Mac (113 logs, key names and counts only) and is filed as AJ-E1616. Kimi and Grok are binaries only with no session run, filed as AJ-E1617 and AJ-E1618 for the sign-in sitting. Hermes is not installed, filed as AJ-E1619. AJ-E1620 covers a store's page following along, and OpenCode 2.x. Muse and the three not installed are UNPROVEN live until their readers ship. |
+
+Fixtures only for content: every test builds its own store in a temporary folder. The real ZCode store was read for structure only (table, column and key names, enum values, counts, timings).
 
 ## The UI
 

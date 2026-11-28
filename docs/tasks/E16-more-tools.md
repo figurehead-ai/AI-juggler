@@ -274,3 +274,77 @@
 **Files to touch**: `docs/qa/evidence/AJ-E1612/`, `docs/internal/MAINTAINER-STEPS.md`.
 **Research basis**: the evidence standard, rule 3.
 **Handover note**: D-107: agents set up a separate profile or home per tool (`KIMI_CODE_HOME`, `ZCODE_*`, `KIRO_HOME`, a per-account `HOME`…) under a throwaway lab project in AI Juggler Dev, never the tool's real home; the maintainer signs them in, in one sitting; agents drive every step with guarded keystrokes, 1–2 tools at a time, reap every process. A tool not installed is listed with what installing it needs; installing waits for the maintainer's yes.
+
+### AJ-E1616 Muse Code's turns from its session logs, for the feed, the review and the summary | Status: TODO (filed 2026-11-28 by AJ-E3705 Part C, with its evidence) | Priority P1 | Effort M | Depends: AJ-E3705
+**Goal**: A Muse Code session's posts on Home say what each turn was (the request, the agent's words, its calls, its commands and whether they failed, its edits' lines), as ZCode's and OpenCode's do since 0.5.3, instead of the fallback.
+**User story**: As someone who left Muse Code working, the feed tells me what each of its turns did.
+**Requirements**:
+1. Read `~/.local/share/muse/sessions/YYYY/MM/DD/<uuid>/session.jsonl` and the files beside it, read-only, from the end: requests (`runtime.user_intent.accepted`), replies (`assistant_message_committed`), calls (`assistant_tool_calls_committed`) joined to their results (`tool_result_batch_committed`) by id, edits' lines (`tool_output_ref.output_ref.patch_summary`), and turn ends (`terminal`). Gate on `schema_version` and `payload_schema_version`; refuse any other shape whole.
+2. Settle a command's exit status before claiming "failed": it is inside the result's free text, not a field. 523 of 1,363 results begin with a JSON object; read that object's keys on lab copies only. Until it is settled, no command is called failed.
+3. Give the turns through the seam (a transcript line format the turn builder reads, or `stored_turns`), and declare the turn ends only for what it reads; the conformance kit's check 16 and a fixture of each record kind.
+**UI/UX reasoning**: the same posts as every other tool's; nothing new on screen.
+**Performance budget**: as AJ-E3705 R6 (a read from the end, kept by the file's stamp, 250 ms a page).
+**Quality gates**: verify-static; the fixture tests; the conformance kit.
+**Evidence/validation proof**: `docs/research/tool-turn-history.md` § Muse Code; a lab session's posts.
+**Visual testing**: the feed with a Muse post, both themes.
+**Files to touch**: `crates/juggler-adapters/src/muse*.rs`, the seam if needed.
+**Research basis**: `docs/research/tool-turn-history.md` § Muse Code (113 logs on this Mac, key names and counts only).
+
+### AJ-E1617 Kimi Code's turns from its wire log | Status: TODO (filed 2026-11-28 by AJ-E3705 Part C; needs the sign-in sitting, AJ-E1612) | Priority P2 | Effort M | Depends: AJ-E3705, AJ-E1612
+**Goal**: A Kimi Code session's posts say what each turn was, read from `agents/<agent>/wire.jsonl`.
+**User story**: As someone using Kimi Code beside other tools, the feed tells me what its turns did.
+**Requirements**:
+1. Name the wire records for tool calls, their results, shell exits and file edits from Kimi Code's source (`packages/agent-core-v2/docs/wire-manifest.d.ts`, protocol 1.5).
+2. Confirm them on one tool-using lab session.
+3. Extend `kimi_sessions/wire.rs` to give turns through the seam, declare only what it reads, and add the fixture tests and check 16.
+**UI/UX reasoning**: as AJ-E1616.
+**Performance budget**: as AJ-E3705 R6.
+**Quality gates**: verify-static; the fixture tests; the conformance kit.
+**Evidence/validation proof**: the lab capture's record shapes (key names only), in `docs/research/tool-turn-history.md`.
+**Visual testing**: n/a beyond AJ-E1616's.
+**Files to touch**: `crates/juggler-adapters/src/kimi_sessions/`.
+**Research basis**: `docs/research/tool-turn-history.md` § Kimi Code; `docs/research/capabilities/kimi-grok.md` § 4. Not installed with data on this Mac (binary only).
+
+### AJ-E1618 Grok Build's turns from its session updates | Status: TODO (filed 2026-11-28 by AJ-E3705 Part C; needs the sign-in sitting, AJ-E1612) | Priority P2 | Effort M | Depends: AJ-E3705, AJ-E1612
+**Goal**: A Grok Build session's posts say what each turn was, read from `~/.grok/sessions/<cwd>/<id>/updates.jsonl` (the vendor's guide: "the authoritative conversation log").
+**User story**: As someone using Grok Build, the feed tells me what its turns did.
+**Requirements**:
+1. Read the ACP updates that make up a turn (`user_message_chunk`, `agent_message_chunk`, `tool_call`, `tool_call_update` with their status and content, `turn_completed`).
+2. Confirm their fields on one tool-using lab session (status values, how a diff and a command's exit show).
+3. Give the turns through the seam, declare only what it reads, and add the fixture tests and check 16.
+**UI/UX reasoning**: as AJ-E1616.
+**Performance budget**: as AJ-E3705 R6.
+**Quality gates**: verify-static; the fixture tests; the conformance kit.
+**Evidence/validation proof**: the lab capture's field names, in `docs/research/tool-turn-history.md`.
+**Visual testing**: n/a beyond AJ-E1616's.
+**Files to touch**: `crates/juggler-adapters/src/grok_sessions.rs`.
+**Research basis**: `docs/research/tool-turn-history.md` § Grok Build; `~/.grok/docs/user-guide/17-sessions.md`. No session on this Mac (binary only).
+
+### AJ-E1619 Hermes Agent's turns from its store | Status: TODO (filed 2026-11-28 by AJ-E3705 Part C; not installed on this Mac: the sign-in sitting, AJ-E1612) | Priority P2 | Effort M | Depends: AJ-E3705, AJ-E1612
+**Goal**: A Hermes Agent session's posts say what each turn was, read from `$HERMES_HOME/state.db`'s `messages`.
+**User story**: As someone using Hermes, the feed tells me what its turns did.
+**Requirements**:
+1. Install Hermes in a lab profile and run one tool-using session.
+2. Read the `messages` structure (columns, the `tool_calls` JSON's keys, where a result and an exit show) and pin the schema version (33 in the adapter, 31 in one note).
+3. Give the turns through `stored_turns` (a new store family), declare only what it reads, and add the fixture tests and check 16.
+**UI/UX reasoning**: as AJ-E1616.
+**Performance budget**: as AJ-E3705 R6.
+**Quality gates**: verify-static; the fixture tests; the conformance kit.
+**Evidence/validation proof**: the lab store's structure, in `docs/research/tool-turn-history.md`.
+**Visual testing**: n/a beyond AJ-E1616's.
+**Files to touch**: `crates/juggler-adapters/src/hermes_sessions.rs`, `common/store_turns.rs`.
+**Research basis**: `docs/research/tool-turn-history.md` § Hermes Agent; `docs/research/hermes.md` § 4 and § 10.3.
+
+### AJ-E1620 A store's conversation page follows along, and OpenCode 2.x's turns | Status: TODO (filed 2026-11-28 by AJ-E3705 Part C) | Priority P2 | Effort S | Depends: AJ-E3705
+**Goal**: A ZCode or OpenCode conversation's own page follows the session as it works, as a transcript's does, and an OpenCode 2.x store's turns are read too.
+**User story**: As someone opening an OpenCode session in AI Juggler, I see its turns grow; on OpenCode 2.x as on 1.x.
+**Requirements**:
+1. The followed feed (ADR-0024's `Feed`, `scan_back` on a file) opens a store's link through `stored_turns` and follows it by its stamp. Today a store's page is the one-shot read (`last_messages`).
+2. Read 2.x's `session_message` turns from OpenCode's source and a lab store, and add them to the OpenCode family's reader. Today a 2.x-only store is refused and its posts are the fallback.
+**UI/UX reasoning**: the page as for every other tool.
+**Performance budget**: as ADR-0024's.
+**Quality gates**: verify-static; the fixture tests; the conformance kit.
+**Evidence/validation proof**: the lab store's structure for 2.x.
+**Visual testing**: the conversation page of a ZCode session, both themes.
+**Files to touch**: `crates/juggler-app/src/features/conversations/feed/`, `crates/juggler-adapters/src/common/store_turns.rs`.
+**Research basis**: `docs/research/tool-turn-history.md`; ADR-0024's amendment.
