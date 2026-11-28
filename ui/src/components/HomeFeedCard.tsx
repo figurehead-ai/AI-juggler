@@ -18,7 +18,7 @@
  * its things in place. The unread dot (6 px, ink-2, never the accent)
  * clears once it's read.
  */
-import { useState, type JSX } from "react";
+import { memo, useState, type JSX } from "react";
 import { HomeFeedDigest } from "./HomeFeedDigest";
 import { POST, PostAttachment, PostAvatar, PostThread, Story } from "./HomeFeedParts";
 import { GestureBar, WhyPanel } from "./HomeFeedGestures";
@@ -161,7 +161,8 @@ function attachmentOfCard(card: FeedCard, post: FeedItemInfo, follow: readonly F
   return card.rolled ? changesOf(card.things.flatMap((thing) => thing.items)) : attachmentOf(post, follow);
 }
 
-export function HomeFeedCard({ card, pos, now, unread, fresh, actions, onLeaned, onSettled }: {
+/** What a post is drawn from. */
+interface HomeFeedCardProps {
   card: FeedCard;
   pos: number;
   now: number;
@@ -173,7 +174,21 @@ export function HomeFeedCard({ card, pos, now, unread, fresh, actions, onLeaned,
   /** Its why was closed: the lean now acts on it too (0.5.2 G24: a
    * "less" post folds, a "more" one rises). */
   onSettled?: (key: string) => void;
-}): JSX.Element {
+}
+
+/** AJ-E805 R3 (idle CPU): a post draws again only when what it shows can
+ * have changed: its card (kept as it was while equal, `keepCards`), its
+ * place, the clock its times are said by, its unread and fresh marks. Its
+ * handlers are the feed's, which always call Home's latest. An agent
+ * digest draws with every feed draw: its lines name each session as the
+ * rail does now (`actions.sessionOf`). */
+export function samePost(a: HomeFeedCardProps, b: HomeFeedCardProps): boolean {
+  if (a.card.head.kind === "agent_digest" || b.card.head.kind === "agent_digest") return false;
+  return a.card === b.card && a.pos === b.pos && a.now === b.now && a.unread === b.unread && a.fresh === b.fresh
+    && a.actions === b.actions && a.onLeaned === b.onLeaned && a.onSettled === b.onSettled;
+}
+
+export const HomeFeedCard = memo(function HomeFeedCard({ card, pos, now, unread, fresh, actions, onLeaned, onSettled }: HomeFeedCardProps): JSX.Element {
   const [why, setWhy] = useState(false);
   const [allThread, setAllThread] = useState(false);
   const item = card.head;
@@ -252,4 +267,4 @@ export function HomeFeedCard({ card, pos, now, unread, fresh, actions, onLeaned,
       {why && <WhyPanel item={post} />}
     </article>
   );
-}
+}, samePost);
