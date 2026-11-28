@@ -94,6 +94,19 @@ run, and no real Kimi Code home was read.
 - Kimi Code Desktop (track-only, AJ-E1610); the legacy CLI's `kimi
   migrate`.
 
+## Verdicts per requirement (2026-11-28, claude-opus, release/0.5.3)
+
+| R | Verdict |
+|---|---|
+| R1 discover `kimi`, `KIMI_CODE_HOME`, never `IDENTITY_*` | PASS (test: `kimi_code_adapter::versions_parse_and_the_old_python_cli_is_told_apart`, `each_account_has_its_own_home_and_the_default_runs_as_a_plain_kimi`); the device quota per home: sign-in sitting |
+| R2 sessions from the layout and `session_index.jsonl` | PASS (test: `kimi_code_adapter::sessions_are_listed_resumed_and_told_from_helpers`); real `state.json` field names: sign-in sitting |
+| R3 usage: keyless limit hits, `kimi web` windows, experimental, Privacy page | PASS on fixtures (test: `kimi_usage` 6, `kimi_provider::measure_now_reads_the_windows_from_kimi_web_labelled_experimental`, `privacy-page.test.tsx`) |
+| R3 the monthly window on screen | PASS (test: `kimi_provider::measure_now_reads_the_windows_from_kimi_web_labelled_experimental`, vitest `kimi-month.test.tsx`) |
+| R3 the month's code share on screen | walk batch (D-137): its parts aren't kept yet |
+| R3 an open session marked at its limit; a real `kimi web`, quota message and Moonshot's answer | sign-in sitting |
+| R3 the website's privacy line | not in this repository (the website's own repo) |
+| R4 interactive only on a subscription, no auto-restart | PASS (test: `kimi_code_adapter::launches_per_mode_and_headless_only_on_an_api_key`, `kimi_provider::a_membership_account_that_crashes_is_never_started_again_by_itself`) |
+
 ## Redaction checklist
 
 - [x] No credentials, tokens or keys (every sign-in in the fixtures is a made-up string)

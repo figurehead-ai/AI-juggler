@@ -42,6 +42,16 @@ Research `docs/research/grok.md` (xAI's docs and the Apache-2.0
 - No update check: Grok Build updates itself (`grok update`), and no
   public package list is asked.
 
+## Verdicts per requirement (2026-11-28, claude-opus, release/0.5.3)
+
+| R | Verdict |
+|---|---|
+| R1 the official `grok` by path and version; `GROK_HOME` | PASS (test: `grok_build_adapter::the_official_grok_is_found_by_path_and_kind_never_the_unofficial_script`, `each_account_has_its_own_home_and_never_runs_the_users_claude_setup`) |
+| R2 `GROK_CLAUDE_*_ENABLED=0` and the Cursor ones | PASS (test: `grok_build_adapter::each_account_has_its_own_home_and_never_runs_the_users_claude_setup`, kit `pins_env_after_overrides`); a Claude hook never firing inside a real Grok: sign-in sitting |
+| R3 sessions from `summary.json`; `--resume` and `-c` | PASS on fixtures (test: `grok_build_adapter::sessions_are_listed_resumed_and_told_from_helpers`, `a_continued_session_is_a_session_and_ai_juggler_resumes_only_by_id`); real `summary.json` and `signals.json` fields: sign-in sitting |
+| R4 the weekly pool unknown, said so | PASS (test: `grok_provider::grok_build_is_listed_isolated_and_says_its_limits_arent_read`) |
+| R4 tokens from `signals.json`; a 402 as the pool exhausted | sign-in sitting (its fields and the 402's output must be read from a real Grok first; then built) |
+
 ## Redaction checklist
 
 - [x] No credentials, tokens or keys (every sign-in in the fixtures is a made-up string)

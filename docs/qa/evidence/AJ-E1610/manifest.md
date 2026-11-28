@@ -67,3 +67,13 @@ touched.
 2. Install (with the maintainer's yes) Cursor, Kiro IDE, Antigravity app and IDE, OpenCode, Kimi Code and Hermes in the lab; read each `Info.plist`; confirm the table's ids and Kimi Code's bundle name; see each offered, add it, Open, quit it with Keep alive on, Go to it.
 3. Cursor, Kiro and Antigravity: a second window by `--user-data-dir` with its own sign-in; only then add the switch to the table.
 4. OpenCode: whether its window shows a session another server wrote (decides its reply route). Hermes: a gateway reply shows in its window.
+
+## Verdicts per requirement (2026-11-28, claude-opus, release/0.5.3)
+
+| R | Verdict |
+|---|---|
+| R1 detect by bundle id, offered not added | PASS on fixtures (test: `desktop_apps_tests::each_desktop_app_seen_running_is_offered_never_added_and_once_added_opens_and_keeps_alive`); real bundle ids: sign-in sitting (the apps installed, D-107) |
+| R2 Open, Keep alive, focus; a profile per account only where proved | PASS on fixtures (test: `only_the_claude_app_opens_per_account_and_the_rest_say_why`); live: sign-in sitting |
+| R3 the undocumented-route research pass | PASS (research `docs/research/desktop-apps.md`, 2026-11-15); each route live: sign-in sitting |
+| R4 track-only parts say why in one line | PASS (test: `every_track_only_reason_is_one_plain_line`, vitest `app-reach.test.tsx`) |
+| Visual: What works from here | PASS (test: `app-reach-gallery.spec.ts`, captures looked at) |

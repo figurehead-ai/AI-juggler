@@ -100,3 +100,12 @@ version (1.4.13, not 1.4.6 or 1.4.11), the Keychain item's fixed service and
 account and what it means for several accounts, `museHome` following
 `XDG_DATA_HOME`, the index's schema, `session/start` subscribing the
 connection by itself, and UUIDv7 command ids.
+
+## Verdicts per requirement (2026-11-28, claude-opus, release/0.5.3)
+
+| R | Verdict |
+|---|---|
+| R1 Meta's `muse` (D-74) | PASS (test: `muse_adapter` 9 of 9, re-run 2026-11-28) |
+| R2 API-key accounts first; a usage read on the App's own sign-in backend | PASS (test: `muse::tests::plan_usage_runs_on_the_folders_own_sign_in_backend_and_nothing_more`, `muse_adapter::the_file_backend_runs_only_on_the_version_its_proof_read`) |
+| R2 subscription accounts once two sign-ins are kept apart | sign-in sitting (two lab folders, D-107) |
+| R3 sessions and usage through `muse serve` | PASS on the echo provider (test: `muse_serve`, 10, 1 ignored); real usage numbers and a real turn: sign-in sitting |

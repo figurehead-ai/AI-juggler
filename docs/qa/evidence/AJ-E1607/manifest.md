@@ -80,3 +80,14 @@ Agent).
   list).
 - Hermes Desktop (`com.nousresearch.hermes`): AJ-E1610's.
 - Inventory (skills, MCP servers): not read yet.
+
+## Verdicts per requirement (2026-11-28, claude-opus, release/0.5.3)
+
+| R | Verdict |
+|---|---|
+| R1 Nous Research's Hermes Agent (D-74) | PASS (test: `hermes_adapter::hermes_is_found_by_its_wrapper_and_its_banner`; 13 of 13 re-run 2026-11-28) |
+| R2 isolation (`HERMES_HOME`, lock folder, shared auth) and profiles | PASS on fixtures (test: `hermes_adapter::each_account_is_a_hermes_home_of_its_own_and_the_users_own_runs_as_hermes_does`); two real homes apart: sign-in sitting (Hermes installed by the maintainer, D-123, and a Nous sign-in) |
+| R2 usage from `hermes usage --json` | PASS on fixtures (test: `hermes_adapter::usage_is_hermes_own_report_only_while_signed_in`); real output: sign-in sitting |
+| R2 its gateway, owned by the adapter | PASS on the stand-in (test: `hermes_adapter::the_gateway_ai_juggler_starts_is_its_own_and_ends_with_everything_it_forked`) |
+| R2 the app starting and stopping an owned gateway with a session's life | not built (2026-11-28): wiring it needs a seam the adapter contract doesn't have (a per-account helper started before a tool's session and ended after its last one), so an addition to `crates/juggler-adapter` (outside this builder's scope) plus the app's session start and exit paths; reported to the coordinator. Until then a Hermes session's own client starts Hermes' idle-exit gateway in the account's home and lock folder, which ends itself |
+| R3 the guardrail away from managed Codex and Claude homes | PASS on the stand-in (test: `hermes_adapter::hermes_never_reads_or_edits_a_codex_or_claude_home`); the guard live and first run's import: sign-in sitting |
