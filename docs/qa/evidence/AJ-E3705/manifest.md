@@ -6,8 +6,11 @@ Part A of the P0 "a sea of 'Claude app worked on <title>'" (found by the
 maintainer on 0.5.2, 2026-11-28). Part A gives the facts; Part B, the
 stand-up templates that word them, is mocked and built after it.
 Status: **IN-PROGRESS**: Parts A and B pass on fixtures and in the
-gallery, Part C (the other tools' turns, C1–C5) on fixtures; R1's live states while closed, and the walk on the lab (scenario
-SU1), are open.
+gallery, Part C (the other tools' turns, C1–C5) on fixtures; the walk on the
+lab (scenario SU1) PASS 2026-11-29 on f8a8c6338 (steps 1–7, Opus-checked;
+sheet `docs/qa/0.5-walks/0.5.3-SU1.md`, captures `su1-0.5.3/`; its findings
+H14, H15, H20, H21 fixed, H22 to 0.5.4); R1's live states while closed are
+open.
 
 Commits: 9fade7990 (the adapter contract: `Capabilities::APP_TRANSCRIPTS`
 backs a desktop app's `Observes::TURN_ENDS`; Claude Code and Codex declare
@@ -74,4 +77,4 @@ card per conversation, review and summary on them; (4) Last messages off,
 a transcript gone, a tool that doesn't declare: the one fallback post, no
 facts; (5) no OS prompt; (6) no claim where not read, no turn at work told
 as finished, AI Juggler's own sessions not told twice, the 1 GB read under
-150 ms. The walk on the lab Mac with Part B's words is open.
+150 ms. The walk on the lab Mac with Part B's words: PASS (SU1, 2026-11-29).

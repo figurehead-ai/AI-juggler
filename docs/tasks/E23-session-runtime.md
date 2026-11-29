@@ -567,7 +567,7 @@
 **Quality gates**: `cargo test -p juggler-handover --lib moving`; `cargo test -p juggler-adapters --test claude_move_matrix e2329`; `cargo test -p juggler-adapters --lib claude_move`; `cargo test -p juggler-app --lib handover::moving`; `vitest run switch-move.test.tsx moving-section.test.tsx`; `claude_compat_check.py --selftest`; R8's walk and R10's look in the app.
 **Evidence/validation proof**: `docs/qa/evidence/AJ-E2329/manifest.md`.
 
-### AJ-E2330 A worktree whose lease the Claude app released no longer stops a move | Status: IN-PROGRESS (Opus, 2026-11-28; built and tested, the lab move pending in the walk batch) | Priority P1 | Effort S | Depends: AJ-E2328
+### AJ-E2330 A worktree whose lease the Claude app released no longer stops a move | Status: DONE (2026-11-29: R1–R5 by tests and the real compat check, R6 the PL1 lab move with two released worktrees in the source, Opus-checked; `docs/qa/evidence/AJ-E2330/manifest.md`) | Priority P1 | Effort S | Depends: AJ-E2328
 **Found** by the daily compat watch (`scripts/claude_compat_check.py`, AJ-E2329's run on this Mac, 2026-11-28; the standing Claude version watch): on the Claude app 5.11492.5, one profile's `git-worktrees.json` holds two worktrees whose lease the app released: `leasedBy: null` and `leaseCleared: true`, one pooled (`pooledAt`, `parkedStateKey`), one left unclean (`uncleanSince`). The move's shape check required `leasedBy` to be a string, so one such entry made the whole file "a format AI Juggler doesn't know yet", and every move whose conversation is in a worktree, or whose ids the file names, was refused (Copy still worked). Read by key names and types only, never a value.
 **UI**: no
 **Requirements**:
