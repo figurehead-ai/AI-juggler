@@ -290,7 +290,7 @@ fn input(value: Option<String>) -> Option<String> {
         .map(|text| text.chars().take(STORED_INPUT_CHARS).collect())
 }
 
-#[allow(clippy::too_many_lines)] // one query's columns, read in order
+#[allow(clippy::too_many_lines, reason = "one query's columns, read in order")]
 fn parts(
     family: &Family,
     conn: &Connection,

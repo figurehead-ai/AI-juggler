@@ -1479,7 +1479,7 @@ mod reading_tests {
 
 #[cfg(test)]
 mod chunk_tests {
-    #![allow(clippy::unwrap_used)]
+    #![allow(clippy::unwrap_used, reason = "a test: a failed step fails the test")]
     use super::session_chunks;
     use juggler_core::quota::{UsageEvent, UsageSource};
 
@@ -1630,7 +1630,7 @@ mod kept_tests {
     //! 0.5.3 (AJ-E805 R3): the running pipeline keeps its state between
     //! passes and stores it at most every `SAVE_EVERY`; a pass on its own
     //! reads and stores storage as before.
-    #![allow(clippy::unwrap_used)]
+    #![allow(clippy::unwrap_used, reason = "a test: a failed step fails the test")]
     use super::*;
 
     fn stored(state: &Arc<AppState>) -> String {

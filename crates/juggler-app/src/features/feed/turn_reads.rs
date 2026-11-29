@@ -138,7 +138,7 @@ impl<K: Eq + Hash + Clone, V: Clone> TurnReads<K, V> {
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::unwrap_used)]
+    #![allow(clippy::unwrap_used, reason = "a test: a failed step fails the test")]
     use super::*;
     use std::io::Write as _;
 
