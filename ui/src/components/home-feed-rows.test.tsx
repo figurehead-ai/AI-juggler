@@ -41,6 +41,9 @@ function finished(id: string, at: number, over: Partial<FeedItemInfo> = {}): Fee
   return { ...feedItem({ id, at_ms: at, kind: "finished", category: "finished", level: 1, coalesce: `s:${id}`, rollup: null, scope: `f:${id}`, subject: id, target: { session_id: id } }), ...over };
 }
 
+/** When SeeAll told each node it is on screen. */
+const delivered = new Map<Element, number>();
+
 /** IntersectionObserver that sees every node at once. */
 class SeeAll implements IntersectionObserver {
   readonly root = null;
@@ -51,7 +54,12 @@ class SeeAll implements IntersectionObserver {
   observe(node: Element): void {
     const box = node.getBoundingClientRect();
     const entry: IntersectionObserverEntry = { boundingClientRect: box, intersectionRatio: 1, intersectionRect: box, isIntersecting: true, rootBounds: null, target: node, time: 0 };
-    queueMicrotask(() => this.callback([entry], this));
+    queueMicrotask(() => {
+      this.callback([entry], this);
+      // When each node was seen, on the test's clock (H13: the digest's
+      // timer starts here, not when the test finds the node).
+      delivered.set(node, Date.now());
+    });
   }
   disconnect(): void {}
   unobserve(): void {}
@@ -72,7 +80,10 @@ function feed({ now = NOW, scroller = () => null as HTMLElement | null } = {}) {
 /** Away from 6 h ago until Home opened just now. */
 const away = () => Reflect.set(window, "__AIJ_SUMMARY__", { since_ms: NOW - 6 * HOUR, generated_ms: NOW, default_window: false, rows: [], counts: {}, leftovers: 0 });
 
-beforeEach(() => vi.stubGlobal("IntersectionObserver", SeeAll));
+beforeEach(() => {
+  delivered.clear();
+  vi.stubGlobal("IntersectionObserver", SeeAll);
+});
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
@@ -115,19 +126,24 @@ describe("R5, R9 — the away boundary moves after 10 s in front with the digest
     // from the start (it still runs, so the reads land).
     vi.useFakeTimers({ shouldAdvanceTime: true });
     feed();
-    await screen.findByTestId("feed-digest");
-    return seen;
+    const box = await screen.findByTestId("feed-digest");
+    // 0.5.3 H13: under a busy full run React's effect (and so the observer
+    // and the 10 s timer) could run only after the first advance, 8 s late.
+    // Wait until the digest was seen, then count from that moment.
+    await waitFor(() => expect(delivered.has(box)).toBe(true));
+    const from = delivered.get(box) ?? Date.now();
+    const to = (after: number) =>
+      act(async () => {
+        vi.advanceTimersByTime(Math.max(0, from + after - Date.now()));
+      });
+    return { seen, to };
   }
 
   it("never before 10 s, then once, and Mark all seen says Seen", async () => {
-    const seen = await digest();
-    await act(async () => {
-      vi.advanceTimersByTime(8_000);
-    });
+    const { seen, to } = await digest();
+    await to(8_000);
     expect(seen).not.toHaveBeenCalled();
-    await act(async () => {
-      vi.advanceTimersByTime(3_000);
-    });
+    await to(11_000);
     expect(seen).toHaveBeenCalledOnce();
     expect(screen.getByTestId("feed-digest-seen").textContent).toBe("Seen");
     await act(async () => {
@@ -138,10 +154,8 @@ describe("R5, R9 — the away boundary moves after 10 s in front with the digest
 
   it("not while the window is hidden", async () => {
     vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
-    const seen = await digest();
-    await act(async () => {
-      vi.advanceTimersByTime(30_000);
-    });
+    const { seen, to } = await digest();
+    await to(30_000);
     expect(seen).not.toHaveBeenCalled();
     expect(screen.getByTestId("feed-digest-seen").textContent).toBe("Mark all seen");
   });
