@@ -321,7 +321,7 @@ fn quiet_hours_hold_an_alert_unless_its_watch_breaks_through() {
 #[cfg(unix)]
 fn write_stand_in(path: &std::path::Path, body: &str) {
     use std::io::Write as _;
-    let mut writer = std::process::Command::new("/bin/sh")
+    let mut writer = juggler_platform::process::helper("/bin/sh")
         .args(["-c", "cat > \"$1\" && chmod 755 \"$1\"", "sh"])
         .arg(path)
         .stdin(std::process::Stdio::piped())
