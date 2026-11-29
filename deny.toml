@@ -115,6 +115,14 @@ unknown-git = "deny"
 version = 2
 yanked = "deny"
 ignore = [
+    # RUSTSEC-2026-0620 (D-158, the maintainer's yes 2026-11-29): only the
+    # remaining curve25519-dalek 4.1.3, through spake2 (juggler-link's
+    # pairing); 5.0.0 was updated to 5.1.0, the fix. The bug is in the
+    # AVX-512 backend only, which 4.1.3 selects only on a nightly compiler;
+    # AI Juggler builds on stable, for aarch64 and generic x86_64, so it
+    # never compiles that backend. Drop this exception once spake2 moves to
+    # curve25519-dalek 5.x (then 5.1.0 or later everywhere).
+    "RUSTSEC-2026-0620",
     # RUSTSEC-2024-0370 — proc-macro-error 1.0.4 is unmaintained (build-time
     # proc-macro crate, not a vulnerability). Transitive via gtk3-macros /
     # webkit2gtk in Tauri's Linux webview stack; no fixed release exists

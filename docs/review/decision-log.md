@@ -3979,3 +3979,12 @@ With an AI ready, a question with no AI Juggler records in it ("what is 3+5") ge
 - **Every release from now on:** a short accuracy round per AI job, recording its numbers and one concrete improvement. "This is wrong" reports, kept on this Mac only (nothing leaves it), feed the next round's test cases.
 - **Amended the same day** (the coordinating session, on the maintainer's rule): **Bot's written answers are on by default too.** Bot is AI only (D-144), and the intended AI experience ships on and improves each release; a Bot that answers only after an opt-in contradicts both. Its AI tag, "How this was made", the support check and the refusal to records stay. The "Beta" chips on Welcome and Meet Bot go; Beta is said once, in Settings › AI › Models, where it still applies.
 - **Supersedes** D-149's and D-154's opt-in lines (the four jobs "still off", the feed line "an opt-in Beta"), and D-153's opt-in for the confirm card. D-149 amendment 2's support gate stands. The model lists (builtin, nightly), the ledger notes, Settings › AI › Models and the settings copy follow.
+
+### D-158 — RUSTSEC-2026-0620 (curve25519-dalek's AVX-512 backend): 5.0.0 updated to 5.1.0; the 4.1.3 copy under spake2 recorded as not affecting AI Juggler (2026-11-29)
+
+- **Ruling** (the maintainer, 2026-11-29, relayed by the coordinating session): "a and b", for (a) fetching the fix and (b) recording the advisory for what the fix can't reach.
+- **The advisory:** curve25519-dalek's AVX-512 backend could compute a scalar multiplication on an attacker-chosen point wrongly. No other backend is affected. It reached AI Juggler twice: 5.0.0 (ed25519-dalek, x25519: juggler-link and juggler-remote-config's signature check) and 4.1.3 (spake2: juggler-link's pairing).
+- **(a)** `curve25519-dalek` 5.0.0 → 5.1.0, the fix: the one approved download. Cargo.lock changes only that package (its version, checksum and the three crates that name it); the two other lines the resolver re-picked (syn and getrandom within their ranges) were put back, and the lock is accepted as is under `--locked`. juggler-link and juggler-remote-config build and pass their tests.
+- **(b)** `deny.toml` ignores RUSTSEC-2026-0620 for the remaining 4.1.3, with this reason: 4.1.3 selects the AVX-512 backend only on a nightly compiler, and AI Juggler builds on stable, for aarch64 and generic x86_64.
+- **Undo:** drop the exception once spake2 moves to curve25519-dalek 5.x; `cargo deny check` then proves 5.1.0 or later everywhere.
+
