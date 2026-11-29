@@ -26,33 +26,34 @@ pub const ID: &str = "bot-conversation";
 /// The most turns read to measure it (its 20 MB bound holds fewer).
 const MEASURE_MAX: u32 = 20_000;
 
+/// What it is, as Settings lists it.
+const ABOUT: About = About {
+    id: ID,
+    name: "Bot's conversation",
+    speeds_up: "Bot's one conversation, on this computer only: your questions and its answers, with the records they cite, so follow-ups and search in it work.",
+    slower: "Every question and answer you asked Bot is deleted from this computer, as Clear the conversation does; your notes and watches stay. You can't undo this.",
+    trim: Trim::Partly,
+    own_switch: Some(OwnSwitch {
+        name: "Bot",
+        pane: "AI",
+        section: "ai",
+    }),
+    max_entries: None,
+    shaped_by: &[],
+};
+
 /// The entry to register.
 #[must_use]
 pub fn local_cache(state: &Arc<AppState>) -> Arc<dyn LocalCache> {
     Arc::new(BotConversation {
         state: Arc::downgrade(state),
         location: state.data_dir.join(ID),
-        about: About {
-            id: ID,
-            name: "Bot's conversation",
-            speeds_up: "Bot's one conversation, on this computer only: your questions and its answers, with the records they cite, so follow-ups and search in it work.",
-            slower: "Every question and answer you asked Bot is deleted from this computer, as Clear the conversation does; your notes and watches stay. You can't undo this.",
-            trim: Trim::Partly,
-            own_switch: Some(OwnSwitch {
-                name: "Bot",
-                pane: "AI",
-                section: "ai",
-            }),
-            max_entries: None,
-            shaped_by: &[],
-        },
     })
 }
 
 struct BotConversation {
     state: Weak<AppState>,
     location: PathBuf,
-    about: About,
 }
 
 /// The words the conversation keeps, as its bound counts them, and its
@@ -90,7 +91,7 @@ fn measured(state: &AppState) -> Option<(u64, i64)> {
 
 impl LocalCache for BotConversation {
     fn about(&self) -> &About {
-        &self.about
+        &ABOUT
     }
 
     fn location(&self) -> PathBuf {
@@ -99,16 +100,14 @@ impl LocalCache for BotConversation {
 
     fn items(&self, _limit: usize) -> Vec<Item> {
         // One entry: the conversation, inside AI Juggler's own store.
-        self.state
-            .upgrade()
-            .and_then(|state| measured(&state))
-            .map(|(bytes, at_ms)| Item {
-                path: self.location.clone(),
-                bytes,
-                used: UNIX_EPOCH + Duration::from_millis(u64::try_from(at_ms).unwrap_or_default()),
-            })
-            .into_iter()
-            .collect()
+        let held = self.state.upgrade().and_then(|state| measured(&state));
+        let used = |at_ms: i64| {
+            UNIX_EPOCH + Duration::from_millis(u64::try_from(at_ms).unwrap_or_default())
+        };
+        Item::whole(
+            self.location.clone(),
+            held.map(|(bytes, at_ms)| (bytes, used(at_ms))),
+        )
     }
 
     fn is_on(&self) -> bool {

@@ -50,16 +50,11 @@ impl LocalCache for RelationCache {
 
     fn items(&self, _limit: usize) -> Vec<Item> {
         // One entry: the counts, kept in memory.
-        self.state
+        let kept = self
+            .state
             .upgrade()
-            .and_then(|state| state.relations.kept())
-            .map(|(bytes, used)| Item {
-                path: self.location.join(ID),
-                bytes,
-                used,
-            })
-            .into_iter()
-            .collect()
+            .and_then(|state| state.relations.kept());
+        Item::whole(self.location.join(ID), kept)
     }
 
     fn remove(&self, _item: &Item) -> u64 {

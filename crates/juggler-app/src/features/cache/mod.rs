@@ -125,6 +125,17 @@ pub struct Item {
     pub used: SystemTime,
 }
 
+impl Item {
+    /// A whole-only cache's one entry at `path`, with its size and last
+    /// use when it holds anything; none when it holds nothing.
+    #[must_use]
+    pub fn whole(path: PathBuf, held: Option<(u64, SystemTime)>) -> Vec<Self> {
+        held.map(|(bytes, used)| Self { path, bytes, used })
+            .into_iter()
+            .collect()
+    }
+}
+
 /// A local cache the manager sizes, trims and clears.
 pub trait LocalCache: Send + Sync {
     /// What it is.
