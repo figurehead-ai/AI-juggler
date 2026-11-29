@@ -22,7 +22,7 @@ const stores = new Set<Map<string, unknown>>();
 whenForgotten(() => stores.forEach((store) => store.clear()));
 
 /** The ask's turn, as a key; `null` when it names no finished turn. */
-export function turnKey(ask: ReviewAsk): string | null {
+function turnKey(ask: ReviewAsk): string | null {
   if (ask.until_ms === null || ask.until_ms === undefined) return null;
   return [ask.session_id, ask.account_id, ask.conversation_id, ask.until_ms, ask.ended].join("\u0000");
 }

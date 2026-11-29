@@ -11,7 +11,7 @@ import { fleetPeers } from "./ipc/fleet";
 import { sharedRead, useSharedRead } from "./shared-read";
 
 /** How often the paired Macs are counted while shown. */
-export const PAIRED_EVERY_MS = 30_000;
+const PAIRED_EVERY_MS = 30_000;
 
 const PEERS = sharedRead(() => fleetPeers(), "the paired Macs");
 

@@ -69,7 +69,7 @@ export function offJobs(model: CatalogModel, jobs?: readonly AiJobInfo[] | null)
 
 /** D-157: the jobs it runs once it is here (its passed ones, not Watches,
  * which rides Bot's AI): what a Download starts, so its line names them. */
-export function defaultJobs(model: CatalogModel, jobs?: readonly AiJobInfo[] | null): AiJob[] {
+function defaultJobs(model: CatalogModel, jobs?: readonly AiJobInfo[] | null): AiJob[] {
   return MODEL_JOBS.filter((job) => job !== "watches" && passed(model, job) && present(jobs, job));
 }
 

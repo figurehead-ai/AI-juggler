@@ -33,7 +33,7 @@ const words = (text: string): StoryPart => ({ text });
 const subject = (text: string): StoryPart => ({ text, chip: "subject" });
 
 /** The lead's longest (the mock's rule). */
-export const LEAD_MAX = 90;
+const LEAD_MAX = 90;
 
 /** Past-tense verbs that don't end in "-ed" (a reply's usual ones). */
 const IRREGULAR = new Set([
@@ -86,7 +86,7 @@ export function doneLead(said: string | null | undefined): string | null {
 }
 
 /** The title's words that matter (no stop words, at least two letters). */
-export function significant(title: string): string[] {
+function significant(title: string): string[] {
   return title
     .toLowerCase()
     .split(/[^\p{L}\p{N}]+/u)
@@ -114,7 +114,7 @@ export function statusOf(item: Pick<FeedItemInfo, "kind" | "facts">): Status {
 }
 
 /** The status, as the post's last sentence. */
-export function statusWords(item: Pick<FeedItemInfo, "kind" | "facts">): string {
+function statusWords(item: Pick<FeedItemInfo, "kind" | "facts">): string {
   const turn = item.facts.turn;
   switch (statusOf(item)) {
     case "asks":
@@ -152,7 +152,7 @@ function testsClause(turn: Turn): string | null {
 
 /** What the turn changed and its tests, as one clause ("4 files changed,
  * and all 92 tests pass"); `withFiles` false when the lead said the files. */
-export function factsClause(item: Pick<FeedItemInfo, "facts">, withFiles = true): string | null {
+function factsClause(item: Pick<FeedItemInfo, "facts">, withFiles = true): string | null {
   const turn = item.facts.turn;
   const files = item.facts.changes?.files ?? 0;
   const parts: string[] = [];
@@ -261,7 +261,7 @@ export function threadStory(post: FeedItemInfo, follow: readonly FeedItemInfo[],
 // ---- the fallback ----------------------------------------------------------
 
 /** "25 minutes", "1 hour 10 minutes", "3 hours". */
-export function longDuration(ms: number): string {
+function longDuration(ms: number): string {
   const minutes = Math.max(1, Math.round(ms / 60_000));
   if (minutes < 60) return plural(minutes, "minute");
   const hours = Math.floor(minutes / 60);
@@ -270,7 +270,7 @@ export function longDuration(ms: number): string {
 }
 
 /** What the fallback ends on. */
-export const OPEN_TO_SEE = "Open it to see what changed.";
+const OPEN_TO_SEE = "Open it to see what changed.";
 
 /** The honest fallback for a conversation whose transcript isn't read:
  * "<title> was busy for 25 minutes this morning. Open it to see what

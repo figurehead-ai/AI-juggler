@@ -20,7 +20,7 @@ function dismissed(): boolean {
 }
 
 /** Whether Last messages is on (`null` until read), kept current. */
-export function useLastMessagesOn(): boolean | null {
+function useLastMessagesOn(): boolean | null {
   const [on, setOn] = useState<boolean | null>(null);
   useEffect(() => {
     let live = true;

@@ -21,7 +21,7 @@ import { botWrong } from "../../lib/ipc/bot";
 import type { BotTurnInfo } from "../../types/generated/BotTurnInfo";
 import type { BotWritten } from "../../types/generated/BotWritten";
 
-export function BetaPill({ children }: { children: string }): JSX.Element {
+function BetaPill({ children }: { children: string }): JSX.Element {
   return (
     <span className="inline-flex h-[22px] items-center gap-1.5 rounded-full bg-accent-soft px-2.5 text-label font-medium text-accent-hi">
       <IconSparkle width={12} height={12} aria-hidden="true" />

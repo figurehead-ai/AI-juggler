@@ -162,7 +162,7 @@ const TURN_ENDS = new Set(["finished", "failed", "crashed", "ended", "stopped"])
  * the Claude app's Code tab, the Codex app), with its session or
  * conversation. A post that doesn't say keeps the old rule: a
  * command-line App's. */
-export function reviewAskOf(card: Pick<FeedCard, "rolled">, post: FeedItemInfo, covers: readonly string[] | undefined): ReviewAsk | null {
+function reviewAskOf(card: Pick<FeedCard, "rolled">, post: FeedItemInfo, covers: readonly string[] | undefined): ReviewAsk | null {
   const provider = post.author.provider;
   const seen = post.author.turn_ends ?? !post.author.desktop;
   if (card.rolled || !TURN_ENDS.has(post.kind) || !provider || !seen || !covers?.includes(provider)) return null;
@@ -267,7 +267,7 @@ interface HomeFeedCardProps {
  * handlers are the feed's, which always call Home's latest. An agent
  * digest draws with every feed draw: its lines name each session as the
  * rail does now (`actions.sessionOf`). */
-export function samePost(a: HomeFeedCardProps, b: HomeFeedCardProps): boolean {
+function samePost(a: HomeFeedCardProps, b: HomeFeedCardProps): boolean {
   if (a.card.head.kind === "agent_digest" || b.card.head.kind === "agent_digest") return false;
   return a.card === b.card && a.pos === b.pos && a.now === b.now && a.unread === b.unread && a.fresh === b.fresh
     && a.actions === b.actions && a.onLeaned === b.onLeaned && a.onSettled === b.onSettled;
