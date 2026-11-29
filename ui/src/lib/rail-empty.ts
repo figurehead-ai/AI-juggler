@@ -20,12 +20,16 @@ export function railEmptyWords(lens: string, lines: readonly Line[]): EmptyWords
   if (busy) return null;
   const offered = lines.some((line) => line.kind === "offer");
   const then = offered ? "Add a running app below to see its sessions here." : "Start one with New session, or open one in your apps: it shows here.";
+  // 0.5.3 SU1 walk: "No sessions yet" sat under "Inactive apps · 2 apps ·
+  // 7 sessions" and "Also: 7 ended today". With past sessions on the rail,
+  // none is running: say that, in the rail's word (H12).
+  const past = lines.some((line) => (line.kind === "section" && line.id === "idle" && (line.sessions ?? 0) > 0) || line.kind === "past");
   switch (lens) {
     case "account":
-      return { title: "No sessions on your accounts yet", body: then };
+      return { title: past ? "No sessions running on your accounts" : "No sessions on your accounts yet", body: then };
     case "pool":
-      return { title: "No sessions in your pools yet", body: then };
+      return { title: past ? "No sessions running in your pools" : "No sessions in your pools yet", body: then };
     default:
-      return { title: "No sessions yet", body: then };
+      return { title: past ? "No sessions running" : "No sessions yet", body: then };
   }
 }
