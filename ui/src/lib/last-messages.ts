@@ -6,6 +6,7 @@
  * and never written (ADR-0024).
  */
 import { appSettingGet, appSettingSet } from "./ipc/settings";
+import { refreshPaged } from "./paged";
 
 export const SHOW_LAST_MESSAGES_KEY = "show_last_messages";
 
@@ -19,4 +20,9 @@ export async function showLastMessages(): Promise<boolean> {
 export async function setShowLastMessages(on: boolean): Promise<void> {
   await appSettingSet(SHOW_LAST_MESSAGES_KEY, on ? "" : "0");
   window.dispatchEvent(new CustomEvent(LAST_MESSAGES_EVENT, { detail: on }));
+  // 0.5.3 SU1 walk: Home's feed reads the switch at each page; it read its
+  // first page again only at its next timed read (about 16 s, no cue).
+  // Now at once, so its posts tell their turns (or fall back) as the note
+  // goes.
+  refreshPaged("home-feed:");
 }
