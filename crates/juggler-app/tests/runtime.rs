@@ -985,7 +985,11 @@ fn a_driven_session_comes_back_after_quit_and_a_plain_reopen_of_the_dev_edition(
     );
     assert_ne!(status_of(&state, &session), "stopped");
     stop(&state, &session);
-    assert!(pickup::marks(&state.storage.lock().unwrap()).is_empty());
+    // 0.5.3 H9: the supervisor says finished before the driver's thread
+    // drops its mark on the way out, so a parallel run saw it still there.
+    wait_for("its mark to go", || {
+        pickup::marks(&state.storage.lock().unwrap()).is_empty()
+    });
 }
 
 #[test]
@@ -2008,13 +2012,13 @@ fn a_driven_session_whose_conversation_file_is_gone_starts_again_after_a_restart
             .is_err(),
         "no terminal took its place"
     );
-    assert!(
+    // 0.5.3 H9: the driver is there before the pickup thread writes why it
+    // came back, so a parallel run read the history first.
+    wait_for("its history to say why", || {
         history(&state, session.as_str())
             .iter()
-            .any(|event| event.contains("its conversation's file was gone")),
-        "{:?}",
-        history(&state, session.as_str())
-    );
+            .any(|event| event.contains("its conversation's file was gone"))
+    });
     stop(&state, session.as_str());
 }
 
@@ -2104,12 +2108,11 @@ fn a_no_turn_session_quit_before_its_mark_said_written_starts_again_after_the_up
             .is_err(),
         "no terminal took its place"
     );
-    assert!(
+    // 0.5.3 H9: written by the pickup thread after the driver is there.
+    wait_for("its history to say why", || {
         history(&state, session.as_str())
             .iter()
-            .any(|event| event.contains("it started again, as it had no turn yet")),
-        "{:?}",
-        history(&state, session.as_str())
-    );
+            .any(|event| event.contains("it started again, as it had no turn yet"))
+    });
     stop(&state, session.as_str());
 }
