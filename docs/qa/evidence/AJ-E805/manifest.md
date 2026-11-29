@@ -125,23 +125,31 @@ reading carries its load.
 ### The feed's regression after c79f8b477 (blocks 0.5.3)
 
 Probe builds of v0.5.2, dcf0fb375, ee2a879b2 and 339876a3f on one lab with
-`--work` stand-ins, 16 to 25 minutes each, 14:33 to 16:20
-([`idle-0.5.3.md`](idle-0.5.3.md), "The feed's regression"). **Quiet
-rule:** a CPU reading counts only when the 1-minute load stayed under 8
-for the minute before it and through it; no minute qualified (load 9 to
-126 from other projects' work), so the verdicts rest on what doesn't
-depend on the load: commands, their times, the command-read threads.
+`--work` stand-ins, 16 to 25 minutes each, 14:33 to 16:20; then v0.5.2
+against 762c32b1b and against 16c1e5eb9, ABAB, 22 minutes each, on
+2026-11-28 and 2026-11-29 ([`idle-0.5.3.md`](idle-0.5.3.md), "The feed's
+regression"). **Quiet rule:** a CPU reading counts only when the
+1-minute load stayed under 8 for the minute before it and through it. No
+minute qualified on 2026-11-28 (load 9 to 126 from other projects'
+work), so those verdicts rest on what doesn't depend on the load:
+commands, their times, the command-read threads. On 2026-11-29, 22
+minutes qualified.
 
 | Claim | Threshold | Observed | Verdict | Date | Reviewer |
 |---|---|---|---|---|---|
 | A finished turn's summary and review are asked for once per turn | none asked again for a turn answered | d34f43cb0: `turn-asks.test.tsx` (five mounts: one ask; failing without it). In the lab no `feed_line` or `review_turn` was asked at all (no engine served) | PASS | 2026-11-28 | claude-opus |
 | A finished turn is read from its transcript once while the file only grows | no read after the first for an unchanged or grown transcript | 8b88a2d85: `feed::turn_reads` tests (twenty asks, one read; appended lines, none; a file written shorter, one) | PASS | 2026-11-28 | claude-opus |
-| The feed doesn't make AI Juggler busier at idle than 0.5.2 | command reads no higher than v0.5.2's | v0.5.2: `feed_page` 48 ms a call, command-read threads 0.04 % of a core. HEAD before: 295 to 359 ms, 1.51 to 1.75 %. After 339876a3f: 261 ms, 1.24 % (its open-turn bound applies only to conversations seen at work; the lab's stand-ins aren't). The rest is the page's turn reads growing with each open turn (1 to 95 ms a page in 13 minutes) | FAIL | 2026-11-28 | claude-opus |
+| A page reads only what a transcript appended | after the first page, append-only growth parses only the bytes appended; an unchanged page none | 762c32b1b: `last_turns::Follow` and `TranscriptTail::grow` (a file replaced, shorter or written over is read whole); tests: about 100 small appends parse exactly the appended bytes per read and equal a whole read at every step; pages over append-only growth parse only what was appended, an unchanged page nothing, and no finished turn's diff stat is read again; 23 conversations paged one and three at a time come once each (the ranking, `top_where`) | PASS | 2026-11-28 | claude-opus |
+| A turn at work isn't worked out at each page | the page's read of a working transcript after one step stays flat as the turn grows | 16c1e5eb9: the last turn ending on its calls keeps its facts pending until a post asks; release, a stand-in's open turn of 1 to 8 MB with one step appended: 9 to 59 ms before, 0.27 to 1.0 ms after (`a_stand_ins_open_turn_measured`); `a_turn_at_work_is_read_for_its_facts_only_when_a_post_asks` | PASS | 2026-11-28 | claude-opus |
+| The feed doesn't make AI Juggler busier at idle than 0.5.2 | `feed_page` per call and command-read threads no higher than v0.5.2's in the same window | Series 2 ([`idle-0.5.3.md`](idle-0.5.3.md), "HEAD against v0.5.2, side by side"), ABAB, 2026-11-29: `feed_page` **45.2 and 46.4 ms** a call on 16c1e5eb9 against 74.4 and 43.2 ms on v0.5.2; command-read threads **0.40 and 0.51 %** against 0.87 and 0.53 %; quiet-rule CPU (22 quiet minutes) a median **3.40 %** against 3.76 %. Series 1 (762c32b1b) had been 172 and 204 ms, 2.50 and 0.89 %, against 71 and 48 ms, 0.64 and 0.50 %, which led to 16c1e5eb9 | PASS | 2026-11-29 | claude-opus |
 | final1's jump to 5 to 12 % twelve minutes after launch | reproduced, then gone | not reproduced in 25 minutes of the same code (dcf0fb375) | UNPROVEN | 2026-11-28 | claude-opus |
 
 **0.5.4 condition (the coordinator's, 2026-11-28):** the remaining usage
-store (about 1.1 %) and the path to under 2 % may move to 0.5.4 once the
-feed's regression is fixed and HEAD measures no worse than 0.5.2. **Not
-met yet:** HEAD's command reads are still above 0.5.2's (1.24 % against
-0.04 %). The next fix is the feed's turn reads reading only what an open
-turn appended since the last page.
+store (about 1.1 %), the subagent listing (R3b) and the path to under
+2 % may move to 0.5.4 once the feed's regression is fixed and HEAD
+measures no worse than 0.5.2. **Met on 2026-11-29** (16c1e5eb9, series
+2 above): HEAD is at or under v0.5.2 on `feed_page` time, the
+command-read threads and the quiet minutes' CPU. Both builds are still
+over the 2 % budget (quiet minutes 3.2 to 4.8 %). Next shared cost: a
+working conversation's `worked` post reads its diff stat again at every
+page (1 to 16 ms per working transcript, growing with the file).

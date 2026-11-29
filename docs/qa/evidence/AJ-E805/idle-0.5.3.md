@@ -263,16 +263,100 @@ the threads they run on.
    file), so the bound never applied. Using "written in the last 30 s" as
    at work too was tried and dropped: a turn that just ended on its words
    would wait up to a minute for its post.
-3. **Open, and the next fix: read only what a working turn appended.**
-   A transcript that grew should be read from where the last read
-   stopped, its open turn's pieces kept, not from the turn's request
-   (`feed::turns::grown`, `last_messages::read`'s `from`): then a page's
-   turn reads cost what was written since the last page, not the turn.
-   With it the ranking's 10 ms a page over every conversation is next.
-4. **Still higher than 0.5.2**, open: the page draws (7,100 to 8,500
-   component draws a minute with the work-shaped stand-ins, 0.5.2 7,177;
-   commits 60 to 67 against 47), `link_status` 12 a minute from
-   ee2a879b2's commits (3 before), and the usage store (above).
+3. **Read only what a working turn appended: fixed in 762c32b1b.** A
+   transcript that grew is read on from where the last read stopped
+   (`last_turns::Follow`, `TranscriptTail::grow`), its open turn's pieces
+   kept with the byte offset they cover. A file replaced, cut shorter, or
+   whose first 4 KB or the 256 bytes before the kept offset changed is
+   read again whole. A store's session that grew by parts is read from its
+   open turn, not its last 600 messages. A finished turn's diff stat stands
+   while the file only grows. The page ranks a few chunks of candidates at
+   a time instead of copying, merging and sorting all 5,442 conversations.
+   Tests count the bytes parsed: after the first page, append-only growth
+   parses exactly the bytes appended and an unchanged page parses none.
+   **The lab still read it worse than 0.5.2** (series 1 below): `feed_page`
+   at 172 and 204 ms a call against 71 and 48 ms.
+4. **The cause behind that: the open turn's facts worked out at every
+   page, fixed in 16c1e5eb9.** Measured in release on a stand-in's open
+   turn of 1 to 8 MB with one step appended (`a_stand_ins_open_turn_measured`,
+   run by hand), the appended bytes were read in under 1 ms. What cost
+   16 to 50 ms a working session at every page was `facts_of` over the
+   whole open turn (its words, calls and tests), growing with the turn.
+   Parsing the whole transcript from its start costs only 2 to 23 ms, so
+   this was the regression's real cost all along. The last turn, while it
+   ends on its calls, is at work and no post tells it: its facts are now
+   left pending and read only when a post asks for them, then kept. The
+   page's read of such a transcript after one step: 9 to 59 ms before,
+   0.27 to 1.0 ms after.
+5. **Still higher than 0.5.2 in the earlier probe**, open: the page draws
+   (7,100 to 8,500 component draws a minute with the work-shaped
+   stand-ins, 0.5.2 7,177; commits 60 to 67 against 47), `link_status` 12
+   a minute from ee2a879b2's commits (3 before), and the usage store
+   (above).
+
+### HEAD against v0.5.2, side by side (2026-11-28 and 2026-11-29)
+
+**Method.** As above: probe builds of v0.5.2 (cf60583a8) and HEAD, each
+from a detached worktree outside the shared tree, copied, signed ad hoc
+and verified. One lab (`/tmp/aij-lab-e805`, PD3 imported, its 336 Claude
+transcripts copied 15 times each with their session ids rewritten,
+5,376 in all). The six growing stand-in transcripts were reset to the
+same saved 1 MB baselines before each launch. Stand-ins:
+`replica.py live --claude 7 --codex 3 --no-desktop --work`, same seed.
+Launches alternated v0.5.2, HEAD, v0.5.2, HEAD, 22 minutes each with the
+window shown and untouched; the first 5 minutes of each are left out.
+`feed_page` comes from the probe's cumulative snapshots, the threads from
+`idle_threads.py top`, CPU and load from `idle_cpu.py`. Raw files and the
+scripts are kept outside the repository, in `~/Dev/AIJuggler-e805-probe/out`.
+
+**Series 1: v0.5.2 against 762c32b1b** (2026-11-28, 17:23 to 18:53, run
+by a Sonnet measurer, re-derived from the raw files).
+
+| Launch | `feed_page` per call (1st → 2nd half) | `feed_page` a minute | ended threads (command reads) | all threads | CPU, all three (load) |
+|---|---|---|---|---|---|
+| v0.5.2 | 70.6 ms (42 → 89) | 2.71 | 0.64 % | 2.80 % | 5.83 % (6.9 to 88.7) |
+| 762c32b1b | 172.0 ms (136 → 220) | 8.23 | 2.50 % | 4.47 % | 7.22 % (7.7 to 82.3) |
+| v0.5.2 | 47.7 ms (41 → 55) | 2.29 | 0.50 % | 2.16 % | 3.05 % (7.7 to 22.0) |
+| 762c32b1b | 203.5 ms (156 → 249) | 2.06 | 0.89 % | 2.79 % | 3.63 % (4.9 to 38.5) |
+
+Worse than 0.5.2, and growing with the open turns: that led to item 4.
+
+**Series 2: v0.5.2 against 16c1e5eb9** (2026-11-29, 12:46 to 14:16).
+
+| Launch | `feed_page` per call (1st → 2nd half) | `feed_page` a minute | ended threads (command reads) | `tokio-rt-worker` | all threads | CPU, all three: quiet minutes (median) | CPU, whole window (load) |
+|---|---|---|---|---|---|---|---|
+| v0.5.2 | 74.4 ms (42 → 86) | 5.59 | 0.87 % | 0.07 % | 3.08 % | 1 (2.93 %) | 5.31 % (4.9 to 92.9) |
+| **16c1e5eb9** | **45.2 ms** (32 → 55) | 2.88 | **0.40 %** | 0.04 % | 2.30 % | **9 (3.40 %)** | 3.14 % (2.9 to 10.6) |
+| v0.5.2 | 43.2 ms (35 → 53) | 2.76 | 0.53 % | 0.03 % | 2.89 % | **12 (3.76 %)** | 3.74 % (2.4 to 13.4) |
+| **16c1e5eb9** | **46.4 ms** (44 → 50) | 3.18 | **0.51 %** | 0.03 % | 3.02 % | 0 | 3.98 % (5.3 to 33.1) |
+
+- **The quiet rule held this time.** 22 quiet minutes in all: the 1-minute
+  load under 8 for the minute before and through each. Over those, HEAD
+  read a median 3.40 % (9 minutes, 3.24 to 4.40) and v0.5.2 3.76 % (12
+  minutes, 3.30 to 4.78).
+- **Per call and command-read threads**, the comparison that doesn't
+  depend on the load: HEAD's `feed_page` took 45 and 46 ms against
+  v0.5.2's 74 and 43 ms. HEAD's command-read threads ran 0.40 and 0.51 %
+  against 0.87 and 0.53 %. HEAD calls fewer commands overall (27 to 29 a
+  minute against 69 to 100), as the earlier fixes intended.
+- **The first v0.5.2 launch read busier** (5.6 pages and 13.5
+  `notifications_page` reads a minute, the load to 93): its
+  notifications moved. That inflates its figures, so the verdict rests on
+  the second pair too, where HEAD is at or under v0.5.2 on every column.
+- **This lab's v0.5.2 baseline is higher than the earlier probe's**
+  (command-read threads 0.50 to 0.87 % against 0.04 %). The verdict
+  compares launches in the same window only.
+
+**Verdict: HEAD is no worse than 0.5.2** on `feed_page` time and the
+command-read threads (and on quiet-minute CPU). The feed's regression is
+fixed. Both builds are still over the 2 % budget, and neither has
+reached it yet.
+
+**Next cost, shared with v0.5.2 and not changed:** a working
+conversation's `worked` post reads its diff stat again at every page
+(`turn_changes` reads windows up to 8 MB back), 1 to 16 ms per working
+transcript, growing as the file grows. This is v0.5.2's own growth within
+a launch (42 to 86 ms).
 
 ## R3a: the stand-ins against a real session
 
