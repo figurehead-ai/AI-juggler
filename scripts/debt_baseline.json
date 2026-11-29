@@ -975,9 +975,6 @@
  "ui/src/lib/oklch.ts": {
   "knip:exports": 1
  },
- "ui/src/lib/paged.ts": {
-  "knip:exports": 1
- },
  "ui/src/lib/palette-recents.ts": {
   "knip:types": 1
  },
