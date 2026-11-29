@@ -22,6 +22,12 @@ a lab by the Claude app's own on-disk formats
                 worktree's lease put in `--claim-in` (default `work`), every
                 other profile's lease of it dropped, and the record's branch
                 made to differ from the worktree's HEAD.
+  released      AJ-E2330 (0.5.3 SU1 batch): two worktrees of `repos/web`
+                whose lease the Claude app released, in `--claim-in`'s
+                worktree file (default `work`), as the Claude app 5.11492.5
+                writes them: `leasedBy: null` and `leaseCleared: true`, one
+                pooled (`pooledAt`, `parkedStateKey`), one left unclean
+                (`uncleanSince`). A move out of that profile must go through.
   show          I1/I6/I9/I10: read-only, structure only: per lab profile
                 its worktree file's sha256 and mtime, its cleanup's latest
                 `roots` time, the lease (leasedBy, branch),
@@ -319,6 +325,40 @@ def seed(home: Path, dry: bool, table: list[str] | None = None) -> list[str]:
     return w.planned
 
 
+RELEASED = ("lab-wt-pooled", "lab-wt-unclean")
+
+
+def released(home: Path, claim_in: str, dry: bool, table: list[str] | None = None) -> list[str]:
+    """AJ-E2330: worktrees whose lease the Claude app released, held by no
+    conversation, beside whatever the profile still leases."""
+    w = Writer(home, dry, table)
+    owner = profile_dir(home, claim_in)
+    w.quit_check(owner)
+    if not owner.is_dir():
+        refuse(f"{owner} isn't there: set the lab up first (lab_scenario.sh setup PL1)")
+    repo = guard(home / "repos" / REPO, home)
+    if not (repo / ".git").exists():
+        refuse(f"{repo} isn't a git repository: set the lab up first")
+    base = head(repo, home) or "main"
+    now = int(time.time() * 1000)
+    file = read_worktrees_file(owner) or fresh_worktrees_file()
+    worktrees = file.setdefault("worktrees", {})
+    for name in RELEASED:
+        worktree = repo / ".claude" / "worktrees" / name
+        if worktree.exists() or name in worktrees:
+            refuse(f"{name} exists already: this lab has its released worktrees")
+        w.run(["git", "-C", str(repo), "-c", "core.hooksPath=/dev/null", "worktree", "add", "-q", "-b", f"lab/{name}", str(worktree)],
+              f"the worktree {name}", [repo, worktree], env=git_env(home))
+        entry = {"name": name, "path": str(worktree), "leasedBy": None, "leaseCleared": True, "branch": f"lab/{name}",
+                 "baseRepo": str(repo), "sourceBranch": base, "createdAt": now - 3_600_000, "autoTrusted": False,
+                 "creationGrant": False}
+        entry.update({"pooledAt": now - 600_000, "parkedStateKey": f"lab-parked-{name}"} if name.endswith("pooled")
+                     else {"uncleanSince": now - 900_000})
+        worktrees[name] = entry
+    w.write(owner / WORKTREES_FILE, dumps(file), f"{owner.name} keeps {' and '.join(RELEASED)} released (no lease)")
+    return w.planned
+
+
 STANDIN = f"""#!/bin/bash
 # A lab stand-in for <profile-C>'s Code-tab claude (lab_seed_worktrees.py
 # hold-add-dir): runs nothing, reads nothing, ends within {HOLD_SECS} s.
@@ -581,6 +621,26 @@ def selftest() -> None:
         assert (signed["accountUuid"], signed["organizationUuid"]) == ("lab-account-personal", "lab-org-personal"), signed
         # F37: the sign-in names the records folder <profile-C>'s session is in.
         assert (second / SESSIONS / signed["accountUuid"] / signed["organizationUuid"]).is_dir()
+        # AJ-E2330: released leases beside work's own, typed as the spec says.
+        sums = sha(work / WORKTREES_FILE)
+        released(home, "work", dry=True, table=[])
+        assert sha(work / WORKTREES_FILE) == sums, "a dry released wrote"
+        released(home, "work", dry=False, table=[])
+        file = json.loads((work / WORKTREES_FILE).read_text())
+        assert file["worktrees"][WORKTREE]["leasedBy"] == record["sessionId"], "work's own lease kept"
+        for name in RELEASED:
+            entry = file["worktrees"][name]
+            assert entry["leasedBy"] is None and entry["leaseCleared"] is True, entry
+            for key, kind in {**spec["worktree_file"]["lease"]["required"], **spec["worktree_file"]["lease"]["typed"]}.items():
+                if key in entry:
+                    assert isinstance(entry[key], tuple(kinds[one] for one in kind.split("|"))), (name, key)
+            assert (home / "repos" / REPO / ".claude" / "worktrees" / name).is_dir()
+        assert "pooledAt" in file["worktrees"][RELEASED[0]] and "uncleanSince" in file["worktrees"][RELEASED[1]]
+        try:
+            released(home, "work", dry=False, table=[])
+            raise AssertionError("released twice")
+        except Refused:
+            pass
         argv = hold_command(home)
         assert argv[0] == str(DISCLAIMER) and argv[3].startswith(str(second)) and argv[-1] == f"--add-dir={work / ADD_DIR}"
         assert hold(home, dry=True)[0].startswith("run ")
@@ -654,7 +714,7 @@ def main() -> int:
         selftest()
         return 0
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("command", choices=["seed", "hold-add-dir", "release-add-dir", "split", "show"])
+    parser.add_argument("command", choices=["seed", "released", "hold-add-dir", "release-add-dir", "split", "show"])
     parser.add_argument("--home", required=True)
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--claim-in", default=HOLDER)
@@ -664,7 +724,8 @@ def main() -> int:
         print(json.dumps(show(home), indent=2))
         return 0
     lines = {"seed": lambda: seed(home, args.dry_run), "hold-add-dir": lambda: hold(home, args.dry_run),
-             "release-add-dir": lambda: release(home), "split": lambda: split(home, args.claim_in, args.dry_run)}[args.command]()
+             "release-add-dir": lambda: release(home), "split": lambda: split(home, args.claim_in, args.dry_run),
+             "released": lambda: released(home, args.claim_in, args.dry_run)}[args.command]()
     prefix = "would " if args.dry_run else ""
     for line in lines:
         print(f"lab-seed-worktrees: {prefix}{line}")
