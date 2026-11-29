@@ -22,6 +22,12 @@ title: string | null,
  */
 repair: boolean, 
 /**
+ * 0.5.3 (the B1 walk): a repair of the Artifacts its history still
+ * watched after an older move (AJ-E2329 R10): how many it stopped.
+ * `None` for a worktree's ownership repair or a move.
+ */
+repair_watches?: number | null, 
+/**
  * Where it moved from: the App's name, else its folder.
  */
 from: string, 

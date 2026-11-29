@@ -1,0 +1,25 @@
+{
+  "account_name_lines" : 0,
+  "boxes" : [
+    [
+      0,
+      0,
+      265,
+      1348
+    ],
+    [
+      720,
+      60,
+      770,
+      300
+    ]
+  ],
+  "checked_by_eye" : false,
+  "file" : "R10-repaired-dark.jpg",
+  "note" : "rail and apps above covered",
+  "sha256" : "d0611c9ec30cf47c79f9a9d4ffc2ac2e16227a0070402b9e873baa27a7731c38",
+  "size" : [
+    1755,
+    1348
+  ]
+}

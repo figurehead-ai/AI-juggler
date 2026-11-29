@@ -1,0 +1,25 @@
+{
+  "account_name_lines" : 0,
+  "boxes" : [
+    [
+      0,
+      0,
+      265,
+      1348
+    ],
+    [
+      1495,
+      60,
+      260,
+      1288
+    ]
+  ],
+  "checked_by_eye" : false,
+  "file" : "R10-repair-sheet-dark.jpg",
+  "note" : "rail and right column covered",
+  "sha256" : "587213dde117f83b2f339e94d66edbe274085f29c07b051e6f519b13e1b944a7",
+  "size" : [
+    1755,
+    1348
+  ]
+}

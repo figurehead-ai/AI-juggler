@@ -30,6 +30,11 @@ pub struct MoveRecordInfo {
     /// 0.5.1 F91: a repair of its worktree's ownership (Settings ›
     /// Desktop apps › Moving conversations), not a move.
     pub repair: bool,
+    /// 0.5.3 (the B1 walk): a repair of the Artifacts its history still
+    /// watched after an older move (AJ-E2329 R10): how many it stopped.
+    /// `None` for a worktree's ownership repair or a move.
+    #[ts(optional = nullable)]
+    pub repair_watches: Option<u32>,
     /// Where it moved from: the App's name, else its folder.
     pub from: String,
     /// Where it moved to.
@@ -190,6 +195,7 @@ pub fn moves(state: &Arc<AppState>) -> Vec<MoveRecordInfo> {
                     .and_then(|m| m.title.clone())
                     .or_else(|| super::repair::repair_title(txn)),
                 repair,
+                repair_watches: super::repair::repair_watches(txn),
                 from: side_name(
                     state,
                     txn,

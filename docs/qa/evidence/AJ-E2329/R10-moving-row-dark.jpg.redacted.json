@@ -1,0 +1,25 @@
+{
+  "account_name_lines" : 0,
+  "boxes" : [
+    [
+      0,
+      125,
+      265,
+      1180
+    ],
+    [
+      720,
+      60,
+      770,
+      300
+    ]
+  ],
+  "checked_by_eye" : false,
+  "file" : "R10-moving-row-dark.jpg",
+  "note" : "left rail and the apps above the row covered",
+  "sha256" : "5de10ba10b66b89530547f3a25f120eed121a326e2c89f0598d649997bbc1d84",
+  "size" : [
+    1755,
+    1348
+  ]
+}

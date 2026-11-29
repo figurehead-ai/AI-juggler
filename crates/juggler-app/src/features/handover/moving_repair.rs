@@ -493,6 +493,15 @@ pub(crate) fn is_repair(txn: &Transaction) -> bool {
     !txn.notes(REPAIR).is_empty()
 }
 
+/// 0.5.3: a repair of an older move's Artifact watches: how many pages it
+/// stopped (its note's `watches`); `None` for an ownership repair.
+pub(crate) fn repair_watches(txn: &Transaction) -> Option<u32> {
+    txn.notes(REPAIR)
+        .pop()
+        .and_then(|line| line["watches"].as_u64())
+        .and_then(|pages| u32::try_from(pages).ok())
+}
+
 /// 0.5.1 F91: a repair's conversation, as the check titled it.
 pub(crate) fn repair_title(txn: &Transaction) -> Option<String> {
     txn.notes(REPAIR)

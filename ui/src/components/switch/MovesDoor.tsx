@@ -49,7 +49,7 @@ export function stateWords(move: MoveRecordInfo): string {
   // 0.5.1 F92: AI Juggler stopped during it; its next start settled it.
   if (move.recovered) return move.state === "committed" ? "Interrupted, then finished" : "Interrupted: nothing moved";
   // 0.5.1 F91: a repair isn't a move: it says what it did.
-  if (move.repair) return move.state === "undone" ? "Repair undone" : "Repaired ownership";
+  if (move.repair) return move.state === "undone" ? "Repair undone" : move.repair_watches != null ? "Repaired Artifact replies" : "Repaired ownership";
   if (move.state === "undone") return "Undone";
   return "Moved";
 }
@@ -81,11 +81,24 @@ export function useMoves(conversation: string | null = null): [MoveRecordInfo[] 
   return [moves, reload];
 }
 
+/** The Undo sheet's line under its title: what it puts back. 0.5.3 (the
+ * B1 walk): an Artifact repair said "Its worktree belongs to … again". */
+export function undoSubtitle(move: MoveRecordInfo): string {
+  const day = dayOf(move.at_ms);
+  if (!move.repair) return `It goes back to ${move.from}, as it was on ${day}.`;
+  const pages = move.repair_watches;
+  if (pages != null) {
+    const what = pages === 1 ? "1 Artifact asks" : `${pages} Artifacts ask`;
+    return `${what} to be published again when it opens, as before ${day}.`;
+  }
+  return `Its worktree belongs to ${move.from} again, as it did before ${day}.`;
+}
+
 function UndoSheet({ move, busy, onCancel, onConfirm }: { move: MoveRecordInfo; busy: boolean; onCancel: () => void; onConfirm: () => void }): JSX.Element {
   return (
     <Modal icon={IconUndo}
       title={`Undo the ${whatItIs(move)} of “${move.title ?? "this conversation"}”?`}
-      subtitle={move.repair ? `Its worktree belongs to ${move.from} again, as it did before ${dayOf(move.at_ms)}.` : `It goes back to ${move.from}, as it was on ${dayOf(move.at_ms)}.`}
+      subtitle={undoSubtitle(move)}
       onClose={onCancel}
       testId="move-undo-sheet"
       footer={
@@ -103,7 +116,11 @@ function UndoSheet({ move, busy, onCancel, onConfirm }: { move: MoveRecordInfo; 
         {move.repair ? (
           <div className="flex flex-col gap-0.5">
             <dt className="text-meta font-semibold text-ink">Never touched</dt>
-            <dd className="text-ink-2">The worktree's files: only which App it belongs to changes back.</dd>
+            <dd className="text-ink-2">
+              {move.repair_watches != null
+                ? "The rest of the conversation: only the line the repair added comes out."
+                : "The worktree's files: only which App it belongs to changes back."}
+            </dd>
           </div>
         ) : (
           <div className="flex flex-col gap-0.5">
@@ -113,7 +130,7 @@ function UndoSheet({ move, busy, onCancel, onConfirm }: { move: MoveRecordInfo; 
         )}
         <div className="flex flex-col gap-0.5">
           <dt className="text-meta font-semibold text-ink">Quits and starts again</dt>
-          <dd className="text-ink-2">{`${move.from} and ${move.to}, if they're open.`}</dd>
+          <dd className="text-ink-2">{move.from === move.to ? `${move.from}, if it's open.` : `${move.from} and ${move.to}, if they're open.`}</dd>
         </div>
       </dl>
     </Modal>
