@@ -386,9 +386,6 @@
  "crates/juggler-app/src/features/processes/sightings.rs": {
   "jscpd:lines": 18
  },
- "crates/juggler-app/src/features/quota/mod.rs": {
-  "jscpd:lines": 22
- },
  "crates/juggler-app/src/features/runtime/commands.rs": {
   "jscpd:lines": 7
  },
@@ -549,7 +546,7 @@
   "jscpd:lines": 11
  },
  "crates/juggler-handover/src/pipeline.rs": {
-  "jscpd:lines": 39
+  "jscpd:lines": 29
  },
  "crates/juggler-handover/src/transplant.rs": {
   "jscpd:lines": 9
