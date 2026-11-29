@@ -393,7 +393,7 @@ pub(super) fn seed_tasks(
 
 /// AJ-E3825: every question goes to the model; the tests' model is the
 /// fake ([`super::fake`]).
-fn ask(state: &Arc<AppState>, question: &str) -> super::dto::BotTurnInfo {
+pub(super) fn ask(state: &Arc<AppState>, question: &str) -> super::dto::BotTurnInfo {
     super::commands::bot_ask_with(
         state,
         &BotAskInput {

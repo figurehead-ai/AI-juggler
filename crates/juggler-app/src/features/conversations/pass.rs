@@ -362,11 +362,12 @@ mod tests {
         std::fs::write(config.join("settings.json"), "{}").unwrap();
         let one = transcript(&config, &repo, "c-1", "First ask");
         let two = transcript(&config, &repo, "c-2", "Second ask");
-        let mut registry = juggler_adapter::AdapterRegistry::new();
-        registry.register(Arc::new(juggler_adapters::ClaudeCodeAdapter::with_bin(
-            "/bin/true",
-        )));
-        let state = Arc::new(AppState::init_with_registry(root.join("data"), registry).unwrap());
+        let state = crate::test_support::state_with(
+            root.join("data"),
+            vec![Arc::new(juggler_adapters::ClaudeCodeAdapter::with_bin(
+                "/bin/true",
+            ))],
+        );
         let account = crate::test_support::claude_in_place(&state, &config, "Work");
         let accounts = state.storage.lock().unwrap().accounts().list().unwrap();
         let every = std::time::Duration::ZERO;

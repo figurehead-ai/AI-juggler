@@ -21,6 +21,7 @@ use serde_json::{Value, json};
 use crate::features::feed::dto::{FeedFiltersInfo, FeedItemInfo};
 use crate::paging::{Page, PageRequest};
 use crate::state::AppState;
+use crate::test_support::append_lines as append;
 
 const SESSION: &str = "0a1b2c3d-0000-4000-8000-0000000000e1";
 
@@ -118,22 +119,12 @@ fn write_lines(path: &Path, lines: &[String]) {
     std::fs::write(path, lines.join("\n") + "\n").unwrap();
 }
 
-fn append(path: &Path, lines: &[String]) {
-    use std::io::Write as _;
-    let mut file = std::fs::OpenOptions::new().append(true).open(path).unwrap();
-    file.write_all((lines.join("\n") + "\n").as_bytes())
-        .unwrap();
-}
-
 /// A Claude Code setup brought in where it is, holding the Code tab's
 /// transcript; the Claude app's own record beside it in a lab instance
 /// folder (the app's link to the transcript: `cliSessionId`); indexed by
 /// the real adapter.
 fn lab(lines: impl FnOnce(&Path) -> Vec<String>) -> Lab {
-    let dir = tempfile::tempdir().unwrap();
-    let root = dir.path().canonicalize().unwrap();
-    let cwd = root.join("Dev/shop");
-    std::fs::create_dir_all(&cwd).unwrap();
+    let (dir, root, cwd) = crate::test_support::lab_folder();
     let config = root.join("setup");
     std::fs::create_dir_all(&config).unwrap();
     std::fs::write(config.join("settings.json"), "{}").unwrap();
@@ -149,14 +140,13 @@ fn lab(lines: impl FnOnce(&Path) -> Vec<String>) -> Lab {
         json!({"sessionId": "local_e1", "cliSessionId": SESSION, "cwd": cwd, "title": "Calculator", "isArchived": false}).to_string(),
     )
     .unwrap();
-    let mut registry = juggler_adapter::AdapterRegistry::new();
-    registry.register(Arc::new(juggler_adapters::ClaudeCodeAdapter::with_bin(
-        "/bin/true",
-    )));
-    registry.register(Arc::new(juggler_adapters::FakeHarnessAdapter::new(
-        "/nowhere",
-    )));
-    let state = Arc::new(AppState::init_with_registry(root.join("data"), registry).unwrap());
+    let state = crate::test_support::state_with(
+        root.join("data"),
+        vec![
+            Arc::new(juggler_adapters::ClaudeCodeAdapter::with_bin("/bin/true")),
+            Arc::new(juggler_adapters::FakeHarnessAdapter::new("/nowhere")),
+        ],
+    );
     let account = crate::test_support::claude_in_place(&state, &config, "Lab")
         .id
         .to_string();
@@ -636,11 +626,12 @@ fn the_su1_labs_sessions_are_turn_posts() {
         data.to_string_lossy().contains("aij-lab"),
         "a lab's copy only"
     );
-    let mut registry = juggler_adapter::AdapterRegistry::new();
-    registry.register(Arc::new(juggler_adapters::ClaudeCodeAdapter::with_bin(
-        "/bin/true",
-    )));
-    let state = Arc::new(AppState::init_with_registry(data, registry).unwrap());
+    let state = crate::test_support::state_with(
+        data,
+        vec![Arc::new(juggler_adapters::ClaudeCodeAdapter::with_bin(
+            "/bin/true",
+        ))],
+    );
     crate::features::conversations::refresh_impl(&state).unwrap();
     let feed = page(&state, None, 30);
     for item in &feed.items {
@@ -670,13 +661,13 @@ fn the_su1_labs_sessions_are_turn_posts() {
 /// the feed 200 to 650 ms a page); once the session stops, it is.
 #[test]
 fn a_working_sessions_open_turn_isnt_read_again_at_each_page() {
-    let dir = tempfile::tempdir().unwrap();
-    let cwd = dir.path().join("calc");
-    let path = dir.path().join("t.jsonl");
-    let mut lines = turns(&cwd);
-    lines.truncate(8);
-    std::fs::write(&path, lines.join("\n") + "\n").unwrap();
-    let budget = super::Budget::of(std::time::Duration::from_secs(60));
+    let Written {
+        _dir,
+        cwd,
+        path,
+        budget,
+        ..
+    } = written(turns, 8);
     let first = super::ends_while(&path, &budget, true).unwrap();
     assert!(first.last().unwrap().last, "its newest turn is open");
     append(&path, &turns(&cwd)[8..]);
@@ -760,6 +751,34 @@ fn work(cwd: &Path, turns: usize) -> Vec<String> {
     lines
 }
 
+/// A transcript in a temporary folder (`t.jsonl`), for a project `calc`
+/// beside it, with a minute's reading budget.
+struct Written {
+    _dir: tempfile::TempDir,
+    cwd: PathBuf,
+    path: PathBuf,
+    /// Every line `lines` gave, the written ones first.
+    lines: Vec<String>,
+    budget: super::Budget,
+}
+
+/// A [`Written`] holding the first `first` of the lines `lines` gives for
+/// its project.
+fn written(lines: impl FnOnce(&Path) -> Vec<String>, first: usize) -> Written {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path().join("calc");
+    let path = dir.path().join("t.jsonl");
+    let lines = lines(&cwd);
+    std::fs::write(&path, lines[..first].join("\n") + "\n").unwrap();
+    Written {
+        _dir: dir,
+        cwd,
+        path,
+        lines,
+        budget: super::Budget::of(std::time::Duration::from_secs(60)),
+    }
+}
+
 fn append_bytes(path: &Path, bytes: &[u8]) {
     use std::io::Write as _;
     std::fs::OpenOptions::new()
@@ -779,12 +798,13 @@ fn a_growing_transcript_read_on_parses_only_what_was_appended_and_equals_a_whole
     let _counted = super::FORGETTING
         .read()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let dir = tempfile::tempdir().unwrap();
-    let cwd = dir.path().join("calc");
-    let path = dir.path().join("t.jsonl");
-    let lines = work(&cwd, 14);
-    std::fs::write(&path, lines[..2].join("\n") + "\n").unwrap();
-    let budget = super::Budget::of(std::time::Duration::from_secs(60));
+    let Written {
+        _dir,
+        path,
+        lines,
+        budget,
+        ..
+    } = written(|cwd| work(cwd, 14), 2);
     let first = super::ends_of(&path, &budget).unwrap();
     assert_eq!(first.as_slice(), super::whole(&path).unwrap().as_slice());
     let mut steps = 0;
@@ -838,12 +858,13 @@ fn a_transcript_written_over_replaced_or_shorter_is_read_again_whole() {
     let _counted = super::FORGETTING
         .read()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let dir = tempfile::tempdir().unwrap();
-    let cwd = dir.path().join("calc");
-    let path = dir.path().join("t.jsonl");
-    let lines = work(&cwd, 6);
-    std::fs::write(&path, lines[..20].join("\n") + "\n").unwrap();
-    let budget = super::Budget::of(std::time::Duration::from_secs(60));
+    let Written {
+        _dir: dir,
+        cwd,
+        path,
+        lines,
+        budget,
+    } = written(|cwd| work(cwd, 6), 20);
     super::ends_of(&path, &budget).unwrap();
     let len = std::fs::metadata(&path).unwrap().len();
     // Written over in place, longer: the other turns from the start.
@@ -1100,13 +1121,9 @@ fn a_stand_ins_open_turn_measured() {
 /// facts a whole reading gives, and they're kept.
 #[test]
 fn a_turn_at_work_is_read_for_its_facts_only_when_a_post_asks() {
-    let dir = tempfile::tempdir().unwrap();
-    let cwd = dir.path().join("calc");
-    let path = dir.path().join("t.jsonl");
-    let mut lines = turns(&cwd);
-    lines.truncate(8);
-    std::fs::write(&path, lines.join("\n") + "\n").unwrap();
-    let budget = super::Budget::of(std::time::Duration::from_secs(60));
+    let Written {
+        _dir, path, budget, ..
+    } = written(turns, 8);
     let ends = super::ends_of(&path, &budget).unwrap();
     let open = ends.last().unwrap();
     assert!(open.last && !open.on_words && open.pending);

@@ -1,8 +1,6 @@
 use super::*;
 use crate::features::ai::scripted::Scripted;
-use crate::features::bot::dto::{
-    BotAskInput, BotOutcome, BotRowInfo, BotScope, BotScopeKind, BotState,
-};
+use crate::features::bot::dto::{BotOutcome, BotRowInfo, BotScope, BotScopeKind, BotState};
 use crate::features::bot::world::tests_support::row;
 
 /// A session row of the App Work in `project` (its id `p-<project>`).
@@ -107,16 +105,7 @@ fn the_card_needs_the_beta_and_the_form_s_check() {
 #[test]
 fn with_no_model_a_watch_request_opens_the_pre_filled_form() {
     let (_dir, state) = crate::features::bot::tests::state();
-    let turn = crate::features::bot::commands::bot_ask_with(
-        &state,
-        &BotAskInput {
-            question: "Let me know when api finishes.".into(),
-            scope: None,
-            again: None,
-        },
-        &crate::features::bot::fake::Fake::new(),
-    )
-    .unwrap();
+    let turn = crate::features::bot::tests::ask(&state, "Let me know when api finishes.");
     assert_eq!(turn.outcome, BotOutcome::WatchDraft);
     assert!(
         matches!(turn.watch_draft, Some(WatchDrafted::Prefilled { .. })),
@@ -211,16 +200,7 @@ fn the_line_says_what_was_left() {
 #[test]
 fn the_draft_carries_its_turn_and_one_plain_line() {
     let (_dir, state) = crate::features::bot::tests::state();
-    let mut info = crate::features::bot::commands::bot_ask_with(
-        &state,
-        &BotAskInput {
-            question: "What needs me?".into(),
-            scope: None,
-            again: None,
-        },
-        &crate::features::bot::fake::Fake::new(),
-    )
-    .unwrap();
+    let mut info = crate::features::bot::tests::ask(&state, "What needs me?");
     let id = info.id.clone();
     attach(
         &mut info,
@@ -443,18 +423,7 @@ fn words_naming_another_target_than_the_chip_leave_the_target_with_both() {
 fn the_confirm_card_is_on_by_default_and_saves_nothing_without_a_click() {
     let (_dir, state) = crate::features::bot::tests::state();
     assert!(card_on(&state), "never touched: on (D-157)");
-    let ask = || {
-        crate::features::bot::commands::bot_ask_with(
-            &state,
-            &BotAskInput {
-                question: "Let me know when api finishes.".into(),
-                scope: None,
-                again: None,
-            },
-            &crate::features::bot::fake::Fake::new(),
-        )
-        .unwrap()
-    };
+    let ask = || crate::features::bot::tests::ask(&state, "Let me know when api finishes.");
     let turn = ask();
     assert_eq!(turn.outcome, BotOutcome::WatchDraft);
     {

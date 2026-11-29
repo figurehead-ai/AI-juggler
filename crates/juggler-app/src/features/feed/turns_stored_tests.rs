@@ -133,10 +133,7 @@ struct Lab {
 }
 
 fn lab() -> Lab {
-    let dir = tempfile::tempdir().unwrap();
-    let root = dir.path().canonicalize().unwrap();
-    let cwd = root.join("Dev/shop");
-    std::fs::create_dir_all(&cwd).unwrap();
+    let (dir, root, cwd) = crate::test_support::lab_folder();
     let folder = root.join("zcode-lab");
     let db = store(&folder, &cwd);
     let state = crate::test_support::state_with(

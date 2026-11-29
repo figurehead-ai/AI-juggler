@@ -112,6 +112,32 @@ fn roomy_local(program: std::path::PathBuf, models: (std::path::PathBuf, Vec<Ins
     })
 }
 
+/// The downloaded model, installed (a stand-in's file facts).
+#[cfg(target_os = "macos")]
+fn installed_local() -> (ModelEntry, Installed) {
+    let local_entry = entry(LOCAL, Engine::GgufLocal, Verdict::Beta);
+    let installed = Installed {
+        entry: local_entry.clone(),
+        sha256: "a".repeat(64),
+        size_bytes: 1,
+        installed_at_ms: 0,
+    };
+    (local_entry, installed)
+}
+
+/// A roomy M2 Mac whose Apple Intelligence reads as unavailable, so the
+/// recommendation names the downloaded model.
+#[cfg(target_os = "macos")]
+fn roomy_m2_without_apple_ai() -> super::models::recommend::MacFacts {
+    use super::models::recommend::{AppleAi, HostChip, MacFacts};
+    MacFacts {
+        chip: HostChip::Apple(Chip::M2),
+        memory_gb: 32,
+        free_disk_bytes: u64::MAX / 2,
+        apple_ai: AppleAi::Unavailable,
+    }
+}
+
 fn engine_sets(models: &[ModelEntry]) -> Vec<(&'static str, Vec<Card>)> {
     let no_helper = local_without_helper(models);
     let removed = Readiness::NotHere(Reason::TurnedOff);
@@ -635,7 +661,6 @@ fn the_local_engine_serves_its_installed_model_and_automatic_picks_it() {
     use super::dto::{AiJob, AiJobState, AiJobWhy};
     use super::engines::Registry;
     use super::engines::apple::Apple;
-    use super::models::recommend::{AppleAi, HostChip, MacFacts};
     use super::service::answer_for;
     use crate::features::remote_config::Snapshot;
 
@@ -645,13 +670,7 @@ fn the_local_engine_serves_its_installed_model_and_automatic_picks_it() {
         &program,
         "#!/bin/sh\necho '{\"kind\":\"hello\",\"protocol\":3,\"gpu\":true,\"sandboxed\":false}'\ncat > /dev/null\n",
     );
-    let local_entry = entry(LOCAL, Engine::GgufLocal, Verdict::Beta);
-    let installed = Installed {
-        entry: local_entry.clone(),
-        sha256: "a".repeat(64),
-        size_bytes: 1,
-        installed_at_ms: 0,
-    };
+    let (local_entry, installed) = installed_local();
     let local = roomy_local(program, (dir.path().to_path_buf(), vec![installed]));
     let apple = Apple::with_program(Some(dir.path().join("no-apple-helper")));
     let engines = Registry::with(apple, local);
@@ -665,12 +684,7 @@ fn the_local_engine_serves_its_installed_model_and_automatic_picks_it() {
     assert_eq!(card.ready, Readiness::Ready);
     assert!(card.uses_download && !card.running);
 
-    let mac = MacFacts {
-        chip: HostChip::Apple(Chip::M2),
-        memory_gb: 32,
-        free_disk_bytes: u64::MAX / 2,
-        apple_ai: AppleAi::Unavailable,
-    };
+    let mac = roomy_m2_without_apple_ai();
     let beta = |job: Job| job == Job::Bot;
     let jobs = answer_for(
         &engines,
@@ -710,7 +724,6 @@ fn the_local_models_stop_hides_every_downloaded_model_and_bot_falls_back() {
     use super::engines::apple::Apple;
     use super::engines::local::{MODELS_ON, STOP};
     use super::engines::{Registry, STOPS, stopped_formats};
-    use super::models::recommend::{AppleAi, HostChip, MacFacts};
     use super::service::answer_for;
     use crate::features::flags::{self, Flag};
     use crate::features::remote_config::Snapshot;
@@ -757,13 +770,7 @@ fn the_local_models_stop_hides_every_downloaded_model_and_bot_falls_back() {
         &dir.path().join("apple-helper"),
         "#!/bin/sh\necho '{\"hello\":true,\"protocol\":2,\"available\":\"available\",\"context_size\":8192}'\ncat > /dev/null\n",
     );
-    let local_entry = entry(LOCAL, Engine::GgufLocal, Verdict::Beta);
-    let installed = Installed {
-        entry: local_entry.clone(),
-        sha256: "a".repeat(64),
-        size_bytes: 1,
-        installed_at_ms: 0,
-    };
+    let (local_entry, installed) = installed_local();
     let engines = Registry::with(
         Apple::with_program(Some(apple_helper)),
         roomy_local(program, (dir.path().to_path_buf(), vec![installed])),
@@ -775,12 +782,7 @@ fn the_local_models_stop_hides_every_downloaded_model_and_bot_falls_back() {
     // Apple's model is ready, but Apple Intelligence reads as unavailable
     // to the recommendation, so with the stop on Automatic names the
     // downloaded model.
-    let mac = MacFacts {
-        chip: HostChip::Apple(Chip::M2),
-        memory_gb: 32,
-        free_disk_bytes: u64::MAX / 2,
-        apple_ai: AppleAi::Unavailable,
-    };
+    let mac = roomy_m2_without_apple_ai();
     let beta = |job: Job| job == Job::Bot;
     let bot = |snapshot: &Snapshot| {
         let jobs = answer_for(
