@@ -987,3 +987,141 @@ fn many_conversations_paged_a_few_at_a_time_come_once_each_in_order() {
         );
     }
 }
+
+/// One `replica_write --work` turn's lines (AJ-E805 R3a's stand-in, sizes
+/// as it writes them): a data-flow record, an attachment (20 KB every
+/// fifth), the thinking and a reply every third, a command and its result,
+/// the request's blob and record.
+fn work_turn(cwd: &Path, turn: u64, at: &str) -> Vec<String> {
+    let fill = |n: usize| "replica placeholder text ".repeat(n / 25 + 1)[..n].to_owned();
+    let base = |kind: &str, part: &str| {
+        json!({"parentUuid": null, "isSidechain": false, "userType": "external", "cwd": cwd,
+            "sessionId": SESSION, "version": "2.1.330", "uuid": format!("{SESSION}-{turn}-{part}"),
+            "timestamp": at, "type": kind, "entrypoint": "cli"})
+    };
+    let assistant = |content: Value| {
+        json!({"id": format!("msg_{turn}"), "type": "message", "role": "assistant",
+            "model": "claude-opus-4-6", "content": [content], "stop_reason": "tool_use"})
+    };
+    let mut out = vec![
+        json!({"type": "data-flow-records", "sessionId": SESSION, "v": 1, "records": [{"kind": "tool", "at": at, "note": fill(60)}]}),
+    ];
+    let mut line = base("attachment", "attachment");
+    line["attachment"] =
+        json!({"type": "environment", "content": fill(if turn % 5 == 4 { 20_000 } else { 300 })});
+    out.push(line);
+    if turn.is_multiple_of(3) {
+        let mut line = base("assistant", "thinking");
+        line["message"] =
+            assistant(json!({"type": "thinking", "thinking": fill(2_200), "signature": fill(200)}));
+        out.push(line);
+        let mut line = base("assistant", "text");
+        line["message"] = assistant(json!({"type": "text", "text": fill(1_200)}));
+        out.push(line);
+    }
+    let tool = format!("toolu_{turn}");
+    let mut line = base("assistant", "tool");
+    line["message"] = assistant(
+        json!({"type": "tool_use", "id": tool, "name": "Bash", "input": {"command": "python3 -m unittest", "description": fill(1_800)}}),
+    );
+    out.push(line);
+    let mut line = base("user", "result");
+    line["message"] = json!({"role": "user", "content": [{"type": "tool_result", "tool_use_id": tool, "content": fill(5_000)}]});
+    line["toolUseResult"] = json!({"stdout": fill(4_500), "stderr": "", "interrupted": false});
+    out.push(line);
+    out.push(json!({"type": "api-request", "sessionId": SESSION, "id": format!("req_{turn}"), "timestamp": at, "tail": fill(1_200)}));
+    out.into_iter().map(|line| line.to_string()).collect()
+}
+
+/// AJ-E805 R3, measured by hand: a stand-in's transcript (one request, its
+/// turn open and growing as `--work` writes it) at 1 to 8 MB, and what a
+/// page spends on it after one more step: its turn ends read on, and the
+/// diff stat its `worked` post asks for (`cargo test -- --ignored`).
+#[test]
+#[ignore = "a measurement: run by hand for the evidence"]
+fn a_stand_ins_open_turn_measured() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path().join("calc");
+    let path = dir.path().join("t.jsonl");
+    std::fs::write(
+        &path,
+        line(
+            "user",
+            "2026-11-26T10:00:00Z",
+            &json!("Write the to-do app"),
+            &cwd,
+        ) + "\n",
+    )
+    .unwrap();
+    let budget = super::Budget::of(std::time::Duration::from_secs(60));
+    let mut turn = 0;
+    for target in [1_u64, 2, 4, 6, 8] {
+        while std::fs::metadata(&path).unwrap().len() < target * 1024 * 1024 {
+            append(&path, &work_turn(&cwd, turn, "2026-11-26T10:00:05Z"));
+            turn += 1;
+        }
+        super::ends_of(&path, &budget).unwrap();
+        append(&path, &work_turn(&cwd, turn, "2026-11-26T10:00:05Z"));
+        turn += 1;
+        let started = std::time::Instant::now();
+        super::ends_of(&path, &budget).unwrap();
+        let ends = started.elapsed();
+        let started = std::time::Instant::now();
+        let _ =
+            juggler_adapters::turn_changes::turn_changes(&path, Some(at("2026-11-26T10:00:06Z")));
+        let changes = started.elapsed();
+        let ask = crate::features::conversations::last_messages::Ask {
+            from: Some(0),
+            max: Some(60),
+            ..Default::default()
+        };
+        let page = crate::features::conversations::last_messages::read(Some(&path), &ask);
+        let started = std::time::Instant::now();
+        let again = crate::features::conversations::last_messages::read(Some(&path), &ask);
+        let read = started.elapsed();
+        let turns = crate::features::review::turn::shown(&again).unwrap();
+        let started = std::time::Instant::now();
+        let told = super::ends_from(turns);
+        let facts = started.elapsed();
+        let started = std::time::Instant::now();
+        let bare = crate::features::review::turn::ends_in(turns);
+        let bounds = started.elapsed();
+        assert_eq!(told.len(), bare.len());
+        drop(page);
+        eprintln!(
+            "AJ-E805 open turn {target} MB ({turn} steps): ends read on {ends:?}, diff stat {changes:?}; whole read with turn infos {read:?}, facts {facts:?}, bounds {bounds:?}"
+        );
+    }
+}
+
+/// AJ-E805 R3: a turn at work (the transcript's last, ending on its calls)
+/// isn't read for what it was at each page (16 to 50 ms a working
+/// session, growing with the turn); a post that asks for it gets the same
+/// facts a whole reading gives, and they're kept.
+#[test]
+fn a_turn_at_work_is_read_for_its_facts_only_when_a_post_asks() {
+    let dir = tempfile::tempdir().unwrap();
+    let cwd = dir.path().join("calc");
+    let path = dir.path().join("t.jsonl");
+    let mut lines = turns(&cwd);
+    lines.truncate(8);
+    std::fs::write(&path, lines.join("\n") + "\n").unwrap();
+    let budget = super::Budget::of(std::time::Duration::from_secs(60));
+    let ends = super::ends_of(&path, &budget).unwrap();
+    let open = ends.last().unwrap();
+    assert!(open.last && !open.on_words && open.pending);
+    assert_eq!(
+        open.facts,
+        crate::features::feed::dto::FeedTurnInfo::default()
+    );
+    assert!(!ends[0].pending, "a turn that ended is read");
+    let facts = super::facts_at(&path, open).unwrap();
+    assert_eq!(facts.request.as_deref(), Some("Now add div"));
+    assert_eq!(
+        facts.tools.first().map(|tool| tool.tool.as_str()),
+        Some("Edit")
+    );
+    let kept = super::kept(&path).unwrap();
+    assert!(!kept.last().unwrap().pending, "kept once read");
+    assert_eq!(kept.last().unwrap().facts, facts);
+}

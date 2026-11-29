@@ -78,8 +78,14 @@ pub struct TurnEnd {
     pub last: bool,
     /// It ends on the agent's words (a turn at work ends on its calls).
     pub on_words: bool,
-    /// What the turn was.
+    /// What the turn was (left unread while [`Self::pending`]).
     pub facts: FeedTurnInfo,
+    /// AJ-E805 R3: its facts aren't read yet. The transcript's last turn
+    /// ending on its calls is at work: no post tells it, and reading what
+    /// it was at every page cost the feed 16 to 50 ms a working session
+    /// (its words, calls and tests, all of the open turn), growing with
+    /// the turn. A post that asks for it reads them then ([`attach`]).
+    pub pending: bool,
 }
 
 impl TurnEnd {
@@ -361,20 +367,65 @@ fn keep_newest(ends: &mut Vec<TurnEnd>) {
     ends.drain(..over);
 }
 
-/// Each turn of a read with its request and an answer, as a turn end.
+/// Each turn of a read with its request and an answer, as a turn end;
+/// the last one's facts left [`TurnEnd::pending`] while it ends on its
+/// calls (at work).
 fn ends_from(turns: &[TurnInfo]) -> Vec<TurnEnd> {
     ends_in(turns)
         .into_iter()
         .filter_map(|end| {
+            let pending = end.last && !end.on_words;
             Some(TurnEnd {
                 offset: turns[end.start].offset,
                 at_ms: turns[end.end].at_ms?,
                 last: end.last,
                 on_words: end.on_words,
-                facts: facts_of(read_in(turns, Some(end.start), end.end)),
+                facts: if pending {
+                    FeedTurnInfo::default()
+                } else {
+                    facts_of(read_in(turns, Some(end.start), end.end))
+                },
+                pending,
             })
         })
         .collect()
+}
+
+/// The facts of `end`, one of the transcript at `path`'s turn ends: as
+/// kept, or, while [`TurnEnd::pending`], read now from the transcript's
+/// end and kept with its ends while the file is unchanged.
+fn facts_at(path: &Path, end: &TurnEnd) -> Option<FeedTurnInfo> {
+    if !end.pending {
+        return Some(end.facts.clone());
+    }
+    let (stamp, _) = now_of(path)?;
+    let page = last_messages::read(
+        Some(path),
+        &Ask {
+            max: Some(TURNS_MAX),
+            ..Ask::default()
+        },
+    );
+    let turns = shown(&page).ok()?;
+    let found = ends_in(turns)
+        .into_iter()
+        .find(|at| turns[at.start].offset == end.offset)?;
+    let facts = facts_of(read_in(turns, Some(found.start), found.end));
+    if let Ok(mut kept) = KEPT.lock()
+        && let Some(was) = kept.get_mut(path)
+        && was.stamp == stamp
+    {
+        let mut ends = was.ends.as_ref().clone();
+        if let Some(kept_end) = ends
+            .iter_mut()
+            .find(|at| at.offset == end.offset && at.pending)
+        {
+            kept_end.facts = facts.clone();
+            kept_end.pending = false;
+        }
+        was.ends = Arc::new(ends);
+    }
+    Some(facts)
 }
 
 /// A turn's facts, through the summary's reading (its words guarded, its
@@ -484,7 +535,7 @@ pub fn attach(state: &Arc<AppState>, items: &mut [FeedItemInfo], budget: &Budget
             continue;
         };
         if let Some(ends) = ends_of(&path, budget) {
-            item.facts.turn = self::at(&ends, item.at_ms).map(|end| end.facts.clone());
+            item.facts.turn = self::at(&ends, item.at_ms).and_then(|end| facts_at(&path, end));
         }
     }
 }
