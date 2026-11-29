@@ -376,15 +376,7 @@ pub fn whole_number(value: f64) -> String {
     // Rounded and clamped first: the cast can't truncate or wrap.
     #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
     let whole = value.round().clamp(0.0, 1e15) as u64;
-    let digits = whole.to_string();
-    let mut out = String::with_capacity(digits.len() + digits.len() / 3);
-    for (index, digit) in digits.chars().enumerate() {
-        if index > 0 && (digits.len() - index).is_multiple_of(3) {
-            out.push(',');
-        }
-        out.push(digit);
-    }
-    out
+    juggler_handover::pipeline::thousands(whole)
 }
 
 impl CreditsDisplay {
@@ -895,6 +887,18 @@ pub fn quota_display_as(
     };
     let five_hour = named(five_hour, &sourced_five_hour);
     let weekly = named(weekly, &sourced_weekly);
+    // A window read from its own readings alone (a model's week, the
+    // month), with its own stale note.
+    let own_window = |samples: &[quota::QuotaSample], kind: WindowKind| {
+        let reading =
+            quota::evaluate_window(&[], samples, account_id, kind, QuotaCap::default(), now_ms);
+        let runway = runway_display(samples, &[], kind, now_ms);
+        let mut window = window_display(&reading, QuotaCap::default(), &runway);
+        window.stale_note_ms = reading
+            .measured_at
+            .filter(|ts| now_ms.saturating_sub(*ts) > quota::STALE_AFTER_MS);
+        window
+    };
     // Each model's own week, evaluated on its own readings alone: the
     // account's use of every model says nothing about one model's share.
     let model_weeks = if unavailable_reason.is_some() {
@@ -904,20 +908,7 @@ pub fn quota_display_as(
             .iter()
             .filter_map(|(model, rows)| {
                 let samples: Vec<_> = rows.iter().map(|(sample, _)| *sample).collect();
-                let week = WindowKind::Weekly { anchor_ms: None };
-                let reading = quota::evaluate_window(
-                    &[],
-                    &samples,
-                    account_id,
-                    week,
-                    QuotaCap::default(),
-                    now_ms,
-                );
-                let runway = runway_display(&samples, &[], week, now_ms);
-                let mut window = window_display(&reading, QuotaCap::default(), &runway);
-                window.stale_note_ms = reading
-                    .measured_at
-                    .filter(|ts| now_ms.saturating_sub(*ts) > quota::STALE_AFTER_MS);
+                let window = own_window(&samples, WindowKind::Weekly { anchor_ms: None });
                 Some(ModelWeekDisplay {
                     model: model.clone(),
                     window: named(Some(window), rows)?,
@@ -940,23 +931,7 @@ pub fn quota_display_as(
             .unwrap_or_default();
         let samples: Vec<_> = sourced.iter().map(|(sample, _)| *sample).collect();
         (!samples.is_empty())
-            .then(|| {
-                let month = WindowKind::Monthly;
-                let reading = quota::evaluate_window(
-                    &[],
-                    &samples,
-                    account_id,
-                    month,
-                    QuotaCap::default(),
-                    now_ms,
-                );
-                let runway = runway_display(&samples, &[], month, now_ms);
-                let mut window = window_display(&reading, QuotaCap::default(), &runway);
-                window.stale_note_ms = reading
-                    .measured_at
-                    .filter(|ts| now_ms.saturating_sub(*ts) > quota::STALE_AFTER_MS);
-                named(Some(window), &sourced)
-            })
+            .then(|| named(Some(own_window(&samples, WindowKind::Monthly)), &sourced))
             .flatten()
     };
     // Each window shown, as the one rule reads it (a window the plan
@@ -1013,16 +988,25 @@ fn adapter_capabilities(harness: &str) -> Option<juggler_adapter::Capabilities> 
     static CAPS: std::sync::OnceLock<
         std::collections::BTreeMap<String, juggler_adapter::Capabilities>,
     > = std::sync::OnceLock::new();
-    CAPS.get_or_init(|| {
+    per_adapter(&CAPS, |adapter| adapter.capabilities())
+        .get(harness)
+        .copied()
+}
+
+/// What every built-in adapter answers to `answer`, by tool id, read once
+/// from the built-in registry into `cell`.
+fn per_adapter<T>(
+    cell: &'static std::sync::OnceLock<std::collections::BTreeMap<String, T>>,
+    answer: impl Fn(&dyn juggler_adapter::HarnessAdapter) -> T,
+) -> &'static std::collections::BTreeMap<String, T> {
+    cell.get_or_init(|| {
         let registry = crate::state::default_registry();
         registry
             .ids()
             .into_iter()
-            .filter_map(|id| Some((id.to_string(), registry.get(&id)?.capabilities())))
+            .filter_map(|id| Some((id.to_string(), answer(registry.get(&id)?.as_ref()))))
             .collect()
     })
-    .get(harness)
-    .copied()
 }
 
 /// A built-in adapter's spec, by tool id (`None` for a tool with no
@@ -1031,15 +1015,7 @@ fn adapter_spec(harness: &str) -> Option<juggler_adapter::ToolSpec> {
     static SPECS: std::sync::OnceLock<
         std::collections::BTreeMap<String, juggler_adapter::ToolSpec>,
     > = std::sync::OnceLock::new();
-    SPECS
-        .get_or_init(|| {
-            let registry = crate::state::default_registry();
-            registry
-                .ids()
-                .into_iter()
-                .filter_map(|id| Some((id.to_string(), registry.get(&id)?.spec())))
-                .collect()
-        })
+    per_adapter(&SPECS, |adapter| adapter.spec())
         .get(harness)
         .cloned()
 }
