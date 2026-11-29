@@ -441,10 +441,13 @@ test.describe("the stand-up feed", () => {
         for (const line of [...sentences, ...followups]) expect(line).not.toMatch(/\bworked on\b|\bwas active\b|\bactivity in\b/iu);
         if (state.off) {
           await expect(page.getByTestId("feed-read-note")).toHaveCount(1);
-          for (const line of sentences) expect(line).toMatch(/ was busy (for \d+ minutes|until [^.]+) [a-z ]+\. Open it to see what changed\.$/u);
+          for (const line of sentences) expect(line).toMatch(/ was busy ((for \d+ minutes|until [^.]+) [a-z ]+|overnight[^,.]*, until [^.]+)\. Open it to see what changed\.$/u);
         } else {
           await expect(page.getByTestId("feed-read-note")).toHaveCount(0);
-          await expect(page.getByTestId("feed-rollup")).toHaveCount(1);
+          // 0.5.3 H14: the rollup's three sessions are named once, in its
+          // sentence (chips that open them): no list under it.
+          await expect(page.getByTestId("feed-rollup")).toHaveCount(0);
+          await expect(page.getByTestId("feed-sentence").filter({ hasText: /had 3 sessions/u })).toHaveCount(1);
           await expect(page.getByTestId("feed-thread")).toHaveCount(1);
           if (state.name === "standup-ai") {
             await expect(page.getByTestId("feed-summary-line").first()).toHaveText(LINES.parser.line);
@@ -458,6 +461,31 @@ test.describe("the stand-up feed", () => {
         await page.screenshot({ path: resolve(OUT, `${state.name}-1280-${theme}.png`) });
       });
     }
+    // 0.5.3 H18: in a 390 px window the first post's header ("Claude app ·
+    // work-max · api · Date parser") ran over its time; the meta now
+    // shrinks and clips, and no post's time sits under its words.
+    test(`home feed — standup-template — 390 — ${theme}`, gate("68-home-feed"), async ({ page }) => {
+      const home = standupHome(STORY_T0, false);
+      await seed(page, home.fixture, theme, { width: 390, height: 1800 }, {
+        feed: home.feed,
+        summary: home.summary,
+        now: STORY_T0,
+        globals: {
+          __AIJ_QUOTA_DISPLAY__: home.quota, __AIJ_PLACES__: home.places, __AIJ_MESSAGES__: home.messages, __AIJ_NOTICES__: home.notices,
+          __AIJ_AI_JOBS__: modelJobs(), __AIJ_FEED_LINES__: {}, __AIJ_APP_SETTINGS__: {},
+        },
+      });
+      const posts = page.getByTestId("feed-card");
+      await expect(posts.first()).toBeVisible();
+      for (const post of await posts.all()) {
+        const who = await post.locator("[id$='-who']").first().boundingBox();
+        const time = await post.locator("p time").first().boundingBox();
+        if (!who || !time) continue;
+        expect(who.x + who.width, "the header's words end before its time").toBeLessThanOrEqual(time.x + 0.5);
+      }
+      await page.mouse.move(0, 0);
+      await page.screenshot({ path: resolve(OUT, `standup-template-390-${theme}.png`) });
+    });
   }
 });
 

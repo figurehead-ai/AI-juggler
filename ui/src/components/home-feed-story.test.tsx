@@ -101,7 +101,9 @@ describe("AJ-E3713 R2 — posts", () => {
     const [app, own] = await screen.findAllByTestId("feed-card");
     expect(within(app!).getByTestId("app-icon")).toBeTruthy();
     expect(within(app!).getByText("Claude app").tagName).toBe("B");
-    expect(app!.textContent).toContain("· work-max");
+    // 0.5.3 H18: the "·" between the header's parts is drawn by
+    // `.meta-line`; the spoken name keeps a separator.
+    expect(app!.textContent).toContain("Claude app, work-max");
     expect(within(app!).getByTestId("feed-sentence").textContent).toBe("Claude app finished Session a in web-app.");
     expect(within(own!).getByTestId("post-mark")).toBeTruthy();
     expect(within(own!).getByText("AI Juggler")).toBeTruthy();

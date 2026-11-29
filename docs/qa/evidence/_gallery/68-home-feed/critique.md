@@ -1,7 +1,22 @@
-<!-- captures: 6466fa52914e -->
+<!-- captures: 6d477aad843a -->
 # 68-home-feed: Home's two columns and its activity feed (D-118): pinned needs, the narrated stream with rollups and the away digest, Your apps and Runway by account, at 1024, 1280, 1440 and stacked, each section folded, empty and flooded
 
 Design critique (D-57, AJ-E2814), against the approved home-feed design (2026-11-14) and its mock (`AIJuggler-design-refs/calm-ui/home-feed/`).
+
+## 0.5.3 the walk batch (2026-11-29, Opus, both themes): H12, H14, H15, H16, H18, H19, D-157
+
+Every capture of the family re-shot (`home-feed-gallery.spec.ts`, 64 passed, axe clean). Opened by eye: standup-template-1280 light, standup-template-390 dark and light, standup-ai-1280 dark; a Sonnet check opened about 40 more against HEAD's, and nothing showed overlap, a cut word or a real name.
+- **What changed:**
+  - **H12, every state:** counts say "sessions" ("7 sessions" by the headline, "2 sessions · 1 working", "1 session · idle", "No sessions"); Your apps' buttons read "Go to" (running) and "Start"; ChatGPT's unnamed profile reads "Default".
+  - **H16:** a Claude app post's meta line names its profile as the rail does, "Claude app · Work Max · api", and the rollup says "Work Max had 3 sessions this afternoon". Before, "work-max" (the first cut matched the App's key against the place's short name, never its id). A profile no place names keeps its label ("personal").
+  - **H14:** the rollup's three sessions are named once, as chips in its sentence; the list under the diff stat that named them again is gone.
+  - **H15:** the morning thread's last line reads "28 min later · Stopped to ask you."; the question is said once, in the lead ("Needs your call: …").
+  - **H18:** the meta line is `.meta-line` (the rail's and Your apps' pattern): its parts wrap as wholes and the time keeps the right edge. New `standup-template-390-{dark,light}.png`: "Claude app · Work Max" then "api · Date parser" on a second line, the time beside the first; before, the meta ran over the time. The spec checks no post's words reach its time.
+  - **D-157:** the AI lines carry no Beta pill ("Summary by Apple's built-in AI", Show its words, This is wrong), as f4f39996e built.
+  - **Codex CLI posts** (g21, g24, g63): the honest fallback ("… was busy overnight, until 1:53 AM. Open it to see what changed.") where they read "worked on" (Part A; H19's wording).
+  - g21 and g24 are taller by one line for that.
+- **Judged:** the header reads calmer with the time at the right edge, as the needs card's "waiting 4 min". At 390 a three-line header (the rollup's "Claude app / Work Max / shop" beside a range "1:10 PM–1:50 PM") is the tallest case and still reads in order.
+- **Weak:** at 390 the rollup's header takes three lines; a shorter time range would save one. A profile no place names stays lowercase ("personal"), by design (its label as the item carries it).
 
 ## 0.5.3 AJ-E3705 Part B (2026-11-28, Opus, both themes): the stand-up feed
 

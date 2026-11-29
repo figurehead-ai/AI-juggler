@@ -80,11 +80,18 @@ function asStory(parts: ReturnType<typeof sentence>, author: PostAuthor): StoryP
  * time in its name). */
 function Who({ id, author, at, when, unread, meta }: { id: string; author: PostAuthor; at: number; when: string; unread: boolean; meta?: ReactNode }): JSX.Element {
   return (
-    <p className="flex min-w-0 items-baseline gap-1.5 text-meta text-muted">
-      <span id={`${id}-who`} className="flex min-w-0 items-baseline gap-1.5">
-        <b className="shrink-0 font-semibold text-ink">{author.name}</b>
-        {author.place && <span className="truncate">· {author.place}</span>}
-        {meta}
+    <p className="flex min-w-0 items-start gap-1.5 text-meta text-muted">
+      {/* 0.5.3 H18: at 390 px the meta ran over the time, then (clipped)
+          lost its words. Its parts wrap as wholes on `.meta-line` (the
+          rail's and Your apps' pattern: the "·" a wrapped part would start
+          its line with is clipped), and the time keeps its own place. The
+          spoken name keeps its separators (sr-only). */}
+      <span id={`${id}-who`} className="block min-w-0 flex-1 overflow-hidden">
+        <span className="meta-line items-baseline">
+          <b className="shrink-0 whitespace-nowrap font-semibold text-ink">{author.name}</b>
+          {author.place && <span className="min-w-0 max-w-full truncate"><span className="sr-only">, </span>{author.place}</span>}
+          {meta}
+        </span>
         {unread && <span className="sr-only">, unread</span>}
       </span>
       <time className="shrink-0" dateTime={new Date(at).toISOString()} title={exactWhen(at)} aria-label={exactWhen(at)}>· {when}</time>
@@ -123,11 +130,11 @@ function Meta({ post, title, onOpen }: { post: FeedItemInfo; title: string | nul
   if (!where && !title) return null;
   return (
     <>
-      {where && <span className="shrink-0 truncate" data-testid="feed-meta-where">· {where}</span>}
+      {where && <span className="min-w-0 max-w-full truncate" data-testid="feed-meta-where"><span className="sr-only">, </span>{where}</span>}
       {title && (
-        <span className="flex min-w-0 items-baseline gap-1.5">
-          ·
-          <button type="button" title={title} onClick={onOpen} className="min-w-0 truncate rounded-md bg-accent-soft px-1.5 text-left font-semibold text-accent-hi outline-none hover:bg-accent/20 focus-visible:ring-1 focus-visible:ring-accent/60" data-testid="feed-meta-title">
+        <span className="min-w-0 max-w-full">
+          <span className="sr-only">, </span>
+          <button type="button" title={title} onClick={onOpen} className="max-w-full truncate rounded-md bg-accent-soft px-1.5 text-left align-baseline font-semibold text-accent-hi outline-none hover:bg-accent/20 focus-visible:ring-1 focus-visible:ring-accent/60" data-testid="feed-meta-title">
             {title}
           </button>
         </span>

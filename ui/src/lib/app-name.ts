@@ -113,18 +113,20 @@ export function hostWords(host: string | null | undefined): string | null {
 /** 0.5.3 H16: a post's or a row's profile in the words the rail and Home
  * use ("Work Max", the place's `profile`), never its folder's id
  * ("work-max"). `appKey`: the App's id as the feed carries it
- * (`app:<host>:<instance>`); `fallback`: the label the item came with,
+ * (`app:<host>:<the profile's folder>`, its place's id); `fallback`: the label the item came with,
  * shown when no remembered place matches (a CLI App's Account name is
  * already its display name). */
 /** What `profileWords` reads of a remembered app or profile. */
-export type ProfileSource = { app_id: string | null; instance: string | null; profile: string | null };
+export type ProfileSource = { id: string; app_id: string | null; instance: string | null; profile: string | null };
 
 export function profileWords(appKey: string | null | undefined, fallback: string | null | undefined, places: readonly ProfileSource[] | null | undefined): string | null {
-  const parts = appKey?.startsWith("app:") ? appKey.split(":") : null;
-  if (parts && parts.length >= 3 && places) {
-    const host = parts[1];
-    const instance = parts.slice(2).join(":");
-    const place = places.find((one) => one.app_id === host && one.instance === instance);
+  if (appKey?.startsWith("app:") && places) {
+    // The App's key is its remembered place's id (`app:<host>:<the
+    // profile's folder>`, `entities::desktop_app_id`): matched whole. The
+    // SU1 walk's gallery showed "work-max" beside the rail's "Work Max":
+    // the first cut compared the key's folder path to the place's short
+    // instance name, which never matched a real key.
+    const place = places.find((one) => one.id === appKey);
     if (place?.profile) return place.profile;
   }
   return fallback || null;

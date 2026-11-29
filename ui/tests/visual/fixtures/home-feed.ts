@@ -316,7 +316,7 @@ export function releaseWalkFeed(now: number): FeedItemInfo[] {
 export function standupHome(now: number, off = false) {
   const base = storyHome(now);
   const at = (minutes: number) => now - minutes * MIN;
-  const WORK_MAX = { kind: "app", name: null, provider: "claude-code", folder: "claude-work", folder_label: "work-max", desktop: true, turn_ends: true, app: "app:claude-app:work-max" } as const;
+  const WORK_MAX = { kind: "app", name: null, provider: "claude-code", folder: "claude-work", folder_label: "work-max", desktop: true, turn_ends: true, app: "app:claude-app:/Users/you/Profiles/Work" } as const;
   const PERSONAL_APP = { kind: "app", name: null, provider: "claude-code", folder: "claude-personal", folder_label: "personal", desktop: true, turn_ends: true, app: "app:claude-app:personal" } as const;
   type Turn = NonNullable<FeedItemInfo["facts"]["turn"]>;
   const TURN: Turn = { request: null, excerpt: null, question: null, said: null, not_done: null, undone: false, failed_command: null, tests_count: null, tools: [], commands: 0, commands_failed: 0, tests: null, test_runs: 0 };
