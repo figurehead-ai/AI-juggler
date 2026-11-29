@@ -36,13 +36,10 @@ impl Seen {
     #[must_use]
     pub fn of(path: &Path) -> Option<Self> {
         let meta = std::fs::metadata(path).ok()?;
-        #[cfg(unix)]
-        let (dev, ino) = {
-            use std::os::unix::fs::MetadataExt as _;
-            (meta.dev(), meta.ino())
-        };
-        #[cfg(not(unix))]
-        let (dev, ino) = (0, 0);
+        // The platform seam's identity (a system that can't tell yet reads
+        // as one file, and the length still guards it).
+        let (dev, ino) =
+            juggler_platform::transfer::file_id(path).map_or((0, 0), |id| (id.device, id.inode));
         Some(Self {
             dev,
             ino,

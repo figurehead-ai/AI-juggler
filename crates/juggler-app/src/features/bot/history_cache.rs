@@ -35,8 +35,8 @@ pub fn local_cache(state: &Arc<AppState>) -> Arc<dyn LocalCache> {
         about: About {
             id: ID,
             name: "Bot's conversation",
-            speeds_up: "Bot's one conversation, on this Mac only: your questions and its answers, with the records they cite, so follow-ups and search in it work.",
-            slower: "Every question and answer you asked Bot is deleted from this Mac, as Clear the conversation does; your notes and watches stay. You can't undo this.",
+            speeds_up: "Bot's one conversation, on this computer only: your questions and its answers, with the records they cite, so follow-ups and search in it work.",
+            slower: "Every question and answer you asked Bot is deleted from this computer, as Clear the conversation does; your notes and watches stay. You can't undo this.",
             trim: Trim::Partly,
             own_switch: Some(OwnSwitch {
                 name: "Bot",
