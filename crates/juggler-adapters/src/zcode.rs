@@ -752,7 +752,7 @@ impl ToolTranscripts for ZCodeAdapter {
         })
     }
     /// AJ-E3705 Part C: a session's turns from the store, read-only
-    /// ([`crate::common::store_turns`]).
+    /// (`common::store_turns`).
     fn stored_turns(
         &self,
         reference: &Path,

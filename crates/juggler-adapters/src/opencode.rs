@@ -713,7 +713,7 @@ impl ToolTranscripts for OpenCodeAdapter {
         crate::opencode_store::stored_conversations(&self.db_path(state_dir))
     }
     /// AJ-E3705 Part C: a session's turns from the 1.x store, read-only
-    /// ([`crate::common::store_turns`]).
+    /// (`common::store_turns`).
     fn stored_turns(
         &self,
         reference: &Path,

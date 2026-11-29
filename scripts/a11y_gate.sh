@@ -66,6 +66,9 @@ AJ_AXE_GALLERY=1 AJ_A11Y_EVIDENCE=1 pnpm exec playwright test \
   tests/visual/toast-narrow.spec.ts \
   tests/visual/tooltip-overflow.spec.ts \
   tests/visual/watches-gallery.spec.ts \
+  tests/visual/app-reach-gallery.spec.ts \
+  tests/visual/sign-in-a11y.spec.ts \
+  tests/visual/zcode-gallery.spec.ts \
   "$@"
 tests=$?
 summary=0

@@ -551,6 +551,8 @@ impl ToolLaunch for HermesAdapter {
         while crate::hermes_gateway::running(home) != Some(gateway.pid())
             && std::time::Instant::now() < until
         {
+            // poll: the gateway's own record naming it, bounded by
+            // GATEWAY_RECORDED_WITHIN, once per gateway AI Juggler starts.
             std::thread::sleep(std::time::Duration::from_millis(25));
         }
         Ok(Some(Box::new(gateway)))
