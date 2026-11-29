@@ -83,7 +83,7 @@ export function useMoves(conversation: string | null = null): [MoveRecordInfo[] 
 
 /** The Undo sheet's line under its title: what it puts back. 0.5.3 (the
  * B1 walk): an Artifact repair said "Its worktree belongs to … again". */
-export function undoSubtitle(move: MoveRecordInfo): string {
+function undoSubtitle(move: MoveRecordInfo): string {
   const day = dayOf(move.at_ms);
   if (!move.repair) return `It goes back to ${move.from}, as it was on ${day}.`;
   const pages = move.repair_watches;
