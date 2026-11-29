@@ -63,7 +63,7 @@ const KINDS = [
 const text = (parts: readonly StoryPart[]) => storyText(parts);
 
 /** The fallback's exact forms, the only "was busy" there is. */
-const FALLBACK = /^.+ was busy (for \d+ (minute|minutes|hour|hours)( \d+ (minute|minutes))? |until \d{1,2}:\d{2}(\s?[AP]M)? )(this|yesterday|overnight|on) ?[^.]*\. Open it to see what changed\.$/u;
+const FALLBACK = /^.+ was busy ((for \d+ (minute|minutes|hour|hours)( \d+ (minute|minutes))? |until \d{1,2}:\d{2}(\s?[AP]M)? )(this|yesterday|overnight|on) ?[^.]*|overnight[^,.]*, until \d{1,2}:\d{2}(\s?[AP]M)?)\. Open it to see what changed\.$/u;
 
 function banned(line: string): string | null {
   if (/\bworked on\b/iu.test(line)) return "worked on";
@@ -166,10 +166,13 @@ describe("AJ-E3705 Part B — the stand-up's rules", () => {
     expect(thread.follow).toHaveLength(2);
     const told = threadStory(thread.post, thread.follow, NOW);
     expect(text([...told.lead, ...told.rest])).toBe("This morning, 3 turns on Gallery lazy loading: tried lazy loading on the gallery, but 2 of the 48 tests fail now. Needs your call: “Should I try again with a batch of 10 images?”");
-    expect(thread.follow.map((one) => text(turnLine(one)))).toEqual([
+    // 0.5.3 H15: the newest turn's question is the lead's status, so its
+    // own line doesn't say it again; an older ask keeps its question.
+    expect(thread.follow.map((one, at) => text(followUp(one, at === thread.follow.length - 1)))).toEqual([
       "Rolled the lazy loading back and kept the alt-text fixes; 5 files changed, and all 48 tests pass.",
-      "Asked you: “Should I try again with a batch of 10 images?”",
+      "Stopped to ask you.",
     ]);
+    expect(text(turnLine(thread.follow[1]!))).toBe("Asked you: “Should I try again with a batch of 10 images?”");
     // The afternoon's turn of the same session is a post of its own.
     const tried = items.find((one) => one.facts.turn?.said?.startsWith("I tried"))!;
     const later = { ...tried, id: "c:acc-lab:Gallery:pm", at_ms: NOW - 5 * MIN };
@@ -189,5 +192,9 @@ describe("AJ-E3705 Part B — the stand-up's rules", () => {
     expect(text(fallbackStory(notes!, NOW))).toBe("Weekly notes was busy for 25 minutes this afternoon. Open it to see what changed.");
     expect(text(fallbackStory(long!, NOW))).toMatch(/^Long run was busy until 9:12\s?(AM)? this morning\. Open it to see what changed\.$/u);
     expect(periodWords(NOW - 86_400_000, NOW)).toBe("yesterday afternoon");
+    // 0.5.3 H19: overnight leads, then until when.
+    const night = { ...long!, at_ms: new Date(2026, 10, 28, 1, 53).getTime() };
+    expect(text(fallbackStory(night, NOW))).toMatch(/^Long run was busy overnight, until 1:53\s?(AM)?\. Open it to see what changed\.$/u);
+    expect(text(fallbackStory({ ...night, at_ms: night.at_ms - 86_400_000 }, NOW))).toMatch(/^Long run was busy overnight yesterday, until 1:53\s?(AM)?\./u);
   });
 });

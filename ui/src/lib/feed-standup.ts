@@ -198,9 +198,11 @@ export function turnStory(item: FeedItemInfo): Told {
 
 /** A turn as a follow-up line under its session's post ("↳ 9:12 ·
  * Changed 6 files; the tests fail."). */
-export function turnLine(item: FeedItemInfo): StoryPart[] {
+export function turnLine(item: FeedItemInfo, newest = false): StoryPart[] {
   const turn = item.facts.turn;
-  if (turn?.question) return [words(`Asked you: “${turn.question}”`)];
+  // 0.5.3 H15: the thread's newest turn's question is its lead's status
+  // ("Needs your call: …"); its own line says only that it stopped to ask.
+  if (turn?.question) return [words(newest ? "Stopped to ask you." : `Asked you: “${turn.question}”`)];
   const said = doneLead(turn?.said);
   const head = said ?? factsLead(item);
   const text = typeof head === "string" ? head : head.clause;
@@ -278,7 +280,9 @@ export function fallbackStory(item: FeedItemInfo, now: number = Date.now()): Sto
   const duration = item.facts.duration_ms ?? null;
   const period = periodWords(item.at_ms, now);
   const within = duration !== null && duration >= 60_000 && periodOf(item.at_ms - duration) === periodOf(item.at_ms);
-  const busy = within ? `was busy for ${longDuration(duration)} ${period}` : `was busy until ${clock(item.at_ms)} ${period}`;
+  // 0.5.3 H19: "was busy overnight, until 1:53 AM", not "until 1:53 AM overnight".
+  const until = period.startsWith("overnight") ? `${period}, until ${clock(item.at_ms)}` : `until ${clock(item.at_ms)} ${period}`;
+  const busy = within ? `was busy for ${longDuration(duration)} ${period}` : `was busy ${until}`;
   return [subject(item.subject || "A conversation"), words(` ${busy}. ${OPEN_TO_SEE}`)];
 }
 
@@ -302,8 +306,12 @@ function rolledState(item: FeedItemInfo): string {
  * "work-max had 3 sessions this morning: <chip> finished with its tests
  * passing, <chip> asks you, and <chip> hit an error and stopped." Up to
  * three named, then how many more. `open` opens each one's own thing. */
+/** How many sessions a stand-up rollup's sentence names; the rest are
+ * listed under it (0.5.3 H14: never named twice). */
+export const ROLLUP_NAMED = 3;
+
 export function rollupStory(who: string, items: readonly FeedItemInfo[], now: number = Date.now()): StoryPart[] {
-  const shown = items.slice(0, 3);
+  const shown = items.slice(0, ROLLUP_NAMED);
   const parts: StoryPart[] = [words(`${who} had ${items.length} sessions ${periodWords(items[0]!.at_ms, now)}: `)];
   shown.forEach((item, at) => {
     if (at > 0) parts.push(words(at === shown.length - 1 && items.length === shown.length ? ", and " : ", "));

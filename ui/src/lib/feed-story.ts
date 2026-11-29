@@ -304,11 +304,11 @@ export function laterWords(at: number, from: number): string {
 }
 
 /** A follow-up's words: what came next for the same thing, short. */
-export function followUp(item: FeedItemInfo): StoryPart[] {
+export function followUp(item: FeedItemInfo, newest = false): StoryPart[] {
   const { facts } = item;
   switch (item.kind) {
     case "finished":
-      if (isTurnPost(item)) return turnLine(item);
+      if (isTurnPost(item)) return turnLine(item, newest);
       return [subject(item.subject), words(` finished${facts.duration_ms ? ` in ${durationWords(facts.duration_ms)}` : ""}.`)];
     case "failed":
       return [subject(item.subject), words(` stopped with an error${facts.detail ? ` (${facts.detail})` : ""}.`)];

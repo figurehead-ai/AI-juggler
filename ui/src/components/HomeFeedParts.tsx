@@ -221,7 +221,7 @@ export function PostThread({ from, follow, shownAll, onAll, onOpen, onPool }: {
       )}
       {shown.map((item) => (
         <p key={item.id} className="min-w-0" data-testid="feed-followup" data-level={item.level}>
-          <span className="text-faint">{laterWords(item.at_ms, from)}</span> · <Story parts={followUp(item)} onOpen={() => onOpen(item)} onPool={() => onPool(item)} />
+          <span className="text-faint">{laterWords(item.at_ms, from)}</span> · <Story parts={followUp(item, item === follow[follow.length - 1])} onOpen={() => onOpen(item)} onPool={() => onPool(item)} />
         </p>
       ))}
     </div>

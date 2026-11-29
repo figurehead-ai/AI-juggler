@@ -27,7 +27,7 @@ import { FeedSummary } from "./FeedSummary";
 import { exactWhen, feedWhen, rollupSentence, said, sentence } from "../lib/feed-words";
 import { attachmentOf, changesOf, postAuthor, story, type Attachment, type PostAuthor, type StoryPart } from "../lib/feed-story";
 import { stateOf, threadOf, type FeedCard, type FeedThing } from "../lib/feed-rollup";
-import { isTurnPost, rollupStory, threadStory, turnStory, type Told } from "../lib/feed-standup";
+import { isTurnPost, ROLLUP_NAMED, rollupStory, threadStory, turnStory, type Told } from "../lib/feed-standup";
 import { needWord, type RailItem } from "../lib/rail-items";
 import type { FeedItemInfo } from "../lib/ipc/feed";
 import type { ReviewAsk } from "../lib/ipc/turn-review";
@@ -200,9 +200,15 @@ function toldOf(card: FeedCard, post: FeedItemInfo, follow: readonly FeedItemInf
 }
 
 /** A rollup's things: three, then Show all in place. */
-function Rolled({ card, now, actions }: { card: FeedCard; now: number; actions: CardActions }): JSX.Element {
+function Rolled({ card, now, actions }: { card: FeedCard; now: number; actions: CardActions }): JSX.Element | null {
   const [all, setAll] = useState(false);
-  const shown = all ? card.things : card.things.slice(0, SAMPLES);
+  // 0.5.3 H14: a stand-up rollup's sentence names its first sessions as
+  // chips that open them; the list holds only the rest, never a second
+  // naming.
+  const named = card.things.every((thing) => isTurnPost(stateOf(thing))) ? ROLLUP_NAMED : 0;
+  const rest = card.things.slice(named);
+  const shown = all ? rest : rest.slice(0, SAMPLES);
+  if (rest.length === 0) return null;
   return (
     <div className="mb-2 ml-0.5 border-l-2 border-divider py-0.5 pl-3">
       <ul className="flex flex-col gap-0.5" data-testid="feed-rollup">
@@ -217,9 +223,9 @@ function Rolled({ card, now, actions }: { card: FeedCard; now: number; actions: 
           );
         })}
       </ul>
-      {card.things.length > SAMPLES && (
+      {rest.length > SAMPLES && (
         <button type="button" aria-expanded={all} onClick={() => setAll((was) => !was)} className="rounded text-label text-ink-2 outline-none hover:underline focus-visible:ring-1 focus-visible:ring-accent/60" data-testid="feed-rollup-all">
-          {all ? "Show fewer" : `Show all ${card.things.length}`}
+          {all ? "Show fewer" : `Show all ${rest.length}`}
         </button>
       )}
     </div>
