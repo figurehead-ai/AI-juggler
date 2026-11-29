@@ -712,20 +712,19 @@ impl ToolTranscripts for OpenCodeAdapter {
     ) -> Vec<juggler_adapter::conversation::StoredConversation> {
         crate::opencode_store::stored_conversations(&self.db_path(state_dir))
     }
-    /// AJ-E3705 Part C: a session's turns from the 1.x store, read-only
-    /// (`common::store_turns`).
+    /// AJ-E3705 Part C: the 1.x store's turns, read only (`opencode_store::TURNS`).
     fn stored_turns(
         &self,
         reference: &Path,
         window: juggler_adapter::stored_turns::StoredWindow,
     ) -> Option<juggler_adapter::stored_turns::StoredTurns> {
-        crate::common::store_turns::read(&crate::opencode_store::TURNS, reference, window)
+        crate::opencode_store::TURNS.read(reference, window)
     }
     fn stored_turns_stamp(
         &self,
         reference: &Path,
     ) -> Option<juggler_adapter::stored_turns::StoreStamp> {
-        crate::common::store_turns::stamp(&crate::opencode_store::TURNS, reference)
+        crate::opencode_store::TURNS.stamp(reference)
     }
 }
 

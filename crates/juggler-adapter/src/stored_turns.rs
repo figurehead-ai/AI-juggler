@@ -89,19 +89,19 @@ pub struct StoredCall {
     pub tool: String,
     /// What it did in a few words (`ran "pnpm test"`, `Edit a.ts`).
     pub line: String,
-    /// Its own short description.
+    /// Its input's `description` (its own few words), when stored.
     pub description: Option<String>,
-    /// A command it ran.
+    /// Its input's `command` (a shell call's), when stored.
     pub command: Option<String>,
-    /// A file it read or wrote.
+    /// Its input's file (`file_path`, or `OpenCode`'s `filePath`).
     pub file_path: Option<String>,
-    /// A folder it looked in.
+    /// Its input's folder (`path`), when stored.
     pub path: Option<String>,
-    /// What a search looked for.
+    /// Its input's search (`pattern`), when stored.
     pub pattern: Option<String>,
-    /// A web search's words.
+    /// Its input's web search (`query`), when stored.
     pub query: Option<String>,
-    /// A subagent's kind.
+    /// Its input's subagent kind (`subagent_type`), when stored.
     pub subagent_type: Option<String>,
     /// When it was made, epoch ms.
     pub at_ms: Option<i64>,

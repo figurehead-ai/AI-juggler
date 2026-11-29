@@ -751,20 +751,19 @@ impl ToolTranscripts for ZCodeAdapter {
                 .collect()
         })
     }
-    /// AJ-E3705 Part C: a session's turns from the store, read-only
-    /// (`common::store_turns`).
+    /// AJ-E3705 Part C: the store's turns, read only (`zcode_sessions::TURNS`).
     fn stored_turns(
         &self,
         reference: &Path,
         window: juggler_adapter::stored_turns::StoredWindow,
     ) -> Option<juggler_adapter::stored_turns::StoredTurns> {
-        crate::common::store_turns::read(&crate::zcode_sessions::TURNS, reference, window)
+        crate::zcode_sessions::TURNS.read(reference, window)
     }
     fn stored_turns_stamp(
         &self,
         reference: &Path,
     ) -> Option<juggler_adapter::stored_turns::StoreStamp> {
-        crate::common::store_turns::stamp(&crate::zcode_sessions::TURNS, reference)
+        crate::zcode_sessions::TURNS.stamp(reference)
     }
     fn subagent_support(&self) -> juggler_adapter::SubagentSupport {
         juggler_adapter::SubagentSupport::NotSupported(

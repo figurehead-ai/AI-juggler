@@ -111,11 +111,27 @@ fn stamp_in(conn: &Connection, id: &str) -> Option<StoreStamp> {
     .ok()
 }
 
-/// What the session a link names is now; `None` when it isn't one of
-/// this family's, or the store can't be read.
-pub(crate) fn stamp(family: &Family, reference: &Path) -> Option<StoreStamp> {
-    let (db, id) = family.parts(reference)?;
-    stamp_in(&open(family, &db)?, &id)
+impl Family {
+    /// What the session a link names is now; `None` when it isn't one of
+    /// this family's, or the store can't be read.
+    pub(crate) fn stamp(&self, reference: &Path) -> Option<StoreStamp> {
+        let (db, id) = self.parts(reference)?;
+        stamp_in(&open(self, &db)?, &id)
+    }
+
+    /// The session's turns that `window` names; `None` when the link isn't
+    /// one of this family's, the store can't be read, or a row isn't in the
+    /// shape read (refused whole).
+    pub(crate) fn read(&self, reference: &Path, window: StoredWindow) -> Option<StoredTurns> {
+        let (db, id) = self.parts(reference)?;
+        let conn = open(self, &db)?;
+        // One snapshot for the stamp and both queries: a write between them
+        // can't pair a stamp with rows it doesn't describe.
+        conn.execute_batch("BEGIN DEFERRED").ok()?;
+        let read = read_in(self, &conn, &id, window);
+        let _ = conn.execute_batch("COMMIT");
+        read
+    }
 }
 
 /// One message's row, as read.
@@ -175,20 +191,6 @@ fn window_start(
             }
         }
     }
-}
-
-/// The session's turns that `window` names; `None` when the link isn't
-/// one of this family's, the store can't be read, or a row isn't in the
-/// shape read (refused whole).
-pub(crate) fn read(family: &Family, reference: &Path, window: StoredWindow) -> Option<StoredTurns> {
-    let (db, id) = family.parts(reference)?;
-    let conn = open(family, &db)?;
-    // One snapshot for the stamp and both queries: a write between them
-    // can't pair a stamp with rows it doesn't describe.
-    conn.execute_batch("BEGIN DEFERRED").ok()?;
-    let read = read_in(family, &conn, &id, window);
-    let _ = conn.execute_batch("COMMIT");
-    read
 }
 
 fn read_in(

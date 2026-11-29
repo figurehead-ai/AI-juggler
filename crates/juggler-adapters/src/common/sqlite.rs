@@ -86,12 +86,8 @@ pub(crate) fn store_ref(db: &Path, id: &str) -> std::path::PathBuf {
 }
 
 /// The store and the session id inside a [`store_ref`], when `path` is one
-/// to a store file named `file`.
-pub(crate) fn store_ref_parts(path: &Path, file: &str) -> Option<(std::path::PathBuf, String)> {
-    let text = path.to_string_lossy();
-    let (db, id) = text.rsplit_once('#')?;
-    (db.ends_with(file) && !id.is_empty()).then(|| (std::path::PathBuf::from(db), id.to_owned()))
-}
+/// to a store file named `file` (the contract's own split).
+pub(crate) use juggler_adapter::stored_turns::store_parts as store_ref_parts;
 
 /// One session in a tool's SQLite store (`OpenCode`'s schema and `ZCode`'s
 /// fork of it), as the index and the launch locator read it.

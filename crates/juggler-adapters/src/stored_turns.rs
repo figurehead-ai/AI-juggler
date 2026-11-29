@@ -47,13 +47,13 @@ pub fn is_store(reference: &Path) -> bool {
 /// in the shape known.
 #[must_use]
 pub fn read(reference: &Path, window: StoredWindow) -> Option<StoredTurns> {
-    crate::common::store_turns::read(family_of(reference)?, reference, window)
+    family_of(reference)?.read(reference, window)
 }
 
 /// What that conversation is now (its stamp), from one small query.
 #[must_use]
 pub fn stamp(reference: &Path) -> Option<StoreStamp> {
-    crate::common::store_turns::stamp(family_of(reference)?, reference)
+    family_of(reference)?.stamp(reference)
 }
 
 /// What the turn that ended by `until` (the last one when `None`) of the
@@ -66,7 +66,8 @@ pub fn stamp(reference: &Path) -> Option<StoreStamp> {
 pub fn changes(reference: &Path, until: Option<i64>) -> Option<Option<TurnChanges>> {
     let family = family_of(reference)?;
     Some(
-        crate::common::store_turns::read(family, reference, StoredWindow::Last)
+        family
+            .read(reference, StoredWindow::Last)
             .and_then(|read| changes_in(&read, until)),
     )
 }
