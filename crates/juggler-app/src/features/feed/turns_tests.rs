@@ -142,7 +142,7 @@ fn lab(lines: impl FnOnce(&Path) -> Vec<String>) -> Lab {
         .join(cwd.to_string_lossy().replace(['/', '.'], "-"))
         .join(format!("{SESSION}.jsonl"));
     write_lines(&transcript, &lines(&cwd));
-    let record = root.join("Library/Application Support/ClaudeProfiles/b-lab/claude-code-sessions/acct/org/local_e1.json");
+    let record = root.join("Library/Application Support/ClaudeProfiles/b-work/claude-code-sessions/acct/org/local_e1.json");
     std::fs::create_dir_all(record.parent().unwrap()).unwrap();
     std::fs::write(
         &record,
