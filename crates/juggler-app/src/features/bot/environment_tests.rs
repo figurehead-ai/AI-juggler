@@ -54,8 +54,8 @@ fn the_block_carries_now_and_this_computer() {
         "48 GB of memory",
         "macOS 26.1",
         "version 0.5.4",
-        "CPU 23 % of all cores",
-        "memory 30.0 GB of 48 GB in use (63 %)",
+        "CPU 23% of all cores",
+        "memory 30.0 GB of 48 GB in use (63%)",
         "memory pressure normal",
         "Disks: Data 120 GB free of 994 GB",
     ] {
@@ -141,5 +141,21 @@ fn the_question_s_numbers_and_the_also_list_stand() {
     };
     assert!(check("It resets Tuesday, 1 December at 7:00 PM.", &env, "", &also).is_ok());
     assert!(check("It's at 100 % now.", &env, "", &also).is_ok());
+    assert!(check("It's at 100% now.", &env, "", &also).is_ok());
     assert!(check("It resets at 8:00 PM.", &env, "", &also).is_err());
+}
+
+/// The summary carries its cause, as This Mac's line does, so "Getting
+/// tight" never stands beside "pressure normal" as if about memory.
+#[test]
+fn the_room_summary_names_its_cause() {
+    assert_eq!(
+        super::room_line("Getting tight", Some("swap almost full")),
+        "Getting tight (swap almost full)"
+    );
+    assert_eq!(super::room_line("Plenty of room", None), "Plenty of room");
+    assert_eq!(
+        super::room_line("Plenty of room", Some("")),
+        "Plenty of room"
+    );
 }

@@ -67,7 +67,7 @@ fn usage_is_read_from_every_window() {
     assert_eq!(
         said(&out),
         [
-            "\u{201c}work\u{201d} is out of usage: 100 % of its weekly window is used, and it resets on Tuesday at 7:00 PM."
+            "\u{201c}work\u{201d} is out of usage: 100% of its weekly window is used, and it resets on Tuesday at 7:00 PM."
         ]
     );
     assert_eq!(out.rows.len(), 1);
@@ -80,7 +80,7 @@ fn usage_is_read_from_every_window() {
         ["work", "team-a"]
     );
     assert!(
-        said(&near)[1].starts_with("\u{201c}team-a\u{201d} is near its limit: 85 %"),
+        said(&near)[1].starts_with("\u{201c}team-a\u{201d} is near its limit: 85%"),
         "{:?}",
         said(&near)
     );
@@ -93,7 +93,7 @@ fn usage_is_read_from_every_window() {
     assert_eq!(
         said(&most),
         [
-            "\u{201c}personal\u{201d} has the most room: 12 % of its weekly window is used, and it resets on Friday at 3:45 PM."
+            "\u{201c}personal\u{201d} has the most room: 12% of its weekly window is used, and it resets on Friday at 3:45 PM."
         ]
     );
     let weekly = account_usage(

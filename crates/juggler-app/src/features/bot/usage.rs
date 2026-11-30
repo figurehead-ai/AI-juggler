@@ -153,7 +153,7 @@ fn row_sentence(
     also.percents.push(window.used_percent);
     let mut out = match lang {
         BotLang::En => format!(
-            "\u{201c}{name}\u{201d} {lead}: {} % of its {} is used",
+            "\u{201c}{name}\u{201d} {lead}: {}% of its {} is used",
             window.used_percent,
             window_words(window.window, lang)
         ),

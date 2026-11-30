@@ -125,6 +125,19 @@ pub fn clock_env(now_ms: i64) -> ClockEnv {
     }
 }
 
+/// The monitor's summary with its cause, as This Mac's line names it
+/// ("Getting tight (swap almost full)"): the words alone read as a claim
+/// about memory beside "pressure normal" (the coordinating session's read
+/// of the real-model report, 2026-11-30); with the cause, the facts never
+/// carry two readings that seem to disagree.
+#[must_use]
+pub fn room_line(words: &str, cause: Option<&str>) -> String {
+    match cause {
+        Some(cause) if !cause.is_empty() => format!("{words} ({cause})"),
+        _ => words.to_owned(),
+    }
+}
+
 /// D-162's `machine_status` (AJ-E3829, D-160): the CPU, memory, pressure
 /// and disks from AI Juggler's own monitor, as This Mac shows them.
 #[must_use]
@@ -139,7 +152,10 @@ pub fn machine_status(state: &Arc<AppState>) -> MachineStatus {
         cpu_pct: health.cpu_pct,
         memory_used: health.memory_used,
         pressure: health.pressure,
-        room: Some(health.summary.words),
+        room: Some(room_line(
+            &health.summary.words,
+            health.summary.cause.as_deref(),
+        )),
         disks: health
             .volumes
             .into_iter()
@@ -254,11 +270,11 @@ impl Environment {
         );
         let mut now = Vec::new();
         if let Some(cpu) = self.machine.cpu_pct {
-            now.push(format!("CPU {} % of all cores", cpu.round()));
+            now.push(format!("CPU {}% of all cores", cpu.round()));
         }
         if let (Some(used), Some(total)) = (self.memory_used_gb(), self.memory_total_gb()) {
             now.push(format!(
-                "memory {used:.1} GB of {} GB in use ({} %)",
+                "memory {used:.1} GB of {} GB in use ({}%)",
                 total.round(),
                 self.memory_used_pct().unwrap_or_default().round()
             ));
