@@ -562,7 +562,9 @@ fn quoted(name: &str) -> String {
         .replace("<<<", "<<")
         .replace(">>>", ">>")
         .chars()
-        .filter(|c| !c.is_control())
+        // The Bot security review's S6: no format or tag character (text a
+        // model reads and the screen hides) reaches the labels' model.
+        .filter(|c| !c.is_control() && !crate::features::bot::written::is_format(*c))
         .take(80)
         .collect();
     format!("“{clean}”")

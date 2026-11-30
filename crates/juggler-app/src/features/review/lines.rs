@@ -6,7 +6,7 @@
 //! **Every line passes the shared guard and check, never a second one:**
 //! the agent's reply goes through Bot's input guard (AJ-E3806) before it
 //! is sent, and each description and the risk's reason through Bot's
-//! check ([`crate::features::bot::check::check`]) with the reply's
+//! check ([`crate::features::bot::check::check_agent_words`]) with the reply's
 //! sentences and the file as its records: every word is the check's own
 //! vocabulary or the agent's, no number, state or outcome its words
 //! don't hold (a number they say may be repeated, 0.5.2 G43), and G11's
@@ -45,7 +45,7 @@ use super::dto::{ReviewAiInfo, TurnReviewInfo};
 use super::facts::{Risk, floor};
 use crate::features::ai::engine::{Decoding, Finish, Request, Stop};
 use crate::features::ai::run::JobModel;
-use crate::features::bot::check::check;
+use crate::features::bot::check::check_agent_words;
 use crate::features::bot::dto::{BotRowInfo, BotRowKind, BotWrittenPart};
 use crate::features::bot::world::empty_row;
 
@@ -271,7 +271,7 @@ fn record(i: usize, title: String, own_words: Option<String>) -> BotRowInfo {
 /// A line through Bot's check, resting on every record.
 fn checked(text: &str, rows: &[BotRowInfo], removed: &[String]) -> Result<(), String> {
     let cites: Vec<u32> = (1..=u32::try_from(rows.len()).unwrap_or(u32::MAX)).collect();
-    check(
+    check_agent_words(
         &[BotWrittenPart {
             text: text.to_owned(),
             cites,

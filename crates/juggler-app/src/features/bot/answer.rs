@@ -907,6 +907,13 @@ pub fn answer(model: &dyn BotModel, asked: &Asked<'_>) -> Answer {
         grounded(model, asked, found, &mut answer);
         return answer;
     }
+    // The security review's S3: shown as Bot's own only as plain words:
+    // no link, markup or hidden character, nothing the guard removed.
+    if !general::plain(&text, &asked.world.removed) {
+        answer.rerouted = Some("shape");
+        unchecked(&mut answer);
+        return answer;
+    }
     answer.outcome = Some(BotOutcome::General);
     answer.general = Some(BotGeneral {
         text,
