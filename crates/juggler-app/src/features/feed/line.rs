@@ -29,17 +29,19 @@ use std::path::Path;
 use juggler_adapters::turn_changes::{TurnChanges, turn_changes};
 use serde_json::{Value, json};
 
+use super::excerpt_text::{Facts as Known, Level, Rules, excerpt, git_undone, undone_lines};
 use super::pick::{german, holds_phrase, sentences};
 use crate::features::ai::engine::{Decoding, Finish, Request, Stop};
 use crate::features::ai::run::JobModel;
 use crate::features::bot::check::{Refused, check_own_words, support_words};
+use crate::features::bot::clean::clean;
 use crate::features::bot::dto::{BotRowInfo, BotRowKind, BotWrittenPart};
 use crate::features::bot::guard::guard;
 use crate::features::bot::world::empty_row;
-use crate::features::digest::rollup::{cap, first_sentence};
+use crate::features::digest::rollup::cap;
 use crate::features::review::dto::TurnReviewInfo;
 use crate::features::review::facts::{Facts, review};
-use crate::features::review::turn::{TurnRead, lead, read, undone_in};
+use crate::features::review::turn::{TurnRead, read, undone_in};
 
 /// Apple's instructions (harness v14, tuned on the tuning set only).
 pub const APPLE: &str = include_str!("line_prompts/apple.txt");
@@ -51,8 +53,8 @@ pub const LOCAL: &str = concat!(
 );
 /// Regenerations after a refused draft (D-130).
 pub const RETRIES: u32 = 2;
-/// The plain excerpt's bound (the digest's quote, AJ-E3708).
-pub const PLAIN_MAX: usize = 240;
+/// The plain excerpt's bound, each line (AJ-E3708; the harness's cap).
+pub const PLAIN_MAX: usize = super::excerpt_text::LINE_CAP;
 /// The line's bound: characters (the definition of good: about 140;
 /// the question the facts add may take it to this).
 pub const LINE_MAX: usize = 170;
@@ -176,17 +178,20 @@ pub fn read_at(
 pub fn assemble(turn: TurnRead, changes: Option<TurnChanges>, failed: bool) -> Option<TurnView> {
     let request = turn.request.clone()?;
     let mut removed = Vec::new();
+    // ADR-0033 §6 step 0 (AJ-E3708 R5): the shared cleaner, then the
+    // guard, for every reader of the words (the excerpt, the line's model,
+    // the review's facts).
     let messages: Vec<String> = turn
         .messages
         .iter()
         .map(|t| {
-            let g = guard(t);
+            let g = guard(&clean(t));
             removed.extend(g.removed);
             g.cleaned
         })
         .filter(|t| !t.trim().is_empty())
         .collect();
-    let reply = turn.reply.as_deref().map(|r| guard(r).cleaned);
+    let reply = turn.reply.as_deref().map(|r| guard(&clean(r)).cleaned);
     let reply = reply.or_else(|| messages.last().cloned())?;
     let mut messages = messages;
     if messages.last() != Some(&reply) {
@@ -214,25 +219,50 @@ pub fn assemble(turn: TurnRead, changes: Option<TurnChanges>, failed: bool) -> O
     })
 }
 
-/// The plain excerpt the feed shows without a model (the digest's quote,
-/// AJ-E3708): the agent's question when it asks, its failure when the turn
-/// failed, else its reply's first sentence; at most [`PLAIN_MAX`].
+/// The plain excerpt the feed shows without a model (A, AJ-E3708 R5 to
+/// R6e; the digest's quote): the agent's own words, picked by code
+/// ([`super::excerpt_text`]): its opening (its question when it asks, its
+/// failure when the turn failed), then any caveat it states, and git's
+/// line beside a sentence naming a file the turn's git put back. Each line
+/// at most [`PLAIN_MAX`]; the post clamps it to two lines with Show more.
 #[must_use]
 pub fn plain(view: &TurnView) -> Option<String> {
-    let words = view
-        .facts
-        .question
-        .clone()
-        .or_else(|| {
-            view.failed
-                .then(|| view.facts.failures.first().cloned())
-                .flatten()
-        })
-        // G50: a part not done or a stop for the user leads.
-        .or_else(|| lead(view.reply()))
-        .unwrap_or_else(|| first_sentence(view.reply()));
-    let words = words.trim();
-    (!words.is_empty()).then(|| cap(words, PLAIN_MAX))
+    plain_as(view, view.failed)
+}
+
+/// [`plain`], as for a turn that ended failed or not (a turn's facts are
+/// read once for both: the post's kind says which).
+#[must_use]
+pub fn plain_as(view: &TurnView, failed: bool) -> Option<String> {
+    let reply = view.reply();
+    if reply.trim().is_empty() {
+        return None;
+    }
+    let level = if failed {
+        Level::Failed
+    } else if view.question.is_some() {
+        // The app's attention reads a reply's question as Needs you (L2).
+        Level::Asks
+    } else {
+        Level::Calm
+    };
+    // AI Juggler's own facts of the turn: its end, its question, its calls
+    // or its changes; with none, the harness's "facts unknown" (R6a).
+    let known = failed
+        || view.question.is_some()
+        || !view.calls.by_tool.is_empty()
+        || view.changes.is_some();
+    let shown = excerpt(reply, known.then_some(Known { level }), Rules::APP);
+    let mut lines: Vec<String> = shown
+        .text
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .map(str::to_owned)
+        .collect();
+    let undone = git_undone(&view.calls.commands);
+    lines.extend(undone_lines(&lines.join(" "), &undone, view.german));
+    (!lines.is_empty()).then(|| lines.join("\n"))
 }
 
 /// What the turn came to, compared with the request (the definition of

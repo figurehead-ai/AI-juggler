@@ -125,9 +125,18 @@ pub struct FeedFactsInfo {
 pub struct FeedTurnInfo {
     /// What the user asked, in their own words (at most 200 characters).
     pub request: Option<String>,
-    /// The agent's own words for what came of it (`feed::line::plain`:
-    /// its question when it asks, else its reply's lead; at most 240).
+    /// AJ-E3708: the agent's own words for what came of it
+    /// (`feed::line::plain`, A's rules): its opening (its question when it
+    /// asks, its failure when the turn failed), then any caveat it states,
+    /// then git's line beside a file the turn put back; one line each, at
+    /// most three and git's, each at most 200 characters. The post shows
+    /// two lines and Show more.
     pub excerpt: Option<String>,
+    /// [`Self::excerpt`] as for a turn that ended failed, when that
+    /// differs: the post's kind says which shows (`feed::turns::attach`).
+    #[serde(skip)]
+    #[ts(skip)]
+    pub excerpt_failed: Option<String>,
     /// The agent's question to the user, in its own words.
     pub question: Option<String>,
     /// Part B: the reply's first sentence, in the agent's own words (at

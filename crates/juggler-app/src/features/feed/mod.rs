@@ -16,6 +16,8 @@
 //! - [`excerpts`]: each item's excerpt from the sources its adapter
 //!   declares (AJ-E3708: the turn-end hook's words, the tool's own
 //!   history, its task list), and the local cache that keeps them.
+//! - [`excerpt_text`]: what of the agent's own words a post shows (A's
+//!   rules, eval-4), over [`structure`]'s caveats and failures.
 //! - Facts only: every sentence is the window's (`ui/src/lib/feed-words.ts`).
 //!
 //! F2 (AJ-E3704, AJ-E3705) and F3 (AJ-E3706) add their journals as more
@@ -25,11 +27,13 @@ pub mod changes;
 pub mod commands;
 pub mod conversations;
 pub mod dto;
+pub mod excerpt_text;
 pub mod excerpts;
 pub mod items;
 pub mod line;
 pub mod page;
 pub mod pick;
+pub mod structure;
 pub mod summary;
 pub mod turn_reads;
 pub mod turns;

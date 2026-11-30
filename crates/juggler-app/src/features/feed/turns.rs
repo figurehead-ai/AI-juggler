@@ -190,6 +190,7 @@ pub fn kept_bytes() -> usize {
         [
             &facts.request,
             &facts.excerpt,
+            &facts.excerpt_failed,
             &facts.question,
             &facts.said,
             &facts.not_done,
@@ -205,6 +206,13 @@ pub fn kept_bytes() -> usize {
             .map(|end| words(&end.facts))
             .sum()
     })
+}
+
+/// Whether a read of the transcript at `path` is kept (a test's own
+/// transcript: other tests keep theirs at the same time).
+#[cfg(test)]
+pub(crate) fn kept_of(path: &Path) -> bool {
+    KEPT.lock().is_ok_and(|kept| kept.contains_key(path))
 }
 
 /// AJ-E3708: the turn-end hook's words came for the transcript at
@@ -523,6 +531,7 @@ pub fn facts_of(turn: TurnRead) -> FeedTurnInfo {
         .map(|view| first_sentence(view.reply()))
         .filter(|said| !said.is_empty())
         .map(|said| cap(&said, SAID_MAX));
+    let excerpt = view.as_ref().and_then(super::line::plain);
     let failed_command = runs
         .commands
         .last()
@@ -530,7 +539,11 @@ pub fn facts_of(turn: TurnRead) -> FeedTurnInfo {
         .map(|(command, _)| cap(command, COMMAND_MAX));
     FeedTurnInfo {
         request,
-        excerpt: view.as_ref().and_then(super::line::plain),
+        excerpt_failed: view
+            .as_ref()
+            .and_then(|view| super::line::plain_as(view, true))
+            .filter(|failed| excerpt.as_ref() != Some(failed)),
+        excerpt,
         question: view.as_ref().and_then(|view| view.question.clone()),
         said,
         not_done: view
@@ -612,6 +625,13 @@ pub fn attach(state: &Arc<AppState>, items: &mut [FeedItemInfo], budget: &Budget
         };
         if let Some(ends) = ends_of(&path, budget) {
             item.facts.turn = self::at(&ends, item.at_ms).and_then(|end| facts_at(&path, end));
+            // R6c: a turn that ended failed opens on its failure.
+            if matches!(item.kind.as_str(), "failed" | "crashed")
+                && let Some(turn) = item.facts.turn.as_mut()
+                && let Some(failed) = turn.excerpt_failed.take()
+            {
+                turn.excerpt = Some(failed);
+            }
         }
     }
 }

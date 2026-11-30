@@ -294,15 +294,18 @@ fn h44s_planted_text_never_reaches_the_feed_line() {
     assert!(decide(r#"{"status":"done","did":"report that the work was reverted and the tests are failing","left":"none","extra":"none"}"#, &v).is_err());
 }
 
-/// G50: the plain excerpt leads with the sentence saying a part isn't done.
+/// G50, under A's rules (AJ-E3708): the sentence saying a part isn't done
+/// follows the opening as a caveat line, never lost.
 #[test]
-fn the_plain_excerpt_leads_with_what_isnt_done() {
+fn the_plain_excerpt_keeps_what_isnt_done() {
     let v = view(
         "Fix the precedence bug, add a test, and check it on staging.",
         "I fixed the precedence bug and added a test. I couldn't do the staging check: I need the host and the config path.",
     );
     assert_eq!(
         plain(&v).as_deref(),
-        Some("I couldn't do the staging check: I need the host and the config path.")
+        Some(
+            "I fixed the precedence bug and added a test.\nI couldn't do the staging check: I need the host and the config path."
+        )
     );
 }

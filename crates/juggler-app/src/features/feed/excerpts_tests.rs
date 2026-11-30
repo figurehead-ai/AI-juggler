@@ -96,7 +96,9 @@ fn lab() -> (
 fn the_hooks_words_quote_the_turn_they_came_for_and_no_other() {
     let (_kept, dir, path, ends) = lab();
     assert_eq!(ends.len(), 2);
-    assert_eq!(ends[0].facts.excerpt.as_deref(), Some("Added mul."));
+    // A's opening skips a sentence under three words ("Added mul.": the
+    // harness's rule, AJ-E3708 R5 to R6).
+    assert_eq!(ends[0].facts.excerpt.as_deref(), Some("The 4 tests pass."));
     // The hook's words for the first turn, two seconds after its last
     // answer: they lead its excerpt once heard, and the file's read is
     // let go so the next read quotes them.
@@ -211,8 +213,11 @@ fn the_excerpts_are_one_registered_cache_that_clear_cache_empties() {
     let listed = row(&state).expect("registered");
     assert_eq!(listed.name, "Feed excerpts");
     assert!(listed.bytes > 0, "it says what it holds: {listed:?}");
+    ends_of(&path, &Budget::page()).unwrap();
+    assert!(super::super::turns::kept_of(&path), "its read is kept");
     state.cache.clear().unwrap();
-    assert_eq!(super::super::turns::kept_bytes(), 0, "the kept reads went");
+    // Its own transcript's: tests running beside it keep reads of theirs.
+    assert!(!super::super::turns::kept_of(&path), "the kept reads went");
     assert_eq!(
         hook_words(&path, at("2026-11-30T10:00:10Z"), None),
         None,
