@@ -48,10 +48,13 @@ export function AccountSettingsSection({ account, now, termsOnAccount = false }:
   );
 }
 
+/** A switch's state from a row that may lack the field (a fixture, an
+ * older row): off, never unset (axe aria-required-attr). */
+const switchedOn = (value: boolean | undefined): boolean => value ?? false;
+
 /** AJ-E3619: the live preview opt-in as a switch row (it takes effect at once). */
 function PreviewRow({ account }: { account: AccountInfo }) {
-  // A fixture or an older row may lack it: off, never an unset switch (axe aria-required-attr).
-  const [on, setOn] = useState(account.preview_opt_in === true);
+  const [on, setOn] = useState(switchedOn(account.preview_opt_in));
   return (
     <SwitchRow
       icon={IconWindow}
@@ -237,7 +240,7 @@ export function TierToggles(props: { accountId: string; initial: boolean; explai
         icon={IconBroom}
         title="Automatically tidy left-behind dev servers"
         description="Only verified dev servers and watchers this app left after a clean exit."
-        checked={tiers.tier1 === true}
+        checked={switchedOn(tiers.tier1)}
         disabled={!loaded}
         testId="account-cleanup-toggle"
         onChange={(on) => set("tier1", on)}
@@ -246,7 +249,7 @@ export function TierToggles(props: { accountId: string; initial: boolean; explai
         icon={IconRestart}
         title="Also tidy after a crash (with notification)"
         description="Waits 5 minutes first, with an Undo window."
-        checked={tiers.tier2 === true}
+        checked={switchedOn(tiers.tier2)}
         disabled={!loaded}
         testId="account-tier2-toggle"
         onChange={(on) => set("tier2", on)}
