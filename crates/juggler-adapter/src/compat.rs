@@ -208,16 +208,17 @@ pub enum Off {
 }
 
 impl fmt::Display for Off {
-    /// A clause that follows the feature's name ("Move is …").
+    /// A clause that follows the feature, the tool and its version, which
+    /// the adapter names ("Move for Claude Code 2.1.4 is …", D-128: the
+    /// hidden option records which tool and version).
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Killed => {
                 f.write_str("turned off for now while AI Juggler checks a problem with it")
             }
-            Self::Version { version } => write!(
-                f,
-                "turned off for version {version} for now while AI Juggler checks that version"
-            ),
+            Self::Version { .. } => {
+                f.write_str("turned off for this version for now while AI Juggler checks it")
+            }
             Self::VersionUnknown => f.write_str(
                 "limited to checked versions for now, and AI Juggler couldn't read this one",
             ),

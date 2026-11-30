@@ -69,17 +69,23 @@ pub const COMPAT: &[CompatFeature] = &[COMPAT_APP_MOVE, COMPAT_CODE_MOVE];
 
 /// What the remote compat list says about this move: a refusal per side
 /// it turns the move off for (the gate is handed in, so a test needs no
-/// process-wide state).
+/// process-wide state). AJ-E2022 R4 (D-128, D-127): the refusal, in the
+/// Move option's place in the plan, names the tool and the version it
+/// was hidden for, in plain words.
 fn compat_refusals(gate: &Gate, request: &MoveRequest) -> Vec<String> {
-    let feature = if request.source.host_dir.is_some() {
-        &COMPAT_APP_MOVE
+    let (feature, tool) = if request.source.host_dir.is_some() {
+        (&COMPAT_APP_MOVE, "Claude app")
     } else {
-        &COMPAT_CODE_MOVE
+        (&COMPAT_CODE_MOVE, "Claude Code")
     };
     let mut refusals: Vec<String> = Vec::new();
     for side in [&request.source, &request.target] {
         if let Err(off) = gate.check(feature, side.version.as_deref()) {
-            let why = format!("Move is {off}. Copy still works");
+            let which = side.version.as_deref().map_or_else(
+                || format!("{tool} (its version couldn't be read)"),
+                |version| format!("{tool} {version}"),
+            );
+            let why = format!("Move for {which} is {off}. Copy still works");
             if !refusals.contains(&why) {
                 refusals.push(why);
             }
@@ -1439,8 +1445,9 @@ mod tests {
         assert_eq!(
             compat_refusals(&killed, &request(true, Some("5.0.0"))),
             [
-                "Move is turned off for now while AI Juggler checks a problem with it. Copy still works"
-            ]
+                "Move for Claude app 5.0.0 is turned off for now while AI Juggler checks a problem with it. Copy still works"
+            ],
+            "AJ-E2022 R4: the hidden option names the tool and the version"
         );
         assert!(
             compat_refusals(&killed, &request(false, Some("2.1.4"))).is_empty(),
@@ -1450,7 +1457,18 @@ mod tests {
             serde_json::json!({"claude_code_move_versions": {"min": "2.0.0", "max": "2.1.0"}}),
         );
         assert!(compat_refusals(&narrowed, &request(false, Some("2.0.9"))).is_empty());
-        assert!(!compat_refusals(&narrowed, &request(false, Some("2.1.4"))).is_empty());
+        assert_eq!(
+            compat_refusals(&narrowed, &request(false, Some("2.1.4"))),
+            [
+                "Move for Claude Code 2.1.4 is turned off for this version for now while AI Juggler checks it. Copy still works"
+            ]
+        );
+        assert_eq!(
+            compat_refusals(&narrowed, &request(false, None)),
+            [
+                "Move for Claude Code (its version couldn't be read) is limited to checked versions for now, and AI Juggler couldn't read this one. Copy still works"
+            ]
+        );
     }
 
     #[test]
