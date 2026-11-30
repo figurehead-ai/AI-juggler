@@ -158,6 +158,9 @@ describe("AJ-E3812 Settings › AI › Models", () => {
     fireEvent.click(within(granite).getByTestId("model-download"));
     fireEvent.click(await screen.findByTestId("models-approval-not-now"));
     await waitFor(() => expect(window.__AIJ_AI_MODELS__?.declined).toEqual(["granite-4-1-3b-q4km"]));
+    // Not now starts nothing: no download, the installed one alone.
+    expect(window.__AIJ_AI_MODELS__?.download).toBeNull();
+    expect(screen.queryByTestId("models-approval")).toBeNull();
   });
 
   it("not enough disk: the exact numbers, a way to fix it, Download held on every card", async () => {
