@@ -275,7 +275,7 @@
 **Research basis**: the evidence standard, rule 3.
 **Handover note**: D-107: agents set up a separate profile or home per tool (`KIMI_CODE_HOME`, `ZCODE_*`, `KIRO_HOME`, a per-account `HOME`…) under a throwaway lab project in AI Juggler Dev, never the tool's real home; the maintainer signs them in, in one sitting; agents drive every step with guarded keystrokes, 1–2 tools at a time, reap every process. A tool not installed is listed with what installing it needs; installing waits for the maintainer's yes.
 
-### AJ-E1616 Muse Code's turns from its session logs, for the feed, the review and the summary | Status: TODO (filed 2026-11-28 by AJ-E3705 Part C, with its evidence) | Priority P1 | Effort M | Depends: AJ-E3705
+### AJ-E1616 Muse Code's turns from its session logs, for the feed, the review and the summary | Status: IN-PROGRESS (built 2026-11-30: `muse_turns.rs` behind the seam's `TurnStore`, R1 and R3 on fixtures and on Muse 1.4.25's own echo log, the feed's facts, review and summary on a lab-format log; R2's exit shape PENDING, so no Muse command is called failed and a test run reads unknown; the live check and the capture wait on AJ-E1612, [manifest](../qa/evidence/AJ-E1616/manifest.md)) | Priority P1 | Effort M | Depends: AJ-E3705
 **Goal**: A Muse Code session's posts on Home say what each turn was (the request, the agent's words, its calls, its commands and whether they failed, its edits' lines), as ZCode's and OpenCode's do since 0.5.3, instead of the fallback.
 **User story**: As someone who left Muse Code working, the feed tells me what each of its turns did.
 **Requirements**:
