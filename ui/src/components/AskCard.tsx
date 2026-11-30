@@ -185,6 +185,7 @@ export function AskCard({ ask, title, kindLabel, answer, onAnswered, plain = fal
       // Inside a panel that already frames it (`plain`), one tone step up.
       className={"flex flex-col gap-2 outline-none focus-visible:ring-1 focus-visible:ring-accent/60 " + (plain ? "rounded-lg bg-surface-2 p-3" : "rounded-xl bg-surface px-3.5 py-3")}
       data-testid="ask-card"
+      data-level={2}
       data-ask={ask.id}
       aria-label={`${kindLabel ?? kindWords(ask)}: ${ask.summary}${title ? ` — ${title}` : ""}`}
     >

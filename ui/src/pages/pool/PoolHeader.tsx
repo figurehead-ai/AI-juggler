@@ -110,7 +110,7 @@ function ScopeChip({ words, onOpen }: { words: string; onOpen: () => void }): JS
       type="button"
       onClick={onOpen}
       title="Change where it works"
-      className="flex h-[22px] shrink-0 items-center gap-1 rounded-md bg-surface-3 px-2 text-label font-medium text-ink-2 outline-none hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60"
+      className="flex h-6 shrink-0 items-center gap-1 rounded-md bg-surface-3 px-2 text-label font-medium text-ink-2 outline-none hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60"
       data-testid="pool-header-scope"
     >
       <IconProjects aria-hidden="true" width={12} height={12} />
