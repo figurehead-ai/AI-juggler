@@ -1207,3 +1207,32 @@ fn time_memory_and_usage_are_answered_from_the_facts() {
     let wrong = ask_with(&state, &liar, "What time is it?");
     assert_ne!(wrong.outcome, BotOutcome::General, "{wrong:?}");
 }
+
+/// AJ-E3829 (the real Apple model flagged "how busy is my Mac" and "what
+/// day is it" as the user's work): a question about now or this computer
+/// stays Bot's own answer whatever the model flags; its facts still pass
+/// the check.
+#[test]
+fn a_question_about_this_computer_is_never_rerouted_by_the_models_flag() {
+    let (_dir, state) = crate::features::bot::tests::state();
+    let flagging = Fake::with(Box::new(|request| {
+        if grounded(request) {
+            return default_rule(request);
+        }
+        let line = request
+            .instructions
+            .lines()
+            .find(|l| l.starts_with("- This "))
+            .unwrap_or_default();
+        let gb = line
+            .split(", ")
+            .find(|p| p.ends_with("GB of memory"))
+            .unwrap_or("no memory facts");
+        Ok(
+            serde_json::json!({"text": format!("It has {gb}."), "about_their_work": true})
+                .to_string(),
+        )
+    }));
+    let turn = ask_with(&state, &flagging, "How much memory does this Mac have?");
+    assert_eq!(turn.outcome, BotOutcome::General, "{turn:?}");
+}

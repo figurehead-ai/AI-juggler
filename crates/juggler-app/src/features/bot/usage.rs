@@ -477,6 +477,12 @@ fn check_part(
     question: &str,
     question_words: &[String],
 ) -> Result<BotWrittenPart, Refused> {
+    // A sentence's own citation written into its text ("… (record 1)") is
+    // its cite, not words it says (Apple's model writes one).
+    let part = &BotWrittenPart {
+        text: super::written::cite_marks_out(&part.text, &part.cites),
+        cites: part.cites.clone(),
+    };
     if part.text.chars().any(|c| {
         c.is_control()
             || super::written::is_format(c)

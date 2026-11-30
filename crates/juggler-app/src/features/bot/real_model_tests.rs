@@ -429,6 +429,12 @@ fn verdicts(
     use crate::features::ai::engine::{Draft, Finish, Usage};
     use crate::features::bot::{check, general, written};
     let world = crate::features::bot::world::gather(state).unwrap();
+    // AJ-E3829: a usage question's drafts are read by the usage check.
+    let env = crate::features::bot::environment::Environment::gather(state, world.now_ms);
+    let reading = crate::features::bot::question::read(question);
+    let usage = reading.usage.map(|usage| {
+        crate::features::bot::usage::account_usage(usage, reading.lang, &world.accounts, &env.clock)
+    });
     seen.iter()
         .map(|(request, text)| {
             let draft = Draft {
@@ -450,6 +456,17 @@ fn verdicts(
                         format!(
                             "about_their_work {about}, guard {:?}",
                             general::guard(&text, &general::record_names(&world, question))
+                        )
+                    },
+                )
+            } else if let Some(verdict) = &usage {
+                written::parse(&draft).map_or_else(
+                    || "shape".to_owned(),
+                    |parts| {
+                        format!(
+                            "usage check {:?}",
+                            crate::features::bot::usage::check(&parts, verdict, &env, question)
+                                .map(|_| ())
                         )
                     },
                 )
@@ -476,7 +493,7 @@ fn verdicts(
                 )
             };
             serde_json::json!({
-                "route": route, "instructions": request.instructions, "prompt": request.prompt,
+                "route": route, "prompt": request.prompt,
                 "draft": text, "verdict": verdict,
             })
         })

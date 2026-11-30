@@ -970,6 +970,9 @@ pub fn answer(model: &dyn BotModel, asked: &Asked<'_>) -> Answer {
         }
     };
     answer.details = Some(details(&generated, &request, &parts, asked, 0, ms));
+    // AJ-E3829 (the real Apple model): a question about now or this
+    // computer is never the user's work, whatever the model flags.
+    let own_work = |flag: bool| flag && !asked.reading.environment;
     let Some((mut text, mut about_work)) = general::parse(&generated.draft) else {
         unchecked(&mut answer);
         return answer;
@@ -995,7 +998,7 @@ pub fn answer(model: &dyn BotModel, asked: &Asked<'_>) -> Answer {
     // reply that still claims work goes the grounded route (D-148). One
     // that only speaks of the work ("I cannot access the mentioned
     // sessions") is asked again too: the section confused it.
-    if (about_work || claim.is_err() || general::speaks_of_work(&text))
+    if (own_work(about_work) || claim.is_err() || general::speaks_of_work(&text))
         && !asked.reading.names_work()
         && !world.is_empty()
     {
@@ -1009,7 +1012,7 @@ pub fn answer(model: &dyn BotModel, asked: &Asked<'_>) -> Answer {
             (text, about_work, generated) = (second_text, second_about, second);
         }
     }
-    if about_work || claim.is_err() {
+    if own_work(about_work) || claim.is_err() {
         // D-148's guard: a work fact never stands as general; the
         // grounded route answers it from the records it cites.
         answer.rerouted = Some(match claim {

@@ -359,3 +359,21 @@ fn a_secret_in_a_name_is_masked_and_a_name_is_kept() {
     let (name, hidden) = crate::features::bot::world::guarded_into("team-a billing", &mut removed);
     assert_eq!((name.as_str(), hidden), ("team-a billing", false));
 }
+
+/// The real Apple model wrote its cite into the sentence ("… (record
+/// 1)"): that is its cite, never words it says.
+#[test]
+fn a_cite_written_into_the_sentence_is_its_cite() {
+    let env = sunday();
+    let rows = accounts(&env);
+    let most = account_usage(Usage::MostRoom, BotLang::En, &rows, &env.clock);
+    let text = format!("{} (record 1)", most.sentences[0].0);
+    let checked = check(
+        &[part(&text, &[1])],
+        &most,
+        &env,
+        "which account has the most room",
+    );
+    assert!(checked.is_ok(), "{checked:?}");
+    assert!(!checked.unwrap()[0].text.contains("record"));
+}

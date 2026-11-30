@@ -247,7 +247,11 @@ impl Environment {
         if !machine.is_empty() {
             let _ = writeln!(out, "- This {}: {}", self.clock.noun, machine.join(", "));
         }
-        let _ = writeln!(out, "- AI Juggler: version {}", self.clock.app_version);
+        let _ = writeln!(
+            out,
+            "- AI Juggler, this app (not you, the model): version {}",
+            self.clock.app_version
+        );
         let mut now = Vec::new();
         if let Some(cpu) = self.machine.cpu_pct {
             now.push(format!("CPU {} % of all cores", cpu.round()));
