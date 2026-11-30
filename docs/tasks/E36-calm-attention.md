@@ -179,7 +179,7 @@
 **Research basis**: `docs/research/calm-attention/proposal.md` §(g) phase C; D-116 (desktop sessions as full pool members, 0.4.6).
 **Handover note**: don't start before 0.4.6's pool redesign is merged into `release/0.5`; check which tokens it already defines and reuse them, never a second set.
 
-### AJ-E3606 Tasks, calm | Status: DONE (2026-11-30: R1–R4, R6, R7 pass; R5's persona glance and walk left for the release walk batch (D-137): docs/qa/evidence/AJ-E3606/manifest.md) | Priority P0 | Effort S | Depends: AJ-E3601, AJ-E3603
+### AJ-E3606 Tasks, calm | Status: IN-PROGRESS (2026-11-30: R1–R4, R6 and R7 PASS, `docs/qa/evidence/AJ-E3606/manifest.md`; R5, the persona glance and walk, is the release walk batch's, D-137) | Priority P0 | Effort S | Depends: AJ-E3601, AJ-E3603
 **Goal**: The task board shows what is blocked on you, quietly showing everything else.
 **User story**: As someone with thirty tasks across two pools, I see the one awaiting my approval first.
 **UI**: yes
@@ -227,7 +227,7 @@
 **Research basis**: `docs/research/calm-attention/proposal.md` §(d) rows M11, M24–M26.
 **Handover note**: —
 
-### AJ-E3608 Usage, calm | Status: DONE (2026-11-30: R1–R4, R6, R7 pass; R5's persona glance and walk left for the release walk batch (D-137); the runway rings are AJ-E3607's shared meter: docs/qa/evidence/AJ-E3608/manifest.md) | Priority P0 | Effort S | Depends: AJ-E3601, AJ-E3603
+### AJ-E3608 Usage, calm | Status: IN-PROGRESS (2026-11-30: R1–R4, R6 and R7 PASS, `docs/qa/evidence/AJ-E3608/manifest.md`; R5, the persona glance and walk, is the release walk batch's, D-137) | Priority P0 | Effort S | Depends: AJ-E3601, AJ-E3603
 **Goal**: Usage keeps its charts' colours (they are data) and drops the status colour around them.
 **User story**: As someone reading last week's spend, the charts are the colourful part and nothing else distracts.
 **UI**: yes
