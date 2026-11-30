@@ -7,6 +7,8 @@ the pass's `store_pass` at a median 2.1 ms for 1 to 3 usage events and
 44 to 48 ms once a pass held 4 or more, about 1.1 % of a core, "pointing at
 the holders' settling (`Owners::finish`), not yet proven".
 
+**Decision (the coordinating session, 2026-11-30):** filed as low priority, with no storage change now. The proven cause in the lab was the stand-ins' shared message ids (fixed in the lab tool, fb7e72f28); with real-shaped ids the pass costs about 2 ms and the usage thread 0.27 %, so the change saves nothing measurable. It's taken up again only if a real-Mac reading shows the step.
+
 ## Summary
 
 - **Cause, proven:** `Owners::finish` settles again *every* shared message
