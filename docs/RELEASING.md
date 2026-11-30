@@ -745,7 +745,7 @@ connected as its custom domain, and Logpush is off. What's left:
    never shown or stored on the Mac. The public line `keygen` prints goes
    into `crates/juggler-remote-config/src/keys.rs`, `COMPILED_KEYS`, as
    `KeyRole::Current`.
-3. **The `next` and `emergency` keys** (standby, like the updater's): their
+3. **The `next` and `emergency` keys: optional, not asked again unless the maintainer offers the public lines** (the coordinating session's ruling, 2026-11-30). They are hardening only: with only `current` pinned, a leaked key is handled by shipping a new build with a new `current`. They block nothing (not AJ-E2022, a release, nor Stable). If they are made (standby, like the updater's): their
    private halves stay offline in your password manager, never as GitHub
    secrets. For each, run `… keygen --id rc-2026-b` with nothing after it:
    the seed is printed once in the terminal. Paste it into a new
