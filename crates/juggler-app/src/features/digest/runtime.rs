@@ -92,7 +92,8 @@ impl Digests {
     }
 }
 
-/// A new need, a session's ending or a crash brings the digest forward.
+/// A new need, a session's ending, a crash or a task it says is blocked
+/// brings the digest forward.
 const fn notable(event: &Observed) -> bool {
     matches!(
         event,
@@ -104,6 +105,9 @@ const fn notable(event: &Observed) -> bool {
         } | Observed::Ended { .. }
             | Observed::Restarted
             | Observed::AskOpened
+            | Observed::TaskMoved {
+                to: crate::features::observe::TaskState::Blocked
+            }
     )
 }
 

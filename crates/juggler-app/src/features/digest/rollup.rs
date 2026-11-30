@@ -182,6 +182,10 @@ pub struct DigestLineInfo {
     pub restarted: bool,
     /// A task it moved: done, blocked or in review (the newest).
     pub task: Option<TaskState>,
+    /// Messages it posted to its pools in the window.
+    #[serde(default)]
+    #[ts(optional = nullable)]
+    pub messages: Option<u32>,
     /// Turns ended in the window, when they are known.
     pub turns: Option<u32>,
     /// Files changed, when git says.
@@ -414,6 +418,7 @@ struct Happened {
     runway_left: Option<u8>,
     restarted: bool,
     task: Option<TaskState>,
+    messages: u32,
 }
 
 fn happened(agent: &AgentFacts) -> Happened {
@@ -422,6 +427,7 @@ fn happened(agent: &AgentFacts) -> Happened {
         runway_left: None,
         restarted: false,
         task: None,
+        messages: 0,
     };
     for (_, event) in &agent.events {
         match event {
@@ -431,6 +437,7 @@ fn happened(agent: &AgentFacts) -> Happened {
             Observed::RunwayLeft { percent } => out.runway_left = Some(*percent),
             Observed::Restarted => out.restarted = true,
             Observed::TaskMoved { to } => out.task = Some(*to),
+            Observed::PoolMessage { .. } => out.messages = out.messages.saturating_add(1),
             _ => {}
         }
     }
@@ -456,6 +463,7 @@ pub fn line_of(agent: &AgentFacts) -> Option<DigestLineInfo> {
         runway_left,
         restarted,
         task,
+        messages,
     } = happened(agent);
     let newest = agent.turns.last();
     // The newest turn whose tests the facts know (as the harness reads it).
@@ -517,6 +525,7 @@ pub fn line_of(agent: &AgentFacts) -> Option<DigestLineInfo> {
         runway_left,
         restarted,
         task,
+        messages: (messages > 0).then_some(messages),
         turns: (!agent.turns.is_empty())
             .then(|| u32::try_from(agent.turns.len()).unwrap_or(u32::MAX)),
         files: agent.files.filter(|files| *files > 0),

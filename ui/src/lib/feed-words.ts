@@ -357,13 +357,15 @@ export function digestLineWords(line: DigestLineInfo): { state: string; said: st
 
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
-/** What happened to the agent: processes left, room, a restart, a task. */
+/** What happened to the agent: processes left, room, a restart, a task,
+ * its pool messages. */
 function digestEvents(line: DigestLineInfo): string[] {
   const facts: string[] = [];
   if (line.left_processes) facts.push(`left ${plural(line.left_processes, "process", "processes")} running`);
   if (line.runway_left !== null) facts.push(`${line.runway_left}% room left`);
   if (line.restarted) facts.push("restarted after a crash");
   if (line.task) facts.push(DIGEST_TASK[line.task] ?? "a task moved");
+  if (line.messages) facts.push(plural(line.messages, "pool message", "pool messages"));
   return facts;
 }
 

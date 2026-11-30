@@ -60,6 +60,7 @@ fn act(
         })?;
     drop(storage);
     state.tasks.notify(&changed.pool_id);
+    super::moved(state, &Actor::user(), task.status, &changed);
     Ok(changed)
 }
 

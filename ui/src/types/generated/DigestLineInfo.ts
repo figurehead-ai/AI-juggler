@@ -54,6 +54,10 @@ restarted: boolean,
  */
 task: TaskState | null, 
 /**
+ * Messages it posted to its pools in the window.
+ */
+messages?: number | null, 
+/**
  * Turns ended in the window, when they are known.
  */
 turns: number | null, 

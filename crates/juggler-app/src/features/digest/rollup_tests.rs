@@ -328,3 +328,38 @@ fn a_quote_is_capped_at_a_word() {
     assert!(capped.chars().count() <= QUOTE_MAX);
     assert!(capped.ends_with("word…"));
 }
+
+/// AJ-E3712: the pool messages an agent posted are counted on its line;
+/// a task it moved to blocked wants a look and is said, and a line with
+/// neither says neither.
+#[test]
+fn pool_messages_are_counted_and_a_blocked_task_wants_a_look() {
+    let message = Observed::PoolMessage {
+        from: Some("lead".into()),
+    };
+    let agents = vec![
+        agent(
+            "lead",
+            vec![
+                (MIN, message.clone()),
+                (2 * MIN, message),
+                (
+                    3 * MIN,
+                    Observed::TaskMoved {
+                        to: TaskState::Blocked,
+                    },
+                ),
+            ],
+            Vec::new(),
+        ),
+        agent("ui", vec![(MIN, state(SessionState::Working))], Vec::new()),
+    ];
+    let digest = rollup(WINDOW, &agents, 0);
+    let lead = &digest.lines[0];
+    assert_eq!(lead.name, "lead", "a blocked task comes first");
+    assert_eq!(lead.messages, Some(2));
+    assert_eq!(lead.task, Some(TaskState::Blocked));
+    assert!(lead.notable);
+    let ui = &digest.lines[1];
+    assert_eq!((ui.messages, ui.task), (None, None));
+}
