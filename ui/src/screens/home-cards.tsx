@@ -66,7 +66,6 @@ export interface HomeCardContext {
   /** The activity feed, drawn by Home (it holds its handlers). */
   feed: ReactNode;
   /** Under 640 px: Your apps as a strip of icons (AJ-E3701 R4). */
-  strip: boolean;
   busy: string | null;
   actionKeysAria: string | undefined;
   signingIn: string | null;
@@ -128,7 +127,7 @@ const HOME_CARDS: readonly HomeCard[] = [
   },
   { id: "parked", area: "left", render: (ctx) => ctx.parked.length > 0 && <ParkedCard ctx={ctx} /> },
   { id: "feed", area: "left", render: (ctx) => ctx.feed },
-  { id: "apps", area: "right", render: (ctx) => <HomeApps items={ctx.items} accounts={ctx.accounts} strip={ctx.strip} /> },
+  { id: "apps", area: "right", render: (ctx) => <HomeApps items={ctx.items} accounts={ctx.accounts} /> },
   { id: "runway", area: "right", render: (ctx) => <HomeRunway accounts={ctx.accounts} quota={ctx.quota} quotaKnown={ctx.quotaKnown} sessions={ctx.sessions} /> },
   // 0.5.4 B9: the announced first check of the Mac's built-in AI, once,
   // with the other setup (D-117: never above what needs you).

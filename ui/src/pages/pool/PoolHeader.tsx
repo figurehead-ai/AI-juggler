@@ -22,6 +22,7 @@ import { SETUP } from "./setup-words";
 import { CrumbButton } from "../PageHeader";
 import { SELECTED } from "../../components/controls/selected";
 import { PoolHeaderMenu } from "../../screens/pools/PoolCard";
+import { SidePanelToggle } from "../../components/SidePanelToggle";
 
 export type Panel = "tasks" | "messages" | null;
 export type Mode = "canvas" | "list";
@@ -256,12 +257,16 @@ export function PoolHeader({
           page has it (the 0.4.7 nightly walk: it sat after the name's
           chips, mid-header); a rule keeps it apart from the agents'
           choice. Where the controls go down a line, it ends theirs. */}
-      {pool.kind === "user" && (
-        <span className="ml-auto flex shrink-0 items-center gap-4" title="Rename or delete" data-testid="pool-header-menu">
-          <span className="h-5 w-px bg-hairline" aria-hidden="true" />
-          <PoolHeaderMenu pool={pool} onDeleted={onDeleted} />
-        </span>
-      )}
+      <span className="ml-auto flex shrink-0 items-center gap-4">
+        {pool.kind === "user" && (
+          <span className="flex shrink-0 items-center gap-4" title="Rename or delete" data-testid="pool-header-menu">
+            <span className="h-5 w-px bg-hairline" aria-hidden="true" />
+            <PoolHeaderMenu pool={pool} onDeleted={onDeleted} />
+          </span>
+        )}
+        {/* AJ-E2114 R3: the inspector, hidden or shown (⌥⌘B). */}
+        <SidePanelToggle page="pool" />
+      </span>
       {error && (
         <p className="w-full text-label text-danger" role="alert">
           {error}

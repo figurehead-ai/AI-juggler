@@ -1,18 +1,20 @@
 /**
  * D-136 point 4 — the docked panel, the default: beside the page at 400
  * px, its left edge dragged between 340 and 560 (remembered; a double
- * click resets it), a sheet over the page under 1100 px of window. A
+ * click resets it), or floating over the page when the page would keep
+ * under 900 px beside it (AJ-E3834; the pin picks either for good). A
  * labelled complementary region; Esc closes it and focus returns to the
  * icon; ⌘F finds in the conversation. One conversation with the Bot page.
  */
-import { useEffect, useRef, useState, type JSX, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type JSX, type PointerEvent as ReactPointerEvent } from "react";
 import { BotConversation } from "./BotConversation";
 import { BotComposer } from "./BotComposer";
 import { BotEmpty, BotSetup } from "./BotEmpty";
 import { BotFindBar, BotHead } from "./BotHead";
 import { BotClearSheet, BotForgetHost } from "./BotSheets";
 import { WORDS } from "../../lib/bot-words";
-import { SHEET_UNDER, WIDTH_DEFAULT, closeBot, expandBot, openFind, setWidth, useBot } from "../../lib/bot-store";
+import { WIDTH_DEFAULT, closeBot, dockingFor, expandBot, openFind, setWidth, useBot } from "../../lib/bot-store";
+import { BotDockingNow } from "./bot-docking";
 import { isShown, useAiJob } from "../../lib/ai-availability";
 import { BotUsageBar } from "./BotUsageBar";
 import { refreshEngine, useBotEngine } from "../../lib/bot-engine";
@@ -34,17 +36,6 @@ const EMPTY_STATUS: AiEngineStatusInfo = {
   answered_ms: null,
   today: { answers: 0, tokens_in: { n: 0, estimated: false }, tokens_out: { n: 0, estimated: false } },
 };
-
-/** Under 1100 px of window the panel slides over the page. */
-export function useNarrow(): boolean {
-  const [narrow, setNarrow] = useState(() => typeof window !== "undefined" && window.innerWidth < SHEET_UNDER);
-  useEffect(() => {
-    const on = () => setNarrow(window.innerWidth < SHEET_UNDER);
-    window.addEventListener("resize", on);
-    return () => window.removeEventListener("resize", on);
-  }, []);
-  return narrow;
-}
 
 function Grip({ width }: { width: number }): JSX.Element {
   const start = useRef<{ x: number; w: number } | null>(null);
@@ -123,11 +114,33 @@ export function BotPanelBody({ onClear, onMemories }: { onClear: () => void; onM
   );
 }
 
+/** AJ-E3834: the room the page and Bot share (the dock's parent), followed. */
+function useRoom(panel: { current: HTMLElement | null }, open: boolean): number {
+  const [room, setRoom] = useState(() => (typeof window === "undefined" ? 1440 : window.innerWidth));
+  // Before paint: a first frame guessed from the window drew Bot docked,
+  // then floating (and missed the pin's hint).
+  useLayoutEffect(() => {
+    const parent = panel.current?.parentElement;
+    if (!open || !parent) return undefined;
+    const measure = () => setRoom(parent.clientWidth);
+    measure();
+    if (typeof ResizeObserver === "undefined") return undefined;
+    const watch = new ResizeObserver(measure);
+    watch.observe(parent);
+    return () => watch.disconnect();
+  }, [panel, open]);
+  return room;
+}
+
 export function BotDock(): JSX.Element | null {
   const bot = useBot();
-  const narrow = useNarrow();
   const [clearing, setClearing] = useState(false);
   const panel = useRef<HTMLElement | null>(null);
+  const room = useRoom(panel, bot.mode === "panel");
+  // AJ-E3834 R4: docked while the page keeps 900 px beside Bot, else over
+  // it; the user's own pick (the pin) wins.
+  const docking = dockingFor(bot.docking, room, bot.width);
+  const floating = docking === "overlay";
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (bot.mode !== "panel" || document.querySelector('[aria-modal="true"]')) return;
@@ -141,30 +154,45 @@ export function BotDock(): JSX.Element | null {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [bot.mode, bot.find]);
+  // R2: floating, a press outside Bot closes it (Bot's own icon toggles it).
+  useEffect(() => {
+    if (bot.mode !== "panel" || !floating) return undefined;
+    const onDown = (event: PointerEvent) => {
+      const target = event.target;
+      if (!(target instanceof Node) || panel.current?.contains(target)) return;
+      if (target instanceof Element && (target.closest("[data-testid='header-bot']") || target.closest('[role="dialog"], [role="menu"]'))) return;
+      closeBot();
+    };
+    document.addEventListener("pointerdown", onDown, true);
+    return () => document.removeEventListener("pointerdown", onDown, true);
+  }, [bot.mode, floating]);
   if (bot.mode !== "panel") return null;
   return (
-    <>
-    {/* Under 1100 px the page can't keep its width beside the panel, so
-        Bot slides over it as a sheet (the approved narrow frame), the page
-        dimmed under it: nothing is cut half-visible, and a click on the
-        page (or Esc) closes Bot. */}
-    {narrow && <button type="button" tabIndex={-1} aria-label="Close Bot" className="absolute inset-0 z-[15] cursor-default bg-[rgba(14,18,25,.30)] [[data-theme=dark]_&]:bg-[rgba(4,6,10,.62)]" onClick={closeBot} data-testid="bot-scrim" />}
+    <BotDockingNow.Provider value={docking}>
+    {/* AJ-E3834 R2: floating, Bot sits over the page with a soft shadow and
+        the page keeps its width under it (no dimming: it's not modal). */}
     <aside
       ref={panel}
       aria-label={WORDS.title}
+      // R6: floating, a non-modal dialog (it doesn't hold focus or the page).
+      role={floating ? "dialog" : undefined}
+      aria-modal={floating ? false : undefined}
       className={
-        "flex min-h-0 shrink-0 flex-col border-l border-divider bg-surface " +
-        (narrow ? "absolute top-0 right-0 bottom-0 z-20 shadow-[-24px_0_48px_-24px_rgba(14,18,25,.28),-1px_0_0_var(--color-divider)] [[data-theme=dark]_&]:shadow-[-24px_0_48px_-24px_rgba(0,0,0,.55),-1px_0_0_var(--color-divider)]" : "relative")
+        "flex min-h-0 shrink-0 flex-col bg-surface " +
+        (floating
+          ? "absolute top-2 right-2 bottom-2 z-20 rounded-card shadow-[0_18px_48px_-12px_rgba(14,18,25,.28),0_2px_6px_rgba(14,18,25,.10)] inset-ring-1 inset-ring-hairline/60 [[data-theme=dark]_&]:bg-surface-2 [[data-theme=dark]_&]:shadow-[0_18px_48px_-12px_rgba(0,0,0,.6),0_2px_6px_rgba(0,0,0,.35)]"
+          : "relative border-l border-divider")
       }
       style={{ width: bot.width }}
       data-testid="bot-panel"
-      data-sheet={narrow ? "1" : "0"}
+      data-sheet={floating ? "1" : "0"}
+      data-docking={docking}
     >
-      {!narrow && <Grip width={bot.width} />}
+      {!floating && <Grip width={bot.width} />}
       <BotPanelBody onClear={() => setClearing(true)} onMemories={() => { expandBot(); window.setTimeout(() => window.dispatchEvent(new Event("aij:bot-memories")), 0); }} />
       <BotForgetHost />
       {clearing && <BotClearSheet onClose={() => setClearing(false)} onMemories={() => { expandBot(); window.setTimeout(() => window.dispatchEvent(new Event("aij:bot-memories")), 0); }} />}
     </aside>
-    </>
+    </BotDockingNow.Provider>
   );
 }

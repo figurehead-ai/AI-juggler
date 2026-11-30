@@ -2,7 +2,7 @@
  * AJ-E1503 Req.4 / AJ-E1552: Home while its first load answers, in Home's
  * own shape (0.5.1 F64, D-103.6, AJ-E1551: the first frame holds the page
  * that lands, so nothing moves when the content arrives): its heading,
- * then D-118's two columns (`lib/home-layout`, stacked when narrow) — on
+ * then D-118's two columns (`lib/home-layout`; narrow, the right column's edge) — on
  * the left Needs you now's head, a need card and the feed's chips and
  * rows; on the right Your apps and Runway by account, each a head over its
  * card. Cards by tone, no outlines (PAT-SURF-1). "Still loading…" after
@@ -103,7 +103,6 @@ function Right(): JSX.Element {
 export function HomeLoading() {
   const { slow } = useLoadDeadline(true, "Home", { timeoutMs: Number.POSITIVE_INFINITY });
   const [layout, measure] = useHomeLayout();
-  const stacked = layout !== "columns";
   return (
     <LoadingState
       state="loading"
@@ -114,7 +113,7 @@ export function HomeLoading() {
           ref={measure}
           aria-label="Loading Home"
           aria-busy="true"
-          className={"mx-auto flex w-full max-w-content flex-col gap-4 motion-safe:animate-pulse " + (stacked ? "pb-10" : "h-full min-h-0")}
+          className="mx-auto flex h-full min-h-0 w-full max-w-content flex-col gap-4 motion-safe:animate-pulse"
           data-testid="home-loading"
           data-layout={layout}
         >
@@ -122,10 +121,13 @@ export function HomeLoading() {
           <span aria-hidden="true" className="flex h-[1lh] shrink-0 items-center text-title">
             <Bar className="h-6 w-56" />
           </span>
-          {stacked ? (
-            <div aria-hidden="true" className="flex flex-col gap-5">
-              <Left />
-              <Right />
+          {layout === "narrow" ? (
+            // AJ-E2114: narrow, the feed beside the right column's slim edge.
+            <div aria-hidden="true" className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_2.5rem] gap-3" data-testid="home-loading-narrow">
+              <div className="min-w-0 overflow-hidden pr-1">
+                <Left />
+              </div>
+              <Bar className="h-full w-10" />
             </div>
           ) : (
             <div aria-hidden="true" className={"grid min-h-0 flex-1 gap-6 " + COLUMNS} data-testid="home-loading-columns">

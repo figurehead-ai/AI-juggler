@@ -35,6 +35,7 @@ export const DEFAULT_BINDINGS: Partial<Record<ShortcutId, Binding>> = {
   notifications: b("KeyN", { alt: true }),
   "toggle-rail": b("KeyB"),
   bot: b("KeyJ"),
+  "side-panel": b("KeyB", { alt: true }),
   inspector: b("KeyI", { shift: true }),
   theme: b("KeyL", { shift: true }),
   undo: b("KeyZ"),

@@ -9,6 +9,7 @@
  * `lib/quotaWindow`'s rule. Home kept a copy once, and item A's fix for
  * "100% left" never reached it (ADR-0019: no duplicate logic).
  */
+import type { SideMark } from "./SidePanelToggle";
 import type { JSX } from "react";
 import type { InstanceInfo } from "../types/generated/InstanceInfo";
 import type { QuotaDisplayData, WindowDisplay } from "../lib/ipc/quota";
@@ -35,6 +36,15 @@ export function windowLine(label: string, window: WindowDisplay | null | undefin
 
 /** Every limit (the 5 hours, the week, each model's own week), plus the
  * session fallback when none is measured. */
+/** AJ-E2114 R3: a side column's loudest need from the accounts' runway it
+ * shows, for its slim edge when folded: a window used up (red) or nearly
+ * (amber), as the runway draws it. */
+export function runwayMark(...displays: Array<QuotaDisplayData | undefined>): SideMark {
+  const tones = displays.flatMap((display) => (!display || display.unavailable_reason ? [] : runwayLines(display).map((line) => line.tone)));
+  if (tones.includes("out")) return "danger";
+  return tones.includes("low") ? "warning" : null;
+}
+
 export function runwayLines(display: QuotaDisplayData | undefined, sessions: InstanceInfo[] = [], now: number = Date.now()): RunwayLine[] {
   // 0.3.2: a used-up window its credits carry on past isn't a stop: amber,
   // not red (the credits line says why).

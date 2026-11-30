@@ -409,10 +409,15 @@ describe("a pool's page: its canvas", () => {
     const header = view.getByTestId("pool-header");
     const door = view.getByTestId("pool-header-menu");
     expect(door.title).toBe("Rename or delete");
-    expect(door.parentElement).toBe(header);
-    expect(door.className).toContain("ml-auto");
+    // The title row's right end holds it, and after it only the inspector's
+    // toggle (AJ-E2114: a page's side column, as a session page has it).
+    const end = door.parentElement!;
+    expect(end.parentElement).toBe(header);
+    expect(end.className).toContain("ml-auto");
     const button = within(door).getByRole("button", { name: "Actions for Team" });
-    expect([...header.querySelectorAll("button")].at(-1)).toBe(button);
+    const last = [...header.querySelectorAll("button")];
+    expect(last.at(-1)).toBe(view.getByTestId("side-toggle"));
+    expect(last.at(-2)).toBe(button);
     // AJ-E1548 #27: while setup is open the checklist owns the agents' choice.
     expect(view.queryByTestId("pool-header-level")).toBeNull();
     expect(door.querySelector('[aria-hidden="true"].w-px')).not.toBeNull();
@@ -840,5 +845,38 @@ describe("the List view under 1100 px", () => {
     window.innerWidth = 1280;
     view = render(page());
     await waitFor(() => expect(view.getAllByTestId("canvas-node").length).toBeGreaterThan(0));
+  });
+});
+
+describe("AJ-E2114: the pool's inspector is its side column", () => {
+  it("too narrow for it beside the canvas: a slim edge (its mark: something waits on you); choosing a member floats it; Esc puts it back", async () => {
+    const room = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(820);
+    seedTeam();
+    const view = await openPage();
+    await waitFor(() => expect(view.getAllByTestId("canvas-node").length).toBeGreaterThan(0));
+    await waitFor(() => expect(view.getByTestId("pool-side-edge")).toBeTruthy());
+    expect(view.queryByTestId("pool-inspector")).toBeNull();
+    expect(view.getByTestId("side-toggle").getAttribute("aria-expanded")).toBe("false");
+    const node = view.container.querySelector<HTMLElement>(`[data-node="${first.id}"]`)!;
+    fireEvent.click(node.querySelector("button:not([data-testid='node-app'])")!);
+    const float = await view.findByTestId("side-float");
+    expect(within(float).getByTestId("pool-inspector")).toBeTruthy();
+    expect(view.getByTestId("side-toggle").getAttribute("aria-expanded")).toBe("true");
+    fireEvent.keyDown(window, { key: "Escape" });
+    await waitFor(() => expect(view.queryByTestId("side-float")).toBeNull());
+    room.mockRestore();
+  });
+
+  it("wide: the header's toggle hides it for every pool, remembered, and brings it back", async () => {
+    seedTeam();
+    const view = await openPage();
+    await waitFor(() => expect(view.getByTestId("pool-inspector")).toBeTruthy());
+    fireEvent.click(view.getByTestId("side-toggle"));
+    expect(view.queryByTestId("pool-inspector")).toBeNull();
+    expect(view.getByTestId("pool-side-edge")).toBeTruthy();
+    expect(localStorage.getItem("aij.side.pool")).toBe("hidden");
+    fireEvent.click(view.getByTestId("side-toggle"));
+    expect(view.getByTestId("pool-inspector")).toBeTruthy();
+    localStorage.removeItem("aij.side.pool");
   });
 });

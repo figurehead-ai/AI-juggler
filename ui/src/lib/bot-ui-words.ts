@@ -23,6 +23,12 @@ export const WORDS = {
   topicNote: "Follow-ups start fresh from here. Nothing above is deleted.",
   searchLabel: "Search the conversation",
   expandLabel: "Expand to the Bot page",
+  // AJ-E3834: the pin. Its name stays; pressed means docked.
+  pinLabel: "Keep Bot beside the page",
+  dockLabel: "Keep Bot beside the page",
+  floatLabel: "Float Bot over the page",
+  pinHint: "Pin to keep Bot beside the page.",
+  pinHintClose: "Close the hint",
   moreLabel: "More",
   closeLabel: "Close",
   aboutChip: "About:",

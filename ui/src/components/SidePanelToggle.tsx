@@ -1,0 +1,198 @@
+/**
+ * AJ-E2114 R3 — the pieces every page with a side column shares: the page
+ * header's quiet toggle, the slim edge a collapsed column leaves (the same
+ * toggle, the column's name, its loudest mark so a need is never hidden
+ * silently, D-117, and anything the page keeps there), the floated column
+ * over a narrow page, and the hook that measures the page's own width.
+ * One state per page type (lib/side-panel): the header's toggle, the edge
+ * and ⌥⌘B say and do the same.
+ */
+import { useEffect, useRef, useState, type JSX, type ReactNode } from "react";
+import { keysOf } from "../lib/shortcuts";
+import { dismissSide, setSideNarrow, sidePresent, toggleSide, useSide, type SideNow, type SidePage } from "../lib/side-panel";
+
+export const SIDE_PANEL_ID = (page: SidePage) => `side-panel-${page}`;
+
+/** A column's loudest need, for its edge (D-117's levels: 3 is L3). */
+export type SideMark = "danger" | "warning" | null;
+
+function IconSidePanel({ open }: { open: boolean }): JSX.Element {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="3.5" y="4.5" width="17" height="15" rx="2.5" />
+      <path d="M14.5 4.5v15" />
+      {open && <path d="M16.8 8.5h1.4M16.8 11h1.4M16.8 13.5h1.4" />}
+    </svg>
+  );
+}
+
+/** "Hide the side panel" or "Show the side panel", as every toggle says it. */
+function sideWords(side: SideNow): string {
+  return side.shown ? "Hide the side panel" : "Show the side panel";
+}
+
+const TOGGLE = "rounded-lg p-1.5 outline-none transition-colors hover:bg-surface-2 hover:text-ink focus-visible:ring-1 focus-visible:ring-accent/60 ";
+
+/** The header's toggle; nothing on a page whose column isn't drawn (a tab
+ * with none, a page type with none). */
+export function SidePanelToggle({ page, testId = "side-toggle" }: { page: SidePage; testId?: string }): JSX.Element | null {
+  const side = useSide(page);
+  if (side.present === 0) return null;
+  const words = sideWords(side);
+  return (
+    <button
+      type="button"
+      onClick={() => toggleSide(page)}
+      aria-expanded={side.shown}
+      aria-controls={SIDE_PANEL_ID(page)}
+      aria-label={words}
+      title={`${words} (${keysOf("side-panel")[0]})`}
+      data-testid={testId}
+      className={TOGGLE + (side.shown ? "text-ink-2" : "text-muted")}
+    >
+      <IconSidePanel open={side.shown} />
+    </button>
+  );
+}
+
+const MARK_WORDS: Record<NonNullable<SideMark>, string> = { danger: "Something here needs you", warning: "Something here is worth a look" };
+
+/** The collapsed column: a slim edge with the toggle, what it holds, its
+ * loudest mark, and anything the page keeps on it (Home's App icons). The
+ * name reads top to bottom; at large text sizes (the edge too narrow for
+ * it) it gives way to the toggle's own tooltip. */
+export function SideEdge({ page, label, mark = null, children }: { page: SidePage; label: string; mark?: SideMark; children?: ReactNode }): JSX.Element {
+  const side = useSide(page);
+  const words = sideWords(side);
+  const [fitsRef, fits] = useFits();
+  return (
+    <div className="flex w-10 shrink-0 flex-col items-center gap-3 overflow-hidden rounded-card bg-surface py-2 shadow-card" data-testid="side-edge" data-page={page}>
+      <button
+        type="button"
+        onClick={() => toggleSide(page)}
+        aria-expanded={side.shown}
+        aria-controls={SIDE_PANEL_ID(page)}
+        aria-label={`${words}: ${label}${mark ? `, ${MARK_WORDS[mark].toLowerCase()}` : ""}`}
+        title={`${words}: ${label} (${keysOf("side-panel")[0]})`}
+        data-testid="side-edge-toggle"
+        className={TOGGLE + (side.shown ? "text-ink-2" : "text-muted")}
+      >
+        <IconSidePanel open={side.shown} />
+      </button>
+      {mark && <span aria-hidden="true" className={"size-2 shrink-0 rounded-full " + (mark === "danger" ? "bg-danger" : "bg-warning")} title={MARK_WORDS[mark]} data-testid="side-edge-mark" data-mark={mark} />}
+      {children}
+      {/* Decoration for the eye (the toggle names it for assistive tech and
+          in its tooltip). Where the whole name can't fit (a short window,
+          large text) it gives way, never cut: the edge is the icon alone. */}
+      <span ref={fitsRef} aria-hidden="true" className={"min-h-0 flex-1 overflow-hidden text-label whitespace-nowrap text-muted [writing-mode:vertical-rl] " + (fits ? "" : "invisible")} data-testid="side-edge-label" data-fits={fits ? "true" : "false"}>
+        {label}
+      </span>
+    </div>
+  );
+}
+
+/** Whether a box's text fits its room (followed as it resizes). */
+function useFits(): [(el: HTMLElement | null) => void, boolean] {
+  const [el, setEl] = useState<HTMLElement | null>(null);
+  const [ok, setOk] = useState(true);
+  useEffect(() => {
+    if (!el) return undefined;
+    const check = () => setOk(el.scrollHeight <= el.clientHeight + 1);
+    check();
+    if (typeof ResizeObserver === "undefined") return undefined;
+    const watch = new ResizeObserver(check);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [el]);
+  return [setEl, ok];
+}
+
+/** The column floated over a narrow page: its name and ×, then the
+ * column; Esc, a press outside or × dismisses it, focus going back to the
+ * control that opened it. `bare`: the child brings its own width and look
+ * (a pool's inspector). */
+export function SideFloat({ page, label, children, className = "", bare = false }: { page: SidePage; label: string; children: ReactNode; className?: string; bare?: boolean }): JSX.Element {
+  const box = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    box.current?.focus();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !event.defaultPrevented) {
+        event.preventDefault();
+        dismissSide(page);
+      }
+    };
+    const onDown = (event: PointerEvent) => {
+      const target = event.target;
+      if (!(target instanceof Node) || box.current?.contains(target)) return;
+      if (target instanceof Element && target.closest(`[aria-controls='${SIDE_PANEL_ID(page)}']`)) return;
+      dismissSide(page);
+    };
+    window.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onDown, true);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onDown, true);
+      if (opener?.isConnected) opener.focus();
+    };
+  }, [page]);
+  return (
+    <section
+      ref={box}
+      id={SIDE_PANEL_ID(page)}
+      aria-label={label}
+      tabIndex={-1}
+      className={
+        "absolute top-0 bottom-0 z-10 flex max-w-[calc(100%-64px)] flex-col overflow-y-auto rounded-card outline-none " +
+        (bare ? "bg-surface " : "w-[340px] gap-4 bg-canvas p-3 ") +
+        " shadow-[0_18px_48px_-12px_rgba(14,18,25,.28),0_2px_6px_rgba(14,18,25,.10)] inset-ring-1 inset-ring-hairline/60 [[data-theme=dark]_&]:bg-canvas-hi [[data-theme=dark]_&]:shadow-[0_18px_48px_-12px_rgba(0,0,0,.6),0_2px_6px_rgba(0,0,0,.35)] " +
+        className
+      }
+      data-testid="side-float"
+      data-page={page}
+    >
+      <div className={"flex shrink-0 items-center justify-between " + (bare ? "px-4 pt-2 pb-1" : "px-2 pt-1")}>
+        <h3 className="text-label font-semibold text-section-label">{label}</h3>
+        <button
+          type="button"
+          onClick={() => dismissSide(page)}
+          aria-label={`Close ${label}`}
+          title="Close (Esc)"
+          className="rounded-lg p-1 text-muted outline-none hover:bg-surface-2 hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60"
+          data-testid="side-float-close"
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+            <path d="M6 6l12 12M18 6 6 18" />
+          </svg>
+        </button>
+      </div>
+      {children}
+    </section>
+  );
+}
+
+/**
+ * R1/R2: a page with a side column measures its own width (a callback ref:
+ * the box is a new element when the layout changes), says whether it is
+ * too narrow for the column (under `from`), and counts itself present.
+ * 0 (not laid out: a test's DOM, a hidden tab) keeps the wide layout.
+ * `drawn` false: the page shows no column now (no toggle for it).
+ */
+export function useSideColumn(page: SidePage, from: number, drawn = true): [(el: HTMLElement | null) => void, SideNow] {
+  const [el, setEl] = useState<HTMLElement | null>(null);
+  const [width, setWidth] = useState<number | null>(null);
+  // Not drawn (a session page folded to its header, ⌘⇧I): no toggle.
+  useEffect(() => (drawn ? sidePresent(page) : undefined), [page, drawn]);
+  useEffect(() => {
+    if (!el) return undefined;
+    const measure = () => setWidth(el.clientWidth || null);
+    measure();
+    if (typeof ResizeObserver === "undefined") return undefined;
+    const watch = new ResizeObserver(measure);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [el]);
+  const narrow = width !== null && width < from;
+  useEffect(() => setSideNarrow(page, narrow), [page, narrow]);
+  return [setEl, useSide(page)];
+}

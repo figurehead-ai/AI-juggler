@@ -19,7 +19,7 @@ import { sessionAccountWords } from "./account-words";
 import { LastMessages } from "./LastMessages";
 import { ConversationSwitcher } from "./ConversationSwitcher";
 import { ContinueOn } from "./ContinueOn";
-import { Runway } from "./Runway";
+import { Runway, runwayMark } from "./Runway";
 import { SessionColumns } from "./SessionColumns";
 import { WhereItRuns } from "./WhereItRuns";
 import { useProfiles, useRunways } from "./data";
@@ -68,6 +68,7 @@ export function SessionOverview(props: OverviewProps): JSX.Element {
   const switchNotYet = useSwitchNotYet(model.sessionId);
   return (
     <SessionColumns
+      mark={runwayMark(display)}
       // 0.3.4: beside it, on its left, its subagents and the sessions it
       // started, one click to each (a paired Mac's stay there).
       main={

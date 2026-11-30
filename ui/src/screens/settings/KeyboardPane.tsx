@@ -41,7 +41,7 @@ function useBindingsVersion(): number {
  * action has in the menus; the go-to key, a keyboard. */
 const SHORTCUT_ICONS: Partial<Record<string, ControlIcon>> = {
   help: IconHelp, palette: IconSearch, "new-session": IconPlus, "new-project": IconProjects, notifications: IconBell,
-  "toggle-rail": IconView, bot: IconBot, inspector: IconSliders, density: IconRowsTwo, theme: IconAppearance, undo: IconUndo,
+  "toggle-rail": IconView, bot: IconBot, "side-panel": IconView, inspector: IconSliders, density: IconRowsTwo, theme: IconAppearance, undo: IconUndo,
   close: IconClose, "row-menu": IconMore, "row-open": IconPage, "row-go-to": IconUpRight, "page-action": IconPlay,
   "go-place": IconGoTo, "rail-move": IconGrip, "rail-view": IconView, "go-home": IconDashboard, back: IconChevronLeft,
   forward: IconChevronRight, "go-projects": IconProjects, "go-pools": IconPool, "go-tasks": IconTasks, "go-accounts": IconProfiles,

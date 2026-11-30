@@ -172,18 +172,19 @@ for (const theme of ["dark", "light"] as const) {
  * (needs-you, all-clear) or none runs (no-sessions). At the window's real
  * sizes, by the 860 px stack point (AJ-E3701 R4): beside the feed, in
  * sight, at 1024 (its minimum, the rail as icons, ≈ 924 px of main area),
- * 1200 with the rail open (≈ 896) and 1440; under the feed, reached by
- * "Apps & runway ↓", at 1120 with the rail open (≈ 816, stacked).
+ * 1200 with the rail open (≈ 896) and 1440; at 1120 with the rail open
+ * (≈ 816, narrow) the right column folds to its edge beside the feed, its
+ * App icons kept there, and the edge floats the column (AJ-E2114, H17).
  */
 const YOUR_APPS_SIZES = [
   { name: "1024x680", width: 1024, height: 680, rail: "icons", layout: "columns" },
-  { name: "1120x800", width: 1120, height: 800, rail: "open", layout: "stacked" },
+  { name: "1120x800", width: 1120, height: 800, rail: "open", layout: "narrow" },
   { name: "1200x900", width: 1200, height: 900, rail: "open", layout: "columns" },
   { name: "1440x900", width: 1440, height: 900, rail: "open", layout: "columns" },
 ] as const;
 for (const theme of ["dark", "light"] as const) {
   for (const state of STATES.filter((one) => one.name !== "no-accounts")) {
-    test(`home — Your apps beside the feed at 1024, 1200 (rail open) and 1440, under it at 1120 — ${state.name} — ${theme}`, async ({ page }) => {
+    test(`home — Your apps beside the feed at 1024, 1200 (rail open) and 1440, on its edge at 1120 — ${state.name} — ${theme}`, async ({ page }) => {
       await seed(page, state.fixture, theme, YOUR_APPS_SIZES[0]);
       await expect(page.getByRole("main")).toContainText(state.expect);
       for (const size of YOUR_APPS_SIZES) {
@@ -192,6 +193,14 @@ for (const theme of ["dark", "light"] as const) {
         const rail = await page.getByTestId("rail").evaluate((node) => node.getBoundingClientRect().width);
         expect(rail, `the rail at ${size.name}`).toBeGreaterThan(size.rail === "open" ? 200 : 0);
         if (size.rail === "icons") expect(rail, `the rail at ${size.name}`).toBeLessThan(120);
+        await expect(page.getByTestId("home"), `the layout at ${size.name}`).toHaveAttribute("data-layout", size.layout);
+        await expect(page.getByTestId("home-side-link"), `no Apps & runway link at ${size.name}`).toHaveCount(0);
+        if (size.layout === "narrow") {
+          // AJ-E2114 (H17): never under the feed; its edge keeps the App icons in sight.
+          const edge = page.getByTestId("side-edge");
+          await expect(edge.locator("[data-testid='home-app-tile'], [data-testid='home-app-cli'], [data-testid='home-app-kept'], [data-testid='home-app-closed']").first(), `an App icon on the edge at ${size.name}`).toBeInViewport();
+          await edge.getByTestId("side-edge-toggle").click();
+        }
         const apps = page.getByTestId("home-apps-section");
         await expect(apps, `Your apps at ${size.name}`).toBeVisible();
         await expect(apps.getByTestId("home-apps-fold")).toHaveText(/^Your apps\s*\d+/);
@@ -203,15 +212,10 @@ for (const theme of ["dark", "light"] as const) {
           return apps !== null && runway !== null && (apps.compareDocumentPosition(runway) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
         });
         expect(order, `Your apps before Runway at ${size.name}`).toBe(true);
-        await expect(page.getByTestId("home"), `the layout at ${size.name}`).toHaveAttribute("data-layout", size.layout);
-        if (size.layout === "columns") {
-          await expect(page.getByTestId("home-side-link"), `no Apps & runway link at ${size.name}`).toHaveCount(0);
-          await expect(apps, `Your apps in sight at ${size.name}`).toBeInViewport();
-        } else {
-          // Stacked (E37 R4): under the feed, one jump away by the head's link.
-          await page.getByTestId("home-side-link").click();
-          await expect(apps, `Your apps reached at ${size.name}`).toBeInViewport();
-          await page.getByTestId("home-scroll").evaluate((box) => box.scrollTo(0, 0)).catch(() => undefined);
+        await expect(apps, `Your apps in sight at ${size.name}`).toBeInViewport();
+        if (size.layout === "narrow") {
+          await page.keyboard.press("Escape");
+          await expect(page.getByTestId("side-float")).toHaveCount(0);
         }
       }
     });

@@ -11,6 +11,7 @@ import { afterEach, beforeAll, beforeEach } from "vitest";
 import { forgetSharedReads } from "../lib/shared-read";
 import { forgetPaged } from "../lib/paged";
 import { forgetFeedState } from "../lib/feed-state";
+import { forgetSide } from "../lib/side-panel";
 import { installPreview } from "../lib/preview-hooks";
 
 configure({ asyncUtilTimeout: 10_000 });
@@ -31,6 +32,9 @@ afterEach(() => {
   forgetPaged();
   if (!hasWindow) return;
   forgetFeedState();
+  // AJ-E2114: a page's side column, hidden, floated or narrow, never
+  // carries to the next test (what's kept is the test's own storage).
+  forgetSide();
   Reflect.deleteProperty(window, "__AIJ_FEED__");
   Reflect.deleteProperty(window, "__AIJ_FEED_CALLS__");
 });

@@ -325,6 +325,7 @@ export function InspectorHeader({
     <PageHeader
       kind={page}
       layout={model ? "session" : "item"}
+      side={model ? "session" : undefined}
       here={kind === "project" ? name : undefined}
       mark={mark}
       name={name}

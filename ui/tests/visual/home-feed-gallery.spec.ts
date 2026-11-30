@@ -45,7 +45,7 @@ const WIDTHS = [
   { name: "1024", width: 1024, height: 768, layout: "columns" }, // the rail as icons: ≈ 924 px of main area
   { name: "1280", width: 1280, height: 800, layout: "columns" }, // the rail open: ≈ 976
   { name: "1440", width: 1440, height: 900, layout: "columns" },
-  { name: "stacked-1120-rail-open", width: 1120, height: 800, layout: "stacked" }, // the rail open: ≈ 816, the columns stack
+  { name: "narrow-1120-rail-open", width: 1120, height: 800, layout: "narrow" }, // the rail open: ≈ 816, the right column folds to its edge (AJ-E2114)
 ] as const;
 
 /** `globals`: more `window.__AIJ_*__` seams (the mock state's quota, places, messages). */
@@ -117,32 +117,27 @@ for (const theme of ["dark", "light"] as const) {
     for (const state of STATES) {
       test(`home feed — ${state.name} — ${size.name} — ${theme}`, gate("68-home-feed"), async ({ page }) => {
         await seed(page, state.fixture, theme, size, state.seams);
-        // The layout follows the main area's width (AJ-E3701 R4: stacked under 860 px).
+        // The layout follows the main area's width (AJ-E3701 R4; AJ-E2114: narrow under 860 px).
         await expect(page.getByTestId("home")).toHaveAttribute("data-layout", size.layout);
-        await expect(page.getByTestId("home-side")).toBeAttached();
-        const stacked = size.layout === "stacked";
-        // Stacked, Your apps and Runway sit under the feed, one jump away by the head's link;
-        // in two columns they are beside it and the link is gone.
-        await expect(page.getByTestId("home-side-link")).toHaveCount(stacked ? 1 : 0);
-        if (stacked) await expect(page.getByTestId("home-side-link")).toBeVisible();
+        const narrow = size.layout === "narrow";
+        // AJ-E2114 R2 (H17): narrow, the right column folds to its edge beside
+        // the feed, never stacked under it; in two columns it is beside it.
+        await expect(page.getByTestId("home-side")).toHaveCount(narrow ? 0 : 1);
+        await expect(page.getByTestId("side-edge")).toHaveCount(narrow ? 1 : 0);
+        await expect(page.getByTestId("home-side-link")).toHaveCount(0);
         if (state.name === "busy") {
           await expect(page.getByTestId("feed-card").first()).toBeVisible();
-          if (stacked) {
-            // AJ-E3701 R4: stacked, the feed is one page (12 cards), then Show more.
-            // Busy's 13 cards all came since the return, so the away
-            // boundary (AJ-E3702 R5: the divider and digest sit at it) is past
-            // that page: Show more reveals it, below.
-            await expect(page.getByTestId("feed-show-more")).toBeVisible();
-            await expect(page.getByTestId("feed-away")).toHaveCount(0);
-          } else {
-            await expectWholeBusyFeed(page);
-          }
+          await expectWholeBusyFeed(page);
         }
         await page.mouse.move(0, 0);
         await page.screenshot({ path: resolve(OUT, `${state.name}-${size.name}-${theme}.png`) });
-        if (state.name === "busy" && stacked) {
-          await page.getByTestId("feed-show-more").click();
-          await expectWholeBusyFeed(page);
+        if (narrow) {
+          // The edge floats the column over the feed; Esc puts it back.
+          await page.getByTestId("side-edge-toggle").click();
+          await expect(page.getByTestId("side-float").getByTestId("home-side")).toBeVisible();
+          await axeClean(page, `home feed ${state.name} ${size.name} floated`);
+          await page.keyboard.press("Escape");
+          await expect(page.getByTestId("side-float")).toHaveCount(0);
         }
         await axeClean(page, `home feed ${state.name} ${size.name}`);
       });

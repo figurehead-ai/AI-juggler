@@ -6,8 +6,15 @@
  * scrolls within itself. One layout for every kind of session.
  */
 import { useContext, useEffect, useState, type JSX, type ReactNode, type RefObject } from "react";
+import { SIDE_PANEL_ID, SideEdge, SideFloat, useSideColumn, type SideMark } from "../../components/SidePanelToggle";
 import { MoreBelow, useMoreBelow } from "../../components/MoreBelow";
 import { PageFolded } from "../page-folded";
+
+/** AJ-E2114 R1/R2: under this width of its own (the page's container,
+ * never the window: Tailwind's `@4xl`, as this layout always used) the
+ * session page draws no column beside its conversation. */
+const SIDE_FROM = 896;
+const SIDE_LABEL = "About this session";
 
 /** The width a box's scroll bar takes from its content (0 while it
  * overlays or doesn't show). */
@@ -27,15 +34,16 @@ function useScrollbarGutter(box: RefObject<HTMLElement | null>): number {
   return gutter;
 }
 
-export function SessionColumns({ main, side, lead, testId = "session-overview" }: { main: ReactNode; side: ReactNode; lead?: ReactNode; testId?: string }): JSX.Element {
+export function SessionColumns({ main, side, lead, mark = null, testId = "session-overview" }: { main: ReactNode; side: ReactNode; lead?: ReactNode; mark?: SideMark; testId?: string }): JSX.Element {
   const [box, moreBelow, onSideScroll] = useMoreBelow();
-  // The 0.5.0 walk, F7: with a scroll bar shown, the cards under `lead`
-  // were 13 px narrower than it; `lead` leaves the same room.
-  const gutter = useScrollbarGutter(box);
   // AJ-E1504 R2 (F89): folded (⌘⇧I), the side column steps aside and the
   // conversation gets the room; `lead` (Switch account…, D-143) stays,
   // above it on the right, where the column was.
   const folded = useContext(PageFolded);
+  const [own, panel] = useSideColumn("session", SIDE_FROM, !folded);
+  // The 0.5.0 walk, F7: with a scroll bar shown, the cards under `lead`
+  // were 13 px narrower than it; `lead` leaves the same room.
+  const gutter = useScrollbarGutter(box);
   if (folded) {
     return (
       <div className="@container/session flex min-h-0 flex-1 flex-col" data-testid={testId} data-folded="true">
@@ -50,11 +58,36 @@ export function SessionColumns({ main, side, lead, testId = "session-overview" }
       </div>
     );
   }
+  // AJ-E2114 R2/R3: hidden by the user, or a page too narrow for it: the
+  // column leaves a slim edge (never stacked under the conversation), and
+  // on a narrow page it floats over the content when asked.
+  if (panel.collapsed) {
+    return (
+      <div ref={own} className="@container/session relative flex min-h-0 flex-1 flex-col" data-testid={testId} data-side="collapsed">
+        <div className={"mx-auto grid w-full max-w-[1440px] min-h-0 flex-1 grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-4 " + (lead ? "grid-rows-[auto_minmax(0,1fr)]" : "grid-rows-[minmax(0,1fr)]")}>
+          {lead && (
+            <div className="col-start-1 row-start-1 min-w-0" data-testid="session-lead">
+              {lead}
+            </div>
+          )}
+          <div className={"col-start-1 flex min-h-0 min-w-0 flex-col " + (lead ? "row-start-2" : "row-start-1")}>{main}</div>
+          <div className={"col-start-2 row-start-1 flex min-h-0 " + (lead ? "row-span-2" : "")}>
+            <SideEdge page="session" label={SIDE_LABEL} mark={mark} />
+          </div>
+        </div>
+        {panel.narrow && panel.open && (
+          <SideFloat page="session" label={SIDE_LABEL} className="right-[52px]">
+            {side}
+          </SideFloat>
+        )}
+      </div>
+    );
+  }
   return (
     // R2 (the 0.5.0 re-walk): named, so what sits inside the main pane
     // (under the conversation switcher's own container) asks this one
     // whether the page has two columns (`@4xl/session:`).
-    <div className="@container/session flex min-h-0 flex-1 flex-col" data-testid={testId}>
+    <div ref={own} className="@container/session flex min-h-0 flex-1 flex-col" data-testid={testId}>
       {/* D-143 (PAT-SW): `lead`, the side column's first thing, never scrolls
           away: above the column (outside its scroll) when wide, above the
           main area when narrow (at 1024 wide the column stacks below it). */}
@@ -70,11 +103,12 @@ export function SessionColumns({ main, side, lead, testId = "session-overview" }
             ref={box}
             onScroll={onSideScroll}
             className="flex min-w-0 flex-col gap-4 rounded-card outline-none focus-visible:ring-1 focus-visible:ring-accent/60 @4xl:min-h-0 @4xl:flex-1 @4xl:overflow-y-auto"
+            id={SIDE_PANEL_ID("session")}
             data-testid="session-side"
             data-more-below={moreBelow ? "true" : undefined}
             tabIndex={0}
             role="region"
-            aria-label="About this session"
+            aria-label={SIDE_LABEL}
           >
             {side}
           </div>

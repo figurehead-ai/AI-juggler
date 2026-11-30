@@ -109,6 +109,10 @@ export const SHORTCUTS = [
   { id: "toggle-rail", owner: "app", area: "Anywhere", keys: ["⌘B"], label: "Show or hide the list", match: cmd("b") },
   // D-136: Bot, the docked panel (Esc closes it, focus back to its icon).
   { id: "bot", owner: "app", area: "Anywhere", keys: ["⌘J"], label: "Open or close Bot", match: cmd("j") },
+  // AJ-E2114 R4: a page's side column (a session's, Home's, a pool's
+  // inspector), hidden or shown; on a narrow page, floated over it. ⌥⌘B,
+  // the secondary side bar's key in the editors people know.
+  { id: "side-panel", owner: "app", area: "Anywhere", keys: ["⌥⌘B"], label: "Show or hide the side panel", match: cmdAltCode("KeyB", "b") },
   { id: "inspector", owner: "app", area: "Anywhere", keys: ["⌘⇧I"], label: "Fold or unfold the inspector", match: cmd("i", { shift: true }) },
   {
     id: "density",

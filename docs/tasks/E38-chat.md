@@ -775,7 +775,7 @@ The bars are ≥ 60 % preference and ≤ 1 % critical. All three stay `not_yet` 
 **Quality gates**: verify-static; vitest where UI changes; the RW1 rows that showed each, re-walked.
 **Evidence/validation proof**: `docs/qa/evidence/AJ-E3833/manifest.md`.
 
-### AJ-E3834 Bot's panel has two modes, docked and overlay, with a pin to switch; the default follows the room left | Status: TODO (0.5.4) | Priority P1 | Effort M | Depends: AJ-E3804, AJ-E2114
+### AJ-E3834 Bot's panel has two modes, docked and overlay, with a pin to switch; the default follows the room left | Status: DONE (0.5.4, 2026-11-30: built with AJ-E2114; R4 amended to 640 px on the mock's review; R1–R7 PASS by tests, the gallery and axe, `docs/qa/evidence/AJ-E3834/manifest.md`; the release walk re-checks it in the Dev app) | Priority P1 | Effort M | Depends: AJ-E3804, AJ-E2114
 **Found:** the maintainer, 2026-11-28, on 0.5.2 Nightly: "we should have chat as two modes, overlay and stick (like it is now), for those with more narrow windows".
 **UI**: yes
 **Usability reasoning** (Opus, 2026-11-28, before the mock; re-checked against the mock and the built panel):
@@ -789,7 +789,7 @@ The bars are ≥ 60 % preference and ≤ 1 % critical. All three stay `not_yet` 
 1. **Docked:** today's behaviour; it reflows the content (the page's own layout, AJ-E2114 R1).
 2. **Overlay:** floats over the content with a soft shadow, with no reflow; it closes with Esc or a click outside, unless pinned.
 3. A pin icon in Bot's header switches between docked and overlay.
-4. The default is docked when the main area would keep at least about 900 px, else overlay. The user's explicit choice wins and is remembered.
+4. The default is docked when the main area would keep at least 640 px beside Bot (amended from about 900 px on the mock's review: 900 floated Bot over a 1440 px window's page, covering its header's actions; the coordinating session accepted 640, 2026-11-30), else overlay. The user's explicit choice wins and is remembered.
 5. Both modes keep Bot's conversation, its draft and focus; switching modes loses nothing.
 6. Accessible: the overlay is a non-modal dialog with a label; focus moves into it on open and back on close; Reduce Motion turns the slide off.
 7. Tests: the default by width; the pin; Esc and the outside click; state kept across modes; the remembered choice.

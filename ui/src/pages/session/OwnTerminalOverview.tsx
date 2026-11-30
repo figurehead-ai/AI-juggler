@@ -15,7 +15,7 @@ import { useConversations } from "../../lib/conversations";
 import { accountDisplay, accountOfProfile, useSubscriptions } from "../../lib/subscriptions";
 import { sessionAccountWords } from "./account-words";
 import { HandoverSection } from "../../components/HandoverSection";
-import { Runway } from "./Runway";
+import { Runway, runwayMark } from "./Runway";
 import { SessionColumns } from "./SessionColumns";
 import { ConversationSwitcher } from "./ConversationSwitcher";
 import { WhereItRuns } from "./WhereItRuns";
@@ -61,6 +61,7 @@ export function OwnTerminalOverview({
   const switchNotYet = useSwitchNotYet(session.id);
   return (
     <SessionColumns
+      mark={runwayMark(display)}
       testId="own-session-overview"
       // 0.3.4: its subagents and the sessions it started, beside it on its
       // left, each one click away; the terminal stays as it is meanwhile.

@@ -264,7 +264,7 @@
 **Evidence/validation proof**: a fixture diff, plus a presence record showing such a conversation under the profile once ended.
 **Handover note**: 0.4.6 keeps the documented rule. While such a conversation is open in the Claude app, the rail must show it open there; 0.4.6's rc2 checks that live on aij-test.
 
-### AJ-E2114 Every page with a side column can hide or show it, remembered per page type; a narrow page collapses it instead of stacking it | Status: TODO (0.5.4) | Priority P1 | Effort M | Depends: AJ-E2104
+### AJ-E2114 Every page with a side column can hide or show it, remembered per page type; a narrow page collapses it instead of stacking it | Status: DONE (0.5.4, 2026-11-30: built to the approved mock with AJ-E3834; R1–R7 PASS by tests, the side-panels gallery and axe, `docs/qa/evidence/AJ-E2114/manifest.md`; the release walk re-checks it in the Dev app) | Priority P1 | Effort M | Depends: AJ-E2104
 **Found:** the maintainer, 2026-11-28, on 0.5.2 Nightly, with Bot docked on a session's page: "it is pushing sidebar content below the main chat content when bot sidepanel is enabled… I remember asking at one point to be able to hide / show side panels on overview and other similar pages, or collapsing them." The hide/show request had no task, so it was lost; it's filed here (the 0.5.3 findings list, H17).
 **UI**: yes
 **Usability reasoning** (Opus, 2026-11-28, before the mock; re-checked against the mock and the built pages):

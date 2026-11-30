@@ -21,8 +21,8 @@ import { useKeys } from "../lib/use-keys";
 import { useHomeKeys } from "../lib/use-home-keys";
 import { useResource } from "../lib/use-resource";
 import { useReviewList } from "../lib/home-review";
-import { useCallback, useEffect, useMemo, useRef, useState, type JSX, type UIEvent } from "react";
-import { runwayOf } from "../components/AccountRunway";
+import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from "react";
+import { runwayMark, runwayOf } from "../components/AccountRunway";
 import { useMachineLevel, type ThisMacInfo } from "../lib/machine";
 import { LegendPopover } from "../components/LegendPopover";
 import { sessionLabel } from "../lib/stop";
@@ -30,7 +30,10 @@ import { HomeLoading } from "./HomeLoading";
 import { Welcome } from "../components/Welcome";
 import { useKnownPlaces } from "../lib/places";
 import { HomeFeed } from "../components/HomeFeed";
-import { COLUMNS, useHomeLayout } from "../lib/home-layout";
+import { useHomeLayout } from "../lib/home-layout";
+import { SidePanelToggle } from "../components/SidePanelToggle";
+import { HomeApps } from "../components/HomeApps";
+import { HomeColumns } from "./HomeColumns";
 import { openFeedItem, railRowOf } from "../lib/feed-open";
 import { useActionHost } from "../components/ItemMenu";
 import { usePools } from "../lib/pools";
@@ -170,10 +173,9 @@ export function HomeScreen({
   const host = useActionHost();
   const pools = usePools();
   const [layout, measure] = useHomeLayout();
-  const stacked = layout !== "columns";
-  const feedScroll = useScrollMemory("home-feed", { active: !stacked });
+  const feedScroll = useScrollMemory("home-feed", { active: true });
   const feedBox = useRef<HTMLElement | null>(null);
-  const scroller = useCallback(() => (stacked ? document.querySelector<HTMLElement>("[data-testid='home-scroll']") : feedBox.current), [stacked]);
+  const scroller = useCallback(() => feedBox.current, []);
   // Set when Mark reviewed or Resume starts; the parent's refresh can
   // remove the row a moment later, so it holds for a few seconds.
   const restoreUntil = useRef(0);
@@ -328,7 +330,7 @@ export function HomeScreen({
   // reviewed as Home marks it, the rail's row for ↗).
   const feed = (
     <HomeFeed
-      stacked={stacked}
+      stacked={false}
       now={now}
       // Filled only once the needs are read and none waits (D-118: else the
       // first pinned need holds the one fill; an unread list counts as one).
@@ -355,17 +357,10 @@ export function HomeScreen({
   // AJ-E2018: the cards themselves are a registry (screens/home-cards).
   const cards: HomeCardContext = {
     sessions, conversations, accounts, projects, subscriptions, now, items, allNeeds, capNeeds, messageNeeds, taskNeeds,
-    parked, quota, quotaKnown, ledgerDegraded, needsKnown: needsNow.known, feed, strip: layout === "strip", busy, actionKeysAria: actionKeys.aria,
+    parked, quota, quotaKnown, ledgerDegraded, needsKnown: needsNow.known, feed, busy, actionKeysAria: actionKeys.aria,
     signingIn, signInError, act, startSignIn, onOpenSession, onNewSession, onLimit, onChanged, onOpenThisMac, onOpenCleanup,
   };
 
-  // Each column's hairline once it is scrolled (`.scroll-edge`).
-  const edge = (event: UIEvent<HTMLDivElement>) => event.currentTarget.toggleAttribute("data-scrolled", event.currentTarget.scrollTop > 0);
-  const side = (
-    <aside aria-label="Apps and runway" id="home-side" className="flex min-w-0 flex-col gap-5" data-testid="home-side" data-layout={layout}>
-      <HomeCards area="right" ctx={cards} />
-    </aside>
-  );
   return (
     <div
       ref={(node) => {
@@ -374,7 +369,7 @@ export function HomeScreen({
       }}
       onKeyDown={keys.onKeyDown}
       onFocus={keys.onFocus}
-      className={"mx-auto flex w-full max-w-content flex-col gap-4 " + (stacked ? "pb-10" : "h-full min-h-0")} data-testid="home" data-layout={layout}>
+      className="mx-auto flex h-full min-h-0 w-full max-w-content flex-col gap-4" data-testid="home" data-layout={layout}>
       <header className="flex shrink-0 flex-col gap-1">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
           {/* D-117: the title in ink; the pinned zone's count carries the colour. */}
@@ -396,52 +391,32 @@ export function HomeScreen({
           )}
           {/* AJ-E403 Req.6: the legend's Home surface. */}
           <LegendPopover className="shrink-0 self-center" placement="below" />
-          {stacked && (
-            <a href="#home-side" onClick={(event) => { event.preventDefault(); document.getElementById("home-side")?.scrollIntoView?.({ block: "start" }); }} className="ml-auto rounded text-meta text-ink-2 outline-none hover:text-ink hover:underline focus-visible:ring-1 focus-visible:ring-accent/60" data-testid="home-side-link">
-              Apps &amp; runway ↓
-            </a>
-          )}
+          {/* AJ-E2114 R3: the right column, hidden or shown (⌥⌘B). */}
+          <span className="ml-auto self-center">
+            <SidePanelToggle page="home" />
+          </span>
         </div>
         <ListBuilding place="home" />
       </header>
 
       <HomeCards area="top" ctx={cards} />
 
-      {stacked ? (
-        <>
-          <div className="flex min-w-0 flex-col gap-5" data-testid="home-main">
+      <HomeColumns
+        layout={layout}
+        feed={
+          <>
             <HomeCards area="left" ctx={cards} />
-          </div>
-          {side}
-          <HomeCards area="foot" ctx={cards} />
-        </>
-      ) : (
-        // Each column is `relative`: an absolutely placed child (a row's
-        // sr-only words, its hover actions) then takes the column as its
-        // box and is clipped there. Without it they escaped to the page's
-        // scroller (pages.tsx, `relative`) and gave it a scroll of its own,
-        // so a wheel moved both columns up and left a gap (CI run
-        // 43857640404, home-scrolled).
-        <div className={"grid min-h-0 flex-1 gap-6 " + COLUMNS} data-testid="home-columns">
-          <div
-            ref={(node) => {
-              feedBox.current = node;
-              return feedScroll(node);
-            }}
-            onScroll={edge}
-            className="scroll-edge relative min-h-0 min-w-0 overflow-y-auto overscroll-contain pb-10 pr-1"
-            data-testid="home-main"
-          >
-            <div className="flex w-full max-w-[720px] flex-col gap-5">
-              <HomeCards area="left" ctx={cards} />
-              <HomeCards area="foot" ctx={cards} />
-            </div>
-          </div>
-          <div onScroll={edge} className="scroll-edge relative min-h-0 min-w-0 overflow-y-auto overscroll-contain pb-10 pr-1" data-testid="home-side-scroll">
-            {side}
-          </div>
-        </div>
-      )}
+            <HomeCards area="foot" ctx={cards} />
+          </>
+        }
+        side={<HomeCards area="right" ctx={cards} />}
+        edge={<HomeApps items={items} accounts={accounts} strip="column" />}
+        mark={runwayMark(...quota)}
+        feedRef={(node) => {
+          feedBox.current = node;
+          return feedScroll(node);
+        }}
+      />
     </div>
   );
 }

@@ -1,0 +1,28 @@
+# Evidence manifest — AJ-E2114
+
+Task: `docs/tasks/E21-desktop-first.md` AJ-E2114. A page's side column can be hidden or shown, remembered per page type, and a narrow page folds it to a slim edge instead of stacking it (H17). Built with AJ-E3834 to the mock the coordinating session approved on 2026-11-30 (`~/Dev/AIJuggler-design-refs/side-panels-054/mock.html`), with its three notes:
+- Overlay dismissal is obvious.
+- The edge's mark comes from the column's own needs, and its name is legible at 200 % or gives way to the icon.
+- The header and edge toggles share one state.
+
+The pages with a side column are Session › Overview, Home's right column and a pool's inspector. The App, Account and Project pages draw one column only (no side column), so by the usability reasoning's (4) they have no toggle. `SidePanelToggle` renders nothing where no column is drawn (`session-side-panel.test.tsx`, "a page with no side column has no toggle").
+
+| Req | Result | Evidence | Walked |
+|---|---|---|---|
+| R1 | PASS (test + gallery) | `useSideColumn` measures the page's own box (a ResizeObserver on the page container), never the window. Session: under 896 px of its own the column folds (`session-side-panel.test.tsx`, "too narrow (Bot docked, H17)"). Home: `homeLayout` reads its main area (`feed-rollup.test.ts`). Gallery: 1440 with Bot docked folds the session column (`captures/session-bot-docked-1440-*.jpg`); 1024 without Bot keeps it beside (`captures/session-nobot-1024-*.jpg`) | gallery |
+| R2 | PASS (test + gallery) | Narrow, the column is a slim edge and never stacks. Session: `data-side="collapsed"`, no column under the conversation. Home: no `home-side` under the feed, the edge beside it with Your apps' icons (`home-places.test.tsx`, `home-gallery.spec.ts` 1120, `home-feed-gallery.spec.ts` narrow-1120). The edge floats the column; Esc, a press outside or its × dismisses it (`session-side-panel.test.tsx`; `captures/session-bot-docked-floated-1440-*.jpg`, `captures/home-narrow-floated-1120-*.jpg`) | gallery |
+| R3 | PASS (test + gallery) | One `SidePanelToggle` in the header of every page with a column: the session pages (`PageHeader side="session"`, ConversationPage and ItemHeader), Home's head and the pool header. Collapsed, `SideEdge` holds the same toggle, the column's name and its loudest mark. Session: the account's runway, a used-up window red, a nearly used one amber (`runwayMark`). Home: the runway of every account. Pool: something waits on you. Tests: `session-side-panel.test.tsx` ("the edge carries the column's loudest mark"); `canvas.test.tsx` (the pool's edge, a member chosen floats the inspector); `home-places.test.tsx` | gallery |
+| R4 | PASS (test + gallery) | ⌥⌘B (`side-panel`, by the key's place), free in the registry and the editors' secondary-sidebar key. It's in `SHORTCUTS` (Anywhere), so the ? sheet and Settings › Keyboard list it, and it's rebindable (`DEFAULT_BINDINGS`). It goes to the page whose column is drawn (`sideInView`). `side-panel.test.tsx` (matches ⌥⌘B, not ⌘B); the gallery presses it to bring a hidden column back | gallery |
+| R5 | PASS (test) | `aij.side.<page>` through `keep`/`readKept` (per data folder, guarded). A blocked store means the default, shown (`side-panel.test.tsx`). Per page type: hiding the session column leaves Home's as it was | — |
+| R6 | PASS (test + axe) | Each toggle has `aria-expanded` and `aria-controls` (the drawn column or the floated region), with words saying what it does ("Hide the side panel", "Show the side panel: About this session, something here needs you"). Focus stays on the toggle after a press (test and gallery). The floated column is a labelled region that takes focus and gives it back on close. There's no slide, so Reduce Motion has nothing to stop. axe 0 critical/serious on every gallery state, both themes (`side-panels-gallery.spec.ts`, in the a11y gate) | gallery |
+| R7 | PASS (tests) | Container layouts: 1440 with Bot docked, and 1280 and 1024 with Bot floating then pinned (the gallery); 1024 without Bot. The toggle's state per page type (`side-panel.test.tsx`), the shortcut, the mark on the edge (`session-side-panel.test.tsx`). 13 gallery states pass on the dev server; the vitest files pass | — |
+
+**Captures** (`captures/`, both themes, the session-pages gallery fixture: no real data): session at 1440 with Bot docked, and with the column floated; 1280 and 1024 with Bot floating (the pin's hint), then pinned; 1024 without Bot; the column hidden at 1440; Home narrow at 1120, and its column floated; the edge at 200 % text.
+
+**Design critique** (Opus, 2026-11-30, against the approved mock):
+- **Alignment.** The edge is 2.5 rem wide and starts at the column's top. The session edge spans the lead row and the conversation, so its toggle lines up with Switch account…; Home's lines up with the feed's first card.
+- **Colour.** The edge is a calm surface card with no border (PAT-SURF). Its mark is the only colour, red or amber at the level's step. The App icons on Home's edge keep full colour (PAT-COLOR-4).
+- **Weight.** The floated column and Bot share one shadow; nothing dims, because neither is modal.
+- **Words.** "About this session", "Apps and runway" and "Inspector" are the regions' existing names.
+- **One gap, accepted.** On Home and the session page the header's toggle and the edge's sit close together when folded. They are the same control in two places, as the approved frames show it.
+- **Fixed after the first captures.** Bot's pin hint now sits under the pin. Bot's first frame no longer guesses its room from the window: it's measured before paint, so a 1280 window never flashes docked. The edge's name gives way instead of being cut at large text.

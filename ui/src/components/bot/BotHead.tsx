@@ -6,7 +6,7 @@
  * remembers, the Bot page, the Beta switch (only where a model passes,
  * D-127), Clear the conversation… and Settings › AI.
  */
-import { useEffect, useRef, useState, type JSX } from "react";
+import { useContext, useEffect, useRef, useState, type JSX } from "react";
 import { IconChevronDown, IconClose } from "../icons-controls";
 import { IconMore } from "../icons-canvas";
 import { IconPlus, IconTrash } from "../icons-actions";
@@ -15,7 +15,9 @@ import { useBotEngine } from "../../lib/bot-engine";
 import { engineLabel, engineStateWords, failureWords, modelName } from "../../lib/bot-engine-words";
 import { useBotNav } from "./bot-nav";
 import { WORDS } from "../../lib/bot-words";
-import { closeBot, closeFind, expandBot, findWords, newTopic, openFind, stepMatch, useBot } from "../../lib/bot-store";
+import { closeBot, closeFind, expandBot, findWords, newTopic, openFind, pinHintDue, pinHintSeen, setDocking, stepMatch, useBot } from "../../lib/bot-store";
+import { BotDockingNow } from "./bot-docking";
+import { IconPin } from "../icons";
 import { aiBetaSet, type AiJobInfo } from "../../lib/ipc/ai";
 import { botCount } from "../../lib/ipc/bot";
 import { useMemories } from "../../lib/bot-memory";
@@ -206,6 +208,14 @@ export function BotHead({ job, onClear, onMemories, setup = false }: { job: AiJo
   const bot = useBot();
   const [menu, setMenu] = useState(false);
   const ready = job?.state === "ready" && !setup;
+  const docking = useContext(BotDockingNow);
+  // The first time Bot floats by itself (the room chose), a hint at the pin.
+  const [due] = useState(pinHintDue);
+  const [hintClosed, setHintClosed] = useState(false);
+  const hint = due && !hintClosed && docking === "overlay" && bot.docking === null;
+  useEffect(() => {
+    if (hint) pinHintSeen();
+  }, [hint]);
   return (
     <div className="relative grid min-h-12 shrink-0 grid-cols-[minmax(0,1fr)_auto] content-center items-center border-b border-divider pt-1 pr-2 pb-1.5 pl-4 whitespace-nowrap" data-testid="bot-head">
       {/* 0.5.2 G35: the model and its state on the line under "Bot"; Beta
@@ -228,6 +238,29 @@ export function BotHead({ job, onClear, onMemories, setup = false }: { job: AiJo
               <IconSearch width={16} height={16} aria-hidden="true" />
             </button>
           </>
+        )}
+        {/* AJ-E3834 R3: the pin keeps Bot beside the page (pressed) or lets
+            it float over the page. */}
+        {docking && (
+          <button
+            type="button"
+            className={ICON_BUTTON + (docking === "docked" ? " text-ink" : "")}
+            title={docking === "docked" ? WORDS.floatLabel : WORDS.dockLabel}
+            aria-label={WORDS.pinLabel}
+            aria-pressed={docking === "docked"}
+            onClick={() => setDocking(docking === "docked" ? "overlay" : "docked")}
+            data-testid="bot-pin"
+          >
+            <IconPin width={16} height={16} aria-hidden="true" className={docking === "docked" ? "" : "rotate-45"} />
+          </button>
+        )}
+        {docking === "overlay" && hint && (
+          <span role="note" className="absolute top-full right-[92px] z-30 mt-1 flex items-center gap-2 rounded-lg bg-surface-3 py-1.5 pr-1.5 pl-3 text-meta text-ink shadow-[0_8px_24px_-8px_rgba(0,0,0,.35)] whitespace-nowrap" data-testid="bot-pin-hint">
+            {WORDS.pinHint}
+            <button type="button" className="grid size-6 place-items-center rounded-md text-muted outline-none hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60" aria-label={WORDS.pinHintClose} onClick={() => setHintClosed(true)}>
+              <IconClose width={12} height={12} aria-hidden="true" />
+            </button>
+          </span>
         )}
         <button type="button" className={ICON_BUTTON} title={WORDS.expandLabel} aria-label={WORDS.expandLabel} onClick={expandBot} data-testid="bot-expand">
           <IconExpand width={15} height={15} aria-hidden="true" />

@@ -6,7 +6,7 @@
  * what came of it, in place. Qwen is offered, with its size, only where
  * Apple's AI can't run.
  */
-import { useEffect, useState, type JSX } from "react";
+import { useState, type JSX } from "react";
 import { Button } from "../primitives";
 import { useAiJob } from "../../lib/ai-availability";
 import { firstCheckAnswered, firstCheckNotNow, firstCheckTurnOn } from "../../lib/ai-first-check";
@@ -26,9 +26,8 @@ export function useFirstCheckOffer(): boolean {
   const catalog = useModelsCatalog();
   const eligible = helperSetUp === false && catalog !== null && setupView(catalog, null, null).apple === "unchecked" && !firstCheckAnswered();
   const [held, setHeld] = useState(false);
-  useEffect(() => {
-    if (eligible) setHeld(true);
-  }, [eligible]);
+  // Held from the first render it holds (React's state-from-props pattern).
+  if (eligible && !held) setHeld(true);
   return held || eligible;
 }
 
