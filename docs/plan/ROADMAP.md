@@ -170,6 +170,7 @@ under D-24.
 | Watches: a typed, deterministic rule over the event stream, created and edited by talking to Chat with confirmation, a Watches view, alerts through the notification path, and the harness for the digest and watch parsing (D-132, D-130) | AJ-E3814, AJ-E3815, AJ-E3816, AJ-E3817, AJ-E3818 |
 | The Models area: a `models` section of the remote config, a recommendation for this Mac, Settings > AI > Models, downloads with size, free-disk check and hash, and the disk rules of AJ-E3803 (D-131) | AJ-E3803, AJ-E3810, AJ-E3811, AJ-E3812, AJ-E3813 |
 | Chat memory, short and long term, with context budgets (D-133, ADR-0037) | AJ-E3819 |
+| One scheduler for everything time-based: reminders, watch deadlines, the digest's cadence and Bot's background jobs (D-151, ADR-0039) | AJ-E2027 |
 | One AI broker for every model call (D-163, ADR-0041), and Bot as an agent harness on it: tool loops over typed tools, references, sub-agents and background jobs (D-162, ADR-0040) | AJ-E3835, AJ-E3836 |
 | The turn review: the code-only review and the model's Beta lines (D-131; found missing by the pre-push walk, F-02) | AJ-E3820 |
 | Feed summaries: A's excerpts built in the apps; B's research and its evaluation are done and its design is ADR-0033 (superseded in part by ADR-0034's one engine seam and D-131's Models area); D-154 ships the feed's AI summary as an opt-in Beta (AJ-E3831) | AJ-E3708, AJ-E3709, AJ-E3710, AJ-E3711 |

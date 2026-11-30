@@ -476,7 +476,7 @@ Every check starts with an allowlist that may only shrink.
 4. A test asserts the pragmas; a note in the storage docs.
 **Evidence/validation proof**: `docs/qa/evidence/AJ-E2026/manifest.md`.
 
-### AJ-E2027 One scheduler for everything time-based (ADR-0039, D-151) | Status: TODO (0.5.2) | Priority P0 | Effort XL | Depends: ADR-0037, ADR-0036
+### AJ-E2027 One scheduler for everything time-based (ADR-0039, D-151) | Status: IN-PROGRESS (built in 0.5.2 with migration V57: R1–R5 PASS, `docs/qa/evidence/AJ-E2027/manifest.md`; R6's walk, its gate baselines and the real-app check (a reminder after a restart and after sleep) are left for the 0.5.4 walk batch and baseline round; status corrected 2026-11-30 by the fit check, `docs/plan/0.5.4-task-fit.md`) | Priority P0 | Effort XL | Depends: ADR-0037, ADR-0036
 **Found** by the maintainer (2026-11-26) on the feed's Remind me: build a general scheduled and periodic trigger capability, not a watches-only time condition; six separate timers today.
 **UI**: yes (the user's schedules list; Settings › Advanced's read-only list; Remind me's picker)
 **Usability reasoning** (Opus, written first for the list and Remind me, PAT-USE): what someone wants to see about "what AI Juggler will do for me later", in plain words, with one place to pause or remove it.
