@@ -123,3 +123,27 @@ export const NO_AI = {
   not_enough_memory: (memory: string) => `Bot’s AI needs more memory than ${THIS_MACHINE_IN_TEXT}’s ${memory}.`,
   other: `No AI that writes Bot’s answers fits ${THIS_MACHINE_IN_TEXT} yet.`,
 };
+
+/** 0.5.4 B9: the announced first check (Home's one-time card and the
+ * wizard's Meet Bot step), in the coordinator's words. */
+export const FIRST_CHECK = {
+  title: `Use ${THIS_MACHINE_IN_TEXT}’s built-in AI`,
+  line: `AI Juggler can use your ${MACHINE_WORD}’s built-in Apple AI for summaries and Bot. ${SYSTEM_NAME} may ask once.`,
+  how: `To check, AI Juggler starts a small helper inside itself. Nothing is downloaded and nothing you ask leaves ${THIS_MACHINE_IN_TEXT}.`,
+  turnOn: "Turn on",
+  notNow: "Not now",
+  notNowLine: "Settings › AI can check any time.",
+  checking: `Checking ${THIS_MACHINE_IN_TEXT}…`,
+  result: {
+    ready: `Turned on: summaries and Bot use ${APPLE_NAME}.`,
+    off: `Apple Intelligence is turned off on ${THIS_MACHINE_IN_TEXT}. Turn it on in System Settings, and AI Juggler uses it from then on.`,
+    preparing: `${SYSTEM_NAME} is still downloading Apple’s AI. AI Juggler uses it once it’s ready; nothing for you to do.`,
+    cant_run: `${THIS_MACHINE} can’t run ${APPLE_NAME}. Bot can use a small AI you download instead.`,
+    unchecked: APPLE.uncheckedLine,
+    no_answer: APPLE.noAnswerLine,
+    blocked: APPLE.blockedLine,
+  } satisfies Record<AppleSetup, string>,
+  download: (name: string, size: string) => `See ${name} (${size}) in Settings › AI`,
+  settings: "Open Settings › AI",
+  done: "Done",
+};
