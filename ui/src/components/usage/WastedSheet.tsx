@@ -11,8 +11,8 @@ import { usageHistoryWasted, type UsageQueryInput } from "../../lib/ipc/usageHis
 import { SessionRow, SessionsHeader } from "./TopLists";
 import { attentionLevel } from "../../lib/attention";
 
-/** The state's column, beside the sessions' own. */
-const STATE = "w-28 shrink-0 px-2.5";
+/** The state's column, beside the sessions' own: wide enough for its mark and "Probably stuck" on one line. */
+const STATE = "w-32 shrink-0 whitespace-nowrap px-2";
 
 export function WastedSheet({ input, count, projects = new Map(), labels = new Map(), onClose }: { input: UsageQueryInput; count: number; projects?: Map<string, string>; labels?: Map<string, string>; onClose: () => void }): JSX.Element {
   const key = `usage-wasted:${input.edges_ms.join(":")}`;

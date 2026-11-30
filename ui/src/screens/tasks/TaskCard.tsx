@@ -26,7 +26,7 @@ import { SELECTED_FILL } from "../../components/controls/selected";
 export type CardNeed = "ask" | "launch";
 
 /** What a need on a card says after "Asks you". */
-const NEED_WORDS: Record<CardNeed, string> = { ask: "to approve a change to it", launch: "for a session for it" };
+const NEED_WORDS: Record<CardNeed, string> = { ask: "about a change", launch: "for a session" };
 
 /** Who has it, in a few words: its holder and the App it works in
  * ("Builder · Claude Code · Work", AJ-E2806 R2), "Yours", or no one yet. */
@@ -148,13 +148,16 @@ export function TaskCard({
         </span>
       )}
       {review && (
-        // D-44's two answers, on the card (AJ-E2806 R2); above the card's
-        // own click, which opens it beside the board.
-        <span className="relative z-10 flex flex-wrap items-center gap-2 pt-1" data-testid="task-card-review">
-          <span className="flex items-baseline gap-1.5 text-meta text-muted" data-testid="task-card-to-review">
-            <span aria-hidden="true" className="leading-none text-success">✓</span>
-            To review
-          </span>
+        <span className="flex items-baseline gap-1.5 text-meta text-muted" data-testid="task-card-to-review">
+          <span aria-hidden="true" className="leading-none text-success">✓</span>
+          To review
+        </span>
+      )}
+      {review && (
+        // D-44's two answers, on the card (AJ-E2806 R2), on one line under
+        // "To review" (beside it, the second wrapped alone in a narrow
+        // column); above the card's own click, which opens it beside the board.
+        <span className="relative z-10 flex flex-wrap items-center gap-1.5 pt-0.5" data-testid="task-card-review">
           <Button size="sm" variant="secondary" disabled={busy} onClick={() => void approve()} data-testid="task-card-approve">
             Approve<span className="sr-only"> {task.title}</span>
           </Button>
