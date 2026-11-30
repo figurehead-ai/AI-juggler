@@ -11,6 +11,7 @@ pub mod clause;
 pub mod clean;
 pub mod commands;
 pub mod dto;
+pub mod environment;
 pub mod general;
 pub mod guard;
 pub mod history;

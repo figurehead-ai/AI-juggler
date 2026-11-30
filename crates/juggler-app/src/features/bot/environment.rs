@@ -1,0 +1,740 @@
+//! D-160 (AJ-E3829): the facts of now and this computer, given to Bot's
+//! model on every request (the general and the grounded route), and the
+//! check a reply stating one of them must pass.
+//!
+//! 0.5.3's Bot had only its engine's name: "what time is it" came back
+//! wrong and "how much memory does this Mac have" was refused. Now every
+//! request carries the local date and time (weekday, time zone and UTC
+//! offset), the region (from the locale and the time zone: no location
+//! permission, no network), the computer's model, chip, memory and system
+//! version, AI Juggler's version, and the live CPU, memory and memory
+//! pressure from AI Juggler's own monitor (`machine_health`). All read by
+//! AI Juggler itself; nothing from another process (D-37).
+//!
+//! **Checked, never trusted:** [`check`] reads every time, weekday, month,
+//! date, year, amount of memory, percentage, chip, system version and UTC
+//! offset a reply states, and refuses one these facts don't hold; a reply
+//! that states none of them passes untouched ("3 + 5 is 8").
+
+use std::fmt::Write as _;
+use std::sync::{Arc, OnceLock};
+
+use jiff::Timestamp;
+use jiff::tz::TimeZone;
+use juggler_platform::computer;
+
+use super::dto::BotLang;
+use crate::state::AppState;
+
+/// The facts of now and this computer.
+#[derive(Clone, Debug)]
+pub struct Environment {
+    /// Now, epoch ms.
+    pub now_ms: i64,
+    /// The local time zone.
+    pub zone: TimeZone,
+    /// The locale's identifier (`en_US`), when known.
+    pub locale: Option<String>,
+    /// The region's name and code ("United States", "US").
+    pub region: Option<(Option<String>, String)>,
+    /// The country the time zone is in ("US").
+    pub zone_country: Option<String>,
+    /// What this system calls the computer ("Mac").
+    pub noun: &'static str,
+    /// The computer's model, chip, memory and system.
+    pub computer: computer::Facts,
+    /// AI Juggler's version.
+    pub app_version: String,
+    /// The whole computer's CPU now, percent of all cores.
+    pub cpu_pct: Option<f64>,
+    /// Memory in use now, bytes.
+    pub memory_used: Option<u64>,
+    /// The system's memory pressure (`normal`, `warning`, `critical`).
+    pub pressure: Option<String>,
+    /// The monitor's summary ("Plenty of room").
+    pub room: Option<String>,
+}
+
+const GIB: f64 = 1_073_741_824.0;
+
+/// The computer's facts, read once: they don't change while the app runs.
+fn computer_facts() -> &'static computer::Facts {
+    static FACTS: OnceLock<computer::Facts> = OnceLock::new();
+    FACTS.get_or_init(computer::facts)
+}
+
+/// The locale, read once.
+fn locale() -> Option<&'static computer::Locale> {
+    static LOCALE: OnceLock<Option<computer::Locale>> = OnceLock::new();
+    LOCALE.get_or_init(computer::locale).as_ref()
+}
+
+impl Environment {
+    /// Reads the facts now, at `now_ms` (the records' clock).
+    #[must_use]
+    pub fn gather(state: &Arc<AppState>, now_ms: i64) -> Self {
+        let zone = crate::features::schedule::zone::local();
+        let health = crate::machine_health::machine_health_impl(state)
+            .ok()
+            .filter(|h| h.sampled);
+        let locale = locale().cloned();
+        let zone_country = zone.iana_name().and_then(|name| {
+            juggler_platform::system::zone_table()
+                .and_then(|table| computer::zone_country(name, &table))
+        });
+        Self {
+            now_ms,
+            zone,
+            region: locale
+                .as_ref()
+                .and_then(|l| l.region_code.clone().map(|c| (l.region_name.clone(), c))),
+            locale: locale.map(|l| l.id),
+            zone_country,
+            noun: juggler_platform::system::computer_noun().0,
+            computer: computer_facts().clone(),
+            app_version: env!("CARGO_PKG_VERSION").to_owned(),
+            cpu_pct: health.as_ref().and_then(|h| h.cpu_pct),
+            memory_used: health.as_ref().and_then(|h| h.memory_used),
+            pressure: health.as_ref().and_then(|h| h.pressure.clone()),
+            room: health.map(|h| h.summary.words),
+        }
+    }
+
+    /// The local date and time now.
+    fn local(&self) -> Option<jiff::Zoned> {
+        Timestamp::from_millisecond(self.now_ms)
+            .ok()
+            .map(|t| t.to_zoned(self.zone.clone()))
+    }
+
+    /// Physical memory in GB (the system's binary gigabytes, as it shows
+    /// them: "48 GB").
+    fn memory_total_gb(&self) -> Option<f64> {
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "a memory size in GB, shown rounded"
+        )]
+        self.computer.memory_bytes.map(|b| b as f64 / GIB)
+    }
+
+    fn memory_used_gb(&self) -> Option<f64> {
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "a memory size in GB, shown rounded"
+        )]
+        self.memory_used.map(|b| b as f64 / GIB)
+    }
+
+    fn memory_used_pct(&self) -> Option<f64> {
+        Some(self.memory_used_gb()? / self.memory_total_gb().filter(|t| *t > 0.0)? * 100.0)
+    }
+
+    /// The facts as the model reads them, in `lang`'s day and month names.
+    #[must_use]
+    pub fn block(&self, lang: BotLang) -> String {
+        let mut out = String::from(
+            "Facts about now and this computer (read by AI Juggler just now; they are true; use them when the message asks):\n",
+        );
+        if let Some(local) = self.local() {
+            let (hour12, ampm) = twelve(local.hour());
+            let _ = writeln!(
+                out,
+                "- Now: {}, {} {} {}, {hour12}:{:02} {ampm} ({:02}:{:02})",
+                weekday_name(local.weekday(), lang),
+                local.day(),
+                month_name(local.month(), lang),
+                local.year(),
+                local.minute(),
+                local.hour(),
+                local.minute(),
+            );
+            let offset = local.offset().seconds();
+            let _ = writeln!(
+                out,
+                "- Time zone: {}, UTC{}",
+                self.zone.iana_name().unwrap_or("UTC"),
+                offset_words(offset)
+            );
+        }
+        if let Some((name, code)) = &self.region {
+            let name = name.as_deref().unwrap_or(code);
+            let _ = write!(
+                out,
+                "- Region: {name} ({code}), from the language and region settings"
+            );
+            if let Some(country) = &self.zone_country {
+                let _ = write!(out, "; the time zone is in {country}");
+            }
+            out.push('\n');
+        } else if let Some(country) = &self.zone_country {
+            let _ = writeln!(out, "- Region: the time zone is in {country}");
+        }
+        let mut machine = Vec::new();
+        if let Some(model) = &self.computer.model {
+            machine.push(format!("model {model}"));
+        }
+        if let Some(chip) = &self.computer.chip {
+            machine.push(format!("{chip} chip"));
+        }
+        if let Some(gb) = self.memory_total_gb() {
+            machine.push(format!("{} GB of memory", gb.round()));
+        }
+        if let Some(system) = &self.computer.system {
+            machine.push(system.clone());
+        }
+        if !machine.is_empty() {
+            let _ = writeln!(out, "- This {}: {}", self.noun, machine.join(", "));
+        }
+        let _ = writeln!(out, "- AI Juggler: version {}", self.app_version);
+        let mut now = Vec::new();
+        if let Some(cpu) = self.cpu_pct {
+            now.push(format!("CPU {} % of all cores", cpu.round()));
+        }
+        if let (Some(used), Some(total)) = (self.memory_used_gb(), self.memory_total_gb()) {
+            now.push(format!(
+                "memory {used:.1} GB of {} GB in use ({} %)",
+                total.round(),
+                self.memory_used_pct().unwrap_or_default().round()
+            ));
+        }
+        if let Some(pressure) = &self.pressure {
+            now.push(format!("memory pressure {pressure}"));
+        }
+        if let Some(room) = &self.room {
+            now.push(format!("AI Juggler's summary: {room}"));
+        }
+        if !now.is_empty() {
+            let _ = writeln!(out, "- Right now: {}", now.join("; "));
+        }
+        out.trim_end().to_owned()
+    }
+}
+
+const fn twelve(hour: i8) -> (i8, &'static str) {
+    match hour {
+        0 => (12, "AM"),
+        1..=11 => (hour, "AM"),
+        12 => (12, "PM"),
+        _ => (hour - 12, "PM"),
+    }
+}
+
+fn offset_words(seconds: i32) -> String {
+    let sign = if seconds < 0 { '-' } else { '+' };
+    let minutes = seconds.unsigned_abs() / 60;
+    format!("{sign}{:02}:{:02}", minutes / 60, minutes % 60)
+}
+
+const WEEKDAYS_EN: [&str; 7] = [
+    "monday",
+    "tuesday",
+    "wednesday",
+    "thursday",
+    "friday",
+    "saturday",
+    "sunday",
+];
+const WEEKDAYS_DE: [&str; 7] = [
+    "montag",
+    "dienstag",
+    "mittwoch",
+    "donnerstag",
+    "freitag",
+    "samstag",
+    "sonntag",
+];
+const MONTHS_EN: [&str; 12] = [
+    "january",
+    "february",
+    "march",
+    "april",
+    "may",
+    "june",
+    "july",
+    "august",
+    "september",
+    "october",
+    "november",
+    "december",
+];
+const MONTHS_DE: [&str; 12] = [
+    "januar",
+    "februar",
+    "märz",
+    "april",
+    "mai",
+    "juni",
+    "juli",
+    "august",
+    "september",
+    "oktober",
+    "november",
+    "dezember",
+];
+
+fn capital(word: &str) -> String {
+    let mut chars = word.chars();
+    chars.next().map_or_else(String::new, |first| {
+        first.to_uppercase().chain(chars).collect()
+    })
+}
+
+fn weekday_index(day: jiff::civil::Weekday) -> usize {
+    usize::try_from(day.to_monday_zero_offset()).unwrap_or(0)
+}
+
+/// A weekday's name in `lang`.
+#[must_use]
+pub fn weekday_name(day: jiff::civil::Weekday, lang: BotLang) -> String {
+    let names = match lang {
+        BotLang::En => WEEKDAYS_EN,
+        BotLang::De => WEEKDAYS_DE,
+    };
+    capital(names[weekday_index(day)])
+}
+
+/// A month's name in `lang` (`month` 1–12).
+#[must_use]
+pub fn month_name(month: i8, lang: BotLang) -> String {
+    let names = match lang {
+        BotLang::En => MONTHS_EN,
+        BotLang::De => MONTHS_DE,
+    };
+    let at = usize::try_from(month.clamp(1, 12) - 1).unwrap_or(0);
+    capital(names[at])
+}
+
+fn weekday_of(word: &str) -> Option<usize> {
+    WEEKDAYS_EN
+        .iter()
+        .position(|d| *d == word)
+        .or_else(|| WEEKDAYS_DE.iter().position(|d| *d == word))
+}
+
+fn month_of(word: &str) -> Option<usize> {
+    if word == "may" {
+        // "may" is also a verb; only a month beside a day number counts.
+        return None;
+    }
+    MONTHS_EN
+        .iter()
+        .position(|m| *m == word)
+        .or_else(|| MONTHS_DE.iter().position(|m| *m == word))
+}
+
+/// Times and values a reply may state besides now's (a reset time the
+/// usage reading worked out, its weekday and date).
+#[derive(Clone, Debug, Default)]
+pub struct Also {
+    /// Minutes after local midnight.
+    pub clock: Vec<i64>,
+    /// Weekdays, Monday zero.
+    pub weekdays: Vec<usize>,
+    /// (month 1–12, day).
+    pub dates: Vec<(i8, i8)>,
+    /// Percentages.
+    pub percents: Vec<u32>,
+}
+
+/// A token of a reply: a word (lower case) or a number with what follows.
+#[derive(Clone, Debug, PartialEq)]
+enum Token {
+    Word(String),
+    Number(String),
+    Punct(char),
+}
+
+fn tokenize(text: &str) -> Vec<Token> {
+    let mut out = Vec::new();
+    let chars: Vec<char> = text.chars().collect();
+    let mut i = 0;
+    while i < chars.len() {
+        let c = chars[i];
+        if c.is_ascii_digit() {
+            let mut n = String::new();
+            while i < chars.len()
+                && (chars[i].is_ascii_digit()
+                    || (matches!(chars[i], '.' | ',' | ':')
+                        && chars.get(i + 1).is_some_and(char::is_ascii_digit)))
+            {
+                n.push(chars[i]);
+                i += 1;
+            }
+            out.push(Token::Number(n));
+        } else if c.is_alphabetic() {
+            let mut w = String::new();
+            while i < chars.len() && (chars[i].is_alphanumeric() || chars[i] == '\'') {
+                w.extend(chars[i].to_lowercase());
+                i += 1;
+            }
+            out.push(Token::Word(w));
+        } else {
+            if !c.is_whitespace() {
+                out.push(Token::Punct(c));
+            }
+            i += 1;
+        }
+    }
+    out
+}
+
+fn parse_decimal(n: &str) -> Option<f64> {
+    n.replace(',', ".").parse().ok()
+}
+
+/// What a reply states that [`check`] reads: why it was refused.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Wrong(pub String);
+
+/// Whether `text` states any fact [`check`] reads (a clock time, a
+/// weekday, a month, an amount of memory, a percentage, a chip, a system
+/// version or a UTC offset).
+#[must_use]
+pub fn states_a_fact(text: &str) -> bool {
+    let tokens = tokenize(text);
+    tokens.iter().enumerate().any(|(i, t)| match t {
+        Token::Number(n) => {
+            n.contains(':')
+                || n.matches('.').count() >= 2
+                || matches!(tokens.get(i + 1), Some(Token::Punct('%')))
+                || matches!(tokens.get(i + 1), Some(Token::Word(w)) if unit(w).is_some() || matches!(w.as_str(), "am" | "pm" | "percent" | "prozent" | "uhr"))
+        }
+        Token::Word(w) => {
+            weekday_of(w).is_some()
+                || month_of(w).is_some()
+                || chip_word(w)
+                || matches!(
+                    w.as_str(),
+                    "utc" | "gmt" | "pressure" | "speicherdruck" | "macos"
+                )
+        }
+        Token::Punct(_) => false,
+    })
+}
+
+/// GB per unit.
+fn unit(word: &str) -> Option<f64> {
+    Some(match word {
+        "gb" | "gib" | "gigabyte" | "gigabytes" => 1.0,
+        "tb" | "tib" | "terabyte" | "terabytes" => 1024.0,
+        "mb" | "mib" | "megabyte" | "megabytes" => 1.0 / 1024.0,
+        _ => return None,
+    })
+}
+
+fn chip_word(word: &str) -> bool {
+    word.len() >= 2 && word.starts_with('m') && word[1..].chars().all(|c| c.is_ascii_digit())
+}
+
+const MINUTES_OF_DAY: i64 = 24 * 60;
+
+fn near_clock(a: i64, b: i64, within: i64) -> bool {
+    let d = (a - b).rem_euclid(MINUTES_OF_DAY);
+    d <= within || MINUTES_OF_DAY - d <= within
+}
+
+/// How far a stated clock may be from now, in minutes (the reply is
+/// written a few seconds after the facts are read).
+const CLOCK_SLACK: i64 = 3;
+
+/// The check: every fact `text` states is one these facts hold, or one
+/// the question itself says, or one in `also`.
+///
+/// # Errors
+///
+/// The [`Wrong`] piece.
+#[expect(
+    clippy::too_many_lines,
+    reason = "one reading per kind of fact, in order"
+)]
+pub fn check(text: &str, env: &Environment, question: &str, also: &Also) -> Result<(), Wrong> {
+    let tokens = tokenize(text);
+    let asked = tokenize(question);
+    let asked_numbers: Vec<String> = asked
+        .iter()
+        .filter_map(|t| match t {
+            Token::Number(n) => Some(n.clone()),
+            _ => None,
+        })
+        .collect();
+    let asked_words: Vec<String> = asked
+        .iter()
+        .filter_map(|t| match t {
+            Token::Word(w) => Some(w.clone()),
+            _ => None,
+        })
+        .collect();
+    let Some(local) = env.local() else {
+        return if states_a_fact(text) {
+            Err(Wrong("no clock".to_owned()))
+        } else {
+            Ok(())
+        };
+    };
+    let now_minutes = i64::from(local.hour()) * 60 + i64::from(local.minute());
+    let today = weekday_index(local.weekday());
+    let words: Vec<&str> = tokens
+        .iter()
+        .filter_map(|t| match t {
+            Token::Word(w) => Some(w.as_str()),
+            _ => None,
+        })
+        .collect();
+    let shifted = |days: i64| {
+        usize::try_from((i64::try_from(today).unwrap_or(0) + days).rem_euclid(7)).unwrap_or(0)
+    };
+    let mut weekdays = vec![today];
+    weekdays.extend(also.weekdays.iter().copied());
+    if words.iter().any(|w| matches!(*w, "tomorrow" | "morgen")) {
+        weekdays.push(shifted(1));
+    }
+    if words.iter().any(|w| matches!(*w, "yesterday" | "gestern")) {
+        weekdays.push(shifted(-1));
+    }
+    for (i, token) in tokens.iter().enumerate() {
+        let next = tokens.get(i + 1);
+        let prev = i.checked_sub(1).and_then(|p| tokens.get(p));
+        let after_utc = i >= 2
+            && matches!(tokens[i - 1], Token::Punct('+' | '-' | '\u{2212}'))
+            && matches!(&tokens[i - 2], Token::Word(w) if w == "utc" || w == "gmt");
+        match token {
+            Token::Number(n) if asked_numbers.contains(n) || after_utc => {}
+            Token::Number(n) if n.contains(':') => {
+                let (h, m) = n.split_once(':').unwrap_or_default();
+                let (Ok(h), Ok(m)) = (h.parse::<i64>(), m.parse::<i64>()) else {
+                    return Err(Wrong(n.clone()));
+                };
+                let meridiem = match next {
+                    Some(Token::Word(w)) if w == "am" => Some(false),
+                    Some(Token::Word(w)) if w == "pm" => Some(true),
+                    // "a.m." / "p.m.": a lone letter then a dot.
+                    Some(Token::Word(w)) if w == "a" => Some(false),
+                    Some(Token::Word(w)) if w == "p" => Some(true),
+                    _ => None,
+                };
+                let candidates: Vec<i64> = match meridiem {
+                    Some(pm) => vec![(h % 12 + if pm { 12 } else { 0 }) * 60 + m],
+                    None if h < 12 => vec![h * 60 + m, (h + 12) * 60 + m],
+                    None => vec![h * 60 + m],
+                };
+                let held = candidates.iter().any(|c| {
+                    near_clock(*c, now_minutes, CLOCK_SLACK)
+                        || also.clock.iter().any(|a| near_clock(*c, *a, 0))
+                });
+                if !held {
+                    return Err(Wrong(n.clone()));
+                }
+            }
+            // A version with two dots (AI Juggler's, the system's).
+            Token::Number(n) if n.matches('.').count() >= 2 => {
+                let system = env.computer.system.as_deref().unwrap_or_default();
+                if n != &env.app_version && !system.ends_with(n.as_str()) {
+                    return Err(Wrong(n.clone()));
+                }
+            }
+            Token::Number(n) => {
+                let Some(value) = parse_decimal(n) else {
+                    continue;
+                };
+                // An amount of memory.
+                if let Some(Token::Word(w)) = next
+                    && let Some(per) = unit(w)
+                {
+                    let gb = value * per;
+                    let held = [
+                        (env.memory_total_gb(), 0.6),
+                        (env.memory_used_gb(), 1.5),
+                        (
+                            env.memory_total_gb()
+                                .zip(env.memory_used_gb())
+                                .map(|(t, u)| t - u),
+                            1.5,
+                        ),
+                    ]
+                    .iter()
+                    .any(|(fact, slack)| fact.is_some_and(|f| (f - gb).abs() <= *slack));
+                    if !held {
+                        return Err(Wrong(format!("{n} {w}")));
+                    }
+                    continue;
+                }
+                // A percentage.
+                let percent = matches!(next, Some(Token::Punct('%')))
+                    || matches!(next, Some(Token::Word(w)) if w == "percent" || w == "prozent");
+                if percent {
+                    let held = [env.cpu_pct, env.memory_used_pct()]
+                        .iter()
+                        .flatten()
+                        .any(|f| (f - value).abs() <= 3.0)
+                        || also
+                            .percents
+                            .iter()
+                            .any(|p| (f64::from(*p) - value).abs() < 0.5);
+                    if !held {
+                        return Err(Wrong(format!("{n} %")));
+                    }
+                    continue;
+                }
+                // A clock hour ("3 PM", "15 Uhr").
+                if let Some(Token::Word(w)) = next
+                    && matches!(w.as_str(), "am" | "pm" | "uhr")
+                {
+                    #[expect(clippy::cast_possible_truncation, reason = "a whole hour")]
+                    let h = value as i64;
+                    let minutes = match w.as_str() {
+                        "am" => (h % 12) * 60,
+                        "pm" => (h % 12 + 12) * 60,
+                        _ => h * 60,
+                    };
+                    if !(near_clock(minutes, now_minutes, CLOCK_SLACK)
+                        || also.clock.iter().any(|a| near_clock(minutes, *a, 0)))
+                    {
+                        return Err(Wrong(format!("{n} {w}")));
+                    }
+                    continue;
+                }
+                // A year, in a sentence about the date.
+                let dated = words.iter().any(|w| {
+                    weekday_of(w).is_some()
+                        || month_of(w).is_some()
+                        || matches!(*w, "year" | "jahr" | "date" | "datum" | "today" | "heute")
+                });
+                if dated && !n.contains(['.', ',']) && (1900.0..=2200.0).contains(&value) {
+                    #[expect(clippy::cast_possible_truncation, reason = "a whole year")]
+                    let year = value as i16;
+                    if year != local.year() {
+                        return Err(Wrong(n.clone()));
+                    }
+                    continue;
+                }
+                // A day of the month beside a month's name.
+                let month_beside = [prev, next, tokens.get(i + 2)]
+                    .into_iter()
+                    .flatten()
+                    .find_map(|t| match t {
+                        Token::Word(w) => month_of(w).or_else(|| (w == "may").then_some(4)),
+                        _ => None,
+                    });
+                if let Some(month) = month_beside {
+                    #[expect(clippy::cast_possible_truncation, reason = "a day of a month")]
+                    let day = value as i8;
+                    let month = i8::try_from(month + 1).unwrap_or(0);
+                    if !((month == local.month() && day == local.day())
+                        || also.dates.contains(&(month, day)))
+                    {
+                        return Err(Wrong(n.clone()));
+                    }
+                    continue;
+                }
+                // A system version right after its name.
+                if let Some(Token::Word(w)) = prev
+                    && w == "macos"
+                {
+                    let own = env
+                        .computer
+                        .system
+                        .as_deref()
+                        .and_then(|s| s.split_whitespace().last())
+                        .unwrap_or_default();
+                    if !(own == n || own.starts_with(&format!("{n}."))) {
+                        return Err(Wrong(format!("macOS {n}")));
+                    }
+                }
+            }
+            Token::Word(w) => {
+                if asked_words.contains(w) {
+                    continue;
+                }
+                if let Some(day) = weekday_of(w)
+                    && !weekdays.contains(&day)
+                {
+                    return Err(Wrong(w.clone()));
+                }
+                if let Some(month) = month_of(w) {
+                    let month = i8::try_from(month + 1).unwrap_or(0);
+                    if month != local.month() && !also.dates.iter().any(|(m, _)| *m == month) {
+                        return Err(Wrong(w.clone()));
+                    }
+                }
+                if chip_word(w) {
+                    let own = env
+                        .computer
+                        .chip
+                        .as_deref()
+                        .unwrap_or_default()
+                        .to_lowercase();
+                    if !own.split_whitespace().any(|part| part == w) {
+                        return Err(Wrong(w.clone()));
+                    }
+                }
+                if matches!(w.as_str(), "utc" | "gmt") {
+                    let offset = local.offset().seconds();
+                    if let Some(said) = said_offset(&tokens[i + 1..])
+                        && said != offset
+                    {
+                        return Err(Wrong(w.clone()));
+                    }
+                }
+            }
+            Token::Punct(_) => {}
+        }
+    }
+    pressure_agrees(text, env.pressure.as_deref())
+}
+
+/// The UTC offset written after "UTC" ("+1", "+01:00", "-5:30"), in
+/// seconds; none when no sign follows (plain "UTC" is no claim).
+fn said_offset(after: &[Token]) -> Option<i32> {
+    let sign = match after.first()? {
+        Token::Punct('+') => 1,
+        Token::Punct('-' | '\u{2212}') => -1,
+        _ => return None,
+    };
+    let Token::Number(n) = after.get(1)? else {
+        return None;
+    };
+    let (h, m) = n.split_once(':').unwrap_or((n.as_str(), "0"));
+    let hours: i32 = h.parse().ok()?;
+    let minutes: i32 = m.parse().ok()?;
+    Some(sign * (hours * 3600 + minutes * 60))
+}
+
+/// A sentence naming the memory pressure gives the level the system
+/// reports ("normal", "warning", "critical"), never another.
+fn pressure_agrees(text: &str, pressure: Option<&str>) -> Result<(), Wrong> {
+    for sentence in text.split(['.', '!', '?', ';', '\n']) {
+        let words: Vec<String> = tokenize(sentence)
+            .into_iter()
+            .filter_map(|t| match t {
+                Token::Word(w) => Some(w),
+                _ => None,
+            })
+            .collect();
+        if !words
+            .iter()
+            .any(|w| w == "pressure" || w == "speicherdruck")
+        {
+            continue;
+        }
+        let level = |w: &str| -> Option<&'static str> {
+            Some(match w {
+                "normal" | "low" | "niedrig" | "fine" | "healthy" => "normal",
+                "moderate" | "elevated" | "high" | "warning" | "hoch" | "erhöht" => "warning",
+                "critical" | "severe" | "kritisch" => "critical",
+                _ => return None,
+            })
+        };
+        for word in &words {
+            if let Some(said) = level(word)
+                && pressure != Some(said)
+            {
+                return Err(Wrong(format!("pressure {word}")));
+            }
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+#[path = "environment_tests.rs"]
+mod tests;
