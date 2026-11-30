@@ -20,7 +20,7 @@ type ButtonSize = "sm" | "md";
 
 /** The primary's fill (0.3.2, D-62 decision 23: one solid colour), for
  * the few primaries drawn without `Button` (the switch dialogs). */
-export const PRIMARY_FILL = "border border-transparent bg-accent-fill text-white hover:brightness-110";
+const PRIMARY_FILL = "border border-transparent bg-accent-fill text-white hover:brightness-110";
 
 const buttonVariants: Record<ButtonVariant, string> = {
   primary: `${PRIMARY_FILL} active:translate-y-px shadow-glow-accent`,

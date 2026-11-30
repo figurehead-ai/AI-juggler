@@ -1118,15 +1118,14 @@ for (const theme of ["dark", "light"] as const) {
     await expect(page.getByRole("heading", { name: "New project" })).toBeVisible();
     const confirmed = await scanSeriousWithConfirm(page);
     expect(confirmed).toHaveLength(0);
-    // Arrow keys move across the tiles with VISIBLE focus; Enter picks.
-    // Tile order (recency): ai-juggler, sacrificial, storefront, Choose.
-    await page.getByRole("button", { name: /Choose folder/ }).focus();
-    await page.keyboard.press("ArrowLeft");
-    await expect(page.getByRole("button", { name: /Work in storefront/ })).toBeFocused();
-    await page.keyboard.press("ArrowLeft");
-    await expect(page.getByRole("button", { name: /Work in sacrificial/ })).toBeFocused();
-    await page.keyboard.press("ArrowLeft");
-    await expect(page.getByRole("button", { name: /Work in ai-juggler/ })).toBeFocused();
+    // AJ-E3619 rank 24: the folders are one radio group (recency order:
+    // ai-juggler, sacrificial, storefront), the newest chosen; the arrows
+    // move the choice, Return continues with it.
+    await page.getByRole("radio", { name: "ai-juggler" }).focus();
+    await page.keyboard.press("ArrowDown");
+    await expect(page.getByRole("radio", { name: "sacrificial" })).toBeFocused();
+    await page.keyboard.press("ArrowUp");
+    await expect(page.getByRole("radio", { name: "ai-juggler" })).toBeChecked();
     await page.keyboard.press("Enter");
     // 0.5.1 F68: New session opens on that folder; its start, from the
     // keyboard, launches (preview mode's honest error proves it arrived).
@@ -2085,8 +2084,8 @@ for (const theme of ["dark", "light"] as const) {
     // AJ-E1536: Delete is in the row's menu.
     await page.getByTestId("page-session-item").first().click({ button: "right" });
     await page.getByTestId("action-delete").click();
-    await expect(page.getByTestId("delete-confirm")).toBeFocused();
-    await expect(page.getByTestId("delete-go")).toBeDisabled();
+    // AJ-E3619 rank 25: Cancel first; one session needs no typed word.
+    await expect(page.getByTestId("delete-cancel")).toBeFocused();
     expect(await scanSeriousWithConfirm(page)).toHaveLength(0);
   });
 }

@@ -93,9 +93,8 @@ describe("AJ-E702 Fleet screen", () => {
     await waitFor(() => expect(document.body.querySelector("[data-testid='fleet-reset-identity']")).not.toBeNull());
     const before = document.body.querySelector("[data-testid='fleet-fingerprint']")!.textContent;
     fireEvent.click(document.body.querySelector("[data-testid='fleet-reset-identity']")!);
-    expect(document.body.querySelector("[data-testid='fleet-confirm']")!.textContent).toContain(
-      "must pair again",
-    );
+    // AJ-E3619 rank 25: the way back is a fact on the compact confirm.
+    expect(document.body.querySelector("[data-testid='fleet-confirm']")!.textContent).toContain("Pair each Mac again with a new code");
     await act(async () => {
       fireEvent.click(document.body.querySelector("[data-testid='fleet-confirm-action']")!);
     });

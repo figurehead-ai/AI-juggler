@@ -3473,9 +3473,8 @@ for (const theme of THEMES) {
         path: resolve(GALLERY, `37-flows/b1-tiles-${vp.name}-${theme}.png`),
         fullPage: true,
       });
-      await page
-        .getByRole("button", { name: /Work in ai-juggler.*Last used with Work Max/ })
-        .click();
+      await page.getByRole("radio", { name: "ai-juggler" }).check();
+      await page.getByTestId("new-project-continue").click();
       // Step 2 (0.5.1 F68): New session on that folder, its App chosen
       // with its why, as New session always says it.
       await expect(page.getByTestId("new-session-sheet")).toBeVisible();
@@ -3514,7 +3513,7 @@ for (const theme of THEMES) {
       await expect(page.getByRole("button", { name: "New project" }).first()).toBeVisible();
       await page.keyboard.press("Meta+Shift+N");
       await expect(page.getByRole("heading", { name: "New project" })).toBeVisible();
-      await page.getByRole("button", { name: /Work in ai-juggler/ }).click();
+      await page.getByTestId("new-project-continue").click();
       await expect(page.getByTestId("no-account-detour")).toBeVisible();
       // AJ-E3201: what's set up is an app (a folder is its CLI App).
       await page.getByTestId("no-account-detour").getByRole("button", { name: "Add an app" }).click();

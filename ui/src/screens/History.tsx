@@ -41,9 +41,7 @@ import { chosenKey, useFacetNames, useFacets } from "../components/related/useFa
 
 /** History's filters, the related lists' chips (a project's tab: no Project). */
 const CHIPS: readonly FacetChip[] = [{ kind: "project", label: "Project" }, { kind: "app", label: "App" }, { kind: "tool", label: "Tool" }];
-
 type ListId = "ended" | "archived";
-
 function localDate(ms: number): string {
   const at = new Date(ms);
   const pad = (n: number) => String(n).padStart(2, "0");
@@ -143,7 +141,8 @@ export function History({
   // A session ended, was archived or went: the filters' values read again.
   const [stamp, setStamp] = useState(0);
   const [replay, setReplay] = useState<{ id: string; tool: string } | null>(null);
-  const [deleting, setDeleting] = useState<string | null>(null);
+  // AJ-E3619 rank 25: the session, so the confirm names it and offers Archive instead.
+  const [deleting, setDeleting] = useState<InstanceInfo | null>(null);
   const searchRef = useRef<HTMLInputElement | null>(null);
   const names = new Map(projects.map((project) => [project.id, project.name]));
   const projectName = (id: string | null) => (id ? (names.get(id) ?? "") : "");
@@ -268,7 +267,7 @@ export function History({
     archive: (session) => act(session, () => instanceArchive(session.id), "archived — nothing deleted", () => instanceUnarchive(session.id)),
     unarchive: (session) => act(session, () => instanceUnarchive(session.id), "unarchived", () => instanceArchive(session.id)),
     isArchived: archived,
-    deleteHistory: (session) => setDeleting(session.id),
+    deleteHistory: (session) => setDeleting(session),
   };
 
   return (
@@ -384,7 +383,9 @@ export function History({
       {replay && <ReplayDialog sessionId={replay.id} tool={replay.tool} onClose={() => setReplay(null)} />}
       {deleting && (
         <DeleteInstanceDialog
-          sessionId={deleting}
+          sessionId={deleting.id}
+          name={[deleting.project_id ? projectName(deleting.project_id) : null, cliAppName(deleting.provider, deleting.account_label)].filter(Boolean).join(" · ")}
+          onArchive={archived(deleting) ? undefined : () => (setDeleting(null), void historyHost.archive?.(deleting))}
           onClose={(deleted) => {
             setDeleting(null);
             if (deleted) {

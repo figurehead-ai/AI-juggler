@@ -7,9 +7,8 @@ import { AccountMacsCard } from "../components/AccountMacsCard";
 import { useCallback, useEffect, useRef, useState, type JSX } from "react";
 import { Button, Card, Chip } from "../components/primitives";
 import { IconFleet, IconShield } from "../components/icons";
-import { IconRemove } from "../components/icons-actions";
+import { IconComputer, IconKey, IconReplay } from "../components/icons-actions";
 import { IconLeave } from "../components/icons-menu";
-import { IconRestart } from "../components/icons-settings";
 import { Fact, FactPanel } from "../components/FactPanel";
 import { MACHINE_WORD, THIS_MACHINE, THIS_MACHINE_IN_TEXT } from "../lib/machine-words";
 import { PairingWizard, type PairingMode } from "./PairingWizard";
@@ -443,30 +442,36 @@ export function FleetScreen({
           }
           action={
             confirm.kind === "unpair"
-              ? "Unpair"
+              ? `Unpair ${confirm.peer.label}`
               : confirm.kind === "reset-identity"
                 ? "Reset identity"
                 : "Reset trust"
           }
           onCancel={() => setConfirm(null)}
-          // AJ-E3619 rank 15 (D-126 batch 2): the compact confirm, its
-          // icon, the object named, and what is removed and what stays.
-          icon={confirm.kind === "unpair" ? IconLeave : IconRestart}
-          subtitle={confirm.kind === "unpair" ? confirm.peer.label : `Every paired ${MACHINE_WORD}`}
+          // AJ-E3619 ranks 15 and 25 (D-126 batches 2 and 4): the compact
+          // confirm: the computer's tile, a line naming it, one sentence,
+          // and what ends, what stays and the way back.
+          icon={IconComputer}
+          subtitle={
+            confirm.kind === "unpair"
+              ? `${confirm.peer.permission_label} · paired ${confirm.peer.paired_via === "code" ? "with a code" : "through your account"}`
+              : THIS_MACHINE
+          }
           facts={
             <FactPanel label="What happens">
-              <Fact icon={IconRemove} label="Removes">
-                {confirm.kind === "unpair"
-                  ? `${confirm.peer.label}'s pairing with ${THIS_MACHINE_IN_TEXT}, and its access`
-                  : confirm.kind === "reset-identity"
-                    ? `${THIS_MACHINE}'s identity and fingerprint, and every pairing`
-                    : "Every pairing, and each one's access"}
+              <Fact icon={IconLeave} label="Ends">
+                {confirm.kind === "unpair" ? `${confirm.peer.label} stops connecting to ${THIS_MACHINE_IN_TEXT} and leaves your Fleet board` : `Every paired ${MACHINE_WORD} stops connecting to this one`}
               </Fact>
-              <Fact icon={IconShield} label="Keeps" tone="done">
-                Sessions, settings and history on both sides
+              {confirm.kind === "reset-identity" && (
+                <Fact icon={IconKey} label="Changes">
+                  {THIS_MACHINE}'s identity and fingerprint
+                </Fact>
+              )}
+              <Fact icon={IconShield} label="Stays" tone="done">
+                The sessions, apps and history on each {MACHINE_WORD}
               </Fact>
-              <Fact icon={IconFleet} label="Again">
-                {confirm.kind === "unpair" ? "Pair it again with a new code" : "Pair each one again with a new code"}
+              <Fact icon={IconReplay} label="Way back">
+                {confirm.kind === "unpair" ? `Pair ${confirm.peer.label} again with a new code` : `Pair each ${MACHINE_WORD} again with a new code`}
               </Fact>
             </FactPanel>
           }
@@ -481,10 +486,10 @@ export function FleetScreen({
           }
         >
           {confirm.kind === "unpair"
-            ? `It no longer connects to ${THIS_MACHINE_IN_TEXT}.`
+            ? `${confirm.peer.label} will no longer connect to ${THIS_MACHINE_IN_TEXT}.`
             : confirm.kind === "reset-identity"
-              ? `${THIS_MACHINE} gets a new identity; every paired ${MACHINE_WORD} must pair again.`
-              : `Every paired ${MACHINE_WORD} must pair again.`}
+              ? `${THIS_MACHINE} gets a new identity, and every paired ${MACHINE_WORD} is removed.`
+              : `Every paired ${MACHINE_WORD} is removed.`}
         </ConfirmSheet>
       )}
     </Page>
