@@ -15,7 +15,7 @@ import { Alert } from "./Alert";
 import { Section } from "./Section";
 import { LogoTile, ToolLogo } from "./ToolLogo";
 import { Picker, PickRow, RadioCard, RadioCards, RowLead, Segmented } from "./controls";
-import { tools } from "../lib/tools";
+import { toolIdByName } from "../lib/tools";
 import { errorText } from "../lib/bridge";
 import { appName } from "../lib/app-name";
 import { fleetLaunchOptions, fleetLaunchStart, type LaunchMachineInfo } from "../lib/ipc/fleet-launch";
@@ -63,9 +63,7 @@ export function MachinePicker({ where }: { where: Where }): JSX.Element | null {
  * older peer that sends only the tool's name ("Claude Code"), the
  * catalog's id for that name (the logo's fallback). */
 export function toolIdOf(recipe: RemoteRecipeOption & { tool_id?: string | null }): string {
-  if (recipe.tool_id) return recipe.tool_id;
-  const name = recipe.tool;
-  return tools().find((tool) => tool.display_name === name || tool.short_name === name)?.id ?? name.toLowerCase().replace(/\s+/g, "-");
+  return recipe.tool_id ?? toolIdByName(recipe.tool);
 }
 
 /** Past this many projects, Where is a picker, not cards (RC-1, PCK-1). */

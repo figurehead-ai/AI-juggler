@@ -82,11 +82,11 @@ describe("the rules and servers sheet", () => {
   it("lets the user pick the master", async () => {
     seed();
     const view = render(<ProjectSyncSheet project={PROJECT} onClose={() => undefined} />);
-    fireEvent.click(await view.findByRole("radio", { name: "Use AGENTS.md as the master" }));
+    fireEvent.click(await view.findByRole("radio", { name: "AGENTS.md" }));
     await waitFor(() =>
-      expect(within(view.getByTestId("sync-file-CLAUDE.md")).getByText("Differs from AGENTS.md")).toBeTruthy(),
+      expect(view.getByTestId("sync-file-CLAUDE.md").textContent).toContain("Differs from AGENTS.md"),
     );
-    expect((view.getByRole("radio", { name: "Use AGENTS.md as the master" }) as HTMLInputElement).checked).toBe(true);
+    expect((view.getByRole("radio", { name: "AGENTS.md" }) as HTMLInputElement).checked).toBe(true);
   });
 
   it("offers a file its tool can point at the master instead of copying", async () => {
@@ -94,10 +94,11 @@ describe("the rules and servers sheet", () => {
     seam.rules!.files[1]!.import_line = "@CLAUDE.md";
     seed(seam);
     const view = render(<ProjectSyncSheet project={PROJECT} onClose={() => undefined} />);
-    const read = await view.findByRole("button", { name: "Read CLAUDE.md instead" });
-    expect(read.getAttribute("aria-pressed")).toBe("false");
+    // AJ-E3619 rank 24: copy or read it is a Segmented.
+    const read = await view.findByRole("radio", { name: "Read CLAUDE.md instead" });
+    expect(read.getAttribute("aria-checked")).toBe("false");
     fireEvent.click(read);
-    expect(read.getAttribute("aria-pressed")).toBe("true");
+    expect(read.getAttribute("aria-checked")).toBe("true");
     // Apply waits for the new diff.
     const apply = view.getByRole("button", { name: "Apply to AGENTS.md" }) as HTMLButtonElement;
     await waitFor(() => expect(apply.disabled).toBe(false));
@@ -109,7 +110,9 @@ describe("the rules and servers sheet", () => {
     seed();
     const view = render(<ProjectSyncSheet project={PROJECT} onClose={() => undefined} />);
     const servers = await view.findByTestId("project-sync-servers");
-    expect(within(servers).getByText("docs, github")).toBeTruthy();
+    // AJ-E3619 rank 24: each App's servers as tags.
+    expect(within(servers).getAllByText("docs").length).toBeGreaterThan(0);
+    expect(within(servers).getAllByText("github").length).toBeGreaterThan(0);
     expect(within(servers).getByText(/GITHUB_TOKEN stays behind/)).toBeTruthy();
     fireEvent.click(within(servers).getByRole("button", { name: "Copy github to Codex" }));
     await waitFor(() => expect(within(servers).getByRole("status").textContent).toContain("Set up the MCP server github"));
@@ -179,9 +182,10 @@ describe("the rules and servers sheet", () => {
     const view = render(<ProjectSyncSheet project={PROJECT} onClose={() => undefined} />);
     const row = await view.findByTestId("sync-file-AGENTS.md");
     expect(view.queryByTestId("sync-apply")).toBeNull();
-    expect(within(row).getByText("Not there").className).not.toContain("text-warning");
+    expect(row.textContent).toContain("Not there");
+    expect(row.querySelector(".text-warning")).toBeNull();
     // It can still be applied, on request.
-    fireEvent.click(within(row).getByRole("button", { name: "Show changes" }));
+    fireEvent.click(view.getByRole("button", { name: "Show changes for AGENTS.md" }));
     expect(await view.findByTestId("sync-apply")).toBeTruthy();
   });
 });

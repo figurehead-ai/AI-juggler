@@ -123,26 +123,29 @@ describe("AJ-E305 NewProjectSheet — flow (b) in ≤3 clicks", () => {
     expect(document.body.querySelector("[data-testid='logo-tile']")).not.toBeNull();
     // No App row, no "quota unknown", no primary mid-body: the App is New session's.
     expect(document.body.textContent).not.toMatch(/quota unknown|Start session/);
-    expect(document.body.querySelectorAll("[data-primary]")).toHaveLength(0);
+    // AJ-E3619 rank 24: one primary, in the foot, naming the folder.
     const tiles = await waitFor(() => {
-      const found = document.body.querySelectorAll("[data-testid='project-tiles'] button[data-tile]");
+      const found = document.body.querySelectorAll("[data-testid='project-tiles'] [data-kit='radio-card']");
       expect(found.length).toBeGreaterThan(0);
       return found;
     });
     expect(tiles[0]!.textContent).toContain("Last used with Work");
-    // Click 1: the recent folder; New session takes it from here.
-    fireEvent.click(tiles[0]!);
+    // The recent folder is chosen on open; Continue takes it to New session.
+    expect(tiles[0]!.querySelector("input")!.checked).toBe(true);
+    expect(onFolder).not.toHaveBeenCalled();
+    fireEvent.click(document.body.querySelector("[data-testid='new-project-continue']")!);
     await waitFor(() => expect(onFolder).toHaveBeenCalledWith("/Users/you/dev-api"));
   });
 
   it("no Account → inline flow (d) detour, and the pending directory survives it (Req.7)", async () => {
     mountSheet({ recipes: [] });
     const tiles = await waitFor(() => {
-      const found = document.body.querySelectorAll("[data-testid='project-tiles'] button[data-tile]");
+      const found = document.body.querySelectorAll("[data-testid='project-tiles'] [data-kit='radio-card']");
       expect(found.length).toBeGreaterThan(0);
       return found;
     });
-    fireEvent.click(tiles[0]!);
+    fireEvent.click(tiles[0]!.querySelector("input")!);
+    fireEvent.click(document.body.querySelector("[data-testid='new-project-continue']") ?? tiles[0]!);
     await waitFor(() =>
       expect(document.body.querySelector("[data-testid='no-account-detour']")).not.toBeNull(),
     );
@@ -155,18 +158,20 @@ describe("AJ-E305 NewProjectSheet — flow (b) in ≤3 clicks", () => {
     await waitFor(() =>
       expect(document.body.querySelector("[data-testid='first-run'][data-mode='add']")).not.toBeNull(),
     );
-    expect(document.body.textContent).toContain("Starting in dev-api");
+    // The folder stays chosen (AJ-E3619 rank 24: its card, no "Starting in" line).
+    expect(document.body.querySelector<HTMLInputElement>("[data-testid='project-tiles'] input:checked")?.value).toBe("/Users/you/dev-api");
   });
 
   it("Escape leaves the detour and keeps the sheet, the folder still chosen (Req.7)", async () => {
     const onClose = vi.fn();
     mountSheet({ recipes: [], onClose });
     const tiles = await waitFor(() => {
-      const found = document.body.querySelectorAll("[data-testid='project-tiles'] button[data-tile]");
+      const found = document.body.querySelectorAll("[data-testid='project-tiles'] [data-kit='radio-card']");
       expect(found.length).toBeGreaterThan(0);
       return found;
     });
-    fireEvent.click(tiles[0]!);
+    fireEvent.click(tiles[0]!.querySelector("input")!);
+    fireEvent.click(document.body.querySelector("[data-testid='new-project-continue']") ?? tiles[0]!);
     const add = await waitFor(() => {
       const button = document.body.querySelector("[data-testid='no-account-detour'] button");
       expect(button).not.toBeNull();
@@ -177,7 +182,8 @@ describe("AJ-E305 NewProjectSheet — flow (b) in ≤3 clicks", () => {
     fireEvent.keyDown(window, { key: "Escape" });
     await waitFor(() => expect(document.body.querySelector("[data-testid='first-run']")).toBeNull());
     expect(onClose).not.toHaveBeenCalled();
-    expect(document.body.textContent).toContain("Starting in dev-api");
+    // The folder stays chosen (AJ-E3619 rank 24: its card, no "Starting in" line).
+    expect(document.body.querySelector<HTMLInputElement>("[data-testid='project-tiles'] input:checked")?.value).toBe("/Users/you/dev-api");
     // With the detour gone, Escape closes the sheet as before.
     fireEvent.keyDown(window, { key: "Escape" });
     expect(onClose).toHaveBeenCalledTimes(1);

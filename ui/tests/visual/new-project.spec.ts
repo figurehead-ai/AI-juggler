@@ -62,9 +62,9 @@ for (const theme of ["dark", "light"] as const) {
 
     let clicks = 0;
     // Click 1: the recent-dir tile (ai-juggler, last used with Work Max).
-    await page
-      .getByRole("button", { name: /Work in ai-juggler.*Last used with Work Max/ })
-      .click();
+    // AJ-E3619 rank 24: the newest folder is chosen; Continue takes it.
+    await expect(page.getByRole("radio", { name: "ai-juggler" })).toBeChecked();
+    await page.getByTestId("new-project-continue").click();
     clicks += 1;
     // 0.5.1 F68: New session opens on that folder and picks the App by
     // its one rule (the one last used there), said with its why.
@@ -116,7 +116,7 @@ for (const theme of ["dark", "light"] as const) {
     await expect(page.getByRole("button", { name: "New project" }).first()).toBeVisible();
     await page.keyboard.press("Meta+Shift+N");
     await expect(page.getByRole("heading", { name: "New project" })).toBeVisible();
-    await page.getByRole("button", { name: /Work in ai-juggler/ }).click();
+    await page.getByTestId("new-project-continue").click();
     await expect(page.getByTestId("no-account-detour")).toBeVisible();
     // AJ-E3201: the detour's words name what is set up, an app.
     await page.getByTestId("no-account-detour").getByRole("button", { name: "Add an app" }).click();

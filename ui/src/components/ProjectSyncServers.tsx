@@ -7,9 +7,16 @@ import { useCallback, useEffect, useState } from "react";
 import { errorText } from "../lib/bridge";
 import type { ProjectInfo } from "../types/generated/ProjectInfo";
 import { projectSyncServers, projectSyncServersApply, type ServerCopyInfo, type ServersSyncInfo } from "../lib/ipc/projectSync";
-import { DoneLine, SYNC_HEADING, type Done } from "./SyncDoneLine";
-import { RowChip } from "./controls";
+import { DoneLine, type Done } from "./SyncDoneLine";
+import { RowChip, RowList } from "./controls";
 import { IconConnect } from "./icons-menu";
+// AJ-E3619 rank 24 (D-126 batch 4): the servers on the kit.
+import { Alert } from "./Alert";
+import { Section } from "./Section";
+import { ToolLogo } from "./ToolLogo";
+import { Pill } from "./Pill";
+import { Button } from "./primitives";
+import { toolIdByName } from "../lib/tools";
 
 export function ServersSection({ project }: { project: ProjectInfo }) {
   const [servers, setServers] = useState<ServersSyncInfo | null>(null);
@@ -44,59 +51,65 @@ export function ServersSection({ project }: { project: ProjectInfo }) {
       </p>
     ) : null;
   }
+  // AJ-E3619 rank 24 (D-126 batch 4): a Section; each App a row led by
+  // its tool's logo (24) with its servers as tags; each offer a row with
+  // its chip, what it is, its note, and a secondary Copy (the sheet's one
+  // primary is Apply).
   return (
-    <section className="flex flex-col gap-2" aria-labelledby="sync-servers-heading" data-testid="project-sync-servers">
-      <h3 id="sync-servers-heading" className={SYNC_HEADING}>
-        MCP servers
-      </h3>
+    <Section title="MCP servers" titleId="sync-servers-heading" help="Secrets never move: a key stays where it is" testId="project-sync-servers">
       {servers.accounts.length === 0 ? (
-        <p className="text-xs text-ink-2">No app to compare yet.</p>
+        <p className="text-meta text-ink-2">No app to compare yet.</p>
       ) : (
-        <dl className="grid grid-cols-[minmax(0,auto)_1fr] gap-x-4 gap-y-1 text-xs">
+        <RowList label="Each app's servers">
           {servers.accounts.map((account) => (
-            <div key={account.account} className="contents">
-              <dt className="text-ink">
-                {account.tool} <span className="text-muted">· {account.label}</span>
-              </dt>
-              <dd className="font-mono text-label text-muted">{account.servers.length > 0 ? account.servers.join(", ") : "None"}</dd>
+            <div key={account.account} className="flex min-w-0 items-center gap-3 rounded-[10px] px-3 py-2">
+              <ToolLogo tool={toolIdByName(account.tool)} kind="cli" size={24} />
+              <span className="min-w-0 flex-1 text-body text-ink">
+                {account.tool} <span className="text-ink-2">· {account.label}</span>
+              </span>
+              <span className="flex flex-wrap justify-end gap-1.5">
+                {account.servers.length > 0 ? (
+                  account.servers.map((server) => (
+                    <Pill key={server} tone="neutral">
+                      {server}
+                    </Pill>
+                  ))
+                ) : (
+                  <span className="text-meta text-muted">None</span>
+                )}
+              </span>
             </div>
           ))}
-        </dl>
+        </RowList>
       )}
       {servers.copies.length > 0 && (
-        <ul className="flex flex-col gap-1.5">
+        <div className="mt-2 flex flex-col gap-2">
           {servers.copies.map((offer) => (
-            <li key={`${offer.offer}|${offer.to}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-surface-2 px-3 py-2 text-meta">
-              <RowChip icon={IconConnect} />
-              <span className="text-ink">
-                <span className="font-mono">{offer.server}</span> for {offer.to_label}
-                <span className="text-muted"> · from {offer.from_label}</span>
+            <div key={`${offer.offer}|${offer.to}`} className="flex min-w-0 items-start gap-3 rounded-card bg-surface-2 px-3.5 py-3">
+              <RowChip icon={IconConnect} on />
+              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span className="text-body text-ink">
+                  <span className="font-medium">{offer.server}</span> for {offer.to_label}
+                  <span className="text-ink-2"> · from {offer.from_label}</span>
+                </span>
+                {offer.note && <span className="text-meta text-ink-2">{offer.note}</span>}
               </span>
-              {offer.note && <span className="basis-full text-label text-muted">{offer.note}</span>}
               {offer.verdict !== "impossible" && (
-                <button
-                  type="button"
-                  disabled={busy !== null}
-                  onClick={() => void copy(offer)}
-                  aria-label={`Copy ${offer.server} to ${offer.to_label}`}
-                  className="ml-auto rounded border border-hairline px-1.5 py-0.5 text-label hover:bg-surface-2 disabled:opacity-50"
-                >
+                <Button size="sm" variant="secondary" disabled={busy !== null} onClick={() => void copy(offer)} aria-label={`Copy ${offer.server} to ${offer.to_label}`}>
                   {busy === `${offer.offer}|${offer.to}` ? "Copying…" : "Copy"}
-                </button>
+                </Button>
               )}
-            </li>
+            </div>
           ))}
-        </ul>
+        </div>
       )}
-      {servers.accounts.length > 1 && servers.copies.length === 0 && (
-        <p className="text-xs text-ink-2">Every app has the same servers.</p>
-      )}
+      {servers.accounts.length > 1 && servers.copies.length === 0 && <p className="mt-2 text-meta text-ink-2">Every app has the same servers.</p>}
       {done && <DoneLine done={done} onUndone={() => void load()} />}
       {error && (
-        <p className="text-xs text-danger" role="alert">
+        <Alert level="broken" live="alert">
           {error}
-        </p>
+        </Alert>
       )}
-    </section>
+    </Section>
   );
 }
