@@ -105,6 +105,29 @@ describe("Going to a session", () => {
     expect(within(on).getByText("✓").className).toContain("text-success");
   });
 
+  // 0.5.4 H32: macOS sees a new grant only after AI Juggler reopens. First
+  // run said so and offered Reopen; this row offered System Settings again.
+  it("when macOS needs AI Juggler to reopen, the row says why and offers Reopen, as first run does", async () => {
+    seams().__AIJ_OS_ACCESS__ = [
+      { id: "focus", title: "Jump to a session's own window", why: "", system_name: "Accessibility and Automation", status: "not_asked", action: "reopen", note: "macOS applies the change after AI Juggler reopens." },
+    ];
+    Reflect.set(window, "__AIJ_REOPEN_BLOCK__", { reason: "2 sessions are still working.", can_reopen_anyway: true });
+    pane();
+    const row = await screen.findByTestId("desktop-exact-window");
+    expect((await within(row).findByTestId("desktop-exact-window-reopen-note")).textContent).toBe("macOS applies the change after AI Juggler reopens.");
+    expect(within(row).queryByRole("button", { name: "Open System Settings" })).toBeNull();
+    await act(async () => {
+      fireEvent.click(within(row).getByRole("button", { name: "Reopen AI Juggler" }));
+    });
+    expect(seams().__AIJ_OS_ACCESS_CALLS__).toEqual(["reopen:ask"]);
+    expect((await within(row).findByTestId("desktop-exact-window-reopen-block")).textContent).toContain("2 sessions are still working.");
+    await act(async () => {
+      fireEvent.click(within(row).getByRole("button", { name: "Reopen anyway" }));
+    });
+    expect(seams().__AIJ_OS_ACCESS_CALLS__).toEqual(["reopen:ask", "reopen:anyway"]);
+    Reflect.deleteProperty(window, "__AIJ_REOPEN_BLOCK__");
+  });
+
   it("has no key to open AI Juggler until one is chosen, refuses ⌥Space, and can turn it off", async () => {
     const heard = vi.fn();
     window.addEventListener(GO_TO_HOTKEY_EVENT, heard);
