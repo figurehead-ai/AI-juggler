@@ -45,6 +45,9 @@ export function runwayMark(...displays: Array<QuotaDisplayData | undefined>): Si
   return tones.includes("low") ? "warning" : null;
 }
 
+/** The fallback line's label: the room as its newest session last read it. */
+export const SESSION_READING = "Last read in a session";
+
 export function runwayLines(display: QuotaDisplayData | undefined, sessions: InstanceInfo[] = [], now: number = Date.now()): RunwayLine[] {
   // 0.3.2: a used-up window its credits carry on past isn't a stop: amber,
   // not red (the credits line says why).
@@ -58,7 +61,7 @@ export function runwayLines(display: QuotaDisplayData | undefined, sessions: Ins
   const left = Math.max(0, Math.round(100 - reading.used_percentage));
   return [
     {
-      label: "Last read in a session",
+      label: SESSION_READING,
       left,
       words: `${left}% left${reading.resets_at_ms ? ` · ${resetsWords(reading.resets_at_ms)}` : ""}`,
       tone: left === 0 ? "out" : left <= 25 ? "low" : "ok",

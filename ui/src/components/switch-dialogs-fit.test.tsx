@@ -60,7 +60,7 @@ describe("the switch's dialogs fit the window, the way out always in sight", () 
     const body = screen.getByTestId("limit-body");
     const footer = screen.getByTestId("limit-footer");
     expectFits(dialog, body, footer);
-    fireEvent.click(await within(body).findByRole("button", { name: "see what carries over" }));
+    fireEvent.click(await within(body).findByRole("button", { name: /^What carries over to / }));
     expect(within(body).getByTestId("limit-drops").textContent).toContain("tool approvals");
     expect(within(body).getByTestId("limit-continue")).toBeTruthy();
     fireEvent.click(within(footer).getByTestId("limit-not-now"));

@@ -12,8 +12,15 @@
  */
 import { useEffect, useRef, useState, type JSX } from "react";
 import { Button } from "./primitives";
-import { FoldChevron } from "./controls/FoldChevron";
-import { runwayLines } from "./AccountRunway";
+import { keepTabInside } from "./form";
+import { Disclosure, RadioCard, RadioCards } from "./controls";
+import { Alert } from "./Alert";
+import { CarryList } from "./FactPanel";
+import { RecommendedTag } from "./Pill";
+import { LogoTile, ToolLogo } from "./ToolLogo";
+import { IconClock } from "./icons-menu";
+import { IconSnooze } from "./icons-actions";
+import { runwayLines, SESSION_READING } from "./AccountRunway";
 import { errorText } from "../lib/bridge";
 import { instancePark } from "../lib/ipc/park";
 import { quotaDisplayAll, type QuotaDisplayData } from "../lib/ipc/quota";
@@ -22,7 +29,6 @@ import type { InstanceInfo } from "../types/generated/InstanceInfo";
 import { stagingReady, type StagedSwitchInfo } from "../lib/ipc/staging";
 import { rankTargets, roomOfProfile, type RoomTarget } from "../lib/room-targets";
 import { accountNameOf, useSubscriptions, type SubscriptionInfo } from "../lib/subscriptions";
-import { SuggestedMark } from "./SwitchTargetRows";
 import { IconCheck, IconClose } from "./icons-controls";
 import { resetsWords, whenWords } from "../lib/time-words";
 import { creditsConsequence, usingCreditsWords } from "../lib/credits";
@@ -76,7 +82,7 @@ export function LimitDialog({
   const [targets, setTargets] = useState<SwitchTargetData[] | null>(null);
   const [displays, setDisplays] = useState<QuotaDisplayData[]>([]);
   const [staged, setStaged] = useState<StagedSwitchInfo | null>(null);
-  const [carry, setCarry] = useState(false);
+  const [choice, setChoice] = useState<string | null>(null);
   const [parking, setParking] = useState<"idle" | "busy" | "done">("idle");
   const [error, setError] = useState<string | null>(null);
   const dialogRef = useRef<HTMLDivElement | null>(null);
@@ -144,6 +150,18 @@ export function LimitDialog({
     }
   };
 
+  // AJ-E3619 rank 12 (D-126 batch 2): one decision, two cards (RC-1):
+  // continue on the suggested App (its logo, Ready, its room) or wait for
+  // the reset; what carries over is a CarryList behind one fold under the
+  // cards; one primary in the foot that names the chosen outcome (BTN-1,
+  // BTN-2), Choose another as a text action on the left (BTN-3).
+  const way = choice ?? (target ? "continue" : "wait");
+  const canPark = session.status === "quota_blocked";
+  const parkWords = resetAt ? `Park until ${whenWords(resetAt, now)}` : "Park until the reset";
+  // The ruling on R12: the runway's words, the source last and quieter
+  // ("58% left · resets at 7:13 AM · as of its last session").
+  const fromSession = targetLines.length === 1 && targetLines[0]!.label === SESSION_READING;
+  const roomWords = fromSession ? targetLines[0]!.words : targetLines.map((line) => `${line.label}: ${line.words}`).join(" · ");
   return (
     <DialogOverlay className="fixed inset-0 z-50 flex items-center justify-center bg-canvas/70 p-4 backdrop-blur-sm">
       <DialogFrame
@@ -153,176 +171,153 @@ export function LimitDialog({
             event.stopPropagation();
             close();
           }
-          if (event.key === "Tab" && dialogRef.current) {
-            const items = [...dialogRef.current.querySelectorAll<HTMLElement>("button:not([disabled])")];
-            const first = items[0];
-            const last = items[items.length - 1];
-            if (event.shiftKey && document.activeElement === first) {
-              event.preventDefault();
-              last?.focus();
-            } else if (!event.shiftKey && document.activeElement === last) {
-              event.preventDefault();
-              first?.focus();
-            }
-          }
+          // Tab stays inside, the cards' radios among the stops.
+          keepTabInside(dialogRef.current, event);
         }}
-        // AJ-E2311 item 4 (the 0.4.6 walk at 1280×800: "see what carries
-        // over" and Not now were cut off, with no scroll): never taller
-        // than the window (DialogFrame); the title and the way out stay,
-        // the choices between them scroll.
         role="dialog"
         aria-modal="true"
         tabIndex={-1}
         aria-labelledby="limit-title"
         aria-describedby="limit-what"
-        className="w-full max-w-lg rounded-card border border-hairline bg-surface outline-none shadow-dialog"
+        size="M-cards"
+        className="w-full rounded-card border border-hairline bg-surface outline-none shadow-dialog"
         data-testid="limit-dialog"
-        headerClassName="flex flex-col gap-1 px-6 pt-6 pb-3"
+        headerClassName="flex items-start gap-3 px-6 pt-6 pb-2"
         headerTestId="limit-header"
         header={
           <>
-          <div className="flex items-start gap-3">
-            <h2 id="limit-title" className="min-w-0 flex-1 text-base font-semibold">
-              {who} hit its limit
-            </h2>
-            {/* 0.3: a close like every other dialog's (Not now does the same). */}
+            <LogoTile icon={IconClock} size={40} on />
+            <div className="flex min-w-0 flex-1 flex-col">
+              <h2 id="limit-title" className="type-section">
+                {who} hit its limit
+              </h2>
+              <p id="limit-what" className="type-help mt-0.5">
+                {resetAt
+                  ? resetAt > now
+                    ? `It ${resetsWords(resetAt, now)}, in ${inWords(resetAt - now)}. `
+                    : "Its window has reset. "
+                  : "Its reset time isn't known yet. "}
+                {stillOpen ? "The session is still open where it stopped; nothing is lost." : "The session is paused where it stopped; nothing is lost."}
+              </p>
+            </div>
             <button
               type="button"
               onClick={close}
               aria-label="Close"
               title="Close"
               data-testid="limit-close"
-              className="-mr-3 -mt-2 flex size-8 shrink-0 items-center justify-center rounded-lg text-muted outline-none hover:bg-surface-2 hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60"
+              className="-mr-2 -mt-1 flex size-8 shrink-0 items-center justify-center rounded-lg text-muted outline-none hover:bg-surface-2 hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60"
             >
               <IconClose width={16} height={16} aria-hidden="true" />
             </button>
-          </div>
-          <p id="limit-what" className="text-sm leading-relaxed text-ink-2">
-            {resetAt
-              ? resetAt > now
-                ? `It ${resetsWords(resetAt, now)}, in ${inWords(resetAt - now)}. `
-                : "Its window has reset. "
-              : "Its reset time isn't known yet. "}
-            {stillOpen ? "The session is still open where it stopped; nothing is lost." : "The session is paused where it stopped; nothing is lost."}
-          </p>
           </>
         }
-        bodyClassName="flex flex-col gap-4 px-6 pb-4"
+        bodyClassName="flex flex-col gap-4 px-6 pt-3 pb-4"
         bodyTestId="limit-body"
-        footerClassName="flex flex-wrap items-center justify-between gap-2 px-6 py-3"
+        footerClassName="flex flex-wrap items-center gap-2 px-6 py-3"
         footerTestId="limit-footer"
         footer={
-          parking !== "done" && (
-          <>
-          <button
-            type="button"
-            onClick={onChooseAnother}
-            className="text-xs text-muted underline decoration-hairline underline-offset-2 outline-none hover:text-ink focus-visible:ring-1 focus-visible:ring-accent/60"
-          >
-            Choose another app or tool…
-          </button>
-          <Button size="sm" variant="ghost" onClick={close} data-testid="limit-not-now">
-            Not now
-          </Button>
-          </>
+          parking === "done" ? (
+            <Button variant="primary" className="ml-auto" data-autofocus onClick={close}>
+              Done
+            </Button>
+          ) : (
+            <>
+              <Button variant="ghost" className="mr-auto" onClick={onChooseAnother}>
+                Choose another app or tool…
+              </Button>
+              <Button variant="ghost" onClick={close} data-testid="limit-not-now">
+                Not now
+              </Button>
+              {way === "continue" && target ? (
+                <Button variant="primary" data-autofocus onClick={() => onContinue(target)}>
+                  Continue in {targetName}
+                </Button>
+              ) : (
+                <Button variant="primary" data-autofocus disabled={parking === "busy" || !canPark} onClick={() => void park()}>
+                  {parking === "busy" ? "Parking…" : parkWords}
+                </Button>
+              )}
+            </>
           )
         }
       >
         {parking === "done" ? (
-          <section className="flex flex-col gap-3 rounded-xl bg-surface-2 p-4" data-testid="limit-parked">
-            <p className="text-sm">
-              Parked.{" "}
-              {resetAt ? `At ${whenWords(resetAt, now)} it's offered back to you` : "When the reset is known, it's offered back to you"}; nothing restarts on
-              its own.
-            </p>
-            <Button size="sm" variant="primary" data-autofocus onClick={close}>
-              Done
-            </Button>
-          </section>
+          <Alert level="info" title="Parked." testId="limit-parked">
+            {resetAt ? `At ${whenWords(resetAt, now)} it's offered back to you` : "When the reset is known, it's offered back to you"}; nothing restarts on its own.
+          </Alert>
         ) : (
           <>
-            {/* AJ-E3614 (D-117): the two ways on are the inset tone, no
-                accent card and no outline; the suggestion's tag and its one
-                filled button lead. */}
-            <section className="flex flex-col gap-3 rounded-xl bg-surface-2 p-4" data-testid="limit-continue">
-              {targets === null ? (
-                <p className="text-xs text-ink-2">Finding the best app for this…</p>
-              ) : target ? (
-                <>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-sm font-medium">Continue now in {targetName}</span>
-                    {target.suggested && <SuggestedMark />}
-                  </div>
-                  {ready && (
-                    <p className="text-xs text-ink-2" data-testid="limit-ready">
-                      <IconCheck aria-hidden="true" width={12} height={12} strokeWidth={2.5} className="mr-1.5 inline align-[-1px] text-success" />
-                      Ready to continue in {targetName} · prepared {ago(now - ready.prepared_at_ms)}
-                    </p>
-                  )}
-                  {target.room.kind === "credits" && target.room.credits && (
-                    <p className="text-xs text-ink" data-testid="limit-target-credits">
-                      {usingCreditsWords(target.room.credits)}. {creditsConsequence(target.room.resetsAtMs, now, "It goes on")}
-                    </p>
-                  )}
-                  {targetLines.length > 0 && (
-                    <p className="text-xs text-ink-2" data-testid="limit-target-runway">
-                      {targetLines.map((line) => `${line.label}: ${line.words}`).join(" · ")}
-                    </p>
-                  )}
-                  <p className="text-xs leading-relaxed text-ink-2">
-                    Takes the conversation, the branch and the project's context with it ({target.badge}):{" "}
-                    <button
-                      type="button"
-                      aria-expanded={carry}
-                      onClick={() => setCarry((open) => !open)}
-                      className="inline-flex items-center gap-0.5 text-ink underline decoration-hairline underline-offset-2 outline-none focus-visible:ring-1 focus-visible:ring-accent/60"
-                    >
-                      see what carries over
-                      {/* AJ-E3614 (D-117 point 3): a fold keeps its chevron. */}
-                      <FoldChevron open={carry} />
-                    </button>
-                    .
-                  </p>
-                  {carry && (
-                    <p className="text-xs text-ink-2" data-testid="limit-drops">
-                      {target.drops.length > 0 ? `Doesn't carry: ${target.drops.join(", ")}.` : "Everything this pair supports carries over."}
-                    </p>
-                  )}
-                  <Button size="sm" variant="primary" data-autofocus onClick={() => onContinue(target)}>
-                    Continue in {targetName}
-                  </Button>
-                </>
-              ) : (
-                <p className="text-xs text-ink-2" data-testid="limit-no-target">
-                  No other app can take this session right now. Wait for the reset, or add an account.
-                </p>
-              )}
-            </section>
-
-            <section className="flex flex-col gap-2 rounded-xl bg-surface-2 p-4" data-testid="limit-wait">
-              <span className="text-sm font-medium">Wait for the reset</span>
-              <p className="text-xs leading-relaxed text-ink-2">
-                {stillOpen ? "Keeps it open where it stopped. " : "Parks the session. "}
-                {resetAt ? `At ${whenWords(resetAt, now)} it's offered back to you` : "Once the reset is known it's offered back to you"};
-                nothing {stillOpen ? "runs" : "restarts"} on its own.
+            {targets === null ? (
+              <p className="text-meta text-ink-2">Finding the best app for this…</p>
+            ) : (
+              <RadioCards label="How to go on" value={way} onChange={setChoice}>
+                {target ? (
+                  <RadioCard
+                    value="continue"
+                    align="start"
+                    logo={<ToolLogo tool={target.provider ?? knownFolderTool(target.account_id) ?? ""} kind="cli" size={40} />}
+                    title={`Continue now in ${targetName}`}
+                    sub={
+                      ready ? (
+                        <span data-testid="limit-ready">
+                          <IconCheck aria-hidden="true" width={12} height={12} strokeWidth={2.5} className="mr-1 inline align-[-1px] text-success" />
+                          Ready to continue in {targetName} · prepared {ago(now - ready.prepared_at_ms)}
+                        </span>
+                      ) : (
+                        "The conversation goes on there, where it stopped."
+                      )
+                    }
+                    testId="limit-continue"
+                  >
+                    {target.room.kind === "credits" && target.room.credits ? (
+                      <span className="text-meta text-ink-2" data-testid="limit-target-credits">
+                        {usingCreditsWords(target.room.credits)}. {creditsConsequence(target.room.resetsAtMs, now, "It goes on")}
+                      </span>
+                    ) : roomWords ? (
+                      <span className="text-meta text-ink-2" data-testid="limit-target-runway">
+                        {roomWords}
+                        {fromSession && <span className="text-muted"> · as of its last session</span>}
+                      </span>
+                    ) : null}
+                    {target.suggested && (
+                      <span className="mt-1.5 flex">
+                        <RecommendedTag />
+                      </span>
+                    )}
+                  </RadioCard>
+                ) : null}
+                <RadioCard
+                  value="wait"
+                  align="start"
+                  logo={<LogoTile icon={IconSnooze} size={40} on={way === "wait"} />}
+                  title="Wait for the reset"
+                  sub={`${stillOpen ? "Keeps it open where it stopped" : "Parks the session"}. ${resetAt ? `At ${whenWords(resetAt, now)} it's offered back to you` : "Once the reset is known it's offered back to you"}; nothing ${stillOpen ? "runs" : "restarts"} on its own.`}
+                  disabled={!canPark}
+                  reason={canPark ? undefined : "Only a session stopped by its limit can be parked"}
+                  testId="limit-wait"
+                />
+              </RadioCards>
+            )}
+            {targets !== null && !target && (
+              <p className="text-meta text-ink-2" data-testid="limit-no-target">
+                No other app can take this session right now. Wait for the reset, or add an account.
               </p>
-              {/* 0.3: said with the wait it belongs to, not under the footer. */}
-              <p className="text-xs leading-relaxed text-ink-2" data-testid="limit-switch-back">
-                You can switch back to {who} after the reset.
-              </p>
-              <Button
-                size="sm"
-                variant="secondary"
-                disabled={parking === "busy" || session.status !== "quota_blocked"}
-                title={session.status !== "quota_blocked" ? "Only a session stopped by its limit can be parked" : undefined}
-                data-autofocus={target ? undefined : true}
-                onClick={() => void park()}
-              >
-                {parking === "busy" ? "Parking…" : resetAt ? `Park until ${whenWords(resetAt, now)}` : "Park until the reset"}
-              </Button>
-              {error && <p className="text-xs text-danger">{error}</p>}
-            </section>
-
+            )}
+            {way === "continue" && target && (
+              <Disclosure testId="limit-carry" summary={`What carries over to ${targetName}`}>
+                <div className="mt-2.5 pl-5" data-testid="limit-drops">
+                  <CarryList
+                    label="What carries over"
+                    yes={{ label: "Goes along", items: ["The conversation", "The branch", "The project's context"] }}
+                    no={{ label: "Stays behind", items: target.drops }}
+                  />
+                  <p className="mt-2 text-meta text-muted">{target.badge}</p>
+                </div>
+              </Disclosure>
+            )}
+            {way === "wait" && <p className="text-meta text-muted" data-testid="limit-switch-back">You can switch back to {who} after the reset.</p>}
+            {error && <Alert level="broken">{error}</Alert>}
           </>
         )}
       </DialogFrame>

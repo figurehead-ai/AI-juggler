@@ -80,25 +80,27 @@ describe("an open session at its limit", () => {
     expect(attentionWords("limit_hit")).not.toContain("limit_hit");
   });
 
-  it("the limit dialog says the session is still open, and Park keeps it there", () => {
+  it("the limit dialog says the session is still open, and Park keeps it there", async () => {
     const session = atLimit("limit_hit");
-    const { getByTestId } = render(
+    const { getByTestId, findByTestId } = render(
       <LimitDialog session={session} sessions={[session]} now={NOW} onContinue={() => null} onChooseAnother={() => null} onParked={() => null} onClose={() => null} />,
     );
     const dialog = getByTestId("limit-dialog");
     expect(dialog.textContent).toContain("The session is still open where it stopped; nothing is lost.");
-    expect(getByTestId("limit-wait").textContent).toContain("Keeps it open where it stopped.");
+    // AJ-E3619 rank 12: the wait a card; chosen, the primary parks.
+    expect((await findByTestId("limit-wait")).textContent).toContain("Keeps it open where it stopped.");
     expect(getByTestId("limit-wait").textContent).toContain("nothing runs on its own");
-    expect(within(getByTestId("limit-wait")).getByRole("button", { name: /^Park until/ }).hasAttribute("disabled")).toBe(false);
+    fireEvent.click(within(getByTestId("limit-wait")).getByRole("radio"));
+    expect(within(getByTestId("limit-footer")).getByRole("button", { name: /^Park until/ }).hasAttribute("disabled")).toBe(false);
   });
 
-  it("one that ended at its limit still reads as paused", () => {
+  it("one that ended at its limit still reads as paused", async () => {
     const session = atLimit("quota_exit");
-    const { getByTestId } = render(
+    const { getByTestId, findByTestId } = render(
       <LimitDialog session={session} sessions={[session]} now={NOW} onContinue={() => null} onChooseAnother={() => null} onParked={() => null} onClose={() => null} />,
     );
     expect(getByTestId("limit-dialog").textContent).toContain("The session is paused where it stopped; nothing is lost.");
-    expect(getByTestId("limit-wait").textContent).toContain("Parks the session.");
+    expect((await findByTestId("limit-wait")).textContent).toContain("Parks the session.");
   });
 
   it("its page's switch list opens when the limit arrives while the page is open", async () => {
