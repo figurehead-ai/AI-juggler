@@ -331,7 +331,7 @@
 **Research basis**: `docs/research/calm-attention/proposal.md` §(b), §(g) phase C.
 **Handover note**: E34's new blocks (AJ-E3401…AJ-E3405) land on the same pages; whichever lands second follows the other's tokens, never a parallel style.
 
-### AJ-E3612 Settings, calm | Status: TODO | Priority P1 | Effort S | Depends: AJ-E3601, AJ-E3603
+### AJ-E3612 Settings, calm | Status: IN-PROGRESS (2026-11-30: R1–R4, R6 and R7 PASS, `docs/qa/evidence/AJ-E3612/manifest.md`; R5, the persona glance and walk, is the release walk batch's, D-137) | Priority P1 | Effort S | Depends: AJ-E3601, AJ-E3603
 **Goal**: Settings is quiet, with only a setting that blocks work (a sign-in, a permission) at its level.
 **User story**: As someone changing one setting, I find it without a page of coloured cards.
 **UI**: yes
