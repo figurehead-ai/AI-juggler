@@ -116,6 +116,7 @@ pub fn request(
         shape: Some(shape()),
         max_tokens: 200,
         decoding: crate::features::ai::engine::Decoding::Tested,
+        tools: None,
     }
 }
 
@@ -497,6 +498,7 @@ mod tests {
             text: text.into(),
             finish,
             usage: crate::features::ai::engine::Usage::default(),
+            calls: Vec::new(),
         };
         assert_eq!(
             parse(&draft(

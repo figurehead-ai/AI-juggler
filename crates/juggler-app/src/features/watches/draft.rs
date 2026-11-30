@@ -822,6 +822,7 @@ fn call1(ask: &Ask<'_>, picks: &[(String, &Candidate)], note: &str, attempt: u32
         ),
         max_tokens: 60,
         decoding: Decoding::for_attempt(&format!("watch-target:{}", ask.request), attempt),
+        tools: None,
     }
 }
 

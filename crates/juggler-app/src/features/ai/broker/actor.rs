@@ -839,6 +839,7 @@ fn started_answer(routed: &Routed, run: &RunNow, ms: u64) -> Generated {
         text: String::new(),
         finish: crate::features::ai::engine::Finish::Stop,
         usage: crate::features::ai::engine::Usage::default(),
+        calls: Vec::new(),
     };
     generated(routed, run, draft, ms)
 }

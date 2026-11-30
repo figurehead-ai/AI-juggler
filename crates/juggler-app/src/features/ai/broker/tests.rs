@@ -71,6 +71,7 @@ impl AiEngine for Fake {
                         input: Some(10),
                         output: Some(2),
                     },
+                    calls: Vec::new(),
                 });
             }
             thread::sleep(Duration::from_millis(1));
@@ -169,6 +170,7 @@ fn ask(job: AiJob, prompt: &str, max_tokens: u32) -> AiRequest {
             shape: None,
             max_tokens,
             decoding: Decoding::Tested,
+            tools: None,
         }),
         Instant::now() + Duration::from_secs(60),
     )

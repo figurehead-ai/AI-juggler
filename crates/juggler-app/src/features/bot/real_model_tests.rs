@@ -443,6 +443,7 @@ fn verdicts(
                 text: text.clone(),
                 finish: Finish::Stop,
                 usage: Usage::default(),
+                calls: Vec::new(),
             };
             let route = request
                 .shape

@@ -611,6 +611,7 @@ impl crate::features::ai::run::JobModel for Filler {
             text: json_slots(n),
             finish: crate::features::ai::engine::Finish::Stop,
             usage: crate::features::ai::engine::Usage::default(),
+            calls: Vec::new(),
         })
     }
 }

@@ -159,6 +159,7 @@ pub(crate) fn request() -> Request {
         shape: None,
         max_tokens: 20,
         decoding: crate::features::ai::engine::Decoding::Tested,
+        tools: None,
     }
 }
 
@@ -449,6 +450,7 @@ fn the_real_helper_answers_on_this_mac() {
                     shape: None,
                     max_tokens: 20,
                     decoding: crate::features::ai::engine::Decoding::Tested,
+                    tools: None,
                 },
                 &Stop::at(Instant::now() + Duration::from_secs(30)),
             )

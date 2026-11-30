@@ -71,6 +71,7 @@ impl JobModel for Harness {
                 Finish::Stop
             },
             usage: Usage::default(),
+            calls: Vec::new(),
         })
     }
 }

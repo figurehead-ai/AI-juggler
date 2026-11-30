@@ -738,6 +738,7 @@ pub fn request(turn: &Turn<'_>, choices: &[Choice], note: &str, attempt: u32) ->
         })),
         max_tokens: 40,
         decoding: Decoding::for_attempt(&format!("feed-pick:{}", turn.words), attempt),
+        tools: None,
     }
 }
 

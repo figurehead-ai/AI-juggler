@@ -617,6 +617,7 @@ fn draft(answer: &serde_json::Value) -> Result<Draft, EngineError> {
                 input: count(answer, "tokens_in"),
                 output: count(answer, "tokens_out"),
             },
+            calls: Vec::new(),
         }),
         Some("refused") => Err(EngineError::Refused),
         Some("too_long") => Err(EngineError::TooLong),

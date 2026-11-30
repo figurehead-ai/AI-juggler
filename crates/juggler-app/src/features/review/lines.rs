@@ -264,6 +264,7 @@ pub fn request_piece(
         }),
         max_tokens: BG_OUTPUT_MAX,
         decoding: Decoding::for_attempt(&format!("review:{}:{piece}", review.turn), attempt),
+        tools: None,
     }
 }
 

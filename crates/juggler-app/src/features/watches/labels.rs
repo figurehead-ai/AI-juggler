@@ -632,6 +632,7 @@ fn label_request(ask: &Ask<'_>, r: &Reading, left: &[usize], note: &str, attempt
         shape: Some(label_shape(n)),
         max_tokens: u32::try_from(16 + n * 8).unwrap_or(320),
         decoding: Decoding::for_attempt(&format!("watch-label:{}", ask.request), attempt),
+        tools: None,
     }
 }
 

@@ -61,6 +61,7 @@ impl JobModel for Labeller {
             text,
             finish: Finish::Stop,
             usage: Usage::default(),
+            calls: Vec::new(),
         })
     }
 }
@@ -444,6 +445,7 @@ fn by_meaning(map: &'static [(&'static str, &'static str)]) -> impl JobModel {
                 text: serde_json::json!({ "slots": slots }).to_string(),
                 finish: Finish::Stop,
                 usage: Usage::default(),
+                calls: Vec::new(),
             })
         }
     }

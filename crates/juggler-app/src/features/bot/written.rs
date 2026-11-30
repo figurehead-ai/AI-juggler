@@ -479,6 +479,7 @@ pub fn request_with(
             shape: Some(shape()),
             max_tokens: 220,
             decoding: crate::features::ai::engine::Decoding::Tested,
+            tools: None,
         },
         parts,
     )
@@ -1247,6 +1248,7 @@ mod tests {
             text: text.into(),
             finish: Finish::Stop,
             usage: crate::features::ai::engine::Usage::default(),
+            calls: Vec::new(),
         }
     }
 

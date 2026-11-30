@@ -570,6 +570,7 @@ pub fn request(view: &TurnView, options: Options, note: &str, attempt: u32) -> R
         shape: Some(shape(&allowed)),
         max_tokens: 120,
         decoding: Decoding::for_attempt(&format!("feed-line:{key}"), attempt),
+        tools: None,
     }
 }
 
