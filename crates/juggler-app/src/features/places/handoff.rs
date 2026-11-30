@@ -217,12 +217,14 @@ pub trait System: Send + Sync {
     ///
     /// Why it didn't start, in words.
     fn start(&self, state: &Arc<AppState>, place: &KnownPlace) -> Result<(), String>;
-    /// Sends `link` to process `pid` alone.
+    /// Sends `link` to process `pid` alone, a process of the App `app`
+    /// (the host registry's id: our sheet before the system's names it,
+    /// 0.5.4 H30).
     ///
     /// # Errors
     ///
     /// Why it couldn't, in words.
-    fn send(&self, pid: u32, link: &str) -> Result<(), String>;
+    fn send(&self, app: &str, pid: u32, link: &str) -> Result<(), String>;
 }
 
 /// The real system.
@@ -243,10 +245,11 @@ impl System for Real {
     }
 
     /// AJ-E1548: through AJ-E1547's gate, at the user's click: our sheet
-    /// first for an entry not primed; Not now sends nothing.
-    fn send(&self, pid: u32, link: &str) -> Result<(), String> {
-        use juggler_platform::os_prompt::{self, Gated, user};
-        match os_prompt::send_link(crate::os_prompts::registry::APP_LINKS, user(), pid, link) {
+    /// first for an entry not primed, naming the App (0.5.4 H30); Not now
+    /// sends nothing.
+    fn send(&self, app: &str, pid: u32, link: &str) -> Result<(), String> {
+        use juggler_platform::os_prompt::Gated;
+        match crate::os_prompts::send_app_link(app, pid, link) {
             Gated::Called { value, .. } => value.map_err(|error| error.to_string()),
             Gated::NotNow | Gated::Waiting => Err(NOT_SENT.to_owned()),
         }
@@ -329,17 +332,19 @@ pub fn hand_off(
             .ok_or_else(|| format!("{name} didn't finish starting"))?
         }
     };
-    send_until_taken(system, pid, &link, &name, waits, || {
+    let app = place.app_id.as_str();
+    send_until_taken(system, (app, pid), &link, &name, waits, || {
         taken(&records, session_id)
     })?;
     Ok(pid)
 }
 
-/// Sends `link` to `pid`, and again every `waits.resend` while the profile
-/// hasn't recorded the session (`taken`), for at most `waits.arrive`.
+/// Sends `link` to process `pid` of the App `app`, and again every
+/// `waits.resend` while the profile hasn't recorded the session (`taken`),
+/// for at most `waits.arrive`.
 fn send_until_taken(
     system: &dyn System,
-    pid: u32,
+    (app, pid): (&str, u32),
     link: &str,
     name: &str,
     waits: Waits,
@@ -348,7 +353,7 @@ fn send_until_taken(
     let until = Instant::now() + waits.arrive;
     loop {
         system
-            .send(pid, link)
+            .send(app, pid, link)
             .map_err(|why| format!("Couldn't hand it to {name}: {why}"))?;
         let left = until.saturating_duration_since(Instant::now());
         if wait_for(waits.resend.min(left), waits.every, || {

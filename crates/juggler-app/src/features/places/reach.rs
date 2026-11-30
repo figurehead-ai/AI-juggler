@@ -176,7 +176,8 @@ pub fn open_route(
         RouteAction::NewInFolder => "a new session",
         _ => "a new chat",
     };
-    Ok(match desktop.send_link_to(pid, &link, false) {
+    let sent = desktop.send_link_to(&place.app_id, pid, &link, false);
+    Ok(match sent {
         LinkSent::Sent => outcome(format!("Opened {what} in {label}"), "thread"),
         LinkSent::NeedsConsent => outcome(
             format!(

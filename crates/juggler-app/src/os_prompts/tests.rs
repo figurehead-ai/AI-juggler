@@ -529,3 +529,73 @@ fn not_now_holds_for_the_rest_of_the_run() {
     let elsewhere = crate::test_support::bare_state(other.path().to_path_buf());
     assert!(!said_not_now_this_run(&elsewhere, links.prompt.id));
 }
+
+/// 0.5.4 H30 (after H24): the sheet before Go to's, Open's and a
+/// hand-off's link pictured macOS asking to control "the app": those
+/// clicks sent by pid alone. Now each carries the App's id to
+/// `send_app_link`: a known App is named as the system will ("Claude"),
+/// and a pid whose App the desktop apps' table doesn't have keeps the
+/// registry row's placeholder, honestly (never another app's name).
+#[test]
+fn a_click_s_link_sheet_names_its_app_or_says_the_app() {
+    let entry = registry::entry(registry::APP_LINKS.id).unwrap();
+    let named = app_link_prompt("claude-app");
+    assert_eq!(named, registry::to_app(registry::APP_LINKS, "claude-app"));
+    assert_eq!(named.id, entry.prompt.id, "the same entry, primed once");
+    let unknown = app_link_prompt("no-such-app");
+    assert_eq!(unknown, registry::APP_LINKS, "the row as it is");
+    if cfg!(target_os = "macos") {
+        let dir = tempfile::tempdir().unwrap();
+        let state = crate::test_support::bare_state(dir.path().to_path_buf());
+        let sheet = info_of(&state, entry, named);
+        let dialog = sheet.dialog.expect("the system's dialog, pictured");
+        assert!(
+            dialog.title.ends_with("control “Claude”."),
+            "{}",
+            dialog.title
+        );
+        assert!(
+            !sheet.system_says.contains("the app"),
+            "{}",
+            sheet.system_says
+        );
+        let fallback = info_of(&state, entry, unknown);
+        let dialog = fallback.dialog.expect("the system's dialog, pictured");
+        assert!(
+            dialog.title.ends_with("control “the app”."),
+            "{}",
+            dialog.title
+        );
+        // What's primed, the title and why stay the row's.
+        assert_eq!(sheet.id, fallback.id);
+        assert_eq!(sheet.title, fallback.title);
+        assert_eq!(sheet.why, fallback.why);
+    }
+    // No click sends a link with the placeholder: each goes through
+    // `send_app_link` with its App's id (a move's link is sent in the
+    // background only, after its own sheet named the App, H24).
+    for (file, sends) in [
+        (
+            "crates/juggler-app/src/features/conversations/goto.rs",
+            true,
+        ),
+        ("crates/juggler-app/src/features/places/handoff.rs", true),
+        (
+            "crates/juggler-app/src/features/places/open_session.rs",
+            false,
+        ),
+        ("crates/juggler-app/src/features/places/reach.rs", false),
+    ] {
+        let text = std::fs::read_to_string(root().join(file)).unwrap();
+        assert!(!text.contains("APP_LINKS"), "{file}: the placeholder row");
+        assert!(
+            !text.contains("os_prompt::send_link("),
+            "{file}: by pid alone"
+        );
+        assert_eq!(
+            text.contains("send_app_link(app, pid, link)"),
+            sends,
+            "{file}"
+        );
+    }
+}

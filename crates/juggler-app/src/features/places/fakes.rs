@@ -84,6 +84,8 @@ pub(crate) struct FakeDesktop {
     /// AJ-E1610: the links sent to one process (`pid`, link), when
     /// `sends_links` (else none goes, as before).
     pub sent: Mutex<Vec<(u32, String)>>,
+    /// 0.5.4 H30: the App each of `sent` went to (the host registry's id).
+    pub sent_to: Mutex<Vec<String>>,
     pub sends_links: bool,
     pub opens_links: bool,
     pub lost: bool,
@@ -147,6 +149,7 @@ impl Desktop for FakeDesktop {
     }
     fn send_link_to(
         &self,
+        app: &str,
         pid: u32,
         link: &str,
         _: bool,
@@ -156,6 +159,7 @@ impl Desktop for FakeDesktop {
             return LinkSent::Failed;
         }
         self.sent.lock().unwrap().push((pid, link.to_owned()));
+        self.sent_to.lock().unwrap().push(app.to_owned());
         LinkSent::Sent
     }
 }

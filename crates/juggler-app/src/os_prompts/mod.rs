@@ -1025,6 +1025,26 @@ pub fn request_for(
     Ok(outcome)
 }
 
+/// 0.5.4 H30: a click's link (Go to, Open, a hand-off) to process `pid`
+/// of the desktop app `app` (the host registry's id, a place's `app_id`),
+/// through the gate: our sheet first for an entry not primed, and it
+/// pictures the system's dialog naming that app ([`registry::to_app`]:
+/// "Claude"; an app the desktop apps' table doesn't have keeps the row's
+/// "the app"). Primed or not stays [`registry::APP_LINKS`]'s (one entry,
+/// by its id); what the system already said is read for that app, as for
+/// Terminal's entry; Not now sends nothing.
+#[must_use]
+pub fn send_app_link(app: &str, pid: u32, link: &str) -> Gated<std::io::Result<()>> {
+    os_prompt::send_link(app_link_prompt(app), os_prompt::user(), pid, link)
+}
+
+/// The prompt a link to the desktop app `app` asks as (see
+/// [`send_app_link`]): [`registry::APP_LINKS`], naming that app.
+#[must_use]
+pub fn app_link_prompt(app: &str) -> Prompt {
+    registry::to_app(registry::APP_LINKS, app)
+}
+
 /// The sheet's answer: Continue (`go`) or Not now, for the entry `id`.
 ///
 /// # Errors

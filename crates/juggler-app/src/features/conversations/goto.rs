@@ -60,9 +60,10 @@ pub trait Desktop: Front {
     /// 0.4.1: sends `link` to process `pid` alone (an app instance's own
     /// link to one of its sessions). macOS may ask the user first only
     /// when `may_ask` (a click on "Open the session itself", never Go to
-    /// it's own click).
-    fn send_link_to(&self, pid: u32, link: &str, may_ask: bool) -> LinkSent {
-        let _ = (pid, link, may_ask);
+    /// it's own click). `app` is the App the process runs (the host
+    /// registry's id): our sheet before the system's names it (0.5.4 H30).
+    fn send_link_to(&self, app: &str, pid: u32, link: &str, may_ask: bool) -> LinkSent {
+        let _ = (app, pid, link, may_ask);
         LinkSent::Failed
     }
 }
@@ -370,7 +371,7 @@ fn app_link(
         .app_session
         .as_deref()
         .and_then(|id| app.session_link_for(id))?;
-    match desktop.send_link_to(host.pid, &link, gates.links_may_ask) {
+    match desktop.send_link_to(&app.id, host.pid, &link, gates.links_may_ask) {
         LinkSent::Sent => {
             let opened = format!("Opened the session in {name}");
             Some(Step::Done(Done {
@@ -722,18 +723,14 @@ impl Desktop for MacDesktop {
         .unwrap_or_else(|| Err(SCRIPT_WAITING.to_owned()))
     }
 
-    fn send_link_to(&self, pid: u32, link: &str, may_ask: bool) -> LinkSent {
+    fn send_link_to(&self, app: &str, pid: u32, link: &str, may_ask: bool) -> LinkSent {
         use juggler_platform::apps::{LinkRefused, send_link_quietly};
-        use juggler_platform::os_prompt::{self, Gated, user};
+        use juggler_platform::os_prompt::Gated;
         if may_ask {
             // AJ-E1548: the user's click, through the gate: our sheet first
-            // for an entry not primed; Not now sends nothing.
-            return match os_prompt::send_link(
-                crate::os_prompts::registry::APP_LINKS,
-                user(),
-                pid,
-                link,
-            ) {
+            // for an entry not primed, naming the App (0.5.4 H30); Not now
+            // sends nothing.
+            return match crate::os_prompts::send_app_link(app, pid, link) {
                 Gated::Called { value: Ok(()), .. } => LinkSent::Sent,
                 Gated::NotNow | Gated::Waiting => LinkSent::NeedsConsent,
                 Gated::Called { value: Err(_), .. } => LinkSent::Failed,

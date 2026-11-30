@@ -177,13 +177,14 @@ pub(crate) fn open_in(
     } else {
         format!("Brought {name} forward")
     };
-    match desktop.send_link_to(pid, link, links_may_ask) {
+    let app = place.app_id.as_str();
+    match desktop.send_link_to(app, pid, link, links_may_ask) {
         // Just started: sent again until the app's record of the session
         // says it's in front (it may have restored another one instead).
         LinkSent::Sent
             if started
                 && !came_in_front(state, place, target.record, asked_ms, waits, || {
-                    desktop.send_link_to(pid, link, links_may_ask)
+                    desktop.send_link_to(app, pid, link, links_may_ask)
                 }) =>
         {
             outcome(
