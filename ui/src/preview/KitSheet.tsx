@@ -109,7 +109,7 @@ export function KitSheet(): JSX.Element {
                 </span>
               ))}
             </div>
-            <p className="text-meta text-ink-2">24 in rows · 32 in cards · 40 on choices. Read at run time from the app on this computer, never bundled.</p>
+            <p className="text-meta text-ink-2">24 in rows · 32 in cards and choice rows · 40 on choices. Read at run time from the app on this computer, never bundled.</p>
           </Piece>
 
           <Piece title="CheckRow and ToggleRow">
@@ -193,6 +193,7 @@ export function KitSheet(): JSX.Element {
               </PreviewLine>
             </FlowPreview>
             <FlowPreviewStrip hero={{ logo: <ToolLogo tool="claude-code" size={24} />, title: "Side projects" }} summary="its own folder · settings from work" />
+            <p className="text-meta text-ink-2">The preview folds to this strip under 960 px, or under 1180 px in a flow with its steps column beside it.</p>
           </Piece>
         </div>
       </div>

@@ -4,7 +4,10 @@
  * form filling to 680 px, a live preview of 320–380 px on the right, and
  * the actions at the foot. At most 1180 px wide and left-aligned to the
  * steps, never a narrow column centred on empty space. Under 960 px the
- * preview folds above the form as a summary strip (`summary`); with
+ * preview folds above the form as a summary strip (`summary`); a flow
+ * with its steps column beside it folds under 1180 px instead (AJ-E3619,
+ * D-126 batch 1: at 1024 the steps' 240 and the preview's 320 left the
+ * form 360 px, every row's words cut off; the pool wizard too); with
  * `fit="room"` (AJ-E3830: the Watches form opened beside Bot's docked
  * panel) it folds by the room the flow has, under 700 px of it.
  *
@@ -26,6 +29,9 @@ import { IconCheck } from "./icons-controls";
  * 700 px of the flow's own room (the window's 960 less the rail). */
 const FOLD = {
   window: { body: "max-[960px]:flex-col max-[960px]:gap-5 max-[960px]:px-6", summary: "max-[960px]:block", form: "max-[960px]:w-full", preview: "max-[960px]:hidden" },
+  // A flow with its steps beside folds earlier, so the form keeps about
+  // 520 px (the steps take 240).
+  wide: { body: "max-[1180px]:flex-col max-[1180px]:gap-5", summary: "max-[1180px]:block", form: "max-[1180px]:w-full", preview: "max-[1180px]:hidden" },
   room: { body: "@max-[700px]:flex-col @max-[700px]:gap-5 @max-[700px]:px-6", summary: "@max-[700px]:block", form: "@max-[700px]:w-full", preview: "@max-[700px]:hidden" },
 } as const;
 
@@ -69,6 +75,7 @@ export function FlowLayout({
     shown.current = at;
     if (form.current) form.current.scrollTop = 0;
   }, [at]);
+  const fold = fit === "room" ? FOLD.room : steps ? FOLD.wide : FOLD.window;
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-testid={testId}>
       <div className="flex min-h-0 flex-1">
@@ -78,17 +85,17 @@ export function FlowLayout({
           </div>
         )}
         <section ref={form} aria-label={label} className={"min-w-0 flex-1 overflow-y-auto bg-canvas" + (fit === "room" ? " @container" : "")} data-testid="flow-scroll">
-          <div className={"flex max-w-[1180px] items-start gap-10 px-8 pb-6 pt-7 min-[1360px]:px-12 min-[1360px]:pt-9 " + FOLD[fit].body} data-testid="flow-body">
+          <div className={"flex max-w-[1180px] items-start gap-10 px-8 pb-6 pt-7 min-[1360px]:px-12 min-[1360px]:pt-9 " + fold.body} data-testid="flow-body">
             {summary && (
-              <div className={"hidden w-full " + FOLD[fit].summary} data-testid="flow-summary">
+              <div className={"hidden w-full " + fold.summary} data-testid="flow-summary">
                 {summary}
               </div>
             )}
-            <div className={"flex min-w-0 max-w-[680px] flex-1 flex-col " + FOLD[fit].form} data-testid="flow-form">
+            <div className={"flex min-w-0 max-w-[680px] flex-1 flex-col " + fold.form} data-testid="flow-form">
               {children}
             </div>
             {preview && (
-              <div className={"sticky top-0 w-[clamp(320px,28vw,380px)] shrink-0 " + FOLD[fit].preview} data-testid="flow-preview">
+              <div className={"sticky top-0 w-[clamp(320px,28vw,380px)] shrink-0 " + fold.preview} data-testid="flow-preview">
                 {preview}
               </div>
             )}
