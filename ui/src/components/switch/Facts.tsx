@@ -10,10 +10,12 @@ type Icon = (props: SVGProps<SVGSVGElement>) => JSX.Element;
 
 /** The panel: DESIGN-SYSTEM §8's summary panel, the inset tone
  * (`surface-2`) with no ring and no rules, the rows apart by space
- * (AJ-E3614, D-117: the accent isn't a fact's colour). */
+ * (AJ-E3614, D-117: the accent isn't a fact's colour). A neutral tag in a
+ * value (its fill the same inset tone) steps up to `surface-3` so it
+ * still reads as a tag on the panel. */
 export function FactPanel({ children, testId, label }: { children: ReactNode; testId?: string; label?: string }): JSX.Element {
   return (
-    <dl aria-label={label} className="flex min-w-0 flex-col rounded-card bg-surface-2 px-4 py-1.5" data-testid={testId}>
+    <dl aria-label={label} className="flex min-w-0 flex-col rounded-card bg-surface-2 px-4 py-1.5 [&_dd_.bg-surface-2]:bg-surface-3" data-testid={testId}>
       {children}
     </dl>
   );
