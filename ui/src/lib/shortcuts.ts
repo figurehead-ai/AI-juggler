@@ -217,6 +217,10 @@ export const SHORTCUTS = [
   // AJ-E3713 R7: on the focused post, More or Less like this.
   { id: "home-more", owner: "home", area: "Home", keys: ["L"], label: "More posts like this one", match: plain("l", "L") },
   { id: "home-less", owner: "home", area: "Home", keys: ["M"], label: "Fewer posts like this one", match: plain("m", "M") },
+  // AJ-E3707 (the WAI-ARIA feed pattern): post by post in the feed, and out of it.
+  { id: "feed-page", owner: "home", area: "Home", keys: ["Page Down", "Page Up"], label: "Next or previous post in the feed", match: plain("PageDown", "PageUp") },
+  // ⌃End / ⌃Home as the pattern says (⌘ too, a Mac's end of the page); a field's own in a field.
+  { id: "feed-leave", owner: "home", area: "Home", keys: ["⌃End", "⌃Home"], label: "Past the feed, or before it", match: (event: KeyLike) => (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && (event.key === "End" || event.key === "Home"), fieldOwnsIt: true },
   // From any app
   {
     id: "go-to",

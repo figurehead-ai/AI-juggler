@@ -140,6 +140,11 @@ describe("AJ-E1504 the typing rule", () => {
       "home-archive": { key: "e" },
       "home-more": { key: "l" },
       "home-less": { key: "m" },
+      // AJ-E3707: the feed's own keys.
+      "feed-page": { key: "PageDown" },
+      "feed-leave": { key: "End" },
+      // AJ-E2114: ⌥⌘B, the side panel.
+      "side-panel": { key: "∫", code: "KeyB", altKey: true },
       // AJ-E1506: the terminal's tools, ⌘ or Ctrl+Shift, by the key's place.
       "terminal-find": { key: "F", code: "KeyF", shiftKey: true },
       "terminal-larger": { key: "+", code: "Equal", shiftKey: true },
@@ -149,7 +154,7 @@ describe("AJ-E1504 the typing rule", () => {
       // A session row's ⌘↩: Go to it.
       "row-go-to": { key: "Enter" },
     };
-    const plainKeys = new Set(["help", "subagents-search", "home-next", "home-prev", "home-action", "home-reply", "home-handover", "home-snooze", "home-archive", "home-more", "home-less", "rail-view"]);
+    const plainKeys = new Set(["help", "subagents-search", "home-next", "home-prev", "home-action", "home-reply", "home-handover", "home-snooze", "home-archive", "home-more", "home-less", "feed-page", "rail-view"]);
     for (const entry of SHORTCUTS) {
       if (!("match" in entry)) continue;
       const id = entry.id as ShortcutId;
@@ -198,6 +203,10 @@ async function openApp() {
   await waitFor(() => expect(view.getByTestId("home")).toBeTruthy());
   return view;
 }
+
+/** The window's title on `screen`: its name, then the one count while
+ * something needs you (AJ-E3602 R1: "AI Juggler · Projects — 1 needs you"). */
+const screenTitle = (screen: string) => new RegExp(`^AI Juggler · ${screen.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}( — \\d+ needs? you)?$`);
 
 const press = (init: KeyboardEventInit, target: EventTarget = document.body) =>
   act(() => {
@@ -292,24 +301,24 @@ describe("AJ-E1504 keys in the app", () => {
     ] as const) {
       press({ key: letter, shiftKey: true, metaKey: true });
       await waitFor(() => expect(title()).toBe(want));
-      expect(document.title).toBe(`AI Juggler · ${want}`);
+      expect(document.title).toMatch(screenTitle(want));
     }
     // A pool's page says its name, as a project's does (the E28 walk).
     press({ key: "O", shiftKey: true, metaKey: true });
     const tile = (await view.findAllByTestId("pool-card-tile"))[0]!;
     const name = tile.querySelector("[data-testid=pool-card-name]")?.textContent ?? "";
     fireEvent.click(tile);
-    await waitFor(() => expect(document.title).toBe(`AI Juggler · ${name}`));
+    await waitFor(() => expect(document.title).toMatch(screenTitle(name)));
     expect(name).not.toBe("");
     // An Account's page and an App's say their names too (the E32 walk).
     act(() => void window.dispatchEvent(new CustomEvent("aij:open-screen", { detail: { id: "accounts" } })));
     fireEvent.click((await view.findAllByTestId("account-page"))[0]!);
     const account = (await view.findByTestId("page-name")).textContent ?? "";
-    await waitFor(() => expect(document.title).toBe(`AI Juggler · ${account}`));
+    await waitFor(() => expect(document.title).toMatch(screenTitle(account)));
     fireEvent.click((await view.findAllByTestId("account-app"))[0]!);
     await waitFor(() => expect(view.getByTestId("app-page")).toBeTruthy());
     const app = view.getByTestId("page-name").textContent ?? "";
-    await waitFor(() => expect(document.title).toBe(`AI Juggler · ${app}`));
+    await waitFor(() => expect(document.title).toMatch(screenTitle(app)));
     expect(app).not.toBe(account);
   });
 
@@ -319,7 +328,7 @@ describe("AJ-E1504 keys in the app", () => {
     expect(pill.textContent).toMatch(/\d+ to clean up/);
     fireEvent.click(pill);
     await waitFor(() => expect(view.getByRole("heading", { level: 1 }).textContent).toBe("Processes"));
-    expect(document.title).toBe("AI Juggler · Processes");
+    expect(document.title).toMatch(screenTitle("Processes"));
   });
 
   it("⌘1 goes to the first place and ⇧V opens the View", async () => {

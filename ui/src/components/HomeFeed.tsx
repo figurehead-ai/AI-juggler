@@ -12,7 +12,9 @@
  * they were loaded. Stacked (narrow, AJ-E3701 R4): one page's first 12
  * cards, then Show more, never loading by itself, so Apps and Runway stay
  * reachable below. The W3C feed pattern's roles are here (`role="feed"`,
- * articles with their place); AJ-E3707 finishes its keys and checks.
+ * articles with their place). AJ-E3707: every article of the feed has its
+ * place (the away digest and a folded line too), the keys are Home's
+ * (`use-home-keys`' `feedKey`), and new posts are said once a batch.
  */
 import { Fragment, useCallback, useLayoutEffect, useMemo, useRef, useState, type JSX } from "react";
 import { HomeFeedCard, type CardActions } from "./HomeFeedCard";
@@ -223,13 +225,13 @@ function layOut(sections: readonly Section[], budget: number, unfolded: Readonly
 }
 
 /** A section's posts a "less" folded: one quiet line, Show in place. */
-function Folded({ cards, shown, onShow }: { cards: readonly FeedCard[]; shown: boolean; onShow: () => void }): JSX.Element | null {
+function Folded({ cards, shown, onShow, pos }: { cards: readonly FeedCard[]; shown: boolean; onShow: () => void; /** Its place in the feed. */ pos: number }): JSX.Element | null {
   if (cards.length === 0 || shown) return null;
   const words = `${cards.length} ${cards.length === 1 ? "post" : "posts"} shown less`;
   // In the feed, as one of its articles (a feed holds articles only; the
   // 0.5.2 RW1 walk first saw this line, and axe its place).
   return (
-    <article aria-label={words} className="flex">
+    <article aria-label={words} aria-posinset={pos} aria-setsize={-1} className="flex">
       <button type="button" onClick={onShow} className={GHOST + " text-muted"} data-testid="feed-folded">
         {words} · Show
       </button>
@@ -319,6 +321,9 @@ export function HomeFeed({ stacked, now, actions, nameOf, facets, toReview, onRe
   const awayAt = away ? sections.filter((section) => section.key.startsWith("a|")).length : -1;
   const tab = tabOf(filters);
   const state = chipOf(filters);
+  // Each article's place in the feed, in the order drawn (W3C feed pattern).
+  let at = 0;
+  const place = () => (at += 1);
   return (
     <section aria-labelledby="activity-h" className="flex min-w-0 flex-col gap-3" data-testid="home-feed">
       <h2 id="activity-h" className="sr-only">Activity</h2>
@@ -344,18 +349,18 @@ export function HomeFeed({ stacked, now, actions, nameOf, facets, toReview, onRe
       <HomeFeedReadNote needed={stream.shown.some((one) => one.kind === "worked")} />
       {(cards.length > 0 || away) && (
         <div role="feed" aria-busy={stream.list.loadingMore || stream.list.stale} aria-labelledby="activity-h" className="flex flex-col gap-3" data-testid="feed">
-          {plan.rows.map((row, at) => (
+          {plan.rows.map((row, index) => (
             <Fragment key={row.section.key}>
-              {away && at === awayAt && row.room && <HomeFeedAway away={away} now={now} onOpen={open} />}
+              {away && index === awayAt && row.room && <HomeFeedAway away={away} now={now} onOpen={open} pos={place()} />}
               {row.label !== null && <p aria-hidden="true" className="section-label px-0.5 pb-0 pt-1" data-testid="feed-day">{row.label}</p>}
-              {row.cards.map(({ card, pos }) => (
-                <HomeFeedCard key={card.key} card={card} pos={pos} now={now} unread={unread(card.head, read, horizon)} fresh={stream.fresh(card.head)} actions={card.head.kind === "agent_digest" ? digestActions : cardActions}
+              {row.cards.map(({ card }) => (
+                <HomeFeedCard key={card.key} card={card} pos={place()} now={now} unread={unread(card.head, read, horizon)} fresh={stream.fresh(card.head)} actions={card.head.kind === "agent_digest" ? digestActions : cardActions}
                   onLeaned={onLeaned} onSettled={onSettled} />
               ))}
-              {row.shown > 0 && <Folded cards={row.section.folded} shown={unfolded.has(row.section.key)} onShow={() => setUnfolded((was) => new Set([...was, row.section.key]))} />}
+              {row.shown > 0 && <Folded cards={row.section.folded} shown={unfolded.has(row.section.key)} pos={row.section.folded.length > 0 && !unfolded.has(row.section.key) ? place() : 0} onShow={() => setUnfolded((was) => new Set([...was, row.section.key]))} />}
             </Fragment>
           ))}
-          {away && awayAt === sections.length && plan.left > 0 && <HomeFeedAway away={away} now={now} onOpen={open} />}
+          {away && awayAt === sections.length && plan.left > 0 && <HomeFeedAway away={away} now={now} onOpen={open} pos={place()} />}
         </div>
       )}
       <Tail stream={stream} stacked={stacked} more={more} hidden={plan.hidden} onMore={() => setMoreFor(filters)} />
@@ -368,7 +373,8 @@ export function HomeFeed({ stacked, now, actions, nameOf, facets, toReview, onRe
           </p>
         </div>
       )}
-      <div aria-live="polite" className="sr-only" data-testid="feed-announce">{stream.announced}</div>
+      {/* AJ-E3707 R4: one polite announcement a batch, written by the stream. */}
+      <div ref={stream.live} aria-live="polite" className="sr-only" data-testid="feed-announce" />
     </section>
   );
 }

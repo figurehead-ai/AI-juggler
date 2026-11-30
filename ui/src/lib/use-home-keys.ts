@@ -7,10 +7,54 @@
  * its typing rule: never while typing in a field or the terminal. A row
  * is `[data-home-row]` inside its `[data-home-item]` (a pinned need, a
  * parked session, a feed card).
+ *
+ * AJ-E3707 (the WAI-ARIA feed pattern): in the feed, Page Down and Page
+ * Up move post by post, and ⌃End and ⌃Home leave it, to what comes after
+ * it or before it (`feedKey`). Tab walks the focused post's own controls.
  */
 import { useEffect, useRef, type FocusEvent, type KeyboardEvent, type MutableRefObject } from "react";
 import { focusHandoverSoon } from "./handover-focus";
 import { matches, type KeyLike } from "./shortcuts";
+
+/** What can take focus with Tab. */
+const TABBABLE = "a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex='-1'])";
+
+/** A post's way in: its row (the gesture bar's), else its first control,
+ * else the post itself. */
+function wayIn(post: HTMLElement): HTMLElement {
+  return post.querySelector<HTMLElement>("[data-home-row]") ?? post.querySelector<HTMLElement>(TABBABLE) ?? post;
+}
+
+/** AJ-E3707: the feed's own keys, when focus is in it. Page Down and Page
+ * Up: the next or previous post (an article of the feed); ⌃End and
+ * ⌃Home: the first control after the feed, or the last one before it.
+ * Whether it handled the key. */
+export function feedKey(event: KeyLike & { preventDefault: () => void }, root: ParentNode = document): boolean {
+  const feed = root.querySelector<HTMLElement>("[role='feed']");
+  const at = document.activeElement;
+  if (!feed || !(at instanceof HTMLElement) || !feed.contains(at)) return false;
+  if (matches("feed-page", event)) {
+    const posts = Array.from(feed.querySelectorAll<HTMLElement>(":scope > article"));
+    const here = posts.findIndex((post) => post.contains(at));
+    const next = posts[event.key === "PageDown" ? here + 1 : here < 0 ? 0 : here - 1];
+    event.preventDefault();
+    next?.scrollIntoView?.({ block: "nearest" });
+    wayIn(next ?? posts[here] ?? feed).focus();
+    return true;
+  }
+  if (matches("feed-leave", event)) {
+    const all = Array.from(document.querySelectorAll<HTMLElement>(TABBABLE)).filter((el) => !feed.contains(el) && !el.closest("[hidden], [inert]"));
+    const after = event.key === "End";
+    const target = after
+      ? all.find((el) => feed.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)
+      : all.filter((el) => feed.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_PRECEDING).pop();
+    if (!target) return false;
+    event.preventDefault();
+    target.focus();
+    return true;
+  }
+  return false;
+}
 
 export function useHomeKeys({ busy, restoreUntil, onOpenSession, onArchive }: {
   busy: string | null;
@@ -30,6 +74,7 @@ export function useHomeKeys({ busy, restoreUntil, onOpenSession, onArchive }: {
   // its typing rule: never while typing in a field or the terminal.
   const handleKey = (event: KeyLike & { target: EventTarget | null; preventDefault: () => void }) => {
     if (event.target instanceof HTMLElement && event.target.tagName === "SELECT") return;
+    if (rootRef.current && feedKey(event, rootRef.current)) return;
     const rows = rowsNow();
     const at = rowIndexOf(document.activeElement);
     const focusRow = (index: number) => rows[Math.max(0, Math.min(rows.length - 1, index))]?.focus();

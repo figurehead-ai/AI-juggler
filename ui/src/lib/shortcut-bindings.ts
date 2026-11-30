@@ -87,6 +87,8 @@ export const FIXED_WHY: Partial<Record<ShortcutId, string>> = {
   "home-next": "Two keys each: J and ↓.",
   "home-prev": "Two keys each: K and ↑.",
   "home-open": "↩ is the row's own key.",
+  "feed-page": "Page Down and Page Up move post by post, as in any feed.",
+  "feed-leave": "⌃End and ⌃Home leave a feed, as in any feed.",
   "go-to": "Chosen in Settings › Desktop apps, as it works from any app.",
 };
 

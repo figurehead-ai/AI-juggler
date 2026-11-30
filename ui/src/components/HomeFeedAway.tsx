@@ -45,7 +45,7 @@ export function awayWords(sinceMs: number, now: number): string {
   return `While you were away · since ${sameDay ? clock(sinceMs) : feedWhen(sinceMs, now)}`;
 }
 
-export function HomeFeedAway({ away, now, onOpen }: { away: Away; now: number; onOpen: (item: FeedItemInfo) => boolean }): JSX.Element {
+export function HomeFeedAway({ away, now, onOpen, pos }: { away: Away; now: number; onOpen: (item: FeedItemInfo) => boolean; /** AJ-E3707: its place in the feed. */ pos?: number }): JSX.Element {
   const [all, setAll] = useState(false);
   const [seen, setSeen] = useState(false);
   const box = useRef<HTMLDivElement | null>(null);
@@ -70,7 +70,7 @@ export function HomeFeedAway({ away, now, onOpen }: { away: Away; now: number; o
   }, [seen]);
   const things = all ? away.all : away.top;
   return (
-    <article aria-label={`${awayWords(away.sinceMs, now)}: ${digestWords(away.kinds)}`} className="flex flex-col gap-2 py-1" data-testid="feed-away">
+    <article aria-label={`${awayWords(away.sinceMs, now)}: ${digestWords(away.kinds)}`} aria-posinset={pos} aria-setsize={pos === undefined ? undefined : -1} className="flex flex-col gap-2 py-1" data-testid="feed-away">
       <p aria-hidden="true" className="section-label flex items-center gap-2.5" data-testid="feed-away-divider">
         <span aria-hidden="true" className="h-px w-3.5 shrink-0 bg-hairline" />
         <span aria-hidden="true" className="shrink-0">{awayWords(away.sinceMs, now)}</span>

@@ -115,6 +115,7 @@ export function HomeFeedDigest({ item, digest, when, pos, onOpen, live = () => n
   return (
     <article
       aria-labelledby={`${id}-who ${id}-what`}
+      aria-describedby={`${id}-lines`}
       aria-posinset={pos}
       aria-setsize={pos === undefined ? undefined : -1}
       tabIndex={-1}
@@ -133,7 +134,7 @@ export function HomeFeedDigest({ item, digest, when, pos, onOpen, live = () => n
           <time className="shrink-0" dateTime={new Date(item.at_ms).toISOString()} title={exactWhen(item.at_ms)} aria-label={exactWhen(item.at_ms)}>· {when}</time>
         </p>
         <p id={`${id}-what`} className="mt-[3px] text-body leading-normal text-ink" data-testid="digest-header">{digestStory(digest)}</p>
-        <ul className="mt-1 flex flex-col gap-1" data-testid="digest-lines">
+        <ul id={`${id}-lines`} className="mt-1 flex flex-col gap-1" data-testid="digest-lines">
           {shown.map((line) => <Line key={line.session_id} digest={item.id} line={line} name={now.get(line)?.name ?? names.get(line) ?? line.name} now={now.get(line) ?? null} onOpen={onOpen} />)}
         </ul>
         {/* D-157: whose the AI lines are, said once, plainly; never a Beta chip. */}

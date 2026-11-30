@@ -300,6 +300,7 @@ export const HomeFeedCard = memo(function HomeFeedCard({ card, pos, now, unread,
   return (
     <article
       aria-labelledby={`${id}-who ${id}-what`}
+      aria-describedby={`${id}-facts`}
       aria-posinset={pos}
       aria-setsize={-1}
       tabIndex={-1}
@@ -322,9 +323,13 @@ export const HomeFeedCard = memo(function HomeFeedCard({ card, pos, now, unread,
         <p id={`${id}-what`} className="mb-2 mt-[3px] text-body leading-normal text-ink" data-testid="feed-sentence">
           <Sentence parts={view.parts} ai={ai} single={view.single} rest={view.rest} onOpen={open} onPool={() => void actions.open(poolOf(post))} onItem={(one) => void actions.open(one)} />
         </p>
-        <PostSummary card={card} post={post} onLine={setAi} inline={view.single} />
-        {attachment && <PostAttachment attachment={attachment} />}
-        <PostReview card={card} post={post} />
+        {/* AJ-E3707: the post's description, its quote and facts (its AI
+            line, what it shows beside its words, its review). */}
+        <div id={`${id}-facts`} className="contents">
+          <PostSummary card={card} post={post} onLine={setAi} inline={view.single} />
+          {attachment && <PostAttachment attachment={attachment} />}
+          <PostReview card={card} post={post} />
+        </div>
         {card.rolled && <Rolled card={card} now={now} actions={actions} />}
         {thread && thread.follow.length > 0 && (
           <PostThread
