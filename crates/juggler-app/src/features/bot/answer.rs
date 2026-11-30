@@ -666,6 +666,56 @@ fn only_cited(
         .collect()
 }
 
+/// A request over records: `rows` framed with `note`, the user's memory,
+/// the topic's history and the world section, and (D-160) the facts of now
+/// and this computer after the instructions.
+fn records_request(
+    asked: &Asked<'_>,
+    rows: &[super::dto::BotRowInfo],
+    note: Option<String>,
+) -> (Request, Parts) {
+    let extras = Extras {
+        note,
+        memory: memory_lines(asked.memory),
+        history: asked.history.to_vec(),
+        world: asked.connected.text.clone(),
+    };
+    let (mut request, parts) = written::request_with(
+        asked.question,
+        asked.reading.lang,
+        rows,
+        asked.again,
+        &extras,
+    );
+    request.instructions = with_facts(request.instructions, asked);
+    (request, parts)
+}
+
+/// One generation, and once more, sampled (D-149), with `retry` after the
+/// prompt when the first doesn't `pass` its check; the second stands
+/// whatever it is (its own check decides what is shown).
+fn generate_checked(
+    model: &dyn BotModel,
+    (asked, request, answer): (&Asked<'_>, &Request, &mut Answer),
+    retry: &str,
+    pass: &dyn Fn(&Generated) -> bool,
+) -> Result<(Generated, u64), AiFailure> {
+    let drafted = generate(model, request, answer);
+    if let Ok((generated, _)) = &drafted
+        && !pass(generated)
+    {
+        let again = Request {
+            prompt: format!("{}\n\n{retry}", request.prompt),
+            decoding: crate::features::ai::engine::Decoding::for_attempt(asked.question, 1),
+            ..request.clone()
+        };
+        if let Ok(second) = generate(model, &again, answer) {
+            return Ok(second);
+        }
+    }
+    drafted
+}
+
 /// D-160: the facts block after a grounded request's instructions, with
 /// leave to state them in a sentence citing no record.
 fn with_facts(instructions: String, asked: &Asked<'_>) -> String {
@@ -764,32 +814,20 @@ fn decide_with_facts(
 fn grounded(model: &dyn BotModel, asked: &Asked<'_>, found: Found, answer: &mut Answer) {
     let absent = absent(asked.world);
     let (mut found, note, verified) = grounding(asked, found, &absent);
-    let extras = Extras {
-        note: note.or_else(|| {
-            found
-                .unknown
-                .map(not_recorded)
-                .filter(|line| !line.is_empty())
-                .map(str::to_owned)
-                .or_else(|| {
-                    found
-                        .rows
-                        .is_empty()
-                        .then(|| not_recorded(BotUnknown::NothingFound).to_owned())
-                })
-        }),
-        memory: memory_lines(asked.memory),
-        history: asked.history.to_vec(),
-        world: asked.connected.text.clone(),
-    };
-    let (mut request, parts) = written::request_with(
-        asked.question,
-        asked.reading.lang,
-        &found.rows,
-        asked.again,
-        &extras,
-    );
-    request.instructions = with_facts(request.instructions, asked);
+    let note = note.or_else(|| {
+        found
+            .unknown
+            .map(not_recorded)
+            .filter(|line| !line.is_empty())
+            .map(str::to_owned)
+            .or_else(|| {
+                found
+                    .rows
+                    .is_empty()
+                    .then(|| not_recorded(BotUnknown::NothingFound).to_owned())
+            })
+    });
+    let (request, parts) = records_request(asked, &found.rows, note);
     let records = u32::try_from(found.rows.len()).unwrap_or(u32::MAX);
     let decide_draft = |draft: &crate::features::ai::engine::Draft| {
         written::decide_with(
@@ -803,28 +841,19 @@ fn grounded(model: &dyn BotModel, asked: &Asked<'_>, found: Found, answer: &mut 
     let decide = |generated: &crate::features::ai::run::Generated| {
         decide_with_facts(&generated.draft, asked, &decide_draft)
     };
-    let mut drafted = generate(model, &request, answer);
     // 0.5.2 G53 (RW1 W4, Apple's model): a draft the check refuses is
     // asked for once more, sampled (D-149), with a note saying only that
     // it didn't check out; the second is checked as the first, and shown
     // only if it passes (G11, G17, D-130 unchanged).
-    if let Ok((generated, _)) = &drafted
-        && let Decided::Records(_) = decide(generated)
-        && uncited(&generated.draft, asked, found.rows.is_empty(), &verified).is_none()
-    {
-        let again = Request {
-            prompt: format!(
-                "{}\n\n{}",
-                request.prompt,
-                written::retry_note(asked.reading.lang, &found.rows)
-            ),
-            decoding: crate::features::ai::engine::Decoding::for_attempt(asked.question, 1),
-            ..request.clone()
-        };
-        if let Ok(second) = generate(model, &again, answer) {
-            drafted = Ok(second);
-        }
-    }
+    let drafted = generate_checked(
+        model,
+        (asked, &request, answer),
+        &written::retry_note(asked.reading.lang, &found.rows),
+        &|generated| {
+            !matches!(decide(generated), Decided::Records(_))
+                || uncited(&generated.draft, asked, found.rows.is_empty(), &verified).is_some()
+        },
+    );
     match drafted {
         Err(failure) => failed(answer, failure),
         Ok((generated, ms)) => {
@@ -1094,41 +1123,15 @@ fn usage_answer(model: &dyn BotModel, asked: &Asked<'_>, answer: &mut Answer) ->
             memories: 0,
         },
     };
-    let extras = Extras {
-        note: Some(super::usage::note(&verdict, asked.reading.lang)),
-        memory: memory_lines(asked.memory),
-        history: asked.history.to_vec(),
-        world: asked.connected.text.clone(),
-    };
-    let (mut request, parts) = written::request_with(
-        asked.question,
-        asked.reading.lang,
-        &found.rows,
-        asked.again,
-        &extras,
-    );
-    request.instructions = with_facts(request.instructions, asked);
+    let said = super::usage::note(&verdict, asked.reading.lang);
+    let (request, parts) = records_request(asked, &found.rows, Some(said.clone()));
     let checked = |generated: &Generated| {
         written::parse(&generated.draft)
             .and_then(|p| super::usage::check(&p, &verdict, env, asked.question).ok())
     };
-    let mut drafted = generate(model, &request, answer);
-    if let Ok((generated, _)) = &drafted
-        && checked(generated).is_none()
-    {
-        let again = Request {
-            prompt: format!(
-                "{}\n\n{}",
-                request.prompt,
-                super::usage::note(&verdict, asked.reading.lang)
-            ),
-            decoding: crate::features::ai::engine::Decoding::for_attempt(asked.question, 1),
-            ..request.clone()
-        };
-        if let Ok(second) = generate(model, &again, answer) {
-            drafted = Ok(second);
-        }
-    }
+    let drafted = generate_checked(model, (asked, &request, answer), &said, &|generated| {
+        checked(generated).is_some()
+    });
     match drafted {
         Err(failure) => failed(answer, failure),
         Ok((generated, ms)) => {

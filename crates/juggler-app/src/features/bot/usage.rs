@@ -483,12 +483,7 @@ fn check_part(
         text: super::written::cite_marks_out(&part.text, &part.cites),
         cites: part.cites.clone(),
     };
-    if part.text.chars().any(|c| {
-        c.is_control()
-            || super::written::is_format(c)
-            || matches!(c, '`' | '<' | '>' | '[' | ']' | '*' | '#' | '|')
-    }) || part.text.contains("://")
-    {
+    if !super::general::plain(&part.text, &[]) {
         return Err(Refused("shape".to_owned()));
     }
     if let Some(&bad) = part
