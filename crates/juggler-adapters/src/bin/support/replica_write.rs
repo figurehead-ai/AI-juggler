@@ -524,7 +524,11 @@ pub fn run(args: &[String]) -> Result<(), String> {
     let mut agents = Agents::default();
     if let Some(finished) = with_agents {
         let seeded = Agents::seed(&opts, finished)?;
-        let text: String = seeded.iter().map(|line| format!("{line}\n")).collect();
+        let mut text = String::new();
+        for line in &seeded {
+            text.push_str(&line.to_string());
+            text.push('\n');
+        }
         append(&opts.file, &text)?;
     }
     loop {
