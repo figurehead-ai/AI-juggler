@@ -4,7 +4,7 @@
  * is drawn only when its owner allows it; marks are decorative beside the
  * visible name, never instead of it.
  */
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { drawableMark, markLetters, ToolMark } from "./ToolMark";
 import { MARKS } from "../assets/third-party-marks";
@@ -61,7 +61,13 @@ describe("AJ-E1526 tool marks", () => {
   it("a mark sits beside the visible name, never instead of it (Add account)", async () => {
     render(<AddProviderSheet onClose={() => {}} onChoose={() => {}} />);
     const card = (await screen.findAllByTestId("provider-card"))[0]!;
-    expect(card.querySelector("[data-mark]")?.getAttribute("aria-hidden")).toBe("true");
+    // AJ-E3613: the chooser leads with the tool's logo (its app's own icon,
+    // else the letter mark), still decorative: hidden from screen readers,
+    // the name beside it says what it is.
+    const logo = card.querySelector("[data-testid='tool-logo']");
+    expect(logo).not.toBeNull();
+    await waitFor(() => expect(logo!.querySelector("[data-testid='app-icon']")?.getAttribute("data-state")).not.toBe("loading"));
+    expect(logo!.querySelector("[data-testid='app-icon']")?.getAttribute("aria-hidden")).toBe("true");
     expect(card.textContent).toContain("Claude Code");
   });
 });
