@@ -6,9 +6,11 @@ import { PACK_POLICY_ICONS, PACK_POLICY_OPTIONS, packPolicyRestatement, type Pac
 import { providerDisplayName } from "../lib/providers";
 import { errorText } from "../lib/bridge";
 import { redactionPolicyGet, redactionPolicySetGlobal, redactionPolicySetOverride, type RedactionInfoData } from "../lib/ipc/redaction";
-import { CardTitle } from "./CardTitle";
-import { ChoiceOption, PickRow, Picker } from "./controls";
-import { ToolMark } from "./ToolMark";
+import { PickRow, Picker, RadioCard, RadioCards, RowList } from "./controls";
+import { Alert } from "./Alert";
+import { RecommendedTag } from "./Pill";
+import { Section } from "./Section";
+import { LogoTile, ToolLogo } from "./ToolLogo";
 
 /**
  * AJ-E309 Req.2 / AJ-E208 (D-14): Accounts → Pack secrets. The GLOBAL
@@ -39,6 +41,7 @@ export function PackSecretsCard({ providers }: { providers: string[] }): JSX.Ele
 
   const first = Object.values(info)[0];
   const global = (first?.global ?? null) as PackPolicyWire | null;
+  const wires: readonly PackPolicyWire[] = ["strip", "keep", "ask"];
   const storedOptions = PACK_POLICY_OPTIONS.filter((option) => option.value !== "decide_later");
 
   const run = async (action: () => Promise<void>, done: string) => {
@@ -53,100 +56,80 @@ export function PackSecretsCard({ providers }: { providers: string[] }): JSX.Ele
     }
   };
 
+  // AJ-E3619 rank 21 (D-126 batch 3): no second title inside the
+  // section (CRD-2); the four-line paragraph cut to one line (SEC-2); the
+  // choice the kit's RadioCards with each option's icon tile and the one
+  // RecommendedTag (RC-3, retiring the hand-drawn tag; rank 25 named it);
+  // each tool's row led by its own logo (RC-2).
   return (
     <>
-      <Card className="flex flex-col gap-3 p-5" data-testid="pack-secrets">
-        <div>
-          <CardTitle>Keys and passwords</CardTitle>
-          <p className="mt-0.5 text-meta text-ink-2">
-            When you switch to another tool, or save a handover, the other tool reads the
-            conversation. Choose what happens to keys and passwords in it — remembered for every
-            tool unless one has its own. A switch between apps of the same tool copies the
-            conversation as it is, on this computer.
-          </p>
-        </div>
-        <fieldset className="flex flex-col gap-1.5" data-testid="pack-secrets-global">
-          <legend className="mb-1 text-section font-semibold text-ink">
-            Your choice (all tools)
-          </legend>
-          {global === null && (
-            <p className="text-label text-muted" data-testid="pack-secrets-unset">
-              Not chosen yet — your first switch to another tool asks.
-            </p>
-          )}
-          {/* AJ-E1558 (D-126): each choice a card with its icon chip, the
-              chosen one a fill, the recommended one its accent tag. */}
-          {storedOptions.map((option) => (
-            <ChoiceOption
-              key={option.value}
-              type="radio"
-              look="card"
-              name="pack-secrets-global"
-              value={option.value}
-              icon={PACK_POLICY_ICONS[option.value]}
-              label={
-                option.value === "strip" ? (
-                  <span className="flex flex-wrap items-center gap-2">
-                    {option.title.replace(" (recommended)", "")}
-                    <span className="rounded-full bg-accent-soft px-2 py-px text-label font-medium text-accent-hi">Recommended</span>
+      <Card className="flex flex-col gap-4 p-5" data-testid="pack-secrets">
+        <p className="text-body text-ink-2">What another tool may read of keys and passwords in a conversation you switch or hand over to it.</p>
+        <Section title="For every tool" help={global === null ? "Not chosen yet: your first switch to another tool asks" : "Unless a tool has its own below"} testId="pack-secrets-global">
+          {global === null && <span className="sr-only" data-testid="pack-secrets-unset">Not chosen yet</span>}
+          <RadioCards
+            label="Keys and passwords, for every tool"
+            value={global}
+            onChange={(value) => {
+              const picked = wires.find((wire) => wire === value);
+              if (picked) void run(() => redactionPolicySetGlobal(picked), packPolicyRestatement(picked, "global", ""));
+            }}
+          >
+            {storedOptions.map((option) => (
+              <RadioCard
+                key={option.value}
+                value={option.value}
+                align="start"
+                logo={<LogoTile icon={PACK_POLICY_ICONS[option.value]} size={32} on={global === option.value} />}
+                title={option.title.replace(" (recommended)", "")}
+                sub={option.consequence}
+              >
+                {option.value === "strip" && (
+                  <span className="mt-1.5 flex">
+                    <RecommendedTag />
                   </span>
-                ) : (
-                  option.title
-                )
-              }
-              hint={option.consequence}
-              checked={global === option.value}
-              onChange={() =>
-                void run(
-                  () => redactionPolicySetGlobal(option.value),
-                  packPolicyRestatement(option.value as PackPolicyWire, "global", ""),
-                )
-              }
-            />
-          ))}
-        </fieldset>
+                )}
+              </RadioCard>
+            ))}
+          </RadioCards>
+        </Section>
         {providers.length > 0 && (
-          <div className="flex flex-col gap-1.5" data-testid="pack-secrets-overrides">
-            <p className="text-section font-semibold text-ink">
-              Per-tool choice
-            </p>
-            {providers.map((provider) => {
-              const row = info[provider];
-              const name = providerDisplayName(provider);
-              return (
-                <PickRow key={provider} icon={<ToolMark tool={provider} size={20} />} on={Boolean(row?.override)} testId="provider-redaction">
-                  <span className="min-w-28 font-medium text-ink">{name}</span>
-                  <Picker choice
-                    size="sm"
-                    value={row?.override ?? ""}
-                    onChange={(value) =>
-                      void run(
-                        () => redactionPolicySetOverride(provider, value || null),
-                        value ? `${name} now overrides the global choice.` : `${name} follows your global choice.`,
-                      )
-                    }
-                    ariaLabel={`Keys and passwords for ${name}`}
-                    options={[
-                      { value: "", label: `Use my choice${global ? "" : " (not chosen yet)"}` },
-                      ...storedOptions.map((option) => ({ value: option.value, label: option.title, icon: PACK_POLICY_ICONS[option.value] })),
-                    ]}
-                  />
-                  {row?.override && <Chip tone="accent">Override</Chip>}
-                </PickRow>
-              );
-            })}
-          </div>
+          <Section title="Per tool" help="A tool here can have its own choice" testId="pack-secrets-overrides">
+            <RowList>
+              {providers.map((provider) => {
+                const row = info[provider];
+                const name = providerDisplayName(provider);
+                return (
+                  <PickRow key={provider} icon={<ToolLogo tool={provider} kind="cli" size={24} />} on={Boolean(row?.override)} testId="provider-redaction">
+                    <span className="min-w-28 font-medium text-ink">{name}</span>
+                    <Picker choice
+                      size="sm"
+                      value={row?.override ?? ""}
+                      onChange={(value) =>
+                        void run(
+                          () => redactionPolicySetOverride(provider, value || null),
+                          value ? `${name} now overrides the global choice.` : `${name} follows your global choice.`,
+                        )
+                      }
+                      ariaLabel={`Keys and passwords for ${name}`}
+                      options={[
+                        { value: "", label: `Use my choice${global ? "" : " (not chosen yet)"}` },
+                        ...storedOptions.map((option) => ({ value: option.value, label: option.title, icon: PACK_POLICY_ICONS[option.value] })),
+                      ]}
+                    />
+                    {row?.override && <Chip tone="accent">Own choice</Chip>}
+                  </PickRow>
+                );
+              })}
+            </RowList>
+          </Section>
         )}
         {status && (
-          <p className="text-label text-muted" role="status">
+          <p className="text-meta text-ink-2" role="status">
             {status}
           </p>
         )}
-        {error && (
-          <p className="text-label text-danger" role="alert">
-            {error}
-          </p>
-        )}
+        {error && <Alert level="broken">{error}</Alert>}
       </Card>
       <SwitchSetUpsCard />
     </>

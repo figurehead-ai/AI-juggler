@@ -6,7 +6,7 @@
 import { useEffect, useState, type JSX } from "react";
 import { Button } from "../../components/primitives";
 import { RenewalSettingsCard } from "../../components/SettingsSections";
-import { ToolMark } from "../../components/ToolMark";
+import { ToolLogo } from "../../components/ToolLogo";
 import { ToolNewerLine, ToolUpdateChecks, useToolUpdates } from "../../components/ToolUpdateLine";
 import { accountsList } from "../../lib/ipc/accounts";
 import { providersDiscover, type ProviderInstallData } from "../../lib/ipc/providers";
@@ -44,7 +44,8 @@ function ToolsSection({ accounts }: { accounts: AccountInfo[] }): JSX.Element | 
           <SettingRow
             key={tool.id}
             testId="settings-tool"
-            icon={<ToolMark tool={tool.id} size={20} className="text-muted" />}
+            // AJ-E3619 rank 21 (D-126 batch 3): the tool's own logo (RC-2), not a muted letter.
+            icon={<ToolLogo tool={tool.id} kind="cli" size={24} />}
             title={tool.display_name}
             description={`${count === 1 ? "1 app" : `${count} apps`} · ${installs === null ? "checking what's installed…" : install ? installWords(install) : "Couldn't check what's installed"}`}
             // AJ-E3206 R3: each tool's row opens its Tool page (AJ-E3104),

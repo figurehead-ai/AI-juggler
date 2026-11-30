@@ -127,7 +127,6 @@
   "typescript(consistent-return)": 1
  },
  "src/components/FigureheadCloudParts.tsx": {
-  "jsx-a11y(prefer-tag-over-role)": 1,
   "react(set-state-in-effect)": 1
  },
  "src/components/FleetPromptDialog.tsx": {
@@ -260,7 +259,7 @@
  },
  "src/components/PackSecretsCard.tsx": {
   "jsx-a11y(prefer-tag-over-role)": 1,
-  "typescript(no-unsafe-type-assertion)": 2
+  "typescript(no-unsafe-type-assertion)": 1
  },
  "src/components/PagedList.tsx": {
   "jsx-a11y(no-noninteractive-element-interactions)": 1,
@@ -342,7 +341,6 @@
   "typescript(no-unsafe-type-assertion)": 1
  },
  "src/components/RecoveryCodeSheet.tsx": {
-  "jsx-a11y(label-has-associated-control)": 1,
   "jsx-a11y(no-noninteractive-tabindex)": 1,
   "jsx-a11y(prefer-tag-over-role)": 1,
   "react(exhaustive-effect-dependencies)": 1
@@ -2069,14 +2067,12 @@
   "typescript(no-unsafe-type-assertion)": 1
  },
  "src/screens/FirstRun.tsx": {
-  "eslint(complexity)": 3,
+  "eslint(complexity)": 2,
   "eslint(max-lines)": 1,
   "eslint(no-shadow)": 13,
-  "jsx-a11y(prefer-tag-over-role)": 4,
-  "react(set-state-in-effect)": 1,
+  "jsx-a11y(prefer-tag-over-role)": 1,
   "react(use-memo)": 1,
-  "typescript(no-unnecessary-boolean-literal-compare)": 1,
-  "typescript(no-unsafe-type-assertion)": 2
+  "typescript(no-unsafe-type-assertion)": 1
  },
  "src/screens/FirstRunFrame.tsx": {
   "jsx-a11y(prefer-tag-over-role)": 1
