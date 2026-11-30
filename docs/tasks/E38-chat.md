@@ -575,13 +575,13 @@
 **Quality gates**: `just keep-going verify-static`; vitest; the a11y gate; an Opus critique in both themes.
 **Evidence/validation proof**: `docs/qa/evidence/AJ-E3826/manifest.md`.
 
-### AJ-E3827 Research note: getting turn reviews, feed lines, the digest and watches to pass on Apple's model | Status: TODO (0.5.2) | Priority P1 | Effort M | Depends: AJ-E3826
+### AJ-E3827 Research note: getting turn reviews, feed lines, the digest and watches to pass on Apple's model | Status: DONE (0.5.4, 2026-11-30: R1 and R2 PASS, `docs/qa/evidence/AJ-E3827/manifest.md`; the note's second edition `docs/qa/0.5.4-ai-jobs-note.md`, after D-153, D-154 and D-157; the first, `docs/qa/0.5.2-ai-jobs-note.md`, ruled on as D-149) | Priority P1 | Effort M | Depends: AJ-E3826
 **Found**: the maintainer (2026-11-25) wants the AI jobs that are a main point of 0.5 on; D-131 kept them off because the on-device models missed the bars (watches 70% vs 95%).
 **UI**: no (a note for the maintainer's decision)
 **Requirements**:
 1. A short note per job: today's score and bar, why it misses, what would close the gap (a real harness, structured output and constrained decoding, few-shot prompts, per-job prompts, smaller tasks, a downloadable model), the expected effort, and a recommendation; recommended downloads with sizes.
 2. No gating change until the maintainer rules (a D-number).
-**Evidence/validation proof**: `docs/qa/0.5.2-ai-jobs-note.md`.
+**Evidence/validation proof**: `docs/qa/evidence/AJ-E3827/manifest.md`; the note `docs/qa/0.5.4-ai-jobs-note.md` (first edition `docs/qa/0.5.2-ai-jobs-note.md`).
 
 ### AJ-E3829 Bot's real-model check on the reference Mac, in the release gate for any AI change | Status: DONE (0.5.4, 2026-11-30: R1–R3 PASS, `docs/qa/evidence/AJ-E3829/manifest.md`; `scripts/qa/bot_real_model.sh` and the release_scope gate) | Priority P0 | Effort M | Depends: AJ-E3825
 **Found**: 0.5.1's Bot checks never asked a real model a real question on a real Mac, so a Bot that never called its model shipped.
