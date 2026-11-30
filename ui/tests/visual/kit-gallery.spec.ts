@@ -36,10 +36,14 @@ for (const theme of ["dark", "light"] as const) {
       // One filled primary on the page (D-126: one per view).
       await expect(page.locator("[data-primary]")).toHaveCount(1);
       // An app icon below the fold waits to be seen before it is read
-      // (AppIcon's useOnScreen): bring the last piece into view, let every
-      // icon land, then go back to the top for the whole-page capture.
-      await page.getByTestId("flow-preview-strip").scrollIntoViewIfNeeded();
-      await expect(page.locator('[data-testid="app-icon"][data-state="loading"]')).toHaveCount(0);
+      // (AppIcon's useOnScreen): bring each one still waiting into view
+      // until every icon has landed, then go back to the top for the
+      // whole-page capture.
+      const waiting = page.locator('[data-testid="app-icon"][data-state="loading"]');
+      for (let left = await waiting.count(); left > 0; left = await waiting.count()) {
+        await waiting.first().scrollIntoViewIfNeeded();
+        await expect.poll(() => waiting.count()).toBeLessThan(left);
+      }
       await page.evaluate(() => window.scrollTo(0, 0));
       await page.mouse.move(0, 0);
       const results = await new AxeBuilder({ page }).analyze();
