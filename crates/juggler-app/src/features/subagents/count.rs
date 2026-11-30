@@ -188,10 +188,10 @@ fn follow_details(
         .unwrap_or_default();
     for entry in live {
         // AJ-E805 R3: listed, redacted and kept again only when its reader
-        // read anything new; a checkpoint a save held back for its 15 s is
+        // read anything new; a checkpoint a save held back for its 60 s is
         // still taken.
         let Some(listed) = entry.follow(LIVE_BUDGET, messages) else {
-            entry.save(cache, dir, messages);
+            entry.save_within(cache, dir, messages, super::SAVE_LIVE_EVERY);
             continue;
         };
         let Ok(cleans) = entry
@@ -202,7 +202,7 @@ fn follow_details(
             continue;
         };
         entry.remember(&listed.agents, &cleans);
-        entry.save(cache, dir, messages);
+        entry.save_within(cache, dir, messages, super::SAVE_LIVE_EVERY);
     }
 }
 
@@ -551,12 +551,12 @@ mod tests {
         let asked = asked.lock().unwrap();
         assert_eq!(asked.running, 2, "moved: counted again");
         assert_eq!(asked.listed, 2, "moved: listed again");
-        // Its next checkpoint waits out the 15 s between saves, then is
+        // Its next checkpoint waits out the 60 s between saves, then is
         // taken even though nothing moves again.
         assert_eq!(asked.checkpoints, 1);
     }
 
-    /// AJ-E805 R3: a checkpoint held back by the 15 s between saves is
+    /// AJ-E805 R3: a checkpoint held back by the 60 s between saves is
     /// still taken on a later details pass with nothing new to read.
     #[test]
     fn a_held_back_checkpoint_is_taken_once_its_wait_is_over() {
@@ -576,7 +576,7 @@ mod tests {
         revision.store(2, std::sync::atomic::Ordering::Relaxed);
         follow_details(&readers, &cache, index.path(), true);
         assert_eq!(asked.lock().unwrap().checkpoints, 1, "held back");
-        // The wait is over (as 15 s later).
+        // The wait is over (as 60 s later).
         let entry = readers.kept.lock().unwrap().live[&Row::Session("s1".to_owned())].clone();
         entry.saved.lock().unwrap().at = None;
         follow_details(&readers, &cache, index.path(), true);

@@ -75,6 +75,13 @@ pub const TAB_BUDGET: u64 = 96 * 1024 * 1024;
 /// A reader's index is saved at most this often while it changes.
 const SAVE_EVERY: Duration = Duration::from_secs(15);
 
+/// AJ-E805 R3: the rail's details pass saves a live session's index at
+/// most this often (the tab's own reads still every [`SAVE_EVERY`]): a
+/// working session with hundreds of subagents changes at every pass, and
+/// its whole checkpoint is megabytes. The index only lets a tab open at
+/// once after a restart; one a minute old has a minute's growth to read.
+const SAVE_LIVE_EVERY: Duration = Duration::from_secs(60);
+
 /// What a reader is kept by: the account, the tool's id for the
 /// conversation, and the record the conversations index found for it.
 type Key = (String, String, PathBuf);
@@ -257,6 +264,11 @@ impl Entry {
     /// Saves its index when it's due and something changed (never while
     /// the cache is off or the disk nearly full).
     fn save(&self, cache: &Gate, dir: &Path, messages: bool) {
+        self.save_within(cache, dir, messages, SAVE_EVERY);
+    }
+
+    /// [`Self::save`], at most every `every`.
+    fn save_within(&self, cache: &Gate, dir: &Path, messages: bool, every: Duration) {
         if !cache.may_write() {
             return;
         }
@@ -278,7 +290,7 @@ impl Entry {
         if revision.is_some() && saved.revision == revision {
             return;
         }
-        if saved.at.is_some_and(|at| at.elapsed() < SAVE_EVERY) {
+        if saved.at.is_some_and(|at| at.elapsed() < every) {
             return;
         }
         let memo = std::cell::RefCell::new(std::mem::take(&mut saved.memo));
@@ -299,12 +311,18 @@ impl Entry {
             saved.revision = revision;
             return;
         };
-        let print = print_of(
-            juggler_adapter::subagents::SubagentText::Task,
-            &String::from_utf8_lossy(&bytes),
-        );
-        if print == saved.print {
-            saved.revision = revision;
+        // A reader that says its revision moved has read something, and a
+        // checkpoint holds every offset: no print of the whole (megabytes)
+        // to find an unchanged one. A reader that can't tell is printed.
+        let print = if revision.is_some() {
+            0
+        } else {
+            print_of(
+                juggler_adapter::subagents::SubagentText::Task,
+                &String::from_utf8_lossy(&bytes),
+            )
+        };
+        if revision.is_none() && print == saved.print {
             return;
         }
         let path = index::path_for(dir, &self.key.0, &self.key.1, &self.key.2);
