@@ -7,7 +7,7 @@
 
 use std::sync::Arc;
 
-use juggler_core::model::{Account, InstanceKind, InstanceRecord};
+use juggler_core::model::{Account, InstanceRecord};
 
 use crate::features::conversations::switch_source::parse_source_key;
 use crate::state::AppState;
@@ -45,14 +45,12 @@ pub(crate) fn source_app_of(
             .and_then(|apps| apps.get(session_id).cloned());
         crate::features::places::session_app(
             &crate::features::places::desktop_apps(state),
-            &crate::features::places::OwnSession {
-                launched_in: launched.as_deref(),
-                folder: Some(folder),
-                tool: account.harness.as_str(),
-                conversation: source.conversation.as_ref().map(|c| c.as_str()),
-                in_terminal: source.kind != InstanceKind::Desktop,
-                ended: crate::features::sessions::read_model::is_terminal(source.status),
-            },
+            &crate::features::places::OwnSession::of(
+                source,
+                launched.as_deref(),
+                Some(folder),
+                account.harness.as_str(),
+            ),
         )
     };
     let name = name_of(state, &id, account);

@@ -590,16 +590,13 @@ pub(super) fn read(state: &Arc<AppState>, query: &SessionsQuery, facets: bool) -
             &record.profile.to_string(),
         );
         let project = record.project.as_ref().map(ToString::to_string);
-        let in_terminal = record.kind != juggler_core::model::InstanceKind::Desktop;
         let launched_in = launched.get(record.id.as_str()).map(String::as_str);
-        let app = narrow.app(&crate::features::places::OwnSession {
+        let app = narrow.app(&crate::features::places::OwnSession::of(
+            record,
             launched_in,
-            folder: join.0.as_deref(),
-            tool: &join.2,
-            conversation: record.conversation.as_ref().map(|c| c.as_str()),
-            in_terminal,
-            ended: crate::features::sessions::read_model::is_terminal(record.status),
-        });
+            join.0.as_deref(),
+            &join.2,
+        ));
         if !in_project(query, project.as_deref())
             || (query.account_id.is_some() && join.0 != query.account_id)
             || !narrow.passes(join.0.as_deref(), &app)

@@ -612,6 +612,30 @@ pub struct OwnSession<'a> {
     pub ended: bool,
 }
 
+impl<'a> OwnSession<'a> {
+    /// `record` as filed: launched in `launched_in` (stored at launch), on
+    /// tool folder `folder`, its tool `tool`.
+    #[must_use]
+    pub fn of(
+        record: &'a juggler_core::model::InstanceRecord,
+        launched_in: Option<&'a str>,
+        folder: Option<&'a str>,
+        tool: &'a str,
+    ) -> Self {
+        Self {
+            launched_in,
+            folder,
+            tool,
+            conversation: record
+                .conversation
+                .as_ref()
+                .map(juggler_core::model::ConversationId::as_str),
+            in_terminal: record.kind != juggler_core::model::InstanceKind::Desktop,
+            ended: crate::features::sessions::read_model::is_terminal(record.status),
+        }
+    }
+}
+
 /// D-159 (AJ-E2113): the App one of AI Juggler's own sessions is filed
 /// under, for every list, count and the window (`InstanceInfo::app`):
 /// - **running**: the App it runs in, as before ([`app_of`] without its
