@@ -3,8 +3,10 @@
  * docked never stacks the column under the conversation); hidden by the
  * header's toggle it leaves a slim edge with the column's loudest mark;
  * too narrow, the edge floats the column, which Esc, a press outside and
- * its × dismiss. The header's toggle and the edge share one state and say
- * aria-expanded alike; focus stays on the toggle after a press.
+ * its × dismiss. One toggle per state (the coordinator's review): the
+ * header's while the column is beside the content, the edge's while it's
+ * folded; one state, aria-expanded alike, and focus goes to the toggle on
+ * screen after a press.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -47,14 +49,19 @@ describe("AJ-E2114 a session page's side column", () => {
     expect(screen.getByTestId("side-edge")).toBeTruthy();
     expect(screen.getByText("its conversation")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Switch account…" })).toBeTruthy();
-    expect(toggle.getAttribute("aria-expanded")).toBe("false");
-    expect(screen.getByTestId("side-edge-toggle").getAttribute("aria-expanded")).toBe("false");
-    expect(document.activeElement).toBe(toggle);
+    // Folded: the edge's toggle is the one control, and focus is on it.
+    expect(screen.queryByTestId("side-toggle")).toBeNull();
+    const edge = screen.getByTestId("side-edge-toggle");
+    expect(edge.getAttribute("aria-expanded")).toBe("false");
+    await waitFor(() => expect(document.activeElement).toBe(edge));
     expect(localStorage.getItem("aij.side.session")).toBe("hidden");
-    // The edge brings it back, the same state.
-    fireEvent.click(screen.getByTestId("side-edge-toggle"));
+    // The edge brings it back, the same state, and the header's toggle takes focus.
+    fireEvent.click(edge);
     expect(screen.getByTestId("session-side").textContent).toContain("Where it runs");
-    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(screen.queryByTestId("side-edge")).toBeNull();
+    const back = screen.getByTestId("side-toggle");
+    expect(back.getAttribute("aria-expanded")).toBe("true");
+    await waitFor(() => expect(document.activeElement).toBe(back));
   });
 
   it("too narrow (Bot docked, H17): never stacked; the edge floats it, Esc dismisses it", async () => {
@@ -70,7 +77,7 @@ describe("AJ-E2114 a session page's side column", () => {
     expect(within(float).getByText("Where it runs")).toBeTruthy();
     expect(float.tagName).toBe("SECTION");
     expect(screen.getByRole("region", { name: "About this session" })).toBe(float);
-    expect(screen.getByTestId("side-toggle").getAttribute("aria-expanded")).toBe("true");
+    expect(screen.queryByTestId("side-toggle")).toBeNull();
     expect(edge.getAttribute("aria-expanded")).toBe("true");
     fireEvent.keyDown(window, { key: "Escape" });
     expect(screen.queryByTestId("side-float")).toBeNull();

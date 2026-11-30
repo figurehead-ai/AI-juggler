@@ -33,16 +33,30 @@ function sideWords(side: SideNow): string {
 
 const TOGGLE = "rounded-lg p-1.5 outline-none transition-colors hover:bg-surface-2 hover:text-ink focus-visible:ring-1 focus-visible:ring-accent/60 ";
 
-/** The header's toggle; nothing on a page whose column isn't drawn (a tab
- * with none, a page type with none). */
+/** After a press that swapped one toggle for the other (the header's for
+ * the edge's, or back), focus goes to the one on screen now (R6). */
+function focusToggleLater(page: SidePage): void {
+  requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-side-toggle='${page}']`)?.focus());
+}
+
+/**
+ * The header's toggle, shown while the column is beside the content. One
+ * toggle per state (the coordinator's review): folded, the edge's toggle is
+ * the control and this one is gone; nothing either on a page whose column
+ * isn't drawn (a tab with none, a page type with none).
+ */
 export function SidePanelToggle({ page, testId = "side-toggle" }: { page: SidePage; testId?: string }): JSX.Element | null {
   const side = useSide(page);
-  if (side.present === 0) return null;
+  if (side.present === 0 || side.collapsed) return null;
   const words = sideWords(side);
   return (
     <button
       type="button"
-      onClick={() => toggleSide(page)}
+      data-side-toggle={page}
+      onClick={() => {
+        toggleSide(page);
+        focusToggleLater(page);
+      }}
       aria-expanded={side.shown}
       aria-controls={SIDE_PANEL_ID(page)}
       aria-label={words}
@@ -57,7 +71,8 @@ export function SidePanelToggle({ page, testId = "side-toggle" }: { page: SidePa
 
 const MARK_WORDS: Record<NonNullable<SideMark>, string> = { danger: "Something here needs you", warning: "Something here is worth a look" };
 
-/** The collapsed column: a slim edge with the toggle, what it holds, its
+/** The collapsed column: a slim edge with the only toggle while folded,
+ * what it holds, its
  * loudest mark, and anything the page keeps on it (Home's App icons). The
  * name reads top to bottom; at large text sizes (the edge too narrow for
  * it) it gives way to the toggle's own tooltip. */
@@ -69,7 +84,14 @@ export function SideEdge({ page, label, mark = null, children }: { page: SidePag
     <div className="flex w-10 shrink-0 flex-col items-center gap-3 overflow-hidden rounded-card bg-surface py-2 shadow-card" data-testid="side-edge" data-page={page}>
       <button
         type="button"
-        onClick={() => toggleSide(page)}
+        data-side-toggle={page}
+        onClick={() => {
+          // Wide, a press shows the column again and the header's toggle
+          // takes over; narrow, it floats the column, which takes focus.
+          const swaps = !side.narrow;
+          toggleSide(page);
+          if (swaps) focusToggleLater(page);
+        }}
         aria-expanded={side.shown}
         aria-controls={SIDE_PANEL_ID(page)}
         aria-label={`${words}: ${label}${mark ? `, ${MARK_WORDS[mark].toLowerCase()}` : ""}`}

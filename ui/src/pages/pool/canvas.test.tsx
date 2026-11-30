@@ -856,12 +856,13 @@ describe("AJ-E2114: the pool's inspector is its side column", () => {
     await waitFor(() => expect(view.getAllByTestId("canvas-node").length).toBeGreaterThan(0));
     await waitFor(() => expect(view.getByTestId("pool-side-edge")).toBeTruthy());
     expect(view.queryByTestId("pool-inspector")).toBeNull();
-    expect(view.getByTestId("side-toggle").getAttribute("aria-expanded")).toBe("false");
+    expect(view.queryByTestId("side-toggle")).toBeNull();
+    expect(view.getByTestId("side-edge-toggle").getAttribute("aria-expanded")).toBe("false");
     const node = view.container.querySelector<HTMLElement>(`[data-node="${first.id}"]`)!;
     fireEvent.click(node.querySelector("button:not([data-testid='node-app'])")!);
     const float = await view.findByTestId("side-float");
     expect(within(float).getByTestId("pool-inspector")).toBeTruthy();
-    expect(view.getByTestId("side-toggle").getAttribute("aria-expanded")).toBe("true");
+    expect(view.getByTestId("side-edge-toggle").getAttribute("aria-expanded")).toBe("true");
     fireEvent.keyDown(window, { key: "Escape" });
     await waitFor(() => expect(view.queryByTestId("side-float")).toBeNull());
     room.mockRestore();
@@ -875,7 +876,8 @@ describe("AJ-E2114: the pool's inspector is its side column", () => {
     expect(view.queryByTestId("pool-inspector")).toBeNull();
     expect(view.getByTestId("pool-side-edge")).toBeTruthy();
     expect(localStorage.getItem("aij.side.pool")).toBe("hidden");
-    fireEvent.click(view.getByTestId("side-toggle"));
+    expect(view.queryByTestId("side-toggle")).toBeNull();
+    fireEvent.click(view.getByTestId("side-edge-toggle"));
     expect(view.getByTestId("pool-inspector")).toBeTruthy();
     localStorage.removeItem("aij.side.pool");
   });

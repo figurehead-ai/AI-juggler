@@ -174,10 +174,12 @@ for (const theme of ["dark", "light"] as const) {
     await expect(page.getByTestId("bot-panel")).toHaveAttribute("data-docking", "docked");
     await expect(page.getByTestId("session-overview")).toHaveAttribute("data-side", "collapsed");
     await expect(page.getByTestId("side-edge")).toBeVisible();
+    // One toggle per state: folded, the edge's is the control, none in the header.
+    await expect(page.getByTestId("side-toggle")).toHaveCount(0);
     await shoot(page, `session-bot-docked-1440-${theme}`, "Bot docked, the column on its edge");
     await page.getByTestId("side-edge-toggle").click();
     await expect(page.getByTestId("side-float")).toBeVisible();
-    await expect(page.getByTestId("side-toggle")).toHaveAttribute("aria-expanded", "true");
+    await expect(page.getByTestId("side-edge-toggle")).toHaveAttribute("aria-expanded", "true");
     await shoot(page, `session-bot-docked-floated-1440-${theme}`, "the column floated");
     await page.keyboard.press("Escape");
     await expect(page.getByTestId("side-float")).toHaveCount(0);
@@ -216,7 +218,8 @@ for (const theme of ["dark", "light"] as const) {
     await openAsking(page);
     await page.getByTestId("side-toggle").click();
     await expect(page.getByTestId("side-edge")).toBeVisible();
-    await expect(page.getByTestId("side-toggle")).toBeFocused();
+    await expect(page.getByTestId("side-toggle")).toHaveCount(0);
+    await expect(page.getByTestId("side-edge-toggle")).toBeFocused();
     await shoot(page, `session-hidden-1440-${theme}`, "the column hidden");
     await page.keyboard.press("Alt+Meta+KeyB");
     await expect(page.getByTestId("session-side")).toBeVisible();
@@ -225,7 +228,10 @@ for (const theme of ["dark", "light"] as const) {
   test(`Home narrow (1120, the list open): the right column on its edge, floated — ${theme}`, async ({ page }) => {
     await seed(page, theme, 1120, 800);
     await expect(page.getByTestId("home")).toHaveAttribute("data-layout", "narrow");
+    // The needs read (their marks on the edge's icons too), not "Checking what needs you…".
+    await expect(page.getByTestId("home-heading")).toHaveText(/need you/);
     await expect(page.getByTestId("side-edge")).toBeVisible();
+    await expect(page.getByTestId("side-toggle")).toHaveCount(0);
     await shoot(page, `home-narrow-1120-${theme}`, "Home narrow");
     await page.getByTestId("side-edge-toggle").click();
     await expect(page.getByTestId("side-float").getByTestId("home-side")).toBeVisible();

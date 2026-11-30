@@ -291,15 +291,13 @@ describe("Home, desktop first", () => {
     const icons = await within(edge).findByTestId("home-apps-strip");
     expect(await within(icons).findAllByTestId("home-app-tile")).not.toHaveLength(0);
     expect(Array.from(icons.querySelectorAll("*")).filter((element) => /\bopacity-/.test(element.getAttribute("class") ?? ""))).toEqual([]);
-    // The edge's toggle and the header's say and do the same.
+    // Folded, the edge's toggle is the one control (no header toggle beside it).
     const toggle = within(edge).getByTestId("side-edge-toggle");
-    const header = view.getByTestId("side-toggle");
+    expect(view.queryByTestId("side-toggle")).toBeNull();
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
-    expect(header.getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(toggle);
     const float = await view.findByTestId("side-float");
     expect(within(float).getByTestId("home-runway")).toBeTruthy();
-    expect(header.getAttribute("aria-expanded")).toBe("true");
     expect(toggle.getAttribute("aria-expanded")).toBe("true");
     fireEvent.keyDown(window, { key: "Escape" });
     await waitFor(() => expect(view.queryByTestId("side-float")).toBeNull());
