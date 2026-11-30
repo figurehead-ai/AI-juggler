@@ -383,7 +383,7 @@
 **Research basis**: `docs/research/calm-attention/proposal.md` §(c2) usage changes.
 **Handover note**: —
 
-### AJ-E3613 First run, calm | Status: TODO | Priority P1 | Effort S | Depends: AJ-E3601, AJ-E3603
+### AJ-E3613 First run, calm | Status: IN-PROGRESS (2026-11-30: R1–R4, R6 and R7 PASS, `docs/qa/evidence/AJ-E3613/manifest.md`; R5, the persona glance and walk, is the release walk batch's, D-137) | Priority P1 | Effort S | Depends: AJ-E3601, AJ-E3603
 **Goal**: The first minutes feel calm and confident, with one primary action per step.
 **User story**: As a newcomer, I see what was found and the one next step, without a wall of badges.
 **UI**: yes

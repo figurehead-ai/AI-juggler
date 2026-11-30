@@ -1,11 +1,28 @@
 # Evidence manifest — AJ-E3613
 
 Task: AJ-E3613 (First run, calm, E36, D-117). Status: **IN-PROGRESS**:
-the audit (R1) is written before any change; the rest follows.
+R1–R4, R6 and R7 pass; R5 (the Sonnet persona glance and walk by hand, a
+newcomer with 1 App and one with 3, verified by Opus) is **PENDING** for
+the release walk batch (D-137).
 
 The screen pass follows the template in
 [`AJ-E3606/manifest.md`](../AJ-E3606/manifest.md) and reads D-117 with
 D-126 as [`AJ-E3612`](../AJ-E3612/manifest.md) does for Settings.
+
+| Claim / Req ID | Command / fixture / live step (exact) | Threshold | Observed | Verdict | Commit SHA | Date | Reviewer |
+|---|---|---|---|---|---|---|---|
+| R1 an audit of the loud elements in first run (Welcome, the scan and its found rows, Found / Likely / Guessed, the access step, Add provider and the fresh-Account step) against the budget | below, "The audit (2026-11-30, R1)"; before captures `captures/first-run-*-before.jpg` (`calm-captures.spec.ts`, `AIJ_CALM_CAPTURE=before AIJ_CALM_TASK=AJ-E3613`, 17 scenes × 2 themes) | every loud element listed | 35 lines: 20 over the budget (one under it), 7 kept by design, 8 calm; committed before the first code change | PASS | 8fe5068c9 | 2026-11-30 | Claude Opus (self) |
+| R2 the calm pass: confidence levels as quiet glyphs and words (L1), a sign-in needed L2 once, one primary per step, cards without borders, App icons in the App tone; every collapsible kept, chevrons as D-117 point 3 | vitest `src/screens/first-run-calm.test.tsx` (7: open now a still dot, Details' chevron, ✓ beside ink words, a failed row quiet, a note's look, Where we looked's notes, Mac access's edgeless card and ✓ Allowed), `src/components/ai/built-in-ai-card.test.tsx` (a still dot while it checks), with every first-run, setup, AI, Bot and Models suite (`src/screens/first-run*`, `firstRunScan`, `fresh-account-settings`, `add-provider-sheet`, `welcome`, `first-run-policy`, `src/components/setup`, `src/components/ai`, `src/screens/settings/ai`, `src/components/bot`: 30 files, 324 tests); `pnpm lint` clean (FirstRun's prefer-tag-over-role baseline lowered 5 → 4: the large-folder note is a resting fact, no live region); platform, plain-words, terminology, design-tokens, rich-mode, native-controls, os-prompt and size-budget lints OK | as the requirement | all pass. Found, Likely and Guessed were already gone (AJ-E1545 F18, F29): nothing to calm; the sign-in L2 sits on Sign in only; one filled primary per step held by R3; every list and card on its tone; Add an app's tools now their logos; every fold kept, Details now the app's chevron | PASS | 2c6f60fe1 | 2026-11-30 | Claude Opus (self) |
+| R3 the attention-budget test extended to the first-run fixtures | `attention-budget.spec.ts` (xxi) on `FIRST_RUN_SCENES` (`fixtures/first-run-calm.ts`): 17 scenes × 2 themes (34 tests): (i)–(iii), amber or red words only a failed copy's ✕, three L2 marks on Sign in and none elsewhere, exactly the step's one filled primary (Add an app none), (viii), every note in sight L1 with ink-2 words and a muted glyph (two on Your apps, one beside a failed copy), (v), every fold's chevron at rest and focused | all hold | 34 passed (`AIJ_PW_PORT=4487`). A mutation run (the note's words back to the warning tone; the sign-in mark hidden) failed Your apps on "amber/red words … for 0 needs" and Sign in on the L2 count (0, expected 3); the code was restored and rebuilt | PASS | 5436e62fa | 2026-11-30 | Claude Opus (self) |
+| R4 contrast and axe, both themes | the same tests' axe on each scene's area (the wizard, the Welcome, Add an app, the found and fresh steps; WCAG 2.0–2.2 A/AA), at 1280 and at 1024 for the five a newcomer meets first; no new token pairs (ink-2 words and a muted glyph on surface and surface-2, the success ✓ on surface, the L2 mark (a 6 px mark, not text), the danger ✕ on surface: all gated by `contrast.spec.ts`) | 0 critical or serious | 0 on every scene, both themes | PASS | 5436e62fa | 2026-11-30 | Claude Opus (self) |
+| R5 a Sonnet persona glance (5 s and 10 s) and walk by hand (a newcomer with 1 App, one with 3), verified by Opus | `docs/qa/0.5-walks/calm-glance.md` on first run: "Set up AI Juggler; is anything waiting on you?" | scores recorded | not run | PENDING: the release walk batch takes every screen pass's walk in one round (D-137) | — | 2026-11-30 | — |
+| R6 the design-quality critique (≥ 4 on every line) | below, "Design critique (R6)", VALIDATION §5's 19 lines | ≥ 4 on every line | lowest 4 | PASS | (this commit) | 2026-11-30 | Claude Opus (self) |
+| R7 before and after captures, each with what changed | `captures/first-run-*-{before,after}.jpg`, gallery fixture only, both themes, 1280 (and 1024 for five), the whole page; each opened by eye | a note per capture pair | 17 scenes × 2 themes: 15 changed (30 after captures), Keep running and the tour byte-identical after (their after not kept), each described | PASS | (this commit) | 2026-11-30 | Claude Opus (self) |
+
+**Performance** (no regression on the first-run journey): the pass
+changes classes, adds one small note component and one state helper,
+swaps a glyph for the app's chevron and a spinner for a still dot; it
+adds no read and no render. Not timed.
 
 ## How D-117 and D-126 meet on first run (read 2026-11-30)
 
@@ -116,3 +133,96 @@ Bot's Turn on with Next as the filled secondary; Keep running's Next;
 the tour's Take the tour; Add a fresh app's Create and sign in; the
 outcome's Continue with N apps), and Add an app none (each tool its
 secondary).
+
+## Design critique (R6)
+
+VALIDATION §5's lines, on the built steps (the after captures, the
+budget's 34 runs, the code). First run is a rich surface, so line 19 is
+scored.
+
+| # | Line | Score | Why |
+|---|---|---|---|
+| 1 | Job | 4 | Find what's here, bring it in, sign in, allow what helps, meet Bot, keep it running: every step still does its job end to end; nothing was removed or moved (D-118), only re-toned. |
+| 2 | Prominence and prime space | 4 | Each step's title and its list lead; the facts that were amber boxes (a tool not installed, a place partly checked) now sit as quiet lines above or inside the list; the one thing waiting (a sign-in) is the one amber mark on its step. |
+| 3 | Default and folding | 4 | The rare stays folded (Installed, not set up yet; More options; Where we looked; each row's Details; Providers' terms; How it works); every fold kept, Details gained the app's chevron. |
+| 4 | Mode | 5 | Rich, as §2.3 registers every wizard and Add an app: the steps column in the accent, logos on the groups and now on Add an app's tools, the chosen card's ring, the clips; status colour at the calm setting both modes share (MD-2). |
+| 5 | Matches the mock-up | 4 | The d126 kit's add-app and wizard captures (`addapp-*.png`, `start-*.png`): logo-led rows on their tone, a quiet note, the step's one primary last in the foot. Deviation, kept: Add an app's tool rows keep their quiet choice edge (AJ-E3614's reading of a choice card). |
+| 6 | Areas and spacing | 4 | No box in a box and no row rules left on the steps seen: the found list, the sign-in list and the outcome sit on their tone, rows apart by their padding, groups by their head's band. |
+| 7 | Colour | 5 | No amber or red at rest on any step (budget-held), only the sign-in's amber marks and a failed copy's one ✕; green only as a ✓ mark; teal only as a still dot; the accent for progress, the one primary, the chosen card and links. |
+| 8 | Type and hierarchy | 4 | Title, lead, group head, row title, muted status line, notes in ink-2; unchanged by this pass. |
+| 9 | Actions | 4 | One filled primary per step (Get started, Bring in N, Sign in to all N, Next, Turn on, Take the tour, Create and sign in, Continue with N); the rest filled secondaries or links; Allow stays the accent tint. |
+| 10 | Serious and destructive choices | 4 | Make separate copies keeps its words and its card; a copy that fails says so once with Try again and Use it where it is instead; nothing destructive on these steps. |
+| 11 | Doors and in-place | 4 | Install how, Choose its folder…, Use it where it is instead, Look again, Add from another folder… unchanged; each answer is where its fact is. |
+| 12 | Words | 4 | Unchanged words; the notes keep theirs ("Codex itself isn't installed yet. You can bring these in now…"). |
+| 13 | States and speed | 4 | Scanning, nothing found, a scan that failed, a copy that failed, a sign-in under way and done, a permission asked and allowed: each said once; the checks show a still dot, never a spinner. |
+| 14 | Consistency | 5 | One note (`SetupNote`) for every L1 fact in first run, the look AJ-E3612 and AJ-E3614 gave theirs; the app's chevron, the still working dot and the ✓-beside-ink look the other passes use. |
+| 15 | Accessibility by hand | 4 | axe clean on every scene both themes; every fold reached and focused by the budget with its chevron shown; a note is not a live region (a resting fact), a failure's outcome still is (`role="alert"`). |
+| 16 | Hand walk | 4 | Driven at 1280 and 1024 in both themes on the new-install fixture, every step reached from the Welcome as a newcomer would, every capture described; the persona walk by hand is R5's. |
+| 17 | System prompts | 4 | Mac access shows each dialog macOS will show and what to click before Allow; Turn on says "macOS may ask once"; Keep running names the login item's notice (PAT-OSP); unchanged. |
+| 18 | Usability reasoning | 4 | The six answers hold on the built steps: (2)'s notes, still dot, ✓ Allowed, the sign-in marks and the failed copy's ✕ are what the captures show; (6)'s watch-fors are each visible. |
+| 19 | Rich-mode colour | 4 | Logos on every group and on Add an app's tools, the accent's steps, the chosen card's ring, icon tiles on Mac access and Meet Bot (rich-mode lint OK); the pass took status hue off plain facts and left the rich accent whole, so first run is neither a Christmas tree nor monochrome. |
+
+**Critique notes.** First run was mostly rich and calm after AJ-E1545
+and its 0.5.1 critique; the noise left was status colour on facts (the
+not-installed box, the partly-checked words, teal "in use" words, green
+done words), a failure said twice, the one real need (a sign-in) said in
+grey, and outlines round lists and cards. Left, with reasons: the first
+check's card keeps its raised shadow on Meet Bot (it is also Home's
+one-time card, and the one offer on its step, as AJ-E3612 left Agent
+access's offer card); a sign-in row's ⋯ toggles its ways in place
+without a chevron (it reads as a "more" control beside Sign in, not a
+fold; the budget names it apart): both noted for the closing pass
+(AJ-E3617). Add an app's provider rows keep their quiet edge (choice
+cards, AJ-E3614's reading).
+
+## Captures (R7): what changed in each
+
+Gallery fixture only (the new install); `*-before.jpg` at 8fe5068c9's
+tree, `*-after.jpg` after 2c6f60fe1. A scene whose after render showed
+no change keeps its before only.
+
+- **first-run-welcome-{1280,1024}-{dark,light}**: the found line ("We
+  found Claude Code and OpenCode on this computer.") is a pill on its
+  surface tone with no outline; the rest of the Welcome is unchanged.
+- **first-run-wizard-apps-{1280,1024}-{dark,light}**: "Codex itself
+  isn't installed yet…" is a note (a small muted ⓘ, ink-2 words, the
+  inset tone), where it was an amber-filled box with an amber outline;
+  the list has no outline and no rules between rows or groups; Default's
+  "Running in a terminal" and the design profile's "Open now" are muted
+  words after a small still teal dot, where they were teal words; each
+  Details ends in the app's chevron, where it was a small "▸"; Where we
+  looked's "Partly checked: one folder couldn't be read" is a note,
+  where it was amber words.
+- **first-run-wizard-apps-copies-failed-1280-{dark,light}**: work's row
+  says "Couldn't bring in" in ink-2, where it was red; the outcome under
+  the list (no outline now) names work after a red ✕ with "Disk full —
+  this one couldn't be copied." in ink-2 under it, where the reason was
+  red words; "Brought in" is ink words after a green ✓, where the words
+  were green.
+- **first-run-wizard-signin-1280-{dark,light}**: each of the three rows
+  says "Not signed in yet" in ink after a small amber dot, where it was
+  muted grey words; the list has no outline and no rules.
+- **first-run-wizard-access-{1280,1024}-{dark,light}**: each permission's
+  card sits on its tone with no hairline ring.
+- **first-run-wizard-access-allowed-1280-{dark,light}**: as above, and
+  "Allowed" is ink words after a green ✓, where the words were green.
+- **first-run-add-an-app-1280-{dark,light}**: Claude Code and Codex lead
+  with their own logos in full colour (OpenCode's letter tile where its
+  icon isn't read), where each had a muted monochrome letter mark.
+- **first-run-add-found-{1280,1024}-{dark,light}**: the list has no
+  outline and no rules; Default's "Running in a terminal" after a still
+  teal dot; each Details with the app's chevron.
+- **No visible change** (before only): Meet Bot (the first check's
+  spinner, now a still dot, shows only while it checks: vitest holds
+  it), Keep running and the tour (byte-identical), Add a fresh app (its
+  field's caret alone differed).
+- **Not in a capture, held by vitest or the code instead:** a done
+  step's mark on Add apps' step marks (the neutral tile), Open now, not
+  added yet's list, a picked folder's notes and its tint without an
+  edge, the engine setup's still dot.
+
+## Redaction checklist (tick before commit)
+
+- [x] No credentials, tokens, or keys in any file here
+- [x] Fixture names only (generic Apps and paths under /Users/you), no home paths
+- [x] No transcript content
