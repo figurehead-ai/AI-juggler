@@ -72,15 +72,17 @@ export function KitSheet(): JSX.Element {
               <Button variant="secondary">Add, sign in later</Button>
               <Button variant="ghost">Cancel</Button>
             </div>
-            <Segmented
-              label="View"
-              value={view}
-              onChange={setView}
-              segments={[
-                { value: "diagram", label: "Diagram" },
-                { value: "list", label: "List" },
-              ]}
-            />
+            <div className="flex">
+              <Segmented
+                label="View"
+                value={view}
+                onChange={setView}
+                segments={[
+                  { value: "diagram", label: "Diagram" },
+                  { value: "list", label: "List" },
+                ]}
+              />
+            </div>
             <div className="flex flex-wrap items-center gap-2">
               <Pill tone="neutral">web</Pill>
               <StatePill variant="progress">Setting up · 5 of 6</StatePill>
@@ -135,7 +137,7 @@ export function KitSheet(): JSX.Element {
               <span className="text-body font-medium text-ink" id="kit-renews">
                 Renews on
               </span>
-              <DateField value={renews} onCommit={setRenews} labelledBy="kit-renews" />
+              <DateField value={renews} onCommit={setRenews} labelledBy="kit-renews" className="max-w-[280px]" />
             </div>
             <div className="flex flex-col gap-1.5">
               <span className="text-body font-medium text-ink" id="kit-quiet">
@@ -190,7 +192,7 @@ export function KitSheet(): JSX.Element {
                 Shows in the rail and Accounts once made
               </PreviewLine>
             </FlowPreview>
-            <FlowPreviewStrip hero={{ logo: <ToolLogo tool="claude-code" kind="cli" size={24} />, title: "Side projects" }} summary="its own folder · settings from work" />
+            <FlowPreviewStrip hero={{ logo: <ToolLogo tool="claude-code" size={24} />, title: "Side projects" }} summary="its own folder · settings from work" />
           </Piece>
         </div>
       </div>
