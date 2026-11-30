@@ -72,8 +72,9 @@ describe("AJ-E1002 worktree offer", () => {
       launched = launchSession("p-2", "/Users/dev/storefront").catch(() => undefined);
     });
     await waitFor(() => expect(document.body.querySelector("#isolation-title")).not.toBeNull());
-    const title = document.body.querySelector("#isolation-title")?.textContent ?? "";
-    expect(title).toBe(`${words} are already working in storefront`);
+    // AJ-E3619 rank 11: the title names the project, the line who's there.
+    expect(document.body.querySelector("#isolation-title")?.textContent).toBe("storefront is busy");
+    expect(document.body.querySelector("[data-testid='isolation-offer']")?.textContent).toContain(`${words} are already working in it.`);
     await act(async () => {
       fireEvent.keyDown(window, { key: "Escape" });
       await launched;
@@ -90,10 +91,14 @@ describe("AJ-E1002 worktree offer", () => {
       launched = launchSession("p-2", "/Users/dev/storefront");
     });
     await waitFor(() => expect(q("isolation-offer")).not.toBeNull());
-    expect(document.body.textContent).toContain("Work Max is already working in storefront");
-    expect((q("isolation-worktree") as HTMLInputElement).checked).toBe(true);
+    expect(document.body.textContent).toContain("Work Max is already working in it.");
+    expect(q("isolation-worktree")!.querySelector("input")!.checked).toBe(true);
     expect((q("isolation-path") as HTMLInputElement).value).toBe("/Users/dev/storefront.juggler/a1b2c3");
-    expect(document.body.textContent).toContain("one can silently overwrite the other's work");
+    // The risk is said once sharing is chosen, as a needs-you Alert.
+    expect(q("isolation-risk")).toBeNull();
+    fireEvent.click(q("isolation-shared")!.querySelector("input")!);
+    expect(q("isolation-risk")!.textContent).toContain("Either session can overwrite the other's work.");
+    fireEvent.click(q("isolation-worktree")!.querySelector("input")!);
     expect(calls()).toEqual([]);
     fireEvent.change(q("isolation-path")!, { target: { value: "/Users/dev/wt/b" } });
     await act(async () => {
@@ -138,9 +143,10 @@ describe("AJ-E1002 worktree offer", () => {
     });
     await waitFor(() => expect(q("isolation-unavailable")).not.toBeNull());
     expect(q("isolation-unavailable")!.textContent).toContain("Unavailable — not a git project");
-    expect((q("isolation-worktree") as HTMLInputElement).disabled).toBe(true);
+    // D-127: no worktree card where it can't be made.
+    expect(q("isolation-worktree")).toBeNull();
     expect(q("isolation-path")).toBeNull();
-    expect(q("isolation-go")!.textContent).toBe("Launch in the shared checkout");
+    expect(q("isolation-go")!.textContent).toBe("Start in the shared checkout");
     await act(async () => {
       fireEvent.click(q("isolation-go")!);
       await launched;
