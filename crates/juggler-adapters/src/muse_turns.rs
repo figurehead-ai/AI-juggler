@@ -145,8 +145,7 @@ fn stamp_of(meta: &std::fs::Metadata) -> StoreStamp {
     let changed_ms = meta
         .modified()
         .ok()
-        .and_then(|at| at.duration_since(std::time::UNIX_EPOCH).ok())
-        .and_then(|at| i64::try_from(at.as_millis()).ok())
+        .and_then(crate::common::file_time::epoch_ms)
         .unwrap_or_default();
     StoreStamp {
         messages: meta.len(),
@@ -285,6 +284,9 @@ enum Fact {
     Change(Change),
     /// The turn ended.
     End,
+    /// A record read that tells the turns nothing (another surface's
+    /// request, empty words, output kept aside).
+    Nothing,
 }
 
 #[derive(Debug)]
@@ -360,9 +362,9 @@ fn record(value: &Value, at: u64, facts: &mut Vec<Placed>) -> Option<()> {
             }
             session_event(kind, event)?
         }
-        _ => None,
+        _ => Fact::Nothing,
     };
-    if let Some(fact) = fact {
+    if !matches!(fact, Fact::Nothing) {
         facts.push((at, at_ms, fact));
     }
     Some(())
@@ -370,12 +372,12 @@ fn record(value: &Value, at: u64, facts: &mut Vec<Placed>) -> Option<()> {
 
 /// A request's fact: the user's words, or none for one that isn't the
 /// user's (another surface or kind: a reminder, a sub-agent's input).
-fn request(payload: &Value) -> Option<Option<Fact>> {
+fn request(payload: &Value) -> Option<Fact> {
     let surface = payload.get("surface")?.as_str()?;
     let kind = payload.get("semantic_kind")?.get("kind")?.as_str()?;
     let messages = payload.get("model_messages")?.as_array()?;
     if surface != "main" || kind != "chat" {
-        return Some(None);
+        return Some(Fact::Nothing);
     }
     let words: Vec<&str> = messages
         .iter()
@@ -386,14 +388,22 @@ fn request(payload: &Value) -> Option<Option<Fact>> {
         .map(str::trim)
         .filter(|words| !words.is_empty())
         .collect();
-    Some((!words.is_empty()).then(|| Fact::Request(words.join("\n\n"))))
+    Some(if words.is_empty() {
+        Fact::Nothing
+    } else {
+        Fact::Request(words.join("\n\n"))
+    })
 }
 
-fn session_event(kind: &str, event: &Value) -> Option<Option<Fact>> {
+fn session_event(kind: &str, event: &Value) -> Option<Fact> {
     Some(match kind {
         "assistant_message_committed" => {
             let words = event.get("text")?.as_str()?.trim();
-            (!words.is_empty()).then(|| Fact::Reply(words.to_owned()))
+            if words.is_empty() {
+                Fact::Nothing
+            } else {
+                Fact::Reply(words.to_owned())
+            }
         }
         "assistant_tool_calls_committed" => {
             let mut calls = Vec::new();
@@ -420,20 +430,20 @@ fn session_event(kind: &str, event: &Value) -> Option<Option<Fact>> {
                     args,
                 });
             }
-            Some(Fact::Calls(calls))
+            Fact::Calls(calls)
         }
         "tool_result_batch_committed" => {
             let mut ids = Vec::new();
             for result in event.get("results")?.as_array()? {
                 ids.push(result.get("tool_call_id")?.as_str()?.to_owned());
             }
-            Some(Fact::Results(ids))
+            Fact::Results(ids)
         }
         "tool_output_ref" => {
             let output = event.get("output_ref")?;
             let Some(summary) = output.get("patch_summary").filter(|s| !s.is_null()) else {
                 // Output kept aside (a command's), no change.
-                return Some(None);
+                return Some(Fact::Nothing);
             };
             let count = |key: &str| summary.get(key).and_then(Value::as_u64).unwrap_or(0);
             let files = summary
@@ -453,19 +463,19 @@ fn session_event(kind: &str, event: &Value) -> Option<Option<Fact>> {
                 .and_then(|path| Path::new(path).file_name()?.to_str())
                 .and_then(|name| name.strip_suffix("-tool_patch.json"))
                 .map(str::to_owned);
-            Some(Fact::Change(Change {
+            Fact::Change(Change {
                 call: text(event, "tool_call_id").or_else(|| text(event, "call_id")),
                 file_call,
                 files,
                 added: count("added"),
                 removed: count("removed"),
-            }))
+            })
         }
         "terminal" => {
             event.get("terminal")?.as_str()?;
-            Some(Fact::End)
+            Fact::End
         }
-        _ => None,
+        _ => Fact::Nothing,
     })
 }
 

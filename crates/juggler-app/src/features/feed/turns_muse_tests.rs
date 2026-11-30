@@ -17,9 +17,7 @@ use std::sync::Arc;
 
 use serde_json::{Value, json};
 
-use crate::features::feed::dto::{FeedFiltersInfo, FeedItemInfo};
-use crate::paging::PageRequest;
-use crate::state::AppState;
+use super::stored_tests::{Lab, lab_of, review_and_summary, two_posts, two_turns};
 
 const SID: &str = "01a2f000-0000-7000-8000-00000000lab1";
 /// Epoch µs, as Muse records.
@@ -144,117 +142,30 @@ fn log(state_dir: &Path, cwd: &Path) -> PathBuf {
     index
 }
 
-struct Lab {
-    _dir: tempfile::TempDir,
-    state: Arc<AppState>,
-    reference: PathBuf,
-}
-
 fn lab() -> Lab {
-    let (dir, root, cwd) = crate::test_support::lab_folder();
-    let folder = root.join("muse-lab");
-    let index = log(&folder, &cwd);
-    let state = crate::test_support::state_with(
-        root.join("data"),
-        vec![Arc::new(juggler_adapters::MuseAdapter::new())],
-    );
-    state
-        .storage
-        .lock()
-        .unwrap()
-        .accounts()
-        .insert(&crate::test_support::account(
-            "acc-m",
-            juggler_adapters::MUSE_ID,
-            "Muse lab",
-            folder,
-        ))
-        .unwrap();
-    crate::features::conversations::refresh_impl(&state).unwrap();
-    Lab {
-        _dir: dir,
-        state,
-        reference: juggler_adapters::muse_sessions::session_ref(&index, SID),
-    }
-}
-
-fn posts(state: &Arc<AppState>) -> Vec<FeedItemInfo> {
-    let request = PageRequest {
-        cursor: None,
-        limit: Some(30),
-    };
-    super::super::commands::feed_page_impl(state, &request, &FeedFiltersInfo::default())
-        .unwrap()
-        .items
-        .into_iter()
-        .filter(|item| item.target.conversation_id.as_deref() == Some(SID))
-        .collect()
+    lab_of(
+        Arc::new(juggler_adapters::MuseAdapter::new()),
+        juggler_adapters::MUSE_ID,
+        "acc-m",
+        |folder, cwd| juggler_adapters::muse_sessions::session_ref(&log(folder, cwd), SID),
+    )
 }
 
 const DONE_MS: i64 = (T0 + 11 * S) / 1_000;
 
 #[test]
 fn a_muse_sessions_turns_have_their_facts_as_a_transcripts_do() {
-    let lab = lab();
-    let ends = super::whole(&lab.reference).expect("the log's link reads as a transcript");
-    assert_eq!(ends.len(), 2);
-    let fix = &ends[0].facts;
-    assert_eq!(fix.request.as_deref(), Some("Fix the cart total"));
-    assert_eq!(fix.said.as_deref(), Some("Fixed the cart total."));
-    assert_eq!(
-        (fix.commands, fix.commands_failed, fix.test_runs),
-        (1, 0, 1),
-        "the run counted, no command called failed (R2)"
-    );
-    assert_eq!(
-        fix.tests, None,
-        "the exit isn't read and the words don't say: never 'passed'"
-    );
-    let tools: Vec<(&str, u32)> = fix
-        .tools
-        .iter()
-        .map(|t| (t.tool.as_str(), t.calls))
-        .collect();
-    assert_eq!(tools, [("edit_file", 1), ("bash", 1)]);
-    assert_eq!(ends[0].at_ms, DONE_MS, "its terminal");
-    assert_eq!(
-        ends[1].facts.question.as_deref(),
-        Some("Should tax round per line or on the total?")
-    );
-    assert!(ends[1].last && ends[1].on_words);
+    // R2: the run counted, no command called failed, and with its exit
+    // not read and the words not saying, never "passed".
+    two_turns(&lab(), None, &[("edit_file", 1), ("bash", 1)], DONE_MS);
 }
 
 #[test]
 fn a_muse_session_is_turn_posts_with_their_facts_and_diff_stat() {
-    let lab = lab();
-    let posts = posts(&lab.state);
-    assert_eq!(posts.len(), 2, "one post per turn that ended: {posts:#?}");
-    let (ask, fix) = (&posts[0], &posts[1]);
-    for post in [ask, fix] {
-        assert_eq!(post.kind, "finished");
-        assert!(post.author.turn_ends, "its adapter declares them");
-        assert_eq!(post.author.provider.as_deref(), Some("muse-code"));
-    }
-    assert_eq!(fix.at_ms, DONE_MS);
-    let changes = fix.facts.changes.as_ref().expect("the diff stat");
-    assert_eq!(changes.names, ["src/cart.rs"]);
-    assert_eq!((changes.added, changes.removed), (Some(4), Some(1)));
-    assert!(ask.facts.turn.as_ref().unwrap().question.is_some());
+    two_posts(&lab(), SID, "muse-code", DONE_MS);
 }
 
 #[test]
 fn the_review_and_the_summary_read_a_muse_turn_too() {
-    let lab = lab();
-    let ask = crate::features::review::dto::ReviewAsk {
-        account_id: Some("acc-m".into()),
-        conversation_id: Some(SID.into()),
-        until_ms: Some(DONE_MS),
-        ..crate::features::review::dto::ReviewAsk::default()
-    };
-    let read = crate::features::review::read::read(&lab.state, &ask);
-    assert_eq!(read.review.state, "shown", "{:?}", read.review);
-    assert!(read.reply.starts_with("Fixed the cart total"));
-    let view = crate::features::feed::line::read_at(&lab.reference, Some(DONE_MS), None, None)
-        .expect("the summary's reading of it");
-    assert_eq!(view.request, "Fix the cart total");
+    review_and_summary(&lab(), "acc-m", SID, DONE_MS);
 }

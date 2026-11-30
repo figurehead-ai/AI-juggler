@@ -10,7 +10,8 @@
     clippy::expect_used,
     clippy::panic,
     clippy::pedantic,
-    reason = "test crates are pragmatic by policy (QUALITY.md §2)"
+    clippy::disallowed_methods,
+    reason = "test crates are pragmatic by policy (QUALITY.md §2); it writes Muse's index as Muse does"
 )]
 
 mod muse_fixture;
