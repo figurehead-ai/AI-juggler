@@ -62,7 +62,7 @@ export function MachinePicker({ where }: { where: Where }): JSX.Element | null {
 /** A launch setting's tool id: the one the other Mac sends; from an
  * older peer that sends only the tool's name ("Claude Code"), the
  * catalog's id for that name (the logo's fallback). */
-export function toolIdOf(recipe: RemoteRecipeOption & { tool_id?: string | null }): string {
+export function toolIdOf(recipe: RemoteRecipeOption): string {
   return recipe.tool_id ?? toolIdByName(recipe.tool);
 }
 

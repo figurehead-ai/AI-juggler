@@ -17,6 +17,11 @@ name: string,
  */
 tool: string, 
 /**
+ * The tool's id (`claude-code`), for its logo; `None` only when the
+ * peer sent a name no tool here has (the window then maps the name).
+ */
+tool_id: string | null, 
+/**
  * The account's name there.
  */
 account: string, };

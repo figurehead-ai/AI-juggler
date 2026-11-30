@@ -21,7 +21,7 @@ const STUDIO: LaunchMachineInfo = {
   machine_id: "m-studio",
   label: "Studio Mac",
   why_not: null,
-  recipes: [{ id: "r-1", name: "Main", tool: "Claude Code", account: "Desktop Max" }],
+  recipes: [{ id: "r-1", name: "Main", tool: "Claude Code", tool_id: "claude-code", account: "Desktop Max" }],
   projects: [{ id: "p-1", name: "storefront" }],
 };
 const AIR: LaunchMachineInfo = { machine_id: "m-air", label: "MacBook Air", why_not: "MacBook Air isn't connected right now", recipes: [], projects: [] };
@@ -73,7 +73,8 @@ describe("AJ-E1515 — New session on a paired Mac", () => {
 
   it("the logo's tool: the id the other Mac sends, else the catalog's id for its name", () => {
     expect(toolIdOf({ id: "r", name: "Main", tool: "Claude Code", account: "A", tool_id: "codex" })).toBe("codex");
-    expect(toolIdOf({ id: "r", name: "Main", tool: "Some Tool", account: "A" })).toBe("some-tool");
+    // An older peer's name with no id here: mapped by the name.
+    expect(toolIdOf({ id: "r", name: "Main", tool: "Some Tool", account: "A", tool_id: null })).toBe("some-tool");
   });
 
   it("says why a Mac can't start one, with Start off", async () => {
