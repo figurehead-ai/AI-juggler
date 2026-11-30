@@ -32,7 +32,7 @@ use crate::features::ai::service::Service;
 use crate::features::bot::dto::BotOutcome;
 use crate::features::bot::model::ask_for_check;
 
-fn words_of(turn: &crate::features::bot::dto::BotTurnInfo) -> String {
+pub(super) fn words_of(turn: &crate::features::bot::dto::BotTurnInfo) -> String {
     turn.written
         .as_ref()
         .map(|w| {
@@ -47,7 +47,7 @@ fn words_of(turn: &crate::features::bot::dto::BotTurnInfo) -> String {
 }
 
 /// A service on the built helper (`AIJ_APPLE_AI_HELPER`).
-fn service() -> Service {
+pub(super) fn service() -> Service {
     let helper = std::env::var_os("AIJ_APPLE_AI_HELPER")
         .map(std::path::PathBuf::from)
         .expect("AIJ_APPLE_AI_HELPER names the built helper");
@@ -58,7 +58,7 @@ fn service() -> Service {
 }
 
 /// Bot's Beta on.
-fn beta_on(storage: &juggler_core::storage::Storage) {
+pub(super) fn beta_on(storage: &juggler_core::storage::Storage) {
     storage
         .app_settings()
         .set(
@@ -131,7 +131,7 @@ fn repo(root: &std::path::Path, name: &str) -> std::path::PathBuf {
 }
 
 /// The chip on session `id` named `name`.
-fn session_scope(id: &str, name: &str) -> crate::features::bot::dto::BotScope {
+pub(super) fn session_scope(id: &str, name: &str) -> crate::features::bot::dto::BotScope {
     crate::features::bot::dto::BotScope {
         kind: crate::features::bot::dto::BotScopeKind::Session,
         id: id.into(),
@@ -420,7 +420,7 @@ fn verdicts(
 
 /// One question through Bot's real routing with `scope`, each generation
 /// kept with the verdict code gives it.
-fn recorded(
+pub(super) fn recorded(
     state: &Arc<crate::state::AppState>,
     service: &Service,
     question: &str,
