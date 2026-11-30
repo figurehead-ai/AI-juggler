@@ -812,23 +812,12 @@ impl ToolInventory for CodexAdapter {
 }
 
 impl ToolTranscripts for CodexAdapter {
-    /// AJ-E3708: each turn's words and calls from the rollout (the agent
-    /// messages, its commands and file changes) and its plan
-    /// (`update_plan`).
-    fn excerpt_sources(&self) -> juggler_adapter::excerpts::ExcerptSources {
+    // AJ-E3708: the rollout's turns and `update_plan`'s plan.
+    crate::task_lists::declare_excerpts!(
         juggler_adapter::excerpts::ExcerptSources::HISTORY
-            | juggler_adapter::excerpts::ExcerptSources::TASK_LIST
-    }
-    fn task_tally(
-        &self,
-        tool: &str,
-        input: &serde_json::Value,
-    ) -> Option<juggler_adapter::excerpts::TaskTally> {
-        if !matches!(tool, "update_plan") {
-            return None;
-        }
-        crate::task_lists::tally(tool, input)
-    }
+            .union(juggler_adapter::excerpts::ExcerptSources::TASK_LIST),
+        ["update_plan"]
+    );
     fn reports_activity(&self) -> bool {
         true
     }

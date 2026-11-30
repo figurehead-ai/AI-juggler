@@ -616,25 +616,14 @@ impl ToolInventory for ClaudeCodeAdapter {
 }
 
 impl ToolTranscripts for ClaudeCodeAdapter {
-    /// AJ-E3708: the `Stop` hook's closing words (in the sessions AI
-    /// Juggler starts with its state reports), each turn's words from the
-    /// transcript, and the task list (`TodoWrite`'s, or the task tools'
-    /// files beside the session).
-    fn excerpt_sources(&self) -> juggler_adapter::excerpts::ExcerptSources {
+    // AJ-E3708: the `Stop` hook's closing words, the transcript, and the
+    // task list (`TodoWrite`'s, or the task tools' files beside it).
+    crate::task_lists::declare_excerpts!(
         juggler_adapter::excerpts::ExcerptSources::TURN_END_HOOK
-            | juggler_adapter::excerpts::ExcerptSources::HISTORY
-            | juggler_adapter::excerpts::ExcerptSources::TASK_LIST
-    }
-    fn task_tally(
-        &self,
-        tool: &str,
-        input: &serde_json::Value,
-    ) -> Option<juggler_adapter::excerpts::TaskTally> {
-        if !matches!(tool, "TodoWrite") {
-            return None;
-        }
-        crate::task_lists::tally(tool, input)
-    }
+            .union(juggler_adapter::excerpts::ExcerptSources::HISTORY)
+            .union(juggler_adapter::excerpts::ExcerptSources::TASK_LIST),
+        ["TodoWrite"]
+    );
     fn task_list(&self, transcript: &Path) -> Option<juggler_adapter::excerpts::TaskTally> {
         crate::claude_tasks::list_of(transcript)
     }

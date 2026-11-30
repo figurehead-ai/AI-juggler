@@ -71,18 +71,30 @@ fn at(text: &str) -> i64 {
     juggler_core::time::timestamp_ms(text).unwrap()
 }
 
+/// The lab transcript, read once, holding the reads' side of the feed's
+/// memory lock (a test that clears it holds the other).
+fn lab() -> (
+    std::sync::RwLockReadGuard<'static, ()>,
+    tempfile::TempDir,
+    PathBuf,
+    std::sync::Arc<Vec<super::super::turns::TurnEnd>>,
+) {
+    let kept = super::super::turns::FORGETTING
+        .read()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let dir = tempfile::tempdir().unwrap();
+    let path = transcript(dir.path());
+    let ends = ends_of(&path, &Budget::page()).unwrap();
+    (kept, dir, path, ends)
+}
+
 /// R1, R2: the hook's closing words are quoted for the turn they came
 /// for, in place of the transcript's (the documented route first), and
 /// for no other turn: not one that ended before them by more than the
 /// clock's slack, nor one that started after them.
 #[test]
 fn the_hooks_words_quote_the_turn_they_came_for_and_no_other() {
-    let _kept = super::super::turns::FORGETTING
-        .read()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let dir = tempfile::tempdir().unwrap();
-    let path = transcript(dir.path());
-    let ends = ends_of(&path, &Budget::page()).unwrap();
+    let (_kept, dir, path, ends) = lab();
     assert_eq!(ends.len(), 2);
     assert_eq!(ends[0].facts.excerpt.as_deref(), Some("Added mul."));
     // The hook's words for the first turn, two seconds after its last
@@ -136,12 +148,7 @@ fn the_hooks_words_quote_the_turn_they_came_for_and_no_other() {
 /// tool keeps beside the session; with neither, none (never guessed).
 #[test]
 fn a_turns_task_list_comes_from_its_call_else_from_beside_the_session() {
-    let _kept = super::super::turns::FORGETTING
-        .read()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let dir = tempfile::tempdir().unwrap();
-    let path = transcript(dir.path());
-    let ends = ends_of(&path, &Budget::page()).unwrap();
+    let (_kept, dir, path, ends) = lab();
     assert_eq!(
         ends[0].facts.tasks,
         Some(FeedTasksInfo { done: 2, total: 3 })

@@ -24,11 +24,13 @@
 
 use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, LazyLock, Mutex, Weak};
+use std::sync::{Arc, LazyLock, Mutex};
+use std::time::SystemTime;
 
 use juggler_adapters::turn_changes::SLACK_MS;
 
-use crate::features::cache::{About, Item, LocalCache, Trim};
+use crate::features::cache::memory::InMemory;
+use crate::features::cache::{About, LocalCache, Trim};
 use crate::state::AppState;
 
 /// The cache's key.
@@ -135,10 +137,8 @@ pub fn forget() {
 /// The cache to register.
 #[must_use]
 pub fn local_cache(state: &Arc<AppState>) -> Arc<dyn LocalCache> {
-    Arc::new(ExcerptCache {
-        state: Arc::downgrade(state),
-        location: state.data_dir.clone(),
-        about: About {
+    Arc::new(InMemory::new(
+        About {
             id: ID,
             name: "Feed excerpts",
             speeds_up: "Home's feed quotes what each agent said at the end of its turn at once, without reading its conversation again.",
@@ -148,46 +148,18 @@ pub fn local_cache(state: &Arc<AppState>) -> Arc<dyn LocalCache> {
             max_entries: None,
             shaped_by: &[],
         },
-    })
-}
-
-struct ExcerptCache {
-    state: Weak<AppState>,
-    location: PathBuf,
-    about: About,
-}
-
-impl LocalCache for ExcerptCache {
-    fn about(&self) -> &About {
-        &self.about
-    }
-
-    fn location(&self) -> PathBuf {
-        self.location.clone()
-    }
-
-    fn items(&self, _limit: usize) -> Vec<Item> {
-        // One entry, in memory: the bytes of words it holds.
-        let held = held();
-        let kept = self.state.upgrade().filter(|_| held > 0).map(|_| {
-            (
-                u64::try_from(held).unwrap_or(u64::MAX),
-                std::time::SystemTime::now(),
-            )
-        });
-        Item::whole(self.location.join(ID), kept)
-    }
-
-    fn remove(&self, _item: &Item) -> u64 {
-        let held = held();
-        forget();
-        u64::try_from(held).unwrap_or(u64::MAX)
-    }
-
-    fn clear(&self) -> std::io::Result<()> {
-        forget();
-        Ok(())
-    }
+        state.data_dir.clone(),
+        // The bytes of words it holds, in memory.
+        Box::new(|| {
+            let held = held();
+            (held > 0).then(|| (u64::try_from(held).unwrap_or(u64::MAX), SystemTime::now()))
+        }),
+        Box::new(|| {
+            let held = held();
+            forget();
+            u64::try_from(held).unwrap_or(u64::MAX)
+        }),
+    ))
 }
 
 #[cfg(test)]

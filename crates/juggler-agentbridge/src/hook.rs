@@ -286,26 +286,16 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn the_connector_hook_sends_no_key_and_no_words_and_prints_the_note() {
-        use std::io::{BufRead, Write};
         let root = tempfile::tempdir().unwrap();
         let (socket, listener) = crate::test_support::agent_socket(root.path());
-        let app = std::thread::spawn(move || {
-            let (stream, _) = listener.accept().unwrap();
-            let mut line = String::new();
-            std::io::BufReader::new(&stream)
-                .read_line(&mut line)
-                .unwrap();
-            let mut stream = stream;
-            stream
-                .write_all(
-                    b"{\"result\":{\"note\":\"AI Juggler: 1 unread message from Planner.\"}}\n",
-                )
-                .unwrap();
-            line
-        });
+        let app = app_answering(
+            listener,
+            r#"{"result":{"note":"AI Juggler: 1 unread message from Planner."}}"#,
+            1,
+        );
         let input = r#"{"session_id":"s","hook_event_name":"UserPromptSubmit","prompt":"secret plan","tool_input":{"command":"rm -rf x"}}"#;
         let printed = super::connector_note("UserPromptSubmit", input.as_bytes(), &socket).unwrap();
-        let sent: crate::wire::Report = serde_json::from_str(app.join().unwrap().trim()).unwrap();
+        let sent = app.join().unwrap().remove(0);
         assert_eq!(sent.token, "", "the connector carries no key");
         assert_eq!(sent.hook.tool_session.as_deref(), Some("s"));
         assert_eq!((sent.hook.summary, sent.hook.tool), (None, None));
@@ -345,26 +335,32 @@ mod tests {
     const STOP: &str = r#"{"session_id":"s","transcript_path":"/h/p/s.jsonl","hook_event_name":"Stop",
         "stop_hook_active":false,"last_assistant_message":"Fixed the login race.\nAll 212 tests pass.\u0007"}"#;
 
-    /// AJ-E3708: the closing words go only when the app asks for them, in
-    /// a report of their own after the state report, bounded; the state
-    /// report itself carries none.
+    /// AJ-E3708: a `Stop` hook's exchange with a fake app answering its
+    /// first report with `first`; every report it was sent.
     #[cfg(unix)]
-    #[test]
-    fn the_closing_words_go_only_when_the_app_asks_in_their_own_report() {
+    fn stop_exchange(first: &'static str, reports: usize) -> Vec<crate::wire::Report> {
         let root = tempfile::tempdir().unwrap();
         let (socket, listener) = crate::test_support::agent_socket(root.path());
-        let app = app_answering(listener, r#"{"result":{"note":null,"words":true}}"#, 2);
+        let app = app_answering(listener, first, reports);
         let words = super::words_at(STOP, "/last_assistant_message");
         let hook = report_of("Stop", STOP).unwrap();
         assert_eq!(super::exchange("Stop", hook, words, &socket, "key"), None);
-        let sent = app.join().unwrap();
-        assert_eq!(sent.len(), 2);
+        app.join().unwrap()
+    }
+
+    /// AJ-E3708: the closing words go only when the app asks for them, in
+    /// a report of their own after the state report, bounded; the state
+    /// report itself carries none. Last messages off (the app doesn't
+    /// ask): one report, no words sent.
+    #[cfg(unix)]
+    #[test]
+    fn the_closing_words_go_only_when_the_app_asks_in_their_own_report() {
+        let sent = stop_exchange(r#"{"result":{"note":null,"words":true}}"#, 2);
+        assert_eq!(sent[0].hook.words, None, "the state report carries none");
         assert_eq!(
-            sent[0].hook.words, None,
-            "the state report carries no words"
+            (sent[1].token.as_str(), sent[1].hook.event.as_str()),
+            ("key", "Stop")
         );
-        assert_eq!(sent[1].token, "key");
-        assert_eq!(sent[1].hook.event, "Stop");
         assert_eq!(sent[1].hook.transcript.as_deref(), Some("/h/p/s.jsonl"));
         assert_eq!(
             sent[1].hook.words.as_deref(),
@@ -374,22 +370,8 @@ mod tests {
             (sent[1].hook.summary.as_ref(), sent[1].hook.tool.as_ref()),
             (None, None)
         );
-    }
-
-    /// AJ-E3708: Last messages off (the app doesn't ask): one report, no
-    /// words sent.
-    #[cfg(unix)]
-    #[test]
-    fn no_words_leave_the_hook_when_the_app_does_not_ask() {
-        let root = tempfile::tempdir().unwrap();
-        let (socket, listener) = crate::test_support::agent_socket(root.path());
-        let app = app_answering(listener, r#"{"result":{"note":null}}"#, 1);
-        let words = super::words_at(STOP, "/last_assistant_message");
-        let hook = report_of("Stop", STOP).unwrap();
-        assert_eq!(super::exchange("Stop", hook, words, &socket, "key"), None);
-        let sent = app.join().unwrap();
-        assert_eq!(sent.len(), 1);
-        assert_eq!(sent[0].hook.words, None);
+        let off = stop_exchange(r#"{"result":{"note":null}}"#, 1);
+        assert_eq!((off.len(), off[0].hook.words.as_ref()), (1, None));
     }
 
     #[test]

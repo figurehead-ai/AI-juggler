@@ -38,6 +38,29 @@ pub fn tally(tool: &str, input: &Value) -> Option<TaskTally> {
     })
 }
 
+/// An adapter's excerpt declaration in its `ToolTranscripts` impl: its
+/// sources and the calls of its tool that write a task list
+/// (`excerpt_sources`, `task_tally`), so each adapter states it in one
+/// line and reads every list through [`tally`].
+macro_rules! declare_excerpts {
+    ($sources:expr, [$($tool:literal),*]) => {
+        fn excerpt_sources(&self) -> juggler_adapter::excerpts::ExcerptSources {
+            $sources
+        }
+        fn task_tally(
+            &self,
+            tool: &str,
+            input: &serde_json::Value,
+        ) -> Option<juggler_adapter::excerpts::TaskTally> {
+            [$($tool),*]
+                .contains(&tool)
+                .then(|| crate::task_lists::tally(tool, input))
+                .flatten()
+        }
+    };
+}
+pub(crate) use declare_excerpts;
+
 /// The task list the tool keeps beside the session at `transcript` (its
 /// link), as it stands now; `None` when its tool keeps none apart from
 /// the conversation, or there is none for this session.

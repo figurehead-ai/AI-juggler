@@ -91,6 +91,17 @@ mod tests {
         .unwrap();
     }
 
+    /// Every file of `dir` with its bytes.
+    fn snapshot(dir: &Path) -> Vec<(PathBuf, Option<Vec<u8>>)> {
+        let mut files: Vec<_> = std::fs::read_dir(dir)
+            .unwrap()
+            .flatten()
+            .map(|e| (e.path(), std::fs::read(e.path()).ok()))
+            .collect();
+        files.sort();
+        files
+    }
+
     #[test]
     fn a_sessions_own_list_is_counted_read_only_and_nothing_else_is_read() {
         let root = tempfile::tempdir().unwrap();
@@ -110,18 +121,9 @@ mod tests {
         std::fs::write(list.join("4.json"), "not json").unwrap();
         #[cfg(unix)]
         std::os::unix::fs::symlink(list.join("1.json"), list.join("5.json")).unwrap();
-        let before: Vec<_> = std::fs::read_dir(&list)
-            .unwrap()
-            .flatten()
-            .map(|e| (e.path(), std::fs::read(e.path()).ok()))
-            .collect();
+        let before = snapshot(&list);
         assert_eq!(list_of(&transcript), Some(TaskTally { done: 1, total: 3 }));
-        let after: Vec<_> = std::fs::read_dir(&list)
-            .unwrap()
-            .flatten()
-            .map(|e| (e.path(), std::fs::read(e.path()).ok()))
-            .collect();
-        assert_eq!(before, after, "the read changed nothing");
+        assert_eq!(snapshot(&list), before, "the read changed nothing");
         // A subagent's transcript and a path that isn't a session's are
         // never matched to a list.
         let sub = config.join(format!(

@@ -30,6 +30,7 @@ pub mod budget;
 pub mod commands;
 pub mod dto;
 pub mod folder;
+pub mod memory;
 pub mod stamp;
 
 #[cfg(test)]
