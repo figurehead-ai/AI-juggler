@@ -22,6 +22,7 @@ mod consolidation_tests;
 pub mod engine;
 pub mod needs;
 pub mod prefs;
+pub mod runway;
 pub mod sources;
 pub mod tray;
 pub mod tray_marks;
@@ -531,8 +532,8 @@ pub fn model_event(state: &Arc<AppState>, target: Target, kind: Kind, info: &cen
 }
 
 /// AJ-E3814: a crash's restart and an account's reset, for the
-/// observation bus. An account's share left waits for AJ-E3704's runway
-/// crossings.
+/// observation bus. An account's share left is published by the alert
+/// pass itself (AJ-E3704 G3, `alerts::runway`).
 fn publish_model_event(state: &Arc<AppState>, target: &Target, kind: Kind) {
     use crate::features::observe::{self, Observed};
     let now = crate::commands::now_millis();

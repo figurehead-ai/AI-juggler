@@ -68,6 +68,13 @@ pub const APP_KINDS: &[(&str, &str)] = &[
     ("watch", "Watches you set"),
 ];
 
+/// AJ-E3704 G3: the kinds kept as history only: the feed tells them, and
+/// nothing else does. A `runway` crossing is never a need, never
+/// notifies (the alert machine already sent the notification or the
+/// tray's change for its phase) and stays out of the bell
+/// ([`juggler_core::storage::feed::FEED_ONLY_KINDS`]).
+pub const HISTORY_KINDS: &[&str] = juggler_core::storage::feed::FEED_ONLY_KINDS;
+
 /// The kinds that come up as a banner while they need the user (at most
 /// [`BANNERS_SHOWN`], one per account).
 const BANNER_KINDS: &[&str] = &["quota"];
@@ -272,6 +279,16 @@ pub struct NoticeFacts {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional = nullable)]
     pub probably: Option<bool>,
+    /// AJ-E3704 G3: a `runway` notice's phase (`low`, `lower`, `out`).
+    /// Left out when unset.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional = nullable)]
+    pub phase: Option<String>,
+    /// AJ-E3704 G3: the reading behind a `runway` notice is an estimate.
+    /// Left out when unset.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional = nullable)]
+    pub estimate: Option<bool>,
 }
 
 #[derive(Default, serde::Serialize, serde::Deserialize)]

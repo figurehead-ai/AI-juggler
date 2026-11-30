@@ -68,4 +68,14 @@ critical?: boolean | null,
  * process said it). Left out when unset, so the other needs' stored
  * data doesn't change.
  */
-probably?: boolean | null, };
+probably?: boolean | null, 
+/**
+ * AJ-E3704 G3: a `runway` notice's phase (`low`, `lower`, `out`).
+ * Left out when unset.
+ */
+phase?: string | null, 
+/**
+ * AJ-E3704 G3: the reading behind a `runway` notice is an estimate.
+ * Left out when unset.
+ */
+estimate?: boolean | null, };

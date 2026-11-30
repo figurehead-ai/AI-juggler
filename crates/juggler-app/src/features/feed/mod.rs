@@ -18,6 +18,8 @@
 //!   history, its task list), and the local cache that keeps them.
 //! - [`excerpt_text`]: what of the agent's own words a post shows (A's
 //!   rules, eval-4), over [`structure`]'s caveats and failures.
+//! - [`usage_days`]: each local day's usage, summed when a page reaches
+//!   it (AJ-E3704 G6).
 //! - Facts only: every sentence is the window's (`ui/src/lib/feed-words.ts`).
 //!
 //! F2 (AJ-E3704, AJ-E3705) and F3 (AJ-E3706) add their journals as more
@@ -37,6 +39,7 @@ pub mod structure;
 pub mod summary;
 pub mod turn_reads;
 pub mod turns;
+pub mod usage_days;
 
 #[cfg(test)]
 mod tests;

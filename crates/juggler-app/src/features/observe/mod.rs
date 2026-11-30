@@ -12,7 +12,8 @@
 //! (`notifications::session_status`), and [`publish_for_session`] hands an
 //! observation to the subscribers. Sites that publish today: a session's
 //! status, processes left, a crash's restart and an account's reset
-//! ([`crate::features::notifications`]); a pool's messages where they are
+//! ([`crate::features::notifications`]); an account's share left, from
+//! the alert pass (`alerts::runway`, AJ-E3704); a pool's messages where they are
 //! stored (`messages::send`) and a task's moves where they are written
 //! (`tasks::apply`, `tasks::oversight`), through [`publish_for_pool`]. The
 //! rest wait for their sources (AJ-E3706's commits): see the watches

@@ -14,6 +14,7 @@ use juggler_core::storage::{NewNotice, Storage};
 
 use super::centre::{self, NoticeFacts, NoticeTarget};
 use super::engine::{Kind, Target};
+use super::runway::{Crossing, reset_data, runway_notice, runway_phase};
 use crate::state::AppState;
 
 /// The alert kinds that say an account is running out of room.
@@ -307,19 +308,40 @@ fn quota_data(
     sessions: u32,
     credits: Option<String>,
 ) -> String {
+    account_window_data(
+        subject,
+        &NoticeFacts {
+            credits,
+            ..account_window_facts(subject, window, resets_at_ms, sessions)
+        },
+    )
+}
+
+/// An Account window's facts (its window, reset, live sessions and
+/// name), as its room's notices keep them.
+pub(super) fn account_window_facts(
+    subject: &QuotaSubject,
+    window: &str,
+    resets_at_ms: Option<i64>,
+    sessions: u32,
+) -> NoticeFacts {
+    NoticeFacts {
+        window: Some(window.to_owned()),
+        resets_at_ms,
+        sessions: Some(sessions),
+        account: Some(subject.name.clone()),
+        ..NoticeFacts::default()
+    }
+}
+
+/// A notice's data about `subject`'s room: its folder to open, `facts`.
+pub(super) fn account_window_data(subject: &QuotaSubject, facts: &NoticeFacts) -> String {
     centre::data_of(
         &NoticeTarget {
             account_id: Some(subject.folder.clone()),
             ..NoticeTarget::default()
         },
-        &NoticeFacts {
-            window: Some(window.to_owned()),
-            resets_at_ms,
-            sessions: Some(sessions),
-            account: Some(subject.name.clone()),
-            credits,
-            ..NoticeFacts::default()
-        },
+        facts,
     )
 }
 
@@ -455,6 +477,8 @@ struct RoomAgain {
     subject: QuotaSubject,
     folders: Vec<String>,
     window: &'static str,
+    /// When the window was due to reset, as its need kept it.
+    was_due: Option<i64>,
 }
 
 /// The keys subject `id`'s room need may be open under: its own; and,
@@ -485,6 +509,45 @@ fn carrying_on(
 }
 
 impl AccountPass<'_> {
+    /// AJ-E3704 G3: each of the Account's folders' alerts this pass (the
+    /// first warning, the last, out of room) kept as a runway crossing,
+    /// per Account (D-62): two folders on one Account tell one.
+    fn crossings(&self, group: &Group<'_>) {
+        let folders: Vec<&str> = group.folders.iter().map(|f| f.id.as_str()).collect();
+        let mut live: Option<u32> = None;
+        for event in self
+            .emitted
+            .iter()
+            .filter(|event| folders.contains(&event.account.as_str()))
+        {
+            let (Some(phase), Some(quota)) = (runway_phase(&event.kind), event.quota.as_ref())
+            else {
+                continue;
+            };
+            let sessions = *live.get_or_insert_with(|| {
+                folders
+                    .iter()
+                    .map(|folder| live_sessions_on(self.storage, folder))
+                    .fold(0_u32, u32::saturating_add)
+            });
+            let subject = QuotaSubject {
+                id: group.id.clone(),
+                name: group.name.clone(),
+                folder: event.account.clone(),
+                short: None,
+            };
+            let crossing = Crossing {
+                phase,
+                window: window_words(&quota.window),
+                left: quota.left_pct,
+                estimate: quota.estimate,
+                resets_at_ms: quota.resets_at_ms,
+                sessions,
+            };
+            let _ = centre::record(self.storage, &runway_notice(&subject, &crossing), self.now);
+        }
+    }
+
     /// The Account's reading now: its newest folder's display, and which
     /// of its folders that is.
     fn reading(&self, group: &Group<'_>) -> (usize, crate::features::quota::QuotaDisplayInfo) {
@@ -553,6 +616,9 @@ impl AccountPass<'_> {
         // that reading stayed "almost out of room… running low").
         let has_room = used.map_or(reset.is_some(), |used| used < ROOM_AGAIN_USED_PCT);
         if is_open && low_now.is_none() && has_room {
+            // AJ-E3704 G3: the window's reset time, as the need it ends
+            // kept it, so the reset joins that window's crossings' card.
+            let was_due = super::runway::was_due(self.storage, &keys);
             let mut ended = false;
             for key in &keys {
                 ended |= centre::end_need(self.storage, key, self.now).unwrap_or(false);
@@ -563,6 +629,7 @@ impl AccountPass<'_> {
                     folders: folders.iter().map(|folder| (*folder).to_owned()).collect(),
                     // The window that reset, when one has.
                     window: reset.unwrap_or(window),
+                    was_due,
                 });
             }
             return;
@@ -681,19 +748,7 @@ pub fn reset_notice(
         kind: "reset".to_owned(),
         title: format!("{label} has room again — {} reset", reset_words(window)),
         detail,
-        data: centre::data_of(
-            &NoticeTarget {
-                account_id: Some(subject.folder.clone()),
-                session_id: back.map(|back| back.session_id.clone()),
-                ..NoticeTarget::default()
-            },
-            &NoticeFacts {
-                window: Some(window.to_owned()),
-                account: Some(label.clone()),
-                sessions: back.map(|back| back.count),
-                ..NoticeFacts::default()
-            },
-        ),
+        data: reset_data(subject, window, back, None),
         action: Some(
             if back.is_some() {
                 "switch-back"
@@ -1002,6 +1057,7 @@ pub fn quota_pass_at(
         for group in groups(&folders, &accounts, |tool| {
             crate::features::subscriptions::tool_words(state, tool)
         }) {
+            pass.crossings(&group);
             pass.run(&group, &mut on_credits, &mut told, &mut room_again);
         }
         if on_credits != before {
@@ -1021,7 +1077,8 @@ pub fn quota_pass_at(
                 .iter()
                 .find(|(subject, _)| *subject == room.subject.id)
                 .map(|(_, back)| back);
-            let notice = reset_notice(&room.subject, room.window, now, back);
+            let mut notice = reset_notice(&room.subject, room.window, now, back);
+            notice.data = reset_data(&room.subject, room.window, back, room.was_due);
             if let Ok(storage) = state.storage.lock()
                 && let Ok(Some(info)) = centre::record(&storage, &notice, now)
             {
@@ -1831,3 +1888,7 @@ mod tests {
         assert!(update_notice(&status).is_none());
     }
 }
+
+#[cfg(test)]
+#[path = "sources_runway_tests.rs"]
+mod runway_tests;

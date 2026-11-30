@@ -268,11 +268,14 @@ pub(crate) fn end(state: &Arc<AppState>, session: &SessionId, why: &str) {
             let _ = storage.sessions().update(&record);
         }
         let _ = storage.sessions().record_lifecycle(session, why);
-        let _ = storage.sessions().record_lifecycle(
+        let _ = crate::features::sessions::ended::record(
+            &storage,
             session,
-            &juggler_core::model::ending_event(juggler_core::model::Ending::WithApp, Some(why)),
+            juggler_core::model::Ending::WithApp,
+            Some(why),
         );
     }
+    crate::features::sessions::ended::count_edits_later_for(state, session);
     state.runtime.notify(session.as_str(), true);
 }
 

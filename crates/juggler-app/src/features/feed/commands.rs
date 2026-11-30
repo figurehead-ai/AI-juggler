@@ -49,6 +49,8 @@ pub fn feed_page_impl(
     // 0.5.2 G44: each post about a session named as the rail names it
     // (the one rule over its row), with no storage lock held.
     name_sessions(state, &mut page.items);
+    // AJ-E3704 G6: a day's fullest window named by its Account (D-62).
+    super::usage_days::name_accounts(state, &mut page.items);
     // AJ-E3705: what each turn was, from its transcript, where its App's
     // turn ends are seen (Last messages on), with no storage lock held.
     super::turns::mark(state, &mut page.items);

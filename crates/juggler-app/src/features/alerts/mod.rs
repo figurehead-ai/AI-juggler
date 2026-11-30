@@ -3,6 +3,7 @@
 
 pub mod commands;
 pub mod dto;
+pub mod runway;
 
 use crate::features::alerts::dto::AlertEventInfo;
 use crate::features::quota::alert_words::SteppedAlert;
@@ -43,6 +44,7 @@ fn step_account_alerts(
     now: i64,
     entry: &mut AlertFsmState,
     digest: &mut juggler_core::alerts::Digest,
+    readings: &mut Vec<runway::Reading>,
 ) -> Vec<SteppedAlert> {
     use juggler_core::alerts::{AlertEmission, WindowObservation};
 
@@ -52,6 +54,15 @@ fn step_account_alerts(
     let owner = |key: &str| storage.terms().owner(key).ok().flatten();
     let mine = owner(&id);
     let display = quota_display_inner(storage, account, now);
+    // AJ-E3704 G3: its room, for the observation bus.
+    if let Some((left, measured_at)) = runway::left_of(&display) {
+        readings.push(runway::Reading {
+            owner: mine.clone().unwrap_or_else(|| id.clone()),
+            folder: id.clone(),
+            left,
+            measured_at,
+        });
+    }
     // One buffered line per distinct copy — the label changes as the
     // date nears, which is the natural dedupe key.
     if display.renewal.state == "approaching"
@@ -136,7 +147,24 @@ pub fn alerts_tick_inner(
     local_hour: Option<u32>,
 ) -> Vec<AlertEventInfo> {
     let now = juggler_core::model::Timestamp::now().millis();
-    alert_words::word_all(state, step_alerts(state, now, local_hour), now)
+    let mut readings = Vec::new();
+    let stepped = step_alerts(state, now, local_hour, &mut readings);
+    publish_room(state, &readings, now);
+    alert_words::word_all(state, stepped, now)
+}
+
+/// AJ-E3704 G3: each Account whose whole percent left changed since its
+/// last publish, on the observation bus (the watches' "runs below", the
+/// digest's room left), after the storage lock is let go.
+fn publish_room(
+    state: &std::sync::Arc<crate::state::AppState>,
+    readings: &[runway::Reading],
+    now: i64,
+) {
+    use crate::features::observe::{self, Observed};
+    for (folder, percent) in state.runway_left.changes(readings) {
+        observe::publish_for_account(state, &folder, Observed::RunwayLeft { percent }, now);
+    }
 }
 
 /// [`alerts_tick_inner`]'s steps, under the storage lock.
@@ -144,6 +172,7 @@ fn step_alerts(
     state: &std::sync::Arc<crate::state::AppState>,
     now: i64,
     local_hour: Option<u32>,
+    readings: &mut Vec<runway::Reading>,
 ) -> Vec<SteppedAlert> {
     let mut out = Vec::new();
     let Ok(storage) = state.storage.lock() else {
@@ -173,6 +202,7 @@ fn step_alerts(
             now,
             entry,
             &mut digest,
+            readings,
         ));
     }
     if let Ok(blob) = serde_json::to_string(&machines) {

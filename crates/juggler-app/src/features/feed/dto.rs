@@ -108,6 +108,33 @@ pub struct FeedFactsInfo {
     /// no file or its tool's transcript isn't read.
     #[ts(optional = nullable)]
     pub changes: Option<FeedChangesInfo>,
+    /// AJ-E3704 G7 (S12): the files the session left not committed when
+    /// it ended, from the folder's cached git status then (changed and
+    /// untracked); none when that status wasn't read (never 0 for
+    /// unknown).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional = nullable)]
+    pub dirty_files: Option<u32>,
+    /// AJ-E3704 G7 (S12): the files the session's turns changed, read
+    /// once after it ended from its own transcript through its adapter;
+    /// none for a tool whose turns aren't read.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional = nullable)]
+    pub edited_files: Option<u32>,
+    /// AJ-E3704 G3 (W4, W5): a runway crossing's phase: `low` (the first
+    /// warning), `lower` (the last) or `out` (no room left).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional = nullable)]
+    pub phase: Option<String>,
+    /// AJ-E3704 G3: the reading behind a runway crossing is an estimate
+    /// (the words say "about").
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[ts(as = "Option<bool>", optional)]
+    pub estimate: bool,
+    /// AJ-E3704 G6 (W10): a day's usage, from the usage store.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional = nullable)]
+    pub usage_day: Option<FeedUsageDayInfo>,
     /// AJ-E3705: what the turn was, from its own transcript (the request,
     /// the agent's words, its calls, its tests), while Last messages is
     /// on and its App's turn ends are seen; none otherwise.
@@ -179,6 +206,47 @@ pub struct FeedTurnInfo {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional = nullable)]
     pub tasks: Option<FeedTasksInfo>,
+}
+
+/// AJ-E3704 G6 (W10): one local day's usage, summed from the usage store.
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, ts_rs::TS)]
+#[ts(export, export_to = "../../../ui/src/types/generated/")]
+pub struct FeedUsageDayInfo {
+    /// The day's start, local midnight, epoch ms.
+    #[ts(type = "number")]
+    pub day_ms: i64,
+    /// New tokens, as Usage counts them: input, cache writes, output and
+    /// reasoning (cache reads apart).
+    #[ts(type = "number")]
+    pub tokens: i64,
+    /// Sessions with usage that day.
+    pub sessions: u32,
+    /// Accounts with usage that day (folders grouped by Account, D-62).
+    pub accounts: u32,
+    /// The project that used the most tokens, when known.
+    #[ts(optional = nullable)]
+    pub busiest: Option<String>,
+    /// The fullest window any Account reached that day: its name, the
+    /// window and the percent used.
+    #[ts(optional = nullable)]
+    pub top: Option<FeedWindowPeakInfo>,
+}
+
+/// AJ-E3704 G6: the fullest window an Account reached in a day.
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, ts_rs::TS)]
+#[ts(export, export_to = "../../../ui/src/types/generated/")]
+pub struct FeedWindowPeakInfo {
+    /// The Account's name.
+    pub account: String,
+    /// The folder the reading was taken for (named by its Account on the
+    /// page, `usage_days::name_accounts`).
+    #[serde(skip)]
+    #[ts(skip)]
+    pub folder: String,
+    /// `5-hour` | `weekly`.
+    pub window: String,
+    /// Percent used at its fullest (measured).
+    pub used: u32,
 }
 
 /// AJ-E3708: a task list's count.

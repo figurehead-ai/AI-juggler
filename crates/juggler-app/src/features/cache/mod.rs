@@ -650,6 +650,10 @@ pub fn register_defaults(state: &Arc<AppState>) {
     state
         .cache
         .register(crate::features::feed::excerpts::local_cache(state));
+    // AJ-E3704 G6: each day's usage, summed for the feed.
+    state
+        .cache
+        .register(crate::features::feed::usage_days::local_cache(state));
     // AJ-E3401: the pictures a session's conversation showed.
     state
         .cache
