@@ -174,6 +174,14 @@
 ### AJ-E3606 Tasks, calm | Status: TODO | Priority P0 | Effort S | Depends: AJ-E3601, AJ-E3603
 **Goal**: The task board shows what is blocked on you, quietly showing everything else.
 **User story**: As someone with thirty tasks across two pools, I see the one awaiting my approval first.
+**UI**: yes
+**Usability reasoning** (Opus, 2026-11-30, written before the calm pass; re-checked against the built screen in the manifest's R6):
+(1) Someone running agents in pools, opening Tasks from the top bar to see what the agents are doing and what waits on them. They expect a board of columns by state, quiet, with the one thing that needs them easy to spot. Its name and icon stay; nothing new to learn.
+(2) A newcomer sees four columns (Ready, In progress, In review, Blocked), cards with a title, where it sits and who has it, and "Show: To do · Done · Cancelled" for the rest. A held change or a session request reads "Asks you" with the amber dot, once, on its card; "To review" carries a quiet ✓; a blocked card says what it waits on in plain words. No colour stands alone: every mark has its word. Nothing to choose or download.
+(3) Value: the board answers "what needs me here?" at a glance, because only a need is amber and the card actions stay quiet (one filled button per view: the open task's own answer). It repeats no other surface: the rail's Needs you lists the same needs as rows; the board shows them in their place among the work.
+(4) Empty: each column says so in one quiet line ("Nothing waits on your review."), no dashed box; with no tasks at all the subtitle says what the agents will write here. A filter that finds nothing says so in the column.
+(5) None: the screen reads the app's own data; no OS prompt.
+(6) Watch for: a reader thinking "In review" no longer needs them now that it's no longer amber (it keeps its ✓ and "To review" words, and stays listed under Needs you's To review); a red "Waits on" read as broken (it is calm now: a blocked task is a fact, not a failure); "High" priority losing its pop (it keeps an arrow and medium weight).
 **Requirements**:
 1. An audit of the loud elements on the Tasks screen (board, cards, filters, a task's detail) against the budget.
 2. The calm pass: a held change awaiting you L2 once; in review and blocked L1; done L0; cards without borders; status chips muted; filters as filled segmented controls. Every collapsible kept (columns, pool groups, a task's events), chevrons as D-117 point 3.
@@ -214,6 +222,14 @@
 ### AJ-E3608 Usage, calm | Status: TODO | Priority P0 | Effort S | Depends: AJ-E3601, AJ-E3603
 **Goal**: Usage keeps its charts' colours (they are data) and drops the status colour around them.
 **User story**: As someone reading last week's spend, the charts are the colourful part and nothing else distracts.
+**UI**: yes
+**Usability reasoning** (Opus, 2026-11-30, written before the calm pass; re-checked against the built screen in the manifest's R6):
+(1) Someone on several subscriptions checking what their sessions used and cost, from the top bar's Usage. They expect a dashboard: the figures, the charts by account, model and project, each Account's limits and their history, and what the cost bought.
+(2) A newcomer sees the range (24 h to All), four figures with their change against the period before as a neutral arrow and percent, the charts in each Account's own colour (the same colour as everywhere else), the runway cards, the cost cuts, and the monthly caps. A change is a fact, never good or bad news in green or amber. Every estimate wears "~" and says it is the API's price, not the bill. Nothing to download; "Set a monthly cap" opens its own sheet.
+(3) Value: reading spend without alarm noise, so the two things that do need a look stand out: a cap that is near or over (an amber dot, its percent and the bar) and the sessions that crashed or were probably stuck (their marks in the sheet). It duplicates nothing: Needs you raises the cap; Usage shows its month.
+(4) Empty: with no Account in, one card says what will appear and offers Find my apps (the one filled button); a range with no usage says so on each chart; no caps says what a cap does and that nothing is ever stopped.
+(5) None: it reads the app's own summaries; no OS prompt.
+(6) Watch for: a cost going up no longer reading as bad news (the arrow and words say up or down; judging it is the reader's); a cap over its amount drawn amber, not red (nothing is stopped: it is a decision, L2, not a failure); the chart colours mistaken for status (they are Accounts, data, as the legend says).
 **Requirements**:
 1. An audit of the loud elements on Usage (dashboard tiles, runway cards, cost review, wasted spend) against the budget.
 2. The calm pass: chart series keep their categorical colours (data, not status); tiles and cards without borders; only wasted spend on a crashed or stuck session or a cap hit takes a level colour; filters filled. Every collapsible kept (per-Account and per-project sections, the cost review's rows), chevrons as D-117 point 3.
