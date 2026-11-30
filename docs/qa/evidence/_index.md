@@ -348,6 +348,7 @@
 | AJ-E3602 | PASS9 | 2026-11-30 | [manifest](AJ-E3602/manifest.md) |
 | AJ-E3603 | PASS11 | 2026-11-03 | [manifest](AJ-E3603/manifest.md) |
 | AJ-E3606 | PASS6 | 2026-11-30 | [manifest](AJ-E3606/manifest.md) |
+| AJ-E3607 | PASS6 | 2026-11-30 | [manifest](AJ-E3607/manifest.md) |
 | AJ-E3608 | PASS6 | 2026-11-30 | [manifest](AJ-E3608/manifest.md) |
 | AJ-E3611 | PASS6 | 2026-11-30 | [manifest](AJ-E3611/manifest.md) |
 | AJ-E3618 | (directory without manifest — add one) | — | — |

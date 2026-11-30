@@ -1,8 +1,9 @@
 # Evidence manifest — AJ-E3607
 
 Task: AJ-E3607 (Accounts and Apps, calm: the Accounts screen, the
-Account page and the App page; E36, D-117). Status: **IN-PROGRESS**: the
-audit (R1) and the before captures are in; the calm pass follows.
+Account page and the App page; E36, D-117). Status: **IN-PROGRESS**:
+R1–R4, R6 and R7 pass; R5 (the Sonnet persona glance and walk by hand,
+verified by Opus) is **PENDING** for the release walk batch (D-137).
 
 The screen pass follows the template in
 [`AJ-E3606/manifest.md`](../AJ-E3606/manifest.md) (audit, calm pass,
@@ -10,13 +11,129 @@ budget, contrast and axe, persona walk, critique, captures).
 
 | Claim / Req ID | Command / fixture / live step (exact) | Threshold | Observed | Verdict | Commit SHA | Date | Reviewer |
 |---|---|---|---|---|---|---|---|
-| R1 an audit of the loud elements on the Accounts screen (Accounts and the Apps section), the Account page and the App page against the budget, before any change | below, "The audit (2026-11-30, R1)"; before captures `captures/*-before.jpg` from `AIJ_CALM_CAPTURE=before AIJ_CALM_TASK=AJ-E3607 AIJ_PW_PORT=<free port> pnpm --dir ui exec playwright test calm-captures` | every loud element listed in the audit's table form | 31 elements: 17 over the budget, 1 under it (a need with no loud mark), 6 kept by design, 7 already calm; committed before the first code change | PASS | (this commit) | 2026-11-30 | Claude Opus (self) |
-| R2 the calm pass | — | as the requirement | not built yet | PENDING | — | — | — |
-| R3 the attention-budget test extended to the Accounts fixtures, the Out fixtures included | — | all hold | not built yet | PENDING | — | — | — |
-| R4 contrast and axe, both themes | — | 0 critical or serious | not run yet | PENDING | — | — | — |
-| R5 a Sonnet persona glance (5 s and 10 s) and walk by hand, verified by Opus | `docs/qa/0.5-walks/calm-glance.md` on Accounts: "Which Account is out while work runs on it? Where should my next session go?" | scores recorded | not run | PENDING: the release walk batch takes every screen pass's walk in one round (D-137) | — | 2026-11-30 | — |
-| R6 the design-quality critique (≥ 4 on every line) | — | ≥ 4 on every line | not written yet | PENDING | — | — | — |
-| R7 before and after captures, each with what changed | `captures/*-{before,after}.jpg` | a note per capture pair | the before captures only | PENDING | — | — | — |
+| R1 an audit of the loud elements on the Accounts screen (Accounts and the Apps section), the Account page and the App page against the budget, before any change | below, "The audit (2026-11-30, R1)"; before captures `captures/*-before.jpg` from `AIJ_CALM_CAPTURE=before AIJ_CALM_TASK=AJ-E3607 AIJ_PW_PORT=<free port> pnpm --dir ui exec playwright test calm-captures` | every loud element listed in the audit's table form | 31 elements: 17 over the budget, 1 under it (a need with no loud mark), 6 kept by design, 7 already calm; committed before the first code change; 4 more rules found during the pass (A16–A19), fixed | PASS | 96e226493 | 2026-11-30 | Claude Opus (self) |
+| R2 the calm pass: runway meters neutral when healthy, amber at ≤ 10 % with a live session, red when out with live work; Out with nothing running muted with its reset; Measure its limits an ink-2 link; Account discs kept; cards without borders; every collapsible kept | vitest `ui/src/screens/accounts/accounts-calm.test.tsx` (10: the ring is the room's colour and never the accent, Out the whole ring in red, credits an amber groove; a window's words amber at L2 and red at L3 by `attentionLevel`'s quota rule with the Account's live sessions; the room chip loud only at its level, a note with its glyph's hue below it, as before without the live count; a renewal the neutral chip; the Out line tinted only under live work), `warning-chip.test.tsx`, `account-apps.test.tsx`, and every test reading the changed parts (42 files, 260 tests: the accounts, Account page and App page tests, the Out filter's, the room mark's, the runway's, Home's runway Out); the folds untouched (R3 checks their chevrons) | as the requirement, read with PAT-COLOR (below) | all pass; `pnpm --dir ui lint` OK (no new finding), platform, plain-words, terminology, design-tokens and rich-mode lints OK, `tsc -b` clean | PASS | 163e467bc, 16c5cbebc | 2026-11-30 | Claude Opus (self) |
+| R3 the attention-budget test extended to the Accounts fixtures, the Out fixtures included | `ui/tests/visual/attention-budget.spec.ts` (xiv), fixture `fixtures/accounts-calm.ts` via `fixtures/calm-screens.ts`: Accounts on a busy day (Codex Pro at 8 % under its working session, Claude Pro out under open sessions, Side project out with nothing running) at 1280 and 1024 and a quiet day; the Apps view; the out and low Account pages; a desktop App's page at 1280 and 1024 and a CLI App's; both themes. Per card: its `data-level` = `attentionLevel({ need: "quota" })` from its tightest window and its live sessions, (i)–(iii), only L2 and L3 cards say anything amber or red and each once, the Out line tinted iff L3; every ring the room's colour, never the accent, Out drawn whole in red; (iv) the view's one fill; (v) nothing loops; (vii) the folds' chevrons at rest and focused; the Apps view's chips loud only at their level, no frame or rules; the pages' header, What this affects and Limits each loud at most once, Limits calm; the kind chip without an edge | all hold | 18 passed, with Usage's (xii) 26 passed (the shared ring); a mutation run (healthy rings back to the accent, the Out line always tinted, the room chip always loud) failed 14 of the 18 on the intended assertions (the rings' accent, the Side project card's tint, the Apps view's loud chips), then the code was restored | PASS | (this commit) | 2026-11-30 | Claude Opus (self) |
+| R4 contrast and axe, both themes | the same tests' axe on `[data-testid='accounts-screen']`, `[data-testid='account-page']` and `[data-testid='app-page']` (WCAG 2.0–2.2 A/AA) in every state above; no new token pairs (the rings take PAT-COLOR's strong steps, validated in AJ-E1550 against each theme's surface; the note chip is ink-2 on `surface-2` with a `danger` glyph, pairs already in `contrast.spec.ts`) | 0 critical or serious | 0 in all 18 states | PASS | (this commit) | 2026-11-30 | Claude Opus (self) |
+| R5 a Sonnet persona glance (5 s and 10 s) and walk by hand, verified by Opus | `docs/qa/0.5-walks/calm-glance.md` on Accounts: "Which Account is out while work runs on it? Where should my next session go?" | scores recorded; low ones to the maintainer | not run | PENDING: the release walk batch takes every screen pass's walk in one round (D-137) | — | 2026-11-30 | — |
+| R6 the design-quality critique (PRINCIPLES' reviewer checklist, ≥ 4 on every line) | below, "Design critique (R6)" | ≥ 4 on every line | lowest 4 | PASS | 16c5cbebc | 2026-11-30 | Claude Opus (self) |
+| R7 before and after captures, each with what changed | `captures/*-{before,after}.jpg`, gallery fixture only, both themes, 1280 and 1024; each opened by eye; notes below | a note per capture pair | 8 scenes × themes = 16 pairs, plus Usage's runway after (its before is AJ-E3608's), each described | PASS | (this commit) | 2026-11-30 | Claude Opus (self) |
+
+**Performance** (no regression on the Accounts screen's first paint):
+the pass changes classes and adds, per card, a count over the sessions
+and conversations it already holds (`openOn`, the same count its App
+rows make); no read and no render added. Not timed.
+
+**R2 read with PAT-COLOR.** R2 (2026-11-14) asks for meters "neutral
+when healthy" and a muted "Out" with nothing running. The maintainer's
+later amendment (AJ-E1550, 2026-11-23, DESIGN-SYSTEM §5.13: "Choose
+select colours and keep using them to always mean one same thing")
+made every runway meter follow the room (green, teal, amber, a full red
+bar), and Home's runway (AJ-E3701) draws it so. So the **meter's colour
+is the room**, on every screen (the violet ring with its own amber and
+red scale, and the dim red groove at 0 %, are gone); the **words' colour
+is the level** (D-117): amber when an Account at 10 % or less has a
+session working on it, red when it is out under live work, ink
+otherwise. Out with nothing running is R2's muted Out: the note chip,
+its words ink-2 with the reset, its glyph red (the level's hue on its
+glyph, L1). A design call ("decide by the goal") that keeps one runway
+grammar on Home, Accounts, the pages and Usage.
+
+**Where the level is loud.** On an Accounts card a window's words carry
+L2 (no other mark there says it); L3 is the Out line (tinted, red chip),
+so the out window's words stay calm (`outSaid`). On an Account page the
+header chip and What this affects carry low or out; on an App page its
+header chip; their Limits keep the room's colour in calm words. Usage's
+runway cards take the ring's colours and keep calm words (spend, not
+live work, is Usage's job; Needs you and Accounts raise live work).
+
+**Superseded here.** AJ-E3205 R2's "quiet Apps on a tinted surface of
+their own" became a label over them (CRD-2, no box in a box); its test
+says so. AJ-E411's amber and red renewal chip became the neutral chip
+(a renewal is an L1 note); `warning-chip.test.tsx` says so.
+
+## Design critique (R6)
+
+PRINCIPLES' reviewer checklist, on the after captures (1280 and 1024,
+both themes) and the round-2 mock's grammar.
+
+| # | Line | Score | Why |
+|---|---|---|---|
+| 1 | Fit | 4 | Value and the change for existing users in the usability answers; the changes people will notice (green rings, an idle Out no longer red) said in answer (6). |
+| 2 | Prominence | 4 | On the busy day the Out line under live work and Codex Pro's "8% left" are the only red and amber words; the rings are colourful by design (the room, PAT-COLOR), so the eye still goes to the Out ring first. The common path (a card's name, Open, New session on the Account with room) unchanged. |
+| 3 | Default | 4 | Accounts or Apps, the last chosen kept; out Accounts first. |
+| 4 | Folding | 4 | Which switches are tested, Not measured yet, a CLI App's launch settings and their Options stay folds; the token history and the limit history stay on the pages, not the cards. |
+| 5 | Once | 4 | Each Account's need loud once on its card (the L2 words, or the L3 Out line). The Account page says Out in its header and in What this affects (two areas, each once; the header names the page, the section says what it stops); its Limits are calm now. |
+| 6 | Areas | 4 | A card's header, its runway and its Apps told apart by space and one divider (no rules between rows); the pages' sections by tone, no box in a box (the quiet Apps' tint and the Apps tab's frame gone). |
+| 7 | Colour | 4 | Ink names and figures, ink-2 lines, muted labels; the room's four hues on the rings only; red and amber words only on L3 and L2; the accent only on Add an app, New session and navigation. Light theme's in-between teal (the strong step at half strength, as every runway bar) is pale on its groove; its words carry the figure. Axe clean both themes. |
+| 8 | Heading, label, value | 4 | Account names 15 px ink, window names semibold ink, "62% left" ink with the reset muted; "No sessions yet" now a section label. |
+| 9 | One primary | 4 | Add an app on Accounts; New session on an Account page; Go to it or New session here on an App page; all else secondary or links. |
+| 10 | Pickers and lists | 4 | The Apps view is one list in its order (unchanged); Sessions on the pages page through (unchanged). |
+| 11 | Doors | 4 | An Account's name opens its page, an App's row its App page; "Add its app", "Open it", "Use the original instead" and Measure its limits are ink-2 links, underlined on hover; All apps and All sessions stay navigation in violet. |
+| 12 | Words | 4 | "8% left", "Out · resets 5:43 AM", "Claude Max 20x has 55% left.", "No sessions yet": plain, unchanged. |
+| 13 | States | 4 | Healthy, in between, low (L1 and L2), out (L1 and L3), on credits and not measured each drawn and said (the vitest and the fixture's two days). |
+| 14 | Hand check | 4 | Driven at 1280 and 1024 in both themes on the fixture (cards, the Apps view, two Account pages, two App pages, Usage's runway), every capture opened and described; the persona walk by hand is R5's. |
+
+**Critique notes.** Before, the busy Accounts screen had two red
+tinted bands (one for an Account nobody was using), a red ring at 8 %
+on an Account that only needed a look, violet rings that looked like
+buttons, and rules between every part of every card; the quiet day
+still opened on a red band. Now the one Account whose work has stopped
+carries the one tinted red line, the Account about to stop says "8%
+left" in amber, and the rest reads as values. Left, with reasons: out
+Accounts still sort first, an idle one too (0.4.2's rule; the note
+look keeps it from shouting, and moving it is a sort change the walk
+should judge, R5); the App page's limit history keeps the accent as its
+series colour (a chart's colour is data, COL-10; D-69 keeps the Account
+neutral beside an App); Usage's runway words stay calm (see above).
+
+## Captures (R7): what changed in each
+
+Gallery fixture only (`fixtures/accounts-calm.ts`); `*-before.jpg` at
+96e226493's tree (before 163e467bc), `*-after.jpg` after 16c5cbebc.
+
+- **accounts-busy-{1280,1024}-{dark,light}** (the whole page): every
+  ring is the room's colour: Claude Max 20x's 62 % and 55 % green (were
+  violet), the 29 %, 36 % and 40 % weeks teal (29 % was amber), Codex
+  Pro's 8 % amber (was red) with "8% left" now in amber (the card's L2
+  word), both 0 % rings a whole red ring (were a dim red groove).
+  Claude Pro (out, its sessions open) keeps the tinted line and the red
+  Out chip, now inset as a rounded block with no rule under it; Side
+  project (out, nothing on it) lost its tint: its Out chip is the note
+  (red glyph, ink-2 words). No rule under a card's header or between
+  its App rows; one divider sets the Apps apart; ChatGPT under Codex
+  Pro is no longer in a grey box.
+- **accounts-quiet-1280-{dark,light}**: the same rings; Claude Pro at
+  20 % amber ring with "20% left" in ink (L1: nothing at its limit);
+  Codex Pro 45 % teal; Side project's Out a note, untinted, so the
+  quiet day has no red words at all.
+- **accounts-apps-1280-{dark,light}**: the list lost its frame and its
+  row rules; the CLI and Desktop chips lost their outlines; the room
+  chips are loud only on Claude app · Personal (Out, its two sessions)
+  and ChatGPT (Low · 8% left, its session); the CLI Apps on the same
+  Accounts and Side project's CLI show the note chip.
+- **account-out-{1280,1024}-{dark,light}** (Claude Pro): the header's
+  mark tile lost its outline; What this affects' rows lost their rule;
+  Limits' 0 % ring a whole red ring, its week teal; How its sessions
+  went lost its row rules; Its apps' quiet Claude Code CLI no longer in
+  a box. The header and What this affects keep their red Out chips.
+- **account-low-1280-{dark,light}** (Codex Pro): the 8 % ring amber
+  (was red), 40 % teal (was violet); the amber Low chips (L2: its
+  session works on it) unchanged.
+- **account-healthy-1280-{dark,light}** (Claude Max 20x): green rings;
+  Open now's and Last used's rows apart by space, no rules; the
+  amber "Asks you" and "Probably asks you" (two needs, once each)
+  unchanged.
+- **app-desktop-{1280,1024}-{dark,light}** (Claude app · Work Max): the
+  Desktop chip lost its outline; green rings; Open now's rows without
+  rules.
+- **app-cli-1280-{dark,light}** (Claude Code CLI · Work Max): the CLI
+  chip lost its outline; green rings; Open now's rows without rules.
+- **usage-runway-1280-{dark,light}** (after only; its before is
+  [`AJ-E3608/captures/usage-busy-1280-*-after.jpg`](../AJ-E3608/captures/)):
+  Usage's runway cards take the same ring: Claude Max's 62 %, 59 % and
+  78 % and Codex Pro's 78 % and 53 % green, where they were violet; the
+  words stay calm (Usage passes no live count).
 
 ## The audit (2026-11-30, R1)
 
@@ -69,6 +186,12 @@ Q2, Q4 counting the shared ring once per screen it is on), 1 under it
 A14, P4, Q3), 7 already calm (A12, A15, P5, S5, Q5 and the cards
 themselves, `Card` with a `frame` edge, and the Sections).
 
+Found during the pass (fixed in 163e467bc and 16c5cbebc, same rule):
+A16 How its sessions went's row rules (Account page); A17 Open now's
+and Last used's row rules and the Projects tab's frame (Account and App
+pages); A18 a CLI App's launch settings panel's frame and rules; A19 the
+Account page's Apps tab frame.
+
 **Collapsibles on this tree** (D-117 point 3): "Which switches between
 apps are tested" (a `Disclosure` under the cards); "Not measured yet ▸"
 on an Account with no window read (it unfolds where its limits come
@@ -78,16 +201,7 @@ under it with their own Close. The requirement's "Account groups" and
 Account is a card and the Apps view is one list. Nothing folds on the
 Account page or the App page's Overview. All are kept; none is added.
 
-**R2 read with PAT-COLOR.** R2 (2026-11-14) asks for meters "neutral
-when healthy" and a muted "Out" with nothing running. The maintainer's
-later amendment (AJ-E1550, 2026-11-23, DESIGN-SYSTEM §5.13: "Choose
-select colours and keep using them to always mean one same thing")
-made every runway meter follow the room (green, teal, amber, a full red
-bar) and Out the one red chip whatever runs on it, and Home's runway
-(AJ-E3701) was built that way. So the meter's colour is the room, as on
-Home; the level (live work) decides the words' colour and the tint.
-That keeps one runway grammar across Home, Accounts, the pages and
-Usage (a design call, "decide by the goal").
+(R2 read with PAT-COLOR: see above.)
 
 ## Redaction checklist (tick before commit)
 

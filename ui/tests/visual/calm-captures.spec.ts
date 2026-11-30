@@ -276,6 +276,18 @@ const SCENES: Scene[] = [
       await expect(page.getByTestId("account-limits")).toBeVisible();
     },
   },
+  {
+    // The runway meter is shared: Usage's runway cards (AJ-E3608 left
+    // them to this task; its before is AJ-E3608's usage-busy after).
+    task: "AJ-E3607",
+    name: "usage-runway",
+    sizes: [WIDE],
+    open: async (page, theme, size) => {
+      await openUsage(page, theme, size);
+      await page.getByTestId("usage-runway").scrollIntoViewIfNeeded();
+      await page.getByTestId("usage-runway").evaluate((section) => section.scrollIntoView({ block: "start" }));
+    },
+  },
 ];
 
 async function shoot(page: Page, path: string, full: boolean): Promise<void> {

@@ -92,9 +92,10 @@ export function accountsSeams(day: AccountsDay): Record<string, unknown> {
   };
 }
 
-/** Each Account's level on `day` (D-117's quota rule): what the cards'
- * `data-level` must say, by the Account's folder. */
-export const ACCOUNT_LEVELS: Record<AccountsDay, Record<string, number>> = {
-  busy: { "claude-work": 0, codex: 2, "claude-personal": 3, "claude-side": 1 },
-  quiet: { "claude-work": 0, codex: 0, "claude-personal": 1, "claude-side": 1 },
+/** How many Accounts are at each loud level on `day` (D-117's quota
+ * rule: Codex Pro at 8 % under its working session L2, Claude Pro out
+ * under open sessions L3; the rest L1 or calm). */
+export const LOUD_ACCOUNTS: Record<AccountsDay, { 2: number; 3: number }> = {
+  busy: { 2: 1, 3: 1 },
+  quiet: { 2: 0, 3: 0 },
 };

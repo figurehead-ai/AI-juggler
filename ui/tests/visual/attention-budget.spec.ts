@@ -60,6 +60,17 @@
  * (the terminal's own cursor aside: the tool's output, not ours), every
  * fold keeps its chevron, axe clean.
  *
+ * AJ-E3607 (Accounts and Apps) adds (xiv): the Accounts screen on a busy
+ * and a quiet day (an Account at 8 % under a working session, one out
+ * under open sessions, one out with nothing running), its Apps view, an
+ * Account's page out and low, a desktop and a CLI App's page; per area
+ * (each Account card, the Apps list, the page's header, What this
+ * affects, Limits): each card's level is attentionLevel()'s quota rule
+ * from its room and live work, only L2 and L3 cards say anything amber
+ * or red, the Out line is tinted only under live work, every runway ring
+ * draws the room's colour (never the accent; Out the whole ring), one
+ * fill per view, nothing loops, the folds keep their chevrons, axe clean.
+ *
  * D-118 (AJ-E3701, Home's calm pass): Home's loud copy of a need is its
  * pinned zone ("Needs you now"), whose count carries the level as the
  * rail's does; the feed under it is quiet (ix): an item about a need is a
@@ -72,8 +83,9 @@ import { allStatuses, expectRail, goTo } from "./fixtures";
 import { placesConversations } from "../../src/preview/places";
 import { attentionLevel } from "../../src/lib/attention";
 import { taskLevel } from "../../src/pages/tasks/words";
-import { NARROW, openSession, openTasks, openUsage, WIDE, type SessionPick, type Size } from "./fixtures/calm-screens";
+import { NARROW, openAccountPage, openAccounts, openAppPage, openSession, openTasks, openUsage, WIDE, type SessionPick, type Size } from "./fixtures/calm-screens";
 import { TASK_NEEDS, TASKS } from "./fixtures/tasks-calm";
+import { LOUD_ACCOUNTS } from "./fixtures/accounts-calm";
 
 const T0 = new Date(2026, 9, 24, 15, 0, 0).getTime();
 const ACCOUNTS = [
@@ -614,5 +626,155 @@ for (const theme of ["dark", "light"] as const) {
         expect(await axeOn(page, body), "axe on the tab").toEqual([]);
       });
     }
+  }
+}
+
+// (xiv) AJ-E3607 — Accounts and Apps, calm: the room's colour on every
+// ring, a card's words loud only at L2 and L3, Out tinted only under live
+// work; the Apps view's room chips loud only where that App's own work
+// stops; the pages say low or out once per area.
+
+/** Every runway ring in `area`: its tone, its stroke, and whether an Out
+ * ring is drawn whole. */
+function rings(page: Page, area: string): Promise<{ tone: string; stroke: string | null; whole: boolean }[]> {
+  return page.locator(`${area} [data-testid='window-gauge'] svg`).evaluateAll((svgs) =>
+    svgs.map((svg) => {
+      const fill = svg.querySelector("circle[stroke-dasharray]");
+      const [drawn, length] = (fill?.getAttribute("stroke-dasharray") ?? "0 1").split(" ").map(Number);
+      return { tone: (svg as SVGElement).dataset.tone ?? "", stroke: fill?.getAttribute("stroke") ?? null, whole: Math.abs(drawn! - length!) < 0.01 };
+    }),
+  );
+}
+
+/** The chevron of every fold in `area` stays seen at rest and focused (D-117 point 3). */
+async function foldsKeepChevrons(page: Page, area: string): Promise<number> {
+  const toggles = page.locator(`${area} button[aria-expanded]:not([aria-haspopup])`);
+  const n = await toggles.count();
+  for (let i = 0; i < n; i++) {
+    const toggle = toggles.nth(i);
+    if (!(await toggle.isVisible())) continue;
+    const chevron = toggle.locator("svg").last();
+    if ((await chevron.count()) === 0) {
+      // A text fold ("Not measured yet ▸"): its arrow is its words.
+      await expect(toggle).toContainText(/[▸▾]/);
+      continue;
+    }
+    await expect(chevron).toBeVisible();
+    expect(await chevron.evaluate((svg) => Number(getComputedStyle(svg).opacity))).toBeGreaterThan(0.3);
+    await toggle.focus();
+    await expect(chevron).toBeVisible();
+  }
+  return n;
+}
+
+/** How many things in `area` are said in amber or red: its loud words,
+ * counted once per the level-carrying element they sit in (a chip's
+ * visible words and its spoken title are one mark). */
+function loudMarks(page: Page, area: string): Promise<number> {
+  return page.evaluate((sel) => {
+    const probe = document.createElement("span");
+    document.body.appendChild(probe);
+    const colour = (value: string) => {
+      probe.style.color = value;
+      return getComputedStyle(probe).color;
+    };
+    const loud = [colour("var(--color-warning)"), colour("var(--color-danger)")];
+    probe.remove();
+    const holders = new Set<Element>();
+    for (const element of document.querySelector(sel)?.querySelectorAll<HTMLElement>("*") ?? []) {
+      const own = [...element.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && (node.textContent ?? "").trim() !== "");
+      if (own && element.getBoundingClientRect().width > 0 && loud.includes(getComputedStyle(element).color)) holders.add(element.closest("[data-level]") ?? element);
+    }
+    return holders.size;
+  }, area);
+}
+
+const CARD = (i: number) => `[data-testid='accounts-screen'] [data-testid='account-card']:nth-child(${i + 1})`;
+
+for (const theme of ["dark", "light"] as const) {
+  for (const day of ["busy", "quiet"] as const) {
+    for (const size of day === "busy" ? [WIDE, NARROW] : [WIDE]) {
+      test(`(xiv) Accounts: a ${day} day is calm, loud only where live work stops — ${size.width}, ${theme}`, async ({ page }) => {
+        await openAccounts(page, theme, size, day, "accounts", true);
+        const cards = await page.getByTestId("account-card").evaluateAll((all) =>
+          all.map((card) => ({
+            level: Number((card as HTMLElement).dataset.level),
+            live: Number((card as HTMLElement).dataset.live),
+            lefts: [...card.querySelectorAll("[data-testid='window-gauge'] svg text")].map((t) => Number((t.textContent ?? "").replace("%", ""))).filter((n) => Number.isFinite(n)),
+            tinted: card.querySelector("[data-testid='account-out']")?.className.includes("bg-danger-soft") ?? false,
+            name: card.querySelector("[data-testid='account-name']")?.textContent ?? "",
+          })),
+        );
+        expect(cards).toHaveLength(4);
+        for (const card of cards) {
+          // Its level is the one quota rule, from its tightest window and the sessions on it.
+          expect(card.level, card.name).toBe(attentionLevel({ need: "quota", left: Math.min(...card.lefts), liveSessions: card.live }));
+          // The Out line is tinted only while work runs on it.
+          expect(card.tinted, `${card.name}: the Out line's tint`).toBe(card.level === 3);
+        }
+        expect(cards.filter((c) => c.level === 2).length).toBe(LOUD_ACCOUNTS[day][2]);
+        expect(cards.filter((c) => c.level === 3).length).toBe(LOUD_ACCOUNTS[day][3]);
+        for (let i = 0; i < cards.length; i++) {
+          await budgetHolds(page, `card ${cards[i]!.name}`, CARD(i));
+          if (cards[i]!.level < 2) expect(await loudWords(page, CARD(i)), `${cards[i]!.name}: amber or red words on a calm card`).toEqual([]);
+          else expect(await loudMarks(page, CARD(i)), `${cards[i]!.name}: loud once`).toBe(1);
+        }
+        // The rings: the room's colour, never the accent; Out the whole ring in red.
+        for (const ring of await rings(page, "[data-testid='accounts-screen']")) {
+          expect(ring.stroke ?? "", "a ring in the accent").not.toContain("accent");
+          if (ring.tone === "out") expect(ring.whole && (ring.stroke ?? "").includes("danger-strong"), "Out drawn whole in red").toBe(true);
+          if (ring.tone === "healthy") expect(ring.stroke).toContain("success-strong");
+        }
+        const { filled, loudSelected } = await fillsAndSelection(page, "[data-testid='accounts-screen']");
+        expect(filled, "the view's one fill").toEqual(["Add an app"]);
+        expect(loudSelected).toEqual([]);
+        expect(await loops(page, "[data-testid='accounts-screen']")).toBe(0);
+        expect(await foldsKeepChevrons(page, "[data-testid='accounts-screen']")).toBeGreaterThan(0);
+        expect(await axeOn(page, "[data-testid='accounts-screen']"), "axe on Accounts").toEqual([]);
+      });
+    }
+  }
+
+  test(`(xiv) Accounts' Apps view: a room chip is loud only where that App's own work stops — ${theme}`, async ({ page }) => {
+    await openAccounts(page, theme, WIDE, "busy", "apps", true);
+    await budgetHolds(page, "apps", "[data-testid='accounts-apps']");
+    const chips = await page.getByTestId("accounts-app-room").evaluateAll((all) => all.map((chip) => ({ level: Number((chip as HTMLElement).dataset.level), loud: /text-(danger|warning)/.test(chip.className.split(" ").filter((c) => c.startsWith("text-")).join(" ")), kind: (chip as HTMLElement).dataset.kind })));
+    expect(chips.length).toBeGreaterThan(2);
+    for (const chip of chips) expect(chip.loud, JSON.stringify(chip)).toBe(chip.level >= (chip.kind === "out" ? 3 : 2));
+    expect(chips.filter((c) => c.loud).length, "Claude app · Personal out under its sessions, ChatGPT at 8 % under its own").toBe(2);
+    // No frame, no rules (round 2); the kind chips are their fill.
+    const list = await page.getByTestId("accounts-apps").evaluate((ul) => ({ border: getComputedStyle(ul).borderTopWidth, rules: [...ul.children].filter((li) => getComputedStyle(li).borderTopWidth !== "0px").length }));
+    expect(list).toEqual({ border: "0px", rules: 0 });
+    expect(await axeOn(page, "[data-testid='accounts-screen']"), "axe on the Apps view").toEqual([]);
+  });
+
+  for (const [name, which] of [["Claude Pro", "out"], ["Codex Pro", "low"]] as const) {
+    test(`(xiv) an Account's page, ${which}: low or out said once per area, its limits calm — ${theme}`, async ({ page }) => {
+      await openAccountPage(page, theme, WIDE, name, "busy", true);
+      for (const area of ["[data-testid='page-header']", "[data-testid='account-affects']", "[data-testid='account-limits']"]) await budgetHolds(page, area, area);
+      // What this affects and the header carry it; Limits keeps the room's colour in calm words.
+      expect(await loudWords(page, "[data-testid='account-limits']"), "loud words in Limits").toEqual([]);
+      expect(await loudMarks(page, "[data-testid='account-affects']"), "What this affects says it once").toBe(1);
+      for (const ring of await rings(page, "[data-testid='account-limits']")) expect(ring.stroke ?? "").not.toContain("accent");
+      const { filled } = await fillsAndSelection(page, "[data-testid='account-page']");
+      expect(filled, "the page's one fill").toEqual(["New session"]);
+      expect(await loops(page, "[data-testid='account-page']")).toBe(0);
+      expect(await axeOn(page, "[data-testid='account-page']"), "axe on the Account's page").toEqual([]);
+    });
+  }
+
+  for (const [app, size] of [["Claude app · Work Max", WIDE], ["Claude app · Work Max", NARROW], ["Claude Code CLI · Work Max", WIDE]] as const) {
+    test(`(xiv) an App's page is calm: ${app} — ${size.width}, ${theme}`, async ({ page }) => {
+      await openAppPage(page, theme, size, app, "busy", true);
+      await budgetHolds(page, "header", "[data-testid='page-header']");
+      expect(await loudWords(page, "[data-testid='account-limits']"), "loud words in Limits").toEqual([]);
+      for (const ring of await rings(page, "[data-testid='app-page']")) expect(ring.stroke ?? "").not.toContain("accent");
+      const kind = await page.getByTestId("page-header").getByTestId("app-kind").evaluate((chip) => getComputedStyle(chip).borderTopColor);
+      expect(kind, "the kind chip without an edge").toBe("rgba(0, 0, 0, 0)");
+      const { filled } = await fillsAndSelection(page, "[data-testid='app-page']");
+      expect(filled.length, `one fill: ${JSON.stringify(filled)}`).toBe(1);
+      expect(await loops(page, "[data-testid='app-page']")).toBe(0);
+      expect(await axeOn(page, "[data-testid='app-page']"), "axe on the App's page").toEqual([]);
+    });
   }
 }
