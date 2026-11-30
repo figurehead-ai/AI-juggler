@@ -1,4 +1,5 @@
-import { cleanup, fireEvent, render, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, waitFor, within } from "@testing-library/react";
+import { dismissToast, resetToasts, undoToast } from "./Toast";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BudgetCaps, spentWords } from "./BudgetCaps";
 import { capHeadline, CapNeedItems, useCapNeeds } from "./BudgetNeeds";
@@ -43,7 +44,10 @@ beforeEach(() => {
   delete seams().__AIJ_BUDGETS__;
   delete seams().__AIJ_BUDGET_CALLS__;
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  resetToasts();
+});
 
 describe("AJ-E1514 caps on Usage", () => {
   it("says what a cap is for, and that nothing is stopped, before there is one", async () => {
@@ -87,6 +91,24 @@ describe("AJ-E1514 caps on Usage", () => {
     expect(caps.querySelectorAll("[data-testid='cap-row'] [class*='rounded-card']")).toHaveLength(0);
   });
 
+  it("AJ-E3619 rank 18: past 5 projects the group is a picker of several, with search; 80% and 100% said live", async () => {
+    const many = PROJECTS.slice(0, 1).flatMap((base) => ["a1", "a2", "a3", "a4", "a5", "a6", "a7"].map((name) => ({ ...base, id: `p-${name}`, name })));
+    const view = render(<BudgetCaps accounts={ACCOUNTS} projects={many} />);
+    fireEvent.click(view.getByTestId("cap-add"));
+    const sheet = within(view.getByTestId("cap-sheet"));
+    fireEvent.change(sheet.getByTestId("cap-amount"), { target: { value: "100" } });
+    expect(view.getByTestId("cap-sheet").textContent).toContain("At 80%");
+    expect(view.getByTestId("cap-sheet").textContent).not.toContain("80 %");
+    fireEvent.click(sheet.getByLabelText("A group of projects, in any app"));
+    expect(sheet.queryByLabelText("a1")).toBeNull();
+    fireEvent.click(sheet.getByTestId("cap-project-picker"));
+    expect(view.getByTestId("cap-project-picker-search")).toBeTruthy();
+    fireEvent.click(view.getByTestId("cap-project-picker-p-a3"));
+    fireEvent.click(view.getByTestId("cap-project-picker-p-a5"));
+    expect(view.getByTestId("cap-project-picker").textContent).toBe("a3, a5");
+    expect(view.getByTestId("cap-project-picker-p-a3").getAttribute("aria-checked")).toBe("true");
+  });
+
   it("sets a cap for a group of projects from the form", async () => {
     const view = render(<BudgetCaps accounts={ACCOUNTS} projects={PROJECTS} />);
     fireEvent.click(view.getByTestId("cap-add"));
@@ -112,9 +134,24 @@ describe("AJ-E1514 caps on Usage", () => {
     seams().__AIJ_BUDGETS__ = [cap({})];
     const view = render(<BudgetCaps accounts={ACCOUNTS} projects={PROJECTS} />);
     await waitFor(() => expect(view.getByTestId("cap-row")).toBeTruthy());
-    fireEvent.click(view.getByRole("button", { name: /Remove — Acme/ }));
-    await waitFor(() => expect(view.queryByTestId("cap-row")).toBeNull());
-    expect(seams().__AIJ_BUDGET_CALLS__).toEqual([{ call: "remove", args: { id: "cap-1" } }]);
+    // AJ-E3619 rank 18: Remove is in the card's ⋯ menu, with Undo (PAT-DES-1).
+    fireEvent.click(view.getByRole("button", { name: "More for Acme" }));
+    fireEvent.click(view.getByRole("menuitem", { name: /Remove the cap/ }));
+    expect(view.queryByTestId("cap-row")).toBeNull();
+    expect(seams().__AIJ_BUDGET_CALLS__).toBeUndefined();
+    await act(async () => {
+      await undoToast("cap-remove-cap-1");
+    });
+    expect(view.getByTestId("cap-row")).toBeTruthy();
+    expect(seams().__AIJ_BUDGET_CALLS__).toBeUndefined();
+    // Removed for good once its window ends (closing the toast ends it).
+    fireEvent.click(view.getByRole("button", { name: "More for Acme" }));
+    fireEvent.click(view.getByRole("menuitem", { name: /Remove the cap/ }));
+    await act(async () => {
+      dismissToast("cap-remove-cap-1");
+    });
+    await waitFor(() => expect(seams().__AIJ_BUDGET_CALLS__).toEqual([{ call: "remove", args: { id: "cap-1" } }]));
+    expect(view.queryByTestId("cap-row")).toBeNull();
   });
 
   it("never shows usage it couldn't price as $0", () => {
