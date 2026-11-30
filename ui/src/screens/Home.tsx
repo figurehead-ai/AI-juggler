@@ -114,6 +114,7 @@ export function HomeScreen({
   thisMac: given,
   onOpenCleanup,
   onOpenThisMac,
+  onOpenUsage,
   loading = false,
 }: {
   /** AJ-E1503: the first load hasn't answered yet (placeholders). */
@@ -142,6 +143,8 @@ export function HomeScreen({
   onOpenCleanup?: () => void;
   /** AJ-E1528: the This Mac page. */
   onOpenThisMac?: () => void;
+  /** AJ-E3704 W10: the Usage page (a day's usage in the feed). */
+  onOpenUsage?: () => void;
   /** ⌘K's search (the shell's). */
   onSearch?: () => void;
 }): JSX.Element {
@@ -348,7 +351,7 @@ export function HomeScreen({
       onNewSession={onNewSession}
       onOpenApp={() => document.querySelector<HTMLElement>("[data-testid='home-apps'] li button")?.focus()}
       actions={{
-        open: (item) => openFeedItem(item, { host, onOpenSession, onOpenThisMac }),
+        open: (item) => openFeedItem(item, { host, onOpenSession, onOpenThisMac, onOpenUsage }),
         review: (id) => {
           const session = sessions.find((one) => one.id === id);
           if (session) void act(session, "reviewed");

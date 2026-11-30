@@ -21,6 +21,7 @@ function doors(): FeedDoors & { calls: string[] } {
     calls,
     onOpenSession: (id) => calls.push(`session:${id}`),
     onOpenThisMac: () => calls.push("this-mac"),
+    onOpenUsage: () => calls.push("usage"),
     host: {
       openConversationById: (account, id) => calls.push(`conversation:${account}/${id}`),
       openPool: (id) => calls.push(`pool:${id}`),
@@ -48,6 +49,8 @@ describe("AJ-E3702 R11 — each kind opens its thing", () => {
     ["a reset", item("reset", "switches", { account_id: "side" }), "account:side"],
     ["a renewal", item("renewal", "switches", { account_id: "side" }), "account:side"],
     ["This Mac", item("this_mac", "this_mac", { page: "this_mac" }), "this-mac"],
+    // AJ-E3704 W10: a day's usage opens Usage, even when it names an Account.
+    ["a day's usage", item("usage_day", "switches", { account_id: "work" }), "usage"],
     ["a project's own news", item("update", "all", { project_id: "p9" }), "project:p9"],
   ])("%s", (_name, one, door) => {
     const to = doors();

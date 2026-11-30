@@ -26,4 +26,4 @@ Fixtures only, never real data. The usability answers (PAT-USE) are in the task 
 
 ## Open
 
-- W10's door: a day's item doesn't open Usage for that day yet (its Open does nothing). Home has no route to the Usage page; it needs one beside `onOpenThisMac` (Home and App are E3619's screens this release).
+- W10's door: fixed by the coordinator (Opus): a day's item opens the Usage page (`FeedDoors.onOpenUsage`, wired from the shell beside `onOpenThisMac`); `feed-open.test.ts` "a day's usage" (it opens Usage even when the item names an Account). The page opens on today's view, not that day; picking the day there is the Usage page's own control.
