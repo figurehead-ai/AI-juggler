@@ -32,15 +32,9 @@ while IFS= read -r hit; do
   echo "SECRET PATTERN: $hit"; fail=1
 done < <(grep -rInE "$patterns" docs/qa/evidence/ 2>/dev/null || true)
 
-# --- 3) _index.md freshness: every manifest dir appears in the index ------
-for d in docs/qa/evidence/*/; do
-  id="$(basename "$d")"
-  [ "$id" = _template ] && continue
-  [ "$id" = _gallery ] && continue
-  if ! grep -q "^| $id " docs/qa/evidence/_index.md 2>/dev/null; then
-    echo "MISSING FROM _index.md: $id (regenerate: scripts/evidence_index.sh)"; fail=1
-  fi
-done
+# --- 3) _index.md: exactly a fresh generation from the manifests ---------
+# (the generator is its only writer; a hand edit or a truncation fails here)
+./scripts/evidence_index.sh --check || fail=1
 
 # --- 4) walk captures: each redacted and checked by eye (sidecar hash) ---
 python3 scripts/qa/check_captures.py || fail=1
