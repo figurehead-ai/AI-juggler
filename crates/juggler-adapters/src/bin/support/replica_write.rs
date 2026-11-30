@@ -200,6 +200,21 @@ fn claude_lines(
     out
 }
 
+/// What makes this run's ids its own: the session's id and when the run
+/// started. Each id the vendor writes is unique (a response's
+/// `message.id`, an agent's id); stand-ins started in the same second
+/// shared theirs (AJ-E805 R3, 0.5.4), so the usage store took every one of
+/// their responses for a copy shared between sessions.
+fn run_tag(opts: &WriteOptions) -> String {
+    let session: String = opts
+        .session_id
+        .chars()
+        .filter(char::is_ascii_alphanumeric)
+        .take(12)
+        .collect();
+    format!("{session}{:x}", opts.started)
+}
+
 /// Placeholder words `bytes` long (never real content).
 fn filler(bytes: usize) -> String {
     const WORDS: &str = "replica placeholder text for a working session's tool output ";
@@ -223,8 +238,8 @@ fn claude_work_lines(
             "entrypoint": "cli",
         })
     };
-    let message = format!("msg_{}_{turn}", opts.started);
-    let request = format!("req_{}_{turn}", opts.started);
+    let message = format!("msg_{}_{turn}", run_tag(opts));
+    let request = format!("req_{}_{turn}", run_tag(opts));
     let usage = serde_json::json!({"input_tokens": 6 + turn % 5, "cache_creation_input_tokens": 900,
         "cache_read_input_tokens": 24_000 + turn * 40, "output_tokens": 180, "service_tier": "standard"});
     let assistant = |content: serde_json::Value| {
@@ -271,7 +286,7 @@ fn claude_work_lines(
             line["message"] = assistant(serde_json::json!({"type": "text", "text": filler(1_200)}));
         });
     }
-    let tool = format!("toolu_{}_{turn}", opts.started);
+    let tool = format!("toolu_{}_{turn}", run_tag(opts));
     next(&mut out, "assistant", "tool", &|line| {
         line["requestId"] = serde_json::json!(request);
         line["message"] = assistant(
@@ -421,7 +436,7 @@ impl Agents {
     fn seed(opts: &WriteOptions, finished: u64) -> Result<Vec<serde_json::Value>, String> {
         let mut lines = Vec::new();
         for n in 0..finished {
-            let agent = format!("a{:x}{n:04}", opts.started);
+            let agent = format!("a{}{n:04}", run_tag(opts));
             agent_files(opts, &agent, 12)?;
             lines.extend(agent_start_lines(opts, &agent));
             lines.push(agent_end_line(opts, &agent));
@@ -448,7 +463,7 @@ impl Agents {
             )?;
         }
         if turn.is_multiple_of(5) {
-            let agent = format!("r{:x}{turn:05}", opts.started);
+            let agent = format!("r{}{turn:05}", run_tag(opts));
             agent_files(opts, &agent, 0)?;
             lines.extend(agent_start_lines(opts, &agent));
             self.running.push((agent, turn));
