@@ -90,7 +90,7 @@
 **Research basis**: `docs/research/calm-attention/proposal.md` §(a)–(c2), §(f); `audit.md` §1 (root causes) and §6 (the count); `research.md` §§1–3.
 **Handover note**: another session may already be editing `ui/src/styles.css` and an `attention-tokens` test on `release/0.5`: read the tree and its log first, build on what is there, and never commit its files (`git commit -- <paths>`). The level is computed in the UI from data the backend already sends; if a fact is missing, add it to the read model, not a tool check in the UI. Keep `.dot-live` at three iterations; the proposal's "remove it" is replaced by 0.4.5's rule.
 
-### AJ-E3602 One count of what needs you: L2 and L3, in the rail, the bell, the title and the tray | Status: IN-PROGRESS (2026-11-30: R2–R6 pass, and so does R1 on every surface the window draws (the rail, the bell, Home's title and pinned zone, the window's title); R1's tray and app-badge row waits on two Rust tests the coordinator runs (no cargo in this batch), then the task is DONE: docs/qa/evidence/AJ-E3602/manifest.md) | Priority P0 | Effort S | Depends: AJ-E3601
+### AJ-E3602 One count of what needs you: L2 and L3, in the rail, the bell, the title and the tray | Status: DONE (2026-11-30: R1–R6 PASS, `docs/qa/evidence/AJ-E3602/manifest.md`; R1's tray and badge by its Rust tests on 0346830c2; R3 amended to the approved mock) | Priority P0 | Effort S | Depends: AJ-E3601
 **Goal**: The number that says "things waiting on you" means exactly that, and agrees everywhere.
 **User story**: As someone glancing at the bell, the number is how many things wait on me, not how many I could look at.
 **UI**: yes
