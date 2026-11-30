@@ -252,8 +252,16 @@
 **Research basis**: AJ-E1509's restart limits (`sessions::restart`).
 **Handover note**: tries are counted in memory, as a session's are; an AI Juggler restart counts again.
 
-### AJ-E2113 An ended session files under the App whose own list shows it; a running one where it runs | Status: TODO | Priority P1 | Effort M | Depends: ADR-0032, D-102
+### AJ-E2113 An ended session files under the App whose own list shows it; a running one where it runs | Status: DONE (0.5.4, 2026-11-30: D-159 recorded first; one backend rule, `places::session_app`, read by every surface; R1–R4 PASS by the shared fixture in Rust and the UI, `docs/qa/evidence/AJ-E2113/manifest.md`; the real-Mac presence record is the walk batch's) | Priority P1 | Effort M | Depends: ADR-0032, D-102
 **Goal**: Go to finds a session where the user would look for it.
+**UI**: yes (where an ended session is filed; no new control)
+**Usability reasoning** (Opus, 2026-11-30, before building; re-checked against the built rail, App page, Search and chip by the fixture tests):
+(1) **Who uses it, and what they expect.** Someone who works in a Claude app profile and sometimes continues a conversation in AI Juggler's terminal. Under "Claude app · <profile>" they expect what that profile's own sidebar lists, the conversations they continued elsewhere included.
+(2) **What a newcomer sees.** Nothing new to learn: the session is a row under the profile, with its usual name, state and chip. While it runs in AI Juggler's terminal it sits under "Claude Code CLI · <folder>", where it runs, with the same row.
+(3) **The value, in one place.** One rule in the backend (`places::session_app`, D-159) that the rail, the App page, Search (⌘K), the session's chip and Accounts' counts all read, so a session's chip, its row and its App's count always agree, and nothing is listed twice.
+(4) **When it's unavailable or empty.** A profile whose records don't name the conversation (or no profile at all): the session stays in the App it ran in. A profile AI Juggler doesn't remember: the same.
+(5) **System prompts.** None.
+(6) **What could surprise.** A session seeming to "move" from the CLI App to the profile when it ends. This mirrors the Claude app's own sidebar, which lists it there all along, and the rail's open row still says where it runs while it runs. The CLI App on a profile's folder disappears from Inactive apps once nothing else counts under it (D-102: a profile's folder is a CLI App only while something counts there).
 **Context**: the 0.4.6 presence report (25f5cd67a). Four of aij-test's Claude-app conversations were later resumed in an AI Juggler terminal. 0.4.6 files them under "Claude Code CLI · aij-test", where they ran (D-102's documented rule: consistent, nothing twice), but the Claude app's own sidebar lists all 26, so the user looks for them under the profile. The coordinating session's ruling for 0.5, 2026-11-16.
 **Requirements**:
 1. A **running** session SHALL file under the App it runs in, as today.

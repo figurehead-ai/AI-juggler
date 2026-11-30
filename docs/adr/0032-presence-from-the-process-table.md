@@ -155,7 +155,7 @@ its snapshot. Nothing else decides what runs or who owns a session.
 5. **One label per App, in Rust.** `presence` gives each App one
    identity: its kind, its app word, its profile (none for the default
    instance) and its label. The rail's data and the Floor read it.
-6. **Who started a session decides the App of an ended one.** Claude's
+6. **Who started a session decides the App of an ended one** (amended by 11: an AI Juggler session whose conversation a desktop App's records name is that App's once ended). Claude's
    `entrypoint`: `claude-desktop` and the app's own Agent SDK runs
    (`sdk-ts`) are the desktop App's; `cli` (a terminal) and `sdk-cli` (a
    script's `claude -p`) a CLI App's. Codex's `originator`: any
@@ -229,6 +229,15 @@ its snapshot. Nothing else decides what runs or who owns a session.
     real-Mac check counts each Claude app profile's own interactive
     sessions from `ps` and their pid files, and fails when Open now shows
     fewer open under it (`presence_check.py`'s `open_in_apps`).
+
+11. **An ended session is where its App's own list shows it (D-159,
+    AJ-E2113, 0.5.4).** Amends 6 and 10: a running session is the App it
+    runs in, as before; an ended one is the desktop App whose own records
+    name its conversation, even when AI Juggler ran it last in a
+    terminal, otherwise the App it ran in (`places::session_app`). 10's
+    "the ended rule is unchanged" no longer holds: once the other process
+    ends, the AI Juggler session stands for its conversation again, filed
+    by this rule. The window reads the answer (`InstanceInfo::app`).
 
 ### Evidence (the maintainer's Mac, read-only, 2026-11-11)
 
