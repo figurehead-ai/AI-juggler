@@ -41,6 +41,8 @@ export function PoolCardRows({ list, sessions, now, names: page, renderOwn, rend
       rowHeight={56}
       skeletonRows={3}
       testId="pool-cards"
+      // AJ-E3605 (D-117): a pool's member rows on their box's tone, no edge, no rules.
+      calm
       empty={<p className="text-xs text-ink-2">No sessions here yet. Move one in from its menu in the list.</p>}
       renderRow={(row) => <CardRow card={row.card} session={sessions.find((session) => session.id === row.session.id) ?? row.session} named={names} now={now} heldBy={row.held_by} own={renderOwn ? (name) => renderOwn(row, name) : undefined} role={renderRole ? (name) => renderRole(row, name) : undefined} />}
     />
