@@ -6,6 +6,7 @@
 import { describe, expect, it } from "vitest";
 import { render } from "@testing-library/react";
 import { CONDITION_LINE, NOUN } from "../components/watches/watches-words";
+import { KINDS } from "../components/notification-kinds";
 import { levelWords } from "../components/MachineStatusLine";
 import { LegendLevels } from "../components/LegendLevels";
 import { WatchesHead } from "../components/watches/WatchesHead";
@@ -24,7 +25,9 @@ const source = (path: string): string => {
 describe("AJ-E1548 #8 #10 #28: one meaning per word", () => {
   it("Finishes is a session ending on its own; a watch's turn end is said as a turn", () => {
     // Settings › Notifications and the feed: "A session finishes" is the session's end.
-    expect(source("../components/NotificationSettings.tsx")).toContain('label: "A session finishes", hint: "It ended on its own, not stopped by you."');
+    // AJ-E3619 rank 1 moved the kinds' words into notification-kinds.
+    expect(KINDS.finished.label).toBe("A session finishes");
+    expect(KINDS.finished.hint).toBe("It ended on its own, not stopped by you.");
     // Watches: the turn's end, never a bare "finish".
     expect(CONDITION_LINE.finishes).toBe("Its turn ends and it waits for you");
     expect(NOUN.finishes).toBe("A turn ending");

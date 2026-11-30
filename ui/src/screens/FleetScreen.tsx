@@ -6,7 +6,12 @@ import { ClockSkewNote, ConnectionChip, SyncChip } from "../components/FleetChip
 import { AccountMacsCard } from "../components/AccountMacsCard";
 import { useCallback, useEffect, useRef, useState, type JSX } from "react";
 import { Button, Card, Chip } from "../components/primitives";
-import { IconFleet } from "../components/icons";
+import { IconFleet, IconShield } from "../components/icons";
+import { IconRemove } from "../components/icons-actions";
+import { IconLeave } from "../components/icons-menu";
+import { IconRestart } from "../components/icons-settings";
+import { Fact, FactPanel } from "../components/FactPanel";
+import { MACHINE_WORD, THIS_MACHINE, THIS_MACHINE_IN_TEXT } from "../lib/machine-words";
 import { PairingWizard, type PairingMode } from "./PairingWizard";
 import { errorText } from "../lib/bridge";
 import { fleetPeers } from "../lib/ipc/fleet";
@@ -444,6 +449,27 @@ export function FleetScreen({
                 : "Reset trust"
           }
           onCancel={() => setConfirm(null)}
+          // AJ-E3619 rank 15 (D-126 batch 2): the compact confirm, its
+          // icon, the object named, and what is removed and what stays.
+          icon={confirm.kind === "unpair" ? IconLeave : IconRestart}
+          subtitle={confirm.kind === "unpair" ? confirm.peer.label : `Every paired ${MACHINE_WORD}`}
+          facts={
+            <FactPanel label="What happens">
+              <Fact icon={IconRemove} label="Removes">
+                {confirm.kind === "unpair"
+                  ? `${confirm.peer.label}'s pairing with ${THIS_MACHINE_IN_TEXT}, and its access`
+                  : confirm.kind === "reset-identity"
+                    ? `${THIS_MACHINE}'s identity and fingerprint, and every pairing`
+                    : "Every pairing, and each one's access"}
+              </Fact>
+              <Fact icon={IconShield} label="Keeps" tone="done">
+                Sessions, settings and history on both sides
+              </Fact>
+              <Fact icon={IconFleet} label="Again">
+                {confirm.kind === "unpair" ? "Pair it again with a new code" : "Pair each one again with a new code"}
+              </Fact>
+            </FactPanel>
+          }
           onConfirm={() =>
             void run(() =>
               confirm.kind === "unpair"
@@ -455,10 +481,10 @@ export function FleetScreen({
           }
         >
           {confirm.kind === "unpair"
-            ? `${confirm.peer.label} will no longer connect to this Mac. To use it again you'll pair it again with a new code.`
+            ? `It no longer connects to ${THIS_MACHINE_IN_TEXT}.`
             : confirm.kind === "reset-identity"
-              ? "This Mac gets a new identity and fingerprint. Every paired machine is removed and must pair again."
-              : "Every paired machine is removed. You'll pair each one again with a new code."}
+              ? `${THIS_MACHINE} gets a new identity; every paired ${MACHINE_WORD} must pair again.`
+              : `Every paired ${MACHINE_WORD} must pair again.`}
         </ConfirmSheet>
       )}
     </Page>

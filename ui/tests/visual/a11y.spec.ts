@@ -1879,10 +1879,14 @@ for (const theme of ["dark", "light"] as const) {
     await page.locator('[data-instance-id="sess-6"]').first().click(); // finished
     await page.getByTestId("header-relaunch").click();
     await expect(page.getByTestId("identity-mismatch")).toBeVisible();
-    await expect(page.getByTestId("identity-switch")).toBeFocused();
+    // AJ-E3619 rank 10: focus starts on the chosen card; Tab leaves the
+    // group for Cancel, then the one primary.
+    await expect(page.getByTestId("identity-mismatch").locator("input:checked")).toBeFocused();
     expect(await scanSeriousWithConfirm(page)).toHaveLength(0);
     await page.keyboard.press("Tab");
-    await expect(page.getByTestId("identity-recheck")).toBeFocused();
+    await expect(page.getByTestId("identity-cancel")).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(page.getByTestId("identity-switch")).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(page.getByTestId("identity-mismatch")).toHaveCount(0);
   });
@@ -1936,7 +1940,7 @@ for (const theme of ["dark", "light"] as const) {
     // AJ-E1533: relaunch an ended session from its page header.
     await page.locator('[data-instance-id="sess-6"]').first().click(); // finished
     await page.getByTestId("header-relaunch").click();
-    await expect(page.getByTestId("isolation-worktree")).toBeFocused();
+    await expect(page.getByTestId("isolation-worktree").locator("input")).toBeFocused();
     expect(await scanSeriousWithConfirm(page)).toHaveLength(0);
   });
 }

@@ -47,7 +47,10 @@ describe("RemoteCleanup", () => {
     const view = render(<RemoteCleanup />);
     fireEvent.click(await view.findByTestId("remote-cleanup-clean"));
     const sheet = view.getByTestId("remote-cleanup-confirm");
-    expect(sheet.textContent).toContain("checks again that pid 4242");
+    // AJ-E3619 rank 15: the compact confirm, what it touches as facts.
+    expect(sheet.textContent).toContain("Mac mini asks it to quit, and stops it if it doesn't.");
+    expect(sheet.textContent).toContain("pid 4242");
+    expect(sheet.textContent).toContain("It's still the process recorded; if anything changed, nothing is touched");
     expect(document.activeElement?.textContent).toBe("Cancel");
     await act(async () => {
       fireEvent.click(view.getByTestId("remote-cleanup-yes"));

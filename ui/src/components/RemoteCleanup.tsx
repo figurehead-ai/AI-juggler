@@ -8,6 +8,9 @@ import type { RemoteProcessInfo } from "../types/generated/RemoteProcessInfo";
 import { cliAppName } from "../lib/app-name";
 import { providerDisplayName } from "../lib/providers";
 import { ConfirmSheet } from "./ConfirmSheet";
+import { Fact, FactPanel } from "./FactPanel";
+import { IconShield } from "./icons";
+import { IconBroom, IconStop } from "./icons-actions";
 
 /**
  * AJ-E707 — paired machines' processes on the Processes page, grouped
@@ -155,10 +158,32 @@ export function RemoteCleanup(): JSX.Element | null {
           busy={busy}
           onCancel={() => setConfirm(null)}
           onConfirm={() => void clean(confirm.machine, confirm.row)}
+          // AJ-E3619 rank 15 (D-126 batch 2): rich-compact: icon, the
+          // object named, and what is touched and what isn't as facts.
+          icon={IconBroom}
+          subtitle={confirm.row.account_label ? cliAppName(confirm.row.provider, confirm.row.account_label) : "Its session ended"}
+          facts={
+            <FactPanel label="What happens">
+              <Fact icon={IconStop} label="Stops">
+                <span>
+                  <span className="font-mono">{confirm.row.name || "the process"}</span> <span className="text-ink-2">pid {confirm.row.pid}{confirm.row.ports ? ` · frees :${confirm.row.ports}` : ""}</span>
+                </span>
+              </Fact>
+              {confirm.machine.processes.some((other) => other.instance_id === confirm.row.instance_id && !other.verified) && (
+                <Fact icon={IconShield} label="Leaves">
+                  {confirm.machine.processes
+                    .filter((other) => other.instance_id === confirm.row.instance_id && !other.verified)
+                    .map((other) => `${other.name} (not verified, never touched)`)
+                    .join(", ")}
+                </Fact>
+              )}
+              <Fact icon={IconShield} label="Checks first" tone="done">
+                It's still the process recorded; if anything changed, nothing is touched
+              </Fact>
+            </FactPanel>
+          }
         >
-          {confirm.machine.label} checks again that pid {confirm.row.pid} is still the process it recorded for{" "}
-          {confirm.row.account_label ? cliAppName(confirm.row.provider, confirm.row.account_label) : "that session"}, then asks it to quit and stops it if
-          it doesn't. If anything changed, nothing is touched.
+          {confirm.machine.label} asks it to quit, and stops it if it doesn't.
         </ConfirmSheet>
       )}
     </section>

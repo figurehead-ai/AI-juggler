@@ -1,6 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "./primitives";
-import { ChoiceOption, Disclosure } from "./controls";
+import { Disclosure, RadioCard, RadioCards, type ControlIcon } from "./controls";
+import { Alert } from "./Alert";
+import { Fact, FactPanel } from "./FactPanel";
+import { Section } from "./Section";
+import { LogoTile } from "./ToolLogo";
+import { IconHelpers, IconShield, IconSubtasks } from "./icons";
+import { IconStop } from "./icons-actions";
+import { IconClock } from "./icons-menu";
 import { errorText } from "../lib/bridge";
 import { killDisplayName, probablyWords } from "../lib/process-words";
 import { proofWords } from "../lib/process-states";
@@ -84,6 +91,9 @@ export interface KillExecuteData {
 }
 
 export type KillScope = "pid" | "pgid" | "tree";
+
+/** AJ-E3619 rank 15 (D-126 batch 2): each scope's icon on its card. */
+const SCOPE_ICONS: Record<KillScope, ControlIcon> = { pid: IconStop, pgid: IconHelpers, tree: IconSubtasks };
 
 export interface KillBridge {
   verify: (session: string, pid: number) => Promise<KillVerifyData>;
@@ -357,15 +367,20 @@ export function KillSheet(props: {
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="w-full max-w-lg rounded-card border border-hairline bg-surface shadow-dialog"
-        headerClassName="flex items-start justify-between gap-4 p-4"
+        size="M"
+        className="w-full rounded-card border border-hairline bg-surface shadow-dialog"
+        headerClassName="flex items-start justify-between gap-4 px-5 pt-5 pb-1"
         header={
           <>
-          <div>
-            <h2 className="text-sm font-semibold">{title}</h2>
-            <p className="mt-0.5 text-label text-muted" data-testid="sheet-where">
-              {props.where ?? "In this session"}
-            </p>
+          {/* AJ-E3619 rank 15 (D-126 batch 2): rich-compact (DLG-2): the icon tile, title and where. */}
+          <div className="flex min-w-0 items-start gap-3">
+            <LogoTile icon={IconStop} size={40} />
+            <div className="flex min-w-0 flex-col">
+              <h2 className="type-section">{title}</h2>
+              <p className="type-help mt-0.5" data-testid="sheet-where">
+                {props.where ?? "In this session"}
+              </p>
+            </div>
           </div>
           <button
             onClick={() => close(phase === "report")}
@@ -379,29 +394,24 @@ export function KillSheet(props: {
           </button>
           </>
         }
-        bodyClassName="p-4 text-meta text-muted"
-        footerClassName="flex items-center justify-end gap-2 p-3"
+        bodyClassName="px-5 pt-3 pb-4 text-meta text-muted"
+        footerClassName="flex items-center justify-end gap-2 px-5 py-3"
         footer={
           <>
           {phase !== "running" && (
-            <Button variant="secondary" onClick={() => close(phase === "report")}>
+            <Button variant={phase === "report" ? "secondary" : "ghost"} onClick={() => close(phase === "report")}>
               {phase === "report" ? "Done" : "Cancel"}
             </Button>
           )}
           {/* Req.1/Req.2: the confirm exists ONLY behind a passed
               verification — the refused state renders no button at
-              all (not disabled-with-tooltip). */}
+              all (not disabled-with-tooltip). The kit's danger
+              Button (PR-11), not a hand-made filled red one. */}
           {phase === "ready" && verify !== null && (
-            <button
-              type="button"
-              ref={confirmRef}
-              onClick={confirm}
-              className="rounded-xl border border-danger bg-danger px-3 py-1.5 text-meta font-medium text-canvas transition-opacity hover:opacity-90 outline-none focus-visible:ring-1 focus-visible:ring-danger focus-visible:ring-offset-1 focus-visible:ring-offset-surface"
-              data-testid={`kill-confirm-${props.pid}`}
-            >
-              Stop {name} (PID {props.pid})
+            <Button variant="danger" ref={confirmRef} onClick={confirm} data-testid={`kill-confirm-${props.pid}`}>
+              Stop {name}
               {goalPort !== null ? ` and free :${goalPort}` : ""}
-            </button>
+            </Button>
           )}
           </>
         }
@@ -436,106 +446,94 @@ export function KillSheet(props: {
           </div>
         )}
 
-        {phase === "ready" && verify !== null && (
-          <div data-testid={`kill-ready-${props.pid}`}>
-            {/* One plain proof line; the facts behind it on demand. */}
-            <p className="text-body text-ink" data-testid={`kill-proof-${props.pid}`}>
-              {proofWords({ observed: props.observed === true, sessionEnded: props.sessionEnded === true, ports: verify.ports })}
-            </p>
-            {targetWarning !== null && (
-              <p className="mt-1 text-warning" data-testid={`kill-unsaved-${props.pid}`}>
-                {targetWarning}
-              </p>
-            )}
-            <Disclosure className="mt-2" testId={`kill-details-${props.pid}`} summary="Details">
-              <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 font-mono text-label">
-                <dt className="text-muted">command</dt>
-                <dd className="break-all text-ink" data-testid={`kill-cmdline-${props.pid}`}>
-                  {verify.cmdline}
-                </dd>
-                <dt className="text-muted">program</dt>
-                <dd className="break-all">{verify.exe_path || "—"}</dd>
-                <dt className="text-muted">folder</dt>
-                <dd className="break-all">{verify.cwd}</dd>
-                <dt className="text-muted">ports</dt>
-                <dd>
-                  {verify.ports.length > 0
-                    ? verify.ports.map((p) => `:${p}`).join(" ")
-                    : "none"}
-                </dd>
-                <dt className="text-muted">checked</dt>
-                <dd className="font-sans">
-                  {props.observed === true
-                    ? "AI Juggler saw it in the session; its start time, program and boot match the process running now."
-                    : "AI Juggler recorded it when it started it; its start time and program match the process running now."}
-                </dd>
-              </dl>
-            </Disclosure>
-
-            {props.onlyThisProcess ? (
-              <p className="mt-3 text-label text-muted" data-testid={`kill-only-${props.pid}`}>
-                {props.onlyThisProcess}
-              </p>
-            ) : (
-              <fieldset className="mt-3">
-                <legend className="text-label font-medium text-ink">What to stop</legend>
-                <div className="-mx-2 mt-1 flex flex-col gap-0.5" role="radiogroup" aria-label="What to stop">
-                  {KILL_SCOPES.map((entry) => (
-                    <ChoiceOption key={entry.id} type="radio" name={`kill-scope-${props.pid}`} label={entry.label} hint={entry.hint} checked={scope === entry.id} onChange={() => setScope(entry.id)} data-testid={`kill-scope-${entry.id}-${props.pid}`} />
+        {phase === "ready" && verify !== null && (() => {
+          // AJ-E3619 rank 15 (D-126 batch 2): what is touched and what
+          // isn't, on the "What happens" panel; unsaved state as one
+          // needs-you Alert, only when the chosen scope stops what holds it
+          // (ALR-1); the scopes as RadioCards with icons (RC-2).
+          const stops = verify.members.filter((member) => stopping(verify).includes(member.pid));
+          const left = verify.members.filter((member) => !member.from_ledger);
+          const warning = targetWarning ?? stops.find((member) => member.unsaved_state_warning !== null)?.unsaved_state_warning ?? null;
+          const stopsShown = stops.length > 0 ? stops : [{ pid: props.pid, exe: name ?? "it", role_guess: "" }];
+          return (
+            <div className="flex flex-col gap-4" data-testid={`kill-ready-${props.pid}`}>
+              {warning !== null && (
+                <Alert level="needs-you" title="Unsaved work may be lost." testId={`kill-unsaved-${props.pid}`}>
+                  {warning}
+                </Alert>
+              )}
+              <FactPanel label="What happens">
+                <Fact icon={IconShield} label="Checked" tone="done">
+                  <span data-testid={`kill-proof-${props.pid}`}>{proofWords({ observed: props.observed === true, sessionEnded: props.sessionEnded === true, ports: verify.ports }).replace(/^Checked: /, "")}</span>
+                </Fact>
+                <Fact icon={IconStop} label="Stops">
+                  {stopsShown.map((member, index) => (
+                    <span key={member.pid} data-testid={`kill-member-${member.pid}`}>
+                      <span className="whitespace-nowrap">
+                        <span className="font-mono">{member.exe}</span> <span className="text-ink-2">PID {member.pid}</span>
+                      </span>
+                      {probablyWords(member.role_guess) !== null && <span className="text-muted"> · {probablyWords(member.role_guess)}</span>}
+                      {index < stopsShown.length - 1 && ", "}
+                    </span>
                   ))}
-                </div>
-              </fieldset>
-            )}
+                </Fact>
+                {left.length > 0 && (
+                  <Fact icon={IconShield} label="Leaves">
+                    {left.map((member, index) => (
+                      <span key={member.pid} data-testid={`kill-member-${member.pid}`}>
+                        <span className="font-mono">{member.exe}</span> <span className="text-ink-2">PID {member.pid}</span>
+                        <span className="text-muted"> · not started by AI Juggler: left running</span>
+                        {index < left.length - 1 && ", "}
+                      </span>
+                    ))}
+                  </Fact>
+                )}
+                <Fact icon={IconClock} label="How">
+                  <span data-testid={`kill-platform-${props.pid}`}>
+                    {verify.platform === "TerminateProcess only"
+                      ? "At once: this system has no waiting time to cancel in."
+                      : `Asked to close first; after ${verify.grace_secs} s, what's left is stopped by force. You can cancel while it waits.`}
+                  </span>
+                </Fact>
+              </FactPanel>
 
-            {verify.members.length > 1 && (
-              <div className="mt-3" data-testid={`kill-members-${props.pid}`}>
-                <p className="text-label font-medium text-ink">
-                  In the same process group ({verify.members.length})
+              {props.onlyThisProcess ? (
+                <p className="text-meta text-muted" data-testid={`kill-only-${props.pid}`}>
+                  {props.onlyThisProcess}
                 </p>
-                <ul className="mt-1 flex flex-col gap-1">
-                  {verify.members.map((member) => (
-                    <li
-                      key={member.pid}
-                      className="flex items-center gap-2 rounded-lg bg-surface-2 px-2 py-1 font-mono text-label"
-                      data-testid={`kill-member-${member.pid}`}
-                    >
-                      <span className="text-ink">{member.exe}</span>
-                      <span>PID {member.pid}</span>
-                      {probablyWords(member.role_guess) !== null && (
-                        <span className="font-sans text-muted">{probablyWords(member.role_guess)}</span>
-                      )}
-                      {!member.from_ledger && (
-                        <span className="font-sans text-ink-2">not started by AI Juggler: left running</span>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-                {verify.members
-                  .filter((member) => member.pid !== verify.pid && member.from_ledger && member.unsaved_state_warning !== null)
-                  .map((member) => (
-                    <p
-                      key={member.pid}
-                      className="mt-1 text-warning"
-                      data-testid={`kill-unsaved-${member.pid}`}
-                    >
-                      {member.unsaved_state_warning}
-                    </p>
-                  ))}
-              </div>
-            )}
+              ) : (
+                <Section title="What to stop">
+                  <RadioCards label="What to stop" value={scope} onChange={(next) => setScope(KILL_SCOPES.find((entry) => entry.id === next)?.id ?? "pid")}>
+                    {KILL_SCOPES.map((entry) => (
+                      <RadioCard key={entry.id} value={entry.id} logo={<LogoTile icon={SCOPE_ICONS[entry.id]} size={32} on={scope === entry.id} />} title={entry.label} sub={entry.hint} testId={`kill-scope-${entry.id}-${props.pid}`} />
+                    ))}
+                  </RadioCards>
+                </Section>
+              )}
 
-            {verify.platform === "TerminateProcess only" ? (
-              <p className="mt-3 text-label" data-testid={`kill-platform-${props.pid}`}>
-                On this system a stop is immediate: there's no waiting time to cancel in.
-              </p>
-            ) : (
-              <p className="mt-3 text-label" data-testid={`kill-platform-${props.pid}`}>
-                First each process is asked to close, and AI Juggler waits {verify.grace_secs} s (you can
-                cancel). Only what doesn't close is then stopped by force.
-              </p>
-            )}
-          </div>
-        )}
+              <Disclosure testId={`kill-details-${props.pid}`} summary="Details">
+                <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 font-mono text-label">
+                  <dt className="text-muted">command</dt>
+                  <dd className="break-all text-ink" data-testid={`kill-cmdline-${props.pid}`}>
+                    {verify.cmdline}
+                  </dd>
+                  <dt className="text-muted">program</dt>
+                  <dd className="break-all">{verify.exe_path || "—"}</dd>
+                  <dt className="text-muted">folder</dt>
+                  <dd className="break-all">{verify.cwd}</dd>
+                  <dt className="text-muted">ports</dt>
+                  <dd>{verify.ports.length > 0 ? verify.ports.map((p) => `:${p}`).join(" ") : "none"}</dd>
+                  <dt className="text-muted">checked</dt>
+                  <dd className="font-sans">
+                    {props.observed === true
+                      ? "AI Juggler saw it in the session; its start time, program and boot match the process running now."
+                      : "AI Juggler recorded it when it started it; its start time and program match the process running now."}
+                  </dd>
+                </dl>
+              </Disclosure>
+            </div>
+          );
+        })()}
 
         {phase === "running" && verify !== null && (
           <div data-testid={`kill-running-${props.pid}`}>

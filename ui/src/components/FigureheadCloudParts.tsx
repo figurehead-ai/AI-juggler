@@ -14,6 +14,10 @@ import { vaultStatus } from "../lib/ipc/vault";
 import type { VaultStatusInfo } from "../types/generated/VaultStatusInfo";
 import { MACHINES_WORD, MACHINE_WORD, THIS_MACHINE, THIS_MACHINE_IN_TEXT } from "../lib/machine-words";
 import { ConfirmSheet } from "./ConfirmSheet";
+import { Fact, FactPanel } from "./FactPanel";
+import { IconShield } from "./icons";
+import { IconRemove } from "./icons-actions";
+import { IconCloud } from "./icons-menu";
 
 /** What each cloud feature does and sends (plain words, D-18 §4.5). */
 // AJ-E1548 #17: every machine word from machine-words (one per platform).
@@ -317,9 +321,21 @@ export function Connected({
             setConfirmUnlink(false);
             void run(figureheadUnlink);
           }}
+          // AJ-E3619 rank 15 (D-126 batch 2): the compact confirm.
+          icon={IconCloud}
+          subtitle="Figurehead & Cloud"
+          facts={
+            <FactPanel label="What happens">
+              <Fact icon={IconRemove} label="Removes">
+                {THIS_MACHINE}'s sign-in to Figurehead
+              </Fact>
+              <Fact icon={IconShield} label="Keeps" tone="done">
+                Everything stored on {THIS_MACHINE_IN_TEXT}, and backups already on figurehead.ai until you delete them
+              </Fact>
+            </FactPanel>
+          }
         >
-          Cloud features stop on {THIS_MACHINE_IN_TEXT} and its sign-in is removed. Everything stored on {THIS_MACHINE_IN_TEXT}{" "}
-          stays as it is, and backups already on figurehead.ai stay there until you delete them.
+          Cloud features stop on {THIS_MACHINE_IN_TEXT}.
         </ConfirmSheet>
       )}
     </div>

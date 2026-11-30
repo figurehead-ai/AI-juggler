@@ -1467,12 +1467,12 @@ for (const state of [
           await expect(stopped).toContainText(":5173 is free.");
         } else if (state === "windows-wording") {
           await expect(page.getByTestId("kill-platform-8123")).toContainText(
-            "a stop is immediate",
+            "At once: this system has no waiting time",
           );
         } else {
           await expect(page.getByTestId("kill-ready-8123")).toBeVisible();
           await expect(page.getByTestId("kill-confirm-8123")).toContainText(
-            "Stop vite (PID 8123) and free :5173",
+            "Stop vite and free :5173",
           );
         }
         await page.screenshot({
