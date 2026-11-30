@@ -527,21 +527,7 @@ fn ended_lab() -> (tempfile::TempDir, Arc<AppState>) {
     use juggler_core::model::SessionStatus;
     let (dir, state) = state();
     let storage = state.storage.lock().unwrap();
-    storage
-        .accounts()
-        .insert(&crate::test_support::account(
-            "acc-1",
-            "claude-code",
-            "Work",
-            dir.path().join("acc"),
-        ))
-        .unwrap();
-    storage
-        .profiles()
-        .insert(&crate::test_support::launch_settings(
-            "rec-1", "fixture", "acc-1",
-        ))
-        .unwrap();
+    crate::test_support::work_account(&storage, dir.path());
     for (id, title, status) in [
         ("s-cart", "Split the cart total", SessionStatus::Finished),
         ("s-fail", "Rewrite the date parser", SessionStatus::Failed),

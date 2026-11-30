@@ -73,7 +73,7 @@ const display = (id: string, five: ReturnType<typeof window>, weekly: ReturnType
 export type AccountsDay = "busy" | "quiet";
 
 /** Each Account's two windows on `day`. */
-export function accountsQuota(day: AccountsDay) {
+function accountsQuota(day: AccountsDay) {
   const busy = day === "busy";
   return [
     display("claude-work", window(38, 40), window(45, 3 * 24 * 60)),

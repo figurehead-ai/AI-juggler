@@ -52,7 +52,7 @@ export function windowLevel(left: number, live: number | null | undefined, credi
 }
 
 /** One window's gauge, from the engine's display of it. */
-export function WindowGauge({ name, window, omitted, now, credits = false, live = null, outSaid = false }: { name: string; window: WindowDisplay | null | undefined; omitted?: string | null; now: number; credits?: boolean; live?: number | null; outSaid?: boolean }): JSX.Element {
+function WindowGauge({ name, window, omitted, now, credits = false, live = null, outSaid = false }: { name: string; window: WindowDisplay | null | undefined; omitted?: string | null; now: number; credits?: boolean; live?: number | null; outSaid?: boolean }): JSX.Element {
   if (!window) return <Gauge name={name} left={null} state={omitted ? "omitted" : "unmeasured"} note={omitted ?? null} testId="window-gauge" />;
   if (window.state === "learning") return <Gauge name={name} left={null} state="measuring" testId="window-gauge" />;
   if (window.state === "reset") {

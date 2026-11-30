@@ -43,7 +43,7 @@ export function spentWords(cap: BudgetInfo): string {
 }
 
 /** A cap's level: L2 once it reaches 80 % (Needs you warns then), else calm. */
-export function capLevel(cap: BudgetInfo): AttentionLevel {
+function capLevel(cap: BudgetInfo): AttentionLevel {
   return cap.level === "near" || cap.level === "over" ? attentionLevel({ need: "cap" }) : attentionLevel({});
 }
 

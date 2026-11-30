@@ -13,7 +13,7 @@ import { IconClock } from "../../components/icons-menu";
 /** D-117 (AJ-E3606): a status's quiet mark, never its tint: the rail's
  * static teal dot for work under way, ✓ in the done hue for work to
  * review (L1), a muted clock for work that waits on another task (L1). */
-export function StatusMark({ status }: { status: string }): JSX.Element | null {
+function StatusMark({ status }: { status: string }): JSX.Element | null {
   const mark = STATUS_MARK[status];
   if (mark === "live") return <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-live" data-testid="task-status-mark" data-mark={mark} />;
   if (mark === "review") return <span aria-hidden="true" className="shrink-0 leading-none text-success" data-testid="task-status-mark" data-mark={mark}>✓</span>;

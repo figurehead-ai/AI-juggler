@@ -21,7 +21,7 @@ export const NARROW: Size = { width: 1024, height: 700 };
 /** Usage's monthly caps: one near its amount and one over (L2: the one
  * level colour Usage spends besides the crashed-or-stuck sheet, D-117),
  * one under. */
-export const BUDGETS = [
+const BUDGETS = [
   { id: "cap-acme", name: "Acme", monthly_usd: 300, account_id: null, project_ids: ["proj-web", "proj-api"], spent_usd: 243.4, unpriced: false, level: "near", seen: false },
   { id: "cap-side", name: "Side project", monthly_usd: 50, account_id: null, project_ids: ["proj-site"], spent_usd: 61.2, unpriced: true, level: "over", seen: false },
   { id: "cap-work", name: "Work", monthly_usd: 1500, account_id: "claude-work", project_ids: [], spent_usd: 412.75, unpriced: false, level: "under", seen: false },
@@ -30,7 +30,7 @@ export const BUDGETS = [
 /** The app at `size` in `theme`, its clock at `now`, `seams` on window
  * before it loads. `motion`: let animations run (the budget's rule (v)
  * looks for what loops); captures reduce it. */
-export async function openCalm(page: Page, theme: Theme, size: Size, now: number, seams: Record<string, unknown>, storage: Record<string, string> = {}, motion = false): Promise<void> {
+async function openCalm(page: Page, theme: Theme, size: Size, now: number, seams: Record<string, unknown>, storage: Record<string, string> = {}, motion = false): Promise<void> {
   await page.clock.setFixedTime(now);
   await page.addInitScript(
     ({ theme: t, seams: s, storage: kept }) => {

@@ -64,7 +64,7 @@ export const TASKS = ROWS.map(([id, pool, kind, parent, title, status, holder, s
   ...extra,
 }));
 
-export const TASK_DETAILS = {
+const TASK_DETAILS = {
   "aj-0003": {
     pool_name: "storefront · all sessions",
     body: "Tighten the checkout's words: the button, the totals line and the error for a declined card.",

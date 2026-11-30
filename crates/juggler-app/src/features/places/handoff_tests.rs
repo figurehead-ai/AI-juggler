@@ -69,6 +69,28 @@ fn quick() -> Waits {
     }
 }
 
+/// A profile that isn't running, whose records hold the session once it
+/// was sent `misses` links that went unrecorded.
+fn starting(root: &Path, misses: u32) -> (Arc<AppState>, String, Scripted) {
+    let (state, id, profile) = state_with_profile(root, None);
+    let system = Scripted {
+        records: Some(profile.join("claude-code-sessions")),
+        misses,
+        ..Scripted::default()
+    };
+    (state, id, system)
+}
+
+/// A profile running at pid 42 that records nothing.
+fn running(root: &Path) -> (Arc<AppState>, String, Scripted) {
+    let (state, id, _) = state_with_profile(root, None);
+    let system = Scripted {
+        pid: Mutex::new(Some(42)),
+        ..Scripted::default()
+    };
+    (state, id, system)
+}
+
 #[test]
 fn a_running_profile_gets_the_session_at_its_own_process_and_is_never_started_again() {
     let root = tempfile::tempdir().unwrap();
@@ -104,12 +126,7 @@ fn sheet_names(app: &str) -> &'static str {
 #[test]
 fn a_hand_off_s_link_names_the_profile_s_app() {
     let root = tempfile::tempdir().unwrap();
-    let (state, id, profile) = state_with_profile(root.path(), None);
-    let system = Scripted {
-        records: Some(profile.join("claude-code-sessions")),
-        misses: 1,
-        ..Scripted::default()
-    };
+    let (state, id, system) = starting(root.path(), 1);
     assert_eq!(hand_off(&state, &id, SESSION, &system, quick()), Ok(77));
     let apps = system.to_apps.lock().unwrap().clone();
     assert_eq!(
@@ -132,12 +149,7 @@ fn a_hand_off_s_link_names_the_profile_s_app() {
 fn a_profile_that_isnt_running_is_started_first_then_handed_the_session() {
     for misses in [0, 2] {
         let root = tempfile::tempdir().unwrap();
-        let (state, id, profile) = state_with_profile(root.path(), None);
-        let system = Scripted {
-            records: Some(profile.join("claude-code-sessions")),
-            misses,
-            ..Scripted::default()
-        };
+        let (state, id, system) = starting(root.path(), misses);
         assert_eq!(hand_off(&state, &id, SESSION, &system, quick()), Ok(77));
         assert_eq!(*system.started.lock().unwrap(), 1);
         let sent = system.sent.lock().unwrap();
@@ -152,11 +164,7 @@ fn a_profile_that_isnt_running_is_started_first_then_handed_the_session() {
 #[test]
 fn it_isnt_switched_until_the_profile_records_the_session() {
     let root = tempfile::tempdir().unwrap();
-    let (state, id, _) = state_with_profile(root.path(), None);
-    let system = Scripted {
-        pid: Mutex::new(Some(42)),
-        ..Scripted::default()
-    };
+    let (state, id, system) = running(root.path());
     let error = hand_off(&state, &id, SESSION, &system, quick()).unwrap_err();
     assert!(error.contains("hasn't opened it yet"), "{error}");
     // 0.4.1: sent a few times in the wait, then given up on.
@@ -189,11 +197,7 @@ fn a_profile_that_lost_its_window_is_never_sent_the_session_or_started_beside() 
 #[test]
 fn an_id_that_isnt_plain_is_never_sent() {
     let root = tempfile::tempdir().unwrap();
-    let (state, id, _) = state_with_profile(root.path(), None);
-    let system = Scripted {
-        pid: Mutex::new(Some(42)),
-        ..Scripted::default()
-    };
+    let (state, id, system) = running(root.path());
     assert!(hand_off(&state, &id, "x&evil=1", &system, quick()).is_err());
     assert!(system.sent.lock().unwrap().is_empty());
 }
@@ -374,6 +378,17 @@ mod open_session_tests {
         file
     }
 
+    /// Work's profile running at pid 42, its records holding the session.
+    fn work_running(root: &Path) -> (Arc<AppState>, Scripted) {
+        let (state, _, profile) = state_with_profile(root, Some("acct-work"));
+        recorded(&profile);
+        let system = Scripted {
+            pid: Mutex::new(Some(42)),
+            ..Scripted::default()
+        };
+        (state, system)
+    }
+
     /// The Mac: what was asked to come forward and what was sent where.
     /// The app brings the session in front (its record says so) once it
     /// has missed `misses` links (`front`: the record; none: it never does).
@@ -475,12 +490,7 @@ mod open_session_tests {
     #[test]
     fn open_s_link_names_the_profile_s_app() {
         let root = tempfile::tempdir().unwrap();
-        let (state, _, profile) = state_with_profile(root.path(), Some("acct-work"));
-        recorded(&profile);
-        let system = Scripted {
-            pid: Mutex::new(Some(42)),
-            ..Scripted::default()
-        };
+        let (state, system) = work_running(root.path());
         let mac = Mac::default();
         assert_eq!(open_work(&state, &system, &mac, true).reached, "thread");
         let apps = mac.to_apps.lock().unwrap().clone();
@@ -492,12 +502,7 @@ mod open_session_tests {
     fn a_running_profile_isnt_started_again_and_a_link_that_needs_asking_waits_for_the_users_click()
     {
         let root = tempfile::tempdir().unwrap();
-        let (state, _, profile) = state_with_profile(root.path(), Some("acct-work"));
-        recorded(&profile);
-        let system = Scripted {
-            pid: Mutex::new(Some(42)),
-            ..Scripted::default()
-        };
+        let (state, system) = work_running(root.path());
         let mac = Mac {
             consent: true,
             ..Mac::default()

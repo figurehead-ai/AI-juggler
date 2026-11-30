@@ -369,7 +369,7 @@
   "jscpd:lines": 35
  },
  "crates/juggler-app/src/features/places/handoff_tests.rs": {
-  "jscpd:lines": 26
+  "jscpd:lines": 12
  },
  "crates/juggler-app/src/features/pools/access.rs": {
   "jscpd:lines": 16
@@ -648,7 +648,7 @@
   "jscpd:lines": 15
  },
  "crates/pages/messages/Compose.tsx": {
-  "jscpd:lines": 9
+  "jscpd:lines": 8
  },
  "crates/pages/messages/useSessionMessages.ts": {
   "jscpd:lines": 9
@@ -681,7 +681,7 @@
   "jscpd:lines": 17
  },
  "crates/pages/tasks/TaskView.tsx": {
-  "jscpd:lines": 9
+  "jscpd:lines": 8
  },
  "crates/pages/tasks/useSessionTasks.ts": {
   "jscpd:lines": 8
@@ -769,9 +769,6 @@
   "knip:exports": 2,
   "knip:types": 1
  },
- "ui/src/components/charts/Gauge.tsx": {
-  "knip:exports": 2
- },
  "ui/src/components/charts/Heatmap.tsx": {
   "knip:exports": 2
  },
@@ -836,7 +833,7 @@
   "knip:exports": 1
  },
  "ui/src/components/usage/Runway.tsx": {
-  "knip:exports": 3
+  "knip:exports": 2
  },
  "ui/src/components/usage/RunwayCards.tsx": {
   "knip:exports": 1

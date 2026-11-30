@@ -101,6 +101,19 @@ pub(crate) fn launch_settings(
     }
 }
 
+/// Bot's fixtures' one Account, "Work" (`acc-1`, Claude Code, its files
+/// under `dir/acc`), with launch settings `rec-1` on it.
+pub(crate) fn work_account(storage: &juggler_core::storage::Storage, dir: &std::path::Path) {
+    storage
+        .accounts()
+        .insert(&account("acc-1", "claude-code", "Work", dir.join("acc")))
+        .unwrap();
+    storage
+        .profiles()
+        .insert(&launch_settings("rec-1", "fixture", "acc-1"))
+        .unwrap();
+}
+
 /// The Claude desktop app as a host: profiles by `--user-data-dir`, the
 /// default one in Application Support, no links or scripts.
 pub(crate) fn claude_app_host(bundle_id: Option<&str>) -> juggler_adapter::live::HostApp {

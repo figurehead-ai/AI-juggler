@@ -261,21 +261,7 @@ fn fixture(
     let now = crate::commands::now_millis();
     {
         let storage = state.storage.lock().unwrap();
-        storage
-            .accounts()
-            .insert(&crate::test_support::account(
-                "acc-1",
-                "claude-code",
-                "Work",
-                dir.path().join("acc"),
-            ))
-            .unwrap();
-        storage
-            .profiles()
-            .insert(&crate::test_support::launch_settings(
-                "rec-1", "fixture", "acc-1",
-            ))
-            .unwrap();
+        crate::test_support::work_account(&storage, dir.path());
         for (n, planted) in corpus.iter().enumerate() {
             let folder = match planted.field {
                 Field::Project => planted.text.to_owned(),

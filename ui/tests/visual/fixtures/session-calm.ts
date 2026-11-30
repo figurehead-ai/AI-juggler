@@ -18,7 +18,7 @@ export const SESSION_T0 = 1_728_800_000_000;
 const T0 = SESSION_T0;
 const MIN = 60_000;
 
-export const conversation = (id: string, extra: Record<string, unknown>) => ({
+const conversation = (id: string, extra: Record<string, unknown>) => ({
   id,
   tool: "claude-code",
   account_id: "claude-work",
