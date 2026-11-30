@@ -184,12 +184,12 @@ describe("AJ-E1010 updates", () => {
     const { container } = render(<UpdatesCard />);
     await waitFor(() => expect(container.querySelector("[data-testid='update-channel']")).not.toBeNull());
     const radio = (id: string) =>
-      container.querySelector<HTMLInputElement>(`[data-testid='update-channel-${id}']`)!;
+      container.querySelector<HTMLInputElement>(`[data-testid='update-channel-${id}'] input`)!;
     expect(radio("beta").checked).toBe(true);
     expect(container.textContent).toContain("Well-tested releases");
     expect(container.querySelector("[data-testid='update-channel-nightly']")).toBeNull();
     expect(container.querySelector("[data-testid='update-edition-note']")).toBeNull();
-    expect(container.textContent).toContain("never goes back to an older version");
+    expect(container.textContent).toContain("A steadier channel never installs an older version");
     expect(container.querySelector("[data-testid='update-available-channel']")?.textContent).toBe("Beta");
     await act(async () => {
       fireEvent.click(radio("stable"));
@@ -219,7 +219,7 @@ describe("AJ-E1010 updates", () => {
     const { container } = render(<UpdatesCard />);
     await waitFor(() => expect(container.querySelector("[data-testid='update-edition-note']")).not.toBeNull());
     expect(container.querySelector("[data-testid='update-version']")!.textContent).toBe(
-      "AI Juggler Nightly 0.1.0 · nightly channel",
+      "AI Juggler Nightly 0.1.0 · Nightly channel",
     );
     expect(container.querySelector("[data-testid='update-channel']")).toBeNull();
     expect(container.querySelector("[data-testid='update-edition-note']")!.textContent).toContain(
@@ -230,7 +230,7 @@ describe("AJ-E1010 updates", () => {
     );
     expect(container.querySelector("[data-testid='update-available-channel']")?.textContent).toBe("Nightly");
     expect(container.querySelector("[data-testid='update-check-on-launch']")).not.toBeNull();
-    expect(container.textContent).toContain("Installing writes a backup of AI Juggler Nightly's data first");
+    expect(container.textContent).toContain("Backs up AI Juggler Nightly's data first");
     expect(container.textContent).toContain("Check for updates when AI Juggler Nightly starts");
   });
 

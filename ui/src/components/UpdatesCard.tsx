@@ -15,51 +15,22 @@ import { useEffect, useRef, useState, type JSX } from "react";
 import { Button, Card } from "./primitives";
 import { ReleaseNotes } from "./ReleaseNotes";
 import { CardTitle } from "./CardTitle";
-import { ChannelChip, shownChannel } from "./ChannelChip";
+import { ChannelChip, channelLabel, shownChannel } from "./ChannelChip";
 import { errorText } from "../lib/bridge";
-import { goingBackOptions, goingBackOpenReleases, goingBackPrepare, onUpdateStatus, updateCheck, updateInstall, updateRestart, updateSetChannel, updateSetCheckOnLaunch, updateStatus, type UpdateChannel } from "../lib/ipc/updates";
+import { goingBackOptions, goingBackOpenReleases, goingBackPrepare, onUpdateStatus, updateCheck, updateInstall, updateRestart, updateSetChannel, updateSetCheckOnLaunch, updateStatus } from "../lib/ipc/updates";
 import type { GoingBackInfo } from "../types/generated/GoingBackInfo";
 import type { UpdateStatusInfo } from "../types/generated/UpdateStatusInfo";
-import { ChoiceOption, Disclosure, type ControlIcon } from "./controls";
+import { Disclosure, RadioCard, RadioCards } from "./controls";
 import { IconShield } from "./icons";
 import { IconUpdate } from "./icons-menu";
-import { IconFlask } from "./icons-settings";
 import { SettingSwitch } from "./SettingSwitch";
-
-/** D-20: the channels AI Juggler chooses between; each says what it
- * means for you. Nightly builds are their own app, AI Juggler Nightly
- * (D-23), so they are never offered here. The backend's `channels`
- * decides which of these this edition shows. */
-const CHANNELS: { id: UpdateChannel; title: string; consequence: string; icon: ControlIcon }[] = [
-  { id: "stable", title: "Stable", consequence: "Well-tested releases. Recommended for everyday work.", icon: IconShield },
-  {
-    id: "beta",
-    title: "Beta",
-    icon: IconFlask,
-    consequence: "Newer features a little earlier. Tested, but less than Stable.",
-  },
-];
-
-/** D-23: what the Nightly and Dev editions are, in a sentence. */
-const EDITION_NOTE: Record<string, string> = {
-  nightly:
-    "AI Juggler Nightly is built from the newest code every night and updates from the nightly channel. " +
-    "It has its own data, separate from AI Juggler, so keep everyday work there.",
-  dev:
-    "AI Juggler Dev is built from source on this computer: it doesn't update itself and never checks. " +
-    "It has its own data, separate from AI Juggler.",
-};
-
-/** A failure's headline, by kind (the sentence under it says why). */
-const FAILED_TITLE: Record<string, string> = {
-  network: "The download didn't finish",
-  feed: "Couldn't read the update",
-  signature: "Not installed — the download didn't check out",
-  wrong_version: "Not installed — the download didn't check out",
-  install: "Couldn't install",
-  not_restored: "The update didn't finish",
-  disk: "Couldn't make the backup",
-};
+import { CHANNELS, EDITION_NOTE, FAILED_TITLE, splitNotes } from "./update-words";
+// AJ-E3619 rank 22 (D-126 batch 4): the kit pieces the card moves to.
+import { Alert } from "./Alert";
+import { Section } from "./Section";
+import { LogoTile } from "./ToolLogo";
+import { RecommendedTag } from "./Pill";
+import { IconCheck } from "./icons-controls";
 
 /** A refused step in plain words: the backend's "invalid <subject>:"
  * framing (and a thrown Error's prefix) dropped, the sentence capitalised. */
@@ -219,168 +190,189 @@ export function UpdatesCard({ focus = false }: { focus?: boolean } = {}): JSX.El
   };
   if (!status) return <Card className="p-5" data-testid="settings-updates" />;
   const working = busy || ["checking", "backing_up", "downloading"].includes(status.state);
+  // AJ-E3619 rank 22 (D-126 batch 4): what the card holds, top to
+  // bottom: the version (Check now its ghost action), the release when one
+  // is out (its own area: the one primary, Install; the summary in view,
+  // the notes behind a fold, the backup said as a fact), then the
+  // channel as RadioCards and the launch check. A failure is a broken
+  // Alert with Try again.
+  const offered = status.available && ["available", "failed", "backing_up", "downloading"].includes(status.state) ? status.available : null;
+  const notes = offered?.notes ? splitNotes(offered.notes) : null;
+  const installFailed = status.state === "failed" && status.available !== null;
+  const checkFailed = status.state === "failed" && !status.available;
   return (
-    <Card className="flex flex-col gap-3 p-5" data-testid="settings-updates">
+    <Card className="flex flex-col gap-4 p-5" data-testid="settings-updates">
       <div className="flex flex-wrap items-center gap-2">
         <CardTitle ref={heading} tabIndex={-1} id="settings-updates-title" className="scroll-mt-4 outline-none">
           About &amp; updates
         </CardTitle>
-        <ChannelChip channel={shownChannel(status)} testId="channel-label" />
+        {/* The ruling on R22: one line, no chip ("AI Juggler 0.1.0 · Beta
+            channel"); the offered release keeps its own chip. */}
+        <p className="text-body text-ink" data-testid="update-version">
+          {status.app_name} {status.current_version}{" "}
+          <span className="text-ink-2">
+            ·{" "}
+            {status.edition === "dev" ? (
+              <span data-testid="channel-label">built on this computer</span>
+            ) : (
+              <>
+                <span data-testid="channel-label">{channelLabel(shownChannel(status))}</span> channel
+              </>
+            )}
+          </span>
+        </p>
+        {status.configured && status.state !== "installed" && !offered && !checkFailed && (
+          <Button variant="ghost" size="sm" className="ml-auto" disabled={working} onClick={() => void run(() => updateCheck())} data-testid="update-check">
+            {status.state === "checking" ? "Checking…" : "Check now"}
+          </Button>
+        )}
       </div>
-      <p className="text-label text-ink" data-testid="update-version">
-        {status.app_name} {status.current_version} ·{" "}
-        {status.edition === "dev" ? "built on this computer" : `${status.channel} channel`}
-      </p>
       {EDITION_NOTE[status.edition] && (
-        <p className="text-label text-muted" data-testid="update-edition-note">
+        <p className="text-meta text-ink-2" data-testid="update-edition-note">
           {EDITION_NOTE[status.edition]}
         </p>
       )}
       {!status.configured ? (
         status.edition === "dev" ? null : (
-          <p className="text-label text-muted" data-testid="update-unconfigured">
+          <p className="text-meta text-ink-2" data-testid="update-unconfigured">
             This is a development build: it does not update itself and never checks. Releases are on GitHub.
           </p>
         )
       ) : (
         <>
-          {status.channels.length > 1 && (
-            <fieldset className="flex flex-col gap-1.5" data-testid="update-channel" disabled={working}>
-              <legend className="mb-1 text-label font-medium text-ink">Update channel</legend>
-              {CHANNELS.filter((option) => status.channels.includes(option.id)).map((option) => (
-                // AJ-E1558 (D-126): each channel a choice line with its icon,
-                // the chosen one a fill, not the radio's dot alone.
-                <ChoiceOption
-                  key={option.id}
-                  type="radio"
-                  name="update-channel"
-                  value={option.id}
-                  icon={option.icon}
-                  label={option.title}
-                  hint={option.consequence}
-                  checked={status.channel === option.id}
-                  onChange={() => void run(() => updateSetChannel(option.id))}
-                  data-testid={`update-channel-${option.id}`}
-                />
-              ))}
-              <p className="text-label text-muted">
-                Moving to a steadier channel never goes back to an older version: you get that channel's next release
-                once it's newer than this one.
+          <div aria-live="polite" className="flex flex-col gap-3" data-testid="update-state">
+            {status.state === "up_to_date" && (
+              <p className="flex items-center gap-2 text-meta text-ink-2">
+                <IconCheck aria-hidden="true" width={14} height={14} className="text-success" />
+                Up to date{status.checked_at_ms ? ` · checked ${when(status.checked_at_ms)}` : ""}
               </p>
-            </fieldset>
+            )}
+            {offered && (
+              <div className="flex flex-col gap-3 rounded-card bg-surface-2 p-4" data-testid="update-available">
+                <div className="flex flex-wrap items-center gap-3.5">
+                  <LogoTile icon={IconUpdate} size={40} on />
+                  <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <p className="type-section">
+                      {status.app_name} {offered.version} is available
+                    </p>
+                    <p className="flex flex-wrap items-center gap-2 text-meta text-ink-2">
+                      {offered.date_ms ? `Released ${new Date(offered.date_ms).toLocaleDateString([], { dateStyle: "medium" })}` : "Ready to install"}
+                      <ChannelChip channel={status.channel} testId="update-available-channel" />
+                    </p>
+                  </div>
+                  {["available", "failed"].includes(status.state) && (
+                    <Button variant="primary" disabled={working} onClick={() => void run(() => updateInstall())} data-testid="update-install">
+                      {installFailed ? "Try again" : `Install ${offered.version}`}
+                    </Button>
+                  )}
+                </div>
+                {notes?.summary && <p className="text-body text-ink">{notes.summary}</p>}
+                {!offered.notes && <p className="text-meta text-ink-2">No release notes were published with this version.</p>}
+                {notes && notes.rest !== "" && (
+                  <Disclosure summary={`What's new in ${offered.version}`} testId="update-notes-fold">
+                    <div
+                      className="mt-2 flex max-h-48 flex-col gap-1 overflow-y-auto rounded text-meta text-ink-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                      data-testid="update-notes"
+                      role="region"
+                      aria-label={`What's new in ${offered.version}`}
+                      tabIndex={0}
+                    >
+                      <ReleaseNotes text={notes.rest} />
+                    </div>
+                  </Disclosure>
+                )}
+                <p className="flex items-center gap-2 text-meta text-ink-2">
+                  <IconShield aria-hidden="true" width={14} height={14} className="shrink-0 text-faint" />
+                  Backs up {status.app_name}'s data first, so you can go back to {status.current_version}
+                </p>
+                {status.state === "backing_up" && <p className="text-meta text-ink">Backing up {status.app_name}'s data first…</p>}
+                {status.state === "downloading" && <UpdateProgress progress={status.progress} />}
+              </div>
+            )}
+            {status.state === "installed" && (
+              <Alert
+                level="info"
+                title={`${status.available?.version ?? "The update"} is installed.`}
+                testId="update-installed"
+                actions={
+                  status.restart_wait ? undefined : (
+                    <Button size="sm" variant="primary" disabled={working} onClick={() => void run(() => updateRestart())} data-testid="update-restart">
+                      Restart to update
+                    </Button>
+                  )
+                }
+              >
+                It starts the next time {status.app_name} starts.
+                {status.restart_wait && <span data-testid="update-restart-wait"> {status.restart_wait} Nothing restarts by itself.</span>}
+                {status.backup_path && <span className="mt-1 block break-all text-ink-2">Backup from before: {status.backup_path}</span>}
+              </Alert>
+            )}
+            {status.state === "failed" && status.error && (
+              <Alert
+                level="broken"
+                live="alert"
+                title={status.available ? (FAILED_TITLE[status.error_kind ?? ""] ?? "The update didn't finish") : "Couldn't check for updates"}
+                testId="update-failed"
+                actions={
+                  checkFailed ? (
+                    <Button size="sm" variant="secondary" disabled={working} onClick={() => void run(() => updateCheck())} data-testid="update-check">
+                      Try again
+                    </Button>
+                  ) : undefined
+                }
+                below={
+                  status.error_detail ? (
+                    <Disclosure className="text-muted" summary="Details" testId="update-failed-details">
+                      <p className="mt-1 break-all font-mono text-label">{status.error_detail}</p>
+                    </Disclosure>
+                  ) : undefined
+                }
+              >
+                {status.error}
+              </Alert>
+            )}
+            {error && (
+              <Alert level="broken" live="alert" testId="update-error">
+                {error}
+              </Alert>
+            )}
+          </div>
+          {status.channels.length > 1 && (
+            <Section title="Update channel" help="A steadier channel never installs an older version" testId="update-channel">
+              <RadioCards label="Update channel" value={status.channel} onChange={(id) => {
+                  const picked = CHANNELS.find((option) => option.id === id)?.id;
+                  if (picked && !working) void run(() => updateSetChannel(picked));
+                }} columns={2}>
+                {CHANNELS.filter((option) => status.channels.includes(option.id)).map((option) => (
+                  <RadioCard
+                    key={option.id}
+                    value={option.id}
+                    logo={<LogoTile icon={option.icon} size={32} on={status.channel === option.id} />}
+                    title={option.title}
+                    sub={option.consequence}
+                    disabled={working}
+                    reason="Wait for the update in progress"
+                    testId={`update-channel-${option.id}`}
+                  >
+                    {option.id === "stable" && (
+                      <span className="mt-1.5 flex">
+                        <RecommendedTag />
+                      </span>
+                    )}
+                  </RadioCard>
+                ))}
+              </RadioCards>
+            </Section>
           )}
           <SettingSwitch
             id="update-check-on-launch"
             icon={IconUpdate}
             label={`Check for updates when ${status.app_name} starts`}
-            hint={`A check only looks. Nothing is downloaded or installed until you choose Install, and ${status.app_name} never restarts by itself.`}
+            hint="A check only looks: nothing installs or restarts until you choose."
             checked={status.check_on_launch}
             testId="update-check-on-launch"
             onChange={(on) => void run(() => updateSetCheckOnLaunch(on))}
           />
-          <div aria-live="polite" className="flex flex-col gap-2 text-label" data-testid="update-state">
-            {status.state === "checking" && <p className="text-ink">Checking…</p>}
-            {status.state === "up_to_date" && (
-              <p className="text-ink">
-                <span aria-hidden="true">✓ </span>Up to date
-                {status.checked_at_ms ? ` — checked ${when(status.checked_at_ms)}` : ""}.
-              </p>
-            )}
-            {status.available && ["available", "failed", "backing_up", "downloading"].includes(status.state) && (
-              <div className="flex flex-col gap-1.5 rounded-lg bg-surface-2 p-3" data-testid="update-available">
-                <p className="flex flex-wrap items-center gap-2 font-medium text-ink">
-                  <span>
-                    {status.app_name} {status.available.version} is available
-                    {status.available.date_ms ? ` — released ${when(status.available.date_ms)}` : ""}
-                  </span>
-                  <ChannelChip channel={status.channel} testId="update-available-channel" />
-                </p>
-                <div
-                  className="max-h-48 overflow-y-auto rounded text-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-                  data-testid="update-notes"
-                  role="region"
-                  aria-label={`What's new in ${status.available.version}`}
-                  tabIndex={0}
-                >
-                  {status.available.notes ? (
-                    <ReleaseNotes text={status.available.notes} />
-                  ) : (
-                    "No release notes were published with this version."
-                  )}
-                </div>
-                <p className="text-ink-2">
-                  Installing writes a backup of {status.app_name}'s data first, so you can go back to {status.current_version}.
-                </p>
-              </div>
-            )}
-            {status.state === "backing_up" && <p className="text-ink">Backing up {status.app_name}'s data first…</p>}
-            {status.state === "downloading" && <UpdateProgress progress={status.progress} />}
-            {status.state === "installed" && (
-              <div className="flex flex-col gap-0.5 text-ink" data-testid="update-installed">
-                <p>
-                  <span aria-hidden="true">✓ </span>
-                  {status.available?.version ?? "The update"} is installed. It starts the next time {status.app_name} starts.
-                </p>
-                {status.restart_wait && (
-                  <p className="text-ink-2" data-testid="update-restart-wait">
-                    {status.restart_wait} Nothing restarts by itself.
-                  </p>
-                )}
-                {status.backup_path && <p className="break-all text-ink-2">Backup from before: {status.backup_path}</p>}
-              </div>
-            )}
-            {status.state === "failed" && status.error && (
-              <div role="alert" className="flex flex-col gap-1 text-ink" data-testid="update-failed">
-                <p className="font-medium">
-                  <span aria-hidden="true">⚠ </span>
-                  {status.available
-                    ? (FAILED_TITLE[status.error_kind ?? ""] ?? "The update didn't finish")
-                    : "Couldn't check for updates"}
-                </p>
-                <p>{status.error}</p>
-                {status.error_detail && (
-                  <Disclosure className="text-muted" summary="Details" testId="update-failed-details">
-                    <p className="mt-1 break-all font-mono text-label">{status.error_detail}</p>
-                  </Disclosure>
-                )}
-              </div>
-            )}
-            {error && (
-              <p role="alert" className="text-ink" data-testid="update-error">
-                {error}
-              </p>
-            )}
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {status.state === "installed" ? (
-              status.restart_wait ? null : (
-                <Button size="sm" variant="secondary"
-                  disabled={working}
-                  onClick={() => void run(() => updateRestart())}
-                  data-testid="update-restart"
-                >
-                  Restart to update
-                </Button>
-              )
-            ) : status.available && ["available", "failed"].includes(status.state) ? (
-              <Button size="sm" variant="secondary"
-                disabled={working}
-                onClick={() => void run(() => updateInstall())}
-                data-testid="update-install"
-              >
-                {status.state === "failed" ? "Try again" : `Install ${status.available.version}`}
-              </Button>
-            ) : null}
-            {status.state === "installed" ? null : (
-              <Button size="sm" variant={status.state === "failed" && !status.available ? "secondary" : "ghost"}
-                disabled={working}
-                onClick={() => void run(() => updateCheck())}
-                data-testid="update-check"
-              >
-                {status.state === "failed" && !status.available ? "Try again" : "Check now"}
-              </Button>
-            )}
-          </div>
         </>
       )}
       <GoingBack appName={status.app_name} />
