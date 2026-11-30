@@ -647,10 +647,12 @@ fn settle(folder: &Path) {
         .unwrap();
 }
 
-fn append(path: &Path, line: &str) {
+fn append(path: &Path, lines: &[String]) {
     use std::io::Write as _;
     let mut file = std::fs::OpenOptions::new().append(true).open(path).unwrap();
-    writeln!(file, "{line}").unwrap();
+    for line in lines {
+        writeln!(file, "{line}").unwrap();
+    }
 }
 
 fn bash(call: &str, command: &str, at: &str) -> String {
@@ -660,35 +662,52 @@ fn bash(call: &str, command: &str, at: &str) -> String {
     .to_string()
 }
 
+/// A session `s1` in a fresh folder, its transcript holding `lines`: the
+/// folder, the transcript and its subagents' folder.
+fn session_with(lines: &[String]) -> (tempfile::TempDir, PathBuf, PathBuf) {
+    let dir = tempfile::tempdir().unwrap();
+    let project = dir.path().join("proj");
+    let session = project.join("s1.jsonl");
+    write(&session, &(lines.join("\n") + "\n"));
+    (dir, session, project.join("s1").join(SUBAGENTS_DIR))
+}
+
+/// A background worker's meta, started by `call`.
+fn worker(folder: &Path, agent: &str, call: &str, stopped: bool) {
+    meta(
+        folder,
+        agent,
+        &serde_json::json!({"agentType": "worker", "toolUseId": call, "spawnDepth": 1,
+            "requestShape": "background", "stoppedByUser": stopped}),
+    );
+}
+
+/// The commands `id`'s own transcript says it ran.
+fn commands(reader: &ClaudeSubagents, id: &str) -> Vec<String> {
+    by_id(&reader.subagents(), id)
+        .details
+        .commands
+        .iter()
+        .map(|c| c.command.clone())
+        .collect()
+}
+
 /// AJ-E805 R3: a session whose records stand still is looked at, never
 /// read again: the folder isn't listed, nothing is counted again, the
 /// revision stands; what does change (an end, a new agent, a grown
 /// transcript, a meta rewritten in place) is picked up at once.
 #[test]
 fn a_still_session_is_not_read_again_and_what_changed_is_picked_up() {
-    let dir = tempfile::tempdir().unwrap();
-    let session = dir.path().join("proj/s1.jsonl");
-    let folder = dir.path().join("proj/s1/subagents");
-    write(
-        &session,
-        &([
-            start("t1", "worker", "One", "2026-10-27T10:00:00Z"),
-            launched("t1", "a1", "async_launched", "2026-10-27T10:00:01Z"),
-            start("t2", "worker", "Two", "2026-10-27T10:01:00Z"),
-            launched("t2", "a2", "async_launched", "2026-10-27T10:01:01Z"),
-            start("t3", "worker", "Three", "2026-10-27T10:02:00Z"),
-            launched("t3", "a3", "completed", "2026-10-27T10:03:00Z"),
-        ]
-        .join("\n")
-            + "\n"),
-    );
+    let (_dir, session, folder) = session_with(&[
+        start("t1", "worker", "One", "2026-10-27T10:00:00Z"),
+        launched("t1", "a1", "async_launched", "2026-10-27T10:00:01Z"),
+        start("t2", "worker", "Two", "2026-10-27T10:01:00Z"),
+        launched("t2", "a2", "async_launched", "2026-10-27T10:01:01Z"),
+        start("t3", "worker", "Three", "2026-10-27T10:02:00Z"),
+        launched("t3", "a3", "completed", "2026-10-27T10:03:00Z"),
+    ]);
     for (agent, call) in [("a1", "t1"), ("a2", "t2"), ("a3", "t3")] {
-        meta(
-            &folder,
-            agent,
-            &serde_json::json!({"agentType": "worker", "toolUseId": call, "spawnDepth": 1,
-                "requestShape": "background"}),
-        );
+        worker(&folder, agent, call, false);
         own(&folder, agent, &[]);
     }
     settle(&folder);
@@ -716,7 +735,7 @@ fn a_still_session_is_not_read_again_and_what_changed_is_picked_up() {
     // still not listed.
     append(
         &session,
-        &notified("a1", "completed", "2026-10-27T10:05:00Z"),
+        &[notified("a1", "completed", "2026-10-27T10:05:00Z")],
     );
     reader.refresh().unwrap();
     assert!(reader.revision().unwrap() > revision);
@@ -725,12 +744,7 @@ fn a_still_session_is_not_read_again_and_what_changed_is_picked_up() {
 
     // A meta rewritten in place (its folder's time doesn't move): an open
     // agent's is looked at on every refresh.
-    meta(
-        &folder,
-        "a2",
-        &serde_json::json!({"agentType": "worker", "toolUseId": "t2", "spawnDepth": 1,
-            "requestShape": "background", "stoppedByUser": true}),
-    );
+    worker(&folder, "a2", "t2", true);
     let revision = reader.revision().unwrap();
     reader.refresh().unwrap();
     assert!(reader.revision().unwrap() > revision);
@@ -744,24 +758,20 @@ fn a_still_session_is_not_read_again_and_what_changed_is_picked_up() {
     // A new agent's records: the folder's time moved, so it's listed.
     append(
         &session,
-        &start("t4", "worker", "Four", "2026-10-27T10:06:00Z"),
+        &[
+            start("t4", "worker", "Four", "2026-10-27T10:06:00Z"),
+            launched("t4", "a4", "async_launched", "2026-10-27T10:06:01Z"),
+        ],
     );
-    append(
-        &session,
-        &launched("t4", "a4", "async_launched", "2026-10-27T10:06:01Z"),
-    );
-    meta(
-        &folder,
-        "a4",
-        &serde_json::json!({"agentType": "worker", "toolUseId": "t4", "spawnDepth": 1,
-            "requestShape": "background"}),
-    );
+    worker(&folder, "a4", "t4", false);
     own(&folder, "a4", &[]);
     reader.refresh().unwrap();
     assert_eq!(reader.listings, listings + 1);
     assert_eq!(reader.running(), 1);
-    let a4 = by_id(&reader.subagents(), "a4").clone();
-    assert!(a4.transcript.is_some(), "its transcript was found");
+    assert!(
+        by_id(&reader.subagents(), "a4").transcript.is_some(),
+        "its transcript was found"
+    );
     settle(&folder);
 
     // An agent's own transcript grew: the details read only what was
@@ -770,7 +780,7 @@ fn a_still_session_is_not_read_again_and_what_changed_is_picked_up() {
     let revision = reader.revision().unwrap();
     append(
         &folder.join("agent-a4.jsonl"),
-        &bash("b1", "cargo test", "2026-10-27T10:07:00Z"),
+        &[bash("b1", "cargo test", "2026-10-27T10:07:00Z")],
     );
     reader.refresh().unwrap();
     assert_eq!(
@@ -780,15 +790,7 @@ fn a_still_session_is_not_read_again_and_what_changed_is_picked_up() {
     );
     reader.refresh_details(u64::MAX).unwrap();
     assert!(reader.revision().unwrap() > revision);
-    let a4 = by_id(&reader.subagents(), "a4").clone();
-    assert_eq!(
-        a4.details
-            .commands
-            .iter()
-            .map(|c| c.command.as_str())
-            .collect::<Vec<_>>(),
-        ["cargo test"]
-    );
+    assert_eq!(commands(&reader, "a4"), ["cargo test"]);
     let revision = reader.revision().unwrap();
     reader.refresh().unwrap();
     reader.refresh_details(u64::MAX).unwrap();
@@ -798,7 +800,7 @@ fn a_still_session_is_not_read_again_and_what_changed_is_picked_up() {
     // again until the folder is next listed.
     append(
         &folder.join("agent-a1.jsonl"),
-        &bash("b2", "late line", "2026-10-27T10:08:00Z"),
+        &[bash("b2", "late line", "2026-10-27T10:08:00Z")],
     );
     reader.refresh_details(u64::MAX).unwrap();
     assert_eq!(reader.revision(), Some(revision), "a1 ended: passed over");
@@ -806,13 +808,8 @@ fn a_still_session_is_not_read_again_and_what_changed_is_picked_up() {
     reader.refresh().unwrap();
     reader.refresh_details(u64::MAX).unwrap();
     assert!(reader.revision().unwrap() > revision);
-    let a1 = by_id(&reader.subagents(), "a1").clone();
     assert_eq!(
-        a1.details
-            .commands
-            .iter()
-            .map(|c| c.command.as_str())
-            .collect::<Vec<_>>(),
+        commands(&reader, "a1"),
         ["late line"],
         "read at the next listing"
     );
@@ -822,13 +819,8 @@ fn a_still_session_is_not_read_again_and_what_changed_is_picked_up() {
 /// the same tick of a coarse clock would leave it) is listed again.
 #[test]
 fn a_folder_changed_just_now_is_listed_until_its_time_is_old_enough() {
-    let dir = tempfile::tempdir().unwrap();
-    let session = dir.path().join("proj/s1.jsonl");
-    let folder = dir.path().join("proj/s1/subagents");
-    write(
-        &session,
-        &(start("t1", "worker", "One", "2026-10-27T10:00:00Z") + "\n"),
-    );
+    let (_dir, session, folder) =
+        session_with(&[start("t1", "worker", "One", "2026-10-27T10:00:00Z")]);
     own(&folder, "a1", &[]);
     let mut reader = ClaudeSubagents::new(&session);
     reader.refresh().unwrap();

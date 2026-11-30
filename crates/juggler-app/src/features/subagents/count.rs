@@ -519,75 +519,92 @@ mod tests {
         }
     }
 
+    /// One live session read by a [`Still`] reader, its revision moved by
+    /// the test, with the count's passes and the details pass.
+    struct StillSession {
+        revision: Arc<std::sync::atomic::AtomicU64>,
+        asked: Arc<Mutex<Asked>>,
+        readers: Readers,
+        cache: crate::features::cache::Gate,
+        index: tempfile::TempDir,
+    }
+
+    impl StillSession {
+        fn new() -> Self {
+            Self {
+                revision: Arc::new(std::sync::atomic::AtomicU64::new(1)),
+                asked: Arc::new(Mutex::new(Asked::default())),
+                readers: Readers::default(),
+                cache: crate::features::cache::Gate::default(),
+                index: tempfile::tempdir().unwrap(),
+            }
+        }
+
+        /// One count pass.
+        fn count(&self) {
+            let make = |_: &str, _: SubagentScope<'_>| -> Option<Box<dyn SubagentReader>> {
+                Some(Box::new(Still {
+                    revision: Arc::clone(&self.revision),
+                    asked: Arc::clone(&self.asked),
+                }))
+            };
+            pass(&self.readers, vec![followed("s1")], &make, None);
+        }
+
+        /// One details pass.
+        fn details(&self) {
+            follow_details(&self.readers, &self.cache, self.index.path(), true);
+        }
+
+        fn moved(&self) {
+            self.revision
+                .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        }
+
+        /// (running, listed, checkpoints) asked so far.
+        fn asked(&self) -> (u32, u32, u32) {
+            let asked = self.asked.lock().unwrap();
+            (asked.running, asked.listed, asked.checkpoints)
+        }
+    }
+
     /// AJ-E805 R3: a reader whose revision stands is neither counted nor
     /// listed, redacted or saved again; one that moved is, at once.
     #[test]
     fn a_reader_whose_revision_stands_is_not_counted_listed_or_saved_again() {
-        let revision = Arc::new(std::sync::atomic::AtomicU64::new(1));
-        let asked = Arc::new(Mutex::new(Asked::default()));
-        let make = |_: &str, _: SubagentScope<'_>| -> Option<Box<dyn SubagentReader>> {
-            Some(Box::new(Still {
-                revision: Arc::clone(&revision),
-                asked: Arc::clone(&asked),
-            }))
-        };
-        let readers = Readers::default();
-        let cache = crate::features::cache::Gate::default();
-        let index = tempfile::tempdir().unwrap();
+        let session = StillSession::new();
         for _ in 0..5 {
-            pass(&readers, vec![followed("s1")], &make, None);
-            follow_details(&readers, &cache, index.path(), true);
+            session.count();
+            session.details();
         }
-        assert_eq!(count(&readers, "s1"), Some(1));
-        {
-            let asked = asked.lock().unwrap();
-            assert_eq!(asked.running, 1, "counted once while it stood");
-            assert_eq!(asked.listed, 1, "listed and redacted once");
-            assert_eq!(asked.checkpoints, 1, "saved once");
-        }
-        revision.store(2, std::sync::atomic::Ordering::Relaxed);
-        pass(&readers, vec![followed("s1")], &make, None);
-        follow_details(&readers, &cache, index.path(), true);
-        let asked = asked.lock().unwrap();
-        assert_eq!(asked.running, 2, "moved: counted again");
-        assert_eq!(asked.listed, 2, "moved: listed again");
-        // Its next checkpoint waits out the 60 s between saves, then is
-        // taken even though nothing moves again.
-        assert_eq!(asked.checkpoints, 1);
+        assert_eq!(count(&session.readers, "s1"), Some(1));
+        assert_eq!(session.asked(), (1, 1, 1), "counted, listed, saved once");
+        session.moved();
+        session.count();
+        session.details();
+        // Counted and listed again at once; its next checkpoint waits out
+        // the 60 s between saves.
+        assert_eq!(session.asked(), (2, 2, 1));
     }
 
     /// AJ-E805 R3: a checkpoint held back by the 60 s between saves is
     /// still taken on a later details pass with nothing new to read.
     #[test]
     fn a_held_back_checkpoint_is_taken_once_its_wait_is_over() {
-        let revision = Arc::new(std::sync::atomic::AtomicU64::new(1));
-        let asked = Arc::new(Mutex::new(Asked::default()));
-        let make = |_: &str, _: SubagentScope<'_>| -> Option<Box<dyn SubagentReader>> {
-            Some(Box::new(Still {
-                revision: Arc::clone(&revision),
-                asked: Arc::clone(&asked),
-            }))
-        };
-        let readers = Readers::default();
-        let cache = crate::features::cache::Gate::default();
-        let index = tempfile::tempdir().unwrap();
-        pass(&readers, vec![followed("s1")], &make, None);
-        follow_details(&readers, &cache, index.path(), true);
-        revision.store(2, std::sync::atomic::Ordering::Relaxed);
-        follow_details(&readers, &cache, index.path(), true);
-        assert_eq!(asked.lock().unwrap().checkpoints, 1, "held back");
+        let session = StillSession::new();
+        session.count();
+        session.details();
+        session.moved();
+        session.details();
+        assert_eq!(session.asked().2, 1, "held back");
         // The wait is over (as 60 s later).
-        let entry = readers.kept.lock().unwrap().live[&Row::Session("s1".to_owned())].clone();
+        let entry =
+            session.readers.kept.lock().unwrap().live[&Row::Session("s1".to_owned())].clone();
         entry.saved.lock().unwrap().at = None;
-        follow_details(&readers, &cache, index.path(), true);
-        assert_eq!(
-            asked.lock().unwrap().checkpoints,
-            2,
-            "taken, nothing re-listed"
-        );
-        assert_eq!(asked.lock().unwrap().listed, 2);
-        follow_details(&readers, &cache, index.path(), true);
-        assert_eq!(asked.lock().unwrap().checkpoints, 2, "and not again");
+        session.details();
+        assert_eq!(session.asked(), (1, 2, 2), "taken, nothing listed again");
+        session.details();
+        assert_eq!(session.asked().2, 2, "and not again");
     }
 
     #[test]

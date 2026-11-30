@@ -86,7 +86,10 @@ impl Seen {
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::unwrap_used)]
+    #![allow(
+        clippy::unwrap_used,
+        reason = "tests on their own temporary files: a failure ends the test"
+    )]
 
     use super::*;
 
