@@ -12,7 +12,7 @@ import { servicesList, type ServiceInfo } from "../lib/ipc/services";
 import { lazyNamed } from "../lib/lazy";
 import { RadioCard, RadioCards } from "../components/controls";
 import { DialogFrame, DialogOverlay, wrapTab } from "../components/DialogFrame";
-import { AddProviderMore, MoreToolsCard } from "./AddProviderMore";
+import { AddProviderMore, MoreFoot, MoreToolsCard } from "./AddProviderMore";
 import { THIS_MACHINE_IN_TEXT } from "../lib/machine-words";
 
 const ServiceAccountSheet = lazyNamed(() => import("./accounts/ServiceAccountSheet"), "ServiceAccountSheet");
@@ -33,6 +33,11 @@ const ServiceAccountSheet = lazyNamed(() => import("./accounts/ServiceAccountShe
  * install pages) is a card that opens its own view, only when it holds
  * something (D-127).
  */
+/** The service chosen in More tools, else the first offered. */
+function serviceOf(offered: readonly ServiceInfo[], chosen: string | null): ServiceInfo | null {
+  return offered.find((row) => row.service.id === chosen) ?? offered[0] ?? null;
+}
+
 export function AddProviderSheet({
   onClose,
   onChoose,
@@ -49,6 +54,7 @@ export function AddProviderSheet({
   const [serviceFor, setServiceFor] = useState<string | null>(null);
   const [chosen, setChosen] = useState<string | null>(null);
   const [more, setMore] = useState(false);
+  const [serviceChosen, setServiceChosen] = useState<string | null>(null);
   const frameRef = useRef<HTMLDivElement | null>(null);
   // The parent passes a new onClose on every render (App re-renders on
   // its clock and on every session event): keep the latest in a ref so
@@ -99,6 +105,9 @@ export function AddProviderSheet({
   const offered = onServiceAdded ? services : [];
   const pick = chosen ?? ready[0]?.provider ?? null;
   const pickName = ready.find((row) => row.provider === pick)?.display_name ?? "";
+  // AJ-E3619 rank 23 (D-126 batch 4): More tools' service, the first
+  // chosen, continued from the foot.
+  const service = serviceOf(offered, serviceChosen);
 
   // AJ-E1601: a service picked under More tools opens its own sheet;
   // closing it comes back here.
@@ -134,9 +143,7 @@ export function AddProviderSheet({
               AI Juggler never sees your password.
             </p>
             {more ? (
-              <Button variant="ghost" onClick={() => setMore(false)} data-testid="add-more-back">
-                Back
-              </Button>
+              <MoreFoot service={service} onBack={() => setMore(false)} onContinue={setServiceFor} />
             ) : (
               <>
                 <Button variant="ghost" onClick={onClose} data-testid="provider-cancel">
@@ -161,7 +168,7 @@ export function AddProviderSheet({
         }
       >
         {installs === null && <p className="text-meta text-ink-2">Checking {THIS_MACHINE_IN_TEXT}…</p>}
-        {installs !== null && more && <AddProviderMore notHere={notHere} services={offered} onService={setServiceFor} />}
+        {installs !== null && more && <AddProviderMore notHere={notHere} services={offered} chosen={service?.service.id ?? null} onChoose={setServiceChosen} />}
         {installs !== null && !more && (
           <div className="flex flex-col gap-3">
             <RadioCards label="Which tool" value={pick} onChange={setChosen} columns={2}>

@@ -7,11 +7,13 @@
  * with its key.
  */
 import type { JSX } from "react";
-import { ToolLogo } from "../components/ToolLogo";
-import { LetterMark } from "../components/ToolMark";
+import { listWords } from "../lib/account-terms";
 import { Button } from "../components/primitives";
+import { IconArrowRight } from "../components/bot/bot-icons";
+import { ToolLogo } from "../components/ToolLogo";
 import { Section } from "../components/Section";
-import { RowList } from "../components/controls";
+import { RadioCard, RadioCards, RowList } from "../components/controls";
+
 import { IconPlus } from "../components/icons-actions";
 import { IconChevronRight } from "../components/icons-controls";
 import { providerDisplayName } from "../lib/providers";
@@ -47,8 +49,14 @@ export function MoreToolsCard({ notHere, services, onOpen }: { notHere: number; 
   );
 }
 
-/** More tools' view: the tools to install, and the services. */
-export function AddProviderMore({ notHere, services, onService }: { notHere: ProviderInstallData[]; services: ServiceInfo[]; onService: (id: string) => void }): JSX.Element {
+/** More tools' view: the tools to install, and the services.
+ *
+ * AJ-E3619 rank 23 (D-126 batch 4): the services are the chooser's own
+ * RadioCards (rank 3's), each its letter squircle at 40 (no logo is
+ * bundled, D-38), the first chosen; the dialog's foot carries the one
+ * primary, "Continue with <service>", where each row had its own
+ * "Add with its key…" (RC-1, BTN-1). */
+export function AddProviderMore({ notHere, services, chosen, onChoose }: { notHere: ProviderInstallData[]; services: ServiceInfo[]; chosen: string | null; onChoose: (id: string) => void }): JSX.Element {
   return (
     <div className="flex flex-col gap-6" data-testid="add-more">
       {notHere.length > 0 && (
@@ -68,24 +76,38 @@ export function AddProviderMore({ notHere, services, onService }: { notHere: Pro
       )}
       {services.length > 0 && (
         <Section title="Through another service" help="A subscription that answers for your tools; you paste its key once" testId="add-through-service">
-          <RowList label="Through another service">
+          <RadioCards label="Through another service" value={chosen} onChange={onChoose} columns={2}>
             {services.map((row) => (
-              <div key={row.service.id} className="flex min-w-0 items-center gap-3 rounded-[10px] px-3 py-2" data-testid="service-card" data-service={row.service.id}>
-                <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-surface-3 text-ink-2">
-                  <LetterMark name={row.service.name} size={16} />
-                </span>
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="text-body font-medium text-ink">{row.service.name}</span>
-                  <span className="text-meta text-muted">For {row.tools.map((tool) => providerDisplayName(tool.tool)).join(", ")}</span>
-                </span>
-                <Button size="sm" variant="secondary" onClick={() => onService(row.service.id)} data-testid="service-choose">
-                  Add with its key…
-                </Button>
-              </div>
+              <RadioCard
+                key={row.service.id}
+                value={row.service.id}
+                logo={<ToolLogo tool={row.service.id} name={row.service.name} size={40} />}
+                title={row.service.name}
+                sub={`For ${listWords(row.tools.map((tool) => providerDisplayName(tool.tool)))} · by ${row.vendor}`}
+                testId="service-card"
+              />
             ))}
-          </RowList>
+          </RadioCards>
         </Section>
       )}
     </div>
+  );
+}
+
+/** More tools' foot: Back, and the one primary continuing with the
+ * service chosen (AJ-E3619 rank 23). */
+export function MoreFoot({ service, onBack, onContinue }: { service: ServiceInfo | null; onBack: () => void; onContinue: (id: string) => void }): JSX.Element {
+  return (
+    <>
+      <Button variant="ghost" onClick={onBack} data-testid="add-more-back">
+        Back
+      </Button>
+      {service && (
+        <Button variant="primary" onClick={() => onContinue(service.service.id)} data-testid="service-continue">
+          Continue with {service.service.name}
+          <IconArrowRight aria-hidden="true" width={16} height={16} />
+        </Button>
+      )}
+    </>
   );
 }

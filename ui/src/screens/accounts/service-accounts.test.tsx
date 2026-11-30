@@ -20,7 +20,6 @@ import { PREVIEW_SERVICES } from "../../preview/services";
 import type { AccountInfo } from "../../types/generated/AccountInfo";
 import { appsOf, type AppModel } from "../../lib/apps";
 import type { SubscriptionInfo } from "../../lib/subscriptions";
-import { pick } from "../../test/pick";
 import { previewNamed } from "../../preview/names";
 
 const w = () => window as unknown as Record<string, unknown>;
@@ -50,9 +49,10 @@ describe("Add account › More › Through another service", () => {
     fireEvent.click(await screen.findByTestId("add-more-toggle"));
     const more = await screen.findByTestId("add-more");
     const cards = within(more).getAllByTestId("service-card");
-    expect(cards.map((card) => card.getAttribute("data-service"))).toEqual(["opencode-go", "kimi"]);
-    expect(cards[0]!.textContent).toContain("Claude Code, Codex");
-    fireEvent.click(within(cards[0]!).getByTestId("service-choose"));
+    // AJ-E3619 rank 23: the services as cards, the first chosen; one primary.
+    expect(cards.map((card) => card.getAttribute("data-value"))).toEqual(["opencode-go", "kimi"]);
+    expect(cards[0]!.textContent).toContain("Claude Code and Codex");
+    fireEvent.click(screen.getByTestId("service-continue"));
 
     const key = (await screen.findByTestId("service-key")) as HTMLInputElement;
     const sheet = screen.getByTestId("service-account-sheet");
@@ -67,10 +67,13 @@ describe("Add account › More › Through another service", () => {
     // Codex too: its guide names no model, so one is typed.
     const codex = within(sheet).getAllByTestId("service-tool").find((row) => row.getAttribute("data-tool") === "codex")!;
     fireEvent.click(within(codex).getByTestId("service-tool-on"));
-    expect((within(codex).getByTestId("service-profile-name") as HTMLInputElement).value).toBe("Go Codex");
-    fireEvent.change(within(codex).getByTestId("service-model"), { target: { value: "a-model" } });
+    // Its model and name in its row under the cards.
+    const detail = within(sheet).getAllByTestId("service-tool-detail").find((row) => row.getAttribute("data-tool") === "codex")!;
+    expect((within(detail).getByTestId("service-profile-name") as HTMLInputElement).value).toBe("Go Codex");
+    fireEvent.change(within(detail).getByTestId("service-model"), { target: { value: "a-model" } });
     fireEvent.change(key, { target: { value: KEY } });
-    pick(within(sheet).getByTestId("service-plan"), "Go Plus");
+    // Two plans: a Segmented.
+    fireEvent.click(within(within(sheet).getByTestId("service-plan")).getByRole("radio", { name: "Go Plus" }));
     expect(add.disabled).toBe(false);
     fireEvent.click(add);
 
