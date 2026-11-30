@@ -71,12 +71,15 @@ function CardRow({ card, session, named, now, heldBy = null, own, role }: { card
   // chip alone never said why).
   const shell = useShellOnly(session.provider, session.account_id, session.project_id);
   return (
-    <div data-home-item data-testid="pool-card" data-held={heldBy ? "" : undefined} className={heldBy ? "opacity-60" : undefined}>
+    // H44: the row measures itself (a List view beside the inspector at
+    // 1024 px is ~500 px wide): short of room, the tool says itself by its
+    // mark alone and the gaps and time close up, so the name keeps real room.
+    <div data-home-item data-testid="pool-card" data-held={heldBy ? "" : undefined} className={"@container/card" + (heldBy ? " opacity-60" : "")}>
       <div className="flex items-center">
         <button
           type="button"
           data-home-row
-          className="flex min-w-0 flex-1 items-center gap-3.5 px-4 py-2.5 text-left outline-none hover:bg-surface-2 focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-accent/60"
+          className="flex min-w-0 flex-1 items-center gap-2.5 px-4 py-2.5 text-left @min-[40rem]/card:gap-3.5 outline-none hover:bg-surface-2 focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-accent/60"
           onClick={() => host.openSessionById?.(card.session_id)}
         >
           <span
@@ -88,7 +91,9 @@ function CardRow({ card, session, named, now, heldBy = null, own, role }: { card
           <span className="flex min-w-0 flex-1 flex-col">
             {/* The name gives way, never its state ("En…" at 1024 px). */}
             <span className="flex min-w-0 items-baseline gap-1 text-sm">
-              <span className="truncate text-ink" data-testid="pool-card-name">
+              {/* Cut with an ellipsis, the whole name on hover; its text
+                  stays whole for screen readers. */}
+              <span className="truncate text-ink" title={name} data-testid="pool-card-name">
                 {name}
               </span>
               <span className="shrink-0 whitespace-nowrap text-faint">
@@ -104,10 +109,12 @@ function CardRow({ card, session, named, now, heldBy = null, own, role }: { card
               </span>
             )}
           </span>
-          <span className="flex shrink-0 items-center gap-1.5 text-xs text-muted">
+          <span className="flex shrink-0 items-center gap-1.5 text-xs text-muted" title={card.tool} data-testid="pool-card-tool">
             <ToolMark tool={session.provider} size={12} className="shrink-0" />
-            {/* The place line names the profile; the tool stands alone here. */}
-            <span>{card.tool}</span>
+            {/* The place line names the profile; the tool stands alone here
+                (H44: by its mark alone in a narrow row, named on hover and
+                to screen readers). */}
+            <span className="sr-only @min-[40rem]/card:not-sr-only">{card.tool}</span>
           </span>
           {heldBy ? (
             <span className="shrink-0 rounded-md bg-surface-3 px-1.5 text-label text-ink-2" data-testid="pool-card-held">
@@ -117,7 +124,7 @@ function CardRow({ card, session, named, now, heldBy = null, own, role }: { card
             card.role === "lead" && !roleHere && <span className="shrink-0 rounded-md bg-accent-soft px-1.5 text-label text-accent-hi">Lead</span>
           )}
           <ShellOnly tool={session.provider} account={session.account_id} project={session.project_id} inRow />
-          <span className="w-20 shrink-0 whitespace-nowrap text-right font-mono text-xs text-faint">
+          <span className="w-[4.5rem] shrink-0 whitespace-nowrap text-right @min-[40rem]/card:w-20 font-mono text-xs text-faint">
             {card.last_activity_ms === null ? "—" : agoWords(card.last_activity_ms, now)}
           </span>
         </button>

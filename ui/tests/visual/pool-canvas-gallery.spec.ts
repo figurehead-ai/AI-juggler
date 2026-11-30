@@ -295,6 +295,56 @@ for (const theme of ["dark", "light"] as const) {
       await page.screenshot({ path: resolve(OUT, `canvas-setup-${size}-${theme}.png`) });
       await axe(page, `setting-up canvas ${size} ${theme}`);
     });
+
+    // H44 (AJ-E3605's finding): at 1024 the List view cut each member's
+    // name to a letter or nothing ("Pl…", "F", " · Asks you"), the tool,
+    // time and role menu taking the row. Each name shows whole, or at
+    // least its first 8 characters' width, with the whole name on hover
+    // and in its text; its state stays whole; nothing spills off the row.
+    test(`the List view's member names get real room — ${size} ${theme}`, async ({ page }) => {
+      await open(page, theme, width, height);
+      await poolsScreen(page);
+      await page.getByTestId("pool-card-tile").filter({ hasText: "Checkout team" }).click();
+      // Under 1100 px a pool opens as rows; wider, as its diagram.
+      if (width >= 1100) {
+        await expect(page.getByTestId("pool-canvas")).toBeVisible();
+        await page.getByTestId("pool-mode-list").click();
+      }
+      await expect(page.getByTestId("pool-card")).toHaveCount(6);
+      const rows = await page.getByTestId("pool-card").evaluateAll((cards) =>
+        cards.map((card) => {
+          const name = card.querySelector<HTMLElement>("[data-testid='pool-card-name']")!;
+          const state = card.querySelector<HTMLElement>("[data-testid='pool-card-state']")!;
+          const text = name.textContent ?? "";
+          // The width of its first 8 characters in its own font.
+          const probe = document.createElement("span");
+          probe.style.cssText = "position:absolute;visibility:hidden;white-space:pre";
+          probe.textContent = text.slice(0, 8);
+          name.parentElement!.appendChild(probe);
+          const eight = probe.getBoundingClientRect().width;
+          probe.remove();
+          const row = card.firstElementChild as HTMLElement;
+          return {
+            text,
+            title: name.getAttribute("title"),
+            shown: name.getBoundingClientRect().width,
+            whole: name.scrollWidth <= name.clientWidth + 1,
+            eight,
+            stateWhole: state.scrollWidth <= state.clientWidth + 1 && state.getBoundingClientRect().width > 0,
+            spills: row.scrollWidth > row.clientWidth + 1,
+          };
+        }),
+      );
+      for (const row of rows) {
+        expect(row.text.length, "a member has a name").toBeGreaterThan(0);
+        expect(row.whole || row.shown >= row.eight - 1, `${row.text}: ${Math.round(row.shown)} px shown, its first 8 characters need ${Math.round(row.eight)}`).toBe(true);
+        expect(row.title, `${row.text}: the whole name on hover`).toBe(row.text);
+        expect(row.stateWhole, `${row.text}: its state shows whole`).toBe(true);
+        expect(row.spills, `${row.text}: nothing spills off its row`).toBe(false);
+      }
+      await page.mouse.move(0, 0);
+      await page.screenshot({ path: resolve(OUT, `list-names-${size}-${theme}.png`) });
+    });
   }
 
   test(`an edge's conversation — 1280x800 ${theme}`, async ({ page }) => {
