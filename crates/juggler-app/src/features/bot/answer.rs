@@ -907,8 +907,19 @@ pub fn answer(model: &dyn BotModel, asked: &Asked<'_>) -> Answer {
         grounded(model, asked, found, &mut answer);
         return answer;
     }
-    // The security review's S3: shown as Bot's own only as plain words:
-    // no link, markup or hidden character, nothing the guard removed.
+    show_general(answer, asked, text, generated.model_name, found)
+}
+
+/// A general reply shown as Bot's own (D-148), only as plain words (the
+/// security review's S3): no link, markup or hidden character, nothing
+/// the guard removed ([`general::plain`]); otherwise "I couldn't check".
+fn show_general(
+    mut answer: Answer,
+    asked: &Asked<'_>,
+    text: String,
+    model_name: String,
+    found: Found,
+) -> Answer {
     if !general::plain(&text, &asked.world.removed) {
         answer.rerouted = Some("shape");
         unchecked(&mut answer);
@@ -917,7 +928,7 @@ pub fn answer(model: &dyn BotModel, asked: &Asked<'_>) -> Answer {
     answer.outcome = Some(BotOutcome::General);
     answer.general = Some(BotGeneral {
         text,
-        model_name: generated.model_name,
+        model_name,
         // D-148's scope line: the question was outside AI Juggler.
         off_topic: !asked.reading.which_model && !asked.reading.help,
     });

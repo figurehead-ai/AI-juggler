@@ -14,7 +14,8 @@
 //! state, a number against its measured fields, and an outcome the
 //! records never hold ("deployed", "merged") is refused whoever says it.
 
-use super::clause::{PLACE, fragment, named_by_place, place_flags};
+use super::claims::{CLAIMED, UNHELD, unheld_or_claimed};
+use super::clause::{PLACE, fragment, named_by_place, place_flags, said_as_name};
 use super::dto::{BotRowInfo, BotRowKind, BotState, BotWrittenPart};
 use super::written::is_format;
 
@@ -255,130 +256,6 @@ fn needs(row: &BotRowInfo, claim: &[BotState]) -> bool {
     } else {
         row.state.is_some_and(|s| claim.contains(&s))
     }
-}
-
-/// Outcomes and states the records never hold as they are said: claiming
-/// one is claiming what no row backs, whatever a name holds (M1).
-const UNHELD: &[&str] = &[
-    "deployed",
-    "good",
-    "well",
-    "great",
-    "nice",
-    "bad",
-    "perfect",
-    "smooth",
-    "smoothly",
-    "gut",
-    "alles",
-    "deploy",
-    "deploys",
-    "merged",
-    "merge",
-    "shipped",
-    "released",
-    "approved",
-    "passed",
-    "passes",
-    "pass",
-    "pushed",
-    "committed",
-    "tested",
-    "fixed",
-    "resolved",
-    "succeeded",
-    "success",
-    "successful",
-    "successfully",
-    "green",
-    "red",
-    "broken",
-    "reverted",
-    "live",
-    "crashed",
-    "crash",
-    "crashes",
-    "hung",
-    "hangs",
-    "paused",
-    "aborted",
-    "killed",
-    "timed",
-    "timeout",
-    "cancelled",
-    "canceled",
-    "failing",
-    "fails",
-    "fine",
-    "ok",
-    "okay",
-    "healthy",
-    "safe",
-    "secure",
-    "bestanden",
-    "behoben",
-    "veröffentlicht",
-    "gemergt",
-    "deployt",
-    "abgestürzt",
-    "gescheitert",
-    "abgebrochen",
-    "pausiert",
-    "grün",
-    "rot",
-];
-
-/// G11: words that claim a cause, a benefit or an outcome. Shown only when
-/// a cited record's own words say it (its name, project, App, quote).
-const CLAIMED: &[&str] = &[
-    "so",
-    "because",
-    "since",
-    "therefore",
-    "thus",
-    "hence",
-    "due",
-    "caused",
-    "causes",
-    "causing",
-    "means",
-    "thanks",
-    "improves",
-    "improved",
-    "ensures",
-    "prevents",
-    "enables",
-    "allows",
-    "faster",
-    "slower",
-    "quicker",
-    "reliable",
-    "better",
-    "worse",
-    "cleaner",
-    "safer",
-    "saves",
-    "reduces",
-    "weil",
-    "deshalb",
-    "daher",
-    "wegen",
-    "dadurch",
-    "damit",
-    "sodass",
-    "schneller",
-    "langsamer",
-    "besser",
-];
-
-/// A state no record holds as said (M1), or a cause, benefit or outcome no
-/// cited record's own words say (G11).
-fn unheld_or_claimed(word: &str, name_words: &[String]) -> Option<Refused> {
-    if UNHELD.contains(&word) {
-        return Some(Refused::State(word.to_owned()));
-    }
-    (CLAIMED.contains(&word) && !name_words.iter().any(|n| n == word))
-        .then(|| Refused::Claim(word.to_owned()))
 }
 
 /// Words that say a time the rows don't carry as words.
@@ -1399,6 +1276,34 @@ fn negates(sentence: &[String], quoted: &[String], said: &dyn Fn(&String) -> boo
         .any(|w| NEGATION.contains(&w.as_str()) && !said(w))
 }
 
+/// S7: whether `cites` name every one of `rows` rows, each counted once
+/// ("[1, 2, 1]" is two rows).
+fn cites_every_row(cites: &[u32], rows: usize) -> bool {
+    let mut distinct = cites.to_vec();
+    distinct.sort_unstable();
+    distinct.dedup();
+    distinct.len() >= rows
+}
+
+/// S4: the cited records' names by who wrote them: a memory's words are
+/// the user's own, said freely; every other record's names are an
+/// agent's words, said only as a name ([`said_as_name`]).
+fn names_by_author(cited: &[&BotRowInfo]) -> (Vec<String>, Vec<Vec<String>>) {
+    let memory_words = cited
+        .iter()
+        .filter(|r| r.kind == BotRowKind::Memory)
+        .flat_map(|r| names_of(r))
+        .flat_map(words)
+        .collect();
+    let agent_names = cited
+        .iter()
+        .filter(|r| r.kind != BotRowKind::Memory)
+        .flat_map(|r| names_of(r))
+        .map(words)
+        .collect();
+    (memory_words, agent_names)
+}
+
 fn check_part(
     part: &BotWrittenPart,
     rows: &[BotRowInfo],
@@ -1442,13 +1347,7 @@ fn check_part(
     if negates(&sentence, &quoted, &said) {
         return Err(Refused::Negation);
     }
-    // Every row given, each counted once (S7: "[1, 2, 1]" is two rows).
-    let all_cited = {
-        let mut distinct = part.cites.clone();
-        distinct.sort_unstable();
-        distinct.dedup();
-        distinct.len() >= rows.len()
-    };
+    let all_cited = cites_every_row(&part.cites, rows.len());
     if !all_cited && sentence.iter().any(|w| QUANTIFIERS.contains(&w.as_str())) {
         return Err(Refused::Quantifier);
     }
@@ -1467,20 +1366,7 @@ fn check_part(
         return Err(Refused::Name(name));
     }
     let name_words: Vec<String> = names.iter().flat_map(|n| words(n)).collect();
-    // S4: a memory's words are the user's own, said freely; every other
-    // record's names are an agent's words, said only as a name.
-    let memory_words: Vec<String> = cited
-        .iter()
-        .filter(|r| r.kind == BotRowKind::Memory)
-        .flat_map(|r| names_of(r))
-        .flat_map(words)
-        .collect();
-    let agent_names: Vec<Vec<String>> = cited
-        .iter()
-        .filter(|r| r.kind != BotRowKind::Memory)
-        .flat_map(|r| names_of(r))
-        .map(words)
-        .collect();
+    let (memory_words, agent_names) = names_by_author(&cited);
     // 0.5.2 G15: the words a cited record's own state is written in
     // ("asks you (waiting on the user)", "failed (stopped with an error)")
     // say that state, so a sentence repeating them says what it holds.
@@ -1540,63 +1426,6 @@ fn check_part(
         return Err(Refused::Name(word.clone()));
     }
     Ok(())
-}
-
-/// The words a name said outside quotes stands beside: its kind ("the api
-/// session", "die Sitzung api"). A place word before it counts too
-/// ([`PLACE`]: "in shop").
-const KINDS: &[&str] = &[
-    "session",
-    "sessions",
-    "task",
-    "tasks",
-    "project",
-    "projects",
-    "pool",
-    "pools",
-    "account",
-    "accounts",
-    "app",
-    "apps",
-    "branch",
-    "agent",
-    "sitzung",
-    "sitzungen",
-    "aufgabe",
-    "aufgaben",
-    "projekt",
-    "konto",
-    "zweig",
-];
-
-/// The security review's S4 (AJ-E3806): whether the `i`th word of an
-/// answer's own words is said as a whole name of a cited record (an
-/// agent's words: a session's, a task's, its project's or branch), right
-/// beside its kind or after a place word: "the api session", "in shop".
-/// A name's words anywhere else would be the agent's words said as Bot's
-/// own claim ("verified", "landed", a link), which no word list can
-/// foresee.
-fn said_as_name(sentence: &[String], i: usize, names: &[Vec<String>]) -> bool {
-    names.iter().filter(|n| !n.is_empty()).any(|name| {
-        let k = name.len();
-        (i.saturating_sub(k - 1)..=i).any(|s| {
-            let end = s + k;
-            end <= sentence.len()
-                && sentence[s..end] == name[..]
-                && ((s > 0 && {
-                    let before = sentence[s - 1].as_str();
-                    let field = |w: &str| PLACE.contains(&w) || KINDS.contains(&w);
-                    // "in shop", "the api session", and a field's value
-                    // said as the field ("the pool is Team", G37).
-                    field(before)
-                        || (matches!(before, "is" | "ist")
-                            && s > 1
-                            && field(sentence[s - 2].as_str()))
-                }) || sentence
-                    .get(end)
-                    .is_some_and(|after| KINDS.contains(&after.as_str())))
-        })
-    })
 }
 
 #[cfg(test)]
