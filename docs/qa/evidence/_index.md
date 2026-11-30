@@ -179,7 +179,7 @@
 | AJ-E202 | PASS7 | 2026-10-16 | [manifest](AJ-E202/manifest.md) |
 | AJ-E2020 | PASS12 | 2026-11-30 | [manifest](AJ-E2020/manifest.md) |
 | AJ-E2021 | PASS6 | 2026-11-30 | [manifest](AJ-E2021/manifest.md) |
-| AJ-E2022 | PASS3 | 2026-11-18 | [manifest](AJ-E2022/manifest.md) |
+| AJ-E2022 | PASS4 | 2026-11-30 | [manifest](AJ-E2022/manifest.md) |
 | AJ-E2023 | PASS4 | 2026-11-30 | [manifest](AJ-E2023/manifest.md) |
 | AJ-E2024 | PASS5 | 2026-11-18 | [manifest](AJ-E2024/manifest.md) |
 | AJ-E2025 | PASS2 | — | [manifest](AJ-E2025/manifest.md) |
@@ -368,7 +368,7 @@
 | AJ-E3614 | PASS6 | 2026-11-30 | [manifest](AJ-E3614/manifest.md) |
 | AJ-E3615 | PASS6 | 2026-11-30 | [manifest](AJ-E3615/manifest.md) |
 | AJ-E3616 | PASS6 | 2026-11-30 | [manifest](AJ-E3616/manifest.md) |
-| AJ-E3618 | PASS2 | 2026-11-30 | [manifest](AJ-E3618/manifest.md) |
+| AJ-E3618 | PASS3 | 2026-11-30 | [manifest](AJ-E3618/manifest.md) |
 | AJ-E3619 | PASS26 | 2026-11-30 | [manifest](AJ-E3619/manifest.md) |
 | AJ-E3701 | PASS6 | 2026-11-28 | [manifest](AJ-E3701/manifest.md) |
 | AJ-E3702 | PASS10 | 2026-11-16 | [manifest](AJ-E3702/manifest.md) |
@@ -381,15 +381,15 @@
 | AJ-E3713 | PASS9 | 2026-11-30 | [manifest](AJ-E3713/manifest.md) |
 | AJ-E3801 | PASS5 | 2026-11-16 | [manifest](AJ-E3801/manifest.md) |
 | AJ-E3802 | PASS8 | 2026-11-28 | [manifest](AJ-E3802/manifest.md) |
-| AJ-E3803 | PASS8 | 2026-11-28 | [manifest](AJ-E3803/manifest.md) |
+| AJ-E3803 | PASS13 | 2026-11-30 | [manifest](AJ-E3803/manifest.md) |
 | AJ-E3804 | PASS3 | 2026-11-20 | [manifest](AJ-E3804/manifest.md) |
 | AJ-E3805 | PASS3 | 2026-11-20 | [manifest](AJ-E3805/manifest.md) |
 | AJ-E3806 | PASS6 | 2026-11-30 | [manifest](AJ-E3806/manifest.md) |
 | AJ-E3808 | PASS4 | 2026-11-20 | [manifest](AJ-E3808/manifest.md) |
 | AJ-E3810 | PASS14 | 2026-11-28 | [manifest](AJ-E3810/manifest.md) |
 | AJ-E3811 | PASS8 | 2026-11-28 | [manifest](AJ-E3811/manifest.md) |
-| AJ-E3812 | PASS7 | 2026-11-20 | [manifest](AJ-E3812/manifest.md) |
-| AJ-E3813 | PASS7 | 2026-11-20 | [manifest](AJ-E3813/manifest.md) |
+| AJ-E3812 | PASS10 | 2026-11-30 | [manifest](AJ-E3812/manifest.md) |
+| AJ-E3813 | PASS14 | 2026-11-30 | [manifest](AJ-E3813/manifest.md) |
 | AJ-E3814 | PASS7 | 2026-11-28 | [manifest](AJ-E3814/manifest.md) |
 | AJ-E3816 | PASS7 | 2026-11-20 | [manifest](AJ-E3816/manifest.md) |
 | AJ-E3817 | PASS6 | 2026-11-20 | [manifest](AJ-E3817/manifest.md) |
