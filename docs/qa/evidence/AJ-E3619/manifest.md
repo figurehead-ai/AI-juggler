@@ -107,7 +107,7 @@ Not moved by this task, though they differ in the same runs: `98-pool-setup/setu
 ## Open
 
 - Light-theme and 1024 captures come with the coordinator's baseline round (the gate compares the dark gated state of each family); the light theme was checked in the design preview for Notifications.
-- Backend for R16: add `kept_back: Vec<String>` to `SourceInspect` (and `SourceInspectInfo`): the kept-back notes for entries found in the source, in the import outcome's words (`inspect_with_layout` already skips them by `layout.kept_back`, `common/home.rs` ~290). The UI reads it already (`carryOf`).
-- Backend for R13: `tool_id` on `RemoteRecipeOption` (in progress, Rust builder); the UI reads it when present.
-- The live preview has no switch where it could work: a desktop App's settings. Whether a desktop session's preview reads its own Account's `preview_opt_in` needs a backend look before adding one.
+- Backend for R16: done (8840ef9e5): `SourceInspect` / `SourceInspectInfo` carry `kept_back` in the import outcome's words; `carryOf` reads it directly (its missing-field guard removed).
+- Backend for R13: done (079946098): `tool_id` on `RemoteRecipeOption`, from the id every peer sends (or found by the tool's name); `toolIdOf` falls back to the name only when it is `null`.
+- The live preview's switch: done as H48 (7b9881e4c), on a desktop App's Settings; it is its config folder's `preview_opt_in`.
 - Light theme and 1024 captures come with the coordinator's baseline round.

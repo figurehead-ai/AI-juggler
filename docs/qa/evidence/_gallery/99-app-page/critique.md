@@ -1,4 +1,4 @@
-<!-- captures: e34c0d567aa9 -->
+<!-- captures: f92d35e8b25a -->
 # 99-app-page: an App's own page (0.4, D-62, AJ-E3204)
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at 0.4 from its captures.
@@ -71,3 +71,16 @@ Re-captured on 0.5.1; only the shared chrome changed in these screens. The rail'
 ## 0.5.1 final round (2026-11-24)
 
 Re-captured once on the release HEAD after the last fixes. What changed: The rail holds Needs you's late rows behind its "new above" pill; the App page is the same. Every state was compared with its last capture (the sweep's pixel diff, a Sonnet checker opening base, head and diff; Opus checked each suspect: none broken). Scores unchanged.
+
+## 0.5.4 H48: Live preview on a desktop App's Settings
+
+Re-captured in the visual gate's container (`visual_gate.sh -c playwright.config.ts tests/visual/app-page-gallery.spec.ts`): app-settings and the new app-settings-preview, both themes; axe 0 critical/serious on each. The other captures were left as they were.
+
+**app-settings.** A Live preview section after Start and keep alive: one switch row, the window icon in its chip, "Live preview of its sessions" and its line ("A small live picture of each session's window on its page. The system asks to let AI Juggler record the screen first."), off. It is drawn as the rows above it (the page's own section heading, card and switch row), so it reads as one more setting, not a feature panel.
+
+**app-settings-preview.** The same row after a click: the switch and the icon's chip in the accent's soft step. The page doesn't move. Live preview mirrors a desktop session's window only, so a CLI App's Settings has no such row (the spec checks it; D-127).
+
+### Weak
+
+- The switch belongs to the App's config folder, not the App: on a folder two desktop Apps share, the row says it covers the other App too (a test checks the words); this fixture has no shared folder, so no capture shows that line.
+- Turning it on doesn't say when the system's Screen Recording prompt will come (on the first preview, the session panel's own state says if it's denied).
