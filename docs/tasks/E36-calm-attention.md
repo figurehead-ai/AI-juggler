@@ -475,7 +475,7 @@
 **Research basis**: `docs/research/calm-attention/proposal.md` §(g) phase C ("Tray icon states and notification sounds tied to L3 only").
 **Handover note**: the tray computes its level in Rust from the shared table AJ-E3602 introduces; no second mapping.
 
-### AJ-E3616 The Floor's HUD and list, calm where it applies | Status: IN-PROGRESS (2026-11-30: the audit written, `docs/qa/evidence/AJ-E3616/manifest.md`) | Priority P1 | Effort S | Depends: AJ-E3601, AJ-E3603
+### AJ-E3616 The Floor's HUD and list, calm where it applies | Status: IN-PROGRESS (2026-11-30: R1–R4, R6 and R7 PASS, `docs/qa/evidence/AJ-E3616/manifest.md`; R5, the persona glance and walk, is the release walk batch's, D-137; the Floor's golden frames to re-approve from CI's run) | Priority P1 | Effort S | Depends: AJ-E3601, AJ-E3603
 **Goal**: The Floor keeps its playful scene, and its signals follow the same four levels.
 **User story**: As someone watching the Floor, the desk that needs me stands out the same way its row does in the rail.
 **UI**: yes (the Floor's HUD is drawn natively over its scene; the Floor list is a page of the main window)
