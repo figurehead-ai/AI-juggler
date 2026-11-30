@@ -6,6 +6,7 @@
 import type { JSX } from "react";
 import { Button } from "../../components/primitives";
 import { DialogFooter } from "../../components/DialogFrame";
+import { Alert, type AlertLevel } from "../../components/Alert";
 import type { PairingStateInfo } from "../../types/generated/PairingStateInfo";
 import type { PairingMode } from "../PairingWizard";
 
@@ -58,6 +59,13 @@ const FAILURES: Record<string, { title: string; body: string; action: string; re
   },
 };
 
+const LEVELS: Record<string, AlertLevel> = {
+  fingerprint: "broken",
+  unreachable: "broken",
+  locked_out: "needs-you",
+  disabled: "needs-you",
+};
+
 export function Failure({
   mode,
   state,
@@ -75,11 +83,15 @@ export function Failure({
   // The re-enable action only exists on the machine that turned off.
   const reEnable = Boolean(known?.reEnable) && mode === "host";
   return (
-    <div className="flex flex-col gap-3" role="alert" data-testid="pairing-failure" data-reason={state.reason ?? "unknown"}>
-      <p className="text-sm font-medium">{known?.title ?? "Pairing didn't finish"}</p>
-      <p className="text-xs leading-relaxed text-ink-2">{known?.body ?? state.message ?? "Nothing was paired."}</p>
+    // AJ-E3619 (D-126 batch 1, rank 9): the failure as an Alert at its
+    // level (ALR-1): broken where something may be wrong, needs-you where
+    // you must wait or decide, info for a plain "nothing was paired".
+    <div className="flex flex-col gap-3" data-testid="pairing-failure" data-reason={state.reason ?? "unknown"}>
+      <Alert level={LEVELS[state.reason ?? ""] ?? "info"} stack title={known?.title ?? "Pairing didn't finish"}>
+        {known?.body ?? state.message ?? "Nothing was paired."}
+      </Alert>
       <DialogFooter>
-        <Button variant="secondary" onClick={onClose}>
+        <Button variant="ghost" onClick={onClose}>
           Close
         </Button>
         {(known?.reEnable !== true || reEnable) && (
