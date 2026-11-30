@@ -844,7 +844,7 @@ The bars are ≥ 60 % preference and ≤ 1 % critical. All three stay `not_yet` 
 **Quality gates**: verify-static; the fake engine's scripted tool loops; the database-unchanged test for read tools; the real-model gate (R9); captures of the chip input, the step list and a job in both themes; the a11y gate; a Sonnet walk and an Opus critique.
 **Evidence/validation proof**: `docs/qa/evidence/AJ-E3836/manifest.md`, R1–R9; the real-model report in `docs/qa/evidence/AJ-E3829/`.
 **Files to touch**: `crates/juggler-app/src/features/bot/`, `features/ai/tools/` (new), the Apple helper, the local helper, `storage` (V58), the scheduler handler `bot_job`, Bot's panel and topic UI, `HomeFeedGestures.tsx`.
-**Handover note**: ADR-0040's order of work, steps 7–20; the UI steps (chips, step list, job UI) wait for the coordinating session's approval of the mock.
+**Handover note**: ADR-0040's order of work, steps 7–20. The UI mock (`AIJuggler-design-refs/bot-harness-054/`) was approved by the coordinating session on 2026-11-30 with three changes, written in that folder's `build-notes.md`: the picker's account line in the runway's words ("61% left · 5-hour"); session rows with the app's own logo read at run time; tool names only in the unfolded steps view, never in the live list or the job card. A finished job posts no feed item (Latest, toast, dot, system notification), and "1 job running" shows in Bot's header only while one runs.
 
 ---
 
