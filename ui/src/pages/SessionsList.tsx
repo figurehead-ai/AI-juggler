@@ -167,10 +167,10 @@ function ListCount({ total, open }: { total: number; open: number }): JSX.Elemen
   );
 }
 
-/** A list's empty state: its words (History's carry a link). */
+/** A list's empty state, one quiet line (History's carry a link; AJ-E3609: no box). */
 export function EmptyList({ empty }: { empty: ReactNode }): JSX.Element {
   return (
-    <p className="rounded-card border border-hairline bg-surface px-4 py-8 text-center text-body text-ink-2" data-testid="page-sessions-empty">
+    <p className="px-4 py-8 text-center text-body text-ink-2" data-testid="page-sessions-empty">
       {empty}
     </p>
   );
@@ -201,9 +201,9 @@ export function SessionsList({
   return (
     <div className="flex flex-col gap-2" data-testid="page-sessions">
       <ListCount total={rows.length} open={live} />
-      <ul className="overflow-hidden rounded-xl border border-hairline bg-surface">
+      <ul className="overflow-hidden rounded-xl border border-frame bg-surface">
         {shown.map((row) => (
-          <li key={row.key} className="border-t border-hairline/60 first:border-t-0">
+          <li key={row.key}>
             <ListRow row={row} project={names && row.projectId ? { id: row.projectId, name: names.get(row.projectId) ?? null } : null} below={below?.(row)} badge={badge?.(row)} />
           </li>
         ))}
@@ -351,7 +351,7 @@ export function PagedSessions({
         label="Sessions"
         rowHeight={heading ? 66 : 60}
         empty={typeof empty === "string" ? <EmptyList empty={empty} /> : empty}
-        testId="page-sessions-list"
+        testId="page-sessions-list" calm
         renderRow={(row, index) => {
           const group = heading?.(row) ?? null;
           const before = index > 0 ? list.items[index - 1] : undefined;
@@ -359,7 +359,7 @@ export function PagedSessions({
           return (
             <>
               {heads && (
-                <h3 className="border-b border-hairline/60 bg-surface-2/50 px-4 pb-1.5 pt-2.5 text-meta font-semibold text-ink" data-testid="page-sessions-group">
+                <h3 className="section-label px-4 pb-1 pt-4" data-testid="page-sessions-group">
                   {group}
                 </h3>
               )}

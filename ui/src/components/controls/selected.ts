@@ -35,6 +35,13 @@ export const SELECTED = "bg-selected font-semibold text-selected-ink inset-ring-
  * Rows, tabs and chips keep the soft SELECTED. */
 export const SELECTED_STRONG = "bg-selected-strong font-semibold text-selected-strong-ink inset-ring-[1.5px] inset-ring-selected-edge";
 
+/** A segmented control's track: a filled track (the control tone), no
+ * edge (AJ-E1550; Increase Contrast gives it one, .seg-fill), 3 px
+ * inside. Segmented's, and a tab strip drawn as one (History's Ended and
+ * Archived, Processes' views; AJ-E3609, AJ-E3610), its chosen segment
+ * SELECTED_STRONG. */
+export const SEGMENTED_TRACK = "seg-fill gap-0.5 rounded-[10px] bg-control p-[3px]";
+
 /** A selected row whose words style themselves (the rail's rows set their
  * title semibold ink when selected): the fill (and the Increase Contrast
  * edge) only. */

@@ -33,7 +33,7 @@ import type { AccountInfo } from "../types/generated/AccountInfo";
 import type { InstanceInfo } from "../types/generated/InstanceInfo";
 import type { ProjectInfo } from "../types/generated/ProjectInfo";
 import { OutsideSearchLink } from "../components/OutsideSearchSetting";
-import { SELECTED } from "../components/controls/selected";
+import { SEGMENTED_TRACK, SELECTED_STRONG } from "../components/controls/selected";
 import { FacetChips, type FacetChip } from "../components/related/FacetChips";
 import { useBelongs } from "../components/related/local";
 import { NO_FILTERS, filtersOn, passesChosen, type FacetKind, type Filters } from "../components/related/order";
@@ -277,7 +277,7 @@ export function History({
       subtitle="Every session that has ended, in AI Juggler and in your other apps, by day."
       testId="history"
       actions={
-        <div role="tablist" aria-label="Which sessions" className="flex rounded-lg border border-hairline bg-surface p-0.5">
+        <div role="tablist" aria-label="Which sessions" className={`flex ${SEGMENTED_TRACK}`}>
           {(
             [
               { id: "ended", label: "Ended" },
@@ -290,7 +290,7 @@ export function History({
               role="tab"
               aria-selected={list === tab.id}
               onClick={() => setList(tab.id)}
-              className={"rounded-md px-3 py-1 text-meta " + (list === tab.id ? SELECTED : "font-medium text-muted hover:text-ink")}
+              className={"rounded-[7px] px-3 py-1 text-meta " + (list === tab.id ? SELECTED_STRONG : "font-medium text-ink-2 hover:bg-hover hover:text-ink")}
               data-testid={`history-tab-${tab.id}`}
             >
               {tab.label}
@@ -362,7 +362,7 @@ export function History({
             const inApp = !here && other?.app_archived === true;
             return (session && archived(session)) || here || inApp ? (
               <span
-                className="shrink-0 rounded-full border border-hairline px-2 py-0.5 text-label text-muted"
+                className="shrink-0 rounded-full bg-surface-2 px-2 py-0.5 text-label text-muted"
                 data-testid={inApp ? "history-archived-in-app" : here ? "history-archived-here" : undefined}
                 title={here && other ? archivedHereWords(other, lastApp(other)) : undefined}
               >

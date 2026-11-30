@@ -14,7 +14,7 @@
  */
 import { useRef, type JSX, type KeyboardEvent } from "react";
 import type { ControlIcon } from "./ChoiceLine";
-import { SELECTED_STRONG } from "./selected";
+import { SEGMENTED_TRACK, SELECTED_STRONG } from "./selected";
 
 export interface Segment<T extends string> {
   value: T;
@@ -34,9 +34,6 @@ const SIZES: Record<SegmentedSize, { item: string; icon: number }> = {
   sm: { item: "h-6 gap-1 px-2 text-label", icon: 12 },
 };
 
-/** The control's frame: a filled track (the control tone), no edge
- * (AJ-E1550; Increase Contrast gives it one, .seg-fill), 3 px inside. */
-const SEGMENTED_FRAME = "seg-fill gap-0.5 rounded-[10px] bg-control p-[3px]";
 
 export function Segmented<T extends string>({
   label,
@@ -90,7 +87,7 @@ export function Segmented<T extends string>({
       data-testid={testId}
       data-size={size}
       onKeyDown={onKey}
-      className={(wrap ? "flex min-w-0 max-w-full flex-wrap " : "flex ") + SEGMENTED_FRAME + " " + className}
+      className={(wrap ? "flex min-w-0 max-w-full flex-wrap " : "flex ") + SEGMENTED_TRACK + " " + className}
     >
       {segments.map((segment, index) => {
         // None chosen (`null`): no segment is on; one not offered shows the first.

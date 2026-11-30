@@ -7,7 +7,6 @@
  */
 import type { JSX } from "react";
 import { useActionHost } from "../ItemMenu";
-import { ProfileBadge } from "../ProfileBadge";
 import { ProjectMark } from "../ProjectMark";
 import { rememberTab } from "../../pages/registry";
 import { showTab } from "../../pages/PageShell";
@@ -156,13 +155,13 @@ export function PlaceLine({ item, when, app, project }: { item: RailItem; when: 
           </span>
         ))}
       {/* A narrow row (Home's column, a card) names the App by its own
-          name beside its dot, its icon saying the app (the 0.4 review: it
-          was dropped there). */}
+          name, its icon saying the app (the 0.4 review: it was dropped
+          there). Its colour is the dot at the icon's corner (the calm
+          audit's root cause 6), so it isn't drawn here again. */}
       {words && (
         <span aria-hidden="true" className="flex min-w-[3.5rem] items-start" data-testid="page-session-app">
           {name !== null && sep}
           <span className="flex min-w-0 items-center gap-1">
-            <ProfileBadge app={item.place.key} name={item.place.profile ?? item.accountLabel} size={7} />
             <span className="truncate @[36rem]:hidden">{item.place.profile ?? item.accountLabel ?? words}</span>
             <span className="hidden truncate @[36rem]:inline">{words}</span>
           </span>
