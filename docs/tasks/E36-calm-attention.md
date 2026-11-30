@@ -139,7 +139,7 @@
 **Research basis**: `docs/research/calm-attention/audit.md` §§3–4 (the rail and header inventory); `proposal.md` §(c2), §(d) rows R1–R33 and H1–H6.
 **Handover note**: the maintainer could not see the chevrons in the round-2 mock; the captures on the review page must show each collapsible with its chevron, at rest and on hover.
 
-### AJ-E3604 Projects, calm: the Projects screen and the project page | Status: TODO | Priority P0 | Effort M | Depends: AJ-E3601, AJ-E3603
+### AJ-E3604 Projects, calm: the Projects screen and the project page | Status: IN-PROGRESS (2026-11-30: R1–R4, R6 and R7 PASS, `docs/qa/evidence/AJ-E3604/manifest.md`; R5, the persona glance and walk, is the release walk batch's, D-137) | Priority P0 | Effort M | Depends: AJ-E3601, AJ-E3603
 **Goal**: Projects shows where work is happening, with only the projects that need you standing out.
 **User story**: As someone with twelve projects, I find the one with a stuck session at a glance.
 **UI**: yes
