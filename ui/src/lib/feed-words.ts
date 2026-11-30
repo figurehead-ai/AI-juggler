@@ -22,6 +22,12 @@ export interface Part {
   strong?: boolean;
 }
 
+/** AJ-E3708 R2: a quote of an agent's words shows two lines, then this
+ * in place. */
+export const QUOTE_MORE = "Show more";
+/** And this once it shows them all. */
+export const QUOTE_LESS = "Show less";
+
 const plain = (text: string): Part => ({ text });
 const strong = (text: string): Part => ({ text, strong: true });
 

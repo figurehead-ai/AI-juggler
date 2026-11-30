@@ -20,6 +20,7 @@ import type { ReviewAsk } from "../lib/ipc/turn-review";
 import { REVIEW } from "../lib/review-words";
 import { onceByTurn } from "../lib/turn-asks";
 import { AiTag, useNear } from "./TurnReview";
+import { ClampedQuote } from "./ClampedQuote";
 
 /** AJ-E805 R3: a turn's summary, asked once (an answer saying why there
  * is none yet is asked again). */
@@ -31,7 +32,10 @@ function Words({ text, label }: { text: string; label: string }): JSX.Element {
   return (
     <figure className="m-0" data-testid="feed-summary-words">
       <figcaption className="text-label text-faint">{label}</figcaption>
-      <blockquote className="mt-1 border-l-[3px] border-hairline pl-2.5 text-meta text-ink-2">“{text}”</blockquote>
+      {/* AJ-E3708 R2: two lines, Show more in place. */}
+      <div className="mt-1 text-meta">
+        <ClampedQuote text={text} who={label} />
+      </div>
     </figure>
   );
 }

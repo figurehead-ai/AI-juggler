@@ -296,6 +296,18 @@ export function attachmentOf(item: FeedItemInfo, follow: readonly FeedItemInfo[]
   return null;
 }
 
+/** AJ-E3708 R2: a turn post's excerpt of the agent's own words (its
+ * opening, a caveat it states, git's line), quoted beside the story as the
+ * mock's "last reply", unless the story already quotes those very words
+ * (an answer's "replied “…”", a question's "Needs your call: “…”"). */
+export function excerptOf(item: FeedItemInfo, parts: readonly StoryPart[]): Attachment | null {
+  const text = item.facts.turn?.excerpt?.trim();
+  if (!text) return null;
+  const told = storyText(parts);
+  if (!text.includes("\n") && told.includes(text.replace(/[.!?…]+$/u, ""))) return null;
+  return { kind: "quote", text, who: `${actor(item)}'s last reply` };
+}
+
 /** A follow-up's lead: "↳ 2 min later", from the post's own time. */
 export function laterWords(at: number, from: number): string {
   const gap = Math.max(0, at - from);

@@ -25,7 +25,7 @@ import { GestureBar, WhyPanel } from "./HomeFeedGestures";
 import { AiTag, TurnReview } from "./TurnReview";
 import { FeedSummary } from "./FeedSummary";
 import { exactWhen, feedWhen, rollupSentence, said, sentence } from "../lib/feed-words";
-import { attachmentOf, changesOf, postAuthor, story, type Attachment, type PostAuthor, type StoryPart } from "../lib/feed-story";
+import { attachmentOf, changesOf, excerptOf, postAuthor, story, type Attachment, type PostAuthor, type StoryPart } from "../lib/feed-story";
 import { stateOf, threadOf, type FeedCard, type FeedThing } from "../lib/feed-rollup";
 import { isTurnPost, ROLLUP_NAMED, rollupStory, threadStory, turnStory, type Told } from "../lib/feed-standup";
 import { needWord, type RailItem } from "../lib/rail-items";
@@ -246,6 +246,12 @@ function attachmentOfCard(card: FeedCard, post: FeedItemInfo, follow: readonly F
   return card.rolled ? changesOf(card.things.flatMap((thing) => thing.items)) : attachmentOf(post, follow);
 }
 
+/** AJ-E3708 R2: one turn's own words, quoted, when no AI line stands in
+ * the lead (its "Show its words" has them then). */
+function excerptOfCard(card: FeedCard, post: FeedItemInfo, view: { parts: StoryPart[]; single: boolean }, ai: string | null): Attachment | null {
+  return !card.rolled && view.single && ai === null ? excerptOf(post, view.parts) : null;
+}
+
 /** What a post is drawn from. */
 interface HomeFeedCardProps {
   card: FeedCard;
@@ -294,6 +300,7 @@ export const HomeFeedCard = memo(function HomeFeedCard({ card, pos, now, unread,
   const author = postAuthor(post, places);
   const view = viewOf(card, post, thread?.follow, author, now);
   const attachment = attachmentOfCard(card, post, thread?.follow);
+  const excerpt = excerptOfCard(card, post, view, ai);
   const open = () => void actions.open(item);
   const finished = !card.rolled && item.kind === "finished" ? item.target.session_id : null;
   const when = card.rolled ? whenOf(card, now) : feedWhen(post.at_ms, now);
@@ -328,6 +335,7 @@ export const HomeFeedCard = memo(function HomeFeedCard({ card, pos, now, unread,
         <div id={`${id}-facts`} className="contents">
           <PostSummary card={card} post={post} onLine={setAi} inline={view.single} />
           {attachment && <PostAttachment attachment={attachment} />}
+          {excerpt && <PostAttachment attachment={excerpt} />}
           <PostReview card={card} post={post} />
         </div>
         {card.rolled && <Rolled card={card} now={now} actions={actions} />}
