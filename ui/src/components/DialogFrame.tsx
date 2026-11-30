@@ -55,6 +55,10 @@ export function DialogOverlay({ className = OVERLAY, children, ref, ...rest }: {
   return typeof document === "undefined" ? overlay : createPortal(overlay, document.body);
 }
 
+/** What Tab stops on in a dialog of buttons, fields and RadioCards: a
+ * radio group is one stop, its chosen radio (AJ-E3619). */
+export const TABBABLE = "input[type=radio]:checked:not(:disabled), input:not([type=radio]):not(:disabled), button:not(:disabled)";
+
 /** Tab and Shift+Tab stay inside a dialog: from its last focusable (by
  * `selector`) to its first, and from its first back to its last. */
 export function wrapTab(event: KeyboardEvent, node: HTMLElement, selector: string): void {

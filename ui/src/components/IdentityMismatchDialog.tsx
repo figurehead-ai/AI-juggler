@@ -13,13 +13,22 @@ import { IDENTITY_MISMATCH_EVENT, type IdentityDecision, type IdentityMismatchRe
 import { launchSettingsName } from "../lib/account-words";
 import { useCliRecipes, useTargetApp } from "../lib/apps";
 import type { LaunchRecipeInfo } from "../types/generated/LaunchRecipeInfo";
-import { Button, PRIMARY_FILL } from "./primitives";
-import { DialogFrame, DialogOverlay, wrapTab } from "./DialogFrame";
+import { Button } from "./primitives";
+import { Alert } from "./Alert";
+import { Fact, FactPanel } from "./FactPanel";
+import { RadioCard, RadioCards } from "./controls";
+import { RecommendedTag } from "./Pill";
+import { LogoTile, ToolLogo } from "./ToolLogo";
+import { IconProfiles } from "./icons";
+import { IconKey } from "./icons-actions";
+import { IconRestart } from "./icons-settings";
+import { DialogFrame, DialogOverlay, TABBABLE, wrapTab } from "./DialogFrame";
 
 const NO_RECIPES: readonly LaunchRecipeInfo[] = [];
 
 export function IdentityMismatchDialog({ recipes = NO_RECIPES }: { recipes?: readonly LaunchRecipeInfo[] }): JSX.Element | null {
   const [request, setRequest] = useState<IdentityMismatchRequest | null>(null);
+  const [choice, setChoice] = useState<string | null>(null);
   const dialogRef = useRef<HTMLDivElement | null>(null);
   // The 0.4.6 RC walks A8 and K4: each way out is a CLI start, so a CLI
   // App's launch settings only (`cliRecipes`; the alternatives name a
@@ -54,13 +63,13 @@ export function IdentityMismatchDialog({ recipes = NO_RECIPES }: { recipes?: rea
   useEffect(() => {
     if (!request) return;
     const node = dialogRef.current;
-    node?.querySelector<HTMLElement>("button")?.focus();
+    node?.querySelector<HTMLElement>("input:checked, button")?.focus();
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.preventDefault();
         decide({ kind: "cancel" });
       }
-      if (event.key === "Tab" && node) wrapTab(event, node, "button");
+      if (event.key === "Tab" && node) wrapTab(event, node, TABBABLE);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -68,6 +77,16 @@ export function IdentityMismatchDialog({ recipes = NO_RECIPES }: { recipes?: rea
 
   if (!request) return null;
   const { check } = request;
+  const appName = appOf({ folder: check.account_id, tool: check.provider, label: check.account_label }).name;
+  // AJ-E3619 rank 10 (D-126 batch 2): the need as one needs-you Alert at
+  // the top of the body (ALR-2), the two sign-ins on the summary panel,
+  // the ways forward as RadioCards with each App's logo (a fix-it card
+  // last), and one primary that names the chosen outcome (BTN-1, BTN-2).
+  // With no other App signed in as that account, there are no cards: the
+  // one way left is stated, and Check again is the primary (RC-6).
+  const picked = choice ?? alternatives[0]?.recipe_id ?? "recheck";
+  const chosen = alternatives.find((row) => row.recipe_id === picked) ?? null;
+  const chosenName = chosen ? appOf({ folder: chosen.account_id, tool: chosen.tool, label: chosen.account_label }).name : null;
   return (
     <DialogOverlay className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
       <DialogFrame
@@ -77,65 +96,80 @@ export function IdentityMismatchDialog({ recipes = NO_RECIPES }: { recipes?: rea
         aria-labelledby="identity-title"
         aria-describedby="identity-body"
         data-testid="identity-mismatch"
-        // AJ-E3614 (D-117): a floating layer's rim, never an amber outline;
-        // the need is said once, by the title's amber ⚠ (L2).
-        className="w-full max-w-md rounded-xl border border-hairline bg-surface shadow-card"
-        headerClassName="px-5 pt-5"
-        bodyClassName="flex flex-col gap-3 px-5 pt-3 pb-3"
+        size="M"
+        className="w-full rounded-card border border-hairline bg-surface shadow-dialog"
+        headerClassName="px-5 pt-5 pb-1"
+        bodyClassName="flex flex-col gap-4 px-5 pt-3 pb-4"
         header={
-          <h3 id="identity-title" className="text-sm font-semibold" data-level={2}>
-            <span aria-hidden="true" className="text-warning">⚠ </span>Wrong account for {appOf({ folder: check.account_id, tool: check.provider, label: check.account_label }).name}
-          </h3>
-        }
-        footerClassName="px-5 pt-3 pb-5"
-        footer={
-          <div className="flex justify-end gap-2">
-            <Button size="sm" variant="ghost" onClick={() => decide({ kind: "cancel" })} data-testid="identity-cancel">
-              Cancel
-            </Button>
-            <Button size="sm" variant="secondary" onClick={() => decide({ kind: "recheck" })} data-testid="identity-recheck">
-              Check again
-            </Button>
+          <div className="flex items-start gap-3">
+            <ToolLogo tool={check.provider ?? ""} kind="cli" size={40} />
+            <div className="flex min-w-0 flex-col">
+              <h3 id="identity-title" className="type-section" data-level={2}>
+                {appName} is signed in to another account
+              </h3>
+              <p className="type-help mt-0.5">Nothing has started. Pick how to go on.</p>
+            </div>
           </div>
         }
+        footerClassName="flex flex-wrap items-center justify-end gap-2 px-5 py-3"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => decide({ kind: "cancel" })} data-testid="identity-cancel">
+              Cancel
+            </Button>
+            {chosen ? (
+              <Button variant="primary" onClick={() => decide({ kind: "switch", recipeId: chosen.recipe_id })} data-testid="identity-switch">
+                Start on {chosenName}
+              </Button>
+            ) : (
+              <Button variant="primary" onClick={() => decide({ kind: "recheck" })} data-testid="identity-recheck">
+                Check again
+              </Button>
+            )}
+          </>
+        }
       >
-        <div id="identity-body" className="flex flex-col gap-1.5 text-label text-ink">
-          <p>Nothing has launched. This app's sign-in changed:</p>
-          <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 rounded-lg bg-surface-2 p-2.5">
-            <dt className="text-muted">Expected</dt>
-            <dd data-testid="identity-expected">{check.expected ?? "—"}</dd>
-            <dt className="text-muted">Signed in as</dt>
-            <dd data-testid="identity-detected" className="font-medium">
-              {check.detected ?? "—"}
-            </dd>
-          </dl>
-          <p className="text-ink-2">
-            Work started now would be billed to the account signed in. Pick the right one, or fix the
-            sign-in and check again.
-          </p>
-        </div>
-        <div className="flex flex-col gap-1.5">
-          {alternatives.map((alternative, index) => (
-            <button
-              key={alternative.recipe_id}
-              type="button"
-              onClick={() => decide({ kind: "switch", recipeId: alternative.recipe_id })}
-              // 0.3.2: the first way out is the dialog's primary; the others
-              // the filled secondary (AJ-E3614: one fill, no accent tint).
-              className={"flex flex-col gap-0.5 rounded-lg border px-3 py-1.5 text-left text-xs " + (index === 0 ? PRIMARY_FILL : "border-frame bg-control text-ink hover:bg-control-hi")}
-              data-testid="identity-switch"
-              {...(index === 0 ? { "data-primary": "" } : {})}
-            >
-              <span className="font-medium">
-                Use {appOf({ folder: alternative.account_id, tool: alternative.tool, label: alternative.account_label }).name} ({launchSettingsName(alternative.recipe_name)})
+        <div id="identity-body" className="flex flex-col gap-3">
+          <Alert level="needs-you" title="Wrong account.">
+            Work started now would be billed to {check.detected ?? "the account signed in"}, not the one {appName} was set up with.
+          </Alert>
+          <FactPanel label="The two sign-ins">
+            <Fact icon={IconProfiles} label="Set up with">
+              <span data-testid="identity-expected">{check.expected ?? "Not known"}</span>
+            </Fact>
+            <Fact icon={IconKey} label="Signed in as" tone="warn">
+              <span data-testid="identity-detected" className="font-medium">
+                {check.detected ?? "Not known"}
               </span>
-              {/* The address whole, never broken across lines. */}
-              <span>
-                Signed in as <span className="whitespace-nowrap">{check.detected}</span>
-              </span>
-            </button>
-          ))}
+            </Fact>
+          </FactPanel>
         </div>
+        {alternatives.length > 0 ? (
+          <RadioCards label="How to go on" value={picked} onChange={setChoice}>
+            {alternatives.map((alternative, index) => (
+              <RadioCard
+                key={alternative.recipe_id}
+                value={alternative.recipe_id}
+                logo={<ToolLogo tool={alternative.tool ?? check.provider ?? ""} kind="cli" size={40} />}
+                title={`Use ${appOf({ folder: alternative.account_id, tool: alternative.tool, label: alternative.account_label }).name}`}
+                sub={
+                  <>
+                    Launch settings: {launchSettingsName(alternative.recipe_name)} · signed in as <span className="whitespace-nowrap">{check.detected}</span>
+                  </>
+                }
+              >
+                {index === 0 && (
+                  <span className="mt-1.5 flex">
+                    <RecommendedTag />
+                  </span>
+                )}
+              </RadioCard>
+            ))}
+            <RadioCard value="recheck" logo={<LogoTile icon={IconRestart} size={40} />} title="Fix the sign-in, then check again" sub={`Sign ${appName} back in to ${check.expected ?? "its account"} in its own terminal first.`} />
+          </RadioCards>
+        ) : (
+          <p className="text-body text-ink-2">Sign {appName} back in to {check.expected ?? "its account"}, then check again.</p>
+        )}
       </DialogFrame>
     </DialogOverlay>
   );
