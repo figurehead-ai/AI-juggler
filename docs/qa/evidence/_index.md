@@ -372,6 +372,7 @@
 | AJ-E3619 | PASS26 | 2026-11-30 | [manifest](AJ-E3619/manifest.md) |
 | AJ-E3701 | PASS6 | 2026-11-28 | [manifest](AJ-E3701/manifest.md) |
 | AJ-E3702 | PASS10 | 2026-11-16 | [manifest](AJ-E3702/manifest.md) |
+| AJ-E3704 | PASS5 | 2026-11-30 | [manifest](AJ-E3704/manifest.md) |
 | AJ-E3705 | PASS14 UNPROVEN1 | 2026-11-29 | [manifest](AJ-E3705/manifest.md) |
 | AJ-E3707 | PASS8 | 2026-11-30 | [manifest](AJ-E3707/manifest.md) |
 | AJ-E3708 | PASS11 | 2026-11-30 | [manifest](AJ-E3708/manifest.md) |
