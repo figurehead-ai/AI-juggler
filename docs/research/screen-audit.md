@@ -42,6 +42,8 @@ The 2026-11-18 reading ("the kit has not landed") is out of date. 0.4.6 merged a
 - `PackSecretsCard.tsx` and `FirstRunMore.tsx` draw "Recommended" by hand: an accent span, and muted words.
 - `NewPoolPreview.tsx` keeps its own frame for the diagram. It matches `FlowPreview`'s look and can draw through it when next changed.
 
+**A kit gap found on the kit page.** A `RadioCard` that can't be chosen now shows its reason only as a tooltip and to screen readers. RC-6 wants it inline. Add it when the first rebuilt screen needs it, with that screen's captures (it changes the pool wizard's disabled cards).
+
 **Still open at the token level (GAPS Part A).** Each of these changes many baselines at once, so it's left for a planned baseline round rather than slipped in here:
 - A5: map `text-xs` to `text-label` in `Button` and `Picker`.
 - A6: merge `Chip` and `Pill` into one `Tag`.

@@ -521,7 +521,7 @@
 **Research basis**: D-117 point 4 and point 6.
 **Handover note**: if the maintainer asks for a user-facing choice after living with the calm default, the proposal's §(e) "Emphasis: Standard / Strong" is the 0.6 candidate; it needs its own ruling.
 
-### AJ-E3618 Making and editing screens, rich: the audit's worst list and the shared kit (D-126) | Status: IN-PROGRESS (Opus, 2026-11-30: claimed for 0.5.4) | Priority P0 | Effort M | Depends: AJ-E3601
+### AJ-E3618 Making and editing screens, rich: the audit's worst list and the shared kit (D-126) | Status: IN-PROGRESS (Opus, 2026-11-30: R1 and R2 pass, the audit's worst 25 re-ranked with a fix each in `docs/research/screen-audit.md` and the kit's missing pieces built; R3, the maintainer's look at the mock-ups and the kit page before AJ-E3619 builds, and the RC critique PENDING for the walk batch (D-137); GAPS A5–A7 open for a baseline round: docs/qa/evidence/AJ-E3618/manifest.md) | Priority P0 | Effort M | Depends: AJ-E3601
 **Goal**: Every wizard, create or edit page and setup flow is classed and ranked, so the worst are fixed first, with 0.4.6's pool-wizard kit as the one design language.
 **User story**: As someone adding an account or an app, I see a screen that looks as considered as the rest of the product, not a bare form.
 **UI**: yes
