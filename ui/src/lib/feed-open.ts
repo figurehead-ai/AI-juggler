@@ -14,7 +14,7 @@ export interface FeedDoors {
   onOpenThisMac?: () => void;
 }
 
-const ACCOUNT_KINDS = new Set(["quota", "credits", "reset", "renewal"]);
+const ACCOUNT_KINDS = new Set(["quota", "credits", "runway", "reset", "renewal"]);
 
 /** Opens `item`'s thing; false when it has none. */
 export function openFeedItem(item: FeedItemInfo, doors: FeedDoors): boolean {

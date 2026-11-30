@@ -18,6 +18,7 @@ import { appName, cliAppWord, desktopAppWord, profileWords, type ProfileSource }
 import { toolSpec } from "./tools";
 import { clock } from "./time-words";
 import { durationWords } from "./feed-words";
+import { endFactsWords, gapSentence } from "./feed-gap-words";
 import { fallbackStory, isTurnPost, turnLine, turnStory } from "./feed-standup";
 import type { FeedItemInfo } from "./ipc/feed";
 
@@ -114,7 +115,9 @@ function switched(item: FeedItemInfo): StoryPart[] {
   if (item.kind === "switch_failed") return [words("AI Juggler couldn't copy "), subject(item.subject), words(` to ${to}${facts.detail ? ` (${facts.detail})` : ""}. The original is untouched.`)];
   if (facts.mechanism === "native-resume") return [subject(item.subject), words(` is back in ${to}.`)];
   const carried = facts.fidelity === "full" ? " It took the whole conversation along." : facts.fidelity ? ` It carried: ${facts.fidelity}.` : "";
-  return [subject(item.subject), words(` carries on in ${to}: AI Juggler copied it over from ${appWords(facts.from_provider, facts.from_label)}.${carried}`)];
+  // AJ-E3704 G2: how long it took, only when its finish was measured.
+  const took = facts.duration_ms !== null ? ` in ${durationWords(facts.duration_ms)}` : "";
+  return [subject(item.subject), words(` carries on in ${to}: AI Juggler copied it over from ${appWords(facts.from_provider, facts.from_label)}${took}.${carried}`)];
 }
 
 function usage(item: FeedItemInfo): StoryPart[] {
@@ -132,9 +135,29 @@ function usage(item: FeedItemInfo): StoryPart[] {
       return [words(`${who} used ${windowWords(facts.window)}; credits carry on${facts.credits ? ` (${facts.credits})` : ""}.`)];
     case "reset":
       return [words(`${who} has room again: ${windowWords(facts.window)} reset.${facts.sessions ? ` ${facts.sessions} ${facts.sessions === 1 ? "session" : "sessions"} can switch back.` : ""}`)];
+    case "runway":
+      return runway(item, who);
     default:
       return [words(facts.line ?? `${who} changed.`)];
   }
+}
+
+/** AJ-E3704 G3 (W4, W5): a runway crossing, when the room dropped: its
+ * measured share (or "about" for an estimate), or out of room. */
+function runway(item: FeedItemInfo, who: string): StoryPart[] {
+  const resets = item.facts.resets_at_ms ? [words(` It resets at ${clock(item.facts.resets_at_ms)}.`)] : [];
+  return [words(`${who} `), ...(gapSentence(item) ?? []), ...resets];
+}
+
+/** AJ-E3704 G6 (W10): a day's usage, in one quiet line. */
+function usageDay(item: FeedItemInfo): StoryPart[] {
+  return gapSentence(item) ?? [];
+}
+
+/** AJ-E3704 G7 (S12): what an ending left, after its story. */
+function withEnd(item: FeedItemInfo, parts: StoryPart[]): StoryPart[] {
+  const end = endFactsWords(item.facts);
+  return end ? [...parts, words(` ${end}`)] : parts;
 }
 
 const MESSAGE: Record<string, string> = {
@@ -166,12 +189,12 @@ function pooled(item: FeedItemInfo): StoryPart[] {
 const SESSION_STORIES: Record<string, (item: FeedItemInfo, who: string) => StoryPart[]> = {
   // AJ-E3705 Part B: an app session's turn, told from its facts as at a
   // stand-up (`lib/feed-standup`); a session's ending, as before.
-  finished: (item, who) => isTurnPost(item) ? standup(item) : [words(`${who} finished `), subject(item.subject), words(`${inProject(item)}${item.facts.duration_ms ? ` in ${durationWords(item.facts.duration_ms)}` : ""}.`)],
-  failed: (item, who) => [words(`${who} hit an error on `), subject(item.subject), words(` and stopped${item.facts.detail ? ` (${item.facts.detail})` : ""}${after(item.facts.duration_ms)}.`)],
-  crashed: (item, who) => [subject(item.subject), words(` crashed in ${who}${item.facts.detail ? ` (${item.facts.detail})` : ""}${after(item.facts.duration_ms)}.`)],
-  ended: (item) => [subject(item.subject), words(` ended when AI Juggler quit${after(item.facts.duration_ms)}.`)],
+  finished: (item, who) => isTurnPost(item) ? standup(item) : withEnd(item, [words(`${who} finished `), subject(item.subject), words(`${inProject(item)}${item.facts.duration_ms ? ` in ${durationWords(item.facts.duration_ms)}` : ""}.`)]),
+  failed: (item, who) => withEnd(item, [words(`${who} hit an error on `), subject(item.subject), words(` and stopped${item.facts.detail ? ` (${item.facts.detail})` : ""}${after(item.facts.duration_ms)}.`)]),
+  crashed: (item, who) => withEnd(item, [subject(item.subject), words(` crashed in ${who}${item.facts.detail ? ` (${item.facts.detail})` : ""}${after(item.facts.duration_ms)}.`)]),
+  ended: (item) => withEnd(item, [subject(item.subject), words(` ended when AI Juggler quit${after(item.facts.duration_ms)}.`)]),
   restarted: (item) => [words("AI Juggler restarted "), subject(item.subject), words(` after it crashed${item.facts.attempt && item.facts.tries ? ` (try ${item.facts.attempt} of ${item.facts.tries})` : ""}.`)],
-  stopped: (item) => [words("You stopped "), subject(item.subject), words(`${after(item.facts.duration_ms)}.`)],
+  stopped: (item) => withEnd(item, [words("You stopped "), subject(item.subject), words(`${after(item.facts.duration_ms)}.`)]),
   reviewed: (item) => [words("You looked over "), subject(item.subject), words(" and marked it reviewed.")],
   archived: (item) => [words("You archived "), subject(item.subject), words(".")],
   // The honest fallback: how long it was busy and when, never "worked on".
@@ -193,6 +216,8 @@ const STORIES: Record<string, (item: FeedItemInfo) => StoryPart[]> = {
   credits: usage,
   reset: usage,
   renewal: usage,
+  runway: usage,
+  usage_day: usageDay,
   message: pooled,
   task_done: pooled,
   task_review: pooled,
@@ -292,7 +317,7 @@ export function attachmentOf(item: FeedItemInfo, follow: readonly FeedItemInfo[]
   if (facts.quote) return { kind: "quote", text: facts.quote, who: item.kind === "message" ? `${item.author.name ?? "The agent"}'s words` : `${actor(item)}'s last reply` };
   const changes = changesOf([item, ...follow]);
   if (changes) return changes;
-  if ((item.kind === "quota" || item.kind === "credits") && facts.meter !== null) return { kind: "usage", left: facts.meter, window: facts.window, resetsAt: facts.resets_at_ms };
+  if ((item.kind === "quota" || item.kind === "credits" || item.kind === "runway") && facts.meter !== null) return { kind: "usage", left: facts.meter, window: facts.window, resetsAt: facts.resets_at_ms };
   return null;
 }
 

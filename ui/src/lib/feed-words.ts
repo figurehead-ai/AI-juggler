@@ -14,6 +14,7 @@ import { clock } from "./time-words";
 import type { FeedItemInfo } from "./ipc/feed";
 import type { DigestInfo } from "../types/generated/DigestInfo";
 import type { DigestLineInfo } from "../types/generated/DigestLineInfo";
+import { endAfter, gapSentence } from "./feed-gap-words";
 
 /** A sentence in parts: `strong` is the value (the object's name, a
  * number), drawn semibold; the object's name is its link. */
@@ -127,7 +128,7 @@ function ended(item: FeedItemInfo, how: string): Part[] {
   const { facts } = item;
   const detail = facts.detail ? ` (${facts.detail})` : "";
   const after = facts.duration_ms ? ` after ${durationWords(facts.duration_ms)}` : "";
-  return [strong(item.subject), plain(` ${how}${detail}${after}`)];
+  return [strong(item.subject), plain(` ${how}${detail}${after}${endAfter(facts)}`)];
 }
 
 function windowWords(window: string | null): string {
@@ -191,9 +192,11 @@ export function sentence(item: FeedItemInfo): Part[] {
   const { facts } = item;
   const verb = VERB_FIRST[item.kind];
   if (verb) return [plain(verb), strong(item.subject)];
+  const gap = gapSentence(item);
+  if (gap) return gap;
   switch (item.kind) {
     case "finished":
-      return [plain("finished "), strong(item.subject), plain(facts.duration_ms ? ` in ${durationWords(facts.duration_ms)}` : "")];
+      return [plain("finished "), strong(item.subject), plain(`${facts.duration_ms ? ` in ${durationWords(facts.duration_ms)}` : ""}${endAfter(facts)}`)];
     case "failed":
       return ended(item, "stopped with an error");
     case "crashed":
@@ -284,7 +287,7 @@ const DIGEST: [kinds: string[], one: string, many: string][] = [
   [["worked"], "session busy in another app", "sessions busy in other apps"],
   [["switch"], "switch", "switches"],
   [["reset"], "Account got its room back", "Accounts got their room back"],
-  [["quota", "credits"], "Account ran low", "Accounts ran low"],
+  [["quota", "credits", "runway"], "Account ran low", "Accounts ran low"],
   [["task_done"], "task done", "tasks done"],
   [["task_review", "task_blocked"], "task waits", "tasks wait"],
   [["message"], "pool message", "pool messages"],
@@ -293,7 +296,9 @@ const DIGEST: [kinds: string[], one: string, many: string][] = [
 
 /** The away digest's first line: "6 finished, 1 stopped with an error,
  * 2 switches" (counts of things, by kind, most important first). */
-export function digestWords(kinds: readonly string[]): string {
+export function digestWords(all: readonly string[]): string {
+  // A day's usage is a sum, not a change (AJ-E3704 G6): never counted.
+  const kinds = all.filter((kind) => kind !== "usage_day");
   const parts: [count: number, words: string][] = [];
   for (const [group, one, many] of DIGEST) {
     const count = kinds.filter((kind) => group.includes(kind)).length;
