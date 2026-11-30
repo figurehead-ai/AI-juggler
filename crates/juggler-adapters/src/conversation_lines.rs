@@ -193,11 +193,11 @@ pub(crate) fn claude(value: &Value) -> Said {
                     }
                     Some("tool_use") if speaker == Speaker::Assistant => {
                         if let Some(name) = item.get("name").and_then(Value::as_str) {
-                            parts.push(Part::Call(call(
-                                name,
-                                string(item, "id"),
-                                item.get("input").unwrap_or(&Value::Null),
-                            )));
+                            let input = item.get("input").unwrap_or(&Value::Null);
+                            let mut made = call(name, string(item, "id"), input);
+                            // AJ-E3708: the task list it wrote, as a count.
+                            made.input.tasks = crate::task_lists::tally(name, input);
+                            parts.push(Part::Call(made));
                         }
                     }
                     Some("tool_result") => {
@@ -344,7 +344,12 @@ pub(crate) fn codex(value: &Value, model: Option<&str>) -> Said {
                 };
                 Said::Message(Message {
                     speaker: Speaker::Assistant,
-                    parts: vec![Part::Call(call(&name, string(payload, "call_id"), &input))],
+                    parts: vec![Part::Call({
+                        let mut made = call(&name, string(payload, "call_id"), &input);
+                        // AJ-E3708: its plan, as a count.
+                        made.input.tasks = crate::task_lists::tally(&name, &input);
+                        made
+                    })],
                     sidechain: false,
                     uuid: None,
                     message_id: string(payload, "id"),
@@ -460,6 +465,7 @@ fn call(name: &str, call_id: Option<String>, input: &Value) -> Call {
                 })
                 .unwrap_or_default(),
             url_without_name: field("url").is_some() && field("name").is_none(),
+            tasks: None,
         },
     }
 }

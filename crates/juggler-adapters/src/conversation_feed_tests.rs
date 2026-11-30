@@ -1071,3 +1071,81 @@ fn codexs_final_answer_is_its_own_block_and_marked() {
         ]
     );
 }
+
+/// AJ-E3708: the task list a turn's call writes whole is read with the
+/// call, as its count: Claude Code's `TodoWrite`, Codex's `update_plan`;
+/// any other call carries none.
+#[test]
+fn a_calls_task_list_is_read_with_it_as_its_count() {
+    use juggler_adapter::excerpts::TaskTally;
+    let tasks_of = |lines: Vec<String>| -> Vec<(String, Option<TaskTally>)> {
+        let mut log = TurnLog::new(Lines::Session);
+        log.feed_at(&(lines.join("\n") + "\n").into_bytes(), 0);
+        log.turns()
+            .iter()
+            .flat_map(|turn| &turn.blocks)
+            .filter_map(|block| match block {
+                Block::Steps(run) => Some(run),
+                _ => None,
+            })
+            .flat_map(|run| &run.steps)
+            .map(|step| (step.tool.clone(), step.input.tasks))
+            .collect()
+    };
+    let claude = vec![
+        text("user", "add the export"),
+        serde_json::json!({
+            "type": "assistant", "timestamp": AT,
+            "message": {"role": "assistant", "model": "m", "content": [
+                {"type": "tool_use", "id": "t1", "name": "TodoWrite", "input": {"todos": [
+                    {"content": "write it", "status": "completed", "activeForm": "Writing it"},
+                    {"content": "test it", "status": "in_progress", "activeForm": "Testing it"},
+                    {"content": "doc it", "status": "pending", "activeForm": "Documenting it"},
+                ]}},
+                {"type": "tool_use", "id": "t2", "name": "Bash", "input": {"command": "make"}},
+            ]},
+        })
+        .to_string(),
+    ];
+    assert_eq!(
+        tasks_of(claude),
+        vec![
+            (
+                "TodoWrite".to_owned(),
+                Some(TaskTally { done: 1, total: 3 })
+            ),
+            ("Bash".to_owned(), None),
+        ]
+    );
+    let item = |payload: serde_json::Value| {
+        serde_json::json!({"timestamp": AT, "type": "response_item", "payload": payload})
+            .to_string()
+    };
+    let plan = serde_json::json!({"explanation": "x", "plan": [
+        {"step": "a", "status": "completed"},
+        {"step": "b", "status": "completed"},
+        {"step": "c", "status": "pending"},
+    ]})
+    .to_string();
+    let codex = vec![
+        item(
+            serde_json::json!({"type": "message", "role": "user", "content": [{"type": "input_text", "text": "add the export"}]}),
+        ),
+        item(
+            serde_json::json!({"type": "function_call", "name": "update_plan", "call_id": "c1", "arguments": plan}),
+        ),
+        item(
+            serde_json::json!({"type": "function_call", "name": "shell", "call_id": "c2", "arguments": "{\"command\":[\"ls\"]}"}),
+        ),
+    ];
+    assert_eq!(
+        tasks_of(codex),
+        vec![
+            (
+                "update_plan".to_owned(),
+                Some(TaskTally { done: 2, total: 3 })
+            ),
+            ("shell".to_owned(), None),
+        ]
+    );
+}

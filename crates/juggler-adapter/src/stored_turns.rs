@@ -119,6 +119,8 @@ pub struct StoredCall {
     /// The lines it added and removed, when the store says; `None` for a
     /// call that changed files without saying (files only).
     pub lines: Option<LinesChanged>,
+    /// AJ-E3708: the task list it wrote, as a count, when it writes one.
+    pub tasks: Option<crate::excerpts::TaskTally>,
 }
 
 /// A part of a turn.

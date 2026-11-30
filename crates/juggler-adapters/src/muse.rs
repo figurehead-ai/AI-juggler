@@ -880,6 +880,12 @@ impl ToolInventory for MuseAdapter {
 }
 
 impl ToolTranscripts for MuseAdapter {
+    /// AJ-E3708: each turn's words from its logs (`STORED_TURNS`,
+    /// AJ-E1616). Its `write_todos` list isn't read yet: its calls keep
+    /// only the fields a turn's facts need.
+    fn excerpt_sources(&self) -> juggler_adapter::excerpts::ExcerptSources {
+        juggler_adapter::excerpts::ExcerptSources::HISTORY
+    }
     fn watcher(&self, transcript_root: &Path) -> Result<Box<dyn SessionWatcher>, AdapterError> {
         Ok(Box::new(crate::common::sqlite::StoreWatcher::new(
             crate::muse_sessions::index_of(&data_of(transcript_root)),

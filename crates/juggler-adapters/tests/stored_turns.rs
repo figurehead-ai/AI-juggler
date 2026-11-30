@@ -525,3 +525,67 @@ fn a_long_session_is_read_from_its_end_within_the_budget() {
     assert_eq!(read.turns.len(), 240, "600 messages, every fifth a request");
     assert!(took.as_millis() < 250, "{took:?}");
 }
+
+/// AJ-E3708: a todo call's `todos` list in a store is read with the turn,
+/// as its count (cancelled items off the list); every other call carries
+/// none, and the read changes no byte.
+#[test]
+fn a_stored_todo_list_is_read_as_its_count() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = zcode_db(dir.path());
+    let conn = store(&db, true);
+    zuser(&conn, "m1", 1_000, "Add the export");
+    zassistant(
+        &conn,
+        "m2",
+        1_200,
+        "stop",
+        &[
+            ztool(
+                "TodoWrite",
+                serde_json::json!({"todos": [
+                    {"content": "write it", "status": "completed"},
+                    {"content": "test it", "status": "in_progress"},
+                    {"content": "drop it", "status": "cancelled"},
+                    {"content": "doc it", "status": "pending"},
+                ]}),
+                serde_json::json!({}),
+                "completed",
+                1_100,
+            ),
+            ztool(
+                "Bash",
+                serde_json::json!({"command": "make"}),
+                serde_json::json!({"exit": 0}),
+                "completed",
+                1_150,
+            ),
+            text("Started the export."),
+        ],
+    );
+    drop(conn);
+    let before = std::fs::read(&db).unwrap();
+    let reference = juggler_adapters::zcode_sessions::session_ref(&db, "sess_1");
+    let read = ZCodeAdapter::new()
+        .stored_turns(&reference, StoredWindow::Last)
+        .unwrap();
+    let tasks: Vec<_> = read.turns[1]
+        .parts
+        .iter()
+        .filter_map(|part| match part {
+            StoredPart::Call(call) => Some((call.tool.clone(), call.tasks)),
+            StoredPart::Words(_) => None,
+        })
+        .collect();
+    assert_eq!(
+        tasks,
+        [
+            (
+                "TodoWrite".to_owned(),
+                Some(juggler_adapter::excerpts::TaskTally { done: 1, total: 3 })
+            ),
+            ("Bash".to_owned(), None),
+        ]
+    );
+    assert_eq!(std::fs::read(&db).unwrap(), before, "read-only");
+}

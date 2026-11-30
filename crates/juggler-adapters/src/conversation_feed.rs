@@ -124,6 +124,9 @@ pub struct CallInput {
     pub batch: Vec<(String, String)>,
     /// It opens a page by its address alone (no server's name).
     pub url_without_name: bool,
+    /// AJ-E3708: the task list or plan it wrote, as a count ("3 of 7
+    /// done"), when it writes one in a shape its tool's reader knows.
+    pub tasks: Option<juggler_adapter::excerpts::TaskTally>,
 }
 
 impl CallInput {
@@ -900,6 +903,7 @@ pub fn stored_feed_turns(
                             pattern: call.pattern.clone(),
                             query: call.query.clone(),
                             subagent_type: call.subagent_type.clone(),
+                            tasks: call.tasks,
                             ..CallInput::default()
                         },
                     }),

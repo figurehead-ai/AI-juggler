@@ -32,6 +32,7 @@
 
 use std::path::Path;
 
+use juggler_adapter::excerpts::TaskTally;
 use juggler_adapter::stored_turns::{
     STORED_INPUT_CHARS, STORED_MESSAGES_MAX, STORED_TEXT_CHARS, StoreStamp, StoredCall, StoredPart,
     StoredSpeaker, StoredTurn, StoredTurns, StoredWindow, store_parts,
@@ -337,7 +338,11 @@ fn parts(
                              json_extract(p.data, '$.state.metadata.filediff.additions')),
                     COALESCE(json_extract(p.data, '$.state.metadata.display.deletions'),
                              json_extract(p.data, '$.state.metadata.filediff.deletions')),
-                    json_extract(p.data, '$.state.time.start')
+                    json_extract(p.data, '$.state.time.start'),
+                    (SELECT COUNT(*) FROM json_each(p.data, '$.state.input.todos')
+                      WHERE COALESCE(json_extract(value, '$.status'), '') != 'cancelled'),
+                    (SELECT COUNT(*) FROM json_each(p.data, '$.state.input.todos')
+                      WHERE json_extract(value, '$.status') = 'completed')
              FROM part p JOIN message m ON m.id = p.message_id
              WHERE m.session_id = ?1 AND m.rowid >= ?2 AND m.rowid < ?3
              ORDER BY m.rowid, p.rowid",
@@ -440,6 +445,15 @@ fn parts(
                     outcome_unknown: false,
                     changed,
                     lines,
+                    // AJ-E3708: a `todos` list it wrote (`TodoWrite`,
+                    // `todowrite`), as a count.
+                    tasks: match (int(19), int(20)) {
+                        (Some(total), Some(done)) if total > 0 => Some(TaskTally {
+                            done: u32::try_from(done).unwrap_or(0),
+                            total: u32::try_from(total).unwrap_or(0),
+                        }),
+                        _ => None,
+                    },
                 })));
             }
             // Reasoning, step marks, files, compaction notes: not a turn's

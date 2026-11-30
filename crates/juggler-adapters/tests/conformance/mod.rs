@@ -100,6 +100,13 @@
 //!     the folder changes), stamps it, and the shared reader every
 //!     feed reader reaches by the record's path says the same; one that
 //!     doesn't declare it reads none.
+//! 17. **Excerpts, honestly** (AJ-E3708) — an adapter claims an excerpt
+//!     source only with the reader behind it: its own history exactly
+//!     when its turns are read (`APP_TRANSCRIPTS` or `STORED_TURNS`); the
+//!     turn-end hook exactly when a hook it adds names where the closing
+//!     words are (and only with `STATE_REPORTS`); the task list exactly
+//!     when its tool's list-writing call reads as its count. One that
+//!     doesn't claim a task list reads none from any tool's list call.
 //!
 //! Fixtures only: every home, credential and transcript is synthetic and
 //! lives in a temporary sandbox; nothing real is read.
@@ -188,6 +195,14 @@ pub trait Subject {
     /// Default: none.
     fn session_record(&self, state_dir: &Path, id: &str) -> Option<PathBuf> {
         let _ = (state_dir, id);
+        None
+    }
+
+    /// AJ-E3708: a call the tool's agent writes its task list with, as its
+    /// record keeps it (the tool's name and input), holding one item done
+    /// of two (check 17). Default: none (the tool writes no task list it
+    /// reads).
+    fn task_list_call(&self) -> Option<(&'static str, serde_json::Value)> {
         None
     }
 
@@ -2087,6 +2102,88 @@ pub fn reads_stored_turns_honestly(subject: &dyn Subject) {
     }
 }
 
+// 17. Excerpts, honestly (AJ-E3708)
+
+/// Every list-writing call shape a reader knows, one item done of two.
+fn task_list_shapes() -> Vec<(&'static str, serde_json::Value)> {
+    let todos = serde_json::json!({"todos": [
+        {"content": "a", "status": "completed"},
+        {"content": "b", "status": "pending"},
+    ]});
+    vec![
+        ("TodoWrite", todos.clone()),
+        ("todowrite", todos),
+        (
+            "update_plan",
+            serde_json::json!({"plan": [
+                {"step": "a", "status": "completed"},
+                {"step": "b", "status": "in_progress"},
+            ]}),
+        ),
+    ]
+}
+
+/// An excerpt source is claimed only with its reader behind it.
+pub fn declares_its_excerpts_honestly(subject: &dyn Subject) {
+    use juggler_adapter::excerpts::{ExcerptSources, HOOK_WORDS_ARG, TaskTally};
+    use juggler_adapter::reports::ReportsLaunch;
+    let sandbox = Sandbox::new();
+    let adapter = subject.adapter(&sandbox);
+    let id = adapter.id();
+    let sources = adapter.excerpt_sources();
+    let caps = adapter.capabilities();
+    assert_eq!(
+        sources.contains(ExcerptSources::HISTORY),
+        caps.intersects(Capabilities::APP_TRANSCRIPTS | Capabilities::STORED_TURNS),
+        "{id}: its own history is claimed exactly when its turns are read"
+    );
+    let overlays = sandbox.accounts.parent().unwrap().join("overlays");
+    let launch = ReportsLaunch {
+        program: sandbox.bin.join("juggler-agent"),
+        dir: overlays.join("runtime/kit-session"),
+        overlays,
+    };
+    let names_words = adapter
+        .state_reports(&launch, &[])
+        .is_some_and(|injection| {
+            injection
+                .files
+                .iter()
+                .any(|file| file.contents.contains(HOOK_WORDS_ARG))
+        });
+    assert_eq!(
+        sources.contains(ExcerptSources::TURN_END_HOOK),
+        names_words,
+        "{id}: the turn-end hook is claimed exactly when a hook it adds names the words"
+    );
+    if names_words {
+        assert!(
+            caps.contains(Capabilities::STATE_REPORTS),
+            "{id}: hooks only with STATE_REPORTS"
+        );
+    }
+    let declared = sources.contains(ExcerptSources::TASK_LIST);
+    match subject.task_list_call() {
+        Some((tool, input)) => {
+            assert!(declared, "{id}: reads a task list it doesn't claim");
+            assert_eq!(
+                adapter.task_tally(tool, &input),
+                Some(TaskTally { done: 1, total: 2 }),
+                "{id}: its tool's list call"
+            );
+        }
+        None => assert!(
+            !declared,
+            "{id}: claims a task list with no list call to read"
+        ),
+    }
+    if !declared {
+        for (tool, input) in task_list_shapes() {
+            assert_eq!(adapter.task_tally(tool, &input), None, "{id}: reads {tool}");
+        }
+    }
+}
+
 // 14. Switching, honestly (ADR-0028)
 
 /// Every switching capability is answered: supported and how, or not and
@@ -2196,6 +2293,11 @@ macro_rules! conformance {
             #[test]
             fn reads_stored_turns_honestly() {
                 conformance::reads_stored_turns_honestly(&$subject);
+            }
+
+            #[test]
+            fn declares_its_excerpts_honestly() {
+                conformance::declares_its_excerpts_honestly(&$subject);
             }
 
             #[test]

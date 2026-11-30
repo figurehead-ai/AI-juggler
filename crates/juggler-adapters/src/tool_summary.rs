@@ -169,12 +169,13 @@ fn shorten(text: &str) -> String {
 }
 
 /// The task list a tool call set, when it set one: Claude Code's
-/// `TodoWrite` (`todos: [{content, status}]`) or Codex's `update_plan`
-/// (`plan: [{step, status}]`).
+/// `TodoWrite` and the `OpenCode` family's `todowrite` (`todos: [{content,
+/// status}]`) or Codex's `update_plan` (`plan: [{step, status}]`). An
+/// item marked `cancelled` (`OpenCode`'s) is off the list.
 #[must_use]
 pub fn task_list(name: &str, input: &serde_json::Value) -> Option<Vec<TaskItem>> {
     let (key, text_key) = match name {
-        "TodoWrite" => ("todos", "content"),
+        "TodoWrite" | "todowrite" => ("todos", "content"),
         "update_plan" => ("plan", "step"),
         _ => return None,
     };
@@ -188,6 +189,9 @@ pub fn task_list(name: &str, input: &serde_json::Value) -> Option<Vec<TaskItem>>
                     .get("status")
                     .and_then(serde_json::Value::as_str)
                     .unwrap_or("");
+                if status == "cancelled" {
+                    return None;
+                }
                 Some(TaskItem {
                     text,
                     done: status == "completed",

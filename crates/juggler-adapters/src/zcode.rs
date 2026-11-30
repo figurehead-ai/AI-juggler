@@ -706,6 +706,22 @@ impl ToolInventory for ZCodeAdapter {
 }
 
 impl ToolTranscripts for ZCodeAdapter {
+    /// AJ-E3708: each turn's words from the store (`STORED_TURNS`) and
+    /// the `todos` list its todo tool writes (read with the turn).
+    fn excerpt_sources(&self) -> juggler_adapter::excerpts::ExcerptSources {
+        juggler_adapter::excerpts::ExcerptSources::HISTORY
+            | juggler_adapter::excerpts::ExcerptSources::TASK_LIST
+    }
+    fn task_tally(
+        &self,
+        tool: &str,
+        input: &serde_json::Value,
+    ) -> Option<juggler_adapter::excerpts::TaskTally> {
+        if !matches!(tool, "TodoWrite") {
+            return None;
+        }
+        crate::task_lists::tally(tool, input)
+    }
     fn watcher(&self, transcript_root: &Path) -> Result<Box<dyn SessionWatcher>, AdapterError> {
         Ok(Box::new(crate::common::sqlite::StoreWatcher::new(
             db_path_of(transcript_root),

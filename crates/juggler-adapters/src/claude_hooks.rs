@@ -52,6 +52,13 @@ const HOOKS: [(&str, Option<&str>); 9] = [
     ("SessionEnd", None),
 ];
 
+/// AJ-E3708: the events whose input holds the agent's closing words, and
+/// where (a JSON pointer): `Stop`'s `last_assistant_message`
+/// (code.claude.com/docs/en/hooks). The report program sends them only
+/// when the app asks (Last messages on). `SubagentStop` carries them too,
+/// but the feed has no item per subagent, so AI Juggler adds no hook for it.
+pub const WORDS: [(&str, &str); 1] = [("Stop", "/last_assistant_message")];
+
 /// The largest settings file that is folded in.
 const OVERLAY_MAX: u64 = 64 * 1024;
 
@@ -94,9 +101,16 @@ fn our_hooks(launch: &ReportsLaunch) -> serde_json::Map<String, serde_json::Valu
     HOOKS
         .iter()
         .map(|(event, matcher)| {
+            let words = WORDS
+                .iter()
+                .find(|(named, _)| named == event)
+                .map(|(_, pointer)| {
+                    format!(" {} {pointer}", juggler_adapter::excerpts::HOOK_WORDS_ARG)
+                })
+                .unwrap_or_default();
             let mut entry = serde_json::json!({"hooks": [{
                 "type": "command",
-                "command": format!("{program} hook {event}"),
+                "command": format!("{program} hook {event}{words}"),
                 "timeout": HOOK_TIMEOUT_SECS,
             }]});
             if let Some(matcher) = matcher {
@@ -181,6 +195,26 @@ mod tests {
             program: root.join("App Support/juggler-agent"),
             dir: root.join("overlays/runtime/sess-1"),
             overlays: root.join("overlays"),
+        }
+    }
+
+    /// AJ-E3708: only the `Stop` hook names where the agent's closing
+    /// words are in its input; every other hook names none.
+    #[test]
+    fn only_the_stop_hook_names_the_closing_words() {
+        let root = tempfile::tempdir().unwrap();
+        let got = injection(&launch(root.path()), &[]).unwrap();
+        let settings: serde_json::Value = serde_json::from_str(&got.files[0].contents).unwrap();
+        for (event, entries) in settings["hooks"].as_object().unwrap() {
+            let command = entries[0]["hooks"][0]["command"].as_str().unwrap();
+            if event == "Stop" {
+                assert!(
+                    command.ends_with("hook Stop --words /last_assistant_message"),
+                    "{command}"
+                );
+            } else {
+                assert!(!command.contains("--words"), "{event}: {command}");
+            }
         }
     }
 

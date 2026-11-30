@@ -566,6 +566,7 @@ fn call_of(call: &Call, at_ms: i64) -> StoredCall {
         outcome_unknown: false,
         changed: Vec::new(),
         lines: None,
+        tasks: None,
     }
 }
 
