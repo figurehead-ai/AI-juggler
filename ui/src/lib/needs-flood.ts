@@ -33,7 +33,7 @@ const KINDS: Record<string, { one: string; many: string; shortOne: string; short
 const OTHER = { one: "needs you", many: "need you", shortOne: "other", shortMany: "others" };
 
 /** One kind's group: its head's words, the title's, and its things. */
-export interface FloodGroup<T> {
+interface FloodGroup<T> {
   kind: string;
   /** The head: "4 ask you". */
   words: string;

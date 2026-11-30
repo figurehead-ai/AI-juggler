@@ -52,7 +52,7 @@ export function homeNeedLevel(need: Pick<HomeNeed, "level" | "item" | "kind">): 
 
 /** A Home need's kind for the flood rule (AJ-E3602 R5): the backend's
  * row's, else its rail item's, else its own. */
-export function homeNeedKind(need: Pick<HomeNeed, "need" | "item" | "kind">): string {
+function homeNeedKind(need: Pick<HomeNeed, "need" | "item" | "kind">): string {
   if (need.need) return need.need;
   if (need.item) return need.item.need ?? "asks";
   return need.kind === "mac" ? "room" : need.kind === "session" ? "asks" : need.kind;

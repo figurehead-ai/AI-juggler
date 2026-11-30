@@ -29,7 +29,7 @@ function wayIn(post: HTMLElement): HTMLElement {
  * Up: the next or previous post (an article of the feed); ⌃End and
  * ⌃Home: the first control after the feed, or the last one before it.
  * Whether it handled the key. */
-export function feedKey(event: KeyLike & { preventDefault: () => void }, root: ParentNode = document): boolean {
+function feedKey(event: KeyLike & { preventDefault: () => void }, root: ParentNode = document): boolean {
   const feed = root.querySelector<HTMLElement>("[role='feed']");
   const at = document.activeElement;
   if (!feed || !(at instanceof HTMLElement) || !feed.contains(at)) return false;
