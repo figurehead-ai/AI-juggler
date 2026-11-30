@@ -1,6 +1,6 @@
 /**
  * F19 (0.5.1 PL1 D2): after Remove, one tool's Add an app found nothing
- * to add: it went straight to "Add a fresh app.", and its Look again
+ * to add: it went straight to "Add a fresh app", and its Look again
  * didn't see the tool's desktop profiles open and not added (a removed
  * one is offered again while it runs). Both list them now, each with Add.
  */
@@ -33,13 +33,13 @@ it("one tool's Add lists its app's profiles open and not added, not another app'
   const desktop = await view.findByTestId("first-run-desktop");
   const rows = within(desktop).getAllByTestId("desktop-offer");
   expect(rows.map((row) => row.textContent)).toEqual(["Claude app · workAddNot now"]);
-  expect(view.queryByText("Add a fresh app.")).toBeNull();
+  expect(view.queryByRole("heading", { name: "Add a fresh app" })).toBeNull();
 });
 
 it("with none, it opens on a fresh app; Look again then finds a profile opened since", async () => {
   places([]);
   const view = render(<FirstRun mode="add" provider="claude-code" onDone={() => null} openLoginTerminal={() => null} />);
-  expect(await view.findByText("Add a fresh app.")).toBeTruthy();
+  expect(await view.findByRole("heading", { name: "Add a fresh app" })).toBeTruthy();
   places([WORK]);
   await act(async () => {
     fireEvent.click(view.getByTestId("first-run-look-again"));

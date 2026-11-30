@@ -1,9 +1,14 @@
 /**
- * AJ-E1508: Add account's "Start with the same settings as …": one line,
- * ticked, that names the account to copy from; it opens to the list of
- * what comes with it (MCP servers, permissions, the status line, plugins),
- * each ticked when it can be set up. Credentials, history and caches are
- * never among them. Nothing is copied until the account is made.
+ * AJ-E1508: Add a fresh app's "Start with the same settings as …": one
+ * row, ticked, that names the App to copy from; what comes with it (MCP
+ * servers, permissions, the status line, plugins), each ticked when it
+ * can be set up. Sign-in, history and caches are never among them.
+ * Nothing is copied until the App is made.
+ *
+ * AJ-E3619 (D-126, the d126 `addapp` mock): a card with the kit's row
+ * (its chip, the words, the App picked and the tick at the end), and
+ * under it the kit's `CarryList`, "Copied · Never copied"; the list of
+ * each item behind "Choose which" (depth on demand).
  */
 import { useEffect, useId, useLayoutEffect, useState, type JSX } from "react";
 import { errorText } from "../lib/bridge";
@@ -12,27 +17,30 @@ import { accountSettingsCheck } from "../lib/ipc/accountSettings";
 import type { SetupCheckInfo } from "../lib/ipc/switchSetup";
 import { SwitchSetupList } from "./SwitchSetupList";
 import { Checkbox, Picker, RowChip } from "./controls";
+import { CarryList } from "./FactPanel";
 import { IconCopy } from "./icons-actions";
 import { useSuggested } from "../lib/suggested";
 
 /** What to copy, once the account is made; `null` for nothing. While
  * what the account offers is still being read, `pending`: the step waits
- * (review of AJ-E1508, M3: a quick Create copied nothing). */
-export type SettingsChoice = { source: string; picked: string[]; pending: boolean } | null;
+ * (review of AJ-E1508, M3: a quick Create copied nothing). `name` and
+ * `kinds` are for the preview: the App copied from and how many kinds
+ * of setting come. */
+export type SettingsChoice = { source: string; picked: string[]; pending: boolean; name: string; kinds: number } | null;
 
 const KINDS: Record<string, string> = {
   "mcp-server": "MCP servers",
-  permissions: "permissions",
-  "status-line": "status line",
-  plugin: "plugins",
+  permissions: "Permissions",
+  "status-line": "Status line",
+  plugin: "Plugins",
 };
 
-/** What comes with it, in a few words ("MCP servers, permissions and status line"). */
-function contents(check: SetupCheckInfo, picked: ReadonlySet<string>): string {
-  const kinds = [...new Set(check.offers.filter((offer) => picked.has(offer.id)).map((offer) => KINDS[offer.kind] ?? offer.kind))];
-  if (kinds.length === 0) return "Nothing ticked";
-  if (kinds.length === 1) return `Its ${kinds[0]!}`;
-  return `Its ${kinds.slice(0, -1).join(", ")} and ${kinds[kinds.length - 1]}`;
+/** What a copy never takes (the switch's own words, AJ-E1508). */
+const NEVER = ["Sign-in", "History", "Caches"];
+
+/** The kinds of setting ticked, in the order offered ("MCP servers", "Permissions"). */
+function kindsOf(check: SetupCheckInfo, picked: ReadonlySet<string>): string[] {
+  return [...new Set(check.offers.filter((offer) => picked.has(offer.id)).map((offer) => KINDS[offer.kind] ?? offer.kind))];
 }
 
 export function StartWithSettings({
@@ -75,18 +83,18 @@ export function StartWithSettings({
     };
   }, [source]);
 
+  const name = sources.find((account) => account.id === source)?.label ?? "";
   // Before anything can react to the list just shown (a quick Create
   // must copy what's ticked), the step knows the choice.
   useLayoutEffect(() => {
     if (!on || !source) onChange(null);
-    else if (!check && !error) onChange({ source, picked: [], pending: true });
-    else onChange(picked.size > 0 ? { source, picked: [...picked], pending: false } : null);
-  }, [on, source, check, error, picked, onChange]);
+    else if (!check && !error) onChange({ source, picked: [], pending: true, name, kinds: 0 });
+    else onChange(picked.size > 0 && check ? { source, picked: [...picked], pending: false, name, kinds: kindsOf(check, picked).length } : null);
+  }, [on, source, check, error, picked, onChange, name]);
 
   if (sources.length === 0 || !source) return null;
   // One account to copy from, with nothing to copy: no line at all.
   if (sources.length === 1 && check?.offers.length === 0) return null;
-  const name = sources.find((account) => account.id === source)?.label ?? "";
   const toggle = (id: string) =>
     setPicked((current) => {
       const next = new Set(current);
@@ -95,19 +103,18 @@ export function StartWithSettings({
       return next;
     });
   return (
-    <div className="flex max-w-xl flex-col gap-2 text-body" data-testid="start-with-settings">
-      {/* AJ-E1558 (D-126): the row's chip, the accent's soft step while ticked. */}
-      <div className="flex flex-wrap items-center gap-2">
+    <div className="flex min-w-0 flex-col rounded-card bg-surface p-1.5 inset-ring-1 inset-ring-frame" data-testid="start-with-settings">
+      {/* The kit's row: the chip (the accent's soft step while ticked), the
+          words, the App picked, the tick at the end. */}
+      <div className="flex min-w-0 flex-wrap items-center gap-3 rounded-[10px] px-3 py-[9px]">
         <RowChip icon={IconCopy} on={on} />
-        <label className="flex items-center gap-2">
-          <Checkbox
-            checked={on}
-            onChange={(event) => setOn(event.target.checked)}
-            aria-label={`Start with the same settings as ${name}`}
-          />
-          <span>Start with the same settings as</span>
-        </label>
-        {sources.length > 1 ? (
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="text-body font-medium text-ink">
+            Start with the same settings as{sources.length > 1 ? "" : ` ${name}`}
+          </span>
+          <span className="text-meta text-muted">You can undo each in Settings</span>
+        </span>
+        {sources.length > 1 && (
           <Picker
             size="sm"
             value={source}
@@ -116,34 +123,25 @@ export function StartWithSettings({
             groups={suggested}
             options={sources.map((account) => ({ value: account.id, label: account.label }))}
           />
-        ) : (
-          <span className="font-medium text-ink">{name}</span>
         )}
+        <Checkbox checked={on} onChange={(event) => setOn(event.target.checked)} aria-label={`Start with the same settings as ${name}`} />
       </div>
-      {on && check && check.offers.length === 0 && (
-        <p className="text-xs text-ink-2">{name} has no settings to copy: no MCP servers, permissions or status line.</p>
-      )}
+      {on && check && check.offers.length === 0 && <p className="px-3 pb-2.5 pl-[54px] text-meta text-ink-2">{name} has no settings to copy: no MCP servers, permissions or status line.</p>}
       {on && check && check.offers.length > 0 && (
-        <div className="flex flex-col gap-2 pl-6">
-          <button
-            type="button"
-            aria-expanded={open}
-            aria-controls={listId}
-            onClick={() => setOpen(!open)}
-            className="self-start text-xs text-muted hover:text-ink"
-          >
-            {contents(check, picked)} <span aria-hidden="true">{open ? "▾" : "▸"}</span>
+        <div className="flex flex-col gap-3 px-3 pb-3 pl-[54px]">
+          <CarryList yes={{ label: "Copied", items: kindsOf(check, picked) }} no={{ label: "Never copied", items: NEVER }} label={`What comes from ${name}`} testId="fresh-carry" />
+          <button type="button" aria-expanded={open} aria-controls={listId} onClick={() => setOpen(!open)} className="self-start rounded text-meta font-medium text-accent-hi outline-none hover:underline focus-visible:ring-2 focus-visible:ring-accent/60" data-testid="fresh-choose-which">
+            Choose which · {picked.size} of {check.offers.length} ticked
           </button>
           {open && (
             <div id={listId}>
               <SwitchSetupList check={check} picked={picked} onToggle={toggle} bare />
             </div>
           )}
-          <p className="text-label text-muted">Never its sign-in, history or caches. Each can be undone in Settings.</p>
         </div>
       )}
       {error && (
-        <p className="text-xs text-danger" role="alert">
+        <p className="px-3 pb-2.5 pl-[54px] text-meta text-danger" role="alert">
           {error}
         </p>
       )}

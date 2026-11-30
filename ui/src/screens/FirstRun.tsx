@@ -32,7 +32,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from "react";
 import { Button } from "../components/primitives";
-import { inPlaceProviders, providerDisplayName, supportsInPlace, type InPlaceSupport } from "../lib/providers";
+import { inPlaceProviders, providerDisplayName, supportsInPlace, toolFound, type InPlaceSupport } from "../lib/providers";
 import { firstRunToolIds, primaryToolId, toolSpec } from "../lib/tools";
 import { InstallHow } from "../components/InstallHow";
 import { AccessStep } from "../components/AccessStep";
@@ -801,7 +801,7 @@ export function FirstRun({
   onStep,
   footSlot,
   footEnd,
-  skipSignin,
+  skipSignin, onChangeTool,
 }: {
   /** First run is over: Home. */
   onDone: () => void;
@@ -831,6 +831,7 @@ export function FirstRun({
   /** The setup wizard's Skip this step on Sign in (each one left counted
    * as skipped). */
   skipSignin?: { current: (() => void) | null };
+  /** AJ-E3619: back to Add an app's tool chooser (a fresh App's Change tool). */ onChangeTool?: () => void;
 }): JSX.Element {
   const [step, setStep] = useState<Step>(resumeAtAccess ? "access" : startAt);
   // F29: the first step's name follows the door taken (a new app's sign-in
@@ -985,8 +986,8 @@ export function FirstRun({
   }, [finish, skipAccess, mode]);
 
   return (
-    <FirstRunFrame embedded={embedded} mode={mode} importing={importing} stopping={stopping} leave={leave} frameRef={frameRef}>
-      {!embedded && <StepMarks step={step} door={door} skipAccess={skipAccess} />}
+    <FirstRunFrame embedded={embedded} mode={mode} importing={importing} stopping={stopping} leave={leave} frameRef={frameRef} page={!embedded && step === "fresh"}>
+      {!embedded && step !== "fresh" && <StepMarks step={step} door={door} skipAccess={skipAccess} />}
       {step === "found" && (
         <FoundStep
           report={report}
@@ -1034,6 +1035,7 @@ export function FirstRun({
           onImportFolder={() => void pickFolder()}
           onLookAgain={mode === "add" && (nothingNew || lookedAgain.current) ? lookAgain : null}
           onCreated={added}
+          page={!embedded} install={cli} onCancel={leave} onChangeTool={Object.values(installRows).filter(toolFound).length > 1 ? onChangeTool : undefined}
         />
       )}
       {step === "folder" && folder !== null && (
@@ -1051,8 +1053,7 @@ export function FirstRun({
       )}
       {step === "signin" && <SigninStep queue={queue} provider={primary} openLoginTerminal={openLoginTerminal} onDone={toAccess} wizard={mode === "first-run"} footEnd={embedded ? footEnd : undefined} skipRef={embedded ? skipSignin : undefined} />}
       {step === "access" && access !== null && <AccessStep entries={access} setEntries={setAccess} onDone={finish} />}
-      {/* AJ-E1548 R11: closed in setup and in Add account alike. */}
-      {(step === "found" || step === "fresh" || step === "folder") && <ProvidersTerms tools={step === "found" ? tools : [primary]} />}
+      {/* AJ-E1548 R11: closed in setup and Add an app alike (the fresh step draws its own). */ (step === "found" || step === "folder") && <ProvidersTerms tools={step === "found" ? tools : [primary]} />}
     </FirstRunFrame>
   );
 }

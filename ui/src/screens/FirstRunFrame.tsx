@@ -16,6 +16,7 @@ export function FirstRunFrame({
   stopping,
   leave,
   frameRef,
+  page = false,
   children,
 }: {
   embedded: boolean;
@@ -24,6 +25,9 @@ export function FirstRunFrame({
   stopping: boolean;
   leave: () => void;
   frameRef: RefObject<HTMLDivElement | null>;
+  /** AJ-E3619: a step that draws its own header, layout and foot (Add a
+   * fresh app's page): the window only, with no Close bar or column. */
+  page?: boolean;
   children: ReactNode;
 }): JSX.Element {
   const stop = (
@@ -41,23 +45,29 @@ export function FirstRunFrame({
   }
   return (
     <div
-      className="fixed inset-0 z-50 flex flex-col overflow-y-auto bg-canvas text-ink outline-none"
+      className={"fixed inset-0 z-50 flex flex-col bg-canvas text-ink outline-none" + (page ? "" : " overflow-y-auto")}
       role="dialog"
       aria-modal="true"
-      aria-label={mode === "add" ? "Add apps" : "Set up AI Juggler"}
+      aria-label={page ? "Add a fresh app" : mode === "add" ? "Add apps" : "Set up AI Juggler"}
       data-testid="first-run"
       data-mode={mode}
       ref={frameRef}
       tabIndex={-1}
     >
-      {/* 0.5.0 (DLG-1): the way out stays at the top while the page scrolls. */}
-      <div data-tauri-drag-region className="sticky top-0 z-20 flex h-11 shrink-0 items-center justify-end bg-canvas px-4" data-dialog-part="header">
-        {/* Always a visible way out (0.0.7 dogfood: "no way to close"). */}
-        {stop}
-      </div>
-      <div className="flex flex-1 justify-center px-6 pb-16 pt-6">
-        <div className="flex w-full max-w-3xl flex-col gap-7">{children}</div>
-      </div>
+      {page ? (
+        children
+      ) : (
+        <>
+          {/* 0.5.0 (DLG-1): the way out stays at the top while the page scrolls. */}
+          <div data-tauri-drag-region className="sticky top-0 z-20 flex h-11 shrink-0 items-center justify-end bg-canvas px-4" data-dialog-part="header">
+            {/* Always a visible way out (0.0.7 dogfood: "no way to close"). */}
+            {stop}
+          </div>
+          <div className="flex flex-1 justify-center px-6 pb-16 pt-6">
+            <div className="flex w-full max-w-3xl flex-col gap-7">{children}</div>
+          </div>
+        </>
+      )}
     </div>
   );
 }

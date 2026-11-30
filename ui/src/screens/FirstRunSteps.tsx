@@ -1,5 +1,5 @@
 /**
- * First run's and Add account's step marks, and the tools' terms line
+ * First run's and Add an app's step marks, and the tools' terms line
  * (AJ-E1518): moved out of FirstRun.tsx (its size budget).
  */
 import type { JSX } from "react";
@@ -8,46 +8,25 @@ import { THIS_MACHINE_IN_TEXT } from "../lib/machine-words";
 import { ToolMark } from "../components/ToolMark";
 import { toolSpec } from "../lib/tools";
 import { trustOpen } from "../lib/ipc/trust";
+import { StepMarks as KitStepMarks } from "../components/StepMarks";
+import { FRESH_STEPS } from "./FreshAppParts";
 
 export type Step = "found" | "fresh" | "folder" | "signin" | "access";
 
-/** First run's and Add account's steps; D-97 (2): no account step (the
- * optional Figurehead account is offered in Settings). */
+/** First run's and Add an app's steps; D-97 (2): no account step (the
+ * optional Figurehead account is offered in Settings). AJ-E3619: drawn
+ * by the kit's `StepMarks` (this file's own retired); a fresh App's are
+ * "Name it · Sign in", as its page's header says them. */
 export function StepMarks({ step, door = step, skipAccess }: { step: Step; door?: Step; skipAccess: boolean }): JSX.Element {
   // The fresh-account and folder steps are the first step's other doors;
   // the later steps keep the name of the door taken (F29).
-  const first = door === "fresh" ? "Name the app" : door === "folder" ? "Check the folder" : "Bring in your apps";
+  const first = door === "fresh" ? FRESH_STEPS[0] : door === "folder" ? "Check the folder" : "Bring in your apps";
   const steps: Array<{ id: Step; label: string }> = [
     { id: door === "fresh" || door === "folder" ? door : "found", label: first },
-    { id: "signin", label: "Sign in where needed" },
+    { id: "signin", label: door === "fresh" ? FRESH_STEPS[1] : "Sign in where needed" },
     ...(skipAccess ? [] : [{ id: "access" as Step, label: "Computer access" }]),
   ];
-  const at = steps.findIndex((entry) => entry.id === step);
-  return (
-    <ol className="flex flex-wrap items-center gap-3 text-xs text-muted" aria-label="First-run steps">
-      {steps.map((entry, index) => (
-        <li key={entry.id} className="flex items-center gap-3" aria-current={index === at ? "step" : undefined}>
-          {index > 0 && <span aria-hidden="true" className="h-px w-6 bg-hairline" />}
-          <span className={"flex items-center gap-2 " + (index === at ? "font-semibold text-ink" : "")}>
-            <span
-              aria-hidden="true"
-              className={
-                "flex size-5 items-center justify-center rounded-full text-label " +
-                (index < at
-                  ? "bg-surface-3 text-success"
-                  : index === at
-                    ? "bg-accent text-canvas"
-                    : "border border-hairline")
-              }
-            >
-              {index < at ? "✓" : index + 1}
-            </span>
-            {entry.label}
-          </span>
-        </li>
-      ))}
-    </ol>
-  );
+  return <KitStepMarks steps={steps.map((entry) => entry.label)} step={Math.max(0, steps.findIndex((entry) => entry.id === step))} label="First-run steps" testId="first-run-steps" />;
 }
 
 /** AJ-E1518: what each tool's terms say about several accounts, with the

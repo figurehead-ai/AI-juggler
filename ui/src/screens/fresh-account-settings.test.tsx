@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as bridge from "../types/generated/AccountInfo";
 import * as bridgeAccounts from "../lib/ipc/accounts";
@@ -8,9 +8,10 @@ import { FreshAccountStep } from "./FreshAccountStep";
 import { pick } from "../test/pick";
 
 /**
- * AJ-E1508: Add account's fresh account starts with the user's usual
- * settings from an account of the same tool: one line, ticked, opening to
- * what comes with it; copied once the account is made.
+ * AJ-E1508: Add a fresh app starts with the user's usual settings from
+ * an App of the same tool: one row, ticked, what comes with it as Copied
+ * · Never copied (AJ-E3619), each item behind Choose which; copied once
+ * the App is made.
  */
 
 type Seams = { __AIJ_ACCOUNT_SETTINGS__?: Record<string, SetupCheckInfo> };
@@ -97,19 +98,22 @@ describe("a fresh account's usual settings", () => {
     expect((line.querySelector('input[type="checkbox"]') as HTMLInputElement).checked).toBe(true);
     expect(line.textContent).toContain("Start with the same settings as");
     expect(line.textContent).toContain("Work");
-    const more = await view.findByRole("button", { name: /Its MCP servers, permissions and status line/ });
+    // AJ-E3619: Copied · Never copied (the kit's CarryList), each item behind Choose which.
+    const carry = await view.findByTestId("fresh-carry");
+    expect(within(carry).getByRole("list", { name: "Copied" }).textContent).toBe("MCP serversPermissionsStatus line");
+    expect(within(carry).getByRole("list", { name: "Never copied" }).textContent).toBe("Sign-inHistoryCaches");
+    const more = view.getByRole("button", { name: /Choose which · 3 of 4 ticked/ });
     expect(more.getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(more);
     expect(more.getAttribute("aria-expanded")).toBe("true");
     expect(view.getByText(/claude plugin install tidy@market/)).toBeTruthy();
-    expect(line.textContent).toContain("Never its sign-in, history or caches");
   });
 
   it("copies what's ticked once the account is made", async () => {
     vi.spyOn(bridgeAccounts, "createAccount").mockResolvedValue(NEW);
     const apply = vi.spyOn(copy, "accountSettingsApply");
     const { view, onCreated } = step([WORK]);
-    fireEvent.click(await view.findByRole("button", { name: /Its MCP servers/ }));
+    fireEvent.click(await view.findByTestId("fresh-choose-which"));
     // The user unticks the status line.
     fireEvent.click(view.getByRole("checkbox", { name: /Status line/ }));
     fireEvent.click(view.getByTestId("first-run-fresh-create"));
@@ -123,7 +127,7 @@ describe("a fresh account's usual settings", () => {
     const apply = vi.spyOn(copy, "accountSettingsApply");
     const { view, onCreated } = step([WORK]);
     const line = await view.findByTestId("start-with-settings");
-    await view.findByRole("button", { name: /Its MCP servers/ });
+    await view.findByTestId("fresh-choose-which");
     fireEvent.click(line.querySelector('input[type="checkbox"]')!);
     fireEvent.click(view.getByTestId("first-run-fresh-create"));
     await waitFor(() => expect(onCreated).toHaveBeenCalled());
@@ -137,7 +141,7 @@ describe("a fresh account's usual settings", () => {
       { offer: "o-perm", record: null, message: "it has its own permissions already", note: null },
     ]);
     const { view, onCreated } = step([WORK]);
-    await view.findByRole("button", { name: /Its MCP servers/ });
+    await view.findByTestId("fresh-choose-which");
     fireEvent.click(view.getByTestId("first-run-fresh-create"));
     expect(await view.findByTestId("first-run-fresh-settings")).toBeTruthy();
     expect(view.getByText(/it has its own permissions already/)).toBeTruthy();
@@ -177,11 +181,11 @@ describe("a fresh account's usual settings", () => {
         onCreated={() => undefined}
       />,
     );
-    await view.findByRole("button", { name: /Its MCP servers/ });
+    await view.findByTestId("fresh-choose-which");
     pick(view.getByRole("button", { name: /^App to copy the settings from/ }), "Personal");
     // Personal's permissions aren't ticked for the user: Work's ticks don't
     // come with the change.
-    await view.findByRole("button", { name: /Nothing ticked/ });
+    await view.findByRole("button", { name: /Choose which · 0 of 1 ticked/ });
     fireEvent.click(view.getByTestId("first-run-fresh-create"));
     await waitFor(() => expect(bridgeAccounts.createAccount).toHaveBeenCalled());
     expect(apply).not.toHaveBeenCalled();
@@ -216,7 +220,7 @@ describe("a fresh account's usual settings", () => {
       },
     ]);
     const { view, onCreated } = step([WORK]);
-    await view.findByRole("button", { name: /Its MCP servers/ });
+    await view.findByTestId("fresh-choose-which");
     fireEvent.click(view.getByTestId("first-run-fresh-create"));
     expect(await view.findByText(/runs a script from the other account's folder/)).toBeTruthy();
     expect(onCreated).not.toHaveBeenCalled();
@@ -232,7 +236,7 @@ describe("a fresh account's usual settings", () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(made).not.toHaveBeenCalled();
     answer(structuredClone(OFFERS));
-    await view.findByRole("button", { name: /Its MCP servers/ });
+    await view.findByTestId("fresh-choose-which");
     fireEvent.submit(view.getByTestId("first-run-fresh"));
     await waitFor(() => expect(made).toHaveBeenCalled());
   });

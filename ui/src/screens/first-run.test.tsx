@@ -487,7 +487,8 @@ describe("D-25 first run — the flow", () => {
   it("add mode with nothing new to bring in goes straight to a fresh account", async () => {
     w().__AIJ_SCAN_REPORT__ = { ...SCAN, installs: [found(`${PROFILES}/already`, "manager-tool", { managed: true })] };
     const { findByTestId, queryByRole } = render(<FirstRun mode="add" onDone={() => null} openLoginTerminal={() => null} />);
-    expect((await findByTestId("first-run-fresh")).textContent).toContain("Add a fresh app.");
+    // AJ-E3619: a page of its own, its header naming it.
+    expect((await findByTestId("first-run-fresh-page")).querySelector("h1")?.textContent).toBe("Add a fresh app");
     // Nothing to go back to; a folder is still one link away.
     expect(queryByRole("button", { name: "Back" })).toBeNull();
     expect(queryByRole("button", { name: "Import from a folder instead…" })).not.toBeNull();
@@ -644,7 +645,7 @@ describe("AJ-E1022 another folder", () => {
       fireEvent.click(await view.findByTestId("first-run-folder-bring-in"));
     });
     const [row] = await view.findAllByTestId("first-run-signin-row");
-    const marks = within(view.getByLabelText("First-run steps")).getAllByRole("listitem").map((item) => item.textContent?.replace(/^\d|✓/, ""));
+    const marks = within(view.getByLabelText("First-run steps")).getAllByRole("listitem").map((item) => item.textContent?.replace(/^\d|✓|Done: /, ""));
     expect(marks[0]).toBe("Check the folder");
     expect(marks).not.toContain("Bring in your apps");
     // One app: the step's own Sign in later, none in the row's ⋯ as well.
@@ -1053,7 +1054,7 @@ describe("D-97 first run without the account step", () => {
     const onDone = vi.fn();
     const { findByTestId, getByTestId, getByLabelText, queryByTestId } = render(<FirstRun onDone={onDone} openLoginTerminal={() => null} />);
     await findByTestId("first-run-found");
-    const marks = within(getByLabelText("First-run steps")).getAllByRole("listitem").map((item) => item.textContent?.replace(/^\d|✓/, ""));
+    const marks = within(getByLabelText("First-run steps")).getAllByRole("listitem").map((item) => item.textContent?.replace(/^\d|✓|Done: /, ""));
     expect(marks).toEqual(["Bring in your apps", "Sign in where needed", "Computer access"]);
     await act(async () => {
       fireEvent.click(getByTestId("first-run-bring-in"));

@@ -153,6 +153,8 @@ export function ShellOverlays({ shell }: { shell: Shell }): JSX.Element {
           provider={shell.addAccounts}
           startAt={shell.addFresh ? "fresh" : "found"}
           openLoginTerminal={shell.openLoginTerminal}
+          // AJ-E3619: a fresh App's Change tool goes back to the chooser.
+          onChangeTool={() => (shell.setAddAccounts(null), shell.setChooseTool(true))}
           onDone={() => {
             shell.setAddAccounts(null);
             shell.setAccountsNonce((n) => n + 1);
