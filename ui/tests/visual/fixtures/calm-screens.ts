@@ -8,7 +8,7 @@
  */
 import { expect, type Page } from "@playwright/test";
 import { GATE_NOW } from "../axe-gallery";
-import { goTo } from "../fixtures";
+import { allStatuses, goTo, type FixtureSet } from "../fixtures";
 import { ACCOUNTS_T0, accountsSeams, type AccountsDay } from "./accounts-calm";
 import { TASKS_FIXTURE, TASKS_SEED } from "./tasks-calm";
 import { PROJECT_GIT, QUOTA_DISPLAY, T0 as USAGE_T0, USAGE_WORLD } from "./usage-world";
@@ -162,4 +162,84 @@ export async function openSettingsPane(page: Page, theme: Theme, size: Size, pan
   await nav.getByRole("button", { name: pane, exact: true }).click();
   await expect(nav.getByRole("button", { name: pane, exact: true })).toHaveAttribute("aria-current", "page");
   await expect(page.locator("[data-testid^='settings-pane-']")).toBeVisible();
+}
+
+/** AJ-E3609: History's week: the gallery's every-status fixture (ended,
+ * stopped and handed-over sessions yesterday, two that stopped with an
+ * error, one a desktop app's crash) and four from earlier days (one you
+ * stopped, one finished, one that stopped with an error, one archived). */
+const DAY = 86_400_000;
+const ENDED = allStatuses.sessions.find((s) => s.id === "sess-6")!;
+const earlier = (id: string, title: string, daysAgo: number, over: Record<string, unknown> = {}) => ({ ...ENDED, id, title, conversation_id: `conv-${id}`, started_at_ms: ENDED.started_at_ms - daysAgo * DAY - 3_600_000, last_activity_ms: ENDED.last_activity_ms - daysAgo * DAY, ...over });
+export const HISTORY_FIXTURE: FixtureSet = {
+  ...allStatuses,
+  sessions: [
+    ...allStatuses.sessions,
+    earlier("h-1", "Tidy the release notes", 2, { status: "stopped", account_id: "claude-personal", account_label: "Personal", project_id: "proj-2", git_branch: null }),
+    earlier("h-2", "Speed up the test suite", 2),
+    earlier("h-3", "Migrate the billing webhooks", 3, { status: "failed", needs_attention: "failed" }),
+    earlier("h-4", "Rename the photo exports, first try", 4, { lifecycle: "archived", account_id: "claude-personal", account_label: "Personal", project_id: "proj-2", git_branch: null }),
+  ],
+};
+
+/** History on its week (`HISTORY_FIXTURE`), `list` its Ended or Archived list. */
+export async function openHistory(page: Page, theme: Theme, size: Size, list: "ended" | "archived" = "ended", motion = false): Promise<void> {
+  await openCalm(page, theme, size, GATE_NOW, { __AIJ_FIXTURE__: HISTORY_FIXTURE }, {}, motion);
+  await goTo(page, "History");
+  if (list === "archived") await page.getByTestId("history-tab-archived").click();
+  await expect(page.getByTestId("page-sessions")).toHaveAttribute("data-read", "read");
+  if (list === "ended") await expect(page.getByTestId("page-session-row").first()).toBeVisible();
+}
+
+/** AJ-E3610: This Mac's state: calm (plenty of room, nothing left behind),
+ * warning (getting tight: memory pressure and a growing swap, a session
+ * working it hard, two processes left behind holding a port) or critical
+ * (under pressure). */
+export type MacDay = "calm" | "warning" | "critical";
+const MAC_HEAVY: FixtureSet = { ...allStatuses, sessions: allStatuses.sessions.map((s) => (s.id === "sess-2" ? { ...s, cpu_pct: 96, rss_bytes: 3_200_000_000, child_count: 5 } : s)) };
+const MAC_DAYS: Record<MacDay, Record<string, unknown>> = {
+  calm: { __AIJ_FIXTURE__: allStatuses, __AIJ_MACHINE__: "plenty" },
+  warning: { __AIJ_FIXTURE__: MAC_HEAVY, __AIJ_MACHINE__: "tight", __AIJ_LEFTOVERS__: [2, 1] },
+  critical: { __AIJ_FIXTURE__: MAC_HEAVY, __AIJ_MACHINE__: "pressure", __AIJ_LEFTOVERS__: [2, 1] },
+};
+
+/** This Mac's page on `day`, opened from the top bar's line (or, narrow,
+ * the folded rail's dot), on `tab` (its Overview when none). */
+export async function openThisMac(page: Page, theme: Theme, size: Size, day: MacDay = "calm", tab?: string, motion = false): Promise<void> {
+  await openCalm(page, theme, size, GATE_NOW, MAC_DAYS[day], {}, motion);
+  await page.getByTestId("machine-status").or(page.getByTestId("machine-status-dot").getByRole("button")).filter({ visible: true }).first().click();
+  await expect(page.getByTestId("this-mac-state")).toBeVisible();
+  if (tab) await page.getByTestId(`page-tab-${tab}`).click();
+}
+
+/** The Processes page on the preview's made-up Mac (every state in the one
+ * vocabulary: working, idle, left behind, didn't stop, waiting for its
+ * parent, won't be touched, picked up), on `day`'s machine. */
+export async function openProcesses(page: Page, theme: Theme, size: Size, motion = false): Promise<void> {
+  await openCalm(page, theme, size, GATE_NOW, MAC_DAYS.warning, {}, motion);
+  await goTo(page, "Processes");
+  await expect(page.getByTestId("processes-page")).toBeVisible();
+  await expect(page.getByTestId("process-stop-8123")).toBeVisible();
+}
+
+/** A paired Mac as Fleet lists it. */
+const PEER = {
+  machine_id: "machine-mini", label: "Mac mini", fingerprint: "11AA 22BB 33CC 44DD 55EE 66FF 7788 99AA", permission: "view", permission_label: "View only",
+  ask_each_time: false, paired_via: "code", paired_at_ms: GATE_NOW - 86_400_000, last_seen_ms: GATE_NOW - 60_000, connection: "connected", protocol: "v1.0", connection_detail: null,
+};
+/** AJ-E3610: your Macs: one connected, one whose link degraded (an older
+ * version), one offline; or none paired yet. */
+export type MacsDay = "paired" | "none";
+export async function openMacs(page: Page, theme: Theme, size: Size, day: MacsDay = "paired", motion = false): Promise<void> {
+  const peers =
+    day === "none"
+      ? []
+      : [
+          PEER,
+          { ...PEER, machine_id: "machine-studio", label: "Studio", permission: "control", permission_label: "View + control", paired_via: "account", connection: "degraded", protocol: "v1.1", connection_detail: "Peer v1.1, this Mac v1.0 — telemetry only until both are updated" },
+          { ...PEER, machine_id: "machine-imac", label: "Office iMac", connection: "offline", last_seen_ms: GATE_NOW - 3 * 3_600_000 },
+        ];
+  await openCalm(page, theme, size, GATE_NOW, { __AIJ_FIXTURE__: allStatuses, __AIJ_FLEET_PEERS__: peers, __AIJ_LINK__: { enabled: true, port: 47821, error: null } }, {}, motion);
+  await goTo(page, "Fleet");
+  await expect(page.getByTestId("fleet-this-mac")).toBeVisible();
 }

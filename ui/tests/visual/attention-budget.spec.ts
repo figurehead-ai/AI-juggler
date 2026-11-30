@@ -77,6 +77,27 @@
  * switch's fill is its on state, counted apart), every fold's chevron,
  * nothing loops, axe clean; and a search that dims in quiet words.
  *
+ * AJ-E3609 (History) adds (xv): the Ended list over a week (two days of
+ * ended sessions, three that stopped with an error) at 1280 and 1024 and
+ * the Archived list, both themes: each row's level is attentionLevel()'s
+ * for its session, a row that stopped with an error is the one loud row
+ * (its level's mark and red words, no tint), an ended one says nothing
+ * loud, every row's corner dot is its App's (never a state's), no rule
+ * between rows, the day labels without a band, one fill at most, nothing
+ * loops, axe clean.
+ *
+ * AJ-E3610 (This Mac, Processes and your Macs) adds (xvi): This Mac calm,
+ * warning and critical at 1280 (calm and warning at 1024 too), its
+ * Processes tab, the Processes page and your Macs, both themes: the Mac's
+ * level said once on the page's head in its colour and once by the state
+ * line's glyph (calm a faint glyph and quiet words), a gauge neutral until
+ * its own reason crosses a threshold, the memory gauge's parts never a
+ * status hue or the accent, the heavy figure loud only under "Working your
+ * Mac hard"; Processes' rows neutral words with their glyph's hue, only a
+ * non-zero "didn't stop" loud (once, on its tally); your Macs' tags
+ * neutral with their glyph's hue, the notes without an edge; one fill,
+ * nothing loops, every fold keeps its chevron, axe clean.
+ *
  * D-118 (AJ-E3701, Home's calm pass): Home's loud copy of a need is its
  * pinned zone ("Needs you now"), whose count carries the level as the
  * rail's does; the feed under it is quiet (ix): an item about a need is a
@@ -91,6 +112,8 @@ import { attentionLevel } from "../../src/lib/attention";
 import { taskLevel } from "../../src/pages/tasks/words";
 import { NARROW, openAccountPage, openAccounts, openAppPage, openSession, openTasks, openUsage, WIDE, type SessionPick, type Size } from "./fixtures/calm-screens";
 import { TASK_NEEDS, TASKS } from "./fixtures/tasks-calm";
+// AJ-E3609 and AJ-E3610 (History; This Mac, Processes and your Macs).
+import { HISTORY_FIXTURE, openHistory, openMacs, openProcesses, openThisMac, type MacDay } from "./fixtures/calm-screens";
 import { LOUD_ACCOUNTS } from "./fixtures/accounts-calm";
 // AJ-E3612 (xvii): Settings.
 import { openSettingsPane, SETTINGS_PANES } from "./fixtures/calm-screens";
@@ -888,4 +911,212 @@ for (const theme of ["dark", "light"] as const) {
     expect(await loudWords(page, SETTINGS)).toEqual([]);
     expect(await axeOn(page, SETTINGS), "axe on Settings while searching").toEqual([]);
   });
+}
+
+// (xv) AJ-E3609 — History, calm: a quiet record, a failure marked once.
+/** A History row's level, the one rule's: stopped with an error is L3,
+ * every other ended session calm. */
+function historyLevel(key: string): number {
+  const session = HISTORY_FIXTURE.sessions.find((s) => `s/${s.id}` === key);
+  return session?.status === "failed" ? attentionLevel({ need: "failed" }) : attentionLevel({ state: "ended" });
+}
+
+for (const theme of ["dark", "light"] as const) {
+  for (const size of [WIDE, NARROW]) {
+    test(`(xv) History: the Ended list is calm, a failure loud once — ${size.width}, ${theme}`, async ({ page }) => {
+      await openHistory(page, theme, size, "ended", true);
+      const LIST = "[data-testid='page-sessions-list']";
+      await budgetHolds(page, "history", "[data-testid='history']");
+      const rows = await page.locator(`${LIST} [data-testid='page-session-item']`).evaluateAll((all) =>
+        all.map((li) => ({
+          key: (li as HTMLElement).dataset.key ?? "",
+          level: Number((li as HTMLElement).dataset.level),
+          marked: li.querySelector("[data-testid='page-session-state'] .level-mark[data-level='3']") !== null,
+          appDot: li.querySelector("[data-testid='page-session-app-dot'] [data-app]") !== null,
+          rule: getComputedStyle(li.parentElement!).borderTopWidth,
+        })),
+      );
+      expect(rows.length).toBeGreaterThan(6);
+      for (const row of rows) {
+        // (vi) its level is the one rule's.
+        expect(row.level, row.key).toBe(historyLevel(row.key));
+        // The L3 mark before its words; the corner dot the App's (root cause 6).
+        expect(row.marked, `${row.key}: the level's mark`).toBe(row.level === 3);
+        expect(row.appDot, `${row.key}: the App's dot at the icon's corner`).toBe(true);
+        expect(row.rule, `${row.key}: a rule between rows`).toBe("0px");
+      }
+      // Exactly the failures are loud: one red word each, nothing else.
+      const loud = await loudWords(page, LIST);
+      expect(loud.length, JSON.stringify(loud)).toBe(rows.filter((r) => r.level === 3).length);
+      for (const words of loud) expect(words).toContain("Stopped with an error");
+      // The day labels: no band, no rule.
+      const heads = await page.getByTestId("page-sessions-group").evaluateAll((all) => all.map((h) => ({ fill: getComputedStyle(h).backgroundColor, rule: getComputedStyle(h).borderBottomWidth })));
+      expect(heads.length).toBeGreaterThan(1);
+      for (const head of heads) expect(head).toEqual({ fill: "rgba(0, 0, 0, 0)", rule: "0px" });
+      const { filled, loudSelected } = await fillsAndSelection(page, "[data-testid='history']");
+      expect(filled, "filled accent buttons on History").toEqual([]);
+      expect(loudSelected, "Ended or a filter chosen with a loud fill").toEqual([]);
+      expect(await loops(page, "[data-testid='history']")).toBe(0);
+      // No fold of History's own today; any it gains keeps its chevron.
+      await foldsKeepChevrons(page, LIST);
+      expect(await axeOn(page, "[data-testid='history']"), "axe on History").toEqual([]);
+    });
+  }
+
+  test(`(xv) History: the Archived list is calm — ${theme}`, async ({ page }) => {
+    await openHistory(page, theme, WIDE, "archived", true);
+    await expect(page.getByTestId("page-session-row")).toHaveCount(1);
+    await budgetHolds(page, "archived", "[data-testid='history']");
+    expect(await loudWords(page, "[data-testid='page-sessions-list']")).toEqual([]);
+    expect(await axeOn(page, "[data-testid='history']"), "axe on History's Archived").toEqual([]);
+  });
+}
+
+// (xvi) AJ-E3610 — This Mac, calm: grey when the Mac is fine, amber when
+// tight, red under pressure; Processes and your Macs quiet but for what
+// waits on you.
+/** Each day's expectations, from the preview's readings (`preview/machine.ts`):
+ * the Mac's level, and each gauge's (its own reason's): tight has memory
+ * pressure and a growing swap (tight); under pressure has the swap at
+ * pressure and the processor tight. */
+const MAC: Record<MacDay, { level: number; cpu: string; swap: string; heavy: number }> = {
+  calm: { level: 0, cpu: "0", swap: "0", heavy: 0 },
+  warning: { level: 2, cpu: "0", swap: "2", heavy: 1 },
+  critical: { level: 3, cpu: "2", swap: "3", heavy: 1 },
+};
+
+for (const theme of ["dark", "light"] as const) {
+  for (const day of ["calm", "warning", "critical"] as const) {
+    for (const size of day === "critical" ? [WIDE] : [WIDE, NARROW]) {
+      test(`(xvi) This Mac: ${day} — ${size.width}, ${theme}`, async ({ page }) => {
+        await openThisMac(page, theme, size, day, undefined, true);
+        const want = MAC[day];
+        const OVERVIEW = "[data-testid='this-mac-overview']";
+        // Said once on the head in its level's colour, and by the state line's glyph.
+        await expect(page.getByTestId("this-mac-head-level")).toHaveAttribute("data-level", String(want.level));
+        await expect(page.getByTestId("this-mac-level")).toHaveAttribute("data-level", String(want.level));
+        expect(await loudMarks(page, "[data-testid='page-header']"), "the head says the level").toBe(want.level >= 2 ? 1 : 0);
+        await budgetHolds(page, "head", "[data-testid='page-header']");
+        await budgetHolds(page, "overview", OVERVIEW);
+        // Calm: a faint, still glyph and quiet words; nothing loud anywhere on the page.
+        if (day === "calm") {
+          expect(await loudWords(page, "[data-testid='this-mac-page']"), "loud words on a calm Mac").toEqual([]);
+          const glyph = await page.getByTestId("this-mac-level").locator("span[aria-hidden='true']").first().evaluate((el) => {
+            const probe = document.createElement("span");
+            document.body.appendChild(probe);
+            probe.style.color = "var(--color-faint)";
+            const faint = getComputedStyle(probe).color;
+            probe.remove();
+            return getComputedStyle(el).color === faint;
+          });
+          expect(glyph, "calm's glyph is the faint grey").toBe(true);
+        }
+        // The state line's glyph, the heavy figure: the overview's only loud marks.
+        expect(await loudWords(page, "[data-testid='this-mac-using']"), "What's using it: the heavy figure in ink").toEqual([]);
+        if (want.heavy > 0) expect((await loudWords(page, "[data-testid='this-mac-heavy']")).length, "the heavy figure, once").toBe(want.heavy);
+        // Gauges neutral until their own threshold.
+        await expect(page.getByTestId("this-mac-cpu").getByRole("meter")).toHaveAttribute("data-gauge-level", want.cpu);
+        await expect(page.getByTestId("this-mac-swap").getByRole("meter")).toHaveAttribute("data-gauge-level", want.swap);
+        // The memory gauge's parts: greys and stripes, never a status hue or the accent.
+        const parts = await page.getByTestId("this-mac-memory-parts").locator("[data-part] > span").evaluateAll((marks) => {
+          const probe = document.createElement("span");
+          document.body.appendChild(probe);
+          const loud = ["accent", "accent-fill", "warning", "warning-strong", "danger", "danger-strong", "success", "success-strong", "live", "live-strong"].map((name) => {
+            probe.style.color = `var(--color-${name})`;
+            return getComputedStyle(probe).color;
+          });
+          probe.remove();
+          return marks.filter((mark) => loud.includes(getComputedStyle(mark).backgroundColor)).length;
+        });
+        expect(parts, "a memory part in a status hue or the accent").toBe(0);
+        const { filled, loudSelected } = await fillsAndSelection(page, "[data-testid='this-mac-page']");
+        expect(filled, "filled accent buttons on This Mac").toEqual([]);
+        expect(loudSelected, "a tab chosen with a loud fill").toEqual([]);
+        expect(await loops(page, "[data-testid='this-mac-page']")).toBe(0);
+        expect(await foldsKeepChevrons(page, OVERVIEW)).toBeGreaterThan(0);
+        expect(await axeOn(page, "[data-testid='this-mac-page']"), "axe on This Mac").toEqual([]);
+      });
+    }
+  }
+
+  test(`(xvi) This Mac's Processes tab: rows quiet, their glyphs carry the hue — ${theme}`, async ({ page }) => {
+    await openThisMac(page, theme, WIDE, "warning", "processes", true);
+    await expect(page.getByTestId("process-views")).toBeVisible();
+    await budgetHolds(page, "processes", "[data-testid='this-mac-page'] [data-testid^='page-panel-']:not([hidden])");
+    expect(await loudWords(page, "[data-testid='process-views']"), "the views' counts").toEqual([]);
+    expect(await axeOn(page, "[data-testid='this-mac-page']"), "axe on This Mac's Processes").toEqual([]);
+  });
+
+  for (const size of [WIDE, NARROW]) {
+    test(`(xvi) Processes: only a stop that didn't take is loud, once — ${size.width}, ${theme}`, async ({ page }) => {
+      await openProcesses(page, theme, size, true);
+      await budgetHolds(page, "processes", "[data-testid='processes-page']");
+      // The tallies: figures in ink, "didn't stop" loud (L3, its mark), the rest quiet.
+      expect(await loudMarks(page, "[data-testid='processes-tallies']"), "loud tallies").toBe(1);
+      await expect(page.getByTestId("tally-didnt-stop")).toHaveAttribute("data-level", "3");
+      expect(await loudWords(page, "[data-testid='tally-clean']"), "to clean up, a note").toEqual([]);
+      // The rows: no loud words; each state's hue on its glyph, its words in ink-2.
+      expect(await loudWords(page, "[data-testid='process-tree']"), "loud words in the table").toEqual([]);
+      expect(await loudWords(page, "[data-testid='process-views']"), "the views' counts").toEqual([]);
+      const chips = await page.getByTestId("process-state").evaluateAll((all) => {
+        const probe = document.createElement("span");
+        document.body.appendChild(probe);
+        const colour = (name: string) => {
+          probe.style.color = `var(--color-${name})`;
+          return getComputedStyle(probe).color;
+        };
+        const want: Record<string, string> = { left_behind: colour("muted"), left_behind_closed: colour("muted"), didnt_stop: colour("danger"), working: colour("live") };
+        const ink2 = colour("ink-2");
+        probe.remove();
+        return all.map((chip) => ({ state: (chip as HTMLElement).dataset.state ?? "", words: getComputedStyle(chip).color === ink2, glyph: want[(chip as HTMLElement).dataset.state ?? ""] ? getComputedStyle(chip.querySelector("svg")!).color === want[(chip as HTMLElement).dataset.state ?? ""] : true }));
+      });
+      expect(chips.length).toBeGreaterThan(5);
+      for (const chip of chips) expect(chip, chip.state).toEqual({ state: chip.state, words: true, glyph: true });
+      // No rule between the table's rows.
+      const rules = await page.locator("[data-testid='process-tree'] [role='row'][data-row-index]").evaluateAll((all) => all.filter((row) => getComputedStyle(row).borderBottomWidth !== "0px").length);
+      expect(rules, "rules between rows").toBe(0);
+      const { filled, loudSelected } = await fillsAndSelection(page, "[data-testid='processes-page']");
+      expect(filled, "filled accent buttons on Processes (the rules' switches are the kit's)").toEqual([]);
+      expect(loudSelected).toEqual([]);
+      expect(await loops(page, "[data-testid='processes-page']")).toBe(0);
+      // The tree's folds keep their chevrons.
+      const folds = page.locator("[data-testid='process-tree'] button[aria-label='Fold'], [data-testid='process-tree'] button[aria-label='Unfold']");
+      expect(await folds.count()).toBeGreaterThan(2);
+      for (let i = 0; i < (await folds.count()); i++) {
+        const chevron = folds.nth(i).locator("svg");
+        await expect(chevron).toBeVisible();
+        expect(await chevron.evaluate((svg) => Number(getComputedStyle(svg).opacity))).toBeGreaterThan(0.3);
+      }
+      expect(await axeOn(page, "[data-testid='processes-page']"), "axe on Processes").toEqual([]);
+    });
+  }
+
+  for (const [day, size] of [["paired", WIDE], ["paired", NARROW], ["none", WIDE]] as const) {
+    test(`(xvi) your Macs: ${day} — ${size.width}, ${theme}`, async ({ page }) => {
+      await openMacs(page, theme, size, day, true);
+      await budgetHolds(page, "your Macs", "[data-testid='fleet-screen']");
+      expect(await loudWords(page, "[data-testid='fleet-screen']"), "loud words with no sync diverged").toEqual([]);
+      if (day === "paired") {
+        await expect(page.getByTestId("fleet-peer")).toHaveCount(3);
+        const tags = await page.locator("[data-testid='fleet-connection'], [data-testid='fleet-sync']").evaluateAll((all) => all.map((tag) => getComputedStyle(tag.firstElementChild!).backgroundColor));
+        const neutral = await page.evaluate(() => {
+          const probe = document.createElement("span");
+          document.body.appendChild(probe);
+          probe.style.backgroundColor = "var(--color-surface-2)";
+          const fill = getComputedStyle(probe).backgroundColor;
+          probe.remove();
+          return fill;
+        });
+        for (const fill of tags) expect(fill, "a connection or sync tag tinted").toBe(neutral);
+        const edges = await page.getByTestId("fleet-connection-banner").evaluateAll((all) => all.map((b) => getComputedStyle(b).borderTopWidth));
+        expect(edges).toEqual(["0px", "0px"]);
+      }
+      const { filled, loudSelected } = await fillsAndSelection(page, "[data-testid='fleet-screen']");
+      expect(filled, "the one fill").toEqual(["Add a machine…"]);
+      expect(loudSelected).toEqual([]);
+      expect(await loops(page, "[data-testid='fleet-screen']")).toBe(0);
+      await foldsKeepChevrons(page, "[data-testid='fleet-screen']");
+      expect(await axeOn(page, "[data-testid='fleet-screen']"), "axe on your Macs").toEqual([]);
+    });
+  }
 }

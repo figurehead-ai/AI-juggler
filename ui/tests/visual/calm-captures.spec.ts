@@ -21,6 +21,8 @@ import { expect, test, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { settle } from "./axe-gallery";
+// AJ-E3609 and AJ-E3610 (History; This Mac, Processes and your Macs).
+import { openHistory, openMacs, openProcesses, openThisMac } from "./fixtures/calm-screens";
 import { NARROW, openAccountPage, openAccounts, openAppPage, openSession, openSettingsPane, openTasks, openUsage, SETTINGS_PANES, WIDE, type Size, type Theme } from "./fixtures/calm-screens";
 
 const STAGE = process.env.AIJ_CALM_CAPTURE;
@@ -309,6 +311,111 @@ const SCENES: Scene[] = [
       await openSettingsPane(page, theme, size, "General");
       await page.getByRole("combobox", { name: "Search settings" }).fill("keep alive");
       await expect(page.getByTestId("settings-search-results")).toBeVisible();
+    },
+  },
+  // AJ-E3609 — History: the Ended list over two days (a crash among the
+  // ended), a search that matched a transcript's words, the Archived list.
+  {
+    task: "AJ-E3609",
+    name: "history-ended",
+    sizes: [WIDE, NARROW],
+    full: true,
+    open: async (page, theme, size) => {
+      await openHistory(page, theme, size);
+    },
+  },
+  {
+    task: "AJ-E3609",
+    name: "history-search",
+    sizes: [WIDE],
+    open: async (page, theme, size) => {
+      await openHistory(page, theme, size);
+      await page.getByTestId("history-search").fill("retries");
+      await expect(page.getByTestId("history-scope")).toBeVisible();
+      await expect(page.getByTestId("page-sessions")).toHaveAttribute("data-read", "read");
+    },
+  },
+  {
+    task: "AJ-E3609",
+    name: "history-archived",
+    sizes: [WIDE],
+    open: async (page, theme, size) => {
+      await openHistory(page, theme, size, "archived");
+    },
+  },
+  // AJ-E3610 — This Mac calm, warning and critical; its Processes; the
+  // Processes page; your Macs.
+  {
+    task: "AJ-E3610",
+    name: "this-mac-calm",
+    sizes: [WIDE, NARROW],
+    full: true,
+    open: async (page, theme, size) => {
+      await openThisMac(page, theme, size, "calm");
+    },
+  },
+  {
+    task: "AJ-E3610",
+    name: "this-mac-warning",
+    sizes: [WIDE, NARROW],
+    full: true,
+    open: async (page, theme, size) => {
+      await openThisMac(page, theme, size, "warning");
+    },
+  },
+  {
+    task: "AJ-E3610",
+    name: "this-mac-critical",
+    sizes: [WIDE],
+    full: true,
+    open: async (page, theme, size) => {
+      await openThisMac(page, theme, size, "critical");
+    },
+  },
+  {
+    task: "AJ-E3610",
+    name: "this-mac-processes",
+    sizes: [WIDE],
+    open: async (page, theme, size) => {
+      await openThisMac(page, theme, size, "warning", "processes");
+      await expect(page.getByTestId("process-views")).toBeVisible();
+    },
+  },
+  {
+    task: "AJ-E3610",
+    name: "processes",
+    sizes: [WIDE, NARROW],
+    full: true,
+    open: async (page, theme, size) => {
+      await openProcesses(page, theme, size);
+    },
+  },
+  {
+    task: "AJ-E3610",
+    name: "processes-attention",
+    sizes: [WIDE],
+    open: async (page, theme, size) => {
+      await openProcesses(page, theme, size);
+      await page.getByTestId("process-view-attention").click();
+      await expect(page.getByTestId("process-view-attention")).toHaveAttribute("aria-selected", "true");
+    },
+  },
+  {
+    task: "AJ-E3610",
+    name: "macs",
+    sizes: [WIDE, NARROW],
+    full: true,
+    open: async (page, theme, size) => {
+      await openMacs(page, theme, size, "paired");
+    },
+  },
+  {
+    task: "AJ-E3610",
+    name: "macs-none",
+    sizes: [WIDE],
+    full: true,
+    open: async (page, theme, size) => {
+      await openMacs(page, theme, size, "none");
     },
   },
 ];
