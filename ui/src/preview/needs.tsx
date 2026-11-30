@@ -155,7 +155,8 @@ export function previewNeedsOf({
       out.push({
         key: need.key,
         kind: item.need,
-        title: QUOTED[item.need]!(item.title),
+        // H37: an inferred ask's title hedges, as the backend's does.
+        title: !item.session && item.need === "asks" && item.probably ? `“${item.title}” probably needs your reply` : QUOTED[item.need]!(item.title),
         detail: need.detail,
         project_id: item.projectId,
         project: item.project,
@@ -167,8 +168,10 @@ export function previewNeedsOf({
           project_id: item.projectId,
         },
         action: item.need === "limit" ? "limit" : "open",
-        // H36: a session's stuck state is worked out, as the backend says.
+        // H36: a session's stuck state is worked out, as the backend says;
+        // H37: so is another app's session's ask when its row says so.
         ...(item.session && item.need === "stuck" ? { probably: item.probably } : {}),
+        ...(!item.session && item.need === "asks" && item.probably ? { probably: true } : {}),
       });
       continue;
     }

@@ -10,15 +10,27 @@
  * disagree on what a flood is or how its groups read.
  */
 import { MACHINE_WORD } from "./machine-words";
-import { brokenParts, brokenWord, stuckWord, type AttentionLevel } from "./attention";
+import { ASKS_PROBABLY, asksWord, brokenParts, brokenWord, stuckWord, type AttentionLevel } from "./attention";
 
 /** More open needs than this is a flood. */
 export const FLOOD_PAST = 5;
 
+/** H37: an ask's words (`asksWord`), the head's and the title's ("4 ask you", "4 ask"). */
+function asksWords(probably: boolean): { one: string; many: string; shortOne: string; shortMany: string } {
+  const [one, many] = [asksWord(probably).toLowerCase(), asksWord(probably, true).toLowerCase()];
+  return { one, many, shortOne: one.replace(/ you$/, ""), shortMany: many.replace(/ you$/, "") };
+}
+
+/** H37: the kind the flood groups a need under: an inferred ask apart. */
+export function floodKind(kind: string, probably: boolean): string {
+  return kind === "asks" && probably ? ASKS_PROBABLY : kind;
+}
+
 /** A kind's words: the head's ("1 asks you", "4 ask you") and the
  * title's ("1 asks", "4 ask"). */
 const KINDS: Record<string, { one: string; many: string; shortOne: string; shortMany: string }> = {
-  asks: { one: "asks you", many: "ask you", shortOne: "asks", shortMany: "ask" },
+  asks: asksWords(false),
+  [ASKS_PROBABLY]: asksWords(true), // H37: an inferred ask, as the rail and a project say it
   // H36: the rail's and a project's words (a session's stuck is the supervisor's guess).
   stuck: { one: stuckWord(true).toLowerCase(), many: stuckWord(true).toLowerCase(), shortOne: stuckWord(true).toLowerCase(), shortMany: stuckWord(true).toLowerCase() },
   limit: { one: "limit reached", many: "limits reached", shortOne: "limit", shortMany: "limits" },

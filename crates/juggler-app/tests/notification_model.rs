@@ -1027,6 +1027,83 @@ fn a_stuck_need_says_probably_and_a_reported_one_does_not() {
     }
 }
 
+/// H37 (0.5.4): another app's session that asks, as AI Juggler inferred
+/// it (from its transcript's tail, AJ-E2107: the conversation's
+/// `probably`), carries `probably` on its need, so a project's row and
+/// page say "Probably asks you" as the rail does, and its title hedges;
+/// one its tool reported (its hooks said it asks) carries none, nor does
+/// a done one. The tick writes the fact and the stored notice says it.
+#[test]
+fn an_inferred_ask_says_probably_and_a_reported_one_does_not() {
+    let dir = tempfile::tempdir().unwrap();
+    let state = app_state(dir.path());
+    let now = Timestamp::now().millis();
+    let mut inferred = theirs("c-guess", "Claude app", "claude-desktop", Some("asks_you"));
+    inferred.probably = true;
+    let reported = theirs("c-said", "Claude app", "claude-desktop", Some("asks_you"));
+    let mut done = theirs("c-done", "Codex", "codex-desktop", Some("done_review"));
+    done.probably = true;
+    let sources = needs::NeedSources {
+        conversations: vec![inferred, reported, done],
+        ..needs::NeedSources::default()
+    };
+    let (worked, _) = needs::work_out(&sources, &HashSet::<String>::new());
+    let need = |key: &str| worked.iter().find(|need| need.key == key).unwrap();
+    assert_eq!(need("c:acct-x/c-guess").facts.probably, Some(true));
+    assert_eq!(
+        need("c:acct-x/c-guess").title,
+        "“c-guess” probably needs your reply"
+    );
+    assert_eq!(need("c:acct-x/c-said").facts.probably, None);
+    assert_eq!(need("c:acct-x/c-said").title, "“c-said” needs your reply");
+    assert_eq!(
+        need("c:acct-x/c-done").facts.probably,
+        None,
+        "only an ask is guessed"
+    );
+    // The tick writes it; the window reads it from the stored notice.
+    assert!(needs::refresh_from(&state, &sources, now));
+    let storage = state.storage.lock().unwrap();
+    let stored = centre::open_needs(&storage, now, 10);
+    let of = |id: &str| {
+        stored
+            .iter()
+            .find(|row| row.target.conversation_id.as_deref() == Some(id))
+            .unwrap()
+    };
+    assert_eq!(of("c-guess").facts.probably, Some(true));
+    assert_eq!(of("c-said").facts.probably, None);
+}
+
+/// H37: the tick's change check holds the fact: an ask that turns from
+/// inferred to reported (its tool's hooks came on) is a change, written.
+#[test]
+fn an_ask_turning_reported_is_a_change_for_the_tick() {
+    let dir = tempfile::tempdir().unwrap();
+    let state = app_state(dir.path());
+    let now = Timestamp::now().millis();
+    let mut asks = theirs("c-ask", "Claude app", "claude-desktop", Some("asks_you"));
+    asks.probably = true;
+    let mut sources = needs::NeedSources {
+        conversations: vec![asks],
+        ..needs::NeedSources::default()
+    };
+    assert!(needs::refresh_from(&state, &sources, now));
+    assert!(
+        !needs::refresh_from(&state, &sources, now + 1),
+        "nothing changed"
+    );
+    sources.conversations[0].probably = false;
+    assert!(
+        needs::refresh_from(&state, &sources, now + 2),
+        "reported now"
+    );
+    let storage = state.storage.lock().unwrap();
+    let stored = centre::open_needs(&storage, now + 2, 10);
+    assert_eq!(stored[0].facts.probably, None);
+    assert_eq!(stored[0].title, "“c-ask” needs your reply");
+}
+
 /// AJ-E2506 R3: what is open now, by app, from the same tick: AI
 /// Juggler's sessions that work or ask, other apps' live ones in the
 /// foreground (an app turned off left out), most first; a snoozed ask

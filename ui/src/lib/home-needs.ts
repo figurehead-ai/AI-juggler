@@ -10,7 +10,7 @@ import type { AccountInfo } from "../types/generated/AccountInfo";
 import { placeWords, type RailItem } from "./rail-items";
 import type { ConversationInfo } from "./ipc/conversations";
 import { cliAppName } from "./app-name";
-import { floodOf, floodParts } from "./needs-flood";
+import { floodKind, floodOf, floodParts } from "./needs-flood";
 
 export type HomeNeedKind = "session" | "limit" | "failed" | "signin" | "mac" | "heavy" | "leftovers" | "quota";
 
@@ -53,9 +53,8 @@ export function homeNeedLevel(need: Pick<HomeNeed, "level" | "item" | "kind">): 
 /** A Home need's kind for the flood rule (AJ-E3602 R5): the backend's
  * row's, else its rail item's, else its own. */
 function homeNeedKind(need: Pick<HomeNeed, "need" | "item" | "kind">): string {
-  if (need.need) return need.need;
-  if (need.item) return need.item.need ?? "asks";
-  return need.kind === "mac" ? "room" : need.kind === "session" ? "asks" : need.kind;
+  const kind = need.need ?? (need.item ? (need.item.need ?? "asks") : need.kind === "mac" ? "room" : need.kind === "session" ? "asks" : need.kind);
+  return floodKind(kind, need.item?.probably === true); // H37: an inferred ask in its own group
 }
 
 /** AJ-E3602 R5 (D-117 rule 5): past five that count, the title's parts

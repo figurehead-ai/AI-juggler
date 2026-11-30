@@ -201,6 +201,22 @@ export function stuckWord(probably: boolean): string {
   return probably ? "Probably stuck" : "Stuck";
 }
 
+/** H37: an ask in words, one set for every surface (the rail, Home, Open
+ * sessions, a session's chip, the flood heads, a project's row and page):
+ * one AI Juggler inferred (another app's session, from its transcript's
+ * tail; a need's `facts.probably`, which the backend sets on it) says
+ * so, "Probably asks you"; one its tool reported, "Asks you". `many`:
+ * the plural, for a count ("2 probably ask you"; lower case inside one). */
+export function asksWord(probably: boolean, many = false): string {
+  const ask = many ? "ask you" : "asks you";
+  return probably ? `Probably ${ask}` : ask.charAt(0).toUpperCase() + ask.slice(1);
+}
+
+/** H37: the kind a count of needs (a project's, a flood's groups) says
+ * an inferred ask under, apart from a reported one, so each is said in
+ * its own words. */
+export const ASKS_PROBABLY = "asks_probably";
+
 /** D-117, said aloud (the a11y fix of 2026-11-15, Happo's snapshots of
  * 83f700ed6: the head read "Needs you ✕ 5"): a level's glyphs (⚠ ✕, the
  * dot, the ring) are decoration, hidden from screen readers; the words

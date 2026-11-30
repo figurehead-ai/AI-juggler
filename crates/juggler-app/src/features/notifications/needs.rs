@@ -268,7 +268,8 @@ fn kind_of(
 /// H36: an own session's need kind whose state AI Juggler worked out
 /// rather than its tool or its process reporting it: `stuck` is the
 /// AJ-E405 no-output rule's guess (no tool says it is stuck); an ask, a
-/// limit, a failure or a reset are reported.
+/// limit, a failure or a reset are reported. (H37: another app's
+/// session's ask is worked out when its `probably` says so.)
 fn worked_out(kind: &str) -> bool {
     kind == "stuck"
 }
@@ -489,9 +490,17 @@ pub fn work_out<S: std::hash::BuildHasher>(
         if let Some(kind) = conversation_kind(c, sources.seen.get(&key).copied()) {
             let profile =
                 place.and_then(|place| place.profile.clone().or_else(|| place.instance.clone()));
+            // H37: an ask AI Juggler inferred (from the transcript's tail,
+            // AJ-E2107), not one its tool reported, says so everywhere.
+            let probably = kind == "asks" && c.probably;
+            let name = conversation_name(c, sources.now_ms);
             needs.push(NeedInput {
                 kind: kind.to_owned(),
-                title: quoted(kind, &conversation_name(c, sources.now_ms)),
+                title: if probably {
+                    format!("“{name}” probably needs your reply")
+                } else {
+                    quoted(kind, &name)
+                },
                 detail: join([
                     project(c.project_id.as_ref()).or_else(|| folder(c.cwd.as_deref())),
                     place.map(|place| place.app.clone()),
@@ -508,7 +517,11 @@ pub fn work_out<S: std::hash::BuildHasher>(
                 },
                 action: Some("open".to_owned()),
                 key,
-                ..NeedInput::default()
+                // H37: as the rail says it ("Probably asks you").
+                facts: NoticeFacts {
+                    probably: probably.then_some(true),
+                    ..NoticeFacts::default()
+                },
             });
         }
         // D-47: open now holds what asks you too.
@@ -939,7 +952,7 @@ pub fn refresh_from(state: &Arc<AppState>, sources: &NeedSources, now: i64) -> b
                 &need.title,
                 &need.detail,
                 need.facts.critical,
-                // H36: so is the state's source (worked out or reported).
+                // H36, H37: so is the state's source (worked out or reported).
                 need.facts.probably,
             )
                 .hash(&mut hasher);

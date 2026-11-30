@@ -10,7 +10,7 @@
  * re-sorted, so nothing a list already decided changes.
  */
 import { itemLevel, noticeLevel, type AttentionLevel } from "./attention";
-import { floodOf } from "./needs-flood";
+import { floodKind, floodOf } from "./needs-flood";
 import { waitingSince } from "./waiting";
 import type { NoticeInfo } from "./ipc/notices";
 import type { RailItem } from "./rail-items";
@@ -62,7 +62,7 @@ function lineLevel(line: Line): AttentionLevel {
   return line.kind === "need" ? itemLevel(line.item) : line.kind === "notice" ? noticeLevel(line.notice) : 0;
 }
 function lineKind(line: Line): string {
-  return line.kind === "need" ? (line.item.need ?? "asks") : line.kind === "notice" ? line.notice.kind : "other";
+  return line.kind === "need" ? floodKind(line.item.need ?? "asks", line.item.probably) : line.kind === "notice" ? line.notice.kind : "other"; // H37: an inferred ask apart
 }
 
 /** AJ-E3602 R5 (D-117 rule 5): past five that count (`total`, the
