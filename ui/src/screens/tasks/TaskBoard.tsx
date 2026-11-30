@@ -13,7 +13,8 @@ import { tasksAcross, type TaskBoardRow, type TasksFilterInput } from "../../lib
 import type { TaskCounts } from "../../lib/ipc/tasks";
 import { TaskTree } from "../../pages/tasks/TaskTree";
 import { STATUS_WORDS } from "../../pages/tasks/words";
-import { TaskCard } from "./TaskCard";
+import { TaskCard, type CardNeed } from "./TaskCard";
+import { useTaskNeeds } from "../../lib/ipc/tasks";
 
 export const BOARD_COLUMNS = ["ready", "in_progress", "in_review", "blocked"] as const;
 /** The columns one click away (the board's "Show:"): not yet ready, and
@@ -38,6 +39,21 @@ const EMPTY: Record<string, string> = {
 
 export type OpenTask = { id: string; projectId: string | null; /** Open on its Send back… note. */ sendBack?: boolean };
 
+/** D-117: the needs of yours on the board's tasks (held changes and
+ * requests for a session), by task: each one card's L2. */
+function useCardNeeds(): ReadonlyMap<string, CardNeed> {
+  const needs = useTaskNeeds();
+  return useMemo(() => {
+    const byTask = new Map<string, CardNeed>();
+    for (const need of needs) {
+      if (!need.task_id || (need.kind !== "ask" && need.kind !== "launch")) continue;
+      // A held change before a request: it is what the open task answers first.
+      if (need.kind === "ask" || !byTask.has(need.task_id)) byTask.set(need.task_id, need.kind);
+    }
+    return byTask;
+  }, [needs]);
+}
+
 type Shared = {
   /** A holder's App in words (its session's), for a card. */
   holderApp: (sessionId: string | null) => string | null;
@@ -59,16 +75,18 @@ function Skeleton({ rows }: { rows: number }): JSX.Element {
   );
 }
 
-function Column({ status, count, ...shared }: Shared & { status: string; count: number | null }): JSX.Element {
+function Column({ status, count, needs, ...shared }: Shared & { status: string; count: number | null; needs: ReadonlyMap<string, CardNeed> }): JSX.Element {
   const list = usePagedList(`tasks-across:${status}:${shared.filterKey}`, (page) => tasksAcross({ ...shared.filter, status }, page), { pageSize: COLUMN_PAGE, keyOf: (row) => row.task.id });
   const id = `tasks-column-${status}`;
   // AJ-E1552: its skeleton only while its first page is read.
   const shown = usePagedState(list, `the ${STATUS_WORDS[status]!.toLowerCase()} tasks`);
   return (
     <section aria-labelledby={id} className="flex min-w-0 flex-col gap-2" data-testid={`tasks-column-${status}`}>
-      <h3 id={id} className="flex items-baseline gap-2 px-1 text-section font-semibold text-ink">
+      {/* D-117 round 2: a column's name is a label over its group, not
+          one more ink heading (COL-3: the page's one is "Tasks"). */}
+      <h3 id={id} className="section-label flex items-baseline gap-2 px-1">
         {STATUS_WORDS[status]}
-        <span className="text-meta font-normal tabular-nums text-muted">{count ?? ""}</span>
+        <span className="font-normal tracking-normal tabular-nums text-muted">{count ?? ""}</span>
       </h3>
       <LoadingState
         state={shown.state}
@@ -83,7 +101,7 @@ function Column({ status, count, ...shared }: Shared & { status: string; count: 
         }
         empty={
           <ul className="flex flex-col gap-2" aria-label={STATUS_WORDS[status]}>
-            <li className="rounded-lg border border-dashed border-hairline px-3 py-3 text-meta text-muted" data-testid={`tasks-empty-${status}`}>
+            <li className="px-1 py-2 text-meta text-muted" data-testid={`tasks-empty-${status}`}>
               {EMPTY[status]}
             </li>
           </ul>
@@ -97,6 +115,7 @@ function Column({ status, count, ...shared }: Shared & { status: string; count: 
               row={row}
               projectName={shared.projectName(row.project_id)}
               selected={shared.open?.id === row.task.id}
+              need={needs.get(row.task.id) ?? null}
               holderApp={shared.holderApp(row.task.holder_session_id)}
               onOpen={() => shared.onOpen({ id: row.task.id, projectId: row.project_id })}
               onSendBack={() => shared.onOpen({ id: row.task.id, projectId: row.project_id, sendBack: true })}
@@ -133,11 +152,12 @@ function moveOnBoard(event: KeyboardEvent<HTMLDivElement>): void {
 
 export function Board({ counts, narrow, more = [], ...shared }: Shared & { counts: TaskCounts | null; narrow: boolean; more?: readonly MoreColumn[] }): JSX.Element {
   const columns = [...BOARD_COLUMNS, ...MORE_COLUMNS.filter((status) => more.includes(status))];
+  const needs = useCardNeeds();
   return (
     <div className="@container min-w-0" data-testid="tasks-board" onKeyDown={moveOnBoard}>
       <div className={"grid gap-4 " + (narrow ? "@min-[520px]:grid-cols-2" : "@min-[520px]:grid-cols-2 @min-[960px]:grid-cols-4")}>
         {columns.map((status) => (
-          <Column key={status} status={status} count={counts ? (counts as Record<string, number>)[status]! : null} {...shared} />
+          <Column key={status} status={status} count={counts ? (counts as Record<string, number>)[status]! : null} needs={needs} {...shared} />
         ))}
       </div>
     </div>
@@ -166,7 +186,7 @@ export function Plan({ now, ...shared }: Shared & { now: number }): JSX.Element 
           </ul>
         }
         empty={
-          <p className="rounded-lg border border-dashed border-hairline px-4 py-6 text-center text-body text-ink-2" data-testid="tasks-plan-empty">
+          <p className="px-1 py-4 text-body text-ink-2" data-testid="tasks-plan-empty">
             No epics or stories yet. When a pool's lead agent plans bigger work, its epics, their stories and their tasks show here.
           </p>
         }

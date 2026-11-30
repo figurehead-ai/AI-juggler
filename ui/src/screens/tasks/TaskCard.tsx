@@ -4,15 +4,29 @@
  * page) and who has it, or what it waits on. A card opens the task beside
  * the board, where its actions are (Approve, Send back…, Free it, Cancel
  * task, Start a session for it…: the pool's own task view, never a copy).
+ *
+ * D-117 (AJ-E3606, Tasks, calm): a card is the surface's tone, no outline.
+ * Only a need of yours on its task is loud (L2, once: the amber dot and
+ * "Asks you"); in review is a note (✓ To review, its two answers quiet:
+ * the view's one filled button is the open task's); blocked says what it
+ * waits on in calm words; a priority is a plain fact.
  */
 import { useState, type JSX } from "react";
 import { Button } from "../../components/primitives";
 import { showToast } from "../../components/Toast";
 import { errorText } from "../../lib/bridge";
 import { tasksApprove } from "../../lib/ipc/tasks";
-import { PRIORITY_WORDS } from "../../pages/tasks/words";
+import { taskLevel } from "../../pages/tasks/words";
+import { PriorityWords } from "../../pages/tasks/TaskRow";
 import type { TaskBoardRow } from "../../lib/ipc/tasks-across";
-import { SELECTED_CARD } from "../../components/controls/selected";
+import { SELECTED_FILL } from "../../components/controls/selected";
+
+/** A need of yours on a card's task: an agent's held change to it, or its
+ * request for a session. */
+export type CardNeed = "ask" | "launch";
+
+/** What a need on a card says after "Asks you". */
+const NEED_WORDS: Record<CardNeed, string> = { ask: "to approve a change to it", launch: "for a session for it" };
 
 /** Who has it, in a few words: its holder and the App it works in
  * ("Builder · Claude Code · Work", AJ-E2806 R2), "Yours", or no one yet. */
@@ -27,15 +41,15 @@ export function holderLine(row: TaskBoardRow, app: string | null = null): string
 function WaitsOn({ row, onOpenTask }: { row: TaskBoardRow; onOpenTask: (id: string) => void }): JSX.Element | null {
   const first = row.task.waits_on[0];
   if (!first) return null;
-  if (first.title === null) return <span className="truncate text-danger">Waits on a task that was removed</span>;
+  if (first.title === null) return <span className="truncate">Waits on a task that was removed</span>;
   const more = row.task.waits_on.length - 1;
   return (
-    <span className="flex min-w-0 items-baseline gap-1 text-danger">
+    <span className="flex min-w-0 items-baseline gap-1">
       <span className="shrink-0">Waits on:</span>
       <button
         type="button"
         onClick={() => onOpenTask(first.id)}
-        className="relative z-10 min-w-0 truncate rounded underline decoration-danger/40 underline-offset-2 outline-none hover:decoration-current focus-visible:ring-2 focus-visible:ring-accent/60"
+        className="relative z-10 min-w-0 truncate rounded text-ink-2 underline decoration-hairline underline-offset-2 outline-none hover:text-ink hover:decoration-current focus-visible:ring-2 focus-visible:ring-accent/60"
         data-testid="task-card-waits-on"
       >
         {first.title}
@@ -50,6 +64,7 @@ export function TaskCard({
   projectName,
   holderApp = null,
   selected,
+  need = null,
   onOpen,
   onSendBack,
   onOpenTask,
@@ -59,6 +74,8 @@ export function TaskCard({
   projectName: string | null;
   holderApp?: string | null;
   selected: boolean;
+  /** A need of yours on it (L2). */
+  need?: CardNeed | null;
   onOpen: () => void;
   onSendBack?: () => void;
   onOpenTask: (id: string) => void;
@@ -81,11 +98,12 @@ export function TaskCard({
   return (
     <li
       className={
-        "relative flex min-w-0 flex-col gap-1 rounded-lg border px-3 py-2.5 transition-colors focus-within:ring-2 focus-within:ring-accent/60 " +
-        (selected ? SELECTED_CARD : "border-hairline bg-surface hover:bg-surface-2")
+        "relative flex min-w-0 flex-col gap-1 rounded-lg px-3 py-2.5 transition-colors focus-within:ring-2 focus-within:ring-accent/60 " +
+        (selected ? SELECTED_FILL : "bg-surface hover:bg-surface-2")
       }
       data-testid="task-card"
       data-status={task.status}
+      data-level={taskLevel(task.status, need !== null)}
     >
       {row.path.length > 0 && <span className="truncate text-label text-muted">{row.path.join(" › ")}</span>}
       <button
@@ -119,18 +137,29 @@ export function TaskCard({
           {(projectName && row.project_id) || row.pool_name ? <span aria-hidden="true">·</span> : null}
           {task.waits_on.length > 0 ? <WaitsOn row={row} onOpenTask={onOpenTask} /> : <span className="truncate">{holderLine(row, holderApp)}</span>}
         </span>
-        {urgent && <span className="shrink-0 font-semibold text-warning">{PRIORITY_WORDS[task.priority]}</span>}
+        {urgent && <PriorityWords priority={task.priority} />}
       </span>
+      {need && (
+        // The need's one loud copy on the board (D-117): its dot and word.
+        <span className="flex min-w-0 items-baseline gap-1.5 text-meta" data-testid="task-card-need" data-need={need}>
+          <span aria-hidden="true" className="level-mark relative top-[-1px]" data-level={2} />
+          <span className="shrink-0 font-semibold text-warning">Asks you</span>
+          <span className="truncate text-ink-2">{NEED_WORDS[need]}</span>
+        </span>
+      )}
       {review && (
         // D-44's two answers, on the card (AJ-E2806 R2); above the card's
         // own click, which opens it beside the board.
         <span className="relative z-10 flex flex-wrap items-center gap-2 pt-1" data-testid="task-card-review">
-          <span className="text-meta font-medium text-accent-hi">Waits on your review</span>
-          <Button size="sm" variant="primary" disabled={busy} onClick={() => void approve()} data-testid="task-card-approve">
+          <span className="flex items-baseline gap-1.5 text-meta text-muted" data-testid="task-card-to-review">
+            <span aria-hidden="true" className="leading-none text-success">✓</span>
+            To review
+          </span>
+          <Button size="sm" variant="secondary" disabled={busy} onClick={() => void approve()} data-testid="task-card-approve">
             Approve<span className="sr-only"> {task.title}</span>
           </Button>
           {onSendBack && (
-            <Button size="sm" variant="secondary" onClick={onSendBack} data-testid="task-card-send-back">
+            <Button size="sm" variant="ghost" onClick={onSendBack} data-testid="task-card-send-back">
               Send back…<span className="sr-only"> {task.title}</span>
             </Button>
           )}

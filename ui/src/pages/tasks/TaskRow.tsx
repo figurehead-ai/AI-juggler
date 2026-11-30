@@ -4,17 +4,41 @@
  * status as a word and a mark (never colour alone).
  */
 import type { JSX, KeyboardEvent } from "react";
-import { Pill } from "../../components/Pill";
 import { ago } from "../../lib/time-words";
 import type { TaskInfo } from "../../lib/ipc/tasks";
-import { KIND_WORDS, PRIORITY_WORDS, STATUS_TONE, STATUS_WORDS, itemsWords, waitsOnWords } from "./words";
+import { KIND_WORDS, PRIORITY_WORDS, STATUS_MARK, STATUS_WORDS, itemsWords, taskLevel, waitsOnWords } from "./words";
 import { SELECTED } from "../../components/controls/selected";
+import { IconClock } from "../../components/icons-menu";
 
+/** D-117 (AJ-E3606): a status's quiet mark, never its tint: the rail's
+ * static teal dot for work under way, ✓ in the done hue for work to
+ * review (L1), a muted clock for work that waits on another task (L1). */
+export function StatusMark({ status }: { status: string }): JSX.Element | null {
+  const mark = STATUS_MARK[status];
+  if (mark === "live") return <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-live" data-testid="task-status-mark" data-mark={mark} />;
+  if (mark === "review") return <span aria-hidden="true" className="shrink-0 leading-none text-success" data-testid="task-status-mark" data-mark={mark}>✓</span>;
+  if (mark === "waits") return <IconClock aria-hidden="true" width={11} height={11} className="shrink-0 text-muted" data-testid="task-status-mark" data-mark={mark} />;
+  return null;
+}
+
+/** A task's status: one neutral tag, its quiet mark and its word (D-117:
+ * the status is a fact; only a need of yours on a task is loud). */
 export function TaskStatus({ status }: { status: string }): JSX.Element {
   return (
-    <Pill tone={STATUS_TONE[status] ?? "neutral"} testId="task-status">
+    <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-frame bg-surface-2 px-2 py-0.5 text-label font-medium text-ink-2" data-testid="task-status" data-level={taskLevel(status, false)}>
+      <StatusMark status={status} />
       {STATUS_WORDS[status] ?? status}
-    </Pill>
+    </span>
+  );
+}
+
+/** "↑ High": a priority above normal, a plain fact (never amber, COL-4). */
+export function PriorityWords({ priority }: { priority: string }): JSX.Element {
+  return (
+    <span className="shrink-0 text-label font-medium text-ink-2" data-testid="task-priority">
+      <span aria-hidden="true">↑ </span>
+      {PRIORITY_WORDS[priority] ?? priority}
+    </span>
   );
 }
 
@@ -36,6 +60,7 @@ export function TaskRow({ task, selected, now, onOpen, indent = 0, bare = false,
         data-testid="task-row"
         data-status={task.status}
         data-kind={task.kind}
+        data-level={taskLevel(task.status, false)}
       >
         <span className="flex min-w-0 items-baseline gap-2">
           {task.kind !== "task" && <span className="shrink-0 text-label font-semibold uppercase tracking-wider text-muted">{KIND_WORDS[task.kind]}</span>}
@@ -52,9 +77,9 @@ export function TaskRow({ task, selected, now, onOpen, indent = 0, bare = false,
             task.status === "ready" && task.kind === "task" && <span className="text-meta text-muted">Anyone can take it</span>
           )}
           {/* D-25: what it waits on by its title, never its id. */}
-          {waits && <span className="truncate text-meta text-danger">Waits on {waits}</span>}
+          {waits && <span className="truncate text-meta text-muted">Waits on {waits}</span>}
           {items && <span className="text-meta text-muted">{items}</span>}
-          {urgent && <span className="text-label font-semibold text-warning">{PRIORITY_WORDS[task.priority]}</span>}
+          {urgent && <PriorityWords priority={task.priority} />}
           {task.issue_label && <span className="truncate font-mono text-label text-muted">{task.issue_label}</span>}
         </span>
       </button>

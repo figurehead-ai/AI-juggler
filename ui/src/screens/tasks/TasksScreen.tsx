@@ -200,40 +200,42 @@ export function TasksScreen({ projects, sessions, accounts = NO_ACCOUNTS, now }:
           testId="tasks-filter-pool"
         />
         {view === "board" && <Picker size="sm" prefix="Holder:" ariaLabel="Holder" heading="Holder" value={holder ?? ALL} options={holderOptions} groups={holderGroups} searchLabel="Search Apps" allHeading="Apps" onChange={(next) => setHolder(orAll(next))} testId="tasks-filter-holder" />}
-        {view === "board" && (
-          <p className="flex flex-wrap items-center gap-x-1 text-label text-muted" data-testid="tasks-show-more">
-            <span>Show:</span>
-            {MORE_COLUMNS.map((column, n) => (
-              <span key={column} className="inline-flex items-center gap-x-1">
-                {n > 0 && <span aria-hidden="true">·</span>}
-                <button
-                  type="button"
-                  aria-pressed={more.includes(column)}
-                  onClick={() => toggleMore(column)}
-                  data-testid={`tasks-show-${column}`}
-                  className={"inline-flex min-h-6 items-center gap-1 rounded px-1 outline-none hover:text-ink hover:underline focus-visible:ring-1 focus-visible:ring-accent/60 " + (more.includes(column) ? SELECTED : "")}
-                >
-                  {STATUS_WORDS[column]}
-                  {counts && <span className="tabular-nums">{(counts as Record<string, number>)[column]}</span>}
-                </button>
-              </span>
-            ))}
-          </p>
-        )}
+        {/* AJ-E3606 (T10): the search on the filters' line; the board's
+            column toggles after it, so they take the next line, not the search. */}
         <input autoCorrect="off" autoCapitalize="off" spellCheck={false}
           type="search"
           value={words}
           onChange={(event) => setWords(event.target.value)}
           placeholder="Search tasks"
           aria-label="Search tasks"
-          className="ml-auto h-8 w-56 max-w-full rounded-lg border border-hairline bg-surface px-3 text-body text-ink placeholder:text-muted outline-none focus:border-accent/60"
+          className="ml-auto h-8 w-56 max-w-full rounded-lg border border-frame bg-control px-3 text-body text-ink placeholder:text-muted outline-none hover:bg-control-hi focus-visible:ring-2 focus-visible:ring-accent/60"
           data-testid="tasks-search"
         />
+        {view === "board" && (
+          // D-117: the board's extra columns as filled toggles (a control
+          // fill at rest, the one selected look when on), not link words.
+          <p className="flex flex-wrap items-center gap-1.5 text-label text-muted" data-testid="tasks-show-more">
+            <span>Show:</span>
+            {MORE_COLUMNS.map((column) => (
+              <button
+                key={column}
+                type="button"
+                aria-pressed={more.includes(column)}
+                onClick={() => toggleMore(column)}
+                data-testid={`tasks-show-${column}`}
+                className={"inline-flex h-7 items-center gap-1 rounded-full px-2.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent/60 " + (more.includes(column) ? SELECTED : "border border-frame bg-control font-medium text-ink-2 hover:bg-control-hi hover:text-ink")}
+              >
+                {STATUS_WORDS[column]}
+                {counts && <span className="tabular-nums">{(counts as Record<string, number>)[column]}</span>}
+              </button>
+            ))}
+          </p>
+        )}
       </div>
       <div className={"grid min-w-0 items-start gap-5 " + (open ? "lg:grid-cols-[minmax(0,1fr)_minmax(340px,420px)]" : "")}>
         {view === "board" ? <Board counts={counts} narrow={open !== null} more={more} {...shared} /> : <Plan now={now} {...shared} />}
         {open && (
-          <aside className="sticky top-0 min-w-0 rounded-xl border border-hairline bg-surface p-4 pr-10" aria-label="The open task" data-testid="tasks-open">
+          <aside className="sticky top-0 min-w-0 rounded-xl bg-surface p-4 pr-10" aria-label="The open task" data-testid="tasks-open">
             <button type="button" onClick={() => setOpen(null)} aria-label="Close the task (Esc)" title="Close (Esc)" className="absolute right-2.5 top-2.5 rounded-lg p-1 text-muted outline-none hover:bg-surface-2 hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60" data-testid="tasks-open-close">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
                   <path d="M6 6l12 12M18 6L6 18" />

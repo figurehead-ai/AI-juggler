@@ -3,6 +3,7 @@
  * session came to a task. One vocabulary for the pool's Tasks tab, a
  * session's tasks, Needs you and the switch history.
  */
+import { attentionLevel, type AttentionLevel } from "../../lib/attention";
 
 export const STATUS_WORDS: Record<string, string> = {
   ready: "Ready",
@@ -17,16 +18,24 @@ export const STATUS_WORDS: Record<string, string> = {
 /** The statuses in the order a list shows them: ready work first. */
 export const STATUSES = ["ready", "in_progress", "in_review", "blocked", "todo", "done", "cancelled"] as const;
 
-/** Each status's tone (the same tones as the rail's marks). */
-export const STATUS_TONE: Record<string, "accent" | "live" | "warning" | "danger" | "neutral" | "success"> = {
-  ready: "accent",
-  in_progress: "live",
-  in_review: "warning",
-  blocked: "danger",
-  todo: "neutral",
-  done: "success",
-  cancelled: "neutral",
-};
+/**
+ * D-117 (AJ-E3606, Tasks, calm): a task's attention level, from the one
+ * source (`attentionLevel`). A need of yours on it (an agent's held change
+ * to it, or its request for a session) is L2; in review (work to review)
+ * and blocked (it waits on another task) are notes, L1: a quiet glyph
+ * beside calm words; the rest are the calm running picture, L0.
+ */
+export function taskLevel(status: string, needed: boolean): AttentionLevel {
+  if (needed) return attentionLevel({ need: "task" });
+  if (status === "in_review") return attentionLevel({ need: "review" });
+  if (status === "blocked") return attentionLevel({ need: "blocked" });
+  return attentionLevel({});
+}
+
+/** A status's quiet mark beside its word, never a tint (D-117): working
+ * work the rail's static teal dot, work to review the done hue's ✓, work
+ * that waits a muted clock; the rest none. */
+export const STATUS_MARK: Record<string, "live" | "review" | "waits"> = { in_progress: "live", in_review: "review", blocked: "waits" };
 
 export const KIND_WORDS: Record<string, string> = { epic: "Epic", story: "Story", task: "Task" };
 
