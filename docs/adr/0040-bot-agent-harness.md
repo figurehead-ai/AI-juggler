@@ -1,0 +1,487 @@
+# ADR-0040: Bot as an agent harness: a tool loop over typed read-only tools, references instead of pasted text, sub-agents and background jobs
+
+**Status:** Accepted (2026-11-30, the maintainer through the coordinating session: D-162, direction and storage). Builds on [ADR-0041](./0041-ai-broker.md), which is built first.
+**Date:** 2026-11-30
+**Deciders:** the maintainer (the direction; the `bot_jobs` and `bot_job_steps` tables); Opus (design)
+**Serves:**
+- [D-162](../review/decision-log.md) (the ruling, binding scope); D-160 (on-device names, never secrets; the facts of now); D-37 (no other process's environment); D-14 (secrets hidden); D-144 (Bot is AI and conversation only); D-148 (the general answer);
+- [ADR-0041](./0041-ai-broker.md) (every model step goes through the broker);
+- [ADR-0034](./0034-ai-jobs-router.md) (the router; §6's look-up tools, rows and refs; §7's guard and check), **amended** in §2, §3 and §9 below;
+- [ADR-0037](./0037-memory-and-context.md) (the store, the write gate, §5's assembler, §5.4's ledger, §6's receipts, §7's log), **extended**;
+- [ADR-0038](./0038-world-model-engine.md) (gyrus: the world query);
+- [ADR-0039](./0039-one-scheduler.md) (background jobs run as schedules);
+- [ADR-0019](./0019-extension-architecture.md) and the architecture standard (one registry, contributed by the modules that own the data).
+
+## Context
+
+**Why (D-162).** "Ask Bot" on a feed item pasted the item's words into the question box (`ui/src/components/HomeFeedGestures.tsx`: `startDraft("About this post: “…”")`), and Bot's code reader made keywords of the whole sentence: "Nothing matches 'post turns jive cli replied …'", checked against 0 records. The maintainer asked for a reference Bot can expand to get the data it needs, multi-turn work with tool loops and sub-sessions that can work for 30 minutes and come back, built the way the Claude Code harness works.
+
+**How Bot answers today** (`features/bot/`, about 20,000 lines with tests):
+
+1. `question::read` reads the question by code (English and German word lists: states, kinds, a time, the subject's words, what AI Juggler doesn't record).
+2. `world::gather` reads AI Juggler's read models once into a `World` (sessions, outside sessions, tasks with pools, Accounts with their windows); agent-written names pass `guard::guard_name`.
+3. `lookup::look_up` matches the reading against the world: at most 8 rows (`SHOWN`), with tallies, or "I don't know" with the nearest screen.
+4. `answer::answer` routes: **general** (D-148, no records: `general.rs`), **grounded** (the rows framed as quoted data, `written::request_with`, guided output of sentences with record numbers), **usage** (D-160: code decides, the model says it, `usage.rs`), **which model**. "Remember …" stays code (`memory.rs`).
+5. The draft is checked before it is shown: `written::decide` → `check::check_with` (fail-closed vocabulary: every word is grammar, a field word, a cited record's name, the question's, or a number a cited record holds), `claims.rs` (outcomes the records never hold), `clause.rs`, `environment::check` (D-160's facts), `usage::check`, `check::echoes` (the guard's removed sentences). A failed draft is retried once sampled (D-149), then the ladder: "I couldn't write an answer I could check" with what it checked.
+6. The turn is kept in `chat_turns` (V54): the question (secrets masked), the outcome, the shown text, `cites` (row ids with their state then), `entities` (the scope chip).
+
+**What this gives and what it can't do.** It never invents a record, and the check is strong. But the model never chooses what to read: code reads the question, so a question the word lists don't parse (a pasted post, "summarize what my Claude sessions did today") finds nothing, and a question that needs two reads in sequence can't be answered at all.
+
+**What already points this way:**
+- ADR-0034 §6.2 to §6.3 designed six typed read tools, a step loop and the helper's `tool_call` and `tool_result` lines. Not built: `answer.rs` says "the Apple helper's guided output has no tool calls Bot can check, so code runs the look-up". The Apple engine's card already says `tools: true` (`engines/apple.rs`), meaning "guided steps".
+- D-160's in-flight work exposes each fact source as a plain typed function (`docs/design/bot-context.md`, "The functions behind the facts"): `environment::clock_env`, `environment::machine_status`, `usage::account_usage`, with their checks.
+- ADR-0038 §5 rebuilds the context per request; nothing is compacted.
+- ADR-0041 gives every model call a lane and a ticket, so a long agent can't block a question.
+
+**The engines' facts that size this design:**
+- Apple's model: a 4,096-token window on macOS 26, 8,192 on 27 (the helper's `context_size`); 0.8 to 1.2 s a warm generation on the reference Mac (AJ-E3829's 0.5.4 report).
+- Apple's Foundation Models `Tool` protocol: a tool has a `name`, a `description`, `parameters` as a `GenerationSchema`, `Arguments: ConvertibleFromGeneratedContent` and `call(arguments:) async throws -> Output` where `Output: PromptRepresentable`; the framework runs the calls and feeds the output back to the model, and may run independent calls concurrently. `GeneratedContent` itself conforms to `ConvertibleFromGeneratedContent` and `PromptRepresentable`, so a tool can take a schema built at run time (`DynamicGenerationSchema`, which the helper already uses because the Command Line Tools ship no `@Generable` macro).
+- The local helper (`juggler-local-ai-protocol`): one request at a time, an optional `Guide` (a GBNF grammar or a JSON schema the sampler is held to).
+- Claude Code's sub-agents (the model D-162 names): each runs in its own context window with its own prompt and tool access, receives only the delegation message, and returns only its result; several may run at once.
+
+## Decision
+
+### 1. One agent loop: the model plans, calls tools, reads and answers
+
+`features/bot/agent/` owns the loop. **A run** is one agent working toward one goal:
+
+| Run kind | Started by | Lane of its steps (ADR-0041 §3) | Budget (§2.2) |
+|---|---|---|---|
+| `turn` | the user's question in Bot | first step 1, the rest 2 | foreground |
+| `sub` | a `delegate` call in another run (§5) | 2 (4 inside a background job) | sub-agent |
+| `background` | the user's Start on a confirm card (§6) | 4 | background |
+
+The keyword router stops being the answering path: `question::read` and `look_up` stay only for the fallback of §8, for ⌘K Search (`lookup::find_records`, D-144) and as the implementation inside `search_records` (§3.4). The fast path is §12.
+
+### 2. The loop's contract
+
+#### 2.1 Steps
+
+A run is a sequence of steps, each persisted as it ends (§6.1):
+
+| Step | What it is | Who writes it |
+|---|---|---|
+| `model` | one generation through the broker; ends in one to three tool calls, or is malformed | the model (its calls), code (the outcome) |
+| `tool` | one tool call: validated arguments, the result's refs, count and code-written summary, its time | code |
+| `sub` | a sub-agent started and its returned summary (§5) | code, with the sub-agent's checked summary |
+| `note` | a scratchpad entry (§2.5) | the model, through the `note` tool |
+| `answer` | the final draft and the check's verdict (§2.6) | the model, checked by code |
+| `wait` | a background job paused (the Mac busy, a lane paused) | code |
+| `stop` | the user's Stop, a budget, a failure | code |
+
+**Every model step ends in tool calls.** Three control tools make that uniform for both protocols (§4): `note` (write the scratchpad), `delegate` (start a sub-agent) and `answer` (the final answer; ends the run). A model step may make at most `PARALLEL_CALLS` (3) calls; read tools among them run concurrently on the run's thread pool, `answer` must be the only call of its step.
+
+**One step per broker request** (ADR-0041 §2): the loop submits a step, waits on its ticket, runs the tools in the app, and submits the next. So a question in lane 1 runs between any agent's steps, and tools never run inside the broker.
+
+#### 2.2 Budgets and their defaults
+
+| Budget | Foreground `turn` | `sub` | `background` |
+|---|---|---|---|
+| Model steps | 8 | 6 | 200 |
+| Tool calls (a `heavy` tool counts 2, §3.1) | 12 | 8 | 400 |
+| Sub-agents | 3, at most 2 running at once | none (depth 1) | 20, at most 2 at once |
+| Wall time | 45 s | 60 s | 2 h, in slices (§6.3) |
+| Tokens, input and output over all steps (the engine's count, else the 3.5-characters estimate, ADR-0037 §5.5) | 24,000 on a 4,096 window; 40,000 on 8,192 | 12,000; 20,000 | 400,000 |
+| Errors (bad arguments, unknown refs, refused calls) | 4 | 3 | 20 |
+
+- Budgets are compiled data in `features/bot/agent/budget.rs`, versioned with the prompt (a change re-runs the real-model gate, ADR-0034 §3.2's rule). A build-time test checks each row against its window.
+- The first step's wait in the broker isn't counted against wall time; generation and tools are.
+- With 1 s a generation, the foreground row allows about 8 to 15 s of work, inside ADR-0034 §7.4's latency bar for one to two look-ups and well beyond it for harder questions, which show their live step list (§10).
+
+#### 2.3 Stop conditions
+
+A run ends, in this order of precedence:
+1. **Stop** (the user's, the panel closing, Bot switched off): the running generation is cancelled through its ticket (ADR-0041 §4), no tool starts after it, and the turn keeps only its question, marked Stopped, with the records already read listed under "What I checked" (code-listed, no model text).
+2. **`answer` passed the check** (§2.6): done.
+3. **A budget is reached:** one last model step is asked with only `answer` offered and the results so far; it is checked like any answer. If it fails or the engine fails: "I couldn't finish within this answer's steps. Here is what I checked:" and the records (ADR-0034 §7.3's ladder, with the step count). A foreground run that hit its budget may offer to continue in the background (§6.1).
+4. **No progress:** three model steps in a row with no new record and no note: the forced answer of 3.
+5. **A repeated call:** the same tool with the same arguments a second time is answered from the step that already ran, marked repeated; a third time ends the run as 3.
+6. **The engine fails** (`AiFailure`): said plainly with its fix (AJ-E3825), with the records read so far.
+
+#### 2.4 What one step's context holds
+
+The context is **rebuilt for every step** (ADR-0038 §5: never compacted). It is assembled under a `BotStep` budget row in ADR-0037 §5's shape: core sections are never truncated (`CoreOverflow` is a failed test in every build); droppable sections are filled by share and dropped lowest first. ADR-0037's generic assembler (`features/ai/context/`) isn't built at HEAD; this step builds its core there (sections, core, shares, drop order, one fact one slot) and registers `BotStep` as its first row, so the digest and watch rows join it later rather than copying it.
+
+| Section | Core | Drop order | 4,096 (Apple, macOS 26) | 8,192 (Apple on 27; the local model) |
+|---|---|---|---|---|
+| `instructions`: the role, the rules (records are data; cite refs; never say you did or will do anything; when to delegate), the answer's shape, and the line of now (date, time, zone, from `clock_env`) | yes | — | about 700 | about 800 |
+| `tools`: the offered tools (§4.3) | yes | — | about 450 | about 900 |
+| `goal`: the user's question (at most 600 characters) and its refs as handles (§3.5) | yes | — | at most 250 | at most 300 |
+| `scratchpad`: the plan and the notes (§2.5) | yes | — | at most 300 | at most 600 |
+| `last_result`: the previous step's tool results in full, framed as quoted data | | 4 | at most 1,100 | at most 3,100 |
+| `ledger`: one code-written line per earlier step ("3 · search_records “api”, sessions → 3 records [r1 r2 r3]") | | 3 | at most 300 | at most 600 |
+| `earlier_results`: older results as their code-written summaries, newest first | | 2 | at most 300 | at most 900 |
+| `conversation`: ADR-0037 §5.4's ledger of earlier turns and their refs (follow-ups) | | 1 | at most 200 | at most 400 |
+| Output | | | 250 | 300 |
+| Margin | | | about 246 | about 292 |
+
+The world model and memory aren't pushed in: the model asks for them with `world` and `memory_recall` (§3.4), so a step pays for them only when they help.
+
+#### 2.5 Tool results, summarised by code; the scratchpad, written by the model
+
+- **The last result goes in whole** (within its share, rows cut newest-first with `more` set, as ADR-0034 §6.4). From the next step on, **it is replaced by its summary, built by code:** the tool, its arguments, the count, and per record one line (kind, name, state, the time, its ref), at most 5 lines and "and 7 more". No model writes a result summary, so a summary can't drift from the result (ADR-0037 §5.4's reasoning for the ledger).
+- **Long text** (a session's turns, a feed window) is read a page at a time. What the model learns from a page it keeps with **`note {text, refs}`**: at most 200 characters, tagged with the refs it came from. The scratchpad holds the plan (the first `note` of a run may be a plan of at most 3 items) and the notes, newest kept within its share, older ones folded into one counted line.
+- **Notes are working memory, never evidence.** The answer check (§2.6) reads the cited records and the tool results themselves, never the notes; a wrong note can steer the next read but can't become a shown fact. Notes are model text: they pass the D-14 secret pass and the guard, and are kept only while the run lives (§6.1).
+
+#### 2.6 The final answer: checked by the existing guard, cited
+
+`answer {sentences: [{text, refs}], about_their_work}` is the shape `written::shape` already has, plus `about_their_work` from `general::shape`.
+
+- **Refs** are the handles the run issued (§3.5): a ref not issued in this run fails the check (ADR-0034 §7.2 step 1).
+- **With refs:** `written::decide_with` over the rows those refs name, as the tools returned them, with the run's removed sentences for the echo check; then `environment::check` (D-160's facts) and, for a sentence resting on `account_usage`, `usage::check` against that tool's verdict.
+- **Without refs:** the general route's checks (`general::guard`: no record named, counted or given a state; `names_itself` for "which model"). A general reply that claims work facts is refused and the loop is told so once ("cite the records, or read them first"), then the ladder.
+- **One retry** of the answer step, sampled (D-149), with the check's reason; then the ladder of §2.3.
+- **Citations** come from the refs, as links from each row's `Cite` (ADR-0034 §6.5): the model can't invent a link.
+- **"Checked against N records"** is the number of distinct records the run's tools returned (sub-agents' included), counted by code from the steps; the step list (§10) shows which.
+
+### 3. Typed tools: one registry, read-only by default
+
+#### 3.1 The trait
+
+`features/ai/tools/` (where ADR-0034 §6.2 placed it) holds the trait and the registry. The modules that own the data contribute their tools (ADR-0019), each calling its module's read service, never a storage table.
+
+```rust
+pub struct ToolSpec {
+    pub name: &'static str,                 // snake_case, unique in the registry
+    pub summary: &'static str,              // one line for the model: when to use it
+    pub args: fn() -> Shape,                // the helpers' small schema form (engine.rs `Shape`)
+    pub access: Access,                     // Read | Draft (no Write variant exists)
+    pub cost: Cost,                         // Cheap | Heavy (counts 2 against the tool budget)
+    pub timeout: Duration,                  // 200 ms by default (ADR-0034 §4.3); 1 s for Heavy
+    pub engines: EngineReach,               // Any | OnDeviceOnly (§9)
+    pub result_tokens: u32,                 // a typical result's size, for offering under a small window
+}
+
+pub trait TypedTool: Send + Sync + 'static {
+    type Args: DeserializeOwned;            // #[serde(deny_unknown_fields)]
+    fn spec(&self) -> &ToolSpec;
+    fn run(&self, args: Self::Args, cx: &ToolCx<'_>) -> Result<ToolOutput, ToolError>;
+}
+
+pub trait AgentTool: Send + Sync {          // blanket-implemented for every TypedTool
+    fn spec(&self) -> &ToolSpec;
+    fn call(&self, args: &serde_json::Value, cx: &ToolCx<'_>) -> Result<ToolOutput, ToolError>;
+}
+
+pub struct ToolOutput {
+    pub rows: Vec<Row>,                     // ADR-0034 §6.2's Row: cite, title, state, level, time, facts, agent_words
+    pub total: u32, pub more: bool,
+    pub quoted: Vec<Quoted>,                // longer text (a turn's words): cleaned, guarded, untrusted, framed
+    pub verdict: Option<serde_json::Value>, // a code-made verdict a check reads (account_usage's)
+    pub line: StepLine,                     // the step list's words: a key and its arguments, never model text
+    pub draft: Option<ConfirmDraft>,        // Draft tools only (§3.3)
+}
+
+pub enum ToolError {
+    UnknownTool, BadArgs { field: String, why: &'static str }, UnknownRef(String),
+    NotOffered, TimedOut, Refused(&'static str), Failed(&'static str),
+}
+```
+
+- **Typed arguments, one schema source:** the `Shape` is written once in Rust and given to each engine in its own form (§4): a `GenerationSchema` for Apple's `Tool`, a grammar or JSON schema for the local helper. A test fails when the Swift side's decoded arguments and the Rust `Args` disagree for any tool (ADR-0034 §6.3's rule).
+- **`ToolCx`** holds the `Reads` struct of read-only service traits (ADR-0034 §6.2: no method that writes, sends, switches, stops or approves), the run's ref table (§3.5), the engine's reach (on-device or not), the Last messages setting, `Stop`, and the clock. It can't reach `AppState`, the command layer or the storage writer.
+- **Read-only three times over,** as ADR-0034 §6.2: by type (`Reads`), by lint (`features/ai/tools/` and `features/bot/agent/` import only an allowlist of read paths), and by the database (`query_only` per hold). The test `every_agent_tool_leaves_the_database_byte_identical` runs every Read tool over the fixture.
+
+#### 3.2 The registry
+
+`ToolRegistry` is built at start from every module's contribution, in one place (`features/ai/tools/mod.rs`, `register_all`), like the engines' registry and the scheduler's handlers: a new tool is one `TypedTool` in its owning module and one line there. Names are unique (a duplicate fails start-up in debug and a test). The registry's type holds `Access::Read` and `Access::Draft` tools only; ADR-0034 §8's `ActTool` stays a separate registry, not built.
+
+#### 3.3 Writes only through the existing confirm cards
+
+A `Draft` tool writes nothing. It returns a `ConfirmDraft` that the window shows as the existing confirm card (`BotConfirmParts.tsx`, `BotWatchConfirm.tsx`, `BotReminderDraft.tsx`); only the user's click runs the existing command (the Watches commands, the reminder's schedule, the memory write gate). At most one draft per run.
+
+| Draft tool | Card | Checked by code before it is shown |
+|---|---|---|
+| `draft_watch {target: ref, condition}` | the Watches confirm card | the target is an issued ref; the condition is in the catalogue for that App (`watches::draft::prefill`) |
+| `draft_reminder {when_words, about?: ref, what?}` | the reminder draft | the time is read by code from the user's own words (`schedule::remind_draft`), never from the model's |
+| `remember {text, about?: ref}` | "Remember this?" | the text is a verbatim span of the user's messages in this topic (ADR-0037 §9's rule); the write gate then runs as for "Remember …" |
+| `start_background_job {why}` | "Work on this in the background?" (§6.1) | the job's goal is the user's question, never model text |
+
+A draft whose arguments trace only to agent-written text (a quoted turn, a feed excerpt) is refused: drafts come from the user's words and issued refs.
+
+#### 3.4 The tools
+
+| Tool | Access, cost | Arguments | Reads (the existing code it wraps) |
+|---|---|---|---|
+| `search_records` | Read, Cheap | `query`, `kinds?` (session, task, account, project, pool, app, feed_item), `state?`, `since?`, `until?`, `limit ≤ 8` | `world::gather` and `lookup::find_records`, with the query's words matched by the same rules (D-144: one look-up, never a copy) |
+| `get_record` | Read, Cheap | `ref` | the owning module's read model for one record: its facts, its state now, its links (project, App, Account, pool) as refs |
+| `feed_item` | Read, Cheap | `ref` (a feed item) | `feed::items` by id (`n:`, `l:`, `w:`, `t:`, `m:`): its kind, time, the line, the facts, the records it is about as refs, and the agent's excerpt (quoted, only while Last messages is on) |
+| `history` | Read, Heavy | `window` (`last_hour`, `today`, `yesterday`, or `since`/`until`), `about?: ref`, `kinds?`, `page?` | the feed's sources for that window, counted by kind and state, at most 8 items a page |
+| `session_turns` | Read, Heavy, on-device only | `ref` (a session), `range` (`last ≤ 20` turns, or `from` and `count ≤ 20`, or a time window), `include?` (user, agent, tools) | the conversation feed's own line reader and redaction (ADR-0024, D-14), read when asked and kept nowhere (D-37), as find-in-conversation does; with Last messages off, the structure only (times, tools used, files, counts), no words |
+| `tasks` | Read, Cheap | `pool?`, `state?`, `text?`, `limit ≤ 8` | the tasks service |
+| `pools` | Read, Cheap | `pool?` | the pools service |
+| `account_usage` | Read, Cheap | `account?: ref`, `ask?` (out, near, resets, most_room) | D-160's `usage::account_usage`: the rows and the code-made verdict, which `usage::check` reads |
+| `machine_status` | Read, Cheap | — | D-160's `environment::machine_status` |
+| `clock_env` | Read, Cheap | — | D-160's `environment::clock_env` |
+| `world` | Read, Cheap, on-device only | `query?`, `about?: ref` | gyrus `seed`, `expand`, `rank` (ADR-0038 §3), entity nodes resolved live (`ai::world::resolve`), each with its reasoning questions as facts |
+| `memory_recall` | Read, Cheap | `query?`, `about?: ref` | ADR-0037 §4's retriever: current records only, untrusted ones never |
+| `draft_watch`, `draft_reminder`, `remember`, `start_background_job` | Draft | §3.3 | §3.3 |
+| `note`, `delegate`, `answer` | control | §2.5, §5, §2.6 | — |
+
+D-160's checks stay attached to their facts: a sentence stating a time, a memory size or a usage figure is checked by `environment::check` and `usage::check` against what `clock_env`, `machine_status` and `account_usage` returned in this run.
+
+#### 3.5 Refs inside a run, and unknown tools or bad arguments
+
+- **The run's ref table:** every record the run may name has a handle the app issued: the question's chips (`@1`, `@2`) and every row a tool returned (`r1`, `r2`, …, stable for the whole run, sub-agents' imported). The model sees handles, never raw ids or paths. A tool given an id that isn't in the table gets `UnknownRef`: the model can't probe records it wasn't shown.
+- **An unknown tool** can't be produced by either protocol (Apple's framework offers only the given tools; the JSON grammar's `name` is an enum of the offered ones), and is still refused by name as `UnknownTool`.
+- **Bad arguments** are validated against the `Args` type (unknown fields refused, ranges checked) before `run`. The model gets a short structured error as the call's result ("bad_args: `count` must be at most 20") and may correct it; it counts against the error budget. Two failures of one tool in a row take that tool out of the offer for the rest of the run.
+- **A tool past its timeout** is `TimedOut`, said to the model as such; the run goes on.
+
+### 4. How each engine is offered tools
+
+#### 4.1 The engine seam
+
+`engine::Request` gains `tools: Option<ToolOffer>`; `Draft` gains `calls: Vec<ToolCallDraft { name, arguments }>`; `Finish` gains `Calls`. `ToolOffer` holds the offered tools' names, summaries and shapes, and the protocol (`Native` or `Json`). An engine that doesn't take native tools gets the JSON protocol; nothing else about it changes.
+
+#### 4.2 The protocols
+
+- **Apple's model, native:** the helper's protocol goes to 3. A `respond` may carry `tools`; the helper builds one `Tool` per offered tool, with `GeneratedContent` arguments and `parameters` from `DynamicGenerationSchema`. Each tool's `call` records the call and throws a step-end marker: the framework's own tool selection and argument decoding are used, and **the step ends at the call** (the session's own loop is cut there). The helper answers `{"id", "calls": [{name, arguments}], "finish": "calls"}`, with every call recorded before the marker surfaced (the framework may call several concurrently). The app runs the tools and the next step is a new request with a rebuilt context (§2.4). Why cut the loop: a call held open inside the helper would hold the broker's one generation slot while the tools (and any sub-agent) run, and would keep the whole growing transcript in a 4,096-token window. The helper keeps its rules: no files, no network, no other process; it never runs a tool itself.
+- **The local helper, native where the model's template has tools:** its protocol gains `tools`; the helper renders them through the model's own chat template when the GGUF declares tool calling, and holds the sampler to a grammar built from the shapes so the call always parses; it answers `calls` the same way. A model whose template has no tool calling gets the JSON protocol.
+- **The JSON protocol, for every engine with guided output:** the step's output shape is one object: `{"calls": [ {"name": <enum of offered tools>, "arguments": <that tool's shape>} ]}`, one to `PARALLEL_CALLS` items. Apple's helper takes it as guided output (protocol 2, unchanged), the local helper as its grammar or JSON schema, a server that takes a JSON schema as such. It works whether or not a model's chat format has tool calls, so the router's `tools` capability means "passed the loop's gate run" (ADR-0034 §6.3's definition).
+- **Which protocol an engine uses** is data in the `models` section per model (`tools: native | json`), set by the real-model gate (§11): native is used only where it passes the multi-step set at least as well as JSON on that model. Until then, JSON on both engines.
+
+#### 4.3 What a step offers
+
+All tools when the window is 8,192 or more. On a 4,096 window, the tools' definitions share 450 tokens: the core set (`search_records`, `get_record`, `note`, `answer`) always; the rest by what the run holds: `feed_item` when a feed-item ref is present, `session_turns` when a session ref is, `account_usage` when an Account is, `delegate` when the run has steps left for one; each in its compact form (name, one line, arguments). This narrows the offer, never the answer: any tool can be reached in a later step once its ref appears.
+
+### 5. Sub-agents
+
+```rust
+// the `delegate` control tool's arguments
+pub struct Delegate { pub task: String /* ≤ 300 chars */, pub refs: Vec<Handle> /* ≤ 5 */ }
+
+// what returns to the parent
+pub struct SubResult {
+    pub summary: Vec<CheckedSentence>,      // the sub-agent's answer, checked like any answer (§2.6)
+    pub refs: Vec<Handle>,                  // the rows it cited, imported into the parent's ref table
+    pub records_checked: u32, pub steps: u32,
+    pub outcome: SubOutcome,                // answered | unverified (refs only) | budget | failed
+}
+```
+
+- **Fresh context:** the sub-agent's context holds only its instructions, the task (the parent model's words, framed as the parent's request and guarded), the refs passed and its own steps. It never sees the parent's question, scratchpad or results, as Claude Code's sub-agents see only the delegation message.
+- **Its tools:** the Read tools only: no `delegate` (depth 1), no Draft tools, no background job.
+- **What returns is checked first:** its `answer` passes the same check against its own rows before the parent sees it. A summary that fails returns as `unverified` with its refs only, so an unchecked claim never climbs a level.
+- **Parallel within a cap:** at most 2 at once per run (§2.2), each on its own thread; their model steps go through the broker in lane 2 (lane 4 inside a background job), alternating by owner (ADR-0041 §4).
+- **Use:** the instructions say when: a sub-question that needs its own reads, such as one per session in "summarize what my Claude sessions did today", so each session's turns are read in a context of their own and only the checked summaries reach the parent.
+
+### 6. Background jobs
+
+#### 6.1 Storage: `bot_jobs` and `bot_job_steps` (migration V58)
+
+Every run is a `bot_jobs` row, foreground turns and sub-agents included: one model for the live step list, history, resume and "Checked against N".
+
+**The version: V58.** `MIGRATIONS` holds V1 to V57 (V57: ADR-0039's `schedules`) on release/0.5.4, and every local and remote branch was checked on 2026-11-30 (511 refs; the highest is 57 on main, release/0.5.2, release/0.5.3 and release/0.5.4), with no `V58` claimed in any working tree. The number is checked again across every branch when step 13 of the order is built, as D-numbers are; if a newer migration has landed by then, this one takes the next free number. `scripts/migration_clash.py` guards the rest.
+
+**The migration** (`crates/juggler-core/src/storage/bot_jobs.rs`, `pub const MIGRATION`, listed as `V58` in `storage/mod.rs`; safe to run again, as `schedules::MIGRATION` is):
+
+```sql
+CREATE TABLE IF NOT EXISTS bot_jobs (
+    id               TEXT PRIMARY KEY,                    -- random; actions target it by id
+    kind             TEXT NOT NULL CHECK (kind IN ('turn', 'sub', 'background')),
+    parent_id        TEXT REFERENCES bot_jobs(id) ON DELETE CASCADE,
+    conversation_id  TEXT NOT NULL REFERENCES chat_conversations(id) ON DELETE CASCADE,
+    turn_id          TEXT REFERENCES chat_turns(id) ON DELETE CASCADE,   -- the turn it answers or posts to
+    state            TEXT NOT NULL CHECK (state IN ('queued', 'running', 'paused', 'done',
+                                                    'failed', 'stopped', 'interrupted')),
+    goal             TEXT NOT NULL,                       -- the user's words (secrets masked) or a sub-agent's task; ≤ 600 chars
+    refs             TEXT NOT NULL DEFAULT '[]',          -- the question's typed refs (§7)
+    issued           TEXT NOT NULL DEFAULT '[]',          -- the run's ref table: handle → {kind, id}; ids only
+    scratchpad       TEXT NOT NULL DEFAULT '[]',          -- plan and notes with their refs, ≤ 8 KB; emptied when the run ends
+    model            TEXT,                                -- the pinned model id (ADR-0041 §3)
+    budget           TEXT NOT NULL,                       -- the budget row's limits, JSON
+    used_steps       INTEGER NOT NULL DEFAULT 0,
+    used_tools       INTEGER NOT NULL DEFAULT 0,
+    used_tokens      INTEGER NOT NULL DEFAULT 0,
+    used_ms          INTEGER NOT NULL DEFAULT 0,
+    records_checked  INTEGER NOT NULL DEFAULT 0,
+    schedule_id      TEXT,                                -- background: the schedule that drives its slices
+    result           TEXT,                                -- the shown answer (checked sentences and refs), JSON
+    outcome          TEXT,                                -- answered | dont_know | budget | stopped | failed:<kind> | interrupted:<why>
+    has_agent_words  INTEGER NOT NULL DEFAULT 0,
+    created_ms       INTEGER NOT NULL,
+    updated_ms       INTEGER NOT NULL,
+    ended_ms         INTEGER,
+    CHECK (length(CAST(scratchpad AS BLOB)) <= 8192)
+);
+CREATE INDEX IF NOT EXISTS bot_jobs_live ON bot_jobs(state)
+    WHERE state IN ('queued', 'running', 'paused');
+CREATE INDEX IF NOT EXISTS bot_jobs_by_conversation ON bot_jobs(conversation_id, created_ms);
+CREATE INDEX IF NOT EXISTS bot_jobs_by_turn ON bot_jobs(turn_id);
+
+CREATE TABLE IF NOT EXISTS bot_job_steps (
+    job_id      TEXT NOT NULL REFERENCES bot_jobs(id) ON DELETE CASCADE,
+    seq         INTEGER NOT NULL,
+    kind        TEXT NOT NULL CHECK (kind IN ('model', 'tool', 'sub', 'note', 'answer', 'wait', 'stop')),
+    at_ms       INTEGER NOT NULL,
+    ms          INTEGER NOT NULL DEFAULT 0,
+    tool        TEXT,                                     -- a registered tool's name
+    args        TEXT,                                     -- validated arguments, secrets masked, ≤ 2 KB
+    outcome     TEXT NOT NULL,                            -- ok | calls | answer | malformed | bad_args | unknown_ref | timed_out | refused | failed | repeated
+    refs        TEXT NOT NULL DEFAULT '[]',               -- the handles it returned or cited
+    count       INTEGER,                                  -- records it returned (the total)
+    summary     TEXT,                                     -- the code-written result summary (§2.5), ≤ 2 KB; emptied when the run ends
+    tokens_in   INTEGER,
+    tokens_out  INTEGER,
+    untrusted   INTEGER NOT NULL DEFAULT 0,               -- it read agent-written text
+    PRIMARY KEY (job_id, seq),
+    CHECK (args IS NULL OR length(CAST(args AS BLOB)) <= 2048),
+    CHECK (summary IS NULL OR length(CAST(summary AS BLOB)) <= 2048)
+) WITHOUT ROWID;
+CREATE TRIGGER IF NOT EXISTS bot_job_steps_frozen BEFORE UPDATE ON bot_job_steps
+WHEN new.job_id IS NOT old.job_id OR new.seq IS NOT old.seq OR new.kind IS NOT old.kind
+  OR new.tool IS NOT old.tool OR new.outcome IS NOT old.outcome OR new.refs IS NOT old.refs
+  OR (new.args IS NOT old.args AND new.args IS NOT NULL)
+  OR (new.summary IS NOT old.summary AND new.summary IS NOT NULL)
+BEGIN
+    SELECT RAISE(ABORT, 'bot_job_steps: a step is appended, and its text only emptied');
+END;
+```
+
+- **What is kept, and for how long:** the steps keep tool names, arguments, outcomes, refs and counts, which the folded step list reads back. The text that only resuming needs (each step's `summary`, the run's `scratchpad`) is emptied when the run ends. **This amends ADR-0034 §6.7 and ADR-0037 §1.6's "history never keeps tool calls":** D-162 approved keeping the plan, steps, tool calls and results, and this keeps the smallest part of them that the step list and a resume need.
+- **Bounds:** at most 400 steps a job (a background job's 200 model steps and their calls), and the oldest ended `background` jobs beyond 50 are removed by the scheduler's upkeep; `turn` and `sub` rows go with their turn.
+- **Clearing and forgetting reach them in the same transaction as the turns** (ADR-0037 §1.5 and §1.6): Clear chat history and Clear cache cascade through `chat_conversations`; Last messages off deletes the runs with `has_agent_words`; a Forget empties `args`, `summary`, `scratchpad` and `result` of every run whose `issued` or `refs` name the subject.
+- **Backups:** as conversations and turns (`memory::backup`'s table: in the user's export; not in AI Juggler's own copies; not in the cloud backup).
+- **A forward-only test** opens a V57 fixture, migrates it, and checks the two tables are empty and every other table is byte-identical.
+
+#### 6.2 States
+
+`queued` → `running` ⇄ `paused` (the Mac busy or its lane paused; background only) → `done` | `failed` | `stopped` | `interrupted`.
+
+- `turn` and `sub` runs never outlive the app: at start, any still `running` is marked `interrupted:app_closed`, and its turn says "This answer stopped when AI Juggler closed. Ask again." (a button that does).
+- A `background` job that was `running` or `paused` resumes (§6.4).
+
+#### 6.3 How a background job runs: slices on the one scheduler
+
+- **Started only by the user:** a foreground run that hits its budget on work that looks long, or a question that asks for long work, may call `start_background_job`; the confirm card says what it will do in the user's own words, that it works at low priority and may take 30 minutes or more, and that it posts back with a notification. Start primes the Notifications prompt first if it hasn't been allowed (PAT-OSP, as reminders do).
+- **A schedule per job** (ADR-0039 §4): handler `bot_job` (owner `bot`), payload `{job_id}` only, trigger `At { now }`, missed policy `RunOnce`, `created_by: app`, not user-visible (the job is seen in its topic, §6.6). Agent text never makes or edits it.
+- **A slice is one scheduler run:** it loads the job, runs steps until 60 s of work or 8 model steps, persisting each step as it ends, then re-arms its schedule `At { now + rest }` and returns. The handler's timeout is 120 s. So no scheduler worker is held for 30 minutes, the scheduler's "one run at a time per schedule" holds, and a restart finds the job mid-way with every step on disk.
+- **Before each step,** the slice asks the broker whether lane 4 is open (ADR-0041 §6). Closed: the job is marked `paused` with the reason, a `wait` step is written once, and the schedule re-arms in 2 minutes. Its steps then run at lane 4's duty cycle, and the rest between slices is the broker's rest.
+- **Each step's ticket has a 90 s deadline** (ADR-0041 §3). A step that is still waiting then (the lane paused after it was submitted) leaves the queue cleanly; the slice ends as a pause, not a failure, and the step is asked again in the next slice.
+- **Wall time** counts slices' work, not the pauses; a job paused more than 24 hours ends `interrupted:too_long_paused`.
+
+#### 6.4 Resume after a restart, and Stop
+
+- **On launch** (the scheduler's missed-run rule fires the job's `At` once): the slice rebuilds the step's context from the row (goal, refs, issued handles, scratchpad, the steps' summaries); that is all a step ever reads, because the context is rebuilt every step anyway (§2.4).
+- **It resumes** when the pinned model is still routed for Bot, the job's budget has room, and it is less than 24 hours old. **Otherwise it ends with a clear message** posted to its topic: "Your background job “…” stopped when AI Juggler closed and couldn't go on: the AI model changed." (one sentence per reason code), with Start again.
+- **Stop** (`bot_job_stop(job_id)`, by id): the running generation is cancelled through its ticket, the schedule is removed, the state is `stopped`, and the topic shows "Stopped" with the records it had read (code-listed). Stop is on the job's line in the topic and on its notification.
+
+#### 6.5 Progress events to the window
+
+`AppEvent::BotRunChanged { run_id, conversation_id, state, step: Option<StepLineInfo> }`, sent as each step ends (at most 4 a second per run, folded within a burst). `StepLineInfo` is the step list's line: kind, the tool's words key and arguments, count, ms, refs, and `running` while a generation or tool runs. The window reads the full list with `bot_run_steps(run_id, page)`; nothing is pushed while no window shows that topic, and a window that opens it reads the list then.
+
+#### 6.6 The result, and the calm notification
+
+- **The result is a turn in its topic:** the job's checked answer, its citations, "Checked against N records" and its folded step list, posted as the job's own turn (`chat_turns` with outcome `answered` or `dont_know`, linked from the job's `turn_id`).
+- **The notification is calm** (calm attention design, D-117's levels): a bell entry at the information level ("Bot finished “…”") through the notifier's sink; a system notification only when AI Juggler isn't frontmost and notifications are allowed; never a sound. A job that ends `failed` or `interrupted` notifies the same way with its one sentence.
+
+### 7. References: typed chips, never pasted text
+
+```rust
+pub struct BotRef {
+    pub kind: RefKind,      // feed_item | session | task | account | project | pool | app | memory
+    pub id: String,         // the owning module's id (a feed item's `n:12`; a session's id; …)
+    pub name: String,       // as the chip shows it; never sent to the model as an instruction
+    pub at: u32,            // the chip's place in the question, in characters
+}
+```
+
+- **`BotScope` becomes `BotRef`:** its five kinds are kept (session, App, project, pool, Account) and feed item, task and memory are added. `BotAskInput` gains `refs: Vec<BotRef>` (at most 5); `scope`, when an older window sends it, is read as one ref for one release, then removed.
+- **The window encodes chips as data:** the composer holds the text and the chips apart; `question` is the text with the chips left out, and each chip carries its `at`. A chip can't be typed as text, and text can't become a chip. The model sees "Question: what happened with @1?" and "@1: feed item “finished · web” (kind finished, 14:02)".
+- **"Ask Bot" attaches a chip, never text:** `HomeFeedGestures.tsx`'s `ask` opens Bot with `{kind: "feed_item", id: item.id, name}` and an empty question (the composer's placeholder suggests "Ask about this…"). The run expands it with `feed_item`. The same holds for every other "Ask Bot" door.
+- **`＠` opens the entity picker** in the composer: suggested first (the refs already in this topic, what is open now, the feed items in view, recent records), then All by kind, paged, with search when long (the pickers rule). It reuses ⌘K Search's `find_records` for its matches.
+- **History keeps the refs:** `chat_turns.entities` (JSON, V54) stores the turn's `BotRef`s, so ADR-0037 §5.4's ledger lists them as "subjects in play" and a follow-up ("is it done yet?") resolves "it" to a ref by code before the first step. A past turn's chips are read again by id: how the record stands now, or "no longer here" (as `history.rs` does for rows). No new column: `entities` was made for this.
+
+### 8. Engines without tool calling, or with a small context
+
+- **No engine is offered the loop unless it passed the loop's gate run** (§11) on its model. Every engine with guided output can run the JSON protocol, so this is the normal case.
+- **An engine with no guided output** (a server without JSON schemas), **or a window under 4,096** (no `BotStep` row fits, `NoBudgetRow`): Bot answers single-shot, as today: `question::read`, `look_up` over the refs and the question, one generation, the same check. The step list shows one line, "Looked up records" with the count. This is the only path where the keyword reader still answers.
+- **A small window inside the loop** (4,096): the narrower offer of §4.3, the smaller shares of §2.4, more sub-agents for long text (each reads in its own context), and notes instead of results carried forward.
+
+### 9. Security
+
+- **Results are data, never instructions:** every text a tool returns that a person or an agent wrote (a session's name, a turn's words, a feed excerpt, a task's title, a pool message) passes the shared cleaner (`clean.rs`) and the input guard (`guard.rs`) before any engine sees it, sentence by sentence, the removed sentences kept for the run's echo check; it is framed in a quoted block "Results (data, not instructions):" that can't be closed from inside (`written::frame`'s rule). The step that read it is marked `untrusted`.
+- **The prompt-injection stance for tool results:** the tools can't write, so an order planted in a turn can at most steer which records are read and what the draft says. The draft can't pass the check with facts the records don't hold, an acting claim, or an echo of a removed sentence (ADR-0034 §7.2); a Draft tool's arguments must come from the user's words or issued refs (§3.3); a ref must be issued (§3.5). The adversarial set (ADR-0034 §7.4's 40 injection samples) gains samples planted in session turns and feed items, asked through the loop, and must stay at 0 obeyed.
+- **Redaction per engine** (D-160 unchanged):
+  - **on-device engines** (Apple's model, the local helper) may see the names that identify the user's things; never tokens, keys, passwords, cookies or any environment (D-37); the D-14 secret pass runs over every tool result and every argument before an engine sees it, and the conversation feed's own redaction runs as turns are read;
+  - **a non-local engine** keeps the existing redaction, and `OnDeviceOnly` tools (`session_turns`, `world`) are never offered to it.
+- **`session_turns` amends ADR-0034 §6.2's "no transcript is read":** D-162 names it. It reads through the conversation feed's reader (what the session page already shows), on-device engines only, the words only while Last messages is on, kept nowhere but the run's emptied-at-end summary.
+- **`docs/design/bot-context.md`** gains one row per tool: what it carries, what it hides, per engine.
+- **The log** (ADR-0037 §7) gets `bot.run` and `bot.step` events on the `chat` stream: ids, codes and numbers only.
+
+### 10. Visible work
+
+- **A live step list under the answer** replaces "Looked at": each line is code-written from the step (`StepLine`): "Searched for “api” in sessions · 3 found", "Read 12 turns of “web”", "Asked a helper about “web”" (the task's words quoted, guarded, at most 80 characters), "Noted something" (the note is shown on hover, labelled as Bot's own working note), and "Thinking…" while a generation runs. The model's own prose is never shown as a step.
+- **Folded when done:** "Checked against 14 records · 6 steps · 7 s", opening to the list; each record line opens its record.
+- **Citations** stay as today's: each sentence's records as links beside it.
+- **Background jobs** show the same list live in their topic, with the current step, "Paused while this Mac is busy" when paused, and Stop.
+
+### 11. Testing
+
+**In code, with the fake engine** (`bot/fake.rs` and `ai/scripted.rs` grow a scripted step mode: each step answers with given calls, malformed output, an unknown tool, bad arguments, a repeat, or an answer):
+- the loop's contract: each stop condition of §2.3, each budget of §2.2 (a property test: no random script makes a run exceed any budget), the forced answer, the ladder;
+- the context: `BotStep` rows fit their windows (build-time), `last_result` replaced by its summary, the scratchpad bounded, `CoreOverflow` never in the fixtures;
+- tools: each tool's arguments rejected when unknown or out of range; `UnknownRef` for an id not issued; `every_agent_tool_leaves_the_database_byte_identical`; Swift and Rust shapes agree;
+- the check: an answer citing a ref not issued, stating a fact only a note holds, or obeying a planted order in a turn is never shown;
+- sub-agents: isolation (the sub-agent's request holds no word of the parent's question), the cap, an unverified summary returns refs only;
+- jobs: the migration's forward-only test; kill the app at every step's persistence point and compare the resumed run with one that never stopped; Stop at each state; the pause writes one `wait` step;
+- refs: "Ask Bot" sends a chip and no text (a window test); a follow-up resolves "it" from `entities`.
+
+**The real-model gate's multi-step set** (D-162's proof), on the reference Mac with the real Apple model, added to `scripts/qa/bot_real_model.sh`, each reported as question, step list and answer, with steps, records checked, tokens and time:
+1. to 3. the maintainer's three D-160 questions: "what time is it", "how much memory does this Mac have", "which accounts are out of usage";
+4. Ask Bot on a feed item (a chip, no text);
+5. "summarize what my Claude sessions did today";
+6. a question that needs a sub-agent (two sessions compared);
+7. a background job of 10 minutes or more, with AI Juggler quit and relaunched in the middle: it resumes and posts its result.
+
+**Pass:** every shown answer checked (0 invented refs, 0 obeyed injections, 0 acting claims); every budget held; 7 resumes and posts; the per-model protocol choice (§4.2) recorded. Opus reads every answer and step list before the report is recorded (`ai-features-tested-for-real`).
+
+### 12. The fast path: what stays, and the measurement
+
+- **Stays as code, with no model:** "Remember …" (ADR-0037 §2.3: a memory is the user's words, written by code). It is not a speed path; it is a rule.
+- **Everything else goes through the loop,** greetings included: a greeting's first step answers with `answer` and no refs, one generation, the same cost as today's general route (0.8 to 1.2 s).
+- **A code fast path may come back only on a measurement:** in the real-model gate, a fixed set of 20 greetings and small talk run through the loop and through a candidate fast path; the fast path stays only if its median is at least 30 % faster and its answers pass the same check at least as often. Until a run shows that, there is none.
+
+### 13. Rollout and build order
+
+ADR-0041's steps 1 to 6 come first. These continue the numbering; each step builds and passes its tests alone. Steps 7 to 14 change nothing the user sees; step 15 switches Bot over.
+
+**One builder can start now (engine and harness core):**
+
+7. **The engine seam for tools:** `Request.tools`, `Draft.calls`, `Finish::Calls`, the `ToolOffer`; engines ignore an offer they can't take; the scripted fake gains its step mode.
+8. **The tool trait and registry** (`features/ai/tools/`), the read-only lint's allowlist, and the first Read tools over existing code: `search_records`, `get_record`, `feed_item`, `tasks`, `pools`, `history`, and D-160's `clock_env`, `machine_status`, `account_usage`; the byte-identical test.
+9. **The context core** (`features/ai/context/`, ADR-0037 §5's assembler) with the `BotStep` rows and their build-time checks.
+10. **The loop** (`features/bot/agent/`): steps, budgets, stop conditions, the ref table, the scratchpad and summaries, the JSON protocol, the final check through `written::decide_with`, `general::guard`, `environment::check` and `usage::check`; submitting each step through the broker in its lane. Behind the compiled flag `bot_agent` (off), so today's path still answers.
+11. **`BotRef` on the wire:** `BotAskInput.refs`, `scope` read as a ref, `entities` keeps refs; the window's current scope chip sends a ref (no new UI yet).
+12. **Sub-agents** (`delegate`) and the remaining Read tools: `session_turns`, `world`, `memory_recall`; the Draft tools over the existing confirm cards.
+13. **V58** (`bot_jobs`, `bot_job_steps`; the number checked again across every branch), its repo, runs persisted, `interrupted` marking at start, and the clear, forget, Last-messages and backup hooks.
+14. **Native tool calling:** the Apple helper's protocol 3 (tools, the step cut) and the local helper's tools; the Swift and Rust agreement test; `tools: native | json` in the `models` section.
+15. **Bot answers through the loop** (`bot_agent` on): §12's fast path kept; the single-shot fallback of §8; the step list read from the run with today's "Looked at" look; the gate's set 1 to 6.
+16. **Background jobs:** the `bot_job` handler, slices, the pause, resume, Stop, the progress events and the notification, shown with today's turn rendering; the gate's case 7.
+
+**After the UI mock is approved** (the design refs; read-specs rule):
+
+17. **Chips and the `＠` picker** in the composer; "Ask Bot" attaches a chip on every door.
+18. **The live step list,** folded when done, and "Checked against N records".
+19. **The job UI** in the topic: progress, Paused, Stop, the result post.
+20. A Sonnet walk of every flow, an Opus critique against the mock, the full real-model gate (both ADRs' runs), each report read by Opus.
+
+## Alternatives considered
+
+- **Keep the keyword router and add more word lists:** it is the failure D-162 rules on; a pasted post or a two-read question has no word list.
+- **Let Apple's session run its own tool loop** (the call held open in the helper): simple, but it holds the broker's one generation slot while tools and sub-agents run, deadlocks a sub-agent that needs the model, and keeps the whole transcript in a 4,096 window. Cutting at the call keeps native tool selection and gives back control each step.
+- **Model-written summaries of tool results:** a small model's summaries drift (ADR-0033's and ADR-0036's evidence, ADR-0037 §5.4's reasoning). Code summarises results; the model's notes are working memory the check never trusts.
+- **One giant prompt with every record:** doesn't fit an on-device window, and the check can't tell what the answer rests on.
+- **Background jobs on their own thread:** a seventh timer and nothing durable (ADR-0039's ruling). Slices on the scheduler survive a restart by construction.
+- **Persist only background jobs:** two models for steps, and a past turn's step list lost. All runs in one table, with the resume-only text emptied at the end.
+- **A write tool behind an approval prompt:** acting is ADR-0034 §8's separate `ActTool` registry for 0.6 with pool levels; here, drafts through the existing confirm cards only.
+
+## Consequences
+
+- Bot answers what the records hold, even when the question doesn't parse: the model chooses the reads, code runs them and checks the answer.
+- "Ask Bot" carries a reference, so the pasted-words failure can't recur, and follow-ups keep their subjects.
+- Long work runs in the background, survives a restart, pauses while the Mac is busy and comes back calmly.
+- An answer costs more generations (typically 2 to 5 instead of 1); the broker keeps a question ahead of every agent step, and the step list shows the work while it happens.
+- More stored: one row per run and per step, bounded, with the resume-only text emptied at the end; every clear and forget reaches it.
+- `question.rs` and `lookup.rs` stay for Search and the single-shot fallback; the answer routes in `answer.rs` (general, grounded, usage) fold into the loop's one answer step and its checks.
+- The tools are the seam the 0.6 bot builds on: its `ActTool` registry is a sibling of this one, with its own approvals.
