@@ -52,6 +52,14 @@
  * share bars, every `role="img"` chart) are data, not status: skipped by
  * that role or their `data-chart` mark, never by a colour exception.
  *
+ * AJ-E3611 (a session's pages) adds (xiii): working, asking (one of AI
+ * Juggler's and one another app runs), ended and stopped with an error,
+ * its Usage and its Subagents unfolded, per area (the head, the shown
+ * tab): the head says the state once at its rail row's level, the reply
+ * area's Go to it is the one fill while a question waits, nothing loops
+ * (the terminal's own cursor aside: the tool's output, not ours), every
+ * fold keeps its chevron, axe clean.
+ *
  * D-118 (AJ-E3701, Home's calm pass): Home's loud copy of a need is its
  * pinned zone ("Needs you now"), whose count carries the level as the
  * rail's does; the feed under it is quiet (ix): an item about a need is a
@@ -64,7 +72,7 @@ import { allStatuses, expectRail, goTo } from "./fixtures";
 import { placesConversations } from "../../src/preview/places";
 import { attentionLevel } from "../../src/lib/attention";
 import { taskLevel } from "../../src/pages/tasks/words";
-import { NARROW, openTasks, openUsage, WIDE } from "./fixtures/calm-screens";
+import { NARROW, openSession, openTasks, openUsage, WIDE, type SessionPick, type Size } from "./fixtures/calm-screens";
 import { TASK_NEEDS, TASKS } from "./fixtures/tasks-calm";
 
 const T0 = new Date(2026, 9, 24, 15, 0, 0).getTime();
@@ -534,4 +542,77 @@ for (const theme of ["dark", "light"] as const) {
     const deltas = await page.getByTestId("stat-delta").evaluateAll((all) => all.map((d) => d.firstElementChild!.className).filter((c) => /warning|success|danger/.test(c)));
     expect(deltas, "a figure's change in a status hue").toEqual([]);
   });
+}
+
+// (xiii) AJ-E3611 — a session's pages, calm: the head says its state once,
+// at its level; the conversation is the brightest area; one fill per view.
+const HEAD = "[data-testid='page-header']";
+const shownPanel = "[data-testid^='page-panel-']:not([hidden])";
+/** Each scene's level is the one rule's (`attentionLevel`) for its fixture
+ * row's need or state (`session-calm.ts`): sess-2 works, sess-3 and the
+ * Claude app's session ask, sess-8 stopped with an error, sess-6 finished. */
+type SessionScene = { name: string; pick: SessionPick; tab?: string; sizes: Size[]; level: number; fill: string[] };
+const SESSION_SCENES: SessionScene[] = [
+  { name: "working", pick: { instance: "sess-2" }, sizes: [WIDE, NARROW], level: attentionLevel({ state: "working" }), fill: [] },
+  { name: "asking, another app's", pick: { conversation: "Fix the flaky checkout test" }, sizes: [WIDE, NARROW], level: attentionLevel({ state: "asks_you" }), fill: ["Go to it"] },
+  { name: "asking, AI Juggler's", pick: { instance: "sess-3" }, sizes: [WIDE], level: attentionLevel({ need: "asks" }), fill: [] },
+  { name: "stopped with an error", pick: { instance: "sess-8" }, sizes: [WIDE], level: attentionLevel({ need: "failed" }), fill: ["Resume"] },
+  { name: "finished", pick: { ended: "Add retries to the sync job" }, sizes: [WIDE], level: attentionLevel({ state: "ended" }), fill: ["Resume"] },
+  { name: "its Usage", pick: { conversation: "Fix the flaky checkout test" }, tab: "Usage", sizes: [WIDE], level: attentionLevel({ state: "asks_you" }), fill: [] },
+  { name: "its Subagents, unfolded", pick: { instance: "sess-2" }, tab: "Subagents", sizes: [WIDE, NARROW], level: attentionLevel({ state: "working" }), fill: [] },
+];
+
+for (const theme of ["dark", "light"] as const) {
+  for (const scene of SESSION_SCENES) {
+    for (const size of scene.sizes) {
+      test(`(xiii) a session's page is calm: ${scene.name} — ${size.width}, ${theme}`, async ({ page }) => {
+        await openSession(page, theme, size, scene.pick, scene.tab, true);
+        if (scene.tab === "Subagents") {
+          await page.getByRole("radio", { name: "All" }).click();
+          await expect(page.getByTestId("subagent-group").first()).toBeVisible();
+        }
+        const panel = await page.locator(shownPanel).first().getAttribute("data-testid");
+        const body = `[data-testid='${panel}']`;
+        // (vi) the head's state at its rail row's level, said once.
+        const level = scene.level;
+        await expect(page.getByTestId("session-state-chip")).toHaveAttribute("data-level", String(level));
+        // (i)–(iii) per area: the head, the shown tab.
+        await budgetHolds(page, "head", HEAD);
+        await budgetHolds(page, "tab", body);
+        const headLoud = await loudWords(page, HEAD);
+        expect(headLoud.length, `the head's loud words ${JSON.stringify(headLoud)}`).toBeLessThanOrEqual(level >= 2 ? 1 + (await page.locator(`${HEAD} [data-testid='session-resources'][data-level='2']`).count()) : 0);
+        // A chip or tag is never tinted with a status hue.
+        const tinted = await page.locator(`${HEAD} [data-testid='session-state-chip'], ${body} [data-testid='subagent-status']`).evaluateAll((tags) => tags.filter((tag) => /-soft/.test(tag.className)).length);
+        expect(tinted, "a status tag with a tint").toBe(0);
+        // (iv) one fill per view: the reply area's Go to it while a question waits.
+        const { filled, loudSelected } = await fillsAndSelection(page, "main");
+        expect(filled.map((words) => words.replace(/[^A-Za-z ]/g, "").trim()), "filled accent buttons").toEqual(scene.fill);
+        expect(loudSelected, "a chosen tab or segment with a loud fill").toEqual([]);
+        // (v) nothing loops: the head, the tab (the terminal's own cursor is the tool's).
+        const looping = await page.evaluate(
+          (sels) =>
+            document
+              .getAnimations()
+              .filter((a) => a.playState === "running" && a.effect?.getComputedTiming().iterations === Infinity)
+              .map((a) => (a.effect as KeyframeEffect | null)?.target as Element | null)
+              .filter((el) => el && !el.closest(".xterm") && sels.some((sel) => el.closest(sel))).length,
+          [HEAD, body],
+        );
+        expect(looping, "an endless animation on the page").toBe(0);
+        // (vii) every fold keeps its chevron, at rest and focused.
+        const folds = page.locator(`${body} button[aria-expanded]:not([aria-haspopup]):visible`);
+        for (let i = 0; i < (await folds.count()); i++) {
+          const fold = folds.nth(i);
+          const chevron = fold.locator("svg").first();
+          if ((await chevron.count()) === 0) continue;
+          await expect(chevron, `chevron of ${(await fold.textContent())?.trim().slice(0, 30)}`).toBeVisible();
+          expect(await chevron.evaluate((svg) => Number(getComputedStyle(svg).opacity))).toBeGreaterThan(0.3);
+          await fold.focus();
+          await expect(chevron).toBeVisible();
+        }
+        expect(await axeOn(page, HEAD), "axe on the head").toEqual([]);
+        expect(await axeOn(page, body), "axe on the tab").toEqual([]);
+      });
+    }
+  }
 }
