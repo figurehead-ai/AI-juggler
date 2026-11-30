@@ -723,7 +723,7 @@ The soft and the text colours are the AA tokens of §3.1 (4.5:1 on every surface
 
 **Rules:**
 - **PAT-COLOR-1.** Each hue above has one meaning, on every screen. A status colour is drawn only through its semantic tokens (`danger`, `warning`, `success`, `live`, `accent`, their `-soft` and `-strong`), never a raw palette colour.
-- **PAT-COLOR-2.** Calm states use the soft step; what needs attention uses the strong step. Amber is never a fill behind words (COL-5); its strong step is a bar or a mark. A chip, pill or tag that says a warning is the neutral chip's tone with amber words and their mark (`WARNING_CHIP` in `primitives.tsx`, the one source: Chip, Pill, the session header's state, the room chip, a figure's change).
+- **PAT-COLOR-2.** Calm states use the soft step; what needs attention uses the strong step. Amber is never a fill behind words (COL-5); its strong step is a bar or a mark. A chip, pill or tag that says a warning is the neutral chip's tone with amber words and their mark (`WARNING_CHIP` in `primitives.tsx`, the one source: Chip, Pill, the session header's state, the room chip). A figure's change on the period before (▲ 28%) is a plain fact, the neutral chip, never amber or green (COL-4; AJ-E3608, 2026-11-30).
 - **PAT-COLOR-3.** Identity colours only on small identity marks, never for state; each use outside the marks' own components is listed and reviewed.
 - **PAT-COLOR-4.** App icons are never desaturated or faded; state is the dot, the words and the order.
 - **PAT-COLOR-5.** Colour never alone: every status hue goes with its word or glyph (TAG-3, WCAG 1.4.1).

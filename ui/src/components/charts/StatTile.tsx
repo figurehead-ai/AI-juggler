@@ -8,7 +8,6 @@ import type { JSX, ReactNode } from "react";
 import { useLoadDeadline, type LoadState } from "../../lib/loading";
 import { LoadingState } from "../LoadingState";
 import { change, exact, short, type Unit } from "./scale";
-import { WARNING_CHIP } from "../primitives";
 
 /** A tiny trend line: an area wash, a 2 px line, the newest point marked. */
 export function Sparkline({ values, label, color = "var(--color-accent)", height = 36 }: { values: number[]; label: string; color?: string; height?: number }): JSX.Element {
@@ -35,10 +34,14 @@ export function Sparkline({ values, label, color = "var(--color-accent)", height
 /** Whether more is good news for this figure (cost: no; sessions: neutral). */
 export type Better = "up" | "down" | "neither";
 
-export function Delta({ now, before, better, period }: { now: number; before: number; better: Better; period: string }): JSX.Element {
+/** A figure's change on the period before: ▲/▼ and its words on the
+ * neutral chip. D-117 (AJ-E3608, COL-4: a plain fact is never amber): a
+ * change is a fact, not good or bad news in green or amber; the reader
+ * judges it. `better` (which way is good news) is still taken, so the
+ * tiles keep saying it, but no longer colours the chip. */
+export function Delta({ now, before, period }: { now: number; before: number; better: Better; period: string }): JSX.Element {
   const { dir, words } = change(now, before);
-  const good = better === "neither" || dir === "same" || dir === "new" ? null : (dir === "up") === (better === "up");
-  const tone = good === null ? "bg-surface-2 text-muted" : good ? "bg-success-soft text-success" : WARNING_CHIP; // 0.5.1 F76: no amber behind words
+  const tone = dir === "same" || dir === "new" ? "bg-surface-2 text-muted" : "bg-surface-2 text-ink-2";
   const arrow = dir === "up" ? "▲" : dir === "down" ? "▼" : "•";
   const said = dir === "same" ? `the same as ${period}` : dir === "new" ? `none ${period}` : `${dir} ${words} on ${period}`;
   return (
@@ -166,7 +169,7 @@ export function ShareBar({ parts, total, scale, unit, label }: { parts: SharePar
   const share = total > 0 ? sum / total : 0;
   const pct = share * 100;
   return (
-    <span className="flex min-w-[72px] items-center gap-2" data-testid="share-bar">
+    <span className="flex min-w-[72px] items-center gap-2" data-testid="share-bar" data-chart>
       <span
         className="flex h-2.5 flex-1 gap-[2px] overflow-hidden rounded-full bg-surface-3"
         role="img"

@@ -3,9 +3,17 @@
  * amount, and the form to set one. A cap only warns (in Needs you, at
  * 80 % and 100 %); nothing is ever stopped. The amounts are the cost
  * ledger's estimates at list prices, as the table below them.
+ *
+ * D-117 (AJ-E3608, Usage, calm): a cap near or over its amount is a
+ * decision of yours (L2, the mapping's `cap`: nothing stops), loud once on
+ * its row: the amber dot and its percent, the bar in the strong amber step
+ * (PAT-COLOR: amber's strong step is a bar). Under its amount it is a
+ * value: a neutral bar, calm words. The caps are rows on their card (an
+ * inset each), never a card in a card.
  */
 import { useState, type JSX } from "react";
-import { Button, Card } from "./primitives";
+import { Button } from "./primitives";
+import { attentionLevel, type AttentionLevel } from "../lib/attention";
 import { Field, Input, Modal } from "./form";
 import { errorText } from "../lib/bridge";
 import type { AccountInfo } from "../types/generated/AccountInfo";
@@ -34,7 +42,10 @@ export function spentWords(cap: BudgetInfo): string {
   return `≈${dollars(cap.spent_usd)} of ${dollars(cap.monthly_usd)} this month`;
 }
 
-const TONE: Record<string, string> = { under: "bg-accent", near: "bg-warning", over: "bg-danger" };
+/** A cap's level: L2 once it reaches 80 % (Needs you warns then), else calm. */
+export function capLevel(cap: BudgetInfo): AttentionLevel {
+  return cap.level === "near" || cap.level === "over" ? attentionLevel({ need: "cap" }) : attentionLevel({});
+}
 
 export function BudgetCaps({ accounts, projects }: { accounts: AccountInfo[]; projects: ProjectInfo[] }): JSX.Element {
   // The last answer (Home's too) shows at once: read again on opening,
@@ -61,17 +72,26 @@ export function BudgetCaps({ accounts, projects }: { accounts: AccountInfo[]; pr
       ) : (
         <ul className="grid gap-3 md:grid-cols-2">
           {caps.map((cap) => (
-            <li key={cap.id}>
-              <Card className="flex h-full flex-col gap-2 p-4" data-testid="cap-row">
+            <li key={cap.id} className="flex h-full flex-col gap-2 rounded-lg bg-surface-2 p-4" data-testid="cap-row" data-level={capLevel(cap)}>
                 <span className="flex items-baseline justify-between gap-3">
-                  <span className="truncate text-sm font-medium">{cap.name}</span>
-                  <span className="shrink-0 text-xs tabular-nums text-muted">{percentOf(cap)}%</span>
+                  <span className="truncate text-sm font-medium text-ink">{cap.name}</span>
+                  {capLevel(cap) >= 2 ? (
+                    <span className="flex shrink-0 items-center gap-1.5 text-xs font-semibold tabular-nums text-warning" data-testid="cap-percent">
+                      <span aria-hidden="true" className="level-mark" data-level={2} />
+                      {percentOf(cap)}%{cap.level === "over" ? " · over" : ""}
+                    </span>
+                  ) : (
+                    <span className="shrink-0 text-xs tabular-nums text-muted" data-testid="cap-percent">
+                      {percentOf(cap)}%
+                    </span>
+                  )}
                 </span>
                 <span className="truncate text-xs text-muted">{scopeWords(cap, accounts, projects)}</span>
                 <span className="relative h-1.5 overflow-hidden rounded-full bg-surface-3" aria-hidden="true">
                   <span
-                    className={`absolute inset-y-0 left-0 rounded-full ${TONE[cap.level] ?? "bg-accent"}`}
+                    className={`absolute inset-y-0 left-0 rounded-full ${capLevel(cap) >= 2 ? "bg-warning-strong" : "bg-muted"}`}
                     style={{ width: `${Math.min(100, Math.max(2, percentOf(cap)))}%` }}
+                    data-testid="cap-bar"
                   />
                 </span>
                 <span className="text-xs tabular-nums text-ink" data-testid="cap-spent">
@@ -86,7 +106,6 @@ export function BudgetCaps({ accounts, projects }: { accounts: AccountInfo[]; pr
                     Remove <span className="sr-only">— {cap.name}</span>
                   </Button>
                 </span>
-              </Card>
             </li>
           ))}
         </ul>

@@ -38,7 +38,7 @@ export function CostReview({ onClose, now = Date.now(), firstDay = firstDayOfWee
       {/* Opens at its top: focus starts on the body, not on the table's first button. */}
       <div className="@container flex flex-col gap-grid overflow-y-auto outline-none" tabIndex={-1} data-autofocus data-testid="cost-review-body">
         {empty ? (
-          <p className="rounded-xl border border-hairline px-4 py-5 text-center text-body text-ink-2" data-testid="cost-review-empty">
+          <p className="px-1 py-5 text-body text-ink-2" data-testid="cost-review-empty">
             No usage in that week.
           </p>
         ) : (
@@ -75,7 +75,7 @@ export function CostReview({ onClose, now = Date.now(), firstDay = firstDayOfWee
                 The five costliest sessions
               </h3>
               <SessionsHeader />
-              <ul className="divide-y divide-hairline/60">
+              <ul>
                 {costliest.map((row) => (
                   <li key={`${row.profile}:${row.id}`}>
                     <SessionRow row={row} projects={projects} labels={labels} total={data ? newTokens(data.totals.tokens) : 0} />

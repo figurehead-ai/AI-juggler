@@ -32,7 +32,7 @@ export function MachineUsageCard(): JSX.Element | null {
           {tokenWords(all)} tokens in all
         </span>
       </div>
-      <ul className="flex flex-col divide-y divide-hairline/60">
+      <ul className="flex flex-col">
         {rows.map((row) => (
           <li key={row.machine_id ?? "here"} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 py-1.5 text-xs" data-testid="machine-usage-row">
             <span className="font-medium text-ink">{row.label}</span>

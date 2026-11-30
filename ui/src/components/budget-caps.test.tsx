@@ -65,6 +65,28 @@ describe("AJ-E1514 caps on Usage", () => {
     expect(view.getByTestId("usage-caps").textContent).toContain("not your bill");
   });
 
+  it("D-117 (AJ-E3608): a cap near or over is L2 once on its row, under is calm; rows, never a card in a card", async () => {
+    seams().__AIJ_BUDGETS__ = [cap({}), cap({ id: "cap-2", name: "Side", level: "over", spent_usd: 61.2, monthly_usd: 50 }), cap({ id: "cap-3", name: "Work", level: "under", spent_usd: 12.5, monthly_usd: 50 })];
+    const view = render(<BudgetCaps accounts={ACCOUNTS} projects={PROJECTS} />);
+    await waitFor(() => expect(view.getAllByTestId("cap-row")).toHaveLength(3));
+    const [near, over, under] = view.getAllByTestId("cap-row");
+    for (const row of [near!, over!]) {
+      expect(row.dataset.level).toBe("2");
+      expect(within(row).getByTestId("cap-percent").className).toContain("text-warning");
+      expect(within(row).getByTestId("cap-percent").querySelector(".level-mark[data-level='2']")).toBeTruthy();
+      expect(within(row).getByTestId("cap-bar").className).toContain("bg-warning-strong");
+    }
+    expect(within(over!).getByTestId("cap-percent").textContent).toBe("122% · over");
+    expect(under!.dataset.level).toBe("0");
+    expect(within(under!).getByTestId("cap-percent").className).not.toMatch(/warning|danger/);
+    expect(within(under!).getByTestId("cap-bar").className).not.toMatch(/accent|warning|danger/);
+    // Only the two caps that need a look carry amber; nothing is red.
+    const caps = view.getByTestId("usage-caps");
+    expect(caps.querySelectorAll("[class*='text-warning']")).toHaveLength(2);
+    expect(caps.querySelectorAll("[class*='danger']")).toHaveLength(0);
+    expect(caps.querySelectorAll("[data-testid='cap-row'] [class*='rounded-card']")).toHaveLength(0);
+  });
+
   it("sets a cap for a group of projects from the form", async () => {
     const view = render(<BudgetCaps accounts={ACCOUNTS} projects={PROJECTS} />);
     fireEvent.click(view.getByTestId("cap-add"));

@@ -46,7 +46,7 @@ function SeeAll({ count, noun, onOpen }: { count: number; noun: string; onOpen: 
     <button
       type="button"
       onClick={onOpen}
-      className="h-8 rounded-lg border border-hairline bg-surface-2 px-2.5 text-label font-medium text-ink outline-none hover:bg-surface-3 focus-visible:ring-2 focus-visible:ring-accent/60"
+      className="h-8 rounded-lg border border-frame bg-control px-2.5 text-label font-medium text-ink outline-none hover:bg-control-hi focus-visible:ring-2 focus-visible:ring-accent/60"
       data-testid="see-all"
     >
       See all {count} {noun}
@@ -211,7 +211,7 @@ export function TopSessions({ data, busy, range, scope, className = "" }: { data
       ) : (
         <div>
           <SessionsHeader />
-          <ul aria-label="Top sessions" className="divide-y divide-hairline/60">
+          <ul aria-label="Top sessions">
             {rows.slice(0, TOP).map((row) => (
               <li key={`${row.profile}:${row.id}`}>
                 <SessionRow row={row} projects={projects} labels={labels} total={total} />

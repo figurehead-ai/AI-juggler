@@ -76,6 +76,14 @@ describe("the 0.4 review, 37: the crashed-or-stuck sheet", () => {
       // Its own column: beside the session's, never a line under it.
       expect(state.parentElement).toBe(row);
       expect(row.querySelectorAll("p")).toHaveLength(0);
+      // D-117 (AJ-E3608): the level on its mark, the words calm: ✕ for a
+      // crash (L3), the hollow ring for probably stuck (L2, inferred).
+      const crashed = row.dataset.why === "crashed";
+      expect(state.className).not.toMatch(/text-warning|text-danger/);
+      expect(state.dataset.level).toBe(crashed ? "3" : "2");
+      const mark = state.querySelector<HTMLElement>(".level-mark")!;
+      expect(mark.dataset.level).toBe(crashed ? "3" : "2");
+      expect(mark.dataset.probably).toBe(crashed ? undefined : "true");
     }
     // No box inside the sheet's box.
     expect(view.getByRole("list", { name: "Sessions that crashed or were probably stuck" }).className).not.toContain("border");

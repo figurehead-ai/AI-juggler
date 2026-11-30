@@ -146,7 +146,7 @@ export function CostByAccount({ data, busy, className = "" }: { data: UsageCostC
                 )}
               </tr>
             </thead>
-            <tbody className="divide-y divide-hairline/60">
+            <tbody>
               {rows.map((row) => (
                 <tr key={row.key} data-testid="cost-by-account-row">
                   <th scope="row" className="px-2 py-2 text-left font-semibold text-ink">

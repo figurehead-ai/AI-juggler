@@ -161,7 +161,7 @@ export function RunwayPanel({
       <CreditsLine display={display} now={now} />
       {hasHistory && !compact ? (
         <div className="flex flex-col gap-1.5">
-          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-label text-muted" aria-hidden="true">
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-label text-muted" aria-hidden="true" data-chart>
             <span className="flex items-center gap-1.5">
               <span className="h-0.5 w-3 rounded-full bg-ink" />
               Week used
