@@ -5,6 +5,7 @@
  * named "Report a bug…" (as AJ-E2911 names it).
  */
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { UserMenu } from "./UserMenu";
 import { agoWords } from "../lib/time-words";
@@ -60,5 +61,53 @@ describe("AJ-E2507 — your menu", () => {
     await waitFor(() => expect(hint(line("About and updates"))).toBe("0.4.1 · Beta"));
     expect(line("Report a bug…")).toBeTruthy();
     expect(within(menu).queryByText("Report a problem…")).toBeNull();
+  });
+});
+
+/*
+ * H23 (the 0.5.3 SU1 walk): an accessibility press on the menu's Light
+ * seemed not to switch the theme. An AXPress (VoiceOver's) reaches a web
+ * button as WebKit's simulated click: focus, a mousedown and mouseup with
+ * no pointer events, then click (measured in a WKWebView on the preview
+ * build: theme dark → light). These keep each way in: a bare click, as
+ * that press sends it, and the keyboard's Return and Space.
+ */
+describe("H23 — your menu's Appearance answers every kind of press", () => {
+  beforeEach(() => {
+    // jsdom has no matchMedia (applyTheme asks it about Auto).
+    window.matchMedia ??= ((query: string) =>
+      ({ matches: false, media: query, onchange: null, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {}, dispatchEvent: () => false }) as MediaQueryList);
+    localStorage.setItem("aij.theme", "dark");
+    document.documentElement.dataset.theme = "dark";
+  });
+  afterEach(() => localStorage.removeItem("aij.theme"));
+
+  const openMenu = async () => {
+    render(<UserMenu />);
+    fireEvent.click(await screen.findByTestId("user-menu-button"));
+    const group = within(await screen.findByRole("menu", { name: "Your menu" })).getByRole("group", { name: "Appearance" });
+    return (label: string) => within(group).getByRole("menuitemradio", { name: label });
+  };
+
+  it("a bare click (an accessibility press: no pointer events) switches it, and the menu stays open on the choice", async () => {
+    const choice = await openMenu();
+    fireEvent.click(choice("Light"));
+    expect(document.documentElement.dataset.theme).toBe("light");
+    expect(localStorage.getItem("aij.theme")).toBe("light");
+    expect(choice("Light").getAttribute("aria-checked")).toBe("true");
+    expect(choice("Dark").getAttribute("aria-checked")).toBe("false");
+    expect(screen.getByRole("menu", { name: "Your menu" })).toBeTruthy();
+  });
+
+  it("Return and Space on the focused choice switch it", async () => {
+    const user = userEvent.setup();
+    const choice = await openMenu();
+    choice("Light").focus();
+    await user.keyboard("{Enter}");
+    expect(document.documentElement.dataset.theme).toBe("light");
+    choice("Dark").focus();
+    await user.keyboard(" ");
+    expect(document.documentElement.dataset.theme).toBe("dark");
+    expect(choice("Dark").getAttribute("aria-checked")).toBe("true");
   });
 });
