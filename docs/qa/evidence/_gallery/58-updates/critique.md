@@ -1,5 +1,5 @@
-<!-- captures: 3d4269307027 -->
-# 58-updates: About & updates in Settings across every update state, and the update banners on Home
+<!-- captures: a082ecc0bb6a -->
+# 58-updates: About & updates in Settings across every update state, and the update mark on Home
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design fixes.
 
@@ -31,3 +31,17 @@ Re-captured on the host; every changed capture opened (contact sheets, four to a
 **What changed (AJ-E3713).** Home's feed below the pinned needs is the story feed now: the tabs All · Needs you · Sessions · Tasks · Pools · Switches & limits · This Mac (the chosen one the accent's soft fill), the state chips Running / Finished / Failed in their soft tints with today's counts, Showing: Every app at that row's end, and posts in place of log rows: a tone card each with the App's own icon (or AI Juggler's mark), the calm line "**Claude Code CLI** · Work Max · 10 min", the story with its thing as an accent-soft chip, a quiet gesture bar (↑ ↓ + … Mark reviewed · ↗ Open). Nothing else on these screens moved. The update banner is unchanged; the feed under it is posts.
 
 Scores unchanged but for: line 5 (Mock-up) 4: the feed follows the approved story mock (68-home-feed's 0.5.2 section lists the deviations); line 19 (Rich-mode colour) **4**: the feed's filters are choices, the chosen tab a soft accent fill, the state chips their own hues with a ✓ when on, the Showing picker's options with their icons; nothing chosen by a ring.
+
+## 0.5.4 (2026-11-30, H46 and D-161, Opus, both themes)
+
+Re-captured with the update mark; each Home capture opened beside the approved mock (`AIJuggler-design-refs/update-mark-054/`). Captures: home-available, home-security (new) and home-restart-ready (dark, light). The Settings states are unchanged.
+
+**What changed.** The banner across Home is gone, and Home starts at its own heading. The update is a 10 px ↓ beside the version at the foot of the rail, in the live hue (L1). Each capture shows its popover open, as hovering it does. home-available: "AI Juggler 0.2.0", the Beta chip, the notes' first line ("Morning triage, History and backups."), "Nothing is installed until you choose.", then Install (the one filled button) and Review. home-security: the mark and one line, "Security fix: install soon.", in amber (L2); nothing else is louder. home-restart-ready: a ↻ mark, "AI Juggler 0.2.0 is installed", "Restart when you're ready: nothing restarts by itself.", Restart to update and Review. The popover is the overlay tone with its soft shadow, no bright border; it opens above the mark and covers the rail's last rows only while it is open.
+
+Scores unchanged but for: line 5 (Mock-up) **4**: built to the approved mock; the one deviation is Install reading "Installing…" while it downloads (the mock showed it disabled with no word). Line 17 (Attention) **4**: our own update no longer takes a band across every page; it is a note at L1 and amber only for a security fix.
+
+## Weak (0.5.4)
+
+- home-available, home-security, home-restart-ready: the open popover covers the rail's last two rows. It is transient and closes on leave or Esc, but a user reading those rows has to move away first.
+- The narrow rail shows no version, so it shows no mark; there the bell's update notice is the only sign of an update.
+
