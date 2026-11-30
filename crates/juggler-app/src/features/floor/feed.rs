@@ -19,11 +19,12 @@ use juggler_core::storage::{App, cli_app_id};
 use juggler_floor::snapshot::{
     FloorAccount, FloorApp, FloorAppKind, FloorMachine, FloorPool, FloorSession, FloorSnapshot,
 };
-use juggler_floor::state::{FloorState, other_session, own_session};
+use juggler_floor::state::{FloorState, Need, RailState, Seen, other_session, own_session};
 
 use crate::commands::{InstanceInfo, NeedsAttention, lock_storage_arc};
 use crate::error::AppResult;
 use crate::features::conversations::dto::ConversationInfo;
+use crate::features::notifications::centre::{LevelFacts, attention_level};
 use crate::state::AppState;
 
 /// An App is hot after its share of the Mac's CPU has stayed at or over
@@ -67,6 +68,9 @@ pub struct OwnRow {
     pub started_ms: i64,
     /// Its last activity, epoch ms.
     pub last_ms: Option<i64>,
+    /// AJ-E1003: parked until its quota resets (the rail calls it
+    /// "Parked": calm, whatever its need).
+    pub parked: bool,
 }
 
 impl OwnRow {
@@ -92,6 +96,7 @@ impl OwnRow {
             subagents: u32::try_from(row.subtask_count.unwrap_or(0)).unwrap_or(u32::MAX),
             started_ms: row.started_at_ms,
             last_ms: row.last_activity_ms,
+            parked: row.parked.is_some(),
         }
     }
 }
@@ -208,6 +213,68 @@ fn cpu_of(inputs: &Inputs, key: &str) -> f32 {
     inputs.cpu.get(key).copied().unwrap_or(0.0) as f32
 }
 
+/// AJ-E3616 (D-117): a session's attention level by the one rule
+/// ([`attention_level`], the window's `attentionLevel()`), from why it
+/// needs you, else its state; parked until its reset, calm (0), as the
+/// rail has it. The Floor reads this and never works it out again.
+#[must_use]
+pub fn seen_level(seen: &Seen, parked: bool) -> u8 {
+    let kind = match (seen.need, seen.rail) {
+        (Some(Need::Asks), _) | (None, RailState::AsksYou) => "asks",
+        (Some(Need::Limit), _) => "limit",
+        (Some(Need::Resume), _) => "resume",
+        (Some(Need::Stuck), _) => "stuck",
+        (Some(Need::Failed), _) => "failed",
+        (Some(Need::Review), _) | (None, RailState::DoneReview) => "review",
+        (None, _) => return 0,
+    };
+    attention_level(
+        kind,
+        LevelFacts {
+            parked,
+            ..LevelFacts::default()
+        },
+    )
+}
+
+/// AJ-E3616 (D-117): an Account's room level by the one rule (`quota`:
+/// what's left, out as nothing left, and the live sessions on it); 0
+/// when its room isn't measured.
+#[must_use]
+pub fn room_level(left_pct: Option<f32>, out: bool, live: u32) -> u8 {
+    #[allow(clippy::cast_possible_truncation)] // a percentage: 0–100
+    let left = if out {
+        Some(0)
+    } else {
+        left_pct.map(|left| left.round() as i64)
+    };
+    if left.is_none() {
+        return 0;
+    }
+    attention_level(
+        "quota",
+        LevelFacts {
+            left,
+            live_sessions: Some(live),
+            ..LevelFacts::default()
+        },
+    )
+}
+
+/// A session runs on its Account now: open, at work or waiting, or
+/// stopped at its limit (not ended, crashed or done).
+const fn runs(state: FloorState) -> bool {
+    matches!(
+        state,
+        FloorState::Working
+            | FloorState::Idle
+            | FloorState::Asks
+            | FloorState::Stuck
+            | FloorState::Limit
+            | FloorState::Ready
+    )
+}
+
 fn own_seat(row: &OwnRow, inputs: &Inputs) -> FloorSession {
     let seen = own_session(
         &row.status,
@@ -219,7 +286,12 @@ fn own_seat(row: &OwnRow, inputs: &Inputs) -> FloorSession {
         key: format!("s:{}", row.id),
         title: row.title.clone(),
         state: seen.floor(),
-        word: seen.word(),
+        // parked till its reset: the rail's word (SK-20)
+        word: if row.parked {
+            "Parked".to_owned()
+        } else {
+            seen.word()
+        },
         subagents: row.subagents,
         project: row
             .project_id
@@ -231,6 +303,8 @@ fn own_seat(row: &OwnRow, inputs: &Inputs) -> FloorSession {
         last_ms: row.last_ms.unwrap_or(row.started_ms),
         // AI Juggler's own: it is the app
         go_to: None,
+        level: seen_level(&seen, row.parked),
+        probably: seen.probably,
     }
 }
 
@@ -278,6 +352,8 @@ fn other_seat(c: &ConversationInfo, inputs: &Inputs, now: i64) -> FloorSession {
                 }
             })
             .filter(|name| !name.is_empty()),
+        level: seen_level(&seen, false),
+        probably: seen.probably,
     }
 }
 
@@ -418,10 +494,24 @@ pub fn assemble(inputs: &Inputs, now: i64, hot: &mut BTreeMap<String, i64>) -> F
         });
     }
     hot.retain(|id, _| busy.contains(id));
+    let mut accounts = accounts(inputs, now);
+    for account in &mut accounts {
+        let live = apps
+            .iter()
+            .filter(|app| app.account_id.as_deref() == Some(account.id.as_str()))
+            .flat_map(|app| &app.sessions)
+            .filter(|s| runs(s.state))
+            .count();
+        account.level = room_level(
+            account.left_pct,
+            account.out,
+            u32::try_from(live).unwrap_or(u32::MAX),
+        );
+    }
     FloorSnapshot {
         at_ms: now,
         apps,
-        accounts: accounts(inputs, now),
+        accounts,
         pools: inputs.pools.clone(),
         machine: inputs.machine.clone(),
         notices: inputs.notices,
@@ -477,6 +567,8 @@ fn accounts(inputs: &Inputs, now: i64) -> Vec<FloorAccount> {
                 resets_words: tightest
                     .and_then(|u| u.resets_ms)
                     .and_then(|ms| juggler_platform::clock::when_words(ms, now)),
+                // worked out once the sessions on it are known (assemble)
+                level: 0,
             }
         })
         .collect()

@@ -33,4 +33,11 @@ out: boolean,
  * PM", "8:00 AM tomorrow"), for the Floor's "OUT · RESETS …"; the
  * app's rule and formatter (`juggler-platform::clock`).
  */
-resets_words?: string, };
+resets_words?: string, 
+/**
+ * AJ-E3616 (D-117): its room's attention level, 0–3, from the one
+ * rule (`quota`: the room left and the live sessions on it), worked
+ * out by the feed: low or out with nothing running on it is a note
+ * (1), at 10 % or less under live work 2, out under live work 3.
+ */
+level: number, };

@@ -612,3 +612,181 @@ fn another_apps_session_brings_its_running_subagents_to_the_floor() {
         .expect("its desk");
     assert_eq!(seat.subagents, 2, "2 helpers by its desk");
 }
+
+/// AJ-E3616 (D-117): every seat carries its level by the one rule, the
+/// rail's: a question or a guess at one 2, stuck 2 (worked out, so a
+/// ring), at a limit 2, ready again 2, stopped with an error 3, done to
+/// review 1, working or ended 0; parked until its reset calm (0) and
+/// "Parked", as the rail says it.
+#[test]
+fn every_seat_carries_the_one_rules_level() {
+    let mut i = inputs();
+    let need = |id: &str, status: &str, word: &'static str| {
+        (
+            OwnRow {
+                needs_attention: Some(word),
+                ..own(id, status, NOW - 100)
+            },
+            "cli:f-work".to_owned(),
+        )
+    };
+    i.own = vec![
+        need("asks", "waiting_user", "waiting_user"),
+        need("stuck", "running", "stuck"),
+        need("limit", "quota_blocked", "quota_blocked"),
+        need("ready", "quota_blocked", "limit_reset"),
+        need("failed", "failed", "failed"),
+        (
+            OwnRow {
+                needs_attention: Some("quota_blocked"),
+                parked: true,
+                ..own("parked", "quota_blocked", NOW - 100)
+            },
+            "cli:f-work".to_owned(),
+        ),
+        (own("busy", "running", NOW - 100), "cli:f-work".into()),
+        (own("gone", "finished", NOW - 900), "cli:f-work".into()),
+    ];
+    i.other = vec![
+        (
+            talk("t-asks", "asks_you", NOW - 5),
+            "app:host:/x/b-work".into(),
+        ),
+        (
+            talk("t-done", "done_review", NOW - 5),
+            "app:host:/x/b-work".into(),
+        ),
+        (
+            talk("t-work", "working", NOW - 5),
+            "app:host:/x/b-work".into(),
+        ),
+    ];
+    let snap = assemble(&i, NOW, &mut BTreeMap::new());
+    let seat = |key: &str| {
+        snap.apps
+            .iter()
+            .flat_map(|a| &a.sessions)
+            .find(|s| s.key == key)
+            .unwrap_or_else(|| panic!("{key}"))
+    };
+    for (key, level, probably) in [
+        ("s:asks", 2, false),
+        ("s:stuck", 2, true),
+        ("s:limit", 2, false),
+        ("s:ready", 2, false),
+        ("s:failed", 3, false),
+        ("s:parked", 0, false),
+        ("s:busy", 0, false),
+        ("s:gone", 0, false),
+        ("c:f-work/t-asks", 2, false),
+        ("c:f-work/t-done", 1, false),
+        ("c:f-work/t-work", 0, false),
+    ] {
+        assert_eq!(
+            (seat(key).level, seat(key).probably),
+            (level, probably),
+            "{key}"
+        );
+    }
+    // parked: asleep at its desk, in the rail's word, with no flag
+    assert_eq!(seat("s:parked").state, FloorState::Limit);
+    assert_eq!(seat("s:parked").word, "Parked");
+}
+
+/// AJ-E3616: the feed's level for each reason a seat needs you is the
+/// one table's (`ui/src/lib/fixtures/attention-levels.json`, which the
+/// window's `attentionLevel()` and the backend's `attention_level()` are
+/// both held to), and so is its level for a state with no need.
+#[test]
+fn a_seats_level_is_the_one_tables() {
+    use juggler_floor::state::{Need, RailState, Seen};
+
+    use super::feed::seen_level;
+    let table: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../../../ui/src/lib/fixtures/attention-levels.json"
+    ))
+    .unwrap();
+    let want = |key: &str, word: &str| -> u8 {
+        let case = table["cases"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|c| {
+                c[key].as_str() == Some(word)
+                    && c.get("left").is_none()
+                    && c.get("noRoom").is_none()
+                    && c.get("critical").is_none()
+                    && c.get("parked").is_none()
+            })
+            .unwrap_or_else(|| panic!("the table has {key} {word}"));
+        u8::try_from(case["level"].as_u64().unwrap()).unwrap()
+    };
+    let seen = |need: Option<Need>, rail: RailState| Seen {
+        rail,
+        need,
+        probably: false,
+    };
+    for (need, kind) in [
+        (Need::Asks, "asks"),
+        (Need::Stuck, "stuck"),
+        (Need::Limit, "limit"),
+        (Need::Resume, "resume"),
+        (Need::Failed, "failed"),
+        (Need::Review, "review"),
+    ] {
+        assert_eq!(
+            seen_level(&seen(Some(need), RailState::AsksYou), false),
+            want("need", kind),
+            "{kind}"
+        );
+    }
+    for (rail, word) in [
+        (RailState::AsksYou, "asks_you"),
+        (RailState::DoneReview, "done_review"),
+        (RailState::Working, "working"),
+        (RailState::Idle, "idle"),
+        (RailState::Ended, "ended"),
+    ] {
+        assert_eq!(
+            seen_level(&seen(None, rail), false),
+            want("state", word),
+            "{word}"
+        );
+    }
+    // parked: calm whatever its need
+    assert_eq!(
+        seen_level(&seen(Some(Need::Limit), RailState::AsksYou), true),
+        0
+    );
+}
+
+/// AJ-E3616: an Account's room level by the one rule (`quota`): out with
+/// a session on it 3; at 10 % or less under live work 2; low or out with
+/// nothing running on it, or plenty left, a note (1); unmeasured 0.
+#[test]
+fn an_accounts_room_level_follows_the_sessions_on_it() {
+    use super::feed::room_level;
+    assert_eq!(room_level(Some(0.0), true, 1), 3);
+    assert_eq!(room_level(Some(40.0), true, 2), 3);
+    assert_eq!(room_level(Some(0.0), true, 0), 1);
+    assert_eq!(room_level(Some(8.0), false, 1), 2);
+    assert_eq!(room_level(Some(10.0), false, 1), 2);
+    assert_eq!(room_level(Some(8.0), false, 0), 1);
+    assert_eq!(room_level(Some(20.0), false, 3), 1);
+    assert_eq!(room_level(None, false, 3), 0);
+    // through the feed: 8 % left with a session at work on it
+    let mut i = inputs();
+    i.usage = BTreeMap::from([(
+        "f-work".into(),
+        FolderUsage {
+            left_pct: Some(8.0),
+            ..FolderUsage::default()
+        },
+    )]);
+    i.own = vec![(own("busy", "running", NOW - 100), "cli:f-work".into())];
+    let snap = assemble(&i, NOW, &mut BTreeMap::new());
+    assert_eq!(snap.accounts[0].level, 2);
+    i.own = vec![(own("gone", "finished", NOW - 900), "cli:f-work".into())];
+    let snap = assemble(&i, NOW, &mut BTreeMap::new());
+    assert_eq!(snap.accounts[0].level, 1);
+}

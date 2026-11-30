@@ -56,6 +56,17 @@ pub struct FloorSession {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub go_to: Option<String>,
+    /// AJ-E3616 (D-117): its attention level, 0–3, from the one rule (the
+    /// backend's `attention_level()`, the window's `attentionLevel()`),
+    /// worked out by the feed: the Floor's flags and counts and the list's
+    /// marks read it and never work it out again. 0 for a session parked
+    /// until its reset, as the rail has it.
+    #[serde(default)]
+    pub level: u8,
+    /// Its state is worked out, not reported ("Probably stuck"): the
+    /// list's mark is a ring, as the rail's.
+    #[serde(default)]
+    pub probably: bool,
 }
 
 /// One App's area.
@@ -120,6 +131,12 @@ pub struct FloorAccount {
     #[serde(default)]
     #[ts(optional)]
     pub resets_words: Option<String>,
+    /// AJ-E3616 (D-117): its room's attention level, 0–3, from the one
+    /// rule (`quota`: the room left and the live sessions on it), worked
+    /// out by the feed: low or out with nothing running on it is a note
+    /// (1), at 10 % or less under live work 2, out under live work 3.
+    #[serde(default)]
+    pub level: u8,
 }
 
 /// One pool and the sessions in it.

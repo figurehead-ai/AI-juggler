@@ -24,7 +24,9 @@ const app = (id: string, name: string, sessions: FloorApp["sessions"], extra: Pa
   id, name, tool: "claude-code", host_app: null, logo: null, kind: "cli", family: "workshop", colour_slot: 0, account_id: "acc", initials: "CC",
   open: sessions.length > 0, last_active_ms: 1_000, cpu_pct: 0, hot_since_ms: null, sessions, ...extra,
 } as FloorApp);
-const session = (key: string, title: string, state: FloorApp["sessions"][number]["state"], word: string) => ({ key, title, state, word, subagents: 0, project: "shop", tasks: 0, cpu_pct: 0, started_ms: 0, last_ms: 0 });
+/** The level the backend's feed gives each state (AJ-E3616: the one rule's). */
+const LEVEL: Record<FloorApp["sessions"][number]["state"], number> = { crashed: 3, asks: 2, stuck: 2, limit: 2, ready: 2, done: 1, working: 0, idle: 0, ended: 0 };
+const session = (key: string, title: string, state: FloorApp["sessions"][number]["state"], word: string) => ({ key, title, state, word, subagents: 0, project: "shop", tasks: 0, cpu_pct: 0, started_ms: 0, last_ms: 0, level: LEVEL[state], probably: state === "stuck" });
 const SNAPSHOT = {
   at_ms: 10_000,
   apps: [

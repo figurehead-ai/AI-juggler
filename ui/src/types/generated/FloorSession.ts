@@ -52,4 +52,17 @@ last_ms: number,
  * (Go to it): that app's name on screen ("Claude app", "Terminal");
  * the hover card's second button.
  */
-go_to?: string, };
+go_to?: string, 
+/**
+ * AJ-E3616 (D-117): its attention level, 0–3, from the one rule (the
+ * backend's `attention_level()`, the window's `attentionLevel()`),
+ * worked out by the feed: the Floor's flags and counts and the list's
+ * marks read it and never work it out again. 0 for a session parked
+ * until its reset, as the rail has it.
+ */
+level: number, 
+/**
+ * Its state is worked out, not reported ("Probably stuck"): the
+ * list's mark is a ring, as the rail's.
+ */
+probably: boolean, };

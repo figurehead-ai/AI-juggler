@@ -54,6 +54,19 @@ fn session(key: &str, state: FloorState, subagents: u32) -> FloorSession {
         started_ms: NOW - 60_000,
         last_ms: NOW - 1000,
         go_to: None,
+        level: level_of(state),
+        probably: state == FloorState::Stuck,
+    }
+}
+
+/// The level the feed gives a session in `state` (the one rule's: a crash
+/// 3; asks, stuck, a limit and ready 2; done 1; the rest 0).
+const fn level_of(state: FloorState) -> u8 {
+    match state {
+        FloorState::Crashed => 3,
+        FloorState::Asks | FloorState::Stuck | FloorState::Limit | FloorState::Ready => 2,
+        FloorState::Done => 1,
+        FloorState::Working | FloorState::Idle | FloorState::Ended => 0,
     }
 }
 
@@ -206,6 +219,7 @@ fn company(grown: bool) -> FloorSnapshot {
                 last_used_ms: None,
                 out: false,
                 resets_words: None,
+                level: 1,
             },
             FloorAccount {
                 id: "a2".into(),
@@ -215,6 +229,7 @@ fn company(grown: bool) -> FloorSnapshot {
                 last_used_ms: None,
                 out: false,
                 resets_words: None,
+                level: 1,
             },
             FloorAccount {
                 id: "a3".into(),
@@ -224,6 +239,7 @@ fn company(grown: bool) -> FloorSnapshot {
                 last_used_ms: None,
                 out: true,
                 resets_words: Some("9:31 PM".into()),
+                level: 3,
             },
         ],
         pools: vec![FloorPool {

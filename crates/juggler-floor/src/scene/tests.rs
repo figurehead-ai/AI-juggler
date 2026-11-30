@@ -31,6 +31,19 @@ pub(super) fn session(key: &str, state: FloorState, subagents: u32) -> FloorSess
         started_ms: NOW - 1000,
         last_ms: NOW,
         go_to: None,
+        level: level_of(state),
+        probably: state == FloorState::Stuck,
+    }
+}
+
+/// The level the feed gives a session in `state` (the one rule's: a crash
+/// 3; asks, stuck, a limit and ready 2; done 1; the rest 0).
+pub(super) const fn level_of(state: FloorState) -> u8 {
+    match state {
+        FloorState::Crashed => 3,
+        FloorState::Asks | FloorState::Stuck | FloorState::Limit | FloorState::Ready => 2,
+        FloorState::Done => 1,
+        FloorState::Working | FloorState::Idle | FloorState::Ended => 0,
     }
 }
 
@@ -70,6 +83,7 @@ pub(super) fn snapshot(apps: Vec<FloorApp>) -> FloorSnapshot {
             last_used_ms: None,
             out: false,
             resets_words: None,
+            level: 1,
         }],
         pools: Vec::new(),
         machine: FloorMachine::default(),
