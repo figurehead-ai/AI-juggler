@@ -33,6 +33,11 @@ pub(super) const ARCHIVE_HINT: &str = "archived-sessions.idx";
 /// The hint's format the move knows.
 const ARCHIVE_HINT_V: u64 = 1;
 /// Account-level files beside the records a move leaves where they are.
+/// `artifacts.json` is the app's list of the files its local agent mode
+/// saved (by that mode's own sessions), which the app 5.x moves into a
+/// managed folder: never a published Artifact or its comment replies,
+/// which Claude Code keeps in the conversation's history (AJ-E2329,
+/// `monitors.rs`). It is known here so a profile that still has one fits.
 const ACCOUNT_FILES: [&str; 2] = ["scheduled-tasks.json", "artifacts.json"];
 /// Account-level folders beside the records a move leaves where they are.
 const ACCOUNT_FOLDERS: [&str; 1] = ["backlog"];

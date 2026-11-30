@@ -45,6 +45,7 @@ export const PREVIEW_TOOLS: ToolSpecInfo[] = [
       beta: true,
       terms_note:
         "Its sessions run in their terminal. Run without a terminal (Beta) runs your own Claude Code with your own sign-in, which Anthropic's terms allow; Anthropic may count it as Agent SDK use.",
+      terminal: true,
     },
   },
   {
@@ -80,6 +81,7 @@ export const PREVIEW_TOOLS: ToolSpecInfo[] = [
       beta: false,
       terms_note:
         "Its sessions run through your own Codex's app-server, with your own sign-in: OpenAI lets a local or open-source app do that, never a commercial or hosted service.",
+      terminal: true,
     },
   },
   {
@@ -230,6 +232,7 @@ export const PREVIEW_TOOLS: ToolSpecInfo[] = [
       beta: false,
       terms_note:
         "Its sessions run on ZCode's own engine, started the way ZCode's desktop app starts it; AI Juggler hands it no credential.",
+      terminal: false,
     },
   },
   {
@@ -276,6 +279,7 @@ export const PREVIEW_TOOLS: ToolSpecInfo[] = [
       beta: false,
       terms_note:
         "Its sessions run through your own Muse Code's session server (muse serve), with that account's own sign-in: Meta's SDK is made for that, and AI Juggler never takes Muse's credential.",
+      terminal: true,
     },
   },
   {

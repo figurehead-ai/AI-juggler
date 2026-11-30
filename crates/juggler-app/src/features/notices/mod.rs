@@ -39,9 +39,9 @@ use juggler_remote_config::list::{Field, FieldKind, ListSpec};
 use juggler_remote_config::target::When;
 use juggler_remote_config::{Item, RemoteMode, SectionSpec};
 
+use super::flags::{self, Flag};
+use super::remote_config::Snapshot;
 use crate::error::{AppError, AppResult};
-use crate::features::flags::{self, Flag};
-use crate::features::remote_config::Snapshot;
 use crate::state::AppState;
 use dto::{RemoteNoticeInfo, RemoteNoticeLevel};
 

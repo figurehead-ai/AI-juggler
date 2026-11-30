@@ -198,6 +198,8 @@ describe("Meet Bot", () => {
     expect(step.textContent).toContain("Never acts");
     expect(step.textContent).toContain("Search (⌘K)");
     expect(step.textContent).not.toMatch(/look-ups?/i);
+    // D-157 (amended): Bot answers by default; no Beta chip.
+    expect(step.textContent).not.toContain("Beta");
     await waitFor(() => expect(screen.getByTestId("setup-bot-engine").dataset.standing).toBe(standing));
     if (standing === "ready") {
       expect(screen.getByTestId("setup-bot-engine").textContent).toContain("Bot is ready");

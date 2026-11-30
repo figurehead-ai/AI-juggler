@@ -28,7 +28,11 @@ started with its own `--user-data-dir`).
 - **The worktree file** (`worktree_file`): `git-worktrees.json`, one per
   profile, at schema version 2. Its `worktrees` map has one entry per
   worktree the profile created and owns: the folder, the branch it was made
-  on, and which conversation record holds it. Other top-level parts
+  on, and which conversation record holds it, or none: a lease the app
+  released (`leasedBy` null, `leaseCleared`; pooled for reuse or left
+  unclean, read 2026-11-28, AJ-E2330) is held by no conversation, so a move
+  never carries it, and one of the same name on the target stops the move.
+  Other top-level parts
   (remote URLs and pins, pending removals) are kept exactly as they are,
   as is any field AI Juggler doesn't know.
 - **The cleanup** (`cleanup_sightings`): inside the worktree file, the
@@ -39,6 +43,19 @@ started with its own `--user-data-dir`).
 - **Side-session notes** (`side_session_notes`):
   `side-session-notes/<record id>/`, one folder per conversation, shared
   with the conversation's side sessions.
+- **Comment-watch lines** (`comment_watch_line`, AJ-E2329): not in the
+  profile but in each conversation's own history, in its Claude Code
+  folder: a bookkeeping line of type `artifact-comment-monitor` (format
+  `v` 1) that names the published Artifacts the conversation watches for
+  comments, each `armed` (watched, its comments answered automatically)
+  or `stopped`, with when and its title. Claude Code writes the line again
+  whenever the set changes; on resume, each newer line stands for every
+  page watched now, and it starts watching again every page still
+  `armed`. A page belongs to the claude.ai account (and organization) that
+  published it. The line's keys were read from histories on disk; how a
+  resume reads them, from Claude Code 2.1.325's and 2.1.330's own code
+  (described here in our words, nothing copied). The manifest names the
+  Claude Code versions in `verified_on_code`.
 - **Log lines** (`log_lines`): the lines in the app's own log that showed
   what goes wrong when ownership is left behind: a worktree made afresh
   because the profile didn't own the old one, an unowned folder removed by
@@ -58,6 +75,26 @@ out), drops the old profile's cleanup sighting of it, moves the notes
 folder, and points the record's paths at the new profile. Both worktree
 files are rewritten whole, backed up first, so Undo puts them back byte for
 byte. Nothing inside a worktree is ever written.
+
+A move to **another** claude.ai account (or one whose account isn't
+known) adds one comment-watch line to each moved history that still
+watches a page: the pages it had stopped, as they were, and none watched.
+Without it the other account tries to restart each page on every resume
+and shows a notice for each ("Artifact comment monitor for … didn't
+resume"). The line goes after the history's last byte, never inside it;
+the engine checks the old bytes and exactly that line before the apps
+start, and Undo restores the original from its backup. A move between two
+profiles of the **same** account adds nothing and keeps the record's
+`publishedArtifacts` list. AJ-E2329 R11: each page has a publisher, the
+account the history was under where a line first named it watched (AI
+Juggler's own move records say where each move cut the history and whose
+each part is), so a move never stops a page of the account it goes to, and
+a move back to a page's publisher adds one line that watches again what AI
+Juggler itself stopped (found by where its own lines start and their exact
+bytes), never a page the user or Claude stopped or named since. `artifacts.json`, which a profile may keep
+beside its records, is the app's list of files its local agent mode saved;
+it has nothing of a conversation's published Artifacts, and a move leaves
+it where it is.
 
 The ownership check (Settings › Desktop apps › Moving conversations) finds
 conversations an older move left split: the worktree still owned by the
@@ -112,3 +149,9 @@ app never names a tool.
 4. Run `python3 scripts/claude_compat_check.py --selftest` and
    `cargo test -p juggler-adapters --test claude_move_matrix`, and walk a
    move of a conversation in its own worktree in the lab (AJ-E2323 PL1).
+5. When Claude Code itself updates: the check reads the end of each Claude
+   Code folder's newest histories for comment-watch lines
+   (`histories`, `watch_lines` in the verdict; 0 lines means none was
+   there to check this time). On drift, re-read how a resume treats the
+   line before adding the version to `verified_on_code`; the move adds no
+   line to a history whose watch lines it doesn't know, and says so.

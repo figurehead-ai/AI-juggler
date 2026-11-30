@@ -4,7 +4,8 @@
  * live state and today's totals from the engine status, a new choice
  * through the chat job's pick), R2 Recommended only while no model is in
  * use, R3 each job's row in plain words (on, Beta with its switch, off
- * and why; never a bare "Not yet"), and the audit's M2 (a job's chip lit
+ * and why; never a bare "Not yet"; D-157: the four on by default with
+ * their own switch, never Beta), and the audit's M2 (a job's chip lit
  * while it is on). The preview's data; the backend mocked.
  */
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -106,63 +107,89 @@ describe("AJ-E3826 R2: Recommended for this Mac only while no model is set up", 
   }
 });
 
-describe("AJ-E3826 R3: each AI job's row says its real state (D-149)", () => {
-  it("0.5.2 G72: the Watches row says its Beta's state, on and off", async () => {
-    const state = structuredClone(STATES.inuse!);
-    state.jobs = state.jobs.map((one) => (one.job === "watches" ? { ...one, beta_on: true } : one));
-    await show(state);
-    expect(lineOf("watches")).toBe("On · Beta with Bot’s own card");
-    expect(screen.getByTestId("models-job-covers-watches").textContent).toBe("Beta on: when Bot understands every part of a request, it asks you to confirm in its own card instead of the form");
-    expect(screen.getByTestId("models-beta-watches").getAttribute("aria-checked")).toBe("true");
-  });
+/** A state with these jobs switched off by the user (stored off). */
+function switchedOff(state: ModelsState, ...off: string[]): ModelsState {
+  return { ...state, jobs: state.jobs.map((info) => (off.includes(info.job) ? { ...info, state: info.job === "watches" ? info.state : "beta_off", beta_on: false, model_id: info.job === "watches" ? info.model_id : null, model_name: info.job === "watches" ? info.model_name : null } : info)) };
+}
 
-  it("in use: on with its model, Beta, or off and why, the notes from the models section; the chip lit while on", async () => {
+describe("AJ-E3826 R3: each AI job's row says its real state (D-149, D-157)", () => {
+  it("0.5.2 G72: the Watches row says its card's state, on and off, never Beta (D-157)", async () => {
     await show(STATES.inuse!);
-    expect(lineOf("review")).toBe("Off · Preferred over the plain review in 81 % of blind checks.");
-    expect(lineOf("chat")).toBe("On · Beta with Apple's on-device model");
-    expect(lineOf("attention")).toBe("On · Built from the facts, so it needs no model");
-    // D-154: the feed's AI summaries, an opt-in Beta with its honest note.
-    expect(lineOf("feed")).toBe("Off · Beta: preferred in 69 % of blind checks, but about 1 line in 5 got something wrong.");
-    expect(lineOf("digest")).toBe("On · Beta with Apple's on-device model");
-    // AJ-E3830 (0.5.2): Watches rides Bot's AI; its Beta is Bot's confirm card.
-    expect(lineOf("watches")).toBe("On · Fills in what it understands from your words; you check the form and save.");
-    expect(screen.getByTestId("models-beta-watches")).toBeTruthy();
-    expect(screen.getByTestId("models-job-covers-watches").textContent).toBe("Beta off: Bot opens the Watches form for you to check. Turn it on and, when Bot understands every part of a request, it asks you to confirm in its own card instead");
-    const lit = (job: string) => screen.getByTestId(`models-job-${job}`).querySelector("[data-on]") !== null;
-    expect(["review", "chat", "attention", "feed", "digest", "watches"].filter(lit)).toEqual(["chat", "attention", "digest", "watches"]);
-    // Bot's model is chosen in the card: its row has its switch, no picker.
-    expect(screen.getByTestId("models-beta-chat")).toBeTruthy();
-    expect(screen.queryByTestId("models-pick-chat")).toBeNull();
-    // AJ-E3820 R4: the turn review is an opt-in Beta like the others, its
-    // switch offered, and it says which tools it covers (R5).
-    expect(screen.getByTestId("models-beta-review")).toBeTruthy();
-    expect(screen.getByTestId("models-job-covers-review").textContent).toBe("For Claude Code and Codex in the terminal, whose turn ends AI Juggler sees");
+    expect(lineOf("watches")).toBe("On · with Bot’s own card");
+    expect(screen.getByTestId("models-job-covers-watches").textContent).toBe("On by default: when Bot understands every part of a request, it asks you to confirm in its own card instead of the form. Nothing is saved until you click");
+    expect(screen.getByTestId("models-beta-watches").getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByTestId("models-job-watches").textContent).not.toMatch(/Beta/);
   });
 
-  it("nothing on yet: each Beta off says what the tests found, with its switch", async () => {
+  it("D-157 (amended): every job on by default, with its model, its tests' numbers, its own switch, and no Beta anywhere", async () => {
+    await show(STATES.inuse!);
+    expect(lineOf("attention")).toBe("On · Built from the facts, so it needs no model");
+    for (const job of ["review", "chat", "feed", "digest"]) {
+      expect(lineOf(job)).toBe("On · with Apple's on-device model");
+      expect(screen.getByTestId(`models-beta-${job}`).getAttribute("aria-checked"), job).toBe("true");
+    }
+    // The note is the models section's, as the model the job runs on has it.
+    expect(screen.getByTestId("models-job-note-review").textContent).toBe("Preferred over the plain review in 81 % of blind checks; about 1 in 7 had a wrong detail.");
+    expect(screen.getByTestId("models-job-note-chat").textContent).toBe("Preferred over the plain answer in 75 % of blind checks; about 1 in 50 had a wrong detail.");
+    expect(screen.getByTestId("models-job-note-feed").textContent).toBe("Preferred in 69 % of blind checks; about 1 line in 5 got something wrong.");
+    // Beta is said nowhere on the jobs.
+    expect(screen.getByTestId("models-jobs").textContent).not.toMatch(/Beta/);
+    for (const toggle of screen.getAllByRole("switch")) expect(toggle.getAttribute("aria-label") ?? "").not.toMatch(/Beta/);
+    // The legend says it once: on by default, tagged AI, This is wrong, kept here, switch off here.
+    expect(screen.getByTestId("models-jobs-legend").textContent).toBe(
+      "Every job runs by default wherever a model can. What they write is tagged AI, with This is wrong beside it to mark a line that's wrong; your marks stay on this Mac. Switch any job off here.",
+    );
+    const lit = (job: string) => screen.getByTestId(`models-job-${job}`).querySelector("[data-on]") !== null;
+    expect(["review", "chat", "attention", "feed", "digest", "watches"].filter(lit)).toEqual(["review", "chat", "attention", "feed", "digest", "watches"]);
+    // Bot's model is chosen in the card: its row has its switch, no picker.
+    expect(screen.queryByTestId("models-pick-chat")).toBeNull();
+    // AJ-E3705 Part A: the review covers these tools in their apps too.
+    expect(screen.getByTestId("models-job-covers-review").textContent).toBe("For Claude Code and Codex, in the terminal or their app, when AI Juggler sees the turn end");
+  });
+
+  it("D-157: a job the user switched off says so, keeps its switch and its tests' numbers; Watches' card off says what Bot does instead", async () => {
+    await show(switchedOff(STATES.inuse!, "review", "feed", "watches"));
+    expect(lineOf("review")).toBe("Off · You switched it off");
+    expect(screen.getByTestId("models-job-note-review").textContent).toBe("Preferred over the plain review in 81 % of blind checks; about 1 in 7 had a wrong detail.");
+    expect(screen.getByTestId("models-beta-review").getAttribute("aria-checked")).toBe("false");
+    expect(lineOf("feed")).toBe("Off · You switched it off");
+    expect(lineOf("watches")).toBe("On · Fills in only what it understands, and you save. In testing it filled no field wrong.");
+    expect(screen.getByTestId("models-job-covers-watches").textContent).toBe("Off: Bot opens the Watches form for you to check. Switch it on and, when Bot understands every part of a request, it asks you to confirm in its own card instead");
+  });
+
+  it("a switch off writes the job's own switch, one job at a time", async () => {
+    await show(STATES.inuse!);
+    fireEvent.click(screen.getByTestId("models-beta-feed"));
+    await waitFor(() => expect(window.__AIJ_AI_JOBS__?.find((job) => job.job === "feed")?.beta_on).toBe(false));
+    expect(window.__AIJ_AI_JOBS__?.filter((job) => job.beta_on).map((job) => job.job)).toEqual(["review", "chat", "digest", "watches"]);
+  });
+
+  it("Bot's AI switched off: its row says so, with its switch and its numbers", async () => {
     await show(STATES.models!);
-    expect(lineOf("chat")).toBe("Off · Preferred over the plain answer in 75 % of blind checks.");
-    expect(lineOf("digest")).toBe("Off · Preferred over the plain roundup in 64 % of blind checks.");
-    expect(screen.getByTestId("models-beta-digest")).toBeTruthy();
+    expect(lineOf("chat")).toBe("Off · You switched it off");
+    expect(screen.getByTestId("models-job-note-chat").textContent).toBe("Preferred over the plain answer in 75 % of blind checks; about 1 in 50 had a wrong detail.");
+    expect(screen.getByTestId("models-beta-chat")).toBeTruthy();
     expect(screen.getByTestId("models-job-chat").querySelector("[data-on]")).toBeNull();
   });
 
-  it("AJ-E3820 R4: the turn review is built, so the cards name it as a Beta and Use it turns it on", async () => {
+  it("D-157: Use it turns back on what was switched off; the cards call a passed job Tested, never Beta", async () => {
     await show(STATES.models!);
     const rec = screen.getByTestId("models-recommended");
-    expect(rec.textContent).toContain("Turns on Turn reviews, Bot’s AI and Digest as Beta");
-    expect(lineOf("review")).toBe("Off · Preferred over the plain review in 81 % of blind checks.");
+    expect(rec.textContent).toContain("Turns Turn reviews, Bot’s AI, AI summaries in the feed and Digest back on, on this model.");
+    const chip = (name: string) => within(rec).getAllByRole("listitem").find((item) => item.textContent?.startsWith(name))?.textContent;
+    for (const name of ["Turn reviews", "Bot’s AI", "AI summaries in the feed", "Digest"]) expect(chip(name), name).toBe(`${name}·Tested`);
+    expect(rec.textContent).not.toMatch(/Beta/);
   });
 
   /** A job this version hasn't built (none today; the turn review was the
    * last, until AJ-E3820) is on no card. */
   const unbuilt = (state: ModelsState): ModelsState => ({ ...state, jobs: state.jobs.map((info) => (info.job === "review" ? { ...info, state: "off", why: "not_built", covers: [] } : info)) });
 
-  it("a job this version doesn't have is on no model card: no Turn reviews Beta beside Use it's promise", async () => {
+  it("a job this version doesn't have is on no model card: no Turn reviews beside Use it's promise", async () => {
     await show(unbuilt(STATES.models!));
     const rec = screen.getByTestId("models-recommended");
     expect(rec.textContent).not.toContain("Turn reviews");
-    expect(rec.textContent).toContain("Turns on Bot’s AI and Digest as Beta");
+    expect(rec.textContent).toContain("Turns Bot’s AI, AI summaries in the feed and Digest back on");
     for (const card of screen.getAllByTestId("model-card")) expect(card.textContent).not.toContain("Turn reviews");
   });
 
@@ -171,18 +198,20 @@ describe("AJ-E3826 R3: each AI job's row says its real state (D-149)", () => {
     const granite = screen.getAllByTestId("model-card").find((card) => card.dataset.model === "granite-4-1-3b-q4km")!;
     fireEvent.click(within(granite).getByTestId("model-download"));
     const dialog = await screen.findByTestId("models-approval");
-    expect(dialog.textContent).toContain("Passed our tests for Bot’s AI.");
+    expect(dialog.textContent).toContain("Passed our tests for Bot’s AI and AI summaries in the feed.");
   });
 
-  it("one job a download turns on is said in the singular", async () => {
+  it("a download's line names what will run on it (D-157)", async () => {
     await show(unbuilt(STATES.noapple!));
-    expect(screen.getByTestId("models-recommended").textContent).toContain("Then Bot’s AI starts as Beta;");
+    expect(screen.getByTestId("models-recommended").textContent).toContain("Then Bot’s AI and AI summaries in the feed run on it; each off again any time below.");
   });
 
-  it("a job's why is the notes of the model it would run on (Automatic's), not Bot's own pick", async () => {
-    await show(STATES.installed!);
-    expect(lineOf("chat")).toBe("On · Beta, your pick: Nemotron 3 Nano 4B");
+  it("a job's why is the notes of the model it runs on: Watches rides Bot's pick", async () => {
+    await show(switchedOff(STATES.installed!, "watches"));
+    expect(lineOf("chat")).toBe("On · your pick: Nemotron 3 Nano 4B");
+    // Nemotron's note (Bot's model), not Apple's (Automatic's).
     expect(lineOf("watches")).toBe("On · Fills in what it understands from your words; you check the form and save.");
+    expect(screen.getByTestId("models-job-note-digest").textContent).toBe("Preferred over the plain roundup in 64 % of blind checks; none of the 17 tested had a wrong detail.");
   });
 
   it("never a bare Not yet; a job stopped by an update says so, not 'not built'", async () => {

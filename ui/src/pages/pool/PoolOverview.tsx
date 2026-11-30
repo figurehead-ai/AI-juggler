@@ -121,21 +121,21 @@ function nowWords(open: readonly InstanceInfo[]): string {
   const states = open.map((session) => sessionState(session));
   const count = (n: number, words: string) => (n > 0 ? `${n} ${words}` : null);
   const parts = [count(states.filter((one) => one.state === "working" && !one.needs).length, "working"), count(states.filter((one) => one.needs).length, "asks you"), count(states.filter((one) => one.state === "idle" && !one.needs).length, "idle")].filter(Boolean);
-  return parts.join(" · ") || "Nothing open now";
+  return parts.join(" · ") || "No sessions now";
 }
 
 /** A fact read from elsewhere: its words once read, why it failed, how
  * many Retries, and Retry. */
 type FactRead = { value: string | null; what: string; failed: unknown; round: number; retry: () => void };
 
-/** "3 open · 1 in review", read with the pool's tasks. */
+/** "3 open tasks · 1 in review", read with the pool's tasks. */
 function useTaskWords(poolId: string): FactRead {
   const { counts, failed, round, retry } = useTaskCounts(poolId);
   const read = { what: "its tasks", failed, round, retry };
   if (!counts) return { ...read, value: null };
   const open = counts.ready + counts.todo + counts.in_progress + counts.in_review + counts.blocked;
-  if (open === 0) return { ...read, value: "None open" };
-  return { ...read, value: [`${open} open`, counts.in_review > 0 ? `${counts.in_review} in review` : null, counts.blocked > 0 ? `${counts.blocked} blocked` : null].filter(Boolean).join(" · ") };
+  if (open === 0) return { ...read, value: "No open tasks" };
+  return { ...read, value: [`${open} open ${open === 1 ? "task" : "tasks"}`, counts.in_review > 0 ? `${counts.in_review} in review` : null, counts.blocked > 0 ? `${counts.blocked} blocked` : null].filter(Boolean).join(" · ") };
 }
 
 /** AJ-E1552: a fact's value, a skeleton only while it's read, then an

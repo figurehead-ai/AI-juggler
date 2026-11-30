@@ -31,11 +31,15 @@ use std::path::{Path, PathBuf};
 use juggler_adapter::compat::{CompatFeature, Gate, Span};
 use juggler_adapter::error::AdapterError;
 use juggler_adapter::moving::{
-    Appended, Carried, HoldWhy, InPlaceMove, MemberSide, MoveCheck, MoveMember, MovePlan,
-    MoveRequest, MoveStep, NotesChoice, ProcView, Refusal, Retained, Split, Tidied, Writer,
+    Appended, Carried, HoldWhy, InPlaceMove, LeftWatching, MemberSide, MoveCheck, MoveMember,
+    MovePlan, MoveRequest, MoveStep, Moved, NotesChoice, ProcView, Refusal, Retained, Split,
+    Tidied, Writer,
 };
 
+mod monitors;
+mod publishers;
 mod shape;
+mod watching;
 mod worktrees;
 mod writers;
 
@@ -532,6 +536,7 @@ fn moved_record(
     root: bool,
     family: &BTreeSet<String>,
     edits: &Edits,
+    one_account: bool,
 ) -> serde_json::Value {
     let mut value = record.value.clone();
     edits.rehome(&mut value);
@@ -540,7 +545,9 @@ fn moved_record(
     }
     if let Some(object) = value.as_object_mut() {
         for key in ACCOUNT_BOUND.iter().chain(STALE_RUNTIME.iter()) {
-            object.remove(*key);
+            if !(one_account && watching::ACCOUNT_OWNED.contains(key)) {
+                object.remove(*key);
+            }
         }
         object.retain(|key, _| !key.starts_with("remoteControl"));
         // The moved conversation's own parent stays behind: on the target
@@ -599,8 +606,16 @@ fn rebound(value: &mut serde_json::Value, rebind: &HashMap<String, String>) -> b
 }
 
 impl InPlaceMove for ClaudeMove {
-    #[allow(clippy::too_many_lines, reason = "one plan, read top to bottom")]
     fn plan(&self, request: &MoveRequest) -> Result<MovePlan, AdapterError> {
+        self.plan_with(request, &[])
+    }
+
+    #[allow(clippy::too_many_lines, reason = "one plan, read top to bottom")]
+    fn plan_with(
+        &self,
+        request: &MoveRequest,
+        earlier: &[Moved],
+    ) -> Result<MovePlan, AdapterError> {
         let source = &request.source;
         let target = &request.target;
         let mut b = Builder {
@@ -708,6 +723,13 @@ impl InPlaceMove for ClaudeMove {
         if source.host_dir.is_some() && canonical.is_none() {
             b.refuse("the Claude app has no record of this conversation in the source profile");
         }
+        // AJ-E2329: one claude.ai account (and organization) on both sides?
+        let record = canonical
+            .as_ref()
+            .map(|id| source_records[id].path.as_path());
+        let owners = watching::owners(request, record);
+        let one_account = owners.0.is_some() && owners.0 == owners.1;
+        let mut tally = watching::Tally::default();
         let mut rebind: HashMap<String, String> = HashMap::new();
         let mut family: BTreeSet<String> = BTreeSet::new();
         if let Some(canonical) = &canonical {
@@ -896,6 +918,17 @@ impl InPlaceMove for ClaudeMove {
                         }
                     }
                     b.carry(history, &to, true, HoldWhy::DivergentBranch);
+                    // AJ-E2329: on another account its watched Artifacts
+                    // can't be watched; the moved history stops them.
+                    if !one_account {
+                        watching::leave(
+                            &mut b,
+                            (history, &to),
+                            (&conversation, &name),
+                            (earlier, &owners),
+                            &mut tally,
+                        );
+                    }
                     // Its folder: everything but its outputs, which old
                     // messages name by their full path.
                     let folder = project.join(&conversation);
@@ -981,6 +1014,8 @@ impl InPlaceMove for ClaudeMove {
             b.plan.members.push(member);
         }
 
+        tally.into_plan(&mut b.plan);
+
         // The project's shared notes, for the moved conversation's project.
         if let Some(project) = b
             .plan
@@ -1064,7 +1099,7 @@ impl InPlaceMove for ClaudeMove {
                     let root = record.conversation == request.conversation;
                     b.plan.steps.push(MoveStep::WriteRecord {
                         path: folder.join(format!("{id}.json")),
-                        value: moved_record(record, &rebind, root, &family, &edits),
+                        value: moved_record(record, &rebind, root, &family, &edits, one_account),
                     });
                 }
             }
@@ -1307,6 +1342,14 @@ impl InPlaceMove for ClaudeMove {
 
     fn repair(&self, split: &Split, version: Option<&str>) -> MovePlan {
         worktrees::repair(split, version)
+    }
+
+    fn left_watching(&self, moves: &[Moved]) -> Vec<LeftWatching> {
+        watching::left_watching(moves)
+    }
+
+    fn stop_watching(&self, found: &LeftWatching) -> MovePlan {
+        watching::stop_watching(found)
     }
 
     fn also_tidied(&self, hosts: &[PathBuf]) -> Result<Vec<Tidied>, String> {

@@ -21,6 +21,7 @@ Research `docs/research/grok.md` (xAI's docs and the Apache-2.0
 | Req.1 isolation: `GROK_HOME` per account, pinned after Launch-settings overrides; the default `~/.grok` runs with it unset; `GROK_AUTH_PATH` and an inherited `XAI_API_KEY` removed | `adapter_conformance` (`grok_build::*`); `grok_build_adapter::each_account_has_its_own_home_and_never_runs_the_users_claude_setup`; `grok_provider::grok_build_is_listed_isolated_and_says_its_limits_arent_read` | pass | pass | PASS | branch head | 2026-10-24 | claude-opus |
 | Req.2 the user's Claude and Cursor setups stay out: every launch, the sign-in and the copyable line set `GROK_CLAUDE_{AGENTS,HOOKS,MCPS,RULES,SKILLS}_ENABLED=0` and the `GROK_CURSOR_*` ones, and no override changes them (`HarnessAdapter::launch_fixed_env`; the kit checks it for every tool) | `grok_build_adapter::{each_account_has_its_own_home_and_never_runs_the_users_claude_setup, sign_in_runs_grok_login_in_the_accounts_home}`; kit `pins_env_after_overrides`; `grok_provider` (the shell line) | pass | pass | PASS | branch head | 2026-10-24 | claude-opus |
 | Req.3 sessions from `sessions/<encoded folder>/<id>/summary.json` (a shortened folder's `.cwd` file read), a sub-agent's left out; found for a launch; resumed `--resume <id>`; a running `grok` recognised, helpers not; their folders become projects | `grok_sessions` unit tests; `grok_build_adapter::sessions_are_listed_resumed_and_told_from_helpers`; kit `finds_and_resumes_sessions`; `grok_provider::its_sessions_become_projects_and_its_default_home_is_never_written` | pass | pass | PASS | branch head | 2026-10-24 | claude-opus |
+| Req.3 `-c`/`--continue` (2026-11-28): a Grok the user runs as `grok -c`, `--continue` or `-p … -c` continues its folder's latest session, so it is a session naming no conversation (its own files tell which, as for every session); AI Juggler's own resume always names the conversation (`--resume <id>`, never `-c`, which takes the folder's newest, maybe not the one picked), and an id `-c` or `--continue` is refused as an option | `cargo test -p juggler-adapters --test grok_build_adapter a_continued_session_is_a_session_and_ai_juggler_resumes_only_by_id` | pass | pass | PASS | this commit | 2026-11-28 | claude-opus |
 | Req.4 usage: the weekly pool is unknown and said so ("Grok Build doesn't report its limits to AI Juggler yet"); no usage is claimed | `grok_provider::grok_build_is_listed_isolated_and_says_its_limits_arent_read`; kit `labels_usage_honestly` | pass | pass | PASS | branch head | 2026-10-24 | claude-opus |
 | Req.4 tokens measured from `signals.json`; a 402 read as the pool exhausted | not built: `signals.json`'s fields and the 402's exact output aren't documented, and no field is guessed | — | — | UNPROVEN | branch head | 2026-10-24 | claude-opus |
 | Sign-in: Grok's own `grok login`; the probe reads each `auth.json` entry's `auth_mode` (in `sign_in.rs`), never a key, token or email | `grok_build_adapter::{the_sign_in_probe_reads_modes_never_values, sign_in_runs_grok_login_in_the_accounts_home}`; `no_bare_tools::no_sign_in_file_is_read` | pass | pass | PASS | branch head | 2026-10-24 | claude-opus |
@@ -40,6 +41,16 @@ Research `docs/research/grok.md` (xAI's docs and the Apache-2.0
 - Whether two homes signed in as one identity sign each other out.
 - No update check: Grok Build updates itself (`grok update`), and no
   public package list is asked.
+
+## Verdicts per requirement (2026-11-28, claude-opus, release/0.5.3)
+
+| R | Verdict |
+|---|---|
+| R1 the official `grok` by path and version; `GROK_HOME` | PASS (test: `grok_build_adapter::the_official_grok_is_found_by_path_and_kind_never_the_unofficial_script`, `each_account_has_its_own_home_and_never_runs_the_users_claude_setup`) |
+| R2 `GROK_CLAUDE_*_ENABLED=0` and the Cursor ones | PASS (test: `grok_build_adapter::each_account_has_its_own_home_and_never_runs_the_users_claude_setup`, kit `pins_env_after_overrides`); a Claude hook never firing inside a real Grok: sign-in sitting |
+| R3 sessions from `summary.json`; `--resume` and `-c` | PASS on fixtures (test: `grok_build_adapter::sessions_are_listed_resumed_and_told_from_helpers`, `a_continued_session_is_a_session_and_ai_juggler_resumes_only_by_id`); real `summary.json` and `signals.json` fields: sign-in sitting |
+| R4 the weekly pool unknown, said so | PASS (test: `grok_provider::grok_build_is_listed_isolated_and_says_its_limits_arent_read`) |
+| R4 tokens from `signals.json`; a 402 as the pool exhausted | sign-in sitting (its fields and the 402's output must be read from a real Grok first; then built) |
 
 ## Redaction checklist
 

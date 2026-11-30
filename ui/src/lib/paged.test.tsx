@@ -153,6 +153,30 @@ describe("usePagedList", () => {
     expect(rail.list!.items.map((r) => r.id)).toEqual(["new0", "new1"]);
     expect(own.list!.items.map((r) => r.id)).toEqual(["old0"]);
   });
+
+  // AJ-E805 R3 (idle CPU): each change read Needs you's list once for each
+  // place showing it (four a change on the 0.5.3 probe).
+  it("a change reads a shared list once, however many places show it, and every one shows that read", async () => {
+    let all = rows(1, "old");
+    const { asked, fetchPage, release } = backend(() => all);
+    const places = [{}, {}, {}] as { list?: Paged<Row> }[];
+    const own: { list?: Paged<Row> } = {};
+    render(
+      <>
+        {places.map((out, at) => <Probe key={at} listKey="notices:needs" fetchPage={fetchPage} shared out={out} />)}
+        <Probe listKey="notices:needs" fetchPage={fetchPage} out={own} />
+      </>,
+    );
+    await release();
+    const first = asked.length;
+    all = rows(2, "new");
+    act(() => refreshPaged("notices:"));
+    // One read for the three shared places, one for the list of its own.
+    expect(asked.length - first).toBe(2);
+    await release();
+    for (const out of places) expect(out.list!.items.map((r) => r.id)).toEqual(["new0", "new1"]);
+    expect(own.list!.items.map((r) => r.id)).toEqual(["new0", "new1"]);
+  });
 });
 
 describe("PagedList", () => {

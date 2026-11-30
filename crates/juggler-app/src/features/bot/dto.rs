@@ -250,6 +250,8 @@ pub enum BotOutcome {
     General,
     /// AJ-E3825: the engine failed: one plain line with its fix.
     Failed,
+    /// AJ-E3804 R3: the user stopped the answer; nothing it wrote is kept.
+    Stopped,
 }
 
 impl BotOutcome {
@@ -268,6 +270,7 @@ impl BotOutcome {
             Self::WatchDraft => "watch_draft",
             Self::General => "general",
             Self::Failed => "failed",
+            Self::Stopped => "stopped",
         }
     }
 
@@ -285,6 +288,7 @@ impl BotOutcome {
             "watch_draft" => Self::WatchDraft,
             "general" => Self::General,
             "failed" => Self::Failed,
+            "stopped" => Self::Stopped,
             _ => Self::Rows,
         }
     }

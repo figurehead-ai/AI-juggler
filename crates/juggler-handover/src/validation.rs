@@ -277,6 +277,14 @@ pub fn validation_matrix() -> Vec<PairCell> {
             "Not available: Z Code keeps the chat in a database whose layout changes between versions, so moving it stays off until it works on two versions".to_owned(),
         ],
     ));
+    // Into Z Code the ceiling stays F0 (re-derived 2026-11-28, AJ-E1605
+    // R6): it once rested on "its terminal takes no first message", stale
+    // since round 3 (Z Code runs only through its app server). It rests now
+    // on the switch itself: a replay starts its target with the story as a
+    // first message (`LaunchMode::Primed`), and Z Code's driven start takes
+    // none (`Plan` carries no prompt; its terminal is refused), so a switch
+    // into it can't replay. What does come in is a handover, through Z
+    // Code's own import (`importedHistory`, no model call): notes, F0.
     for (from, to, ceiling, note) in [
         (
             "claude-code",
@@ -294,7 +302,7 @@ pub fn validation_matrix() -> Vec<PairCell> {
             "claude-code",
             "zcode",
             FidelityLabel::F0,
-            "Z Code's terminal takes no first message, so a switch can't start it from a story",
+            "Handover notes only: a switch starts its target with the story as a first message, and Z Code takes none (its app ships no terminal, and its app server opens a session empty or with a chat it imports); a handover comes in through Z Code's own import, with no model call",
         ),
         (
             "zcode",
@@ -306,7 +314,7 @@ pub fn validation_matrix() -> Vec<PairCell> {
             "codex",
             "zcode",
             FidelityLabel::F0,
-            "Z Code's terminal takes no first message, so a switch can't start it from a story",
+            "Handover notes only: a switch starts its target with the story as a first message, and Z Code takes none (its app ships no terminal, and its app server opens a session empty or with a chat it imports); a handover comes in through Z Code's own import, with no model call",
         ),
         (
             "zcode",

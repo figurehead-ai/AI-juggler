@@ -377,13 +377,13 @@ export function IndicatorLegend({ compact = false }: { compact?: boolean }) {
         ))}
         <div className="contents">
           <dt>
-            <span className="inline-flex items-center whitespace-nowrap rounded border border-warning/40 bg-warning-soft px-1 text-label font-medium text-warning">stale - 3m</span>
+            <StaleChip caption="stale - 3m" />
           </dt>
           <dd className="text-muted">a reading stopped updating</dd>
         </div>
       </dl>
       <LegendLevels />
-      <span className="border-t border-hairline pt-1.5 text-muted">An App's icon is in full colour while it needs you or is open; muted otherwise.</span>
+      <span className="border-t border-hairline pt-1.5 text-muted">An App's icon is always in full colour; its dot, its words and its order say whether it runs.</span>
     </div>
   );
 }

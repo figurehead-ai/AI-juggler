@@ -267,6 +267,7 @@ jobs:
           python3 scripts/release_scope.py report 0.4 >/dev/null
           python3 scripts/signoff_record.py --selftest
           python3 scripts/apple_retry.py --selftest
+          bash scripts/sign_macos.sh --selftest
           python3 scripts/updater_sig_check.py --selftest
       - name: Tool capabilities manifest
         run: python3 scripts/capabilities.py check

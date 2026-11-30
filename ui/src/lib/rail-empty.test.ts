@@ -5,7 +5,7 @@
  * open yet": 0.5.0 showed it whenever no session was known.
  */
 import { describe, expect, it } from "vitest";
-import { buildLines } from "./rail-lines";
+import { buildLines, type Line } from "./rail-lines";
 import { railEmptyWords } from "./rail-empty";
 import { DEFAULT_VIEW, parseQuery } from "./rail-view";
 import type { KnownPlaceInfo } from "./ipc/places";
@@ -36,9 +36,19 @@ describe("AJ-E2327 the rail's empty state", () => {
   });
 
   it("shows when nothing is open, worded for its lens", () => {
-    expect(railEmptyWords("place", lines([known("work")]))?.title).toBe("No apps open yet");
-    expect(railEmptyWords("account", lines([], "account"))?.title).toBe("Nothing open on your accounts yet");
-    expect(railEmptyWords("pool", lines([]))?.title).toBe("Nothing open in your pools yet");
+    expect(railEmptyWords("place", lines([known("work")]))?.title).toBe("No sessions yet");
+    expect(railEmptyWords("account", lines([], "account"))?.title).toBe("No sessions on your accounts yet");
+    expect(railEmptyWords("pool", lines([]))?.title).toBe("No sessions in your pools yet");
+  });
+
+  it("says none is running, not \"yet\", when the rail lists past sessions (0.5.3 SU1 walk)", () => {
+    // The lab's rail: "Inactive apps · 2 apps · 7 sessions", then "Also: 7 ended today".
+    const folded: Line[] = [{ kind: "section", id: "idle", count: 2, sessions: 7 }, { kind: "also" }];
+    expect(railEmptyWords("place", folded)?.title).toBe("No sessions running");
+    expect(railEmptyWords("account", folded)?.title).toBe("No sessions running on your accounts");
+    expect(railEmptyWords("pool", folded)?.title).toBe("No sessions running in your pools");
+    // An App remembered with no session at all is still "yet".
+    expect(railEmptyWords("place", [{ kind: "section", id: "idle", count: 1, sessions: 0 }, { kind: "also" }])?.title).toBe("No sessions yet");
   });
 
   it("points at Running, not added when an app there can be added", () => {

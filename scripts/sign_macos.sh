@@ -27,49 +27,142 @@ set -euo pipefail
 # What users install is world-readable; credentials get 077 where written.
 umask 022
 
-tarball="$1"
-out="$2"
 here="$(cd "$(dirname "$0")" && pwd)"
 retry=(python3 "$here/apple_retry.py" --)
-# hdiutil again while the image is busy (exit 16, EBUSY): macOS's disk
-# image helper or Spotlight can still hold an image just made or
-# detached, as on the 2026-10-21 rehearsal's Nightly edition. Any other
-# failure stops at once.
+# AJ-E2028: hdiutil runs without -quiet (which closes its stdout and
+# stderr, so a failure said nothing: the 0.5.2 Nightly's dispatched run
+# 46100223190 stopped on `hdi create -quiet` with exit 1 and no reason).
+# Its output is kept in a file; on any failure the command, its exit code
+# and its stderr (and stdout, if any) are printed before it stops.
+#
+# Retried: only the exit codes proven to pass on a second try. 16
+# (EBUSY): macOS's disk image helper or Spotlight can still hold an image
+# just made or detached, as on the 2026-10-21 rehearsal's Nightly edition.
+# None other is proven: run 46100223190's exit 1 passed on the scheduled
+# run of the same commit, but with its reason hidden it is not known to
+# be transient, and the other failed release runs kept on GitHub
+# (rehearsals and Nightlies, 2026-10-29 to 2026-11-28) have no hdiutil
+# failure. Add a code here only with a real run's log behind it.
+hdi_transient=(16)
+# hdiutil once, its stdout and stderr kept in "$hdi_dir"; sets hdi_status.
+hdi_run() {
+  hdi_dir="${work:?}/hdiutil"
+  mkdir -p "$hdi_dir"
+  hdi_status=0
+  hdiutil "$@" >"$hdi_dir/out" 2>"$hdi_dir/err" || hdi_status=$?
+}
+# What failed: the command, its exit code, what hdiutil said.
+hdi_report() {
+  local command
+  printf -v command ' %q' "$@"
+  echo "::error::hdiutil failed (exit $hdi_status): hdiutil$command" >&2
+  if [ -s "$hdi_dir/err" ]; then
+    sed 's/^/  stderr: /' "$hdi_dir/err" >&2
+  else
+    echo "  stderr: (empty)" >&2
+  fi
+  if [ -s "$hdi_dir/out" ]; then sed 's/^/  stdout: /' "$hdi_dir/out" >&2; fi
+}
+hdi_is_transient() {
+  local code
+  for code in "${hdi_transient[@]}"; do [ "$1" -eq "$code" ] && return 0; done
+  return 1
+}
 hdi() {
-  local attempt status
+  local attempt
   for attempt in 1 2 3 4 5; do
-    status=0
-    hdiutil "$@" || status=$?
-    [ "$status" -eq 16 ] || return "$status"
-    echo "hdiutil $1: the image is busy (try $attempt of 5)" >&2
+    hdi_run "$@"
+    [ "$hdi_status" -eq 0 ] && return 0
+    if ! hdi_is_transient "$hdi_status" || [ "$attempt" -eq 5 ]; then
+      hdi_report "$@"
+      return "$hdi_status"
+    fi
+    echo "hdiutil $1: exit $hdi_status, retried (try $attempt of 5): $(head -n 1 "$hdi_dir/err")" >&2
     sleep $((attempt * 3))
   done
-  return 16
 }
 # Detach a mounted image. A busy detach can still finish on its own a
 # moment later, so the next try then fails with "not mounted" (the 0.2.0
 # rehearsal's Nightly edition): once the mount point is gone, it's done.
-# The last try forces it.
+# The last try forces it; if that fails too, what hdiutil said is printed.
 detach() {
-  local mount attempt status
+  local mount attempt
   mount="$(cd "$1" && pwd -P)"
   for attempt in 1 2 3 4 5; do
-    status=0
     if [ "$attempt" -lt 5 ]; then
-      hdiutil detach -quiet "$mount" || status=$?
+      hdi_run detach "$mount"
     else
-      hdiutil detach -quiet -force "$mount" || status=$?
+      hdi_run detach -force "$mount"
     fi
-    [ "$status" -eq 0 ] && return 0
+    [ "$hdi_status" -eq 0 ] && return 0
     mounted "$mount" || return 0
-    echo "hdiutil detach: the image is busy (try $attempt of 5, exit $status)" >&2
-    sleep $((attempt * 3))
+    echo "hdiutil detach: the image is busy (try $attempt of 5, exit $hdi_status)" >&2
+    [ "$attempt" -lt 5 ] && sleep $((attempt * 3))
   done
-  return "$status"
+  hdi_report detach -force "$mount"
+  return "$hdi_status"
 }
 mounted() {
   mount | grep -qF " on $1 ("
 }
+
+# AJ-E2028 R3: `sign_macos.sh --selftest` runs `hdi` against a stand-in
+# hdiutil on PATH (it exits with the codes given in HDI_CODES, one per
+# call, and writes HDI_ERR to stderr), with no waits.
+if [ "${1:-}" = "--selftest" ]; then
+  work="$(mktemp -d "${TMPDIR:-/tmp}/sign-selftest.XXXXXX")"
+  trap 'rm -rf -- "$work"' EXIT
+  mkdir -p "$work/bin"
+  cat >"$work/bin/hdiutil" <<'STANDIN'
+#!/usr/bin/env bash
+n=$(( $(cat "$HDI_CALLS" 2>/dev/null || echo 0) + 1 ))
+echo "$n" >"$HDI_CALLS"
+read -r -a codes <<<"$HDI_CODES"
+code="${codes[$((n - 1))]:-0}"
+[ "$code" -eq 0 ] || echo "$HDI_ERR" >&2
+exit "$code"
+STANDIN
+  chmod 755 "$work/bin/hdiutil"
+  failed=0
+  # A case: CODES, then what must hold: the status, the calls, and the
+  # text the log must (+) or must not (-) hold.
+  check() {
+    local name="$1" codes="$2" want_status="$3" want_calls="$4"
+    shift 4
+    local log="$work/$name.log" status=0 calls pattern
+    rm -f "$work/calls"
+    (
+      sleep() { :; }
+      PATH="$work/bin:$PATH" HDI_CODES="$codes" HDI_CALLS="$work/calls" \
+        HDI_ERR="hdiutil: create failed - stand-in reason $name" \
+        hdi create -volname "Some Product" -ov "$work/rw.dmg"
+    ) 2>"$log" || status=$?
+    calls="$(cat "$work/calls")"
+    [ "$status" -eq "$want_status" ] || { echo "  $name: status $status, wanted $want_status" >&2; failed=1; }
+    [ "$calls" -eq "$want_calls" ] || { echo "  $name: $calls calls, wanted $want_calls" >&2; failed=1; }
+    for pattern in "$@"; do
+      case "$pattern" in
+        +*) grep -qF -- "${pattern#+}" "$log" || { echo "  $name: the log lacks '${pattern#+}'" >&2; sed 's/^/    | /' "$log" >&2; failed=1; } ;;
+        -*) ! grep -qF -- "${pattern#-}" "$log" || { echo "  $name: the log has '${pattern#-}'" >&2; failed=1; } ;;
+      esac
+    done
+  }
+  # Busy twice, then made: retried, done, no failure line.
+  check transient "16 16 0" 0 3 "+exit 16, retried (try 1 of 5): hdiutil: create failed - stand-in reason transient" "+(try 2 of 5)" "-hdiutil failed"
+  # Exit 1 (run 46100223190's): stops at once, says the command, the code
+  # and the stderr.
+  check other "1 0" 1 1 "+hdiutil failed (exit 1): hdiutil create -volname Some\\ Product -ov $work/rw.dmg" "+  stderr: hdiutil: create failed - stand-in reason other" "-retried"
+  # Busy every time: five tries, then the same failure line.
+  check busy "16 16 16 16 16 16" 16 5 "+(try 4 of 5)" "-(try 5 of 5)" "+hdiutil failed (exit 16): hdiutil create" "+  stderr: hdiutil: create failed - stand-in reason busy"
+  # Made at once: nothing printed.
+  check ok "0" 0 1 "-hdiutil"
+  [ "$(cat "$work/ok.log")" = "" ] || { echo "  ok: printed something" >&2; failed=1; }
+  if [ "$failed" -eq 0 ]; then echo "sign_macos selftest: ok"; exit 0; fi
+  echo "sign_macos selftest: FAILED" >&2; exit 1
+fi
+
+tarball="$1"
+out="$2"
 rehearsal="${REHEARSAL:-}"
 : "${VERSION:?}" "${PREFIX:?}"
 
@@ -250,19 +343,19 @@ stage="$work/dmg"
 mkdir -p "$stage"
 ditto "$app" "$stage/$product.app"
 ln -s /Applications "$stage/Applications"
-hdi create -quiet -volname "$product" -srcfolder "$stage" -fs HFS+ -format UDRW -ov "$work/rw.dmg"
+hdi create -volname "$product" -srcfolder "$stage" -fs HFS+ -format UDRW -ov "$work/rw.dmg"
 icon="$(find "$app/Contents/Resources" -name '*.icns' -print -quit)"
 if [ -n "$icon" ] && [ -x /usr/bin/SetFile ]; then
   mount="$work/mount"
   mkdir -p "$mount"
-  hdi attach -quiet -nobrowse -mountpoint "$mount" "$work/rw.dmg"
+  hdi attach -nobrowse -mountpoint "$mount" "$work/rw.dmg"
   cp "$icon" "$mount/.VolumeIcon.icns"
   chmod 644 "$mount/.VolumeIcon.icns"
   /usr/bin/SetFile -a C "$mount"
   detach "$mount"
 fi
 dmg="$out/${PREFIX}-${VERSION}-universal.dmg"
-hdi convert -quiet "$work/rw.dmg" -format UDZO -o "$dmg" -ov
+hdi convert "$work/rw.dmg" -format UDZO -o "$dmg" -ov
 sign "$dmg"
 notarize "$dmg"
 staple "$dmg"

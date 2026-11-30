@@ -6,9 +6,12 @@
 //!
 //! **R5: no review for a turn whose end AI Juggler can't see.** Only an
 //! App whose tool reports each turn's end ([`Observes::TURN_ENDS`] for its
-//! kind) and whose transcripts the turn reader reads gets one; a desktop
-//! app's conversation, or a tool that says only that it is busy, does
-//! not. [`covered_tools`] is the same rule for the router's query.
+//! kind) and whose transcripts the turn reader reads gets one; a tool
+//! that says only that it is busy does not. A desktop app's conversation
+//! gets one when its adapter declares its turn ends there (AJ-E3705: its
+//! conversations are transcripts the reader reads, the Claude app's Code
+//! tab and the Codex app). [`covered_tools`] is the same rule for the
+//! router's query; the feed marks each post by it (`feed::turns::mark`).
 //!
 //! Read only while Last messages is on (the agent's words are read, as
 //! the page's conversation): off, nothing is read.
@@ -16,7 +19,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use juggler_adapter::Observes;
+use juggler_adapter::{Capabilities, Observes};
 use juggler_adapters::turn_changes::{TurnChanges, turn_changes};
 use juggler_core::model::{HarnessId, SessionId};
 
@@ -53,7 +56,8 @@ impl Read {
 }
 
 /// Whether a tool's App of this kind tells each turn's end, and the turn
-/// reader reads its transcripts.
+/// reader reads its transcripts (or, AJ-E3705 Part C, its store's turns:
+/// the readers below take a store's link as they take a file).
 pub(crate) fn sees_turn_ends(state: &AppState, tool: &str, desktop: bool) -> bool {
     state
         .registry
@@ -65,20 +69,27 @@ pub(crate) fn sees_turn_ends(state: &AppState, tool: &str, desktop: bool) -> boo
             } else {
                 observes.cli
             };
-            kind.contains(Observes::TURN_ENDS) && adapter.reports_activity()
+            // Its transcripts' work is read, or (AJ-E3705 Part C) its
+            // store's turns.
+            kind.contains(Observes::TURN_ENDS)
+                && (adapter.reports_activity()
+                    || adapter.capabilities().contains(Capabilities::STORED_TURNS))
         })
 }
 
-/// The tools whose turns are reviewed (R5, the router's query): their
-/// command-line Apps tell each turn's end and their transcripts are read.
-/// Tool ids, in the registry's order.
+/// The tools whose turns are reviewed (R5, the router's query): an App
+/// of theirs, command-line or desktop, tells each turn's end and their
+/// transcripts are read (which kind is each post's own word,
+/// `FeedAuthorInfo::turn_ends`). Tool ids, in the registry's order.
 #[must_use]
 pub fn covered_tools(state: &AppState) -> Vec<String> {
     state
         .registry
         .ids()
         .into_iter()
-        .filter(|id| sees_turn_ends(state, id.as_str(), false))
+        .filter(|id| {
+            sees_turn_ends(state, id.as_str(), false) || sees_turn_ends(state, id.as_str(), true)
+        })
         .map(|id| id.as_str().to_owned())
         .collect()
 }

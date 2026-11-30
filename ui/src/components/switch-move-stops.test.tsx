@@ -86,6 +86,7 @@ const OFFER: MoveOfferInfo = {
   app: true,
   prompts: [],
   carried: [],
+  stays: [],
 };
 
 beforeEach(async () => {

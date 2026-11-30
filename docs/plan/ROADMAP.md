@@ -95,6 +95,8 @@ rule (D-24's three days of use) applies from then on.
 candidate with nothing scored under 4, the full preflight passes, the
 maintainer has used it, and its findings are fixed.
 
+**Deferred (D-155):** AJ-E2113, AJ-E3210, AJ-E3304, AJ-E3306, AJ-E3307, AJ-E2311 — to 0.5, the first Stable: 0.4.9 stays on Beta and is never promoted (the maintainer, 2026-11-28); each is finished in 0.5's scope, or marked there with evidence where 0.5's changes made it no longer apply.
+
 ### 0.4.1 — the Floor from the maintainer's findings
 
 Added after 0.4.0 from the maintainer's Floor findings. D-90
@@ -138,8 +140,8 @@ The bugs 0.4.6's exit RC (rc3h) deferred and the soak's findings, shipped as a 0
 
 **Intent.** Bring the tools people use next, let work move between
 people as easily as between accounts, and make AI Juggler a macOS
-release people can rely on. It may start before the first Stable, a
-0.4.x, and 0.4.x fixes preempt it (D-104, amending D-85); the order is
+release people can rely on. **0.5 is the first Stable (D-155, superseding D-85's "a 0.4.x")**;
+0.4.x fixes preempted it until then (D-104); the order is
 [0.5-order.md](0.5-order.md). 0.5 ships to Beta first, then to Stable
 under D-24.
 
@@ -161,7 +163,7 @@ under D-24.
 | Each release's sign-off recorded from the Stable approval (D-109) | AJ-E807 |
 | What walking 0.4.8 found and its beta soak finds, fixed on release/0.4.9 and merged in (no separate 0.4.9: every known bug ships in 0.5.0): limits after a reset read the same everywhere, the Parked card, short time words, Bring in's running sessions, New session's sheet and memory, the pool wizard's pick, This Mac's room, the lab and test tools | AJ-E2312 |
 | Release speed: beta promotes the tested nightly, CI builds once and tests what changed (D-99; planned after 0.4.1) | AJ-E2020 |
-| Calm attention: four levels read from one place, each need loud once per area, a quieter look (section labels, no borders, App icons muted until they need you), every collapsible kept, on every screen: the 0.5 Stable doesn't ship with a screen on the old look (D-117) | E36 |
+| Calm attention: four levels read from one place, each need loud once per area, a quieter look (section labels, no borders, App icons in full colour with state in the dot, the words and the order (PAT-COLOR-4, rewritten 2026-11-28)), every collapsible kept, on every screen: the 0.5 Stable doesn't ship with a screen on the old look (D-117) | E36 |
 | Home as an activity feed: what needs you pinned on top, then what happened, newest first and rolled up, with a "while you were away" digest; Your apps and Runway by account beside it (D-118) | E37 |
 | AI jobs through one router, and Chat v1. **Rescoped 2026-11-18 (ADR-0033, 659da7fec):** 0.5 ships no model-written text; Chat v1 ships as the look-up view (found records with links, no written answer); the downloaded-model parts and written answers are not shipped (D-120, D-121) | E38 |
 | The digest: a cross-agent scheduler posting short items to the feed, consolidated notifications and a non-AI rollup (D-132, ADR-0036) | AJ-E3712 |
@@ -169,15 +171,18 @@ under D-24.
 | The Models area: a `models` section of the remote config, a recommendation for this Mac, Settings > AI > Models, downloads with size, free-disk check and hash, and the disk rules of AJ-E3803 (D-131) | AJ-E3803, AJ-E3810, AJ-E3811, AJ-E3812, AJ-E3813 |
 | Chat memory, short and long term, with context budgets (D-133, ADR-0037) | AJ-E3819 |
 | The turn review: the code-only review and the model's Beta lines (D-131; found missing by the pre-push walk, F-02) | AJ-E3820 |
-| Feed summaries: A's excerpts built in the apps; B's research and its evaluation are done and its design is ADR-0033 (Proposed); B's build is not shipped | AJ-E3708, AJ-E3709, AJ-E3710, AJ-E3711 |
+| Feed summaries: A's excerpts built in the apps; B's research and its evaluation are done and its design is ADR-0033 (superseded in part by ADR-0034's one engine seam and D-131's Models area); D-154 ships the feed's AI summary as an opt-in Beta (AJ-E3831) | AJ-E3708, AJ-E3709, AJ-E3710, AJ-E3711 |
 | The signed remote configuration: the crate and its trust rules (step 1 built and reviewed, ADR-0035), the compat section and its publish workflow, then flags and notices with their screens; hosted on the website, on by default (D-129). Params and endpoints and the account layer (ADR-0035 order, steps 3 and 4) come with the features that need them, in later releases | AJ-E2021, AJ-E2022, AJ-E2023 |
 | The lab-Mac compatibility run on the installed tool versions (D-128) | AJ-E819 |
 | Making and editing screens get a rich, polished design, from the screen audit's worst-25 list (Notifications, Add app and Add account first), built on 0.4.6's pool-wizard kit (D-126) | AJ-E3618, AJ-E3619 |
 | Switches through another service (the `+service` pairs) validated live, or kept Beta-only by a logged choice (D-127, D-128) | AJ-E818 |
 | The sign-in surface fixes the sign-in sitting found; an ended session filed under the App whose own list shows it (D-102) | AJ-E1615, AJ-E2113 |
 | A 64-bit number reaches the window only below 2^53 (done) | AJ-E2024 |
+| 0.4's open tasks, folded into the first Stable (D-155): an ended session under the App whose list shows it; each App on its own sign-in's Account; pools validated; the release candidate walked whole; persona validation; 0.4.6's deferred findings' R9 | AJ-E2113, AJ-E3210, AJ-E3304, AJ-E3306, AJ-E3307, AJ-E2311 |
 
 **Deferred (D-120):** AJ-E3711 — not shipped by D-120's rule (ADR-0033 verdicts: 861ee2015, 1b8b7cbec, 659da7fec; D-121 point 4): written lines ship only if blind reviewers prefer them to A's excerpt with 0 FAILs, and they did not; 0.5 ships A's excerpts and no model text.
+
+**At the Stable promotion (D-156):** AJ-E807, AJ-E1010 — only a Stable promotion can prove them (the sign-off record's first live run, the Stable channel's rollback), so they don't block Beta; at Stable their rehearsal PASS rows are the gate evidence and Promote's record job proves them live.
 
 Accessibility stays proven by the automated gates on every release
 (axe on every gallery state, keyboard traversals, contrast); the manual

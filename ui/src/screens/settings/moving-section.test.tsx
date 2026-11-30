@@ -55,7 +55,7 @@ describe("Moving conversations", () => {
   it("says the Claude app's version and whether moves were checked on it", async () => {
     expect(checkedWords("Claude app", "5.11492.5", true)).toBe("Claude app 5.11492.5 · moves checked");
     expect(checkedWords("Claude app", "5.11610.2", false)).toBe("Claude app 5.11610.2 · not yet checked");
-    seeded({ apps: [{ app_id: "claude-app", app: "Claude app", version: "5.11610.2", checked: false }], findings: [], tidied: [], unreadable: null });
+    seeded({ apps: [{ app_id: "claude-app", app: "Claude app", version: "5.11610.2", checked: false }], findings: [], tidied: [], watches: [], unreadable: null });
     render(<MovingSection />);
     const row = await screen.findByTestId("moving-app-claude-app");
     expect(row.textContent).toContain("Claude app 5.11610.2 · not yet checked");
@@ -64,7 +64,7 @@ describe("Moving conversations", () => {
   });
 
   it("nothing to show: no section", async () => {
-    seeded({ apps: [], findings: [], tidied: [], unreadable: null });
+    seeded({ apps: [], findings: [], tidied: [], watches: [], unreadable: null });
     const { container } = render(<MovingSection />);
     await act(async () => {});
     expect(container.textContent).toBe("");
@@ -75,6 +75,7 @@ describe("Moving conversations", () => {
       apps: [{ app_id: "claude-app", app: "Claude app", version: "5.11492.5", checked: true }],
       findings: [finding],
       tidied: [{ worktree: "wt-9", words: "Claude app · A also tidies this folder; keep Claude app · B running in it or commit your work" }],
+      watches: [],
       unreadable: null,
     });
     window.__AIJ_OWNERSHIP_REPAIRED__ = { words: "Repaired: the worktree wt-7 belongs to Claude app · B now. Its files weren't touched.", notes: [] };
@@ -91,7 +92,7 @@ describe("Moving conversations", () => {
     for (const word of ["lease", "sighting", "untracked"]) expect(document.body.textContent?.toLowerCase()).not.toContain(word);
     expect(sheet.textContent).toContain("Cancel");
     // The repair is found done: the next check has nothing.
-    seeded({ apps: [{ app_id: "claude-app", app: "Claude app", version: "5.11492.5", checked: true }], findings: [], tidied: [], unreadable: null });
+    seeded({ apps: [{ app_id: "claude-app", app: "Claude app", version: "5.11492.5", checked: true }], findings: [], tidied: [], watches: [], unreadable: null });
     await act(async () => {
       fireEvent.click(screen.getByTestId("ownership-repair-confirm"));
     });
@@ -101,7 +102,7 @@ describe("Moving conversations", () => {
   });
 
   it("Cancel repairs nothing", async () => {
-    seeded({ apps: [], findings: [finding], tidied: [], unreadable: null });
+    seeded({ apps: [], findings: [finding], tidied: [], watches: [], unreadable: null });
     render(<MovingSection />);
     fireEvent.click(await screen.findByTestId("moving-finding-repair"));
     await screen.findByTestId("ownership-repair-sheet");
@@ -115,7 +116,7 @@ describe("Moving conversations", () => {
   // closed; they were started with Settings open. The sheet reads which
   // run when it opens, and keeps it current while it is open.
   it("the sheet names the Apps running when it opens, not when Settings did, and keeps it current", async () => {
-    seeded({ apps: [], findings: [{ ...finding, quits: [] }], tidied: [], unreadable: null });
+    seeded({ apps: [], findings: [{ ...finding, quits: [] }], tidied: [], watches: [], unreadable: null });
     placesNow(null, null);
     render(<MovingSection />);
     const repair = await screen.findByTestId("moving-finding-repair");
@@ -131,5 +132,58 @@ describe("Moving conversations", () => {
       window.dispatchEvent(new CustomEvent(PLACES_CHANGED));
     });
     await waitFor(() => expect(screen.getByTestId("ownership-repair-quits").textContent).toBe(quitsWords(["Claude app · B"])));
+  });
+  it("AJ-E2329: an older move's watched Artifacts: the row says what Repair stops and why, links the guide, and the sheet repairs only on the confirm", async () => {
+    const watching = {
+      key: "watches:talk",
+      title: "Pricing page",
+      words: "Stop 17 Artifacts from asking to be published again: their comments stay with Claude app · A",
+      stays: "17 Artifacts it watches for comments stay with Claude app · A, and their comments are no longer answered automatically: they belong to the account that published them",
+      holder: "Claude app · B",
+      quits: ["Claude app · B"],
+      apps: [{ place_id: B, name: "Claude app · B" }],
+      unknown: false,
+    };
+    seeded({ apps: [], findings: [], tidied: [], watches: [watching], unreadable: null });
+    window.__AIJ_OWNERSHIP_REPAIRED__ = { words: "Repaired: 17 Artifacts no longer ask to be published again on Claude app · B.", notes: [] };
+    window.__AIJ_OPENED__ = [];
+    placesNow(null, 12);
+    render(<MovingSection />);
+    const row = await screen.findByTestId("moving-watches");
+    expect(row.textContent).toContain("Pricing page");
+    expect(row.textContent).toContain("Stop 17 Artifacts from asking to be published again: their comments stay with Claude app · A.");
+    expect(row.textContent).toContain("they belong to the account that published them.");
+    expect(row.textContent).not.toMatch(/monitor|armed|journal|jsonl/i);
+    fireEvent.click(screen.getByTestId("moving-watches-more"));
+    expect(window.__AIJ_OPENED__).toEqual([{ kind: "guide", id: "switching#artifacts-stay-with-their-account" }]);
+    fireEvent.click(screen.getByTestId("moving-watches-repair"));
+    await screen.findByTestId("watch-repair-sheet");
+    await waitFor(() => expect(screen.getByTestId("watch-repair-quits").textContent).toBe(quitsWords(["Claude app · B"])));
+    expect(screen.getByTestId("watch-repair-changes").textContent).toContain("Undo puts it back exactly");
+    // Cancel changes nothing.
+    fireEvent.click(screen.getByText("Cancel"));
+    await waitFor(() => expect(screen.queryByTestId("watch-repair-sheet")).toBeNull());
+    expect(screen.queryByTestId("moving-repaired")).toBeNull();
+    // Confirmed: repaired, and the check (now empty) shows the result.
+    fireEvent.click(screen.getByTestId("moving-watches-repair"));
+    await screen.findByTestId("watch-repair-sheet");
+    await waitFor(() => expect(screen.getByTestId("watch-repair-confirm").hasAttribute("disabled")).toBe(false));
+    seeded({ apps: [{ app_id: "claude-app", app: "Claude app", version: "5.11492.5", checked: true }], findings: [], tidied: [], watches: [], unreadable: null });
+    fireEvent.click(screen.getByTestId("watch-repair-confirm"));
+    await waitFor(() => expect(screen.getByTestId("moving-repaired").textContent).toContain("17 Artifacts no longer ask"));
+  });
+
+  it("AJ-E2329: a watch format AI Juggler doesn't know: said, and no Repair", async () => {
+    seeded({
+      apps: [],
+      findings: [],
+      tidied: [],
+      watches: [{ key: "watches:talk", title: "Pricing page", words: "17 Artifacts still ask to be published again here, in a form AI Juggler doesn't know yet, so it can't stop them; their comments stay with Claude app · A", stays: "17 Artifacts it watches for comments stay with Claude app · A, and their comments are no longer answered automatically: they belong to the account that published them", holder: "Claude app · B", quits: [], apps: [], unknown: true }],
+      unreadable: null,
+    });
+    render(<MovingSection />);
+    const row = await screen.findByTestId("moving-watches");
+    expect(row.textContent).toContain("so it can't stop them");
+    expect(screen.queryByTestId("moving-watches-repair")).toBeNull();
   });
 });

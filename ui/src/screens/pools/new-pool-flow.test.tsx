@@ -288,9 +288,9 @@ describe("Where (D-126 cards)", () => {
   ];
 
   it("each project's card says what's open in it now, or when it was last worked in", () => {
-    expect(projectLine("web", sessions, NOW)).toMatch(/^2 sessions open now · /);
-    expect(projectLine("api", sessions, NOW)).toBe("Nothing open now · last used 3 h ago");
-    expect(projectLine("docs", sessions, NOW)).toBe("Nothing open now");
+    expect(projectLine("web", sessions, NOW)).toMatch(/^2 sessions now · /);
+    expect(projectLine("api", sessions, NOW)).toBe("No sessions now · last used 3 h ago");
+    expect(projectLine("docs", sessions, NOW)).toBe("No sessions now");
   });
 
   it("shows the chosen, then open now, then the latest, at most six; the rest a search away", () => {

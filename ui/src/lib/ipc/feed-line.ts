@@ -1,6 +1,7 @@
 /**
  * AJ-E3831 (D-154) — a finished turn's AI summary for its feed post over
- * IPC (`feed_line`, its opt-in Beta: never blocking the post), and "This
+ * IPC (`feed_line`, on by default where an engine runs, D-157: never
+ * blocking the post), and "This
  * is wrong" about it (`feed_line_wrong`, kept on this Mac).
  *
  * The preview and tests set `window.__AIJ_FEED_LINES__` by the turn's
@@ -23,7 +24,7 @@ declare global {
 const NONE: FeedLineInfo = { state: "none", turn: "", line: null, excerpt: null, model: null };
 
 /** The summary of the turn `ask` names (the agent's own words always; the
- * model's line when the Beta runs and a draft passed). */
+ * model's line when the job runs and a draft passed). */
 export async function feedLine(ask: ReviewAsk): Promise<FeedLineInfo> {
   if (!hasLiveBackend()) return window.__AIJ_FEED_LINES__?.[ask.conversation_id ?? ask.session_id ?? ""] ?? NONE;
   return call("feed_line", { ask });

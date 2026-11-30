@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 import { awayWords } from "../components/HomeFeedAway";
 import { authorWords, dayLabel, digestWords, durationWords, exactWhen, factsLine, feedWhen, placeWords, rollupSentence, said, sentence } from "./feed-words";
 import { feedItem } from "../preview/feed";
+import { clock } from "./time-words";
 import type { FeedItemInfo } from "./ipc/feed";
 
 const NOW = new Date(2026, 10, 14, 10, 0, 0).getTime();
@@ -49,7 +50,8 @@ const CASES: [FeedItemInfo, string][] = [
   [item({ kind: "message", subject: "Export flow" }, { change: "handoff" }), "handed work over in Export flow"],
   [item({ kind: "message", subject: "Export flow" }, { change: "question" }), "asked a question in Export flow"],
   [item({ kind: "message", subject: "Export flow" }, { change: "status" }), "posted where it is in Export flow"],
-  [item({ kind: "worked", subject: "Plan the trip notes app" }), "worked on Plan the trip notes app"],
+  // AJ-E3705 Part B: only when it was busy, never "worked on".
+  [item({ kind: "worked", subject: "Plan the trip notes app" }), `had Plan the trip notes app busy until ${clock(item({ kind: "worked", subject: "" }).at_ms)}`],
   // AJ-E3817: a watch the user set, in the app's words from the typed watch.
   [item({ kind: "watch", subject: "api" }, { told: "finished" }), "api finished · your watch"],
 ];
@@ -110,7 +112,7 @@ describe("D-118 R10 — the feed's sentences", () => {
   });
 
   it("digests what happened by kind, broken first", () => {
-    expect(digestWords(["finished", "finished", "failed", "switch", "reset", "worked"])).toBe("1 stopped with an error, 2 finished, 1 session worked on in other apps, 1 switch, 1 more update");
+    expect(digestWords(["finished", "finished", "failed", "switch", "reset", "worked"])).toBe("1 stopped with an error, 2 finished, 1 session busy in another app, 1 switch, 1 more update");
     expect(digestWords([])).toBe("Nothing changed");
     expect(digestWords(["import"])).toBe("1 more update");
   });

@@ -94,6 +94,12 @@
 //!     reads and replies only through the adapter (never a link of its
 //!     own), offers a reply exactly when it has a sound route, and has no
 //!     link that installs anything.
+//! 16. **Turns from a store, honestly** (AJ-E3705 Part C) — an adapter
+//!     that declares `STORED_TURNS` reads the turns of a session it
+//!     writes from its record as the index has it, read-only (no byte of
+//!     the folder changes), stamps it, and the shared reader every
+//!     feed reader reaches by the record's path says the same; one that
+//!     doesn't declare it reads none.
 //!
 //! Fixtures only: every home, credential and transcript is synthetic and
 //! lives in a temporary sandbox; nothing real is read.
@@ -2030,6 +2036,57 @@ pub fn declares_what_it_observes_honestly(subject: &dyn Subject) {
     );
 }
 
+// 16. Turns from a store, honestly (AJ-E3705 Part C)
+
+/// A declared store's turns are read from the record the index has,
+/// read-only, alike by the adapter and by the record's path; an adapter
+/// that declares none reads none.
+pub fn reads_stored_turns_honestly(subject: &dyn Subject) {
+    use juggler_adapter::stored_turns::StoredWindow;
+    let sandbox = Sandbox::new();
+    let adapter = subject.adapter(&sandbox);
+    let state_dir = sandbox.home.join("kit-account");
+    let cwd = sandbox.home.join("work");
+    std::fs::create_dir_all(&cwd).unwrap();
+    let id = subject.write_session(&state_dir, &cwd, 1);
+    let declared = adapter.capabilities().contains(Capabilities::STORED_TURNS);
+    let Some(record) = subject.session_record(&state_dir, &id) else {
+        assert!(
+            !declared,
+            "{}: declares STORED_TURNS but names no record",
+            adapter.id()
+        );
+        return;
+    };
+    let before = tree(&state_dir);
+    let read = adapter.stored_turns(&record, StoredWindow::Last);
+    let stamp = adapter.stored_turns_stamp(&record);
+    assert_eq!(
+        tree(&state_dir),
+        before,
+        "{}: a read changed the folder",
+        adapter.id()
+    );
+    if declared {
+        let read = read.unwrap_or_else(|| panic!("{}: declared, read none", adapter.id()));
+        assert_eq!(stamp, Some(read.stamp), "{}: its stamp", adapter.id());
+        assert_eq!(
+            juggler_adapters::stored_turns::read(&record, StoredWindow::Last),
+            Some(read),
+            "{}: the shared reader disagrees",
+            adapter.id()
+        );
+    } else {
+        assert_eq!(
+            read,
+            None,
+            "{}: reads turns it doesn't declare",
+            adapter.id()
+        );
+        assert_eq!(stamp, None);
+    }
+}
+
 // 14. Switching, honestly (ADR-0028)
 
 /// Every switching capability is answered: supported and how, or not and
@@ -2134,6 +2191,11 @@ macro_rules! conformance {
             #[test]
             fn declares_what_it_observes_honestly() {
                 conformance::declares_what_it_observes_honestly(&$subject);
+            }
+
+            #[test]
+            fn reads_stored_turns_honestly() {
+                conformance::reads_stored_turns_honestly(&$subject);
             }
 
             #[test]

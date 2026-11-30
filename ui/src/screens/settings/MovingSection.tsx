@@ -5,9 +5,14 @@
  * worktree still belonging to the App it left) is a row with Repair…,
  * whose sheet names the Apps it quits and says the worktree's files are
  * never touched (req 7); a worktree another App's cleanup may remove is
- * an info line. Nothing found: only the version rows.
+ * an info line. AJ-E2329 R9/R10: a conversation an older move took to
+ * another account that still watches that account's Artifacts is a row
+ * that says what Repair… stops, with the move screen's "Stays" sentence
+ * and the guide link; its sheet names the App it quits and that one line
+ * is added at the end of the history (Undo puts it back). Nothing found:
+ * only the version rows.
  */
-import { useCallback, useEffect, useState, type JSX } from "react";
+import { useCallback, useEffect, useState, type JSX, type ReactNode } from "react";
 import { Modal } from "../../components/form";
 import { Button, Chip } from "../../components/primitives";
 import { AppIcon } from "../../components/AppIcon";
@@ -15,6 +20,11 @@ import { errorText } from "../../lib/bridge";
 import { ownershipCheck, ownershipRepair, type OwnershipInfo } from "../../lib/ipc/ownership";
 import { refreshKnownPlaces, useKnownPlaces } from "../../lib/places";
 import type { OwnershipFindingInfo } from "../../types/generated/OwnershipFindingInfo";
+import type { RepairAppInfo } from "../../types/generated/RepairAppInfo";
+import type { WatchFindingInfo } from "../../types/generated/WatchFindingInfo";
+import { trustOpen } from "../../lib/ipc/trust";
+import { GUIDE } from "../../lib/switch-words";
+import { IconPage } from "../../components/icons-actions";
 import { PaneSection, RowNote, SettingRow } from "./parts";
 import { IconDone } from "../../components/icons-menu";
 import { IconGitBranch } from "../../components/icons";
@@ -44,7 +54,7 @@ export function quitsWords(names: string[]): string {
  * the sheet said the check's snapshot from when Settings opened ("neither
  * App is open" while both ran). `null` until the first read since it
  * opened. */
-function useRunningNow(finding: OwnershipFindingInfo): string[] | null {
+function useRunningNow(finding: { apps: RepairAppInfo[] }): string[] | null {
   const known = useKnownPlaces();
   const [read, setRead] = useState(false);
   useEffect(() => {
@@ -58,21 +68,25 @@ function useRunningNow(finding: OwnershipFindingInfo): string[] | null {
   return finding.apps.filter((app) => known.some((place) => place.id === app.place_id && place.app_pid !== null)).map((app) => app.name);
 }
 
-function RepairSheet({ finding, busy, onCancel, onConfirm }: { finding: OwnershipFindingInfo; busy: boolean; onCancel: () => void; onConfirm: () => void }): JSX.Element {
-  const running = useRunningNow(finding);
+type SheetIcon = typeof IconPage;
+
+/** A repair's sheet: what it does, the Apps it quits and starts again
+ * (read live, F90), what else to know (`children`), and the confirm. */
+function Sheet({ icon, title, subtitle, apps, ids, busy, onCancel, onConfirm, children }: { icon: SheetIcon; title: string; subtitle: string; apps: RepairAppInfo[]; ids: string; busy: boolean; onCancel: () => void; onConfirm: () => void; children: ReactNode }): JSX.Element {
+  const running = useRunningNow({ apps });
   const quits = running === null ? "Looking at which Apps are open…" : quitsWords(running);
   return (
-    <Modal icon={IconGitBranch}
-      title={`Repair “${finding.title}”?`}
-      subtitle={`Its worktree ${finding.worktree} will belong to ${finding.holder}, which holds the conversation.`}
+    <Modal icon={icon}
+      title={title}
+      subtitle={subtitle}
       onClose={onCancel}
-      testId="ownership-repair-sheet"
+      testId={`${ids}-sheet`}
       footer={
         <>
           <Button size="sm" variant="secondary" onClick={onCancel} data-autofocus>
             Cancel
           </Button>
-          <Button size="sm" variant="primary" disabled={busy || running === null} onClick={onConfirm} data-testid="ownership-repair-confirm">
+          <Button size="sm" variant="primary" disabled={busy || running === null} onClick={onConfirm} data-testid={`${ids}-confirm`}>
             {busy ? "Repairing…" : "Repair"}
           </Button>
         </>
@@ -81,53 +95,78 @@ function RepairSheet({ finding, busy, onCancel, onConfirm }: { finding: Ownershi
       <dl className="flex flex-col gap-3 text-body" data-modal-body>
         <div className="flex flex-col gap-0.5">
           <dt className="text-meta font-semibold text-ink">Quits and starts again</dt>
-          <dd className="text-ink-2" data-testid="ownership-repair-quits">
+          <dd className="text-ink-2" data-testid={`${ids}-quits`}>
             {quits}
           </dd>
         </div>
-        <div className="flex flex-col gap-0.5">
-          <dt className="text-meta font-semibold text-ink">Never touched</dt>
-          <dd className="text-ink-2" data-testid="ownership-repair-files">
-            The worktree's files: AI Juggler changes only which App it belongs to, and can undo that.
-          </dd>
-        </div>
-        {finding.notes.length > 0 && (
-          <div className="flex flex-col gap-0.5">
-            <dt className="text-meta font-semibold text-ink">Also</dt>
-            {finding.notes.map((note) => (
-              <dd key={note} className="text-ink-2">
-                {note}.
-              </dd>
-            ))}
-          </div>
-        )}
+        {children}
       </dl>
     </Modal>
+  );
+}
+
+function RepairSheet({ finding, busy, onCancel, onConfirm }: { finding: OwnershipFindingInfo; busy: boolean; onCancel: () => void; onConfirm: () => void }): JSX.Element {
+  return (
+    <Sheet icon={IconGitBranch} title={`Repair “${finding.title}”?`} subtitle={`Its worktree ${finding.worktree} will belong to ${finding.holder}, which holds the conversation.`} apps={finding.apps} ids="ownership-repair" busy={busy} onCancel={onCancel} onConfirm={onConfirm}>
+      <div className="flex flex-col gap-0.5">
+        <dt className="text-meta font-semibold text-ink">Never touched</dt>
+        <dd className="text-ink-2" data-testid="ownership-repair-files">
+          The worktree's files: AI Juggler changes only which App it belongs to, and can undo that.
+        </dd>
+      </div>
+      {finding.notes.length > 0 && (
+        <div className="flex flex-col gap-0.5">
+          <dt className="text-meta font-semibold text-ink">Also</dt>
+          {finding.notes.map((note) => (
+            <dd key={note} className="text-ink-2">
+              {note}.
+            </dd>
+          ))}
+        </div>
+      )}
+    </Sheet>
+  );
+}
+
+/** AJ-E2329 R10: the sheet before an older move's watched Artifacts are
+ * stopped: the App it quits, what it changes, and Undo. */
+function WatchSheet({ finding, busy, onCancel, onConfirm }: { finding: WatchFindingInfo; busy: boolean; onCancel: () => void; onConfirm: () => void }): JSX.Element {
+  return (
+    <Sheet icon={IconPage} title={`Repair “${finding.title}”?`} subtitle={`${finding.words}.`} apps={finding.apps} ids="watch-repair" busy={busy} onCancel={onCancel} onConfirm={onConfirm}>
+      <div className="flex flex-col gap-0.5">
+        <dt className="text-meta font-semibold text-ink">Changes</dt>
+        <dd className="text-ink-2" data-testid="watch-repair-changes">
+          One line at the end of the conversation's history, so {finding.holder} stops trying to answer those Artifacts' comments. Nothing else, and Undo puts it back exactly.
+        </dd>
+      </div>
+    </Sheet>
   );
 }
 
 export function MovingSection(): JSX.Element | null {
   const [info, setInfo] = useState<OwnershipInfo | null>(null);
   const [asking, setAsking] = useState<OwnershipFindingInfo | null>(null);
+  const [stopping, setStopping] = useState<WatchFindingInfo | null>(null);
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<{ key: string; words: string; failed: boolean } | null>(null);
   const load = useCallback(() => {
     void ownershipCheck().then(setInfo, () => setInfo(null));
   }, []);
   useEffect(load, [load]);
-  if (!info || (info.apps.length === 0 && info.findings.length === 0 && info.tidied.length === 0 && !info.unreadable)) return null;
-  const repair = (finding: OwnershipFindingInfo) => {
+  if (!info || (info.apps.length === 0 && info.findings.length === 0 && info.tidied.length === 0 && info.watches.length === 0 && !info.unreadable)) return null;
+  const repair = (key: string) => {
     setBusy(true);
-    ownershipRepair(finding.key).then(
-      (done) => setSaid({ key: finding.key, words: [done.words, ...done.notes.map((n) => `${n}.`)].join(" "), failed: false }),
-      (cause) => setSaid({ key: finding.key, words: errorText(cause), failed: true }),
+    ownershipRepair(key).then(
+      (done) => setSaid({ key, words: [done.words, ...done.notes.map((n) => `${n}.`)].join(" "), failed: false }),
+      (cause) => setSaid({ key, words: errorText(cause), failed: true }),
     ).finally(() => {
       setBusy(false);
       setAsking(null);
+      setStopping(null);
       load();
     });
   };
-  const done = said && !said.failed && !info.findings.some((f) => f.key === said.key) ? said : null;
+  const done = said && !said.failed && !info.findings.some((f) => f.key === said.key) && !info.watches.some((w) => w.key === said.key) ? said : null;
   return (
     <PaneSection
       id="moving"
@@ -167,6 +206,32 @@ export function MovingSection(): JSX.Element | null {
           {said?.key === finding.key && <RowNote tone={said.failed ? "warning" : "info"}>{said.words}</RowNote>}
         </SettingRow>
       ))}
+      {info.watches.map((finding) => (
+        <SettingRow icon={IconPage}
+          key={finding.key}
+          title={finding.title}
+          description={`${finding.words}.`}
+          testId="moving-watches"
+          control={
+            finding.unknown ? undefined : (
+              <Button size="sm" variant="secondary" onClick={() => (setSaid(null), setStopping(finding))} data-testid="moving-watches-repair">
+                Repair…
+              </Button>
+            )
+          }
+        >
+          <RowNote>{`${finding.stays}.`}</RowNote>
+          <button
+            type="button"
+            onClick={() => void trustOpen({ kind: "guide", id: GUIDE.stays })}
+            className="inline-flex min-h-6 w-fit items-center rounded text-meta text-accent-hi outline-none hover:underline focus-visible:ring-1 focus-visible:ring-accent/60"
+            data-testid="moving-watches-more"
+          >
+            What this means for its comments ↗
+          </button>
+          {said?.key === finding.key && <RowNote tone={said.failed ? "warning" : "info"}>{said.words}</RowNote>}
+        </SettingRow>
+      ))}
       {done && (
         <SettingRow icon={IconDone} title="Repaired" testId="moving-repaired">
           <RowNote>{done.words}</RowNote>
@@ -177,7 +242,8 @@ export function MovingSection(): JSX.Element | null {
           <RowNote>{`${one.words}.`}</RowNote>
         </SettingRow>
       ))}
-      {asking && <RepairSheet finding={asking} busy={busy} onCancel={() => setAsking(null)} onConfirm={() => repair(asking)} />}
+      {asking && <RepairSheet finding={asking} busy={busy} onCancel={() => setAsking(null)} onConfirm={() => repair(asking.key)} />}
+      {stopping && <WatchSheet finding={stopping} busy={busy} onCancel={() => setStopping(null)} onConfirm={() => repair(stopping.key)} />}
     </PaneSection>
   );
 }

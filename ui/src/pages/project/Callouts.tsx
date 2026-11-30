@@ -115,7 +115,7 @@ export function OpenSessions({ projectId, rows, onAll, onOpenSession, className 
     <Section
       title="Open sessions"
       icon={<IconPlay />}
-      sub={count === 0 ? "none open now" : `${count} open now`}
+      sub={count === 0 ? "no sessions now" : `${count} ${count === 1 ? "session" : "sessions"} now`}
       className={className}
       testId="project-open-sessions"
       actions={

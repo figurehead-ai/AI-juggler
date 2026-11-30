@@ -1,7 +1,33 @@
-<!-- captures: b9a10bebef59 -->
+<!-- captures: 6d477aad843a -->
 # 68-home-feed: Home's two columns and its activity feed (D-118): pinned needs, the narrated stream with rollups and the away digest, Your apps and Runway by account, at 1024, 1280, 1440 and stacked, each section folded, empty and flooded
 
 Design critique (D-57, AJ-E2814), against the approved home-feed design (2026-11-14) and its mock (`AIJuggler-design-refs/calm-ui/home-feed/`).
+
+## 0.5.3 the walk batch (2026-11-29, Opus, both themes): H12, H14, H15, H16, H18, H19, D-157
+
+Every capture of the family re-shot (`home-feed-gallery.spec.ts`, 64 passed, axe clean). Opened by eye: standup-template-1280 light, standup-template-390 dark and light, standup-ai-1280 dark; a Sonnet check opened about 40 more against HEAD's, and nothing showed overlap, a cut word or a real name.
+- **What changed:**
+  - **H12, every state:** counts say "sessions" ("7 sessions" by the headline, "2 sessions · 1 working", "1 session · idle", "No sessions"); Your apps' buttons read "Go to" (running) and "Start"; ChatGPT's unnamed profile reads "Default".
+  - **H16:** a Claude app post's meta line names its profile as the rail does, "Claude app · Work Max · api", and the rollup says "Work Max had 3 sessions this afternoon". Before, "work-max" (the first cut matched the App's key against the place's short name, never its id). A profile no place names keeps its label ("personal").
+  - **H14:** the rollup's three sessions are named once, as chips in its sentence; the list under the diff stat that named them again is gone.
+  - **H15:** the morning thread's last line reads "28 min later · Stopped to ask you."; the question is said once, in the lead ("Needs your call: …").
+  - **H18:** the meta line is `.meta-line` (the rail's and Your apps' pattern): its parts wrap as wholes and the time keeps the right edge. New `standup-template-390-{dark,light}.png`: "Claude app · Work Max" then "api · Date parser" on a second line, the time beside the first; before, the meta ran over the time. The spec checks no post's words reach its time.
+  - **D-157:** the AI lines carry no Beta pill ("Summary by Apple's built-in AI", Show its words, This is wrong), as f4f39996e built.
+  - **Codex CLI posts** (g21, g24, g63): the honest fallback ("… was busy overnight, until 1:53 AM. Open it to see what changed.") where they read "worked on" (Part A; H19's wording).
+  - g21 and g24 are taller by one line for that.
+- **Judged:** the header reads calmer with the time at the right edge, as the needs card's "waiting 4 min". At 390 a three-line header (the rollup's "Claude app / Work Max / shop" beside a range "1:10 PM–1:50 PM") is the tallest case and still reads in order.
+- **Weak:** at 390 the rollup's header takes three lines; a shorter time range would save one. A profile no place names stays lowercase ("personal"), by design (its label as the item carries it).
+
+## 0.5.3 AJ-E3705 Part B (2026-11-28, Opus, both themes): the stand-up feed
+
+`standup-template-1280-{dark,light}.png`, `standup-ai-1280-{dark,light}.png` and `standup-off-1280-{dark,light}.png` (`home-feed-gallery.spec.ts` "the stand-up feed", axe clean, no post says "worked on", "was active" or "activity in"), opened by eye beside the approved mock (`AIJuggler-design-refs/story-feed-standup/`).
+- **What changed:** the Claude app's sessions no longer read "Claude app worked on <title>".
+  - **template** (no engine): "Rewrote the date parser so it reads ISO week dates. 4 files changed, and all 92 tests pass. Finished; nothing waits on you." The lead said the title, so the post starts with the verb and "Date parser" is a chip on the meta line ("work-max · api · Date parser · 12 min"). "Release steps: replied “Tag first, …” Finished; nothing waits on you." "work-max had 3 sessions this afternoon: Release checks finished with its tests passing, Cart endpoints stopped halfway, and Login refactor hit an error and stopped." (the rollup, each name its own chip, the diff stat summed). "Migrations: changed 1 file. Hit an error: `npm run migrate` failed." Under This morning, "This morning, 3 turns on Gallery lazy loading: tried lazy loading on the gallery, but 2 of the 48 tests fail now. Needs your call: “Should I try again with a batch of 10 images?”", its two later turns threaded ("↳ 19 min later · Rolled the lazy loading back and kept the alt-text fixes; 5 files changed, and all 48 tests pass.").
+  - **ai** (D-157, an engine runs): the two single-turn posts lead with the AI tag and the summary's line, then code's facts and status ("… still work. 4 files changed, and all 92 tests pass. Finished; nothing waits on you."), with "Summary by Apple’s built-in AI", Show its words and This is wrong under it. The rollup, the error and the thread keep their templates.
+  - **off** (Last messages off): one note at the feed's top ("Turn on Last messages in Settings › Desktop apps to see what each session did. AI Juggler reads them on this Mac only. Turn on · Not now"), and each conversation one quiet post: "Date parser was busy for 25 minutes this afternoon. Open it to see what changed."
+  - Every app avatar now wears its profile's badge at the corner (the App's colour, as the rail's marks).
+- **Judged:** the posts read as the mock's: a calm meta line, one to three sentences, the status last. The chips are the accent's soft step only; the status words are ink, never coloured (PAT-COLOR). The note is the fill of the canvas's second step with no border (PAT-SURF). No title is said twice.
+- **Weak:** a chip followed by ": " shows a space before the colon (the chip's padding), as the mock draws it. The rollup still lists its sessions under the diff stat (AJ-E3713's Rolled list), which repeats the three names. The AI state still shows the Beta pill (D-157 drops "opt-in"; its copy is the D-157 builder's).
 
 ## 0.5.2 AJ-E3831 (2026-11-27, D-154, Opus, both themes): the feed's AI summary, an opt-in Beta
 

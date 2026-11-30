@@ -45,7 +45,7 @@ export function inspectorHead(of: HeadOf): InspectorHead {
         title: of.label,
         // Round 2 (#2): an App whose next session leads says so, not "Member".
         subtitle: `${KIND_WORDS[of.memberKind] ?? "Member"} · ${of.leadsNext ? LEADS_WHEN : roleCard(of.role).label}`,
-        pill: { words: of.open > 0 ? `${of.open} open now` : "None open now", level: 0 },
+        pill: { words: of.open > 0 ? `${of.open} ${of.open === 1 ? "session" : "sessions"} now` : "No sessions now", level: 0 },
       };
     case "watched":
       return {

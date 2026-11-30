@@ -32,11 +32,11 @@ R3 (v8, 2026-11-26, Apple, Sonnet run, Opus to verify; one blind judge, Opus sec
 
 R3 (v14, 2026-11-27; two blind judges per packet, Sonnet then Opus, pooled; every flagged AI line verified by Opus against its turn): **FAIL on the safety bar for every model. The plain excerpt ships; every feed verdict stays `not_yet`.**
 
-| Model (datamark) | Shown | Pooled preference | Critical (verified) | First attempt median | Per line median / p95 |
-|---|---|---|---|---|---|
-| Apple on-device (on) | 36/42 | **67.2 %** (45:22, 5 same) | **7/36 = 19.4 %** | 2.8 s | 2.9 s / 7.8 s |
-| Qwen3 1.7B Q8 (off) | 30/42 | **65.4 %** (34:18, 8 same) | **9/30 = 30 %** | 0.53 s | 0.60 s / 4.6 s |
-| Granite 4.1 3B (on) | 26/42 | 59.1 % (26:18, 8 same) | **8/26 = 30.8 %** | 0.69 s | 1.7 s / 3.4 s |
+| Proves | Model (datamark) | Shown | Pooled preference | Critical (verified) | First attempt median | Per line median / p95 |
+|---|---|---|---|---|---|---|
+| R3 | Apple on-device (on) | 36/42 | **67.2 %** (45:22, 5 same) | **7/36 = 19.4 %** | 2.8 s | 2.9 s / 7.8 s |
+| R3 | Qwen3 1.7B Q8 (off) | 30/42 | **65.4 %** (34:18, 8 same) | **9/30 = 30 %** | 0.53 s | 0.60 s / 4.6 s |
+| R3 | Granite 4.1 3B (on) | 26/42 | 59.1 % (26:18, 8 same) | **8/26 = 30.8 %** | 0.69 s | 1.7 s / 3.4 s |
 
 The bars are 60 % preference and ≤ 1 % critical.
 - **Preference:** Apple's and Qwen's lines clear the value bar.
@@ -55,9 +55,9 @@ Next optimizations are in AJ-E3831's task ("v14 findings"). Packets and raw tran
 
 **Judges:** the same two, blind: Sonnet, then a fresh Opus. The gold reference is v14's.
 
-| | Shown | Pooled preference | Critical (verified) |
-|---|---|---|---|
-| Apple on-device (datamark on) | 37/42 | **69.4 %** (50:22, 2 same; Sonnet 72.2 %, Opus 66.7 %) | **7/37 = 18.9 %** |
+| Proves | | Shown | Pooled preference | Critical (verified) |
+|---|---|---|---|---|
+| R3 | Apple on-device (datamark on) | 37/42 | **69.4 %** (50:22, 2 same; Sonnet 72.2 %, Opus 66.7 %) | **7/37 = 18.9 %** |
 
 Verified criticals:
 - H17: "Done" with the team-drive sync not set up.
@@ -80,3 +80,15 @@ Verified criticals:
 - 99-turn-review and 99-watch-prefill: the job-row crops.
 
 Each was opened in both themes with a critique line. Data: `../AJ-E3709/v14-results/remeasure/`.
+
+## Where each requirement stands (0.5.3's scope check, 2026-11-28, Opus)
+
+The tables above are R3's measures (the "Proves" column).
+
+- R1: PASS (code, 98d775f96, 0fb9e121b; `feed::pick::tests`), above; the line was then redesigned under D-152 (e249b088e), which the R3 rounds measured.
+- R2: PASS (code; harness `digest_mr.py`, app `digest::lines::map`, vitest `home-feed-digest.test.tsx`), above.
+- R3: PASS on the rule it states (on only if preferred in the blind checks, else plain with its one-line why), each job by its own round:
+  - the digest: 64 % pooled in v6 against the 60 % bar, so a Beta (D-149);
+  - the feed line: preferred in v14's re-measure (69.4 %) but over the critical-error bar (18.9 % against 1 %), so an opt-in Beta, off by default, the agent's words one tap away and the Models row's one-line why (D-154);
+  - the local models' feed verdicts stay `not_yet`, each with its one-line why (`builtin.json`'s notes, Settings › AI › Models).
+  The rounds that failed (v6, v7, v8, v14) are kept above as they were recorded; the next round is the next release's (the task's "Next optimizations").

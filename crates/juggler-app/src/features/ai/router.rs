@@ -8,8 +8,11 @@
 //!    job (`beta` or `ships`, ADR-0035 §11.1). A card that is
 //!    [`Readiness::NotHere`] isn't capable. None: [`Route::NoEngine`],
 //!    with the reason the best match isn't here, if one is.
-//! 3. **Allowed:** `ships`, or `beta` with the job's Beta on. Capable
-//!    cards and none allowed: [`Route::BetaOff`] (the Beta switch is worth
+//! 3. **Allowed by the user's switch:** a job on by default (D-157: the
+//!    feed summary, the review, the digest, the watch card) runs on
+//!    `beta` or `ships` while the user's switch is on; an opt-in job
+//!    (Bot, D-130) on `ships`, or on `beta` with its Beta on. Capable
+//!    cards and none allowed: [`Route::BetaOff`] (the switch is worth
 //!    showing; nothing else is).
 //! 4. **Ready:** allowed and none ready: [`Route::Waiting`].
 //! 5. **The order among the ready ones, first that differs wins:** the
@@ -32,8 +35,10 @@ use super::models::{Job, ModelEntry, Verdict};
 pub struct Switches {
     /// Its flag: compiled default, or the remote kill (D-130).
     pub on: bool,
-    /// The user's Beta switch for it.
-    pub beta: bool,
+    /// The user's own switch for it, its default applied
+    /// ([`super::jobs::switch_on`]): on unless turned off, for a job on by
+    /// default (D-157); an opt-in job's Beta.
+    pub user: bool,
 }
 
 /// What the router reads besides a job's switches.
@@ -78,7 +83,8 @@ pub enum Route {
     /// No engine here can serve it: hidden. The reason the best match
     /// isn't here, when one is (a switch the user can turn on).
     NoEngine(Option<Reason>),
-    /// An engine could serve it as a Beta, and the job's Beta is off.
+    /// An engine could serve it, and the user's switch for it is off (an
+    /// opt-in Beta not turned on, or a job the user turned off, D-157).
     BetaOff,
     /// The chosen card (an index into [`Inputs::cards`]) isn't ready yet.
     Waiting {
@@ -93,7 +99,8 @@ pub enum Route {
         card: usize,
         /// Why it won.
         why: Choice,
-        /// It runs as a Beta (its verdict is `beta`).
+        /// It runs as a Beta: an opt-in job on a `beta` verdict (D-157: a
+        /// job on by default is never labelled Beta).
         beta: bool,
     },
 }
@@ -167,8 +174,11 @@ pub fn route(spec: &JobSpec, switches: Switches, inputs: &Inputs<'_>) -> Route {
     let allowed: Vec<usize> = capable
         .into_iter()
         .filter(|&i| match verdict(inputs.models, &inputs.cards[i], job) {
+            // D-157: on by default, off by the user's switch alone.
+            Verdict::Ships | Verdict::Beta if !spec.opt_in => switches.user,
+            // An opt-in job: `ships` needs no switch, `beta` its Beta (D-130).
             Verdict::Ships => true,
-            Verdict::Beta => switches.beta,
+            Verdict::Beta => switches.user,
             Verdict::NotYet | Verdict::NotTested => false,
         })
         .collect();
@@ -194,7 +204,7 @@ pub fn route(spec: &JobSpec, switches: Switches, inputs: &Inputs<'_>) -> Route {
     Route::Run {
         card: winner,
         why: why_chosen(&by_key(&winner), ready.get(1).map(by_key).as_ref()),
-        beta: verdict(inputs.models, &inputs.cards[winner], job) == Verdict::Beta,
+        beta: spec.opt_in && verdict(inputs.models, &inputs.cards[winner], job) == Verdict::Beta,
     }
 }
 

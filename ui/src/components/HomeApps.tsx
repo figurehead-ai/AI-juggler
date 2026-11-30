@@ -34,6 +34,7 @@ import { appFolderOf, knownAppWord, ownersOf } from "../lib/rail-apps";
 import { appIdOfRailKey, openApp, useCliApps, type AppModel } from "../lib/apps";
 import { appName, desktopProfile } from "../lib/app-name";
 import type { RailItem } from "../lib/rail-items";
+import { sessionsWords } from "../lib/session-count-words";
 import type { AccountInfo } from "../types/generated/AccountInfo";
 import { useBackendNeeds } from "../lib/needs-you";
 import { HOME_APPS_PLACE, keptShape, useKeepShape } from "../lib/needs-place";
@@ -103,7 +104,6 @@ function Row({ id, icon, app, profile, slot, line, long, kept = false, needs, le
   const name = appName(app, profile);
   const needWords = `${needs} ${needs === 1 ? "needs" : "need"} you`;
   const full = [profile, long ?? line, kept ? "kept alive" : null, needs > 0 ? needWords : null].filter(Boolean).join(" · ");
-  const dot = <span aria-hidden="true"> · </span>;
   return (
     <li ref={box} style={held && held.height > 0 ? { minHeight: held.height } : undefined} className="tone-host flex min-w-0 items-center gap-3 rounded-lg px-2 py-1.5 hover:bg-surface-2" data-testid={testId} data-place={place} data-level={level} data-lit={lit || undefined}>
       {icon}
@@ -131,23 +131,21 @@ function Row({ id, icon, app, profile, slot, line, long, kept = false, needs, le
             </span>
           )}
         </span>
-        {/* Inline words, so a wrap falls between words, never leaving a
-            line of a lone "·". */}
-        <span className="block min-w-0 break-words text-label text-muted" title={full}>
-          {profile && (
-            <>
-              <ProfileBadge app={slot} name={profile} className="mr-1 inline-block align-middle" />
-              <span className="font-medium text-ink-2" data-testid="home-app-profile">{profile}</span>
-              {dot}
-            </>
-          )}
-          <span data-testid="home-app-line">
-            {line}
+        {/* H12: its parts (the profile, the count, kept alive) wrap as
+            wholes, and the "·" between two parts is drawn by `.meta-line`,
+            which clips the one a wrapped part would start its line with:
+            a separator never ends a line, nor starts one. */}
+        <span className="block min-w-0 overflow-hidden text-label text-muted">
+          <span className="meta-line" title={full}>
+            {profile && (
+              <span className="whitespace-nowrap">
+                <ProfileBadge app={slot} name={profile} className="mr-1 inline-block align-middle" />
+                <span className="font-medium text-ink-2" data-testid="home-app-profile">{profile}</span>
+              </span>
+            )}
+            <span className="whitespace-nowrap" data-testid="home-app-line">{line}</span>
             {kept && (
-              <>
-                {dot}
-                <span data-testid="home-app-kept-mark" title="Kept alive: AI Juggler starts it again if it stops">kept alive</span>
-              </>
+              <span className="whitespace-nowrap" data-testid="home-app-kept-mark" title="Kept alive: AI Juggler starts it again if it stops">kept alive</span>
             )}
           </span>
         </span>
@@ -163,15 +161,17 @@ function OpenRow({ group, appId, kept, needsKnown }: { group: RailGroup; appId: 
   const loud = group.items.filter((item) => counted(itemLevel(item)));
   const level = highest(loud.map(itemLevel));
   const name = appName(place.app, place.profile);
-  const count = group.items.length;
   return (
     <Row
       id={appId}
-      icon={<AppIcon appId={place.appId} appPid={place.appPid} name={place.app} size={20} className={appTone(level >= 2)} tip={toneTip(level >= 2)} />}
+      icon={<AppIcon appId={place.appId} appPid={place.appPid} name={place.app} size={20} className={appTone(level >= 2)} tip={toneTip()} />}
       app={place.app}
-      profile={place.profile ?? null}
+      // H12: the profile always named; a desktop app's unnamed one is its default.
+      profile={place.profile ?? (place.appPid !== null ? "Default" : null)}
       slot={place.key}
-      line={`${count} open`}
+      // H12: what the count counts, in the rail's words, never "open" (its
+      // needs are the row's own mark).
+      line={sessionsWords(group.items)}
       kept={kept}
       needs={loud.length}
       level={level}
@@ -182,12 +182,11 @@ function OpenRow({ group, appId, kept, needsKnown }: { group: RailGroup; appId: 
       needsKnown={needsKnown}
       action={
         place.appPid !== null ? (
-          <button type="button" className={GHOST} aria-label={`Open ${name}`} onClick={() => bringForward(place.appPid, name)}>Open</button>
+          <button type="button" className={GHOST} aria-label={`Go to ${name}`} onClick={() => bringForward(place.appPid, name)}>Go to</button>
         ) : appId !== null ? (
           // In AI Juggler's own terminal there's nothing to bring forward:
-          // Open is its page, where its sessions are (the mock's Open on
-          // every running row).
-          <button type="button" className={GHOST} aria-label={`Open ${name}'s page`} title={`Open ${name}'s page`} onClick={() => openApp(appId)} data-testid="home-app-open-page">Open</button>
+          // Go to is its page, where its sessions are.
+          <button type="button" className={GHOST} aria-label={`Go to ${name}'s page`} title={`Go to ${name}'s page`} onClick={() => openApp(appId)} data-testid="home-app-open-page">Go to</button>
         ) : null
       }
     />
@@ -204,11 +203,11 @@ function CliRow({ app }: { app: AppModel }): JSX.Element {
   return (
     <Row
       id={app.id}
-      icon={<AppIcon appId={app.appId} appPid={null} name={app.app} size={20} className={appTone(false)} tip={toneTip(false)} />}
+      icon={<AppIcon appId={app.appId} appPid={null} name={app.app} size={20} className={appTone(false)} tip={toneTip()} />}
       app={app.app}
       profile={app.profile}
       slot={app.slot}
-      line="Nothing open"
+      line="No sessions"
       needs={0}
       level={0}
       broken={[]}
@@ -232,15 +231,16 @@ function KeptRow({ place }: { place: KnownPlaceInfo }): JSX.Element {
   const app = knownAppWord(place);
   const profile = desktopProfile(place.instance, place.profile);
   const name = appName(app, profile);
-  const verb = running ? "Open" : "Start";
+  const verb = running ? "Go to" : "Start";
   // Its state in the words every place line uses (lib/places); a closed
   // one under "Not running" says only when it was seen (the full words
   // in its tooltip and name).
-  const line = running ? placeWords(place, now) : placeShortWords(place, now);
+  // H12: a running App with no session says so ("Running · no sessions").
+  const line = running ? placeWords(place, now).replace(/^Running/, "Running · no sessions") : placeShortWords(place, now);
   return (
     <Row
       id={place.id}
-      icon={<AppIcon appId={place.app_id} appPid={null} name={app} size={20} className={appTone(false)} tip={toneTip(false, place.folder)} />}
+      icon={<AppIcon appId={place.app_id} appPid={null} name={app} size={20} className={appTone(false)} tip={toneTip(place.folder)} />}
       app={app}
       profile={profile}
       slot={place.colour_slot ?? place.id}
@@ -262,9 +262,21 @@ function KeptRow({ place }: { place: KnownPlaceInfo }): JSX.Element {
 }
 
 /** Under 640 px (AJ-E3701 R4): a strip of App icons, each its App forward
- * (or started), its needs a dot on its corner, its name in its own. */
-function Strip({ places, kept, cli, pageOf }: { places: RailGroup[]; kept: KnownPlaceInfo[]; cli: AppModel[]; pageOf: (group: RailGroup) => string | null }): JSX.Element {
+ * (or started), its needs a dot on its corner, its name in its own. In
+ * the list's order: what runs first, then, after a divider, what isn't
+ * running; every icon in full colour (PAT-COLOR-4: state is the order and
+ * the words, "Start …", never a faded icon). Until 2026-11-28 the strip
+ * drew every remembered App at 70 %, a running one with nothing open
+ * among the closed. */
+function Strip({ places, runningKept, down, cli, pageOf }: { places: RailGroup[]; runningKept: KnownPlaceInfo[]; down: KnownPlaceInfo[]; cli: AppModel[]; pageOf: (group: RailGroup) => string | null }): JSX.Element {
   const cell = "tone-host relative flex size-9 shrink-0 items-center justify-center rounded-lg bg-surface outline-none hover:bg-surface-2 focus-visible:ring-1 focus-visible:ring-accent/60";
+  // As the list's rows: running (with sessions, then with none open yet),
+  // then what isn't running (down desktop Apps, then idle CLI Apps).
+  const kept = [...runningKept.map((place) => ({ place, running: true })), ...down.map((place) => ({ place, running: false }))];
+  const downKeys = [...down.map((place) => `p:${place.id}`), ...cli.map((app) => `c:${app.id}`)];
+  const firstDown = places.length + runningKept.length > 0 ? (downKeys[0] ?? null) : null;
+  // The not-running group's start, only after something that runs.
+  const divider = (key: string) => (key === firstDown ? "ml-1 border-l border-divider pl-3" : undefined);
   return (
     <ul className="flex gap-2 overflow-x-auto pb-1" data-testid="home-apps-strip">
       {places.map((group) => {
@@ -276,27 +288,27 @@ function Strip({ places, kept, cli, pageOf }: { places: RailGroup[]; kept: Known
         const go = () => (page !== null ? openApp(page) : bringForward(place.appPid, name));
         return (
           <li key={group.key}>
-            <button type="button" className={cell} aria-label={`Open ${name}${page !== null ? "'s page" : ""}${level >= 2 ? ", needs you" : ""}`} title={name} onClick={go} data-testid="home-app-tile" data-place={place.key} data-level={level}>
-              <AppIcon appId={place.appId} appPid={place.appPid} name={place.app} size={24} className={appTone(level >= 2)} tip={toneTip(level >= 2)} />
+            <button type="button" className={cell} aria-label={`Go to ${name}${page !== null ? "'s page" : ""}${level >= 2 ? ", needs you" : ""}`} title={name} onClick={go} data-testid="home-app-tile" data-place={place.key} data-level={level}>
+              <AppIcon appId={place.appId} appPid={place.appPid} name={place.app} size={24} className={appTone(level >= 2)} tip={toneTip()} />
               {level >= 2 && <span aria-hidden="true" className="level-mark absolute right-0.5 top-0.5" data-level={level} />}
             </button>
           </li>
         );
       })}
-      {kept.map((place) => {
+      {kept.map(({ place, running }) => {
         const name = appName(knownAppWord(place), desktopProfile(place.instance, place.profile));
         return (
-          <li key={place.id}>
-            <button type="button" className={cell + " opacity-70"} aria-label={`${place.app_pid !== null ? "Open" : "Start"} ${name}`} title={name} onClick={() => start(place, name)} disabled={place.app_pid === null && place.cannot_start !== null} data-testid={place.app_pid !== null ? "home-app-kept" : "home-app-closed"}>
-              <AppIcon appId={place.app_id} appPid={null} name={knownAppWord(place)} size={24} className={appTone(false)} tip={toneTip(false, place.folder)} />
+          <li key={place.id} className={divider(`p:${place.id}`)} data-group={running ? undefined : "not-running"}>
+            <button type="button" className={cell} aria-label={`${place.app_pid !== null ? "Go to" : "Start"} ${name}`} title={name} onClick={() => start(place, name)} disabled={place.app_pid === null && place.cannot_start !== null} data-testid={place.app_pid !== null ? "home-app-kept" : "home-app-closed"}>
+              <AppIcon appId={place.app_id} appPid={null} name={knownAppWord(place)} size={24} className={appTone(false)} tip={toneTip(place.folder)} />
             </button>
           </li>
         );
       })}
       {cli.map((app) => (
-        <li key={app.id}>
-          <button type="button" className={cell + " opacity-70"} aria-label={`Open ${app.defaultName}'s page`} title={app.defaultName} onClick={() => openApp(app.id)} data-testid="home-app-cli">
-            <AppIcon appId={app.appId} appPid={null} name={app.app} size={24} className={appTone(false)} tip={toneTip(false)} />
+        <li key={app.id} className={divider(`c:${app.id}`)} data-group="not-running">
+          <button type="button" className={cell} aria-label={`Go to ${app.defaultName}'s page`} title={app.defaultName} onClick={() => openApp(app.id)} data-testid="home-app-cli">
+            <AppIcon appId={app.appId} appPid={null} name={app.app} size={24} className={appTone(false)} tip={toneTip()} />
           </button>
         </li>
       ))}
@@ -337,7 +349,7 @@ export function HomeApps({ items, accounts = NO_ACCOUNTS, strip = false }: { ite
   if (strip) {
     return (
       <HomeSection id="home-apps" label="Your apps" count={total} className="min-w-0">
-        <Strip places={places} kept={kept} cli={idleCli} pageOf={pageOf} />
+        <Strip places={places} runningKept={runningKept} down={down} cli={idleCli} pageOf={pageOf} />
       </HomeSection>
     );
   }

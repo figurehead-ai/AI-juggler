@@ -128,6 +128,26 @@ pub(crate) fn claude_app_host(bundle_id: Option<&str>) -> juggler_adapter::live:
     }
 }
 
+/// Appends `lines`, each ended by a newline, to the file at `path`, as a
+/// tool writing its transcript does.
+pub(crate) fn append_lines(path: &std::path::Path, lines: &[String]) {
+    use std::io::Write as _;
+    let mut file = std::fs::OpenOptions::new().append(true).open(path).unwrap();
+    file.write_all((lines.join("\n") + "\n").as_bytes())
+        .unwrap();
+}
+
+/// A lab folder: a temporary folder (removed when the guard drops), its
+/// path made canonical (macOS's `/private/var`), and a project folder
+/// `Dev/shop` in it.
+pub(crate) fn lab_folder() -> (tempfile::TempDir, std::path::PathBuf, std::path::PathBuf) {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().canonicalize().unwrap();
+    let cwd = root.join("Dev/shop");
+    std::fs::create_dir_all(&cwd).unwrap();
+    (dir, root, cwd)
+}
+
 /// An app state over `data` with `adapters` registered (Claude Code's,
 /// say): the state a test of a tool's own files works in.
 pub(crate) fn state_with(

@@ -1,4 +1,19 @@
-# Evidence manifest: AJ-E3805 (pre-push walk, 2026-11-20)
+# Evidence manifest: AJ-E3805 (Bot's look-up tools, sources and "I don't know")
+
+## Requirement verdicts (2026-11-28, release/0.5.3, Opus)
+
+One row per requirement as the task text reads after its 2026-11-28 rewrite.
+
+| Req | Verdict | Proof |
+|---|---|---|
+| R1 the model reaches data only through read-only, typed, bounded tools with ids | walk batch (D-137) | Not re-proven in this pass: the 60-question set and the 50 ms timing stay open in the task's status. |
+| R2 no raw transcripts in the context, within the ADR's budget | walk batch (D-137) | As R1. |
+| R3 record answers cite links from the tools' ids; a claim with no source dropped; a general answer labelled, claiming no records, outside the citation check (D-148) | PASS | Rust `features::bot::answer::tests::records_found_are_grounded_and_cited`, `…::a_general_question_gets_a_general_answer_with_the_scope_line` (no rows, no written answer, not grounded, read back as general), `…::a_plain_answer_claiming_work_facts_goes_grounded` (AJ-E3825 R7's guard), `…::with_no_records_an_honest_none_stands_and_a_claim_does_not`; vitest `bot-model.test.tsx` "is labelled as Bot's own, claims no records, …", "a general answer lists no records". The label reads "Bot's own answer · not from your records" (AJ-E3825, walked in 0.5.2 RW1), D-148's "General answer, not from your records" in other words. |
+| R4 nothing found: the AI's "I don't know" in plain words with what it checked, pointing to Search (⌘K) | PASS | Built 2026-11-28 (the shortcut card it replaced was the look-up view's). vitest `bot-search-pointer.test.tsx` (3: under the AI's answer that found nothing, with Looked at; not under one that found records; one click puts the caret in Search, the narrow sheet closing first), `bot.test.tsx` "dontknow: says why, the nearest record labelled, or Search for finding records". Its look in both themes: walk batch (D-137). |
+| R5 tools through the adapters and read models; the app's words from the words file | walk batch (D-137) | The architecture lint runs in verify-static. |
+| R6 every tool a no-op on the user's tools and data | PASS | Rust `features::bot::tests::asking_never_creates_a_watch`, `features::bot::search::tests::the_command_reads_the_records_and_writes_nothing`; Stop (AJ-E3804 R3) cancels only Bot's own generation. |
+
+## Earlier walks, as recorded (the pre-push walk, 2026-11-20, and the second walk)
 
 Bot's look-ups, sources, "I don't know".
 

@@ -14,10 +14,11 @@
  * must be parts of the same shape, and without it (no AI) the template's
  * story still shows.
  */
-import { appName, cliAppWord, desktopAppWord } from "./app-name";
+import { appName, cliAppWord, desktopAppWord, profileWords, type ProfileSource } from "./app-name";
 import { toolSpec } from "./tools";
 import { clock } from "./time-words";
 import { durationWords } from "./feed-words";
+import { fallbackStory, isTurnPost, turnLine, turnStory } from "./feed-standup";
 import type { FeedItemInfo } from "./ipc/feed";
 
 /** A story in parts: a `chip` names a thing (it opens it: the item's
@@ -26,6 +27,9 @@ export interface StoryPart {
   text: string;
   chip?: "subject" | "pool";
   strong?: boolean;
+  /** A chip that opens another item's thing than the post's (a rollup
+   * names each session it holds). */
+  open?: FeedItemInfo;
 }
 
 const words = (text: string): StoryPart => ({ text });
@@ -51,9 +55,10 @@ function appWord(provider: string, desktop: boolean): string {
 
 /** Who a post is by: a session's App, else AI Juggler, which tells what
  * the pools, the Accounts and This Mac did (the mock's own posts). */
-export function postAuthor(item: Pick<FeedItemInfo, "author" | "kind">): PostAuthor {
+export function postAuthor(item: Pick<FeedItemInfo, "author" | "kind">, known?: readonly ProfileSource[] | null): PostAuthor {
   const { author } = item;
-  if (author.kind === "app" && author.provider) return { kind: "app", name: appWord(author.provider, author.desktop), place: author.folder_label || null };
+  // H16: the profile in the rail's words ("Work Max"), never its folder's id.
+  if (author.kind === "app" && author.provider) return { kind: "app", name: appWord(author.provider, author.desktop), place: profileWords(author.app, author.folder_label, known) };
   return { kind: "juggler", name: "AI Juggler", place: null };
 }
 
@@ -159,7 +164,9 @@ function pooled(item: FeedItemInfo): StoryPart[] {
 
 /** A session's endings and marks, told from their facts. */
 const SESSION_STORIES: Record<string, (item: FeedItemInfo, who: string) => StoryPart[]> = {
-  finished: (item, who) => [words(`${who} finished `), subject(item.subject), words(`${inProject(item)}${item.facts.duration_ms ? ` in ${durationWords(item.facts.duration_ms)}` : ""}.`)],
+  // AJ-E3705 Part B: an app session's turn, told from its facts as at a
+  // stand-up (`lib/feed-standup`); a session's ending, as before.
+  finished: (item, who) => isTurnPost(item) ? standup(item) : [words(`${who} finished `), subject(item.subject), words(`${inProject(item)}${item.facts.duration_ms ? ` in ${durationWords(item.facts.duration_ms)}` : ""}.`)],
   failed: (item, who) => [words(`${who} hit an error on `), subject(item.subject), words(` and stopped${item.facts.detail ? ` (${item.facts.detail})` : ""}${after(item.facts.duration_ms)}.`)],
   crashed: (item, who) => [subject(item.subject), words(` crashed in ${who}${item.facts.detail ? ` (${item.facts.detail})` : ""}${after(item.facts.duration_ms)}.`)],
   ended: (item) => [subject(item.subject), words(` ended when AI Juggler quit${after(item.facts.duration_ms)}.`)],
@@ -167,8 +174,15 @@ const SESSION_STORIES: Record<string, (item: FeedItemInfo, who: string) => Story
   stopped: (item) => [words("You stopped "), subject(item.subject), words(`${after(item.facts.duration_ms)}.`)],
   reviewed: (item) => [words("You looked over "), subject(item.subject), words(" and marked it reviewed.")],
   archived: (item) => [words("You archived "), subject(item.subject), words(".")],
-  worked: (item, who) => [words(`${who} worked on `), subject(item.subject), words(`${inProject(item)}.`)],
+  // The honest fallback: how long it was busy and when, never "worked on".
+  worked: (item) => fallbackStory(item),
 };
+
+/** A turn's stand-up story whole (its lead, its facts and status). */
+function standup(item: FeedItemInfo): StoryPart[] {
+  const told = turnStory(item);
+  return [...told.lead, ...told.rest];
+}
 
 /** Every other kind's story, by kind. */
 const STORIES: Record<string, (item: FeedItemInfo) => StoryPart[]> = {
@@ -290,10 +304,11 @@ export function laterWords(at: number, from: number): string {
 }
 
 /** A follow-up's words: what came next for the same thing, short. */
-export function followUp(item: FeedItemInfo): StoryPart[] {
+export function followUp(item: FeedItemInfo, newest = false): StoryPart[] {
   const { facts } = item;
   switch (item.kind) {
     case "finished":
+      if (isTurnPost(item)) return turnLine(item, newest);
       return [subject(item.subject), words(` finished${facts.duration_ms ? ` in ${durationWords(facts.duration_ms)}` : ""}.`)];
     case "failed":
       return [subject(item.subject), words(` stopped with an error${facts.detail ? ` (${facts.detail})` : ""}.`)];

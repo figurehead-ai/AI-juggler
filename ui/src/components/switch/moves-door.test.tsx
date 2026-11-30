@@ -185,6 +185,20 @@ describe("Moves door", () => {
     expect(detailsOf(move({ repair: true })).startsWith("Repair ")).toBe(true);
   });
 
+  it("0.5.3 (the B1 walk): an Artifact repair says what it did and what Undo puts back, and names its one App once", async () => {
+    window.__AIJ_MOVES__ = [move({ repair: true, repair_watches: 3, title: "E2329 lab", from: "Claude app · aij-test", to: "Claude app · aij-test", has_backup: true })];
+    render(<MovesDoor />);
+    await screen.findByTestId("move-row");
+    expect(screen.getByTestId("move-row-state").textContent).toContain("Repaired Artifact replies");
+    fireEvent.click(screen.getByTestId("move-undo"));
+    const sheet = await screen.findByTestId("move-undo-sheet");
+    expect(sheet.textContent).toContain("3 Artifacts ask to be published again when it opens");
+    expect(sheet.textContent).toContain("only the line the repair added comes out");
+    expect(sheet.textContent).toContain("Claude app · aij-test, if it's open.");
+    expect(sheet.textContent).not.toContain("worktree");
+    expect(sheet.textContent).not.toContain("Claude app · aij-test and Claude app · aij-test");
+  });
+
   it("0.5.1 F92: a move AI Juggler stopped during says so, and which Apps started again", async () => {
     const recovered = "AI Juggler stopped during this move, before it changed anything, so nothing was moved. Claude app · A and Claude app · B were started again";
     window.__AIJ_MOVES__ = [move({ state: "undone", can_undo: false, recovered })];

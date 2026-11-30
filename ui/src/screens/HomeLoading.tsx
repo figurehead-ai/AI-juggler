@@ -118,7 +118,7 @@ export function HomeLoading() {
           data-testid="home-loading"
           data-layout={layout}
         >
-          {/* Home's heading ("5 need you  6 open"), its title's height. */}
+          {/* Home's heading ("5 need you  6 sessions"), its title's height. */}
           <span aria-hidden="true" className="flex h-[1lh] shrink-0 items-center text-title">
             <Bar className="h-6 w-56" />
           </span>

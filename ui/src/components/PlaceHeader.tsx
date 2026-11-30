@@ -17,7 +17,7 @@ import { ProfileBadge } from "./ProfileBadge";
 import { AppIcon } from "./AppIcon";
 import { AppKindBadge } from "./AppKindBadge";
 import { useFitWhole } from "./use-fit-whole";
-import { appKindOfKey } from "../lib/app-kind";
+import { appKindOfKey, toolOfKey } from "../lib/app-kind";
 import { FoldButton, HeadNeeds, headNeedsWords } from "./rail-groups";
 import { IconHistory, IconUpRight } from "./icons-places";
 import { IconFolderOpen, IconPage, IconPlus, IconReplay, IconStop } from "./icons-actions";
@@ -78,7 +78,7 @@ export function PlaceHeader({
   broken?: readonly string[];
   /** D-117: the highest level of what needs you here (its count's mark),
    * a ring when every one is a guess; `lit`: it is current (a row of it
-   * is open). At L2/L3 or lit, its icon is in full colour. */
+   * is open); its icon is in full colour either way (PAT-COLOR-4). */
   level?: AttentionLevel;
   probably?: boolean;
   lit?: boolean;
@@ -124,13 +124,13 @@ export function PlaceHeader({
   onQuit?: () => void;
 }): JSX.Element {
   const name = [label, place?.profile].filter(Boolean).join(" · ");
-  // ADR-0032: an App that runs with nothing open in it says so, folded or
+  // ADR-0032: an App that runs with no sessions in it says so, folded or
   // not (its last ones may show under it, 0.4.3).
   const empty = count === 0 && folded === null;
   // AJ-E2327: no folder linked: its sessions can't be shown, and it says
-  // why (the row's words and its icon's tooltip), not "nothing open".
+  // why (the row's words and its icon's tooltip), not "no sessions".
   const notShown = empty && unlinked(folder) ? folder.why : null;
-  const tip = toneTip(level >= 2 || lit, folder);
+  const tip = toneTip(folder);
   const mark = useRoomMark(roomOf, [], roomApp);
   const room = mark ? <RoomChip mark={mark} iconOnly testId="place-room" /> : null;
   const [menu, setMenu] = useState<MenuAt | null>(null);
@@ -170,13 +170,13 @@ export function PlaceHeader({
         className="relative flex min-h-6 min-w-0 flex-1 items-center gap-1.5 rounded-md px-1 py-1 text-left outline-none hover:bg-surface/60 focus-visible:ring-1 focus-visible:ring-accent/60"
       >
         {/* 0.4.3: its Out or low mark in its name too (the mark itself is drawn aria-hidden). */}
-        <span className="sr-only">{[folded ?? `${name}, ${notShown ? `${NOT_SHOWN}: ${notShown}` : empty ? "nothing open" : `${count} open`}${needs > 0 ? `, ${headNeedsWords(needs, broken)}` : ""}`, mark?.title].filter(Boolean).join(", ")}</span>
+        <span className="sr-only">{[folded ?? `${name}, ${notShown ? `${NOT_SHOWN}: ${notShown}` : empty ? "no sessions" : `${count} ${count === 1 ? "session" : "sessions"}`}${needs > 0 ? `, ${headNeedsWords(needs, broken)}` : ""}`, mark?.title].filter(Boolean).join(", ")}</span>
         <span aria-hidden="true" className="flex min-w-0 flex-1 items-center gap-[3px]">
           {/* D-100: its kind beside its icon (a window, or >_), never over it. */}
           {children ?? (place && (
             <>
               <AppIcon appId={place.appId} appPid={place.appPid} name={place.app} size={16} className={appTone(level >= 2 || lit) + (arrange?.enabled ? GIVES_WAY : "")} tip={tip} />
-              <AppKindBadge kind={appKindOfKey(place.key)} />
+              <AppKindBadge kind={appKindOfKey(place.key)} tool={toolOfKey(place.key)} />
             </>
           ))}
           {place?.profile && <ProfileBadge app={place.key} name={place.profile} size={6} className={appTone(level >= 2 || lit)} />}
@@ -201,7 +201,7 @@ export function PlaceHeader({
           )}
           {/* D-100: what's left after the name holds the rest, each whole or
               hidden (its spoken name says them all): its needs' mark first
-              (D-117; the loud copy is Needs you's row), "nothing open"
+              (D-117; the loud copy is Needs you's row), "no sessions"
               (0.4.4), a folded App's summary, then its Out or low mark
               (0.4.1; the count steps aside for it) or its count, at the
               end. */}
@@ -212,14 +212,14 @@ export function PlaceHeader({
               needed you never said so. */}
           <span ref={extra} style={needs > 0 ? { minWidth: `calc(19px + ${String(needs).length}ch)` } : undefined} className={"flex h-[18px] min-w-0 flex-1 basis-0 items-center gap-x-[3px] overflow-hidden text-label tabular-nums" + (folded === null && !empty ? " justify-end" : "")} data-testid="place-name-line">
             {folded !== null && needs === 0 && <span className="shrink-0 whitespace-nowrap text-label leading-[18px] text-muted">{folded.slice(folded.indexOf("·") + 1).trim()}</span>}
-            {empty && !notShown && <span className="shrink-0 whitespace-nowrap text-label leading-[18px] text-muted" data-testid="place-nothing-open" data-fit="first">nothing open</span>}
+            {empty && !notShown && <span className="shrink-0 whitespace-nowrap text-label leading-[18px] text-muted" data-testid="place-nothing-open" data-fit="first">no sessions</span>}
             {notShown && <span className="shrink-0 whitespace-nowrap text-label leading-[18px] text-muted" data-testid="place-not-shown" data-fit="first" title={notShown}>{NOT_SHOWN}</span>}
             {needs > 0 && cluster === undefined && (
               <span className="flex shrink-0" data-fit="first">
                 <HeadNeeds needs={needs} level={level} probably={probably} />
               </span>
             )}
-            {room ? <span className="flex shrink-0">{room}</span> : cluster === undefined && folded === null && !empty && <span className="shrink-0 text-label tabular-nums text-muted" title={`${count} open here`}>{count}</span>}
+            {room ? <span className="flex shrink-0">{room}</span> : cluster === undefined && folded === null && !empty && <span className="shrink-0 text-label tabular-nums text-muted" title={`${count} ${count === 1 ? "session" : "sessions"} here`}>{count}</span>}
           </span>
         </span>
       </button>

@@ -320,6 +320,13 @@ export function suggestedLifetime(targets: readonly WatchTarget[], codes: readon
   return sessions && ending ? "once" : "today";
 }
 
+/** The 0.5 walk's N-09: every target is a session this Mac knows has
+ * ended (not running), so nothing it is watched for can happen until it
+ * is resumed. A session it can't place doesn't count. */
+export function noneRunning(targets: readonly WatchTarget[], book: Map<string, TargetOption>): boolean {
+  return targets.length > 0 && targets.every((t) => t.kind === "session" && book.get(targetKey(t))?.open === false);
+}
+
 /** Whether "Until it ends" can be offered: every target is a session. */
 export function untilEndsOffered(targets: readonly WatchTarget[]): boolean {
   return targets.length > 0 && targets.every((t) => t.kind === "session");

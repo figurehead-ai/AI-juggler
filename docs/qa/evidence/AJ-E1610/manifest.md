@@ -59,7 +59,7 @@ touched.
 | R3 live: `claude://code/continue?session=local_<id>` and `needs-input` in a lab profile; OpenCode, Kimi and Hermes windows show sessions the adapter reads; a Hermes gateway reply shows in its window | Lab (AJ-E1612), `docs/research/desktop-apps.md` § 8 items 1–4 | each opens the right page, or stays unverified | not run | PENDING | — | — | — |
 | R4 every part with no sound route is track-only and its page says why in one line | `desktop_apps::tests::every_track_only_reason_is_one_plain_line` (ends with a full stop, one line, at most 140 characters, no internal words); `reach::tests::every_desktop_app_says_what_it_allows_and_a_terminal_nothing`; vitest `ui/src/pages/app/app-reach.test.tsx` (the lines rendered, the doors only while it runs, nothing for an app that declares nothing) | each app's lines rendered as written | pass | PASS | a5e2acc60 | 2026-11-15 | Claude (self) |
 | R4 Antigravity consumer accounts: no driven runtime, no automatic switching | `desktop_apps::tests::antigravity_is_never_driven_on_a_consumer_plan`; `desktop_app::tests::a_consumer_plan_is_never_driven_nor_switched_automatically_where_the_tool_says_so`; `desktop_apps_tests::each_desktop_app_seen_running_is_offered_never_added_and_once_added_opens_and_keeps_alive` (the Antigravity app's and IDE's Open and Keep alive start only their own bundles: never `agy`, `-p` or `acp`) | the policy says no on a consumer plan; the desktop path starts nothing else | pass. No automatic switcher exists on this branch; AJ-E1613's runtime and any future one must ask `may_drive` / `may_switch_automatically` | PASS | a5e2acc60 | 2026-11-15 | Claude (self) |
-| Visual: the App page's "What works from here" | gallery capture of a desktop App's Overview in both themes | calm (D-117): ghost buttons, grey lines with a quiet glyph | not captured in this batch | PENDING | — | — | — |
+| Visual: the App page's "What works from here" | `cd ui && ./node_modules/.bin/playwright test tests/visual/app-reach-gallery.spec.ts --workers=1` (fixtures: the places preview with the Claude app's reach as its adapter's table says it); captures [app-reach-dark.png](app-reach-dark.png), [app-reach-light.png](app-reach-light.png), looked at 2026-11-28 | calm (D-117): ghost buttons, grey lines with a quiet glyph; axe 0 critical/serious | both themes: the section title with its info glyph, two ghost buttons (New chat, New session in ai-juggler, enabled while the app runs), two grey track-only lines each with a quiet glyph, no tint or border; readable in both; axe clean; 2 passed | PASS (test: `app-reach-gallery.spec.ts` › a desktop App's page: What works from here — dark, light) | this commit | 2026-11-28 | claude-opus |
 
 ## Live lab steps (AJ-E1612)
 
@@ -67,3 +67,13 @@ touched.
 2. Install (with the maintainer's yes) Cursor, Kiro IDE, Antigravity app and IDE, OpenCode, Kimi Code and Hermes in the lab; read each `Info.plist`; confirm the table's ids and Kimi Code's bundle name; see each offered, add it, Open, quit it with Keep alive on, Go to it.
 3. Cursor, Kiro and Antigravity: a second window by `--user-data-dir` with its own sign-in; only then add the switch to the table.
 4. OpenCode: whether its window shows a session another server wrote (decides its reply route). Hermes: a gateway reply shows in its window.
+
+## Verdicts per requirement (2026-11-28, claude-opus, release/0.5.3)
+
+| R | Verdict |
+|---|---|
+| R1 detect by bundle id, offered not added | PASS on fixtures (test: `desktop_apps_tests::each_desktop_app_seen_running_is_offered_never_added_and_once_added_opens_and_keeps_alive`); real bundle ids: sign-in sitting (the apps installed, D-107) |
+| R2 Open, Keep alive, focus; a profile per account only where proved | PASS on fixtures (test: `only_the_claude_app_opens_per_account_and_the_rest_say_why`); live: sign-in sitting |
+| R3 the undocumented-route research pass | PASS (research `docs/research/desktop-apps.md`, 2026-11-15); each route live: sign-in sitting |
+| R4 track-only parts say why in one line | PASS (test: `every_track_only_reason_is_one_plain_line`, vitest `app-reach.test.tsx`) |
+| Visual: What works from here | PASS (test: `app-reach-gallery.spec.ts`, captures looked at) |

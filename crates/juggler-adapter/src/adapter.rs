@@ -515,6 +515,38 @@ pub trait ToolLaunch: ToolIdentity {
         let _ = (account, profile, cwd, conversation_id);
         Ok(None)
     }
+    /// AJ-E1607: a helper the account's sessions share (Hermes Agent's
+    /// gateway, the one writer of its sessions), started before the first
+    /// session AI Juggler runs on the account and ended after its last
+    /// ([`SessionHost`]). `Ok(None)`: the tool has none (the default), the
+    /// account is the user's own folder (their helper is never started or
+    /// stopped), or one AI Juggler didn't start already serves it (never
+    /// touched).
+    ///
+    /// # Errors
+    ///
+    /// The helper can't be started; the session still runs (the tool's
+    /// own client then starts its own, as when the user runs it).
+    fn session_host(
+        &self,
+        account: &Account,
+    ) -> Result<Option<Box<dyn SessionHost>>, AdapterError> {
+        let _ = account;
+        Ok(None)
+    }
+}
+
+/// AJ-E1607: a helper process AI Juggler started for one account's
+/// sessions ([`ToolLaunch::session_host`]), and owns: ending it (or
+/// dropping it) ends it and everything it started.
+pub trait SessionHost: Send {
+    /// Its process (the leader of its group), which the app records so a
+    /// helper left by a crash of AI Juggler is ended at its next start.
+    fn pid(&self) -> u32;
+    /// Whether it still runs (a helper that ended is reaped).
+    fn running(&mut self) -> bool;
+    /// Ends it and everything it started, and reaps it.
+    fn stop(self: Box<Self>);
 }
 
 /// AJ-E2016: What AI Juggler may configure for a launch: an endpoint, the agent bridge, folder trust, and interactive-only accounts.
@@ -930,6 +962,30 @@ pub trait ToolTranscripts: ToolIdentity {
     #[must_use]
     fn conversation_turns(&self, transcript: &Path) -> Option<Vec<crate::handover::TurnText>> {
         let _ = transcript;
+        None
+    }
+    /// AJ-E3705 Part C: the turns of the session a store's link names
+    /// (`<store>#<id>`), read-only ([`crate::stored_turns`]), the messages
+    /// `window` names. `None` (the default): not a link to
+    /// this tool's store, the tool doesn't keep its turns there, or the
+    /// rows aren't in the shape the reader knows (never half read). An
+    /// adapter that answers declares [`crate::Capabilities::STORED_TURNS`].
+    #[must_use]
+    fn stored_turns(
+        &self,
+        reference: &Path,
+        window: crate::stored_turns::StoredWindow,
+    ) -> Option<crate::stored_turns::StoredTurns> {
+        let _ = (reference, window);
+        None
+    }
+    /// AJ-E3705 Part C: what the session a store's link names is now (its
+    /// message count and newest change), from one small query, so a read
+    /// kept by it is read again only when it changed. `None` as for
+    /// [`crate::ToolTranscripts::stored_turns`].
+    #[must_use]
+    fn stored_turns_stamp(&self, reference: &Path) -> Option<crate::stored_turns::StoreStamp> {
+        let _ = reference;
         None
     }
     /// Creates a watcher over the account's transcript root.

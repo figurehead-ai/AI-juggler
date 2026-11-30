@@ -85,6 +85,12 @@
             "remote": "off_only"
           }
         },
+        "local_models_on": {
+          "switch": {
+            "default": true,
+            "remote": "off_only"
+          }
+        },
         "notices_on": {
           "switch": {
             "default": true,

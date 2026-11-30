@@ -1013,7 +1013,7 @@ fn neutral(text: &str, rows: &[BotRowInfo], view: &TurnView) -> String {
 
 /// The tests' count as the agent's own words say it ("all 6 tests pass"),
 /// when they say one.
-fn tests_count(view: &TurnView) -> Option<u64> {
+pub(crate) fn tests_count(view: &TurnView) -> Option<u64> {
     let words = view.facts.tests_words.as_deref()?;
     let w = plain_words(words);
     w.windows(2).find_map(|p| {

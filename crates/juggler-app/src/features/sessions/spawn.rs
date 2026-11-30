@@ -405,6 +405,9 @@ pub(crate) fn spawn_process(
     // Last: its settings hold every `--settings` before it.
     crate::features::agent_bridge::prepare_seal(state, adapter, spec, id);
     let launched = launched_spec(state, row.account, spec)?;
+    // AJ-E1607: the account's session host first (Hermes' gateway), so the
+    // session's client dials the one AI Juggler owns.
+    super::hosts::hold(state, adapter, row.account, id);
     let ctx = crate::commands::ledger_ctx(state, row.account, project);
     // AJ-E2912: the launch's steps, for debug mode (no arguments,
     // environment values or paths: what it is and how it went).
@@ -421,6 +424,9 @@ pub(crate) fn spawn_process(
             .map(|(spawned, pipes)| (spawned, Some(pipes))),
     };
     let ms = u64::try_from(at.elapsed().as_millis()).unwrap_or(u64::MAX);
+    if spawned.is_err() {
+        super::hosts::release(state, id);
+    }
     match &spawned {
         Ok(_) => tracing::info!(
             target: "aij::flow",

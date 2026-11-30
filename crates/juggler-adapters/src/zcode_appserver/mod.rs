@@ -121,11 +121,18 @@ impl DrivenRuntime for ZCodeAdapter {
         })
     }
 
+    /// Opens the session, then the launch check (R2,
+    /// [`crate::zcode::isolation_took`]): every session opens with
+    /// `persistence: immediate`, so once the engine has answered, its store
+    /// is in the App's tree if the tree variables took. If it isn't, the
+    /// session is refused in words and dropped (its stdin closes, so the
+    /// engine ends): sessions in a store outside the App's folder would mix
+    /// with another App's.
     fn connect(
         &self,
         io: Connection,
         spec: &DrivenSpec,
-        _account: &Account,
+        account: &Account,
     ) -> Result<Box<dyn DrivenSession>, AdapterError> {
         let cwd = spec.launch.cwd.to_string_lossy();
         let open = match (&spec.history, spec.native_id.as_deref()) {
@@ -133,7 +140,9 @@ impl DrivenRuntime for ZCodeAdapter {
             (None, Some(id)) => Open::Resume(id),
             _ => Open::New,
         };
-        Ok(Box::new(session::connect(io, &cwd, open)?))
+        let session = session::connect(io, &cwd, open)?;
+        crate::zcode::isolation_took(&account.state_dir).map_err(AdapterError::InvalidLaunch)?;
+        Ok(Box::new(session))
     }
 
     /// None: the app ships no terminal UI.

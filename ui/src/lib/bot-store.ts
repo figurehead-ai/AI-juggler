@@ -11,7 +11,7 @@
 import { useSyncExternalStore } from "react";
 import { readKept, keep } from "./local-store";
 import { listeners } from "./listeners";
-import { botAsk, botClear, botFind, botNewTopic, botPage, previewScope, type BotTopicInfo, type BotTurnInfo } from "./ipc/bot";
+import { botAsk, botClear, botFind, botNewTopic, botPage, botStop, previewScope, type BotTopicInfo, type BotTurnInfo } from "./ipc/bot";
 import { errorText } from "./bridge";
 import type { BotScope } from "../types/generated/BotScope";
 
@@ -37,6 +37,18 @@ interface BotFind {
   at: number;
 }
 
+/** AJ-E3804 R3: the question being answered now, shown at once with
+ * "Thinking…" under it; Stop and Esc end it by its own id. */
+export interface BotPending {
+  /** The ask's id (Stop names it). */
+  ask: string;
+  question: string;
+  scope: BotScope | null;
+  at_ms: number;
+  /** Stop was pressed; the answer is ending. */
+  stopping: boolean;
+}
+
 export interface BotState {
   mode: BotMode;
   width: number;
@@ -49,6 +61,8 @@ export interface BotState {
   loaded: boolean;
   loading: boolean;
   asking: boolean;
+  /** The question being answered (`asking`'s, for the thinking state). */
+  pending: BotPending | null;
   error: string | null;
   find: BotFind | null;
   /** The turn at the top of the view, kept across panel and page. */
@@ -73,6 +87,7 @@ const INITIAL: BotState = {
   loaded: false,
   loading: false,
   asking: false,
+  pending: null,
   error: null,
   find: null,
   anchor: null,
@@ -225,25 +240,54 @@ export interface AskAgain {
   scope: BotScope | null;
 }
 
+let asks = 0;
+
+/** A new ask's own id: unique in this window, so a Stop names only it. */
+function askId(): string {
+  asks += 1;
+  return `ask-${Date.now().toString(36)}-${asks}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
 export async function ask(question?: string, again?: AskAgain): Promise<BotTurnInfo | null> {
   const words = (question ?? state.draft).trim();
   if (!words || state.asking) return null;
-  set({ asking: true, error: null, draft: question === undefined ? "" : state.draft });
+  const scope = again ? again.scope : state.scope;
+  const pending: BotPending = { ask: askId(), question: words, scope, at_ms: Date.now(), stopping: false };
+  set({ asking: true, pending, error: null, draft: question === undefined ? "" : state.draft });
   try {
-    const turn = await botAsk(again ? { question: words, scope: again.scope, again: again.turn } : { question: words, scope: state.scope });
+    const turn = await botAsk(again ? { question: words, scope: again.scope, again: again.turn } : { question: words, scope }, pending.ask);
     // 0.5.2 G31: the chip goes with this ask (the turn keeps it); a
     // follow-up that refers back keeps it on the backend's side, any other
     // question asks about everything (a reminder was drafted about the
     // chip's post long after it was set).
-    set({ turns: [...state.turns, turn], asking: false, loaded: true, scope: null });
+    set({ turns: [...state.turns, turn], asking: false, pending: null, loaded: true, scope: null });
     // "What Bot remembers" reads again at once (the 0.5 walk's N-03: it
     // said 0 beside a note just kept until the tab was opened).
     if (turn.memory) window.dispatchEvent(new Event(MEMORY_CHANGED));
     return turn;
   } catch (cause) {
-    set({ asking: false, error: errorText(cause), draft: question === undefined ? words : state.draft });
+    set({ asking: false, pending: null, error: errorText(cause), draft: question === undefined ? words : state.draft });
     return null;
   }
+}
+
+/** AJ-E3804 R3: Stop (the button, Esc): ends the running answer by its
+ * id; the turn comes back Stopped, nothing it wrote kept. A second press
+ * does nothing. */
+export function stopAnswer(): void {
+  const pending = state.pending;
+  if (!pending || pending.stopping) return;
+  set({ pending: { ...pending, stopping: true } });
+  // Pressed before the ask reached the app: named again, briefly, until
+  // it is running (or has ended).
+  const tryStop = (left: number): void => {
+    void botStop(pending.ask)
+      .then((was) => {
+        if (!was && left > 0 && state.pending?.ask === pending.ask) window.setTimeout(() => tryStop(left - 1), 100);
+      })
+      .catch(() => undefined);
+  };
+  tryStop(10);
 }
 
 /** AJ-E1548 #2: a turn's answer marked wrong (or its Undo), as kept. */

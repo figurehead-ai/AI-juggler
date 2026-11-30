@@ -164,7 +164,6 @@ const VERB_FIRST: Partial<Record<string, string>> = {
   stopped: "stopped ",
   archived: "archived ",
   task_done: "finished the task ",
-  worked: "worked on ",
 };
 
 /** A switch edge that resumed the original (a switch back, an undo). */
@@ -199,6 +198,9 @@ export function sentence(item: FeedItemInfo): Part[] {
       return [plain("restarted "), strong(item.subject), plain(` after it crashed${facts.attempt && facts.tries ? ` (try ${facts.attempt} of ${facts.tries})` : ""}`)];
     case "reviewed":
       return [plain("marked "), strong(item.subject), plain(" reviewed")];
+    case "worked":
+      // AJ-E3705 Part B: only when it was busy, never "worked on".
+      return [plain("had "), strong(item.subject), plain(` busy until ${clock(item.at_ms)}`)];
     case "answered":
       return answered(item);
     case "switch":
@@ -247,7 +249,7 @@ export function rollupSentence(kind: string, count: number, head: FeedItemInfo):
     case "finished":
       return [plain("finished "), strong(sessions), plain(where)];
     case "worked":
-      return [plain("worked on "), strong(sessions), plain(where)];
+      return [plain("had "), strong(sessions), plain(` busy${where}`)];
     case "ended":
       return [strong(sessions), plain(`${where} ended when AI Juggler quit`)];
     case "task_done":
@@ -273,7 +275,7 @@ const DIGEST: [kinds: string[], one: string, many: string][] = [
   [["failed", "crashed"], "stopped with an error", "stopped with an error"],
   [["switch_failed"], "switch didn't carry", "switches didn't carry"],
   [["finished"], "finished", "finished"],
-  [["worked"], "session worked on in other apps", "sessions worked on in other apps"],
+  [["worked"], "session busy in another app", "sessions busy in other apps"],
   [["switch"], "switch", "switches"],
   [["reset"], "Account got its room back", "Accounts got their room back"],
   [["quota", "credits"], "Account ran low", "Accounts ran low"],

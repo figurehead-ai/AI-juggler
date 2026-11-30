@@ -9,6 +9,7 @@
  * rest are a search away (Add another project: open now first, then
  * All). Every project takes them all in, so their cards say so.
  */
+import { sessionsCount } from "../../lib/session-count-words";
 import { useEffect, useId, useRef, useState, type JSX } from "react";
 
 import { CheckCard, Picker } from "../../components/controls";
@@ -44,17 +45,17 @@ export interface ClearedPick {
 }
 
 /** What's in a project now, in a line: "2 sessions open now · Claude
- * Code, Codex", else "Nothing open now · last used 3 h ago". */
+ * Code, Codex", else "No sessions now · last used 3 h ago". */
 export function projectLine(id: string | null, sessions: readonly InstanceInfo[], now: number): string {
   const here = sessions.filter((session) => session.project_id === id);
   const open = here.filter((session) => sessionState(session).state !== "ended");
   if (open.length > 0) {
     const tools = [...new Set(open.map((session) => toolSpec(session.provider).display_name))];
-    return `${open.length} ${open.length === 1 ? "session" : "sessions"} open now · ${tools.join(", ")}`;
+    return `${sessionsCount(open.length)} now · ${tools.join(", ")}`;
   }
   const last = Math.max(0, ...here.map((session) => session.last_activity_ms ?? session.started_at_ms));
   const when = agoWords(last, now);
-  return when ? `Nothing open now · last used ${when}` : "Nothing open now";
+  return when ? `No sessions now · last used ${when}` : "No sessions now";
 }
 
 /** The projects shown as cards: the chosen ones, then open now, then the

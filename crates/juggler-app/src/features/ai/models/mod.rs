@@ -184,7 +184,8 @@ pub enum Verdict {
     NotTested,
     /// Tested and not good enough yet.
     NotYet,
-    /// Passed: offered as an opt-in Beta.
+    /// Passed, below our accuracy targets: on by default, its note saying
+    /// how often it was wrong (D-157).
     Beta,
     /// Passed and on by default.
     Ships,

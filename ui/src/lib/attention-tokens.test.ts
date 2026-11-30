@@ -159,3 +159,66 @@ describe("the level aliases and App tone", () => {
     expect(styles).toMatch(/\.dot-live \{\s*animation: breathe 2\.4s var\(--ease-out-soft\) 3;/);
   });
 });
+
+/** Every `@media (<query>) { … }` block's body, braces matched. */
+function mediaBlocks(query: string): string[] {
+  const bodies: string[] = [];
+  const head = `@media (${query})`;
+  for (let at = styles.indexOf(head); at >= 0; at = styles.indexOf(head, at + head.length)) {
+    const open = styles.indexOf("{", at);
+    let depth = 0;
+    for (let i = open; i < styles.length; i++) {
+      if (styles[i] === "{") depth++;
+      else if (styles[i] === "}" && --depth === 0) {
+        bodies.push(styles.slice(open + 1, i));
+        break;
+      }
+    }
+  }
+  return bodies;
+}
+
+/** The declarations of `selector { … }` inside a block (first match). */
+function rule(body: string, selector: RegExp): string {
+  const match = body.match(new RegExp(`${selector.source}\\s*\\{([^}]*)\\}`));
+  return match?.[1] ?? "";
+}
+
+// AJ-E3601 R4 (rewritten 2026-11-28): macOS Increase Contrast raises the
+// lines and borders ghost buttons, and App icons stay in full colour
+// (PAT-COLOR-4: the old `saturate(.5)` is gone, the lint bans it).
+describe("Increase Contrast (prefers-contrast: more), AJ-E3601 R4", () => {
+  const blocks = mediaBlocks("prefers-contrast: more");
+  const all = blocks.join("\n");
+
+  it("raises the divider and the hairline to faint, so a line is a 3:1 edge on every surface", () => {
+    expect(blocks.length).toBeGreaterThanOrEqual(2);
+    expect(rule(all, /:root/)).toMatch(/--color-divider:\s*var\(--color-faint\)/);
+    expect(all).toMatch(/--color-hairline:\s*var\(--color-faint\)/);
+    expect(all).toMatch(/--color-border-subtle:\s*var\(--color-faint\)/);
+    for (const theme of ["dark", "light"] as const) {
+      for (const surface of SURFACES) {
+        // WCAG 1.4.11: a line that carries a boundary is 3:1 off its surface.
+        expect(ratio(token(theme, "faint"), token(theme, surface)), `${theme} faint on ${surface}`).toBeGreaterThanOrEqual(3);
+      }
+    }
+  });
+
+  it("turns a ghost button into a bordered one, and keeps a filled control's outline", () => {
+    expect(rule(all, /\.btn-ghost/)).toMatch(/border-color:\s*var\(--color-faint\)/);
+    expect(rule(all, /\.seg-fill/)).toMatch(/box-shadow:\s*inset 0 0 0 1px var\(--color-hairline\)/);
+    // At rest (outside the query) a ghost button has no visible border.
+    expect(styles).toMatch(/\.btn-ghost \{\s*border: 1px solid transparent;/);
+  });
+
+  it("leaves App icons in full colour: no filter, fade or tone on any icon under it", () => {
+    expect(all).not.toMatch(/saturate|grayscale|filter\s*:/);
+    expect(all).not.toMatch(/\.app-tone|--tone-/);
+    expect(all).not.toMatch(/opacity\s*:/);
+  });
+
+  it("Reduce Motion stops the feed's 600 ms entry fade", () => {
+    const motion = mediaBlocks("prefers-reduced-motion: reduce").join("\n");
+    expect(motion).toMatch(/\.feed-fresh[^{]*\{\s*animation:\s*none !important;/);
+  });
+});

@@ -18,7 +18,13 @@ pub struct Observes(u32);
 bitflags::bitflags! {
     impl Observes: u32 {
         /// A turn's exact end and its outcome (the tool's protocol or its
-        /// state reports).
+        /// state reports); for a desktop app whose conversations are
+        /// transcripts the adapter reads ([`Capabilities::APP_TRANSCRIPTS`]),
+        /// each turn's end as its transcript records it, read after the
+        /// fact (AJ-E3705); for a tool that keeps its conversations in a
+        /// store whose turns the adapter reads
+        /// ([`Capabilities::STORED_TURNS`]), each turn's end as the store
+        /// records it (AJ-E3705 Part C).
         const TURN_ENDS = 1 << 0;
         /// A question or an approval the session asks, and its answer.
         const ASKS = 1 << 1;
@@ -129,14 +135,18 @@ impl ToolObserves {
 
     /// The most a tool with these capabilities and kinds can declare:
     ///
-    /// - a command-line session: [`Observes::TERMINAL`]; exact turn ends
-    ///   with the tool's protocol or state reports; limit hits with a
+    /// - a command-line session: [`Observes::TERMINAL`]; turn ends with
+    ///   the tool's protocol or state reports, or a store whose turns the
+    ///   adapter reads ([`Capabilities::STORED_TURNS`], AJ-E3705 Part C); limit hits with a
     ///   limit reader, a quota feed or the protocol (its rate-limit
     ///   errors); the account's room with a quota feed, reported windows
     ///   or plan caps;
     /// - a desktop app's session: keep alive's restarts, and the
-    ///   account's room as above. Its states wait for the conversation
-    ///   index's transitions (AJ-E3705).
+    ///   account's room as above; each turn's end when its conversations
+    ///   are transcripts the adapter reads
+    ///   ([`Capabilities::APP_TRANSCRIPTS`], AJ-E3705). Its live states
+    ///   (working, asking) are the conversation index's look, not a
+    ///   declaration here.
     #[must_use]
     pub fn backed_by(caps: Capabilities, kinds: &[ToolKind]) -> Self {
         let exact = caps.intersects(Capabilities::PROTOCOL_SERVER | Capabilities::STATE_REPORTS);
@@ -152,22 +162,29 @@ impl ToolObserves {
         );
         let mut room = Observes::empty();
         room.set(Observes::RUNWAY, runway);
+        // AJ-E3705 Part C: a store whose turns the adapter reads holds
+        // each turn's end, whichever kind of App wrote it.
+        let stored = caps.contains(Capabilities::STORED_TURNS);
         let mut cli = Observes::TERMINAL | room;
-        cli.set(Observes::TURN_ENDS, exact);
+        cli.set(Observes::TURN_ENDS, exact || stored);
         cli.set(Observes::LIMIT_HITS, limits);
+        let mut desktop =
+            if kinds.contains(&ToolKind::Desktop) || caps.contains(Capabilities::DESKTOP_APP) {
+                Observes::RESTARTS | room
+            } else {
+                Observes::empty()
+            };
+        desktop.set(
+            Observes::TURN_ENDS,
+            caps.contains(Capabilities::APP_TRANSCRIPTS) || (stored && !desktop.is_empty()),
+        );
         Self {
             cli: if kinds.contains(&ToolKind::Cli) {
                 cli
             } else {
                 Observes::empty()
             },
-            desktop: if kinds.contains(&ToolKind::Desktop)
-                || caps.contains(Capabilities::DESKTOP_APP)
-            {
-                Observes::RESTARTS | room
-            } else {
-                Observes::empty()
-            },
+            desktop,
         }
     }
 
@@ -218,6 +235,36 @@ mod tests {
         );
         assert_eq!(app.desktop, Observes::RESTARTS | Observes::RUNWAY);
         assert!(app.cli.is_empty());
+    }
+
+    #[test]
+    fn a_desktop_app_sees_turn_ends_only_when_its_conversations_are_transcripts_read() {
+        let app = ToolObserves::backed_by(
+            Capabilities::DESKTOP_APP | Capabilities::APP_TRANSCRIPTS,
+            &[ToolKind::Desktop],
+        );
+        assert_eq!(app.desktop, Observes::RESTARTS | Observes::TURN_ENDS);
+        // A tool with no desktop kind of its own whose app writes the same
+        // transcripts (the Codex app's rollouts): its turn ends only.
+        let rollouts = ToolObserves::backed_by(Capabilities::APP_TRANSCRIPTS, &[ToolKind::Cli]);
+        assert_eq!(rollouts.desktop, Observes::TURN_ENDS);
+        let plain = ToolObserves::backed_by(Capabilities::DESKTOP_APP, &[ToolKind::Desktop]);
+        assert!(!plain.desktop.contains(Observes::TURN_ENDS));
+    }
+
+    #[test]
+    fn a_store_whose_turns_are_read_backs_turn_ends_for_its_kinds_only() {
+        let store = ToolObserves::backed_by(Capabilities::STORED_TURNS, &[ToolKind::Cli]);
+        assert!(store.cli.contains(Observes::TURN_ENDS));
+        assert!(!store.cli.contains(Observes::LIMIT_HITS));
+        assert!(store.desktop.is_empty(), "no desktop kind: nothing there");
+        let app = ToolObserves::backed_by(
+            Capabilities::STORED_TURNS | Capabilities::DESKTOP_APP,
+            &[ToolKind::Desktop],
+        );
+        assert!(app.desktop.contains(Observes::TURN_ENDS));
+        let plain = ToolObserves::backed_by(Capabilities::RESUME, &[ToolKind::Cli]);
+        assert!(!plain.cli.contains(Observes::TURN_ENDS));
     }
 
     #[test]

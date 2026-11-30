@@ -2,11 +2,11 @@
 //! resets, redaction and the batching of changes. Synthetic transcripts
 //! only.
 
-use std::io::Write as _;
 use std::sync::Mutex;
 
 use super::watch::{Debounce, SETTLE_MAX};
 use super::*;
+use crate::test_support::append_lines as append;
 
 #[derive(Default)]
 struct Collect {
@@ -45,12 +45,6 @@ fn write(path: &Path, turns: usize) {
         })
         .collect();
     std::fs::write(path, lines.join("\n") + "\n").unwrap();
-}
-
-fn append(path: &Path, lines: &[String]) {
-    let mut file = std::fs::OpenOptions::new().append(true).open(path).unwrap();
-    file.write_all((lines.join("\n") + "\n").as_bytes())
-        .unwrap();
 }
 
 fn key(id: &str) -> FeedKey {

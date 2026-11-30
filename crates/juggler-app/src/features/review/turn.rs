@@ -302,6 +302,21 @@ pub fn lead(reply: &str) -> Option<String> {
     said.into_iter().find(says)
 }
 
+/// AJ-E3705 Part B: the reply's first sentence that says a part isn't
+/// done or that it waits on the user (G50's words), the first sentence
+/// included; `None` when it says none.
+#[must_use]
+pub fn not_done_in(reply: &str) -> Option<String> {
+    sentences(reply)
+        .into_iter()
+        .map(|s| s.trim().to_owned())
+        .filter(|s| !s.is_empty())
+        .find(|s| {
+            let low = s.to_lowercase().replace('’', "'");
+            !verification(s) && holds_phrase(&low, NOT_DONE)
+        })
+}
+
 fn text_of(turn: &TurnInfo) -> String {
     turn.blocks
         .iter()
@@ -347,12 +362,7 @@ pub fn read(path: &Path, until: Option<i64>) -> Result<TurnRead, &'static str> {
             ..Ask::default()
         },
     );
-    match page.state.as_str() {
-        "shown" => {}
-        "compressed" | "none" => return Err("none"),
-        _ => return Err("unreadable"),
-    }
-    let turns = &page.turns;
+    let turns = shown(&page)?;
     let Some(end) = turns.iter().rposition(|t| {
         t.speaker == "assistant"
             && match (until, t.at_ms) {
@@ -364,6 +374,74 @@ pub fn read(path: &Path, until: Option<i64>) -> Result<TurnRead, &'static str> {
         return Ok(TurnRead::default());
     };
     let start = turns[..end].iter().rposition(asked);
+    Ok(read_in(turns, start, end))
+}
+
+/// A read's turns, or why it has none (as [`read`] says it).
+///
+/// # Errors
+///
+/// As [`read`].
+pub fn shown(page: &last_messages::LastMessagesInfo) -> Result<&[TurnInfo], &'static str> {
+    match page.state.as_str() {
+        "shown" => Ok(&page.turns),
+        "compressed" | "none" => Err("none"),
+        _ => Err("unreadable"),
+    }
+}
+
+/// AJ-E3705: where a turn ends in a read's turns: the request that
+/// started it and its last answer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TurnEnd {
+    /// The request's turn (its index in the read).
+    pub start: usize,
+    /// The agent's last turn before the next request (its index).
+    pub end: usize,
+    /// Nothing came after it: the read's last turn.
+    pub last: bool,
+    /// Its last part is words (a turn still at work ends on its calls).
+    pub on_words: bool,
+}
+
+/// AJ-E3705: every turn in `turns` that has its request and an answer,
+/// oldest first: one per request, ending at the agent's last turn before
+/// the next request ([`read`]'s rule). The window's first turns, before
+/// its first request, are another turn's end, cut: never told.
+#[must_use]
+pub fn ends_in(turns: &[TurnInfo]) -> Vec<TurnEnd> {
+    let asks: Vec<usize> = turns
+        .iter()
+        .enumerate()
+        .filter(|(_, turn)| asked(turn))
+        .map(|(at, _)| at)
+        .collect();
+    let mut out = Vec::new();
+    for (n, &start) in asks.iter().enumerate() {
+        let until = asks.get(n + 1).copied().unwrap_or(turns.len());
+        let Some(end) = (start + 1..until)
+            .rev()
+            .find(|&at| turns[at].speaker == "assistant")
+        else {
+            continue;
+        };
+        out.push(TurnEnd {
+            start,
+            end,
+            last: end + 1 == turns.len(),
+            on_words: turns[end]
+                .blocks
+                .last()
+                .is_some_and(|block| block.kind == "text" && !block.text.trim().is_empty()),
+        });
+    }
+    out
+}
+
+/// The turn from the request at `start` (none: the window's start) to the
+/// agent's turn at `end`, as [`read`] reads it.
+#[must_use]
+pub fn read_in(turns: &[TurnInfo], start: Option<usize>, end: usize) -> TurnRead {
     let agent: Vec<&TurnInfo> = turns[start.map_or(0, |s| s + 1)..=end]
         .iter()
         .filter(|t| t.speaker == "assistant")
@@ -393,13 +471,13 @@ pub fn read(path: &Path, until: Option<i64>) -> Result<TurnRead, &'static str> {
         .position(asked)
         .filter(|&i| start.is_some_and(|s| i < s))
         .map(|i| text_of(&turns[i]));
-    Ok(TurnRead {
+    TurnRead {
         request: start.map(|s| text_of(&turns[s])),
         opening,
         messages,
         reply,
         runs: runs_of(&agent),
-    })
+    }
 }
 
 #[cfg(test)]

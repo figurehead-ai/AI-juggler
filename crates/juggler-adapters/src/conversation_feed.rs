@@ -861,6 +861,91 @@ fn push_step(turn: &mut FeedTurn, call: Call, at_ms: Option<i64>) {
     run.hidden += cut;
 }
 
+/// AJ-E3705 Part C: a store's turns (a conversation a tool keeps in a
+/// database, [`juggler_adapter::stored_turns`]) as the turns a transcript
+/// gives, through the same bounds and the same redaction as `log`'s lines
+/// (its scrub): each turn keyed by its first message's row, its words one
+/// block per run of them, its calls one run of work per run of calls, each
+/// with its result. So every reader of turns reads a store's as it reads a
+/// transcript's.
+#[must_use]
+pub fn stored_feed_turns(
+    read: &juggler_adapter::stored_turns::StoredTurns,
+    log: &TurnLog,
+) -> Vec<FeedTurn> {
+    use juggler_adapter::stored_turns::{StoredPart, StoredSpeaker};
+    read.turns
+        .iter()
+        .map(|turn| {
+            let parts: Vec<Part> = turn
+                .parts
+                .iter()
+                .map(|part| match part {
+                    StoredPart::Words(text) => Part::Text(text.clone()),
+                    StoredPart::Call(call) => Part::Call(Call {
+                        line: call.line.clone(),
+                        tool: call.tool.clone(),
+                        call_id: None,
+                        input: CallInput {
+                            description: call.description.clone(),
+                            command: call.command.clone(),
+                            file_path: call.file_path.clone(),
+                            path: call.path.clone(),
+                            pattern: call.pattern.clone(),
+                            query: call.query.clone(),
+                            subagent_type: call.subagent_type.clone(),
+                            ..CallInput::default()
+                        },
+                    }),
+                })
+                .collect();
+            let (parts, redacted) = log.scrubbed(parts);
+            let mut out = FeedTurn {
+                speaker: match turn.speaker {
+                    StoredSpeaker::You => Speaker::You,
+                    StoredSpeaker::Assistant => Speaker::Assistant,
+                },
+                blocks: Vec::new(),
+                blocks_hidden: 0,
+                at_ms: turn.at_ms,
+                model: turn.model.clone(),
+                offset: turn.key,
+                end: turn.key,
+                revision: 0,
+                redacted,
+                bytes: 0,
+            };
+            let said = Origin {
+                message_id: None,
+                at_ms: turn.at_ms,
+                final_answer: false,
+            };
+            for (part, stored) in parts.into_iter().zip(&turn.parts) {
+                match (part, stored) {
+                    (Part::Text(text), _) => push_text(&mut out, &text, false, &said),
+                    (Part::Call(call), StoredPart::Call(stored)) => {
+                        push_step(&mut out, call, stored.at_ms);
+                        if let Some(Block::Steps(run)) = out.blocks.last_mut()
+                            && let Some(step) = run.steps.last_mut()
+                        {
+                            step.result = stored.done.then_some(StepResult {
+                                failed: stored.failed,
+                                kind: None,
+                            });
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            let over = out.blocks.len().saturating_sub(BLOCKS_MAX);
+            out.blocks.drain(..over);
+            out.blocks_hidden = over;
+            out.bytes = out.blocks.iter().map(Block::bytes).sum();
+            out
+        })
+        .collect()
+}
+
 impl crate::transcript_tail::TailLog for TurnLog {
     const LINE_MAX: usize = LINE_HOLD_MAX;
     const DROP_INLINE_DATA: bool = true;

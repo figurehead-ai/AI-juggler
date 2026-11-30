@@ -69,7 +69,7 @@ describe("AJ-E3011 round 2", () => {
     const card = screen.getByTestId("canvas-rule-node");
     expect(within(card).getByTestId("canvas-rule-leads-next").textContent).toBe("Lead when a session starts");
     expect(within(card).getByTestId("canvas-rule-next-line").textContent).toBe("Takes charge as soon as one of its sessions starts · its others join as Member");
-    expect(card.textContent).toContain("No session open yet · new ones in web join");
+    expect(card.textContent).toContain("No sessions yet · new ones in web join");
     expect(card.textContent).not.toContain("Member ");
     // Nothing starts until the click, and the click only opens the sheet.
     expect(opened).toEqual([]);

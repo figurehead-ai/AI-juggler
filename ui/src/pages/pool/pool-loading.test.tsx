@@ -114,7 +114,7 @@ describe("the running summary's facts and Live", () => {
     vi.spyOn(tasks, "tasksCounts").mockResolvedValue({ ready: 0, in_progress: 0, in_review: 0, blocked: 0, todo: 0, done: 0, cancelled: 0 });
     await summary(quiet, undefined);
     await expectEmpty("inspect-stream-empty", "Nothing yet.", "inspect-stream-skeleton");
-    expect((await screen.findByText("None open")).closest("[data-fact]")?.getAttribute("data-fact")).toBe("tasks");
+    expect((await screen.findByText("No open tasks")).closest("[data-fact]")?.getAttribute("data-fact")).toBe("tasks");
     expect(screen.getByText("None yet").closest("[data-fact]")?.getAttribute("data-fact")).toBe("messages");
   });
   it("error with Retry", async () => {

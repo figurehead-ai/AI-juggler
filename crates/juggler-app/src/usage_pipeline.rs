@@ -20,6 +20,17 @@
 //!
 //! 0.4.5 (AJ-E805): a pass runs when what it reads changed, or on its
 //! slower cadences (`gate`), and writes the blob only when it changed.
+//!
+//! 0.5.3 (AJ-E805 R3): the blob holds an offset for every transcript on
+//! the Mac (about 800 KB at 5,400 transcripts), and every pass read it
+//! from storage, parsed it, wrote it out again and stored it: once a
+//! second while any session worked, the pipeline's whole cost at rest. The
+//! running pipeline now keeps its state in memory between passes
+//! ([`Kept`]) and stores it when it changed, at most every [`SAVE_EVERY`],
+//! at once after a whole re-read or a forgotten account, and on quit. What
+//! a crash loses is at most that much reading, read again at the next
+//! start from the offsets stored: the store keeps each response once by
+//! its key, so nothing is counted twice.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -37,6 +48,9 @@ const PASS_EVERY_MS: u64 = 1_000;
 const FILE_SCAN_EVERY: u32 = 4;
 /// The persisted offsets+health blob's settings key.
 const INGEST_STATE_KEY: &str = "usage_ingest_state";
+/// The longest the running pipeline keeps a changed state unstored
+/// (0.5.3, AJ-E805 R3; see the module's doc).
+pub const SAVE_EVERY: std::time::Duration = std::time::Duration::from_secs(30);
 /// Per account: the newest credits snapshot (JSON) its tool reported (Codex,
 /// from its own rollouts) — what the account's card shows as its balance.
 /// Keyed by account, whatever the tool.
@@ -184,6 +198,37 @@ struct IngestState {
     taken: Vec<(String, PathBuf)>,
 }
 
+/// 0.5.3 (AJ-E805 R3): what the running pipeline keeps between passes, in
+/// [`AppState`]: its state as the last pass left it, the blob as it was
+/// last stored, since when a change is unstored, and the accounts forgotten
+/// while a pass held the state (see the module's doc).
+#[derive(Default)]
+pub struct Kept {
+    state: Option<IngestState>,
+    stored: Option<String>,
+    unsaved_since: Option<std::time::Instant>,
+    forgotten: Vec<String>,
+}
+
+impl std::fmt::Debug for Kept {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Kept")
+            .field("held", &self.state.is_some())
+            .field("unsaved_since", &self.unsaved_since)
+            .finish_non_exhaustive()
+    }
+}
+
+/// Where a pass takes its state from and when it stores it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Keep {
+    /// The running pipeline: kept in memory, stored as [`Kept`] says.
+    Kept,
+    /// One pass on its own (`ingest_pass`): read from storage and stored
+    /// at once, as every pass was before 0.5.3.
+    Stored,
+}
+
 /// A Codex account's P21 check to make, with the threads whose rollouts
 /// are still there.
 type CompactionCheck = (String, std::collections::BTreeSet<String>);
@@ -204,7 +249,7 @@ pub fn spawn(state: Arc<AppState>) {
             let pass_started = std::time::Instant::now();
             // 0.4.5: only when what it reads changed, or on its cadences.
             if let Some(due) = gate.due(tick) {
-                ingest_pass_due(&state, tick, due, gate.named().as_ref());
+                ingest_pass_due(&state, tick, due, gate.named().as_ref(), Keep::Kept);
                 // Stored costs made with older prices are priced again.
                 reprice_stored(&state);
                 gate.watch(&state);
@@ -285,13 +330,19 @@ fn start_first_read(state: &Arc<AppState>, ingest: &mut IngestState) -> bool {
 /// One ingest pass (public for tests): accounts → sources → store, each
 /// source on the cadence it had before the gate.
 pub fn ingest_pass(state: &Arc<AppState>, tick: u32) {
-    ingest_pass_due(state, tick, gate::Due::every(tick), None);
+    ingest_pass_due(state, tick, gate::Due::every(tick), None, Keep::Stored);
 }
 
 /// One ingest pass reading what `due` says (and everything on a re-read):
 /// of the transcripts and rollouts, only the files `named` names when it
 /// names any (the gate's file events), else every one.
-fn ingest_pass_due(state: &Arc<AppState>, tick: u32, due: gate::Due, named: Option<&Named>) {
+fn ingest_pass_due(
+    state: &Arc<AppState>,
+    tick: u32,
+    due: gate::Due,
+    named: Option<&Named>,
+    keep: Keep,
+) {
     let _span = tracing::info_span!("usage ingest", tick).entered();
     if switch_in_progress(state) {
         return;
@@ -299,7 +350,7 @@ fn ingest_pass_due(state: &Arc<AppState>, tick: u32, due: gate::Due, named: Opti
     let Some((accounts, dirty)) = accounts_to_read(state) else {
         return;
     };
-    let (mut ingest, saved) = load_state_as_saved(state);
+    let (mut ingest, saved) = take_state(state, keep);
     let rereading = ingest.reread < REREAD_VERSION || dirty;
     let named = named.filter(|_| !rereading);
     let first = start_first_read(state, &mut ingest);
@@ -390,7 +441,7 @@ fn ingest_pass_due(state: &Arc<AppState>, tick: u32, due: gate::Due, named: Opti
     let taken = std::mem::take(&mut ingest.taken);
     let stored_all = store_pass(
         state,
-        (&mut ingest, saved.as_deref()),
+        &mut ingest,
         (rereading, first),
         &accounts,
         (&mut store_batch, &sample_batch),
@@ -400,8 +451,12 @@ fn ingest_pass_due(state: &Arc<AppState>, tick: u32, due: gate::Due, named: Opti
         state
             .transcripts
             .retain(|account, path| !taken.iter().any(|(a, p)| a == account && p == path));
+        // The offsets stay as they were stored: this pass's state is
+        // dropped, and the next one starts from storage again.
+        drop_state(state);
         return;
     }
+    put_state(state, ingest, saved, keep, rereading || first);
     if named.is_none() {
         state.usage_reading.caught_up();
     }
@@ -486,7 +541,7 @@ fn records_first(
 /// wasn't stored (the offsets then stay as they were).
 fn store_pass(
     state: &Arc<AppState>,
-    (ingest, saved): (&mut IngestState, Option<&str>),
+    ingest: &mut IngestState,
     (rereading, first): (bool, bool),
     accounts: &[juggler_core::model::Account],
     (store_batch, sample_batch): (&mut Vec<juggler_core::quota::UsageEvent>, &SampleBatch),
@@ -536,7 +591,6 @@ fn store_pass(
     }
     save_credits(&storage, credits_batch);
     forget_duplicated_compactions(&storage, ingest, checks);
-    save_if_changed(&storage, ingest, saved);
     true
 }
 
@@ -1170,8 +1224,12 @@ pub struct SourceHealthInfo {
 /// The health snapshot for every observed source (Req.5).
 #[must_use]
 pub fn source_health(state: &Arc<AppState>) -> Vec<SourceHealthInfo> {
-    load_state(state)
-        .health
+    let kept = state
+        .usage_kept
+        .lock()
+        .ok()
+        .and_then(|kept| kept.state.as_ref().map(|ingest| ingest.health.clone()));
+    kept.unwrap_or_else(|| load_state(state).health)
         .into_iter()
         .map(|(key, health)| {
             let (account, source) = key.split_once(':').unwrap_or((key.as_str(), ""));
@@ -1190,27 +1248,117 @@ pub fn source_health(state: &Arc<AppState>) -> Vec<SourceHealthInfo> {
 /// from the start; the store's `(account, msg_uuid)` dedupe absorbs repeats.
 pub fn forget_account_offsets(state: &Arc<AppState>, account: &str) {
     state.transcripts.retain(|of, _| of != account);
-    let mut ingest = load_state(state);
-    if ingest.offsets.remove(account).is_none() {
+    let Ok(mut kept) = state.usage_kept.lock() else {
         return;
+    };
+    // A pass holding the state forgets it as it puts the state back.
+    kept.forgotten.push(account.to_owned());
+    // What is stored forgets it now, the kept state with it.
+    let (mut ingest, stored) = match kept.state.take() {
+        Some(ingest) => (ingest, kept.stored.clone()),
+        None => load_state_as_saved(state),
+    };
+    let had = ingest.offsets.remove(account).is_some();
+    kept.stored = save_if_changed(state, &ingest, stored);
+    kept.unsaved_since = None;
+    kept.state = Some(ingest);
+    drop(kept);
+    if had {
+        pass_soon();
     }
-    if let (Ok(storage), Ok(blob)) = (state.storage.lock(), serde_json::to_string(&ingest)) {
-        let _ = storage.app_settings().set(INGEST_STATE_KEY, &blob);
-    }
-    pass_soon();
 }
 
-/// Writes the pipeline state when it differs from what was saved (0.4.5:
-/// every pass wrote it, changed or not).
-fn save_if_changed(
-    storage: &juggler_core::storage::Storage,
-    ingest: &IngestState,
-    saved: Option<&str>,
-) {
-    if let Ok(blob) = serde_json::to_string(ingest)
-        && saved != Some(blob.as_str())
+/// 0.5.3: stores what the running pipeline kept, if it changed (on quit).
+pub fn save_kept(state: &Arc<AppState>) {
+    let Ok(mut kept) = state.usage_kept.lock() else {
+        return;
+    };
+    if kept.unsaved_since.is_none() {
+        return;
+    }
+    if let Some(ingest) = kept.state.take() {
+        let stored = kept.stored.take();
+        kept.stored = save_if_changed(state, &ingest, stored);
+        kept.state = Some(ingest);
+        kept.unsaved_since = None;
+    }
+}
+
+/// The state a pass starts from: the running pipeline's kept one (read
+/// from storage the first time), or one read from storage.
+fn take_state(state: &Arc<AppState>, keep: Keep) -> (IngestState, Option<String>) {
+    if keep == Keep::Kept
+        && let Ok(mut kept) = state.usage_kept.lock()
+        && let Some(ingest) = kept.state.take()
     {
-        let _ = storage.app_settings().set(INGEST_STATE_KEY, &blob);
+        kept.forgotten.clear();
+        return (ingest, kept.stored.clone());
+    }
+    if let Ok(mut kept) = state.usage_kept.lock() {
+        kept.forgotten.clear();
+    }
+    load_state_as_saved(state)
+}
+
+/// After a pass that stored what it read: the accounts forgotten while it
+/// ran are forgotten in its state too, and the state is stored when that
+/// is due (`now`: a whole re-read, or a pass on its own) and kept.
+fn put_state(
+    state: &Arc<AppState>,
+    mut ingest: IngestState,
+    stored: Option<String>,
+    keep: Keep,
+    now: bool,
+) {
+    let Ok(mut kept) = state.usage_kept.lock() else {
+        return;
+    };
+    let forgotten = std::mem::take(&mut kept.forgotten);
+    for account in &forgotten {
+        ingest.offsets.remove(account);
+    }
+    let since = *kept
+        .unsaved_since
+        .get_or_insert_with(std::time::Instant::now);
+    if keep == Keep::Stored || now || !forgotten.is_empty() || since.elapsed() >= SAVE_EVERY {
+        kept.stored = save_if_changed(state, &ingest, stored);
+        kept.unsaved_since = None;
+    } else {
+        kept.stored = stored;
+    }
+    // A pass on its own leaves the running pipeline's memory to storage.
+    kept.state = (keep == Keep::Kept).then_some(ingest);
+}
+
+/// A pass that couldn't store what it read: nothing is kept, so the next
+/// pass starts from the offsets stored.
+fn drop_state(state: &Arc<AppState>) {
+    if let Ok(mut kept) = state.usage_kept.lock() {
+        kept.state = None;
+        kept.stored = None;
+        kept.unsaved_since = None;
+    }
+}
+
+/// Writes the pipeline state when it differs from what is stored (0.4.5:
+/// every pass wrote it, changed or not); what is stored after.
+fn save_if_changed(
+    state: &Arc<AppState>,
+    ingest: &IngestState,
+    stored: Option<String>,
+) -> Option<String> {
+    let Ok(blob) = serde_json::to_string(ingest) else {
+        return stored;
+    };
+    if stored.as_deref() == Some(blob.as_str()) {
+        return stored;
+    }
+    let Ok(storage) = state.storage.lock() else {
+        return stored;
+    };
+    match storage.app_settings().set(INGEST_STATE_KEY, &blob) {
+        Ok(()) => Some(blob),
+        Err(_) => stored,
     }
 }
 
@@ -1331,7 +1479,7 @@ mod reading_tests {
 
 #[cfg(test)]
 mod chunk_tests {
-    #![allow(clippy::unwrap_used)]
+    #![allow(clippy::unwrap_used, reason = "a test: a failed step fails the test")]
     use super::session_chunks;
     use juggler_core::quota::{UsageEvent, UsageSource};
 
@@ -1474,5 +1622,125 @@ mod cadence_tests {
         std::fs::write(&path, "{}\n{}\n").unwrap();
         tail();
         assert_eq!(read() - start, 6, "it grew: what was written since");
+    }
+}
+
+#[cfg(test)]
+mod kept_tests {
+    //! 0.5.3 (AJ-E805 R3): the running pipeline keeps its state between
+    //! passes and stores it at most every `SAVE_EVERY`; a pass on its own
+    //! reads and stores storage as before.
+    #![allow(clippy::unwrap_used, reason = "a test: a failed step fails the test")]
+    use super::*;
+
+    fn stored(state: &Arc<AppState>) -> String {
+        state
+            .storage
+            .lock()
+            .unwrap()
+            .app_settings()
+            .get(INGEST_STATE_KEY)
+            .unwrap()
+            .unwrap_or_default()
+    }
+
+    fn at(offset: u64) -> IngestState {
+        let mut ingest = IngestState::default();
+        ingest
+            .offsets
+            .entry("acc".into())
+            .or_default()
+            .files
+            .insert("/t.jsonl".into(), offset);
+        ingest
+    }
+
+    /// One pass of the running pipeline that moved the offset to `offset`.
+    fn pass_to(state: &Arc<AppState>, offset: u64) {
+        let (mut ingest, saved) = take_state(state, Keep::Kept);
+        ingest
+            .offsets
+            .entry("acc".into())
+            .or_default()
+            .files
+            .insert("/t.jsonl".into(), offset);
+        put_state(state, ingest, saved, Keep::Kept, false);
+    }
+
+    #[test]
+    fn the_running_pipeline_stores_its_state_at_most_every_save_every() {
+        let dir = tempfile::tempdir().unwrap();
+        let state = crate::test_support::bare_state(dir.path().join("data"));
+        // A whole read is stored at once.
+        put_state(&state, at(1), None, Keep::Kept, true);
+        let first = stored(&state);
+        assert!(first.contains("\"/t.jsonl\":1"), "{first}");
+        // The passes after it keep their state in memory: nothing is read
+        // from storage or written to it (it was every second).
+        for offset in 2..=5 {
+            pass_to(&state, offset);
+        }
+        assert_eq!(stored(&state), first, "stored before SAVE_EVERY");
+        let in_memory = state
+            .usage_kept
+            .lock()
+            .unwrap()
+            .state
+            .as_ref()
+            .map(|i| i.offsets["acc"].files["/t.jsonl"]);
+        assert_eq!(in_memory, Some(5));
+        // Once SAVE_EVERY has passed since the first change not stored, the
+        // next pass stores it.
+        state.usage_kept.lock().unwrap().unsaved_since =
+            Some(std::time::Instant::now().checked_sub(SAVE_EVERY).unwrap());
+        pass_to(&state, 6);
+        assert!(stored(&state).contains("\"/t.jsonl\":6"));
+        // A change since is stored on quit.
+        pass_to(&state, 7);
+        assert!(stored(&state).contains("\"/t.jsonl\":6"));
+        save_kept(&state);
+        assert!(stored(&state).contains("\"/t.jsonl\":7"));
+    }
+
+    #[test]
+    fn an_account_forgotten_while_a_pass_runs_is_forgotten_at_once_and_after_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let state = crate::test_support::bare_state(dir.path().join("data"));
+        put_state(&state, at(1), None, Keep::Kept, true);
+        // A pass holds the state when the account's folder changes.
+        let (ingest, saved) = take_state(&state, Keep::Kept);
+        forget_account_offsets(&state, "acc");
+        assert!(!stored(&state).contains("/t.jsonl"));
+        put_state(&state, ingest, saved, Keep::Kept, false);
+        assert!(!stored(&state).contains("/t.jsonl"));
+        let kept = state.usage_kept.lock().unwrap();
+        assert!(!kept.state.as_ref().unwrap().offsets.contains_key("acc"));
+    }
+
+    #[test]
+    fn a_pass_on_its_own_reads_storage_and_stores_at_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let state = crate::test_support::bare_state(dir.path().join("data"));
+        put_state(&state, at(1), None, Keep::Kept, true);
+        // What a test (or anything) wrote to storage is what it reads.
+        state
+            .storage
+            .lock()
+            .unwrap()
+            .app_settings()
+            .set(INGEST_STATE_KEY, &serde_json::to_string(&at(9)).unwrap())
+            .unwrap();
+        let (mut ingest, saved) = take_state(&state, Keep::Stored);
+        assert_eq!(ingest.offsets["acc"].files["/t.jsonl"], 9);
+        ingest
+            .offsets
+            .get_mut("acc")
+            .unwrap()
+            .files
+            .insert("/t.jsonl".into(), 10);
+        put_state(&state, ingest, saved, Keep::Stored, false);
+        assert!(stored(&state).contains("\"/t.jsonl\":10"));
+        // It leaves the running pipeline's memory to storage.
+        assert!(state.usage_kept.lock().unwrap().state.is_none());
     }
 }

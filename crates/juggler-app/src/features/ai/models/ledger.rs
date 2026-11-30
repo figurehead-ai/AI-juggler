@@ -214,6 +214,41 @@ fn every_channel_source_passes_the_ledger() {
     }
 }
 
+/// D-157: the list the app ships and the published one say the same of
+/// Apple's model, and every passing note of a job on by default (the feed
+/// summary, the review, the digest, Bot's answers) says how often it was wrong in plain
+/// numbers, never only how often it was preferred.
+#[test]
+fn the_built_in_list_matches_the_published_one_and_its_notes_say_how_often_it_was_wrong() {
+    let built_in: Value = serde_json::from_str(include_str!("builtin.json")).unwrap();
+    let nightly = channel_section("nightly").unwrap();
+    let apple = |items: &Value| {
+        items["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|item| item["engine"] == "apple_builtin")
+            .cloned()
+            .unwrap()
+    };
+    assert_eq!(apple(&built_in), apple(&nightly));
+    for section in [&built_in, &nightly] {
+        for item in section["items"].as_array().unwrap() {
+            for job in ["feed", "review", "digest", "chat"] {
+                if !matches!(item[job].as_str(), Some("beta" | "ships")) {
+                    continue;
+                }
+                let note = item[format!("{job}_note")].as_str().unwrap_or_default();
+                assert!(
+                    note.contains('%') && note.contains("wrong"),
+                    "{}: {job}_note {note:?}",
+                    item["id"]
+                );
+            }
+        }
+    }
+}
+
 #[test]
 fn the_ledger_states_round_3s_basis_honestly() {
     let ledger = ledger();
@@ -305,13 +340,14 @@ fn refused(section: &Value, ledger: &Value, expect: &str) {
 fn the_publisher_refuses_what_the_ledger_does_not_back() {
     let ledger = ledger();
     let qwen = "qwen3-1-7b-q8";
-    // A raised verdict.
+    // A raised verdict (D-157 raised Qwen's feed summary in the ledger
+    // first; its digest stays not_yet there).
     refused(
         &changed(qwen, |e| {
-            e.insert("feed".into(), json!("beta"));
+            e.insert("digest".into(), json!("beta"));
         }),
         &ledger,
-        "feed: raised",
+        "digest: raised",
     );
     // A new file under an old id (a downgraded entry).
     refused(
@@ -326,6 +362,7 @@ fn the_publisher_refuses_what_the_ledger_does_not_back() {
         &changed(qwen, |e| {
             e.insert("review".into(), json!("not_yet"));
             e.insert("chat".into(), json!("not_yet"));
+            e.insert("feed".into(), json!("not_yet"));
         }),
         &ledger,
         "passes no job",

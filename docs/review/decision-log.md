@@ -3932,3 +3932,59 @@ With an AI ready, a question with no AI Juggler records in it ("what is 3+5") ge
 - **Ruling** (the maintainer, 2026-11-27, relayed and clarified by the coordinating session): the feed line is "a summary of what happened in that time period… written as a tweet… like if I had a real human watching the agent and summarizing to me". That is the AI line AJ-E3831 built and measured in v14 (what the turn came to compared with what was asked), not the plain excerpt.
 - **Supersedes** the earlier reading of the same day ("I want the agent words": the feed line as the agent's own excerpt, no AI line). That reading was a misunderstanding; nothing it implied was committed.
 - **How it ships** ("best now, optimize later"): one re-measure of v14 on HEAD (the code's facts fixed by G48–G50), Apple's model, the same 44 held-out lab turns, prompts and two blind judges. Verified critical errors ≤ 1 %: the AI line is the default feed line on Apple's model, with the agent's own words one tap away. Otherwise an opt-in Beta switch ("AI summaries in the feed"), off by default, with an honest Models note, the agent's words one tap away and "This is wrong" on each line; the plain excerpt stays the default. Either way a refused draft shows the excerpt and the safety guard stays. The result is recorded under AJ-E3831.
+
+### D-155 — 0.5 is the first Stable; 0.4.9 is never promoted; 0.4's open tasks fold into 0.5 (2026-11-28)
+
+- **Ruling** (the maintainer, 2026-11-28, relayed by the coordinating session): "We are going to make 0.5 the stable release. There is just so much more important things there than in 0.4.9 that I think it deserves to be the first stable release." This supersedes D-85's "the first Stable is a 0.4.x".
+  - 0.4.9 stays on Beta and is never promoted to Stable.
+  - 0.4's open and unproven tasks move into 0.5's scope: AJ-E2113, AJ-E3210, AJ-E3304, AJ-E3306, AJ-E3307 and AJ-E2311 (R9's evidence). ROADMAP's 0.4 section defers them to 0.5 by this decision, and 0.5's section lists them. Each one is finished there, or marked with evidence where 0.5's changes made it no longer apply.
+- **The path to Stable:**
+  1. 0.5's scope clean (`scripts/release_scope.py report 0.5`): every task done and proven, or deferred by the maintainer, and every known bug fixed.
+  2. One 0.5 release on Nightly.
+  3. Beta after the maintainer's real use.
+  4. Stable after 7 days on its own beta tag (D-114), with the maintainer's `stable` approval (D-109).
+  - The open-source readiness work (README, docs, the guide, and screenshots from the replica only, in both themes) is part of the 0.5 Stable gate (`docs/qa/0.5-beta-readiness.md`).
+- **The same day's release rule** (release-scope-gate, restated):
+  - An x.y.0 is cut only when its planned scope is complete.
+  - Patch releases (x.y.1, x.y.2…) continue, for bugs, design changes and the like, never for unfinished planned work.
+  - A line is promoted to Beta or Stable only with a clean scope report.
+  - **Amends D-99 point 1** (open scope failed only the Stable promotion): `release_scope.py check X.Y.Z --channel beta` now needs the whole minor, like Stable, and Promote's Beta run fails on it. A build's own check (the release pull request, the nightly, preflight) stays report-only, so patches keep shipping.
+
+### D-156 — The Stable promotion's own tasks (AJ-E807, AJ-E1010) are proven during the first 0.5 Stable promotion; their rehearsals are the gate evidence; they don't block Beta (2026-11-28)
+
+- **Ruling** (the coordinating session, 2026-11-28; a process call): AJ-E807 (the sign-off record) and AJ-E1010's Stable-channel rollback can only be proven by a Stable promotion itself: the record job's first live run, and a rollback on the Stable channel. Under D-155's clean-scope gate they would block the very Stable that proves them, and Beta before it.
+- **The mechanism** (`scripts/release_scope.py`): a line in a minor's ROADMAP section, `**At the Stable promotion (D-156):** AJ-E807, AJ-E1010 — <reason>`. Its tasks:
+  - drop out of the Beta check and every build check (the release pull request, the nightly, preflight, `report`), listed there as `at-stable` lines so they stay visible;
+  - in the Stable check, count as done when their evidence manifest has a table row naming a rehearsal with a PASS verdict, printed as `AT-STABLE` lines;
+  - then Promote's `record` job proves them live, and the live rows close the tasks after that Stable (AJ-E807's handover note: `signoff_record.py pull`);
+  - a task with no such row stays open, so Stable still fails on it.
+- **Where:** ROADMAP's 0.5 section carries the line; AJ-E807's and AJ-E1010's status lines say "proven during the first 0.5 Stable promotion (D-156); rehearsals are the gate evidence". The selftest covers each case.
+- **Amends** D-155's "a line is promoted to Beta or Stable only with a clean scope report" for these named tasks only: every other task still needs to be done and proven, or deferred by the maintainer, before Beta and before Stable.
+
+### D-157 — AI on by default where an engine runs: the feed summary, the digest, the turn reviews and Bot's watch confirm card; accuracy bars are improvement targets, not ship gates (2026-11-28)
+
+- **Ruling** (the maintainer, 2026-11-28, relayed by the coordinating session): "I told you to enable it by default. If they are wrong we work on fixing them every release until they have improved; we work on them but we keep them… if we are aiming for 100% perfection we will never release anything… we do 100% our best but we can't be held hostage either."
+- **On by default, from 0.5.3**, wherever an engine runs (Apple's model first):
+  - the feed's AI summary of a turn (AJ-E3831);
+  - the digest (AJ-E3712, AJ-E3831);
+  - the turn reviews' lines (AJ-E3820);
+  - Bot's watch confirm card (D-153's opt-in Beta).
+  - Each is tagged AI and carries "Show its words" (where it summarises) and "This is wrong". Each can still be turned off by the user, one by one. The Watches form pre-fill stays as it is.
+- **Code keeps what is code's:** the status a post ends on, the facts, the counts and the citations. The templates (D-154's plain path, 0.5.3's stand-up templates) are the fallback when no engine runs or the support check refuses a draft.
+- **What stays hard, never traded for a default:**
+  - nothing is acted on or saved without the user's click;
+  - security, privacy and the injection guards;
+  - no record or citation that doesn't exist: the support gate keeps refusing unsupported claims (D-149 amendment 2), and a refused draft falls back.
+- **Accuracy:** D-130's and D-149's bars become per-release improvement targets, not ship gates. The model notes stay honest, in plain numbers (e.g. "about 1 in 5 has a wrong detail; tell us with This is wrong").
+- **Every release from now on:** a short accuracy round per AI job, recording its numbers and one concrete improvement. "This is wrong" reports, kept on this Mac only (nothing leaves it), feed the next round's test cases.
+- **Amended the same day** (the coordinating session, on the maintainer's rule): **Bot's written answers are on by default too.** Bot is AI only (D-144), and the intended AI experience ships on and improves each release; a Bot that answers only after an opt-in contradicts both. Its AI tag, "How this was made", the support check and the refusal to records stay. The "Beta" chips on Welcome and Meet Bot go; Beta is said once, in Settings › AI › Models, where it still applies.
+- **Supersedes** D-149's and D-154's opt-in lines (the four jobs "still off", the feed line "an opt-in Beta"), and D-153's opt-in for the confirm card. D-149 amendment 2's support gate stands. The model lists (builtin, nightly), the ledger notes, Settings › AI › Models and the settings copy follow.
+
+### D-158 — RUSTSEC-2026-0620 (curve25519-dalek's AVX-512 backend): 5.0.0 updated to 5.1.0; the 4.1.3 copy under spake2 recorded as not affecting AI Juggler (2026-11-29)
+
+- **Ruling** (the maintainer, 2026-11-29, relayed by the coordinating session): "a and b", for (a) fetching the fix and (b) recording the advisory for what the fix can't reach.
+- **The advisory:** curve25519-dalek's AVX-512 backend could compute a scalar multiplication on an attacker-chosen point wrongly. No other backend is affected. It reached AI Juggler twice: 5.0.0 (ed25519-dalek, x25519: juggler-link and juggler-remote-config's signature check) and 4.1.3 (spake2: juggler-link's pairing).
+- **(a)** `curve25519-dalek` 5.0.0 → 5.1.0, the fix: the one approved download. Cargo.lock changes only that package (its version, checksum and the three crates that name it); the two other lines the resolver re-picked (syn and getrandom within their ranges) were put back, and the lock is accepted as is under `--locked`. juggler-link and juggler-remote-config build and pass their tests.
+- **(b)** `deny.toml` ignores RUSTSEC-2026-0620 for the remaining 4.1.3, with this reason: 4.1.3 selects the AVX-512 backend only on a nightly compiler, and AI Juggler builds on stable, for aarch64 and generic x86_64.
+- **Undo:** drop the exception once spake2 moves to curve25519-dalek 5.x; `cargo deny check` then proves 5.1.0 or later everywhere.
+

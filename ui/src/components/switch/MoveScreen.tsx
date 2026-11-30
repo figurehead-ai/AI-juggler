@@ -15,13 +15,16 @@
  * - `MoveBody`: a needs-you Alert that the Apps restart (true whenever
  *   they do); "What happens" as a summary panel of four fact rows (icon,
  *   label, value), and "Also moves" when the conversation's worktree or
- *   side-session notes go with it (AJ-E2328); the project notes as a CheckRow; the conversations
+ *   side-session notes go with it (AJ-E2328), and "Stays" when what it
+ *   published belongs to the account it leaves (AJ-E2329, with a link to
+ *   the guide); the project notes as a CheckRow; the conversations
  *   behind a Disclosure with their tags and the tool output left behind;
  *   and "What does this mean?" with the guide.
  * The words are the facts the backend reports, in plain words.
  */
 import type { JSX, ReactNode } from "react";
 import type { MoveOfferInfo } from "../../lib/ipc/switch-move";
+import { trustOpen } from "../../lib/ipc/trust";
 import { GUIDE } from "../../lib/switch-words";
 import { Alert } from "../Alert";
 import { CheckRow, Disclosure, RadioCard, RadioCards, RowList } from "../controls";
@@ -243,6 +246,23 @@ export function MoveBody({
                 {offer.carried.map((line) => (
                   <span key={line}>{sentence(line)}</span>
                 ))}
+              </span>
+            </Fact>
+          )}
+          {offer.stays.length > 0 && (
+            <Fact icon={IconPage} label="Stays" testId="switch-move-stays">
+              <span className="flex min-w-0 flex-col gap-1">
+                {offer.stays.map((line) => (
+                  <span key={line}>{sentence(line)}</span>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => void trustOpen({ kind: "guide", id: GUIDE.stays })}
+                  className="inline-flex min-h-6 w-fit items-center rounded text-meta text-accent-hi outline-none hover:underline focus-visible:ring-1 focus-visible:ring-accent/60"
+                  data-testid="switch-move-stays-more"
+                >
+                  What this means for its comments ↗
+                </button>
               </span>
             </Fact>
           )}

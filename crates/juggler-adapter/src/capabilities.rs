@@ -70,6 +70,25 @@ bitflags::bitflags! {
         /// for a tool that reports its limits, each reading labelled with
         /// its own confidence (no vendor reading is ever claimed).
         const LIMITS_FROM_PLAN_CAPS = 1 << 17;
+        /// AJ-E3705 (0.5.3): its desktop app's conversations are written
+        /// as the same transcripts its conversation reader reads (the
+        /// Claude app's Code tab: the CLI's `projects/*.jsonl` under the
+        /// profile's folder, linked by the app's `cliSessionId`; the Codex
+        /// app: its rollouts), so each turn's end, and what the turn did,
+        /// is read from them after the fact, whether or not AI Juggler was
+        /// running. A desktop app whose chats live only on the vendor's
+        /// servers, or in a store the reader doesn't read, doesn't have it.
+        const APP_TRANSCRIPTS = 1 << 18;
+        /// AJ-E3705 Part C (0.5.3): its conversations live in one store
+        /// (a database for every session), and its adapter reads each
+        /// session's turns from it, read-only, after the fact
+        /// (`crate::ToolTranscripts::stored_turns`: the request, the
+        /// agent's words, its calls with their results and the lines an
+        /// edit changed), for every kind of App whose sessions it keeps
+        /// there. Declared only for the record shapes the reader knows; a
+        /// store in any other shape is refused whole and its posts stay
+        /// the honest fallback.
+        const STORED_TURNS = 1 << 19;
     }
 }
 

@@ -12,7 +12,7 @@
  * - A CLI App is its tool plus its folder. The terminal or editor it runs
  *   in is where its window is, a detail of the session, never its name.
  */
-import { toolSpec } from "./tools";
+import { hasTerminal, toolSpec } from "./tools";
 
 /** A desktop app's name on screen: the adapter's (`shown`) when given;
  * else "Claude app" for a tool's own desktop app whose name the tool's
@@ -54,6 +54,9 @@ export function appShortName(words: AppWords): string {
  * Account ("Claude app"). */
 export function cliAppWord(tool: string): string {
   const name = toolSpec(tool).display_name || tool || "";
+  // AJ-E1605 R7: a tool with no terminal (ZCode) is the app it is, never
+  // a CLI ("ZCode · GLM Pro").
+  if (!hasTerminal(tool)) return name;
   return name === "" || name.endsWith(" CLI") ? name : `${name} CLI`;
 }
 
@@ -105,5 +108,27 @@ export function ownDesktopAppKey(appId: string | null, app: string, folderId: st
 /** "in Terminal": where a CLI session's window is, as a row's detail. */
 export function hostWords(host: string | null | undefined): string | null {
   return host ? `in ${host}` : null;
+}
+
+/** 0.5.3 H16: a post's or a row's profile in the words the rail and Home
+ * use ("Work Max", the place's `profile`), never its folder's id
+ * ("work-max"). `appKey`: the App's id as the feed carries it
+ * (`app:<host>:<the profile's folder>`, its place's id); `fallback`: the label the item came with,
+ * shown when no remembered place matches (a CLI App's Account name is
+ * already its display name). */
+/** What `profileWords` reads of a remembered app or profile. */
+export type ProfileSource = { id: string; app_id: string | null; instance: string | null; profile: string | null };
+
+export function profileWords(appKey: string | null | undefined, fallback: string | null | undefined, places: readonly ProfileSource[] | null | undefined): string | null {
+  if (appKey?.startsWith("app:") && places) {
+    // The App's key is its remembered place's id (`app:<host>:<the
+    // profile's folder>`, `entities::desktop_app_id`): matched whole. The
+    // SU1 walk's gallery showed "work-max" beside the rail's "Work Max":
+    // the first cut compared the key's folder path to the place's short
+    // instance name, which never matched a real key.
+    const place = places.find((one) => one.id === appKey);
+    if (place?.profile) return place.profile;
+  }
+  return fallback || null;
 }
 

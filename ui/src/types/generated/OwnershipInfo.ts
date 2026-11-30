@@ -2,6 +2,7 @@
 import type { MovesCheckedInfo } from "./MovesCheckedInfo";
 import type { OwnershipFindingInfo } from "./OwnershipFindingInfo";
 import type { TidiedInfo } from "./TidiedInfo";
+import type { WatchFindingInfo } from "./WatchFindingInfo";
 
 /**
  * What the ownership check found, for Settings › Desktop apps.
@@ -21,6 +22,12 @@ findings: Array<OwnershipFindingInfo>,
  * Worktrees another profile's cleanup may remove, in words.
  */
 tidied: Array<TidiedInfo>, 
+/**
+ * AJ-E2329 R9: conversations an older move took to another account
+ * that still watch Artifacts there for comments (each nags on every
+ * resume); Repair stops those.
+ */
+watches: Array<WatchFindingInfo>, 
 /**
  * Why the check couldn't tell, in words (a format AI Juggler doesn't
  * know yet); `null` when it could.

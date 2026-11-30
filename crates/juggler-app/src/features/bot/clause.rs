@@ -15,13 +15,16 @@ const OPENS_ON: &[&str] = &["and", "or", "but", "nor", "und", "oder", "aber", "s
 /// preposition, a joining or leading word, a possessive. Words that do end
 /// one are not among them: German's separable prefixes ("stellt … um",
 /// "hört auf"), "out", "up", "off" and "over" ("timed out", "is over"),
-/// a demonstrative ("matches that") or an object ("asked her").
+/// a demonstrative ("matches that") or an object ("asked her"). AJ-E3833:
+/// "new" before the noun it leads on to ("moved the price sum into a new",
+/// a draft Apple's model wrote in a prompt trial), English and German.
 const ENDS_ON: &[&str] = &[
-    "a", "an", "the", "of", "to", "for", "with", "from", "by", "at", "in", "on", "into", "onto",
-    "under", "about", "as", "than", "via", "and", "or", "but", "nor", "because", "while", "if",
-    "whose", "its", "their", "your", "our", "is", "are", "was", "were", "der", "die", "den", "dem",
-    "des", "ein", "eine", "einen", "einem", "einer", "und", "oder", "aber", "mit", "von", "für",
-    "im", "bei", "nach", "über", "unter", "dass", "weil", "wenn", "seine", "ihre",
+    "a", "an", "the", "new", "neue", "neuen", "neuer", "neues", "of", "to", "for", "with", "from",
+    "by", "at", "in", "on", "into", "onto", "under", "about", "as", "than", "via", "and", "or",
+    "but", "nor", "because", "while", "if", "whose", "its", "their", "your", "our", "is", "are",
+    "was", "were", "der", "die", "den", "dem", "des", "ein", "eine", "einen", "einem", "einer",
+    "und", "oder", "aber", "mit", "von", "für", "im", "bei", "nach", "über", "unter", "dass",
+    "weil", "wenn", "seine", "ihre",
 ];
 
 /// 0.5.2 G62: a part that is no whole clause, the word that shows it: one

@@ -142,7 +142,11 @@
 //                                 it has held still 3 s; one that didn't take, or that a
 //                                 tiling window manager put back, stops (exit 4) and says so
 //   windows                       every window of Dev's pid (accessibility's role, subrole,
-//                                 title, frame; the window server's layer), read only
+//                                 title, frame; the window server's layer), read only; macOS's
+//                                 own text-input orb (0.5.2 G76: untitled, 280×168, one button
+//                                 "Siri Waveform Orb", ~30 s after a field takes focus) is
+//                                 labelled "macOS text-input orb" on both its lines, and the
+//                                 guard names it too (only the orb itself counts as covering)
 //   wait TEXT [--timeout S] [--ocr] [--gone]
 //                                 until TEXT shows (or is gone); --ocr also reads the
 //                                 window's picture (AI Juggler's terminal draws its text
@@ -321,6 +325,47 @@ struct Win: Equatable {
     let layer: Int
     let alpha: Double
     let bounds: CGRect
+    /// Set when this window is macOS's text-input orb (G76, `orbButton`):
+    /// where the orb is drawn; the rest of its frame is transparent.
+    var orb: CGRect? = nil
+}
+
+// MARK: - macOS's text-input orb (G76; pure: tested by --selftest)
+
+/// What `windows` and the guard call it.
+let textInputOrb = "macOS text-input orb"
+/// Its one control's description (accessibility), as macOS 27 names it.
+let orbDescription = "Siri Waveform Orb"
+
+/// Whether a window is macOS's own text-input orb (0.5.2 G76, identified
+/// 04fd91cc3): an untitled window of Dev's pid (a SwiftUI AXDialog) whose
+/// one control is an AXButton described "Siri Waveform Orb". macOS shows
+/// it for about 30 s after a text field takes focus and closes it by
+/// itself; AI Juggler makes no such window. `controls`: the window's
+/// descendants (role, description, frame), a few levels down. The orb's
+/// frame (the button's), else nil: not the orb.
+func orbButton(title: String, controls: [(role: String, description: String, frame: CGRect)]) -> CGRect? {
+    guard squash(title).isEmpty else { return nil }
+    return controls.first { $0.role == "AXButton" && squash($0.description) == orbDescription }?.frame
+}
+
+/// The window-server windows that are the orb (pure: the selftest): Dev's,
+/// framed as an orb's accessibility window (within 2 pt), get `orb` set.
+func markOrbs(_ windows: [Win], dev: pid_t, orbs: [(window: CGRect, orb: CGRect)]) -> [Win] {
+    let close = { (a: CGRect, b: CGRect) in
+        abs(a.minX - b.minX) <= 2 && abs(a.minY - b.minY) <= 2 && abs(a.width - b.width) <= 2 && abs(a.height - b.height) <= 2
+    }
+    return windows.map { w in
+        guard w.owner == dev, let match = orbs.first(where: { close($0.window, w.bounds) }) else { return w }
+        var marked = w
+        marked.orb = match.orb
+        return marked
+    }
+}
+
+/// The orb as a line names it (`windows`, the guard).
+func orbNote(_ orb: CGRect) -> String {
+    "\(textInputOrb) at \(Int(orb.minX)),\(Int(orb.minY)) (macOS's own, shown for about 30 s after a field takes focus; not AI Juggler's, not a stray window)"
 }
 
 enum Verdict: Equatable {
@@ -341,6 +386,12 @@ func judge(dev: pid_t, frontmost: pid_t?, frontmostName: String, windows: [Win],
     guard frontmost == dev else { return .notFrontmost(frontmostName.isEmpty ? "another app" : frontmostName) }
     // Fully transparent windows draw nothing and take no clicks.
     for w in windows where w.alpha > 0.01 && w.bounds.contains(point) {
+        // macOS's text-input orb (G76) is Dev's pid's but not Dev's: only
+        // the orb itself covers; its frame's transparent rest takes no click.
+        if let orb = w.orb {
+            if orb.contains(point) { return .covered("\(textInputOrb) (macOS's own; it closes by itself), layer \(w.layer)") }
+            continue
+        }
         if w.owner == dev { return .clear }
         let what = w.title.isEmpty ? w.ownerName : "\(w.ownerName) (\(w.title))"
         return .covered("\(what), layer \(w.layer)")
@@ -627,9 +678,11 @@ func devPid() -> pid_t {
     return pid
 }
 
-func onScreenWindows() -> [Win] {
+/// The window server's on-screen windows, front to back; with `dev`, its
+/// text-input orb marked (G76).
+func onScreenWindows(dev: pid_t? = nil) -> [Win] {
     let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
-    return list.compactMap { w in
+    let windows: [Win] = list.compactMap { w in
         guard let raw = w[kCGWindowBounds as String] as? NSDictionary, let bounds = CGRect(dictionaryRepresentation: raw) else { return nil }
         return Win(owner: w[kCGWindowOwnerPID as String] as? pid_t ?? -1,
                    ownerName: w[kCGWindowOwnerName as String] as? String ?? "",
@@ -638,6 +691,32 @@ func onScreenWindows() -> [Win] {
                    alpha: w[kCGWindowAlpha as String] as? Double ?? 1,
                    bounds: bounds)
     }
+    guard let dev else { return windows }
+    return markOrbs(windows, dev: dev, orbs: devOrbs(dev))
+}
+
+/// Dev's accessibility windows that are the text-input orb (G76): each
+/// window's frame and the orb's.
+func devOrbs(_ pid: pid_t) -> [(window: CGRect, orb: CGRect)] {
+    let app = AXUIElementCreateApplication(pid)
+    return ((attr(app, kAXWindowsAttribute) as? [AXUIElement]) ?? []).compactMap { w in
+        guard let f = frame(w), let orb = orbButton(title: text(w, kAXTitleAttribute), controls: orbControls(w)) else { return nil }
+        return (f, orb)
+    }
+}
+
+/// A window's controls, four levels down (the orb's button sits two down).
+func orbControls(_ window: AXUIElement) -> [(role: String, description: String, frame: CGRect)] {
+    var found: [(role: String, description: String, frame: CGRect)] = []
+    func walk(_ e: AXUIElement, _ depth: Int) {
+        if depth > 4 || found.count > 40 { return }
+        for child in (attr(e, kAXChildrenAttribute) as? [AXUIElement]) ?? [] {
+            found.append((text(child, kAXRoleAttribute), text(child, kAXDescriptionAttribute), frame(child) ?? .zero))
+            walk(child, depth + 1)
+        }
+    }
+    walk(window, 1)
+    return found
 }
 
 /// One of Dev's windows as CGWindowList has it, on any Space.
@@ -1020,7 +1099,7 @@ func guarded(_ pid: pid_t, at point: CGPoint?) -> Go {
             let win = devWindow(pid)
             let verdict = win.map { win in
                 judge(dev: pid, frontmost: front?.processIdentifier, frontmostName: front?.localizedName ?? "",
-                      windows: onScreenWindows(), point: point ?? CGPoint(x: win.bounds.midX, y: win.bounds.midY))
+                      windows: onScreenWindows(dev: pid), point: point ?? CGPoint(x: win.bounds.midX, y: win.bounds.midY))
             } ?? devHiddenTab(pid).map { .hiddenTab($0.title.isEmpty ? $0.ownerName : "\($0.ownerName) (\($0.title))") } ?? .offScreen
             let s = session()
             return Probe(verdict: verdict, idle: personIdle(), locked: s.locked, saver: screenSaverRuns(), onConsole: s.onConsole)
@@ -1629,18 +1708,25 @@ func resizeRefusal(asked: CGSize, took: CGSize, settled: CGSize, tilers: [String
 /// 280x168 one): accessibility's role, subrole, title and frame, and the
 /// window server's layer, name and on-screen state for each of its
 /// windows, every layer.
+/// macOS's text-input orb is named on both of its lines (G76).
 func listWindows(_ pid: pid_t) {
     let app = AXUIElementCreateApplication(pid)
+    var orbs: [(window: CGRect, orb: CGRect)] = []
     for w in (attr(app, kAXWindowsAttribute) as? [AXUIElement]) ?? [] {
         let f = frame(w) ?? .zero
+        let orb = orbButton(title: text(w, kAXTitleAttribute), controls: orbControls(w))
+        if let orb { orbs.append((f, orb)) }
         show("AX \(text(w, kAXRoleAttribute)) \(text(w, kAXSubroleAttribute)) \"\(text(w, kAXTitleAttribute))\" \(Int(f.width))×\(Int(f.height)) at \(Int(f.minX)),\(Int(f.minY))"
-            + " modal=\((attr(w, kAXModalAttribute) as? Bool) ?? false) children=\(((attr(w, kAXChildrenAttribute) as? [AXUIElement]) ?? []).count)")
+            + " modal=\((attr(w, kAXModalAttribute) as? Bool) ?? false) children=\(((attr(w, kAXChildrenAttribute) as? [AXUIElement]) ?? []).count)"
+            + (orb.map { " — " + orbNote($0) } ?? ""))
     }
     let list = CGWindowListCopyWindowInfo([.optionAll], kCGNullWindowID) as? [[String: Any]] ?? []
     for w in list where (w[kCGWindowOwnerPID as String] as? pid_t) == pid {
         let b = (w[kCGWindowBounds as String] as? NSDictionary).flatMap { CGRect(dictionaryRepresentation: $0) } ?? .zero
+        let marked = markOrbs([Win(owner: pid, ownerName: "", title: "", layer: 0, alpha: 1, bounds: b)], dev: pid, orbs: orbs)[0]
         show("CG #\(w[kCGWindowNumber as String] as? Int ?? 0) layer=\(w[kCGWindowLayer as String] as? Int ?? 0) \"\(w[kCGWindowName as String] as? String ?? "")\" \(Int(b.width))×\(Int(b.height)) at \(Int(b.minX)),\(Int(b.minY))"
-            + " onscreen=\((w[kCGWindowIsOnscreen as String] as? Bool) ?? false) alpha=\(w[kCGWindowAlpha as String] as? Double ?? 1)")
+            + " onscreen=\((w[kCGWindowIsOnscreen as String] as? Bool) ?? false) alpha=\(w[kCGWindowAlpha as String] as? Double ?? 1)"
+            + (marked.orb.map { " — " + orbNote($0) } ?? ""))
     }
 }
 
@@ -2519,6 +2605,25 @@ func selftest() {
     }
     // Dev in front, its window on top: clear.
     expect(judge(dev: dev, frontmost: dev, frontmostName: "AI Juggler Dev", windows: [ghost, devWin, other], point: inside), .clear, "front and on top")
+    // G76: macOS's text-input orb, a window of Dev's pid (untitled, 280×168,
+    // one button "Siri Waveform Orb"), is named, and only the orb covers.
+    let orbFrame = CGRect(x: 150, y: 600, width: 280, height: 168), orbDrawn = CGRect(x: 160, y: 670, width: 28, height: 28)
+    let orbControlsSeen: [(role: String, description: String, frame: CGRect)] = [("AXGroup", "", orbFrame), ("AXButton", "Siri Waveform Orb", orbDrawn)]
+    if orbButton(title: "", controls: orbControlsSeen) != orbDrawn { failures.append("G76: the orb not found by its button") }
+    if orbButton(title: "AI Juggler · Home", controls: orbControlsSeen) != nil { failures.append("G76: a titled window taken for the orb") }
+    if orbButton(title: "", controls: [("AXButton", "Send", orbDrawn), ("AXStaticText", "Siri Waveform Orb", orbDrawn)]) != nil { failures.append("G76: another control taken for the orb") }
+    let orbRaw = Win(owner: dev, ownerName: "AI Juggler Dev", title: "", layer: 0, alpha: 1, bounds: orbFrame)
+    let strayRaw = Win(owner: dev, ownerName: "AI Juggler Dev", title: "", layer: 0, alpha: 1, bounds: CGRect(x: 600, y: 200, width: 280, height: 168))
+    let marked = markOrbs([orbRaw, strayRaw, other], dev: dev, orbs: [(orbFrame.insetBy(dx: 0.5, dy: 0.5), orbDrawn)])
+    if marked[0].orb != orbDrawn || marked[1].orb != nil || marked[2].orb != nil { failures.append("G76: the orb marked by its frame, Dev's only") }
+    if markOrbs([Win(owner: 77, ownerName: "Another App", title: "", layer: 0, alpha: 1, bounds: orbFrame)], dev: dev, orbs: [(orbFrame, orbDrawn)])[0].orb != nil { failures.append("G76: another app's window marked as Dev's orb") }
+    expect(judge(dev: dev, frontmost: dev, frontmostName: "AI Juggler Dev", windows: [marked[0], devWin], point: CGPoint(x: 170, y: 680)),
+           .covered("macOS text-input orb (macOS's own; it closes by itself), layer 0"), "G76: the orb itself covers")
+    expect(judge(dev: dev, frontmost: dev, frontmostName: "AI Juggler Dev", windows: [marked[0], devWin], point: CGPoint(x: 400, y: 620)),
+           .clear, "G76: the orb's transparent frame doesn't")
+    expect(judge(dev: dev, frontmost: dev, frontmostName: "AI Juggler Dev", windows: [marked[0], other], point: CGPoint(x: 400, y: 620)),
+           .offWindow, "G76: the orb never stands for Dev's window")
+    if !orbNote(orbDrawn).hasPrefix("macOS text-input orb at 160,670 (macOS's own") { failures.append("G76: the orb's note") }
     // Another app in front: nothing is sent, wherever the point is.
     expect(judge(dev: dev, frontmost: 77, frontmostName: "Another App", windows: [devWin], point: inside),
            .notFrontmost("Another App"), "another app in front")
@@ -2856,9 +2961,12 @@ switch command {
 case "guard":
     guard let win = devWindow(pid) else { stop(3, describe(.offScreen)) }
     let front = NSWorkspace.shared.frontmostApplication
+    let windows = onScreenWindows(dev: pid)
     let v = judge(dev: pid, frontmost: front?.processIdentifier, frontmostName: front?.localizedName ?? "",
-                  windows: onScreenWindows(), point: CGPoint(x: win.bounds.midX, y: win.bounds.midY))
+                  windows: windows, point: CGPoint(x: win.bounds.midX, y: win.bounds.midY))
     say("\(describe(v)) — window \"\(win.title)\" \(Int(win.bounds.width))×\(Int(win.bounds.height))")
+    // G76: the orb on screen is named, so a walk doesn't take it for a stray window.
+    for orb in windows.compactMap(\.orb) { say("note: " + orbNote(orb)) }
     exit(v == .clear ? 0 : 3)
 case "texts": listTexts(pid, within: o.within, pressable: false)
 case "buttons": listTexts(pid, within: o.within, pressable: true)

@@ -7,8 +7,8 @@
  *
  * What it shows is the code-only review (the backend's facts: the turn's
  * own edit calls and the agent's own sentences, never git). With the
- * review's Beta on and its model ready, opening it asks for the model's
- * lines after the facts are on screen (never blocking them): a short
+ * review job on (by default where an engine runs, D-157) and its model
+ * ready, opening it asks for the model's lines after the facts are on screen (never blocking them): a short
  * description per changed file, each tagged AI, with whose lines they
  * are, the source one tap away (on the feed) and "This is wrong". While
  * they are written (a draft takes Apple's model about 2 s, the router's
@@ -22,6 +22,7 @@ import { useAiJob } from "../lib/ai-availability";
 import { reviewTurn, reviewTurnAi, reviewWrong, type ReviewAsk, type TurnReviewInfo } from "../lib/ipc/turn-review";
 import { aiLines, foldWords, hasFindings, REVIEW, riskKey, whyWords } from "../lib/review-words";
 import { FoldRow } from "../pages/session/TurnWork";
+import { onceByTurn } from "../lib/turn-asks";
 
 /** Each risk's words and mark (PAT-COLOR: red failed, amber needs a look,
  * green fine; never colour alone: the word goes with it). */
@@ -124,7 +125,6 @@ function AiFoot({ review, quote }: { review: TurnReviewInfo; quote: boolean }): 
       <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-label text-faint">
         <AiTag />
         <span>{REVIEW.aiBy(ai.model)}</span>
-        <span className="rounded-full bg-accent-soft px-1.5 font-medium text-accent-hi">{REVIEW.beta}</span>
         <span className="flex-1" />
         {quote && ai.source && (
           <button type="button" aria-expanded={source} onClick={() => setSource((was) => !was)} className={link} data-testid="turn-review-source-toggle">
@@ -230,6 +230,10 @@ function Panel({ review, quote, writing }: { review: TurnReviewInfo; quote: bool
 }
 
 /** A stable key for an ask (its fields, never the object). */
+/** AJ-E805 R3: a turn's code-only review, asked once (an answer saying
+ * why there is none yet is asked again). */
+const reviewOnce = onceByTurn(reviewTurn, (got) => got.state === "shown");
+
 function keyOf(ask: ReviewAsk): string {
   return [ask.session_id, ask.account_id, ask.conversation_id, ask.until_ms, ask.ended].join("\u0000");
 }
@@ -249,7 +253,8 @@ export function TurnReview({ ask, quote, card = false }: { ask: ReviewAsk; quote
     let live = near;
     if (live) {
       setReview(null);
-      reviewTurn(ask).then(
+      // AJ-E805 R3: once per turn, however often its post is drawn again.
+      reviewOnce(ask).then(
         (got) => live && setReview(got),
         () => live && setReview(null),
       );

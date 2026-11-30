@@ -61,8 +61,8 @@ describe("an Account's Apps count all their sessions (walk K1)", () => {
     const apps = await screen.findByTestId("account-apps-top");
     const row = (id: string) => within(apps).getAllByTestId("account-app").find((one) => one.getAttribute("data-app-id") === id);
     // "333 sessions · …", or "3 open · 333 in all" with some open.
-    await waitFor(() => expect(row(CLI)?.textContent).toMatch(/\b333 (sessions|in all)\b/));
-    expect(row(DESKTOP)?.textContent).toMatch(/\b12 (sessions|in all)\b/);
+    await waitFor(() => expect(row(CLI)?.textContent).toMatch(/333 sessions\b/));
+    expect(row(DESKTOP)?.textContent).toMatch(/12 sessions\b/);
     // Both counted, so neither is in the quiet group; the busier one first.
     expect(within(apps).queryByTestId("account-apps-quiet")).toBeNull();
     const order = within(apps).getAllByTestId("account-app").map((one) => one.getAttribute("data-app-id"));

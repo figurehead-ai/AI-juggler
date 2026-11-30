@@ -1,6 +1,7 @@
 /**
- * AJ-E3812 — Each job uses: one row per AI job, its Beta switch where it
- * has one, and its model through the router (AJ-E3802): Automatic first
+ * AJ-E3812 — Each job uses: one row per AI job, its switch where it has
+ * one (D-157: the user's off for a job on by default; Bot's AI keeps its
+ * Beta), and its model through the router (AJ-E3802): Automatic first
  * (the recommendation), then only the models on this Mac that passed
  * that job (D-127, pickers suggested then all).
  *
@@ -22,8 +23,8 @@ import type { ModelJob } from "../../../types/generated/ModelJob";
 import { Switch } from "../parts";
 import { IconAuto, jobIconOf, modelIcon } from "./model-icons";
 import { CARD, ModelsSection } from "./ModelParts";
-import { JOB_ROWS, jobRowView, nameOf, pickable, referenceModel, verdictOf } from "./models-view";
-import { JOBS, JOB_NAMES, VERDICT_WORDS } from "./models-words";
+import { JOB_ROWS, jobRowView, nameOf, pickable, referenceModel, verdictOf, verdictWord } from "./models-view";
+import { JOBS, JOB_NAMES } from "./models-words";
 
 const AUTOMATIC = "automatic";
 
@@ -52,7 +53,7 @@ function ModelPicker({
     ...models.map((model) => {
       const verdict = verdictOf(model, job);
       const gone = !model.offered && !model.built_in;
-      return { value: model.id, label: model.name, icon: modelIcon(model), hint: JOBS.pickHint(VERDICT_WORDS[verdict.verdict], gone ? JOBS.pickGone : verdict.note) };
+      return { value: model.id, label: model.name, icon: modelIcon(model), hint: JOBS.pickHint(verdictWord(verdict.verdict), gone ? JOBS.pickGone : verdict.note) };
     }),
   ];
   return (
@@ -97,11 +98,15 @@ function JobRow({
       <span className="flex min-w-0 flex-col">
         <span id={titleId} className="flex items-center gap-1.5 text-body font-medium text-ink">
           {JOB_NAMES[job]}
-          {view.beta && <span className="rounded-full bg-accent-soft px-1.5 text-label font-medium text-accent-hi">{JOBS.beta}</span>}
         </span>
         <span className="text-meta text-muted" data-testid={`models-job-line-${job}`}>
           {view.line}
         </span>
+        {view.note && (
+          <span className="text-label text-faint" data-testid={`models-job-note-${job}`}>
+            {view.note}
+          </span>
+        )}
         {view.covers && (
           <span className="text-label text-faint" data-testid={`models-job-covers-${job}`}>
             {view.covers}
@@ -109,7 +114,7 @@ function JobRow({
         )}
       </span>
       <span className="flex justify-end">
-        {view.beta && info && <Switch checked={info.beta_on} onChange={(on) => actions.onBeta(info.job, on)} label={JOBS.switchLabel(JOB_NAMES[job])} testId={`models-beta-${job}`} />}
+        {view.toggle && info && <Switch checked={info.beta_on} onChange={(on) => actions.onBeta(info.job, on)} label={JOBS.switchLabel(JOB_NAMES[job])} testId={`models-beta-${job}`} />}
       </span>
       <span className="col-span-2 col-start-2 flex justify-end @min-[560px]:col-span-1 @min-[560px]:col-start-auto">
         {view.picker && info && <ModelPicker job={info.job} info={info} catalog={catalog} installed={installed} onPick={actions.onPick} />}
@@ -136,6 +141,9 @@ export function JobsTable({
           <JobRow key={job} job={job} info={jobs?.find((info) => info.job === job)} catalog={catalog} installed={installed} jobs={jobs} actions={actions} />
         ))}
       </ul>
+      <p className="px-1 text-meta text-muted" data-testid="models-jobs-legend">
+        {JOBS.legend}
+      </p>
     </ModelsSection>
   );
 }

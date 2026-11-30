@@ -416,3 +416,211 @@ fn a_repairs_row_names_the_conversation_and_its_undo_gives_the_worktree_back() {
     );
     assert_eq!(findings(&lab.state, &fake).findings.len(), 1, "split again");
 }
+
+/// AJ-E2329 R9: profiles A and B of the Claude app (two accounts), and a
+/// conversation 0.5.2 moved from A to B: its history in B's Claude Code
+/// folder still watches A's 2 pages; B has since watched a page of its
+/// own. Returns the lab and B's history.
+fn moved_watching_lab() -> (Lab, PathBuf) {
+    let lab = lab();
+    let (a_code, b_code) = (lab.root.join("code/a"), lab.root.join("code/b"));
+    for code in [&a_code, &b_code] {
+        std::fs::create_dir_all(code.join("projects/-w-proj")).unwrap();
+    }
+    let a_org = lab.a.1.join("claude-code-sessions/acct-a/org");
+    std::fs::create_dir_all(&a_org).unwrap();
+    std::fs::write(
+        a_org.join("local_talk.json"),
+        serde_json::to_vec(&serde_json::json!({
+            "sessionId": "local_talk", "cliSessionId": "talk", "title": "Pricing page",
+            "cwd": lab.root.join("work").display().to_string(),
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    let armed = |ms: u64| serde_json::json!({"state": "armed", "writtenAtMs": ms, "title": "Page"});
+    let line = |pages: serde_json::Value| {
+        format!(
+            "{}\n",
+            serde_json::json!({"type": "artifact-comment-monitor", "v": 1, "sessionId": "talk", "artifacts": pages})
+        )
+    };
+    let history = a_code.join("projects/-w-proj/talk.jsonl");
+    std::fs::write(
+        &history,
+        format!(
+            "{{\"type\":\"user\",\"sessionId\":\"talk\"}}\n{}",
+            line(serde_json::json!({"p1": armed(1), "p2": armed(2)}))
+        ),
+    )
+    .unwrap();
+    // The move as 0.5.2 made it: the history carried as it was.
+    let side = |code: &Path, host: &Path| MoveSide {
+        tool_dir: code.to_path_buf(),
+        host_dir: Some(host.to_path_buf()),
+        version: Some("5.11492.5".into()),
+    };
+    let request = MoveRequest {
+        conversation: "talk".into(),
+        source: side(&a_code, &lab.a.1),
+        target: side(&b_code, &lab.b.1),
+        notes: NotesChoice::KeepTarget,
+    };
+    let mover = lab
+        .state
+        .registry
+        .get(&juggler_core::model::HarnessId::new("claude-code"))
+        .unwrap();
+    let mover = mover.in_place_move().unwrap();
+    let mut plan = mover.plan(&request).unwrap();
+    assert!(plan.can_move(), "{:?}", plan.refusals);
+    plan.steps
+        .retain(|s| !matches!(s, juggler_adapter::moving::MoveStep::AppendLine { .. }));
+    plan.left.clear();
+    let mut txn = Transaction::begin(
+        &moves_dir(&lab.state),
+        "1795353587882-0a0b0c0d",
+        "claude-code",
+        request,
+        plan,
+        None,
+        1,
+    )
+    .unwrap();
+    // Backed up, applied, both checks passed: committed, as 0.5.2 left it.
+    let writers_stopped = Stopped::checked();
+    txn.back_up(&writers_stopped).unwrap();
+    txn.apply(&writers_stopped, 0).unwrap();
+    let cold = txn.verify_cold(Vec::new()).unwrap();
+    assert!(cold.passed(), "{:?}", cold.failures());
+    assert!(
+        txn.verify_opened(&|_| Appended::Bookkeeping, Vec::new())
+            .unwrap()
+            .passed()
+    );
+    let on_b = b_code.join("projects/-w-proj/talk.jsonl");
+    let mut bytes = std::fs::read(&on_b).unwrap();
+    bytes.extend_from_slice(
+        line(serde_json::json!({"p1": armed(1), "p2": armed(2), "p5": armed(5)})).as_bytes(),
+    );
+    std::fs::write(&on_b, bytes).unwrap();
+    (lab, on_b)
+}
+
+/// AJ-E2329 R9 and R10: the check finds the conversation an older move
+/// left watching A's pages, says what Repair does in plain words with the
+/// Stays sentence; Repair quits only B, stops exactly A's 2 pages (B's
+/// own page kept), the check then finds nothing; its row in Moves is a
+/// repair and its Undo puts the history back byte for byte.
+#[test]
+fn an_older_moves_watched_artifacts_are_found_repaired_and_undone() {
+    if !clones() {
+        return;
+    }
+    let (lab, on_b) = moved_watching_lab();
+    let fake = Fake::default();
+    fake.procs
+        .lock()
+        .unwrap()
+        .insert(lab.b.0.clone(), (501, true));
+    let info = findings(&lab.state, &fake);
+    assert_eq!(info.watches.len(), 1, "{:?}", info.watches);
+    let one = &info.watches[0];
+    assert_eq!(one.title, "Pricing page");
+    assert!(!one.unknown);
+    assert!(
+        one.words.starts_with(
+            "Stop 2 Artifacts from asking to be published again: their comments stay with "
+        ),
+        "{}",
+        one.words
+    );
+    assert!(
+        one.stays
+            .starts_with("2 Artifacts it watches for comments stay with ")
+            && one
+                .stays
+                .ends_with("they belong to the account that published them"),
+        "{}",
+        one.stays
+    );
+    assert_eq!(one.quits.len(), 1, "B runs: {:?}", one.quits);
+    assert_eq!(one.apps.len(), 1);
+    assert_eq!(one.apps[0].place_id, lab.b.0);
+    for words in [&one.words, &one.stays] {
+        for term in ["monitor", "armed", "journal", "jsonl"] {
+            assert!(!words.to_lowercase().contains(term), "{words}");
+        }
+    }
+    let before = std::fs::read(&on_b).unwrap();
+    let repairing = resolve(&lab.state, &one.key).unwrap();
+    let done = run_repair(&lab.state, &repairing, &fake).unwrap();
+    assert!(
+        done.words
+            .starts_with("Repaired: 2 Artifacts no longer ask to be published again on "),
+        "{done:?}"
+    );
+    assert_eq!(*fake.quits.lock().unwrap(), [501], "only B, by its process");
+    assert_eq!(fake.starts.lock().unwrap().len(), 1, "B started again");
+    let text = std::fs::read_to_string(&on_b).unwrap();
+    assert!(text.as_bytes().starts_with(&before));
+    let last: serde_json::Value = serde_json::from_str(
+        text.lines()
+            .rfind(|l| l.contains("artifact-comment-monitor"))
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(
+        last["artifacts"],
+        serde_json::json!({"p5": {"state": "armed", "writtenAtMs": 5, "title": "Page"}})
+    );
+    assert!(
+        findings(&lab.state, &fake).watches.is_empty(),
+        "nothing left"
+    );
+    // Moves lists it as a repair; Undo puts the history back exactly.
+    let door = crate::features::handover::moving::moves(&lab.state);
+    let row = door.iter().find(|r| r.repair).unwrap();
+    assert_eq!(row.title.as_deref(), Some("Pricing page"));
+    assert!(row.can_undo, "{row:?}");
+    let undone =
+        crate::features::handover::moving::undo_with(&lab.state, &row.move_id, &fake).unwrap();
+    assert!(
+        undone
+            .words
+            .starts_with("Repair undone: the conversation's history is as it was"),
+        "{}",
+        undone.words
+    );
+    assert_eq!(std::fs::read(&on_b).unwrap(), before);
+    assert_eq!(findings(&lab.state, &fake).watches.len(), 1, "found again");
+}
+
+/// AJ-E2329 R10: a watch line of a format AI Juggler doesn't know: the
+/// row says it can't stop them, and Repair refuses in words, nothing
+/// changed.
+#[test]
+fn an_unknown_watch_format_is_said_and_never_changed() {
+    if !clones() {
+        return;
+    }
+    let (lab, on_b) = moved_watching_lab();
+    let mut bytes = std::fs::read(&on_b).unwrap();
+    bytes.extend_from_slice(
+        b"{\"type\":\"artifact-comment-monitor\",\"v\":2,\"sessionId\":\"talk\",\"pages\":[]}\n",
+    );
+    std::fs::write(&on_b, &bytes).unwrap();
+    let info = findings(&lab.state, &Fake::default());
+    assert_eq!(info.watches.len(), 1, "{:?}", info.watches);
+    assert!(info.watches[0].unknown);
+    assert!(
+        info.watches[0]
+            .words
+            .contains("AI Juggler doesn't know yet, so it can't stop them"),
+        "{}",
+        info.watches[0].words
+    );
+    let err = resolve(&lab.state, &info.watches[0].key).err().unwrap();
+    assert!(err.to_string().contains("nothing was changed"), "{err}");
+    assert_eq!(std::fs::read(&on_b).unwrap(), bytes);
+}

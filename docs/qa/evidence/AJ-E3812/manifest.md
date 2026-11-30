@@ -1,4 +1,33 @@
-# Evidence manifest: AJ-E3812 (pre-push walk, 2026-11-20)
+# Evidence manifest: AJ-E3812 (Settings › AI › Models: Bot's AI, Recommended, Other tested models, Installed, Each job uses)
+
+Rows by requirement written 2026-11-28 on release/0.5.3 (Opus), on the rewritten requirements
+(AJ-E3826's Bot's AI card first; one pick for Bot). The two pre-push walks of 2026-11-20 follow
+unchanged under "Earlier walks". Nothing was downloaded.
+
+The run: `cargo test -p juggler-app --lib -- features::ai`, 2026-11-28 (Opus; every Rust test below
+passed); vitest `ui/src/screens/settings/ai/` (models-pane, models-bot-card, models-loading,
+models-timing), 2026-11-28.
+
+| Req | Proof (exact) | Threshold | Observed | Verdict | Date | Reviewer |
+|---|---|---|---|---|---|---|
+| R1 | vitest `models-bot-card.test.tsx` "opens the page once a model is in use: the choice in the accent's soft fill, running…", "failed: why and the fix in one line…"; `models-pane.test.tsx` "none installed: …" (the groups in order) | Bot's AI first, then Recommended, Other tested models, Installed, Each job uses, in D-126's rich mode | passed | PASS (test) | 2026-11-28 | Opus |
+| R2 | vitest `models-bot-card.test.tsx` "nothing in use: Recommended leads with its one primary, no Bot's AI card"; `models-pane.test.tsx` "a download recommended where Apple's AI can't run: Download names it, its size and what it needs", "Use it turns on the Beta jobs the model passed"; the first walk, Use it on Apple's model ([models-2-use-apple.jpg](captures/models-2-use-apple.jpg)) | only while no model is set up; one model, its reason, one click; never a bare Download | passed; walked 2026-11-20 | PASS (test) | 2026-11-28 | Opus |
+| R3 the cards | `models::catalog_tests::a_model_this_mac_cant_run_is_never_shown_but_short_disk_is`; vitest `models-pane.test.tsx` "none installed: … four tested models", "fix 2: each card's memory is the list's own minimum…" | 3 to 5 cards with size, memory, speed, verdicts, licence; what this Mac can't run hidden (D-127) | passed | PASS (test) | 2026-11-28 | Opus |
+| R3 on the published list | the nightly config is published (serial 3, 2026-11-28; F-01 was the unpublished file): Other tested models read on a nightly build | the list's cards on the real Mac | not walked | walk batch (D-137) | | |
+| R4 | `models::store_tests::remove_deletes_the_file_and_its_copy_and_the_total_follows`, `the_total_comes_from_the_index_not_a_walk`; vitest `models-pane.test.tsx` "a job's picker: Automatic first, then only installed models that passed it…", `models-bot-card.test.tsx` "several models: Automatic first, the pick chosen, and choosing another writes the chat job's pick" | disk use, Remove, the total, per job Automatic by default; Bot's pick only in its card | passed | PASS (test) | 2026-11-28 | Opus |
+| R4 a per-job override to a downloaded model, by hand | needs an installed model | | not walked | needs the maintainer's download yes | | |
+| R5 | `models::catalog_tests::an_installed_model_the_list_dropped_still_shows_and_offline_shows_only_apple`; `models::tests::withdrawn_models_stay_usable_with_a_note`; `router_tests::removing_the_system_model_mid_session_hides_only_what_it_alone_served`; vitest "withdrawn: kept with its note; Remove says what it frees…" | a withdrawn model stays with its note, usable; Remove hides only what it alone served | passed | PASS (test) | 2026-11-28 | Opus |
+| R6 | `python3 scripts/plain_words_lint.py`; vitest `models-loading.test.tsx` (loading, error with Retry), `models-pane.test.tsx` "paints the last answer at once when opened again" | words from the words file; lazy; cached at once | `plain-words-lint: OK`; passed | PASS (test) | 2026-11-28 | Opus |
+| Perf: opens in under 150 ms from the cache | vitest `models-timing.test.tsx` (jsdom CPU time, as `home-timing.test.tsx`; 9d8ebebdb) | ≤ 150 ms | about 15 ms CPU, best of three | PASS (test) | 2026-11-28 | Opus |
+| Gates: the a11y gate, the design-quality review, stamped captures in both themes at three widths | the gallery (`models-gallery.spec.ts`) and the walk | checked by eye | not run in this wave | walk batch (D-137) | | |
+| The Sonnet walk (open, recommend, remove, per-job override) | a real Mac | verified by Opus | open and recommend walked 2026-11-20; remove and override need an installed model | walk batch (D-137); needs the maintainer's download yes for Remove and override | | |
+
+Left, so the task stays IN-PROGRESS: the walk batch (R3 on the published nightly list, the gates
+and captures) and one approved download for Remove and the per-job override.
+
+## Earlier walks
+
+### The first pre-push walk (2026-11-20)
 
 Settings > AI > Models.
 

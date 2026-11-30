@@ -146,16 +146,31 @@ export function useAppData(selection: Selection, openPage: (next: Selection) => 
   // scan); AJ-E1529: again when the files change (not when only what's open
   // did), and when sessions change. AJ-E805: a burst of either reads the
   // lists at once, then at most once a second.
+  // AJ-E805 R3 (idle CPU, 0.5.3): a change of the conversation index reads
+  // the projects alone (what it can change: a project's last use, a new
+  // one); the sessions, Accounts, setups and switch-backs come with their
+  // own events. It read all five lists every time: about 49 reads a minute
+  // with ten sessions at work, nearly all with the answer shown already.
+  const refreshProjects = useMemo(() => singleFlight(async () => {
+    try {
+      const projectsNow = withMarks(await withDeadline("the projects", projectsList()));
+      setProjects((was) => keepIfSame(was, projectsNow));
+    } catch (cause) {
+      console.warn("AI Juggler: the projects' refresh failed", cause);
+    }
+  }), []);
   useEffect(() => {
     void projectsBackfill().then(() => void refresh());
     void refresh();
     const reads = coalesced(() => void refresh());
-    const stops = [onConversationsChanged((change) => change === "index" && reads.ask()), onSessionsUpdated(reads.ask)];
+    const projectReads = coalesced(() => void refreshProjects());
+    const stops = [onConversationsChanged((change) => change === "index" && projectReads.ask()), onSessionsUpdated(reads.ask)];
     return () => {
       reads.stop();
+      projectReads.stop();
       stops.forEach((stop) => stop());
     };
-  }, [refresh]);
+  }, [refresh, refreshProjects]);
 
   // AJ-E402/E401: the 5 s resource and 30 s quota ticks, merged by id.
   useLiveDeltas(setSessions, setFreshness);

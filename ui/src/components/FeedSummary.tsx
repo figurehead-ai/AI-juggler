@@ -1,11 +1,12 @@
 /**
  * AJ-E3831 (D-154) — a finished turn's AI summary on its feed post: what
  * the turn came to against what was asked, in one line, like someone
- * watching the agent and telling you. An opt-in Beta ("AI summaries in
- * the feed" in Settings › AI › Models); off, nothing here shows or runs.
+ * watching the agent and telling you. On by default wherever an engine
+ * runs it (D-157); switched off ("AI summaries in the feed" in Settings ›
+ * AI › Models), nothing here shows or runs.
  *
  *   [AI] Partly done: added the priority option · open: calendar sync
- *   Summary by Apple's on-device model · Beta   Show its words · This is wrong
+ *   Summary by Apple's on-device model   Show its words · This is wrong
  *
  * The agent's own words are one tap away ("Show its words"), and stand in
  * the line's place when every draft was refused. Asked once the post is
@@ -17,7 +18,12 @@ import { isShown, useAiJob } from "../lib/ai-availability";
 import { feedLine, feedLineWrong, type FeedLineInfo } from "../lib/ipc/feed-line";
 import type { ReviewAsk } from "../lib/ipc/turn-review";
 import { REVIEW } from "../lib/review-words";
+import { onceByTurn } from "../lib/turn-asks";
 import { AiTag, useNear } from "./TurnReview";
+
+/** AJ-E805 R3: a turn's summary, asked once (an answer saying why there
+ * is none yet is asked again). */
+const lineOnce = onceByTurn(feedLine, (got) => got.state === "shown" || got.state === "plain");
 
 const LINK = "rounded text-label text-muted outline-none hover:text-ink hover:underline focus-visible:ring-1 focus-visible:ring-accent/60";
 
@@ -30,7 +36,9 @@ function Words({ text, label }: { text: string; label: string }): JSX.Element {
   );
 }
 
-function Line({ info }: { info: FeedLineInfo }): JSX.Element {
+/** `inline`: the post shows the line in its lead's place (AJ-E3705 Part
+ * B); here only who wrote it and the links. */
+function Line({ info, inline = false }: { info: FeedLineInfo; inline?: boolean }): JSX.Element {
   const [words, setWords] = useState(false);
   const [wrong, setWrong] = useState(false);
   const mark = (on: boolean) => {
@@ -39,13 +47,15 @@ function Line({ info }: { info: FeedLineInfo }): JSX.Element {
   };
   return (
     <div className="mb-2 flex flex-col gap-1.5" data-testid="feed-summary">
-      <p className="flex items-baseline gap-2 text-body text-ink">
-        <AiTag />
-        <span data-testid="feed-summary-line">{info.line}</span>
-      </p>
+      {!inline && (
+        <p className="flex items-baseline gap-2 text-body text-ink">
+          <AiTag />
+          <span data-testid="feed-summary-line">{info.line}</span>
+        </p>
+      )}
       <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-label text-faint">
+        {/* D-157: on by default: a plain attribution, never a Beta chip. */}
         {info.model && <span>{REVIEW.summaryBy(info.model)}</span>}
-        <span className="rounded-full bg-accent-soft px-1.5 font-medium text-accent-hi">{REVIEW.beta}</span>
         <span className="flex-1" />
         {info.excerpt && (
           <button type="button" aria-expanded={words} onClick={() => setWords((was) => !was)} className={LINK} data-testid="feed-summary-words-toggle">
@@ -68,8 +78,9 @@ function Line({ info }: { info: FeedLineInfo }): JSX.Element {
   );
 }
 
-/** The summary of the post's turn, while its Beta runs. */
-export function FeedSummary({ ask }: { ask: ReviewAsk }): JSX.Element | null {
+/** The summary of the post's turn, while its job runs. `onLine` (AJ-E3705
+ * Part B): the post puts the line in its lead's place, told it here. */
+export function FeedSummary({ ask, onLine }: { ask: ReviewAsk; onLine?: (line: string | null) => void }): JSX.Element | null {
   const ready = isShown(useAiJob("feed"));
   const [ref, near] = useNear();
   const [info, setInfo] = useState<FeedLineInfo | null>(null);
@@ -78,7 +89,8 @@ export function FeedSummary({ ask }: { ask: ReviewAsk }): JSX.Element | null {
     let live = ready && near;
     if (live) {
       setInfo(null);
-      feedLine(ask).then(
+      // AJ-E805 R3: once per turn, however often the post is drawn again.
+      lineOnce(ask).then(
         (got) => live && setInfo(got),
         () => live && setInfo(null),
       );
@@ -89,8 +101,12 @@ export function FeedSummary({ ask }: { ask: ReviewAsk }): JSX.Element | null {
     // `key` stands for `ask`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, near, key]);
+  const line = ready && info?.state === "shown" ? info.line : null;
+  useEffect(() => {
+    onLine?.(line);
+  }, [onLine, line]);
   if (!ready) return null;
-  if (info?.state === "shown" && info.line) return <Line info={info} />;
+  if (info?.state === "shown" && info.line) return <Line info={info} inline={onLine !== undefined} />;
   // A refused draft: the agent's own words in the line's place.
   if (info?.state === "plain" && info.excerpt) {
     return (

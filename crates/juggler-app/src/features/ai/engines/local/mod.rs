@@ -42,6 +42,13 @@
 //! and [`AiEngine::release`] drops it at once. A crash, a broken answer
 //! or a timeout that didn't stop drops it; the next job starts it again.
 //!
+//! **Its stop** ([`MODELS_ON`], ADR-0035 §11.4): the signed file may turn
+//! `local_models_on` off, a security stop for a flaw in the bundled
+//! runner. While it is off the engine gives no card, starts no helper and
+//! lets go of a running one, and no downloadable model is offered; the
+//! files stay until the user removes them, and jobs fall back to Apple's
+//! model or their plain path. It can't be turned on remotely (`OffOnly`).
+//!
 //! Windows and Linux compile it and serve nothing yet (D-52: the same
 //! contract with CPU or Vulkan, later).
 
@@ -62,10 +69,26 @@ use juggler_local_ai_protocol::{
 use super::helper::{Health, Helper};
 use crate::features::ai::engine::{
     AiEngine, Card, Decoding, Draft, EngineError, Finish, Readiness, Reason, Request, Started,
-    Stop, Tier, Usage,
+    Stop, StopSwitch, Tier, Usage,
 };
 use crate::features::ai::models::store::Installed;
 use crate::features::ai::models::{Engine as ModelEngine, ModelEntry};
+use crate::features::flags::Flag;
+
+/// ADR-0035 §11.4: the stop for every downloaded model, declared here
+/// with the engine that runs them. On by default; the signed file may
+/// only turn it off (`OffOnly`, D-130).
+pub const MODELS_ON: Flag = Flag {
+    name: "local_models_on",
+    default: true,
+    remote: juggler_remote_config::RemoteMode::OffOnly,
+};
+
+/// The engine's stop: [`MODELS_ON`] over the GGUF files it runs.
+pub const STOP: StopSwitch = StopSwitch {
+    flag: &MODELS_ON,
+    format: ModelEngine::GgufLocal,
+};
 
 /// How long a starting helper may take to say hello.
 const HELLO_WAIT: Duration = Duration::from_secs(10);
@@ -862,6 +885,10 @@ impl AiEngine for Local {
         if let Ok(mut running) = self.running.lock() {
             *running = None;
         }
+    }
+
+    fn stop_switch(&self) -> Option<StopSwitch> {
+        Some(STOP)
     }
 }
 

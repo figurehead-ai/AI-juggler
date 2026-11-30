@@ -47,9 +47,10 @@ test("the replica has live sessions started outside AI Juggler to show", () => {
 
 test("every live outside session: counted on Home, a row in the rail by place, in the palette", async ({ page }) => {
   await seed(page);
-  // AJ-E2105: Home counts what's open (the replica's files predate places
-  // and states: each is open, idle, in its account's place).
-  await expect(page.getByTestId("home-counts")).toContainText(`${LIVE.length} open`);
+  // AJ-E2105: Home counts the live sessions (the replica's files predate
+  // places and states: each is live, idle, in its account's place); 0.5.3
+  // H12: a count says "sessions".
+  await expect(page.getByTestId("home-counts")).toContainText(`${LIVE.length} sessions`);
   // AJ-E2104: quiet places fold to their headers; shown, each is one row.
   await railViewAs(page, { group: "place", show: { quiet: true } });
   await expect(page.getByTestId("place-board").locator("[data-conversation-id]")).toHaveCount(LIVE.length);

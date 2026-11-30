@@ -1,6 +1,7 @@
 //! The turn review over IPC (AJ-E3820): the code-only review at once,
-//! the model's lines after it when the Beta is on (never blocking the
-//! page), and "This is wrong" about them.
+//! the model's lines after it when the router serves the review (on by
+//! default where an engine runs, D-157; never blocking the page), and
+//! "This is wrong" about them.
 
 use std::sync::{Arc, LazyLock};
 use std::time::{Duration, Instant};
@@ -9,7 +10,7 @@ use juggler_core::storage::memory::{Actor, NewEvent, NewSidecar, Stream};
 
 use super::dto::{ReviewAsk, TurnReviewInfo};
 use super::lines::{Written, write};
-use super::read::read;
+use super::read::{Read, locate, read, read_at, sees_turn_ends};
 use crate::error::{AppError, AppResult};
 use crate::features::ai::dto::AiJob;
 use crate::features::ai::engine::Stop;
@@ -17,6 +18,8 @@ use crate::features::ai::kept::Kept;
 use crate::features::ai::models::Job;
 use crate::features::ai::run::LiveJob;
 use crate::features::ai::service;
+use crate::features::conversations::last_messages;
+use crate::features::feed::turn_reads::{ByEnd, TurnReads};
 use crate::state::AppState;
 
 /// The most time the model's lines take, from the ask to the lines,
@@ -49,20 +52,52 @@ fn hash(text: &str) -> u64 {
     hash
 }
 
+/// AJ-E805 R3: each finished turn's reading, kept while its transcript
+/// only grows (`feed::turn_reads`): a post's review asked again reads
+/// nothing again.
+static READS: LazyLock<ByEnd<Read>> = LazyLock::new(TurnReads::default);
+
+/// The turn `ask` names, read once while its transcript only grows (the
+/// gates checked each time, as [`read`] checks them).
+fn read_kept(state: &Arc<AppState>, ask: &ReviewAsk) -> Read {
+    if !last_messages::enabled(state) {
+        return read(state, ask);
+    }
+    let Some((path, tool, desktop)) = locate(state, ask) else {
+        return read(state, ask);
+    };
+    if !sees_turn_ends(state, &tool, desktop) {
+        return read(state, ask);
+    }
+    READS.get(
+        &path,
+        &(ask.until_ms, ask.ended.clone()),
+        ask.until_ms.is_some(),
+        || read_at(&path, ask),
+        |read| read.review.state == "shown",
+    )
+}
+
+/// How many times a review read a transcript (AJ-E805 R3's count).
+#[must_use]
+pub fn transcript_reads() -> u64 {
+    READS.reads()
+}
+
 /// The code-only review of the turn `ask` names (R1; under 100 ms).
 #[must_use]
 pub fn review_turn_impl(state: &Arc<AppState>, ask: &ReviewAsk) -> TurnReviewInfo {
-    read(state, ask).review
+    read_kept(state, ask).review
 }
 
 /// The review with the model's lines (R2), when the router serves the
-/// review job (its flag, a `beta` or `ships` verdict, its Beta on, an
-/// engine ready); otherwise, or when every draft is refused, the
+/// review job (its flag, a `beta` or `ships` verdict, the user's switch
+/// on, D-157, an engine ready); otherwise, or when every draft is refused, the
 /// code-only review unchanged.
 #[must_use]
 pub fn review_turn_ai_impl(state: &Arc<AppState>, ask: &ReviewAsk) -> TurnReviewInfo {
     let asked = Instant::now();
-    let read = read(state, ask);
+    let read = read_kept(state, ask);
     let mut review = read.review;
     if review.state != "shown" || read.reply.is_empty() {
         return review;
@@ -128,8 +163,9 @@ pub fn review_wrong_impl(
 }
 
 /// "This is wrong" (or its Undo) about a model's lines on a turn, whose
-/// they are by `kind` (`turn_review`, `feed_line`): the AI log on this
-/// Mac only, the lines in a sidecar for the next harness round.
+/// they are by `kind` (`turn_review`, `feed_line`, `digest_line`): the AI log on this
+/// Mac only, the lines in a sidecar for the next harness round (D-157:
+/// [`super::wrong_cases`] reads them back as that round's cases).
 ///
 /// # Errors
 ///

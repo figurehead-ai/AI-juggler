@@ -28,7 +28,7 @@ use std::path::Path;
 
 use crate::conversation_feed::TurnLog;
 use crate::transcript::is_compressed;
-use crate::transcript_tail::{LineHold, cut_lines, file_identity};
+use crate::transcript_tail::{LineHold, TranscriptTail, cut_lines, file_identity};
 
 /// The windows tried in turn, back from where a page ends.
 pub const WINDOWS: [u64; 4] = [256 * 1024, 1024 * 1024, 4 * 1024 * 1024, MAX_WINDOW];
@@ -168,6 +168,121 @@ pub fn read_forward(
     }))
 }
 
+/// How many of a file's first bytes a [`Follow`] keeps to tell it was
+/// written over.
+const HEAD_BYTES: u64 = 4 * 1024;
+
+/// How many bytes before where a [`Follow`] read to it keeps, alike.
+const EDGE_BYTES: u64 = 256;
+
+/// AJ-E805 R3 (idle CPU, 0.5.3): a read of a transcript that goes on as
+/// the file grows. The log a page read ([`scan_back`], [`read_forward`])
+/// is fed only the bytes appended since, as the conversation feed's tail
+/// goes on from its scan, so a working session's open turn costs a page
+/// what was written since the last one, not the whole turn again. A file
+/// that is no longer the one read (another file at the path, a shorter
+/// one, its first bytes or the bytes before where it was read to changed:
+/// written over), or that grew past [`MAX_WINDOW`] at once, is not read
+/// on: the caller reads it again from its end. Kept in memory only.
+#[derive(Debug)]
+pub struct Follow {
+    tail: TranscriptTail<TurnLog>,
+    /// The file's first bytes (at most [`HEAD_BYTES`]) when it was read.
+    head: Vec<u8>,
+    /// The bytes before where it was read to (at most [`EDGE_BYTES`]).
+    edge: Vec<u8>,
+}
+
+impl Follow {
+    /// Goes on from `page`, a read of the transcript at `path`.
+    ///
+    /// # Errors
+    ///
+    /// The file can't be read, or is no longer the one `page` read.
+    pub fn after(path: &Path, page: BackPage) -> std::io::Result<Self> {
+        let mut file = std::fs::File::open(path)?;
+        let metadata = file.metadata()?;
+        if file_identity(&metadata) != page.file || metadata.len() < page.end {
+            return Err(std::io::Error::other("another file"));
+        }
+        let head = bytes_at(&mut file, 0, HEAD_BYTES.min(page.end))?;
+        let edge = edge_of(&mut file, page.end)?;
+        Ok(Self {
+            tail: TranscriptTail::resume(page.log, page.end, Some(page.file)),
+            head,
+            edge,
+        })
+    }
+
+    /// Feeds its log what was appended to `path` since; how many bytes it
+    /// read (0: nothing new). `None` when the file is not read on (see
+    /// [`Follow`]): read it again from its end.
+    ///
+    /// # Errors
+    ///
+    /// The file can't be read.
+    pub fn grow(&mut self, path: &Path) -> std::io::Result<Option<u64>> {
+        let mut file = std::fs::File::open(path)?;
+        let metadata = file.metadata()?;
+        let at = self.tail.offset();
+        if self.tail.replaced_by(&metadata)
+            || metadata.len() - at > MAX_WINDOW
+            || bytes_at(&mut file, 0, self.head.len() as u64)? != self.head
+            || edge_of(&mut file, at)? != self.edge
+        {
+            return Ok(None);
+        }
+        let Some(read) = self.tail.grow(path, MAX_WINDOW)? else {
+            return Ok(None);
+        };
+        if read > 0 {
+            self.edge = edge_of(&mut file, self.tail.offset())?;
+        }
+        Ok(Some(read))
+    }
+
+    /// What it has read.
+    #[must_use]
+    pub fn log(&self) -> &TurnLog {
+        self.tail.log()
+    }
+
+    /// What it has read, to take its changes.
+    pub fn log_mut(&mut self) -> &mut TurnLog {
+        self.tail.log_mut()
+    }
+
+    /// Where its reading of the file is.
+    #[must_use]
+    pub fn offset(&self) -> u64 {
+        self.tail.offset()
+    }
+
+    /// Lets go of its turns that start before `offset` (what is kept of
+    /// them elsewhere stands for them), and of what changed.
+    pub fn keep_from(&mut self, offset: u64) {
+        let log = self.tail.log_mut();
+        while log.turns().front().is_some_and(|turn| turn.offset < offset) {
+            log.drop_first();
+        }
+        log.settle();
+    }
+}
+
+/// At most `count` bytes of `file` from `at` (fewer at its end).
+fn bytes_at(file: &mut std::fs::File, at: u64, count: u64) -> std::io::Result<Vec<u8>> {
+    file.seek(SeekFrom::Start(at))?;
+    let mut bytes = Vec::with_capacity(usize::try_from(count).unwrap_or(0));
+    (&*file).take(count).read_to_end(&mut bytes)?;
+    Ok(bytes)
+}
+
+/// The bytes of `file` before `at` (at most [`EDGE_BYTES`]).
+fn edge_of(file: &mut std::fs::File, at: u64) -> std::io::Result<Vec<u8>> {
+    let from = at.saturating_sub(EDGE_BYTES);
+    bytes_at(file, from, at - from)
+}
+
 /// Where the first whole line at or after `start` begins (`before` when
 /// none does before it).
 fn line_start(file: &mut std::fs::File, start: u64, before: u64) -> std::io::Result<u64> {
@@ -222,7 +337,16 @@ fn feed_range(
 ///
 /// The file's metadata can't be read.
 pub fn stamp(path: &Path) -> std::io::Result<String> {
-    let meta = std::fs::metadata(path)?;
+    let meta = match std::fs::metadata(path) {
+        Ok(meta) => meta,
+        // AJ-E3705 Part C: a link into a store whose turns are read is
+        // stamped by its session's rows, its message count for the length.
+        Err(error) => {
+            return crate::stored_turns::stamp(path)
+                .map(|stamp| stamp.text())
+                .ok_or(error);
+        }
+    };
     let changed = meta
         .modified()
         .ok()

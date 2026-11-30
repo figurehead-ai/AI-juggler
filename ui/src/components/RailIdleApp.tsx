@@ -14,7 +14,7 @@ import { MenuItem, MenuLine, RowMenu, menuPoint, type MenuAt } from "./RowMenu";
 import { ProfileBadge } from "./ProfileBadge";
 import { AppIcon } from "./AppIcon";
 import { AppKindBadge } from "./AppKindBadge";
-import { appKindWords } from "../lib/app-kind";
+import { appKindWords, shownAppKind } from "../lib/app-kind";
 import { FoldButton } from "./rail-groups";
 import { IconHistory, IconUpRight } from "./icons-places";
 import { IconShield, IconStateRunning } from "./icons";
@@ -157,10 +157,11 @@ export function RailIdleApp({
         title={openPage ? `Open ${app.name}'s page` : undefined}
         className="relative flex min-h-10 min-w-0 flex-1 flex-col justify-center gap-0.5 rounded-md px-1 py-0.5 text-left outline-none hover:bg-surface/60 focus-visible:ring-1 focus-visible:ring-accent/60"
       >
-        <span className="sr-only">{[app.name, appKindWords(app.kind).name, when, mark?.title].filter(Boolean).join(", ")}</span>
+        <span className="sr-only">{[app.name, appKindWords(shownAppKind(app.kind, app.tool)).name, when, mark?.title].filter(Boolean).join(", ")}</span>
         <span aria-hidden="true" className="flex min-w-0 items-center gap-1">
           <AppIcon appId={app.appId} appPid={app.appPid} name={app.app} size={16} />
-          <AppKindBadge kind={app.kind} />
+          {/* AJ-E1605 R7: a CLI App of a tool with no terminal (ZCode) gets the Desktop mark. */}
+          <AppKindBadge kind={app.kind} tool={app.tool} />
           <span className="ml-0.5 shrink-0 truncate text-label font-semibold text-ink-2">{app.app}</span>
           {app.profile && (
             <span className="flex min-w-[4ch] shrink items-center gap-[3px] text-label font-medium text-muted">

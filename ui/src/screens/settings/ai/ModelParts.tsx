@@ -14,8 +14,8 @@ import type { ModelSpeed } from "../../../types/generated/ModelSpeed";
 import type { ModelVerdict } from "../../../types/generated/ModelVerdict";
 import { IconInfo } from "../../../components/icons-actions";
 import { IconChip, JobIcon } from "./model-icons";
-import { initials, verdictOf } from "./models-view";
-import { FACTS, HONESTY, JOB_NAMES, PAGE, SPEED_WORDS, VERDICT_WORDS, gb } from "./models-words";
+import { initials, verdictOf, verdictWord } from "./models-view";
+import { FACTS, HONESTY, JOB_NAMES, PAGE, SPEED_WORDS, gb } from "./models-words";
 
 /** The guide page "How we test models" opens. */
 const HOW_WE_TEST = "ai-models#how-we-test-models";
@@ -44,8 +44,9 @@ const VERDICT_TONES: Record<ModelVerdict, string> = {
   not_tested: "font-medium text-muted",
 };
 
+/** A verdict's word (D-157: never "Beta"). */
 export function Verdict({ verdict }: { verdict: ModelVerdict }): JSX.Element {
-  return <span className={VERDICT_TONES[verdict]}>{VERDICT_WORDS[verdict]}</span>;
+  return <span className={VERDICT_TONES[verdict]}>{verdictWord(verdict)}</span>;
 }
 
 const SPEED_BARS: Record<ModelSpeed, number> = { quick: 3, moderate: 2, slow: 1 };

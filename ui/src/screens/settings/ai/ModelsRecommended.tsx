@@ -171,6 +171,7 @@ function NoDisk({ pick, catalog, actions }: { pick: Recommended; catalog: Models
 /** The card's action, by what the pick needs now. */
 function Action({ pick, catalog, download, actions }: { pick: Recommended; catalog: ModelsCatalog; download: DownloadInfo | null | undefined; actions: RecommendedActions }): JSX.Element {
   const jobs = listWords(pick.turnsOn.map((job) => JOB_NAMES[job]));
+  const runs = listWords(pick.runs.map((job) => JOB_NAMES[job]));
   if (pick.action === "no-disk") return <NoDisk pick={pick} catalog={catalog} actions={actions} />;
   if (pick.action === "downloading" && download) return <Downloading name={pick.model.name} download={download} onCancel={actions.onCancel} />;
   if (pick.action === "in-use") {
@@ -197,7 +198,7 @@ function Action({ pick, catalog, download, actions }: { pick: Recommended; catal
           {adopt ? <IconCheck width={15} height={15} strokeWidth={2.2} aria-hidden="true" /> : <IconDownload width={16} height={16} aria-hidden="true" />}
           {adopt ? RECOMMENDED.adopt : DOWNLOAD.button(pick.model.name, pick.model.size_bytes ?? 0)}
         </Button>
-        <Consequence>{adopt ? RECOMMENDED.adoptLine(jobs) : RECOMMENDED.downloadLine(jobs)}</Consequence>
+        <Consequence>{adopt ? RECOMMENDED.adoptLine(jobs) : RECOMMENDED.downloadLine(runs)}</Consequence>
       </div>
     </div>
   );

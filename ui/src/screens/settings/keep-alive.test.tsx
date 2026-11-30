@@ -154,8 +154,8 @@ describe("Home: an app that isn't running", () => {
     // Running now, with nothing open in it yet: its tile stays, with Open.
     await waitFor(() => expect(screen.getAllByTestId("home-app-closed")).toHaveLength(1));
     const kept = screen.getByTestId("home-app-kept");
-    expect(kept.textContent).toContain("Running · kept alive");
-    expect(within(kept).getByRole("button", { name: "Open Claude app · b-lab" })).toBeTruthy();
+    expect(kept.textContent).toContain("Running · no sessions · kept alive");
+    expect(within(kept).getByRole("button", { name: "Go to Claude app · b-lab" })).toBeTruthy();
   });
 });
 
@@ -170,7 +170,7 @@ describe("Home: an open App kept alive (D-118's Your apps rows)", () => {
     expect(marks[0]!.title).toBe("Kept alive: AI Juggler starts it again if it stops");
     const row = marks[0]!.closest<HTMLElement>("[data-testid='home-app-tile']")!;
     expect(row.dataset.place).toBe(desktopAppKey("claude-app", "Claude", "Work"));
-    expect(row.textContent).toContain("2 open");
+    expect(row.textContent).toContain("2 sessions · 1 working");
     // The one not kept alive says only what's open.
     const personal = screen.getAllByTestId("home-app-tile").find((one) => one.dataset.place === desktopAppKey("claude-app", "Claude", "Personal"))!;
     expect(within(personal).queryByTestId("home-app-kept-mark")).toBeNull();

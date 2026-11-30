@@ -102,7 +102,7 @@ fn a_digest_is_kept_and_shown_in_the_feed_needs_first_every_agent_counted() {
         [("web", "failed"), ("api", "asks"), ("docs", "finished")]
     );
     assert_eq!(digest.quiet, 4, "the four open sessions with nothing new");
-    assert!(!digest.ai, "the rollup wrote it (the AI digest is not yet)");
+    assert!(!digest.ai, "the rollup wrote it (no engine in this test)");
     // A digest is about every agent: a filter leaves it out.
     let needs = FeedFiltersInfo {
         category: Some("needs".into()),

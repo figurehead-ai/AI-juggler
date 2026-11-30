@@ -17,7 +17,8 @@ import { LOW_LEFT } from "../lib/room";
 import { RUNWAY_FILL, runwayState, runwayWidth } from "../lib/runway-look";
 import { roomMarkFrom } from "../lib/room-mark";
 import { RoomChip } from "./RoomChip";
-import type { JSX } from "react";
+import { memo, type JSX } from "react";
+import { same } from "../lib/same";
 import { AccountAvatar } from "./Avatar";
 import { HomeSection } from "./HomeSection";
 import { attentionLevel, type AttentionLevel } from "../lib/attention";
@@ -178,6 +179,65 @@ function RunwayMeter({ left, credits, label }: { left: number; credits: boolean;
   );
 }
 
+/** AJ-E805 R3 (idle CPU): one Account's runway row. It draws again only
+ * when what it shows changed (its props compared as data): Home draws
+ * again on every list read, and every row with it, about 300 rows a minute
+ * with ten sessions at work, showing what they showed before. */
+const RunwayAccount = memo(function RunwayAccount({ group, row, live, apps, quotaKnown }: { group: AccountGroup; row: RunwayLine; live: number; apps: string | null; quotaKnown: boolean }): JSX.Element {
+  // An Account with only desktop apps (AJ-E3210) has no CLI folder:
+  // no first profile (the 0.5.0 re-walk, R1: Home crashed on lab PL1).
+  const first: AccountInfo | undefined = group.profiles[0];
+  // D-117: neutral, amber at 10 % or less with a live session, red
+  // when out with live work (the one level table).
+  const level = runwayLevel(row.left, live);
+  // 0.3.2: used up, but its credits carry its work on.
+  const credits = row.credits != null;
+  const out = !credits && row.left !== null && row.left <= 0;
+  const named = [group.detail, apps].filter(Boolean).join(" · ");
+  return (
+    <div className="flex flex-col gap-1.5 py-2" data-testid="home-runway-account" data-level={level}>
+      <div className="flex items-center justify-between gap-3 text-sm">
+        <span className="flex min-w-0 items-center gap-2" title={named || undefined}>
+          {/* D-117 (c2): an 8 px disc in the Account's colour; a group
+              not signed in is no Account yet: neutral. */}
+          <AccountAvatar tone={group.subscription?.state === "signed_in" ? "colour" : "neutral"} account={group.subscription ?? { folder: first?.id ?? group.key }} label={group.name} size={8} />
+          {group.subscription?.account_id ? (
+            // D-62 (AJ-E3205): the account's name opens its page.
+            <button type="button" onClick={() => openAccount(group.subscription!.account_id!)} title={`Open ${group.name}'s page`} className="truncate rounded text-left font-medium text-ink outline-none hover:underline focus-visible:ring-1 focus-visible:ring-accent/60" data-testid="home-runway-name">
+              {group.name}
+            </button>
+          ) : (
+            <span className="truncate font-medium text-ink">{group.name}</span>
+          )}
+          {named && <span className="sr-only" data-testid="home-runway-apps">, {named}</span>}
+        </span>
+        <RunwayFigure row={row} out={out} credits={credits} level={level} />
+      </div>
+      {/* Before the first reading its meter's track holds the row's
+          height, so the reading doesn't push what's below. */}
+      {!quotaKnown && row.left === null && <div className="h-1 rounded-full bg-surface-3" aria-hidden="true" data-testid="home-runway-meter-pending" />}
+      {row.left !== null && <RunwayMeter left={row.left} credits={credits} label={`${group.name}: ${row.words}`} />}
+      {credits ? (
+        <span className="flex flex-col text-label" data-testid="home-runway-credits">
+          <span className="text-ink">{row.words}</span>
+          {row.resets && <span className="text-muted">{row.resets}</span>}
+        </span>
+      ) : row.left !== null ? (
+        // F-rc3c-1: an old reading says how old after its reset.
+        <span className="text-label text-muted" data-testid="home-runway-facts">{runwayFacts(row, live)}</span>
+      ) : (
+        <span className="flex flex-wrap items-baseline gap-x-2 text-label text-muted">
+        {row.words}
+        {/* 0.4.4: it measures here (the tool's own check), not a page. */}
+        {first && (row.words.startsWith("Not measured") || row.words.startsWith("Last reading")) && (
+          <MeasureLimits folders={group.profiles.map((profile) => profile.id)} tool={first.provider} name={group.name} />
+        )}
+        </span>
+      )}
+    </div>
+  );
+}, same);
+
 export function HomeRunway({ accounts, quota, quotaKnown = true, sessions }: { accounts: AccountInfo[]; quota: QuotaDisplayData[]; quotaKnown?: boolean; sessions: InstanceInfo[] }): JSX.Element {
   const subscriptions = useSubscriptions();
   const appModels = useApps(accounts);
@@ -186,61 +246,8 @@ export function HomeRunway({ accounts, quota, quotaKnown = true, sessions }: { a
     <HomeSection id="home-runway" label="Runway by account">
       <div className="flex flex-col rounded-xl bg-surface px-4 py-1.5" data-testid="home-runway">
         {accountGroups(accounts, subscriptions).map((group) => {
-          // An Account with only desktop apps (AJ-E3210) has no CLI folder:
-          // no first profile (the 0.5.0 re-walk, R1: Home crashed on lab PL1).
-          const first: AccountInfo | undefined = group.profiles[0];
           const row = lineOf(group);
-          const live = liveOn(group, sessions);
-          // D-117: neutral, amber at 10 % or less with a live session, red
-          // when out with live work (the one level table).
-          const level = runwayLevel(row.left, live);
-          // 0.3.2: used up, but its credits carry its work on.
-          const credits = row.credits != null;
-          const out = !credits && row.left !== null && row.left <= 0;
-          const apps = appsWords(appsOn(group, appModels));
-          const named = [group.detail, apps].filter(Boolean).join(" · ");
-          return (
-            <div key={group.key} className="flex flex-col gap-1.5 py-2" data-testid="home-runway-account" data-level={level}>
-              <div className="flex items-center justify-between gap-3 text-sm">
-                <span className="flex min-w-0 items-center gap-2" title={named || undefined}>
-                  {/* D-117 (c2): an 8 px disc in the Account's colour; a group
-                      not signed in is no Account yet: neutral. */}
-                  <AccountAvatar tone={group.subscription?.state === "signed_in" ? "colour" : "neutral"} account={group.subscription ?? { folder: first?.id ?? group.key }} label={group.name} size={8} />
-                  {group.subscription?.account_id ? (
-                    // D-62 (AJ-E3205): the account's name opens its page.
-                    <button type="button" onClick={() => openAccount(group.subscription!.account_id!)} title={`Open ${group.name}'s page`} className="truncate rounded text-left font-medium text-ink outline-none hover:underline focus-visible:ring-1 focus-visible:ring-accent/60" data-testid="home-runway-name">
-                      {group.name}
-                    </button>
-                  ) : (
-                    <span className="truncate font-medium text-ink">{group.name}</span>
-                  )}
-                  {named && <span className="sr-only" data-testid="home-runway-apps">, {named}</span>}
-                </span>
-                <RunwayFigure row={row} out={out} credits={credits} level={level} />
-              </div>
-              {/* Before the first reading its meter's track holds the row's
-                  height, so the reading doesn't push what's below. */}
-              {!quotaKnown && row.left === null && <div className="h-1 rounded-full bg-surface-3" aria-hidden="true" data-testid="home-runway-meter-pending" />}
-              {row.left !== null && <RunwayMeter left={row.left} credits={credits} label={`${group.name}: ${row.words}`} />}
-              {credits ? (
-                <span className="flex flex-col text-label" data-testid="home-runway-credits">
-                  <span className="text-ink">{row.words}</span>
-                  {row.resets && <span className="text-muted">{row.resets}</span>}
-                </span>
-              ) : row.left !== null ? (
-                // F-rc3c-1: an old reading says how old after its reset.
-                <span className="text-label text-muted" data-testid="home-runway-facts">{runwayFacts(row, live)}</span>
-              ) : (
-                <span className="flex flex-wrap items-baseline gap-x-2 text-label text-muted">
-                {row.words}
-                {/* 0.4.4: it measures here (the tool's own check), not a page. */}
-                {first && (row.words.startsWith("Not measured") || row.words.startsWith("Last reading")) && (
-                  <MeasureLimits folders={group.profiles.map((profile) => profile.id)} tool={first.provider} name={group.name} />
-                )}
-                </span>
-              )}
-            </div>
-          );
+          return <RunwayAccount key={group.key} group={group} row={row} live={liveOn(group, sessions)} apps={appsWords(appsOn(group, appModels))} quotaKnown={quotaKnown} />;
         })}
       </div>
     </HomeSection>

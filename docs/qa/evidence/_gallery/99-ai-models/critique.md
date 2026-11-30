@@ -1,4 +1,4 @@
-<!-- captures: 8671799d651a -->
+<!-- captures: 3ecc3b2cd856 -->
 # 99-ai-models: Settings › AI › Models
 
 Design critique (D-57) of Settings › AI › Models in every state of `ui/tests/visual/models-gallery.spec.ts` (`ui/src/preview/ai-models.ts` `STATES`), against the approved mock-up (`~/Dev/AIJuggler-design-refs/models-screen/`, AJ-E3812), the D-126 rich mode, PAT-SURF, PAT-COLOR and the critique checklist (VALIDATION §5). New family (AJ-E3826): the gallery's captures were written only to a scratch folder before.
@@ -80,5 +80,35 @@ Captured from a clean checkout of c55c152da with `AIJ_MODELS_OUT`, 13 states × 
 | 13 | States | 4 | The row says on and off apart; the switch agrees with the words. |
 | 14 | Consistency | 4 | "On · Beta with …" as Bot's AI and Digest say it. |
 | 19 | Rich-mode colour | 4 | Unchanged: icon chip, the Beta pill in the accent's soft step, the switch the only accent fill. |
+
+The other lines are as the sections above scored them.
+
+## 0.5.3 D-157 and its amendment (2026-11-28, Opus, both themes)
+
+Captured with `AIJ_MODELS_OUT` from the working tree on 68667de09's code (13 states × both themes × 1280 and 900, axe clean on every 1280 frame); every 1280 frame changed (the page's lead names the jobs now). Opened: `inuse` dark, `models` light, `installed` dark, `noapple` light, `approval` dark, `failed` light, `downloading` dark, `offline` light, `appleoff` dark, `nolist` light, `nodisk` dark; `noanswer` and `blocked` are `appleoff`'s layout with their own line, checked by their axe runs and the byte compare against the frames opened.
+
+**What changed.**
+- Every AI job is on by default (D-157; Bot's answers by the amendment): with a model in use, each job row reads "On · with Apple's on-device model" (or "your pick: …"), its switch on, and under it the model's note from the list with its error rate ("Preferred over the plain review in 81 % of blind checks; about 1 in 7 had a wrong detail.").
+- No "Beta" anywhere: no tag on any row, no switch named "… Beta", and model cards, the Recommended chips and the Digest picker say "Tested" where they said "Beta".
+- One line under the rows says it once: every job runs by default, what it writes is tagged AI with This is wrong, the marks stay on this Mac, switch any job off here.
+- `models` is now the state where the user switched every job off (untouched, they run on Apple's model, as `inuse`): rows read "Off · You switched it off" with their numbers, and Use it says "Turns Turn reviews, Bot's AI, AI summaries in the feed and Digest back on, on this model."
+- A download's line names what will run on it ("Then Turn reviews, Bot's AI and AI summaries in the feed run on it; each off again any time below."); the second-model approval lists Granite's feed summary as passed.
+- The cover line: "For Claude Code and Codex, in the terminal or their app, when AI Juggler sees the turn end."
+- Watches: "On · with Bot's own card", its note, and "On by default: … Nothing is saved until you click".
+
+**Judged.** The page now says what runs and how good it is in one place: each row's state, its model, and its numbers, the error rate always beside the preference. "Tested" in the accent reads as a fact, not a promise. The legend sits under the card in the muted step, read once.
+
+**Weak.**
+- Rows with a note and a cover line run to four lines at 1280 (Turn reviews, AI summaries in the feed); the switch and picker stay centred on them.
+- `installed`: the open Digest picker still covers the Watches row's end, as before.
+- The legend is outside the card, a little loose from the rows it explains.
+
+| # | Line | Score | Note |
+|---|---|---|---|
+| 11 | Plain words | 4 | Numbers in words a reader keeps ("about 1 in 7 had a wrong detail"); no internal word (plain-words lint). |
+| 12 | Words | 4 | "On · with …", "Off · You switched it off", "Tested"; no Beta left. |
+| 13 | States | 4 | On, switched off, no engine, paused: each row says which, the switch agreeing. |
+| 14 | Consistency | 4 | Every job row the same shape: state and model, note, cover, switch, picker. |
+| 19 | Rich-mode colour | 4 | Icon chips lit while on; the accent only on switches, "Tested" and links; notes in the muted step; no bright edge; both themes axe AA clean. |
 
 The other lines are as the sections above scored them.

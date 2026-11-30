@@ -4,7 +4,7 @@
  * most six, then "+n"); Needs you holding every kind, each with its own
  * primary; Runway by account with its profiles, or the way to measure it.
  */
-import { cleanup, fireEvent, render, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { HomeScreen } from "./Home";
 import { ActionHostProvider } from "../components/ItemMenu";
@@ -22,6 +22,7 @@ import { chooseApp } from "../lib/new-session-choice";
 import type { InstanceInfo } from "../types/generated/InstanceInfo";
 import { needsFor } from "../test/needs-kit";
 import { keptShape, NEEDS_PLACE } from "../lib/needs-place";
+import { feedItem } from "../preview/feed";
 
 const NOW = new Date(2026, 9, 24, 15, 0, 0).getTime();
 const seams = () => window as unknown as Record<string, unknown>;
@@ -72,7 +73,7 @@ describe("Home, desktop first", () => {
     // (they stay in their places in Open now); Needs you counts them once.
     // D-118's mock order: open, finished today, to review; then what is
     // set aside. "Ended today" is the rail's own view (its Also line).
-    expect(counts.textContent).toMatch(/^7 open.*1 to review.*1 inactive session$/);
+    expect(counts.textContent).toMatch(/^7 sessions.*1 to review.*1 inactive session$/);
     expect(counts.textContent).not.toContain("ended today");
     fireEvent.click(within(counts).getByRole("button", { name: "1 inactive session" }));
     expect(railView().show.inactive).toBe(true);
@@ -86,17 +87,17 @@ describe("Home, desktop first", () => {
     // The mock's two lines: the name, then the profile and what's open;
     // the needs mark on the right by Open.
     expect(within(work).getByTestId("home-app-profile").textContent).toBe("Work Max");
-    expect(within(work).getByTestId("home-app-line").textContent).toBe("2 open");
-    expect(within(work).getByTestId("home-app-line").parentElement!.title).toBe("Work Max · 2 open · 1 needs you");
+    expect(within(work).getByTestId("home-app-line").textContent).toBe("2 sessions · 1 working");
+    expect(within(work).getByTestId("home-app-line").parentElement!.title).toBe("Work Max · 2 sessions · 1 working · 1 needs you");
     expect(within(work).getByTestId("home-app-needs").textContent).toBe("1 needs you");
-    expect(within(work).getByRole("button", { name: /^Open Claude/ })).toBeTruthy();
+    expect(within(work).getByRole("button", { name: /^Go to Claude/ })).toBeTruthy();
     // The rows sit in the right column, under its own head.
     expect(view.getByTestId("home-side").contains(work)).toBe(true);
     // A CLI App with nothing open is under Not running, its page by its
     // name, Start opening New session on it (D-100, the mock's Start).
     const idle = await view.findByTestId("home-app-cli");
     expect(idle.dataset.place).toBe("cli|claude-code|claude-personal");
-    expect(within(idle).getByTestId("home-app-line").textContent).toBe("Nothing open");
+    expect(within(idle).getByTestId("home-app-line").textContent).toBe("No sessions");
     expect(within(idle).getByRole("button", { name: /Claude Code CLI · Personal's page/ })).toBeTruthy();
     const asked = vi.fn();
     window.addEventListener("aij:new-session", asked);
@@ -141,11 +142,11 @@ describe("Home, desktop first", () => {
     const view = home([own("w1"), own("w2", { status: "waiting_user", needs_attention: "waiting_user" })], []);
     const running = await view.findByTestId("home-app-tile");
     expect(running.dataset.place).toBe("cli|claude-code|claude-work");
-    expect(within(running).getByTestId("home-app-line").textContent).toBe("2 open");
+    expect(within(running).getByTestId("home-app-line").textContent).toBe("2 sessions · 1 working");
     expect(within(running).getByTestId("home-app-needs").textContent).toBe("1 needs you");
     // You're in it: nothing to bring forward, so Open (the mock's Open on
     // every running row) is its page, as its name is.
-    expect(within(running).getByTestId("home-app-open-page").getAttribute("aria-label")).toBe("Open Claude Code CLI · Work Max's page");
+    expect(within(running).getByTestId("home-app-open-page").getAttribute("aria-label")).toBe("Go to Claude Code CLI · Work Max's page");
     expect(within(running).getAllByRole("button", { name: /Claude Code CLI · Work Max's page/ })).toHaveLength(2);
     expect((await view.findByTestId("home-app-cli")).dataset.place).toBe("cli|claude-code|claude-personal");
     expect(view.getByTestId("home-apps-section").textContent).toMatch(/^Your apps 2/);
@@ -260,6 +261,21 @@ describe("Home, desktop first", () => {
     expect(view.queryByTestId("home-recent")).toBeNull();
   });
 
+  it("lays the two columns out as AJ-E3701 R1 sizes them: the feed minmax(480px, 1fr) read at 720 px at most, the right clamp(320px, 30%, 400px), 24 px apart, each its own scroller with the scroll-edge line", async () => {
+    const spy = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ width: 1016, height: 800, top: 0, left: 0, right: 1016, bottom: 800, x: 0, y: 0, toJSON: () => ({}) });
+    const view = home([], placesConversations(NOW));
+    expect((await view.findByTestId("home")).dataset.layout).toBe("columns");
+    const columns = view.getByTestId("home-columns");
+    const classes = (node: Element) => (node.getAttribute("class") ?? "").split(/\s+/);
+    expect(classes(columns)).toEqual(expect.arrayContaining(["grid", "gap-6", "grid-cols-[minmax(480px,1fr)_clamp(320px,30%,400px)]"]));
+    const main = view.getByTestId("home-main");
+    const side = view.getByTestId("home-side-scroll");
+    for (const column of [main, side]) expect(classes(column)).toEqual(expect.arrayContaining(["overflow-y-auto", "overscroll-contain", "scroll-edge", "min-h-0"]));
+    expect(classes(main.firstElementChild!)).toContain("max-w-[720px]");
+    expect(side.contains(view.getByTestId("home-side"))).toBe(true);
+    spy.mockRestore();
+  });
+
   it("stacks under 860 px of main area, the feed first, with Apps & runway ↓ in the head; a strip of App icons under 640 (AJ-E3701 R4)", async () => {
     const width = (px: number) => vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ width: px, height: 800, top: 0, left: 0, right: px, bottom: 800, x: 0, y: 0, toJSON: () => ({}) });
     const spy = width(816); // a 1120 px window with the rail open
@@ -274,7 +290,33 @@ describe("Home, desktop first", () => {
     cleanup();
     const narrow = width(600);
     const strip = home([], placesConversations(NOW));
-    expect(await strip.findByTestId("home-apps-strip")).toBeTruthy();
+    const icons = await strip.findByTestId("home-apps-strip");
+    // PAT-COLOR-4: every icon in full colour, the not-running ones too
+    // (they were faded to 70 %); they follow a divider, said "Start …".
+    await waitFor(() => expect(icons.querySelectorAll("[data-group='not-running']").length).toBeGreaterThan(0));
+    expect(Array.from(icons.querySelectorAll("*")).filter((element) => /\bopacity-/.test(element.getAttribute("class") ?? ""))).toEqual([]);
+    const after = Array.from(icons.querySelectorAll("[data-group='not-running']"));
+    expect(after[0]!.className).toContain("border-l");
+    expect(after.slice(1).every((element) => !element.className.includes("border-l"))).toBe(true);
+    expect(icons.querySelector("[data-group='not-running']")!.compareDocumentPosition(icons.querySelector("[data-testid='home-app-tile']")!) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+    narrow.mockRestore();
+  });
+
+  it("the strip keeps the list's order: a running App with nothing open among the running, then after a divider what isn't running, every icon in full colour (PAT-COLOR-4)", async () => {
+    const place = (id: string, instance: string, pid: number | null) => ({ id, app_id: "claude-app", app: "Claude", instance, profile: instance, label: `Claude · ${instance}`, app_pid: pid, lost: false, keep_alive: false, paused: null, account_id: null, seen_ms: NOW, cannot_start: null, recent: [], found: false });
+    seams().__AIJ_PLACES__ = { places: [place("app:claude-app:/p/Down", "Down", null), place("app:claude-app:/p/Up", "Up", 4242)] };
+    const narrow = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ width: 600, height: 800, top: 0, left: 0, right: 600, bottom: 800, x: 0, y: 0, toJSON: () => ({}) });
+    const view = home([], []);
+    const icons = await view.findByTestId("home-apps-strip");
+    await waitFor(() => expect(within(icons).getByRole("button", { name: /Start Claude.*Down/ })).toBeTruthy());
+    const up = within(icons).getByRole("button", { name: /Go to Claude.*Up/ }).closest("li")!;
+    const down = within(icons).getByRole("button", { name: /Start Claude.*Down/ }).closest("li")!;
+    expect(up.getAttribute("data-group")).toBeNull();
+    expect(down.getAttribute("data-group")).toBe("not-running");
+    expect(up.compareDocumentPosition(down) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(down.className).toContain("border-l");
+    expect(up.className).not.toContain("border-l");
+    expect(Array.from(icons.querySelectorAll("*")).filter((element) => /\bopacity-/.test(element.getAttribute("class") ?? ""))).toEqual([]);
     narrow.mockRestore();
   });
 
@@ -289,6 +331,49 @@ describe("Home, desktop first", () => {
     expect(view.queryByTestId("home-this-mac")).toBeNull();
     // Kept so the next look's skeleton doesn't hold an empty place (D-103.6).
     expect(keptShape(NEEDS_PLACE)).toEqual({ rows: 0, height: 0 });
+  });
+
+  it("the feed's filters never hide the pinned zone (AJ-E3702 R2): every tab and state chip leaves Needs you now as it was", async () => {
+    Reflect.set(window, "__AIJ_FEED__", [feedItem({ id: "l:done", at_ms: NOW - 60_000, kind: "finished", category: "finished", level: 1, coalesce: "s:done", subject: "Done one", target: { session_id: "done" } })]);
+    const view = home([own("ask", { status: "waiting_user", needs_attention: "waiting_user" })], []);
+    const zone = await view.findByRole("region", { name: /Needs you now/ });
+    await waitFor(() => expect(within(zone).getByTestId("home-needs").textContent).not.toBe(""));
+    const needs = () => within(zone).getByTestId("home-needs").textContent;
+    const before = needs();
+    const filters = await view.findByTestId("feed-filters");
+    for (const name of ["Tasks", "This Mac", "Sessions"]) {
+      fireEvent.click(within(filters).getByRole("button", { name }));
+      expect(within(filters).getByRole("button", { name }).getAttribute("aria-pressed")).toBe("true");
+      expect(view.getByRole("region", { name: /Needs you now/ })).toBe(zone);
+      expect(needs()).toBe(before);
+    }
+    fireEvent.click(within(filters).getByTestId("feed-state-failed"));
+    expect(view.getByRole("region", { name: /Needs you now/ })).toBe(zone);
+    expect(needs()).toBe(before);
+  });
+
+  it("a resolved need leaves the zone, and the feed keeps its quiet history line (AJ-E3702 R2)", async () => {
+    const asking = own("ask", { status: "waiting_user", needs_attention: "waiting_user", title: "Cart endpoints" });
+    Reflect.set(window, "__AIJ_FEED__", [feedItem({ id: "n:answered", at_ms: NOW - 30_000, kind: "answered", category: "sessions", level: 0, coalesce: "s:ask", subject: "Cart endpoints", facts: { need: "asks" }, target: { session_id: "ask" } })]);
+    const view = home([asking], []);
+    const zone = await view.findByRole("region", { name: /Needs you now/ });
+    expect(within(zone).getByTestId("home-needs").textContent).not.toBe("");
+    // Answered: the backend's Needs you no longer holds it.
+    const { refreshPaged } = await import("../lib/paged");
+    needsFor({ sessions: [own("ask")], conversations: [], accounts: ACCOUNTS, thisMac: null });
+    view.rerender(
+      <ConversationsProvider>
+        <HomeScreen sessions={[own("ask")]} accounts={ACCOUNTS} projects={[]} now={NOW} onOpenSession={vi.fn()} onNewSession={vi.fn()} onAddAccounts={vi.fn()} />
+      </ConversationsProvider>,
+    );
+    await act(async () => refreshPaged("notices:needs"));
+    await waitFor(() => expect(view.queryByRole("region", { name: /Needs you now/ })).toBeNull());
+    // The history line stays, calm (level 0), in the stream.
+    const card = (await view.findAllByTestId("feed-card")).find((one) => one.getAttribute("data-kind") === "answered");
+    expect(card?.getAttribute("data-level")).toBe("0");
+    // Its session named as Home names it (the rail's one rule), the story what came of it.
+    expect(within(card!).getByTestId("feed-sentence").textContent).toMatch(/^You answered .+ — it's moving again\.$/);
+    expect(card!.querySelector(".level-mark")).toBeNull();
   });
 
   it("a need keeps the zone in its place, over the feed", async () => {

@@ -1,4 +1,17 @@
-# Evidence manifest: AJ-E3808 (pre-push walk, 2026-11-20)
+# Evidence manifest: AJ-E3808 (Bot history: local, clearable, never off the Mac)
+
+## Requirement verdicts (2026-11-28, release/0.5.3, Opus)
+
+One row per requirement as the task text reads after its 2026-11-28 rewrite.
+
+| Req | Verdict | Proof |
+|---|---|---|
+| R1 stored locally in the registered cache (D-58), bounded in size and age, never leaving the Mac | PASS | Registered 2026-11-28 as "Bot's conversation" (`features::bot::history_cache`, in `cache::register_defaults`). Rust `features::bot::history_cache::tests::the_conversation_is_listed_cleared_by_clear_cache_and_nothing_else`, `…::with_bot_off_it_says_so`, integration `tests/local_cache.rs` (the listed caches); the 20 MB bound is `juggler-core` `ChatHistory::append`'s prune (aca6ce824). |
+| R2 Clear the conversation removes all at once and says so; Clear cache clears it too | PASS | Clear cache: `…::the_conversation_is_listed_cleared_by_clear_cache_and_nothing_else` (cleared by `cache::clear_impl` through `bot_clear_impl`, the note kept; never by the budget's trim, a nearly full disk or the cache switched off, since Bot is its own switch). Clear the conversation: `features::bot::tests::asking_keeps_turns_that_page_find_and_clear` and vitest `bot.test.tsx` "the clear sheet names what goes and what stays, with its own backup line". The Local cache row's look: walk batch (D-137). |
+| R3 past chats listed | superseded (by D-136 and ADR-0038: one conversation, no list of past chats) | |
+| R4 questions and answers with their source ids, never raw tool results or transcripts | PASS | Rust `features::bot::history_cache::tests::a_kept_turn_holds_ids_and_states_never_agent_words` (added 2026-11-28); a stopped answer keeps only its question (`features::bot::running::ask_tests::stop_ends_a_general_answer_and_keeps_only_the_question`). |
+
+## Earlier walks, as recorded (the pre-push walk, 2026-11-20, and the second walk)
 
 Bot history.
 

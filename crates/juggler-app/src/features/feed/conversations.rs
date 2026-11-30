@@ -1,41 +1,79 @@
 //! Other apps' conversations in the feed (D-118 R1, the conversation
-//! index): "worked on" items, from what the index holds now (its own
-//! files, read by the adapters' scanners; nothing is read here). Their
-//! state changes are not kept yet (F2's G4, AJ-E3705), so an item says
-//! only what is known: when it was last active.
+//! index; AJ-E3705): the Claude app's Code tab, the Codex app, a
+//! terminal the user opened. Each turn that ended is a post of its own,
+//! as an AI Juggler session's turns are: a `finished` item at the time
+//! its transcript gives (so a turn that ended while AI Juggler was closed
+//! is told at its own time, never as a live one), with what the turn was
+//! ([`super::turns`]: the request, the agent's words, its calls, its
+//! tests) and one card per conversation (its turns thread under it).
+//!
+//! Only a tool whose adapter declares the turn ends of that kind of App
+//! (`review::read::sees_turn_ends`) is read, and only while Last
+//! messages is on. Otherwise, or when the transcript can't be read (gone,
+//! stored compressed, past the page's time), the conversation is the
+//! honest fallback: one `worked` item at its last activity, saying only
+//! that.
+//!
+//! **Paging.** A source gives its newest items strictly before the page's
+//! start. A conversation's turns run up to its last activity, so one
+//! still at work after the start may hold turns before it: each
+//! conversation is ranked by the newest thing it can hold before the
+//! start (its kept turn ends when its file is unchanged, else its last
+//! activity, at most the start), and read in that order until the page
+//! has its items and no conversation left can hold a newer one.
 
+use std::collections::HashSet;
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use juggler_core::storage::feed::FeedKey;
 
 use super::dto::{FeedAuthorInfo, FeedFactsInfo, FeedItemInfo};
 use super::items::{SAME_VERB_MS, category_of, in_chip};
-use super::page::{Ask, CONVERSATIONS, Read};
+use super::page::{Ask, CONVERSATIONS, Placed, Read};
+use super::turns::{Budget, TurnEnd};
 use crate::error::AppResult;
+use crate::features::conversations::Conversation;
 use crate::features::conversations::dto::ConversationInfo;
+use crate::features::conversations::last_messages;
 use crate::features::notifications::centre::NoticeTarget;
+use crate::features::review::read::sees_turn_ends;
 use crate::state::AppState;
 
-/// A stable row id for a conversation (it has no row of its own): FNV-1a
-/// of its account and id, kept positive.
-fn rowid_of(account: &str, id: &str) -> i64 {
+/// How many of a page's chunks of candidates are ranked and copied at a
+/// time (most pages read one chunk).
+const CHUNKS: usize = 4;
+
+/// A stable row id for a conversation's item (it has no row of its own):
+/// FNV-1a of its account, its id and its turn, kept positive.
+fn rowid_of(account: &str, id: &str, turn: Option<u64>) -> i64 {
     let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
-    for byte in account.bytes().chain([0]).chain(id.bytes()) {
+    let turn = turn.map(u64::to_le_bytes);
+    for byte in account
+        .bytes()
+        .chain([0])
+        .chain(id.bytes())
+        .chain(turn.iter().flatten().copied())
+    {
         hash ^= u64::from(byte);
         hash = hash.wrapping_mul(0x0100_0000_01b3);
     }
     i64::try_from(hash >> 1).unwrap_or(i64::MAX)
 }
 
-/// One conversation as an item.
-#[must_use]
-pub fn item_of(row: &ConversationInfo) -> Option<(FeedKey, FeedItemInfo)> {
-    let at_ms = row.last_activity_ms?;
-    let key = FeedKey {
-        at_ms,
-        source: CONVERSATIONS,
-        rowid: rowid_of(&row.account_id, &row.id),
-    };
+/// Whether the conversation's turn ends are read: its tool's adapter
+/// declares them for its kind (the review's `locate` rule: started in a
+/// desktop app, else a terminal's).
+fn seen(state: &AppState, conversation: &Conversation) -> bool {
+    sees_turn_ends(
+        state,
+        &conversation.tool,
+        conversation.summary.started_in.is_some(),
+    )
+}
+
+/// An item of `row`: its `kind` at `at_ms`, before the kind's own fields.
+fn base(row: &ConversationInfo, turn_ends: bool, kind: &str, at_ms: i64) -> FeedItemInfo {
     let desktop = row
         .app
         .as_deref()
@@ -46,19 +84,16 @@ pub fn item_of(row: &ConversationInfo) -> Option<(FeedKey, FeedItemInfo)> {
         .as_deref()
         .and_then(|cwd| std::path::Path::new(cwd).file_name())
         .map(|name| name.to_string_lossy().into_owned());
-    let item = FeedItemInfo {
-        id: format!("c:{}:{}", row.account_id, row.id),
+    let conversation = format!("c:{}:{}", row.account_id, row.id);
+    FeedItemInfo {
+        id: conversation.clone(),
         at_ms,
-        kind: "worked".to_owned(),
-        category: category_of("worked").to_owned(),
+        kind: kind.to_owned(),
+        category: category_of(kind).to_owned(),
         level: 0,
         mine: false,
-        coalesce: Some(format!("c:{}:{}", row.account_id, row.id)),
-        rollup: Some(format!(
-            "v:worked:{}:{}:L0",
-            row.account_id,
-            row.project_id.as_deref().unwrap_or("-")
-        )),
+        coalesce: Some(conversation),
+        rollup: None,
         rollup_window_ms: SAME_VERB_MS,
         scope: Some(format!("f:{}", row.account_id)),
         author: FeedAuthorInfo {
@@ -68,6 +103,8 @@ pub fn item_of(row: &ConversationInfo) -> Option<(FeedKey, FeedItemInfo)> {
             folder: Some(row.account_id.clone()),
             folder_label: Some(row.account_label.clone()).filter(|label| !label.is_empty()),
             desktop,
+            turn_ends,
+            app: row.app.clone(),
         },
         subject: row
             .title
@@ -86,11 +123,107 @@ pub fn item_of(row: &ConversationInfo) -> Option<(FeedKey, FeedItemInfo)> {
             ..NoticeTarget::default()
         },
         digest: None,
+    }
+}
+
+fn rollup(kind: &str, row: &ConversationInfo, level: u8) -> String {
+    format!(
+        "v:{kind}:{}:{}:L{level}",
+        row.account_id,
+        row.project_id.as_deref().unwrap_or("-")
+    )
+}
+
+/// The honest fallback: one conversation as a `worked` item at its last
+/// activity, saying only that (its turns aren't read: see the module).
+#[must_use]
+pub fn item_of(row: &ConversationInfo, turn_ends: bool) -> Option<Placed> {
+    let at_ms = row.last_activity_ms?;
+    let key = FeedKey {
+        at_ms,
+        source: CONVERSATIONS,
+        rowid: rowid_of(&row.account_id, &row.id, None),
     };
+    let mut item = base(row, turn_ends, "worked", at_ms);
+    // Part B's fallback says how long it was busy: its first and last
+    // lines' times, from the index (nothing read).
+    item.facts.duration_ms = row
+        .started_ms
+        .map(|started| at_ms - started)
+        .filter(|ms| *ms > 0);
+    item.rollup = Some(rollup("worked", row, 0));
     Some((key, item))
 }
 
-/// The conversations past `before` that `ask` keeps, at most `limit`.
+/// One of the conversation's turns that ended, as a `finished` item (an
+/// AI Juggler session's turn end is one too: a note, level 1).
+#[must_use]
+pub fn turn_item(row: &ConversationInfo, end: &TurnEnd) -> Placed {
+    let key = FeedKey {
+        at_ms: end.at_ms,
+        source: CONVERSATIONS,
+        rowid: rowid_of(&row.account_id, &row.id, Some(end.offset)),
+    };
+    let mut item = base(row, true, "finished", end.at_ms);
+    item.id = format!("c:{}:{}:{}", row.account_id, row.id, end.offset);
+    item.level = 1;
+    item.rollup = Some(rollup("finished", row, 1));
+    item.facts.turn = Some(end.facts.clone());
+    (key, item)
+}
+
+/// The conversation's items before `start`: its turns that ended, read
+/// from its transcript when `read` (the gates passed: its turn ends are
+/// `seen` and Last messages is on); else, or when none can be read, the
+/// fallback at its last activity when that is before `start`.
+fn items_of(
+    conversation: &Conversation,
+    row: &ConversationInfo,
+    start: i64,
+    seen: bool,
+    read: Option<&Budget>,
+) -> Vec<Placed> {
+    let at_work = matches!(row.state.as_deref(), Some("working" | "asks_you"));
+    if let Some(budget) = read
+        && let Some(ends) = super::turns::ends_while(&conversation.path, budget, at_work)
+    {
+        let told: Vec<&TurnEnd> = ends.iter().filter(|end| end.ended(at_work)).collect();
+        if !told.is_empty() {
+            return told
+                .into_iter()
+                .filter(|end| end.at_ms < start)
+                .map(|end| turn_item(row, end))
+                .collect();
+        }
+    }
+    item_of(row, seen)
+        .filter(|(key, _)| key.at_ms <= start)
+        .into_iter()
+        .collect()
+}
+
+/// The newest time a conversation can hold an item before `start` (the
+/// module's paging), `None` when it can hold none.
+fn ranked(conversation: &Conversation, start: i64, read: bool) -> Option<i64> {
+    let last = conversation.summary.last_ms?;
+    if last <= start {
+        return Some(last);
+    }
+    if !read {
+        return None;
+    }
+    match super::turns::kept(&conversation.path) {
+        Some(ends) => ends
+            .iter()
+            .rev()
+            .map(|end| end.at_ms)
+            .find(|at| *at < start),
+        None => Some(start),
+    }
+}
+
+/// The conversations past `before` that `ask` keeps, at most `limit`;
+/// `budget` is the page's time for transcripts not read yet.
 ///
 /// # Errors
 ///
@@ -100,34 +233,91 @@ pub fn read(
     before: Option<FeedKey>,
     ask: &Ask,
     limit: usize,
+    budget: &Budget,
 ) -> AppResult<Read> {
     if ask.scope.pool.is_some()
         || ask
             .category
             .as_deref()
-            .is_some_and(|chip| !in_chip("worked", chip))
+            .is_some_and(|chip| !in_chip("worked", chip) && !in_chip("finished", chip))
     {
         return Ok(Read::default());
     }
     let start = before.map_or(i64::MAX, |key| key.at_ms);
-    let rows = crate::features::conversations::commands::feed_rows(state, start, limit)?;
-    let full = rows.len() >= limit;
-    let items = rows
-        .iter()
-        .filter(|row| {
-            ask.scope
+    let on = last_messages::enabled(state);
+    let limit = limit.max(1);
+    // AJ-E805 R3: the candidates a few chunks at a time, the ones read left
+    // out of the next (a read changes what a conversation ranks), never
+    // every conversation on the Mac copied and sorted.
+    let mut done: HashSet<PathBuf> = HashSet::new();
+    let next = |done: &HashSet<PathBuf>| {
+        state.conversations.top_where(
+            |c| {
+                c.summary.last_ms.is_some_and(|last| {
+                    last <= start || (on && c.summary.started_ms.unwrap_or(last) < start)
+                })
+            },
+            |conversation| {
+                if done.contains(&conversation.path) {
+                    return None;
+                }
+                let seen = seen(state, conversation);
+                ranked(conversation, start, on && seen).map(|rank| (rank, seen))
+            },
+            limit * CHUNKS,
+        )
+    };
+    let (mut order, mut total) = next(&done)?;
+    let mut at = 0;
+    let mut items: Vec<Placed> = Vec::new();
+    loop {
+        if at == order.len() {
+            if total <= order.len() {
+                break;
+            }
+            (order, total) = next(&done)?;
+            at = 0;
+            if order.is_empty() {
+                break;
+            }
+        }
+        if items.len() >= limit {
+            items.sort_by_key(|(key, _)| std::cmp::Reverse(*key));
+            if order[at].0 < items[limit - 1].0.at_ms {
+                break;
+            }
+        }
+        let chunk = &order[at..(at + limit).min(order.len())];
+        at += chunk.len();
+        done.extend(chunk.iter().map(|(_, _, c)| c.path.clone()));
+        let conversations: Vec<Conversation> = chunk.iter().map(|(_, _, c)| c.clone()).collect();
+        let rows = crate::features::conversations::commands::feed_rows(state, conversations)?;
+        for ((_, seen, conversation), row) in chunk.iter().zip(rows) {
+            let Some(row) = row else { continue };
+            let kept = ask
+                .scope
                 .project
                 .as_ref()
                 .is_none_or(|id| row.project_id.as_ref() == Some(id))
-        })
-        .filter(|row| {
-            ask.scope
-                .folders
-                .as_ref()
-                .is_none_or(|folders| folders.contains(&row.account_id))
-        })
-        .filter_map(item_of)
-        .filter(|(key, _)| before.is_none_or(|start| *key < start))
-        .collect();
+                && ask
+                    .scope
+                    .folders
+                    .as_ref()
+                    .is_none_or(|folders| folders.contains(&row.account_id));
+            if kept {
+                items.extend(items_of(
+                    conversation,
+                    &row,
+                    start,
+                    *seen,
+                    (on && *seen).then_some(budget),
+                ));
+            }
+        }
+    }
+    let full = total > at || items.len() > limit;
+    items.retain(|(key, _)| before.is_none_or(|start| *key < start));
+    items.sort_by_key(|(key, _)| std::cmp::Reverse(*key));
+    items.truncate(limit);
     Ok(Read { items, full })
 }

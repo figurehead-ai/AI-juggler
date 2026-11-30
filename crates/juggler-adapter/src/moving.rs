@@ -176,6 +176,18 @@ pub enum MoveStep {
         /// Its whole new content.
         value: serde_json::Value,
     },
+    /// AJ-E2329: adds one line of the tool's own bookkeeping to the end
+    /// of a history an earlier step of the plan renamed to `path` (never a
+    /// turn: the adapter's `appended` sorts `line` as bookkeeping). It is
+    /// applied only while the file is the moved one with exactly the
+    /// bytes it was backed up with, and Undo puts the original back from
+    /// that backup, byte for byte.
+    AppendLine {
+        /// The history, where the move put it.
+        path: PathBuf,
+        /// The line, without its line end.
+        line: String,
+    },
 }
 
 impl MoveStep {
@@ -186,7 +198,8 @@ impl MoveStep {
             Self::MakeDir { path }
             | Self::Hold { path, .. }
             | Self::WriteRecord { path, .. }
-            | Self::WriteAppFile { path, .. } => vec![path],
+            | Self::WriteAppFile { path, .. }
+            | Self::AppendLine { path, .. } => vec![path],
             Self::Rename { from, to, .. } | Self::Clone { from, to } => vec![from, to],
         }
     }
@@ -290,6 +303,27 @@ pub struct MovePlan {
     /// notes), for the preview's words.
     #[serde(default)]
     pub carried: Vec<Carried>,
+    /// AJ-E2329: what belongs to the source account and stays with it,
+    /// for the preview's words (empty when the two sides are one account).
+    #[serde(default)]
+    pub left: Vec<Left>,
+}
+
+/// AJ-E2329: something of the family's that belongs to the account it
+/// was made under, so a move to another account leaves it there.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum Left {
+    /// Published pages the family watched for comments and answered by
+    /// itself: they stay the source account's, and the move turns their
+    /// automatic replies off in the moved histories, so the other account
+    /// never tries to restart them.
+    CommentReplies {
+        /// How many pages.
+        pages: usize,
+        /// The tool's own name for one ("Artifact"), for the words.
+        called: String,
+    },
 }
 
 /// AJ-E2328: one thing outside the records and histories that a move
@@ -304,6 +338,15 @@ pub enum Carried {
         name: String,
         /// The branch it is on (read from the worktree itself).
         branch: Option<String>,
+    },
+    /// AJ-E2329 R11: published pages AI Juggler had stopped answering
+    /// comments for that answer again on the target, the account that
+    /// published them.
+    CommentReplies {
+        /// How many pages.
+        pages: usize,
+        /// The tool's own name for one ("Artifact").
+        called: String,
     },
     /// A conversation's side-session notes folder.
     Notes {
@@ -346,6 +389,7 @@ impl MovePlan {
                 MoveStep::WriteRecord { .. } => "write",
                 MoveStep::Clone { .. } => "clone",
                 MoveStep::WriteAppFile { .. } => "edit",
+                MoveStep::AppendLine { .. } => "append",
             };
             let paths: Vec<String> = step
                 .paths()
@@ -478,6 +522,49 @@ pub struct Tidied {
     pub by: Vec<PathBuf>,
 }
 
+/// AJ-E2329 R9: a move AI Juggler made, as its own record keeps it, for
+/// the check of what an older move left behind.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Moved {
+    /// What was asked.
+    pub request: MoveRequest,
+    /// What it did.
+    pub plan: MovePlan,
+    /// Each moved history's old place and its bytes when it moved.
+    pub at_move: Vec<(PathBuf, u64)>,
+}
+
+/// AJ-E2329 R9: a conversation an older move took to another account
+/// whose history still watches pages it watched there, so the new
+/// account tries to restart each and says it can't on every resume.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct LeftWatching {
+    /// A stable key for it.
+    pub key: String,
+    /// The conversation's id in the tool.
+    pub conversation: String,
+    /// The app's title for it, when it has one.
+    pub title: Option<String>,
+    /// Its history, where it is now.
+    pub history: PathBuf,
+    /// AJ-E2329 R11: the pages it still watches that aren't the holding
+    /// account's (what its repair stops), by their id.
+    pub stale: Vec<String>,
+    /// How many.
+    pub pages: usize,
+    /// The tool's own name for one ("Artifact").
+    pub called: String,
+    /// The tool folder that holds it now.
+    pub tool_dir: PathBuf,
+    /// The app profile that holds it now, when it is an app's.
+    pub host: Option<PathBuf>,
+    /// The app profile it left, when it was an app's.
+    pub left: Option<PathBuf>,
+    /// Its watches are in a form the adapter doesn't know: nothing can
+    /// be changed, and the words say so.
+    pub unknown: bool,
+}
+
 /// A tool's in-place move ([`crate::ToolHandover::in_place_move`]).
 pub trait InPlaceMove: Send + Sync {
     /// Plans a move of `request.conversation` and its whole family from
@@ -488,6 +575,23 @@ pub trait InPlaceMove: Send + Sync {
     ///
     /// A side can't be read at all.
     fn plan(&self, request: &MoveRequest) -> Result<MovePlan, AdapterError>;
+
+    /// AJ-E2329 R11: [`InPlaceMove::plan`] with AI Juggler's own record of
+    /// its earlier committed moves and repairs (`earlier`, oldest first),
+    /// so what follows the account that made it (a published page's
+    /// comment replies) can follow it back. Default: `plan`.
+    ///
+    /// # Errors
+    ///
+    /// As [`InPlaceMove::plan`].
+    fn plan_with(
+        &self,
+        request: &MoveRequest,
+        earlier: &[Moved],
+    ) -> Result<MovePlan, AdapterError> {
+        let _ = earlier;
+        self.plan(request)
+    }
 
     /// The adapter's checks of its own records once `plan` was applied
     /// (before the apps start again): every member is where the plan put
@@ -559,6 +663,28 @@ pub trait InPlaceMove: Send + Sync {
         let _ = (split, version);
         MovePlan {
             refusals: vec![Refusal::setup("this tool has nothing to repair")],
+            ..MovePlan::default()
+        }
+    }
+
+    /// AJ-E2329 R9: the conversations `moves` (AI Juggler's committed
+    /// moves, oldest first) took to another account whose histories still
+    /// watch pages they watched when they moved ([`LeftWatching`]). Only
+    /// each conversation's latest move counts. Reads only. Default: none.
+    fn left_watching(&self, moves: &[Moved]) -> Vec<LeftWatching> {
+        let _ = moves;
+        Vec::new()
+    }
+
+    /// AJ-E2329 R10: the plan that stops `found`'s pages being watched
+    /// (made again from the disk now): one line of the tool's own
+    /// bookkeeping after the history's last byte, nothing else. A finding
+    /// that no longer holds, or whose format the adapter doesn't know, is
+    /// a plan with refusals. Reads only.
+    fn stop_watching(&self, found: &LeftWatching) -> MovePlan {
+        let _ = found;
+        MovePlan {
+            refusals: vec![Refusal::setup("this tool has nothing to stop")],
             ..MovePlan::default()
         }
     }

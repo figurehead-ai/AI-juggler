@@ -8,6 +8,7 @@
  * Restart… (D-71) and Quit… (0.5.1 F98). Running ones first, then the rest, then the
  * profiles found but never opened.
  */
+import { sessionsCount } from "../../lib/session-count-words";
 import { useMemo, useState, type JSX, type MouseEvent } from "react";
 import { AppIcon } from "../../components/AppIcon";
 import { ProfileBadge } from "../../components/ProfileBadge";
@@ -57,8 +58,9 @@ export function stateWords(row: AccountApp, now: number): string {
   const { app, open, sessions, lastMs } = row;
   // 0.3.8 (AJ-E3208 R4): Go to it then asks to restart it; Restart… is in its ⋯.
   if (app.place?.lost) return "Lost its window when the system restarted the display";
-  if (open > 0) return `${open} open`;
-  if (running(app)) return "Running, nothing open";
+  // H12: sessions counted as sessions, never "open".
+  if (open > 0) return sessionsCount(open);
+  if (running(app)) return "Running · no sessions";
   if (app.place?.found) return "Found, never opened here";
   // D-103.5: a closed desktop App reads as Home's tile and its page do:
   // "Closed · last open 12 min ago".
@@ -143,7 +145,7 @@ function AppRow({ row, account, now }: { row: AccountApp; account: string | null
             two Apps on one Account never read as one; then what it's
             doing and the Account it runs on. */}
         <span className="flex min-w-0 max-w-full items-center gap-1.5 text-meta text-ink-2">
-          <AppKindBadge kind={app.kind} variant="chip" />
+          <AppKindBadge kind={app.kind} tool={app.tool} variant="chip" />
           <span className="truncate" data-testid="accounts-app-line">{appLine(row, account, now)}</span>
         </span>
       </button>

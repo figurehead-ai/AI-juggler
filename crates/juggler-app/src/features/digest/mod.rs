@@ -9,9 +9,10 @@
 //!   and one on return.
 //! - [`rollup`]: the non-AI digest, deterministic, every agent accounted
 //!   for, needs and failures first, with round 3's rules on state words.
-//!   It is the feature in 0.5: the AI digest is "not yet"
-//!   (`docs/qa/evidence/AJ-E3709/v5-final.md`) and stays behind its flag
-//!   (`ai_digest_on`, off) and the router.
+//!   Its no-model path: where an engine runs, [`lines`] has the model pick
+//!   each calm line's words, on by default (D-157) and switched off in
+//!   Settings › AI › Models.
+//! - [`wrong`]: "This is wrong" about a line the model wrote (D-157).
 //! - [`store`]: each digest on ADR-0037's store, kept 30 days.
 //! - [`source`]: the feed's digest item, one more `FeedSource`.
 //! - [`runtime`]: the thread, the facts gathered, the notification
@@ -30,5 +31,6 @@ pub mod runtime;
 pub mod scheduler;
 pub mod source;
 pub mod store;
+pub mod wrong;
 
 pub use runtime::{Digests, carries_finishes};

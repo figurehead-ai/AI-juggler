@@ -124,7 +124,9 @@ describe("AJ-E3820 R2 — the Beta's lines", () => {
     ]);
     const foot = screen.getByTestId("turn-review-ai");
     expect(foot.textContent).toContain("Lines by Apple’s on-device model");
-    expect(foot.textContent).toContain("Beta");
+    // D-157: tagged AI, never Beta.
+    expect(foot.textContent).not.toContain("Beta");
+    expect(within(foot).getAllByText("AI").length).toBeGreaterThan(0);
     fireEvent.click(within(foot).getByTestId("turn-review-source-toggle"));
     expect(screen.getByTestId("turn-review-source").textContent).toContain("Switched the dunnock export to stream rows instead of building one big list");
     fireEvent.click(within(foot).getByTestId("turn-review-wrong"));

@@ -25,6 +25,16 @@
 //! measures); a test keeps the rules equal. 0.5.2 G62: the notes field
 //! asks for one whole phrase per file (Apple's model split R27's one
 //! sentence across two files); the check still refuses a fragment.
+//! AJ-E3833 R3: that alone left R27's edits turn code-only (its drafts
+//! stayed "moved the price sum out of"), so example 5 shows one sentence
+//! covering three files written as a whole phrase per file, each naming
+//! its own file; its words are in no real-model test turn (a test keeps it
+//! so). Tried on Apple's model against a description-only rewording, one
+//! guided field per file, and other examples: this one kept every turn's
+//! lines whole and on the right file (`docs/qa/evidence/AJ-E3833/`). With
+//! it the model wrote one file's path as the message spells it
+//! ("format.ts"), so a path is read as the one changed file of that name
+//! (`file_named`); the check on the words is unchanged.
 
 use std::fmt::Write as _;
 use std::time::{Duration, Instant};
@@ -304,6 +314,24 @@ fn is_none(text: &str) -> bool {
     )
 }
 
+/// The changed file a note's path names: the path itself, or the one
+/// changed file whose name it is when the model wrote the file as the
+/// agent's message spells it ("format.ts" for "src/format.ts", AJ-E3833
+/// R3). Two files of that name, or none: the path as written, which is
+/// then refused. A reverted file is never among `files`, so it stays
+/// refused under any spelling.
+fn file_named<'a>(written: &'a str, files: &'a [String]) -> &'a str {
+    if files.iter().any(|f| f == written) || written.is_empty() || written.contains("..") {
+        return written;
+    }
+    let tail = format!("/{written}");
+    let mut named = files.iter().filter(|f| f.ends_with(&tail));
+    match (named.next(), named.next()) {
+        (Some(file), None) => file,
+        _ => written,
+    }
+}
+
 /// Parses and checks one draft: the lines, or why it was refused.
 ///
 /// # Errors
@@ -326,7 +354,8 @@ pub fn decide(
         .into_iter()
         .flatten()
     {
-        let path = note.get("path").and_then(Value::as_str).unwrap_or("");
+        let written = note.get("path").and_then(Value::as_str).unwrap_or("");
+        let path = file_named(written, &files);
         let says = note
             .get("says")
             .and_then(Value::as_str)

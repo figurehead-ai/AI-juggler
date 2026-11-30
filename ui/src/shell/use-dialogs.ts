@@ -7,6 +7,7 @@ import { keepIfSame } from "../lib/same";
 import { everyWhileShown } from "../lib/shown-window";
 import { useCallback, useEffect, useState } from "react";
 import { fleetRemote } from "../lib/ipc/fleet-remote";
+import { usePairedMacs } from "../lib/paired-macs";
 import { providersDiscover } from "../lib/ipc/providers";
 import { servicesList } from "../lib/ipc/services";
 import type { PortWarningInfo } from "../lib/ipc/kill";
@@ -125,11 +126,17 @@ export function useDialogs() {
   };
 }
 
+/** No other Mac reports anything (none is paired). */
+const NO_MACHINES: RemoteMachineInfo[] = [];
+
 /** AJ-E705: what paired machines report, polled while one is selected. */
 export function useRemoteMachines(remoteSelected: boolean) {
   const [remoteMachines, setRemoteMachines] = useState<RemoteMachineInfo[] | null>(null);
   const [remoteNow, setRemoteNow] = useState(() => Date.now());
+  // AJ-E805 R3: read only while another Mac is paired (or one is open).
+  const paired = usePairedMacs() > 0;
   useEffect(() => {
+    if (!paired && !remoteSelected) return undefined;
     let alive = true;
     const load = async () => {
       try {
@@ -150,6 +157,7 @@ export function useRemoteMachines(remoteSelected: boolean) {
       alive = false;
       stop();
     };
-  }, [remoteSelected]);
-  return { remoteMachines, remoteNow, setRemoteNow };
+  }, [remoteSelected, paired]);
+  // With no other Mac paired there is nothing to report (and nothing read).
+  return { remoteMachines: paired || remoteSelected ? remoteMachines : NO_MACHINES, remoteNow, setRemoteNow };
 }

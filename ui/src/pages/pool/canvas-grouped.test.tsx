@@ -1,7 +1,7 @@
 /**
  * F-rc3g-8 (0.4.6 rc3g, the P4 walk): right after Make, a pool of 88
  * sessions (85 long ended, 3 open, all in it through "everyone in web and
- * team") said "Nothing open now" and "Your team is drawn. No one has
+ * team") said "No sessions now" and "Your team is drawn. No one has
  * joined yet." while its header said "3 open in AI Juggler · 88 in all".
  * Not a stale read: past 50 members the canvas drew a broad member's
  * sessions as its card, counting the ended ones it never draws, and Now
@@ -87,7 +87,7 @@ afterEach(() => {
 describe("a big pool's canvas and Now agree with its header (F-rc3g-8)", () => {
   it("88 sessions, 85 ended: its 3 open ones are drawn and Now counts them; no planned team", async () => {
     await openBig(3, 85);
-    expect(screen.getByTestId("pool-page-count").textContent).toBe("88 sessions in AI Juggler, 3 open");
+    expect(screen.getByTestId("pool-page-count").textContent).toBe("88 sessions in AI Juggler, 3 running");
     await waitFor(() => expect(screen.getAllByTestId("canvas-node")).toHaveLength(3));
     expect(screen.queryByTestId("planned-team")).toBeNull();
     expect(screen.queryByText("Your team is drawn. No one has joined yet.")).toBeNull();
@@ -104,12 +104,12 @@ describe("a big pool's canvas and Now agree with its header (F-rc3g-8)", () => {
     expect(screen.queryByTestId("canvas-rules-only")).toBeNull();
     expect(screen.getByTestId("planned-team-next").textContent).toContain("Your team is drawn. None of its sessions is open.");
     expect(screen.queryByText("Your team is drawn. No one has joined yet.")).toBeNull();
-    expect(now()).toBe("Nothing open now");
+    expect(now()).toBe("No sessions now");
   });
 
   it("past 50 open, each member's are its card: the canvas and Now say how many are open", async () => {
     await openBig(51, 10);
-    await waitFor(() => expect(screen.getByTestId("canvas-rules-only").textContent).toContain("51 open now, each on its member's card"));
+    await waitFor(() => expect(screen.getByTestId("canvas-rules-only").textContent).toContain("51 running now, each on its member's card"));
     expect(screen.queryAllByTestId("canvas-node")).toHaveLength(0);
     expect(screen.queryByTestId("planned-team")).toBeNull();
     expect(now()).toMatch(/^51 /);

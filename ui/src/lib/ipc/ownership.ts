@@ -19,7 +19,7 @@ declare global {
   }
 }
 
-const NOTHING: OwnershipInfo = { apps: [], findings: [], tidied: [], unreadable: null };
+const NOTHING: OwnershipInfo = { apps: [], findings: [], tidied: [], watches: [], unreadable: null };
 
 /** What the check finds now (reads only). */
 export async function ownershipCheck(): Promise<OwnershipInfo> {

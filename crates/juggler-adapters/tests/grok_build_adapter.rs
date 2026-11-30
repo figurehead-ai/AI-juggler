@@ -371,6 +371,74 @@ fn sessions_are_listed_resumed_and_told_from_helpers() {
     }
 }
 
+/// AJ-E1604 R3's `-c`: a Grok the user runs as `grok -c` (or
+/// `--continue`, headless `-p … -c` too) continues its folder's latest
+/// session, so it is a session, naming no conversation by id: its own
+/// files tell which, as for any session. AI Juggler's own resume always
+/// names the conversation (`--resume <id>`): `-c` would take the folder's
+/// newest, which may not be the one picked, so it is never sent, and an id
+/// that is `-c` or `--continue` is refused as an option.
+#[test]
+fn a_continued_session_is_a_session_and_ai_juggler_resumes_only_by_id() {
+    let adapter = GrokBuildAdapter::with_bin("/bin/echo");
+    let args = |list: &[&str]| list.iter().map(|arg| (*arg).to_owned()).collect::<Vec<_>>();
+    let bin = Path::new("/Users/you/.grok/bin/grok");
+    for line in [
+        &["grok", "-c"][..],
+        &["grok", "--continue"],
+        &["grok", "-c", "--", "and the tests"],
+        &["grok", "-p", "explain", "-c"],
+    ] {
+        let process = adapter
+            .session_process(Some(bin), &args(line))
+            .unwrap_or_else(|| panic!("{line:?} is a session"));
+        assert_eq!(process.resumes, None, "{line:?} names no conversation");
+    }
+    let work = tempfile::tempdir().unwrap();
+    let a = work.path().join("a");
+    for id in ["-c", "--continue"] {
+        assert_eq!(adapter.resume_args(id), None, "{id} is refused");
+        assert!(
+            adapter
+                .launch_spec(
+                    &account(&a),
+                    &profile(&[]),
+                    Path::new("/w/app"),
+                    &LaunchMode::Resume {
+                        session_id: id.into(),
+                        delta_prompt: None,
+                    },
+                )
+                .is_err(),
+            "{id} is refused"
+        );
+    }
+    for mode in [
+        LaunchMode::Interactive,
+        LaunchMode::Resume {
+            session_id: "0199aa00".into(),
+            delta_prompt: Some("and the tests".into()),
+        },
+        LaunchMode::Primed {
+            prompt: "pick up".into(),
+            read_dirs: Vec::new(),
+        },
+    ] {
+        let spec = adapter
+            .launch_spec(&account(&a), &profile(&[]), Path::new("/w/app"), &mode)
+            .unwrap();
+        let before_message: Vec<&String> =
+            spec.args.iter().take_while(|arg| *arg != "--").collect();
+        assert!(
+            !before_message
+                .iter()
+                .any(|arg| *arg == "-c" || *arg == "--continue"),
+            "{:?}",
+            spec.args
+        );
+    }
+}
+
 #[test]
 fn a_copy_keeps_settings_and_sessions_but_never_a_sign_in_or_a_key() {
     let work = tempfile::tempdir().unwrap();

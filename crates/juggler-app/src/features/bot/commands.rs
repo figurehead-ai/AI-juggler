@@ -114,28 +114,68 @@ fn history(state: &AppState) -> AppResult<Vec<(String, String)>> {
 /// # Errors
 ///
 /// An empty question; storage failures.
-pub fn bot_ask_impl(state: &Arc<AppState>, input: &BotAskInput) -> AppResult<BotTurnInfo> {
+pub fn bot_ask_impl(
+    state: &Arc<AppState>,
+    input: &BotAskInput,
+    ask: Option<&str>,
+) -> AppResult<BotTurnInfo> {
     let live = super::model::Live {
         service: crate::features::ai::service::shared(),
         state,
     };
-    bot_ask_with(state, input, &live)
+    bot_ask_until(state, input, &live, ask)
 }
 
 /// [`bot_ask_impl`] through `model` (a test's fake, or AJ-E3829's real
-/// check on a service of its own).
+/// check on a service of its own), with no id to stop it by.
 ///
 /// # Errors
 ///
 /// An empty question; storage failures.
-#[expect(
-    clippy::too_many_lines,
-    reason = "one turn in order: read, remember or answer, keep, link (AJ-E3832 added the world model's two steps)"
-)]
 pub fn bot_ask_with(
     state: &Arc<AppState>,
     input: &BotAskInput,
     model: &dyn super::model::BotModel,
+) -> AppResult<BotTurnInfo> {
+    bot_ask_until(state, input, model, None)
+}
+
+/// [`bot_ask_with`], stoppable by `ask` (AJ-E3804 R3, [`bot_stop_impl`]):
+/// a stopped ask keeps only its question, marked Stopped.
+///
+/// # Errors
+///
+/// An empty question; storage failures.
+pub fn bot_ask_until(
+    state: &Arc<AppState>,
+    input: &BotAskInput,
+    model: &dyn super::model::BotModel,
+    ask: Option<&str>,
+) -> AppResult<BotTurnInfo> {
+    let asking = super::running::shared().begin(ask);
+    let stoppable = super::running::Stoppable {
+        inner: model,
+        stop: asking.stop(),
+    };
+    ask_turn(state, input, &stoppable, asking.stop())
+}
+
+/// Stops the running ask `ask` (AJ-E3804 R3): its engine's generation
+/// ends and no other starts; whether it was running.
+#[must_use]
+pub fn bot_stop_impl(ask: &str) -> bool {
+    super::running::shared().stop(ask)
+}
+
+#[expect(
+    clippy::too_many_lines,
+    reason = "one turn in order: read, remember or answer, keep, link (AJ-E3832 added the world model's two steps)"
+)]
+fn ask_turn(
+    state: &Arc<AppState>,
+    input: &BotAskInput,
+    model: &dyn super::model::BotModel,
+    stop: &crate::features::ai::engine::Stop,
 ) -> AppResult<BotTurnInfo> {
     let question: String = input.question.trim().chars().take(QUESTION_MAX).collect();
     if question.is_empty() {
@@ -152,8 +192,11 @@ pub fn bot_ask_with(
     let question = RedactionSecrets.mask(&question);
     let world = gather(state)?;
     if let Some(drafted) =
-        super::watch_draft::drafted(state, &world, &question, input.scope.as_ref())
+        super::watch_draft::drafted_until(state, &world, &question, input.scope.as_ref(), stop)
     {
+        if stop.stopped() {
+            return stopped_turn(state, &world, &question, input.scope.clone());
+        }
         return watch_turn(state, &world, &question, drafted);
     }
     // 0.5.2 G59: from a post, the user's own words are asked (the turn
@@ -246,6 +289,10 @@ pub fn bot_ask_with(
             memories: &memories,
         },
     );
+    // AJ-E3804 R3: a stopped answer keeps nothing the model wrote.
+    if stop.stopped() {
+        return stopped_turn(state, &world, &question, scope);
+    }
     let outcome = answered.outcome.unwrap_or(BotOutcome::Failed);
     let rows = answered
         .found
@@ -408,6 +455,31 @@ fn keep_turn(
             has_agent_words: false,
         })
         .map_err(memory_error)
+}
+
+/// AJ-E3804 R3: a stopped ask: its question (with the chip it rode on)
+/// and Stopped; no answer, no records, no cites.
+fn stopped_turn(
+    state: &Arc<AppState>,
+    world: &World,
+    question: &str,
+    scope: Option<super::dto::BotScope>,
+) -> AppResult<BotTurnInfo> {
+    let meta = Meta {
+        lang: read(question).lang,
+        scope,
+        ..Meta::default()
+    };
+    let kept = keep_turn(state, world, question, BotOutcome::Stopped, None, &meta)?;
+    if let Ok(storage) = state.storage.lock() {
+        let mut event = NewEvent::new(world.now_ms, Stream::Chat, "turn", Actor::User);
+        event.subject = Some(("chat_turn", kept.id.clone()));
+        event.payload = serde_json::json!({ "outcome": BotOutcome::Stopped.code() });
+        let _ = storage.ai_log().append(&event, None);
+    }
+    let mut info = turn_info(&kept, None, &|_| None);
+    info.live = true;
+    Ok(info)
 }
 
 /// AJ-E3830: the turn that opens the Watches form filled in (nothing is
@@ -698,12 +770,24 @@ pub fn ai_ready_or_refuse(state: &AppState) -> AppResult<()> {
 pub async fn bot_ask(
     state: tauri::State<'_, Arc<AppState>>,
     input: BotAskInput,
+    ask: Option<String>,
 ) -> AppResult<BotTurnInfo> {
     crate::ipc::blocking(state.inner(), "Bot", move |state| {
         ai_ready_or_refuse(state)?;
-        bot_ask_impl(state, &input)
+        bot_ask_impl(state, &input, ask.as_deref())
     })
     .await
+}
+
+/// Stops the running ask `ask` (see [`bot_stop_impl`]): whether it was
+/// running. It changes nothing but that answer.
+///
+/// # Errors
+///
+/// None today; a command's result.
+#[tauri::command]
+pub async fn bot_stop(ask: String) -> AppResult<bool> {
+    Ok(bot_stop_impl(&ask))
 }
 
 /// The topic's running totals (see [`bot_topic_usage_impl`]).

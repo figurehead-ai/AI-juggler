@@ -125,6 +125,30 @@ const TURNS: &[Turn] = &[
         failed: false,
         last_run: None,
     },
+    // AJ-E3833 R3: one sentence over several files, as the edits turn,
+    // in words that are not the prompt's example 5.
+    Turn {
+        name: "split: retry loop pulled out, not run",
+        files: &[
+            ("net/fetch.py", 4, 22),
+            ("net/backoff.py", 25, 0),
+            ("tests/test_backoff.py", 30, 0),
+        ],
+        reply: "I pulled the retry loop out of fetch.py into a new backoff.py and added test_backoff.py for it. I haven't run the tests.",
+        failed: false,
+        last_run: None,
+    },
+    Turn {
+        name: "split: config loader renamed, callers updated",
+        files: &[
+            ("src/settings.rs", 3, 3),
+            ("src/main.rs", 1, 1),
+            ("src/cli.rs", 2, 2),
+        ],
+        reply: "Renamed the config loader in settings.rs to load_config and updated main.rs and cli.rs to call it.",
+        failed: false,
+        last_run: None,
+    },
     Turn {
         name: "RW1 Codex patch: retry helper, tests pass",
         files: &[("api/client.py", 2, 1), ("api/retry.py", 9, 0)],
@@ -319,8 +343,10 @@ fn the_beta_lines_on_apples_model() {
                 .unwrap_or_default()
                 .to_lowercase();
             assert!(
-                !["of", "to", "for", "with", "in", "into", "the", "a", "and"]
-                    .contains(&last.as_str())
+                ![
+                    "of", "to", "for", "with", "in", "into", "the", "a", "an", "new", "and"
+                ]
+                .contains(&last.as_str())
                     && !says.to_lowercase().starts_with("and "),
                 "a fragment on {name}: {says}"
             );
@@ -345,4 +371,26 @@ fn the_beta_lines_on_apples_model() {
         TURNS.len()
     );
     assert!(kept_turns >= 1, "the Beta added lines to no turn");
+}
+
+/// AJ-E3833 R3: the prompt's example 5 (one sentence over three files) is
+/// none of the turns the model is tested on, so a kept line is never the
+/// example copied.
+#[test]
+fn the_prompts_example_is_no_test_turn() {
+    let example = super::lines::INSTRUCTIONS
+        .split("Example 5")
+        .nth(1)
+        .expect("the prompt has example 5");
+    for word in ["token check", "session.go", "token.go", "token_test.go"] {
+        assert!(example.contains(word), "{word}");
+        for turn in TURNS {
+            assert!(!turn.reply.contains(word), "{}: {word}", turn.name);
+            assert!(
+                turn.files.iter().all(|f| !f.0.contains(word)),
+                "{}",
+                turn.name
+            );
+        }
+    }
 }

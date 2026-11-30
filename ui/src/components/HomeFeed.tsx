@@ -14,12 +14,13 @@
  * reachable below. The W3C feed pattern's roles are here (`role="feed"`,
  * articles with their place); AJ-E3707 finishes its keys and checks.
  */
-import { Fragment, useCallback, useMemo, useRef, useState, type JSX } from "react";
+import { Fragment, useCallback, useLayoutEffect, useMemo, useRef, useState, type JSX } from "react";
 import { HomeFeedCard, type CardActions } from "./HomeFeedCard";
 import { HomeFeedAway, useLastLook } from "./HomeFeedAway";
+import { HomeFeedReadNote } from "./HomeFeedReadNote";
 import { HomeFeedFilters, stateOf as chipOf, tabOf, type Facets } from "./HomeFeedFilters";
 import { Button } from "./primitives";
-import { cardsOf, splitAway, type FeedCard } from "../lib/feed-rollup";
+import { cardsOf, keepCards, splitAway, type FeedCard } from "../lib/feed-rollup";
 import { dayLabel, EMPTY_FEED } from "../lib/feed-words";
 import { inState, STATES, TABS, type StateChip } from "../lib/feed-chips";
 import { rank, useFeedLeans, type Section } from "../lib/feed-leans";
@@ -268,10 +269,13 @@ export function HomeFeed({ stacked, now, actions, nameOf, facets, toReview, onRe
   const [pinned, setPinned] = useState<ReadonlySet<string>>(() => new Set());
   const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(() => new Set());
   const lastLook = useLastLook();
-  const all = useMemo(() => cardsOf(stream.shown.map((item) => {
+  // AJ-E805 R3: a card equal to the one shown keeps its identity, and its
+  // post isn't drawn again (`keepCards`, `HomeFeedCard`'s memo).
+  const [keptCards] = useState(() => new Map<string, FeedCard>());
+  const all = useMemo(() => keepCards(keptCards, cardsOf(stream.shown.map((item) => {
     const name = nameOf(item);
     return name ? { ...item, subject: name } : item;
-  })), [stream.shown, nameOf]);
+  }))), [keptCards, stream.shown, nameOf]);
   // R5: what happened while away is the digest's, never a card as well.
   const { stream: cards, away } = useMemo(() => splitAway(all, lastLook, stream.list.hasMore), [all, lastLook, stream.list.hasMore]);
   // AJ-E3713 R3: ranked by the leans within each section (the part since
@@ -284,12 +288,28 @@ export function HomeFeed({ stacked, now, actions, nameOf, facets, toReview, onRe
   const empty = feedIsEmpty(stream, filters, away !== null);
   const counts = countsOf(cards, now, stream.list.hasMore, chipOf(filters), running);
   const seen = useMemo(() => seenOf(stream.shown), [stream.shown]);
-  const open = (item: FeedItemInfo): boolean => {
-    markRead([item.id]);
-    setRead(readIds());
-    return actions.open(item);
-  };
-  const cardActions: CardActions = { ...actions, open };
+  // AJ-E805 R3: the posts' handlers stay the same from draw to draw (the
+  // posts are memoised), and each calls Home's latest; an agent digest,
+  // which names its sessions as the rail does now while it draws, has
+  // Home's own (it draws with every feed draw).
+  const latest = useRef(actions);
+  useLayoutEffect(() => {
+    latest.current = actions;
+  });
+  const cardActions = useMemo<CardActions>(() => ({
+    open: (item) => {
+      markRead([item.id]);
+      setRead(readIds());
+      return latest.current.open(item);
+    },
+    review: (id) => latest.current.review(id),
+    railOf: (item) => latest.current.railOf(item),
+    sessionOf: (id) => latest.current.sessionOf?.(id) ?? null,
+  }), []);
+  const open = cardActions.open;
+  const digestActions: CardActions = { ...actions, open };
+  const onLeaned = useCallback((key: string) => setPinned((was) => new Set([...was, key])), []);
+  const onSettled = useCallback((key: string) => setPinned((was) => new Set([...was].filter((one) => one !== key))), []);
   const readAll = () => {
     markAllRead(Date.now());
     setRead(readIds());
@@ -320,6 +340,8 @@ export function HomeFeed({ stacked, now, actions, nameOf, facets, toReview, onRe
       <States stream={stream} quiet={quiet} onNewSession={onNewSession} onOpenApp={onOpenApp} includeMine={empty && !filters.include_mine ? () => setFilters({ ...filters, include_mine: true }) : null}
         filteredAs={filtered(filters) ? [tab !== "all" ? TABS.find((one) => one.value === tab)?.label : null, state ? STATES.find((one) => one.value === state)?.label : null].filter(Boolean).join(" · ") || "this filter" : null}
         onShowAll={() => setFilters({ include_mine: filters.include_mine })} />
+      {/* AJ-E3705 Part B: Last messages off, said once, not per post. */}
+      <HomeFeedReadNote needed={stream.shown.some((one) => one.kind === "worked")} />
       {(cards.length > 0 || away) && (
         <div role="feed" aria-busy={stream.list.loadingMore || stream.list.stale} aria-labelledby="activity-h" className="flex flex-col gap-3" data-testid="feed">
           {plan.rows.map((row, at) => (
@@ -327,9 +349,8 @@ export function HomeFeed({ stacked, now, actions, nameOf, facets, toReview, onRe
               {away && at === awayAt && row.room && <HomeFeedAway away={away} now={now} onOpen={open} />}
               {row.label !== null && <p aria-hidden="true" className="section-label px-0.5 pb-0 pt-1" data-testid="feed-day">{row.label}</p>}
               {row.cards.map(({ card, pos }) => (
-                <HomeFeedCard key={card.key} card={card} pos={pos} now={now} unread={unread(card.head, read, horizon)} fresh={stream.fresh(card.head)} actions={cardActions}
-                  onLeaned={(key) => setPinned((was) => new Set([...was, key]))}
-                  onSettled={(key) => setPinned((was) => new Set([...was].filter((one) => one !== key)))} />
+                <HomeFeedCard key={card.key} card={card} pos={pos} now={now} unread={unread(card.head, read, horizon)} fresh={stream.fresh(card.head)} actions={card.head.kind === "agent_digest" ? digestActions : cardActions}
+                  onLeaned={onLeaned} onSettled={onSettled} />
               ))}
               {row.shown > 0 && <Folded cards={row.section.folded} shown={unfolded.has(row.section.key)} onShow={() => setUnfolded((was) => new Set([...was, row.section.key]))} />}
             </Fragment>

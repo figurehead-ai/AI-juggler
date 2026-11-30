@@ -23,6 +23,7 @@ import { everyWhileShown } from "../lib/shown-window";
 import { useEffect, useState, type JSX } from "react";
 import { alertsTick } from "../lib/ipc/alerts";
 import { fleetRemote } from "../lib/ipc/fleet-remote";
+import { usePairedMacs } from "../lib/paired-macs";
 import { statsEvent } from "../lib/ipc/usage-stats";
 import { updateRestart, updateStatus, onUpdateStatus } from "../lib/ipc/updates";
 import type { RemoteMachineInfo } from "../types/generated/RemoteMachineInfo";
@@ -103,6 +104,9 @@ function usePoll(): void {
   }, []);
 }
 
+/** No other Mac reports anything (none is paired). */
+const NO_MACHINES: RemoteMachineInfo[] = [];
+
 export function NotificationRegion({
   onOpenRemote,
 }: {
@@ -115,7 +119,11 @@ export function NotificationRegion({
   const [more, setMore] = useState(false);
   const updates = useUpdateNotices();
   // AJ-E709 Req.3: Fleet alerts — a local read of what peers reported.
+  // AJ-E805 R3: only while another Mac is paired (none reports anything
+  // else).
+  const paired = usePairedMacs() > 0;
   useEffect(() => {
+    if (!paired) return undefined;
     let alive = true;
     const poll = () => void fleetRemote().then((machines) => alive && setRemote((was) => keepIfSame(was, machines)), () => null);
     // while the window is shown (0.4.1, idle CPU)
@@ -124,9 +132,9 @@ export function NotificationRegion({
       alive = false;
       stop();
     };
-  }, []);
+  }, [paired]);
   usePoll();
-  const remoteAlerts = remote.flatMap((machine) =>
+  const remoteAlerts = (paired ? remote : NO_MACHINES).flatMap((machine) =>
     (machine.alerts ?? [])
       .map((alert) => ({ machine, alert, key: `${machine.machine_id}-${alert.kind}-${alert.at_ms}-${alert.account}` }))
       .filter((entry) => !dismissed.has(entry.key))

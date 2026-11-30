@@ -148,6 +148,9 @@ pub struct AppState {
     /// The first read of the tools' history, while it runs (the 0.2 walk,
     /// F6): what the screens say instead of a zero.
     pub usage_reading: std::sync::Arc<crate::usage_pipeline::Reading>,
+    /// 0.5.3 (AJ-E805 R3): the usage pipeline's state between its passes
+    /// (stored when it changed, at most every 30 s; see `usage_pipeline`).
+    pub usage_kept: Mutex<crate::usage_pipeline::Kept>,
     /// AJ-E1529: every account's conversations, read from the tools' own
     /// files (kept in memory; rebuilt from the files after a restart).
     pub conversations: crate::features::conversations::ConversationIndex,
@@ -524,6 +527,7 @@ impl AppState {
             switch_stops: Mutex::default(),
             failed_starts: Mutex::default(),
             usage_reading: std::sync::Arc::default(),
+            usage_kept: Mutex::default(),
             conversations: crate::features::conversations::ConversationIndex::default(),
             transcripts: crate::transcript_readers::Readers::default(),
             outside_search: crate::features::outside_search::OutsideSearch::default(),

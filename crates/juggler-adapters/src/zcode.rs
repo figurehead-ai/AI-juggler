@@ -180,7 +180,8 @@ pub fn db_path_of(state_dir: &Path) -> PathBuf {
 
 /// The launch check (Req.2): after a launch, the engine wrote its session
 /// store inside the App's tree, so the variables took. `Err` says why the
-/// App can't be used, in words.
+/// App can't be used, in words. Called by the driven runtime once a
+/// session is open ([`crate::zcode_appserver`]'s `connect`).
 ///
 /// # Errors
 ///
@@ -495,6 +496,8 @@ impl ToolIdentity for ZCodeAdapter {
             | Capabilities::LIMITS_FROM_PLAN_CAPS
             | Capabilities::LIMIT_HITS
             | Capabilities::PROTOCOL_SERVER
+            // AJ-E3705 Part C: its sessions' turns, from its store.
+            | Capabilities::STORED_TURNS
     }
     fn verified_against(&self) -> &'static [&'static str] {
         VERIFIED_AGAINST
@@ -747,6 +750,20 @@ impl ToolTranscripts for ZCodeAdapter {
                 })
                 .collect()
         })
+    }
+    /// AJ-E3705 Part C: the store's turns, read only (`zcode_sessions::TURNS`).
+    fn stored_turns(
+        &self,
+        reference: &Path,
+        window: juggler_adapter::stored_turns::StoredWindow,
+    ) -> Option<juggler_adapter::stored_turns::StoredTurns> {
+        crate::zcode_sessions::TURNS.read(reference, window)
+    }
+    fn stored_turns_stamp(
+        &self,
+        reference: &Path,
+    ) -> Option<juggler_adapter::stored_turns::StoreStamp> {
+        crate::zcode_sessions::TURNS.stamp(reference)
     }
     fn subagent_support(&self) -> juggler_adapter::SubagentSupport {
         juggler_adapter::SubagentSupport::NotSupported(

@@ -18,11 +18,11 @@ export function poolCountWords(members: number, open: number, openElsewhere: num
     members === 0
       ? "0 sessions in AI Juggler"
       : shown === members
-        ? `${members} ${noun} open in AI Juggler`
+        ? `${members} ${noun} running in AI Juggler`
         : shown === 0
-          ? `${members} ${noun} in AI Juggler, none open`
-          : `${members} sessions in AI Juggler, ${shown} open`;
-  return openElsewhere > 0 ? `${own} · ${openElsewhere} open in other apps` : own;
+          ? `${members} ${noun} in AI Juggler, none running`
+          : `${members} sessions in AI Juggler, ${shown} running`;
+  return openElsewhere > 0 ? `${own} · ${openElsewhere} running in other apps` : own;
 }
 
 /** Under a canvas that draws no member while its pool has some (walk K1):
@@ -30,8 +30,8 @@ export function poolCountWords(members: number, open: number, openElsewhere: num
  * the diagram grouped them past {@link GROUP_PAST} (F-rc3g-8: never "No
  * one has joined yet" beside the header's "3 open"). */
 function rulesOnlyWords(hasRules: boolean, open: number): string {
-  if (open > 0) return `${open} open now, each on its member's card: past ${GROUP_PAST} the diagram groups them. Every one is in the List view.`;
-  return hasRules ? "Its sessions show here as they start. Click a member for its role and what it may do." : "None of its sessions is open: they show here as they start, and every one is in the List view.";
+  if (open > 0) return `${open} running now, each on its member's card: past ${GROUP_PAST} the diagram groups them. Every one is in the List view.`;
+  return hasRules ? "Its sessions show here as they start. Click a member for its role and what it may do." : "None of its sessions is running: they show here as they start, and every one is in the List view.";
 }
 
 /** A member a sealed pool holds out of this one: its name, and that pool's. */

@@ -101,6 +101,7 @@ const OFFER: MoveOfferInfo = {
   app: true,
   prompts: [LINKS],
   carried: [],
+  stays: [],
 };
 
 /** Moved after Not now: no link sent, how to open it said, Open offered. */

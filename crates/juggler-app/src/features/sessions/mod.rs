@@ -6,6 +6,7 @@ pub mod commands;
 pub mod dto;
 pub mod facets;
 pub mod history;
+pub mod hosts;
 pub mod lifecycle;
 pub mod limits;
 pub mod linking;

@@ -68,8 +68,8 @@ export function appsFound(conversations: readonly ConversationInfo[]): AppFound[
 
 /** "2 open · Work, Personal", or that nothing is open there now. */
 export function foundWords(found: AppFound): string {
-  if (found.open === 0) return found.app.hosts ? `Nothing open now. ${found.app.hosts} sessions run in it.` : "Nothing open now.";
-  const count = `${found.open} open`;
+  if (found.open === 0) return found.app.hosts ? `No sessions now. ${found.app.hosts} sessions run in it.` : "No sessions now.";
+  const count = `${found.open} ${found.open === 1 ? "session" : "sessions"}`;
   return found.profiles.length > 0 ? `${count} · ${found.profiles.join(", ")}` : count;
 }
 

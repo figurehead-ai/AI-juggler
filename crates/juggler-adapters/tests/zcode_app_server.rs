@@ -33,6 +33,14 @@ struct Engine {
 }
 
 fn start(open: Open<'_>) -> (Box<dyn DrivenSession>, Engine) {
+    let (io, engine) = stand_in();
+    let cwd = "/work/cart";
+    let session = connect(io, cwd, open).unwrap();
+    (Box::new(session), engine)
+}
+
+/// The stand-in's connection, before anything is opened on it.
+fn stand_in() -> (Connection, Engine) {
     let (ours, theirs) = UnixStream::pair().unwrap();
     let (seen_tx, seen) = mpsc::channel();
     let (say, say_rx) = mpsc::channel::<Value>();
@@ -78,9 +86,7 @@ fn start(open: Open<'_>) -> (Box<dyn DrivenSession>, Engine) {
         reader: Box::new(BufReader::new(ours.try_clone().unwrap())),
         writer: Box::new(ours),
     };
-    let cwd = "/work/cart";
-    let session = connect(io, cwd, open).unwrap();
-    (Box::new(session), Engine { seen, say })
+    (io, Engine { seen, say })
 }
 
 impl Engine {
@@ -123,6 +129,65 @@ fn until(
         }
     }
     panic!("never came: {out:#?}");
+}
+
+/// AJ-E1605 R2's launch check, as the app opens a session (the driven
+/// runtime's `connect`): once the engine has opened it, its store must be
+/// in the App's tree, else the session is refused in words.
+#[test]
+fn the_app_refuses_a_session_whose_store_is_not_in_the_apps_tree() {
+    use juggler_adapter::runtime::{DrivenRuntime as _, DrivenSpec, Transport};
+    let work = tempfile::tempdir().unwrap();
+    let app = work.path().join("acc");
+    std::fs::create_dir_all(&app).unwrap();
+    let account = juggler_core::model::Account {
+        id: juggler_core::model::AccountId::new("a"),
+        harness: juggler_core::model::HarnessId::new("zcode"),
+        label: "a".into(),
+        plan: None,
+        state_dir: app.clone(),
+        cleanup_opt_in: false,
+        renewal_date: None,
+        preview_opt_in: false,
+        import_source_path: None,
+        import_origin: None,
+        imported_at: None,
+        in_place: false,
+    };
+    let spec = DrivenSpec {
+        launch: juggler_adapter::LaunchSpec {
+            program: "/bin/false".into(),
+            args: Vec::new(),
+            env: Default::default(),
+            cwd: "/work/cart".into(),
+            needs_pty: false,
+        },
+        transport: Transport::Stdio,
+        native_id: None,
+        model: None,
+        history: None,
+    };
+    let adapter = juggler_adapters::ZCodeAdapter::new();
+    let (io, engine) = stand_in();
+    let refused = adapter.connect(io, &spec, &account).err().expect("refused");
+    let words = refused.to_string();
+    assert!(
+        words.contains("didn't keep its sessions in this App's folder"),
+        "{words}"
+    );
+    // It was refused after the engine opened the session, never before.
+    assert_eq!(
+        engine.next_seen("session/create")["method"],
+        "session/create"
+    );
+    let db = juggler_adapters::zcode::db_path_of(&app);
+    std::fs::create_dir_all(db.parent().unwrap()).unwrap();
+    std::fs::write(&db, b"").unwrap();
+    let (io, _engine) = stand_in();
+    let session = adapter
+        .connect(io, &spec, &account)
+        .expect("its store is in its tree");
+    assert_eq!(session.native_id().as_deref(), Some(SESSION));
 }
 
 #[test]

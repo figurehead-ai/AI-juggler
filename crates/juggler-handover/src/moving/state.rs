@@ -337,6 +337,30 @@ pub fn starts_with(path: &Path, before: &FileState) -> Option<Vec<u8>> {
     Some(added)
 }
 
+/// AJ-E2329: whether the file at `path` is `before`'s very file with
+/// exactly `added` after its bytes (only `added` is read: the rest is the
+/// same file, written by nothing but the move while the writers were
+/// stopped).
+#[must_use]
+pub fn grew_by(path: &Path, before: &FileState, added: &[u8]) -> bool {
+    use std::io::{Read as _, Seek as _};
+    let Ok(meta) = std::fs::symlink_metadata(path) else {
+        return false;
+    };
+    if !meta.is_file()
+        || meta.len() != before.size + added.len() as u64
+        || juggler_platform::transfer::file_id(path).ok() != Some(before.id)
+    {
+        return false;
+    }
+    let mut tail = vec![0_u8; added.len()];
+    let read = std::fs::File::open(path).and_then(|mut file| {
+        file.seek(std::io::SeekFrom::Start(before.size))?;
+        file.read_exact(&mut tail)
+    });
+    read.is_ok() && tail == added
+}
+
 /// What a writer changes, read without reading any bytes: every file at
 /// or under each of `paths`, with its size and when it was last written
 /// (0.4.9: a move waits for these to hold still before it backs them up).

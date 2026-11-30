@@ -11,8 +11,8 @@ afterEach(forgetFeedState);
 describe("Home's counts line", () => {
   it("says open, finished today and to review in the mock's order, leaving out what is 0", () => {
     const parts = homeCounts({ open: 7, finishedToday: 6, toReview: 1, inactive: 0, hidden: [] });
-    expect(parts.map((part) => part.words)).toEqual(["7 open", "6 finished today", "1 to review"]);
-    expect(homeCounts({ open: 2, finishedToday: 0, toReview: 0, inactive: 1, hidden: [{ app: "Codex", count: 3 }] }).map((part) => part.words)).toEqual(["2 open", "1 inactive session", "3 in Codex hidden"]);
+    expect(parts.map((part) => part.words)).toEqual(["7 sessions", "6 finished today", "1 to review"]);
+    expect(homeCounts({ open: 2, finishedToday: 0, toReview: 0, inactive: 1, hidden: [{ app: "Codex", count: 3 }] }).map((part) => part.words)).toEqual(["2 sessions", "1 inactive session", "3 in Codex hidden"]);
   });
 
   it("finished today shows the feed's Finished chip and keeps it, as the chip would", () => {

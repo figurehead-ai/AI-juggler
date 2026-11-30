@@ -147,8 +147,8 @@ describe("a project in a few facts", () => {
   it("says its needs, sessions and tasks in plain words", () => {
     const chips = needChips({ count: 3, kinds: new Map([["review", 1], ["asks", 2]]) });
     expect(chips.map((chip) => chip.words)).toEqual(["2 ask you", "1 to review"]);
-    expect(openWords({ open: 3, working: 2, apps: 2 })).toBe("2 working · 3 open");
-    expect(openWords(undefined)).toBe("Nothing open");
+    expect(openWords({ open: 3, working: 2, apps: 2 })).toBe("3 sessions · 2 working");
+    expect(openWords(undefined)).toBe("No sessions");
     expect(taskWords({ ready: 4, in_progress: 2, in_review: 1, blocked: 0, todo: 0, done: 9, cancelled: 0 })).toBe("4 ready · 1 in review");
     expect(taskWords({ ready: 0, in_progress: 0, in_review: 0, blocked: 0, todo: 0, done: 2, cancelled: 0 })).toBe("No open tasks");
   });

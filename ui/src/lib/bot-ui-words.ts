@@ -59,19 +59,20 @@ export const WORDS = {
   watchHint: "Get told when it finishes or asks",
   whatBotRemembers: "What Bot remembers",
   openPage: "Open the Bot page",
-  betaSwitch: "Bot’s AI · Beta",
+  // D-157 (amended): Bot's answers are on by default; Beta is never said.
+  betaSwitch: "Bot’s AI",
   betaOff: "Off: Bot shows how to set it up",
   betaOn: "On: Bot answers your questions",
   clear: "Clear the conversation…",
   clearHint: `Deletes it from ${THIS_MACHINE_IN_TEXT}`,
   settingsAi: "Settings › AI",
-  // The written answer (Beta).
-  writtenLabel: "Written by AI · Beta",
+  // The written answer (D-157: tagged AI, never Beta).
+  writtenLabel: "Written by AI",
   checked: (n: number) => `Checked against the ${n === 1 ? "record" : `${n} records`} below`,
   howMade: "How this was made",
   madeBy: (model: string) => `Written by ${model}, on ${THIS_MACHINE_IN_TEXT}. Nothing was sent anywhere.`,
   madeCheck: (n: number) => `Every name, number and state in it was found in ${n === 1 ? "record 1" : `records 1–${n}`}. An answer that fails this check is never shown: Bot says it doesn’t know, with the records it checked.`,
-  madeBeta: "Beta: tested on sample work, not on real messages yet.",
+  madeBeta: "Tested on sample work, not on real messages yet.",
   wrong: "This is wrong",
   // AJ-E1548 #2: what marking it does, said where it collapses.
   wrongMarked: "Marked wrong: Bot won’t use it in this conversation.",
@@ -113,7 +114,17 @@ export const WORDS = {
   watchSet: (words: string) => `Watching: ${words}`,
   outOfScope: OUT_OF_SCOPE,
   help: HELP,
-  asking: "Looking it up…",
+  // AJ-E3804 R3: a running answer, and Stop.
+  thinking: "Thinking…",
+  stillThinking: "Still thinking…",
+  stopping: "Stopping…",
+  stopLabel: "Stop the answer",
+  stopTip: "Stop the answer (Esc)",
+  stopped: "Stopped.",
+  stoppedRest: " You stopped this answer, so nothing from it was kept.",
+  // AJ-E3805 R4 (D-144): finding records is Search's.
+  findYourself: "To find records yourself, use",
+  searchButton: (keys: string) => `Search (${keys})`,
   answered: (said: string) => `Bot: ${said}`,
 };
 

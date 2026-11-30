@@ -82,7 +82,7 @@ export function GroupFooter({
   onRecent: () => void;
 }): JSX.Element | null {
   if (hidden === 0 && !recent) return null;
-  const moreTip = words === "quiet" ? `Shows its ${hidden} quiet ${hidden === 1 ? "session" : "sessions"} here` : `Opens ${label}'s page on Open now: all ${total} open`;
+  const moreTip = words === "quiet" ? `Shows its ${hidden} quiet ${hidden === 1 ? "session" : "sessions"} here` : `Opens ${label}'s page on Open now: all ${total} ${total === 1 ? "session" : "sessions"}`;
   const recentTip = recent ? (recent.open ? `Hides ${label}'s recent sessions` : `Shows ${label}'s ${recent.count} recent ${recent.count === 1 ? "session" : "sessions"} here`) : "";
   return (
     <div className="ml-3 flex h-6 min-w-0 items-center px-1 text-label text-muted" data-testid="rail-group-footer">

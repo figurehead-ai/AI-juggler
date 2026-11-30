@@ -14,7 +14,8 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
 
-use super::models::ModelEntry;
+use super::models::{Engine as ModelFormat, ModelEntry};
+use crate::features::flags::Flag;
 
 /// The least quality a job accepts, and what an engine's model gives.
 /// Ordered: a job accepts its tier or better.
@@ -313,4 +314,25 @@ pub trait AiEngine: Send + Sync {
 
     /// Lets go of what it holds (a helper, a loaded model).
     fn release(&self);
+
+    /// ADR-0035 §11.4: the engine's own stop, declared in its module: an
+    /// `OffOnly` flag the signed file may turn off to stop every model the
+    /// engine runs (a flaw in its runner), and the file format those
+    /// models have. `None`: it has no stop of its own.
+    fn stop_switch(&self) -> Option<StopSwitch> {
+        None
+    }
+}
+
+/// An engine's stop (ADR-0035 §11.4): while `flag` is off, the engine
+/// gives no card, starts nothing and lets go of what it holds, and no
+/// model of `format` is offered for download. The files stay until the
+/// user removes them; jobs fall back to another engine or their plain
+/// path.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StopSwitch {
+    /// The engine's kill switch (`OffOnly`, on by default).
+    pub flag: &'static Flag,
+    /// The `models` section's format the engine runs.
+    pub format: ModelFormat,
 }

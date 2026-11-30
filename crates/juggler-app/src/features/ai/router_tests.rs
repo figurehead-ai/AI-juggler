@@ -1,7 +1,7 @@
 //! AJ-E3802's matrix: engines (none, the system model, the local engine
 //! with its helper missing, a ready local engine, both, the system model
 //! removed mid-session) ×
-//! every routed job × verdicts × Beta switches × the job's flag. The whole
+//! every routed job × verdicts × the user's switch × the job's flag. The whole
 //! table is `fixtures/router-matrix.txt` (regenerate with
 //! `AIJ_WRITE_MATRIX=1`); the properties every row must hold are checked
 //! one by one beside it.
@@ -112,6 +112,32 @@ fn roomy_local(program: std::path::PathBuf, models: (std::path::PathBuf, Vec<Ins
     })
 }
 
+/// The downloaded model, installed (a stand-in's file facts).
+#[cfg(target_os = "macos")]
+fn installed_local() -> (ModelEntry, Installed) {
+    let local_entry = entry(LOCAL, Engine::GgufLocal, Verdict::Beta);
+    let installed = Installed {
+        entry: local_entry.clone(),
+        sha256: "a".repeat(64),
+        size_bytes: 1,
+        installed_at_ms: 0,
+    };
+    (local_entry, installed)
+}
+
+/// A roomy M2 Mac whose Apple Intelligence reads as unavailable, so the
+/// recommendation names the downloaded model.
+#[cfg(target_os = "macos")]
+fn roomy_m2_without_apple_ai() -> super::models::recommend::MacFacts {
+    use super::models::recommend::{AppleAi, HostChip, MacFacts};
+    MacFacts {
+        chip: HostChip::Apple(Chip::M2),
+        memory_gb: 32,
+        free_disk_bytes: u64::MAX / 2,
+        apple_ai: AppleAi::Unavailable,
+    }
+}
+
 fn engine_sets(models: &[ModelEntry]) -> Vec<(&'static str, Vec<Card>)> {
     let no_helper = local_without_helper(models);
     let removed = Readiness::NotHere(Reason::TurnedOff);
@@ -187,17 +213,17 @@ fn each_case(mut each: impl FnMut((Verdict, &str), &str, &Inputs<'_>)) {
 }
 
 fn table() -> String {
-    let mut out = String::from("engines | job | verdict | beta | flag -> route\n");
+    let mut out = String::from("engines | job | verdict | switch | flag -> route\n");
     each_case(|(_, verdict_name), set, inputs| {
         for spec in jobs::JOBS {
-            for beta in [false, true] {
+            for user in [false, true] {
                 for on in [true, false] {
-                    let got = route(spec, Switches { on, beta }, inputs);
+                    let got = route(spec, Switches { on, user }, inputs);
                     let _ = writeln!(
                         out,
                         "{set} | {} | {verdict_name} | {} | {} -> {}",
                         spec.job.name(),
-                        if beta { "on" } else { "off" },
+                        if user { "on" } else { "off" },
                         if on { "on" } else { "off" },
                         words(got, inputs.cards),
                     );
@@ -233,14 +259,22 @@ fn every_row_keeps_the_rules() {
             .iter()
             .any(|c| !matches!(c.ready, Readiness::NotHere(_)));
         for spec in jobs::JOBS {
-            for beta in [false, true] {
-                let off = route(spec, Switches { on: false, beta }, inputs);
+            for user in [false, true] {
+                let off = route(spec, Switches { on: false, user }, inputs);
                 assert_eq!(off, Route::Off, "a job whose flag is off doesn't exist");
-                let got = route(spec, Switches { on: true, beta }, inputs);
-                let what = format!("{set} {:?} {verdict:?} beta {beta}", spec.job);
+                let got = route(spec, Switches { on: true, user }, inputs);
+                let what = format!("{set} {:?} {verdict:?} switch {user}", spec.job);
+                // D-157: a job on by default runs on any passing verdict
+                // while its switch is on; an opt-in job (Bot) on `ships`,
+                // or on `beta` with its Beta on (D-130).
+                let allowed = if spec.opt_in {
+                    verdict == Verdict::Ships || user
+                } else {
+                    user
+                };
                 if !verdict.passed() || !any_here {
                     assert!(matches!(got, Route::NoEngine(_)), "{what}: {got:?}");
-                } else if verdict == Verdict::Beta && !beta {
+                } else if !allowed {
                     assert_eq!(got, Route::BetaOff, "{what}");
                 } else if any_ready {
                     let Route::Run {
@@ -251,7 +285,11 @@ fn every_row_keeps_the_rules() {
                     else {
                         panic!("{what}: {got:?}");
                     };
-                    assert_eq!(as_beta, verdict == Verdict::Beta, "{what}");
+                    assert_eq!(
+                        as_beta,
+                        spec.opt_in && verdict == Verdict::Beta,
+                        "{what}: only an opt-in job is labelled Beta (D-157)"
+                    );
                     assert_eq!(cards[card].ready, Readiness::Ready, "{what}");
                     if cards
                         .iter()
@@ -290,7 +328,7 @@ fn a_job_with_no_engine_is_absent_from_the_query_answer() {
                 spec,
                 Switches {
                     on: true,
-                    beta: true,
+                    user: true,
                 },
                 &inputs,
             );
@@ -308,7 +346,7 @@ fn removing_the_system_model_mid_session_hides_only_what_it_alone_served() {
     let none = BTreeMap::new();
     let on = Switches {
         on: true,
-        beta: false,
+        user: true,
     };
     let before = vec![system_card(Readiness::Ready)];
     let after = vec![system_card(Readiness::NotHere(Reason::TurnedOff))];
@@ -356,7 +394,7 @@ fn the_order_picked_then_recommended_then_no_download_then_tier_then_running() {
     let cards = vec![system_card(Readiness::Ready), local_card(Readiness::Ready)];
     let on = Switches {
         on: true,
-        beta: false,
+        user: true,
     };
     let none = BTreeMap::new();
     let picked = BTreeMap::from([(Job::Bot, LOCAL.to_owned())]);
@@ -474,7 +512,7 @@ fn apple_s_ready_card_comes_first_over_an_installed_download() {
     let none = BTreeMap::new();
     let on = Switches {
         on: true,
-        beta: true,
+        user: true,
     };
     for automatic in [automatic.as_deref(), None] {
         let route = route(
@@ -504,9 +542,10 @@ fn apple_s_ready_card_comes_first_over_an_installed_download() {
 fn needs_decide_which_cards_can_serve_a_job() {
     let models = [entry(SYSTEM, Engine::AppleBuiltin, Verdict::Ships)];
     let none = BTreeMap::new();
+    // Every switch as never touched: on, but Bot's Beta (D-157).
     let on = Switches {
         on: true,
-        beta: false,
+        user: true,
     };
     let mut small = system_card(Readiness::Ready);
     small.context_tokens = 2_048;
@@ -561,7 +600,7 @@ fn a_model_missing_from_the_list_serves_nothing() {
                 spec,
                 Switches {
                     on: true,
-                    beta: true
+                    user: true
                 },
                 &inputs
             ),
@@ -584,6 +623,14 @@ fn the_jobs_flags_are_declared_and_off_only() {
             "D-130: a kill switch only"
         );
         assert_eq!(jobs::by_name(spec.job.name()), Some(spec));
+    }
+    // An engine's stop the signed file can't reach is no stop (AJ-E3810 R2).
+    for stop in super::engines::STOPS {
+        assert!(
+            crate::features::flags::DECLARED.contains(&stop.flag),
+            "{} isn't in the app's flags",
+            stop.flag.name
+        );
     }
     let on: Vec<&str> = jobs::JOBS
         .iter()
@@ -614,7 +661,6 @@ fn the_local_engine_serves_its_installed_model_and_automatic_picks_it() {
     use super::dto::{AiJob, AiJobState, AiJobWhy};
     use super::engines::Registry;
     use super::engines::apple::Apple;
-    use super::models::recommend::{AppleAi, HostChip, MacFacts};
     use super::service::answer_for;
     use crate::features::remote_config::Snapshot;
 
@@ -624,32 +670,21 @@ fn the_local_engine_serves_its_installed_model_and_automatic_picks_it() {
         &program,
         "#!/bin/sh\necho '{\"kind\":\"hello\",\"protocol\":3,\"gpu\":true,\"sandboxed\":false}'\ncat > /dev/null\n",
     );
-    let local_entry = entry(LOCAL, Engine::GgufLocal, Verdict::Beta);
-    let installed = Installed {
-        entry: local_entry.clone(),
-        sha256: "a".repeat(64),
-        size_bytes: 1,
-        installed_at_ms: 0,
-    };
+    let (local_entry, installed) = installed_local();
     let local = roomy_local(program, (dir.path().to_path_buf(), vec![installed]));
     let apple = Apple::with_program(Some(dir.path().join("no-apple-helper")));
     let engines = Registry::with(apple, local);
-    engines.probe();
+    engines.probe(&|_| true);
     let offered = [
         entry(SYSTEM, Engine::AppleBuiltin, Verdict::Beta),
         local_entry.clone(),
     ];
-    let cards = engines.cards(&offered);
+    let cards = engines.cards(&offered, &|_| true);
     let card = cards.iter().find(|c| c.model == LOCAL).unwrap();
     assert_eq!(card.ready, Readiness::Ready);
     assert!(card.uses_download && !card.running);
 
-    let mac = MacFacts {
-        chip: HostChip::Apple(Chip::M2),
-        memory_gb: 32,
-        free_disk_bytes: u64::MAX / 2,
-        apple_ai: AppleAi::Unavailable,
-    };
+    let mac = roomy_m2_without_apple_ai();
     let beta = |job: Job| job == Job::Bot;
     let jobs = answer_for(
         &engines,
@@ -668,7 +703,135 @@ fn the_local_engine_serves_its_installed_model_and_automatic_picks_it() {
     assert_eq!(
         review.state,
         AiJobState::BetaOff,
-        "the review is a Beta waiting for its switch (AJ-E3820 R4)"
+        "the review with its switch off stays off (D-157)"
     );
+    engines.release();
+}
+
+/// AJ-E3810 R2, ADR-0035 §11.4: `local_models_on` is the local engine's
+/// own stop, an `OffOnly` flag on by default. Turned off by the signed
+/// file, the engine gives no card, its helper isn't started by a probe,
+/// no downloaded model is recommended, and Bot falls back to Apple's
+/// model; the installed file stays. The same engines with the stop on
+/// start the helper and run Bot on the downloaded model (the control).
+/// macOS only, as every test that starts the local helper.
+#[cfg(target_os = "macos")]
+#[test]
+fn the_local_models_stop_hides_every_downloaded_model_and_bot_falls_back() {
+    use serde_json::json;
+
+    use super::dto::{AiJob, AiJobState, AiJobWhy};
+    use super::engines::apple::Apple;
+    use super::engines::local::{MODELS_ON, STOP};
+    use super::engines::{Registry, STOPS, stopped_formats};
+    use super::service::answer_for;
+    use crate::features::flags::{self, Flag};
+    use crate::features::remote_config::Snapshot;
+    use crate::features::remote_config::snapshot_fixtures::{facts, file};
+
+    assert_eq!(MODELS_ON.name, "local_models_on");
+    const { assert!(MODELS_ON.default, "on unless the file stops it") };
+    assert_eq!(
+        MODELS_ON.remote,
+        juggler_remote_config::RemoteMode::OffOnly,
+        "the file may stop it, never start it"
+    );
+    assert_eq!(STOPS, [STOP], "the local engine's stop is the one listed");
+
+    let mut registry = juggler_remote_config::Registry::new();
+    registry
+        .register(flags::section(&[&MODELS_ON]).unwrap())
+        .unwrap();
+    let with = |values: serde_json::Value| {
+        let file = file(json!({ "flags": { "schema": 1, "values": values } }));
+        Snapshot::build(&registry, Some(&file), &facts(1))
+    };
+    let stopped = with(json!({ "local_models_on": false }));
+    assert!(!flags::on_in(&stopped.effective, &MODELS_ON));
+    assert!(
+        flags::on_in(
+            &with(json!({ "local_models_on": true })).effective,
+            &MODELS_ON
+        ),
+        "on stays on"
+    );
+
+    let dir = tempfile::tempdir().unwrap();
+    let marker = dir.path().join("local-helper-started");
+    let program = dir.path().join("juggler-local-ai");
+    crate::test_support::script(
+        &program,
+        &format!(
+            "#!/bin/sh\ntouch '{}'\necho '{{\"kind\":\"hello\",\"protocol\":3,\"gpu\":true,\"sandboxed\":false}}'\ncat > /dev/null\n",
+            marker.display()
+        ),
+    );
+    let apple_helper = crate::test_support::script(
+        &dir.path().join("apple-helper"),
+        "#!/bin/sh\necho '{\"hello\":true,\"protocol\":2,\"available\":\"available\",\"context_size\":8192}'\ncat > /dev/null\n",
+    );
+    let (local_entry, installed) = installed_local();
+    let engines = Registry::with(
+        Apple::with_program(Some(apple_helper)),
+        roomy_local(program, (dir.path().to_path_buf(), vec![installed])),
+    );
+    let offered = [
+        entry(SYSTEM, Engine::AppleBuiltin, Verdict::Beta),
+        local_entry.clone(),
+    ];
+    // Apple's model is ready, but Apple Intelligence reads as unavailable
+    // to the recommendation, so with the stop on Automatic names the
+    // downloaded model.
+    let mac = roomy_m2_without_apple_ai();
+    let beta = |job: Job| job == Job::Bot;
+    let bot = |snapshot: &Snapshot| {
+        let jobs = answer_for(
+            &engines,
+            &offered,
+            std::slice::from_ref(&local_entry),
+            Some(&mac),
+            snapshot,
+            &beta,
+            &BTreeMap::new(),
+        );
+        jobs.into_iter()
+            .find(|info| info.job == AiJob::Bot)
+            .unwrap()
+    };
+    let stop_off = |flag: &Flag| flags::on_in(&stopped.effective, flag);
+
+    // Stopped: nothing of the local engine runs or is offered.
+    engines.probe(&stop_off);
+    assert!(!marker.exists(), "a stopped engine's helper isn't started");
+    assert_eq!(engines.stopped(&stop_off), [Engine::GgufLocal]);
+    assert_eq!(stopped_formats(&stop_off), [Engine::GgufLocal]);
+    assert!(
+        engines
+            .cards(&offered, &stop_off)
+            .iter()
+            .all(|card| card.model != LOCAL),
+        "no card for a downloaded model"
+    );
+    let fallback = bot(&stopped);
+    assert_eq!(fallback.state, AiJobState::Ready);
+    assert_eq!(
+        fallback.model_id.as_deref(),
+        Some(SYSTEM),
+        "Bot falls back to Apple's model"
+    );
+    assert_eq!(fallback.why, Some(AiJobWhy::Only));
+    assert!(dir.path().exists(), "the installed file's folder stays");
+
+    // The control: the same engines with the stop on.
+    let compiled = Snapshot::default();
+    engines.probe(&|flag: &Flag| flags::on_in(&compiled.effective, flag));
+    assert!(
+        marker.exists(),
+        "with the stop on the probe starts the helper"
+    );
+    assert!(stopped_formats(&|_| true).is_empty());
+    let local = bot(&compiled);
+    assert_eq!(local.model_id.as_deref(), Some(LOCAL));
+    assert_eq!(local.why, Some(AiJobWhy::Recommended));
     engines.release();
 }

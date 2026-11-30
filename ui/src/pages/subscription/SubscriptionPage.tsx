@@ -140,7 +140,7 @@ function AccountBody({ sub, onChanged, sessions, projects, accounts, now, onOpen
     renewal && !renewalRowVisible(renewal) ? renewal.text : null,
     sub.fee_usd != null ? `$${sub.fee_usd}/month` : null,
     appCount === undefined ? null : appCount === 1 ? "1 app" : `${appCount} apps`,
-    open > 0 ? `${open} open` : null,
+    open > 0 ? `${open} ${open === 1 ? "session" : "sessions"}` : null,
   ].filter((part): part is string => !!part);
   const folder = sub.profiles[0]?.id ?? null;
   return (
@@ -296,8 +296,8 @@ function AccountOverview({
       </Section>
       <div className={"grid grid-cols-1 gap-grid" + (affects ? "" : " @min-[900px]:grid-cols-2")}>
         {!affects && (
-          <Section title="Open now" icon={<IconPlay />} sub={open.length > 0 ? `${open.length} open` : undefined} testId="account-open">
-            <RowList rows={rows(open)} empty="Nothing open on this account now." within="account" />
+          <Section title="Open now" icon={<IconPlay />} sub={open.length > 0 ? `${open.length} ${open.length === 1 ? "session" : "sessions"}` : undefined} testId="account-open">
+            <RowList rows={rows(open)} empty="No sessions on this account now." within="account" />
           </Section>
         )}
         <Section title="Last used" icon={<IconHistory />} actions={items.length > open.length + recent.length ? <MoreLink label="All sessions" onOpen={() => showTab("sessions")} testId="account-all-sessions" /> : undefined} testId="account-recent">

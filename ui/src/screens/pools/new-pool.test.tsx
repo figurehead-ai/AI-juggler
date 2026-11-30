@@ -219,8 +219,8 @@ describe("AJ-E3007, AJ-E3011 the setup, start to end", () => {
     // One line, its full words its tooltip (the visual review: two lines
     // pushed the step's own row out of view).
     const joins = screen.getByTestId("new-pool-preview-joins");
-    expect(joins.getAttribute("title")).toMatch(/^Now: (no session open|\d+ open sessions?) · Later: every new session in ai-juggler$/);
-    expect(joins.firstChild?.textContent).toMatch(/^(None|\d+) open now · new ones join$/);
+    expect(joins.getAttribute("title")).toMatch(/^Now: (no sessions|\d+ sessions?) · Later: every new session in ai-juggler$/);
+    expect(joins.firstChild?.textContent).toMatch(/^(No sessions|\d+ sessions?) now · new ones join$/);
     expect(joins.className).toContain("truncate");
     // The step says how a desktop session takes part at most once.
     expect(screen.queryAllByTestId("new-pool-desktop-note").length).toBeLessThanOrEqual(1);

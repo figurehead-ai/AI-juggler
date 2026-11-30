@@ -127,7 +127,7 @@ export function Palette({
       >
         <IconPlus width={14} height={14} aria-hidden="true" />
         <span className="flex-1">Add a member</span>
-        <span className="font-mono text-muted" aria-label={`${sessions.length} open ${sessions.length === 1 ? "session" : "sessions"} can join`}>
+        <span className="font-mono text-muted" aria-label={`${sessions.length} running ${sessions.length === 1 ? "session" : "sessions"} can join`}>
           {sessions.length}
         </span>
         <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">

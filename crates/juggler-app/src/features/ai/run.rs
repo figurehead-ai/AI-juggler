@@ -576,6 +576,13 @@ pub fn generate_on(
                 ms,
             })
         }
+        // AJ-E3804 R3: the job stopped it (Bot's Stop): not a failure, so
+        // the status isn't Failed and nothing counts it as one.
+        Err(EngineError::Stopped) if stop.stopped() => {
+            log_event(state, "answer_stopped", serde_json::json!({ "ms": ms }));
+            set(service, |run| run.phase = Phase::Idle);
+            Err(AiFailure::TimedOut)
+        }
         Err(error) => {
             let failure = AiFailure::of(error, routed.engine);
             log_failure(state, failure, "answer", error);

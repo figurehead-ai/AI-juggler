@@ -256,10 +256,12 @@ macro_rules! app_commands {
             Write features::feed::commands::prefs::feed_unlean,
             Read  features::feed::summary::feed_line,
             Write features::feed::summary::feed_line_wrong,
+            Write features::digest::wrong::digest_line_wrong,
             Read  features::review::commands::review_turn,
             Read  features::review::commands::review_turn_ai,
             Write features::review::commands::review_wrong,
             Write features::bot::commands::bot_ask,
+            Write features::bot::commands::bot_stop,
             Read  features::bot::commands::bot_page,
             Read  features::bot::commands::bot_find,
             Read  features::bot::commands::bot_count,
@@ -1243,7 +1245,11 @@ pub fn run() {
             // watchdog ends with the app.
             use tauri::Manager;
             match app.try_state::<Arc<state::AppState>>() {
-                Some(state) => features::app::crash::before_exit(&state),
+                Some(state) => {
+                    // 0.5.3 (AJ-E805 R3): the usage reading kept in memory.
+                    usage_pipeline::save_kept(&state);
+                    features::app::crash::before_exit(&state);
+                }
                 None => features::app::crash::end_run(&data_dir),
             }
             if let Some(handover) = &handover {

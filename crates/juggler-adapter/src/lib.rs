@@ -48,6 +48,7 @@ pub mod screen_text;
 pub mod siblings;
 pub mod sign_in_page;
 pub mod spec;
+pub mod stored_turns;
 pub mod subagents;
 pub mod switching;
 pub mod system_tools;

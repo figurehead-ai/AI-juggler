@@ -37,8 +37,8 @@ describe("Show sessions from", () => {
   it("lists each app with what was found open in it", async () => {
     pane();
     const claude = await screen.findByTestId("desktop-app-claude-app");
-    await waitFor(() => expect(claude.textContent).toContain("1 open · Work Max"));
-    expect(screen.getByTestId("desktop-app-terminal").textContent).toContain("Nothing open now.");
+    await waitFor(() => expect(claude.textContent).toContain("1 session · Work Max"));
+    expect(screen.getByTestId("desktop-app-terminal").textContent).toContain("No sessions now.");
     // One name for it everywhere: ChatGPT, the host registry's.
     expect(screen.getByTestId("desktop-app-codex-app").textContent).toContain("ChatGPT");
     expect(screen.getByTestId("desktop-app-cursor")).toBeTruthy();
@@ -71,7 +71,7 @@ describe("Show sessions from", () => {
     const found = appsFound([live]);
     const ghostty = found.find((entry) => entry.app.id === "ghostty")!;
     expect(ghostty.app.name).toBe("Ghostty");
-    expect(foundWords(ghostty)).toBe("1 open · Work");
+    expect(foundWords(ghostty)).toBe("1 session · Work");
     expect(found.slice(0, 4).map((entry) => entry.app.id)).toEqual(["claude-app", "terminal", "codex-app", "cursor"]);
   });
 

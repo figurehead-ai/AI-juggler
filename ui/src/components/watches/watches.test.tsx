@@ -200,6 +200,18 @@ describe("AJ-E3816 Ended", () => {
     fireEvent.click(document.querySelector("[data-reason='first_fire'] [data-testid=watch-ended-forward]")!);
     await waitFor(() => expect(calls().some(([name, args]) => name === "watches_update" && Reflect.get(Object(args), "id") === "w-e2")).toBe(true));
   });
+
+  it("R4: an orphaned watch (its target removed) can be removed, by id", async () => {
+    await show(STATES.ended!);
+    fireEvent.click(await screen.findByTestId("watches-ended-fold"));
+    await waitFor(() => expect(screen.getAllByTestId("watch-ended-row")).toHaveLength(5));
+    const orphan = document.querySelector<HTMLElement>("[data-reason='target_gone']")!;
+    const id = orphan.dataset.watchId!;
+    const remove = within(orphan).getByTestId("watch-ended-remove");
+    expect(remove.getAttribute("aria-label")).toMatch(/^Remove/);
+    fireEvent.click(remove);
+    await waitFor(() => expect(calls()).toContainEqual(["watches_remove", { id }]));
+  });
 });
 
 describe("AJ-E3816 empty and many", () => {
@@ -315,6 +327,32 @@ describe("AJ-E3816 the form", () => {
     expect(screen.getByTestId("watch-form-remove")).toBeTruthy();
     fireEvent.click(screen.getByTestId("watch-form-save"));
     await waitFor(() => expect(calls().some(([name, args]) => name === "watches_update" && Reflect.get(Object(args), "id") === "w-a1")).toBe(true));
+  });
+
+  it("N-09: a session that has ended says the watch tells you once it's resumed; a running one says nothing", async () => {
+    const ended = { ...WATCHES_FIXTURE.sessions[0]!, id: "s-old", label: "old", status: "finished" };
+    await show(STATES.list!, { sources: { ...SOURCES, sessions: [...SOURCES.sessions, ended] } });
+    act(() => openWatches({ kind: "new", target: { kind: "session", id: "s-old" } }));
+    await waitFor(() => expect(screen.getByTestId("watch-condition-finishes")).toBeTruthy());
+    expect(screen.getByTestId("watch-not-running").textContent).toBe("It isn't running now: the watch tells you once it's resumed.");
+    // "Finishes" stays: a resumed session that finishes tells you.
+    expect(screen.getByTestId("watch-condition-finishes")).toBeTruthy();
+    plain(screen.getByTestId("watch-form").textContent ?? "");
+    // A running session picked beside it: one of them can tell you now.
+    fireEvent.click(screen.getByTestId("watch-target-add"));
+    fireEvent.click(document.querySelector("[data-key='session:s-api']")!);
+    expect(screen.queryByTestId("watch-not-running")).toBeNull();
+  });
+
+  it("N-10: Pause and Resume are named in one form, the action then the watch's words", async () => {
+    await show(STATES.list!);
+    await waitFor(() => expect(screen.getAllByTestId("watch-row")).toHaveLength(6));
+    const words = STATES.list!.watches.find((w) => w.watch.id === "w-a1")!.words;
+    expect(within(rowOf("w-a1")).getByRole("button", { name: `Pause: ${words}` })).toBeTruthy();
+    expect(within(rowOf("w-a1")).getByRole("button", { name: `Edit: ${words}` })).toBeTruthy();
+    fireEvent.click(within(rowOf("w-a1")).getByTestId("watch-pause"));
+    await waitFor(() => expect(within(rowOf("w-a1")).getByRole("button", { name: `Resume: ${words}` })).toBeTruthy());
+    for (const button of within(rowOf("w-a1")).getAllByRole("button")) expect(button.getAttribute("aria-label") ?? "", "no space before a colon").not.toMatch(/ :/);
   });
 
   it("Until it ends is offered only when every target is a session", async () => {

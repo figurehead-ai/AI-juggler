@@ -7,6 +7,8 @@
  * - a place's or an App's `kind`: "desktop", else a CLI App.
  * AI Juggler's own place, and anything else, has none.
  */
+import { hasTerminal } from "./tools";
+
 export type AppKind = "desktop" | "cli";
 
 /** An App's kind by its rail key or its backend id; `null` for anything
@@ -22,4 +24,18 @@ export function appKindOfKey(key: string | null | undefined): AppKind | null {
  * technology and the tooltip ("Desktop app", "CLI app"). */
 export function appKindWords(kind: AppKind): { word: string; name: string } {
   return kind === "cli" ? { word: "CLI", name: "CLI app" } : { word: "Desktop", name: "Desktop app" };
+}
+
+/** AJ-E1605 R7: the kind an App is shown as: a CLI App of a tool with no
+ * terminal (ZCode, run through its app; `hasTerminal`, its adapter's
+ * data) is shown as the desktop app it is. */
+export function shownAppKind(kind: AppKind, tool: string | null | undefined): AppKind {
+  return kind === "cli" && !hasTerminal(tool) ? "desktop" : kind;
+}
+
+/** A CLI App's tool, by its rail key (`cli|<tool>|…`); `null` for any
+ * other key. */
+export function toolOfKey(key: string | null | undefined): string | null {
+  if (!key?.startsWith("cli|")) return null;
+  return key.split("|")[1] || null;
 }

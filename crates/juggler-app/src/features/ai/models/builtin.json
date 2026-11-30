@@ -8,17 +8,17 @@
       "min_chip": "m1",
       "min_memory_gb": 8,
       "feed": "beta",
-      "feed_note": "Beta: preferred in 69 % of blind checks, but about 1 line in 5 got something wrong.",
+      "feed_note": "Preferred in 69 % of blind checks; about 1 line in 5 got something wrong.",
       "review": "beta",
-      "review_note": "Preferred over the plain review in 81 % of blind checks.",
+      "review_note": "Preferred over the plain review in 81 % of blind checks; about 1 in 7 had a wrong detail.",
       "attention": "ships",
       "attention_note": "Built from the facts; no misses in testing.",
       "chat": "beta",
-      "chat_note": "Preferred over the plain answer in 75 % of blind checks.",
+      "chat_note": "Preferred over the plain answer in 75 % of blind checks; about 1 in 50 had a wrong detail.",
       "digest": "beta",
-      "digest_note": "Preferred over the plain roundup in 64 % of blind checks.",
+      "digest_note": "Preferred over the plain roundup in 64 % of blind checks; none of the 17 tested had a wrong detail.",
       "watches": "not_yet",
-      "watches_note": "Fills in what it understands from your words; you check the form and save."
+      "watches_note": "Fills in only what it understands, and you save. In testing it filled no field wrong."
     }
   ]
 }

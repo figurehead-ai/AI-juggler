@@ -123,6 +123,7 @@ pub mod scan_signals;
 pub mod services;
 pub mod settings_keys;
 pub mod sign_in;
+pub mod stored_turns;
 pub mod subtasks;
 pub mod tool_summary;
 pub mod transcript;

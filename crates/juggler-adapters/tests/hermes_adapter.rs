@@ -641,3 +641,46 @@ fn the_users_homes_and_profiles_are_found_and_a_copy_leaves_sign_ins_and_session
         "sessions stay with the original"
     );
 }
+
+/// AJ-E1607 R2: the session host the app holds while an App's sessions
+/// run is a gateway AI Juggler starts and owns; the user's own `~/.hermes`
+/// gets none (their gateway is theirs), nor does a home a gateway AI
+/// Juggler didn't start already serves.
+#[test]
+fn the_session_host_is_an_owned_gateway_never_the_users_or_another() {
+    let kit = kit();
+    let adapter = adapter(&kit);
+    let dir = kit.accounts.join("a");
+    adapter.prepare_account(&dir).unwrap();
+    let host = adapter.session_host(&account(&dir)).unwrap();
+    let mut host = host.expect("a managed App's gateway");
+    let pid = juggler_adapters::hermes_gateway::running(&dir).expect("recorded before it returns");
+    assert!(host.running());
+    let forked = {
+        wait_for(|| dir.join(".worker.pid").exists());
+        worker(&dir)
+    };
+    host.stop();
+    wait_for(|| !juggler_adapter::process::alive(pid) && !juggler_adapter::process::alive(forked));
+
+    // The user's own home: none.
+    let own = kit.home.join(".hermes");
+    std::fs::create_dir_all(&own).unwrap();
+    assert!(adapter.session_host(&account(&own)).unwrap().is_none());
+
+    // A gateway AI Juggler didn't start serves the home: none.
+    let mut other = std::process::Command::new(&kit.bin)
+        .args(["gateway", "run"])
+        .env_clear()
+        .env("HOME", &kit.home)
+        .env("PATH", "/usr/bin:/bin")
+        .env(ENV_HOME, &dir)
+        .spawn()
+        .unwrap();
+    wait_for(|| juggler_adapters::hermes_gateway::running(&dir) == Some(other.id()));
+    assert!(adapter.session_host(&account(&dir)).unwrap().is_none());
+    let forked = worker(&dir);
+    adapter.stop_gateway(&account(&dir)).unwrap();
+    other.wait().unwrap();
+    wait_for(|| !juggler_adapter::process::alive(forked));
+}

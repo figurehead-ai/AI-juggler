@@ -176,7 +176,8 @@ export function listedOnly<C extends { id: number | string }, M extends { key: s
  * "task:…"): those rows are out of Needs you until then, as the bell
  * counts them. */
 export function useSnoozedSubjects(now: number): ReadonlySet<string> {
-  const list = usePagedList<NeedSnoozeInfo>("notices:snoozes", notificationsSnoozes, { pageSize: MAX_PAGE, keyOf: (row) => row.subject });
+  // AJ-E805 R3: one list wherever it's shown (read once for each change).
+  const list = usePagedList<NeedSnoozeInfo>("notices:snoozes", notificationsSnoozes, { pageSize: MAX_PAGE, keyOf: (row) => row.subject, shared: true });
   return useMemo(() => new Set(list.items.filter((row) => row.until_ms === null || row.until_ms > now).map((row) => row.subject)), [list.items, now]);
 }
 
@@ -184,7 +185,7 @@ export function useSnoozedSubjects(now: number): ReadonlySet<string> {
  * end. An updater form too, so Undo applies to the state as it is then.
  * Snoozes this window kept itself before 0.2 move over once. */
 export function useRailSnoozes(): [SnoozeState, (next: SnoozeState | ((current: SnoozeState) => SnoozeState)) => void] {
-  const list = usePagedList<NeedSnoozeInfo>("notices:snoozes", notificationsSnoozes, { pageSize: MAX_PAGE, keyOf: (row) => row.subject });
+  const list = usePagedList<NeedSnoozeInfo>("notices:snoozes", notificationsSnoozes, { pageSize: MAX_PAGE, keyOf: (row) => row.subject, shared: true });
   const snooze = useMemo(() => stateOf(list.items), [list.items]);
   const current = useRef(snooze);
   current.current = snooze;

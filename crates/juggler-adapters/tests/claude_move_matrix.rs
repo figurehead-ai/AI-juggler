@@ -1729,3 +1729,504 @@ fn e2328_a_worktree_another_profile_tidies_is_told() {
     assert_eq!(ClaudeMove.moves_checked(Some("5.11492.5")), Some(true));
     assert_eq!(ClaudeMove.moves_checked(Some("5.11610.2")), Some(false));
 }
+
+/// AJ-E2329: a watch line of Claude Code's (`artifact-comment-monitor`).
+fn watch_line(cli: &str, pages: &serde_json::Value) -> String {
+    serde_json::json!({"type": "artifact-comment-monitor", "v": 1, "sessionId": cli, "artifacts": pages})
+        .to_string()
+}
+
+/// AJ-E2329: `lines` added to the history at `path`.
+fn add_lines(path: &Path, lines: &[String]) {
+    let mut bytes = std::fs::read(path).unwrap();
+    for line in lines {
+        bytes.extend_from_slice(line.as_bytes());
+        bytes.push(b'\n');
+    }
+    std::fs::write(path, bytes).unwrap();
+}
+
+/// AJ-E2329: the lines of `kind` in the history at `path`, parsed.
+fn lines_of(path: &Path, kind: &str) -> Vec<serde_json::Value> {
+    std::fs::read_to_string(path)
+        .unwrap()
+        .lines()
+        .filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
+        .filter(|value| value["type"] == kind)
+        .collect()
+}
+
+/// AJ-E2329, the maintainer's case (17 notices on one moved
+/// conversation): moved to another account, every Artifact the family
+/// still watched is turned off by one line in its own history (a stopped
+/// one kept as it was, a fork's copy of its parent's lines left alone);
+/// the plan says how many stay with the source; Undo puts each history
+/// back byte for byte.
+#[test]
+fn e2329_watched_artifacts_are_turned_off_on_another_account() {
+    needs_clones!();
+    let lab = Lab::new();
+    let (a, b) = (lab.account("a"), lab.account("b"));
+    let cwd = lab.cwd();
+    record(&a, "local_main", "main", None, false, &cwd);
+    record(&a, "local_c1", "c1", Some("local_main"), false, &cwd);
+    let main = history(&a, SLUG, "main", 4, "a");
+    let child = history(&a, SLUG, "c1", 2, "c");
+    let armed = |ms: u64| serde_json::json!({"state": "armed", "writtenAtMs": ms, "title": "Page"});
+    let stopped = serde_json::json!({"state": "stopped", "writtenAtMs": 3, "title": "Old"});
+    add_lines(
+        &main,
+        &[
+            watch_line("main", &serde_json::json!({"p1": armed(1), "p3": stopped})),
+            watch_line(
+                "main",
+                &serde_json::json!({"p1": armed(1), "p2": armed(2), "p3": stopped}),
+            ),
+        ],
+    );
+    add_lines(
+        &child,
+        &[
+            watch_line("main", &serde_json::json!({"p1": armed(1)})),
+            watch_line("c1", &serde_json::json!({"p4": armed(4)})),
+        ],
+    );
+    let main_before = std::fs::read(&main).unwrap();
+    let child_before = std::fs::read(&child).unwrap();
+    let (mut txn, plan) = run(&lab, &lab.request(&a, &b, "main"), "e2329-ab");
+    assert_eq!(
+        plan.left,
+        vec![juggler_adapter::moving::Left::CommentReplies {
+            pages: 3,
+            called: "Artifact".into()
+        }]
+    );
+    let appended: Vec<&Path> = plan
+        .steps
+        .iter()
+        .filter_map(|step| match step {
+            MoveStep::AppendLine { path, .. } => Some(path.as_path()),
+            _ => None,
+        })
+        .collect();
+    let moved_main = b.code.join("projects").join(SLUG).join("main.jsonl");
+    let moved_child = b.code.join("projects").join(SLUG).join("c1.jsonl");
+    assert_eq!(appended, [moved_main.as_path(), moved_child.as_path()]);
+    // Every byte it had, then the one line: nothing watched, the stopped
+    // page as it was.
+    let now = std::fs::read(&moved_main).unwrap();
+    assert!(now.starts_with(&main_before));
+    let last = lines_of(&moved_main, "artifact-comment-monitor")
+        .pop()
+        .unwrap();
+    assert_eq!(
+        last,
+        serde_json::json!({"type": "artifact-comment-monitor", "v": 1, "sessionId": "main", "artifacts": {"p3": stopped}})
+    );
+    let child_lines = lines_of(&moved_child, "artifact-comment-monitor");
+    assert_eq!(
+        child_lines.len(),
+        3,
+        "the fork's copy of its parent's line stays"
+    );
+    assert_eq!(child_lines[2]["sessionId"], "c1");
+    assert_eq!(child_lines[2]["artifacts"], serde_json::json!({}));
+    // The published list is the source account's: not carried.
+    assert!(
+        read(&b.folder.join("local_main.json"))
+            .get("publishedArtifacts")
+            .is_none()
+    );
+    // Undo: both histories exactly as they were.
+    txn.undo(&Stopped::checked(), 9).unwrap();
+    assert_eq!(std::fs::read(&main).unwrap(), main_before);
+    assert_eq!(std::fs::read(&child).unwrap(), child_before);
+}
+
+/// AJ-E2329: between two profiles of one claude.ai account the watches
+/// keep working there: nothing is added to the history, nothing is said,
+/// and the record's list of what it published moves with it.
+#[test]
+fn e2329_one_account_keeps_its_watches_and_published_list() {
+    needs_clones!();
+    let lab = Lab::new();
+    let (a, b) = (lab.account("a"), lab.account("b"));
+    // Profile b on account a: the same account and organization.
+    let same = b.host.join(format!("claude-code-sessions/acct-a/{ORG}"));
+    std::fs::create_dir_all(&same).unwrap();
+    std::fs::remove_dir_all(&b.folder).unwrap();
+    std::fs::write(
+        b.code.join(".claude.json"),
+        format!(r#"{{"oauthAccount":{{"accountUuid":"acct-a","organizationUuid":"{ORG}"}}}}"#),
+    )
+    .unwrap();
+    let cwd = lab.cwd();
+    record(&a, "local_main", "main", None, false, &cwd);
+    let path = a.folder.join("local_main.json");
+    let mut value = read(&path);
+    value["publishedArtifacts"] = serde_json::json!([{"url": "https://example.invalid/a/1", "title": "Page", "sourcePath": "/w/page.html", "updatedAt": 1}]);
+    std::fs::write(&path, serde_json::to_vec(&value).unwrap()).unwrap();
+    let main = history(&a, SLUG, "main", 4, "a");
+    add_lines(
+        &main,
+        &[watch_line(
+            "main",
+            &serde_json::json!({"p1": {"state": "armed", "writtenAtMs": 1, "title": "Page"}}),
+        )],
+    );
+    let before = std::fs::read(&main).unwrap();
+    let (_txn, plan) = run(&lab, &lab.request(&a, &b, "main"), "e2329-same");
+    assert!(plan.left.is_empty());
+    assert!(
+        !plan
+            .steps
+            .iter()
+            .any(|step| matches!(step, MoveStep::AppendLine { .. }))
+    );
+    let moved = b.code.join("projects").join(SLUG).join("main.jsonl");
+    assert!(std::fs::read(&moved).unwrap().starts_with(&before));
+    assert_eq!(lines_of(&moved, "artifact-comment-monitor").len(), 1);
+    assert_eq!(
+        read(&same.join("local_main.json"))["publishedArtifacts"][0]["title"],
+        "Page"
+    );
+}
+
+/// AJ-E2329: Claude Code folder to folder, the target's account unknown
+/// (not signed in yet): counted as another account, so the watches are
+/// turned off there too.
+#[test]
+fn e2329_an_unknown_target_account_counts_as_another() {
+    needs_clones!();
+    let lab = Lab::new();
+    let (a, b) = (lab.account("a"), lab.account("b"));
+    std::fs::remove_file(b.code.join(".claude.json")).unwrap();
+    let main = history(&a, SLUG, "main", 4, "a");
+    add_lines(
+        &main,
+        &[watch_line(
+            "main",
+            &serde_json::json!({"p1": {"state": "armed", "writtenAtMs": 1}}),
+        )],
+    );
+    let mut request = lab.request(&a, &b, "main");
+    for side in [&mut request.source, &mut request.target] {
+        side.host_dir = None;
+        side.version = Some("2.1.330".into());
+    }
+    let (_, plan) = run(&lab, &request, "e2329-cli");
+    assert_eq!(plan.left.len(), 1);
+    let moved = b.code.join("projects").join(SLUG).join("main.jsonl");
+    let last = lines_of(&moved, "artifact-comment-monitor").pop().unwrap();
+    assert_eq!(last["artifacts"], serde_json::json!({}));
+}
+
+/// AJ-E2329 R9: a move as 0.5.0 to 0.5.2 made it between two accounts
+/// (the history carried as it was), recorded as the engine records one.
+fn moved_as_052(lab: &Lab, request: &MoveRequest, id: &str) -> juggler_adapter::moving::Moved {
+    moved_after(lab, request, id, &[], true).0
+}
+
+/// AJ-E2329 R11: a move planned with AI Juggler's record of `earlier`
+/// (without the watch line, as 0.5.2 made it, when `as_052`), backed up and
+/// applied, and recorded as the journal keeps it.
+fn moved_after(
+    lab: &Lab,
+    request: &MoveRequest,
+    id: &str,
+    earlier: &[juggler_adapter::moving::Moved],
+    as_052: bool,
+) -> (juggler_adapter::moving::Moved, Transaction) {
+    let mut plan = ClaudeMove.plan_with(request, earlier).unwrap();
+    if as_052 {
+        plan.steps
+            .retain(|step| !matches!(step, MoveStep::AppendLine { .. }));
+        plan.left.clear();
+    }
+    let mut txn = Transaction::begin(
+        &lab.moves,
+        id,
+        "claude-code",
+        request.clone(),
+        plan.clone(),
+        None,
+        1,
+    )
+    .unwrap();
+    let stopped = Stopped::checked();
+    txn.back_up(&stopped).unwrap();
+    txn.apply(&stopped, 0).unwrap();
+    let cold = txn.verify_cold(Vec::new()).unwrap();
+    assert!(cold.passed(), "{:?}", cold.failures());
+    let at_move = txn
+        .manifest
+        .entries
+        .iter()
+        .filter_map(|e| match &e.before {
+            juggler_handover::moving::state::State::File(file) => Some((e.path.clone(), file.size)),
+            _ => None,
+        })
+        .collect();
+    let moved = juggler_adapter::moving::Moved {
+        request: request.clone(),
+        plan,
+        at_move,
+    };
+    (moved, txn)
+}
+
+/// AJ-E2329 R11: the pages the last watch line of `cli` in `path` names,
+/// with their states.
+fn last_watch(path: &Path, cli: &str) -> serde_json::Value {
+    lines_of(path, "artifact-comment-monitor")
+        .into_iter()
+        .rfind(|line| line["sessionId"] == cli)
+        .map_or(serde_json::Value::Null, |line| line["artifacts"].clone())
+}
+
+/// AJ-E2329 R11: A to B on 0.5.3 stops A's pages; back to A brings back
+/// exactly those, as they were (the move screen says so), and leaves the
+/// page the user stopped themselves stopped; Undo of the way back puts the
+/// history back byte for byte.
+#[test]
+fn e2329_a_to_b_and_back_to_a_brings_the_replies_back() {
+    needs_clones!();
+    let lab = Lab::new();
+    let (a, b) = (lab.account("a"), lab.account("b"));
+    let cwd = lab.cwd();
+    record(&a, "local_main", "main", None, false, &cwd);
+    let main = history(&a, SLUG, "main", 4, "a");
+    let armed = |ms: u64| serde_json::json!({"state": "armed", "writtenAtMs": ms, "title": "Page"});
+    let user_stop = serde_json::json!({"state": "stopped", "writtenAtMs": 3, "title": "Mine"});
+    add_lines(
+        &main,
+        &[watch_line(
+            "main",
+            &serde_json::json!({"p1": armed(1), "p2": armed(2), "p3": user_stop}),
+        )],
+    );
+    let (there, _) = moved_after(&lab, &lab.request(&a, &b, "main"), "e2329-ab", &[], false);
+    let on_b = b.code.join("projects").join(SLUG).join("main.jsonl");
+    assert_eq!(
+        last_watch(&on_b, "main"),
+        serde_json::json!({"p3": user_stop})
+    );
+    let back = lab.request(&b, &a, "main");
+    let plan = ClaudeMove
+        .plan_with(&back, std::slice::from_ref(&there))
+        .unwrap();
+    assert_eq!(
+        plan.carried,
+        vec![juggler_adapter::moving::Carried::CommentReplies {
+            pages: 2,
+            called: "Artifact".into()
+        }]
+    );
+    assert!(plan.left.is_empty(), "{:?}", plan.left);
+    let before = std::fs::read(&on_b).unwrap();
+    let (_, mut txn) = moved_after(&lab, &back, "e2329-ba", std::slice::from_ref(&there), false);
+    assert_eq!(
+        last_watch(&main, "main"),
+        serde_json::json!({"p1": armed(1), "p2": armed(2), "p3": user_stop})
+    );
+    txn.undo(&Stopped::checked(), 5).unwrap();
+    assert_eq!(std::fs::read(&on_b).unwrap(), before);
+}
+
+/// AJ-E2329 R11 (a): 0.5.2 moved A to B (nothing added); 0.5.3 moves it
+/// back to A: A's own pages are never stopped; a page B watched since is.
+#[test]
+fn e2329_back_to_the_publisher_after_052_keeps_its_own_pages() {
+    needs_clones!();
+    let lab = Lab::new();
+    let (a, b) = (lab.account("a"), lab.account("b"));
+    record(&a, "local_main", "main", None, false, &lab.cwd());
+    let main = history(&a, SLUG, "main", 4, "a");
+    let armed = |ms: u64| serde_json::json!({"state": "armed", "writtenAtMs": ms, "title": "Page"});
+    add_lines(
+        &main,
+        &[watch_line("main", &serde_json::json!({"p1": armed(1)}))],
+    );
+    let first = moved_as_052(&lab, &lab.request(&a, &b, "main"), "e2329-052-ab");
+    let on_b = b.code.join("projects").join(SLUG).join("main.jsonl");
+    add_lines(
+        &on_b,
+        &[watch_line(
+            "main",
+            &serde_json::json!({"p1": armed(1), "p5": armed(5)}),
+        )],
+    );
+    let back = lab.request(&b, &a, "main");
+    let plan = ClaudeMove
+        .plan_with(&back, std::slice::from_ref(&first))
+        .unwrap();
+    assert!(plan.carried.is_empty(), "{:?}", plan.carried);
+    assert_eq!(
+        plan.left,
+        vec![juggler_adapter::moving::Left::CommentReplies {
+            pages: 1,
+            called: "Artifact".into()
+        }]
+    );
+    moved_after(
+        &lab,
+        &back,
+        "e2329-052-ba",
+        std::slice::from_ref(&first),
+        false,
+    );
+    assert_eq!(
+        last_watch(&main, "main"),
+        serde_json::json!({"p1": armed(1)})
+    );
+}
+
+/// AJ-E2329 R11: a conversation started on C (its page p9), moved to A on
+/// 0.5.3 (C's page stopped), to B, and back to A: only A's page answers
+/// again on A; C's stays stopped.
+#[test]
+fn e2329_a_third_accounts_page_stays_stopped() {
+    needs_clones!();
+    let lab = Lab::new();
+    let (c, a, b) = (lab.account("c"), lab.account("a"), lab.account("b"));
+    record(&c, "local_main", "main", None, false, &lab.cwd());
+    let main = history(&c, SLUG, "main", 4, "c");
+    let armed = |ms: u64| serde_json::json!({"state": "armed", "writtenAtMs": ms, "title": "Page"});
+    add_lines(
+        &main,
+        &[watch_line("main", &serde_json::json!({"p9": armed(9)}))],
+    );
+    let (to_a, _) = moved_after(&lab, &lab.request(&c, &a, "main"), "e2329-ca", &[], false);
+    let on_a = a.code.join("projects").join(SLUG).join("main.jsonl");
+    add_lines(
+        &on_a,
+        &[watch_line("main", &serde_json::json!({"p1": armed(1)}))],
+    );
+    let mut journal = vec![to_a];
+    let (to_b, _) = moved_after(
+        &lab,
+        &lab.request(&a, &b, "main"),
+        "e2329-ab3",
+        &journal,
+        false,
+    );
+    journal.push(to_b);
+    let back = lab.request(&b, &a, "main");
+    let plan = ClaudeMove.plan_with(&back, &journal).unwrap();
+    assert_eq!(
+        plan.carried,
+        vec![juggler_adapter::moving::Carried::CommentReplies {
+            pages: 1,
+            called: "Artifact".into()
+        }]
+    );
+    moved_after(&lab, &back, "e2329-ba3", &journal, false);
+    assert_eq!(
+        last_watch(&on_a, "main"),
+        serde_json::json!({"p1": armed(1)})
+    );
+}
+
+/// AJ-E2329 R9 and R10: a conversation 0.5.2 moved to another account
+/// still watches its 2 pages there; the check finds it (a page first
+/// watched on the new account left alone, a fork's copied line too), the
+/// repair stops exactly those, the check then finds nothing, and Undo puts
+/// the history back byte for byte. Between two profiles of one account
+/// there is nothing to find.
+#[test]
+fn e2329_an_older_moves_watches_are_found_and_stopped() {
+    needs_clones!();
+    let lab = Lab::new();
+    let (a, b) = (lab.account("a"), lab.account("b"));
+    let cwd = lab.cwd();
+    record(&a, "local_main", "main", None, false, &cwd);
+    let main = history(&a, SLUG, "main", 4, "a");
+    let armed = |ms: u64| serde_json::json!({"state": "armed", "writtenAtMs": ms, "title": "Page"});
+    add_lines(
+        &main,
+        &[
+            watch_line("main", &serde_json::json!({"p1": armed(1), "p2": armed(2)})),
+            watch_line("other", &serde_json::json!({"p9": armed(9)})),
+        ],
+    );
+    let moved = moved_as_052(&lab, &lab.request(&a, &b, "main"), "e2329-052");
+    let on_b = b.code.join("projects").join(SLUG).join("main.jsonl");
+    // On B since: a page of B's own.
+    add_lines(
+        &on_b,
+        &[watch_line(
+            "main",
+            &serde_json::json!({"p1": armed(1), "p2": armed(2), "p5": armed(5)}),
+        )],
+    );
+    let found = ClaudeMove.left_watching(std::slice::from_ref(&moved));
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(found[0].pages, 2);
+    assert_eq!(found[0].history, on_b);
+    assert_eq!(found[0].host.as_deref(), Some(b.host.as_path()));
+    assert_eq!(found[0].left.as_deref(), Some(a.host.as_path()));
+    assert!(!found[0].unknown);
+    let plan = ClaudeMove.stop_watching(&found[0]);
+    assert!(plan.can_move(), "{:?}", plan.refusals);
+    assert_eq!(
+        plan.left,
+        vec![juggler_adapter::moving::Left::CommentReplies {
+            pages: 2,
+            called: "Artifact".into()
+        }]
+    );
+    let before = std::fs::read(&on_b).unwrap();
+    let request = MoveRequest {
+        conversation: "main".into(),
+        source: lab.request(&b, &b, "main").source,
+        target: lab.request(&b, &b, "main").target,
+        notes: NotesChoice::KeepTarget,
+    };
+    let mut txn = Transaction::begin(
+        &lab.moves,
+        "e2329-repair",
+        "claude-code",
+        request,
+        plan,
+        None,
+        2,
+    )
+    .unwrap();
+    let stopped = Stopped::checked();
+    txn.back_up(&stopped).unwrap();
+    txn.apply(&stopped, 0).unwrap();
+    assert!(txn.verify_cold(Vec::new()).unwrap().passed());
+    let last = lines_of(&on_b, "artifact-comment-monitor").pop().unwrap();
+    assert_eq!(last["sessionId"], "main");
+    assert_eq!(last["artifacts"], serde_json::json!({"p5": armed(5)}));
+    assert!(
+        ClaudeMove
+            .left_watching(std::slice::from_ref(&moved))
+            .is_empty()
+    );
+    // Stopping again: nothing left, refused in words.
+    let again = ClaudeMove.stop_watching(&found[0]);
+    assert!(!again.can_move());
+    txn.undo(&stopped, 3).unwrap();
+    assert_eq!(std::fs::read(&on_b).unwrap(), before);
+
+    // One account on both sides: nothing to find.
+    let lab = Lab::new();
+    let (a, b) = (lab.account("a"), lab.account("b"));
+    let same = b.host.join(format!("claude-code-sessions/acct-a/{ORG}"));
+    std::fs::create_dir_all(&same).unwrap();
+    std::fs::remove_dir_all(&b.folder).unwrap();
+    std::fs::write(
+        b.code.join(".claude.json"),
+        format!(r#"{{"oauthAccount":{{"accountUuid":"acct-a","organizationUuid":"{ORG}"}}}}"#),
+    )
+    .unwrap();
+    record(&a, "local_main", "main", None, false, &lab.cwd());
+    let main = history(&a, SLUG, "main", 4, "a");
+    add_lines(
+        &main,
+        &[watch_line("main", &serde_json::json!({"p1": armed(1)}))],
+    );
+    let moved = moved_as_052(&lab, &lab.request(&a, &b, "main"), "e2329-same-052");
+    assert!(ClaudeMove.left_watching(&[moved]).is_empty());
+}

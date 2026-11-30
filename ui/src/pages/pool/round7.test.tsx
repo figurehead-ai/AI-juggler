@@ -176,7 +176,7 @@ describe("round 7 #5: the desktop lists follow the pool's members", () => {
 
 // #6 (aij-test run 3): the pool page was open before the aij-test session
 // started and never showed it; after aij-test quit its App still said
-// "1 open now". The page follows the app's session events, live.
+// "1 session now". The page follows the app's session events, live.
 describe("round 7 #6: the pool page follows sessions live", () => {
   const POOL = "pool-live";
   const APP = "app:claude-app:/Users/you/Profiles/aij-test";
@@ -217,7 +217,7 @@ describe("round 7 #6: the pool page follows sessions live", () => {
 
   it("a session event, with no navigation, adds the node and the recipient; an end event takes away the open count", async () => {
     render(<Page />);
-    await waitFor(() => expect(screen.getByTestId("canvas-rule-open").textContent).toBe("No session open yet · new ones join"));
+    await waitFor(() => expect(screen.getByTestId("canvas-rule-open").textContent).toBe("No sessions yet · new ones join"));
     expect(screen.queryByTestId("canvas-desktop-session")).toBeNull();
     expect(screen.getByTestId("to-list").textContent).toBe("");
 
@@ -227,13 +227,13 @@ describe("round 7 #6: the pool page follows sessions live", () => {
     act(() => void window.dispatchEvent(new Event(PREVIEW_SESSIONS_UPDATED)));
     expect((await screen.findByTestId("canvas-desktop-session")).textContent).toContain("Say hello to lab");
     expect(screen.getByTestId("to-list").textContent).toBe("Say hello to lab · Claude app · aij-test");
-    await waitFor(() => expect(screen.getByTestId("canvas-rule-open").textContent).toBe("1 open now · new ones join"));
+    await waitFor(() => expect(screen.getByTestId("canvas-rule-open").textContent).toBe("1 session now · new ones join"));
 
     // aij-test quits: its conversation closes (the conversations' event).
     (await poolRules(POOL)).members[0]!.sessions = 0;
     Object.assign(window, { __AIJ_DESKTOP_SESSIONS__: { [POOL]: [] } });
     act(() => void window.dispatchEvent(new Event("aij:preview-conversations-changed")));
-    await waitFor(() => expect(screen.getByTestId("canvas-rule-open").textContent).toBe("No session open yet · new ones join"));
+    await waitFor(() => expect(screen.getByTestId("canvas-rule-open").textContent).toBe("No sessions yet · new ones join"));
     expect(screen.queryByTestId("canvas-desktop-session")).toBeNull();
     expect(screen.getByTestId("to-list").textContent).toBe("");
   });

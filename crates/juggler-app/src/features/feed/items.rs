@@ -149,6 +149,9 @@ fn session_author(session: &FeedSession) -> FeedAuthorInfo {
         folder: session.folder.clone(),
         folder_label: session.folder_label.clone(),
         desktop: session.kind.as_deref() == Some("desktop"),
+        // Marked on the page, by its tool (`turns::mark`).
+        turn_ends: false,
+        app: None,
     }
 }
 

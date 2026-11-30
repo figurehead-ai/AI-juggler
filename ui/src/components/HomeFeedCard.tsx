@@ -18,19 +18,21 @@
  * its things in place. The unread dot (6 px, ink-2, never the accent)
  * clears once it's read.
  */
-import { useState, type JSX } from "react";
+import { memo, useState, type JSX, type ReactNode } from "react";
 import { HomeFeedDigest } from "./HomeFeedDigest";
 import { POST, PostAttachment, PostAvatar, PostThread, Story } from "./HomeFeedParts";
 import { GestureBar, WhyPanel } from "./HomeFeedGestures";
-import { TurnReview } from "./TurnReview";
+import { AiTag, TurnReview } from "./TurnReview";
 import { FeedSummary } from "./FeedSummary";
 import { exactWhen, feedWhen, rollupSentence, said, sentence } from "../lib/feed-words";
 import { attachmentOf, changesOf, postAuthor, story, type Attachment, type PostAuthor, type StoryPart } from "../lib/feed-story";
 import { stateOf, threadOf, type FeedCard, type FeedThing } from "../lib/feed-rollup";
+import { isTurnPost, ROLLUP_NAMED, rollupStory, threadStory, turnStory, type Told } from "../lib/feed-standup";
 import { needWord, type RailItem } from "../lib/rail-items";
 import type { FeedItemInfo } from "../lib/ipc/feed";
 import type { ReviewAsk } from "../lib/ipc/turn-review";
 import { useAiJob } from "../lib/ai-availability";
+import { useKnownPlaces } from "../lib/places";
 
 /** What a post's controls do (Home's handlers). */
 export interface CardActions {
@@ -76,16 +78,68 @@ function asStory(parts: ReturnType<typeof sentence>, author: PostAuthor): StoryP
 
 /** The calm line: the author in bold, its profile, when (the exact
  * time in its name). */
-function Who({ id, author, at, when, unread }: { id: string; author: PostAuthor; at: number; when: string; unread: boolean }): JSX.Element {
+function Who({ id, author, at, when, unread, meta }: { id: string; author: PostAuthor; at: number; when: string; unread: boolean; meta?: ReactNode }): JSX.Element {
   return (
-    <p className="flex min-w-0 items-baseline gap-1.5 text-meta text-muted">
-      <span id={`${id}-who`} className="flex min-w-0 items-baseline gap-1.5">
-        <b className="shrink-0 font-semibold text-ink">{author.name}</b>
-        {author.place && <span className="truncate">· {author.place}</span>}
+    <p className="flex min-w-0 items-start gap-1.5 text-meta text-muted">
+      {/* 0.5.3 H18: at 390 px the meta ran over the time, then (clipped)
+          lost its words. Its parts wrap as wholes on `.meta-line` (the
+          rail's and Your apps' pattern: the "·" a wrapped part would start
+          its line with is clipped), and the time keeps its own place. The
+          spoken name keeps its separators (sr-only). */}
+      <span id={`${id}-who`} className="block min-w-0 flex-1 overflow-hidden">
+        <span className="meta-line items-baseline">
+          <b className="shrink-0 whitespace-nowrap font-semibold text-ink">{author.name}</b>
+          {author.place && <span className="min-w-0 max-w-full truncate"><span className="sr-only">, </span>{author.place}</span>}
+          {meta}
+        </span>
         {unread && <span className="sr-only">, unread</span>}
       </span>
       <time className="shrink-0" dateTime={new Date(at).toISOString()} title={exactWhen(at)} aria-label={exactWhen(at)}>· {when}</time>
     </p>
+  );
+}
+
+/** What a post's words are made of: its story's parts; for an app
+ * session's turn (AJ-E3705 Part B), the title when it moved to the meta
+ * line, what follows the lead, and whether it is one turn's (the AI
+ * summary's line then takes the lead's place: the facts and the status
+ * stay code's). */
+function viewOf(card: FeedCard, post: FeedItemInfo, follow: readonly FeedItemInfo[] | undefined, author: PostAuthor, now: number): { parts: StoryPart[]; meta: string | null; rest: StoryPart[]; single: boolean } {
+  const { parts, told } = toldOf(card, post, follow ?? [], author, now);
+  return { parts, meta: told?.meta ?? null, rest: told?.rest ?? [], single: told !== null && (follow?.length ?? 0) === 0 };
+}
+
+/** A post's sentence: its story, or (AJ-E3705 Part B, D-157) the AI
+ * summary's line in its lead's place, tagged AI, then the facts and the
+ * status, which stay code's. */
+function Sentence({ parts, ai, single, rest, onOpen, onPool, onItem }: { parts: readonly StoryPart[]; ai: string | null; single: boolean; rest: readonly StoryPart[]; onOpen: () => void; onPool: () => void; onItem: (item: FeedItemInfo) => void }): JSX.Element {
+  if (ai === null || !single) return <Story parts={parts} onOpen={onOpen} onPool={onPool} onItem={onItem} />;
+  return (
+    <>
+      <AiTag /> <span data-testid="feed-summary-line">{ai}</span>
+      {/[.!?…”]$/u.test(ai) ? "" : "."}
+      <Story parts={rest} onOpen={onOpen} onPool={onPool} />
+    </>
+  );
+}
+
+/** The meta line's place and, when the lead said the title, the
+ * title's chip ("· api · Date parser"). */
+function Meta({ post, title, onOpen }: { post: FeedItemInfo; title: string | null; onOpen: () => void }): JSX.Element | null {
+  const where = whereOf(post);
+  if (!where && !title) return null;
+  return (
+    <>
+      {where && <span className="min-w-0 max-w-full truncate" data-testid="feed-meta-where"><span className="sr-only">, </span>{where}</span>}
+      {title && (
+        <span className="min-w-0 max-w-full">
+          <span className="sr-only">, </span>
+          <button type="button" title={title} onClick={onOpen} className="max-w-full truncate rounded-md bg-accent-soft px-1.5 text-left align-baseline font-semibold text-accent-hi outline-none hover:bg-accent/20 focus-visible:ring-1 focus-visible:ring-accent/60" data-testid="feed-meta-title">
+            {title}
+          </button>
+        </span>
+      )}
+    </>
   );
 }
 
@@ -102,12 +156,16 @@ function Review({ sessionId, subject, onReview }: { sessionId: string; subject: 
 const TURN_ENDS = new Set(["finished", "failed", "crashed", "ended", "stopped"]);
 
 /** AJ-E3820 R3, R5: the post's turn, as its review asks for it, when the
- * review covers it: a turn's end of a command-line App whose tool the
- * review job covers (the AI query says which), with its session or
- * conversation. */
-function reviewAskOf(card: FeedCard, post: FeedItemInfo, covers: readonly string[] | undefined): ReviewAsk | null {
+ * review covers it: a turn's end of an App whose tool the review job
+ * covers (the AI query says which) and whose turn ends AI Juggler sees
+ * (AJ-E3705: the post says so, `turn_ends`, for a desktop app's too:
+ * the Claude app's Code tab, the Codex app), with its session or
+ * conversation. A post that doesn't say keeps the old rule: a
+ * command-line App's. */
+function reviewAskOf(card: Pick<FeedCard, "rolled">, post: FeedItemInfo, covers: readonly string[] | undefined): ReviewAsk | null {
   const provider = post.author.provider;
-  if (card.rolled || !TURN_ENDS.has(post.kind) || !provider || post.author.desktop || !covers?.includes(provider)) return null;
+  const seen = post.author.turn_ends ?? !post.author.desktop;
+  if (card.rolled || !TURN_ENDS.has(post.kind) || !provider || !seen || !covers?.includes(provider)) return null;
   const { session_id, account_id, conversation_id } = post.target;
   if (!session_id && !(account_id && conversation_id)) return null;
   return { session_id, account_id, conversation_id, until_ms: post.at_ms, ended: post.kind };
@@ -122,15 +180,42 @@ function PostReview({ card, post }: { card: FeedCard; post: FeedItemInfo }): JSX
 
 /** AJ-E3831 (D-154): the post's AI summary, when its Beta runs and it
  * covers the turn (the same turns the review covers). */
-function PostSummary({ card, post }: { card: FeedCard; post: FeedItemInfo }): JSX.Element | null {
+function PostSummary({ card, post, onLine, inline }: { card: FeedCard; post: FeedItemInfo; onLine: (line: string | null) => void; inline: boolean }): JSX.Element | null {
   const ask = reviewAskOf(card, post, useAiJob("feed")?.covers);
-  return ask ? <FeedSummary ask={ask} /> : null;
+  return ask ? <FeedSummary ask={ask} onLine={inline ? onLine : undefined} /> : null;
+}
+
+/** AJ-E3705 Part B: where the post was, on the meta line ("· api"): its
+ * project, else its folder's name, for an app session's turn or its
+ * fallback. */
+function whereOf(post: FeedItemInfo): string | null {
+  if (!isTurnPost(post) && post.kind !== "worked") return null;
+  return post.facts.project ?? post.facts.cwd?.split("/").filter(Boolean).pop() ?? null;
+}
+
+/** The post's story: an app session's turn told as at a stand-up (a
+ * thread's, a rollup's), else the template's (`lib/feed-story`). */
+function toldOf(card: FeedCard, post: FeedItemInfo, follow: readonly FeedItemInfo[], author: PostAuthor, now: number): { parts: StoryPart[]; told: Told | null } {
+  if (card.rolled) {
+    const heads = card.things.map(stateOf);
+    if (heads.every(isTurnPost)) return { parts: rollupStory(author.place ?? author.name, heads, now), told: null };
+    return { parts: asStory(rollupSentence(card.head.kind, card.things.length, card.head), author), told: null };
+  }
+  if (!isTurnPost(post)) return { parts: story(post), told: null };
+  const told = follow.length > 0 ? threadStory(post, follow, now) : turnStory(post);
+  return { parts: [...told.lead, ...told.rest], told };
 }
 
 /** A rollup's things: three, then Show all in place. */
-function Rolled({ card, now, actions }: { card: FeedCard; now: number; actions: CardActions }): JSX.Element {
+function Rolled({ card, now, actions }: { card: FeedCard; now: number; actions: CardActions }): JSX.Element | null {
   const [all, setAll] = useState(false);
-  const shown = all ? card.things : card.things.slice(0, SAMPLES);
+  // 0.5.3 H14: a stand-up rollup's sentence names its first sessions as
+  // chips that open them; the list holds only the rest, never a second
+  // naming.
+  const named = card.things.every((thing) => isTurnPost(stateOf(thing))) ? ROLLUP_NAMED : 0;
+  const rest = card.things.slice(named);
+  const shown = all ? rest : rest.slice(0, SAMPLES);
+  if (rest.length === 0) return null;
   return (
     <div className="mb-2 ml-0.5 border-l-2 border-divider py-0.5 pl-3">
       <ul className="flex flex-col gap-0.5" data-testid="feed-rollup">
@@ -145,9 +230,9 @@ function Rolled({ card, now, actions }: { card: FeedCard; now: number; actions: 
           );
         })}
       </ul>
-      {card.things.length > SAMPLES && (
+      {rest.length > SAMPLES && (
         <button type="button" aria-expanded={all} onClick={() => setAll((was) => !was)} className="rounded text-label text-ink-2 outline-none hover:underline focus-visible:ring-1 focus-visible:ring-accent/60" data-testid="feed-rollup-all">
-          {all ? "Show fewer" : `Show all ${card.things.length}`}
+          {all ? "Show fewer" : `Show all ${rest.length}`}
         </button>
       )}
     </div>
@@ -161,7 +246,8 @@ function attachmentOfCard(card: FeedCard, post: FeedItemInfo, follow: readonly F
   return card.rolled ? changesOf(card.things.flatMap((thing) => thing.items)) : attachmentOf(post, follow);
 }
 
-export function HomeFeedCard({ card, pos, now, unread, fresh, actions, onLeaned, onSettled }: {
+/** What a post is drawn from. */
+interface HomeFeedCardProps {
   card: FeedCard;
   pos: number;
   now: number;
@@ -173,9 +259,26 @@ export function HomeFeedCard({ card, pos, now, unread, fresh, actions, onLeaned,
   /** Its why was closed: the lean now acts on it too (0.5.2 G24: a
    * "less" post folds, a "more" one rises). */
   onSettled?: (key: string) => void;
-}): JSX.Element {
+}
+
+/** AJ-E805 R3 (idle CPU): a post draws again only when what it shows can
+ * have changed: its card (kept as it was while equal, `keepCards`), its
+ * place, the clock its times are said by, its unread and fresh marks. Its
+ * handlers are the feed's, which always call Home's latest. An agent
+ * digest draws with every feed draw: its lines name each session as the
+ * rail does now (`actions.sessionOf`). */
+function samePost(a: HomeFeedCardProps, b: HomeFeedCardProps): boolean {
+  if (a.card.head.kind === "agent_digest" || b.card.head.kind === "agent_digest") return false;
+  return a.card === b.card && a.pos === b.pos && a.now === b.now && a.unread === b.unread && a.fresh === b.fresh
+    && a.actions === b.actions && a.onLeaned === b.onLeaned && a.onSettled === b.onSettled;
+}
+
+export const HomeFeedCard = memo(function HomeFeedCard({ card, pos, now, unread, fresh, actions, onLeaned, onSettled }: HomeFeedCardProps): JSX.Element {
   const [why, setWhy] = useState(false);
   const [allThread, setAllThread] = useState(false);
+  const [ai, setAi] = useState<string | null>(null);
+  // H16: profiles in the rail's words ("Work Max"), from the remembered places.
+  const places = useKnownPlaces();
   const item = card.head;
   // AJ-E3712: the agent digest, its own post: a line per session.
   if (item.kind === "agent_digest" && item.digest) {
@@ -188,8 +291,8 @@ export function HomeFeedCard({ card, pos, now, unread, fresh, actions, onLeaned,
   const id = `feed-${item.id.replace(/[^a-zA-Z0-9_-]/g, "_")}`;
   const thread = card.rolled ? null : threadOf(card.things[0]!);
   const post = thread?.post ?? item;
-  const author = postAuthor(post);
-  const parts = card.rolled ? asStory(rollupSentence(item.kind, card.things.length, item), author) : story(post);
+  const author = postAuthor(post, places);
+  const view = viewOf(card, post, thread?.follow, author, now);
   const attachment = attachmentOfCard(card, post, thread?.follow);
   const open = () => void actions.open(item);
   const finished = !card.rolled && item.kind === "finished" ? item.target.session_id : null;
@@ -215,11 +318,11 @@ export function HomeFeedCard({ card, pos, now, unread, fresh, actions, onLeaned,
       {unread && <span aria-hidden="true" className="absolute left-1.5 top-5 size-1.5 rounded-full bg-ink-2" data-testid="feed-unread" />}
       <PostAvatar item={post} author={author} />
       <div className="min-w-0">
-        <Who id={id} author={author} at={post.at_ms} when={when} unread={unread} />
+        <Who id={id} author={author} at={post.at_ms} when={when} unread={unread} meta={<Meta post={post} title={view.meta} onOpen={open} />} />
         <p id={`${id}-what`} className="mb-2 mt-[3px] text-body leading-normal text-ink" data-testid="feed-sentence">
-          <Story parts={parts} onOpen={open} onPool={() => void actions.open(poolOf(post))} />
+          <Sentence parts={view.parts} ai={ai} single={view.single} rest={view.rest} onOpen={open} onPool={() => void actions.open(poolOf(post))} onItem={(one) => void actions.open(one)} />
         </p>
-        <PostSummary card={card} post={post} />
+        <PostSummary card={card} post={post} onLine={setAi} inline={view.single} />
         {attachment && <PostAttachment attachment={attachment} />}
         <PostReview card={card} post={post} />
         {card.rolled && <Rolled card={card} now={now} actions={actions} />}
@@ -236,7 +339,7 @@ export function HomeFeedCard({ card, pos, now, unread, fresh, actions, onLeaned,
       </div>
       <GestureBar
         item={post}
-        parts={parts}
+        parts={view.parts}
         why={why}
         onOpen={open}
         onLeaned={() => {
@@ -252,4 +355,4 @@ export function HomeFeedCard({ card, pos, now, unread, fresh, actions, onLeaned,
       {why && <WhyPanel item={post} />}
     </article>
   );
-}
+}, samePost);

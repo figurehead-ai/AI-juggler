@@ -45,6 +45,9 @@ export function limitWindows(display: QuotaDisplayData | undefined): LimitWindow
     { key: "five_hour", label: "5-hour window", window: display?.five_hour, omitted: display?.five_hour_omitted_reason, model: null },
     ...(display?.weekly == null && models.length > 0 ? [] : [week]),
     ...models.map((entry) => ({ key: `model:${entry.model}`, label: `This week · ${entry.model} only`, window: entry.window, omitted: null, model: entry.model })),
+    // AJ-E1603 R3: a month, only where the tool's service reports one
+    // (Kimi Code's); a tool with none shows no month (D-127).
+    ...(display?.monthly ? [{ key: "monthly", label: "This month", window: display.monthly, omitted: null, model: null }] : []),
   ];
 }
 

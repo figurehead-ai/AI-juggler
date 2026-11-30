@@ -157,7 +157,6 @@
 1 crates/juggler-app/src/terminal.rs
 1 crates/juggler-app/src/transcript_text.rs
 1 crates/juggler-app/src/updates.rs
-1 crates/juggler-app/src/usage_pipeline.rs
 4 crates/juggler-app/src/usage_stats.rs
 1 crates/juggler-app/src/vault.rs
 1 crates/juggler-app/src/worktree.rs

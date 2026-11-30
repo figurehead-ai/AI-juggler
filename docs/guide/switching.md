@@ -99,6 +99,9 @@ Move shows what it carries before you confirm:
 - when the two accounts keep different notes for this project, a box to use
   this conversation's notes on the other account. They're shared by every
   conversation of the project there, so it's off unless you tick it.
+- under **Stays**, the Artifacts the conversation watches for comments, when
+  the other account isn't the one that published them (see
+  [Artifacts stay with their account](#artifacts-stay-with-their-account)).
 
 Move can't start while a session in either profile is working (it would
 stop it): the screen says which, and **Check again** looks once it's done.
@@ -120,6 +123,32 @@ done after the move isn't thrown away: it's kept in AI Juggler's data
 folder (`moves/`), and Undo says where. To go back *and* keep what you did,
 move it back instead: a move from the other account's side carries
 everything with it.
+
+### Artifacts stay with their account
+
+An Artifact belongs to the claude.ai account (and organization) that
+published it. When Claude watches one for comments, it answers them by
+itself from that account. Another account can't do that for it.
+
+So when a conversation that watches Artifacts moves to a different account,
+the switch screen says how many stay behind, under **Stays**. The move then
+turns their automatic replies off in the moved conversation. Without that,
+the other account would try to restart each one every time the conversation
+opens, and show a notice for each ("Artifact comment monitor for … didn't
+resume").
+
+- The Artifacts themselves don't change: their pages, comments and links
+  stay with the account that published them.
+- To get comments answered on the other account, ask Claude there to
+  publish the page as a new Artifact: that one is the other account's own.
+- Between two Claude app profiles signed in to the **same** account nothing
+  stays behind. The replies keep working after the move, and the
+  conversation still lists what it published.
+- Moving it back to the account that published them brings their automatic
+  replies back, as they were; the switch screen says so under **Also moves**.
+  Artifacts you or Claude stopped watching stay stopped, and so do those of
+  any third account.
+- **Undo** puts the conversation back exactly as it was, replies included.
 
 ### Beta
 

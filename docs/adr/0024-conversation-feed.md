@@ -56,3 +56,15 @@ Watching a long Claude turn, the card emptied mid-turn ("The end of its transcri
 - **A bigger window.** Moves the cliff, keeps "nothing found" as "nothing there", and re-reads more each tick.
 - **Polling deltas by offset (`since`).** No push, but still a timer per page and a read per tick; the Channel sends only when something changed.
 - **An app-wide event with the text.** Every window would receive every followed conversation's words (T3 reserves events for app-wide notices, and D-37 for what a page shows).
+
+## Amendment (2026-11-28, AJ-E3705 Part C): a conversation kept in a store
+
+ZCode and OpenCode keep every session in one SQLite store, not a transcript file. Their turns reach the same readers without a second reader path:
+
+- **The contract:** `juggler_adapter::stored_turns`. An adapter declares `Capabilities::STORED_TURNS` and answers `ToolTranscripts::stored_turns(link, window)` and `stored_turns_stamp`. A turn carries its speaker, time and model, its words, and its calls with their results, the files each changed and its lines.
+- **One reader per store family:** `juggler_adapters::common::store_turns`, for OpenCode's 1.x store and ZCode's fork of it.
+- **One conversion:** `conversation_feed::stored_feed_turns` gives the same `FeedTurn`s a transcript does, through the same bounds and redaction.
+- **The path readers:** `last_messages::read`, `last_turns::stamp` and `turn_changes` take a store's link (`<store>#<id>`) as they take a file, through `juggler_adapters::stored_turns`. That is the same reader the adapters answer with, and conformance check 16 holds the two alike.
+- **Paging:** a store's turns are keyed by their first message's row. "Earlier" and "from" are rows, and the stamp is the session's message count and newest change.
+
+The followed page (this ADR's `Feed`, `scan_back` on a file) still opens transcripts only. A store's conversation page is the one-shot read until the feed follows a store (filed with the 0.5.4 readers, AJ-E1616..AJ-E1620). Research: `docs/research/tool-turn-history.md`.

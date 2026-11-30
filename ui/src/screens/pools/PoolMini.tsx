@@ -9,6 +9,7 @@
  * says so. Drawn, not interactive:
  * the card around it opens the pool, and its words say who's in.
  */
+import { sessionsCount } from "../../lib/session-count-words";
 import type { JSX } from "react";
 
 import type { PoolRole } from "../../lib/ipc/pools";
@@ -145,7 +146,7 @@ const MINI_CARDS = 2;
 const lineOf = (member: MiniMember): string => {
   // R6: when it started first, so twins differ where the line isn't cut.
   if (member.role === "lead") return [member.when, roleCard("lead").label].filter(Boolean).join(" · ");
-  const open = member.count > 1 || (member.group && member.count > 0) ? `${member.count} open` : null;
+  const open = member.count > 1 || (member.group && member.count > 0) ? sessionsCount(member.count) : null;
   return [member.when, open, member.group, roleCard(member.role).label].filter(Boolean).join(" · ");
 };
 

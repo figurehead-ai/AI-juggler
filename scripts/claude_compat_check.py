@@ -11,7 +11,9 @@ reads the same file. This script compares this Mac with it.
 What it reads: the installed app's version (its bundle's Info.plist) and,
 in every Claude app profile folder, the session records, `git-worktrees.json`
 and the `side-session-notes/` folder, by structure only: key names and value
-types. Read-only, no network, no environment variable of any process (the
+types. AJ-E2329: in every Claude Code folder, the comment-watch lines of
+Artifacts (`artifact-comment-monitor`) at the end of its few newest
+histories (the last 4 MB of each), the same way. Read-only, no network, no environment variable of any process (the
 home folder comes from the account database). It never prints a value, a
 title, an id or a path: drift names the manifest entry and the key.
 
@@ -22,7 +24,7 @@ Verdicts (JSON on stdout, exit code):
                       (wins over drift; drift is still listed)
   error            3  the manifest can't be read
 
-Usage: claude_compat_check.py [--app BUNDLE] [--profiles DIR ...]
+Usage: claude_compat_check.py [--app BUNDLE] [--profiles DIR ...] [--code DIR ...]
        claude_compat_check.py --selftest   (fixture profiles in a temp dir)
 """
 from __future__ import annotations
@@ -41,6 +43,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 MANIFEST = ROOT / "crates/juggler-adapters/src/claude_move/known_formats.json"
 RECORD_MAX = 4 * 1024 * 1024
+# AJ-E2329: how much of a history's end is read, and how many histories
+# (the newest) per Claude Code folder: a daily canary, not a full scan.
+WATCH_TAIL = 4 * 1024 * 1024
+WATCH_HISTORIES = 5
+WATCH_NEEDLE = b'"artifact-comment-monitor"'
 EXIT = {"ok": 0, "drift": 1, "unknown_version": 2, "error": 3}
 
 
@@ -60,6 +67,14 @@ def default_profiles() -> list[Path]:
     if many.is_dir():
         out += sorted(p for p in many.iterdir() if p.is_dir() and not p.name.startswith("."))
     return [p for p in out if p.is_dir()]
+
+
+def default_code_folders() -> list[Path]:
+    support = home() / "Library/Application Support/ClaudeCodeProfiles"
+    out = [home() / ".claude"]
+    if support.is_dir():
+        out += sorted(p for p in support.iterdir() if p.is_dir() and not p.name.startswith("."))
+    return [p for p in out if (p / "projects").is_dir()]
 
 
 def app_version(bundle: Path) -> str | None:
@@ -107,7 +122,9 @@ def kind_of(value: object) -> str:
 
 def fits(value: object, spec: str) -> bool:
     """Whether `value` is of the manifest's type `spec` (`array<string>`,
-    `object<number>`, or a plain JSON type)."""
+    `object<number>`, a plain JSON type, or alternatives: `string|null`)."""
+    if "|" in spec and not spec.startswith(("array<", "object<")):
+        return any(fits(value, one) for one in spec.split("|"))
     if spec.startswith("array<"):
         inner = spec[6:-1]
         return isinstance(value, list) and all(kind_of(v) == inner for v in value)
@@ -203,6 +220,81 @@ def check_notes(folder: Path, spec: dict, drift: set[str]) -> int:
     return count
 
 
+def recent_histories(code: Path) -> list[Path]:
+    found = []
+    for path in (code / "projects").glob("*/*.jsonl"):
+        try:
+            if path.is_symlink() or not path.is_file():
+                continue
+            found.append((path.stat().st_mtime, path))
+        except OSError:
+            continue
+    found.sort(reverse=True)
+    return [path for _, path in found[:WATCH_HISTORIES]]
+
+
+def check_watch_lines(path: Path, spec: dict, drift: set[str]) -> int:
+    """The comment-watch lines in the end of the history at `path`, by
+    structure: the line's keys and types, its format number, each
+    entry's keys, types and state. Never a page id, a title or a time."""
+    try:
+        size = path.stat().st_size
+        with open(path, "rb") as handle:
+            start = max(0, size - WATCH_TAIL)
+            handle.seek(start)
+            tail = handle.read(WATCH_TAIL)
+    except OSError:
+        return 0
+    lines = tail.split(b"\n")
+    if start > 0:
+        lines = lines[1:]
+    count = 0
+    envelope, entry = spec["envelope"], spec["entry"]
+    known = set(envelope["required"]) | set(envelope["typed"])
+    entry_known = set(entry["required"]) | set(entry["typed"])
+    for raw in lines:
+        if WATCH_NEEDLE not in raw:
+            continue
+        try:
+            value = json.loads(raw)
+        except ValueError:
+            continue
+        if not isinstance(value, dict) or value.get("type") != spec["type"]:
+            continue
+        count += 1
+        for key, want in envelope["required"].items():
+            if key not in value:
+                drift.add(f"comment_watch_line.{key}: missing")
+            elif not fits(value[key], want):
+                drift.add(f"comment_watch_line.{key}: {kind_of(value[key])}, expected {want}")
+        for key, item in value.items():
+            if key not in known:
+                drift.add(f"comment_watch_line.{key}: unknown key")
+            elif key in envelope["typed"] and not fits(item, envelope["typed"][key]):
+                drift.add(f"comment_watch_line.{key}: {kind_of(item)}, expected {envelope['typed'][key]}")
+        if value.get("v") != spec["v"]:
+            found = value.get("v")
+            drift.add(f"comment_watch_line.v: {found if isinstance(found, int) else kind_of(found)}, expected {spec['v']}")
+        pages = value.get("artifacts")
+        for item in (pages.values() if isinstance(pages, dict) else []):
+            if not isinstance(item, dict):
+                drift.add("comment_watch_line.artifacts.<page>: not an object")
+                continue
+            for key, want in entry["required"].items():
+                if key not in item:
+                    drift.add(f"comment_watch_line.artifacts.<page>.{key}: missing")
+                elif not fits(item[key], want):
+                    drift.add(f"comment_watch_line.artifacts.<page>.{key}: {kind_of(item[key])}, expected {want}")
+            for key, got in item.items():
+                if key not in entry_known:
+                    drift.add(f"comment_watch_line.artifacts.<page>.{key}: unknown key")
+                elif key in entry["typed"] and not fits(got, entry["typed"][key]):
+                    drift.add(f"comment_watch_line.artifacts.<page>.{key}: {kind_of(got)}, expected {entry['typed'][key]}")
+            if isinstance(item.get("state"), str) and item["state"] not in entry["states"]:
+                drift.add("comment_watch_line.artifacts.<page>.state: a state the move doesn't know")
+    return count
+
+
 def record_files(profile: Path) -> list[Path]:
     root = profile / "claude-code-sessions"
     out: list[Path] = []
@@ -218,7 +310,7 @@ def record_files(profile: Path) -> list[Path]:
     return out
 
 
-def check(app: Path, profiles: list[Path], manifest_path: Path = MANIFEST) -> tuple[str, dict]:
+def check(app: Path, profiles: list[Path], manifest_path: Path = MANIFEST, code_folders: list[Path] | None = None) -> tuple[str, dict]:
     try:
         manifest = json.loads(manifest_path.read_text())
         entries = manifest["entries"]
@@ -243,6 +335,12 @@ def check(app: Path, profiles: list[Path], manifest_path: Path = MANIFEST) -> tu
             else:
                 check_worktrees(value, entries["worktree_file"], entries["cleanup_sightings"], drift)
         notes += check_notes(profile / "side-session-notes", entries["side_session_notes"], drift)
+    watch_lines = 0
+    histories = 0
+    for code in code_folders or []:
+        for path in recent_histories(code):
+            histories += 1
+            watch_lines += check_watch_lines(path, entries["comment_watch_line"], drift)
     ok_version = accepted(version, manifest["app"])
     verdict = "unknown_version" if not ok_version else ("drift" if drift else "ok")
     shown = version if version and parse_version(version) else None
@@ -253,6 +351,8 @@ def check(app: Path, profiles: list[Path], manifest_path: Path = MANIFEST) -> tu
         "profiles": len(profiles),
         "records": records,
         "notes_folders": notes,
+        "histories": histories,
+        "watch_lines": watch_lines,
         "drift": sorted(drift),
     }
 
@@ -261,6 +361,7 @@ def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--app", type=Path, default=None)
     parser.add_argument("--profiles", type=Path, nargs="*", default=None)
+    parser.add_argument("--code", type=Path, nargs="*", default=None)
     parser.add_argument("--manifest", type=Path, default=MANIFEST)
     parser.add_argument("--selftest", action="store_true")
     args = parser.parse_args(argv)
@@ -270,6 +371,7 @@ def main(argv: list[str]) -> int:
         args.app or default_app(),
         args.profiles if args.profiles is not None else default_profiles(),
         args.manifest,
+        args.code if args.code is not None else default_code_folders(),
     )
     print(json.dumps(report, separators=(",", ":")))
     return EXIT[verdict]
@@ -305,13 +407,19 @@ def _fixture(root: Path, version: str) -> tuple[Path, list[Path]]:
     }))
     (profile / "side-session-notes/local_a").mkdir(parents=True)
     (profile / "side-session-notes/local_a/notes.md").write_text(CANARY)
+    code = root / "code/alice/projects/-w"
+    code.mkdir(parents=True)
+    watch = {"type": "artifact-comment-monitor", "v": 1, "sessionId": "a",
+             "artifacts": {CANARY: {"state": "armed", "writtenAtMs": 1, "title": CANARY}}}
+    (code / "a.jsonl").write_text(json.dumps({"type": "user", "sessionId": "a"}) + "\n" + json.dumps(watch) + "\n")
     return app, [profile]
 
 
 def _run(app: Path, profiles: list[Path]) -> tuple[int, dict, str]:
     out = io.StringIO()
+    codes = [str(p.parent.parent / "code" / p.name) for p in profiles]
     with redirect_stdout(out):
-        code = main(["--app", str(app), "--profiles", *map(str, profiles)])
+        code = main(["--app", str(app), "--profiles", *map(str, profiles), "--code", *codes])
     text = out.getvalue()
     return code, json.loads(text), text
 
@@ -329,7 +437,26 @@ def selftest() -> int:
         code, report, text = _run(app, profiles)
         expect(f"a known version and shape is ok ({report})", code == 0 and report["verdict"] == "ok")
         expect("counts the record and notes", report["records"] == 1 and report["notes_folders"] == 1)
+        expect("counts the watch line", report["histories"] == 1 and report["watch_lines"] == 1)
         expect("never prints a path, a value or a title", tmp not in text and CANARY not in text and "wt-1" not in text)
+
+        # 5.11492.5 releases leases: `leasedBy: null`, pooled or unclean. Known, no drift.
+        path = profiles[0] / "git-worktrees.json"
+        value = json.loads(path.read_text())
+        base = {"path": "/Users/someone/w/.claude/worktrees/p", "branch": "claude/p", "leasedBy": None,
+                "leaseCleared": True, "createdAt": 1, "anchors": [], "autoTrusted": True}
+        value["worktrees"]["pooled"] = {**base, "name": "pooled", "pooledAt": 2, "parkedStateKey": "k"}
+        value["worktrees"]["unclean"] = {**base, "name": "unclean", "uncleanSince": 3}
+        path.write_text(json.dumps(value))
+        code, report, _ = _run(app, profiles)
+        expect(f"a released lease is known ({report})", code == 0 and report["verdict"] == "ok")
+        value["worktrees"]["pooled"]["leasedBy"] = 3
+        path.write_text(json.dumps(value))
+        code, report, _ = _run(app, profiles)
+        expect("a lease neither a string nor null drifts",
+               "worktree_file.worktrees.<name>.leasedBy: number, expected string|null" in report["drift"])
+        del value["worktrees"]["pooled"], value["worktrees"]["unclean"]
+        path.write_text(json.dumps(value))
 
         # A new lease key and a new sweep key: drift, by exact key.
         path = profiles[0] / "git-worktrees.json"
@@ -344,6 +471,17 @@ def selftest() -> int:
         expect("names the sweep key", "cleanup_sightings.tombs: unknown key" in report["drift"])
         expect("names the schema", "worktree_file.schemaVersion: 3, expected 2" in report["drift"])
         expect("still prints no value", CANARY not in text and tmp not in text)
+
+        # AJ-E2329: a watch line of a new format, with a new entry key.
+        history = root / "one/code/alice/projects/-w/a.jsonl"
+        history.write_text(json.dumps({"type": "artifact-comment-monitor", "v": 2, "sessionId": "a", "artifacts": {
+            CANARY: {"state": "watching", "writtenAtMs": 1, "owner": CANARY}}}) + "\n")
+        code, report, text = _run(app, profiles)
+        expect(f"a new watch format drifts ({report})", code == 1)
+        expect("names the watch keys", {"comment_watch_line.v: 2, expected 1",
+                                        "comment_watch_line.artifacts.<page>.owner: unknown key",
+                                        "comment_watch_line.artifacts.<page>.state: a state the move doesn't know"} <= set(report["drift"]))
+        expect("prints no page id or title", CANARY not in text)
 
         # A record field of another type drifts.
         app2, profiles2 = _fixture(root / "two", "5.11492.7")

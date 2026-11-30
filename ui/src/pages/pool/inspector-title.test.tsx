@@ -20,17 +20,17 @@ afterEach(cleanup);
 describe("the inspector's title, by what is selected", () => {
   it.each([
     [{ kind: "session", name: "Jive CLI", app: "Claude Code · Work", role: "member", state: "Working", level: 0 } as const, "Jive CLI", "Session · Claude Code · Work · Member", "Working"],
-    [{ kind: "rule", label: "Claude Code CLI · Work Max", memberKind: "app", role: "reviewer", open: 1 } as const, "Claude Code CLI · Work Max", "App · Reviewer", "1 open now"],
-    [{ kind: "rule", label: "Work Max", memberKind: "account", role: "member", open: 0 } as const, "Work Max", "Account · Member", "None open now"],
-    [{ kind: "rule", label: "Codex", memberKind: "tool", role: "observer", open: 2 } as const, "Codex", "Tool · Observer", "2 open now"],
-    [{ kind: "rule", label: "This Mac", memberKind: "mac", role: "member", open: 3 } as const, "This Mac", "Mac · Member", "3 open now"],
-    [{ kind: "rule", label: "Everyone in web", memberKind: "everyone", role: "member", open: 4 } as const, "Everyone in web", "Everyone in scope · Member", "4 open now"],
+    [{ kind: "rule", label: "Claude Code CLI · Work Max", memberKind: "app", role: "reviewer", open: 1 } as const, "Claude Code CLI · Work Max", "App · Reviewer", "1 session now"],
+    [{ kind: "rule", label: "Work Max", memberKind: "account", role: "member", open: 0 } as const, "Work Max", "Account · Member", "No sessions now"],
+    [{ kind: "rule", label: "Codex", memberKind: "tool", role: "observer", open: 2 } as const, "Codex", "Tool · Observer", "2 sessions now"],
+    [{ kind: "rule", label: "This Mac", memberKind: "mac", role: "member", open: 3 } as const, "This Mac", "Mac · Member", "3 sessions now"],
+    [{ kind: "rule", label: "Everyone in web", memberKind: "everyone", role: "member", open: 4 } as const, "Everyone in web", "Everyone in scope · Member", "4 sessions now"],
     // AJ-E3013: Watched only without a connector, and it says why; through one, how a message reaches it.
     [{ kind: "watched", title: "Refactor the settings", app: "claude-code", role: "member", reach: { kind: "watched", line: "Its app has no AI Juggler connector", fix: "add" } } as const, "Refactor the settings", "Session · claude-code · Watched · Member", "No connector in its app"],
     [{ kind: "watched", title: "Refactor the settings", app: "claude-code", role: "member", reach: { kind: "connected", line: "Wakes on new messages" } } as const, "Refactor the settings", "Session · claude-code · Member", "Wakes on new messages"],
     [{ kind: "edge", from: "Planner", to: "Tests", count: "3 messages this week", waits: false } as const, "Planner → Tests", "Line · what passes between these two", "3 messages this week"],
     // An App whose next session leads is one member (AJ-E3011 round 2, #2).
-    [{ kind: "rule", label: "Claude Code · Work", memberKind: "app", role: "member", open: 0, leadsNext: true } as const, "Claude Code · Work", "App · Lead when a session starts", "None open now"],
+    [{ kind: "rule", label: "Claude Code · Work", memberKind: "app", role: "member", open: 0, leadsNext: true } as const, "Claude Code · Work", "App · Lead when a session starts", "No sessions now"],
     [{ kind: "pool", name: "web", own: "web", where: "web", sessions: 3, sealed: false, needs: 0 } as const, "web", "Pool · web's own pool: every session in web, as one team", "3 sessions"],
     [{ kind: "pool", name: "Checkout team", own: null, where: "web and docs", sessions: 1, sealed: true, needs: 0 } as const, "Checkout team", "Pool · in web and docs", "Sealed"],
   ])("%o", (of, title, subtitle, pill) => {

@@ -17,6 +17,8 @@
  * boundary is still one card. Pure: the tests hold it to these rules.
  */
 import type { FeedItemInfo } from "./ipc/feed";
+import { same } from "./same";
+import { periodOf } from "./feed-standup";
 
 /** One thing: its items, newest first (`head` is the newest). */
 export interface FeedThing {
@@ -44,7 +46,10 @@ function thingsOf(items: readonly FeedItemInfo[]): FeedThing[] {
   const at = new Map<string, FeedThing>();
   for (const item of items) {
     // AJ-E3713 R2: a task's changes are one thread too, as a session's are.
-    const key = item.coalesce ?? (item.target.task_id ? `task:${item.target.task_id}` : `id:${item.id}`);
+    // AJ-E3705 Part B: another app's conversation's turns are one post a
+    // period (this morning, this afternoon…), not one for all time.
+    const own = item.coalesce ?? (item.target.task_id ? `task:${item.target.task_id}` : `id:${item.id}`);
+    const key = own.startsWith("c:") ? `${own}@${periodOf(item.at_ms)}` : own;
     const thing = at.get(key);
     if (thing) {
       if (!thing.items.some((one) => one.id === item.id)) thing.items.push(item);
@@ -71,6 +76,23 @@ export function restartOf(thing: FeedThing): FeedItemInfo | null {
 
 function levelOf(thing: FeedThing): number {
   return Math.max(...thing.items.map((item) => item.level));
+}
+
+/** AJ-E805 R3 (idle CPU): the cards as built again from a newer read,
+ * each one equal to the card of its key shown before kept as it was (its
+ * identity), so a post that shows what it showed draws nothing again
+ * (`HomeFeedCard` is memoised on its card). With ten sessions at work the
+ * feed is read again every few seconds and every post was drawn again with
+ * it, about 400 posts a minute. `kept` is the last result's cards by key,
+ * updated here. */
+export function keepCards(kept: Map<string, FeedCard>, next: readonly FeedCard[]): FeedCard[] {
+  const out = next.map((card) => {
+    const was = kept.get(card.key);
+    return was !== undefined && same(was, card) ? was : card;
+  });
+  kept.clear();
+  for (const card of out) kept.set(card.key, card);
+  return out;
 }
 
 /** The cards: things coalesced, then rolled up by key and window. A

@@ -540,6 +540,12 @@ fn a_line_that_is_a_fragment_is_refused() {
             "and added totals.test.ts for it",
             "fragment (\"and\")",
         ),
+        // AJ-E3833: a trial prompt's draft, cut before its noun.
+        (
+            "moved the price sum out of cart.ts",
+            "moved the price sum into a new",
+            "fragment (\"new\")",
+        ),
     ] {
         let refused = lines::decide(&draft(cart, totals), &r, &said, &[]).unwrap_err();
         assert!(refused.contains(why), "{refused}");
@@ -559,6 +565,50 @@ fn a_line_that_is_a_fragment_is_refused() {
     )
     .unwrap();
     assert_eq!(kept.notes.len(), 2);
+}
+
+/// AJ-E3833 R3: a path written as the agent's message names the file
+/// ("format.ts") is that changed file when only one has that name; two of
+/// that name, or a reverted file under any spelling, stay refused.
+#[test]
+fn a_file_named_as_the_message_names_it_is_that_file() {
+    let reply = "I switched the API dates to ISO 8601 in format.ts. I reverted the change to locale.ts because the German invoices still need their own format.";
+    let said = super::facts::said(reply);
+    let note = |path: &str| {
+        format!(
+            r#"{{"notes":[{{"path":"{path}","says":"switched the API dates to ISO 8601"}}],"risk_reason":"none","risk":"unknown"}}"#
+        )
+    };
+    let one = of(
+        &[
+            ("src/format.ts", Some((1, 1))),
+            ("src/locale.ts", Some((2, 2))),
+        ],
+        reply,
+        false,
+    );
+    assert_eq!(one.reverted, vec!["src/locale.ts".to_owned()]);
+    let kept = lines::decide(&note("format.ts"), &one, &said, &[]).unwrap();
+    assert_eq!(
+        kept.notes,
+        vec![(
+            "src/format.ts".to_owned(),
+            "switched the API dates to ISO 8601".to_owned()
+        )]
+    );
+    let two = of(
+        &[
+            ("src/format.ts", Some((1, 1))),
+            ("web/format.ts", Some((2, 0))),
+            ("src/locale.ts", Some((2, 2))),
+        ],
+        reply,
+        false,
+    );
+    let why = lines::decide(&note("format.ts"), &two, &said, &[]).unwrap_err();
+    assert!(why.contains("not one of files_changed"), "{why}");
+    let why = lines::decide(&note("locale.ts"), &one, &said, &[]).unwrap_err();
+    assert!(why.contains("not one of files_changed"), "{why}");
 }
 
 #[test]
@@ -686,11 +736,12 @@ fn the_instructions_are_harness_v5s_but_for_the_facts_source() {
 
 // ---- R5: no review for a turn whose end AI Juggler can't see -----------
 
-/// The router's query names the tools whose turns are reviewed: command-
-/// line Apps that tell each turn's end and whose transcripts are read
-/// (Claude Code and Codex); a tool that only says it is busy, and a
-/// desktop app's conversation, get none. With no transcript, or Last
-/// messages off, nothing is reviewed (off: nothing is read).
+/// The router's query names the tools whose turns are reviewed: Apps
+/// that tell each turn's end and whose transcripts are read (Claude Code
+/// and Codex, in the terminal and, AJ-E3705, their desktop apps'
+/// conversations, which are transcripts read); a tool that only says it
+/// is busy gets none. With no transcript, or Last messages off, nothing
+/// is reviewed (off: nothing is read).
 #[test]
 fn only_a_turn_whose_end_is_seen_is_reviewed() {
     let dir = tempfile::tempdir().unwrap();
@@ -705,10 +756,15 @@ fn only_a_turn_whose_end_is_seen_is_reviewed() {
     assert_eq!(super::read::covered_tools(&state), ["claude-code", "codex"]);
     assert!(super::read::sees_turn_ends(&state, "claude-code", false));
     assert!(
-        !super::read::sees_turn_ends(&state, "claude-code", true),
-        "the Claude app's conversations"
+        super::read::sees_turn_ends(&state, "claude-code", true),
+        "AJ-E3705: the Claude app's Code tab writes transcripts read"
+    );
+    assert!(
+        super::read::sees_turn_ends(&state, "codex", true),
+        "AJ-E3705: the Codex app's rollouts"
     );
     assert!(!super::read::sees_turn_ends(&state, "grok-build", false));
+    assert!(!super::read::sees_turn_ends(&state, "grok-build", true));
     let ask = ReviewAsk {
         session_id: Some("no-such-session".into()),
         ..ReviewAsk::default()
@@ -736,4 +792,99 @@ fn a_reason_repeating_a_shown_fact_is_left_out() {
     let written = lines::decide(draft, &base(), &said, &[]).unwrap();
     assert_eq!(written.notes.len(), 1);
     assert_eq!(written.risk_reason, None);
+}
+
+/// D-157: "This is wrong" reports, kept on this Mac only, are the next
+/// accuracy round's cases: the export reads the standing ones (an Undo
+/// removes its report), oldest first, each with the words it was about,
+/// marked agent-written; Bot's carry their turn's words while it is kept.
+#[test]
+fn the_wrong_reports_still_standing_are_the_next_rounds_cases() {
+    use juggler_core::storage::memory::{Actor, NewEvent, Stream};
+
+    use super::commands::record_wrong;
+    use super::wrong_cases::{to_json_lines, wrong_cases};
+
+    let dir = tempfile::tempdir().unwrap();
+    let state = crate::test_support::bare_state(dir.path().to_path_buf());
+    record_wrong(
+        &state,
+        "feed_line",
+        "turn-a",
+        "Done: the api tests pass.",
+        true,
+    )
+    .unwrap();
+    record_wrong(&state, "turn_review", "turn-b", "Risk: low", true).unwrap();
+    record_wrong(&state, "turn_review", "turn-b", "", false).unwrap();
+    record_wrong(&state, "turn_review", "turn-c", "Changed parser.rs", true).unwrap();
+    {
+        let storage = state.storage.lock().unwrap();
+        let mut bot = NewEvent::new(1, Stream::Feedback, "wrong", Actor::User);
+        bot.subject = Some(("chat_turn", "gone-turn".to_owned()));
+        storage.ai_log().append(&bot, None).unwrap();
+    }
+    let storage = state.storage.lock().unwrap();
+    let cases = wrong_cases(&storage.ai_log(), &storage.chat()).unwrap();
+    let seen: Vec<(&str, &str, Option<&str>)> = cases
+        .iter()
+        .map(|case| (case.job.as_str(), case.id.as_str(), case.words.as_deref()))
+        .collect();
+    assert_eq!(
+        seen,
+        [
+            ("chat", "gone-turn", None),
+            ("feed", "turn-a", Some("Done: the api tests pass.")),
+            ("review", "turn-c", Some("Changed parser.rs")),
+        ],
+        "turn-b's report was undone"
+    );
+    assert!(cases.iter().all(|case| case.untrusted));
+    let lines = to_json_lines(&cases);
+    assert_eq!(lines.lines().count(), 3);
+    let first: serde_json::Value = serde_json::from_str(lines.lines().nth(1).unwrap()).unwrap();
+    assert_eq!(first["kind"], "feed_line");
+    assert_eq!(first["job"], "feed");
+}
+
+/// D-157: a digest line the model wrote is marked wrong as `digest_line`
+/// (its digest item and session one code, hashed when the session's id
+/// isn't one), its Undo removes it, and the export reads it as the
+/// digest's case.
+#[test]
+fn a_digest_lines_report_is_a_digest_case() {
+    use super::wrong_cases::wrong_cases;
+    use crate::features::digest::wrong::{digest_line_wrong_impl, subject_of};
+
+    assert_eq!(subject_of("d:12", "s-api"), "d:12:s-api");
+    let odd = subject_of("d:12", "a session with spaces");
+    assert!(odd.starts_with("dl:") && odd.len() == 19, "{odd}");
+
+    let dir = tempfile::tempdir().unwrap();
+    let state = crate::test_support::bare_state(dir.path().to_path_buf());
+    digest_line_wrong_impl(&state, "d:12", "s-api", "Added the retry, 8 passed", true).unwrap();
+    digest_line_wrong_impl(&state, "d:12", "s-web", "Fixed the header", true).unwrap();
+    digest_line_wrong_impl(&state, "d:12", "s-web", "", false).unwrap();
+    let storage = state.storage.lock().unwrap();
+    let cases = wrong_cases(&storage.ai_log(), &storage.chat()).unwrap();
+    let seen: Vec<(&str, &str, &str, Option<&str>)> = cases
+        .iter()
+        .map(|c| {
+            (
+                c.job.as_str(),
+                c.kind.as_str(),
+                c.id.as_str(),
+                c.words.as_deref(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        seen,
+        [(
+            "digest",
+            "digest_line",
+            "d:12:s-api",
+            Some("Added the retry, 8 passed")
+        )]
+    );
 }

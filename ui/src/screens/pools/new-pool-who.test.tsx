@@ -135,7 +135,7 @@ describe("Who's in's Apps as cards (D-126)", () => {
   });
 
   // The in-app check: a CLI App's card fell back to its row's words
-  // ("Claude Code CLI · Work Max", "1 open now") where Who's in read the
+  // ("Claude Code CLI · Work Max", "1 session now") where Who's in read the
   // Apps without the folders; New pool's own Apps (with them) say what
   // it is and what's open in the pool's projects. The rc3 critique: two
   // cards read "Claude Code CLI"; each leads with its profile now, as the
@@ -149,14 +149,14 @@ describe("Who's in's Apps as cards (D-126)", () => {
     expect(within(card).getByRole("checkbox", { name: "Work Max" })).toBeTruthy();
     expect(card.textContent).toContain("Work MaxClaude Code CLI · Terminal");
     expect(card.textContent).not.toContain("Profile Work Max");
-    expect(card.textContent).toMatch(/open in ai-juggler$/);
+    expect(card.textContent).toMatch(/sessions? in ai-juggler$/);
     const other = within(apps).getAllByTestId("new-pool-candidate").find((one) => one.dataset.ref === "app:cli:claude-personal")!;
     expect(within(other).getByRole("checkbox", { name: "Personal" })).toBeTruthy();
   });
 
   it("says what's open of an App in the pool's projects", () => {
-    expect(openInWords(1, "web")).toBe("1 open in web");
-    expect(openInWords(0, "every project")).toBe("Nothing open in any project");
+    expect(openInWords(1, "web")).toBe("1 session in web");
+    expect(openInWords(0, "every project")).toBe("No sessions in any project");
   });
 });
 

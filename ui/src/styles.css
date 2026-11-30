@@ -335,7 +335,7 @@ body {
  * macOS Increase Contrast (prefers-contrast: more), with no setting of
  * our own: the one divider rises to the hairline, the hairline (and
  * border-subtle) to faint, ghost buttons take a border, section labels
- * rise to ink-2 and Apps' icons keep half their colour at full opacity.
+ * rise to ink-2; Apps' icons stay in full colour, as everywhere (PAT-COLOR-4).
  * AJ-E1550 (PAT-SURF): the lines tone took away come back here: cards and
  * filled controls get their edge, and what is selected its ring.
  */
@@ -913,4 +913,25 @@ input.aj-switch:disabled {
 [data-replay-host] .xterm-helper-textarea {
   left: -9999em !important;
   top: 0 !important;
+}
+
+/* H12 (0.5.3): a meta line of parts ("Work Max", "4 sessions · 2 working",
+   "kept alive") that wraps between whole parts. Each part draws its own
+   "·" in its left padding; the line is pulled left by that padding and its
+   box clips, so the part that begins a line has its "·" clipped away: a
+   separator never ends or starts a line. The dot is read by no screen
+   reader (its alt text is empty); the line's title says it in full. */
+.meta-line {
+  display: flex;
+  flex-wrap: wrap;
+  margin-left: -0.9em;
+}
+.meta-line > * {
+  position: relative;
+  padding-left: 0.9em;
+}
+.meta-line > *::before {
+  content: "·" / "";
+  position: absolute;
+  left: 0.3em;
 }

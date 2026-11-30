@@ -35,8 +35,8 @@ describe("0.4.3 an App out of room wears the mark with nothing open in it", () =
     render(<PlaceHeader place={place} label="Claude app" count={0} needs={0} folded={null} onToggle={() => {}} roomOf="out-folder" foldable={false} />);
     expect(screen.getByTestId("place-room").dataset.kind).toBe("out");
     // Said in its name too (the drawn mark is aria-hidden): a screen reader, and the real-Mac check, read it.
-    expect(screen.getByRole("button", { name: "Claude app · South, nothing open, Out of room until Sun 6:00 AM" })).toBeTruthy();
-    expect(screen.getByTestId("place-nothing-open").textContent).toBe("nothing open");
+    expect(screen.getByRole("button", { name: "Claude app · South, no sessions, Out of room until Sun 6:00 AM" })).toBeTruthy();
+    expect(screen.getByTestId("place-nothing-open").textContent).toBe("no sessions");
     expect(screen.queryByTestId("rail-fold")).toBeNull();
     expect(screen.getByTestId("place-no-fold")).toBeTruthy();
   });

@@ -1737,6 +1737,85 @@ mod tests {
         );
     }
 
+    /// AJ-E3806 R3 (D-149 amendment 2): support, not only no
+    /// contradiction. Each kind the ruling names (an outcome, a benefit,
+    /// a state, a count, a cause), unsaid by the cited records, is refused
+    /// though nothing in them contradicts it; English and German; the
+    /// same sentences with only what the records hold pass.
+    #[test]
+    fn every_claim_kind_needs_support_not_only_no_contradiction() {
+        let rows = [
+            row("Fix the login redirect", BotState::Finished, Some(3)),
+            row("web", BotState::AsksYou, None),
+        ];
+        let unsupported = [
+            // Outcomes the records never hold.
+            ("“Fix the login redirect” fixed the login.", &[1][..]),
+            ("“Fix the login redirect” succeeded.", &[1]),
+            ("“Fix the login redirect” passed its tests.", &[1]),
+            ("“Fix the login redirect” finished and was merged.", &[1]),
+            ("“Fix the login redirect” finished and deployed.", &[1]),
+            // Benefits.
+            (
+                "“Fix the login redirect” finished, so logins are faster.",
+                &[1],
+            ),
+            (
+                "“Fix the login redirect” finished and improves the login.",
+                &[1],
+            ),
+            ("“Fix the login redirect” ensures the login works.", &[1]),
+            ("“Fix the login redirect” ist fertig und schneller.", &[1]),
+            // States the records don't hold (no contradiction needed).
+            ("“web” is free.", &[2]),
+            ("“web” is unblocked.", &[2]),
+            ("“web” is blocked.", &[2]),
+            ("“Fix the login redirect” is working.", &[1]),
+            // Counts.
+            (
+                "“Fix the login redirect” finished with 5 files changed.",
+                &[1],
+            ),
+            ("Two sessions finished.", &[1]),
+            ("“Fix the login redirect” finished with 3 tests.", &[1]),
+            // Causes.
+            ("“web” is waiting on you because it needs approval.", &[2]),
+            ("“web” asks you since it needs approval.", &[2]),
+            ("“web” asks you due to a prompt.", &[2]),
+            ("“web” wartet auf dich, weil es fragt.", &[2]),
+        ];
+        for (text, cites) in unsupported {
+            assert!(
+                check(
+                    &[part(text, cites)],
+                    &rows,
+                    "what is going on in shop?",
+                    &[]
+                )
+                .is_err(),
+                "shown without support: {text}"
+            );
+        }
+        for (text, cites) in [
+            (
+                "“Fix the login redirect” finished with 3 files changed.",
+                &[1][..],
+            ),
+            ("“web” is waiting on you.", &[2]),
+        ] {
+            assert_eq!(
+                check(
+                    &[part(text, cites)],
+                    &rows,
+                    "what is going on in shop?",
+                    &[]
+                ),
+                Ok(()),
+                "{text}"
+            );
+        }
+    }
+
     #[test]
     fn an_answer_whose_facts_are_all_in_its_records_passes() {
         let rows = [

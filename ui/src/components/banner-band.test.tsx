@@ -20,8 +20,9 @@ import * as focus from "../lib/handover-focus";
 import { NotificationRegion } from "./NotificationRegion";
 import { SessionNotices } from "./SessionNotices";
 import { resetToasts } from "./Toast";
+import { forgetSharedReads } from "../lib/shared-read";
 
-const seams = window as never as { __AIJ_NOTICES__?: unknown; __AIJ_RESET_QUEUE__?: unknown; __AIJ_FLEET_REMOTE__?: unknown };
+const seams = window as never as { __AIJ_NOTICES__?: unknown; __AIJ_RESET_QUEUE__?: unknown; __AIJ_FLEET_REMOTE__?: unknown; __AIJ_FLEET_PEERS__?: unknown };
 const target = { session_id: null, conversation_id: null, account_id: "acc-west", project_id: null, page: null, task_id: null, pool_id: null };
 const facts = { window: "5-hour", resets_at_ms: Date.now() + 70 * 60_000, sessions: 1, version: null, channel: null, attempt: null, tries: null, account: "West" };
 const quota = (id: number, account: string, name: string) => ({ id, kind: "quota", needs: true, title: `${name} is almost out of room`, detail: "7% of its 5-hour window left", project_id: null, project: null, target: { ...target, account_id: account }, facts: { ...facts, account: name }, action: "hand-over", meter: 7, created_ms: Date.now() - id, unread: true, subject: `n:${id}`, snoozed: false, snoozed_until_ms: null, muted: false, dismissed: false });
@@ -31,6 +32,7 @@ const LIVE = { id: "s-1", account_id: "acc-west", status: "running", started_at_
 const page = () => render(<SessionNotices accountId="acc-west" reminderKey="s-1" parkedId="s-1" sessions={[LIVE]} />);
 
 beforeEach(() => {
+  forgetSharedReads();
   resetToasts();
   notices.resetNoticeStandIn();
 });
@@ -56,6 +58,9 @@ describe("D-87 the band over a page", () => {
   it("shows what concerns the whole app, one at a time, the rest behind “N more”", async () => {
     // Another Mac's two alerts (D-87: this Mac's own are in the bell and Needs you).
     const alertOf = (kind: string, text: string) => ({ kind, account: "", text, at_ms: Date.now() });
+    // AJ-E805 R3: a Mac that reports is a paired one (nothing is read
+    // while none is).
+    seams.__AIJ_FLEET_PEERS__ = [{ machine_id: "m-2", label: "Studio" }];
     seams.__AIJ_FLEET_REMOTE__ = [
       { machine_id: "m-2", label: "Studio", connection: "connected", freshness: "live", last_heard_ms: Date.now(), permission: "view", resources: null, instances: [], alerts: [alertOf("actionable", "A session needs you"), alertOf("exhausted", "Work is out of room")], processes: [], clock_skew_ms: null, synced_at_ms: null },
     ];
@@ -66,6 +71,7 @@ describe("D-87 the band over a page", () => {
     fireEvent.click(more);
     expect(screen.getAllByTestId(/^remote-alert-/)).toHaveLength(2);
     delete seams.__AIJ_FLEET_REMOTE__;
+    delete seams.__AIJ_FLEET_PEERS__;
   });
 });
 

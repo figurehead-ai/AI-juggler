@@ -63,7 +63,7 @@
 **Research basis**: `opencode.md`.
 **Handover note**: The maintainer chooses v1, v2 or both; default both.
 
-### AJ-E1603 Kimi Code CLI | Status: IN-PROGRESS (R1, R2 and R4 evidenced; R3 built 2026-11-13 under D-106 and evidenced on fixtures — limit hits keyless, the windows from `kimi web` attached or started briefly, labelled experimental; the monthly window's display and the website's privacy line left; live check pending, AJ-E1612) | Priority P0 | Effort M | Depends: AJ-E1521
+### AJ-E1603 Kimi Code CLI | Status: IN-PROGRESS (R1, R2 and R4 evidenced; R3 built 2026-11-13 under D-106 and evidenced on fixtures — limit hits keyless, the windows from `kimi web` attached or started briefly, labelled experimental; the month shown as its own limit 2026-11-28; the month's code share left for the walk batch, the website's privacy line for the website's repo; live check pending, AJ-E1612) | Priority P0 | Effort M | Depends: AJ-E1521
 **Goal**: Kimi Code runs with separate accounts and real quota windows.
 **User story**: As a Kimi member, I see my 5-hour, 7-day and monthly windows and juggle Kimi accounts.
 **Requirements**:
@@ -80,7 +80,7 @@
 **Research basis**: `kimi.md`.
 **Handover note**: The device quota per home is unknown; the live check finds out.
 
-### AJ-E1604 Grok Build CLI | Status: IN-PROGRESS (Req.1–3 evidenced; Req.4's token reading awaits the live check of signals.json; live check pending, AJ-E1612) | Priority P1 | Effort M | Depends: AJ-E1521
+### AJ-E1604 Grok Build CLI | Status: IN-PROGRESS (Req.1–3 evidenced, R3's `-c` on 2026-11-28; Req.4's token reading awaits the live check of signals.json; live check pending, AJ-E1612) | Priority P1 | Effort M | Depends: AJ-E1521
 **Goal**: Grok Build runs with separate accounts and never touches the user's Claude setup.
 **User story**: As an X Subscription user, I run Grok sessions beside the rest.
 **Requirements**:
@@ -97,7 +97,7 @@
 **Research basis**: `grok.md`.
 **Handover note**: —
 
-### AJ-E1605 ZCode | Status: IN-PROGRESS (rounds 1–3 built 2026-11-13: ZCode.app ships no terminal UI, so round 3 runs it driven over its engine's own app-server on the app's own runtime; R1–R7 on fixtures and a stand-in app-server, limit hits from its store, a pack into ZCode by its own import proven live with no sign-in; sending a turn, the provider-headers reply and the reset's zone UNPROVEN until AJ-E1612) | Priority P1 | Effort L | Depends: AJ-E1521
+### AJ-E1605 ZCode | Status: IN-PROGRESS (rounds 1–3 built 2026-11-13: ZCode.app ships no terminal UI, so round 3 runs it driven over its engine's own app-server on the app's own runtime; R1–R7 on fixtures and a stand-in app-server, limit hits from its store, a pack into ZCode by its own import proven live with no sign-in; sending a turn, the provider-headers reply and the reset's zone UNPROVEN until AJ-E1612; 2026-11-28: the launch check wired into the driven start, the screens with ZCode captured and its App page no longer saying it runs in a terminal) | Priority P1 | Effort L | Depends: AJ-E1521
 **Goal**: ZCode, promised in the README and SPEC, ships.
 **User story**: As a GLM subscriber, I juggle ZCode with my other tools.
 **Requirements** (SPEC §4.3; numbered 2026-11-13 after re-checking the research on the installed app, desktop 3.15.3 / engine 0.16.9):
@@ -106,7 +106,7 @@
 3. Sessions from `<tree>/cli/db/db.sqlite`, read-only and never written beside (the write-ahead log joined while ZCode runs, the file opened `immutable` when it doesn't): `session` rows that are interactive, not archived and not a sub-agent's (`parent_id` empty), with title, folder and times; resumed with `--resume <sess_…>`, the folder's latest with `-c`; a running engine recognised by its own command line.
 4. Usage **Computed**: `model_usage` tokens × the published credit formula (per-model multipliers, peak and off-peak), per session and account; the 5-hour and weekly pools are the plan's caps the user sets, never claimed read (no public endpoint).
 5. Rules, skills and MCP join the sync (`AGENTS.md`, `skills/`, `cli/config.json` `mcp.servers`); bring-in uses a tree in place or makes a copy that never takes `v2/credentials.json`, the database, logs or rollouts.
-6. Packs both ways with Claude Code and Codex through the handover engine, marked unvalidated until the live check (AJ-E1612).
+6. Packs both ways with Claude Code and Codex through the handover engine. Until the live check (AJ-E1612) proves a route, it is not offered by default: it appears only for a user who turned it on in Settings › Beta, labelled there in plain words, and the switch sheet never shows "Not proven yet" on an offered route. (rewritten 2026-11-28: D-127's extension of 2026-11-18; was "marked unvalidated until the live check")
 7. ADR-0019: ZCode is data (its spec, its terms in AJ-E1518's register, its letter mark); no tool id outside its adapter; it passes the conformance kit (AJ-E1521); it shows in Add account, first run and its page.
 **UI/UX reasoning**: Like Codex.
 **Performance budget**: SQLite reads within the session budget.
@@ -132,7 +132,7 @@
 **Research basis**: `kiro.md`.
 **Handover note**: Old Kiro CLI builds stop connecting on 2026-11-09; support V3 only.
 
-### AJ-E1607 Hermes Agent | Status: IN-PROGRESS (built 2026-11-13 from its MIT source at 422ad186: a HERMES_HOME and gateway lock folder per account, the guard through Hermes' own policy layer, sessions from state.db, `hermes usage --json`, an owned gateway ended by its process group; nothing run live until AJ-E1612) | Priority P2 | Effort M | Depends: AJ-E1521
+### AJ-E1607 Hermes Agent | Status: IN-PROGRESS (built 2026-11-13 from its MIT source at 422ad186: a HERMES_HOME and gateway lock folder per account, the guard through Hermes' own policy layer, sessions from state.db, `hermes usage --json`, an owned gateway ended by its process group; nothing run live until AJ-E1612; an owned gateway tied to the App's sessions through the adapter contract's session host, 2026-11-28) | Priority P2 | Effort M | Depends: AJ-E1521
 **Goal**: Hermes Agent runs with its own profiles, kept away from managed Codex and Claude homes.
 **User story**: As a Nous Portal user, I juggle Hermes profiles.
 **Requirements**:
@@ -148,7 +148,7 @@
 **Research basis**: `hermes.md`.
 **Handover note**: The Nous Portal allows one account per person (§5.1).
 
-### AJ-E1608 Muse (Meta) CLI | Status: IN-PROGRESS (built 2026-11-13: R1–R3 on fixtures, the MIT SDK's transcripts and a live `muse serve --provider echo`; API-key accounts for every account but the user's own, whose Keychain sign-in is one per Mac; separate subscription sign-ins wired behind a flag that stays off; a real turn, real usage and two subscription accounts apart UNPROVEN until AJ-E1612, D-107) | Priority P2 | Effort M | Depends: AJ-E1521
+### AJ-E1608 Muse (Meta) CLI | Status: IN-PROGRESS (built 2026-11-13: R1–R3 on fixtures, the MIT SDK's transcripts and a live `muse serve --provider echo`; API-key accounts for every account but the user's own, whose Keychain sign-in is one per Mac; separate subscription sign-ins wired behind a flag that stays off; a real turn, real usage and two subscription accounts apart UNPROVEN until AJ-E1612, D-107; the usage read on the App's own sign-in backend (ad1bd25ae) built and tested 2026-11-28) | Priority P2 | Effort M | Depends: AJ-E1521
 **Goal**: Meta's `muse` CLI runs, API-key accounts first.
 **User story**: As a Muse user, I see its 5-hour and weekly windows beside my other tools.
 **Requirements**:
@@ -212,7 +212,7 @@
 **Files to touch**: `crates/juggler-adapters/src/opencode.rs`, `grok_build.rs`.
 **Handover note**: —
 
-### AJ-E1615 The sign-in surface: each App's own accessible name, the right provider, a fresh state on exit | Status: IN-PROGRESS (found 2026-11-16 by the AJ-E1612 sitting-2 dry run, `docs/qa/evidence/AJ-E1612/dry-run.md`; all three fixes are built on release/0.5: finding 1 in 11f3df7b3, finding 2 in 67266d82f, finding 3 in b1f51a136 and 045c97acb, with tests; also on release/0.4.6, where findings 1 and 2 are cherry-picked. Open: the a11y gate on the Sign in terminal page, [manifest](../qa/evidence/AJ-E1615/manifest.md) R4) | Priority P1 | Effort S | Depends: AJ-E1612
+### AJ-E1615 The sign-in surface: each App's own accessible name, the right provider, a fresh state on exit | Status: DONE-EVIDENCED (found 2026-11-16 by the AJ-E1612 sitting-2 dry run, `docs/qa/evidence/AJ-E1612/dry-run.md`; the three fixes built on release/0.5 in 11f3df7b3, 67266d82f, b1f51a136 and 045c97acb, with tests; the a11y gate on the Sign in terminal page run 2026-11-28, `ui/tests/visual/sign-in-a11y.spec.ts`, [manifest](../qa/evidence/AJ-E1615/manifest.md)) | Priority P1 | Effort S | Depends: AJ-E1612
 **Goal**: The sign-in row, its button and its terminal belong to one App, name the right provider, and leave Home correct when the sign-in ends.
 **User story**: As a user with two Apps of the same label, or an assistive-tech user, I start the sign-in of the App I mean, and Home stops asking once I have signed in.
 **Findings**:
@@ -230,7 +230,7 @@
 **Files to touch**: `ui/src/screens/WorkPanels.tsx`, Home's Needs-you row, the sign-in terminal's exit event path.
 **Handover note**: —
 
-### AJ-E1610 Desktop apps: open, keep alive, focus, and reply where a route exists | Status: IN-PROGRESS (built 2026-11-15 on fixtures: one table of the AI desktop apps in `juggler-adapters` (`desktop_apps.json`), each found by its bundle or bundle id (Kimi Code by its own folder), offered when seen running, opened, kept alive and focused as every App; only documented or live-checked links are sent, the Claude app's `code/continue` and `needs-input` declared unverified; replies only through Hermes' gateway; each track-only part says why on the App page; Antigravity's consumer plans never driven; every live part pending AJ-E1612) | Priority P1 | Effort M | Depends: AJ-E413, AJ-E414
+### AJ-E1610 Desktop apps: open, keep alive, focus, and reply where a route exists | Status: IN-PROGRESS (built 2026-11-15 on fixtures: one table of the AI desktop apps in `juggler-adapters` (`desktop_apps.json`), each found by its bundle or bundle id (Kimi Code by its own folder), offered when seen running, opened, kept alive and focused as every App; only documented or live-checked links are sent, the Claude app's `code/continue` and `needs-input` declared unverified; replies only through Hermes' gateway; each track-only part says why on the App page; Antigravity's consumer plans never driven; What works from here captured in both themes 2026-11-28; every live part pending AJ-E1612) | Priority P1 | Effort M | Depends: AJ-E413, AJ-E414
 **Goal**: Every AI desktop app on the Mac shows up in AI Juggler as an App, opens, stays alive and comes into focus like every other App, and takes replies and shows its sessions wherever a sanctioned route exists (D-105, D-66, D-106).
 **User story**: As a user with the Claude app, Cursor, Kiro IDE and Antigravity open, I see them in This Mac and the rail, open or keep each one running, jump to the right window, and answer their sessions from AI Juggler where the app allows it.
 **Requirements** (rewritten 2026-11-13 against D-105, D-66 and D-106; "track-only" was the old default):
@@ -262,7 +262,7 @@
 **Research basis**: SPEC §10; EPICS M5-3.
 **Handover note**: —
 
-### AJ-E1612 Live checks in separate lab profiles | Status: IN-PROGRESS (staged 2026-11-14: scenario T16 seeds two fresh Apps per installed tool in a throwaway lab, the lab's Muse switch and its 1.4.13 gate are built, the run sheet `docs/qa/0.5-walks/AJ-E1612.md` and the maintainer's page beside it are written. Sitting 1 (2026-11-16) proved step 1 only, separate sign-in, for five tools; steps 2-6 not run. Dry run 1 on stand-ins was BLOCKED (Dev never frontmost; it found the wrong-row Sign in pick and the footer naming Anthropic) and dry run 2 was PARTIAL (the fixes AJ-E1615 passed for OpenCode, Kimi Code and Grok Build; it stopped after ZCode's sign-in when Dev's window left the screen); no per-tool session, resume, usage or lab-B result yet; Hermes and the desktop apps skipped; sitting 2 pending; the 2^53 guard it found is AJ-E2024) | Priority P0 | Effort M | Depends: AJ-E1601..AJ-E1609
+### AJ-E1612 Live checks in separate lab profiles | Status: IN-PROGRESS (staged 2026-11-14: scenario T16 seeds two fresh Apps per installed tool in a throwaway lab, the lab's Muse switch and its 1.4.13 gate are built, the run sheet `docs/qa/0.5-walks/AJ-E1612.md` and the maintainer's page beside it are written. Sitting 1 (2026-11-16) proved step 1 only, separate sign-in, for five tools; steps 2-6 not run. Dry run 1 on stand-ins was BLOCKED (Dev never frontmost; it found the wrong-row Sign in pick and the footer naming Anthropic) and dry run 2 was PARTIAL (the fixes AJ-E1615 passed for OpenCode, Kimi Code and Grok Build; it stopped after ZCode's sign-in when Dev's window left the screen); no per-tool session, resume, usage or lab-B result yet; Hermes and the desktop apps skipped; sitting 2 pending; the 2^53 guard it found is AJ-E2024. Status rewritten 2026-11-28: steps 2–6 were then run on Dev's own Apps, 2026-11-20: ccd3fb89c on the 0.4.6 build and 8582cf04c on the 0.5 build (`dev-046-steps.md`, `dev-05-steps.md`). OpenCode passed steps 2–4 (session, stop and resume, usage) on both; quota exhaustion wasn't seen and lab B had no App. Grok Build's steps 2–6 were skipped, its App needing a fresh sign-in, the maintainer's step) | Priority P0 | Effort M | Depends: AJ-E1601..AJ-E1609
 **Goal**: Each new tool is proven live once, on the maintainer's existing accounts in separate lab profiles (D-107).
 **User story**: As the maintainer, I sign each tool's lab profile in once, all tools in one sitting; agents run the checklists and the evidence records what really happened.
 **Requirements**: For each tool, a checklist covering: sign-in stays separate across two homes, a session starts and resumes, usage is read, and quota exhaustion is seen. The captures go to `docs/qa/evidence/AJ-E1612/`.
@@ -274,3 +274,77 @@
 **Files to touch**: `docs/qa/evidence/AJ-E1612/`, `docs/internal/MAINTAINER-STEPS.md`.
 **Research basis**: the evidence standard, rule 3.
 **Handover note**: D-107: agents set up a separate profile or home per tool (`KIMI_CODE_HOME`, `ZCODE_*`, `KIRO_HOME`, a per-account `HOME`…) under a throwaway lab project in AI Juggler Dev, never the tool's real home; the maintainer signs them in, in one sitting; agents drive every step with guarded keystrokes, 1–2 tools at a time, reap every process. A tool not installed is listed with what installing it needs; installing waits for the maintainer's yes.
+
+### AJ-E1616 Muse Code's turns from its session logs, for the feed, the review and the summary | Status: TODO (filed 2026-11-28 by AJ-E3705 Part C, with its evidence) | Priority P1 | Effort M | Depends: AJ-E3705
+**Goal**: A Muse Code session's posts on Home say what each turn was (the request, the agent's words, its calls, its commands and whether they failed, its edits' lines), as ZCode's and OpenCode's do since 0.5.3, instead of the fallback.
+**User story**: As someone who left Muse Code working, the feed tells me what each of its turns did.
+**Requirements**:
+1. Read `~/.local/share/muse/sessions/YYYY/MM/DD/<uuid>/session.jsonl` and the files beside it, read-only, from the end: requests (`runtime.user_intent.accepted`), replies (`assistant_message_committed`), calls (`assistant_tool_calls_committed`) joined to their results (`tool_result_batch_committed`) by id, edits' lines (`tool_output_ref.output_ref.patch_summary`), and turn ends (`terminal`). Gate on `schema_version` and `payload_schema_version`; refuse any other shape whole.
+2. Settle a command's exit status before claiming "failed": it is inside the result's free text, not a field. 523 of 1,363 results begin with a JSON object; read that object's keys on lab copies only. Until it is settled, no command is called failed.
+3. Give the turns through the seam (a transcript line format the turn builder reads, or `stored_turns`), and declare the turn ends only for what it reads; the conformance kit's check 16 and a fixture of each record kind.
+**UI/UX reasoning**: the same posts as every other tool's; nothing new on screen.
+**Performance budget**: as AJ-E3705 R6 (a read from the end, kept by the file's stamp, 250 ms a page).
+**Quality gates**: verify-static; the fixture tests; the conformance kit.
+**Evidence/validation proof**: `docs/research/tool-turn-history.md` § Muse Code; a lab session's posts.
+**Visual testing**: the feed with a Muse post, both themes.
+**Files to touch**: `crates/juggler-adapters/src/muse*.rs`, the seam if needed.
+**Research basis**: `docs/research/tool-turn-history.md` § Muse Code (113 logs on this Mac, key names and counts only).
+
+### AJ-E1617 Kimi Code's turns from its wire log | Status: TODO (filed 2026-11-28 by AJ-E3705 Part C; needs the sign-in sitting, AJ-E1612) | Priority P2 | Effort M | Depends: AJ-E3705, AJ-E1612
+**Goal**: A Kimi Code session's posts say what each turn was, read from `agents/<agent>/wire.jsonl`.
+**User story**: As someone using Kimi Code beside other tools, the feed tells me what its turns did.
+**Requirements**:
+1. Name the wire records for tool calls, their results, shell exits and file edits from Kimi Code's source (`packages/agent-core-v2/docs/wire-manifest.d.ts`, protocol 1.5).
+2. Confirm them on one tool-using lab session.
+3. Extend `kimi_sessions/wire.rs` to give turns through the seam, declare only what it reads, and add the fixture tests and check 16.
+**UI/UX reasoning**: as AJ-E1616.
+**Performance budget**: as AJ-E3705 R6.
+**Quality gates**: verify-static; the fixture tests; the conformance kit.
+**Evidence/validation proof**: the lab capture's record shapes (key names only), in `docs/research/tool-turn-history.md`.
+**Visual testing**: n/a beyond AJ-E1616's.
+**Files to touch**: `crates/juggler-adapters/src/kimi_sessions/`.
+**Research basis**: `docs/research/tool-turn-history.md` § Kimi Code; `docs/research/capabilities/kimi-grok.md` § 4. Not installed with data on this Mac (binary only).
+
+### AJ-E1618 Grok Build's turns from its session updates | Status: TODO (filed 2026-11-28 by AJ-E3705 Part C; needs the sign-in sitting, AJ-E1612) | Priority P2 | Effort M | Depends: AJ-E3705, AJ-E1612
+**Goal**: A Grok Build session's posts say what each turn was, read from `~/.grok/sessions/<cwd>/<id>/updates.jsonl` (the vendor's guide: "the authoritative conversation log").
+**User story**: As someone using Grok Build, the feed tells me what its turns did.
+**Requirements**:
+1. Read the ACP updates that make up a turn (`user_message_chunk`, `agent_message_chunk`, `tool_call`, `tool_call_update` with their status and content, `turn_completed`).
+2. Confirm their fields on one tool-using lab session (status values, how a diff and a command's exit show).
+3. Give the turns through the seam, declare only what it reads, and add the fixture tests and check 16.
+**UI/UX reasoning**: as AJ-E1616.
+**Performance budget**: as AJ-E3705 R6.
+**Quality gates**: verify-static; the fixture tests; the conformance kit.
+**Evidence/validation proof**: the lab capture's field names, in `docs/research/tool-turn-history.md`.
+**Visual testing**: n/a beyond AJ-E1616's.
+**Files to touch**: `crates/juggler-adapters/src/grok_sessions.rs`.
+**Research basis**: `docs/research/tool-turn-history.md` § Grok Build; `~/.grok/docs/user-guide/17-sessions.md`. No session on this Mac (binary only).
+
+### AJ-E1619 Hermes Agent's turns from its store | Status: TODO (filed 2026-11-28 by AJ-E3705 Part C; not installed on this Mac: the sign-in sitting, AJ-E1612) | Priority P2 | Effort M | Depends: AJ-E3705, AJ-E1612
+**Goal**: A Hermes Agent session's posts say what each turn was, read from `$HERMES_HOME/state.db`'s `messages`.
+**User story**: As someone using Hermes, the feed tells me what its turns did.
+**Requirements**:
+1. Install Hermes in a lab profile and run one tool-using session.
+2. Read the `messages` structure (columns, the `tool_calls` JSON's keys, where a result and an exit show) and pin the schema version (33 in the adapter, 31 in one note).
+3. Give the turns through `stored_turns` (a new store family), declare only what it reads, and add the fixture tests and check 16.
+**UI/UX reasoning**: as AJ-E1616.
+**Performance budget**: as AJ-E3705 R6.
+**Quality gates**: verify-static; the fixture tests; the conformance kit.
+**Evidence/validation proof**: the lab store's structure, in `docs/research/tool-turn-history.md`.
+**Visual testing**: n/a beyond AJ-E1616's.
+**Files to touch**: `crates/juggler-adapters/src/hermes_sessions.rs`, `common/store_turns.rs`.
+**Research basis**: `docs/research/tool-turn-history.md` § Hermes Agent; `docs/research/hermes.md` § 4 and § 10.3.
+
+### AJ-E1620 A store's conversation page follows along, and OpenCode 2.x's turns | Status: TODO (filed 2026-11-28 by AJ-E3705 Part C) | Priority P2 | Effort S | Depends: AJ-E3705
+**Goal**: A ZCode or OpenCode conversation's own page follows the session as it works, as a transcript's does, and an OpenCode 2.x store's turns are read too.
+**User story**: As someone opening an OpenCode session in AI Juggler, I see its turns grow; on OpenCode 2.x as on 1.x.
+**Requirements**:
+1. The followed feed (ADR-0024's `Feed`, `scan_back` on a file) opens a store's link through `stored_turns` and follows it by its stamp. Today a store's page is the one-shot read (`last_messages`).
+2. Read 2.x's `session_message` turns from OpenCode's source and a lab store, and add them to the OpenCode family's reader. Today a 2.x-only store is refused and its posts are the fallback.
+**UI/UX reasoning**: the page as for every other tool.
+**Performance budget**: as ADR-0024's.
+**Quality gates**: verify-static; the fixture tests; the conformance kit.
+**Evidence/validation proof**: the lab store's structure for 2.x.
+**Visual testing**: the conversation page of a ZCode session, both themes.
+**Files to touch**: `crates/juggler-app/src/features/conversations/feed/`, `crates/juggler-adapters/src/common/store_turns.rs`.
+**Research basis**: `docs/research/tool-turn-history.md`; ADR-0024's amendment.

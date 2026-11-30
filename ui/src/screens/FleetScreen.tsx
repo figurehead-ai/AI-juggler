@@ -14,6 +14,7 @@ import { fleetRemote, fleetSetPermission } from "../lib/ipc/fleet-remote";
 import { fleetDivergences } from "../lib/ipc/fleet-switch";
 import { linkSetEnabled, linkStatus } from "../lib/ipc/link";
 import { fleetResetIdentity, fleetResetTrust, fleetSelf, fleetSetLabel, fleetUnpair } from "../lib/ipc/fleet";
+import { refreshPairedMacs } from "../lib/paired-macs";
 import type { DivergenceRecordInfo } from "../types/generated/DivergenceRecordInfo";
 import type { RemoteMachineInfo } from "../types/generated/RemoteMachineInfo";
 import type { LinkStatusInfo } from "../types/generated/LinkStatusInfo";
@@ -74,6 +75,8 @@ export function FleetScreen({
       const [info, list, status] = await Promise.all([fleetSelf(), fleetPeers(), linkStatus()]);
       setSelf(info);
       setPeers(list);
+      // AJ-E805 R3: what reads the paired Macs' reports counts them again.
+      refreshPairedMacs();
       setLink(status);
       setError(null);
       // Last-known rows are shown even with Link off (AJ-E708: kept in

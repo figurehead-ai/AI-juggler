@@ -80,7 +80,7 @@ function AppList({ apps, now, compact }: { apps: AccountApp[]; now: number; comp
             <span className="flex shrink-0 items-center gap-1">
               <AppIcon appId={app.appId} appPid={app.place?.app_pid ?? null} name={app.app} size={compact ? 20 : 24} />
               {/* D-100: Desktop or CLI, beside its icon. */}
-              <AppKindBadge kind={app.kind} />
+              <AppKindBadge kind={app.kind} tool={app.tool} />
             </span>
             <span className="flex min-w-0 flex-1 items-center gap-1.5">
               <span className="truncate text-body font-medium text-ink">{app.app}</span>
@@ -92,7 +92,7 @@ function AppList({ apps, now, compact }: { apps: AccountApp[]; now: number; comp
               )}
             </span>
             <span className="shrink-0 text-meta text-ink-2">
-              {sessions === 0 ? (lastMs > 0 ? `seen ${agoWords(lastMs, now)}` : "not used yet") : open > 0 ? `${open} open · ${sessions} in all` : `${sessions === 1 ? "1 session" : `${sessions} sessions`} · ${agoWords(lastMs, now)}`}
+              {sessions === 0 ? (lastMs > 0 ? `seen ${agoWords(lastMs, now)}` : "not used yet") : open > 0 ? `${sessions} ${sessions === 1 ? "session" : "sessions"} · ${open} running` : `${sessions === 1 ? "1 session" : `${sessions} sessions`} · ${agoWords(lastMs, now)}`}
             </span>
             <span className="shrink-0 text-label text-muted" aria-hidden="true">
               ›

@@ -103,3 +103,53 @@ Measured on a release build, not the test harnesses: CI's release candidate of m
 | R3 idle CPU, release app | < 2 % with 10 live Instances | **5.7 %** of one core mean (3.9–8.5 %) idle on the fixture with **no** live Instance: over budget before any Instance is live. The backend alone measured 0.39 % (above), so the cost is in the app process's other work (the UI's refreshes over IPC, the window). The installed beta seen the same day used about 20 % of a core with real data. Not attributed yet: the release binary has no symbols | FAIL | 2026-11-13 | claude-opus |
 
 The idle CPU is a 0.4.x performance bug (D-104: it comes before 0.5 work), reported to the coordinating session on 2026-11-13. With 10 live provider Instances the maintainer's step 8 still applies once it's fixed.
+
+## 0.5.3: R3, R3a, R3b (2026-11-28)
+
+The record: [`idle-0.5.3.md`](idle-0.5.3.md) (method, every reading with
+its load, the causes by thread and by the page's own counts). The Mac
+was never quiet that day (load 4 to 111 from other projects' work); every
+reading carries its load.
+
+| Claim | Threshold | Observed | Verdict | Date | Reviewer |
+|---|---|---|---|---|---|
+| R3 idle CPU, shown, 10 sessions, before (c074d659e) | under 2 % on 60 s medians of 5 and 180 s | default stand-ins: 60 s median **3.06 %** (2.63 to 3.60, load 4 to 13), 180 s **4.06 %**; `--work` stand-ins: median **5.88 %**, load 23 to 111 | FAIL | 2026-11-28 | claude-opus |
+| R3 idle CPU, hidden, 10 sessions, before (c074d659e) | under 2 % | `--work` stand-ins: 60 s median **3.45 %** (load 22 to 55), 180 s **3.38 %** (load 19) | FAIL | 2026-11-28 | claude-opus |
+| R3 idle CPU after the fixes (c79f8b477, ad3cc4e1c) | under 2 %, shown and hidden, the same window | not measured cleanly: 4.98 % (load 43) and 12.06 % (load 73) on c79f8b477, 13.65 and 13.10 % (load 69, 86) on ad3cc4e1c; stopped at load 70 to 86 before any 180 s or hidden reading. Two causes left open: the usage store (about 1.1 %) and a regression after c79f8b477 in the command reads (5 to 12 %, the feed's AJ-E3705/D-157 commits); see the record | FAIL | 2026-11-28 | claude-opus |
+| R3 cause: the usage pipeline wrote its whole state each second | the thread no longer does it | 68ea3d2f4: kept in memory, stored at most every 30 s, on a whole re-read, a forgotten account and on quit; the thread 0.40 to 0.54 % to under 0.01 % on the default stand-ins; `usage_pipeline::kept_tests` (3), the usage integration tests (7 files) pass | PASS | 2026-11-28 | claude-opus |
+| R3 cause: Home drew every post and runway row on each draw | a post or row draws only when what it shows changed | cc2dc34c2: about 12,000 to 2,800 draws a minute (probe build); `home-feed-draws.test.tsx`, `home-runway-draws.test.tsx` (fail without the memo: 18 and 12 draws) | PASS | 2026-11-28 | claude-opus |
+| R3 cause: reads answering nothing new | no read while nothing can have changed | dc9a69d08 (`fleet_remote` only while a Mac is paired: 42 a minute shown to 0), c79f8b477 (a shared list read once per change: 4 reads to 2), 6e30e1088 (an index change reads the projects alone: 5 reads to 1); `paired-macs.test.tsx`, `paged.test.tsx`, `use-app-data-reads.test.ts`, each failing without its fix | PASS | 2026-11-28 | claude-opus |
+| R3a the stand-ins' event and process load against a real session | within the run-to-run spread | Claude Code 2.1.330 on the Lab CLI App (`claude -p`, a 101 s coding task) against the stand-ins: file events 14.5 against 15.0 a minute (match); lines 112 against 30, bytes 330 against 16 KB a minute (no match), so `--work` (2899d62fd, 8e5d39192): 100 lines, 314 KB, 15.0 events, rows 1.0, 0.5 to 0.67 child processes a minute against 0.66 (match). Not matched: subagents (none in either), Codex (no lab Codex sign-in), an interactive session, hooks | UNPROVEN | 2026-11-28 | claude-opus |
+| R3b the real Mac, read-only by pid | under 2 % | the Nightly wasn't running (not started: not this reading's to do); the installed AI Juggler 0.4.9 with the maintainer's apps: 60 s **6.31 to 6.58 %**, 180 s **6.40 %**, 120 s **7.98 %** (load 5 to 18), its `subagents` thread **4.73 %** (every live session's subagent folder listed and every subagent built again every 2 s; HEAD does the same) | FAIL | 2026-11-28 | claude-opus |
+
+### The feed's regression after c79f8b477 (blocks 0.5.3)
+
+Probe builds of v0.5.2, dcf0fb375, ee2a879b2 and 339876a3f on one lab with
+`--work` stand-ins, 16 to 25 minutes each, 14:33 to 16:20; then v0.5.2
+against 762c32b1b and against 16c1e5eb9, ABAB, 22 minutes each, on
+2026-11-28 and 2026-11-29 ([`idle-0.5.3.md`](idle-0.5.3.md), "The feed's
+regression"). **Quiet rule:** a CPU reading counts only when the
+1-minute load stayed under 8 for the minute before it and through it. No
+minute qualified on 2026-11-28 (load 9 to 126 from other projects'
+work), so those verdicts rest on what doesn't depend on the load:
+commands, their times, the command-read threads. On 2026-11-29, 22
+minutes qualified.
+
+| Claim | Threshold | Observed | Verdict | Date | Reviewer |
+|---|---|---|---|---|---|
+| A finished turn's summary and review are asked for once per turn | none asked again for a turn answered | d34f43cb0: `turn-asks.test.tsx` (five mounts: one ask; failing without it). In the lab no `feed_line` or `review_turn` was asked at all (no engine served) | PASS | 2026-11-28 | claude-opus |
+| A finished turn is read from its transcript once while the file only grows | no read after the first for an unchanged or grown transcript | 8b88a2d85: `feed::turn_reads` tests (twenty asks, one read; appended lines, none; a file written shorter, one) | PASS | 2026-11-28 | claude-opus |
+| A page reads only what a transcript appended | after the first page, append-only growth parses only the bytes appended; an unchanged page none | 762c32b1b: `last_turns::Follow` and `TranscriptTail::grow` (a file replaced, shorter or written over is read whole); tests: about 100 small appends parse exactly the appended bytes per read and equal a whole read at every step; pages over append-only growth parse only what was appended, an unchanged page nothing, and no finished turn's diff stat is read again; 23 conversations paged one and three at a time come once each (the ranking, `top_where`) | PASS | 2026-11-28 | claude-opus |
+| A turn at work isn't worked out at each page | the page's read of a working transcript after one step stays flat as the turn grows | 16c1e5eb9: the last turn ending on its calls keeps its facts pending until a post asks; release, a stand-in's open turn of 1 to 8 MB with one step appended: 9 to 59 ms before, 0.27 to 1.0 ms after (`a_stand_ins_open_turn_measured`); `a_turn_at_work_is_read_for_its_facts_only_when_a_post_asks` | PASS | 2026-11-28 | claude-opus |
+| The feed doesn't make AI Juggler busier at idle than 0.5.2 | `feed_page` per call and command-read threads no higher than v0.5.2's in the same window | Series 2 ([`idle-0.5.3.md`](idle-0.5.3.md), "HEAD against v0.5.2, side by side"), ABAB, 2026-11-29: `feed_page` **45.2 and 46.4 ms** a call on 16c1e5eb9 against 74.4 and 43.2 ms on v0.5.2; command-read threads **0.40 and 0.51 %** against 0.87 and 0.53 %; quiet-rule CPU (22 quiet minutes) a median **3.40 %** against 3.76 %. Series 1 (762c32b1b) had been 172 and 204 ms, 2.50 and 0.89 %, against 71 and 48 ms, 0.64 and 0.50 %, which led to 16c1e5eb9 | PASS | 2026-11-29 | claude-opus |
+| final1's jump to 5 to 12 % twelve minutes after launch | reproduced, then gone | not reproduced in 25 minutes of the same code (dcf0fb375) | UNPROVEN | 2026-11-28 | claude-opus |
+
+**0.5.4 condition (the coordinator's, 2026-11-28):** the remaining usage
+store (about 1.1 %), the subagent listing (R3b) and the path to under
+2 % may move to 0.5.4 once the feed's regression is fixed and HEAD
+measures no worse than 0.5.2. **Met on 2026-11-29** (16c1e5eb9, series
+2 above): HEAD is at or under v0.5.2 on `feed_page` time, the
+command-read threads and the quiet minutes' CPU. Both builds are still
+over the 2 % budget (quiet minutes 3.2 to 4.8 %). Next shared cost: a
+working conversation's `worked` post reads its diff stat again at every
+page (1 to 16 ms per working transcript, growing with the file).

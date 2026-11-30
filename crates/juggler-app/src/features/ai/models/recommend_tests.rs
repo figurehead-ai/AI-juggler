@@ -48,6 +48,14 @@ fn mac(raw: &Value) -> MacFacts {
     }
 }
 
+/// The models a case's Mac has downloaded, by id.
+fn installed(raw: &Value) -> Vec<&str> {
+    raw["installed"]
+        .as_array()
+        .map(|ids| ids.iter().filter_map(Value::as_str).collect())
+        .unwrap_or_default()
+}
+
 /// The listing a case reads: the matrix's list, changed as the case says.
 fn case_listing(list: &Value, raw: &Value) -> Listing {
     match raw["list"].as_str() {
@@ -137,10 +145,7 @@ fn every_mac_in_the_matrix_gets_its_one_answer() {
         let name = case["name"].as_str().unwrap();
         let listing = case_listing(&matrix["list"], &case["mac"]);
         let offered = offered(&listing);
-        let installed: Vec<&str> = case["mac"]["installed"]
-            .as_array()
-            .map(|ids| ids.iter().filter_map(Value::as_str).collect())
-            .unwrap_or_default();
+        let installed = installed(&case["mac"]);
         let mac = mac(&case["mac"]);
         let answer = recommend(&mac, &offered, &installed);
         // Pure: the same facts and list give the same answer.
@@ -151,4 +156,29 @@ fn every_mac_in_the_matrix_gets_its_one_answer() {
             "{name}"
         );
     }
+}
+
+/// AJ-E3811's budget: the recommendation is computed in under 10 ms from
+/// the cached facts. Every Mac in the matrix, a hundred times each; the
+/// slowest single answer counts (a debug build, so a release build has
+/// room to spare).
+#[test]
+fn every_answer_comes_in_under_ten_milliseconds() {
+    let matrix: Value = serde_json::from_str(MATRIX).unwrap();
+    let mut slowest = std::time::Duration::ZERO;
+    for case in matrix["cases"].as_array().unwrap() {
+        let offered = offered(&case_listing(&matrix["list"], &case["mac"]));
+        let installed = installed(&case["mac"]);
+        let mac = mac(&case["mac"]);
+        for _ in 0..100 {
+            let started = std::time::Instant::now();
+            std::hint::black_box(recommend(&mac, &offered, &installed));
+            slowest = slowest.max(started.elapsed());
+        }
+    }
+    println!("[perf] the slowest recommendation: {slowest:?}");
+    assert!(
+        slowest < std::time::Duration::from_millis(10),
+        "{slowest:?}"
+    );
 }

@@ -15,4 +15,10 @@ beta: boolean,
 /**
  * How it stands under the tool's terms, in one line.
  */
-terms_note: string | null, };
+terms_note: string | null, 
+/**
+ * AJ-E1605 R7: whether the tool has a terminal too; `false` when its
+ * sessions run only this way (`ZCode`, whose app ships no terminal
+ * UI), so no screen says it runs in a terminal.
+ */
+terminal: boolean, };

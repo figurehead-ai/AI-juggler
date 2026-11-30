@@ -257,6 +257,11 @@
 | AJ-E1613 | Antigravity on work plans | E16-more-tools.md | P2 | L | AJ-E1521 |
 | AJ-E1614 | Spot a running tool by more than its file name | E16-more-tools.md | P2 | S | AJ-E1602, AJ-E1604 |
 | AJ-E1615 | The sign-in surface: each App's own accessible name, the right provider, a fresh state on exit | E16-more-tools.md | P1 | S | AJ-E1612 |
+| AJ-E1616 | Muse Code's turns from its session logs, for the feed, the review and the summary | E16-more-tools.md | P1 | M | AJ-E3705 |
+| AJ-E1617 | Kimi Code's turns from its wire log | E16-more-tools.md | P2 | M | AJ-E3705, AJ-E1612 |
+| AJ-E1618 | Grok Build's turns from its session updates | E16-more-tools.md | P2 | M | AJ-E3705, AJ-E1612 |
+| AJ-E1619 | Hermes Agent's turns from its store | E16-more-tools.md | P2 | M | AJ-E3705, AJ-E1612 |
+| AJ-E1620 | A store's conversation page follows along, and OpenCode 2.x's turns | E16-more-tools.md | P2 | S | AJ-E3705 |
 | AJ-E2001 | Sign and publish separately from the build | E20-engineering-and-security.md | P0 | L | — |
 | AJ-E2002 | Agent bridge security design | E20-engineering-and-security.md | P0 | M | — |
 | AJ-E2003 | Lock down the webview: command allowlist, capabilities, navigation | E20-engineering-and-security.md | P1 | M | — |
@@ -284,6 +289,7 @@
 | AJ-E2025 | 0.4.6's deferred architecture findings: turn-end codes into the adapter; an external-terminal session placed by its process | E20-engineering-and-security.md | P1 | M | — |
 | AJ-E2026 | Durable commits on macOS: SQLite's full fsync at checkpoints, and on the critical write paths | E20-engineering-and-security.md | P1 | S | — |
 | AJ-E2027 | One scheduler for everything time-based (ADR-0039, D-151) | E20-engineering-and-security.md | P0 | XL | ADR-0037, ADR-0036 |
+| AJ-E2028 | The DMG step says why hdiutil failed, and retries only the failures known to pass on a second try | E20-engineering-and-security.md | P1 | S | AJ-E2020 |
 | AJ-E2101 | Live sessions from the apps' own files | E21-desktop-first.md | P0 | L | — |
 | AJ-E2102 | Go to it | E21-desktop-first.md | P0 | M | AJ-E2101 |
 | AJ-E2103 | Open first: the rail's order | E21-desktop-first.md | P0 | S | AJ-E2101 |
@@ -297,6 +303,7 @@
 | AJ-E2111 | Open starts an app or profile that isn't running | E21-desktop-first.md | P0 | M | AJ-E2104, AJ-E2105 |
 | AJ-E2112 | Keep alive per app and profile | E21-desktop-first.md | P0 | M | AJ-E2111 |
 | AJ-E2113 | An ended session files under the App whose own list shows it; a running one where it runs | E21-desktop-first.md | P1 | M | ADR-0032, D-102 |
+| AJ-E2114 | Every page with a side column can hide or show it, remembered per page type; a narrow page collapses it instead of stacking it | E21-desktop-first.md | P1 | M | AJ-E2104 |
 | AJ-E2201 | The readability scale as tokens | E22-visual-usage.md | P0 | S | — |
 | AJ-E2202 | A hand-built chart kit | E22-visual-usage.md | P0 | M | AJ-E2201 |
 | AJ-E2203 | The usage history's summaries | E22-visual-usage.md | P0 | L | — |
@@ -328,6 +335,8 @@
 | AJ-E2326 | A refused move leaves the conversation where it was, never in a terminal here: every start path honours a move's hold, the source reopens it, and two live places are seen and said | E23-session-runtime.md | P0 | M | AJ-E2315, AJ-E2317, AJ-E2320 |
 | AJ-E2327 | Add on a running desktop profile brings in its Claude Code folder by evidence, so its sessions show at once; the rail keeps its place and never contradicts itself | E23-session-runtime.md | P0 | M | AJ-E2315 |
 | AJ-E2328 | A move carries the worktree's ownership: the Claude app's worktree lease, its cleanup sightings, the side-session notes and the permission paths move with the conversation; a health check finds and repairs sessions already split | E23-session-runtime.md | P0 | L | AJ-E2315, AJ-E2317 |
+| AJ-E2329 | A move to another account turns off the moved conversation's Artifact comment replies, and says what stays behind | E23-session-runtime.md | P1 | M | AJ-E2328 |
+| AJ-E2330 | A worktree whose lease the Claude app released no longer stops a move | E23-session-runtime.md | P1 | S | AJ-E2328 |
 | AJ-E2306 | Claude terminal sessions with hooks and the status line | E23-session-runtime.md | P0 | M | AJ-E2302 |
 | AJ-E2307 | Answers from Needs you and the session page | E23-session-runtime.md | P0 | M | AJ-E2303 |
 | AJ-E2308 | Run without a terminal: answer from AI Juggler (Beta) | E23-session-runtime.md | P1 | L | AJ-E2302, AJ-E2307 |
@@ -531,5 +540,6 @@
 | AJ-E3831 | Feed line ("pick, don't write") and digest (map and reduce): one harness round each, on only if preferred | E38-chat.md | P1 | M | AJ-E3709 |
 | AJ-E3832 | Bot's world model: the `gyrus` crate, a typed graph in memory over SQLite (ADR-0038, D-150) | E38-chat.md | P0 | XL | ADR-0037, ADR-0038 |
 | AJ-E3833 | 0.5.2's walk polish carried to 0.5.3: Bot's found rows, the form's reply, a small untitled window, the edits turn's review lines | E38-chat.md | P2 | S | AJ-E3820, AJ-E3830 |
-Total: 529 tasks. Regenerate/verify: `grep -h '^### AJ-' docs/tasks/E*.md | wc -l` must equal this count.
+| AJ-E3834 | Bot's panel has two modes, docked and overlay, with a pin to switch; the default follows the room left | E38-chat.md | P1 | M | AJ-E3804, AJ-E2114 |
+Total: 539 tasks. Regenerate/verify: `grep -h '^### AJ-' docs/tasks/E*.md | wc -l` must equal this count.
 Status of every task at generation: TODO. The epic files are canonical; this catalog is an index, never edited to claim progress.

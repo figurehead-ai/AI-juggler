@@ -431,7 +431,7 @@ export interface Commands {
   /** Write backup::backup_verify */
   backup_verify: { args: { path: string }; result: RestorePlanInfo };
   /** Write features::bot::commands::bot_ask */
-  bot_ask: { args: { input: BotAskInput }; result: BotTurnInfo };
+  bot_ask: { args: { input: BotAskInput; ask?: string | null }; result: BotTurnInfo };
   /** Write features::bot::commands::bot_clear */
   bot_clear: { args: Record<string, never>; result: number };
   /** Read features::bot::commands::bot_count */
@@ -448,6 +448,8 @@ export interface Commands {
   bot_page: { args: { beforeMs?: number | null; beforeId?: string | null; limit?: number | null }; result: BotPageInfo };
   /** Read features::bot::search::bot_search */
   bot_search: { args: { text: string }; result: SearchRecordsInfo };
+  /** Write features::bot::commands::bot_stop */
+  bot_stop: { args: { ask: string }; result: boolean };
   /** Read features::bot::commands::bot_topic_usage */
   bot_topic_usage: { args: Record<string, never>; result: BotTopicUsageInfo };
   /** Write features::bot::commands::bot_wrong */
@@ -562,6 +564,8 @@ export interface Commands {
   desktop_focus: { args: { sessionId: string }; result: FocusOutcomeInfo };
   /** Write features::desktop::commands::desktop_launch */
   desktop_launch: { args: { accountId: string }; result: DesktopLaunchInfo };
+  /** Write features::digest::wrong::digest_line_wrong */
+  digest_line_wrong: { args: { digest: string; session: string; line: string; wrong?: boolean | null }; result: void };
   /** Read manage::editor_choices */
   editor_choices: { args: Record<string, never>; result: EditorChoicesInfo };
   /** Write manage::editor_set */

@@ -4,8 +4,9 @@
 //! write calls, never git in the user's projects).
 //!
 //! Only a tool whose adapter reads its transcripts' work
-//! (`reports_activity`: Claude Code, Codex) is read; another tool's posts
-//! carry no stat. A read is kept by the file's stamp, so a page read again
+//! (`reports_activity`: Claude Code, Codex) or its store's turns
+//! (`STORED_TURNS`, AJ-E3705 Part C: `ZCode`, `OpenCode`) is read; another
+//! tool's posts carry no stat. A read is kept by the file's stamp, so a page read again
 //! reads only what changed, and a page spends at most `PAGE_BUDGET` (250 ms) on
 //! files it hasn't read (each read is at most 8 MB back from a file's
 //! end, most a 256 KB window).
@@ -14,10 +15,11 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock, Mutex};
 
-use juggler_adapters::turn_changes::{TurnChanges, turn_changes};
+use juggler_adapters::turn_changes::{SLACK_MS, TurnChanges, turn_changes};
 use juggler_core::model::{HarnessId, SessionId};
 
 use super::dto::{FeedChangesInfo, FeedItemInfo};
+use super::turn_reads::Seen;
 use crate::state::AppState;
 
 /// The kinds told as a turn's end: a session's or another app's
@@ -34,11 +36,23 @@ const KEPT_MAX: usize = 512;
 /// without a stat until a later read finds them kept or reads them.
 const PAGE_BUDGET: std::time::Duration = std::time::Duration::from_millis(250);
 
-/// A read, by its file and turn: the file's stamp when read, and what it
-/// said.
-type Kept = HashMap<(PathBuf, i64), (String, Option<FeedChangesInfo>)>;
+/// A read, by its file and turn: the file's stamp when read, the file as
+/// it was then when the read is settled (see [`read`]), and what it said.
+type Kept = HashMap<(PathBuf, i64), (String, Option<Seen>, Option<FeedChangesInfo>)>;
 
 static KEPT: LazyLock<Mutex<Kept>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+
+thread_local! {
+    /// Transcripts this thread read for a diff stat (AJ-E805 R3: the
+    /// tests hold a page to the files that changed under its turns).
+    static READS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+/// How many transcripts this thread has read for a diff stat so far.
+#[must_use]
+pub fn reads() -> u64 {
+    READS.with(std::cell::Cell::get)
+}
 
 /// Gives each turn's item of `items` its diff stat, when its tool's
 /// transcript says one. Takes the storage lock for a moment (the
@@ -59,7 +73,8 @@ pub fn attach(state: &Arc<AppState>, items: &mut [FeedItemInfo]) {
     for at in wanted {
         let item = &mut items[at];
         if let Some(path) = path_of(state, item, &sessions) {
-            item.facts.changes = read(&path, item.at_ms, started.elapsed() < PAGE_BUDGET);
+            let ended = item.kind != "worked";
+            item.facts.changes = read(&path, item.at_ms, ended, started.elapsed() < PAGE_BUDGET);
         }
     }
 }
@@ -70,12 +85,17 @@ fn read_here(state: &AppState, item: &FeedItemInfo) -> bool {
         state
             .registry
             .get(&HarnessId::new(provider))
-            .is_some_and(|adapter| adapter.reports_activity())
+            .is_some_and(|adapter| {
+                adapter.reports_activity()
+                    || adapter
+                        .capabilities()
+                        .contains(juggler_adapter::Capabilities::STORED_TURNS)
+            })
     })
 }
 
 /// The sessions' linked transcripts, by session id (one storage read).
-fn session_transcripts<'a>(
+pub(super) fn session_transcripts<'a>(
     state: &Arc<AppState>,
     items: impl Iterator<Item = &'a FeedItemInfo>,
 ) -> HashMap<String, PathBuf> {
@@ -103,7 +123,7 @@ fn session_transcripts<'a>(
 
 /// The transcript an item's turn is in: another app's conversation's
 /// file (the index's), or the session's linked transcript.
-fn path_of(
+pub(super) fn path_of(
     state: &AppState,
     item: &FeedItemInfo,
     sessions: &HashMap<String, PathBuf>,
@@ -120,18 +140,35 @@ fn path_of(
 /// What the turn that ended by `until` changed, read again only when the
 /// file changed since; `fresh`: the file may be read (else only what was
 /// kept is said).
-fn read(path: &Path, until: i64, fresh: bool) -> Option<FeedChangesInfo> {
+///
+/// AJ-E805 R3: a turn that `ended` counts only the lines written by
+/// `until` and a moment after ([`SLACK_MS`]), so once the file was written
+/// past that, lines appended later can't change it: the read is settled
+/// and stands while the file only grows (the same file, no shorter:
+/// [`Seen`]). A working session's file grows at every step, and each page
+/// read its finished turns' stats again, up to 8 MB back from its end each.
+fn read(path: &Path, until: i64, ended: bool, fresh: bool) -> Option<FeedChangesInfo> {
     let stamp = juggler_adapters::last_turns::stamp(path).ok()?;
     let key = (path.to_path_buf(), until);
     if let Ok(kept) = KEPT.lock()
-        && let Some((was, said)) = kept.get(&key)
-        && *was == stamp
+        && let Some((was, seen, said)) = kept.get(&key)
+        && (*was == stamp
+            || seen.is_some_and(|seen| Seen::of(path).is_some_and(|now| seen.still(&now))))
     {
         return said.clone();
     }
     if !fresh {
         return None;
     }
+    // Settled when the file was written past the turn's slack.
+    let settled = ended
+        && stamp
+            .split(':')
+            .nth(1)
+            .and_then(|nanos| nanos.parse::<i128>().ok())
+            .is_some_and(|nanos| nanos / 1_000_000 > i128::from(until + SLACK_MS));
+    let seen = settled.then(|| Seen::of(path)).flatten();
+    READS.with(|reads| reads.replace(reads.get() + 1));
     let said = turn_changes(path, Some(until))
         .ok()
         .flatten()
@@ -140,7 +177,7 @@ fn read(path: &Path, until: i64, fresh: bool) -> Option<FeedChangesInfo> {
         if kept.len() >= KEPT_MAX {
             kept.clear();
         }
-        kept.insert(key, (stamp, said.clone()));
+        kept.insert(key, (stamp, seen, said.clone()));
     }
     said
 }

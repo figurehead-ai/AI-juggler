@@ -77,10 +77,11 @@ describe("AJ-E1524 the welcome", () => {
     fireEvent.click(fold);
     expect(fold.getAttribute("aria-expanded")).toBe("true");
     expect(screen.getAllByTestId("welcome-benefit")).toHaveLength(4);
-    // AJ-E1545 (the maintainer's amendment): Bot leads, full width, with its Beta tag.
+    // AJ-E1545 (the maintainer's amendment): Bot leads, full width; D-157
+    // (amended): no Beta tag, Bot answers by default.
     const bot = screen.getByTestId("welcome-bot");
     expect(bot.compareDocumentPosition(screen.getAllByTestId("welcome-benefit")[0]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(bot.textContent).toContain("Beta");
+    expect(bot.textContent).not.toContain("Beta");
     expect(bot.textContent).toMatch(/your AI assistant for everything AI Juggler sees/i);
     // Make it smoother left the welcome for the setup wizard.
     expect(screen.queryByTestId("smoother")).toBeNull();

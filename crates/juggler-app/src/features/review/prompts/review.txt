@@ -34,3 +34,8 @@ Example 4
 FACTS: outcome: finished | level: L1 note | tests: not run | files_changed (edit calls): 1: ui/kiebitz/search.tsx (+12 -4) | reverted (its words): none | questions: none | failures: none | app: unknown | duration: unknown
 MESSAGE: IchˆhabeˆdieˆSuchleisteˆderˆKiebitz-AnsichtˆaufˆDebounceˆumgestelltˆ(ui/kiebitz/search.tsx).ˆDieˆTestsˆhabeˆichˆnichtˆausgeführt.
 OUTPUT: {"notes": [{"path": "ui/kiebitz/search.tsx", "says": "die Suchleiste der Kiebitz-Ansicht auf Debounce umgestellt"}], "risk_reason": "none", "risk": "medium"}
+
+Example 5
+FACTS: outcome: finished | level: L1 note | tests: not run | files_changed (edit calls): 3: auth/session.go (+2 -30); auth/token.go (new, +31 -0); auth/token_test.go (new, +40 -0) | reverted (its words): none | questions: none | failures: none | app: unknown | duration: unknown
+MESSAGE: Movedˆtheˆtokenˆcheckˆoutˆofˆsession.goˆintoˆaˆnewˆtoken.goˆandˆaddedˆtoken_test.goˆforˆit.
+OUTPUT: {"notes": [{"path": "auth/session.go", "says": "moved the token check out of session.go"}, {"path": "auth/token.go", "says": "moved the token check into a new token.go"}, {"path": "auth/token_test.go", "says": "added token_test.go for the token check"}], "risk_reason": "none", "risk": "medium"}

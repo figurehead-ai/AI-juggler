@@ -20,7 +20,7 @@ import { allStatuses } from "./fixtures";
 import { STATES as BOT } from "../../src/preview/bot";
 import { feedItem } from "../../src/preview/feed";
 import { jobs as modelJobs } from "../../src/preview/ai-models";
-import { away, BUSY_AWAY, busyFeed, digestFeed, manyFeed, MOCK_T0, mockHome, releaseWalkFeed, STORY_T0, storyHome } from "./fixtures/home-feed";
+import { away, BUSY_AWAY, busyFeed, digestFeed, manyFeed, MOCK_T0, mockHome, releaseWalkFeed, standupHome, STORY_T0, storyHome } from "./fixtures/home-feed";
 
 const OUT = resolve(process.cwd(), "../docs/qa/evidence/_gallery/68-home-feed");
 const T0 = 1_728_800_000_000;
@@ -389,6 +389,102 @@ test.describe("the story mock's data", () => {
       await posts.nth(0).getByTestId("feed-more-like").hover();
       await expect(page.getByTestId("feed-gesture-tip")).toHaveText("More like this");
       await page.screenshot({ path: resolve(OUT, `story-1280-${theme}.png`) });
+    });
+  }
+});
+
+/**
+ * AJ-E3705 Part B (0.5.3 P0): the Claude app's Code-tab sessions told as
+ * at a stand-up (the approved mock, `AIJuggler-design-refs/
+ * story-feed-standup/`), in three states, both themes, 1280:
+ * - `standup-template`: no engine runs (the feed's AI job off): the
+ *   stand-up templates: a done report led by its own words, the title's
+ *   chip on the meta line; an answer quoted; three sessions of one App
+ *   rolled up; an error; a morning's thread of three turns;
+ * - `standup-ai`: an engine runs (D-157: on by default): the AI line in
+ *   the lead's place, tagged AI, the facts and the status still code's;
+ * - `standup-off`: Last messages off: the fallback (how long each was
+ *   busy) and the feed's one note (Turn on · Not now).
+ * No post says "worked on", "was active" or "activity in".
+ *   playwright test home-feed-gallery -g "the stand-up feed"
+ */
+test.describe("the stand-up feed", () => {
+  test.use({ locale: "en-US", timezoneId: "UTC" });
+  const AI = modelJobs({ feed: { state: "ready", beta: true, beta_on: true, model_id: "apple-on-device", model_name: "Apple’s built-in AI", why: "recommended" } });
+  const LINES = {
+    parser: { state: "shown", turn: "t-parser", line: "Done: the date parser reads ISO week dates, and the old formats still work", excerpt: "I rewrote the date parser so it reads ISO week dates.", model: "Apple’s built-in AI" },
+    steps: { state: "shown", turn: "t-steps", line: "Answered: tag first, run the Nightly job, then Promote moves it to Beta", excerpt: "Tag first, then run the Nightly job; Promote moves it to Beta.", model: "Apple’s built-in AI" },
+  };
+  const STATES = [
+    { name: "standup-template", off: false, jobs: modelJobs(), lines: {} },
+    { name: "standup-ai", off: false, jobs: AI, lines: LINES },
+    { name: "standup-off", off: true, jobs: modelJobs(), lines: {} },
+  ] as const;
+  for (const theme of ["dark", "light"] as const) {
+    for (const state of STATES) {
+      test(`home feed — ${state.name} — 1280 — ${theme}`, gate("68-home-feed"), async ({ page }) => {
+        const home = standupHome(STORY_T0, state.off);
+        await seed(page, home.fixture, theme, { width: 1280, height: 1560 }, {
+          feed: home.feed,
+          summary: home.summary,
+          now: STORY_T0,
+          globals: {
+            __AIJ_QUOTA_DISPLAY__: home.quota, __AIJ_PLACES__: home.places, __AIJ_MESSAGES__: home.messages, __AIJ_NOTICES__: home.notices,
+            __AIJ_AI_JOBS__: state.jobs, __AIJ_FEED_LINES__: state.lines,
+            __AIJ_APP_SETTINGS__: state.off ? { show_last_messages: "0" } : {},
+          },
+        });
+        const posts = page.getByTestId("feed-card");
+        await expect(posts.first()).toBeVisible();
+        const sentences = await page.getByTestId("feed-sentence").allTextContents();
+        const followups = await page.getByTestId("feed-followup").allTextContents();
+        for (const line of [...sentences, ...followups]) expect(line).not.toMatch(/\bworked on\b|\bwas active\b|\bactivity in\b/iu);
+        if (state.off) {
+          await expect(page.getByTestId("feed-read-note")).toHaveCount(1);
+          for (const line of sentences) expect(line).toMatch(/ was busy ((for \d+ minutes|until [^.]+) [a-z ]+|overnight[^,.]*, until [^.]+)\. Open it to see what changed\.$/u);
+        } else {
+          await expect(page.getByTestId("feed-read-note")).toHaveCount(0);
+          // 0.5.3 H14: the rollup's three sessions are named once, in its
+          // sentence (chips that open them): no list under it.
+          await expect(page.getByTestId("feed-rollup")).toHaveCount(0);
+          await expect(page.getByTestId("feed-sentence").filter({ hasText: /had 3 sessions/u })).toHaveCount(1);
+          await expect(page.getByTestId("feed-thread")).toHaveCount(1);
+          if (state.name === "standup-ai") {
+            await expect(page.getByTestId("feed-summary-line").first()).toHaveText(LINES.parser.line);
+          } else {
+            await expect(page.getByTestId("feed-meta-title").first()).toHaveText("Date parser");
+            expect(sentences[0]).toBe("Rewrote the date parser so it reads ISO week dates. 4 files changed, and all 92 tests pass. Finished; nothing waits on you.");
+          }
+        }
+        await axeClean(page, `home feed ${state.name}`);
+        await page.mouse.move(0, 0);
+        await page.screenshot({ path: resolve(OUT, `${state.name}-1280-${theme}.png`) });
+      });
+    }
+    // 0.5.3 H18: in a 390 px window the first post's header ("Claude app ·
+    // work-max · api · Date parser") ran over its time; the meta now
+    // shrinks and clips, and no post's time sits under its words.
+    test(`home feed — standup-template — 390 — ${theme}`, gate("68-home-feed"), async ({ page }) => {
+      const home = standupHome(STORY_T0, false);
+      await seed(page, home.fixture, theme, { width: 390, height: 1800 }, {
+        feed: home.feed,
+        summary: home.summary,
+        now: STORY_T0,
+        globals: {
+          __AIJ_QUOTA_DISPLAY__: home.quota, __AIJ_PLACES__: home.places, __AIJ_MESSAGES__: home.messages, __AIJ_NOTICES__: home.notices,
+          __AIJ_AI_JOBS__: modelJobs(), __AIJ_FEED_LINES__: {}, __AIJ_APP_SETTINGS__: {},
+        },
+      });
+      const posts = page.getByTestId("feed-card");
+      await expect(posts.first()).toBeVisible();
+      for (const post of await posts.all()) {
+        const who = await post.locator("[id$='-who']").first().boundingBox();
+        const time = await post.locator("p time").first().boundingBox();
+        if (!who || !time) continue;
+        expect(who.x + who.width, "the header's words end before its time").toBeLessThanOrEqual(time.x + 0.5);
+      }
+      await page.mouse.move(0, 0);
+      await page.screenshot({ path: resolve(OUT, `standup-template-390-${theme}.png`) });
     });
   }
 });

@@ -3,12 +3,11 @@
  * the global screen, the links that open them, and the header's counts.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { fleetPeers } from "../lib/ipc/fleet";
+import { usePairedMacs } from "../lib/paired-macs";
 import { statsEvent } from "../lib/ipc/usage-stats";
 import { sessionTarget } from "../lib/ipc/conversations";
 import { focusPageIfLost, globalId, useSettingsLinks, type GlobalId } from "../lib/nav";
 import { useCleanupCount } from "../lib/cleanup-count";
-import { useResource } from "../lib/use-resource";
 import { emptyHistory, goBack, goForward, visit, type NavHistory } from "../lib/nav-history";
 import type { Selection } from "./selection";
 import { OPEN_HOME, landingOf, type Landing } from "../lib/landing";
@@ -75,7 +74,7 @@ export function useNavigation() {
   // counts what is left to clean up, the Processes view's own count (the
   // same as This Mac's), and hears of every change.
   const cleanupCount = useCleanupCount();
-  const pairedCount = useResource("fleet-peers", fleetPeers, { pollMs: 30_000 }).data?.length ?? 0;
+  const pairedCount = usePairedMacs();
   // AJ-E1103: which screens get opened (and the Cleanup Centre).
   useEffect(() => {
     const screen = global ? STAT_SCREENS[global] : undefined;

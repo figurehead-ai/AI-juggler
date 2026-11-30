@@ -523,6 +523,12 @@ impl Graph {
             if !hits.is_empty() {
                 return hits;
             }
+            // The module above re-exports a child's fn (`pub use
+            // continue_to::continue_impl;`, 0.5.3's size-budget split).
+            let children = self.within(&full, name);
+            if !children.is_empty() {
+                return children;
+            }
         }
         let segments: Vec<&str> = path
             .iter()
