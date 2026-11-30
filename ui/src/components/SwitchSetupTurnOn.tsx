@@ -81,8 +81,8 @@ export function TurnOnSteps({
           ))}
         </ul>
       )}
-      <div className="flex flex-wrap items-center gap-1.5">
-        <Button size="sm" variant="secondary"
+      <div className="flex flex-wrap items-center gap-4">
+        <Button size="sm" variant="ghost" className="!h-6 !px-0 text-accent-hi hover:!bg-transparent hover:underline"
           aria-expanded={open}
           aria-controls={panel}
           aria-label={`Show me how to turn on ${name}`}
@@ -91,7 +91,7 @@ export function TurnOnSteps({
           Show me how {open ? "▾" : "▸"}
         </Button>
         {page && (
-          <Button size="sm" variant="secondary"
+          <Button size="sm" variant="ghost" className="!h-6 !px-0 text-accent-hi hover:!bg-transparent hover:underline"
             aria-label={`${openWords(page)} (opens in your browser)`}
             onClick={() => void switchSetupOpen(page).catch(say)}
           >
@@ -99,7 +99,7 @@ export function TurnOnSteps({
           </Button>
         )}
         {onCheckAgain && (
-          <Button size="sm" variant="secondary"
+          <Button size="sm" variant="ghost" className="!h-6 !px-0 text-accent-hi hover:!bg-transparent hover:underline"
             disabled={checking}
             aria-label={`Check again for ${name}`}
             onClick={() => void checkAgain()}
@@ -120,7 +120,7 @@ export function TurnOnSteps({
               <pre className="min-w-0 flex-1 whitespace-pre-wrap break-words rounded-lg bg-surface-2 px-3 py-2 font-mono text-meta text-ink" data-testid="turn-on-command">
                 {getIt.command}
               </pre>
-              <Button size="sm" variant="secondary" onClick={() => void copy(getIt.command!)} aria-label={`Copy the command for ${name}`} data-testid="turn-on-copy">
+              <Button size="sm" variant="ghost" className="!h-6 !px-0 text-accent-hi hover:!bg-transparent hover:underline" onClick={() => void copy(getIt.command!)} aria-label={`Copy the command for ${name}`} data-testid="turn-on-copy">
                 Copy
               </Button>
             </div>

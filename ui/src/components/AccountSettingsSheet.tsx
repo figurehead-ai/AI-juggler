@@ -16,8 +16,12 @@ import type { AccountInfo } from "../types/generated/AccountInfo";
 import { accountSettingsApply, accountSettingsCheck } from "../lib/ipc/accountSettings";
 import type { AppliedInfo, SetupCheckInfo } from "../lib/ipc/switchSetup";
 import { PickRow, Picker } from "./controls";
-import { IconProfiles } from "./icons";
-import { IconCopy } from "./icons-actions";
+import { IconShield } from "./icons";
+import { IconCopy, IconReplay } from "./icons-actions";
+import { Fact, FactPanel } from "./FactPanel";
+import { Section } from "./Section";
+import { ToolLogo } from "./ToolLogo";
+import { providerDisplayName } from "../lib/providers";
 import { useSuggested } from "../lib/suggested";
 
 export function AccountSettingsSheet({
@@ -86,24 +90,23 @@ export function AccountSettingsSheet({
   const name = sources?.find((row) => row.id === source)?.label ?? "";
 
   return (
-    <Modal title={`Copy settings into ${account.label}`} icon={IconCopy} onClose={() => onClose(copied)} wide testId="account-settings"
+    <Modal title={`Copy settings into ${account.label}`} logo={<ToolLogo tool={account.provider} kind="cli" size={40} />} subtitle={`From another ${providerDisplayName(account.provider)} app; you choose what comes along`} onClose={() => onClose(copied)} wide testId="account-settings"
       footer={
         <>
             {results ? (
-              <Button size="sm" variant="primary" onClick={() => onClose(copied)} data-autofocus>
+              <Button variant="primary" onClick={() => onClose(copied)} data-autofocus>
                 Done
               </Button>
             ) : sources !== null && sources.length === 0 ? (
-              <Button size="sm" variant="primary" onClick={() => onClose(0)}>
+              <Button variant="primary" onClick={() => onClose(0)}>
                 Close
               </Button>
             ) : (
               <>
-                <Button size="sm" variant="ghost" onClick={() => onClose(0)}>
+                <Button variant="ghost" onClick={() => onClose(0)}>
                   Cancel
                 </Button>
                 <Button
-                  size="sm"
                   variant="primary"
                   disabled={busy || picked.size === 0 || check === null}
                   onClick={() => void apply()}
@@ -122,7 +125,7 @@ export function AccountSettingsSheet({
         )}
         {sources !== null && sources.length > 0 && !results && (
           <>
-            <PickRow icon={IconProfiles} on className="-mx-3">
+            <PickRow icon={<ToolLogo tool={account.provider} kind="cli" size={24} />} className="-mx-3">
               <span>From</span>
               {sources.length > 1 ? (
                 <Picker
@@ -145,9 +148,27 @@ export function AccountSettingsSheet({
             )}
             {/* Named by this account, whatever the check calls it. */}
             {check && check.offers.length > 0 && (
-              <SwitchSetupList check={{ ...check, to: account.label }} picked={picked} onToggle={toggle} />
+              <Section title="What to copy" help={`${check.offers.length} things ${name} has that ${account.label} doesn't`}>
+                <SwitchSetupList check={{ ...check, to: account.label }} picked={picked} onToggle={toggle} bare />
+              </Section>
             )}
-            <p className="text-label text-muted">Never its sign-in, history or caches, and nothing {account.label} has of its own is replaced.</p>
+            {/* AJ-E3619 (D-126 batch 1, rank 6): what a tick does, live
+                (PAT-SER-5), on the tinted summary panel. */}
+            {check && check.offers.length > 0 && (
+              <FactPanel label="What happens">
+                <Fact icon={IconCopy} label="Copies">
+                  {picked.size === 0
+                    ? "Nothing yet: tick what to copy"
+                    : `${check.offers.filter((offer) => picked.has(offer.id)).map((offer) => offer.name).join(", ")}, into ${account.label}'s own folder`}
+                </Fact>
+                <Fact icon={IconShield} label="Never">
+                  Its sign-in, history or caches; nothing {account.label} has is replaced
+                </Fact>
+                <Fact icon={IconReplay} label="Undo">
+                  Each one, here or in Settings, while it's unchanged
+                </Fact>
+              </FactPanel>
+            )}
           </>
         )}
         {results && <SwitchSetupResults target={account.label} results={results} />}

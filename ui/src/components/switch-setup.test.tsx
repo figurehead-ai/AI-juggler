@@ -93,7 +93,8 @@ describe("what the target lacks", () => {
     // stop the switch, it can be set up without the value, and the
     // adapter's steps give the account its own copy (a placeholder).
     const secret = view.getByTestId("switch-setup-secret-steps");
-    expect(secret.textContent).toContain("Tick it to set github up on Personal without the value");
+    // AJ-E3619 (rank 6): what a tick does is the row's help line now.
+    expect(view.getAllByTestId("switch-setup-help").map((help) => help.textContent)).toContain("MCP server · used here · set up without its value; you give Personal its own");
     expect(secret.querySelectorAll("ol li").length).toBe(4);
     const command = view.getByTestId("switch-setup-command").textContent ?? "";
     expect(command).toContain("claude mcp add-json --scope user github");
@@ -106,9 +107,10 @@ describe("what the target lacks", () => {
     expect(
       view.getByText("You can switch now. Personal won't have computer-use until you turn it on."),
     ).toBeTruthy();
-    const computer = view.getByText("computer-use").closest("li") as HTMLElement;
+    // AJ-E3619 (the ruling on R6): where it's from and its note are in the list's one fold.
+    const computer = view.getAllByTestId("setup-meaning-row").find((row) => row.textContent?.startsWith("Computer-use"))!;
     expect(within(computer).getByText("From Anthropic, with Work Max's account")).toBeTruthy();
-    expect(within(computer).getByText(/Needs a Pro or Max plan/)).toBeTruthy();
+    expect(within(view.getByText("computer-use").closest("li") as HTMLElement).getByText(/Needs a Pro or Max plan/)).toBeTruthy();
     expect(view.queryByText(/Can't be set up: it comes with the claude.ai account/)).toBeNull();
   });
 
