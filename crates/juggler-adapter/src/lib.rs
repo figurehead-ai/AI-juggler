@@ -28,6 +28,7 @@ pub mod discovery;
 pub mod endpoint;
 pub mod environment;
 pub mod error;
+pub mod excerpts;
 pub mod folder_trust;
 pub mod handover;
 pub mod identity;

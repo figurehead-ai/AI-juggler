@@ -988,6 +988,37 @@ pub trait ToolTranscripts: ToolIdentity {
         let _ = reference;
         None
     }
+    /// AJ-E3708: which of this tool's own records give its feed items
+    /// their excerpt ([`crate::excerpts`]). Default: none (its posts show
+    /// the facts AI Juggler has, never a guessed excerpt). The conformance
+    /// kit holds each claimed source to the reader behind it.
+    #[must_use]
+    fn excerpt_sources(&self) -> crate::excerpts::ExcerptSources {
+        crate::excerpts::ExcerptSources::empty()
+    }
+    /// AJ-E3708: the task list or plan a call of this tool's agent wrote
+    /// (`tool`, its name as the record gives it, with its `input`), as a
+    /// count. `None` (the default): the call writes no task list, or not
+    /// in a shape this adapter knows. An adapter that answers declares
+    /// [`crate::excerpts::ExcerptSources::TASK_LIST`].
+    #[must_use]
+    fn task_tally(
+        &self,
+        tool: &str,
+        input: &serde_json::Value,
+    ) -> Option<crate::excerpts::TaskTally> {
+        let _ = (tool, input);
+        None
+    }
+    /// AJ-E3708: the task list the tool keeps beside the session at
+    /// `transcript` (its link) as it stands now, read-only, for a tool
+    /// that keeps it apart from the conversation. `None` (the default):
+    /// no such list, or none for this session.
+    #[must_use]
+    fn task_list(&self, transcript: &Path) -> Option<crate::excerpts::TaskTally> {
+        let _ = transcript;
+        None
+    }
     /// Creates a watcher over the account's transcript root.
     ///
     /// # Errors
