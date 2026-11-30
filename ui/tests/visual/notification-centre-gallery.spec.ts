@@ -130,10 +130,10 @@ test("notifications and your menu — every state, both themes", gate("96-notifi
     // The header: the bell's one count (Home's Needs you count), your menu.
     await show(page, { theme, notices: POPULATED });
     // D-118 (AJ-E3701): Home's title is the one count, "6 need you", its
-    // parts said after it ("…: 5 sessions, Claude Max 20x is almost out
-    // of room"). D-49: the list is the backend's (here its stand-in),
-    // there once its sessions are.
-    await expect(page.getByTestId("home-heading")).toContainText(/^\d+ needs? you: \d+ sessions?/);
+    // parts said after it; past five needs they're named by kind
+    // ("…: 2 stopped with an error, 1 asks, …", AJ-E3602). D-49: the list
+    // is the backend's (here its stand-in), there once its sessions are.
+    await expect(page.getByTestId("home-heading")).toContainText(/^\d+ needs? you: \d+ stopped with an error/);
     const heading = (await page.getByTestId("home-heading").textContent()) ?? "";
     const home = Number(/^(\d+) needs? you/.exec(heading)?.[1]);
     await expect(page.getByTestId("bell-count")).toHaveText(String(home));
