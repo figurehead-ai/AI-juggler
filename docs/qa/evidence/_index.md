@@ -356,7 +356,7 @@
 | AJ-E3707 | PASS8 | 2026-11-30 | [manifest](AJ-E3707/manifest.md) |
 | AJ-E3709 | FAIL4 PASS12 UNPROVEN5 | 2026-11-16 | [manifest](AJ-E3709/manifest.md) |
 | AJ-E3712 | (no claims yet) | 2026-11-20 | [manifest](AJ-E3712/manifest.md) |
-| AJ-E3713 | FAIL1 PASS8 | 2026-11-26 | [manifest](AJ-E3713/manifest.md) |
+| AJ-E3713 | PASS9 | 2026-11-30 | [manifest](AJ-E3713/manifest.md) |
 | AJ-E3801 | PASS5 | 2026-11-16 | [manifest](AJ-E3801/manifest.md) |
 | AJ-E3802 | PASS8 | 2026-11-28 | [manifest](AJ-E3802/manifest.md) |
 | AJ-E3803 | PASS8 | 2026-11-28 | [manifest](AJ-E3803/manifest.md) |
