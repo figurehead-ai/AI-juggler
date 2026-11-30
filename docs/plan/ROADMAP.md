@@ -202,6 +202,12 @@ Packaging, signing and scope are the maintainer's decisions first
 
 Bot grows into the orchestrator here too (D-123, D-136), acting through plugins, an MCP client, Computer Control and Manual, Auto and YOLO permissions with a hard floor (D-164, amending them), and able to do what the app's own UI can do through one action registry shared by the UI and Bot, with guided processes and a parity checklist (D-165, amending D-164); its tasks are [E38](../tasks/E38-chat.md)'s 0.6 section, AJ-E3837…AJ-E3865, and the maintainer's open decisions beside AJ-E2601 are YOLO on shared or work machines and the plugin catalog's hosting.
 
+
+| Area | Tasks |
+|---|---|
+| The Windows first release (D-52): packaging, signing and scope are the maintainer's decisions first | E26 |
+| Bot acts (D-123, D-136, D-164, D-165): the design ruling first, the threat model, the act seam, the hard floor, the modes, plugins, the MCP client, the first plugins, Computer Control, one action registry shared by the UI and Bot, guided processes, the parity checklist and the 0.6 walk batch | AJ-E3837…AJ-E3865 |
+
 ## 0.7 — AI Juggler for Linux
 
 A dedicated first release, then Linux in every release (D-52,
