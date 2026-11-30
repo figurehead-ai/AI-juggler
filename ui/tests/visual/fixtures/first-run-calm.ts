@@ -283,7 +283,9 @@ export const FIRST_RUN_SCENES: FirstRunScene[] = [
       await openNew(page, theme, size);
       // The Welcome's Add a fresh app asks which tool first.
       await page.getByTestId("welcome-fresh").click();
-      await page.getByRole("dialog", { name: /Add an app/ }).getByRole("button", { name: "Claude Code →" }).click();
+      const chooser = page.getByRole("dialog", { name: /Add an app/ });
+      await chooser.getByTestId("provider-card").filter({ hasText: "Claude Code" }).getByTestId("provider-choose").click();
+      await chooser.getByTestId("provider-continue").click();
       await expect(page.getByTestId("first-run-fresh")).toBeVisible();
     },
   },
@@ -302,7 +304,9 @@ export const FIRST_RUN_SCENES: FirstRunScene[] = [
     area: "[data-testid='first-run']",
     open: async (page, theme, size) => {
       await openAddAnApp(page, theme, size);
-      await page.getByRole("dialog", { name: /Add an app/ }).getByRole("button", { name: "Claude Code →" }).click();
+      const chooser = page.getByRole("dialog", { name: /Add an app/ });
+      await chooser.getByTestId("provider-card").filter({ hasText: "Claude Code" }).getByTestId("provider-choose").click();
+      await chooser.getByTestId("provider-continue").click();
       await expect(page.getByTestId("first-run-found").getByTestId("first-run-status").first()).toBeVisible();
     },
   },

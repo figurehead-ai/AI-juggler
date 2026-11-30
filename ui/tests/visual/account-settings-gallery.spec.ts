@@ -38,6 +38,8 @@ async function openFresh(page: Page, theme: "dark" | "light") {
   // AJ-E1601: with more than one tool found, Add account asks which first.
   const chooser = page.getByRole("dialog", { name: "Add an app: which tool?" });
   await chooser.getByTestId("provider-card").filter({ hasText: "Claude Code" }).getByTestId("provider-choose").click();
+  // AJ-E3619: a card chooses; the one primary goes on.
+  await chooser.getByTestId("provider-continue").click();
   await expect(page.getByTestId("first-run-fresh")).toBeVisible();
 }
 

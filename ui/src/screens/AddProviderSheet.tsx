@@ -1,32 +1,37 @@
-import { ToolLogo } from "../components/ToolLogo";
+import { LogoTile, ToolLogo } from "../components/ToolLogo";
 import { useEffect, useRef, useState } from "react";
-import { Button, Chip } from "../components/primitives";
+import { Button } from "../components/primitives";
 import { IconJuggler } from "../components/icons";
+import { IconClose } from "../components/icons-controls";
+import { IconArrowRight, IconLock } from "../components/bot/bot-icons";
 import { funnelStep } from "../lib/funnel";
 import { providersDiscover, type ProviderInstallData } from "../lib/ipc/providers";
 import type { AccountInfo } from "../types/generated/AccountInfo";
-import { FOUND_UNCHECKED, providerDisplayName, toolFound, versionUnchecked } from "../lib/providers";
+import { FOUND_UNCHECKED, toolFound, versionUnchecked } from "../lib/providers";
 import { servicesList, type ServiceInfo } from "../lib/ipc/services";
 import { lazyNamed } from "../lib/lazy";
-import { LetterMark } from "../components/ToolMark";
-import { Disclosure } from "../components/controls";
-import { DialogFrame, DialogOverlay } from "../components/DialogFrame";
+import { RadioCard, RadioCards } from "../components/controls";
+import { DialogFrame, DialogOverlay, wrapTab } from "../components/DialogFrame";
+import { AddProviderMore, MoreToolsCard } from "./AddProviderMore";
+import { THIS_MACHINE_IN_TEXT } from "../lib/machine-words";
 
 const ServiceAccountSheet = lazyNamed(() => import("./accounts/ServiceAccountSheet"), "ServiceAccountSheet");
 
 /**
- * AJ-E306 flow (c), folded into Add account (D-25 stage 4, AJ-E1023):
- * when more than one tool is installed, Add account first asks which
- * tool the account is for. One card per tool with its install state,
- * verified-range badge and kind — desktop cards state their
- * single-instance limit BEFORE selection (Req.3); not-installed cards
- * offer [Install →] and are never selectable (Req.1). Choosing a card
- * hands the tool to Add account (find → bring in or a fresh account →
- * sign in), which keeps flow (c) within 4 clicks.
+ * AJ-E306 flow (c), folded into Add an app (D-25 stage 4, AJ-E1023):
+ * when more than one tool is installed, Add an app first asks which
+ * tool it is for. Choosing one hands it to the Add flow (find → bring in
+ * or a fresh app → sign in), which keeps flow (c) within 4 clicks.
  *
- * AJ-E1601: More › Through another service — a subscription that answers
- * for Claude Code or Codex at its own published address (OpenCode Go,
- * Kimi), added with its key.
+ * AJ-E3619 (D-126, the d126 `addacct` mock): the tools on this computer
+ * as cards in two columns, each its own logo (read at run time), what is
+ * installed in a line, the first chosen; the one primary "Continue with
+ * <tool>" (RC-1, BTN-1). A desktop app states its one-at-a-time limit
+ * on its card, before it is chosen (Req.3). A tool whose install couldn't
+ * be checked is faded with why and Check again (RC-6). "More tools"
+ * (AJ-E1601's services, and the tools not on this computer with their
+ * install pages) is a card that opens its own view, only when it holds
+ * something (D-127).
  */
 export function AddProviderSheet({
   onClose,
@@ -36,12 +41,14 @@ export function AddProviderSheet({
   onClose: () => void;
   onChoose: (provider: string) => void;
   /** AJ-E1601: an account through another service was added (its
-   * profiles). Without it, More isn't offered. */
+   * profiles). Without it, services aren't offered. */
   onServiceAdded?: (profiles: AccountInfo[]) => void;
 }) {
   const [installs, setInstalls] = useState<ProviderInstallData[] | null>(null);
   const [services, setServices] = useState<ServiceInfo[]>([]);
   const [serviceFor, setServiceFor] = useState<string | null>(null);
+  const [chosen, setChosen] = useState<string | null>(null);
+  const [more, setMore] = useState(false);
   const frameRef = useRef<HTMLDivElement | null>(null);
   // The parent passes a new onClose on every render (App re-renders on
   // its clock and on every session event): keep the latest in a ref so
@@ -59,20 +66,15 @@ export function AddProviderSheet({
         return;
       }
       if (event.key !== "Tab" || !frameRef.current) return;
-      const focusables = Array.from(
-        frameRef.current.querySelectorAll<HTMLElement>("button:not(:disabled), a[href], [tabindex]:not([tabindex='-1'])"),
-      );
-      if (focusables.length === 0) return;
-      const first = focusables[0]!;
-      const last = focusables[focusables.length - 1]!;
-      const inside = frameRef.current.contains(document.activeElement);
-      if (event.shiftKey && (document.activeElement === first || !inside || document.activeElement === frameRef.current)) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && (document.activeElement === last || !inside)) {
-        event.preventDefault();
-        first.focus();
+      if (!frameRef.current.contains(document.activeElement) || document.activeElement === frameRef.current) {
+        const first = frameRef.current.querySelector<HTMLElement>(REACH);
+        if (first) {
+          event.preventDefault();
+          first.focus();
+        }
+        return;
       }
+      wrapTab(event, frameRef.current, REACH);
     };
     window.addEventListener("keydown", onKey);
     return () => {
@@ -81,155 +83,129 @@ export function AddProviderSheet({
     };
   }, []);
 
+  const discover = () => void providersDiscover().then(setInstalls);
   useEffect(() => {
     funnelStep("c-add-provider", "open");
     void providersDiscover().then(setInstalls);
     void servicesList().then(setServices, () => setServices([]));
   }, []);
 
+  const rows = installs ?? [];
   // Found counts, even when its version couldn't be read (0.0.11).
-  const selectable = (row: ProviderInstallData): boolean => toolFound(row);
+  const ready = rows.filter(toolFound);
+  // Its install couldn't be checked: the user can try again (RC-6).
+  const unchecked = rows.filter((row) => row.status === "probe_failed" && !row.binary);
+  const notHere = rows.filter((row) => row.status === "not_installed" && row.install_url);
+  const offered = onServiceAdded ? services : [];
+  const pick = chosen ?? ready[0]?.provider ?? null;
+  const pickName = ready.find((row) => row.provider === pick)?.display_name ?? "";
 
-  const sorted = [...(installs ?? [])].sort(
-    (a, b) => Number(selectable(b)) - Number(selectable(a)),
-  );
-
-  // AJ-E1601: a service picked under More opens its own sheet; closing it
-  // comes back here.
+  // AJ-E1601: a service picked under More tools opens its own sheet;
+  // closing it comes back here.
   if (serviceFor && onServiceAdded) {
     return <ServiceAccountSheet serviceId={serviceFor} onClose={() => setServiceFor(null)} onAdded={onServiceAdded} />;
   }
 
   return (
-    <DialogOverlay
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 outline-none backdrop-blur-sm"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Add an app: which tool?"
-      ref={frameRef}
-      tabIndex={-1}
-    >
+    <DialogOverlay role="dialog" aria-modal="true" aria-label="Add an app: which tool?" ref={frameRef} tabIndex={-1} className="fixed inset-0 z-50 flex items-center justify-center bg-canvas/70 p-4 outline-none backdrop-blur-sm">
       <DialogFrame
-        className="rounded-card border border-hairline bg-surface shadow-dialog w-full max-w-xl"
-        headerClassName="flex items-center gap-3 px-6 py-4"
+        size="M-cards"
+        className="rounded-card bg-surface shadow-dialog inset-ring-1 inset-ring-hairline"
+        headerClassName="flex items-start gap-3 px-6 pb-1.5 pt-5"
         header={
           <>
-          <span className="text-accent">
-            <IconJuggler width={16} height={16} />
-          </span>
-          <h3 className="text-sm font-semibold">Add an app</h3>
+            <LogoTile icon={IconJuggler} size={32} on />
+            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <h2 className="type-section leading-8">{more ? "More tools" : "Add an app"}</h2>
+              <p className="text-meta text-ink-2">{more ? `Tools not on ${THIS_MACHINE_IN_TEXT}, and services that answer for yours.` : "Which tool is it for? You sign in with that tool's own sign-in."}</p>
+            </div>
+            <button type="button" onClick={onClose} aria-label="Close" title="Close" className="-mr-1.5 flex size-8 shrink-0 items-center justify-center rounded-lg text-muted outline-none hover:bg-surface-2 hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60" data-testid="provider-close">
+              <IconClose aria-hidden="true" width={16} height={16} />
+            </button>
           </>
         }
-        bodyClassName="px-6 py-5"
+        bodyClassName="px-6 pb-5 pt-4"
         bodyTestId="provider-cards"
-        footerClassName="flex items-center justify-end px-6 py-4"
+        footerClassName="flex flex-wrap items-center gap-2 !border-divider px-6 py-3.5"
         footer={
           <>
-          <Button size="sm" variant="secondary" onClick={onClose}>
-            Close
-          </Button>
+            <p className="mr-auto flex min-w-0 items-center gap-2 text-meta text-muted">
+              <IconLock aria-hidden="true" width={14} height={14} className="shrink-0" />
+              AI Juggler never sees your password.
+            </p>
+            {more ? (
+              <Button variant="ghost" onClick={() => setMore(false)} data-testid="add-more-back">
+                Back
+              </Button>
+            ) : (
+              <>
+                <Button variant="ghost" onClick={onClose} data-testid="provider-cancel">
+                  Cancel
+                </Button>
+                {pick && (
+                  <Button
+                    variant="primary"
+                    onClick={() => {
+                      funnelStep("c-add-provider", "choose");
+                      onChoose(pick);
+                    }}
+                    data-testid="provider-continue"
+                  >
+                    Continue with {pickName}
+                    <IconArrowRight aria-hidden="true" width={16} height={16} />
+                  </Button>
+                )}
+              </>
+            )}
           </>
         }
       >
-        <p className="text-xs leading-relaxed text-ink-2">
-          Which tool is it for? Installed tools are ready; others link to their install page.
-        </p>
-        {installs === null && <p className="mt-4 text-xs text-ink-2">Checking your machine…</p>}
-        <ul className="mt-3 flex flex-col gap-2">
-          {sorted.map((row) => {
-            const ready = selectable(row);
-            const desktop = row.kind === "desktop";
-            return (
-              <li
-                key={row.provider}
-                className="flex items-center gap-3 rounded-xl border border-hairline px-4 py-3"
-                data-testid="provider-card"
-                data-provider={row.provider}
-                data-status={row.status}
-                data-kind={row.kind ?? "terminal"}
-              >
-                <div className="flex min-w-0 flex-1 flex-col gap-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    {/* AJ-E3613: each tool led by its own logo in full colour (PAT-COLOR-4, -8). */}
-                    <ToolLogo tool={row.provider} size={24} />
-                    <span className="text-xs font-medium text-ink">{row.display_name}</span>
-                    {/* 0.0.11 walk, Q4: plain words here; the version and
-                        what it was tested with are in the tool's own view. */}
-                    {desktop && <Chip tone="neutral">Desktop</Chip>}
-                    <span className="text-label text-muted" data-testid="provider-state">
-                      {(row.status === "installed" || row.status === "unverified" || row.status === "found") && "Installed"}
-                      {row.status === "not_installed" && "Not installed"}
-                      {versionUnchecked(row) && FOUND_UNCHECKED}
-                      {row.status === "probe_failed" && !row.binary && "Couldn't check"}
-                    </span>
-                  </div>
-                  {desktop && row.single_instance_note && (
-                    <span className="text-label leading-relaxed text-muted">
-                      {/* The backend's note names how AI Juggler tracks it
-                          ("Juggler tracks, cannot isolate"); here, what that
-                          means for the user. */}
-                      One account at a time: AI Juggler can&apos;t open a second copy of this app, so one session at a time with this tool.
-                    </span>
-                  )}
-                </div>
-                {ready ? (
-                  // One choice among several: a secondary each, as the
-                  // services below (0.5.1 B2 critique: three filled
-                  // primaries in one sheet, BTN-1).
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => {
-                      funnelStep("c-add-provider", "choose");
-                      onChoose(row.provider);
-                    }}
-                    data-testid="provider-choose"
-                  >
-                    {row.display_name} →
-                  </Button>
-                ) : (
-                  row.status === "not_installed" &&
-                  row.install_url && (
-                    <a
-                      href={row.install_url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="shrink-0 text-label text-accent underline-offset-2 hover:underline"
-                    >
-                      Install {row.display_name} →
-                    </a>
-                  )
-                )}
-              </li>
-            );
-          })}
-        </ul>
-        {onServiceAdded && services.length > 0 && (
-          <Disclosure className="mt-5" summary="More" testId="add-more">
-            <div className="mt-3 flex flex-col gap-2" data-testid="add-through-service">
-              <p className="text-label uppercase tracking-wider text-muted">Through another service</p>
-              <p className="text-xs leading-relaxed text-ink-2">
-                A subscription that answers for your tools at the address it publishes. You paste its key once.
-              </p>
-              <ul className="flex flex-col gap-2">
-                {services.map((row) => (
-                  <li key={row.service.id} className="flex items-center gap-3 rounded-xl border border-hairline px-4 py-3" data-testid="service-card" data-service={row.service.id}>
-                    <LetterMark name={row.service.name} size={16} className="text-muted" />
-                    <div className="flex min-w-0 flex-1 flex-col">
-                      <span className="text-xs font-medium text-ink">{row.service.name}</span>
-                      <span className="text-label text-muted">{row.tools.map((tool) => providerDisplayName(tool.tool)).join(", ")}</span>
-                    </div>
-                    <Button size="sm" variant="secondary" onClick={() => setServiceFor(row.service.id)} data-testid="service-choose">
-                      {row.service.name} →
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </Disclosure>
+        {installs === null && <p className="text-meta text-ink-2">Checking {THIS_MACHINE_IN_TEXT}…</p>}
+        {installs !== null && more && <AddProviderMore notHere={notHere} services={offered} onService={setServiceFor} />}
+        {installs !== null && !more && (
+          <div className="flex flex-col gap-3">
+            <RadioCards label="Which tool" value={pick} onChange={setChosen} columns={2}>
+              {[...ready, ...unchecked].map((row) => (
+                <ToolCard key={row.provider} row={row} />
+              ))}
+              {(notHere.length > 0 || offered.length > 0) && <MoreToolsCard notHere={notHere.length} services={offered.length} onOpen={() => setMore(true)} />}
+            </RadioCards>
+            {unchecked.length > 0 && (
+              <button type="button" onClick={discover} className="self-start rounded text-meta font-medium text-accent-hi outline-none hover:underline focus-visible:ring-2 focus-visible:ring-accent/60" data-testid="provider-check-again">
+                Check again
+              </button>
+            )}
+          </div>
         )}
       </DialogFrame>
-
     </DialogOverlay>
+  );
+}
+
+/** What the keyboard can reach in the dialog, for its Tab wrap. */
+const REACH = "button:not(:disabled), a[href], input[type='radio']:checked:not(:disabled), [tabindex]:not([tabindex='-1'])";
+
+/** One tool on this computer: its logo, what is installed, and a desktop
+ * app's one-at-a-time limit. */
+function ToolCard({ row }: { row: ProviderInstallData }) {
+  const desktop = row.kind === "desktop";
+  const found = toolFound(row);
+  const state = !found ? "Couldn't check what's installed" : versionUnchecked(row) ? FOUND_UNCHECKED : `Installed · ${desktop ? "desktop app" : "CLI"}`;
+  return (
+    <div className="contents" data-testid="provider-card" data-provider={row.provider} data-status={row.status} data-kind={row.kind ?? "terminal"}>
+      <RadioCard
+        value={row.provider}
+        logo={<ToolLogo tool={row.provider} kind={desktop ? "desktop" : "cli"} size={40} />}
+        title={row.display_name}
+        sub={<span data-testid="provider-state">{state}</span>}
+        disabled={!found}
+        reason={found ? undefined : `AI Juggler couldn't check it on ${THIS_MACHINE_IN_TEXT}. Check again once it's installed.`}
+        testId="provider-choose"
+      >
+        {/* The backend's note names how AI Juggler tracks it; here, what
+            that means for the user (Req.3, before it is chosen). */}
+        {desktop && row.single_instance_note && <span className="text-label text-muted">One account at a time: one session at a time with this app.</span>}
+      </RadioCard>
+    </div>
   );
 }

@@ -1230,12 +1230,16 @@ for (const theme of ["dark", "light"] as const) {
     await expect(page.getByTestId("provider-cards")).toBeVisible();
     const confirmed = await scanSeriousWithConfirm(page);
     expect(confirmed).toHaveLength(0);
-    // Keyboard operable: focusing a card's action and pressing Enter
-    // runs it (Add account opens for that tool) — cards are real
-    // buttons, not click-only divs.
-    const codex = page.locator("button[data-testid='provider-choose']").nth(1);
-    await codex.focus();
-    await expect(codex).toBeFocused();
+    // Keyboard operable (AJ-E3619): the cards are one radio group, the
+    // arrows choose, and Continue goes on for the chosen tool — real
+    // controls, not click-only divs.
+    const first = page.getByRole("radiogroup", { name: "Which tool" }).getByRole("radio").first();
+    await first.focus();
+    await expect(first).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    const go = page.getByTestId("provider-continue");
+    await expect(go).toHaveText("Continue with Codex");
+    await go.focus();
     await page.keyboard.press("Enter");
     await expect(page.getByTestId("first-run")).toHaveAttribute("data-mode", "add");
     await expect(page.getByTestId("first-run-fresh-name")).toHaveValue("Codex");

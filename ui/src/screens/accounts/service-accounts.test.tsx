@@ -46,6 +46,8 @@ describe("Add account › More › Through another service", () => {
   it("lists the services, then takes the plan, the key once and the tools", async () => {
     const added = vi.fn();
     render(<AddProviderSheet onClose={() => null} onChoose={() => null} onServiceAdded={added} />);
+    // AJ-E3619: the More tools card opens its own view.
+    fireEvent.click(await screen.findByTestId("add-more-toggle"));
     const more = await screen.findByTestId("add-more");
     const cards = within(more).getAllByTestId("service-card");
     expect(cards.map((card) => card.getAttribute("data-service"))).toEqual(["opencode-go", "kimi"]);
@@ -90,7 +92,8 @@ describe("Add account › More › Through another service", () => {
   it("isn't offered where nothing takes an account through a service", async () => {
     render(<AddProviderSheet onClose={() => null} onChoose={() => null} />);
     await screen.findAllByTestId("provider-card");
-    expect(screen.queryByTestId("add-more")).toBeNull();
+    // D-127: nothing behind More tools, so no card for it.
+    expect(screen.queryByTestId("add-more-toggle")).toBeNull();
   });
 });
 

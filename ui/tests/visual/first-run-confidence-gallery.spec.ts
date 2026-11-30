@@ -37,7 +37,10 @@ for (const theme of THEMES) {
       await open(page, theme, size, { __AIJ_SCAN_REPORT__: SCAN });
       await goTo(page, "Accounts");
       await page.getByRole("button", { name: "Add an app" }).first().click();
-      await page.getByRole("dialog", { name: /Add an app/ }).getByRole("button", { name: "Claude Code →" }).click();
+      // AJ-E3619: a card chooses; the one primary goes on.
+      const chooser = page.getByRole("dialog", { name: /Add an app/ });
+      await chooser.getByTestId("provider-card").filter({ hasText: "Claude Code" }).getByTestId("provider-choose").click();
+      await chooser.getByTestId("provider-continue").click();
       const found = page.getByTestId("first-run-found");
       await expect(found.getByTestId("first-run-status").first()).toBeVisible();
       await expect(found.getByTestId("first-run-confidence")).toHaveCount(0);

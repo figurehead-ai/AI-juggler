@@ -3987,6 +3987,8 @@ for (const theme of THEMES) {
       // (its More) first; the tool itself opens the fresh account.
       const chooser = page.getByRole("dialog", { name: "Add an app: which tool?" });
       await chooser.getByTestId("provider-card").filter({ hasText: "Claude Code" }).getByTestId("provider-choose").click();
+      // AJ-E3619: a card chooses; the one primary goes on.
+      await chooser.getByTestId("provider-continue").click();
       await expect(page.getByTestId("first-run-fresh")).toBeVisible();
       await expect(page.getByTestId("first-run-fresh-name")).toHaveValue(/^Claude Code/);
       await page.screenshot({ path: resolve(GALLERY, `71-add-account/fresh-${vp.name}-${theme}.png`), fullPage: true });

@@ -475,9 +475,10 @@ test("onboarding — Add account's fresh account by keyboard", async ({ page }) 
   await tabToEl(page, stops, "[data-testid='add-account']", { max: 60 });
   await page.keyboard.press("Enter");
   // AJ-E1601: with a service the tool runs through, the chooser comes
-  // first; Tab reaches Claude Code's Choose.
+  // first; AJ-E3619: Claude Code's card is chosen, Tab reaches Continue.
   await expect(page.getByRole("dialog", { name: "Add an app: which tool?" })).toBeVisible();
-  await tabToEl(page, stops, "[data-testid='provider-card'][data-provider='claude-code'] [data-testid='provider-choose']", { max: 40 });
+  await tabToEl(page, stops, "[data-testid='provider-continue']", { max: 40 });
+  await expect(page.getByTestId("provider-continue")).toHaveText("Continue with Claude Code");
   await page.keyboard.press("Enter");
   // Nothing new on this Mac: straight to the name, focused and filled in.
   await expect(page.getByTestId("first-run-fresh-name")).toBeFocused();
