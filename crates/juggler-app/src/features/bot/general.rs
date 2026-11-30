@@ -250,6 +250,32 @@ pub fn speaks_of_work(text: &str) -> bool {
     words(text).iter().any(|w| work_noun(w))
 }
 
+/// AJ-E3829: whether a reply is the one the instructions ask for when the
+/// message is about the user's work: a sentence saying Bot will look in
+/// their records (and not an answer of its own, "3+5 equals 8.").
+#[must_use]
+pub fn says_it_will_look(text: &str) -> bool {
+    words(text).iter().any(|w| {
+        matches!(
+            w.as_str(),
+            "record"
+                | "records"
+                | "look"
+                | "looking"
+                | "check"
+                | "checking"
+                | "search"
+                | "searching"
+                | "einträge"
+                | "einträgen"
+                | "nachsehen"
+                | "nachschauen"
+                | "schaue"
+                | "sehe"
+        )
+    })
+}
+
 /// D-148's fabrication guard over a general reply: it names none of
 /// `names`, counts no work, and gives no work a state.
 ///
@@ -440,6 +466,16 @@ mod tests {
             Err(Claim::Name)
         );
         assert_eq!(guard("Restart the app and try again.", &names), Ok(()));
+    }
+
+    /// AJ-E3829: the reply the about-their-work flag asks for is told
+    /// apart from an answer of the model's own.
+    #[test]
+    fn a_reply_that_will_look_is_told_apart_from_an_answer() {
+        assert!(says_it_will_look("I'll look in your records for that."));
+        assert!(says_it_will_look("Ich sehe in deinen Einträgen nach."));
+        assert!(!says_it_will_look("3+5 equals 8."));
+        assert!(!says_it_will_look("This Mac has 96 GB of memory."));
     }
 
     #[test]

@@ -1236,3 +1236,25 @@ fn a_question_about_this_computer_is_never_rerouted_by_the_models_flag() {
     let turn = ask_with(&state, &flagging, "How much memory does this Mac have?");
     assert_eq!(turn.outcome, BotOutcome::General, "{turn:?}");
 }
+
+/// AJ-E3829 (the real Apple model flagged "what is 3+5" as the user's work
+/// while answering it): a question naming none of the user's work keeps
+/// the model's own answer; a reply saying it will look still goes to the
+/// records.
+#[test]
+fn a_flagged_plain_answer_stays_general_and_a_look_goes_grounded() {
+    let (_dir, state) = seeded();
+    let flagging = Fake::with(Box::new(|request| {
+        if grounded(request) {
+            return default_rule(request);
+        }
+        if request.prompt.contains("3+5") {
+            return Ok(r#"{"text":"3+5 equals 8.","about_their_work":true}"#.to_owned());
+        }
+        Ok(r#"{"text":"I'll look in your records.","about_their_work":true}"#.to_owned())
+    }));
+    let sum = ask_with(&state, &flagging, "what is 3+5");
+    assert_eq!(sum.outcome, BotOutcome::General, "{sum:?}");
+    let going = ask_with(&state, &flagging, "how are things going?");
+    assert_ne!(going.outcome, BotOutcome::General, "{going:?}");
+}
