@@ -61,7 +61,7 @@
 **Research basis**: `docs/research/reply-and-read.md` §3.
 **Handover note**: —
 
-### AJ-E3402 Find in a conversation | Status: IN-PROGRESS (2026-11-30: claimed) | Priority P0 | Effort M | Depends: AJ-E3401
+### AJ-E3402 Find in a conversation | Status: IN-PROGRESS (2026-11-30: R1 PASS on fixtures and the find bar's gallery, `docs/qa/evidence/AJ-E3402/manifest.md`; the walk on a long lab session (R2) and the critique and persona glance (R4) are the release walk batch's, D-137) | Priority P0 | Effort M | Depends: AJ-E3401
 **Goal**: ⌘F in a conversation finds words in all of it, not just what's loaded.
 **User story**: As someone looking for what was said yesterday, I search and jump to it.
 **UI**: yes

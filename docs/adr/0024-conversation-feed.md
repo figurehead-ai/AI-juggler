@@ -89,3 +89,21 @@ The feed carried words, narration and runs of work. It now also carries typed pa
 - **Links** in agent text open only after a confirmation showing the whole address (`conversations_open_link`: http and https, `Opened::ByUser`); other schemes stay words. Code blocks get Copy, a language label and colours from a hand-written tokenizer loaded on demand for blocks in view.
 
 The page asks only by offsets into the read its follow was given (`Feeds::source_of(subscription, generation)`). A follow that ended or a file read again since answers `gone`, never another file's bytes, and no path ever comes from the page.
+
+## Amendment (2026-11-30, AJ-E3402): find in a conversation
+
+⌘F finds words in the whole conversation, not only the turns loaded.
+
+- **Where the words come from.** `conversations_find(subscription, generation, query, before)` reads the same file the follow's turns come from (`Feeds::read_of`), so a hit's offset is a line of the read the turns are keyed by. The page pages back to it with `conversations_earlier` until the turn that holds it is loaded.
+- **What is matched is what the page shows** ("hits agree with the words on screen"; `juggler_adapters::conversation_find`).
+  - Each line is read by the feed's own line reader, with its rules: a subagent's lines left out of a session, a tool's own `<tag>` line, a repeated line counted once where it was first written.
+  - It applies the feed's cuts (a text's end, a thought's) and its redaction: a key taken out isn't found.
+  - The agent's words are read as the page's markdown shows them (`conversation_shown`: marks off, a link's words, a picture's "Image on host", a code block's lines).
+  - The words searched are a message's text, its narration and thinking, and each call's line. A step's Output or Diff isn't on screen until opened, so it isn't searched.
+  - The case is folded a character at a time, and whitespace runs count as one space. The query is matched anywhere within one piece of text, never across two. The page marks its matches by the same rule (`find-text.ts`), with the CSS Custom Highlight API, so no turn element changes.
+- **Bounded, newest first.**
+  - Each call reads back at most 64 MiB in 4 MiB windows. A window is searched with `memchr` for the query's longest plain word, and only lines holding it are parsed.
+  - A call answers early, past a quarter of a second, with the hits it has, and says where to go on (`further`). The page asks again until the start, then offers "Search further back" past 256 MiB read.
+- **The outside-conversation index, when the user turned it on** (AJ-E1538). For a conversation no AI Juggler session owns, the part more than 64 MiB from its end comes from the index's candidates (`TranscriptIndexRepo::search_before`, a read-only query on the existing tables). Each candidate is checked against what the page shows, so a hit is never a line whose shown words don't hold the query.
+  - The index holds message words (not a call's line) and matches words by their start. A find there can miss a mid-word match or a command line. The newest 64 MiB is always read from the file, so a transcript up to that size is searched exactly.
+- **Kept nowhere** (decision 5): read when asked, sent to the page only.
