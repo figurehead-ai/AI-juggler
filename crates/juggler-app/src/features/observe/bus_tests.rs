@@ -220,14 +220,14 @@ fn a_pool_fact_is_about_that_pool_alone_and_its_agent() {
     let about = facts.pool_subject(&lab.team, Some("s1"));
     assert_eq!(
         about.pools,
-        [lab.team.clone()],
+        std::slice::from_ref(&lab.team),
         "never the agent's other pools"
     );
     assert_eq!(about.session.as_deref(), Some("s1"));
     assert_eq!(about.account.as_deref(), Some("acct-1"));
     let users = facts.pool_subject(&lab.team, None);
     assert_eq!(users.session, None);
-    assert_eq!(users.pools, [lab.team.clone()]);
+    assert_eq!(users.pools, std::slice::from_ref(&lab.team));
 }
 
 #[test]
