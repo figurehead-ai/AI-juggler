@@ -13,6 +13,8 @@ import { homeRelative } from "../../lib/project-words";
 import { placeLine, rowTitle } from "./RowView";
 import { accountNameOf, useSubscriptions, type SubscriptionInfo } from "../../lib/subscriptions";
 import type { PaletteRow } from "./rows";
+import { useKnownPlaces } from "../../lib/places";
+import type { KnownPlaceInfo } from "../../types/generated/KnownPlaceInfo";
 
 export type Previewable = Extract<PaletteRow, { where: "local" | "outside" | "app" | "project" | "account" }>;
 
@@ -29,13 +31,13 @@ export interface PreviewDoings {
 
 /** D-62: a session's Account by its real name, never its App's (the 0.4
  * design review, 72); a folder in no Account keeps its own. */
-function facts(entry: Previewable, now: number, accounts: readonly SubscriptionInfo[] | null): [string, string][] {
+function facts(entry: Previewable, now: number, accounts: readonly SubscriptionInfo[] | null, known: readonly KnownPlaceInfo[] | null = null): [string, string][] {
   switch (entry.where) {
     case "local": {
       const item = sessionItem(entry.row, () => null, false);
       return [
         ["Now", stateWord(item.state, item.probably)],
-        ["Where", placeLine(entry) || "AI Juggler's terminal"],
+        ["Where", placeLine(entry, known) || "AI Juggler's terminal"],
         ["Account", accountNameOf(accounts, entry.row.account_id, entry.row.account_label)],
         ["Last active", entry.row.last_activity_ms ? agoWords(entry.row.last_activity_ms, now) : "not yet"],
       ];
@@ -44,7 +46,7 @@ function facts(entry: Previewable, now: number, accounts: readonly SubscriptionI
       const item = conversationItem(entry.conversation, () => null, null);
       return [
         ["Now", stateWord(item.state, item.probably)],
-        ["Where", placeLine(entry)],
+        ["Where", placeLine(entry, known)],
         ["Account", accountNameOf(accounts, item.accountId, item.accountLabel)],
         ["Last active", entry.conversation.last_activity_ms ? agoWords(entry.conversation.last_activity_ms, now) : "not known"],
       ];
@@ -88,11 +90,12 @@ function actionWords(entry: Previewable): { open: string; goTo: string | null; c
 export function Preview({ entry, id, doings, now = Date.now() }: { entry: Previewable; id: string; doings: PreviewDoings; now?: number }): JSX.Element {
   const words = actionWords(entry);
   const accounts = useSubscriptions();
+  const known = useKnownPlaces();
   return (
     <aside id={id} aria-label={`Preview of ${rowTitle(entry)}`} className="flex w-72 shrink-0 flex-col gap-3 border-l border-hairline p-4" data-testid="goto-preview">
       <h3 className="text-section font-semibold leading-snug text-ink">{rowTitle(entry)}</h3>
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-meta">
-        {facts(entry, now, accounts).map(([label, value]) => (
+        {facts(entry, now, accounts, known).map(([label, value]) => (
           <div key={label} className="contents">
             <dt className="text-muted">{label}</dt>
             <dd className="min-w-0 truncate text-ink" title={value}>

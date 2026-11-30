@@ -227,6 +227,15 @@ resume_refusal?: ResumeRefusalInfo,
  */
 app_id?: string | null, 
 /**
+ * D-159 (AJ-E2113): the App it's filed under (`app:<host>:<instance
+ * folder>` or `cli:<folder>`), decided once in the backend
+ * (`places::session_app`): running, the App it runs in; ended, the
+ * desktop App whose own records name its conversation, else the App it
+ * ran in. The window reads it (`appKeyOf`) and never works it out
+ * again. Absent only on a row made without the places (a test's).
+ */
+app?: string, 
+/**
  * D-96 C (AJ-E3307): how it ended, from its process's exit and the
  * user's Stop; absent while it runs, or when nothing said (it ended
  * with AI Juggler, or before 0.4.1 kept it): the window says only

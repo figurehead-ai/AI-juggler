@@ -58,7 +58,8 @@ export type SessionModel = {
   /** rc22 (A3): the desktop App AI Juggler launched it in, stored at launch. */
   appId?: string | null;
   /** ADR-0032 (D-100): the App the backend says it belongs to (a
-   * conversation's `app`): its chip names that one, nothing else does. */
+   * conversation's `app`; D-159, an AI Juggler session's `app`): its chip
+   * names that one, nothing else does. */
   owner?: string | null;
   /** rc30: why it ended, when its ending says ("AI Juggler quit while it
    * ran", "exit code 1"): beside its state chip. */
@@ -147,6 +148,9 @@ export function fromInstance(s: InstanceInfo, seen?: ConversationInfo, reported?
     desktop: s.kind === "desktop",
     driven: s.runtime?.kind === "driven",
     appId: s.app_id ?? null,
+    // D-159: the App the backend filed it under (running, where it runs;
+    // ended, the desktop App whose records name its conversation).
+    owner: s.app,
     endedWhy: live ? null : (s.ending?.detail ?? null),
     parked: s.parked ? { parked: s.parked, parked_resets_at_ms: s.parked_resets_at_ms } : null,
   };

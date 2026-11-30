@@ -439,7 +439,13 @@ def main() -> int:
     homes = {app.folder: app.state_dir for app in known if app.tool == "codex" and app.folder and app.state_dir}
     codex = {folder: presence_sessions.codex_listed(home) for folder, home in homes.items()}
     shown, more = presence_sessions.check(
-        drawn, known, presence_sessions.out_accounts(db, int(time.time() * 1000)), leftovers, presence_sessions.own_sessions(db), codex
+        drawn,
+        known,
+        presence_sessions.out_accounts(db, int(time.time() * 1000)),
+        leftovers,
+        presence_sessions.own_sessions(db),
+        codex,
+        presence_sessions.ended_own_sessions(db),  # D-159: an ended one is in the App whose list shows it
     )
     lines += ["each App as drawn:", *shown]
     problems += more

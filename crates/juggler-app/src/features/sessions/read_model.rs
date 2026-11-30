@@ -621,6 +621,8 @@ fn session_info_of(joins: &mut RowJoins<'_>, record: &SessionRecord) -> Instance
         // rc21: `features::launch::resume_gate::with_refusals` fills it.
         resume_refusal: None,
         app_id: joins.launched.remove(id),
+        // D-159: `places::with_apps` files it (it reads the places).
+        app: None,
         ending: ending_of(&joins.endings, record),
         continues: joins.continues(&record.id),
         went_on_in: joins.went_on.remove(id),

@@ -36,19 +36,23 @@ pub(crate) fn source_app_of(
         crate::features::conversations::commands::app_of_conversation(state, account_id, id)
             .unwrap_or_else(|_| juggler_core::storage::cli_app_id(folder))
     } else {
-        // AI Juggler's own: the desktop App it launched in, else its CLI App.
+        // AI Juggler's own: the App its row is filed under (D-159).
         let launched = state
             .storage
             .lock()
             .ok()
             .and_then(|storage| storage.apps().session_apps().ok())
             .and_then(|apps| apps.get(session_id).cloned());
-        crate::features::places::app_of(
+        crate::features::places::session_app(
             &crate::features::places::desktop_apps(state),
-            launched.as_deref(),
-            Some(folder),
-            None,
-            source.kind != InstanceKind::Desktop,
+            &crate::features::places::OwnSession {
+                launched_in: launched.as_deref(),
+                folder: Some(folder),
+                tool: account.harness.as_str(),
+                conversation: source.conversation.as_ref().map(|c| c.as_str()),
+                in_terminal: source.kind != InstanceKind::Desktop,
+                ended: crate::features::sessions::read_model::is_terminal(source.status),
+            },
         )
     };
     let name = name_of(state, &id, account);

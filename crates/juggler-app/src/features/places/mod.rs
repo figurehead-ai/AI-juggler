@@ -593,6 +593,93 @@ pub fn app_of(
         .unwrap_or_else(|| juggler_core::storage::cli_app_id(folder.unwrap_or_default()))
 }
 
+/// D-159 (AJ-E2113): one of AI Juggler's own sessions, as
+/// [`session_app`] files it.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct OwnSession<'a> {
+    /// The desktop App AI Juggler launched it in (stored at launch).
+    pub launched_in: Option<&'a str>,
+    /// The tool folder its launch settings run on.
+    pub folder: Option<&'a str>,
+    /// Its tool's adapter id (`claude-code`): with `conversation`, the
+    /// `<tool>/<id>` key a desktop App's records name it by.
+    pub tool: &'a str,
+    /// Its conversation's id, once known.
+    pub conversation: Option<&'a str>,
+    /// It runs (or ran) in a terminal, not in a desktop app.
+    pub in_terminal: bool,
+    /// It has ended: no process of it runs its conversation now.
+    pub ended: bool,
+}
+
+/// D-159 (AJ-E2113): the App one of AI Juggler's own sessions is filed
+/// under, for every list, count and the window (`InstanceInfo::app`):
+/// - **running**: the App it runs in, as before ([`app_of`] without its
+///   conversation: the profile it was launched in, else the one profile on
+///   its folder unless it runs in a terminal, else its folder's CLI App);
+/// - **ended**: the App whose own list shows it: the desktop App whose
+///   own records name its conversation (read by its tool's adapter into
+///   [`DesktopApps::by_session`]), even when AI Juggler ran it last in a
+///   terminal; otherwise the App it ran in.
+///
+/// No tool is named here: the key is the tool's own conversation key
+/// ([`book::conversation_key`]) and the records are what its adapter read.
+#[must_use]
+pub fn session_app(desktop: &DesktopApps, session: &OwnSession<'_>) -> String {
+    let key = session
+        .conversation
+        .filter(|_| session.ended)
+        .map(|id| book::conversation_key(session.tool, id));
+    app_of(
+        desktop,
+        session.launched_in,
+        session.folder,
+        key.as_deref(),
+        session.in_terminal,
+    )
+}
+
+/// D-159: `rows` with each one's App ([`session_app`]), read once; the
+/// window reads it and never works it out again (`lib/rail-apps.ts`'s
+/// `appKeyOf`).
+#[must_use]
+pub fn with_apps(
+    state: &Arc<AppState>,
+    rows: Vec<crate::features::sessions::dto::InstanceInfo>,
+) -> Vec<crate::features::sessions::dto::InstanceInfo> {
+    let desktop = desktop_apps(state);
+    filed(&desktop, rows)
+}
+
+/// [`with_apps`] over `desktop`.
+#[must_use]
+pub fn filed(
+    desktop: &DesktopApps,
+    rows: Vec<crate::features::sessions::dto::InstanceInfo>,
+) -> Vec<crate::features::sessions::dto::InstanceInfo> {
+    rows.into_iter()
+        .map(|row| {
+            let ended = juggler_core::model::SessionStatus::parse(&row.status)
+                .is_some_and(crate::features::sessions::read_model::is_terminal);
+            let app = session_app(
+                desktop,
+                &OwnSession {
+                    launched_in: row.app_id.as_deref(),
+                    folder: row.account_id.as_deref(),
+                    tool: &row.provider,
+                    conversation: row.conversation_id.as_deref(),
+                    in_terminal: row.kind != juggler_core::model::InstanceKind::Desktop.as_str(),
+                    ended,
+                },
+            );
+            crate::features::sessions::dto::InstanceInfo {
+                app: Some(app),
+                ..row
+            }
+        })
+        .collect()
+}
+
 /// The App `id` the person added, after `touch` (stored when it changes
 /// it), and its name: refused in words when it is gone or a move holds it
 /// (Restart's and Quit's one check before they quit anything).
