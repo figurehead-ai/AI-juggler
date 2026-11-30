@@ -787,6 +787,17 @@ for (const theme of ["dark", "light"] as const) {
         const notes = await roomNoteGlyphs(page, "[data-testid='accounts-screen']");
         expect(notes.length, "the out Account with nothing running draws its note chip").toBeGreaterThan(0);
         for (const note of notes) expect(note, "an L1 room chip's glyph").toEqual({ kind: note.kind, quiet: true });
+        // H35: the top bar's out count is red only while work runs on an out
+        // Account (busy: Personal under its open sessions); out with nothing
+        // running (Side project) it is quiet, still saying how many.
+        const count = await page.getByTestId("header-room-count").evaluate((el) => ({ level: Number((el as HTMLElement).dataset.level), loud: el.className.includes("text-danger"), words: el.textContent ?? "" }));
+        expect(count, "the top bar's out count").toEqual({ level: day === "busy" ? 3 : 1, loud: day === "busy", words: expect.stringMatching(/\d accounts? out/) });
+        // H35: the rail's icon-only Out marks: red at L3 only, a muted glyph at L1.
+        const railMarks = await page.locator("[data-testid='rail'] [data-testid='place-room'], [data-testid='rail'] [data-testid='rail-idle-room']").evaluateAll((all) => all.map((el) => ({ kind: (el as HTMLElement).dataset.kind ?? "", level: Number((el as HTMLElement).dataset.level), loud: el.className.includes("text-danger") })));
+        for (const mark of railMarks) expect(mark.loud, `a rail mark ${JSON.stringify(mark)}`).toBe(mark.kind === "out" && mark.level === 3);
+        // (At 1024 the rail is folded away.)
+        if (size.width === WIDE.width) expect(railMarks.some((mark) => mark.kind === "out" && mark.level === 3), "Claude app · Personal's Out mark red under its sessions").toBe(day === "busy");
+        for (const note of await roomNoteGlyphs(page, "[data-testid='rail']")) expect(note, "an L1 rail mark's glyph").toEqual({ kind: note.kind, quiet: true });
         // The rings: the room's colour, never the accent; Out the whole ring in red.
         for (const ring of await rings(page, "[data-testid='accounts-screen']")) {
           expect(ring.stroke ?? "", "a ring in the accent").not.toContain("accent");
@@ -801,17 +812,6 @@ for (const theme of ["dark", "light"] as const) {
         expect(await axeOn(page, "[data-testid='accounts-screen']"), "axe on Accounts").toEqual([]);
       });
     }
-        // H35: the top bar's out count is red only while work runs on an out
-        // Account (busy: Personal under its open sessions); out with nothing
-        // running (Side project) it is quiet, still saying how many.
-        const count = await page.getByTestId("header-room-count").evaluate((el) => ({ level: Number((el as HTMLElement).dataset.level), loud: el.className.includes("text-danger"), words: el.textContent ?? "" }));
-        expect(count, "the top bar's out count").toEqual({ level: day === "busy" ? 3 : 1, loud: day === "busy", words: expect.stringMatching(/\d accounts? out/) });
-        // H35: the rail's icon-only Out marks: red at L3 only, a muted glyph at L1.
-        const railMarks = await page.locator("[data-testid='rail'] [data-testid='place-room'], [data-testid='rail'] [data-testid='rail-idle-room']").evaluateAll((all) => all.map((el) => ({ kind: (el as HTMLElement).dataset.kind ?? "", level: Number((el as HTMLElement).dataset.level), loud: el.className.includes("text-danger") })));
-        for (const mark of railMarks) expect(mark.loud, `a rail mark ${JSON.stringify(mark)}`).toBe(mark.kind === "out" && mark.level === 3);
-        // (At 1024 the rail is folded away.)
-        if (size.width === WIDE.width) expect(railMarks.some((mark) => mark.kind === "out" && mark.level === 3), "Claude app · Personal's Out mark red under its sessions").toBe(day === "busy");
-        for (const note of await roomNoteGlyphs(page, "[data-testid='rail']")) expect(note, "an L1 rail mark's glyph").toEqual({ kind: note.kind, quiet: true });
   }
 
   test(`(xiv) Accounts' Apps view: a room chip is loud only where that App's own work stops — ${theme}`, async ({ page }) => {
