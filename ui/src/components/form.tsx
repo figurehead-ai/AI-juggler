@@ -104,12 +104,21 @@ export function Modal({
   children,
   footer,
   wide = false,
+  form = false,
   broad = false,
   table = false,
   icon: Icon,
+  logo,
+  marks,
   testId,
 }: {
   title: string;
+  /** AJ-E3619: size M, 560 px (a short form). */
+  form?: boolean;
+  /** AJ-E3619 (D-126 batch 1): a tool's logo in the icon's place. */
+  logo?: ReactNode;
+  /** AJ-E3619: step marks under the title (WIZ-1, a flow of 2–3). */
+  marks?: ReactNode;
   subtitle?: string;
   /** AJ-E1558 (D-126, DLG anatomy): a making or editing sheet's header
    * icon, drawn in a 36 px tile in the accent's soft step. A confirm or
@@ -161,13 +170,14 @@ export function Modal({
         aria-modal="true"
         aria-labelledby={titleId}
         data-testid={testId}
-        size={table ? "XL" : broad ? "L" : wide ? "M-cards" : "S"}
+        size={table ? "XL" : broad ? "L" : wide ? "M-cards" : form ? "M" : "S"}
         className="rounded-card border border-hairline bg-surface shadow-dialog"
         headerClassName="flex items-start justify-between gap-4 px-5 pt-5 pb-3"
         header={
           <>
             <div className="flex min-w-0 items-start gap-3">
-              {Icon && (
+              {logo && <span aria-hidden="true" className="flex shrink-0">{logo}</span>}
+              {!logo && Icon && (
                 <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-accent-soft text-accent-hi" data-testid="dialog-icon">
                   <Icon width={20} height={20} />
                 </span>
@@ -175,6 +185,7 @@ export function Modal({
               <div className="min-w-0">
                 <h2 id={titleId} className="type-section">{title}</h2>
                 {subtitle && <p className="type-help mt-0.5">{subtitle}</p>}
+                {marks && <div className="mt-3">{marks}</div>}
               </div>
             </div>
             <button

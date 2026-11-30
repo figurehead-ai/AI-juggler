@@ -1,7 +1,9 @@
 /**
  * AJ-E308 vitest — the ONE shared login-queue card: per-state copy
  * (all seven), the auto-detect poll, the aria-live status line, the
- * inline (never-alert) spawn failure, and skip.
+ * inline (never-alert) spawn failure, and skip. AJ-E3619: the steps are
+ * the dialog's step marks; the other ways are behind one fold; outside a
+ * dialog the actions stay in a row of their own.
  */
 import { fireEvent, render, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -30,7 +32,7 @@ describe("AJ-E308 loginStateCopy — the seven states", () => {
 });
 
 describe("AJ-E308 LoginQueueCard", () => {
-  it("renders the aria-live status line and the three numbered steps", async () => {
+  it("renders the aria-live status line, what Start sign-in does, and the other ways folded", async () => {
     const { container } = render(
       <LoginQueueCard accountId="a1" label="Work" providerName="Claude Code" initialState="logged_out" />,
     );
@@ -40,13 +42,13 @@ describe("AJ-E308 LoginQueueCard", () => {
       return found;
     });
     expect(status.getAttribute("aria-live")).toBe("polite");
-    expect(status.textContent).toBe("Waiting…");
-    const steps = Array.from(container.querySelectorAll("[data-testid='login-steps'] li")).map((li) => li.textContent);
-    expect(steps).toEqual([
-      "Choose Sign in: Claude Code's own sign-in opens.",
-      "Follow Claude Code's prompts.",
-      "Come back here: we detect it.",
-    ]);
+    expect(status.textContent).toBe("Work isn't signed in yet");
+    expect(container.querySelector("[data-testid='login-detail']")!.textContent).toContain("Start sign-in opens Claude Code's own sign-in in a terminal");
+    expect(container.querySelector("[data-testid='login-steps']")).toBeNull();
+    expect(container.querySelector("[data-testid='login-other-ways'] [aria-expanded='false']")).not.toBeNull();
+    // Outside a dialog the actions stay with the card.
+    const row = container.querySelector("[data-dialog-part='inline-footer']")!;
+    expect(Array.from(row.querySelectorAll("button")).map((b) => b.textContent)).toEqual(["Check now", "Start sign-in"]);
   });
 
   // 0.5.1 F82: one status mark (no ● ○ ✓ glyphs beside the dot), the
@@ -61,9 +63,12 @@ describe("AJ-E308 LoginQueueCard", () => {
       );
       await waitFor(() => expect(container.querySelector("[data-testid='login-status']")).not.toBeNull());
       const card = container.querySelector("[data-testid='login-queue-card']")!;
-      expect(card.className).toContain("bg-surface-2");
-      expect(card.className).not.toMatch(/\bborder\b/);
-      expect(container.querySelectorAll("[data-testid='login-mark']")).toHaveLength(1);
+      expect(card.querySelector(".bg-surface-2")).not.toBeNull();
+      expect(card.firstElementChild!.className).not.toMatch(/\bborder\b/);
+      // One mark: the status dot, or a needs-you Alert's bell for a sign-in to redo.
+      const redo = state === "expired" || state === "partial";
+      expect(container.querySelectorAll("[data-testid='login-mark']")).toHaveLength(redo ? 0 : 1);
+      if (redo) expect(card.querySelector("[data-level='needs-you']")).not.toBeNull();
       expect(container.querySelector("[data-testid='login-status']")!.textContent).not.toMatch(/[●○✓]/);
       // The words on the card, less the command itself (`claude login`).
       const text = (container.textContent ?? "").replace("claude login", "");
@@ -77,11 +82,9 @@ describe("AJ-E308 LoginQueueCard", () => {
     const { container } = render(
       <LoginQueueCard accountId="a1" label="Work" providerName="Claude Code" initialState="logged_out" />,
     );
-    await waitFor(() =>
-      expect(
-        Array.from(container.querySelectorAll("button")).some((b) => b.textContent === "Open Claude Code's sign-in page"),
-      ).toBe(true),
-    );
+    await waitFor(() => expect(container.querySelector("[data-testid='login-other-ways']")).not.toBeNull());
+    fireEvent.click(container.querySelector("[data-testid='login-other-ways'] [aria-expanded]")!);
+    expect(Array.from(container.querySelectorAll("button")).some((b) => b.textContent === "Open Claude Code's sign-in page")).toBe(true);
   });
 
   it("the 2s poll auto-detects sign-in — the status flips without any click", async () => {
@@ -106,12 +109,8 @@ describe("AJ-E308 LoginQueueCard", () => {
     const { container } = render(
       <LoginQueueCard accountId="a1" label="Work" providerName="Claude Code" initialState="logged_out" />,
     );
-    await waitFor(() =>
-      expect(container.querySelector("button")!.textContent).toContain("Sign in"),
-    );
-    fireEvent.click(
-      Array.from(container.querySelectorAll("button")).find((b) => b.textContent === "Sign in")!,
-    );
+    await waitFor(() => expect(Array.from(container.querySelectorAll("button")).some((b) => b.textContent === "Start sign-in")).toBe(true));
+    fireEvent.click(Array.from(container.querySelectorAll("button")).find((b) => b.textContent === "Start sign-in")!);
     const inline = await waitFor(() => {
       const found = container.querySelector("[role='alert']");
       expect(found).not.toBeNull();
@@ -132,7 +131,8 @@ describe("AJ-E308 LoginQueueCard", () => {
       ),
     );
     expect(container.textContent).toContain("API key account");
-    expect(container.textContent).not.toContain("Copy command");
+    expect(container.textContent).not.toContain("Start sign-in");
+    expect(container.querySelector("[data-testid='login-other-ways']")).toBeNull();
   });
 
   it("partial offers [Reopen sign-in]; skip advances the queue", async () => {
