@@ -28,7 +28,7 @@ import { IconCheck } from "../icons-controls";
 import { IconWarn } from "../icons-menu";
 import { IconFleet, IconShield, IconStateHandover, IconTerminal } from "../icons";
 import { IconHistory } from "../icons-places";
-import { Fact, FactPanel } from "./Facts";
+import { Fact, FactPanel } from "../FactPanel";
 import { DoneHead, StepList } from "./StepParts";
 import { BadgeTag } from "./TargetCard";
 

@@ -17,7 +17,7 @@ import { useProfiles, useRunways } from "../../pages/session/data";
 import { Explain } from "./Explain";
 import { Alert } from "../Alert";
 import { IconGaugeLow } from "../icons";
-import { Fact } from "./Facts";
+import { Fact } from "../FactPanel";
 
 /** The target account's room, once the preflight names it. AJ-E3210:
  * `appId`, the desktop App a session runs in: its own Account's room (a

@@ -19,7 +19,7 @@ import { IconSubtasks, IconTerminal } from "../icons";
 import { IconComputer } from "../icons-actions";
 import { IconHistory } from "../icons-places";
 import { ToolLogo } from "../ToolLogo";
-import { Fact, FactPanel } from "./Facts";
+import { Fact, FactPanel } from "../FactPanel";
 import { DoneHead } from "./StepParts";
 import { destinationsOf, type Destination } from "./WhereChoice";
 import type { SwitchExecutedData } from "../../lib/ipc/switch-preflight";

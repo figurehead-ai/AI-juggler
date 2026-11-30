@@ -52,12 +52,13 @@ export function RowLead({ icon, on = false }: { icon: RowIcon; on?: boolean }): 
 }
 
 /** The chip, the words and the control, the row its label. */
-function Row({ id, icon, title, help, checked, disabled, titleId, helpId, children }: Omit<RowProps, "onChange" | "testId"> & { id: string; titleId: string; helpId: string; children: ReactNode }): JSX.Element {
+function Row({ id, icon, title, help, checked, disabled, titleId, helpId, children, kit }: Omit<RowProps, "onChange" | "testId"> & { id: string; titleId: string; helpId: string; children: ReactNode; kit: "toggle-row" | "check-row" }): JSX.Element {
   return (
     <label
       htmlFor={id}
       className={"flex min-w-0 items-center gap-3 rounded-[10px] px-3 py-[9px] " + (disabled ? "opacity-60" : "cursor-pointer hover:bg-surface-2")}
       data-checked={checked}
+      data-kit={kit}
     >
       {icon && <RowChip icon={icon} on={checked} />}
       <span className="flex min-w-0 flex-1 flex-col">
@@ -82,7 +83,7 @@ export function ToggleRow(props: RowProps): JSX.Element {
   const ids = { id: `${base}-switch`, titleId: `${base}-title`, helpId: `${base}-help`, whyId: `${base}-why` };
   const described = [help ? ids.helpId : null, disabled && reason ? ids.whyId : null].filter(Boolean).join(" ") || undefined;
   return (
-    <Row {...props} id={ids.id} titleId={ids.titleId} helpId={ids.helpId} disabled={disabled}>
+    <Row {...props} id={ids.id} titleId={ids.titleId} helpId={ids.helpId} disabled={disabled} kit="toggle-row">
       <button
         id={ids.id}
         type="button"
@@ -118,7 +119,7 @@ export function CheckRow(props: RowProps): JSX.Element {
     onChange(!checked);
   };
   return (
-    <Row {...props} id={ids.id} titleId={ids.titleId} helpId={ids.helpId} disabled={disabled}>
+    <Row {...props} id={ids.id} titleId={ids.titleId} helpId={ids.helpId} disabled={disabled} kit="check-row">
       <Checkbox
         id={ids.id}
         checked={checked}

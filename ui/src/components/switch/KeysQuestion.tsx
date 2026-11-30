@@ -16,7 +16,7 @@ import { CheckRow, RadioCard, RadioCards, RowList } from "../controls";
 import { Alert } from "../Alert";
 import { IconPin, IconShield } from "../icons";
 import { IconKey } from "../icons-actions";
-import { Pill } from "../Pill";
+import { RecommendedTag } from "../Pill";
 import { Section } from "../Section";
 import { LogoTile } from "../ToolLogo";
 
@@ -115,7 +115,7 @@ export function KeysQuestion({
           title={
             <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
               Hide them
-              <Pill tone="accent">Recommended</Pill>
+              <RecommendedTag />
             </span>
           }
           sub={

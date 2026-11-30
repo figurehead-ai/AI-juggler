@@ -14,7 +14,7 @@ import { GUIDE } from "../lib/switch-words";
 import { RadioCard, RadioCards } from "./controls";
 import { IconStop } from "./icons-actions";
 import { IconClock } from "./icons-menu";
-import { Pill } from "./Pill";
+import { RecommendedTag } from "./Pill";
 import { Section } from "./Section";
 import { LogoTile } from "./ToolLogo";
 import type { PreflightInfoData } from "../lib/ipc/switch-preflight";
@@ -132,7 +132,7 @@ export function SwitchFreezeChoice({
           title={
             <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
               Let it finish its reply, then switch
-              <Pill tone="accent">Recommended</Pill>
+              <RecommendedTag />
             </span>
           }
           sub="Nothing it was writing is cut off."

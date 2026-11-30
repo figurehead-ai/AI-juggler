@@ -13,6 +13,10 @@
  * - `FlowFoot`: Cancel on the left; Back, a secondary, then the view's
  *   one filled primary on the right (D-126: one primary per view), or
  *   the step's own primary in its `end` slot, last (BTN-3).
+ * - `FlowHead` (AJ-E3618): a step's heading, the same on every flow:
+ *   an eyebrow saying where it is ("Step 1 of 2"), the step's question
+ *   as the page's title and its one line on why. Promoted from the pool
+ *   wizard's StepHead, which now draws through it.
  */
 import { forwardRef, useId, useLayoutEffect, useRef, type JSX, type ReactNode, type Ref } from "react";
 import { Button } from "./primitives";
@@ -284,3 +288,29 @@ export const FlowFoot = forwardRef(function FlowFoot(
     </footer>
   );
 });
+
+/** A step's heading (AJ-E3618, D-126): an eyebrow over it in the
+ * accent's capitals ("Step 3 of 9 · The basics"), the step's question on
+ * the type scale's top step (22 px semibold ink) and its one line on why
+ * in body type (14 px, ink-2), with a guide link after it where the step
+ * has one. Its parts' test ids are `testId` plus `-eyebrow`, `-title` and
+ * `-why`. */
+export function FlowHead({ eyebrow, title, children, as: Tag = "h3", testId = "flow-head" }: { eyebrow?: ReactNode; title: ReactNode; children?: ReactNode; as?: "h2" | "h3"; testId?: string }): JSX.Element {
+  return (
+    <div className="flex flex-col gap-1.5" data-kit="flow-head">
+      {eyebrow && (
+        <p className="section-label text-accent-hi" data-testid={`${testId}-eyebrow`}>
+          {eyebrow}
+        </p>
+      )}
+      <Tag className="type-title" data-testid={`${testId}-title`}>
+        {title}
+      </Tag>
+      {children && (
+        <p className="max-w-[62ch] text-body text-ink-2" data-testid={`${testId}-why`}>
+          {children}
+        </p>
+      )}
+    </div>
+  );
+}

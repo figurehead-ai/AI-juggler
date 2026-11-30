@@ -24,7 +24,8 @@ import type { RemoteSwitchTargetInfo } from "../types/generated/RemoteSwitchTarg
 import { useSwitchInvoker } from "../lib/handover-focus";
 import type { FreezeChoice } from "./SwitchFreezeChoice";
 import { CrossCarried, CrossConfirm, CrossDone, CrossFailed, CrossHeader, CrossProject, CrossSending, CrossTarget, type Mechanism } from "./switch/CrossSteps";
-import { BackButton, CancelButton, ContinueButton, StepMarks, SwitchDialogFrame, useDialogKeys } from "./switch/SwitchDialogFrame";
+import { BackButton, CancelButton, ContinueButton, SwitchDialogFrame, useDialogKeys } from "./switch/SwitchDialogFrame";
+import { StepMarks } from "./StepMarks";
 import { Button } from "./primitives";
 
 type Phase =

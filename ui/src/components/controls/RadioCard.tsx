@@ -203,7 +203,7 @@ export function RadioCard({ value, ...words }: CardWords & { value: string }): J
   const ids = useIds(words);
   const choose = () => !disabled && group?.onChange(value);
   return (
-    <label className={cardLook(on, disabled)} title={disabled ? words.reason : undefined} data-testid={words.testId} data-value={value}>
+    <label className={cardLook(on, disabled)} title={disabled ? words.reason : undefined} data-kit="radio-card" data-testid={words.testId} data-value={value}>
       <input
         type="radio"
         name={group?.name}
@@ -227,7 +227,7 @@ export function CheckCard({ checked, onChange, ...words }: CardWords & { checked
   const disabled = words.disabled ?? false;
   const ids = useIds(words);
   return (
-    <label className={cardLook(checked, disabled)} title={disabled ? words.reason : undefined} data-testid={words.testId}>
+    <label className={cardLook(checked, disabled)} title={disabled ? words.reason : undefined} data-kit="check-card" data-testid={words.testId}>
       <input
         type="checkbox"
         checked={checked}

@@ -10,7 +10,7 @@ import { act, cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { resetToasts, showToast, ToastHost } from "./Toast";
 import { Banner } from "./Banner";
-import { Fact, FactPanel } from "./switch/Facts";
+import { Fact, FactPanel } from "./FactPanel";
 import { CARRY_TONES } from "./switch/carry-marks";
 import { DoneHead, StepList } from "./switch/StepParts";
 import { NoticeMark } from "./NoticeRow";

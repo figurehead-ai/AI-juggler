@@ -10,7 +10,7 @@ import { useResource } from "../../lib/use-resource";
 import { Alert } from "../Alert";
 import { IconFolderOpen } from "../icons-actions";
 import { Button } from "../primitives";
-import { Fact } from "./Facts";
+import { Fact } from "../FactPanel";
 
 import { switchSpace, type SwitchSpaceInfo } from "../../lib/ipc/switchSpace";
 

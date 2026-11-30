@@ -14,7 +14,7 @@ import { IconClock, IconWarn } from "../icons-menu";
 import { IconCopy } from "../icons-actions";
 import { Button } from "../primitives";
 import { Alert } from "../Alert";
-import { Fact, FactPanel } from "./Facts";
+import { Fact, FactPanel } from "../FactPanel";
 import { DoneHead } from "./StepParts";
 import { sentence } from "./MoveChoice";
 

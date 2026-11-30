@@ -16,7 +16,7 @@ import { IconMessage } from "../icons-canvas";
 import { IconGitBranch } from "../icons";
 import { IconHistory } from "../icons-places";
 import { ProgressBar } from "../UpdateProgress";
-import { Fact, FactPanel } from "./Facts";
+import { Fact, FactPanel } from "../FactPanel";
 import { StepList } from "./StepParts";
 import { BadgeTag, RoomTag, TargetLogo } from "./TargetCard";
 import { RoomFact, RoomNote } from "./TargetRoom";

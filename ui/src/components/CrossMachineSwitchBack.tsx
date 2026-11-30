@@ -34,7 +34,7 @@ import { IconWarn } from "./icons-menu";
 import { Button } from "./primitives";
 import { Section } from "./Section";
 import { LogoTile } from "./ToolLogo";
-import { Fact, FactPanel } from "./switch/Facts";
+import { Fact, FactPanel } from "./FactPanel";
 import { DoneHead } from "./switch/StepParts";
 import { CancelButton, SwitchDialogFrame, useDialogKeys } from "./switch/SwitchDialogFrame";
 import { SwitchHeader } from "./switch/SwitchHeader";

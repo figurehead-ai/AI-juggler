@@ -10,7 +10,8 @@
  * §4.9). 0.5.0 (D-142): rich mode under one fixed header (DESIGN-SYSTEM §8).
  */
 import { useEffect, useRef, useState, type JSX } from "react";
-import { BackButton, CancelButton, ContinueButton, StepMarks, SwitchDialogFrame, useDialogKeys } from "./switch/SwitchDialogFrame";
+import { BackButton, CancelButton, ContinueButton, SwitchDialogFrame, useDialogKeys } from "./switch/SwitchDialogFrame";
+import { StepMarks } from "./StepMarks";
 import type { FreezeChoice } from "./SwitchFreezeChoice";
 import { FailedStep, failureOf } from "./switch/FailedStep";
 import { useSwitchInvoker } from "../lib/handover-focus";

@@ -40,7 +40,7 @@ import { IconGaugeLow, IconShield } from "../icons";
 import { IconBell, IconCopy, IconPool } from "../icons-actions";
 import { IconMessage } from "../icons-canvas";
 import { IconHistory } from "../icons-places";
-import { Fact, FactPanel } from "./Facts";
+import { Fact, FactPanel } from "../FactPanel";
 import { BadgeTag } from "./TargetCard";
 import { WhereLine, whereWords, type Destination } from "./WhereChoice";
 import { creditsConsequence } from "../../lib/credits";

@@ -40,7 +40,7 @@ export function Section({
 }): JSX.Element {
   const box = divided ? "gap-2.5 border-t border-hairline/70 px-4 py-3.5 first:border-t-0" : "gap-3.5";
   return (
-    <section className={`flex min-w-0 flex-col ${box} ${className}`} data-testid={testId}>
+    <section className={`flex min-w-0 flex-col ${box} ${className}`} data-kit="section" data-testid={testId}>
       <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
         <Tag className="type-section">{title}</Tag>
         {help && <p className="type-help min-w-0">{help}</p>}
