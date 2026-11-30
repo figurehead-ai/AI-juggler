@@ -16,12 +16,13 @@ export const GLYPH: Record<FloorState, string> = { asks: "!", working: "▸", st
  * worked out once by the one rule (`attention_level()`, the window's
  * `attentionLevel()`): never worked out again here. */
 export function levelOf(session: FloorSession): AttentionLevel {
-  return Math.min(3, Math.max(0, session.level ?? 0)) as AttentionLevel;
+  const level = session.level;
+  return level >= 3 ? 3 : level === 2 ? 2 : level === 1 ? 1 : 0;
 }
 
 /** It waits on you: L2 or L3, the shared count's rule (a crash too; done
  * to review, L1, is listed but not counted; parked till its reset is calm). */
-export function isWaiting(session: FloorSession): boolean {
+function isWaiting(session: FloorSession): boolean {
   return levelOf(session) >= 2;
 }
 

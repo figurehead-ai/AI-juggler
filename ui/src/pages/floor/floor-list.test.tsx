@@ -244,7 +244,7 @@ describe("AJ-E3616 the Floor list, calm", () => {
         SNAPSHOT.apps[0]!,
         SNAPSHOT.apps[2]!,
       ],
-    } as FloorSnapshot;
+    };
   };
   const rowOf = (view: ReturnType<typeof render>, title: string) => view.getAllByTestId("floor-list-row").find((r) => r.textContent?.includes(title))!;
 

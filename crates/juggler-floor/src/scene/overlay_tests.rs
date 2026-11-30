@@ -89,32 +89,17 @@ fn the_first_open_line_says_what_the_floor_is_and_keeps_clear() {
 /// draw exactly what they draw without it, and nothing ticks for it.
 #[test]
 fn a_mac_alert_is_one_calm_chip_never_a_change_in_the_rooms() {
-    use crate::camera::View;
-    use crate::overlay::{Inputs as Over, MacAlert, build_placed, mac_chip_words};
+    use crate::flags::Band;
+    use crate::overlay::{MacAlert, mac_chip_words};
     let scene = build(&one_session(FloorState::Working));
-    let frame = scene.frame_size();
-    let view = View {
-        focus: Some(0),
-        cam: frame.home(Some(0), 1.6),
-    };
-    let vp = view.cam.vp(1.6);
-    let mut out = Vec::new();
-    let drawn = scene.frame(&Live::default(), &view.floors(&frame), &mut out);
-    let calm = calm_inputs(&view, &vp, (1600, 1000), &drawn.marks);
-    let (without, _, placed) = build_placed(&scene, &calm);
+    let (without, placed) = hud(&scene, Band::Middle, None);
     assert!(placed.banner.is_none());
     for critical in [false, true] {
         let alert = MacAlert {
             kind: "memory_pressure",
             critical,
         };
-        let (with, _, placed) = build_placed(
-            &scene,
-            &Over {
-                alert: Some(alert),
-                ..calm
-            },
-        );
+        let (with, placed) = hud(&scene, Band::Middle, Some(alert));
         let chip = placed.banner.expect("the Mac chip");
         // small, in the controls' row under View, on screen
         let view_r = placed.view.unwrap();
@@ -185,11 +170,12 @@ fn at_level(state: FloorState, level: u8) -> crate::snapshot::FloorSnapshot {
     snap
 }
 
-/// The overlay over `scene` on its first floor at `band`: its quads and
-/// where its flags went.
+/// The overlay over `scene` on its first floor at `band`, with This
+/// Mac's `alert` if any: its quads and where its flags went.
 fn hud(
     scene: &super::Scene,
     band: crate::flags::Band,
+    alert: Option<crate::overlay::MacAlert<'_>>,
 ) -> (Vec<crate::overlay::Quad>, crate::overlay::Placed) {
     use crate::camera::View;
     use crate::overlay::{Inputs as Over, build_placed};
@@ -204,6 +190,7 @@ fn hud(
     let (q, _, placed) = build_placed(
         scene,
         &Over {
+            alert,
             band,
             ..calm_inputs(&view, &vp, (1600, 1000), &drawn.marks)
         },
@@ -237,7 +224,7 @@ fn the_huds_colours_are_the_feeds_levels() {
     ] {
         let scene = build(&at_level(state, level));
         for band in [Band::Middle, Band::Far] {
-            let (q, placed) = hud(&scene, band);
+            let (q, placed) = hud(&scene, band, None);
             let what = format!("{state:?} at L{level}, {band:?}");
             // a session ready again has no balloon (its flag is its App's);
             // far out, one asleep at its limit is told by its Account's OUT
@@ -280,7 +267,7 @@ fn an_accounts_room_flag_is_its_room_level() {
         snap.accounts[0].out = out;
         snap.accounts[0].level = level;
         let scene = build(&snap);
-        let (q, placed) = hud(&scene, Band::Far);
+        let (q, placed) = hud(&scene, Band::Far, None);
         let what = format!("{left:?} out {out} at L{level}");
         assert_eq!(placed.levels, vec![level], "{what}");
         assert_eq!(tinted(&q, DANGER), level == 3, "{what}");
@@ -322,7 +309,7 @@ fn a_floors_count_is_neutral_and_red_only_when_something_broke() {
         (calm.tower_floors[0].waiting, calm.tower_floors[0].broken),
         (1, false)
     );
-    let (q, _) = hud(&calm, Band::Middle);
+    let (q, _) = hud(&calm, Band::Middle, None);
     assert!(!tinted(&q, DANGER), "nothing broke: no red");
     let broke = with(true);
     assert_eq!(
