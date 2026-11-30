@@ -37,9 +37,12 @@ const SKIP: [&str; 6] = [
 /// `git -C folder <args>`, its output's NUL-separated paths; `None` when
 /// git isn't there, the folder isn't a repository, or it took too long.
 fn git_paths(folder: &Path, args: &[&str]) -> Option<Vec<String>> {
-    // The system's git (its own PATH and an allowlisted environment, as
-    // any of AI Juggler's helpers): it reads the folder, nothing else.
-    let mut child = juggler_adapter::process::helper("/usr/bin/git")
+    // The system's git, found by `system_tools::git` (a trusted path, and
+    // never `/usr/bin/git` without the developer tools, where it would open
+    // Apple's install dialog), run as any of AI Juggler's helpers (its own
+    // PATH and an allowlisted environment): it reads the folder, nothing else.
+    let git = juggler_adapter::system_tools::git()?;
+    let mut child = juggler_adapter::process::helper(git)
         .arg("--no-optional-locks")
         .arg("-C")
         .arg(folder)
