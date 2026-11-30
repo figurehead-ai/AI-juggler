@@ -2,6 +2,8 @@
 //! default.
 
 pub mod commands;
+#[cfg(test)]
+mod consent_tests;
 pub mod dto;
 
 use std::sync::Arc;
@@ -103,6 +105,53 @@ pub(crate) fn stop_preview_session(state: &Arc<AppState>) {
     }
 }
 
+/// The consent gate (Req.3), off by default: a session's preview runs only
+/// when the config folder its launch settings run on has
+/// `preview_opt_in`. That folder is the `accounts` row the UI calls a
+/// folder (`AccountInfo`), not the Account a sign-in belongs to: every
+/// desktop App on the folder shares the one switch (H48: it sits in a
+/// desktop App's Settings, Live preview).
+///
+/// # Errors
+///
+/// [`AppError::Validation`] while the switch is off; the storage error
+/// when the launch settings or the folder are gone.
+pub(crate) fn preview_consent(
+    storage: &juggler_core::storage::Storage,
+    record: &juggler_core::model::InstanceRecord,
+) -> AppResult<()> {
+    let recipe = storage.profiles().get(&record.profile)?;
+    let folder = storage.accounts().get(&recipe.account)?;
+    if folder.preview_opt_in {
+        return Ok(());
+    }
+    Err(AppError::Validation {
+        subject: "live preview",
+        message: format!(
+            "live preview is off for {}: turn it on in the App's Settings, under Live preview",
+            folder.label
+        ),
+    })
+}
+
+/// Turns the live preview on or off for one config folder (the
+/// `account_set_preview_opt_in` command's work): what
+/// [`preview_consent`] reads.
+///
+/// # Errors
+///
+/// The storage error when the folder is unknown.
+pub(crate) fn set_preview_opt_in(
+    storage: &juggler_core::storage::Storage,
+    folder: &juggler_core::model::AccountId,
+    on: bool,
+) -> AppResult<juggler_core::model::Account> {
+    let mut account = storage.accounts().get(folder)?;
+    account.preview_opt_in = on;
+    storage.accounts().update(&account)?;
+    Ok(account)
+}
+
 /// [`preview_start`](crate::features::preview::commands::preview_start)'s work.
 ///
 /// # Errors
@@ -133,21 +182,7 @@ pub fn preview_start_impl(
         let identity = desktop_window_identity(state, &record)?;
         (record, identity)
     };
-    // The Account's explicit consent gate (Req.3) — default off.
-    {
-        let storage = lock_storage_arc(state)?;
-        let recipe = storage.profiles().get(&record.profile)?;
-        let account = storage.accounts().get(&recipe.account)?;
-        if !account.preview_opt_in {
-            return Err(AppError::Validation {
-                subject: "live preview",
-                message: format!(
-                    "preview is off for {} — enable it in Account Actions",
-                    account.label
-                ),
-            });
-        }
-    }
+    preview_consent(&*lock_storage_arc(state)?, &record)?;
     stop_preview_session(state);
 
     let (done_tx, done_rx) = mpsc::channel();

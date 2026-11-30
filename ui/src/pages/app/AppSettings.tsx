@@ -1,8 +1,8 @@
 /**
  * D-62 (AJ-E3204) — an App's Settings: its name (yours, or the default),
  * then what it runs with. A desktop App: Start and Keep alive, the same
- * row as Settings › Desktop apps. A CLI App: its folder's settings
- * (tidy-up and the window preview), as its folder page had. Plan, renewal
+ * row as Settings › Desktop apps, and its live preview (H48). A CLI App:
+ * its folder's settings (tidy-up), as its folder page had. Plan, renewal
  * and fee are its Account's (AJ-E3202 req. 4): shown here, set there; a
  * folder with no Account yet keeps its own editors.
  */
@@ -14,6 +14,7 @@ import { showTab } from "../PageShell";
 import { setShownInRail, useRailHidden } from "../../lib/rail-shown";
 import { PlaceRow } from "../../screens/settings/DesktopAppsPane";
 import { AccountSettingsSection } from "../account/Settings";
+import { AppPreviewSection } from "./AppPreview";
 import { AccountCapture } from "../AccountCapture";
 import { appsRename } from "../../lib/ipc/apps";
 import type { AppModel } from "../../lib/apps";
@@ -23,7 +24,9 @@ import { IconPlay } from "../../components/icons-controls";
 import { IconRename } from "../../components/icons-actions";
 import { IconView } from "../../components/icons-places";
 
-export function AppSettings({ app, now }: { app: AppModel; now: number }): JSX.Element {
+/** `apps`: every App, so a switch a folder's Apps share can name the
+ * others; `onChanged`: the app's lists read again after a change. */
+export function AppSettings({ app, now, apps, onChanged }: { app: AppModel; now: number; apps?: readonly AppModel[]; onChanged?: () => void }): JSX.Element {
   const [renaming, setRenaming] = useState(false);
   const subs = useSubscriptions();
   const sub = subs ? accountForApp(subs, app.folder?.id ?? null, app.folder?.subscription_id ?? app.accountId) : null;
@@ -70,6 +73,7 @@ export function AppSettings({ app, now }: { app: AppModel; now: number }): JSX.E
           <PlaceRow place={app.place} name={app.name} linked={false} />
         </PaneSection>
       )}
+      <AppPreviewSection app={app} apps={apps} onChanged={onChanged} />
       {sub && <AppTerms sub={sub} now={now} />}
       {app.kind === "cli" && app.folder && <AccountSettingsSection account={app.folder} now={now} termsOnAccount={sub !== null} />}
       {/* AJ-E1530 Req.1: opt-in, shown only where it applies, last. */}

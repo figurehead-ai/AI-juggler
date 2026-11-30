@@ -57,8 +57,8 @@ export function DesktopPreview({
   bridge = defaultBridge,
 }: {
   sessionId: string;
-  /** The Account's preview opt-in (Req.3): off renders nothing here —
-   *  the enable lives in Account Actions. */
+  /** Its config folder's preview opt-in (Req.3): off renders nothing
+   *  here; the switch is in its desktop App's Settings, Live preview (H48). */
   enabled: boolean;
   /** True while the panel's tab is shown; hidden tabs PAUSE the stream
    *  (Req.1) but keep the last frame (labelled with its age). */

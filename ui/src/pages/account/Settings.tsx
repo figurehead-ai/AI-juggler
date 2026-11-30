@@ -47,7 +47,8 @@ export function AccountSettingsSection({ account, now, termsOnAccount = false }:
       </PaneSection>
       {/* No Desktop sessions here (D-127): the live preview mirrors a desktop
           session's window, and a CLI App's sessions run in a terminal, so
-          the switch would do nothing for this App. */}
+          the switch would do nothing for this App. A desktop App's Settings
+          has it (H48, AppPreview). */}
     </div>
   );
 }

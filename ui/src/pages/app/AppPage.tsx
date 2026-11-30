@@ -226,7 +226,7 @@ function AppBody({
             case "launch":
               return app.folder ? <AppLaunchSettings folder={app.folder} sessions={sessions} recipes={launch.recipes} reload={launch.reload} /> : null;
             case "settings":
-              return <AppSettings app={app} now={now} />;
+              return <AppSettings app={app} now={now} apps={apps} onChanged={onChanged} />;
             default:
               return null;
           }
