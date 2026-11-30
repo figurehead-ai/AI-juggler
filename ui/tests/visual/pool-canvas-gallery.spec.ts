@@ -342,6 +342,26 @@ for (const theme of ["dark", "light"] as const) {
         expect(row.stateWhole, `${row.text}: its state shows whole`).toBe(true);
         expect(row.spills, `${row.text}: nothing spills off its row`).toBe(false);
       }
+      // H45: the tool and the time sit in one column whatever each row's
+      // role (the role menu was wider for Member than for Lead).
+      for (const column of ["pool-card-tool", "pool-card-role"]) {
+        const lefts = await page.getByTestId(column).evaluateAll((all) => all.map((el) => Math.round(el.getBoundingClientRect().left)));
+        expect(new Set(lefts).size, `${column} lines up: ${lefts.join(", ")}`).toBe(1);
+      }
+      // And the column holds the widest role a member can hold, not only
+      // the ones this pool shows: its menu, re-measured with each word.
+      const fits = await page.getByTestId("pool-card-role").first().evaluate((slot, words) => {
+        const button = slot.querySelector("button")!;
+        const label = [...button.querySelectorAll<HTMLElement>("span")].find((el) => el.children.length === 0 && el.textContent?.trim())!;
+        const was = label.textContent;
+        const widths = words.map((word) => {
+          label.textContent = word;
+          return Math.ceil(button.getBoundingClientRect().width);
+        });
+        label.textContent = was;
+        return { widths, slot: Math.floor(slot.getBoundingClientRect().width) };
+      }, ["Lead", "Member", "Reviewer", "Observer"]);
+      expect(Math.max(...fits.widths), `the role column (${fits.slot} px) holds every role: ${fits.widths.join(", ")}`).toBeLessThanOrEqual(fits.slot);
       await page.mouse.move(0, 0);
       await page.screenshot({ path: resolve(OUT, `list-names-${size}-${theme}.png`) });
     });
