@@ -8,6 +8,7 @@
 > SHALL NOT be built until their falsification task here records
 > dogfood or interview evidence (AJ-E809 consumes the results).
 > Vocabulary: Provider / Account / Instance / Launch settings.
+> 2026-11-30 (the maintainer): AJ-E1006 and AJ-E1008 are SUPERSEDED: Pools (E30, AJ-E3007's templates and pool rules) and Switching (E2) are what they described.
 
 ### AJ-E1001 Per-Instance identity assertion (wrong-account billing guard) | Status: DONE-EVIDENCED | Priority P0 | Effort M | Depends: —
 **Goal**: Prove, before and during launch, that an Instance is actually running under its intended Account, so work is never silently billed to the machine-default account.
@@ -95,7 +96,7 @@
 **Research basis**: pass2/07 W3/W4; deep/07 consultant persona; E4 indicators.
 **Handover note**: This is a view over E4 data, not a second data model. If E4 fields are missing, triage shows Unavailable per D-06 rather than inventing layout filler.
 
-### AJ-E1006 Pair review and model arbitrage workflows [inferred — falsify first] | Status: IN-PROGRESS | Priority P2 | Effort M | Depends: AJ-E1005
+### AJ-E1006 Pair review and model arbitrage workflows [inferred — falsify first] | Status: SUPERSEDED (2026-11-30, by AJ-E3007: Pools (E30) are exactly this, the maintainer's ruling: review on another account and cheap-first, strong-finishes are the writer-and-reviewer, reviewer-for-everything, scouts and rules-by-account templates, and pool rules cover the rest; nothing separate is built) | Priority P2 | Effort M | Depends: AJ-E1005
 **Goal**: Test whether users actually want author-on-one-account/review-on-another and cheap-model-drafts/strong-model-finishes as built workflows, before building them.
 **User story**: As a power user, I want a second account to review what the first wrote, and cheap exploration before expensive execution — if these prove to be real habits.
 **Requirements**:
@@ -129,7 +130,7 @@
 **Research basis**: first-report F1.3; deep/10 session lifecycle; pass2/07 W10 cost-review dependency.
 **Handover note**: Retention cleanup interacts with E5's never-touch-unowned rule: retention deletes Juggler-managed data only, listed by the dry-run, never by age alone without user confirmation.
 
-### AJ-E1008 Provider outage failover day [inferred — falsify first] | Status: IN-PROGRESS | Priority P2 | Effort M | Depends: AJ-E1006
+### AJ-E1008 Provider outage failover day [inferred — falsify first] | Status: SUPERSEDED (2026-11-30, by AJ-E3007 and the switch (E2): the maintainer's ruling: one session moves by Switch or Hand over, a project's work through its pool's members and rules (E30), and the limit flow already offers "continue elsewhere"; an automatic outage-driven hand-off is a 0.6 Bot-acts or pool-rule question, not a 0.5 research task) | Priority P2 | Effort M | Depends: AJ-E1006
 **Goal**: Determine, from observed outage behaviour, whether whole-project failover to another Provider needs a built flow or is already served by switching.
 **User story**: As a developer whose provider is down, I want to move a whole project to a working provider without re-explaining context per session.
 **Requirements**:
