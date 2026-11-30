@@ -13,8 +13,8 @@ import { allStatuses } from "../fixtures";
 import { open, type Size, type Theme } from "../gallery-04";
 import { DIALOG_CASES, openDialogCase } from "./dialog-cases";
 
-export const SHEET_WIDE: Size = { width: 1280, height: 800 };
-export const SHEET_NARROW: Size = { width: 1024, height: 680 };
+const SHEET_WIDE: Size = { width: 1280, height: 800 };
+const SHEET_NARROW: Size = { width: 1024, height: 680 };
 
 /** A scene: what it shows, where (`area`: the dialog, the palette, the
  * banner, the toast), and how it is opened. */
@@ -38,7 +38,7 @@ const slug = (name: string) =>
     .replace(/^-|-$/g, "");
 
 /** The last modal dialog open. */
-export const DIALOG = "[role='dialog'][aria-modal='true'], [role='alertdialog']";
+const DIALOG = "[role='dialog'][aria-modal='true'], [role='alertdialog'], dialog[open]";
 
 const T0 = 1_728_800_000_000;
 const UPDATE_STATUS = {

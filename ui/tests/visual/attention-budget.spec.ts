@@ -111,6 +111,16 @@
  * only under live work; one fill per view, nothing loops, the folds keep
  * their chevrons, axe clean.
  *
+ * AJ-E3614 (sheets, dialogs and toasts) adds (xix): every dialog and sheet
+ * VALIDATION N1 opens (at 1280, the six busiest at 1024 too), the palette
+ * (its preview, and while the service isn't answering), the update and
+ * offline banners and the toasts, both themes, inside D-126's rich look:
+ * amber or red words only on what is loud by its level (each once), no
+ * amber fill, no tinted block but a failure's, one filled accent button at
+ * most in what is shown (a note's banner none), nothing chosen in a loud
+ * fill, a note the quiet glyph beside ink-2 words, nothing loops, every
+ * fold keeps its chevron, axe clean.
+ *
  * D-118 (AJ-E3701, Home's calm pass): Home's loud copy of a need is its
  * pinned zone ("Needs you now"), whose count carries the level as the
  * rail's does; the feed under it is quiet (ix): an item about a need is a
@@ -130,6 +140,8 @@ import { HISTORY_FIXTURE, openHistory, openMacs, openProcesses, openThisMac, typ
 import { LOUD_ACCOUNTS } from "./fixtures/accounts-calm";
 // AJ-E3612 (xvii): Settings.
 import { openSettingsPane, SETTINGS_PANES } from "./fixtures/calm-screens";
+// AJ-E3614 (xix): sheets, dialogs and toasts.
+import { SHEET_SCENES } from "./fixtures/sheets-calm";
 // AJ-E3604 (xviii): Projects and a project's page.
 import { openProjectPage, openProjects } from "./fixtures/calm-screens";
 import { PROJECTS_BUSY, PROJECTS_TYPICAL, type ProjectsDay } from "./fixtures/projects-calm";
@@ -187,8 +199,8 @@ async function open(page: Page, fixture: keyof typeof FIXTURES, theme: "dark" | 
 
 /** (x) The words in an area painted amber or red, but for Needs you's
  * count (the rail's, the folded rail's): each "tag "words"". */
-function loudWords(page: Page, selector: string): Promise<string[]> {
-  return page.evaluate((sel) => {
+function loudWords(page: Page, selector: string, skip: string | null = null): Promise<string[]> {
+  return page.evaluate(({ sel, skip: apart }) => {
     const area = document.querySelector(sel);
     const probe = document.createElement("span");
     document.body.appendChild(probe);
@@ -203,9 +215,9 @@ function loudWords(page: Page, selector: string): Promise<string[]> {
     return [...area.querySelectorAll<HTMLElement>("*")]
       .filter((element) => [...element.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && (node.textContent ?? "").trim() !== ""))
       .filter((element) => element.getBoundingClientRect().width > 0 && loud.includes(getComputedStyle(element).color))
-      .filter((element) => !element.closest(COUNT))
+      .filter((element) => !element.closest(COUNT) && !(apart && element.closest(apart)))
       .map((element) => `${element.tagName.toLowerCase()} "${(element.textContent ?? "").trim().slice(0, 40)}"`);
-  }, selector);
+  }, { sel: selector, skip });
 }
 
 const AREAS = { header: "header", rail: "[data-testid='rail']", home: "[data-testid='home']" } as const;
@@ -222,8 +234,8 @@ interface Measured {
 
 /** One area's loud elements, read from computed styles against the
  * theme's own tokens. */
-function measure(page: Page, selector: string, skipCharts = false): Promise<Measured> {
-  return page.evaluate(({ sel, skipCharts: charts }) => {
+function measure(page: Page, selector: string, skipCharts = false, skip: string | null = null): Promise<Measured> {
+  return page.evaluate(({ sel, skipCharts: charts, skip: apart }) => {
     const area = document.querySelector(sel);
     const probe = document.createElement("span");
     document.body.appendChild(probe);
@@ -256,6 +268,8 @@ function measure(page: Page, selector: string, skipCharts = false): Promise<Meas
     for (const element of area.querySelectorAll<HTMLElement>("*")) {
       // AJ-E3608: a chart's marks are data (by role or `data-chart`).
       if (charts && element.closest("[role='img'], [data-chart]")) continue;
+      // AJ-E3614: what a screen counts apart (a destructive action's danger style).
+      if (apart && element.closest(apart)) continue;
       const style = getComputedStyle(element);
       if (style.visibility === "hidden" || style.display === "none") continue;
       const box = element.getBoundingClientRect();
@@ -294,7 +308,7 @@ function measure(page: Page, selector: string, skipCharts = false): Promise<Meas
       reach = Math.max(reach, box.bottom);
     }
     return out;
-  }, { sel: selector, skipCharts });
+  }, { sel: selector, skipCharts, skip });
 }
 
 for (const theme of ["dark", "light"] as const) {
@@ -479,8 +493,8 @@ async function axeOn(page: Page, area: string): Promise<string[]> {
 }
 
 /** (i)–(iii) in one area: loud once per fact, no amber fill, no tint block. */
-async function budgetHolds(page: Page, name: string, area: string, skipCharts = false): Promise<void> {
-  const m = await measure(page, area, skipCharts);
+async function budgetHolds(page: Page, name: string, area: string, skipCharts = false, skip: string | null = null): Promise<void> {
+  const m = await measure(page, area, skipCharts, skip);
   expect(m.loudText.length, `${name}: amber/red words ${JSON.stringify(m.loudText)} for ${m.distinctLoud} needs`).toBeLessThanOrEqual(m.distinctLoud);
   expect(m.amberFills, `${name}: amber fills`).toEqual([]);
   expect(m.dangerBlocks, `${name}: danger-soft blocks ${JSON.stringify(m.blocks)}`).toBe(0);
@@ -961,6 +975,90 @@ for (const theme of ["dark", "light"] as const) {
     expect(await loudWords(page, SETTINGS)).toEqual([]);
     expect(await axeOn(page, SETTINGS), "axe on Settings while searching").toEqual([]);
   });
+}
+
+// (xix) AJ-E3614 — sheets, dialogs and toasts, calm (D-117 read with
+// D-126 as Settings' (xvii) does): each scene's area (the dialog, the
+// palette, the banner, the toast stack) holds (i)–(iii), says amber or red
+// only where its level does (the wrong account's ⚠ and the recovery code's
+// ⚠, L2; a failed toast's ✕, L3), spends at most one filled accent button
+// (the sheet's primary; a note's banner none), draws nothing chosen in a
+// loud fill (viii), every note quiet, nothing loops (v), every fold with
+// its chevron (vii), axe clean.
+/** The words a scene may say in amber or red, each its level's one mark. */
+const SHEET_LOUD: Record<string, string[]> = {
+  "dialog-the-wrong-account": ['span "⚠"'],
+  "dialog-the-recovery-code": ['span "⚠"'],
+  "dialog-the-restore-plan": ['span "⚠"'],
+  "toast-error": ['span "✕"'],
+};
+/** The filled accent buttons a scene shows at rest, when not one at most. */
+const SHEET_FILLS: Record<string, number> = { "banner-update": 0, "banner-offline": 0, palette: 0, "palette-offline": 0, "toast-undo": 0, "toast-error": 0 };
+
+for (const theme of ["dark", "light"] as const) {
+  for (const scene of SHEET_SCENES) {
+    for (const size of scene.sizes) {
+      test(`(xix) ${scene.name} is calm — ${size.width}, ${theme}`, async ({ page }) => {
+        await scene.open(page, theme, size);
+        // Motion allowed: the reduced-motion rule would hide what loops.
+        await page.emulateMedia({ reducedMotion: "no-preference", colorScheme: theme });
+        const area = page.locator(scene.area).last();
+        await expect(area).toBeVisible();
+        // The shown one, marked so every reading below is on it alone.
+        await area.evaluate((el) => el.setAttribute("data-budget-area", ""));
+        const AREA = "[data-budget-area]";
+        // What arrives (a fade, a hover's transition) finished: axe reads
+        // colours as they rest.
+        await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running" || a.effect?.getComputedTiming().iterations === Infinity));
+        // A destructive action keeps its danger style (the ruling): counted
+        // apart, and only ever the kit's danger button.
+        const DANGER = "[data-danger]";
+        for (const tag of await page.locator(`${AREA} ${DANGER}`).evaluateAll((all) => all.map((el) => el.tagName))) expect(tag).toBe("BUTTON");
+        await budgetHolds(page, scene.name, AREA, false, DANGER);
+        expect(await loudWords(page, AREA, DANGER), `amber or red words in ${scene.name}`).toEqual(SHEET_LOUD[scene.name] ?? []);
+        const fills = await page.evaluate((sel) => {
+          const probe = document.createElement("span");
+          document.body.appendChild(probe);
+          const colour = (value: string) => {
+            probe.style.color = value;
+            return getComputedStyle(probe).color;
+          };
+          const accent = [colour("var(--color-accent-fill)"), colour("var(--color-accent)")];
+          probe.remove();
+          return [...(document.querySelector(sel)?.querySelectorAll<HTMLElement>("button") ?? [])]
+            .filter((b) => b.getBoundingClientRect().width > 0 && b.getAttribute("role") !== "switch" && b.getAttribute("role") !== "checkbox" && accent.includes(getComputedStyle(b).backgroundColor))
+            .map((b) => (b.textContent ?? "").trim().slice(0, 40));
+        }, AREA);
+        const want = SHEET_FILLS[scene.name];
+        if (want === undefined) expect(fills.length, `filled accent buttons in ${scene.name}: ${JSON.stringify(fills)}`).toBeLessThanOrEqual(1);
+        else expect(fills, `filled accent buttons in ${scene.name}`).toHaveLength(want);
+        const { loudSelected } = await fillsAndSelection(page, AREA);
+        expect(loudSelected, `something chosen in a loud fill in ${scene.name}`).toEqual([]);
+        // A note: L1, ink-2 words, its glyph muted.
+        const notes = await page.locator(`${AREA} [data-tone='note']`).evaluateAll((all) =>
+          all.map((note) => {
+            const glyph = note.querySelector("svg, [aria-hidden='true']");
+            return { level: (note as HTMLElement).dataset.level, words: getComputedStyle(note).color, glyph: glyph ? getComputedStyle(glyph).color : null };
+          }),
+        );
+        const quiet = await page.evaluate(() => {
+          const probe = document.createElement("span");
+          document.body.appendChild(probe);
+          probe.style.color = "var(--color-ink-2)";
+          const ink2 = getComputedStyle(probe).color;
+          probe.style.color = "var(--color-muted)";
+          const muted = getComputedStyle(probe).color;
+          probe.remove();
+          return { ink2, muted };
+        });
+        for (const note of notes) expect(note, `a note in ${scene.name}`).toEqual({ level: "1", words: quiet.ink2, glyph: quiet.muted });
+        if (scene.name === "palette-offline") expect(notes, "the palette's offline line is a note").toHaveLength(1);
+        expect(await loops(page, AREA), `something loops in ${scene.name}`).toBe(0);
+        await foldsKeepChevrons(page, AREA);
+        expect(await axeOn(page, AREA), `axe on ${scene.name}`).toEqual([]);
+      });
+    }
+  }
 }
 
 // (xv) AJ-E3609 — History, calm: a quiet record, a failure marked once.
