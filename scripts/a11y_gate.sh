@@ -57,6 +57,7 @@ AJ_AXE_GALLERY=1 AJ_A11Y_EVIDENCE=1 pnpm exec playwright test \
   tests/visual/idle.spec.ts \
   tests/visual/layout-shift.spec.ts \
   tests/visual/menus-a11y.spec.ts \
+  tests/visual/user-menu-theme.spec.ts \
   tests/visual/models-gallery.spec.ts \
   tests/visual/new-project.spec.ts \
   tests/visual/new-session-narrow.spec.ts \
