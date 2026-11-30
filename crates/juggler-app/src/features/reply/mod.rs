@@ -441,6 +441,9 @@ fn send_once_up(state: &Arc<AppState>, session: &SessionId, text: &str) {
             let _ = typed::type_turn(state, session, &without_controls(text));
             return;
         }
+        // poll: a conversation continued here coming up (driven: idle; in
+        // a terminal: at its prompt), a quarter second apart, bounded by
+        // CONTINUE_WAIT (90 s), once per Send.
         std::thread::sleep(Duration::from_millis(250));
     }
 }

@@ -9,7 +9,7 @@
 //! kept.
 
 use std::path::Path;
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 use std::time::Duration;
 
 use super::dto::FileHitInfo;
@@ -37,7 +37,9 @@ const SKIP: [&str; 6] = [
 /// `git -C folder <args>`, its output's NUL-separated paths; `None` when
 /// git isn't there, the folder isn't a repository, or it took too long.
 fn git_paths(folder: &Path, args: &[&str]) -> Option<Vec<String>> {
-    let mut child = Command::new("git")
+    // The system's git (its own PATH and an allowlisted environment, as
+    // any of AI Juggler's helpers): it reads the folder, nothing else.
+    let mut child = juggler_adapter::process::helper("/usr/bin/git")
         .arg("--no-optional-locks")
         .arg("-C")
         .arg(folder)
