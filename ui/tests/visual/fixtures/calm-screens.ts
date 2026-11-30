@@ -13,6 +13,7 @@ import { ACCOUNTS_T0, accountsSeams, type AccountsDay } from "./accounts-calm";
 import { TASKS_FIXTURE, TASKS_SEED } from "./tasks-calm";
 import { PROJECT_GIT, QUOTA_DISPLAY, T0 as USAGE_T0, USAGE_WORLD } from "./usage-world";
 import { RUNWAY, SESSION_CALM, SESSION_T0, SWITCH_TARGETS } from "./session-calm";
+import { projectsSeams, type ProjectsDay } from "./projects-calm";
 
 export type Theme = "dark" | "light";
 export type Size = { width: number; height: number };
@@ -242,4 +243,24 @@ export async function openMacs(page: Page, theme: Theme, size: Size, day: MacsDa
   await openCalm(page, theme, size, GATE_NOW, { __AIJ_FIXTURE__: allStatuses, __AIJ_FLEET_PEERS__: peers, __AIJ_LINK__: { enabled: true, port: 47821, error: null } }, {}, motion);
   await goTo(page, "Fleet");
   await expect(page.getByTestId("fleet-this-mac")).toBeVisible();
+}
+
+/** AJ-E3604: Projects on `day`'s twelve projects (`projects-calm.ts`),
+ * from the top bar, its rows and their needs read in. */
+export async function openProjects(page: Page, theme: Theme, size: Size, day: ProjectsDay = "typical", motion = false): Promise<void> {
+  await openCalm(page, theme, size, GATE_NOW, projectsSeams(day), {}, motion);
+  await goTo(page, "Projects");
+  await expect(page.getByTestId("project-row")).toHaveCount(12);
+  await expect(page.getByTestId("project-row-needs").first()).toBeVisible();
+  await expect(page.getByTestId("project-row-tokens").first()).not.toHaveText("…");
+}
+
+/** A project's page on `day`, opened from its Projects row, on `tab`
+ * (its Overview when none). */
+export async function openProjectPage(page: Page, theme: Theme, size: Size, name: string, day: ProjectsDay = "busy", tab?: string, motion = false): Promise<void> {
+  await openProjects(page, theme, size, day, motion);
+  await page.getByTestId("project-row").filter({ hasText: name }).first().click();
+  await expect(page.getByTestId("page-name")).toHaveText(name);
+  if (tab) await page.getByTestId(`page-tab-${tab}`).click();
+  else await expect(page.getByTestId("project-summary")).toBeVisible();
 }

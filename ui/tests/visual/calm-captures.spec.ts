@@ -25,6 +25,8 @@ import { settle } from "./axe-gallery";
 import { SHEET_SCENES } from "./fixtures/sheets-calm";
 // AJ-E3609 and AJ-E3610 (History; This Mac, Processes and your Macs).
 import { openHistory, openMacs, openProcesses, openThisMac } from "./fixtures/calm-screens";
+// AJ-E3604 (Projects and a project's page).
+import { openProjectPage, openProjects } from "./fixtures/calm-screens";
 import { NARROW, openAccountPage, openAccounts, openAppPage, openSession, openSettingsPane, openTasks, openUsage, SETTINGS_PANES, WIDE, type Size, type Theme } from "./fixtures/calm-screens";
 
 const STAGE = process.env.AIJ_CALM_CAPTURE;
@@ -421,6 +423,64 @@ const SCENES: Scene[] = [
     full: true,
     open: async (page, theme, size) => {
       await openMacs(page, theme, size, "none");
+    },
+  },
+  // AJ-E3604 — Projects (twelve projects: a typical day with one stuck
+  // session, a busy one) and a project's page (its Overview, busy and
+  // typical; its Sessions; its Apps).
+  {
+    task: "AJ-E3604",
+    name: "projects-typical",
+    sizes: [WIDE, NARROW],
+    full: true,
+    open: async (page, theme, size) => {
+      await openProjects(page, theme, size, "typical");
+    },
+  },
+  {
+    task: "AJ-E3604",
+    name: "projects-busy",
+    sizes: [WIDE],
+    full: true,
+    open: async (page, theme, size) => {
+      await openProjects(page, theme, size, "busy");
+    },
+  },
+  {
+    task: "AJ-E3604",
+    name: "project-busy",
+    sizes: [WIDE, NARROW],
+    full: true,
+    open: async (page, theme, size) => {
+      await openProjectPage(page, theme, size, "ai-juggler", "busy");
+      await expect(page.getByTestId("project-checkout")).toBeVisible();
+    },
+  },
+  {
+    task: "AJ-E3604",
+    name: "project-typical",
+    sizes: [WIDE],
+    full: true,
+    open: async (page, theme, size) => {
+      await openProjectPage(page, theme, size, "billing-api", "typical");
+    },
+  },
+  {
+    task: "AJ-E3604",
+    name: "project-sessions",
+    sizes: [WIDE],
+    open: async (page, theme, size) => {
+      await openProjectPage(page, theme, size, "ai-juggler", "busy", "sessions");
+      await expect(page.getByTestId("page-panel-sessions").getByTestId("page-session-row").first()).toBeVisible();
+    },
+  },
+  {
+    task: "AJ-E3604",
+    name: "project-apps",
+    sizes: [WIDE],
+    open: async (page, theme, size) => {
+      await openProjectPage(page, theme, size, "ai-juggler", "busy", "apps");
+      await expect(page.getByTestId("project-apps-tab")).toBeVisible();
     },
   },
 ];
