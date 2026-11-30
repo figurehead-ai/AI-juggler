@@ -40,7 +40,7 @@ describe("the process list", () => {
     vi.spyOn(ipc, "processesStatus").mockResolvedValue(status satisfies ProcessStatusInfo);
     vi.spyOn(ipc, "processesPage").mockResolvedValue({ items: [], next_cursor: null, total: 0 });
     render(<ProcessesScreen />);
-    expect(await screen.findByText(/Nothing needs you: no process is left behind/)).toBeTruthy();
+    expect(await screen.findByText(/Nothing to look at: no process is left behind/)).toBeTruthy();
     expect(screen.queryByTestId("processes-loading")).toBeNull();
   });
   it("error with Retry", async () => {

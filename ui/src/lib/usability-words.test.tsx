@@ -31,10 +31,14 @@ describe("AJ-E1548 #8 #10 #28: one meaning per word", () => {
     // The backend's label and sentences: the shared echo fixture (watch-echo.json).
   });
 
-  it("the bell and Processes say Needs you, as the rail and Home do", () => {
+  it("the bell says Needs you, as the rail and Home do; Processes' first view says what it lists (H34)", () => {
     expect(source("../components/NotificationCentre.tsx")).toContain("`Needs you · ${count}`");
     expect(source("../components/NotificationCentre.tsx")).not.toContain("`Needs action · ${count}`");
-    expect(source("../screens/processes/Toolbar.tsx")).toContain('{ id: "attention", label: "Needs you" }');
+    // H34: one meaning of Needs you (the shared L2/L3 count). Processes'
+    // first view holds notes (left behind) and counts processes, so it is
+    // named for what it lists, never Needs you.
+    expect(source("../screens/processes/Toolbar.tsx")).toContain('{ id: "attention", label: "To look at" }');
+    expect(source("../screens/processes/Toolbar.tsx")).not.toContain('label: "Needs you"');
   });
 });
 

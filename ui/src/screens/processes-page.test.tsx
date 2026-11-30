@@ -56,10 +56,16 @@ beforeEach(() => {
 });
 
 describe("AJ-E2404 the Processes page", () => {
-  it("opens on Needs attention: what to clean up, under its session, and the tallies agree", async () => {
+  it("opens on To look at: what to clean up, under its session, and the tallies agree", async () => {
     const { container, getByTestId } = page();
     await waitFor(() => expect(container.querySelector('[data-testid="process-stop-8123"]')).not.toBeNull());
     expect(getByTestId("process-view-attention").getAttribute("aria-selected") ?? getByTestId("process-view-attention").getAttribute("aria-checked")).toBe("true");
+    // H34: the view is named for what it lists (notes too), and its number
+    // counts its processes: never "Needs you", whose count is the shared one.
+    const tab = getByTestId("process-view-attention");
+    expect(tab.textContent).toMatch(/^To look at\d*$/);
+    expect(tab.textContent).not.toContain("Needs you");
+    expect(container.querySelector("[aria-label='Processes to look at']")).not.toBeNull();
     await waitFor(() => expect(getByTestId("tally-clean").textContent).toContain("7"));
     const keys = rowKeys(container);
     expect(keys).toContain("s:ours:s-pay");

@@ -57,7 +57,7 @@ export function ProcessTree({
   rows: readonly ProcessGraphRowInfo[];
   /** Every row the view holds (for the reader: "row 12 of 340"). */
   total: number;
-  /** What the table is ("Processes that need you"). */
+  /** What the table is ("Processes to look at"). */
   label: string;
   /** Whether a session row is open (its processes listed). */
   isOpen: (row: ProcessGraphRowInfo) => boolean;

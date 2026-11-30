@@ -208,7 +208,7 @@ export function ProcessesView({
   const zombies = rows.filter((row) => row.state === "zombie").length;
   const empty =
     view === "attention"
-      ? "Nothing needs you: no process is left behind, stuck stopping or waiting on its parent."
+      ? "Nothing to look at: no process is left behind, stuck stopping, working your Mac hard or waiting on its parent."
       : filterCount(filters) > 0 || words
         ? "No process matches. Clear the search or the filters."
         : embedded
@@ -269,7 +269,7 @@ export function ProcessesView({
         <ProcessTree
           rows={rows}
           total={total}
-          label={view === "attention" ? "Processes that need you" : view === "ended" ? "Processes that ended" : "Processes running"}
+          label={view === "attention" ? "Processes to look at" : view === "ended" ? "Processes that ended" : "Processes running"}
           ended={view === "ended"}
           isOpen={isOpen}
           onToggle={onToggle}

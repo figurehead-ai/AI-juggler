@@ -1,5 +1,5 @@
 /**
- * AJ-E2404 — the Processes view's controls: its views (Needs attention
+ * AJ-E2404 — the Processes view's controls: its views (To look at
  * first), a search that also takes `port:5173` and `pid:123`, and filters
  * that are all off until chosen, each one shown as a chip to take off.
  */
@@ -34,7 +34,10 @@ export interface Choice {
 }
 
 const VIEWS: { id: ViewId; label: string }[] = [
-  { id: "attention", label: "Needs you" },
+  // H34 (0.5.4): what it lists, never "Needs you": it holds notes (left
+  // behind, L1) and counts processes, so its number is never the shared
+  // Needs you count (L2 and L3 needs, D-117, AJ-E3602).
+  { id: "attention", label: "To look at" },
   { id: "running", label: "Everything running" },
   { id: "ended", label: "Ended" },
   { id: "ports", label: "Ports" },
@@ -77,7 +80,7 @@ export function ViewTabs({ view, counts, onView, embedded = false, history = tru
             className={`inline-flex items-center gap-1.5 rounded-[7px] px-3 py-1.5 text-body ${selected ? SELECTED_STRONG : "font-medium text-ink-2 hover:bg-hover hover:text-ink"}`}
           >
             {item.label}
-            {/* A count, never a level (D-117): the tallies say what needs you. */}
+            {/* A count of processes, never a level (D-117): the tallies say what needs you. */}
             {count !== undefined && count > 0 && <span className={`ml-0.5 text-label font-normal tabular-nums ${selected ? "" : "text-muted"}`}>{count}</span>}
           </button>
         );
