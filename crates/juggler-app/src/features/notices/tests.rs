@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 use serde_json::{Value, json};
 
 use super::dto::{RemoteNoticeInfo, RemoteNoticeLevel};
-use super::{DISMISSED_KEY, MAX_DISMISSED, active, dismissed, remember_dismissed};
+use super::{DISMISSED_KEY, MAX_DISMISSED, active, dismissed, link_in, remember_dismissed};
 use crate::features::remote_config::Snapshot;
 use crate::features::remote_config::dto::RemoteLayerInfo;
 use crate::features::remote_config::snapshot_fixtures::{facts, file, registry};
@@ -262,4 +262,28 @@ fn dismissals_are_kept_newest_first_and_bounded() {
         .set(DISMISSED_KEY, "{not json")
         .unwrap();
     assert!(dismissed(&state).unwrap().is_empty());
+}
+
+/// AJ-E2023 R2: "Read more" opens only the link of a notice shown now,
+/// looked up by its id (the page never hands the app an address).
+#[test]
+fn read_more_opens_only_a_shown_notices_own_link() {
+    let notices = shown(json!([
+        { "id": "linked", "level": "info", "title": "t",
+          "link": "https://figurehead.ai/docs/known-issues" },
+        { "id": "plain", "level": "info", "title": "t" },
+        { "id": "elsewhere", "level": "info", "title": "t",
+          "link": "https://example.test/x" }
+    ]));
+    assert_eq!(
+        link_in(&notices, "linked").as_deref(),
+        Some("https://figurehead.ai/docs/known-issues")
+    );
+    assert_eq!(link_in(&notices, "plain"), None);
+    assert_eq!(
+        link_in(&notices, "elsewhere"),
+        None,
+        "a link off our website was dropped"
+    );
+    assert_eq!(link_in(&notices, "gone"), None);
 }

@@ -1,8 +1,9 @@
 /**
  * AJ-E611, AJ-E2504 — the band of banners above a screen, one polite live
  * region, every banner the shared §2 Banner: only what concerns the whole
- * app — this computer's alerts and another computer's. Plain words, real
- * actions; nothing here launches by itself. (0.5.4: the app's own update
+ * app — this computer's alerts, another computer's, and the notices of the
+ * signed remote configuration (AJ-E2023: a known problem with a tool
+ * update, say). Plain words, real actions; nothing here launches by itself. (0.5.4: the app's own update
  * is the mark beside the version at the foot of the rail, `UpdateMark`,
  * not a banner across the page.)
  *
@@ -27,6 +28,10 @@ import { alertsTick } from "../lib/ipc/alerts";
 import { fleetRemote } from "../lib/ipc/fleet-remote";
 import { usePairedMacs } from "../lib/paired-macs";
 import { statsEvent } from "../lib/ipc/usage-stats";
+import { trustOpen } from "../lib/ipc/trust";
+import type { RemoteNoticeInfo } from "../lib/ipc/remote";
+import { useNotices } from "../lib/remote-notices";
+import { NOTICE_TONE, noticeCloseLabel, noticeLinkLabel } from "../lib/remote-notice-words";
 import type { RemoteMachineInfo } from "../types/generated/RemoteMachineInfo";
 import { Banner } from "./Banner";
 
@@ -91,9 +96,32 @@ export function NotificationRegion({
       .filter((entry) => !dismissed.has(entry.key))
       .slice(0, 3),
   );
+  // AJ-E2023 R2: the signed file's notices (D-117: calm, one line and
+  // its body quieter, dismissible unless the app says it must stay; the
+  // link opened by the app from the notice's id, never from the page).
+  const { notices, dismiss } = useNotices();
+  const [noticeError, setNoticeError] = useState<{ id: string; words: string } | null>(null);
+  const noticeItem = (notice: RemoteNoticeInfo) => ({
+    key: `remote-notice-${notice.id}`,
+    node: (
+      <Banner
+        key={`remote-notice-${notice.id}`}
+        tone={NOTICE_TONE[notice.level]}
+        title={notice.title}
+        detail={notice.body ?? undefined}
+        actions={notice.link ? [{ label: noticeLinkLabel(notice), onClick: () => void trustOpen({ kind: "notice", id: notice.id }).catch(() => setNoticeError({ id: notice.id, words: "That page couldn't be opened." })), testId: "remote-notice-link" }] : []}
+        onDismiss={notice.dismissable ? () => void dismiss(notice.id).catch(() => setNoticeError({ id: notice.id, words: "That notice couldn't be hidden." })) : undefined}
+        dismissLabel={noticeCloseLabel(notice)}
+        testId={`remote-notice-${notice.level}`}
+      >
+        {noticeError?.id === notice.id && <span className="mt-1 block text-meta text-muted">{noticeError.words}</span>}
+      </Banner>
+    ),
+  });
   // The band's banners, the most pressing first: what stops work, then
   // what's due, then news.
   const items: Array<{ key: string; node: JSX.Element }> = [];
+  for (const notice of notices ?? []) if (notice.level !== "info") items.push(noticeItem(notice));
   for (const { machine, alert, key } of remoteAlerts)
     items.push({
       key,
@@ -108,6 +136,7 @@ export function NotificationRegion({
         />
       ),
     });
+  for (const notice of notices ?? []) if (notice.level === "info") items.push(noticeItem(notice));
   const rest = items.length - 1;
   return (
     <div aria-live="polite" role="status" data-testid="notification-region" className="flex shrink-0 flex-col gap-2 [&:not(:empty)]:mb-3">

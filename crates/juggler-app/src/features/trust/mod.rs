@@ -42,7 +42,8 @@ fn cited_files() -> Vec<String> {
 /// - `terms`, a tool's id: that tool's terms, from its adapter;
 /// - `source`, a file a claim cites: the file in the repository;
 /// - `report`, nothing: the repository's private security report;
-/// - `licence`, a model's id: its licence text, as the list names it.
+/// - `licence`, a model's id: its licence text, as the list names it;
+/// - `notice`, a remote notice's id: its link, while it is shown.
 #[must_use]
 pub fn link_url(state: &Arc<AppState>, kind: &str, id: &str) -> Option<String> {
     match kind {
@@ -60,6 +61,9 @@ pub fn link_url(state: &Arc<AppState>, kind: &str, id: &str) -> Option<String> {
         // A tested model's licence (Settings › AI › Models): the address
         // the signed list carries, on its allowed hosts.
         "licence" => crate::features::ai::models::commands::licence_url(state, id),
+        // A remote notice's "Read more" (AJ-E2023): the link of the notice
+        // shown now with that id, on our website only.
+        "notice" => crate::features::notices::link_url(state, id),
         // A section of the user guide ("switching#keep-or-stop-the-
         // original"): a page the guide has, and a plain anchor.
         "guide" => {

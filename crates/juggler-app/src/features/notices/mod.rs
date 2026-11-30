@@ -245,6 +245,24 @@ pub fn dismiss(state: &AppState, id: &str) -> AppResult<Vec<RemoteNoticeInfo>> {
     Ok(shown.into_iter().filter(|notice| notice.id != id).collect())
 }
 
+/// The link of the notice `id` among `notices`, if it is there and has
+/// one (each already held to [`LINK_HOSTS`]).
+#[must_use]
+pub fn link_in(notices: &[RemoteNoticeInfo], id: &str) -> Option<String> {
+    notices
+        .iter()
+        .find(|notice| notice.id == id)
+        .and_then(|notice| notice.link.clone())
+}
+
+/// The link of the notice `id` shown now, for the window's "Read more"
+/// (`trust_open` with `notice`): the page names the notice, the app picks
+/// the address, so nothing the page holds is opened as a URL.
+#[must_use]
+pub fn link_url(state: &AppState, id: &str) -> Option<String> {
+    link_in(&active_now(state).ok()?, id)
+}
+
 /// Now, Unix seconds.
 fn now_secs() -> u64 {
     crate::commands::now_millis().max(0).unsigned_abs() / 1000
