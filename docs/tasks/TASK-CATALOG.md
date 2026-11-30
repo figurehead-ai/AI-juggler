@@ -543,5 +543,27 @@
 | AJ-E3834 | Bot's panel has two modes, docked and overlay, with a pin to switch; the default follows the room left | E38-chat.md | P1 | M | AJ-E3804, AJ-E2114 |
 | AJ-E3835 | One AI broker: every model call through one queue with priority lanes, one warm instance per model (ADR-0041, D-163) | E38-chat.md | P0 | L | AJ-E3829, AJ-E3802 |
 | AJ-E3836 | Bot as an agent harness: a tool loop over typed read-only tools, references, sub-agents and background jobs (ADR-0040, D-162) | E38-chat.md | P0 | XL | AJ-E3835, AJ-E3829, AJ-E3832, AJ-E3819 |
-Total: 541 tasks. Regenerate/verify: `grep -h '^### AJ-' docs/tasks/E*.md | wc -l` must equal this count.
+| AJ-E3837 | Bot's 0.6 design ruling: stages, approvals, engines, and the three modes on them (0.6, D-123) | E38-chat.md | P0 | M | AJ-E3835, AJ-E3836, D-164 |
+| AJ-E3838 | The threat-model ADR for Bot's write tools (0.6, D-164) | E38-chat.md | P0 | M | AJ-E3837 |
+| AJ-E3839 | The act seam: one registry in the harness, acts by target id, through the broker, rate-limited (0.6, D-164) | E38-chat.md | P0 | L | AJ-E3837, AJ-E3838, AJ-E3835, AJ-E3836 |
+| AJ-E3840 | The hard floor: what no mode lifts (0.6, D-164) | E38-chat.md | P0 | M | AJ-E3839 |
+| AJ-E3841 | Every mode's safety: the audit log Bot can't switch off, undo, the kill switch, expiring grants, cost caps shown (0.6, D-123, D-164) | E38-chat.md | P0 | L | AJ-E3839, AJ-E3840 |
+| AJ-E3842 | The three modes: Manual, Auto and YOLO per tool, plugin or server, with a global default (0.6, D-164) | E38-chat.md | P0 | M | AJ-E3839, AJ-E3841 |
+| AJ-E3843 | Manual: the confirm card names the act and its target by id; the first acts are start, stop and hand over (0.6, D-123, D-136) | E38-chat.md | P0 | L | AJ-E3842, AJ-E3804, AJ-E3830 |
+| AJ-E3844 | Acting on CLIs and SDK-embedded tools through our own runtime (0.6, D-164, D-66) | E38-chat.md | P0 | L | AJ-E3843, AJ-E3838 |
+| AJ-E3845 | Auto: an AI judge on the world model, in the broker's lane 2, with a never-auto list and its accuracy measured (0.6, D-123 stage 3, D-164, D-157) | E38-chat.md | P1 | XL | AJ-E3843, AJ-E3841, AJ-E3832, AJ-E3838 |
+| AJ-E3846 | YOLO: everything above the hard floor, the user's explicit choice per tool, plugin or server (0.6, D-164) | E38-chat.md | P2 | S | AJ-E3845, AJ-E3840, AJ-E3841, the maintainer's decision on YOLO on shared or work machines (D-164) |
+| AJ-E3847 | The plugin format: a signed manifest, run out of process in a sandbox, tools into the harness's registry (0.6, D-164) | E38-chat.md | P0 | XL | AJ-E3838, AJ-E3839 |
+| AJ-E3848 | Plugins: install, update and a catalog (0.6, D-164) | E38-chat.md | P0 | L | AJ-E3847, the maintainer's decision on the catalog's hosting (catalog only, D-164) |
+| AJ-E3849 | The MCP client: the user's servers (stdio, HTTP) as Bot's tools, added in AI Juggler, credentials in the Keychain (0.6, D-164) | E38-chat.md | P0 | L | AJ-E3838, AJ-E3839 |
+| AJ-E3850 | MCP import from Claude Code and Codex configs: read-only, a yes per server (0.6, D-164) | E38-chat.md | P1 | M | AJ-E3849, AJ-E1507 |
+| AJ-E3851 | The GitHub plugin: issues, pull requests and CI (0.6, D-164) | E38-chat.md | P0 | L | AJ-E3847, AJ-E3848, AJ-E3843 |
+| AJ-E3852 | The Gmail plugin: read and draft; sending always asks (0.6, D-164) | E38-chat.md | P1 | L | AJ-E3847, AJ-E3848, AJ-E3843 |
+| AJ-E3853 | The Datadog plugin: monitors and logs (0.6, D-164) | E38-chat.md | P1 | M | AJ-E3847, AJ-E3848, AJ-E3843 |
+| AJ-E3854 | The Sentry plugin: issues and events (0.6, D-164) | E38-chat.md | P1 | M | AJ-E3847, AJ-E3848, AJ-E3843 |
+| AJ-E3855 | The Terminal plugin: commands in a chosen folder, through the permission system (0.6, D-164) | E38-chat.md | P0 | L | AJ-E3847, AJ-E3848, AJ-E3843, AJ-E3840 |
+| AJ-E3856 | Computer Control on macOS: Accessibility first, screenshots with an action model only where it can't reach, prompts primed, keystrokes guarded (0.6, D-164) | E38-chat.md | P0 | XL | AJ-E3843, AJ-E3838, AJ-E3840, AJ-E3841, AJ-E1547 |
+| AJ-E3857 | Computer Control on Windows: UI Automation first, screenshots as the fallback, the same guard (0.6, D-164, D-52) | E38-chat.md | P1 | XL | AJ-E3856, AJ-E2601, AJ-E2615 |
+| AJ-E3858 | 0.6 Bot acts, proven: real-model and lab walks for every acting part (0.6, D-164, D-137) | E38-chat.md | P0 | L | AJ-E3840…AJ-E3857 |
+Total: 563 tasks. Regenerate/verify: `grep -h '^### AJ-' docs/tasks/E*.md | wc -l` must equal this count.
 Status of every task at generation: TODO. The epic files are canonical; this catalog is an index, never edited to claim progress.

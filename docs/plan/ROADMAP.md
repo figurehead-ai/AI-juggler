@@ -165,7 +165,7 @@ under D-24.
 | Release speed: beta promotes the tested nightly, CI builds once and tests what changed (D-99; planned after 0.4.1) | AJ-E2020 |
 | Calm attention: four levels read from one place, each need loud once per area, a quieter look (section labels, no borders, App icons in full colour with state in the dot, the words and the order (PAT-COLOR-4, rewritten 2026-11-28)), every collapsible kept, on every screen: the 0.5 Stable doesn't ship with a screen on the old look (D-117) | E36 |
 | Home as an activity feed: what needs you pinned on top, then what happened, newest first and rolled up, with a "while you were away" digest; Your apps and Runway by account beside it (D-118) | E37 |
-| AI jobs through one router, and Chat v1. **Rescoped 2026-11-18 (ADR-0033, 659da7fec):** 0.5 ships no model-written text; Chat v1 ships as the look-up view (found records with links, no written answer); the downloaded-model parts and written answers are not shipped (D-120, D-121) | E38 |
+| AI jobs through one router, and Chat v1. **Rescoped 2026-11-18 (ADR-0033, 659da7fec):** 0.5 ships no model-written text; Chat v1 ships as the look-up view (found records with links, no written answer); the downloaded-model parts and written answers are not shipped (D-120, D-121) | AJ-E3801…AJ-E3836 |
 | The digest: a cross-agent scheduler posting short items to the feed, consolidated notifications and a non-AI rollup (D-132, ADR-0036) | AJ-E3712 |
 | Watches: a typed, deterministic rule over the event stream, created and edited by talking to Chat with confirmation, a Watches view, alerts through the notification path, and the harness for the digest and watch parsing (D-132, D-130) | AJ-E3814, AJ-E3815, AJ-E3816, AJ-E3817, AJ-E3818 |
 | The Models area: a `models` section of the remote config, a recommendation for this Mac, Settings > AI > Models, downloads with size, free-disk check and hash, and the disk rules of AJ-E3803 (D-131) | AJ-E3803, AJ-E3810, AJ-E3811, AJ-E3812, AJ-E3813 |
@@ -199,6 +199,8 @@ A dedicated first release, then Windows in every release on the same
 version and channels (D-52, [E26](../tasks/E26-windows-release.md)).
 Packaging, signing and scope are the maintainer's decisions first
 (AJ-E2601).
+
+Bot grows into the orchestrator here too (D-123, D-136), acting through plugins, an MCP client, Computer Control and Manual, Auto and YOLO permissions with a hard floor (D-164, amending them); its tasks are [E38](../tasks/E38-chat.md)'s 0.6 section, AJ-E3837…AJ-E3858, and the maintainer's open decisions beside AJ-E2601 are YOLO on shared or work machines and the plugin catalog's hosting.
 
 ## 0.7 — AI Juggler for Linux
 

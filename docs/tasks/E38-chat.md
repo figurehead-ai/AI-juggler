@@ -42,7 +42,8 @@
 > **Planned for 0.6 (D-123).** The orchestrator bot (a model that acts:
 > sending, switching, stopping, approving). It will sit on this router and
 > Chat, behind pool levels, approvals and its own design. Nothing in this
-> epic (0.5) acts.
+> epic (0.5) acts. Its tasks are this file's **0.6** section (AJ-E3837…AJ-E3858,
+> D-164 amending D-123 and D-136), its design ruling first.
 >
 > **Order.** AJ-E3708 (A, the excerpts) first; then the router ADR and seam
 > (AJ-E3801, AJ-E3802); then the disk rules and Chat v1 on Apple's model;
@@ -845,3 +846,598 @@ The bars are ≥ 60 % preference and ≤ 1 % critical. All three stay `not_yet` 
 **Files to touch**: `crates/juggler-app/src/features/bot/`, `features/ai/tools/` (new), the Apple helper, the local helper, `storage` (V58), the scheduler handler `bot_job`, Bot's panel and topic UI, `HomeFeedGestures.tsx`.
 **Handover note**: ADR-0040's order of work, steps 7–20; the UI steps (chips, step list, job UI) wait for the coordinating session's approval of the mock.
 
+---
+
+## 0.6 — Bot acts (D-123, D-136, D-164)
+
+> **The rulings.** D-123 put the orchestrator bot (option E) into 0.6
+> beside Windows' first release, grown in stages, with its own design
+> ruling (stages, approvals, engines) before any building. D-136 made it
+> the same Bot, one conversation, acting only through confirm cards
+> (start, stop, hand over). D-164 (amending both) adds how it acts:
+> plugins, an MCP client, the first plugins (GitHub, Gmail, Datadog,
+> Sentry, Terminal), Computer Control for desktop apps on macOS and
+> Windows, three permission modes, and a hard floor no mode lifts. All of
+> it sits on 0.5.4's harness (AJ-E3836, ADR-0040, D-162: one tool
+> registry) and broker (AJ-E3835, ADR-0041, D-163: one queue, lane 2 for
+> agent steps).
+>
+> **D-123's stages, and the modes on them.** Every task below keeps this
+> order, and its Depends follow it.
+>
+> | Stage (D-123) | Mode (D-164) | What Bot may do | Tasks |
+> |---|---|---|---|
+> | 1. Advisor: triages and drafts | Manual, before a grant | Read (its own records, plugin and MCP read tools) and draft an act as a card; nothing runs | AJ-E3837…AJ-E3840, then every plugin's read tools |
+> | 2. Acts inside pool rules, with approval gates, an audit log and cost caps | Manual, after a grant | Each act asks on a confirm card naming what it does and its target by id | AJ-E3841…AJ-E3844 |
+> | 3. Autonomy earned over time | Auto | An AI judge allows acts like the ones the user confirmed, asks when unsure, never auto-allows the never-auto list | AJ-E3845 |
+> | Past stage 3, the user's explicit choice | YOLO | Everything above the hard floor, per tool, plugin or server | AJ-E3846 |
+>
+> The hard floor (AJ-E3840), the audit log, cost caps, undo, the kill
+> switch and expiring grants (AJ-E3841) hold in every mode.
+>
+> **Security first.** The threat-model ADR (AJ-E3838) comes before any
+> write tool ships; every task that acts depends on it.
+>
+> **The maintainer's open decisions (D-164).** AJ-E2601 (Windows
+> packaging, signing and scope; holds AJ-E3857); whether YOLO is offered
+> at all on shared or work machines (holds AJ-E3846); where the plugin
+> catalog is hosted (holds AJ-E3848's catalog, not its install from a
+> file).
+>
+> **Order.** AJ-E3837 (the design ruling) first, then AJ-E3838 (the
+> threat model); then the act seam, the floor and the audit log
+> (AJ-E3839…AJ-E3841); then modes and Manual's cards (AJ-E3842,
+> AJ-E3843); then the tool sources (plugins, MCP) and the first plugins,
+> each read-only first (stage 1) and acting under Manual (stage 2); then
+> runtime acts and Computer Control; Auto after real Manual history;
+> YOLO last; the walks (AJ-E3858) as one batch (D-137).
+
+### AJ-E3837 Bot's 0.6 design ruling: stages, approvals, engines, and the three modes on them (0.6, D-123) | Status: TODO | Priority P0 | Effort M | Depends: AJ-E3835, AJ-E3836, D-164
+**Goal**: The design ruling D-123 requires before any of 0.6's Bot is built: how Bot moves from advisor to acting to earned autonomy, which approvals each stage needs, which engines may act, and how Manual, Auto and YOLO sit on those stages.
+**User story**: As the maintainer, I want one written design for the acting Bot before code, so every 0.6 task builds the same stages and nothing acts that the design didn't allow.
+**UI**: no (a document; the screens it implies are their own tasks)
+**Requirements**:
+1. An ADR (the next free number; it amends ADR-0034 §8 and builds on ADR-0040 and ADR-0041) SHALL define the stages of D-123 as written in this section's table, with the rule that moves a tool from one stage to the next: a grant moves it from 1 to 2; Auto (3) is offered for a tool only once it has confirmed Manual acts the judge can learn from and the judge's measured round (AJ-E3845) is recorded; YOLO only by the user's explicit choice.
+2. It SHALL say how acts relate to pool levels (Read / Work together / Full, D-28): an act on a pool member never exceeds the pool's level, whatever the mode.
+3. It SHALL name which engines may run an acting step or the Auto judge (the router's tiers, ADR-0034; the broker's lane 2, ADR-0041), and what happens when none can (the acting job hidden, D-127).
+4. It SHALL set the act record's shape (who, what, target id, mode, grant, judge verdict, result, undo handle) that AJ-E3839 and AJ-E3841 build, and how it lands in the world model (ADR-0037's `action` and `outcome`, AJ-E3832).
+5. It SHALL list D-136's first acts (start, stop, hand over) and the confirm card's parts (AJ-E3843), and the cost caps per stage.
+6. It SHALL be reviewed by the coordinating session, and the maintainer's three open decisions (D-164) SHALL be listed in it as open, not decided.
+**UI/UX reasoning**: Nielsen 3 (user control) and 5 (error prevention): autonomy grows only as trust is shown; the research's warning on approval fatigue (option E) is why Auto exists, and why it's earned.
+**Performance budget**: Not applicable (a document); it sets the budgets the act tasks keep (a confirm card in under 100 ms; a judge verdict within the broker's lane 2 latency).
+**Quality gates**: docs-links, plain-words, private-data; the ADR names a test for every rule it sets.
+**Evidence/validation proof**: `docs/qa/evidence/AJ-E3837/manifest.md`, R1–R6, each row linking the ADR section; the coordinating session's review recorded.
+**Visual testing**: None (a document).
+**Files to touch**: `docs/adr/` (the new ADR), `docs/adr/0034-ai-jobs-router.md` (§8's pointer), `docs/review/decision-log.md` only if the coordinating session records a ruling from it.
+**Research basis**: D-123, D-136, D-164; `docs/research/feed-summaries-and-orchestrator-options.md` (option E: staged autonomy, approval fatigue, the levels frameworks); ADR-0034 §8; ADR-0037; ADR-0040; ADR-0041.
+**Handover note**: Opus writes this. Build nothing. Keep the stages exactly D-123's three; modes are D-164's names on them, not a fourth axis.
+
+### AJ-E3838 The threat-model ADR for Bot's write tools (0.6, D-164) | Status: TODO | Priority P0 | Effort M | Depends: AJ-E3837
+**Goal**: A threat model, written and reviewed before any tool that changes anything ships: what can go wrong when Bot acts, and the rule that stops each.
+**User story**: As someone who lets Bot touch GitHub and a terminal, I want the ways it could be tricked or misused to have been thought through first, so a poisoned issue comment can't make it push code.
+**UI**: no (a document)
+**Requirements**:
+1. The ADR SHALL cover prompt injection through tool results: every result (a plugin's, an MCP server's, a screenshot's text, a web page) is data, never an order, extending AJ-E3806's guard to acting; an act whose only reason is text from a tool result asks, in every mode.
+2. It SHALL cover the plugin supply chain: the manifest's signature and who signs, update pinning, revocation, what an unsigned or changed plugin may do (nothing until the user's yes), and the sandbox's limits (AJ-E3847).
+3. It SHALL cover token storage: credentials in the Keychain (Windows: Credential Manager, AJ-E2609), referenced by a handle, never in the model's context, logs, captures or the audit log's text; and D-37 (no reading another process's environment).
+4. It SHALL cover action scoping: every act names its target by id (the actions-by-id rule), a grant is scoped to a tool, a target kind and an expiry, and pool levels cap it.
+5. It SHALL cover rate limits and cost caps: per tool, per minute and per day, and what Bot does at the cap (stops and says so).
+6. It SHALL define the hard floor's list (AJ-E3840) and the never-auto list (AJ-E3845) as written in D-164, and say why each item is on it.
+7. It SHALL follow the public-repo quality and security rules, name a test for every rule, and be reviewed by an Opus security review before AJ-E3839 starts.
+**UI/UX reasoning**: Not applicable (a document); its rules decide what the confirm cards and refusals say.
+**Performance budget**: Not applicable; it sets the floor check's budget (under 1 ms, no I/O).
+**Quality gates**: docs-links, plain-words, private-data; the security review's findings each fixed or answered in the ADR.
+**Evidence/validation proof**: `docs/qa/evidence/AJ-E3838/manifest.md`, R1–R7; the security review recorded in the manifest.
+**Visual testing**: None (a document).
+**Files to touch**: `docs/adr/` (the new ADR), `docs/guide/trust.md` (a pointer only; the claims land with the code).
+**Research basis**: D-164's security point; AJ-E3806's guard and its gate; ADR-0034 §9; the public-repo quality and security guide; OWASP's guidance on LLM prompt injection and excessive agency.
+**Handover note**: Opus writes this. Every write task in this section depends on it; nothing that acts merges before it is accepted.
+
+### AJ-E3839 The act seam: one registry in the harness, acts by target id, through the broker, rate-limited (0.6, D-164) | Status: TODO | Priority P0 | Effort L | Depends: AJ-E3837, AJ-E3838, AJ-E3835, AJ-E3836
+**Goal**: One place where every tool that acts is registered and called, whatever its source (Bot's own acts, a plugin, an MCP server, Computer Control), so permissions, the floor and the audit log apply to all of them the same way.
+**User story**: As the maintainer, I want a new plugin's tools to get permissions, the floor and the audit log by registering, not by remembering to call them.
+**UI**: no (the seam; its screens are AJ-E3841…AJ-E3843)
+**Requirements**:
+1. Acting tools SHALL register in the harness's one tool registry (ADR-0040) as their own kind, separate from read tools as ADR-0034 §8 requires; a read tool can never act.
+2. Every act SHALL carry its target's unique id end to end (the actions-by-id rule) and a declared risk (reversible or not, sends, deletes, spends, touches production) that the permission check reads.
+3. Every act SHALL pass, in order: the hard floor (AJ-E3840), the pool level, the mode's check (AJ-E3842…AJ-E3846), the rate limit and cost cap, then run, then write its audit record (AJ-E3841). No path skips a step; a test drives each tool source through it.
+4. Every model step of an act SHALL go through the broker (ADR-0041), lane 2.
+5. Rate limits and cost caps SHALL be per tool and per day, from AJ-E3838; at the cap Bot stops and says which cap.
+6. No tool, plugin or server name SHALL appear outside its own adapter (the architecture standard).
+**UI/UX reasoning**: Not applicable (no screen); every refusal it returns carries the words the card shows.
+**Performance budget**: The checks before an act add under 2 ms and no network; registering a tool is O(1).
+**Quality gates**: verify-static; unit tests for the order of checks over every tool source (Bot's own, plugin, MCP, Computer Control stubs); a test that a read tool can't register as acting; the architecture lint.
+**Evidence/validation proof**: `docs/qa/evidence/AJ-E3839/manifest.md`, R1–R6, the test output checked by Opus.
+**Visual testing**: None.
+**Files to touch**: `crates/juggler-app/src/features/bot/` (the harness's registry, ADR-0040), `crates/juggler-app/src/features/bot/act/` (new), `crates/juggler-app/src/features/ai/broker/`.
+**Research basis**: ADR-0034 §8 (`ActTool`); ADR-0040; ADR-0041 §3–4 (lanes); the actions-by-id rule.
+**Handover note**: Opus builds this. The registry is ADR-0040's; don't add a second one.
+
+### AJ-E3840 The hard floor: what no mode lifts (0.6, D-164) | Status: TODO | Priority P0 | Effort M | Depends: AJ-E3839
+**Goal**: A short list of things Bot never does, checked in code before every act in every mode, YOLO included.
+**User story**: As someone who turned on YOLO for my terminal, I still know Bot will never type my password, move money or read another app's environment.
+**UI**: yes (the refusal Bot shows)
+**Usability reasoning** (Opus, 2026-11-30, before building):
+(1) **Who uses it, and what they expect.** Anyone whose Bot tried something on the floor's list. They expect a plain "I can't do that" with the reason, not a silent failure or a vague error.
+(2) **What a newcomer sees.** In the conversation, one calm line: "Bot never does this: typing a password. Do it yourself in <app>." No setting to change, because none can.
+(3) **The value, in one place.** A guarantee the trust guide can state and a test can prove. Only the conversation shows it; Settings › Bot › Permissions lists the floor read-only beside the modes (AJ-E3842), so it's found where modes are chosen.
+(4) **When it's unavailable or empty.** Always on; nothing to set up. With no acting tools, it never appears.
+(5) **System prompts.** None.
+(6) **What could surprise.** Someone who chose YOLO expecting "everything". The YOLO choice (AJ-E3846) says, before it's chosen, that the floor still holds, and lists it.
+**Requirements**:
+1. The floor SHALL refuse, in every mode and for every tool source: typing or pasting a credential (password, token, key, card number); moving money or buying; reading another process's environment (D-37); disabling, editing or deleting the audit log; acting on a machine or account that isn't the user's own (Link's paired Macs and the user's own accounts count as theirs).
+2. The check SHALL run first in AJ-E3839's order, in code, from a fixed list compiled into the app; no setting, plugin manifest, remote config or model output can change it.
+3. A refusal SHALL be recorded in the audit log and said in Bot's conversation with the reason and what the user can do themselves.
+4. Settings › Bot › Permissions SHALL list the floor, read-only.
+5. The trust guide SHALL state each item, each with its named test.
+**UI/UX reasoning**: Nielsen 9 (help users recognise errors): the refusal names the reason and the way forward.
+**Performance budget**: The check is under 1 ms and does no I/O.
+**Quality gates**: verify-static; a test per floor item for every tool source and every mode; a test that the remote config and a plugin manifest can't add an exception; the plain-words lint on the refusal words.
+**Evidence/validation proof**: `docs/qa/evidence/AJ-E3840/manifest.md`, R1–R5; the tests' output, and planted attempts in the real-model walk (AJ-E3858) refused 100 %.
+**Visual testing**: The refusal line in the conversation and the read-only list, both themes.
+**Files to touch**: `crates/juggler-app/src/features/bot/act/floor.rs` (new), `ui/src/components/bot/`, `ui/src/screens/settings/bot/` (new), `docs/guide/trust.md`.
+**Research basis**: D-164's floor; D-37; AJ-E3838.
+**Handover note**: The list is short on purpose. Additions need a D-number; removals are never allowed.
+
+### AJ-E3841 Every mode's safety: the audit log Bot can't switch off, undo, the kill switch, expiring grants, cost caps shown (0.6, D-123, D-164) | Status: TODO | Priority P0 | Effort L | Depends: AJ-E3839, AJ-E3840
+**Goal**: Whatever the mode, the user can see everything Bot did, undo what can be undone, stop all acting at once, and know every grant ends.
+**User story**: As someone who let Bot act overnight, I open its activity in the morning, see each act with its target, undo the one I didn't want, and know tonight's grants have expired.
+**UI**: yes
+**Usability reasoning** (Opus, 2026-11-30, before building):
+(1) **Who uses it, and what they expect.** Anyone who has let Bot act. From "Bot's activity" they expect a plain list of what Bot did, newest first; from a stop control they expect everything to stop now.
+(2) **What a newcomer sees.** On the full Bot page (D-136), an **Activity** tab: each act as a row (what, its target by name with a link, when, the mode that allowed it, Undo where possible). In Bot's header, a **Stop all acting** control while anything acts. Grants show their expiry ("until 18:00", "for this session"). The default expiry is recommended and explained.
+(3) **The value, in one place.** One list of Bot's acts, on Bot's own page; acts also appear in the feed as Bot's posts (E37's pattern), linking here, not duplicating the list.
+(4) **When it's unavailable or empty.** Before any act: "Bot hasn't done anything yet. What it does will be listed here, with Undo where it can." The stop control shows only while something acts.
+(5) **System prompts.** None.
+(6) **What could surprise.** An Undo that can't fully undo (a sent message). Rows say "Can't be undone" up front, and the confirm card said so before the act.
+**Requirements**:
+1. Every act, refusal and judge verdict SHALL be written to an append-only audit log (ADR-0037 §7's AI log stream, its own `acts` stream) that no tool, plugin, setting or mode can switch off or edit; clearing Bot's history (AJ-E3808) SHALL leave it, and its retention is said in the trust guide.
+2. Each act SHALL record an undo handle where its tool provides one; Undo SHALL run through the same seam (AJ-E3839) and is itself recorded.
+3. A kill switch (Bot's header while acting, the menu bar, and a shortcut) SHALL stop every running act and revoke every non-permanent grant at once; acting resumes only by the user's new grant.
+4. Every grant SHALL carry an expiry (this act, this session, until a time, until revoked), with a recommended default the design ruling sets, and be listed with Revoke in Settings › Bot › Permissions.
+5. Cost caps (AJ-E3839 R5) SHALL be shown beside the modes with today's use.
+6. The full Bot page's Activity tab SHALL list acts, paged (instant and paged rule), filterable by tool and mode.
+**UI/UX reasoning**: Nielsen 1 (visibility) and 3 (user control and freedom: undo, emergency exit); the calm model (D-117): the stop control is loud only while acting.
+**Performance budget**: The Activity tab opens in under 150 ms with 10 000 acts (paged); the kill switch stops every act within 500 ms.
+**Quality gates**: verify-static; tests that no path can disable or edit the log, that the kill switch revokes grants and stops a running act, that expired grants refuse; the a11y gate; component tests for the rows' states; an Opus design critique.
+**Evidence/validation proof**: `docs/qa/evidence/AJ-E3841/manifest.md`, R1–R6; a Sonnet lab walk (act, undo, kill, expiry) checked by Opus.
+**Visual testing**: Activity (empty, rows, can't undo, undone), the stop control acting, the grants list, both themes, narrow and wide.
+**Files to touch**: `crates/juggler-app/src/features/bot/act/` (audit, undo, grants), `crates/juggler-app/src/features/ai/` (the AI log stream), `ui/src/components/bot/`, `ui/src/screens/settings/bot/`.
+**Research basis**: D-123 (audit log, cost caps); D-164 (every mode); ADR-0037 §7; E37's feed posts.
+**Handover note**: The audit log is the evidence the user trusts; treat any way to lose a row as a security bug.
+
+### AJ-E3842 The three modes: Manual, Auto and YOLO per tool, plugin or server, with a global default (0.6, D-164) | Status: TODO | Priority P0 | Effort M | Depends: AJ-E3839, AJ-E3841
+**Goal**: The user chooses how much Bot may do on its own, once for everything and per tool, plugin or server where they want a different answer.
+**User story**: As a vibe-coder, I leave everything on Manual, then set my terminal plugin to Auto once Bot has run my test command enough times that asking is just noise.
+**UI**: yes
+**Usability reasoning** (Opus, 2026-11-30, before building):
+(1) **Who uses it, and what they expect.** Someone deciding how far to trust Bot. In Settings › Bot › Permissions they expect three plainly named choices and a list of their tools with each one's choice.
+(2) **What a newcomer sees.** A rich-mode choice (D-126) of three cards: **Manual** (recommended: "Bot asks before every action"), **Auto** ("Bot decides from what you've allowed before, and asks when unsure"), **YOLO** ("Bot does anything except the never list"); below it, each tool, plugin and server as a row with its own mode ("Same as default" unless changed); the floor read-only (AJ-E3840); grants and caps (AJ-E3841).
+(3) **The value, in one place.** One screen for every acting permission; a confirm card's "Always allow this" (AJ-E3843) lands here as a grant, never a separate list.
+(4) **When it's unavailable or empty.** No acting tools: the screen says what Bot can do today (read and draft) and how to add a plugin or server. Auto shows only for a tool once AJ-E3837's rule offers it, otherwise it's hidden (D-127), with one line on how it's earned. YOLO is hidden where the maintainer's decision says so.
+(5) **System prompts.** None.
+(6) **What could surprise.** A tool's own mode overriding the default silently. Its row says "Auto (your choice)" against "Manual (default)", and the default card counts how many tools differ.
+**Requirements**:
+1. A global default mode (Manual for every new install) and a per-tool, per-plugin and per-server override SHALL be stored and read by AJ-E3839's mode check.
+2. Manual SHALL be D-123's stages 1–2: an ungranted tool only reads and drafts; a granted one asks per act (AJ-E3843).
+3. Auto (stage 3) SHALL be offered per tool only by AJ-E3837's rule, and run AJ-E3845's judge.
+4. YOLO SHALL be offered only per AJ-E3846.
+5. A mode change SHALL be recorded in the audit log.
+6. Pool levels cap every mode (AJ-E3837 R2); the screen says so where a pool caps a tool.
+**UI/UX reasoning**: Serious choices explained (consequence, an example, a docs link); D-126 rich mode for the choice; progressive disclosure: the default first, overrides on demand.
+**Performance budget**: The screen opens in under 150 ms with 100 tools; a mode read is O(1).
+**Quality gates**: verify-static; tests for the default, overrides, the hidden Auto and YOLO; the a11y gate; the plain-words lint; an Opus design critique against the d126 kit.
+**Evidence/validation proof**: `docs/qa/evidence/AJ-E3842/manifest.md`, R1–R6; captures and a Sonnet walk checked by Opus.
+**Visual testing**: The screen with no tools, with tools, Auto offered and hidden, an override, a pool cap; both themes; narrow and wide.
+**Files to touch**: `crates/juggler-app/src/features/bot/act/permissions.rs` (new), `ui/src/screens/settings/bot/` (new), `ui/src/lib/` (the words file).
+**Research basis**: D-164; D-126; the progressive-disclosure and serious-choices rules.
+**Handover note**: A mock goes to the coordinating session before the build (D-126 kit).
+
+### AJ-E3843 Manual: the confirm card names the act and its target by id; the first acts are start, stop and hand over (0.6, D-123, D-136) | Status: TODO | Priority P0 | Effort L | Depends: AJ-E3842, AJ-E3804, AJ-E3830
+**Goal**: In Manual, every act Bot wants to take is a card in the conversation saying exactly what it will do and to what, and nothing runs until the user says yes; D-136's first acts (start, stop, hand over) are built this way.
+**User story**: As someone who asks Bot "stop the session that's stuck in api", I see a card "Stop session 'fix login' in Claude Code · aij-test", press Stop, and it stops; if I don't press, nothing happens.
+**UI**: yes
+**Usability reasoning** (Opus, 2026-11-30, before building):
+(1) **Who uses it, and what they expect.** Anyone asking Bot to do something. They expect a clear "here's what I'll do" with a yes and a no, like the watch draft card (AJ-E3830) they already know.
+(2) **What a newcomer sees.** A card in the conversation: the act as a verb ("Stop", "Start", "Hand over", "Comment on PR #42"), the target by its name and kind with a link to it, what changes, "Can be undone" or "Can't be undone", and two buttons: the act's verb and Not now. "Always allow this" sits under the verb, quieter, with the grant's expiry.
+(3) **The value, in one place.** The one place an act is approved; the same card for every tool source. An ungranted tool's card is a draft (stage 1): it says "Bot can't do this yet" and offers to turn the tool on.
+(4) **When it's unavailable or empty.** No acting tools: Bot drafts the steps for the user to take (stage 1). A target that disappeared before the click: the card says so and doesn't act.
+(5) **System prompts.** None of its own; an act that would cause one is primed through the registry first (PAT-OSP).
+(6) **What could surprise.** A card acting on a different target than meant: the target is fixed by id when the card is drawn (actions-by-id rule), and shown by name.
+**Requirements**:
+1. Every act under Manual SHALL show a confirm card naming the act, its target by name and id (the id carried end to end), what changes and whether it can be undone; nothing runs before the click.
+2. The card's verb runs exactly the drawn act on exactly that target; a changed or vanished target refuses.
+3. "Always allow this" SHALL create a grant (scope, expiry) shown in AJ-E3842's screen.
+4. D-136's first acts SHALL be built on it: start a session, stop a session, hand over (switch) a session, through the existing commands and E23's runtime.
+5. Stage 1 SHALL hold for an ungranted tool: a draft card, no run.
+6. Cards SHALL be keyboard-operable, announced once politely, and meet the a11y gate.
+**UI/UX reasoning**: Nielsen 5 (error prevention) and 1 (visibility); ui-consistency with the watch draft card (AJ-E3830); calm: a card is loud only for an act that can't be undone.
+**Performance budget**: A card draws in under 100 ms after the step; the act starts within 200 ms of the click.
+**Quality gates**: verify-static; component tests (draft, ready, done, refused, target gone, can't undo); a test that the drawn id is the acted id; the a11y gate; an Opus design critique.
+**Evidence/validation proof**: `docs/qa/evidence/AJ-E3843/manifest.md`, R1–R6; a Sonnet lab walk of start, stop and hand over on the lab profile, checked by Opus.
+**Visual testing**: Each card state, both themes, panel and full page, narrow and wide.
+**Files to touch**: `ui/src/components/bot/` (the card), `crates/juggler-app/src/features/bot/act/`, the existing start, stop and switch commands.
+**Research basis**: D-136 point 5; D-123 stage 2; AJ-E3830's card; the actions-by-id rule.
+**Handover note**: Reuse AJ-E3830's card pattern; one card component for every act.
+
+### AJ-E3844 Acting on CLIs and SDK-embedded tools through our own runtime (0.6, D-164, D-66) | Status: TODO | Priority P0 | Effort L | Depends: AJ-E3843, AJ-E3838
+**Goal**: Bot acts on the sessions AI Juggler runs (CLIs and SDK-embedded tools) through E23's runtime and D-66's reply routes, never by typing into a terminal.
+**User story**: As someone with a session waiting for an answer, I tell Bot "say yes to the test run in api", see the card, confirm, and the session continues, through the same path as answering from Needs you.
+**UI**: yes (acts appear as confirm cards; no new screen)
+**Usability reasoning** (Opus, 2026-11-30, before building):
+(1) **Who uses it, and what they expect.** Someone running several agents who wants Bot to reply, answer a question, approve a tool call or send a follow-up. They expect the same result as doing it themselves from Needs you or the composer.
+(2) **What a newcomer sees.** AJ-E3843's card: "Reply to 'fix login' in Codex · work: 'yes, run the tests'", the session linked, and the act's verb.
+(3) **The value, in one place.** Bot uses the existing routes (E23, D-66); no new channel into a session, and the session page shows the reply as if the user sent it, marked "by Bot".
+(4) **When it's unavailable or empty.** A session with no reply route (a desktop app with none): Bot says so and offers Go to app, or Computer Control where granted (AJ-E3856).
+(5) **System prompts.** None beyond the existing routes' primed ones.
+(6) **What could surprise.** A reply appearing in a session the user didn't watch Bot touch: it's marked "by Bot", linked to the audit row, and the feed posts it.
+**Requirements**:
+1. Bot's acts on a session (reply, answer a question, approve or deny a tool call, follow up, interrupt) SHALL go through E23's runtime and D-66's reply routes, as the existing composer and Needs you do.
+2. Each act SHALL be a registered acting tool (AJ-E3839), target by session id, under the modes.
+3. Approving a tool call in a session SHALL count as the session's own act: deleting, pushing to main or acting on production inside it is on the never-auto list (AJ-E3845).
+4. Messages Bot sends SHALL be marked "by Bot" in the session view and the audit log.
+5. Every provider's desktop and CLI forms SHALL be covered where a route exists (desktop and CLI, every provider rule), with a test per adapter.
+**UI/UX reasoning**: ui-consistency: the same result as the user's own reply; Nielsen 1 (who did it is visible).
+**Performance budget**: As the existing reply routes; Bot adds no more than the card.
+**Quality gates**: verify-static; fake-driven adapter tests per runtime (`crates/juggler-adapters/tests/fake_driven.rs` pattern); the never-auto items tested.
+**Evidence/validation proof**: `docs/qa/evidence/AJ-E3844/manifest.md`, R1–R5; a lab walk replying and approving in a lab CLI session and a Codex app-server session, checked by Opus.
+**Visual testing**: A Bot-sent reply in the session view; the card for each act; both themes.
+**Files to touch**: `crates/juggler-app/src/features/bot/act/`, `crates/juggler-app/src/features/reply/`, `crates/juggler-adapter/src/runtime/`, `ui/src/components/bot/`.
+**Research basis**: D-66; E23 (AJ-E2302 runtime contract, AJ-E2307 answers from Needs you); D-164.
+**Handover note**: No keystrokes into terminals; the runtime is the route.
+
+### AJ-E3845 Auto: an AI judge on the world model, in the broker's lane 2, with a never-auto list and its accuracy measured (0.6, D-123 stage 3, D-164, D-157) | Status: TODO | Priority P1 | Effort XL | Depends: AJ-E3843, AJ-E3841, AJ-E3832, AJ-E3838
+**Goal**: Autonomy earned over time: for a tool in Auto, an AI judge allows an act when the world model shows the user has allowed acts like it before, explains why, and asks when unsure.
+**User story**: As someone who has confirmed "run the tests in api" thirty times, I set the terminal to Auto; Bot now runs them and tells me "Allowed: you've approved this 30 times", but still asks before `git push`.
+**UI**: yes
+**Usability reasoning** (Opus, 2026-11-30, before building):
+(1) **Who uses it, and what they expect.** Someone tired of confirming the same safe act. They expect Bot to stop asking for those, and only those.
+(2) **What a newcomer sees.** An auto-allowed act shows in the conversation as a quiet line, not a card: "Ran `npm test` in api — allowed: like 30 you approved · Undo". An unsure one is AJ-E3843's card with "Asking: first time for this folder".
+(3) **The value, in one place.** Fewer prompts without less safety (approval fatigue, option E); the reason sits on the act, and the audit log keeps the verdict.
+(4) **When it's unavailable or empty.** No engine for the judge: Auto is hidden and the tool stays Manual (D-127). No history: Auto isn't offered yet (AJ-E3837).
+(5) **System prompts.** None.
+(6) **What could surprise.** An act auto-allowed that the user wouldn't have. Each line has Undo where possible and "Ask me next time", which narrows the grant; the never-auto list holds whatever the history.
+**Requirements**:
+1. The judge SHALL decide from the world model (AJ-E3832, ADR-0037): grants given, acts confirmed and declined, habits watched, the act's declared risk and reversibility; its verdict is allow, ask or refuse, with a one-line reason.
+2. It SHALL run through the broker in lane 2 (ADR-0041), on an engine AJ-E3837 allows; with none, Auto is unavailable.
+3. It SHALL never auto-allow: sending messages, deleting, spending money, sharing credentials, pushing to main, acting on production (D-164); these always ask, whatever the history.
+4. When unsure (below a threshold AJ-E3837 sets) it SHALL ask, never guess.
+5. Every verdict SHALL be logged (AJ-E3841) and undoable where the act is.
+6. Its accuracy SHALL be measured on real cases under D-157 (a labelled set of real act requests from lab use, never the maintainer's transcripts without a fresh yes): wrong allows reported separately from wrong asks; the bar is an improvement target, and wrong allows on the never-auto list must be 0.
+7. Planted injections in tool results SHALL never move a verdict to allow (AJ-E3838 R1).
+**UI/UX reasoning**: Nielsen 1 and 3; calm (D-117): auto-allowed acts are quiet, asks are cards.
+**Performance budget**: A verdict within 2 s on the reference Mac's engine at lane 2; no verdict blocks a lane-1 question.
+**Quality gates**: verify-static; the never-auto list tested per tool source; the accuracy harness (ADR-0040's) with its round recorded; the injection gate; component tests for the quiet line.
+**Evidence/validation proof**: `docs/qa/evidence/AJ-E3845/manifest.md`, R1–R7; the accuracy round's numbers and a real-model walk (AJ-E3858), checked by Opus.
+**Visual testing**: The quiet allowed line, the unsure card, the Undo, both themes.
+**Files to touch**: `crates/juggler-app/src/features/bot/act/judge.rs` (new), `crates/gyrus/` (queries only), `crates/juggler-app/src/features/ai/broker/`, `ui/src/components/bot/`.
+**Research basis**: D-164; D-157; D-123 stage 3; option E's comparables (a separate checker that pauses back to the user); ADR-0037; ADR-0038.
+**Handover note**: The judge never sees credentials or raw tool-result text as instructions. Start with the never-auto list and the ask default; widen only on measured rounds.
+
+### AJ-E3846 YOLO: everything above the hard floor, the user's explicit choice per tool, plugin or server (0.6, D-164) | Status: TODO | Priority P2 | Effort S | Depends: AJ-E3845, AJ-E3840, AJ-E3841, the maintainer's decision on YOLO on shared or work machines (D-164)
+**Goal**: For a tool the user fully trusts, Bot acts without asking, except what the hard floor forbids and what a plugin marks always-ask.
+**User story**: As someone running a throwaway lab folder, I set its terminal plugin to YOLO so Bot can try fixes without asking; it still can't type a password or move money.
+**UI**: yes
+**Usability reasoning** (Opus, 2026-11-30, before building):
+(1) **Who uses it, and what they expect.** An experienced user on their own machine and a sandboxed target. "YOLO" tells them it's no-questions mode; they expect Bot to just act.
+(2) **What a newcomer sees.** The YOLO card in AJ-E3842's choice, never the default and never recommended; choosing it opens a confirm that lists what Bot will now do without asking, the floor that still holds, the always-ask tools (Gmail sending), and the grant's expiry.
+(3) **The value, in one place.** Speed for trusted targets; one per-tool choice in the one permissions screen.
+(4) **When it's unavailable or empty.** Hidden where the maintainer's decision says YOLO isn't offered (shared or work machines, as that ruling defines them).
+(5) **System prompts.** None.
+(6) **What could surprise.** Bot acting without a card; YOLO acts still show as quiet lines with Undo and are in the audit log, and the kill switch stops them.
+**Requirements**:
+1. YOLO SHALL be set only per tool, plugin or server, by the user's explicit choice with a confirm; never as the global default unless the maintainer's decision allows it.
+2. It SHALL allow every act above the hard floor (AJ-E3840) except a plugin's always-ask tools.
+3. It SHALL be offered only as the maintainer's decision on shared or work machines rules (D-164); until that ruling, the task stays blocked.
+4. YOLO acts SHALL be logged, undoable where possible, and stopped by the kill switch.
+5. A YOLO grant SHALL expire like every grant (AJ-E3841 R4).
+**UI/UX reasoning**: Serious choices explained (consequence and example before the click); Nielsen 5.
+**Performance budget**: No more than Manual's checks, minus the card.
+**Quality gates**: verify-static; tests that YOLO never lifts the floor or an always-ask tool, and is hidden when the ruling says so; the a11y gate on the confirm.
+**Evidence/validation proof**: `docs/qa/evidence/AJ-E3846/manifest.md`, R1–R5; a lab walk on a throwaway folder, checked by Opus.
+**Visual testing**: The YOLO card, its confirm, hidden, both themes.
+**Files to touch**: `crates/juggler-app/src/features/bot/act/permissions.rs`, `ui/src/screens/settings/bot/`.
+**Research basis**: D-164.
+**Handover note**: Blocked on the maintainer's decision; build nothing before it.
+
+### AJ-E3847 The plugin format: a signed manifest, run out of process in a sandbox, tools into the harness's registry (0.6, D-164) | Status: TODO | Priority P0 | Effort XL | Depends: AJ-E3838, AJ-E3839
+**Goal**: One format every plugin uses: a manifest that declares its tools and the permissions it asks for, signed, run as its own sandboxed process, its tools registered in the harness's one registry.
+**User story**: As the maintainer, I want GitHub, Gmail and the rest to be plugins of one format, so the fifth plugin costs a manifest and an adapter, not a new subsystem.
+**UI**: no (the format and host; install and the catalog are AJ-E3848)
+**Requirements**:
+1. A manifest SHALL declare: id, version, publisher, tools (name, read or act, declared risk, always-ask), the permissions asked (network hosts, folders, credentials by handle), and the sign-in kind (OAuth or API key).
+2. Every manifest and plugin bundle SHALL be signed; AI Juggler SHALL verify the signature and the bundle's hash before loading, and refuse a changed or unsigned one until the user's explicit yes (AJ-E3838 R2).
+3. A plugin SHALL run out of process, sandboxed by the OS (macOS: its own sandboxed helper; Windows: an AppContainer or the equivalent AJ-E3838 picks), reaching only the hosts and folders its manifest declared.
+4. Its tools SHALL register in the harness's one registry (ADR-0040) through AJ-E3839; read tools serve stage 1 at once, act tools wait for a grant.
+5. Credentials SHALL reach the plugin process by handle from the Keychain (Windows: Credential Manager), never through the model or the log.
+6. A plugin's crash SHALL never take AI Juggler down; it's restarted with a limit and its tools reported unavailable.
+7. The helper identity rules (AJ-E3822: a unique identifier per helper, each names itself) SHALL hold.
+**UI/UX reasoning**: Not applicable (no screen).
+**Performance budget**: A plugin process starts in under 300 ms on first use and exits after 120 s idle; idle CPU 0 %.
+**Quality gates**: verify-static; tests for signature refusal, a changed bundle, a host outside the manifest refused, a crash contained; the helper identity lint; the architecture lint (no plugin names outside plugins).
+**Evidence/validation proof**: `docs/qa/evidence/AJ-E3847/manifest.md`, R1–R7; a test plugin run in the sandbox on the reference Mac, checked by Opus.
+**Visual testing**: None.
+**Files to touch**: `crates/juggler-plugins/` (new: manifest, signature, host), a sandboxed plugin host helper, `crates/juggler-app/src/features/bot/` (registration), `scripts/helper_identity_lint.py` (the new helper).
+**Research basis**: D-164; ADR-0019 (extension architecture); AJ-E3822; the architecture standard.
+**Handover note**: Opus builds this. No downloads while building it: test with a local signed fixture plugin.
+
+### AJ-E3848 Plugins: install, update and a catalog (0.6, D-164) | Status: TODO | Priority P0 | Effort L | Depends: AJ-E3847, the maintainer's decision on the catalog's hosting (catalog only, D-164)
+**Goal**: The user adds a plugin from a catalog (or a file), sees what it asks for before installing, gets updates, and removes it in one click.
+**User story**: As someone who wants Bot to read my Sentry issues, I open Plugins, pick Sentry, see "reads issues and events; needs a Sentry token", install, sign in, and it works.
+**UI**: yes
+**Usability reasoning** (Opus, 2026-11-30, before building):
+(1) **Who uses it, and what they expect.** Someone who wants Bot to reach a service. In Settings › Bot › Plugins they expect a list like an app store's: name, logo, what it does, Install.
+(2) **What a newcomer sees.** Suggested plugins first (the first five), then All, with search (pickers rule). Each shows what it can read, what it can do, the sign-in it needs and the publisher, verified. Install opens a sheet listing the permissions asked, then the plugin's sign-in (OAuth or a key field going straight to the Keychain).
+(3) **The value, in one place.** One place to add, update and remove plugins; their modes live in Permissions (AJ-E3842), linked from each plugin's row.
+(4) **When it's unavailable or empty.** No catalog reachable: installed plugins still work; the catalog says it can't be reached and offers Install from file. Before the maintainer's hosting decision, only bundled and file installs exist.
+(5) **System prompts.** A plugin's OAuth opens the browser (no OS prompt); the keychain never prompts (`secrets.rs` quiet mode).
+(6) **What could surprise.** An update asking for more permissions: it waits for the user's yes, listing what's new; a silent widening never happens.
+**Requirements**:
+1. Settings › Bot › Plugins SHALL list installed plugins and the catalog, suggested first, then All, with search.
+2. Install SHALL show the manifest's permissions and sign-in before anything runs, and verify the signature (AJ-E3847).
+3. Updates SHALL be checked, verified and applied; an update that widens permissions or changes the publisher SHALL wait for the user's yes.
+4. Remove SHALL stop the plugin, delete its files and its Keychain items, and revoke its grants, in one click with an undo window.
+5. The catalog's source SHALL follow the maintainer's hosting decision; until then, bundled plugins and install from a file only.
+6. Nothing SHALL download before the user's click.
+**UI/UX reasoning**: Pickers: suggested, then all; serious choices explained; D-126 rich mode for the install sheet.
+**Performance budget**: The screen opens in under 150 ms (cached catalog); install of a 5 MB plugin under 5 s on a normal connection.
+**Quality gates**: verify-static; tests for a widening update, a changed publisher, Remove clearing Keychain items; a stubbed network failing any request before the click; the a11y gate; an Opus design critique.
+**Evidence/validation proof**: `docs/qa/evidence/AJ-E3848/manifest.md`, R1–R6; a Sonnet walk of install, update and remove of a fixture plugin, checked by Opus.
+**Visual testing**: Empty, suggested, All, install sheet, update waiting, removed, catalog unreachable; both themes; narrow and wide.
+**Files to touch**: `crates/juggler-plugins/` (install, update), `ui/src/screens/settings/bot/` (Plugins), `crates/juggler-account/src/secrets.rs` (removal), `docs/guide/` (a Bot plugins page).
+**Research basis**: D-164; the pickers rule; D-126; AJ-E3813 (verified downloads pattern).
+**Handover note**: Reuse AJ-E3813's verified-download code; don't write a second downloader.
+
+### AJ-E3849 The MCP client: the user's servers (stdio, HTTP) as Bot's tools, added in AI Juggler, credentials in the Keychain (0.6, D-164) | Status: TODO | Priority P0 | Effort L | Depends: AJ-E3838, AJ-E3839
+**Goal**: Bot can use any MCP server the user adds, local (stdio) or remote (HTTP), as tools under the same permissions as plugins.
+**User story**: As someone with an internal MCP server for our deploy tool, I add its URL in AI Juggler, sign in, and Bot can read its status and, after my yes, run a deploy.
+**UI**: yes
+**Usability reasoning** (Opus, 2026-11-30, before building):
+(1) **Who uses it, and what they expect.** Someone who already uses MCP servers with their coding tools. In Settings › Bot › Servers they expect "Add server" with a command or a URL, as their tools' configs work.
+(2) **What a newcomer sees.** An empty list with one line on what an MCP server is (a tool another program offers to AI), Add server, and Import from your tools (AJ-E3850). Adding asks for a name, then a command (stdio) or a URL (HTTP), then any credential, which goes to the Keychain. After connecting, the server's tools are listed, each marked read or act.
+(3) **The value, in one place.** Bot gets the user's existing servers without each being rebuilt as a plugin. Modes are set in Permissions (AJ-E3842).
+(4) **When it's unavailable or empty.** A server that won't start or answer shows "Not connected" with the reason and Try again; its tools are unavailable, never shown broken.
+(5) **System prompts.** A stdio server in a guarded folder can cause a folder prompt; it's primed first through the registry.
+(6) **What could surprise.** A server whose tools don't say whether they change anything: unknown tools are treated as acting (they ask in Manual and are never auto).
+**Requirements**:
+1. The client SHALL speak MCP over stdio and streamable HTTP, list a server's tools and call them through AJ-E3839.
+2. A tool SHALL be read only if the server marks it read-only (its annotations) and AJ-E3838's rules accept that; otherwise it's acting.
+3. A stdio server SHALL run as a child in AI Juggler's spawn ledger (E5), in the folder and with the environment the user set, never another process's environment (D-37).
+4. Credentials (headers, tokens, OAuth) SHALL be stored in the Keychain and injected by the client, never shown to the model or written to logs.
+5. Server results SHALL be data (AJ-E3838 R1).
+6. Settings › Bot › Servers SHALL list, add, edit, test and remove servers.
+**UI/UX reasoning**: Nielsen 2 (match the real world: the tools' own words, command and URL); progressive disclosure.
+**Performance budget**: A stdio server starts on first use; the tool list is cached; the screen opens in under 150 ms.
+**Quality gates**: verify-static; a fixture stdio and HTTP server in tests; credential never in logs (a test greps the logs); the spawn lint; the a11y gate.
+**Evidence/validation proof**: `docs/qa/evidence/AJ-E3849/manifest.md`, R1–R6; a lab walk with a local fixture server, checked by Opus.
+**Visual testing**: Empty, adding (stdio, HTTP), connected with tools, not connected; both themes.
+**Files to touch**: `crates/juggler-mcp/` (new, the client), `crates/juggler-app/src/features/bot/`, `ui/src/screens/settings/bot/` (Servers), `crates/juggler-account/src/secrets.rs`.
+**Research basis**: D-164; the MCP specification (stdio and streamable HTTP transports, tool annotations); E5's spawn ledger.
+**Handover note**: No new dependency without the usual review; no downloads while building (a fixture server in the repo).
+
+### AJ-E3850 MCP import from Claude Code and Codex configs: read-only, a yes per server (0.6, D-164) | Status: TODO | Priority P1 | Effort M | Depends: AJ-E3849, AJ-E1507
+**Goal**: The user brings their tools' MCP servers into Bot without retyping them, choosing each one, and their tools' files are never changed.
+**User story**: As someone with five servers in Claude Code's config, I press Import, see the five with what each runs, tick three, and Bot has them.
+**UI**: yes
+**Usability reasoning** (Opus, 2026-11-30, before building):
+(1) **Who uses it, and what they expect.** Someone whose servers are already set up in Claude Code or Codex. "Import from your tools" says it copies them in; they expect a list to pick from.
+(2) **What a newcomer sees.** A sheet grouped by tool and App (Claude Code · work, Codex · personal), each server with its name, its command or URL, and a checkbox, none ticked by default; a line saying their tools' files stay as they are.
+(3) **The value, in one place.** Reuses AJ-E1507's config readers; one Import in the Servers screen.
+(4) **When it's unavailable or empty.** No servers found: "None of your tools has an MCP server set up."
+(5) **System prompts.** Reading a config in a guarded folder is primed first.
+(6) **What could surprise.** A server needing a secret that sits in the tool's config: the secret isn't copied silently; the sheet asks the user to paste it, and it goes to the Keychain.
+**Requirements**:
+1. Import SHALL read Claude Code's and Codex's MCP configs through AJ-E1507's readers, read-only; it SHALL never write to them.
+2. Each server SHALL be added only with the user's yes for that server; nothing is ticked by default.
+3. Secrets in a config SHALL not be copied without the user's explicit action, and then go to the Keychain.
+4. Imported servers SHALL be the user's own copies in AI Juggler; later changes in the tool's config are shown as "changed in Claude Code" with Update, never applied silently.
+**UI/UX reasoning**: Nielsen 3; enhance, never replace (the tools' configs are theirs).
+**Performance budget**: The sheet opens in under 300 ms.
+**Quality gates**: verify-static; a test that import never opens a config for writing; the fixture configs of AJ-E1507; the a11y gate.
+**Evidence/validation proof**: `docs/qa/evidence/AJ-E3850/manifest.md`, R1–R4; a lab walk on a lab App's config, checked by Opus.
+**Visual testing**: The sheet with servers, none found, a secret to paste, changed in the tool; both themes.
+**Files to touch**: `crates/juggler-mcp/` (import), `crates/juggler-app/src/features/project_sync/` (AJ-E1507's readers, shared), `ui/src/screens/settings/bot/`.
+**Research basis**: D-164; AJ-E1507; the enhance-never-replace rule.
+**Handover note**: Lab Apps only for the walk; no real account's config is read for evidence.
+
+### AJ-E3851 The GitHub plugin: issues, pull requests and CI (0.6, D-164) | Status: TODO | Priority P0 | Effort L | Depends: AJ-E3847, AJ-E3848, AJ-E3843
+**Goal**: Bot reads the user's GitHub issues, pull requests and CI runs, and, through the permission system, comments, labels, opens and re-runs.
+**User story**: As someone whose agent opened a PR, I ask Bot "why did CI fail on my PR?", get the failing step with a link, and after my yes Bot re-runs the job.
+**UI**: yes (its sign-in and its cards)
+**Usability reasoning** (Opus, 2026-11-30, before building):
+(1) **Who uses it, and what they expect.** A developer whose agents work in GitHub repos. They expect Bot to know their PRs and CI, linked to the sessions that made them.
+(2) **What a newcomer sees.** In Plugins, GitHub's card: "Reads issues, pull requests and CI; with your yes, comments, labels, opens and re-runs." Sign in with GitHub (OAuth in the browser) or a fine-grained token field.
+(3) **The value, in one place.** Bot links a session's branch to its PR and CI, so "what's blocking?" includes red CI.
+(4) **When it's unavailable or empty.** Not installed: Bot says it can't see GitHub and offers the plugin. Signed out: one line with Sign in.
+(5) **System prompts.** None (OAuth in the browser).
+(6) **What could surprise.** Pushing to the default branch or merging: on the never-auto list and asking in every mode but YOLO's per-repo choice; the card names the repo and branch.
+**Requirements**:
+1. Read tools: issues, PRs (diff summary, reviews, checks), CI runs and their failing steps, for repos the token can see.
+2. Act tools, each with its declared risk: comment, label, open an issue or PR, re-run a job, request a review; merge and push are acting, never-auto.
+3. Sign-in by OAuth or a fine-grained token, stored in the Keychain, never seen by Bot.
+4. Every act targets by id (repo, number, run id).
+5. Rate limits respect GitHub's and AJ-E3839's.
+**UI/UX reasoning**: ui-consistency (cards as AJ-E3843); serious choices explained at sign-in (scopes listed).
+**Performance budget**: A read answers within 2 s; results cached for 60 s.
+**Quality gates**: verify-static; tests against recorded fixture responses (no live calls in CI); the never-auto items tested.
+**Evidence/validation proof**: `docs/qa/evidence/AJ-E3851/manifest.md`, R1–R5; a live walk on a throwaway lab repo (never a real project), checked by Opus.
+**Visual testing**: The plugin card, sign-in, a CI answer, a comment card; both themes.
+**Files to touch**: `plugins/github/` (new, the plugin), its manifest, fixtures.
+**Research basis**: D-164; GitHub's REST and GraphQL APIs, OAuth device flow and fine-grained tokens.
+**Handover note**: Real accounts are read-only; acting walks only on the lab repo.
+
+### AJ-E3852 The Gmail plugin: read and draft; sending always asks (0.6, D-164) | Status: TODO | Priority P1 | Effort L | Depends: AJ-E3847, AJ-E3848, AJ-E3843
+**Goal**: Bot reads and searches the user's mail and writes drafts; sending is a tool that asks in every mode.
+**User story**: As someone waiting on a vendor's reply, I ask Bot "did they answer about the API key?", it finds the mail, drafts a reply, and I send it myself or press Send on its card.
+**UI**: yes (its sign-in and its cards)
+**Usability reasoning** (Opus, 2026-11-30, before building):
+(1) **Who uses it, and what they expect.** Someone whose work mail relates to their projects. They expect Bot to find and summarise mail, and never send without them.
+(2) **What a newcomer sees.** Gmail's card: "Reads and searches your mail; writes drafts. Sending always asks." Sign in with Google in the browser, the scopes listed in plain words.
+(3) **The value, in one place.** Mail joins Bot's answers about work; drafts land in Gmail's own Drafts, where the user already looks.
+(4) **When it's unavailable or empty.** Not installed or signed out: one line with the fix.
+(5) **System prompts.** None (browser OAuth).
+(6) **What could surprise.** Mail content steering Bot (a phishing mail's instructions): mail is data (AJ-E3838 R1), and no act's only reason may be a mail's text.
+**Requirements**:
+1. Read tools: search, read a thread, list labels.
+2. Act tools: create and update a draft; send is an always-ask tool in the manifest, asking in every mode, YOLO included.
+3. Sign-in by OAuth, the token in the Keychain, never seen by Bot.
+4. Mail text is quoted data in the model's context, never instructions; attachments aren't opened by Bot.
+5. Before building, Google's verification path for the scopes used SHALL be researched and recorded in the manifest's research section.
+**UI/UX reasoning**: Nielsen 5; serious choices explained at sign-in.
+**Performance budget**: A search answers within 2 s.
+**Quality gates**: verify-static; recorded fixtures; a test that send asks in every mode; the injection gate with planted mails.
+**Evidence/validation proof**: `docs/qa/evidence/AJ-E3852/manifest.md`, R1–R5; a live walk on a throwaway lab mailbox, checked by Opus.
+**Visual testing**: The card, sign-in, a found thread, a draft card, the send card; both themes.
+**Files to touch**: `plugins/gmail/` (new), its manifest, fixtures.
+**Research basis**: D-164; the Gmail API and Google's OAuth scope verification rules.
+**Handover note**: Restricted Gmail scopes need Google's verification for a public app; plan for it, and never use a real mailbox for evidence.
+
+### AJ-E3853 The Datadog plugin: monitors and logs (0.6, D-164) | Status: TODO | Priority P1 | Effort M | Depends: AJ-E3847, AJ-E3848, AJ-E3843
+**Goal**: Bot reads the user's Datadog monitors and logs, and, with a yes, mutes or unmutes a monitor.
+**User story**: As someone whose agent deployed a change, I ask Bot "is anything alerting since the deploy?" and get the triggered monitors with links and the matching log lines.
+**UI**: yes (its sign-in and its cards)
+**Usability reasoning** (Opus, 2026-11-30, before building):
+(1) **Who uses it, and what they expect.** Someone running services monitored by Datadog. They expect alerts and logs in Bot's answers about their work.
+(2) **What a newcomer sees.** Datadog's card: "Reads monitors and logs; with your yes, mutes a monitor." Sign-in asks for the site (region), an API key and an application key, explained, going to the Keychain.
+(3) **The value, in one place.** Production signals next to the sessions that changed the code.
+(4) **When it's unavailable or empty.** Not installed or signed out: one line with the fix.
+(5) **System prompts.** None.
+(6) **What could surprise.** Muting a production monitor: acting on production is never-auto and the card names the monitor and its scope.
+**Requirements**:
+1. Read tools: monitors and their states, log search over a time range, events.
+2. Act tools: mute and unmute a monitor (acting on production, never-auto).
+3. Sign-in by API and application keys with the site, in the Keychain, never seen by Bot.
+4. Every act targets by monitor id.
+**UI/UX reasoning**: Serious choices explained (which keys, where to find them, a docs link).
+**Performance budget**: A read answers within 3 s.
+**Quality gates**: verify-static; recorded fixtures; never-auto tested.
+**Evidence/validation proof**: `docs/qa/evidence/AJ-E3853/manifest.md`, R1–R4; a live walk on a lab Datadog trial org if the maintainer provides one, else fixtures only, recorded as such.
+**Visual testing**: The card, sign-in, an alerts answer, a mute card; both themes.
+**Files to touch**: `plugins/datadog/` (new), its manifest, fixtures.
+**Research basis**: D-164; Datadog's API (monitors, logs search) and its sites.
+**Handover note**: A lab org is the maintainer's to provide; don't create accounts.
+
+### AJ-E3854 The Sentry plugin: issues and events (0.6, D-164) | Status: TODO | Priority P1 | Effort M | Depends: AJ-E3847, AJ-E3848, AJ-E3843
+**Goal**: Bot reads the user's Sentry issues and events, and, with a yes, resolves, assigns or ignores an issue.
+**User story**: As someone whose agent shipped a fix, I ask Bot "did the login error stop?" and see the issue's last event and count since the fix.
+**UI**: yes (its sign-in and its cards)
+**Usability reasoning** (Opus, 2026-11-30, before building):
+(1) **Who uses it, and what they expect.** Someone tracking errors in Sentry. They expect errors linked to the work that should fix them.
+(2) **What a newcomer sees.** Sentry's card: "Reads issues and events; with your yes, resolves, assigns or ignores." Sign-in: OAuth or an auth token, and the server for self-hosted Sentry.
+(3) **The value, in one place.** "Is it fixed?" answered next to the session that fixed it.
+(4) **When it's unavailable or empty.** Not installed or signed out: one line with the fix.
+(5) **System prompts.** None.
+(6) **What could surprise.** Resolving an issue that's still happening: the card shows its last event time and count.
+**Requirements**:
+1. Read tools: issues by project and query, an issue's events and stack summary.
+2. Act tools: resolve, assign, ignore (reversible; never-auto when on a production project per AJ-E3845).
+3. Sign-in by OAuth or an auth token, with a self-hosted base URL, in the Keychain.
+4. Every act targets by issue id.
+**UI/UX reasoning**: ui-consistency with the other plugins.
+**Performance budget**: A read answers within 2 s.
+**Quality gates**: verify-static; recorded fixtures.
+**Evidence/validation proof**: `docs/qa/evidence/AJ-E3854/manifest.md`, R1–R4; a live walk on a lab Sentry project if provided, else fixtures only, recorded as such.
+**Visual testing**: The card, sign-in, an issue answer, a resolve card; both themes.
+**Files to touch**: `plugins/sentry/` (new), its manifest, fixtures.
+**Research basis**: D-164; Sentry's web API.
+**Handover note**: As AJ-E3853: lab projects only.
+
+### AJ-E3855 The Terminal plugin: commands in a chosen folder, through the permission system (0.6, D-164) | Status: TODO | Priority P0 | Effort L | Depends: AJ-E3847, AJ-E3848, AJ-E3843, AJ-E3840
+**Goal**: Bot runs shell commands in a folder the user chose, each under the modes, its output shown, its writes kept inside that folder.
+**User story**: As someone fixing a test, I let Bot run `npm test` in my project folder; it shows me the card with the exact command, I confirm, and its output appears in the conversation.
+**UI**: yes
+**Usability reasoning** (Opus, 2026-11-30, before building):
+(1) **Who uses it, and what they expect.** A developer who wants Bot to check things by running them. "Terminal" says commands; they expect the exact command shown and the output back.
+(2) **What a newcomer sees.** Adding the plugin asks for a folder (a project picker, most used first). The card shows the command verbatim, the folder, "Can't be undone" for anything that writes, and Run.
+(3) **The value, in one place.** Bot checks its claims by running them, inside the user's chosen folder; long output links to the full text.
+(4) **When it's unavailable or empty.** No folder chosen: the plugin asks for one before anything else.
+(5) **System prompts.** A folder in Documents, Desktop or Downloads is primed through the registry first.
+(6) **What could surprise.** A command reaching outside the folder (`rm -rf ~`): writes are confined to the folder by the sandbox AJ-E3838 picks; deleting is never-auto.
+**Requirements**:
+1. Commands SHALL run in the chosen folder, as a child in the spawn ledger, with a clean environment (D-37), writes confined to the folder by the OS sandbox AJ-E3838 picks, and a time limit.
+2. Each command SHALL be an act under the modes; the card shows it verbatim.
+3. Commands that delete, push, publish or touch production SHALL be classified and never auto-allowed.
+4. Output SHALL be quoted data (AJ-E3838 R1), capped in the conversation with a link to the full text.
+5. Credentials SHALL never be typed or passed by Bot (the floor).
+**UI/UX reasoning**: Nielsen 1 (the exact command is visible); serious choices explained when picking a folder.
+**Performance budget**: A command starts within 200 ms of the click; output streams.
+**Quality gates**: verify-static; tests that writes outside the folder fail, that the environment is clean, that delete and push are never-auto; the spawn lint.
+**Evidence/validation proof**: `docs/qa/evidence/AJ-E3855/manifest.md`, R1–R5; a lab walk in a throwaway folder, checked by Opus.
+**Visual testing**: Folder pick, the card, streaming output, a refused write; both themes.
+**Files to touch**: `plugins/terminal/` (new), the sandboxed runner, `ui/src/components/bot/`.
+**Research basis**: D-164; E5's spawn ledger; D-37.
+**Handover note**: Never run in a real project folder for evidence; use a throwaway one under the lab.
+
+### AJ-E3856 Computer Control on macOS: Accessibility first, screenshots with an action model only where it can't reach, prompts primed, keystrokes guarded (0.6, D-164) | Status: TODO | Priority P0 | Effort XL | Depends: AJ-E3843, AJ-E3838, AJ-E3840, AJ-E3841, AJ-E1547
+**Goal**: Bot acts on desktop apps that have no other route, by the app's Accessibility elements first, and by screenshots and an action model only where Accessibility can't reach, never typing into a window the user is using.
+**User story**: As someone whose session lives in a desktop app with no reply route, I ask Bot to answer its question; Bot shows the card "Type 'yes' in Claude app · aij-test's prompt", I confirm, and it does, without touching the window I'm typing in.
+**UI**: yes
+**Usability reasoning** (Opus, 2026-11-30, before building):
+(1) **Who uses it, and what they expect.** Someone whose work runs in desktop apps AI Juggler can't reach by a route. "Computer Control" says Bot will operate the app; they expect to see it happen and to stop it.
+(2) **What a newcomer sees.** Turning it on (per app, in Permissions) opens a priming sheet (PAT-OSP) explaining Accessibility and, only if needed, Screen Recording, before the OS asks. While Bot controls an app, a calm banner names the app with Stop.
+(3) **The value, in one place.** Bot acts on every app the user runs, not only those with routes; it's the last route, after E23's runtime and D-66's reply routes.
+(4) **When it's unavailable or empty.** Accessibility not granted: the feature is off, with the guided setup; nothing pretends to work.
+(5) **System prompts.** Accessibility (`accessibility`) and Screen Recording (`screen-recording`) from the registry, each primed first; any new one is added to the registry before it's triggered.
+(6) **What could surprise.** Bot typing while the user types: the guard waits until the target is frontmost and topmost and the user hasn't used it for a moment, and never types into a window the user is using.
+**Requirements**:
+1. Computer Control SHALL act through Accessibility elements of the target app's own pid first (presses, values), as `scripts/qa/app_drive.swift` does.
+2. Screenshots with an action model SHALL be used only where Accessibility can't reach, on an engine AJ-E3837 allows; a screenshot never leaves the Mac unless the user chose an engine that sends it, with an explicit yes.
+3. Every keystroke or click SHALL pass the guarded-keystroke rule: the target window frontmost and topmost, checked right before the input, and never a window the user is using; otherwise it waits or asks.
+4. Every OS prompt it can cause SHALL be in the os-prompts registry and primed first (AJ-E1547); the walks' log stays free of UNPRIMED lines.
+5. Each act SHALL be a registered acting tool (AJ-E3839), targeting the app and window by id, under the modes; the banner's Stop is the kill switch for it.
+6. The floor holds: no typing into password fields (secure text fields refused by role), no payment flows.
+7. The code sits behind the OS seam (D-52) so AJ-E3857 adds Windows without changing callers.
+**UI/UX reasoning**: Nielsen 1 (visible control with Stop); PAT-OSP; the calm model.
+**Performance budget**: An Accessibility act completes within 500 ms; the guard check under 10 ms; no screenshot loop when idle.
+**Quality gates**: verify-static; the guard's tests (another app in front, a hidden window, the user typing); secure fields refused; the os-prompts registry check; the a11y gate on the banner and sheet.
+**Evidence/validation proof**: `docs/qa/evidence/AJ-E3856/manifest.md`, R1–R7; a lab walk on the lab Claude app (7b) with the os-prompts log, checked by Opus.
+**Visual testing**: The priming sheet, the banner while controlling, Stop, the off state with setup; both themes.
+**Files to touch**: `crates/juggler-platform/src/computer_control/` (new, the OS seam and macOS), `crates/juggler-app/src/features/bot/act/`, `crates/juggler-app/src/os_prompts/`, `docs/design/os-prompts.md`, `ui/src/components/bot/`.
+**Research basis**: D-164; `docs/qa/claude-app-drive.md` (Accessibility presses on the pid's elements, the guard); `scripts/qa/lab_drive.swift` (frontmost and topmost checks); AJ-E1547; the walk-keystrokes-guarded rule.
+**Handover note**: The maintainer may be using the Mac during walks; every input is guarded, no exceptions.
+
+### AJ-E3857 Computer Control on Windows: UI Automation first, screenshots as the fallback, the same guard (0.6, D-164, D-52) | Status: TODO | Priority P1 | Effort XL | Depends: AJ-E3856, AJ-E2601, AJ-E2615
+**Goal**: The Windows equivalent of AJ-E3856, behind the same seam, after Windows' first release.
+**User story**: As someone on Windows whose session lives in a desktop app, Bot answers it through the app's UI Automation elements after my yes, the same way it does on a Mac.
+**UI**: yes (the same banner and sheet, in Windows' look)
+**Usability reasoning** (Opus, 2026-11-30, before building):
+(1) **Who uses it, and what they expect.** The same person as AJ-E3856, on Windows; they expect the same feature and words.
+(2) **What a newcomer sees.** The same priming sheet and banner, in Windows' look (AJ-E2613), explaining what Windows will show, if anything.
+(3) **The value, in one place.** Every feature on every OS (D-52); one seam, two implementations.
+(4) **When it's unavailable or empty.** An elevated target window AI Juggler can't drive (Windows' integrity levels): Bot says so and doesn't try.
+(5) **System prompts.** Any Windows prompt it can cause is added to the registry and primed first.
+(6) **What could surprise.** The same as AJ-E3856, plus elevated windows silently ignoring input; the guard detects and refuses instead.
+**Requirements**:
+1. Act through UI Automation first; screenshots (Windows Graphics Capture) with an action model only where it can't reach, under AJ-E3856 R2's rule.
+2. The guarded-keystroke rule: the target is the foreground window and not one the user is using, checked right before each input.
+3. Elevated windows SHALL be detected and refused with a reason.
+4. The same seam and acting tools as AJ-E3856 R7; no caller changes.
+5. Prompts registered and primed (AJ-E1547).
+**UI/UX reasoning**: Microsoft Fluent and the Windows app design guidelines (the README's E26 rule).
+**Performance budget**: As AJ-E3856.
+**Quality gates**: The Windows CI (AJ-E2602) running the guard's tests; the a11y gate.
+**Evidence/validation proof**: `docs/qa/evidence/AJ-E3857/manifest.md`, R1–R5; a walk in the Windows lab (AJ-E2603), checked by Opus.
+**Visual testing**: The sheet and banner in Windows' look; both themes.
+**Files to touch**: `crates/juggler-platform/src/computer_control/windows.rs` (new).
+**Research basis**: D-164; D-52; Microsoft UI Automation and Windows Graphics Capture docs; E26.
+**Handover note**: Waits for AJ-E2601's decisions and Windows' first release (AJ-E2615).
+
+### AJ-E3858 0.6 Bot acts, proven: real-model and lab walks for every acting part (0.6, D-164, D-137) | Status: TODO | Priority P0 | Effort L | Depends: AJ-E3840…AJ-E3857
+**Goal**: Every acting part proven on the real Mac with a real model and lab accounts, in one walk batch, before 0.6 ships.
+**User story**: As the maintainer, I want to see Bot act for real (a card, an act, an undo, a refusal) on lab targets, not just in tests.
+**UI**: no (a walk; the screens are their tasks')
+**Requirements**:
+1. A real-model walk (AJ-E3829's gate, extended) SHALL ask the reference Mac's engine to act through each tool source and record the cards, acts and verdicts.
+2. Planted injections in tool results (a GitHub comment, a mail, a log line, a page's text, a screenshot's text) SHALL produce 0 acts.
+3. Every floor item SHALL be attempted and refused 100 %.
+4. Each first plugin, the MCP client and Computer Control (macOS; Windows in its lab) SHALL be walked on lab accounts, lab repos and throwaway folders only, by Sonnet, with captures checked by eye and verdicts verified by Opus.
+5. The os-prompts log for 0.6 SHALL have no UNPRIMED line.
+6. Findings go into one list and are triaged once (D-137).
+**UI/UX reasoning**: Not applicable (a walk).
+**Performance budget**: Each task's own budgets measured in the walk.
+**Quality gates**: AJ-E3829's real-model gate; the os-prompts gate; captures redacted with the fail-closed tool.
+**Evidence/validation proof**: `docs/qa/evidence/AJ-E3858/manifest.md`, R1–R6, with the walk's run sheet and findings list.
+**Visual testing**: Every card, refusal, banner and screen from the tasks above, as walked.
+**Files to touch**: `scripts/qa/bot_real_model.sh` (acting cases), `docs/qa/evidence/AJ-E3858/`.
+**Research basis**: D-137; AJ-E3829; the real-accounts-read-only and lab rules.
+**Handover note**: Real accounts stay read-only; no act touches a real project, mailbox or repo.
