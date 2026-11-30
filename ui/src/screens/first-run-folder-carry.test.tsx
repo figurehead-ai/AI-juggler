@@ -24,6 +24,7 @@ const INSPECT: SourceInspectInfo = {
   already_managed: false,
   login: "logged_in",
   keychain_bound: false,
+  kept_back: [],
 };
 
 afterEach(() => {

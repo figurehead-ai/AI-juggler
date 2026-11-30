@@ -46,6 +46,7 @@ pub fn source_inspect_impl(
         already_managed: inspect.already_managed,
         login: login_probe_name(inspect.login),
         keychain_bound,
+        kept_back: inspect.kept_back,
     })
 }
 

@@ -182,6 +182,10 @@ pub struct SourceInspect {
     pub already_managed: bool,
     /// The source's login state.
     pub login: LoginProbe,
+    /// R16: the entries found in the source that the import keeps back
+    /// (a sign-in file), each in the import outcome's words:
+    /// `path (why)`. Never counted in `folders` or the totals.
+    pub kept_back: Vec<String>,
 }
 
 /// The vendor's own web sign-in page for this harness, when one exists.

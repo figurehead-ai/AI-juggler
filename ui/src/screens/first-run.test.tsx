@@ -619,6 +619,7 @@ describe("AJ-E1022 another folder", () => {
     already_managed: false,
     login: "logged_in",
     keychain_bound: true,
+    kept_back: [],
   };
   const openFolder = async () => {
     const view = render(<FirstRun mode="add" onDone={onDone} openLoginTerminal={() => null} />);

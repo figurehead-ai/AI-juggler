@@ -48,7 +48,7 @@ export function keptBackWords(note: string): { name: string; words: string } {
  * the import keeps back (the inspection's `kept_back`, in the import
  * outcome's words), and a sign-in the Keychain holds for the original. */
 export function carryOf(inspect: SourceInspectInfo): { copied: string[]; never: string[] } {
-  const kept = "kept_back" in inspect && Array.isArray(inspect.kept_back) ? inspect.kept_back.filter((note): note is string => typeof note === "string").map(keptBackWords) : [];
+  const kept = inspect.kept_back.map(keptBackWords);
   const keptNames = new Set(kept.map((entry) => entry.name.replace(/\/$/, "")));
   const copied = inspect.folders
     .filter((entry) => !keptNames.has(entry.name.replace(/\/$/, "")))

@@ -367,6 +367,46 @@ fn inspect_source_reports_breakdown_and_skips_cache_e307() {
 }
 
 #[test]
+fn inspect_lists_the_sign_in_as_kept_back_in_the_imports_words_never_as_copied_r16() {
+    let work = tempfile::tempdir().unwrap();
+    let home = work.path().join("home");
+    // The fixture holds a sign-in file, `.credentials.json`.
+    let source = existing_setup(&home, ".claude-signed");
+    assert!(source.join(".credentials.json").is_file());
+    let inspect = inspect_source(&source, &|_| LoginProbe::LoggedIn).unwrap();
+    assert_eq!(inspect.kept_back.len(), 1, "{inspect:?}");
+    assert!(
+        inspect.kept_back[0].starts_with(".credentials.json (your sign-in"),
+        "{inspect:?}"
+    );
+    assert!(
+        !inspect
+            .folders
+            .iter()
+            .any(|(name, _)| name == ".credentials.json"),
+        "never among what copies: {inspect:?}"
+    );
+    // The same words the import's outcome uses for it.
+    let outcome = import_claude_config(&source, &work.path().join("managed"), &|_| {
+        LoginProbe::LoggedIn
+    })
+    .unwrap();
+    assert!(
+        outcome.skipped.contains(&inspect.kept_back[0]),
+        "{outcome:?}"
+    );
+    // A source without one keeps nothing back.
+    let plain = existing_setup(&home, ".claude-plain");
+    std::fs::remove_file(plain.join(".credentials.json")).unwrap();
+    assert!(
+        inspect_source(&plain, &|_| LoginProbe::LoggedOut)
+            .unwrap()
+            .kept_back
+            .is_empty()
+    );
+}
+
+#[test]
 fn settings_only_import_skips_history_and_flags_degraded_e307() {
     let work = tempfile::tempdir().unwrap();
     let home = work.path().join("home");

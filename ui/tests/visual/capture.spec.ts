@@ -3798,6 +3798,7 @@ const NORMAL_INSPECT = {
   already_managed: false,
   login: "logged_in",
   keychain_bound: true,
+  kept_back: [],
 };
 
 // AJ-E1022: the folder import is first run's own step now (the old

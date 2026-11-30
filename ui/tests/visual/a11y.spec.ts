@@ -1312,6 +1312,7 @@ for (const theme of ["dark", "light"] as const) {
           already_managed: false,
           login: "logged_in",
           keychain_bound: true,
+          kept_back: [],
         };
         localStorage.setItem("aij.theme", t);
         sessionStorage.setItem("aij.ready.skipped", "1");

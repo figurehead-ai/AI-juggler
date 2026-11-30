@@ -132,6 +132,7 @@ export async function sourceInspect(
         already_managed: false,
         login: "logged_in",
         keychain_bound: true,
+        kept_back: [],
       }
     );
   }
