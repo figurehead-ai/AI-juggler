@@ -86,9 +86,10 @@ outside the shared tree, copied, signed ad hoc and verified (`codesign
 `lab_env.sh`'s clean environment, the lab's `HOME`), by pid only; 150 s to
 settle, then one 480 s window; the app's threads every second
 (`idle_threads.py`), its three processes (`idle_cpu.py`), the 1-minute
-load every 10 s. The window was left as it opened. Scripts: the scratch
-driver (`one_launch.sh`, `subagents_run.sh`) is a cut-down `idle_bar.sh`;
-raw files in `~/Dev/AIJuggler-e805-054-out` (outside the repository).
+load every 10 s. The window was left as it opened. The driver was a
+scratch cut-down of `idle_bar.sh` (launch, settle, one window, `top`;
+not kept); the raw files (thread and process samples, loads, logs) are
+in `~/Dev/AIJuggler-e805-054-out`, outside the repository.
 
 **The Mac was not quiet**: other sessions' builds, a `verify-static`, and
 Spotlight at 290 % for a while; the 1-minute load averaged 13 to 17 (to
