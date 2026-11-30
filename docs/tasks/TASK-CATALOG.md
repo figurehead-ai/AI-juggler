@@ -541,5 +541,7 @@
 | AJ-E3832 | Bot's world model: the `gyrus` crate, a typed graph in memory over SQLite (ADR-0038, D-150) | E38-chat.md | P0 | XL | ADR-0037, ADR-0038 |
 | AJ-E3833 | 0.5.2's walk polish carried to 0.5.3: Bot's found rows, the form's reply, a small untitled window, the edits turn's review lines | E38-chat.md | P2 | S | AJ-E3820, AJ-E3830 |
 | AJ-E3834 | Bot's panel has two modes, docked and overlay, with a pin to switch; the default follows the room left | E38-chat.md | P1 | M | AJ-E3804, AJ-E2114 |
-Total: 539 tasks. Regenerate/verify: `grep -h '^### AJ-' docs/tasks/E*.md | wc -l` must equal this count.
+| AJ-E3835 | One AI broker: every model call through one queue with priority lanes, one warm instance per model (ADR-0041, D-163) | E38-chat.md | P0 | L | AJ-E3829, AJ-E3802 |
+| AJ-E3836 | Bot as an agent harness: a tool loop over typed read-only tools, references, sub-agents and background jobs (ADR-0040, D-162) | E38-chat.md | P0 | XL | AJ-E3835, AJ-E3829, AJ-E3832, AJ-E3819 |
+Total: 541 tasks. Regenerate/verify: `grep -h '^### AJ-' docs/tasks/E*.md | wc -l` must equal this count.
 Status of every task at generation: TODO. The epic files are canonical; this catalog is an index, never edited to claim progress.

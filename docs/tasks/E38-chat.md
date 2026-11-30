@@ -796,3 +796,52 @@ The bars are ≥ 60 % preference and ≤ 1 % critical. All three stay `not_yet` 
 **Quality gates**: verify-static; vitest; the a11y gate; captures in both themes at 1024, 1280 and 1440, docked and overlay; an Opus design critique.
 **Evidence/validation proof**: `docs/qa/evidence/AJ-E3834/manifest.md`.
 **Handover note**: a mock of both modes goes to the coordinating session for review before the build; built with AJ-E2114.
+
+### AJ-E3835 One AI broker: every model call through one queue with priority lanes, one warm instance per model (ADR-0041, D-163) | Status: TODO | Priority P0 | Effort L | Depends: AJ-E3829, AJ-E3802
+**Found:** the maintainer, 2026-11-30: "all of the LLM calls should be processed through the same queue so we don't have multiple systems instantiating multiple models. There should be a daemon that handles all of the AI model requests and queues them up and processes them." At HEAD each engine's helper sits behind a mutex: no priority, no fairness, no visible queue, no grouping by model, no cancelling a waiter.
+**UI**: yes (the Models card's and Bot's header's running and waiting lines)
+**Usability reasoning** (Opus, 2026-11-30, before building):
+(1) **Who uses it, and what they expect.** Everyone who asks Bot while the feed, reviews and the digest also use the model; they expect their own question answered first, not queued behind background work.
+(2) **What a newcomer sees.** Nothing new until the model is busy; then Bot's header says plainly what runs ("Summarising the feed") and that their question is next, and the Models card lists what runs and what waits by plain job names.
+(3) **The value, in one place.** A typed question never waits for a digest or a long job; the model loads once; the Mac stays responsive. The status lives where the user already looks: Bot's header and the Models card.
+(4) **When it's unavailable or empty.** No engine: no queue, and Bot's setup shows as today (D-144). Nothing waiting: no line.
+(5) **System prompts.** None.
+(6) **What could surprise.** A background job pausing while the Mac is busy; its status says "Paused while this Mac is busy", never silently stalled.
+**Requirements**:
+1. The broker (`features/ai/broker/`), an in-process actor, is the only caller of an engine; its API is submit, cancel, status and subscribe, with serialisable messages so it can later run as its own daemon without changing callers (D-52).
+2. Every request carries its job, lane, deadline, cancel token and model; lanes in order: interactive, agent steps and sub-agents, attention work, background. Scheduling as ADR-0041 §3 (strict priority, bounded aging, owners in turn, the loaded model first); no pre-emption except Stop.
+3. One instance per model, kept warm; queued work grouped by model; the idle unload kept. Lanes 3–4 pause while the Mac is busy, run at low QoS and keep their duty cycle.
+4. A cancelled or late waiter leaves the queue and frees its slot; today's counts and the AI log read from the broker; ADR-0039's idle check reads it.
+5. The Models card and Bot's header show what runs and what waits, by plain job names.
+6. Enforced: engines callable only with the broker's seal; `generate_on` removed; `scripts/ai_broker_lint.py` in verify-static fails any engine call outside the broker.
+7. Tests: a Bot question jumps a full background queue; two jobs on one model never load it twice; a cancelled waiter frees its slot; a 10-minute agent job lets interactive questions through between its steps; the real Apple model on this Mac with Bot, the feed and the digest firing together, with the measured waits.
+**Quality gates**: verify-static (with the new lint); the broker's unit and integration tests; the real-model concurrency run read by Opus; captures of the two status lines in both themes; an Opus design critique.
+**Evidence/validation proof**: `docs/qa/evidence/AJ-E3835/manifest.md`, R1–R7; the real-model concurrency run's waits in `docs/qa/evidence/AJ-E3829/`.
+**Files to touch**: `crates/juggler-app/src/features/ai/` (broker, run, engines), `bot/model.rs`, the scheduler's idle check, `scripts/ai_broker_lint.py`, the Models card, Bot's header.
+**Handover note**: ADR-0041's order of work, steps 1–6; built before AJ-E3836.
+
+### AJ-E3836 Bot as an agent harness: a tool loop over typed read-only tools, references, sub-agents and background jobs (ADR-0040, D-162) | Status: TODO | Priority P0 | Effort XL | Depends: AJ-E3835, AJ-E3829, AJ-E3832, AJ-E3819
+**Found:** the maintainer, 2026-11-30: "Ask Bot" on a feed item pasted its text and Bot made keywords of it ("Nothing matches 'post turns jive cli replied …'", checked against 0 records); "we want to actually have a reference tag … so our bot tool can expand that reference and get data it needs", and multi-turn work with tool loops and sub-sessions that can go on for 30 minutes and come back.
+**UI**: yes
+**Usability reasoning** (Opus, 2026-11-30, before the mock; re-checked against the approved mock):
+(1) **Who uses it, and what they expect.** Anyone asking Bot about their sessions, accounts, tasks or this Mac, often from a feed item; they expect Bot to look things up and answer from what it found, like asking a colleague who can check.
+(2) **What a newcomer sees.** "Ask Bot" adds the item as a chip in the input; ＠ adds any session, task, account, project, pool or app. While Bot works, a short step list shows what it is reading; when done it folds to "4 steps · checked against 12 records", the answer citing those records. A long piece of work says Bot is on it, shows its progress in the topic, and comes back with a calm notification.
+(3) **The value, in one place.** Real answers from real records instead of keyword matches; follow-ups keep their references. One Bot (D-136), in its own panel and topic.
+(4) **When it's unavailable or empty.** No AI: Bot's setup (D-144). An engine that can't call tools or has a small context: today's single-shot answer. Nothing found: Bot says so and what it checked.
+(5) **System prompts.** None new (the engines' own prompts are already primed).
+(6) **What could surprise.** A long job running after the window closes: it runs only within the broker's background lane and the idle budget, shows in the topic, and Stop ends it at once.
+**Requirements**:
+1. **The loop** (ADR-0040 §2): the model plans, calls tools, reads results and calls more until it can answer, within step, tool-call, wall-time and token budgets; each step one broker request; context rebuilt per step with code-summarised results and a scratchpad; stop conditions as the ADR lists. The keyword router stops being the answering path; only "Remember …" stays as code.
+2. **Tools** (§3): one registry of typed tools, Read and Draft only, run by code; results are data and pass the guard; `search_records`, `get_record`, `session_turns`, `feed_item`, tasks, pools, history, `account_usage`, `machine_status`, `clock_env` (D-160's functions), the world model and Bot memory; Draft tools only fill the existing confirm cards; unknown tools and bad arguments come back as structured errors.
+3. **Tool calling** per engine: Apple's native tools (helper protocol 3), the local helper's where its model has them, a JSON step format otherwise; the gate sets which per model; engines without guided output or under 4,096 tokens keep the single-shot path.
+4. **References** (§4): `BotRef {kind, id, name, at}` chips in the input; "Ask Bot" attaches a chip, never text; ＠ opens the entity picker (suggested first, then All); history keeps the refs in `chat_turns.entities`.
+5. **Sub-agents** (§5): a fresh context with only their task and refs, read tools only, one level deep, two at once; their summary checked before the parent sees it.
+6. **Background jobs** (§6): slices on the one scheduler; `bot_jobs` and `bot_job_steps` in V58 (checked again across every branch when built); survive a restart (resume or end with a clear message); Stop by id; live progress in the topic; the result posted back with a calm notification; the broker's background lane and the idle budget.
+7. **Visible work** (§7): the live step list under the answer, folded when done; citations from the tool results; "Checked against N records" with the real N.
+8. **Privacy unchanged** (D-160, D-37).
+9. **The real-model gate's multi-step set** on this Mac's Apple model, each reported as question, step list and answer: the maintainer's three questions (time, memory, out of usage); the Ask Bot feed-item case; "summarize what my Claude sessions did today"; a question that needs a sub-agent; a background job of 10+ minutes that survives an app restart.
+**Quality gates**: verify-static; the fake engine's scripted tool loops; the database-unchanged test for read tools; the real-model gate (R9); captures of the chip input, the step list and a job in both themes; the a11y gate; a Sonnet walk and an Opus critique.
+**Evidence/validation proof**: `docs/qa/evidence/AJ-E3836/manifest.md`, R1–R9; the real-model report in `docs/qa/evidence/AJ-E3829/`.
+**Files to touch**: `crates/juggler-app/src/features/bot/`, `features/ai/tools/` (new), the Apple helper, the local helper, `storage` (V58), the scheduler handler `bot_job`, Bot's panel and topic UI, `HomeFeedGestures.tsx`.
+**Handover note**: ADR-0040's order of work, steps 7–20; the UI steps (chips, step list, job UI) wait for the coordinating session's approval of the mock.
+
