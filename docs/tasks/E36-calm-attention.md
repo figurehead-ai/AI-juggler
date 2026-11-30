@@ -303,7 +303,7 @@
 **Research basis**: `docs/research/calm-attention/proposal.md` §(a) L3/L2 rows for This Mac; §(d) H1–H2.
 **Handover note**: keep the `.dot-live` three-iteration rule on the status dot (0.4.5); never an infinite pulse.
 
-### AJ-E3611 The session pages, calm | Status: IN-PROGRESS (2026-11-30: the audit and the before captures, `docs/qa/evidence/AJ-E3611/manifest.md`) | Priority P0 | Effort M | Depends: AJ-E3601, AJ-E3603
+### AJ-E3611 The session pages, calm | Status: IN-PROGRESS (2026-11-30: R1–R4, R6 and R7 PASS, `docs/qa/evidence/AJ-E3611/manifest.md`; R5, the persona glance and walk, is the release walk batch's, D-137) | Priority P0 | Effort M | Depends: AJ-E3601, AJ-E3603
 **Goal**: A session's page says its state once, loudly only when it needs you, and keeps the conversation the brightest thing.
 **User story**: As someone reading a session, I see what it asks me in one place and read the rest without competing badges.
 **UI**: yes
