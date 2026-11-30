@@ -798,7 +798,7 @@ The bars are ≥ 60 % preference and ≤ 1 % critical. All three stay `not_yet` 
 **Evidence/validation proof**: `docs/qa/evidence/AJ-E3834/manifest.md`.
 **Handover note**: a mock of both modes goes to the coordinating session for review before the build; built with AJ-E2114.
 
-### AJ-E3835 One AI broker: every model call through one queue with priority lanes, one warm instance per model (ADR-0041, D-163) | Status: IN-PROGRESS (2026-11-30: claimed by an Opus builder; ADR-0041's order of work, steps 1–6; evidence `docs/qa/evidence/AJ-E3835/manifest.md`) | Priority P0 | Effort L | Depends: AJ-E3829, AJ-E3802
+### AJ-E3835 One AI broker: every model call through one queue with priority lanes, one warm instance per model (ADR-0041, D-163) | Status: IN-PROGRESS (2026-11-30: ADR-0041 steps 1–6 built 215d1ae66, 95a467c38, 5563833c5, e7a5939be; R1–R4, R6 and R7 PASS by tests, the lint and the real-model concurrency run (lane-1 wait p50 1 ms, p95 233 ms, bar 3 s; `docs/qa/evidence/AJ-E3829/broker-real-0.5.4.txt`); open: R5's captures in both themes and the Opus design critique, `docs/qa/evidence/AJ-E3835/manifest.md`) | Priority P0 | Effort L | Depends: AJ-E3829, AJ-E3802
 **Found:** the maintainer, 2026-11-30: "all of the LLM calls should be processed through the same queue so we don't have multiple systems instantiating multiple models. There should be a daemon that handles all of the AI model requests and queues them up and processes them." At HEAD each engine's helper sits behind a mutex: no priority, no fairness, no visible queue, no grouping by model, no cancelling a waiter.
 **UI**: yes (the Models card's and Bot's header's running and waiting lines)
 **Usability reasoning** (Opus, 2026-11-30, before building):
