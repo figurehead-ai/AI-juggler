@@ -41,7 +41,9 @@ set -e
   echo "commit $(git rev-parse HEAD)"
   echo "date $(date -u +%Y-%m-%dT%H:%MZ)"
   echo "mac $(sw_vers -productVersion) $(uname -m)"
-  grep '^{.*"question":' "$log" || true
+  # Each answer is one JSON line; with --nocapture the first of a test
+  # follows libtest's "test … " on the same line, so it is cut out.
+  grep -oE '\{"cites":.*"question":.*' "$log" || true
   if [[ $status -eq 0 ]] && grep -q 'test result: ok. 2 passed' "$log"; then
     echo "PASS twelve real answers from the model (3+5, the model's name, the sessions and what needs you cited, a plain reply to nonsense; the time, the day, this computer's memory and load from the facts; out of usage, the most room and the weekly reset from the Account rows, cited)"
   else
