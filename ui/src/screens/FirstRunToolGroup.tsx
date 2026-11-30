@@ -46,7 +46,7 @@ export function ToolGroup({
   const id = useId().replace(/:/g, "");
   const name = title ?? providerDisplayName(tool);
   return (
-    <fieldset className="border-b border-hairline last:border-b-0" data-testid={testId ?? `first-run-group-${tool}`}>
+    <fieldset data-testid={testId ?? `first-run-group-${tool}`}>
       <legend className="sr-only">{name}</legend>
       <div className="flex items-center justify-between gap-3 bg-surface-2 px-5 py-2.5">
         <span className="flex min-w-0 items-center gap-2.5">

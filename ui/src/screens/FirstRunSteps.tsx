@@ -34,7 +34,7 @@ export function StepMarks({ step, door = step, skipAccess }: { step: Step; door?
               className={
                 "flex size-5 items-center justify-center rounded-full text-label " +
                 (index < at
-                  ? "bg-success-soft text-success"
+                  ? "bg-surface-3 text-success"
                   : index === at
                     ? "bg-accent text-canvas"
                     : "border border-hairline")

@@ -47,7 +47,7 @@ import { foundWords, useSetupScan } from "./firstRunScan";
 import { DesktopRow, FoundRow } from "./FirstRunFoundRow";
 import { outcomeWords, plainImportError } from "./firstRunScan";
 import { usePlaceOffers } from "../components/PlaceOffers";
-import { DesktopApps, folderOf, freshKey, FreshGroups, labelOf, PlacementChoice, setUpFresh, setupNames, useFresh, WhereWeLooked } from "./FirstRunMore";
+import { DesktopApps, folderOf, freshKey, FreshGroups, labelOf, PlacementChoice, SetupNote, setUpFresh, setupNames, useFresh, WhereWeLooked } from "./FirstRunMore";
 
 export { desktopNoneWords, folderOf, labelOf, setupNames } from "./FirstRunMore";
 export { outcomeWords, plainImportError } from "./firstRunScan";
@@ -391,24 +391,24 @@ function FoundStep({
       </div>
 
       {missingAlong.map((tool) => (
-        <p key={tool} className="rounded-xl border border-warning/40 bg-warning-soft px-4 py-3 text-sm text-ink" data-testid={`first-run-no-${tool}`}>
+        <SetupNote key={tool} block testId={`first-run-no-${tool}`}>
           {providerDisplayName(tool)} itself isn't installed yet. You can bring these in now; to start sessions, install it first
           <InstallHow tool={tool} row={installRows[tool] ?? null} />
-        </p>
+        </SetupNote>
       ))}
 
       {/* The chosen tool's own note — not over rows of another tool (a
           Codex-only first run has the Codex note above). */}
       {cli && cli.status === "not_installed" && (ownCount > 0 || installs.length === 0) && (
-        <p className="rounded-xl border border-warning/40 bg-warning-soft px-4 py-3 text-sm text-ink" data-testid="first-run-no-cli">
+        <SetupNote block testId="first-run-no-cli">
           {toolName} itself isn't installed yet.{" "}
           {ownCount > 0 ? "You can bring these in now; to start sessions, install it first" : "To start sessions, install it first"}
           <InstallHow tool={provider} row={cli} />
-        </p>
+        </SetupNote>
       )}
 
       {listed && (
-        <div className="overflow-hidden rounded-2xl border border-hairline bg-surface">
+        <div className="overflow-hidden rounded-2xl bg-surface">
           {(yourApps ? tools : groupsFor(tools).map((group) => group.key)).map((tool) => {
             const rows = installs.filter((row) => (yourApps ? row.harness === tool : groupOf(row) === tool));
             // 0.5.1 F35: its desktop profiles with no folder row are rows here too.
@@ -420,7 +420,7 @@ function FoundStep({
             return (
               <ToolGroup key={tool} tool={toolId} title={group?.title} testId={group ? `first-run-group-${group.id}` : undefined} cliTestId={group ? (group.showsInstall ? `first-run-cli-${group.id}` : undefined) : `first-run-cli-${tool}`} count={rows.length + own.length} install={yourApps || group?.showsInstall ? installRows[toolId] : undefined} all={open.length > 0 && open.every((key) => picked[key])} some={open.some((key) => picked[key])} disabled={busy || open.length === 0}
                 onAll={(on) => setPicked((current) => ({ ...current, ...Object.fromEntries(open.map((key) => [key, on])) }))}>
-                {rows.map((found, index) => (
+                {rows.map((found) => (
                   <FoundRow
                     key={found.path}
                     found={found}
@@ -429,7 +429,6 @@ function FoundStep({
                     live={(found.in_use ?? []).length > 0 || usedWords(found, now) === "In use now"}
                     toolName={providerDisplayName(found.harness)}
                     colour={colourAt(installs.indexOf(found))}
-                    first={index === 0}
                     paired={pairs.get(found.path)}
                     checked={!!picked[found.path]}
                     disabled={busy}
@@ -437,8 +436,8 @@ function FoundStep({
                     onCheck={(checked) => setPicked((current) => ({ ...current, [found.path]: checked }))}
                   />
                 ))}
-                {own.map((one, index) => (
-                  <DesktopRow key={one.id} profile={one} colour={colourAt(installs.length + fresh.length + alone.indexOf(one))} first={rows.length + index === 0} checked={!!picked[desktopKey(one.id)]} disabled={busy}
+                {own.map((one) => (
+                  <DesktopRow key={one.id} profile={one} colour={colourAt(installs.length + fresh.length + alone.indexOf(one))} checked={!!picked[desktopKey(one.id)]} disabled={busy}
                     progress={progress[desktopKey(one.id)]} onCheck={(checked) => setPicked((current) => ({ ...current, [desktopKey(one.id)]: checked }))} />
                 ))}
               </ToolGroup>
@@ -461,7 +460,7 @@ function FoundStep({
 
       {showOutcome && (
         <div
-          className="flex flex-col gap-3 rounded-2xl border border-hairline bg-surface px-5 py-4"
+          className="flex flex-col gap-3 rounded-2xl bg-surface px-5 py-4"
           role="alert"
           data-testid="first-run-outcome"
         >
@@ -477,16 +476,16 @@ function FoundStep({
           {(failedRows.length > 0 || failedFresh.length > 0) && (
             <ul className="flex flex-col gap-2" data-testid="first-run-failed">
               {failedFresh.map((tool) => (
-                <li key={freshKey(tool)} className="text-sm">
-                  <span className="font-medium text-ink">{freshNames[tool]}</span>
-                  <span className="block text-xs leading-relaxed text-danger">{progress[freshKey(tool)]?.error}</span>
+                <li key={freshKey(tool)} className="text-sm" data-level={3}>
+                  <span className="font-medium text-ink"><span aria-hidden="true" className="mr-1.5 text-danger">✕</span>{freshNames[tool]}</span>
+                  <span className="block pl-4 text-xs leading-relaxed text-ink-2">{progress[freshKey(tool)]?.error}</span>
                 </li>
               ))}
               {failedRows.map((found) => (
-                <li key={found.path} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 text-sm">
+                <li key={found.path} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 text-sm" data-level={3}>
                   <span className="min-w-0 flex-1">
-                    <span className="font-medium text-ink">{nameOf(found)}</span>
-                    <span className="block text-xs leading-relaxed text-danger">{progress[found.path]?.error}</span>
+                    <span className="font-medium text-ink"><span aria-hidden="true" className="mr-1.5 text-danger">✕</span>{nameOf(found)}</span>
+                    <span className="block pl-4 text-xs leading-relaxed text-ink-2">{progress[found.path]?.error}</span>
                   </span>
                   {progress[found.path]?.placement === "copy" && canUseInPlace(found.harness) && (
                     <button
@@ -661,7 +660,7 @@ function FolderStep({
           AI Juggler makes its own copy; the folder itself isn't changed, and you can keep using it as before.
         </p>
       </div>
-      <div className="flex flex-col gap-3 rounded-2xl border border-hairline bg-surface px-5 py-4" data-testid="first-run-folder-check">
+      <div className="flex flex-col gap-3 rounded-2xl bg-surface px-5 py-4" data-testid="first-run-folder-check">
         <span className="truncate font-mono text-xs text-muted" title={path}>
           {shortPath}
         </span>
@@ -714,20 +713,20 @@ function FolderStep({
         )}
       </div>
       {inspect !== null && !inspect.is_config && (
-        <p className="rounded-xl border border-danger/30 bg-danger-soft px-4 py-3 text-sm text-ink" role="alert" data-testid="source-not-config">
+        <p className="rounded-xl bg-danger-soft px-4 py-3 text-sm text-ink" role="alert" data-testid="source-not-config">
           This folder doesn't look like a {toolName} app's folder: no settings, sign-in or session history in it.
         </p>
       )}
       {inspect !== null && inspect.is_config && inspect.already_managed && (
-        <p className="rounded-xl border border-hairline px-4 py-3 text-sm text-ink" role="status" data-testid="first-run-folder-managed">
+        <p className="rounded-xl bg-surface-2 px-4 py-3 text-sm text-ink" role="status" data-testid="first-run-folder-managed">
           This folder is already in AI Juggler.
         </p>
       )}
       {usable && large && (
-        <p className="rounded-xl border border-warning/40 bg-warning-soft px-4 py-3 text-sm text-ink" role="status" data-testid="first-run-folder-large">
+        <SetupNote block testId="first-run-folder-large">
           Its session history is large ({byteSize(inspect.total_bytes)}). Bring in the settings only, or set up a
           new app instead.
-        </p>
+        </SetupNote>
       )}
       {usable && (
         <label className="flex max-w-md flex-col gap-1.5 text-sm font-medium text-ink">
@@ -747,7 +746,7 @@ function FolderStep({
         <div
           className={
             "flex flex-wrap items-center gap-3 text-sm " +
-            (problem.kind === "moved" ? "rounded-xl border border-danger/30 bg-danger-soft px-4 py-3" : problem.kind === "duplicate" ? "rounded-xl border border-hairline px-4 py-3" : "")
+            (problem.kind === "moved" ? "rounded-xl bg-danger-soft px-4 py-3" : problem.kind === "duplicate" ? "rounded-xl bg-surface-2 px-4 py-3" : "")
           }
           role="alert"
           data-testid={`first-run-folder-${problem.kind}`}

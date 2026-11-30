@@ -18,6 +18,36 @@ import type { Signin } from "./FirstRun";
 /** One account's sign-in: its tool's icon, a Terminal chip, status, Sign
  * in, and the rest behind More; once started, its sign-in card (AJ-E1545
  * R8: the tool's page and code, the terminal under Show details). */
+/** Where a row's sign-in stands, in words: done a ✓ beside ink words;
+ * under way a still teal dot; still to sign in the one thing first run
+ * waits on (AJ-E3613: L2, its amber mark beside ink words, once per App);
+ * left for later or not finished, muted. */
+function SigninState({ ready, apiKey, skipped, ended, active }: { ready: boolean; apiKey: boolean; skipped: boolean; ended: boolean; active: boolean }): JSX.Element {
+  if (ready) {
+    return (
+      <span className="flex items-center gap-1.5 text-ink">
+        <Check className="text-success" />
+        {apiKey ? "Signed in with an API key" : "Signed in"}
+      </span>
+    );
+  }
+  if (skipped || ended) return <span className="text-muted">{skipped ? "Later" : "Didn't finish"}</span>;
+  if (active) {
+    return (
+      <span className="flex items-center gap-1.5 text-ink">
+        <span aria-hidden="true" className="inline-block size-1.5 rounded-full bg-live" />
+        Finish signing in below
+      </span>
+    );
+  }
+  return (
+    <span className="flex items-center gap-1.5 text-ink" data-testid="first-run-signin-waiting" data-level={2}>
+      <span aria-hidden="true" className="level-mark" data-level={2} />
+      Not signed in yet
+    </span>
+  );
+}
+
 export function SigninRow({
   entry,
   active,
@@ -69,7 +99,7 @@ export function SigninRow({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready]);
   return (
-    <li className="flex flex-col border-t border-hairline/60 first:border-t-0" data-testid="first-run-signin-row">
+    <li className="flex flex-col" data-testid="first-run-signin-row">
       <div className="flex flex-wrap items-center gap-4 px-5 py-3">
         <ToolLogo tool={entry.provider} kind="cli" size={24} />
         <span className="flex min-w-0 flex-1 items-center gap-2">
@@ -77,20 +107,7 @@ export function SigninRow({
           <TerminalChip />
         </span>
         <output className="text-xs">
-          {ready ? (
-            <span className="flex items-center gap-1.5 text-success">
-              <Check />
-              {state === "api_key" ? "Signed in with an API key" : "Signed in"}
-            </span>
-          ) : skipped ? (
-            <span className="text-muted">Later</span>
-          ) : ended ? (
-            <span className="text-muted">Didn't finish</span>
-          ) : active ? (
-            <span className="text-live">Finish signing in below</span>
-          ) : (
-            <span className="text-muted">Not signed in yet</span>
-          )}
+          <SigninState ready={ready} apiKey={state === "api_key"} skipped={skipped} ended={ended} active={active} />
         </output>
         {!ready && (
           <>

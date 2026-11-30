@@ -96,6 +96,9 @@ describe("0.5.4 B9 — Home's one-time card", () => {
     const turnOn = await screen.findByTestId("built-in-ai-turn-on");
     checkFinds("on");
     fireEvent.click(turnOn);
+    // AJ-E3613: while it checks, a still dot (three breaths), never a spinner (nothing loops).
+    expect(screen.getByTestId("built-in-ai-checking").querySelector(".animate-spin")).toBeNull();
+    expect(screen.getByTestId("checking-mark").className).toContain("dot-live");
     const result = await screen.findByTestId("built-in-ai-result");
     expect(result.dataset.apple).toBe("ready");
     expect(result.textContent).toBe("Turned on: summaries and Bot use Apple’s built-in AI.");

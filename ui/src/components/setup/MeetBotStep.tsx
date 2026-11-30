@@ -42,14 +42,14 @@ function BotEngine({ onSkip, onChosen }: { onSkip: () => void; onChosen: () => v
   }
   if (standing === "ready") {
     return (
-      <output className="flex items-center gap-2 rounded-[14px] bg-surface p-5 text-body font-medium text-ink inset-ring-1 inset-ring-hairline" data-testid="setup-bot-engine" data-standing={standing}>
+      <output className="flex items-center gap-2 rounded-[14px] bg-surface p-5 text-body font-medium text-ink" data-testid="setup-bot-engine" data-standing={standing}>
         <IconCheck width={16} height={16} strokeWidth={2.4} aria-hidden="true" className="text-success" />
         Bot is ready{chat?.model_name ? `, on ${chat.model_name}` : ""}.
       </output>
     );
   }
   return (
-    <div className="rounded-[14px] bg-surface p-5 inset-ring-1 inset-ring-hairline" data-testid="setup-bot-engine" data-standing={standing}>
+    <div className="rounded-[14px] bg-surface p-5" data-testid="setup-bot-engine" data-standing={standing}>
       <EngineSetup place="wizard" onSkip={onSkip} onChosen={onChosen} />
     </div>
   );

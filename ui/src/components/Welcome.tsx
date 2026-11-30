@@ -103,7 +103,7 @@ export function Welcome({ onGetStarted, onFreshAccount }: { onGetStarted: () => 
           </p>
         </div>
         <output
-          className="flex min-h-7 flex-wrap items-center gap-x-2 gap-y-1 rounded-full border border-hairline bg-surface px-3 py-1 text-meta text-ink"
+          className="flex min-h-7 flex-wrap items-center gap-x-2 gap-y-1 rounded-full bg-surface px-3 py-1 text-meta text-ink"
           data-testid="welcome-found"
         >
           <span aria-hidden="true" className="text-accent-hi">

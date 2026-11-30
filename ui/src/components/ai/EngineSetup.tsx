@@ -56,7 +56,7 @@ export interface EngineSetupProps {
 function Checking(): JSX.Element {
   return (
     <output className="flex items-center gap-2.5 text-body text-ink-2" data-testid="setup-checking">
-      <span aria-hidden="true" className="size-4 shrink-0 animate-spin rounded-full border-2 border-surface-3 border-t-accent motion-reduce:animate-none" />
+      <span aria-hidden="true" className="dot-live size-2.5 shrink-0 rounded-full bg-accent" data-testid="checking-mark" />
       {SETUP.checking}
     </output>
   );

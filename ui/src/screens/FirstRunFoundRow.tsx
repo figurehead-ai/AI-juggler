@@ -8,6 +8,7 @@
 import { useId, useState, type JSX } from "react";
 import type { DiscoveredInfo } from "../types/generated/DiscoveredInfo";
 import { Checkbox } from "../components/controls";
+import { FoldChevron } from "../components/controls/FoldChevron";
 import { Check } from "../components/StepCheck";
 import type { DesktopProfile, Paired } from "./FirstRunToolGroup";
 import { chooseAppFolder } from "../lib/choose-app-folder";
@@ -23,11 +24,11 @@ function RowState({ found, progress }: { found: DiscoveredInfo; progress: RowPro
       {progress?.state === "working" ? (
         <span className="text-muted">Bringing in…</span>
       ) : progress?.state === "done" ? (
-        <span className="flex items-center gap-1.5 text-success"><Check />Brought in</span>
+        <span className="flex items-center gap-1.5 text-ink"><Check className="text-success" />Brought in</span>
       ) : progress?.state === "already" ? (
         <span className="text-muted" title={progress.error}>Already in AI Juggler</span>
       ) : progress?.state === "failed" ? (
-        <span className="text-danger">Couldn't bring in</span>
+        <span className="text-ink-2">Couldn't bring in</span>
       ) : found.managed ? (
         <span className="text-muted">Already in AI Juggler</span>
       ) : null}
@@ -71,6 +72,18 @@ function PairingAsk({ paired }: { paired: Paired }): JSX.Element {
   );
 }
 
+/** AJ-E3613: open or in use now, a still teal dot beside the row's own
+ * muted words (D-117: never teal words, never a pulse). */
+function LiveWords({ live, children }: { live: boolean; children: string }): JSX.Element {
+  if (!live) return <span>{children}</span>;
+  return (
+    <span data-live="true">
+      <span aria-hidden="true" className="mr-1 inline-block size-1.5 rounded-full bg-live align-[1px]" />
+      {children}
+    </span>
+  );
+}
+
 /** Its sign-in, in plain words. */
 function statusWords(found: DiscoveredInfo): string {
   if (found.login === "logged_in") return "Signed in";
@@ -85,7 +98,6 @@ export function FoundRow({
   live,
   toolName,
   colour,
-  first,
   paired,
   checked,
   disabled,
@@ -99,7 +111,6 @@ export function FoundRow({
   live: boolean;
   toolName: string;
   colour: string;
-  first: boolean;
   /** Its desktop profile, by AJ-E2327's evidence: one row for both. */
   paired?: Paired;
   checked: boolean;
@@ -113,7 +124,7 @@ export function FoundRow({
   const confidence = rowConfidence(found);
   const source = sourceWords(found, toolName);
   return (
-    <div className={(first ? "" : "border-t border-hairline/60 ") + (found.managed ? "opacity-60" : "hover:bg-surface-2/60")} data-testid="first-run-row" data-confidence={confidence}>
+    <div className={found.managed ? "opacity-60" : "hover:bg-surface-2/60"} data-testid="first-run-row" data-confidence={confidence}>
       <div className="flex items-center gap-2 pr-3">
         <label htmlFor={id} className={"flex min-w-0 flex-1 items-center gap-4 py-3 pl-5 " + (found.managed ? "" : "cursor-pointer")}>
           <Checkbox id={id} checked={checked} disabled={found.managed || disabled} onChange={(event) => onCheck(event.target.checked)} className="shrink-0" />
@@ -129,7 +140,7 @@ export function FoundRow({
               ))}
             </span>
             <span className="truncate text-meta text-muted" data-testid="first-run-status">
-              {statusWords(found)} · <span className={live ? "text-live" : ""}>{used}</span>
+              {statusWords(found)} · <LiveWords live={live}>{used}</LiveWords>
               {paired && !paired.certain && <PairingAsk paired={paired} />}
             </span>
           </span>
@@ -144,7 +155,7 @@ export function FoundRow({
           className="flex shrink-0 items-center gap-1 rounded-md px-1.5 py-1 text-label text-muted outline-none hover:text-ink focus-visible:ring-2 focus-visible:ring-accent"
           data-testid="first-run-details-toggle"
         >
-          <span aria-hidden="true" className={"inline-block transition-transform motion-reduce:transition-none " + (open ? "rotate-90" : "")}>▸</span>
+          <FoldChevron open={open} />
           Details
         </button>
       </div>
@@ -185,7 +196,6 @@ export function FoundRow({
 export function DesktopRow({
   profile,
   colour,
-  first,
   checked,
   disabled,
   progress,
@@ -193,7 +203,6 @@ export function DesktopRow({
 }: {
   profile: DesktopProfile;
   colour: string;
-  first: boolean;
   checked: boolean;
   disabled: boolean;
   progress: RowProgress;
@@ -202,7 +211,7 @@ export function DesktopRow({
   const id = `first-run-desktop-${profile.id}`;
   const settled = profile.added && progress === undefined;
   return (
-    <div className={(first ? "" : "border-t border-hairline/60 ") + (settled ? "opacity-60" : "hover:bg-surface-2/60")} data-testid="first-run-row" data-desktop={profile.id}>
+    <div className={settled ? "opacity-60" : "hover:bg-surface-2/60"} data-testid="first-run-row" data-desktop={profile.id}>
       <label htmlFor={id} className={"flex min-w-0 items-center gap-4 py-3 pl-5 pr-3 " + (settled ? "" : "cursor-pointer")}>
         <Checkbox id={id} checked={checked} disabled={settled || disabled} onChange={(event) => onCheck(event.target.checked)} className="shrink-0" />
         <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full" style={{ background: colour }} />
@@ -212,7 +221,7 @@ export function DesktopRow({
             <span className="shrink-0 rounded-md bg-surface-3 px-1.5 text-label text-ink-2" data-testid="first-run-chip">Desktop</span>
           </span>
           <span className="truncate text-meta text-muted" data-testid="first-run-status">
-            <span className={profile.running ? "text-live" : ""}>{profile.running ? "Open now" : "Not open now"}</span>
+            <LiveWords live={profile.running}>{profile.running ? "Open now" : "Not open now"}</LiveWords>
             {profile.folderName ? ` · its sessions' folder: ${profile.folderName}` : ""}
             {profile.folderName && !profile.certain && <PairingAsk paired={profile} />}
           </span>
@@ -221,9 +230,9 @@ export function DesktopRow({
           {progress?.state === "working" ? (
             <span className="text-muted">Bringing in…</span>
           ) : progress?.state === "done" ? (
-            <span className="flex items-center gap-1.5 text-success"><Check />Brought in</span>
+            <span className="flex items-center gap-1.5 text-ink"><Check className="text-success" />Brought in</span>
           ) : progress?.state === "failed" ? (
-            <span className="text-danger" title={progress.error}>Couldn't bring in</span>
+            <span className="text-ink-2" title={progress.error}>Couldn't bring in</span>
           ) : settled ? (
             <span className="text-muted">Already in AI Juggler</span>
           ) : null}
@@ -272,9 +281,9 @@ export function FreshRow({
           {progress?.state === "working" ? (
             <span className="text-muted">Setting up…</span>
           ) : progress?.state === "done" ? (
-            <span className="flex items-center gap-1.5 text-success"><Check />Set up</span>
+            <span className="flex items-center gap-1.5 text-ink"><Check className="text-success" />Set up</span>
           ) : progress?.state === "failed" ? (
-            <span className="text-danger" title={progress.error}>Couldn't set up</span>
+            <span className="text-ink-2" title={progress.error}>Couldn't set up</span>
           ) : (
             <span className="text-muted">Sign in after</span>
           )}

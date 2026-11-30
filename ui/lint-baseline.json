@@ -2082,7 +2082,7 @@
   "eslint(complexity)": 3,
   "eslint(max-lines)": 1,
   "eslint(no-shadow)": 13,
-  "jsx-a11y(prefer-tag-over-role)": 5,
+  "jsx-a11y(prefer-tag-over-role)": 4,
   "react(set-state-in-effect)": 1,
   "react(use-memo)": 1,
   "typescript(no-unnecessary-boolean-literal-compare)": 1,

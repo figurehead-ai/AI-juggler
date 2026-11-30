@@ -1,4 +1,4 @@
-import { ToolMark } from "../components/ToolMark";
+import { ToolLogo } from "../components/ToolLogo";
 import { useEffect, useRef, useState } from "react";
 import { Button, Chip } from "../components/primitives";
 import { IconJuggler } from "../components/icons";
@@ -150,11 +150,12 @@ export function AddProviderSheet({
               >
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <ToolMark tool={row.provider} size={16} className="text-muted" />
+                    {/* AJ-E3613: each tool led by its own logo in full colour (PAT-COLOR-4, -8). */}
+                    <ToolLogo tool={row.provider} size={24} />
                     <span className="text-xs font-medium text-ink">{row.display_name}</span>
                     {/* 0.0.11 walk, Q4: plain words here; the version and
                         what it was tested with are in the tool's own view. */}
-                    {desktop && <Chip tone="accent">Desktop</Chip>}
+                    {desktop && <Chip tone="neutral">Desktop</Chip>}
                     <span className="text-label text-muted" data-testid="provider-state">
                       {(row.status === "installed" || row.status === "unverified" || row.status === "found") && "Installed"}
                       {row.status === "not_installed" && "Not installed"}
