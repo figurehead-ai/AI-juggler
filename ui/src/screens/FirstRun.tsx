@@ -36,34 +36,31 @@ import { inPlaceProviders, providerDisplayName, supportsInPlace, toolFound, type
 import { firstRunToolIds, primaryToolId, toolSpec } from "../lib/tools";
 import { InstallHow } from "../components/InstallHow";
 import { AccessStep } from "../components/AccessStep";
-import { Check } from "../components/StepCheck";
 import { colourAt, FreshAccountStep, freeLabel } from "./FreshAccountStep";
-import { ProvidersTerms, StepMarks, stepWords, YOUR_APPS, type Step } from "./FirstRunSteps";
+import { ProvidersTerms, StepMarks, YOUR_APPS, type Step } from "./FirstRunSteps";
 import { countLogin, SigninStep } from "./FirstRunSigninStep";
 import { addPaired, bringInProfiles, desktopKey, FoundActions, pairRows, ToolGroup, usePairings } from "./FirstRunToolGroup";
 import { FoundPreviewSlots, MoreWays } from "./FirstRunFoundPreview";
 import { FirstRunFrame } from "./FirstRunFrame";
-import { funnelEvent, funnelStep, reasonCode } from "../lib/funnel";
+import { funnelEvent, funnelStep } from "../lib/funnel";
 import { foundWords, useSetupScan } from "./firstRunScan";
 import { DesktopRow, FoundRow } from "./FirstRunFoundRow";
 import { outcomeWords, plainImportError } from "./firstRunScan";
 import { usePlaceOffers } from "../components/PlaceOffers";
-import { DesktopApps, folderOf, freshKey, FreshGroups, labelOf, PlacementChoice, SetupNote, setUpFresh, setupNames, useFresh, WhereWeLooked } from "./FirstRunMore";
+import { FolderStep } from "./FirstRunFolderStep";
+import { DesktopApps, freshKey, FreshGroups, labelOf, PlacementChoice, SetupNote, setUpFresh, setupNames, useFresh, WhereWeLooked } from "./FirstRunMore";
 
 export { desktopNoneWords, folderOf, labelOf, setupNames } from "./FirstRunMore";
 export { outcomeWords, plainImportError } from "./firstRunScan";
-import { accountImport, sourceInspect } from "../lib/ipc/account-import";
+import { accountImport } from "../lib/ipc/account-import";
 import { accountsList } from "../lib/ipc/accounts";
 import { pickDirectory } from "../lib/ipc/project-folders";
-import { errorText, signedIn } from "../lib/bridge";
+import { errorText } from "../lib/bridge";
 import { osAccessList } from "../lib/ipc/settings";
 import { providersCapabilities, providersDiscover, type ProviderInstallData, type ScanReportData } from "../lib/ipc/providers";
 import type { AccountInfo } from "../types/generated/AccountInfo";
 import type { DiscoveredInfo } from "../types/generated/DiscoveredInfo";
 import type { OsAccessInfo } from "../types/generated/OsAccessInfo";
-import type { SourceInspectInfo } from "../types/generated/SourceInspectInfo";
-import { byteSize } from "../lib/compact";
-import { Disclosure } from "../components/controls";
 
 // The sign-in card shows in the step itself (0.4.1: the terminal opened
 // behind this full-window flow); xterm loads only when its terminal shows.
@@ -574,217 +571,6 @@ export { colourAt, freeLabel };
 
 export type Signin = { accountId: string; label: string; loginNote: string | null; colour: string; provider: string };
 
-/** The plain error for a failed import (duplicate, moved, or the rest). */
-function importProblem(cause: unknown): { kind: "duplicate" | "moved" | "other"; text: string } {
-  const text = errorText(cause);
-  if ((cause as { code?: string })?.code === "already_imported" || text.includes("Already imported as")) {
-    return { kind: "duplicate", text };
-  }
-  if (text.includes("not a directory") || text.includes("does not exist") || text.includes("may have moved")) {
-    return { kind: "moved", text: "That folder moved or is gone. Pick it again." };
-  }
-  return { kind: "other", text };
-}
-
-
-function FolderStep({
-  path,
-  provider,
-  toolName,
-  onBack,
-  onPickAgain,
-  onAddFresh,
-  onImported,
-  onDone,
-  wizard = false,
-}: {
-  /** In the setup wizard: its step look (0.5.1 critique). */
-  wizard?: boolean;
-  path: string;
-  provider: string;
-  toolName: string;
-  onBack: () => void;
-  onPickAgain: () => void;
-  onAddFresh: () => void;
-  onImported: (signin: Signin | null) => void;
-  onDone: () => void;
-}): JSX.Element {
-  const [inspect, setInspect] = useState<SourceInspectInfo | null>(null);
-  const [inspectError, setInspectError] = useState<string | null>(null);
-  const folder = folderOf(path);
-  const [label, setLabel] = useState(folder === ".claude" ? "Default" : folder.replace(/^\./, ""));
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<ReturnType<typeof importProblem> | null>(null);
-  useEffect(() => {
-    let alive = true;
-    setInspect(null);
-    setInspectError(null);
-    void sourceInspect(provider, path).then(
-      (found) => alive && setInspect(found),
-      (cause) => alive && setInspectError(errorText(cause)),
-    );
-    return () => {
-      alive = false;
-    };
-  }, [provider, path]);
-  const large = inspect !== null && inspect.total_bytes > inspect.ceiling_bytes;
-  const bringIn = async (degraded: boolean) => {
-    setBusy(true);
-    setProblem(null);
-    funnelEvent("import_started");
-    try {
-      const result = await accountImport(provider, path, label.trim(), null, "manual", degraded);
-      if (result.login === "expired") countLogin(provider, "expired");
-      funnelEvent("import_completed", { degraded: result.degraded === true });
-      onImported(
-        signedIn(result.login)
-          ? null
-          : { accountId: result.account.id, label: result.account.label, loginNote: result.login_note, colour: colourAt(0), provider },
-      );
-    } catch (cause) {
-      funnelEvent("import_failed", { reason_code: reasonCode(cause) });
-      setProblem(importProblem(cause));
-      setBusy(false);
-    }
-  };
-  const shortPath = path.replace(/^\/Users\/[^/]+/, "~");
-  const usable = inspect !== null && inspect.is_config && !inspect.already_managed;
-  return (
-    <div className="flex flex-col gap-6" data-testid="first-run-folder">
-      <div className="flex flex-col gap-2">
-        <h1 className={stepWords(wizard).heading}>Bring in this folder?</h1>
-        <p className={stepWords(wizard).lead}>
-          AI Juggler makes its own copy; the folder itself isn't changed, and you can keep using it as before.
-        </p>
-      </div>
-      <div className="flex flex-col gap-3 rounded-2xl bg-surface px-5 py-4" data-testid="first-run-folder-check">
-        <span className="truncate font-mono text-xs text-muted" title={path}>
-          {shortPath}
-        </span>
-        {inspect === null && inspectError === null && (
-          <span className="text-sm text-muted" role="status">
-            Checking what's in it…
-          </span>
-        )}
-        {inspectError && (
-          <span className="text-sm text-danger" role="alert">
-            Couldn't check this folder: {inspectError}
-          </span>
-        )}
-        {inspect !== null && (
-          <>
-            <span className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink" role="status">
-              <span>
-                {inspect.file_count.toLocaleString()} files · {byteSize(inspect.total_bytes)}
-                {inspect.truncated ? "+" : ""}
-              </span>
-              {inspect.is_config &&
-                (signedIn(inspect.login) ? (
-                  <span className="flex items-center gap-1.5 text-success">
-                    <Check />
-                    Signed in
-                  </span>
-                ) : (
-                  <span className="text-muted">Needs sign-in</span>
-                ))}
-            </span>
-            {inspect.keychain_bound && (
-              <span className="text-xs leading-relaxed text-muted" data-testid="first-run-folder-keychain">
-                Its sign-in is kept in the macOS Keychain for the original folder, so you'll sign in once more after
-                bringing it in.
-              </span>
-            )}
-            {inspect.folders.length > 0 && (
-              <Disclosure className="text-xs text-muted" summary="What's in it">
-                <ul className="mt-2 flex flex-col gap-0.5" data-testid="source-breakdown">
-                  {inspect.folders.slice(0, 5).map((entry) => (
-                    <li key={entry.name} className="flex max-w-md items-center justify-between gap-4">
-                      <span className="truncate font-mono">{entry.name}</span>
-                      <span>{byteSize(entry.bytes)}</span>
-                    </li>
-                  ))}
-                </ul>
-              </Disclosure>
-            )}
-          </>
-        )}
-      </div>
-      {inspect !== null && !inspect.is_config && (
-        <p className="rounded-xl bg-danger-soft px-4 py-3 text-sm text-ink" role="alert" data-testid="source-not-config">
-          This folder doesn't look like a {toolName} app's folder: no settings, sign-in or session history in it.
-        </p>
-      )}
-      {inspect !== null && inspect.is_config && inspect.already_managed && (
-        <p className="rounded-xl bg-surface-2 px-4 py-3 text-sm text-ink" role="status" data-testid="first-run-folder-managed">
-          This folder is already in AI Juggler.
-        </p>
-      )}
-      {usable && large && (
-        <SetupNote block testId="first-run-folder-large">
-          Its session history is large ({byteSize(inspect.total_bytes)}). Bring in the settings only, or set up a
-          new app instead.
-        </SetupNote>
-      )}
-      {usable && (
-        <label className="flex max-w-md flex-col gap-1.5 text-sm font-medium text-ink">
-          Name
-          <input autoCorrect="off" autoCapitalize="off" spellCheck={false}
-            value={label}
-            onChange={(event) => setLabel(event.target.value)}
-            className="rounded-lg border border-hairline bg-surface px-3 py-2.5 text-section font-normal text-ink outline-none focus:border-accent/60"
-            data-testid="first-run-folder-name"
-          />
-        </label>
-      )}
-      {/* 0.5.1 critique (39-import f-moved, f-duplicate): a folder that
-          moved, or is in already, is said in the problem box the other
-          states use, and Bring it in leaves (it can only fail again). */}
-      {problem && (
-        <div
-          className={
-            "flex flex-wrap items-center gap-3 text-sm " +
-            (problem.kind === "moved" ? "rounded-xl bg-danger-soft px-4 py-3" : problem.kind === "duplicate" ? "rounded-xl bg-surface-2 px-4 py-3" : "")
-          }
-          role="alert"
-          data-testid={`first-run-folder-${problem.kind}`}
-        >
-          <span className={problem.kind === "other" ? "text-danger" : "text-ink"}>{problem.text}</span>
-          {problem.kind === "duplicate" && (
-            <Button size="sm" variant="secondary" onClick={onDone}>
-              Done
-            </Button>
-          )}
-        </div>
-      )}
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex flex-wrap items-center gap-5 text-sm">
-          <button type="button" className="text-muted hover:text-ink hover:underline" onClick={onBack}>
-            Back
-          </button>
-          <button type="button" className="text-muted hover:text-ink hover:underline" onClick={onPickAgain} data-testid="first-run-folder-again">
-            Pick a different folder…
-          </button>
-          {large && (
-            <button type="button" className="text-muted hover:text-ink hover:underline" onClick={onAddFresh}>
-              Set up a new app instead
-            </button>
-          )}
-        </div>
-        {usable && problem?.kind !== "moved" && problem?.kind !== "duplicate" && (
-          <Button
-            variant="primary"
-            disabled={busy || label.trim().length === 0}
-            onClick={() => void bringIn(large)}
-            data-testid="first-run-folder-bring-in"
-          >
-            {busy ? "Bringing it in…" : large ? "Bring in settings only" : "Bring it in"}
-          </Button>
-        )}
-      </div>
-    </div>
-  );
-}
-
 export function FirstRun({
   onDone,
   openLoginTerminal,
@@ -1049,6 +835,7 @@ export function FirstRun({
           onImported={added}
           onDone={onDone}
           wizard={mode === "first-run"}
+          slots={embedded ? { foot: footSlot ?? null, end: footEnd ?? null, preview: previewSlot ?? null, summary: summarySlot ?? null } : undefined}
         />
       )}
       {step === "signin" && <SigninStep queue={queue} provider={primary} openLoginTerminal={openLoginTerminal} onDone={toAccess} wizard={mode === "first-run"} footEnd={embedded ? footEnd : undefined} skipRef={embedded ? skipSignin : undefined} />}

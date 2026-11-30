@@ -3844,7 +3844,6 @@ for (const theme of THEMES) {
       const panel = page.getByTestId("first-run-folder-check");
       await expect(panel).toContainText("128 files");
       await expect(page.getByTestId("first-run-folder-keychain")).toContainText("macOS Keychain");
-      await panel.getByText("What's in it").click();
       await expect(page.getByTestId("source-breakdown")).toContainText("projects/");
       await page.screenshot({
         path: resolve(GALLERY, `39-import/f-normal-${vp.name}-${theme}.png`),

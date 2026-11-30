@@ -1330,13 +1330,13 @@ for (const theme of ["dark", "light"] as const) {
     await page.getByRole("button", { name: "Add from another folder…" }).click();
     const panel = page.getByTestId("first-run-folder-check");
     await expect(panel).toBeVisible();
-    await panel.getByText("What's in it").click();
-    // The breakdown is a real list with items a screen reader counts.
+    // AJ-E3619 rank 16: what it copies is in view (no fold); a real list
+    // with items a screen reader counts.
     const breakdown = page.getByTestId("source-breakdown");
     await expect(breakdown).toBeVisible();
     expect(await breakdown.locator("li").count()).toBeGreaterThan(0);
     // Sizes are text (never colour-only).
-    await expect(panel).toContainText("projects/");
+    await expect(breakdown).toContainText("projects/");
     const confirmed = await scanSeriousWithConfirm(page);
     expect(confirmed).toHaveLength(0);
     // A rejected folder announces itself (role=alert) and stays axe-clean.
