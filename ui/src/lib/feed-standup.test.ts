@@ -134,6 +134,15 @@ describe("AJ-E3705 Part B — the stand-up's rules", () => {
     expect(text([...told.lead, ...told.rest])).toBe("Rewrote the date parser so it reads ISO week dates. 4 files changed, and all 92 tests pass. Finished; nothing waits on you.");
   });
 
+  it("AJ-E3708: says the agent's task list as its tool keeps it, and nothing when it keeps none", () => {
+    const parser = lab()[0]!;
+    const counted = { ...parser, facts: { ...parser.facts, turn: { ...parser.facts.turn!, tasks: { done: 2, total: 3 } } } };
+    expect(text([...turnStory(counted).lead, ...turnStory(counted).rest])).toBe("Rewrote the date parser so it reads ISO week dates. 4 files changed, 2 of 3 tasks done, and all 92 tests pass. Finished; nothing waits on you.");
+    const all = { ...parser, facts: { ...parser.facts, turn: { ...parser.facts.turn!, tasks: { done: 3, total: 3 } } } };
+    expect(text(turnStory(all).rest)).toContain("4 files changed, all 3 tasks done, and all 92 tests pass.");
+    expect(text(turnStory(parser).rest)).toContain("4 files changed, and all 92 tests pass.");
+  });
+
   it("else names the session as a chip, then the lead: \"<chip>: <lead>\"", () => {
     const cart = lab()[6]!;
     expect(coversTitle("added the cart endpoints, but the refund one isn't done", "Cart endpoints")).toBe(true);

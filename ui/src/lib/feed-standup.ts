@@ -150,16 +150,29 @@ function testsClause(turn: Turn): string | null {
   }
 }
 
-/** What the turn changed and its tests, as one clause ("4 files changed,
- * and all 92 tests pass"); `withFiles` false when the lead said the files. */
+/** AJ-E3708: the agent's task list, as its tool keeps it ("2 of 3 tasks
+ * done", "all 3 tasks done"); none when it keeps none. */
+function tasksClause(turn: Turn): string | null {
+  const tasks = turn.tasks;
+  if (!tasks || tasks.total === 0) return null;
+  if (tasks.done === tasks.total && tasks.total > 1) return `all ${plural(tasks.total, "task")} done`;
+  return `${tasks.done} of ${plural(tasks.total, "task")} done`;
+}
+
+/** What the turn changed, its task list and its tests, as one clause ("4
+ * files changed, and all 92 tests pass"); `withFiles` false when the lead
+ * said the files. */
 function factsClause(item: Pick<FeedItemInfo, "facts">, withFiles = true): string | null {
   const turn = item.facts.turn;
   const files = item.facts.changes?.files ?? 0;
   const parts: string[] = [];
   if (withFiles && files > 0) parts.push(`${plural(files, "file")} changed`);
   if (withFiles && files === 0 && turn && turn.commands > 0 && !turn.failed_command) parts.push(`ran ${plural(turn.commands, "command")}, changed no files`);
+  const tasks = turn ? tasksClause(turn) : null;
+  if (tasks) parts.push(tasks);
   const tests = turn ? testsClause(turn) : null;
   if (tests) parts.push(tests);
+  if (parts.length > 2) return `${parts.slice(0, -1).join(", ")}, and ${parts[parts.length - 1]}`;
   return parts.length > 0 ? parts.join(", and ") : null;
 }
 

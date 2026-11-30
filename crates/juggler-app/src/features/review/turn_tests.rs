@@ -42,6 +42,7 @@ fn call(command: &str, failed: bool, kind: Option<&str>) -> TurnCallInfo {
         failed,
         result_kind: kind.map(str::to_owned),
         at_ms: None,
+        tasks: None,
     }
 }
 

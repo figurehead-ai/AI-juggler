@@ -20,6 +20,7 @@ fn view(request: &str, reply: &str) -> TurnView {
         test_runs: 1,
         last: Some(Run::Passed),
         hidden: 0,
+        tasks: None,
     };
     let facts = review(&Facts {
         turn: "",

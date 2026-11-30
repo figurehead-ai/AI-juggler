@@ -76,6 +76,8 @@ pub struct Runs {
     pub last: Option<Run>,
     /// Earlier calls the page's reader didn't keep (not in the counts).
     pub hidden: u32,
+    /// AJ-E3708: the task list its last list-writing call wrote, as a count.
+    pub tasks: Option<juggler_adapter::excerpts::TaskTally>,
 }
 
 impl Runs {
@@ -145,6 +147,12 @@ pub fn runs_of(turns: &[&TurnInfo]) -> Runs {
     };
     runs.hidden = steps().map(|b| b.hidden).sum();
     for call in steps().flat_map(|b| &b.calls) {
+        if let Some(tasks) = call.tasks {
+            runs.tasks = Some(juggler_adapter::excerpts::TaskTally {
+                done: tasks.done,
+                total: tasks.total,
+            });
+        }
         match runs.by_tool.iter_mut().find(|(t, _)| *t == call.tool) {
             Some((_, n)) => *n += 1,
             None => runs.by_tool.push((call.tool.clone(), 1)),

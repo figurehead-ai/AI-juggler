@@ -379,6 +379,19 @@ pub fn handle(state: &Arc<AppState>, report: &Report) -> Response {
         return Response::refused(Refusal::Unknown, "This session's report key isn't current.");
     };
     logged(Some(&session), report, None);
+    // AJ-E3708: the turn's closing words, which the hook sends in a report
+    // of their own once the app asked: kept for the feed's excerpt (Last
+    // messages on), keyed by the transcript the session's own record
+    // links, never a path the report names; no state changes.
+    if let Some(words) = report.hook.words.as_deref() {
+        if crate::features::conversations::last_messages::enabled(state)
+            && let Some(path) = linked_transcript(state, &session)
+        {
+            let words: String = words.chars().take(wire::WORDS_MAX).collect();
+            crate::features::feed::excerpts::heard(&path, &words, Timestamp::now().millis());
+        }
+        return Response::ok(serde_json::json!({}));
+    }
     // AJ-E2401: what a command the tool ran started is named on the
     // Processes page ("Started by Bash: npm run dev"), from memory only.
     if let Some(label) = started_label(&report.hook) {
@@ -400,7 +413,20 @@ pub fn handle(state: &Arc<AppState>, report: &Report) -> Response {
         .contains(&report.hook.event.as_str())
         .then(|| crate::features::messages::delivery::note_for(state, &session))
         .flatten();
+    // AJ-E3708: a hook its adapter wrote to name the agent's closing words
+    // sends them only when asked: asked while Last messages is on.
+    if crate::features::conversations::last_messages::enabled(state) {
+        return Response::ok(serde_json::json!({"note": note, "words": true}));
+    }
     Response::ok(serde_json::json!({"note": note}))
+}
+
+/// The transcript `session`'s own record links (set from its reports,
+/// inside its Account's folder).
+fn linked_transcript(state: &AppState, session: &SessionId) -> Option<std::path::PathBuf> {
+    let storage = state.storage.lock().ok()?;
+    let record = storage.sessions().get(session).ok()?;
+    record.transcript_ref.map(|linked| linked.path)
 }
 
 /// Debug mode's log keeps the reports (rc7 walk: reports arrived, the

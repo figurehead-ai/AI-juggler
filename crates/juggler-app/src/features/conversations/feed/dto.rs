@@ -37,6 +37,10 @@ pub struct TurnCallInfo {
     /// When it was made (epoch ms).
     #[ts(type = "number | null")]
     pub at_ms: Option<i64>,
+    /// AJ-E3708: the task list it wrote, as a count, when it writes one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional = nullable)]
+    pub tasks: Option<crate::features::feed::dto::FeedTasksInfo>,
 }
 
 /// A part of a turn.
@@ -284,5 +288,8 @@ fn call_info(step: &Step) -> TurnCallInfo {
         failed: step.result.as_ref().is_some_and(|result| result.failed),
         result_kind: step.result.as_ref().and_then(|result| result.kind.clone()),
         at_ms: step.at_ms,
+        tasks: input
+            .tasks
+            .map(crate::features::feed::dto::FeedTasksInfo::from),
     }
 }

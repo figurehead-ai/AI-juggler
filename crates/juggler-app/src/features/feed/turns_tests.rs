@@ -1102,7 +1102,7 @@ fn a_stand_ins_open_turn_measured() {
         let read = started.elapsed();
         let turns = crate::features::review::turn::shown(&again).unwrap();
         let started = std::time::Instant::now();
-        let told = super::ends_from(turns);
+        let told = super::ends_from(&path, turns);
         let facts = started.elapsed();
         let started = std::time::Instant::now();
         let bare = crate::features::review::turn::ends_in(turns);

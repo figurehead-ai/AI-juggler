@@ -162,6 +162,33 @@ pub struct FeedTurnInfo {
     pub tests: Option<String>,
     /// How many test runs.
     pub test_runs: u32,
+    /// AJ-E3708: the agent's task list or plan, as a count ("3 of 7 tasks
+    /// done"): the last one its calls in the turn wrote, else, for a
+    /// conversation's newest turn, the list its tool keeps beside the
+    /// session; none when it keeps none (newer Claude models write none
+    /// by default), never guessed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional = nullable)]
+    pub tasks: Option<FeedTasksInfo>,
+}
+
+/// AJ-E3708: a task list's count.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, ts_rs::TS)]
+#[ts(export, export_to = "../../../ui/src/types/generated/")]
+pub struct FeedTasksInfo {
+    /// Items marked done.
+    pub done: u32,
+    /// Every item on the list.
+    pub total: u32,
+}
+
+impl From<juggler_adapter::excerpts::TaskTally> for FeedTasksInfo {
+    fn from(tally: juggler_adapter::excerpts::TaskTally) -> Self {
+        Self {
+            done: tally.done,
+            total: tally.total,
+        }
+    }
 }
 
 /// AJ-E3705: one tool's calls in a turn.

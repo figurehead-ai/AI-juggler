@@ -7,10 +7,17 @@
 //!   event, the tool's session id and transcript path, the tool's name, a
 //!   bounded summary of what it asks (a command, a file, a question), a
 //!   notification's type word and a stop reason. Nothing else is kept or
-//!   sent: no message text, no tool output, no environment.
+//!   sent: no message text (but the closing words below), no tool output,
+//!   no environment.
 //! - It sends one line to the app's socket with the session's **report
 //!   key** (its own environment, [`REPORT_TOKEN_ENV`]) and waits at most
 //!   [`WAIT`] for the answer.
+//! - AJ-E3708: a hook the adapter wrote with `--words <pointer>` (Claude
+//!   Code's `Stop`, `/last_assistant_message`) may send the agent's
+//!   closing words, bounded ([`WORDS_MAX`]), in a second report of their
+//!   own, and only when the app's answer to the first asks for them
+//!   (`{"words": true}`: Last messages is on). Otherwise no message text
+//!   leaves the hook.
 //! - It always exits 0 and never decides anything: a `PermissionRequest`
 //!   hook prints nothing, which leaves the tool's own dialog to the user,
 //!   and it never holds the tool up.
@@ -28,7 +35,7 @@ use serde_json::Value;
 
 use crate::client::send_line;
 use crate::wire::{
-    HOOK_EVENTS, HookReport, REPORT_TOKEN_ENV, Report, SOCKET_ENV, SUMMARY_MAX, VERSION,
+    HOOK_EVENTS, HookReport, REPORT_TOKEN_ENV, Report, SOCKET_ENV, SUMMARY_MAX, VERSION, WORDS_MAX,
 };
 
 /// The events whose hook may print a note (Claude Code adds a hook's
@@ -103,37 +110,101 @@ pub fn report_of(event: &str, input: &str) -> Option<HookReport> {
         summary: summary_of(tool_input),
         kind: text(&value, "/notification_type").map(|kind| line(&kind)),
         reason: reason.map(|reason| line(&reason)),
+        words: None,
     })
 }
 
-/// The hook's input (at most [`INPUT_MAX`] bytes of `stdin`) as
-/// `event`'s report.
-fn read_report(event: &str, stdin: impl Read) -> Option<HookReport> {
+/// The hook's input: at most [`INPUT_MAX`] bytes of `stdin`.
+fn read_input(stdin: impl Read) -> Option<String> {
     let mut input = String::new();
     stdin
         .take(u64::try_from(INPUT_MAX).unwrap_or(u64::MAX))
         .read_to_string(&mut input)
         .ok()?;
-    report_of(event, &input)
+    Some(input)
+}
+
+/// The hook's input (at most [`INPUT_MAX`] bytes of `stdin`) as
+/// `event`'s report.
+fn read_report(event: &str, stdin: impl Read) -> Option<HookReport> {
+    report_of(event, &read_input(stdin)?)
+}
+
+/// AJ-E3708: the agent's closing words at `pointer` in the hook's
+/// `input`: control characters but line breaks as spaces, at most
+/// [`WORDS_MAX`] characters (their opening), trimmed; `None` when there
+/// are none.
+#[must_use]
+pub fn words_at(input: &str, pointer: &str) -> Option<String> {
+    let value: Value = serde_json::from_str(input).ok()?;
+    let words: String = value
+        .pointer(pointer)?
+        .as_str()?
+        .chars()
+        .map(|c| if c.is_control() && c != '\n' { ' ' } else { c })
+        .take(WORDS_MAX)
+        .collect();
+    let words = words.trim();
+    (!words.is_empty()).then(|| words.to_owned())
+}
+
+/// Whether the app's `answer` asks for the turn's closing words.
+fn wants_words(answer: &str) -> bool {
+    serde_json::from_str::<crate::wire::Response>(answer.trim())
+        .ok()
+        .and_then(|response| response.result)
+        .is_some_and(|result| result.get("words").and_then(Value::as_bool) == Some(true))
 }
 
 /// Runs the hook: reads stdin, reports, and returns what to print (a
 /// note's JSON on [`NOTE_EVENTS`], else nothing). The exit code is always
-/// 0 (the caller's), whatever happened.
-pub fn run(event: &str, stdin: impl Read) -> Option<String> {
-    let hook = read_report(event, stdin)?;
+/// 0 (the caller's), whatever happened. `words`: where the agent's closing
+/// words are in the input (AJ-E3708), sent only when the app asks.
+pub fn run(event: &str, words: Option<&str>, stdin: impl Read) -> Option<String> {
+    let input = read_input(stdin)?;
+    let hook = report_of(event, &input)?;
     let token = std::env::var(REPORT_TOKEN_ENV).unwrap_or_default();
     let socket = std::env::var_os(SOCKET_ENV).map(PathBuf::from)?;
     if token.is_empty() {
         return None; // not a session AI Juggler started with reports on
     }
+    let words = words.and_then(|pointer| words_at(&input, pointer));
+    exchange(event, hook, words, &socket, &token)
+}
+
+/// [`run`]'s exchange with the app at `socket`: the report, then, when
+/// the app asks and the hook has them, the closing words in their own.
+fn exchange(
+    event: &str,
+    hook: HookReport,
+    words: Option<String>,
+    socket: &std::path::Path,
+    token: &str,
+) -> Option<String> {
+    let follow = words.map(|words| HookReport {
+        event: hook.event.clone(),
+        tool_session: hook.tool_session.clone(),
+        transcript: hook.transcript.clone(),
+        words: Some(words),
+        ..HookReport::default()
+    });
     let report = Report {
         v: VERSION,
-        token,
+        token: token.to_owned(),
         hook,
     };
     let line = serde_json::to_string(&report).ok()?;
-    let answer = send_line(&socket, &line, WAIT).ok()?;
+    let answer = send_line(socket, &line, WAIT).ok()?;
+    if let Some(follow) = follow.filter(|_| wants_words(&answer)) {
+        let report = Report {
+            v: VERSION,
+            token: token.to_owned(),
+            hook: follow,
+        };
+        if let Ok(line) = serde_json::to_string(&report) {
+            let _ = send_line(socket, &line, WAIT);
+        }
+    }
     note_output(event, &answer)
 }
 
@@ -242,6 +313,95 @@ mod tests {
         assert_eq!(
             value["hookSpecificOutput"]["additionalContext"],
             "AI Juggler: 1 unread message from Planner."
+        );
+    }
+
+    /// AJ-E3708: the app answers each report; this fake keeps every line
+    /// it was sent and answers the first with `first`, the rest with `{}`.
+    #[cfg(unix)]
+    fn app_answering(
+        listener: std::os::unix::net::UnixListener,
+        first: &'static str,
+        reports: usize,
+    ) -> std::thread::JoinHandle<Vec<crate::wire::Report>> {
+        use std::io::{BufRead, Write};
+        std::thread::spawn(move || {
+            let mut sent = Vec::new();
+            for n in 0..reports {
+                let (stream, _) = listener.accept().unwrap();
+                let mut line = String::new();
+                std::io::BufReader::new(&stream)
+                    .read_line(&mut line)
+                    .unwrap();
+                sent.push(serde_json::from_str(line.trim()).unwrap());
+                let mut stream = stream;
+                let answer = if n == 0 { first } else { r#"{"result":{}}"# };
+                stream.write_all(format!("{answer}\n").as_bytes()).unwrap();
+            }
+            sent
+        })
+    }
+
+    const STOP: &str = r#"{"session_id":"s","transcript_path":"/h/p/s.jsonl","hook_event_name":"Stop",
+        "stop_hook_active":false,"last_assistant_message":"Fixed the login race.\nAll 212 tests pass.\u0007"}"#;
+
+    /// AJ-E3708: the closing words go only when the app asks for them, in
+    /// a report of their own after the state report, bounded; the state
+    /// report itself carries none.
+    #[cfg(unix)]
+    #[test]
+    fn the_closing_words_go_only_when_the_app_asks_in_their_own_report() {
+        let root = tempfile::tempdir().unwrap();
+        let (socket, listener) = crate::test_support::agent_socket(root.path());
+        let app = app_answering(listener, r#"{"result":{"note":null,"words":true}}"#, 2);
+        let words = super::words_at(STOP, "/last_assistant_message");
+        let hook = report_of("Stop", STOP).unwrap();
+        assert_eq!(super::exchange("Stop", hook, words, &socket, "key"), None);
+        let sent = app.join().unwrap();
+        assert_eq!(sent.len(), 2);
+        assert_eq!(
+            sent[0].hook.words, None,
+            "the state report carries no words"
+        );
+        assert_eq!(sent[1].token, "key");
+        assert_eq!(sent[1].hook.event, "Stop");
+        assert_eq!(sent[1].hook.transcript.as_deref(), Some("/h/p/s.jsonl"));
+        assert_eq!(
+            sent[1].hook.words.as_deref(),
+            Some("Fixed the login race.\nAll 212 tests pass.")
+        );
+        assert_eq!(
+            (sent[1].hook.summary.as_ref(), sent[1].hook.tool.as_ref()),
+            (None, None)
+        );
+    }
+
+    /// AJ-E3708: Last messages off (the app doesn't ask): one report, no
+    /// words sent.
+    #[cfg(unix)]
+    #[test]
+    fn no_words_leave_the_hook_when_the_app_does_not_ask() {
+        let root = tempfile::tempdir().unwrap();
+        let (socket, listener) = crate::test_support::agent_socket(root.path());
+        let app = app_answering(listener, r#"{"result":{"note":null}}"#, 1);
+        let words = super::words_at(STOP, "/last_assistant_message");
+        let hook = report_of("Stop", STOP).unwrap();
+        assert_eq!(super::exchange("Stop", hook, words, &socket, "key"), None);
+        let sent = app.join().unwrap();
+        assert_eq!(sent.len(), 1);
+        assert_eq!(sent[0].hook.words, None);
+    }
+
+    #[test]
+    fn closing_words_are_read_at_their_pointer_and_bounded() {
+        assert_eq!(super::words_at(STOP, "/missing"), None);
+        assert_eq!(super::words_at("not json", "/last_assistant_message"), None);
+        let long =
+            serde_json::json!({"last_assistant_message": "a".repeat(crate::wire::WORDS_MAX + 5)})
+                .to_string();
+        assert_eq!(
+            super::words_at(&long, "/last_assistant_message").map(|w| w.chars().count()),
+            Some(crate::wire::WORDS_MAX)
         );
     }
 

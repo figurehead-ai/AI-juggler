@@ -1120,4 +1120,98 @@ mod first_report_tests {
             );
         }
     }
+
+    /// AJ-E3708: the app asks a hook for the turn's closing words only
+    /// while Last messages is on; the words come in a report of their own,
+    /// change no state, and are kept for the feed under the transcript the
+    /// session's own record links, never a path the report names.
+    #[test]
+    fn a_stop_hooks_closing_words_are_asked_for_and_kept_only_with_last_messages_on() {
+        use juggler_agentbridge::wire::{HookReport, Report, VERSION};
+        let dir = tempfile::tempdir().unwrap();
+        let (state, _clock) = clocked(dir.path(), &["sess-words"]);
+        let session = SessionId::new("sess-words");
+        let token = state
+            .agent_bridge
+            .mint_reports(&state.data_dir, &session, &|_| false)
+            .unwrap();
+        let native = "33333333-2222-4333-8444-555555555555";
+        let folder = dir.path().join("state/projects/-w");
+        std::fs::create_dir_all(&folder).unwrap();
+        let file = folder.join(format!("{native}.jsonl"));
+        std::fs::write(&file, "{}\n").unwrap();
+        let elsewhere = dir.path().join("other.jsonl");
+        let send = |hook: HookReport| {
+            reports::handle(
+                &state,
+                &Report {
+                    v: VERSION,
+                    token: token.clone(),
+                    hook,
+                },
+            )
+        };
+        let stop = || {
+            let input = format!(
+                r#"{{"session_id":"{native}","transcript_path":"{}","hook_event_name":"Stop","last_assistant_message":"Fixed it."}}"#,
+                file.display()
+            );
+            juggler_agentbridge::hook::report_of("Stop", &input).unwrap()
+        };
+        let words = |text: &str| HookReport {
+            event: "Stop".to_owned(),
+            tool_session: Some(native.to_owned()),
+            transcript: Some(elsewhere.display().to_string()),
+            words: Some(text.to_owned()),
+            ..HookReport::default()
+        };
+        let answer = send(stop());
+        assert_eq!(
+            answer.result.as_ref().unwrap()["words"],
+            true,
+            "asked: {answer:?}"
+        );
+        assert_eq!(state_of(&state, "sess-words").as_deref(), Some("idle"));
+        let before = juggler_core::model::Timestamp::now().millis() - 1_000;
+        let answer = send(words("Fixed the login race. All 212 tests pass."));
+        assert!(answer.refused.is_none(), "{answer:?}");
+        assert_eq!(
+            state_of(&state, "sess-words").as_deref(),
+            Some("idle"),
+            "no state changed"
+        );
+        let linked = file.canonicalize().unwrap();
+        assert_eq!(
+            crate::features::feed::excerpts::hook_words(&linked, before, None).as_deref(),
+            Some("Fixed the login race. All 212 tests pass."),
+            "kept under the linked transcript"
+        );
+        assert_eq!(
+            crate::features::feed::excerpts::hook_words(&elsewhere, before, None),
+            None,
+            "never under the path the report names"
+        );
+        // Last messages off: not asked, and words sent anyway aren't kept.
+        state
+            .storage
+            .lock()
+            .unwrap()
+            .app_settings()
+            .set(
+                crate::features::conversations::last_messages::SETTING_KEY,
+                "0",
+            )
+            .unwrap();
+        let answer = send(stop());
+        assert!(
+            answer.result.as_ref().unwrap().get("words").is_none(),
+            "{answer:?}"
+        );
+        crate::features::feed::excerpts::forget_heard();
+        send(words("Off: never kept."));
+        assert_eq!(
+            crate::features::feed::excerpts::hook_words(&linked, before, None),
+            None
+        );
+    }
 }

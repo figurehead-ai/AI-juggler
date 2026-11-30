@@ -154,8 +154,9 @@ pub enum Command {
     /// E18: share the text on stdin as a doc called this.
     Share(String),
     /// AJ-E2306: a tool's hook reporting its session's state
-    /// (`hook <event>`, the tool's JSON on stdin).
-    Hook(String),
+    /// (`hook <event>`, the tool's JSON on stdin). AJ-E3708: with
+    /// `--words <pointer>`, where the agent's closing words are in it.
+    Hook(String, Option<String>),
     /// AJ-E3013: AI Juggler's connector's hook in a desktop app's session
     /// (`hook <event> --connector`): the inbox note, attested, and nothing
     /// in a session AI Juggler started (its launch's own hooks report).
@@ -197,7 +198,11 @@ pub fn parse(args: &[String]) -> Result<Command, String> {
         ["--probe-shell"] => Ok(Command::ProbeShell),
         [] | ["--help" | "-h" | "help"] => Ok(Command::Help),
         ["--version" | "-V"] => Ok(Command::Version),
-        ["hook", event] => Ok(Command::Hook((*event).to_owned())),
+        ["hook", event] => Ok(Command::Hook((*event).to_owned(), None)),
+        ["hook", event, flag, pointer] if *flag == crate::wire::WORDS_ARG => Ok(Command::Hook(
+            (*event).to_owned(),
+            Some((*pointer).to_owned()),
+        )),
         ["hook", event, "--connector"] => Ok(Command::ConnectorHook((*event).to_owned())),
         ["whoami"] => Ok(call_of(Call::Whoami, Args::default())),
         ["roster" | "pool_roster"] => Ok(call_of(Call::PoolRoster, Args::default())),
@@ -424,6 +429,24 @@ mod tests {
 
     fn words(line: &str) -> Vec<String> {
         line.split_whitespace().map(str::to_owned).collect()
+    }
+
+    /// AJ-E3708: a hook names where its closing words are with `--words`;
+    /// without it, it names none.
+    #[test]
+    fn a_hook_may_name_where_its_closing_words_are() {
+        assert_eq!(
+            parse(&words("hook Stop --words /last_assistant_message")),
+            Ok(Command::Hook(
+                "Stop".to_owned(),
+                Some("/last_assistant_message".to_owned())
+            ))
+        );
+        assert_eq!(
+            parse(&words("hook Stop")),
+            Ok(Command::Hook("Stop".to_owned(), None))
+        );
+        assert!(parse(&words("hook Stop --other /x")).is_err());
     }
 
     #[test]

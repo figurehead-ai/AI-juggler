@@ -622,7 +622,8 @@ pub fn start(state: &Arc<AppState>) {
 }
 
 /// The subagent lists, the app icons, the search index, the counts on
-/// pages, the Floor's logos, Bot's conversation and the AI models.
+/// pages, the Floor's logos, the feed's excerpts, Bot's conversation and
+/// the AI models.
 pub fn register_defaults(state: &Arc<AppState>) {
     state
         .cache
@@ -644,6 +645,10 @@ pub fn register_defaults(state: &Arc<AppState>) {
     state
         .cache
         .register(crate::features::floor::logos::local_cache(&state.data_dir));
+    // AJ-E3708: the feed's excerpts and the turns they're read with.
+    state
+        .cache
+        .register(crate::features::feed::excerpts::local_cache(state));
     // AJ-E3808: Bot's conversation, which only a clear the user asks
     // for empties (Clear cache, Clear the conversation).
     state

@@ -30,7 +30,7 @@ use std::time::{Duration, Instant};
 
 use juggler_adapters::turn_changes::SLACK_MS;
 
-use super::dto::{FeedItemInfo, FeedToolInfo, FeedTurnInfo};
+use super::dto::{FeedItemInfo, FeedTasksInfo, FeedToolInfo, FeedTurnInfo};
 use crate::features::bot::guard::guard;
 use crate::features::conversations::feed::dto::TurnInfo;
 use crate::features::conversations::last_messages::{self, Ask, Following, TURNS_MAX};
@@ -174,10 +174,47 @@ pub fn kept(path: &Path) -> Option<Arc<Vec<TurnEnd>>> {
 #[cfg(test)]
 pub(crate) static FORGETTING: std::sync::RwLock<()> = std::sync::RwLock::new(());
 
-/// Forgets every transcript read (Last messages turned off).
+/// Forgets every transcript read (Last messages turned off, the cache
+/// cleared: `feed::excerpts`).
 pub fn forget() {
     if let Ok(mut kept) = KEPT.lock() {
         kept.clear();
+    }
+}
+
+/// AJ-E3708: the bytes of words the kept reads hold (each turn's request,
+/// excerpt, question and lead), for the cache's size.
+#[must_use]
+pub fn kept_bytes() -> usize {
+    let words = |facts: &FeedTurnInfo| {
+        [
+            &facts.request,
+            &facts.excerpt,
+            &facts.question,
+            &facts.said,
+            &facts.not_done,
+            &facts.failed_command,
+        ]
+        .iter()
+        .map(|text| text.as_ref().map_or(0, String::len))
+        .sum::<usize>()
+    };
+    KEPT.lock().map_or(0, |kept| {
+        kept.values()
+            .flat_map(|was| was.ends.iter())
+            .map(|end| words(&end.facts))
+            .sum()
+    })
+}
+
+/// AJ-E3708: the turn-end hook's words came for the transcript at
+/// `path`: what was kept of it is let go, so its next read quotes them
+/// (once per turn end of a session AI Juggler started; read from the
+/// file's end, within the page's budget).
+pub fn reread(path: &Path) {
+    if let Ok(mut kept) = KEPT.lock() {
+        let real = path.canonicalize().ok();
+        kept.retain(|at, _| !(at == path || real.as_deref().is_some_and(|real| at == real)));
     }
 }
 
@@ -286,7 +323,7 @@ fn whole_following(path: &Path) -> Option<Reading> {
             ..Ask::default()
         },
     );
-    let mut ends = ends_from(shown(&page).ok()?);
+    let mut ends = ends_from(path, shown(&page).ok()?);
     keep_newest(&mut ends);
     Some(trimmed(ends, following))
 }
@@ -324,7 +361,7 @@ fn followed(path: &Path, was: &Was, mut following: Box<Following>) -> Option<Rea
         .filter(|end| end.offset < first)
         .cloned()
         .collect();
-    ends.extend(ends_from(turns));
+    ends.extend(ends_from(path, turns));
     keep_newest(&mut ends);
     let (ends, following) = trimmed(ends, Some(*following));
     Some((ends, following))
@@ -357,7 +394,7 @@ fn grown(path: &Path, was: &Was) -> Option<Reading> {
         .filter(|end| end.offset < from)
         .cloned()
         .collect();
-    ends.extend(ends_from(turns));
+    ends.extend(ends_from(path, turns));
     keep_newest(&mut ends);
     Some(trimmed(ends, following))
 }
@@ -367,28 +404,60 @@ fn keep_newest(ends: &mut Vec<TurnEnd>) {
     ends.drain(..over);
 }
 
-/// Each turn of a read with its request and an answer, as a turn end;
-/// the last one's facts left [`TurnEnd::pending`] while it ends on its
-/// calls (at work).
-fn ends_from(turns: &[TurnInfo]) -> Vec<TurnEnd> {
-    ends_in(turns)
-        .into_iter()
-        .filter_map(|end| {
+/// Each turn of a read of the transcript at `path` with its request and
+/// an answer, as a turn end; the last one's facts left
+/// [`TurnEnd::pending`] while it ends on its calls (at work).
+fn ends_from(path: &Path, turns: &[TurnInfo]) -> Vec<TurnEnd> {
+    let found = ends_in(turns);
+    let times: Vec<Option<i64>> = found.iter().map(|end| turns[end.end].at_ms).collect();
+    found
+        .iter()
+        .enumerate()
+        .filter_map(|(n, end)| {
             let pending = end.last && !end.on_words;
+            let at_ms = times[n]?;
+            let next = times.get(n + 1).copied().flatten();
             Some(TurnEnd {
                 offset: turns[end.start].offset,
-                at_ms: turns[end.end].at_ms?,
+                at_ms,
                 last: end.last,
                 on_words: end.on_words,
                 facts: if pending {
                     FeedTurnInfo::default()
                 } else {
-                    facts_of(read_in(turns, Some(end.start), end.end))
+                    facts_from(
+                        path,
+                        read_in(turns, Some(end.start), end.end),
+                        at_ms,
+                        next,
+                        end.last,
+                    )
                 },
                 pending,
             })
         })
         .collect()
+}
+
+/// AJ-E3708: a turn's facts from the sources its adapter declares: the
+/// turn-end hook's words in place of the transcript's reply when they
+/// came for it, and, for the transcript's newest turn whose calls wrote
+/// no task list, the list its tool keeps beside the session.
+fn facts_from(
+    path: &Path,
+    mut turn: TurnRead,
+    at_ms: i64,
+    next_ms: Option<i64>,
+    newest: bool,
+) -> FeedTurnInfo {
+    if let Some(words) = super::excerpts::hook_words(path, at_ms, next_ms) {
+        turn.reply = Some(words);
+    }
+    let mut facts = facts_of(turn);
+    if newest && facts.tasks.is_none() {
+        facts.tasks = juggler_adapters::task_lists::beside(path).map(FeedTasksInfo::from);
+    }
+    facts
 }
 
 /// The facts of `end`, one of the transcript at `path`'s turn ends: as
@@ -410,7 +479,13 @@ fn facts_at(path: &Path, end: &TurnEnd) -> Option<FeedTurnInfo> {
     let found = ends_in(turns)
         .into_iter()
         .find(|at| turns[at.start].offset == end.offset)?;
-    let facts = facts_of(read_in(turns, Some(found.start), found.end));
+    let facts = facts_from(
+        path,
+        read_in(turns, Some(found.start), found.end),
+        end.at_ms,
+        None,
+        end.last,
+    );
     if let Ok(mut kept) = KEPT.lock()
         && let Some(was) = kept.get_mut(path)
         && was.stamp == stamp
@@ -481,6 +556,7 @@ pub fn facts_of(turn: TurnRead) -> FeedTurnInfo {
             .unwrap_or(u32::MAX),
         tests,
         test_runs: runs.test_runs,
+        tasks: runs.tasks.map(FeedTasksInfo::from),
     }
 }
 
@@ -511,7 +587,7 @@ pub fn mark(state: &AppState, items: &mut [FeedItemInfo]) {
 /// them (another app's, read with its turns) is left as it is.
 pub fn attach(state: &Arc<AppState>, items: &mut [FeedItemInfo], budget: &Budget) {
     if !last_messages::enabled(state) {
-        forget();
+        super::excerpts::forget();
         return;
     }
     let wanted: Vec<usize> = items

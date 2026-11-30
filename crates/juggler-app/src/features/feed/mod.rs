@@ -13,6 +13,9 @@
 //!   transcript (kept by the file's stamp, read from its end).
 //! - [`changes`]: a turn's diff stat, from its session's own transcript
 //!   (AJ-E3713 R6a; never git).
+//! - [`excerpts`]: each item's excerpt from the sources its adapter
+//!   declares (AJ-E3708: the turn-end hook's words, the tool's own
+//!   history, its task list), and the local cache that keeps them.
 //! - Facts only: every sentence is the window's (`ui/src/lib/feed-words.ts`).
 //!
 //! F2 (AJ-E3704, AJ-E3705) and F3 (AJ-E3706) add their journals as more
@@ -22,6 +25,7 @@ pub mod changes;
 pub mod commands;
 pub mod conversations;
 pub mod dto;
+pub mod excerpts;
 pub mod items;
 pub mod line;
 pub mod page;

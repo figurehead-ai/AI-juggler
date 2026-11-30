@@ -65,10 +65,12 @@ fn main() -> ExitCode {
             println!("{USAGE}");
             ExitCode::SUCCESS
         }
-        Ok(Command::Hook(event)) => {
+        Ok(Command::Hook(event, words)) => {
             // Always 0, and never a decision: at most a facts-only note
             // for the tool's context (E18), on the events that take one.
-            if let Some(note) = juggler_agentbridge::hook::run(&event, std::io::stdin().lock()) {
+            if let Some(note) =
+                juggler_agentbridge::hook::run(&event, words.as_deref(), std::io::stdin().lock())
+            {
                 let _ = writeln!(std::io::stdout(), "{note}");
             }
             ExitCode::SUCCESS
