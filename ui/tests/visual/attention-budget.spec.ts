@@ -121,6 +121,13 @@
  * fill, a note the quiet glyph beside ink-2 words, nothing loops, every
  * fold keeps its chevron, axe clean.
  *
+ * AJ-E3613 (first run) adds (xxi): the Welcome, every setup step, a copy
+ * that couldn't come in, Add an app, its found step and Add a fresh app,
+ * both themes, inside D-126's rich look: amber or red only on a failed
+ * copy's ✕ in its outcome, an App still to sign in L2 once by its mark,
+ * the step's one filled primary, every note quiet, nothing loops, every
+ * fold keeps its chevron, axe clean.
+ *
  * D-118 (AJ-E3701, Home's calm pass): Home's loud copy of a need is its
  * pinned zone ("Needs you now"), whose count carries the level as the
  * rail's does; the feed under it is quiet (ix): an item about a need is a
@@ -145,6 +152,8 @@ import { SHEET_SCENES } from "./fixtures/sheets-calm";
 // AJ-E3604 (xviii): Projects and a project's page.
 import { openProjectPage, openProjects } from "./fixtures/calm-screens";
 import { PROJECTS_BUSY, PROJECTS_TYPICAL, type ProjectsDay } from "./fixtures/projects-calm";
+// AJ-E3613 (xxi): first run.
+import { FIRST_RUN_SCENES } from "./fixtures/first-run-calm";
 
 const T0 = new Date(2026, 9, 24, 15, 0, 0).getTime();
 const ACCOUNTS = [
@@ -1375,4 +1384,91 @@ for (const theme of ["dark", "light"] as const) {
     await budgetHolds(page, "apps", "[data-testid='project-apps-tab']");
     expect(await axeOn(page, "[data-testid='project-apps-tab']"), "axe on Apps").toEqual([]);
   });
+}
+
+// (xxi) AJ-E3613 — first run, calm (D-117 read with D-126 as (xvii) and
+// (xix) do): the Welcome, every setup step, a copy that couldn't come in,
+// Add an app, its found step and Add a fresh app (`fixtures/first-run-calm.ts`),
+// both themes, the five a newcomer meets first at 1024 too. Each scene's
+// area holds (i)–(iii) and says amber or red only where its level does (a
+// failed copy's ✕ in its outcome, nothing else); an App still to sign in
+// is L2 once, by its mark beside ink words; exactly the step's one filled
+// primary (Add an app none; a tick is a control's own fill, counted
+// apart); nothing chosen in a loud fill; every note L1 (ink-2 words, a
+// muted glyph); nothing loops; every fold keeps its chevron; axe clean.
+/** The words a scene may say in amber or red, each its level's one mark. */
+const FIRST_RUN_LOUD: Record<string, string[]> = { "wizard-apps-copies-failed": ['span "✕"'] };
+/** The filled accent buttons a scene shows, when not exactly one. */
+const FIRST_RUN_FILLS: Record<string, number> = { "add-an-app": 0 };
+/** The notes a scene draws: Codex not installed and a place partly checked. */
+const FIRST_RUN_NOTES: Record<string, number> = { "wizard-apps": 2, "wizard-apps-copies-failed": 1 };
+/** The Apps still to sign in (L2), each marked once. */
+const FIRST_RUN_WAITING: Record<string, number> = { "wizard-signin": 3 };
+
+for (const theme of ["dark", "light"] as const) {
+  for (const scene of FIRST_RUN_SCENES) {
+    for (const size of scene.sizes) {
+      test(`(xxi) first run's ${scene.name} is calm — ${size.width}, ${theme}`, async ({ page }) => {
+        test.setTimeout(60_000);
+        await scene.open(page, theme, size);
+        // Motion allowed: the reduced-motion rule would hide what loops.
+        await page.emulateMedia({ reducedMotion: "no-preference", colorScheme: theme });
+        const area = page.locator(scene.area).last();
+        await expect(area).toBeVisible();
+        await area.evaluate((el) => el.setAttribute("data-budget-area", ""));
+        const AREA = "[data-budget-area]";
+        // What arrives (the mark's rise, a fade) finished: axe reads colours at rest.
+        await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running" || a.effect?.getComputedTiming().iterations === Infinity));
+        await budgetHolds(page, scene.name, AREA);
+        expect(await loudWords(page, AREA), `amber or red words in ${scene.name}`).toEqual(FIRST_RUN_LOUD[scene.name] ?? []);
+        const fills = await page.evaluate((sel) => {
+          const probe = document.createElement("span");
+          document.body.appendChild(probe);
+          const colour = (value: string) => {
+            probe.style.color = value;
+            return getComputedStyle(probe).color;
+          };
+          const accent = [colour("var(--color-accent-fill)"), colour("var(--color-accent)")];
+          probe.remove();
+          return [...(document.querySelector(sel)?.querySelectorAll<HTMLElement>("button") ?? [])]
+            .filter((b) => b.getBoundingClientRect().width > 0 && b.getAttribute("role") !== "switch" && b.getAttribute("role") !== "checkbox" && accent.includes(getComputedStyle(b).backgroundColor))
+            .map((b) => (b.textContent ?? "").trim().slice(0, 40));
+        }, AREA);
+        expect(fills, `the filled primary in ${scene.name}`).toHaveLength(FIRST_RUN_FILLS[scene.name] ?? 1);
+        const { loudSelected } = await fillsAndSelection(page, AREA);
+        expect(loudSelected, `something chosen in a loud fill in ${scene.name}`).toEqual([]);
+        // A note in sight: L1, ink-2 words, its glyph muted (a closed fold's are not drawn).
+        const notes = await page.locator(`${AREA} [data-tone='note']`).evaluateAll((all) =>
+          all.filter((note) => note.getBoundingClientRect().width > 0).map((note) => ({ level: (note as HTMLElement).dataset.level, words: getComputedStyle(note).color, glyph: getComputedStyle(note.querySelector("svg")!).color })),
+        );
+        const quiet = await page.evaluate(() => {
+          const probe = document.createElement("span");
+          document.body.appendChild(probe);
+          probe.style.color = "var(--color-ink-2)";
+          const ink2 = getComputedStyle(probe).color;
+          probe.style.color = "var(--color-muted)";
+          const muted = getComputedStyle(probe).color;
+          probe.remove();
+          return { ink2, muted };
+        });
+        for (const note of notes) expect(note, `a note in ${scene.name}`).toEqual({ level: "1", words: quiet.ink2, glyph: quiet.muted });
+        expect(notes, `the notes in ${scene.name}`).toHaveLength(FIRST_RUN_NOTES[scene.name] ?? 0);
+        // A sign-in that waits: L2 once per App, its mark beside ink words.
+        await expect(page.locator(`${AREA} [data-testid='first-run-signin-waiting'] .level-mark[data-level='2']`)).toHaveCount(FIRST_RUN_WAITING[scene.name] ?? 0);
+        expect(await loops(page, AREA), `something loops in ${scene.name}`).toBe(0);
+        // D-117 point 3: every fold keeps its chevron (a sign-in row's ⋯ is its menu of ways, not a fold).
+        const folds = page.locator(`${AREA} button[aria-expanded]:not([aria-haspopup]):not([aria-label^='More for'])`);
+        for (let i = 0; i < (await folds.count()); i++) {
+          const fold = folds.nth(i);
+          if (!(await fold.isVisible())) continue;
+          const chevron = fold.locator("svg").first();
+          await expect(chevron, `chevron of ${(await fold.textContent())?.trim().slice(0, 40)}`).toBeVisible();
+          expect(await chevron.evaluate((svg) => Number(getComputedStyle(svg).opacity))).toBeGreaterThan(0.3);
+          await fold.focus();
+          await expect(chevron).toBeVisible();
+        }
+        expect(await axeOn(page, AREA), `axe on ${scene.name}`).toEqual([]);
+      });
+    }
+  }
 }
