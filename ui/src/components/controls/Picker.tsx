@@ -93,6 +93,7 @@ export function Picker<T extends string>({
   allHeading = "All",
   label,
   repick = false,
+  search = false,
 }: PickerKind<T> & {
   value: T | null | undefined;
   options: readonly PickerOption<T>[];
@@ -112,6 +113,9 @@ export function Picker<T extends string>({
    * a suggestion the person's own (New session's Change app, F-rc3g-5).
    * Off, picking it again only closes the menu. */
   repick?: boolean;
+  /** The search field even under 9 options: a list of things that grows
+   * (a picker that stands in for cards past 5, AJ-E3619). */
+  search?: boolean;
   /** Words before the value, inside the button ("Tool:"). */
   prefix?: ReactNode;
   placeholder?: string;
@@ -135,6 +139,7 @@ export function Picker<T extends string>({
   const chosen = options.find((option) => option.value === value);
   const shown = chosen?.label ?? placeholder;
   const withIcons = options.some((option) => option.icon !== undefined);
+  const searching = search || options.length >= SEARCH_FROM;
   const open = () => {
     const box = button.current?.getBoundingClientRect();
     if (!box) return;
@@ -202,9 +207,9 @@ export function Picker<T extends string>({
           at={at}
           minWidth={at.width}
           onClose={() => setAt(null)}
-          focusFirst={options.length >= SEARCH_FROM ? "input[data-picker-search]" : undefined}
+          focusFirst={searching ? "input[data-picker-search]" : undefined}
           field={
-            options.length >= SEARCH_FROM ? (
+            searching ? (
               <input autoCorrect="off" autoCapitalize="off" spellCheck={false}
                 data-picker-search
                 type="search"

@@ -9,11 +9,21 @@
  */
 import { useEffect, useRef, useState, type JSX } from "react";
 import { Button } from "./primitives";
-import { IconTerminal } from "./icons";
+import { IconProjects, IconTerminal } from "./icons";
+import { IconComputer, IconFolderOpen } from "./icons-actions";
+import { Alert } from "./Alert";
+import { Section } from "./Section";
+import { LogoTile, ToolLogo } from "./ToolLogo";
+import { Picker, PickRow, RadioCard, RadioCards, RowLead, Segmented } from "./controls";
+import { tools } from "../lib/tools";
 import { errorText } from "../lib/bridge";
 import { appName } from "../lib/app-name";
 import { fleetLaunchOptions, fleetLaunchStart, type LaunchMachineInfo } from "../lib/ipc/fleet-launch";
-import { SELECTED_CARD } from "./controls/selected";
+import { projectsList } from "../lib/ipc/project-folders";
+import { workedAt } from "../lib/new-session-folder";
+import type { ProjectInfo } from "../types/generated/ProjectInfo";
+import type { RemoteProjectChoice } from "../types/generated/RemoteProjectChoice";
+import type { RemoteRecipeOption } from "../types/generated/RemoteRecipeOption";
 import { DialogFrame, DialogOverlay } from "./DialogFrame";
 
 export interface Where {
@@ -33,51 +43,77 @@ export function useWhere(): Where {
   return { machines, machine: machines.find((m) => m.machine_id === picked) ?? null, pick: setPicked };
 }
 
-/** "Runs on: This Mac · Studio Mac …" — only with paired Macs. */
+/** AJ-E3619 rank 13 (D-126 batch 2): "Runs on" as the one Segmented
+ * look (its words a row's label, the Macs the segments), only with paired
+ * Macs. A Mac that can't start one now stays a segment: choosing it says
+ * why (the user can connect it, D-127). */
 export function MachinePicker({ where }: { where: Where }): JSX.Element | null {
   if (where.machines.length === 0) return null;
-  const choices: [string | null, string][] = [[null, "This Mac"], ...where.machines.map((m): [string, string] => [m.machine_id, m.label])];
+  const segments = [{ value: "here", label: "This Mac" }, ...where.machines.map((m) => ({ value: m.machine_id, label: m.label }))];
   return (
-    <div role="radiogroup" aria-label="Runs on" className="mb-4 flex flex-wrap items-center gap-1.5 text-xs" data-testid="machine-picker">
-      <span className="mr-1 text-section font-semibold text-ink">Runs on</span>
-      {choices.map(([id, label]) => {
-        const on = (where.machine?.machine_id ?? null) === id;
-        return (
-          <button
-            key={id ?? "here"}
-            type="button"
-            role="radio"
-            aria-checked={on}
-            onClick={() => where.pick(id)}
-            className={
-              "rounded-full border px-2.5 py-1 transition-colors " +
-              (on ? SELECTED_CARD + " font-semibold text-selected-ink" : "border-hairline text-muted hover:text-ink")
-            }
-          >
-            {label}
-          </button>
-        );
-      })}
+    <div className="flex min-w-0 items-center gap-3" data-testid="machine-picker">
+      <RowLead icon={IconComputer} on={where.machine !== null} />
+      <span className="text-body text-ink-2">Runs on</span>
+      <Segmented label="Runs on" value={where.machine?.machine_id ?? "here"} onChange={(value) => where.pick(value === "here" ? null : value)} segments={segments} />
     </div>
   );
+}
+
+/** A launch setting's tool id: the one the other Mac sends; from an
+ * older peer that sends only the tool's name ("Claude Code"), the
+ * catalog's id for that name (the logo's fallback). */
+export function toolIdOf(recipe: RemoteRecipeOption & { tool_id?: string | null }): string {
+  if (recipe.tool_id) return recipe.tool_id;
+  const name = recipe.tool;
+  return tools().find((tool) => tool.display_name === name || tool.short_name === name)?.id ?? name.toLowerCase().replace(/\s+/g, "-");
+}
+
+/** Past this many projects, Where is a picker, not cards (RC-1, PCK-1). */
+const CARDS_UP_TO = 5;
+
+/** The picker's Suggested: its launch settings' folder, then the other
+ * Mac's projects by the name of one worked in here, newest first (a
+ * project is often on both Macs). */
+export function suggestedRemote(projects: readonly RemoteProjectChoice[], local: readonly Pick<ProjectInfo, "name" | "last_activity_ms" | "history_last_used_ms">[]): string[] {
+  const worked = new Map<string, number>();
+  for (const project of local) worked.set(project.name, Math.max(worked.get(project.name) ?? 0, workedAt(project)));
+  const matched = projects
+    .filter((project) => (worked.get(project.name) ?? 0) > 0)
+    .sort((a, b) => (worked.get(b.name) ?? 0) - (worked.get(a.name) ?? 0))
+    .slice(0, 4)
+    .map((project) => project.id);
+  return [DEFAULT_FOLDER, ...matched];
 }
 
 /** New session for a paired Mac: its projects and launch settings. */
 export function RemoteSessionSheet({ where, onClose }: { where: Where; onClose: () => void }): JSX.Element {
   const machine = where.machine!;
-  const [project, setProject] = useState<string | null>(machine.projects[0]?.id ?? null);
+  const [project, setProject] = useState<string>(machine.projects[0]?.id ?? DEFAULT_FOLDER);
   const [recipe, setRecipe] = useState<string | null>(machine.recipes[0]?.id ?? null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const sheet = useRef<HTMLDivElement | null>(null);
+  const long = machine.projects.length > CARDS_UP_TO;
+  const [local, setLocal] = useState<readonly ProjectInfo[]>([]);
+  useEffect(() => {
+    let live = true;
+    if (long)
+      projectsList().then(
+        (rows) => live && setLocal(rows),
+        () => undefined,
+      );
+    return () => {
+      live = false;
+    };
+  }, [long]);
   // As New session does: opening moves focus into the sheet (WCAG 2.4.3).
-  useEffect(() => sheet.current?.querySelector<HTMLElement>("[role=radio][aria-checked=true]")?.focus(), []);
+  useEffect(() => sheet.current?.querySelector<HTMLElement>("[role=radio][aria-checked=true], input:checked")?.focus(), []);
   const start = async () => {
     if (!recipe) return;
     setBusy(true);
     setError(null);
     try {
-      const outcome = await fleetLaunchStart(machine.machine_id, recipe, project);
+      const outcome = await fleetLaunchStart(machine.machine_id, recipe, project === DEFAULT_FOLDER ? null : project);
       if (outcome.accepted) onClose();
       else setError(outcome.message);
     } catch (cause) {
@@ -86,9 +122,11 @@ export function RemoteSessionSheet({ where, onClose }: { where: Where; onClose: 
       setBusy(false);
     }
   };
-  const choice = (on: boolean) =>
-    "flex min-w-0 flex-col gap-0.5 rounded-xl border px-3 py-2 text-left text-xs transition-colors " +
-    (on ? SELECTED_CARD : "border-hairline hover:bg-surface");
+  // AJ-E3619 rank 13 (D-126 batch 2): the dialog anatomy, Runs on as a
+  // Segmented row, the folder and the App as RadioCards (the App's logo,
+  // its launch settings under it; past 5 projects the folder is a picker,
+  // Suggested first, then All, with search), the Mac's why-not as an
+  // Alert, and one primary naming where it starts.
   return (
     <DialogOverlay
       ref={sheet}
@@ -100,69 +138,84 @@ export function RemoteSessionSheet({ where, onClose }: { where: Where; onClose: 
       onKeyDown={(event) => event.key === "Escape" && onClose()}
     >
       <DialogFrame
-        className="rounded-card border border-hairline bg-surface shadow-dialog w-full max-w-xl"
-        headerClassName="flex items-center gap-3 px-6 py-4"
+        size="M-cards"
+        className="w-full rounded-card border border-hairline bg-surface shadow-dialog"
+        headerClassName="flex items-start gap-3 px-6 pt-5 pb-1"
         header={
           <>
-          <span className="text-accent-hi">
-            <IconTerminal width={16} height={16} />
-          </span>
-          <h3 className="text-sm font-semibold">New session on {machine.label}</h3>
+            <LogoTile icon={IconTerminal} size={40} on />
+            <div className="flex min-w-0 flex-col">
+              <h3 className="type-section">New session on {machine.label}</h3>
+              <p className="type-help mt-0.5">{machine.label} checks it again and starts it there; it opens here.</p>
+            </div>
           </>
         }
-        bodyClassName="px-6 py-5"
-        footerClassName="flex items-center justify-between gap-3 px-6 py-3"
+        bodyClassName="flex flex-col gap-5 px-6 pt-4 pb-5"
+        footerClassName="flex flex-wrap items-center justify-end gap-2 px-6 py-3"
         footer={
           <>
-          <span className="text-label text-muted">{machine.label} checks it and starts it there.</span>
-          <div className="flex gap-2">
-            <Button size="sm" variant="secondary" onClick={onClose}>
-              Close
+            <Button variant="ghost" onClick={onClose}>
+              Cancel
             </Button>
-            <Button size="sm" variant="primary" onClick={() => void start()} disabled={busy || !!machine.why_not || !recipe} data-testid="remote-start">
-              Start there →
+            <Button variant="primary" onClick={() => void start()} disabled={busy || !!machine.why_not || !recipe} data-testid="remote-start">
+              {busy ? "Starting…" : `Start on ${machine.label}`}
             </Button>
-          </div>
           </>
         }
       >
         <MachinePicker where={where} />
         {machine.why_not ? (
-          <p className="text-xs text-ink-2" data-testid="remote-why-not">
+          <Alert level="info" testId="remote-why-not">
             {machine.why_not}.
-          </p>
+          </Alert>
         ) : (
           <>
-            <p className="text-section font-semibold text-ink">Where on {machine.label}?</p>
-            <div className="mt-2 grid grid-cols-2 gap-2" data-testid="remote-projects">
-              {machine.projects.map((p) => (
-                <button key={p.id} type="button" aria-pressed={project === p.id} onClick={() => setProject(p.id)} className={choice(project === p.id)}>
-                  <span className="truncate font-medium">{p.name}</span>
-                </button>
-              ))}
-              <button type="button" aria-pressed={project === null} onClick={() => setProject(null)} className={choice(project === null)}>
-                <span className="font-medium">Its launch setting's folder</span>
-                <span className="text-label text-muted">where it starts by default</span>
-              </button>
-            </div>
-            <p className="mt-5 text-section font-semibold text-ink">Which app?</p>
-            <div className="mt-2 flex flex-col gap-1.5" data-testid="remote-recipes">
-              {machine.recipes.map((r) => (
-                <button key={r.id} type="button" aria-pressed={recipe === r.id} onClick={() => setRecipe(r.id)} className={choice(recipe === r.id)}>
-                  {/* D-62: the row is an App, its tool on its folder; `tool` comes as its display name. */}
-                  <span className="font-medium">{appName(r.tool, r.account)}</span>
-                  <span className="text-label text-muted">Launch settings: {r.name}</span>
-                </button>
-              ))}
-            </div>
+            <Section title="Where" help={`A project on ${machine.label}, by name`}>
+              {long ? (
+                <PickRow icon={IconProjects} on testId="remote-projects">
+                  <span aria-hidden="true">Project</span>
+                  <Picker
+                    ariaLabel={`Where on ${machine.label}`}
+                    search
+                    searchLabel="Search projects"
+                    allHeading="All projects"
+                    groups={[{ label: "Suggested", values: suggestedRemote(machine.projects, local) }]}
+                    value={project}
+                    onChange={setProject}
+                    testId="remote-project-picker"
+                    options={[
+                      { value: DEFAULT_FOLDER, label: "Its launch settings' folder", hint: "Where it starts by default", icon: IconFolderOpen },
+                      ...machine.projects.map((p) => ({ value: p.id, label: p.name, icon: IconProjects })),
+                    ]}
+                  />
+                </PickRow>
+              ) : (
+                <RadioCards label={`Where on ${machine.label}`} value={project} onChange={setProject} columns={2} testId="remote-projects">
+                  {machine.projects.map((p) => (
+                    <RadioCard key={p.id} value={p.id} logo={<LogoTile icon={IconProjects} size={32} on={project === p.id} />} title={p.name} />
+                  ))}
+                  <RadioCard value={DEFAULT_FOLDER} logo={<LogoTile icon={IconFolderOpen} size={32} on={project === DEFAULT_FOLDER} />} title="Its launch settings' folder" sub="Where it starts by default" />
+                </RadioCards>
+              )}
+            </Section>
+            <Section title="Which app" help={`As ${machine.label} shared them`}>
+              <RadioCards label="Which app" value={recipe} onChange={setRecipe} testId="remote-recipes">
+                {machine.recipes.map((r) => (
+                  <RadioCard key={r.id} value={r.id} logo={<ToolLogo tool={toolIdOf(r)} kind="cli" size={40} />} title={appName(r.tool, r.account)} sub={`Launch settings: ${r.name}`} />
+                ))}
+              </RadioCards>
+            </Section>
           </>
         )}
         {error && (
-          <p role="alert" className="mt-3 text-xs text-danger" data-testid="remote-error">
+          <Alert level="broken" testId="remote-error">
             {error}
-          </p>
+          </Alert>
         )}
       </DialogFrame>
     </DialogOverlay>
   );
 }
+
+/** The project choice that means "its launch settings' folder". */
+const DEFAULT_FOLDER = "default-folder";

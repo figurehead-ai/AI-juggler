@@ -32,7 +32,7 @@ export interface FolderChoice {
 }
 
 /** When a project was last worked in, here or in the tool's history. */
-export function workedAt(project: ProjectInfo): number {
+export function workedAt(project: Pick<ProjectInfo, "last_activity_ms" | "history_last_used_ms">): number {
   return Math.max(project.last_activity_ms ?? 0, project.history_last_used_ms ?? 0);
 }
 
