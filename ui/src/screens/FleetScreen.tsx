@@ -23,7 +23,7 @@ import type { FleetPermission } from "../lib/ipc/fleet-remote";
 import type { FleetSelfInfo } from "../types/generated/FleetSelfInfo";
 import { MachineUsageCard } from "../components/MachineUsage";
 import { ThisMacCard } from "../components/FleetThisMac";
-import { Disclosure, Radio } from "../components/controls";
+import { Disclosure, Radio, SwitchBox } from "../components/controls";
 import { SELECTED_CARD } from "../components/controls/selected";
 import { DialogFrame, DialogOverlay } from "../components/DialogFrame";
 import { ConfirmSheet } from "../components/ConfirmSheet";
@@ -132,7 +132,7 @@ export function FleetScreen({
     <Page
       title="Fleet"
       width={unpaired ? "reading" : "wide"}
-      badge={<Chip tone="accent">Beta</Chip>}
+      badge={<Chip tone="neutral">Beta</Chip>}
       subtitle="Your other Macs in one place, paired by a code and connected directly over your network. Your sign‑ins never leave a Mac."
       testId="fleet-screen"
       actions={
@@ -169,28 +169,15 @@ export function FleetScreen({
       <div className={unpaired ? "flex flex-col gap-grid" : "grid items-start gap-grid xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]"} data-layout={unpaired ? "unpaired" : "paired"}>
       <div className="flex min-w-0 flex-col gap-grid">
       <Card className="flex flex-wrap items-center gap-3 p-card" data-testid="fleet-link">
-        <button
-          type="button"
-          role="switch"
-          aria-checked={link?.enabled ?? false}
+        {/* The kit's one switch (TGL-1, AJ-E3610: was a button of its own). */}
+        <SwitchBox
+          checked={link?.enabled ?? false}
           aria-labelledby="fleet-link-label"
           aria-describedby="fleet-link-detail"
           disabled={link === null || linkBusy}
-          onClick={() => void toggleLink()}
-          className={
-            "relative h-5 w-9 shrink-0 rounded-full border transition-colors disabled:opacity-40 " +
-            (link?.enabled ? "border-accent bg-accent" : "border-faint bg-surface-3")
-          }
+          onChange={() => void toggleLink()}
           data-testid="fleet-link-switch"
-        >
-          <span
-            aria-hidden="true"
-            className={
-              "absolute top-0.5 h-3.5 w-3.5 rounded-full bg-white shadow transition-all " +
-              (link?.enabled ? "left-[18px]" : "left-0.5")
-            }
-          />
-        </button>
+        />
         <div className="min-w-0 flex-1">
           <p id="fleet-link-label" className="text-section font-semibold text-ink">
             Link {link?.enabled ? "on" : "off"}
@@ -211,7 +198,7 @@ export function FleetScreen({
 
       {self?.trust === "broken" && (
         <Card
-          className="flex flex-col gap-2 border-warning/40 p-4"
+          className="flex flex-col gap-2 p-4"
           role="alert"
           data-testid="fleet-trust-broken"
         >
@@ -251,15 +238,15 @@ export function FleetScreen({
             .map((peer) => (
               <div
                 key={`banner-${peer.machine_id}`}
-                className={
-                  "flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-xs " +
-                  (peer.connection === "degraded" ? "border-warning/40" : "border-hairline")
-                }
+                // D-117 (AJ-E3610): a note on the surface's tone, no edge,
+                // its glyph quiet (a degraded link L1, offline plain).
+                className="flex flex-wrap items-center gap-2 rounded-lg bg-surface-2 px-3 py-2 text-xs"
                 role="status"
                 data-testid="fleet-connection-banner"
                 data-state={peer.connection}
+                data-level={peer.connection === "degraded" ? 1 : 0}
               >
-                <span aria-hidden="true">{peer.connection === "degraded" ? "◐" : "○"}</span>
+                <span aria-hidden="true" className="text-muted">{peer.connection === "degraded" ? "◐" : "○"}</span>
                 <span className="min-w-0 flex-1">
                   <span className="font-medium">{peer.label}</span>
                   {" — "}
@@ -282,14 +269,16 @@ export function FleetScreen({
                 </Button>
               </div>
             ))}
-          <ul className="flex flex-col divide-y divide-hairline">
+          {/* D-117 round 2 (AJ-E3610): the Macs apart by space, no rules;
+              the name and fingerprint on a line of their own. */}
+          <ul className="flex flex-col gap-3">
             {peers.map((peer) => (
               <li
                 key={peer.machine_id}
-                className="flex flex-wrap items-center gap-3 py-2.5"
+                className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5"
                 data-testid="fleet-peer"
               >
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 basis-full">
                   <p className="text-sm font-medium">{peer.label}</p>
                   <p className="font-mono text-label text-muted">{peer.fingerprint}</p>
                 </div>
@@ -383,11 +372,11 @@ export function FleetScreen({
         <button
           type="button"
           onClick={onOpenCloud}
-          className="flex items-center gap-2 self-start rounded-lg border border-hairline px-3 py-1.5 text-meta text-muted outline-none hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60"
+          className="flex items-center gap-2 self-start rounded-lg bg-control px-3 py-1.5 text-meta text-ink-2 outline-none hover:bg-control-hi hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60"
           data-testid="fleet-cloud-chip"
         >
           Find your Macs through your Figurehead account
-          <Chip tone="accent">Cloud</Chip>
+          <Chip tone="neutral">Cloud</Chip>
         </button>
       )}
       </div>

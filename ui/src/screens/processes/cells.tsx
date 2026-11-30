@@ -25,22 +25,24 @@ export const AGE_CELL = "hidden @min-[56rem]:block";
 /** The Owner column: only in a wide table. */
 export const OWNER_CELL = "hidden @min-[72rem]:block";
 
+/** A state glyph's hue (D-117, AJ-E3610: a state is a neutral word, its
+ * hue on its glyph, as a subagent's is; the accent never marks one). */
 const TONE: Record<ProcessTone, string> = {
   neutral: "text-muted",
   live: "text-live",
-  warning: "text-warning",
   danger: "text-danger",
-  accent: "text-accent-hi",
 };
 
 /** A state as an icon and a word, with what it means on hover (its
- * words too: a narrow table ends a long one with "…"). */
+ * words too: a narrow table ends a long one with "…"). Every row says its
+ * state, so no row's words are loud: the page's tallies say what needs
+ * you, once. */
 export function StateChip({ word, session = false }: { word: string; session?: boolean }): JSX.Element {
   const state = session ? sessionState(word) : processState(word);
   const Icon = state.Icon;
   return (
-    <span className={`inline-flex min-w-0 max-w-full items-center gap-1.5 text-meta font-medium ${TONE[state.tone]}`} title={`${state.label}: ${state.hint}`} data-testid="process-state" data-state={word}>
-      <Icon width={14} height={14} aria-hidden="true" className="shrink-0" />
+    <span className="inline-flex min-w-0 max-w-full items-center gap-1.5 text-meta font-medium text-ink-2" title={`${state.label}: ${state.hint}`} data-testid="process-state" data-state={word} data-level={state.level}>
+      <Icon width={14} height={14} aria-hidden="true" className={`shrink-0 ${TONE[state.tone]}`} />
       <span className="truncate">{state.label}</span>
     </span>
   );

@@ -101,7 +101,9 @@ export function ThisMacPage({ sessions, projects, accounts, now, onOpenSession, 
   const appOf = (item: RailItem): AppModel | null => (apps ? appByRailKey(apps, appKeyOf(item, byConversation, byFolder)) : null);
   const open = items.filter(openHere).length;
   const facts = [
-    status ? <span key="state" className={status.tone}>{status.words}</span> : null,
+    // D-117 (AJ-E3610): the Mac's level said once on the page's head, in
+    // its level's colour: quiet words when there is plenty of room.
+    status ? <span key="state" className={status.tone} data-testid="this-mac-head-level" data-level={status.attention}>{status.words}</span> : null,
     apps ? <span key="apps">{rows.length === 1 ? "1 app" : `${rows.length} apps`}</span> : null,
     open > 0 ? <span key="open">{open} open</span> : null,
   ].filter((fact): fact is JSX.Element => fact !== null);

@@ -157,7 +157,7 @@ export function ProcessTree({
   };
 
   return (
-    <div className="@container flex min-h-0 flex-col overflow-hidden rounded-card border border-hairline bg-surface" data-testid={testId}>
+    <div className="@container flex min-h-0 flex-col overflow-hidden rounded-card border border-frame bg-surface" data-testid={testId}>
       <div role="treegrid" aria-label={label} aria-rowcount={total + 1} className="flex min-h-0 flex-col" onKeyDown={onKey}>
         <div role="row" aria-rowindex={1} className={`grid ${COLUMNS} items-center border-b border-hairline bg-surface-2 px-3 py-2 text-meta font-medium text-muted`}>
           <div role="columnheader">Process</div>
@@ -203,7 +203,7 @@ export function ProcessTree({
                     onClick={() => setFocus(index)}
                     // 0.0.7: a click selects the row, so it shows the hand
                     // like every clickable thing (tests/visual/cursor.spec.ts).
-                    className={`absolute inset-x-0 grid ${COLUMNS} cursor-pointer items-center border-b border-hairline/60 px-3 outline-none focus-visible:bg-accent-soft/40 focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-accent/60 ${
+                    className={`absolute inset-x-0 grid ${COLUMNS} cursor-pointer items-center px-3 outline-none focus-visible:bg-accent-soft/40 focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-accent/60 ${
                       row.kind === "app" ? "bg-surface-2/60" : "hover:bg-surface-2/50"
                     }`}
                     style={{ top: index * ROW_HEIGHT, height: ROW_HEIGHT }}

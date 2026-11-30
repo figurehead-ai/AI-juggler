@@ -120,11 +120,28 @@ export function ThisMacProvider({ refreshKey, children }: { refreshKey?: unknown
 
 /** How each level of the Mac's state looks: This Mac's glyph and tone,
  * the rail footer's dot. */
-const MACHINE_LEVEL: Record<string, { glyph: string; tone: string; dot: string }> = {
-  plenty: { glyph: "●", tone: "text-success", dot: "bg-success" },
-  tight: { glyph: "▲", tone: "text-warning", dot: "bg-warning" },
-  pressure: { glyph: "■", tone: "text-danger", dot: "bg-danger" },
+/** D-117 (AJ-E3610; the proposal's H1, ISA-101 "normal is grey"): the
+ * Mac's level in the attention scale. Plenty of room is calm (L0: a
+ * faint, still dot and quiet words), getting tight needs you (L2: amber),
+ * under pressure is broken (L3: red), as the top bar's dot draws it. */
+const MACHINE_LEVEL: Record<string, { glyph: string; tone: string; dot: string; level: 0 | 2 | 3 }> = {
+  plenty: { glyph: "●", tone: "text-muted", dot: "bg-faint", level: 0 },
+  tight: { glyph: "▲", tone: "text-warning", dot: "bg-warning", level: 2 },
+  pressure: { glyph: "■", tone: "text-danger", dot: "bg-danger", level: 3 },
 };
+
+/** The level one of the Mac's reasons puts it at (its `level` word, in
+ * the attention scale): what a gauge of that reason draws (AJ-E3610:
+ * gauges are neutral until their own threshold). */
+export function reasonLevel(info: ThisMacInfo, kinds: readonly string[]): 0 | 2 | 3 {
+  let top: 0 | 2 | 3 = 0;
+  for (const reason of info.machine.summary.reasons) {
+    if (!kinds.includes(reason.kind)) continue;
+    const level = MACHINE_LEVEL[reason.level]?.level ?? 0;
+    if (level > top) top = level;
+  }
+  return top;
+}
 
 /** The Mac's state, from one place: This Mac's summary (which the backend
  * aligns with its alerts). This Mac, the rail footer and the collapsed
@@ -133,7 +150,7 @@ const MACHINE_LEVEL: Record<string, { glyph: string; tone: string; dot: string }
  * before the first sample. */
 export function machineStatus(
   info: ThisMacInfo | null,
-): { level: string; words: string; cause: string | null; glyph: string; tone: string; dot: string; calm: boolean } | null {
+): { level: string; words: string; cause: string | null; glyph: string; tone: string; dot: string; calm: boolean; attention: 0 | 2 | 3 } | null {
   if (!info || !info.machine.sampled) return null;
   const summary = info.machine.summary;
   const level = summary.level;
@@ -141,7 +158,8 @@ export function machineStatus(
   // The worst reason in a few words ("swap almost full"): a level is
   // never said without what put it there (D1 on rc29).
   const cause = level === "plenty" ? null : (summary.cause ?? null);
-  return { level, words: summary.words, cause, calm: level === "plenty", ...look };
+  const { level: attention, ...marks } = look;
+  return { level, words: summary.words, cause, calm: level === "plenty", attention, ...marks };
 }
 
 /** This Mac's summary level alone ("plenty", "tight", "pressure"; `null`

@@ -10,7 +10,7 @@ import { Checkbox, Picker } from "../../components/controls";
 import { IconSliders } from "../../components/icons-actions";
 import { processState, STATE_FILTERS } from "../../lib/process-states";
 import type { ProcessCountsInfo } from "../../lib/ipc/processes";
-import { SELECTED } from "../../components/controls/selected";
+import { SEGMENTED_TRACK, SELECTED_STRONG } from "../../components/controls/selected";
 
 export type ViewId = "attention" | "running" | "ended" | "ports" | "history";
 
@@ -53,7 +53,7 @@ export function ViewTabs({ view, counts, onView, embedded = false, history = tru
     refs.current[next]?.focus();
   };
   return (
-    <div role={embedded ? "radiogroup" : "tablist"} aria-label="Which processes" className="inline-flex rounded-xl border border-hairline bg-surface-2 p-0.5" data-testid="process-views">
+    <div role={embedded ? "radiogroup" : "tablist"} aria-label="Which processes" className={`inline-flex ${SEGMENTED_TRACK}`} data-testid="process-views">
       {views.map((item, at) => {
         const selected = item.id === view;
         const count = item.id === "attention" ? counts?.attention : item.id === "running" ? counts?.processes : undefined;
@@ -74,10 +74,11 @@ export function ViewTabs({ view, counts, onView, embedded = false, history = tru
               if (event.key === "ArrowLeft") move(at - 1);
             }}
             data-testid={`process-view-${item.id}`}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-body ${selected ? SELECTED : "font-medium text-muted hover:text-ink"}`}
+            className={`inline-flex items-center gap-1.5 rounded-[7px] px-3 py-1.5 text-body ${selected ? SELECTED_STRONG : "font-medium text-ink-2 hover:bg-hover hover:text-ink"}`}
           >
             {item.label}
-            {count !== undefined && count > 0 && <span className={`rounded-full px-1.5 text-label tabular-nums ${item.id === "attention" ? "bg-warning-soft text-warning" : "bg-surface-3 text-muted"}`}>{count}</span>}
+            {/* A count, never a level (D-117): the tallies say what needs you. */}
+            {count !== undefined && count > 0 && <span className={`ml-0.5 text-label font-normal tabular-nums ${selected ? "" : "text-muted"}`}>{count}</span>}
           </button>
         );
       })}

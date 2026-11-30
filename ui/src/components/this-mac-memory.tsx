@@ -17,10 +17,13 @@ import { memoryBasisWords } from "./this-mac-parts";
 import { bytesWords, type ThisMacInfo } from "../lib/machine";
 import { memoryParts, otherAppBytes, PRESSURE_MORE, PRESSURE_SHORT, underPressure } from "../lib/machine-memory";
 
-/** Each part's look: a colour and, for compressed memory, stripes, so no
- * part is told by colour alone. */
+/** Each part's look: a step of the neutral greys and, for compressed
+ * memory, stripes, so no part is told by colour alone. AJ-E3610 (D-117):
+ * never a status hue or the accent (the accent is for actions); under
+ * pressure the parts stay told apart (who holds the memory is the point),
+ * and the level is the state line's and the pressure note's. */
 const PART_LOOK = {
-  tools: "bg-accent",
+  tools: "bg-ink-2",
   other: "bg-faint",
   compressed: "bg-[repeating-linear-gradient(135deg,var(--color-faint)_0_2px,transparent_2px_5px)] ring-1 ring-inset ring-faint",
   available: "bg-surface-3 ring-1 ring-inset ring-hairline",
@@ -87,7 +90,7 @@ export function MemoryMeter({ info, more = false }: { info: ThisMacInfo; more?: 
             aria-label={`Memory: ${bytesWords(used)} of ${bytesWords(total)} in use (${basis}); ${parts.map((part) => part.words).join(", ")}`}
             title={`In use: ${basis}`}
           >
-            {/* The tools' share keeps its own colour: the Mac's state is
+            {/* The tools' share keeps its own grey: the Mac's state is
                 the status line's to say, not a blame on this part. */}
             {parts
               .filter((part) => part.key !== "available" && part.bytes > 0)
@@ -132,7 +135,6 @@ export function OtherAppsGroup({ info }: { info: ThisMacInfo }): JSX.Element | n
   const figure = used !== null ? bytesWords(other) : `about ${bytesWords(apps.reduce((sum, app) => sum + app.rss_bytes, 0))}`;
   return (
     <Disclosure
-      className="border-t border-hairline/60 first:border-t-0"
       summaryClassName={ROW_FOLD}
       summary={
         <>
@@ -149,7 +151,7 @@ export function OtherAppsGroup({ info }: { info: ThisMacInfo }): JSX.Element | n
         {apps.length > 0 && (
           <ul className="flex flex-col" aria-label="Other apps, biggest first">
             {apps.map((app) => (
-              <li key={app.name} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-hairline/60 py-2 first:border-t-0" data-testid="this-mac-other-app">
+              <li key={app.name} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2" data-testid="this-mac-other-app">
                 <span className="min-w-0 flex-1 basis-28 truncate text-body text-ink">{app.name}</span>
                 <span className="ml-auto flex shrink-0 flex-col items-end gap-0.5 tabular-nums">
                   <span className="text-body text-ink">{otherAppBytes(app)}</span>

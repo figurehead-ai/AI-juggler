@@ -107,7 +107,7 @@ export function HistoryView({
           what="the history"
           skeleton={<output className="block h-40 animate-pulse rounded-card bg-skeleton" aria-label="Loading the history" data-testid="cleanup-history-loading" />}
           empty={
-            <p className="rounded-card border border-hairline bg-surface px-4 py-10 text-center text-body text-ink-2" data-testid="cleanup-history-empty">
+            <p className="px-4 py-10 text-center text-body text-ink-2" data-testid="cleanup-history-empty">
               {picked ? "Nothing of this project's was stopped in the last 7 days." : "Nothing was stopped in the last 7 days."} What you or AI Juggler stops shows up here.
             </p>
           }
@@ -121,7 +121,7 @@ export function HistoryView({
   return (
     <div className="flex flex-col gap-3">
       {filter}
-      <div className="overflow-x-auto rounded-card border border-hairline bg-surface">
+      <div className="overflow-x-auto rounded-card border border-frame bg-surface">
         <table className="w-full text-left" data-testid="cleanup-history">
           <thead className="bg-surface-2 text-meta text-muted">
             <tr>
@@ -135,7 +135,7 @@ export function HistoryView({
           </thead>
           <tbody className="text-body">
             {items.map((event) => (
-              <tr key={event.id} className="border-t border-hairline" data-testid={`history-${event.id}`}>
+              <tr key={event.id} data-testid={`history-${event.id}`}>
                 <td className="whitespace-nowrap px-3 py-2 text-muted">{agoWords(event.at_ms, Date.now())}</td>
                 <td className="px-3 py-2 text-ink">
                   {event.name} <span className="text-label text-muted">PID {event.pid}</span>
@@ -145,7 +145,7 @@ export function HistoryView({
                 <td className="px-3 py-2 text-ink">{outcomeWords(event.outcome)}</td>
                 <td className="px-3 py-2 tabular-nums text-muted">
                   {event.ports_before ? event.ports_before.split(",").map((port) => `:${port}`).join(", ") : "—"}
-                  {event.ports_after ? <span className="text-warning"> (still held: {event.ports_after})</span> : null}
+                  {event.ports_after ? <span className="text-ink-2"> (still held: {event.ports_after})</span> : null}
                 </td>
               </tr>
             ))}

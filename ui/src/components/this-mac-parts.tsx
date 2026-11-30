@@ -38,10 +38,15 @@ export function TreeRow({
   tree,
   nameOf,
   onOpenSession,
+  loud = false,
 }: {
   tree: ToolTreeInfo;
   nameOf: (sessionId: string) => string;
   onOpenSession: (id: string) => void;
+  /** AJ-E3610 (D-117, loud once): the heavy figure in amber, L2, only
+   * where the page names what works the Mac hard; in its tool's group
+   * the same figure stays in ink. */
+  loud?: boolean;
 }): JSX.Element {
   const ours = tree.session_id !== null;
   // Another app's session (AJ-E2407) carries its own title.
@@ -50,8 +55,9 @@ export function TreeRow({
   const numbers = (
     <span className="ml-auto flex shrink-0 flex-col items-end gap-0.5 tabular-nums">
       <span
-        className={`text-body ${tree.heavy_note ? "font-semibold text-warning" : "text-ink"}`}
+        className={`text-body ${tree.heavy_note && loud ? "font-semibold text-warning" : "text-ink"}`}
         title={tree.memory_estimate ? ESTIMATE_WORDS : undefined}
+        data-level={tree.heavy_note && loud ? 2 : undefined}
       >
         {tree.memory_estimate ? `about ${bytesWords(tree.rss_bytes)}` : bytesWords(tree.rss_bytes)}
       </span>
@@ -77,7 +83,7 @@ export function TreeRow({
   // it isn't AI Juggler's.
   const menu = useItemMenu("this-mac", tree, title, { openSessionById: onOpenSession });
   return (
-    <li className="group relative border-t border-hairline/60 first:border-t-0" data-testid="this-mac-tree" data-ours={ours ? "true" : "false"} {...menu.triggerProps}>
+    <li className="group relative" data-testid="this-mac-tree" data-ours={ours ? "true" : "false"} {...menu.triggerProps}>
       {ours ? (
         <button type="button" className="-mx-2 flex w-[calc(100%+1rem)] flex-wrap items-center gap-x-3 gap-y-1 rounded-lg px-2 py-2 text-left hover:bg-surface-2" onClick={() => onOpenSession(tree.session_id!)}>
           {body}
@@ -102,9 +108,12 @@ export function MachineState({ info, reasonsShown = 2 }: { info: ThisMacInfo; re
   const nothing = info.scanned && info.tools.count === 0;
   const reasons = info.machine.summary.reasons.slice(0, reasonsShown).map((reason) => reason.words);
   return (
-    <div className="flex flex-col gap-0.5" role="status">
+    <div className="flex flex-col gap-0.5" role="status" data-testid="this-mac-level" data-level={level.attention}>
+          {/* D-117 (AJ-E3610): calm is a faint, still dot; L2 and L3 their
+              glyph in amber or red, the words in ink (the page's header
+              says the level in its colour, once). */}
           <span className="flex items-center gap-2 text-section font-semibold text-ink">
-            <span aria-hidden="true" className={`text-label ${level.tone}`}>{level.glyph}</span>
+            <span aria-hidden="true" className={`text-label ${calm ? "text-faint" : level.tone}`}>{level.glyph}</span>
             {nothing && calm ? "Nothing running — your Mac has room" : level.words}
           </span>
           {!calm && reasons.length > 0 && (
