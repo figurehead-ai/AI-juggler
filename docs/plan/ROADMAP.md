@@ -200,7 +200,7 @@ version and channels (D-52, [E26](../tasks/E26-windows-release.md)).
 Packaging, signing and scope are the maintainer's decisions first
 (AJ-E2601).
 
-Bot grows into the orchestrator here too (D-123, D-136), acting through plugins, an MCP client, Computer Control and Manual, Auto and YOLO permissions with a hard floor (D-164, amending them); its tasks are [E38](../tasks/E38-chat.md)'s 0.6 section, AJ-E3837…AJ-E3858, and the maintainer's open decisions beside AJ-E2601 are YOLO on shared or work machines and the plugin catalog's hosting.
+Bot grows into the orchestrator here too (D-123, D-136), acting through plugins, an MCP client, Computer Control and Manual, Auto and YOLO permissions with a hard floor (D-164, amending them), and able to do what the app's own UI can do through one action registry shared by the UI and Bot, with guided processes and a parity checklist (D-165, amending D-164); its tasks are [E38](../tasks/E38-chat.md)'s 0.6 section, AJ-E3837…AJ-E3865, and the maintainer's open decisions beside AJ-E2601 are YOLO on shared or work machines and the plugin catalog's hosting.
 
 ## 0.7 — AI Juggler for Linux
 

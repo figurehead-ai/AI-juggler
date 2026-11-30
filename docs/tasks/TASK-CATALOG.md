@@ -549,7 +549,7 @@
 | AJ-E3840 | The hard floor: what no mode lifts (0.6, D-164) | E38-chat.md | P0 | M | AJ-E3839 |
 | AJ-E3841 | Every mode's safety: the audit log Bot can't switch off, undo, the kill switch, expiring grants, cost caps shown (0.6, D-123, D-164) | E38-chat.md | P0 | L | AJ-E3839, AJ-E3840 |
 | AJ-E3842 | The three modes: Manual, Auto and YOLO per tool, plugin or server, with a global default (0.6, D-164) | E38-chat.md | P0 | M | AJ-E3839, AJ-E3841 |
-| AJ-E3843 | Manual: the confirm card names the act and its target by id; the first acts are start, stop and hand over (0.6, D-123, D-136) | E38-chat.md | P0 | L | AJ-E3842, AJ-E3804, AJ-E3830 |
+| AJ-E3843 | Manual: the confirm card names the act and its target by id; the first acts are start, stop and hand over (0.6, D-123, D-136) | E38-chat.md | P0 | L | AJ-E3842, AJ-E3804, AJ-E3830, AJ-E3859 |
 | AJ-E3844 | Acting on CLIs and SDK-embedded tools through our own runtime (0.6, D-164, D-66) | E38-chat.md | P0 | L | AJ-E3843, AJ-E3838 |
 | AJ-E3845 | Auto: an AI judge on the world model, in the broker's lane 2, with a never-auto list and its accuracy measured (0.6, D-123 stage 3, D-164, D-157) | E38-chat.md | P1 | XL | AJ-E3843, AJ-E3841, AJ-E3832, AJ-E3838 |
 | AJ-E3846 | YOLO: everything above the hard floor, the user's explicit choice per tool, plugin or server (0.6, D-164) | E38-chat.md | P2 | S | AJ-E3845, AJ-E3840, AJ-E3841, the maintainer's decision on YOLO on shared or work machines (D-164) |
@@ -564,6 +564,13 @@
 | AJ-E3855 | The Terminal plugin: commands in a chosen folder, through the permission system (0.6, D-164) | E38-chat.md | P0 | L | AJ-E3847, AJ-E3848, AJ-E3843, AJ-E3840 |
 | AJ-E3856 | Computer Control on macOS: Accessibility first, screenshots with an action model only where it can't reach, prompts primed, keystrokes guarded (0.6, D-164) | E38-chat.md | P0 | XL | AJ-E3843, AJ-E3838, AJ-E3840, AJ-E3841, AJ-E1547 |
 | AJ-E3857 | Computer Control on Windows: UI Automation first, screenshots as the fallback, the same guard (0.6, D-164, D-52) | E38-chat.md | P1 | XL | AJ-E3856, AJ-E2601, AJ-E2615 |
-| AJ-E3858 | 0.6 Bot acts, proven: real-model and lab walks for every acting part (0.6, D-164, D-137) | E38-chat.md | P0 | L | AJ-E3840…AJ-E3857 |
-Total: 563 tasks. Regenerate/verify: `grep -h '^### AJ-' docs/tasks/E*.md | wc -l` must equal this count.
+| AJ-E3858 | 0.6 Bot acts, proven: real-model and lab walks for every acting part (0.6, D-164, D-137) | E38-chat.md | P0 | L | AJ-E3840…AJ-E3857, AJ-E3859…AJ-E3865 |
+| AJ-E3859 | The one action registry, shared by the UI and Bot, and its parity lint (0.6, D-165) | E38-chat.md | P0 | XL | AJ-E3837, AJ-E3838, AJ-E3839, AJ-E1537, AJ-E2106 |
+| AJ-E3860 | The guided switch: "Switch this session to Personal", through the same preflight, in the conversation or the switch screen pre-filled (0.6, D-165) | E38-chat.md | P0 | L | AJ-E3859, AJ-E3843, AJ-E1542, AJ-E1543, AJ-E213 |
+| AJ-E3861 | Navigation and the first acts: open or Go to an App, profile or session, show me, a new session, start or stop an App (0.6, D-165, D-136) | E38-chat.md | P0 | L | AJ-E3859, AJ-E3843, AJ-E2102, AJ-E2112, AJ-E3207 |
+| AJ-E3862 | The rest of the app's actions, batch 1: sessions and projects (rename, pin, archive, snooze and mute, mark, replay, move to another Mac, tidy up, remove and delete) (0.6, D-165) | E38-chat.md | P1 | L | AJ-E3859, AJ-E3861 |
+| AJ-E3863 | The rest of the app's actions, batch 2: pools, watches, tasks, Accounts' and Apps' actions, and settings changes (0.6, D-165) | E38-chat.md | P1 | L | AJ-E3859, AJ-E3861, AJ-E3830 |
+| AJ-E3864 | The rest of the app's actions, batch 3: adding an Account or App and setting up a pool, as guided processes (0.6, D-165) | E38-chat.md | P1 | L | AJ-E3860, AJ-E3863, AJ-E3619 |
+| AJ-E3865 | The parity checklist: every UI action and its registry status, generated and kept current; 0.6 ships with no missing row (0.6, D-165) | E38-chat.md | P0 | M | AJ-E3859, AJ-E3860…AJ-E3864 |
+Total: 570 tasks. Regenerate/verify: `grep -h '^### AJ-' docs/tasks/E*.md | wc -l` must equal this count.
 Status of every task at generation: TODO. The epic files are canonical; this catalog is an index, never edited to claim progress.

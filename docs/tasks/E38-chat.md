@@ -848,7 +848,7 @@ The bars are ≥ 60 % preference and ≤ 1 % critical. All three stay `not_yet` 
 
 ---
 
-## 0.6 — Bot acts (D-123, D-136, D-164)
+## 0.6 — Bot acts (D-123, D-136, D-164, D-165)
 
 > **The rulings.** D-123 put the orchestrator bot (option E) into 0.6
 > beside Windows' first release, grown in stages, with its own design
@@ -860,7 +860,13 @@ The bars are ≥ 60 % preference and ≤ 1 % critical. All three stay `not_yet` 
 > Windows, three permission modes, and a hard floor no mode lifts. All of
 > it sits on 0.5.4's harness (AJ-E3836, ADR-0040, D-162: one tool
 > registry) and broker (AJ-E3835, ADR-0041, D-163: one queue, lane 2 for
-> agent steps).
+> agent steps). D-165 (amending D-164) makes Bot able to do what the
+> app's own UI can do: one action registry shared by the UI and Bot,
+> declared once and kept whole by a lint (AJ-E3859), guided processes that
+> run the UI's own flows (the guided switch first, AJ-E3860), navigation
+> as the low-risk tier (AJ-E3861), the rest of the app's actions in
+> batches (AJ-E3862…AJ-E3864), and a parity checklist the release gate
+> reads (AJ-E3865). Its seam is ADR-0040 §3's tool registry.
 >
 > **D-123's stages, and the modes on them.** Every task below keeps this
 > order, and its Depends follow it.
@@ -868,7 +874,7 @@ The bars are ≥ 60 % preference and ≤ 1 % critical. All three stay `not_yet` 
 > | Stage (D-123) | Mode (D-164) | What Bot may do | Tasks |
 > |---|---|---|---|
 > | 1. Advisor: triages and drafts | Manual, before a grant | Read (its own records, plugin and MCP read tools) and draft an act as a card; nothing runs | AJ-E3837…AJ-E3840, then every plugin's read tools |
-> | 2. Acts inside pool rules, with approval gates, an audit log and cost caps | Manual, after a grant | Each act asks on a confirm card naming what it does and its target by id | AJ-E3841…AJ-E3844 |
+> | 2. Acts inside pool rules, with approval gates, an audit log and cost caps | Manual, after a grant | Each act asks on a confirm card naming what it does and its target by id; navigation (open, Go to, show me) asks once, then runs without a card (D-165) | AJ-E3841…AJ-E3844, AJ-E3859…AJ-E3865 |
 > | 3. Autonomy earned over time | Auto | An AI judge allows acts like the ones the user confirmed, asks when unsure, never auto-allows the never-auto list | AJ-E3845 |
 > | Past stage 3, the user's explicit choice | YOLO | Everything above the hard floor, per tool, plugin or server | AJ-E3846 |
 >
@@ -886,8 +892,11 @@ The bars are ≥ 60 % preference and ≤ 1 % critical. All three stay `not_yet` 
 >
 > **Order.** AJ-E3837 (the design ruling) first, then AJ-E3838 (the
 > threat model); then the act seam, the floor and the audit log
-> (AJ-E3839…AJ-E3841); then modes and Manual's cards (AJ-E3842,
-> AJ-E3843); then the tool sources (plugins, MCP) and the first plugins,
+> (AJ-E3839…AJ-E3841); then the action registry and its lint
+> (AJ-E3859), so Manual's first acts are declared in it; then modes and
+> Manual's cards (AJ-E3842, AJ-E3843); then the guided switch and
+> navigation (AJ-E3860, AJ-E3861), the rest of the app's actions
+> (AJ-E3862…AJ-E3864) and the parity checklist (AJ-E3865); then the tool sources (plugins, MCP) and the first plugins,
 > each read-only first (stage 1) and acting under Manual (stage 2); then
 > runtime acts and Computer Control; Auto after real Manual history;
 > YOLO last; the walks (AJ-E3858) as one batch (D-137).
@@ -951,7 +960,7 @@ The bars are ≥ 60 % preference and ≤ 1 % critical. All three stay `not_yet` 
 **Visual testing**: None.
 **Files to touch**: `crates/juggler-app/src/features/bot/` (the harness's registry, ADR-0040), `crates/juggler-app/src/features/bot/act/` (new), `crates/juggler-app/src/features/ai/broker/`.
 **Research basis**: ADR-0034 §8 (`ActTool`); ADR-0040; ADR-0041 §3–4 (lanes); the actions-by-id rule.
-**Handover note**: Opus builds this. The registry is ADR-0040's; don't add a second one.
+**Handover note**: Opus builds this. The registry is ADR-0040's; don't add a second one. D-165's action registry (AJ-E3859) declares the app's own actions and registers their act tools here.
 
 ### AJ-E3840 The hard floor: what no mode lifts (0.6, D-164) | Status: TODO | Priority P0 | Effort M | Depends: AJ-E3839
 **Goal**: A short list of things Bot never does, checked in code before every act in every mode, YOLO included.
@@ -1033,7 +1042,7 @@ The bars are ≥ 60 % preference and ≤ 1 % critical. All three stay `not_yet` 
 **Research basis**: D-164; D-126; the progressive-disclosure and serious-choices rules.
 **Handover note**: A mock goes to the coordinating session before the build (D-126 kit).
 
-### AJ-E3843 Manual: the confirm card names the act and its target by id; the first acts are start, stop and hand over (0.6, D-123, D-136) | Status: TODO | Priority P0 | Effort L | Depends: AJ-E3842, AJ-E3804, AJ-E3830
+### AJ-E3843 Manual: the confirm card names the act and its target by id; the first acts are start, stop and hand over (0.6, D-123, D-136) | Status: TODO | Priority P0 | Effort L | Depends: AJ-E3842, AJ-E3804, AJ-E3830, AJ-E3859
 **Goal**: In Manual, every act Bot wants to take is a card in the conversation saying exactly what it will do and to what, and nothing runs until the user says yes; D-136's first acts (start, stop, hand over) are built this way.
 **User story**: As someone who asks Bot "stop the session that's stuck in api", I see a card "Stop session 'fix login' in Claude Code · aij-test", press Stop, and it stops; if I don't press, nothing happens.
 **UI**: yes
@@ -1058,7 +1067,7 @@ The bars are ≥ 60 % preference and ≤ 1 % critical. All three stay `not_yet` 
 **Visual testing**: Each card state, both themes, panel and full page, narrow and wide.
 **Files to touch**: `ui/src/components/bot/` (the card), `crates/juggler-app/src/features/bot/act/`, the existing start, stop and switch commands.
 **Research basis**: D-136 point 5; D-123 stage 2; AJ-E3830's card; the actions-by-id rule.
-**Handover note**: Reuse AJ-E3830's card pattern; one card component for every act.
+**Handover note**: Reuse AJ-E3830's card pattern; one card component for every act. The card draws its words from AJ-E3859's declarations (D-165); the hand-over act is AJ-E3860's guided switch, not a second flow.
 
 ### AJ-E3844 Acting on CLIs and SDK-embedded tools through our own runtime (0.6, D-164, D-66) | Status: TODO | Priority P0 | Effort L | Depends: AJ-E3843, AJ-E3838
 **Goal**: Bot acts on the sessions AI Juggler runs (CLIs and SDK-embedded tools) through E23's runtime and D-66's reply routes, never by typing into a terminal.
@@ -1422,7 +1431,7 @@ The bars are ≥ 60 % preference and ≤ 1 % critical. All three stay `not_yet` 
 **Research basis**: D-164; D-52; Microsoft UI Automation and Windows Graphics Capture docs; E26.
 **Handover note**: Waits for AJ-E2601's decisions and Windows' first release (AJ-E2615).
 
-### AJ-E3858 0.6 Bot acts, proven: real-model and lab walks for every acting part (0.6, D-164, D-137) | Status: TODO | Priority P0 | Effort L | Depends: AJ-E3840…AJ-E3857
+### AJ-E3858 0.6 Bot acts, proven: real-model and lab walks for every acting part (0.6, D-164, D-137) | Status: TODO | Priority P0 | Effort L | Depends: AJ-E3840…AJ-E3857, AJ-E3859…AJ-E3865
 **Goal**: Every acting part proven on the real Mac with a real model and lab accounts, in one walk batch, before 0.6 ships.
 **User story**: As the maintainer, I want to see Bot act for real (a card, an act, an undo, a refusal) on lab targets, not just in tests.
 **UI**: no (a walk; the screens are their tasks')
@@ -1433,11 +1442,190 @@ The bars are ≥ 60 % preference and ≤ 1 % critical. All three stay `not_yet` 
 4. Each first plugin, the MCP client and Computer Control (macOS; Windows in its lab) SHALL be walked on lab accounts, lab repos and throwaway folders only, by Sonnet, with captures checked by eye and verdicts verified by Opus.
 5. The os-prompts log for 0.6 SHALL have no UNPRIMED line.
 6. Findings go into one list and are triaged once (D-137).
+7. D-165's parts SHALL be walked on lab Apps: the guided switch (A to B to Codex and back to A, in the conversation and once through the pre-filled switch screen), navigation, one action from each batch (AJ-E3862…AJ-E3864), and the parity checklist (AJ-E3865) with no missing row at the walked build.
 **UI/UX reasoning**: Not applicable (a walk).
 **Performance budget**: Each task's own budgets measured in the walk.
 **Quality gates**: AJ-E3829's real-model gate; the os-prompts gate; captures redacted with the fail-closed tool.
-**Evidence/validation proof**: `docs/qa/evidence/AJ-E3858/manifest.md`, R1–R6, with the walk's run sheet and findings list.
+**Evidence/validation proof**: `docs/qa/evidence/AJ-E3858/manifest.md`, R1–R7, with the walk's run sheet and findings list.
 **Visual testing**: Every card, refusal, banner and screen from the tasks above, as walked.
 **Files to touch**: `scripts/qa/bot_real_model.sh` (acting cases), `docs/qa/evidence/AJ-E3858/`.
 **Research basis**: D-137; AJ-E3829; the real-accounts-read-only and lab rules.
 **Handover note**: Real accounts stay read-only; no act touches a real project, mailbox or repo.
+
+### AJ-E3859 The one action registry, shared by the UI and Bot, and its parity lint (0.6, D-165) | Status: TODO | Priority P0 | Effort XL | Depends: AJ-E3837, AJ-E3838, AJ-E3839, AJ-E1537, AJ-E2106
+**Goal**: Every user-facing action is declared once, and both the app's own buttons and Bot's act tools run that one declaration, so Bot can do what the UI can do and a new feature's actions reach Bot by being declared, not by being remembered.
+**User story**: As the maintainer, I add an action to a menu and it is a Bot act the same day, with its risk, its card words and its undo, because the lint fails the build until it is declared or excluded with a reason.
+**UI**: no (the seam: menus, ⌘K and buttons look the same; Bot's cards draw from it in AJ-E3843)
+**Requirements**:
+1. The registry's shape SHALL be written into AJ-E3837's ADR (or an amendment beside it) before building, extending ADR-0040 §3's seam (its D-165 paragraph) and reconciling §3's line that ADR-0034 §8's `ActTool` stays a separate registry: one tool registry, with acting tools as their own access kind, as AJ-E3839 R1 says.
+2. Each user-facing action SHALL be declared once, in the module that owns it (ADR-0019), registered in one place like ADR-0040's `register_all`: an id; typed arguments (`#[serde(deny_unknown_fields)]`); its target kind and the target's id, carried end to end (the actions-by-id rule); a risk class (read, navigate, reversible change, needs a preflight, irreversible); its confirm-card words (the verb, the target phrase, what changes, "Can be undone" or "Can't be undone"); its undo when it has one; whether Bot may call it (`bot: never` with a written reason for what stays the user's: their own sign-in, Bot's own modes, grants, cost caps, kill switch and audit log, and every hard-floor item, AJ-E3840); and the existing command it runs.
+3. It SHALL extend the UI's action registry (AJ-E1537, AJ-E2106: `ui/src/lib/actions.ts`, `action-specs*.ts`), never add a second: the declarations' ids, arguments and words reach the UI as generated types (`ui/src/types/generated/`, kept fresh by `scripts/ts_types_fresh.sh`); the UI specs keep only what is the UI's (icon, group, rank, shortcut, when it applies), keyed by the declaration's id; a UI spec whose id isn't declared fails a test.
+4. The UI's own controls outside menus (the switch button, New session, Keep alive, settings switches) SHALL run their action through the same declaration as Bot does, so there is one code path per action; a UI call site that invokes a declared command directly, around the declaration, fails the lint.
+5. Bot's act tools SHALL be generated from the declarations (every one not `bot: never`), registered as `TypedTool`s with the act access in ADR-0040's `ToolRegistry`, each passing AJ-E3839's order (floor, pool level, mode, rate and cost caps, run, audit record); no hand-written act tool exists for a declared action.
+6. The risk class SHALL drive AJ-E3842's mode check: navigate runs without a card in Manual after its first grant (D-165's low-risk tier, AJ-E3861); every change follows D-164's modes; "needs a preflight" always runs the action's preflight before its card (AJ-E3860's pattern); irreversible says "Can't be undone" on the card and is on the never-auto list where it deletes or sends (AJ-E3845).
+7. The act tools SHALL be offered narrowly, as ADR-0040 §4 does for read tools: the actions of the kinds the run's references hold, plus one compact `list_actions` read tool by target kind, so a 4,096-token window still fits; the offer's size is measured on Apple's model.
+8. A parity lint (`scripts/action_parity_lint.py`, with `--selftest`, in `just verify-static`) SHALL fail any user-facing command that is neither declared nor excluded with a written reason: every `#[tauri::command]`, every UI action spec id, and every page the UI can open (each reachable by a navigate declaration or excluded); the exclusions sit in one file, `docs/design/action-registry-exclusions.toml`, one entry per command with its reason (for example a screen's data read, which Bot reaches through its read tools), and the file only shrinks or grows with a reason.
+9. No tool, provider or App name SHALL appear outside its adapter (the architecture standard); per-tool differences live in the adapters the declared commands already call.
+**UI/UX reasoning**: ui-consistency: the UI and Bot do one thing one way, with the same words; Nielsen 4 (consistency and standards): the card's words are the menu's words.
+**Performance budget**: Building the registry at start under 5 ms for 1,000 declarations; a lookup by id O(1); generating the act tools happens at start, never per turn; the narrowed offer fits ADR-0040 §4's 450-token share on a 4,096 window.
+**Quality gates**: verify-static (the parity lint and its selftest, ts_types_fresh); unit tests that every declaration has a risk class, words and a target kind, that a `bot: never` declaration has no act tool, that a UI spec without a declaration fails, that each generated tool runs AJ-E3839's order; the architecture lint; an Opus review of the exclusions file's reasons.
+**Evidence/validation proof**: `docs/qa/evidence/AJ-E3859/manifest.md`, R1–R9: the ADR section linked, the lint's selftest and its run on the tree (0 missing, with the exclusions counted), the tests' output, the offer measured, each checked by Opus.
+**Visual testing**: None of its own; the menus' and ⌘K's gallery captures stay unchanged (the visual gate proves it).
+**Files to touch**: `crates/juggler-app/src/features/actions/` (new: the declarations' type and `register_all`), each owning module's declarations, `crates/juggler-app/src/features/ai/tools/mod.rs`, `crates/juggler-app/src/features/bot/act/`, `ui/src/lib/actions.ts`, `ui/src/lib/action-types.ts`, `ui/src/lib/action-specs*.ts`, `ui/src/lib/action-host.ts`, `ui/src/types/generated/`, `scripts/action_parity_lint.py` (new), `docs/design/action-registry-exclusions.toml` (new), `justfile`, `docs/adr/0040-*.md` (§3's pointer).
+**Research basis**: D-165; D-164; ADR-0040 §3–4; ADR-0034 §8; AJ-E1537 and AJ-E2106 (the UI's registry); AJ-E2901 (⌘K); the actions-by-id rule; the architecture standard.
+**Handover note**: Opus builds this. One registry: extend the UI's and ADR-0040's, never a third. Declare the existing actions first, unchanged in behaviour, then generate the tools; the lint lands with the first declarations so nothing slips in meanwhile.
+
+### AJ-E3860 The guided switch: "Switch this session to Personal", through the same preflight, in the conversation or the switch screen pre-filled (0.6, D-165) | Status: TODO | Priority P0 | Effort L | Depends: AJ-E3859, AJ-E3843, AJ-E1542, AJ-E1543, AJ-E213
+**Goal**: Bot's first guided process: a switch asked in words runs the switch the app already runs, with its preflight, what's missing, the confirm, the result and Undo, never a parallel flow.
+**User story**: As a vibe-coder whose work Account ran out, I tell Bot "switch this session to Personal"; it shows me that Personal's App lacks my project's MCP server and offers to turn it on, I confirm, the session opens in Personal with its history, and an Undo sits beside the result.
+**UI**: yes
+**Usability reasoning** (Opus, 2026-11-30, before building):
+(1) **Who uses it, and what they expect.** Someone who knows the session and the Account they want, and would rather say it than find the switch button. "Switch" is the app's word (the switch screen, AJ-E1543); they expect the same result as the button, with the same warnings.
+(2) **What a newcomer sees.** In the conversation, steps in order: the session and the target named by name with links; the preflight's findings as the switch screen's own set-up rows (each missing set-up with its Turn on, `SwitchSetUpsCard`); a choice "Continue here" or "Open the switch screen" (it opens filled in with the same session, target and choices); then AJ-E3843's card: "Switch 'fix login' from work to Personal", what moves and what stays, "Can be undone for 10 minutes" or what can't; then the result with Open it and Undo. Every term is the switch screen's.
+(3) **The value, in one place.** The switch stays one flow, the switch screen's: Bot reaches it by words and shows the same facts; it adds no settings and no second list of set-ups.
+(4) **When it's unavailable or empty.** A session that can't switch yet (`cantSwitchYet`, a typed refusal, AJ-E2319): Bot says why in the switch screen's words, with Retry only for a transient one. No other Account or App: Bot says so and offers Add an App (AJ-E3864). An ungranted Bot: a draft card with the steps for the user to take (stage 1).
+(5) **System prompts.** None of its own; a turn-on that would cause one is primed through the registry first (PAT-OSP), as on the switch screen.
+(6) **What could surprise.** "Personal" matching two Apps (one Account with a desktop App and a CLI App): Bot asks with the switch picker's rows (each App with its own sign-in, AJ-E213), suggested first, never guessing. The session "this" meaning the wrong one: "this" is the session the Bot panel was opened beside (D-136's context); otherwise Bot asks.
+**Requirements**:
+1. The switch SHALL be one "needs a preflight" declaration (AJ-E3859) whose target is the session by id and the target App by id; a name that matches more than one App or session SHALL be asked with the switch picker's rows (AJ-E213, suggested then All), never guessed.
+2. Bot SHALL run the same preflight the switch screen runs (`features/switch/preflight.rs`, the capability preflight AJ-E1542, the missing set-ups of `features/switch_setup/`, the pools' switch check AJ-E3009) and show its findings unchanged; a test SHALL compare the screen's and Bot's preflight output for the same session and target.
+3. Each missing set-up SHALL be offered with its own Turn on, itself a declared action with its own card; Bot never turns one on as a side effect of the switch.
+4. The user SHALL choose, each time, between continuing in the conversation and opening the switch screen (`SwitchFlow`) filled in with the session, the target and the choices made so far; the last choice is suggested first. Opened on the screen, the switch runs there and Bot's conversation shows its result when it ends.
+5. The confirm card (AJ-E3843) SHALL name the session, from and to by name and id, what moves and what stays (D-93's family move for Claude to Claude, AJ-E212), and what can't be undone; the switch then runs the screen's own path (`features/switch/execute.rs`, `features/handover/`), with the same progress lines and the switch's automation hand-over (the 2026-11-05 ruling: the copy takes Auto-fix and goals, the original archived).
+6. The result SHALL offer Open it and Undo for as long as the switch's own undo allows (`features/switch/undo.rs`, the Moves door, AJ-E2321), Undo running through the registry and recorded in the audit log.
+7. Under the modes: Manual asks on the card; Auto may allow a switch only when the preflight found nothing missing, nothing in it is irreversible and the judge allows (AJ-E3845); YOLO still runs the preflight and shows its findings.
+8. It SHALL work for every switch the screen offers, desktop and CLI of every provider (A to B to Codex and back to A, the switching rule), with a test per switch kind; AJ-E3843 R4's hand-over act is this flow, not a second one.
+**UI/UX reasoning**: ui-consistency: the switch screen's rows and words reused as cards; Nielsen 5 (error prevention): the preflight before the card; switching is a 0.1 core feature, so this flow keeps its guarantees.
+**Performance budget**: The preflight's findings shown within the switch screen's own budget plus 100 ms; the pre-filled screen opens within 300 ms of the choice.
+**Quality gates**: verify-static; the preflight comparison test; component tests (each step, ambiguity asked, a refusal, Undo, the pre-filled screen); fake-driven switch tests per kind; the a11y gate; an Opus design critique.
+**Evidence/validation proof**: `docs/qa/evidence/AJ-E3860/manifest.md`, R1–R8; a Sonnet lab walk on lab Apps (the aij-test profile and the lab CLI App, 7b): A to B to Codex to A in the conversation and once through the pre-filled screen, with the history and tasks checked after each step, verdicts verified by Opus.
+**Visual testing**: Each step (named, findings, choice, card, running, done, Undo, refused, ambiguous), panel and full page, both themes, narrow and wide.
+**Files to touch**: `crates/juggler-app/src/features/switch/` (the declaration; preflight, execute and undo unchanged in behaviour), `crates/juggler-app/src/features/switch_setup/`, `crates/juggler-app/src/features/bot/act/`, `ui/src/components/bot/`, `ui/src/components/SwitchFlow.tsx` (opening filled in), `ui/src/components/SwitchSetUpsCard.tsx`.
+**Research basis**: D-165 (the guided switch first); D-136 point 5; AJ-E1542, AJ-E1543, AJ-E206, AJ-E212, AJ-E213, AJ-E2319, AJ-E2321; the switching and automation hand-over rulings.
+**Handover note**: Never a second switch path: if Bot needs a fact the screen doesn't have, add it to the preflight for both.
+
+### AJ-E3861 Navigation and the first acts: open or Go to an App, profile or session, show me, a new session, start or stop an App (0.6, D-165, D-136) | Status: TODO | Priority P0 | Effort L | Depends: AJ-E3859, AJ-E3843, AJ-E2102, AJ-E2112, AJ-E3207
+**Goal**: Bot takes the user where they ask and does the everyday acts: open or Go to an App, profile or session, show a page in AI Juggler, start a new session, start or stop an App and its Keep alive; navigation without a card in Manual after the first grant, changes by the modes.
+**User story**: As someone with eight sessions open, I ask Bot "take me to the api session" and its window comes forward; "start a new session in api with Personal" shows a card, and "keep Personal's app running" turns on Keep alive after my yes.
+**UI**: yes
+**Usability reasoning** (Opus, 2026-11-30, before building):
+(1) **Who uses it, and what they expect.** Anyone who'd rather say where to go than look for it, the desktop-first point: what is open, where, one click (here one sentence) to it. "Go to" and "Open" are the app's words; they expect the window or page to come forward at once.
+(2) **What a newcomer sees.** The first time Bot navigates, a card: "Let Bot open and show things for you? It only opens windows and pages; anything that changes something still asks." with Allow and Not now. After that, Go to and show me just happen, each leaving a line in the conversation ("Went to 'fix login' in Claude app · work") with a link. A new session, starting or stopping an App, and Keep alive are AJ-E3843's cards.
+(3) **The value, in one place.** Bot uses the app's own Go to (AJ-E2102), Open (which starts a closed App, the apps rule), New session (AJ-E3207) and Keep alive (AJ-E2112); no new window logic, and the grant lives in Settings › Bot › Permissions (AJ-E3842).
+(4) **When it's unavailable or empty.** A window that can't be raised (an App with no window): Bot says so and opens AI Juggler's page for it instead. A target not found: Bot says what it looked for and shows the closest matches as a picker. Bot without acting tools: it answers with the link to click (stage 1).
+(5) **System prompts.** Go to may need Accessibility (`accessibility`) as the app's own Go to does; it is primed through the registry first (PAT-OSP), never by Bot on its own.
+(6) **What could surprise.** A window jumping forward when the user didn't just ask: navigation runs only for a request in the current turn of the conversation, never from a background job, Auto or YOLO on its own; and stopping an App says which sessions stop with it before the yes.
+**Requirements**:
+1. Navigate declarations (AJ-E3859) SHALL cover: Go to a session's or App's window (AJ-E2102, AJ-E414), open an App or profile (starting it when closed, as the UI's Open does), and show me (open AI Juggler's page for a session, App, Account, project, pool or watch in the main window, the Bot panel staying beside, AJ-E3834).
+2. Navigation SHALL need one grant, asked on its first use and revocable in Permissions; after it, navigate acts run without a card in Manual, each written to the audit log and as a line with a link in the conversation; navigation runs only for the user's request in the current turn.
+3. Starting a new session SHALL be a reversible-change declaration running the New session flow (AJ-E3207: the usual App and project chosen and said, changeable on the card); a first message only from the user's own words.
+4. Starting and stopping an App, and turning its Keep alive on or off (AJ-E2112), SHALL be declarations under the modes; stopping an App SHALL name the sessions it stops and say it can't be undone when it ends live work.
+5. Every target SHALL be resolved by id; a name matching more than one SHALL be asked with a picker (suggested for where the user is, then All).
+6. It SHALL cover desktop and CLI of every provider where the UI's Go to, Open and New session do (the every-provider rule), with a test per adapter kind; on Windows through the OS seam (AJ-E2611) when Windows ships.
+7. D-136's start and stop of a session (AJ-E3843 R4) SHALL use the same declarations as the session menu's.
+**UI/UX reasoning**: Desktop-first navigation; Nielsen 7 (flexibility: a sentence as an accelerator); the calm model: navigation leaves a quiet line, not a card, once allowed.
+**Performance budget**: Go to raises the window within the app's own Go to budget plus 50 ms; show me opens the page within 150 ms (instant and paged).
+**Quality gates**: verify-static; tests that navigation never runs outside a user turn, that the grant is asked once and revocable, that stop names its sessions; component tests for the lines and cards; the a11y gate; an Opus design critique.
+**Evidence/validation proof**: `docs/qa/evidence/AJ-E3861/manifest.md`, R1–R7; a Sonnet lab walk (Go to, open a closed lab App, show me each kind, a new session, Keep alive on and off, stop) with the os-prompts log free of UNPRIMED lines, verdicts verified by Opus.
+**Visual testing**: The first-grant card, a navigation line, each act's card, a not-found picker, both themes, panel and full page.
+**Files to touch**: `crates/juggler-app/src/features/apps/`, `crates/juggler-app/src/features/launch/`, `crates/juggler-app/src/features/sessions/`, `crates/juggler-app/src/features/bot/act/`, `ui/src/components/bot/`, `ui/src/lib/action-specs.ts`, `ui/src/lib/action-specs-setup.ts`.
+**Research basis**: D-165 (navigation is the low-risk tier); D-136; AJ-E2102, AJ-E414, AJ-E2112, AJ-E3207; the apps-start-and-keep-alive and desktop-first navigation rules.
+**Handover note**: Navigation never steals focus on its own: the current-turn rule is tested, not assumed.
+
+### AJ-E3862 The rest of the app's actions, batch 1: sessions and projects (rename, pin, archive, snooze and mute, mark, replay, move to another Mac, tidy up, remove and delete) (0.6, D-165) | Status: TODO | Priority P1 | Effort L | Depends: AJ-E3859, AJ-E3861
+**Goal**: Every action in a session's, an ended session's, a conversation's and a project's menu is something Bot can do, under the modes, with the menu's own words.
+**User story**: As someone tidying up after a long day, I ask Bot to archive the three sessions that finished in api and pin the one still running; I see one card listing the three by name, confirm, and Undo is there if I picked wrong.
+**UI**: yes (cards and lines in the conversation; no new screen)
+**Usability reasoning** (Opus, 2026-11-30, before building):
+(1) **Who uses it, and what they expect.** Someone managing many sessions who'd rather say it than click each one. They expect the menu's result, the menu's words, and Undo where the menu has one.
+(2) **What a newcomer sees.** AJ-E3843's card, one per request: the verb from the menu ("Archive", "Pin", "Snooze for 1 hour", "Move to the Mac mini"), the targets by name with links (several in one card when the user asked for several, each removable), "Can be undone" or "Can't be undone".
+(3) **The value, in one place.** The menus' actions (AJ-E1537, AJ-E2106) by words, through the same declarations; Bot's card is the only new thing, and it is the shared card.
+(4) **When it's unavailable or empty.** An action the menu wouldn't offer for that target (`applies` false, or a `blocked` reason): Bot says the menu's reason. Nothing matching: Bot says what it looked for.
+(5) **System prompts.** None beyond what the menu's own actions cause, primed as they are.
+(6) **What could surprise.** One sentence touching more sessions than meant ("archive the finished ones"): the card lists each target and its count, and a request over ten targets asks for a second look before the yes.
+**Requirements**:
+1. The session, ended-session and conversation menus' actions (`ui/src/lib/action-specs.ts`: rename, pin, archive and unarchive, snooze, mute and wake, mark, replay, keep apart, not ours, forget, open in the editor, reveal) and the project menu's (`action-specs-setup.ts`) SHALL be declared (AJ-E3859) with the menu's words, risk class and undo; the copy actions (copy id, path, resume command) SHALL be `bot: never`, with the reason that Bot gives the text in its answer instead of overwriting the clipboard.
+2. Moving a session to another Mac (continue elsewhere, AJ-E706) SHALL be a "needs a preflight" declaration running the cross-Mac switch's own checks, the AJ-E3860 pattern.
+3. Tidy up (the cleanup sweeps, `features/cleanup/`, and move backups, AJ-E2325) SHALL run the same inventory the UI shows, the card listing what is removed and what deleting frees.
+4. Remove and delete SHALL be irreversible declarations: the card says "Can't be undone"; never auto (AJ-E3845); the least destructive choice (archive) offered first where the menu has one.
+5. One card MAY carry several targets of one action, each listed by name and id and removable before the yes; over ten targets asks for a second confirmation.
+6. Each action SHALL keep the menu's `applies` and `blocked` rules; a test per declaration compares the menu's and Bot's result for the same target.
+**UI/UX reasoning**: ui-consistency (the menu's verbs and icons on the card); Nielsen 5 (error prevention: the list of targets, the second look over ten).
+**Performance budget**: As the menu's actions; a card with ten targets draws in under 100 ms.
+**Quality gates**: verify-static; the parity lint shows these menus with no missing row; the per-declaration comparison tests; component tests (one target, several, removed before yes, blocked, can't undo); the a11y gate.
+**Evidence/validation proof**: `docs/qa/evidence/AJ-E3862/manifest.md`, R1–R6; a Sonnet lab walk of each action on lab sessions, verdicts verified by Opus.
+**Visual testing**: A card with one and several targets, a blocked reason, a can't-undo card, both themes.
+**Files to touch**: `crates/juggler-app/src/features/sessions/`, `crates/juggler-app/src/features/conversations/`, `crates/juggler-app/src/features/projects/`, `crates/juggler-app/src/features/cleanup/`, `crates/juggler-app/src/features/handover/`, `ui/src/lib/action-specs.ts`, `ui/src/lib/action-specs-setup.ts`, `ui/src/components/bot/`.
+**Research basis**: D-165; AJ-E1537, AJ-E2106, AJ-E1007, AJ-E2908, AJ-E706, AJ-E2325.
+**Handover note**: The menu is the specification: if Bot's result differs from the menu's, the declaration is wrong.
+
+### AJ-E3863 The rest of the app's actions, batch 2: pools, watches, tasks, Accounts' and Apps' actions, and settings changes (0.6, D-165) | Status: TODO | Priority P1 | Effort L | Depends: AJ-E3859, AJ-E3861, AJ-E3830
+**Goal**: Bot creates and changes what the UI lets the user create and change: pools and their members, watches, the UI's own task actions, an Account's and an App's menu actions, and settings, each under the modes, with what stays the user's said plainly.
+**User story**: As someone setting up for the week, I ask Bot to watch the api session for a failing test and to make Personal the default Account; I see two cards, confirm both, and find the watch on the Watches screen and the default changed in Accounts.
+**UI**: yes (cards and lines in the conversation; no new screen)
+**Usability reasoning** (Opus, 2026-11-30, before building):
+(1) **Who uses it, and what they expect.** Someone who wants something made or changed without finding its form. They expect the same result the form gives, landing where the form's result lands.
+(2) **What a newcomer sees.** AJ-E3843's card with the form's fields filled in ("Watch 'fix login' · when a test fails · tell me"), each changeable on the card or by "Open the form" filled in; for a setting, the setting's own name and its old and new value.
+(3) **The value, in one place.** The forms and settings stay the one place things are made and set; Bot fills them and the card confirms. The watch draft card (AJ-E3830) becomes this act, not a second card.
+(4) **When it's unavailable or empty.** A setting Bot may not change (its own permissions, the audit log, privacy and security settings): Bot names the setting and opens it for the user (show me). Tasks: Bot does only what the UI's task screens do, since agents write tasks (the 2026-10-27 ruling); asked to write one, it says the agent writes tasks and offers to ask the session's agent.
+(5) **System prompts.** A setting whose change causes one (notifications' permission) is primed through the registry first (PAT-OSP), as in Settings.
+(6) **What could surprise.** A pool's level raised by Bot giving agents more reach: raising a level is never auto and its card says what members can then do.
+**Requirements**:
+1. Pools' actions (create, rename, add or remove a member, set the level, `action-specs-pool.ts` and `features/pools/`) SHALL be declared; raising a pool's level SHALL be never auto (it widens what agents may do), the card naming what members can then do (D-28's levels).
+2. Creating, changing, pausing and deleting a watch SHALL be declarations; AJ-E3830's draft card becomes the create act's card, keeping its rule that only what code verified is filled in.
+3. Tasks SHALL get exactly the UI's own task actions (`features/tasks/`), no authoring (the tasks-are-agent-owned ruling); D-165's "create a task" reads as those actions.
+4. The Account's, subscription's, tool's and This Mac menus' actions (`action-specs-setup.ts`: default Account, sync, copy settings, launch settings, measure limits, accounts) SHALL be declared; sign in SHALL be `bot: never` (the user signs in; Bot opens the place, AJ-E3864).
+5. Every setting the UI offers SHALL be declared with its risk class, or `bot: never` with a reason: Bot's own modes, grants, cost caps and kill switch; the audit log; privacy and security settings (stats, crash reports, remote config, trust); none can be changed by Bot in any mode (no self-escalation).
+6. A test per declaration SHALL compare the form's or setting's result and Bot's for the same input.
+**UI/UX reasoning**: Serious choices explained (the pool level's consequence on the card); ui-consistency with AJ-E3830's card; Nielsen 3 (the form one tap away).
+**Performance budget**: As the forms' own saves; a card draws in under 100 ms.
+**Quality gates**: verify-static; the parity lint with no missing row for these areas; tests that no `bot: never` setting has an act tool and that raising a pool level never auto-runs; the comparison tests; the a11y gate.
+**Evidence/validation proof**: `docs/qa/evidence/AJ-E3863/manifest.md`, R1–R6; a Sonnet lab walk (a pool made and its level changed, a watch made from words, a setting changed and a forbidden one refused), verdicts verified by Opus.
+**Visual testing**: The filled-in form card, a setting's old and new value, a refused setting with show me, the pool-level card, both themes.
+**Files to touch**: `crates/juggler-app/src/features/pools/`, `crates/juggler-app/src/features/watches/`, `crates/juggler-app/src/features/tasks/`, `crates/juggler-app/src/features/account_settings/`, `crates/juggler-app/src/features/subscriptions/`, the settings' owning modules, `ui/src/lib/action-specs-pool.ts`, `ui/src/lib/action-specs-setup.ts`, `ui/src/components/bot/`.
+**Research basis**: D-165; D-164 (the never-auto list); AJ-E3830; D-28; the tasks-are-agent-owned ruling; E30.
+**Handover note**: Bot never changes what governs Bot; those settings are `bot: never` and the lint's selftest proves one can't slip in.
+
+### AJ-E3864 The rest of the app's actions, batch 3: adding an Account or App and setting up a pool, as guided processes (0.6, D-165) | Status: TODO | Priority P1 | Effort L | Depends: AJ-E3860, AJ-E3863, AJ-E3619
+**Goal**: The app's multi-step setups (add an App, add an Account, set up a pool) run from Bot as guided processes, AJ-E3860's pattern: the same wizard's steps in the conversation, or the wizard opened filled in, with the sign-in always the user's.
+**User story**: As a newcomer, I tell Bot "add my Personal Claude account"; it walks me through choosing the tool and naming the App, then opens the sign-in for me to do myself, and tells me when the App is ready.
+**UI**: yes
+**Usability reasoning** (Opus, 2026-11-30, before building):
+(1) **Who uses it, and what they expect.** A newcomer or someone adding one more Account, who'd rather be walked through it. They expect the same steps as Add an App (AJ-E3619's rich wizard) and the result in Accounts.
+(2) **What a newcomer sees.** The wizard's own steps as cards in order, with the wizard's words and step marks ("Name it · Sign in"): the tool chooser's choices, the name, what is copied; then "Continue here" or "Open Add an App" filled in; at sign-in, "Sign in yourself: Bot never types or sees passwords", with the sign-in opened for them.
+(3) **The value, in one place.** The wizards stay the one way to add; Bot walks them. Nothing is added without the user's request (the no-automatic-adding ruling): Bot's guided add is the user's own add.
+(4) **When it's unavailable or empty.** A tool not installed: the wizard's own "not here" card with its install page (D-127). Bot without acting tools: it gives the steps and a link to the wizard (stage 1).
+(5) **System prompts.** The ones the wizard causes, primed as the wizard primes them (PAT-OSP).
+(6) **What could surprise.** Bot seeming to sign in: it never does; the sign-in window is the provider's own, and Bot waits for the wizard's own "signed in" before saying the App is ready.
+**Requirements**:
+1. Adding an App, adding an Account and setting up a pool SHALL each be one guided declaration over the wizard's own steps (AJ-E3619's Add an App and its tool chooser; the pool setup, E30 and `docs/design/pool-setup-0.4.6.md`), run as in the conversation or as the wizard opened filled in, the user's choice each time (AJ-E3860 R4's rule).
+2. The sign-in step SHALL always be the user's: Bot opens it and waits; it never types, pastes or reads a credential (the hard floor, AJ-E3840).
+3. Each step's choices SHALL be the wizard's, from the same backend; a test compares the wizard's and Bot's steps for the same input.
+4. Each creation SHALL confirm on AJ-E3843's card before anything is written, and be undoable where the wizard's result is (an App removed with its folder only when the user confirms that delete).
+5. A pool set up by Bot SHALL start at the lowest level that does what was asked; raising it is AJ-E3863 R1's never-auto act.
+**UI/UX reasoning**: D-126 (the rich wizards' steps reused as cards); progressive disclosure; Nielsen 10 (help in context).
+**Performance budget**: Each step's card within 100 ms; the filled-in wizard opens within 300 ms.
+**Quality gates**: verify-static; the step comparison tests; a test that no step accepts a credential; component tests; the a11y gate; an Opus design critique against the d126 kit.
+**Evidence/validation proof**: `docs/qa/evidence/AJ-E3864/manifest.md`, R1–R5; a Sonnet lab walk adding a lab App (the sign-in done in the lab profile by the existing lab sign-in rules) and setting up a pool, verdicts verified by Opus.
+**Visual testing**: Each wizard step as a card, the sign-in hand-off, the filled-in wizard, both themes, panel and full page.
+**Files to touch**: `crates/juggler-app/src/features/apps/`, `crates/juggler-app/src/features/subscriptions/`, `crates/juggler-app/src/features/pools/`, `crates/juggler-app/src/features/bot/act/`, `ui/src/components/bot/`, the Add an App and pool setup screens.
+**Research basis**: D-165 (guided processes); AJ-E3619; E30; the no-automatic-adding and lab sign-in rules.
+**Handover note**: The wizard is the specification; Bot adds no step and skips none.
+
+### AJ-E3865 The parity checklist: every UI action and its registry status, generated and kept current; 0.6 ships with no missing row (0.6, D-165) | Status: TODO | Priority P0 | Effort M | Depends: AJ-E3859, AJ-E3860…AJ-E3864
+**Goal**: One generated list of every action the UI offers and whether Bot can do it, checked into the docs, kept current by the lint, and a release gate so 0.6 can't ship with an action Bot can't reach that nobody decided about.
+**User story**: As the maintainer, I open one page and see every action, which Bot can do, which stays mine and why, and that nothing is missing.
+**UI**: no (a generated document and a gate)
+**Requirements**:
+1. `scripts/action_parity_lint.py --write` SHALL generate `docs/design/action-parity.md`: every UI action spec, page and Tauri command, grouped by area, each with its status (registered for Bot; UI only, with the `bot: never` reason; excluded, with the reason; missing), its risk class, Bot's tool name, whether it can be undone, and the task that declared it.
+2. The lint (in verify-static) SHALL fail when the checked-in file differs from a fresh generation, as `scripts/ts_types_fresh.sh` does for the types.
+3. From 0.6.0, `scripts/release_scope.py` SHALL fail a release whose checklist has a missing row, and `docs/RELEASING.md` SHALL say so.
+4. The checklist's counts (registered, UI only, excluded, missing) SHALL head the file, plain and short.
+**UI/UX reasoning**: Not applicable (a document); it is how parity is seen and kept.
+**Performance budget**: Generating the file under 5 s on the tree; no network.
+**Quality gates**: verify-static (the freshness check and the lint's selftest, including a seeded missing row that fails); `release_scope.py --selftest` with a seeded missing row; docs-links, private-data.
+**Evidence/validation proof**: `docs/qa/evidence/AJ-E3865/manifest.md`, R1–R4: the generated file, the freshness check failing on a stale copy, the release gate failing on a seeded missing row, each checked by Opus.
+**Visual testing**: None (a document).
+**Files to touch**: `scripts/action_parity_lint.py`, `docs/design/action-parity.md` (generated), `scripts/release_scope.py`, `docs/RELEASING.md`, `justfile`.
+**Research basis**: D-165 (the parity checklist); the release-scope gate; `scripts/ts_types_fresh.sh`.
+**Handover note**: The file is generated, never edited by hand; a reason belongs in the declaration or the exclusions file.
