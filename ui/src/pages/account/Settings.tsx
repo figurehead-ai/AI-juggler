@@ -1,7 +1,7 @@
 /**
  * A profile's settings (moved from its Overview's first screen in 0.1.5:
- * limits and usage lead there): plan and renewal, the flat fee, the two
- * tidy-up opt-ins and the live preview, grouped like the Settings panes.
+ * limits and usage lead there): plan and renewal, the flat fee and the two
+ * tidy-up opt-ins, grouped like the Settings panes.
  */
 import { useEffect, useState } from "react";
 import { Section } from "../../components/charts/ChartCard";
@@ -13,9 +13,9 @@ import { accountSetFee } from "../../lib/ipc/accounts";
 import type { AccountInfo } from "../../types/generated/AccountInfo";
 import { renewalLabel } from "../../lib/renewal";
 import { DateField } from "../../components/controls";
-import { IconWindow } from "../../components/icons-places";
 import { IconBroom } from "../../components/icons-actions";
 import { IconRestart } from "../../components/icons-settings";
+import { GuideLink } from "../../screens/pools/StepHead";
 
 /** `termsOnAccount`: its plan, renewal and fee are its Account's (D-62),
  * shown and set there, so they aren't here. */
@@ -24,6 +24,7 @@ export function AccountSettingsSection({ account, now, termsOnAccount = false }:
   // and Where it shows above: a section heading each, switch rows for
   // what takes effect at once (TGL-1), one line of why per row, and the
   // rules as one footer line with Learn more instead of a paragraph.
+  // This section is a CLI App's (AppSettings), so it has no live preview.
   // "Its newest session · limit resets in…" leaves Settings (the
   // coordinator's ruling on R7): a reading, not a setting; the App's
   // Overview says when each window resets (AccountLimits).
@@ -35,40 +36,32 @@ export function AccountSettingsSection({ account, now, termsOnAccount = false }:
         title="Tidying up"
         footer={
           <>
-            Shells, MCP servers and databases are never touched, and every stop is logged.
+            Shells, MCP servers and databases are never touched, and every stop is logged.{" "}
+            <GuideLink guide="processes" testId="app-tidy-learn">
+              Learn more
+            </GuideLink>
           </>
         }
       >
         <TierToggles accountId={account.id} initial={account.cleanup_opt_in} explain={false} />
       </PaneSection>
-      <PaneSection id="app-desktop" title="Desktop sessions">
-        <PreviewRow account={account} />
-      </PaneSection>
+      {/* No Desktop sessions here (D-127): the live preview mirrors a desktop
+          session's window, and a CLI App's sessions run in a terminal, so
+          the switch would do nothing for this App. */}
     </div>
   );
 }
 
+/** What each tidy-up rule does, in one line: an App's Settings and
+ * Processes › Automatic cleanup say it the same (AJ-E3619 ranks 7, 19). */
+export const TIER_HELP = {
+  1: "Only verified dev servers and watchers this app left after a clean exit.",
+  2: "Waits 5 minutes first, with an Undo window.",
+} as const;
+
 /** A switch's state from a row that may lack the field (a fixture, an
  * older row): off, never unset (axe aria-required-attr). */
 const switchedOn = (value: boolean | undefined): boolean => value ?? false;
-
-/** AJ-E3619: the live preview opt-in as a switch row (it takes effect at once). */
-function PreviewRow({ account }: { account: AccountInfo }) {
-  const [on, setOn] = useState(switchedOn(account.preview_opt_in));
-  return (
-    <SwitchRow
-      icon={IconWindow}
-      title="Live preview of desktop sessions"
-      description="A small live picture of each session's window on its page. The system asks to let AI Juggler record the screen first."
-      checked={on}
-      testId="account-preview-toggle"
-      onChange={(optIn) => {
-        setOn(optIn);
-        void import("../../lib/ipc/desktop").then((bridge) => bridge.accountSetPreviewOptIn(account.id, optIn).catch(() => setOn(!optIn)));
-      }}
-    />
-  );
-}
 
 /** The plan and renewal, where its Account doesn't hold them (unchanged). */
 function PlanSection({ account, now }: { account: AccountInfo; now: number }) {
@@ -239,7 +232,7 @@ export function TierToggles(props: { accountId: string; initial: boolean; explai
       <SwitchRow
         icon={IconBroom}
         title="Automatically tidy left-behind dev servers"
-        description="Only verified dev servers and watchers this app left after a clean exit."
+        description={TIER_HELP[1]}
         checked={switchedOn(tiers.tier1)}
         disabled={!loaded}
         testId="account-cleanup-toggle"
@@ -248,7 +241,7 @@ export function TierToggles(props: { accountId: string; initial: boolean; explai
       <SwitchRow
         icon={IconRestart}
         title="Also tidy after a crash (with notification)"
-        description="Waits 5 minutes first, with an Undo window."
+        description={TIER_HELP[2]}
         checked={switchedOn(tiers.tier2)}
         disabled={!loaded}
         testId="account-tier2-toggle"

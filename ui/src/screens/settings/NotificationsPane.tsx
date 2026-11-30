@@ -12,6 +12,7 @@ import { NotificationSettingsCard } from "../../components/NotificationSettings"
 import { NoticeMutes } from "../../components/NoticeMutes";
 import { useAccounts } from "./AccountsPane";
 import { Pane, PaneSection } from "./parts";
+import { GuideLink } from "../pools/StepHead";
 
 export function NotificationsPane({ anchor }: { anchor?: string }): JSX.Element {
   const accounts = useAccounts();
@@ -23,7 +24,13 @@ export function NotificationsPane({ anchor }: { anchor?: string }): JSX.Element 
       head={
         <div className="flex flex-col gap-1">
           <h2 className="text-title text-ink">Notifications</h2>
-          <p className="text-meta text-muted">Inside AI Juggler, Needs you and the bell show everything as it happens. Here you pick what reaches you outside it.</p>
+          <p className="text-meta text-muted">
+            Inside AI Juggler, Needs you and the bell show everything as it happens. Here you pick what reaches you outside it.{" "}
+            {/* The guide's page opens now that the app may open it (rank 1's mock). */}
+            <GuideLink guide="notifications" testId="notifications-learn">
+              Learn more
+            </GuideLink>
+          </p>
         </div>
       }
     >
