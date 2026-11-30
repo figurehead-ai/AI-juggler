@@ -40,7 +40,7 @@ import { usePools } from "../lib/pools";
 import { useScrollMemory } from "../lib/scroll-memory";
 import { shortName } from "../lib/session-titles";
 import type { FeedItemInfo } from "../lib/ipc/feed";
-import { headCount, needsHeading, needsParts } from "../lib/home-needs";
+import { floodHeading, headCount, needsHeading, needsParts } from "../lib/home-needs";
 import { itemsOf, openNow } from "../lib/rail-items";
 import { useNoticeSummary } from "../lib/notices-store";
 import { homeCounts, runningNow } from "../lib/home-counts";
@@ -315,7 +315,10 @@ export function HomeScreen({
   // sessions need you" over four rows): the backend's needs Home lists,
   // and the caps, agents' messages and tasks with their own rows.
   const { count: needCount, notes } = headCount(allNeeds, capNeeds.caps.length + messageNeeds.length + taskNeeds.length);
-  const headline = needsHeading(needCount, {
+  // AJ-E3602 R5: past five, the title names them by kind, as the rail's
+  // heads do ("7 need you: 1 stopped with an error, 4 ask, 2 probably stuck").
+  const flood = needCount > 0 ? floodHeading(allNeeds, { caps: capNeeds.caps.length, messages: messageNeeds.length, tasks: taskNeeds.length }) : null;
+  const calmHeadline = needsHeading(needCount, {
     // 0.3.2: one carrying on with its credits hasn't run out. D-62: the
     // room is the Account's, so it's named once by it, however many of
     // its folders show it.
@@ -323,8 +326,10 @@ export function HomeScreen({
     running: items.some((item) => item.live && item.state === "working") || items.some(openNow),
     anything: sessions.length + conversations.length > 0, known: needsNow.known,
   });
-  // The heading's parts, said with it (its visible words are one count).
-  const parts = needCount > 0 ? needsParts(allNeeds, { caps: capNeeds.caps.map(capTitle), messages: messageNeeds.length, tasks: taskNeeds.length }) : [];
+  const headline = flood ? `${calmHeadline}: ${flood}` : calmHeadline;
+  // The heading's parts, said with it (its visible words are one count;
+  // in a flood its kinds are visible, so nothing more is said).
+  const parts = needCount > 0 && !flood ? needsParts(allNeeds, { caps: capNeeds.caps.map(capTitle), messages: messageNeeds.length, tasks: taskNeeds.length }) : [];
   const counts = homeCounts({ open: items.filter(openNow).length, finishedToday, toReview: notes, inactive: items.filter((item) => item.inactive).length, hidden: hiddenApps });
   // D-118: the feed (its handlers are Home's: the session's page, Mark
   // reviewed as Home marks it, the rail's row for ↗).

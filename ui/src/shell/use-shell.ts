@@ -18,6 +18,7 @@ import { routeOpen, useOutsideRequests } from "../lib/outside";
 import { focusRailSearch } from "../lib/rail-view";
 import { showTasksHeldBy } from "../lib/tasks-holder";
 import { useWindowTitle } from "../lib/window-title";
+import { useBackendNeeds } from "../lib/needs-you";
 import { providerDisplayName } from "../lib/providers";
 import { holdStop, stopOf } from "../lib/stop";
 import { useWindowFolderDrop } from "../lib/use-folder-drop";
@@ -156,7 +157,10 @@ export function useShell() {
   const subscriptions = useSubscriptions();
   const accountRow = selection.kind === "subscription" ? subscriptions?.find((row) => row.account_id === selection.id) : undefined;
   const contextTitle = titleOf({ global, selection, remoteLabel: selection.kind === "remote" ? remote.remoteMachines?.find((m) => m.machine_id === selection.machineId)?.label : undefined, selectedProject, selectedSession, selectedLogin, projects, pools: pools?.pools ?? [], apps: apps ?? [], accountRow });
-  useWindowTitle(contextTitle); // AJ-E2803 R4: "AI Juggler · Projects"
+  // AJ-E2803 R4: "AI Juggler · Projects"; AJ-E3602 R1: and the bell's
+  // count while something needs you (the one shared list, no extra read).
+  const needsCount = useBackendNeeds().count;
+  useWindowTitle(contextTitle, needsCount);
 
   return {
     ...rail, now, ...nav, ...data, ...dialogs, ...remote,

@@ -12,7 +12,7 @@
 import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type JSX, type ReactNode } from "react";
 import { NeedRow, PlaceHeader, type Arrangeable } from "./PlaceRows";
 import { SessionRow, type SessionRowProps } from "./row/SessionRow";
-import { AlsoLine, Chevron, RailCaption, RailLink, RailSearchFoundNothing, SectionHead, ToReviewCaption, scrollerOf, stepPastEdge } from "./PlaceBoardParts";
+import { AlsoLine, Chevron, FloodHead, RailCaption, RailLink, RailSearchFoundNothing, SectionHead, ToReviewCaption, scrollerOf, stepPastEdge } from "./PlaceBoardParts";
 import { idleAppPage, RailAllSessions, RailIdleApp } from "./RailIdleApp";
 import { RailOfferRow, usePlaceOffers } from "./PlaceOffers";
 import { headerFolder } from "./AppFolderNote";
@@ -289,7 +289,7 @@ export function PlaceBoard({ sessions, projects, accounts, snooze, now, selected
     switch (line.kind) {
       case "section":
         return <SectionHead id={line.id} count={line.count} level={line.level} broken={line.broken} open={!closed.has(line.id)} onToggle={() => foldSection(line.id)} extra={line.id === "open" ? <RailOrderMenu /> : undefined} summary={line.id === "idle" && closed.has("idle") && line.sessions !== undefined ? idleSummary(line.count, line.sessions) : undefined} />;
-      case "to-review": return <ToReviewCaption />; // D-117: notes, last, uncounted
+      case "to-review": return <ToReviewCaption />; case "flood-head": return <FloodHead words={line.words} />; // D-117: notes, last, uncounted; AJ-E3602 R5: past five, a head per kind
       case "need":
         return <NeedRow item={line.item} selected={selectedId === (line.item.session?.id ?? line.item.conversation?.id)} onSelect={onSelect} now={now} compact={compact} />;
       case "notice":

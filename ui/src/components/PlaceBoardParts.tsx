@@ -74,6 +74,19 @@ export function ToReviewCaption(): JSX.Element {
   );
 }
 
+/** AJ-E3602 R5 (D-117 rule 5): past five needs, a kind's head over its
+ * rows ("4 ask you"): the level's amber mark on the head, its words in
+ * calm ink, as the rows under it keep their own marks. Words only, never
+ * a stop on the keys' path (as To review). */
+export function FloodHead({ words }: { words: string }): JSX.Element {
+  return (
+    <p className="flex h-[24px] items-center gap-1.5 px-2 pt-1 text-label font-semibold text-ink-2" data-testid="rail-flood-head">
+      <span aria-hidden="true" className="level-mark" data-level={2} />
+      {words}
+    </p>
+  );
+}
+
 /** A section's head: a click folds it in place, and unfolds it. D-117:
  * every head is the same calm label (`section-label`: the section tone,
  * capitals); on Needs you the count carries the level (amber ⚠ n at L2,

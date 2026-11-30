@@ -19,10 +19,10 @@ import { itemsOf, needsYou } from "../lib/rail-items";
 import { brokenOf, counted, highest, itemLevel, noticeLevel } from "../lib/attention";
 import { useSeen } from "../lib/seen";
 import type { ProjectInfo } from "../types/generated/ProjectInfo";
-import { SectionHead, ToReviewCaption } from "./PlaceBoardParts";
+import { FloodHead, SectionHead, ToReviewCaption } from "./PlaceBoardParts";
 import { NeedRow } from "./PlaceRows";
 import { SELECTED } from "./controls/selected";
-import { loudLines } from "../lib/needs-order";
+import { floodedLines, loudLines } from "../lib/needs-order";
 import { useMessageAbout } from "../lib/ipc/messages";
 import { RAIL_NEEDS_PLACE, keptShape, useKeepShape } from "../lib/needs-place";
 import { LoadingState } from "./LoadingState";
@@ -144,7 +144,8 @@ function Rows({ rows, selectedId, density, now }: RowProps & { rows: Conversatio
 /** Needs you: AI Juggler's sessions that need you and the ones other
  * apps say ask you, in one order (the kind of need, then the one waiting
  * longest: the App grouping's), then the rest the bell counts (a sign-in, a cap, an agent's message; AJ-E3104: the same
- * number as the bell's, in every lens). Never grouped. D-117: the App
+ * number as the bell's, in every lens). Past five, grouped by kind
+ * (AJ-E3602 R5, `floodedLines`). D-117: the App
  * lens's section, from its parts — the calm head counts L2 and L3 (its
  * level's glyph, its words), its rows are Needs you rows (NeedRow), and
  * the notes (L1) come last under "To review", uncounted. */
@@ -195,7 +196,8 @@ export function NeedsYouSection({ rows, sessions, projects, onSelect, ...props }
       {open && (
         <>
           {/* D-118's mock: one order with Home's (the louder, then the one waiting longest). */}
-          {loudLines(loud, loudRest).map((line) => (line.kind === "need" ? needRow(line.item) : line.kind === "notice" ? noticeRow(line.notice) : null))}
+          {/* AJ-E3602 R5: past five, what waits grouped by kind, what broke on top. */}
+          {floodedLines(loudLines(loud, loudRest), count).map((line) => (line.kind === "need" ? needRow(line.item) : line.kind === "notice" ? noticeRow(line.notice) : line.kind === "flood-head" ? <FloodHead key={`flood:${line.group}`} words={line.words} /> : null))}
           {notes.length + notesRest.length > 0 && <ToReviewCaption />}
           {notes.map(needRow)}
           {notesRest.map(noticeRow)}

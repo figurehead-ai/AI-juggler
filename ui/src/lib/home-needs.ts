@@ -10,6 +10,7 @@ import type { AccountInfo } from "../types/generated/AccountInfo";
 import { placeWords, type RailItem } from "./rail-items";
 import type { ConversationInfo } from "./ipc/conversations";
 import { cliAppName } from "./app-name";
+import { floodOf, floodParts } from "./needs-flood";
 
 export type HomeNeedKind = "session" | "limit" | "failed" | "signin" | "mac" | "heavy" | "leftovers" | "quota";
 
@@ -36,6 +37,9 @@ export interface HomeNeed {
   /** D-117: its attention level, when the backend's row said it (else
    * worked out from its item or kind, `homeNeedLevel`). */
   level?: AttentionLevel;
+  /** AJ-E3602 R5: the backend's kind for it (`asks`, `stuck`…), when its
+   * row said it: the flood rule groups by it. */
+  need?: string;
 }
 
 /** A Home need's level (D-117): its own, else its rail item's, else its
@@ -44,6 +48,26 @@ export function homeNeedLevel(need: Pick<HomeNeed, "level" | "item" | "kind">): 
   if (need.level !== undefined) return need.level;
   if (need.item) return itemLevel(need.item);
   return attentionLevel({ need: need.kind === "mac" ? "room" : need.kind === "session" ? "asks" : need.kind });
+}
+
+/** A Home need's kind for the flood rule (AJ-E3602 R5): the backend's
+ * row's, else its rail item's, else its own. */
+export function homeNeedKind(need: Pick<HomeNeed, "need" | "item" | "kind">): string {
+  if (need.need) return need.need;
+  if (need.item) return need.item.need ?? "asks";
+  return need.kind === "mac" ? "room" : need.kind === "session" ? "asks" : need.kind;
+}
+
+/** AJ-E3602 R5 (D-117 rule 5): past five that count, the title's parts
+ * by kind, what broke first ("1 stopped with an error, 4 ask, 2
+ * probably stuck"); `null` for five or fewer. `own`: the caps, agents'
+ * messages and tasks Home counts beside its needs (all L2). */
+export function floodHeading(needs: HomeNeed[], own: { caps: number; messages: number; tasks: number }): string | null {
+  type Thing = { level: AttentionLevel; kind: string };
+  const extra = (n: number, kind: string): Thing[] => Array.from({ length: n }, () => ({ level: 2, kind }));
+  const things: Thing[] = [...needs.map((need) => ({ level: homeNeedLevel(need), kind: homeNeedKind(need) })), ...extra(own.caps, "cap"), ...extra(own.messages, "message"), ...extra(own.tasks, "task")];
+  const flood = floodOf(things, (thing) => thing.level, (thing) => thing.kind);
+  return flood ? floodParts(flood, (thing) => thing.kind) : null;
 }
 
 /** The order kinds come in: what blocks work first. */
