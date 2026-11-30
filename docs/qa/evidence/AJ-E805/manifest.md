@@ -153,3 +153,21 @@ command-read threads and the quiet minutes' CPU. Both builds are still
 over the 2 % budget (quiet minutes 3.2 to 4.8 %). Next shared cost: a
 working conversation's `worked` post reads its diff stat again at every
 page (1 to 16 ms per working transcript, growing with the file).
+
+## 0.5.4: the subagent count's thread, and the usage store (2026-11-30)
+
+The record: [`idle-0.5.4.md`](idle-0.5.4.md) (the subagent count) and
+[`store-pass-proposal.md`](store-pass-proposal.md) (the usage store: a
+proposal, no storage code changed). One lab (PD3 imported, restored from a
+snapshot before every launch), stand-ins that run subagents as Claude Code
+does (`replica.py live --work --subagents 400`: 2,400 to 2,600 subagent
+records on six working sessions), release builds from a detached
+worktree, read by pid. Load 5 to 23 from other work: thread CPU compared,
+process totals given with the load.
+
+| Claim | Threshold | Observed | Verdict | Date | Reviewer |
+|---|---|---|---|---|---|
+| A still session costs the count a few `stat`s, whatever its history | the folder not listed, nothing counted, listed or saved again while nothing changed; a change picked up at once | bfeb7d493, 04639c591, e60e911ae, 753243030: `a_still_session_is_not_read_again_and_what_changed_is_picked_up`, `a_folder_changed_just_now_is_listed_until_its_time_is_old_enough`, `a_reader_whose_revision_stands_is_not_counted_listed_or_saved_again`, `a_held_back_checkpoint_is_taken_once_its_wait_is_over`, `file_stamp` (3); every earlier subagent test passes. `subagents_cost` count pass at rest: 1,000 subagents 2.74 ms → 0.13 ms, 275: 0.55 → 0.06 ms | PASS | 2026-11-30 | claude-opus |
+| The `subagents` thread in the lab with subagents | lower than before, the same stand-ins | 71ff80209 **0.316 %**, db21b1d53 0.196 %, 753243030 **0.121 %** of a core (480 s windows) | PASS (lab) | 2026-11-30 | claude-opus |
+| R3b the real Mac's `subagents` thread on a build with these commits | well under 4.73 % | not taken (the maintainer's build, by pid) | OPEN | 2026-11-30 | claude-opus |
+| The usage store's ~1.1 % (0.5.3 finding 1) | a proven cause | `Owners::finish` re-settles every shared message of a session with no message of its own at every new message; the 0.5.3 lab hit it every pass because the `--work` stand-ins shared their response ids (fixed in fb7e72f28). Probe: 57.7 ms a 24-event pass with the colliding ids, **2.0 ms** with unique ids on the grown lab; the pipeline's thread 1.82 % → **0.27 %**. A narrower re-settle proposed for the rare real shape | PASS (cause); change proposed, not made | 2026-11-30 | claude-opus |
