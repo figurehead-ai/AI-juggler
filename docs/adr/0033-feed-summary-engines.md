@@ -847,7 +847,7 @@ A's excerpt, the input B reads and its fallback, comes only from sources each ad
   - The report program sends the words in a report of their own, only when the app asks: while Last messages is on.
   - The app keeps them under the transcript the session's record links, never a path a report names. A turn's facts quote them in place of the transcript's reply, so the documented route comes first and the transcript, which the tool calls internal, is the fallback.
 - **The cache:** the feed's kept turn reads and the heard words are one registered local cache (D-58, "Feed excerpts", in memory only).
-- **Not yet changed by this amendment:** the excerpt's text rules (§6's cleaner, the caveat and structure rules, the L3 net). They are still the 0.5.3 `feed::line::plain`; porting the harness's eval-4 rules is AJ-E3708's open work.
+- **The excerpt's text rules** (AJ-E3708 part 2): §6's cleaner is `bot::clean`, run before the guard for the excerpt, B's input and the review; eval-4's caveat and failure structure rules, the L3 net and the unknown-facts lines are `feed::structure` and `feed::excerpt_text`, held case for case to the harness (`fixtures/eval4-cases.json`, written by `harness/export_eval4.py`). Two additions to the harness: 0.5.3's not-done words (G50) count as a caveat, so nothing the old excerpt showed is lost; git's undone line (v5's `excerpt_v5`) reads the turn's own git commands, not the checkout's reflog, since the feed reads no git (a decision left open in AJ-E3708's manifest).
 
 ## Alternatives considered
 
