@@ -20,6 +20,9 @@
  *   master is faded with why (RC-6).
  * - "What changes" is its own Section: how to apply it as a Segmented
  *   (when the tool can read the master), the diff on the inset tone.
+ *   Each segment leads with its icon (D-126 rich mode: a choice is never
+ *   neutral tokens alone): a file its page, Copy its copy mark, Read the
+ *   link the import line makes.
  * - The one primary, "Apply to <file>", is in the sheet's foot (BTN-1,
  *   DLG-1), where it floated inside the panel; with nothing to apply the
  *   foot is Close alone.
@@ -38,6 +41,7 @@ import { ServersSection } from "./ProjectSyncServers";
 import { DoneLine, type Done } from "./SyncDoneLine";
 import { RadioCard, RadioCards, Segmented } from "./controls";
 import { IconConnect } from "./icons-menu";
+import { IconCopy, IconPage } from "./icons-actions";
 import { Alert } from "./Alert";
 import { Section } from "./Section";
 import { ToolLogo } from "./ToolLogo";
@@ -281,15 +285,15 @@ function ApplyPanel({
       <div className="flex flex-col gap-3">
         {(others.length > 0 || file.import_line) && (
           <div className="flex flex-wrap items-center gap-3">
-            {others.length > 0 && <Segmented label="Which file" value={file.name} onChange={onPick} segments={others.map((name) => ({ value: name, label: name }))} />}
+            {others.length > 0 && <Segmented label="Which file" value={file.name} onChange={onPick} segments={others.map((name) => ({ value: name, label: name, icon: IconPage }))} />}
             {file.import_line && (
               <Segmented
                 label="How to apply it"
                 value={how}
                 onChange={setHow}
                 segments={[
-                  { value: "copy", label: "Copy the rules" },
-                  { value: "read", label: `Read ${master.name} instead` },
+                  { value: "copy", label: "Copy the rules", icon: IconCopy },
+                  { value: "read", label: `Read ${master.name} instead`, icon: IconConnect },
                 ]}
               />
             )}
