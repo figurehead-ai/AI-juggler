@@ -167,7 +167,7 @@
 **Research basis**: `docs/research/calm-attention/proposal.md` §(b), §(g) phase C.
 **Handover note**: —
 
-### AJ-E3605 Pools, calm, on 0.4.6's calm pool redesign | Status: TODO | Priority P0 | Effort M | Depends: AJ-E3601, AJ-E3603, 0.4.6's calm pool redesign merged into release/0.5
+### AJ-E3605 Pools, calm, on 0.4.6's calm pool redesign | Status: IN-PROGRESS (2026-11-30: R1–R4, R6 and R7 PASS on the redesign merged with v0.4.6, `docs/qa/evidence/AJ-E3605/manifest.md`; R5, the persona glance and walk, is the release walk batch's, D-137) | Priority P0 | Effort M | Depends: AJ-E3601, AJ-E3603, 0.4.6's calm pool redesign merged into release/0.5
 **Goal**: Pools reads as one calm system with the rest of the app, built on the redesign the 0.4 line ships.
 **User story**: As someone running a pool of four agents, I see which one waits on me, and the canvas doesn't flash at me otherwise.
 **UI**: yes
