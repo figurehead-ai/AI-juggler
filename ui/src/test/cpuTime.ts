@@ -19,7 +19,7 @@ const node = (globalThis as unknown as { process: { cpuUsage(previous?: CpuUsage
  * a runner factor there, as gyrus's exact budgets are (ADR-0038 §3): it
  * still catches a regression, while the reference Mac (and the preflight
  * on it) holds the budget itself. `AIJ_TIMING_FACTOR` overrides it. */
-export const RUNNER_FACTOR = Number(node.env.AIJ_TIMING_FACTOR ?? "") || (node.env.CI ? 4 : 1);
+const RUNNER_FACTOR = Number(node.env.AIJ_TIMING_FACTOR ?? "") || (node.env.CI ? 4 : 1);
 
 /** A timing budget in ms, at this machine's runner factor. */
 export function budgetMs(ms: number): number {
