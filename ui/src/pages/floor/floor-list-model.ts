@@ -8,14 +8,26 @@
 import type { FloorApp, FloorSession, FloorSnapshot, FloorState } from "../../lib/ipc/floor";
 import type { FloorPlaceInfo } from "../../lib/ipc/floor-controls";
 import { agoWords } from "../../lib/time-words";
+import type { AttentionLevel } from "../../lib/attention";
 
 /** Each state's glyph (decoration: the word beside it says the same). */
 export const GLYPH: Record<FloorState, string> = { asks: "!", working: "▸", stuck: "?", limit: "⏸", ready: "↻", crashed: "✕", done: "✓", idle: "·", ended: "–" };
-/** AJ-E2312: "ready" (its limit reset) waits on you to go on, as "Room again" does in Needs you. */
-const WAITING: readonly FloorState[] = ["asks", "stuck", "limit", "ready", "crashed", "done"];
+/** AJ-E3616 (D-117): a session's attention level, the backend feed's,
+ * worked out once by the one rule (`attention_level()`, the window's
+ * `attentionLevel()`): never worked out again here. */
+export function levelOf(session: FloorSession): AttentionLevel {
+  return Math.min(3, Math.max(0, session.level ?? 0)) as AttentionLevel;
+}
 
+/** It waits on you: L2 or L3, the shared count's rule (a crash too; done
+ * to review, L1, is listed but not counted; parked till its reset is calm). */
 export function isWaiting(session: FloorSession): boolean {
-  return WAITING.includes(session.state);
+  return levelOf(session) >= 2;
+}
+
+/** Something on the Floor broke (an L3 session): the count turns red. */
+export function anyBroken(list: FloorGroup[]): boolean {
+  return list.some((group) => group.apps.some((app) => app.sessions.some((s) => levelOf(s) === 3)));
 }
 
 export interface FloorGroup {
@@ -41,12 +53,14 @@ export function groups(snapshot: FloorSnapshot, places: FloorPlaceInfo[]): Floor
   return [...out.entries()].sort((a, b) => a[0] - b[0]).map(([floor, apps]) => ({ floor, apps: [...apps.filter(waitsIn), ...apps.filter((app) => !waitsIn(app))] }));
 }
 
-/** An App's sessions: those waiting on you first, then the live ones,
- * the ended ones last; each part in the Floor's own order (principle 11:
- * what needs you leads). */
+/** An App's sessions: what broke first, then what waits on you, then
+ * done to review, then the live ones, the ended ones last; each part in
+ * the Floor's own order (principle 11: what needs you leads; AJ-E3616: by
+ * level). */
 export function waitingFirst(sessions: FloorSession[]): FloorSession[] {
-  const live = (s: FloorSession) => !isWaiting(s) && s.state !== "ended";
-  return [...sessions.filter(isWaiting), ...sessions.filter(live), ...sessions.filter((s) => s.state === "ended")];
+  const at = (level: number) => sessions.filter((s) => levelOf(s) === level);
+  const live = (s: FloorSession) => levelOf(s) === 0 && s.state !== "ended";
+  return [...at(3), ...at(2), ...at(1), ...sessions.filter(live), ...sessions.filter((s) => levelOf(s) === 0 && s.state === "ended")];
 }
 
 /** How many sessions wait on you, over every floor. */

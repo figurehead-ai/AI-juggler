@@ -17,7 +17,7 @@ import { floorOpen, floorSnapshot, onFloorChanged, type FloorSession, type Floor
 import { floorPlaces, floorSaid, floorShowApp, type FloorPlaceInfo } from "../../lib/ipc/floor-controls";
 import { useNoticeSummary } from "../../lib/notices-store";
 import { useKeys } from "../../lib/use-keys";
-import { floorRows, groups, summary, waitingCount } from "./floor-list-model";
+import { anyBroken, floorRows, groups, summary, waitingCount } from "./floor-list-model";
 import { FloorSection } from "./FloorRows";
 import { SELECTED_CARD } from "../../components/controls/selected";
 
@@ -111,7 +111,7 @@ export function FloorList(): JSX.Element {
       <p className="sr-only" aria-live="polite" data-testid="floor-list-said">
         {said}
       </p>
-      {snapshot && list.length === 0 && <p className="rounded-xl border border-hairline px-4 py-5 text-center text-body text-ink-2">No Apps on the Floor yet. They come as your sessions start.</p>}
+      {snapshot && list.length === 0 && <p className="rounded-xl bg-surface-2 px-4 py-5 text-center text-body text-ink-2">No Apps on the Floor yet. They come as your sessions start.</p>}
       {list.length > 0 && (
         <div className="flex flex-wrap items-center gap-2" data-testid="floor-list-filters">
           <input autoCorrect="off" autoCapitalize="off" spellCheck={false}
@@ -136,13 +136,14 @@ export function FloorList(): JSX.Element {
           >
             {/* Its name is its words ("Waiting on you 2"), as seen. */}
             Waiting on you{" "}
-            <span className={"font-semibold tabular-nums " + (waiting > 0 ? "text-warning" : "")}>{waiting}</span>
+            {/* AJ-E3616: the count's rule (the bell's): neutral, red only while something broke. */}
+            <span className={"font-semibold tabular-nums " + (anyBroken(list) ? "text-danger" : waitingOnly ? "" : "text-ink")}>{waiting}</span>
           </button>
         </div>
       )}
       {snapshot && list.map((group) => <FloorSection key={group.floor} group={group} snapshot={snapshot} now={now} query={query} waitingOnly={waitingOnly} onShow={show} onLook={rowSaid.look} />)}
       {narrowed && !list.some((group) => floorRows(group, query, waitingOnly).length > 0) && (
-        <p className="rounded-xl border border-hairline px-4 py-5 text-center text-body text-ink-2" data-testid="floor-list-none">
+        <p className="rounded-xl bg-surface-2 px-4 py-5 text-center text-body text-ink-2" data-testid="floor-list-none">
           {query.trim() ? `Nothing on the Floor matches “${query.trim()}”${waitingOnly ? " and waits on you" : ""}.` : "Nothing waits on you."}{" "}
           <button type="button" onClick={() => (setQuery(""), setWaitingOnly(false))} className="rounded text-accent-hi outline-none hover:underline focus-visible:ring-2 focus-visible:ring-accent/60">
             Show everything

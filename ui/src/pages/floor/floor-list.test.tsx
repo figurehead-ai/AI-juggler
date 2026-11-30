@@ -84,7 +84,8 @@ describe("AJ-E3512 the Floor list", () => {
     act(() => void window.dispatchEvent(new CustomEvent("aij:floor-changed", { detail: SNAPSHOT })));
     await waitFor(() => expect(view.getAllByTestId("floor-list-floor")).toHaveLength(2));
     const asks = view.getAllByTestId("floor-list-row").find((row) => row.dataset.state === "asks")!;
-    expect(asks.textContent).toContain("!Asks you");
+    expect(asks.textContent).toContain("Asks you");
+    expect(asks.dataset.level).toBe("2");
     expect(view.getAllByTestId("floor-list-accounts")[0]!.textContent).toBe("Work Max · 62% left");
     expect(view.getAllByTestId("floor-list-app")[2]!.textContent).toContain("Unused");
     const next = { ...SNAPSHOT, apps: [SNAPSHOT.apps[0]!, { ...SNAPSHOT.apps[1]!, sessions: [...SNAPSHOT.apps[1]!.sessions, session("c:acc/s4", "Flaky test", "asks", "Asks you"), session("s:i9", "Run by AI Juggler", "asks", "Asks you")] }, SNAPSHOT.apps[2]!] };
@@ -230,5 +231,76 @@ describe("AJ-E3511 the Floor button", () => {
     fireEvent.click(view.getByTestId("floor-menu-list"));
     window.removeEventListener("aij:open-screen", listen);
     expect(opened).toEqual(["floor"]);
+  });
+});
+
+describe("AJ-E3616 the Floor list, calm", () => {
+  const day = (): FloorSnapshot => {
+    const parked = { ...session("p1", "Docs site", "limit", "Parked"), level: 0 };
+    return {
+      ...SNAPSHOT,
+      apps: [
+        app("a", "Claude Code · Work", [session("d1", "Launch notes", "done", "Done, review it"), session("q1", "Checkout copy", "asks", "Asks you"), session("x1", "Migrations", "crashed", "Stopped with an error"), session("k1", "Flaky test", "stuck", "Probably stuck"), parked, session("w1", "Refund flow", "working", "Working")]),
+        SNAPSHOT.apps[0]!,
+        SNAPSHOT.apps[2]!,
+      ],
+    } as FloorSnapshot;
+  };
+  const rowOf = (view: ReturnType<typeof render>, title: string) => view.getAllByTestId("floor-list-row").find((r) => r.textContent?.includes(title))!;
+
+  it("each row is loud at its level only: the rail's marks, the word in its level's colour, a note quiet", async () => {
+    const view = await shown(day());
+    const mark = (title: string) => within(rowOf(view, title)).getByTestId("floor-list-mark");
+    // L3: the red ✕ and its word in red
+    expect(rowOf(view, "Migrations").dataset.level).toBe("3");
+    expect(mark("Migrations").querySelector(".level-mark")?.getAttribute("data-level")).toBe("3");
+    expect(within(rowOf(view, "Migrations")).getByText("Stopped with an error").className).toContain("text-danger");
+    // L2: the amber dot; a ring when worked out
+    expect(mark("Checkout copy").querySelector(".level-mark")?.getAttribute("data-level")).toBe("2");
+    expect(mark("Checkout copy").querySelector(".level-mark")?.getAttribute("data-probably")).toBeNull();
+    expect(mark("Flaky test").querySelector(".level-mark")?.getAttribute("data-probably")).toBe("true");
+    expect(within(rowOf(view, "Checkout copy")).getByText("Asks you").className).toContain("text-warning");
+    // L1: a quiet ✓, its words in ink, never amber
+    expect(mark("Launch notes").textContent).toBe("✓");
+    expect(mark("Launch notes").className).toContain("text-success");
+    expect(rowOf(view, "Launch notes").innerHTML).not.toMatch(/text-warning|text-danger|level-mark/);
+    // L0: parked till its reset and working, their glyph muted, no mark
+    for (const title of ["Docs site", "Refund flow"]) {
+      expect(rowOf(view, title).dataset.level).toBe("0");
+      expect(mark(title).className).toContain("text-muted");
+      expect(rowOf(view, title).innerHTML).not.toMatch(/text-warning|text-danger|level-mark/);
+    }
+    // loud once per item: as many marks as L2 and L3 sessions, nothing else amber or red
+    const floor = view.getAllByTestId("floor-list-floor")[0]!;
+    expect(floor.querySelectorAll(".level-mark")).toHaveLength(3);
+    expect(floor.querySelectorAll(".text-warning, .text-danger")).toHaveLength(3);
+  });
+
+  it("what broke leads, then what waits, then the note, then the rest", async () => {
+    const [floor] = groups(day(), PLACES);
+    const order = floorRows(floor!, "", false).flatMap((row) => (row.kind === "session" ? [row.session.key] : []));
+    expect(order.slice(0, 6)).toEqual(["x1", "q1", "k1", "d1", "p1", "w1"]);
+  });
+
+  it("the count is what waits on you (L2, L3), neutral, red only while something broke", async () => {
+    const view = await shown(day());
+    const chip = view.getByTestId("floor-list-waiting");
+    // the crash, the ask and the stuck one; not the note, not the parked one
+    expect(chip.textContent).toBe("Waiting on you 3");
+    expect(chip.querySelector("span")!.className).toContain("text-danger");
+    expect(view.getByTestId("floor-list-summary").textContent).toContain("3 sessions waiting");
+    cleanup();
+    forgetPaged();
+    const calm = await shown(SNAPSHOT);
+    const count = calm.getByTestId("floor-list-waiting").querySelector("span")!;
+    expect(count.className).not.toMatch(/text-warning|text-danger/);
+  });
+
+  it("a note in a box has no edge round it (containers by tone)", async () => {
+    const view = await shown(SNAPSHOT);
+    fireEvent.change(view.getByTestId("floor-list-search"), { target: { value: "nowhere" } });
+    const none = await view.findByTestId("floor-list-none");
+    expect(none.className).not.toMatch(/\bborder\b/);
+    expect(none.className).toContain("bg-surface-2");
   });
 });
