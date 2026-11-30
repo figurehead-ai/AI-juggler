@@ -129,23 +129,53 @@ impl Need {
             (Self::Low, _) => "LOW",
         }
     }
+}
 
-    /// Its colour: the pole's flag edge and its badge.
-    #[must_use]
-    pub const fn colour(self) -> [f32; 4] {
-        match self {
-            Self::Crashed => [0.94, 0.33, 0.31, 1.0],
-            Self::Asks => [1.0, 0.83, 0.3, 1.0],
-            Self::Stuck => [0.94, 0.65, 0.25, 1.0],
-            // the app's accent: room again, ready to go on
-            Self::Ready => [0.42, 0.62, 1.0, 1.0],
-            Self::Hot => [1.0, 0.48, 0.24, 1.0],
-            Self::Done => [0.37, 0.83, 0.55, 1.0],
-            // the app's Out chip and Low chip: danger red, warning amber
-            // (0.4.1: Out was a blue-grey the rest of the app didn't use)
-            Self::Out => [0.97, 0.44, 0.44, 1.0],
-            Self::Low => [0.96, 0.62, 0.04, 1.0],
-        }
+/// AJ-E3616 (D-117): the one table's level for an App working this Mac
+/// hard (`heavy`): the only need whose level is its kind alone and isn't
+/// a session's or an Account's, which the feed works out and passes on.
+pub const HOT_LEVEL: u8 = 2;
+
+/// AJ-E3616 (D-117): red, for L3 (something broke): the app's dark
+/// `--color-danger`.
+pub const DANGER: [f32; 4] = [1.0, 0.522, 0.471, 1.0];
+/// Amber, for L2 (something waits on you): the app's dark
+/// `--color-warning`.
+pub const WARNING: [f32; 4] = [0.91, 0.698, 0.353, 1.0];
+/// A flag's words with no status hue (L0, L1, a name).
+pub const PLAIN: [f32; 4] = [0.96, 0.94, 0.9, 1.0];
+/// A flag's edge with no status hue (L0, L1): the calm grey.
+pub const QUIET: [f32; 4] = [0.62, 0.6, 0.7, 1.0];
+
+/// The HUD's words at `level`, on its dark chips: red at L3, amber at
+/// L2, plain below (an L1 note's word is never a status hue).
+#[must_use]
+pub const fn ink(level: u8) -> [f32; 4] {
+    match level {
+        0 | 1 => PLAIN,
+        2 => WARNING,
+        _ => DANGER,
+    }
+}
+
+/// A flag's edge at `level`: red at L3, amber at L2, the calm grey below.
+#[must_use]
+pub const fn edge(level: u8) -> [f32; 4] {
+    match level {
+        0 | 1 => QUIET,
+        2 => WARNING,
+        _ => DANGER,
+    }
+}
+
+/// Words at `level` on the hover card's paper: the app's light
+/// `--color-danger` and `--color-warning`, the card's grey below.
+#[must_use]
+pub const fn paper_ink(level: u8) -> [f32; 4] {
+    match level {
+        0 | 1 => [0.33, 0.31, 0.42, 1.0],
+        2 => [0.612, 0.282, 0.027, 1.0],
+        _ => [0.725, 0.11, 0.11, 1.0],
     }
 }
 
@@ -165,6 +195,10 @@ pub struct FlagAsk {
     pub narrower: Vec<f32>,
     /// What needs you (`None`: a name flag, never counted).
     pub need: Option<Need>,
+    /// AJ-E3616: its attention level (the highest it stands for). Only
+    /// L2 and L3 count and join others; a note (L1) with no room gives
+    /// way, as a name does, and comes back closer.
+    pub level: u8,
     /// How many it stands for.
     pub count: u32,
     /// Outlines it never touches (in the building view, the other
@@ -252,7 +286,14 @@ pub fn place_flags(
 ) -> Vec<Slot> {
     let mut order: Vec<usize> = (0..asks.len()).collect();
     order.sort_by(|&a, &b| {
-        let key = |n: usize| (asks[n].need.is_none(), asks[n].need);
+        // what broke first, then what waits, then notes; names last
+        let key = |n: usize| {
+            (
+                asks[n].need.is_none(),
+                std::cmp::Reverse(asks[n].level),
+                asks[n].need,
+            )
+        };
         key(a)
             .cmp(&key(b))
             .then(asks[b].anchor.1.total_cmp(&asks[a].anchor.1))
@@ -283,14 +324,16 @@ pub fn place_flags(
             };
             continue;
         }
-        if a.need.is_none() {
-            continue; // a name with no room even for its badge: its room's hover says it
+        if a.need.is_none() || a.level < 2 {
+            // a name with no room even for its badge: its room's hover
+            // says it; a note (L1) gives way too and comes back closer
+            continue;
         }
         // no room: join the nearest flag that needs you, grown to say
         // "N WAITING" where that's clear of the rest
         let d = |r: &[f32; 4]| (r[0] + r[2] / 2.0 - a.anchor.0).hypot(r[1] + r[3] - a.anchor.1);
         let host = (0..placed.len())
-            .filter(|&p| asks[placed[p].0].need.is_some())
+            .filter(|&p| asks[placed[p].0].need.is_some() && asks[placed[p].0].level >= 2)
             .min_by(|&p, &q| d(&placed[p].1).total_cmp(&d(&placed[q].1)));
         if let Some(p) = host {
             grow(asks, &mut placed, p, (taken, screen, gap));
@@ -497,6 +540,11 @@ mod tests {
             joined_w: 0.0,
             narrower: Vec::new(),
             need,
+            level: match need {
+                None => 0,
+                Some(Need::Crashed) => 3,
+                Some(_) => 2,
+            },
             count,
             keep_out: Vec::new(),
             hang: false,
@@ -787,5 +835,29 @@ mod tests {
         let slots = place_flags(&asks, &taken, (640.0, 400.0), 2.0, 12.0);
         assert!(matches!(slots[0], Slot::Placed { .. }));
         assert_eq!(slots[1], Slot::Dropped);
+    }
+
+    /// AJ-E3616 (D-117): a note (L1, a done session) never joins what
+    /// needs you (it would add to "N WAITING") and, with no room, gives
+    /// way as a name does; what broke is placed first, before what waits.
+    #[test]
+    fn a_note_gives_way_and_what_broke_goes_first() {
+        let mut note = ask(300.0, 100.0, Some(Need::Done), 1);
+        note.level = 1;
+        let asks = vec![
+            ask(300.0, 100.0, Some(Need::Asks), 1),
+            note,
+            ask(300.0, 100.0, Some(Need::Crashed), 1),
+        ];
+        // room for one flag only
+        let taken = [[0.0, 0.0, 640.0, 70.0], [0.0, 102.0, 640.0, 300.0]];
+        let slots = place_flags(&asks, &taken, (640.0, 400.0), 2.0, 12.0);
+        assert!(
+            matches!(slots[2], Slot::Placed { .. }),
+            "the crash first: {slots:?}"
+        );
+        assert_eq!(slots[0], Slot::Joined(2), "the ask joins it");
+        assert_eq!(slots[1], Slot::Dropped, "the note gives way");
+        assert_eq!(counts(&asks[..1], &slots[..1]).0, 1);
     }
 }

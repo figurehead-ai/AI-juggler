@@ -4,8 +4,13 @@
 use super::{Out, Quad};
 use crate::camera::View;
 use crate::driver::Chip;
-use crate::flags::Need;
+use crate::flags::{DANGER, WARNING};
 use crate::tex::Icon;
+
+/// The controls' accent: the floor in view's underline, View's, and the
+/// "opened" note's edge (selection and the user's own clicks, never a
+/// status).
+pub(super) const ACCENT: [f32; 4] = [0.53, 0.53, 0.96, 1.0];
 
 /// This Mac's alert as the overlay shows it: what kind (the alert's
 /// `kind`: `memory_pressure`, `swap`, `cpu`, `thermal`, `disk`, `heavy`)
@@ -43,11 +48,8 @@ pub fn mac_chip_words(alert: MacAlert<'_>) -> (&'static str, &'static str, Icon)
 pub(super) fn mac_chip(o: &mut Out<'_>, alert: MacAlert<'_>, u: f32, w: f32) -> [f32; 4] {
     let (what, state, icon) = mac_chip_words(alert);
     let what = format!("{what}: ");
-    let tone = if alert.critical {
-        Need::Crashed.colour()
-    } else {
-        Need::Low.colour()
-    };
+    // AJ-E3616: the one rule's `room`: L3 when critical, else L2
+    let tone = if alert.critical { DANGER } else { WARNING };
     let bw = 17.0 * u + o.text_w(&what, u) + o.text_w(state, u);
     let r = [(w - bw - 12.0 * u).round(), 30.0 * u, bw, 12.0 * u];
     o.rect(r[0], r[1], r[2], r[3], [0.11, 0.1, 0.15, 0.85]);
@@ -70,7 +72,7 @@ pub(super) fn view_button(o: &mut Out<'_>, u: f32, w: f32) -> [f32; 4] {
     let bw = o.text_w(label, u) + 22.0 * u;
     let r = [(w - bw - 12.0 * u).round(), 14.0 * u, bw, 12.0 * u];
     o.rect(r[0], r[1], r[2], r[3], [0.11, 0.1, 0.15, 0.85]);
-    o.rect(r[0], r[1] + r[3], r[2], u, [0.53, 0.53, 0.96, 1.0]);
+    o.rect(r[0], r[1] + r[3], r[2], u, ACCENT);
     o.text(
         r[0] + 5.0 * u,
         r[1] + 2.5 * u,
@@ -106,9 +108,9 @@ pub(super) fn switcher(o: &mut Out<'_>, view: &View, u: f32) -> Vec<Chip> {
     for (s, floor) in items {
         let active = view.focus == floor;
         // AJ-E3516: each floor's waiting count on its tab
-        let waiting = floor
-            .and_then(|f| o.scene.tower_floors.get(f))
-            .map_or(0, |t| t.waiting);
+        let tower = floor.and_then(|f| o.scene.tower_floors.get(f));
+        let waiting = tower.map_or(0, |t| t.waiting);
+        let broken = tower.is_some_and(|t| t.broken);
         let count = (waiting > 0).then(|| format!("!{waiting}"));
         let extra = count.as_ref().map_or(0.0, |c| o.text_w(c, u) + 4.0 * u);
         let r = [x, 14.0 * u, o.text_w(&s, u) + extra + 10.0 * u, 12.0 * u];
@@ -124,7 +126,7 @@ pub(super) fn switcher(o: &mut Out<'_>, view: &View, u: f32) -> Vec<Chip> {
             },
         );
         if active {
-            o.rect(r[0], r[1] + r[3], r[2], u, [0.53, 0.53, 0.96, 1.0]);
+            o.rect(r[0], r[1] + r[3], r[2], u, ACCENT);
         }
         o.text(
             r[0] + 5.0 * u,
@@ -138,13 +140,16 @@ pub(super) fn switcher(o: &mut Out<'_>, view: &View, u: f32) -> Vec<Chip> {
             },
         );
         if let Some(c) = &count {
-            o.text(
-                r[0] + 9.0 * u + o.text_w(&s, u),
-                r[1] + 2.5 * u,
-                c,
-                u,
-                Need::Asks.colour(),
-            );
+            // AJ-E3616: the floor's L2 and L3 sessions in the tab's own
+            // ink (the bell's rule: the count is neutral), red only while
+            // one on it broke
+            let own = if active {
+                [1.0; 4]
+            } else {
+                [0.7, 0.72, 0.8, 1.0]
+            };
+            let tone = super::count_tone(broken, own);
+            o.text(r[0] + 9.0 * u + o.text_w(&s, u), r[1] + 2.5 * u, c, u, tone);
         }
         chips.push((r, floor));
         x += r[2] + 4.0 * u;

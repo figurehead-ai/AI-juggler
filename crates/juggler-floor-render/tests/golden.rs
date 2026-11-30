@@ -2459,6 +2459,16 @@ fn the_office_frames() {
     }
 }
 
+/// One calm-HUD capture: its name, view, This Mac's alert, a hover card
+/// and the pointer.
+type CalmShot<'a> = (
+    &'a str,
+    View,
+    Option<MacAlert<'a>>,
+    Option<&'a juggler_floor::overlay::Card>,
+    Option<(f32, f32)>,
+);
+
 /// AJ-E3616: the HUD's calm pass, before and after, from the Floor's own
 /// capture path: the sample company's first floor from its home view (a
 /// flag over each desk that needs you, the tabs and the lift) and
@@ -2516,13 +2526,7 @@ fn the_calm_hud_captures() {
         dist: 13.0,
     };
     let area = wait;
-    let shots: Vec<(
-        &str,
-        View,
-        Option<MacAlert<'_>>,
-        Option<&Card>,
-        Option<(f32, f32)>,
-    )> = vec![
+    let shots: Vec<CalmShot<'_>> = vec![
         (
             "floor-home",
             View {

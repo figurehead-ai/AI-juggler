@@ -830,14 +830,18 @@ fn out_and_low_say_what_the_app_says() {
     snap.accounts[0].left_pct = Some(10.0);
     snap.accounts[0].out = false;
     snap.apps[0].sessions[0].state = FloorState::Crashed;
+    snap.apps[0].sessions[0].level = 3;
     let scene = build(&snap);
     assert_eq!(
         scene.needs_of(scene.app("cli:a").unwrap()),
         vec![(Need::Crashed, 1)]
     );
-    // the app's tones: danger red and warning amber, apart from a crash
-    assert_eq!(Need::Out.colour(), [0.97, 0.44, 0.44, 1.0]);
-    assert_eq!(Need::Low.colour(), [0.96, 0.62, 0.04, 1.0]);
+    // AJ-E3616: their colour is their Account's level (the feed's), not
+    // their kind's
+    assert_eq!(
+        scene.need_level(scene.app("cli:a").unwrap(), Need::Low),
+        snap.accounts[0].level
+    );
     assert!(
         Need::Crashed < Need::Out && Need::Out < Need::Low,
         "urgency order"
@@ -1096,19 +1100,19 @@ fn a_hot_app_gets_one_fire_beside_its_busiest_desk() {
     }
 }
 
-/// SPEC §9.7: a sign's 4-segment battery yellow under 40 %, blinking
-/// amber under 20 %, red when out; the rack's lights rise with the load,
+/// SPEC §9.7, as AJ-E3616 calmed it: a sign's 4-segment battery and the
+/// board's gauges lit by what's left, in the room level's colour (the
+/// accent, amber at L2, red at L3, never blinking); the rack's lights rise with the load,
 /// green to red; the whiteboard counts the App's open tasks.
 #[test]
 fn the_battery_the_rack_and_the_whiteboard_say_their_numbers() {
     use super::area::tasks_words;
     use super::frame::{RACK_LIGHTS, battery_lit, gauge, rack_light, rack_lit};
     use crate::colour::hex;
-    assert_eq!(gauge(0.8, 0.0), hex("#5fd38d"), "green");
-    assert_eq!(gauge(0.3, 0.0), hex("#e8c84a"), "yellow under 40 %");
-    assert_ne!(gauge(0.1, 0.5), gauge(0.1, 2.0), "blinking under 20 %");
-    assert_eq!(gauge(0.1, 0.5), hex("#f0a640"), "amber");
-    assert_eq!(gauge(0.0, 0.0), hex("#ef5350"), "out");
+    assert_eq!(gauge(0), hex("#8787f6"), "unmeasured: the accent");
+    assert_eq!(gauge(1), hex("#8787f6"), "a note: the accent");
+    assert_eq!(gauge(2), hex("#e8b25a"), "L2: amber");
+    assert_eq!(gauge(3), hex("#ff8578"), "L3: red");
     assert_eq!(
         [1.0, 0.3, 0.1, 0.0].map(battery_lit),
         [4, 2, 1, 0],
@@ -1305,8 +1309,16 @@ fn a_floor_says_in_one_line_what_needs_you_most_urgent_first() {
         account.resets_words = Some("2:24 PM".to_owned());
     }
     let scene = build(&snap);
-    let words: Vec<String> = scene.floor_summary(0).into_iter().map(|(_, w)| w).collect();
-    assert_eq!(words, ["2 WAITING", "1 CRASHED", "2 LOW"]);
+    let words: Vec<String> = scene
+        .floor_summary(0)
+        .into_iter()
+        .map(|(_, w, _)| w)
+        .collect();
+    // AJ-E3616: what broke first, then what waits, then the notes (the
+    // Accounts' low room, a note: level 1)
+    assert_eq!(words, ["1 CRASHED", "2 WAITING", "2 LOW"]);
+    let levels: Vec<u8> = scene.floor_summary(0).iter().map(|p| p.2).collect();
+    assert_eq!(levels, [3, 2, 1]);
     let detail = scene.floor_detail(0);
     assert_eq!(detail.len(), 2);
     assert!(
@@ -1320,7 +1332,7 @@ fn a_floor_says_in_one_line_what_needs_you_most_urgent_first() {
             || calm
                 .floor_summary(0)
                 .iter()
-                .all(|(n, _)| *n == crate::flags::Need::Low)
+                .all(|(n, _, _)| *n == crate::flags::Need::Low)
     );
 }
 

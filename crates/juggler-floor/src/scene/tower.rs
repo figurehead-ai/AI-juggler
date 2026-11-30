@@ -65,8 +65,11 @@ pub struct TowerFloor {
     pub ends: (V3, V3),
     /// Its pick (a click enters the floor).
     pub id: u32,
-    /// How many wait on you there.
+    /// How many need you there (AJ-E3616: its sessions at L2 and L3,
+    /// by the feed's level; a crash too).
     pub waiting: usize,
+    /// Something on it broke (an L3 session): its count is red.
+    pub broken: bool,
 }
 
 /// An office that needs you, for the overlay's flag.
@@ -126,7 +129,13 @@ impl Scene {
         tower_outside(out, x0, &mut self.lights);
         self.tower_shell(out, atlas, x0, top)?;
         self.tower_lobby(out, atlas, x0)?;
-        let waiting = self.waiting_stops();
+        // AJ-E3616: the floor's L2 and L3 sessions (the feed's levels)
+        let needing: Vec<(i32, u8)> = self
+            .desks
+            .iter()
+            .filter(|d| d.session.level >= 2)
+            .map(|d| (d.floor, d.session.level))
+            .collect();
         for f in 0..self.floors {
             let y0 = tower_floor_y(f);
             let summary = self.floor_words(Some(f));
@@ -143,7 +152,13 @@ impl Scene {
                     ],
                 ),
                 id,
-                waiting: waiting.iter().filter(|s| s.floor == f).count(),
+                waiting: needing
+                    .iter()
+                    .filter(|(floor, _)| usize::try_from(*floor).ok() == Some(f))
+                    .count(),
+                broken: needing
+                    .iter()
+                    .any(|(floor, level)| usize::try_from(*floor).ok() == Some(f) && *level >= 3),
             });
         }
         Ok(())
