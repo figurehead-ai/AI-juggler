@@ -21,6 +21,8 @@ import { expect, test, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { settle } from "./axe-gallery";
+// AJ-E3614 (sheets, dialogs and toasts).
+import { SHEET_SCENES } from "./fixtures/sheets-calm";
 // AJ-E3609 and AJ-E3610 (History; This Mac, Processes and your Macs).
 import { openHistory, openMacs, openProcesses, openThisMac } from "./fixtures/calm-screens";
 import { NARROW, openAccountPage, openAccounts, openAppPage, openSession, openSettingsPane, openTasks, openUsage, SETTINGS_PANES, WIDE, type Size, type Theme } from "./fixtures/calm-screens";
@@ -313,6 +315,9 @@ const SCENES: Scene[] = [
       await expect(page.getByTestId("settings-search-results")).toBeVisible();
     },
   },
+  // AJ-E3614 — every sheet and dialog N1 opens, the palette, the banners
+  // and the toasts.
+  ...SHEET_SCENES.map((scene): Scene => ({ task: "AJ-E3614", name: scene.name, sizes: scene.sizes, open: scene.open })),
   // AJ-E3609 — History: the Ended list over two days (a crash among the
   // ended), a search that matched a transcript's words, the Archived list.
   {
