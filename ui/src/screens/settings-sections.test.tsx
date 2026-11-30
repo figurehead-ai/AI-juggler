@@ -257,8 +257,7 @@ describe("wireframe 26 — the policies the user owns", () => {
   it("notifications: quiet hours 22–07 by default, changeable, and an Account can leave the digest", async () => {
     const { findByTestId, getByTestId, findAllByTestId } = render(<SettingsScreen focusSection="notifications" />);
     const start = await findByTestId("quiet-start");
-    // Quiet hours and the digest are folded under More (opened as a person does).
-    fireEvent.click(getByTestId("notifications-more-toggle"));
+    // AJ-E3619: quiet hours are in view, a switch with its two hours.
     await waitFor(() => expect(start.getAttribute("data-value")).toBe("22"));
     expect(getByTestId("quiet-end").getAttribute("data-value")).toBe("7");
     fireEvent.click(getByTestId("quiet-start"));
@@ -272,9 +271,8 @@ describe("wireframe 26 — the policies the user owns", () => {
     });
     expect(w().__AIJ_NOTIFICATION_PREFS__).toMatchObject({ digest_muted_accounts: ["claude-work"] });
     expect(getByTestId("settings-notifications").textContent).toContain("left out of the digest");
-    fireEvent.click(getByTestId("quiet-end"));
     await act(async () => {
-      fireEvent.click(screen.getByTestId("quiet-end-21"));
+      fireEvent.click(getByTestId("quiet-on"));
     });
     expect(getByTestId("quiet-hours").textContent).toContain("No quiet hours");
   });

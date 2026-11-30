@@ -47,7 +47,7 @@ export const SETTINGS_INDEX: readonly IndexEntry[] = [
   { pane: "agent-access", anchor: "agent-pools", title: "Pools", words: "pool access level agents messages tasks seal" },
   { pane: "agent-access", anchor: "agent-rules", title: "Rules you made", words: "rules pool allow deny agent" },
   { pane: "agent-access", anchor: "agent-tools", title: "Agent tools in sessions", words: "mcp agent tools bridge messages tasks off" },
-  { pane: "notifications", anchor: "notifications", title: "Alerts and the digest", words: "notify notification quiet hours digest waiting threshold quota warning 80 95 send test sound alert" },
+  { pane: "notifications", anchor: "notifications", title: "Tell me outside AI Juggler", words: "notify notification quiet hours digest waiting threshold quota warning 80 95 send test sound alert alerts" },
   { pane: "notifications", anchor: "notification-mutes", title: "Muted", words: "mute muted unmute silence project kind snooze" },
   { pane: "privacy", anchor: "reads", title: "What AI Juggler reads", words: "privacy reads files transcripts what is read trust" },
   { pane: "privacy", anchor: "config", title: "Configuration updates", words: "check for configuration updates remote config download signed file daily notices models" },
