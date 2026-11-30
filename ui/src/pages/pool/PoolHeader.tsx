@@ -124,7 +124,7 @@ function ScopeChip({ words, onOpen }: { words: string; onOpen: () => void }): JS
 function Needs({ count, at, onPanel }: { count: number; at: Panel; onPanel: (panel: Panel) => void }): JSX.Element {
   if (!at) return <>{needWords(count)}</>;
   return (
-    <button type="button" onClick={() => onPanel(at)} className="font-medium text-warning underline-offset-2 outline-none hover:underline focus-visible:ring-1 focus-visible:ring-accent/60" title={at === "tasks" ? "Show them in Tasks" : "Show them in Messages"} data-testid="pool-header-needs">
+    <button type="button" onClick={() => onPanel(at)} className="font-medium text-warning underline-offset-2 outline-none hover:underline focus-visible:ring-1 focus-visible:ring-accent/60" title={at === "tasks" ? "Show them in Tasks" : "Show them in Messages"} data-testid="pool-header-needs" data-level={2}>
       {needWords(count)}
     </button>
   );
@@ -184,7 +184,7 @@ export function PoolHeader({
         </nav>
         <div className="flex min-w-0 items-center gap-2">
           <Name pool={pool} />
-          {pool.kind === "default" && <span className="shrink-0 rounded-md border border-hairline px-1.5 text-label text-muted">Project pool</span>}
+          {pool.kind === "default" && <span className="shrink-0 rounded-md bg-surface-3 px-1.5 text-label text-ink-2">Project pool</span>}
           {scope && <ScopeChip words={scope.words} onOpen={scope.onOpen} />}
           {setup && (
             <StatePill variant="progress" testId="pool-header-setup">
@@ -193,7 +193,8 @@ export function PoolHeader({
           )}
           {pool.sealed && (
             <span title="Kept apart: its sessions are in no other pool" data-testid="pool-header-sealed" className="shrink-0">
-              <Chip tone="danger">sealed</Chip>
+              {/* AJ-E3605: kept apart is a setting, not a failure: a neutral tag. */}
+              <Chip tone="neutral">sealed</Chip>
             </span>
           )}
         </div>

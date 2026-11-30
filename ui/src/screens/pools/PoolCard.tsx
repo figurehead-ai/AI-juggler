@@ -18,7 +18,7 @@ import type { ActionHost } from "../../lib/action-host";
 import { setPools, warmPool } from "../../lib/pools";
 import { IconTrash } from "../../components/icons-actions";
 
-export function PoolCard({ pool, local, asks, onOpen, children }: { pool: PoolInfo; local: ActionHost; asks: number; onOpen: () => void; children: ReactNode }): JSX.Element {
+export function PoolCard({ pool, local, onOpen, children }: { pool: PoolInfo; local: ActionHost; onOpen: () => void; children: ReactNode }): JSX.Element {
   const menu = useItemMenu("pool", pool, pool.name, local);
   return (
     <div className="group relative" {...menu.triggerProps}>
@@ -27,7 +27,7 @@ export function PoolCard({ pool, local, asks, onOpen, children }: { pool: PoolIn
         onClick={onOpen}
         onPointerEnter={() => void warmPool(pool.id)}
         onFocus={() => void warmPool(pool.id)}
-        className={"flex w-full flex-col gap-2.5 rounded-card border bg-surface p-3 text-left outline-none transition-colors hover:border-accent/60 focus-visible:ring-2 focus-visible:ring-accent/60 " + (asks > 0 ? "border-warning/60" : "border-hairline")}
+        className="flex w-full flex-col gap-2.5 rounded-card bg-surface p-3 text-left outline-none transition-colors hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent/60"
         data-testid="pool-card-tile"
         data-pool={pool.id}
       >

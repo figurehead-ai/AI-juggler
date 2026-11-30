@@ -185,7 +185,7 @@ function DeleteConfirm({ children }: { children: ReactNode }): JSX.Element {
   const ref = useRef<HTMLDivElement | null>(null);
   useReveal(ref);
   return (
-    <div ref={ref} className="flex flex-col gap-2 rounded-lg border border-danger/40 bg-danger-soft p-2.5" role="group" aria-label="Delete this pool?" data-testid="pool-delete-group">
+    <div ref={ref} className="flex flex-col gap-2 rounded-lg bg-danger-soft p-2.5" role="group" aria-label="Delete this pool?" data-testid="pool-delete-group">
       {children}
     </div>
   );

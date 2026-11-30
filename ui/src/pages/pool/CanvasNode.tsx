@@ -26,7 +26,7 @@ import { sessionState, STATE_TONE } from "../../lib/rail-items";
 import { NODE_H, NODE_W, nodeForm } from "./layout";
 import { CompactNode } from "./CompactNode";
 import { NodeButton, RoleWords, titleOf } from "./NodeButton";
-import { AskLine, NO_TASK, NodeRoom, PausedLine, nameWraps, nodeBorder, nodeNeed, sessionAlert, useNodeDescription, type NodeProps } from "./NodeParts";
+import { AskLine, NO_TASK, NodeRoom, PausedLine, nameWraps, nodeBorder, nodeLevel, nodeNeed, sessionAlert, useNodeDescription, type NodeProps } from "./NodeParts";
 import { edgeKey } from "./useCanvas";
 
 /** Its full card from 100 % up, its compact form below (semantic zoom).
@@ -63,6 +63,7 @@ function FullNode({ member, at, asks, paused, hops, selected, tabStop, dragging,
   return (
     <div
       data-testid="canvas-node"
+      data-level={nodeLevel(nodeNeed(member, asks, paused))}
       data-node={member.id}
       data-lead={lead || undefined}
       data-selected={selected || undefined}
@@ -120,7 +121,7 @@ function FullNode({ member, at, asks, paused, hops, selected, tabStop, dragging,
         </button>
       </div>
       <span className="flex min-w-0 items-center gap-1.5 text-label" data-testid="node-state">
-        <span aria-hidden="true" className={"size-2 shrink-0 rounded-full " + (alert?.tone === "danger" ? "bg-danger" : STATE_TONE[state.state].dot) + (state.state === "working" ? " shadow-[0_0_0_3px_var(--color-live-soft)]" : "")} />
+        <span aria-hidden="true" className={"size-2 shrink-0 rounded-full " + (alert?.tone === "danger" ? "bg-danger" : STATE_TONE[state.state].dot)} />
         <span className={"shrink-0 " + (alert?.tone === "danger" ? "text-danger" : state.tone)}>{alert?.word ?? state.word}</span>
         {task && (
           <span className="min-w-0 truncate text-muted" title={task}>
@@ -144,7 +145,7 @@ function FullNode({ member, at, asks, paused, hops, selected, tabStop, dragging,
         <AskLine key={ask.id} ask={ask} />
       ))}
       {asks.length > 1 && (
-        <button type="button" onClick={() => onSelect(member.id, true)} className="relative z-10 self-start rounded text-label text-warning outline-none hover:underline focus-visible:ring-1 focus-visible:ring-accent/60">
+        <button type="button" onClick={() => onSelect(member.id, true)} className="relative z-10 self-start rounded text-label text-ink-2 outline-none hover:underline focus-visible:ring-1 focus-visible:ring-accent/60">
           {asks.length - 1} more {asks.length === 2 ? "ask" : "asks"}
         </button>
       )}

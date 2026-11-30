@@ -291,7 +291,7 @@ function PoolCanvasPage({ poolId, sessions, projects, accounts, now, rules }: Pa
   );
   const openProjects = new Set(sessions.filter((session) => sessionState(session).state !== "ended" && session.project_id).map((session) => session.project_id!));
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden rounded-card border border-hairline bg-surface" data-testid="pool-page">
+    <div className="flex h-full min-h-0 flex-col overflow-hidden rounded-card bg-surface" data-testid="pool-page">
       {scopeOpen && <ScopeSheet pool={pool} projects={projects} open={openProjects} onClose={() => setScopeOpen(false)} />}
       {template && (
         <NewPool

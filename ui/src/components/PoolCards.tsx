@@ -80,7 +80,7 @@ function CardRow({ card, session, named, now, heldBy = null, own, role }: { card
           <span
             aria-hidden="true"
             data-state-dot={said.state}
-            className={"size-2 shrink-0 rounded-full " + STATE_TONE[said.state].dot + (said.state === "working" ? " shadow-[0_0_0_4px_var(--color-live-soft)]" : "")}
+            className={"size-2 shrink-0 rounded-full " + STATE_TONE[said.state].dot}
           />
           <ProjectMark projectId={session.project_id} size={16} />
           <span className="flex min-w-0 flex-1 flex-col">
