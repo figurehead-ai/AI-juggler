@@ -79,6 +79,7 @@ pub mod cut;
 pub mod desktop_apps;
 pub mod fake;
 pub mod fake_driven;
+pub mod file_stamp;
 pub mod folder_wake;
 pub mod grok_bridge;
 pub mod grok_build;

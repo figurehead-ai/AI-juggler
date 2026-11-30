@@ -420,6 +420,22 @@ pub trait SubagentReader: Send {
     /// The session's own record can't be read (gone, or unreadable).
     fn refresh(&mut self) -> std::io::Result<bool>;
 
+    /// AJ-E805 R3 (0.5.4): a number that moves on whenever what this
+    /// reader answers ([`Self::subagents`], [`Self::running`],
+    /// [`Self::session_tokens`], [`Self::checkpoint`]) may have changed: a
+    /// [`Self::refresh`], [`Self::refresh_details`] or [`Self::resume`]
+    /// that took in anything new moves it; one that found nothing new
+    /// leaves it. The app counts, lists, redacts and saves a session's
+    /// subagents again only when it moved, so a live session whose
+    /// records stand still costs its reader's own check and nothing more
+    /// (a reader should make that check cheap too: what it read is kept
+    /// with its files' sizes and times, and only what grew is read).
+    /// `None`: the reader can't tell, and every refresh is taken as a
+    /// change.
+    fn revision(&self) -> Option<u64> {
+        None
+    }
+
     /// Every subagent read so far, in no particular order (the app
     /// orders and pages them).
     fn subagents(&self) -> Vec<Subagent>;

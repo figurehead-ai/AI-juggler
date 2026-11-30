@@ -71,6 +71,14 @@ fn build(dir: &Path, agents: usize, kib: usize) -> std::path::PathBuf {
             turn += 1;
         }
     }
+    drop(out);
+    // As a live session's folder is between two agents' starts: its time
+    // a while ago (a folder written within the last 2 s is listed again
+    // at every refresh, as a coarse clock may not have moved yet).
+    let a_minute_ago = std::time::SystemTime::now() - std::time::Duration::from_secs(60);
+    std::fs::File::open(&folder)
+        .and_then(|folder| folder.set_modified(a_minute_ago))
+        .unwrap();
     session
 }
 
@@ -91,13 +99,22 @@ fn main() {
     println!("first refresh: {:?}", started.elapsed());
 
     let passes = 50;
-    let started = Instant::now();
+    let mut refreshing = std::time::Duration::ZERO;
+    let mut counting = std::time::Duration::ZERO;
     for _ in 0..passes {
+        let started = Instant::now();
         let _ = reader.refresh();
+        refreshing += started.elapsed();
+        let started = Instant::now();
         let _ = reader.running();
+        counting += started.elapsed();
     }
-    let count = started.elapsed() / passes;
-    println!("count pass (refresh + running), at rest: {count:?}");
+    let count = (refreshing + counting) / passes;
+    println!(
+        "count pass at rest: {count:?} (refresh {:?}, running {:?})",
+        refreshing / passes,
+        counting / passes
+    );
 
     let started = Instant::now();
     while !reader.refresh_details(8 * 1024 * 1024).unwrap() {}

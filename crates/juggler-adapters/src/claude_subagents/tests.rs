@@ -637,3 +637,185 @@ fn details_are_read_within_the_budget_asked_for() {
         Some(3172)
     );
 }
+
+/// A folder's time set back, as it is once its last agent started a while
+/// ago (a time within the last 2 s isn't trusted: listed again).
+fn settle(folder: &Path) {
+    std::fs::File::open(folder)
+        .unwrap()
+        .set_modified(std::time::SystemTime::now() - std::time::Duration::from_secs(60))
+        .unwrap();
+}
+
+fn append(path: &Path, line: &str) {
+    use std::io::Write as _;
+    let mut file = std::fs::OpenOptions::new().append(true).open(path).unwrap();
+    writeln!(file, "{line}").unwrap();
+}
+
+fn bash(call: &str, command: &str, at: &str) -> String {
+    serde_json::json!({"type": "assistant", "isSidechain": true, "timestamp": at,
+        "message": {"role": "assistant", "id": format!("m-{call}"), "model": "claude-x",
+            "content": [{"type": "tool_use", "id": call, "name": "Bash", "input": {"command": command}}]}})
+    .to_string()
+}
+
+/// AJ-E805 R3: a session whose records stand still is looked at, never
+/// read again: the folder isn't listed, nothing is counted again, the
+/// revision stands; what does change (an end, a new agent, a grown
+/// transcript, a meta rewritten in place) is picked up at once.
+#[test]
+fn a_still_session_is_not_read_again_and_what_changed_is_picked_up() {
+    let dir = tempfile::tempdir().unwrap();
+    let session = dir.path().join("proj/s1.jsonl");
+    let folder = dir.path().join("proj/s1/subagents");
+    write(
+        &session,
+        &([
+            start("t1", "worker", "One", "2026-10-27T10:00:00Z"),
+            launched("t1", "a1", "async_launched", "2026-10-27T10:00:01Z"),
+            start("t2", "worker", "Two", "2026-10-27T10:01:00Z"),
+            launched("t2", "a2", "async_launched", "2026-10-27T10:01:01Z"),
+            start("t3", "worker", "Three", "2026-10-27T10:02:00Z"),
+            launched("t3", "a3", "completed", "2026-10-27T10:03:00Z"),
+        ]
+        .join("\n")
+            + "\n"),
+    );
+    for (agent, call) in [("a1", "t1"), ("a2", "t2"), ("a3", "t3")] {
+        meta(
+            &folder,
+            agent,
+            &serde_json::json!({"agentType": "worker", "toolUseId": call, "spawnDepth": 1,
+                "requestShape": "background"}),
+        );
+        own(&folder, agent, &[]);
+    }
+    settle(&folder);
+
+    let mut reader = ClaudeSubagents::new(&session);
+    assert!(reader.refresh().unwrap());
+    assert!(reader.refresh_details(u64::MAX).unwrap());
+    assert_eq!(reader.running(), 2);
+    let (revision, listings) = (reader.revision().unwrap(), reader.listings);
+    assert_eq!(listings, 1);
+
+    // Nothing changed: looked at, not read.
+    for _ in 0..3 {
+        assert!(reader.refresh().unwrap());
+        assert!(reader.refresh_details(u64::MAX).unwrap());
+    }
+    assert_eq!(reader.revision(), Some(revision), "nothing new: it stands");
+    assert_eq!(
+        reader.listings, listings,
+        "a still folder isn't listed again"
+    );
+    assert_eq!(reader.running(), 2);
+
+    // The session's transcript says one ended: counted at once, the folder
+    // still not listed.
+    append(
+        &session,
+        &notified("a1", "completed", "2026-10-27T10:05:00Z"),
+    );
+    reader.refresh().unwrap();
+    assert!(reader.revision().unwrap() > revision);
+    assert_eq!(reader.running(), 1);
+    assert_eq!(reader.listings, listings);
+
+    // A meta rewritten in place (its folder's time doesn't move): an open
+    // agent's is looked at on every refresh.
+    meta(
+        &folder,
+        "a2",
+        &serde_json::json!({"agentType": "worker", "toolUseId": "t2", "spawnDepth": 1,
+            "requestShape": "background", "stoppedByUser": true}),
+    );
+    let revision = reader.revision().unwrap();
+    reader.refresh().unwrap();
+    assert!(reader.revision().unwrap() > revision);
+    assert_eq!(reader.listings, listings, "its folder didn't move");
+    assert_eq!(reader.running(), 0, "stopped by the user");
+    assert_eq!(
+        by_id(&reader.subagents(), "a2").status,
+        SubagentStatus::Stopped
+    );
+
+    // A new agent's records: the folder's time moved, so it's listed.
+    append(
+        &session,
+        &start("t4", "worker", "Four", "2026-10-27T10:06:00Z"),
+    );
+    append(
+        &session,
+        &launched("t4", "a4", "async_launched", "2026-10-27T10:06:01Z"),
+    );
+    meta(
+        &folder,
+        "a4",
+        &serde_json::json!({"agentType": "worker", "toolUseId": "t4", "spawnDepth": 1,
+            "requestShape": "background"}),
+    );
+    own(&folder, "a4", &[]);
+    reader.refresh().unwrap();
+    assert_eq!(reader.listings, listings + 1);
+    assert_eq!(reader.running(), 1);
+    let a4 = by_id(&reader.subagents(), "a4").clone();
+    assert!(a4.transcript.is_some(), "its transcript was found");
+    settle(&folder);
+
+    // An agent's own transcript grew: the details read only what was
+    // appended, and say so.
+    reader.refresh_details(u64::MAX).unwrap();
+    let revision = reader.revision().unwrap();
+    append(
+        &folder.join("agent-a4.jsonl"),
+        &bash("b1", "cargo test", "2026-10-27T10:07:00Z"),
+    );
+    reader.refresh().unwrap();
+    assert_eq!(
+        reader.revision(),
+        Some(revision),
+        "the count doesn't read it"
+    );
+    reader.refresh_details(u64::MAX).unwrap();
+    assert!(reader.revision().unwrap() > revision);
+    let a4 = by_id(&reader.subagents(), "a4").clone();
+    assert_eq!(
+        a4.details
+            .commands
+            .iter()
+            .map(|c| c.command.as_str())
+            .collect::<Vec<_>>(),
+        ["cargo test"]
+    );
+    let revision = reader.revision().unwrap();
+    reader.refresh().unwrap();
+    reader.refresh_details(u64::MAX).unwrap();
+    assert_eq!(reader.revision(), Some(revision), "and stands again");
+}
+
+/// AJ-E805 R3: a folder whose time is too recent to trust (a change in
+/// the same tick of a coarse clock would leave it) is listed again.
+#[test]
+fn a_folder_changed_just_now_is_listed_until_its_time_is_old_enough() {
+    let dir = tempfile::tempdir().unwrap();
+    let session = dir.path().join("proj/s1.jsonl");
+    let folder = dir.path().join("proj/s1/subagents");
+    write(
+        &session,
+        &(start("t1", "worker", "One", "2026-10-27T10:00:00Z") + "\n"),
+    );
+    own(&folder, "a1", &[]);
+    let mut reader = ClaudeSubagents::new(&session);
+    reader.refresh().unwrap();
+    reader.refresh().unwrap();
+    assert_eq!(reader.listings, 2, "just written: not trusted yet");
+    settle(&folder);
+    reader.refresh().unwrap();
+    reader.refresh().unwrap();
+    assert_eq!(
+        reader.listings, 3,
+        "settled: listed once more, then trusted"
+    );
+}
