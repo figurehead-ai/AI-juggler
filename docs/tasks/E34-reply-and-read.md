@@ -83,7 +83,7 @@
 **Research basis**: `docs/research/reply-and-read.md` §3.4.
 **Handover note**: —
 
-### AJ-E3403 One composer for the sessions AI Juggler can answer | Status: IN-PROGRESS (2026-11-30: claimed) | Priority P0 | Effort M | Depends: AJ-E3401
+### AJ-E3403 One composer for the sessions AI Juggler can answer | Status: IN-PROGRESS (2026-11-30: R1–R3 PASS on fixtures and fakes, R5 the composer's gallery, `docs/qa/evidence/AJ-E3403/manifest.md`; the lab walks for each route (R4) and the critique and persona glance (R6) are the release walk batch's, D-137) | Priority P0 | Effort M | Depends: AJ-E3401
 **Goal**: Where AI Juggler can send to a session, it has a real message box.
 **User story**: As someone working in AI Juggler, I reply with several lines, a pasted screenshot, a slash command or an @file.
 **UI**: yes
