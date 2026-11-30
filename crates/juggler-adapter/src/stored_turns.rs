@@ -121,6 +121,9 @@ pub struct StoredCall {
     pub lines: Option<LinesChanged>,
     /// AJ-E3708: the task list it wrote, as a count, when it writes one.
     pub tasks: Option<crate::excerpts::TaskTally>,
+    /// AJ-E3706: what it shipped (a commit, a pull request), read from
+    /// its command and the head of its output by the one parser.
+    pub shipped: Vec<crate::shipped::Shipped>,
 }
 
 /// A part of a turn.

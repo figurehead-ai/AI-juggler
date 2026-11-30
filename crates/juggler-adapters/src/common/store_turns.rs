@@ -22,7 +22,10 @@
 //! lines an edit changed from `ZCode`'s `metadata.display {additions,
 //! deletions}` or `OpenCode`'s `metadata.filediff {additions, deletions}`
 //! (a write that doesn't say: files only). Only these fields are pulled
-//! from a row (`json_extract`), never a tool's output or a file's text.
+//! from a row (`json_extract`), never a file's text, and a tool's output
+//! only for a command that may ship (AJ-E3706: `git … commit`, `gh pr
+//! create`, `glab mr create`), its head only (`state.output`, 2 KB), for
+//! the one parser (`common::shipped`).
 //!
 //! **Safe beside the tool.** Every read goes through
 //! `sqlite::open_tool_store` (read-only, the log joined while the tool
@@ -342,7 +345,10 @@ fn parts(
                     (SELECT COUNT(*) FROM json_each(p.data, '$.state.input.todos')
                       WHERE COALESCE(json_extract(value, '$.status'), '') != 'cancelled'),
                     (SELECT COUNT(*) FROM json_each(p.data, '$.state.input.todos')
-                      WHERE json_extract(value, '$.status') = 'completed')
+                      WHERE json_extract(value, '$.status') = 'completed'),
+                    CASE WHEN json_extract(p.data, '$.state.input.command') LIKE '%commit%'
+                           OR json_extract(p.data, '$.state.input.command') LIKE '%create%'
+                         THEN substr(json_extract(p.data, '$.state.output'), 1, 2048) END
              FROM part p JOIN message m ON m.id = p.message_id
              WHERE m.session_id = ?1 AND m.rowid >= ?2 AND m.rowid < ?3
              ORDER BY m.rowid, p.rowid",
@@ -419,6 +425,15 @@ fn parts(
                     }),
                     _ => None,
                 };
+                // AJ-E3706: what a command shipped, from its output's head.
+                let shipped = match (fields[0].1.as_deref(), get(21)) {
+                    (Some(command), Some(output)) => crate::common::shipped::parse(
+                        command,
+                        if failed { Some(1) } else { exit },
+                        &output,
+                    ),
+                    _ => Vec::new(),
+                };
                 let [
                     command,
                     description,
@@ -454,6 +469,7 @@ fn parts(
                         }),
                         _ => None,
                     },
+                    shipped,
                 })));
             }
             // Reasoning, step marks, files, compaction notes: not a turn's

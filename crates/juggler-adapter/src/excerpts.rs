@@ -23,9 +23,16 @@
 //!   ([`crate::ToolTranscripts::task_tally`]) or from the tool's own list
 //!   beside its sessions ([`crate::ToolTranscripts::task_list`]).
 //!
-//! Git facts (files changed, tests run, a change undone) are no tool's:
-//! they come from the turn's own calls and the repository, through the
-//! readers every post uses, never from here.
+//! - [`ExcerptSources::SHIPPED`] (AJ-E3706): what the agent shipped, a
+//!   commit it made or a pull request it opened ([`crate::shipped`]),
+//!   read from its own commands and their output in its history (and,
+//!   for Claude Code, its own `pr-link` lines), through the one shared
+//!   parser ([`crate::ToolTranscripts::shipped`]). Its claim needs its
+//!   history read too.
+//!
+//! Other git facts (files changed, tests run, a change undone) are no
+//! tool's: they come from the turn's own calls and the repository,
+//! through the readers every post uses, never from here.
 
 use serde::{Deserialize, Serialize};
 
@@ -50,6 +57,9 @@ bitflags::bitflags! {
         const HISTORY = 1 << 1;
         /// The agent's task list or plan is read ("3 of 7 tasks done").
         const TASK_LIST = 1 << 2;
+        /// AJ-E3706: the commits and pull requests it made are read from
+        /// its own commands' output (and its own pull request records).
+        const SHIPPED = 1 << 3;
     }
 }
 

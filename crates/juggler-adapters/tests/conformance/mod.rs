@@ -2123,7 +2123,8 @@ fn task_list_shapes() -> Vec<(&'static str, serde_json::Value)> {
     ]
 }
 
-/// An excerpt source is claimed only with its reader behind it.
+/// An excerpt source is claimed only with its reader behind it (AJ-E3708;
+/// AJ-E3706: `SHIPPED` with its history and the shared parser).
 pub fn declares_its_excerpts_honestly(subject: &dyn Subject) {
     use juggler_adapter::excerpts::{ExcerptSources, HOOK_WORDS_ARG, TaskTally};
     use juggler_adapter::reports::ReportsLaunch;
@@ -2182,6 +2183,36 @@ pub fn declares_its_excerpts_honestly(subject: &dyn Subject) {
             assert_eq!(adapter.task_tally(tool, &input), None, "{id}: reads {tool}");
         }
     }
+    // AJ-E3706: what it shipped, claimed only with its history read and
+    // the one parser behind it.
+    let ships = sources.contains(ExcerptSources::SHIPPED);
+    if ships {
+        assert!(
+            sources.contains(ExcerptSources::HISTORY),
+            "{id}: claims what its commands shipped without reading them"
+        );
+    }
+    let committed = adapter.shipped(
+        "git commit -m 'Add the export button'",
+        Some(0),
+        "[feat/export a1b2c3d] Add the export button\n 1 file changed\n",
+    );
+    let opened = adapter.shipped(
+        "gh pr create --fill",
+        Some(0),
+        "https://github.com/acme/web-app/pull/142\n",
+    );
+    assert_eq!(
+        !committed.is_empty() && !opened.is_empty(),
+        ships,
+        "{id}: SHIPPED is claimed exactly when its commands' commits and pull requests are read"
+    );
+    assert!(
+        adapter
+            .shipped("git commit -m x", Some(1), "[main a1b2c3d] x")
+            .is_empty(),
+        "{id}: a failed commit shipped"
+    );
 }
 
 // 14. Switching, honestly (ADR-0028)

@@ -168,7 +168,7 @@ impl CallInput {
 }
 
 /// How a call ended, once its result came.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct StepResult {
     /// It failed.
     pub failed: bool,
@@ -177,6 +177,10 @@ pub struct StepResult {
     /// refusal, the user's no: 0.5.2 G48); [`OUTCOME_UNKNOWN`] when its
     /// result doesn't say whether it worked (AJ-E1616).
     pub kind: Option<String>,
+    /// AJ-E3706: what it shipped (a commit, a pull request), read from
+    /// its command and the head of its output by the one parser
+    /// (`common::shipped`), redacted as every turn's words are.
+    pub shipped: Vec<juggler_adapter::shipped::Shipped>,
 }
 
 /// AJ-E3401: a picture in a conversation, by reference: the line it is
@@ -426,6 +430,9 @@ pub struct FeedTurn {
     pub redacted: u32,
     /// AJ-E3401: the tokens an assistant turn used, when its lines say.
     pub usage: Option<TokenCounts>,
+    /// AJ-E3706: the pull requests the tool linked the session to while
+    /// this turn ran (Claude Code's `pr-link` lines), each once.
+    pub linked_prs: Vec<juggler_adapter::shipped::PullRequest>,
     /// The last message counted into `usage` (Claude Code repeats a
     /// message's usage on each of its lines: counted once, its latest).
     usage_last: Option<(Option<String>, TokenCounts)>,
@@ -446,6 +453,7 @@ impl FeedTurn {
             revision: 0,
             redacted: 0,
             usage: None,
+            linked_prs: Vec::new(),
             usage_last: None,
             bytes: 0,
         }
@@ -581,6 +589,9 @@ pub struct TurnLog {
     limits: Limits,
     held: usize,
     scrub: Option<Arc<dyn Scrub>>,
+    /// AJ-E3706: the pull requests a `pr-link` line named so far (the
+    /// tool writes a link more than once: told once).
+    linked: HashSet<String>,
 }
 
 impl std::fmt::Debug for TurnLog {
@@ -753,7 +764,46 @@ impl TurnLog {
                     self.results(at, results);
                 }
             }
+            Said::PrLink { pr, at_ms } => self.pr_link(pr, at_ms),
         }
+    }
+
+    /// AJ-E3706: a pull request the tool linked the session to, kept on
+    /// the turn that ran when the line was written: the first agent turn
+    /// that ended at or after it, else the newest turn while it is the
+    /// agent's (still running); either only with its request read before
+    /// that time, so a link from before the window is never put on a
+    /// later turn. Told once per pull request.
+    fn pr_link(&mut self, pr: juggler_adapter::shipped::PullRequest, at_ms: Option<i64>) {
+        const SLACK_MS: i64 = 2_000;
+        let Some(at) = at_ms else {
+            return;
+        };
+        if self.linked.contains(&pr.key()) {
+            return;
+        }
+        let ends_after = self.turns.iter().position(|turn| {
+            turn.speaker == Speaker::Assistant && turn.at_ms.is_some_and(|end| end >= at - SLACK_MS)
+        });
+        let running = self
+            .turns
+            .back()
+            .filter(|turn| turn.speaker == Speaker::Assistant)
+            .map(|_| self.turns.len() - 1);
+        let Some(index) = ends_after.or(running) else {
+            return;
+        };
+        let asked_before = self.turns.iter().take(index).any(|turn| {
+            turn.speaker == Speaker::You && turn.at_ms.is_some_and(|asked| asked <= at)
+        });
+        if !asked_before {
+            return;
+        }
+        self.linked.insert(pr.key());
+        let turn = &mut self.turns[index];
+        turn.linked_prs.push(pr);
+        turn.revision = turn.revision.saturating_add(1);
+        self.changed.insert(turn.offset);
     }
 
     fn message(&mut self, at: u64, end: u64, message: Message) {
@@ -867,6 +917,7 @@ impl TurnLog {
     /// (looked for in the last few turns, where their calls are), with
     /// their output's reference and their pictures.
     fn results(&mut self, at: u64, results: Vec<CallResult>) {
+        let scrub = self.scrub.clone();
         for result in results {
             let found =
                 self.turns
@@ -880,11 +931,14 @@ impl TurnLog {
                             }),
                             _ => None,
                         })?;
+                        let (shipped, redacted) = shipped_by(step, &result, scrub.as_deref());
                         step.result = Some(StepResult {
                             failed: result.failed,
                             kind: result.kind.clone(),
+                            shipped,
                         });
                         answered(step, at, &result);
+                        turn.redacted = turn.redacted.saturating_add(redacted);
                         turn.revision = turn.revision.saturating_add(1);
                         Some(turn.offset)
                     });
@@ -1137,6 +1191,62 @@ fn push_step(turn: &mut FeedTurn, call: Call, at_ms: Option<i64>, at: Option<u64
     run.hidden += cut;
 }
 
+/// AJ-E3706: what a call shipped, from its command and its result's
+/// head (the exit when kept; a failed one ships nothing), redacted; with
+/// how many keys or tokens were taken out.
+fn shipped_by(
+    step: &Step,
+    result: &CallResult,
+    scrub: Option<&dyn Scrub>,
+) -> (Vec<juggler_adapter::shipped::Shipped>, u32) {
+    let (Some(command), Some(head)) = (step.input.command.as_deref(), result.head.as_deref())
+    else {
+        return (Vec::new(), 0);
+    };
+    let exit = if result.failed {
+        Some(1)
+    } else {
+        result.output.and_then(|output| output.exit_code)
+    };
+    let mut shipped = crate::common::shipped::parse(command, exit, head);
+    let redacted = scrub_shipped(&mut shipped, scrub);
+    (shipped, redacted)
+}
+
+/// AJ-E3706: redacts what shipped facts say (a branch, a subject, a
+/// title) as every turn's words are; how many keys or tokens it took out.
+fn scrub_shipped(
+    shipped: &mut [juggler_adapter::shipped::Shipped],
+    scrub: Option<&dyn Scrub>,
+) -> u32 {
+    use juggler_adapter::shipped::Shipped;
+    let Some(scrub) = scrub else {
+        return 0;
+    };
+    let mut pieces: Vec<String> = Vec::new();
+    for item in shipped.iter_mut() {
+        match item {
+            Shipped::Commit(commit) => {
+                pieces.push(std::mem::take(&mut commit.subject));
+                pieces.push(commit.branch.take().unwrap_or_default());
+            }
+            Shipped::PullRequest(pr) => pieces.push(pr.title.take().unwrap_or_default()),
+        }
+    }
+    let redacted = scrub.scrub(&mut pieces);
+    let mut pieces = pieces.into_iter();
+    for item in shipped.iter_mut() {
+        match item {
+            Shipped::Commit(commit) => {
+                commit.subject = pieces.next().unwrap_or_default();
+                commit.branch = pieces.next().filter(|branch| !branch.is_empty());
+            }
+            Shipped::PullRequest(pr) => pr.title = pieces.next().filter(|title| !title.is_empty()),
+        }
+    }
+    redacted
+}
+
 /// AJ-E3705 Part C: a store's turns (a conversation a tool keeps in a
 /// database, [`juggler_adapter::stored_turns`]) as the turns a transcript
 /// gives, through the same bounds and the same redaction as `log`'s lines
@@ -1204,11 +1314,16 @@ pub fn stored_feed_turns(
                         if let Some(Block::Steps(run)) = out.blocks.last_mut()
                             && let Some(step) = run.steps.last_mut()
                         {
+                            let mut shipped = stored.shipped.clone();
+                            out.redacted = out
+                                .redacted
+                                .saturating_add(scrub_shipped(&mut shipped, log.scrub.as_deref()));
                             step.result = stored.done.then(|| StepResult {
                                 failed: stored.failed,
                                 // AJ-E1616: a result that doesn't say
                                 // whether it worked.
                                 kind: stored.outcome_unknown.then(|| OUTCOME_UNKNOWN.to_owned()),
+                                shipped,
                             });
                         }
                     }
@@ -1264,3 +1379,7 @@ impl crate::transcript_tail::TailLog for TurnLog {
 #[cfg(test)]
 #[path = "conversation_feed_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "conversation_feed_shipped_tests.rs"]
+mod shipped_tests;

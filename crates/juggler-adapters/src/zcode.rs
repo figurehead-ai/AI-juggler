@@ -709,7 +709,8 @@ impl ToolTranscripts for ZCodeAdapter {
     // AJ-E3708: the store's turns and `TodoWrite`'s list.
     crate::task_lists::declare_excerpts!(
         juggler_adapter::excerpts::ExcerptSources::HISTORY
-            .union(juggler_adapter::excerpts::ExcerptSources::TASK_LIST),
+            .union(juggler_adapter::excerpts::ExcerptSources::TASK_LIST)
+            .union(juggler_adapter::excerpts::ExcerptSources::SHIPPED),
         ["TodoWrite"]
     );
     fn watcher(&self, transcript_root: &Path) -> Result<Box<dyn SessionWatcher>, AdapterError> {

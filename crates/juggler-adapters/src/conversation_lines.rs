@@ -38,6 +38,14 @@ pub(crate) enum Said {
         /// A subagent's line.
         sidechain: bool,
     },
+    /// AJ-E3706: a pull request the tool linked the session to (Claude
+    /// Code's `pr-link` line), and when the line says it was written.
+    PrLink {
+        /// The pull request.
+        pr: juggler_adapter::shipped::PullRequest,
+        /// When, epoch ms.
+        at_ms: Option<i64>,
+    },
 }
 
 /// A message: its parts in order, raw (the feed redacts them).
@@ -136,6 +144,18 @@ pub(crate) struct CallResult {
     pub output: Option<OutputSeen>,
     /// AJ-E3401: pictures in its result (a screenshot).
     pub images: Vec<Seen>,
+    /// AJ-E3706: the head of what it printed, kept only when it may show
+    /// what the call shipped (a commit's line, a link: [`shipping_head`]),
+    /// for the one parser (`common::shipped`); never shown.
+    pub head: Option<String>,
+}
+
+/// AJ-E3706: the head of a call's output when it may show what the call
+/// shipped (a `[branch sha]` line or an `https` link); none otherwise, so
+/// nothing else of any output is kept.
+fn shipping_head(text: &str) -> Option<String> {
+    let head = crate::common::shipped::head(text);
+    (head.contains("] ") || head.contains("https://")).then(|| head.to_owned())
 }
 
 /// What Claude Code answers in place of a call's output when it didn't run
@@ -186,6 +206,15 @@ pub(crate) fn claude(value: &Value) -> Said {
     match kind.as_deref() {
         Some("user" | "assistant") => {}
         Some("attachment") => return queued_prompt(value, sidechain),
+        // AJ-E3706: the pull request it opened, in its known shape only.
+        Some("pr-link") => {
+            return crate::common::shipped::pr_link(value).map_or(Said::Nothing, |pr| {
+                Said::PrLink {
+                    pr,
+                    at_ms: at_ms(value),
+                }
+            });
+        }
         _ => return Said::Nothing,
     }
     let Some(message) = value.get("message") else {
@@ -310,12 +339,13 @@ fn lines_of(text: &str) -> u32 {
 fn tool_result(value: &Value, item: &Value, seen: &mut Vec<Seen>) -> Option<CallResult> {
     let call_id = string(item, "tool_use_id")?;
     let failed = item.get("is_error").and_then(Value::as_bool) == Some(true);
-    let output = conversation_detail::content_text(item.get("content"))
-        .filter(|text| !text.trim().is_empty())
-        .map(|text| OutputSeen {
-            lines: lines_of(&text),
-            exit_code: None,
-        });
+    let text = conversation_detail::content_text(item.get("content"))
+        .filter(|text| !text.trim().is_empty());
+    let output = text.as_deref().map(|text| OutputSeen {
+        lines: lines_of(text),
+        exit_code: None,
+    });
+    let head = text.as_deref().and_then(shipping_head);
     let (images, rest): (Vec<Seen>, Vec<Seen>) = std::mem::take(seen)
         .into_iter()
         .partition(|image| image.call_id.as_deref() == Some(call_id.as_str()));
@@ -332,6 +362,7 @@ fn tool_result(value: &Value, item: &Value, seen: &mut Vec<Seen>) -> Option<Call
         failed,
         output,
         images,
+        head,
     })
 }
 
@@ -482,6 +513,7 @@ pub(crate) fn codex(value: &Value, model: Option<&str>) -> Said {
                             exit_code,
                         }),
                         images: Vec::new(),
+                        head: shipping_head(&text),
                     }],
                     sidechain: false,
                 }

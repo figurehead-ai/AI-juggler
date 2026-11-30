@@ -113,12 +113,14 @@ fn files_agents_and_searches_name_what_they_touched() {
     created.result = Some(StepResult {
         failed: false,
         kind: Some("create".to_owned()),
+        shipped: Vec::new(),
     });
     assert_eq!(title(&run(vec![created]), false), "Created new.ts");
     let mut updated = file("Write", "/w/old.ts");
     updated.result = Some(StepResult {
         failed: false,
         kind: Some("update".to_owned()),
+        shipped: Vec::new(),
     });
     assert_eq!(title(&run(vec![updated]), false), "Updated old.ts");
     assert_eq!(

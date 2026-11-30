@@ -92,6 +92,7 @@ fn a_result_says_how_its_call_ended() {
                     exit_code: None
                 }),
                 images: Vec::new(),
+                head: None,
             }],
             sidechain: false
         }

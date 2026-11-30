@@ -792,7 +792,8 @@ fn a_message_long_only_for_its_image_shows_with_its_words_and_calls() {
         run.steps[0].result,
         Some(StepResult {
             failed: false,
-            kind: None
+            kind: None,
+            shipped: Vec::new(),
         }),
         "the result with a screenshot was read"
     );

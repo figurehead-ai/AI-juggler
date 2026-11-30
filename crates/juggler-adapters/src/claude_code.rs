@@ -621,7 +621,8 @@ impl ToolTranscripts for ClaudeCodeAdapter {
     crate::task_lists::declare_excerpts!(
         juggler_adapter::excerpts::ExcerptSources::TURN_END_HOOK
             .union(juggler_adapter::excerpts::ExcerptSources::HISTORY)
-            .union(juggler_adapter::excerpts::ExcerptSources::TASK_LIST),
+            .union(juggler_adapter::excerpts::ExcerptSources::TASK_LIST)
+            .union(juggler_adapter::excerpts::ExcerptSources::SHIPPED),
         ["TodoWrite"]
     );
     fn task_list(&self, transcript: &Path) -> Option<juggler_adapter::excerpts::TaskTally> {

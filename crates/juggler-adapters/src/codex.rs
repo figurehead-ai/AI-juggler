@@ -815,9 +815,14 @@ impl ToolTranscripts for CodexAdapter {
     // AJ-E3708: the rollout's turns and `update_plan`'s plan.
     crate::task_lists::declare_excerpts!(
         juggler_adapter::excerpts::ExcerptSources::HISTORY
-            .union(juggler_adapter::excerpts::ExcerptSources::TASK_LIST),
+            .union(juggler_adapter::excerpts::ExcerptSources::TASK_LIST)
+            .union(juggler_adapter::excerpts::ExcerptSources::SHIPPED),
         ["update_plan"]
     );
+    /// AJ-E3706: the thread's start commit (`threads.git_sha`).
+    fn start_commit(&self, state_dir: &Path, conversation: &str) -> Option<String> {
+        crate::codex_start::start_commit(state_dir, conversation)
+    }
     fn reports_activity(&self) -> bool {
         true
     }

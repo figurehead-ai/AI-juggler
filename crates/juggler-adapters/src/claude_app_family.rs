@@ -84,6 +84,33 @@ struct Shape {
     /// 0.4.3: the app archived it (a value of another shape: not).
     #[serde(default)]
     is_archived: Option<serde_json::Value>,
+    /// AJ-E3706: its pull requests (`prs[]`), each read on its own
+    /// ([`record_pr`]); a value of another shape: none.
+    #[serde(default)]
+    prs: Option<serde_json::Value>,
+}
+
+/// AJ-E3706: one of a record's `prs[]`: `{prNumber, repo, host, url,
+/// state, autoFix, …}`, its link a pull request's whose number is the
+/// entry's, its state `OPEN`, `MERGED` or `CLOSED`; anything else is
+/// skipped, never guessed.
+fn record_pr(entry: &serde_json::Value) -> Option<juggler_adapter::shipped::RecordPr> {
+    use juggler_adapter::shipped::{PrState, PullRequest, RecordPr};
+    let pr = PullRequest::from_url(entry.get("url")?.as_str()?)?;
+    if entry.get("prNumber")?.as_u64()? != pr.number {
+        return None;
+    }
+    let state = match entry.get("state")?.as_str()? {
+        "OPEN" => PrState::Open,
+        "MERGED" => PrState::Merged,
+        "CLOSED" => PrState::Closed,
+        _ => return None,
+    };
+    Some(RecordPr {
+        pr,
+        state,
+        auto_fix: entry.get("autoFix").and_then(serde_json::Value::as_bool) == Some(true),
+    })
 }
 
 #[derive(serde::Deserialize)]
@@ -121,7 +148,14 @@ fn records(instance_dir: &Path) -> HashMap<String, (PathBuf, Shape)> {
 /// listed once, as its record active last says.
 #[must_use]
 pub fn conversations(instance_dir: &Path) -> Vec<juggler_adapter::live::HostRecord> {
-    let mut all: Vec<(i64, String, Option<String>, bool)> = records(instance_dir)
+    type Row = (
+        i64,
+        String,
+        Option<String>,
+        bool,
+        Vec<juggler_adapter::shipped::RecordPr>,
+    );
+    let mut all: Vec<Row> = records(instance_dir)
         .into_values()
         .filter_map(|(_, shape)| {
             let at = shape
@@ -135,20 +169,28 @@ pub fn conversations(instance_dir: &Path) -> Vec<juggler_adapter::live::HostReco
                 .as_ref()
                 .and_then(serde_json::Value::as_bool)
                 .unwrap_or(false);
-            Some((at, shape.cli_session_id?, title, archived))
+            let prs = shape
+                .prs
+                .as_ref()
+                .and_then(serde_json::Value::as_array)
+                .map(|prs| prs.iter().filter_map(record_pr).collect())
+                .unwrap_or_default();
+            Some((at, shape.cli_session_id?, title, archived, prs))
         })
         .collect();
-    all.sort();
+    all.sort_by(|a, b| (a.0, &a.1, &a.2, a.3).cmp(&(b.0, &b.1, &b.2, b.3)));
     let mut seen = std::collections::HashSet::new();
     let mut out: Vec<juggler_adapter::live::HostRecord> = all
         .into_iter()
         .rev()
-        .filter(|(_, id, _, _)| seen.insert(id.clone()))
+        .filter(|(_, id, _, _, _)| seen.insert(id.clone()))
         .map(
-            |(_, id, title, archived)| juggler_adapter::live::HostRecord {
+            |(at, id, title, archived, prs)| juggler_adapter::live::HostRecord {
                 id,
                 title,
                 archived,
+                last_activity_ms: (at > 0).then_some(at),
+                prs,
             },
         )
         .collect();
@@ -530,6 +572,45 @@ mod tests {
                 row("s-odd", false, "local_g"),
             ]
         );
+    }
+
+    /// AJ-E3706: a record's pull requests, with their states as the app
+    /// keeps them; an entry of another shape is skipped, never guessed.
+    #[test]
+    fn a_records_pull_requests_are_read_with_their_states() {
+        use juggler_adapter::shipped::PrState;
+        let (_tmp, folder) = app();
+        std::fs::write(
+            folder.join("local_a.json"),
+            r#"{"sessionId":"local_a","cliSessionId":"s-a","lastActivityAt":5000,"prs":[
+                {"prNumber":142,"repo":"acme/web-app","host":"github.com","provider":"github","url":"https://github.com/acme/web-app/pull/142","branch":"feat/export","baseRef":"main","state":"MERGED","own":true,"autoFix":false},
+                {"prNumber":7,"repo":"acme/web-app","url":"https://github.com/acme/web-app/pull/7","state":"OPEN","autoFix":true},
+                {"prNumber":8,"repo":"acme/web-app","url":"https://github.com/acme/web-app/pull/9","state":"OPEN"},
+                {"prNumber":10,"repo":"acme/web-app","url":"https://github.com/acme/web-app/pull/10","state":"DRAFTISH"},
+                {"prNumber":11,"url":"http://github.com/acme/web-app/pull/11","state":"OPEN"}
+            ]}"#,
+        )
+        .unwrap();
+        std::fs::write(
+            folder.join("local_b.json"),
+            r#"{"sessionId":"local_b","cliSessionId":"s-b","prs":"not a list"}"#,
+        )
+        .unwrap();
+        let instance = folder.ancestors().nth(3).unwrap();
+        let got = super::conversations(instance);
+        let a = got.iter().find(|r| r.id == "s-a").unwrap();
+        assert_eq!(a.last_activity_ms, Some(5000));
+        let read: Vec<(u64, PrState, bool)> = a
+            .prs
+            .iter()
+            .map(|pr| (pr.pr.number, pr.state, pr.auto_fix))
+            .collect();
+        assert_eq!(
+            read,
+            [(142, PrState::Merged, false), (7, PrState::Open, true)]
+        );
+        let b = got.iter().find(|r| r.id == "s-b").unwrap();
+        assert!(b.prs.is_empty() && b.last_activity_ms.is_none());
     }
 
     #[test]

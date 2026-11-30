@@ -1013,6 +1013,29 @@ pub trait ToolTranscripts: ToolIdentity {
         let _ = transcript;
         None
     }
+    /// AJ-E3706: what a command (`command`, its exit when the tool keeps
+    /// it, the head of its output) shipped: a commit it made or a pull
+    /// request it opened ([`crate::shipped`]); empty (default): nothing
+    /// read. Answering declares [`crate::excerpts::ExcerptSources::SHIPPED`].
+    #[must_use]
+    fn shipped(
+        &self,
+        command: &str,
+        exit: Option<i64>,
+        output: &str,
+    ) -> Vec<crate::shipped::Shipped> {
+        let _ = (command, exit, output);
+        Vec::new()
+    }
+    /// AJ-E3706: the commit the folder was at when conversation
+    /// `conversation` started, as the tool recorded it under `state_dir`
+    /// (Codex's `threads.git_sha`), read-only: the exact start of "the
+    /// commits since it started". `None` (default): not recorded.
+    #[must_use]
+    fn start_commit(&self, state_dir: &Path, conversation: &str) -> Option<String> {
+        let _ = (state_dir, conversation);
+        None
+    }
     /// Creates a watcher over the account's transcript root.
     ///
     /// # Errors

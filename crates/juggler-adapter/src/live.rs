@@ -539,6 +539,10 @@ pub struct HostRecord {
     pub title: Option<String>,
     /// 0.4.3: the app archived it (its sidebar hides it).
     pub archived: bool,
+    /// AJ-E3706: when the app last saw activity in it, epoch ms.
+    pub last_activity_ms: Option<i64>,
+    /// AJ-E3706: the pull requests its record keeps, with their states.
+    pub prs: Vec<crate::shipped::RecordPr>,
 }
 
 /// ADR-0028: a desktop app that keeps who started which session in its own

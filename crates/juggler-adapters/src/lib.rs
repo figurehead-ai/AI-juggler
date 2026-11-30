@@ -66,6 +66,7 @@ pub mod codex_handover;
 pub mod codex_inventory;
 pub mod codex_live;
 pub mod codex_peer;
+pub mod codex_start;
 pub mod codex_subagents;
 pub mod codex_titles;
 pub mod codex_transcript;

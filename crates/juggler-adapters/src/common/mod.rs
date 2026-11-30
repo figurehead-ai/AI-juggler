@@ -12,6 +12,7 @@
 //! - [`prelude`]: the traits and types every tool's adapter module names.
 //! - [`probe`]: finding an installed tool and asking its version.
 //! - [`rpc_codec`]: what the JSON-RPC driven codecs read alike.
+//! - [`shipped`]: what a command shipped (a commit, a pull request).
 //! - [`sqlite`]: reading another tool's SQLite file without changing it.
 
 #[cfg(test)]
@@ -28,5 +29,6 @@ pub(crate) mod layout;
 pub(crate) mod prelude;
 pub(crate) mod probe;
 pub(crate) mod rpc_codec;
+pub(crate) mod shipped;
 pub(crate) mod sqlite;
 pub(crate) mod store_turns;

@@ -567,6 +567,8 @@ fn call_of(call: &Call, at_ms: i64) -> StoredCall {
         changed: Vec::new(),
         lines: None,
         tasks: None,
+        // AJ-E3706: a command's output is kept aside, not read.
+        shipped: Vec::new(),
     }
 }
 

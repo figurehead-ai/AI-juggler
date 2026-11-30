@@ -589,3 +589,72 @@ fn a_stored_todo_list_is_read_as_its_count() {
     );
     assert_eq!(std::fs::read(&db).unwrap(), before, "read-only");
 }
+
+/// AJ-E3706: what a stored command shipped, from the head of its output,
+/// read only for a command that may ship; a failed one ships nothing.
+#[test]
+fn a_stored_commands_commit_and_pull_request_are_read_from_its_output() {
+    use juggler_adapter::shipped::Shipped;
+    let dir = tempfile::tempdir().unwrap();
+    let db = dir.path().join("opencode/opencode.db");
+    let conn = store(&db, true);
+    add(
+        &conn,
+        "ses_1",
+        "msg_1",
+        10,
+        &serde_json::json!({"role": "user", "time": {"created": 10}, "agent": "build"}),
+        &[serde_json::json!({"type": "text", "text": "Ship it"})],
+    );
+    let bash = |command: &str, output: &str, exit: i64| {
+        serde_json::json!({"type": "tool", "tool": "bash", "callID": "c",
+            "state": {"status": "completed", "input": {"command": command}, "output": output,
+                      "metadata": {"exit": exit}, "title": "t", "time": {"start": 15, "end": 16}}})
+    };
+    add(
+        &conn,
+        "ses_1",
+        "msg_2",
+        20,
+        &serde_json::json!({"role": "assistant", "time": {"created": 20, "completed": 90},
+            "modelID": "m", "providerID": "p", "finish": "stop"}),
+        &[
+            bash(
+                "git commit -m 'Fix the login race'",
+                "[feat/export a1b2c3d] Fix the login race\n 1 file changed\n",
+                0,
+            ),
+            bash("git commit -m again", "[feat/export b2c3d4e] again\n", 1),
+            bash(
+                "gh pr create --title Export --fill",
+                "https://github.com/acme/web-app/pull/142\n",
+                0,
+            ),
+            bash(
+                "echo '[main 1234567] not a commit'",
+                "[main 1234567] not a commit\n",
+                0,
+            ),
+            serde_json::json!({"type": "text", "text": "Opened the pull request."}),
+        ],
+    );
+    drop(conn);
+    let reference = juggler_adapters::opencode_store::session_ref(&db, "ses_1");
+    let read = OpenCodeAdapter::new()
+        .stored_turns(&reference, StoredWindow::Last)
+        .unwrap();
+    let shipped: Vec<Shipped> = read.turns[1]
+        .parts
+        .iter()
+        .filter_map(|part| match part {
+            StoredPart::Call(call) => Some(call.shipped.clone()),
+            StoredPart::Words(_) => None,
+        })
+        .flatten()
+        .collect();
+    assert_eq!(shipped.len(), 2, "{shipped:?}");
+    assert!(matches!(&shipped[0], Shipped::Commit(c) if c.sha == "a1b2c3d"));
+    assert!(
+        matches!(&shipped[1], Shipped::PullRequest(pr) if pr.number == 142 && pr.title.as_deref() == Some("Export"))
+    );
+}

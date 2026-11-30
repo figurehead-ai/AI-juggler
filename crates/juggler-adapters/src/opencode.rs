@@ -678,7 +678,8 @@ impl ToolTranscripts for OpenCodeAdapter {
     // AJ-E3708: the store's turns and the todo call's list.
     crate::task_lists::declare_excerpts!(
         juggler_adapter::excerpts::ExcerptSources::HISTORY
-            .union(juggler_adapter::excerpts::ExcerptSources::TASK_LIST),
+            .union(juggler_adapter::excerpts::ExcerptSources::TASK_LIST)
+            .union(juggler_adapter::excerpts::ExcerptSources::SHIPPED),
         ["todowrite", "TodoWrite"]
     );
     fn watcher(&self, transcript_root: &Path) -> Result<Box<dyn SessionWatcher>, AdapterError> {
