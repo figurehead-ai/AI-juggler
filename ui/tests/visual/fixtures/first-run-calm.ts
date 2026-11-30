@@ -13,8 +13,8 @@
 import { expect, type Page } from "@playwright/test";
 import { goTo } from "../fixtures";
 
-export type Theme = "dark" | "light";
-export type Size = { width: number; height: number };
+type Theme = "dark" | "light";
+type Size = { width: number; height: number };
 const WIDE: Size = { width: 1280, height: 800 };
 const NARROW: Size = { width: 1024, height: 700 };
 
@@ -163,7 +163,7 @@ async function openAddAnApp(page: Page, theme: Theme, size: Size): Promise<void>
 }
 
 /** A scene: what it shows, where (`area`), and how it is opened. */
-export interface FirstRunScene {
+interface FirstRunScene {
   name: string;
   sizes: Size[];
   /** The whole page (the window made as tall as its content). */
