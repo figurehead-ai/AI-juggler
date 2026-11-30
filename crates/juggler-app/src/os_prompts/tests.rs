@@ -445,11 +445,13 @@ fn the_link_s_sheet_names_the_app_it_goes_to() {
         registry::APP_LINKS.id,
         "the same entry, primed once"
     );
-    let Kind::Automation(target) = named.kind else {
-        panic!("an Automation prompt");
-    };
-    assert_eq!(target.name, "Claude");
-    assert_eq!(target.bundle_id, "com.anthropic.claudefordesktop");
+    assert_eq!(
+        named.kind,
+        Kind::Automation(juggler_platform::os_prompt::Target {
+            bundle_id: "com.anthropic.claudefordesktop",
+            name: "Claude",
+        })
+    );
     assert_eq!(
         registry::to_app(registry::APP_LINKS, "no-such-app"),
         registry::APP_LINKS
