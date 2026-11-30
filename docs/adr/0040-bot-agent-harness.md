@@ -136,6 +136,8 @@ The world model and memory aren't pushed in: the model asks for them with `world
 
 ### 3. Typed tools: one registry, read-only by default
 
+**The seam for 0.6's acts (D-165).** This registry is where 0.6's action registry plugs in: the one declaration of every user-facing action, shared by the UI and Bot (typed arguments, the target by id, a risk class, its confirm-card words, its undo), from which Bot's act tools are generated. 0.5.4 ships `Access::Read` and `Access::Draft` only; 0.6 adds an act access behind D-164's modes and hard floor, and the action registry registers its tools here, so 0.6 extends this trait and registry rather than rewriting the harness. Nothing in 0.5.4 depends on it.
+
 #### 3.1 The trait
 
 `features/ai/tools/` (where ADR-0034 §6.2 placed it) holds the trait and the registry. The modules that own the data contribute their tools (ADR-0019), each calling its module's read service, never a storage table.
