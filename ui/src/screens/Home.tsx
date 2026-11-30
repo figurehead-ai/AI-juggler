@@ -376,7 +376,11 @@ export function HomeScreen({
       onFocus={keys.onFocus}
       className="mx-auto flex h-full min-h-0 w-full max-w-content flex-col gap-4" data-testid="home" data-layout={layout}>
       <header className="flex shrink-0 flex-col gap-1">
-        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        {/* AJ-E2114: the side panel's toggle keeps the first line's end; a
+            long title (AJ-E3602's flood, "6 need you: …") wraps beside it,
+            never pushing it onto a line of its own. */}
+        <div className="flex items-start gap-3">
+        <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 gap-y-1">
           {/* D-117: the title in ink; the pinned zone's count carries the colour. */}
           <h1 className="text-title text-ink" data-testid="home-heading">
             {headline}
@@ -396,8 +400,10 @@ export function HomeScreen({
           )}
           {/* AJ-E403 Req.6: the legend's Home surface. */}
           <LegendPopover className="shrink-0 self-center" placement="below" />
+        </div>
           {/* AJ-E2114 R3: the right column, hidden or shown (⌥⌘B). */}
-          <span className="ml-auto self-center">
+          {/* One title line tall, centred on it: the header keeps its height. */}
+          <span className="flex h-[1lh] shrink-0 items-center text-title">
             <SidePanelToggle page="home" />
           </span>
         </div>
