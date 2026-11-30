@@ -1523,7 +1523,8 @@ for (const theme of THEMES) {
         __AIJ_CLEANUP_TIERS__: { tier1_opt_in: false, tier2_opt_in: false },
       });
       await openWorkAppSettings(page);
-      await expect(page.getByTestId("account-tier-toggles")).toBeVisible();
+      // AJ-E3619 (rank 7): Tidying up is its own section of switch rows.
+      await expect(page.getByTestId("account-cleanup-toggle")).toBeVisible();
       await expect(page.getByTestId("account-cleanup-toggle")).toContainText(
         "Automatically tidy left-behind dev servers",
       );
@@ -1533,7 +1534,7 @@ for (const theme of THEMES) {
       // D-62 (AJ-E3204): the toggles live in its App's Settings, in the
       // folder's settings section.
       await frameOn(page.getByTestId("account-settings"));
-      await expect(page.getByTestId("account-tier-toggles")).toBeInViewport();
+      await expect(page.getByTestId("account-cleanup-toggle")).toBeInViewport();
       await page.screenshot({
         path: resolve(GALLERY, `21-tiers/toggles-off-${vp.name}-${theme}.png`),
       });
@@ -1544,15 +1545,10 @@ for (const theme of THEMES) {
         __AIJ_CLEANUP_TIERS__: { tier1_opt_in: true, tier2_opt_in: true },
       });
       await openWorkAppSettings(page);
-      await expect(page.getByTestId("account-tier-toggles")).toBeVisible();
-      await expect(
-        page.getByTestId("account-cleanup-toggle").locator("input"),
-      ).toBeChecked();
-      await expect(
-        page.getByTestId("account-tier2-toggle").locator("input"),
-      ).toBeChecked();
+      await expect(page.getByTestId("account-cleanup-toggle-switch")).toBeChecked();
+      await expect(page.getByTestId("account-tier2-toggle-switch")).toBeChecked();
       await frameOn(page.getByTestId("account-settings"));
-      await expect(page.getByTestId("account-tier-toggles")).toBeInViewport();
+      await expect(page.getByTestId("account-cleanup-toggle")).toBeInViewport();
       await page.screenshot({
         path: resolve(GALLERY, `21-tiers/toggles-on-${vp.name}-${theme}.png`),
       });
@@ -4090,6 +4086,8 @@ for (const theme of THEMES) {
       await page.getByTestId("account-menu").first().click();
       await page.getByRole("menuitem", { name: "Edit launch settings" }).click();
       await page.getByTestId("recipe-env-toggle").first().click();
+      // AJ-E3619 (rank 8): the variables are behind their own fold.
+      await page.getByTestId("recipe-env-fold-toggle").first().click();
       await expect(page.getByTestId("env-overlay-editor")).toBeVisible();
       await shot41(page, `accounts-pack-secrets-${vp.name}-${theme}`);
       // D-25: the choice itself is in Settings, one link from Accounts.

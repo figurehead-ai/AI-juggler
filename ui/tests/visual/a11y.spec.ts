@@ -257,7 +257,7 @@ for (const theme of ["dark", "light"] as const) {
     // its Settings tab (an App's page has tabs).
     await page.getByTestId("profile-open").first().click();
     await page.getByRole("tablist", { name: "App tabs" }).getByRole("tab", { name: "Settings", exact: true }).click();
-    await expect(page.getByTestId("account-tier-toggles")).toBeVisible();
+    await expect(page.getByTestId("account-cleanup-toggle")).toBeVisible();
     const results = await new AxeBuilder({ page })
       .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
       .analyze();
@@ -1377,6 +1377,8 @@ for (const theme of ["dark", "light"] as const) {
     await page.getByTestId("account-menu").first().click();
     await page.getByRole("menuitem", { name: "Edit launch settings" }).click();
     await page.getByTestId("recipe-env-toggle").first().click();
+    // AJ-E3619 (rank 8): the variables are behind their own fold.
+    await page.getByTestId("recipe-env-fold-toggle").first().click();
     await expect(page.getByLabel("Variable name 1")).toHaveValue("CLAUDE_CODE_MAX_OUTPUT_TOKENS");
     await page.getByTestId("expert-hatch").first().click();
     await expect(page.getByTestId("expert-panel").first()).toBeVisible();

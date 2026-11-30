@@ -179,7 +179,8 @@ test("first run on a Mac with Claude Code already set up", gate("66-first-run"),
   // separate block; work-a's folder is its row, so 5 are ticked, not 6.
   for (const name of ["Claude app · work-a", "Claude app · design"]) {
     const row = found.getByTestId("first-run-row").filter({ hasText: name });
-    await expect(row.getByTestId("first-run-chip").first()).toHaveText("Desktop");
+    // AJ-E3619 (rank 5): where it's used is words in its help line.
+    await expect(row.getByTestId("first-run-status")).toContainText("Desktop app");
     await expect(row.getByRole("checkbox")).not.toBeChecked();
   }
   await expect(found.getByTestId("first-run-row")).toHaveCount(7);

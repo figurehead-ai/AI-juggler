@@ -21,6 +21,7 @@ import type { DiscoveredInfo } from "../types/generated/DiscoveredInfo";
 import { colourAt, freeLabel } from "./FreshAccountStep";
 import { FreshRow, type RowProgress } from "./FirstRunFoundRow";
 import type { Placement, Signin } from "./FirstRun";
+import { RecommendedTag } from "../components/Pill";
 
 /** A group's tool, in its header: its version, or that it couldn't be
  * read (0.0.11) or wasn't asked (the bridge), never "not installed". */
@@ -264,7 +265,8 @@ export function PlacementChoice({ tools, one, value, busy, open, onChange }: { t
             <span className="flex flex-col gap-0.5">
               <span id={`first-run-placement-${option.id}-title`} className="text-sm font-medium text-ink">
                 {option.title}
-                {option.id === "in_place" && <span className="ml-1.5 text-xs font-normal text-muted">Recommended</span>}
+                {/* AJ-E3619: the kit's one Recommended (RC-3), its hand-drawn words retired. */}
+                {option.id === "in_place" && <span className="ml-1.5 inline-flex align-middle"><RecommendedTag /></span>}
               </span>
               <span id={`first-run-placement-${option.id}-detail`} className="text-xs leading-relaxed text-muted">{option.detail}</span>
             </span>
