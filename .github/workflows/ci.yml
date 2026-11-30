@@ -911,6 +911,13 @@ jobs:
         run: |
           corepack enable && corepack prepare pnpm@10 --activate && pnpm install --frozen-lockfile
           pnpm exec playwright merge-reports --reporter=json,html ./blob-reports
+      # H28 (0.5.4): the baselines this whole run compared (each test's
+      # `baseline` annotations) are exactly the gate's record, so a
+      # baseline no test compares any more can't stay behind unseen (the
+      # static check fails on a file the record doesn't list).
+      - name: Every baseline is one the run compared
+        if: always() && env.RAN == 'true' && needs.visual-shard.result == 'success'
+        run: python3 scripts/visual_specs_check.py --report ui/test-results/visual-gate.json
       - name: Summary
         if: always() && env.RAN == 'true'
         run: python3 scripts/visual_summary.py ui/test-results/visual-gate.json >> "$GITHUB_STEP_SUMMARY"
