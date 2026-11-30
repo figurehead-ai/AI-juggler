@@ -33,9 +33,9 @@
 //!
 //! **Trust anchor.** Two or three ed25519 public keys compiled into the
 //! binary, each with an id and a role ([`keys`]). The private halves live
-//! only in the release environment. Until the publish workflow's keys are
-//! compiled in, [`keys::COMPILED_KEYS`] is empty and nothing verifies: the
-//! fail-closed state is the compiled defaults.
+//! only in the release environment. A build whose [`keys::COMPILED_KEYS`]
+//! is empty verifies nothing and fetches nothing: the fail-closed state is
+//! the compiled defaults.
 //!
 //! | Threat | Answer |
 //! |---|---|
@@ -65,6 +65,7 @@
 )]
 
 pub mod canonical;
+pub mod dry_run;
 pub mod envelope;
 mod error;
 pub mod fetch;

@@ -683,20 +683,38 @@ What goes in is checked before it's built:
 
 The app reads one signed file per channel from
 `https://config.figurehead.ai/v1/<channel>.json` (the only host it allows;
-no redirects). Until public keys are compiled in, it fetches nothing and
-runs on its compiled defaults.
+no redirects), at most once a day, only while Settings › Privacy "Check
+for configuration updates" is on (the default). A build with no public key
+compiled in fetches nothing; since 2026-11-18 builds pin `rc-2026-a`
+(`keys.rs`). With no file, or a bad one, it runs on its compiled defaults.
 
-**What it governs today:** the `compat` section (D-128). Each adapter
+**What it governs today:** four sections, `compat`, `flags`, `notices`
+and `models`. In `compat` (D-128), each adapter
 declares the features it offers only for some tool versions; for each,
 the file can turn it off (`<key>_on: false`), narrow its tool versions or
 widen them up to the compiled hard limits (`<key>_versions`), or require a
-newer shape check (`<key>_shape`). It can't add behaviour.
-`config/remote/schema.json` lists every control (a test keeps it equal to
-the app's build).
+newer shape check (`<key>_shape`). It can't add behaviour. `flags` turns a feature off (or on, only where
+the feature declares `OnOff` or `Rollout` in code), `notices` shows a
+calm line in the app's band, and `models` lists the tested AI models
+(ADR-0035 §11). `config/remote/schema.json` lists every control (a test
+keeps it equal to the app's build).
+
+**Old apps:** every change to `config/remote/` runs **Remote config check**
+(`remote-config-check.yml`): each channel's file is dry-run as the last
+three released app versions read it, their schemas taken from the release
+tags (`scripts/remote_config_released.sh`). It lists what each would set
+and leave out (an unknown section or control, a newer schema, a value it
+can't read: dropped on its own, by design) and fails when an older app
+would read a rule that turns on a switch it declares `OffOnly`; limit such
+a rule to the versions that allow it (`"when": {"app": {"min": "…"}}`).
+Locally: `scripts/remote_config_released.sh /tmp/released` then
+`remote-config-publish dry-run --released /tmp/released --source
+config/remote/stable.json --channel stable`.
 
 **A change** is a pull request to `config/remote/<channel>.json`. Then run
 **Publish config** (`publish-config.yml`) for the channel: it validates,
-stamps the next serial and 14 days, signs, verifies as the app does,
+dry-runs it against the last three releases again, stamps the next serial
+and 14 days, signs, verifies as the app does,
 uploads, and checks the public URL. It runs in the `config-publish`
 environment and waits for its required reviewer. New or changed content
 only ever goes this way.

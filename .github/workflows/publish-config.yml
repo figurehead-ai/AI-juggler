@@ -6,7 +6,12 @@
 # source is a reviewed, unsigned file in the repository
 # (config/remote/<channel>.json):
 #   1. validate it against the section schemas the app's build exports
-#      (config/remote/schema.json, kept current by a test);
+#      (config/remote/schema.json, kept current by a test), then dry-run it
+#      as each of the last three released app versions reads it (their
+#      schemas from the release tags, scripts/remote_config_released.sh;
+#      remote-config-check.yml runs the same on every change): a rule an
+#      older app would read
+#      that turns on a switch it declares OffOnly blocks the publish;
 #   2. canonicalise it (the tool signs canonical bytes only);
 #   3. serial = the live file's + 1 (read with curl, its signature checked);
 #   4. issued_at now, expires_at 14 days on;
@@ -169,6 +174,19 @@ jobs:
           target/release/remote-config-publish validate \
             --schema config/remote/schema.json --source "$source" --channel "$CHANNEL"
           echo "path=$source" >> "$GITHUB_OUTPUT"
+      - name: 1b. Dry-run it as the last three released app versions read it
+        env:
+          SOURCE_PATH: ${{ steps.source.outputs.path }}
+        run: |
+          set -euo pipefail
+          scripts/remote_config_released.sh --fetch "$RUNNER_TEMP/released" 3
+          {
+            echo "### What the last three released app versions take from $SOURCE_PATH"
+            echo '```'
+            target/release/remote-config-publish dry-run \
+              --released "$RUNNER_TEMP/released" --source "$SOURCE_PATH" --channel "$CHANNEL"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: 3. The live file and the next serial
         id: serial
         run: |

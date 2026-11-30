@@ -294,3 +294,92 @@ fn a_resign_refuses_changed_content() {
     .unwrap();
     assert!(publish::check_resign(&live, &forged, &lab.ring, Channel::Stable).is_err());
 }
+
+/// ADR-0035 §8 (AJ-E2021 R6): the dry run of a source as an older release
+/// reads it. A kill switch an older app declares `OffOnly` can't be turned
+/// on there: the publish is blocked, unless the rule is limited to the
+/// versions that allow it, which the older app then never reads.
+#[test]
+fn the_dry_run_blocks_turning_on_a_kill_switch_an_older_app_declares() {
+    use juggler_remote_config::dry_run::dry_run;
+    let flags = |mode| {
+        let mut registry = Registry::new();
+        registry
+            .register(SectionSpec::new("flags", 1).switch("feature_on", false, mode))
+            .unwrap();
+        registry
+    };
+    let (old, new) = (flags(RemoteMode::OffOnly), flags(RemoteMode::OnOff));
+    let source = |entry: serde_json::Value| Source {
+        channel: Channel::Stable,
+        min_app: None,
+        max_app: None,
+        sections: [(
+            "flags".to_owned(),
+            json!({"schema": 1, "values": {"feature_on": entry}}),
+        )]
+        .into(),
+    };
+    let everyone = source(json!(true));
+    assert!(dry_run(&everyone, &new, &v("0.6.0")).passed());
+    let run = dry_run(&everyone, &old, &v("0.5.3"));
+    assert!(!run.passed());
+    assert!(run.blocking[0].contains("flags.feature_on"), "{run:?}");
+    // Limited to the versions that allow it: never read by 0.5.3.
+    let gated = source(json!({"rules": [{"when": {"app": {"min": "0.6.0"}}, "value": true}]}));
+    let run = dry_run(&gated, &old, &v("0.5.3"));
+    assert!(run.passed(), "{run:?}");
+    assert!(run.sets.is_empty() && run.left_out.is_empty(), "{run:?}");
+    assert_eq!(
+        dry_run(&gated, &new, &v("0.6.0")).sets,
+        [r#"flags.feature_on = true when {"app":{"min":"0.6.0"}}"#]
+    );
+    // Turning it off is a kill: every version reads it.
+    let run = dry_run(&source(json!(false)), &old, &v("0.5.3"));
+    assert_eq!(run.sets, ["flags.feature_on = false"]);
+}
+
+/// What an older app can't read it leaves out on its own (§1, §7); the
+/// dry run lists it for the reviewer and doesn't block.
+#[test]
+fn the_dry_run_lists_what_an_older_app_leaves_out() {
+    use juggler_remote_config::dry_run::{dry_run, report};
+    let source = Source {
+        channel: Channel::Stable,
+        min_app: None,
+        max_app: None,
+        sections: [
+            ("later".to_owned(), json!({"schema": 1, "values": {}})),
+            (
+                "compat".to_owned(),
+                json!({"schema": 2, "values": {
+                    "tool_move_on": false,
+                    "tool_move_versions": {"min": "0.5.0"},
+                    "tool_new_on": false
+                }}),
+            ),
+        ]
+        .into(),
+    };
+    let run = dry_run(&source, &registry(), &v("0.5.3"));
+    assert!(run.passed(), "{run:?}");
+    // The kill still applies from a newer schema; nothing else is read.
+    assert_eq!(run.sets, ["compat.tool_move_on = false"]);
+    let left = run.left_out.join("\n");
+    for expected in [
+        "later: 0.5.3 doesn't read this section",
+        "compat: schema 2 is newer",
+        "compat.tool_new_on: 0.5.3 doesn't have this control",
+        "compat.tool_move_versions",
+    ] {
+        assert!(left.contains(expected), "{expected:?} in {left}");
+    }
+    assert!(report(&v("0.5.3"), &run).starts_with("0.5.3: passes\n"));
+    // A file limited to newer versions doesn't apply at all.
+    let newer_only = Source {
+        min_app: Some(v("0.6.0")),
+        ..source
+    };
+    let run = dry_run(&newer_only, &registry(), &v("0.5.3"));
+    assert!(!run.applies && run.passed() && run.sets.is_empty());
+}

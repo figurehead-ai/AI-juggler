@@ -1,0 +1,62 @@
+# ADR-0035 §8, §10 (AJ-E2021 R6): every channel's configuration file in
+# the repository (config/remote/<channel>.json, the golden file) is
+# dry-run as the last three released app versions read it, on every
+# change to it, to the crate that reads it, or to this check. A rule an
+# older app would read that turns on a switch it declares OffOnly fails
+# it. (The files' fit to this build's schema is juggler-app's
+# `the_published_schema_is_the_apps_own`, in CI's tests.) No secret, no
+# environment, nothing published: publish-config.yml runs the same dry
+# run again before it signs.
+name: Remote config check
+
+on:
+  pull_request:
+    paths:
+      - "config/remote/**"
+      - "crates/juggler-remote-config/**"
+      - "scripts/remote_config_released.sh"
+      - ".github/workflows/remote-config-check.yml"
+  push:
+    branches: [main, "release/**"]
+    paths:
+      - "config/remote/**"
+      - "crates/juggler-remote-config/**"
+      - "scripts/remote_config_released.sh"
+      - ".github/workflows/remote-config-check.yml"
+
+permissions: {}
+
+concurrency:
+  group: remote-config-check-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: never
+
+jobs:
+  dry-run:
+    name: dry run (the last three releases)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: The tool
+        run: cargo build --locked --release -p juggler-remote-config --bin remote-config-publish
+      - name: The last three released schemas
+        run: scripts/remote_config_released.sh --fetch "$RUNNER_TEMP/released" 3
+      - name: Each channel's file, as they read it
+        run: |
+          set -euo pipefail
+          for channel in nightly beta stable; do
+            {
+              echo "### $channel"
+              echo '```'
+              target/release/remote-config-publish dry-run \
+                --released "$RUNNER_TEMP/released" --source "config/remote/$channel.json" --channel "$channel"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          done
