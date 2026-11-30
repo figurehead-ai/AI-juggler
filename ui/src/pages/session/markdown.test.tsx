@@ -24,7 +24,7 @@ describe("AJ-E2108 markdown", () => {
     expect(link.textContent).toBe("docs");
     expect(link.getAttribute("title")).toBe("https://example.test/x");
     expect(container.querySelector("pre")?.textContent).toBe("rm -rf <dir>");
-    expect(container.querySelector("figcaption")?.textContent).toBe("sh");
+    expect(container.querySelector("[data-testid='md-code-lang']")?.textContent).toBe("sh");
   });
 
   it("keeps HTML in a message as text", () => {

@@ -12,7 +12,9 @@ import { memo, type JSX } from "react";
 import { ToolMark } from "../../components/ToolMark";
 import type { TurnInfo } from "../../lib/ipc/conversations";
 import { agoWords } from "../../lib/time-words";
+import { ConversationImage } from "./ConversationImage";
 import { Markdown } from "./Markdown";
+import { TurnUsage } from "./TurnParts";
 import { foldOf, Work, workWords } from "./TurnWork";
 import { Stretches } from "./TurnStretches";
 
@@ -43,12 +45,21 @@ type TurnProps = {
 function TurnView({ turn, tool, speaker, layout, asks, asker, startedMs, working }: TurnProps): JSX.Element {
   if (turn.speaker === "you") {
     const words = turn.blocks.filter((block) => block.kind === "text").map((block) => block.text).join("\n\n");
+    // AJ-E3401: the pictures you pasted, under your words.
+    const images = turn.blocks.flatMap((block) => (block.kind === "image" && block.image ? [block.image] : []));
     return (
       <li className="flex flex-col items-end gap-1.5" data-testid="last-turn" data-speaker="you" data-turn-id={turn.id}>
         {asker ? <span className="text-label font-medium text-muted">{asker}</span> : <span className="sr-only">You</span>}
         {/* AJ-E3611 (D-117): your words on a neutral step of the card, not
             the accent's tint (the accent is for actions and focus). */}
-        <p className="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md border border-frame bg-surface-3 px-4 py-2.5 text-body leading-[1.5] text-ink">{words}</p>
+        {words && <p className="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md border border-frame bg-surface-3 px-4 py-2.5 text-body leading-[1.5] text-ink">{words}</p>}
+        {images.length > 0 && (
+          <div className="flex max-w-[85%] flex-wrap justify-end gap-2" data-testid="last-turn-images">
+            {images.map((image) => (
+              <ConversationImage key={`${image.line}:${image.nth}`} image={image} />
+            ))}
+          </div>
+        )}
         <When ms={turn.at_ms} />
       </li>
     );
@@ -68,6 +79,8 @@ function TurnView({ turn, tool, speaker, layout, asks, asker, startedMs, working
           </span>
         )}
         <When ms={turn.at_ms} />
+        {/* AJ-E3401: what the turn cost, muted, its breakdown on hover. */}
+        {turn.usage && <TurnUsage usage={turn.usage} />}
       </div>
       <div className="flex min-w-0 flex-col gap-3 pl-9">{layout === "folded" ? <Folded turn={turn} startedMs={startedMs} working={working} /> : <Stretches turn={turn} working={working} />}</div>
     </li>

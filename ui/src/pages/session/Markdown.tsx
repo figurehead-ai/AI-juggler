@@ -2,10 +2,16 @@
  * AJ-E2108 — an agent's words as its own app shows them: headings, lists,
  * quotes, tables, inline code, fenced code in monospace, bold and italic.
  * Built as React elements from the text (never HTML from it, so nothing
- * in a transcript can run or style the page). Links show their words and
- * their address on hover but are never followed from here.
+ * in a transcript can run or style the page). AJ-E3401: a link (and a
+ * bare web address) opens only after a confirmation that shows its whole
+ * address (`LinkConfirm`); a picture on the web is a link, never loaded; a
+ * code block has its language and Copy, its colours loaded once it scrolls
+ * into view (`lib/highlight`, imported on demand).
  */
-import { Fragment, type JSX, type ReactNode, memo, useMemo } from "react";
+import { Fragment, type JSX, type ReactNode, memo, useEffect, useMemo, useRef, useState } from "react";
+import { showToast } from "../../components/Toast";
+import type { Token } from "../../lib/highlight";
+import { hostOf, LinkText } from "./LinkConfirm";
 
 type Block =
   | { kind: "code"; lang: string; text: string }
@@ -127,9 +133,10 @@ export function blocksOf(text: string): Block[] {
   return blocks;
 }
 
-const INLINE = /(`[^`\n]+`)|(\*\*[^*\n]+\*\*|__[^_\n]+__)|(\*[^*\s][^*\n]*\*|_[^_\s][^_\n]*_)|(\[[^\]\n]+\]\([^)\s]+\))/g;
+const INLINE = /(`[^`\n]+`)|(\*\*[^*\n]+\*\*|__[^_\n]+__)|(\*[^*\s][^*\n]*\*|_[^_\s][^_\n]*_)|(!?\[[^\]\n]*\]\([^)\s]+\))|(https?:\/\/[^\s<>()`]*[^\s<>()`.,;:!?'"*_])/g;
 
-/** Inline marks: `code`, **bold**, *italic*, [a link](shown, not followed). */
+/** Inline marks: `code`, **bold**, *italic*, [a link](opened after a
+ * confirmation), ![a picture](a link, never loaded), a bare address. */
 export function inline(text: string, keyBase = "i"): ReactNode[] {
   const out: ReactNode[] = [];
   let last = 0;
@@ -137,7 +144,7 @@ export function inline(text: string, keyBase = "i"): ReactNode[] {
   for (const match of text.matchAll(INLINE)) {
     const at = match.index ?? 0;
     if (at > last) out.push(text.slice(last, at));
-    const [whole, code, bold, italic, link] = match;
+    const [whole, code, bold, italic, link, bare] = match;
     const key = `${keyBase}-${n++}`;
     if (code) {
       out.push(
@@ -154,12 +161,25 @@ export function inline(text: string, keyBase = "i"): ReactNode[] {
     } else if (italic) {
       out.push(<em key={key}>{inline(italic.slice(1, -1), key)}</em>);
     } else if (link) {
-      const words = link.slice(1, link.indexOf("]("));
+      const picture = link.startsWith("!");
+      const words = link.slice(picture ? 2 : 1, link.indexOf("]("));
       const href = link.slice(link.indexOf("](") + 2, -1);
       out.push(
-        <span key={key} title={href} className="text-accent-hi underline decoration-accent/40 underline-offset-2" data-testid="md-link">
-          {words}
-        </span>,
+        picture ? (
+          <LinkText key={key} href={href} testId="md-image-link">
+            {`Image${words ? `: ${words}` : ""} on ${hostOf(href)}`}
+          </LinkText>
+        ) : (
+          <LinkText key={key} href={href}>
+            {inline(words, key)}
+          </LinkText>
+        ),
+      );
+    } else if (bare) {
+      out.push(
+        <LinkText key={key} href={bare}>
+          {bare}
+        </LinkText>,
       );
     } else {
       out.push(whole);
@@ -185,16 +205,7 @@ export const Markdown = memo(function Markdown({ text }: { text: string }): JSX.
         const key = `b${index}`;
         switch (block.kind) {
           case "code":
-            return (
-              <figure key={key} className="min-w-0 overflow-hidden rounded-xl border border-frame bg-surface-2" data-testid="md-code">
-                {block.lang && (
-                  <figcaption className="border-b border-hairline px-3.5 py-1.5 font-mono text-label text-muted">{block.lang}</figcaption>
-                )}
-                <pre className="whitespace-pre-wrap px-3.5 py-3 font-mono text-meta leading-[1.55] text-ink [overflow-wrap:anywhere]">
-                  <code>{block.text}</code>
-                </pre>
-              </figure>
-            );
+            return <CodeBlock key={key} lang={block.lang} text={block.text} />;
           case "heading":
             return (
               <p key={key} className={"font-semibold text-ink " + (block.level <= 2 ? "text-[16px]" : "text-section")}>
@@ -262,6 +273,98 @@ export const Markdown = memo(function Markdown({ text }: { text: string }): JSX.
         return <Fragment key={key} />;
       })}
     </div>
+  );
+});
+
+/** The tokens of a block once it is in view (its colours loaded then). */
+function useHighlight(node: HTMLElement | null, text: string, lang: string): Token[] | null {
+  const [made, setMade] = useState<{ text: string; lang: string; tokens: Token[] } | null>(null);
+  useEffect(() => {
+    if (!node || !lang) return undefined;
+    let live = true;
+    const colour = () => {
+      void import("../../lib/highlight").then(({ highlight }) => {
+        if (live) setMade({ text, lang, tokens: highlight(text, lang) });
+      });
+    };
+    if (typeof IntersectionObserver === "undefined") {
+      colour();
+      return () => {
+        live = false;
+      };
+    }
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
+        observer.disconnect();
+        colour();
+      }
+    });
+    observer.observe(node);
+    return () => {
+      live = false;
+      observer.disconnect();
+    };
+  }, [node, text, lang]);
+  // Tokens of other words (the block grew) aren't drawn.
+  return made && made.text === text && made.lang === lang ? made.tokens : null;
+}
+
+/** The colours each token kind is drawn with (as `lib/highlight`'s
+ * TOKEN_CLASS, kept here so the page needn't load it to draw). */
+const TOKEN: Record<Token["kind"], string> = {
+  keyword: "text-accent-hi",
+  string: "text-success",
+  comment: "italic text-muted",
+  number: "text-warning",
+  plain: "",
+};
+
+/** A fenced code block: its language (or "Code"), Copy, and its colours
+ * once it scrolls into view. */
+const CodeBlock = memo(function CodeBlock({ lang, text }: { lang: string; text: string }): JSX.Element {
+  const [node, setNode] = useState<HTMLElement | null>(null);
+  const tokens = useHighlight(node, text, lang);
+  const [copied, setCopied] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (timer.current) clearTimeout(timer.current);
+  }, []);
+  const copy = () => {
+    navigator.clipboard.writeText(text).then(
+      () => {
+        setCopied(true);
+        if (timer.current) clearTimeout(timer.current);
+        timer.current = setTimeout(() => setCopied(false), 1500);
+      },
+      () => showToast({ id: "copied", message: "Couldn't copy the code" }),
+    );
+  };
+  return (
+    <figure ref={setNode} className="min-w-0 overflow-hidden rounded-xl border border-frame bg-surface-2" data-testid="md-code" data-highlighted={tokens ? "true" : undefined}>
+      <figcaption className="flex items-center justify-between gap-2 border-b border-hairline py-1 pl-3.5 pr-1.5">
+        <span className="font-mono text-label text-muted" data-testid="md-code-lang">
+          {lang || "Code"}
+        </span>
+        <button type="button" onClick={copy} className="rounded-md px-2 py-0.5 text-label font-medium text-muted outline-none transition-colors hover:bg-surface-3 hover:text-ink focus-visible:ring-1 focus-visible:ring-accent/60" data-testid="md-code-copy" aria-label={copied ? "Copied" : "Copy the code"}>
+          {copied ? "Copied" : "Copy"}
+        </button>
+      </figcaption>
+      <pre className="whitespace-pre-wrap px-3.5 py-3 font-mono text-meta leading-[1.55] text-ink [overflow-wrap:anywhere]">
+        <code>
+          {tokens
+            ? tokens.map((token, index) =>
+                TOKEN[token.kind] ? (
+                  <span key={index} className={TOKEN[token.kind]}>
+                    {token.text}
+                  </span>
+                ) : (
+                  token.text
+                ),
+              )
+            : text}
+        </code>
+      </pre>
+    </figure>
   );
 });
 

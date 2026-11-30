@@ -9,7 +9,10 @@
  */
 import { useState, type JSX } from "react";
 import type { TurnBlockInfo, TurnInfo } from "../../lib/ipc/conversations";
+import { StepDetail } from "./CallDetail";
+import { ConversationImage } from "./ConversationImage";
 import { Markdown } from "./Markdown";
+import { RunParts, Thinking } from "./TurnParts";
 import { stepsSummary } from "./TurnWork";
 
 export function Stretches({ turn, working }: { turn: TurnInfo; working: boolean }): JSX.Element {
@@ -17,7 +20,18 @@ export function Stretches({ turn, working }: { turn: TurnInfo; working: boolean 
   return (
     <>
       {turn.blocks.map((block, index) =>
-        block.kind === "steps" ? <Fold key={index} block={block} running={working && index === last} /> : block.text.trim() ? <Markdown key={index} text={block.text} /> : null,
+        block.kind === "steps" ? (
+          <div key={index} className="flex flex-col gap-2">
+            <Fold block={block} running={working && index === last} />
+            {/* AJ-E3401: what its calls added (pictures, the plan,
+                subagents), at the default depth as the app shows them. */}
+            <RunParts block={block} />
+          </div>
+        ) : block.kind === "image" && block.image ? (
+          <ConversationImage key={index} image={block.image} />
+        ) : block.text.trim() ? (
+          <Markdown key={index} text={block.text} />
+        ) : null,
       )}
     </>
   );
@@ -46,8 +60,8 @@ function Fold({ block, running }: { block: TurnBlockInfo; running: boolean }): J
   // AJ-E3611 (D-117 rule 6): a step under way breathes as it starts, then
   // holds still; nothing loops in the conversation.
   const going = running && <span aria-hidden="true" className="dot-live size-1.5 shrink-0 rounded-full bg-live" />;
-  if (block.steps.length === 0) {
-    // Thinking alone: nothing to open.
+  if (block.steps.length === 0 && block.thoughts.length === 0) {
+    // Thinking kept in no words: nothing to open.
     return (
       <p className={line} data-testid="last-turn-fold" data-running={running ? "true" : undefined}>
         {going}
@@ -73,8 +87,10 @@ function Fold({ block, running }: { block: TurnBlockInfo; running: boolean }): J
             <li key={index} className="break-words font-mono text-meta leading-[1.5] text-ink/90">
               {step}
               {block.calls[index]?.failed && <span className="ml-2 font-sans text-label font-medium text-ink-2">✕ failed</span>}
+              {block.calls[index] && <StepDetail call={block.calls[index]} />}
             </li>
           ))}
+          <Thinking thoughts={block.thoughts} />
         </ul>
       )}
     </div>

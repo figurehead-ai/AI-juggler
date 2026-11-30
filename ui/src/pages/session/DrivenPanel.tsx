@@ -8,11 +8,19 @@
  * AJ-E2310: a session whose turn was cut off when AI Juggler stopped says
  * so, with Resume (its conversation resumed, nothing sent) and End.
  *
- * Until the 0.1.5 design system's conversation view lands, this reuses
- * the session page's own pieces (cards, chips, buttons).
+ * AJ-E3401 R5: its conversation is the same feed and the same turns the
+ * session page draws (`ConversationTurn`), read from the transcript the
+ * tool writes as it runs; only what the tool hasn't written yet (the
+ * words streaming in) is this panel's own line under them. Before the
+ * tool wrote anything, the runtime's own items stand in.
  */
 import { useActionHost } from "../../components/ItemMenu";
-import { useRef, useState, type JSX } from "react";
+import { useMemo, useRef, useState, type JSX } from "react";
+import type { FeedState } from "../../lib/conversation-feed-state";
+import { FeedRefContext } from "./feed-ref";
+import { Turn } from "./ConversationTurn";
+import { speakerName } from "./model";
+import { sessionSource, useConversation } from "./useConversation";
 import { useStickToBottom } from "./useStickToBottom";
 import { NewMessagesPill } from "./NewMessagesPill";
 import type { RuntimeViewInfo } from "../../lib/ipc/runtime";
@@ -88,6 +96,13 @@ export function DrivenPanel({
   // F-rc3f-5: notes and the turn's error in words, never a tool's code;
   // the line under the box only while nothing came after it.
   const notes = turnNotes(session.id, runtime, view?.items ?? []);
+  // R5: the conversation from the feed, once the tool has written it.
+  const source = useMemo(
+    () => (session.account_id && session.conversation_id ? sessionSource(session.account_id, session.conversation_id) : null),
+    [session.account_id, session.conversation_id],
+  );
+  const { state: chat } = useConversation({ source, visible: true });
+  const fromFeed = chat.status === "shown" && chat.turns.length > 0;
   const cutOff = runtime?.cut_off ?? null;
   const state = cutOff ? "cut_off" : runtime?.state ?? null;
   // Ended, or cut off: nothing to send to until Resume.
@@ -166,8 +181,12 @@ export function DrivenPanel({
       {(runtime?.asks ?? []).map((ask) => (
         <AskCard key={ask.id} ask={ask} />
       ))}
-      <DrivenItems items={notes.items} streaming={view?.streaming ?? null} />
-      {view?.written === true && view.items.length === 0 && !view.streaming && session.conversation_id && host.openConversationById && (
+      {fromFeed ? (
+        <DrivenTurns chat={chat} tool={session.provider} working={runtime?.state === "working"} streaming={view?.streaming ?? null} />
+      ) : (
+        <DrivenItems items={notes.items} streaming={view?.streaming ?? null} />
+      )}
+      {!fromFeed && view?.written === true && view.items.length === 0 && !view.streaming && session.conversation_id && host.openConversationById && (
         // The RC walk: a conversation continued here (Run in AI Juggler,
         // Resume) showed a blank page; its earlier turns are the tool's.
         // Only once its tool has written it (the rc3h walk: offered before
@@ -219,6 +238,39 @@ export function DrivenPanel({
         </p>
       )}
     </Card>
+  );
+}
+
+/** AJ-E3401 R5: the conversation as the session page draws it (one
+ * renderer), following the newest turn unless the reader scrolled up;
+ * the words still streaming in, which the tool hasn't written yet, under
+ * the turns. */
+export function DrivenTurns({ chat, tool, working, streaming }: { chat: FeedState; tool: string; working: boolean; streaming: string | null }): JSX.Element {
+  const list = useRef<HTMLOListElement | null>(null);
+  const turns = chat.turns;
+  const last = turns[turns.length - 1];
+  const { onScroll, pill, toBottom } = useStickToBottom(list, {
+    firstId: turns[0]?.id ?? null,
+    lastKey: last ? `${last.id}:${last.revision}:${turns.length}:${streaming?.length ?? 0}` : null,
+  });
+  const feedRef = useMemo(() => (chat.subscription === null ? null : { subscription: chat.subscription, generation: chat.generation }), [chat.subscription, chat.generation]);
+  const speaker = speakerName(tool);
+  return (
+    <FeedRefContext.Provider value={feedRef}>
+      <div className="relative flex min-h-0 flex-col">
+        <ol ref={list} onScroll={onScroll} className="flex max-h-[420px] flex-col gap-5 overflow-y-auto pr-1" aria-label="Recent conversation" data-testid="driven-turns">
+          {turns.map((turn, index) => (
+            <Turn key={turn.id} turn={turn} tool={tool} speaker={speaker} layout={chat.layout} asks={false} startedMs={turns[index - 1]?.at_ms ?? null} working={working && index === turns.length - 1} />
+          ))}
+          {streaming && (
+            <li className="pl-9 text-meta whitespace-pre-wrap break-words text-muted" aria-live="polite" data-testid="driven-streaming">
+              {streaming}
+            </li>
+          )}
+        </ol>
+        {pill && <NewMessagesPill onClick={toBottom} testId="driven-new" className="bottom-2" />}
+      </div>
+    </FeedRefContext.Provider>
   );
 }
 

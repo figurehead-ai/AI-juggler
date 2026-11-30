@@ -27,6 +27,7 @@ import { TurnReview } from "../../components/TurnReview";
 import { useAiJob } from "../../lib/ai-availability";
 import type { ReviewAsk } from "../../lib/ipc/turn-review";
 import { appWords, picksInSidebar, speakerName, type SessionModel } from "./model";
+import { FeedRefContext } from "./feed-ref";
 
 /** Why there's nothing to show, in words. */
 const NONE: Record<string, string> = {
@@ -174,6 +175,9 @@ function Body({ chat, model, speaker, onShowEarlier, onRetry, asker }: { chat: F
   }, [further, chat.loadingEarlier, onShowEarlier]);
 
   const covers = useAiJob("review")?.covers;
+  // AJ-E3401: the read these turns came from: a picture or a detail in
+  // them is asked for by its offset into it.
+  const feedRef = useMemo(() => (chat.subscription === null ? null : { subscription: chat.subscription, generation: chat.generation }), [chat.subscription, chat.generation]);
   if (turns.length === 0) return <Empty chat={chat} further={further} onRetry={onRetry} />;
   const reviewAsk = asker ? null : reviewAskOf(model, last, covers);
   const asksAt = model.state.asks && last?.speaker === "assistant" ? turns.length - 1 : -1;
@@ -197,6 +201,7 @@ function Body({ chat, model, speaker, onShowEarlier, onRetry, asker }: { chat: F
               The start of the conversation
             </p>
           )}
+          <FeedRefContext.Provider value={feedRef}>
           <ol className="flex flex-col gap-6" data-testid="last-messages-turns">
             {turns.map((turn, index) => (
               <Turn
@@ -212,6 +217,7 @@ function Body({ chat, model, speaker, onShowEarlier, onRetry, asker }: { chat: F
               />
             ))}
           </ol>
+          </FeedRefContext.Provider>
           {reviewAsk && (
             <div className="-mt-3 pl-9" data-testid="last-messages-review">
               <TurnReview key={`${last?.id}:${last?.revision}`} ask={reviewAsk} quote={false} />

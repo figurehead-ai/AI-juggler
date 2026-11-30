@@ -407,8 +407,15 @@ WorktreeRemovalInfo.untracked                      # a count of things on this M
 command budgets_list(month_start_ms)               # ms epoch, < 2^53 until year 287396
 command budgets_seen(month_start_ms)               # ms epoch, < 2^53 until year 287396
 command cache_set_limit(limit_mb)                  # megabytes, < 2^53
+command conversations_call_detail(call_line)       # a transcript offset (lines/bytes), < 2^53
+command conversations_call_detail(result_line)     # a transcript offset (lines/bytes), < 2^53
+command conversations_call_detail(subscription)    # in-process counter, fetch_add from 0/1: one per event, never near 2^53
 command conversations_earlier(before)              # a transcript offset (lines/bytes), < 2^53
 command conversations_earlier(subscription)        # in-process counter, fetch_add from 0/1: one per event, never near 2^53
+command conversations_image(line)                 # a transcript offset (lines/bytes), < 2^53
+command conversations_image(subscription)         # in-process counter, fetch_add from 0/1: one per event, never near 2^53
+command conversations_image_save(line)            # a transcript offset (lines/bytes), < 2^53
+command conversations_image_save(subscription)    # in-process counter, fetch_add from 0/1: one per event, never near 2^53
 command conversations_keep(subscriptions)          # in-process counter, fetch_add from 0/1: one per event, never near 2^53
 command conversations_keep->                       # in-process counter, fetch_add from 0/1: one per event, never near 2^53
 command conversations_last_messages(before)        # a transcript offset (lines/bytes), < 2^53
@@ -461,3 +468,13 @@ AiEngineStatusInfo.started_ms                     # ms epoch, < 2^53 until year 
 AiEngineStatusInfo.answered_ms                    # ms epoch, < 2^53 until year 287396 (AJ-E3825)
 BotDetails.ms                                     # one answer's duration in ms, bounded by its deadline (12 s; AJ-E3825)
 ReviewAsk.until_ms                                 # ms epoch, < 2^53 until year 287396 (AJ-E3820)
+CallDetailInfo.exit_code                           # a process exit code, a few bits (AJ-E3401)
+CallDetailRefInfo.call_line                        # a transcript offset (lines/bytes), < 2^53 (AJ-E3401)
+CallDetailRefInfo.exit_code                        # a process exit code, a few bits (AJ-E3401)
+CallDetailRefInfo.result_line                      # a transcript offset (lines/bytes), < 2^53 (AJ-E3401)
+TurnImageInfo.line                                 # a transcript offset (lines/bytes), < 2^53 (AJ-E3401)
+TurnUsageInfo.cache_read                           # tokens, < 2^53 is 9e15 tokens (AJ-E3401)
+TurnUsageInfo.cache_write                          # tokens, < 2^53 is 9e15 tokens (AJ-E3401)
+TurnUsageInfo.cost_micros                          # a turn's price in millionths of a dollar, < 2^53 is $9e9 (AJ-E3401)
+TurnUsageInfo.input                                # tokens, < 2^53 is 9e15 tokens (AJ-E3401)
+TurnUsageInfo.output                               # tokens, < 2^53 is 9e15 tokens (AJ-E3401)
