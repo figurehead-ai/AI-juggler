@@ -8,7 +8,7 @@
  * bridge's `launchSession` raises it). Keyboard: focus starts on the
  * first action, Tab stays inside, Esc cancels.
  */
-import { useEffect, useMemo, useRef, useState, type JSX } from "react";
+import { useMemo, useState, type JSX } from "react";
 import { IDENTITY_MISMATCH_EVENT, type IdentityDecision, type IdentityMismatchRequest } from "../lib/ipc/launch";
 import { launchSettingsName } from "../lib/account-words";
 import { useCliRecipes, useTargetApp } from "../lib/apps";
@@ -22,14 +22,14 @@ import { LogoTile, ToolLogo } from "./ToolLogo";
 import { IconProfiles } from "./icons";
 import { IconKey } from "./icons-actions";
 import { IconRestart } from "./icons-settings";
-import { DialogFrame, DialogOverlay, TABBABLE, wrapTab } from "./DialogFrame";
+import { DialogFrame, DialogOverlay } from "./DialogFrame";
+import { useRaisedDialog } from "./use-raised-dialog";
 
 const NO_RECIPES: readonly LaunchRecipeInfo[] = [];
 
 export function IdentityMismatchDialog({ recipes = NO_RECIPES }: { recipes?: readonly LaunchRecipeInfo[] }): JSX.Element | null {
-  const [request, setRequest] = useState<IdentityMismatchRequest | null>(null);
+  const { request, decide, dialogRef } = useRaisedDialog<IdentityMismatchRequest, IdentityDecision>(IDENTITY_MISMATCH_EVENT, "check", { kind: "cancel" });
   const [choice, setChoice] = useState<string | null>(null);
-  const dialogRef = useRef<HTMLDivElement | null>(null);
   // The 0.4.6 RC walks A8 and K4: each way out is a CLI start, so a CLI
   // App's launch settings only (`cliRecipes`; the alternatives name a
   // recipe, its folder is the app's launch settings'), each named by its
@@ -44,36 +44,6 @@ export function IdentityMismatchDialog({ recipes = NO_RECIPES }: { recipes?: rea
     [request, recipes],
   );
   const alternatives = useCliRecipes(folders) ?? [];
-
-  useEffect(() => {
-    const onRequest = (event: Event) => {
-      const detail = (event as CustomEvent<IdentityMismatchRequest & { claimed?: boolean }>).detail;
-      detail.claimed = true;
-      setRequest(detail);
-    };
-    window.addEventListener(IDENTITY_MISMATCH_EVENT, onRequest);
-    return () => window.removeEventListener(IDENTITY_MISMATCH_EVENT, onRequest);
-  }, []);
-
-  const decide = (decision: IdentityDecision) => {
-    request?.resolve(decision);
-    setRequest(null);
-  };
-
-  useEffect(() => {
-    if (!request) return;
-    const node = dialogRef.current;
-    node?.querySelector<HTMLElement>("input:checked, button")?.focus();
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        decide({ kind: "cancel" });
-      }
-      if (event.key === "Tab" && node) wrapTab(event, node, TABBABLE);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [request]);
 
   if (!request) return null;
   const { check } = request;

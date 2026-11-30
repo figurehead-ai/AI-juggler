@@ -171,18 +171,8 @@
   "eslint(no-shadow)": 1,
   "jsx-a11y(prefer-tag-over-role)": 1
  },
- "src/components/IdentityMismatchDialog.tsx": {
-  "react(exhaustive-effect-dependencies)": 1,
-  "react-hooks(exhaustive-deps)": 1,
-  "typescript(consistent-return)": 1,
-  "typescript(no-unsafe-type-assertion)": 1
- },
  "src/components/IsolationOfferDialog.tsx": {
-  "jsx-a11y(prefer-tag-over-role)": 1,
-  "react(exhaustive-effect-dependencies)": 1,
-  "react-hooks(exhaustive-deps)": 1,
-  "typescript(consistent-return)": 1,
-  "typescript(no-unsafe-type-assertion)": 1
+  "jsx-a11y(prefer-tag-over-role)": 1
  },
  "src/components/KillSheet.tsx": {
   "eslint(complexity)": 1,

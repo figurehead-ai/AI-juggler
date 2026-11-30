@@ -7,7 +7,7 @@
  * unavailable and offers no fake alternative. One dialog serves every
  * launch entry point (the bridge's `launchSession` raises it).
  */
-import { useEffect, useRef, useState, useSyncExternalStore, type JSX } from "react";
+import { useEffect, useState, useSyncExternalStore, type JSX } from "react";
 import { ISOLATION_OFFER_EVENT, type IsolationDecision, type IsolationOfferRequest } from "../lib/ipc/launch";
 import { RadioCard, RadioCards } from "./controls";
 import { Alert } from "./Alert";
@@ -17,7 +17,8 @@ import { IconFork, IconGitBranch } from "./icons";
 import { IconFolderOpen } from "./icons-actions";
 import { Button } from "./primitives";
 import { sessionsInWords } from "../lib/session-titles";
-import { DialogFrame, DialogOverlay, TABBABLE, wrapTab } from "./DialogFrame";
+import { DialogFrame, DialogOverlay } from "./DialogFrame";
+import { useRaisedDialog } from "./use-raised-dialog";
 
 /** AJ-E2314 L7 (the 0.5.0 re-walk, DW1): whether the offer is up. The
  * New session sheet that started the launch steps out of sight while it
@@ -47,46 +48,16 @@ export function isolationOfferShown(): boolean {
 }
 
 export function IsolationOfferDialog(): JSX.Element | null {
-  const [request, setRequest] = useState<IsolationOfferRequest | null>(null);
   const [choice, setChoice] = useState<"worktree" | "shared">("worktree");
   const [path, setPath] = useState("");
-  const dialogRef = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    const onRequest = (event: Event) => {
-      const detail = (event as CustomEvent<IsolationOfferRequest & { claimed?: boolean }>).detail;
-      detail.claimed = true;
-      setChoice(detail.offer.available ? "worktree" : "shared");
-      setPath(detail.offer.proposed_path ?? "");
-      setRequest(detail);
-    };
-    window.addEventListener(ISOLATION_OFFER_EVENT, onRequest);
-    return () => window.removeEventListener(ISOLATION_OFFER_EVENT, onRequest);
-  }, []);
+  const { request, decide, dialogRef } = useRaisedDialog<IsolationOfferRequest, IsolationDecision>(ISOLATION_OFFER_EVENT, "offer", { kind: "cancel" }, (raised) => {
+    setChoice(raised.offer.available ? "worktree" : "shared");
+    setPath(raised.offer.proposed_path ?? "");
+  });
 
   useEffect(() => {
     showOffer(request !== null);
     return () => showOffer(false);
-  }, [request]);
-
-  const decide = (decision: IsolationDecision) => {
-    request?.resolve(decision);
-    setRequest(null);
-  };
-
-  useEffect(() => {
-    if (!request) return;
-    const node = dialogRef.current;
-    node?.querySelector<HTMLElement>("input:checked, button")?.focus();
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        decide({ kind: "cancel" });
-      }
-      if (event.key === "Tab" && node) wrapTab(event, node, TABBABLE);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
   }, [request]);
 
   if (!request) return null;
