@@ -28,6 +28,16 @@ the same account as the one you're on "shares this account, so it gives no
 new room": apps on one account share its limits, so moving there doesn't
 help when you've run out.
 
+Each app is a row of its own, with its own sign-in. A Claude app profile
+and Claude Code in a terminal on the same folder are two rows, for example
+**Claude app · Work** and **Claude Code CLI · Work**, side by side under
+their account, the signed-in one first. The row you pick is where the
+conversation continues: a Claude app profile's row continues in that
+profile, a terminal's row in a terminal. An app that isn't signed in says
+**Not signed in**, shows no room and is never suggested; a terminal that
+signs in only through its Claude app profile is greyed and says to
+continue in the profile instead.
+
 ### An account with little or no room
 
 An account out of room stays in the list, last, with when it has room
