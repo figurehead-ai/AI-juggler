@@ -67,13 +67,15 @@ describe("AJ-E2907 R1 and R4 — the confirm, from the row's bin", () => {
     );
     fireEvent.contextMenu(screen.getByTestId("profile-row").firstElementChild!, { clientX: 10, clientY: 10 });
     fireEvent.click(await screen.findByRole("menuitem", { name: /Edit launch settings/ }));
+    // AJ-E3619 (rank 8): Delete is in the set's own form, under Edit.
+    fireEvent.click(await screen.findByTestId("recipe-env-toggle"));
     return { view, onDeleteRecipe, bin: await screen.findByTestId("recipe-delete") };
   }
 
   it("R4: the bin is the app's delete icon and keeps its name", async () => {
     const { bin } = await openRow();
-    expect(bin.getAttribute("aria-label")).toBe("Delete Deep work");
-    expect(screen.getByRole("button", { name: "Delete Deep work" })).toBe(bin);
+    expect(bin.getAttribute("aria-label")).toBe("Delete these settings (Deep work)…");
+    expect(screen.getByRole("button", { name: /^Delete these settings \(Deep work\)/ })).toBe(bin);
     expect(bin.querySelector("svg")).not.toBeNull();
   });
 
@@ -111,6 +113,7 @@ describe("AJ-E2907 R3 — refused in the window before the click while a session
     );
     fireEvent.contextMenu(screen.getByTestId("profile-row").firstElementChild!, { clientX: 10, clientY: 10 });
     fireEvent.click(await screen.findByRole("menuitem", { name: /Edit launch settings/ }));
+    fireEvent.click(await screen.findByTestId("recipe-env-toggle"));
     const bin = await screen.findByTestId("recipe-delete");
     expect(asButton(bin).disabled).toBe(true);
     expect(bin.getAttribute("title")).toBe("1 live session uses these launch settings — stop it first.");

@@ -1,5 +1,7 @@
 import { useEffect, useId, useState, type JSX } from "react";
 import { Button } from "./primitives";
+import { IconClose } from "./icons-controls";
+import { IconPlus } from "./icons-actions";
 import { errorText } from "../lib/bridge";
 import { launchRecipeEnvGet, launchRecipeEnvSet } from "../lib/ipc/expert";
 
@@ -111,101 +113,110 @@ export function EnvOverlayEditor({
     }
   };
 
+  // AJ-E3619 (D-126 batch 1, rank 8): the kit's field look (filled, a
+  // near-invisible edge), the column names said once above the rows, a
+  // quiet × per row, and the foot: Add variable as a text action, then
+  // why Save waits, then Save (secondary: the page keeps its one primary).
+  const field = "h-9 min-w-0 rounded-[10px] bg-control px-3 font-mono text-meta text-ink outline-none inset-ring-1 inset-ring-frame placeholder:text-faint focus:inset-ring-focus focus:ring-4 focus:ring-accent-soft";
   return (
     <div className="flex flex-col gap-2" data-testid="env-overlay-editor">
       {rows.length === 0 ? (
-        <p className="text-label text-muted">No environment overrides — the defaults apply.</p>
+        <p className="text-meta text-muted">None yet: the defaults apply.</p>
       ) : (
-        <ul className="flex flex-col gap-1.5">
-          {rows.map((row, index) => {
-            const problem = problems[index];
-            const problemId = `${base}-problem-${index}`;
-            return (
-              <li key={index} className="flex flex-col gap-0.5" data-testid="env-row">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <input autoCorrect="off" autoCapitalize="off"
-                    value={row.key}
-                    aria-label={`Variable name ${index + 1}`}
-                    aria-invalid={problem !== null}
-                    aria-describedby={problem !== null ? problemId : undefined}
-                    placeholder="NAME"
-                    spellCheck={false}
-                    onChange={(event) =>
-                      setRows((current) =>
-                        (current ?? []).map((entry, at) =>
-                          at === index ? { ...entry, key: event.target.value.toUpperCase() } : entry,
-                        ),
-                      )
-                    }
-                    className="w-[clamp(10rem,42%,20rem)] min-w-0 rounded-lg border border-hairline bg-canvas px-2 py-1 font-mono text-label text-ink outline-none focus:border-accent/50"
-                    data-testid="env-key"
-                  />
-                  <span className="text-muted" aria-hidden="true">
-                    =
-                  </span>
-                  <input autoCorrect="off" autoCapitalize="off"
-                    value={row.value}
-                    aria-label={`Value for ${row.key || `variable ${index + 1}`}`}
-                    placeholder="value"
-                    spellCheck={false}
-                    onChange={(event) =>
-                      setRows((current) =>
-                        (current ?? []).map((entry, at) =>
-                          at === index ? { ...entry, value: event.target.value } : entry,
-                        ),
-                      )
-                    }
-                    className="min-w-0 flex-1 rounded-lg border border-hairline bg-canvas px-2 py-1 font-mono text-label text-ink outline-none focus:border-accent/50"
-                    data-testid="env-value"
-                  />
-                  <button
-                    type="button"
-                    aria-label={`Remove ${row.key || `variable ${index + 1}`}`}
-                    onClick={() => setRows((current) => (current ?? []).filter((_, at) => at !== index))}
-                    className="rounded-md px-1.5 py-0.5 text-label text-muted hover:bg-surface hover:text-ink"
-                  >
-                    ✕
-                  </button>
-                </div>
-                {problem !== null && (
-                  <span id={problemId} className="text-label text-danger" data-testid="env-problem">
-                    {problem}
-                  </span>
-                )}
-              </li>
-            );
-          })}
-        </ul>
+        <>
+          <div aria-hidden="true" className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)_28px] gap-2 text-label text-muted">
+            <span>Name</span>
+            <span>Value</span>
+          </div>
+          <ul className="flex flex-col gap-2">
+            {rows.map((row, index) => {
+              const problem = problems[index];
+              const problemId = `${base}-problem-${index}`;
+              return (
+                <li key={index} className="flex flex-col gap-1" data-testid="env-row">
+                  <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)_28px] items-center gap-2">
+                    <input autoCorrect="off" autoCapitalize="off"
+                      value={row.key}
+                      aria-label={`Variable name ${index + 1}`}
+                      aria-invalid={problem !== null}
+                      aria-describedby={problem !== null ? problemId : undefined}
+                      placeholder="NAME"
+                      spellCheck={false}
+                      onChange={(event) =>
+                        setRows((current) =>
+                          (current ?? []).map((entry, at) =>
+                            at === index ? { ...entry, key: event.target.value.toUpperCase() } : entry,
+                          ),
+                        )
+                      }
+                      className={field}
+                      data-testid="env-key"
+                    />
+                    <input autoCorrect="off" autoCapitalize="off"
+                      value={row.value}
+                      aria-label={`Value for ${row.key || `variable ${index + 1}`}`}
+                      placeholder="value"
+                      spellCheck={false}
+                      onChange={(event) =>
+                        setRows((current) =>
+                          (current ?? []).map((entry, at) =>
+                            at === index ? { ...entry, value: event.target.value } : entry,
+                          ),
+                        )
+                      }
+                      className={field}
+                      data-testid="env-value"
+                    />
+                    <button
+                      type="button"
+                      aria-label={`Remove ${row.key || `variable ${index + 1}`}`}
+                      title="Remove"
+                      onClick={() => setRows((current) => (current ?? []).filter((_, at) => at !== index))}
+                      className="flex size-7 items-center justify-center rounded-md text-muted hover:bg-hover hover:text-ink"
+                    >
+                      <IconClose width={14} height={14} />
+                    </button>
+                  </div>
+                  {problem !== null && (
+                    <span id={problemId} className="text-meta text-danger" data-testid="env-problem">
+                      {problem}
+                    </span>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </>
       )}
       {duplicate !== undefined && (
-        <p className="text-label text-danger">{duplicate.key} is listed twice.</p>
+        <p className="text-meta text-danger">{duplicate.key} is listed twice.</p>
       )}
-      <div className="flex flex-wrap items-center gap-2">
-        <Button
-          size="sm"
-          variant="secondary"
+      <div className="flex flex-wrap items-center gap-3 pt-1">
+        <button
+          type="button"
+          className="flex items-center gap-1 text-meta text-accent-hi hover:underline"
           onClick={() => setRows((current) => [...(current ?? []), { key: "", value: "" }])}
           data-testid="env-add"
         >
-          ＋ Add variable
-        </Button>
+          <IconPlus width={14} height={14} />
+          Add variable
+        </button>
+        <span className="flex-1" />
+        <span className="text-meta text-muted" role="status">
+          {notice ?? (dirty ? "Applies the next time it starts" : "No changes yet")}
+        </span>
         <Button
           size="sm"
-          variant="primary"
+          variant="secondary"
           disabled={!dirty || blocked || busy}
           onClick={() => void save()}
           data-testid="env-save"
         >
-          {busy ? "Saving…" : "Save overrides"}
+          {busy ? "Saving…" : "Save"}
         </Button>
-        {notice && (
-          <span className="text-label text-muted" role="status">
-            {notice}
-          </span>
-        )}
       </div>
       {error && (
-        <p className="text-label text-danger" role="alert" data-testid="env-error">
+        <p className="text-meta text-danger" role="alert" data-testid="env-error">
           {error}
         </p>
       )}
