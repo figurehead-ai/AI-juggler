@@ -3792,7 +3792,6 @@ const NORMAL_INSPECT = {
   folders: [
     { name: "projects/", bytes: 40_000_000 },
     { name: "settings.json", bytes: 60 },
-    { name: ".credentials.json", bytes: 40 },
   ],
   truncated: false,
   ceiling_bytes: 2_147_483_648,
