@@ -40,9 +40,17 @@ Each matches `scripts/ci_scope.py BASE HEAD` for its change; since 2026-11-13 ma
 | R2 (one required check) | Main's ruleset "main protection" (25344214) requires `verify` alone since 2026-11-13 (updated 12:19 UTC; before: verify, ui, build-macos, build-linux, build-windows, visual; deletion, non-fast-forward and pull_request rules unchanged). Changed by the coordinating session on the maintainer's approval ("A, go ahead and change it"); checked with `gh api repos/figurehead-ai/AI-juggler/rules/branches/main` | PASS | 2026-11-13 | claude-opus |
 | R5 (after) | 43403799722: 27 min against a 43.1 min median, the release builds side by side | PASS | 2026-11-13 | claude-opus |
 
-## What closes it
+## Closing rows (2026-11-30)
+
+| Requirement | Proof | Verdict | Date | Reviewer |
+|---|---|---|---|---|
+| R2 | The runs above, and main's ruleset requiring `verify` alone (the row above, PASS): both halves met | PASS | 2026-11-30 | claude-opus |
+| R5 (a day later) | `gh api repos/figurehead-ai/AI-juggler/actions/cache/usage`: 34 caches, 9.47 GB active, under the 10 GB budget; `macOS-rc-v49-cargo-…` on `refs/heads/main` last used 2026-11-30 03:32 UTC (the release cache warm) | PASS | 2026-11-30 | claude-opus |
+| R6 | The requirement's text amended to Happo on 2026-11-28 (advisory beside the PNG gate, which stays CI's visual gate; why recorded in the task); its row above PASS | PASS | 2026-11-30 | claude-opus |
+
+## What closes it (done 2026-11-30)
 
 1. R5, after it reaches main: the cache total under 10 GB a day later, and `rc-v49` warm.
 2. R6: the requirement's text amended to Happo (with the ruling's D-number), and either Happo takes over the visual gate's screens (the PNGs leave git) or this requirement is narrowed by the maintainer.
 
-Last updated: 2026-11-13.
+Last updated: 2026-11-30.

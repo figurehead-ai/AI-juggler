@@ -343,7 +343,7 @@ Every check starts with an allowlist that may only shrink.
 **Research basis**: the engineering guide (IPC).
 **Handover note**: —
 
-### AJ-E2020 Release speed: promote the tested nightly, build CI once, test only what changed | Status: IN-PROGRESS (R1 to R5 evidenced: the full CI run 27 min against 43, three probe runs, main requires verify alone; R1's Beta gate rebuilt for D-155 in a240241df; R6 rewritten to Happo 2026-11-28, its manifest row to follow) | Priority P1 | Effort L | Depends: AJ-E2019
+### AJ-E2020 Release speed: promote the tested nightly, build CI once, test only what changed | Status: DONE (2026-11-30: R1–R6 PASS, `docs/qa/evidence/AJ-E2020/manifest.md`; R5's day-later check: 9.47 GB of caches, the release cache warm on main; R6 as rewritten to Happo 2026-11-28) | Priority P1 | Effort L | Depends: AJ-E2019
 **Goal**: A release is the promotion of a tested build, and a pull request's CI builds once and runs only what its change touches.
 **User story**: As the maintainer, I ship a beta without a rebuild or a full re-walk, and a UI-only or Rust-only fix doesn't wait on the other half of CI.
 **Requirements**:
