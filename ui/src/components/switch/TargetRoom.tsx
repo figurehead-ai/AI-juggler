@@ -22,7 +22,7 @@ import { Fact } from "./Facts";
 /** The target account's room, once the preflight names it. AJ-E3210:
  * `appId`, the desktop App a session runs in: its own Account's room (a
  * terminal run is its folder's CLI App's). */
-export function useTargetRoom(accountId: string | undefined, desktop = false, appId: string | null = null): TargetRoom | null {
+export function useTargetRoom(accountId: string | undefined, desktop = false, appId: string | null | undefined = null): TargetRoom | null {
   const accounts = useSubscriptions();
   const displays = useRunways();
   const folders = useProfiles();

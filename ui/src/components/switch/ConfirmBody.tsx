@@ -5,7 +5,8 @@
  * but it should not be shown by default"):
  *
  * - "Ready to switch to Default" with the move's badge;
- * - where it continues: Desktop or CLI, always both (`WhereChoice`);
+ * - where it continues, said: the App picked in the list (`WhereLine`,
+ *   AJ-E213);
  * - what goes along in one coloured line that opens to the list, and what
  *   happens to the original in one;
  * - 0.5.0 (D-142): rich mode. What stops it, or needs a look, as Alerts
@@ -41,7 +42,7 @@ import { IconMessage } from "../icons-canvas";
 import { IconHistory } from "../icons-places";
 import { Fact, FactPanel } from "./Facts";
 import { BadgeTag } from "./TargetCard";
-import { WhereChoice, whereWords, type Destination } from "./WhereChoice";
+import { WhereLine, whereWords, type Destination } from "./WhereChoice";
 import { creditsConsequence } from "../../lib/credits";
 import { AutomationBefore } from "./AutomationLine";
 import type { TargetRoom } from "../../lib/room-targets";
@@ -60,7 +61,6 @@ export function ConfirmBody({
   freeze,
   onFreeze,
   destination,
-  onDestination,
   setup,
   picked,
   onToggle,
@@ -81,9 +81,8 @@ export function ConfirmBody({
   room?: TargetRoom | null;
   freeze: FreezeChoice;
   onFreeze: (choice: FreezeChoice) => void;
-  /** Where it continues: Desktop or CLI. */
+  /** Where it continues: the App picked, Desktop or CLI (AJ-E213). */
   destination: Destination;
-  onDestination: (destination: Destination) => void;
   setup: SetupCheckInfo | null;
   picked: ReadonlySet<string>;
   onToggle: (id: string) => void;
@@ -116,10 +115,10 @@ export function ConfirmBody({
     <div className="flex flex-col gap-6" data-testid="switch-step-confirm">
       <div className="flex flex-col gap-1">
         <h3 className="type-section">Ready to switch to {target}</h3>
-        <p className="type-help">Pick where it continues and check what happens. Nothing changes until you switch.</p>
+        <p className="type-help">Check where it continues and what happens. Nothing changes until you switch.</p>
       </div>
 
-      <WhereChoice preflight={preflight} value={destination} onChange={onDestination} />
+      <WhereLine preflight={preflight} destination={destination} />
 
       {/* What stops it, or needs a look first, at its level (ALR-1). */}
       {tight && <RoomNote room={room} target={target} />}

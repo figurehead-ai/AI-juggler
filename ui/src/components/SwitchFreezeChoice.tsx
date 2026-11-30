@@ -27,10 +27,10 @@ export type FreezeChoice = "finish-turn" | "stop-now";
  * (`whereWords`); without it, where it continues is chosen later. */
 export function outsideWords(app: string | null | undefined, live: boolean, target: string, where?: string | null): string {
   const stays = outsideStays(app, live);
-  // 0.3.2 (the maintainer's walk: it moved to a terminal unannounced) and
-  // 0.3.5 (always two choices, named Desktop and CLI): where the work goes
-  // on is said before the switch, plainly.
-  return where ? `${stays} It continues ${where}.` : `${stays} You choose where ${target} continues it, Desktop or CLI, on the last step.`;
+  // 0.3.2 (the maintainer's walk: it moved to a terminal unannounced):
+  // where the work goes on is said before the switch, plainly; AJ-E213:
+  // it is the App picked in the list.
+  return where ? `${stays} It continues ${where}.` : `${stays} It continues on ${target}, in the app you picked.`;
 }
 
 /** "The original stays open in Claude, untouched." */

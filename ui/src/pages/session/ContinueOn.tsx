@@ -26,7 +26,7 @@ import { switchTargets, type PickTarget, type SwitchTargetData } from "../../lib
 import type { QuotaDisplayData } from "../../lib/ipc/quota";
 import type { SwitchBackSuggestionData } from "../../lib/ipc/switchBack";
 import { switchSetupCheck, type SetupCheckInfo } from "../../lib/ipc/switchSetup";
-import { NOT_SIGNED_IN, rankTargets, roomless, signInWords, type RoomTarget, type TargetRoom } from "../../lib/room-targets";
+import { accountOfTarget, NOT_SIGNED_IN, rankTargets, roomless, signInWords, type RoomTarget, type TargetRoom } from "../../lib/room-targets";
 import { accountNamesApart, accountOfProfile, type SubscriptionInfo } from "../../lib/subscriptions";
 import { appWords, sessionAppName, type SessionModel } from "./model";
 import { useSessionApp } from "./AccountMenu";
@@ -54,10 +54,10 @@ export type Target = {
   setupNeeded: boolean;
   /** 0.3.5: its tool's own first run isn't done there; the switch does it. */
   firstRun?: boolean;
-  /** 0.4.1: its tool isn't signed in there: no room is shown for it. */
+  /** AJ-E213: its own App isn't signed in: no room is shown for it. */
   signedOut?: boolean;
-  /** 0.4.1: a signed-in desktop app profile on its account takes it. */
-  desktop?: boolean;
+  /** AJ-E213: the App it is, by its App id (`cli:<folder>` for a CLI App). */
+  appId?: string | null;
   /** What the move carries ("Full story, fresh start · Beta"), when known. */
   badge: { words: string; validated: boolean } | null;
   /** Another tool than the session's. */
@@ -97,13 +97,13 @@ export function setupWords(check: SetupCheckInfo | null | undefined): string | n
   return `Needs ${what}, ${yours ? "some set up by you" : "set up as it switches"}`;
 }
 
-/** Targets grouped by account, the session's own account apart. */
+/** Targets grouped by account (AJ-E213: each App's own), the session's own account apart. */
 export function byAccount(targets: Target[], accounts: SubscriptionInfo[], sourceProfile: string) {
   const source = accountOfProfile(accounts, sourceProfile);
   const groups = new Map<string, { account: SubscriptionInfo | undefined; targets: Target[] }>();
   for (const target of targets) {
-    const account = accountOfProfile(accounts, target.profileId);
-    const key = target.profileId === sourceProfile ? `own:${sourceProfile}` : (account?.key ?? `profile:${target.profileId}`);
+    const account = accountOfTarget({ account_id: target.profileId, place_id: target.placeId ?? null, app_id: target.appId ?? undefined }, accounts);
+    const key = target.profileId === sourceProfile ? `own:${sourceProfile}` : (account?.key ?? (target.placeId ? `app:${target.placeId}` : `profile:${target.profileId}`));
     const group = groups.get(key) ?? { account, targets: [] };
     group.targets.push(target);
     groups.set(key, group);
@@ -124,7 +124,7 @@ export function targetsOf(rows: Array<SwitchTargetData | RoomTarget>, ownProfile
     .filter((row) => (row.place_id ? row.place_id !== sourceApp : row.account_id !== ownProfile))
     .map((row) => {
       // The App it's reached through (K3: a profile's folder is that profile's; AJ-E2317: by its place id).
-      const app = appOf({ folder: row.account_id, tool: row.provider, label: row.account_label, placeId: row.place_id ?? null });
+      const app = appOf({ folder: row.account_id, tool: row.provider, label: row.account_label, placeId: row.place_id ?? null, appId: row.app_id ?? null });
       return {
         room: "room" in row ? row.room : null,
         suggested: "room" in row ? row.suggested : false,
@@ -138,7 +138,7 @@ export function targetsOf(rows: Array<SwitchTargetData | RoomTarget>, ownProfile
         setupNeeded: row.held_back === "set_up",
         firstRun: row.first_run === true,
         signedOut: row.signed_out === true,
-        desktop: row.desktop === true,
+        appId: row.app_id ?? null,
         badge: row.badge ? { words: row.badge, validated: row.validated } : null,
         crossTool: row.cross_provider,
         tool: row.provider ?? null,
@@ -262,7 +262,7 @@ export function ContinueOn({
           const name = group.name;
           // The account's room, from a target signed in there; "Not
           // signed in" only when none is.
-          const room = (group.targets.find((target) => !roomless({ signed_out: target.signedOut, desktop: target.desktop })) ?? group.targets[0]!).room;
+          const room = (group.targets.find((target) => !roomless({ signed_out: target.signedOut })) ?? group.targets[0]!).room;
           return (
             <li key={group.account?.key ?? group.targets[0]!.profileId} className="flex flex-col gap-2" data-testid="continue-account" data-room={room?.kind}>
               <span className="flex min-w-0 items-center justify-between gap-2">
@@ -322,18 +322,18 @@ export function ContinueOn({
  * above), else its own sign-in (when the account's line doesn't say it),
  * else what its set-up check found. */
 function targetWords(target: Target, saidOnce: string | null, accountRoom: TargetRoom | null, check: SetupCheckInfo | null | undefined): string | null {
-  const sign = signInWords({ signed_out: target.signedOut, desktop: target.desktop });
+  const sign = signInWords({ signed_out: target.signedOut });
   const own = sign && !(sign === NOT_SIGNED_IN && accountRoom?.kind === "blocked") ? sign : null;
   const reason = target.blocked !== null && target.blocked !== saidOnce ? target.blocked : null;
   return reason ?? own ?? withFirstRun(check === undefined ? null : setupWords(check), target.firstRun === true);
 }
 
-/** A session another app runs: where a pick goes on (Desktop or CLI), and the original. */
+/** A session another app runs: where a pick goes on (the App picked, AJ-E213), and the original. */
 function OutsideNote({ model, app, onCarryIn, carryInWhy }: { model: SessionModel; app: string | null; onCarryIn?: () => void; carryInWhy: string | null }): JSX.Element {
   return (
     <div className="flex flex-col gap-2 border-t border-hairline pt-3" data-testid="continue-outside">
       <p className="text-meta leading-[1.5] text-ink-2">
-        {`Picking one continues it on that account, in the ${toolSpec(model.tool).desktop_app ?? "desktop"} app (Desktop) or in a terminal (CLI): you choose before it switches. ${model.live ? `The original stays open in ${app ?? "its app"}, untouched.` : "The original stays as it is."}`}
+        {`Picking one continues it there: in that ${toolSpec(model.tool).desktop_app ?? "desktop"} app profile, or in a terminal for a CLI. ${model.live ? `The original stays open in ${app ?? "its app"}, untouched.` : "The original stays as it is."}`}
       </p>
       {model.live ? (
         <p className="text-label text-muted" data-testid="continue-same-profile">

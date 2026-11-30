@@ -20,7 +20,7 @@ import { noteSwitchPick } from "../lib/ipc/switchExecute";
 import { statsEvent } from "../lib/ipc/usage-stats";
 import type { SwitchTargetData } from "../lib/ipc/switch-targets";
 import { lowRoomWords, ROOM_ORDER_WORDS, outOfRoomConsequence, outOfRoomWords } from "../lib/room";
-import { DESKTOP_ONLY, roomless, type TargetRoom } from "../lib/room-targets";
+import { roomless, type TargetRoom } from "../lib/room-targets";
 import { creditsConsequence, usingCreditsWords } from "../lib/credits";
 import { useTargetApp, type TargetApp } from "../lib/apps";
 import { afterColon, BadgeLine, RoomTag, SuggestedTag, TargetButton, TargetLogo } from "./switch/TargetCard";
@@ -148,7 +148,7 @@ export function SwitchTargetRows({
       )}
       <ul ref={listRef} onKeyDown={onKeyDown} aria-label="Switch destinations, ranked" className="flex flex-col gap-2.5">
         {targets.map((target) => (
-          <TargetRow key={`${target.recipe_id}${target.place_id ?? ""}`} target={target} saidOnce={notYet} app={appOf({ folder: target.account_id, tool: target.provider, label: target.account_label, placeId: target.place_id ?? null })} whyOpen={whyOpen} onPick={() => pick(target)} />
+          <TargetRow key={`${target.recipe_id}${target.place_id ?? ""}`} target={target} saidOnce={notYet} app={appOf({ folder: target.account_id, tool: target.provider, label: target.account_label, placeId: target.place_id ?? null, appId: target.app_id ?? null })} whyOpen={whyOpen} onPick={() => pick(target)} />
         ))}
       </ul>
       <p className="text-meta text-ink-2">What carries is checked for each pair of tools, never assumed.</p>
@@ -202,13 +202,12 @@ function TwoTags({ room, suggested }: { room: TargetRoom | null; suggested: bool
   );
 }
 
-/** Under the badge: the room in words, a desktop-only sign-in, and what
- * doesn't carry to another tool. */
+/** Under the badge: the room in words (its own App's, or "Not signed
+ * in", AJ-E213), and what doesn't carry to another tool. */
 function RowDetail({ target }: { target: SwitchTargetData & { room?: TargetRoom } }): JSX.Element {
   return (
     <>
       {target.room && <RoomLine name={target.room.account ?? target.account_label} room={target.room} chip={false} />}
-      {target.signed_out && target.desktop && <span data-testid="target-sign-in">{DESKTOP_ONLY}</span>}
       {target.cross_provider && target.drops.length > 0 && <span data-testid="target-drop-list">Doesn't carry: {afterColon(target.drops)}</span>}
     </>
   );

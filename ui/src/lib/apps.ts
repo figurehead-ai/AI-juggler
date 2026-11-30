@@ -101,6 +101,10 @@ export interface FolderTarget {
   /** AJ-E2317: the desktop App the target is, by its place id, when the
    * switch list says (two on one account are two targets). */
   placeId?: string | null;
+  /** AJ-E213: the App the target is, by its App id, when the switch list
+   * says: a CLI App's (`cli:<folder>`) is that CLI App, even on a folder
+   * a Claude app profile holds (the profile is a row of its own). */
+  appId?: string | null;
 }
 
 /** D-62 (the 0.4.6 RC walks A8, K3): the App a launch or switch target is
@@ -114,7 +118,12 @@ export interface FolderTarget {
  * CLI App, as before. A target with no tool is its label. */
 export function targetApp(target: FolderTarget, { stored, places, listed }: { stored: readonly StoredAppInfo[]; places: readonly KnownPlaceInfo[]; listed: boolean }): TargetApp {
   const byId = new Map(stored.map((row) => [row.id, row]));
-  const place = !listed ? undefined : ((target.placeId ? places.find((one) => one.id === target.placeId) : undefined) ?? places.find((one) => one.account_id === target.folder));
+  const cli = target.appId?.startsWith("cli:") === true;
+  // AJ-E213: a row that names its desktop App is that App, whatever else
+  // runs on its folder.
+  const picked = listed && target.placeId ? places.find((one) => one.id === target.placeId) : undefined;
+  if (picked) return { kind: "desktop", name: desktopWords(picked, byId.get(picked.id)).name, mark: knownPlaceMark(picked) };
+  const place = !listed || cli ? undefined : places.find((one) => one.account_id === target.folder);
   if (place && !isCliFolder(target.folder, heldFolders(places), byId)) return { kind: "desktop", name: desktopWords(place, byId.get(place.id)).name, mark: knownPlaceMark(place) };
   if (!target.tool) return { kind: "cli", name: target.label, mark: null };
   return { kind: "cli", name: cliWords(target.tool, target.label, byId.get(cliAppId(target.folder))).name, mark: null };

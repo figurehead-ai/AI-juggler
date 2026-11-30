@@ -975,7 +975,7 @@
  },
  "src/components/switch-where.test.tsx": {
   "typescript(no-unnecessary-type-assertion)": 2,
-  "typescript(no-unsafe-type-assertion)": 3
+  "typescript(no-unsafe-type-assertion)": 2
  },
  "src/components/switch/CarryChoice.tsx": {
   "jsx-a11y(label-has-associated-control)": 1

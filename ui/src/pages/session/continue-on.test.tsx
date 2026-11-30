@@ -223,8 +223,8 @@ describe("AJ-E2108 Continue on another account", () => {
 
   it("AJ-E2317: two desktop Apps on one account are two rows, and the pick carries the App's id", async () => {
     withTargets([
-      target("home", "Home", "claude-code", false, { desktop: true, place_id: "app:claude-app:/Users/you/Profiles/lab" }),
-      target("home", "Home", "claude-code", false, { desktop: true, place_id: "app:claude-app:/Users/you/Profiles/team-b" }),
+      target("home", "Home", "claude-code", false, { place_id: "app:claude-app:/Users/you/Profiles/lab" }),
+      target("home", "Home", "claude-code", false, { place_id: "app:claude-app:/Users/you/Profiles/team-b" }),
     ]);
     const onPick = show(fromConversation(conversation({})));
     await waitFor(() => expect(screen.getAllByTestId("continue-target").length).toBe(2));

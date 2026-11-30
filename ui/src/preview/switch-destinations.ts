@@ -23,16 +23,6 @@ export const EXAMPLE_DESTINATIONS_DESKTOP: DestinationsInfo = {
   cli_why_not: null,
 };
 
-/** 0.4: the target is a Claude app profile used in its Code tab, signed
- * in through the app and not in a terminal: CLI says why not (the confirm
- * step picks Desktop). It ran in the Claude app here. */
-export const EXAMPLE_DESTINATIONS_APP_SIGN_IN: DestinationsInfo = {
-  suggested: "desktop",
-  desktop: { place_id: "place-claude-personal", name: "Claude app · Personal", app_id: "claude-app", running: true },
-  desktop_why_not: null,
-  cli_why_not: "Personal signs in through Claude app · Personal, and the tool in a terminal here isn't signed in: continue in Claude app · Personal, where it is.",
-};
-
 /** The target has no Claude app profile: Desktop is shown, with why not. */
 export const EXAMPLE_DESTINATIONS_NO_DESKTOP: DestinationsInfo = {
   suggested: "cli",

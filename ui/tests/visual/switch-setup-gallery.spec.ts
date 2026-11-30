@@ -47,19 +47,20 @@ const ONE_CLICK = {
   carry: { carried: ["chat transcript"], regenerated: [], dropped: [] },
 };
 
-async function openWith(page: Page, theme: "dark" | "light", setup: unknown, preflight: Record<string, unknown> = ONE_CLICK, size = { width: 1280, height: 1400 }) {
+async function openWith(page: Page, theme: "dark" | "light", setup: unknown, preflight: Record<string, unknown> = ONE_CLICK, size = { width: 1280, height: 1400 }, targets: unknown[] | null = null) {
   await page.addInitScript(
-    ({ fixture, theme: t, preflight, setup: s }) => {
+    ({ fixture, theme: t, preflight, setup: s, targets: rows }) => {
       const w = window as unknown as Record<string, unknown>;
       w.__AIJ_FIXTURE__ = fixture;
       w.__AIJ_SWITCH_PREFLIGHT__ = preflight;
       w.__AIJ_SWITCH_SETUP__ = s;
+      if (rows) w.__AIJ_SWITCH_TARGETS__ = rows;
       localStorage.setItem("aij.theme", t);
       localStorage.setItem("aij.onboarding.dismissed", "1");
       sessionStorage.setItem("aij.ready.skipped", "1");
       Date.now = () => 1_728_800_000_000;
     },
-    { fixture: structuredClone(allStatuses), theme, preflight, setup },
+    { fixture: structuredClone(allStatuses), theme, preflight, setup, targets },
   );
   await page.emulateMedia({ reducedMotion: "reduce", colorScheme: theme });
   await page.setViewportSize(size);
@@ -133,6 +134,14 @@ const FROM_DESKTOP = {
   experimental_copy: "Beta: the whole session is carried over, with its subagents and file history. The source stays resumable.",
   destinations: EXAMPLE_DESTINATIONS_DESKTOP,
 };
+/** AJ-E213: the Claude app profile Work Max as a row of its own (its
+ * place id): a switch from it continues in Desktop. */
+const PROFILE_ROW = {
+  recipe_id: "recipe-work-max", provider: "claude-code", account_id: "claude-work", account_label: "Work Max",
+  badge: "Same conversation, another app · Beta", validated: false, cross_provider: false, drops: [], score: 0.62,
+  top_factors: ["80% headroom"], factors: [["80% headroom", 0.36]], confidence: "Computed", tte_min: 262, filtered_reason: null, suggested: true,
+  place_id: "app:claude-app:/Users/you/Profiles/Work", app_id: "app:claude-app:/Users/you/Profiles/Work",
+};
 const NOTES_ONLY = { ...EXAMPLE_SETUP_NOTES, offers: EXAMPLE_SETUP_NOTES.offers.filter((offer) => offer.kind === "memory").map((offer) => ({ ...offer, note: null })) };
 
 async function toConfirm(page: Page) {
@@ -144,15 +153,15 @@ async function toConfirm(page: Page) {
 }
 
 for (const theme of ["dark", "light"] as const) {
-  test(`0.3.5 confirm — Desktop, as the original — ${theme}`, async ({ page }) => {
-    await openWith(page, theme, NOTES_ONLY, FROM_DESKTOP);
+  test(`AJ-E213 confirm — a Claude app profile's row continues in it — ${theme}`, async ({ page }) => {
+    await openWith(page, theme, NOTES_ONLY, FROM_DESKTOP, undefined, [PROFILE_ROW]);
     await page.getByTestId("switch-step-target").screenshot({ path: resolve(OUT, `where-target-step-${theme}.png`) });
     await page.getByTestId("switch-continue").click();
     await expect(page.getByTestId("switch-step-carried")).toBeVisible();
     await page.getByTestId("switch-flow").screenshot({ path: resolve(OUT, `where-carried-step-${theme}.png`) });
     await page.getByTestId("switch-continue").click();
     await expect(page.getByTestId("switch-step-confirm")).toBeVisible();
-    await expect(page.getByRole("radio", { name: /^Desktop/ })).toBeChecked();
+    await expect(page.getByTestId("switch-where-desktop")).toBeVisible();
     await expect(page.getByTestId("switch-confirm")).toHaveText("Switch to Desktop");
     await expect(page.getByTestId("switch-details")).not.toHaveAttribute("data-open", "true");
     await page.mouse.move(0, 0);
@@ -163,17 +172,17 @@ for (const theme of ["dark", "light"] as const) {
     await axeClean(page, "what goes along, open");
   });
 
-  test(`0.3.5 confirm — no Claude app profile on the target — ${theme}`, async ({ page }) => {
+  test(`AJ-E213 confirm — a CLI App's row continues in a terminal — ${theme}`, async ({ page }) => {
     await openWith(page, theme, { ...EXAMPLE_SETUP, offers: [] }, { ...ONE_CLICK, source_live: true, destinations: EXAMPLE_DESTINATIONS_NO_DESKTOP });
-    await expect(page.getByRole("radio", { name: /^Desktop/ })).toBeDisabled();
+    await expect(page.getByTestId("switch-where-cli")).toBeVisible();
     await expect(page.getByTestId("switch-confirm")).toHaveText("Switch to CLI");
     await page.mouse.move(0, 0);
-    await page.getByTestId("switch-flow").screenshot({ path: resolve(OUT, `where-no-desktop-${theme}.png`) });
-    await axeClean(page, "Desktop greyed");
+    await page.getByTestId("switch-flow").screenshot({ path: resolve(OUT, `where-cli-row-${theme}.png`) });
+    await axeClean(page, "a CLI row");
   });
 
   test(`0.3.5 done — opened on Desktop — ${theme}`, async ({ page }) => {
-    await openWith(page, theme, NOTES_ONLY, FROM_DESKTOP);
+    await openWith(page, theme, NOTES_ONLY, FROM_DESKTOP, undefined, [PROFILE_ROW]);
     await toConfirm(page);
     await page.getByTestId("switch-confirm").click();
     await expect(page.getByTestId("switch-done-where")).toHaveText(/^Opened in Claude app · /);
@@ -185,7 +194,7 @@ for (const theme of ["dark", "light"] as const) {
     await page.addInitScript(() => {
       (window as unknown as Record<string, unknown>).__AIJ_SWITCH_EXECUTE_NOT_SEEN__ = true;
     });
-    await openWith(page, theme, NOTES_ONLY, FROM_DESKTOP);
+    await openWith(page, theme, NOTES_ONLY, FROM_DESKTOP, undefined, [PROFILE_ROW]);
     await toConfirm(page);
     await page.getByTestId("switch-confirm").click();
     await expect(page.getByTestId("switch-done-where")).toHaveText(/^Sent to Claude app · /);
@@ -194,8 +203,8 @@ for (const theme of ["dark", "light"] as const) {
     await axeClean(page, "sent to Desktop, not seen open");
   });
 
-  test(`0.3.5 confirm — narrow window, cards stacked — ${theme}`, async ({ page }) => {
-    await openWith(page, theme, NOTES_ONLY, FROM_DESKTOP, { width: 560, height: 900 });
+  test(`0.3.5 confirm — narrow window — ${theme}`, async ({ page }) => {
+    await openWith(page, theme, NOTES_ONLY, FROM_DESKTOP, { width: 560, height: 900 }, [PROFILE_ROW]);
     await toConfirm(page);
     await page.mouse.move(0, 0);
     await page.screenshot({ path: resolve(OUT, `where-narrow-${theme}.png`) });

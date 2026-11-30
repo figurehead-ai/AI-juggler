@@ -262,7 +262,7 @@ describe("F1 the switch dialog says the target's room", () => {
     const room = await screen.findByTestId("switch-room");
     // 0.5.0: a fact row of the Target step's panel, "Room" its label.
     expect(room.textContent).toBe("RoomAccount F: 98% left this week · Week resets " + room.textContent!.split("Week resets ")[1]);
-    expect(screen.getByTestId("switch-step-target").textContent).toContain("Nothing changes until the last step, where you pick Desktop or CLI and switch.");
+    expect(screen.getByTestId("switch-step-target").textContent).toContain("Nothing changes until the last step, where you check where it continues and switch.");
     // deep/11 §9, 0.5.1 F75: each step starts the keyboard on its first
     // control (its choice, else its primary), never × (⏎ closed it) nor a
     // heading (a ring round words that aren't a control).

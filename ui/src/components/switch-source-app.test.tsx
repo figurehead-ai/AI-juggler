@@ -60,7 +60,6 @@ function row(account: string, label: string, place: string | null, app: string):
     drops: [],
     score: null,
     filtered_reason: null,
-    desktop: place !== null,
     place_id: place,
     app_id: app,
     top_factors: [],

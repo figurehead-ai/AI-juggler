@@ -11,7 +11,7 @@ import * as setup from "../../lib/ipc/switchSetup";
 import { instance } from "../../test/fixtures";
 import type { QuotaDisplayData } from "../../lib/ipc/quota";
 import type { SubscriptionInfo } from "../../lib/subscriptions";
-import { DESKTOP_ONLY, NOT_SIGNED_IN, rankTargets } from "../../lib/room-targets";
+import { NOT_SIGNED_IN, rankTargets } from "../../lib/room-targets";
 import { SwitchTargetRows } from "../../components/SwitchTargetRows";
 import { ContinueOn } from "./ContinueOn";
 import { fromInstance } from "./model";
@@ -143,20 +143,27 @@ describe("0.4.1 a target that isn't signed in", () => {
     expect(checks.map((check) => check.textContent)).toContain(NOT_SIGNED_IN);
   });
 
-  it("rc12: a signed-in Desktop with a signed-out terminal shows the account's room and says which is which", async () => {
-    const one = target("test", { signed_out: true, desktop: true });
-    const ranked = rankTargets([one], ACCOUNTS, DISPLAYS, "lab");
+  it("AJ-E213: a signed-in Claude app profile and its signed-out terminal are two rows, each with its own sign-in (no qualifier)", async () => {
+    const app = target("test", { place_id: "app:claude-app:test", app_id: "app:claude-app:test" });
+    const cli = target("test", { signed_out: true, app_id: "cli:test" });
+    const ranked = rankTargets([cli, app], ACCOUNTS, DISPLAYS, "lab");
+    // The signed-in one first; its room the account's, and suggested.
+    expect(ranked.map((row) => row.app_id)).toEqual(["app:claude-app:test", "cli:test"]);
     expect(ranked[0]!.room).toMatchObject({ kind: "room", left: 76 });
     expect(ranked[0]!.suggested).toBe(true);
+    expect(ranked[1]!.room).toMatchObject({ kind: "blocked", left: null, words: NOT_SIGNED_IN });
+    expect(ranked[1]!.suggested).toBe(false);
     render(<SwitchTargetRows targets={ranked} onPick={vi.fn()} />);
-    expect(screen.getByTestId("target-room").textContent).toContain("76% left");
-    expect(screen.getByTestId("target-sign-in").textContent).toBe(DESKTOP_ONLY);
-    expect(screen.getByTestId("switch-target-rows").textContent).not.toContain(NOT_SIGNED_IN);
+    const rooms = screen.getAllByTestId("target-room").map((room) => room.textContent);
+    expect(rooms[0]).toContain("76% left");
+    expect(rooms[1]).toBe(NOT_SIGNED_IN);
+    expect(screen.getByTestId("switch-target-rows").textContent).not.toMatch(/Terminal: not signed in|Desktop ✓/);
     cleanup();
-    show([one]);
-    await waitFor(() => expect(screen.getByTestId("continue-target")).toBeTruthy());
+    show([cli, app]);
+    await waitFor(() => expect(screen.getAllByTestId("continue-target").length).toBe(2));
     const group = screen.getByTestId("continue-account");
     expect(group.textContent).toContain("76% left");
-    expect(within(group).getByTestId("continue-check").textContent).toBe(DESKTOP_ONLY);
+    expect(within(group).getAllByTestId("continue-check").map((check) => check.textContent)).toContain(NOT_SIGNED_IN);
+    expect(group.textContent).not.toMatch(/Terminal: not signed in|Desktop ✓/);
   });
 });

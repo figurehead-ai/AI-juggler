@@ -3,16 +3,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SwitchFlow } from "./SwitchFlow";
 import type { PreflightInfoData } from "../lib/ipc/switch-preflight";
 import type { DestinationsInfo } from "../types/generated/DestinationsInfo";
-import { EXAMPLE_DESTINATIONS, EXAMPLE_DESTINATIONS_APP_SIGN_IN, EXAMPLE_DESTINATIONS_DESKTOP, EXAMPLE_DESTINATIONS_NO_DESKTOP } from "../preview/switch-destinations";
+import { EXAMPLE_DESTINATIONS, EXAMPLE_DESTINATIONS_DESKTOP, EXAMPLE_DESTINATIONS_NO_DESKTOP } from "../preview/switch-destinations";
 import { parseSourceKey, switchSourceOf } from "../lib/ipc/conversations";
 
 /**
- * 0.3.5 — where the switched conversation continues (the maintainer,
- * 2026-11-02: "always going to give two options … Just call it a CLI and
- * Desktop"; "you should have info there and all the details, but it should
- * not be shown by default"): two cards on the last screen, where the
- * original ran chosen at first, the button naming the choice, Desktop never
- * hidden, the choice sent to the switch, and every fold closed at first.
+ * Where the switched conversation continues. 0.3.5 had two cards on the
+ * last screen (Desktop and CLI); AJ-E213 makes each App a row of its own
+ * in the switch list, so the row picked decides it and the last screen
+ * only says where (the button naming it), sends it to the switch, and
+ * keeps every fold closed at first ("details on demand", 2026-11-02).
  */
 
 const ONECLICK = {
@@ -70,14 +69,13 @@ afterEach(() => {
   localStorage.clear();
 });
 
-function mount(preflight: PreflightInfoData, destinations: DestinationsInfo, onSwitched = vi.fn()) {
+/** The switch flow from a row of the list: a desktop App's row carries its
+ * place id (`place`), a CLI App's none (AJ-E213). */
+function mount(preflight: PreflightInfoData, destinations: DestinationsInfo, onSwitched = vi.fn(), place: string | null = null) {
   seams().__AIJ_SWITCH_PREFLIGHT__ = { ...preflight, destinations };
-  return render(<SwitchFlow sessionId="sess-1" targetProfileId="p-1" targetLabel="Personal" onClose={vi.fn()} onSwitched={onSwitched} />);
+  return render(<SwitchFlow sessionId="sess-1" targetProfileId="p-1" targetLabel="Personal" targetPlaceId={place} onClose={vi.fn()} onSwitched={onSwitched} />);
 }
-
-const radio = (view: ReturnType<typeof render>, name: RegExp) => view.getByRole("radio", { name }) as HTMLInputElement;
-/** A card's words (its test id is on the radio inside it). */
-const card = (view: ReturnType<typeof render>, which: "desktop" | "cli") => view.getByTestId(`switch-where-${which}`).closest("label")!.textContent;
+const PLACE = "place-claude-personal";
 
 async function toConfirm(view: ReturnType<typeof render>) {
   await waitFor(() => expect(view.getByTestId("switch-wizard")).toBeTruthy());
@@ -86,88 +84,67 @@ async function toConfirm(view: ReturnType<typeof render>) {
   await waitFor(() => expect(view.getByTestId("switch-step-confirm")).toBeTruthy());
 }
 
-describe("0.3.5 where it continues: Desktop or CLI", () => {
-  it("chooses Desktop at first when the original ran in the Claude app, and the button says so", async () => {
-    const view = mount(OUTSIDE, EXAMPLE_DESTINATIONS_DESKTOP);
+describe("AJ-E213 R3: the row picked decides where it continues; the confirm step only says it", () => {
+  it("a Claude app profile's row continues in it: one line names it, no choice, and the button says Desktop", async () => {
+    const view = mount(OUTSIDE, EXAMPLE_DESTINATIONS_DESKTOP, vi.fn(), PLACE);
     await waitFor(() => expect(view.getByTestId("switch-where")).toBeTruthy());
-    expect(radio(view, /^Desktop/).checked).toBe(true);
-    expect(radio(view, /^CLI/).checked).toBe(false);
-    expect(card(view, "desktop")).toContain("Same as the original");
-    expect(view.getByTestId("switch-where").textContent).toContain("Claude app · Personal");
-    expect(view.getByTestId("switch-where").textContent).toContain("Claude Code in a terminal");
+    expect(view.queryByRole("radio", { name: /^(Desktop|CLI)/ })).toBeNull();
+    expect(view.getByTestId("switch-where-desktop").dataset.destination).toBe("desktop");
+    expect(view.getByTestId("switch-where-name").textContent).toBe("Claude app · Personal");
+    expect(view.getByTestId("switch-where").textContent).not.toContain("in a terminal");
     expect(view.getByTestId("switch-confirm").textContent).toBe("Switch to Desktop");
     // It isn't open on Personal: one quiet line says AI Juggler opens it.
     expect(view.getByTestId("switch-where-starts").textContent).toBe("AI Juggler starts it as it switches.");
     expect(view.getByTestId("switch-outside").textContent).toBe("The original stays open in Claude, untouched. It continues in Claude app · Personal.");
   });
 
-  it("chooses CLI at first when the original ran in a terminal; picking Desktop changes the button", async () => {
-    const view = mount(ONECLICK, EXAMPLE_DESTINATIONS);
+  it("a CLI App's row continues in a terminal, even where the account has a Claude app profile", async () => {
+    const view = mount(OUTSIDE, EXAMPLE_DESTINATIONS_DESKTOP);
     await waitFor(() => expect(view.getByTestId("switch-where")).toBeTruthy());
-    expect(radio(view, /^CLI/).checked).toBe(true);
-    expect(card(view, "cli")).toContain("Same as the original");
+    expect(view.queryByRole("radio", { name: /^(Desktop|CLI)/ })).toBeNull();
+    expect(view.getByTestId("switch-where-cli").dataset.destination).toBe("cli");
+    expect(view.getByTestId("switch-where-name").textContent).toBe("Claude Code in a terminal");
+    expect(view.getByTestId("switch-where").textContent).not.toContain("Claude app · Personal");
     expect(view.getByTestId("switch-confirm").textContent).toBe("Switch to CLI");
-    fireEvent.click(radio(view, /^Desktop/));
-    expect(view.getByTestId("switch-confirm").textContent).toBe("Switch to Desktop");
-    // Running already: no line about starting it.
     expect(view.queryByTestId("switch-where-starts")).toBeNull();
   });
 
-  it("shows Desktop greyed with its reason when the target has no Claude app profile, never hides it", async () => {
-    // The original was on Desktop, but the target can't take it there.
-    const view = mount(OUTSIDE, { ...EXAMPLE_DESTINATIONS_NO_DESKTOP, suggested: "desktop" });
+  it("a desktop row whose App is gone since the list was read says why on its face", async () => {
+    const view = mount(ONECLICK, { ...EXAMPLE_DESTINATIONS_NO_DESKTOP, desktop_why_not: "The app you picked isn't on Personal any more: pick again from the list." }, vi.fn(), PLACE);
     await waitFor(() => expect(view.getByTestId("switch-where")).toBeTruthy());
-    const desktop = radio(view, /^Desktop/);
-    expect(desktop.disabled).toBe(true);
-    expect(card(view, "desktop")).toContain("No desktop app profile on Personal yet. Open a session on it in the app once, and Desktop is offered here.");
-    expect(radio(view, /^CLI/).checked).toBe(true);
-    expect(view.getByTestId("switch-confirm").textContent).toBe("Switch to CLI");
+    expect(view.getByTestId("switch-where-why").textContent).toBe("The app you picked isn't on Personal any more: pick again from the list.");
   });
 
-  it("0.4: a Claude app profile signed in through the app picks Desktop, and CLI says why not", async () => {
-    // The original ran in a terminal; the target signs in through its app.
-    const view = mount(ONECLICK, { ...EXAMPLE_DESTINATIONS_APP_SIGN_IN, suggested: "cli" });
-    await waitFor(() => expect(view.getByTestId("switch-where")).toBeTruthy());
-    expect(radio(view, /^Desktop/).checked).toBe(true);
-    const cli = radio(view, /^CLI/);
-    expect(cli.disabled).toBe(true);
-    expect(card(view, "cli")).toContain("signs in through Claude app · Personal");
-    // Still where the original ran: CLI keeps its "Same as the original".
-    expect(card(view, "cli")).toContain("Same as the original");
-    expect(view.getByTestId("switch-confirm").textContent).toBe("Switch to Desktop");
-  });
-
-  it("offers both on the wizard's last step too, and the Target step says it's chosen there", async () => {
+  it("the wizard's last step says it too, and the Target step says it's checked there", async () => {
     const view = mount(WIZARD, EXAMPLE_DESTINATIONS);
     await waitFor(() => expect(view.getByTestId("switch-step-target")).toBeTruthy());
-    expect(view.getByTestId("switch-target-next").textContent).toContain("pick Desktop or CLI");
+    expect(view.getByTestId("switch-target-next").textContent).toContain("check where it continues");
     await toConfirm(view);
-    expect(radio(view, /^Desktop/)).toBeTruthy();
-    expect(radio(view, /^CLI/)).toBeTruthy();
+    expect(view.getByTestId("switch-where-name").textContent).toBe("Claude Code in a terminal");
+    expect(view.queryByRole("radio", { name: /^(Desktop|CLI)/ })).toBeNull();
   });
 
-  it("sends the App picked in the list, by its place id (AJ-E2317: two on one account each pickable)", async () => {
+  it("sends the App picked in the list, by its place id, and Desktop (AJ-E2317: two on one account each pickable)", async () => {
     seams().__AIJ_SWITCH_PREFLIGHT__ = { ...ONECLICK, destinations: EXAMPLE_DESTINATIONS };
     const view = render(<SwitchFlow sessionId="sess-1" targetProfileId="p-1" targetLabel="Personal" targetPlaceId="place-team" onClose={vi.fn()} onSwitched={vi.fn()} />);
     await waitFor(() => expect(view.getByTestId("switch-where")).toBeTruthy());
-    fireEvent.click(radio(view, /^Desktop/));
     fireEvent.click(view.getByTestId("switch-confirm"));
     await waitFor(() => expect(seams().__AIJ_SWITCH_EXECUTE_PLACE__).toEqual(["place-team"]));
+    expect(seams().__AIJ_SWITCH_EXECUTE_DESTINATION__).toEqual(["desktop"]);
   });
 
-  it("sends the choice to the switch", async () => {
+  it("a CLI row sends CLI and no App", async () => {
     const view = mount(ONECLICK, EXAMPLE_DESTINATIONS);
     await waitFor(() => expect(view.getByTestId("switch-where")).toBeTruthy());
-    fireEvent.click(radio(view, /^Desktop/));
     fireEvent.click(view.getByTestId("switch-confirm"));
-    await waitFor(() => expect(seams().__AIJ_SWITCH_EXECUTE_DESTINATION__).toEqual(["desktop"]));
+    await waitFor(() => expect(seams().__AIJ_SWITCH_EXECUTE_DESTINATION__).toEqual(["cli"]));
+    expect(seams().__AIJ_SWITCH_EXECUTE_PLACE__).toEqual([null]);
   });
 
   it("ends on Desktop with where it opened and a button to its page (the Claude app's conversation)", async () => {
     const onSwitched = vi.fn();
-    const view = mount(ONECLICK, EXAMPLE_DESTINATIONS, onSwitched);
+    const view = mount(ONECLICK, EXAMPLE_DESTINATIONS, onSwitched, PLACE);
     await waitFor(() => expect(view.getByTestId("switch-where")).toBeTruthy());
-    fireEvent.click(radio(view, /^Desktop/));
     fireEvent.click(view.getByTestId("switch-confirm"));
     await waitFor(() => expect(view.getByTestId("switch-done")).toBeTruthy());
     expect(view.getByTestId("switch-done-where").textContent).toBe("Opened in Claude app · Personal");
@@ -182,9 +159,8 @@ describe("0.3.5 where it continues: Desktop or CLI", () => {
 
   it("0.5.1 F69: a copy the app took but didn't show open says Sent, never Opened, and offers Open in that App (Move's check, AJ-E2322)", async () => {
     seams().__AIJ_SWITCH_EXECUTE_NOT_SEEN__ = true;
-    const view = mount(ONECLICK, EXAMPLE_DESTINATIONS, vi.fn());
+    const view = mount(ONECLICK, EXAMPLE_DESTINATIONS, vi.fn(), PLACE);
     await waitFor(() => expect(view.getByTestId("switch-where")).toBeTruthy());
-    fireEvent.click(radio(view, /^Desktop/));
     fireEvent.click(view.getByTestId("switch-confirm"));
     await waitFor(() => expect(view.getByTestId("switch-done")).toBeTruthy());
     const where = view.getByTestId("switch-done-where");
@@ -207,19 +183,17 @@ describe("0.3.5 where it continues: Desktop or CLI", () => {
 
   it("names the desktop app while it opens there", async () => {
     seams().__AIJ_SWITCH_EXECUTE_HANG__ = true;
-    const view = mount(ONECLICK, EXAMPLE_DESTINATIONS);
+    const view = mount(ONECLICK, EXAMPLE_DESTINATIONS, vi.fn(), PLACE);
     await waitFor(() => expect(view.getByTestId("switch-where")).toBeTruthy());
-    fireEvent.click(radio(view, /^Desktop/));
     fireEvent.click(view.getByTestId("switch-confirm"));
     await waitFor(() => expect(view.getByTestId("switch-executing").textContent).toContain("Opening it in the Claude app on Personal"));
   });
 
-  it("a backend that predates the choice offers CLI (Desktop shown, greyed)", async () => {
+  it("a backend that predates the destinations continues a CLI row in a terminal", async () => {
     seams().__AIJ_SWITCH_PREFLIGHT__ = { ...ONECLICK, destinations: undefined };
     const view = render(<SwitchFlow sessionId="sess-1" targetProfileId="p-1" targetLabel="Personal" onClose={vi.fn()} onSwitched={vi.fn()} />);
     await waitFor(() => expect(view.getByTestId("switch-where")).toBeTruthy());
-    expect(radio(view, /^Desktop/).disabled).toBe(true);
-    expect(radio(view, /^CLI/).checked).toBe(true);
+    expect(view.getByTestId("switch-where-name").textContent).toBe("Claude Code in a terminal");
     expect(view.getByTestId("switch-confirm").textContent).toBe("Switch to CLI");
   });
 });

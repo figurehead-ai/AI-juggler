@@ -38,14 +38,14 @@ export interface SwitchTargetData {
   held_back?: "set_up" | null;
   /** 0.3.5: its tool's own first run isn't done there; the switch does it. */
   first_run?: boolean;
-  /** 0.4.1: its tool isn't signed in there (in a terminal): its row says
-   * so instead of its account's room. */
+  /** AJ-E213: its own App isn't signed in (a CLI App whose tool isn't
+   * signed in in a terminal there): its row says so instead of a room,
+   * and it is never suggested. */
   signed_out?: boolean;
-  /** 0.4.1: a desktop app profile signed in on its account takes it. */
-  desktop?: boolean;
-  /** AJ-E2317: the desktop App this row is (its place id), when it is
-   * one: Move goes into that App, by this id. Two on one account are two
-   * rows. */
+  /** AJ-E2317, AJ-E213: the desktop App this row is (its place id), when
+   * it is one: the switch continues in that App (Desktop) and Move goes
+   * into it, by this id. None: the row is its folder's CLI App, and the
+   * switch continues in a terminal. Every App is a row of its own. */
   place_id?: string | null;
   /** F94: the App this row is, by its own App id (its place id, else
    * `cli:<folder>`): the source's own App is never a row. */

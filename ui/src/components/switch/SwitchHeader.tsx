@@ -94,8 +94,8 @@ function sourceSideOf(preflight: PreflightInfoData | null): { sourceTool: string
 
 /** A copy switch's header (the switch's own, where Move doesn't apply):
  * "Switch to Personal", the conversation and the account it is on now,
- * and from → to, the App it continues in following Desktop or CLI as
- * chosen. Before the check answers, the target alone. */
+ * and from → to, the App it continues in: the row picked in the list
+ * (AJ-E213). Before the check answers, the target alone. */
 function CopyHeader({ preflight, target, destination, marks }: { preflight: PreflightInfoData | null; target: string; destination: Destination; marks?: ReactNode }): JSX.Element {
   const desktop = preflight && destination === "desktop" ? destinationsOf(preflight).desktop : null;
   const tool = preflight?.target_tool ?? null;
