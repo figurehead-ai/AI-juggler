@@ -20,7 +20,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { settle } from "./axe-gallery";
-import { NARROW, openTasks, openUsage, WIDE, type Size, type Theme } from "./fixtures/calm-screens";
+import { NARROW, openAccountPage, openAccounts, openAppPage, openTasks, openUsage, WIDE, type Size, type Theme } from "./fixtures/calm-screens";
 
 const STAGE = process.env.AIJ_CALM_CAPTURE;
 const ONLY = process.env.AIJ_CALM_TASK;
@@ -123,6 +123,79 @@ const SCENES: Scene[] = [
       await openUsage(page, theme, size);
       await page.getByTestId("usage-review-open").click();
       await expect(page.getByTestId("review-cost")).toBeVisible();
+    },
+  },
+  // AJ-E3607 — Accounts, an Account's page, an App's page.
+  {
+    task: "AJ-E3607",
+    name: "accounts-busy",
+    sizes: [WIDE, NARROW],
+    full: true,
+    open: async (page, theme, size) => {
+      await openAccounts(page, theme, size, "busy");
+    },
+  },
+  {
+    task: "AJ-E3607",
+    name: "accounts-quiet",
+    sizes: [WIDE],
+    full: true,
+    open: async (page, theme, size) => {
+      await openAccounts(page, theme, size, "quiet");
+    },
+  },
+  {
+    task: "AJ-E3607",
+    name: "accounts-apps",
+    sizes: [WIDE],
+    full: true,
+    open: async (page, theme, size) => {
+      await openAccounts(page, theme, size, "busy", "apps");
+    },
+  },
+  {
+    task: "AJ-E3607",
+    name: "account-out",
+    sizes: [WIDE, NARROW],
+    full: true,
+    open: async (page, theme, size) => {
+      await openAccountPage(page, theme, size, "Claude Pro", "busy");
+    },
+  },
+  {
+    task: "AJ-E3607",
+    name: "account-low",
+    sizes: [WIDE],
+    open: async (page, theme, size) => {
+      await openAccountPage(page, theme, size, "Codex Pro", "busy");
+    },
+  },
+  {
+    task: "AJ-E3607",
+    name: "account-healthy",
+    sizes: [WIDE],
+    full: true,
+    open: async (page, theme, size) => {
+      await openAccountPage(page, theme, size, "Claude Max 20x", "busy");
+    },
+  },
+  {
+    task: "AJ-E3607",
+    name: "app-desktop",
+    sizes: [WIDE, NARROW],
+    full: true,
+    open: async (page, theme, size) => {
+      await openAppPage(page, theme, size, "Claude app · Work Max");
+    },
+  },
+  {
+    task: "AJ-E3607",
+    name: "app-cli",
+    sizes: [WIDE],
+    full: true,
+    open: async (page, theme, size) => {
+      await openAppPage(page, theme, size, "Claude Code CLI · Work Max");
+      await expect(page.getByTestId("account-limits")).toBeVisible();
     },
   },
 ];

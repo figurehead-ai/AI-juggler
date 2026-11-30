@@ -8,6 +8,7 @@
 import { expect, type Page } from "@playwright/test";
 import { GATE_NOW } from "../axe-gallery";
 import { goTo } from "../fixtures";
+import { ACCOUNTS_T0, accountsSeams, type AccountsDay } from "./accounts-calm";
 import { TASKS_FIXTURE, TASKS_SEED } from "./tasks-calm";
 import { PROJECT_GIT, QUOTA_DISPLAY, T0 as USAGE_T0, USAGE_WORLD } from "./usage-world";
 
@@ -61,4 +62,32 @@ export async function openUsage(page: Page, theme: Theme, size: Size, range = "7
   await page.getByTestId("usage-range").getByRole("radio", { name: range, exact: true }).click();
   await expect(page.getByTestId("usage-dashboard").getByTestId("stat-value").first()).not.toHaveText("—");
   await expect(page.getByTestId("usage-dashboard").getByTestId("chart-empty")).toHaveCount(0);
+}
+
+/** Accounts on the places desktop's four Accounts (`accounts-calm.ts`)
+ * on `day`, in its Accounts or its Apps view. */
+export async function openAccounts(page: Page, theme: Theme, size: Size, day: AccountsDay = "busy", view: "accounts" | "apps" = "accounts", motion = false): Promise<void> {
+  await openCalm(page, theme, size, ACCOUNTS_T0, accountsSeams(day), { "aij.accounts.view": view }, motion);
+  await goTo(page, "Accounts");
+  if (view === "accounts") await expect(page.getByTestId("account-card")).toHaveCount(4);
+  else await expect(page.getByTestId("accounts-app").first()).toBeVisible();
+  // The runway read in (no dial waits on its first reading).
+  if (view === "accounts") await expect(page.getByTestId("window-gauge").first()).toBeVisible();
+}
+
+/** An Account's page (its Overview), opened from its card's name. */
+export async function openAccountPage(page: Page, theme: Theme, size: Size, name: string, day: AccountsDay = "busy", motion = false): Promise<void> {
+  await openAccounts(page, theme, size, day, "accounts", motion);
+  await page.getByTestId("account-card").filter({ has: page.getByTestId("account-name").getByText(name, { exact: true }) }).getByTestId("account-page").click();
+  await expect(page.locator("[data-testid='account-page'][data-account-id]")).toBeVisible();
+  await expect(page.getByTestId("account-limits").getByTestId("window-gauge").first()).toBeVisible();
+}
+
+/** An App's page (its Overview), opened from the rail's App header (at
+ * 1280, where the rail is open; then the window at `size`). */
+export async function openAppPage(page: Page, theme: Theme, size: Size, name: string, day: AccountsDay = "busy", motion = false): Promise<void> {
+  await openCalm(page, theme, WIDE, ACCOUNTS_T0, accountsSeams(day), {}, motion);
+  await page.locator(`[data-testid="place-page"][title="Open ${name}'s page"]`).click();
+  await expect(page.getByTestId("page-name")).toHaveText(name);
+  if (size.width !== WIDE.width) await page.setViewportSize(size);
 }
