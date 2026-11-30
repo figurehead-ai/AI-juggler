@@ -290,7 +290,7 @@ pub enum HeldBack {
 #[ts(export, export_to = "../../../ui/src/types/generated/")]
 #[allow(
     clippy::struct_excessive_bools,
-    reason = "a target's facts, each its own: validated, cross-tool, suggested, first run"
+    reason = "a target's facts, each its own: validated, cross-tool, suggested, first run, signed out"
 )]
 pub struct SwitchTargetInfo {
     /// The launch recipe the switch would run under.
@@ -329,22 +329,22 @@ pub struct SwitchTargetInfo {
     /// profile's folder): the switch finishes it, so it's offered, and its
     /// row says so.
     pub first_run: bool,
-    /// 0.4.1 (the rc5 walk): its tool isn't signed in there, in a
-    /// terminal. Its account's room isn't its own to show: the row says
-    /// "Not signed in" instead of a percentage, as New session does.
+    /// AJ-E213: this row's own App isn't signed in (a CLI App whose tool
+    /// isn't signed in in a terminal there). No account's room is its own
+    /// to show: the row says "Not signed in" instead of a percentage, as
+    /// New session does, and it is never suggested.
     pub signed_out: bool,
-    /// 0.4.1: a desktop app profile signed in on its account takes the
-    /// switch (Desktop), whatever the terminal's sign-in: its row shows
-    /// the account's room, and "Terminal: not signed in" beside.
-    pub desktop: bool,
-    /// AJ-E2317: the desktop App this row is (its place id), when it is
-    /// one: Move goes into that App, by this id, never one found again
-    /// from the account. An account with two such Apps lists one row each.
+    /// AJ-E2317, AJ-E213: the desktop App this row is (its place id), when
+    /// it is one: the switch continues in that App (Desktop), and Move
+    /// goes into it, by this id, never one found again from the account.
+    /// `None`: the row is its folder's CLI App (a terminal).
     #[ts(optional = nullable)]
     pub place_id: Option<String>,
     /// F94: the App this row is, by its own App id (a desktop App's place
     /// id, else its folder's CLI App, `cli:<folder>`): the source's own App
-    /// is never a row, another App on its folder can be.
+    /// is never a row, another App on its folder can be. AJ-E213: every
+    /// App is a row of its own, never one folder's row with a destination
+    /// chosen under it.
     pub app_id: String,
     /// Top-2 contributing factors in words.
     pub top_factors: Vec<String>,

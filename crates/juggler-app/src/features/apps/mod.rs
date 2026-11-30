@@ -190,6 +190,33 @@ pub fn users_apps(
         .collect()
 }
 
+/// AJ-E213: the folders whose CLI App isn't one of the user's Apps, by
+/// [`users_apps`]' rule: a folder one desktop profile holds with nothing
+/// counted under its CLI App (`counted`, [`counted_profile_folders`]) and
+/// no name given to it, or one whose CLI App the user hid. The switch
+/// lists no terminal row for these (the profile is that folder's App), as
+/// New session offers no CLI start there (`lib/apps`' `cliRecipes`).
+#[must_use]
+pub fn folders_without_cli_app(apps: &[App], counted: &BTreeSet<String>) -> BTreeSet<String> {
+    let cli = |app: &&App| app.kind == "cli";
+    let named: BTreeSet<&str> = apps
+        .iter()
+        .filter(cli)
+        .filter(|app| app.label.is_some())
+        .filter_map(|app| app.folder_id.as_deref())
+        .collect();
+    let hidden = apps
+        .iter()
+        .filter(cli)
+        .filter(|app| app.hidden)
+        .filter_map(|app| app.folder_id.clone());
+    profile_folders(apps)
+        .into_iter()
+        .filter(|folder| !counted.contains(folder) && !named.contains(folder.as_str()))
+        .chain(hidden)
+        .collect()
+}
+
 /// Names App `id` (`None` or blank: back to its default name).
 ///
 /// # Errors

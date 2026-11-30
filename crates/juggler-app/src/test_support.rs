@@ -455,6 +455,20 @@ pub(crate) fn work_and_home(root: &std::path::Path, native: &str) -> WorkAndHome
     }
 }
 
+/// [`work_and_home`] with beta switches on and the conversations listed,
+/// so a switch from Work offers its beta pairs (the switch list's tests).
+pub(crate) fn work_and_home_switching(root: &std::path::Path, native: &str) -> WorkAndHome {
+    let lab = work_and_home(root, native);
+    crate::settings_policy::app_setting_set_impl(
+        &lab.state,
+        crate::features::validation::BETA_SWITCHES_KEY,
+        "1",
+    )
+    .unwrap();
+    crate::features::conversations::commands::list_impl(&lab.state).unwrap();
+    lab
+}
+
 /// 0.5.2 G45: conversation `id` of `tool` on `account`'s folder in the
 /// index of `state`, as a pass reads it from its file, run in `cwd` and
 /// last active at `last_ms` (a minute after it started); no AI Juggler
