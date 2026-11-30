@@ -8,7 +8,7 @@
 //! on the call's key; the settled hours are kept in derived tables too
 //! (`rollup`), the only writes here.
 
-use rusqlite::{Connection, params};
+use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::error::CoreError;
 use crate::model::TokenCounts;
@@ -209,7 +209,193 @@ fn tokens_at(row: &rusqlite::Row<'_>, first: usize) -> rusqlite::Result<TokenCou
     })
 }
 
+/// AJ-E3704 G6: one day's usage, every folder's.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct DayUsage {
+    /// The tokens (each message once).
+    pub tokens: TokenCounts,
+    /// Conversations with usage (a subagent's or a review's count under
+    /// their conversation).
+    pub sessions: u32,
+    /// Accounts with usage: folders signed in to one Account count once
+    /// (D-62), a folder on none counts alone.
+    pub accounts: u32,
+    /// The project that used the most tokens, by name, through the
+    /// sessions AI Juggler keeps (a conversation it never ran names none).
+    pub busiest: Option<String>,
+    /// The fullest window a measured or computed reading showed.
+    pub peak: Option<WindowPeak>,
+}
+
+/// The fullest window of a day.
+#[derive(Clone, Debug, PartialEq)]
+pub struct WindowPeak {
+    /// The folder the reading was taken for.
+    pub folder: String,
+    /// `five_hour` | `weekly`.
+    pub window: String,
+    /// Percent used.
+    pub used_pct: f64,
+}
+
+/// The folders clause of a day's reads and its values: the day's two
+/// bounds, then each folder id, bound as a value (`?3`, `?4`…), never
+/// spliced.
+fn day_bounds(
+    start_ms: i64,
+    end_ms: i64,
+    folders: Option<&[String]>,
+) -> (String, Vec<Box<dyn rusqlite::ToSql>>) {
+    let narrowed = folders.map_or_else(String::new, |folders| {
+        let marks: Vec<String> = (0..folders.len())
+            .map(|at| format!("?{}", at + 3))
+            .collect();
+        if marks.is_empty() {
+            " WHERE 0".to_owned()
+        } else {
+            format!(" WHERE id IN ({})", marks.join(", "))
+        }
+    });
+    let mut values: Vec<Box<dyn rusqlite::ToSql>> = vec![Box::new(start_ms), Box::new(end_ms)];
+    values.extend(
+        folders
+            .unwrap_or_default()
+            .iter()
+            .map(|folder| Box::new(folder.clone()) as Box<dyn rusqlite::ToSql>),
+    );
+    (narrowed, values)
+}
+
+/// [`UsageHistoryRepo::day`]'s calls of the day, one folder at a time
+/// through the `(account, ts)` index: their owner (D-62), conversation
+/// and tokens. `{folders}` narrows the folders (or is empty).
+const DAY_CALLS: &str =
+    "WITH f(id, owner) AS (SELECT id, COALESCE(subscription_id, id) FROM accounts{folders}),
+    c AS (SELECT f.owner AS owner, e.account AS folder,
+                 COALESCE(d.root_session, e.session) AS conv,
+                 e.input AS input, e.output AS output, e.cache_r AS cache_r,
+                 e.cache_w AS cache_w, e.reasoning AS reasoning
+          FROM f JOIN usage_events e ON e.account = f.id AND e.ts >= ?1 AND e.ts < ?2
+          LEFT JOIN usage_detail d ON d.account = e.account AND d.msg_uuid = e.msg_uuid)";
+
 impl UsageHistoryRepo<'_> {
+    /// AJ-E3704 G6: every folder's usage in `[start_ms, end_ms)` (a local
+    /// day, from the caller), or only `folders`' (an Account's), summed:
+    /// tokens, conversations, Accounts, the busiest project and the fullest
+    /// window read. `None` when nothing was used.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CoreError::Storage`] on SQLite failures.
+    pub fn day(
+        &self,
+        start_ms: i64,
+        end_ms: i64,
+        folders: Option<&[String]>,
+    ) -> Result<Option<DayUsage>, CoreError> {
+        let (narrowed, values) = day_bounds(start_ms, end_ms, folders);
+        let calls_sql = DAY_CALLS.replace("{folders}", &narrowed);
+        let bound = || rusqlite::params_from_iter(values.iter());
+        let (tokens, calls, sessions, accounts) = self
+            .conn
+            .prepare_cached(&format!(
+                "{calls_sql} SELECT TOTAL(input), TOTAL(output), TOTAL(cache_r), TOTAL(cache_w),
+                        TOTAL(reasoning), COUNT(*), COUNT(DISTINCT folder || ':' || conv),
+                        COUNT(DISTINCT owner) FROM c"
+            ))?
+            .query_row(bound(), |row| {
+                #[allow(
+                    clippy::cast_possible_truncation,
+                    clippy::cast_sign_loss,
+                    reason = "SQLite's TOTAL of non-negative integer counts"
+                )]
+                let whole = |at: usize| -> rusqlite::Result<u64> {
+                    Ok(row.get::<_, f64>(at)?.max(0.0) as u64)
+                };
+                Ok((
+                    TokenCounts {
+                        input: whole(0)?,
+                        output: whole(1)?,
+                        cache_read: whole(2)?,
+                        cache_write: whole(3)?,
+                        reasoning: whole(4)?,
+                    },
+                    row.get::<_, i64>(5)?,
+                    row.get::<_, i64>(6)?,
+                    row.get::<_, i64>(7)?,
+                ))
+            })?;
+        if calls == 0 {
+            return Ok(None);
+        }
+        let busiest = self
+            .conn
+            .prepare_cached(&format!(
+                "{calls_sql}, t AS (SELECT folder, conv,
+                        SUM(input + output + cache_r + cache_w) AS n FROM c
+                        WHERE conv IS NOT NULL GROUP BY folder, conv)
+                 SELECT p.name FROM t
+                 JOIN instances i ON i.conversation_id = t.conv
+                 JOIN launch_recipes r ON r.id = i.launch_recipe_id AND r.account_id = t.folder
+                 JOIN projects p ON p.id = i.project
+                 GROUP BY p.id ORDER BY SUM(t.n) DESC, p.name LIMIT 1"
+            ))?
+            .query_row(bound(), |row| row.get::<_, String>(0))
+            .optional()?;
+        let peak = self
+            .conn
+            .prepare_cached(&format!(
+                "SELECT q.account, q.window, q.used_pct FROM (SELECT id FROM accounts{narrowed}) f
+                 JOIN quota_samples q ON q.account = f.id AND q.ts >= ?1 AND q.ts < ?2
+                 WHERE q.confidence IN ('measured', 'computed')
+                 ORDER BY q.used_pct DESC, q.ts DESC LIMIT 1"
+            ))?
+            .query_row(bound(), |row| {
+                Ok(WindowPeak {
+                    folder: row.get(0)?,
+                    window: row.get(1)?,
+                    used_pct: row.get(2)?,
+                })
+            })
+            .optional()?;
+        Ok(Some(DayUsage {
+            tokens,
+            sessions: u32::try_from(sessions).unwrap_or(u32::MAX),
+            accounts: u32::try_from(accounts).unwrap_or(u32::MAX),
+            busiest,
+            peak,
+        }))
+    }
+
+    /// AJ-E3704 G6: a day's print: how many calls it holds, the newest
+    /// call's row and the sum of their tokens, read through the same
+    /// index as [`Self::day`] but summing one column. A late call written
+    /// into the day (or one changed or removed) changes it; a day kept
+    /// with the same print needs no new sum.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CoreError::Storage`] on SQLite failures.
+    pub fn day_print(
+        &self,
+        start_ms: i64,
+        end_ms: i64,
+        folders: Option<&[String]>,
+    ) -> Result<(i64, i64, i64), CoreError> {
+        let (narrowed, values) = day_bounds(start_ms, end_ms, folders);
+        self.conn
+            .prepare_cached(&format!(
+                "SELECT COUNT(*), COALESCE(MAX(e.id), 0),
+                        COALESCE(SUM(e.input + e.output + e.cache_r + e.cache_w), 0)
+                 FROM (SELECT id FROM accounts{narrowed}) f
+                 JOIN usage_events e ON e.account = f.id AND e.ts >= ?1 AND e.ts < ?2"
+            ))?
+            .query_row(rusqlite::params_from_iter(values.iter()), |row| {
+                Ok((row.get(0)?, row.get(1)?, row.get(2)?))
+            })
+            .map_err(CoreError::Storage)
+    }
+
     /// Wraps an open connection.
     #[must_use]
     pub fn new(conn: &Connection) -> UsageHistoryRepo<'_> {

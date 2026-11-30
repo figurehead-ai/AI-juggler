@@ -264,6 +264,86 @@ impl SessionsRepo<'_> {
         Ok(at)
     }
 
+    /// AJ-E3704 G7: appends `id`'s ending (`event`, an
+    /// [`crate::model::ending_event`]) with its facts (`facts`: a JSON
+    /// object, `instance_lifecycle.facts`; `None` keeps the column `NULL`),
+    /// timestamped now. Returns the row's id (for [`Self::set_end_fact`])
+    /// and its time. The app records every ending through one helper
+    /// (`features/sessions/ended.rs`), which calls this.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CoreError::NotFound`] for an unknown Instance, or
+    /// [`CoreError::Storage`] on SQLite failures.
+    pub fn record_ending(
+        &self,
+        id: &SessionId,
+        event: &str,
+        facts: Option<&str>,
+    ) -> Result<(i64, i64), CoreError> {
+        self.get(id)?;
+        let at = Timestamp::now().millis();
+        self.conn.execute(
+            "INSERT INTO instance_lifecycle (session_id, event, at_ms, facts) VALUES (?1, ?2, ?3, ?4)",
+            params![id.as_str(), event, at, facts],
+        )?;
+        Ok((self.conn.last_insert_rowid(), at))
+    }
+
+    /// AJ-E3704 G7: sets one end fact (`key`, a plain name such as
+    /// `edited_files`) on the ending at `rowid`, once: an ending that holds
+    /// it already keeps its value, as `to_epoch` is set once. `true` when
+    /// it was set.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CoreError::Storage`] on SQLite failures.
+    pub fn set_end_fact(&self, rowid: i64, key: &str, value: i64) -> Result<bool, CoreError> {
+        let path = format!("$.{key}");
+        let changed = self.conn.execute(
+            "UPDATE instance_lifecycle SET facts = json_set(COALESCE(facts, '{}'), ?2, ?3) \
+             WHERE rowid = ?1 AND event LIKE 'ended: %' AND json_extract(COALESCE(facts, '{}'), ?2) IS NULL",
+            params![rowid, path, value],
+        )?;
+        Ok(changed > 0)
+    }
+
+    /// AJ-E3704 G7: `id`'s newest ending, `(rowid, at_ms)`; `None` when
+    /// it has none.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CoreError::Storage`] on SQLite failures.
+    pub fn last_ending(&self, id: &SessionId) -> Result<Option<(i64, i64)>, CoreError> {
+        Ok(self
+            .conn
+            .query_row(
+                "SELECT rowid, at_ms FROM instance_lifecycle \
+                 WHERE session_id = ?1 AND event LIKE 'ended: %' ORDER BY rowid DESC LIMIT 1",
+                params![id.as_str()],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .optional()?)
+    }
+
+    /// AJ-E3704 G7: the facts kept on the ending at `rowid` (`None` when
+    /// none were kept or there is no such row).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CoreError::Storage`] on SQLite failures.
+    pub fn end_facts(&self, rowid: i64) -> Result<Option<String>, CoreError> {
+        Ok(self
+            .conn
+            .query_row(
+                "SELECT facts FROM instance_lifecycle WHERE rowid = ?1",
+                params![rowid],
+                |row| row.get::<_, Option<String>>(0),
+            )
+            .optional()?
+            .flatten())
+    }
+
     /// AJ-E2910: [`Self::record_lifecycle`] for many Instances in one
     /// transaction (all or none), at one instant.
     ///

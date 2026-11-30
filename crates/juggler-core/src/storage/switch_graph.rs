@@ -5,7 +5,11 @@
 //! plus exactly three state transitions on an edge (launch fill,
 //! confirm, fail) — there is no update or delete for epochs, edges,
 //! or works, and no path rewrites `created_at`, lineage, or
-//! mechanism. Undo and merge insert compensating rows.
+//! mechanism. Undo and merge insert compensating rows. Each transition
+//! stamps `state_changed_at` in its own `UPDATE` (V58, AJ-E3704 G2):
+//! part of the transition, as `to_epoch` is for launch; an edge from
+//! before V58 keeps `NULL` (no backfill: no finish time is claimed
+//! that nobody measured).
 //!
 //! Invariant S-G2 is structural too: every edge and epoch hangs off
 //! a `work_items` row that references exactly one project, so a
@@ -323,10 +327,26 @@ impl SwitchGraphRepo<'_> {
     /// [`CoreError::Storage`] on SQLite failures (including the
     /// FK check when `to_epoch` does not exist).
     pub fn mark_launched(&self, id: &SwitchEdgeId, to_epoch: &EpochId) -> Result<(), CoreError> {
+        self.mark_launched_at(id, to_epoch, Timestamp::now())
+    }
+
+    /// [`Self::mark_launched`] at `at`: the transition stamps
+    /// `state_changed_at` in the same `UPDATE` (AJ-E3704 G2), so a test
+    /// can step its clock.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::mark_launched`].
+    pub fn mark_launched_at(
+        &self,
+        id: &SwitchEdgeId,
+        to_epoch: &EpochId,
+        at: Timestamp,
+    ) -> Result<(), CoreError> {
         let changed = self.conn.execute(
-            "UPDATE switch_edges SET state = 'launched', to_epoch = ?2
+            "UPDATE switch_edges SET state = 'launched', to_epoch = ?2, state_changed_at = ?3
              WHERE id = ?1 AND state IN ('staged', 'verified')",
-            params![id.as_str(), to_epoch.as_str()],
+            params![id.as_str(), to_epoch.as_str(), at.millis()],
         )?;
         if changed == 0 {
             // Distinguish missing edge from an illegal transition.
@@ -347,9 +367,20 @@ impl SwitchGraphRepo<'_> {
     /// [`CoreError::Storage`] on SQLite failures / illegal
     /// transitions.
     pub fn mark_confirmed(&self, id: &SwitchEdgeId) -> Result<(), CoreError> {
+        self.mark_confirmed_at(id, Timestamp::now())
+    }
+
+    /// [`Self::mark_confirmed`] at `at` (stamps `state_changed_at`: when
+    /// the switch finished, AJ-E3704 G2).
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::mark_confirmed`].
+    pub fn mark_confirmed_at(&self, id: &SwitchEdgeId, at: Timestamp) -> Result<(), CoreError> {
         let changed = self.conn.execute(
-            "UPDATE switch_edges SET state = 'confirmed' WHERE id = ?1 AND state = 'launched'",
-            params![id.as_str()],
+            "UPDATE switch_edges SET state = 'confirmed', state_changed_at = ?2 \
+             WHERE id = ?1 AND state = 'launched'",
+            params![id.as_str(), at.millis()],
         )?;
         if changed == 0 {
             self.edge(id)?;
@@ -391,11 +422,27 @@ impl SwitchGraphRepo<'_> {
         stage: FailureStage,
         reason: &str,
     ) -> Result<(), CoreError> {
+        self.mark_failed_at(id, stage, reason, Timestamp::now())
+    }
+
+    /// [`Self::mark_failed`] at `at` (stamps `state_changed_at`, AJ-E3704
+    /// G2).
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::mark_failed`].
+    pub fn mark_failed_at(
+        &self,
+        id: &SwitchEdgeId,
+        stage: FailureStage,
+        reason: &str,
+        at: Timestamp,
+    ) -> Result<(), CoreError> {
         let changed = self.conn.execute(
             "UPDATE switch_edges
-             SET state = 'failed', fail_stage = ?2, fail_reason = ?3
+             SET state = 'failed', fail_stage = ?2, fail_reason = ?3, state_changed_at = ?4
              WHERE id = ?1 AND state IN ('staged', 'verified', 'launched')",
-            params![id.as_str(), stage.as_str(), reason],
+            params![id.as_str(), stage.as_str(), reason, at.millis()],
         )?;
         if changed == 0 {
             self.edge(id)?;

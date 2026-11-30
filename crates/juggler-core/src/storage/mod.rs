@@ -119,8 +119,8 @@ pub use usage::{
     anchor_settings_key, cap_settings_key,
 };
 pub use usage_history::{
-    GroupCost, HOUR_MS, HourRow, ModelRow, Replace, Rollup, SETTLED_MS, SwitchRow, TurnRow,
-    UsageHistoryRepo, add as add_tokens, thin,
+    DayUsage, GroupCost, HOUR_MS, HourRow, ModelRow, Replace, Rollup, SETTLED_MS, SwitchRow,
+    TurnRow, UsageHistoryRepo, WindowPeak, add as add_tokens, thin,
 };
 
 pub use pre_migration::{KEPT_PRE_MIGRATION_COPIES, pre_migration_copies};
@@ -848,7 +848,7 @@ const V57: &str = schedules::MIGRATION;
 /// memory store and the AI log, ADR-0037 §1.7) follows 0.4.6's V53, its L1
 /// pieces in place (`scripts/migration_clash.py`'s `V54_GATE`); V55 is
 /// AJ-E3210's per-App Account; V56 is Bot's world model (AJ-E3832); V57
-/// is the scheduler's table (AJ-E2027).
+/// is the scheduler's table (AJ-E2027); `feed::V58` the feed's (AJ-E3704).
 const MIGRATIONS: &[&str] = &[
     V1,
     V2,
@@ -907,6 +907,7 @@ const MIGRATIONS: &[&str] = &[
     V55,
     V56,
     V57,
+    feed::V58,
 ];
 
 /// Owner-only (`0600`) on Unix: AI Juggler's data and its copies are no one

@@ -23,6 +23,27 @@ use crate::error::CoreError;
 
 use super::notices::{COLUMNS as NOTICE_COLUMNS, Notice, notice as notice_row};
 
+/// V58 (0.5.4, AJ-E3704, `docs/design/feed-journal-gaps.md`): the feed's
+/// measured times and counts, two nullable columns and no backfill.
+/// `switch_edges.state_changed_at` is when the edge's state last changed
+/// (G2), stamped by each transition; `instance_lifecycle.facts` is an
+/// ending's facts as JSON (G7: the files it left and edited).
+pub(super) const V58: &str = "
+ALTER TABLE switch_edges ADD COLUMN state_changed_at INTEGER;
+ALTER TABLE instance_lifecycle ADD COLUMN facts TEXT;
+";
+
+/// AJ-E3704 G3: the notice kinds that are the feed's history only (a
+/// runway crossing: the alert already told it, the Account page shows the
+/// room): kept and paged here, never in the bell's Earlier list or its
+/// counts (`NoticesRepo::earlier` leaves them out).
+pub const FEED_ONLY_KINDS: &[&str] = &["runway"];
+
+/// A switch's place in the feed: when it finished, when that was
+/// measured, else when it was staged (G2). [`FEED_DERIVED`]'s expression
+/// index is on exactly this, so [`FeedRepo::switches`] is a keyset walk.
+const SWITCH_AT: &str = "COALESCE(e.state_changed_at, e.created_at)";
+
 /// The indexes the feed's reads walk, made on every open (they only make
 /// a read faster: no schema version of their own, so the 0.4 and 0.5
 /// lines' numbered migrations are untouched).
@@ -30,6 +51,7 @@ pub(super) const FEED_DERIVED: &str = "
 CREATE INDEX IF NOT EXISTS idx_notices_resolved ON notices(resolved_at, id);
 CREATE INDEX IF NOT EXISTS idx_instance_lifecycle_at ON instance_lifecycle(at_ms);
 CREATE INDEX IF NOT EXISTS idx_switch_edges_created ON switch_edges(created_at);
+CREATE INDEX IF NOT EXISTS idx_switch_edges_changed ON switch_edges(COALESCE(state_changed_at, created_at));
 CREATE INDEX IF NOT EXISTS idx_task_events_at ON task_events(at, id);
 CREATE INDEX IF NOT EXISTS idx_agent_messages_created ON agent_messages(created_at, seq);
 ";
@@ -134,6 +156,10 @@ pub struct FeedLifecycle {
     pub key: FeedKey,
     /// The event as kept (`ended: error (exit code 1)`, `reviewed`).
     pub event: String,
+    /// An ending's facts as kept (G7, V58: a JSON object, the files it
+    /// left and edited); `None` for an ending from before V58 or one
+    /// whose facts weren't known.
+    pub facts: Option<String>,
     /// The session.
     pub session: FeedSession,
 }
@@ -141,9 +167,14 @@ pub struct FeedLifecycle {
 /// One switch (an edge of the switch graph).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FeedSwitch {
-    /// Where it sits (its `created_at`: the edge keeps no other time
-    /// until F2's G2).
+    /// Where it sits: when it finished (`state_changed_at`, G2) when that
+    /// was measured, else when it was staged (an edge from before V58).
     pub key: FeedKey,
+    /// When it was staged, epoch ms (`created_at`).
+    pub started_ms: i64,
+    /// When it confirmed or failed, epoch ms; `None` for an edge from
+    /// before V58 (never guessed).
+    pub finished_ms: Option<i64>,
     /// The edge.
     pub id: String,
     /// The work it moved: its title and project.
@@ -477,7 +508,7 @@ impl FeedRepo<'_> {
             return Ok(Vec::new());
         }
         let mut query = Query::new(&format!(
-            "SELECT l.rowid AS l_rowid, l.event AS l_event, l.at_ms AS l_at, {SESSION_COLUMNS} \
+            "SELECT l.rowid AS l_rowid, l.event AS l_event, l.at_ms AS l_at, l.facts AS l_facts, {SESSION_COLUMNS} \
              FROM instance_lifecycle l JOIN instances s ON s.id = l.session_id {SESSION_JOINS} WHERE 1"
         ));
         let likes = vec!["l.event LIKE ? ESCAPE '\\'"; prefixes.len()].join(" OR ");
@@ -499,13 +530,15 @@ impl FeedRepo<'_> {
                         rowid: row.get("l_rowid")?,
                     },
                     event: row.get("l_event")?,
+                    facts: row.get("l_facts")?,
                     session: session_of(row)?.unwrap_or_default(),
                 })
             })
     }
 
     /// Switches that finished (confirmed) or failed, newest first, after
-    /// `before`.
+    /// `before`: by when they finished where that was measured, else when
+    /// they were staged (G2, `SWITCH_AT`).
     ///
     /// # Errors
     ///
@@ -520,7 +553,7 @@ impl FeedRepo<'_> {
             return Ok(Vec::new());
         }
         let mut query = Query::new(
-            "SELECT e.rowid AS e_rowid, e.id, e.created_at, w.title, w.project, pr.name AS project_name, \
+            "SELECT e.rowid AS e_rowid, e.id, e.created_at, e.state_changed_at, w.title, w.project, pr.name AS project_name, \
              e.from_account, fa.label AS from_label, e.from_provider, e.to_account, ta.label AS to_label, \
              e.to_provider, e.mechanism, e.state, e.fail_reason, e.fidelity_shown \
              FROM switch_edges e JOIN work_items w ON w.id = e.work_id \
@@ -539,14 +572,18 @@ impl FeedRepo<'_> {
             );
         }
         query
-            .page("e.created_at", "e.rowid", before, rank::SWITCHES, limit)
+            .page(SWITCH_AT, "e.rowid", before, rank::SWITCHES, limit)
             .rows(self.conn, |row| {
+                let started_ms: i64 = row.get("created_at")?;
+                let finished_ms: Option<i64> = row.get("state_changed_at")?;
                 Ok(FeedSwitch {
                     key: FeedKey {
-                        at_ms: row.get("created_at")?,
+                        at_ms: finished_ms.unwrap_or(started_ms),
                         source: rank::SWITCHES,
                         rowid: row.get("e_rowid")?,
                     },
+                    started_ms,
+                    finished_ms,
                     id: row.get("id")?,
                     work_title: row.get("title")?,
                     project_id: row.get("project")?,

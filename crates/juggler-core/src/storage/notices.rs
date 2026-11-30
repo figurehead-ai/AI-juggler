@@ -193,6 +193,10 @@ impl Written {
     }
 }
 
+/// AJ-E3704 G3: [`super::feed::FEED_ONLY_KINDS`] as the bell's reads
+/// leave them out.
+const NOT_FEED_ONLY: &str = "kind NOT IN ('runway')";
+
 /// Typed access to the `notices` and `notice_mutes` tables.
 #[derive(Debug)]
 pub struct NoticesRepo<'a> {
@@ -401,7 +405,7 @@ impl NoticesRepo<'_> {
     ) -> Result<Vec<Notice>, CoreError> {
         let (at, id) = after.unwrap_or((i64::MAX, i64::MAX));
         let mut stmt = self.conn.prepare(&format!(
-            "SELECT {COLUMNS} FROM notices WHERE needs = 0 \
+            "SELECT {COLUMNS} FROM notices WHERE needs = 0 AND {NOT_FEED_ONLY} \
              AND (created_at < ?1 OR (created_at = ?1 AND id < ?2)) \
              ORDER BY created_at DESC, id DESC LIMIT ?3"
         ))?;
@@ -423,11 +427,11 @@ impl NoticesRepo<'_> {
     ///
     /// Returns [`CoreError::Storage`] on SQLite failures.
     pub fn earlier_count(&self) -> Result<u64, CoreError> {
-        let count: i64 =
-            self.conn
-                .query_row("SELECT COUNT(*) FROM notices WHERE needs = 0", [], |row| {
-                    row.get(0)
-                })?;
+        let count: i64 = self.conn.query_row(
+            &format!("SELECT COUNT(*) FROM notices WHERE needs = 0 AND {NOT_FEED_ONLY}"),
+            [],
+            |row| row.get(0),
+        )?;
         Ok(u64::try_from(count).unwrap_or(0))
     }
 
@@ -437,10 +441,10 @@ impl NoticesRepo<'_> {
     ///
     /// Returns [`CoreError::Storage`] on SQLite failures.
     pub fn earlier_kinds_since(&self, since: i64) -> Result<Vec<(String, u64)>, CoreError> {
-        let mut stmt = self.conn.prepare(
-            "SELECT kind, COUNT(*) AS n FROM notices WHERE needs = 0 AND created_at >= ?1 \
-             GROUP BY kind ORDER BY kind",
-        )?;
+        let mut stmt = self.conn.prepare(&format!(
+            "SELECT kind, COUNT(*) AS n FROM notices WHERE needs = 0 AND {NOT_FEED_ONLY} \
+             AND created_at >= ?1 GROUP BY kind ORDER BY kind"
+        ))?;
         let rows = stmt.query_map(params![since], |row| {
             Ok((
                 row.get::<_, String>("kind")?,
@@ -619,5 +623,18 @@ impl NoticesRepo<'_> {
             params![scope, value],
         )?;
         Ok(changed > 0)
+    }
+}
+
+#[cfg(test)]
+mod feed_only_tests {
+    #[test]
+    fn the_bells_reads_leave_out_every_feed_only_kind() {
+        for kind in super::super::feed::FEED_ONLY_KINDS {
+            assert!(
+                super::NOT_FEED_ONLY.contains(&format!("'{kind}'")),
+                "{kind}"
+            );
+        }
     }
 }
