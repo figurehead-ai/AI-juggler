@@ -109,7 +109,7 @@ function ExactWindowRow(): JSX.Element {
         entry === null ? (
           <Chip tone="neutral">Not on this computer</Chip>
         ) : card?.state === "allowed" ? (
-          <Chip tone="success">On</Chip>
+          <Chip tone="neutral"><span aria-hidden="true" className="text-success">✓</span>On</Chip>
         ) : (
           <Button size="sm" variant="secondary" onClick={act} data-testid="desktop-exact-window-setup">
             {card?.primary?.action === "request" ? "Set up…" : "Open System Settings"}
@@ -285,8 +285,8 @@ export function PlaceRow({ place, name: named, linked = true, onForgot }: { plac
         </>
       }
     >
-      {place.paused && <RowNote tone="warning">Open it to start it and keep it alive again.</RowNote>}
-      {place.cannot_start && <RowNote tone="warning">{`Can't be started from here: ${place.cannot_start}.`}</RowNote>}
+      {place.paused && <RowNote tone="note" testId="desktop-place-paused">Open it to start it and keep it alive again.</RowNote>}
+      {place.cannot_start && <RowNote tone="note" testId="desktop-place-cannot-start">{`Can't be started from here: ${place.cannot_start}.`}</RowNote>}
       {error && <RowNote tone="warning">{error}</RowNote>}
     </SettingRow>
   );

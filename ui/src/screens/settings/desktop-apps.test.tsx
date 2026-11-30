@@ -98,6 +98,11 @@ describe("Going to a session", () => {
     });
     expect(seams().__AIJ_OS_ACCESS_CALLS__).toEqual(["request:focus"]);
     await waitFor(() => expect(row.textContent).toContain("On"));
+    // AJ-E3612 (D-117 L1): a permission given is a fact: its ✓ in the
+    // success hue beside neutral words, never a green pill.
+    const on = within(row).getByText("On");
+    expect(on.className).not.toMatch(/success/);
+    expect(within(on).getByText("✓").className).toContain("text-success");
   });
 
   it("has no key to open AI Juggler until one is chosen, refuses ⌥Space, and can turn it off", async () => {

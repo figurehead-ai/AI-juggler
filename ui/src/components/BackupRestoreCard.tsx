@@ -112,24 +112,14 @@ export function BackupRestoreCard(): JSX.Element {
         holds your sign-ins or this computer's identity, and it stays on your disk; nothing is uploaded.
       </p>
       <div className="flex flex-wrap gap-2">
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => void exportNow()}
-          className="rounded-lg border border-hairline px-3 py-1.5 text-xs font-medium text-ink hover:border-accent/50 disabled:text-muted"
-          data-testid="backup-export"
-        >
+        {/* AJ-E3612 (PR-11, PAT-SURF-6/8): the kit's filled secondary, as
+            every other Settings card's actions; no outline, no accent edge. */}
+        <Button size="sm" variant="secondary" disabled={busy} onClick={() => void exportNow()} data-testid="backup-export">
           Back up now…
-        </button>
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => void verify()}
-          className="rounded-lg border border-hairline px-3 py-1.5 text-xs text-ink hover:border-accent/50 disabled:text-muted"
-          data-testid="backup-restore"
-        >
+        </Button>
+        <Button size="sm" variant="secondary" disabled={busy} onClick={() => void verify()} data-testid="backup-restore">
           Restore from a backup…
-        </button>
+        </Button>
       </div>
 
       <div aria-live="polite" className="flex flex-col gap-2 text-label" data-testid="backup-status">
@@ -223,10 +213,12 @@ export function BackupRestoreCard(): JSX.Element {
             </p>
             {phase.plan.other_machine && (
               <p
-                className="rounded-lg border border-warning/40 bg-warning-soft px-3 py-2 text-label text-ink"
+                // AJ-E3612 (COL-5): the consequence on the neutral tone, its
+                // ⚠ the amber mark; never an amber fill behind words.
+                className="rounded-lg bg-surface-2 px-3 py-2 text-label text-ink"
                 data-testid="restore-other-machine"
               >
-                <span aria-hidden="true">⚠ </span>
+                <span aria-hidden="true" className="text-warning">⚠ </span>
                 This backup comes from {phase.plan.manifest.origin.label}: it carries that computer's data, never its identity.
                 This computer keeps its own and must pair again with your other computers.
               </p>

@@ -110,12 +110,15 @@ describe("Local cache", () => {
     seams().__AIJ_CACHE__ = { ...SAMPLE_CACHE, low_disk: true, budget_bytes: 64_000_000, used_bytes: 12_000_000, free_bytes: 3_100_000_000 };
     const row = await section();
     expect(row.textContent).toContain("Using 12 MB of 64 MB.");
-    const warning = within(row).getByRole("status");
-    expect(warning.textContent).toBe("Your disk is nearly full, so the cache keeps to 64 MB and adds nothing until there's room.");
-    // A warning: the app's warning icon and tone, as a notice's.
-    expect(warning.getAttribute("data-tone")).toBe("warning");
-    expect(warning.className).toContain("text-warning");
-    expect(warning.querySelector("svg")).toBeTruthy();
+    const note = row.querySelector<HTMLElement>("[data-tone='note']")!;
+    expect(note.textContent).toBe("Your disk is nearly full, so the cache keeps to 64 MB and adds nothing until there's room.");
+    // AJ-E3612 (D-117): a note (L1): nothing stops, so the quiet info
+    // glyph beside ink-2 words, never amber.
+    expect(note.getAttribute("data-tone")).toBe("note");
+    expect(note.getAttribute("data-level")).toBe("1");
+    expect(note.className).toContain("text-ink-2");
+    expect(note.className).not.toContain("text-warning");
+    expect(note.querySelector("svg")?.getAttribute("class")).toContain("text-muted");
   });
 
   it("summarises off and on in one line", () => {

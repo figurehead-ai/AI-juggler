@@ -132,9 +132,10 @@ export function FloorPane({ anchor }: { anchor?: string }): JSX.Element {
       </PaneSection>
       {settings && settings.hidden.length > 0 && (
         <Disclosure summary={`More: Apps hidden from the Floor (${settings.hidden.length})`} testId="floor-hidden">
-          <ul className="mt-2 flex flex-col divide-y divide-hairline/60 rounded-xl border border-hairline bg-surface">
+          {/* AJ-E3612 (PAT-SURF): a section's card by its tone, rows apart by space. */}
+          <ul className="mt-2 flex flex-col gap-0.5 rounded-card bg-surface p-1.5 inset-ring-1 inset-ring-frame">
             {settings.hidden.map((id) => (
-              <li key={id} className="flex items-center gap-3 px-4 py-2.5" data-testid="floor-hidden-app">
+              <li key={id} className="flex items-center gap-3 rounded-[10px] px-3 py-2" data-testid="floor-hidden-app">
                 <span className="min-w-0 flex-1 truncate text-body text-ink">{nameOf(id)}</span>
                 <Button size="sm" variant="secondary" onClick={() => void floorAppHiddenSet(id, false).then(setSettings)}>
                   Show on the Floor

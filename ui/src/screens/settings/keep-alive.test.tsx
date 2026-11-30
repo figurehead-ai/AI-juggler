@@ -123,6 +123,28 @@ describe("Settings › Desktop apps: your apps", () => {
     expect(within(row).getByRole("switch").hasAttribute("disabled")).toBe(true);
   });
 
+  // AJ-E3612 (D-117): paused and can't-start are facts about the row (L1,
+  // attentionLevel's "kept alive or paused"): each a note, the quiet info
+  // glyph beside ink-2 words, never amber.
+  it("says a paused Keep alive and an App that can't start as notes, never amber", async () => {
+    seams().__AIJ_PLACES__ = {
+      places: [place({ keep_alive: true, paused: "it stopped 3 times in 10 minutes" }), place({ id: "app:claude-app:/Users/you/Profiles/old", instance: "old", profile: "old", label: "Claude · old", cannot_start: "its folder is gone" })],
+    };
+    render(
+      <ConversationsProvider>
+        <DesktopAppsPane />
+      </ConversationsProvider>,
+    );
+    const notes = [await screen.findByTestId("desktop-place-paused"), await screen.findByTestId("desktop-place-cannot-start")];
+    expect(notes.map((note) => note.textContent)).toEqual(["Open it to start it and keep it alive again.", "Can't be started from here: its folder is gone."]);
+    for (const note of notes) {
+      expect(note.dataset.tone).toBe("note");
+      expect(note.dataset.level).toBe("1");
+      expect(note.className).toContain("text-ink-2");
+      expect(note.outerHTML).not.toMatch(/text-warning|text-danger/);
+    }
+  });
+
   it("says where apps come from before any was seen", async () => {
     seams().__AIJ_PLACES__ = { places: [] };
     render(

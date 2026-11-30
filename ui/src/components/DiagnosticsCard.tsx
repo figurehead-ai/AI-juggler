@@ -72,7 +72,8 @@ export function DiagnosticsCard(): JSX.Element {
       </div>
       {preview && (
         <section
-          className="flex flex-col gap-2 rounded-lg border border-hairline p-3"
+          // AJ-E3612 (PAT-SURF-1): an inner area by its tone, no outline.
+          className="flex flex-col gap-2 rounded-lg bg-surface-2 p-3"
           aria-labelledby="diagnostics-title"
           data-testid="diagnostics-preview"
           onKeyDown={(event) => {
@@ -155,7 +156,9 @@ function ResponseTimes(): JSX.Element {
                 <tr key={row.command} className="border-t border-hairline">
                   <td className="py-1 font-mono text-ink">{row.command}</td>
                   <td className="py-1 text-right text-ink">{row.calls}</td>
-                  <td className={"py-1 text-right " + (row.slowestMs >= SLOW_MS ? "text-warning" : "text-ink")}>{ms(row.slowestMs)}</td>
+                  {/* AJ-E3612 (COL-4): a slow time is a figure, set apart by
+                      weight; the Slow line under the table says it in words. */}
+                  <td className={"py-1 text-right text-ink " + (row.slowestMs >= SLOW_MS ? "font-semibold" : "")}>{ms(row.slowestMs)}</td>
                   <td className="py-1 text-right text-ink">{ms(row.lastMs)}</td>
                 </tr>
               ))}

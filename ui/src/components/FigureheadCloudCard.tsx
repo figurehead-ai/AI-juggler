@@ -85,7 +85,8 @@ function FigureheadFlow({ fh }: { fh: Figurehead }): JSX.Element {
         </div>
       )}
       {error && (
-        <p className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-xs text-danger" role="alert">
+        // AJ-E3612 (PAT-SURF, as 0.5.2 G3 for the notice): L3's one tint, no outline.
+        <p className="rounded-lg bg-danger-soft px-3 py-2 text-xs text-danger" role="alert">
           {error}
         </p>
       )}

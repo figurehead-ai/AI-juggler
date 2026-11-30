@@ -104,7 +104,9 @@ export function LocalCacheSection(): JSX.Element {
               checked={info.on}
               testId="cache-switch-row"
               note={error ?? note ?? lowDisk}
-              noteTone={(error ?? note) ? "info" : "warning"}
+              // AJ-E3612: a disk nearly full is a note (L1): the cache
+              // keeps small and nothing stops; This Mac raises the disk.
+              noteTone={(error ?? note) ? "info" : "note"}
               onChange={(on) => apply(cacheSetOn(on), (next) => (next.on ? null : "Turned off. Its files were removed."))}
             />
             <SettingRow icon={IconGauge}
@@ -140,7 +142,7 @@ export function LocalCacheSection(): JSX.Element {
             />
             <li className="px-4 py-3" data-testid="cache-contents">
               <Disclosure summary="What's in it" testId="cache-contents-toggle">
-                <ul className="mt-2 flex flex-col divide-y divide-hairline/60" aria-label="What's in the cache">
+                <ul className="mt-2 flex flex-col gap-0.5" aria-label="What's in the cache">
                   {info.caches.map((row) => (
                     <CacheRow key={row.key} row={row} />
                   ))}

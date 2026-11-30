@@ -87,6 +87,10 @@ describe("AJ-E1009 backup", () => {
     expect(document.body.querySelector("[data-testid='restore-other-machine']")!.textContent).toContain(
       "never its identity",
     );
+    // AJ-E3612 (COL-5): the consequence on the neutral tone, its ⚠ the amber mark, never an amber fill.
+    const other = document.body.querySelector<HTMLElement>("[data-testid='restore-other-machine']")!;
+    expect(other.className).not.toMatch(/warning/);
+    expect(other.querySelector("[aria-hidden='true']")!.className).toContain("text-warning");
     expect(calls()).toEqual(["verify:/Users/dev/move.ajbackup"]);
     expect(document.activeElement).toBe(document.body.querySelector("[data-testid='restore-go']"));
     await act(async () => {
