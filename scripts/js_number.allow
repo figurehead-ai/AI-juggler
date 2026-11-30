@@ -89,6 +89,8 @@ FeedFactsInfo.thread_count                         # a count of things on this M
 FeedItemInfo.at_ms                                 # ms epoch, < 2^53 until year 287396
 FeedItemInfo.rollup_window_ms                      # ms duration, < 2^53 ms is 285,000 years
 FeedLeanInfo.at_ms                                 # ms epoch, < 2^53 until year 287396
+FeedUsageDayInfo.day_ms                            # ms epoch, < 2^53 until year 287396
+FeedUsageDayInfo.tokens                            # tokens, < 2^53 is 9e15 tokens
 FigureheadLinkInfo.expires_at_ms                   # ms epoch, < 2^53 until year 287396
 FigureheadStatusInfo.refreshed_at_ms               # ms epoch, < 2^53 until year 287396
 FleetPeerInfo.last_seen_ms                         # ms epoch, < 2^53 until year 287396

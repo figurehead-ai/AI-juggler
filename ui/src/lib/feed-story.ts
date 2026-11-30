@@ -143,10 +143,10 @@ function usage(item: FeedItemInfo): StoryPart[] {
 }
 
 /** AJ-E3704 G3 (W4, W5): a runway crossing, when the room dropped: its
- * measured share (or "about" for an estimate), or out of room. */
+ * measured share (or "about" for an estimate), or out of room. When it
+ * resets is the room bar's, beside it, never said again on each line. */
 function runway(item: FeedItemInfo, who: string): StoryPart[] {
-  const resets = item.facts.resets_at_ms ? [words(` It resets at ${clock(item.facts.resets_at_ms)}.`)] : [];
-  return [words(`${who} `), ...(gapSentence(item) ?? []), ...resets];
+  return [words(`${who} `), ...(gapSentence(item) ?? [])];
 }
 
 /** AJ-E3704 G6 (W10): a day's usage, in one quiet line. */

@@ -12,7 +12,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { type Page } from "@playwright/test";
 import { expect, gate, test } from "./happo";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { FixtureSet } from "../../src/preview/fixtures";
 import { placesConversations } from "../../src/preview/places";
@@ -607,3 +607,63 @@ for (const theme of ["dark", "light"] as const) {
     await axeClean(page, `the new-update pill ${theme}`);
   });
 }
+
+/**
+ * AJ-E3704 (the journal gaps' four items): a switch at its measured
+ * finish with how long it took (W1), an Account window's crossings and
+ * its reset as one card (W4, W5), yesterday's usage in one quiet line
+ * (W10), and a finished session with the files it changed and left (S12).
+ */
+test.describe("the journal gaps' items", () => {
+  test.use({ locale: "en-US", timezoneId: "UTC" });
+  for (const theme of ["dark", "light"] as const) {
+    test(`home feed — AJ-E3704 a switch's finish, runway crossings, a day's usage, files left — 1280 — ${theme}`, async ({ page }) => {
+      const account = { kind: "account", name: "Work Max", provider: null, folder: "claude-work", folder_label: null, desktop: false } as const;
+      const cli = { kind: "app", name: null, provider: "claude-code", folder: "claude-work", folder_label: "Work Max", desktop: false } as const;
+      const resets = T0 - 20 * 60_000;
+      const windowCard = `rw:Work Max:5-hour:${Math.floor(resets / 60_000)}`;
+      const crossing = (id: string, ago: number, phase: string, meter: number | null) =>
+        feedItem({
+          id, at_ms: T0 - ago, kind: "runway", category: "switches", level: 1, coalesce: windowCard, subject: "Work Max", author: account,
+          facts: { window: "5-hour", meter, phase, resets_at_ms: resets, sessions: 0 },
+          target: { account_id: "claude-work" },
+        });
+      const yesterday = Date.UTC(2024, 9, 12);
+      const feed = [
+        feedItem({
+          id: "w:7", at_ms: T0 - 10 * 60_000, kind: "switch", category: "switches", level: 1, coalesce: "w:edge-7", subject: "Wire the export button",
+          facts: { project: "web-app", project_id: "proj-web", from_label: "Work Max", from_provider: "claude-code", to_label: "Personal", to_provider: "codex", mechanism: "resume", fidelity: "full", duration_ms: 40_000 },
+          target: { project_id: "proj-web" },
+        }),
+        feedItem({ id: "n:30", at_ms: T0 - 15 * 60_000, kind: "reset", category: "switches", level: 1, coalesce: windowCard, subject: "Work Max", author: account, facts: { window: "5-hour", resets_at_ms: resets }, target: { account_id: "claude-work" } }),
+        crossing("n:29", 95 * 60_000, "out", 0),
+        crossing("n:28", 150 * 60_000, "lower", 9),
+        crossing("n:27", 200 * 60_000, "low", 22),
+        feedItem({
+          id: "l:41", at_ms: T0 - 50 * 60_000, kind: "finished", category: "finished", level: 1, coalesce: "s:sess-api", subject: "api", author: cli,
+          facts: { project: "web-app", project_id: "proj-web", duration_ms: 42 * 60_000, dirty_files: 3, edited_files: 5 },
+          target: { session_id: "sess-api", project_id: "proj-web" },
+        }),
+        feedItem({
+          id: `u:${yesterday}`, at_ms: yesterday + 86_400_000 - 1, kind: "usage_day", category: "other", level: 0,
+          facts: { project: "web-app", usage_day: { day_ms: yesterday, tokens: 1_400_000, sessions: 18, accounts: 3, busiest: "web-app", top: { account: "Work Max", window: "weekly", used: 92 } } },
+        }),
+      ];
+      await seed(page, allStatuses, theme, { width: 1280, height: 1000 }, { feed });
+      const sentences = page.getByTestId("feed-sentence");
+      await expect(sentences.filter({ hasText: "AI Juggler copied it over from" })).toContainText("in under a minute.");
+      // One card per Account window: the first crossing, then the next, out
+      // of room, and the reset as its thread.
+      const window = page.getByTestId("feed-card").filter({ hasText: "Work Max dropped to 22% of its 5-hour window." });
+      await expect(window).toHaveCount(1);
+      for (const line of ["dropped to 9% of its 5-hour window.", "ran out of its 5-hour window.", "has room again: its 5-hour window reset."]) await expect(window).toContainText(line);
+      await expect(sentences.filter({ hasText: "finished" }).filter({ hasText: "api" })).toContainText("It changed 5 files; 3 are not committed.");
+      await expect(sentences.filter({ hasText: "Yesterday:" })).toContainText("1.4M new tokens across 3 accounts and 18 sessions. web-app was the busiest. Work Max reached 92% of its weekly window.");
+      await page.mouse.move(0, 0);
+      const shot = await page.getByTestId("feed").screenshot({ path: resolve(OUT, `e3704-journal-gaps-1280-${theme}.png`) });
+      // Also in the run's own output (the pinned container mounts only ui/).
+      writeFileSync(test.info().outputPath(`e3704-journal-gaps-1280-${theme}.png`), shot);
+      await axeClean(page, `the journal gaps' items ${theme}`);
+    });
+  }
+});
