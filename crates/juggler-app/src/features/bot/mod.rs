@@ -8,6 +8,7 @@ pub mod answer;
 pub mod check;
 pub mod claims;
 pub mod clause;
+pub mod clean;
 pub mod commands;
 pub mod dto;
 pub mod general;
