@@ -235,15 +235,20 @@ pub(crate) fn codex_output(output: &str) -> (String, Option<i64>) {
     (output.to_owned(), None)
 }
 
+/// A Claude Code line's message part of `kind` whose `key` is `id`.
+fn claude_part<'a>(line: &'a Value, kind: &str, key: &str, id: &str) -> Option<&'a Value> {
+    line.get("message")?
+        .get("content")?
+        .as_array()?
+        .iter()
+        .find(|item| str_of(item, "type") == Some(kind) && str_of(item, key) == Some(id))
+}
+
 /// The output of `call_id` on its result line.
 fn output_of(line: &Value, call_id: &str) -> Option<(String, Option<i64>)> {
     match line_format(line) {
         TranscriptFormat::ClaudeCode => {
-            let items = line.get("message")?.get("content")?.as_array()?;
-            let item = items.iter().find(|item| {
-                str_of(item, "type") == Some("tool_result")
-                    && str_of(item, "tool_use_id") == Some(call_id)
-            })?;
+            let item = claude_part(line, "tool_result", "tool_use_id", call_id)?;
             content_text(item.get("content")).map(|text| (text, None))
         }
         TranscriptFormat::CodexRollout => {
@@ -264,10 +269,7 @@ fn output_of(line: &Value, call_id: &str) -> Option<(String, Option<i64>)> {
 fn input_of(line: &Value, call_id: &str) -> Option<(String, Value)> {
     match line_format(line) {
         TranscriptFormat::ClaudeCode => {
-            let items = line.get("message")?.get("content")?.as_array()?;
-            let item = items.iter().find(|item| {
-                str_of(item, "type") == Some("tool_use") && str_of(item, "id") == Some(call_id)
-            })?;
+            let item = claude_part(line, "tool_use", "id", call_id)?;
             Some((str_of(item, "name")?.to_owned(), item.get("input")?.clone()))
         }
         TranscriptFormat::CodexRollout => {

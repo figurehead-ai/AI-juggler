@@ -7,14 +7,12 @@ use crate::transcript_tail::TranscriptTail;
 
 const AT: &str = "2026-11-30T10:00:00Z";
 
-fn write(dir: &Path, lines: &[String]) -> (std::path::PathBuf, Vec<u64>) {
-    let path = dir.join("s.jsonl");
-    std::fs::write(&path, lines.join("\n") + "\n").unwrap();
-    let mut at = vec![0];
-    for line in lines {
-        at.push(at.last().unwrap() + line.len() as u64 + 1);
-    }
-    (path, at)
+/// `lines` written as a transcript, and the feed's log of it.
+fn written(dir: &Path, lines: &[String]) -> (std::path::PathBuf, Vec<u64>, TurnLog) {
+    let (path, at) = crate::conversation_media::tests::write(dir, lines);
+    let mut tail = TranscriptTail::<TurnLog>::default();
+    tail.read_all(&path).unwrap();
+    (path, at, tail.log().clone())
 }
 
 fn claude_user(words: &str) -> String {
@@ -46,12 +44,6 @@ fn steps(turn: &FeedTurn) -> Vec<&Step> {
         })
         .flatten()
         .collect()
-}
-
-fn read(path: &Path) -> TurnLog {
-    let mut tail = TranscriptTail::<TurnLog>::default();
-    tail.read_all(path).unwrap();
-    tail.log().clone()
 }
 
 fn detail_of(path: &Path, detail: &Detail, call_id: &str) -> CallDetail {
@@ -113,8 +105,7 @@ fn a_claude_session_carries_each_detail_by_offset() {
             &serde_json::json!({"file_path": "/w/new.md", "content": "one\ntwo\n"}),
         ),
     ];
-    let (path, at) = write(dir.path(), &lines);
-    let log = read(&path);
+    let (path, at, log) = written(dir.path(), &lines);
     let turn = &log.turns()[1];
     let all = steps(turn);
     assert_eq!(all.len(), 6);
@@ -229,8 +220,7 @@ fn claude_codes_own_patch_is_preferred_with_the_files_line_numbers() {
             "structuredPatch": [{"oldStart": 40, "oldLines": 3, "newStart": 40, "newLines": 3, "lines": [" x", "-foo", "+bar", " y"]}]})),
         ),
     ];
-    let (path, _) = write(dir.path(), &lines);
-    let log = read(&path);
+    let (path, _, log) = written(dir.path(), &lines);
     let step = steps(&log.turns()[1])[0];
     let text = detail_of(&path, step.detail.as_ref().unwrap(), "t1").text;
     assert_eq!(
@@ -248,8 +238,7 @@ fn a_huge_output_keeps_its_head_and_its_tail() {
         claude_call("t1", "Bash", &serde_json::json!({"command": "seq"})),
         claude_result("t1", &output, None),
     ];
-    let (path, _) = write(dir.path(), &lines);
-    let log = read(&path);
+    let (path, _, log) = written(dir.path(), &lines);
     let step = steps(&log.turns()[1])[0];
     let shown = detail_of(&path, step.detail.as_ref().unwrap(), "t1");
     assert!(shown.text.len() <= TEXT_MAX + 64);
@@ -282,8 +271,7 @@ fn a_codex_rollout_carries_output_patch_plan_reasoning_and_tokens() {
         serde_json::json!({"timestamp": AT, "type": "event_msg", "payload": {"type": "token_count", "info": {"last_token_usage": {"input_tokens": 1200, "cached_input_tokens": 1000, "output_tokens": 80, "reasoning_output_tokens": 30}}}}).to_string(),
         codex(&serde_json::json!({"type": "message", "role": "assistant", "phase": "final_answer", "content": [{"type": "output_text", "text": "Fixed."}]})),
     ];
-    let (path, at) = write(dir.path(), &lines);
-    let log = read(&path);
+    let (path, at, log) = written(dir.path(), &lines);
     let turn = &log.turns()[1];
     let all = steps(turn);
     // The command: failed by its exit code, its output by offset.
@@ -336,7 +324,7 @@ fn a_detail_whose_line_moved_is_gone_not_wrong() {
         claude_call("t1", "Bash", &serde_json::json!({"command": "ls"})),
         claude_result("t1", "a\nb", None),
     ];
-    let (path, at) = write(dir.path(), &lines);
+    let (path, at, _) = written(dir.path(), &lines);
     assert_eq!(
         call_detail(
             &path,

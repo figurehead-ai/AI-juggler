@@ -696,7 +696,7 @@ const INPUT_CHARS: usize = 300;
 /// signature is a base64 protobuf whose field 2 → 1 → 8 reads
 /// `narration` (the Claude app draws those like words).
 fn is_narration(signature: &str) -> bool {
-    let Some(bytes) = base64(signature) else {
+    let Some(bytes) = conversation_media::decode_base64(signature, signature.len()) else {
         return false;
     };
     let mut found = false;
@@ -748,31 +748,6 @@ fn varint(bytes: &[u8], at: &mut usize) -> Option<u64> {
         }
     }
     None
-}
-
-/// Standard base64 (padding optional); `None` when it isn't.
-fn base64(text: &str) -> Option<Vec<u8>> {
-    let mut out = Vec::with_capacity(text.len() * 3 / 4);
-    let mut buffer = 0u32;
-    let mut bits = 0;
-    for byte in text.bytes() {
-        let value = match byte {
-            b'A'..=b'Z' => byte - b'A',
-            b'a'..=b'z' => byte - b'a' + 26,
-            b'0'..=b'9' => byte - b'0' + 52,
-            b'+' | b'-' => 62,
-            b'/' | b'_' => 63,
-            b'=' => break,
-            _ => return None,
-        };
-        buffer = (buffer << 6) | u32::from(value);
-        bits += 6;
-        if bits >= 8 {
-            bits -= 8;
-            out.push(u8::try_from((buffer >> bits) & 0xff).ok()?);
-        }
-    }
-    Some(out)
 }
 
 fn at_ms(value: &Value) -> Option<i64> {

@@ -580,4 +580,4 @@ fn from_file(file: &Path, folder: Option<&str>) -> Result<Image, Refusal> {
 
 #[cfg(test)]
 #[path = "conversation_media_tests.rs"]
-mod tests;
+pub(crate) mod tests;

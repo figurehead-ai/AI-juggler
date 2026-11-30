@@ -80,7 +80,7 @@ fn text(role: &str, words: &str) -> String {
         .to_string()
 }
 
-fn write(dir: &Path, lines: &[String]) -> (std::path::PathBuf, Vec<u64>) {
+pub(crate) fn write(dir: &Path, lines: &[String]) -> (std::path::PathBuf, Vec<u64>) {
     let path = dir.join("s.jsonl");
     std::fs::write(&path, lines.join("\n") + "\n").unwrap();
     let mut at = vec![0];
@@ -88,6 +88,13 @@ fn write(dir: &Path, lines: &[String]) -> (std::path::PathBuf, Vec<u64>) {
         at.push(at.last().unwrap() + line.len() as u64 + 1);
     }
     (path, at)
+}
+
+/// The feed's log of the transcript at `path`, read whole.
+fn fed(path: &Path) -> TurnLog {
+    let mut tail = TranscriptTail::<TurnLog>::default();
+    tail.read_all(path).unwrap();
+    tail.log().clone()
 }
 
 #[test]
@@ -120,9 +127,8 @@ fn the_feed_keeps_a_picture_by_reference_with_no_pixels() {
         yours_with("look at this", &picture, "image/png"),
     ];
     let (path, at) = write(dir.path(), &lines);
-    let mut tail = TranscriptTail::<TurnLog>::default();
-    tail.read_all(&path).unwrap();
-    let turn = &tail.log().turns()[2];
+    let log = fed(&path);
+    let turn = &log.turns()[2];
     assert_eq!(turn.text(), "look at this");
     let Block::Image(image) = &turn.blocks[1] else {
         unreachable!("a picture after the words: {:?}", turn.blocks)
@@ -134,7 +140,7 @@ fn the_feed_keeps_a_picture_by_reference_with_no_pixels() {
     assert_eq!(image.kind, ImageKind::Inline);
     // No pixels in what the feed holds: the whole log is far smaller
     // than the picture.
-    assert!(format!("{:?}", tail.log().turns()).len() < 4 * 1024);
+    assert!(format!("{:?}", log.turns()).len() < 4 * 1024);
 }
 
 #[test]
@@ -217,9 +223,8 @@ fn a_tool_result_screenshot_rides_on_its_step() {
         text("assistant", "Here it is."),
     ];
     let (path, at) = write(dir.path(), &lines);
-    let mut tail = TranscriptTail::<TurnLog>::default();
-    tail.read_all(&path).unwrap();
-    let reply = &tail.log().turns()[1];
+    let log = fed(&path);
+    let reply = &log.turns()[1];
     let Block::Steps(run) = &reply.blocks[0] else {
         unreachable!("a run")
     };
@@ -265,9 +270,8 @@ fn a_codex_picture_file_is_read_only_inside_the_session_folder() {
     let gif_read = image_at(&path, at[4], 0).unwrap().unwrap();
     assert_eq!(gif_read.format, ImageFormat::Gif);
     // The feed: the call carries its picture, your message its own.
-    let mut tail = TranscriptTail::<TurnLog>::default();
-    tail.read_all(&path).unwrap();
-    let turns = tail.log().turns();
+    let log = fed(&path);
+    let turns = log.turns();
     let Block::Steps(run) = &turns[0].blocks[0] else {
         unreachable!("a run")
     };
@@ -294,9 +298,7 @@ fn r6_a_message_long_only_because_of_its_picture_shows_and_its_picture_draws() {
     ];
     let (path, at) = write(dir.path(), &lines);
     assert!(lines[2].len() > LINE_HOLD_MAX);
-    let mut tail = TranscriptTail::<TurnLog>::default();
-    tail.read_all(&path).unwrap();
-    let log = tail.log();
+    let log = fed(&path);
     assert_eq!(log.skipped(), 0);
     let yours = &log.turns()[2];
     assert_eq!(yours.text(), "the whole screen");
