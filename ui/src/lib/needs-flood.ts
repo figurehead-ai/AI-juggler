@@ -10,7 +10,7 @@
  * disagree on what a flood is or how its groups read.
  */
 import { MACHINE_WORD } from "./machine-words";
-import { brokenParts, brokenWord, type AttentionLevel } from "./attention";
+import { brokenParts, brokenWord, stuckWord, type AttentionLevel } from "./attention";
 
 /** More open needs than this is a flood. */
 export const FLOOD_PAST = 5;
@@ -19,7 +19,8 @@ export const FLOOD_PAST = 5;
  * title's ("1 asks", "4 ask"). */
 const KINDS: Record<string, { one: string; many: string; shortOne: string; shortMany: string }> = {
   asks: { one: "asks you", many: "ask you", shortOne: "asks", shortMany: "ask" },
-  stuck: { one: "probably stuck", many: "probably stuck", shortOne: "probably stuck", shortMany: "probably stuck" },
+  // H36: the rail's and a project's words (a session's stuck is the supervisor's guess).
+  stuck: { one: stuckWord(true).toLowerCase(), many: stuckWord(true).toLowerCase(), shortOne: stuckWord(true).toLowerCase(), shortMany: stuckWord(true).toLowerCase() },
   limit: { one: "limit reached", many: "limits reached", shortOne: "limit", shortMany: "limits" },
   resume: { one: "has room again", many: "have room again", shortOne: "room again", shortMany: "room again" },
   cut_off: { one: "cut off", many: "cut off", shortOne: "cut off", shortMany: "cut off" },

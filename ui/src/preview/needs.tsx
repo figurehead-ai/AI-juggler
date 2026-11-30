@@ -167,6 +167,8 @@ export function previewNeedsOf({
           project_id: item.projectId,
         },
         action: item.need === "limit" ? "limit" : "open",
+        // H36: a session's stuck state is worked out, as the backend says.
+        ...(item.session && item.need === "stuck" ? { probably: item.probably } : {}),
       });
       continue;
     }

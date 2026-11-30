@@ -23,7 +23,7 @@ import { toolSpec } from "./tools";
 import { shortName, tellFactsApart } from "./session-titles";
 import { waitingSince, type NeedRow } from "./waiting";
 import { endedWord } from "./ended-how";
-import { attentionLevel, itemLevel, levelTone } from "./attention";
+import { attentionLevel, itemLevel, levelTone, stuckWord } from "./attention";
 import { withEveryPlace, type TwoPlaces } from "./two-places";
 export { goToWhere } from "./go-to-where"; // moved out, so this list stays within its size
 
@@ -154,7 +154,7 @@ export function needWord(item: Pick<RailItem, "need" | "state" | "probably"> & P
     case "failed":
       return "Stopped with an error";
     case "stuck":
-      return "Probably stuck";
+      return stuckWord(item.probably); // H36: one set of words, the project's too
     case "cut_off":
       return "Cut off: Resume it";
     case "review":
@@ -319,8 +319,8 @@ export interface ItemInputs {
   snoozed?: (row: InstanceInfo) => boolean;
   /** The rail's pins of sessions other apps run, by key (`lib/rail-order`). */
   pins?: ReadonlySet<string>;
-  /** D-49: the backend's Needs you, by item key (its word decides). */
-  needOf?: ReadonlyMap<string, Need>;
+  /** D-49: the backend's Needs you, by item key (its word decides); H36: `probably`, the keys whose state it worked out (else a stuck one is the supervisor's guess). */
+  needOf?: ReadonlyMap<string, Need> & { readonly probably?: ReadonlySet<string> };
 }
 
 /** Every item: AI Juggler's sessions, then the sessions it didn't start. */
@@ -336,11 +336,12 @@ export function itemsOf({ sessions, conversations, projects, seen, snoozed = () 
   if (!needOf) return items;
   return items.map((item) => {
     const need = needOf.get(item.key) ?? null;
-    if (need === item.need) return item;
+    const guessed = need === "stuck" && (needOf.probably?.has(item.key) ?? true); // H36: worked out, or reported
+    if (need === item.need && (item.session === null || guessed === item.probably)) return item;
     // The row's word follows the need (the 0.2 walk, F4: "Done, review it" on Home and in
     // the centre, "Working" on its rail row); D-117: with none, calm (unlit, as uncounted).
     const state: RailState = need === null ? calmState(item) : (NEED_STATE[need] ?? item.state);
-    return { ...item, need, state, probably: item.session ? need === "stuck" : item.probably && state === "asks_you", live: item.live || (item.session !== null && need !== null) };
+    return { ...item, need, state, probably: item.session ? guessed : item.probably && state === "asks_you", live: item.live || (item.session !== null && need !== null) };
   });
 }
 

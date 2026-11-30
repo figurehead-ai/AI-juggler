@@ -9,7 +9,7 @@ import type { InstanceInfo } from "../types/generated/InstanceInfo";
 import type { ConversationInfo } from "./ipc/conversations";
 import type { NoticeInfo } from "./ipc/notices";
 import type { TaskCounts } from "./ipc/tasks";
-import { attentionLevel, highest, noticeLevel, type AttentionLevel } from "./attention";
+import { attentionLevel, highest, noticeLevel, stuckWord, type AttentionLevel } from "./attention";
 import { isActiveStatus } from "../components/indicator";
 import { appOfConversation, appOfSession } from "./app-of";
 import { liveOutside, outside } from "./conversations";
@@ -20,8 +20,18 @@ import { sessionState } from "./rail-items";
  * takes its kind's own). */
 export type ProjectNeeds = { count: number; kinds: Map<string, number>; levels?: Map<string, AttentionLevel> };
 
-/** What a need's row says that a project's needs read. */
-type NeedRow = Pick<NoticeInfo, "kind" | "project_id" | "meter"> & { target: Pick<NoticeInfo["target"], "project_id">; facts?: Parameters<typeof noticeLevel>[0]["facts"] };
+/** What a need's row says that a project's needs read: its level's
+ * facts, and whether its state was worked out (H36, `probably`). */
+type NeedRow = Pick<NoticeInfo, "kind" | "project_id" | "meter"> & { target: Pick<NoticeInfo["target"], "project_id">; facts?: (NonNullable<Parameters<typeof noticeLevel>[0]["facts"]> & { probably?: boolean | null }) | null };
+
+/** H36: a stuck need its tool reported, apart from AI Juggler's guess
+ * (the backend's `facts.probably`), so each is said in its own words. */
+const STUCK_REPORTED = "stuck_reported";
+
+/** The kind a project's needs count a row under. */
+function needKind(row: NeedRow): string {
+  return row.kind === "stuck" && row.facts?.probably !== true ? STUCK_REPORTED : row.kind;
+}
 
 /** The backend's Needs you, by project (one with none is left out). */
 export function needsByProject(rows: readonly NeedRow[]): Map<string, ProjectNeeds> {
@@ -31,18 +41,22 @@ export function needsByProject(rows: readonly NeedRow[]): Map<string, ProjectNee
     if (!id) continue;
     const levels = out.get(id)?.levels ?? new Map<string, AttentionLevel>();
     const entry: ProjectNeeds = out.get(id) ?? { count: 0, kinds: new Map(), levels };
+    const kind = needKind(row);
     entry.count += 1;
-    entry.kinds.set(row.kind, (entry.kinds.get(row.kind) ?? 0) + 1);
-    levels.set(row.kind, highest([levels.get(row.kind) ?? 0, noticeLevel(row)]));
+    entry.kinds.set(kind, (entry.kinds.get(kind) ?? 0) + 1);
+    levels.set(kind, highest([levels.get(kind) ?? 0, noticeLevel(row)]));
     out.set(id, entry);
   }
   return out;
 }
 
-/** Each kind of need in words: one and many ("1 asks you", "2 ask you"). */
+/** Each kind of need in words: one and many ("1 asks you", "2 ask you");
+ * a stuck one as the rail says it (H36, `stuckWord`): "1 probably stuck"
+ * for AI Juggler's guess, "1 stuck" for one its tool reported. */
 const NEED_WORDS: Record<string, [string, string]> = {
   asks: ["asks you", "ask you"],
-  stuck: ["stuck", "stuck"],
+  stuck: [stuckWord(true).toLowerCase(), stuckWord(true).toLowerCase()],
+  [STUCK_REPORTED]: [stuckWord(false).toLowerCase(), stuckWord(false).toLowerCase()],
   limit: ["at its limit", "at their limit"],
   failed: ["failed", "failed"],
   review: ["to review", "to review"],
@@ -52,12 +66,13 @@ const NEED_WORDS: Record<string, [string, string]> = {
 export type NeedPart = { key: string; words: string; level: AttentionLevel };
 
 /** A project's needs, the most pressing first: by level (L3 before L2
- * before a note), then asks, limit, failed, stuck, review. */
+ * before a note), then asks, limit, failed, stuck, review. A part's
+ * `key` is the kind it counts (`stuck_reported`: H36's reported stuck). */
 export function needChips(needs: ProjectNeeds | undefined): NeedPart[] {
   if (!needs) return [];
-  const order = ["asks", "limit", "failed", "stuck", "review"];
+  const order = ["asks", "limit", "failed", "stuck", STUCK_REPORTED, "review"];
   const rank = (kind: string) => (order.includes(kind) ? order.indexOf(kind) : order.length);
-  const levelOf = (kind: string): AttentionLevel => needs.levels?.get(kind) ?? attentionLevel({ need: kind });
+  const levelOf = (kind: string): AttentionLevel => needs.levels?.get(kind) ?? attentionLevel({ need: kind === STUCK_REPORTED ? "stuck" : kind });
   const kinds = [...needs.kinds].sort(([a], [b]) => levelOf(b) - levelOf(a) || rank(a) - rank(b));
   let other = 0;
   let otherLevel: AttentionLevel = 0;

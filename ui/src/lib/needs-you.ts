@@ -9,7 +9,7 @@
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { archivedHere, subscribeArchived, withoutArchived } from "./archived-here";
 import type { HomeNeed, HomeNeedKind } from "./home-needs";
-import { placeWords, type Need, type RailItem } from "./rail-items";
+import { placeWords, type ItemInputs, type Need, type RailItem } from "./rail-items";
 import { readSnooze, forgetSnooze, type SnoozeState } from "./railview";
 import type { AccountInfo } from "../types/generated/AccountInfo";
 import type { InstanceInfo } from "../types/generated/InstanceInfo";
@@ -32,6 +32,9 @@ const HOME_KIND: Record<string, HomeNeedKind> = { asks: "session", stuck: "sessi
 const HOME_ORDER: HomeNeedKind[] = ["session", "limit", "failed", "quota", "signin", "mac", "heavy", "leftovers"];
 const NEED_ORDER = ["asks", "limit", "resume", "failed", "stuck", "review"];
 
+/** The backend's Needs you by rail key, and the keys whose state it worked out (H36). */
+type NeedsOf = NonNullable<ItemInputs["needOf"]>;
+
 export interface BackendNeeds {
   /** What counts now, oldest first (snoozed ones left out). */
   rows: NoticeInfo[];
@@ -41,8 +44,9 @@ export interface BackendNeeds {
   count: number;
   /** The subjects of `rows` ("cap:…", "message:…", "task:…", "s:…"). */
   subjects: ReadonlySet<string>;
-  /** A session's or another app's session's need, by its rail key. */
-  needOf: ReadonlyMap<string, Need>;
+  /** A session's or another app's session's need, by its rail key, and
+   * the keys whose state the backend worked out (H36, `facts.probably`). */
+  needOf: NeedsOf;
   /** The first read hasn't answered yet. */
   loading: boolean;
   /** D-103.6: the needs are known (the first read answered with them):
@@ -67,8 +71,14 @@ export function useBackendNeeds(): BackendNeeds {
   return useMemo(() => {
     const awake = list.items.filter((row) => !row.snoozed);
     const rows = withoutArchived(awake, archived);
-    const needOf = new Map<string, Need>();
-    for (const row of rows) if (SESSION_KINDS.has(row.kind)) needOf.set(row.subject, row.kind as Need);
+    const byKey = new Map<string, Need>();
+    const probably = new Set<string>();
+    for (const row of rows) {
+      if (!SESSION_KINDS.has(row.kind)) continue;
+      byKey.set(row.subject, row.kind as Need);
+      if (row.facts.probably === true) probably.add(row.subject);
+    }
+    const needOf: NeedsOf = Object.assign(byKey, { probably });
     // D-117: only what waits on you or broke (L2, L3) counts, never a note.
     // NY1 (rc3a): the count is the rows' (the bell said 1 over its own
     // "You're all caught up"); the summary's only before the list answers,

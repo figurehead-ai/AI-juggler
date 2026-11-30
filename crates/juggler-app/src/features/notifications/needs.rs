@@ -265,6 +265,14 @@ fn kind_of(
     })
 }
 
+/// H36: an own session's need kind whose state AI Juggler worked out
+/// rather than its tool or its process reporting it: `stuck` is the
+/// AJ-E405 no-output rule's guess (no tool says it is stuck); an ask, a
+/// limit, a failure or a reset are reported.
+fn worked_out(kind: &str) -> bool {
+    kind == "stuck"
+}
+
 /// Another app's session's need: it asks, or it finished something not
 /// looked at since.
 fn conversation_kind(c: &ConversationInfo, seen: Option<i64>) -> Option<&'static str> {
@@ -461,7 +469,12 @@ pub fn work_out<S: std::hash::BuildHasher>(
                 },
                 action: Some(if kind == "limit" { "limit" } else { "open" }.to_owned()),
                 key,
-                ..NeedInput::default()
+                // H36: a stuck state is worked out, never reported, so
+                // every view says "Probably stuck", as the rail does.
+                facts: NoticeFacts {
+                    probably: worked_out(kind).then_some(true),
+                    ..NoticeFacts::default()
+                },
             });
         }
     }
@@ -926,6 +939,8 @@ pub fn refresh_from(state: &Arc<AppState>, sources: &NeedSources, now: i64) -> b
                 &need.title,
                 &need.detail,
                 need.facts.critical,
+                // H36: so is the state's source (worked out or reported).
+                need.facts.probably,
             )
                 .hash(&mut hasher);
         }

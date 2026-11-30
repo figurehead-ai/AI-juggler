@@ -62,7 +62,7 @@ export function stateChip(status: string): {
     case "waiting_user":
       return { label: "Asks you", Icon: IconStateWaiting, tone: "warning" };
     case "stuck":
-      return { label: "Probably stuck", Icon: IconStateStuck, tone: "warning" };
+      return { label: stuckWord(true), Icon: IconStateStuck, tone: "warning" }; // H36: a status is the supervisor's guess
     case "quota_blocked":
       return { label: "Limit reached", Icon: IconStateQuota, tone: "danger" };
     case "finished":
@@ -161,7 +161,7 @@ export function attentionBadge(
     case "waiting_user":
       return { text: "Asks you", tone: "warning" };
     case "stuck":
-      return { text: "Probably stuck", tone: "warning" };
+      return { text: stuckWord(true), tone: "warning" };
     case "quota_blocked":
       return { text: "Limit reached", tone: "danger" };
     // AJ-E2312 1: its limit has reset; it waits to be resumed.
@@ -319,7 +319,7 @@ export const STATE_WORDS: Record<string, string> = {
   starting: "Working",
   running: "Working",
   waiting_user: "Asks you",
-  stuck: "Probably stuck",
+  stuck: stuckWord(true),
   quota_blocked: "Limit reached",
   finished: "Ended",
   stopped: "Ended",
@@ -414,7 +414,7 @@ import { useEffect, useRef, useState } from "react";
  * changes are never conveyed by colour alone. The message is the badge
  * text plus the rule (`Needs you — waiting_prompt`).
  */
-import { attentionWords } from "../lib/attention";
+import { attentionWords, stuckWord } from "../lib/attention";
 export { attentionWords };
 
 export function AttentionAnnouncer({ sessions }: { sessions: InstanceInfo[] }) {

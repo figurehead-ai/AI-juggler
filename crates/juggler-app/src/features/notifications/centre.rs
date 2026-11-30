@@ -261,6 +261,15 @@ pub struct NoticeFacts {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional = nullable)]
     pub critical: Option<bool>,
+    /// H36 (0.5.4): a session's need whose state AI Juggler worked out
+    /// rather than its tool reporting it (a `stuck` need: the AJ-E405
+    /// no-output rule's guess), so every view says "Probably stuck", as
+    /// the rail and Open sessions do; `None`: the state is reported (its
+    /// tool or its process said it). Left out when unset, so the other
+    /// needs' stored data doesn't change.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional = nullable)]
+    pub probably: Option<bool>,
 }
 
 #[derive(Default, serde::Serialize, serde::Deserialize)]
@@ -394,8 +403,9 @@ pub struct NeedInput {
     pub target: NoticeTarget,
     /// The primary action's id.
     pub action: Option<String>,
-    /// The facts its level is read from (H33: a `room` need's critical
-    /// pressure); the rest stay empty for a need.
+    /// The facts its level and words are read from (H33: a `room` need's
+    /// critical pressure; H36: a session's state worked out, not
+    /// reported); the rest stay empty for a need.
     pub facts: NoticeFacts,
 }
 

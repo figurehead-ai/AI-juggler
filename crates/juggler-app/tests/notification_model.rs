@@ -979,6 +979,54 @@ fn the_room_need_is_broken_under_pressure_and_waits_when_tight() {
     );
 }
 
+/// H36 (0.5.4): a session's stuck state is AI Juggler's guess (the
+/// AJ-E405 no-output rule), so its need carries `probably` and every view
+/// says "Probably stuck", as the rail does; a state its tool or its
+/// process reports (an ask, a failure, a limit) carries no such fact. The
+/// tick writes it and the stored notice says it.
+#[test]
+fn a_stuck_need_says_probably_and_a_reported_one_does_not() {
+    let dir = tempfile::tempdir().unwrap();
+    let state = app_state(dir.path());
+    let now = Timestamp::now().millis();
+    let rows = own_rows(
+        &state,
+        dir.path(),
+        &[
+            ("s-stuck", "stuck"),
+            ("s-wait", "waiting_user"),
+            ("s-failed", "failed"),
+            ("s-limit", "quota_blocked"),
+        ],
+    );
+    let sources = needs::NeedSources {
+        sessions: rows,
+        ..needs::NeedSources::default()
+    };
+    let (worked, _) = needs::work_out(&sources, &HashSet::<String>::new());
+    let fact = |key: &str| {
+        worked
+            .iter()
+            .find(|need| need.key == key)
+            .unwrap()
+            .facts
+            .probably
+    };
+    assert_eq!(fact("s:s-stuck"), Some(true));
+    for reported in ["s:s-wait", "s:s-failed", "s:s-limit"] {
+        assert_eq!(fact(reported), None, "{reported}");
+    }
+    // The tick writes it; the window reads it from the stored notice.
+    assert!(needs::refresh_from(&state, &sources, now));
+    let storage = state.storage.lock().unwrap();
+    let stored = centre::open_needs(&storage, now, 10);
+    let of = |kind: &str| stored.iter().find(|row| row.kind == kind).unwrap();
+    assert_eq!(of("stuck").facts.probably, Some(true));
+    for kind in ["asks", "failed", "limit"] {
+        assert_eq!(of(kind).facts.probably, None, "{kind}");
+    }
+}
+
 /// AJ-E2506 R3: what is open now, by app, from the same tick: AI
 /// Juggler's sessions that work or ask, other apps' live ones in the
 /// foreground (an app turned off left out), most first; a snoozed ask

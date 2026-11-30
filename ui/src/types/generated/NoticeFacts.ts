@@ -57,4 +57,13 @@ told?: string | null,
  * ([`attention_level`], the window's `noticeLevel()`). Left out when
  * unset, so the other needs' stored data doesn't change.
  */
-critical?: boolean | null, };
+critical?: boolean | null, 
+/**
+ * H36 (0.5.4): a session's need whose state AI Juggler worked out
+ * rather than its tool reporting it (a `stuck` need: the AJ-E405
+ * no-output rule's guess), so every view says "Probably stuck", as
+ * the rail and Open sessions do; `None`: the state is reported (its
+ * tool or its process said it). Left out when unset, so the other
+ * needs' stored data doesn't change.
+ */
+probably?: boolean | null, };

@@ -26,7 +26,7 @@ describe("a project's needs at their levels", () => {
     expect(parts.map((p) => [p.words, p.level])).toEqual([
       ["2 failed", 3],
       ["1 asks you", 2],
-      ["1 stuck", 2],
+      ["1 probably stuck", 2],
       ["1 to review", 1],
     ]);
     for (const part of parts) expect(part.level).toBe(attentionLevel({ need: part.key }));
@@ -47,7 +47,7 @@ describe("NeedsLine: loud once, the rest quiet", () => {
     expect(within(line).getByTestId("needs-mark").dataset.level).toBe("3");
     const loud = [...line.querySelectorAll(".text-danger, .text-warning")].map((el) => el.textContent);
     expect(loud).toEqual(["1 failed"]);
-    expect(line.textContent).toBe("1 failed· 1 stuck· 1 to review");
+    expect(line.textContent).toBe("1 failed· 1 probably stuck· 1 to review");
     expect(line.outerHTML).not.toMatch(/bg-(warning|danger|accent|live)/);
   });
 
@@ -90,7 +90,7 @@ describe("a Projects row, calm", () => {
     cleanup();
     const loud = row({ needs: needs([["stuck", 1]]) });
     expect(loud.getByTestId("project-row-item").dataset.level).toBe("2");
-    expect(loud.getByTestId("project-row-needs").textContent).toBe("1 stuck");
+    expect(loud.getByTestId("project-row-needs").textContent).toBe("1 probably stuck");
   });
 
   it("something working: a still dot, never a pulse", () => {

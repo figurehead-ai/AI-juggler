@@ -191,6 +191,16 @@ export function appTone(lit: boolean): string {
   return lit ? "app-tone is-lit" : "app-tone";
 }
 
+/** H36: a stuck state in words, one set for every surface (the rail,
+ * Home, Open sessions, a session's chip, a project's row and page): AI
+ * Juggler's guess (the no-output rule; a need's `facts.probably`, which
+ * the backend sets on every stuck need it works out) says so, "Probably
+ * stuck"; one its tool reported, "Stuck". Inside a count, lower case
+ * ("1 probably stuck"). */
+export function stuckWord(probably: boolean): string {
+  return probably ? "Probably stuck" : "Stuck";
+}
+
 /** D-117, said aloud (the a11y fix of 2026-11-15, Happo's snapshots of
  * 83f700ed6: the head read "Needs you ✕ 5"): a level's glyphs (⚠ ✕, the
  * dot, the ring) are decoration, hidden from screen readers; the words
