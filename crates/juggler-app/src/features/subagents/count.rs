@@ -166,7 +166,8 @@ pub fn tick(state: &Arc<AppState>) -> Changed {
 
 /// AJ-E1520 (0.3): every this many passes (10 s), a live session's
 /// subagents' own transcripts are read on (what they ran: the Processes
-/// view's "started by"), within [`LIVE_BUDGET`].
+/// view's "started by"), within [`LIVE_BUDGET`]; AJ-E805 R3: listed,
+/// redacted and saved only when its reader's revision moved.
 const DETAILS_EVERY: u64 = 5;
 
 /// What one such read takes at most, per session.
@@ -186,7 +187,11 @@ fn follow_details(
         .map(|kept| kept.live.values().cloned().collect())
         .unwrap_or_default();
     for entry in live {
-        let Some(listed) = entry.list(LIVE_BUDGET) else {
+        // AJ-E805 R3: listed, redacted and kept again only when its reader
+        // read anything new; a checkpoint a save held back for its 15 s is
+        // still taken.
+        let Some(listed) = entry.follow(LIVE_BUDGET, messages) else {
+            entry.save(cache, dir, messages);
             continue;
         };
         let Ok(cleans) = entry
@@ -468,6 +473,122 @@ mod tests {
     }
 
     use SubagentStatus::{Done, Running, Unknown};
+
+    /// What the app asked of a [`Still`] reader.
+    #[derive(Default)]
+    struct Asked {
+        running: u32,
+        listed: u32,
+        checkpoints: u32,
+    }
+
+    /// A reader that says its revision (moved by the test), counting what
+    /// the app asks of it.
+    struct Still {
+        revision: Arc<std::sync::atomic::AtomicU64>,
+        asked: Arc<Mutex<Asked>>,
+    }
+
+    impl SubagentReader for Still {
+        fn refresh(&mut self) -> std::io::Result<bool> {
+            Ok(true)
+        }
+
+        fn revision(&self) -> Option<u64> {
+            Some(self.revision.load(std::sync::atomic::Ordering::Relaxed))
+        }
+
+        fn subagents(&self) -> Vec<Subagent> {
+            self.asked.lock().unwrap().listed += 1;
+            vec![Subagent {
+                id: "a1".to_owned(),
+                status: Running,
+                depth: 1,
+                ..Subagent::default()
+            }]
+        }
+
+        fn running(&self) -> u64 {
+            self.asked.lock().unwrap().running += 1;
+            1
+        }
+
+        fn checkpoint(&self, _: &juggler_adapter::subagents::TextFilter<'_>) -> Option<Vec<u8>> {
+            self.asked.lock().unwrap().checkpoints += 1;
+            Some(self.revision().unwrap_or_default().to_string().into_bytes())
+        }
+    }
+
+    /// AJ-E805 R3: a reader whose revision stands is neither counted nor
+    /// listed, redacted or saved again; one that moved is, at once.
+    #[test]
+    fn a_reader_whose_revision_stands_is_not_counted_listed_or_saved_again() {
+        let revision = Arc::new(std::sync::atomic::AtomicU64::new(1));
+        let asked = Arc::new(Mutex::new(Asked::default()));
+        let make = |_: &str, _: SubagentScope<'_>| -> Option<Box<dyn SubagentReader>> {
+            Some(Box::new(Still {
+                revision: Arc::clone(&revision),
+                asked: Arc::clone(&asked),
+            }))
+        };
+        let readers = Readers::default();
+        let cache = crate::features::cache::Gate::default();
+        let index = tempfile::tempdir().unwrap();
+        for _ in 0..5 {
+            pass(&readers, vec![followed("s1")], &make, None);
+            follow_details(&readers, &cache, index.path(), true);
+        }
+        assert_eq!(count(&readers, "s1"), Some(1));
+        {
+            let asked = asked.lock().unwrap();
+            assert_eq!(asked.running, 1, "counted once while it stood");
+            assert_eq!(asked.listed, 1, "listed and redacted once");
+            assert_eq!(asked.checkpoints, 1, "saved once");
+        }
+        revision.store(2, std::sync::atomic::Ordering::Relaxed);
+        pass(&readers, vec![followed("s1")], &make, None);
+        follow_details(&readers, &cache, index.path(), true);
+        let asked = asked.lock().unwrap();
+        assert_eq!(asked.running, 2, "moved: counted again");
+        assert_eq!(asked.listed, 2, "moved: listed again");
+        // Its next checkpoint waits out the 15 s between saves, then is
+        // taken even though nothing moves again.
+        assert_eq!(asked.checkpoints, 1);
+    }
+
+    /// AJ-E805 R3: a checkpoint held back by the 15 s between saves is
+    /// still taken on a later details pass with nothing new to read.
+    #[test]
+    fn a_held_back_checkpoint_is_taken_once_its_wait_is_over() {
+        let revision = Arc::new(std::sync::atomic::AtomicU64::new(1));
+        let asked = Arc::new(Mutex::new(Asked::default()));
+        let make = |_: &str, _: SubagentScope<'_>| -> Option<Box<dyn SubagentReader>> {
+            Some(Box::new(Still {
+                revision: Arc::clone(&revision),
+                asked: Arc::clone(&asked),
+            }))
+        };
+        let readers = Readers::default();
+        let cache = crate::features::cache::Gate::default();
+        let index = tempfile::tempdir().unwrap();
+        pass(&readers, vec![followed("s1")], &make, None);
+        follow_details(&readers, &cache, index.path(), true);
+        revision.store(2, std::sync::atomic::Ordering::Relaxed);
+        follow_details(&readers, &cache, index.path(), true);
+        assert_eq!(asked.lock().unwrap().checkpoints, 1, "held back");
+        // The wait is over (as 15 s later).
+        let entry = readers.kept.lock().unwrap().live[&Row::Session("s1".to_owned())].clone();
+        entry.saved.lock().unwrap().at = None;
+        follow_details(&readers, &cache, index.path(), true);
+        assert_eq!(
+            asked.lock().unwrap().checkpoints,
+            2,
+            "taken, nothing re-listed"
+        );
+        assert_eq!(asked.lock().unwrap().listed, 2);
+        follow_details(&readers, &cache, index.path(), true);
+        assert_eq!(asked.lock().unwrap().checkpoints, 2, "and not again");
+    }
 
     #[test]
     fn any_tool_with_a_reader_is_counted_running_only_and_null_until_caught_up() {
