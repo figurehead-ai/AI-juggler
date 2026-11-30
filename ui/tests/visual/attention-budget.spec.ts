@@ -144,6 +144,14 @@
  * node's level its need's, one fill at most, nothing loops, every fold keeps
  * its chevron, axe clean.
  *
+ * AJ-E3616 (the Floor list, calm) adds (xxiii): the Floor list on the
+ * preview's company (a crash, two asks, stuck, a limit, a review), both
+ * themes, 1280 and 1024: each L2 or L3 row loud once (its mark and its
+ * word), every row's level `attentionLevel()`'s for its state, the count
+ * neutral but red while something broke, no fill, nothing loops, axe
+ * clean. The Floor's own HUD is native: its levels and colours are held
+ * by `juggler-floor`'s Rust tests (`scene/overlay_tests.rs`).
+ *
  * D-118 (AJ-E3701, Home's calm pass): Home's loud copy of a need is its
  * pinned zone ("Needs you now"), whose count carries the level as the
  * rail's does; the feed under it is quiet (ix): an item about a need is a
@@ -1597,5 +1605,48 @@ for (const theme of ["dark", "light"] as const) {
         expect(fills.length, `filled accent buttons in ${scene.name}: ${JSON.stringify(fills)}`).toBeLessThanOrEqual(1);
       });
     }
+  }
+}
+
+// (xxiii) AJ-E3616 — the Floor list, calm: the preview's company
+// (`src/preview/floor.ts`) on two floors.
+const FLOOR_NEED: Record<string, string | null> = { crashed: "failed", asks: "asks", stuck: "stuck", limit: "limit", ready: "resume", done: "review", working: null, idle: null, ended: null };
+const FLOOR_PLACES = [
+  { app_id: "cli:work", floor: 0, order: 0 },
+  { app_id: "app:claude-app:work", floor: 0, order: 1 },
+  { app_id: "cli:codex-home", floor: 0, order: 2 },
+  { app_id: "cli:opencode-lab", floor: 1, order: 3 },
+  { app_id: "cli:old", floor: 1, order: 4 },
+];
+for (const theme of ["dark", "light"] as const) {
+  for (const size of [WIDE, NARROW]) {
+    test(`(xxiii) the Floor list is calm — ${size.width}, ${theme}`, async ({ page }) => {
+      await open(page, "typical", theme);
+      await page.setViewportSize(size);
+      await page.evaluate((places) => void ((window as unknown as Record<string, unknown>).__AIJ_FLOOR_PLACES__ = places), FLOOR_PLACES);
+      await page.getByTestId("floor-menu-button").click();
+      await page.getByTestId("floor-menu-list").click();
+      await expect(page.getByTestId("floor-list-floor")).toHaveCount(2);
+      const LIST = "[data-testid='floor-list']";
+      // The count is the count (the rail's Needs you count is apart too): checked below.
+      await budgetHolds(page, "the Floor list", LIST, false, "[data-testid='floor-list-waiting']");
+      // Every row's level is the one rule's for its state; L2 and L3 carry the mark.
+      const rows = await page.getByTestId("floor-list-row").evaluateAll((all) => all.map((row) => ({ state: (row as HTMLElement).dataset.state!, level: Number((row as HTMLElement).dataset.level), marked: row.querySelector(".level-mark") !== null })));
+      expect(rows.length).toBeGreaterThan(5);
+      for (const row of rows) {
+        expect(row.level, row.state).toBe(attentionLevel({ need: FLOOR_NEED[row.state] ?? null }));
+        expect(row.marked, `${row.state}: a mark only at L2 and L3`).toBe(row.level >= 2);
+      }
+      // The count: what waits (L2, L3), red while something broke (the crash).
+      const loud = rows.filter((row) => row.level >= 2).length;
+      await expect(page.getByTestId("floor-list-waiting")).toHaveText(`Waiting on you ${loud}`);
+      expect(await loudWords(page, "[data-testid='floor-list-filters']"), "the count").toEqual([`span "${loud}"`]);
+      const { filled, loudSelected } = await fillsAndSelection(page, LIST);
+      expect(filled, "filled accent buttons").toEqual([]);
+      expect(loudSelected).toEqual([]);
+      expect(await loops(page, LIST)).toBe(0);
+      expect(await foldsKeepChevrons(page, LIST)).toBe(0);
+      expect(await axeOn(page, LIST), "axe on the Floor list").toEqual([]);
+    });
   }
 }
