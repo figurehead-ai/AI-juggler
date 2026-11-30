@@ -93,6 +93,12 @@ recovered: string | null,
  */
 prompts: Array<string>, 
 /**
+ * 0.5.4 H24: the App its Undo's link goes to (where it was), by the
+ * host registry's id: each sheet names that app as the system will.
+ * `None`: that App isn't one AI Juggler knows any more.
+ */
+prompts_app: string | null, 
+/**
  * Its journal, one line per event, for Copy details.
  */
 timeline: Array<string>, 

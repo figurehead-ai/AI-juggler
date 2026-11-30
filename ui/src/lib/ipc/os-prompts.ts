@@ -65,10 +65,12 @@ export async function osPromptPrime(id: string): Promise<OsPromptOutcomeInfo> {
 /** A click about to use what `id` guards: the sheet first when needed.
  * `fromSetting`: the click is the entry's own setting (its "offered
  * again" place), which asks again after an earlier Not now; any other
- * use doesn't (0.5.2 G33, PAT-OSP). */
-export async function osPromptRequest(id: string, options: { fromSetting?: boolean } = {}): Promise<OsPromptOutcomeInfo> {
+ * use doesn't (0.5.2 G33, PAT-OSP). `app`: the desktop app the use is
+ * about (the host registry's id, as a place names it), so the sheet's
+ * picture of the system's dialog names it ("Claude"; 0.5.4 H24). */
+export async function osPromptRequest(id: string, options: { fromSetting?: boolean; app?: string | null } = {}): Promise<OsPromptOutcomeInfo> {
   if (!hasBackend) return previewOutcome(id, "already");
-  return call("os_prompt_request", { id, fromSetting: options.fromSetting ?? null });
+  return call("os_prompt_request", { id, fromSetting: options.fromSetting ?? null, app: options.app ?? null });
 }
 
 /** The sheet's answer for `id`: Continue (`go`) or Not now. */

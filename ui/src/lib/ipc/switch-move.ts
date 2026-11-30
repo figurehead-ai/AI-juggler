@@ -99,9 +99,10 @@ async function moveCall(sessionId: string, targetProfileId: string, takeNotes: b
  * offer's or the record's `prompts`, each asked through the one sheet in
  * turn before anything quits: the move itself never asks. Resolves once
  * each is answered, Not now included (the move still runs and says how to
- * open the conversation). */
-export async function askFirst(prompts: readonly string[] | undefined): Promise<void> {
-  for (const id of prompts ?? []) await osPromptRequest(id).catch(() => undefined);
+ * open the conversation). `app`: the App the link goes to (the offer's or
+ * the record's `prompts_app`), named in each sheet (0.5.4 H24). */
+export async function askFirst(prompts: readonly string[] | undefined, app?: string | null): Promise<void> {
+  for (const id of prompts ?? []) await osPromptRequest(id, { app }).catch(() => undefined);
 }
 
 /** AJ-E2319: a move's stop, typed (its class, what holds the files, its

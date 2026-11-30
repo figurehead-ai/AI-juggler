@@ -20,22 +20,67 @@ use super::quit::Writing;
 use super::{KnownPlace, MoveSystem, open_in, timeline};
 use crate::state::AppState;
 
+/// 0.5.4 H25: how the reopen went. Only a link that went to the App
+/// was expected to show it there; the PL1 walk's Undo, after Not now to
+/// its link's sheet, sent none and still said AI Juggler "couldn't see it
+/// open".
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) enum Reopened {
+    /// Seen open there: what showed it, in words.
+    Seen(String),
+    /// Its link went to the App, but it didn't show open within the cap.
+    NotSeen,
+    /// No link was sent: AI Juggler may not send links to apps yet (Not
+    /// now to the link's sheet).
+    NotSent,
+    /// It couldn't be opened there: why (the App didn't start, the send
+    /// failed).
+    Failed(String),
+    /// The tool has no link to open it by.
+    NoLink,
+}
+
+impl Reopened {
+    /// What showed it open, when it was seen.
+    pub(super) fn seen(&self) -> Option<&str> {
+        match self {
+            Self::Seen(evidence) => Some(evidence),
+            _ => None,
+        }
+    }
+
+    /// The journal's line for it: `seen` (the evidence, or null) and how
+    /// it went.
+    pub(super) fn line(&self) -> serde_json::Value {
+        let how = match self {
+            Self::Seen(_) => "seen",
+            Self::NotSeen => "not_seen",
+            Self::NotSent => "not_sent",
+            Self::Failed(_) => "failed",
+            Self::NoLink => "no_link",
+        };
+        serde_json::json!({ "seen": self.seen(), "how": how })
+    }
+}
+
 /// Opens `request`'s conversation again in the source profile `(id,
-/// place)` and waits for it to show open there. Returns what showed it
-/// open; `None`: not seen within the cap (or no link to open it by).
+/// place)` and waits for it to show open there: what came of it.
 pub(super) fn reopen_where_it_was(
     state: &Arc<AppState>,
     (id, place): (&str, &KnownPlace),
     request: &MoveRequest,
     mover: &dyn InPlaceMove,
     system: &dyn MoveSystem,
-) -> Option<String> {
-    let link = mover.resume_link(&request.conversation)?;
+) -> Reopened {
+    let Some(link) = mover.resume_link(&request.conversation) else {
+        return Reopened::NoLink;
+    };
     let pid = match open_in(state, (id, place), &link, request, (system, &mut || {})) {
         Ok(pid) => pid,
+        Err(why) if why == super::prompts::LINKS_WAIT => return Reopened::NotSent,
         Err(why) => {
             tracing::warn!(target: "juggler::move", "the conversation wasn't opened again where it was: {why}");
-            return None;
+            return Reopened::Failed(why);
         }
     };
     let source = Writing {
@@ -49,8 +94,11 @@ pub(super) fn reopen_where_it_was(
     let seen = system.wait_open(&folders, timeline::OPEN_CAP, &mut || {
         timeline::seen_open(state, (pid, place), &source, None, system)
     });
-    if seen.is_none() {
-        tracing::info!(target: "juggler::move", "the conversation was sent to the source again but not seen open there");
-    }
-    seen
+    seen.map_or_else(
+        || {
+            tracing::info!(target: "juggler::move", "the conversation was sent to the source again but not seen open there");
+            Reopened::NotSeen
+        },
+        Reopened::Seen,
+    )
 }

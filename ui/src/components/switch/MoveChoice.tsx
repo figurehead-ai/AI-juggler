@@ -90,7 +90,7 @@ export function useMoveFlow(sessionId: string, targetProfileId: string, attempt:
     // sheet over this screen, before anything quits; answered (Not now
     // too), the move starts and asks nothing itself.
     setAsking(true);
-    await askFirst(offer?.prompts);
+    await askFirst(offer?.prompts, offer?.prompts_app);
     setAsking(false);
     setPhase({ kind: "moving" });
     const stop = onMoveProgress(setProgress);
@@ -135,7 +135,7 @@ export function useMoveFlow(sessionId: string, targetProfileId: string, attempt:
     if (phase.kind === "moving") return { body: <Moving target={target} holding={holding} progress={progress} />, footer: null };
     if (phase.kind === "moved") {
       return {
-        body: <MoveDone done={phase.done} target={target} source={source} prompts={offer?.prompts} />,
+        body: <MoveDone done={phase.done} target={target} source={source} prompts={offer?.prompts} promptsApp={offer?.prompts_app} />,
         footer: (
           <Button variant="primary" type="button" data-autofocus onClick={close} data-testid="switch-moved-close">
             Done

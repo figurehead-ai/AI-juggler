@@ -24,6 +24,7 @@ export const EXAMPLE_MOVE_OFFER: MoveOfferInfo = {
   bytes: 1_200_000_000,
   app: true,
   prompts: [],
+  prompts_app: null,
   carried: [],
   stays: [],
 };

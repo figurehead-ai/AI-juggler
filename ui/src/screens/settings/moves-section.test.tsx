@@ -28,6 +28,7 @@ const one: MoveRecordInfo = {
   backup_exact: false,
   recovered: null,
   prompts: [],
+  prompts_app: null,
   repair: false,
   timeline: [],
   kept: [],

@@ -35,9 +35,21 @@ const TABLE: &str = include_str!("desktop_apps.json");
 /// tests catch; here it reads as none, never a crash.
 #[must_use]
 pub fn all() -> Vec<HostApp> {
+    rows().to_vec()
+}
+
+/// The table's rows, read once and kept for the run.
+fn rows() -> &'static [HostApp] {
     static ROWS: std::sync::OnceLock<Vec<HostApp>> = std::sync::OnceLock::new();
     ROWS.get_or_init(|| serde_json::from_str(TABLE).unwrap_or_default())
-        .clone()
+}
+
+/// 0.5.4 H24: the row of the desktop app `id` (the host registry's id),
+/// kept for the run: its name can stand where a name must last as long
+/// (the system prompt's picture names the app the link goes to).
+#[must_use]
+pub fn row(id: &str) -> Option<&'static HostApp> {
+    rows().iter().find(|app| app.id == id)
 }
 
 /// The desktop apps of tool `tool` (its adapter's id).
