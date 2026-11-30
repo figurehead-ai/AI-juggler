@@ -9,7 +9,7 @@
  * that stops with an error. Off unless asked, as `calm-captures.spec.ts`:
  *
  *   AIJ_CALM_CAPTURE=before AIJ_PW_PORT=4471 \
- *     pnpm --dir ui exec playwright test tray-calm-captures
+ *     pnpm --dir ui exec playwright test menu-bar-captures
  *
  * JPEGs into `docs/qa/evidence/AJ-E3615/captures/`; never a baseline and
  * never the gallery. Open each one by eye before writing its note.

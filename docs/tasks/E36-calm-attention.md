@@ -447,7 +447,7 @@
 **Research basis**: `docs/research/calm-attention/proposal.md` §(a) rule 3, §(d) M27.
 **Handover note**: —
 
-### AJ-E3615 The menu-bar menu and notifications, calm | Status: TODO | Priority P1 | Effort S | Depends: AJ-E3601, AJ-E3602
+### AJ-E3615 The menu-bar menu and notifications, calm | Status: IN-PROGRESS (2026-11-30: R1–R4, R6 and R7 PASS, `docs/qa/evidence/AJ-E3615/manifest.md`; R5, the persona walk (a day with a crash and two asks), is the release walk batch's, D-137) | Priority P1 | Effort S | Depends: AJ-E3601, AJ-E3602
 **Goal**: The menu-bar icon and macOS notifications speak up for L3, for L2 only if the user asks, and never for L0 or L1.
 **User story**: As someone working in another app, I'm interrupted when a session breaks, not when one finishes normally, unless I chose that.
 **UI**: yes (the menu-bar item and the notifications are drawn by the system; Settings › Notifications is ours)
