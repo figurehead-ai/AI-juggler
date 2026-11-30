@@ -403,7 +403,7 @@
 **Research basis**: `docs/research/calm-attention/proposal.md` §(g) phase C.
 **Handover note**: D-118 keeps first run unchanged in layout; this task changes only its look.
 
-### AJ-E3614 Sheets, dialogs and toasts, calm | Status: IN-PROGRESS (2026-11-30: the audit, the usability answers and the before captures, `docs/qa/evidence/AJ-E3614/manifest.md`) | Priority P1 | Effort M | Depends: AJ-E3601, AJ-E3603
+### AJ-E3614 Sheets, dialogs and toasts, calm | Status: IN-PROGRESS (2026-11-30: R1–R4, R6 and R7 PASS, `docs/qa/evidence/AJ-E3614/manifest.md`; R5, the persona glance and walk, is the release walk batch's, D-137) | Priority P1 | Effort M | Depends: AJ-E3601, AJ-E3603
 **Goal**: Every sheet and dialog has one primary, and a toast is loud only when something broke.
 **User story**: As someone switching a session, the sheet tells me the one choice to make without a row of coloured buttons.
 **UI**: yes

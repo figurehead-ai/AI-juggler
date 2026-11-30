@@ -1,8 +1,9 @@
 # Evidence manifest — AJ-E3614
 
 Task: AJ-E3614 (Sheets, dialogs and toasts, calm, E36, D-117). Status:
-**IN-PROGRESS**: R1 done (the audit, below); the calm pass, the budget,
-axe, the critique and the after captures follow.
+**IN-PROGRESS**: R1–R4, R6 and R7 pass; R5 (the Sonnet persona glance and
+walk by hand, verified by Opus) is **PENDING** for the release walk batch
+(D-137).
 
 The screen pass follows the template in
 [`AJ-E3606/manifest.md`](../AJ-E3606/manifest.md) and reads D-117 with
@@ -10,7 +11,18 @@ D-126 as [`AJ-E3612/manifest.md`](../AJ-E3612/manifest.md) does.
 
 | Claim / Req ID | Command / fixture / live step (exact) | Threshold | Observed | Verdict | Commit SHA | Date | Reviewer |
 |---|---|---|---|---|---|---|---|
-| R1 an audit of the loud elements in every sheet, dialog, popover and toast against the budget, before any change | below, "The audit (2026-11-30, R1)"; before captures `captures/*-before.jpg` (`calm-captures.spec.ts`, `AIJ_CALM_CAPTURE=before AIJ_CALM_TASK=AJ-E3614`: the 27 dialogs N1 opens at 1280, the six busiest at 1024 too, the palette, its preview and its offline line, the update and offline banners, a toast with Undo and a failed one, both themes; 82 captures); the dark 1280 set read by a Sonnet pass and the findings checked by eye and in the code | every loud element listed | 45 lines: 26 over the budget, 11 kept by design, 8 calm; committed before the first code change | PASS | (this commit) | 2026-11-30 | Claude Opus (self) |
+| R1 an audit of the loud elements in every sheet, dialog, popover and toast against the budget, before any change | below, "The audit (2026-11-30, R1)"; before captures `captures/*-before.jpg` (`calm-captures.spec.ts`, `AIJ_CALM_CAPTURE=before AIJ_CALM_TASK=AJ-E3614`: the 27 dialogs N1 opens at 1280, the six busiest at 1024 too, the palette, its preview and its offline line, the update and offline banners, a toast with Undo and a failed one, both themes; 82 captures); the dark 1280 set read by a Sonnet pass and the findings checked by eye and in the code | every loud element listed | 45 lines: 26 over the budget, 11 kept by design, 8 calm; committed before the first code change | PASS | 24d30468d | 2026-11-30 | Claude Opus (self) |
+| R2 the calm pass: one filled primary per sheet; destructive actions red text on a ghost or bordered button, filled only in a destructive confirm; toasts neutral except an L3 one; banners at their level, one tinted block at most; every collapsible kept, chevrons as D-117 point 3 | the fixes D1–D26 below; vitest `src/components/sheets-calm.test.tsx` (7: the toasts' marks and boxes, a failure L3 with the broken Alert's tint and no outline, a note's banner without the fill, the summary panel and the carried tiles, the still running step, the notice marks and tones), `notification-views`, `palette-dialog`, `switch-where`, `limit-dialog` updated to the calm look, with all 87 files that cover the touched components (822 tests); `pnpm lint` clean on every file touched; platform, plain-words, terminology, design-tokens and rich-mode lints OK on them; `debt_baseline.py` no new debt of mine | as the requirement | all pass. One fill per sheet held by R3; destructive actions keep the kit's danger button (the ruling), the kill confirm its red fill; a failure is the one loud toast; the info banner's main action the filled secondary; the limit's carries-over, Why this order? and the rules diff's Show changes gained a chevron, no fold lost one | PASS | 7cb8ca5ac, 9513531c7 | 2026-11-30 | Claude Opus (self) |
+| R3 the attention-budget test extended to the sheet and dialog fixtures | `attention-budget.spec.ts` (xix) on `fixtures/sheets-calm.ts`: N1's 27 dialogs at 1280 (six at 1024 too), the palette (1280, 1024), its preview and offline line, the update and offline banners, a toast with Undo and a failed one, both themes: (i)–(iii) on the shown one, amber or red only where its level says, danger buttons counted apart, ≤ 1 filled accent button (a note's banner and a toast none), (viii), every note L1 (ink-2, muted glyph), (v), (vii), axe | all hold | 82 passed (11.3 min, `AIJ_PW_PORT=4479`). A mutation run (the recovery warning back to its amber fill, the palette row back to the accent) failed "amber fills" and "something chosen in a loud fill", then the code was restored. Home's, the rail's, the header's, a session page's and two Settings panes' budgets re-run after the notice marks changed: 42 passed | PASS | 9ad350694 | 2026-11-30 | Claude Opus (self) |
+| R4 contrast and axe, both themes | the same tests' axe on each scene's area (WCAG 2.0–2.2 A/AA) once what arrives has settled; no new token pairs (ink-2 and muted on surface-2; the kit's secondary on surface-2, already the limit's and Settings'; the broken Alert's tint, already the banner's) | 0 critical or serious | 0 on every scene, both themes, both sizes | PASS | 9ad350694 | 2026-11-30 | Claude Opus (self) |
+| R5 a Sonnet persona glance (5 s and 10 s) and walk by hand, verified by Opus | `docs/qa/0.5-walks/calm-glance.md` on New session, Switch account…, the limit and a failed toast | scores recorded | not run | PENDING: the release walk batch takes every screen pass's walk in one round (D-137) | — | 2026-11-30 | — |
+| R6 the design-quality critique (≥ 4 on every line) | below, "Design critique (R6)", VALIDATION §5's 19 lines | ≥ 4 on every line | lowest 4 | PASS | (this commit) | 2026-11-30 | Claude Opus (self) |
+| R7 before and after captures, each with what changed | `captures/*-{before,after}.jpg`, gallery fixtures only, both themes; each after pair compared by a Sonnet pass and the dark set opened by eye, its findings checked (one fixed: the summary panel's tags) | a note per capture pair | 41 scenes × 2 themes (+ six at 1024): 26 scenes changed (52 after captures kept), 15 byte-identical or changed only in the dimmed screen behind (their after not kept), each described below | PASS | (this commit) | 2026-11-30 | Claude Opus (self) |
+
+**Performance** (a sheet opens in ≤ 150 ms, no regression): the pass
+changes classes, swaps hand-drawn buttons for the kit's, adds three
+chevrons and an Alert in two places; it adds no read and no render. Not
+timed.
 
 ## How D-117 and D-126 meet on sheets (read 2026-11-30)
 
@@ -127,6 +139,116 @@ critique.
 at most one filled accent button, except where a banner adds a second
 over a screen (the update banner's Review on Home: D6). The palette has
 none at rest (its preview's Open is the one fill while a preview shows).
+
+## Design critique (R6)
+
+VALIDATION §5's lines, on the built sheets (the after captures, the
+budget's 82 runs, the code). Most sheets are rich surfaces (§2.3), so
+line 19 is scored; the palette and the toasts are calm ones.
+
+| # | Line | Score | Why |
+|---|---|---|---|
+| 1 | Job | 4 | Each sheet still asks its one question end to end (start, switch, continue, quit, confirm a destructive step); nothing removed, only re-toned. |
+| 2 | Prominence and prime space | 4 | The one decision leads: the primary, the chosen card, the Suggested tag. The summary panel no longer competes with the choice above it. |
+| 3 | Default and folding | 4 | Every fold kept; three gained the app's chevron (the limit's carries-over, Why this order?, the diff's Show changes). |
+| 4 | Mode | 5 | Rich sheets keep §2.2's rich dials (icon tiles, logos, the chosen card's ring, step marks, Recommended); the palette and toasts calm; status colour the same in both (MD-2). |
+| 5 | Matches the mock-up | 5 | DESIGN-SYSTEM §8's worked Move or Copy now matches its drawing: a surface-2 summary panel with icon, muted label and ink value rows, no ring, no rules; the needs-you Alert the one amber. |
+| 6 | Areas and spacing | 4 | No box in a box left in the sheets seen (the wrong account's facts, the limit's cards, the kill sheet's members, the clean-up rows); rows apart by space. |
+| 7 | Colour | 5 | Amber only on the Move's restart Alert, the wrong account's and the backups' ⚠ and New session's out-of-room or signed-out ▲; red only a failure (the toast, a failed return, the offline banner); green only as a ✓; the accent only for the primary, links, focus, the chosen card and the current step. |
+| 8 | Type and hierarchy | 4 | Unchanged: titles, section labels, values in ink, labels muted; a failed return's title in ink with the broken Alert below. |
+| 9 | Actions | 4 | One filled primary per view everywhere measured; the info banner's Review and Restart to update are filled secondaries; Cancel ghost; the hand-made buttons (the wrong account, the isolation offer, the recovery code) are the kit's. |
+| 10 | Serious and destructive choices | 4 | Destructive actions keep the danger button and the kill confirm its red fill, never the default; the recovery code's and the restore's consequences say it on a neutral panel with their ⚠. |
+| 11 | Doors and in-place | 4 | Unchanged: Switch account…, Choose another app, Sign in first, Check again, Show me how. |
+| 12 | Words | 4 | No words changed; the notes keep theirs ("Won't stop it: …", "not started by AI Juggler: left running"). |
+| 13 | States and speed | 4 | Running, done and failed states each said once: the step's still dot, the done tick on the inset tone, a failed return as the broken Alert; empty and blocked lines unchanged. |
+| 14 | Consistency | 5 | One summary panel (FactPanel) for every switch screen, one Alert for notes and failures, one note look (the quiet glyph beside ink-2 words), one neutral tile for every carried thing and every notice. |
+| 15 | Accessibility by hand | 4 | axe clean on every scene both themes; every fold reached and focused by the budget with its chevron; toasts and notes keep their live regions as before (a note in a sheet is not one). |
+| 16 | Hand walk | 4 | Every scene driven at 1280 (and 1024 for six) in both themes from the gallery fixtures and each capture pair described; the persona walk is R5's. |
+| 17 | System prompts | 4 | The OS-prompt priming sheet is untouched in words and structure (PAT-OSP); no new prompt. |
+| 18 | Usability reasoning | 4 | The six answers hold on the built sheets: (2)'s grey summary panel and quiet notes are what the captures show; each (6) watch-for is visible (the limit's grey card, the toast's bare ✓, the error toast's tint, the grey Review, the quiet Won't stop it, the wrong account's ⚠). |
+| 19 | Rich-mode colour | 4 | The rich accent stays where it means chosen, current or the one action; what left was status hue on facts and accent on panels that aren't a choice; the sheets are neither a Christmas tree nor monochrome (rich-mode lint OK). |
+
+**Critique notes, left with reasons.** The limit's two ways on now
+differ by the Suggested tag and the filled button only (the tag shows
+when the ranking suggests it; the fixture's target isn't suggested):
+kept, the accent card repeated the button. The error toast in light
+mode is a larger area of red tint than its old outline: kept, it is the
+one loud toast (L3) and draws as the broken Alert everywhere does. The
+notification centre's tones still map "room again" to the warning glyph
+(the rail's indicator says it the same way, outside this task); the
+three L1 kinds this pass met (leftovers, a paused Keep alive, an App
+that can't start here) are notes. Prices and details' empty table keeps
+its outline (Usage's, AJ-E3608). Copy settings' "Show me how ▸" is still
+an outlined hand-made button (`SwitchSetupTurnOn`): a small follow-up for
+the kit's secondary.
+
+## Captures (R7): what changed in each
+
+Gallery fixtures only; `*-before.jpg` at 24d30468d's tree, `*-after.jpg`
+after 9513531c7. A scene whose after render was byte-identical (or
+differed only in the dimmed screen behind, from other tasks' work) keeps
+its before only.
+
+- **toast-undo-1280**: the ✓ is a bare muted glyph, where it sat in a
+  violet circle; the countdown bar along the foot is grey, not violet.
+- **toast-error-1280**: the failed snooze's toast has no red outline; its
+  mark is a red ✕ (was ! in a red circle) and the toast takes the broken
+  Alert's red tint (in light a pink fill). In the notification centre
+  behind, every notice's icon sits on the neutral tile (no violet, amber
+  or red tile); the reply's icon is amber, not violet.
+- **palette-{1280,1024}**, **palette-preview-1280**: the highlighted row is
+  the selected look (a neutral fill, ink words), where it was violet
+  tinted with violet words and a violet +.
+- **palette-offline-1280**: the "service isn't answering" line is the
+  inset tone with a muted ⓘ, where it was an amber-tinted strip; the
+  highlighted row as above.
+- **banner-update-1280**: Review is the filled grey secondary, not the
+  violet primary; Not now unchanged.
+- **dialog-new-session-{1280,1024}**: the stated choice's panel is the
+  inset grey (it was lavender, violet-navy in dark); its rows, the
+  Suggested tag, the links and Start unchanged.
+- **dialog-the-limit-{1280,1024}**: Continue now and Wait for the reset
+  are both the inset tone with no outline (Continue was violet-tinted,
+  Wait outlined); "see what carries over" ends in a chevron.
+- **dialog-move-or-copy-to-account-{1280,1024}**: What happens is the grey
+  summary panel with no rules between rows and muted row icons (it was
+  violet-tinted with violet icons and hairlines); its tags (1 archived, 3
+  folders gone) sit a tone up on it. The cards, the Restart Alert and Move
+  unchanged.
+- **dialog-the-switch-wizard-1280**, **dialog-the-switch-wizard-confirm-{1280,1024}**,
+  **dialog-the-switch-done-1280**: the same summary panel; on Confirm the
+  Carries ✓ sits on the neutral tile, not a green one; on done the ✓ tile
+  is the inset tone, not green.
+- **dialog-the-switch-wizard-whats-carried-1280**: the headline "Nothing
+  stays behind · 4 go along · 1 recreated" is on the inset tone (was
+  violet) with its ✓ on the neutral tile; each carried thing's tile is
+  neutral with its icon's hue.
+- **dialog-continue-on-another-account-{1280,1024}**: Why this order? ends
+  in a chevron; the cards unchanged.
+- **dialog-the-wrong-account-1280**: no amber outline round the dialog;
+  the title's ⚠ is amber; the facts are on the inset tone without a box;
+  Cancel (ghost) then Check again (filled grey), where both were outlined.
+- **dialog-a-folder-of-its-own-1280**: Cancel is the kit's ghost (no
+  outline); Create the worktree and launch the kit's primary.
+- **dialog-the-recovery-code-1280**: the warning is the inset tone with
+  only its ⚠ amber (was an amber fill and outline); Copy and Save… are
+  filled grey, not outlined.
+- **dialog-clean-up-what-a-session-left-1280**: each "Won't stop it: …" is
+  ink-2 after a muted ⓘ (was amber); no rules between rows.
+- **dialog-copy-settings-into-an-app-1280**: Can copy is a neutral tag
+  with a green ✓ (was green-tinted); Needs a step from you a neutral tag
+  (was amber words).
+- **dialog-rules-and-mcp-servers-1280**: "1 rules file differs" and
+  "Differs from CLAUDE.md" are ink-2 (were amber); Hide changes ends in a
+  chevron; the diff's own colours unchanged.
+- **Unchanged** (before only): the offline banner, Add an app, New
+  project, Quit (both sizes), Re-create the office, Prices and details,
+  Report a bug, Add a machine, a model's download, usage statistics asked
+  again, the restore plan, remove a worktree; keep a project apart and
+  Move to pool changed only in the dimmed project page behind.
+- **Not in a capture, held by vitest or the code:** the kill sheet's
+  refusal and members, switch back's notes and failed return, the low-room
+  note in New session, a warning toast, the parked and reset banners.
 
 ## Redaction checklist (tick before commit)
 
