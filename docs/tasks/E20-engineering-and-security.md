@@ -362,7 +362,8 @@ Every check starts with an allowlist that may only shrink.
 **Research basis**: [release-speed.md](../research/release-speed.md); D-99 in the [decision log](../review/decision-log.md).
 **Handover note**: Planned after 0.4.1 (R2 to R5 each a small PR on main right after the 0.4.1 merge); filed under 0.5 in the roadmap so no 0.4.x check requires it.
 
-### AJ-E2021 Remote configuration, step 1: the signed envelope and its trust rules (ADR-0035, D-129) | Status: IN-PROGRESS (claimed 2026-11-30 by the 0.5.4 remote-config builder, Opus, to finish R4–R6 and the manifest; 2026-11-18: the `juggler-remote-config` crate is built and has had its security review: 892c73813 (canonical bytes, pinned-key verification before any parse, rollback/expiry/channel state, section registry, layer merge, targeting and buckets, fetch through an injected transport), 832eb3b9e (the step-1 tests), 2999e19d1 (the real transport over `juggler-account`'s HTTPS client), the review's fixes 1fa860c64 and 0e2c06e9c and 24fe4cefd, the review itself 2bf8ad4a9, the ADR's updates 9847a53ab; hosting and the default decided in D-129 (4a61042eb). Status rewritten 2026-11-28: R4's setting is back, "Check for configuration updates" in Settings › Privacy, on by default, nothing fetched when off (AJ-E1548, a93bd69bb, `ui/src/screens/settings/PrivacyPane.tsx`), after 9bee6e793 reverted AJ-E2023's Settings check row; 708a46f3a reverted this task's manifest, so it is unwritten again. Not done: R4's evidence, R5, R6) | Priority P0 | Effort L | Depends: ADR-0035
+### AJ-E2021 Remote configuration, step 1: the signed envelope and its trust rules (ADR-0035, D-129) | Status: DONE-EVIDENCED (2026-11-30, the 0.5.4 remote-config builder, Opus: R1–R6 pass, `docs/qa/evidence/AJ-E2021/manifest.md`. This round: R5's app-level fault-injection test and R6's dry run against the last three releases, in CI (`remote-config-check.yml`, and Publish config before signing). Earlier: the crate and its security review, 892c73813, 832eb3b9e, 2999e19d1, the fixes 1fa860c64, 0e2c06e9c, 24fe4cefd, a7af0b37e, the review 2bf8ad4a9; the key `rc-2026-a` pinned 3fb4a6cb1; hosting and the default, D-129; R4's setting, AJ-E1548 a93bd69bb) | Priority P0 | Effort L | Depends: ADR-0035
+**UI**: no (its one visible part, the Settings › Privacy switch, is AJ-E1548's, and AJ-E2023 R3's)
 **Goal**: The app can verify and apply one signed configuration file without trusting the network, and works identically with no file.
 **User story**: As the maintainer, I can switch a feature off or narrow a tool's versions for everyone without a release, and nobody can forge or roll back that file.
 **Requirements**:
@@ -375,13 +376,21 @@ Every check starts with an allowlist that may only shrink.
 **UI/UX reasoning**: invisible by design; the one visible part is the Settings switch and its privacy line (Settings › Privacy, AJ-E1548; first planned under AJ-E2023).
 **Performance budget**: one request a day; verification under 5 ms; nothing at idle.
 **Quality gates**: verify-static; `cargo test -p juggler-remote-config`; the layering check (the crate knows no feature); the security review's findings fixed (security findings block merges).
-**Evidence/validation proof**: `docs/qa/evidence/AJ-E2021/manifest.md`, R1 to R6 (not yet written).
+**Evidence/validation proof**: `docs/qa/evidence/AJ-E2021/manifest.md`, R1 to R6.
 **Visual testing**: n/a.
 **Files to touch**: `crates/juggler-remote-config/`, `crates/juggler-account/`, `docs/adr/0035-remote-config.md`.
 **Research basis**: [ADR-0035](../adr/0035-remote-config.md); D-128 and D-129.
 **Handover note**: ADR-0035's order of work: step 1 (this crate and the compat section) and step 2 (flags and notices) are 0.5; steps 3 (params and endpoints) and 4 (the account layer and the server key) come with the features that need them, in later releases (D-129), and have no task yet.
 
-### AJ-E2022 Remote configuration, steps 2–3: the compat section, the app's wiring and the Publish config workflow (ADR-0035, D-128 point 3, D-129) | Status: IN-PROGRESS (claimed 2026-11-30 by the 0.5.4 remote-config builder, Opus) | Priority P0 | Effort L | Depends: AJ-E2021
+### AJ-E2022 Remote configuration, steps 2–3: the compat section, the app's wiring and the Publish config workflow (ADR-0035, D-128 point 3, D-129) | Status: IN-PROGRESS (2026-11-30, the 0.5.4 remote-config builder, Opus: R1, R2, R4 pass, R4's words now name the tool and version; R3, the first live publish, and V1, the switch screen with Move hidden by a live file, PENDING the maintainer's setup in RELEASING.md "Remote configuration"; `docs/qa/evidence/AJ-E2022/manifest.md`) | Priority P0 | Effort L | Depends: AJ-E2021
+**UI**: yes (the switch screen's Move choice, hidden when the file turns it off)
+**Usability reasoning** (Opus, before building; re-checked on the built screen):
+(1) Someone continuing a session in another Claude profile, who expects the switch screen's "How it continues": Move when it can, else Copy.
+(2) When the file turns Move off for their tool's version, they see Copy alone, the switch as it always worked; no word like "compat", "kill switch" or "remote configuration" is ever shown.
+(3) The value is the maintainer's: a route a tool update broke is hidden for everyone the day it's found, without a release, and comes back when fixed. The user has nothing to do and nothing to read.
+(4) Hidden, never greyed (D-127: the user can't clear it): the Move choice isn't shown. The refusal kept in the offer names the tool and the version in plain words ("Move for Claude Code 2.1.4 is turned off for this version for now while AI Juggler checks it. Copy still works"), for support and diagnostics.
+(5) None: hiding an option asks the system for nothing.
+(6) A Move that was offered yesterday and isn't today could puzzle someone; Copy still does the switch, and Move returns by itself once the file is fixed, without an update.
 **Goal**: A tool's allowed versions, shape-check versions and kill switches can change without a release, and a bad file can't reach people.
 **User story**: As the maintainer, when a tool update breaks a switch route I hide just that route for everyone in a day, and it comes back when I fix it.
 **Requirements**:
@@ -398,7 +407,15 @@ Every check starts with an allowlist that may only shrink.
 **Research basis**: ADR-0035; D-128 point 3; D-129 order.
 **Handover note**: the signing key stays off the repo; Opus owns the review of the workflow.
 
-### AJ-E2023 Remote configuration, step 4: flags (remote: OffOnly, OnOff or Rollout) and notices, with their UI through the D-126 Alert (ADR-0035, D-129) | Status: IN-PROGRESS (claimed 2026-11-30 by the 0.5.4 remote-config builder, Opus) | Priority P1 | Effort M | Depends: AJ-E2021
+### AJ-E2023 Remote configuration, step 4: flags (remote: OffOnly, OnOff or Rollout) and notices, with their UI through the D-126 Alert (ADR-0035, D-129) | Status: IN-PROGRESS (2026-11-30, the 0.5.4 remote-config builder, Opus: R1–R4 pass; the notices in the app-wide band, built this round; V1, the captures in both themes, and Q1, the accessibility gate, PENDING the coordinator's visual round; `docs/qa/evidence/AJ-E2023/manifest.md`) | Priority P1 | Effort M | Depends: AJ-E2021
+**UI**: yes (a notice in the app-wide band; Settings › Privacy "Check for configuration updates")
+**Usability reasoning** (Opus, before building; re-checked on the built screen):
+(1) Any user, often running several AI subscriptions. A notice appears in the band above the screen only when there is something everyone, or everyone on one tool version, should know ("Tool A 2.3 changed how sessions resume"). It looks like every other banner, the one D-126 Alert at its level: a note neutral, needs you amber, broken red. People expect a heads-up with a way to read more and to close it. The setting's name, "Check for configuration updates", says what it does.
+(2) A newcomer sees a title on one line, a sentence or two under it, at most one link with its words ("Read more" unless the file names it) that opens figurehead.ai in the browser, and a close named "Hide the notice: <title>". "Remote configuration", "flag", "serial" and "rollout" are never shown. In Settings › Privacy the row says what is fetched (one small file a day from config.figurehead.ai), that nothing identifying is sent, and that off means the built-in settings; it is on by default, and recommended, because the same file hides an option a tool update broke.
+(3) The value: a known problem reaches people the day it's found, without a release. One place, the app-wide band, for news about the whole app (D-87: never about one account or session), not repeated in the bell. The setting sits only in Settings › Privacy, with the other things that reach the network.
+(4) No file, a bad file, checking off, or no notices: nothing at all in the band, no empty state. The notices' own kill switch (`notices_on`) can silence them for an app version. A dismissed notice stays gone on this Mac.
+(5) None. The fetch is a plain HTTPS request from the app (no permission dialog, no keychain), and "Read more" opens the default browser, which asks nothing; no entry in the OS-prompt registry.
+(6) A notice louder than the facts: prevented, the app caps it (broken only when it names a version this Mac runs). A notice that can't be closed: only one capped at needs you or broken that the file marks so, and the app says it stays until the problem is fixed. A link to an unknown site: dropped by the app, the notice kept. Several at once wait behind "N more notices", the most pressing first.
 **Goal**: A feature can be turned on or off for a share of people, and a short message can reach everyone, both without a release.
 **User story**: As a user, I see a short notice when something needs my attention (a known problem with a tool update), and I can switch off "Check for configuration updates" in Settings.
 **Requirements**:
