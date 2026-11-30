@@ -3622,11 +3622,14 @@ for (const theme of THEMES) {
       await expect(cards).not.toContainText("Verified against");
       await expect(cards).not.toContainText("Terminal");
       await expect(cards).toContainText("one session at a time");
-      await expect(cards).toContainText("Install Gemini CLI →");
+      // AJ-E3619: a tool not installed is never a choice; More tools lists it with its install page.
+      await expect(cards.getByTestId("add-more-toggle")).toContainText("not on this Mac");
       await page.screenshot({
         path: resolve(GALLERY, `38-flows-cde/c-provider-cards-${vp.name}-${theme}.png`),
         fullPage: true,
       });
+      await cards.getByTestId("add-more-toggle").click();
+      await expect(cards).toContainText("Install Gemini CLI");
     });
 
     // The 0.0.11 report: Codex found, its version check failed (opened

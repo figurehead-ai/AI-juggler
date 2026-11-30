@@ -34,6 +34,8 @@ export interface PreviewHero {
   sub?: ReactNode;
   /** Not named yet: the name it will take, in a quieter ink. */
   pending?: boolean;
+  /** Its words wrap instead of ending in "…" (a notification's title). */
+  wrap?: boolean;
 }
 
 export function FlowPreview({
@@ -60,12 +62,12 @@ export function FlowPreview({
         {label}
       </p>
       {hero && (
-        <div className="mx-3 flex min-w-0 items-center gap-3 rounded-[10px] bg-surface-2 px-3.5 py-3" data-testid={`${testId}-hero`}>
+        <div className={"mx-3 flex min-w-0 gap-3 rounded-[10px] bg-surface-2 px-3.5 py-3 last:mb-3 " + (hero.wrap ? "items-start" : "items-center")} data-testid={`${testId}-hero`}>
           {hero.logo && <span className="flex shrink-0">{hero.logo}</span>}
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
             {hero.eyebrow && <span className="flex min-w-0 items-center gap-2 text-label text-muted">{hero.eyebrow}</span>}
-            <span className={"truncate type-section " + (hero.pending ? "text-ink-2" : "")}>{hero.title}</span>
-            {hero.sub && <span className="truncate text-meta text-ink-2">{hero.sub}</span>}
+            <span className={(hero.wrap ? "" : "truncate ") + "type-section " + (hero.pending ? "text-ink-2" : "")}>{hero.title}</span>
+            {hero.sub && <span className={(hero.wrap ? "" : "truncate ") + "text-meta text-ink-2"}>{hero.sub}</span>}
           </span>
         </div>
       )}

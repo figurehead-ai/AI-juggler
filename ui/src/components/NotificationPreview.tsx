@@ -38,6 +38,7 @@ export function NotificationPreview({ kind, onStatus }: { kind: NotifyKind; onSt
           ),
           title: example.title,
           sub: example.line,
+          wrap: true,
         }}
       />
       <div className="flex flex-wrap items-center gap-2">

@@ -57,7 +57,8 @@ for (const theme of ["dark", "light"] as const) {
     ]) {
       await expect(card.getByLabel(label)).not.toBeChecked();
     }
-    await card.scrollIntoViewIfNeeded();
+    // AJ-E3619: from the pane's own title and line.
+    await page.getByTestId("settings-pane-notifications").evaluate((pane) => pane.scrollIntoView({ block: "start" }));
     await page.mouse.move(0, 0);
     await page.screenshot({ path: resolve(OUT, `settings-off-1280x800-${theme}.png`) });
     await axe(page, `notifications off ${theme}`);
