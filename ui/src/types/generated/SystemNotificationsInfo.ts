@@ -33,7 +33,8 @@ left_behind: boolean,
  */
 quota: boolean, 
 /**
- * AJ-E2501: a session crashed and was started again.
+ * AJ-E2501: a session crashed and was started again; AJ-E3615: or
+ * stopped with an error.
  */
 crash: boolean, 
 /**

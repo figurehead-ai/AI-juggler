@@ -29,6 +29,10 @@ static SHOW: OnceLock<Show> = OnceLock::new();
 /// forward, as an unknown id does).
 const FIRST_ID: i32 = 1_547;
 
+/// AJ-E3615: the system's default notification sound, by the name the
+/// plugin's macOS path reads as `NSUserNotificationDefaultSoundName`.
+const DEFAULT_SOUND: &str = "NSUserNotificationDefaultSoundName";
+
 /// Delivers `outgoing` from background work: only once the entry is
 /// primed (or `gate` says so), so the system never asks with nobody told.
 /// Whether it was shown.
@@ -73,6 +77,7 @@ pub fn show_first() {
             id: FIRST_ID,
             title: crate::edition::current().app_name().to_owned(),
             body: "Notifications are on. You can choose which in Settings.".to_owned(),
+            sound: false,
         });
     }
 }
@@ -83,13 +88,17 @@ pub fn connect(app: &tauri::AppHandle, state: &Arc<AppState>) {
     use tauri_plugin_notification::NotificationExt;
     let shower = app.clone();
     let _ = SHOW.set(Box::new(move |outgoing: &Outgoing| {
-        let _ = shower
+        let mut builder = shower
             .notification()
             .builder()
             .id(outgoing.id)
             .title(&outgoing.title)
-            .body(&outgoing.body)
-            .show();
+            .body(&outgoing.body);
+        // AJ-E3615 (D-117): only what broke plays the system's sound.
+        if outgoing.sound {
+            builder = builder.sound(DEFAULT_SOUND);
+        }
+        let _ = builder.show();
     }));
     state.notifier.set_sink(Box::new(|outgoing: &Outgoing| {
         if let Some(show) = SHOW.get() {

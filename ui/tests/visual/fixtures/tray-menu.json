@@ -1,62 +1,67 @@
 {
-  "title": "2",
-  "tooltip": "AI Juggler · 2 things need you",
+  "alert": "none",
   "lines": [
     {
-      "type": "heading",
-      "text": "Needs you · 2"
+      "text": "Needs you · 2",
+      "type": "heading"
     },
     {
-      "type": "item",
       "id": "tray:notice:1",
-      "text": "“Docs bot” needs your reply · 24 m"
+      "level": 2,
+      "probably": false,
+      "text": "“Docs bot” needs your reply · 24 m",
+      "type": "need"
     },
     {
-      "type": "item",
       "id": "tray:notice:2",
-      "text": "Work Max is almost out of room · 7%"
+      "level": 2,
+      "probably": false,
+      "text": "Work Max is almost out of room · 7%",
+      "type": "need"
     },
     {
-      "type": "item",
       "id": "tray:centre",
-      "text": "To review · 1"
+      "text": "To review · 1",
+      "type": "item"
     },
     {
       "type": "separator"
     },
     {
-      "type": "heading",
-      "text": "Open now · 10 · 4 working"
+      "text": "Open now · 10 · 4 working",
+      "type": "heading"
     },
     {
-      "type": "note",
-      "text": "Claude app · 6 · Codex in ChatGPT · 3 · Terminal · 1"
+      "text": "Claude app · 6 · Codex in ChatGPT · 3 · Terminal · 1",
+      "type": "note"
     },
     {
       "type": "separator"
     },
     {
-      "type": "item",
       "id": "tray:open",
-      "text": "Open AI Juggler"
+      "text": "Open AI Juggler",
+      "type": "item"
     },
     {
-      "type": "item",
       "id": "tray:new-session",
-      "text": "New session…"
+      "text": "New session…",
+      "type": "item"
     },
     {
-      "type": "item",
       "id": "floor:open",
-      "text": "The Floor"
+      "text": "The Floor",
+      "type": "item"
     },
     {
       "type": "separator"
     },
     {
-      "type": "item",
       "id": "tray:quit",
-      "text": "Quit AI Juggler"
+      "text": "Quit AI Juggler",
+      "type": "item"
     }
-  ]
+  ],
+  "title": "2",
+  "tooltip": "AI Juggler · 2 things need you"
 }

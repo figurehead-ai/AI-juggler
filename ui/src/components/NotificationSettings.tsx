@@ -64,7 +64,8 @@ const KINDS: { id: keyof SystemNotificationsInfo; label: string; hint: string; w
   { id: "left_behind", label: "A session leaves something running", hint: "It ended and left processes running, such as a dev server. Once per session.", when: "a session leaves something running" },
   // AJ-E2501: what AI Juggler notices itself.
   { id: "quota", label: "An account is almost out of room", hint: "Its 5-hour or weekly window is nearly used up. Once until it resets.", when: "an account is almost out of room" },
-  { id: "crash", label: "A session crashes and is restarted", hint: "It crashed and AI Juggler started it again, if you let it.", when: "a session crashes and is restarted" },
+  // AJ-E3615 (D-117): a session that broke (L3) reaches you under this switch too.
+  { id: "crash", label: "A session crashes or stops with an error", hint: "It stopped with an error, or crashed and AI Juggler started it again.", when: "a session crashes or stops with an error" },
   { id: "reset", label: "An account has room again", hint: "Its window reset after it was almost out.", when: "an account has room again" },
   { id: "this_mac", label: `${THIS_MACHINE} is getting tight`, hint: `Memory, disk or heat near its limit, as ${THIS_MACHINE} shows it.`, when: `${THIS_MACHINE} gets tight` },
   // AJ-E3817: on by default; the user asked for each watch when they set it.

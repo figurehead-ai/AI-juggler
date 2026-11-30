@@ -122,12 +122,26 @@ pub fn refresh_on(surface: &dyn Surface, state: &Arc<AppState>) {
     let _one = state.notifier.telling();
     let summary = summary_now(state);
     let now = crate::commands::now_millis();
-    let needs = state
+    let (needs, kinds) = state
         .storage
         .lock()
-        .map(|storage| centre::open_needs(&storage, now, tray::NEEDS_READ))
+        .map(|storage| {
+            (
+                centre::open_needs(&storage, now, tray::NEEDS_READ),
+                super::prefs::read(&storage),
+            )
+        })
         .unwrap_or_default();
-    let menu = tray::build(summary.count, &needs, &state.notifier.open_now(), now);
+    // AJ-E3615: a need marks the icon at level 2 only when the user
+    // turned its kind's notifications on.
+    let asked = |notice: &centre::NoticeInfo| kinds.allows_need(&notice.kind);
+    let menu = tray::build(
+        summary.count,
+        &needs,
+        &state.notifier.open_now(),
+        now,
+        &asked,
+    );
     let count = summary.count;
     surface.tell_window(summary);
     surface.draw(count, menu);

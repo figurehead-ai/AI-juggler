@@ -24,6 +24,7 @@ pub mod needs;
 pub mod prefs;
 pub mod sources;
 pub mod tray;
+pub mod tray_marks;
 pub mod views;
 pub mod watch_alerts;
 
@@ -68,9 +69,18 @@ pub struct Outgoing {
     pub title: String,
     /// Its state, where and on which account.
     pub body: String,
+    /// AJ-E3615 (D-117): with the system's default sound, for a
+    /// notification that holds something broken (level 3); every other
+    /// one is silent. macOS's own per-app "Play sound" switch still rules.
+    pub sound: bool,
 }
 
 type Sink = Box<dyn Fn(&Outgoing) + Send + Sync>;
+
+/// AJ-E2501: what the model said about something it tells: its title and
+/// line, and (AJ-E3615) its attention level from the notice's own facts
+/// (`centre::notice_level`: an Account's room left and live sessions).
+type Told = (String, String, u8);
 /// AJ-E2501: what follows a change in the model (the badge, the menu-bar
 /// item, the window).
 type OnChange = Box<dyn Fn() + Send + Sync>;
@@ -106,11 +116,15 @@ pub struct Notifier {
     utc_offset_hours: AtomicI32,
     /// This Mac's room in words, as last seen (title, reason).
     mac_words: Mutex<Option<(String, String)>>,
+    /// AJ-E3615: This Mac at critical pressure as last seen (its room
+    /// need's level 3, H33), so its notification is told at that level.
+    mac_critical: AtomicBool,
     /// AJ-E2405: how many processes each session left running, as told.
     left: Mutex<HashMap<String, u32>>,
     /// AJ-E2501: the model's own words for what it tells (an account
-    /// almost out of room, a crash restarted, a reset).
-    told: Mutex<HashMap<(Target, Kind), (String, String)>>,
+    /// almost out of room, a crash restarted, a reset), and (AJ-E3615)
+    /// the notice's attention level from its own facts.
+    told: Mutex<HashMap<(Target, Kind), Told>>,
     /// AJ-E2501: the views of the model, once the app has them.
     on_change: OnceLock<OnChange>,
     /// AJ-E2501: what is open now, as the backend last worked it out (the
@@ -147,6 +161,7 @@ impl Default for Notifier {
             left_front_ms: AtomicI64::new(0),
             utc_offset_hours: AtomicI32::new(UNKNOWN_OFFSET),
             mac_words: Mutex::new(None),
+            mac_critical: AtomicBool::new(false),
             left: Mutex::new(HashMap::new()),
             told: Mutex::new(HashMap::new()),
             on_change: OnceLock::new(),
@@ -391,6 +406,11 @@ pub fn session_status(state: &Arc<AppState>, session_id: &str, status: &str) {
 /// This Mac's room now (its summary: `plenty` | `tight` | `pressure`).
 pub fn this_mac_room(state: &Arc<AppState>, room: &crate::machine_health::RoomSummaryInfo) {
     let tight = matches!(room.level.as_str(), "tight" | "pressure");
+    // AJ-E3615: critical pressure is the room need's level 3 (H33).
+    state
+        .notifier
+        .mac_critical
+        .store(room.level == "pressure", Ordering::Relaxed);
     if tight && let Ok(mut words) = state.notifier.mac_words.lock() {
         *words = Some((
             format!("This Mac: {}", room.words.to_lowercase()),
@@ -423,6 +443,25 @@ pub fn left_behind(state: &Arc<AppState>, session_id: &str, count: u32) {
     {
         engine.observe(target, None, now);
     }
+}
+
+/// AJ-E3615: AI Juggler is starting a crashed session again: its failure
+/// is not news (the restart is told, as a crash restarted).
+pub fn failure_restarting(state: &Arc<AppState>, session_id: &str) {
+    let now = crate::commands::now_millis();
+    if let Ok(mut engine) = state.notifier.engine.lock() {
+        engine.observe(Target::Session(session_id.to_owned()), None, now);
+    }
+}
+
+/// AJ-E3615: a restart [`failure_restarting`] announced couldn't start:
+/// the session stays stopped with an error, which is news again.
+pub fn failure_stays(state: &Arc<AppState>, session_id: &str) {
+    observe(
+        state,
+        Target::Session(session_id.to_owned()),
+        Some(Kind::Failed),
+    );
 }
 
 fn observe(state: &Arc<AppState>, target: Target, kind: Option<Kind>) {
@@ -471,7 +510,11 @@ pub fn model_event(state: &Arc<AppState>, target: Target, kind: Kind, info: &cen
     if let Ok(mut told) = state.notifier.told.lock() {
         told.insert(
             (target.clone(), kind),
-            (info.title.clone(), info.detail.clone()),
+            (
+                info.title.clone(),
+                info.detail.clone(),
+                centre::notice_level(info),
+            ),
         );
     }
     observe(state, target.clone(), Some(kind));
@@ -602,6 +645,8 @@ pub(crate) fn show_due_at(state: &Arc<AppState>, now: i64) -> Option<i64> {
             id,
             title: words.title,
             body: words.body,
+            // AJ-E3615 (D-117): the sound is for what broke.
+            sound: group.level() >= 3,
         });
     }
     next
@@ -643,12 +688,13 @@ fn await_flush(state: &Arc<AppState>, at: i64) {
 /// A due state as a batch item: its words, its level (D-117) and what it
 /// is called among others ("web" "asks you").
 fn item_of(state: &Arc<AppState>, due: Due, now: i64) -> batch::Item {
-    let (title, body) = words(state, &due);
+    let (title, body, told_level) = words(state, &due);
     let (phrase, many) = match (&due.target, due.kind) {
         (Target::Session(_), Kind::Waiting) => ("waits for you", "wait for you"),
         (Target::Session(_), Kind::Stuck) => ("looks stuck", "look stuck"),
         (Target::Session(_), Kind::Limit) => ("hit its usage limit", "hit their usage limits"),
         (Target::Session(_), Kind::Finished) => ("finished", "finished"),
+        (Target::Session(_), Kind::Failed) => ("stopped with an error", "stopped with an error"),
         (Target::Session(_), Kind::LeftBehind) => {
             ("left processes running", "left processes running")
         }
@@ -656,15 +702,7 @@ fn item_of(state: &Arc<AppState>, due: Due, now: i64) -> batch::Item {
         // account's room): the title is the line.
         _ => ("", ""),
     };
-    let level = match due.kind {
-        Kind::Waiting | Kind::Stuck | Kind::Limit | Kind::MacTight | Kind::Quota => 2,
-        Kind::Finished
-        | Kind::LeftBehind
-        | Kind::Crashed
-        | Kind::Reset
-        | Kind::Watch
-        | Kind::Digest => 1,
-    };
+    let level = told_level.unwrap_or_else(|| level_of(state, &due));
     batch::Item {
         name: title.clone(),
         phrase: phrase.to_owned(),
@@ -717,6 +755,7 @@ pub fn send_test(state: &Arc<AppState>) -> crate::error::AppResult<String> {
         id: TEST_ID,
         title: format!("{} test", crate::edition::current().app_name()),
         body: "Notifications reach you.".to_owned(),
+        sound: false,
     });
     Ok(format!(
         "Sent. If nothing appeared, allow {} in {}.",
@@ -727,19 +766,7 @@ pub fn send_test(state: &Arc<AppState>) -> crate::error::AppResult<String> {
 
 /// The model's kind for a system notification's kind (Mute this kind).
 const fn model_kind(kind: Kind) -> &'static str {
-    match kind {
-        Kind::Waiting => "asks",
-        Kind::Stuck => "stuck",
-        Kind::Limit => "limit",
-        Kind::Finished => "finished",
-        Kind::MacTight => "room",
-        Kind::LeftBehind => "leftovers",
-        Kind::Quota => "quota",
-        Kind::Crashed => "restarted",
-        Kind::Reset => "reset",
-        Kind::Watch => "watch",
-        Kind::Digest => "digest",
-    }
+    kind.model()
 }
 
 fn project_of(storage: &juggler_core::storage::Storage, session_id: &str) -> Option<String> {
@@ -760,17 +787,45 @@ fn account_of(storage: &juggler_core::storage::Storage, session_id: &str) -> Opt
     Some(recipe.account.to_string())
 }
 
-/// The title and line a notification shows.
-fn words(state: &Arc<AppState>, due: &Due) -> (String, String) {
-    if let Some(told) = state
+/// AJ-E3615 (D-117): a due state's attention level. A notification about
+/// something that happened and asks nothing of the user (a finish,
+/// processes left, a crash AI Juggler restarted, a reset, the digest) is
+/// a note (1): good to know, no action now. A state that is a need takes
+/// its level from the one table (`centre::attention_level`, mirrored by
+/// the window's `attentionLevel()`): This Mac at critical pressure is
+/// broken (3), a session that stopped with an error too.
+fn level_of(state: &Arc<AppState>, due: &Due) -> u8 {
+    if due.kind.happened() {
+        return 1;
+    }
+    centre::attention_level(
+        due.kind.model(),
+        centre::LevelFacts {
+            critical: due.target == Target::ThisMac
+                && state.notifier.mac_critical.load(Ordering::Relaxed),
+            ..centre::LevelFacts::default()
+        },
+    )
+}
+
+/// The title and line a notification shows, and the level the model's
+/// notice carries when the model said it.
+fn words(state: &Arc<AppState>, due: &Due) -> (String, String, Option<u8>) {
+    if let Some((title, body, level)) = state
         .notifier
         .told
         .lock()
         .ok()
         .and_then(|mut told| told.remove(&(due.target.clone(), due.kind)))
     {
-        return told;
+        return (title, body, Some(level));
     }
+    let (title, body) = said(state, due);
+    (title, body, None)
+}
+
+/// The title and line for a state the model didn't word itself.
+fn said(state: &Arc<AppState>, due: &Due) -> (String, String) {
     match &due.target {
         Target::Account(_) => ("An account needs a look".to_owned(), String::new()),
         Target::Centre => ("Something needs a look".to_owned(), String::new()),
@@ -789,6 +844,7 @@ fn words(state: &Arc<AppState>, due: &Due) -> (String, String) {
                 Kind::Stuck => "No output for a while",
                 Kind::Limit => "Hit its usage limit",
                 Kind::Finished => "Finished",
+                Kind::Failed => "Stopped with an error",
                 Kind::MacTight
                 | Kind::LeftBehind
                 | Kind::Quota

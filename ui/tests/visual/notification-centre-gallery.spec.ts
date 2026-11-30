@@ -16,6 +16,8 @@ import { expect, gate, test } from "./axe-gallery";
 import { mkdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { allStatuses } from "./fixtures";
+// AJ-E3615: the menu drawn by the shared renderer (the review page's too).
+import { trayPage, type TrayMenu } from "./fixtures/tray-menu";
 
 const OUT = resolve(process.cwd(), "../docs/qa/evidence/_gallery/96-notification-centre");
 const TRAY = resolve(process.cwd(), "tests/visual/fixtures/tray-menu.json");
@@ -94,32 +96,6 @@ async function axe(page: Page, what: string): Promise<void> {
 async function shoot(page: Page, name: string, theme: string, clip?: { x: number; y: number; width: number; height: number }): Promise<void> {
   await page.screenshot({ path: resolve(OUT, `${name}-1280x800-${theme}.png`), clip });
   await axe(page, `${name} ${theme}`);
-}
-
-/** The menu-bar item's menu, as the builder makes it, drawn like the
- * system's own menu (the system draws the real one). */
-function trayPage(theme: "dark" | "light"): string {
-  const menu = JSON.parse(readFileSync(TRAY, "utf8")) as { title: string | null; tooltip: string; lines: { type: string; id?: string; text?: string }[] };
-  const dark = theme === "dark";
-  const lines = menu.lines
-    .map((line) => {
-      if (line.type === "separator") return `<li role="separator" class="sep"></li>`;
-      if (line.type === "heading") return `<li role="none" class="head">${line.text}</li>`;
-      if (line.type === "note") return `<li role="none" class="note">${line.text}</li>`;
-      return `<li role="menuitem" class="item">${line.text}</li>`;
-    })
-    .join("");
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>The menu-bar item</title><style>
-    body{margin:0;font:13px -apple-system,"Segoe UI",sans-serif;background:${dark ? "#1e1e22" : "#e9e9ee"};color:${dark ? "#ececec" : "#1d1d1f"}}
-    .bar{height:26px;display:flex;justify-content:flex-end;align-items:center;gap:14px;padding:0 14px;background:${dark ? "#2a2a2e" : "#f6f6f8"};border-bottom:1px solid ${dark ? "#000" : "#ccc"}}
-    .tray{display:flex;align-items:center;gap:4px;padding:1px 7px;border-radius:5px;background:${dark ? "#ffffff26" : "#0000001a"};font-weight:600}
-    .dot{width:14px;height:14px;border-radius:4px;background:linear-gradient(135deg,#7c7cf4,#22d3ee)}
-    ul{list-style:none;margin:6px 0 0;padding:5px;width:340px;position:absolute;right:60px;top:26px;border-radius:10px;background:${dark ? "#2c2c30" : "#ffffff"};box-shadow:0 12px 40px #0006;border:1px solid ${dark ? "#444" : "#ccc"}}
-    li{padding:4px 10px;border-radius:5px}.item:hover{background:#3478f6;color:#fff}
-    .head{font-size:12px;font-weight:600;color:${dark ? "#b3b3b8" : "#5a5a60"};padding-top:6px}
-    .note{color:${dark ? "#b3b3b8" : "#5a5a60"}}.sep{height:1px;padding:0;margin:5px 8px;background:${dark ? "#4a4a50" : "#d6d6da"}}
-  </style></head><body><main><div class="bar" aria-label="The menu bar"><span>Wi-Fi</span><span class="tray" title="${menu.tooltip}"><span class="dot" aria-hidden="true"></span>${menu.title ?? ""}</span><span>Tue 9:41</span></div>
-  <ul role="menu" aria-label="AI Juggler">${lines}</ul></main></body></html>`;
 }
 
 test("notifications and your menu — every state, both themes", gate("96-notification-centre"), async ({ page }) => {
@@ -216,7 +192,7 @@ test("notifications and your menu — every state, both themes", gate("96-notifi
     // first: setContent keeps the app's scripts running, and the open
     // menu above could draw once more into the new page (CI, #198).
     await page.goto("about:blank");
-    await page.setContent(trayPage(theme));
+    await page.setContent(trayPage(JSON.parse(readFileSync(TRAY, "utf8")) as TrayMenu, theme));
     await shoot(page, "tray-menu", theme);
     await page.goto("/");
   }

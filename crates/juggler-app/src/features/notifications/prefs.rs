@@ -44,7 +44,8 @@ pub struct SystemNotificationsInfo {
     /// AJ-E2501: an account is almost out of room.
     #[serde(default)]
     pub quota: bool,
-    /// AJ-E2501: a session crashed and was started again.
+    /// AJ-E2501: a session crashed and was started again; AJ-E3615: or
+    /// stopped with an error.
     #[serde(default)]
     pub crash: bool,
     /// AJ-E2501: an account has room again.
@@ -95,11 +96,22 @@ impl SystemNotificationsInfo {
             Kind::MacTight => self.this_mac,
             Kind::LeftBehind => self.left_behind,
             Kind::Quota => self.quota,
-            Kind::Crashed => self.crash,
+            // AJ-E3615: a session that stopped with an error rides the
+            // crash switch ("A session crashes or stops with an error").
+            Kind::Crashed | Kind::Failed => self.crash,
             Kind::Reset => self.reset,
             Kind::Watch => self.watch,
             Kind::Digest => self.digest,
         }
+    }
+}
+
+impl SystemNotificationsInfo {
+    /// AJ-E3615: whether a need of the model's `kind` ("asks", "room"…)
+    /// may become a notification: its kind has a switch and it is on.
+    #[must_use]
+    pub fn allows_need(self, kind: &str) -> bool {
+        Kind::of_need(kind).is_some_and(|kind| self.allows(kind))
     }
 }
 

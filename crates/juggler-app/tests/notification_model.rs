@@ -371,7 +371,13 @@ fn the_count_is_the_same_on_the_bell_the_badge_and_the_menu_bar_item() {
     );
     let summary = views::summary_now(&state);
     let needs = centre::open_needs(&state.storage.lock().unwrap(), now, tray::NEEDS_LISTED);
-    let menu = tray::build(summary.count, &needs, &OpenNowInput::default(), now);
+    let menu = tray::build(
+        summary.count,
+        &needs,
+        &OpenNowInput::default(),
+        now,
+        &|_| false,
+    );
     assert_eq!(summary.count, 2, "the bell");
     assert_eq!(menu.title.as_deref(), Some("2"), "the menu-bar item");
     assert_eq!(
@@ -383,7 +389,7 @@ fn the_count_is_the_same_on_the_bell_the_badge_and_the_menu_bar_item() {
     // from the same count, on the same state.
     let floor = juggler_app::features::floor::rebuild(&state).unwrap();
     assert_eq!(floor.needs, summary.count, "the Floor");
-    assert_eq!(menu.lines.iter().filter(|line| matches!(line, tray::TrayLine::Item { id, .. } if id.starts_with(tray::NOTICE_PREFIX))).count(), 2);
+    assert_eq!(menu.lines.iter().filter(|line| matches!(line, tray::TrayLine::Need { id, .. } if id.starts_with(tray::NOTICE_PREFIX))).count(), 2);
 }
 
 #[test]
@@ -459,7 +465,7 @@ fn needs_you_is_worked_out_in_the_backend_with_no_window() {
             .filter(|row| !row.snoozed)
             .count();
         let listed = centre::open_needs(&storage, at, tray::NEEDS_LISTED);
-        let menu = tray::build(bell, &listed, &state.notifier.open_now(), at);
+        let menu = tray::build(bell, &listed, &state.notifier.open_now(), at, &|_| false);
         let badge = juggler_platform::system::badge_value(bell);
         (bell, u32::try_from(rail).unwrap(), menu.title, badge)
     };
@@ -1130,7 +1136,7 @@ fn open_now_is_counted_by_app_in_the_backend() {
     assert_eq!(open.total, 8);
     assert_eq!(open.apps[0].count, 3);
     // The menu-bar item lists them as worked out.
-    let menu = tray::build(0, &[], &open, 0);
+    let menu = tray::build(0, &[], &open, 0, &|_| false);
     assert!(menu.lines.contains(&tray::TrayLine::Heading {
         text: "Open now · 8 · 2 working".to_owned()
     }));
@@ -1361,7 +1367,13 @@ fn a_wait_shows_in_needs_you_at_once_whatever_the_threshold() {
     let listed = centre::open_needs(&state.storage.lock().unwrap(), now, tray::NEEDS_LISTED);
     assert_eq!(listed.len(), 1, "Needs you");
     assert_eq!(listed[0].title, "“s-wait” needs your reply");
-    let menu = tray::build(summary.count, &listed, &state.notifier.open_now(), now);
+    let menu = tray::build(
+        summary.count,
+        &listed,
+        &state.notifier.open_now(),
+        now,
+        &|_| false,
+    );
     assert_eq!(menu.title.as_deref(), Some("1"), "the menu-bar count");
     assert_eq!(
         juggler_platform::system::badge_value(summary.count),
@@ -1557,7 +1569,7 @@ fn the_badge_and_the_menu_bar_item_follow_every_change() {
         let notices = menu
             .lines
             .iter()
-            .filter(|line| matches!(line, tray::TrayLine::Item { id, .. } if id.starts_with(tray::NOTICE_PREFIX)))
+            .filter(|line| matches!(line, tray::TrayLine::Need { id, .. } if id.starts_with(tray::NOTICE_PREFIX)))
             .count();
         assert_eq!(notices, 2);
     }

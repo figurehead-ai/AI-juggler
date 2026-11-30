@@ -81,6 +81,7 @@ fn background_notifications_wait_until_primed() {
         id: 1,
         title: "payments-api".to_owned(),
         body: "Waiting for you".to_owned(),
+        sound: false,
     };
     let gate = juggler_platform::os_prompt::Gate::new(&ledger);
     assert!(!notify::deliver(gate, &outgoing, &show));

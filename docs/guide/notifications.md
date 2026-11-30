@@ -71,8 +71,11 @@ the ones you want:
   running, such as a dev server.
 - **An account is almost out of room:** its 5-hour or weekly window is
   nearly used up. Once until it resets.
-- **A session crashes and is restarted:** if you let AI Juggler restart
-  crashed sessions.
+- **A session crashes or stops with an error:** a session that stopped
+  with an error, or crashed and was started again (if you let AI Juggler
+  restart crashed sessions). A crash that AI Juggler restarts is told
+  once, as the restart. When something broke, the notification plays
+  the system's sound; every other notification is silent.
 - **An account has room again:** its window reset after it was almost out.
 - **This Mac is getting tight:** memory, disk or heat near its limit, as
   This Mac shows it.

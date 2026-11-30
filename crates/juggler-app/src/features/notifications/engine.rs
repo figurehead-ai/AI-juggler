@@ -32,7 +32,16 @@ pub enum Kind {
     Watch,
     /// AJ-E3712: the agent digest was made (ADR-0036 §1.7). As `Watch`.
     Digest,
+    /// AJ-E3615 (D-117): a session stopped with an error (level 3), told
+    /// under the crash switch once [`FAILED_HOLD_MS`] shows AI Juggler
+    /// isn't starting it again (a restart is told as [`Kind::Crashed`]).
+    Failed,
 }
+
+/// AJ-E3615: how long a failure waits before it is news: a crash AI
+/// Juggler restarts (its decision comes right after the failure, its
+/// start after a 2 s backoff) is told once, as the restart.
+pub const FAILED_HOLD_MS: i64 = 10_000;
 
 impl Kind {
     /// The kind a session status enters, if any (`SessionStatus::as_str`).
@@ -43,8 +52,69 @@ impl Kind {
             "stuck" => Some(Self::Stuck),
             "quota_blocked" => Some(Self::Limit),
             "finished" => Some(Self::Finished),
+            "failed" => Some(Self::Failed),
             _ => None,
         }
+    }
+
+    /// Every kind, for [`Kind::of_need`].
+    pub const ALL: [Self; 12] = [
+        Self::Waiting,
+        Self::Stuck,
+        Self::Limit,
+        Self::Finished,
+        Self::MacTight,
+        Self::LeftBehind,
+        Self::Quota,
+        Self::Crashed,
+        Self::Reset,
+        Self::Watch,
+        Self::Digest,
+        Self::Failed,
+    ];
+
+    /// The notification model's kind for this one (Mute this kind; the
+    /// attention table's kind, `centre::attention_level`).
+    #[must_use]
+    pub const fn model(self) -> &'static str {
+        match self {
+            Self::Waiting => "asks",
+            Self::Stuck => "stuck",
+            Self::Limit => "limit",
+            Self::Finished => "finished",
+            Self::MacTight => "room",
+            Self::LeftBehind => "leftovers",
+            Self::Quota => "quota",
+            Self::Crashed => "restarted",
+            Self::Reset => "reset",
+            Self::Watch => "watch",
+            Self::Digest => "digest",
+            Self::Failed => "failed",
+        }
+    }
+
+    /// AJ-E3615: something that happened and asks nothing of the user,
+    /// told as a note; the other kinds are needs, levelled by the
+    /// attention table (`centre::attention_level`).
+    #[must_use]
+    pub const fn happened(self) -> bool {
+        matches!(
+            self,
+            Self::Finished
+                | Self::LeftBehind
+                | Self::Crashed
+                | Self::Reset
+                | Self::Watch
+                | Self::Digest
+        )
+    }
+
+    /// AJ-E3615: the notification kind a need of the model's `kind` is
+    /// told as, if any (its switch in Settings › Notifications): the
+    /// inverse of [`Kind::model`], so the two never drift.
+    #[must_use]
+    pub fn of_need(kind: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|one| one.model() == kind)
     }
 
     /// How soon the same kind may come again for the same thing after it
@@ -151,6 +221,10 @@ impl Engine {
             };
             // AJ-E2904: a short wait isn't news yet (Needs you shows it).
             if kind == Kind::Waiting && now_ms - track.since_ms < gate.wait_after_ms {
+                continue;
+            }
+            // AJ-E3615: a failure waits a moment: a restart takes its place.
+            if kind == Kind::Failed && now_ms - track.since_ms < FAILED_HOLD_MS {
                 continue;
             }
             if !(gate.allowed)(kind) || gate.in_front || (gate.muted)(target) {
@@ -346,15 +420,40 @@ mod tests {
         assert_eq!(engine.due(&gate(), 31 * MIN).len(), 1);
     }
 
+    /// AJ-E3615: a failure is held a moment; one AI Juggler restarts in
+    /// that moment (the engine told it's over) is never told as one.
     #[test]
-    fn only_the_four_session_states_are_news() {
+    fn a_failure_waits_a_moment_and_a_restart_in_it_takes_its_place() {
+        let mut engine = Engine::default();
+        engine.observe(s("a"), Some(Kind::Failed), 0);
+        assert!(engine.due(&gate(), 0).is_empty(), "held at first");
+        assert!(engine.pending(), "still to tell");
+        assert!(engine.due(&gate(), FAILED_HOLD_MS - 1).is_empty());
+        assert_eq!(engine.due(&gate(), FAILED_HOLD_MS).len(), 1, "then told");
+        // Restarted inside the moment: never told.
+        engine.observe(s("b"), Some(Kind::Failed), 0);
+        engine.observe(s("b"), None, 2_000);
+        assert!(engine.due(&gate(), 2 * FAILED_HOLD_MS).is_empty());
+        assert!(!engine.pending());
+    }
+
+    #[test]
+    fn every_kind_is_its_models_kind_and_back() {
+        for kind in Kind::ALL {
+            assert_eq!(Kind::of_need(kind.model()), Some(kind), "{kind:?}");
+        }
+        assert_eq!(Kind::of_need("signin"), None, "no switch tells a sign-in");
+    }
+
+    #[test]
+    fn only_the_five_session_states_are_news() {
         for (status, kind) in [
             ("waiting_user", Some(Kind::Waiting)),
             ("stuck", Some(Kind::Stuck)),
             ("quota_blocked", Some(Kind::Limit)),
             ("finished", Some(Kind::Finished)),
+            ("failed", Some(Kind::Failed)),
             ("running", None),
-            ("failed", None),
             ("stopped", None),
             ("handed_over", None),
         ] {

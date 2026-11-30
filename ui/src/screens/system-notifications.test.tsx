@@ -59,7 +59,7 @@ describe("AJ-E1510 — Settings › Notifications", () => {
     const group = await findByTestId("system-notifications");
     const kinds: [string, string, string][] = [
       ["An account is almost out of room", "quota", "an account is almost out of room"],
-      ["A session crashes and is restarted", "crash", "a session crashes and is restarted"],
+      ["A session crashes or stops with an error", "crash", "a session crashes or stops with an error"],
       ["An account has room again", "reset", "an account has room again"],
     ];
     for (const [label] of kinds) expect(within(group).getByLabelText(label)).toHaveProperty("checked", false);

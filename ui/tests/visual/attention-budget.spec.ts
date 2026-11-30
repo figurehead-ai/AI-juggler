@@ -121,6 +121,15 @@
  * fill, a note the quiet glyph beside ink-2 words, nothing loops, every
  * fold keeps its chevron, axe clean.
  *
+ * AJ-E3615 (the menu-bar menu, calm) adds (xx): the menu as the Rust
+ * builder makes it (`fixtures/tray-scenes.json`: calm, a typical day, an
+ * ask the user asked to be told about, one broken among six asks, notes
+ * only), drawn like the system's menu, both themes: one marked line per
+ * L2/L3 item listed and none for a note or anything calm, what broke
+ * first, the icon's alert mark only for L3 or an asked-for L2, and axe
+ * clean. The native menu's own rows and icon are held by `tray.rs`'s
+ * Rust tests on the same builder.
+ *
  * AJ-E3613 (first run) adds (xxi): the Welcome, every setup step, a copy
  * that couldn't come in, Add an app, its found step and Add a fresh app,
  * both themes, inside D-126's rich look: amber or red only on a failed
@@ -145,6 +154,10 @@ import { TASK_NEEDS, TASKS } from "./fixtures/tasks-calm";
 // AJ-E3609 and AJ-E3610 (History; This Mac, Processes and your Macs).
 import { HISTORY_FIXTURE, openHistory, openMacs, openProcesses, openThisMac, type MacDay } from "./fixtures/calm-screens";
 import { LOUD_ACCOUNTS } from "./fixtures/accounts-calm";
+// AJ-E3615 (the menu-bar menu).
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { trayPage, type TrayMenu } from "./fixtures/tray-menu";
 // AJ-E3612 (xvii): Settings.
 import { openSettingsPane, SETTINGS_PANES } from "./fixtures/calm-screens";
 // AJ-E3614 (xix): sheets, dialogs and toasts.
@@ -1384,6 +1397,32 @@ for (const theme of ["dark", "light"] as const) {
     await budgetHolds(page, "apps", "[data-testid='project-apps-tab']");
     expect(await axeOn(page, "[data-testid='project-apps-tab']"), "axe on Apps").toEqual([]);
   });
+}
+
+// AJ-E3615 (xx): the menu-bar menu, from the builder's own scenes.
+for (const theme of ["dark", "light"] as const) {
+  const scenes = JSON.parse(readFileSync(resolve(process.cwd(), "tests/visual/fixtures/tray-scenes.json"), "utf8")) as Record<string, TrayMenu>;
+  for (const [name, menu] of Object.entries(scenes)) {
+    test(`(xx) the menu-bar menu is calm: ${name} — ${theme}`, async ({ page }) => {
+      await page.setContent(trayPage(menu, theme));
+      const needs = menu.lines.filter((line) => line.type === "need");
+      const counted = Number(/Needs you · (\d+)/.exec(menu.lines[0]?.text ?? "")?.[1] ?? 0);
+      // One marked line per L2/L3 item listed (at most five), none else.
+      await expect(page.getByTestId("tray-need")).toHaveCount(Math.min(counted, 5));
+      expect(needs.every((line) => (line.level ?? 0) >= 2), "a need line below L2").toBe(true);
+      expect(await page.locator("li:not([data-testid='tray-need']) .mark").count(), "a mark on a calm line").toBe(0);
+      // What broke first.
+      const levels = needs.map((line) => line.level ?? 0);
+      expect(levels, "what broke first").toEqual([...levels].sort((a, b) => b - a));
+      // The icon's mark: red only with an L3, never with nothing counted.
+      const alert = page.getByTestId("tray-alert");
+      if (levels.includes(3)) await expect(alert).toHaveAttribute("data-alert", "broken");
+      else if (counted === 0) await expect(alert).toHaveCount(0);
+      else if (menu.alert === "needs") await expect(alert).toHaveAttribute("data-alert", "needs");
+      else await expect(alert).toHaveCount(0);
+      expect(await axeOn(page, "main"), "axe on the menu").toEqual([]);
+    });
+  }
 }
 
 // (xxi) AJ-E3613 — first run, calm (D-117 read with D-126 as (xvii) and
