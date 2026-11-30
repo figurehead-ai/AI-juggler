@@ -117,7 +117,8 @@ describe("AJ-E2503 R2 — a row's parts", () => {
     // review) on the one neutral tile, never a tint behind it (AJ-E3614).
     const mark = (row: HTMLElement) => asElement(row.children[1]);
     expect(mark(unread).querySelector("svg")).not.toBeNull();
-    expect(mark(unread).className).toContain("bg-surface-2");
+    // H38: the tile is the control step: the centre itself is surface-2.
+    expect(mark(unread).className).toContain("bg-control");
     expect(mark(unread).className).toContain("text-warning");
     expect(mark(read).className).toContain("text-success");
     expect(mark(read).className).not.toMatch(/-soft\b/);

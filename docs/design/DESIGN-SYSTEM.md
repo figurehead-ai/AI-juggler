@@ -126,7 +126,7 @@ All values below are the real tokens in `styles.css` (`@theme` and `:root`), unl
 | `--color-surface-3` | `#242935` | `#e6e9ef` | A chip, a popover's hover, a ghost button's hover. |
 | `--color-fill` | `#181d27` | `#ffffff` | A filled control in place of its outline (search). |
 | `--color-overlay` | `#1b202b` | `#ffffff` | A floating layer: menus, popovers, tips, the date picker (PAT-SURF). |
-| `--color-control` / `-control-hi` | ink 8 % / 12 % | ink 6 % / 10 % | A secondary button's, an input's, a picker field's and a segmented track's fill, and its hover (PAT-SURF). |
+| `--color-control` / `-control-hi` | ink 8 % / 12 % | ink 6 % / 10 % | A secondary button's, an input's, a picker field's and a segmented track's fill, and its hover (PAT-SURF). A neutral icon tile that sits on more than one surface (a notice's mark: the centre's surface-2 and the rail) takes `control` too, so it stays one step off whatever is under it (H38). |
 | `--color-hover` | ink 5 % | ink 5 % | The hover fill step of a row, tab, segment or menu line. |
 | `--color-selected` | `#292f3c` | `#dfe3ea` | What is selected, chosen or current: a fill a clear step off what is around it (1.26–1.44:1), never an outline (AJ-E1550; was `#242935` / `#e6e9ef` with a ring). |
 | `--color-selected-strong` / `-ink` | `#8e97a6` / `#0b0e14` | `#5f6777` / `#ffffff` | A chosen segment (`SELECTED_STRONG`): its fill is the control's state, so it stands 3:1 off the track (3.93–5.54:1 dark, 4.06–5.03:1 light; WCAG 1.4.11), its words AA (6.56:1, 5.69:1). Neutral, never the accent (0.5.1 F53: the soft fill was 1.02:1 off light's track). |

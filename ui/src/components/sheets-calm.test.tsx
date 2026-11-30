@@ -106,10 +106,11 @@ describe("the switch's panels and marks", () => {
 
 describe("the notification centre's marks", () => {
   it("draws every notice's mark on the neutral tile, its level's hue on the icon; leftovers and a paused Keep alive are notes", () => {
-    for (const kind of ["asks", "quota", "leftovers", "finished", "failed", "update"]) render(<NoticeMark kind={kind} />);
+    for (const kind of ["asks", "quota", "leftovers", "finished", "failed", "update"]) render(<NoticeMark notice={{ kind }} />);
     const marks = screen.getAllByTestId("notice-mark");
     for (const mark of marks) {
-      expect(mark.className).toContain("bg-surface-2");
+      // H38: the control step, one off whatever it sits on (the centre is surface-2).
+      expect(mark.className).toContain("bg-control");
       expect(mark.className).not.toMatch(/-soft\b/);
     }
     expect(marks.map((mark) => mark.className.match(/text-(warning|muted|success|danger)/)?.[1])).toEqual(["warning", "warning", "muted", "success", "danger", "muted"]);

@@ -377,6 +377,8 @@ for (const [machine, want] of [["pressure", 3], ["tight", 2]] as const) {
       await waitFor(() => {
         const room = view.getAllByTestId("rail-notice").find((row) => row.textContent?.includes("Your Mac is"));
         expect(room?.getAttribute("data-level")).toBe(level);
+        // H39: its mark says the same level as its line (red ✕ at L3, amber at L2).
+        expect(room?.querySelector("[data-testid='notice-mark']")?.getAttribute("data-tone")).toBe(want === 3 ? "err" : "warn");
       });
       const seen = await agreeOn(view, 1);
       // The rail's head, the bell and Home's pinned count: the Mac's level.

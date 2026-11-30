@@ -12,7 +12,7 @@ import { MenuItem, MenuSeparator, RowMenu, menuPoint } from "./RowMenu";
 import { IconInfo, IconMute, IconSnooze } from "./icons-actions";
 import { IconAsk, IconClock, IconDone, IconStopped, IconWarn } from "./icons-menu";
 import { ChannelChip } from "./ChannelChip";
-import { earlierLine, happenedAt, needLine, needMeta, noticeTone, primaryWords, secondOf, toneOf } from "../lib/notice-words";
+import { earlierLine, happenedAt, needLine, needMeta, noticeTone, primaryWords, secondOf, type ToneSubject } from "../lib/notice-words";
 import type { NoticeActions } from "../lib/notice-actions";
 import { watchIdOfNotice } from "../lib/watches-open";
 import { DOORS } from "./watches/watches-words";
@@ -21,7 +21,11 @@ import type { NoticeInfo } from "../lib/ipc/notices";
 /** AJ-E3614 (D-117): one neutral tile for every notice, its level's hue
  * on the icon only, never a tint behind it (amber is never a fill, COL-5):
  * what asks you (L2) and what needs a look amber, what stopped red, done
- * green, a note (L1) and news quiet. */
+ * green, a note (L1) and news quiet. H38: the tile is the `control` step
+ * (the ink at 8 % dark, 6 % light, over whatever it sits on), so it stands
+ * one step off the centre's surface-2 popover and the rail alike, where
+ * surface-2 vanished into the one and was faint on the other; every hue
+ * on it 5:1 or more in both themes. */
 const TONES = {
   ask: { className: "text-warning", Icon: IconAsk },
   warn: { className: "text-warning", Icon: IconWarn },
@@ -31,11 +35,13 @@ const TONES = {
   info: { className: "text-muted", Icon: IconClock },
 };
 
-/** A notice's mark (its tone and icon); `small` in the rail. */
-export function NoticeMark({ kind, tone: given, small = false }: { kind: string; tone?: ReturnType<typeof toneOf>; small?: boolean }): JSX.Element {
-  const tone = TONES[given ?? toneOf(kind)];
+/** A notice's mark, its tone by the one rule (`noticeTone`: a need's
+ * level, H39); `small` in the rail. */
+export function NoticeMark({ notice, small = false }: { notice: ToneSubject; small?: boolean }): JSX.Element {
+  const toneName = noticeTone(notice);
+  const tone = TONES[toneName];
   return (
-    <span aria-hidden="true" className={"flex shrink-0 items-center justify-center rounded-lg bg-surface-2 " + (small ? "size-6 " : "size-8 ") + tone.className} data-testid="notice-mark">
+    <span aria-hidden="true" className={"flex shrink-0 items-center justify-center rounded-lg bg-control " + (small ? "size-6 " : "size-8 ") + tone.className} data-testid="notice-mark" data-tone={toneName}>
       <tone.Icon width={small ? 14 : 16} height={small ? 14 : 16} />
     </span>
   );
@@ -67,7 +73,7 @@ export function NoticeRow({ notice, actions, now, onEditWatch, lead = false }: {
   if (!notice.needs) {
     return (
       <li className="flex gap-2.5 border-t border-hairline/50 px-3.5 py-2.5" data-testid="notice-earlier" data-kind={notice.kind}>
-        <NoticeMark kind={notice.kind} tone={noticeTone(notice)} />
+        <NoticeMark notice={notice} />
         <div className="min-w-0 flex-1">
           <p className="flex flex-wrap items-center gap-2 text-body text-ink">
             {notice.unread && <span className="sr-only">Unread: </span>}
@@ -104,7 +110,7 @@ export function NoticeRow({ notice, actions, now, onEditWatch, lead = false }: {
   return (
     <li className={"flex gap-2.5 border-t border-hairline/50 px-3.5 py-2.5 " + (notice.snoozed ? "opacity-70" : "")} data-testid="notice-need" data-kind={notice.kind}>
       <span aria-hidden="true" className={"mt-3 size-2 shrink-0 rounded-full " + (notice.unread ? "bg-accent" : "bg-transparent")} />
-      <NoticeMark kind={notice.kind} />
+      <NoticeMark notice={notice} />
       <div className="min-w-0 flex-1">
         <p className="text-body font-semibold text-ink">
           {notice.unread && <span className="sr-only">Unread: </span>}
