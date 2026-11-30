@@ -134,6 +134,18 @@ impl Family {
     }
 }
 
+impl crate::stored_turns::TurnStore for Family {
+    fn owns(&self, reference: &Path) -> bool {
+        self.parts(reference).is_some()
+    }
+    fn read(&self, reference: &Path, window: StoredWindow) -> Option<StoredTurns> {
+        Family::read(self, reference, window)
+    }
+    fn stamp(&self, reference: &Path) -> Option<StoreStamp> {
+        Family::stamp(self, reference)
+    }
+}
+
 /// One message's row, as read.
 struct Message {
     rowid: i64,
@@ -276,7 +288,7 @@ fn messages(conn: &Connection, id: &str, start: i64, before: i64) -> Option<Vec<
 }
 
 /// The end of `text`, at most `max` characters.
-fn end_of(text: &str, max: usize) -> String {
+pub(crate) fn end_of(text: &str, max: usize) -> String {
     let count = text.chars().count();
     if count <= max {
         return text.to_owned();
@@ -285,7 +297,7 @@ fn end_of(text: &str, max: usize) -> String {
 }
 
 /// A string input, trimmed and cut, when it says something.
-fn input(value: Option<String>) -> Option<String> {
+pub(crate) fn input(value: Option<String>) -> Option<String> {
     value
         .map(|text| text.trim().to_owned())
         .filter(|text| !text.is_empty())
@@ -425,6 +437,7 @@ fn parts(
                     at_ms: int(18),
                     done: matches!(status.as_deref(), Some("completed" | "error")),
                     failed,
+                    outcome_unknown: false,
                     changed,
                     lines,
                 })));

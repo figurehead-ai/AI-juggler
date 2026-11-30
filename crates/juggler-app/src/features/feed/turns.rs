@@ -547,3 +547,7 @@ mod tests;
 #[cfg(test)]
 #[path = "turns_stored_tests.rs"]
 mod stored_tests;
+
+#[cfg(test)]
+#[path = "turns_muse_tests.rs"]
+mod muse_tests;

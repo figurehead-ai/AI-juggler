@@ -110,6 +110,7 @@ pub mod muse_environment;
 pub mod muse_inventory;
 pub mod muse_serve;
 pub mod muse_sessions;
+pub mod muse_turns;
 pub mod muse_usage;
 pub mod opencode;
 pub mod opencode_bridge;

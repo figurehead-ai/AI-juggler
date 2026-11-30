@@ -168,9 +168,15 @@ pub struct StepResult {
     pub failed: bool,
     /// What it did to a file (`create`, `update`), when it says;
     /// `blocked` when the tool didn't run it (pending approval, a sandbox
-    /// refusal, the user's no: 0.5.2 G48).
+    /// refusal, the user's no: 0.5.2 G48); [`OUTCOME_UNKNOWN`] when its
+    /// result doesn't say whether it worked (AJ-E1616).
     pub kind: Option<String>,
 }
+
+/// AJ-E1616: a step's result kind when the result came but doesn't say
+/// whether it worked (a store that keeps a command's exit only in its
+/// free text): neither failed nor passed.
+pub const OUTCOME_UNKNOWN: &str = "unknown";
 
 /// One tool call in a run of them.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -928,9 +934,11 @@ pub fn stored_feed_turns(
                         if let Some(Block::Steps(run)) = out.blocks.last_mut()
                             && let Some(step) = run.steps.last_mut()
                         {
-                            step.result = stored.done.then_some(StepResult {
+                            step.result = stored.done.then(|| StepResult {
                                 failed: stored.failed,
-                                kind: None,
+                                // AJ-E1616: a result that doesn't say
+                                // whether it worked.
+                                kind: stored.outcome_unknown.then(|| OUTCOME_UNKNOWN.to_owned()),
                             });
                         }
                     }

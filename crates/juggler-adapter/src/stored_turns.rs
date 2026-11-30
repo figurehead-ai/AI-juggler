@@ -109,6 +109,11 @@ pub struct StoredCall {
     pub done: bool,
     /// It failed (an error, or a command's non-zero exit).
     pub failed: bool,
+    /// Its result came but the store doesn't say whether it worked (AJ-E1616:
+    /// Muse Code keeps a command's exit inside the result's free text, not
+    /// in a field): neither failed nor passed, so a test run it was reads
+    /// as unknown, never as passing.
+    pub outcome_unknown: bool,
     /// The files it changed (an edit's or a write's), the store's paths.
     pub changed: Vec<String>,
     /// The lines it added and removed, when the store says; `None` for a

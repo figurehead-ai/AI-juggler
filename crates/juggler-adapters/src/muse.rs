@@ -654,13 +654,15 @@ impl ToolIdentity for MuseAdapter {
         muse_spec()
     }
     /// Sessions from its index, driven over `muse serve`; the plan's
-    /// windows as Muse reports them (`usage/read`, `usage/refresh`).
+    /// windows as Muse reports them (`usage/read`, `usage/refresh`); each
+    /// session's turns from its own log (AJ-E1616, [`crate::muse_turns`]).
     fn capabilities(&self) -> Capabilities {
         Capabilities::RESUME
             | Capabilities::TRANSCRIPT_WATCH
             | Capabilities::PROTOCOL_SERVER
             | Capabilities::USAGE_QUOTA_FEED
             | Capabilities::LIMIT_WINDOWS_REPORTED
+            | Capabilities::STORED_TURNS
     }
     fn verified_against(&self) -> &'static [&'static str] {
         VERIFIED_AGAINST
@@ -909,6 +911,21 @@ impl ToolTranscripts for MuseAdapter {
             state_dir,
         )))
     }
+    /// AJ-E1616: a session's turns from its own log, read only
+    /// ([`crate::muse_turns`]).
+    fn stored_turns(
+        &self,
+        reference: &Path,
+        window: juggler_adapter::stored_turns::StoredWindow,
+    ) -> Option<juggler_adapter::stored_turns::StoredTurns> {
+        crate::stored_turns::TurnStore::read(&crate::muse_turns::TURNS, reference, window)
+    }
+    fn stored_turns_stamp(
+        &self,
+        reference: &Path,
+    ) -> Option<juggler_adapter::stored_turns::StoreStamp> {
+        crate::stored_turns::TurnStore::stamp(&crate::muse_turns::TURNS, reference)
+    }
     fn subagent_support(&self) -> juggler_adapter::SubagentSupport {
         juggler_adapter::SubagentSupport::NotSupported(
             "Muse Code keeps a sub-agent as a session of its own beside its parent's; AI Juggler doesn't list them yet.",
@@ -1029,6 +1046,8 @@ pub fn muse_spec() -> juggler_adapter::ToolSpec {
         more_release_feeds: Vec::new(),
         update_command: Some("MUSE_SYNC_UPDATE=1 muse --version".to_owned()),
         // ADR-0036 §2.2: inside `ToolObserves::backed_by` its capabilities.
+        // Turn ends: a driven session's protocol, and every session's log
+        // (AJ-E1616).
         observes: juggler_adapter::ToolObserves::cli(
             juggler_adapter::Observes::TERMINAL_TURNS.union(juggler_adapter::Observes::RUNWAY),
         ),

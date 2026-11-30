@@ -154,6 +154,10 @@ pub fn runs_of(turns: &[&TurnInfo]) -> Runs {
         };
         let command = command.split_whitespace().collect::<Vec<_>>().join(" ");
         let blocked = call.result_kind.as_deref() == Some("blocked");
+        // AJ-E1616: a result that doesn't say whether it worked (Muse
+        // Code's commands): no test result, and no failed command.
+        let unknown = call.result_kind.as_deref()
+            == Some(juggler_adapters::conversation_feed::OUTCOME_UNKNOWN);
         if is_test_runner(&command) && call.done {
             runs.test_runs += 1;
             // A piped run's exit is the pipe's last command's (`unittest …
@@ -161,7 +165,7 @@ pub fn runs_of(turns: &[&TurnInfo]) -> Runs {
             // and the words decide (0.5.2, v14's re-measure, H23).
             runs.last = if blocked {
                 Some(Run::Blocked)
-            } else if piped(&command) {
+            } else if piped(&command) || unknown {
                 None
             } else if call.failed {
                 Some(Run::Failed)

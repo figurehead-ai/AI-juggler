@@ -19,21 +19,35 @@ use juggler_adapter::stored_turns::{
 };
 use juggler_adapter::subagents::LinesChanged;
 
-use crate::common::store_turns::Family;
 use crate::turn_changes::{FileChange, NAMES_MAX, SLACK_MS, TurnChanges};
 
-/// Every store whose turns an adapter reads.
-static STORES: [&Family; 2] = [&crate::zcode_sessions::TURNS, &crate::opencode_store::TURNS];
+/// One kind of store whose turns an adapter reads: a database of every
+/// session (the `OpenCode` family's, `common::store_turns`), or an index
+/// whose rows point at each session's own log (Muse Code's,
+/// [`crate::muse_turns`], AJ-E1616).
+pub(crate) trait TurnStore: Sync {
+    /// Whether `reference` is a link into this store.
+    fn owns(&self, reference: &Path) -> bool;
+    /// The turns `window` names of the session it links to; `None` when
+    /// it can't be read in the shape known (refused whole).
+    fn read(&self, reference: &Path, window: StoredWindow) -> Option<StoredTurns>;
+    /// What that session is now.
+    fn stamp(&self, reference: &Path) -> Option<StoreStamp>;
+}
 
-fn family_of(reference: &Path) -> Option<&'static Family> {
+/// Every store whose turns an adapter reads.
+static STORES: [&dyn TurnStore; 3] = [
+    &crate::zcode_sessions::TURNS,
+    &crate::opencode_store::TURNS,
+    &crate::muse_turns::TURNS,
+];
+
+fn family_of(reference: &Path) -> Option<&'static dyn TurnStore> {
     // A store's link names no file (a file never answers).
     if reference.is_file() {
         return None;
     }
-    STORES
-        .iter()
-        .copied()
-        .find(|family| family.parts(reference).is_some())
+    STORES.iter().copied().find(|store| store.owns(reference))
 }
 
 /// Whether `reference` is a link into a store whose turns are read.
