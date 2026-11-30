@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# AJ-E3829 — Bot's real-model check on the reference Mac (Apple
+# Intelligence on): builds AI Juggler's Apple helper, asks Bot's five
+# fixed questions through its real routing on this Mac's Apple engine
+# (`features::bot::real_model_tests`, fixture sessions in a temporary data
+# folder; nothing of the user's is read), and keeps the answers for the
+# walk to read (R2) in docs/qa/evidence/AJ-E3829/real-model-<version>.txt,
+# whose last line is PASS or FAIL. scripts/release_scope.py requires a
+# passing report for a release that changes Bot or the AI features (R3).
+#
+#   scripts/qa/bot_real_model.sh <version>
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+
+
+version="${1:?a version, e.g. 0.5.4}"
+[[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "not a version: $version" >&2; exit 2; }
+L="$(scripts/ensure_swift_runtime.sh)"
+export RUSTFLAGS="${L#RUSTFLAGS=}" CARGO_INCREMENTAL=0 CARGO_NET_OFFLINE=true RUSTUP_AUTO_INSTALL=0
+export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$PWD/target}"
+scripts/build_apple_ai_helper.sh debug >/dev/null
+helper="$CARGO_TARGET_DIR/debug/juggler-apple-ai"
+[[ -x "$helper" ]] || { echo "the helper didn't build: $helper" >&2; exit 1; }
+
+report="docs/qa/evidence/AJ-E3829/real-model-$version.txt"
+mkdir -p "$(dirname "$report")"
+log="$(mktemp -t bot-real-model-log)"
+trap 'rm -f "$log"' EXIT
+set +e
+AIJ_APPLE_AI_HELPER="$helper" scripts/heavy.sh cargo test --offline --locked -p juggler-app --lib \
+  features::bot::real_model_tests::bot_answers_real_questions_through_the_real_model -- --ignored --nocapture >"$log" 2>&1
+status=$?
+set -e
+{
+  echo "real-model-check $version"
+  echo "commit $(git rev-parse HEAD)"
+  echo "date $(date -u +%Y-%m-%dT%H:%MZ)"
+  echo "mac $(sw_vers -productVersion) $(uname -m)"
+  grep '^{.*"question":' "$log" || true
+  if [[ $status -eq 0 ]] && grep -q 'test result: ok. 1 passed' "$log"; then
+    echo "PASS five real answers from the model (3+5, the model's name, the sessions and what needs you cited, a plain reply to nonsense)"
+  else
+    echo "FAIL $(grep -m1 -A6 'not real answers' "$log" | tr '\n' ' ' | cut -c1-400)"
+  fi
+} >"$report"
+tail -1 "$report"
+[[ "$(tail -1 "$report")" == PASS* ]]

@@ -583,7 +583,7 @@
 2. No gating change until the maintainer rules (a D-number).
 **Evidence/validation proof**: `docs/qa/0.5.2-ai-jobs-note.md`.
 
-### AJ-E3829 Bot's real-model check on the reference Mac, in the release gate for any AI change | Status: TODO (0.5.2) | Priority P0 | Effort M | Depends: AJ-E3825
+### AJ-E3829 Bot's real-model check on the reference Mac, in the release gate for any AI change | Status: DONE (0.5.4, 2026-11-30: R1–R3 PASS, `docs/qa/evidence/AJ-E3829/manifest.md`; `scripts/qa/bot_real_model.sh` and the release_scope gate) | Priority P0 | Effort M | Depends: AJ-E3825
 **Found**: 0.5.1's Bot checks never asked a real model a real question on a real Mac, so a Bot that never called its model shipped.
 **UI**: no (a check and a walk step)
 **Requirements**:

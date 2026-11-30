@@ -176,7 +176,7 @@
 | AJ-E2018 | PASS4 | 2026-11-06 | [manifest](AJ-E2018/manifest.md) |
 | AJ-E2019 | PASS2 | 2026-11-06 | [manifest](AJ-E2019/manifest.md) |
 | AJ-E202 | PASS7 | 2026-10-16 | [manifest](AJ-E202/manifest.md) |
-| AJ-E2020 | PASS9 | 2026-11-13 | [manifest](AJ-E2020/manifest.md) |
+| AJ-E2020 | PASS12 | 2026-11-30 | [manifest](AJ-E2020/manifest.md) |
 | AJ-E2024 | PASS5 | 2026-11-18 | [manifest](AJ-E2024/manifest.md) |
 | AJ-E2025 | PASS2 | — | [manifest](AJ-E2025/manifest.md) |
 | AJ-E2026 | PASS4 | 2026-11-26 | [manifest](AJ-E2026/manifest.md) |
@@ -345,6 +345,8 @@
 | AJ-E3521 | PASS8 | 2026-11-06 | [manifest](AJ-E3521/manifest.md) |
 | AJ-E3601 | PASS7 | 2026-11-14 | [manifest](AJ-E3601/manifest.md) |
 | AJ-E3603 | PASS11 | 2026-11-03 | [manifest](AJ-E3603/manifest.md) |
+| AJ-E3606 | (no claims yet) | 2026-11-30 | [manifest](AJ-E3606/manifest.md) |
+| AJ-E3608 | (no claims yet) | 2026-11-30 | [manifest](AJ-E3608/manifest.md) |
 | AJ-E3618 | (directory without manifest — add one) | — | — |
 | AJ-E3701 | PASS6 | 2026-11-28 | [manifest](AJ-E3701/manifest.md) |
 | AJ-E3702 | PASS10 | 2026-11-16 | [manifest](AJ-E3702/manifest.md) |
@@ -358,7 +360,7 @@
 | AJ-E3804 | PASS3 | 2026-11-20 | [manifest](AJ-E3804/manifest.md) |
 | AJ-E3805 | PASS3 | 2026-11-20 | [manifest](AJ-E3805/manifest.md) |
 | AJ-E3806 | PASS6 | 2026-11-28 | [manifest](AJ-E3806/manifest.md) |
-| AJ-E3808 | PASS3 | 2026-11-20 | [manifest](AJ-E3808/manifest.md) |
+| AJ-E3808 | PASS4 | 2026-11-20 | [manifest](AJ-E3808/manifest.md) |
 | AJ-E3810 | PASS14 | 2026-11-28 | [manifest](AJ-E3810/manifest.md) |
 | AJ-E3811 | PASS8 | 2026-11-28 | [manifest](AJ-E3811/manifest.md) |
 | AJ-E3812 | PASS7 | 2026-11-20 | [manifest](AJ-E3812/manifest.md) |
@@ -373,6 +375,7 @@
 | AJ-E3824 | PASS8 | 2026-11-24 | [manifest](AJ-E3824/manifest.md) |
 | AJ-E3825 | PASS11 | 2026-11-25 | [manifest](AJ-E3825/manifest.md) |
 | AJ-E3826 | PASS3 | 2026-11-26 | [manifest](AJ-E3826/manifest.md) |
+| AJ-E3829 | PASS3 | 2026-11-30 | [manifest](AJ-E3829/manifest.md) |
 | AJ-E3830 | (no claims yet) | 2026-11-27 | [manifest](AJ-E3830/manifest.md) |
 | AJ-E3831 | (no claims yet) | 2026-11-28 | [manifest](AJ-E3831/manifest.md) |
 | AJ-E3832 | PASS6 | 2026-11-26 | [manifest](AJ-E3832/manifest.md) |

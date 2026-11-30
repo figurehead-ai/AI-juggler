@@ -69,6 +69,14 @@ came before it) has no UNPRIMED line and ends in a PASS line, and the
 registry docs/design/os-prompts.md exists. A system dialog the user wasn't
 told about first reads as a bug or a crash.
 
+Bot's real-model check (AJ-E3829) is gated the same way from 0.5.4: when
+Bot or the AI features (`features/ai`, `features/bot`, the Apple helper)
+changed since the previous release's tag, `check x.y.z` fails unless
+docs/qa/evidence/AJ-E3829/real-model-x.y.z.txt ends in a PASS line and
+nothing of theirs changed after the commit it names (the report
+`scripts/qa/bot_real_model.sh x.y.z` writes on the reference Mac). 0.5.1
+shipped a Bot that never called its model; the tests never asked one.
+
 Usability reasoning (the maintainer's standing rule, 2026-11-23, PAT-USE)
 is gated the same way from 0.5.1: every task whose status names a version
 from 0.5.1 up to the one checked must say `**UI**: yes` or `**UI**: no`,
@@ -92,6 +100,7 @@ from __future__ import annotations
 
 import pathlib
 import re
+import subprocess
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -112,6 +121,61 @@ SUPERSEDED_BY = re.compile(r"\bby (D-\d+|AJ-E\d+)")
 EVIDENCE = ROOT / "docs/qa/evidence"
 # ADR-0032: the first release the real-Mac presence check gates.
 PRESENCE_FROM = (0, 4, 2)
+
+
+# AJ-E3829: the first release Bot's real-model check gates, and the paths
+# whose change asks for it.
+REAL_MODEL_FROM = (0, 5, 4)
+AI_PATHS = ("crates/juggler-app/src/features/ai", "crates/juggler-app/src/features/bot", "crates/juggler-app/helpers/juggler-apple-ai.swift")
+
+
+def ai_changed(base: str) -> list[str]:
+    """The AI paths' files changed from `base` to HEAD (git)."""
+    out = subprocess.run(["git", "diff", "--name-only", f"{base}..HEAD", "--", *AI_PATHS], cwd=ROOT, capture_output=True, text=True, check=False)
+    if out.returncode != 0:
+        return [f"(git couldn't compare {base}: {out.stderr.strip()[:80]})"]
+    return [line for line in out.stdout.splitlines() if line]
+
+
+# The selftest swaps it for a made-up history.
+CHANGED = ai_changed
+
+
+def previous_tag(version: str) -> str | None:
+    """The newest `vX.Y.Z` tag below `version`."""
+    out = subprocess.run(["git", "tag", "-l", "v[0-9]*"], cwd=ROOT, capture_output=True, text=True, check=False).stdout.split()
+    want = tuple(int(part) for part in version.split("."))
+    below = [(tuple(int(x) for x in tag[1:].split(".")), tag) for tag in out if re.fullmatch(r"v\d+\.\d+\.\d+", tag)]
+    below = [pair for pair in below if pair[0] < want]
+    return max(below)[1] if below else None
+
+
+def real_model(version: str) -> str | None:
+    """Why `version` lacks the passing real-model report its AI changes
+    ask for (None: it has one, nothing of Bot's or the AI's changed, or
+    it's older than the gate)."""
+    parts = version.split(".")
+    if len(parts) != 3 or not all(part.isdigit() for part in parts):
+        return None
+    if tuple(int(part) for part in parts) < REAL_MODEL_FROM:
+        return None
+    base = previous_tag(version)
+    if base is None or not CHANGED(base):
+        return None
+    report = EVIDENCE / "AJ-E3829" / f"real-model-{version}.txt"
+    if not report.exists():
+        return (f"Bot or the AI features changed since {base} and there's no real-model report "
+                f"(docs/qa/evidence/AJ-E3829/real-model-{version}.txt); run scripts/qa/bot_real_model.sh {version} on the reference Mac")
+    lines = [line for line in report.read_text(encoding="utf-8").splitlines() if line.strip()]
+    if not lines or not lines[-1].startswith("PASS"):
+        return f"the real-model report doesn't pass: {lines[-1] if lines else 'empty'}"
+    commit = next((line.split()[1] for line in lines if line.startswith("commit ") and len(line.split()) > 1), None)
+    if commit is None:
+        return "the real-model report names no commit"
+    later = CHANGED(commit)
+    if later:
+        return f"Bot or the AI features changed after the real-model run ({', '.join(later[:3])}); run it again"
+    return None
 
 
 # AJ-E1547: the first release the system-prompt log gates.
@@ -368,7 +432,7 @@ def selftest() -> int:
     import tempfile
 
     # Every module name the cases swap for made-up ones.
-    global EVIDENCE, ROADMAP, TASKS, OS_PROMPTS_REGISTRY, scope, gate_lines
+    global EVIDENCE, ROADMAP, TASKS, OS_PROMPTS_REGISTRY, CHANGED, scope, gate_lines
     saved = EVIDENCE
     try:
         EVIDENCE = pathlib.Path(tempfile.mkdtemp())
@@ -475,6 +539,8 @@ def selftest() -> int:
         TASKS = EVIDENCE / "tasks"
         TASKS.mkdir()
         (EVIDENCE / "presence").mkdir()
+        saved_changed = CHANGED
+        CHANGED = lambda base: []  # noqa: E731 (the made-up release changed nothing of the AI's)
         # ADR-0032: no report fails every channel; a failing one too.
         for text, want in [(None, 1), ("presence-check\nFAIL runs but isn't in Open now: X\n", 1)]:
             if text is not None:
@@ -502,6 +568,25 @@ def selftest() -> int:
         log.write_text("| Accessibility | setup card | PRIMED |\nPASS every dialog primed\n", encoding="utf-8")
         # Older than the gate: nothing asked.
         assert os_prompts("0.5.0") is None
+        # AJ-E3829: an AI change asks for a passing real-model report on a
+        # commit after which nothing of the AI's changed.
+        assert real_model("9.9.1") is None
+        CHANGED = lambda base: ["crates/juggler-app/src/features/bot/answer.rs"] if base.startswith("v") else []  # noqa: E731
+        assert "no real-model report" in (real_model("9.9.1") or "")
+        (EVIDENCE / "AJ-E3829").mkdir()
+        made = EVIDENCE / "AJ-E3829" / "real-model-9.9.1.txt"
+        made.write_text("real-model-check 9.9.1\ncommit abc123\nFAIL what is 3+5: DontKnow\n", encoding="utf-8")
+        assert "doesn't pass" in (real_model("9.9.1") or "")
+        made.write_text("real-model-check 9.9.1\nPASS five real answers\n", encoding="utf-8")
+        assert "names no commit" in (real_model("9.9.1") or "")
+        made.write_text("real-model-check 9.9.1\ncommit abc123\nPASS five real answers\n", encoding="utf-8")
+        assert real_model("9.9.1") is None
+        CHANGED = lambda base: ["crates/juggler-app/src/features/ai/run.rs"]  # noqa: E731
+        assert "after the real-model run" in (real_model("9.9.1") or "")
+        with contextlib.redirect_stdout(io.StringIO()):
+            assert run(["check", "9.9.1", "--channel", "beta"]) == 1
+        assert real_model("0.5.3") is None
+        CHANGED = lambda base: []  # noqa: E731
         # PAT-USE: a 9.9.1 task needs its UI line; a UI item its six answers.
         epic = TASKS / "E99-made-up.md"
         six = "**Usability reasoning**\n(1) a (2) b (3) c (4) d (5) e (6) f\n**Requirements**:\n"
@@ -545,6 +630,8 @@ def selftest() -> int:
         TASKS = saved_tasks
         if "saved_registry" in locals():
             OS_PROMPTS_REGISTRY = saved_registry
+        if "saved_changed" in locals():
+            CHANGED = saved_changed
     print("release-scope selftest: OK")
     return 0
 
@@ -641,7 +728,13 @@ def run(args: list[str]) -> int:
         lines.append(f"  PROMPTS   {unprimed}")
         lines.append("release_scope: a system dialog isn't proven primed (the standing rule, AJ-E1547).")
         code = 1
-    elif mode == "check" and (open_ or missing or unchecked or weak):
+    # AJ-E3829: a release changing Bot or the AI asked the real model first.
+    unasked = real_model(version) if mode == "check" and not unprimed else None
+    if unasked:
+        lines.append(f"  REAL-MODEL {unasked}")
+        lines.append("release_scope: Bot's real-model check hasn't passed for this release (AJ-E3829).")
+        code = 1
+    if not (unprimed or unasked) and mode == "check" and (open_ or missing or unchecked or weak):
         if not promotion:
             # D-155: only a promotion is gated; a build's own check reports.
             lines.append(f"release_scope: {minor} is not complete yet; report only "
