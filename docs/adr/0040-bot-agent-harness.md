@@ -267,11 +267,11 @@ pub struct SubResult {
 
 ### 6. Background jobs
 
-#### 6.1 Storage: `bot_jobs` and `bot_job_steps` (migration V58)
+#### 6.1 Storage: `bot_jobs` and `bot_job_steps` (migration V58, or V59 after AJ-E3704)
 
 Every run is a `bot_jobs` row, foreground turns and sub-agents included: one model for the live step list, history, resume and "Checked against N".
 
-**The version: V58.** `MIGRATIONS` holds V1 to V57 (V57: ADR-0039's `schedules`) on release/0.5.4, and every local and remote branch was checked on 2026-11-30 (511 refs; the highest is 57 on main, release/0.5.2, release/0.5.3 and release/0.5.4), with no `V58` claimed in any working tree. The number is checked again across every branch when step 13 of the order is built, as D-numbers are; if a newer migration has landed by then, this one takes the next free number. `scripts/migration_clash.py` guards the rest.
+**The version: V58.** `MIGRATIONS` holds V1 to V57 (V57: ADR-0039's `schedules`) on release/0.5.4, and every local and remote branch was checked on 2026-11-30 (511 refs; the highest is 57 on main, release/0.5.2, release/0.5.3 and release/0.5.4), with no `V58` claimed in any working tree. The number is checked again across every branch when step 13 of the order is built, as D-numbers are; if a newer migration has landed by then, this one takes the next free number. `scripts/migration_clash.py` guards the rest. **Order with AJ-E3704:** its proposal (`docs/design/feed-journal-gaps.md`) adds two nullable journal columns as V58 and is built first, so these tables most likely take V59; the builder takes the next free number on every branch at build time and renumbers the ADR's mentions.
 
 **The migration** (`crates/juggler-core/src/storage/bot_jobs.rs`, `pub const MIGRATION`, listed as `V58` in `storage/mod.rs`; safe to run again, as `schedules::MIGRATION` is):
 
@@ -457,7 +457,7 @@ ADR-0041's steps 1 to 6 come first. These continue the numbering; each step buil
 10. **The loop** (`features/bot/agent/`): steps, budgets, stop conditions, the ref table, the scratchpad and summaries, the JSON protocol, the final check through `written::decide_with`, `general::guard`, `environment::check` and `usage::check`; submitting each step through the broker in its lane. Behind the compiled flag `bot_agent` (off), so today's path still answers.
 11. **`BotRef` on the wire:** `BotAskInput.refs`, `scope` read as a ref, `entities` keeps refs; the window's current scope chip sends a ref (no new UI yet).
 12. **Sub-agents** (`delegate`) and the remaining Read tools: `session_turns`, `world`, `memory_recall`; the Draft tools over the existing confirm cards.
-13. **V58** (`bot_jobs`, `bot_job_steps`; the number checked again across every branch), its repo, runs persisted, `interrupted` marking at start, and the clear, forget, Last-messages and backup hooks.
+13. **V58 or V59** (`bot_jobs`, `bot_job_steps`; after AJ-E3704's V58 if it lands first; the number checked again across every branch), its repo, runs persisted, `interrupted` marking at start, and the clear, forget, Last-messages and backup hooks.
 14. **Native tool calling:** the Apple helper's protocol 3 (tools, the step cut) and the local helper's tools; the Swift and Rust agreement test; `tools: native | json` in the `models` section.
 15. **Bot answers through the loop** (`bot_agent` on): §12's fast path kept; the single-shot fallback of §8; the step list read from the run with today's "Looked at" look; the gate's set 1 to 6.
 16. **Background jobs:** the `bot_job` handler, slices, the pause, resume, Stop, the progress events and the notification, shown with today's turn rendering; the gate's case 7.
