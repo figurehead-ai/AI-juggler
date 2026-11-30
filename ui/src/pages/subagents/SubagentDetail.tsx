@@ -166,8 +166,8 @@ function Head({ detail, agent, onConversation, now }: { detail: SubagentDetailIn
           {titleOf(agent)}
         </h2>
         <span title={status.hint}>
-          <Pill tone={status.tone} testId="subagent-detail-status">
-            <Icon aria-hidden="true" width={11} height={11} className="mr-1" />
+          <Pill tone="neutral" testId="subagent-detail-status">
+            <Icon aria-hidden="true" width={11} height={11} className={"mr-1 " + status.mark} />
             {status.word}
             {agent.duration_ms !== null && ` · ${timeWords(agent)}`}
           </Pill>

@@ -141,7 +141,7 @@ export function inline(text: string, keyBase = "i"): ReactNode[] {
     const key = `${keyBase}-${n++}`;
     if (code) {
       out.push(
-        <code key={key} className="rounded-md border border-hairline bg-surface-2 px-1.5 py-px font-mono text-[0.86em] text-ink">
+        <code key={key} className="rounded-md border border-frame bg-surface-2 px-1.5 py-px font-mono text-[0.86em] text-ink">
           {code.slice(1, -1)}
         </code>,
       );
@@ -186,7 +186,7 @@ export const Markdown = memo(function Markdown({ text }: { text: string }): JSX.
         switch (block.kind) {
           case "code":
             return (
-              <figure key={key} className="min-w-0 overflow-hidden rounded-xl border border-hairline bg-surface-2" data-testid="md-code">
+              <figure key={key} className="min-w-0 overflow-hidden rounded-xl border border-frame bg-surface-2" data-testid="md-code">
                 {block.lang && (
                   <figcaption className="border-b border-hairline px-3.5 py-1.5 font-mono text-label text-muted">{block.lang}</figcaption>
                 )}

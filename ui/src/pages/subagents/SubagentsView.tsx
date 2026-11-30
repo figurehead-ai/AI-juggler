@@ -143,12 +143,14 @@ export function SubagentsView({
   return (
     <div className="flex w-full min-w-0 flex-col gap-3" data-testid="subagents-view">
       {summary && (
+        // AJ-E3611 (D-117): the counts are facts, each a door to its view
+        // in calm ink; the rows' glyphs carry each state's hue.
         <p className="flex flex-wrap items-baseline gap-x-1.5 gap-y-1 text-body" data-testid="subagents-summary">
           <span className="font-semibold text-ink">{summary.all}</span>
           {running > 0 && (
             <>
               <span aria-hidden="true" className="text-muted">·</span>
-              <button type="button" onClick={() => choose("running")} className="rounded text-live underline-offset-2 outline-none hover:underline focus-visible:ring-1 focus-visible:ring-accent/60" data-testid="subagents-summary-running">
+              <button type="button" onClick={() => choose("running")} className="rounded text-ink-2 underline-offset-2 hover:text-ink outline-none hover:underline focus-visible:ring-1 focus-visible:ring-accent/60" data-testid="subagents-summary-running">
                 {running} running
               </button>
             </>
@@ -156,7 +158,7 @@ export function SubagentsView({
           {(meta?.summary.failed ?? 0) > 0 && (
             <>
               <span aria-hidden="true" className="text-muted">·</span>
-              <button type="button" onClick={() => choose("attention")} className="rounded text-danger underline-offset-2 outline-none hover:underline focus-visible:ring-1 focus-visible:ring-accent/60" data-testid="subagents-summary-failed">
+              <button type="button" onClick={() => choose("attention")} className="rounded text-ink-2 underline-offset-2 hover:text-ink outline-none hover:underline focus-visible:ring-1 focus-visible:ring-accent/60" data-testid="subagents-summary-failed">
                 {meta!.summary.failed} failed
               </button>
             </>
@@ -166,7 +168,7 @@ export function SubagentsView({
           {(meta?.summary.stopped ?? 0) > 0 && (
             <>
               <span aria-hidden="true" className="text-muted">·</span>
-              <button type="button" onClick={() => choose("attention")} className="rounded text-warning underline-offset-2 outline-none hover:underline focus-visible:ring-1 focus-visible:ring-accent/60" data-testid="subagents-summary-stopped">
+              <button type="button" onClick={() => choose("attention")} className="rounded text-ink-2 underline-offset-2 hover:text-ink outline-none hover:underline focus-visible:ring-1 focus-visible:ring-accent/60" data-testid="subagents-summary-stopped">
                 {meta!.summary.stopped} stopped
               </button>
             </>
@@ -174,7 +176,7 @@ export function SubagentsView({
           {(meta?.summary.unknown ?? 0) > 0 && (
             <>
               <span aria-hidden="true" className="text-muted">·</span>
-              <button type="button" onClick={() => choose("attention")} title="Its end was never recorded: worth a look" className="rounded text-warning underline-offset-2 outline-none hover:underline focus-visible:ring-1 focus-visible:ring-accent/60" data-testid="subagents-summary-unknown">
+              <button type="button" onClick={() => choose("attention")} title="Its end was never recorded: worth a look" className="rounded text-ink-2 underline-offset-2 hover:text-ink outline-none hover:underline focus-visible:ring-1 focus-visible:ring-accent/60" data-testid="subagents-summary-unknown">
                 {meta!.summary.unknown} with no recorded end
               </button>
             </>
@@ -216,7 +218,7 @@ export function SubagentsView({
           onChange={(event) => setTyped(event.target.value)}
           placeholder="Search task, prompt, result, file:"
           aria-label="Search subagents (type: and file: narrow to one)"
-          className="h-9 min-w-[12rem] max-w-80 flex-1 rounded-xl border border-hairline bg-surface-2 px-3 text-body text-ink placeholder:text-muted focus:border-accent/60 focus:outline-none"
+          className="h-9 min-w-[12rem] max-w-80 flex-1 rounded-xl border border-frame bg-control px-3 text-body text-ink placeholder:text-muted outline-none hover:bg-control-hi focus-visible:ring-2 focus-visible:ring-accent/60"
           data-testid="subagents-search"
         />
         <div className="ml-auto flex items-center gap-2">

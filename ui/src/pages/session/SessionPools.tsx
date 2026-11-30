@@ -88,14 +88,15 @@ export function SessionPools({ session }: { session: InstanceInfo }): JSX.Elemen
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="flex min-w-0 items-center gap-2">
                     <span className="truncate text-body font-medium text-ink">{place.pool_name}</span>
-                    {place.sealed && <Chip tone="danger">sealed</Chip>}
+                    {place.sealed && <Chip tone="neutral">sealed</Chip>}
                   </span>
                   <span className="truncate text-meta text-ink-2" data-testid="session-pools-how">
                     {viaWords(place.via)}
                   </span>
                 </span>
                 <span className="flex shrink-0 flex-col items-end gap-0.5">
-                  <Chip tone={place.role === "lead" ? "accent" : place.role === "reviewer" ? "live" : "neutral"}>{roleLabel(place.role)}</Chip>
+                  {/* AJ-E3611 (D-117): a role and a seal are facts, neutral tags. */}
+                  <Chip tone="neutral">{roleLabel(place.role)}</Chip>
                   {place.level && <span className="text-label text-muted">on its own: {levelLabel(place.level)}</span>}
                 </span>
               </button>
@@ -108,11 +109,11 @@ export function SessionPools({ session }: { session: InstanceInfo }): JSX.Elemen
           <h3 className="text-label font-semibold uppercase tracking-wide text-muted">Left out of</h3>
           <ul className="flex flex-col gap-1.5" data-testid="session-pools-skipped">
             {shown.skipped.map((skip) => (
-              <li key={skip.pool_id} className="flex flex-col gap-0.5 rounded-lg border border-hairline bg-surface-2 px-3 py-2">
+              <li key={skip.pool_id} className="flex flex-col gap-0.5 rounded-lg border border-frame bg-surface-2 px-3 py-2">
                 <button type="button" onClick={() => host.openPool?.(skip.pool_id)} className="self-start text-body font-medium text-ink hover:underline">
                   {skip.pool_name}
                 </button>
-                <span className="text-meta text-warning">{skip.words}</span>
+                <span className="text-meta text-ink-2">{skip.words}</span>
               </li>
             ))}
           </ul>

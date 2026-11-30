@@ -8,9 +8,11 @@ import type { JSX, ReactNode } from "react";
 
 export type TerminalConnection = "live" | "reconnecting" | "ended";
 
+/** AJ-E3611 (D-117): the connection is the calm picture; its hue is on
+ * its dot, its words muted (a moment's reconnecting is no need of yours). */
 const PILL: Record<TerminalConnection, { words: string; dot: string; tone: string }> = {
-  live: { words: "Live", dot: "dot-live bg-live", tone: "text-live" },
-  reconnecting: { words: "Reconnecting", dot: "bg-warning", tone: "text-warning" },
+  live: { words: "Live", dot: "dot-live bg-live", tone: "text-muted" },
+  reconnecting: { words: "Reconnecting", dot: "bg-warning", tone: "text-ink-2" },
   ended: { words: "Ended", dot: "bg-faint", tone: "text-muted" },
 };
 

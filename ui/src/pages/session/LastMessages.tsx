@@ -117,8 +117,9 @@ export function LastMessages({
         {head}
         <h3 className="min-w-0 max-w-full truncate text-section font-semibold text-ink">{title}</h3>
         {following && (
-          <span className="inline-flex items-center gap-1.5 text-label font-medium text-live" data-testid="last-messages-live" title="Following along while it runs">
-            <span aria-hidden="true" className="dot-live size-1.5 rounded-full bg-current" />
+          // AJ-E3611 (L0): following along is calm, its teal on the dot only.
+          <span className="inline-flex items-center gap-1.5 text-label font-medium text-muted" data-testid="last-messages-live" title="Following along while it runs">
+            <span aria-hidden="true" className="dot-live size-1.5 rounded-full bg-live" />
             Live
           </span>
         )}
@@ -305,7 +306,8 @@ function Bottom({ chat, model, speaker, onGoTo }: { chat: FeedState; model: Sess
     return (
       // 0.5.1 F66 (PAT-COLOR-2, PAT-SURF-1): a need card's tone with an
       // amber mark by its words; never an amber fill behind them or a line.
-      <div className="bg-surface-2 px-5 py-4" data-testid="last-messages-asks">
+      // AJ-E3611: the question's one loud copy in the conversation (L2).
+      <div className="bg-surface-2 px-5 py-4" data-testid="last-messages-asks" data-level={2}>
         <div className="mx-auto flex w-full max-w-[760px] flex-wrap items-start gap-x-4 gap-y-3">
           <div className="flex min-w-0 flex-1 basis-72 flex-col gap-1">
             <p className="flex items-center gap-1.5 text-meta font-semibold text-warning" data-testid="last-messages-asks-who">
@@ -333,12 +335,11 @@ function Bottom({ chat, model, speaker, onGoTo }: { chat: FeedState; model: Sess
     <div className="border-t border-hairline px-5 py-3" data-testid={model.state.working ? "last-messages-working" : "last-messages-open"}>
       <div className="mx-auto flex w-full max-w-[760px] flex-col gap-1">
         {model.state.working && (
-          <p className="inline-flex items-center gap-2 text-body font-medium text-live" role="status">
-            <span aria-hidden="true" className="inline-flex gap-1">
-              {[0, 1, 2].map((dot) => (
-                <span key={dot} className="size-1.5 rounded-full bg-current motion-safe:animate-pulse" style={{ animationDelay: `${dot * 200}ms` }} />
-              ))}
-            </span>
+          // AJ-E3611 (D-117 rule 6): working is the calm picture (L0): a
+          // teal dot that breathes as it arrives, then holds still; the
+          // words in ink-2. Nothing loops while it runs.
+          <p className="inline-flex items-center gap-2 text-body font-medium text-ink-2" role="status">
+            <span aria-hidden="true" className="dot-live size-1.5 rounded-full bg-live" />
             {speaker} is working
           </p>
         )}

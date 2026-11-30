@@ -34,6 +34,7 @@ import type { ProjectInfo } from "../types/generated/ProjectInfo";
 import { accountOfProfile, useSubscriptions } from "../lib/subscriptions";
 import { GoToButton, SessionChips, SessionMark, SessionWhere } from "./session/SessionHead";
 import { fromInstance, sessionAppName } from "./session/model";
+import { instanceLevel } from "./session/head-level";
 import { Dot, MacDoor, SessionContinuesDoor, SessionPoolChip, SessionToolChip } from "./session/HeaderDoors";
 import { ProjectChips } from "./project/ProjectChips";
 import { statusTone, toolFacts } from "./item-header-facts";
@@ -53,13 +54,14 @@ function KindIcon({ kind }: { kind: InspectorKind }) {
   }
 }
 
-/** E14 (AJ-E1405): "CPU 12% · 1.1 GB · 3 helpers", amber while heavy. */
+/** E14 (AJ-E1405): "CPU 12% · 1.1 GB · 3 helpers"; while heavy (L2,
+ * AJ-E3611), its words say so in amber, the figures stay calm. */
 function SessionResources({ session }: { session: InstanceInfo }) {
   const heavy = useHeavyNote(session.id);
   return (
-    <span className={"text-meta tabular-nums " + (heavy ? "text-warning" : "text-muted")} data-testid="session-resources">
+    <span className="text-meta tabular-nums text-muted" data-testid="session-resources" data-level={heavy ? 2 : undefined}>
       {resourceLine(session.cpu_pct, session.rss_bytes, session.child_count)}
-      {heavy && <span className="font-sans"> — working your Mac hard</span>}
+      {heavy && <span className="font-sans font-semibold text-warning"> — working your Mac hard</span>}
     </span>
   );
 }
@@ -197,7 +199,7 @@ export function InspectorHeader({
   const chips = (
     <>
       {model ? (
-        <SessionChips model={model} account={subscriptions ? accountOfProfile(subscriptions, model.profileId) : undefined} now={now} />
+        <SessionChips model={model} account={subscriptions ? accountOfProfile(subscriptions, model.profileId) : undefined} now={now} head={instance ? instanceLevel(instance) : undefined} />
       ) : kind === "project" && data.project ? (
         <ProjectChips projectId={data.project.id} sessions={sessions} />
       ) : (
@@ -206,7 +208,8 @@ export function InspectorHeader({
       {/* AJ-E510: re-adopted after a crash; its earlier output is gone. */}
       {kind === "instance" && instance?.adopted && (
         <span data-testid="instance-adopted-chip">
-          <Chip tone="accent">↻ picked up after restart</Chip>
+          {/* AJ-E3611: a fact (L0), a neutral tag, never the accent. */}
+          <Chip tone="neutral">↻ picked up after restart</Chip>
         </span>
       )}
       {data.machineId && data.machineId !== "this-mac" && (
@@ -251,7 +254,7 @@ export function InspectorHeader({
     <>
       {/* AJ-E2102: a session in a desktop app's window: go to that window. */}
       {model && instance && instance.kind === "desktop" && model.live && host.focusSession && (
-        <GoToButton onGo={() => void host.focusSession!(instance)} why={null} />
+        <GoToButton onGo={() => void host.focusSession!(instance)} why={null} quiet={model.state.asks} />
       )}
       {/* D-136: Bot, scoped to this session or project, by id. */}
       {kind === "instance" && instance && <AskBot scope={{ kind: "session", id: instance.id, name, sessions: [] }} />}

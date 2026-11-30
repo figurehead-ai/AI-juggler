@@ -43,9 +43,9 @@ function Fold({ block, running }: { block: TurnBlockInfo; running: boolean }): J
   const title = foldTitle(block, running);
   const failed = block.calls.filter((call) => call.failed).length;
   const line = "inline-flex w-fit max-w-full items-center gap-2 rounded-lg px-1 py-1 text-left text-meta font-medium text-muted";
-  const going = running && (
-    <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-live motion-safe:animate-pulse" />
-  );
+  // AJ-E3611 (D-117 rule 6): a step under way breathes as it starts, then
+  // holds still; nothing loops in the conversation.
+  const going = running && <span aria-hidden="true" className="dot-live size-1.5 shrink-0 rounded-full bg-live" />;
   if (block.steps.length === 0) {
     // Thinking alone: nothing to open.
     return (
@@ -61,7 +61,10 @@ function Fold({ block, running }: { block: TurnBlockInfo; running: boolean }): J
         <Chevron open={open} />
         {going}
         <span className="truncate">{title}</span>
-        {failed > 0 && <span className="shrink-0 text-danger">· {failed === 1 ? "1 failed" : `${failed} failed`}</span>}
+        {/* AJ-E3611: a tool call that failed is part of the turn's work
+            (the agent goes on), not a broken session: said in words with
+            its ✕, calm, never red. */}
+        {failed > 0 && <span className="shrink-0 text-ink-2">· ✕ {failed === 1 ? "1 failed" : `${failed} failed`}</span>}
       </button>
       {open && (
         <ul className="mt-2 flex flex-col gap-1 border-l border-hairline pl-4" data-testid="last-turn-step-lines">
@@ -69,7 +72,7 @@ function Fold({ block, running }: { block: TurnBlockInfo; running: boolean }): J
           {block.steps.map((step, index) => (
             <li key={index} className="break-words font-mono text-meta leading-[1.5] text-ink/90">
               {step}
-              {block.calls[index]?.failed && <span className="ml-2 font-sans text-label font-medium text-danger">failed</span>}
+              {block.calls[index]?.failed && <span className="ml-2 font-sans text-label font-medium text-ink-2">✕ failed</span>}
             </li>
           ))}
         </ul>
