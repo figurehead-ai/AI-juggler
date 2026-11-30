@@ -8,9 +8,7 @@
 
 use crate::camera::View;
 use crate::driver::{CardButton, Chip};
-use crate::flags::{
-    Band, DANGER, FlagAsk, Labels, Need, PLAIN, Slot, edge, ink, paper_ink, place_flags,
-};
+use crate::flags::{Band, FlagAsk, Labels, Need, PLAIN, Slot, edge, ink, paper_ink, place_flags};
 use crate::layout::{DEPTH, WALL_H};
 use crate::math::{M4, V3};
 use crate::models::rgba;
@@ -19,7 +17,7 @@ use crate::tex::Icon;
 
 mod controls;
 pub use controls::{INTRO, MacAlert, mac_chip_words};
-use controls::{intro_note, mac_chip, switcher, view_button};
+use controls::{intro_note, lift, mac_chip, switcher, view_button};
 
 /// One textured rectangle: where (device pixels), what part of the UI
 /// atlas, and its tint.
@@ -1075,124 +1073,6 @@ pub fn meets(r: &[f32; 4], poly: &[(f32, f32)]) -> bool {
 
 /// AJ-E3519: the View button, top right beside the tabs' row: its
 /// place.
-/// AJ-E3516: the lift on a floor's right edge, vertically centred: the
-/// floor above (with its waiting count) over this floor's number over
-/// the floor below; the buttons are hidden at the top and the bottom.
-/// Their rectangles, as floor chips for clicks.
-fn lift(o: &mut Out<'_>, f: usize, u: f32, (w, h): (f32, f32)) -> (Vec<Chip>, Option<[f32; 4]>) {
-    let floors = o.scene.floors;
-    if floors < 2 {
-        // one floor: nowhere to ride, and a lone "1" says nothing
-        return (Vec::new(), None);
-    }
-    let k = (u - 1.0).max(1.0);
-    let label = |n: usize| {
-        let waiting = o.scene.tower_floors.get(n).map_or(0, |t| t.waiting);
-        (o.scene.floor_label(n), waiting)
-    };
-    let broke: Vec<bool> = (0..floors)
-        .map(|n| o.scene.tower_floors.get(n).is_some_and(|t| t.broken))
-        .collect();
-    let mut rows: Vec<(Option<usize>, String, usize, i8)> = Vec::new();
-    if f + 1 < floors {
-        let (s, n) = label(f + 1);
-        rows.push((Some(f + 1), s, n, 1));
-    }
-    rows.push((None, format!("{}", f + 1), 0, 0));
-    if f > 0 {
-        let (s, n) = label(f - 1);
-        rows.push((Some(f - 1), s, n, -1));
-    }
-    let row_h = 14.0 * k;
-    let gap = 3.0 * k;
-    let total = rows.len() as f32 * (row_h + gap) + 6.0 * k;
-    let mut y = ((h - total) / 2.0).round();
-    let top = y;
-    let mut chips = Vec::new();
-    // one width for the stack: the widest row's
-    let bw = rows
-        .iter()
-        .map(|(to, s, waiting, _)| {
-            let tk = if to.is_none() { k * 1.6 } else { k };
-            o.text_w(s, tk)
-                + if *waiting > 0 {
-                    o.text_w(&format!("!{waiting}"), k) + 4.0 * k
-                } else {
-                    0.0
-                }
-                + 22.0 * k
-        })
-        .fold(0.0f32, f32::max);
-    for (to, s, waiting, dir) in rows {
-        let count = (waiting > 0).then(|| format!("!{waiting}"));
-        let big = to.is_none();
-        let tk = if big { k * 1.6 } else { k };
-        let bh = if big { row_h + 6.0 * k } else { row_h };
-        let r = [(w - bw - 12.0 * u).round(), y, bw, bh];
-        o.rect(
-            r[0],
-            r[1],
-            r[2],
-            r[3],
-            if big {
-                [0.36, 0.31, 0.84, 0.95]
-            } else {
-                [0.08, 0.07, 0.12, 0.9]
-            },
-        );
-        let mut tx = r[0] + 7.0 * k;
-        if dir != 0 {
-            // an arrow: a little stepped triangle
-            let (ax, ay) = (tx, r[1] + bh / 2.0);
-            for step in 0..4 {
-                let s = step as f32;
-                let yy = if dir > 0 {
-                    ay - 2.0 * k + s * k
-                } else {
-                    ay + 2.0 * k - s * k
-                };
-                o.rect(
-                    ax + (3.0 - s) * k,
-                    yy,
-                    (2.0 * s + 1.0) * k,
-                    k,
-                    [0.9, 0.88, 0.96, 1.0],
-                );
-            }
-            tx += 10.0 * k;
-        }
-        let ty = r[1] + (bh - 7.0 * tk) / 2.0;
-        if big {
-            // this floor's number, centred
-            tx = r[0] + (bw - o.text_w(&s, tk)) / 2.0;
-        }
-        o.text(tx.round(), ty.round(), &s, tk, [0.96, 0.94, 1.0, 1.0]);
-        if let Some(c) = &count {
-            let tone = count_tone(to.is_some_and(|n| broke[n]), [0.96, 0.94, 1.0, 1.0]);
-            o.text(
-                (tx + o.text_w(&s, tk) + 4.0 * k).round(),
-                (r[1] + (bh - 7.0 * k) / 2.0).round(),
-                c,
-                k,
-                tone,
-            );
-        }
-        if let Some(to) = to {
-            chips.push((r, Some(to)));
-        }
-        y += bh + gap;
-    }
-    // the whole stack, this floor's number too: kept clear of flags
-    let stack = [(w - bw - 12.0 * u).round(), top, bw, y - gap - top];
-    (chips, Some(stack))
-}
-
-/// AJ-E3616: a floor's count of what needs you in `own` ink (the bell's
-/// rule: a count is neutral), red only while something on it broke.
-pub(super) const fn count_tone(broken: bool, own: [f32; 4]) -> [f32; 4] {
-    if broken { DANGER } else { own }
-}
-
 /// One floor's line: its floor, its height on screen, its words and inks.
 type FloorLine = (usize, f32, Vec<(String, [f32; 4])>, u8);
 

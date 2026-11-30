@@ -148,7 +148,7 @@ pub(super) fn switcher(o: &mut Out<'_>, view: &View, u: f32) -> Vec<Chip> {
             } else {
                 [0.7, 0.72, 0.8, 1.0]
             };
-            let tone = super::count_tone(broken, own);
+            let tone = count_tone(broken, own);
             o.text(r[0] + 9.0 * u + o.text_w(&s, u), r[1] + 2.5 * u, c, u, tone);
         }
         chips.push((r, floor));
@@ -198,4 +198,127 @@ pub(super) fn intro_note(o: &mut Out<'_>, u: f32, w: f32, above: f32) -> [f32; 4
         o.text(r[0] + pad, r[1] + 2.5 * u + n as f32 * pitch, row, u, tint);
     }
     r
+}
+
+/// AJ-E3516: the lift on a floor's right edge, vertically centred: the
+/// floor above (with its waiting count) over this floor's number over
+/// the floor below; the buttons are hidden at the top and the bottom.
+/// Their rectangles, as floor chips for clicks.
+pub(super) fn lift(
+    o: &mut Out<'_>,
+    f: usize,
+    u: f32,
+    (w, h): (f32, f32),
+) -> (Vec<Chip>, Option<[f32; 4]>) {
+    let floors = o.scene.floors;
+    if floors < 2 {
+        // one floor: nowhere to ride, and a lone "1" says nothing
+        return (Vec::new(), None);
+    }
+    let k = (u - 1.0).max(1.0);
+    let label = |n: usize| {
+        let waiting = o.scene.tower_floors.get(n).map_or(0, |t| t.waiting);
+        (o.scene.floor_label(n), waiting)
+    };
+    let broke: Vec<bool> = (0..floors)
+        .map(|n| o.scene.tower_floors.get(n).is_some_and(|t| t.broken))
+        .collect();
+    let mut rows: Vec<(Option<usize>, String, usize, i8)> = Vec::new();
+    if f + 1 < floors {
+        let (s, n) = label(f + 1);
+        rows.push((Some(f + 1), s, n, 1));
+    }
+    rows.push((None, format!("{}", f + 1), 0, 0));
+    if f > 0 {
+        let (s, n) = label(f - 1);
+        rows.push((Some(f - 1), s, n, -1));
+    }
+    let row_h = 14.0 * k;
+    let gap = 3.0 * k;
+    let total = rows.len() as f32 * (row_h + gap) + 6.0 * k;
+    let mut y = ((h - total) / 2.0).round();
+    let top = y;
+    let mut chips = Vec::new();
+    // one width for the stack: the widest row's
+    let bw = rows
+        .iter()
+        .map(|(to, s, waiting, _)| {
+            let tk = if to.is_none() { k * 1.6 } else { k };
+            o.text_w(s, tk)
+                + if *waiting > 0 {
+                    o.text_w(&format!("!{waiting}"), k) + 4.0 * k
+                } else {
+                    0.0
+                }
+                + 22.0 * k
+        })
+        .fold(0.0f32, f32::max);
+    for (to, s, waiting, dir) in rows {
+        let count = (waiting > 0).then(|| format!("!{waiting}"));
+        let big = to.is_none();
+        let tk = if big { k * 1.6 } else { k };
+        let bh = if big { row_h + 6.0 * k } else { row_h };
+        let r = [(w - bw - 12.0 * u).round(), y, bw, bh];
+        o.rect(
+            r[0],
+            r[1],
+            r[2],
+            r[3],
+            if big {
+                [0.36, 0.31, 0.84, 0.95]
+            } else {
+                [0.08, 0.07, 0.12, 0.9]
+            },
+        );
+        let mut tx = r[0] + 7.0 * k;
+        if dir != 0 {
+            // an arrow: a little stepped triangle
+            let (ax, ay) = (tx, r[1] + bh / 2.0);
+            for step in 0..4 {
+                let s = step as f32;
+                let yy = if dir > 0 {
+                    ay - 2.0 * k + s * k
+                } else {
+                    ay + 2.0 * k - s * k
+                };
+                o.rect(
+                    ax + (3.0 - s) * k,
+                    yy,
+                    (2.0 * s + 1.0) * k,
+                    k,
+                    [0.9, 0.88, 0.96, 1.0],
+                );
+            }
+            tx += 10.0 * k;
+        }
+        let ty = r[1] + (bh - 7.0 * tk) / 2.0;
+        if big {
+            // this floor's number, centred
+            tx = r[0] + (bw - o.text_w(&s, tk)) / 2.0;
+        }
+        o.text(tx.round(), ty.round(), &s, tk, [0.96, 0.94, 1.0, 1.0]);
+        if let Some(c) = &count {
+            let tone = count_tone(to.is_some_and(|n| broke[n]), [0.96, 0.94, 1.0, 1.0]);
+            o.text(
+                (tx + o.text_w(&s, tk) + 4.0 * k).round(),
+                (r[1] + (bh - 7.0 * k) / 2.0).round(),
+                c,
+                k,
+                tone,
+            );
+        }
+        if let Some(to) = to {
+            chips.push((r, Some(to)));
+        }
+        y += bh + gap;
+    }
+    // the whole stack, this floor's number too: kept clear of flags
+    let stack = [(w - bw - 12.0 * u).round(), top, bw, y - gap - top];
+    (chips, Some(stack))
+}
+
+/// AJ-E3616: a floor's count of what needs you in `own` ink (the bell's
+/// rule: a count is neutral), red only while something on it broke.
+pub(super) const fn count_tone(broken: bool, own: [f32; 4]) -> [f32; 4] {
+    if broken { DANGER } else { own }
 }
