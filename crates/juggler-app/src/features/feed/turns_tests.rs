@@ -33,7 +33,7 @@ struct Lab {
     cwd: PathBuf,
 }
 
-fn line(kind: &str, at: &str, content: &Value, cwd: &Path) -> String {
+pub(crate) fn line(kind: &str, at: &str, content: &Value, cwd: &Path) -> String {
     json!({
         "type": kind,
         "sessionId": SESSION,
@@ -47,7 +47,7 @@ fn line(kind: &str, at: &str, content: &Value, cwd: &Path) -> String {
 
 /// The Code tab's two turns: "Add mul" (an edit, `cargo test` passing,
 /// the reply), then "Now add div" (an edit, a question back).
-fn turns(cwd: &Path) -> Vec<String> {
+pub(crate) fn turns(cwd: &Path) -> Vec<String> {
     let file = cwd.join("src/calc.rs");
     vec![
         line(
@@ -114,7 +114,7 @@ fn turns(cwd: &Path) -> Vec<String> {
     ]
 }
 
-fn write_lines(path: &Path, lines: &[String]) {
+pub(crate) fn write_lines(path: &Path, lines: &[String]) {
     std::fs::create_dir_all(path.parent().unwrap()).unwrap();
     std::fs::write(path, lines.join("\n") + "\n").unwrap();
 }

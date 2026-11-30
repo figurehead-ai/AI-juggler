@@ -16,7 +16,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use juggler_core::model::{SessionId, SessionStatus, TranscriptRef};
-use serde_json::{Value, json};
+use serde_json::json;
 
 use super::*;
 use crate::features::digest::rollup::{AgentFacts, rollup};
@@ -149,111 +149,32 @@ fn only_the_turns_that_ended_in_the_window_are_read() {
 
 // ---------- end to end: fixture transcripts through the feed's reading ----------
 
-fn line(kind: &str, at: &str, content: &Value, cwd: &Path) -> String {
-    json!({
-        "type": kind,
-        "sessionId": "0a1b2c3d-0000-4000-8000-00000000d712",
-        "cwd": cwd,
-        "entrypoint": "cli",
-        "timestamp": at,
-        "message": {"role": kind, "content": content},
-    })
-    .to_string()
-}
-
-fn at(text: &str) -> i64 {
-    juggler_core::time::timestamp_ms(text).unwrap()
-}
-
-/// "api": "Add mul" (an edit, `cargo test` passing, the reply), then
-/// "Now add div" (an edit, a reply saying a part isn't done).
-fn api_turns(cwd: &Path) -> Vec<String> {
-    let file = cwd.join("src/calc.rs");
-    vec![
-        line(
-            "user",
-            "2026-11-26T10:00:00Z",
-            &json!("Add a mul function to calc"),
-            cwd,
-        ),
-        line(
-            "assistant",
-            "2026-11-26T10:00:05Z",
-            &json!([{"type": "tool_use", "id": "e1", "name": "Edit", "input": {"file_path": file, "old_string": "fn add", "new_string": "fn mul\nfn add"}}]),
-            cwd,
-        ),
-        line(
-            "user",
-            "2026-11-26T10:00:06Z",
-            &json!([{"type": "tool_result", "tool_use_id": "e1", "content": "ok"}]),
-            cwd,
-        ),
-        line(
-            "assistant",
-            "2026-11-26T10:00:08Z",
-            &json!([{"type": "tool_use", "id": "b1", "name": "Bash", "input": {"command": "cargo test"}}]),
-            cwd,
-        ),
-        line(
-            "user",
-            "2026-11-26T10:00:20Z",
-            &json!([{"type": "tool_result", "tool_use_id": "b1", "content": "test result: ok. 4 passed", "is_error": false}]),
-            cwd,
-        ),
-        line(
-            "assistant",
-            "2026-11-26T10:00:25Z",
-            &json!([{"type": "text", "text": "Added mul to calc.rs. The 4 tests pass."}]),
-            cwd,
-        ),
-        line("user", "2026-11-26T10:10:00Z", &json!("Now add div"), cwd),
-        line(
-            "assistant",
-            "2026-11-26T10:10:04Z",
-            &json!([{"type": "tool_use", "id": "e2", "name": "Edit", "input": {"file_path": file, "old_string": "fn mul", "new_string": "fn div\nfn mul"}}]),
-            cwd,
-        ),
-        line(
-            "user",
-            "2026-11-26T10:10:05Z",
-            &json!([{"type": "tool_result", "tool_use_id": "e2", "content": "ok"}]),
-            cwd,
-        ),
-        line(
-            "assistant",
-            "2026-11-26T10:10:09Z",
-            &json!([{"type": "text", "text": "Added div to calc.rs. I couldn't wire it into the CLI yet."}]),
-            cwd,
-        ),
-    ]
-}
-
+/// "api": the feed's own fixture ("Add mul": an edit, `cargo test`
+/// passing, the reply; then "Now add div": an edit, a question back).
 /// "web": one turn that undid its change.
 fn web_turns(cwd: &Path) -> Vec<String> {
+    let said = "The new date library broke two callers, so I reverted the whole change. Nothing else changed.";
     vec![
-        line(
+        fixture::line(
             "user",
             "2026-11-26T10:05:00Z",
             &json!("Switch to the new date library"),
             cwd,
         ),
-        line(
+        fixture::line(
             "assistant",
             "2026-11-26T10:06:00Z",
-            &json!([{"type": "text", "text": "The new date library broke two callers, so I reverted the whole change. Nothing else changed."}]),
+            &json!([{"type": "text", "text": said}]),
             cwd,
         ),
     ]
 }
 
+use crate::features::feed::turns::tests as fixture;
+
 struct Lab {
     _dir: tempfile::TempDir,
     state: Arc<AppState>,
-}
-
-fn write(path: &Path, lines: &[String]) {
-    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-    std::fs::write(path, lines.join("\n") + "\n").unwrap();
 }
 
 /// Two finished Claude Code sessions AI Juggler ran, "api" and "web",
@@ -268,23 +189,19 @@ fn lab() -> Lab {
         ))],
     );
     let transcript = |name: &str| -> PathBuf { root.join(format!("transcripts/{name}.jsonl")) };
-    write(&transcript("api"), &api_turns(&cwd));
-    write(&transcript("web"), &web_turns(&cwd));
+    fixture::write_lines(&transcript("api"), &fixture::turns(&cwd));
+    fixture::write_lines(&transcript("web"), &web_turns(&cwd));
     {
         let storage = state.storage.lock().unwrap();
-        storage
-            .accounts()
-            .insert(&crate::test_support::account(
-                "acct-1",
-                juggler_adapters::CLAUDE_CODE_ID,
-                "Lab",
-                root.join("acct"),
-            ))
-            .unwrap();
-        storage
-            .profiles()
-            .insert(&crate::test_support::launch_settings("p1", "Lab", "acct-1"))
-            .unwrap();
+        let account = crate::test_support::account(
+            "acct-1",
+            juggler_adapters::CLAUDE_CODE_ID,
+            "Lab",
+            root.join("acct"),
+        );
+        storage.accounts().insert(&account).unwrap();
+        let settings = crate::test_support::launch_settings("p1", "Lab", "acct-1");
+        storage.profiles().insert(&settings).unwrap();
         for (id, name) in [("s1", "api"), ("s2", "web")] {
             let mut record =
                 crate::test_support::instance(id, "p1", SessionStatus::Finished, cwd.clone());
@@ -303,56 +220,55 @@ fn lab() -> Lab {
 }
 
 fn finished(at_ms: i64) -> Vec<(i64, Observed)> {
-    vec![(
-        at_ms,
-        Observed::StateEntered {
-            state: SessionState::Finished,
-        },
-    )]
+    let state = SessionState::Finished;
+    vec![(at_ms, Observed::StateEntered { state })]
 }
 
 fn events() -> BTreeMap<String, Vec<(i64, Observed)>> {
     BTreeMap::from([
-        ("s1".to_owned(), finished(at("2026-11-26T10:10:30Z"))),
+        ("s1".to_owned(), finished(at("2026-11-26T10:30:30Z"))),
         ("s2".to_owned(), finished(at("2026-11-26T10:06:30Z"))),
     ])
+}
+
+fn at(text: &str) -> i64 {
+    juggler_core::time::timestamp_ms(text).unwrap()
 }
 
 fn agent<'a>(agents: &'a [AgentFacts], session: &str) -> &'a AgentFacts {
     agents.iter().find(|a| a.session == session).unwrap()
 }
 
-const WINDOW: (&str, &str) = ("2026-11-26T09:50:00Z", "2026-11-26T10:20:00Z");
-
-fn window() -> Window {
+fn window_from(start: &str) -> Window {
     Window {
-        start_ms: at(WINDOW.0),
-        end_ms: at(WINDOW.1),
+        start_ms: at(start),
+        end_ms: at("2026-11-26T10:40:00Z"),
     }
 }
 
 #[test]
 fn a_digest_reads_each_agents_turns_tests_and_words_from_its_transcript() {
     let lab = lab();
-    let (agents, _) = crate::features::digest::runtime::gather(&lab.state, events(), window());
+    let window = window_from("2026-11-26T09:50:00Z");
+    let (agents, _) = crate::features::digest::runtime::gather(&lab.state, events(), window);
     let api = agent(&agents, "s1");
     assert_eq!(api.turns.len(), 2, "both turns ended in the window");
     assert_eq!(api.turns[0].tests, Tests::Passed, "cargo test passed");
-    assert_eq!(api.turns[1].caveat, Some(Caveat::NotDone));
-    let digest = rollup(window(), &agents, 0);
+    assert_eq!(
+        api.turns[1].question.as_deref(),
+        Some("Should dividing by zero return an error or panic?")
+    );
+    let digest = rollup(window, &agents, 0);
     let line = digest.lines.iter().find(|l| l.session_id == "s1").unwrap();
     assert_eq!(line.name, "api");
-    assert_eq!(line.state, "finished");
+    assert_eq!(line.state, "finished", "the newest fact decides");
     assert_eq!(line.turns, Some(2));
     assert_eq!(line.tests.as_deref(), Some("passed"));
     assert_eq!((line.passed, line.failed), (None, None), "no count guessed");
-    assert_eq!(line.caveat, Some(Caveat::NotDone));
     assert_eq!(line.quote_kind.as_deref(), Some("last"));
     assert!(
-        line.quote
-            .as_deref()
-            .is_some_and(|q| q.contains("couldn't wire it into the CLI")),
-        "its own words lead with what isn't done: {:?}",
+        line.quote.as_deref().is_some_and(|q| q.contains("div")),
+        "{:?}",
         line.quote
     );
     let web = digest.lines.iter().find(|l| l.session_id == "s2").unwrap();
@@ -364,10 +280,7 @@ fn a_digest_reads_each_agents_turns_tests_and_words_from_its_transcript() {
 #[test]
 fn a_window_takes_only_its_own_turns() {
     let lab = lab();
-    let later = Window {
-        start_ms: at("2026-11-26T10:05:00Z"),
-        end_ms: at(WINDOW.1),
-    };
+    let later = window_from("2026-11-26T10:10:00Z");
     let (agents, _) = crate::features::digest::runtime::gather(&lab.state, events(), later);
     let api = agent(&agents, "s1");
     assert_eq!(api.turns.len(), 1, "the first turn was the last digest's");
@@ -377,22 +290,20 @@ fn a_window_takes_only_its_own_turns() {
 #[test]
 fn with_last_messages_off_no_turn_is_read() {
     let lab = lab();
-    lab.state
-        .storage
-        .lock()
-        .unwrap()
-        .app_settings()
-        .set(
-            crate::features::conversations::last_messages::SETTING_KEY,
-            "0",
-        )
-        .unwrap();
-    let (agents, _) = crate::features::digest::runtime::gather(&lab.state, events(), window());
-    assert!(agents.iter().all(|a| a.turns.is_empty()));
-    let digest = rollup(window(), &agents, 0);
+    {
+        let key = crate::features::conversations::last_messages::SETTING_KEY;
+        let storage = lab.state.storage.lock().unwrap();
+        storage.app_settings().set(key, "0").unwrap();
+    }
+    let window = window_from("2026-11-26T09:50:00Z");
+    let (agents, _) = crate::features::digest::runtime::gather(&lab.state, events(), window);
     assert!(
-        digest
-            .lines
+        agents.iter().all(|a| a.turns.is_empty()),
+        "nothing of their words read"
+    );
+    let said = rollup(window, &agents, 0);
+    assert!(
+        said.lines
             .iter()
             .all(|l| l.quote.is_none() && l.tests.is_none())
     );
