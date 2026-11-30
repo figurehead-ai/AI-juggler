@@ -154,7 +154,7 @@ export function AppProjects({ projects, sessions, now, onOpenProject }: { projec
   return (
     <div className="flex w-full max-w-content flex-col gap-2" data-testid="app-projects">
       <p className="text-meta text-ink-2">{projects.length === 1 ? "1 project" : `${projects.length} projects`}</p>
-      <div className="overflow-hidden rounded-xl border border-hairline bg-surface px-1 py-1">
+      <div className="overflow-hidden rounded-xl bg-surface px-1 py-1">
         <ProjectRows projects={projects} now={now} onOpenProject={onOpenProject} />
       </div>
     </div>
@@ -195,7 +195,8 @@ export function RowList({ rows, empty, within = "app" }: { rows: Shown[]; empty:
   return (
     <ul className="-mx-2 flex flex-col">
       {rows.map(({ row, project }) => (
-        <li key={row.key} className="border-t border-hairline/60 first:border-t-0">
+        // D-117 (round 2): rows apart by space, no rules.
+        <li key={row.key}>
           <ListRow row={row} project={project} inApp={within === "app"} />
         </li>
       ))}

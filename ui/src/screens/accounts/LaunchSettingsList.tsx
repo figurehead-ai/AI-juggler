@@ -63,7 +63,9 @@ export function LaunchSettingsList(props: LaunchSettingsProps): JSX.Element {
   const envFor = props.setEnvFor ? (props.envFor ?? null) : ownEnvFor;
   const setEnvFor = props.setEnvFor ?? setOwnEnvFor;
   return (
-    <div className="divide-y divide-hairline rounded-xl border border-hairline bg-surface-2/40" data-testid="profile-launch-settings">
+    // D-117 (round 2): the unfolded panel is its tone, no edge and no rules
+    // between its sets; space sets them apart.
+    <div className="flex flex-col gap-0.5 rounded-xl bg-surface-2/40 py-1" data-testid="profile-launch-settings">
       <div className="flex items-center justify-between px-4 py-2">
         <span className="text-meta font-semibold text-ink">Launch settings <span className="font-normal text-muted">· used when this app starts</span></span>
         <span className="flex items-center gap-1">
