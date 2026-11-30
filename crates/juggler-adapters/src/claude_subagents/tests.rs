@@ -793,6 +793,29 @@ fn a_still_session_is_not_read_again_and_what_changed_is_picked_up() {
     reader.refresh().unwrap();
     reader.refresh_details(u64::MAX).unwrap();
     assert_eq!(reader.revision(), Some(revision), "and stands again");
+
+    // An ended agent read to its end isn't looked at by the details read
+    // again until the folder is next listed.
+    append(
+        &folder.join("agent-a1.jsonl"),
+        &bash("b2", "late line", "2026-10-27T10:08:00Z"),
+    );
+    reader.refresh_details(u64::MAX).unwrap();
+    assert_eq!(reader.revision(), Some(revision), "a1 ended: passed over");
+    own(&folder, "a5", &[]);
+    reader.refresh().unwrap();
+    reader.refresh_details(u64::MAX).unwrap();
+    assert!(reader.revision().unwrap() > revision);
+    let a1 = by_id(&reader.subagents(), "a1").clone();
+    assert_eq!(
+        a1.details
+            .commands
+            .iter()
+            .map(|c| c.command.as_str())
+            .collect::<Vec<_>>(),
+        ["late line"],
+        "read at the next listing"
+    );
 }
 
 /// AJ-E805 R3: a folder whose time is too recent to trust (a change in

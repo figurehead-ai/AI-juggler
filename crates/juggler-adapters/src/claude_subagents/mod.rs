@@ -38,14 +38,17 @@
 //! times are coarse), or a minute after it was last listed; in between
 //! only the metas of the agents still open (the ones whose meta can still
 //! change how they stand: `stoppedByUser`) and the transcripts with no
-//! first time yet are looked at, each by its size and time. How many run
-//! is counted once whenever what they stand on changed, not at every ask,
+//! first time yet are looked at, each by its size and time. The details
+//! read looks at the agents' own transcripts but passes over an ended
+//! agent's once it was read to its end after it ended (an ended agent
+//! writes no more; the next listing looks at it again). How many run is
+//! counted once whenever what they stand on changed, not at every ask,
 //! and [`SubagentReader::revision`] says when anything did.
 
 mod own;
 mod saved;
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::io::Read as _;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -182,6 +185,11 @@ pub struct ClaudeSubagents {
     /// How many times the folder was listed (the tests' proof that a
     /// folder standing still isn't).
     listings: u64,
+    /// Agents that had ended when their own transcript was last read to
+    /// its end: the details read passes them over until the folder is
+    /// listed again (at least every [`LIST_EVERY`]), as an ended agent
+    /// writes no more.
+    quiet: HashSet<String>,
 }
 
 /// What the count stands on: whatever can change how many run (an
@@ -202,6 +210,8 @@ struct Counted {
     /// The agents with a meta that haven't ended: their metas are looked
     /// at on every refresh.
     open: Vec<String>,
+    /// The agents that ended.
+    ended: HashSet<String>,
 }
 
 impl ClaudeSubagents {
@@ -219,15 +229,16 @@ impl ClaudeSubagents {
             counted: None,
             untimed: HashMap::new(),
             listings: 0,
+            quiet: HashSet::new(),
         }
     }
 
     /// What the `subagents` folder gained: listed again only when it
-    /// changed (see the module's doc); otherwise only the open agents'
-    /// metas and the untimed transcripts are looked at. `every_meta`
-    /// looks at every known meta too (the tab's read: a meta rewritten in
-    /// place moves no folder time).
-    fn read_folder(&mut self, every_meta: bool) {
+    /// changed (see the module's doc), every meta and transcript then
+    /// looked at; otherwise only the open agents' metas and the untimed
+    /// transcripts are (an ended agent's meta rewritten in place, which
+    /// moves no folder time, is read at the next listing).
+    fn read_folder(&mut self) {
         let Some(stamp) = Stamp::at(&self.folder) else {
             return;
         };
@@ -236,14 +247,11 @@ impl ClaudeSubagents {
             self.list_folder(stamp);
             return;
         }
-        let looked: Vec<String> = if every_meta {
-            self.read.metas.keys().cloned().collect()
-        } else {
-            self.counted
-                .as_ref()
-                .map(|(_, counted)| counted.open.clone())
-                .unwrap_or_default()
-        };
+        let looked: Vec<String> = self
+            .counted
+            .as_ref()
+            .map(|(_, counted)| counted.open.clone())
+            .unwrap_or_default();
         for id in looked {
             let path = self.folder.join(format!("agent-{id}.meta.json"));
             if let Ok(metadata) = std::fs::metadata(&path) {
@@ -264,6 +272,7 @@ impl ClaudeSubagents {
             return;
         };
         self.listings += 1;
+        self.quiet.clear();
         for entry in entries.flatten().take(AGENTS_MAX * 3) {
             let name = entry.file_name();
             let name = name.to_string_lossy();
@@ -421,8 +430,13 @@ impl ClaudeSubagents {
                 .filter(|agent| agent.status == SubagentStatus::Running)
                 .count() as u64,
             open: agents
-                .into_iter()
+                .iter()
                 .filter(|agent| !agent.status.is_final() && self.read.metas.contains_key(&agent.id))
+                .map(|agent| agent.id.clone())
+                .collect(),
+            ended: agents
+                .into_iter()
+                .filter(|agent| agent.status.is_final())
                 .map(|agent| agent.id)
                 .collect(),
         };
@@ -489,10 +503,8 @@ impl ClaudeSubagents {
     }
 }
 
-impl ClaudeSubagents {
-    /// [`SubagentReader::refresh`], looking at every known meta when
-    /// `every_meta` (the tab's read) or only the open agents' (the count's).
-    fn refresh_with(&mut self, every_meta: bool) -> std::io::Result<bool> {
+impl SubagentReader for ClaudeSubagents {
+    fn refresh(&mut self) -> std::io::Result<bool> {
         let tail = self.read.tails.entry(SESSION.to_owned()).or_default();
         let before = tail.taken();
         let read = tail.read_within(&self.session, REFRESH_BYTES);
@@ -500,18 +512,12 @@ impl ClaudeSubagents {
             self.revision += 1;
         }
         let (mut caught_up, _) = read?;
-        self.read_folder(every_meta);
+        self.read_folder();
         // A subagent that started others: its own transcript says how they
         // stand.
         caught_up &= self.read_spawners();
         self.settle();
         Ok(caught_up)
-    }
-}
-
-impl SubagentReader for ClaudeSubagents {
-    fn refresh(&mut self) -> std::io::Result<bool> {
-        self.refresh_with(false)
     }
 
     fn revision(&self) -> Option<u64> {
@@ -574,28 +580,35 @@ impl SubagentReader for ClaudeSubagents {
 
 impl ClaudeSubagents {
     /// Reads what each agent's own transcript gained (the latest started
-    /// first) within `budget` bytes, and every known meta again (one
-    /// rewritten in place moves no folder time): true when caught up.
+    /// first) within `budget` bytes, passing over the ended ones already
+    /// read to their end: true when caught up.
     fn refresh_details_within(&mut self, budget: u64) -> bool {
-        self.read_folder(true);
-        // The latest started first: what runs now is read first.
+        self.read_folder();
+        // The latest started first: what runs now is read first. An agent
+        // that ended and was read to its end since isn't looked at again
+        // until the folder is next listed.
         let mut ids: Vec<(Option<i64>, String)> = self
             .read
             .files
             .iter()
+            .filter(|(id, _)| !self.quiet.contains(*id))
             .map(|(id, file)| (file.first_ms, id.clone()))
             .collect();
         ids.sort_by(|a, b| b.cmp(a));
         let mut left = budget;
         let mut caught_up = true;
         for (_, id) in ids {
-            if left == 0 {
-                caught_up &= self.read_agent(&id, 0).0;
-                continue;
-            }
             let (done, used) = self.read_agent(&id, left);
             left = left.saturating_sub(used);
             caught_up &= done;
+            if done
+                && self
+                    .counted
+                    .as_ref()
+                    .is_some_and(|(_, counted)| counted.ended.contains(&id))
+            {
+                self.quiet.insert(id);
+            }
         }
         caught_up
     }
