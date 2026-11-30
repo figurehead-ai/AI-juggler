@@ -12,7 +12,7 @@
  *
  * `layout`: `row` (logo left, words beside: the kit's) or `stack` (logo
  * on top: a grid of apps). A card that can't be chosen now is faded and
- * says why. Each card is a label around its own native input (unseen),
+ * says why (a radio card under its sub-line, RC-6). Each card is a label around its own native input (unseen),
  * so the control, its name and its keys are the platform's.
  *
  * 0.4.8 (the 0.4.7 nightly walk): a press on a template card's words
@@ -71,7 +71,7 @@ function Mark({ on, shape }: { on: boolean; shape: "round" | "square" }): JSX.El
 /** The card's body: logo, words, more. Its input is named by the title
  * and described by the rest; the words stay readable, because a label
  * hidden from assistive tech is no label (axe's label-title-only). */
-function Body({ logo, title, sub, children, layout = "row", align = "center", titleId, subId, moreId }: CardWords & { titleId: string; subId: string; moreId: string }): JSX.Element {
+function Body({ logo, title, sub, children, layout = "row", align = "center", titleId, subId, moreId, why }: CardWords & { titleId: string; subId: string; moreId: string; why?: { id: string; text: string } }): JSX.Element {
   return (
     <span className={layout === "row" ? `flex min-w-0 ${align === "start" ? "items-start" : "items-center"} gap-3.5 pr-7` : "flex min-w-0 flex-col items-start gap-2.5 pr-7"}>
       {logo && <span className="pointer-events-none flex shrink-0">{logo}</span>}
@@ -82,6 +82,13 @@ function Body({ logo, title, sub, children, layout = "row", align = "center", ti
         {sub && (
           <span id={subId} className="text-meta text-ink-2">
             {sub}
+          </span>
+        )}
+        {/* RC-6 (AJ-E3619): why a radio card can't be chosen now, said
+            under its sub-line, not only as a tooltip. */}
+        {why && (
+          <span id={why.id} className="mt-1 text-meta text-ink-2" data-testid="card-why">
+            {why.text}
           </span>
         )}
         {hasMore(children) && (
@@ -115,16 +122,19 @@ function useIds(words: CardWords): { titleId: string; subId: string; moreId: str
 }
 
 /** What a card shows beside its input: the mark, the words, and why it
- * can't be chosen now (for screen readers; the card's title says it too). */
-function CardFace({ on, shape, words, ids }: { on: boolean; shape: "round" | "square"; words: CardWords; ids: ReturnType<typeof useIds> }): JSX.Element {
+ * can't be chosen now: inline under its sub-line on a radio card (RC-6,
+ * AJ-E3619), for screen readers and as the tooltip on a check card (a
+ * group of them at their limit would say it on every card). */
+function CardFace({ on, shape, words, ids, inlineWhy = false }: { on: boolean; shape: "round" | "square"; words: CardWords; ids: ReturnType<typeof useIds>; inlineWhy?: boolean }): JSX.Element {
   const disabled = words.disabled ?? false;
+  const why = disabled && words.reason ? words.reason : null;
   return (
     <>
       <Mark on={on} shape={shape} />
-      <Body {...words} titleId={ids.titleId} subId={ids.subId} moreId={ids.moreId} />
-      {disabled && words.reason && (
+      <Body {...words} titleId={ids.titleId} subId={ids.subId} moreId={ids.moreId} why={why && inlineWhy ? { id: ids.whyId, text: why } : undefined} />
+      {why && !inlineWhy && (
         <span id={ids.whyId} aria-hidden="true" className="sr-only">
-          {words.reason}
+          {why}
         </span>
       )}
     </>
@@ -216,7 +226,7 @@ export function RadioCard({ value, ...words }: CardWords & { value: string }): J
         onKeyDown={(event) => onRadioKey(event, choose)}
         className={UNSEEN}
       />
-      <CardFace on={on} shape="round" words={words} ids={ids} />
+      <CardFace on={on} shape="round" words={words} ids={ids} inlineWhy />
     </label>
   );
 }

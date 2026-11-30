@@ -24,6 +24,7 @@ export function Section({
   divided = false,
   as: Tag = "h3",
   className = "",
+  titleId,
 }: {
   title: ReactNode;
   /** One line on what the section is for, beside its heading. */
@@ -37,12 +38,17 @@ export function Section({
   /** The heading's level in its page's outline. */
   as?: Heading;
   className?: string;
+  /** Where a Settings link or search lands (AJ-E3619): the heading's id,
+   * focusable, its ring hugging its words. */
+  titleId?: string;
 }): JSX.Element {
   const box = divided ? "gap-2.5 border-t border-hairline/70 px-4 py-3.5 first:border-t-0" : "gap-3.5";
   return (
     <section className={`flex min-w-0 flex-col ${box} ${className}`} data-kit="section" data-testid={testId}>
       <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-        <Tag className="type-section">{title}</Tag>
+        <Tag id={titleId} tabIndex={titleId ? -1 : undefined} className={titleId ? "type-section w-fit rounded-md" : "type-section"}>
+          {title}
+        </Tag>
         {help && <p className="type-help min-w-0">{help}</p>}
         {action && <span className="ml-auto shrink-0 self-center">{action}</span>}
       </div>

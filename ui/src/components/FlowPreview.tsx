@@ -27,6 +27,9 @@ import { IconChevronRight } from "./icons-controls";
  * name and one line under it. */
 export interface PreviewHero {
   logo?: ReactNode;
+  /** A quiet line over the title (AJ-E3619: a notification's "AI
+   * Juggler · now"). */
+  eyebrow?: ReactNode;
   title: ReactNode;
   sub?: ReactNode;
   /** Not named yet: the name it will take, in a quieter ink. */
@@ -59,7 +62,8 @@ export function FlowPreview({
       {hero && (
         <div className="mx-3 flex min-w-0 items-center gap-3 rounded-[10px] bg-surface-2 px-3.5 py-3" data-testid={`${testId}-hero`}>
           {hero.logo && <span className="flex shrink-0">{hero.logo}</span>}
-          <span className="flex min-w-0 flex-col gap-0.5">
+          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+            {hero.eyebrow && <span className="flex min-w-0 items-center gap-2 text-label text-muted">{hero.eyebrow}</span>}
             <span className={"truncate type-section " + (hero.pending ? "text-ink-2" : "")}>{hero.title}</span>
             {hero.sub && <span className="truncate text-meta text-ink-2">{hero.sub}</span>}
           </span>

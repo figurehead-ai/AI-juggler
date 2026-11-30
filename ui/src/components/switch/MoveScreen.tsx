@@ -145,14 +145,13 @@ export function MoveChoice({
           reason={why[0] && sentence(why[0])}
           testId="switch-how-move"
         >
-          {ready ? (
+          {/* Not ready: the card says why under its sub-line (RC-6). */}
+          {ready && (
             // Under the check mark's corner, the tags may use the card's width.
             <span className="mt-1.5 -mr-7 flex flex-wrap gap-1.5">
               <Pill tone="neutral">No extra space</Pill>
               <Pill tone="neutral">Undo available</Pill>
             </span>
-          ) : (
-            why[0] && <span className="mt-1 text-meta text-ink-2">{sentence(why[0])}</span>
           )}
         </RadioCard>
         <RadioCard align="start"

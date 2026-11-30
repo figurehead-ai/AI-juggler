@@ -134,6 +134,10 @@ describe("RadioCards", () => {
     const codex = radio("Codex");
     expect(codex.matches(":disabled")).toBe(true);
     expect(describedBy(codex)).toBe("Installed · desktop app and CLI Its app isn't installed");
+    // RC-6 (AJ-E3619): the reason is shown under the sub-line, not only a tooltip.
+    const why = codex.closest("label")!.querySelector<HTMLElement>("[data-testid='card-why']")!;
+    expect(why.textContent).toBe("Its app isn't installed");
+    expect(why.className).not.toContain("sr-only");
     fireEvent.click(screen.getByText("Installed · desktop app and CLI"));
     expect(isChecked("Codex")).toBe("false");
     radio("Claude Code").focus();

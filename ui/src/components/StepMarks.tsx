@@ -13,7 +13,7 @@ import { IconCheck } from "./icons-controls";
  * joined: the ones done ticked on the accent's tint, the current one filled
  * in the accent and marked `aria-current`, the rest a quiet ring. Only the
  * steps that render are listed (§8). */
-export function StepMarks({ steps, step, testId }: { steps: readonly string[]; step: number; testId: string }): JSX.Element {
+export function StepMarks({ steps, step, testId, label }: { steps: readonly string[]; step: number; testId: string; label?: string }): JSX.Element {
   return (
     <div className="flex flex-col gap-2" data-kit="step-marks" data-testid={testId} aria-live="polite">
       {/* Said to screen readers only: the stepper below shows it (D-142 B3:
@@ -21,7 +21,7 @@ export function StepMarks({ steps, step, testId }: { steps: readonly string[]; s
       <p className="sr-only">
         Step {step + 1} of {steps.length}: {steps[step]}
       </p>
-      <ol className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+      <ol aria-label={label} className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
         {steps.map((title, index) => {
           const done = index < step;
           const now = index === step;
