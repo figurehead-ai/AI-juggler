@@ -85,9 +85,10 @@ export function Failure({
   return (
     // AJ-E3619 (D-126 batch 1, rank 9): the failure as an Alert at its
     // level (ALR-1): broken where something may be wrong, needs-you where
-    // you must wait or decide, info for a plain "nothing was paired".
+    // you must wait or decide, info for a plain "nothing was paired";
+    // whatever its level, a failed pairing is said at once (role alert).
     <div className="flex flex-col gap-3" data-testid="pairing-failure" data-reason={state.reason ?? "unknown"}>
-      <Alert level={LEVELS[state.reason ?? ""] ?? "info"} stack title={known?.title ?? "Pairing didn't finish"}>
+      <Alert level={LEVELS[state.reason ?? ""] ?? "info"} live="alert" stack title={known?.title ?? "Pairing didn't finish"}>
         {known?.body ?? state.message ?? "Nothing was paired."}
       </Alert>
       <DialogFooter>

@@ -50,7 +50,8 @@ export function AccountSettingsSection({ account, now, termsOnAccount = false }:
 
 /** AJ-E3619: the live preview opt-in as a switch row (it takes effect at once). */
 function PreviewRow({ account }: { account: AccountInfo }) {
-  const [on, setOn] = useState(account.preview_opt_in);
+  // A fixture or an older row may lack it: off, never an unset switch (axe aria-required-attr).
+  const [on, setOn] = useState(account.preview_opt_in === true);
   return (
     <SwitchRow
       icon={IconWindow}
@@ -236,7 +237,7 @@ export function TierToggles(props: { accountId: string; initial: boolean; explai
         icon={IconBroom}
         title="Automatically tidy left-behind dev servers"
         description="Only verified dev servers and watchers this app left after a clean exit."
-        checked={tiers.tier1}
+        checked={tiers.tier1 === true}
         disabled={!loaded}
         testId="account-cleanup-toggle"
         onChange={(on) => set("tier1", on)}
@@ -245,7 +246,7 @@ export function TierToggles(props: { accountId: string; initial: boolean; explai
         icon={IconRestart}
         title="Also tidy after a crash (with notification)"
         description="Waits 5 minutes first, with an Undo window."
-        checked={tiers.tier2}
+        checked={tiers.tier2 === true}
         disabled={!loaded}
         testId="account-tier2-toggle"
         onChange={(on) => set("tier2", on)}
