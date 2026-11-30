@@ -3829,7 +3829,9 @@ const openConfirmSource = async (
   await page.getByTestId("welcome-get-started").click();
   await expect(page.getByTestId("first-run-found")).toBeVisible();
   // AJ-E1545: the wizard's Your apps says "Add from another folder…".
-  await page.getByRole("button", { name: "Add from another folder…" }).click();
+  // AJ-E3619 rank 5: it is in the wizard's "Other ways to add" menu.
+  await page.getByRole("button", { name: /Other ways to add/ }).click();
+  await page.getByRole("menuitem", { name: "Add from another folder…" }).click();
   await expect(page.getByTestId("first-run-folder-check")).toBeVisible();
 };
 

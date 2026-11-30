@@ -71,7 +71,7 @@ for (const theme of ["dark", "light"] as const) {
     await page.getByTestId("new-session-more-toggle").click();
     await more.getByTestId("machine-picker").getByRole("radio", { name: "Mac mini" }).click();
     const sheet = page.getByTestId("remote-session-sheet");
-    await expect(sheet.getByRole("heading")).toHaveText("New session on Mac mini");
+    await expect(sheet.getByRole("heading").first()).toHaveText("New session on Mac mini");
     await expect(sheet.getByTestId("remote-recipes")).toContainText("Mini Max");
     await page.mouse.move(0, 0);
     await page.screenshot({ path: resolve(OUT, `remote-sheet-1280x800-${theme}.png`) });

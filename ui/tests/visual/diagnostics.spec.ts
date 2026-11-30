@@ -40,17 +40,18 @@ for (const theme of ["dark", "light"] as const) {
     await open(page, theme);
     await goTo(page, "Settings");
     await settingsPane(page, "Advanced");
-    const card = page.getByTestId("settings-diagnostics");
-    await card.getByRole("button", { name: "Report a bug…" }).click();
+    // AJ-E3619 rank 17: Report a bug and Export are the pane's own rows.
+    const card = page;
+    await card.getByTestId("report-bug-open").click();
     await expect(page.getByTestId("report-bug")).toBeVisible();
     await page.keyboard.press("Escape");
-    await card.getByRole("button", { name: "Export diagnostics…" }).click();
+    await card.getByTestId("diagnostics-show").click();
     const preview = card.getByTestId("diagnostics-preview");
     await expect(preview.getByTestId("diagnostics-file")).toHaveCount(3);
     await preview.getByText("about.json", { exact: true }).click();
     await expect(preview.getByLabel("about.json (read-only)")).toContainText('"schema_on_disk": 31');
     await expect(card.getByTestId("diagnostics-left-out")).toContainText("3 settings that hold tokens, addresses or paths");
-    await card.scrollIntoViewIfNeeded();
+    await page.getByTestId("settings-diagnostics").scrollIntoViewIfNeeded();
     await page.mouse.move(0, 0);
     await page.screenshot({ path: resolve(OUT, `preview-1280x800-${theme}.png`) });
     await axe(page, `diagnostics preview ${theme}`);
@@ -60,7 +61,7 @@ for (const theme of ["dark", "light"] as const) {
         "/Users/someone/Desktop/AI Juggler diagnostics 2026-10-23.zip";
     });
     await card.getByRole("button", { name: "Save the zip…" }).click();
-    await expect(card.getByRole("status")).toHaveText(
+    await expect(page.getByTestId("settings-diagnostics").getByRole("status")).toHaveText(
       "Saved to ~/Desktop/AI Juggler diagnostics 2026-10-23.zip (5 KB). Attach it to your report.",
     );
     await expect(preview).toHaveCount(0);

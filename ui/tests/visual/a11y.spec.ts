@@ -1326,7 +1326,9 @@ for (const theme of ["dark", "light"] as const) {
     // Add from another folder… in the wizard's foot (0.5.1 F47).
     await page.getByTestId("welcome-get-started").click();
     await expect(page.getByTestId("setup-wizard")).toHaveAttribute("data-step", "apps");
-    await page.getByRole("button", { name: "Add from another folder…" }).click();
+    // AJ-E3619 rank 5: it is in the wizard's "Other ways to add" menu.
+    await page.getByRole("button", { name: /Other ways to add/ }).click();
+    await page.getByRole("menuitem", { name: "Add from another folder…" }).click();
     const panel = page.getByTestId("first-run-folder-check");
     await expect(panel).toBeVisible();
     // AJ-E3619 rank 16: what it copies is in view (no fold); a real list
@@ -1384,7 +1386,8 @@ for (const theme of ["dark", "light"] as const) {
     expect(await scanSeriousWithConfirm(page)).toHaveLength(0);
     // D-25: the pack-secrets choice is one link away, in Settings.
     await page.getByTestId("accounts-pack-settings").click();
-    await expect(page.getByRole("group", { name: "Your choice (all tools)" })).toBeVisible();
+    // AJ-E3619 rank 21: the choice for every tool is a radio group of cards.
+    await expect(page.getByRole("radiogroup", { name: "Keys and passwords, for every tool" })).toBeVisible();
     expect(await scanSeriousWithConfirm(page)).toHaveLength(0);
   });
 }
@@ -2198,13 +2201,16 @@ for (const theme of ["dark", "light"] as const) {
         await expect(page.getByTestId("going-back-27")).toBeFocused();
       }
       if (name === "available") {
-        // The notes box scrolls, and is reachable and named for it.
+        // AJ-E3619 rank 22: Install, then the notes' fold; open, the notes
+        // box scrolls, and is reachable and named for it.
+        await page.getByTestId("update-install").focus();
+        await page.keyboard.press("Tab");
+        await expect(page.getByTestId("update-notes-fold-toggle")).toBeFocused();
+        await page.keyboard.press("Enter");
         const notes = page.getByRole("region", { name: "What's new in 0.2.0" });
         await notes.focus();
         await expect(notes).toBeFocused();
-        await page.getByTestId("update-install").focus();
-        await page.keyboard.press("Tab");
-        await expect(page.getByTestId("update-check")).toBeFocused();
+        expect(await scanSeriousWithConfirm(page)).toHaveLength(0);
       }
       if (name === "failed") {
         await expect(page.getByRole("alert").filter({ hasText: "untouched" })).toBeVisible();
