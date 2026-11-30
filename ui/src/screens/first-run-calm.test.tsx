@@ -87,7 +87,7 @@ describe("AJ-E3613 — notes, never amber", () => {
   });
 
   it("says a place the scan only partly checked as a note", () => {
-    render(<WhereWeLooked probes={[{ label: "Other folders", health: "partial", detail: "2 found", reason: "one couldn't be read" }, { label: "Desktop apps", health: "failed", detail: "—", reason: null }]} />);
+    render(<WhereWeLooked probes={[{ id: "other", label: "Other folders", health: "partial", detail: "2 found", reason: "one couldn't be read" }, { id: "desktop", label: "Desktop apps", health: "failed", detail: "—", reason: null }]} />);
     fireEvent.click(screen.getByRole("button", { name: "Where we looked" }));
     const list = screen.getByTestId("first-run-looked-list");
     expect([...list.querySelectorAll("[data-tone='note']")].map((note) => note.textContent)).toEqual(["Partly checked: one couldn't be read", "Couldn't check"]);
