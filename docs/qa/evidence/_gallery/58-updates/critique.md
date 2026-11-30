@@ -38,7 +38,7 @@ Re-captured with the update mark; each Home capture opened beside the approved m
 
 **What changed.** The banner across Home is gone, and Home starts at its own heading. The update is a 10 px ↓ beside the version at the foot of the rail, in the live hue (L1). Each capture shows its popover open, as hovering it does. home-available: "AI Juggler 0.2.0", the Beta chip, the notes' first line ("Morning triage, History and backups."), "Nothing is installed until you choose.", then Install (the one filled button) and Review. home-security: the mark and one line, "Security fix: install soon.", in amber (L2); nothing else is louder. home-restart-ready: a ↻ mark, "AI Juggler 0.2.0 is installed", "Restart when you're ready: nothing restarts by itself.", Restart to update and Review. The popover is the overlay tone with its soft shadow, no bright border; it opens above the mark and covers the rail's last rows only while it is open.
 
-Scores unchanged but for: line 5 (Mock-up) **4**: built to the approved mock; the one deviation is Install reading "Installing…" while it downloads (the mock showed it disabled with no word). Line 17 (Attention) **4**: our own update no longer takes a band across every page; it is a note at L1 and amber only for a security fix.
+Scores unchanged but for: line 5 (Mock-up) **4**: built to the approved mock; the one deviation is Install reading "Installing…" while it downloads (the mock showed it disabled with no word). Line 2 (Prominence and prime space) **4**: our own update no longer takes a band across every page; it waits beside the version it updates. Line 7 (Colour) **4**: a note in the live hue at L1, amber only for a security fix, where the user should act.
 
 ## Weak (0.5.4)
 
