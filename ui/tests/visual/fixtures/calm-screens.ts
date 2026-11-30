@@ -1,0 +1,64 @@
+/**
+ * D-117 screen passes (E36): how a calm pass opens its screen on its
+ * gallery fixture, shared by its before-and-after captures
+ * (`calm-captures.spec.ts`) and its attention budget
+ * (`attention-budget.spec.ts`). AJ-E3606 (Tasks) and AJ-E3608 (Usage)
+ * first; a later screen adds its opener here.
+ */
+import { expect, type Page } from "@playwright/test";
+import { GATE_NOW } from "../axe-gallery";
+import { goTo } from "../fixtures";
+import { TASKS_FIXTURE, TASKS_SEED } from "./tasks-calm";
+import { PROJECT_GIT, QUOTA_DISPLAY, T0 as USAGE_T0, USAGE_WORLD } from "./usage-world";
+
+export type Theme = "dark" | "light";
+export type Size = { width: number; height: number };
+export const WIDE: Size = { width: 1280, height: 800 };
+export const NARROW: Size = { width: 1024, height: 700 };
+
+/** Usage's monthly caps: one near its amount and one over (L2: the one
+ * level colour Usage spends besides the crashed-or-stuck sheet, D-117),
+ * one under. */
+export const BUDGETS = [
+  { id: "cap-acme", name: "Acme", monthly_usd: 300, account_id: null, project_ids: ["proj-web", "proj-api"], spent_usd: 243.4, unpriced: false, level: "near", seen: false },
+  { id: "cap-side", name: "Side project", monthly_usd: 50, account_id: null, project_ids: ["proj-site"], spent_usd: 61.2, unpriced: true, level: "over", seen: false },
+  { id: "cap-work", name: "Work", monthly_usd: 1500, account_id: "claude-work", project_ids: [], spent_usd: 412.75, unpriced: false, level: "under", seen: false },
+];
+
+/** The app at `size` in `theme`, its clock at `now`, `seams` on window
+ * before it loads. `motion`: let animations run (the budget's rule (v)
+ * looks for what loops); captures reduce it. */
+export async function openCalm(page: Page, theme: Theme, size: Size, now: number, seams: Record<string, unknown>, storage: Record<string, string> = {}, motion = false): Promise<void> {
+  await page.clock.setFixedTime(now);
+  await page.addInitScript(
+    ({ theme: t, seams: s, storage: kept }) => {
+      const w = window as unknown as Record<string, unknown>;
+      for (const [key, value] of Object.entries(s)) w[key] = value;
+      localStorage.setItem("aij.theme", t);
+      localStorage.setItem("aij.onboarding.dismissed", "1");
+      localStorage.setItem("aij.smoother.dismissed", JSON.stringify(["all"]));
+      for (const [key, value] of Object.entries(kept)) localStorage.setItem(key, value);
+      sessionStorage.setItem("aij.ready.skipped", "1");
+    },
+    { theme, seams, storage },
+  );
+  await page.emulateMedia({ reducedMotion: motion ? "no-preference" : "reduce", colorScheme: theme });
+  await page.setViewportSize(size);
+  await page.goto("/");
+  await expect(page.getByTestId("rail")).toBeVisible({ timeout: 20_000 });
+}
+
+/** Tasks on its reference board (`tasks-calm.ts`), Done shown. */
+export async function openTasks(page: Page, theme: Theme, size: Size, storage: Record<string, string> = {}, motion = false): Promise<void> {
+  await openCalm(page, theme, size, GATE_NOW, { __AIJ_FIXTURE__: TASKS_FIXTURE, __AIJ_TASKS__: TASKS_SEED, __AIJ_AGENT_BRIDGE__: { asked: true, on: true } }, { "aij.tasks.more": JSON.stringify(["done"]), ...storage }, motion);
+  await goTo(page, "Tasks");
+}
+
+/** Usage on the usage world with three caps, over `range`, its figures in. */
+export async function openUsage(page: Page, theme: Theme, size: Size, range = "7 days", motion = false): Promise<void> {
+  await openCalm(page, theme, size, USAGE_T0, { __AIJ_FIXTURE__: USAGE_WORLD, __AIJ_QUOTA_DISPLAY__: QUOTA_DISPLAY, __AIJ_PROJECT_GIT__: PROJECT_GIT, __AIJ_BUDGETS__: BUDGETS }, {}, motion);
+  await goTo(page, "Usage");
+  await page.getByTestId("usage-range").getByRole("radio", { name: range, exact: true }).click();
+  await expect(page.getByTestId("usage-dashboard").getByTestId("stat-value").first()).not.toHaveText("—");
+  await expect(page.getByTestId("usage-dashboard").getByTestId("chart-empty")).toHaveCount(0);
+}

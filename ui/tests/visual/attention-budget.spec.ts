@@ -45,6 +45,13 @@
  * critical or serious problem (colour contrast among them) in the rail
  * or the header.
  *
+ * AJ-E3606 (Tasks) and AJ-E3608 (Usage), the first per-screen passes,
+ * add (xi) and (xii) below: each screen on its gallery fixture
+ * (`fixtures/calm-screens.ts`), both themes, 1280 and 1024, per area,
+ * rules (i)–(viii) as above plus axe. Usage's chart marks (legends,
+ * share bars, every `role="img"` chart) are data, not status: skipped by
+ * that role or their `data-chart` mark, never by a colour exception.
+ *
  * D-118 (AJ-E3701, Home's calm pass): Home's loud copy of a need is its
  * pinned zone ("Needs you now"), whose count carries the level as the
  * rail's does; the feed under it is quiet (ix): an item about a need is a
@@ -56,6 +63,9 @@ import { expect, test, type Page } from "@playwright/test";
 import { allStatuses, expectRail, goTo } from "./fixtures";
 import { placesConversations } from "../../src/preview/places";
 import { attentionLevel } from "../../src/lib/attention";
+import { taskLevel } from "../../src/pages/tasks/words";
+import { NARROW, openTasks, openUsage, WIDE } from "./fixtures/calm-screens";
+import { TASK_NEEDS, TASKS } from "./fixtures/tasks-calm";
 
 const T0 = new Date(2026, 9, 24, 15, 0, 0).getTime();
 const ACCOUNTS = [
@@ -145,8 +155,8 @@ interface Measured {
 
 /** One area's loud elements, read from computed styles against the
  * theme's own tokens. */
-function measure(page: Page, selector: string): Promise<Measured> {
-  return page.evaluate((sel) => {
+function measure(page: Page, selector: string, skipCharts = false): Promise<Measured> {
+  return page.evaluate(({ sel, skipCharts: charts }) => {
     const area = document.querySelector(sel);
     const probe = document.createElement("span");
     document.body.appendChild(probe);
@@ -177,6 +187,8 @@ function measure(page: Page, selector: string): Promise<Measured> {
     const seen = new Set<Element>();
     const tinted: { box: DOMRect; what: string }[] = [];
     for (const element of area.querySelectorAll<HTMLElement>("*")) {
+      // AJ-E3608: a chart's marks are data (by role or `data-chart`).
+      if (charts && element.closest("[role='img'], [data-chart]")) continue;
       const style = getComputedStyle(element);
       if (style.visibility === "hidden" || style.display === "none") continue;
       const box = element.getBoundingClientRect();
@@ -215,7 +227,7 @@ function measure(page: Page, selector: string): Promise<Measured> {
       reach = Math.max(reach, box.bottom);
     }
     return out;
-  }, selector);
+  }, { sel: selector, skipCharts });
 }
 
 for (const theme of ["dark", "light"] as const) {
@@ -358,5 +370,168 @@ for (const theme of ["dark", "light"] as const) {
       await toggle.focus();
       await expect(chevron).toBeVisible();
     }
+  });
+}
+
+/** (iv) and (viii) on a screen: filled accent buttons in the view, and
+ * selected things drawn with a loud fill. */
+async function fillsAndSelection(page: Page, area: string): Promise<{ filled: string[]; loudSelected: string[] }> {
+  return page.evaluate((sel) => {
+    const probe = document.createElement("span");
+    document.body.appendChild(probe);
+    const colour = (value: string) => {
+      probe.style.color = value;
+      return getComputedStyle(probe).color;
+    };
+    const accent = [colour("var(--color-accent-fill)"), colour("var(--color-accent)")];
+    const loud = ["warning", "warning-soft", "danger", "danger-soft", "accent", "accent-fill", "accent-soft"].map((name) => colour(`var(--color-${name})`));
+    probe.remove();
+    const shown = (el: HTMLElement) => el.getBoundingClientRect().width > 0;
+    const filled = [...document.querySelectorAll<HTMLElement>("button")].filter(shown).filter((b) => accent.includes(getComputedStyle(b).backgroundColor)).map((b) => (b.textContent ?? "").trim().slice(0, 30));
+    const SEL = "[role='radio'][aria-checked='true'], [aria-current]:not([aria-current='false']), [aria-selected='true'], [aria-pressed='true']";
+    const loudSelected = [...(document.querySelector(sel)?.querySelectorAll<HTMLElement>(SEL) ?? [])].filter(shown).filter((el) => loud.includes(getComputedStyle(el).backgroundColor)).map((el) => (el.textContent ?? "").trim().slice(0, 30));
+    return { filled, loudSelected };
+  }, area);
+}
+
+/** (v) nothing in `area` loops for ever. */
+function loops(page: Page, area: string): Promise<number> {
+  return page.evaluate(
+    (sel) =>
+      document
+        .getAnimations()
+        .filter((a) => a.playState === "running" && a.effect?.getComputedTiming().iterations === Infinity)
+        .filter((a) => ((a.effect as KeyframeEffect | null)?.target as Element | null)?.closest(sel)).length,
+    area,
+  );
+}
+
+async function axeOn(page: Page, area: string): Promise<string[]> {
+  const axe = await new AxeBuilder({ page }).include(area).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+  return axe.violations.filter((v) => v.impact === "critical" || v.impact === "serious").map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).slice(0, 3).join(", ")}`);
+}
+
+/** (i)–(iii) in one area: loud once per fact, no amber fill, no tint block. */
+async function budgetHolds(page: Page, name: string, area: string, skipCharts = false): Promise<void> {
+  const m = await measure(page, area, skipCharts);
+  expect(m.loudText.length, `${name}: amber/red words ${JSON.stringify(m.loudText)} for ${m.distinctLoud} needs`).toBeLessThanOrEqual(m.distinctLoud);
+  expect(m.amberFills, `${name}: amber fills`).toEqual([]);
+  expect(m.dangerBlocks, `${name}: danger-soft blocks ${JSON.stringify(m.blocks)}`).toBe(0);
+}
+
+// (xi) AJ-E3606 — Tasks, calm: a need of yours on a task is its card's
+// one loud mark (L2); in review and blocked are notes; the open task keeps
+// one filled button; the plan's folds keep their chevrons.
+const NEEDED = new Set(TASK_NEEDS.filter((need) => need.kind === "ask" || need.kind === "launch").map((need) => need.task_id));
+for (const theme of ["dark", "light"] as const) {
+  for (const size of [WIDE, NARROW]) {
+    test(`(xi) Tasks: the board is calm — ${size.width}, ${theme}`, async ({ page }) => {
+      await openTasks(page, theme, size, {}, true);
+      await expect(page.getByTestId("task-card")).toHaveCount(TASKS.filter((t) => t.kind === "task" && t.status !== "cancelled" && t.status !== "todo").length);
+      await budgetHolds(page, "board", "[data-testid='tasks-board']");
+      // Exactly the needs are loud, and each is L2 by attentionLevel().
+      const cards = await page.getByTestId("task-card").evaluateAll((all) => all.map((li) => ({ title: li.querySelector("[data-testid='task-card-open']")?.textContent ?? "", status: (li as HTMLElement).dataset.status!, level: Number((li as HTMLElement).dataset.level) })));
+      for (const card of cards) {
+        const row = TASKS.find((t) => t.title === card.title)!;
+        expect(card.level, card.title).toBe(taskLevel(card.status, NEEDED.has(row.id)));
+      }
+      expect(cards.filter((c) => c.level === 2).length).toBe(NEEDED.size);
+      const { filled, loudSelected } = await fillsAndSelection(page, "[data-testid='tasks-screen']");
+      expect(filled, "filled accent buttons on the board").toEqual([]);
+      expect(loudSelected, "a chosen filter or segment with a loud fill").toEqual([]);
+      expect(await loops(page, "[data-testid='tasks-screen']")).toBe(0);
+      expect(await axeOn(page, "[data-testid='tasks-screen']"), "axe on Tasks").toEqual([]);
+    });
+  }
+
+  test(`(xi) Tasks: a task with a held change open — one fill, loud once per area — ${theme}`, async ({ page }) => {
+    await openTasks(page, theme, WIDE, {}, true);
+    await page.getByTestId("tasks-column-in_review").getByTestId("task-card-open").filter({ hasText: "Checkout copy pass" }).click();
+    await expect(page.getByTestId("tasks-open").getByTestId("task-ask")).toBeVisible();
+    await budgetHolds(page, "board", "[data-testid='tasks-board']");
+    await budgetHolds(page, "open task", "[data-testid='tasks-open']");
+    const { filled, loudSelected } = await fillsAndSelection(page, "[data-testid='tasks-screen']");
+    expect(filled, "the view's one filled button: the held change's first answer").toEqual(["1Allow once"]);
+    expect(loudSelected).toEqual([]);
+    // The open card wears the selected fill, never a loud one.
+    await expect(page.getByTestId("task-card").filter({ hasText: "Checkout copy pass" })).toHaveClass(/bg-selected/);
+    expect(await axeOn(page, "[data-testid='tasks-screen']"), "axe on Tasks with a task open").toEqual([]);
+  });
+
+  test(`(xi) Tasks: a task in review with no held change — its Approve the one fill — ${theme}`, async ({ page }) => {
+    await openTasks(page, theme, WIDE, {}, true);
+    await page.getByTestId("tasks-column-in_review").getByTestId("task-card-open").filter({ hasText: "Proofread the install page" }).click();
+    await expect(page.getByTestId("tasks-open").getByTestId("task-approve")).toBeVisible();
+    await budgetHolds(page, "open task", "[data-testid='tasks-open']");
+    const { filled } = await fillsAndSelection(page, "[data-testid='tasks-screen']");
+    expect(filled).toEqual(["Approve"]);
+  });
+
+  test(`(xi) Tasks: the plan is calm and every fold keeps its chevron, at rest and focused — ${theme}`, async ({ page }) => {
+    await openTasks(page, theme, WIDE, { "aij.tasks.view": "plan" }, true);
+    await expect(page.getByTestId("tasks-plan")).toBeVisible();
+    await budgetHolds(page, "plan", "[data-testid='tasks-plan']");
+    const loud = await page.getByTestId("task-status").evaluateAll((tags) => tags.filter((tag) => /soft|warning|danger|accent/.test(tag.className)).length);
+    expect(loud, "a status tag with a tint").toBe(0);
+    const folds = page.getByTestId("tree-fold");
+    const n = await folds.count();
+    expect(n).toBeGreaterThan(2);
+    for (let i = 0; i < n; i++) {
+      const fold = folds.nth(i);
+      const chevron = fold.locator("svg");
+      await expect(chevron, `chevron of ${await fold.getAttribute("aria-label")}`).toBeVisible();
+      expect(await chevron.evaluate((svg) => Number(getComputedStyle(svg).opacity))).toBeGreaterThan(0.3);
+      await fold.focus();
+      await expect(chevron).toBeVisible();
+    }
+    // ← folds an open fold from the keyboard, → unfolds it (the treegrid).
+    const row = page.locator("[data-plan-row][data-folded='false']").first().getByTestId("task-row");
+    await row.focus();
+    await page.keyboard.press("ArrowLeft");
+    await expect(page.locator("[data-plan-row]").first()).toHaveAttribute("data-folded", "true");
+    await page.keyboard.press("ArrowRight");
+    await expect(page.locator("[data-plan-row]").first()).toHaveAttribute("data-folded", "false");
+    expect(await axeOn(page, "[data-testid='tasks-screen']"), "axe on the plan").toEqual([]);
+  });
+}
+
+// (xii) AJ-E3608 — Usage, calm: the charts keep their colours (data,
+// skipped by role); only a cap near or over its amount is loud, once per
+// cap; the crashed-or-stuck sheet's levels are on their marks.
+for (const theme of ["dark", "light"] as const) {
+  for (const size of [WIDE, NARROW]) {
+    test(`(xii) Usage: a busy week is calm — ${size.width}, ${theme}`, async ({ page }) => {
+      await openUsage(page, theme, size, "7 days", true);
+      await expect(page.getByTestId("cap-row")).toHaveCount(3);
+      await budgetHolds(page, "usage", "[data-testid='usage-screen']", true);
+      const levels = await page.getByTestId("cap-row").evaluateAll((rows) => rows.map((row) => Number((row as HTMLElement).dataset.level)));
+      expect(levels, "near and over L2, under calm").toEqual([2, 2, 0]);
+      expect(await loudWords(page, "[data-testid='usage-dashboard']"), "loud words among the figures and charts").toEqual([]);
+      const { filled, loudSelected } = await fillsAndSelection(page, "[data-testid='usage-screen']");
+      expect(filled, "filled accent buttons on Usage").toEqual([]);
+      expect(loudSelected, "a chosen range or split with a loud fill").toEqual([]);
+      expect(await loops(page, "[data-testid='usage-screen']")).toBe(0);
+      expect(await axeOn(page, "[data-testid='usage-screen']"), "axe on Usage").toEqual([]);
+    });
+  }
+
+  test(`(xii) Usage: the crashed-or-stuck sheet puts each level on its mark — ${theme}`, async ({ page }) => {
+    await openUsage(page, theme, WIDE, "7 days", true);
+    await page.getByTestId("usage-wasted-open").click();
+    await expect(page.getByTestId("usage-wasted-row").first()).toBeVisible();
+    expect(await loudWords(page, "[data-testid='usage-wasted']"), "loud words in the sheet").toEqual([]);
+    const unmarked = await page.getByTestId("usage-wasted-state").evaluateAll((states) => states.filter((state) => !state.querySelector(`.level-mark[data-level='${(state as HTMLElement).dataset.level}']`)).length);
+    expect(unmarked, "a state without its level's mark").toBe(0);
+    expect(await axeOn(page, "[data-testid='usage-wasted']"), "axe on the sheet").toEqual([]);
+  });
+
+  test(`(xii) Usage: a quiet day and last week's review are calm — ${theme}`, async ({ page }) => {
+    await openUsage(page, theme, WIDE, "24 h", true);
+    await budgetHolds(page, "usage", "[data-testid='usage-screen']", true);
+    await page.getByTestId("usage-review-open").click();
+    await expect(page.getByTestId("review-cost")).toBeVisible();
+    expect(await loudWords(page, "[data-testid='cost-review']"), "loud words in the review").toEqual([]);
+    const deltas = await page.getByTestId("stat-delta").evaluateAll((all) => all.map((d) => d.firstElementChild!.className).filter((c) => /warning|success|danger/.test(c)));
+    expect(deltas, "a figure's change in a status hue").toEqual([]);
   });
 }
