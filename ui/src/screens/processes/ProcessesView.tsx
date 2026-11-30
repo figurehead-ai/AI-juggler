@@ -28,6 +28,7 @@ import { HistoryView } from "./HistoryView";
 import { ProcessTree } from "./ProcessTree";
 import { clearProcess, onProcessAsk, openSubagents, peekProcess } from "../../lib/subagent-links";
 import { RowActions, canStop, isSessionItself, type RowHandlers } from "./RowActions";
+import { MACHINE_WORD } from "../../lib/machine-words";
 import { FiltersButton, NO_FILTERS, SearchBox, ViewTabs, filterCount, type Choice, type Filters, type ViewId } from "./Toolbar";
 import { useProcessRows } from "./useProcessRows";
 import { LoadingState } from "../../components/LoadingState";
@@ -208,7 +209,7 @@ export function ProcessesView({
   const zombies = rows.filter((row) => row.state === "zombie").length;
   const empty =
     view === "attention"
-      ? "Nothing to look at: no process is left behind, stuck stopping, working your Mac hard or waiting on its parent."
+      ? `Nothing to look at: no process is left behind, stuck stopping, working your ${MACHINE_WORD} hard or waiting on its parent.`
       : filterCount(filters) > 0 || words
         ? "No process matches. Clear the search or the filters."
         : embedded
