@@ -369,7 +369,7 @@
 | AJ-E3707 | PASS8 | 2026-11-30 | [manifest](AJ-E3707/manifest.md) |
 | AJ-E3708 | PASS11 | 2026-11-30 | [manifest](AJ-E3708/manifest.md) |
 | AJ-E3709 | FAIL4 PASS21 UNPROVEN5 | 2026-11-16 | [manifest](AJ-E3709/manifest.md) |
-| AJ-E3712 | (no claims yet) | 2026-11-20 | [manifest](AJ-E3712/manifest.md) |
+| AJ-E3712 | R1–R7 PASS on fixtures (cadence on the one scheduler, turn facts and the bus as input, the feed item, one notification, the support-gated picks, the rollup, the switch); lab walk PENDING | 2026-11-30 | [manifest](AJ-E3712/manifest.md) |
 | AJ-E3713 | PASS9 | 2026-11-30 | [manifest](AJ-E3713/manifest.md) |
 | AJ-E3801 | PASS5 | 2026-11-16 | [manifest](AJ-E3801/manifest.md) |
 | AJ-E3802 | PASS8 | 2026-11-28 | [manifest](AJ-E3802/manifest.md) |
