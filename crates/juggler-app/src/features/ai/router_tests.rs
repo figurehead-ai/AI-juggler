@@ -705,7 +705,7 @@ fn the_local_engine_serves_its_installed_model_and_automatic_picks_it() {
         AiJobState::BetaOff,
         "the review with its switch off stays off (D-157)"
     );
-    engines.release();
+    engines.release(crate::features::ai::broker::test_seal());
 }
 
 /// AJ-E3810 R2, ADR-0035 §11.4: `local_models_on` is the local engine's
@@ -833,5 +833,5 @@ fn the_local_models_stop_hides_every_downloaded_model_and_bot_falls_back() {
     let local = bot(&compiled);
     assert_eq!(local.model_id.as_deref(), Some(LOCAL));
     assert_eq!(local.why, Some(AiJobWhy::Recommended));
-    engines.release();
+    engines.release(crate::features::ai::broker::test_seal());
 }

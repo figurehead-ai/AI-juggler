@@ -78,8 +78,9 @@ pub struct Facts {
 }
 
 /// Why a lane waits: a code the window says in its own words.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, ts_rs::TS)]
 #[serde(rename_all = "snake_case")]
+#[ts(export, export_to = "../../../ui/src/types/generated/")]
 pub enum PauseWhy {
     /// Low Power Mode, or the low-battery warning.
     LowPower,

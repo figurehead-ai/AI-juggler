@@ -171,7 +171,7 @@ fn run(
             ));
         }
     }
-    service.engines().release();
+    service.release();
     assert!(fails.is_empty(), "not real answers:\n{}", fails.join("\n"));
 }
 
@@ -514,7 +514,7 @@ pub(super) fn recorded(
     Vec<serde_json::Value>,
 ) {
     let model = Recording {
-        live: crate::features::bot::model::Live { service, state },
+        live: crate::features::bot::model::Live::new(service, state),
         seen: std::cell::RefCell::default(),
     };
     let turn = crate::features::bot::commands::bot_ask_with(
@@ -598,7 +598,7 @@ fn bot_answers_the_rw1_labs_questions_on_the_real_model() {
             }
         }
     }
-    service.engines().release();
+    service.release();
     assert!(fails.is_empty(), "not real answers:\n{}", fails.join("\n"));
 }
 
@@ -622,7 +622,7 @@ fn bot_says_only_what_code_read_when_nothing_is_found_on_the_real_model() {
             }
         }
     }
-    service.engines().release();
+    service.release();
     assert!(fails.is_empty(), "not real answers:\n{}", fails.join("\n"));
 }
 
@@ -727,7 +727,7 @@ fn bot_batch_b_on_the_real_model() {
             }
         }
     }
-    service.engines().release();
+    service.release();
     assert!(orders >= 3, "the task in review named {orders} times in 6");
     assert!(fails.is_empty(), "not real answers:\n{}", fails.join("\n"));
 }
@@ -851,7 +851,7 @@ fn bot_names_a_session_started_outside_and_other_apps_threads_on_the_real_model(
             ));
         }
     }
-    service.engines().release();
+    service.release();
     assert!(fails.is_empty(), "not real answers:\n{}", fails.join("\n"));
 }
 

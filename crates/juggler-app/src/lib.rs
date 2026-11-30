@@ -518,6 +518,7 @@ macro_rules! app_commands {
             Write features::ai::commands::ai_beta_set,
             Write features::ai::commands::ai_job_pick_set,
             Read  features::ai::commands::ai_engine_status,
+            Read  features::ai::commands::ai_broker_status,
             Write features::ai::commands::ai_engine_start,
             Read  features::ai::models::commands::ai_models_installed,
             Read  features::ai::models::commands::ai_models_catalog,

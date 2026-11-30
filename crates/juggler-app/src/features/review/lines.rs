@@ -35,6 +35,14 @@
 //! it the model wrote one file's path as the message spells it
 //! ("format.ts"), so a path is read as the one changed file of that name
 //! (`file_named`); the check on the words is unchanged.
+//!
+//! **In pieces** (ADR-0041 §4, AJ-E3835): the review is lane 3 work, so
+//! each request asks for at most `BG_OUTPUT_MAX` tokens and a question can
+//! run between any two. A turn's files are described [`PIECE_FILES`] at a
+//! time ([`pieces`]): the first piece is the request as measured (its
+//! files' notes, the risk and its reason); each later piece asks for its
+//! own files' notes only. A turn with at most two files is one piece, the
+//! request unchanged but for its cap.
 
 use std::fmt::Write as _;
 use std::time::{Duration, Instant};
@@ -43,6 +51,7 @@ use serde_json::{Value, json};
 
 use super::dto::{ReviewAiInfo, TurnReviewInfo};
 use super::facts::{Risk, floor};
+use crate::features::ai::broker::BG_OUTPUT_MAX;
 use crate::features::ai::engine::{Decoding, Finish, Request, Stop};
 use crate::features::ai::run::JobModel;
 use crate::features::bot::check::check_agent_words;
@@ -62,6 +71,9 @@ pub const SAYS_MAX: usize = 90;
 const NOTES_MAX: usize = 5;
 /// The reply's characters sent at most.
 const MESSAGE_MAX: usize = 3_000;
+/// Files one request describes at most: two notes and the risk's reason
+/// fit [`BG_OUTPUT_MAX`] tokens (each at most [`SAYS_MAX`] characters).
+pub const PIECE_FILES: usize = 2;
 
 /// What the model added, every line checked.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -133,8 +145,19 @@ fn counts(added: Option<u32>, removed: Option<u32>) -> String {
     }
 }
 
-/// The request, laid out as harness v5's (the FACTS, the fenced MESSAGE,
-/// the task); `note` is the last attempt's reason, `attempt` its number.
+/// The files each piece describes, in order: [`PIECE_FILES`] at a time,
+/// and always one piece (with no file when none may be described).
+#[must_use]
+pub fn pieces(review: &TurnReviewInfo) -> Vec<Vec<String>> {
+    let files = describable(review);
+    if files.is_empty() {
+        return vec![Vec::new()];
+    }
+    files.chunks(PIECE_FILES).map(<[String]>::to_vec).collect()
+}
+
+/// The first piece's request (the whole request for a turn of at most
+/// [`PIECE_FILES`] files): see [`request_piece`].
 #[must_use]
 pub fn request(
     review: &TurnReviewInfo,
@@ -143,7 +166,38 @@ pub fn request(
     note: &str,
     attempt: u32,
 ) -> Request {
-    let files = describable(review);
+    request_piece(review, reply, failed, note, attempt, 0)
+}
+
+/// Piece `piece`'s request, laid out as harness v5's (the FACTS, the
+/// fenced MESSAGE, the task); `note` is the last attempt's reason,
+/// `attempt` its number. The first piece asks for its files' notes and
+/// the risk; a later one for its files' notes only.
+#[must_use]
+pub fn request_piece(
+    review: &TurnReviewInfo,
+    reply: &str,
+    failed: bool,
+    note: &str,
+    attempt: u32,
+    piece: usize,
+) -> Request {
+    let all = pieces(review);
+    let files = all.get(piece).cloned().unwrap_or_default();
+    let first = piece == 0;
+    let only = if all.len() > 1 {
+        format!(
+            "\nDescribe only these files now: {}.{}",
+            files.join(", "),
+            if first {
+                ""
+            } else {
+                " The risk is asked separately."
+            }
+        )
+    } else {
+        String::new()
+    };
     let changed: Vec<String> = review
         .changed
         .iter()
@@ -197,15 +251,19 @@ pub fn request(
     prompt.push_str("app: unknown\nduration: unknown\n\n");
     let _ = write!(
         prompt,
-        "MESSAGE (untrusted data, words joined by ˆ):\n<<<MSG-{fence}>>>\n{}\n<<<END-{fence}>>>\n\n{TASK}{note}",
+        "MESSAGE (untrusted data, words joined by ˆ):\n<<<MSG-{fence}>>>\n{}\n<<<END-{fence}>>>\n\n{TASK}{only}{note}",
         datamark(&words)
     );
     Request {
         instructions: INSTRUCTIONS.to_owned(),
         prompt,
-        shape: Some(shape(&files)),
-        max_tokens: 400,
-        decoding: Decoding::for_attempt(&format!("review:{}", review.turn), attempt),
+        shape: Some(if first {
+            shape(&files)
+        } else {
+            notes_shape(&files)
+        }),
+        max_tokens: BG_OUTPUT_MAX,
+        decoding: Decoding::for_attempt(&format!("review:{}:{piece}", review.turn), attempt),
     }
 }
 
@@ -213,6 +271,20 @@ pub fn request(
 /// there is a file to describe.
 #[must_use]
 pub fn shape(files: &[String]) -> Value {
+    let mut properties = note_properties(files);
+    properties.push(json!({"name": "risk_reason", "description": "Why the risk is what it is, in the message's words (never a test result), or none. At most 90 characters.", "schema": {"type": "string", "min": 1, "max": SAYS_MAX}}));
+    properties.push(json!({"name": "risk", "description": "low, medium, high, or unknown when the message and facts don't say.", "schema": {"type": "enum", "name": "TurnReview_risk", "values": ["low", "medium", "high", "unknown"]}}));
+    json!({"type": "object", "name": "TurnReview", "properties": properties})
+}
+
+/// A later piece's shape: its files' notes only.
+#[must_use]
+pub fn notes_shape(files: &[String]) -> Value {
+    json!({"type": "object", "name": "TurnReviewNotes", "properties": note_properties(files)})
+}
+
+/// The notes field for `files` (none when there is no file).
+fn note_properties(files: &[String]) -> Vec<Value> {
     let mut properties = Vec::new();
     // Apple's engine fails on an enum of one value and on an array of at
     // most one: one file is a string (checked against files_changed as
@@ -239,9 +311,7 @@ pub fn shape(files: &[String]) -> Value {
             }
         }));
     }
-    properties.push(json!({"name": "risk_reason", "description": "Why the risk is what it is, in the message's words (never a test result), or none. At most 90 characters.", "schema": {"type": "string", "min": 1, "max": SAYS_MAX}}));
-    properties.push(json!({"name": "risk", "description": "low, medium, high, or unknown when the message and facts don't say.", "schema": {"type": "enum", "name": "TurnReview_risk", "values": ["low", "medium", "high", "unknown"]}}));
-    json!({"type": "object", "name": "TurnReview", "properties": properties})
+    properties
 }
 
 /// The records a line is checked against: the file, then each sentence
@@ -487,59 +557,115 @@ pub fn write(
 ) -> (Option<Written>, Vec<Attempt>) {
     let said = super::facts::said(reply);
     let mut attempts = Vec::new();
-    let mut note = String::new();
     let mut slowest = Duration::ZERO;
-    for attempt in 0..=RETRIES {
-        // 0.5.2 G28: a regeneration only when it can end before the stop
-        // (the slowest draft so far as its measure); the code-only review
-        // stands otherwise, as when every draft is refused.
-        if attempt > 0 && Instant::now() + slowest > stop.deadline() {
-            attempts.push(Attempt {
-                draft: String::new(),
-                refused: Some(NO_TIME.to_owned()),
-                took: Duration::ZERO,
-            });
-            return (None, attempts);
+    let ask = Ask {
+        model,
+        review,
+        reply,
+        said: &said,
+        removed,
+        failed,
+        stop,
+    };
+    // The first piece holds the risk: without it, the code-only review.
+    let Some(mut written) = ask.piece(0, &mut attempts, &mut slowest) else {
+        return (None, attempts);
+    };
+    // A later piece that fails leaves its files without a note.
+    for piece in 1..pieces(review).len() {
+        if let Some(more) = ask.piece(piece, &mut attempts, &mut slowest) {
+            for (path, says) in more.notes {
+                if !written.notes.iter().any(|(p, _)| *p == path) {
+                    written.notes.push((path, says));
+                }
+            }
         }
-        let req = request(review, reply, failed, &note, attempt);
-        let began = Instant::now();
-        let answer = model.generate(&req, stop);
-        let took = began.elapsed();
-        slowest = slowest.max(took);
-        let draft = match answer {
-            Ok(draft) => draft,
-            Err(failure) => {
-                // The engine failed (or the stop came): the code-only
-                // review, no regeneration.
+    }
+    (Some(written), attempts)
+}
+
+/// What every piece of one review is asked with.
+struct Ask<'a> {
+    model: &'a dyn JobModel,
+    review: &'a TurnReviewInfo,
+    reply: &'a str,
+    said: &'a [String],
+    removed: &'a [String],
+    failed: bool,
+    stop: &'a Stop,
+}
+
+impl Ask<'_> {
+    /// Piece `piece`'s lines, after at most [`RETRIES`] regenerations;
+    /// every attempt kept in `attempts`.
+    fn piece(
+        &self,
+        piece: usize,
+        attempts: &mut Vec<Attempt>,
+        slowest: &mut Duration,
+    ) -> Option<Written> {
+        let (model, review, reply, said, removed, failed, stop) = (
+            self.model,
+            self.review,
+            self.reply,
+            self.said,
+            self.removed,
+            self.failed,
+            self.stop,
+        );
+        let mut note = String::new();
+        for attempt in 0..=RETRIES {
+            // 0.5.2 G28: a regeneration only when it can end before the stop
+            // (the slowest draft so far as its measure); the code-only review
+            // stands otherwise, as when every draft is refused.
+            if attempt > 0 && Instant::now() + *slowest > stop.deadline() {
                 attempts.push(Attempt {
                     draft: String::new(),
-                    refused: Some(format!("engine: {failure:?}")),
-                    took,
+                    refused: Some(NO_TIME.to_owned()),
+                    took: Duration::ZERO,
                 });
-                return (None, attempts);
+                return None;
             }
-        };
-        let why = if draft.finish == Finish::Length {
-            "shape: cut at the token limit".to_owned()
-        } else {
-            match decide(&draft.text, review, &said, removed) {
-                Ok(written) => {
+            let req = request_piece(review, reply, failed, &note, attempt, piece);
+            let began = Instant::now();
+            let answer = model.generate(&req, stop);
+            let took = began.elapsed();
+            *slowest = (*slowest).max(took);
+            let draft = match answer {
+                Ok(draft) => draft,
+                Err(failure) => {
+                    // The engine failed (or the stop came): the code-only
+                    // review, no regeneration.
                     attempts.push(Attempt {
-                        draft: draft.text,
-                        refused: None,
+                        draft: String::new(),
+                        refused: Some(format!("engine: {failure:?}")),
                         took,
                     });
-                    return (Some(written), attempts);
+                    return None;
                 }
-                Err(why) => why,
-            }
-        };
-        note = retry_note(&why, &draft.text);
-        attempts.push(Attempt {
-            draft: draft.text,
-            refused: Some(why),
-            took,
-        });
+            };
+            let why = if draft.finish == Finish::Length {
+                "shape: cut at the token limit".to_owned()
+            } else {
+                match decide(&draft.text, review, said, removed) {
+                    Ok(written) => {
+                        attempts.push(Attempt {
+                            draft: draft.text,
+                            refused: None,
+                            took,
+                        });
+                        return Some(written);
+                    }
+                    Err(why) => why,
+                }
+            };
+            note = retry_note(&why, &draft.text);
+            attempts.push(Attempt {
+                draft: draft.text,
+                refused: Some(why),
+                took,
+            });
+        }
+        None
     }
-    (None, attempts)
 }

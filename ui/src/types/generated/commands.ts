@@ -9,6 +9,7 @@ import type { AccountQualityInfo } from "./AccountQualityInfo";
 import type { AccountRemovedInfo } from "./AccountRemovedInfo";
 import type { AccountStorageInfo } from "./AccountStorageInfo";
 import type { AgentBridgeInfo } from "./AgentBridgeInfo";
+import type { AiBrokerInfo } from "./AiBrokerInfo";
 import type { AiEngineStatusInfo } from "./AiEngineStatusInfo";
 import type { AiJob } from "./AiJob";
 import type { AiJobInfo } from "./AiJobInfo";
@@ -345,6 +346,8 @@ export interface Commands {
   agent_bridge_set: { args: { scope: string; id: string; on: boolean }; result: AgentBridgeInfo };
   /** Write features::ai::commands::ai_beta_set */
   ai_beta_set: { args: { job: AiJob; on: boolean }; result: AiJobInfo[] };
+  /** Read features::ai::commands::ai_broker_status */
+  ai_broker_status: { args: Record<string, never>; result: AiBrokerInfo };
   /** Write features::ai::commands::ai_engine_start */
   ai_engine_start: { args: { job: AiJob }; result: AiEngineStatusInfo };
   /** Read features::ai::commands::ai_engine_status */

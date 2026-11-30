@@ -25,9 +25,11 @@
 
 use std::collections::BTreeMap;
 use std::path::Path;
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
+use super::broker::host::AppHost;
+use super::broker::{Broker, BrokerApi};
 use super::dto::{AiJob, AiJobInfo, AiJobWhy};
 use super::engines::{Registry, runnable};
 use super::jobs::{self, JobSpec};
@@ -42,14 +44,21 @@ use crate::state::AppState;
 /// How long a probe's answer stands before a query asks the engines again.
 pub const FRESH_FOR: Duration = Duration::from_secs(30);
 
-/// The engines and what the last probe and answer were.
+/// What the router reads at dispatch (ADR-0041 §3): the engines' cards
+/// and the last probe's facts, shared with the broker's requests.
+#[derive(Debug, Clone)]
+pub struct Core {
+    engines: Arc<Registry>,
+    probed: Arc<Mutex<Option<(Instant, MacFacts)>>>,
+}
+
+/// The engines, what the last probe and answer were, and the broker that
+/// alone calls an engine (ADR-0041).
 #[derive(Debug)]
 pub struct Service {
-    engines: Registry,
-    probed: Mutex<Option<(Instant, MacFacts)>>,
+    core: Core,
     last: Mutex<Option<Vec<AiJobInfo>>>,
-    /// Bot's engine as started and used (AJ-E3825, [`super::run`]).
-    pub(crate) run: Mutex<super::run::RunState>,
+    broker: Broker,
 }
 
 /// Whether an answer may ask the engines again first.
@@ -65,21 +74,44 @@ pub enum Probe {
 }
 
 impl Service {
-    /// A service over `engines`, nothing probed.
+    /// A service over `engines`, nothing probed, the broker not started.
     #[must_use]
-    pub const fn new(engines: Registry) -> Self {
+    pub fn new(engines: Registry) -> Self {
+        let engines = Arc::new(engines);
         Self {
-            engines,
-            probed: Mutex::new(None),
+            broker: Broker::new(Arc::clone(&engines) as Arc<dyn super::broker::Engines>),
+            core: Core {
+                engines,
+                probed: Arc::new(Mutex::new(None)),
+            },
             last: Mutex::new(None),
-            run: Mutex::new(super::run::RunState::new()),
         }
     }
 
-    /// The engines.
+    /// The engines: their cards and probes (ADR-0041 §8: private to the
+    /// AI features; generation goes through [`Service::client`]).
     #[must_use]
-    pub const fn engines(&self) -> &Registry {
-        &self.engines
+    pub(in crate::features::ai) fn engines(&self) -> &Registry {
+        &self.core.engines
+    }
+
+    /// The broker (its status, its release).
+    #[must_use]
+    pub const fn broker(&self) -> &Broker {
+        &self.broker
+    }
+
+    /// A broker handle whose requests route with `state`'s settings.
+    #[must_use]
+    pub fn client(&self, state: &Arc<AppState>) -> Arc<dyn BrokerApi> {
+        self.broker
+            .client(Arc::new(AppHost::new(self.core.clone(), Arc::clone(state))))
+    }
+
+    /// Lets every engine go of what it holds, through the broker (a
+    /// running generation is stopped first).
+    pub fn release(&self) {
+        self.broker.release();
     }
 
     /// Every routed job's answer, and whether it differs from the last
@@ -96,12 +128,12 @@ impl Service {
     ) -> (Vec<AiJobInfo>, bool) {
         let on = |flag: &Flag| flags::on_in(&snapshot.effective, flag);
         let mac = self.mac_facts(data_dir, probe, &on);
-        self.engines.release_stopped(&on);
+        self.core.engines.release_stopped(&on);
         let listing = models::listing(&snapshot.lists);
         let offered = models::offered(&listing);
         let installed = models::installed_entries(&models::store::shared_installed(), &listing);
         let jobs = answer_for(
-            &self.engines,
+            &self.core.engines,
             &offered,
             &installed,
             mac.as_ref(),
@@ -120,7 +152,7 @@ impl Service {
     /// Probes once, when nothing was ever probed (AJ-E3825: Bot's engine
     /// status and start never route on a card no one has asked about).
     pub fn ensure_probed(&self, data_dir: &Path) {
-        let never = self.probed.lock().is_ok_and(|probed| probed.is_none());
+        let never = self.core.probed.lock().is_ok_and(|probed| probed.is_none());
         if never {
             let _ = self.mac_facts(data_dir, Probe::IfStale, &flags::is_on);
         }
@@ -134,13 +166,13 @@ impl Service {
         probe: Probe,
         on: &dyn Fn(&Flag) -> bool,
     ) -> Option<MacFacts> {
-        let mut probed = self.probed.lock().ok()?;
+        let mut probed = self.core.probed.lock().ok()?;
         let stale = probed
             .as_ref()
             .is_none_or(|(at, _)| at.elapsed() >= FRESH_FOR);
         if probe == Probe::Now || (probe == Probe::IfStale && stale) {
-            self.engines.probe(on);
-            *probed = Some((Instant::now(), self.engines.mac_facts(data_dir)));
+            self.core.engines.probe(on);
+            *probed = Some((Instant::now(), self.core.engines.mac_facts(data_dir)));
         }
         probed.as_ref().map(|(_, mac)| *mac)
     }
@@ -364,6 +396,7 @@ pub fn set_beta(state: &AppState, job: AiJob, on: bool) -> AppResult<(Vec<AiJobI
             .app_settings()
             .set(&jobs::beta_key(job.job()), if on { "1" } else { "0" })?;
     }
+    service().broker.engines_changed();
     answer_now(state, Probe::Never)
 }
 
@@ -392,7 +425,7 @@ pub fn set_pick(
         let snapshot = crate::features::remote_config::current();
         let listing = models::listing(&snapshot.lists);
         let installed = models::installed_entries(&models::store::shared_installed(), &listing);
-        let stopped = service().engines.stopped(&flags::is_on);
+        let stopped = service().core.engines.stopped(&flags::is_on);
         if !may_pick(
             &usable(
                 &runnable(&models::offered(&listing), &stopped),
@@ -413,6 +446,7 @@ pub fn set_pick(
             .app_settings()
             .set(&jobs::pick_key(job.job()), model_id.unwrap_or(""))?;
     }
+    service().broker.engines_changed();
     answer_now(state, Probe::Never)
 }
 
@@ -423,7 +457,7 @@ pub fn set_pick(
 /// Nothing to do when no job has asked yet.
 pub fn release_engines() {
     if let Some(service) = SERVICE.get() {
-        service.engines().release();
+        service.release();
     }
 }
 
@@ -449,7 +483,7 @@ pub fn clear_picks_of(state: &AppState, model_id: &str) -> AppResult<()> {
 /// the last one given. Nothing when no one has asked yet (lazy).
 #[must_use]
 pub fn recheck(state: &AppState) -> Option<Vec<AiJobInfo>> {
-    SERVICE.get()?;
+    SERVICE.get()?.broker.engines_changed();
     match answer_now(state, Probe::Never) {
         Ok((jobs, true)) => Some(jobs),
         _ => None,
@@ -488,22 +522,39 @@ pub fn route_on(
     state: &AppState,
     job: Job,
 ) -> Result<Routed, super::engine::EngineError> {
+    route_in(&service.core, state, job)
+}
+
+/// [`route_on`] over the router's `core` (the broker's dispatch).
+///
+/// # Errors
+///
+/// As [`route_on`].
+pub fn route_in(
+    core: &Core,
+    state: &AppState,
+    job: Job,
+) -> Result<Routed, super::engine::EngineError> {
     use super::engine::{EngineError, Reason};
     let not_here = EngineError::NotHere(Reason::Unknown);
     let switches = beta_switches(state).map_err(|_| not_here)?;
     let picks = picks(state).map_err(|_| not_here)?;
     let snapshot = crate::features::remote_config::current();
     let on = |flag: &Flag| flags::on_in(&snapshot.effective, flag);
-    let mac = service.mac_facts(&state.data_dir, Probe::Never, &on);
+    let mac = core
+        .probed
+        .lock()
+        .ok()
+        .and_then(|probed| probed.as_ref().map(|(_, mac)| *mac));
     let listing = models::listing(&snapshot.lists);
-    let stopped = service.engines.stopped(&on);
+    let stopped = core.engines.stopped(&on);
     let offered = runnable(&models::offered(&listing), &stopped);
     let installed = runnable(
         &models::installed_entries(&models::store::shared_installed(), &listing),
         &stopped,
     );
     let usable = usable(&offered, &installed);
-    let cards = service.engines.cards(&usable, &on);
+    let cards = core.engines.cards(&usable, &on);
     let automatic = mac
         .as_ref()
         .and_then(|mac| match recommendation(mac, &usable, &installed) {
@@ -544,23 +595,4 @@ pub fn route_on(
         engine: entry.map(|m| m.engine),
         card,
     })
-}
-
-/// One generation for `job` on the card the router picks now, with the
-/// model's display name.
-///
-/// # Errors
-///
-/// [`super::engine::EngineError::NotHere`] when the job doesn't run now; the engine's
-/// own error otherwise.
-pub fn respond_for(
-    state: &AppState,
-    job: Job,
-    request: &super::engine::Request,
-    stop: &super::engine::Stop,
-) -> Result<(super::engine::Draft, String), super::engine::EngineError> {
-    let service = service();
-    let routed = route_on(service, state, job)?;
-    let draft = service.engines.respond(&routed.card, request, stop)?;
-    Ok((draft, routed.name))
 }

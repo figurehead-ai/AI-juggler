@@ -73,6 +73,8 @@ pub const FORWARDED_EVENTS: &[&str] = &[
     AppEvent::FloorChanged.name(),
     // AJ-E3802: the AI surfaces read which jobs are available again.
     AppEvent::AiJobsChanged.name(),
+    // AJ-E3835: the Models card's and Bot's broker lines read again.
+    AppEvent::AiBrokerChanged.name(),
     // AJ-E3803, AJ-E3813: the Models screen reads the models again, and
     // shows a download's progress.
     AppEvent::AiModelsChanged.name(),

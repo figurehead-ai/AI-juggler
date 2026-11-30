@@ -119,10 +119,7 @@ pub fn bot_ask_impl(
     input: &BotAskInput,
     ask: Option<&str>,
 ) -> AppResult<BotTurnInfo> {
-    let live = super::model::Live {
-        service: crate::features::ai::service::shared(),
-        state,
-    };
+    let live = super::model::Live::new(crate::features::ai::service::shared(), state);
     bot_ask_until(state, input, &live, ask)
 }
 
@@ -305,9 +302,8 @@ fn ask_turn(
     keep_in_meta(&mut meta, &answered);
     let written = answered.written.clone();
     let general = answered.general.clone();
-    if let Some(details) = &answered.details {
-        crate::features::ai::run::note_usage(state, details.tokens_in, details.tokens_out);
-    }
+    // Today's answers and tokens are counted by the broker, once per
+    // generation (ADR-0041 §7).
     let entities = serde_json::to_string(&meta).unwrap_or_else(|_| "{}".to_owned());
     // A general answer's rows aren't its grounding: none are kept with it.
     let rows = if outcome == BotOutcome::Answered || outcome == BotOutcome::DontKnow {

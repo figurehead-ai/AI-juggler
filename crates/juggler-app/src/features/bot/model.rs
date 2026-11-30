@@ -1,10 +1,14 @@
 //! AJ-E3825: Bot's model, as Bot sees it: the engine's status (its name,
 //! version and window) and one generation. [`Live`] goes through the AI
-//! service's started engine ([`crate::features::ai::run`]); the tests use
-//! a fake that counts its calls, so a reply made without one fails them.
+//! broker (ADR-0041: its first generation in lane 1, the steps after it in
+//! lane 2, one owner per question); the tests use a fake that counts its
+//! calls, so a reply made without one fails them.
 
+use std::cell::Cell;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 
+use crate::features::ai::broker::{AiRequest, Work, lane_of};
 use crate::features::ai::dto::AiJob;
 use crate::features::ai::engine::{Request, Stop};
 use crate::features::ai::run::{self, AiEngineStatusInfo, AiFailure, Generated};
@@ -24,12 +28,33 @@ pub trait BotModel {
     fn generate(&self, request: &Request, stop: &Stop) -> Result<Generated, AiFailure>;
 }
 
-/// The app's model: Bot's job on `service`'s routed engine.
+/// The app's model: Bot's job through `service`'s broker, for one
+/// question.
 pub struct Live<'a> {
     /// The AI service (the app's own, or a test's over fake helpers).
-    pub service: &'a Service,
+    service: &'a Service,
     /// The app.
-    pub state: &'a Arc<AppState>,
+    state: &'a Arc<AppState>,
+    /// Generations asked so far for this question.
+    steps: Cell<u32>,
+    /// This question's owner key in the broker.
+    owner: String,
+}
+
+/// Each question's owner key.
+static QUESTIONS: AtomicU64 = AtomicU64::new(1);
+
+impl<'a> Live<'a> {
+    /// Bot's model for one question on `service`.
+    #[must_use]
+    pub fn new(service: &'a Service, state: &'a Arc<AppState>) -> Self {
+        Self {
+            service,
+            state,
+            steps: Cell::new(0),
+            owner: format!("bot-{}", QUESTIONS.fetch_add(1, Ordering::Relaxed)),
+        }
+    }
 }
 
 impl BotModel for Live<'_> {
@@ -38,7 +63,17 @@ impl BotModel for Live<'_> {
     }
 
     fn generate(&self, request: &Request, stop: &Stop) -> Result<Generated, AiFailure> {
-        run::generate_on(self.service, self.state, AiJob::Bot, request, stop)
+        self.service.ensure_probed(&self.state.data_dir);
+        let asked_before = self.steps.get();
+        self.steps.set(asked_before.saturating_add(1));
+        let asked = AiRequest::new(AiJob::Bot, Work::Generate(request.clone()), stop.deadline())
+            .in_lane(lane_of(AiJob::Bot, asked_before))
+            .owned_by(&self.owner);
+        self.service
+            .client(self.state)
+            .submit(asked)
+            .wait_or_stop(stop)
+            .map_err(AiFailure::from)
     }
 }
 
@@ -65,7 +100,7 @@ pub fn ask_for_check(
     service: &Service,
     question: &str,
 ) -> crate::error::AppResult<CheckedTurn> {
-    let live = Live { service, state };
+    let live = Live::new(service, state);
     let turn = super::commands::bot_ask_with(
         state,
         &super::dto::BotAskInput {

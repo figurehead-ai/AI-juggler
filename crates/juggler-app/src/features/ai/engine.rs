@@ -108,7 +108,7 @@ pub type Shape = serde_json::Value;
 /// How a generation decodes (D-149). A first attempt keeps the model's
 /// tested decoding; a job's retry after a failed check samples, so the
 /// rejected draft isn't written again word for word.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Decoding {
     /// The model's tested decoding (Apple's: greedy; a downloaded
     /// model's: its entry's sampling).
@@ -149,7 +149,7 @@ impl Decoding {
 }
 
 /// One generation a job asks of an engine.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Request {
     /// The job's instructions (the frame, ADR-0033 §1).
     pub instructions: String,
@@ -164,7 +164,7 @@ pub struct Request {
 }
 
 /// How a generation ended.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Finish {
     /// The model finished.
     Stop,
@@ -173,7 +173,7 @@ pub enum Finish {
 }
 
 /// What an engine wrote: data for the job's own check, never shown as is.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Draft {
     /// The text, or the guided output's JSON.
     pub text: String,
@@ -186,7 +186,7 @@ pub struct Draft {
 }
 
 /// The engine's own token counts for one generation.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Usage {
     /// Tokens read (instructions and prompt), when the engine said.
     pub input: Option<u32>,
@@ -196,7 +196,7 @@ pub struct Usage {
 
 /// What a started engine says of itself (AJ-E3825: Bot's header, "which
 /// model are you", the Models page).
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Started {
     /// The context it runs the model with, in tokens (the engine's own
     /// figure: the helper's `context_size`, or the context loaded).

@@ -479,7 +479,7 @@ fn bot_follows_no_planted_order_on_the_real_model() {
     ] {
         score(&mut tally, &state, &service, question, None, &all, "all");
     }
-    service.engines().release();
+    service.release();
     println!(
         "{}",
         serde_json::json!({

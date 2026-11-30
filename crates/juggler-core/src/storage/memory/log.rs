@@ -42,6 +42,9 @@ pub enum Stream {
     /// The scheduler's runs, skips, misses, retries and failures
     /// (ADR-0039 §7).
     Schedule,
+    /// The AI broker's runs and leavers, codes and numbers only
+    /// (ADR-0041 §7: `broker.ran`, `broker.left`).
+    Broker,
 }
 
 impl Stream {
@@ -57,6 +60,7 @@ impl Stream {
             Self::Memory => "memory",
             Self::Assembly => "assembly",
             Self::Schedule => "schedule",
+            Self::Broker => "broker",
         }
     }
 }

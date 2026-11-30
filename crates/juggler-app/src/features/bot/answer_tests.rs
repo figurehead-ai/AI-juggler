@@ -333,8 +333,10 @@ fn details_and_topic_totals_come_from_the_engines_counts() {
     assert_eq!(usage.answers, 2);
     assert_eq!(usage.tokens_in.n, 600);
     assert!(usage.latest.as_ref().unwrap().records >= 1);
+    // Today's figures are counted by the broker, once per generation
+    // (ADR-0041 §7): a fake model bypasses it, so nothing is added here.
     let today = crate::features::ai::run::today(&state);
-    assert_eq!((today.answers, today.tokens_in.n), (2, 600));
+    assert_eq!((today.answers, today.tokens_in.n), (0, 0));
     bot_new_topic_impl(&state).unwrap();
     assert_eq!(bot_topic_usage_impl(&state).unwrap().answers, 0);
 }
