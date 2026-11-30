@@ -71,6 +71,12 @@
  * draws the room's colour (never the accent; Out the whole ring), one
  * fill per view, nothing loops, the folds keep their chevrons, axe clean.
  *
+ * AJ-E3612 (Settings) adds (xvii): every pane, both themes, 1280 and
+ * 1024, inside D-126's rich look: nothing amber or red in a resting pane,
+ * a fact about a setting a note (L1), the panes' one filled primary (a
+ * switch's fill is its on state, counted apart), every fold's chevron,
+ * nothing loops, axe clean; and a search that dims in quiet words.
+ *
  * D-118 (AJ-E3701, Home's calm pass): Home's loud copy of a need is its
  * pinned zone ("Needs you now"), whose count carries the level as the
  * rail's does; the feed under it is quiet (ix): an item about a need is a
@@ -86,6 +92,8 @@ import { taskLevel } from "../../src/pages/tasks/words";
 import { NARROW, openAccountPage, openAccounts, openAppPage, openSession, openTasks, openUsage, WIDE, type SessionPick, type Size } from "./fixtures/calm-screens";
 import { TASK_NEEDS, TASKS } from "./fixtures/tasks-calm";
 import { LOUD_ACCOUNTS } from "./fixtures/accounts-calm";
+// AJ-E3612 (xvii): Settings.
+import { openSettingsPane, SETTINGS_PANES } from "./fixtures/calm-screens";
 
 const T0 = new Date(2026, 9, 24, 15, 0, 0).getTime();
 const ACCOUNTS = [
@@ -777,4 +785,107 @@ for (const theme of ["dark", "light"] as const) {
       expect(await axeOn(page, "[data-testid='app-page']"), "axe on the App's page").toEqual([]);
     });
   }
+}
+
+// (xvii) AJ-E3612 — Settings, calm, inside D-126's rich look: every pane
+// on the Settings world (`openSettingsPane`: a Keep alive paused, an App
+// that can't be started from here, an optional permission not asked, a
+// paired Mac, two mutes), both themes, 1280 and 1024. Nothing in a resting
+// pane is amber or red (no setting here stops work: the optional
+// permissions say what works without them); a fact about a setting is a
+// note (L1: data-level 1, ink-2 words, a muted glyph); one filled primary
+// at most per pane, and exactly the panes that offer one (a switch's fill
+// is its on state, the kit's, not a primary: counted apart, on exactly
+// when checked); a chosen segment never a loud fill; nothing loops; every
+// fold keeps its chevron, at rest and focused; axe clean.
+const SETTINGS = "[data-testid='settings-screen']";
+/** The one filled primary a pane offers at rest on the Settings world. */
+const SETTINGS_PRIMARY: Partial<Record<(typeof SETTINGS_PANES)[number], string>> = {
+  "Agent access": "Yes, let them work together",
+  Advanced: "Connect account",
+};
+
+/** The filled accent buttons in Settings (switches apart), and each
+ * switch's fill against its state. */
+function settingsFills(page: Page): Promise<{ primaries: string[]; switches: { on: boolean; filled: boolean }[] }> {
+  return page.evaluate((sel) => {
+    const probe = document.createElement("span");
+    document.body.appendChild(probe);
+    const colour = (value: string) => {
+      probe.style.color = value;
+      return getComputedStyle(probe).color;
+    };
+    const accent = [colour("var(--color-accent-fill)"), colour("var(--color-accent)")];
+    probe.remove();
+    const shown = [...(document.querySelector(sel)?.querySelectorAll<HTMLElement>("button") ?? [])].filter((b) => b.getBoundingClientRect().width > 0);
+    const filled = (b: HTMLElement) => accent.includes(getComputedStyle(b).backgroundColor);
+    return {
+      primaries: shown.filter((b) => b.getAttribute("role") !== "switch" && filled(b)).map((b) => (b.textContent ?? "").trim().slice(0, 40)),
+      switches: shown.filter((b) => b.getAttribute("role") === "switch" && !(b as HTMLButtonElement).disabled).map((b) => ({ on: b.getAttribute("aria-checked") === "true", filled: filled(b) })),
+    };
+  }, SETTINGS);
+}
+
+for (const theme of ["dark", "light"] as const) {
+  for (const size of [WIDE, NARROW]) {
+    for (const pane of SETTINGS_PANES) {
+      test(`(xvii) Settings › ${pane} is calm — ${size.width}, ${theme}`, async ({ page }) => {
+        await openSettingsPane(page, theme, size, pane, true);
+        // What a pane reads on open (Desktop apps' places, Accounts' tools).
+        await page.waitForLoadState("networkidle");
+        await budgetHolds(page, `Settings › ${pane}`, SETTINGS);
+        expect(await loudWords(page, SETTINGS), `amber or red words in Settings › ${pane}`).toEqual([]);
+        // A fact about a setting is a note: L1, its words ink-2, its glyph muted.
+        const notes = await page.locator(`${SETTINGS} [data-tone='note']`).evaluateAll((all) => all.map((note) => ({ level: (note as HTMLElement).dataset.level, words: note.className.includes("text-ink-2"), glyph: (note.querySelector("svg")?.getAttribute("class") ?? "").includes("text-muted") })));
+        for (const note of notes) expect(note, "a note's look").toEqual({ level: "1", words: true, glyph: true });
+        if (pane === "Desktop apps") {
+          await expect(page.getByTestId("desktop-place-paused")).toBeVisible();
+          await expect(page.getByTestId("desktop-place-cannot-start")).toBeVisible();
+          expect(notes.length, "the paused and the can't-start notes").toBe(2);
+        }
+        const { primaries, switches } = await settingsFills(page);
+        expect(primaries, `the filled primary on ${pane}`).toEqual(SETTINGS_PRIMARY[pane] ? [SETTINGS_PRIMARY[pane]] : []);
+        for (const one of switches) expect(one.filled, "a switch is filled exactly while it is on").toBe(one.on);
+        const { loudSelected } = await fillsAndSelection(page, SETTINGS);
+        expect(loudSelected, "a chosen segment or pane with a loud fill").toEqual([]);
+        expect(await loops(page, SETTINGS)).toBe(0);
+        // D-117 point 3: every fold (not a menu, not the search) keeps its chevron.
+        const folds = page.locator(`${SETTINGS} [data-pane] button[aria-expanded]:not([aria-haspopup]):not([role='combobox'])`);
+        for (let i = 0; i < (await folds.count()); i++) {
+          const fold = folds.nth(i);
+          if (!(await fold.isVisible())) continue;
+          const chevron = fold.locator("svg").first();
+          await expect(chevron, `chevron of ${(await fold.textContent())?.trim().slice(0, 40)}`).toBeVisible();
+          expect(await chevron.evaluate((svg) => Number(getComputedStyle(svg).opacity))).toBeGreaterThan(0.3);
+          await fold.focus();
+          await expect(chevron).toBeVisible();
+        }
+        expect(await axeOn(page, SETTINGS), `axe on Settings › ${pane}`).toEqual([]);
+      });
+    }
+  }
+
+  test(`(xvii) Settings: the folds are there, each with its chevron — ${theme}`, async ({ page }) => {
+    const counts: Record<string, number> = {};
+    for (const pane of ["Sessions", "Notifications", "Agent access", "Privacy", "Advanced"] as const) {
+      await openSettingsPane(page, theme, WIDE, pane);
+      counts[pane] = await page.locator(`${SETTINGS} [data-pane] button[aria-expanded]:not([aria-haspopup]):not([role='combobox'])`).count();
+    }
+    // Terminal; quiet hours; each of three pools; each claim; the cache's and the timings'.
+    expect(counts.Sessions).toBeGreaterThanOrEqual(1);
+    expect(counts.Notifications).toBeGreaterThanOrEqual(1);
+    expect(counts["Agent access"]).toBeGreaterThanOrEqual(3);
+    expect(counts.Privacy).toBeGreaterThan(10);
+    expect(counts.Advanced).toBeGreaterThanOrEqual(2);
+  });
+
+  test(`(xvii) Settings: a search dims what it misses in quiet words, never loud — ${theme}`, async ({ page }) => {
+    await openSettingsPane(page, theme, WIDE, "General", true);
+    await page.getByRole("combobox", { name: "Search settings" }).fill("keep alive");
+    await expect(page.getByTestId("settings-search-results")).toBeVisible();
+    await expect(page.locator("[data-testid='settings-nav'] [data-dimmed='true']").first()).toBeVisible();
+    await budgetHolds(page, "Settings, searching", SETTINGS);
+    expect(await loudWords(page, SETTINGS)).toEqual([]);
+    expect(await axeOn(page, SETTINGS), "axe on Settings while searching").toEqual([]);
+  });
 }
