@@ -9,7 +9,7 @@
  * alive on and off. 0.3.4 (D-64): a CLI app's menu starts a New session
  * on its folder.
  */
-import { RoomChip, useRoomMark } from "./RoomChip";
+import { RoomChip, useRoomLive, useRoomMark, type RoomWork } from "./RoomChip";
 import { useRef, useState, type JSX, type MouseEvent, type ReactNode } from "react";
 import { ariaOf, placeKey } from "../lib/shortcuts";
 import { MenuItem, MenuLine, RowMenu, menuPoint, type MenuAt } from "./RowMenu";
@@ -55,6 +55,7 @@ export function PlaceHeader({
   onQuit,
   roomOf,
   roomApp = null,
+  roomWork,
   onWarm,
   foldable = true,
   level = 0,
@@ -94,6 +95,10 @@ export function PlaceHeader({
   /** AJ-E3210: the desktop App the header is (its mark is its own
    * Account's, not its folder's CLI's). */
   roomApp?: string | null;
+  /** H35: the sessions working now and its own rows' keys: its Out mark
+   * is red only while work runs on that Account (L3), a quiet note with
+   * nothing running (L1). Unset: red, as before. */
+  roomWork?: RoomWork;
   place: RailPlace | null;
   label: string;
   count: number;
@@ -132,7 +137,8 @@ export function PlaceHeader({
   const notShown = empty && unlinked(folder) ? folder.why : null;
   const tip = toneTip(folder);
   const mark = useRoomMark(roomOf, [], roomApp);
-  const room = mark ? <RoomChip mark={mark} iconOnly testId="place-room" /> : null;
+  const live = useRoomLive(roomOf, roomApp, roomWork, mark !== null);
+  const room = mark ? <RoomChip mark={mark} iconOnly live={live} testId="place-room" /> : null;
   const [menu, setMenu] = useState<MenuAt | null>(null);
   const extra = useRef<HTMLSpanElement | null>(null);
   useFitWhole(extra); // D-100: its secondary words whole or not at all

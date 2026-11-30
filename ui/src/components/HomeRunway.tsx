@@ -159,11 +159,13 @@ export function outChipBrief(row: Pick<RunwayLine, "resets">): boolean {
 }
 
 /** A runway row's figure: its % left (or On credits), and when it's out
- * the one red Out chip with when it's back (PAT-COLOR, `lib/room-mark`),
- * whatever runs on it. Unknown room is said once, on its own line below
- * (the 0.4 design review, 82): no "—" figure here. */
-function RunwayFigure({ row, out, credits, level }: { row: RunwayLine; out: boolean; credits: boolean; level: AttentionLevel }): JSX.Element | null {
-  if (out) return <RoomChip mark={roomMarkFrom(0, row.resetsAtMs ?? null, false, undefined, row.age ?? null)} brief={outChipBrief(row)} testId="home-runway-out" />;
+ * the one Out chip with when it's back (PAT-COLOR, `lib/room-mark`): red
+ * while the `live` sessions on it work (L3), a note with nothing running
+ * (L1, H35: `RoomChip`'s level, as the Accounts card's). Unknown room is
+ * said once, on its own line below (the 0.4 design review, 82): no "—"
+ * figure here. */
+function RunwayFigure({ row, out, credits, level, live }: { row: RunwayLine; out: boolean; credits: boolean; level: AttentionLevel; live: number }): JSX.Element | null {
+  if (out) return <RoomChip mark={roomMarkFrom(0, row.resetsAtMs ?? null, false, undefined, row.age ?? null)} brief={outChipBrief(row)} live={live} testId="home-runway-out" />;
   if (!credits && row.left === null) return null;
   return <span className={"shrink-0 text-body font-semibold tabular-nums " + LEVEL_TEXT[level]}>{credits ? "On credits" : `${row.left}% left`}</span>;
 }
@@ -211,7 +213,7 @@ const RunwayAccount = memo(function RunwayAccount({ group, row, live, apps, quot
           )}
           {named && <span className="sr-only" data-testid="home-runway-apps">, {named}</span>}
         </span>
-        <RunwayFigure row={row} out={out} credits={credits} level={level} />
+        <RunwayFigure row={row} out={out} credits={credits} level={level} live={live} />
       </div>
       {/* Before the first reading its meter's track holds the row's
           height, so the reading doesn't push what's below. */}

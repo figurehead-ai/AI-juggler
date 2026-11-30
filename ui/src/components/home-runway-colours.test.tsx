@@ -89,7 +89,10 @@ describe("Home's Runway by account draws it", () => {
     expect(fill("Spent").style.width).toBe("100%");
     const chip = within(row("Spent")).getByTestId("home-runway-out");
     expect(chip.getAttribute("data-kind")).toBe("out");
-    expect(chip.className).toContain("text-danger");
+    // H35: nothing runs on it, so the chip is a note (L1), its glyph quiet;
+    // red only under live work (home-runway-out.test).
+    expect(chip.dataset.level).toBe("1");
+    expect(chip.className).not.toContain("text-danger");
     expect(row("Spent").textContent).not.toContain("0% left");
     // F43: the chip says Out; its tooltip and spoken name say until when,
     // and the line under the bar says when it resets (never twice on the chip).

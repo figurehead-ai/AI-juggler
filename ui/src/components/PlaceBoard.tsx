@@ -318,7 +318,7 @@ export function PlaceBoard({ sessions, projects, accounts, snooze, now, selected
             shortcut={line.digit ?? undefined}
             onRecent={recentOfGroup(lens, group, places)}
             onNew={lens === "place" && group.key.startsWith("cli|") ? () => window.dispatchEvent(new CustomEvent("aij:new-session", { detail: { accountId: group.items[0]?.accountId ?? null } })) : undefined}
-            {...headerActions(known, group)} roomOf={lens === "pool" ? null : (group.accountId ?? group.items[0]?.accountId)} roomApp={lens === "place" ? (known?.id ?? null) : null} foldable={line.foldable} /* 0.4.3: by App, its App's own folder */
+            {...headerActions(known, group)} roomOf={lens === "pool" ? null : (group.accountId ?? group.items[0]?.accountId)} roomApp={lens === "place" ? (known?.id ?? null) : null} roomWork={{ sessions, own: lens === "place" ? group.items.map((item) => item.key) : [] }} /* H35: by App, its own rows too */ foldable={line.foldable} /* 0.4.3: by App, its App's own folder */
             cluster={<HeadCounts items={group.items} needItems={line.needItems} level={line.level ?? 0} probably={line.probably ?? false} selectedId={selectedId} onSelect={onSelect} />} /* AJ-E1554 R2 */
             folder={folder}
             onChooseFolder={choose}
@@ -346,7 +346,7 @@ export function PlaceBoard({ sessions, projects, accounts, snooze, now, selected
       case "all": return <RailAllSessions page={line.group ? appPageOfGroup(lens, line.group, places) : line.idle ? idleAppPage(line.idle) : null} loaded={line.count} onOpen={openAppSessions} />; // 0.4.3 (D-64): its page
       case "idle": {
         const known = line.app.placeId !== null ? (places?.find((place) => place.id === line.app.placeId) ?? null) : null;
-        return <RailIdleApp app={line.app} open={line.open} onToggle={() => toggle(`${line.app.key}#recent`)} now={now} keepAlive={keepAliveOf(known)} />;
+        return <RailIdleApp app={line.app} open={line.open} onToggle={() => toggle(`${line.app.key}#recent`)} now={now} keepAlive={keepAliveOf(known)} roomWork={{ sessions }} />;
       }
       case "idle-more":
         return <RailLink onClick={() => toggle("idle#all")} testId="rail-idle-more">{`Show ${line.hidden} more`}</RailLink>;

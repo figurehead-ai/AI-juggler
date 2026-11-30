@@ -29,7 +29,7 @@ import { RECENT_INLINE, type IdleApp } from "../lib/rail-apps";
 import { askQuit, askRestart } from "./RestartApp";
 import { hasLiveBackend } from "../lib/bridge";
 import { useRelationCounts } from "../lib/relation-counts";
-import { RoomChip, useRoomMark } from "./RoomChip";
+import { RoomChip, useRoomLive, useRoomMark, type RoomWork } from "./RoomChip";
 import { RailLink } from "./PlaceBoardParts";
 
 /** A running desktop app restarts (after the confirm) from its row too. */
@@ -96,6 +96,7 @@ export function RailIdleApp({
   onToggle,
   now,
   keepAlive = null,
+  roomWork,
 }: {
   app: IdleApp;
   /** Its last ones show under it. */
@@ -104,6 +105,10 @@ export function RailIdleApp({
   now: number;
   /** A desktop app's Keep alive (D-63). */
   keepAlive?: { on: boolean; toggle: () => void } | null;
+  /** H35: the sessions working now: its Out mark is red only while work
+   * runs on its Account (another App on it), a quiet note with nothing
+   * running. Unset: red, as before. */
+  roomWork?: RoomWork;
 }): JSX.Element {
   const [menu, setMenu] = useState<MenuAt | null>(null);
   const { words, Icon } = idleAction(app);
@@ -124,7 +129,9 @@ export function RailIdleApp({
   // D-62: its name opens its App page, as an open App's header does.
   const page = idleAppPage(app);
   // AJ-E3210: a desktop App by its own Account, a CLI App by its folder's.
-  const mark = useRoomMark(app.folder, [], app.kind === "desktop" ? app.placeId : null);
+  const roomApp = app.kind === "desktop" ? app.placeId : null;
+  const mark = useRoomMark(app.folder, [], roomApp);
+  const live = useRoomLive(app.folder, roomApp, roomWork, mark !== null);
   const openPage = page !== null ? () => openApp(page) : null;
   const when = idleWords(app, now, useAppCount(app, page));
   const run = (action: () => void) => () => (setMenu(null), action());
@@ -179,7 +186,7 @@ export function RailIdleApp({
       {mark && (
         // Its words are in the row's name (above); drawn once, as the header's.
         <span aria-hidden="true" className="flex shrink-0">
-          <RoomChip mark={mark} iconOnly testId="rail-idle-room" />
+          <RoomChip mark={mark} iconOnly live={live} testId="rail-idle-room" />
         </span>
       )}
       {/* 0.5.1 F26: its ring sat against its own hairline and read as a
