@@ -119,7 +119,7 @@ describe("0.3.4 a switch: same tool first, never a target it would refuse", () =
     await waitFor(() => expect(screen.getAllByTestId("continue-target").length).toBe(2));
     const [first, second] = screen.getAllByTestId("continue-target") as HTMLButtonElement[];
     expect(first!.textContent).toContain("Default");
-    expect(first!.textContent).toContain("Suggested");
+    expect(first!.textContent).toContain("Recommended");
     expect(second!.disabled).toBe(true);
     expect(screen.getByText(words)).toBeTruthy();
     fireEvent.click(screen.getByTestId("continue-set-up"));
@@ -140,7 +140,7 @@ describe("F1 Continue on another account", () => {
     await waitFor(() => expect(screen.getAllByTestId("continue-target").length).toBe(6));
     const names = screen.getAllByTestId("continue-target").map((row) => row.textContent);
     expect(names[0]).toContain("Account B");
-    expect(names[0]).toContain("Suggested");
+    expect(names[0]).toContain("Recommended");
     expect(screen.getAllByTestId("suggested-mark")).toHaveLength(1);
     const last = screen.getAllByTestId("continue-account").at(-1)!;
     expect(last.dataset.room).toBe("out");

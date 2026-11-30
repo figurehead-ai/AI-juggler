@@ -26,7 +26,7 @@ import { creditsConsequence, usingCreditsWords } from "../lib/credits";
 import { useTargetApp, type TargetApp } from "../lib/apps";
 import { afterColon, BadgeLine, RoomTag, SuggestedTag, TargetButton, TargetLogo } from "./switch/TargetCard";
 
-/** "Suggested": the one with the most room (the one order by room). One
+/** "Recommended" (AJ-E3619): the one with the most room (the one order by room). One
  * look everywhere (TAG-5): the accent tag. */
 export function SuggestedMark({ className = "" }: { className?: string }): JSX.Element {
   return (

@@ -9,8 +9,11 @@
  * `useRuntimePick`); nothing else here is kept for next time.
  */
 import type { JSX } from "react";
-import { Disclosure, Picker } from "../../components/controls";
+import { Disclosure, Picker, PickRow, RowList } from "../../components/controls";
+import { Fact, FactPanel } from "../../components/FactPanel";
+import { IconComputer, IconReplay } from "../../components/icons-actions";
 import { ExpertSetup } from "../../components/ExpertSetup";
+import { THIS_MACHINE } from "../../lib/machine-words";
 import { MachineAdviceLine } from "../../components/MachineAdvice";
 import { PackPicker, type PackChoice } from "../../components/OpenPack";
 import { MachinePicker, type Where } from "../../components/RemoteLaunch";
@@ -69,47 +72,70 @@ export function MoreOptions({
   const machine = where.machines.length > 0 ? "on this computer" : null;
   const suggested = useSuggested("launch_settings", settings.map((row) => row.id));
   const advice = recipe ? adviceOf(recipe.id) : undefined;
+  // AJ-E3619 rank 14 (D-126 batch 2): the rare options as PickRows in
+  // one RowList (FRM-1: one convention, the control at the end), this
+  // Mac's room as a Fact on the summary panel, and Advanced moved out of
+  // the fold beside it, so it is one fold, not one inside another (SEC-3).
   return (
-    <Disclosure
-      testId="new-session-more"
-      className="mt-4"
-      summary={
-        <span className="flex min-w-0 flex-wrap items-baseline gap-x-1.5">
-          <span className="font-medium text-ink">More options</span>
-          <span className="text-muted" data-testid="new-session-more-values">
-            · {moreOptionsWords({ recipe, settingsCount: settings.length, runtime, machine })}
+    <>
+      <Disclosure
+        testId="new-session-more"
+        className="mt-4"
+        summary={
+          <span className="flex min-w-0 flex-wrap items-baseline gap-x-1.5">
+            <span className="font-medium text-ink">More options</span>
+            <span className="text-muted" data-testid="new-session-more-values">
+              · {moreOptionsWords({ recipe, settingsCount: settings.length, runtime, machine })}
+            </span>
           </span>
-        </span>
-      }
-    >
-      <div className="mt-3 flex flex-col gap-3 pl-4">
-        {settings.length > 1 && recipe && (
-          <div className="flex items-center gap-2 text-meta text-muted" data-testid="new-session-settings">
-            <IconPlay aria-hidden="true" width={16} height={16} className="shrink-0 text-accent-hi" />
-            <span aria-hidden="true">Launch settings</span>
-            <Picker
-              ariaLabel="Launch settings"
-              groups={suggested}
-              size="sm"
-              value={recipe.id}
-              onChange={onSettings}
-              options={settings.map((row) => ({ value: row.id, label: row.name, hint: row.model ? modelName(row.model) : undefined, icon: IconPlay }))}
-            />
-          </div>
-        )}
-        {runtimeElement}
-        <MachinePicker where={where} />
-        {!pack.opened && <PackPicker pack={pack} />}
-        {advice?.verdict === "ok" && <MachineAdviceLine advice={advice} nameOf={sessionName} />}
-        {recipe && (
+        }
+      >
+        <div className="mt-3 flex flex-col gap-3">
+          <RowList label="More options">
+            {settings.length > 1 && recipe && (
+              <PickRow icon={IconPlay} on testId="new-session-settings">
+                <span aria-hidden="true">Launch settings</span>
+                <Picker
+                  ariaLabel="Launch settings"
+                  groups={suggested}
+                  size="sm"
+                  value={recipe.id}
+                  onChange={onSettings}
+                  options={settings.map((row) => ({ value: row.id, label: row.name, hint: row.model ? modelName(row.model) : undefined, icon: IconPlay }))}
+                />
+              </PickRow>
+            )}
+            {runtimeElement}
+            {where.machines.length > 0 && (
+              <div className="px-3 py-2">
+                <MachinePicker where={where} />
+              </div>
+            )}
+            {!pack.opened && (
+              <PickRow icon={IconReplay}>
+                <PackPicker pack={pack} />
+              </PickRow>
+            )}
+          </RowList>
+          {advice?.verdict === "ok" && (
+            <FactPanel label={THIS_MACHINE}>
+              <Fact icon={IconComputer} label="Room" tone="done">
+                <MachineAdviceLine advice={advice} nameOf={sessionName} bare />
+              </Fact>
+            </FactPanel>
+          )}
+        </div>
+      </Disclosure>
+      {recipe && (
+        <div className="mt-3">
           <ExpertSetup
             provider={folders.find((entry) => entry.id === recipe.account_id)?.provider ?? recipe.provider}
             accounts={[{ id: recipe.account_id, label: recipe.account_label }]}
             surface="launch"
             onManageLaunchSettings={onManageLaunchSettings}
           />
-        )}
-      </div>
-    </Disclosure>
+        </div>
+      )}
+    </>
   );
 }

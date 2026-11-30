@@ -148,7 +148,7 @@ describe("N2 change it, one step away", () => {
     expect(screen.getByTestId("launch-account").textContent).toBe("not signed in");
     // rc14 walk: nor an Account's colour, read as a healthy state. Its
     // line wears the App's own mark (F-rc3f-1, D-69), no Account avatar.
-    expect(within(screen.getByTestId("launch-app-line")).getByTestId("place-mark")).toBeTruthy();
+    expect(within(screen.getByTestId("launch-app-line")).getByTestId("tool-logo")).toBeTruthy();
     expect(within(screen.getByTestId("launch-preselected")).queryAllByTestId("account-avatar")).toHaveLength(0);
     fireEvent.click(screen.getByTestId("sign-in-first"));
     await waitFor(() => expect(signinSpy).toHaveBeenCalledWith("claude-personal"));
@@ -228,7 +228,8 @@ describe("N3 the rare options, folded", () => {
     expect(moreOptionsWords({ recipe: { ...RECIPES[0]!, model: null }, settingsCount: 1, runtime: undefined, machine: null })).toBe("the defaults");
     expect(fold.textContent).toContain("How it runs");
     expect(fold.textContent).toContain("Start from a saved handover…");
-    expect(fold.textContent).toContain("Advanced…");
+    expect(fold.textContent).not.toContain("Advanced…"); // AJ-E3619 rank 14 (SEC-3): its own fold, after.
+    expect(fold.parentElement!.textContent).toContain("Advanced…");
   });
 
   // N3 step 2 (D-40, AJ-E3207 req. 3): a fold option is this start's own.
@@ -393,7 +394,7 @@ describe("words", () => {
     const line = screen.getByTestId("launch-app-line");
     expect(within(line).getByTestId("launch-app").textContent).toBe("App: Claude Code CLI · Work Max");
     expect(within(line).getByTestId("launch-account").textContent).toBe("Work");
-    expect(within(line).getByTestId("place-mark")).toBeTruthy();
+    expect(within(line).getByTestId("tool-logo")).toBeTruthy(); // AJ-E3619 rank 14: the App's logo.
     expect(within(screen.getByTestId("launch-preselected")).queryAllByTestId("account-avatar")).toHaveLength(0);
   });
 });

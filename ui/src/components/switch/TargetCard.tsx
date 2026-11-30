@@ -9,7 +9,7 @@
  * - `RoomTag`: the account's room as a tag in its status colour (plenty
  *   the quiet green, low amber, out red; credits, unmeasured and signed
  *   out neutral), words always with it (TAG-3).
- * - `SuggestedTag`, `BadgeTag`: one accent "Suggested" (RC-3), and how
+ * - `SuggestedTag`, `BadgeTag`: one accent "Recommended" (RC-3), and how
  *   much carries as a neutral tag, never an amber sentence (COL-4).
  * - `TargetButton`: a pick in a list, a card-like row (logo, the App's
  *   name, its account, its tags), a chevron saying it opens the switch;
@@ -21,7 +21,7 @@ import { cliAppKey } from "../../lib/app-name";
 import type { RailPlace } from "../../lib/rail-items";
 import type { TargetRoom } from "../../lib/room-targets";
 import { IconChevronRight } from "../icons-controls";
-import { Pill, type PillTone } from "../Pill";
+import { Pill, RecommendedTag, type PillTone } from "../Pill";
 import { ProfileBadge } from "../ProfileBadge";
 import { ToolLogo } from "../ToolLogo";
 import { SELECTED_CARD } from "../controls/selected";
@@ -67,13 +67,11 @@ export function RoomTag({ room, testId = "room-tag" }: { room: TargetRoom | null
   );
 }
 
-/** The one recommendation: the account with the most room. */
+/** The one recommendation: the account with the most room. AJ-E3619
+ * (D-126 batch 2): the kit's "Recommended", as every tag that marks a
+ * choice; "Suggested" is only a picker's section heading. */
 export function SuggestedTag(): JSX.Element {
-  return (
-    <Pill tone="accent" testId="suggested-mark">
-      Suggested
-    </Pill>
-  );
+  return <RecommendedTag testId="suggested-mark" />;
 }
 
 /** How much carries ("Full story, fresh start · Beta"), where a list

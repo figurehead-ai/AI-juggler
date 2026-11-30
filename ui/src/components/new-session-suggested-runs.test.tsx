@@ -57,8 +57,8 @@ describe("SK-6 Suggested is never an App that can't run now", () => {
     expect(within(note).getByTestId("suggested-mark")).toBeTruthy();
     // Change app's hint says so on the one with room, never on Work Max.
     fireEvent.click(screen.getByTestId("change-app"));
-    expect((await screen.findByTestId("change-app-claude-side")).textContent).toContain("Suggested");
-    expect(screen.getByTestId("change-app-claude-work").textContent).not.toContain("Suggested");
+    expect((await screen.findByTestId("change-app-claude-side")).textContent).toContain("Recommended");
+    expect(screen.getByTestId("change-app-claude-work").textContent).not.toContain("Recommended");
   });
 
   it("the rule: its own choice when it can run; the offered one with room when it can't; none for one unmeasured", () => {

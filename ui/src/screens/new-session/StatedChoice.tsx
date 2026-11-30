@@ -14,7 +14,7 @@
  *
  * F-rc3f-1 (the 0.4.6 rc3f walk: picking another folder moved the App to
  * another client's Account, unseen): one line shows the App and its
- * Account, the App's mark and name first, "Suggested" when New session
+ * Account, the App's mark and name first, "Recommended" when New session
  * chose it. A folder change that moves a suggestion says so on the card
  * ("App changed to … (was …): the only account used here. Undo"); one
  * that carries the person's pick into a folder whose own App is another
@@ -34,10 +34,12 @@ import { useLayoutEffect, useRef, type JSX, type ReactNode, type RefObject } fro
 import { IconProjects } from "../../components/icons";
 import { IconStar } from "../../components/icons-actions";
 import { AccountAvatar } from "../../components/Avatar";
-import { CliAppMark } from "../../components/PlaceMarks";
+import { ToolLogo } from "../../components/ToolLogo";
+import { ProfileBadge } from "../../components/ProfileBadge";
 import { SuggestedMark } from "../../components/SwitchTargetRows";
 import { runwayOf } from "../../components/AccountRunway";
 import type { ProjectInfo } from "../../types/generated/ProjectInfo";
+import { cliAppKey } from "../../lib/app-name";
 import { homeRelative } from "../../lib/project-words";
 import { agoWords } from "../../lib/time-words";
 import { suggestedMarkOn, type AppChoice, type appsByRoom } from "../../lib/new-session-choice";
@@ -244,10 +246,10 @@ function whyOf(app: AppChoice, data: NewSessionData, now: number, after: string 
 
 function Line({ icon, term, change, children }: { icon: ReactNode; term?: string; change: ReactNode; children: ReactNode }): JSX.Element {
   return (
-    <div className="flex min-h-7 items-center gap-2 text-xs">
+    <div className="flex min-h-7 items-center gap-2.5 text-xs">
       {/* One icon column, as wide as the App's mark, so every line's
           words start together. */}
-      <span aria-hidden="true" className="flex w-4 shrink-0 justify-center text-muted">
+      <span aria-hidden="true" className="flex w-8 shrink-0 justify-center text-muted">
         {icon}
       </span>
       {/* AJ-E3306 (rc26, 800×600): the line wraps, a long path inside
@@ -263,7 +265,7 @@ function Line({ icon, term, change, children }: { icon: ReactNode; term?: string
 
 /** F-rc3f-1: the one place that shows the App and its Account. The App's
  * mark (its icon and its colour's dot, as the rail draws it) and its name
- * lead, with "Suggested" when New session chose it rather than the
+ * lead, with "Recommended" when New session chose it rather than the
  * person and it can run now (SK-6); its Account and room under it, in words (D-69: beside an App
  * an Account wears no colour); Change app on the App's line. */
 function AppLine({ app, suggested, data, change, onAddApp }: { app: AppChoice | null; suggested: boolean; data: NewSessionData; change: ReactNode; onAddApp?: () => void }): JSX.Element {
@@ -275,9 +277,11 @@ function AppLine({ app, suggested, data, change, onAddApp }: { app: AppChoice | 
     );
   const { recipe } = app;
   return (
-    <div className="flex items-start gap-2 text-xs" data-testid="launch-app-line">
-      <span aria-hidden="true" className="flex h-7 w-4 shrink-0 items-center justify-center">
-        <CliAppMark tool={recipe.provider} folderId={recipe.account_id} folder={recipe.account_label} size={16} ring="var(--color-surface)" />
+    <div className="flex items-start gap-2.5 text-xs" data-testid="launch-app-line">
+      <span aria-hidden="true" className="flex w-8 shrink-0 items-center justify-center pt-0.5">
+        {/* AJ-E3619 rank 14 (D-126 batch 2): the App's logo at 32 (RC-2);
+            its colour the small dot after its name, as the found rows. */}
+        <ToolLogo tool={recipe.provider} kind="cli" size={32} />
       </span>
       <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
         <span className="flex min-h-7 flex-wrap items-center gap-x-2 gap-y-0.5">
@@ -285,6 +289,7 @@ function AppLine({ app, suggested, data, change, onAddApp }: { app: AppChoice | 
             <span className="sr-only">App: </span>
             {data.appNameOf(recipe)}
           </span>
+          <ProfileBadge app={cliAppKey(recipe.provider, recipe.account_id, recipe.account_label)} name={recipe.account_label} size={6} />
           {suggested && <SuggestedMark />}
         </span>
         <span className="-mt-1 block pb-1">
