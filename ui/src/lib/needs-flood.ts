@@ -9,6 +9,7 @@
  * One rule for the rail's two lists and Home's title, so they never
  * disagree on what a flood is or how its groups read.
  */
+import { MACHINE_WORD } from "./machine-words";
 import { brokenParts, brokenWord, type AttentionLevel } from "./attention";
 
 /** More open needs than this is a flood. */
@@ -27,8 +28,8 @@ const KINDS: Record<string, { one: string; many: string; shortOne: string; short
   message: { one: "message from an agent", many: "messages from agents", shortOne: "message", shortMany: "messages" },
   task: { one: "task waits on you", many: "tasks wait on you", shortOne: "task", shortMany: "tasks" },
   quota: { one: "almost out of room", many: "almost out of room", shortOne: "low on room", shortMany: "low on room" },
-  room: { one: "Mac under pressure", many: "Mac under pressure", shortOne: "Mac under pressure", shortMany: "Mac under pressure" },
-  heavy: { one: "working the Mac hard", many: "working the Mac hard", shortOne: "working the Mac hard", shortMany: "working the Mac hard" },
+  room: { one: `${MACHINE_WORD} under pressure`, many: `${MACHINE_WORD} under pressure`, shortOne: `${MACHINE_WORD} under pressure`, shortMany: `${MACHINE_WORD} under pressure` },
+  heavy: { one: `working the ${MACHINE_WORD} hard`, many: `working the ${MACHINE_WORD} hard`, shortOne: `working the ${MACHINE_WORD} hard`, shortMany: `working the ${MACHINE_WORD} hard` },
 };
 const OTHER = { one: "needs you", many: "need you", shortOne: "other", shortMany: "others" };
 
