@@ -58,8 +58,18 @@ export async function osPromptStatus(id: string): Promise<OsPromptInfo | null> {
 /** Setup's Allow on a priming card: primes `id` and makes its call.
  * @public setup's "Let AI Juggler work with…" step calls it (AJ-E1545). */
 export async function osPromptPrime(id: string): Promise<OsPromptOutcomeInfo> {
-  if (!hasBackend) return previewOutcome(id, "called");
-  return call("os_prompt_prime", { id });
+  const outcome = hasBackend ? await call("os_prompt_prime", { id }) : previewOutcome(id, "called");
+  promptChanged(id);
+  return outcome;
+}
+
+/** The window event a priming or a request sends once it's answered, so
+ * what reads an entry's state reads it again (0.5.4 H42: the Models rows
+ * kept "Waiting" after Check this Mac until the page reopened). */
+export const PROMPT_CHANGED = "aij:os-prompt-changed";
+
+function promptChanged(id: string): void {
+  if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(PROMPT_CHANGED, { detail: { id } }));
 }
 
 /** A click about to use what `id` guards: the sheet first when needed.
@@ -69,8 +79,11 @@ export async function osPromptPrime(id: string): Promise<OsPromptOutcomeInfo> {
  * about (the host registry's id, as a place names it), so the sheet's
  * picture of the system's dialog names it ("Claude"; 0.5.4 H24). */
 export async function osPromptRequest(id: string, options: { fromSetting?: boolean; app?: string | null } = {}): Promise<OsPromptOutcomeInfo> {
-  if (!hasBackend) return previewOutcome(id, "already");
-  return call("os_prompt_request", { id, fromSetting: options.fromSetting ?? null, app: options.app ?? null });
+  const outcome = hasBackend
+    ? await call("os_prompt_request", { id, fromSetting: options.fromSetting ?? null, app: options.app ?? null })
+    : previewOutcome(id, "already");
+  promptChanged(id);
+  return outcome;
 }
 
 /** The sheet's answer for `id`: Continue (`go`) or Not now. */
