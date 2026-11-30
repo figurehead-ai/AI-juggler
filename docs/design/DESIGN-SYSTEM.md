@@ -259,7 +259,7 @@ Today there is one token (`--radius-card`, 14 px) and ten radii in use (AUDIT; `
 | 16 | Rows, buttons, menu items, Alerts, field adornments, icon chips' glyph (in a 30 px chip). |
 | 18 | Top-bar and rail chrome (the set's default). |
 | 20–24 | Section or dialog header icon tile (in a 36–40 px tile), empty states in calm screens. |
-| 24 / 32 / 40 | `ToolLogo`: 24 in rows, 32 in cards, 40 on choices (KIT). |
+| 24 / 32 / 40 | `ToolLogo`: 24 in rows, 32 in cards and in choice rows (a row the user ticks or picks, such as first run's found list; 24 read too small there, D-126 batch 1), 40 on choices (KIT). |
 | 40–48 | Empty-state icon in rich screens. |
 
 - **ICN-1.** One meaning per icon, app-wide. The meaning registry is the icons file's names (`IconTrash` = move to Trash, `IconRemove` = remove from a list). A new meaning gets a new icon. (Carbon, Primer, HIG "use color consistently"; new registry check N19)
@@ -288,7 +288,7 @@ Today there is one token (`--radius-card`, 14 px) and ten radii in use (AUDIT; `
 | Row heights | Comfortable two-line rows 44–48 px; compact rows 32 px; table rows 36 (compact) / 40 (default). | DEEP §2.2, Carbon |
 | Control heights | md 36 px (`h-9`), sm 28 px (`h-7`); never under 24 px hit area, 28 px preferred on macOS. | HIG Buttons, WCAG 2.5.8, `styles.css` |
 | Title bar | The window's traffic lights sit over its top 28 px, left 80 px: content in that band starts past them (`--spacing-titlebar`, `pl-titlebar`: the rail's head); a full-window sheet starts below it (`pt-8`). Nothing is drawn under them. | 0.5.1 F22, `RailHeader.tsx` |
-| Making screens | `FlowLayout`: steps column 240 px (280 from 1360), form to 680 px, preview 320–380 px sticky, max 1180 px, left-aligned; under 960 px the preview folds into a summary strip. | D-126, KIT, `FlowLayout.tsx` |
+| Making screens | `FlowLayout`: steps column 240 px (280 from 1360), form to 680 px, preview 320–380 px sticky, max 1180 px, left-aligned; under 960 px the preview folds into a summary strip, and under 1180 px when the flow has a steps column (at 1024 the form was left 360 px; a kit rule from D-126 batch 1, the pool wizard included). | D-126, KIT, `FlowLayout.tsx` |
 | Dialogs at 1024×680 | Height cap `min(92vh, 760px)` = 625 px: header ≤ 96, footer 56–68, so the body keeps ≥ 460 px. | new (DLG-3) |
 | Tables | At most 5 columns at default width; overflow goes to the detail level. | DEEP §1.2 |
 
