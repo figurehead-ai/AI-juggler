@@ -24,7 +24,6 @@ import { IN_HANDOVER, NOTES_KIND, NotesRow } from "./switch/NotesRow";
 import { ConnectorOfferRow } from "./switch/ConnectorOfferRow";
 import { CONNECTOR_OFFER } from "../lib/ipc/switchSetup";
 import { Checkbox, Disclosure, RowChip, type ControlIcon } from "./controls";
-import { WARNING_CHIP } from "./primitives";
 import { IconHelpers, IconShield, IconTerminal } from "./icons";
 import { IconPlus, IconSliders } from "./icons-actions";
 import { IconConnect } from "./icons-menu";
@@ -232,19 +231,26 @@ function SetupRow({
 /** What can happen to it, in a word or two, tinted (0.3.5): AI Juggler
  * can set it up (when ticked), it needs a step from you, you turn it on,
  * or it can't go along. */
-// AJ-E1558 (PAT-COLOR-2, PAT-SURF-6): each its tint, no edge; a warning
-// is the neutral chip's tone with amber words (WARNING_CHIP), never an
-// amber fill.
-const VERDICT_TAGS: Record<string, { words: string; tone: string }> = {
-  copy: { words: "Can copy", tone: "bg-success-soft text-success" },
-  translate: { words: "Can set up", tone: "bg-success-soft text-success" },
-  "needs-you": { words: "Needs a step from you", tone: WARNING_CHIP },
-  "turn-on": { words: "You turn it on", tone: "bg-accent-soft text-accent-hi" },
+// AJ-E1558 (PAT-COLOR-2, PAT-SURF-6): no edge, never an amber fill.
+// AJ-E3614 (D-117): each a plain fact about the setting, so one neutral
+// tag; what AI Juggler can do carries a ✓ in green (the hue on the glyph,
+// as Settings' ✓ On), the rest neutral words (a step later is L1: nothing
+// waits on it).
+const VERDICT_TAGS: Record<string, { words: string; done?: boolean }> = {
+  copy: { words: "Can copy", done: true },
+  translate: { words: "Can set up", done: true },
+  "needs-you": { words: "Needs a step from you" },
+  "turn-on": { words: "You turn it on" },
 };
 
 function VerdictTag({ verdict }: { verdict: string }): JSX.Element {
-  const tag = VERDICT_TAGS[verdict] ?? { words: "Can't go along", tone: WARNING_CHIP };
-  return <span className={"rounded-full px-1.5 py-px text-label font-medium " + tag.tone} data-testid="switch-setup-tag">{tag.words}</span>;
+  const tag = VERDICT_TAGS[verdict] ?? { words: "Can't go along" };
+  return (
+    <span className="rounded-full bg-surface-2 px-1.5 py-px text-label font-medium text-ink-2" data-testid="switch-setup-tag">
+      {tag.done && <span aria-hidden="true" className="mr-1 text-success">✓</span>}
+      {tag.words}
+    </span>
+  );
 }
 
 export function SwitchSetupList({

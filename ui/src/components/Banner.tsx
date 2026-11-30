@@ -21,7 +21,8 @@ export type BannerTone = "accent" | "warning" | "danger" | "neutral";
 export interface BannerAction {
   label: string;
   onClick: () => void;
-  /** The one primary (filled). */
+  /** The one primary (filled), on a banner that needs you or says
+   * something broke; on a note, its main action (filled secondary). */
   primary?: boolean;
   /** A quiet one (no border). */
   quiet?: boolean;
@@ -42,7 +43,18 @@ export const BANNER_LEVEL: Record<BannerTone, AlertLevel> = {
   danger: "broken",
 };
 
-const METER: Record<BannerTone, string> = { accent: "bg-accent", neutral: "bg-accent", warning: "bg-warning", danger: "bg-danger" };
+// AJ-E3614: a note's meter is neutral (the accent is for the one primary,
+// links, focus and selection).
+const METER: Record<BannerTone, string> = { accent: "bg-muted", neutral: "bg-muted", warning: "bg-warning", danger: "bg-danger" };
+
+/** AJ-E3614 (D-117 rule 3): a note (an update, a reminder, a parked
+ * session's reset) never spends the view's one filled button: its main
+ * action is the filled secondary. Only a banner that needs you or says
+ * something broke keeps its primary. */
+function actionVariant(tone: BannerTone, action: BannerAction): "primary" | "secondary" | "ghost" {
+  if (action.quiet) return "ghost";
+  return action.primary && BANNER_LEVEL[tone] !== "info" ? "primary" : "secondary";
+}
 
 export function Banner({
   tone = "warning",
@@ -115,7 +127,7 @@ export function Banner({
       actions={
         actions.length > 0
           ? actions.map((action) => (
-              <WhyButton key={action.label} size="sm" variant={action.primary ? "primary" : action.quiet ? "ghost" : "secondary"} why={action.why ?? null} onClick={action.onClick} disabled={action.disabled} data-testid={action.testId}>
+              <WhyButton key={action.label} size="sm" variant={actionVariant(tone, action)} why={action.why ?? null} onClick={action.onClick} disabled={action.disabled} data-testid={action.testId}>
                 {action.label}
               </WhyButton>
             ))

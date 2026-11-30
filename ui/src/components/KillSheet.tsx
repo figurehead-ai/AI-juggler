@@ -420,7 +420,9 @@ export function KillSheet(props: {
 
         {phase === "refused" && verify !== null && (
           <div data-testid={`kill-refused-${props.pid}`}>
-            <p className="rounded-lg border border-danger/40 bg-danger/5 p-2.5 text-ink">
+            {/* AJ-E3614: a refusal is the check working (nothing stopped,
+                nothing lost): the inset tone, no red outline. */}
+            <p className="rounded-lg bg-surface-2 p-2.5 text-ink">
               {verify.refusal}
             </p>
             <p className="mt-2">
@@ -495,7 +497,7 @@ export function KillSheet(props: {
                   {verify.members.map((member) => (
                     <li
                       key={member.pid}
-                      className="flex items-center gap-2 rounded-lg border border-hairline px-2 py-1 font-mono text-label"
+                      className="flex items-center gap-2 rounded-lg bg-surface-2 px-2 py-1 font-mono text-label"
                       data-testid={`kill-member-${member.pid}`}
                     >
                       <span className="text-ink">{member.exe}</span>
@@ -504,7 +506,7 @@ export function KillSheet(props: {
                         <span className="font-sans text-muted">{probablyWords(member.role_guess)}</span>
                       )}
                       {!member.from_ledger && (
-                        <span className="font-sans text-warning">not started by AI Juggler: left running</span>
+                        <span className="font-sans text-ink-2">not started by AI Juggler: left running</span>
                       )}
                     </li>
                   ))}

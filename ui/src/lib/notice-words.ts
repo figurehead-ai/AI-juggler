@@ -122,10 +122,13 @@ export function remindLabel(resetsAtMs: number, now: number = Date.now()): strin
   return `Remind me at ${whenWords(resetsAtMs, now)} · a watch`;
 }
 
-/** A row's look: what its mark says. */
-export function toneOf(kind: string): "ask" | "warn" | "ok" | "err" | "info" {
+/** A row's look: what its mark says. AJ-E3614 (D-117): leftovers, a
+ * Keep alive paused and an App that can't be started here are notes
+ * (L1, `attentionLevel`), never amber. */
+export function toneOf(kind: string): "ask" | "warn" | "note" | "ok" | "err" | "info" {
   if (kind === "asks" || kind === "message" || kind === "task" || kind === "signin") return "ask";
-  if (kind === "quota" || kind === "stuck" || kind === "limit" || kind === "room" || kind === "heavy" || kind === "leftovers" || kind === "cap" || kind === "keep-alive-paused" || kind === "app-not-started") return "warn";
+  if (kind === "leftovers" || kind === "keep-alive-paused" || kind === "app-not-started") return "note";
+  if (kind === "quota" || kind === "stuck" || kind === "limit" || kind === "room" || kind === "heavy" || kind === "cap") return "warn";
   if (kind === "review" || kind === "finished") return "ok";
   if (kind === "failed" || kind === "restarted") return "err";
   return "info";

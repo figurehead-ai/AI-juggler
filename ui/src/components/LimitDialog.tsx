@@ -12,6 +12,7 @@
  */
 import { useEffect, useRef, useState, type JSX } from "react";
 import { Button } from "./primitives";
+import { FoldChevron } from "./controls/FoldChevron";
 import { runwayLines } from "./AccountRunway";
 import { errorText } from "../lib/bridge";
 import { instancePark } from "../lib/ipc/park";
@@ -22,7 +23,7 @@ import { stagingReady, type StagedSwitchInfo } from "../lib/ipc/staging";
 import { rankTargets, roomOfProfile, type RoomTarget } from "../lib/room-targets";
 import { accountNameOf, useSubscriptions, type SubscriptionInfo } from "../lib/subscriptions";
 import { SuggestedMark } from "./SwitchTargetRows";
-import { IconClose } from "./icons-controls";
+import { IconCheck, IconClose } from "./icons-controls";
 import { resetsWords, whenWords } from "../lib/time-words";
 import { creditsConsequence, usingCreditsWords } from "../lib/credits";
 import { useTargetApp } from "../lib/apps";
@@ -228,7 +229,7 @@ export function LimitDialog({
         }
       >
         {parking === "done" ? (
-          <section className="flex flex-col gap-3 rounded-xl border border-hairline p-4" data-testid="limit-parked">
+          <section className="flex flex-col gap-3 rounded-xl bg-surface-2 p-4" data-testid="limit-parked">
             <p className="text-sm">
               Parked.{" "}
               {resetAt ? `At ${whenWords(resetAt, now)} it's offered back to you` : "When the reset is known, it's offered back to you"}; nothing restarts on
@@ -240,7 +241,10 @@ export function LimitDialog({
           </section>
         ) : (
           <>
-            <section className="flex flex-col gap-3 rounded-xl border border-transparent bg-accent-soft p-4" data-testid="limit-continue">
+            {/* AJ-E3614 (D-117): the two ways on are the inset tone, no
+                accent card and no outline; the suggestion's tag and its one
+                filled button lead. */}
+            <section className="flex flex-col gap-3 rounded-xl bg-surface-2 p-4" data-testid="limit-continue">
               {targets === null ? (
                 <p className="text-xs text-ink-2">Finding the best app for this…</p>
               ) : target ? (
@@ -250,7 +254,8 @@ export function LimitDialog({
                     {target.suggested && <SuggestedMark />}
                   </div>
                   {ready && (
-                    <p className="text-xs text-success" data-testid="limit-ready">
+                    <p className="text-xs text-ink-2" data-testid="limit-ready">
+                      <IconCheck aria-hidden="true" width={12} height={12} strokeWidth={2.5} className="mr-1.5 inline align-[-1px] text-success" />
                       Ready to continue in {targetName} · prepared {ago(now - ready.prepared_at_ms)}
                     </p>
                   )}
@@ -270,9 +275,11 @@ export function LimitDialog({
                       type="button"
                       aria-expanded={carry}
                       onClick={() => setCarry((open) => !open)}
-                      className="text-ink underline decoration-hairline underline-offset-2 outline-none focus-visible:ring-1 focus-visible:ring-accent/60"
+                      className="inline-flex items-center gap-0.5 text-ink underline decoration-hairline underline-offset-2 outline-none focus-visible:ring-1 focus-visible:ring-accent/60"
                     >
                       see what carries over
+                      {/* AJ-E3614 (D-117 point 3): a fold keeps its chevron. */}
+                      <FoldChevron open={carry} />
                     </button>
                     .
                   </p>
@@ -292,7 +299,7 @@ export function LimitDialog({
               )}
             </section>
 
-            <section className="flex flex-col gap-2 rounded-xl border border-hairline p-4" data-testid="limit-wait">
+            <section className="flex flex-col gap-2 rounded-xl bg-surface-2 p-4" data-testid="limit-wait">
               <span className="text-sm font-medium">Wait for the reset</span>
               <p className="text-xs leading-relaxed text-ink-2">
                 {stillOpen ? "Keeps it open where it stopped. " : "Parks the session. "}

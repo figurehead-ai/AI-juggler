@@ -9,7 +9,7 @@
 import { useState, type JSX, type MouseEvent } from "react";
 import { Button } from "./primitives";
 import { MenuItem, MenuSeparator, RowMenu, menuPoint } from "./RowMenu";
-import { IconMute, IconSnooze } from "./icons-actions";
+import { IconInfo, IconMute, IconSnooze } from "./icons-actions";
 import { IconAsk, IconClock, IconDone, IconStopped, IconWarn } from "./icons-menu";
 import { ChannelChip } from "./ChannelChip";
 import { earlierLine, happenedAt, needLine, needMeta, noticeTone, primaryWords, secondOf, toneOf } from "../lib/notice-words";
@@ -18,19 +18,24 @@ import { watchIdOfNotice } from "../lib/watches-open";
 import { DOORS } from "./watches/watches-words";
 import type { NoticeInfo } from "../lib/ipc/notices";
 
+/** AJ-E3614 (D-117): one neutral tile for every notice, its level's hue
+ * on the icon only, never a tint behind it (amber is never a fill, COL-5):
+ * what asks you (L2) and what needs a look amber, what stopped red, done
+ * green, a note (L1) and news quiet. */
 const TONES = {
-  ask: { className: "bg-accent-soft text-accent-hi", Icon: IconAsk },
-  warn: { className: "bg-warning-soft text-warning", Icon: IconWarn },
-  ok: { className: "bg-success-soft text-success", Icon: IconDone },
-  err: { className: "bg-danger-soft text-danger", Icon: IconStopped },
-  info: { className: "bg-live-soft text-live", Icon: IconClock },
+  ask: { className: "text-warning", Icon: IconAsk },
+  warn: { className: "text-warning", Icon: IconWarn },
+  note: { className: "text-muted", Icon: IconInfo },
+  ok: { className: "text-success", Icon: IconDone },
+  err: { className: "text-danger", Icon: IconStopped },
+  info: { className: "text-muted", Icon: IconClock },
 };
 
 /** A notice's mark (its tone and icon); `small` in the rail. */
 export function NoticeMark({ kind, tone: given, small = false }: { kind: string; tone?: ReturnType<typeof toneOf>; small?: boolean }): JSX.Element {
   const tone = TONES[given ?? toneOf(kind)];
   return (
-    <span aria-hidden="true" className={"flex shrink-0 items-center justify-center rounded-lg " + (small ? "size-6 " : "size-8 ") + tone.className}>
+    <span aria-hidden="true" className={"flex shrink-0 items-center justify-center rounded-lg bg-surface-2 " + (small ? "size-6 " : "size-8 ") + tone.className} data-testid="notice-mark">
       <tone.Icon width={small ? 14 : 16} height={small ? 14 : 16} />
     </span>
   );

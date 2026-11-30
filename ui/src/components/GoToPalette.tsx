@@ -43,6 +43,7 @@ import { canPreview, Preview, type Previewable } from "./palette/Preview";
 import { DialogFrame, DialogOverlay } from "./DialogFrame";
 import { NoMatches, openFound, useFoundRecords } from "./palette/use-found-records";
 import { useWholeRows } from "./palette/whole-rows";
+import { SELECTED_FILL } from "./controls/selected";
 export { paletteSelection } from "./PaletteActions";
 export { toAccelerator }; // builds a Tauri accelerator string from a KeyboardEvent (lib/hotkey)
 
@@ -175,7 +176,6 @@ export function GoToPalette({
 
   // A sheet an action opened (a rename) outlives the palette.
   if (!open) return <>{panel.element}</>;
-
   const preview = previewing && canPreview(current) ? current : null;
 
   /** ↩ opens its page here; ⌘↩ goes to its app (or New session on an account). */
@@ -336,8 +336,8 @@ export function GoToPalette({
         }
       >
         {offline && (
-          <p className="border-b border-hairline bg-warning-soft px-3 py-1.5 text-label text-ink" role="status" data-testid="goto-offline">
-            AI Juggler's service isn't answering — showing what was open last.
+          <p className="bg-surface-2 px-3 py-1.5 text-label text-ink-2" role="status" data-tone="note" data-level={1} data-testid="goto-offline">
+            <span aria-hidden="true" className="mr-1.5 text-muted">ⓘ</span>AI Juggler's service isn't answering — showing what was open last.
           </p>
         )}
         <div className="flex min-h-0">
@@ -368,7 +368,7 @@ export function GoToPalette({
                           data-testid={`goto-row-${entry.where === "remote" ? `remote-${entry.row.id}` : entry.id}`}
                           onClick={(event) => choose(entry, event.metaKey || event.ctrlKey)}
                           onMouseEnter={() => setActive(at)}
-                          className={"flex w-full cursor-pointer items-center gap-2 rounded-md px-2.5 py-2 text-left text-meta transition-colors " + (at === active ? "bg-accent-soft text-accent-hi" : "text-ink hover:bg-surface-2")}
+                          className={"flex w-full cursor-pointer items-center gap-2 rounded-md px-2.5 py-2 text-left text-meta transition-colors " + (at === active ? `${SELECTED_FILL} text-ink` : "text-ink hover:bg-surface-2")}
                         >
                           <RowView entry={entry} />
                         </li>

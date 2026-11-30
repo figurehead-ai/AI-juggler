@@ -13,7 +13,7 @@ import { IDENTITY_MISMATCH_EVENT, type IdentityDecision, type IdentityMismatchRe
 import { launchSettingsName } from "../lib/account-words";
 import { useCliRecipes, useTargetApp } from "../lib/apps";
 import type { LaunchRecipeInfo } from "../types/generated/LaunchRecipeInfo";
-import { PRIMARY_FILL } from "./primitives";
+import { Button, PRIMARY_FILL } from "./primitives";
 import { DialogFrame, DialogOverlay, wrapTab } from "./DialogFrame";
 
 const NO_RECIPES: readonly LaunchRecipeInfo[] = [];
@@ -77,39 +77,31 @@ export function IdentityMismatchDialog({ recipes = NO_RECIPES }: { recipes?: rea
         aria-labelledby="identity-title"
         aria-describedby="identity-body"
         data-testid="identity-mismatch"
-        className="w-full max-w-md rounded-xl border border-warning/50 bg-surface shadow-card"
+        // AJ-E3614 (D-117): a floating layer's rim, never an amber outline;
+        // the need is said once, by the title's amber ⚠ (L2).
+        className="w-full max-w-md rounded-xl border border-hairline bg-surface shadow-card"
         headerClassName="px-5 pt-5"
         bodyClassName="flex flex-col gap-3 px-5 pt-3 pb-3"
         header={
-          <h3 id="identity-title" className="text-sm font-semibold">
-            <span aria-hidden="true">⚠ </span>Wrong account for {appOf({ folder: check.account_id, tool: check.provider, label: check.account_label }).name}
+          <h3 id="identity-title" className="text-sm font-semibold" data-level={2}>
+            <span aria-hidden="true" className="text-warning">⚠ </span>Wrong account for {appOf({ folder: check.account_id, tool: check.provider, label: check.account_label }).name}
           </h3>
         }
         footerClassName="px-5 pt-3 pb-5"
         footer={
           <div className="flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={() => decide({ kind: "recheck" })}
-              className="rounded-lg border border-hairline px-3 py-1.5 text-xs text-ink"
-              data-testid="identity-recheck"
-            >
-              Check again
-            </button>
-            <button
-              type="button"
-              onClick={() => decide({ kind: "cancel" })}
-              className="rounded-lg border border-hairline px-3 py-1.5 text-xs text-ink"
-              data-testid="identity-cancel"
-            >
+            <Button size="sm" variant="ghost" onClick={() => decide({ kind: "cancel" })} data-testid="identity-cancel">
               Cancel
-            </button>
+            </Button>
+            <Button size="sm" variant="secondary" onClick={() => decide({ kind: "recheck" })} data-testid="identity-recheck">
+              Check again
+            </Button>
           </div>
         }
       >
         <div id="identity-body" className="flex flex-col gap-1.5 text-label text-ink">
           <p>Nothing has launched. This app's sign-in changed:</p>
-          <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 rounded-lg border border-hairline p-2.5">
+          <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 rounded-lg bg-surface-2 p-2.5">
             <dt className="text-muted">Expected</dt>
             <dd data-testid="identity-expected">{check.expected ?? "—"}</dd>
             <dt className="text-muted">Signed in as</dt>
@@ -128,8 +120,9 @@ export function IdentityMismatchDialog({ recipes = NO_RECIPES }: { recipes?: rea
               key={alternative.recipe_id}
               type="button"
               onClick={() => decide({ kind: "switch", recipeId: alternative.recipe_id })}
-              // 0.3.2: the first way out is the dialog's primary.
-              className={"flex flex-col gap-0.5 rounded-lg border px-3 py-1.5 text-left text-xs " + (index === 0 ? PRIMARY_FILL : "border-transparent bg-accent-soft text-accent-hi")}
+              // 0.3.2: the first way out is the dialog's primary; the others
+              // the filled secondary (AJ-E3614: one fill, no accent tint).
+              className={"flex flex-col gap-0.5 rounded-lg border px-3 py-1.5 text-left text-xs " + (index === 0 ? PRIMARY_FILL : "border-frame bg-control text-ink hover:bg-control-hi")}
               data-testid="identity-switch"
               {...(index === 0 ? { "data-primary": "" } : {})}
             >

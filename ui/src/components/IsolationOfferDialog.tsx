@@ -10,7 +10,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type JSX } from "react";
 import { ISOLATION_OFFER_EVENT, type IsolationDecision, type IsolationOfferRequest } from "../lib/ipc/launch";
 import { Radio } from "./controls";
-import { PRIMARY_FILL } from "./primitives";
+import { Button } from "./primitives";
 import { sessionsInWords } from "../lib/session-titles";
 import { SELECTED_CARD } from "./controls/selected";
 import { DialogFrame, DialogOverlay, wrapTab } from "./DialogFrame";
@@ -115,27 +115,13 @@ export function IsolationOfferDialog(): JSX.Element | null {
         }
         footer={
           <div className="flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={() => decide({ kind: "cancel" })}
-              className="rounded-lg border border-hairline px-3 py-1.5 text-xs text-ink"
-              data-testid="isolation-cancel"
-            >
+            {/* AJ-E3614: the kit's buttons (PR-11), Cancel ghost, the one primary. */}
+            <Button size="sm" variant="ghost" onClick={() => decide({ kind: "cancel" })} data-testid="isolation-cancel">
               Cancel
-            </button>
-            <button
-              type="button"
-              disabled={!ready}
-              onClick={go}
-              className={
-                "rounded-lg border px-3 py-1.5 text-xs " +
-                (ready ? PRIMARY_FILL : "border-hairline text-muted")
-              }
-              data-testid="isolation-go"
-              data-primary=""
-            >
+            </Button>
+            <Button size="sm" variant="primary" disabled={!ready} onClick={go} data-testid="isolation-go">
               {choice === "worktree" ? "Create the worktree and launch" : "Launch in the shared checkout"}
-            </button>
+            </Button>
           </div>
         }
       >

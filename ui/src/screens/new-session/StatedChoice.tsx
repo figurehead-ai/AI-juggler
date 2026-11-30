@@ -110,8 +110,10 @@ export function StatedChoice({
   // SK-6: "Suggested" only on an App that can run now: on the one shown,
   // or, when it can't, on the one its note offers.
   const markOn = suggestedMarkOn(app, ranked);
+  // AJ-E3614: the sheet's summary panel, the inset tone (DESIGN-SYSTEM
+  // §8), not an accent card: the Suggested tag and Start lead.
   return (
-    <section ref={card} aria-labelledby="new-session-sentence" data-testid="launch-preselected" className="rounded-xl border border-transparent bg-accent-soft px-4 py-3.5">
+    <section ref={card} aria-labelledby="new-session-sentence" data-testid="launch-preselected" className="rounded-xl bg-surface-2 px-4 py-3.5">
       <p id="new-session-sentence" data-testid="new-session-sentence" className="text-body leading-snug text-ink">
         {folder ? "Start in " : "Start a session"}
         {folder && <strong className="font-semibold">{folderName(folder)}</strong>}

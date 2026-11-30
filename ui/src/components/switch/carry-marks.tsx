@@ -35,12 +35,15 @@ const KIND_ICONS: Record<string, Icon> = {
  * behind. */
 export type CarryTone = "moves" | "recreated" | "missing" | "stays";
 
-/** The chip's tint and its icon's colour, per disposition. */
+/** The chip and its icon's colour, per disposition. AJ-E3614 (D-117): one
+ * neutral tile for every thing, its hue on the icon only, never a tint
+ * behind it (amber is never a fill, COL-5): what goes along ✓ green;
+ * recreated and left behind are facts (ink-2); not there yet is a note
+ * (muted, the words say it). */
 export const CARRY_TONES: Record<CarryTone, { chip: string; icon: string }> = {
-  moves: { chip: "bg-success-soft", icon: "text-success" },
-  recreated: { chip: "bg-accent-soft", icon: "text-accent-hi" },
-  missing: { chip: "bg-warning-soft", icon: "text-warning" },
-  // Left behind is a fact, not a call to act (COL-4): neutral.
+  moves: { chip: "bg-surface-3", icon: "text-success" },
+  recreated: { chip: "bg-surface-3", icon: "text-ink-2" },
+  missing: { chip: "bg-surface-3", icon: "text-muted" },
   stays: { chip: "bg-surface-3", icon: "text-ink-2" },
 };
 

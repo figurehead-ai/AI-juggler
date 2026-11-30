@@ -12,6 +12,7 @@
  * buttons, ↑/↓ roving focus, no nested interactives.
  */
 import { RoomChip } from "./RoomChip";
+import { FoldChevron } from "./controls/FoldChevron";
 import { runwayDetail } from "./AccountRunway";
 import { roomMarkFrom } from "../lib/room-mark";
 import { forecastWords } from "../lib/quotaWindow";
@@ -130,8 +131,10 @@ export function SwitchTargetRows({
     <div className="flex flex-col gap-3" data-testid="switch-target-rows">
       <div className="flex items-baseline justify-between gap-3">
         <p className="type-section">Ranked for you</p>
-        <button type="button" aria-expanded={whyOpen} className="rounded text-meta font-medium text-accent-hi outline-none hover:underline focus-visible:ring-2 focus-visible:ring-accent" onClick={() => setWhyOpen((open) => !open)}>
+        <button type="button" aria-expanded={whyOpen} className="inline-flex items-center gap-1 rounded text-meta font-medium text-accent-hi outline-none hover:underline focus-visible:ring-2 focus-visible:ring-accent" onClick={() => setWhyOpen((open) => !open)}>
           Why this order?
+          {/* AJ-E3614 (D-117 point 3): a "Why?" tip keeps its chevron. */}
+          <FoldChevron open={whyOpen} />
         </button>
       </div>
       {whyOpen && (

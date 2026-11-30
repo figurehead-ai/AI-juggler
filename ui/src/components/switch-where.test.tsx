@@ -210,7 +210,7 @@ describe("0.3.5 simple by default, details on demand", () => {
     for (const fold of folds) expect(fold.getAttribute("aria-expanded")).toBe("false");
   });
 
-  it("says what goes along in one line that opens to the list, chips tinted and with an icon each", async () => {
+  it("says what goes along in one line that opens to the list, chips neutral with an icon each in its hue", async () => {
     const view = mount(ONECLICK, EXAMPLE_DESTINATIONS);
     await waitFor(() => expect(view.getByTestId("switch-carry-summary")).toBeTruthy());
     const summary = view.getByTestId("switch-carry-summary");
@@ -219,8 +219,10 @@ describe("0.3.5 simple by default, details on demand", () => {
     expect(within(summary).getByTestId("switch-carry-words").textContent).toBe("Nothing stays behind · 2 go along · 1 recreated");
     const moves = within(summary).getByTestId("switch-carry-moves");
     expect(moves.querySelectorAll("svg").length).toBe(2);
-    expect(moves.querySelector("span")!.className).toContain("bg-success-soft");
-    expect(within(summary).getByTestId("switch-carry-recreated").querySelector("span")!.className).toContain("bg-accent-soft");
+    // AJ-E3614: one neutral tile, the hue on the icon only (never a tint).
+    expect(moves.querySelector("span")!.className).toContain("bg-surface-3");
+    expect(moves.querySelector("span svg")!.getAttribute("class")).toContain("text-success");
+    expect(within(summary).getByTestId("switch-carry-recreated").querySelector("span")!.className).toContain("bg-surface-3");
   });
 
   it("says what stays behind as a fact, neutral, never amber (COL-4)", async () => {

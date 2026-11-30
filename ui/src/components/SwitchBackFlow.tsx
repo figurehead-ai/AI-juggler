@@ -19,6 +19,7 @@ import { switchBackPlan, switchBackExecute, type SwitchBackPlanData } from "../l
 import { errorText } from "../lib/bridge";
 import { Radio } from "./controls";
 import { Button } from "./primitives";
+import { Alert } from "./Alert";
 import { DialogFooter, DialogFrame, DialogHeading, DialogOverlay, wrapTab } from "./DialogFrame";
 
 type Phase =
@@ -134,7 +135,7 @@ export function SwitchBackFlow({
           <div className="flex flex-col gap-3" data-testid="switch-back-review">
             <DialogHeading className="text-sm font-semibold">
               Switch back to {plan.original_account}
-              <span className="ml-2 rounded border border-transparent bg-accent-soft px-1 text-label text-accent-hi">
+              <span className="ml-2 rounded bg-surface-2 px-1 text-label font-normal text-ink-2">
                 {plan.original_alive ? "Continues, with what changed since" : "Handover notes"}
               </span>
             </DialogHeading>
@@ -163,13 +164,15 @@ export function SwitchBackFlow({
               </fieldset>
             )}
             {!plan.original_alive && (
-              <p className="rounded border border-warning/40 px-2 py-1 text-label text-warning" data-testid="switch-back-sf7">
+              // AJ-E3614: what this return does when the original is gone is a
+              // fact of the choice (a note, L1), never amber words in a box.
+              <Alert level="info" live={null} testId="switch-back-sf7">
                 {plan.sf7_copy}
                 {plan.sf7_fallback.startsWith("nearest-epoch") &&
                   " — the nearest surviving conversation resumes instead."}
                 {plan.sf7_fallback === "fresh-f0" &&
                   " — a fresh session starts from handover notes."}
-              </p>
+              </Alert>
             )}
             <p className="text-label text-muted" data-testid="switch-back-divergence">
               {plan.divergence}
@@ -234,9 +237,9 @@ export function SwitchBackFlow({
                   Keep it running
                 </label>
                 {keepAwayRunning && (
-                  <p className="rounded border border-warning/40 px-2 py-1 text-label text-warning" data-testid="switch-back-both-live">
+                  <Alert level="info" live={null} testId="switch-back-both-live">
                     {plan.both_live_copy}
-                  </p>
+                  </Alert>
                 )}
               </fieldset>
             )}
@@ -296,12 +299,13 @@ export function SwitchBackFlow({
 
         {phase.kind === "failed" && (
           <div className="flex flex-col gap-3" data-testid="switch-back-failed">
-            <DialogHeading className="text-sm font-semibold text-warning">Return didn’t complete</DialogHeading>
+            <DialogHeading className="text-sm font-semibold">Return didn’t complete</DialogHeading>
             {/* The failure's own words say what happened and what's next
-                (both sides resumable, or the original gone): said once. */}
-            <p className="rounded border border-warning/40 px-2 py-1 text-label text-warning" data-testid="switch-back-failed-words">
+                (both sides resumable, or the original gone): said once, as
+                the broken Alert (L3, a failed switch; DESIGN-SYSTEM §8). */}
+            <Alert level="broken" testId="switch-back-failed-words">
               {phase.message}
-            </p>
+            </Alert>
             <DialogFooter>
               <Button variant="secondary" type="button" data-autofocus onClick={onClose}>
                 Close

@@ -7,8 +7,10 @@
 import type { JSX, ReactNode } from "react";
 import { IconCheck } from "../icons-controls";
 
-/** The steps as a list: those before `at` done (a tick), `at` now (a
- * spinner), the rest next. `testId` marks each row. */
+/** The steps as a list: those before `at` done (a tick), `at` now (the
+ * current step's accent dot, which breathes as it starts and then holds
+ * still: nothing loops, D-117 rule 6, AJ-E3614), the rest next. `testId`
+ * marks each row. */
 export function StepList({ steps, at, testId }: { steps: readonly string[]; at: number; testId?: string }): JSX.Element {
   return (
     <ol className="flex flex-col gap-1.5 text-body">
@@ -18,7 +20,7 @@ export function StepList({ steps, at, testId }: { steps: readonly string[]; at: 
             {index < at ? (
               <IconCheck width={14} height={14} strokeWidth={2.5} className="text-success" />
             ) : index === at ? (
-              <span className="inline-block size-3.5 rounded-full border-2 border-accent border-t-transparent motion-safe:animate-spin" />
+              <span key={step} className="dot-live inline-block size-2.5 rounded-full bg-accent" data-testid="step-now-mark" />
             ) : (
               <span className="size-2 rounded-full inset-ring-[1.5px] inset-ring-faint" />
             )}
@@ -30,11 +32,12 @@ export function StepList({ steps, at, testId }: { steps: readonly string[]; at: 
   );
 }
 
-/** A done screen's head: the success tick, the title and one line under it. */
+/** A done screen's head: the success tick (its hue on the glyph, on the
+ * inset tone), the title and one line under it. */
 export function DoneHead({ title, help }: { title: ReactNode; help: ReactNode }): JSX.Element {
   return (
     <div className="flex items-center gap-3">
-      <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-success-soft text-success">
+      <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-surface-2 text-success">
         <IconCheck width={20} height={20} strokeWidth={2.5} />
       </span>
       <div className="flex min-w-0 flex-col gap-0.5">

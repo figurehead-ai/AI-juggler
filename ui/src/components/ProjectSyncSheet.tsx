@@ -23,9 +23,9 @@ import { agoWords } from "../lib/time-words";
 import { projectSyncApply, projectSyncDiff, projectSyncRules, type RulesDiffInfo, type RulesFileInfo, type RulesSyncInfo } from "../lib/ipc/projectSync";
 import { ServersSection } from "./ProjectSyncServers";
 import { DoneLine, SYNC_HEADING, type Done } from "./SyncDoneLine";
-import { Radio, RowChip } from "./controls";
+import { FoldChevron, Radio, RowChip } from "./controls";
 import { IconLines } from "./bot/bot-icons";
-import { SELECTED_CARD } from "./controls/selected";
+import { SELECTED_CARD, SELECTED_FILL } from "./controls/selected";
 import { IconConnect } from "./icons-menu";
 
 /** A file the master can be applied to that differs from it, or isn't
@@ -86,7 +86,9 @@ function RulesSection({ project }: { project: ProjectInfo }) {
           Rules
         </h3>
         {rules.summary && (
-          <span className={`text-label ${rules.in_sync ? "text-muted" : "text-warning"}`} data-testid="project-sync-summary">
+          // AJ-E3614: rules files that differ are a fact to settle here (L1),
+          // in quiet words, never amber (COL-4).
+          <span className={`text-label ${rules.in_sync ? "text-muted" : "text-ink-2"}`} data-testid="project-sync-summary">
             {rules.summary}
           </span>
         )}
@@ -155,12 +157,13 @@ function RulesRow({
   isOpen: boolean;
   onToggle: () => void;
 }) {
-  // Warning colour only for what the summary counts.
+  // Ink-2 for what the summary counts (a fact, AJ-E3614), muted otherwise.
   const differs = file.counts;
   return (
     <div
-      // AJ-E1558 (D-126, PAT-SURF): its chip, the master a fill; tone, no outline.
-      className={`flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg px-3 py-2 text-meta ${isMaster ? "bg-accent-soft" : "bg-surface-2"}`}
+      // AJ-E1558 (D-126, PAT-SURF): its chip, the master a fill; tone, no
+      // outline. AJ-E3614: the master is a choice, so the selected look.
+      className={`flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg px-3 py-2 text-meta ${isMaster ? SELECTED_FILL : "bg-surface-2"}`}
       data-testid={`sync-file-${file.name}`}
     >
       <RowChip icon={IconLines} on={isMaster} />
@@ -169,11 +172,13 @@ function RulesRow({
         <span className="font-mono text-label text-ink">{file.name}</span>
       </label>
       <span className="text-muted">{file.tools.join(", ")}</span>
-      <span className={differs ? "text-warning" : "text-muted"}>{file.words}</span>
+      <span className={differs ? "text-ink-2" : "text-muted"}>{file.words}</span>
       {file.modified_ms !== null && <span className="text-muted">changed {agoWords(file.modified_ms, Date.now())}</span>}
       {canApply(file) && (
         <Button size="sm" variant="ghost" onClick={onToggle} aria-expanded={isOpen} className="ml-auto">
           {isOpen ? "Hide changes" : "Show changes"}
+          {/* AJ-E3614 (D-117 point 3): the diff's fold keeps its chevron. */}
+          <FoldChevron open={isOpen} />
         </Button>
       )}
     </div>

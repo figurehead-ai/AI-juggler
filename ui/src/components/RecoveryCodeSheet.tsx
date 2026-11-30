@@ -105,34 +105,25 @@ export function RecoveryCodeSheet({ onClose }: { onClose: (saved: boolean) => vo
             : "…"}
         </p>
         <div className="flex gap-2">
-          <button
-            type="button"
-            onClick={() => void copy()}
-            disabled={!code}
-            className="rounded-lg border border-hairline px-3 py-1.5 text-xs text-ink"
-            data-testid="recovery-copy"
-          >
+          <Button size="sm" variant="secondary" onClick={() => void copy()} disabled={!code} data-testid="recovery-copy">
             Copy
-          </button>
-          <button
-            type="button"
-            onClick={() => void save()}
-            disabled={!code}
-            className="rounded-lg border border-hairline px-3 py-1.5 text-xs text-ink"
-            data-testid="recovery-save"
-          >
+          </Button>
+          <Button size="sm" variant="secondary" onClick={() => void save()} disabled={!code} data-testid="recovery-save">
             Save…
-          </button>
+          </Button>
           <span className="self-center text-label text-muted" aria-live="polite">
             {note}
           </span>
         </div>
         <p
           id="recovery-warning"
-          className="rounded-lg border border-warning/40 bg-warning-soft px-3 py-2 text-label font-medium text-ink"
+          // AJ-E3614 (COL-5): the consequence on the inset tone with its
+          // amber ⚠, never an amber fill or outline (AJ-E3612 S12's look).
+          className="rounded-lg bg-surface-2 px-3 py-2 text-label font-medium text-ink"
           data-testid="recovery-warning"
+          data-level={2}
         >
-          <span aria-hidden="true">⚠ </span>Without this code, a new Mac can't open your backups. We can't recover it for you.
+          <span aria-hidden="true" className="text-warning">⚠ </span>Without this code, a new Mac can't open your backups. We can't recover it for you.
         </p>
         <label className="flex items-center gap-2 text-label text-ink">
           <Checkbox

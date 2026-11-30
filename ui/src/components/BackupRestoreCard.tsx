@@ -217,6 +217,8 @@ export function BackupRestoreCard(): JSX.Element {
                 // ⚠ the amber mark; never an amber fill behind words.
                 className="rounded-lg bg-surface-2 px-3 py-2 text-label text-ink"
                 data-testid="restore-other-machine"
+                // AJ-E3614: its level (L2, decide first), so the budget reads one need.
+                data-level={2}
               >
                 <span aria-hidden="true" className="text-warning">⚠ </span>
                 This backup comes from {phase.plan.manifest.origin.label}: it carries that computer's data, never its identity.

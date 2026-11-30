@@ -7,6 +7,7 @@
 import { keysOf } from "../lib/shortcuts";
 import { FOCUS_WHEN_FREE } from "../lib/inert";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type JSX, type RefObject } from "react";
+import { ALERT_LEVELS } from "./Alert";
 import { dismissToast, pauseToast, resumeToast, toastStore, undoToast, type ToastEntry, type ToastOptions } from "./Toast";
 
 // Read through the store at call time (Toast.tsx re-exports this file).
@@ -62,12 +63,22 @@ function secondsUntil(at: number | null): number {
   return at === null ? 0 : Math.max(0, Math.ceil((at - Date.now()) / 1000));
 }
 
+/** AJ-E3614 (D-117): a toast is neutral unless something broke. Its mark
+ * is the glyph alone in its quiet hue, never a fill behind it (amber is
+ * never a fill, COL-5): a plain result's ✓ muted, a success's ✓ green, a
+ * warning's ! amber; a failure (L3) the one loud toast, a red ✕ on the
+ * toast's own red tint (TONE_BOX). */
 const TONE_MARK: Record<NonNullable<ToastOptions["tone"]>, { glyph: string; className: string }> = {
-  neutral: { glyph: "✓", className: "bg-accent-soft text-accent-hi" },
-  success: { glyph: "✓", className: "bg-success-soft text-success" },
-  warning: { glyph: "!", className: "bg-warning-soft text-warning" },
-  error: { glyph: "!", className: "bg-danger-soft text-danger" },
+  neutral: { glyph: "✓", className: "text-muted" },
+  success: { glyph: "✓", className: "text-success" },
+  warning: { glyph: "!", className: "text-warning" },
+  error: { glyph: "✕", className: "text-danger" },
 };
+
+/** The toast's box: the floating layer's rim on every tone; a failure
+ * drawn as the broken Alert is (its red tint and edge mark, D-126), never
+ * a red outline round it (PAT-SURF). */
+const TONE_BOX = (tone: NonNullable<ToastOptions["tone"]>) => (tone === "error" ? ALERT_LEVELS.broken.box : "bg-surface");
 
 /** 0.5.1 F73: every toast action has one look, the kit's secondary (a
  * neutral control fill, no stroke, PAT-SURF-6): Undo, the one other
@@ -194,19 +205,21 @@ export function Toast({ entry }: { entry: ToastEntry }): JSX.Element {
   const go = () => resumeToast(entry.id);
   return (
     <div
-      className={"pointer-events-auto relative overflow-hidden rounded-xl border bg-surface shadow-card " + (tone === "error" ? "border-danger/50" : "border-hairline")}
+      className={"pointer-events-auto relative overflow-hidden rounded-xl border border-hairline shadow-card " + TONE_BOX(tone)}
       role="group"
       aria-label={options.message}
       data-testid={options.testId ? `${options.testId}-toast` : "toast"}
       data-phase={phase}
       data-tone={tone}
+      // Its level (the attention budget reads it): a failure L3, a warning L2, a result calm.
+      data-level={tone === "error" ? 3 : tone === "warning" ? 2 : 0}
       onMouseEnter={hold}
       onMouseLeave={go}
       onFocus={(event) => !placed.current && !(event.target as HTMLElement).hasAttribute(FOCUS_WHEN_FREE) && hold()}
       onBlur={go}
     >
       <div className="flex items-start gap-3 px-4 py-3">
-        <span aria-hidden="true" className={"mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full text-label font-bold " + mark.className}>
+        <span aria-hidden="true" className={"mt-0.5 flex size-5 shrink-0 items-center justify-center text-label font-bold " + mark.className} data-testid="toast-mark">
           {mark.glyph}
         </span>
         {phase === "counting" && (
@@ -237,7 +250,7 @@ export function Toast({ entry }: { entry: ToastEntry }): JSX.Element {
         {phase === "failed" && (
           <>
             <div className="flex min-w-0 flex-1 flex-col">
-              <p className="text-body font-medium text-danger">Undo didn’t complete</p>
+              <p className="text-body font-medium text-ink">Undo didn’t complete</p>
               <p className="text-meta text-ink-2">{entry.failure}</p>
             </div>
             <button type="button" onClick={() => void remove(entry.id)} className={BUTTON}>
@@ -248,7 +261,7 @@ export function Toast({ entry }: { entry: ToastEntry }): JSX.Element {
       </div>
       {phase === "counting" && entry.expiresAt !== null && (
         // The time left, as a bar (decoration: the countdown is in words on Undo).
-        <span aria-hidden="true" data-testid="toast-time" className="absolute bottom-0 left-0 h-0.5 w-full origin-left bg-accent/70" style={timeBar(entry, paused)} />
+        <span aria-hidden="true" data-testid="toast-time" className="absolute bottom-0 left-0 h-0.5 w-full origin-left bg-muted/60" style={timeBar(entry, paused)} />
       )}
     </div>
   );
