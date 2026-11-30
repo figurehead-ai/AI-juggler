@@ -71,7 +71,7 @@ function Fold({ block, running }: { block: TurnBlockInfo; running: boolean }): J
   }
   return (
     <div className="flex flex-col" data-testid="last-turn-fold" data-running={running ? "true" : undefined}>
-      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className={line + " outline-none transition-colors hover:text-ink focus-visible:ring-1 focus-visible:ring-accent/60"} data-testid="last-turn-fold-toggle">
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className={line + " outline-none transition-colors hover:text-ink focus-visible:ring-1 focus-visible:ring-accent/60"} data-testid="last-turn-fold-toggle" data-find-reveal>
         <Chevron open={open} />
         {going}
         <span className="truncate">{title}</span>
@@ -85,7 +85,7 @@ function Fold({ block, running }: { block: TurnBlockInfo; running: boolean }): J
           {block.hidden > 0 && <li className="text-label text-muted">{block.hidden === 1 ? "1 earlier step" : `${block.hidden} earlier steps`} not shown</li>}
           {block.steps.map((step, index) => (
             <li key={index} className="break-words font-mono text-meta leading-[1.5] text-ink/90">
-              {step}
+              <span data-find>{step}</span>
               {block.calls[index]?.failed && <span className="ml-2 font-sans text-label font-medium text-ink-2">✕ failed</span>}
               {block.calls[index] && <StepDetail call={block.calls[index]} />}
             </li>

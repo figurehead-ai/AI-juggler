@@ -13,6 +13,7 @@ import type { ConversationDeltaInfo } from "../types/generated/ConversationDelta
 import type { ConversationImageInfo } from "../types/generated/ConversationImageInfo";
 import type { ConversationSnapshotInfo } from "../types/generated/ConversationSnapshotInfo";
 import type { EarlierPageInfo } from "../types/generated/EarlierPageInfo";
+import type { FindPageInfo } from "../types/generated/FindPageInfo";
 import type { TurnBlockInfo } from "../types/generated/TurnBlockInfo";
 import type { TurnInfo } from "../types/generated/TurnInfo";
 
@@ -101,6 +102,33 @@ export function previewEarlier(subscription: number, before: number, max: number
   const end = Math.min(before, feed.turns.length);
   const start = Math.max(0, end - Math.min(Math.max(max, 1), 60));
   return { state: "shown", generation: 1, turns: feed.turns.slice(start, end), earlier: start > 0 ? start : null };
+}
+
+/** AJ-E3402: a find over the seeded turns (a turn's index is its offset
+ * here), matched as the page matches: case and whitespace folded, marks
+ * off. */
+export function previewFind(subscription: number, query: string, before: number | null): FindPageInfo {
+  const key = subscriptions.get(subscription);
+  const feed = key ? live.get(key) : undefined;
+  if (!feed) return { state: "gone", generation: 0, hits: [], further: null, read: 0, from_index: false };
+  // A link shows its words, never its address (as the page draws it).
+  const fold = (text: string) =>
+    text
+      .replace(/!?\[([^\]\n]*)\]\([^)\s]+\)/g, "$1")
+      .replace(/\*\*|__|`/g, "")
+      .replace(/\s+/g, " ")
+      .trim()
+      .toLowerCase();
+  const needle = fold(query);
+  const hits = [];
+  for (const turn of feed.turns.slice(0, before ?? feed.turns.length).reverse()) {
+    if (!needle) break;
+    const words = turn.blocks.flatMap((block) => [block.text, ...block.steps, ...block.thoughts]).map(fold);
+    const count = words.reduce((sum, text) => sum + text.split(needle).length - 1, 0);
+    const first = words.find((text) => text.includes(needle)) ?? "";
+    if (count > 0) hits.push({ offset: turn.offset, count, snippet: first.slice(Math.max(0, first.indexOf(needle) - 40), first.indexOf(needle) + 100) });
+  }
+  return { state: "shown", generation: 1, hits, further: null, read: 0, from_index: false };
 }
 
 type Play = { conversationId: string; turns?: SeededTurn[]; grow?: boolean; status?: string | null };

@@ -52,7 +52,11 @@ function TurnView({ turn, tool, speaker, layout, asks, asker, startedMs, working
         {asker ? <span className="text-label font-medium text-muted">{asker}</span> : <span className="sr-only">You</span>}
         {/* AJ-E3611 (D-117): your words on a neutral step of the card, not
             the accent's tint (the accent is for actions and focus). */}
-        {words && <p className="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md border border-frame bg-surface-3 px-4 py-2.5 text-body leading-[1.5] text-ink">{words}</p>}
+        {words && (
+          <p className="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md border border-frame bg-surface-3 px-4 py-2.5 text-body leading-[1.5] text-ink" data-find>
+            {words}
+          </p>
+        )}
         {images.length > 0 && (
           <div className="flex max-w-[85%] flex-wrap justify-end gap-2" data-testid="last-turn-images">
             {images.map((image) => (

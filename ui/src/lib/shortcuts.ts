@@ -174,6 +174,9 @@ export const SHORTCUTS = [
   { id: "epoch-resume", owner: "page", area: "Session", keys: ["⌘R"], label: "Resume the open epoch (a project's switch graph)" },
   // AJ-E2810 R8: the Subagents tab's search, from its list
   { id: "subagents-search", owner: "page", area: "Session", keys: ["/"], label: "Search a session's subagents (on its Subagents tab)", match: plain("/") },
+  // AJ-E3402: the conversation's own find (its bar reads the key while
+  // its card is on screen; the terminal's ⌘F stays the terminal's).
+  { id: "conversation-find", owner: "page", area: "Session", keys: ["⌘F"], label: "Find in a session's conversation" },
   {
     id: "inspector-tab",
     owner: "inspector",

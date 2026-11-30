@@ -10,7 +10,7 @@
  * waits at the bottom with Go to it. A chat its app keeps on its servers
  * has no transcript on this Mac: its title is all there is.
  */
-import { useEffect, useLayoutEffect, useMemo, useRef, type JSX, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, type JSX, type ReactNode, type RefObject } from "react";
 import { Button, Card } from "../../components/primitives";
 import { IconGoTo } from "../../components/icons-actions";
 import type { TurnInfo } from "../../lib/ipc/conversations";
@@ -28,6 +28,8 @@ import { useAiJob } from "../../lib/ai-availability";
 import type { ReviewAsk } from "../../lib/ipc/turn-review";
 import { appWords, picksInSidebar, speakerName, type SessionModel } from "./model";
 import { FeedRefContext } from "./feed-ref";
+import { FindBar, FindButton } from "./FindBar";
+import { useConversationFind, type ConversationFind } from "./useConversationFind";
 
 /** Why there's nothing to show, in words. */
 const NONE: Record<string, string> = {
@@ -105,6 +107,8 @@ export function LastMessages({
   const { state: chat, showEarlier, retry } = useConversation({ source: remoteMac ? null : (source ?? own), visible: visible && !remoteMac });
   const speaker = speakerName(model.tool);
   const following = chat.status === "shown" && chat.subscription !== null && model.live && visible;
+  // AJ-E3402: ⌘F and the Find button, while there is something to search.
+  const { card, scroller, searchable, find } = useCardFind(chat, (source ?? own)?.key ?? null, !remoteMac && visible);
   return (
     // Sized to what it holds, at most the column's height (then its
     // messages scroll): a short conversation has its question card right
@@ -113,7 +117,7 @@ export function LastMessages({
     // column it asks the session page's container (`@4xl/session`), not
     // the conversation switcher's narrower one, which kept the floor and
     // made the tab's section scroll on its own.
-    <Card className="reading flex min-h-[22rem] flex-initial flex-col overflow-hidden @4xl/session:min-h-0" data-testid="last-messages">
+    <Card ref={card} className="reading flex min-h-[22rem] flex-initial flex-col overflow-hidden @4xl/session:min-h-0" data-testid="last-messages">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-hairline px-5 py-3.5">
         {head}
         <h3 className="min-w-0 max-w-full truncate text-section font-semibold text-ink">{title}</h3>
@@ -130,17 +134,28 @@ export function LastMessages({
             {redacted(chat.turns) > 0 && ` · ${keysWords(redacted(chat.turns))} taken out`}
           </span>
         )}
+        {searchable && <FindButton find={find} />}
       </div>
       {remoteMac ? (
         <Quiet testId="last-messages-remote">Open on {remoteMac} to read: its messages stay on that Mac.</Quiet>
       ) : model.conversationId === null ? (
         <Quiet>It hasn't written anything yet.</Quiet>
       ) : (
-        <Body chat={chat} model={model} speaker={speaker} onShowEarlier={showEarlier} onRetry={retry} asker={asker} />
+        <Body chat={chat} model={model} speaker={speaker} onShowEarlier={showEarlier} onRetry={retry} asker={asker} scroller={scroller} find={find} />
       )}
       {!remoteMac && !source && <Bottom chat={chat} model={model} speaker={speaker} onGoTo={onGoTo} />}
     </Card>
   );
+}
+
+/** AJ-E3402: find over the card's turns, while there is something to
+ * search (shown turns of a followed read). */
+function useCardFind(chat: FeedState, feedKey: string | null, enabled: boolean) {
+  const card = useRef<HTMLDivElement | null>(null);
+  const scroller = useRef<HTMLDivElement | null>(null);
+  const searchable = enabled && chat.status === "shown" && chat.subscription !== null && chat.turns.length > 0;
+  const find = useConversationFind({ feedKey, chat, card, scroller, enabled: searchable });
+  return { card, scroller, searchable, find };
 }
 
 /** Keys or tokens taken out of what is shown. */
@@ -158,8 +173,7 @@ function Quiet({ children, testId, state }: { children: ReactNode; testId?: stri
   );
 }
 
-function Body({ chat, model, speaker, onShowEarlier, onRetry, asker }: { chat: FeedState; model: SessionModel; speaker: string; onShowEarlier: () => void; onRetry: () => void; asker?: string }): JSX.Element {
-  const scroller = useRef<HTMLDivElement | null>(null);
+function Body({ chat, model, speaker, onShowEarlier, onRetry, asker, scroller, find }: { chat: FeedState; model: SessionModel; speaker: string; onShowEarlier: () => void; onRetry: () => void; asker?: string; scroller: RefObject<HTMLDivElement | null>; find: ConversationFind }): JSX.Element {
   const turns = chat.turns;
   const last = turns[turns.length - 1];
   const { onScroll, pill, toBottom, keep } = useStickToBottom(scroller, {
@@ -188,6 +202,7 @@ function Body({ chat, model, speaker, onShowEarlier, onRetry, asker }: { chat: F
           {BANNER[chat.banner]}
         </p>
       )}
+      {find.open && <FindBar find={find} />}
       <div ref={scroller} onScroll={onScroll} className="min-h-0 flex-1 overflow-y-auto outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-accent/60" tabIndex={0} role="region" aria-label="Messages" data-testid="last-messages-scroll">
         <div className="mx-auto flex w-full max-w-[760px] flex-col gap-6 px-5 py-5">
           {chat.earlier !== null ? (

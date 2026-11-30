@@ -996,6 +996,37 @@ pub async fn conversations_earlier(
     .await
 }
 
+/// AJ-E3402: find `query` in the conversation the read `subscription`
+/// was given (`generation`): the lines whose shown words hold it, newest
+/// first, before `before` (its end when `None`); bounded, with where to
+/// go on from. Read when asked, kept nowhere, redacted as shown.
+///
+/// # Errors
+///
+/// None today; the answer says what it couldn't read.
+#[tauri::command]
+pub async fn conversations_find(
+    state: tauri::State<'_, Arc<AppState>>,
+    feeds: tauri::State<'_, Arc<super::feed::Feeds>>,
+    subscription: u64,
+    generation: u32,
+    query: String,
+    before: Option<u64>,
+) -> AppResult<super::feed::find::FindPageInfo> {
+    let feeds = Arc::clone(feeds.inner());
+    crate::ipc::blocking(state.inner(), "find in the conversation", move |state| {
+        Ok(super::feed::find::find_impl(
+            state,
+            &feeds,
+            subscription,
+            generation,
+            &query,
+            before,
+        ))
+    })
+    .await
+}
+
 /// AJ-E3401: a call's detail (what it printed, what it changed, the plan
 /// it wrote, what a web call found), read again by its lines' offsets in
 /// the read `subscription` was given (`generation`), redacted, kept

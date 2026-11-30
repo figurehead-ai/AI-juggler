@@ -650,6 +650,9 @@ macro_rules! app_commands {
             Write features::conversations::commands::conversations_unfollow,
             Write features::conversations::commands::conversations_keep,
             Write features::conversations::commands::conversations_earlier,
+            // AJ-E3402: find in a conversation (its words: never over the
+            // bridge).
+            Write features::conversations::commands::conversations_find,
             // AJ-E3401: a call's detail and a conversation's pictures (its
             // words and images: never over the bridge); a link opened after
             // the user confirmed it; a picture saved where they pick.

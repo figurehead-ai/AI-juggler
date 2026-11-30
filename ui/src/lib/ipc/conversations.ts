@@ -24,10 +24,12 @@ import type { EarlierPageInfo } from "../../types/generated/EarlierPageInfo";
 import type { CallDetailInfo } from "../../types/generated/CallDetailInfo";
 import type { ConversationImageInfo } from "../../types/generated/ConversationImageInfo";
 import type { TurnImageInfo } from "../../types/generated/TurnImageInfo";
+import type { FindPageInfo } from "../../types/generated/FindPageInfo";
+import type { FindHitInfo } from "../../types/generated/FindHitInfo";
 import type { SeededTurn } from "../../preview/conversation-feed";
 import { previewHooks } from "../preview-hooks";
 
-export type { CallDetailInfo, ConversationImageInfo, TurnImageInfo };
+export type { CallDetailInfo, ConversationImageInfo, FindHitInfo, FindPageInfo, TurnImageInfo };
 export type { ConversationInfo, ConversationDeltaInfo, ConversationSnapshotInfo, EarlierPageInfo, GoToOutcomeInfo, LastMessagesInfo, PlaceInfo, TurnBlockInfo, TurnCallInfo, TurnInfo };
 
 /** AJ-E2108: what a switch starts from, where a session id goes: AI
@@ -349,6 +351,13 @@ export type FeedRef = { subscription: number; generation: number };
 export async function conversationsCallDetail(ref: FeedRef, kind: string, callLine: number | null, resultLine: number | null, callId: string): Promise<CallDetailInfo> {
   if (!hasLiveBackend()) return previewHooks().conversationFeed.previewCallDetail(kind);
   return call("conversations_call_detail", { subscription: ref.subscription, generation: ref.generation, kind, callLine, resultLine, callId });
+}
+
+/** AJ-E3402: the lines of a followed conversation whose shown words
+ * hold `query`, newest first, before `before` (its end when null). */
+export async function conversationsFind(ref: FeedRef, query: string, before: number | null): Promise<FindPageInfo> {
+  if (!hasLiveBackend()) return previewHooks().conversationFeed.previewFind(ref.subscription, query, before);
+  return call("conversations_find", { subscription: ref.subscription, generation: ref.generation, query, before });
 }
 
 /** AJ-E3401: a picture by its reference, checked by the backend. */

@@ -2,21 +2,8 @@
 //! offset: the registered, clearable cache; refusals; redaction; the
 //! follow's own read only. Synthetic transcripts only.
 
-use std::sync::Mutex;
-
 use super::*;
-use crate::features::conversations::feed::dto::ConversationDeltaInfo;
-use crate::features::conversations::feed::{DeltaSink, FeedKey};
-
-#[derive(Default)]
-struct Quiet(Mutex<Vec<ConversationDeltaInfo>>);
-
-impl DeltaSink for Quiet {
-    fn send(&self, delta: ConversationDeltaInfo) -> bool {
-        self.0.lock().unwrap().push(delta);
-        true
-    }
-}
+use crate::features::conversations::feed::test_kit::follow_lines;
 
 const AT: &str = "2026-11-30T10:00:00Z";
 
@@ -72,34 +59,15 @@ fn fixture() -> Fixture {
             {"type": "image", "source": {"type": "url", "url": "https://example.com/a.png"}}]}})
         .to_string(),
     ];
-    let path = dir.path().join("s.jsonl");
-    std::fs::write(&path, lines.join("\n") + "\n").unwrap();
-    let mut at = vec![0];
-    for line in &lines {
-        at.push(at.last().unwrap() + line.len() as u64 + 1);
-    }
-    let feeds = Feeds::default();
-    let key = FeedKey {
-        account: "acc".to_owned(),
-        conversation: "c1".to_owned(),
-        subagent: None,
-    };
-    let snapshot = feeds.follow(
-        key,
-        &path,
-        30,
-        Arc::new(Quiet::default()),
-        8,
-        std::time::Instant::now(),
-    );
+    let followed = follow_lines(dir.path(), &lines);
     Fixture {
         _dir: dir,
         data,
         state,
-        feeds,
-        subscription: snapshot.subscription.unwrap(),
-        generation: snapshot.generation,
-        at,
+        feeds: followed.feeds,
+        subscription: followed.subscription,
+        generation: followed.generation,
+        at: followed.at,
         picture,
     }
 }

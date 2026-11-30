@@ -935,3 +935,14 @@ input.aj-switch:disabled {
   position: absolute;
   left: 0.3em;
 }
+
+/* AJ-E3402: find in a conversation marks its matches without touching
+   the turns' elements (the CSS Custom Highlight API): every match in the
+   accent's tint, the current one in amber, as the terminal's find does. */
+::highlight(aij-find) {
+  background-color: color-mix(in srgb, var(--color-accent) 26%, transparent);
+}
+::highlight(aij-find-current) {
+  background-color: color-mix(in srgb, var(--color-warning) 55%, transparent);
+  color: var(--color-ink);
+}

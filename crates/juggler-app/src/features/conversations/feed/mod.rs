@@ -23,7 +23,10 @@
 //! the page shows and says so.
 
 pub mod dto;
+pub mod find;
 pub mod media;
+#[cfg(test)]
+pub(crate) mod test_kit;
 pub(crate) mod watch;
 
 use std::collections::{BTreeSet, HashMap};
@@ -99,7 +102,7 @@ pub struct FeedKey {
 }
 
 impl FeedKey {
-    fn lines(&self) -> Lines {
+    pub(crate) fn lines(&self) -> Lines {
         if self.subagent.is_some() {
             Lines::Subagent
         } else {
@@ -408,6 +411,15 @@ impl Feeds {
         let feed = self.feed_of(subscription)?;
         let feed = lock(&feed);
         (feed.generation == generation).then(|| feed.path.clone())
+    }
+
+    /// AJ-E3402: the conversation `subscription` reads and its transcript,
+    /// when its turns are still `generation`'s (see [`Self::source_of`]).
+    #[must_use]
+    pub fn read_of(&self, subscription: u64, generation: u32) -> Option<(FeedKey, PathBuf)> {
+        let feed = self.feed_of(subscription)?;
+        let feed = lock(&feed);
+        (feed.generation == generation).then(|| (feed.key.clone(), feed.path.clone()))
     }
 
     fn feed_of(&self, subscription: u64) -> Option<Arc<Mutex<Feed>>> {

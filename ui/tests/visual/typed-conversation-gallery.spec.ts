@@ -4,6 +4,7 @@
  * their held height, the plan, the subagent card, the code block with its
  * colours, links, the turn's cost), the run opened onto an output and a
  * diff with its thinking, the picture viewer, and a link's confirmation.
+ * AJ-E3402: the find bar (⌘F) on a match and on the next older one.
  * Both themes, 1280 and 1024, axe 0 critical/serious on each. The images
  * are for the walk batch's review page, never committed.
  */
@@ -126,6 +127,21 @@ for (const theme of ["dark", "light"] as const) {
     await expect(page.getByTestId("thought")).toBeVisible();
     await page.getByTestId("last-turn-fold").scrollIntoViewIfNeeded();
     await shoot(page, `opened-${theme}`);
+  });
+
+  test(`find in the conversation — ${theme}`, async ({ page }) => {
+    await open(page, theme, 1280);
+    await page.getByTestId("last-messages-scroll").focus();
+    await page.keyboard.press("ControlOrMeta+f");
+    await expect(page.getByTestId("conversation-find-bar")).toBeVisible();
+    await page.getByTestId("conversation-find-input").fill("rounding");
+    await expect(page.getByTestId("conversation-find-count")).toHaveText(/^1 of \d+$/);
+    await page.waitForTimeout(200);
+    await shoot(page, `find-${theme}`);
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("conversation-find-count")).toHaveText(/^2 of \d+$/);
+    await page.waitForTimeout(200);
+    await shoot(page, `find-older-${theme}`);
   });
 
   test(`the picture viewer and a link's confirmation — ${theme}`, async ({ page }) => {

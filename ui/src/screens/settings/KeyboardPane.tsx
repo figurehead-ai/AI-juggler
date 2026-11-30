@@ -47,7 +47,7 @@ const SHORTCUT_ICONS: Partial<Record<string, ControlIcon>> = {
   forward: IconChevronRight, "go-projects": IconProjects, "go-pools": IconPool, "go-tasks": IconTasks, "go-accounts": IconProfiles,
   "go-usage": IconUsage, "go-history": IconHistory, "go-fleet": IconFleet, settings: IconGear, floor: IconFloor,
   processes: IconComputer, "processes-search": IconSearch, stop: IconStop, handover: IconMove, "epoch-resume": IconReplay,
-  "subagents-search": IconHelpers, "inspector-tab": IconSliders, "leave-terminal": IconLeave, "terminal-find": IconSearch,
+  "subagents-search": IconHelpers, "conversation-find": IconSearch, "inspector-tab": IconSliders, "leave-terminal": IconLeave, "terminal-find": IconSearch,
   "terminal-larger": IconZoomIn, "terminal-smaller": IconZoomOut, "terminal-reset": IconFit, "terminal-maximize": IconExpand,
   "home-open": IconPage, "home-action": IconPlay, "home-reply": IconMessage, "home-handover": IconMove, "home-snooze": IconSnooze,
   "home-archive": IconArchive, "go-to": IconKeyboard,

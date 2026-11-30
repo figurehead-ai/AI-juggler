@@ -69,12 +69,12 @@ export function Thinking({ thoughts }: { thoughts: string[] }): JSX.Element | nu
   if (thoughts.length === 0) return null;
   return (
     <li className="flex flex-col gap-1" data-testid="thinking">
-      <button type="button" aria-expanded={open} onClick={() => setOpen((now) => !now)} className="w-fit text-label font-medium text-muted outline-none hover:text-ink focus-visible:ring-1 focus-visible:ring-accent/60" data-testid="thinking-toggle">
+      <button type="button" aria-expanded={open} onClick={() => setOpen((now) => !now)} className="w-fit text-label font-medium text-muted outline-none hover:text-ink focus-visible:ring-1 focus-visible:ring-accent/60" data-testid="thinking-toggle" data-find-reveal>
         {open ? "Hide thinking" : "Show thinking"}
       </button>
       {open &&
         thoughts.map((thought, index) => (
-          <p key={index} className="whitespace-pre-wrap break-words text-meta italic leading-[1.5] text-ink-2" data-testid="thought">
+          <p key={index} className="whitespace-pre-wrap break-words text-meta italic leading-[1.5] text-ink-2" data-testid="thought" data-find>
             {thought}
           </p>
         ))}

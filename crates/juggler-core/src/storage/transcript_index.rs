@@ -183,13 +183,7 @@ impl TranscriptIndexRepo<'_> {
               WHERE transcript_fts MATCH ?1
               ORDER BY f.rank",
         )?;
-        let rows = statement.query_map(params![expression], |row| {
-            Ok(IndexedLine {
-                session: row.get(0)?,
-                offset: row.get::<_, i64>(1)?.unsigned_abs(),
-                len: row.get::<_, i64>(2)?.unsigned_abs(),
-            })
-        })?;
+        let rows = statement.query_map(params![expression], indexed_line)?;
         let mut seen = std::collections::BTreeSet::new();
         let mut out = Vec::new();
         for row in rows {
@@ -203,6 +197,48 @@ impl TranscriptIndexRepo<'_> {
         }
         Ok(out)
     }
+
+    /// AJ-E3402: the lines of `session` before byte `before` that hold
+    /// every word of `query` (each as a prefix term, as [`Self::search`]
+    /// reads it), newest first, at most `limit`: the candidates a find in
+    /// one conversation checks against the words its page shows.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CoreError::Storage`] on SQLite failures.
+    pub fn search_before(
+        &self,
+        session: &SessionId,
+        query: &str,
+        before: u64,
+        limit: usize,
+    ) -> Result<Vec<IndexedLine>, CoreError> {
+        const BEFORE: &str = "SELECT l.session_id, l.offset, l.len
+               FROM transcript_fts f JOIN transcript_lines l ON l.rowid = f.rowid
+              WHERE transcript_fts MATCH ?1 AND l.session_id = ?2 AND l.offset < ?3
+              ORDER BY l.offset DESC LIMIT ?4";
+        let most = i64::try_from(limit).unwrap_or(i64::MAX);
+        fts_expression(query).map_or_else(
+            || Ok(Vec::new()),
+            |terms| {
+                let mut lines = self.conn.prepare(BEFORE)?;
+                let found = lines.query_map(
+                    params![terms, session.as_str(), before.cast_signed(), most],
+                    indexed_line,
+                )?;
+                Ok(found.collect::<Result<Vec<_>, _>>()?)
+            },
+        )
+    }
+}
+
+/// One indexed line from a row of `session_id, offset, len`.
+fn indexed_line(row: &rusqlite::Row<'_>) -> rusqlite::Result<IndexedLine> {
+    Ok(IndexedLine {
+        session: row.get(0)?,
+        offset: row.get::<_, i64>(1)?.unsigned_abs(),
+        len: row.get::<_, i64>(2)?.unsigned_abs(),
+    })
 }
 
 /// AJ-E1538: a search index in a file of its own: the opt-in index of
@@ -409,6 +445,41 @@ mod tests {
             "nothing left behind"
         );
         SearchIndexFile::remove(&path).unwrap();
+    }
+
+    /// AJ-E3402: one conversation's lines before an offset, newest
+    /// first; another conversation's never.
+    #[test]
+    fn a_conversations_lines_before_an_offset_newest_first() {
+        let index = SearchIndexFile::in_memory().unwrap();
+        let one = SessionId::new("acc:one");
+        let lines: Vec<(u64, u64, String)> = (0..5)
+            .map(|n| (n * 100, 90, format!("cart line {n}")))
+            .collect();
+        index
+            .repo()
+            .append(&one, "/one.jsonl", &lines, 500)
+            .unwrap();
+        index
+            .repo()
+            .append(
+                &SessionId::new("acc:two"),
+                "/two.jsonl",
+                &[(0, 9, "cart".to_owned())],
+                10,
+            )
+            .unwrap();
+        let hits = index.repo().search_before(&one, "car", 350, 2).unwrap();
+        let offsets: Vec<u64> = hits.iter().map(|hit| hit.offset).collect();
+        assert_eq!(offsets, [300, 200]);
+        assert!(hits.iter().all(|hit| hit.session == "acc:one"));
+        assert!(
+            index
+                .repo()
+                .search_before(&one, "  ", 500, 9)
+                .unwrap()
+                .is_empty()
+        );
     }
 
     #[test]

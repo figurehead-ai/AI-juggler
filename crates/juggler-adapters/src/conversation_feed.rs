@@ -1040,7 +1040,7 @@ struct Origin {
 }
 
 /// `text`'s end, at most `max` characters.
-fn end_of(text: &str, max: usize) -> String {
+pub(crate) fn end_of(text: &str, max: usize) -> String {
     let count = text.chars().count();
     if count <= max {
         return text.to_owned();

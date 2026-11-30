@@ -200,7 +200,7 @@ function withBreaks(text: string, key: string): ReactNode[] {
 export const Markdown = memo(function Markdown({ text }: { text: string }): JSX.Element {
   const blocks = useMemo(() => blocksOf(text), [text]);
   return (
-    <div className="flex min-w-0 flex-col gap-3 text-body leading-[1.6] text-ink" data-testid="md">
+    <div className="flex min-w-0 flex-col gap-3 text-body leading-[1.6] text-ink" data-testid="md" data-find>
       {blocks.map((block, index) => {
         const key = `b${index}`;
         switch (block.kind) {
@@ -341,7 +341,7 @@ const CodeBlock = memo(function CodeBlock({ lang, text }: { lang: string; text: 
   };
   return (
     <figure ref={setNode} className="min-w-0 overflow-hidden rounded-xl border border-frame bg-surface-2" data-testid="md-code" data-highlighted={tokens ? "true" : undefined}>
-      <figcaption className="flex items-center justify-between gap-2 border-b border-hairline py-1 pl-3.5 pr-1.5">
+      <figcaption className="flex items-center justify-between gap-2 border-b border-hairline py-1 pl-3.5 pr-1.5" data-find-skip>
         <span className="font-mono text-label text-muted" data-testid="md-code-lang">
           {lang || "Code"}
         </span>

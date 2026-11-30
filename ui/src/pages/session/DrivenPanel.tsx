@@ -15,7 +15,7 @@
  * tool wrote anything, the runtime's own items stand in.
  */
 import { useActionHost } from "../../components/ItemMenu";
-import { useMemo, useRef, useState, type JSX } from "react";
+import { useMemo, useRef, useState, type JSX, type RefObject } from "react";
 import type { FeedState } from "../../lib/conversation-feed-state";
 import { FeedRefContext } from "./feed-ref";
 import { Turn } from "./ConversationTurn";
@@ -23,6 +23,8 @@ import { speakerName } from "./model";
 import { sessionSource, useConversation } from "./useConversation";
 import { useStickToBottom } from "./useStickToBottom";
 import { NewMessagesPill } from "./NewMessagesPill";
+import { FindBar, FindButton } from "./FindBar";
+import { useConversationFind, type ConversationFind } from "./useConversationFind";
 import type { RuntimeViewInfo } from "../../lib/ipc/runtime";
 import { Button, Card } from "../../components/primitives";
 import { AskCard } from "../../components/AskCard";
@@ -103,12 +105,16 @@ export function DrivenPanel({
   );
   const { state: chat } = useConversation({ source, visible: true });
   const fromFeed = chat.status === "shown" && chat.turns.length > 0;
+  // AJ-E3402: ⌘F and Find over the same turns the session page draws.
+  const card = useRef<HTMLDivElement | null>(null);
+  const list = useRef<HTMLOListElement | null>(null);
+  const find = useConversationFind({ feedKey: source?.key ?? null, chat, card, scroller: list, enabled: fromFeed && chat.subscription !== null });
   const cutOff = runtime?.cut_off ?? null;
   const state = cutOff ? "cut_off" : runtime?.state ?? null;
   // Ended, or cut off: nothing to send to until Resume.
   const ended = state === "ended" || cutOff !== null;
   return (
-    <Card className="flex min-h-[280px] flex-1 flex-col gap-3 p-4" data-testid="driven-panel">
+    <Card ref={card} className="flex min-h-[280px] flex-1 flex-col gap-3 p-4" data-testid="driven-panel">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 flex-col">
           <span className="text-label text-ink" data-testid="runtime-line">
@@ -121,6 +127,7 @@ export function DrivenPanel({
           </span>
         </div>
         <div className="flex items-center gap-1.5">
+          {fromFeed && chat.subscription !== null && <FindButton find={find} />}
           {state === "working" && (
             <Button
               size="sm"
@@ -182,7 +189,7 @@ export function DrivenPanel({
         <AskCard key={ask.id} ask={ask} />
       ))}
       {fromFeed ? (
-        <DrivenTurns chat={chat} tool={session.provider} working={runtime?.state === "working"} streaming={view?.streaming ?? null} />
+        <DrivenTurns chat={chat} tool={session.provider} working={runtime?.state === "working"} streaming={view?.streaming ?? null} list={list} find={find} />
       ) : (
         <DrivenItems items={notes.items} streaming={view?.streaming ?? null} />
       )}
@@ -245,8 +252,9 @@ export function DrivenPanel({
  * renderer), following the newest turn unless the reader scrolled up;
  * the words still streaming in, which the tool hasn't written yet, under
  * the turns. */
-export function DrivenTurns({ chat, tool, working, streaming }: { chat: FeedState; tool: string; working: boolean; streaming: string | null }): JSX.Element {
-  const list = useRef<HTMLOListElement | null>(null);
+export function DrivenTurns({ chat, tool, working, streaming, list: given, find }: { chat: FeedState; tool: string; working: boolean; streaming: string | null; list?: RefObject<HTMLOListElement | null>; find?: ConversationFind }): JSX.Element {
+  const own = useRef<HTMLOListElement | null>(null);
+  const list = given ?? own;
   const turns = chat.turns;
   const last = turns[turns.length - 1];
   const { onScroll, pill, toBottom } = useStickToBottom(list, {
@@ -258,6 +266,7 @@ export function DrivenTurns({ chat, tool, working, streaming }: { chat: FeedStat
   return (
     <FeedRefContext.Provider value={feedRef}>
       <div className="relative flex min-h-0 flex-col">
+        {find?.open && <FindBar find={find} />}
         <ol ref={list} onScroll={onScroll} className="flex max-h-[420px] flex-col gap-5 overflow-y-auto pr-1" aria-label="Recent conversation" data-testid="driven-turns">
           {turns.map((turn, index) => (
             <Turn key={turn.id} turn={turn} tool={tool} speaker={speaker} layout={chat.layout} asks={false} startedMs={turns[index - 1]?.at_ms ?? null} working={working && index === turns.length - 1} />

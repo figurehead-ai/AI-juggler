@@ -478,3 +478,8 @@ TurnUsageInfo.cache_write                          # tokens, < 2^53 is 9e15 toke
 TurnUsageInfo.cost_micros                          # a turn's price in millionths of a dollar, < 2^53 is $9e9 (AJ-E3401)
 TurnUsageInfo.input                                # tokens, < 2^53 is 9e15 tokens (AJ-E3401)
 TurnUsageInfo.output                               # tokens, < 2^53 is 9e15 tokens (AJ-E3401)
+FindHitInfo.offset                                 # a transcript offset (lines/bytes), < 2^53 (AJ-E3402)
+FindPageInfo.further                               # a transcript offset (lines/bytes), < 2^53 (AJ-E3402)
+FindPageInfo.read                                  # bytes of one transcript read by one call, at most 64 MiB (AJ-E3402)
+command conversations_find(before)                 # a transcript offset (lines/bytes), < 2^53 (AJ-E3402)
+command conversations_find(subscription)           # in-process counter, fetch_add from 0/1: one per event, never near 2^53 (AJ-E3402)

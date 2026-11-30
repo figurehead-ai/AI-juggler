@@ -82,6 +82,7 @@ import type { FeedLeanAsk } from "./FeedLeanAsk";
 import type { FeedLeanInfo } from "./FeedLeanInfo";
 import type { FeedLineInfo } from "./FeedLineInfo";
 import type { FigureheadStatusInfo } from "./FigureheadStatusInfo";
+import type { FindPageInfo } from "./FindPageInfo";
 import type { FindProfilesInfo } from "./FindProfilesInfo";
 import type { FleetPeerInfo } from "./FleetPeerInfo";
 import type { FleetPromptInfo } from "./FleetPromptInfo";
@@ -530,6 +531,8 @@ export interface Commands {
   conversations_continue: { args: { accountId: string; conversationId: string }; result: LaunchResult };
   /** Write features::conversations::commands::conversations_earlier */
   conversations_earlier: { args: { subscription: number; before: number; max?: number | null }; result: EarlierPageInfo };
+  /** Write features::conversations::commands::conversations_find */
+  conversations_find: { args: { subscription: number; generation: number; query: string; before?: number | null }; result: FindPageInfo };
   /** Write features::conversations::commands::conversations_follow */
   conversations_follow: { args: { accountId: string; conversationId: string; max?: number | null; channel: Channel<ConversationDeltaInfo> }; result: ConversationSnapshotInfo };
   /** Read features::conversations::commands::conversations_get */
