@@ -175,9 +175,17 @@
 **Research basis**: `docs/research/home-feed/events.md` §3 (P1, G5), §4 (G-a, G-b) and §7 (G1, G5); D-118 point 5.
 **Handover note**: D-118 lists the task-close note under both F2 and F3; it is built here, once, with the git items. The live check uses the lab account in a separate profile (D-107), read-only on real repositories.
 
-### AJ-E3707 The feed's accessibility: the feed pattern, keys and one batched announcement | Status: TODO | Priority P0 | Effort S | Depends: AJ-E3702
+### AJ-E3707 The feed's accessibility: the feed pattern, keys and one batched announcement | Status: DONE (2026-11-30: R1–R5 PASS in `docs/qa/evidence/AJ-E3707/manifest.md`; the keyboard-only walk and the focus-ring captures go with the walk batch, D-137) | Priority P0 | Effort S | Depends: AJ-E3702
 **Goal**: The feed works as well with a keyboard and a screen reader as with a mouse.
 **User story**: As someone using VoiceOver or only the keyboard, I move item by item, hear what's new once, and never lose my place.
+**UI**: yes
+**Usability reasoning** (Opus, 2026-11-30, for the keys and the announcement this task adds; nothing on screen changes look; the keyboard-only walk re-checks it):
+(1) Someone who uses Home with the keyboard or VoiceOver to answer "what happened while I was away?" and "what needs me?". They expect a feed to work like other feeds: Page Down and Page Up go post by post, ⌃End and ⌃Home leave it, and Tab reaches a post's own buttons. J and K, Enter, A, R, H and S work as they already do on Home's rows.
+(2) A newcomer sees nothing new. The keys are listed in the ? sheet under Home ("Next or previous post in the feed", "Past the feed, or before it") and in the feed's foot hint (J / K). A screen reader hears each post as "article, N" with its author and sentence, then its quote and facts as the description, and the columns as landmarks: "Activity", "Apps and runway", "Needs you now".
+(3) Value: someone using only the keyboard or a screen reader can go through the feed and leave it without tabbing through every button. New posts are said once a batch ("3 new updates"), at most once in 30 s, so a busy day doesn't talk over the user, and focus never jumps when posts arrive. It repeats nothing: needs are still said by the existing attention announcer, not by the feed.
+(4) An empty feed has no feed role and no keys to learn; its card offers New session and Open an app as before. Outside the feed, Page Down and Page Up scroll the page as usual.
+(5) None: no OS prompt.
+(6) Watch for: Page Down not scrolling a whole screen inside the feed (it moves one post, as the WAI-ARIA feed pattern asks); ⌃Home landing on the filters above the feed, not on the page's top (it is the control before the feed); a batch said late (up to 30 s after a burst, by design).
 **Requirements**:
 1. The stream SHALL follow the WAI-ARIA feed pattern: `role="feed"`, `aria-busy` while a page loads, `aria-setsize="-1"`; each item an `article` with `aria-posinset`, `aria-labelledby` (author and sentence) and `aria-describedby` (quote and facts); a rollup an `article` with a disclosure button (`aria-expanded`).
 2. Landmarks SHALL name the columns: the feed a `section` labelled "Activity", the right column an `aside` labelled "Apps and runway", the pinned zone a `region` labelled "Needs you now".

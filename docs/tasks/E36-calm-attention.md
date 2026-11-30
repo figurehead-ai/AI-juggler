@@ -90,9 +90,17 @@
 **Research basis**: `docs/research/calm-attention/proposal.md` §(a)–(c2), §(f); `audit.md` §1 (root causes) and §6 (the count); `research.md` §§1–3.
 **Handover note**: another session may already be editing `ui/src/styles.css` and an `attention-tokens` test on `release/0.5`: read the tree and its log first, build on what is there, and never commit its files (`git commit -- <paths>`). The level is computed in the UI from data the backend already sends; if a fact is missing, add it to the read model, not a tool check in the UI. Keep `.dot-live` at three iterations; the proposal's "remove it" is replaced by 0.4.5's rule.
 
-### AJ-E3602 One count of what needs you: L2 and L3, in the rail, the bell, the title and the tray | Status: TODO | Priority P0 | Effort S | Depends: AJ-E3601
+### AJ-E3602 One count of what needs you: L2 and L3, in the rail, the bell, the title and the tray | Status: IN-PROGRESS (2026-11-30: R2–R6 pass, and so does R1 on every surface the window draws (the rail, the bell, Home's title and pinned zone, the window's title); R1's tray and app-badge row waits on two Rust tests the coordinator runs (no cargo in this batch), then the task is DONE: docs/qa/evidence/AJ-E3602/manifest.md) | Priority P0 | Effort S | Depends: AJ-E3601
 **Goal**: The number that says "things waiting on you" means exactly that, and agrees everywhere.
 **User story**: As someone glancing at the bell, the number is how many things wait on me, not how many I could look at.
+**UI**: yes
+**Usability reasoning** (Opus, 2026-11-30, for what this batch adds: the flood heads in Needs you, Home's title in a flood, the count in the window's title; the walk batch re-checks it on screen):
+(1) Someone running many agents at once who glances at the rail, Home or the window list (⌘`, Mission Control, the Window menu) to learn how many things wait on them. The words are the ones they already know: "Needs you", "need you", the same kinds as the rows ("ask you", "probably stuck", "limit reached").
+(2) A newcomer with five or fewer needs sees nothing new: one number everywhere, and the window's title reads "AI Juggler · Home — 3 need you". Past five, Needs you shows a short head over each kind ("6 ask you") with the rows under it, and anything that broke sits first, on its own. Home's title says the same in a line: "7 need you: 1 stopped with an error, 6 ask". There is nothing to choose, set up or download.
+(3) Value: in a flood the user sees its shape (most of it asks, one thing broke) without reading every row, and the broken thing comes first (ISA-18.2's flood handling). The window's title gives the bell's number outside the window. Nothing is repeated: the heads are words over rows the list already had, and the title carries the bell's own number.
+(4) With nothing waiting there are no heads and no count in the title ("AI Juggler · Home"). With five or fewer, the list is as before.
+(5) None: no OS prompt. The window's title is set as before, with no permission.
+(6) Watch for: a head read as a row you can click (it is words only, never a stop for the keys, as "To review" is); "6 need you: 6 ask" reading as repeated words when one kind is all there is (it stays, so the title always names the kinds); a count in the window's title read as unread mail (it is the bell's number, in the bell's words).
 **Requirements**:
 1. The rail's Needs you count, the bell, Home's title and pinned zone, the window title and the tray SHALL count L2 and L3 items only, each once (D-117 point 5), from `attentionLevel()`.
 2. "Done, review it" items (L1) SHALL stay listed at the end of Needs you under a faint "To review" label and not be counted; Home's counts line names them ("1 to review").
