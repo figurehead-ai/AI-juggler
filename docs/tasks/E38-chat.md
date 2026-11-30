@@ -779,12 +779,12 @@ The bars are ≥ 60 % preference and ≤ 1 % critical. All three stay `not_yet` 
 **Found:** the maintainer, 2026-11-28, on 0.5.2 Nightly: "we should have chat as two modes, overlay and stick (like it is now), for those with more narrow windows".
 **UI**: yes
 **Usability reasoning** (Opus, 2026-11-28, before the mock; re-checked against the mock and the built panel):
-1. **Who uses it, and what they expect.** Someone asking Bot while looking at a page, on a wide or a narrow window. They expect Bot not to squeeze the page they're reading, and a pin to keep it open.
-2. **What a newcomer sees.** Bot opens docked when the page keeps enough room (about 900 px), else floating over it with a soft shadow. A pin in Bot's header switches between the two; its tooltip says what each does ("Keep Bot beside the page" / "Float Bot over the page").
-3. **The value, in one place.** Bot fits any window without breaking the page beneath it. One panel and two modes, its conversation the same in both (D-136).
-4. **When it's unavailable or empty.** With no AI, Bot's panel shows Set up Bot in either mode (D-144).
-5. **System prompts.** None.
-6. **What could surprise.** An overlay closing on an outside click while the user is reading the page; a pinned overlay stays. Esc closes the overlay; focus returns to where it was.
+(1) **Who uses it, and what they expect.** Someone asking Bot while looking at a page, on a wide or a narrow window. They expect Bot not to squeeze the page they're reading, and a pin to keep it open.
+(2) **What a newcomer sees.** Bot opens docked when the page keeps enough room (about 900 px), else floating over it with a soft shadow. A pin in Bot's header switches between the two; its tooltip says what each does ("Keep Bot beside the page" / "Float Bot over the page").
+(3) **The value, in one place.** Bot fits any window without breaking the page beneath it. One panel and two modes, its conversation the same in both (D-136).
+(4) **When it's unavailable or empty.** With no AI, Bot's panel shows Set up Bot in either mode (D-144).
+(5) **System prompts.** None.
+(6) **What could surprise.** An overlay closing on an outside click while the user is reading the page; a pinned overlay stays. Esc closes the overlay; focus returns to where it was.
 **Requirements**:
 1. **Docked:** today's behaviour; it reflows the content (the page's own layout, AJ-E2114 R1).
 2. **Overlay:** floats over the content with a soft shadow, with no reflow; it closes with Esc or a click outside, unless pinned.

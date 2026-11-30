@@ -268,12 +268,12 @@
 **Found:** the maintainer, 2026-11-28, on 0.5.2 Nightly, with Bot docked on a session's page: "it is pushing sidebar content below the main chat content when bot sidepanel is enabled… I remember asking at one point to be able to hide / show side panels on overview and other similar pages, or collapsing them." The hide/show request had no task, so it was lost; it's filed here (the 0.5.3 findings list, H17).
 **UI**: yes
 **Usability reasoning** (Opus, 2026-11-28, before the mock; re-checked against the mock and the built pages):
-1. **Who uses it, and what they expect.** Someone on a session's, App's, Account's, Project's or Pool's page who wants more room for the main content, or who works in a narrow window. They expect a familiar panel toggle in the page header, like an editor's sidebar.
-2. **What a newcomer sees.** A quiet toggle at the page header's end, its tooltip naming the panel and the shortcut ("Hide the side panel  ⌘⌥\"). Pressing it slides the side column to a slim edge holding the toggle; the content reflows to full width.
-3. **The value, in one place.** Room for the conversation or the page's main list, on demand, the same way on every page with a side column. One component, one setting per page type, no per-page variants.
-4. **When it's unavailable or empty.** A page with no side column has no toggle. Below a page's own width threshold, the side column starts collapsed (never stacked under the content), and the toggle opens it as an overlay.
-5. **System prompts.** None.
-6. **What could surprise.** A collapsed panel hiding a need. Its slim edge keeps the panel's highest attention mark (D-117) so nothing that needs you is hidden silently. Docking Bot alone never triggers the narrow layout (H17: layouts read the page's own width).
+(1) **Who uses it, and what they expect.** Someone on a session's, App's, Account's, Project's or Pool's page who wants more room for the main content, or who works in a narrow window. They expect a familiar panel toggle in the page header, like an editor's sidebar.
+(2) **What a newcomer sees.** A quiet toggle at the page header's end, its tooltip naming the panel and the shortcut ("Hide the side panel  ⌘⌥\"). Pressing it slides the side column to a slim edge holding the toggle; the content reflows to full width.
+(3) **The value, in one place.** Room for the conversation or the page's main list, on demand, the same way on every page with a side column. One component, one setting per page type, no per-page variants.
+(4) **When it's unavailable or empty.** A page with no side column has no toggle. Below a page's own width threshold, the side column starts collapsed (never stacked under the content), and the toggle opens it as an overlay.
+(5) **System prompts.** None.
+(6) **What could surprise.** A collapsed panel hiding a need. Its slim edge keeps the panel's highest attention mark (D-117) so nothing that needs you is hidden silently. Docking Bot alone never triggers the narrow layout (H17: layouts read the page's own width).
 **Requirements**:
 1. Page layouts respond to the main area's own width (CSS container queries on the page container), never the window's. Docking Bot doesn't trigger the narrow layout on its own (H17).
 2. Below a page's container threshold, its side column turns into the collapsed panel of R3, never stacked under the main content.
