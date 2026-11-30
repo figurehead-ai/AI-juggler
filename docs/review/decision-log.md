@@ -3988,3 +3988,13 @@ With an AI ready, a question with no AI Juggler records in it ("what is 3+5") ge
 - **(b)** `deny.toml` ignores RUSTSEC-2026-0620 for the remaining 4.1.3, with this reason: 4.1.3 selects the AVX-512 backend only on a nightly compiler, and AI Juggler builds on stable, for aarch64 and generic x86_64.
 - **Undo:** drop the exception once spake2 moves to curve25519-dalek 5.x; `cargo deny check` then proves 5.1.0 or later everywhere.
 
+
+### D-159 — An ended session files under the App whose own list shows it; a running one where it runs (AJ-E2113; amends ADR-0032 amendments 6 and 10) (2026-11-30)
+
+- **Ruling** (the coordinating session for 0.5, 2026-11-16, on the 0.4.6 presence report 25f5cd67a; recorded before the build as AJ-E2113 R4 asks): four of the test profile's Claude-app conversations were later resumed in an AI Juggler terminal. 0.4.6 filed them under "Claude Code CLI · <profile>", where they ran last, while the Claude app's own sidebar lists all of them, so the user looks for them under the profile.
+- **The rule, one place in the backend** (`places::session_app`, over `places::app_of`):
+  - a **running** session is the App it runs in, as before (ADR-0032: its process; an AI Juggler terminal run is its folder's CLI App);
+  - an **ended** session is the App whose own list shows it: the desktop App whose own records name its conversation (`<tool>/<id>` in that App's records, read by its tool's adapter), even when AI Juggler ran it last in a terminal; otherwise the App it ran in.
+  - Nothing appears twice (D-102): the session still stands for its conversation; only its App changes. Every surface reads the backend's answer (`InstanceInfo::app`, the session lists' App narrow, the relation counts, a switch's source App); the window never re-derives it.
+- **Amends ADR-0032:** amendment 6 ("who started a session decides the App of an ended one") now yields to the App's own records for an AI Juggler session whose conversation a desktop App lists; amendment 10's "the ended rule is unchanged" is replaced: once its process ends, the conversation's AI Juggler session stands for it again, filed by this rule.
+- **Changes with it:** `places::app_of`'s callers for AI Juggler's sessions, the shared fixture `ui/src/lib/fixtures/session-apps.json` (a profile's conversation resumed in a terminal, ended and running), the UI's `appKeyOf` (reads the backend's answer), the `sessions/rows.rs` test, and `scripts/qa/presence_sessions.py` (`selftest_046`).
