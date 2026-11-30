@@ -637,7 +637,7 @@ pub fn check(text: &str, env: &Environment, question: &str, also: &Also) -> Resu
                         .and_then(|s| s.split_whitespace().last())
                         .unwrap_or_default();
                     if !(own == n || own.starts_with(&format!("{n}."))) {
-                        return Err(Wrong(format!("macOS {n}")));
+                        return Err(Wrong(format!("system {n}")));
                     }
                 }
             }
