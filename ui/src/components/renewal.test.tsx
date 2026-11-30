@@ -83,7 +83,7 @@ function instance(id: string, overrides: Partial<InstanceInfo> = {}): InstanceIn
 
 /** D-62: renewal is in a CLI App's Settings (its folder's section). */
 function accountShell(row: AccountInfo) {
-  return render(<AccountSettingsSection account={row} now={NOW} resetsAtMs={null} />);
+  return render(<AccountSettingsSection account={row} now={NOW} />);
 }
 
 afterEach(cleanup);

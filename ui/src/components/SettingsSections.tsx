@@ -159,7 +159,10 @@ export function CleanupSettingsCard({ accounts }: { accounts: AccountInfo[] }): 
           accounts.map((account) => (
             <div key={account.id} className="flex flex-col gap-0.5 rounded-[10px] bg-surface-2 p-1.5" data-testid="cleanup-account">
               <span className="px-3 pt-1 text-meta font-semibold text-ink">{accountName(account)}</span>
-              <TierToggles accountId={account.id} initial={account.cleanup_opt_in} explain={false} />
+              {/* AJ-E3619: the rows are list items now (Settings' switch rows). */}
+              <ul className="flex flex-col gap-0.5">
+                <TierToggles accountId={account.id} initial={account.cleanup_opt_in} explain={false} />
+              </ul>
             </div>
           ))
         )}

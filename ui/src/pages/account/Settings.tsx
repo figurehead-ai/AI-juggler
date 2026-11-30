@@ -6,24 +6,72 @@
 import { useEffect, useState } from "react";
 import { Section } from "../../components/charts/ChartCard";
 import { IconSettings } from "../../components/usage/controls";
-import { Button, Chip, formatCountdown } from "../../components/primitives";
+import { Button, Chip } from "../../components/primitives";
+import { PaneSection, SwitchRow } from "../../screens/settings/parts";
 import { RenewalChip } from "../../components/RenewalChip";
 import { accountSetFee } from "../../lib/ipc/accounts";
 import type { AccountInfo } from "../../types/generated/AccountInfo";
 import { renewalLabel } from "../../lib/renewal";
-import { CheckRow, DateField } from "../../components/controls";
+import { DateField } from "../../components/controls";
 import { IconWindow } from "../../components/icons-places";
 import { IconBroom } from "../../components/icons-actions";
 import { IconRestart } from "../../components/icons-settings";
 
 /** `termsOnAccount`: its plan, renewal and fee are its Account's (D-62),
  * shown and set there, so they aren't here. */
-export function AccountSettingsSection({ account, now, resetsAtMs, termsOnAccount = false }: { account: AccountInfo; now: number; resetsAtMs: number | null; termsOnAccount?: boolean }) {
+export function AccountSettingsSection({ account, now, termsOnAccount = false }: { account: AccountInfo; now: number; termsOnAccount?: boolean }) {
+  // AJ-E3619 (D-126 batch 1, rank 7): the page's own pattern, as Name
+  // and Where it shows above: a section heading each, switch rows for
+  // what takes effect at once (TGL-1), one line of why per row, and the
+  // rules as one footer line with Learn more instead of a paragraph.
+  // "Its newest session · limit resets in…" leaves Settings (the
+  // coordinator's ruling on R7): a reading, not a setting; the App's
+  // Overview says when each window resets (AccountLimits).
+  return (
+    <div className="flex flex-col gap-grid" data-testid="account-settings">
+      {!termsOnAccount && <PlanSection account={account} now={now} />}
+      <PaneSection
+        id="app-tidy"
+        title="Tidying up"
+        footer={
+          <>
+            Shells, MCP servers and databases are never touched, and every stop is logged.
+          </>
+        }
+      >
+        <TierToggles accountId={account.id} initial={account.cleanup_opt_in} explain={false} />
+      </PaneSection>
+      <PaneSection id="app-desktop" title="Desktop sessions">
+        <PreviewRow account={account} />
+      </PaneSection>
+    </div>
+  );
+}
+
+/** AJ-E3619: the live preview opt-in as a switch row (it takes effect at once). */
+function PreviewRow({ account }: { account: AccountInfo }) {
+  const [on, setOn] = useState(account.preview_opt_in);
+  return (
+    <SwitchRow
+      icon={IconWindow}
+      title="Live preview of desktop sessions"
+      description="A small live picture of each session's window on its page. The system asks to let AI Juggler record the screen first."
+      checked={on}
+      testId="account-preview-toggle"
+      onChange={(optIn) => {
+        setOn(optIn);
+        void import("../../lib/ipc/desktop").then((bridge) => bridge.accountSetPreviewOptIn(account.id, optIn).catch(() => setOn(!optIn)));
+      }}
+    />
+  );
+}
+
+/** The plan and renewal, where its Account doesn't hold them (unchanged). */
+function PlanSection({ account, now }: { account: AccountInfo; now: number }) {
   const label = renewalLabel(account.renewal_date, now);
   return (
-    <Section title="Settings" icon={<IconSettings />} sub="for this app" testId="account-settings">
+    <Section title="Settings" icon={<IconSettings />} sub="for this app" testId="account-plan">
         <dl className="grid grid-cols-1 gap-x-8 gap-y-4 text-body @min-[700px]:grid-cols-2">
-          {!termsOnAccount && (
             <div className="flex flex-col gap-1.5">
               <dt className="text-meta font-semibold text-ink">Plan and renewal</dt>
               <dd className="flex flex-col gap-2 text-meta">
@@ -47,48 +95,6 @@ export function AccountSettingsSection({ account, now, resetsAtMs, termsOnAccoun
                 <FeeEditor account={account} />
               </dd>
             </div>
-          )}
-          <div className="flex flex-col gap-1.5">
-            <dt className="text-meta font-semibold text-ink">Tidying up</dt>
-            <dd className="text-meta">
-              {/*
-               * AJ-E508 (D-08): the Account launch-settings area's TWO
-               * separate tier toggles — never one bundled "auto-cleanup"
-               * switch. Exact labels; both off by default.
-               */}
-              <TierToggles accountId={account.id} initial={account.cleanup_opt_in} />
-            </dd>
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <dt className="text-meta font-semibold text-ink">Desktop sessions</dt>
-            <dd className="text-meta">
-              <div data-testid="account-preview-toggle">
-                <CheckRow
-                  icon={IconWindow}
-                  title="Live preview of desktop sessions (opt-in)"
-                  checked={account.preview_opt_in}
-                  onChange={(optIn) => {
-                    void import("../../lib/ipc/desktop").then((bridge) =>
-                      bridge.accountSetPreviewOptIn(account.id, optIn).catch(() => {
-                        /* re-reads from props on the next list refresh */
-                      }),
-                    );
-                  }}
-                />
-              </div>
-            </dd>
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <dt className="text-meta font-semibold text-ink">Its newest session</dt>
-            <dd data-testid="account-reset" className="text-meta text-muted">
-              Its limit resets{" "}
-              {resetsAtMs ? (
-                <span className="text-ink">{formatCountdown(resetsAtMs, now)}</span>
-              ) : (
-                <span className="text-muted">not known yet</span>
-              )}
-            </dd>
-          </div>
         </dl>
       </Section>
   );
@@ -223,21 +229,28 @@ export function TierToggles(props: { accountId: string; initial: boolean; explai
   return (
     // AJ-E1558 (D-126): the kit's rows, each with its icon chip (the
     // accent's soft step while on); the whole row is the checkbox's label.
-    <span className="flex flex-col gap-0.5" data-testid="account-tier-toggles">
-      <div data-testid="account-cleanup-toggle">
-        <CheckRow icon={IconBroom} title="Automatically tidy left-behind dev servers" checked={tiers.tier1} disabled={!loaded} onChange={(on) => set("tier1", on)} />
-      </div>
-      <div data-testid="account-tier2-toggle">
-        <CheckRow icon={IconRestart} title="Also tidy after a crash (with notification)" checked={tiers.tier2} disabled={!loaded} onChange={(on) => set("tier2", on)} />
-      </div>
-      {props.explain !== false && (
-        <span className="text-label leading-relaxed text-muted">
-          Both off by default — only verified dev servers and watchers of this app's clean
-          exits are tidied; shells, MCP servers and databases are never touched automatically
-          and every stop is written to the log. Crash tidies wait 5 minutes and ask first
-          with an Undo window.
-        </span>
-      )}
-    </span>
+    // AJ-E3619 (D-126 batch 1, rank 7): switch rows (each takes effect at
+    // once, TGL-1), the D-08 rules split into each row's one line of why.
+    <>
+      <SwitchRow
+        icon={IconBroom}
+        title="Automatically tidy left-behind dev servers"
+        description="Only verified dev servers and watchers this app left after a clean exit."
+        checked={tiers.tier1}
+        disabled={!loaded}
+        testId="account-cleanup-toggle"
+        onChange={(on) => set("tier1", on)}
+      />
+      <SwitchRow
+        icon={IconRestart}
+        title="Also tidy after a crash (with notification)"
+        description="Waits 5 minutes first, with an Undo window."
+        checked={tiers.tier2}
+        disabled={!loaded}
+        testId="account-tier2-toggle"
+        onChange={(on) => set("tier2", on)}
+      />
+      {props.explain !== false && <li className="px-3 pb-1 text-meta text-ink-2">Both are off until you turn them on. Shells, MCP servers and databases are never touched, and every stop is logged.</li>}
+    </>
   );
 }

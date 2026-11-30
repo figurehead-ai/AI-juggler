@@ -23,7 +23,7 @@ import { IconPlay } from "../../components/icons-controls";
 import { IconRename } from "../../components/icons-actions";
 import { IconView } from "../../components/icons-places";
 
-export function AppSettings({ app, now, resetsAtMs = null }: { app: AppModel; now: number; resetsAtMs?: number | null }): JSX.Element {
+export function AppSettings({ app, now }: { app: AppModel; now: number }): JSX.Element {
   const [renaming, setRenaming] = useState(false);
   const subs = useSubscriptions();
   const sub = subs ? accountForApp(subs, app.folder?.id ?? null, app.folder?.subscription_id ?? app.accountId) : null;
@@ -71,7 +71,7 @@ export function AppSettings({ app, now, resetsAtMs = null }: { app: AppModel; no
         </PaneSection>
       )}
       {sub && <AppTerms sub={sub} now={now} />}
-      {app.kind === "cli" && app.folder && <AccountSettingsSection account={app.folder} now={now} resetsAtMs={resetsAtMs} termsOnAccount={sub !== null} />}
+      {app.kind === "cli" && app.folder && <AccountSettingsSection account={app.folder} now={now} termsOnAccount={sub !== null} />}
       {/* AJ-E1530 Req.1: opt-in, shown only where it applies, last. */}
       {app.kind === "cli" && app.folder && <AccountCapture accountId={app.folder.id} />}
       {renaming && (

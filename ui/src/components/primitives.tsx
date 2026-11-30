@@ -261,7 +261,7 @@ export function QuotaBar({
 
 /** A reset countdown in words: "in 45 min", "in 2 h 10 min", "in 1 d 3 h"
  * (the review of 0.1.4: "reset: 2h0m"). */
-export function formatCountdown(resetsAtMs: number, nowMs: number = Date.now()): string {
+function formatCountdown(resetsAtMs: number, nowMs: number = Date.now()): string {
   const ms = resetsAtMs - nowMs;
   if (ms <= 0) return "now";
   const minutes = Math.round(ms / 60_000);

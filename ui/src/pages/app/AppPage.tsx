@@ -226,7 +226,7 @@ function AppBody({
             case "launch":
               return app.folder ? <AppLaunchSettings folder={app.folder} sessions={sessions} recipes={launch.recipes} reload={launch.reload} /> : null;
             case "settings":
-              return <AppSettings app={app} now={now} resetsAtMs={soonestReset(sessions, app.folder?.id ?? null)} />;
+              return <AppSettings app={app} now={now} />;
             default:
               return null;
           }
@@ -234,14 +234,6 @@ function AppBody({
       />
     </div>
   );
-}
-
-/** When the folder's newest limit resets: the reading of its session with
- * the least left (the folder page's rule). */
-function soonestReset(sessions: InstanceInfo[], folder: string | null): number | null {
-  const read = sessions.filter((session) => session.account_id === folder && session.quota !== null);
-  read.sort((a, b) => a.quota!.used_percentage - b.quota!.used_percentage);
-  return read.at(-1)?.quota?.resets_at_ms ?? null;
 }
 
 /** Whether it runs and where, then its Account (a door, AJ-E3104). A

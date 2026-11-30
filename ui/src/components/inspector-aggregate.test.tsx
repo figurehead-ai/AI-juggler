@@ -265,7 +265,7 @@ describe("AJ-E408 an App's limits and settings (§5.4, Req.3-4; D-62: the App pa
     const { container } = render(
       <>
         <AccountLimits account={work} now={NOW} />
-        <AccountSettingsSection account={work} now={NOW} resetsAtMs={NOW + 3_600_000} />
+        <AccountSettingsSection account={work} now={NOW} />
       </>,
     );
     const rings = container.querySelector('[data-testid="account-rings"]')!;
@@ -278,14 +278,13 @@ describe("AJ-E408 an App's limits and settings (§5.4, Req.3-4; D-62: the App pa
     const fiveHourAria = rings.querySelector('[data-testid="window-gauge"]')!.getAttribute("aria-label")!;
     expect(fiveHourAria).toContain("45% left");
     expect(fiveHourAria).toContain("in 1 h");
-    expect(container.querySelector('[data-testid="account-reset"]')?.textContent).toContain("in 1 h");
+    // AJ-E3619 (R7): "limit resets in…" is a reading: the limits say it, Settings doesn't.
+    expect(container.querySelector('[data-testid="account-reset"]')).toBeNull();
     expect(container.querySelector('[data-testid="account-renewal"]')?.textContent).toContain("Expiry: unknown");
     // AJ-E410 (D-08): the Tier-1 cleanup opt-in toggle — off by default.
-    const toggle = container.querySelector('[data-testid="account-cleanup-toggle"]')! as HTMLInputElement;
-    expect(toggle).not.toBeNull();
-    expect(toggle.querySelector("input")!.checked).toBe(false);
-    expect(container.textContent).toContain("Both off by default");
-    expect(container.textContent).toContain("every stop is written to the log");
+    const toggle = container.querySelector('[data-testid="account-cleanup-toggle-switch"]')!;
+    expect(toggle.getAttribute("aria-checked")).toBe("false");
+    expect(container.textContent).toContain("every stop is logged");
   });
 
 });
