@@ -34,7 +34,7 @@
 > AJ-E3405. Each names its scenarios in [`docs/qa/0.4-validation-plan.md`](../qa/0.4-validation-plan.md)'s
 > form and isn't done until they pass by hand.
 
-### AJ-E3401 The typed conversation: images, links, diffs, output, plans, thinking, tokens, subagents | Status: IN-PROGRESS (Opus builder, 2026-11-30) | Priority P0 | Effort L | Depends: —
+### AJ-E3401 The typed conversation: images, links, diffs, output, plans, thinking, tokens, subagents | Status: IN-PROGRESS (2026-11-30: R1–R6 PASS on fixtures, `docs/qa/evidence/AJ-E3401/manifest.md`; the lab walk (R7) and the critique and persona glance (R8) are the release walk batch's, D-137) | Priority P0 | Effort L | Depends: —
 **Goal**: The conversation shows what the transcripts already hold, drawn as the tool's app draws it.
 **User story**: As someone reading a session in AI Juggler, I see the screenshot I pasted, the diff Claude made, the command's output and the plan, without opening the app.
 **UI**: yes
