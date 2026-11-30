@@ -206,7 +206,7 @@ async function openApp() {
 
 /** The window's title on `screen`: its name, then the one count while
  * something needs you (AJ-E3602 R1: "AI Juggler · Projects — 1 needs you"). */
-const screenTitle = (screen: string) => new RegExp(`^AI Juggler · ${screen.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}( — \\d+ needs? you)?$`);
+const screenTitle = (name: string) => new RegExp(`^AI Juggler · ${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}( — \\d+ needs? you)?$`);
 
 const press = (init: KeyboardEventInit, target: EventTarget = document.body) =>
   act(() => {

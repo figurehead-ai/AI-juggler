@@ -31,6 +31,10 @@ import { clock } from "../lib/time-words";
 import { usePagedState } from "../lib/paged-state";
 import { LoadingState } from "./LoadingState";
 import { useFeedStream, type FeedStream } from "../lib/use-feed-stream";
+import { feedPlaces } from "../lib/feed-places";
+
+/** The stream as data: its live region's ref is drawn apart (AJ-E3707 R4). */
+type FeedData = Omit<FeedStream, "live">;
 import type { FeedFiltersInfo, FeedItemInfo } from "../lib/ipc/feed";
 
 /** Pages that load by themselves before Load more (NN/g). */
@@ -87,7 +91,7 @@ function feedIsEmpty(stream: Pick<FeedStream, "list" | "waiting">, filters: Feed
 }
 
 /** Loading, a failed read, or nothing yet (R8, R12). */
-function States({ stream, quiet, onNewSession, onOpenApp, includeMine, filteredAs, onShowAll }: { stream: FeedStream; quiet: boolean; onNewSession: () => void; onOpenApp: () => void; includeMine: (() => void) | null; filteredAs: string | null; onShowAll: () => void }): JSX.Element | null {
+function States({ stream, quiet, onNewSession, onOpenApp, includeMine, filteredAs, onShowAll }: { stream: FeedData; quiet: boolean; onNewSession: () => void; onOpenApp: () => void; includeMine: (() => void) | null; filteredAs: string | null; onShowAll: () => void }): JSX.Element | null {
   const { list } = stream;
   // AJ-E1552: the skeleton only while the first page is read, Still
   // loading after 3 s; the error keeps its own words (what was loaded).
@@ -135,7 +139,7 @@ function States({ stream, quiet, onNewSession, onOpenApp, includeMine, filteredA
 
 /** The end of the list: Show more (stacked), the auto pages' sentinel,
  * then Load more. */
-function Tail({ stream, stacked, more, hidden, onMore }: { stream: FeedStream; stacked: boolean; more: boolean; hidden: number; onMore: () => void }): JSX.Element {
+function Tail({ stream, stacked, more, hidden, onMore }: { stream: FeedData; stacked: boolean; more: boolean; hidden: number; onMore: () => void }): JSX.Element {
   const { list } = stream;
   const auto = !stacked && list.hasMore && stream.pages < AUTO_PAGES && list.error === null;
   const sentinel = useAutoPage(auto, list.loadMore, list.items.length);
@@ -259,7 +263,8 @@ export function HomeFeed({ stacked, now, actions, nameOf, facets, toReview, onRe
   running?: number | null;
 }): JSX.Element {
   const [filters, setFilters] = useFeedFilters();
-  const stream = useFeedStream(filters, scroller);
+  // The live region's callback ref apart: the stream itself is plain data.
+  const { live, ...stream } = useFeedStream(filters, scroller);
   const leans = useFeedLeans();
   // Show more holds for these filters only: a new choice starts at one page.
   const [moreFor, setMoreFor] = useState<FeedFiltersKey | null>(null);
@@ -322,8 +327,7 @@ export function HomeFeed({ stacked, now, actions, nameOf, facets, toReview, onRe
   const tab = tabOf(filters);
   const state = chipOf(filters);
   // Each article's place in the feed, in the order drawn (W3C feed pattern).
-  let at = 0;
-  const place = () => (at += 1);
+  const places = feedPlaces(plan.rows, Boolean(away), awayAt, sections.length, plan.left, unfolded);
   return (
     <section aria-labelledby="activity-h" className="flex min-w-0 flex-col gap-3" data-testid="home-feed">
       <h2 id="activity-h" className="sr-only">Activity</h2>
@@ -351,16 +355,16 @@ export function HomeFeed({ stacked, now, actions, nameOf, facets, toReview, onRe
         <div role="feed" aria-busy={stream.list.loadingMore || stream.list.stale} aria-labelledby="activity-h" className="flex flex-col gap-3" data-testid="feed">
           {plan.rows.map((row, index) => (
             <Fragment key={row.section.key}>
-              {away && index === awayAt && row.room && <HomeFeedAway away={away} now={now} onOpen={open} pos={place()} />}
+              {away && index === awayAt && row.room && <HomeFeedAway away={away} now={now} onOpen={open} pos={places.rows[index]!.away} />}
               {row.label !== null && <p aria-hidden="true" className="section-label px-0.5 pb-0 pt-1" data-testid="feed-day">{row.label}</p>}
-              {row.cards.map(({ card }) => (
-                <HomeFeedCard key={card.key} card={card} pos={place()} now={now} unread={unread(card.head, read, horizon)} fresh={stream.fresh(card.head)} actions={card.head.kind === "agent_digest" ? digestActions : cardActions}
+              {row.cards.map(({ card }, at) => (
+                <HomeFeedCard key={card.key} card={card} pos={places.rows[index]!.cards[at]!} now={now} unread={unread(card.head, read, horizon)} fresh={stream.fresh(card.head)} actions={card.head.kind === "agent_digest" ? digestActions : cardActions}
                   onLeaned={onLeaned} onSettled={onSettled} />
               ))}
-              {row.shown > 0 && <Folded cards={row.section.folded} shown={unfolded.has(row.section.key)} pos={row.section.folded.length > 0 && !unfolded.has(row.section.key) ? place() : 0} onShow={() => setUnfolded((was) => new Set([...was, row.section.key]))} />}
+              {row.shown > 0 && <Folded cards={row.section.folded} shown={unfolded.has(row.section.key)} pos={places.rows[index]!.folded} onShow={() => setUnfolded((was) => new Set([...was, row.section.key]))} />}
             </Fragment>
           ))}
-          {away && awayAt === sections.length && plan.left > 0 && <HomeFeedAway away={away} now={now} onOpen={open} pos={place()} />}
+          {away && awayAt === sections.length && plan.left > 0 && <HomeFeedAway away={away} now={now} onOpen={open} pos={places.end} />}
         </div>
       )}
       <Tail stream={stream} stacked={stacked} more={more} hidden={plan.hidden} onMore={() => setMoreFor(filters)} />
@@ -374,7 +378,7 @@ export function HomeFeed({ stacked, now, actions, nameOf, facets, toReview, onRe
         </div>
       )}
       {/* AJ-E3707 R4: one polite announcement a batch, written by the stream. */}
-      <div ref={stream.live} aria-live="polite" className="sr-only" data-testid="feed-announce" />
+      <div ref={live} aria-live="polite" className="sr-only" data-testid="feed-announce" />
     </section>
   );
 }

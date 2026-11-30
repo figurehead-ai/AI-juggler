@@ -12,7 +12,7 @@
  * Up move post by post, and ⌃End and ⌃Home leave it, to what comes after
  * it or before it (`feedKey`). Tab walks the focused post's own controls.
  */
-import { useEffect, useRef, type FocusEvent, type KeyboardEvent, type MutableRefObject } from "react";
+import { useEffect, useRef, type MutableRefObject } from "react";
 import { focusHandoverSoon } from "./handover-focus";
 import { matches, type KeyLike } from "./shortcuts";
 
@@ -56,6 +56,9 @@ function feedKey(event: KeyLike & { preventDefault: () => void }, root: ParentNo
   return false;
 }
 
+/** What Home's keys read of a key press (React's or the DOM's). */
+type HomeKey = KeyLike & { target: EventTarget | null; preventDefault: () => void };
+
 export function useHomeKeys({ busy, restoreUntil, onOpenSession, onArchive }: {
   busy: string | null;
   /** Until when focus goes back to the row at its place (a row that
@@ -63,7 +66,7 @@ export function useHomeKeys({ busy, restoreUntil, onOpenSession, onArchive }: {
   restoreUntil: MutableRefObject<number>;
   onOpenSession: (id: string) => void;
   onArchive: (sessionId: string) => void;
-}): { attach: (node: HTMLDivElement | null) => void; onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => void; onFocus: (event: FocusEvent<HTMLDivElement>) => void } {
+}): { attach: (node: HTMLDivElement | null) => void; onKeyDown: (event: HomeKey) => void; onFocus: (event: { target: EventTarget | null }) => void } {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const rowsNow = () => Array.from(rootRef.current?.querySelectorAll<HTMLElement>("[data-home-row]") ?? []);
   const rowIndexOf = (el: Element | null): number => {
@@ -72,7 +75,7 @@ export function useHomeKeys({ busy, restoreUntil, onOpenSession, onArchive }: {
   };
   // AJ-E1504: the keys come from the registry (lib/shortcuts.ts), with
   // its typing rule: never while typing in a field or the terminal.
-  const handleKey = (event: KeyLike & { target: EventTarget | null; preventDefault: () => void }) => {
+  const handleKey = (event: HomeKey) => {
     if (event.target instanceof HTMLElement && event.target.tagName === "SELECT") return;
     if (rootRef.current && feedKey(event, rootRef.current)) return;
     const rows = rowsNow();
@@ -121,7 +124,7 @@ export function useHomeKeys({ busy, restoreUntil, onOpenSession, onArchive }: {
       }
     }
   };
-  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => handleKey(event);
+  const onKeyDown = (event: HomeKey) => handleKey(event);
   // Marking a row reviewed or resuming it removes or disables it, and its
   // focus falls to <body>: put focus back on the row now at that place,
   // and keep the keys working from <body> while Home is shown.
@@ -143,8 +146,8 @@ export function useHomeKeys({ busy, restoreUntil, onOpenSession, onArchive }: {
     window.addEventListener("keydown", fromBody);
     return () => window.removeEventListener("keydown", fromBody);
   });
-  const onFocus = (event: FocusEvent<HTMLDivElement>) => {
-    const index = rowIndexOf(event.target);
+  const onFocus = (event: { target: EventTarget | null }) => {
+    const index = rowIndexOf(event.target instanceof Element ? event.target : null);
     if (index >= 0) lastRow.current = index;
   };
   const attach = (node: HTMLDivElement | null) => {

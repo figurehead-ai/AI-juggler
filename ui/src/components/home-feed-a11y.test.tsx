@@ -43,8 +43,22 @@ const seed = (items: FeedItemInfo[]) => Reflect.set(window, "__AIJ_FEED__", item
 function Harness({ open, review }: { open: (item: FeedItemInfo) => boolean; review: (id: string) => void }) {
   const restoreUntil = useRef(0);
   const keys = useHomeKeys({ busy: null, restoreUntil, onOpenSession: vi.fn(), onArchive: vi.fn() });
+  // As Home holds its keys, on one box around the feed (listened to here as
+  // the DOM delivers the keys; Home's own root takes them through React).
+  const box = (node: HTMLDivElement | null) => {
+    keys.attach(node);
+    if (!node) return undefined;
+    const down = (event: KeyboardEvent) => keys.onKeyDown(event);
+    const focus = (event: FocusEvent) => keys.onFocus(event);
+    node.addEventListener("keydown", down);
+    node.addEventListener("focusin", focus);
+    return () => {
+      node.removeEventListener("keydown", down);
+      node.removeEventListener("focusin", focus);
+    };
+  };
   return (
-    <div role="group" aria-label="Home" ref={(node) => keys.attach(node)} onKeyDown={keys.onKeyDown} onFocus={keys.onFocus}>
+    <div ref={box}>
       <button type="button">Before</button>
       <HomeFeed stacked={false} now={NOW} nameOf={() => null} quiet onNewSession={vi.fn()} onOpenApp={vi.fn()} toReview={0} onReviewAll={vi.fn()} scroller={() => null}
         facets={{ projects: [], accounts: [], subscriptions: [], pools: null }} actions={{ open, review, railOf: () => null }} />
