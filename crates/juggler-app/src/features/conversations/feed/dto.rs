@@ -373,7 +373,11 @@ pub fn priced(info: &mut TurnInfo, turn: &FeedTurn, price: &super::Pricer) {
             .map(|usd| {
                 // Whole millionths of a dollar; a turn costs far less than
                 // u64 can hold.
-                #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+                #[allow(
+                    clippy::cast_possible_truncation,
+                    clippy::cast_sign_loss,
+                    reason = "finite, non-negative and rounded: whole millionths fit u64"
+                )]
                 let micros = (usd * 1_000_000.0).round() as u64;
                 micros
             });

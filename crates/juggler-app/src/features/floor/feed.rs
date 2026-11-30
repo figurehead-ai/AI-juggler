@@ -208,7 +208,7 @@ pub fn initials(name: &str) -> String {
         .collect()
 }
 
-#[allow(clippy::cast_possible_truncation)] // percent of a core: small
+#[allow(clippy::cast_possible_truncation, reason = "percent of a core: small")]
 fn cpu_of(inputs: &Inputs, key: &str) -> f32 {
     inputs.cpu.get(key).copied().unwrap_or(0.0) as f32
 }
@@ -242,7 +242,7 @@ pub fn seen_level(seen: &Seen, parked: bool) -> u8 {
 /// when its room isn't measured.
 #[must_use]
 pub fn room_level(left_pct: Option<f32>, out: bool, live: u32) -> u8 {
-    #[allow(clippy::cast_possible_truncation)] // a percentage: 0–100
+    #[allow(clippy::cast_possible_truncation, reason = "a percentage: 0–100")]
     let left = if out {
         Some(0)
     } else {
@@ -487,7 +487,7 @@ pub fn assemble(inputs: &Inputs, now: i64, hot: &mut BTreeMap<String, i64>) -> F
             open: inputs.running.contains(&app.id)
                 || sessions.iter().any(|s| s.state != FloorState::Ended),
             last_active_ms: last_session.max(Some(app.last_seen)).filter(|ms| *ms > 0),
-            #[allow(clippy::cast_possible_truncation)] // percent of a core: small
+            #[allow(clippy::cast_possible_truncation, reason = "percent of a core: small")]
             cpu_pct: cpu_pct as f32,
             hot_since_ms: hot_since_ms.filter(|since| now - since >= HOT_AFTER_MS),
             sessions,
@@ -704,7 +704,7 @@ fn read_usage(
                     .unwrap_or(0.0)
                     .total_cmp(&b.percentage.unwrap_or(0.0))
             });
-        #[allow(clippy::cast_possible_truncation)] // a percentage
+        #[allow(clippy::cast_possible_truncation, reason = "a percentage")]
         let usage = FolderUsage {
             left_pct: tightest
                 .and_then(|w| w.percentage)
@@ -822,7 +822,7 @@ pub fn machine_of<'a>(
     alerts: impl Iterator<Item = (i64, &'a str)>,
 ) -> FloorMachine {
     let alert = alerts.min_by_key(|(since, _)| *since);
-    #[allow(clippy::cast_possible_truncation)] // a fraction
+    #[allow(clippy::cast_possible_truncation, reason = "a fraction")]
     let load = cpu_pct.map_or(0.0, |pct| (pct / 100.0).clamp(0.0, 1.0) as f32);
     FloorMachine {
         load,

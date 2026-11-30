@@ -277,7 +277,10 @@ pub fn picture_to_save(
 /// read again by its lines' offsets in the read `subscription` was given,
 /// redacted.
 #[must_use]
-#[allow(clippy::too_many_arguments)] // the reference, as the page holds it
+#[allow(
+    clippy::too_many_arguments,
+    reason = "the reference, as the page holds it"
+)]
 pub fn detail_impl(
     state: &Arc<AppState>,
     feeds: &Feeds,

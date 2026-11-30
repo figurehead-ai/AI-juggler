@@ -19,7 +19,7 @@
 //!
 //! The lines are each tool's own (Claude Code's message parts and tool
 //! results, Codex's `input_image` parts and `view_image` calls), read by
-//! one walk ([`images_in`]) so a reference's `nth` means the same picture
+//! one walk (`images_in`) so a reference's `nth` means the same picture
 //! when the feed reads the line and when the bytes are taken out.
 
 use std::io::{Read as _, Seek as _, SeekFrom};

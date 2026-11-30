@@ -1005,7 +1005,10 @@ pub async fn conversations_earlier(
 ///
 /// None today; the answer says what it couldn't read.
 #[tauri::command]
-#[allow(clippy::too_many_arguments)] // the reference, as the page holds it
+#[allow(
+    clippy::too_many_arguments,
+    reason = "the reference, as the page holds it"
+)]
 pub async fn conversations_call_detail(
     state: tauri::State<'_, Arc<AppState>>,
     feeds: tauri::State<'_, Arc<super::feed::Feeds>>,

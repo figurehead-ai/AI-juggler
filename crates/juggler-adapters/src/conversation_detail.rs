@@ -11,7 +11,7 @@
 //! text and `*_output` lines), so the page and the app stay tool-blind.
 //!
 //! Bounded: an edit's two sides are compared line by line within
-//! [`COMPARE_MAX`] cells (past that, every old line out and every new line
+//! `COMPARE_MAX` cells (past that, every old line out and every new line
 //! in); the text given back is at most [`TEXT_MAX`] bytes, its head and
 //! its tail kept (a 10,000-line output reads its start and end at once).
 //! The caller redacts it (D-14) before it reaches a page.
@@ -496,7 +496,7 @@ enum Op {
 }
 
 /// The line diff of `old` to `new`: their common start and end kept,
-/// the middle by longest common subsequence within [`COMPARE_MAX`] cells.
+/// the middle by longest common subsequence within `COMPARE_MAX` cells.
 fn line_ops(old: &[&str], new: &[&str]) -> Vec<Op> {
     let prefix = old.iter().zip(new).take_while(|(a, b)| a == b).count();
     let suffix = old[prefix..]

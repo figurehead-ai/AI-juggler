@@ -86,7 +86,6 @@
 1 crates/juggler-app/src/features/conversations/dto.rs
 1 crates/juggler-app/src/features/floor/commands.rs
 1 crates/juggler-app/src/features/floor/controls.rs
-4 crates/juggler-app/src/features/floor/feed.rs
 5 crates/juggler-app/src/features/floor/harness.rs
 1 crates/juggler-app/src/features/floor/render.rs
 1 crates/juggler-app/src/features/floor/tests.rs
