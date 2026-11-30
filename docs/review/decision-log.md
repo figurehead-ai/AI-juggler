@@ -4010,3 +4010,11 @@ With an AI ready, a question with no AI Juggler records in it ("what is 3+5") ge
 - **Checked, never trusted:** a reply that states a time, a date, a weekday, an amount of memory or a CPU share is shown only when code finds it in those facts; a made-up one is refused, as a made-up record fact is.
 - **Account usage is read by code:** out of usage, at the limit, near it, when a window resets, and which Account has the most room are worked out from the Account rows (`used_percent`, `window`, `resets_at`) and cited; the model only says what code found. An Accounts question whose other words name no Account is asked of every Account, never answered "Nothing matches".
 - **Inventory:** `docs/design/bot-context.md` lists what each AI request carries and hides, per route and engine.
+
+### D-161 — The update feed may mark a release a security fix; it only raises the update mark to amber, never installs (0.5.4) (2026-11-30)
+
+- **Ruling** (the coordinating session for 0.5, 2026-11-30, approving the update-mark mock): the app's own update is a small mark beside the version at the foot of the rail, no longer a banner across the page. A release can be marked as a security fix so that the mark can say so.
+- **The field:** `severity` in the update feed (`latest.json`, `latest-nightly.json`) and in the announced update (`AnnouncedInfo`): `"normal"` | `"security"`. Missing or any other value reads as `"normal"`, so older feeds and builds keep working.
+- **What it does, and only that:** a security release raises the mark from L1 (the live ↓) to L2 (amber) and adds one line, "Security fix: install soon." It never installs, never restarts and never brings back a banner or a toast; nothing is installed until the user chooses (AJ-E1010).
+- **Set on purpose, never guessed:** the release tooling writes it from an explicit `severity` input on the Nightly and Promote workflows (default `normal`). It is never inferred from the notes' text.
+- **Tests:** the backend reads an unknown or missing value as normal (`updates::severity_of`); the window reads only `"security"` as L2.
