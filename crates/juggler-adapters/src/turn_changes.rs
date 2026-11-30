@@ -99,6 +99,18 @@ pub fn turn_changes(path: &Path, until: Option<i64>) -> std::io::Result<Option<T
     if is_compressed(path) {
         return Ok(None);
     }
+    Ok(read_back(path, until, None)?.and_then(|tally| tally.changes()))
+}
+
+/// Reads the transcript at `path` back from its end, a window at a time
+/// ([`WINDOWS`]), until the read holds what it needs: the turn's start, or
+/// (`since`, a session's tally) a line from before `since`, or the file's
+/// start. `None` when no window up to [`MAX_WINDOW`] holds it.
+fn read_back(
+    path: &Path,
+    until: Option<i64>,
+    since: Option<i64>,
+) -> std::io::Result<Option<Tally>> {
     let mut file = std::fs::File::open(path)?;
     let len = file.metadata()?.len();
     for size in WINDOWS {
@@ -116,12 +128,47 @@ pub fn turn_changes(path: &Path, until: Option<i64>) -> std::io::Result<Option<T
                 .map_or(bytes.len(), |at| at + 1)
         };
         let mut tally = Tally::new(until);
+        tally.since = since;
         tally.feed(&bytes[from..], start + from as u64);
-        if tally.started || start == 0 {
-            return Ok(tally.changes());
+        let enough = if since.is_some() {
+            tally.before_since
+        } else {
+            tally.started
+        };
+        if enough || start == 0 {
+            return Ok(Some(tally));
         }
     }
     Ok(None)
+}
+
+/// AJ-E3704 G7: how many files the turns that began at or after `since`
+/// (epoch ms, a session's start) and by `until` changed in the transcript
+/// at `path` (its edit and write calls, as [`turn_changes`] reads one
+/// turn): `Some(0)` when they changed none; `None` when that start isn't
+/// within [`MAX_WINDOW`] of the end (a count would leave turns out), the
+/// file is stored compressed, or it is a store's link (its turns are read
+/// one at a time, not here).
+///
+/// # Errors
+///
+/// The file can't be opened or read.
+pub fn session_files_changed(
+    path: &Path,
+    since: i64,
+    until: Option<i64>,
+) -> std::io::Result<Option<u32>> {
+    if crate::stored_turns::changes(path, until).is_some() || is_compressed(path) {
+        return Ok(None);
+    }
+    // No turn of its own: whatever was read is an earlier turn's.
+    Ok(read_back(path, until, Some(since))?.map(|tally| {
+        tally
+            .in_since
+            .then(|| tally.changes())
+            .flatten()
+            .map_or(0, |changes| changes.files)
+    }))
 }
 
 /// One edit or write call.
@@ -134,6 +181,10 @@ struct Call {
 
 /// The calls of the turn being read.
 #[derive(Debug)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "a reader's own flags, each a fact of the lines read so far"
+)]
 struct Tally {
     until: Option<i64>,
     format: Option<TranscriptFormat>,
@@ -147,6 +198,16 @@ struct Tally {
     at: u64,
     /// A line past `until` was read: the rest is later turns.
     past: bool,
+    /// [`session_files_changed`]: the turns from this time on are one
+    /// tally (a session's), not only the last.
+    since: Option<i64>,
+    /// The time of the line being read, when it says.
+    line_at: Option<i64>,
+    /// A line from before `since` was read: the session's first turn is
+    /// in what was read.
+    before_since: bool,
+    /// A turn that began at or after `since` was read.
+    in_since: bool,
 }
 
 impl Tally {
@@ -160,6 +221,10 @@ impl Tally {
             start: 0,
             at: 0,
             past: false,
+            since: None,
+            line_at: None,
+            before_since: false,
+            in_since: false,
         }
     }
 
@@ -180,11 +245,17 @@ impl Tally {
             let Ok(value) = serde_json::from_slice::<serde_json::Value>(line) else {
                 continue;
             };
-            if let (Some(until), Some(at)) = (self.until, line_time(&value))
+            self.line_at = line_time(&value);
+            if let (Some(until), Some(at)) = (self.until, self.line_at)
                 && at > until + SLACK_MS
             {
                 self.past = true;
                 return;
+            }
+            if let (Some(since), Some(at)) = (self.since, self.line_at)
+                && at < since
+            {
+                self.before_since = true;
             }
             match *self.format.get_or_insert_with(|| line_format(&value)) {
                 TranscriptFormat::ClaudeCode => self.claude_line(&value),
@@ -193,12 +264,19 @@ impl Tally {
         }
     }
 
-    /// The user asked something: a new turn.
+    /// The user asked something: a new turn. A session's tally
+    /// ([`Self::since`]) keeps the calls of every turn from its first on.
     fn start(&mut self) {
-        self.calls.clear();
-        self.by_id.clear();
+        let in_since = self
+            .since
+            .is_some_and(|since| self.line_at.is_some_and(|at| at >= since));
+        if !(in_since && self.in_since) {
+            self.calls.clear();
+            self.by_id.clear();
+            self.start = self.at;
+        }
+        self.in_since |= in_since;
         self.started = true;
-        self.start = self.at;
     }
 
     fn claude_line(&mut self, value: &serde_json::Value) {

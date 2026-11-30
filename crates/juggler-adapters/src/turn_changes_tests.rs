@@ -373,3 +373,47 @@ fn the_reader_never_runs_git_or_any_command() {
         assert!(!source.contains(word), "{word} in turn_changes.rs");
     }
 }
+
+/// AJ-E3704 G7: a session's edited files are every turn's from its start
+/// on, each file once; an earlier turn's (before the session) is left out.
+#[test]
+fn a_sessions_turns_count_each_file_once_from_its_start() {
+    let edit = |at: &str, id: &str, file: &str| {
+        call(
+            at,
+            id,
+            "Edit",
+            json!({"file_path": file, "old_string": "a", "new_string": "b"}),
+        )
+    };
+    let lines = [
+        asked(T0, "before the session"),
+        edit(T0, "e0", "/w/app/src/old.rs"),
+        asked(T1, "first turn"),
+        edit(T1, "e1", "/w/app/src/a.rs"),
+        edit(T1, "e2", "/w/app/src/b.rs"),
+        asked(T2, "second turn"),
+        edit(T2, "e3", "/w/app/src/a.rs"),
+        edit(T2, "e4", "/w/app/src/c.rs"),
+    ];
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("session.jsonl");
+    std::fs::write(&path, lines.join("\n") + "\n").unwrap();
+    let since = juggler_core::time::timestamp_ms(T1).unwrap();
+    assert_eq!(
+        super::session_files_changed(&path, since, None).unwrap(),
+        Some(3)
+    );
+    // Turns after `until` aren't the session's.
+    let until = juggler_core::time::timestamp_ms(T1).unwrap();
+    assert_eq!(
+        super::session_files_changed(&path, since, Some(until)).unwrap(),
+        Some(2)
+    );
+    // A session with no turn of its own changed nothing.
+    let later = juggler_core::time::timestamp_ms(T3).unwrap();
+    assert_eq!(
+        super::session_files_changed(&path, later, None).unwrap(),
+        Some(0)
+    );
+}
