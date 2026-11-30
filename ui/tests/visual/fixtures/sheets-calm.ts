@@ -122,12 +122,14 @@ const FLOATING: SheetScene[] = [
     },
   },
   {
-    name: "banner-update",
+    // 0.5.4: the update is a mark beside the version, not a banner.
+    name: "update-popover",
     sizes: [SHEET_WIDE],
-    area: "[data-testid='update-notice']",
+    area: "[data-testid='update-popover']",
     open: async (page, theme, size) => {
       await open(page, theme, size, { __AIJ_FIXTURE__: allStatuses, __AIJ_UPDATE_STATUS__: UPDATE_STATUS });
-      await expect(page.getByTestId("update-notice")).toBeVisible();
+      await page.getByTestId("update-mark").hover();
+      await expect(page.getByTestId("update-popover")).toBeVisible();
     },
   },
   {

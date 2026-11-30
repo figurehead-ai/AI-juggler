@@ -5476,7 +5476,8 @@ for (const theme of THEMES) {
 // failed (plain words, Details, Try again; the version untouched), a
 // failed check, installed with the restart held back (and why), ready to
 // restart, up to date, and a development build — and on Home, the
-// launch check's notice and the "Restart to update" prompt, each with
+// update mark's popover (available, a security fix, restart ready; 0.5.4,
+// D-161), each with
 // its Beta label. 1280×800, light/dark. The card is scrolled into view.
 // ---------------------------------------------------------------------
 
@@ -5539,6 +5540,7 @@ const updateNothingLive = {
  * and it is safe to restart. */
 const updateHomeStates: Record<string, Record<string, unknown>> = {
   "home-available": updateStates.available,
+  "home-security": { ...updateStates.available, available: { ...updateAvailable, severity: "security" } },
   "home-restart-ready": updateStates["restart-ready"],
 };
 
@@ -5569,7 +5571,9 @@ for (const theme of THEMES) {
       await page.setViewportSize({ width: 1280, height: 800 });
       await page.goto("/");
       if (name.startsWith("home-")) {
-        const prompt = page.getByTestId(name === "home-available" ? "update-notice" : "update-ready");
+        // 0.5.4 (D-161): the mark beside the version, its popover open.
+        await page.getByTestId("update-mark").hover();
+        const prompt = page.getByTestId("update-popover");
         await expect(prompt).toBeVisible();
         await expect(prompt.getByText("Beta", { exact: true })).toBeVisible();
       } else {

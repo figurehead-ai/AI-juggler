@@ -1032,7 +1032,7 @@ const SHEET_LOUD: Record<string, string[]> = {
   "toast-error": ['span "✕"'],
 };
 /** The filled accent buttons a scene shows at rest, when not one at most. */
-const SHEET_FILLS: Record<string, number> = { "banner-update": 0, "banner-offline": 0, palette: 0, "palette-offline": 0, "toast-undo": 0, "toast-error": 0 };
+const SHEET_FILLS: Record<string, number> = { "banner-offline": 0, palette: 0, "palette-offline": 0, "toast-undo": 0, "toast-error": 0 };
 
 for (const theme of ["dark", "light"] as const) {
   for (const scene of SHEET_SCENES) {

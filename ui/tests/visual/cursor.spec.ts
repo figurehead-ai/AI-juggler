@@ -150,10 +150,11 @@ test("every clickable control shows the hand — the update UI", async ({ page }
       __AIJ_UPDATE_STATUS__: status,
       __AIJ_GOING_BACK__: [{ schema: 27, version: "0.0.7", kept_at_ms: T0 - 86_400_000 }],
     });
-    const prompt = name === "available" ? "update-notice" : name === "restart-ready" ? "update-ready" : null;
-    if (prompt) {
-      await expect(page.getByTestId(prompt)).toBeVisible();
-      await expectHands(page, `Home with the update ${prompt}`);
+    if (name === "available" || name === "restart-ready") {
+      // 0.5.4: the mark beside the version and its popover.
+      await page.getByTestId("update-mark").hover();
+      await expect(page.getByTestId("update-popover")).toBeVisible();
+      await expectHands(page, `Home with the update mark open — ${name}`);
     }
     await goTo(page, "Settings");
     await page.getByTestId("settings-updates").evaluate((card) => card.scrollIntoView({ block: "start" }));

@@ -1,8 +1,10 @@
 /**
  * AJ-E611, AJ-E2504 — the band of banners above a screen, one polite live
  * region, every banner the shared §2 Banner: only what concerns the whole
- * app — this computer's alerts, another computer's, an update ready or
- * installed. Plain words, real actions; nothing here launches by itself.
+ * app — this computer's alerts and another computer's. Plain words, real
+ * actions; nothing here launches by itself. (0.5.4: the app's own update
+ * is the mark beside the version at the foot of the rail, `UpdateMark`,
+ * not a banner across the page.)
  *
  * D-87 (2026-11-06; the maintainer's finding from 0.3, again in 0.4): no
  * account's or session's notice is ever here. A band over one session's
@@ -25,12 +27,8 @@ import { alertsTick } from "../lib/ipc/alerts";
 import { fleetRemote } from "../lib/ipc/fleet-remote";
 import { usePairedMacs } from "../lib/paired-macs";
 import { statsEvent } from "../lib/ipc/usage-stats";
-import { updateRestart, updateStatus, onUpdateStatus } from "../lib/ipc/updates";
 import type { RemoteMachineInfo } from "../types/generated/RemoteMachineInfo";
-import type { UpdateStatusInfo } from "../types/generated/UpdateStatusInfo";
 import { Banner } from "./Banner";
-import { updateErrorText } from "./UpdatesCard";
-import { ChannelChip } from "./ChannelChip";
 
 /** AJ-E1103: an alert kind as the schema names it. */
 function alertKind(kind: string): string {
@@ -41,51 +39,6 @@ function alertKind(kind: string): string {
 
 function notification(kind: string, action: "shown" | "clicked" | "dismissed"): void {
   statsEvent("ui.notification", { kind, action });
-}
-
-function seen(key: string): string {
-  try {
-    return localStorage.getItem(key) ?? "";
-  } catch {
-    return ""; /* storage unavailable: show it */
-  }
-}
-
-function remember(key: string, version: string): void {
-  try {
-    localStorage.setItem(key, version);
-  } catch {
-    /* best effort */
-  }
-}
-
-/** AJ-E1010: an update announced by the launch check — one notice per
- * version, never an install — and, once installed, "Restart to update",
- * offered only while it is safe, never forced. */
-function useUpdateNotices() {
-  const [update, setUpdate] = useState<{ version: string; channel: string } | null>(null);
-  const [ready, setReady] = useState<{ version: string; channel: string } | null>(null);
-  useEffect(() => {
-    const apply = (status: UpdateStatusInfo) => {
-      const version = status.available?.version ?? null;
-      if (status.state === "available" && version && seen("aij.update.noticed") !== version) {
-        notification("update", "shown");
-        setUpdate({ version, channel: status.channel });
-      }
-      if (status.state === "installed" && version && !status.restart_wait && seen("aij.update.restart.later") !== version) {
-        setUpdate(null);
-        setReady({ version, channel: status.channel });
-      } else setReady(null);
-    };
-    let alive = true;
-    void updateStatus().then((status) => alive && apply(status), () => null);
-    const stop = onUpdateStatus(apply);
-    return () => {
-      alive = false;
-      stop();
-    };
-  }, []);
-  return { update, ready, closeUpdate: (version: string) => (remember("aij.update.noticed", version), setUpdate(null)), later: (version: string) => (remember("aij.update.restart.later", version), setReady(null)) };
 }
 
 /** The 30 s pass: the alert pass (into the model). (D-87: no banner
@@ -115,9 +68,7 @@ export function NotificationRegion({
 }): JSX.Element {
   const [remote, setRemote] = useState<RemoteMachineInfo[]>([]);
   const [dismissed, setDismissed] = useState<Set<string>>(() => new Set());
-  const [restartError, setRestartError] = useState<string | null>(null);
   const [more, setMore] = useState(false);
-  const updates = useUpdateNotices();
   // AJ-E709 Req.3: Fleet alerts — a local read of what peers reported.
   // AJ-E805 R3: only while another Mac is paired (none reports anything
   // else).
@@ -140,7 +91,6 @@ export function NotificationRegion({
       .filter((entry) => !dismissed.has(entry.key))
       .slice(0, 3),
   );
-  const { update, ready } = updates;
   // The band's banners, the most pressing first: what stops work, then
   // what's due, then news.
   const items: Array<{ key: string; node: JSX.Element }> = [];
@@ -156,48 +106,6 @@ export function NotificationRegion({
           onDismiss={() => (notification("fleet", "dismissed"), setDismissed((prior) => new Set(prior).add(key)))}
           testId={`remote-alert-${alert.kind}`}
         />
-      ),
-    });
-  if (update)
-    items.push({
-      key: "update",
-      node: (
-        <Banner
-          key="update"
-          tone="accent"
-          title={`AI Juggler ${update.version} is available`}
-          detail="Nothing is installed until you choose."
-          aside={<ChannelChip channel={update.channel} testId="update-notice-channel" />}
-          actions={[
-            { label: "Review", primary: true, testId: "update-notice-review", onClick: () => (notification("update", "clicked"), window.dispatchEvent(new CustomEvent("aij:open-settings", { detail: { section: "updates" } })), updates.closeUpdate(update.version)) },
-            { label: "Not now", quiet: true, testId: "update-notice-later", onClick: () => (notification("update", "dismissed"), statsEvent("update.flow", { step: "deferred", reason: "none" }), updates.closeUpdate(update.version)) },
-          ]}
-          testId="update-notice"
-        />
-      ),
-    });
-  if (ready)
-    items.push({
-      key: "ready",
-      node: (
-        <Banner
-          key="ready"
-          tone="accent"
-          title={`AI Juggler ${ready.version} is installed`}
-          detail="Restart when you're ready — nothing restarts by itself."
-          aside={<ChannelChip channel={ready.channel} testId="update-ready-channel" />}
-          actions={[
-            { label: "Restart to update", primary: true, testId: "update-ready-restart", onClick: () => (setRestartError(null), void updateRestart().catch((cause: unknown) => setRestartError(updateErrorText(cause)))) },
-            { label: "Later", quiet: true, testId: "update-ready-later", onClick: () => updates.later(ready.version) },
-          ]}
-          testId="update-ready"
-        >
-          {restartError && (
-            <p role="alert" className="mt-1 text-meta text-danger" data-testid="update-ready-error">
-              {restartError}
-            </p>
-          )}
-        </Banner>
       ),
     });
   const rest = items.length - 1;

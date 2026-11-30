@@ -10,7 +10,6 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { UpdatesCard } from "./UpdatesCard";
 import { channelLabel, shownChannel } from "./ChannelChip";
-import { NotificationRegion } from "./NotificationRegion";
 import type { UpdateStatusInfo } from "../types/generated/UpdateStatusInfo";
 
 const w = () => window as unknown as Record<string, unknown>;
@@ -33,15 +32,13 @@ const base: UpdateStatusInfo = {
   backup_path: null,
   checked_at_ms: null,
 };
-const available = { version: "0.2.0", notes: "## New\n- **History**: find any past session.", date_ms: 1_800_000_000_000 };
+const available = { version: "0.2.0", notes: "## New\n- **History**: find any past session.", date_ms: 1_800_000_000_000, severity: "normal" };
 
 afterEach(cleanup);
 beforeEach(() => {
   for (const key of Object.keys(w()).filter((key) => key.startsWith("__AIJ_UPDATE"))) delete w()[key];
   delete w().__AIJ_GOING_BACK__;
   delete w().__AIJ_GOING_BACK_ERROR__;
-  localStorage.removeItem("aij.update.noticed");
-  localStorage.removeItem("aij.update.restart.later");
 });
 
 describe("AJ-E1010 updates", () => {
@@ -255,64 +252,6 @@ describe("AJ-E1010 updates", () => {
     expect(container.querySelector("[data-testid='update-unconfigured']")).toBeNull();
     expect(container.querySelector("[data-testid='update-channel']")).toBeNull();
     expect(container.querySelector("[data-testid='update-check']")).toBeNull();
-  });
-});
-
-describe("AJ-E1010 update prompts on Home", () => {
-  it("an available update is announced with its Beta label; nothing installs", async () => {
-    w().__AIJ_UPDATE_STATUS__ = { ...base, state: "available", available };
-    const { container } = render(<NotificationRegion />);
-    await waitFor(() => expect(container.querySelector("[data-testid='update-notice']")).not.toBeNull());
-    // AJ-E2504: the shared Banner — who and what, then the rest.
-    expect(container.querySelector("[data-testid='update-notice'] p")!.textContent).toBe("AI Juggler 0.2.0 is availableBeta");
-    expect(container.querySelector("[data-testid='update-notice']")!.textContent).toContain("Nothing is installed until you choose.");
-    expect(container.querySelector("[data-testid='update-notice-channel']")!.textContent).toBe("Beta");
-    expect(calls()).toEqual([]);
-    // Review opens Settings on the update itself, focused.
-    const opened: unknown[] = [];
-    const listen = (event: Event) => opened.push((event as CustomEvent).detail);
-    window.addEventListener("aij:open-settings", listen);
-    fireEvent.click(container.querySelector("[data-testid='update-notice-review']")!);
-    window.removeEventListener("aij:open-settings", listen);
-    expect(opened).toEqual([{ section: "updates" }]);
-    expect(calls()).toEqual([]);
-    const card = render(<UpdatesCard focus />);
-    await waitFor(() => expect(document.activeElement?.id).toBe("settings-updates-title"));
-    card.unmount();
-  });
-
-  it("Restart to update is offered only once it is safe, and Later puts it away", async () => {
-    w().__AIJ_UPDATE_STATUS__ = {
-      ...base,
-      state: "installed",
-      available,
-      restart_wait: "Accounts are being brought in. Restart to update is offered once that's done.",
-    };
-    const held = render(<NotificationRegion />);
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 30));
-    });
-    expect(held.container.querySelector("[data-testid='update-ready']")).toBeNull();
-    held.unmount();
-
-    w().__AIJ_UPDATE_STATUS__ = { ...base, state: "installed", available };
-    const safe = render(<NotificationRegion />);
-    await waitFor(() => expect(safe.container.querySelector("[data-testid='update-ready']")).not.toBeNull());
-    expect(safe.container.querySelector("[data-testid='update-ready']")!.textContent).toContain("nothing restarts by itself");
-    expect(safe.container.querySelector("[data-testid='update-ready-channel']")!.textContent).toBe("Beta");
-    expect(calls()).toEqual([]);
-    await act(async () => {
-      fireEvent.click(safe.container.querySelector("[data-testid='update-ready-restart']")!);
-    });
-    expect(calls()).toEqual(["restart"]);
-    fireEvent.click(safe.container.querySelector("[data-testid='update-ready-later']")!);
-    expect(safe.container.querySelector("[data-testid='update-ready']")).toBeNull();
-    safe.unmount();
-    const again = render(<NotificationRegion />);
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 30));
-    });
-    expect(again.container.querySelector("[data-testid='update-ready']")).toBeNull();
   });
 });
 

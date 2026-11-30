@@ -2210,11 +2210,14 @@ for (const theme of ["dark", "light"] as const) {
       expect(await scanSeriousWithConfirm(page)).toHaveLength(0);
     });
   }
-  for (const [name, status, prompt] of [
-    ["available notice", A11Y_UPDATE_STATES.available, "update-notice"],
-    ["restart prompt", A11Y_UPDATE_STATES["restart-ready"], "update-ready"],
+  // 0.5.4 (D-161): the update is the mark beside the version, its popover
+  // opened from the keyboard; Tab steps into it and out again (no trap).
+  for (const [name, status, label] of [
+    ["available", A11Y_UPDATE_STATES.available, "AI Juggler 0.2.0 is available: review the update"],
+    ["security fix", { ...A11Y_UPDATE_STATES.available, available: { ...A11Y_LONG_NOTES, severity: "security" } }, "AI Juggler 0.2.0 is a security fix: review the update"],
+    ["restart", A11Y_UPDATE_STATES["restart-ready"], "AI Juggler 0.2.0 is installed: restart to update"],
   ] as const) {
-    test(`update ${name} on Home — axe 0 — ${theme}`, async ({ page }) => {
+    test(`update mark ${name} — axe 0 — ${theme}`, async ({ page }) => {
       await page.addInitScript(
         ({ fixture, theme: t, seeded }) => {
           const w = window as unknown as Record<string, unknown>;
@@ -2229,14 +2232,27 @@ for (const theme of ["dark", "light"] as const) {
       await page.emulateMedia({ reducedMotion: "reduce", colorScheme: theme });
       await page.setViewportSize({ width: 1280, height: 800 });
       await page.goto("/");
-      const region = page.getByTestId(prompt);
-      await expect(region).toBeVisible();
-      await expect(region.getByText("Beta", { exact: true })).toBeVisible();
-      // Plain buttons in the page: Tab moves on past them (no trap).
-      const buttons = region.getByRole("button");
-      await buttons.last().focus();
+      const mark = page.getByRole("button", { name: label, exact: true });
+      await expect(mark).toBeVisible();
+      // Keyboard focus opens it (a Tab first, so focus is from the keyboard).
       await page.keyboard.press("Tab");
-      await expect(buttons.last()).not.toBeFocused();
+      await mark.focus();
+      const region = page.getByRole("dialog", { name: /^Update (available|installed)$/ });
+      await expect(region).toBeVisible();
+      await expect(mark).toHaveAttribute("aria-expanded", "true");
+      await expect(region.getByText("Beta", { exact: true })).toBeVisible();
+      const buttons = region.getByRole("button");
+      await page.keyboard.press("Tab");
+      await expect(buttons.first()).toBeFocused();
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("Tab");
+      // Past the last: back on the mark, closed; the next Tab moves on.
+      await expect(mark).toBeFocused();
+      await expect(region).toBeHidden();
+      await page.keyboard.press("Tab");
+      await expect(mark).not.toBeFocused();
+      await mark.click();
+      await expect(region).toBeVisible();
       expect(await scanSeriousWithConfirm(page)).toHaveLength(0);
     });
   }
