@@ -72,7 +72,8 @@ export function ProjectPool({ project, sessions, now }: { project: ProjectInfo; 
       </Section>
       {waiting.length > 0 && (
         <Section title="Waits on you" sub="from this pool's agents" testId="project-pool-waiting">
-          <ul className="flex flex-col divide-y divide-hairline/70">
+          {/* AJ-E3604 (D-117): rows apart by space, no rules. */}
+          <ul className="flex flex-col">
             {waiting.map((need) => (
               <li key={need.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
                 <span className="min-w-0 flex-1 text-body text-ink">{need.title}</span>

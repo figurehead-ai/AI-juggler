@@ -71,7 +71,8 @@ export function ProjectAgentsCard({ project }: { project: ProjectInfo }): JSX.El
             <button
               type="button"
               onClick={() => open(link.tab)}
-              className="flex w-full items-center gap-2.5 rounded-lg border border-hairline bg-surface-2 px-3 py-2 text-left text-body text-ink outline-none hover:border-accent/40 focus-visible:ring-2 focus-visible:ring-accent/60"
+              // AJ-E3604 (D-117): a door on its tone, no outline (no box in a box).
+              className="flex w-full items-center gap-2.5 rounded-lg bg-surface-2 px-3 py-2 text-left text-body text-ink outline-none hover:bg-surface-3 focus-visible:ring-2 focus-visible:ring-accent/60"
               data-testid={`project-agents-${link.tab}`}
             >
               <span className="font-medium">{link.label}</span>

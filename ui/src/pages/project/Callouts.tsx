@@ -3,10 +3,17 @@
  * state as a callout (what isn't committed, how far from upstream, rules
  * files that differ, each with what to do), and the sessions open there
  * now, each opening its page.
+ *
+ * D-117 (AJ-E3604, Projects, calm): the checkout's facts are notes (L1:
+ * files not committed, sessions sharing the checkout, rules that differ;
+ * nothing is lost while they wait): each a neutral tile with its quiet
+ * glyph, its title in ink, the kit's secondary button; never an amber
+ * mark or a green tile. The items stand apart by space, no rules.
  */
 import { useState, type JSX } from "react";
 import { createPortal } from "react-dom";
 import { useActionHost } from "../../components/ItemMenu";
+import { Button } from "../../components/primitives";
 import { ProjectSyncSheet } from "../../components/ProjectSyncSheet";
 import { Section } from "../../components/charts/ChartCard";
 import { IconGit, IconPlay, IconRules } from "../../components/usage/controls";
@@ -16,22 +23,17 @@ import type { ProjectInfo } from "../../types/generated/ProjectInfo";
 import { PagedSessions, type Row } from "../SessionsList";
 import { sessionsQuery } from "../../lib/ipc/sessions";
 
-const BUTTON =
-  "inline-flex h-8 shrink-0 items-center rounded-lg border border-hairline bg-surface-2 px-3 text-meta font-medium text-ink outline-none hover:bg-surface-3 focus-visible:ring-2 focus-visible:ring-accent/60";
-
-function Item({ tone, icon, title, words, action, testId }: { tone: "warning" | "ok"; icon: JSX.Element; title: string; words: string; action?: JSX.Element; testId?: string }): JSX.Element {
+/** One fact about the checkout: a note (L1) or as it should be (L0). */
+function Item({ tone, icon, title, words, action, testId }: { tone: "note" | "ok"; icon: JSX.Element; title: string; words: string; action?: JSX.Element; testId?: string }): JSX.Element {
   return (
-    <div className="flex flex-wrap items-start gap-3 border-t border-hairline py-3 first:border-t-0 first:pt-0" data-testid={testId}>
-      {/* 0.5.1 F66 (PAT-COLOR-2): what needs the user is a tone tile, its
-          glyph in amber and an amber mark by the title; never an amber fill. */}
-      <span aria-hidden="true" className={"flex size-8 shrink-0 items-center justify-center rounded-lg " + (tone === "warning" ? "bg-surface-2 text-warning" : "bg-success-soft text-success")} data-testid="callout-tile">
+    <div className="flex flex-wrap items-start gap-3 py-2.5 first:pt-0" data-testid={testId} data-tone={tone} data-level={tone === "note" ? 1 : 0}>
+      {/* AJ-E3604: the tile is the surface's tone with a quiet glyph (an
+          L1 note's icon is quiet everywhere); the words say what to do. */}
+      <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-surface-2 text-muted" data-testid="callout-tile">
         {icon}
       </span>
       <span className="flex min-w-[12rem] flex-1 flex-col gap-0.5">
-        <span className="inline-flex items-center gap-1.5 text-body font-semibold text-ink">
-          {tone === "warning" && <span aria-hidden="true" className="level-mark" data-level={2} data-testid="callout-mark" />}
-          {title}
-        </span>
+        <span className={"text-body text-ink " + (tone === "note" ? "font-semibold" : "font-medium")}>{title}</span>
         <span className="text-meta text-muted">{words}</span>
       </span>
       {action}
@@ -61,19 +63,19 @@ export function CheckoutCallout({ project, sharedBy, className = "" }: { project
         ) : git ? (
           uncommitted > 0 ? (
             <Item
-              tone="warning"
+              tone="note"
               icon={<IconGit width={15} height={15} />}
               title={`${uncommitted.toLocaleString()} ${uncommitted === 1 ? "file" : "files"} not committed`}
               words={[`${git.changed} changed, ${git.untracked} new`, upstream].filter(Boolean).join(" · ")}
               action={
                 host.openProjectIn ? (
-                  <button type="button" className={BUTTON} onClick={() => void host.openProjectIn!(project, "editor")}>
+                  <Button size="sm" variant="secondary" onClick={() => void host.openProjectIn!(project, "editor")}>
                     Open in editor
-                  </button>
+                  </Button>
                 ) : (
-                  <button type="button" className={BUTTON} onClick={() => void (host.copyProjectPath ? host.copyProjectPath(project) : navigator.clipboard?.writeText(project.root))}>
+                  <Button size="sm" variant="secondary" onClick={() => void (host.copyProjectPath ? host.copyProjectPath(project) : navigator.clipboard?.writeText(project.root))}>
                     Copy its path
-                  </button>
+                  </Button>
                 )
               }
               testId="project-uncommitted-callout"
@@ -83,18 +85,18 @@ export function CheckoutCallout({ project, sharedBy, className = "" }: { project
           )
         ) : null}
         {sharedBy > 1 && (
-          <Item tone="warning" icon={<IconPlay width={15} height={15} />} title={`${sharedBy} sessions share this checkout`} words="Their edits can collide. Give the next one its own worktree." testId="shared-checkout" />
+          <Item tone="note" icon={<IconPlay width={15} height={15} />} title={`${sharedBy} sessions share this checkout`} words="Their edits can collide. Give the next one its own worktree." testId="shared-checkout" />
         )}
         {rules && (
           <Item
-            tone={rules.inSync ? "ok" : "warning"}
+            tone={rules.inSync ? "ok" : "note"}
             icon={<IconRules width={15} height={15} />}
             title={rules.words}
             words={rules.inSync ? "Every tool works from the same rules." : "One tool works from rules the others don't have."}
             action={
-              <button type="button" className={BUTTON} onClick={() => setCompare(true)} data-testid="project-rules-compare">
+              <Button size="sm" variant="secondary" onClick={() => setCompare(true)} data-testid="project-rules-compare">
                 {rules.inSync ? "Show rules" : "Compare…"}
-              </button>
+              </Button>
             }
           />
         )}

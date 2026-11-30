@@ -63,7 +63,8 @@ export function ProjectUsage({ projectId, sessions = [] }: { projectId: string; 
   if (!hasUsage) {
     return (
       <div className="flex w-full max-w-content flex-col gap-grid" data-testid="project-usage">
-        <p className="rounded-lg border border-dashed border-hairline px-3 py-4 text-meta text-ink-2" data-testid="project-usage-empty">
+        {/* AJ-E3604 (D-117): the empty line without a box (no dashed borders). */}
+        <p className="px-3 py-4 text-meta text-ink-2" data-testid="project-usage-empty">
           {ran > 0
             ? `No token use is recorded in the files of its ${ran === 1 ? "session" : `${ran} sessions`}. It shows here once a session records some.`
             : "No usage in this project yet. It shows here once a session in its folder has run."}
