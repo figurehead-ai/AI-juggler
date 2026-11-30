@@ -650,6 +650,13 @@ macro_rules! app_commands {
             Write features::conversations::commands::conversations_unfollow,
             Write features::conversations::commands::conversations_keep,
             Write features::conversations::commands::conversations_earlier,
+            // AJ-E3401: a call's detail and a conversation's pictures (its
+            // words and images: never over the bridge); a link opened after
+            // the user confirmed it; a picture saved where they pick.
+            Write features::conversations::commands::conversations_call_detail,
+            Write features::conversations::commands::conversations_image,
+            Write features::conversations::commands::conversations_image_save,
+            Write features::conversations::commands::conversations_open_link,
             // 0.4.1: AI Juggler's own Archive for another app's session.
             Write features::conversations::archive::conversations_archive,
             // AJ-E1520 (0.2): the Subagents tab (a session's words: like its

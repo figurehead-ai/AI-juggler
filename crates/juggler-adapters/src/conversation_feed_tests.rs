@@ -263,7 +263,15 @@ fn repro_h_a_codex_command_output_larger_than_the_old_window() {
             serde_json::json!({"type": "function_call_output", "call_id": "c1", "output": "o".repeat(3 * 1024 * 1024)}),
         )],
     );
-    assert!(tick(&mut tail, &path).is_empty());
+    // AJ-E3401: the output is the command's result (the open turn grows
+    // under its id); no turn is new or lost.
+    let delta = tick(&mut tail, &path);
+    assert!(
+        delta
+            .upserts
+            .iter()
+            .all(|turn| before.contains(&turn.offset))
+    );
     assert_eq!(ids(&tail), before);
     assert_eq!(ids(&open(&path)), before);
 }
@@ -710,6 +718,26 @@ fn cut_whole<L: crate::transcript_tail::TailLog>(bytes: &[u8]) -> L {
 }
 
 /// The image parts of a Claude line's message (and of its results).
+/// AJ-E3401: a left-out picture's data is its first bytes only (its
+/// header): a prefix of the base64 of `size`, at most `HEAD_KEEP`.
+fn assert_head_kept(data: &serde_json::Value, size: usize) {
+    let data = data.as_str().expect("data is a string");
+    assert!(
+        data.len() <= crate::inline_data::HEAD_KEEP,
+        "{} kept",
+        data.len()
+    );
+    assert!(
+        data.len() >= crate::inline_data::HEAD_KEEP / 2,
+        "{} kept",
+        data.len()
+    );
+    assert!(
+        base64_of(size).starts_with(data),
+        "a prefix of the picture's own"
+    );
+}
+
 fn image_sources(line: &str) -> Vec<serde_json::Value> {
     let value: serde_json::Value = serde_json::from_str(line).unwrap();
     let mut found = Vec::new();
@@ -782,11 +810,15 @@ fn a_message_long_only_for_its_image_shows_with_its_words_and_calls() {
     );
     for n in [1, 3] {
         let line = &kept.lines[n].2;
-        assert!(line.len() < 1024, "line {n} kept {} bytes", line.len());
-        assert_eq!(
-            image_sources(line),
-            vec![serde_json::json!({"type": "base64", "media_type": "image/png", "data": ""})]
+        assert!(
+            line.len() < 1024 + crate::inline_data::HEAD_KEEP,
+            "line {n} kept {} bytes",
+            line.len()
         );
+        let sources = image_sources(line);
+        assert_eq!(sources.len(), 1);
+        assert_eq!(sources[0]["media_type"], "image/png");
+        assert_head_kept(&sources[0]["data"], BIG);
     }
     // A small image is kept as it is.
     let small = with_image("small", 1_000, false);
@@ -874,7 +906,7 @@ fn an_image_split_inside_a_key_an_escape_or_at_the_bound_reads_the_same() {
         (whole.lines[0].0, whole.lines[0].1),
         (0, bytes.len() as u64)
     );
-    assert_eq!(image_sources(&whole.lines[0].2)[0]["data"], "");
+    assert_head_kept(&image_sources(&whole.lines[0].2)[0]["data"], 100_000);
     let key = line.find("\"data\":\"").unwrap();
     let content = key + 8;
     let bound = content + crate::inline_data::KEEP_MAX;
@@ -925,10 +957,13 @@ fn a_codex_image_keeps_its_data_url_header() {
     let at = offsets(&lines);
     let kept: Kept = cut_whole(&bytes);
     let value: serde_json::Value = serde_json::from_str(&kept.lines[1].2).unwrap();
-    assert_eq!(
-        value["payload"]["content"][1],
-        serde_json::json!({"type": "input_image", "image_url": "data:image/png;base64,"})
-    );
+    let url = value["payload"]["content"][1]["image_url"]
+        .as_str()
+        .unwrap();
+    let head = url
+        .strip_prefix("data:image/png;base64,")
+        .expect("its header");
+    assert_head_kept(&serde_json::Value::from(head), BIG);
     let log = chunked(&bytes, 7);
     assert_eq!(log.skipped(), 0);
     let shown: Vec<(u64, String)> = log

@@ -34,6 +34,7 @@ import type { BugComposedInfo } from "./BugComposedInfo";
 import type { BugContextArgs } from "./BugContextArgs";
 import type { BugReportInfo } from "./BugReportInfo";
 import type { CacheInfo } from "./CacheInfo";
+import type { CallDetailInfo } from "./CallDetailInfo";
 import type { CaptureOffInfo } from "./CaptureOffInfo";
 import type { CapturePreviewInfo } from "./CapturePreviewInfo";
 import type { CaptureStatusInfo } from "./CaptureStatusInfo";
@@ -50,6 +51,7 @@ import type { ConnectorPreviewInfo } from "./ConnectorPreviewInfo";
 import type { ConnectorRemovalInfo } from "./ConnectorRemovalInfo";
 import type { ConnectorStatusInfo } from "./ConnectorStatusInfo";
 import type { ConversationDeltaInfo } from "./ConversationDeltaInfo";
+import type { ConversationImageInfo } from "./ConversationImageInfo";
 import type { ConversationInfo } from "./ConversationInfo";
 import type { ConversationSnapshotInfo } from "./ConversationSnapshotInfo";
 import type { CostRollupsInfo } from "./CostRollupsInfo";
@@ -522,6 +524,8 @@ export interface Commands {
   conversations_build_again: { args: Record<string, never>; result: void };
   /** Read features::conversations::commands::conversations_building */
   conversations_building: { args: Record<string, never>; result: ListBuildInfo };
+  /** Write features::conversations::commands::conversations_call_detail */
+  conversations_call_detail: { args: { subscription: number; generation: number; kind: string; callLine?: number | null; resultLine?: number | null; callId: string }; result: CallDetailInfo };
   /** Write features::conversations::commands::conversations_continue */
   conversations_continue: { args: { accountId: string; conversationId: string }; result: LaunchResult };
   /** Write features::conversations::commands::conversations_earlier */
@@ -532,12 +536,18 @@ export interface Commands {
   conversations_get: { args: { accountId: string; conversationId: string }; result: ConversationInfo | null };
   /** Write features::conversations::commands::conversations_go_to */
   conversations_go_to: { args: { accountId: string; conversationId: string; pid?: number | null; ask?: boolean | null }; result: GoToOutcomeInfo };
+  /** Write features::conversations::commands::conversations_image */
+  conversations_image: { args: { subscription: number; generation: number; line: number; nth: number }; result: ConversationImageInfo };
+  /** Write features::conversations::commands::conversations_image_save */
+  conversations_image_save: { args: { subscription: number; generation: number; line: number; nth: number }; result: boolean };
   /** Write features::conversations::commands::conversations_keep */
   conversations_keep: { args: { subscriptions: number[] }; result: number[] };
   /** Write features::conversations::commands::conversations_last_messages */
   conversations_last_messages: { args: { accountId: string; conversationId: string; known?: string | null; before?: number | null; from?: number | null; max?: number | null }; result: LastMessagesInfo };
   /** Read features::conversations::commands::conversations_list */
   conversations_list: { args: Record<string, never>; result: ConversationInfo[] };
+  /** Write features::conversations::commands::conversations_open_link */
+  conversations_open_link: { args: { url: string }; result: void };
   /** Read features::conversations::commands::conversations_resume_command */
   conversations_resume_command: { args: { accountId: string; conversationId: string }; result: string };
   /** Read features::conversations::commands::conversations_started */

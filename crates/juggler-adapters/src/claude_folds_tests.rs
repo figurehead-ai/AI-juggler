@@ -9,6 +9,10 @@ fn step(tool: &str, input: CallInput) -> Step {
         input,
         at_ms: None,
         result: None,
+        at: None,
+        detail: None,
+        plan: None,
+        images: Vec::new(),
     }
 }
 

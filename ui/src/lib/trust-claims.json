@@ -134,7 +134,7 @@
         },
         {
           "id": "last-messages",
-          "text": "A session's last messages are read from its transcript on your Mac while its page is open, kept in memory only while it's open (and a minute after), and written nowhere. One switch in Settings › Desktop apps turns them off.",
+          "text": "A session's last messages are read from its transcript on your Mac while its page is open, kept in memory only while it's open (and a minute after), and written nowhere, except the pictures in them, which the local cache keeps (below). One switch in Settings › Desktop apps turns them off.",
           "tests": [
             "ui/src/screens/settings/desktop-apps.test.tsx::Last messages are on until you turn them off, and only off is kept",
             "ui/src/pages/session/last-messages.test.tsx::is followed only while its page is shown: once, and let go when it isn't",
@@ -224,6 +224,17 @@
             "crates/juggler-app/src/features/cache/tests.rs::turning_it_off_stops_writes_and_reads_and_removes_its_files",
             "crates/juggler-app/src/features/cache/tests.rs::clear_removes_every_caches_files_and_they_are_rebuilt_as_used",
             "crates/juggler-app/tests/local_cache.rs::the_switch_removes_the_files_and_is_kept_with_the_limit_across_a_restart"
+          ]
+        },
+        {
+          "id": "conversation-images",
+          "text": "The pictures in a session's conversation are read from its transcript only when they scroll into view: PNG, JPEG, GIF and WebP up to 20 MB, never fetched from the web, never a file outside the session's folder. Each one shown is kept in the local cache as Conversation images, readable by you only; Clear cache empties it, and turning last messages off removes them at once.",
+          "tests": [
+            "crates/juggler-adapters/src/conversation_media_tests.rs::a_picture_is_read_again_by_its_offset_and_checked",
+            "crates/juggler-adapters/src/conversation_media_tests.rs::a_picture_past_the_size_cap_is_refused_before_it_is_decoded",
+            "crates/juggler-adapters/src/conversation_media_tests.rs::a_codex_picture_file_is_read_only_inside_the_session_folder",
+            "crates/juggler-app/src/features/conversations/feed/media_tests.rs::a_picture_is_shown_by_its_offset_and_kept_in_the_registered_cache",
+            "crates/juggler-app/src/features/conversations/feed/media_tests.rs::a_picture_is_asked_for_only_in_the_follows_own_read"
           ]
         },
         {

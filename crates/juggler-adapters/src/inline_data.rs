@@ -11,9 +11,11 @@
 //! anywhere (inside a string, an escape or a key), and copies them on,
 //! except the content of a string value that is inline data once it
 //! passes [`KEEP_MAX`] bytes: the value of a `data` key that is all
-//! base64 is left empty (`"data":""`), a `data:` URL keeps its header
-//! only (`"data:image/png;base64,"`). The part stays, with its type and
-//! media type, so it is still counted and the line still parses. Any
+//! base64 keeps only its first [`HEAD_KEEP`] characters, a `data:` URL
+//! its header and those (AJ-E3401: enough of the picture's own header
+//! for its kind and size, `crate::conversation_media`). The part stays,
+//! with its type and media type, so it is still counted and the line
+//! still parses. Any
 //! other string, however long, is kept: what is too long then is the
 //! reader's to pass over (huge text, huge tool output).
 //!
@@ -32,6 +34,10 @@ pub(crate) const KEEP_MAX: usize = 64 * 1024;
 
 /// How far into a string a `data:` URL's `;base64,` is looked for.
 const HEADER_MAX: usize = 256;
+
+/// AJ-E3401: how many characters of inline base64 are kept: the
+/// picture's header (its kind and size), never its pixels.
+pub(crate) const HEAD_KEEP: usize = 4096;
 
 /// A line being filtered: where its reading is (inside a string, after
 /// an escape, after a key) and what the string being read is.
@@ -147,7 +153,8 @@ impl InlineData {
         if !self.judged && out.len() - self.from > KEEP_MAX {
             self.judged = true;
             if let Some(kept) = inline_data(&out[self.from..], self.data_value) {
-                out.truncate(self.from + kept);
+                let head = head_of(&out[self.from + kept..]);
+                out.truncate(self.from + kept + head);
                 self.dropping = true;
             }
         }
@@ -186,6 +193,21 @@ fn inline_data(content: &[u8], data_value: bool) -> Option<usize> {
         return is_base64(&content[kept..]).then_some(kept);
     }
     (data_value && is_base64(content)).then_some(0)
+}
+
+/// How much of inline base64 `content` (raw, escapes as written) to
+/// keep: at most [`HEAD_KEEP`] bytes, never ending inside an escape.
+fn head_of(content: &[u8]) -> usize {
+    let mut cut = content.len().min(HEAD_KEEP);
+    let slashes = content[..cut]
+        .iter()
+        .rev()
+        .take_while(|byte| **byte == b'\\')
+        .count();
+    if slashes % 2 == 1 {
+        cut -= 1;
+    }
+    cut
 }
 
 /// Whether `content` (raw JSON string content) is base64: its alphabet,

@@ -76,6 +76,7 @@ fn shape(block: &Block) -> String {
                 .collect::<Vec<_>>()
                 .join(" | ")
         ),
+        Block::Image(image) => format!("picture: {}", image.nth),
     }
 }
 

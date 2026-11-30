@@ -66,6 +66,7 @@ fn main() {
                         run.thoughts.len()
                     );
                 }
+                Block::Image(image) => println!("  picture {:?}", image.size),
             }
         }
     }

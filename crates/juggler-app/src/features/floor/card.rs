@@ -177,6 +177,7 @@ mod tests {
             at_ms: None,
             model: None,
             redacted: 0,
+            usage: None,
         }
     }
 

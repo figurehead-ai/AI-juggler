@@ -35,9 +35,12 @@
 use std::collections::{BTreeSet, HashSet, VecDeque};
 use std::sync::Arc;
 
+use juggler_core::model::TokenCounts;
 use serde_json::Value;
 
+pub use crate::conversation_detail::{DetailKind, DiffCount};
 use crate::conversation_lines::{self, Call, CallResult, Message, Part, Said};
+use crate::conversation_media::{Seen, SeenKind};
 use crate::transcript::{TranscriptFormat, line_format};
 
 /// The most characters one text block keeps (its end).
@@ -176,6 +179,112 @@ pub struct StepResult {
     pub kind: Option<String>,
 }
 
+/// AJ-E3401: a picture in a conversation, by reference: the line it is
+/// in and which picture of that line, its kind and size read from its
+/// header. Never its pixels: the page asks for them when it scrolls into
+/// view (`crate::conversation_media::image_at`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ImageRef {
+    /// Where its line starts in the file.
+    pub line: u64,
+    /// Which picture of that line.
+    pub nth: u16,
+    /// Its media type (told from its header when the line holds it).
+    pub media_type: Option<String>,
+    /// Its width and height, when its header says.
+    pub size: Option<(u32, u32)>,
+    /// Where it is.
+    pub kind: ImageKind,
+}
+
+/// Where a picture is.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ImageKind {
+    /// In the transcript.
+    Inline,
+    /// A file on this Mac (read only inside the session's folder).
+    File,
+    /// On the web, by its address (redacted): a link, never fetched.
+    Web(String),
+}
+
+impl ImageRef {
+    fn of(line: u64, seen: Seen) -> Self {
+        Self {
+            line,
+            nth: seen.nth,
+            media_type: seen.media_type,
+            size: seen.size,
+            kind: match seen.kind {
+                SeenKind::Inline => ImageKind::Inline,
+                SeenKind::File => ImageKind::File,
+                SeenKind::Web(url) => ImageKind::Web(url),
+            },
+        }
+    }
+
+    fn bytes(&self) -> usize {
+        48 + match &self.kind {
+            ImageKind::Web(url) => url.len(),
+            _ => 0,
+        }
+    }
+}
+
+/// AJ-E3401: a call's detail, by where its lines start: read when the
+/// reader opens it (`crate::conversation_detail::call_detail`), with the
+/// counts a line shows before.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Detail {
+    /// What it is.
+    pub kind: DetailKind,
+    /// Where the call's line starts.
+    pub call_line: Option<u64>,
+    /// Where its result's line starts, once it came.
+    pub result_line: Option<u64>,
+    /// An edit's size.
+    pub diff: Option<DiffCount>,
+    /// How many lines it printed.
+    pub lines: Option<u32>,
+    /// Its exit code, when the tool records it.
+    pub exit_code: Option<i64>,
+}
+
+/// AJ-E3401: a task list or plan a call wrote, as items.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct PlanCard {
+    /// Its items, in order (the first [`PLAN_ITEMS`]).
+    pub items: Vec<PlanItem>,
+    /// Items past those kept.
+    pub hidden: u32,
+    /// What the plan says about itself (Codex's `explanation`).
+    pub explanation: Option<String>,
+}
+
+/// One item of a plan.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PlanItem {
+    /// What it says.
+    pub text: String,
+    /// It's done.
+    pub done: bool,
+    /// It's the one being worked on.
+    pub doing: bool,
+}
+
+/// The most items of a plan a card keeps.
+pub const PLAN_ITEMS: usize = 50;
+
+impl PlanCard {
+    fn bytes(&self) -> usize {
+        self.items
+            .iter()
+            .map(|item| item.text.len() + 2)
+            .sum::<usize>()
+            + self.explanation.as_ref().map_or(0, String::len)
+    }
+}
+
 /// AJ-E1616: a step's result kind when the result came but doesn't say
 /// whether it worked (a store that keeps a command's exit only in its
 /// free text): neither failed nor passed.
@@ -196,6 +305,24 @@ pub struct Step {
     pub at_ms: Option<i64>,
     /// How it ended; `None` while it runs (or its result was not read).
     pub result: Option<StepResult>,
+    /// AJ-E3401: where the call's line starts.
+    pub at: Option<u64>,
+    /// AJ-E3401: its detail by reference (output, diff, plan, web).
+    pub detail: Option<Detail>,
+    /// AJ-E3401: the task list or plan it wrote.
+    pub plan: Option<PlanCard>,
+    /// AJ-E3401: pictures it showed or got back (a screenshot).
+    pub images: Vec<ImageRef>,
+}
+
+impl Step {
+    fn bytes(&self) -> usize {
+        self.line.len()
+            + self.tool.len()
+            + self.input.bytes()
+            + self.plan.as_ref().map_or(0, PlanCard::bytes)
+            + self.images.iter().map(ImageRef::bytes).sum::<usize>()
+    }
 }
 
 /// Words, at most `max` characters (their end).
@@ -259,6 +386,8 @@ pub enum Block {
     Narration(TextBlock),
     /// A run of work.
     Steps(StepRun),
+    /// AJ-E3401: a picture in the message (yours, pasted), by reference.
+    Image(ImageRef),
 }
 
 impl Block {
@@ -266,12 +395,10 @@ impl Block {
         match self {
             Self::Text(text) | Self::Narration(text) => text.kept.len(),
             Self::Steps(run) => {
-                run.steps
-                    .iter()
-                    .map(|step| step.line.len() + step.tool.len() + step.input.bytes())
-                    .sum::<usize>()
+                run.steps.iter().map(Step::bytes).sum::<usize>()
                     + run.thoughts.iter().map(String::len).sum::<usize>()
             }
+            Self::Image(image) => image.bytes(),
         }
     }
 }
@@ -297,10 +424,48 @@ pub struct FeedTurn {
     pub revision: u32,
     /// Keys or tokens taken out of it.
     pub redacted: u32,
+    /// AJ-E3401: the tokens an assistant turn used, when its lines say.
+    pub usage: Option<TokenCounts>,
+    /// The last message counted into `usage` (Claude Code repeats a
+    /// message's usage on each of its lines: counted once, its latest).
+    usage_last: Option<(Option<String>, TokenCounts)>,
     bytes: usize,
 }
 
 impl FeedTurn {
+    /// A new turn of `speaker` starting at `offset`.
+    fn starting(speaker: Speaker, offset: u64, end: u64) -> Self {
+        Self {
+            speaker,
+            blocks: Vec::new(),
+            blocks_hidden: 0,
+            at_ms: None,
+            model: None,
+            offset,
+            end,
+            revision: 0,
+            redacted: 0,
+            usage: None,
+            usage_last: None,
+            bytes: 0,
+        }
+    }
+
+    /// Counts `usage`, message `id`'s: a repeat of the last message
+    /// counted replaces its count.
+    fn count_usage(&mut self, id: Option<&str>, usage: TokenCounts) {
+        let mut total = self.usage.unwrap_or_default();
+        if let Some((last, counted)) = &self.usage_last
+            && id.is_some()
+            && last.as_deref() == id
+        {
+            total = minus(total, *counted);
+        }
+        total = plus(total, usage);
+        self.usage = Some(total);
+        self.usage_last = Some((id.map(str::to_owned), usage));
+    }
+
     /// The turn's words, its text blocks joined.
     #[must_use]
     pub fn text(&self) -> String {
@@ -312,6 +477,26 @@ impl FeedTurn {
             })
             .collect::<Vec<_>>()
             .join("\n\n")
+    }
+}
+
+fn plus(a: TokenCounts, b: TokenCounts) -> TokenCounts {
+    TokenCounts {
+        input: a.input.saturating_add(b.input),
+        output: a.output.saturating_add(b.output),
+        cache_read: a.cache_read.saturating_add(b.cache_read),
+        cache_write: a.cache_write.saturating_add(b.cache_write),
+        reasoning: a.reasoning.saturating_add(b.reasoning),
+    }
+}
+
+fn minus(a: TokenCounts, b: TokenCounts) -> TokenCounts {
+    TokenCounts {
+        input: a.input.saturating_sub(b.input),
+        output: a.output.saturating_sub(b.output),
+        cache_read: a.cache_read.saturating_sub(b.cache_read),
+        cache_write: a.cache_write.saturating_sub(b.cache_write),
+        reasoning: a.reasoning.saturating_sub(b.reasoning),
     }
 }
 
@@ -562,9 +747,10 @@ impl TurnLog {
             Said::Nothing => {}
             Said::Model(model) => self.model = Some(model),
             Said::Message(message) => self.message(at, end, message),
+            Said::Usage(usage) => self.usage(usage),
             Said::Results { results, sidechain } => {
                 if !(sidechain && self.lines == Lines::Session) {
-                    self.results(&results);
+                    self.results(at, results);
                 }
             }
         }
@@ -594,7 +780,7 @@ impl TurnLog {
         // Thinking kept in no words (a rollout's reasoning) is a mark only.
         let shown = message.parts.iter().any(|part| match part {
             Part::Thought { text, .. } => !text.is_empty(),
-            Part::Text(_) | Part::Call(_) => true,
+            Part::Text(_) | Part::Call(_) | Part::Image(_) => true,
         });
         if !shown {
             self.thinking = true;
@@ -607,6 +793,7 @@ impl TurnLog {
             model,
             at_ms,
             final_answer,
+            usage,
             ..
         } = message;
         let (parts, redacted) = self.scrubbed(parts);
@@ -616,18 +803,7 @@ impl TurnLog {
             if let Some(last) = self.turns.back() {
                 self.changed.insert(last.offset);
             }
-            self.turns.push_back(FeedTurn {
-                speaker,
-                blocks: Vec::new(),
-                blocks_hidden: 0,
-                at_ms: None,
-                model: None,
-                offset: at,
-                end,
-                revision: 0,
-                redacted: 0,
-                bytes: 0,
-            });
+            self.turns.push_back(FeedTurn::starting(speaker, at, end));
         }
         let Some(turn) = self.turns.back_mut() else {
             return;
@@ -636,6 +812,9 @@ impl TurnLog {
         turn.at_ms = at_ms.or(turn.at_ms);
         if model.is_some() {
             turn.model = model;
+        }
+        if let Some(usage) = usage {
+            turn.count_usage(message_id.as_deref(), usage);
         }
         let said = Origin {
             message_id,
@@ -657,9 +836,10 @@ impl TurnLog {
                     self.thinking = true;
                 }
                 Part::Call(call) => {
-                    push_step(turn, call, at_ms);
+                    push_step(turn, call, at_ms, Some(at));
                     self.thinking = false;
                 }
+                Part::Image(seen) => turn.blocks.push(Block::Image(ImageRef::of(at, seen))),
             }
         }
         if turn.blocks.len() > BLOCKS_MAX {
@@ -671,9 +851,22 @@ impl TurnLog {
         self.touched_last();
     }
 
-    /// The calls `results` answer, marked done (looked for in the last
-    /// few turns, where their calls are).
-    fn results(&mut self, results: &[CallResult]) {
+    /// AJ-E3401: tokens the last reply used (a rollout's count, after
+    /// it): the last turn's, when it is the model's.
+    fn usage(&mut self, usage: TokenCounts) {
+        if let Some(turn) = self.turns.back_mut()
+            && turn.speaker == Speaker::Assistant
+        {
+            turn.count_usage(None, usage);
+            turn.revision = turn.revision.saturating_add(1);
+            self.changed.insert(turn.offset);
+        }
+    }
+
+    /// The calls `results` (on the line at `at`) answer, marked done
+    /// (looked for in the last few turns, where their calls are), with
+    /// their output's reference and their pictures.
+    fn results(&mut self, at: u64, results: Vec<CallResult>) {
         for result in results {
             let found =
                 self.turns
@@ -691,6 +884,7 @@ impl TurnLog {
                             failed: result.failed,
                             kind: result.kind.clone(),
                         });
+                        answered(step, at, &result);
                         turn.revision = turn.revision.saturating_add(1);
                         Some(turn.offset)
                     });
@@ -730,7 +924,7 @@ impl TurnLog {
                     text: end_of(&text, THOUGHT_CHARS + 1_024),
                     narration,
                 },
-                Part::Call(call) => Part::Call(call),
+                other => other,
             })
             .collect();
         let Some(scrub) = &self.scrub else {
@@ -744,6 +938,14 @@ impl TurnLog {
                     pieces.push(std::mem::take(&mut call.line));
                     for piece in call.input.pieces_mut() {
                         pieces.push(piece.take().unwrap_or_default());
+                    }
+                    for piece in plan_pieces(call.plan.as_mut()) {
+                        pieces.push(std::mem::take(piece));
+                    }
+                }
+                Part::Image(seen) => {
+                    if let SeenKind::Web(url) = &mut seen.kind {
+                        pieces.push(std::mem::take(url));
                     }
                 }
             }
@@ -759,6 +961,14 @@ impl TurnLog {
                     for piece in call.input.pieces_mut() {
                         let words = next();
                         *piece = (!words.is_empty()).then_some(words);
+                    }
+                    for piece in plan_pieces(call.plan.as_mut()) {
+                        *piece = next();
+                    }
+                }
+                Part::Image(seen) => {
+                    if let SeenKind::Web(url) = &mut seen.kind {
+                        *url = next();
                     }
                 }
             }
@@ -779,6 +989,46 @@ impl TurnLog {
         self.seen.push_back(uuid.to_owned());
         self.seen_set.insert(uuid.to_owned());
         true
+    }
+}
+
+/// A plan's words, in order, to redact in place.
+fn plan_pieces(plan: Option<&mut PlanCard>) -> Vec<&mut String> {
+    let Some(plan) = plan else {
+        return Vec::new();
+    };
+    let mut pieces: Vec<&mut String> = plan.items.iter_mut().map(|item| &mut item.text).collect();
+    if let Some(explanation) = plan.explanation.as_mut() {
+        pieces.push(explanation);
+    }
+    pieces
+}
+
+/// A call's result came (on the line at `at`): its output's reference
+/// and its pictures.
+fn answered(step: &mut Step, at: u64, result: &CallResult) {
+    step.images.extend(
+        result
+            .images
+            .iter()
+            .cloned()
+            .map(|seen| ImageRef::of(at, seen)),
+    );
+    if let Some(detail) = step.detail.as_mut() {
+        detail.result_line = Some(at);
+        if let Some(output) = result.output {
+            detail.lines = detail.lines.or(Some(output.lines));
+            detail.exit_code = output.exit_code;
+        }
+    } else if let Some(output) = result.output {
+        step.detail = Some(Detail {
+            kind: DetailKind::Output,
+            call_line: step.at,
+            result_line: Some(at),
+            diff: None,
+            lines: Some(output.lines),
+            exit_code: output.exit_code,
+        });
     }
 }
 
@@ -853,17 +1103,34 @@ fn push_thought(turn: &mut FeedTurn, text: &str) {
     run.thoughts.drain(..cut);
 }
 
-fn push_step(turn: &mut FeedTurn, call: Call, at_ms: Option<i64>) {
+fn push_step(turn: &mut FeedTurn, call: Call, at_ms: Option<i64>, at: Option<u64>) {
     let Some(run) = run_of(turn) else {
         return;
     };
+    let images = at.map_or_else(Vec::new, |line| {
+        call.images
+            .into_iter()
+            .map(|seen| ImageRef::of(line, seen))
+            .collect()
+    });
     run.steps.push(Step {
+        detail: call.detail.map(|(kind, diff)| Detail {
+            kind,
+            call_line: at,
+            result_line: None,
+            diff,
+            lines: None,
+            exit_code: None,
+        }),
+        plan: call.plan,
+        images,
         line: call.line,
         tool: call.tool,
         call_id: call.call_id,
         input: call.input,
         at_ms,
         result: None,
+        at,
     });
     let cut = run.steps.len().saturating_sub(STEPS_MAX);
     run.steps.drain(..cut);
@@ -906,25 +1173,24 @@ pub fn stored_feed_turns(
                             tasks: call.tasks,
                             ..CallInput::default()
                         },
+                        detail: None,
+                        plan: None,
+                        images: Vec::new(),
                     }),
                 })
                 .collect();
             let (parts, redacted) = log.scrubbed(parts);
-            let mut out = FeedTurn {
-                speaker: match turn.speaker {
+            let mut out = FeedTurn::starting(
+                match turn.speaker {
                     StoredSpeaker::You => Speaker::You,
                     StoredSpeaker::Assistant => Speaker::Assistant,
                 },
-                blocks: Vec::new(),
-                blocks_hidden: 0,
-                at_ms: turn.at_ms,
-                model: turn.model.clone(),
-                offset: turn.key,
-                end: turn.key,
-                revision: 0,
-                redacted,
-                bytes: 0,
-            };
+                turn.key,
+                turn.key,
+            );
+            out.at_ms = turn.at_ms;
+            out.model.clone_from(&turn.model);
+            out.redacted = redacted;
             let said = Origin {
                 message_id: None,
                 at_ms: turn.at_ms,
@@ -934,7 +1200,7 @@ pub fn stored_feed_turns(
                 match (part, stored) {
                     (Part::Text(text), _) => push_text(&mut out, &text, false, &said),
                     (Part::Call(call), StoredPart::Call(stored)) => {
-                        push_step(&mut out, call, stored.at_ms);
+                        push_step(&mut out, call, stored.at_ms, None);
                         if let Some(Block::Steps(run)) = out.blocks.last_mut()
                             && let Some(step) = run.steps.last_mut()
                         {

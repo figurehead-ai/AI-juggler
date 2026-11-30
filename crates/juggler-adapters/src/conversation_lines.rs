@@ -11,9 +11,12 @@
 //! `docs/research/native-conversation-display.md` §1); what makes a turn
 //! is the feed's business ([`crate::conversation_feed`]).
 
+use juggler_core::model::TokenCounts;
 use serde_json::Value;
 
-use crate::conversation_feed::{CallInput, Speaker};
+use crate::conversation_detail::{self, DetailKind, DiffCount};
+use crate::conversation_feed::{CallInput, PlanCard, PlanItem, Speaker};
+use crate::conversation_media::{self, Seen};
 
 /// What one line says to the conversation.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -25,7 +28,10 @@ pub(crate) enum Said {
     Model(String),
     /// A message.
     Message(Message),
-    /// Results of earlier calls (a Claude Code `tool_result` line).
+    /// AJ-E3401: tokens a reply used (a rollout's `token_count`).
+    Usage(TokenCounts),
+    /// Results of earlier calls (a Claude Code `tool_result` line, a
+    /// rollout's call output).
     Results {
         /// Which calls, and how they ended.
         results: Vec<CallResult>,
@@ -53,6 +59,9 @@ pub(crate) struct Message {
     /// AJ-E3106 Req.3: the tool marked it its turn's reply (Codex's
     /// `phase: "final_answer"`); its commentary folds with the work.
     pub final_answer: bool,
+    /// AJ-E3401: the tokens this message used, when the line says
+    /// (Claude Code repeats a message's on each of its lines).
+    pub usage: Option<TokenCounts>,
 }
 
 impl Message {
@@ -80,6 +89,8 @@ pub(crate) enum Part {
     Thought { text: String, narration: bool },
     /// A tool call.
     Call(Call),
+    /// AJ-E3401: a picture in the message (its header only).
+    Image(Seen),
 }
 
 /// One tool call.
@@ -94,6 +105,22 @@ pub(crate) struct Call {
     pub call_id: Option<String>,
     /// The inputs a title needs.
     pub input: CallInput,
+    /// AJ-E3401: the detail it has by its line (a diff, a plan, a web
+    /// call's), with an edit's size.
+    pub detail: Option<(DetailKind, Option<DiffCount>)>,
+    /// AJ-E3401: the task list or plan it wrote, as items.
+    pub plan: Option<PlanCard>,
+    /// AJ-E3401: pictures the call shows (Codex's `view_image`).
+    pub images: Vec<Seen>,
+}
+
+/// What a call printed or answered: its size, when its result has words.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct OutputSeen {
+    /// How many lines.
+    pub lines: u32,
+    /// Its exit code, when the tool records it.
+    pub exit_code: Option<i64>,
 }
 
 /// How a call ended.
@@ -105,6 +132,10 @@ pub(crate) struct CallResult {
     /// for a call the tool refused to run pending the user's approval
     /// ([`refused_for_approval`], 0.5.2 G48).
     pub kind: Option<String>,
+    /// AJ-E3401: what it printed, when its result has words.
+    pub output: Option<OutputSeen>,
+    /// AJ-E3401: pictures in its result (a screenshot).
+    pub images: Vec<Seen>,
 }
 
 /// What Claude Code answers in place of a call's output when it didn't run
@@ -169,6 +200,7 @@ pub(crate) fn claude(value: &Value) -> Said {
     };
     let mut parts: Vec<Part> = Vec::new();
     let mut results = Vec::new();
+    let mut seen = conversation_media::seen_in(value);
     match message.get("content") {
         Some(Value::String(words)) => push_words(&mut parts, words, speaker),
         Some(Value::Array(items)) => {
@@ -201,20 +233,8 @@ pub(crate) fn claude(value: &Value) -> Said {
                         }
                     }
                     Some("tool_result") => {
-                        if let Some(call_id) = string(item, "tool_use_id") {
-                            let failed =
-                                item.get("is_error").and_then(Value::as_bool) == Some(true);
-                            results.push(CallResult {
-                                call_id,
-                                failed,
-                                kind: if failed && refused_for_approval(item) {
-                                    Some("blocked".to_owned())
-                                } else {
-                                    value
-                                        .get("toolUseResult")
-                                        .and_then(|result| string(result, "type"))
-                                },
-                            });
+                        if let Some(result) = tool_result(value, item, &mut seen) {
+                            results.push(result);
                         }
                     }
                     _ => {}
@@ -223,6 +243,12 @@ pub(crate) fn claude(value: &Value) -> Said {
         }
         _ => {}
     }
+    // The message's own pictures (yours, pasted), after its words.
+    parts.extend(
+        seen.into_iter()
+            .filter(|image| image.call_id.is_none())
+            .map(Part::Image),
+    );
     if parts.is_empty() {
         return if results.is_empty() {
             Said::Nothing
@@ -240,6 +266,72 @@ pub(crate) fn claude(value: &Value) -> Said {
         model: string(value, "model").or_else(|| string(message, "model")),
         at_ms: at_ms(value),
         final_answer: false,
+        usage: (speaker == Speaker::Assistant)
+            .then(|| claude_usage(message.get("usage")))
+            .flatten(),
+    })
+}
+
+/// A Claude Code message's `usage`.
+fn claude_usage(usage: Option<&Value>) -> Option<TokenCounts> {
+    let usage = usage?.as_object()?;
+    let read = |key: &str| usage.get(key).and_then(Value::as_u64).unwrap_or_default();
+    Some(TokenCounts {
+        input: read("input_tokens"),
+        output: read("output_tokens"),
+        cache_read: read("cache_read_input_tokens"),
+        cache_write: read("cache_creation_input_tokens"),
+        reasoning: 0,
+    })
+}
+
+/// A rollout's `token_count`: the reply's own (`last_token_usage`);
+/// Codex counts its cached input inside its input.
+fn codex_usage(payload: &Value) -> Option<TokenCounts> {
+    let last = payload.get("info")?.get("last_token_usage")?.as_object()?;
+    let read = |key: &str| last.get(key).and_then(Value::as_u64).unwrap_or_default();
+    let cached = read("cached_input_tokens");
+    Some(TokenCounts {
+        input: read("input_tokens").saturating_sub(cached),
+        output: read("output_tokens"),
+        cache_read: cached,
+        cache_write: 0,
+        reasoning: read("reasoning_output_tokens"),
+    })
+}
+
+/// How many lines `text` has.
+fn lines_of(text: &str) -> u32 {
+    u32::try_from(text.lines().count()).unwrap_or(u32::MAX)
+}
+
+/// A Claude Code `tool_result` part of `value`: how its call ended, what
+/// it printed, and its pictures (taken from `seen`).
+fn tool_result(value: &Value, item: &Value, seen: &mut Vec<Seen>) -> Option<CallResult> {
+    let call_id = string(item, "tool_use_id")?;
+    let failed = item.get("is_error").and_then(Value::as_bool) == Some(true);
+    let output = conversation_detail::content_text(item.get("content"))
+        .filter(|text| !text.trim().is_empty())
+        .map(|text| OutputSeen {
+            lines: lines_of(&text),
+            exit_code: None,
+        });
+    let (images, rest): (Vec<Seen>, Vec<Seen>) = std::mem::take(seen)
+        .into_iter()
+        .partition(|image| image.call_id.as_deref() == Some(call_id.as_str()));
+    *seen = rest;
+    Some(CallResult {
+        kind: if failed && refused_for_approval(item) {
+            Some("blocked".to_owned())
+        } else {
+            value
+                .get("toolUseResult")
+                .and_then(|result| string(result, "type"))
+        },
+        call_id,
+        failed,
+        output,
+        images,
     })
 }
 
@@ -287,6 +379,7 @@ fn queued_prompt(value: &Value, sidechain: bool) -> Said {
         model: None,
         at_ms: at_ms(value),
         final_answer: false,
+        usage: None,
     })
 }
 
@@ -336,6 +429,10 @@ pub(crate) fn codex(value: &Value, model: Option<&str>) -> Said {
     let payload = value.get("payload").unwrap_or(&null);
     match string(value, "type").as_deref() {
         Some("turn_context") => string(payload, "model").map_or(Said::Nothing, Said::Model),
+        // AJ-E3401: the tokens the reply before it used.
+        Some("event_msg") if string(payload, "type").as_deref() == Some("token_count") => {
+            codex_usage(payload).map_or(Said::Nothing, Said::Usage)
+        }
         Some("response_item") => match string(payload, "type").as_deref() {
             Some("message") => codex_message(value, payload, model),
             Some("function_call" | "custom_tool_call") => {
@@ -348,6 +445,8 @@ pub(crate) fn codex(value: &Value, model: Option<&str>) -> Said {
                         let mut made = call(&name, string(payload, "call_id"), &input);
                         // AJ-E3708: its plan, as a count.
                         made.input.tasks = crate::task_lists::tally(&name, &input);
+                        // AJ-E3401: the picture it shows (`view_image`).
+                        made.images = conversation_media::seen_in(value);
                         made
                     })],
                     sidechain: false,
@@ -356,13 +455,43 @@ pub(crate) fn codex(value: &Value, model: Option<&str>) -> Said {
                     model: model.map(str::to_owned),
                     at_ms: at_ms(value),
                     final_answer: false,
+                    usage: None,
                 })
             }
-            // Its reasoning is not kept in words: a mark only.
+            // AJ-E3401: what a call printed, and how it ended.
+            Some(
+                "function_call_output" | "custom_tool_call_output" | "local_shell_call_output",
+            ) => {
+                let Some(call_id) = string(payload, "call_id") else {
+                    return Said::Nothing;
+                };
+                let (text, exit_code) = match payload.get("output") {
+                    Some(Value::String(output)) => conversation_detail::codex_output(output),
+                    other => (
+                        conversation_detail::content_text(other).unwrap_or_default(),
+                        None,
+                    ),
+                };
+                Said::Results {
+                    results: vec![CallResult {
+                        call_id,
+                        failed: exit_code.is_some_and(|code| code != 0),
+                        kind: None,
+                        output: (!text.trim().is_empty()).then(|| OutputSeen {
+                            lines: lines_of(&text),
+                            exit_code,
+                        }),
+                        images: Vec::new(),
+                    }],
+                    sidechain: false,
+                }
+            }
+            // Its reasoning: the summary Codex keeps in words, when it
+            // keeps one; else a mark only.
             Some("reasoning") => Said::Message(Message {
                 speaker: Speaker::Assistant,
                 parts: vec![Part::Thought {
-                    text: String::new(),
+                    text: reasoning_summary(payload),
                     narration: false,
                 }],
                 sidechain: false,
@@ -371,11 +500,29 @@ pub(crate) fn codex(value: &Value, model: Option<&str>) -> Said {
                 model: None,
                 at_ms: at_ms(value),
                 final_answer: false,
+                usage: None,
             }),
             _ => Said::Nothing,
         },
         _ => Said::Nothing,
     }
+}
+
+/// A rollout reasoning item's summary words (`summary[].text`), joined.
+fn reasoning_summary(payload: &Value) -> String {
+    payload
+        .get("summary")
+        .and_then(Value::as_array)
+        .map(|parts| {
+            parts
+                .iter()
+                .filter_map(|part| part.get("text").and_then(Value::as_str))
+                .map(str::trim)
+                .filter(|text| !text.is_empty())
+                .collect::<Vec<_>>()
+                .join("\n\n")
+        })
+        .unwrap_or_default()
 }
 
 fn codex_message(value: &Value, payload: &Value, model: Option<&str>) -> Said {
@@ -386,16 +533,22 @@ fn codex_message(value: &Value, payload: &Value, model: Option<&str>) -> Said {
         _ => return Said::Nothing,
     };
     let body = crate::codex_transcript::message_text(payload.get("content"));
+    let images = conversation_media::seen_in(value);
     // What Codex injects itself (its environment, instructions) is
     // context, not something the person typed.
-    if body.trim().is_empty()
+    if (body.trim().is_empty() && images.is_empty())
         || (speaker == Speaker::You && crate::codex_transcript::is_codex_context(&body))
     {
         return Said::Nothing;
     }
+    let mut parts = Vec::new();
+    if !body.trim().is_empty() {
+        parts.push(Part::Text(body.trim().to_owned()));
+    }
+    parts.extend(images.into_iter().map(Part::Image));
     Said::Message(Message {
         speaker,
-        parts: vec![Part::Text(body.trim().to_owned())],
+        parts,
         sidechain: false,
         uuid: None,
         message_id: string(payload, "id"),
@@ -405,6 +558,7 @@ fn codex_message(value: &Value, payload: &Value, model: Option<&str>) -> Said {
         at_ms: at_ms(value),
         final_answer: speaker == Speaker::Assistant
             && string(payload, "phase").as_deref() == Some("final_answer"),
+        usage: None,
     })
 }
 
@@ -467,7 +621,57 @@ fn call(name: &str, call_id: Option<String>, input: &Value) -> Call {
             url_without_name: field("url").is_some() && field("name").is_none(),
             tasks: None,
         },
+        detail: detail_hint(name, input),
+        plan: plan_of(name, input),
+        images: Vec::new(),
     }
+}
+
+/// AJ-E3401: the detail a call has by its line: an edit's diff (with
+/// its size), a plan's text, a web call's findings. Commands and the
+/// rest get theirs from their result ([`CallResult::output`]).
+fn detail_hint(name: &str, input: &Value) -> Option<(DetailKind, Option<DiffCount>)> {
+    if let Some(count) = conversation_detail::edit_count(name, input) {
+        return Some((DetailKind::Diff, Some(count)));
+    }
+    match name {
+        "ExitPlanMode" if input.get("plan").and_then(Value::as_str).is_some() => {
+            Some((DetailKind::Plan, None))
+        }
+        "WebFetch" | "WebSearch" | "web_search" | "web_fetch" => Some((DetailKind::Web, None)),
+        _ => None,
+    }
+}
+
+/// The most items of a plan kept, and characters of each.
+const PLAN_ITEMS: usize = 50;
+const PLAN_CHARS: usize = 300;
+
+/// AJ-E3401: the task list or plan a call writes, as items (the one
+/// task-list reading, [`crate::tool_summary::task_list`]).
+fn plan_of(name: &str, input: &Value) -> Option<PlanCard> {
+    let items = crate::tool_summary::task_list(name, input)?;
+    if items.is_empty() {
+        return None;
+    }
+    Some(PlanCard {
+        hidden: u32::try_from(items.len().saturating_sub(PLAN_ITEMS)).unwrap_or(u32::MAX),
+        items: items
+            .into_iter()
+            .take(PLAN_ITEMS)
+            .map(|item| PlanItem {
+                text: item.text.chars().take(PLAN_CHARS).collect(),
+                done: item.done,
+                doing: item.in_progress,
+            })
+            .collect(),
+        explanation: input
+            .get("explanation")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|words| !words.is_empty())
+            .map(|words| words.chars().take(PLAN_CHARS * 2).collect()),
+    })
 }
 
 /// The most actions of a batch kept.

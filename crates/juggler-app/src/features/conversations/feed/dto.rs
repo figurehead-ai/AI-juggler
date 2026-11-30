@@ -3,7 +3,105 @@
 //! a page of earlier turns. Built from the adapters' turns, which the
 //! feed's log already redacted.
 
-use juggler_adapters::conversation_feed::{Block, FeedTurn, Layout, Speaker, Step, StepRun};
+use juggler_adapters::conversation_feed::{
+    Block, Detail, FeedTurn, ImageKind, ImageRef, Layout, PlanCard, Speaker, Step, StepRun,
+};
+
+/// AJ-E3401: a picture in a conversation, by reference (never its
+/// pixels): the page asks for them with `conversations_image` when it
+/// scrolls into view.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, ts_rs::TS)]
+#[ts(export, export_to = "../../../ui/src/types/generated/")]
+pub struct TurnImageInfo {
+    /// Where its line starts in the transcript.
+    #[ts(type = "number")]
+    pub line: u64,
+    /// Which picture of that line.
+    pub nth: u16,
+    /// Its media type, when known (told from its header).
+    pub media_type: Option<String>,
+    /// Its width and height, when its header says (the page holds its
+    /// space before it loads).
+    pub width: Option<u32>,
+    /// See `width`.
+    pub height: Option<u32>,
+    /// `inline` (in the transcript), `file` (a file on this Mac) or `web`
+    /// (a web address: a link, never fetched).
+    pub kind: String,
+    /// A `web` picture's address, redacted.
+    pub url: Option<String>,
+}
+
+/// AJ-E3401: a call's detail by reference, with the counts its line
+/// shows before it is opened (`conversations_call_detail` reads it).
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, ts_rs::TS)]
+#[ts(export, export_to = "../../../ui/src/types/generated/")]
+pub struct CallDetailRefInfo {
+    /// `output`, `diff`, `plan` or `web`.
+    pub kind: String,
+    /// Where the call's line starts.
+    #[ts(type = "number | null")]
+    pub call_line: Option<u64>,
+    /// Where its result's line starts, once it came.
+    #[ts(type = "number | null")]
+    pub result_line: Option<u64>,
+    /// An edit's lines added and removed.
+    pub added: Option<u32>,
+    /// See `added`.
+    pub removed: Option<u32>,
+    /// How many lines it printed.
+    pub lines: Option<u32>,
+    /// Its exit code, when its tool records it.
+    #[ts(type = "number | null")]
+    pub exit_code: Option<i64>,
+}
+
+/// AJ-E3401: a task list or plan a call wrote.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, ts_rs::TS)]
+#[ts(export, export_to = "../../../ui/src/types/generated/")]
+pub struct PlanInfo {
+    /// Its items, in order.
+    pub items: Vec<PlanItemInfo>,
+    /// Items past those sent.
+    pub hidden: u32,
+    /// What the plan says about itself, redacted.
+    pub explanation: Option<String>,
+}
+
+/// One item of a plan.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, ts_rs::TS)]
+#[ts(export, export_to = "../../../ui/src/types/generated/")]
+pub struct PlanItemInfo {
+    /// What it says, redacted.
+    pub text: String,
+    /// It's done.
+    pub done: bool,
+    /// It's the one being worked on.
+    pub doing: bool,
+}
+
+/// AJ-E3401: the tokens an assistant turn used, and their price when
+/// its model is priced (millionths of a dollar).
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, ts_rs::TS)]
+#[ts(export, export_to = "../../../ui/src/types/generated/")]
+pub struct TurnUsageInfo {
+    /// Fresh input tokens.
+    #[ts(type = "number")]
+    pub input: u64,
+    /// Output tokens.
+    #[ts(type = "number")]
+    pub output: u64,
+    /// Input read from the cache.
+    #[ts(type = "number")]
+    pub cache_read: u64,
+    /// Input written to the cache.
+    #[ts(type = "number")]
+    pub cache_write: u64,
+    /// The price at its model's list rates, in millionths of a dollar;
+    /// `null` when its model isn't priced.
+    #[ts(type = "number | null")]
+    pub cost_micros: Option<u64>,
+}
 
 /// One tool call in a run of work: what a renderer needs to title and
 /// draw it (redacted).
@@ -41,6 +139,22 @@ pub struct TurnCallInfo {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional = nullable)]
     pub tasks: Option<crate::features::feed::dto::FeedTasksInfo>,
+    /// AJ-E3401: its id (its detail is asked for by it).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional = nullable)]
+    pub call_id: Option<String>,
+    /// AJ-E3401: its detail by reference (output, diff, plan, web).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional = nullable)]
+    pub detail: Option<CallDetailRefInfo>,
+    /// AJ-E3401: the task list or plan it wrote.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional = nullable)]
+    pub plan: Option<PlanInfo>,
+    /// AJ-E3401: pictures it showed or got back.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional = nullable)]
+    pub images: Option<Vec<TurnImageInfo>>,
 }
 
 /// A part of a turn.
@@ -77,6 +191,10 @@ pub struct TurnBlockInfo {
     /// (Codex's `final_answer`): the page shows them as the reply, and
     /// what it said around them folds with the work.
     pub final_answer: bool,
+    /// AJ-E3401: an `image` block's picture.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional = nullable)]
+    pub image: Option<TurnImageInfo>,
 }
 
 /// One turn, redacted, with its id.
@@ -105,6 +223,10 @@ pub struct TurnInfo {
     pub model: Option<String>,
     /// Keys or tokens taken out of it.
     pub redacted: u32,
+    /// AJ-E3401: the tokens an assistant turn used, when its lines say.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional = nullable)]
+    pub usage: Option<TurnUsageInfo>,
 }
 
 /// What a page is given when it starts following a conversation.
@@ -229,6 +351,81 @@ pub fn turn_info(turn: &FeedTurn, generation: u32, open: bool, layout: Layout) -
         at_ms: turn.at_ms,
         model: turn.model.clone(),
         redacted: turn.redacted,
+        usage: turn.usage.map(|usage| TurnUsageInfo {
+            input: usage.input,
+            output: usage.output + usage.reasoning,
+            cache_read: usage.cache_read,
+            cache_write: usage.cache_write,
+            cost_micros: None,
+        }),
+    }
+}
+
+/// AJ-E3401: prices a turn's tokens (an assistant turn's, its model's
+/// list rates at its time) with `price`.
+pub fn priced(info: &mut TurnInfo, turn: &FeedTurn, price: &super::Pricer) {
+    let (Some(usage), Some(model)) = (turn.usage, turn.model.as_deref()) else {
+        return;
+    };
+    if let Some(shown) = info.usage.as_mut() {
+        shown.cost_micros = price(model, turn.at_ms.unwrap_or_default(), usage)
+            .filter(|usd| usd.is_finite() && *usd >= 0.0)
+            .map(|usd| {
+                // Whole millionths of a dollar; a turn costs far less than
+                // u64 can hold.
+                #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+                let micros = (usd * 1_000_000.0).round() as u64;
+                micros
+            });
+    }
+}
+
+/// A picture on the wire.
+fn image_info(image: &ImageRef) -> TurnImageInfo {
+    TurnImageInfo {
+        line: image.line,
+        nth: image.nth,
+        media_type: image.media_type.clone(),
+        width: image.size.map(|(width, _)| width),
+        height: image.size.map(|(_, height)| height),
+        kind: match image.kind {
+            ImageKind::Inline => "inline",
+            ImageKind::File => "file",
+            ImageKind::Web(_) => "web",
+        }
+        .to_owned(),
+        url: match &image.kind {
+            ImageKind::Web(url) => Some(url.clone()),
+            _ => None,
+        },
+    }
+}
+
+fn detail_info(detail: &Detail) -> CallDetailRefInfo {
+    CallDetailRefInfo {
+        kind: detail.kind.name().to_owned(),
+        call_line: detail.call_line,
+        result_line: detail.result_line,
+        added: detail.diff.map(|diff| diff.added),
+        removed: detail.diff.map(|diff| diff.removed),
+        lines: detail.lines,
+        exit_code: detail.exit_code,
+    }
+}
+
+fn plan_info(plan: &PlanCard) -> PlanInfo {
+    PlanInfo {
+        items: plan
+            .items
+            .iter()
+            .map(|item| PlanItemInfo {
+                text: item.text.clone(),
+                done: item.done,
+                doing: item.doing,
+            })
+            .collect(),
+        hidden: plan.hidden,
+        explanation: plan.explanation.clone(),
     }
 }
 
@@ -254,6 +451,11 @@ fn block_info(block: &Block, layout: Layout) -> TurnBlockInfo {
             ..empty
         },
         Block::Steps(run) => steps_info(run, layout, empty),
+        Block::Image(image) => TurnBlockInfo {
+            kind: "image".to_owned(),
+            image: Some(image_info(image)),
+            ..empty
+        },
     }
 }
 
@@ -291,5 +493,9 @@ fn call_info(step: &Step) -> TurnCallInfo {
         tasks: input
             .tasks
             .map(crate::features::feed::dto::FeedTasksInfo::from),
+        call_id: step.call_id.clone(),
+        detail: step.detail.as_ref().map(detail_info),
+        plan: step.plan.as_ref().map(plan_info),
+        images: (!step.images.is_empty()).then(|| step.images.iter().map(image_info).collect()),
     }
 }

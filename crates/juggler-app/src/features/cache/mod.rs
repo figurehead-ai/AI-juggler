@@ -650,6 +650,12 @@ pub fn register_defaults(state: &Arc<AppState>) {
     state
         .cache
         .register(crate::features::feed::excerpts::local_cache(state));
+    // AJ-E3401: the pictures a session's conversation showed.
+    state
+        .cache
+        .register(crate::features::conversations::feed::media::local_cache(
+            state,
+        ));
     // AJ-E3808: Bot's conversation, which only a clear the user asks
     // for empties (Clear cache, Clear the conversation).
     state
