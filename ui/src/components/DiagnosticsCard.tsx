@@ -5,7 +5,11 @@
  * the settings left out named — and only then saved where the user picks.
  */
 import { useState, type JSX } from "react";
-import { Button, Card } from "./primitives";
+import { Button } from "./primitives";
+import { SettingRow } from "../screens/settings/parts";
+import { IconShield } from "./icons";
+import { IconArchive } from "./icons-actions";
+import { IconBug } from "./icons-settings";
 import { Status } from "./SettingsSections";
 import { errorText } from "../lib/bridge";
 import {
@@ -14,7 +18,6 @@ import {
   pickDiagnosticsDestination,
   type DiagnosticsPreviewInfo,
 } from "../lib/ipc/app";
-import { CardTitle } from "./CardTitle";
 import { openReportBug } from "../lib/report-bug";
 import { byteSize } from "../lib/compact";
 import { Disclosure } from "./controls";
@@ -51,81 +54,92 @@ export function DiagnosticsCard(): JSX.Element {
       setPreview(null);
       setStatus(`Saved to ${saved.path} (${byteSize(saved.bytes)}). Attach it to your report.`);
     });
+  // AJ-E3619 rank 17 (D-126 batch 3): the pane's own rows (no card in a
+  // card, no second title): Report a bug and Export diagnostics each a row
+  // with its icon, one line and its action; the paragraph split between
+  // them. The zip's contents open under the Export row on the inset tone,
+  // each file closed until asked for (no raw JSON on the page), what was
+  // left out as a note, and the preview's own Cancel and Save at its foot.
   return (
-    <Card className="flex flex-col gap-3 p-5" data-testid="settings-diagnostics">
-      <div>
-        <CardTitle>Report a problem</CardTitle>
-        <p className="mt-0.5 text-xs leading-relaxed text-ink-2">
-          Tell us what went wrong: Report a bug fills in GitHub's bug form with what you choose, after you've read it.
-          Diagnostics add more: versions, settings and AI Juggler's own logs, scrubbed on this computer. No transcripts,
-          terminal output, credentials, home folder or user name. You see every file before it's saved, and attach the
-          zip yourself.
-        </p>
-      </div>
-      <div className="flex flex-wrap gap-2">
-        <Button size="sm" variant="secondary" onClick={() => openReportBug()} data-testid="report-bug-open">
-          Report a bug…
-        </Button>
-        <Button size="sm" variant="secondary" onClick={() => void show()} disabled={busy} data-testid="diagnostics-show">
-          Export diagnostics…
-        </Button>
-      </div>
+    <>
+      <SettingRow
+        icon={IconBug}
+        title="Report a bug"
+        description="Fills in GitHub's bug form with what you choose, after you've read it."
+        control={
+          <Button size="sm" variant="secondary" onClick={() => openReportBug()} data-testid="report-bug-open">
+            Report a bug…
+          </Button>
+        }
+      />
+      <SettingRow
+        icon={IconArchive}
+        title="Export diagnostics"
+        description="Versions, settings and AI Juggler's own logs, scrubbed here. Never transcripts, terminal output or sign-ins."
+        testId="settings-diagnostics"
+        control={
+          <Button size="sm" variant="secondary" onClick={() => void show()} disabled={busy || preview !== null} data-testid="diagnostics-show">
+            Export…
+          </Button>
+        }
+      >
+        <Status status={status} error={error} />
+      </SettingRow>
       {preview && (
-        <section
-          // AJ-E3612 (PAT-SURF-1): an inner area by its tone, no outline.
-          className="flex flex-col gap-2 rounded-lg bg-surface-2 p-3"
-          aria-labelledby="diagnostics-title"
-          data-testid="diagnostics-preview"
-          onKeyDown={(event) => {
-            if (event.key === "Escape") setPreview(null);
-          }}
-        >
-          <h4 id="diagnostics-title" className="text-xs font-semibold">
-            What the zip holds
-          </h4>
-          <ul className="flex flex-col gap-1">
-            {preview.files.map((file) => (
-              <li key={file.name} data-testid="diagnostics-file">
-                <Disclosure
-                  summary={
-                    <span>
-                      <span className="font-mono text-ink">{file.name}</span>
-                      <span className="text-muted"> · {file.about} · {byteSize(bytesOf(file.text))}</span>
-                    </span>
-                  }
-                >
-                  <pre
-                    className="mt-1 max-h-56 overflow-auto whitespace-pre-wrap break-all rounded bg-canvas p-2 font-mono text-label text-ink"
-                    aria-label={`${file.name} (read-only)`}
-                    tabIndex={0}
+        <li className="px-3 pb-2 pl-[54px]">
+          <section
+            className="flex flex-col gap-2 rounded-xl bg-surface-2 p-3"
+            aria-labelledby="diagnostics-title"
+            data-testid="diagnostics-preview"
+            onKeyDown={(event) => {
+              if (event.key === "Escape") setPreview(null);
+            }}
+          >
+            <h4 id="diagnostics-title" className="section-label">
+              What the zip holds
+            </h4>
+            <ul className="flex flex-col gap-1">
+              {preview.files.map((file) => (
+                <li key={file.name} data-testid="diagnostics-file">
+                  <Disclosure
+                    summary={
+                      <span>
+                        <span className="font-mono text-ink">{file.name}</span>
+                        <span className="text-muted"> · {file.about} · {byteSize(bytesOf(file.text))}</span>
+                      </span>
+                    }
                   >
-                    {file.text}
-                  </pre>
-                </Disclosure>
-              </li>
-            ))}
-          </ul>
-          {preview.left_out.length > 0 && (
-            <p className="text-label leading-relaxed text-muted" data-testid="diagnostics-left-out">
-              Left out: {preview.left_out.length} {preview.left_out.length === 1 ? "setting" : "settings"} that hold
-              tokens, addresses or paths ({preview.left_out.join(", ")}).
-            </p>
-          )}
-          <div className="flex flex-wrap justify-end gap-2">
-            <Button size="sm" variant="secondary" onClick={() => setPreview(null)} data-testid="diagnostics-cancel">
-              Cancel
-            </Button>
-            <Button size="sm" variant="primary" onClick={() => void save(preview)} disabled={busy} data-testid="diagnostics-save">
-              Save…
-            </Button>
-          </div>
-        </section>
+                    <pre className="mt-1 max-h-56 overflow-auto whitespace-pre-wrap break-all rounded-lg bg-surface p-2 font-mono text-label text-ink" aria-label={`${file.name} (read-only)`} tabIndex={0}>
+                      {file.text}
+                    </pre>
+                  </Disclosure>
+                </li>
+              ))}
+            </ul>
+            {preview.left_out.length > 0 && (
+              <p className="flex items-start gap-1.5 text-meta text-ink-2" data-testid="diagnostics-left-out">
+                <IconShield aria-hidden="true" width={14} height={14} className="mt-0.5 shrink-0 text-success" />
+                Left out: {preview.left_out.length} {preview.left_out.length === 1 ? "setting" : "settings"} that hold tokens, addresses or paths.
+              </p>
+            )}
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button size="sm" variant="ghost" onClick={() => setPreview(null)} data-testid="diagnostics-cancel">
+                Cancel
+              </Button>
+              <Button size="sm" variant="secondary" onClick={() => void save(preview)} disabled={busy} data-testid="diagnostics-save">
+                Save the zip…
+              </Button>
+            </div>
+          </section>
+          </li>
       )}
-      <Status status={status} error={error} />
-      <ResponseTimes />
-    </Card>
+      <li className="px-3 py-2">
+        <ResponseTimes />
+      </li>
+    </>
   );
 }
+
 
 /** 0.3.2: how long the backend took, this run (`lib/ipc/timing`). Read
  * when opened, so it costs nothing while closed. */

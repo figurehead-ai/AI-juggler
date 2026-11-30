@@ -59,7 +59,7 @@ for (const theme of ["dark", "light"] as const) {
       (window as unknown as { __AIJ_DIAGNOSTICS_DEST__?: string }).__AIJ_DIAGNOSTICS_DEST__ =
         "/Users/someone/Desktop/AI Juggler diagnostics 2026-10-23.zip";
     });
-    await card.getByRole("button", { name: "Save…" }).click();
+    await card.getByRole("button", { name: "Save the zip…" }).click();
     await expect(card.getByRole("status")).toHaveText(
       "Saved to ~/Desktop/AI Juggler diagnostics 2026-10-23.zip (5 KB). Attach it to your report.",
     );

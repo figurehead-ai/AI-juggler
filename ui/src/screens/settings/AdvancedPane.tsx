@@ -31,11 +31,11 @@ export function AdvancedPane({ anchor }: { anchor?: string }): JSX.Element {
       <PaneSection id="data" title="Data: storage & retention" footer="How long AI Juggler keeps its own records on this computer." card>
         <StorageRetentionCard />
       </PaneSection>
-      <PaneSection id="backup" title="Data: backup & restore" footer="A file of AI Juggler's settings and history, to keep or to restore on another computer." card>
+      <PaneSection id="backup" title="Data: backup & restore" footer="A file of AI Juggler's settings and history, to keep or to restore on another computer.">
         <BackupRestoreCard />
       </PaneSection>
       <LocalCacheSection />
-      <PaneSection id="diagnostics" title="Diagnostics" footer="A scrubbed zip you look through and attach to a report yourself." card>
+      <PaneSection id="diagnostics" title="Diagnostics" footer="You see every file before it's saved, and attach the zip to a report yourself.">
         <DiagnosticsCard />
       </PaneSection>
       <ScheduledWorkSection />

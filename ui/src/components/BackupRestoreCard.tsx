@@ -8,13 +8,18 @@
  * (its data, never its identity). Failures name the file and the reason.
  */
 import { useEffect, useRef, useState, type JSX } from "react";
-import { Button, Card } from "./primitives";
+import { Button } from "./primitives";
+import { Alert } from "./Alert";
+import { Fact, FactPanel } from "./FactPanel";
+import { LogoTile } from "./ToolLogo";
+import { IconArchive, IconReplay } from "./icons-actions";
+import { IconCheck } from "./icons-controls";
+import { SettingRow } from "../screens/settings/parts";
 import { backupExport, backupRestore, backupVerify, onBackupProgress, pickBackupDestination, pickBackupFile } from "../lib/ipc/backup";
 import { errorText } from "../lib/bridge";
 import type { BackupExportInfo } from "../types/generated/BackupExportInfo";
 import type { RestorePlanInfo } from "../types/generated/RestorePlanInfo";
 import type { RestoreResultInfo } from "../types/generated/RestoreResultInfo";
-import { CardTitle } from "./CardTitle";
 import { byteSize } from "../lib/compact";
 import { DialogFrame, DialogOverlay } from "./DialogFrame";
 
@@ -104,79 +109,78 @@ export function BackupRestoreCard(): JSX.Element {
   const busy = phase.kind === "exporting" || phase.kind === "verifying" || phase.kind === "restoring";
   const percent = phase.kind === "exporting" && phase.total > 0 ? Math.floor((phase.done / phase.total) * 100) : 0;
 
+  // AJ-E3619 rank 17 (D-126 batch 3): the pane's own rows (PaneSection
+  // without its card, so no card in a card and no second title, CRD-2):
+  // Back up and Restore each a row with its icon, one line of what it
+  // does and its one action (the kit's filled secondary); progress and
+  // outcomes under their row; a failure a broken Alert (ALR-1). The
+  // restore confirm is the compact confirm: icon tile, what it brings
+  // back and what it replaces on the "What happens" panel.
   return (
-    <Card className="flex flex-col gap-3 p-5" data-testid="settings-backup">
-      <CardTitle>Backup &amp; restore</CardTitle>
-      <p className="text-label text-muted">
-        One file with AI Juggler's records, Launch settings, history and lineage, to keep or to move to a new Mac. It never
-        holds your sign-ins or this computer's identity, and it stays on your disk; nothing is uploaded.
-      </p>
-      <div className="flex flex-wrap gap-2">
-        {/* AJ-E3612 (PR-11, PAT-SURF-6/8): the kit's filled secondary, as
-            every other Settings card's actions; no outline, no accent edge. */}
-        <Button size="sm" variant="secondary" disabled={busy} onClick={() => void exportNow()} data-testid="backup-export">
-          Back up now…
-        </Button>
-        <Button size="sm" variant="secondary" disabled={busy} onClick={() => void verify()} data-testid="backup-restore">
-          Restore from a backup…
-        </Button>
-      </div>
-
-      <div aria-live="polite" className="flex flex-col gap-2 text-label" data-testid="backup-status">
-        {phase.kind === "exporting" && (
-          <div className="flex flex-col gap-1">
-            <span className="text-ink">Writing the backup… {percent}%</span>
-            <div
-              role="progressbar"
-              aria-label="Backup progress"
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={percent}
-              className="h-1.5 w-full overflow-hidden rounded-full bg-surface-2"
-            >
-              <div className="h-full rounded-full bg-accent" style={{ width: `${percent}%` }} />
+    <>
+      <SettingRow
+        icon={IconArchive}
+        title="Back up now"
+        description="One file of AI Juggler's records, launch settings and history. Never your sign-ins; it stays on your disk."
+        testId="settings-backup"
+        control={
+          <Button size="sm" variant="secondary" disabled={busy} onClick={() => void exportNow()} data-testid="backup-export">
+            Back up…
+          </Button>
+        }
+      >
+        <div aria-live="polite" data-testid="backup-status">
+          {phase.kind === "exporting" && (
+            <div className="mt-1.5 flex flex-col gap-1">
+              <span className="text-meta text-ink">Writing the backup… {percent}%</span>
+              <div role="progressbar" aria-label="Backup progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} className="h-1.5 w-full overflow-hidden rounded-full bg-surface-3">
+                <div className="h-full rounded-full bg-accent-fill" style={{ width: `${percent}%` }} />
+              </div>
             </div>
-          </div>
-        )}
-        {phase.kind === "exported" && (
-          <div className="flex flex-col gap-1 text-ink" data-testid="backup-done">
-            <p>
-              <span aria-hidden="true">✓ </span>Backed up — {byteSize(phase.info.bytes)}, every file checksummed.
-            </p>
-            <p className="break-all font-mono text-label text-muted">{phase.info.path}</p>
-            <p className="text-ink-2">{countLine(phase.info.manifest.counts)}</p>
-            {phase.info.manifest.withheld.length > 0 && (
-              <p className="text-ink-2">
-                Withheld (re-enter after a restore): {phase.info.manifest.withheld.join("; ")}
-              </p>
-            )}
-          </div>
-        )}
-        {phase.kind === "verifying" && <p className="text-ink">Checking every file in the backup…</p>}
-        {phase.kind === "restoring" && <p className="text-ink">Restoring…</p>}
+          )}
+          {phase.kind === "exported" && (
+            <div className="mt-1 flex flex-col gap-0.5 text-meta" data-testid="backup-done">
+              <span className="text-ink">
+                <IconCheck aria-hidden="true" width={13} height={13} strokeWidth={2.5} className="mr-1 inline align-[-1px] text-success" />
+                Backed up: {byteSize(phase.info.bytes)}, every file checksummed.
+              </span>
+              <span className="break-all font-mono text-label text-muted">{phase.info.path}</span>
+              <span className="text-ink-2">{countLine(phase.info.manifest.counts)}</span>
+              {phase.info.manifest.withheld.length > 0 && <span className="text-ink-2">Withheld (re-enter after a restore): {phase.info.manifest.withheld.join("; ")}</span>}
+            </div>
+          )}
+        </div>
+      </SettingRow>
+      <SettingRow
+        icon={IconReplay}
+        title="Restore from a backup"
+        description="Checks every file first, then shows what it brings back and what it replaces."
+        control={
+          <Button size="sm" variant="secondary" disabled={busy} onClick={() => void verify()} data-testid="backup-restore">
+            Restore…
+          </Button>
+        }
+      >
+        {phase.kind === "verifying" && <span className="text-meta text-ink-2">Checking every file in the backup…</span>}
+        {phase.kind === "restoring" && <span className="text-meta text-ink-2">Restoring…</span>}
         {phase.kind === "restored" && (
-          <div className="flex flex-col gap-1 text-ink" data-testid="restore-done">
-            <p>
-              <span aria-hidden="true">✓ </span>Restored — {countLine(phase.result.counts)}, matching the backup.
-            </p>
-            <ul className="ml-4 list-disc">
+          <div className="mt-1 flex flex-col gap-0.5 text-meta text-ink" data-testid="restore-done">
+            <span>Restored: {countLine(phase.result.counts)}, matching the backup.</span>
+            <ul className="ml-4 list-disc text-ink-2">
               {phase.result.next_steps.map((step) => (
                 <li key={step}>{step}</li>
               ))}
             </ul>
-            <p className="break-all text-ink-2">Kept from before: {phase.result.kept_before.join(" · ")}</p>
           </div>
         )}
-        {phase.kind === "failed" && (
-          <div role="alert" className="flex flex-col gap-0.5 text-ink" data-testid="backup-failed">
-            <p className="font-medium">
-              <span aria-hidden="true">⚠ </span>
-              {phase.title}
-            </p>
-            <p className="break-all">{phase.message}</p>
-          </div>
-        )}
-      </div>
+      </SettingRow>
+      {phase.kind === "failed" && (
+        <li className="px-1.5 pb-1.5">
+          <Alert level="broken" title={`${phase.title}.`} testId="backup-failed">
+            <span className="break-all">{phase.message}</span>
+          </Alert>
+        </li>
+      )}
 
       {(phase.kind === "plan" || phase.kind === "restoring") && (
         <DialogOverlay className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
@@ -186,48 +190,51 @@ export function BackupRestoreCard(): JSX.Element {
             aria-labelledby="restore-title"
             aria-describedby="restore-notes"
             data-testid="restore-plan"
-            className="w-full max-w-lg rounded-xl border border-hairline bg-surface shadow-card"
-            headerClassName="px-5 pt-5"
-            bodyClassName="flex flex-col gap-3 px-5 pt-3 pb-3"
-            footerClassName="px-5 pt-3 pb-5"
+            size="M"
+            className="w-full rounded-card border border-hairline bg-surface shadow-dialog"
+            headerClassName="px-5 pt-5 pb-1"
+            bodyClassName="flex flex-col gap-3 px-5 pt-3 pb-4"
+            footerClassName="flex flex-wrap items-center justify-end gap-2 px-5 py-3"
             header={
-              <h3 id="restore-title" className="text-sm font-semibold">
-                Restore this backup?
-              </h3>
-            }
-            footer={
-              <div className="flex justify-end gap-2">
-                <Button size="sm" variant="ghost" disabled={phase.kind === "restoring"} onClick={() => setPhase({ kind: "idle" })}>
-                  Cancel
-                </Button>
-                <Button ref={restoreRef} size="sm" variant="primary" disabled={phase.kind === "restoring"} onClick={() => void restore(phase.plan)} data-testid="restore-go">
-                  {phase.kind === "restoring" ? "Restoring…" : "Restore"}
-                </Button>
+              <div className="flex items-start gap-3">
+                <LogoTile icon={IconReplay} size={40} />
+                <div className="flex min-w-0 flex-col">
+                  <h3 id="restore-title" className="type-section">
+                    Restore this backup?
+                  </h3>
+                  <p className="type-help mt-0.5">
+                    Made {new Date(phase.plan.manifest.created_at_ms).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })} on {phase.plan.manifest.origin.label} · every file checked
+                  </p>
+                </div>
               </div>
             }
+            footer={
+              <>
+                <Button variant="ghost" disabled={phase.kind === "restoring"} onClick={() => setPhase({ kind: "idle" })}>
+                  Cancel
+                </Button>
+                <Button ref={restoreRef} variant="primary" disabled={phase.kind === "restoring"} onClick={() => void restore(phase.plan)} data-testid="restore-go">
+                  {phase.kind === "restoring" ? "Restoring…" : "Restore it"}
+                </Button>
+              </>
+            }
           >
-            <p className="text-label text-ink">
-              <span aria-hidden="true">✓ </span>Every file checked — {countLine(phase.plan.manifest.counts)}. Made{" "}
-              {new Date(phase.plan.manifest.created_at_ms).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })} on{" "}
-              {phase.plan.manifest.origin.label}.
-            </p>
             {phase.plan.other_machine && (
-              <p
-                // AJ-E3612 (COL-5): the consequence on the neutral tone, its
-                // ⚠ the amber mark; never an amber fill behind words.
-                className="rounded-lg bg-surface-2 px-3 py-2 text-label text-ink"
-                data-testid="restore-other-machine"
-                // AJ-E3614: its level (L2, decide first), so the budget reads one need.
-                data-level={2}
-              >
-                <span aria-hidden="true" className="text-warning">⚠ </span>
-                This backup comes from {phase.plan.manifest.origin.label}: it carries that computer's data, never its identity.
-                This computer keeps its own and must pair again with your other computers.
-              </p>
+              <Alert level="needs-you" title={`From ${phase.plan.manifest.origin.label}.`} testId="restore-other-machine" data-level={2}>
+                It carries that computer's data, never its identity. This computer keeps its own and must pair again with your other computers.
+              </Alert>
             )}
-            <ul id="restore-notes" className="ml-4 list-disc text-label text-ink" data-testid="restore-notes">
+            <FactPanel label="What happens">
+              <Fact icon={IconReplay} label="Brings back">
+                {countLine(phase.plan.manifest.counts)}
+              </Fact>
+              <Fact icon={IconArchive} label="Replaces">
+                AI Juggler's data on this computer; what's here now is kept beside it
+              </Fact>
+            </FactPanel>
+            <ul id="restore-notes" className="ml-4 list-disc text-meta text-ink-2" data-testid="restore-notes">
               {phase.plan.notes
-                .filter((note) => !(phase.plan.other_machine && note.includes("never its identity")))
+                .filter((note) => !note.includes("never its identity") && !note.startsWith("Restoring replaces"))
                 .map((note) => (
                   <li key={note}>{note}</li>
                 ))}
@@ -235,6 +242,6 @@ export function BackupRestoreCard(): JSX.Element {
           </DialogFrame>
         </DialogOverlay>
       )}
-    </Card>
+    </>
   );
 }
