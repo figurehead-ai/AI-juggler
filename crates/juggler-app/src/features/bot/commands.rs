@@ -275,6 +275,8 @@ fn ask_turn(
     } else {
         Vec::new()
     };
+    // D-160: the facts of now and this computer, with every request.
+    let environment = super::environment::Environment::gather(state, world.now_ms);
     let answered = super::answer::answer(
         model,
         &super::answer::Asked {
@@ -287,6 +289,7 @@ fn ask_turn(
             history: &history,
             connected: &connected,
             memories: &memories,
+            environment: Some(&environment),
         },
     );
     // AJ-E3804 R3: a stopped answer keeps nothing the model wrote.

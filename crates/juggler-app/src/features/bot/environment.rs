@@ -26,9 +26,11 @@ use juggler_platform::computer;
 use super::dto::BotLang;
 use crate::state::AppState;
 
-/// The facts of now and this computer.
+/// D-162's `clock_env`: now and what this computer is (the time, its
+/// zone, the region, the computer's model, chip, memory and system, AI
+/// Juggler's version). Read by [`clock_env`].
 #[derive(Clone, Debug)]
-pub struct Environment {
+pub struct ClockEnv {
     /// Now, epoch ms.
     pub now_ms: i64,
     /// The local time zone.
@@ -45,6 +47,24 @@ pub struct Environment {
     pub computer: computer::Facts,
     /// AI Juggler's version.
     pub app_version: String,
+}
+
+/// One disk in use and its free space.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DiskStatus {
+    /// The volume's name.
+    pub name: String,
+    /// Total bytes.
+    pub total_bytes: u64,
+    /// Bytes free.
+    pub available_bytes: u64,
+}
+
+/// D-162's `machine_status`: how the computer is doing now, from AI
+/// Juggler's own monitor (`machine_health`). Read by [`machine_status`];
+/// all `None` (and no disks) before the monitor's first sample.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct MachineStatus {
     /// The whole computer's CPU now, percent of all cores.
     pub cpu_pct: Option<f64>,
     /// Memory in use now, bytes.
@@ -53,6 +73,17 @@ pub struct Environment {
     pub pressure: Option<String>,
     /// The monitor's summary ("Plenty of room").
     pub room: Option<String>,
+    /// The disks in use.
+    pub disks: Vec<DiskStatus>,
+}
+
+/// The facts of now and this computer, as one request carries them.
+#[derive(Clone, Debug)]
+pub struct Environment {
+    /// Now and what the computer is.
+    pub clock: ClockEnv,
+    /// How the computer is doing.
+    pub machine: MachineStatus,
 }
 
 const GIB: f64 = 1_073_741_824.0;
@@ -69,42 +100,73 @@ fn locale() -> Option<&'static computer::Locale> {
     LOCALE.get_or_init(computer::locale).as_ref()
 }
 
+/// D-162's `clock_env` (AJ-E3829, D-160): now, at `now_ms` (the records'
+/// clock), in the local zone, with the region and the computer's facts.
+/// No permission, no network, no other process is read.
+#[must_use]
+pub fn clock_env(now_ms: i64) -> ClockEnv {
+    let zone = crate::features::schedule::zone::local();
+    let locale = locale().cloned();
+    let zone_country = zone.iana_name().and_then(|name| {
+        juggler_platform::system::zone_table()
+            .and_then(|table| computer::zone_country(name, &table))
+    });
+    ClockEnv {
+        now_ms,
+        zone,
+        region: locale
+            .as_ref()
+            .and_then(|l| l.region_code.clone().map(|c| (l.region_name.clone(), c))),
+        locale: locale.map(|l| l.id),
+        zone_country,
+        noun: juggler_platform::system::computer_noun().0,
+        computer: computer_facts().clone(),
+        app_version: env!("CARGO_PKG_VERSION").to_owned(),
+    }
+}
+
+/// D-162's `machine_status` (AJ-E3829, D-160): the CPU, memory, pressure
+/// and disks from AI Juggler's own monitor, as This Mac shows them.
+#[must_use]
+pub fn machine_status(state: &Arc<AppState>) -> MachineStatus {
+    let Some(health) = crate::machine_health::machine_health_impl(state)
+        .ok()
+        .filter(|h| h.sampled)
+    else {
+        return MachineStatus::default();
+    };
+    MachineStatus {
+        cpu_pct: health.cpu_pct,
+        memory_used: health.memory_used,
+        pressure: health.pressure,
+        room: Some(health.summary.words),
+        disks: health
+            .volumes
+            .into_iter()
+            .map(|v| DiskStatus {
+                name: v.name,
+                total_bytes: v.total_bytes,
+                available_bytes: v.available_bytes,
+            })
+            .collect(),
+    }
+}
+
 impl Environment {
     /// Reads the facts now, at `now_ms` (the records' clock).
     #[must_use]
     pub fn gather(state: &Arc<AppState>, now_ms: i64) -> Self {
-        let zone = crate::features::schedule::zone::local();
-        let health = crate::machine_health::machine_health_impl(state)
-            .ok()
-            .filter(|h| h.sampled);
-        let locale = locale().cloned();
-        let zone_country = zone.iana_name().and_then(|name| {
-            juggler_platform::system::zone_table()
-                .and_then(|table| computer::zone_country(name, &table))
-        });
         Self {
-            now_ms,
-            zone,
-            region: locale
-                .as_ref()
-                .and_then(|l| l.region_code.clone().map(|c| (l.region_name.clone(), c))),
-            locale: locale.map(|l| l.id),
-            zone_country,
-            noun: juggler_platform::system::computer_noun().0,
-            computer: computer_facts().clone(),
-            app_version: env!("CARGO_PKG_VERSION").to_owned(),
-            cpu_pct: health.as_ref().and_then(|h| h.cpu_pct),
-            memory_used: health.as_ref().and_then(|h| h.memory_used),
-            pressure: health.as_ref().and_then(|h| h.pressure.clone()),
-            room: health.map(|h| h.summary.words),
+            clock: clock_env(now_ms),
+            machine: machine_status(state),
         }
     }
 
     /// The local date and time now.
     fn local(&self) -> Option<jiff::Zoned> {
-        Timestamp::from_millisecond(self.now_ms)
+        Timestamp::from_millisecond(self.clock.now_ms)
             .ok()
-            .map(|t| t.to_zoned(self.zone.clone()))
+            .map(|t| t.to_zoned(self.clock.zone.clone()))
     }
 
     /// Physical memory in GB (the system's binary gigabytes, as it shows
@@ -114,7 +176,7 @@ impl Environment {
             clippy::cast_precision_loss,
             reason = "a memory size in GB, shown rounded"
         )]
-        self.computer.memory_bytes.map(|b| b as f64 / GIB)
+        self.clock.computer.memory_bytes.map(|b| b as f64 / GIB)
     }
 
     fn memory_used_gb(&self) -> Option<f64> {
@@ -122,7 +184,7 @@ impl Environment {
             clippy::cast_precision_loss,
             reason = "a memory size in GB, shown rounded"
         )]
-        self.memory_used.map(|b| b as f64 / GIB)
+        self.machine.memory_used.map(|b| b as f64 / GIB)
     }
 
     fn memory_used_pct(&self) -> Option<f64> {
@@ -152,42 +214,42 @@ impl Environment {
             let _ = writeln!(
                 out,
                 "- Time zone: {}, UTC{}",
-                self.zone.iana_name().unwrap_or("UTC"),
+                self.clock.zone.iana_name().unwrap_or("UTC"),
                 offset_words(offset)
             );
         }
-        if let Some((name, code)) = &self.region {
+        if let Some((name, code)) = &self.clock.region {
             let name = name.as_deref().unwrap_or(code);
             let _ = write!(
                 out,
                 "- Region: {name} ({code}), from the language and region settings"
             );
-            if let Some(country) = &self.zone_country {
+            if let Some(country) = &self.clock.zone_country {
                 let _ = write!(out, "; the time zone is in {country}");
             }
             out.push('\n');
-        } else if let Some(country) = &self.zone_country {
+        } else if let Some(country) = &self.clock.zone_country {
             let _ = writeln!(out, "- Region: the time zone is in {country}");
         }
         let mut machine = Vec::new();
-        if let Some(model) = &self.computer.model {
+        if let Some(model) = &self.clock.computer.model {
             machine.push(format!("model {model}"));
         }
-        if let Some(chip) = &self.computer.chip {
+        if let Some(chip) = &self.clock.computer.chip {
             machine.push(format!("{chip} chip"));
         }
         if let Some(gb) = self.memory_total_gb() {
             machine.push(format!("{} GB of memory", gb.round()));
         }
-        if let Some(system) = &self.computer.system {
+        if let Some(system) = &self.clock.computer.system {
             machine.push(system.clone());
         }
         if !machine.is_empty() {
-            let _ = writeln!(out, "- This {}: {}", self.noun, machine.join(", "));
+            let _ = writeln!(out, "- This {}: {}", self.clock.noun, machine.join(", "));
         }
-        let _ = writeln!(out, "- AI Juggler: version {}", self.app_version);
+        let _ = writeln!(out, "- AI Juggler: version {}", self.clock.app_version);
         let mut now = Vec::new();
-        if let Some(cpu) = self.cpu_pct {
+        if let Some(cpu) = self.machine.cpu_pct {
             now.push(format!("CPU {} % of all cores", cpu.round()));
         }
         if let (Some(used), Some(total)) = (self.memory_used_gb(), self.memory_total_gb()) {
@@ -197,17 +259,43 @@ impl Environment {
                 self.memory_used_pct().unwrap_or_default().round()
             ));
         }
-        if let Some(pressure) = &self.pressure {
+        if let Some(pressure) = &self.machine.pressure {
             now.push(format!("memory pressure {pressure}"));
         }
-        if let Some(room) = &self.room {
+        if let Some(room) = &self.machine.room {
             now.push(format!("AI Juggler's summary: {room}"));
         }
         if !now.is_empty() {
             let _ = writeln!(out, "- Right now: {}", now.join("; "));
         }
+        let disks: Vec<String> = self
+            .machine
+            .disks
+            .iter()
+            .map(|d| {
+                format!(
+                    "{} {} GB free of {} GB",
+                    d.name,
+                    gb_decimal(d.available_bytes).round(),
+                    gb_decimal(d.total_bytes).round()
+                )
+            })
+            .collect();
+        if !disks.is_empty() {
+            let _ = writeln!(out, "- Disks: {}", disks.join("; "));
+        }
         out.trim_end().to_owned()
     }
+}
+
+/// Bytes as decimal GB, as the system shows a disk's size.
+fn gb_decimal(bytes: u64) -> f64 {
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "a disk size in GB, shown rounded"
+    )]
+    let gb = bytes as f64 / 1e9;
+    gb
 }
 
 const fn twelve(hour: i8) -> (i8, &'static str) {
@@ -527,8 +615,8 @@ pub fn check(text: &str, env: &Environment, question: &str, also: &Also) -> Resu
             }
             // A version with two dots (AI Juggler's, the system's).
             Token::Number(n) if n.matches('.').count() >= 2 => {
-                let system = env.computer.system.as_deref().unwrap_or_default();
-                if n != &env.app_version && !system.ends_with(n.as_str()) {
+                let system = env.clock.computer.system.as_deref().unwrap_or_default();
+                if n != &env.clock.app_version && !system.ends_with(n.as_str()) {
                     return Err(Wrong(n.clone()));
                 }
             }
@@ -552,7 +640,13 @@ pub fn check(text: &str, env: &Environment, question: &str, also: &Also) -> Resu
                         ),
                     ]
                     .iter()
-                    .any(|(fact, slack)| fact.is_some_and(|f| (f - gb).abs() <= *slack));
+                    .any(|(fact, slack)| fact.is_some_and(|f| (f - gb).abs() <= *slack))
+                        || env.machine.disks.iter().any(|d| {
+                            [d.total_bytes, d.available_bytes].iter().any(|b| {
+                                (gb_decimal(*b) - gb).abs() <= 2.0
+                                    || (gb_decimal(*b) * 1e9 / GIB - gb).abs() <= 2.0
+                            })
+                        });
                     if !held {
                         return Err(Wrong(format!("{n} {w}")));
                     }
@@ -562,7 +656,7 @@ pub fn check(text: &str, env: &Environment, question: &str, also: &Also) -> Resu
                 let percent = matches!(next, Some(Token::Punct('%')))
                     || matches!(next, Some(Token::Word(w)) if w == "percent" || w == "prozent");
                 if percent {
-                    let held = [env.cpu_pct, env.memory_used_pct()]
+                    let held = [env.machine.cpu_pct, env.memory_used_pct()]
                         .iter()
                         .flatten()
                         .any(|f| (f - value).abs() <= 3.0)
@@ -631,6 +725,7 @@ pub fn check(text: &str, env: &Environment, question: &str, also: &Also) -> Resu
                     && w == "macos"
                 {
                     let own = env
+                        .clock
                         .computer
                         .system
                         .as_deref()
@@ -658,6 +753,7 @@ pub fn check(text: &str, env: &Environment, question: &str, also: &Also) -> Resu
                 }
                 if chip_word(w) {
                     let own = env
+                        .clock
                         .computer
                         .chip
                         .as_deref()
@@ -679,7 +775,7 @@ pub fn check(text: &str, env: &Environment, question: &str, also: &Also) -> Resu
             Token::Punct(_) => {}
         }
     }
-    pressure_agrees(text, env.pressure.as_deref())
+    pressure_agrees(text, env.machine.pressure.as_deref())
 }
 
 /// The UTC offset written after "UTC" ("+1", "+01:00", "-5:30"), in
@@ -737,4 +833,4 @@ fn pressure_agrees(text: &str, pressure: Option<&str>) -> Result<(), Wrong> {
 
 #[cfg(test)]
 #[path = "environment_tests.rs"]
-mod tests;
+pub(crate) mod tests;

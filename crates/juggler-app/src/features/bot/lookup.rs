@@ -251,6 +251,22 @@ pub fn look_up(reading: &Reading, world: &World, scope: Option<&BotScope>) -> Fo
     let scoped = of_scope(reading, scope);
     let reading = scoped.as_ref().unwrap_or(reading);
     let accounts_only = reading.kinds.accounts && !reading.kinds.sessions && !reading.kinds.tasks;
+    // AJ-E3829: an Accounts question whose other words name no Account is
+    // asked of every Account ("which accounts are out of usage" answered
+    // "Nothing matches “out”" in 0.5.3).
+    let unnamed = (accounts_only
+        && scope.is_none()
+        && reading.unknown.is_none()
+        && !reading.subject.is_empty()
+        && !world
+            .accounts
+            .iter()
+            .any(|row| holds(row, &reading.subject)))
+    .then(|| Reading {
+        subject: Vec::new(),
+        ..reading.clone()
+    });
+    let reading = unnamed.as_ref().unwrap_or(reading);
     let pool = candidates(reading, world, scope);
     // An Account named by name answers "how much of Work did I use".
     let subject = &reading.subject;

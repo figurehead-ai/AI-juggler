@@ -187,6 +187,23 @@ pub struct BotRowInfo {
     #[serde(skip)]
     #[ts(skip)]
     pub need: Option<&'static str>,
+    /// AJ-E3829: an Account's every tracked window (five-hour, weekly),
+    /// each with its use and reset, for the usage reading
+    /// ([`super::usage`]); never sent or kept.
+    #[serde(skip)]
+    #[ts(skip)]
+    pub windows: Vec<BotWindow>,
+}
+
+/// AJ-E3829: one window an Account tracks, as the usage pipeline shows it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BotWindow {
+    /// `five_hour` or `weekly`.
+    pub window: &'static str,
+    /// The share used, percent.
+    pub used_percent: u32,
+    /// When it resets, epoch ms.
+    pub resets_at_ms: Option<i64>,
 }
 
 /// What a question was asked about (D-136 point 3): the chip "About:

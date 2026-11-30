@@ -35,7 +35,10 @@ use crate::features::ai::engine::{Draft, Finish, Request};
 /// No other example: Apple's model copied each fixed phrase it was given
 /// ("You have two sessions" over four records, "your session in …" over
 /// a named one).
-pub const BOT_PROMPT_VERSION: u32 = 5;
+/// 6 (D-160, AJ-E3829): every request carries the facts of now and this
+/// computer after its instructions, with leave to state them in a sentence
+/// citing no record; an Accounts usage question carries what code decided.
+pub const BOT_PROMPT_VERSION: u32 = 6;
 
 /// How long an answer may take before the records are shown alone.
 pub const DEADLINE: Duration = Duration::from_secs(12);

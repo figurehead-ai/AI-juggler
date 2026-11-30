@@ -22,6 +22,7 @@ pub mod model;
 pub mod question;
 pub mod running;
 pub mod search;
+pub mod usage;
 pub mod watch_draft;
 pub mod world;
 pub mod written;

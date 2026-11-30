@@ -7,23 +7,32 @@ use super::*;
 pub(crate) fn sunday() -> Environment {
     let local: jiff::Zoned = "2026-11-29T15:45:00[Europe/Berlin]".parse().unwrap();
     Environment {
-        now_ms: local.timestamp().as_millisecond(),
-        zone: local.time_zone().clone(),
-        locale: Some("en_DE".to_owned()),
-        region: Some((Some("Germany".to_owned()), "DE".to_owned())),
-        zone_country: Some("DE".to_owned()),
-        noun: "Mac",
-        computer: computer::Facts {
-            model: Some("Mac16,7".to_owned()),
-            chip: Some("Apple M4 Pro".to_owned()),
-            memory_bytes: Some(48 * 1_073_741_824),
-            system: Some("macOS 26.1".to_owned()),
+        clock: ClockEnv {
+            now_ms: local.timestamp().as_millisecond(),
+            zone: local.time_zone().clone(),
+            locale: Some("en_DE".to_owned()),
+            region: Some((Some("Germany".to_owned()), "DE".to_owned())),
+            zone_country: Some("DE".to_owned()),
+            noun: "Mac",
+            computer: computer::Facts {
+                model: Some("Mac16,7".to_owned()),
+                chip: Some("Apple M4 Pro".to_owned()),
+                memory_bytes: Some(48 * 1_073_741_824),
+                system: Some("macOS 26.1".to_owned()),
+            },
+            app_version: "0.5.4".to_owned(),
         },
-        app_version: "0.5.4".to_owned(),
-        cpu_pct: Some(23.4),
-        memory_used: Some(30 * 1_073_741_824),
-        pressure: Some("normal".to_owned()),
-        room: Some("Plenty of room".to_owned()),
+        machine: MachineStatus {
+            cpu_pct: Some(23.4),
+            memory_used: Some(30 * 1_073_741_824),
+            pressure: Some("normal".to_owned()),
+            room: Some("Plenty of room".to_owned()),
+            disks: vec![DiskStatus {
+                name: "Data".to_owned(),
+                total_bytes: 994_000_000_000,
+                available_bytes: 120_000_000_000,
+            }],
+        },
     }
 }
 
@@ -48,6 +57,7 @@ fn the_block_carries_now_and_this_computer() {
         "CPU 23 % of all cores",
         "memory 30.0 GB of 48 GB in use (63 %)",
         "memory pressure normal",
+        "Disks: Data 120 GB free of 994 GB",
     ] {
         assert!(block.contains(part), "{part} missing from:\n{block}");
     }
@@ -70,6 +80,7 @@ fn a_reply_grounded_in_the_facts_passes() {
         "It runs macOS 26.1 on an Apple M4 Pro.",
         "You're in Germany, on Berlin time (UTC+01:00).",
         "AI Juggler is version 0.5.4.",
+        "Your disk has 120 GB free.",
         "3 + 5 is 8.",
         "Hi! I'm Bot.",
         "Tomorrow is Monday.",

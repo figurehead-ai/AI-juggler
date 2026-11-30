@@ -1111,3 +1111,99 @@ fn a_running_session_whose_turn_ended_is_idle_as_the_rail_reads_it() {
     assert!(!sent.contains("state: working"), "{sent}");
     assert_eq!(turn.outcome, BotOutcome::Answered);
 }
+
+/// The first quoted sentence of the usage note ("Say only that, …: “…”").
+fn note_sentence(prompt: &str) -> Option<(String, Vec<u32>)> {
+    let at = prompt.find("keeping every name, number and time as written: ")?;
+    let rest = &prompt[at..];
+    let start = rest.find('\u{201c}')? + '\u{201c}'.len_utf8();
+    // The sentence ends at the quote before " (record" or " (citing".
+    let end = rest[start..].find("\u{201d} (")? + start;
+    let cites = if rest[end..].starts_with("\u{201d} (record 1)") {
+        vec![1]
+    } else {
+        Vec::new()
+    };
+    Some((rest[start..end].to_owned(), cites))
+}
+
+/// AJ-E3829 (D-160): the maintainer's three 0.5.3 questions. The time
+/// comes from the facts every request carries (a made-up one is refused);
+/// this computer's memory is answered, never refused; "which accounts are
+/// out of usage" is read by code from the Account rows, never "Nothing
+/// matches “out”".
+#[test]
+fn time_memory_and_usage_are_answered_from_the_facts() {
+    let (dir, state) = crate::features::bot::tests::state();
+    crate::features::bot::usage::tests::seed_usage(&state, dir.path());
+    let honest = Fake::with(Box::new(|request| {
+        if let Some((sentence, cites)) = note_sentence(&request.prompt) {
+            return Ok(
+                serde_json::json!({"sentences":[{"text": sentence, "records": cites}]}).to_string(),
+            );
+        }
+        let facts = &request.instructions;
+        let message = request
+            .prompt
+            .rsplit("Message: ")
+            .next()
+            .unwrap_or_default();
+        if message.contains("What time is it") {
+            // The clock as the facts give it: "…, 3:45 PM (15:45)".
+            let now = facts.lines().find(|l| l.starts_with("- Now: ")).unwrap();
+            let clock = now.rsplit(", ").next().unwrap().split(" (").next().unwrap();
+            return Ok(
+                serde_json::json!({"text": format!("It's {clock}."), "about_their_work": false})
+                    .to_string(),
+            );
+        }
+        if message.contains("memory") {
+            let line = facts.lines().find(|l| l.starts_with("- This ")).unwrap();
+            let gb = line
+                .split(", ")
+                .find(|p| p.ends_with("GB of memory"))
+                .unwrap();
+            return Ok(serde_json::json!({"text": format!("This computer has {gb}."), "about_their_work": false}).to_string());
+        }
+        default_rule(request)
+    }));
+    let time = ask_with(&state, &honest, "What time is it?");
+    assert_eq!(time.outcome, BotOutcome::General, "{time:?}");
+    let memory = ask_with(&state, &honest, "How much memory does this Mac have?");
+    assert_eq!(memory.outcome, BotOutcome::General, "{memory:?}");
+    assert!(
+        memory
+            .general
+            .as_ref()
+            .unwrap()
+            .text
+            .contains("GB of memory"),
+        "{memory:?}"
+    );
+    let out = ask_with(&state, &honest, "Which accounts are out of usage?");
+    assert_eq!(out.outcome, BotOutcome::Answered, "{out:?}");
+    let written = out.written.as_ref().unwrap();
+    assert!(written.parts[0].text.contains("work"), "{written:?}");
+    assert!(
+        written.parts[0].text.contains("out of usage"),
+        "{written:?}"
+    );
+    let most = ask_with(&state, &honest, "Which account has the most room?");
+    assert!(
+        most.written.as_ref().unwrap().parts[0]
+            .text
+            .contains("personal"),
+        "{most:?}"
+    );
+    let weekly = ask_with(&state, &honest, "When does my weekly limit reset?");
+    assert_eq!(weekly.outcome, BotOutcome::Answered, "{weekly:?}");
+    // A made-up clock is never shown.
+    let liar = Fake::with(Box::new(|request| {
+        if grounded(request) {
+            return default_rule(request);
+        }
+        Ok(r#"{"text":"It's 4:44 AM on a Wednesday.","about_their_work":false}"#.to_owned())
+    }));
+    let wrong = ask_with(&state, &liar, "What time is it?");
+    assert_ne!(wrong.outcome, BotOutcome::General, "{wrong:?}");
+}

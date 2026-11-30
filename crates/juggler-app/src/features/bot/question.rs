@@ -44,6 +44,28 @@ pub struct Reading {
     /// session by Home's Needs you (a failure included), a task by the
     /// states it waits in.
     pub needs: bool,
+    /// AJ-E3829 (D-160): it asks about now or this computer ("what time is
+    /// it", "how much memory does this Mac have", "how busy is my Mac"):
+    /// answered from the environment's facts on the general route, never
+    /// a search of the records.
+    pub environment: bool,
+    /// AJ-E3829: an Accounts question about usage, answered by code from
+    /// the Account rows ([`super::usage`]).
+    pub usage: Option<Usage>,
+}
+
+/// AJ-E3829: what an Accounts question asks about their usage.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Usage {
+    /// Out of usage, at or over a limit.
+    Out,
+    /// Near a limit.
+    Near,
+    /// When a window resets: the window named (`five_hour`, `weekly`), or
+    /// any.
+    Resets(Option<&'static str>),
+    /// Which Account has the most room.
+    MostRoom,
 }
 
 /// The kinds of record named.
@@ -311,6 +333,11 @@ const STOP: &[&str] = &[
     "needs",
     "me?",
     "up",
+    // AJ-E3829: "which accounts are out of usage" named no Account "out".
+    "out",
+    "their",
+    "they",
+    "them",
     "one",
     "ones",
     "some",
@@ -541,6 +568,203 @@ const STATE_CUES: &[(&[&str], &[BotState])] = &[
     (&["idle", "inaktiv", "leerlauf"], &[BotState::Idle]),
 ];
 
+/// AJ-E3829: words asking the time or the date.
+const NOW_WORDS: &[&str] = &[
+    "time",
+    "clock",
+    "date",
+    "day",
+    "weekday",
+    "month",
+    "year",
+    "timezone",
+    "zone",
+    "today",
+    "today's",
+    "uhr",
+    "uhrzeit",
+    "datum",
+    "tag",
+    "wochentag",
+    "monat",
+    "jahr",
+    "zeitzone",
+    "spät",
+    "heute",
+];
+
+/// AJ-E3829: words naming the computer's own parts and system.
+const HARDWARE_WORDS: &[&str] = &[
+    "cpu",
+    "cpus",
+    "processor",
+    "chip",
+    "ram",
+    "memory",
+    "macos",
+    "cores",
+    "gpu",
+    "specs",
+    "hardware",
+    "speicher",
+    "arbeitsspeicher",
+    "prozessor",
+    "region",
+    "country",
+    "located",
+];
+
+/// AJ-E3829: the computer itself.
+const COMPUTER_WORDS: &[&str] = &[
+    "mac", "macbook", "imac", "computer", "machine", "laptop", "rechner", "juggler",
+];
+
+/// AJ-E3829: what is asked of the computer (its load, model, version).
+const LOAD_WORDS: &[&str] = &[
+    "busy",
+    "load",
+    "loaded",
+    "fast",
+    "slow",
+    "hot",
+    "model",
+    "version",
+    "doing",
+    "pressure",
+    "free",
+    "auslastung",
+    "ausgelastet",
+    "beschäftigt",
+    "much",
+];
+
+/// AJ-E3829: words of a usage question, never part of an Account's name.
+const USAGE_WORDS: &[&str] = &[
+    "reset",
+    "resets",
+    "resetting",
+    "refresh",
+    "refreshes",
+    "renew",
+    "renews",
+    "weekly",
+    "five",
+    "hour",
+    "5-hour",
+    "five-hour",
+    "5h",
+    "near",
+    "close",
+    "almost",
+    "nearly",
+    "low",
+    "exhausted",
+    "maxed",
+    "hit",
+    "reached",
+    "over",
+    "ran",
+    "run",
+    "runs",
+    "limited",
+    "best",
+    "should",
+    "zurückgesetzt",
+    "aufgebraucht",
+    "wöchentlich",
+    "wöchentliche",
+];
+
+/// AJ-E3829: what a usage question asks, from its words; none when it asks
+/// none of it.
+fn usage(words: &[String], lower: &str, most_room: bool) -> Option<Usage> {
+    let said = |phrases: &[&str]| phrases.iter().any(|p| lower.contains(p));
+    if most_room
+        || said(&[
+            "most left",
+            "most usage left",
+            "least used",
+            "lowest usage",
+            "should i use",
+            "best account",
+        ])
+    {
+        return Some(Usage::MostRoom);
+    }
+    if has(
+        words,
+        &[
+            "reset",
+            "resets",
+            "resetting",
+            "refresh",
+            "refreshes",
+            "renew",
+            "renews",
+            "zurückgesetzt",
+        ],
+    ) {
+        let window = if has(
+            words,
+            &["weekly", "week", "wöchentlich", "wöchentliche", "woche"],
+        ) {
+            Some("weekly")
+        } else if has(words, &["5-hour", "five-hour", "5h"])
+            || said(&["five hour", "5 hour", "session limit"])
+        {
+            Some("five_hour")
+        } else {
+            None
+        };
+        return Some(Usage::Resets(window));
+    }
+    if said(&[
+        "near the limit",
+        "near their limit",
+        "near its limit",
+        "near limit",
+        "close to",
+        "almost",
+        "nearly",
+        "running low",
+        "low on",
+        "about to run out",
+        "running out",
+        "knapp",
+    ]) {
+        return Some(Usage::Near);
+    }
+    if said(&[
+        "out of",
+        "ran out",
+        "run out",
+        "runs out",
+        "used up",
+        "exhausted",
+        "maxed",
+        "at the limit",
+        "at their limit",
+        "at its limit",
+        "at limit",
+        "at a limit",
+        "hit the limit",
+        "hit their limit",
+        "hit a limit",
+        "reached the limit",
+        "reached their limit",
+        "over the limit",
+        "limited",
+        "no usage left",
+        "aufgebraucht",
+        "am limit",
+        "ausgeschöpft",
+    ]) || has(words, &["out"])
+    {
+        return Some(Usage::Out);
+    }
+    None
+}
+
 const HELP: &[&str] = &[
     "hi", "hello", "hey", "hallo", "help", "hilfe", "thanks", "danke", "moin",
 ];
@@ -767,6 +991,74 @@ fn remember(text: &str) -> Option<String> {
     })
 }
 
+/// AJ-E3829 (D-160): whether the question asks about now or this
+/// computer, with nothing else named (no record kind, no word left that
+/// could name one): then it is asked of the facts, its words name no
+/// subject and its state words ("busy") are the computer's.
+fn read_environment(reading: &mut Reading, words: &[String], text: &str) {
+    let lower = text.to_lowercase();
+    // AJ-E3829 (D-160): now, or this computer, asked of the facts.
+    let bot_memory = super::memory::asks_about_memory(text);
+    let hardware = words
+        .iter()
+        .any(|w| HARDWARE_WORDS.contains(&w.as_str()) && !(w == "memory" && bot_memory));
+    let machine = hardware || (has(words, COMPUTER_WORDS) && has(words, LOAD_WORDS));
+    let now = reading.unknown.is_none()
+        && reading.states.is_empty()
+        && (has(
+            words,
+            &[
+                "date",
+                "datum",
+                "uhrzeit",
+                "timezone",
+                "zeitzone",
+                "weekday",
+                "wochentag",
+                "clock",
+            ],
+        ) || [
+            "what time",
+            "time is it",
+            "the time",
+            "what day",
+            "which day is",
+            "day is it",
+            "day of the week",
+            "what year",
+            "which year",
+            "what month",
+            "which month",
+            "time zone",
+            "wie spät",
+            "welcher tag",
+            "welches datum",
+        ]
+        .iter()
+        .any(|phrase| lower.contains(phrase)));
+    // Now or this computer, when nothing else is named: no record kind,
+    // and no word left that could name one.
+    let env_words = |w: &String| {
+        NOW_WORDS.contains(&w.as_str())
+            || HARDWARE_WORDS.contains(&w.as_str())
+            || COMPUTER_WORDS.contains(&w.as_str())
+            || LOAD_WORDS.contains(&w.as_str())
+            || MINE.contains(&w.as_str())
+            || matches!(w.as_str(), "ai" | "much" | "free" | "use" | "left" | "late")
+    };
+    if (now || machine)
+        && !reading.kinds.any()
+        && reading.unknown.is_none()
+        && reading.subject.iter().all(env_words)
+    {
+        reading.environment = true;
+        reading.subject.clear();
+        reading.states.clear();
+        reading.needs = false;
+        reading.when = When::Any;
+    }
+}
+
 /// Reads a question.
 #[must_use]
 pub fn read(text: &str) -> Reading {
@@ -805,6 +1097,16 @@ pub fn read(text: &str) -> Reading {
         tasks: has(&words, TASK_WORDS),
         accounts: has(&words, ACCOUNT_WORDS),
     };
+    // AJ-E3829: an Accounts question about usage is read by code.
+    let lower = text.to_lowercase();
+    let accounts_only = reading.kinds.accounts && !reading.kinds.sessions && !reading.kinds.tasks;
+    reading.usage = usage(&words, &lower, reading.most_room).filter(|_| accounts_only);
+    if reading.usage.is_some() {
+        // "running low", "blocked by its limit": the Account's usage, no
+        // session's state.
+        reading.states.clear();
+        reading.needs = false;
+    }
     let cue_words: Vec<&str> = STATE_CUES
         .iter()
         .flat_map(|(cues, _)| cues.iter().copied())
@@ -817,6 +1119,7 @@ pub fn read(text: &str) -> Reading {
             "duration", "else", "sonst",
         ])
         .chain(QUESTION_WORDS.iter().copied())
+        .chain(USAGE_WORDS.iter().copied())
         .collect();
     reading.subject = words
         .iter()
@@ -826,11 +1129,13 @@ pub fn read(text: &str) -> Reading {
         .filter(|w| !w.chars().all(|c| c.is_ascii_digit()))
         .cloned()
         .collect();
+    read_environment(&mut reading, &words, text);
     let asks_anything = !reading.states.is_empty()
         || reading.kinds.any()
         || reading.when != When::Any
         || reading.unknown.is_some();
-    reading.work = asks_anything || reading.most_room || has(&words, MINE);
+    reading.work =
+        !reading.environment && (asks_anything || reading.most_room || has(&words, MINE));
     reading.which_model = !reading.kinds.any()
         && has(&words, MODEL_WORDS)
         && has(
@@ -840,6 +1145,7 @@ pub fn read(text: &str) -> Reading {
             ],
         );
     if !asks_anything
+        && !reading.environment
         && words.iter().all(|w| {
             HELP.contains(&w.as_str())
                 || STOP.contains(&w.as_str())
@@ -969,6 +1275,64 @@ mod tests {
             assert!(read(which).which_model, "{which}");
         }
         assert!(!read("Which model does my api session use?").which_model);
+    }
+
+    /// AJ-E3829: the maintainer's 0.5.3 questions. "out" and "of" never
+    /// name an Account; a usage question is read as one; now and this
+    /// computer are asked of the facts, never searched for.
+    #[test]
+    fn usage_now_and_this_computer_are_read() {
+        let r = read("Which accounts are out of usage?");
+        assert_eq!(r.usage, Some(Usage::Out));
+        assert!(r.subject.is_empty(), "{:?}", r.subject);
+        assert!(r.kinds.accounts && r.work);
+        let r = read("When does my weekly limit reset?");
+        assert_eq!(r.usage, Some(Usage::Resets(Some("weekly"))));
+        assert!(r.subject.is_empty(), "{:?}", r.subject);
+        assert_eq!(
+            read("When does the 5-hour limit reset?").usage,
+            Some(Usage::Resets(Some("five_hour")))
+        );
+        assert_eq!(
+            read("Which account has the most room?").usage,
+            Some(Usage::MostRoom)
+        );
+        let r = read("Which accounts are close to their limit?");
+        assert_eq!(r.usage, Some(Usage::Near));
+        assert!(r.subject.is_empty(), "{:?}", r.subject);
+        assert_eq!(
+            read("Which accounts hit the limit?").usage,
+            Some(Usage::Out)
+        );
+        assert_eq!(read("How much of work did I use?").usage, None);
+        for asked in [
+            "What time is it?",
+            "what day is it",
+            "What's the date today?",
+            "How much memory does this Mac have?",
+            "How busy is my Mac?",
+            "How is my Mac doing?",
+            "Which chip does this computer have?",
+            "Wie spät ist es?",
+        ] {
+            let r = read(asked);
+            assert!(r.environment, "{asked}");
+            assert!(!r.work && !r.help, "{asked}");
+            assert!(
+                r.subject.is_empty() && r.states.is_empty(),
+                "{asked}: {r:?}"
+            );
+        }
+        for work in [
+            "What happened today?",
+            "Which day had the most failures?",
+            "What's running on my Mac?",
+            "What did I ask you to remember?",
+            "What time did the api session finish?",
+        ] {
+            assert!(!read(work).environment, "{work}");
+        }
+        assert_eq!(read("what's out of date in api").subject, ["date", "api"]);
     }
 
     #[test]
