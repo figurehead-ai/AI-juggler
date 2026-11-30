@@ -1035,7 +1035,7 @@
  },
  "src/components/updates.test.tsx": {
   "eslint(no-shadow)": 1,
-  "typescript(no-unsafe-type-assertion)": 4
+  "typescript(no-unsafe-type-assertion)": 3
  },
  "src/components/usage/CostCuts.tsx": {
   "eslint(complexity)": 1,
