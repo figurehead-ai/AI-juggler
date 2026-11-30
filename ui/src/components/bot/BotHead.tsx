@@ -12,6 +12,8 @@ import { IconMore } from "../icons-canvas";
 import { IconPlus, IconTrash } from "../icons-actions";
 import { IconBookmark, IconBot, IconExpand, IconEye, IconGrid, IconSearch, IconSparkle } from "./bot-icons";
 import { useBotEngine } from "../../lib/bot-engine";
+import { useBroker, useNowWhile } from "../../lib/ai-broker";
+import { botWaitingLine } from "../../lib/broker-words";
 import { engineLabel, engineStateWords, failureWords, modelName } from "../../lib/bot-engine-words";
 import { useBotNav } from "./bot-nav";
 import { WORDS } from "../../lib/bot-words";
@@ -187,10 +189,15 @@ function WatchCount(): JSX.Element | null {
  * (D-157, amended: no Beta pill). `under`: the panel's head draws it as
  * the line under "Bot" (0.5.2 G35: beside it, between "Bot" and the
  * head's buttons, it was cut to "Apple on-d…" at the panel's usual
- * width). */
+ * width). AJ-E3835: while the question waits more than a second behind
+ * other work, "· Waiting for the feed summary to finish". */
 export function BotEngineBadge({ under = false }: { under?: boolean }): JSX.Element {
   const engine = useBotEngine(false);
-  const state = engineStateWords(engine.status, engine.starting);
+  const asking = useBot().asking;
+  const broker = useBroker();
+  const queued = asking && broker.waiting.some((wait) => wait.job === "chat");
+  const waitingFor = botWaitingLine(broker, asking, useNowWhile(queued));
+  const state = waitingFor ?? engineStateWords(engine.status, engine.starting);
   const failed = engine.status?.state === "failed";
   const why = failed ? failureWords(engine.status?.failure ?? "unknown", modelName(engine.status)) : null;
   const whole = `${engineLabel(engine.status)}${state ? ` · ${state}` : ""}`;

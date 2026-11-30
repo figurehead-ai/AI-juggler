@@ -11,12 +11,19 @@
  * here and in Bot's header from one store; it starts nothing). One
  * setting: a choice is the chat job's pick (`ai_set_pick`), the same the
  * router reads.
+ *
+ * AJ-E3835 (ADR-0041 §7): under the model, what it is doing for every
+ * job ("Writing a feed summary"), what waits ("Waiting: 2 feed summaries,
+ * the digest") and why background work waits, from the AI broker
+ * (`ai_broker_status`); nothing when the model is quiet.
  */
 import type { JSX } from "react";
 import { Radio } from "../../../components/controls/Toggle";
 import { IconWarn } from "../../../components/icons-menu";
 import { countWords, failureWords, modelName } from "../../../lib/bot-engine-words";
 import { useEngineStatus } from "../../../lib/bot-engine";
+import { useBroker } from "../../../lib/ai-broker";
+import { doingLine, pausedLines, waitingLine } from "../../../lib/broker-words";
 import type { AiEngineStatusInfo } from "../../../lib/ipc/ai-engine";
 import type { AiJobInfo } from "../../../lib/ipc/ai";
 import type { CatalogModel, ModelsCatalog, ModelsInfo } from "../../../lib/ipc/models";
@@ -85,6 +92,41 @@ function StateLine({ status, starting, prefix }: { status: AiEngineStatusInfo | 
       {state.tone === "warn" && <IconWarn width={13} height={13} aria-hidden="true" className="mt-[3px] shrink-0 text-warning" />}
       <span className="min-w-0">{prefix ? `${prefix} · ${state.words}` : state.words}</span>
     </span>
+  );
+}
+
+/** The broker's lines: what the model is doing, what waits, why
+ * background work waits. Nothing while the model is quiet. */
+function BrokerLines(): JSX.Element | null {
+  const broker = useBroker();
+  const doing = doingLine(broker);
+  const waiting = waitingLine(broker);
+  const paused = pausedLines(broker);
+  if (!doing && !waiting && paused.length === 0) return null;
+  const row = "flex min-w-0 items-start gap-2 text-meta";
+  return (
+    <div className="flex flex-col gap-0.5 px-3 pt-1.5" aria-live="polite" data-testid="models-broker">
+      {doing && (
+        <p className={`${row} text-ink-2`} data-testid="models-broker-doing">
+          <span aria-hidden="true" className="flex h-[18px] w-3.5 shrink-0 items-center justify-center">
+            <span className="size-1.5 rounded-full bg-live" />
+          </span>
+          <span className="min-w-0">{doing}</span>
+        </p>
+      )}
+      {waiting && (
+        <p className={`${row} text-muted`} data-testid="models-broker-waiting">
+          <span aria-hidden="true" className="w-3.5 shrink-0" />
+          <span className="min-w-0">{waiting}</span>
+        </p>
+      )}
+      {paused.map((line) => (
+        <p key={line} className={`${row} text-muted`} data-testid="models-broker-paused">
+          <span aria-hidden="true" className="w-3.5 shrink-0" />
+          <span className="min-w-0">{line}</span>
+        </p>
+      ))}
+    </div>
   );
 }
 
@@ -186,6 +228,7 @@ export function BotAiSection({
             ))
           )}
         </div>
+        <BrokerLines />
         {today && (
           <p className="flex items-center gap-2 px-3 pt-1.5 pb-1 text-meta text-muted" data-testid="models-bot-today">
             <IconPulse width={14} height={14} aria-hidden="true" className="shrink-0 text-faint" />

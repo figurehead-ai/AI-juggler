@@ -8,6 +8,7 @@
  * unanswered, and its helper blocked: the engine-setup guide on top. Used by the component tests and the gallery; nothing
  * here is fetched.
  */
+import type { AiBrokerInfo } from "../lib/ipc/ai-broker";
 import type { AiJobInfo } from "../lib/ipc/ai";
 import type { AiEngineStatusInfo } from "../types/generated/AiEngineStatusInfo";
 import { ENGINE_OFF } from "../lib/ai-engine-off";
@@ -222,6 +223,8 @@ export interface ModelsState {
   engine?: AiEngineStatusInfo;
   /** The next Download click's answer. */
   start?: StartInfo;
+  /** What the AI broker runs and what waits (AJ-E3835); none: quiet. */
+  broker?: AiBrokerInfo;
 }
 
 const NEEDS_APPROVAL: StartInfo = { started: false, refusal: "needs_approval", size_bytes: GRANITE.size_bytes, total_after_bytes: (QWEN.size_bytes ?? 0) + (GRANITE.size_bytes ?? 0), needed_bytes: null, free_bytes: null };
@@ -240,6 +243,25 @@ export const STATES: Record<string, ModelsState> = {
     models: NO_MODELS,
     jobs: jobs({ chat: on(APPLE.id, APPLE.name) }, APPLE),
     engine: running(APPLE.id, APPLE.name, "Apple on-device"),
+  },
+  /** `busy` (AJ-E3835): the model writes a feed summary while two more
+   * and the digest wait, and Bot's question waits behind it. */
+  busy: {
+    catalog: catalog(MAC_AI, rec({ model_id: APPLE.id, why: "built_in" }), [APPLE, ...DOWNLOADS]),
+    models: NO_MODELS,
+    jobs: jobs({ chat: on(APPLE.id, APPLE.name) }, APPLE),
+    engine: running(APPLE.id, APPLE.name, "Apple on-device", { state: "answering" }),
+    broker: {
+      running: { job: "feed", starting: false, since_ms: NOW - 900 },
+      waiting: [
+        { job: "chat", since_ms: NOW - 2_400 },
+        { job: "feed", since_ms: NOW - 6_000 },
+        { job: "feed", since_ms: NOW - 5_000 },
+        { job: "digest", since_ms: NOW - 4_000 },
+      ],
+      waiting_total: 4,
+      paused: [],
+    },
   },
   failed: {
     catalog: catalog(MAC_AI, rec({ model_id: APPLE.id, why: "built_in" }), [APPLE, ...DOWNLOADS]),
@@ -296,4 +318,6 @@ export function seedModels(state: ModelsState): void {
   else delete window.__AIJ_AI_ENGINE__;
   if (state.start) window.__AIJ_AI_START__ = state.start;
   else delete window.__AIJ_AI_START__;
+  if (state.broker) window.__AIJ_AI_BROKER__ = state.broker;
+  else delete window.__AIJ_AI_BROKER__;
 }
