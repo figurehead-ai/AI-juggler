@@ -79,7 +79,9 @@ function openTurnOn(folder: string): void {
 }
 
 const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
-const LINK = "rounded font-medium text-accent-hi outline-none hover:underline focus-visible:ring-1 focus-visible:ring-accent/60 disabled:cursor-default disabled:text-muted disabled:no-underline";
+/** D-117 (AJ-E3607 R2, proposal M26): an ink-2 link, underlined on hover,
+ * the accent only on focus (the accent is for the one primary action). */
+const LINK = "rounded font-medium text-ink-2 underline-offset-2 outline-none hover:text-ink hover:underline focus-visible:ring-1 focus-visible:ring-accent/60 disabled:cursor-default disabled:text-muted disabled:no-underline";
 
 export function MeasureLimits({
   folders,

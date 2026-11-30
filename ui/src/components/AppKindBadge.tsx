@@ -49,13 +49,15 @@ export const AppKindBadge = memo(function AppKindBadge({
   // the visible word are pictures of it.
   const said = decorative ? null : <span className="sr-only">{name}</span>;
   if (variant === "chip") {
+    // D-117 (PAT-SURF-6): a tag is its fill; its edge only under Increase
+    // Contrast (`frame`).
     return (
       <span
         title={name}
         aria-hidden={decorative ? "true" : undefined}
         data-testid="app-kind"
         data-kind={kind}
-        className={"inline-flex h-[18px] shrink-0 items-center gap-1 whitespace-nowrap rounded border border-hairline bg-surface-2 px-1 text-label font-medium leading-none text-muted " + className}
+        className={"inline-flex h-[18px] shrink-0 items-center gap-1 whitespace-nowrap rounded border border-frame bg-surface-2 px-1 text-label font-medium leading-none text-muted " + className}
       >
         <Glyph width={11} height={11} strokeWidth={2} aria-hidden="true" />
         <span aria-hidden="true" className={wordClass} data-testid="app-kind-word">

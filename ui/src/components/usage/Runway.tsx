@@ -17,6 +17,7 @@ import { Sparkline } from "../charts/StatTile";
 import { READING_SHORT } from "../../lib/history-reading";
 import { resetsWords } from "../../lib/time-words";
 import { creditsConsequence, creditsUntil, usingCredits, usingCreditsWords } from "../../lib/credits";
+import { attentionLevel, type AttentionLevel } from "../../lib/attention";
 
 /** How long until `at`, in words ("in 40 min", "in 2 h 10 min", "in 3 days"). */
 export function inWords(at: number, now: number): string {
@@ -38,8 +39,20 @@ function readWords(at: number, now: number): string {
   return hours < 48 ? `${hours} h ago` : asOfWords(at, now).replace(/^as of /, "on ");
 }
 
+/** D-117: a window's level from its room and the sessions working on its
+ * Account (`live`; `null` when the caller can't say: calm). Credits
+ * carrying a used-up window on stop nothing (L1). `outSaid`: an Out line
+ * beside it already says the Account is out (the Accounts card), so its
+ * words stay calm and the need is loud once. */
+export function windowLevel(left: number, live: number | null | undefined, credits = false, outSaid = false): AttentionLevel {
+  if (live == null) return 0;
+  if (credits && left <= 0) return 1;
+  const level = attentionLevel({ need: "quota", left, liveSessions: live });
+  return outSaid && level === 3 ? 1 : level;
+}
+
 /** One window's gauge, from the engine's display of it. */
-export function WindowGauge({ name, window, omitted, now, credits = false }: { name: string; window: WindowDisplay | null | undefined; omitted?: string | null; now: number; credits?: boolean }): JSX.Element {
+export function WindowGauge({ name, window, omitted, now, credits = false, live = null, outSaid = false }: { name: string; window: WindowDisplay | null | undefined; omitted?: string | null; now: number; credits?: boolean; live?: number | null; outSaid?: boolean }): JSX.Element {
   if (!window) return <Gauge name={name} left={null} state={omitted ? "omitted" : "unmeasured"} note={omitted ?? null} testId="window-gauge" />;
   if (window.state === "learning") return <Gauge name={name} left={null} state="measuring" testId="window-gauge" />;
   if (window.state === "reset") {
@@ -53,14 +66,15 @@ export function WindowGauge({ name, window, omitted, now, credits = false }: { n
   if (window.state === "exhausted" || (measured(window) && window.percentage >= 100)) {
     // 0.3.2: credits carry the work on: used up, not a stop.
     const hit = credits ? "Used up, on credits" : "Limit hit";
-    return <Gauge name={name} left={0} resets={resets} resetsIn={until ? `${hit} · back ${until}` : hit} onCredits={credits} testId="window-gauge" />;
+    return <Gauge name={name} left={0} resets={resets} resetsIn={until ? `${hit} · back ${until}` : hit} onCredits={credits} level={windowLevel(0, live, credits, outSaid)} testId="window-gauge" />;
   }
   if (!measured(window)) {
     const tokens = usedTokensWords([window]);
     const used = tokens ? `Used ${tokens} in it` : null;
     return <Gauge name={name} left={null} state="unmeasured" note={used} testId="window-gauge" />;
   }
-  return <Gauge name={name} left={100 - window.percentage} resets={resets} resetsIn={until} note={window.state === "stale" ? "last known" : null} testId="window-gauge" />;
+  const left = 100 - window.percentage;
+  return <Gauge name={name} left={left} resets={resets} resetsIn={until} note={window.state === "stale" ? "last known" : null} level={windowLevel(left, live, false, outSaid)} testId="window-gauge" />;
 }
 
 /** Whether a window has no reading at all (never read, not being read). */
@@ -118,6 +132,8 @@ export function RunwayPanel({
   now,
   compact = false,
   unreadSaidAbove = false,
+  live = null,
+  outSaid = false,
 }: {
   display: QuotaDisplayData | undefined;
   /** The profile whose readings draw the week (the account's measured one). */
@@ -131,6 +147,10 @@ export function RunwayPanel({
   compact?: boolean;
   /** Nothing read, and the caller says so in its own line: no dial. */
   unreadSaidAbove?: boolean;
+  /** D-117: the sessions working on its Account now (`null`: unknown,
+   * the words stay calm); with `outSaid`, an Out line beside it says Out. */
+  live?: number | null;
+  outSaid?: boolean;
 }): JSX.Element {
   const start = now - 7 * 86_400_000;
   const hour = Math.floor(now / 3_600_000);
@@ -153,7 +173,7 @@ export function RunwayPanel({
       ) : (
         <div className="grid grid-cols-1 gap-3 @min-[500px]:grid-cols-2">
           {limitWindows(display).map((entry) => (
-            <WindowGauge key={entry.key} name={entry.label} window={entry.window} omitted={entry.omitted} now={now} credits={usingCredits(display) !== null} />
+            <WindowGauge key={entry.key} name={entry.label} window={entry.window} omitted={entry.omitted} now={now} credits={usingCredits(display) !== null} live={live} outSaid={outSaid} />
           ))}
         </div>
       )}

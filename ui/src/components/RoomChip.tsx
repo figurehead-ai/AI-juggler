@@ -7,6 +7,7 @@
  * "Out", the reset in its title. Its title says the whole of it.
  */
 import type { JSX } from "react";
+import { attentionLevel, type AttentionLevel } from "../lib/attention";
 import { IconGaugeEmpty, IconGaugeLow } from "./icons";
 import { WARNING_CHIP } from "./primitives";
 import type { RoomMark } from "../lib/room-mark";
@@ -26,8 +27,30 @@ const TONE: Record<RoomMark["kind"], string> = {
   low: `border-frame ${WARNING_CHIP}`,
 };
 
-export function RoomChip({ mark, size = "sm", compact = false, iconOnly = false, brief = false, testId = "room-chip" }: { mark: RoomMark | null; size?: "sm" | "md"; compact?: boolean; iconOnly?: boolean; /** Its icon and short word ("Out"): when it resets is said beside it (Home's runway line, F43). */ brief?: boolean; testId?: string }): JSX.Element | null {
+/** D-117 (AJ-E3607): where the caller knows the level of the room it
+ * marks (the live work on it), room nothing live depends on is a note
+ * (L1): the neutral chip with ink-2 words, the level's hue on its glyph
+ * only (an Out glyph red, a low one muted, as the rail's marks), never a
+ * loud word (COL-4). Its tone is loud at its level: Out red while work
+ * runs on it (L3), low amber when a session works at 10 % or less (L2). */
+const NOTE = "border-frame bg-surface-2 text-ink-2";
+
+/** The mark's level with `live` sessions working on the room it marks
+ * (the one quota rule, `attentionLevel`); unset `live`: unknown. */
+export function roomLevel(mark: RoomMark, live: number | undefined): AttentionLevel | undefined {
+  if (live === undefined) return undefined;
+  return attentionLevel({ need: "quota", left: mark.left ?? (mark.kind === "out" ? 0 : 25), liveSessions: live });
+}
+
+/** Whether the mark is loud at `level` (unknown: always, as before D-117's
+ * level reached the caller). */
+function loudAt(kind: RoomMark["kind"], level: AttentionLevel | undefined): boolean {
+  return level === undefined || level >= (kind === "out" ? 3 : 2);
+}
+
+export function RoomChip({ mark, size = "sm", compact = false, iconOnly = false, brief = false, live, testId = "room-chip" }: { mark: RoomMark | null; size?: "sm" | "md"; compact?: boolean; iconOnly?: boolean; /** Its icon and short word ("Out"): when it resets is said beside it (Home's runway line, F43). */ brief?: boolean; /** D-117: the sessions working on the room it marks; with none, Out and low are notes. Unset: loud, as before. */ live?: number; testId?: string }): JSX.Element | null {
   if (!mark) return null;
+  const level = roomLevel(mark, live);
   const Icon = mark.kind === "out" ? IconGaugeEmpty : IconGaugeLow;
   // D-100 (the 0.4.2 review): in the rail's App header the mark is its
   // icon alone (its words on hover), so the App's name keeps the room.
@@ -65,12 +88,13 @@ export function RoomChip({ mark, size = "sm", compact = false, iconOnly = false,
       title={mark.title}
       data-testid={testId}
       data-kind={mark.kind}
-      className={`inline-flex max-w-full shrink-0 items-start border font-semibold ${box} ${TONE[mark.kind]}`}
+      data-level={level}
+      className={`inline-flex max-w-full shrink-0 items-start border font-semibold ${box} ${loudAt(mark.kind, level) ? TONE[mark.kind] : NOTE}`}
     >
       {/* Compact (the rail's App header) is the red word alone: its icon
           took the room the App's name needs ("Work M…", the 0.4.1 gate). */}
       {!compact && (
-        <span className={`flex shrink-0 items-center ${size === "md" ? "h-5" : "h-4"}`}>
+        <span className={`flex shrink-0 items-center ${size === "md" ? "h-5" : "h-4"} ${loudAt(mark.kind, level) ? "" : mark.kind === "out" ? "text-danger" : "text-muted"}`}>
           <Icon aria-hidden="true" width={size === "md" ? 14 : 12} height={size === "md" ? 14 : 12} />
         </span>
       )}
@@ -97,8 +121,8 @@ export function useRoomMark(profileId: string | null | undefined, sessions: read
 
 /** The chip for folder `profileId`, read where it's drawn; `appId`: the
  * App it marks (AJ-E3210: by that App's own Account). */
-export function ProfileRoomChip({ profileId, appId = null, size, compact, testId }: { profileId: string | null | undefined; appId?: string | null; size?: "sm" | "md"; compact?: boolean; testId?: string }): JSX.Element | null {
-  return <RoomChip mark={useRoomMark(profileId, [], appId)} size={size} compact={compact} testId={testId} />;
+export function ProfileRoomChip({ profileId, appId = null, size, compact, live, testId }: { profileId: string | null | undefined; appId?: string | null; size?: "sm" | "md"; compact?: boolean; live?: number; testId?: string }): JSX.Element | null {
+  return <RoomChip mark={useRoomMark(profileId, [], appId)} size={size} compact={compact} live={live} testId={testId} />;
 }
 
 /** An Account's own mark (its page's header): by its readings, wherever

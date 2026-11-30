@@ -63,13 +63,23 @@ export function OutFilterChip({ word, count, onClear }: { word: string; count: n
  * where its work can go now. AJ-E1552 req 6: the chip and the sentence
  * stack in the left column (the sentence has the column's whole width, one
  * calm line at 1024 and 1280 wide, never squeezed between the chip and the
- * button); the button sits at the right, centred on both. */
-export function OutLine({ mark, target, self }: { mark: RoomMark | null; target: OutTarget | null; self: string }): JSX.Element {
+ * button); the button sits at the right, centred on both.
+ *
+ * D-117 (AJ-E3607): while sessions work on the Account (`live`, L3:
+ * their work has stopped) it is the red Out chip on the card's one tinted
+ * line. Out with nothing running is a fact (L1): the Out chip as a note
+ * (its glyph red, its words ink-2, `RoomChip`'s level) with when it
+ * resets, on a plain line, no tint, no rule. */
+export function OutLine({ mark, target, self, live = false }: { mark: RoomMark | null; target: OutTarget | null; self: string; live?: boolean }): JSX.Element {
   const elsewhere = target && target.name !== self ? target : null;
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 border-b border-hairline bg-danger-soft/40 px-5 py-2.5" data-testid="account-out">
+    <div
+      className={"mx-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 rounded-lg px-2 py-2.5 " + (live ? "bg-danger-soft/40" : "")}
+      data-testid="account-out"
+      data-live={live ? "true" : "false"}
+    >
       <div className="flex min-w-0 flex-col items-start gap-1">
-        {mark ? <RoomChip mark={mark} size="md" testId="account-out-mark" /> : <span className="text-meta font-semibold text-danger">Out</span>}
+        {mark ? <RoomChip mark={mark} size="md" live={live ? 1 : 0} testId="account-out-mark" /> : <span className={"text-meta font-semibold " + (live ? "text-danger" : "text-ink-2")}>Out</span>}
         <span className="min-w-0 max-w-full text-meta text-ink-2" data-testid="account-out-best">
           {elsewhere ? `${elsewhere.name} has ${elsewhere.left}% left.` : "No other account has room now."}
         </span>

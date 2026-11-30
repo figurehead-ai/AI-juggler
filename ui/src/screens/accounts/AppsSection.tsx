@@ -94,7 +94,8 @@ export function AppsSection({
   if (apps === null) return <p className="text-meta text-ink-2">Reading your apps…</p>;
   if (rows.length === 0) return <p className="text-meta text-ink-2" data-testid="accounts-apps-empty">No apps yet. Add one with Add an app.</p>;
   return (
-    <ul className="flex flex-col divide-y divide-hairline/60 rounded-xl border border-hairline bg-surface" data-testid="accounts-apps">
+    // D-117 (round 2): rows on the surface, apart by space: no frame, no rules.
+    <ul className="flex flex-col gap-0.5 rounded-xl bg-surface py-1" data-testid="accounts-apps">
       {rows.map((row) => (
         <AppRow key={row.app.id} row={row} account={accountOf(row.app, subscriptions)} now={now} />
       ))}
@@ -151,7 +152,9 @@ function AppRow({ row, account, now }: { row: AccountApp; account: string | null
       </button>
       {/* 0.4.3: its Account out or low, the one mark it wears on the rail
           and Home (spec 11 rule 6), from its own folder. */}
-      <ProfileRoomChip profileId={app.folder?.id} appId={app.id} testId="accounts-app-room" />
+      {/* D-117: loud only when its own sessions are what stops (Out under
+          them, L3) or is about to (10 % or less, L2); else a note. */}
+      <ProfileRoomChip profileId={app.folder?.id} appId={app.id} live={row.open} testId="accounts-app-room" />
       <AppPrimary app={app} />
       <button
         type="button"

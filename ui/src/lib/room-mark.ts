@@ -36,6 +36,9 @@ export interface RoomMark {
   /** How old its reading is, when it's old ("as of 2 days ago"): in its
    * label and title. */
   age?: string | null;
+  /** D-117: its % left (0 when out), for its level with the live work on
+   * it (`RoomChip`'s `live`). */
+  left?: number;
 }
 
 /** Whether the reading the runway uses is an estimate: the badge of the
@@ -72,10 +75,11 @@ export function roomMarkFrom(left: number, resetsAtMs: number | null, about = fa
       about,
       resetsAtMs,
       age,
+      left: 0,
     };
   }
   const words = `${about ? "about " : ""}${left}% left`;
-  return { kind, label: aged(`Low · ${words}`), short: "Low", title: aged(when ? `Low on room: ${words}, resets ${when}` : `Low on room: ${words}`), about, resetsAtMs, age };
+  return { kind, label: aged(`Low · ${words}`), short: "Low", title: aged(when ? `Low on room: ${words}, resets ${when}` : `Low on room: ${words}`), about, resetsAtMs, age, left };
 }
 
 /** The mark for folder `profileId`: its Account's room (two folders of

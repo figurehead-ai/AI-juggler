@@ -85,7 +85,8 @@ export function AccountQuality({ folders }: { folders: string[] }): JSX.Element 
           {leftOut}
         </p>
       )}
-      <dl className="flex flex-col divide-y divide-hairline/60">
+      {/* D-117 (round 2): its lines apart by space, no rules. */}
+      <dl className="flex flex-col gap-1">
         {lines.map((line) => (
           <div key={line.key} className="flex flex-col gap-0.5 py-2 @min-[560px]:flex-row @min-[560px]:items-baseline @min-[560px]:gap-4" data-testid={`account-quality-${line.key}`}>
             <dt className="w-48 shrink-0 text-meta text-muted">{line.label}</dt>

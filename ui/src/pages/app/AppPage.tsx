@@ -171,7 +171,7 @@ function AppBody({
               <>
                 {/* D-100: Desktop or CLI, by icon and word. */}
                 <AppKindBadge kind={app.kind} tool={app.tool} variant="chip" />
-                <ProfileRoomChip profileId={app.folder?.id} appId={app.id} size="md" testId="app-room-chip" />
+                <ProfileRoomChip profileId={app.folder?.id} appId={app.id} size="md" live={open} testId="app-room-chip" />
               </>
             }
             facts={<AppFacts app={app} now={now} sharedWith={sharedWith.map((other) => other.name)} unchecked={signInUnchecked(subs, app.folder?.id)} />}
@@ -272,7 +272,7 @@ function AppFacts({ app, now, sharedWith, unchecked }: { app: AppModel; now: num
       {unchecked && (
         <span className="flex items-center gap-2">
           <Dot />
-          <span className="text-warning" title="It stays in its account until a check says otherwise. AI Juggler checks again on its own." data-testid="app-sign-in-unchecked">
+          <span className="text-muted" title="It stays in its account until a check says otherwise. AI Juggler checks again on its own." data-testid="app-sign-in-unchecked">
             {unchecked}
           </span>
         </span>

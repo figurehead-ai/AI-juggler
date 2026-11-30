@@ -1,6 +1,8 @@
 /**
  * AJ-E3205 R2: an Account's Apps tab lists its busy Apps first, then its
- * quiet ones (no session yet) last, on a tinted surface of their own.
+ * quiet ones (no session yet) last, under a label of their own. D-117
+ * (AJ-E3607, CRD-2): the label sets them apart, never a tinted box inside
+ * the card that holds them.
  */
 import { cleanup, render, within } from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
@@ -20,12 +22,12 @@ function app(id: string, name: string, sessions: number): AccountApp {
   return { app: model, sessions, open: 0, working: 0, lastMs: sessions > 0 ? NOW - 60_000 : 0 };
 }
 
-it("lists busy Apps first and the quiet ones last, on a tinted surface", () => {
+it("lists busy Apps first and the quiet ones last, under their own label, no box", () => {
   const view = render(<AccountAppRows apps={[app("cli:quiet", "Spare", 0), app("cli:busy", "Work Max", 3)]} now={NOW} />);
   const all = view.getByTestId("account-apps");
   const quiet = view.getByTestId("account-apps-quiet");
-  expect(quiet.className).toContain("bg-surface-2");
-  expect(within(quiet).getByText("No sessions yet")).toBeTruthy();
+  expect(quiet.className).not.toMatch(/\bbg-|\bborder\b/);
+  expect(within(quiet).getByText("No sessions yet").className).toContain("section-label");
   expect(quiet.textContent).toContain("Spare");
   expect(quiet.textContent).not.toContain("Work Max");
   // The busy one comes before the quiet group.
