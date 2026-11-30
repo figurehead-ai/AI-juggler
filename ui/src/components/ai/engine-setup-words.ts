@@ -77,6 +77,8 @@ export const DOWNLOADED = {
   sub: (maker: string | null, size: number) => `A small AI${maker ? ` from ${maker}` : ""}, ${gb(size)}, runs only on ${THIS_MACHINE_IN_TEXT}`,
   points: ["Works without Apple Intelligence", `Private: nothing you ask leaves ${THIS_MACHINE_IN_TEXT}`, "Remove it any time"],
   notHere: (free: number) => `Not downloaded yet · ${gb(free)} free on ${THIS_MACHINE_IN_TEXT}`,
+  /** H43: while it downloads (the progress below says how far). */
+  downloading: (free: number) => `Downloading · ${gb(free)} free on ${THIS_MACHINE_IN_TEXT}`,
   here: `Downloaded, on ${THIS_MACHINE_IN_TEXT}`,
   downloadLine: "Downloads once; Bot’s answers turn on when it’s ready.",
   adopt: (name: string) => `Use ${name}`,

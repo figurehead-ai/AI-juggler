@@ -109,6 +109,9 @@ function DownloadCard({ id, view, act, chosen }: { id: string; view: SetupView; 
   if (!model) return null;
   const origin = originOf(model.licence_url);
   const here = view.downloadAction === "use" || view.downloadAction === "in-use";
+  // H43: under way, it isn't "Not downloaded yet" beside its own progress.
+  let state = here ? DOWNLOADED.here : DOWNLOADED.notHere(view.free);
+  if (view.downloadAction === "downloading") state = DOWNLOADED.downloading(view.free);
   return (
     <Choice
       titleId={id}
@@ -126,7 +129,7 @@ function DownloadCard({ id, view, act, chosen }: { id: string; view: SetupView; 
         </>
       }
       recommended={view.recommended === "download"}
-      state={here ? DOWNLOADED.here : DOWNLOADED.notHere(view.free)}
+      state={state}
       stateTone={here ? "ok" : "wait"}
       facts={<ModelFacts model={model} inCard />}
       points={DOWNLOADED.points}
