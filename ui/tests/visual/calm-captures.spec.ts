@@ -1,8 +1,9 @@
 /**
  * D-117 screen passes (E36): the before-and-after captures for the review
  * page, one repeatable run per stage. AJ-E3606 (Tasks) and AJ-E3608
- * (Usage) set the template; a later screen task (History, This Mac,
- * Settings, First run, the Floor…) adds its scenes to SCENES.
+ * (Usage) set the template; a later screen task (the session pages,
+ * AJ-E3611; History, This Mac, Settings, First run, the Floor…) adds its
+ * scenes to SCENES.
  *
  * Off unless asked, so a gallery or gate run never rewrites evidence:
  *
@@ -20,7 +21,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { settle } from "./axe-gallery";
-import { NARROW, openAccountPage, openAccounts, openAppPage, openTasks, openUsage, WIDE, type Size, type Theme } from "./fixtures/calm-screens";
+import { NARROW, openAccountPage, openAccounts, openAppPage, openSession, openTasks, openUsage, WIDE, type Size, type Theme } from "./fixtures/calm-screens";
 
 const STAGE = process.env.AIJ_CALM_CAPTURE;
 const ONLY = process.env.AIJ_CALM_TASK;
@@ -123,6 +124,83 @@ const SCENES: Scene[] = [
       await openUsage(page, theme, size);
       await page.getByTestId("usage-review-open").click();
       await expect(page.getByTestId("review-cost")).toBeVisible();
+    },
+  },
+  // AJ-E3611 — a session's pages: working, asking (one of AI Juggler's and
+  // one another app runs), ended, stopped with an error; its Usage,
+  // Processes and the Subagents tab unfolded.
+  {
+    task: "AJ-E3611",
+    name: "session-working",
+    sizes: [WIDE, NARROW],
+    open: async (page, theme, size) => {
+      await openSession(page, theme, size, { instance: "sess-2" });
+      await expect(page.getByTestId("own-session-overview")).toBeVisible();
+      await expect(page.locator(".xterm-rows")).toContainText("Ask anything");
+    },
+  },
+  {
+    task: "AJ-E3611",
+    name: "session-asking",
+    sizes: [WIDE, NARROW],
+    open: async (page, theme, size) => {
+      await openSession(page, theme, size, { conversation: "Fix the flaky checkout test" });
+      await expect(page.getByTestId("last-messages-question")).toBeVisible();
+    },
+  },
+  {
+    task: "AJ-E3611",
+    name: "session-own-asking",
+    sizes: [WIDE],
+    open: async (page, theme, size) => {
+      await openSession(page, theme, size, { instance: "sess-3" });
+      await expect(page.getByTestId("session-state-chip")).toBeVisible();
+    },
+  },
+  {
+    task: "AJ-E3611",
+    name: "session-crashed",
+    sizes: [WIDE],
+    open: async (page, theme, size) => {
+      await openSession(page, theme, size, { instance: "sess-8" });
+      await expect(page.getByTestId("session-state-chip")).toBeVisible();
+    },
+  },
+  {
+    task: "AJ-E3611",
+    name: "session-ended",
+    sizes: [WIDE],
+    open: async (page, theme, size) => {
+      await openSession(page, theme, size, { ended: "Add retries to the sync job" });
+      await expect(page.getByTestId("session-state-chip")).toBeVisible();
+    },
+  },
+  {
+    task: "AJ-E3611",
+    name: "session-usage",
+    sizes: [WIDE],
+    open: async (page, theme, size) => {
+      await openSession(page, theme, size, { conversation: "Fix the flaky checkout test" }, "Usage");
+      await expect(page.getByTestId("session-usage-turns")).toBeVisible();
+    },
+  },
+  {
+    task: "AJ-E3611",
+    name: "session-processes",
+    sizes: [WIDE],
+    open: async (page, theme, size) => {
+      await openSession(page, theme, size, { instance: "sess-2" }, "Processes");
+      await expect(page.getByRole("tabpanel")).toBeVisible();
+    },
+  },
+  {
+    task: "AJ-E3611",
+    name: "session-subagents",
+    sizes: [WIDE, NARROW],
+    open: async (page, theme, size) => {
+      await openSession(page, theme, size, { instance: "sess-2" }, "Subagents");
+      await page.getByRole("radio", { name: "All" }).click();
+      await expect(page.getByTestId("subagent-group").first()).toBeVisible();
     },
   },
   // AJ-E3607 — Accounts, an Account's page, an App's page.

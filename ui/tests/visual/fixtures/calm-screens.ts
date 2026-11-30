@@ -3,7 +3,7 @@
  * gallery fixture, shared by its before-and-after captures
  * (`calm-captures.spec.ts`) and its attention budget
  * (`attention-budget.spec.ts`). AJ-E3606 (Tasks) and AJ-E3608 (Usage)
- * first; a later screen adds its opener here.
+ * first; a later screen adds its opener here (AJ-E3611: a session's page).
  */
 import { expect, type Page } from "@playwright/test";
 import { GATE_NOW } from "../axe-gallery";
@@ -11,6 +11,7 @@ import { goTo } from "../fixtures";
 import { ACCOUNTS_T0, accountsSeams, type AccountsDay } from "./accounts-calm";
 import { TASKS_FIXTURE, TASKS_SEED } from "./tasks-calm";
 import { PROJECT_GIT, QUOTA_DISPLAY, T0 as USAGE_T0, USAGE_WORLD } from "./usage-world";
+import { RUNWAY, SESSION_CALM, SESSION_T0, SWITCH_TARGETS } from "./session-calm";
 
 export type Theme = "dark" | "light";
 export type Size = { width: number; height: number };
@@ -62,6 +63,39 @@ export async function openUsage(page: Page, theme: Theme, size: Size, range = "7
   await page.getByTestId("usage-range").getByRole("radio", { name: range, exact: true }).click();
   await expect(page.getByTestId("usage-dashboard").getByTestId("stat-value").first()).not.toHaveText("—");
   await expect(page.getByTestId("usage-dashboard").getByTestId("chart-empty")).toHaveCount(0);
+}
+
+/** AJ-E3611: which session's page — one of AI Juggler's by its id, one
+ * another app runs by its title, or one that ended (no longer in the
+ * rail) from its project's Sessions by its title. */
+export type SessionPick = { instance: string } | { conversation: string } | { ended: string };
+
+/** A session's page on the session pages' world (`session-calm.ts`), on
+ * `tab` (its Overview when none): opened from its rail row, as a user
+ * would. At 1024 the rail is folded, so the list opens for the click and
+ * folds again after it. */
+export async function openSession(page: Page, theme: Theme, size: Size, pick: SessionPick, tab?: string, motion = false): Promise<void> {
+  await openCalm(page, theme, size, SESSION_T0, { __AIJ_FIXTURE__: SESSION_CALM, __AIJ_QUOTA_DISPLAY__: RUNWAY(SESSION_T0), __AIJ_SWITCH_TARGETS__: SWITCH_TARGETS }, { "aij.density": "comfortable" }, motion);
+  const rail = page.getByTestId("rail");
+  const folded = (await rail.getAttribute("data-density")) === "minimal";
+  if (folded) {
+    await page.getByTestId("rail-folded-show-list").click();
+    await expect(page.getByTestId("instance-board")).toBeVisible();
+  } else {
+    // Needs you lands after the first paint and pushes the rows down.
+    await expect(page.getByTestId("rail-needs-you")).toContainText(/Needs you\s*\d/);
+  }
+  const row = "instance" in pick ? rail.locator(`[data-instance-id="${pick.instance}"]`) : "conversation" in pick ? rail.locator("[data-conversation-id]").filter({ hasText: pick.conversation }) : rail.locator('[data-instance-id="sess-2"]');
+  await row.first().click({ position: { x: 24, y: 12 } });
+  await expect(page.getByTestId("page-header")).toBeVisible();
+  if ("ended" in pick) {
+    await page.getByTestId("crumb-project").click();
+    await page.getByTestId("page-tab-sessions").click();
+    await page.getByTestId("page-panel-sessions").getByTestId("page-session-row").filter({ hasText: pick.ended }).first().click();
+    await expect(page.getByTestId("session-state-chip")).toBeVisible();
+  }
+  if (folded && (await page.getByTestId("instance-board").isVisible())) await page.keyboard.press("ControlOrMeta+b");
+  if (tab) await page.getByTestId(`page-tab-${tab.toLowerCase()}`).click();
 }
 
 /** Accounts on the places desktop's four Accounts (`accounts-calm.ts`)
