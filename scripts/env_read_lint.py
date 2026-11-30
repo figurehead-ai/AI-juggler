@@ -10,7 +10,7 @@ process group set at launch, or a marker file the launched process (or
 its launcher) writes. H47 (0.5.4) found three QA scripts reading
 environments with `ps -E` and `ps eww`; this keeps them out.
 
-Fails, anywhere under scripts/ and crates/ (comments aside):
+Fails, anywhere under scripts/ and crates/ (tests included):
 
   ps-env      `ps` with its environment flag: `-E` in a dash cluster
               (`ps -E`, `ps -wwE`, `"/bin/ps", "-Eo"`), or `e`/`E` in a
@@ -27,6 +27,10 @@ Fails, anywhere under scripts/ and crates/ (comments aside):
               guard that asserts the opposite), and sysinfo's
               `ProcessRefreshKind::everything(` / `System::new_all(`,
               which bring the environment along.
+  comment     a comment (`//`, `///`, `//!`, `/* */`, `#`) that names
+              `ps -E`, `ps e`/`eww` or `/proc/*/environ` as something to
+              run: agents follow comments. Allowed only on a line that
+              names the ban itself ("never", "D-37"), as this docstring.
   procargs2   `KERN_PROCARGS2` / `KERN_PROCARGS` (the kernel's copy of
               argv AND the environment), unless the file carries the
               comment `env-read-lint: argv only` and stops at argc (an
@@ -52,9 +56,7 @@ ARGV_ONLY = "env-read-lint: argv only"
 SELF = Path(__file__).resolve()
 # Known hits whose fix is a crate change (the coordinator's call, H47):
 # listed on every run, not failed. Remove the line with the fix.
-PENDING = {
-    "crates/juggler-app/tests/second_launch.rs": "H47: reap_tagged finds its launches by an env tag (`ps eww`)",
-}
+PENDING: dict[str, str] = {}
 
 # macOS and procps `ps` option letters; a BSD-style cluster is made of
 # these alone. Those that take a value (`-o pid=`, `-p 12`) end a cluster.
@@ -68,6 +70,8 @@ PROC_ENV = re.compile(r"/proc\b.*\benviron\b|\benviron\b.*/proc\b|join\(\s*[\"']
 API = re.compile(r"\.environ\(\)|\bwith_environ\(|ProcessRefreshKind::everything\(|System::new_all\(")
 API_GUARD = re.compile(r"\.environ\(\)|\bwith_environ\(")
 PROCARGS = re.compile(r"\bKERN_PROCARGS2?\b")
+# A comment that names the ban itself, not an instruction to break it.
+BAN_NAMED = re.compile(r"\bnever\b|D-37", re.IGNORECASE)
 # A file none of the rules could match is not lexed (the scan stays quick).
 MAYBE = re.compile(r"\bps\b|environ|KERN_PROCARGS|System::new_all|ProcessRefreshKind::everything")
 
@@ -226,6 +230,19 @@ def findings(text: str, family: str) -> list[tuple[int, str, str]]:
                 out.append((no, "ps-env", f"ps {flag}"))
         if PROC_ENV.search(line):
             out.append((no, "proc-environ", "/proc/…/environ"))
+    # Comments give instructions too (agents follow them): one naming an
+    # environment read as something to run fails, unless the same line
+    # names the ban ("never", "D-37").
+    said = "".join(t if k == " " and t not in " \n" else ("\n" if t == "\n" else " ") for t, k in zip(text, keep))
+    for no, line in enumerate(said.split("\n"), 1):
+        if not line.strip() or BAN_NAMED.search(line):
+            continue
+        for hit in PS_SHELL.finditer(line):
+            flag = ps_env_flag(shell_words(line[hit.end():]))
+            if flag:
+                out.append((no, "comment", f"ps {flag}"))
+        if PROC_ENV.search(line):
+            out.append((no, "comment", "/proc/…/environ"))
     argv_only = ARGV_ONLY in text
     for no, line in enumerate(code_lines, 1):
         for hit in API.finditer(line):
@@ -310,6 +327,11 @@ def selftest() -> int:
         ("c", "let sys = System::new_all();", "api-environ"),
         ("c", "let mut mib = [libc::CTL_KERN, libc::KERN_PROCARGS2, pid];", "procargs2"),
         ("c", "mib = [CTL_KERN, KERN_PROCARGS2, pid]", "procargs2"),
+        ("c", "//! Start it in the lab and check every process of it by `ps -E`.", "comment"),
+        ("c", "/// Read its hooks with ps eww -o command= -p <pid>.", "comment"),
+        ("c", "let x = 1; // the tag: ps e -p $pid", "comment"),
+        ("sh", "# to check: cat /proc/$pid/environ", "comment"),
+        ("py", "# its home, from `ps -wwE -o command=`", "comment"),
     ]
     good = [
         ("sh", "ps -e -o pid=,comm=", None),
@@ -322,7 +344,9 @@ def selftest() -> int:
         ("sh", "ps -axo comm= | grep -q 'AI Juggler.app/Contents/MacOS/'", None),
         ("py", "['/bin/ps', '-axww', '-o', 'pid=,ppid=,pgid=,command=']", None),
         ("py", "['/bin/ps', '-o', 'pid=,user=,command=', '-p', '12']", None),
-        ("sh", "# never ps -E: D-37", None),
+        ("sh", "# never run ps -E (D-37)", None),
+        ("c", "// D-37: no ps -E and no /proc/<pid>/environ here", None),
+        ("c", "/// Its folder in its arguments (`ps -o args=`) or open files (`lsof -p <pid> -Fn`)", None),
         ("py", "say('samples ps and lsof while it runs, then the tree')", None),
         ("py", "env = dict(os.environ)\nhome = os.environ.get('HOME')", None),
         ("c", "// sysinfo's .environ() is never asked for; KERN_PROCARGS2 neither", None),

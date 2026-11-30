@@ -16,7 +16,9 @@
 //! Every path must be one of the two sanctioned profiles' folders. Nothing
 //! sends a model prompt; `link` only opens the conversation by its id.
 //! Start each profile through `scripts/qa/lab_env.sh` (never `open`), with
-//! `--user-data-dir=…` last, and check every process of it by `ps -E`.
+//! `--user-data-dir=…` last, and check every process of it (helpers too)
+//! by its lab folder in its arguments (`ps -o args=`) or among its open
+//! files (`lsof -p <pid> -Fn`, paths only); never its environment (D-37).
 //!
 //! AJ-E2329: `plant` (after `seed`) adds a comment-watch line to the
 //! seeded parent's history with three lab pages watched (ids no account

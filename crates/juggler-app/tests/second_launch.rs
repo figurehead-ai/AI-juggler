@@ -554,38 +554,45 @@ fn frozen_socket(data: &std::path::Path) -> (PathBuf, std::thread::JoinHandle<()
     (socket, frozen)
 }
 
-/// The processes whose environment carries `tag` (this test's launches,
-/// the relaunched one included), killed; how many there were.
-fn reap_tagged(tag: &str) -> usize {
-    let out = std::process::Command::new("ps")
-        .args(["eww", "-axo", "pid=,command="])
+/// The live members of process group `pgid` (this test's launch and the
+/// fresh launch it started, which keeps its group), killed; how many
+/// there were. Found by `ps -o pgid`, never by a process's environment
+/// (D-37, H47: it can hold sign-in tokens). `-A` reads the same on macOS
+/// and Linux, so the fresh launch is found on both.
+fn reap_group(pgid: u32) -> usize {
+    let out = Command::new("ps")
+        .args(["-A", "-o", "pid=,pgid=,stat="])
         .output()
         .unwrap();
     let pids: Vec<String> = String::from_utf8_lossy(&out.stdout)
         .lines()
-        .filter(|line| line.contains(tag) && !line.contains(" ps "))
-        .filter_map(|line| line.split_whitespace().next().map(str::to_owned))
+        .filter_map(|line| {
+            let mut parts = line.split_whitespace();
+            let pid = parts.next()?;
+            let group: u32 = parts.next()?.parse().ok()?;
+            let zombie = parts.next()?.starts_with('Z');
+            (group == pgid && !zombie).then(|| pid.to_owned())
+        })
         .collect();
     for pid in &pids {
-        let _ = std::process::Command::new("kill")
-            .args(["-9", pid])
-            .status();
+        let _ = Command::new("kill").args(["-9", pid]).status();
     }
     pids.len()
 }
 
-/// Ends every process carrying the tag when dropped (see [`reap_tagged`]),
-/// and the single-instance socket a killed launch leaves behind.
-struct ReapTagged(String);
+/// Ends every live process of the launch's group when dropped (see
+/// [`reap_group`]), and the single-instance socket a killed launch leaves
+/// behind.
+struct ReapGroup(u32);
 
-impl Drop for ReapTagged {
+impl Drop for ReapGroup {
     fn drop(&mut self) {
-        // Until nothing tagged is left and nothing of ours answers on the
-        // single-instance socket: a relaunch that started late would take
-        // the next test's hand-overs (seen under load).
+        // Until nothing of the group is left and nothing of ours answers
+        // on the single-instance socket: a relaunch that started late
+        // would take the next test's hand-overs (seen under load).
         let until = Instant::now() + Duration::from_secs(30);
         loop {
-            let found = reap_tagged(&self.0);
+            let found = reap_group(self.0);
             #[cfg(target_os = "macos")]
             let answering = std::os::unix::net::UnixStream::connect(SOCKET).is_ok();
             #[cfg(not(target_os = "macos"))]
@@ -650,34 +657,32 @@ fn the_isnt_answering_alerts_try_again_starts_once_the_data_is_free() {
     }
     let (home, data, lock) = held_home();
     let (socket, frozen) = frozen_socket(&data);
-    let tag = format!("AIJ_TEST_TAG=try-again-{}", std::process::id());
-    // However the test ends, every process it started (the fresh launch
-    // included) is ended, and the single-instance socket a fresh launch
-    // may have taken goes with it.
-    let _reaper = ReapTagged(tag.clone());
-    let (key, value) = tag.split_once('=').unwrap();
     // The open app lets go once Try again is pressed.
     let mut lock = Some(lock);
     let (mut launched, tap) = launch(
         Command::new(app_binary())
             .env("HOME", home.path())
             .env("XDG_DATA_HOME", home.path().join(".local/share"))
-            .env("AIJ_DIALOG_ANSWER", "Try again")
-            .env(key, value),
+            .env("AIJ_DIALOG_ANSWER", "Try again"),
         move |line| {
             if line.contains("(answered: Try again)") {
                 drop(lock.take());
             }
         },
     );
+    // However the test ends, every process it started (the fresh launch,
+    // in the launch's group, included) is ended, and the single-instance
+    // socket a fresh launch may have taken goes with it.
+    let group = launched.0.id();
+    let _reaper = ReapGroup(group);
     let deadline = Instant::now() + LAUNCH_LIMIT;
     let status = loop {
         if let Some(status) = launched.0.try_wait().unwrap() {
             break status;
         }
         if Instant::now() > deadline {
-            kill_group(launched.0.id());
-            reap_tagged(&tag);
+            kill_group(group);
+            reap_group(group);
             panic!(
                 "the launch didn't end within {LAUNCH_LIMIT:?}: {}",
                 tap.text(TAP_GRACE)
@@ -687,7 +692,7 @@ fn the_isnt_answering_alerts_try_again_starts_once_the_data_is_free() {
     };
     // The data is held again at once, so the fresh launch (asking the
     // frozen socket for 3 s first) never starts the app for real: it's
-    // found by its tag, and ended.
+    // found in the launch's group, and ended.
     // (If the fresh launch was quicker and took it, it starts the app for
     // real: that's ended below just the same.)
     let again = std::fs::OpenOptions::new()
@@ -697,16 +702,15 @@ fn the_isnt_answering_alerts_try_again_starts_once_the_data_is_free() {
     let _ = again.try_lock();
     let mut relaunched = 0;
     let until = Instant::now() + Duration::from_secs(60);
-    // (Elsewhere the tag can't be seen: there, its word that it started
-    // one is enough.)
+    // (Elsewhere, with no display, the fresh launch may end at once:
+    // there, its word that it started one is enough.)
     let said = || !cfg!(target_os = "macos") && tap.text(Duration::ZERO).contains("starting again");
     while relaunched == 0 && Instant::now() < until && !said() {
         std::thread::sleep(Duration::from_millis(100));
-        relaunched = reap_tagged(&tag);
+        relaunched = reap_group(group);
     }
-    // The fresh launch is in this launch's group (Linux's `ps` shows no
-    // environment, so the tag can't find it there): ended with it.
-    kill_group(launched.0.id());
+    // Anything still in this launch's group: ended with it.
+    kill_group(group);
     let seen = tap.text(TAP_GRACE);
     if killed_from_outside(&status) {
         return;
@@ -720,9 +724,9 @@ fn the_isnt_answering_alerts_try_again_starts_once_the_data_is_free() {
         seen.contains("ai-juggler: starting again"),
         "a fresh launch started: {seen}"
     );
-    // On macOS the fresh launch is found by its tag too. Elsewhere `ps`
-    // shows no environment, and with no display (Linux CI) the fresh
-    // launch ends at once: this launch's own word that it started one counts.
+    // On macOS the fresh launch is found in the group too. With no
+    // display (Linux CI) the fresh launch ends at once: this launch's own
+    // word that it started one counts.
     assert!(
         relaunched >= 1 || !cfg!(target_os = "macos"),
         "a fresh launch started: {seen}"
