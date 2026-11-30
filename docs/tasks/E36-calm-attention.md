@@ -104,7 +104,7 @@
 **Requirements**:
 1. The rail's Needs you count, the bell, Home's title and pinned zone, the window title and the tray SHALL count L2 and L3 items only, each once (D-117 point 5), from `attentionLevel()`.
 2. "Done, review it" items (L1) SHALL stay listed at the end of Needs you under a faint "To review" label and not be counted; Home's counts line names them ("1 to review").
-3. A count SHALL take the colour of the highest level it holds: neutral (`--color-count`) at L0–L2 with an amber dot for L2, red (`--color-count-alarm`) only when it holds an L3 item.
+3. A count SHALL take the colour of the highest level it holds: neutral (`--color-count`) at L0–L2, with an amber mark for L2 on the rail's and the pinned zone's counts, and red (`--color-count-alarm`) only when it holds an L3 item. The bell's badge stays neutral at L2, with no dot, as the approved calm mock and the audit's H4 draw it. (Amended 2026-11-30 to the approved mock-up, which the build follows, from "an amber dot for L2" on every count. Opus's design call, recorded per decide-by-the-goal.)
 4. In Open now, a session that needs you SHALL keep its place and its word, drawn as an amber dot with the word in normal ink; the loud copy is its Needs you row (D-47 point 2 as amended by D-117).
 5. The flood rule SHALL apply: past 5 open L2/L3 items, Needs you groups them by kind ("4 ask you · 2 probably stuck · 1 limit reached") with amber on the group heads only, L3 items never grouped away; Home's title says the same.
 6. `ui/src/count-agreement.test.tsx` SHALL prove the numbers agree on the `allStatuses` and flood fixtures, reviews included and excluded.
@@ -179,7 +179,7 @@
 **Research basis**: `docs/research/calm-attention/proposal.md` §(g) phase C; D-116 (desktop sessions as full pool members, 0.4.6).
 **Handover note**: don't start before 0.4.6's pool redesign is merged into `release/0.5`; check which tokens it already defines and reuse them, never a second set.
 
-### AJ-E3606 Tasks, calm | Status: TODO | Priority P0 | Effort S | Depends: AJ-E3601, AJ-E3603
+### AJ-E3606 Tasks, calm | Status: DONE (2026-11-30: R1–R4, R6, R7 pass; R5's persona glance and walk left for the release walk batch (D-137): docs/qa/evidence/AJ-E3606/manifest.md) | Priority P0 | Effort S | Depends: AJ-E3601, AJ-E3603
 **Goal**: The task board shows what is blocked on you, quietly showing everything else.
 **User story**: As someone with thirty tasks across two pools, I see the one awaiting my approval first.
 **UI**: yes
@@ -227,7 +227,7 @@
 **Research basis**: `docs/research/calm-attention/proposal.md` §(d) rows M11, M24–M26.
 **Handover note**: —
 
-### AJ-E3608 Usage, calm | Status: TODO | Priority P0 | Effort S | Depends: AJ-E3601, AJ-E3603
+### AJ-E3608 Usage, calm | Status: DONE (2026-11-30: R1–R4, R6, R7 pass; R5's persona glance and walk left for the release walk batch (D-137); the runway rings are AJ-E3607's shared meter: docs/qa/evidence/AJ-E3608/manifest.md) | Priority P0 | Effort S | Depends: AJ-E3601, AJ-E3603
 **Goal**: Usage keeps its charts' colours (they are data) and drops the status colour around them.
 **User story**: As someone reading last week's spend, the charts are the colourful part and nothing else distracts.
 **UI**: yes
