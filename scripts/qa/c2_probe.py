@@ -521,21 +521,22 @@ def descendants(root: int, table: dict) -> list:
     return sorted(out)
 
 
-ENV_KEYS = ("CODEX_HOME", "CODEX_SQLITE_HOME", "HOME")
+# Which process is which is told by its arguments (ps) and the names it has
+# open (lsof), never by its environment: D-37, another process's environment
+# can hold sign-in tokens. A codex this script starts runs in WORK (its cwd)
+# with its home in CODEX_HOME, both inside the lab, so lsof shows lab names.
+LAB_PREFIXES = ("/tmp/aij-lab", "/private/tmp/aij-lab")  # any lab's folder
 
 
-def env_marks(pid: int) -> dict:
-    """The values of CODEX_HOME, CODEX_SQLITE_HOME and HOME in a process's
-    starting environment (`ps -E`); no other value is kept."""
-    out = subprocess.run(
-        ["/bin/ps", "-wwE", "-o", "command=", "-p", str(pid)],
-        capture_output=True, text=True, check=False,
-    ).stdout
-    marks = {}
-    for key in ENV_KEYS:
-        found = re.search(rf"(?:^|\s){key}=(\S+)", out)
-        marks[key] = found.group(1) if found else ("(gone)" if not out.strip() else None)
-    return marks
+def in_this_lab(name: str) -> bool:
+    return "aij-lab-c2" in name
+
+
+def open_marks(found: dict, pid: int) -> dict:
+    """What lsof_parse saw `pid` hold open inside this lab: the count of
+    names and the first one (sorted)."""
+    names = sorted(set(found.get("by_pid", {}).get(pid, {}).get("lab", [])))
+    return {"lab": len(names), "first": names[0] if names else None}
 
 
 def other_codex(own: set) -> list:
@@ -556,39 +557,49 @@ def other_codex(own: set) -> list:
 
 
 def walled_off(pid: int) -> bool:
-    """A process that can't reach ~/.codex by its own defaults: both its
-    CODEX_HOME and its HOME set and away from the real home (another
-    lab's replica fixture, for one)."""
-    marks = env_marks(pid)
-    home, codex_home = marks["HOME"], marks["CODEX_HOME"]
-    if not home or not codex_home:
-        return False
-    inside = lambda path: real(Path(path)) == real(HOME) or real(Path(path)).startswith(real(HOME) + "/")
-    return not inside(home) and not inside(codex_home)
+    """A process that keeps to a lab (another lab's replica fixture, for
+    one), by the names it has open: some inside a lab folder, none under
+    a GUARDED place. One that shows no lab name is counted as reaching
+    ~/.codex (the safe side: the run is refused)."""
+    return walled_off_by(lsof([pid]), pid)
+
+
+def walled_off_by(found: dict, pid: int) -> bool:
+    mine = found.get("by_pid", {}).get(pid, {})
+    return bool(mine.get("any_lab")) and not mine.get("guarded")
 
 
 def lsof_parse(out: str) -> dict:
     """lsof's `-F ptn` lines: the names open under each GUARDED place (its
-    real path or as written), the internet sockets, the count, the lab's."""
+    real path or as written), the internet sockets, the count, the lab's;
+    and per pid (by_pid) its names in this lab, whether it holds any lab's
+    name (any_lab) and its count under GUARDED places."""
     places = [(label, {real(path), str(path)}) for label, path in GUARDED]
     hits: dict = {label: [] for label, _ in GUARDED}
     pid, kind, net, files, lab = 0, "", [], 0, set()
+    by_pid: dict = {}
     for line in out.splitlines():
         if line.startswith("p"):
             pid = int(line[1:])
+            by_pid.setdefault(pid, {"lab": [], "any_lab": False, "guarded": 0})
         elif line.startswith("t"):
             kind = line[1:]
         elif line.startswith("n"):
             name = line[1:]
             files += 1
+            mine = by_pid.setdefault(pid, {"lab": [], "any_lab": False, "guarded": 0})
             if kind in ("IPv4", "IPv6"):
                 net.append(f"{pid} {name}")
             for label, roots in places:
                 if any(name == root or name.startswith(root + "/") for root in roots):
                     hits[label].append(f"{pid} {name}")
-            if "aij-lab-c2" in name:
+                    mine["guarded"] += 1
+            if in_this_lab(name):
                 lab.add(name)
-    return {"hits": hits, "net": net, "files": files, "lab": sorted(lab)}
+                mine["lab"].append(name)
+            if name.startswith(LAB_PREFIXES):
+                mine["any_lab"] = True
+    return {"hits": hits, "net": net, "files": files, "lab": sorted(lab), "by_pid": by_pid}
 
 
 def lsof(pids: list) -> dict:
@@ -630,12 +641,15 @@ def kill_tree(root: int) -> None:
 
 def describe_tree(root: int) -> list:
     """Each process the server started: pid, parent, its program and args,
-    and its CODEX_HOME / CODEX_SQLITE_HOME / HOME."""
+    and the names it has open inside the lab (open_marks; lsof, never its
+    environment)."""
     table = ps_table()
+    pids = descendants(root, table)
+    found = lsof(pids)
     rows = []
-    for pid in descendants(root, table):
+    for pid in pids:
         ppid, pgid, command = table[pid]
-        rows.append({"pid": pid, "ppid": ppid, "pgid": pgid, "command": command[:200], "env": env_marks(pid)})
+        rows.append({"pid": pid, "ppid": ppid, "pgid": pgid, "command": command[:200], "open": open_marks(found, pid)})
     return rows
 
 
@@ -646,22 +660,23 @@ def remember_group(pgid: int) -> None:
 
 def lab_processes() -> list:
     """Processes that are the lab's: running the pinned probe (its path is
-    in its arguments), or in a group this script started AND carrying the
-    lab home (a group number reused by another program is never taken)."""
+    in its arguments), or in a group this script started AND holding a name
+    open inside the lab, its cwd (WORK) or its home (lsof; a group number
+    reused by another program is never taken)."""
     groups = set()
     if GROUPS.exists():
         groups = {int(x) for x in GROUPS.read_text().split() if x.isdigit()}
-    lab_home = real(CODEX_HOME)
-    found = []
+    found, grouped = [], []
     for pid, (_, pgid, command) in ps_table().items():
         if pid == os.getpid():
             continue
         if str(AGENT) in command or real(AGENT) in command:
             found.append((pid, pgid, command))
         elif pgid in groups:
-            home = env_marks(pid)["CODEX_HOME"]
-            if home and real(Path(home)) == lab_home:
-                found.append((pid, pgid, command))
+            grouped.append((pid, pgid, command))
+    if grouped:
+        opened = lsof([pid for pid, _, _ in grouped])
+        found += [row for row in grouped if open_marks(opened, row[0])["lab"]]
     return found
 
 
@@ -773,7 +788,7 @@ class RpcError(Exception):
 
 class Watcher:
     """ps and lsof over a process tree every half second while it lives:
-    every process seen once (its program, parent and lab-home variables),
+    every process seen once (its program, parent and names open in the lab),
     every name open under a GUARDED place and every internet socket, across
     all samples (short-lived children such as the probe's first start are
     caught too). On the first alarm (alarm_reasons) it kills the whole
@@ -784,6 +799,7 @@ class Watcher:
         self.seen: dict = {}
         self.hits: dict = {label: set() for label, _ in GUARDED}
         self.net: set = set()
+        self.lab_names: dict = {}  # pid -> names seen open inside the lab
         self.alarm: list = []
         self.samples = 0
         self.halt = threading.Event()
@@ -797,9 +813,13 @@ class Watcher:
             for pid in pids:
                 if pid not in self.seen:
                     ppid, pgid, command = table[pid]
-                    self.seen[pid] = {"pid": pid, "ppid": ppid, "pgid": pgid, "command": command[:200], "env": env_marks(pid)}
+                    self.seen[pid] = {"pid": pid, "ppid": ppid, "pgid": pgid, "command": command[:200], "open": {"lab": 0, "first": None}}
             if pids:
                 found = lsof(pids)
+                for pid in pids:
+                    self.lab_names.setdefault(pid, set()).update(found["by_pid"].get(pid, {}).get("lab", []))
+                    names = sorted(self.lab_names[pid])
+                    self.seen[pid]["open"] = {"lab": len(names), "first": names[0] if names else None}
                 for label, names in found["hits"].items():
                     self.hits[label].update(names)
                 self.net.update(found["net"])
@@ -1220,13 +1240,13 @@ def write_report(tag: str, body: dict, summary: list) -> Path:
     if watched:
         out.append(f"## Every process the server started ({watched['samples']} ps and lsof samples, every 0.5 s)")
         out.append("")
-        out.append("| pid | ppid | CODEX_HOME | CODEX_SQLITE_HOME | HOME | command |")
-        out.append("|---|---|---|---|---|---|")
+        out.append("| pid | ppid | lab names open | first lab name | command |")
+        out.append("|---|---|---|---|---|")
         for row in watched["processes"]:
-            env = row["env"]
+            held = row["open"]
             out.append(
-                f"| {row['pid']} | {row['ppid']} | {env['CODEX_HOME'] or '(none)'} | "
-                f"{env['CODEX_SQLITE_HOME'] or '(none)'} | {env['HOME'] or '(none)'} | `{row['command'][:110]}` |"
+                f"| {row['pid']} | {row['ppid']} | {held['lab']} | "
+                f"{held['first'] or '(none)'} | `{row['command'][:110]}` |"
             )
         out.append("")
         out.append(f"lsof across all samples: {hits_line(watched['hits'], watched['net'])}")
@@ -1239,13 +1259,13 @@ def write_report(tag: str, body: dict, summary: list) -> Path:
     for entry in body.get("samples", []):
         out.append(f"## ps and lsof: {entry['label']}")
         out.append("")
-        out.append("| pid | ppid | pgid | CODEX_HOME | CODEX_SQLITE_HOME | command |")
+        out.append("| pid | ppid | pgid | lab names open | first lab name | command |")
         out.append("|---|---|---|---|---|---|")
         for row in entry["tree"]:
-            env = row["env"]
+            held = row["open"]
             out.append(
-                f"| {row['pid']} | {row['ppid']} | {row['pgid']} | {env['CODEX_HOME'] or '(none)'} | "
-                f"{env['CODEX_SQLITE_HOME'] or '(none)'} | `{row['command'][:110]}` |"
+                f"| {row['pid']} | {row['ppid']} | {row['pgid']} | {held['lab']} | "
+                f"{held['first'] or '(none)'} | `{row['command'][:110]}` |"
             )
         found = entry["lsof"]
         out.append("")
@@ -1277,14 +1297,17 @@ def finish(server: AppServer, baseline: dict, body: dict, summary: list, tag: st
     net = list(watched.get("net", []))
     for entry in body.get("samples", []):
         net += [n for n in entry["lsof"]["net"] if n not in net]
-    homes = {row["env"]["CODEX_HOME"] for row in watched.get("processes", [])}
+    in_lab = sum(1 for row in watched.get("processes", []) if row["open"]["lab"])
     samples = len(body.get("samples", [])) + watched.get("samples", 0)
     alarm = watched.get("alarm") or []
     head = [f"ALARM, stopped at once: {'; '.join(alarm)}"] if alarm else []
     head += [f"codex: {body.get('codex')} ({body.get('codex_identity', {}).get('kind')}, {tilde(body.get('codex_identity', {}).get('runs', ''))})"]
     head += say_changes(changes)
     head.append(f"lsof across {samples} samples: {hits_line(hits, net)}")
-    head.append(f"processes started: {len(watched.get('processes', []))}; their CODEX_HOME values: {sorted(h or '(none)' for h in homes)}")
+    head.append(
+        f"processes started: {len(watched.get('processes', []))}; holding a name open in the lab: {in_lab} "
+        f"(each started with CODEX_HOME={CODEX_HOME}, set by this script)"
+    )
     head.append("every process reaped" if not left else f"LEFT RUNNING: {body['left_running']}")
     summary[:0] = head
     path = write_report(tag, body, summary)
@@ -1828,7 +1851,16 @@ def cmd_selftest(args) -> int:
     expect([len(found["hits"][label]) for label, _ in GUARDED] == [1, 1, 1], f"one hit per place: {found['hits']}")
     expect(found["net"] == ["101 10.0.0.1:50000->1.2.3.4:443"], f"one internet socket, the unix one not: {found['net']}")
     expect(found["files"] == 7 and len(found["lab"]) == 1, f"counts: {found['files']}, {found['lab']}")
+    expect(open_marks(found, 101) == {"lab": 1, "first": "/private/tmp/aij-lab-c2/codex-home/state_5.sqlite"}, f"per pid: {found['by_pid']}")
+    expect(open_marks(found, 100)["lab"] == 0 and found["by_pid"][100]["guarded"] == 3, f"per pid guarded: {found['by_pid']}")
     quiet = lsof_parse("p1\ntREG\nn/tmp/aij-lab-c2/x\ntIPv4\nn1.2.3.4:443")
+    # Walled off by open names only (D-37: never the environment).
+    other_lab = lsof_parse("p7\ntDIR\nn/private/tmp/aij-lab-replica/work\ntREG\nn/tmp/aij-lab-replica/home/.codex/state.sqlite")
+    reaching = lsof_parse(f"p8\ntDIR\nn/tmp/aij-lab-replica/work\ntREG\nn{REAL_CODEX_DIR}/state.sqlite")
+    expect(walled_off_by(other_lab, 7), "a codex holding only lab names is walled off")
+    expect(not walled_off_by(reaching, 8), "a lab name and a ~/.codex name: not walled off")
+    expect(not walled_off_by(lsof_parse("p9\ntDIR\nn/Users/x/Dev"), 9), "no lab name: not walled off")
+    expect(not walled_off_by(lsof_parse(""), 10), "a process lsof can't see: not walled off")
     expect(alarm_reasons(found, False) and len(alarm_reasons(found, False)) == 3, "a guarded hit stops a run")
     expect(alarm_reasons(quiet, False) == [], "a socket is fine where a model call is expected")
     expect(len(alarm_reasons(quiet, True)) == 1, "a socket stops a run that expects none")

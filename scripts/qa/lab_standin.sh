@@ -21,7 +21,10 @@
 #                            lab without these found and ran them.
 #
 # Asking now, without a line typed: `$HOME/.aij-lab-bin/asks-at-start`
-# (a scenario's `standin = "asks"`, K3), or `--lab-ask`.
+# (a scenario's `standin = "asks"`, K3), or `--lab-ask`. Asking later, at
+# its prompt: `$HOME/.aij-lab-bin/ask-now-<its pid>` (scripts/qa/lab_ask.py
+# writes it; it is taken within 5 s and removed). Its hooks run from its
+# own environment, so nothing else ever reads that environment (D-37).
 #
 # A sign-in (AJ-E1553, the 0.5.1 PL1 walk's G2): started as AI Juggler
 # starts Claude Code's sign-in (no arguments, in its own `sign-in` folder or
@@ -221,6 +224,11 @@ if [ "${1:-}" = "--selftest" ]; then
   pid3="$(cat "$tmp/pid3")"
   for _ in $(seq 50); do grep -q '"status":"idle"' "$tmp/home/.claude-work/sessions/$pid3.json" 2>/dev/null && break; sleep 0.1; done
   grep -q '"status":"idle"' "$tmp/home/.claude-work/sessions/$pid3.json" || fail "--lab-idle isn't idle"
+  # H47: lab_ask.py's nudge makes it ask at its prompt, and is taken.
+  mkdir -p "$tmp/home/.aij-lab-bin" && touch "$tmp/home/.aij-lab-bin/ask-now-$pid3"
+  for _ in $(seq 80); do grep -q '"status":"waiting"' "$tmp/home/.claude-work/sessions/$pid3.json" 2>/dev/null && break; sleep 0.1; done
+  grep -q '"status":"waiting"' "$tmp/home/.claude-work/sessions/$pid3.json" || fail "the ask-now nudge didn't make it ask"
+  [ ! -e "$tmp/home/.aij-lab-bin/ask-now-$pid3" ] || fail "the ask-now nudge was kept"
   kill "$pid3"
   # AJ-E1553 (G2): a sign-in shows Claude's page and waits; the lab's
   # approval signs the folder in by the adapter's signal, once.
@@ -503,7 +511,13 @@ elif [ "$asks" = 1 ]; then ask; asking=1; else prompt; fi
 # prompt makes it ask; any answer gets one line, and it's back at its
 # prompt. With no terminal (the seeder's), it only waits.
 deadline=$((SECONDS + secs))
+nudge="$HOME/.aij-lab-bin/ask-now-$$"
 while [ "$SECONDS" -lt "$deadline" ]; do
+  # lab_ask.py's nudge (see the header): ask now, as at a typed line.
+  if [ -e "$nudge" ]; then
+    rm -f "$nudge"
+    [ "$asking" = 0 ] && { ask; asking=1; }
+  fi
   t=$SECONDS
   if IFS= read -r -t 5 line; then
     if [ "$asking" = 2 ]; then

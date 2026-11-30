@@ -114,6 +114,7 @@ func identityRefusal(_ pid: pid_t) -> String? {
 
 /// The process's argv (argv[0] first), from the kernel's copy. The buffer
 /// also holds the environment after argv: it's wiped, never parsed.
+/// env-read-lint: argv only (D-37: it stops at argc, as `ps -o args=` does)
 func arguments(_ pid: pid_t) -> [String]? {
     var mib: [Int32] = [CTL_KERN, KERN_ARGMAX]
     var argmax: Int32 = 0
