@@ -666,13 +666,14 @@ test.describe(() => {
   test.use({ locale: "en-US", timezoneId: "UTC" });
 
   // The renewal each tier puts on the Account's header (lib/renewal.ts): a
-  // date further off in its words, 7 days or fewer as its ⚠/⛔ chip
-  // (AJ-E411); `null`: no date, so no renewal at all — never a guess, D-12.
+  // date further off in its words, 7 days or fewer as its quiet chip
+  // (AJ-E411; H35: a note's calendar glyph, never ⚠/⛔); `null`: no date,
+  // so no renewal at all — never a guess, D-12.
   for (const [name, days, words, chip] of [
     ["date-only", 20, /Renews (?!in |tomorrow)\S/, null],
     ["countdown", 10, "Renews in 10 days", null],
-    ["warning", 6, "⚠ Renews in 6 days", "warning"],
-    ["danger", 0, "⛔ Renewal date passed", "danger"],
+    ["warning", 6, "Renews in 6 days", "warning"],
+    ["danger", 0, "Renewal date passed", "danger"],
     ["unknown", null, null, null],
   ] as const) {
     test(`renewal — Account Overview ${name} state`, async ({ page }) => {

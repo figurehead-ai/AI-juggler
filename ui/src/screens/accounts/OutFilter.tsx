@@ -68,8 +68,8 @@ export function OutFilterChip({ word, count, onClear }: { word: string; count: n
  * D-117 (AJ-E3607): while sessions work on the Account (`live`, L3:
  * their work has stopped) it is the red Out chip on the card's one tinted
  * line. Out with nothing running is a fact (L1): the Out chip as a note
- * (its glyph red, its words ink-2, `RoomChip`'s level) with when it
- * resets, on a plain line, no tint, no rule. */
+ * (its glyph muted, its words ink-2, `RoomChip`'s level; H35) with when
+ * it resets, on a plain line, no tint, no rule. */
 export function OutLine({ mark, target, self, live = false }: { mark: RoomMark | null; target: OutTarget | null; self: string; live?: boolean }): JSX.Element {
   const elsewhere = target && target.name !== self ? target : null;
   return (

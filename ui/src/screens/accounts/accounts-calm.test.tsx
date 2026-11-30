@@ -81,7 +81,7 @@ describe("the room chip by its live work", () => {
   const low20 = roomMarkFrom(20, NOW + 3_600_000, false, NOW)!;
   const low8 = roomMarkFrom(8, NOW + 3_600_000, false, NOW)!;
 
-  it("Out under live work is the red chip; with nothing running a note, its glyph still red", () => {
+  it("Out under live work is the red chip; with nothing running a note, its glyph quiet (H35)", () => {
     render(<RoomChip mark={out} live={2} testId="loud" />);
     expect(screen.getByTestId("loud").className).toContain("text-danger");
     expect(screen.getByTestId("loud").dataset.level).toBe("3");
@@ -90,7 +90,9 @@ describe("the room chip by its live work", () => {
     const note = screen.getByTestId("note");
     expect(note.className).not.toMatch(/text-danger|danger-soft/);
     expect(note.className).toContain("text-ink-2");
-    expect(note.querySelector("svg")!.parentElement!.className).toContain("text-danger");
+    // H35: an L1 note's icon is quiet everywhere (D-117's L1), never red.
+    expect(screen.getByTestId("note-glyph").className).toContain("text-muted");
+    expect(screen.getByTestId("note-glyph").className).not.toContain("text-danger");
     expect(note.textContent).toContain("Out");
   });
 
@@ -102,6 +104,7 @@ describe("the room chip by its live work", () => {
     cleanup();
     render(<RoomChip mark={low20} live={1} testId="l1" />);
     expect(screen.getByTestId("l1").className).not.toContain("text-warning");
+    expect(screen.getByTestId("l1-glyph").className).toContain("text-muted");
   });
 
   it("without the live count it draws as before (the rail, Home, the switch)", () => {
@@ -117,7 +120,9 @@ describe("notes stay quiet", () => {
       render(<RenewalChip renewal={{ tier, text: tier === "danger" ? "Renewal date passed" : "Renews in 3 days" } satisfies RenewalLabel} />);
       const chip = screen.getByTestId("renewal-chip");
       expect(chip.innerHTML).not.toMatch(/text-warning|text-danger|warning-soft|danger-soft/);
-      expect(chip.textContent).toContain(tier === "danger" ? "⛔" : "⚠");
+      // H35: its glyph quiet, never a colour emoji (⛔ drew red whatever its class).
+      expect(screen.getByTestId("renewal-glyph").getAttribute("class")).toContain("text-muted");
+      expect(chip.textContent).not.toMatch(/[⛔⚠]/u);
       cleanup();
     }
   });

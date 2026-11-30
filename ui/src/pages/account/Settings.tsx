@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { Section } from "../../components/charts/ChartCard";
 import { IconSettings } from "../../components/usage/controls";
 import { Button, Chip, formatCountdown } from "../../components/primitives";
+import { RenewalChip } from "../../components/RenewalChip";
 import { accountSetFee } from "../../lib/ipc/accounts";
 import type { AccountInfo } from "../../types/generated/AccountInfo";
 import { renewalLabel } from "../../lib/renewal";
@@ -35,10 +36,9 @@ export function AccountSettingsSection({ account, now, resetsAtMs, termsOnAccoun
                 <span data-testid="account-renewal" className="flex flex-wrap items-center gap-1.5">
                   {account.renewal_date === null ? (
                     <span className="text-muted">Expiry: unknown</span>
-                  ) : label?.tier === "warning" ? (
-                    <Chip tone="warning">⚠ {label.text}</Chip>
-                  ) : label?.tier === "danger" ? (
-                    <Chip tone="danger">⛔ {label.text}</Chip>
+                  ) : label?.tier === "warning" || label?.tier === "danger" ? (
+                    // H35: a renewal is a note (L1): the one quiet chip, never amber or red.
+                    <RenewalChip renewal={label} />
                   ) : (
                     <span className="text-muted">{label?.text ?? "Expiry: unknown"}</span>
                   )}

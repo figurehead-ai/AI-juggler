@@ -120,7 +120,7 @@ describe("AJ-E411 an App's renewal states + editor (its Settings)", () => {
     );
   });
 
-  it("renders the date-only, countdown, warning, and danger states as text chips", () => {
+  it("renders the date-only and countdown states as text, within 7 days the quiet note chip (H35)", () => {
     const cases: Array<[string, string, string]> = [
       [daysOut(20), "Renews 3 Nov", "plain"],
       [daysOut(10), "Renews in 10 days", "plain"],
@@ -132,11 +132,13 @@ describe("AJ-E411 an App's renewal states + editor (its Settings)", () => {
       const { container } = accountShell(account({ renewal_date: date }));
       const node = container.querySelector('[data-testid="account-renewal"]')!;
       expect(node.textContent).toContain(text);
-      const chip = node.querySelector("[class*='warning'], [class*='danger']");
+      // A renewal is a note (L1): never amber or red, whatever its tier.
+      expect(node.querySelector("[class*='warning'], [class*='danger']")).toBeNull();
+      const chip = node.querySelector<HTMLElement>("[data-testid='renewal-chip']");
       if (kind === "plain") {
-        expect(chip).toBeNull(); // never colour-only, and no chip before the threshold
+        expect(chip).toBeNull(); // no chip before the threshold
       } else {
-        expect(chip).not.toBeNull();
+        expect(chip?.dataset.tier).toBe(kind);
       }
     }
   });

@@ -29,10 +29,12 @@ const TONE: Record<RoomMark["kind"], string> = {
 
 /** D-117 (AJ-E3607): where the caller knows the level of the room it
  * marks (the live work on it), room nothing live depends on is a note
- * (L1): the neutral chip with ink-2 words, the level's hue on its glyph
- * only (an Out glyph red, a low one muted, as the rail's marks), never a
- * loud word (COL-4). Its tone is loud at its level: Out red while work
- * runs on it (L3), low amber when a session works at 10 % or less (L2). */
+ * (L1): the neutral chip with ink-2 words and a quiet (muted) glyph, Out
+ * and low alike, never a loud word or a loud glyph (COL-4; H35, 0.5.4:
+ * an L1 note's icon is quiet everywhere, as AJ-E3609/E3610's are; its
+ * red glyph read as L3). Its tone is loud at its level: Out red while
+ * work runs on it (L3), low amber when a session works at 10 % or less
+ * (L2). */
 const NOTE = "border-frame bg-surface-2 text-ink-2";
 
 /** The mark's level with `live` sessions working on the room it marks
@@ -94,7 +96,7 @@ export function RoomChip({ mark, size = "sm", compact = false, iconOnly = false,
       {/* Compact (the rail's App header) is the red word alone: its icon
           took the room the App's name needs ("Work M…", the 0.4.1 gate). */}
       {!compact && (
-        <span className={`flex shrink-0 items-center ${size === "md" ? "h-5" : "h-4"} ${loudAt(mark.kind, level) ? "" : mark.kind === "out" ? "text-danger" : "text-muted"}`}>
+        <span className={`flex shrink-0 items-center ${size === "md" ? "h-5" : "h-4"} ${loudAt(mark.kind, level) ? "" : "text-muted"}`} data-testid={`${testId}-glyph`}>
           <Icon aria-hidden="true" width={size === "md" ? 14 : 12} height={size === "md" ? 14 : 12} />
         </span>
       )}

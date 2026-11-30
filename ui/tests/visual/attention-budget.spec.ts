@@ -67,7 +67,8 @@
  * (each Account card, the Apps list, the page's header, What this
  * affects, Limits): each card's level is attentionLevel()'s quota rule
  * from its room and live work, only L2 and L3 cards say anything amber
- * or red, the Out line is tinted only under live work, every runway ring
+ * or red, the Out line is tinted only under live work, an L1 room chip's
+ * glyph quiet (H35: an Out with nothing running was red), every runway ring
  * draws the room's colour (never the accent; Out the whole ring), one
  * fill per view, nothing loops, the folds keep their chevrons, axe clean.
  *
@@ -98,6 +99,17 @@
  * neutral with their glyph's hue, the notes without an edge; one fill,
  * nothing loops, every fold keeps its chevron, axe clean.
  *
+ * AJ-E3604 (Projects and a project's page) adds (xviii): twelve projects
+ * on a typical day (one stuck session) at 1280 and 1024 and a busy one,
+ * a project's Overview busy and typical, its Sessions and Apps, both
+ * themes: each row's level is attentionLevel()'s highest over its
+ * project's needs, only L2 and L3 rows loud and once (the most pressing
+ * need's words), no rule under the heads or between rows, the working
+ * dot still; the page's head says its needs once at that level, the
+ * checkout's facts notes (L1, nothing amber), an App's room amber or red
+ * only under live work; one fill per view, nothing loops, the folds keep
+ * their chevrons, axe clean.
+ *
  * D-118 (AJ-E3701, Home's calm pass): Home's loud copy of a need is its
  * pinned zone ("Needs you now"), whose count carries the level as the
  * rail's does; the feed under it is quiet (ix): an item about a need is a
@@ -117,6 +129,9 @@ import { HISTORY_FIXTURE, openHistory, openMacs, openProcesses, openThisMac, typ
 import { LOUD_ACCOUNTS } from "./fixtures/accounts-calm";
 // AJ-E3612 (xvii): Settings.
 import { openSettingsPane, SETTINGS_PANES } from "./fixtures/calm-screens";
+// AJ-E3604 (xviii): Projects and a project's page.
+import { openProjectPage, openProjects } from "./fixtures/calm-screens";
+import { PROJECTS_BUSY, PROJECTS_TYPICAL, type ProjectsDay } from "./fixtures/projects-calm";
 
 const T0 = new Date(2026, 9, 24, 15, 0, 0).getTime();
 const ACCOUNTS = [
@@ -722,6 +737,23 @@ function loudMarks(page: Page, area: string): Promise<number> {
 
 const CARD = (i: number) => `[data-testid='accounts-screen'] [data-testid='account-card']:nth-child(${i + 1})`;
 
+/** H35 (0.5.4): every room chip at L1 in `area` (Out or low with nothing
+ * running on it) and its glyph's colour against the theme's muted ink:
+ * an L1 note's icon is quiet everywhere (D-117's L1), never red. */
+function roomNoteGlyphs(page: Page, area: string): Promise<{ kind: string; quiet: boolean }[]> {
+  return page.evaluate((sel) => {
+    const probe = document.createElement("span");
+    document.body.appendChild(probe);
+    probe.style.color = "var(--color-muted)";
+    const muted = getComputedStyle(probe).color;
+    probe.remove();
+    return [...(document.querySelector(sel)?.querySelectorAll<HTMLElement>("[data-kind][data-level='1']") ?? [])]
+      .map((chip) => ({ chip, glyph: chip.querySelector("svg") }))
+      .filter(({ glyph }) => glyph !== null)
+      .map(({ chip, glyph }) => ({ kind: chip.dataset.kind ?? "", quiet: getComputedStyle(glyph!).color === muted }));
+  }, area);
+}
+
 for (const theme of ["dark", "light"] as const) {
   for (const day of ["busy", "quiet"] as const) {
     for (const size of day === "busy" ? [WIDE, NARROW] : [WIDE]) {
@@ -750,6 +782,10 @@ for (const theme of ["dark", "light"] as const) {
           if (cards[i]!.level < 2) expect(await loudWords(page, CARD(i)), `${cards[i]!.name}: amber or red words on a calm card`).toEqual([]);
           else expect(await loudMarks(page, CARD(i)), `${cards[i]!.name}: loud once`).toBe(1);
         }
+        // H35: an Account out (or low) with nothing running is a note: its chip's glyph quiet.
+        const notes = await roomNoteGlyphs(page, "[data-testid='accounts-screen']");
+        expect(notes.length, "the out Account with nothing running draws its note chip").toBeGreaterThan(0);
+        for (const note of notes) expect(note, "an L1 room chip's glyph").toEqual({ kind: note.kind, quiet: true });
         // The rings: the room's colour, never the accent; Out the whole ring in red.
         for (const ring of await rings(page, "[data-testid='accounts-screen']")) {
           expect(ring.stroke ?? "", "a ring in the accent").not.toContain("accent");
@@ -773,6 +809,8 @@ for (const theme of ["dark", "light"] as const) {
     expect(chips.length).toBeGreaterThan(2);
     for (const chip of chips) expect(chip.loud, JSON.stringify(chip)).toBe(chip.level >= (chip.kind === "out" ? 3 : 2));
     expect(chips.filter((c) => c.loud).length, "Claude app · Personal out under its sessions, ChatGPT at 8 % under its own").toBe(2);
+    // H35: a chip at L1 (nothing of that App's own runs on it) has a quiet glyph.
+    for (const note of await roomNoteGlyphs(page, "[data-testid='accounts-apps']")) expect(note, "an L1 room chip's glyph").toEqual({ kind: note.kind, quiet: true });
     // No frame, no rules (round 2); the kind chips are their fill.
     const list = await page.getByTestId("accounts-apps").evaluate((ul) => ({ border: getComputedStyle(ul).borderTopWidth, rules: [...ul.children].filter((li) => getComputedStyle(li).borderTopWidth !== "0px").length }));
     expect(list).toEqual({ border: "0px", rules: 0 });
@@ -1119,4 +1157,112 @@ for (const theme of ["dark", "light"] as const) {
       expect(await axeOn(page, "[data-testid='fleet-screen']"), "axe on your Macs").toEqual([]);
     });
   }
+}
+
+// (xviii) AJ-E3604 — Projects, calm: twelve projects, only the ones that
+// need you loud, once; a project's page says its needs once and its
+// checkout's facts as notes.
+/** A session's need on the needs list, by its status (the preview's). */
+const NEED_OF: Record<string, string> = { failed: "failed", stuck: "stuck", waiting_user: "asks", quota_blocked: "limit" };
+/** A project's level on `day`: the one rule's highest over its sessions' needs. */
+function projectLevel(day: ProjectsDay, projectId: string): number {
+  const world = day === "busy" ? PROJECTS_BUSY : PROJECTS_TYPICAL;
+  return Math.max(0, ...world.sessions.filter((s) => s.project_id === projectId && NEED_OF[s.status]).map((s) => attentionLevel({ need: NEED_OF[s.status]! })));
+}
+
+for (const theme of ["dark", "light"] as const) {
+  for (const [day, size] of [["typical", WIDE], ["typical", NARROW], ["busy", WIDE]] as const) {
+    test(`(xviii) Projects: a ${day} day is calm, loud only where a project needs you — ${size.width}, ${theme}`, async ({ page }) => {
+      await openProjects(page, theme, size, day, true);
+      const SCREEN = "[data-testid='projects-screen']";
+      await budgetHolds(page, "projects", SCREEN);
+      const rows = await page.getByTestId("project-row-item").evaluateAll((all) =>
+        all.map((li) => ({
+          id: li.querySelector<HTMLElement>("[data-project-id]")!.dataset.projectId!,
+          level: Number((li as HTMLElement).dataset.level),
+          rule: getComputedStyle(li).borderTopWidth,
+          mark: li.querySelector("[data-testid='project-row-needs'] .level-mark")?.getAttribute("data-level") ?? null,
+        })),
+      );
+      expect(rows).toHaveLength(12);
+      for (const row of rows) {
+        // (vi) its level is the one rule's; the mark says it (L2 dot, L3 ✕).
+        expect(row.level, row.id).toBe(projectLevel(day, row.id));
+        expect(row.mark, `${row.id}: its level's mark`).toBe(row.level >= 2 ? String(row.level) : null);
+        expect(row.rule, `${row.id}: a rule between rows`).toBe("0px");
+      }
+      const loudRows = rows.filter((r) => r.level >= 2).length;
+      expect(loudRows, "the fixture's loud projects").toBe(day === "busy" ? 3 : 1);
+      // Exactly one loud word per loud row: its most pressing need.
+      const loud = await loudWords(page, "[data-testid='projects-list']");
+      expect(loud.length, JSON.stringify(loud)).toBe(loudRows);
+      // The heads without a rule; no tag tinted with a status hue.
+      expect(await page.locator(`${SCREEN} [aria-hidden='true'].grid`).first().evaluate((head) => getComputedStyle(head).borderBottomWidth)).toBe("0px");
+      const tinted = await page.locator(`${SCREEN} [data-testid='projects-list'] *`).evaluateAll((all) => all.filter((el) => /bg-(warning|danger|accent|live|success)-soft/.test(el.className.toString())).length);
+      expect(tinted, "a tinted tag in the list").toBe(0);
+      // (iv) New project, the one fill; (viii) nothing chosen in a loud fill.
+      const { filled, loudSelected } = await fillsAndSelection(page, SCREEN);
+      expect(filled.map((w) => w.trim()), "the one fill").toEqual(["New project"]);
+      expect(loudSelected).toEqual([]);
+      // (v) the working dot is still.
+      expect(await loops(page, SCREEN)).toBe(0);
+      await foldsKeepChevrons(page, SCREEN);
+      expect(await axeOn(page, SCREEN), "axe on Projects").toEqual([]);
+    });
+  }
+
+  for (const [name, day, size] of [["ai-juggler", "busy", WIDE], ["ai-juggler", "busy", NARROW], ["billing-api", "typical", WIDE]] as const) {
+    test(`(xviii) a project's page: ${name} (${day}) says its needs once, its checkout's facts as notes — ${size.width}, ${theme}`, async ({ page }) => {
+      await openProjectPage(page, theme, size, name, day, undefined, true);
+      const id = (day === "busy" ? PROJECTS_BUSY : PROJECTS_TYPICAL).projects.find((p) => p.name === name)!.id;
+      const level = projectLevel(day, id);
+      const BODY = "[data-testid='project-overview']";
+      // (vi) the head's needs at the one rule's level, said once.
+      await expect(page.getByTestId("project-needs")).toHaveAttribute("data-level", String(level));
+      expect(await loudMarks(page, HEAD), "the head says its needs once").toBe(level >= 2 ? 1 : 0);
+      await budgetHolds(page, "head", HEAD);
+      await budgetHolds(page, "overview", BODY, true);
+      // Working: a still teal dot beside neutral words, never a pill.
+      expect(await page.locator(`${HEAD} [data-testid='project-chips'] *`).evaluateAll((all) => all.filter((el) => /-soft/.test(el.className.toString())).length), "a tinted chip in the head").toBe(0);
+      // The checkout's facts are notes: nothing amber or red, no level mark.
+      await expect(page.getByTestId("project-checkout")).toBeVisible();
+      expect(await loudWords(page, "[data-testid='project-checkout']"), "loud words in the checkout").toEqual([]);
+      expect(await page.locator("[data-testid='project-checkout'] .level-mark").count()).toBe(0);
+      expect(await page.locator("[data-testid='project-checkout'] [data-tone='note']").count(), "the checkout's notes").toBe(day === "busy" ? 2 : 1);
+      // The facts line: the notes in quiet words.
+      for (const sel of ["project-uncommitted", "project-rules"]) {
+        const fact = page.locator(`${HEAD} [data-testid='${sel}']`);
+        if ((await fact.count()) > 0) expect(await loudWords(page, `${HEAD} [data-testid='${sel}']`), sel).toEqual([]);
+      }
+      // An App's room: loud only at L2 and L3, and then in its words; Usual a neutral tag.
+      const rooms = await page.getByTestId("project-launch-room").evaluateAll((all) => all.map((el) => ({ level: Number((el as HTMLElement).dataset.level), words: el.textContent ?? "", loud: /text-(warning|danger)/.test(el.className) })));
+      for (const room of rooms) expect(room.loud, JSON.stringify(room)).toBe(room.level >= 2);
+      expect(await page.getByTestId("project-launch-usual").evaluateAll((all) => all.filter((el) => /accent/.test(el.className)).length), "Usual in the accent").toBe(0);
+      // Launch rows and the Agents doors on their tone, no outline.
+      const edges = await page.locator("[data-testid='project-accounts'] li > button, [data-testid='project-agents'] li > button").evaluateAll((all) => all.map((b) => getComputedStyle(b).borderTopWidth));
+      for (const edge of edges) expect(edge, "an outlined row").toBe("0px");
+      const { filled, loudSelected } = await fillsAndSelection(page, "main");
+      expect(filled, "filled accent buttons on the page").toEqual([]);
+      expect(loudSelected, "a chosen tab or segment with a loud fill").toEqual([]);
+      expect(await loops(page, "main"), "an endless animation on the page").toBe(0);
+      await foldsKeepChevrons(page, BODY);
+      expect(await axeOn(page, HEAD), "axe on the head").toEqual([]);
+      expect(await axeOn(page, BODY), "axe on the Overview").toEqual([]);
+    });
+  }
+
+  test(`(xviii) a project's Sessions and Apps tabs are calm — ${theme}`, async ({ page }) => {
+    await openProjectPage(page, theme, WIDE, "ai-juggler", "busy", "sessions", true);
+    const SESSIONS = "[data-testid='page-panel-sessions']";
+    await expect(page.locator(`${SESSIONS} [data-testid='page-session-row']`).first()).toBeVisible();
+    await budgetHolds(page, "sessions", SESSIONS);
+    expect(await loops(page, SESSIONS)).toBe(0);
+    await foldsKeepChevrons(page, SESSIONS);
+    expect(await axeOn(page, SESSIONS), "axe on Sessions").toEqual([]);
+    await page.getByTestId("page-tab-apps").click();
+    await expect(page.getByTestId("project-apps-tab")).toBeVisible();
+    expect(await page.getByTestId("project-apps-tab").evaluate((list) => getComputedStyle(list).borderTopWidth), "an edge round the Apps list").toBe("0px");
+    await budgetHolds(page, "apps", "[data-testid='project-apps-tab']");
+    expect(await axeOn(page, "[data-testid='project-apps-tab']"), "axe on Apps").toEqual([]);
+  });
 }
