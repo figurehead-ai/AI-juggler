@@ -25,6 +25,17 @@
 //! a tool call runs one. The default turn (two short lines) is the
 //! replica's walks' as before.
 //!
+//! `--subagents N` (AJ-E805 R3, 0.5.4; with `--work`) runs subagents as a
+//! working Claude Code 2.1.3xx session does, its files beside the
+//! session's transcript (`<id>/subagents/agent-<agent>.meta.json` and
+//! `.jsonl`): N finished ones from before this run (each with its start,
+//! its answer and a 40 KB transcript), then a background one started every
+//! fifth turn, writing a tool step into its own transcript every turn, and
+//! ended by a `<task-notification>` in the session's after 15 turns (one
+//! minute at the 4 s cadence): two or three run at any time. A real
+//! session that works with subagents on the reference Mac keeps hundreds
+//! of finished ones beside it (`docs/qa/evidence/AJ-E805/idle-0.5.4.md`).
+//!
 //! `claude` writes Claude Code's `projects/<cwd>/<id>.jsonl` lines (user
 //! and assistant turns, with `message.usage`); `codex` writes a rollout
 //! (`session_meta`, then `turn_context`, `token_usage_record` and
@@ -51,6 +62,8 @@ struct WriteOptions {
     idle: bool,
     /// Each turn as a working session writes it (`--work`).
     work: bool,
+    /// Finished subagents to start with, and run more (`--subagents`).
+    subagents: Option<u64>,
     /// When this run started (epoch s): a resumed thread's new responses
     /// get ids of their own.
     started: u64,
@@ -67,6 +80,7 @@ fn parse(args: &[String]) -> Result<WriteOptions, String> {
         ask: None,
         idle: false,
         work: false,
+        subagents: None,
         started: now_secs(),
     };
     let mut i = 0;
@@ -92,6 +106,13 @@ fn parse(args: &[String]) -> Result<WriteOptions, String> {
             "--cwd" => opts.cwd = value(i + 1)?,
             "--session-id" => opts.session_id = value(i + 1)?,
             "--ask" => opts.ask = Some(value(i + 1)?),
+            "--subagents" => {
+                opts.subagents = Some(
+                    value(i + 1)?
+                        .parse()
+                        .map_err(|e| format!("--subagents: {e}"))?,
+                );
+            }
             "--every-ms" => {
                 opts.every_ms = value(i + 1)?
                     .parse()
@@ -277,6 +298,165 @@ fn claude_work_lines(
     out
 }
 
+/// How many turns a subagent of `--subagents` runs before it ends.
+const AGENT_TURNS: u64 = 15;
+
+/// A subagent's files' folder: `<id>/subagents/` beside the transcript.
+fn agents_folder(opts: &WriteOptions) -> PathBuf {
+    opts.file.with_extension("").join("subagents")
+}
+
+/// One tool step in a subagent's own transcript (placeholder words).
+fn agent_step(opts: &WriteOptions, agent: &str, step: u64) -> String {
+    let at = stamp(now_secs());
+    let call = format!("toolu_{agent}_{step}");
+    let base = |kind: &str, part: &str| {
+        serde_json::json!({"parentUuid": null, "isSidechain": true, "userType": "external",
+            "cwd": opts.cwd, "sessionId": opts.session_id, "version": "2.1.330", "agentId": agent,
+            "uuid": format!("{agent}-{step}-{part}"), "timestamp": at, "type": kind})
+    };
+    let mut call_line = base("assistant", "tool");
+    call_line["message"] = serde_json::json!({"id": format!("msg_{agent}_{step}"), "type": "message",
+        "role": "assistant", "model": "claude-sonnet-4-6", "stop_reason": "tool_use",
+        "content": [{"type": "tool_use", "id": call, "name": "Bash",
+            "input": {"command": format!("python3 -m unittest -k step{step}")}}],
+        "usage": {"input_tokens": 4, "cache_creation_input_tokens": 300,
+            "cache_read_input_tokens": 9_000 + step * 20, "output_tokens": 90}});
+    let mut result = base("user", "result");
+    result["message"] = serde_json::json!({"role": "user",
+        "content": [{"type": "tool_result", "tool_use_id": call, "content": filler(1_500)}]});
+    result["toolUseResult"] =
+        serde_json::json!({"stdout": filler(1_200), "stderr": "", "interrupted": false});
+    format!("{call_line}\n{result}\n")
+}
+
+/// A subagent's first line (its prompt) and `steps` tool steps.
+fn agent_transcript(opts: &WriteOptions, agent: &str, steps: u64) -> String {
+    let mut first = serde_json::json!({"parentUuid": null, "isSidechain": true, "userType": "external",
+        "cwd": opts.cwd, "sessionId": opts.session_id, "version": "2.1.330", "agentId": agent,
+        "uuid": format!("{agent}-prompt"), "timestamp": stamp(now_secs()), "type": "user"});
+    first["message"] = serde_json::json!({"role": "user", "content": format!("Replica task {agent}: {}", filler(400))});
+    let mut out = format!("{first}\n");
+    for step in 0..steps {
+        out.push_str(&agent_step(opts, agent, step));
+    }
+    out
+}
+
+/// The session's lines that start `agent` in the background (its Agent
+/// call and the answer that names it).
+fn agent_start_lines(opts: &WriteOptions, agent: &str) -> Vec<serde_json::Value> {
+    let at = stamp(now_secs());
+    let call = format!("toolu_start_{agent}");
+    vec![
+        serde_json::json!({"parentUuid": null, "isSidechain": false, "userType": "external",
+            "cwd": opts.cwd, "sessionId": opts.session_id, "version": "2.1.330",
+            "uuid": format!("{agent}-start"), "timestamp": at, "type": "assistant",
+            "message": {"id": format!("msg_start_{agent}"), "type": "message", "role": "assistant",
+                "model": "claude-opus-4-6", "stop_reason": "tool_use",
+                "content": [{"type": "tool_use", "id": call, "name": "Agent", "input": {
+                    "description": format!("Replica task {agent}"), "prompt": filler(600),
+                    "subagent_type": "general-purpose", "run_in_background": true}}],
+                "usage": {"input_tokens": 3, "cache_creation_input_tokens": 200,
+                    "cache_read_input_tokens": 30_000, "output_tokens": 120}}}),
+        serde_json::json!({"parentUuid": null, "isSidechain": false, "userType": "external",
+            "cwd": opts.cwd, "sessionId": opts.session_id, "version": "2.1.330",
+            "uuid": format!("{agent}-launched"), "timestamp": at, "type": "user",
+            "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": call,
+                "content": "Async agent launched successfully."}]},
+            "toolUseResult": {"status": "async_launched", "agentId": agent,
+                "description": format!("Replica task {agent}")}}),
+    ]
+}
+
+/// The session's line that says `agent` ended.
+fn agent_end_line(opts: &WriteOptions, agent: &str) -> serde_json::Value {
+    serde_json::json!({"parentUuid": null, "isSidechain": false, "userType": "external",
+        "cwd": opts.cwd, "sessionId": opts.session_id, "version": "2.1.330",
+        "uuid": format!("{agent}-ended"), "timestamp": stamp(now_secs()), "type": "user",
+        "origin": {"kind": "task-notification"},
+        "message": {"role": "user", "content": format!(
+            "<task-notification>\n<task-id>{agent}</task-id>\n<status>completed</status>\n<summary>Replica task {agent} done</summary>\n</task-notification>")}})
+}
+
+/// Writes `agent`'s meta and its transcript (`steps` tool steps).
+fn agent_files(opts: &WriteOptions, agent: &str, steps: u64) -> Result<(), String> {
+    let folder = agents_folder(opts);
+    fs::create_dir_all(&folder).map_err(|e| format!("{}: {e}", folder.display()))?;
+    let meta = serde_json::json!({"agentType": "general-purpose",
+        "description": format!("Replica task {agent}"), "toolUseId": format!("toolu_start_{agent}"),
+        "spawnDepth": 1, "requestShape": "background", "requestNonInteractive": true});
+    fs::write(
+        folder.join(format!("agent-{agent}.meta.json")),
+        meta.to_string(),
+    )
+    .map_err(|e| e.to_string())?;
+    fs::write(
+        folder.join(format!("agent-{agent}.jsonl")),
+        agent_transcript(opts, agent, steps),
+    )
+    .map_err(|e| e.to_string())
+}
+
+/// Appends `text` to `path`.
+fn append(path: &std::path::Path, text: &str) -> Result<(), String> {
+    OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(path)
+        .and_then(|mut file| file.write_all(text.as_bytes()))
+        .map_err(|e| format!("{}: {e}", path.display()))
+}
+
+/// `--subagents`: this run's subagents (the ones running, by id and the
+/// turn each started).
+#[derive(Default)]
+struct Agents {
+    running: Vec<(String, u64)>,
+}
+
+impl Agents {
+    /// Before the first turn: `finished` subagents from before this run,
+    /// each started and ended in the session's transcript.
+    fn seed(opts: &WriteOptions, finished: u64) -> Result<Vec<serde_json::Value>, String> {
+        let mut lines = Vec::new();
+        for n in 0..finished {
+            let agent = format!("a{:x}{n:04}", opts.started);
+            agent_files(opts, &agent, 12)?;
+            lines.extend(agent_start_lines(opts, &agent));
+            lines.push(agent_end_line(opts, &agent));
+        }
+        Ok(lines)
+    }
+
+    /// One turn: every fifth starts one; each running one takes a step;
+    /// one that ran [`AGENT_TURNS`] ends. The session's lines for it.
+    fn turn(&mut self, opts: &WriteOptions, turn: u64) -> Result<Vec<serde_json::Value>, String> {
+        let mut lines = Vec::new();
+        let folder = agents_folder(opts);
+        let (ended, going): (Vec<_>, Vec<_>) = std::mem::take(&mut self.running)
+            .into_iter()
+            .partition(|(_, from)| turn - from >= AGENT_TURNS);
+        for (agent, _) in ended {
+            lines.push(agent_end_line(opts, &agent));
+        }
+        self.running = going;
+        for (agent, from) in &self.running {
+            append(
+                &folder.join(format!("agent-{agent}.jsonl")),
+                &agent_step(opts, agent, turn - from),
+            )?;
+        }
+        if turn.is_multiple_of(5) {
+            let agent = format!("r{:x}{turn:05}", opts.started);
+            agent_files(opts, &agent, 0)?;
+            lines.extend(agent_start_lines(opts, &agent));
+            self.running.push((agent, turn));
+        }
+        Ok(lines)
+    }
+}
+
 fn codex_lines(opts: &WriteOptions, turn: u64) -> Vec<serde_json::Value> {
     let secs = now_secs();
     let at = stamp(secs);
@@ -323,11 +503,24 @@ pub fn run(args: &[String]) -> Result<(), String> {
     }
     let mut previous: Option<String> = None;
     let mut turn: u64 = 0;
+    let with_agents = opts
+        .subagents
+        .filter(|_| opts.format == "claude" && opts.work && !opts.idle);
+    let mut agents = Agents::default();
+    if let Some(finished) = with_agents {
+        let seeded = Agents::seed(&opts, finished)?;
+        let text: String = seeded.iter().map(|line| format!("{line}\n")).collect();
+        append(&opts.file, &text)?;
+    }
     loop {
         let lines = if opts.idle {
             Vec::new()
         } else if opts.format == "claude" && opts.work {
-            claude_work_lines(&opts, turn, &mut previous)
+            let mut lines = claude_work_lines(&opts, turn, &mut previous);
+            if with_agents.is_some() {
+                lines.extend(agents.turn(&opts, turn)?);
+            }
+            lines
         } else if opts.format == "claude" {
             claude_lines(&opts, turn, &mut previous)
         } else {
