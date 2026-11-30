@@ -126,7 +126,7 @@ pub fn desktop_apps(state: &Arc<AppState>) -> DesktopApps {
 /// 4. its folder's CLI App.
 ///
 /// 0.4.3: owning is not listing. A desktop App whose own records were read
-/// lists and counts only what they list ([`RecordIndex::leaves_out`]);
+/// lists and counts only what they list ([`RecordIndex::leaves_out`](super::RecordIndex::leaves_out));
 /// one of its ended sessions they don't list is still its here (History's
 /// chip) but in no App's list.
 ///
