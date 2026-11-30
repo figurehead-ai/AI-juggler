@@ -6,8 +6,9 @@
  * beside it built from the facts the pick rests on. Its action says its
  * consequence on the same line: Use it, Download with the size, the
  * download under way (progress, time left, Cancel), the disk refusal
- * with the exact numbers, or a quiet In use once Automatic sends its
- * jobs here.
+ * with the exact numbers, or a quiet In use once a job runs on it. H42:
+ * downloaded but Bot's AI helper not set up, it says so with Check this
+ * Mac (the step every job waits on); checked but unanswered, Check again.
  */
 import { useEffect, useRef, useState, type JSX, type ReactNode } from "react";
 import { Alert } from "../../../components/Alert";
@@ -28,6 +29,8 @@ export interface RecommendedActions {
   onCancel: () => void;
   onCheckAgain: () => void;
   onOpenStorage: () => void;
+  /** A check is under way (H42's Check this Mac waits for it). */
+  checking?: boolean;
 }
 
 function FitPanel({ rows, needs }: { rows: FitRow[]; needs: boolean }): JSX.Element {
@@ -174,14 +177,28 @@ function Action({ pick, catalog, download, actions }: { pick: Recommended; catal
   const runs = listWords(pick.runs.map((job) => JOB_NAMES[job]));
   if (pick.action === "no-disk") return <NoDisk pick={pick} catalog={catalog} actions={actions} />;
   if (pick.action === "downloading" && download) return <Downloading name={pick.model.name} download={download} onCancel={actions.onCancel} />;
-  if (pick.action === "in-use") {
+  if (pick.action === "in-use" || pick.action === "here") {
+    const inUse = pick.action === "in-use";
     return (
-      <div className="flex flex-wrap items-center gap-3">
-        <Pill tone="accent">
-          <IconCheck width={12} height={12} strokeWidth={2.6} aria-hidden="true" className="mr-1" />
-          {RECOMMENDED.inUse}
+      <div className="flex flex-wrap items-center gap-3" data-testid="models-recommended-state" data-action={pick.action}>
+        <Pill tone={inUse ? "accent" : "neutral"}>
+          {inUse && <IconCheck width={12} height={12} strokeWidth={2.6} aria-hidden="true" className="mr-1" />}
+          {inUse ? RECOMMENDED.inUse : RECOMMENDED.here}
         </Pill>
-        <Consequence>{RECOMMENDED.inUseLine}</Consequence>
+        <Consequence>{inUse ? RECOMMENDED.inUseLine : RECOMMENDED.hereLine}</Consequence>
+      </div>
+    );
+  }
+  if (pick.action === "check" || pick.action === "unread") {
+    const first = pick.action === "check";
+    let label = first ? RECOMMENDED.check : RECOMMENDED.checkAgain;
+    if (actions.checking) label = RECOMMENDED.checking;
+    return (
+      <div className="flex flex-wrap items-center gap-3 @min-[560px]:flex-nowrap" data-testid="models-recommended-state" data-action={pick.action}>
+        <Button variant="primary" onClick={actions.onCheckAgain} disabled={actions.checking} data-testid="models-recommended-action" className="shrink-0">
+          {label}
+        </Button>
+        <Consequence>{first ? RECOMMENDED.checkLine : RECOMMENDED.unreadLine}</Consequence>
       </div>
     );
   }
