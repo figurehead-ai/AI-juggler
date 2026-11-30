@@ -138,7 +138,9 @@ A builder adding a job adds one row to this table in `broker/mod.rs` (`lane_of`)
 **Why this rule, not another:**
 - **Weighted fair queuing** gives each lane a share. That is right for many tenants; here there is one user whose typed question must win every time, and one generation at a time. A share would let a background job take a slot in front of a question.
 - **Plain strict priority** starves lane 4 while an agent runs for half an hour; the aging bound fixes that with one number per lane.
-- **Pre-empting a running generation** (ADR-0034 §4.1's "an interactive job stops a running background job") is **amended by D-163:** nothing is cut off mid-generation unless Stop is pressed. A generation is about a second; cutting it wastes the work, and Apple's helper is restarted when stopped. An agent submits **one step at a time** (ADR-0040 §2), so a question runs between its steps.
+- **Pre-empting a running generation** (ADR-0034 §4.1's "an interactive job stops a running background job") is **amended by D-163:** nothing is cut off mid-generation unless Stop is pressed. A capped generation is short (a Bot step about a second, a lane 3 or 4 piece at most `BG_OUTPUT_MAX`, below); cutting it wastes the work, and Apple's helper is restarted when stopped. An agent submits **one step at a time** (ADR-0040 §2), so a question runs between its steps.
+
+**A lane-1 request waits for at most one capped generation** (the coordinating session's review, 2026-11-30). "About a second" holds for a Bot step, not for a digest or a long feed summary. So every request in lanes 3 and 4 carries an output cap, `BG_OUTPUT_MAX` = 192 tokens (about 2 s of Apple's model warm on the reference Mac), and work that needs more is split by its caller into pieces of that size, each its own request (the digest's map and reduce, a feed summary per turn), so a question can run between any two. Lane 2's steps are bounded by ADR-0040 §2.2's per-step output. **Target, measured by the gate (§11):** a lane-1 request's wait while the feed and the digest are busy is at most 3 s at p95 on the reference Mac, p50 recorded beside it. A cap that misses the target is lowered, never the target raised.
 
 **Deadlines and cancels in the queue:** the actor sleeps until the earliest deadline among the waiters, the end of a rest (§6) or the next message. A waiter past its deadline leaves with `AiFailure::TimedOut` and is never started; a cancelled one leaves with the stopped result its caller already handles (`Err(EngineError::Stopped)` with the flag set, as `generate_on` maps it today). Either frees its place at once, and the next pick runs.
 
@@ -233,6 +235,7 @@ The broker has no OS code: the pause reads `machine_health`'s facts through thei
 - `one_model_never_loads_twice`: 20 requests for one cold model from 8 threads at once; one start, 20 generations.
 - `a_cancelled_waiter_frees_its_slot`: cancel the second of three waiters; it returns stopped at once, the third runs next, the engine never saw the second.
 - `a_late_waiter_never_starts`: a deadline passed in the queue is `TimedOut`, never handed to the engine.
+- `background_pieces_are_capped`: a lane 3 or 4 request asking for more than `BG_OUTPUT_MAX` is refused by the broker with a typed error (its caller must split it); a question behind a full background queue waits for at most one capped piece.
 - `an_agent_lets_questions_through`: a fake agent submits one step at a time for 10 simulated minutes (the clock is passed in) while questions arrive every 20 s; each question waits at most one generation.
 - `lane_four_ages_but_never_passes_lane_one`, `owners_take_turns`, `the_warm_model_goes_first_up_to_four`, `lane_one_takes_a_cold_model`: the pure rule, with property tests over random arrivals (no request waits past its aging bound while lanes 1 and 2 are empty).
 - `busy_mac_pauses_lanes_three_and_four` with each row of §6's table, and the duty cycle's rest.
@@ -240,7 +243,7 @@ The broker has no OS code: the pause reads `machine_health`'s facts through thei
 - `every_generation_is_counted_once` and `broker_log_holds_no_text` (walks the payload types, fails on a `String` field, as ADR-0037 §6's test).
 - `scripts/ai_broker_lint.py --selftest` in `verify-static`.
 
-**On the reference Mac** (`scripts/qa/ai_broker_real.sh <version>`, a new step of the real-model gate): the real Apple model with Bot asking 10 questions while the feed writes lines for a burst of 50 turn ends and the digest runs. Reported per lane: waits (median, p95, max), generations, the one start, and the CPU two minutes after. **Pass:** a question's wait at p95 is at most one generation plus 0.5 s; no second start; no lane-4 generation while the Mac was marked busy; idle CPU back within the noise. Opus reads the report before it is recorded.
+**On the reference Mac** (`scripts/qa/ai_broker_real.sh <version>`, a new step of the real-model gate): the real Apple model with Bot asking 10 questions while the feed writes lines for a burst of 50 turn ends and the digest runs. Reported per lane: waits (median, p95, max), generations, the one start, and the CPU two minutes after. **Pass:** a question's wait while the feed and the digest are busy is at most 3 s at p95 (p50 recorded beside it, §4's cap and target), and no lane 3 or 4 request ran past `BG_OUTPUT_MAX`; no second start; no lane-4 generation while the Mac was marked busy; idle CPU back within the noise. Opus reads the report before it is recorded.
 
 ## Alternatives considered
 

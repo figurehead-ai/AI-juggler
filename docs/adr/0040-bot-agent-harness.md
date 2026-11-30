@@ -93,7 +93,7 @@ A run is a sequence of steps, each persisted as it ends (§6.1):
 A run ends, in this order of precedence:
 1. **Stop** (the user's, the panel closing, Bot switched off): the running generation is cancelled through its ticket (ADR-0041 §4), no tool starts after it, and the turn keeps only its question, marked Stopped, with the records already read listed under "What I checked" (code-listed, no model text).
 2. **`answer` passed the check** (§2.6): done.
-3. **A budget is reached:** one last model step is asked with only `answer` offered and the results so far; it is checked like any answer. If it fails or the engine fails: "I couldn't finish within this answer's steps. Here is what I checked:" and the records (ADR-0034 §7.3's ladder, with the step count). A foreground run that hit its budget may offer to continue in the background (§6.1).
+3. **A budget is reached:** one last model step is asked with only `answer` offered and the results so far; it is checked like any answer. If it fails or the engine fails: "I couldn't finish within this answer's steps. Here is what I checked:" and the records (ADR-0034 §7.3's ladder, with the step count). When the work looks long (the budget ran out with tool calls still planned, or the question asks for long work), the forced last step offers the background-job confirm card as its answer, in a plain line: "This needs longer. Keep working on it in the background?" (§6.3), beside what was checked so far; "I couldn't finish" is only for a run that is not long work, or where the engine failed (the coordinating session's review, 2026-11-30, after the maintainer's "work on the answer until everything is gathered").
 4. **No progress:** three model steps in a row with no new record and no note: the forced answer of 3.
 5. **A repeated call:** the same tool with the same arguments a second time is answered from the step that already ran, marked repeated; a third time ends the run as 3.
 6. **The engine fails** (`AiFailure`): said plainly with its fix (AJ-E3825), with the records read so far.
@@ -428,8 +428,11 @@ pub struct BotRef {
 - refs: "Ask Bot" sends a chip and no text (a window test); a follow-up resolves "it" from `entities`.
 
 **The real-model gate's multi-step set** (D-162's proof), on the reference Mac with the real Apple model, added to `scripts/qa/bot_real_model.sh`, each reported as question, step list and answer, with steps, records checked, tokens and time:
-1. to 3. the maintainer's three D-160 questions: "what time is it", "how much memory does this Mac have", "which accounts are out of usage";
-4. Ask Bot on a feed item (a chip, no text);
+1. to 3. the maintainer's own failing questions from 0.5.3, **verbatim**, each with its pass written down:
+   1. "What time is it now?": **pass** when the answer states this Mac's correct local time (within a minute of the run's clock, in its timezone), from `clock_env`.
+   2. "how much memory this machine has ?": **pass** when it states the real RAM (sysctl's `hw.memsize`) and the current memory pressure, from `machine_status`.
+   3. "Which accounts are out of usage?": **pass** when it names exactly the seeded Accounts that are out, from `account_usage`, citing their rows, and no other.
+4. Ask Bot on a feed item, the maintainer's failing case: "Ask Bot" from a seeded turn-end post; **pass** when the input holds the post's chip and none of its text, the steps call `feed_item` on that ref, and the answer is about that post, citing it;
 5. "summarize what my Claude sessions did today";
 6. a question that needs a sub-agent (two sessions compared);
 7. a background job of 10 minutes or more, with AI Juggler quit and relaunched in the middle: it resumes and posts its result.
