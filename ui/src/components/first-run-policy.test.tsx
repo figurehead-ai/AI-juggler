@@ -14,6 +14,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { FirstRun } from "../screens/FirstRun";
 import { packPolicyRestatement } from "./PackPolicyChooser";
 import { envRowProblem } from "./EnvOverlayEditor";
+import { moreWay } from "../test/more-ways";
 
 const w = () => window as unknown as Record<string, unknown>;
 const NOW = Math.floor(Date.now() / 1000);
@@ -66,7 +67,7 @@ describe("D-14 — first run never asks about pack secrets", () => {
 
     const fresh = render(<FirstRun mode="add" onDone={() => null} openLoginTerminal={() => null} />);
     await fresh.findByTestId("first-run-found");
-    fireEvent.click(fresh.getByRole("button", { name: "Set up a new app instead" }));
+    moreWay("Set up a new app instead");
     await fresh.findByTestId("first-run-fresh");
     expect(fresh.container.textContent).not.toMatch(PACK_QUESTION);
     await act(async () => {
@@ -77,9 +78,8 @@ describe("D-14 — first run never asks about pack secrets", () => {
 
     const folder = render(<FirstRun mode="add" onDone={() => null} openLoginTerminal={() => null} />);
     await folder.findByTestId("first-run-found");
-    await act(async () => {
-      fireEvent.click(folder.getByRole("button", { name: "Add from another folder…" }));
-    });
+    moreWay("Add from another folder…");
+    await act(async () => {});
     await folder.findByTestId("first-run-folder-bring-in");
     expect(folder.container.textContent).not.toMatch(PACK_QUESTION);
     expect(w().__AIJ_REDACTION_SET_GLOBAL__).toBeUndefined();
@@ -100,16 +100,15 @@ describe("AJ-E309 Req.6 — funnel events carry no paths, labels, or credentials
     cleanup();
     const fresh = render(<FirstRun mode="add" onDone={() => null} openLoginTerminal={() => null} />);
     await fresh.findByTestId("first-run-found");
-    fireEvent.click(fresh.getByRole("button", { name: "Set up a new app instead" }));
+    moreWay("Set up a new app instead");
     await act(async () => {
       fireEvent.click(await fresh.findByTestId("first-run-fresh-create"));
     });
     cleanup();
     const folder = render(<FirstRun mode="add" onDone={() => null} openLoginTerminal={() => null} />);
     await folder.findByTestId("first-run-found");
-    await act(async () => {
-      fireEvent.click(folder.getByRole("button", { name: "Add from another folder…" }));
-    });
+    moreWay("Add from another folder…");
+    await act(async () => {});
     await act(async () => {
       fireEvent.click(await folder.findByTestId("first-run-folder-bring-in"));
     });

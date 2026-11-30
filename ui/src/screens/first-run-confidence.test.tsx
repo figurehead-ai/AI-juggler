@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { FirstRun } from "./FirstRun";
 import { fieldRows, rowConfidence, sourceWords } from "./first-run-confidence";
 import type { DiscoveredInfo } from "../types/generated/DiscoveredInfo";
+import { moreWay } from "../test/more-ways";
 
 const w = () => window as unknown as Record<string, unknown>;
 const NOW = Math.floor(Date.now() / 1000);
@@ -143,7 +144,7 @@ describe("AJ-E2906 the found step", () => {
     fireEvent.click(within(rowOf(step, ".claude-x")).getByRole("checkbox"));
     const fresh = setup("/Users/you/.claude-new", "home-pattern", { purpose_confidence: "guessed", purpose_rule: "folder-name" }, { login: "logged_out", last_used_secs: undefined });
     w().__AIJ_SCAN_REPORT__ = report([USUAL, WORK, ODD, STALE, fresh]);
-    fireEvent.click(getByTestId("first-run-look-again"));
+    moreWay("Look again");
     await waitFor(() => expect(rowOf(getByTestId("first-run-found"), ".claude-new")).toBeTruthy());
     const again = getByTestId("first-run-found");
     expect(within(rowOf(again, "~/.claude ")).getByRole("checkbox")).toHaveProperty("checked", false);
@@ -158,6 +159,7 @@ describe("AJ-E2906 R5 — Look again in Accounts › Add account", () => {
   it("on the found step, as in first run", async () => {
     const { findByTestId, getByTestId } = renderAdd();
     await findByTestId("first-run-found");
+    fireEvent.click(getByTestId("first-run-more-ways"));
     expect(getByTestId("first-run-look-again").textContent).toBe("Look again");
   });
 
@@ -174,7 +176,7 @@ describe("AJ-E2906 R5 — Look again in Accounts › Add account", () => {
     fireEvent.click(getByTestId("first-run-look-again"));
     const found = await findByTestId("first-run-found");
     expect(found.querySelector("input[id$='.claude-work']")).not.toBeNull();
-    expect(getByTestId("first-run-look-again")).toBeTruthy();
+    expect(getByTestId("first-run-more-ways")).toBeTruthy();
   });
 });
 

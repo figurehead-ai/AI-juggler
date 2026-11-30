@@ -12,6 +12,7 @@ import { FirstRun, freeLabel, groupOf, groupsFor, labelOf, outcomeWords, plainIm
 import type { DiscoveredInfo } from "../types/generated/DiscoveredInfo";
 import { foundWords } from "./firstRunScan";
 import { refreshSignIns, resetSignInsForTests } from "../lib/sign-ins-store";
+import { moreWay } from "../test/more-ways";
 
 // xterm needs a real browser; the step shows whatever terminal view it gets.
 vi.mock("../components/TerminalView", () => ({
@@ -156,7 +157,7 @@ describe("D-25 first run — the flow", () => {
     expect(list.textContent).toContain("Already in AI Juggler");
     // No confidence badges and no folder paths up front.
     expect(list.querySelectorAll("[data-testid=first-run-confidence]")).toHaveLength(0);
-    expect(getAllByTestId("first-run-status").map((line) => line.textContent)).toContain("Not signed in: you can sign in later · Used 90 days ago");
+    expect(getAllByTestId("first-run-status").map((line) => line.textContent)).toContain("Terminal · Not signed in: you can sign in later · Used 90 days ago");
     expect(getByTestId("first-run-bring-in").textContent).toBe("Bring in 3 apps");
     fireEvent.click(getByRole("checkbox", { name: /claude-old/ }));
     expect(getByTestId("first-run-bring-in").textContent).toBe("Bring in 4 apps");
@@ -509,9 +510,9 @@ describe("D-25 first run — the flow", () => {
 
   it("nothing found: a plain start, and Add an account opens the fresh step", async () => {
     w().__AIJ_SCAN_REPORT__ = { ...SCAN, installs: [], probes: [] };
-    const { findByTestId, getByRole } = renderIt();
+    const { findByTestId } = renderIt();
     expect((await findByTestId("first-run-found")).textContent).toContain("No Claude Code apps found yet.");
-    fireEvent.click(getByRole("button", { name: "Add an app" }));
+    moreWay("Add an app");
     expect(await findByTestId("first-run-fresh")).toBeTruthy();
   });
 
@@ -546,11 +547,11 @@ describe("AJ-E1022 a fresh account", () => {
     const changed = vi.fn();
     const opened: string[] = [];
     const selects: boolean[] = [];
-    const { findByTestId, getByRole, getByTestId, findAllByTestId } = render(
+    const { findByTestId, getByTestId, findAllByTestId } = render(
       <FirstRun mode="add" onDone={() => null} onAccountsChanged={changed} openLoginTerminal={(_id, title, options) => (opened.push(title), selects.push(options?.select ?? true))} />,
     );
     await findByTestId("first-run-found");
-    fireEvent.click(getByRole("button", { name: "Set up a new app instead" }));
+    moreWay("Set up a new app instead");
     const name = (await findByTestId("first-run-fresh-name")) as HTMLInputElement;
     await waitFor(() => expect(name.value).toMatch(/^Claude Code/));
     expect(document.activeElement).toBe(name);
@@ -573,9 +574,9 @@ describe("AJ-E1022 a fresh account", () => {
   });
 
   it("a sign-in that ends with an API key flips the row to signed in (rc17 walk)", async () => {
-    const { findByTestId, getByRole, getByTestId, findAllByTestId } = render(<FirstRun mode="add" onDone={() => null} openLoginTerminal={() => null} />);
+    const { findByTestId, getByTestId, findAllByTestId } = render(<FirstRun mode="add" onDone={() => null} openLoginTerminal={() => null} />);
     await findByTestId("first-run-found");
-    fireEvent.click(getByRole("button", { name: "Set up a new app instead" }));
+    moreWay("Set up a new app instead");
     fireEvent.change(await findByTestId("first-run-fresh-name"), { target: { value: "Keyed" } });
     await act(async () => {
       fireEvent.click(getByTestId("first-run-fresh-create"));
@@ -595,9 +596,9 @@ describe("AJ-E1022 a fresh account", () => {
   });
 
   it("an empty name can't be created", async () => {
-    const { findByTestId, getByRole, getByTestId } = render(<FirstRun mode="add" onDone={() => null} openLoginTerminal={() => null} />);
+    const { findByTestId, getByTestId } = render(<FirstRun mode="add" onDone={() => null} openLoginTerminal={() => null} />);
     await findByTestId("first-run-found");
-    fireEvent.click(getByRole("button", { name: "Set up a new app instead" }));
+    moreWay("Set up a new app instead");
     fireEvent.change(await findByTestId("first-run-fresh-name"), { target: { value: "  " } });
     expect((getByTestId("first-run-fresh-create") as HTMLButtonElement).disabled).toBe(true);
   });
@@ -622,9 +623,8 @@ describe("AJ-E1022 another folder", () => {
   const openFolder = async () => {
     const view = render(<FirstRun mode="add" onDone={onDone} openLoginTerminal={() => null} />);
     await view.findByTestId("first-run-found");
-    await act(async () => {
-      fireEvent.click(view.getByRole("button", { name: "Add from another folder…" }));
-    });
+    moreWay("Add from another folder…");
+    await act(async () => {});
     return view;
   };
   let onDone = vi.fn();
@@ -638,9 +638,8 @@ describe("AJ-E1022 another folder", () => {
     const opened: string[] = [];
     const view = render(<FirstRun mode="add" onDone={onDone} openLoginTerminal={(id) => opened.push(id)} />);
     await view.findByTestId("first-run-found");
-    await act(async () => {
-      fireEvent.click(view.getByRole("button", { name: "Add from another folder…" }));
-    });
+    moreWay("Add from another folder…");
+    await act(async () => {});
     await act(async () => {
       fireEvent.click(await view.findByTestId("first-run-folder-bring-in"));
     });
@@ -781,7 +780,7 @@ describe("AJ-E1103 onboarding.login — how first run's sign-ins end", () => {
 
   it("a folder whose sign-in has expired counts as expired", async () => {
     w().__AIJ_PICK_DIRECTORY__ = "/Users/you/old-claude";
-    const { findByTestId, getByRole } = render(<FirstRun mode="add" onDone={() => null} openLoginTerminal={() => null} />);
+    const { findByTestId } = render(<FirstRun mode="add" onDone={() => null} openLoginTerminal={() => null} />);
     await findByTestId("first-run-found");
     // The preview import reports logged_out; an expired one is the backend's word.
     const bridge = await import("../lib/ipc/account-import");
@@ -795,9 +794,8 @@ describe("AJ-E1103 onboarding.login — how first run's sign-ins end", () => {
       login: "expired",
       login_note: null,
     } as unknown as Awaited<ReturnType<typeof bridge.accountImport>>);
-    await act(async () => {
-      fireEvent.click(getByRole("button", { name: "Add from another folder…" }));
-    });
+    moreWay("Add from another folder…");
+    await act(async () => {});
     await act(async () => {
       fireEvent.click(await findByTestId("first-run-folder-bring-in"));
     });

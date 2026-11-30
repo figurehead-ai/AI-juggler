@@ -41,6 +41,7 @@ import { colourAt, FreshAccountStep, freeLabel } from "./FreshAccountStep";
 import { ProvidersTerms, StepMarks, stepWords, YOUR_APPS, type Step } from "./FirstRunSteps";
 import { countLogin, SigninStep } from "./FirstRunSigninStep";
 import { addPaired, bringInProfiles, desktopKey, FoundActions, pairRows, ToolGroup, usePairings } from "./FirstRunToolGroup";
+import { FoundPreviewSlots, MoreWays } from "./FirstRunFoundPreview";
 import { FirstRunFrame } from "./FirstRunFrame";
 import { funnelEvent, funnelStep, reasonCode } from "../lib/funnel";
 import { foundWords, useSetupScan } from "./firstRunScan";
@@ -163,6 +164,7 @@ function FoundStep({
   firstRun,
   footSlot,
   footEnd,
+  previewSlot, summarySlot,
 }: {
   /** First run (not Add app): AJ-E1545's Your apps. */
   firstRun: boolean;
@@ -170,6 +172,8 @@ function FoundStep({
   footSlot?: HTMLElement | null;
   /** The setup wizard's foot's end: Bring in goes there, last (F50). */
   footEnd?: HTMLElement | null;
+  /** The setup wizard's preview column and its folded strip (AJ-E3619). */
+  previewSlot?: HTMLElement | null; summarySlot?: HTMLElement | null;
   report: ScanReportData | null;
   /** The names of the Apps already in AI Juggler (`null` while read). */
   taken: string[] | null;
@@ -407,8 +411,12 @@ function FoundStep({
         </SetupNote>
       )}
 
+      {/* AJ-E3619 (D-126 batch 1, rank 5): the live preview, in the setup wizard's preview column. */ listed && !showOutcome && <FoundPreviewSlots tool={tools[0] ?? provider} previewSlot={previewSlot} summarySlot={summarySlot} apps={[
+        ...chosen.map((row) => ({ key: row.path, name: pairs.get(row.path)?.title ?? nameOf(row), desktop: pairs.has(row.path), live: (row.in_use ?? []).length > 0 || usedWords(row, now) === "In use now" })),
+        ...alone.filter((one) => deskChosen.includes(one.id)).map((one) => ({ key: one.id, name: one.title, desktop: true, live: one.running })),
+        ...freshChosen.map((one) => ({ key: `fresh-${one}`, name: freshNames[one] ?? providerDisplayName(one), desktop: false, live: false }))]} />}
       {listed && (
-        <div className="overflow-hidden rounded-2xl bg-surface">
+        <div className="flex flex-col gap-6">
           {(yourApps ? tools : groupsFor(tools).map((group) => group.key)).map((tool) => {
             const rows = installs.filter((row) => (yourApps ? row.harness === tool : groupOf(row) === tool));
             // 0.5.1 F35: its desktop profiles with no folder row are rows here too.
@@ -530,7 +538,7 @@ function FoundStep({
         slot={footSlot}
         end={footEnd}
         note={
-          listed && !showOutcome ? (
+          listed && !showOutcome && !previewSlot ? (
             // 0.5.1 F45: in the setup wizard's foot (its own width, a
             // container) the note shows only where the row holds it, so the
             // foot keeps one row at 1024 px and Bring in its place.
@@ -554,19 +562,8 @@ function FoundStep({
           ) : null
         }
       >
-        <div className="flex flex-wrap items-center gap-5 text-sm">
-          <button type="button" className="text-accent-hi hover:underline" onClick={onAddFresh}>
-            {/* 0.5.1 F52: Add an app in the wizard's words (AJ-E1548). */}
-            {listed ? "Set up a new app instead" : "Add an app"}
-          </button>
-          <button type="button" className="text-muted hover:text-ink hover:underline" onClick={onImportFolder}>
-            Add from another folder…
-          </button>
-          {/* AJ-E2906: scan again at any time; ticks on setups still found stay. */}
-          <button type="button" className="text-muted hover:text-ink hover:underline" onClick={onScanAgain} disabled={busy} data-testid="first-run-look-again">
-            Look again
-          </button>
-        </div>
+        {/* AJ-E3619 (rank 5): the three other ways in, one menu (BTN-1). */}
+        <MoreWays busy={busy} listed={listed} onAddFresh={onAddFresh} onImportFolder={onImportFolder} onScanAgain={onScanAgain} />
       </FoundActions>
 
     </div>
@@ -801,6 +798,7 @@ export function FirstRun({
   onStep,
   footSlot,
   footEnd,
+  previewSlot, summarySlot,
   skipSignin, onChangeTool,
 }: {
   /** First run is over: Home. */
@@ -828,6 +826,7 @@ export function FirstRun({
    * its end (0.5.1 F50). */
   footSlot?: HTMLElement | null;
   footEnd?: HTMLElement | null;
+  previewSlot?: HTMLElement | null; summarySlot?: HTMLElement | null;
   /** The setup wizard's Skip this step on Sign in (each one left counted
    * as skipped). */
   skipSignin?: { current: (() => void) | null };
@@ -1006,6 +1005,7 @@ export function FirstRun({
           firstRun={mode === "first-run"}
           footSlot={footSlot}
           footEnd={footEnd}
+          previewSlot={previewSlot} summarySlot={summarySlot}
           onBusy={(busy) => {
             setImporting(busy);
             onBusy?.(busy);

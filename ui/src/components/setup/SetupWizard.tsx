@@ -106,6 +106,9 @@ export function SetupWizard({
   // (Bring in N, Sign in to all N) at its end, after Skip this step.
   const [footSlot, setFootSlot] = useState<HTMLElement | null>(null);
   const [footEnd, setFootEnd] = useState<HTMLElement | null>(null);
+  // AJ-E3619 (D-126 batch 1, rank 5): Your apps draws its live preview here.
+  const [previewSlot, setPreviewSlot] = useState<HTMLElement | null>(null);
+  const [summarySlot, setSummarySlot] = useState<HTMLElement | null>(null);
   // Sign in's own skip (it counts each sign-in left as skipped).
   const skipSignin = useRef<(() => void) | null>(null);
   const chat = useAiJob("chat");
@@ -263,6 +266,8 @@ export function SetupWizard({
               if (isStep(id)) go(id);
             }} label="Setup steps" testId="setup-steps" />}
         foot={foot}
+        preview={at === "apps" ? <div ref={setPreviewSlot} data-testid="setup-preview-slot" /> : undefined}
+        summary={at === "apps" ? <div ref={setSummarySlot} data-testid="setup-summary-slot" /> : undefined}
         testId="setup-flow"
       >
         {/* A new page opens fresh, but Your apps and Sign in are first
@@ -286,6 +291,8 @@ export function SetupWizard({
               onStep={onFirstRunStep}
               footSlot={footSlot}
               footEnd={footEnd}
+              previewSlot={previewSlot}
+              summarySlot={summarySlot}
               skipSignin={skipSignin}
               openLoginTerminal={openLoginTerminal}
               onAccountsChanged={() => {

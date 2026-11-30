@@ -82,6 +82,7 @@ it("first run lists that tool's setups and doesn't call it missing", async () =>
   // Its folder is a detail now (AJ-E1545's Your apps).
   fireEvent.click(within(group).getByTestId("first-run-details-toggle"));
   expect(within(group).getByTestId("first-run-folder").textContent).toContain("~/.codex");
-  expect((await view.findByTestId("first-run-cli-codex")).textContent).toBe("Codex found; couldn't check its version");
+  // AJ-E3619: the group's help line, "1 found · Codex found; couldn't check its version".
+  expect((await view.findByTestId("first-run-cli-codex")).textContent).toContain("Codex found; couldn't check its version");
   expect(view.queryByTestId("first-run-no-codex")).toBeNull();
 });

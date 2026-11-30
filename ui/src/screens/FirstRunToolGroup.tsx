@@ -11,7 +11,6 @@ import { errorText } from "../lib/bridge";
 import type { DiscoveredInfo } from "../types/generated/DiscoveredInfo";
 import type { RowProgress } from "./FirstRunFoundRow";
 import { Checkbox } from "../components/controls";
-import { ToolLogo } from "../components/ToolLogo";
 import { providerDisplayName, toolFound } from "../lib/providers";
 import type { ProviderInstallData } from "../lib/ipc/providers";
 import { cliWords } from "./FirstRunMore";
@@ -46,21 +45,22 @@ export function ToolGroup({
   const id = useId().replace(/:/g, "");
   const name = title ?? providerDisplayName(tool);
   return (
-    <fieldset data-testid={testId ?? `first-run-group-${tool}`}>
+    // AJ-E3619 (D-126 batch 1, rank 5): a Section heading per tool (its
+    // name, one help line: how many and its version) with Select all as
+    // its one action, then its rows in one RowList card (TGL-3).
+    <fieldset className="flex min-w-0 flex-col gap-2.5" data-kit="section" data-testid={testId ?? `first-run-group-${tool}`}>
       <legend className="sr-only">{name}</legend>
-      <div className="flex items-center justify-between gap-3 bg-surface-2 px-5 py-2.5">
-        <span className="flex min-w-0 items-center gap-2.5">
-          <ToolLogo tool={tool} size={24} />
-          <span className="text-body font-semibold text-ink">{name}</span>
-          <span className="text-meta text-muted">· {count}</span>
-          {install && toolFound(install) && <span className="hidden truncate text-meta text-muted md:inline" data-testid={cliTestId}>{cliWords(providerDisplayName(tool), install)}</span>}
+      <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-0.5 pr-[18px]">
+        <span className="type-section">{name}</span>
+        <span className="type-help min-w-0" data-testid={cliTestId}>
+          {count} found{install && toolFound(install) ? ` · ${cliWords(providerDisplayName(tool), install)}` : ""}
         </span>
-        <label htmlFor={`${id}-all`} className="flex shrink-0 cursor-pointer items-center gap-2 text-meta text-ink-2">
+        <label htmlFor={`${id}-all`} className="ml-auto flex shrink-0 cursor-pointer items-center gap-2 self-center text-meta text-ink-2">
+          Select all <span className="sr-only">{name}</span>
           <Checkbox id={`${id}-all`} checked={all} indeterminate={some && !all} disabled={disabled} onChange={(event) => onAll(event.target.checked)} data-testid={`first-run-all-${tool}`} />
-          All <span className="sr-only">{name}</span>
         </label>
       </div>
-      {children}
+      <div className="flex min-w-0 flex-col gap-0.5 rounded-card bg-surface p-1.5 inset-ring-1 inset-ring-frame">{children}</div>
     </fieldset>
   );
 }
