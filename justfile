@@ -33,6 +33,7 @@ verify-static:
     python3 scripts/bundle_check.py --selftest
     bash scripts/qa/lab_env.sh --selftest
     just tool-literals
+    just ai-broker
     just platform
     just webview
     python3 scripts/guard_fixture_same.py --selftest
@@ -264,6 +265,12 @@ terminology:
 tool-literals:
     python3 scripts/tool_literal_lint.py --selftest
     python3 scripts/tool_literal_lint.py
+
+# AJ-E3835 (ADR-0041 §8): no AI engine call, name or helper start
+# outside the broker and the engines; no allowlist.
+ai-broker:
+    python3 scripts/ai_broker_lint.py --selftest
+    python3 scripts/ai_broker_lint.py
 
 # AJ-E2003: the web views' capabilities, CSP, navigation guard and the
 # one browser opener stay narrow.
