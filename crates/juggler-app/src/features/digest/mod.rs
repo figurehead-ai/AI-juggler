@@ -19,11 +19,13 @@
 //!   handed to the existing path (the batch, quiet hours, the user's
 //!   kinds; "The digest" is off by default).
 //!
-//! Its input today: what the observation bus hears (a session's states,
-//! its ending, processes left, a crash's restart) and the session rows
-//! (name, App, files changed). Turn ends, tests and the agents' own words
-//! (A's excerpt) join when AJ-E3705 and AJ-E3708 record them; the rollup
-//! already takes them and leaves out what isn't known.
+//! Its input: what the observation bus hears (a session's states, its
+//! ending, processes left, a crash's restart, the pool messages it sent
+//! and the tasks it moved), the session rows (name, App, files changed),
+//! and [`turn_facts`]: each turn that ended in the window, its tests and
+//! the agent's own words (A's excerpt), read from the session's own
+//! transcript through the feed's one turn reading (AJ-E3705, AJ-E3708)
+//! while Last messages is on. What isn't known is left out.
 
 pub mod lines;
 pub mod rollup;
@@ -31,6 +33,7 @@ pub mod runtime;
 pub mod scheduler;
 pub mod source;
 pub mod store;
+pub mod turn_facts;
 pub mod wrong;
 
 pub use runtime::{Digests, carries_finishes};

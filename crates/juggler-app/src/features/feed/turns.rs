@@ -471,7 +471,7 @@ fn facts_from(
 /// The facts of `end`, one of the transcript at `path`'s turn ends: as
 /// kept, or, while [`TurnEnd::pending`], read now from the transcript's
 /// end and kept with its ends while the file is unchanged.
-fn facts_at(path: &Path, end: &TurnEnd) -> Option<FeedTurnInfo> {
+pub(crate) fn facts_at(path: &Path, end: &TurnEnd) -> Option<FeedTurnInfo> {
     if !end.pending {
         return Some(end.facts.clone());
     }
