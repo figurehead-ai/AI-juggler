@@ -15,7 +15,9 @@ measurement, waits on that port and on the lab-recorded turns.
 Commits: 632e9959e (the seam in `juggler-adapter`), 87b1874bf (each
 adapter's declaration and readers, conformance check 17), 1d7c7eea9 (the
 hook's words through the report program and the app, the task list in
-each post's facts, the registered cache, the UI's words).
+each post's facts, the registered cache, the UI's words), 1f679b6d6 (the
+copied code removed: one in-memory cache type, one declaration line per
+adapter; `scripts/debt_baseline.py` holds).
 
 Fixtures only: every test writes its own transcripts, stores, task files
 and hook inputs in a temporary folder. No real session was read. The lab
