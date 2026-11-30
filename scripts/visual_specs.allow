@@ -18,6 +18,7 @@ local l3-new-session           L3 validation journeys (0.4 plan §4): every clic
 local l3-pages                 L3 validation journeys (0.4 plan §4): every click timed <= 100 ms, evidence to docs/qa/evidence/l3/
 local l3-wizard                L3 validation journeys (0.4 plan §4): every click timed <= 100 ms, evidence to docs/qa/evidence/l3/
 local calm-captures            E36 screen passes' before-and-after review captures (AJ-E3606 on), skipped unless AIJ_CALM_CAPTURE=before|after; JPEGs to docs/qa/evidence/<task>/captures, never baselines
+local menu-bar-captures        AJ-E3615 the menu-bar menu's before-and-after review captures (calm-captures' rule), skipped unless AIJ_CALM_CAPTURE=before|after; JPEGs to docs/qa/evidence/AJ-E3615/captures, never baselines
 
 # Known gaps (found 2026-11-16): evidence galleries without a gate state
 # that no CI job runs; they run only when someone regenerates the gallery.
