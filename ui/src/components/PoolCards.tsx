@@ -129,7 +129,7 @@ function CardRow({ card, session, named, now, heldBy = null, own, role }: { card
           </span>
         </button>
         {roleHere && (
-          // H45: one width for every role (Reviewer is the widest), so the
+          // H45: one width for every role (Observer is the widest), so the
           // tool and the time line up row to row whatever role each holds.
           <span className="ml-1 flex min-w-[7.75rem] shrink-0" data-testid="pool-card-role">
             {roleHere(name)}
