@@ -27,6 +27,7 @@ pub mod claude_app_family;
 pub mod claude_asks;
 pub mod claude_bridge;
 pub mod claude_code;
+pub mod claude_commands;
 pub mod claude_connector;
 pub mod claude_conversations;
 pub mod claude_cut;

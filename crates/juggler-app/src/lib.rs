@@ -488,6 +488,11 @@ macro_rules! app_commands {
             Read  features::runtime::commands::runtime_asks,
             Write features::runtime::commands::runtime_answer,
             Write features::runtime::commands::runtime_send,
+            // AJ-E3403: the composer: how a session can be answered, the
+            // user's message to it (their Send only), the `@` list.
+            Write features::reply::commands::reply_caps,
+            Write features::reply::commands::reply_send,
+            Write features::reply::commands::reply_files,
             Write features::runtime::commands::runtime_interrupt,
             Write features::runtime::commands::runtime_handover,
             Write features::runtime::pickup::runtime_resume,

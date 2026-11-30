@@ -82,6 +82,7 @@ import type { FeedLeanAsk } from "./FeedLeanAsk";
 import type { FeedLeanInfo } from "./FeedLeanInfo";
 import type { FeedLineInfo } from "./FeedLineInfo";
 import type { FigureheadStatusInfo } from "./FigureheadStatusInfo";
+import type { FileHitInfo } from "./FileHitInfo";
 import type { FindPageInfo } from "./FindPageInfo";
 import type { FindProfilesInfo } from "./FindProfilesInfo";
 import type { FleetPeerInfo } from "./FleetPeerInfo";
@@ -201,6 +202,9 @@ import type { RemoteSwitchTargetInfo } from "./RemoteSwitchTargetInfo";
 import type { RemoteValuesInfo } from "./RemoteValuesInfo";
 import type { ReopenBlockInfo } from "./ReopenBlockInfo";
 import type { ReplayInfo } from "./ReplayInfo";
+import type { ReplyCapsInfo } from "./ReplyCapsInfo";
+import type { ReplyImageInput } from "./ReplyImageInput";
+import type { ReplySentInfo } from "./ReplySentInfo";
 import type { ResetQueueInfo } from "./ResetQueueInfo";
 import type { RestorePlanInfo } from "./RestorePlanInfo";
 import type { RestoreResultInfo } from "./RestoreResultInfo";
@@ -1115,6 +1119,12 @@ export interface Commands {
   remote_config_set_check: { args: { on: boolean }; result: void };
   /** Read features::remote_config::commands::remote_config_values */
   remote_config_values: { args: { section: RemoteSection }; result: RemoteValuesInfo };
+  /** Write features::reply::commands::reply_caps */
+  reply_caps: { args: { sessionId: string }; result: ReplyCapsInfo };
+  /** Write features::reply::commands::reply_files */
+  reply_files: { args: { sessionId: string; query: string }; result: FileHitInfo[] };
+  /** Write features::reply::commands::reply_send */
+  reply_send: { args: { sessionId: string; text: string; images: ReplyImageInput[] }; result: ReplySentInfo };
   /** Write features::reset_queue::commands::reset_queue_dismiss */
   reset_queue_dismiss: { args: { id: string }; result: void };
   /** Read features::reset_queue::commands::reset_queue_list */

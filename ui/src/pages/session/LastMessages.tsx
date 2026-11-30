@@ -29,6 +29,7 @@ import type { ReviewAsk } from "../../lib/ipc/turn-review";
 import { appWords, picksInSidebar, speakerName, type SessionModel } from "./model";
 import { FeedRefContext } from "./feed-ref";
 import { FindBar, FindButton } from "./FindBar";
+import { ReplyArea } from "./ReplyArea";
 import { useConversationFind, type ConversationFind } from "./useConversationFind";
 
 /** Why there's nothing to show, in words. */
@@ -143,7 +144,7 @@ export function LastMessages({
       ) : (
         <Body chat={chat} model={model} speaker={speaker} onShowEarlier={showEarlier} onRetry={retry} asker={asker} scroller={scroller} find={find} />
       )}
-      {!remoteMac && !source && <Bottom chat={chat} model={model} speaker={speaker} onGoTo={onGoTo} />}
+      {!remoteMac && !source && <Foot chat={chat} model={model} speaker={speaker} onGoTo={onGoTo} />}
     </Card>
   );
 }
@@ -156,6 +157,19 @@ function useCardFind(chat: FeedState, feedKey: string | null, enabled: boolean) 
   const searchable = enabled && chat.status === "shown" && chat.subscription !== null && chat.turns.length > 0;
   const find = useConversationFind({ feedKey, chat, card, scroller, enabled: searchable });
   return { card, scroller, searchable, find };
+}
+
+/** Under the turns: the question or the working line, then (AJ-E3403)
+ * the composer for a session AI Juggler can answer. */
+function Foot({ chat, model, speaker, onGoTo }: { chat: FeedState; model: SessionModel; speaker: string; onGoTo?: () => void }): JSX.Element {
+  return (
+    <>
+      <Bottom chat={chat} model={model} speaker={speaker} onGoTo={onGoTo} />
+      {model.sessionId && (
+        <ReplyArea className="mx-auto w-full max-w-[800px] px-5 pb-4 pt-2" sessionId={model.sessionId} speaker={speaker} stateKey={`${model.live}:${model.state.working}:${model.state.asks}:${model.state.words}`} />
+      )}
+    </>
+  );
 }
 
 /** Keys or tokens taken out of what is shown. */

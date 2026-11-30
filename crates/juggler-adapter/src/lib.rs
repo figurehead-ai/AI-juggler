@@ -46,6 +46,7 @@ pub mod registry;
 pub mod reports;
 pub mod runtime;
 pub mod screen_text;
+pub mod shell_line;
 pub mod siblings;
 pub mod sign_in_page;
 pub mod spec;

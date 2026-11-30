@@ -24,6 +24,7 @@ import { sessionSource, useConversation } from "./useConversation";
 import { useStickToBottom } from "./useStickToBottom";
 import { NewMessagesPill } from "./NewMessagesPill";
 import { FindBar, FindButton } from "./FindBar";
+import { ReplyArea } from "./ReplyArea";
 import { useConversationFind, type ConversationFind } from "./useConversationFind";
 import type { RuntimeViewInfo } from "../../lib/ipc/runtime";
 import { Button, Card } from "../../components/primitives";
@@ -31,9 +32,8 @@ import { AskCard } from "../../components/AskCard";
 import { errorText } from "../../lib/bridge";
 import type { InstanceInfo } from "../../types/generated/InstanceInfo";
 import type { LimitWindowInfo } from "../../types/generated/LimitWindowInfo";
-import { runtimeEnd, runtimeHandover, runtimeInterrupt, runtimeResume, runtimeSend, useRuntimeView } from "../../lib/ipc/runtime";
+import { runtimeEnd, runtimeHandover, runtimeInterrupt, runtimeResume, useRuntimeView } from "../../lib/ipc/runtime";
 import { useFolderTrust } from "../../components/FolderTrustAsk";
-import { messagesTyping } from "../../lib/ipc/messages";
 import { resetsWords } from "../../lib/time-words";
 import { noteStop, turnNotes } from "../../lib/turn-words";
 
@@ -79,7 +79,6 @@ export function DrivenPanel({
   const view = given === undefined ? own : given;
   const host = useActionHost();
   const runtime = view?.runtime ?? session.runtime ?? null;
-  const [text, setText] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   // Lab 2: the tool's folder-trust question before its terminal opens.
@@ -206,32 +205,9 @@ export function DrivenPanel({
         </p>
       )}
       {!ended && (
-        <form
-          className="flex items-center gap-2"
-          onSubmit={(event) => {
-            event.preventDefault();
-            const message = text.trim();
-            if (!message) return;
-            act("send", () => runtimeSend(session.id, message).then(() => (setText(""), void messagesTyping(session.id, false))));
-          }}
-        >
-          <input autoCorrect="off" autoCapitalize="off" spellCheck={false}
-            aria-label={runtime?.can_steer ? "Add to the running turn" : "Message"}
-            placeholder={runtime?.can_steer ? "Add to what it's doing…" : "Message…"}
-            className="h-9 min-w-0 flex-1 rounded-lg border border-hairline bg-surface-2 px-3 text-meta text-ink outline-none focus:border-accent/60"
-            value={text}
-            disabled={busy !== null || state === "asks_you"}
-            onChange={(event) => {
-              // E18: a delivered message waits while you type here.
-              const next = event.target.value;
-              if ((next.trim() !== "") !== (text.trim() !== "")) void messagesTyping(session.id, next.trim() !== "");
-              setText(next);
-            }}
-          />
-          <Button type="submit" size="md" variant="primary" disabled={busy !== null || !text.trim() || state === "asks_you"}>
-            Send
-          </Button>
-        </form>
+        // AJ-E3403: the one composer (several lines, pictures, `/` and
+        // `@`, steering while it works), sent by the user's Send only.
+        <ReplyArea sessionId={session.id} speaker={speakerName(session.provider)} stateKey={`${state ?? ""}:${runtime?.can_steer ? 1 : 0}`} onSent={(sent) => sent.session_id !== session.id && onOpenSession?.(sent.session_id)} />
       )}
       {notes.standing && (
         <p className={"text-label " + (notes.standing.yours ? "text-muted" : "text-warning")} data-testid="runtime-error">

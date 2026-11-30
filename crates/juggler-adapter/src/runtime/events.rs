@@ -61,6 +61,10 @@ pub struct TurnInput {
     pub text: String,
     /// Who it is from.
     pub origin: TurnOrigin,
+    /// AJ-E3403: pictures with it, as its route's
+    /// [`super::compose::ComposeCaps`] take them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub attachments: Vec<super::compose::Attachment>,
 }
 
 impl TurnInput {
@@ -70,6 +74,7 @@ impl TurnInput {
         Self {
             text: text.into(),
             origin: TurnOrigin::User,
+            attachments: Vec::new(),
         }
     }
 }

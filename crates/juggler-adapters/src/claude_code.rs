@@ -820,6 +820,13 @@ impl ToolHandover for ClaudeCodeAdapter {
 }
 
 impl ToolRuntime for ClaudeCodeAdapter {
+    fn slash_commands(
+        &self,
+        config_dir: &Path,
+        cwd: Option<&Path>,
+    ) -> Vec<juggler_adapter::runtime::compose::SlashCommand> {
+        crate::claude_commands::slash_commands(config_dir, cwd)
+    }
     fn host_family(&self) -> Option<&dyn juggler_adapter::live::HostFamily> {
         Some(&crate::claude_app_family::ClaudeAppFamily)
     }

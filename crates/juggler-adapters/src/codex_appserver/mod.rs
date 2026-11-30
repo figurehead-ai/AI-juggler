@@ -147,6 +147,20 @@ impl DrivenRuntime for CodexAdapter {
         true
     }
 
+    /// AJ-E3403: `turn/start` takes pictures as `localImage` paths (the
+    /// research's app-server page, 2026-11-03): AI Juggler writes each
+    /// to its own owner-only folder for the turn.
+    fn compose_caps(&self) -> juggler_adapter::runtime::compose::ComposeCaps {
+        juggler_adapter::runtime::compose::ComposeCaps {
+            images: Some(juggler_adapter::runtime::compose::ImageCaps {
+                max_bytes: 20_000_000,
+                max_count: 8,
+                by_file: true,
+            }),
+            steer: true,
+        }
+    }
+
     /// Codex's app-server page (research §2.2, checked 2026-10-25).
     fn terms_note(&self) -> Option<&'static str> {
         Some(

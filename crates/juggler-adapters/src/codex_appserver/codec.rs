@@ -281,8 +281,23 @@ impl Codec {
             .ok_or_else(|| AdapterError::InvalidLaunch("the conversation hasn't started".into()))
     }
 
-    fn input(input: &TurnInput) -> Value {
-        json!([{"type": "text", "text": input.text, "text_elements": []}])
+    /// A turn's input items: its words, then each picture by the file AI
+    /// Juggler wrote for it (`localImage`; never a web address).
+    ///
+    /// # Errors
+    ///
+    /// A picture as bytes: this protocol takes a path.
+    fn input(input: &TurnInput) -> Result<Value, AdapterError> {
+        let pictures = juggler_adapter::runtime::compose::picture_files(&input.attachments)?;
+        let words = json!({"type": "text", "text": input.text, "text_elements": []});
+        let items = std::iter::once(words)
+            .chain(
+                pictures
+                    .into_iter()
+                    .map(|path| json!({"type": "localImage", "path": path})),
+            )
+            .collect();
+        Ok(Value::Array(items))
     }
 
     /// `turn/start` (only between turns).
@@ -296,7 +311,7 @@ impl Codec {
                 "a turn is running: it can start when this one ends".into(),
             ));
         }
-        let mut params = json!({"threadId": self.thread_id()?, "input": Self::input(&input)});
+        let mut params = json!({"threadId": self.thread_id()?, "input": Self::input(&input)?});
         if let Some(model) = self.next_model.take() {
             params["model"] = json!(model);
         }
@@ -316,7 +331,7 @@ impl Codec {
             .filter(|_| self.turn_running)
             .ok_or_else(|| AdapterError::InvalidLaunch("no turn is running".into()))?;
         let params = json!({"threadId": self.thread_id()?, "expectedTurnId": turn,
-            "input": Self::input(input)});
+            "input": Self::input(input)?});
         Ok(self.request("turn/steer", params, Sent::Steer))
     }
 

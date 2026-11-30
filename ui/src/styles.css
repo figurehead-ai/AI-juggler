@@ -946,3 +946,9 @@ input.aj-switch:disabled {
   background-color: color-mix(in srgb, var(--color-warning) 55%, transparent);
   color: var(--color-ink);
 }
+
+/* AJ-E3403: the composer's box carries its focus (its border in the
+   accent, `focus-within`); its field draws no ring of its own inside it. */
+.composer-field:focus-visible {
+  outline: none;
+}

@@ -158,3 +158,51 @@ fn a_kept_answer_never_sends_a_key_to_a_tools_screen() {
         "no answer is built for a tool's screen"
     );
 }
+
+/// AJ-E3403 (D-28): only a user's gesture in AI Juggler sends. The
+/// composer's one way in is the `reply_send` command, run by their Send
+/// (or ⌘↩): nothing else calls the reply feature's `send_impl`, and the
+/// reply feature types into a terminal only through `runtime::typed`
+/// (never the terminal's writer), after its own check of the tool's
+/// exact state (`terminal_ready`), with control characters taken out.
+#[test]
+fn only_the_users_send_reaches_a_session_from_the_composer() {
+    assert_eq!(
+        files_with("reply::send_impl").len() + files_with("super::send_impl(").len(),
+        1,
+        "only the reply_send command calls it"
+    );
+    let commands = shipped()
+        .into_iter()
+        .find(|(rel, _)| rel == "features/reply/commands.rs")
+        .unwrap()
+        .1;
+    assert_eq!(commands.matches("send_impl(").count(), 1);
+    assert!(commands.contains("pub async fn reply_send("));
+    let reply = shipped()
+        .into_iter()
+        .find(|(rel, _)| rel == "features/reply/mod.rs")
+        .unwrap()
+        .1;
+    for needle in [
+        "write_input",
+        "terminal::type_prompt",
+        ".answer(",
+        "Command::Answer",
+    ] {
+        assert!(!reply.contains(needle), "the composer never uses {needle}");
+    }
+    // Each typed send is preceded by its state check and its cleaning.
+    assert_eq!(
+        reply.matches("typed::type_turn(").count(),
+        reply.matches("without_controls(text)").count()
+    );
+    let typed_at = reply.find("typed::type_turn(state, &id").unwrap();
+    let checked_at = reply[..typed_at]
+        .rfind("terminal_ready(state, &id)")
+        .unwrap();
+    assert!(
+        checked_at < typed_at,
+        "the state is checked again just before the keys go"
+    );
+}

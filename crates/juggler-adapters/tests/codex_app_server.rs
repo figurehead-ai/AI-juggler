@@ -852,3 +852,41 @@ fn the_installed_codex_has_the_pinned_surface() {
     let adapter = CodexAdapter::new();
     assert_eq!(adapter.driven().unwrap().unavailable(), None);
 }
+
+/// AJ-E3403: a picture goes to `turn/start` (and `turn/steer`) as a
+/// `localImage` path AI Juggler wrote, after the words; the bytes
+/// themselves are refused (this protocol takes a path).
+#[test]
+fn a_picture_goes_by_its_file_after_the_words() {
+    use juggler_adapter::runtime::compose::Attachment;
+    let mut codec = Codec::default();
+    let _ = (codec.initialize(), codec.thread("/kit/project", None, None));
+    codec.incoming(rpc::classify(r#"{"id":2,"result":{"thread":{"id":"t-1"}}}"#).unwrap());
+    let input = TurnInput {
+        attachments: vec![Attachment::ImageFile {
+            media_type: "image/png".into(),
+            path: PathBuf::from("/kit/data/reply-pictures/s-1-0.png"),
+        }],
+        ..TurnInput::from_user("what is wrong here?")
+    };
+    let line = codec.turn_start(input).unwrap();
+    assert_eq!(
+        line["params"]["input"],
+        serde_json::json!([
+            {"type": "text", "text": "what is wrong here?", "text_elements": []},
+            {"type": "localImage", "path": "/kit/data/reply-pictures/s-1-0.png"},
+        ])
+    );
+    codec.incoming(rpc::classify(r#"{"method":"turn/completed","params":{"threadId":"t-1","turn":{"id":"u-1","status":"completed"}}}"#).unwrap());
+    let inline = TurnInput {
+        attachments: vec![Attachment::Image {
+            media_type: "image/png".into(),
+            data: "iVBORw0KGgo=".into(),
+        }],
+        ..TurnInput::from_user("x")
+    };
+    assert!(codec.turn_start(inline).is_err());
+    let adapter = CodexAdapter::default();
+    let caps = adapter.driven().unwrap().compose_caps();
+    assert!(caps.images.unwrap().by_file && caps.steer);
+}

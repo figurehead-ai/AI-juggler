@@ -92,6 +92,20 @@ fn numbers(version: &str) -> Option<Vec<u64>> {
 }
 
 impl DrivenRuntime for ClaudeCodeAdapter {
+    /// AJ-E3403: stream-json takes image blocks inline (base64; "Image
+    /// uploads: attach images directly to messages", the Agent SDK's
+    /// streaming page, 2026-11-03); the API's 5 MB a picture.
+    fn compose_caps(&self) -> juggler_adapter::runtime::compose::ComposeCaps {
+        juggler_adapter::runtime::compose::ComposeCaps {
+            images: Some(juggler_adapter::runtime::compose::ImageCaps {
+                max_bytes: 5_000_000,
+                max_count: 8,
+                by_file: false,
+            }),
+            steer: self.steers(),
+        }
+    }
+
     fn label(&self) -> &'static str {
         "Claude Code without a terminal"
     }

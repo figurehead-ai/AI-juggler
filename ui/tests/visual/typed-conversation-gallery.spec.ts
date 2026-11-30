@@ -5,6 +5,8 @@
  * colours, links, the turn's cost), the run opened onto an output and a
  * diff with its thinking, the picture viewer, and a link's confirmation.
  * AJ-E3402: the find bar (⌘F) on a match and on the next older one.
+ * AJ-E3403: the composer under it (a session AI Juggler can answer), with
+ * a picture chip and the `/` list open.
  * Both themes, 1280 and 1024, axe 0 critical/serious on each. The images
  * are for the walk batch's review page, never committed.
  */
@@ -47,6 +49,56 @@ const FIXTURE = {
   conversations: [session],
   last_messages: { "typed-1": { state: "shown", redacted: 0, turns: typedTurns(T0) } },
 };
+
+/** AJ-E3403: a session AI Juggler drives (the fixture's running one, its
+ * runtime seeded for the preview), whose composer can answer it. */
+const DRIVEN_ID = "sess-2";
+const DRIVEN_CONVERSATION = "822e4125-e07d-4866-9954-ec9295efb079";
+const RUNTIME = { kind: "driven", label: "Claude Code without a terminal", beta: true, state: "idle", asks: [], can_steer: false, fell_back: null, error: null, error_end: null, limits: [], cut_off: null };
+const DRIVEN = {
+  ...allStatuses,
+  sessions: allStatuses.sessions.map((one) => (one.id === DRIVEN_ID ? { ...one, runtime: RUNTIME } : one)),
+  last_messages: { [DRIVEN_CONVERSATION]: { state: "shown", redacted: 0, turns: typedTurns(T0) } },
+};
+const DRIVEN_CAPS = {
+  [DRIVEN_ID]: {
+    route: "driven",
+    waiting: null,
+    images: { max_bytes: 5_000_000, max_count: 8, media_types: ["image/png", "image/jpeg", "image/gif", "image/webp"] },
+    images_why: null,
+    steer: false,
+    commands: [
+      { name: "review", description: "Review the open diff", source: "project" },
+      { name: "release", description: "Cut a release", source: "skill" },
+      { name: "standup", description: "Write the standup", source: "user" },
+    ],
+    files: true,
+    voice: "Sends as your message",
+  },
+};
+
+async function openDriven(page: Page, theme: "dark" | "light") {
+  await page.addInitScript(
+    ({ fixture, theme, t0, caps, id }) => {
+      const w = window as unknown as Record<string, unknown>;
+      w.__AIJ_FIXTURE__ = fixture;
+      w.__AIJ_APP_SETTINGS__ = {};
+      w.__AIJ_REPLY__ = caps;
+      w.__AIJ_RUNTIME__ = { [id]: { session_id: id, runtime: fixture.sessions.find((one: { id: string }) => one.id === id).runtime, items: [], streaming: null, model: null, written: true } };
+      localStorage.setItem("aij.theme", theme);
+      localStorage.setItem("aij.onboarding.dismissed", "1");
+      sessionStorage.setItem("aij.ready.skipped", "1");
+      Date.now = () => t0;
+    },
+    { fixture: DRIVEN, theme, t0: T0, caps: DRIVEN_CAPS, id: DRIVEN_ID },
+  );
+  await page.emulateMedia({ reducedMotion: "reduce", colorScheme: theme });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/");
+  await expect(page.getByTestId("rail")).toBeVisible();
+  await page.getByTestId("rail").locator(`[data-instance-id="${DRIVEN_ID}"]`).first().click();
+  await expect(page.getByTestId("driven-panel")).toBeVisible();
+}
 
 async function open(page: Page, theme: "dark" | "light", width: number) {
   await page.addInitScript(
@@ -142,6 +194,27 @@ for (const theme of ["dark", "light"] as const) {
     await expect(page.getByTestId("conversation-find-count")).toHaveText(/^2 of \d+$/);
     await page.waitForTimeout(200);
     await shoot(page, `find-older-${theme}`);
+  });
+
+  test(`the composer: a picture chip and the / list — ${theme}`, async ({ page }) => {
+    await openDriven(page, theme);
+    const composer = page.getByTestId("composer");
+    await expect(composer).toBeVisible();
+    await page.getByTestId("composer-input").fill("Is the rounding right now?");
+    await page.mouse.move(0, 0);
+    await page.getByTestId("driven-panel").screenshot({ path: resolve(DIR, `composer-${theme}.png`) });
+    await axe(page, `composer-${theme}`);
+    // A picture as a chip (a 1×1 PNG, as if pasted).
+    await page.getByTestId("composer-file").setInputFiles({
+      name: "shot.png",
+      mimeType: "image/png",
+      buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64"),
+    });
+    await expect(page.getByTestId("composer-chips").locator("img")).toHaveCount(1);
+    await page.getByTestId("composer-input").fill("/re");
+    await expect(page.getByTestId("composer-picker")).toBeVisible();
+    await page.getByTestId("driven-panel").screenshot({ path: resolve(DIR, `composer-slash-${theme}.png`) });
+    await axe(page, `composer-slash-${theme}`);
   });
 
   test(`the picture viewer and a link's confirmation — ${theme}`, async ({ page }) => {
