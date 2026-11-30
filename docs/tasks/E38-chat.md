@@ -798,7 +798,7 @@ The bars are ≥ 60 % preference and ≤ 1 % critical. All three stay `not_yet` 
 **Evidence/validation proof**: `docs/qa/evidence/AJ-E3834/manifest.md`.
 **Handover note**: a mock of both modes goes to the coordinating session for review before the build; built with AJ-E2114.
 
-### AJ-E3835 One AI broker: every model call through one queue with priority lanes, one warm instance per model (ADR-0041, D-163) | Status: TODO | Priority P0 | Effort L | Depends: AJ-E3829, AJ-E3802
+### AJ-E3835 One AI broker: every model call through one queue with priority lanes, one warm instance per model (ADR-0041, D-163) | Status: IN-PROGRESS (2026-11-30: claimed by an Opus builder; ADR-0041's order of work, steps 1–6; evidence `docs/qa/evidence/AJ-E3835/manifest.md`) | Priority P0 | Effort L | Depends: AJ-E3829, AJ-E3802
 **Found:** the maintainer, 2026-11-30: "all of the LLM calls should be processed through the same queue so we don't have multiple systems instantiating multiple models. There should be a daemon that handles all of the AI model requests and queues them up and processes them." At HEAD each engine's helper sits behind a mutex: no priority, no fairness, no visible queue, no grouping by model, no cancelling a waiter.
 **UI**: yes (the Models card's and Bot's header's running and waiting lines)
 **Usability reasoning** (Opus, 2026-11-30, before building):
@@ -808,6 +808,7 @@ The bars are ≥ 60 % preference and ≤ 1 % critical. All three stay `not_yet` 
 (4) **When it's unavailable or empty.** No engine: no queue, and Bot's setup shows as today (D-144). Nothing waiting: no line.
 (5) **System prompts.** None.
 (6) **What could surprise.** A background job pausing while the Mac is busy; its status says "Paused while this Mac is busy", never silently stalled.
+(re-checked at the claim, 2026-11-30, with the coordinating session's additions: (3) holds as a measured bar: a typed question waits at most one capped background piece, `BG_OUTPUT_MAX` = 192 output tokens, and the real-model gate passes only at a lane-1 wait of at most 3 s at p95; (2) and (5)'s lines use plain job names and the window's words module, never a lane number or a model's internal name, and any machine word through MACHINE_WORD; (4) also holds for a waiting question: Bot's waiting line shows only after its own question has waited more than a second.)
 **Requirements**:
 1. The broker (`features/ai/broker/`), an in-process actor, is the only caller of an engine; its API is submit, cancel, status and subscribe, with serialisable messages so it can later run as its own daemon without changing callers (D-52).
 2. Every request carries its job, lane, deadline, cancel token and model; lanes in order: interactive, agent steps and sub-agents, attention work, background. Scheduling as ADR-0041 §4 (strict priority, bounded aging, owners in turn, the loaded model first); no pre-emption except Stop. Lanes 3–4 cap each request at `BG_OUTPUT_MAX` (192 output tokens) and their callers split longer work into pieces, so a lane-1 request waits for at most one capped piece.
