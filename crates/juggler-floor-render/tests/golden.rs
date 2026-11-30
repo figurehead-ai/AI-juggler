@@ -2442,3 +2442,148 @@ fn the_office_frames() {
         }
     }
 }
+
+/// AJ-E3616: the HUD's calm pass, before and after, from the Floor's own
+/// capture path: the sample company's first floor from its home view (a
+/// flag over each desk that needs you, the tabs and the lift) and
+/// zoomed out (a flag per App), the building's floor lines, a crashed
+/// person's card beside This Mac's critical chip, and an area up close
+/// (the balloons), by day and by night, into `AJ_FLOOR_EVIDENCE`
+/// (opt-in).
+#[test]
+#[ignore = "writes the calm HUD's captures; opt-in"]
+fn the_calm_hud_captures() {
+    use juggler_floor::daylight::Sky;
+    use juggler_floor::overlay::{Card, Said};
+    use juggler_floor_render::Look;
+    let Some(dir) = std::env::var_os("AJ_FLOOR_EVIDENCE").map(PathBuf::from) else {
+        return;
+    };
+    std::fs::create_dir_all(&dir).unwrap();
+    let size = (1280, 800, 2.0);
+    let aspect = size.0 as f32 / size.1 as f32;
+    let (mut office, mut seating) = (Office::new(42, 10), Seating::default());
+    let scene = scene_of(&company(false), &mut office, &mut seating);
+    let frame = scene.frame_size();
+    let mut r = Renderer::headless(&scene).unwrap();
+    let home = frame.home(Some(0), aspect);
+    let live = Live {
+        t: 2.0,
+        ..Live::default()
+    };
+    let crashed = scene.pick_of_session("s:i1").expect("the crashed person");
+    let lifted = |cam: Cam| {
+        let p = cam.vp(aspect).project(scene.anchor(crashed).unwrap());
+        (
+            (p[0] / p[3] * 0.5 + 0.5) * size.0 as f32,
+            (0.5 - p[1] / p[3] * 0.5) * size.1 as f32,
+        )
+    };
+    let card_at = lifted(home);
+    let card = Card {
+        id: crashed,
+        at: card_at,
+        said: Said::Step("ran the migrations: exit 1".into()),
+        go_to: None,
+    };
+    // up close on the first desk that waits (the gallery's hover view),
+    // pulled back a little so the balloons round it show
+    let wait = scene.waiting_stops()[0];
+    let close = Cam {
+        t: [
+            wait.at[0],
+            juggler_floor::scene::floor_y(wait.floor),
+            wait.at[2],
+        ],
+        yaw: 2.2,
+        pitch: 1.0,
+        dist: 13.0,
+    };
+    let area = wait;
+    let shots: Vec<(
+        &str,
+        View,
+        Option<MacAlert<'_>>,
+        Option<&Card>,
+        Option<(f32, f32)>,
+    )> = vec![
+        (
+            "floor-home",
+            View {
+                focus: Some(0),
+                cam: home,
+            },
+            None,
+            None,
+            None,
+        ),
+        (
+            "floor-far",
+            View {
+                focus: Some(0),
+                cam: Cam {
+                    dist: home.dist * 1.6,
+                    ..home
+                },
+            },
+            None,
+            None,
+            None,
+        ),
+        (
+            "building",
+            View {
+                focus: None,
+                cam: frame.home(None, aspect),
+            },
+            None,
+            None,
+            None,
+        ),
+        (
+            "card-crash",
+            View {
+                focus: Some(0),
+                cam: home,
+            },
+            Some(MacAlert {
+                kind: "memory_pressure",
+                critical: true,
+            }),
+            Some(&card),
+            Some(card_at),
+        ),
+        (
+            "close",
+            View {
+                focus: Some(area.floor),
+                cam: close,
+            },
+            None,
+            None,
+            None,
+        ),
+    ];
+    for (name, view, alert, card, mouse) in shots {
+        for (sky_name, sky) in [("day", Sky::always_day()), ("night", Sky::always_night())] {
+            r.set_look(Look {
+                sky,
+                ..Look::default()
+            });
+            let extras = Extras {
+                hint: "Drag: pan  ·  Right-drag: turn and tilt  ·  Pinch: zoom  ·  H: reset",
+                alert,
+                mouse,
+                card,
+                opened: None,
+                intro: false,
+            };
+            let live = Live {
+                hover: if card.is_some() { crashed } else { 0 },
+                ..live.clone()
+            };
+            let img = r.capture(&scene, &view, &live, size, &extras).unwrap();
+            write_png(&dir.join(format!("{name}-{sky_name}.png")), &img);
+        }
+    }
+}
