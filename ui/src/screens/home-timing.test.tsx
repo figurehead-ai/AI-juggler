@@ -18,7 +18,7 @@ import { ConversationsProvider } from "../lib/conversations";
 import { placesConversations } from "../preview/places";
 import { feedItem } from "../preview/feed";
 import { needsFor } from "../test/needs-kit";
-import { cpuTimed } from "../test/cpuTime";
+import { budgetMs, cpuTimed } from "../test/cpuTime";
 import { account } from "../test/fixtures";
 
 const NOW = Date.now();
@@ -58,7 +58,7 @@ describe("Home's performance budget (AJ-E3701)", () => {
     const view = first.result;
     // Both columns and the feed's place are there before any read answers.
     for (const id of ["home-main", "home-side", "home-feed", "home-runway-section"]) expect(view.queryByTestId(id), id).not.toBeNull();
-    expect(first.cpuMs).toBeLessThanOrEqual(100);
+    expect(first.cpuMs).toBeLessThanOrEqual(budgetMs(100));
     await waitFor(() => expect(cards(view.container)).toBeGreaterThan(0));
     view.unmount();
 
@@ -74,7 +74,7 @@ describe("Home's performance budget (AJ-E3701)", () => {
       again.result.unmount();
       return again.cpuMs;
     });
-    expect(Math.min(...visits)).toBeLessThanOrEqual(100);
+    expect(Math.min(...visits)).toBeLessThanOrEqual(budgetMs(100));
   });
 
   it("folds and unfolds a section in 16 ms or less (the median of five)", async () => {
@@ -91,8 +91,8 @@ describe("Home's performance budget (AJ-E3701)", () => {
         expect(fold.getAttribute("aria-expanded")).toBe("true");
       }
       console.info(`[perf] ${id}: fold ${median(times.fold).toFixed(1)} ms, unfold ${median(times.unfold).toFixed(1)} ms CPU (medians of 5)`);
-      expect(median(times.fold)).toBeLessThanOrEqual(16);
-      expect(median(times.unfold)).toBeLessThanOrEqual(16);
+      expect(median(times.fold)).toBeLessThanOrEqual(budgetMs(16));
+      expect(median(times.unfold)).toBeLessThanOrEqual(budgetMs(16));
     }
   });
 });

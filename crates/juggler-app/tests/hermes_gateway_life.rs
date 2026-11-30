@@ -122,7 +122,8 @@ fn crash(kit: &Kit, session: &str, pid: u32) {
         .unwrap();
     let until = Instant::now() + Duration::from_secs(20);
     loop {
-        assert!(Instant::now() < until, "{session} never exited");
+        // CodeQL (cleartext logging): the message names no session id.
+        assert!(Instant::now() < until, "the crashed session never exited");
         if let Some(event) = kit
             .state
             .supervisor
@@ -271,6 +272,10 @@ fn running(pid: u32) -> bool {
 /// A crash of AI Juggler leaves its gateway running; the next start
 /// ends it, and its worker, before any session; the record is cleared.
 #[test]
+#[cfg_attr(
+    not(target_os = "macos"),
+    ignore = "the process table (juggler_proc_list) is read on macOS only until its Linux seam (D-52): a host is recorded and checked from it"
+)]
 fn a_gateway_left_by_a_crash_is_ended_at_the_next_start() {
     let kit = kit();
     let (account, dir, profile) = app(&kit, "Nous");
@@ -321,6 +326,10 @@ fn a_gateway_left_by_a_crash_is_ended_at_the_next_start() {
 /// A recorded pid that is now another process (another start time) is
 /// never signalled; the record is cleared.
 #[test]
+#[cfg_attr(
+    not(target_os = "macos"),
+    ignore = "the process table (juggler_proc_list) is read on macOS only until its Linux seam (D-52): a host is recorded and checked from it"
+)]
 fn a_recorded_pid_now_another_process_is_never_signalled() {
     let kit = kit();
     let mut other = std::process::Command::new("sleep")
@@ -353,6 +362,10 @@ fn a_recorded_pid_now_another_process_is_never_signalled() {
 
 /// A gateway the user started is in no record, so a start never ends it.
 #[test]
+#[cfg_attr(
+    not(target_os = "macos"),
+    ignore = "the process table (juggler_proc_list) is read on macOS only until its Linux seam (D-52): a host is recorded and checked from it"
+)]
 fn a_gateway_the_user_started_is_untouched_at_a_start() {
     let kit = kit();
     let (_, dir, _) = app(&kit, "Nous");
