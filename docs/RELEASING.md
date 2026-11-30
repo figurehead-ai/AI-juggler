@@ -390,6 +390,14 @@ commits, with task IDs and PR numbers removed). To build now, run
 **Nightly** by hand (`workflow_dispatch`): it builds whatever changed, and
 only the very commit of the last nightly needs `force`.
 
+**A security fix** (D-161): run Nightly or Promote by hand with `severity`
+set to `security`. The feed then carries `"severity": "security"`, and the
+app's update mark at the foot of the rail turns amber with "Security fix:
+install soon." It installs nothing and restarts nothing by itself. The value
+is only ever set by that input, never guessed from the notes; scheduled
+nightlies, and any feed without the field, are `normal`. Promote writes the
+channel's own choice, so set it again when promoting a security build.
+
 **What ships**, and so what makes a nightly, is one ordered list:
 `RULES` in `scripts/release_ships.py`. A day whose changes are all outside
 it (docs, release notes, tests, CI, gates) builds nothing, and the run's

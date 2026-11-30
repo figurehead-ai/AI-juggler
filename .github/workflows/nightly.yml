@@ -20,6 +20,11 @@ on:
         description: "Build even if main hasn't changed since the last nightly"
         type: boolean
         default: false
+      severity:
+        description: "D-161: security marks this build a security fix (the update mark turns amber; nothing installs by itself)"
+        type: choice
+        options: [normal, security]
+        default: normal
 
 # Each job asks for what it needs (AJ-E2001): only the jobs that publish
 # may write to the repository.
@@ -199,6 +204,9 @@ jobs:
       - name: Assemble the update feeds and checksums
         env:
           REPOSITORY: ${{ github.repository }}
+          # D-161: set on purpose (the run's input), never guessed from the
+          # notes; a scheduled run has no inputs, so it is normal.
+          SEVERITY: ${{ inputs.severity || 'normal' }}
         run: |
           python3 - <<'PY'
           import json, os, datetime
@@ -206,6 +214,8 @@ jobs:
           repository = os.environ["REPOSITORY"]
           out = os.environ["RUNNER_TEMP"] + "/assets"
           notes = open(f"docs/releases/{version}.md").read()
+          severity = os.environ["SEVERITY"]
+          assert severity in ("normal", "security"), f"unknown severity {severity!r}"
           date = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
           # latest.json: AI Juggler (what beta and stable point at later).
           # latest-nightly.json: AI Juggler Nightly (the nightly feed).
@@ -217,6 +227,7 @@ jobs:
                 "version": version,
                 "notes": notes,
                 "pub_date": date,
+                "severity": severity,
                 "platforms": {p: {"signature": sig, "url": url} for p in ("darwin-aarch64", "darwin-x86_64")},
               }
               json.dump(feed, open(f"{out}/{feed_name}", "w"), indent=2)

@@ -51,6 +51,11 @@ on:
         type: string
         required: false
         default: ""
+      severity:
+        description: "D-161: security marks this release a security fix for the channel (the update mark turns amber; nothing installs by itself)"
+        type: choice
+        options: [normal, security]
+        default: normal
 
 # Each job asks for what it needs (AJ-E2001): the checks and the
 # accessibility gate (which installs and runs the UI's dependencies) read;
@@ -331,18 +336,22 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           REF: ${{ needs.check.outputs.ref }}
+          SEVERITY: ${{ inputs.severity }}
         run: |
           set -euo pipefail
           work="$RUNNER_TEMP/channel" && mkdir -p "$work"
           gh release download "v$VERSION" --repo "$REPO" --pattern latest.json --dir "$work"
           # The channel's users read the hand-written notes, not the nightly ones.
-          python3 - "$work/latest.json" "docs/releases/$VERSION.md" <<'PY'
+          python3 - "$work/latest.json" "docs/releases/$VERSION.md" "$SEVERITY" <<'PY'
           import json, sys
           feed = json.load(open(sys.argv[1]))
           assert feed["version"] and feed["platforms"], "bad feed"
           # D-23: beta and stable carry AI Juggler, never AI Juggler Nightly.
           assert all("AI-Juggler-Nightly-" not in p["url"] for p in feed["platforms"].values()), "Nightly app in a beta/stable feed"
           feed["notes"] = open(sys.argv[2]).read()
+          # D-161: the channel's own choice, set on purpose, never guessed.
+          assert sys.argv[3] in ("normal", "security"), f"unknown severity {sys.argv[3]!r}"
+          feed["severity"] = sys.argv[3]
           json.dump(feed, open(sys.argv[1], "w"), indent=2)
           PY
           gh release edit "v$VERSION" --repo "$REPO" --notes-file "docs/releases/$VERSION.md"

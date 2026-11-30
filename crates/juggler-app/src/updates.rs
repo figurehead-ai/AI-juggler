@@ -250,6 +250,20 @@ pub struct AnnouncedInfo {
     /// When it was published, epoch ms, when known.
     #[ts(type = "number | null")]
     pub date_ms: Option<i64>,
+    /// `normal` | `security` (D-161): a security release raises the
+    /// update mark to amber; it never installs anything by itself.
+    pub severity: String,
+}
+
+/// The feed's `severity` (D-161): `"security"` only when the release says
+/// so on purpose; missing or anything else reads as `"normal"`, so older
+/// feeds keep working.
+#[must_use]
+pub fn severity_of(feed: &serde_json::Value) -> &'static str {
+    match feed.get("severity").and_then(serde_json::Value::as_str) {
+        Some("security") => "security",
+        _ => "normal",
+    }
 }
 
 /// Where updating stands.
@@ -1055,6 +1069,7 @@ impl<R: tauri::Runtime> UpdateFeed for PluginFeed<R> {
             date_ms: update
                 .date
                 .map(|date| i64::try_from(date.unix_timestamp_nanos() / 1_000_000).unwrap_or(0)),
+            severity: severity_of(&update.raw_json).to_owned(),
         });
         *self
             .found
@@ -1391,4 +1406,37 @@ pub async fn update_restart(
         app.restart()
     })
     .await
+}
+
+#[cfg(test)]
+mod severity_tests {
+    use super::severity_of;
+    use serde_json::json;
+
+    /// D-161: only an explicit `"security"` raises the mark; a missing,
+    /// unknown or wrongly typed value reads as normal.
+    #[test]
+    fn unknown_severity_reads_as_normal() {
+        assert_eq!(
+            severity_of(&json!({ "version": "0.5.5", "severity": "security" })),
+            "security"
+        );
+        assert_eq!(
+            severity_of(&json!({ "version": "0.5.5", "severity": "normal" })),
+            "normal"
+        );
+        assert_eq!(severity_of(&json!({ "version": "0.5.5" })), "normal");
+        assert_eq!(
+            severity_of(&json!({ "version": "0.5.5", "severity": "critical" })),
+            "normal"
+        );
+        assert_eq!(
+            severity_of(&json!({ "version": "0.5.5", "severity": "SECURITY" })),
+            "normal"
+        );
+        assert_eq!(
+            severity_of(&json!({ "version": "0.5.5", "severity": 2 })),
+            "normal"
+        );
+    }
 }

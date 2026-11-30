@@ -1818,6 +1818,7 @@ mod tests {
             version: "0.1.9".to_owned(),
             notes: String::new(),
             date_ms: None,
+            severity: "normal".to_owned(),
         });
         status.state = "available".to_owned();
         let found = update_notice(&status).unwrap();

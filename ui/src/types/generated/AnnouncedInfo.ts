@@ -15,4 +15,9 @@ notes: string,
 /**
  * When it was published, epoch ms, when known.
  */
-date_ms: number | null, };
+date_ms: number | null, 
+/**
+ * `normal` | `security` (D-161): a security release raises the
+ * update mark to amber; it never installs anything by itself.
+ */
+severity: string, };
