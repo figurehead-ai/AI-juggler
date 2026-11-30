@@ -1,6 +1,6 @@
 # Screen audit for the 0.5 tree (AJ-E3618, D-117 and D-126)
 
-A Sonnet survey and draft; Opus reviews it. Read-only: nothing in the app was changed.
+A Sonnet survey and draft (2026-11-18), reviewed and re-ranked by Opus on 2026-11-30 for 0.5.4 (AJ-E3618): §0, §2, §3 and §5 are the 0.5.4 reading. Read-only: nothing in the app was changed by the audit itself.
 
 **What was done.** Every folder under `ui/tests/visual/__baselines__/linux/gallery/` (125 folders in this tree) was matched to a screen or dialog, and the captures at the top of each ranking were opened by eye. Some captures still show an older rail and top bar; that was ignored on purpose. The earlier 0.4.6 audit (`docs/qa/evidence/AJ-E3618/screen-audit-d126.md`, 142 folders) was used as a cross-check. Where this file repeats one of its readings without a fresh look, the line says so.
 
@@ -11,15 +11,42 @@ A Sonnet survey and draft; Opus reviews it. Read-only: nothing in the app was ch
 - **Rich** (making and editing: wizards, forms, setup, settings, decision dialogs): the accent for choice, progress and preview, tinted surfaces, logos on every choice, choice cards with previews, a live summary. Calm never means plain.
 - **Mixed** is a monitoring screen with one editing panel inside it. It is counted on its own line.
 
-## 0. Where the kit stands in this tree
+## 0. Where the kit stands in this tree (refreshed 2026-11-30, 0.5.4)
 
-The 0.4.6 pool-wizard kit has **not landed in `release/0.5` yet**. A search of `ui/src` finds no FlowSteps, FlowLayout, RadioCard, ToolLogo, CheckRow, ToggleRow or shared Section component. What exists today:
+The 2026-11-18 reading ("the kit has not landed") is out of date. 0.4.6 merged and 0.5.0 to 0.5.3 adopted the kit in several places. Here is what's in `ui/src/components/` now:
 
-- `ui/src/components/controls/`: Segmented, Checkbox/Radio, ChoiceLine/ChoiceOption, Picker, DateField, Disclosure, and `SELECTED` (the one look for "chosen"). This is the partial base.
-- A numbered stepper only in first run (`ui/src/screens/FirstRunSteps.tsx`) and the old switch pills.
-- `NewPool*.tsx` is the pre-kit wizard in this tree; it takes the kit only when 0.4.6 merges.
+| Piece | File | Used by (outside the kit) |
+|---|---|---|
+| Type scale, `Section`, `FoldSection` | `Section.tsx`, `.type-title` / `.type-section` / `.type-help` | about 30 files: Settings panes, switch, Watches, pages |
+| `ToggleRow`, `CheckRow`, `PickRow`, `RowList` | `controls/ControlRow.tsx` | Settings panes, Notifications, switch, pool wizard, setup wizard |
+| `RadioCards`, `RadioCard`, `CheckCard` | `controls/RadioCard.tsx` | pool wizard, switch, Watches, Privacy, General |
+| `DateField`, `TimeField`, `Segmented`, `Picker` | `controls/` | renewal, Watches, Settings |
+| `ToolLogo`, `LogoTile` | `ToolLogo.tsx` | pool wizard, switch, Add an app, first run, Watches |
+| `FlowLayout`, `FlowSteps`, `FlowFoot` | `FlowLayout.tsx` | pool wizard, setup wizard, Watches |
+| `Alert` (info, needs you, broken) | `Alert.tsx` | switch, pools, Models, New project |
+| `StatePill`, `Pill` | `Pill.tsx` | pool header, switch |
+| `DialogFrame` | `DialogFrame.tsx` | 0.5.0 (GAPS A1); 35 hand-made overlays still to move (A2) |
 
-So the column "Kit?" below reads **None** for every screen. "Partial" means it already uses the controls base (`ChoiceOption`, `Segmented`, `SELECTED`, a stepper) but none of the kit's cards, preview or summary. "n/a" is a calm screen.
+**Added by AJ-E3618 (commit 072874c43).** All of these were promoted from where they already worked, or built where nothing existed. Nothing is duplicated.
+- **`FactPanel`, `Fact`**, promoted from `switch/Facts.tsx` to `components/FactPanel.tsx`. This is the tinted "What happens" summary panel (DESIGN-SYSTEM §8, PAT-SER-5).
+- **`CarryList`**, new, in `FactPanel.tsx`. It shows what a copy takes and what it never takes as two short lists with ✓ and ✕ ("Copied · Never copied", the d126 Add a fresh app mock).
+- **`StepMarks`**, promoted from `switch/SwitchDialogFrame.tsx` to `components/StepMarks.tsx`. It's the header stepper for a flow of 2 or 3 steps (WIZ-1; "1 Name it — 2 Sign in").
+- **`FlowHead`**, in `FlowLayout.tsx`. It's a step's eyebrow, title and why line. It was promoted from the pool wizard's `StepHead`, which now draws through it.
+- **`FlowPreview`, `PreviewLine`, `FlowPreviewStrip`**, new, in `components/FlowPreview.tsx`. This is the live preview for a flow without a diagram: the result's own line, a line each, the edited one lit, and what comes next. Under 960 px it folds to a strip (WIZ-8). Its frame and lit row match the pool wizard's preview.
+- **`RecommendedTag`**, in `Pill.tsx`. It's the one accent "Recommended" (RC-3), and the switch's three now use it.
+- **`data-kit` marks** on `RadioCard`, `CheckCard`, `ToggleRow`, `CheckRow`, `Section` and the new pieces. VALIDATION N6's rich-mode check reads these.
+- **A kit page** at `?kit` (design preview only, `ui/src/preview/KitSheet.tsx`) draws every piece in both themes. It's captured by `ui/tests/visual/kit-gallery.spec.ts` (gallery family `99-kit`).
+
+**Duplicates to retire when AJ-E3619 touches their screens:**
+- `screens/FirstRunSteps.tsx` has its own `StepMarks` (text-xs).
+- `PackSecretsCard.tsx` and `FirstRunMore.tsx` draw "Recommended" by hand: an accent span, and muted words.
+- `NewPoolPreview.tsx` keeps its own frame for the diagram. It matches `FlowPreview`'s look and can draw through it when next changed.
+
+**Still open at the token level (GAPS Part A).** Each of these changes many baselines at once, so it's left for a planned baseline round rather than slipped in here:
+- A5: map `text-xs` to `text-label` in `Button` and `Picker`.
+- A6: merge `Chip` and `Pill` into one `Tag`.
+- A7: split `Card` into a calm `Area` and a rich `Card`.
+- A8: a required `icon` on `MenuItem`.
 
 ## 1. Every screen and dialog
 
@@ -93,59 +120,96 @@ Class: C = calm, R = rich, C+R = mixed. Kit?: n/a, None (bare form or bare list 
 
 **Counts: 63 screens and dialogs. Calm 20. Rich 39 (one of them, Models, is still to build). Mixed 4 (rows 2, 4, 44, 63). Using the full kit: 0. Partial: 6 (rows 4, 28, 30, 51, 53, 54). Bare (None): 37 of the 43 rich or mixed rows.**
 
-## 2. The worst 25 making-and-editing screens
+## 2. The worst 25 making-and-editing screens (re-ranked 2026-11-30, 0.5.4)
 
-Ranked, worst first. "Opened" means this pass opened the capture; "earlier draft" means the reading comes from the 0.4.6 audit, rechecked against the code (controls, logos and steps in the source), not re-opened.
+This is the list AJ-E3619 rebuilds, in this order. It replaces the 2026-11-18 ranking.
 
-| Rank | Screen | Capture | Why it ranks here |
-|---|---|---|---|
-| 1 | Settings: Notifications | `G/84-notifications/settings-chosen-1280x800-dark.png` (opened) | Nine plain checkboxes in one flat list, no icons, no grouping into "needs you" and "just so you know", section titles the same size as the rows, and the second block ("When to tell me") is plain selects that run off the page. |
-| 2 | Add an app chooser | `G/38-flows-cde/c-provider-cards-1280x800-dark.png` (opened) | A letter in a box instead of each tool's logo, and the same blue button on every row, so nothing is the clear choice. No preview of what you get. |
-| 3 | Add a fresh app | `G/71-add-account/fresh-1280x800-dark.png` (opened) | A name box and one checkbox in a narrow column on an empty page. No tool logo, no preview of the app being created, no summary of what it copies; the bold intro paragraph is as heavy as the headline. |
-| 4 | Switch wizard | `G/28-switch/dialog-finish-1280x800-dark.png` (opened) | The most consequential flow is paragraphs, grey chips and amber boxes. It shows no "from here to there" picture of what carries over. Pills for the steps are tiny; radio rows for "when to stop the original" are plain; the Confirm step needs a scroll to see its own stop-the-original choice. |
-| 5 | First run: computer access | `G/66-first-run/access-1280x800-dark.png` (opened) | One small card on a blank screen. No picture of what the permission does or what you lose by skipping. "Skip" and "Continue" sit far apart with equal pull. |
-| 6 | First run: bring in your apps | `G/66-first-run/found-1280x800-dark.png`, `G/99-first-run-confidence/found-1280x800-dark.png` (earlier draft) | A table with bare checkboxes and small coloured dots where each found app should show its logo; half the screen is legal footnotes. |
-| 7 | Copy settings into another account | `G/83-account-settings/collapsed-dark.png` (earlier draft) | A wall of numbered terminal steps and a code block in a plain sheet; bare checkboxes; the sheet clips its own button. |
-| 8 | Account Settings card and renewal | `G/11-renewal/editor-1440x900.png` (earlier draft) | Native checkboxes and the system's own date box; the safety facts for "Tidying up" are buried in a five-line grey paragraph. |
-| 9 | Pool wizard (pre-kit in this tree) | none in this tree; the 0.4.6 mock-ups are the target | A narrow column of bare checkboxes and chips with a two-line summary. This is the reason the kit exists. It gets rebuilt when 0.4.6 merges, so it is listed once, and the other 24 are the ones to touch. |
-| 10 | Monthly cap sheet and Monthly caps cards | `G/89-budget-caps/usage-caps-1280x800-dark.png` (opened) | The cards read fine, but the Set a cap sheet is bare radios and two bare checkboxes with no project icons and no preview of what happens at 80 and 100 percent. Cards show Edit and Remove with the same weight. |
-| 11 | Settings: Privacy and stats choice | `G/62-privacy/off-1280x800-dark.png` (earlier draft) | The three choices have no icons, and a raw table of event names in monospace takes the page; "see exactly what is collected" is a small link. |
-| 12 | Settings: Advanced | `G/57-backup/progress-1280x800-dark.png`, `G/98-local-cache/on-1280x800-dark.png` (earlier draft) | Six sections stacked in one page, all small outlined buttons, no main action, a file tree and JSON inside Diagnostics. |
-| 13 | Settings: General | `G/97-controls/view-open-1280x800-dark.png`, `G/99-settings-search/opened-1280x800-dark.png` (earlier draft) | Theme and list density are choices with no preview, though a preview is exactly what they need. |
-| 14 | Add a machine (pairing) | `G/43-pairing/fail-locked-1280x800-dark.png` (earlier draft) | The steps are inline text with arrows; the access levels have no icons or gradation; fingerprints sit in grey mono blocks. |
-| 15 | New session dialog and launch advisor | `G/73-launch-advisor/ok-1280x800-dark.png` (earlier draft) | A glyph where the tool's logo belongs; folders are text-only cards; a red box inside the main choice. |
-| 16 | Launch settings and keep-alive editor | `G/83-keep-going/settings-keep-going-1280x800-dark.png` (earlier draft) | A dense in-card form: a select, "Add variable", a greyed save and two blue buttons per row. |
-| 17 | Settings: The Floor | `G/99-floor-settings/pane-1280x800-dark.png` (earlier draft) | Tiny segmented controls and three-line captions about CPU use; no preview of what each look is. |
-| 18 | Switch set-up offers (missing servers and skills) | `G/96-switch-setup/can-set-up-dark.png` (earlier draft) | A checklist of bare checkboxes with text tags; the consequence of each ticked item is not shown. |
-| 19 | Settings: Accounts | `G/65-settings-sections/general-1280x800-dark.png` and the accounts pane in code (earlier draft) | Three identical rows with native date inputs and "Not set" repeated; a letter tile for the tool. |
-| 20 | Processes: Automatic cleanup toggles | `G/21-tiers/toggles-off-1440x900-dark.png` (earlier draft) | Three near-identical cards of bare toggles with no icons and no preview of what would be cleaned. |
-| 21 | Report a bug | `G/99-report-bug/sheet-1280x800-dark.png` (earlier draft) | A plain title and text box, faint placeholders, no sense of what will be sent beyond two collapsed lines. |
-| 22 | Log in dialog | `G/40-login/card-logged_out-1280x800-dark.png` (earlier draft) | Says "API key account" twice, no logo, no clear single next step. |
-| 23 | Pool canvas inspector | `G/97-pool-canvas/canvas-1280x800-dark.png` (earlier draft) | Four paragraphs for who leads, roles and on their own; roles are text boxes, not role cards with icons. |
-| 24 | Settings: Desktop apps, Switching and Agent access | `G/92-agent-tools/agent-tools-question-1280x800-dark.png`, code in `ui/src/screens/settings/` | No styled controls at all in these three panes by the code scan, and Desktop apps and Switching have no baseline of their own. Treated as bare until walked. |
-| 25 | New project sheet and project sync sheet | `G/82-project-sync/header-line-dark.png`; code `ui/src/screens/NewProjectSheet.tsx` | Plain sheet forms with no project colour, icon or preview of what is created or synced. |
+**How it was read:**
+- Each row was read from the current baseline capture (`G/`, retaken 24 to 30 November) and the current code.
+- **Opus** opened the captures for ranks 1 to 4 and 14 by eye.
+- **Sonnet** opened the others (marked "S"); those verdicts were checked against the code.
+- "Not opened" means no capture shows the screen; the reading is from code only.
 
-Just below the cut: Add an API-key account (`G/94-service-accounts/add-account-more-1280x800-dark.png`), the cloud recovery code step, the crash report sheet, the stop and clean confirmations.
+**Mock-ups.** Ranks 1 to 3 have D-126 mock-ups in both themes, kept outside the repo (they show vendor logos) in `AIJuggler-design-refs/d126-rich-ui/`:
+- rank 1: `notif-*.png`
+- rank 2: `addapp-*.png`
+- rank 3: `addacct-*.png`
+- the kit itself: `kit-*.png`
 
-Calm screens worth a note, though they are not on this list: the Desktop window preview and the Processes page use amber for a normal, permanent state; the rail uses status colour on every row. Those belong to D-117's attention pass, not this one.
+Ranks 4 to 25 need mock-ups in both themes before they're built (D-126 point 3).
+
+**Rule ids** are from `docs/design/DESIGN-SYSTEM.md`.
+
+| Rank | Screen (code) | Capture | What fails against D-126 | The fix, in kit pieces |
+|---|---|---|---|---|
+| 1 | **Settings › Notifications** (`components/NotificationSettings.tsx`) | `G/84-notifications/settings-chosen-1280x800-dark.png` (Opus) | Ten switch rows in one flat card, not grouped (TGL-3). No pane title: a two-line grey intro is the first thing (SEC-2). No count of what's on. Nothing shows what an alert outside the app looks like, and there's no way to try one (D-126: "a live preview that looks like the result"). | `Section` "Tell me outside AI Juggler" with "n of 10 on" as its help. `RowList`s labelled Sessions, Accounts and This computer, each `ToggleRow` (TGL-1: takes effect at once). A `FlowPreview` labelled "Looks like this" on the right, showing the notification with Send a test. Quiet hours as a `ToggleRow` with two `TimeField`s. One `Alert` (info) for "None showing? Allow it in System Settings". Mock: `notif-*`. |
+| 2 | **Add a fresh app** ("Add app"; `screens/FreshAccountStep.tsx`) | `G/71-add-account/fresh-1280x800-dark.png` (Opus) | A narrow column centred on an empty page (D-126 space). No tool card with its logo (RC-2). No live preview of the app being made (WIZ-8). The intro is two bold lines as heavy as the title (type scale). What gets copied is two muted lines and a ▸ instead of a list. The buttons sit inline in the form instead of a foot (BTN-3), with Close at the top right. | `FlowLayout` with no steps column. `StepMarks` "Name it · Sign in" in the header, `FlowHead` "Step 1 of 2". A tool card with `ToolLogo` 40 and "Change tool", then the name field. A `CheckRow` "Start with the same settings as" with its `Picker` and a `CarryList` of copied and never copied. An `Alert` (info) for the provider's terms. A `FlowPreview` with the app's line, four `PreviewLine`s with the edited one lit, and "Next: sign in now, or later". `FlowFoot`: Cancel and "Import from a folder instead…" on the left; "Add, sign in later" secondary; "Create and sign in" primary. Mock: `addapp-*`. |
+| 3 | **Add an account: the tool chooser** ("Add account"; titled "Add an app" today; `screens/AddProviderSheet.tsx`) | `G/91-more-tools/add-account-chooser-1280x800-dark.png` (Opus) | A list of rows, each a small mark and the same secondary button, so nothing is chosen and the view has no primary (RC-1, BTN-1). Only Close at the foot. The tools not on this computer hide behind a bare "More". | `DialogFrame` size M. `RadioCards` in 2 columns, each a `ToolLogo` 40 with "Installed · CLI" or "Installed · desktop app and CLI". A "More tools · n not on this computer" card. Footer: "AI Juggler never sees your password", Cancel, and the primary "Continue with <tool>". Mock: `addacct-*`. |
+| 4 | **Sign-in dialog** (`components/SignInPanel.tsx`, `LoginQueueCard.tsx`) | `G/40-login/card-logged_out-1280x800-dark.png` (Opus) | Four buttons wrap onto two rows: Sign in plus three equal secondaries (BTN-1). The steps are a numbered grey list (WIZ-1). A green monospace command is the loudest thing on screen (COL). The header has no logo (RC-2). | `ToolLogo` in the header. `StepMarks` for "Sign in · Follow its prompts · Back here". The command behind a `Disclosure` with Copy. Open page and Re-check as text actions. One primary. |
+| 5 | **First run: your apps (the found list)** (`screens/FirstRunFoundRow.tsx`, `FirstRunToolGroup.tsx`) | `G/66-first-run/found-1280x800-dark.png` (S) | Bare checkboxes (TGL-2). A coloured dot where each app's logo belongs (RC-2). A narrow column with an empty right half. Five text links, Skip and the primary compete in the foot (BTN-1). | A `CheckRow` per found app, led by its `ToolLogo` (a terminal badge for a CLI), in a `RowList` per tool. A `FlowPreview` "What you'll see in Open now". `FlowFoot` with one primary; Look again and Add from another folder go in a menu. Retire FirstRun's own `StepMarks`. |
+| 6 | **Switch set-up offers and Copy settings into another account** (`components/SwitchSetupList.tsx`, `AccountSettingsSheet.tsx`) | `G/96-switch-setup/can-set-up-dark.png` (S) | Bare checkboxes (TGL-2). Text tags ("Can copy", "Used here", "Needs a step from you"). Four or more outline buttons on every row (BTN-1). Nothing says what a tick does (PAT-SER-5). | `CheckRow`s in a `RowList`, each with an icon and one tag. A `CarryList` of copied and never copied. A `FactPanel` "What happens" at the foot. One shared fix for both screens. |
+| 7 | **An app's Settings: Tidying up and Desktop sessions** (`pages/account/Settings.tsx`, the instance section) | `G/21-tiers/toggles-off-1440x900-dark.png` (S) | Checkboxes for settings that take effect at once, in rows that have icons (TGL-1, TGL-2). A five-line grey paragraph (SEC-2, COL-2). | `ToggleRow`s in a `RowList` under a `Section`. The paragraph becomes one help line plus "Learn more". |
+| 8 | **Launch settings and keep-alive editor** (`components/ExpertSetup.tsx`, `EnvOverlayEditor.tsx`) | `G/41-policy/accounts-pack-secrets-1280x800-dark.png`, which shows this editor (S) | A dense in-card form: monospace key=value rows, a greyed Save, a trash and a Launch on every row, and no order of importance (BTN-1, FRM-1). | A `Section` with labelled fields (FRM-1). Variables behind a `Disclosure`. One Save in the card's foot. |
+| 9 | **Add a machine (pairing) and the pair confirm** (`screens/PairingWizard.tsx`, `AccountMacsCard.tsx`) | `G/43-pairing/fail-locked-1280x800-dark.png`, `G/61-account-macs/compare-1280x800-dark.png` (S) | The steps are inline text with arrows (WIZ-1). Failures are two plain lines (ALR-1). The access levels are bare radios with no icons (RC-1, RC-2). "Both match" is a bare checkbox. | `StepMarks` (3 steps). `Alert` at its level. `RadioCards` "View only · Control" with icons. A `CheckRow` for the fingerprints. |
+| 10 | **Identity mismatch** (`components/IdentityMismatchDialog.tsx`) | `G/51-identity/wrong-account-1280x800-dark.png` (S) | An amber ⚠ in the title (ALR-2). A filled accent block reads as a second primary (BTN-1). A grey key=value box. | `Alert` (needs you) at the top of the body. `RadioCards` with `ToolLogo`. A `FactPanel` for the facts. One primary. |
+| 11 | **Isolation and worktree offer** (`components/IsolationOfferDialog.tsx`) | `G/52-worktree/offer-1280x800-dark.png` (S) | Bare radios in two boxes (RC-1, RC-2). The risk of sharing the checkout is said in grey. | `RadioCards` with icons and a `RecommendedTag` on "Own worktree". An `Alert` (needs you) when sharing is chosen. |
+| 12 | **Hit its limit** (`components/LimitDialog.tsx`) | `G/89-limit-ready/limit-ready-dark.png` (S) | A full-width filled block and a full-width grey block of equal weight (BTN-1). No logo for the account it would continue on (RC-2). "See what carries over" links to nothing visible. | `RadioCards` with `ToolLogo` ("Continue on …", "Wait"). A `CarryList` in a `Disclosure`. One primary. |
+| 13 | **Remote launch sheet** (`components/RemoteLaunch.tsx`) | `G/88-fleet-launch/remote-sheet-1280x800-dark.png` (S) | Plain tiles without logos or a chosen mark (RC-2, RC-5). Tiny "Runs on" pills. | `RadioCards` with `ToolLogo`. A `Segmented` for the machine. |
+| 14 | **New session dialog** (`screens/NewSession.tsx`, `new-session/*`) | `G/73-launch-advisor/ok-1280x800-dark.png` (Opus) | The stated choice is the right structure, but the app's mark is 16 px (RC-2). Under More options, labels sit beside pickers in another style (FRM-1). The machine's fact is a muted bullet. "Advanced" is a disclosure inside a disclosure (SEC-3). | `ToolLogo` 32 in the stated line. More options as `PickRow`s in a `RowList`. The machine's room as a `Fact`. One fold, not two. |
+| 15 | **Stop and clean-up confirmations** (`components/KillSheet.tsx`, `RemoteCleanup.tsx`) | `G/20-kill/verify-pid-1440x900-dark.png`, `G/48-remote-cleanup/confirm-1440x900-dark.png` (S) | Rich-compact (DLG-2): plain radios without icons (RC-2). The warning is bare text. The remote confirm is a paragraph. | `RadioCards` with icons. `Alert` (needs you) for unsaved state. A `FactPanel` or `CarryList` of what is touched. |
+| 16 | **First run: bring in a folder** (`screens/FirstRun.tsx`, the import step) | `G/39-import/f-normal-1280x800-dark.png` (S) | A narrow column. A raw monospace file list. The primary floats in the form. | `FlowLayout` with a `FlowPreview` and a `CarryList` of what is copied and never touched. `ToolLogo`. `FlowFoot`. |
+| 17 | **Settings › Advanced** (`AdvancedPane.tsx`, `BackupRestoreCard.tsx`, `DiagnosticsCard.tsx`, `CloudBackupPanel.tsx`, `FigureheadCloudCard.tsx`) | `G/57-backup/progress-…`, `G/85-diagnostics/preview-…`, `G/60-cloud-backup/panel-…` (S) | Backup and Restore are small greyed buttons under a grey paragraph (BTN-1). Raw JSON on the page. A card inside a card (CRD). | `ToggleRow`s. "What the zip holds" as a closed `FactPanel`. One primary per section. |
+| 18 | **Monthly cap sheet and cards** (`components/BudgetCaps.tsx`) | `G/89-budget-caps/usage-caps-1280x800-dark.png` (S) | Edit and Remove have equal weight (BTN-1). The sheet doesn't preview what happens at 80 and 100 percent. | A `FactPanel` "What happens at 80% and 100%". Remove goes in the card's menu. |
+| 19 | **Processes: automatic cleanup cards** (`components/SettingsSections.tsx`, `CleanupSettingsCard`) | seen behind `G/48-remote-cleanup/confirm-…` (S) | Three identical cards of small switches. No logo on their titles (RC-2). "Preview" is a text link. | `ToggleRow`s under `ToolLogo` headers. Preview as a secondary button. |
+| 20 | **Cloud recovery code** (`components/RecoveryCodeSheet.tsx`) | `G/59-vault/recovery-code-1280x800-dark.png` (S) | A bare checkbox (TGL-2). An amber ⚠ in a grey box (ALR-1). The primary isn't clear. | `Alert` (needs you). A `CheckRow` for "I've saved it". One primary. |
+| 21 | **Settings › Accounts, Desktop apps, Switching, Agent access** (`screens/settings/*Pane.tsx`) | not opened (no capture of their own) | By code, AccountsPane and AgentAccessPane use no kit pieces. Walk them first. | `ToggleRow` and `ToolLogo` rows under `Section`s. |
+| 22 | **Update available, the Settings card** (`components/UpdatesCard.tsx`) | `G/58-updates/available-1280x800-dark.png` (S) | The notes sit in a flat box, and Install isn't a clear primary. H46 moved only the app-wide banner, not this card. | One primary, Install. The notes behind a `Disclosure`. |
+| 23 | **Add an API-key account** (`screens/accounts/ServiceAccountSheet.tsx`) | `G/94-service-accounts/add-account-more-1280x800-dark.png` (S); the key step not opened | Its chooser is rank 3's. The key step was not seen. | Rank 3's chooser. The key field to FRM-1 to FRM-8, with an `Alert` for a failed check. |
+| 24 | **New project and project sync sheets** (`screens/NewProjectSheet.tsx`, `components/ProjectSyncSheet.tsx`) | not opened (`G/82-project-sync` is a one-line crop) | Partly on the kit by code. No preview of the project being made. | A `FlowPreview` of the project. `Section`s. One primary. |
+| 25 | **Delete, forget and pack-secrets confirmations** (`components/ConfirmSheet.tsx`, `DeleteInstanceDialog.tsx`, `PackSecretsCard.tsx`) | not opened (the `G/41-policy` captures show another screen) | Rich-compact. By code, plain text with no kit pieces. `PackSecretsCard` draws its own "Recommended" (TAG-5, RC-3). | An `Alert` and a `FactPanel` "What is deleted". `RecommendedTag`. One primary. |
+
+**Just below the cut:**
+- Report a bug (the public note deserves an info `Alert`)
+- First run: computer access (one card on an empty canvas)
+- Settings › Privacy and the crash re-ask
+- The setup wizard's Meet Bot and Tour steps (no kit pieces by code; not opened)
+
+**On the kit now and off the list:**
+- the pool wizard and the pool canvas inspector in setup
+- the switch wizard. Its leftovers are the turn-limit group's bare radios and an amber line for a plain fact (ALR-1); fix them when it is next touched.
+- Settings › Sessions, The Floor, Keyboard and General
+- account renewal
+- Watches
+
+**Capture folders whose names mislead**, so AJ-E3619 checks before editing:
+- `G/83-account-settings/collapsed-dark.png` shows Add a fresh app.
+- `G/41-policy/accounts-pack-secrets-…` shows the launch-settings editor.
+- `G/92-agent-tools/…` shows the pool setup checklist.
+- `G/82-project-sync/header-line-dark.png` is a one-line crop.
 
 ## 3. Recurring problems and the fixes that reach many screens
 
-Each fix is a token or a component, built once under AJ-E3618 before any screen is touched. The kit names are 0.4.6's.
+Each fix is a kit piece, built once before any screen is touched (D-126, "fixed once, at the token and component level").
 
-| Fix | What it replaces | Screens it reaches (table rows) |
+The **Rank** column names the screens in §2 that each fix reaches.
+
+| Fix | What it replaces | Rank |
 |---|---|---|
-| **One type scale and a real Section (title, one-line help, body)**, with a smaller "learn more" line | Section titles and row labels at the same size and weight; grey 12-pixel paragraphs everywhere | 13, 15, 18, 20, 28 to 38, 41, 43, 46, 47, 56, 60 |
-| **RadioCard and CheckRow (icon, title, one line, optional preview)** with `SELECTED` for the chosen look | Bare checkboxes, bare radio rows, italic "recommended" text | 13, 18, 20, 29, 30, 33, 35, 37, 41, 46, 47, 52, 53, 54, 56, 57, 61 |
-| **ToolLogo** (the app's own icon read at run time, a letter only for unknown tools) | Letters in boxes and a terminal glyph where logos belong | 15, 31, 41, 49, 50, 51, 53, 55 |
-| **FlowSteps and FlowLayout (form on the left, live summary or preview on the right)** | Narrow columns on an empty page, tiny step pills, inline step text | 25, 41, 46, 47, 49, 50, 51, 52, 53, 54, 56, 58, 59, 61 |
-| **A tinted summary panel** that shows the consequence ("this will copy X, never Y") | Consequences hidden in grey paragraphs | 13, 18, 20, 46, 47, 48, 51, 56, 57 |
-| **One styled DateField and one TimeField** | The system's date box | 13, 31, 29 (quiet hours) |
-| **One Alert with three levels (info, needs you, broken)**, one filled primary per view | Amber boxes for plain facts; several equal blue buttons | 26, 46, 48, 49, 50, 55, 59 |
-| **One Segmented and Tab look** | Four different pill styles | 4, 28, 38, 23, 24 |
-| **Surface ladder (page, card, raised, inset)** and a rule that cards do not nest in one tone | Cards inside cards of one tone | 24, 37, 43, 44 |
+| `ToggleRow`, `CheckRow` and `RowList`, under a `Section` (built) | Bare checkboxes; checkboxes used for settings that take effect at once; flat lists | 1, 5, 6, 7, 9, 17, 19, 20, 21 |
+| `RadioCards` with `ToolLogo` or an icon, and one `RecommendedTag` (built; the tag added by E3618) | Bare radios, rows that each carry the same button, plain tiles, Recommended drawn three ways | 3, 9, 10, 11, 12, 13, 15, 25 |
+| `FlowLayout` with `FlowHead`, and `StepMarks` or `FlowSteps` (FlowHead and the shared StepMarks added by E3618) | A narrow column on an empty page, steps as inline text, tiny pills | 2, 4, 5, 9, 16 |
+| `FlowPreview` and `FlowPreviewStrip` (added by E3618) | No picture of the result | 1, 2, 5, 16, 24 |
+| `FactPanel` "What happens" and `CarryList` (promoted and added by E3618) | Consequences hidden in grey paragraphs; "what carries over" with nothing to read | 6, 10, 12, 15, 16, 17, 18, 25 |
+| `Alert` at its level, one per section (built) | Amber boxes and ⚠ glyphs for plain facts, failures as plain lines | 1, 2, 9, 10, 11, 15, 20, 23 |
+| One filled primary in `FlowFoot` or `DialogFrame`'s footer (built) | Several equal buttons, primaries that float in a form | 3, 4, 5, 8, 10, 12, 14, 18, 20, 22 |
+| `DialogFrame` for the 35 hand-made overlays (built; GAPS A2) | Each overlay's own frame, focus trap and buttons | 3, 9, 10, 11, 12, 13, 15, 20 |
 
-If only three things get built first, they pay off most: the type scale with Section, RadioCard with CheckRow, and FlowSteps with FlowLayout and its summary panel.
+**Token-level fixes still open, for a planned baseline round:**
+- GAPS A5: map `text-xs` to `text-label` in `Button` and `Picker`.
+- GAPS A6: one `Tag` instead of `Chip` and `Pill`.
+- GAPS A7: a calm `Area` and a rich `Card`.
+
+Each of these changes hundreds of call sites and most baselines. They belong in one deliberate round, not inside a screen's rebuild.
 
 ## 4. Settings > AI > Models (AJ-E3812)
 
@@ -153,6 +217,6 @@ This is a new rich screen and has no capture yet. Design it on the kit from the 
 
 ## 5. What this audit did not do
 
-- It did not re-open every one of the 125 folders. About a dozen captures were opened; the rest rely on the earlier 0.4.6 audit and a source scan of controls and logos. Opus should open the "earlier draft" ones at the top of its review.
-- No light-theme check beyond the earlier audit's finding that light shows the same problems.
-- Counts treat a folder as evidence for one screen, so a screen with no folder (Desktop apps, Switching, Models, New project, the pool wizard) has no capture to cite.
+- **§1's "Kit?" column is the 2026-11-18 reading.** The Class column still stands. For every ranked screen, §2 carries today's reading. For the rest, use §0's adoption table and §2's "On the kit now" list.
+- **Not opened.** Five ranked screens have no capture of their own (ranks 21, 23's key step, 24 and 25). They were read from code and get walked before they are rebuilt.
+- **Light theme.** It was checked only on the kit page (`99-kit`) and the three mocked screens' mock-ups. The rebuilt screens are captured in both themes under AJ-E3619.

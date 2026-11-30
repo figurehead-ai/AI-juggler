@@ -21,7 +21,7 @@
  */
 import type { JSX, ReactNode } from "react";
 import type { ControlIcon } from "./controls";
-import { IconGoTo } from "./icons-actions";
+import { IconChevronRight } from "./icons-controls";
 
 /** The result's own line: its logo (a `ToolLogo` at 40, or a tile), its
  * name and one line under it. */
@@ -68,7 +68,7 @@ export function FlowPreview({
       {children && <ul className="flex flex-col gap-0.5 px-2 pb-2.5 pt-2.5">{children}</ul>}
       {next && (
         <p className="flex items-center gap-2 border-t border-divider px-4 pb-3.5 pt-2.5 text-label text-faint" data-testid={`${testId}-next`}>
-          <IconGoTo aria-hidden="true" width={14} height={14} className="shrink-0" />
+          <IconChevronRight aria-hidden="true" width={14} height={14} className="shrink-0" />
           <span className="min-w-0">{next}</span>
         </p>
       )}
