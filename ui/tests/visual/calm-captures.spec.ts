@@ -25,6 +25,8 @@ import { settle } from "./axe-gallery";
 import { SHEET_SCENES } from "./fixtures/sheets-calm";
 // AJ-E3613 (first run).
 import { FIRST_RUN_SCENES } from "./fixtures/first-run-calm";
+// AJ-E3605 (Pools).
+import { POOL_SCENES } from "./fixtures/pools-calm";
 // AJ-E3609 and AJ-E3610 (History; This Mac, Processes and your Macs).
 import { openHistory, openMacs, openProcesses, openThisMac } from "./fixtures/calm-screens";
 // AJ-E3604 (Projects and a project's page).
@@ -487,6 +489,8 @@ const SCENES: Scene[] = [
   },
   // AJ-E3613 — first run: the Welcome, every setup step, Add an app.
   ...FIRST_RUN_SCENES.map((scene): Scene => ({ task: "AJ-E3613", name: `first-run-${scene.name}`, sizes: scene.sizes, full: scene.full, open: scene.open })),
+  // AJ-E3605 — Pools: the screen, a pool's canvas and inspector, the List view, setting up, the wizard.
+  ...POOL_SCENES.map((scene): Scene => ({ task: "AJ-E3605", name: scene.name, sizes: scene.sizes, full: scene.full, open: scene.open })),
 ];
 
 async function shoot(page: Page, path: string, full: boolean): Promise<void> {
