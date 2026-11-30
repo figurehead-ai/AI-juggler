@@ -348,3 +348,49 @@ it("nothing broken: every count is neutral, the bell's badge too, and the rail's
   expect(view.getAllByTestId("rail-flood-head").map((head) => head.textContent)).toEqual(["6 ask you"]);
   expect(view.getByTestId("home-heading").textContent).toBe("6 need you: 6 ask");
 });
+
+// ---------------------------------------------------------------------
+// H33 (0.5.4): the Mac's room need takes its level from one place. Under
+// pressure the rail's Needs you row for the Mac drew the L2 mark while the
+// top bar and This Mac drew L3: `noticeLevel()` never got the notice's
+// critical fact. Now the notice carries it (`NoticeFacts.critical`), and
+// the rail's row and head, the bell, Home's need and pinned count and This
+// Mac all read L3 under pressure, L2 when tight.
+
+/** An overload alert: macOS's memory pressure (the Mac under pressure,
+ * as the backend aligns it), or the processor flat out (tight). */
+const overloadAlert = (pressure: boolean) => ({
+  key: pressure ? "memory_pressure" : "cpu", kind: pressure ? "memory_pressure" : "cpu",
+  title: pressure ? "Your Mac is under memory pressure" : "Your Mac is busy: the processor has been flat out for minutes",
+  detail: pressure ? "macOS reports memory pressure" : "97% busy for over two minutes",
+  session_id: null, place: null, subject_name: null, subject_bytes: null, subject_estimate: false, subject_cpu: null, subject_windows: null, other_apps: [], since_ms: T0 - 60_000,
+});
+
+for (const [machine, want] of [["pressure", 3], ["tight", 2]] as const) {
+  it(`the Mac ${machine === "pressure" ? "under pressure" : "getting tight"}: the rail, the bell, Home and This Mac all read L${want} (H33)`, async () => {
+    const [{ mockThisMac }, { mockMachineHealth }, { machineStatus }] = await Promise.all([import("./preview/this-mac"), import("./preview/machine"), import("./lib/machine")]);
+    const info = mockThisMac([], mockMachineHealth(machine, T0), [], [0, 0], [overloadAlert(machine === "pressure")]);
+    Object.assign(window, { __AIJ_THIS_MAC__: info, __AIJ_MACHINE__: machine });
+    try {
+      const view = await appOn({ accounts: [accountRow({ id: "claude-work", label: "Work Max" })], projects: [], sessions: [], conversations: [] });
+      const level = String(want);
+      await waitFor(() => {
+        const room = view.getAllByTestId("rail-notice").find((row) => row.textContent?.includes("Your Mac is"));
+        expect(room?.getAttribute("data-level")).toBe(level);
+      });
+      const seen = await agreeOn(view, 1);
+      // The rail's head, the bell and Home's pinned count: the Mac's level.
+      expect([seen.railLevel, seen.bellLevel, seen.zoneLevel]).toEqual([level, level, level]);
+      // Home's own row for the Mac.
+      expect(view.getByTestId("home-needs").querySelector<HTMLElement>("[data-kind='mac']")?.getAttribute("data-level")).toBe(level);
+      // This Mac (and the top bar's line) read the same summary at the same level.
+      expect(machineStatus(info)!.attention).toBe(want);
+      expect(view.getAllByTestId("machine-status")[0]!.getAttribute("data-level")).toBe(machine);
+      // L3 is said aloud as what broke; L2 as what waits.
+      expect(view.getByTestId("bell-count").className).toContain(want === 3 ? "bg-count-alarm" : "bg-count");
+    } finally {
+      Reflect.deleteProperty(window, "__AIJ_THIS_MAC__");
+      Reflect.deleteProperty(window, "__AIJ_MACHINE__");
+    }
+  });
+}

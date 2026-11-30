@@ -191,6 +191,8 @@ export function previewNeedsOf({
               : null,
       },
       action: ACTIONS[kind] ?? "open",
+      // H33: under pressure the room need is broken (L3), tight it waits.
+      ...(kind === "room" ? { critical: need.severe } : {}),
     });
   }
   for (const cap of caps)

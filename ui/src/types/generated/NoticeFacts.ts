@@ -48,4 +48,13 @@ credits?: string | null,
  * AJ-E3817: a watch's alert: what happened, in the app's words
  * ("finished"), said after the name.
  */
-told?: string | null, };
+told?: string | null, 
+/**
+ * H33 (0.5.4): a `room` need: this computer is at critical pressure
+ * (This Mac's "Under pressure"), so the need is broken (level 3), as
+ * the top bar and This Mac say; `None` or `false`: tight (level 2).
+ * Every view reads a need's level from this one fact
+ * ([`attention_level`], the window's `noticeLevel()`). Left out when
+ * unset, so the other needs' stored data doesn't change.
+ */
+critical?: boolean | null, };

@@ -154,14 +154,23 @@ pub fn attention_level(kind: &str, facts: LevelFacts) -> u8 {
 /// 2): "To review" stays listed, last, and uncounted.
 #[must_use]
 pub fn counted(row: &NoticeInfo) -> bool {
+    notice_level(row) >= 2
+}
+
+/// A notice's attention level from its kind and its own facts (the room
+/// left, the live sessions, critical pressure): the window's
+/// `noticeLevel()` reads the same facts (H33).
+#[must_use]
+pub fn notice_level(row: &NoticeInfo) -> u8 {
     attention_level(
         &row.kind,
         LevelFacts {
             left: row.meter,
             live_sessions: row.facts.sessions,
+            critical: row.facts.critical.unwrap_or(false),
             ..LevelFacts::default()
         },
-    ) >= 2
+    )
 }
 
 /// What a click opens. Every field is optional; the UI opens the first
@@ -243,6 +252,15 @@ pub struct NoticeFacts {
     #[serde(default)]
     #[ts(optional = nullable)]
     pub told: Option<String>,
+    /// H33 (0.5.4): a `room` need: this computer is at critical pressure
+    /// (This Mac's "Under pressure"), so the need is broken (level 3), as
+    /// the top bar and This Mac say; `None` or `false`: tight (level 2).
+    /// Every view reads a need's level from this one fact
+    /// ([`attention_level`], the window's `noticeLevel()`). Left out when
+    /// unset, so the other needs' stored data doesn't change.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional = nullable)]
+    pub critical: Option<bool>,
 }
 
 #[derive(Default, serde::Serialize, serde::Deserialize)]
@@ -376,6 +394,9 @@ pub struct NeedInput {
     pub target: NoticeTarget,
     /// The primary action's id.
     pub action: Option<String>,
+    /// The facts its level is read from (H33: a `room` need's critical
+    /// pressure); the rest stay empty for a need.
+    pub facts: NoticeFacts,
 }
 
 /// A snooze on now, as the rail reads it.
@@ -555,7 +576,7 @@ pub fn sync_needs(storage: &Storage, needs: &[NeedInput], now: i64) -> AppResult
                 detail: bounded(&need.detail, MAX_DETAIL),
                 project_id: need.project_id.clone(),
                 project: need.project.clone(),
-                data: data_of(&need.target, &NoticeFacts::default()),
+                data: data_of(&need.target, &need.facts),
                 action: need.action.clone(),
                 meter: None,
             },

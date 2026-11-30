@@ -149,10 +149,12 @@ export function counted(level: AttentionLevel): boolean {
   return level >= 2;
 }
 
-/** A notice's level (the backend's Needs-you row: its kind, meter and
- * the live sessions its facts name). */
-export function noticeLevel(notice: { kind: string; meter?: number | null; facts?: { sessions?: number | null } | null }): AttentionLevel {
-  return attentionLevel({ need: notice.kind, left: notice.meter ?? null, liveSessions: notice.facts?.sessions ?? null });
+/** A notice's level (the backend's Needs-you row: its kind, meter, the
+ * live sessions its facts name and, for `room`, whether this Mac is at
+ * critical pressure: H33, the rail said L2 while the top bar and This Mac
+ * said L3; the backend's `notice_level` reads the same facts). */
+export function noticeLevel(notice: { kind: string; meter?: number | null; facts?: { sessions?: number | null; critical?: boolean | null } | null }): AttentionLevel {
+  return attentionLevel({ need: notice.kind, left: notice.meter ?? null, liveSessions: notice.facts?.sessions ?? null, critical: notice.facts?.critical === true });
 }
 
 /** A level's colour as text and as a dot (the classes, never a hex):

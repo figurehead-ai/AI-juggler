@@ -23,7 +23,7 @@ use std::collections::{HashMap, HashSet};
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
-use super::centre::{self, NeedInput, NoticeTarget};
+use super::centre::{self, NeedInput, NoticeFacts, NoticeTarget};
 use super::views::{OpenApp, OpenNowInput};
 use crate::features::account::dto::AccountInfo;
 use crate::features::conversations::dto::ConversationInfo;
@@ -461,6 +461,7 @@ pub fn work_out<S: std::hash::BuildHasher>(
                 },
                 action: Some(if kind == "limit" { "limit" } else { "open" }.to_owned()),
                 key,
+                ..NeedInput::default()
             });
         }
     }
@@ -494,6 +495,7 @@ pub fn work_out<S: std::hash::BuildHasher>(
                 },
                 action: Some("open".to_owned()),
                 key,
+                ..NeedInput::default()
             });
         }
         // D-47: open now holds what asks you too.
@@ -567,6 +569,12 @@ pub fn work_out<S: std::hash::BuildHasher>(
                     ..NoticeTarget::default()
                 },
                 action: Some("this-computer".to_owned()),
+                // H33: under pressure it is broken (L3), as the top bar
+                // and This Mac read the same summary; tight, it waits (L2).
+                facts: NoticeFacts {
+                    critical: Some(mac.machine.summary.level == "pressure"),
+                    ..NoticeFacts::default()
+                },
                 ..NeedInput::default()
             });
         }
@@ -607,6 +615,7 @@ pub fn work_out<S: std::hash::BuildHasher>(
                     ..NoticeTarget::default()
                 },
                 action: Some("open".to_owned()),
+                ..NeedInput::default()
             });
         }
         if mac.leftover_processes > 0 {
@@ -910,7 +919,15 @@ pub fn refresh_from(state: &Arc<AppState>, sources: &NeedSources, now: i64) -> b
         let (needs, open) = work_out(sources, &snoozed);
         let mut hasher = std::collections::hash_map::DefaultHasher::new();
         for need in &needs {
-            (&need.key, &need.kind, &need.title, &need.detail).hash(&mut hasher);
+            // H33: a level change alone (tight to under pressure) syncs too.
+            (
+                &need.key,
+                &need.kind,
+                &need.title,
+                &need.detail,
+                need.facts.critical,
+            )
+                .hash(&mut hasher);
         }
         open.total.hash(&mut hasher);
         open.working.hash(&mut hasher);

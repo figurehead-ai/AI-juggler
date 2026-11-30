@@ -142,6 +142,7 @@ fn asks(session_id: &str) -> NeedInput {
             ..NoticeTarget::default()
         },
         action: Some("open".to_owned()),
+        ..NeedInput::default()
     }
 }
 
@@ -927,6 +928,55 @@ fn needs_you_is_worked_out_from_every_source() {
     let (needs, _) = needs::work_out(&calm, &HashSet::<String>::new());
     let room = needs.iter().find(|need| need.key == "room").unwrap();
     assert_eq!(room.title, "Your Mac is under pressure");
+}
+
+/// H33 (0.5.4): the room need carries This Mac's critical pressure as a
+/// fact, so its level is the top bar's and This Mac's: under pressure it
+/// is broken (3), tight it waits (2). The stored notice says it, and a
+/// change of level alone is written (the tick's signature includes it).
+#[test]
+fn the_room_need_is_broken_under_pressure_and_waits_when_tight() {
+    let dir = tempfile::tempdir().unwrap();
+    let state = app_state(dir.path());
+    let now = Timestamp::now().millis();
+    let level_of = |summary: &str| {
+        let mut sources = needs::NeedSources::default();
+        let mut mac = pressed_mac("s-none");
+        mac.machine.summary.level = summary.to_owned();
+        sources.this_mac = Some(mac);
+        let (needs, _) = needs::work_out(&sources, &HashSet::<String>::new());
+        let room = needs
+            .iter()
+            .find(|need| need.key == "room")
+            .unwrap()
+            .clone();
+        assert_eq!(room.facts.critical, Some(summary == "pressure"));
+        let storage = state.storage.lock().unwrap();
+        centre::sync_needs(&storage, &[room], now).unwrap();
+        let rows = centre::open_needs(&storage, now, 10);
+        let row = rows.iter().find(|row| row.kind == "room").unwrap();
+        (
+            row.facts.critical,
+            centre::notice_level(row),
+            centre::counted(row),
+        )
+    };
+    assert_eq!(level_of("tight"), (Some(false), 2, true));
+    assert_eq!(level_of("pressure"), (Some(true), 3, true));
+    // Back to tight: the same open notice, its level down again.
+    assert_eq!(level_of("tight"), (Some(false), 2, true));
+    // Other needs store no such fact (their data is unchanged).
+    let storage = state.storage.lock().unwrap();
+    centre::sync_needs(&storage, &[asks("a")], now).unwrap();
+    let rows = centre::open_needs(&storage, now, 10);
+    assert_eq!(
+        rows.iter()
+            .find(|row| row.kind == "asks")
+            .unwrap()
+            .facts
+            .critical,
+        None
+    );
 }
 
 /// AJ-E2506 R3: what is open now, by app, from the same tick: AI

@@ -23,6 +23,7 @@ fn need(key: &str, kind: &str, title: &str) -> NeedInput {
             ..NoticeTarget::default()
         },
         action: Some("open".to_owned()),
+        ..NeedInput::default()
     }
 }
 
