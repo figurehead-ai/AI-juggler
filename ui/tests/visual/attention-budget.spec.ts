@@ -137,6 +137,13 @@
  * the step's one filled primary, every note quiet, nothing loops, every
  * fold keeps its chevron, axe clean.
  *
+ * AJ-E3605 (Pools, on 0.4.6's calm pool redesign) adds (xxii): the Pools
+ * screen, a pool's canvas, inspector and List view, a pool being set up and
+ * the wizard, both themes: a member waiting on you amber once (its node's
+ * word and dot), no amber fill on a node, an ask or a waiting message, every
+ * node's level its need's, one fill at most, nothing loops, every fold keeps
+ * its chevron, axe clean.
+ *
  * D-118 (AJ-E3701, Home's calm pass): Home's loud copy of a need is its
  * pinned zone ("Needs you now"), whose count carries the level as the
  * rail's does; the feed under it is quiet (ix): an item about a need is a
@@ -167,6 +174,8 @@ import { openProjectPage, openProjects } from "./fixtures/calm-screens";
 import { PROJECTS_BUSY, PROJECTS_TYPICAL, type ProjectsDay } from "./fixtures/projects-calm";
 // AJ-E3613 (xxi): first run.
 import { FIRST_RUN_SCENES } from "./fixtures/first-run-calm";
+// AJ-E3605 (xxii): Pools.
+import { POOL_SCENES } from "./fixtures/pools-calm";
 
 const T0 = new Date(2026, 9, 24, 15, 0, 0).getTime();
 const ACCOUNTS = [
@@ -1507,6 +1516,85 @@ for (const theme of ["dark", "light"] as const) {
           await expect(chevron).toBeVisible();
         }
         expect(await axeOn(page, AREA), `axe on ${scene.name}`).toEqual([]);
+      });
+    }
+  }
+}
+
+// (xxii) AJ-E3605 — Pools, calm, on 0.4.6's calm pool redesign: the Pools
+// screen, a pool's canvas at fit and at 100 %, an ask and a paused line
+// opened on their node, the inspector on a member, a line and the pool's
+// settings, the List view, a pool being set up and the wizard's first and
+// last steps (`fixtures/pools-calm.ts`), both themes, the screen, the
+// canvas and the List view at 1024 too. Per area (the screen; the page's
+// header, canvas and inspector; the List view; the wizard): (i)–(iii), so
+// a member waiting on you is amber once (its node's word and dot) and an
+// ask's block, answers and a waiting message carry no amber; every node's
+// level its need's; at most one filled accent button (a switch or tick
+// apart); nothing chosen in a loud fill; nothing loops on the canvas or
+// its lines; every fold keeps its chevron; axe clean.
+const POOL_AREAS: Record<string, string[]> = {
+  screen: ["[data-testid='pools-screen']"],
+  page: ["[data-testid='pool-header']", "[data-testid='pool-canvas']", "#pool-inspector"],
+  list: ["[data-testid='pool-header']", "[data-testid='pool-list']", "#pool-inspector"],
+  wizard: ["[data-testid='new-pool']"],
+};
+const poolAreasOf = (name: string): string[] => (name === "pools-screen" ? POOL_AREAS.screen! : name === "pool-list" ? POOL_AREAS.list! : name.startsWith("new-pool") ? POOL_AREAS.wizard! : POOL_AREAS.page!);
+
+for (const theme of ["dark", "light"] as const) {
+  for (const scene of POOL_SCENES) {
+    for (const size of scene.sizes) {
+      test(`(xxii) Pools: ${scene.name} is calm — ${size.width}, ${theme}`, async ({ page }) => {
+        test.setTimeout(60_000);
+        await scene.open(page, theme, size);
+        // Motion allowed: the reduced-motion rule would hide what loops.
+        await page.emulateMedia({ reducedMotion: "no-preference", colorScheme: theme });
+        await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running" || a.effect?.getComputedTiming().iterations === Infinity));
+        for (const area of poolAreasOf(scene.name)) {
+          if ((await page.locator(area).count()) === 0) continue;
+          // A destructive action keeps its danger style (Delete pool…): counted apart.
+          await budgetHolds(page, `${scene.name} ${area}`, area, false, "[data-danger]");
+          expect(await loops(page, area), `something loops in ${scene.name} ${area}`).toBe(0);
+          const { loudSelected } = await fillsAndSelection(page, area);
+          expect(loudSelected, `something chosen in a loud fill in ${area}`).toEqual([]);
+          await foldsKeepChevrons(page, area);
+          expect(await axeOn(page, area), `axe on ${scene.name} ${area}`).toEqual([]);
+        }
+        // Every node's level is its need's: amber or red on its own node only.
+        const nodes = await page.locator("[data-testid='canvas-node']").evaluateAll((all) => {
+          const probe = document.createElement("span");
+          document.body.appendChild(probe);
+          const colour = (value: string) => {
+            probe.style.color = value;
+            return getComputedStyle(probe).color;
+          };
+          const loud = [colour("var(--color-warning)"), colour("var(--color-danger)"), colour("var(--color-warning-soft)")];
+          probe.remove();
+          return all.map((node) => ({
+            level: Number((node as HTMLElement).dataset.level),
+            need: node.querySelector("[data-testid='node-need'], [data-testid='node-state'] span:not([aria-hidden])") !== null && [...node.querySelectorAll<HTMLElement>("*")].some((el) => loud.includes(getComputedStyle(el).color) && (el.textContent ?? "").trim() !== ""),
+            fills: [...node.querySelectorAll<HTMLElement>("*")].filter((el) => loud.includes(getComputedStyle(el).backgroundColor) && el.getBoundingClientRect().width > 8).length,
+          }));
+        });
+        for (const node of nodes) {
+          expect(node.fills, "an amber or red fill on a node").toBe(0);
+          if (node.need) expect(node.level, "a node said loud carries its level").toBeGreaterThanOrEqual(2);
+        }
+        // The view's buttons: the wizard's own over the screen behind it.
+        const fills = await page.evaluate((sel) => {
+          const probe = document.createElement("span");
+          document.body.appendChild(probe);
+          const colour = (value: string) => {
+            probe.style.color = value;
+            return getComputedStyle(probe).color;
+          };
+          const accent = [colour("var(--color-accent-fill)"), colour("var(--color-accent)")];
+          probe.remove();
+          return [...document.querySelectorAll<HTMLElement>(sel)]
+            .filter((b) => b.getBoundingClientRect().width > 0 && b.getAttribute("role") !== "switch" && b.getAttribute("role") !== "checkbox" && accent.includes(getComputedStyle(b).backgroundColor))
+            .map((b) => (b.textContent ?? "").trim().slice(0, 40));
+        }, scene.name.startsWith("new-pool") ? "[data-testid='new-pool'] button" : "main button");
+        expect(fills.length, `filled accent buttons in ${scene.name}: ${JSON.stringify(fills)}`).toBeLessThanOrEqual(1);
       });
     }
   }
