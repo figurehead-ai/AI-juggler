@@ -3,7 +3,8 @@
  * gallery fixture, shared by its before-and-after captures
  * (`calm-captures.spec.ts`) and its attention budget
  * (`attention-budget.spec.ts`). AJ-E3606 (Tasks) and AJ-E3608 (Usage)
- * first; a later screen adds its opener here (AJ-E3611: a session's page).
+ * first; a later screen adds its opener here (AJ-E3611: a session's page;
+ * AJ-E3612: a Settings pane).
  */
 import { expect, type Page } from "@playwright/test";
 import { GATE_NOW } from "../axe-gallery";
@@ -124,4 +125,41 @@ export async function openAppPage(page: Page, theme: Theme, size: Size, name: st
   await page.locator(`[data-testid="place-page"][title="Open ${name}'s page"]`).click();
   await expect(page.getByTestId("page-name")).toHaveText(name);
   if (size.width !== WIDE.width) await page.setViewportSize(size);
+}
+
+/** AJ-E3612: Settings' panes, by their sidebar label. Models sits under
+ * the AI row (its own label, indented); Your Macs shows once a Mac is
+ * paired, as it is here. */
+export const SETTINGS_PANES = ["General", "Desktop apps", "The Floor", "Accounts", "Sessions", "Switching", "Models", "Agent access", "Notifications", "Privacy", "Your Macs", "Keyboard", "Advanced"] as const;
+export type SettingsPaneLabel = (typeof SETTINGS_PANES)[number];
+
+/** AJ-E3612: the Settings world: the places desktop's four Accounts on a
+ * busy day, with what Settings says something about: the Lab profile's
+ * keep alive paused after three stops, the Old profile that can't be
+ * started from here, the exact window's permission not asked yet (the
+ * preview's own), one paired Mac, and two mutes. Generic names only. */
+function settingsSeams(): Record<string, unknown> {
+  const seams = accountsSeams("busy");
+  const known = structuredClone(seams.__AIJ_PLACES__) as { places: { instance: string | null; paused: string | null; cannot_start: string | null }[] };
+  for (const place of known.places) {
+    if (place.instance === "Lab") place.paused = "it stopped 3 times in 10 minutes";
+    if (place.instance === "Old") place.cannot_start = "its folder is gone";
+  }
+  return {
+    ...seams,
+    __AIJ_PLACES__: known,
+    __AIJ_FLEET_PEERS__: [{ machine_id: "machine-mini", label: "Mac mini", fingerprint: "11AA 22BB 33CC 44DD 55EE 66FF 7788 99AA", permission: "control", permission_label: "View + control", ask_each_time: true, paired_via: "code", paired_at_ms: ACCOUNTS_T0 - 86_400_000, last_seen_ms: ACCOUNTS_T0 - 60_000, connection: "link_off", protocol: null, connection_detail: null }],
+    __AIJ_NOTICES__: { mutes: [{ scope: "kind", value: "finished", label: "Finished sessions" }, { scope: "project", value: "proj-payments", label: "payments-api" }] },
+  };
+}
+
+/** A Settings pane on the Settings world, from the top bar's Settings and
+ * the pane's sidebar row, as a user would. */
+export async function openSettingsPane(page: Page, theme: Theme, size: Size, pane: SettingsPaneLabel, motion = false): Promise<void> {
+  await openCalm(page, theme, size, ACCOUNTS_T0, settingsSeams(), {}, motion);
+  await goTo(page, "Settings");
+  const nav = page.getByRole("navigation", { name: "Settings" });
+  await nav.getByRole("button", { name: pane, exact: true }).click();
+  await expect(nav.getByRole("button", { name: pane, exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(page.locator("[data-testid^='settings-pane-']")).toBeVisible();
 }

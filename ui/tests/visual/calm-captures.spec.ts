@@ -21,7 +21,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { settle } from "./axe-gallery";
-import { NARROW, openAccountPage, openAccounts, openAppPage, openSession, openTasks, openUsage, WIDE, type Size, type Theme } from "./fixtures/calm-screens";
+import { NARROW, openAccountPage, openAccounts, openAppPage, openSession, openSettingsPane, openTasks, openUsage, SETTINGS_PANES, WIDE, type Size, type Theme } from "./fixtures/calm-screens";
 
 const STAGE = process.env.AIJ_CALM_CAPTURE;
 const ONLY = process.env.AIJ_CALM_TASK;
@@ -286,6 +286,29 @@ const SCENES: Scene[] = [
       await openUsage(page, theme, size);
       await page.getByTestId("usage-runway").scrollIntoViewIfNeeded();
       await page.getByTestId("usage-runway").evaluate((section) => section.scrollIntoView({ block: "start" }));
+    },
+  },
+  // AJ-E3612 — Settings: every pane as the whole page at 1280, and at 1024
+  // (the narrowest window); and a search that dims the panes it misses.
+  ...SETTINGS_PANES.map(
+    (pane): Scene => ({
+      task: "AJ-E3612",
+      name: `settings-${pane.toLowerCase().replace(/ /g, "-")}`,
+      sizes: [WIDE, NARROW],
+      full: true,
+      open: async (page, theme, size) => {
+        await openSettingsPane(page, theme, size, pane);
+      },
+    }),
+  ),
+  {
+    task: "AJ-E3612",
+    name: "settings-search",
+    sizes: [WIDE],
+    open: async (page, theme, size) => {
+      await openSettingsPane(page, theme, size, "General");
+      await page.getByRole("combobox", { name: "Search settings" }).fill("keep alive");
+      await expect(page.getByTestId("settings-search-results")).toBeVisible();
     },
   },
 ];
