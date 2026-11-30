@@ -347,10 +347,18 @@ fn restored_in(part: &str) -> Vec<String> {
     };
     // A path the words can name: a file, never `.` or a folder.
     paths.retain(|p| {
-        let base = p.rsplit('/').next().unwrap_or(p);
+        let base = file_name(p);
         base.chars().any(char::is_alphanumeric) && !p.ends_with('/') && !p.contains('*')
     });
     paths
+}
+
+/// A path's last part, by either separator (`Path::file_name`).
+fn file_name(path: &str) -> &str {
+    std::path::Path::new(path)
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or(path)
 }
 
 /// R6e: git's line for each change in `undone` that `text` names, by its
@@ -367,7 +375,7 @@ pub fn undone_lines(text: &str, undone: &[String], german: bool) -> Vec<String> 
         if low.contains(&p) {
             return true;
         }
-        let base = p.rsplit('/').next().unwrap_or(&p);
+        let base = file_name(&p);
         let stem = base.rsplit_once('.').map_or(base, |(s, _)| s);
         if stem.chars().count() < 4 {
             return false;

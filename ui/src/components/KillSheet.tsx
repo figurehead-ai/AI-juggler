@@ -420,8 +420,7 @@ export function KillSheet(props: {
 
         {phase === "refused" && verify !== null && (
           <div data-testid={`kill-refused-${props.pid}`}>
-            {/* AJ-E3614: a refusal is the check working (nothing stopped,
-                nothing lost): the inset tone, no red outline. */}
+            {/* A refusal is the check working: the inset tone, no red outline. */}
             <p className="rounded-lg bg-surface-2 p-2.5 text-ink">
               {verify.refusal}
             </p>
