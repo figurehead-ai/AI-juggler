@@ -30,6 +30,10 @@ def clean(text: str) -> str:
     text = re.sub(r"\s*(?:\bof\s+)?#\d+(?:\s*(?:,|and)\s*#\d+)*", "", text)
     text = re.sub(r"\bAJ-E\d+[\w/,-]*\s*", "", text)  # task IDs
     text = re.sub(r"\s{2,}", " ", text).strip(" —-;,")
+    # 0.5.3's nightly: a subject's placeholder ("Summary by <model>") read
+    # as raw HTML, which figurehead.ai doesn't render and the notes check
+    # refuses. Angle brackets become entities: they show as written.
+    text = text.replace("<", "&lt;").replace(">", "&gt;")
     return text[:1].upper() + text[1:] if text else text
 
 
@@ -85,6 +89,10 @@ def selftest() -> int:
     assert "maintainer rulings" not in text and "dependency" not in text, text
     assert text.index("## New") < text.index("## Improved") < text.index("## Fixed")
     assert "No user-facing changes" in notes(["docs: x (#1)"], "2026-10-20")
+    # A placeholder in a subject never reaches the notes as raw HTML.
+    placeholder = notes(["feat(ui): each AI line reads \"Summary by <model>\", the lead '<chip>: <lead>'"], "2026-10-20")
+    assert not re.search(r"<[a-zA-Z]", placeholder), placeholder
+    assert "Summary by &lt;model&gt;" in placeholder and "&lt;chip&gt;: &lt;lead&gt;" in placeholder, placeholder
     changed = notes(["feat: x (#1)"], "2026-10-20", schema_changed=True)
     assert changed.rstrip().endswith(DOWNGRADE) and "## Known issues" in changed, changed
     assert "## Known issues" not in notes(["feat: x (#1)"], "2026-10-20")
