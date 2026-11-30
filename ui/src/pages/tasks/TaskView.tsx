@@ -209,8 +209,7 @@ export function TaskView({
         </div>
         {asks.length > 0 && (
           <div className="flex flex-col gap-2 pt-1" data-testid="task-asks">
-            {/* D-117: each held change is an L2 fact, its card the one loud
-                copy in this area (and its first answer the view's one fill). */}
+            {/* D-117: each held change an L2 fact, loud once here (its first answer the view's one fill). */}
             {asks.map((need) => (
               <div key={need.id} data-level={2} data-testid="task-ask">
                 <TaskAsk need={need} />
@@ -259,8 +258,7 @@ export function TaskView({
           </div>
         )}
         {detail.session_asked && !starting && (
-          // D-117: the request's one loud copy in this area: the L2 dot and
-          // its word in amber, the sentence calm.
+          // D-117: its one loud copy here, the L2 dot and word; the sentence calm.
           <p className="flex items-baseline gap-1.5 text-meta" data-level={2} data-testid="task-session-asked">
             <span aria-hidden="true" className="level-mark relative top-[-1px]" data-level={2} />
             <span className="font-semibold text-warning">Asks you</span>
