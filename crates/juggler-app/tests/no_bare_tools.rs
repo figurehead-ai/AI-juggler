@@ -372,7 +372,9 @@ fn no_sign_in_file_is_read() {
         // A separate test file (`#[cfg(test)] #[path = "…_tests.rs"] mod`)
         // never ships: a fixture may write an empty sign-in file there so a
         // test sees it present; `product` cuts only inline test modules.
-        let test_file = name.ends_with("_tests.rs") || name.ends_with("/tests.rs");
+        // Only when its parent declares it under `#[cfg(test)]`: a file
+        // merely named like a test is checked like any other.
+        let test_file = declared_under_cfg_test(&file);
         if !owner && !test_file && SIGN_IN_FILES.iter().any(|secret| code.contains(secret)) {
             found.push(format!(
                 "{name}: names a sign-in file (only {SIGN_IN_MODULE} may)"
@@ -419,5 +421,127 @@ fn no_sign_in_file_is_read() {
         found.is_empty(),
         "sign-in files and settings.json are read only where listed (ADR-0003):\n{}",
         found.join("\n")
+    );
+}
+
+/// Whether `file` is a module its parent declares only under
+/// `#[cfg(test)]`, so it never ships: `#[cfg(test)] mod x_tests;` in the
+/// folder's `mod.rs`/`lib.rs`/`main.rs`, `#[cfg(test)] mod tests;` in
+/// `foo.rs` for `foo/tests.rs`, or `#[cfg(test)] #[path = "x_tests.rs"]
+/// mod …;` in a file beside it. Its name alone proves nothing.
+fn declared_under_cfg_test(file: &Path) -> bool {
+    let (Some(dir), Some(stem), Some(file_name)) = (
+        file.parent(),
+        file.file_stem().and_then(|s| s.to_str()),
+        file.file_name().and_then(|s| s.to_str()),
+    ) else {
+        return false;
+    };
+    if !(file_name.ends_with("_tests.rs") || file_name == "tests.rs") {
+        return false;
+    }
+    let path_attr = format!("#[path = \"{file_name}\"]");
+    let by_name = format!("mod {stem};");
+    let mut parents: Vec<(std::path::PathBuf, bool)> = Vec::new();
+    if let Ok(entries) = std::fs::read_dir(dir) {
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path == file || path.extension().and_then(|e| e.to_str()) != Some("rs") {
+                continue;
+            }
+            let owns_folder = matches!(
+                path.file_name().and_then(|n| n.to_str()),
+                Some("mod.rs" | "lib.rs" | "main.rs")
+            );
+            parents.push((path, owns_folder));
+        }
+    }
+    // `foo/tests.rs` belongs to `foo.rs`.
+    parents.push((dir.with_extension("rs"), true));
+    parents.iter().any(|(parent, owns_folder)| {
+        let Ok(text) = std::fs::read_to_string(parent) else {
+            return false;
+        };
+        let lines: Vec<&str> = text.lines().collect();
+        lines.iter().enumerate().any(|(at, line)| {
+            let line = line.trim();
+            let Some(declared) = line.find("mod ").map(|i| &line[i..]) else {
+                return false;
+            };
+            if !declared.ends_with(';') {
+                return false;
+            }
+            // The declaration and the attribute lines right above it.
+            let mut block = vec![line];
+            for above in lines[..at].iter().rev() {
+                let above = above.trim();
+                if !above.starts_with("#[") {
+                    break;
+                }
+                block.push(above);
+            }
+            let block = block.join(" ");
+            let names_it = block.contains(&path_attr) || (*owns_folder && declared == by_name);
+            names_it && block.contains("#[cfg(test)]")
+        })
+    })
+}
+
+/// The skip above holds only for a file its parent declares under
+/// `#[cfg(test)]`: one declared without it, or not declared at all, is
+/// checked for sign-in names like any product file.
+#[test]
+fn a_test_named_file_is_skipped_only_under_cfg_test() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let write = |path: &str, text: &str| {
+        let path = root.join(path);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    };
+    write("a/mod.rs", "#[cfg(test)]\nmod x_tests;\n");
+    write("a/x_tests.rs", "");
+    write("b/mod.rs", "mod x_tests;\n");
+    write("b/x_tests.rs", "");
+    write(
+        "c/thing.rs",
+        "#[cfg(test)]\n#[path = \"thing_tests.rs\"]\nmod tests;\n",
+    );
+    write("c/thing_tests.rs", "");
+    write("d/thing.rs", "#[path = \"thing_tests.rs\"]\nmod tests;\n");
+    write("d/thing_tests.rs", "");
+    write("e/foo.rs", "#[cfg(test)] mod tests;\n");
+    write("e/foo/tests.rs", "");
+    write("f/orphan_tests.rs", "");
+    write("g/other.rs", "#[cfg(test)]\nmod x_tests;\n");
+    write("g/x_tests.rs", "");
+    let skipped = |path: &str| declared_under_cfg_test(&root.join(path));
+    assert!(
+        skipped("a/x_tests.rs"),
+        "mod.rs declares it under cfg(test)"
+    );
+    assert!(
+        !skipped("b/x_tests.rs"),
+        "declared without cfg(test): it ships"
+    );
+    assert!(
+        skipped("c/thing_tests.rs"),
+        "a #[path] module under cfg(test)"
+    );
+    assert!(
+        !skipped("d/thing_tests.rs"),
+        "a #[path] module without cfg(test)"
+    );
+    assert!(
+        skipped("e/foo/tests.rs"),
+        "foo.rs declares tests under cfg(test)"
+    );
+    assert!(
+        !skipped("f/orphan_tests.rs"),
+        "declared nowhere: only its name"
+    );
+    assert!(
+        !skipped("g/x_tests.rs"),
+        "other.rs's `mod x_tests` is other/x_tests.rs"
     );
 }
