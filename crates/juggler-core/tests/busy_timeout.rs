@@ -318,24 +318,23 @@ fn a_migration_waits_for_another_connection_that_changes_the_database() {
     let dir = tempfile::tempdir().unwrap();
     let db = dir.path().join("juggler.sqlite");
     drop(Storage::open(&db).unwrap());
-    // One version behind: the last migration (v58, the feed's measured
-    // times and counts, AJ-E3704) is undone by dropping its two columns
-    // (and the index on open that reads one) and rolling the version
-    // back, and runs again on open.
+    // One version behind: the last migration (v59, Bot's runs and their
+    // steps, AJ-E3836) is undone by dropping its two tables (their trigger
+    // and indexes go with them) and rolling the version back, and runs
+    // again on open.
     let version: i64 = Connection::open(&db)
         .unwrap()
         .query_row("PRAGMA user_version", [], |row| row.get(0))
         .unwrap();
     assert_eq!(
-        version, 58,
-        "a new migration landed: undo it here instead (this test's undo is v58's)"
+        version, 59,
+        "a new migration landed: undo it here instead (this test's undo is v59's)"
     );
     {
         let conn = Connection::open(&db).unwrap();
         conn.execute_batch(
-            "DROP INDEX idx_switch_edges_changed;
-             ALTER TABLE switch_edges DROP COLUMN state_changed_at;
-             ALTER TABLE instance_lifecycle DROP COLUMN facts;",
+            "DROP TABLE bot_job_steps;
+             DROP TABLE bot_jobs;",
         )
         .unwrap();
         conn.pragma_update(None, "user_version", version - 1)

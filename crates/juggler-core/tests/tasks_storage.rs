@@ -111,7 +111,7 @@ fn upgrading_from_messages_keeps_a_copy_and_everything_as_it_was() {
     // App's own Account, AJ-E3210) and v56 (Bot's world model, AJ-E3832)
     // and v57 (the scheduler's table, AJ-E2027) and v58 (the feed's
     // measured times and counts, AJ-E3704) came after E19's tables.
-    assert_eq!(Storage::schema_version(), 58);
+    assert_eq!(Storage::schema_version(), 59);
     let copies = pre_migration_copies(&db);
     assert_eq!(copies[0].0, 34);
     assert_eq!(tables(&copies[0].1), before);

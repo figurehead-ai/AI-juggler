@@ -269,13 +269,13 @@ pub struct SubResult {
 
 ### 6. Background jobs
 
-#### 6.1 Storage: `bot_jobs` and `bot_job_steps` (migration V58, or V59 after AJ-E3704)
+#### 6.1 Storage: `bot_jobs` and `bot_job_steps` (migration V59)
 
 Every run is a `bot_jobs` row, foreground turns and sub-agents included: one model for the live step list, history, resume and "Checked against N".
 
-**The version: V58.** `MIGRATIONS` holds V1 to V57 (V57: ADR-0039's `schedules`) on release/0.5.4, and every local and remote branch was checked on 2026-11-30 (511 refs; the highest is 57 on main, release/0.5.2, release/0.5.3 and release/0.5.4), with no `V58` claimed in any working tree. The number is checked again across every branch when step 13 of the order is built, as D-numbers are; if a newer migration has landed by then, this one takes the next free number. `scripts/migration_clash.py` guards the rest. **Order with AJ-E3704:** its proposal (`docs/design/feed-journal-gaps.md`) adds two nullable journal columns as V58 and is built first, so these tables most likely take V59; the builder takes the next free number on every branch at build time and renumbers the ADR's mentions.
+**The version: V59** (built 2026-11-30, committed on release/0.5.5 on 2026-12-01: AJ-E3704 took V58 in 9d4371737; the 517 local and remote refs were checked again at commit time, the highest 58 (release/0.5.4 and release/0.5.5), and no working tree claimed V59). As proposed: `MIGRATIONS` held V1 to V57 (V57: ADR-0039's `schedules`) on release/0.5.4, and every local and remote branch was checked on 2026-11-30 (511 refs; the highest is 57 on main, release/0.5.2, release/0.5.3 and release/0.5.4), with no `V58` claimed in any working tree. The number is checked again across every branch when step 13 of the order is built, as D-numbers are; if a newer migration has landed by then, this one takes the next free number. `scripts/migration_clash.py` guards the rest. **Order with AJ-E3704:** its proposal (`docs/design/feed-journal-gaps.md`) adds two nullable journal columns as V58 and is built first, so these tables most likely take V59; the builder takes the next free number on every branch at build time and renumbers the ADR's mentions.
 
-**The migration** (`crates/juggler-core/src/storage/bot_jobs.rs`, `pub const MIGRATION`, listed as `V58` in `storage/mod.rs`; safe to run again, as `schedules::MIGRATION` is):
+**The migration** (`crates/juggler-core/src/storage/bot_jobs.rs`, `pub const MIGRATION`, listed as `V59` in `storage/mod.rs`; safe to run again, as `schedules::MIGRATION` is):
 
 ```sql
 CREATE TABLE IF NOT EXISTS bot_jobs (
@@ -344,7 +344,7 @@ END;
 - **Bounds:** at most 400 steps a job (a background job's 200 model steps and their calls), and the oldest ended `background` jobs beyond 50 are removed by the scheduler's upkeep; `turn` and `sub` rows go with their turn.
 - **Clearing and forgetting reach them in the same transaction as the turns** (ADR-0037 §1.5 and §1.6): Clear chat history and Clear cache cascade through `chat_conversations`; Last messages off deletes the runs with `has_agent_words`; a Forget empties `args`, `summary`, `scratchpad` and `result` of every run whose `issued` or `refs` name the subject.
 - **Backups:** as conversations and turns (`memory::backup`'s table: in the user's export; not in AI Juggler's own copies; not in the cloud backup).
-- **A forward-only test** opens a V57 fixture, migrates it, and checks the two tables are empty and every other table is byte-identical.
+- **A forward-only test** opens a V58 database, migrates it, and checks the two tables are empty and every other table is byte-identical.
 
 #### 6.2 States
 
@@ -459,7 +459,7 @@ ADR-0041's steps 1 to 6 come first. These continue the numbering; each step buil
 10. **The loop** (`features/bot/agent/`): steps, budgets, stop conditions, the ref table, the scratchpad and summaries, the JSON protocol, the final check through `written::decide_with`, `general::guard`, `environment::check` and `usage::check`; submitting each step through the broker in its lane. Behind the compiled flag `bot_agent` (off), so today's path still answers.
 11. **`BotRef` on the wire:** `BotAskInput.refs`, `scope` read as a ref, `entities` keeps refs; the window's current scope chip sends a ref (no new UI yet).
 12. **Sub-agents** (`delegate`) and the remaining Read tools: `session_turns`, `world`, `memory_recall`; the Draft tools over the existing confirm cards.
-13. **V58 or V59** (`bot_jobs`, `bot_job_steps`; after AJ-E3704's V58 if it lands first; the number checked again across every branch), its repo, runs persisted, `interrupted` marking at start, and the clear, forget, Last-messages and backup hooks.
+13. **V59** (`bot_jobs`, `bot_job_steps`; AJ-E3704 took V58; the number checked again across every branch), its repo, runs persisted, `interrupted` marking at start, and the clear, forget, Last-messages and backup hooks.
 14. **Native tool calling:** the Apple helper's protocol 3 (tools, the step cut) and the local helper's tools; the Swift and Rust agreement test; `tools: native | json` in the `models` section.
 15. **Bot answers through the loop** (`bot_agent` on): §12's fast path kept; the single-shot fallback of §8; the step list read from the run with today's "Looked at" look; the gate's set 1 to 6.
 16. **Background jobs:** the `bot_job` handler, slices, the pause, resume, Stop, the progress events and the notification, shown with today's turn rendering; the gate's case 7.
@@ -490,3 +490,15 @@ ADR-0041's steps 1 to 6 come first. These continue the numbering; each step buil
 - More stored: one row per run and per step, bounded, with the resume-only text emptied at the end; every clear and forget reaches it.
 - `question.rs` and `lookup.rs` stay for Search and the single-shot fallback; the answer routes in `answer.rs` (general, grounded, usage) fold into the loop's one answer step and its checks.
 - The tools are the seam the 0.6 bot builds on: its `ActTool` registry is a sibling of this one, with its own approvals.
+
+## As built (AJ-E3836, steps 7 to 13, 2026-11-30)
+
+Where the build differs from the text above, and why; each is the long-term form, not a stopgap.
+
+- **The JSON protocol's shape (§4.2).** The helpers' small schema form has no union (no `anyOf`), so one object can't hold "the arguments of whichever tool `name` names". A step's guided output is one object keyed by the offered tools, each a list of zero or one call of that tool's arguments: `{"search_records": [{…}], "clock_env": [], …, "answer": []}`. It carries the same calls as `{"calls": [{"name", "arguments"}]}` (which the reader also accepts), every engine with guided output can be held to it (the Apple helper's protocol 2 unchanged, the local helper's grammar), a name outside the offer can't be written, and the loop runs at most `PARALLEL_CALLS` of them (`features/bot/agent/protocol.rs`). The small form has no optional fields either: an argument the model may leave out is a blank string, an empty list or an enum's `any`.
+- **Sub-agents run one after another (§5).** The broker runs one generation at a time across the Mac (ADR-0041 §4, `IN_FLIGHT_MAX` 1), so two sub-agents' model steps never overlap anyway; running them on threads would only overlap their tool reads, and `BotModel` isn't `Sync`. The cap holds: at most two `delegate` calls a step (`subs_at_once`), three per question.
+- **A foreground run is kept when it ends (§6.1).** A turn's or sub-agent's run never resumes (§6.2), so its row and steps are written with its turn when it ends (`features/bot/jobs.rs`, `keep_run`); a background job (step 16) writes each step as it ends.
+- **Tool timeouts (§3.5).** A call runs on the run's own thread and can't be pre-empted; a call that took more than five times its timeout is `TimedOut`, its result dropped and the tool taken out of the offer for the rest of the run.
+- **Read-only by lint.** `scripts/bot_tools_lint.py` (in `just verify-static`) holds `features/ai/tools/`, `features/bot/tools/` and `features/bot/agent/` to an allowlist of read paths, with `features/bot/tools/app_reads.rs` the one file that holds the app's state.
+- **Row kinds.** A feed post and a pool are result rows (`BotRowKind::FeedItem`, `BotRowKind::Pool`) so the answer's check and its citations work on them as on sessions, tasks and Accounts.
+

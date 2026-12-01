@@ -17,6 +17,7 @@ pub mod general;
 pub mod guard;
 pub mod history;
 pub mod history_cache;
+pub mod jobs;
 pub mod lookup;
 pub mod memory;
 pub mod model;

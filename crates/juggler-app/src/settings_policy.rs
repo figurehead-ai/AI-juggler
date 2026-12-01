@@ -51,6 +51,11 @@ pub fn app_setting_set_impl(state: &Arc<AppState>, key: &str, value: &str) -> Ap
     // ADR-0023: cache entries the setting shaped go at once (last
     // messages turned off: the subagent lists' prompts and results).
     crate::features::cache::setting_changed(state, key);
+    // ADR-0040 §6.1: Last messages off deletes Bot's runs that read
+    // agents' words.
+    if key == crate::features::conversations::last_messages::SETTING_KEY && value == "0" {
+        crate::features::bot::jobs::last_messages_off(state);
+    }
     Ok(())
 }
 

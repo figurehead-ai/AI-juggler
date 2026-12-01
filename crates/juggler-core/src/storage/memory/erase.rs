@@ -92,6 +92,8 @@ pub(super) fn erase_subject(conn: &Connection, subject_id: &str) -> rusqlite::Re
         "DELETE FROM memory_records WHERE subject_id = ?1",
         [subject_id],
     )?;
+    // ADR-0040 §6.1: Bot's runs that named it keep no text of it.
+    super::bot_jobs::forget_in(conn, &[subject_id])?;
     Ok(out)
 }
 
