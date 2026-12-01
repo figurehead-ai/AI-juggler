@@ -156,6 +156,11 @@ or one that ended and can go on here), that's a message box: several lines,
 pictures, `/` for the tool's commands and `@` for a file. **⌘↩** sends;
 Return makes a new line. Nothing is sent until you press Send.
 
+On Home, a session waiting on you under **Needs you** has **Reply…** (or
+press R on it): the same box opens over the page you're on, so you can
+answer without opening the session. A notification about it opens the same box. A question with
+choices or a permission is answered on its own card, as above.
+
 ### When AI Juggler can't send to it
 
 Some sessions can't take a message from AI Juggler. Where the box would be,

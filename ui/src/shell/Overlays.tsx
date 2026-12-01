@@ -11,6 +11,7 @@ import { IdentityMismatchDialog } from "../components/IdentityMismatchDialog";
 import { IsolationOfferDialog } from "../components/IsolationOfferDialog";
 import { paletteSelection } from "../components/PaletteActions";
 import { PoolSheetHost } from "../components/PoolSheetHost";
+import { QuickReplyHost } from "../components/QuickReplyHost";
 import { QuitSheet } from "../components/QuitSheet";
 import { RecoverySummaryDialog } from "../components/RecoverySummaryDialog";
 import { ReportBugHost } from "../components/ReportBugSheet";
@@ -238,6 +239,8 @@ export function ShellOverlays({ shell }: { shell: Shell }): JSX.Element {
       {shell.shortcutsOpen && <ShortcutSheet fleet={shell.pairedCount > 0} onClose={() => shell.setShortcutsOpen(false)} />}
       <QuitSheet />
       <PoolSheetHost sessions={shell.railSessions} projects={projects} />
+      {/* AJ-E3405: the quick-reply sheet, by a session's id. */}
+      <QuickReplyHost sessions={sessions} onOpenSession={selectSession} />
       <ReportBugHost />
       {newSheetShown && (
         <NewSessionModal

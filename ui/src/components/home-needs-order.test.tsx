@@ -49,7 +49,8 @@ describe("Needs you now: one card each, the one waiting longest first", () => {
     expect(cards[0]!.dataset.first).toBe("true");
     expect(cards[0]!.className).toContain("rounded-xl");
     expect(cards[1]!.className).toContain("rounded-xl");
-    expect(cards[0]!.querySelector("button[aria-keyshortcuts='Enter']")?.textContent).toContain("Open its page");
+    // AJ-E3405: it waits on you with no open ask: its primary replies.
+    expect(cards[0]!.querySelector("button[aria-keyshortcuts='Enter']")?.textContent).toContain("Reply…");
     expect(cards[1]!.querySelector("button[aria-keyshortcuts='Enter']")).toBeNull();
     // What the session asks, said honestly when its tool didn't say.
     expect(cards[0]!.querySelector("[data-testid='need-asks']")?.textContent).toBe(" — open it to see what it asks");
@@ -75,7 +76,7 @@ describe("0.5.1 critique (93-messages): one filled button in Needs you", () => {
     render(<HomeNeeds needs={needs()} messages={[question(5 * MIN)]} now={NOW} handlers={{ onOpenSession: vi.fn() }} />);
     const filled = primariesIn(screen.getByTestId("home-needs"));
     expect(filled).toHaveLength(1);
-    expect(filled[0]!.textContent).toContain("Open its page");
+    expect(filled[0]!.textContent).toContain("Reply…");
   });
 });
 

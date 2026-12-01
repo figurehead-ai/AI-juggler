@@ -7,6 +7,10 @@
  * AJ-E3402: the find bar (⌘F) on a match and on the next older one.
  * AJ-E3403: the composer under it (a session AI Juggler can answer), with
  * a picture chip and the `/` list open.
+ * AJ-E3404: in the same spot, the choice for a Claude app session AI
+ * Juggler can't send to (why, Go to, Continue here…), its explanation open.
+ * AJ-E3405: the quick-reply sheet from Home's Needs you (a session waiting
+ * on you, typed into its terminal), over Home.
  * Both themes, 1280 and 1024, axe 0 critical/serious on each. The images
  * are for the walk batch's review page, never committed.
  */
@@ -76,6 +80,31 @@ const DRIVEN_CAPS = {
     voice: "Sends as your message",
   },
 };
+
+/** AJ-E3405: the fixture's waiting session (`sess-3`), answered by typing
+ * into AI Juggler's terminal for it. */
+const WAITING_ID = "sess-3";
+const TYPED_CAPS = { [WAITING_ID]: { ...DRIVEN_CAPS[DRIVEN_ID], route: "terminal", images: null, images_why: "Pictures go only to sessions AI Juggler runs without a terminal", commands: [], voice: "Typed into its terminal as your message" } };
+
+async function openHome(page: Page, theme: "dark" | "light") {
+  await page.addInitScript(
+    ({ fixture, theme, t0, caps }) => {
+      const w = window as unknown as Record<string, unknown>;
+      w.__AIJ_FIXTURE__ = fixture;
+      w.__AIJ_APP_SETTINGS__ = {};
+      w.__AIJ_REPLY__ = caps;
+      localStorage.setItem("aij.theme", theme);
+      localStorage.setItem("aij.onboarding.dismissed", "1");
+      sessionStorage.setItem("aij.ready.skipped", "1");
+      Date.now = () => t0;
+    },
+    { fixture: allStatuses, theme, t0: T0, caps: TYPED_CAPS },
+  );
+  await page.emulateMedia({ reducedMotion: "reduce", colorScheme: theme });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/");
+  await expect(page.getByTestId("home-needs")).toBeVisible();
+}
 
 async function openDriven(page: Page, theme: "dark" | "light") {
   await page.addInitScript(
@@ -215,6 +244,38 @@ for (const theme of ["dark", "light"] as const) {
     await expect(page.getByTestId("composer-picker")).toBeVisible();
     await page.getByTestId("driven-panel").screenshot({ path: resolve(DIR, `composer-slash-${theme}.png`) });
     await axe(page, `composer-slash-${theme}`);
+  });
+
+  test(`the reply area's choice for a Claude app session (AJ-E3404) — ${theme}`, async ({ page }) => {
+    await open(page, theme, 1280);
+    const held = page.getByTestId("reply-held");
+    await expect(held).toHaveAttribute("data-held", "desktop");
+    await expect(page.getByTestId("reply-held-go-to")).toHaveText(/^Go to /);
+    await expect(page.getByTestId("reply-held-continue")).toHaveText("Continue here…");
+    await page.getByTestId("last-messages-scroll").evaluate((box) => (box.scrollTop = box.scrollHeight));
+    await shoot(page, `reply-held-${theme}`);
+    await page.getByTestId("reply-held-explain").locator("button").first().click();
+    await expect(page.getByTestId("switch-learn-more")).toBeVisible();
+    await page.mouse.move(0, 0);
+    await page.getByTestId("reply-area").screenshot({ path: resolve(DIR, `reply-held-explain-${theme}.png`) });
+    await axe(page, `reply-held-explain-${theme}`);
+  });
+
+  test(`the quick-reply sheet from Needs you (AJ-E3405) — ${theme}`, async ({ page }) => {
+    await openHome(page, theme);
+    const reply = page.locator(`[data-home-item][data-session-id="${WAITING_ID}"] [data-testid="need-reply"]`);
+    await expect(reply).toHaveText(/^Reply…/);
+    await reply.click();
+    const sheet = page.getByTestId("quick-reply");
+    await expect(sheet).toBeVisible();
+    await expect(sheet).toHaveAttribute("data-session", WAITING_ID);
+    await expect(page.getByTestId("composer-input")).toBeFocused();
+    await page.getByTestId("composer-input").fill("Yes, go ahead with the migration.");
+    await page.mouse.move(0, 0);
+    await page.screenshot({ path: resolve(DIR, `quick-reply-${theme}.png`) });
+    await axe(page, `quick-reply-${theme}`);
+    await page.keyboard.press("Escape");
+    await expect(sheet).toBeHidden();
   });
 
   test(`the picture viewer and a link's confirmation — ${theme}`, async ({ page }) => {

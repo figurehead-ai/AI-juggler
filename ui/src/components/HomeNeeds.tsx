@@ -34,6 +34,7 @@ import type { TaskNeedInfo } from "../lib/ipc/tasks";
 import type { ProjectInfo } from "../types/generated/ProjectInfo";
 import { goToWhere, placeWords, type RailItem } from "../lib/rail-items";
 import { askExcerpt, needWait, waitingSince } from "../lib/waiting";
+import { openQuickReply, quickReplyOf, wantsQuickReply } from "../lib/quick-reply";
 
 export interface NeedHandlers {
   onOpenSession: (id: string) => void;
@@ -194,12 +195,20 @@ function inlineWord(word: string): string {
  * you: “…”" (what it asks when its tool said; else where to see it,
  * D-96 A), then its actions. Another need (a sign-in, This Mac…): its
  * title, why, and its primary. */
-function NeedCardOf({ need, first, now, bubble, keys, run, joined = "" }: { need: HomeNeed; first: boolean; now?: number; bubble?: ReactNode; keys?: string; run: (need: HomeNeed, second?: boolean) => void; joined?: string }): JSX.Element {
+function NeedCardOf({ need, first, now, bubble, keys, run, joined = "", quick = false }: { need: HomeNeed; first: boolean; now?: number; bubble?: ReactNode; keys?: string; run: (need: HomeNeed, second?: boolean) => void; joined?: string; quick?: boolean }): JSX.Element {
   const level = homeNeedLevel(need);
   const item = need.item;
   const wait = item && now !== undefined ? needWait(item, now) : null;
   const asks = item?.need === "asks" ? askExcerpt(item.session) : null;
   const second = secondWords(need);
+  // AJ-E3405: a session waiting on you with no open ask: its own primary
+  // opens the quick-reply sheet (its page's reply area, over this page).
+  const reply = quick && item ? quickReplyOf(item, asks) : null;
+  const primary = () => {
+    if (!reply) return run(need);
+    if (item?.conversation) markSeen(item.conversation.account_id, item.conversation.id);
+    openQuickReply(reply);
+  };
   return (
     <NeedBox need={need} tag="li" className={needCardClass(level) + joined} data={{ "aria-label": needName(need), "data-home-item": "", "data-testid": `home-need-${need.kind}`, "data-first": first ? "true" : undefined, "data-kind": need.kind, ...rowData(need) }}>
       {(goTo) => (
@@ -236,8 +245,8 @@ function NeedCardOf({ need, first, now, bubble, keys, run, joined = "" }: { need
             )}
             {first && bubble}
             <NeedActions>
-              <Button size="sm" variant={first ? "primary" : "ghost"} data-home-row aria-keyshortcuts={first ? "Enter" : keys} aria-label={primaryName(need)} onClick={() => run(need)}>
-                {primaryWords(need)}
+              <Button size="sm" variant={first ? "primary" : "ghost"} data-home-row aria-keyshortcuts={first ? "Enter" : keys} aria-label={reply ? `Reply to ${need.title}` : primaryName(need)} onClick={primary} data-testid={reply ? "need-reply" : undefined}>
+                {reply ? "Reply…" : primaryWords(need)}
                 {first && <span aria-hidden="true" className="opacity-80">↵</span>}
               </Button>
               {second && (
@@ -318,7 +327,7 @@ export function HomeNeeds({
         <ul className="flex flex-col gap-2">
           {shown.map((entry, index) =>
             entry.kind === "need" ? (
-              <NeedCardOf key={entry.key} need={entry.need} first={index === 0 && batch.length === 0 && !asks} now={now} bubble={bubble} keys={actionKeys.aria} run={run} joined={joined(index)} />
+              <NeedCardOf key={entry.key} need={entry.need} first={index === 0 && batch.length === 0 && !asks} now={now} bubble={bubble} keys={actionKeys.aria} run={run} joined={joined(index)} quick={entry.need.kind === "session" && entry.need.item !== undefined && wantsQuickReply(entry.need.item, batch)} />
             ) : entry.kind === "message" ? (
               <MessageNeedCard key={entry.key} need={entry.message} first={index === 0 && batch.length === 0 && !asks} now={now} keys={actionKeys.aria} />
             ) : (

@@ -21,6 +21,7 @@ import type { LaunchRecipeInfo } from "../types/generated/LaunchRecipeInfo";
 import { chooseApp } from "../lib/new-session-choice";
 import type { InstanceInfo } from "../types/generated/InstanceInfo";
 import { needsFor } from "../test/needs-kit";
+import * as quick from "../lib/quick-reply";
 import { keptShape, NEEDS_PLACE } from "../lib/needs-place";
 import { feedItem } from "../preview/feed";
 
@@ -163,7 +164,8 @@ describe("Home, desktop first", () => {
     // D-118's card: who and where first ("Claude app · Work Max  payments-api").
     expect(first.textContent).toContain("Claude app · Work Max");
     expect(first.textContent).toContain("payments-api");
-    expect(within(first).getByRole("button", { name: /^Open its page/ })).toBeTruthy();
+    // AJ-E3405: it waits on you with no open ask: its primary replies.
+    expect(within(first).getByRole("button", { name: /^Reply to/ })).toBeTruthy();
     expect(within(first).getByRole("button", { name: /^Switch account/ })).toBeTruthy();
     const limit = view.getByTestId("home-need-limit");
     fireEvent.click(within(limit).getByRole("button", { name: /^Switch account/ }));
@@ -177,7 +179,8 @@ describe("Home, desktop first", () => {
     expect(view.getByTestId("home-counts").textContent).toContain("2 to review");
   });
 
-  it("a session's need opens its page; its ↗ (and ⌘↩) goes to its app, and only while it's open", async () => {
+  it("a session's need opens its quick reply (AJ-E3405); its ↗ (and ⌘↩) goes to its app, and only while it's open", async () => {
+    const reply = vi.spyOn(quick, "openQuickReply").mockImplementation(() => undefined);
     const goToConversation = vi.fn();
     const openConversation = vi.fn();
     seams().__AIJ_FIXTURE__ = { conversations: placesConversations(NOW) };
@@ -192,15 +195,16 @@ describe("Home, desktop first", () => {
     const needs = await view.findByTestId("home-needs");
     await waitFor(() => expect(needs.querySelector("[data-first='true']")?.textContent).toContain("Migrate the billing webhooks"));
     const first = needs.querySelector<HTMLElement>("[data-first='true']")!;
-    fireEvent.click(within(first).getByRole("button", { name: /^Open its page/ }));
-    expect(openConversation).toHaveBeenCalledWith(expect.objectContaining({ id: "outside-3" }));
+    fireEvent.click(within(first).getByRole("button", { name: /^Reply to/ }));
+    expect(reply).toHaveBeenCalledWith(expect.objectContaining({ kind: "conversation", id: "outside-3" }));
+    expect(openConversation).not.toHaveBeenCalled();
     expect(goToConversation).not.toHaveBeenCalled();
     // Always shown on a need, named for where it goes.
     const arrow = within(first).getByRole("button", { name: "Go to it in Claude app · Work Max" });
     fireEvent.click(arrow);
     expect(goToConversation).toHaveBeenCalledTimes(1);
-    expect(openConversation).toHaveBeenCalledTimes(1);
-    fireEvent.keyDown(within(first).getByRole("button", { name: /^Open its page/ }), { key: "Enter", metaKey: true });
+    expect(openConversation).not.toHaveBeenCalled();
+    fireEvent.keyDown(within(first).getByRole("button", { name: /^Reply to/ }), { key: "Enter", metaKey: true });
     expect(goToConversation).toHaveBeenCalledTimes(2);
     // AI Juggler's own session: its page is where it runs, so no ↗.
     // Named by the shared short name (never "main", the rc12 walk; D-96:
@@ -208,6 +212,7 @@ describe("Home, desktop first", () => {
     const own_ = [...needs.querySelectorAll<HTMLElement>("[data-home-item]")].find((item) => /ai-juggler · started /.test(item.textContent ?? ""))!;
     expect(own_).toBeTruthy();
     expect(within(own_).queryByRole("button", { name: /^Go to it/ })).toBeNull();
+    reply.mockRestore();
   });
 
   it("Runway by account: each with its profiles; the way to measure one that isn't", async () => {

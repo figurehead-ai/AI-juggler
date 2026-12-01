@@ -25,6 +25,7 @@ import * as subs from "../lib/ipc/subscriptions";
 import { cpuTimed } from "../test/cpuTime";
 import { account as folderFixture, seamCalls } from "../test/fixtures";
 import type { ActionHost } from "../lib/actions";
+import * as quick from "../lib/quick-reply";
 
 const NOW = 1_728_800_000_000;
 
@@ -158,9 +159,12 @@ describe("D-25 Home — the screen", () => {
     expect(getByTestId("home-heading").textContent).toBe("2 need you: 2 sessions");
     // D-47: the one asking is open too (the failed one has ended).
     expect(getByTestId("home-counts").textContent).toContain("2 sessions");
-    // Its page here (the maintainer's review of 0.1.4: a click never leaves).
-    fireEvent.click(within(home).getByRole("button", { name: /^Open its page/ }));
-    expect(onOpenSession).toHaveBeenCalledWith("w");
+    // AJ-E3405: the asking one with no open ask replies in a sheet here
+    // (the maintainer's review of 0.1.4: a click never leaves).
+    const reply = vi.spyOn(quick, "openQuickReply").mockImplementation(() => undefined);
+    fireEvent.click(within(home).getByRole("button", { name: /^Reply to/ }));
+    expect(reply).toHaveBeenCalledWith(expect.objectContaining({ kind: "session", id: "w" }));
+    reply.mockRestore();
     fireEvent.click(within(home).getByRole("button", { name: /^See what happened/ }));
     expect(onOpenSession).toHaveBeenCalledWith("f");
   });
@@ -438,8 +442,11 @@ describe("AJ-E1021 Home as the morning triage (from AJ-E1005)", () => {
     rows()[1]!.focus();
     await user.keyboard("k");
     expect(document.activeElement).toBe(rows()[0]);
+    const reply = vi.spyOn(quick, "openQuickReply").mockImplementation(() => undefined);
     await user.keyboard("{Enter}");
-    expect(opened).toEqual(["w"]);
+    // AJ-E3405: its primary, Reply…, opens the quick-reply sheet.
+    expect(reply).toHaveBeenCalledWith(expect.objectContaining({ kind: "session", id: "w" }));
+    reply.mockRestore();
     expect(container.querySelector("[data-testid='home-keys']")!.textContent).toContain("run the row's action");
   });
 
@@ -551,13 +558,16 @@ describe("AJ-E2910 R4 — r, h, s and e on the focused row", () => {
     return { view, opened, host, rowOf };
   }
 
-  it("r opens the asking row's page", async () => {
+  it("r replies to the asking row (AJ-E3405: its quick-reply sheet)", async () => {
     const user = userEvent.setup();
+    const reply = vi.spyOn(quick, "openQuickReply").mockImplementation(() => undefined);
     const { opened, rowOf } = await renderKeys([mk("w", { status: "waiting_user" })]);
     await waitFor(() => expect(rowOf("w")).toBeTruthy());
     rowOf("w").focus();
     await user.keyboard("r");
-    expect(opened).toEqual(["w"]);
+    expect(reply).toHaveBeenCalledWith(expect.objectContaining({ kind: "session", id: "w" }));
+    expect(opened).toEqual([]);
+    reply.mockRestore();
   });
 
   it("h opens its page at Switch account… only with a conversation; without one it does nothing and the ⋯ says why", async () => {

@@ -47,6 +47,8 @@ pub struct OpenRequest {
     /// The session to open, when it's one.
     pub session_id: Option<String>,
     /// `this_mac` for the This Mac page, `notifications` for the centre;
+    /// with a [`Self::session_id`], `reply` from a notification's click
+    /// (AJ-E3405: its quick reply while it waits on the user);
     /// from the Floor (AJ-E3510) also `app`, `conversation`, `subagents`,
     /// `usage` and `pool`, each with its [`Self::id`]; from its View menu
     /// (AJ-E3519) `settings` with the pane (`the-floor`).
@@ -1031,9 +1033,12 @@ pub fn clicked<R: tauri::Runtime>(app: &tauri::AppHandle<R>, state: &Arc<AppStat
         id: None,
     };
     let open = match state.notifier.target_of(id) {
+        // AJ-E3405: `reply`, a notification's own click: the UI opens the
+        // quick-reply sheet while the session still waits on the user with
+        // no open ask (its page otherwise, as before).
         Some(batch::Opens::Target(Target::Session(session_id))) => Some(OpenRequest {
             session_id: Some(session_id),
-            page: None,
+            page: Some("reply".to_owned()),
             machine_id: None,
             id: None,
         }),

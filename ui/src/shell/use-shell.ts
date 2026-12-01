@@ -15,6 +15,7 @@ import { useFloorLogos } from "../lib/floor-logos";
 import { GLOBAL_NAV, focusPageSoon, globalId } from "../lib/nav";
 import { setCentreOpen, toggleCentre } from "../lib/notices-store";
 import { routeOpen, useOutsideRequests } from "../lib/outside";
+import { notificationReply, openQuickReply } from "../lib/quick-reply";
 import { focusRailSearch } from "../lib/rail-view";
 import { showTasksHeldBy } from "../lib/tasks-holder";
 import { useWindowTitle } from "../lib/window-title";
@@ -147,9 +148,14 @@ export function useShell() {
     stopSelected: () => stopSelectedRef.current(),
   });
 
-  // AJ-E414, AJ-E1510: the go-to hotkey, and a clicked notification.
+  // AJ-E414, AJ-E1510: the go-to hotkey, and a clicked notification;
+  // AJ-E3405: one for a session waiting on you opens the quick-reply sheet.
+  const latestSessions = useRef(sessions);
+  useEffect(() => {
+    latestSessions.current = sessions;
+  }, [sessions]);
   useFloorLogos(); // AJ-E3508: the Floor's logos, drawn once each (only after the Floor opens)
-  useOutsideRequests({ hotkey: dialogs.setGoToHotkey, goTo: () => setGoToOpen(true), open: (open) => routeOpen(open, { remote: inspectRemote, session: selectSession, centre: () => setCentreOpen(true), home: nav.openHome, page: setGlobal, app: (id) => openPage({ kind: "app", id }), account: (id) => openPage({ kind: "subscription", id }), tasks: (appId) => (showTasksHeldBy(`app:${appId}`), setGlobal("tasks")), conversation: (accountId, id) => openPage({ kind: "conversation", accountId, id, projectId: null }), pool: (id) => openPage({ kind: "pool", id }), settings: (section) => window.dispatchEvent(new CustomEvent("aij:open-settings", { detail: { section } })) }) });
+  useOutsideRequests({ hotkey: dialogs.setGoToHotkey, goTo: () => setGoToOpen(true), open: (open) => routeOpen(open, { remote: inspectRemote, session: selectSession, reply: (id) => void notificationReply(id, latestSessions.current).then((reply) => (reply ? openQuickReply(reply) : selectSession(id))), centre: () => setCentreOpen(true), home: nav.openHome, page: setGlobal, app: (id) => openPage({ kind: "app", id }), account: (id) => openPage({ kind: "subscription", id }), tasks: (appId) => (showTasksHeldBy(`app:${appId}`), setGlobal("tasks")), conversation: (accountId, id) => openPage({ kind: "conversation", accountId, id, projectId: null }), pool: (id) => openPage({ kind: "pool", id }), settings: (section) => window.dispatchEvent(new CustomEvent("aij:open-settings", { detail: { section } })) }) });
 
 
   // An App's and an Account's page by theirs (the E32 walk).
