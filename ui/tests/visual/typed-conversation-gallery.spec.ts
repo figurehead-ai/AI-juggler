@@ -129,7 +129,11 @@ async function openDriven(page: Page, theme: "dark" | "light") {
   await expect(page.getByTestId("driven-panel")).toBeVisible();
 }
 
-async function open(page: Page, theme: "dark" | "light", width: number) {
+/** AJ-E3404: the same conversation, open in the Claude app (its window's
+ * place says so), which AI Juggler can't send to. */
+const HELD = { ...FIXTURE, conversations: [{ ...session, places: [{ ...session.places[0], kind: "desktop", shown: "Claude app" }] }] };
+
+async function open(page: Page, theme: "dark" | "light", width: number, fixture: typeof FIXTURE = FIXTURE) {
   await page.addInitScript(
     ({ fixture, theme, t0 }) => {
       const w = window as unknown as Record<string, unknown>;
@@ -140,7 +144,7 @@ async function open(page: Page, theme: "dark" | "light", width: number) {
       sessionStorage.setItem("aij.ready.skipped", "1");
       Date.now = () => t0;
     },
-    { fixture: FIXTURE, theme, t0: T0 },
+    { fixture, theme, t0: T0 },
   );
   await page.emulateMedia({ reducedMotion: "reduce", colorScheme: theme });
   await page.setViewportSize({ width, height: 800 });
@@ -247,7 +251,7 @@ for (const theme of ["dark", "light"] as const) {
   });
 
   test(`the reply area's choice for a Claude app session (AJ-E3404) — ${theme}`, async ({ page }) => {
-    await open(page, theme, 1280);
+    await open(page, theme, 1280, HELD);
     const held = page.getByTestId("reply-held");
     await expect(held).toHaveAttribute("data-held", "desktop");
     await expect(page.getByTestId("reply-held-go-to")).toHaveText(/^Go to /);
@@ -263,6 +267,9 @@ for (const theme of ["dark", "light"] as const) {
 
   test(`the quick-reply sheet from Needs you (AJ-E3405) — ${theme}`, async ({ page }) => {
     await openHome(page, theme);
+    // Past the first three, the rest wait behind "+n more need you".
+    const more = page.getByTestId("home-needs-more");
+    if (await more.isVisible()) await more.click();
     const reply = page.locator(`[data-home-item][data-session-id="${WAITING_ID}"] [data-testid="need-reply"]`);
     await expect(reply).toHaveText(/^Reply…/);
     await reply.click();
