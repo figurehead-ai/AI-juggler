@@ -170,7 +170,9 @@ const START_OF_DAY = (now: number) => new Date(new Date(now).toDateString()).get
 
 /** Each state's count today, from the posts loaded: known only when what
  * is loaded reaches back past this morning (or is all there is), and,
- * with a state chip on, only that chip's (R5; a number said is measured). */
+ * with a state chip on, only that chip's (R5; a number said is measured).
+ * Over every card, the away digest's too (0.5.5 J8: two failures while
+ * away were counted nowhere, "Failed 0" over a digest saying 2 failed). */
 function countsOf(cards: readonly FeedCard[], now: number, more: boolean, on: StateChip | null, running: number | null): Record<StateChip, number | null> {
   const today = START_OF_DAY(now);
   const reaches = !more || cards.some((card) => card.head.at_ms < today);
@@ -293,7 +295,7 @@ export function HomeFeed({ stacked, now, actions, nameOf, facets, toReview, onRe
     [cards, leans, pinned, away, lastLook, now],
   );
   const empty = feedIsEmpty(stream, filters, away !== null);
-  const counts = countsOf(cards, now, stream.list.hasMore, chipOf(filters), running);
+  const counts = countsOf(all, now, stream.list.hasMore, chipOf(filters), running);
   const seen = useMemo(() => seenOf(stream.shown), [stream.shown]);
   // AJ-E805 R3: the posts' handlers stay the same from draw to draw (the
   // posts are memoised), and each calls Home's latest; an agent digest,

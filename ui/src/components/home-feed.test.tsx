@@ -194,6 +194,29 @@ describe("D-118 — the feed", () => {
     expect(within(away).getByTestId("feed-digest-seen").textContent).toBe("Seen");
   });
 
+  it("counts today's failures in the away digest too, and says no zero (0.5.5 J8)", async () => {
+    // A clock at 15:00 today, so "today" never depends on when the test runs.
+    const day = new Date(NOW);
+    day.setHours(15, 0, 0, 0);
+    const now = day.getTime();
+    const failed = (id: string, ms: number) => feedItem({ id, at_ms: ms, kind: "failed", category: "needs", level: 3, coalesce: `s:${id}`, subject: id, target: { session_id: id } });
+    // Away from 5 h ago until Home opened 30 min ago: one failure while away, one yesterday.
+    Reflect.set(window, "__AIJ_SUMMARY__", { since_ms: now - 5 * HOUR, generated_ms: now - HOUR / 2, default_window: false, rows: [], counts: {}, leftovers: 0 });
+    seed([failed("away", now - 2 * HOUR), failed("yesterday", now - 26 * HOUR)]);
+    const props = { stacked: false, nameOf: () => null, quiet: true, onNewSession: vi.fn(), onOpenApp: vi.fn(), toReview: 0, onReviewAll: vi.fn(), scroller: () => null, facets: { projects: [], accounts: [], subscriptions: [], pools: null }, actions: { open: vi.fn(() => true), review: vi.fn(), railOf: () => null } };
+    const view = render(<HomeFeed now={now} {...props} />);
+    await screen.findByTestId("feed-away");
+    await waitFor(() => expect(screen.getByTestId("feed-state-failed").textContent).toBe("Failed 1"));
+    view.unmount();
+    Reflect.deleteProperty(window, "__AIJ_SUMMARY__");
+    // Only yesterday's: no "Failed 0" beside it; the title says none today.
+    seed([failed("yesterday", now - 26 * HOUR)]);
+    render(<HomeFeed now={now} {...props} />);
+    await screen.findAllByTestId("feed-card");
+    await waitFor(() => expect(screen.getByTestId("feed-state-failed").getAttribute("title")).toBe("None today"));
+    expect(screen.getByTestId("feed-state-failed").textContent).toBe("Failed");
+  });
+
   it("never shows an item both as a card and in the digest (the 54-summary capture showed three twice)", async () => {
     // Back as Home opened: everything since the last look is the digest's.
     Reflect.set(window, "__AIJ_SUMMARY__", { since_ms: NOW - 9 * HOUR, generated_ms: NOW, default_window: false, rows: [], counts: {}, leftovers: 0 });

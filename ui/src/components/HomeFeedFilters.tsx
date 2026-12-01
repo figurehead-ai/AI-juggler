@@ -162,6 +162,10 @@ export function HomeFeedFilters({ filters, onChange, facets, seen = new Map(), c
       <div className="flex flex-wrap items-center gap-1.5" data-testid="feed-states">
         {STATES.map((one) => {
           const count = counts[one.value];
+          // 0.5.5 J8: a today count says no zero ("Failed 0" beside two
+          // sessions stopped with an error yesterday read as "nothing
+          // broke"); its title says none today. Running is now, so its 0 is.
+          const said = count !== null && (count > 0 || one.value === "running") ? count : null;
           const on = state === one.value;
           return (
             <button
@@ -169,13 +173,13 @@ export function HomeFeedFilters({ filters, onChange, facets, seen = new Map(), c
               type="button"
               aria-pressed={on}
               onClick={() => setState(one.value)}
-              title={count === null ? undefined : `${count} today`}
+              title={count === null ? undefined : one.value === "running" ? `${count} running now` : count === 0 ? "None today" : `${count} today`}
               className={"rounded-full px-[9px] py-0.5 text-label outline-none focus-visible:ring-1 focus-visible:ring-accent/60 " + TINT[one.value] + (on ? " inline-flex items-center gap-1 font-semibold" : "")}
               data-testid={`feed-state-${one.value}`}
             >
               {on && <IconCheck width={11} height={11} aria-hidden="true" />}
               {one.label}
-              {count !== null && <span className="tabular-nums"> {count}</span>}
+              {said !== null && <span className="tabular-nums"> {said}</span>}
             </button>
           );
         })}
