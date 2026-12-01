@@ -35,16 +35,26 @@ async function openSession(page: Page, id = "sess-live-1") {
   await expect(page.locator(".xterm-helper-textarea")).toHaveCount(1, { timeout: 10_000 });
 }
 
-/** Where focus and the caret are: the ⊖ stays while there's no caret. */
+/**
+ * Where focus and the caret are: the ⊖ stays while there's no caret. A
+ * field here is one that takes text (and so a caret and the mark): a
+ * focused radio or checkbox is an <input> but holds neither (New
+ * project starts the keyboard on its checked folder card since
+ * AJ-E3619 rank 24, d522261e4).
+ */
 const caretState = (page: Page) =>
   page.evaluate(() => {
     const active = document.activeElement as HTMLElement | null;
     const selection = document.getSelection();
     const at = selection?.anchorNode ?? null;
     const host = at instanceof Element ? at : (at?.parentElement ?? null);
+    const noText = ["radio", "checkbox", "button", "submit", "reset", "range", "color", "file", "image", "hidden"];
     return {
       focus: active?.tagName ?? null,
-      fieldFocused: active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement || !!active?.isContentEditable,
+      fieldFocused:
+        (active instanceof HTMLInputElement && !noText.includes(active.type)) ||
+        active instanceof HTMLTextAreaElement ||
+        !!active?.isContentEditable,
       type: selection?.type ?? "None",
       editable: !!host && (host.isContentEditable || !!host.closest("input, textarea")),
     };
@@ -112,7 +122,8 @@ test("a terminal whose frame moves gives focus up and takes it back, so the ⊖ 
 test("a dialog opened from a focused terminal takes focus from it", async ({ page }) => {
   await openSession(page);
   await page.locator(".xterm-helper-textarea").focus();
-  // ⌘⇧N: New project, whose sheet sets no first focus of its own.
+  // ⌘⇧N: New project, whose sheet starts the keyboard on its checked
+  // folder card (a radio: focus inside the dialog, no text caret).
   await page.keyboard.press("Meta+Shift+N");
   const dialog = page.locator('[aria-modal="true"]');
   await expect(dialog).toHaveCount(1);
