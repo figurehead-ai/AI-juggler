@@ -103,6 +103,10 @@ const SINK_SITES: &[(&str, &str)] = &[
     // (dropped on a crash, a broken answer, a load or a generation that
     // didn't stop within its grace, idle past its own exit, and release);
     // never anything else.
+    // AJ-E3403: the composer's `@` list asks the system's git for the
+    // project's files (`ls-files`, `status`), a child it started itself,
+    // stopped past its time limit; never anything else.
+    ("features/reply/files::git_paths", CHILD),
     ("features/ai/engines/helper::launch_checked", CHILD),
     ("features/ai/engines/helper::drop", CHILD),
     // ADR-0032 (a test): the stand-in Claude.app the launch-and-quit bound
@@ -184,6 +188,11 @@ const SIGNALLING_COMMANDS: &[(&str, &[&str])] = &[
     // in; Dismiss ends a running one the same way.
     ("terminal_spawn_login", &[SESSION]),
     ("sign_ins_dismiss", &[SESSION]),
+    // AJ-E3403: the `@` list's bounded git (`reply/files::git_paths`, its
+    // own child); Send on an ended session continues it here through the
+    // same resume path as session_resume.
+    ("reply_files", &[CHILD]),
+    ("reply_send", &[SESSION]),
 ];
 
 fn crate_src(name: &str) -> PathBuf {
