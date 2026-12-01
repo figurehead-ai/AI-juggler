@@ -53,8 +53,6 @@ const ownTerminal = ownTerminalWindow();
 void loadPreview().then(() => {
   void fetchAppInfo().then((info) => {
     devBuild = devBuild || info?.edition === "dev";
-    // D-117: the hidden classic look, 0.5 betas only (AJ-E3617 removes it).
-    if (info) void import("./lib/attention-classic").then((mode) => mode.applyAttentionMode(info));
   }, () => null);
   return loadTools();
 }).finally(() => {

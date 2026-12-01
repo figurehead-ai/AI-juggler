@@ -6,9 +6,6 @@
 import { Fragment, type JSX, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { moveLine } from "../lib/roving";
-import { IconAlert, IconPin } from "./icons";
-import { IconHistory, IconWindow } from "./icons-places";
-import { IconPlus } from "./icons-actions";
 import type { HiddenApp } from "../lib/shown-apps";
 import type { AlsoCounts, Line, OffRail, SectionId } from "../lib/rail-lines";
 import { isSearching, parseQuery, showInRail, useRailView, type ShowKey } from "../lib/rail-view";
@@ -16,15 +13,15 @@ import { searchHistory } from "../lib/nav";
 import { levelCountWords, type AttentionLevel } from "../lib/attention";
 import { SELECTED } from "./controls/selected";
 
-const SECTION: Record<SectionId, { label: string; tone: string; Icon: typeof IconAlert; testId: string }> = {
-  needs: { label: "Needs you", tone: "text-warning", Icon: IconAlert, testId: "rail-needs-you" },
-  open: { label: "Open now", tone: "text-live", Icon: IconWindow, testId: "rail-open-now" },
+const SECTION: Record<SectionId, { label: string; testId: string }> = {
+  needs: { label: "Needs you", testId: "rail-needs-you" },
+  open: { label: "Open now", testId: "rail-open-now" },
   // D-100: apps found running that you haven't added (Add), then D-64:
   // your apps that aren't running.
-  offered: { label: "Running, not added", tone: "text-ink-2", Icon: IconPlus, testId: "rail-running-not-added" },
-  idle: { label: "Inactive apps", tone: "text-ink-2", Icon: IconHistory, testId: "rail-inactive-apps" },
+  offered: { label: "Running, not added", testId: "rail-running-not-added" },
+  idle: { label: "Inactive apps", testId: "rail-inactive-apps" },
   // 0.4.4: by Account, the ones with nothing open but a pinned session.
-  pinned: { label: "Pinned", tone: "text-ink-2", Icon: IconPin, testId: "rail-pinned" },
+  pinned: { label: "Pinned", testId: "rail-pinned" },
 };
 
 /** A fold chevron, as the Project lens's (FoldButton). D-117: muted at
@@ -95,15 +92,13 @@ export function FloodHead({ words }: { words: string }): JSX.Element {
  * (WCAG 2.5.3): "Needs you 5, 2 stopped with an error, 3 wait on you"
  * (`broken`: each L3 thing's word). */
 export function SectionHead({ id, count, level = 0, broken = [], open, onToggle, extra, summary, testId = SECTION[id].testId }: { id: SectionId; count?: number; level?: AttentionLevel; broken?: readonly string[]; open: boolean; onToggle: () => void; extra?: ReactNode; testId?: string | null; /** AJ-E1554 R5: folded, what it holds ("10 apps · 48 sessions") in place of its count. */ summary?: string }): JSX.Element {
-  const { label, tone, Icon } = SECTION[id];
+  const { label } = SECTION[id];
   const needs = id === "needs";
   const countTone = needs ? (level === 3 ? "text-danger" : level === 2 ? "text-warning" : "text-muted") : "text-muted";
   return (
     <div className="@container relative flex h-[30px] items-end px-0.5">
-      <h3 className={"section-label flex min-w-0 flex-1"} data-section={id} data-classic-tone={tone} data-testid={testId ?? undefined} data-level={needs ? level : undefined}>
+      <h3 className={"section-label flex min-w-0 flex-1"} data-section={id} data-testid={testId ?? undefined} data-level={needs ? level : undefined}>
         <button type="button" aria-expanded={open} aria-label={needs && count !== undefined && count > 0 ? `${label} ${levelCountWords(count, broken)}` : undefined} data-rail-nav data-testid="rail-section-fold" onClick={onToggle} className="group/fold flex min-h-6 w-full items-center gap-1.5 rounded-md px-1.5 outline-none hover:bg-surface/60 focus-visible:ring-1 focus-visible:ring-accent/60">
-          {/* The old look's icon (attention-classic.css shows it). */}
-          <Icon width={13} height={13} aria-hidden="true" className="section-icon" />
           {/* On Needs you, a space after its label: the visible words read
               "Needs you 5", as its name begins (axe's label-in-name, WCAG
               2.5.3). */}
