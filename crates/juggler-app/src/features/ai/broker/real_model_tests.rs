@@ -15,6 +15,12 @@
 //! keeps. **Pass:** a lane-1 question's wait while the feed and the digest
 //! are busy is at most 3 s at p95; no lane 3 or 4 request asked past
 //! `BG_OUTPUT_MAX` (none refused); one start of the model.
+//!
+//! The feed's burst asks as the app's posts do (ADR-0041 §6, amended):
+//! all 50 turn ends at once, each waiting [`LINES_WAIT`] through
+//! [`Kept::get_or_write`]; a line written after its wait lands later.
+//! The report says how many were shown inside the wait, how many landed
+//! after it and when, and how long lane 4 ran.
 
 #![allow(
     clippy::unwrap_used,
@@ -27,7 +33,7 @@
     reason = "a test: a failed step fails the test; percentiles over a few hundred numbers; one run's script read top to bottom"
 )]
 
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock, mpsc};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -38,10 +44,29 @@ use crate::features::ai::{
     dto::AiJob,
     engine::Stop,
     engines::{Registry, apple::Apple, local::Local},
+    kept::{Got, Kept, NoAnswer},
     run::LiveJob,
     service::Service,
 };
 use crate::features::feed::line::{self, Options, TurnView};
+use crate::features::feed::summary::LINE_DEADLINE;
+use crate::features::review::commands::LINES_WAIT;
+
+/// The burst's lines, kept as the feed keeps them (by turn).
+static LINES: LazyLock<Kept<usize, Option<String>>> = LazyLock::new(|| Kept::new(128));
+
+/// How one turn's line came out.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Shown {
+    /// Shown inside the post's wait, after this long.
+    InWait(u64),
+    /// Landed after the wait, this long after the ask.
+    Late(u64),
+    /// Every draft refused (the agent's words stay).
+    Refused,
+    /// No answer (a failure or the deadline).
+    Failed,
+}
 use crate::state::AppState;
 
 /// The lane-1 wait the gate passes at, p95 (the coordinating session's
@@ -182,31 +207,63 @@ fn questions_stay_quick_while_the_feed_and_the_digest_run() {
     service.ensure_probed(&state.data_dir);
     let began = Instant::now();
 
-    // The feed's burst: 50 turn ends, written by four threads as the app's
-    // command threads would, each line through the real feed path.
-    let feed: Vec<_> = (0..4)
-        .map(|t| {
-            let (service, state) = (Arc::clone(&service), Arc::clone(&state));
+    // The feed's burst: 50 turn ends at once, each post asking as the app
+    // does: it waits LINES_WAIT, and a line written after that lands by
+    // its event (here, a channel).
+    let (told, heard) = mpsc::channel::<(usize, Shown)>();
+    let feed: Vec<_> = (0..TURNS)
+        .map(|n| {
+            let (service, state, told) = (Arc::clone(&service), Arc::clone(&state), told.clone());
             thread::spawn(move || {
-                let mut shown = 0;
-                for n in (t..TURNS).step_by(4) {
-                    let live = LiveJob {
-                        service: &service,
-                        state: &state,
-                        job: AiJob::Feed,
-                    };
-                    let stop = Stop::at(Instant::now() + Duration::from_secs(600));
-                    if line::line(&live, &view(n), Options::APPLE, &stop)
-                        .0
-                        .is_some()
-                    {
-                        shown += 1;
+                let asked = Instant::now();
+                let late = told.clone();
+                let got = LINES.get_or_write(
+                    n,
+                    LINES_WAIT,
+                    "feed-line",
+                    move || {
+                        let live = LiveJob {
+                            service: &service,
+                            state: &state,
+                            job: AiJob::Feed,
+                        };
+                        let stop = Stop::at(Instant::now() + LINE_DEADLINE);
+                        let (shown, attempts) = line::line(&live, &view(n), Options::APPLE, &stop);
+                        let refused = attempts.len() > line::RETRIES as usize
+                            && attempts.iter().all(|a| a.refused.is_some());
+                        match shown {
+                            Some(line) => Ok(Some(line)),
+                            None if refused => Ok(None),
+                            None => Err(NoAnswer),
+                        }
+                    },
+                    move |out| {
+                        let ms = asked.elapsed().as_millis() as u64;
+                        let shown = match out {
+                            Ok(Some(_)) => Shown::Late(ms),
+                            Ok(None) => Shown::Refused,
+                            Err(NoAnswer) => Shown::Failed,
+                        };
+                        let _ = late.send((n, shown));
+                    },
+                );
+                let ms = asked.elapsed().as_millis() as u64;
+                match got {
+                    Got::Kept(Some(_)) => {
+                        let _ = told.send((n, Shown::InWait(ms)));
                     }
+                    Got::Kept(None) => {
+                        let _ = told.send((n, Shown::Refused));
+                    }
+                    Got::Failed => {
+                        let _ = told.send((n, Shown::Failed));
+                    }
+                    Got::Later => {}
                 }
-                shown
             })
         })
         .collect();
+    drop(told);
     // The digest: one pick per agent's turn, as `digest::lines::map` asks.
     let digest = {
         let (service, state) = (Arc::clone(&service), Arc::clone(&state));
@@ -244,9 +301,37 @@ fn questions_stay_quick_while_the_feed_and_the_digest_run() {
         thread::sleep(Duration::from_secs(2));
     }
     let questions_done = began.elapsed();
-    let shown: usize = feed.into_iter().map(|t| t.join().unwrap()).sum();
+    for ask in feed {
+        ask.join().unwrap();
+    }
+    let mut lines: Vec<(usize, Shown)> = Vec::new();
+    while lines.len() < TURNS {
+        let Ok(one) = heard.recv_timeout(LINE_DEADLINE + Duration::from_secs(60)) else {
+            break;
+        };
+        lines.push(one);
+    }
+    let feed_done = began.elapsed();
     let picked = digest.join().unwrap();
     let burst_done = began.elapsed();
+    let in_wait: Vec<u64> = lines
+        .iter()
+        .filter_map(|(_, s)| match s {
+            Shown::InWait(ms) => Some(*ms),
+            _ => None,
+        })
+        .collect();
+    let mut late: Vec<u64> = lines
+        .iter()
+        .filter_map(|(_, s)| match s {
+            Shown::Late(ms) => Some(*ms),
+            _ => None,
+        })
+        .collect();
+    late.sort_unstable();
+    let mut shown_at: Vec<u64> = in_wait.iter().chain(&late).copied().collect();
+    shown_at.sort_unstable();
+    let shown = shown_at.len();
 
     // Two minutes after the burst: the helper let go (its 60 s idle) and
     // this process quiet.
@@ -290,6 +375,7 @@ fn questions_stay_quick_while_the_feed_and_the_digest_run() {
                 "wait_p95_ms": percentile(&waits, 95.0),
                 "wait_max_ms": waits.last().copied().unwrap_or(0),
                 "ran_max_ms": ran.iter().max().copied().unwrap_or(0),
+                "ran_total_ms": ran.iter().sum::<u64>(),
                 "left": left,
                 "failed": failed,
             }),
@@ -298,7 +384,32 @@ fn questions_stay_quick_while_the_feed_and_the_digest_run() {
     let p95 = percentile(&lane_one_waits, 95.0);
     let start_count = starts(&state);
     report.insert("starts".into(), serde_json::json!(start_count));
+    report.insert("feed_lines_asked".into(), serde_json::json!(TURNS));
     report.insert("feed_lines_shown".into(), serde_json::json!(shown));
+    report.insert(
+        "feed_lines_in_wait".into(),
+        serde_json::json!(in_wait.len()),
+    );
+    report.insert("feed_lines_late".into(), serde_json::json!(late.len()));
+    report.insert(
+        "feed_lines_refused".into(),
+        serde_json::json!(lines.iter().filter(|l| l.1 == Shown::Refused).count()),
+    );
+    report.insert(
+        "feed_lines_failed".into(),
+        serde_json::json!(
+            lines.iter().filter(|l| l.1 == Shown::Failed).count() + (TURNS - lines.len())
+        ),
+    );
+    report.insert(
+        "feed_line_shown_after_ms".into(),
+        serde_json::json!({
+            "p50": percentile(&shown_at, 50.0),
+            "p95": percentile(&shown_at, 95.0),
+            "max": shown_at.last().copied().unwrap_or(0),
+        }),
+    );
+    report.insert("feed_s".into(), serde_json::json!(feed_done.as_secs()));
     report.insert("digest_picks".into(), serde_json::json!(picked));
     report.insert("bot_outcomes".into(), serde_json::json!(outcomes));
     report.insert(
@@ -334,6 +445,10 @@ fn questions_stay_quick_while_the_feed_and_the_digest_run() {
     );
     // One start of the model (the burst kept it warm throughout).
     assert_eq!(start_count, 1, "one start");
+    // ADR-0041 §6, amended: no line lost to its wait: every turn came out
+    // shown or refused, none failed or left.
+    let failed = lines.iter().filter(|l| l.1 == Shown::Failed).count() + (TURNS - lines.len());
+    assert_eq!(failed, 0, "feed lines lost: {lines:?}");
     assert!(
         helper_after.is_none(),
         "the helper let go after its idle time"

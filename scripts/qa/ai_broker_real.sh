@@ -2,12 +2,16 @@
 # AJ-E3835 R7 (ADR-0041 §11) — the AI broker on the real Apple model on
 # the reference Mac (Apple Intelligence on): Bot asks ten questions while
 # the feed writes lines for a burst of 50 turn ends and the digest picks
-# its lines, all through the one broker
+# its lines, all through the one broker; the feed's 50 posts ask at once
+# and wait 6 s each as the app's do, a line written after its wait landing
+# later (ADR-0041 §6, amended)
 # (`features::ai::broker::real_model_tests`; made-up turns in a temporary
 # data folder, nothing of the user's is read). The waits per lane (p50,
 # p95, max), the generations, the one start and the CPU two minutes after
-# go to docs/qa/evidence/AJ-E3829/broker-real-<version>.txt, whose last
-# line is PASS or FAIL. Pass: a lane-1 question waits at most 3 s at p95.
+# go to docs/qa/evidence/AJ-E3829/broker-real-<version>.txt with the feed
+# lines shown inside the wait, landed after it and when, whose last line is
+# PASS or FAIL. Pass: a lane-1 question waits at most 3 s at p95, and no
+# feed line is lost (each shown or refused).
 #
 #   scripts/qa/ai_broker_real.sh <version>
 set -euo pipefail
@@ -39,7 +43,7 @@ set -e
   echo "mac $(sw_vers -productVersion) $(uname -m)"
   grep -oE 'BROKER-REPORT .*' "$log" | sed 's/^BROKER-REPORT //' || true
   if [[ $status -eq 0 ]] && grep -q 'test result: ok. 1 passed' "$log"; then
-    echo "PASS a question waited at most 3 s at p95 while the feed and the digest ran; one start of the model; the helper let go after the burst"
+    echo "PASS a question waited at most 3 s at p95 while the feed and the digest ran; no feed line lost; one start of the model; the helper let go after the burst"
   else
     echo "FAIL $(grep -m1 -E 'panicked|assertion' -A3 "$log" | tr '\n' ' ' | cut -c1-400)"
   fi
