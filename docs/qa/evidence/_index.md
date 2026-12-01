@@ -144,6 +144,7 @@
 | AJ-E1702 | PASS13 | 2026-10-25 | [manifest](AJ-E1702/manifest.md) |
 | AJ-E1703 | PASS7 | 2026-10-24 | [manifest](AJ-E1703/manifest.md) |
 | AJ-E1704 | PASS18 UNPROVEN1 | 2026-10-25 | [manifest](AJ-E1704/manifest.md) |
+| AJ-E1705 | UNPROVEN7 | 2026-12-01 | [manifest](AJ-E1705/manifest.md) |
 | AJ-E1801 | FAIL1 PASS11 | 2026-10-26 | [manifest](AJ-E1801/manifest.md) |
 | AJ-E1802 | PASS7 UNPROVEN1 | 2026-10-25 | [manifest](AJ-E1802/manifest.md) |
 | AJ-E1803 | FAIL1 PASS11 UNPROVEN1 | 2026-10-28 | [manifest](AJ-E1803/manifest.md) |
