@@ -319,7 +319,7 @@
 **Research basis**: `docs/research/tool-turn-history.md` § Muse Code (113 logs on this Mac, key names and counts only).
 **Handover note**: Mapped and verified 2026-11-30 (`docs/plan/0.5.4-task-fit.md`): STANDS: built (R1 and R3 PASS on fixtures and Muse 1.4.25's own echo log); R2's exit shape, the live check and the capture wait on the sitting (AJ-E1612). In 0.5's scope since 2026-11-30, as one of AJ-E3705 Part C's readers, so the feed's stand-up covers every app (read-unless-impossible, D-154).
 
-### AJ-E1617 Kimi Code's turns from its wire log | Status: TODO (filed 2026-11-28 by AJ-E3705 Part C; needs the sign-in sitting, AJ-E1612) | Priority P2 | Effort M | Depends: AJ-E3705, AJ-E1612
+### AJ-E1617 Kimi Code's turns from its wire log | Status: IN-PROGRESS (built 2026-12-01 on fixtures from Kimi Code's own source, e2ad1dcf's wire manifest: `kimi_sessions/turns.rs` behind the seam's `TurnStore`, its record `state.json` with the main agent's `wire.jsonl` beside it; R1, R3 and R4 PASS; R2's lab session waits on the sign-in sitting, AJ-E1612, [manifest](../qa/evidence/AJ-E1617/manifest.md)) | Priority P2 | Effort M | Depends: AJ-E3705, AJ-E1612
 **Goal**: A Kimi Code session's posts say what each turn was, read from `agents/<agent>/wire.jsonl`.
 **User story**: As someone using Kimi Code beside other tools, the feed tells me what its turns did.
 **Requirements**:
@@ -337,7 +337,7 @@
 **Research basis**: `docs/research/tool-turn-history.md` § Kimi Code; `docs/research/capabilities/kimi-grok.md` § 4. Not installed with data on this Mac (binary only).
 **Handover note**: Mapped and verified 2026-11-30 (`docs/plan/0.5.4-task-fit.md`): REWRITTEN (R3 rewritten, R4 added), see the note above. In 0.5's scope since 2026-11-30 (AJ-E3705 Part C's readers, D-154); queued after AJ-E3706.
 
-### AJ-E1618 Grok Build's turns from its session updates | Status: TODO (filed 2026-11-28 by AJ-E3705 Part C; needs the sign-in sitting, AJ-E1612) | Priority P2 | Effort M | Depends: AJ-E3705, AJ-E1612
+### AJ-E1618 Grok Build's turns from its session updates | Status: IN-PROGRESS (built 2026-12-01 on fixtures from Grok Build's own source and ACP's tool calls: `grok_turns.rs` behind the seam's `TurnStore`, failed by status or the shell's `exit_code`; R1, R3 and R4 PASS, `SHIPPED` since its updates carry a command's output; R2's lab session waits on the sign-in sitting, AJ-E1612, [manifest](../qa/evidence/AJ-E1618/manifest.md)) | Priority P2 | Effort M | Depends: AJ-E3705, AJ-E1612
 **Goal**: A Grok Build session's posts say what each turn was, read from `~/.grok/sessions/<cwd>/<id>/updates.jsonl` (the vendor's guide: "the authoritative conversation log").
 **User story**: As someone using Grok Build, the feed tells me what its turns did.
 **Requirements**:
@@ -355,7 +355,7 @@
 **Research basis**: `docs/research/tool-turn-history.md` § Grok Build; `~/.grok/docs/user-guide/17-sessions.md`. No session on this Mac (binary only).
 **Handover note**: Mapped and verified 2026-11-30 (`docs/plan/0.5.4-task-fit.md`): REWRITTEN (R3 rewritten, R4 added), see the note above. In 0.5's scope since 2026-11-30 (AJ-E3705 Part C's readers, D-154); queued after AJ-E3706.
 
-### AJ-E1619 Hermes Agent's turns from its store | Status: TODO (filed 2026-11-28 by AJ-E3705 Part C; not installed on this Mac: the sign-in sitting, AJ-E1612) | Priority P2 | Effort M | Depends: AJ-E3705, AJ-E1612
+### AJ-E1619 Hermes Agent's turns from its store | Status: IN-PROGRESS (built 2026-12-01 on a fixture store in its MIT source's schema 33: `hermes_turns.rs` behind the seam's `TurnStore`; R2 from the source, R3 and R4 PASS; R1's install and lab session wait on Q1 and the sign-in sitting, AJ-E1612, [manifest](../qa/evidence/AJ-E1619/manifest.md)) | Priority P2 | Effort M | Depends: AJ-E3705, AJ-E1612
 **Goal**: A Hermes Agent session's posts say what each turn was, read from `$HERMES_HOME/state.db`'s `messages`.
 **User story**: As someone using Hermes, the feed tells me what its turns did.
 **Requirements**:
@@ -373,7 +373,7 @@
 **Research basis**: `docs/research/tool-turn-history.md` § Hermes Agent; `docs/research/hermes.md` § 4 and § 10.3.
 **Handover note**: Mapped and verified 2026-11-30 (`docs/plan/0.5.4-task-fit.md`): REWRITTEN (R3 rewritten, R4 added), see the note above. In 0.5's scope since 2026-11-30 (AJ-E3705 Part C's readers, D-154); queued after AJ-E3706.
 
-### AJ-E1620 A store's conversation page follows along, and OpenCode 2.x's turns | Status: TODO (filed 2026-11-28 by AJ-E3705 Part C) | Priority P2 | Effort S | Depends: AJ-E3705
+### AJ-E1620 A store's conversation page follows along, and OpenCode 2.x's turns | Status: IN-PROGRESS (built 2026-12-01: R1, the followed page reads a store's link through `stored_turns` and follows it by `TurnStore::stamp`, find on it searching its turns; R2, OpenCode 2.x's `session_message` read from its source at f993a89d, on fixtures (1.19.5 installed); only the ZCode page's capture is left, for the overnight walk, [manifest](../qa/evidence/AJ-E1620/manifest.md)) | Priority P2 | Effort S | Depends: AJ-E3705
 **Goal**: A ZCode or OpenCode conversation's own page follows the session as it works, as a transcript's does, and an OpenCode 2.x store's turns are read too.
 **User story**: As someone opening an OpenCode session in AI Juggler, I see its turns grow; on OpenCode 2.x as on 1.x.
 **Requirements**:

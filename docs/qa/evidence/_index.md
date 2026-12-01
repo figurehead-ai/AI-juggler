@@ -141,6 +141,10 @@
 | AJ-E1612 | PASS5 UNPROVEN7 | 2026-11-28 | [manifest](AJ-E1612/manifest.md) |
 | AJ-E1615 | PASS5 | 2026-11-28 | [manifest](AJ-E1615/manifest.md) |
 | AJ-E1616 | PASS4 | 2026-11-30 | [manifest](AJ-E1616/manifest.md) |
+| AJ-E1617 | PASS4 | 2026-12-01 | [manifest](AJ-E1617/manifest.md) |
+| AJ-E1618 | PASS4 | 2026-12-01 | [manifest](AJ-E1618/manifest.md) |
+| AJ-E1619 | PASS4 | 2026-12-01 | [manifest](AJ-E1619/manifest.md) |
+| AJ-E1620 | PASS3 | 2026-12-01 | [manifest](AJ-E1620/manifest.md) |
 | AJ-E1702 | PASS13 | 2026-10-25 | [manifest](AJ-E1702/manifest.md) |
 | AJ-E1703 | PASS7 | 2026-10-24 | [manifest](AJ-E1703/manifest.md) |
 | AJ-E1704 | PASS18 UNPROVEN1 | 2026-10-25 | [manifest](AJ-E1704/manifest.md) |
