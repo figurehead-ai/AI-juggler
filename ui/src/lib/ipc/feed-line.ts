@@ -6,9 +6,14 @@
  *
  * The preview and tests set `window.__AIJ_FEED_LINES__` by the turn's
  * session or conversation id; with none, a turn has no summary ("none").
+ *
+ * A line not written within the post's wait answers `waiting` (the
+ * agent's words meanwhile) and lands later as `feed://line`
+ * (`onFeedLine`, ADR-0041 §6 amended).
  */
 import { call } from "./transport";
 import { hasLiveBackend } from "../bridge";
+import { lateAnswers, namesTurn } from "../late-answers";
 import type { FeedLineInfo } from "../../types/generated/FeedLineInfo";
 import type { ReviewAsk } from "../../types/generated/ReviewAsk";
 
@@ -28,6 +33,17 @@ const NONE: FeedLineInfo = { state: "none", turn: "", line: null, excerpt: null,
 export async function feedLine(ask: ReviewAsk): Promise<FeedLineInfo> {
   if (!hasLiveBackend()) return window.__AIJ_FEED_LINES__?.[ask.conversation_id ?? ask.session_id ?? ""] ?? NONE;
   return call("feed_line", { ask });
+}
+
+/** The event a line written after its post's wait arrives by. */
+export const FEED_LINE = "feed://line";
+
+/** Hears each line that lands after its post stopped waiting (`null`:
+ * the window was hidden meanwhile, ask again). Returns the stop. */
+export const onFeedLine = lateAnswers(FEED_LINE, (detail): FeedLineInfo | null => (isFeedLineInfo(detail) ? detail : null));
+
+function isFeedLineInfo(detail: unknown): detail is FeedLineInfo {
+  return namesTurn(detail);
 }
 
 /** "This is wrong" about a summary (`wrong` false: its Undo). */

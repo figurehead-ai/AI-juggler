@@ -15,7 +15,7 @@
  */
 import { useEffect, useState, type JSX } from "react";
 import { isShown, useAiJob } from "../lib/ai-availability";
-import { feedLine, feedLineWrong, type FeedLineInfo } from "../lib/ipc/feed-line";
+import { feedLine, feedLineWrong, onFeedLine, type FeedLineInfo } from "../lib/ipc/feed-line";
 import type { ReviewAsk } from "../lib/ipc/turn-review";
 import { REVIEW } from "../lib/review-words";
 import { onceByTurn } from "../lib/turn-asks";
@@ -105,14 +105,35 @@ export function FeedSummary({ ask, onLine }: { ask: ReviewAsk; onLine?: (line: s
     // `key` stands for `ask`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, near, key]);
+  // Written after the wait: the line when it lands; asked again after
+  // the window was hidden meanwhile (the backend kept it, or still writes).
+  const turn = info?.state === "waiting" ? info.turn : null;
+  useEffect(() => {
+    if (turn === null) return undefined;
+    let live = true;
+    const stop = onFeedLine((got) => {
+      if (got === null) {
+        lineOnce(ask).then((again) => live && setInfo(again), () => undefined);
+      } else if (got.turn === turn) {
+        setInfo(got);
+      }
+    });
+    return () => {
+      live = false;
+      stop();
+    };
+    // `turn` stands for the answer being waited on; `ask` is its post's.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [turn]);
   const line = ready && info?.state === "shown" ? info.line : null;
   useEffect(() => {
     onLine?.(line);
   }, [onLine, line]);
   if (!ready) return null;
   if (info?.state === "shown" && info.line) return <Line info={info} inline={onLine !== undefined} />;
-  // A refused draft: the agent's own words in the line's place.
-  if (info?.state === "plain" && info.excerpt) {
+  // A refused draft, or the line still being written: the agent's own
+  // words in the line's place.
+  if ((info?.state === "plain" || info?.state === "waiting") && info.excerpt) {
     return (
       <div className="mb-2" data-testid="feed-summary-plain">
         <Words text={info.excerpt} label={REVIEW.lastReply} />

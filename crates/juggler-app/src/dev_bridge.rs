@@ -91,6 +91,14 @@ pub const FORWARDED_EVENTS: &[&str] = &[
 pub const NOT_FORWARDED_EVENTS: &[(&str, &str)] = &[
     (AppEvent::TerminalOutput.name(), "a terminal's output"),
     (
+        AppEvent::FeedLine.name(),
+        "a feed summary landing late: the bridge doesn't serve feed_line (the AI engine runs in the app's own helper)",
+    ),
+    (
+        AppEvent::ReviewLines.name(),
+        "a turn review's lines landing late: the bridge doesn't serve review_turn_ai (the AI engine runs in the app's own helper)",
+    ),
+    (
         "switch://progress",
         "a running switch's steps: the bridge runs no switch (a write)",
     ),

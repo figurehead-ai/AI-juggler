@@ -111,11 +111,17 @@ pub enum AppEvent {
     /// 0.5.2 G30: a schedule ran (a reminder told, the app's own work
     /// done): Scheduled work and the Reminders list read again.
     SchedulesChanged,
+    /// A feed summary written after its post stopped waiting (ADR-0041
+    /// §6, amended; carries its `FeedLineInfo`): the post shows the line.
+    FeedLine,
+    /// A turn review's model lines written after the window stopped
+    /// waiting (ADR-0041 §6, amended; carries its `TurnReviewInfo`).
+    ReviewLines,
 }
 
 impl AppEvent {
     /// Every event, in declaration order.
-    pub const ALL: [Self; 42] = [
+    pub const ALL: [Self; 44] = [
         Self::AppReady,
         Self::SessionsUpdated,
         Self::SessionsResources,
@@ -158,6 +164,8 @@ impl AppEvent {
         Self::OsPromptOutcome,
         Self::SignInsChanged,
         Self::SchedulesChanged,
+        Self::FeedLine,
+        Self::ReviewLines,
     ];
 
     /// The wire name the UI listens to.
@@ -206,6 +214,8 @@ impl AppEvent {
             Self::OsPromptOutcome => "os-prompt://outcome",
             Self::SignInsChanged => "sign-ins://changed",
             Self::SchedulesChanged => "schedules://changed",
+            Self::FeedLine => "feed://line",
+            Self::ReviewLines => "review://lines",
         }
     }
 }

@@ -6,8 +6,10 @@
 export type FeedLineInfo = { 
 /**
  * `shown` (a line), `plain` (every draft refused or no engine: the
- * agent's words only), or why there is neither: `off` (Last messages
- * off, or the job not served), `none`, `unseen`, `unreadable`.
+ * agent's words only), `waiting` (the agent's words now; the line is
+ * still being written and arrives as `feed://line`), or why there is
+ * neither: `off` (Last messages off, or the job not served), `none`,
+ * `unseen`, `unreadable`.
  */
 state: string, 
 /**

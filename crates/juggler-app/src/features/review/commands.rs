@@ -2,6 +2,14 @@
 //! the model's lines after it when the router serves the review (on by
 //! default where an engine runs, D-157; never blocking the page), and
 //! "This is wrong" about them.
+//!
+//! **A missed wait is not an answer** (ADR-0041 §6, amended): the lines
+//! are written on a thread of their own ([`Kept::get_or_write`]); when
+//! the window's wait ([`LINES_WAIT`]) ends first, the review comes back
+//! with `lines_coming`, the pieces stay in their lane and finish, and the
+//! review with its lines reaches the window as `review://lines`
+//! ([`crate::events::AppEvent::ReviewLines`]). Only written lines or a
+//! refusal are kept; a timeout never is.
 
 use std::sync::{Arc, LazyLock};
 use std::time::{Duration, Instant};
@@ -9,12 +17,12 @@ use std::time::{Duration, Instant};
 use juggler_core::storage::memory::{Actor, NewEvent, NewSidecar, Stream};
 
 use super::dto::{ReviewAsk, TurnReviewInfo};
-use super::lines::{Written, write};
+use super::lines::{Attempt, NO_TIME, Written, write};
 use super::read::{Read, locate, read, read_at, sees_turn_ends};
 use crate::error::{AppError, AppResult};
 use crate::features::ai::dto::AiJob;
 use crate::features::ai::engine::Stop;
-use crate::features::ai::kept::Kept;
+use crate::features::ai::kept::{Got, Kept, NoAnswer};
 use crate::features::ai::models::Job;
 use crate::features::ai::run::LiveJob;
 use crate::features::ai::service;
@@ -34,6 +42,13 @@ use crate::state::AppState;
 pub const LINES_WAIT: Duration = Duration::from_secs(6);
 /// Model results kept (a turn's lines are written once).
 const KEPT_MAX: usize = 128;
+/// How long a review's pieces may wait in their lane once asked: past
+/// ten minutes they leave (the next ask writes again).
+pub const REVIEW_DEADLINE: Duration = Duration::from_secs(600);
+
+/// Who hears lines that landed after the window stopped waiting: the
+/// window (`review://lines`), or nothing in tests.
+pub type Tell = Arc<dyn Fn(TurnReviewInfo) + Send + Sync>;
 /// How long a "This is wrong" keeps the lines it was about.
 const WRONG_KEPT_MS: i64 = 30 * 86_400_000;
 
@@ -93,55 +108,102 @@ pub fn review_turn_impl(state: &Arc<AppState>, ask: &ReviewAsk) -> TurnReviewInf
 /// The review with the model's lines (R2), when the router serves the
 /// review job (its flag, a `beta` or `ships` verdict, the user's switch
 /// on, D-157, an engine ready); otherwise, or when every draft is refused, the
-/// code-only review unchanged.
+/// code-only review unchanged. Lines not written within [`LINES_WAIT`]
+/// come back as `lines_coming` and go to `tell` when they land.
 #[must_use]
-pub fn review_turn_ai_impl(state: &Arc<AppState>, ask: &ReviewAsk) -> TurnReviewInfo {
+pub fn review_turn_ai_impl(state: &Arc<AppState>, ask: &ReviewAsk, tell: Tell) -> TurnReviewInfo {
     let asked = Instant::now();
     let read = read_kept(state, ask);
-    let mut review = read.review;
+    let review = read.review.clone();
     if review.state != "shown" || read.reply.is_empty() {
         return review;
     }
     let key = (review.turn.clone(), hash(&read.reply));
-    let kept = KEPT.get(&key);
-    let done = if let Some(done) = kept {
-        done
-    } else {
-        {
-            let service = service::shared();
-            let live = LiveJob {
-                service,
-                state,
-                job: AiJob::Review,
-            };
-            let Ok(routed) = service::route_on(service, state, Job::Review) else {
-                return review;
-            };
-            let stop = Stop::at(asked + LINES_WAIT);
-            let (written, attempts) = write(
-                &live,
-                &review,
-                &read.reply,
-                &read.removed,
-                read.failed,
-                &stop,
-            );
-            for (n, attempt) in attempts.iter().enumerate() {
-                tracing::info!(
-                    target: "review",
-                    attempt = n,
-                    took_ms = u64::try_from(attempt.took.as_millis()).unwrap_or(u64::MAX),
-                    verdict = attempt.refused.as_deref().unwrap_or("kept"),
-                    "turn review lines"
-                );
-            }
-            let done = written.map(|written| (written, routed.name));
-            KEPT.keep(key, done.clone());
-            done
-        }
+    if let Some(done) = KEPT.get(&key) {
+        return with_lines(review, done, &read.reply);
+    }
+    let service = service::shared();
+    let Ok(routed) = service::route_on(service, state, Job::Review) else {
+        return review;
     };
+    let owned = Arc::clone(state);
+    let reply = read.reply.clone();
+    let (base, late_reply) = (review.clone(), reply.clone());
+    let wait = LINES_WAIT.saturating_sub(asked.elapsed());
+    let got = KEPT.get_or_write(
+        key,
+        wait,
+        "review-lines",
+        move || write_lines(&owned, &read, routed.name),
+        move |out| tell(with_lines(base, out.ok().flatten(), &late_reply)),
+    );
+    match got {
+        Got::Kept(done) => with_lines(review, done, &reply),
+        Got::Failed => review,
+        Got::Later => TurnReviewInfo {
+            lines_coming: Some(true),
+            ..review
+        },
+    }
+}
+/// The lines for `read`, on their own thread: written lines and their
+/// model, or none when every draft was refused (both kept); [`NoAnswer`]
+/// when the writing failed or ran out of time (never kept).
+fn write_lines(
+    state: &Arc<AppState>,
+    read: &Read,
+    model: String,
+) -> Result<Option<(Written, String)>, NoAnswer> {
+    let live = LiveJob {
+        service: service::shared(),
+        state,
+        job: AiJob::Review,
+    };
+    let stop = Stop::at(Instant::now() + REVIEW_DEADLINE);
+    let (written, attempts) = write(
+        &live,
+        &read.review,
+        &read.reply,
+        &read.removed,
+        read.failed,
+        &stop,
+    );
+    for (n, attempt) in attempts.iter().enumerate() {
+        tracing::info!(
+            target: "review",
+            attempt = n,
+            took_ms = u64::try_from(attempt.took.as_millis()).unwrap_or(u64::MAX),
+            verdict = attempt.refused.as_deref().unwrap_or("kept"),
+            "turn review lines"
+        );
+    }
+    match written {
+        Some(written) => Ok(Some((written, model))),
+        None if !cut_short(&attempts) => Ok(None),
+        None => Err(NoAnswer),
+    }
+}
+
+/// The writing stopped before an answer: the engine failed, the stop
+/// came, or no time was left for another draft (not a refusal: never
+/// kept, the next ask writes again).
+fn cut_short(attempts: &[Attempt]) -> bool {
+    attempts.iter().any(|attempt| {
+        attempt
+            .refused
+            .as_deref()
+            .is_some_and(|why| why == NO_TIME || why.starts_with("engine: "))
+    })
+}
+
+/// `review` with the model's lines applied, or as it was.
+fn with_lines(
+    mut review: TurnReviewInfo,
+    done: Option<(Written, String)>,
+    reply: &str,
+) -> TurnReviewInfo {
     if let Some((written, model)) = done {
-        written.apply(&mut review, &model, &read.reply);
+        written.apply(&mut review, &model, reply);
     }
     review
 }
@@ -227,15 +289,19 @@ pub async fn review_turn(
 /// None of its own; a task that can't finish.
 #[tauri::command]
 pub async fn review_turn_ai(
+    app: tauri::AppHandle,
     state: tauri::State<'_, Arc<AppState>>,
     ask: ReviewAsk,
 ) -> AppResult<TurnReviewInfo> {
-    // Nothing waits on it: the code-only review shows first, with a cue.
+    use crate::events::{AppEvent, EmitEvent};
+    // Nothing waits on it: the code-only review shows first, with a cue;
+    // lines written after the wait come as `review://lines`.
+    let tell: Tell = Arc::new(move |review| app.emit_event(AppEvent::ReviewLines, review));
     crate::ipc::blocking_with(
         state.inner(),
         "turn review lines",
         crate::ipc::Wait::Job(LINES_WAIT),
-        move |state| Ok(review_turn_ai_impl(state, &ask)),
+        move |state| Ok(review_turn_ai_impl(state, &ask, tell)),
     )
     .await
 }
@@ -256,4 +322,33 @@ pub async fn review_wrong(
         review_wrong_impl(state, &turn, &lines, wrong.unwrap_or(true))
     })
     .await
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Duration;
+
+    use super::{Attempt, NO_TIME, cut_short};
+
+    fn attempt(refused: Option<&str>) -> Attempt {
+        Attempt {
+            draft: String::new(),
+            refused: refused.map(str::to_owned),
+            took: Duration::ZERO,
+        }
+    }
+
+    /// Every draft refused is an answer (kept: the code-only review
+    /// stands); a writing the engine, the stop or the clock cut short is
+    /// none, never kept as one.
+    #[test]
+    fn a_timeout_is_never_kept_as_a_refusal() {
+        assert!(!cut_short(&[
+            attempt(Some("echo")),
+            attempt(Some("shape: cut at the token limit"))
+        ]));
+        assert!(cut_short(&[attempt(Some("echo")), attempt(Some(NO_TIME))]));
+        assert!(cut_short(&[attempt(Some("engine: TimedOut"))]));
+        assert!(!cut_short(&[attempt(None)]));
+    }
 }

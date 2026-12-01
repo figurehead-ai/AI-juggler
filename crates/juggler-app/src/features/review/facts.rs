@@ -472,7 +472,7 @@ pub fn review(facts: &Facts<'_>) -> TurnReviewInfo {
         tests_words: tests.and_then(|(_, s)| s).map(|s| quoted(&s)),
         risk: risk.key().to_owned(),
         risk_why,
-        ai: None,
+        ..TurnReviewInfo::default()
     }
 }
 

@@ -69,4 +69,10 @@ risk_why: Array<string>,
  * The model's lines, when the Beta wrote them (they replace nothing:
  * each file's `about`, and this).
  */
-ai: ReviewAiInfo | null, };
+ai: ReviewAiInfo | null, 
+/**
+ * `true` when the model's lines are still being written after the
+ * window's wait (ADR-0041 §6, amended): they come as
+ * `review://lines`. Absent otherwise.
+ */
+lines_coming?: boolean, };
