@@ -8,7 +8,7 @@ use std::cell::Cell;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use crate::features::ai::broker::{AiRequest, Work, lane_of};
+use crate::features::ai::broker::{AiRequest, Lane, Work, lane_of};
 use crate::features::ai::dto::AiJob;
 use crate::features::ai::engine::{Request, Stop};
 use crate::features::ai::run::{self, AiEngineStatusInfo, AiFailure, Generated};
@@ -26,6 +26,23 @@ pub trait BotModel {
     ///
     /// The [`AiFailure`], logged by kind.
     fn generate(&self, request: &Request, stop: &Stop) -> Result<Generated, AiFailure>;
+
+    /// ADR-0040 §1: one agent step in `lane` (a sub-agent's in lane 2, a
+    /// background job's in lane 4); `None` keeps the question's own rule
+    /// (its first generation in lane 1, the rest in lane 2).
+    ///
+    /// # Errors
+    ///
+    /// As [`BotModel::generate`].
+    fn generate_in(
+        &self,
+        request: &Request,
+        stop: &Stop,
+        lane: Option<Lane>,
+    ) -> Result<Generated, AiFailure> {
+        let _ = lane;
+        self.generate(request, stop)
+    }
 }
 
 /// The app's model: Bot's job through `service`'s broker, for one
@@ -63,11 +80,20 @@ impl BotModel for Live<'_> {
     }
 
     fn generate(&self, request: &Request, stop: &Stop) -> Result<Generated, AiFailure> {
+        self.generate_in(request, stop, None)
+    }
+
+    fn generate_in(
+        &self,
+        request: &Request,
+        stop: &Stop,
+        lane: Option<Lane>,
+    ) -> Result<Generated, AiFailure> {
         self.service.ensure_probed(&self.state.data_dir);
         let asked_before = self.steps.get();
         self.steps.set(asked_before.saturating_add(1));
         let asked = AiRequest::new(AiJob::Bot, Work::Generate(request.clone()), stop.deadline())
-            .in_lane(lane_of(AiJob::Bot, asked_before))
+            .in_lane(lane.unwrap_or_else(|| lane_of(AiJob::Bot, asked_before)))
             .owned_by(&self.owner);
         self.service
             .client(self.state)

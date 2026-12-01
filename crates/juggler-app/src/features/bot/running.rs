@@ -117,6 +117,16 @@ impl BotModel for Stoppable<'_, dyn BotModel + '_> {
         let both = self.both(stop)?;
         self.inner.generate(request, &both)
     }
+
+    fn generate_in(
+        &self,
+        request: &Request,
+        stop: &Stop,
+        lane: Option<crate::features::ai::broker::Lane>,
+    ) -> Result<Generated, AiFailure> {
+        let both = self.both(stop)?;
+        self.inner.generate_in(request, &both, lane)
+    }
 }
 
 impl JobModel for Stoppable<'_, dyn JobModel + '_> {

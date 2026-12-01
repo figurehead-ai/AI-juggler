@@ -28,6 +28,9 @@ pub struct Fake {
     pub calls: Cell<u32>,
     /// The requests, in order.
     pub requests: RefCell<Vec<Request>>,
+    /// The lane each agent step asked for, in order (`None`: the
+    /// question's own rule).
+    pub lanes: RefCell<Vec<Option<crate::features::ai::broker::Lane>>>,
 }
 
 /// The first record's name in a grounded request's frame.
@@ -82,6 +85,7 @@ impl Fake {
             window: 4096,
             calls: Cell::new(0),
             requests: RefCell::new(Vec::new()),
+            lanes: RefCell::new(Vec::new()),
         }
     }
 
@@ -119,6 +123,16 @@ impl BotModel for Fake {
             context_tokens: Some(self.window),
             ..AiEngineStatusInfo::default()
         }
+    }
+
+    fn generate_in(
+        &self,
+        request: &Request,
+        stop: &Stop,
+        lane: Option<crate::features::ai::broker::Lane>,
+    ) -> Result<Generated, AiFailure> {
+        self.lanes.borrow_mut().push(lane);
+        self.generate(request, stop)
     }
 
     fn generate(&self, request: &Request, _stop: &Stop) -> Result<Generated, AiFailure> {

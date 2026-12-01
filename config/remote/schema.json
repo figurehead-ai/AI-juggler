@@ -85,6 +85,12 @@
             "remote": "off_only"
           }
         },
+        "bot_agent": {
+          "switch": {
+            "default": false,
+            "remote": "off_only"
+          }
+        },
         "local_models_on": {
           "switch": {
             "default": true,

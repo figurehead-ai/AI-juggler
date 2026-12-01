@@ -51,6 +51,8 @@ pub const DECLARED: &[&Flag] = &[
     &crate::features::ai::jobs::BOT_ON,
     &crate::features::ai::jobs::DIGEST_ON,
     &crate::features::ai::jobs::WATCHES_ON,
+    // ADR-0040 §13 step 10 (AJ-E3836): Bot's agent loop, off until step 15.
+    &crate::features::bot::agent::BOT_AGENT,
     // The engines' own stops (ADR-0035 §11.4); `router_tests` holds that
     // every one of `engines::STOPS` is here.
     crate::features::ai::engines::STOPS[0].flag,
