@@ -1062,9 +1062,6 @@
  "ui/src/pages/session/TurnWork.tsx": {
   "knip:exports": 2
  },
- "ui/src/pages/session/model.ts": {
-  "knip:exports": 1
- },
  "ui/src/pages/session/useStickToBottom.ts": {
   "knip:exports": 1
  },
