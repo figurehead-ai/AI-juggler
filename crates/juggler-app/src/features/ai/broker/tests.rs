@@ -680,14 +680,12 @@ fn the_status_names_what_runs_and_what_waits() {
 fn idle_waits_for_lanes_one_to_three_never_for_lane_four() {
     let rig = rig(80);
     assert!(!rig.broker.holds_idle() && !rig.broker.foreground());
-    // A feed line running holds idle (a generation runs), not the user's.
+    // Lane 4 waiting alone (held by Low Power Mode) doesn't hold idle.
+    *rig.host.facts.lock().unwrap() = Facts {
+        low_power: true,
+        ..Facts::default()
+    };
     let feed = rig.client.submit(ask(AiJob::Feed, "feed", 50));
-    until(|| rig.broker.status().running.is_some());
-    assert!(rig.broker.holds_idle());
-    assert!(!rig.broker.foreground());
-    // Lane 4 waiting alone doesn't hold idle.
-    let more = rig.client.submit(ask(AiJob::Feed, "more", 50));
-    feed.wait().unwrap();
     until(|| rig.broker.status().running.is_none() && rig.broker.status().waiting_by_lane[3] == 1);
     assert!(!rig.broker.holds_idle(), "{:?}", rig.broker.status());
     // A question running is the user's own work.
@@ -701,7 +699,47 @@ fn idle_waits_for_lanes_one_to_three_never_for_lane_four() {
     });
     assert!(rig.broker.holds_idle() && rig.broker.foreground());
     question.wait().unwrap();
-    more.cancel();
-    let _ = more.wait();
+    // A feed line running holds idle (a generation runs), not the user's.
+    *rig.host.facts.lock().unwrap() = Facts::default();
+    rig.broker.engines_changed();
+    // The paused lane's next look is within PAUSE_RECHECK (5 s).
+    let end = Instant::now() + Duration::from_secs(12);
+    while !rig
+        .broker
+        .status()
+        .running
+        .as_ref()
+        .is_some_and(|r| r.lane == Lane::Background)
+    {
+        assert!(Instant::now() < end, "the feed line never ran");
+        thread::sleep(Duration::from_millis(1));
+    }
+    assert!(rig.broker.holds_idle());
+    assert!(!rig.broker.foreground());
+    feed.wait().unwrap();
     until(|| !rig.broker.holds_idle());
+}
+
+/// ADR-0041 §6, amended: a 50-piece lane 4 burst inside the burst
+/// allowance runs back to back (the old duty cycle rested three times
+/// each piece's length between them: at least 50 × 20 + 49 × 60 ms).
+#[test]
+fn a_burst_inside_the_allowance_runs_at_full_rate() {
+    let rig = rig(20);
+    let began = Instant::now();
+    let tickets: Vec<Ticket> = (0..50)
+        .map(|n| {
+            rig.client
+                .submit(ask(AiJob::Feed, &format!("line {n}"), 100))
+        })
+        .collect();
+    for ticket in tickets {
+        ticket.wait().unwrap();
+    }
+    let took = began.elapsed();
+    assert_eq!(rig.fake.gens.load(Ordering::SeqCst), 50);
+    assert!(
+        took < Duration::from_millis(50 * 20 + 49 * 60),
+        "the burst rested: {took:?}"
+    );
 }

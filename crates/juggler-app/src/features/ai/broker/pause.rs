@@ -15,10 +15,16 @@
 //! Lanes 1 and 2 never pause for these facts. A fact the OS can't say
 //! (`None`) reads as fine, never as paused for good (D-52).
 //!
-//! **The duty cycle** (the idle-CPU budget): after a lane 4 generation,
-//! lane 4 rests three times as long as it took (at most 25 % of wall time
-//! on the model); after a lane 3 one, lane 3 rests as long (at most 50 %).
-//! A rest ends early for nothing.
+//! **The duty cycle** (the idle-CPU budget, ADR-0041 §6 and its
+//! amendment): it limits sustained load, not a burst. Each of lanes 3 and
+//! 4 holds a bucket of model time: up to [`BURST_ALLOWANCE`] runs back to
+//! back, and the bucket refills at the lane's duty rate while the lane
+//! waits (lane 4 one second per three of wall time, so at most 25 % of
+//! wall time on the model past the allowance; lane 3 one per one, at most
+//! 50 %). A lane whose bucket is spent rests until it holds some again; a
+//! rest ends early for nothing. The pauses above apply first.
+
+use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
@@ -177,55 +183,139 @@ impl Pause {
     }
 }
 
-/// The duty cycle's rests, in milliseconds on the broker's clock.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+/// Lanes 3 and 4 each run this much model time back to back before their
+/// duty rate holds them (a burst of feed lines after a pool's round runs
+/// at full speed; only a backlog past it rests).
+pub const BURST_ALLOWANCE: Duration = Duration::from_secs(60);
+
+/// Lane 4 waits three wall milliseconds for each millisecond of model
+/// time it earns back (at most 25 % of wall time past the allowance).
+pub const BACKGROUND_WAIT_PER_MS: u64 = 3;
+
+/// Lane 3 waits one wall millisecond for each (at most 50 %).
+pub const ATTENTION_WAIT_PER_MS: u64 = 1;
+
+/// One lane's bucket. Its credit is counted in milliseconds of waiting
+/// (model time × `per`), so the refill is one per wall millisecond and
+/// everything stays in whole numbers; a generation that runs past what
+/// was left leaves it below zero (the rest pays it back).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Bucket {
+    /// The credit at `at_ms`.
+    credit: i64,
+    /// When `credit` was last brought up to date: the end of the lane's
+    /// last generation.
+    at_ms: u64,
+    /// Wall milliseconds per millisecond of model time.
+    per: u64,
+}
+
+impl Bucket {
+    /// The most credit a bucket of `per` holds: [`BURST_ALLOWANCE`] of
+    /// model time.
+    const fn most(per: u64) -> i64 {
+        #[allow(
+            clippy::cast_possible_wrap,
+            clippy::cast_possible_truncation,
+            reason = "BURST_ALLOWANCE in milliseconds times 3 is 180 000"
+        )]
+        let most = (BURST_ALLOWANCE.as_millis() as u64 * per) as i64;
+        most
+    }
+
+    const fn full(per: u64) -> Self {
+        Self {
+            credit: Self::most(per),
+            at_ms: 0,
+            per,
+        }
+    }
+
+    /// The credit at `now_ms`, refilled one per wall millisecond since
+    /// `at_ms`, up to full.
+    fn at(self, now_ms: u64) -> i64 {
+        let waited = i64::try_from(now_ms.saturating_sub(self.at_ms)).unwrap_or(i64::MAX);
+        self.credit.saturating_add(waited).min(Self::most(self.per))
+    }
+
+    /// A generation of `ran_ms` ended at `now_ms`: the credit refills up
+    /// to its start only (the lane's own generation earns nothing), then
+    /// pays for it.
+    fn spend(&mut self, ran_ms: u64, now_ms: u64) {
+        let began = now_ms.saturating_sub(ran_ms).max(self.at_ms);
+        let cost = i64::try_from(ran_ms.saturating_mul(self.per)).unwrap_or(i64::MAX);
+        self.credit = self.at(began).saturating_sub(cost);
+        self.at_ms = now_ms.max(self.at_ms);
+    }
+
+    /// When the credit is above zero again, seen at `now_ms` (`None`
+    /// when it already is).
+    fn rests_until(self, now_ms: u64) -> Option<u64> {
+        if self.at(now_ms) > 0 {
+            return None;
+        }
+        let owed = u64::try_from(self.credit.saturating_neg()).unwrap_or(0);
+        Some(self.at_ms.saturating_add(owed).saturating_add(1))
+    }
+}
+
+/// The duty cycle's buckets, on the broker's clock (milliseconds).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Rest {
-    attention_until: u64,
-    background_until: u64,
+    attention: Bucket,
+    background: Bucket,
+}
+
+impl Default for Rest {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl Rest {
-    /// No rest.
+    /// Both buckets full: the first burst runs at full speed.
     #[must_use]
     pub const fn new() -> Self {
         Self {
-            attention_until: 0,
-            background_until: 0,
+            attention: Bucket::full(ATTENTION_WAIT_PER_MS),
+            background: Bucket::full(BACKGROUND_WAIT_PER_MS),
+        }
+    }
+
+    const fn bucket(&self, lane: Lane) -> Option<&Bucket> {
+        match lane {
+            Lane::Interactive | Lane::Agent => None,
+            Lane::Attention => Some(&self.attention),
+            Lane::Background => Some(&self.background),
         }
     }
 
     /// After a generation of `lane` that ran `ran_ms`, ending at `now_ms`:
-    /// lane 4 rests three times as long, lane 3 as long; lanes 1 and 2
-    /// never rest.
+    /// lanes 3 and 4 pay for it from their bucket; lanes 1 and 2 never
+    /// rest.
     pub fn after(&mut self, lane: Lane, ran_ms: u64, now_ms: u64) {
-        match lane {
-            Lane::Interactive | Lane::Agent => {}
-            Lane::Attention => {
-                self.attention_until = now_ms.saturating_add(ran_ms);
-            }
-            Lane::Background => {
-                self.background_until = now_ms.saturating_add(ran_ms.saturating_mul(3));
-            }
-        }
+        let bucket = match lane {
+            Lane::Interactive | Lane::Agent => return,
+            Lane::Attention => &mut self.attention,
+            Lane::Background => &mut self.background,
+        };
+        bucket.spend(ran_ms, now_ms);
     }
 
-    /// Whether `lane` rests at `now_ms`.
+    /// Whether `lane` rests at `now_ms`: its bucket is spent.
     #[must_use]
-    pub const fn resting(self, lane: Lane, now_ms: u64) -> bool {
-        match lane {
-            Lane::Interactive | Lane::Agent => false,
-            Lane::Attention => now_ms < self.attention_until,
-            Lane::Background => now_ms < self.background_until,
-        }
+    pub fn resting(self, lane: Lane, now_ms: u64) -> bool {
+        self.bucket(lane)
+            .is_some_and(|bucket| bucket.rests_until(now_ms).is_some())
     }
 
     /// When the next rest still running at `now_ms` ends (the actor wakes
     /// then).
     #[must_use]
     pub fn next_end(self, now_ms: u64) -> Option<u64> {
-        [self.attention_until, self.background_until]
+        [self.attention, self.background]
             .into_iter()
-            .filter(|&until| until > now_ms)
+            .filter_map(|bucket| bucket.rests_until(now_ms))
             .min()
     }
 }
@@ -349,48 +439,149 @@ mod tests {
         assert!(!pause.busy());
     }
 
-    #[test]
-    fn the_duty_cycle_rests_lane_four_three_times_and_lane_three_once() {
-        let mut rest = Rest::new();
-        rest.after(Lane::Background, 1_000, 10_000);
-        assert!(rest.resting(Lane::Background, 12_999));
-        assert!(!rest.resting(Lane::Background, 13_000));
-        assert!(!rest.resting(Lane::Attention, 11_000));
-        assert_eq!(rest.next_end(10_000), Some(13_000));
-        rest.after(Lane::Attention, 2_000, 20_000);
-        assert!(rest.resting(Lane::Attention, 21_999));
-        assert!(!rest.resting(Lane::Attention, 22_000));
-        // Lanes 1 and 2 never rest.
-        rest.after(Lane::Interactive, 5_000, 30_000);
-        rest.after(Lane::Agent, 5_000, 30_000);
-        assert!(!rest.resting(Lane::Interactive, 30_001));
-        assert!(!rest.resting(Lane::Agent, 30_001));
-        assert_eq!(rest.next_end(30_000), None);
+    const ALLOWANCE_MS: u64 = 60_000;
+
+    /// Runs generations of `lane` back to back as the actor would (each
+    /// starts the moment its lane may run), from `now`, with `idle` wall
+    /// time before each; returns the end and the model time.
+    fn drive(rest: &mut Rest, lane: Lane, now: u64, runs: &[(u64, u64)]) -> (u64, u64) {
+        let (mut now, mut busy) = (now, 0);
+        for &(idle, ran) in runs {
+            now += idle;
+            while rest.resting(lane, now) {
+                now = rest.next_end(now).unwrap_or(now + 1);
+            }
+            assert!(!rest.resting(lane, now), "{lane:?} at {now}");
+            now += ran;
+            busy += ran;
+            rest.after(lane, ran, now);
+        }
+        (now, busy)
     }
 
-    /// Over a long run of back-to-back lane 4 generations, the model is
-    /// busy at most a quarter of the wall time; lane 3 at most half.
     #[test]
-    fn the_duty_cycle_keeps_the_budget() {
-        for (lane, most) in [(Lane::Background, 0.25), (Lane::Attention, 0.5)] {
+    fn a_burst_inside_the_allowance_runs_back_to_back_then_the_duty_rate_holds() {
+        // Lane 4: 50 feed lines of 1.1 s (the real model's) are 55 s, inside
+        // the allowance: no rest between them.
+        let mut rest = Rest::new();
+        let mut now = 5_000;
+        for _ in 0..50 {
+            assert!(!rest.resting(Lane::Background, now), "at {now}");
+            now += 1_100;
+            rest.after(Lane::Background, 1_100, now);
+        }
+        // 5 s of credit left: four more, the fifth spends it.
+        for _ in 0..5 {
+            assert!(!rest.resting(Lane::Background, now));
+            now += 1_100;
+            rest.after(Lane::Background, 1_100, now);
+        }
+        // Spent (0.5 s over): it rests three times that, then runs one
+        // more and rests three times as long as it took.
+        assert!(rest.resting(Lane::Background, now));
+        assert_eq!(rest.next_end(now), Some(now + 1_500 + 1));
+        now += 1_501;
+        assert!(!rest.resting(Lane::Background, now));
+        now += 1_000;
+        rest.after(Lane::Background, 1_000, now);
+        assert!(rest.resting(Lane::Background, now + 2_999));
+        assert!(!rest.resting(Lane::Background, now + 3_001));
+        // Lane 3 is untouched by lane 4's spending, and pays one for one.
+        assert!(!rest.resting(Lane::Attention, now));
+        rest.after(Lane::Attention, ALLOWANCE_MS + 2_000, now + 70_000);
+        assert!(rest.resting(Lane::Attention, now + 71_999));
+        assert!(!rest.resting(Lane::Attention, now + 72_001));
+        // Lanes 1 and 2 never rest.
+        rest.after(Lane::Interactive, 500_000, now);
+        rest.after(Lane::Agent, 500_000, now);
+        assert!(!rest.resting(Lane::Interactive, now));
+        assert!(!rest.resting(Lane::Agent, now));
+    }
+
+    #[test]
+    fn the_bucket_refills_only_while_the_lane_waits() {
+        // Two 30 s generations back to back spend the whole allowance: the
+        // first one's own run earned nothing back.
+        let mut rest = Rest::new();
+        rest.after(Lane::Background, 30_000, 30_000);
+        assert!(!rest.resting(Lane::Background, 30_000));
+        rest.after(Lane::Background, 30_000, 60_000);
+        assert!(rest.resting(Lane::Background, 60_000));
+        // Ten minutes of waiting fills it, and no further: a 60 s
+        // generation then spends it all.
+        assert!(!rest.resting(Lane::Background, 60_001));
+        rest.after(Lane::Background, 60_000, 720_000);
+        assert!(rest.resting(Lane::Background, 720_000));
+        assert_eq!(rest.next_end(720_000), Some(720_001));
+    }
+
+    proptest::proptest! {
+        /// Whatever the generations and the gaps between them, the model
+        /// time of lane 4 is at most the allowance, plus a third of the time
+        /// it waited, plus its longest run (the one that overdrew); lane 3
+        /// at most the allowance plus the time it waited plus its longest.
+        #[test]
+        fn the_duty_cycle_keeps_the_budget(
+            runs in proptest::collection::vec((0_u64..20_000, 1_u64..8_000), 1..300),
+            lane_four in proptest::bool::ANY,
+        ) {
+            let (lane, per) = if lane_four {
+                (Lane::Background, BACKGROUND_WAIT_PER_MS)
+            } else {
+                (Lane::Attention, ATTENTION_WAIT_PER_MS)
+            };
             let mut rest = Rest::new();
-            let (mut now, mut busy) = (0_u64, 0_u64);
-            for n in 0..200_u64 {
-                while rest.resting(lane, now) {
-                    now += 1;
+            let (end, busy) = drive(&mut rest, lane, 0, &runs);
+            let waited = end - busy;
+            let longest = runs.iter().map(|r| r.1).max().unwrap_or(0);
+            proptest::prop_assert!(
+                busy * per <= ALLOWANCE_MS * per + waited + longest * per,
+                "busy {busy} waited {waited}"
+            );
+        }
+
+        /// A burst whose model time fits the allowance, after the lane was
+        /// quiet long enough to fill it, never rests.
+        #[test]
+        fn a_burst_inside_the_allowance_never_rests(
+            runs in proptest::collection::vec(1_u64..3_000, 1..60),
+            before in proptest::collection::vec(1_u64..3_000, 0..40),
+        ) {
+            let mut rest = Rest::new();
+            // Earlier work, its rest, then a quiet three minutes: full
+            // again.
+            let (mut now, _) = drive(
+                &mut rest,
+                Lane::Background,
+                0,
+                &before.iter().map(|&r| (0, r)).collect::<Vec<_>>(),
+            );
+            now = rest.next_end(now).unwrap_or(now) + ALLOWANCE_MS * BACKGROUND_WAIT_PER_MS;
+            let mut total = 0;
+            for ran in runs {
+                if total + ran > ALLOWANCE_MS {
+                    break;
                 }
-                let ran = 500 + (n * 37) % 1_500;
+                proptest::prop_assert!(!rest.resting(Lane::Background, now), "at {now}");
                 now += ran;
-                busy += ran;
-                rest.after(lane, ran, now);
+                total += ran;
+                rest.after(Lane::Background, ran, now);
             }
-            // The last generation's rest is part of its wall time.
-            while rest.resting(lane, now) {
-                now += 1;
-            }
+        }
+
+        /// Past the allowance, a long backlog's share of wall time on the
+        /// model tends to the duty rate: over an hour of one-second lines,
+        /// at most a quarter plus the allowance's share.
+        #[test]
+        fn a_backlog_past_the_allowance_rests_at_the_duty_rate(ran in 200_u64..4_000) {
+            let mut rest = Rest::new();
+            let n = usize::try_from(3_600_000 / ran).unwrap_or(1);
+            let (end, busy) = drive(&mut rest, Lane::Background, 0, &vec![(0, ran); n]);
             #[allow(clippy::cast_precision_loss, reason = "a test's ratio")]
-            let share = busy as f64 / now as f64;
-            assert!(share <= most + 1e-9, "{lane:?}: {share}");
+            let share = (busy - ALLOWANCE_MS - ran) as f64 / (end - ALLOWANCE_MS - ran) as f64;
+            proptest::prop_assert!(share <= 0.25 + 1e-9, "{share}");
+            // And it does run at that rate, not slower.
+            proptest::prop_assert!(share >= 0.2, "{share}");
         }
     }
 }
