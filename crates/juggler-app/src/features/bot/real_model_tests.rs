@@ -321,11 +321,33 @@ impl crate::features::bot::model::BotModel for Recording<'_> {
         request: &crate::features::ai::engine::Request,
         stop: &crate::features::ai::engine::Stop,
     ) -> Result<crate::features::ai::run::Generated, crate::features::ai::run::AiFailure> {
-        let generated = self.live.generate(request, stop)?;
-        self.seen
-            .borrow_mut()
-            .push((request.clone(), generated.draft.text.clone()));
+        self.generate_in(request, stop, None)
+    }
+
+    // ADR-0040 step 15: the gate asks through the agent loop as Bot does,
+    // each step kept like any generation.
+    fn generate_in(
+        &self,
+        request: &crate::features::ai::engine::Request,
+        stop: &crate::features::ai::engine::Stop,
+        lane: Option<crate::features::ai::broker::Lane>,
+    ) -> Result<crate::features::ai::run::Generated, crate::features::ai::run::AiFailure> {
+        let generated = self.live.generate_in(request, stop, lane)?;
+        let written = if generated.draft.calls.is_empty() {
+            generated.draft.text.clone()
+        } else {
+            serde_json::to_string(&generated.draft.calls).unwrap_or_default()
+        };
+        self.seen.borrow_mut().push((request.clone(), written));
         Ok(generated)
+    }
+
+    fn tool_protocol(&self) -> crate::features::ai::engine::ToolProtocol {
+        self.live.tool_protocol()
+    }
+
+    fn runs_steps(&self) -> bool {
+        self.live.runs_steps()
     }
 }
 
