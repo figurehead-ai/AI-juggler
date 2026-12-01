@@ -242,7 +242,7 @@ contain.
 | `app.launch` | counter | — | a weekly count (at most 10,000) |
 | `app.recovered_after_crash` | counter | — | a weekly count (at most 10,000) |
 | `error.class` | counter | `area`: `adapter` · `supervisor` · `storage` · `switch` · `fleet` · `updater` · `ui`; `code`: `parse_failed` · `io_error` · `permission_denied` · `timeout` · `not_found` · `version_unsupported` · `db_locked` · `db_corrupt` · `network` · `signature_invalid` · `spawn_failed` · `pty_failed` · `invalid_state` · `other` | a weekly count (at most 10,000) |
-| `update.flow` | counter | `step`: `prompt_shown` · `installed` · `failed` (`deferred` was the update banner's "Not now", gone since 0.5.4's update mark: counted from the app's own update steps only); `reason`: `none` · `network` · `signature` · `checksum` · `disk` · `other` | a weekly count (at most 10,000) |
+| `update.flow` | counter | `step`: `prompt_shown` · `installed` · `deferred` · `failed`; `reason`: `none` · `network` · `signature` · `checksum` · `disk` · `other` | a weekly count (at most 10,000) |
 | `storage.migration` | counter | `outcome`: `ok` · `failed` | a weekly count (at most 10,000) |
 | `stats.dropped` | counter | — | a weekly count (at most 10,000) |
 | `stats.truncated` | counter | — | a weekly count (at most 10,000) |
