@@ -96,6 +96,22 @@ fn the_upgrade_from_v57_keeps_every_row_and_leaves_the_new_columns_empty() {
     upgrade_keeps_rows_from(57);
 }
 
+/// H51: V58 is safe to run again. An open that recovers after a crash or a
+/// quit during the upgrade, or a re-run from an older version, runs it a
+/// second time over tables that already have its columns.
+#[test]
+fn v58_is_safe_to_run_again() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = dir.path().join("juggler.sqlite");
+    drop(Storage::open(&db).unwrap());
+    Connection::open(&db)
+        .unwrap()
+        .pragma_update(None, "user_version", 57)
+        .unwrap();
+    let storage = Storage::open(&db).expect("V58 again");
+    assert_eq!(storage.user_version().unwrap(), Storage::schema_version());
+}
+
 #[test]
 fn a_database_newer_than_this_build_is_refused() {
     let dir = tempfile::tempdir().unwrap();

@@ -34,6 +34,7 @@ pub mod foreign;
 mod identity;
 pub mod memory;
 mod messages;
+mod migrate;
 mod notices;
 mod pool_canvas;
 mod pools;
@@ -1084,34 +1085,6 @@ impl Storage {
     }
 
     /// Runs pending forward migrations from the current schema version; `true` when any ran.
-    fn migrate(&self, current: i64) -> Result<bool, CoreError> {
-        let supported = i64::try_from(MIGRATIONS.len()).unwrap_or(i64::MAX);
-        if current > supported {
-            return Err(CoreError::SchemaTooNew {
-                found: current,
-                supported,
-            });
-        }
-        // A negative user_version means a tampered database; treating it as 0
-        // re-runs migrations and fails cleanly on the existing tables.
-        let applied = usize::try_from(current).unwrap_or(0);
-        for (idx, sql) in MIGRATIONS.iter().enumerate().skip(applied) {
-            let version = i64::try_from(idx).unwrap_or(0) + 1;
-            // The write lock first (IMMEDIATE), so the busy wait applies: a
-            // migration that reads before it writes (V50) can't upgrade a
-            // read lock while another connection writes; SQLite refuses
-            // that at once rather than wait.
-            let tx = rusqlite::Transaction::new_unchecked(
-                &self.conn,
-                rusqlite::TransactionBehavior::Immediate,
-            )?;
-            tx.execute_batch(sql)?;
-            tx.pragma_update(None, "user_version", version)?;
-            tx.commit()?;
-        }
-        Ok(applied < MIGRATIONS.len())
-    }
-
     /// Repository for [`crate::model::Account`] rows.
     #[must_use]
     pub fn accounts(&self) -> AccountsRepo<'_> {
