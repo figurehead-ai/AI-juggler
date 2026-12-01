@@ -632,9 +632,18 @@ fn naming_a_page_s_sessions_stays_inside_the_page_budget() {
     let mut cursor: Option<String> = None;
     let (mut slowest, mut slowest_names) = (Duration::ZERO, Duration::ZERO);
     for _ in 0..10 {
-        let started = Instant::now();
+        // H52 (0.5.4): each page's cost is the fastest of three reads of it,
+        // as H31 does for the page test above: under preflight's parallel
+        // load one read went 339 ms against ~30 ms alone, which measured
+        // the scheduler, not the page.
+        let mut cost = Duration::MAX;
+        for _ in 0..3 {
+            let started = Instant::now();
+            let _ = feed(&state, cursor.as_deref());
+            cost = cost.min(started.elapsed());
+        }
+        slowest = slowest.max(cost);
         let mut page = feed(&state, cursor.as_deref());
-        slowest = slowest.max(started.elapsed());
         assert_eq!(page.items.len(), 30);
         let named = Instant::now();
         super::commands::name_sessions(&state, &mut page.items);
@@ -653,7 +662,7 @@ fn naming_a_page_s_sessions_stays_inside_the_page_budget() {
         cursor = page.next_cursor;
     }
     eprintln!(
-        "feed_page_impl with names, 5,000 events over 2,000 sessions: slowest of 10 pages {slowest:?}, its naming {slowest_names:?}"
+        "feed_page_impl with names, 5,000 events over 2,000 sessions: slowest of 10 pages (best of 3 reads each) {slowest:?}, its naming {slowest_names:?}"
     );
     assert!(
         slowest <= Duration::from_millis(250),
