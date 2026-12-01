@@ -432,13 +432,29 @@ pub enum BotShortcut {
 #[ts(export, export_to = "../../../ui/src/types/generated/")]
 pub struct BotLooked {
     /// `everything` (every session, task and pool), `accounts`, `scope`
-    /// (the chip's), `subject` (the record the question named).
+    /// (the chip's), `subject` (the record the question named), `run`
+    /// (ADR-0040 §10: the agent loop's own reads).
     pub reach: String,
     /// The scope or the subject, by kind and name.
     pub scope: Option<BotScope>,
     /// Memories used (the receipt's count).
     #[serde(default)]
     pub memories: u32,
+    /// ADR-0040 §6.1: the run that answered, by id (its steps are read
+    /// with it).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional = nullable)]
+    pub run: Option<String>,
+    /// The run's steps that read or delegated (its tools, sub-agents and
+    /// notes), counted by code.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional = nullable)]
+    pub steps: Option<u32>,
+    /// ADR-0040 §2.6: the distinct records the run's tools returned
+    /// ("Checked against N records"), counted by code.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional = nullable)]
+    pub records: Option<u32>,
 }
 
 /// A written answer (Beta, ADR-0034 §6.5): shown only when every name,

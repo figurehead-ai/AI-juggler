@@ -24,7 +24,7 @@ use crate::state::AppState;
 /// The longest question taken, in characters (ADR-0037 §1.6).
 pub const QUESTION_MAX: usize = 600;
 
-fn memory_error(error: juggler_core::storage::memory::MemoryError) -> AppError {
+pub(super) fn memory_error(error: juggler_core::storage::memory::MemoryError) -> AppError {
     match error {
         juggler_core::storage::memory::MemoryError::Core(core) => AppError::from(core),
         other => AppError::Validation {
@@ -104,6 +104,28 @@ fn refs_of(input: &BotAskInput) -> Vec<super::dto::BotRef> {
 fn last_scope(state: &AppState) -> Option<super::dto::BotScope> {
     let newest = topic_turns(state, 1).ok()?.into_iter().next()?;
     serde_json::from_str::<Meta>(&newest.entities).ok()?.scope
+}
+
+/// ADR-0040 §7: the chips the topic's newest turn was asked with, for a
+/// follow-up that refers back ("is it done yet?"), read again by id.
+fn last_refs(state: &AppState) -> Vec<super::dto::BotRef> {
+    topic_turns(state, 1)
+        .ok()
+        .and_then(|turns| turns.into_iter().next())
+        .and_then(|newest| serde_json::from_str::<Meta>(&newest.entities).ok())
+        .map(|meta| meta.refs)
+        .unwrap_or_default()
+}
+
+/// The topic's questions as kept, oldest first.
+fn topic_questions(state: &AppState) -> Vec<String> {
+    let mut words: Vec<String> = topic_turns(state, 12)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|turn| turn.question)
+        .collect();
+    words.reverse();
+    words
 }
 
 /// The current topic: a New topic started after the newest turn, else
@@ -260,6 +282,37 @@ fn ask_turn(
         .then(|| asked.to_owned());
     if let Some(words) = reading.remember.as_deref().or(alias.as_deref()) {
         return remember_turn(state, &world, &question, words, secret, meta);
+    }
+    // ADR-0040 §13 step 15: Bot answers through the agent loop. The
+    // single-shot path below answers when the engine can't run guided
+    // steps, no `BotStep` row fits its window, or `bot_agent` is off.
+    if super::run_turn::on(model) {
+        let follow_up = super::question::refers_back(asked);
+        let earlier = if follow_up {
+            history(state)?
+        } else {
+            Vec::new()
+        };
+        let mut user_words = topic_questions(state);
+        user_words.push(question.clone());
+        let ask = super::run_turn::Ask {
+            question: &question,
+            asked,
+            refs: if refs.is_empty() && follow_up {
+                last_refs(state)
+            } else {
+                refs.clone()
+            },
+            scope: scope.clone(),
+            meta: meta.clone(),
+            world: &world,
+            history: &earlier,
+            user_words,
+            linked: used.iter().map(|(_, subject)| subject.clone()).collect(),
+        };
+        if let Some(info) = super::run_turn::answer(state, model, stop, ask)? {
+            return Ok(info);
+        }
     }
     let memory: Vec<_> = used.iter().map(|(info, _)| info.clone()).collect();
     // 0.5.2 G16: the topic's last exchanges, and the topic's seed for the
@@ -498,7 +551,7 @@ fn keep_turn(
 
 /// AJ-E3804 R3: a stopped ask: its question (with the chip it rode on)
 /// and Stopped; no answer, no records, no cites.
-fn stopped_turn(
+pub(super) fn stopped_turn(
     state: &Arc<AppState>,
     world: &World,
     question: &str,
@@ -827,6 +880,74 @@ pub async fn bot_ask(
 #[tauri::command]
 pub async fn bot_stop(ask: String) -> AppResult<bool> {
     Ok(bot_stop_impl(&ask))
+}
+
+/// The app, kept by the first job command (ADR-0040 §6.5): before a
+/// window asked about a run, no one listens and nothing is pushed.
+static WINDOW: std::sync::OnceLock<tauri::AppHandle> = std::sync::OnceLock::new();
+
+/// A run took a step or changed state: the window is told
+/// (`AppEvent::BotRunChanged`), when one asked about runs.
+pub(super) fn run_changed(changed: &super::background::BotRunChanged) {
+    use crate::events::{AppEvent, EmitEvent};
+    if let Some(app) = WINDOW.get() {
+        app.emit_event(AppEvent::BotRunChanged, changed.clone());
+    }
+}
+
+/// Starts a background job for the turn `turn` (ADR-0040 §6.3, the
+/// user's Start on its confirm card): its question is the job's goal.
+/// The job's id.
+///
+/// # Errors
+///
+/// As [`ai_ready_or_refuse`] and [`super::background::start`].
+#[tauri::command]
+pub async fn bot_job_start(
+    app: tauri::AppHandle,
+    state: tauri::State<'_, Arc<AppState>>,
+    turn: String,
+) -> AppResult<String> {
+    let _ = WINDOW.set(app);
+    crate::ipc::blocking(state.inner(), "Bot", move |state| {
+        ai_ready_or_refuse(state)?;
+        super::background::start(state, &turn)
+    })
+    .await
+}
+
+/// Stops the background job `job` by id (ADR-0040 §6.4): whether it was
+/// live.
+///
+/// # Errors
+///
+/// As [`super::background::stop`].
+#[tauri::command]
+pub async fn bot_job_stop(state: tauri::State<'_, Arc<AppState>>, job: String) -> AppResult<bool> {
+    crate::ipc::blocking(state.inner(), "Bot", move |state| {
+        super::background::stop(state, &job)
+    })
+    .await
+}
+
+/// A run's steps, a page at a time (ADR-0040 §6.5); the window is told
+/// of the run's next steps from here on.
+///
+/// # Errors
+///
+/// As [`super::background::steps`].
+#[tauri::command]
+pub async fn bot_run_steps(
+    app: tauri::AppHandle,
+    state: tauri::State<'_, Arc<AppState>>,
+    run: String,
+    page: crate::paging::PageRequest,
+) -> AppResult<crate::paging::Page<super::background::BotStepLineInfo>> {
+    let _ = WINDOW.set(app);
+    crate::ipc::blocking(state.inner(), "Bot", move |state| {
+        super::background::steps(state, &run, &page)
+    })
+    .await
 }
 
 /// The topic's running totals (see [`bot_topic_usage_impl`]).

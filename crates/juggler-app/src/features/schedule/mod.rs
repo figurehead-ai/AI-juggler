@@ -43,6 +43,8 @@ pub fn handlers() -> registry::Registry {
     let mut registry = registry::Registry::default();
     let _ = registry.register(Arc::new(reminder::Reminder));
     let _ = registry.register(crate::features::watches::durable::handler());
+    // ADR-0040 §6.3 (AJ-E3836): Bot's background jobs, one slice a run.
+    let _ = registry.register(Arc::new(crate::features::bot::background::BotJob));
     upkeep::register(&mut registry);
     registry
 }

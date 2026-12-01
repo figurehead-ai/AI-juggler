@@ -1121,6 +1121,9 @@ fn usage_answer(model: &dyn BotModel, asked: &Asked<'_>, answer: &mut Answer) ->
             .to_owned(),
             scope: asked.scope.cloned(),
             memories: 0,
+            run: None,
+            steps: None,
+            records: None,
         },
     };
     let said = super::usage::note(&verdict, asked.reading.lang);

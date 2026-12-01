@@ -105,25 +105,27 @@ const fn ended(outcome: &Outcome) -> (&'static str, &'static str) {
         Outcome::Stopped => ("stopped", "stopped"),
         Outcome::Failed(_) => ("failed", "failed"),
         Outcome::NoRow => ("done", "no_row"),
+        Outcome::Sliced => ("running", "sliced"),
+        Outcome::Paused => ("paused", "paused"),
     }
 }
 
-/// Keeps a finished run with its steps (§6.1): its row, each step, and
-/// its end, the resume-only text emptied. The run's id.
+/// Keeps a finished run as `id` with its steps (§6.1): its row, each
+/// step, and its end, the resume-only text emptied.
 ///
 /// # Errors
 ///
 /// Storage failures (an unknown topic or turn).
 pub fn keep_run(
     state: &Arc<AppState>,
+    id: &str,
     conversation_id: &str,
     turn_id: Option<&str>,
     kind: RunKind,
     goal: &Goal,
     end: &RunEnd,
-) -> AppResult<String> {
+) -> AppResult<()> {
     let now = state.notifier.clock().now;
-    let id = fresh_id(now);
     let refs: Vec<IssuedKept<'_>> = goal
         .chips
         .iter()
@@ -149,7 +151,7 @@ pub fn keep_run(
     let storage = state.storage.lock().map_err(|_| AppError::StatePoisoned)?;
     let repo = storage.bot_jobs();
     repo.insert(&NewBotJob {
-        id: &id,
+        id,
         kind: kind.word(),
         parent_id: None,
         conversation_id,
@@ -163,11 +165,11 @@ pub fn keep_run(
     })
     .map_err(AppError::from)?;
     for step in &end.steps {
-        repo.append_step(&step_row(&id, step, now))
+        repo.append_step(&step_row(id, step, now))
             .map_err(AppError::from)?;
     }
     repo.progress(
-        &id,
+        id,
         &BotJobProgress {
             state: "running",
             issued: &serde_json::to_string(&issued).unwrap_or_else(|_| "[]".to_owned()),
@@ -192,9 +194,9 @@ pub fn keep_run(
         .ok(),
         _ => None,
     };
-    repo.end(&id, run_state, outcome, result.as_deref(), now)
+    repo.end(id, run_state, outcome, result.as_deref(), now)
         .map_err(AppError::from)?;
-    Ok(id)
+    Ok(())
 }
 
 #[cfg(test)]
@@ -249,10 +251,13 @@ mod tests {
             now_ms: NOW,
             stop: &stop,
             user_words: &[],
+            drafts: true,
         };
         let end = run(&cx, &goal, &fake, &mut NoSink);
-        let id = keep_run(
+        let id = super::fresh_id(NOW);
+        keep_run(
             &state,
+            &id,
             &turn.topic,
             Some(&turn.id),
             RunKind::Turn,

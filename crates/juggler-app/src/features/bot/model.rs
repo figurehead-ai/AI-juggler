@@ -51,6 +51,13 @@ pub trait BotModel {
     fn tool_protocol(&self) -> ToolProtocol {
         ToolProtocol::Json
     }
+
+    /// ADR-0040 §8: the engine runs the agent loop's guided steps (every
+    /// engine with guided output can). One that can't answers single-shot,
+    /// as does a window under 4,096 tokens (no `BotStep` row fits).
+    fn runs_steps(&self) -> bool {
+        false
+    }
 }
 
 /// The app's model: Bot's job through `service`'s broker, for one
@@ -94,6 +101,12 @@ impl BotModel for Live<'_> {
     fn tool_protocol(&self) -> ToolProtocol {
         crate::features::ai::service::route_on(self.service, self.state, AiJob::Bot.job())
             .map_or(ToolProtocol::Json, |routed| routed.tools)
+    }
+
+    /// Both engines AI Juggler runs (Apple's model, the local helper) hold
+    /// a generation to a guided shape.
+    fn runs_steps(&self) -> bool {
+        true
     }
 
     fn generate_in(

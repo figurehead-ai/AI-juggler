@@ -350,7 +350,8 @@ impl<'a> BotJobsRepo<'a> {
             .optional()?)
     }
 
-    /// A run's progress after a step; whether it was found.
+    /// A run's progress after a step; whether it was found live (an ended
+    /// run, a job stopped while its slice ran, is never written again).
     ///
     /// # Errors
     ///
@@ -360,7 +361,7 @@ impl<'a> BotJobsRepo<'a> {
             "UPDATE bot_jobs SET state = ?2, issued = ?3, scratchpad = ?4, used_steps = ?5,
                 used_tools = ?6, used_tokens = ?7, used_ms = ?8, records_checked = ?9,
                 has_agent_words = max(has_agent_words, ?10), updated_ms = ?11
-             WHERE id = ?1",
+             WHERE id = ?1 AND ended_ms IS NULL",
             params![
                 id,
                 now.state,

@@ -116,6 +116,7 @@ impl BotModel for Fake {
     fn status(&self) -> AiEngineStatusInfo {
         AiEngineStatusInfo {
             state: AiEngineState::Running,
+            model_id: Some("apple-on-device".to_owned()),
             model_name: Some("Apple's on-device model".to_owned()),
             short_name: Some("Apple on-device".to_owned()),
             engine: Some("apple_builtin".to_owned()),
@@ -123,6 +124,12 @@ impl BotModel for Fake {
             context_tokens: Some(self.window),
             ..AiEngineStatusInfo::default()
         }
+    }
+
+    /// In step mode only: the rule answers as an engine without guided
+    /// steps does (the single-shot path, ADR-0040 §8).
+    fn runs_steps(&self) -> bool {
+        !self.script.is_empty()
     }
 
     fn generate_in(

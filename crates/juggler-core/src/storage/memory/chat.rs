@@ -179,9 +179,33 @@ impl<'c> ChatHistory<'c> {
     ///
     /// Storage failures.
     pub fn append(&self, turn: &NewTurn<'_>) -> Result<Turn, MemoryError> {
+        self.append_to(None, turn)
+    }
+
+    /// ADR-0040 §6.6: keeps one turn in the topic `topic` (a background
+    /// job posts its result into the topic it was started in, whichever
+    /// topic is current now). `NotFound` when that topic is gone.
+    ///
+    /// # Errors
+    ///
+    /// Storage failures; the topic is gone.
+    pub fn append_in(&self, topic: &str, turn: &NewTurn<'_>) -> Result<Turn, MemoryError> {
+        self.append_to(Some(topic), turn)
+    }
+
+    fn append_to(&self, topic: Option<&str>, turn: &NewTurn<'_>) -> Result<Turn, MemoryError> {
         let _hold = SecureHold::on(self.conn)?;
         let tx = write_transaction(self.conn)?;
-        let (topic, titled) = match Self::current_topic(&tx)? {
+        let found = match topic {
+            None => Self::current_topic(&tx)?,
+            // A gone topic is an error, never a new one opened.
+            Some(id) => Some(tx.query_row(
+                "SELECT id, title_turn FROM chat_conversations WHERE id = ?1",
+                [id],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )?),
+        };
+        let (topic, titled) = match found {
             Some((id, title_turn)) => (id, title_turn.is_some()),
             None => (Self::open_topic(&tx, turn.at_ms)?, false),
         };

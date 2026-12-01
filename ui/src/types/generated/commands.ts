@@ -26,6 +26,7 @@ import type { BotCountInfo } from "./BotCountInfo";
 import type { BotFoundInfo } from "./BotFoundInfo";
 import type { BotMemoriesInfo } from "./BotMemoriesInfo";
 import type { BotPageInfo } from "./BotPageInfo";
+import type { BotStepLineInfo } from "./BotStepLineInfo";
 import type { BotTopicInfo } from "./BotTopicInfo";
 import type { BotTopicUsageInfo } from "./BotTopicUsageInfo";
 import type { BotTurnInfo } from "./BotTurnInfo";
@@ -451,12 +452,18 @@ export interface Commands {
   bot_find: { args: { words: string }; result: BotFoundInfo[] };
   /** Write features::bot::commands::bot_forget */
   bot_forget: { args: { key: string }; result: void };
+  /** Write features::bot::commands::bot_job_start */
+  bot_job_start: { args: { turn: string }; result: string };
+  /** Write features::bot::commands::bot_job_stop */
+  bot_job_stop: { args: { job: string }; result: boolean };
   /** Read features::bot::commands::bot_memories */
   bot_memories: { args: Record<string, never>; result: BotMemoriesInfo };
   /** Write features::bot::commands::bot_new_topic */
   bot_new_topic: { args: Record<string, never>; result: BotTopicInfo };
   /** Read features::bot::commands::bot_page */
   bot_page: { args: { beforeMs?: number | null; beforeId?: string | null; limit?: number | null }; result: BotPageInfo };
+  /** Read features::bot::commands::bot_run_steps */
+  bot_run_steps: { args: { run: string; page: PageRequest }; result: Page<BotStepLineInfo> };
   /** Read features::bot::search::bot_search */
   bot_search: { args: { text: string }; result: SearchRecordsInfo };
   /** Write features::bot::commands::bot_stop */

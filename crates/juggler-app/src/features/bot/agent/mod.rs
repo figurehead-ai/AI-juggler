@@ -50,12 +50,12 @@ use crate::features::bot::model::BotModel;
 use crate::features::bot::usage::Verdict;
 use crate::features::flags::Flag;
 
-/// The loop's compiled flag (ADR-0040 §13 step 10): off, so today's path
-/// still answers; step 15 turns it on. The remote file may only turn it
-/// off.
+/// The loop's compiled flag (ADR-0040 §13): built off at step 10, on
+/// from step 15 (Bot answers through the loop). The remote file may only
+/// turn it off, and Bot then answers single-shot as before.
 pub const BOT_AGENT: Flag = Flag {
     name: "bot_agent",
-    default: false,
+    default: true,
     remote: RemoteMode::OffOnly,
 };
 
@@ -97,6 +97,9 @@ pub struct RunCx<'a> {
     pub stop: &'a Stop,
     /// The user's own words in this topic, newest last.
     pub user_words: &'a [String],
+    /// Draft tools may be offered: the window can show a run's draft as
+    /// its confirm card (D-127: never an option the setup can't use).
+    pub drafts: bool,
 }
 
 /// A step's kind (ADR-0040 §2.1).
@@ -200,6 +203,12 @@ pub enum Outcome {
     /// No budget row fits the engine's window: the single-shot path
     /// answers (§8).
     NoRow,
+    /// A background job's slice used its share (§6.3): the job goes on in
+    /// its next slice, everything a step reads kept.
+    Sliced,
+    /// A background job's step waited past its ticket's deadline (lane 4
+    /// paused while the Mac is busy, §6.3): the job pauses, not fails.
+    Paused,
 }
 
 impl Outcome {
@@ -214,6 +223,8 @@ impl Outcome {
             Self::Stopped => "stopped",
             Self::Failed(_) => "failed",
             Self::NoRow => "no_row",
+            Self::Sliced => "sliced",
+            Self::Paused => "paused",
         }
     }
 }
@@ -235,10 +246,13 @@ pub struct RunEnd {
     pub model_name: Option<String>,
     /// A Draft tool's card.
     pub draft: Option<ConfirmDraft>,
+    /// The scratchpad at the end (a sliced job keeps it for its next
+    /// slice; emptied when the run ends).
+    pub notes: Vec<Note>,
 }
 
 /// A note in the scratchpad (§2.5): working memory, never evidence.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, serde::Deserialize)]
 pub struct Note {
     /// At most 200 characters, through the secret pass and the guard.
     pub text: String,
@@ -256,6 +270,46 @@ const TIMEOUT_GRACE: u32 = 5;
 /// Three steps in a row with no new record and no note end the run as a
 /// budget does.
 const NO_PROGRESS: u32 = 3;
+
+/// A background job's slice (§6.3): steps run until this much work, then
+/// the job re-arms its schedule and goes on in the next slice, so no
+/// scheduler worker is held for the whole job.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Slice {
+    /// Model steps in one slice.
+    pub steps: u32,
+    /// Milliseconds of work in one slice.
+    pub ms: u64,
+}
+
+/// §6.3's slice: 8 model steps or 60 s of work.
+pub const SLICE: Slice = Slice {
+    steps: 8,
+    ms: 60_000,
+};
+
+/// What a run carries from one slice to the next (§6.4): everything a
+/// step reads, rebuilt from the job's row and its steps, since the
+/// context is rebuilt every step anyway.
+#[derive(Clone, Debug, Default)]
+pub struct Carried {
+    /// The ref table: the chips and every row issued, in order.
+    pub refs: RefTable,
+    /// The scratchpad.
+    pub notes: Vec<Note>,
+    /// Earlier results' code-written summaries, oldest first.
+    pub earlier: Vec<String>,
+    /// One code-written line per earlier step, oldest first.
+    pub ledger: Vec<String>,
+    /// The calls that ran: name, arguments, times asked, summary.
+    pub seen: Vec<(String, String, u32, String)>,
+    /// What the run used so far.
+    pub used: Used,
+    /// Steps already kept (the next step's number follows them).
+    pub done: u32,
+    /// The last step kept is a `wait`: a pause writes no second one.
+    pub waiting: bool,
+}
 
 /// The run's state.
 struct Run<'a, 'm> {
@@ -286,6 +340,11 @@ struct Run<'a, 'm> {
     draft: Option<ConfirmDraft>,
     sub_records: Vec<(crate::features::ai::tools::RefKind, String)>,
     protocol: ToolProtocol,
+    slice: Option<Slice>,
+    slice_steps: u32,
+    slice_started: Instant,
+    done: u32,
+    waiting: bool,
 }
 
 /// The most characters a sub-agent's task keeps.
@@ -296,16 +355,35 @@ pub const TASK_REFS: usize = 5;
 
 /// Runs `goal` to its end (ADR-0040 §2).
 pub fn run(cx: &RunCx<'_>, goal: &Goal, model: &dyn BotModel, sink: &mut dyn RunSink) -> RunEnd {
+    let carried = Carried {
+        refs: RefTable::with_chips(goal.chips.clone()),
+        ..Carried::default()
+    };
+    run_from(cx, goal, model, sink, carried, None)
+}
+
+/// Runs `goal` on from `carried` (§6.4): to its end, or, with a `slice`,
+/// until the slice's share is used ([`Outcome::Sliced`]) or its step
+/// waited past its deadline ([`Outcome::Paused`]).
+pub fn run_from(
+    cx: &RunCx<'_>,
+    goal: &Goal,
+    model: &dyn BotModel,
+    sink: &mut dyn RunSink,
+    carried: Carried,
+    slice: Option<Slice>,
+) -> RunEnd {
     let window = model.status().context_tokens.unwrap_or(0);
     let Ok(row) = context::row_for(&BOT_STEP, window) else {
         return RunEnd {
             outcome: Outcome::NoRow,
             steps: Vec::new(),
-            used: Used::default(),
+            used: carried.used,
             records_checked: 0,
-            refs: RefTable::default(),
+            refs: carried.refs,
             model_name: None,
             draft: None,
+            notes: carried.notes,
         };
     };
     let mut run = Run {
@@ -315,18 +393,18 @@ pub fn run(cx: &RunCx<'_>, goal: &Goal, model: &dyn BotModel, sink: &mut dyn Run
         budget: Budget::of(cx.kind),
         window,
         row,
-        refs: RefTable::with_chips(goal.chips.clone()),
-        notes: Vec::new(),
+        refs: carried.refs,
+        notes: carried.notes,
         last: Vec::new(),
-        earlier: Vec::new(),
+        earlier: carried.earlier,
         pending: Vec::new(),
-        ledger: Vec::new(),
-        seen: Vec::new(),
+        ledger: carried.ledger,
+        seen: carried.seen,
         failures: Vec::new(),
         out: Vec::new(),
         removed: Vec::new(),
         usage: None,
-        used: Used::default(),
+        used: carried.used,
         steps: Vec::new(),
         no_progress: 0,
         retry: None,
@@ -336,6 +414,11 @@ pub fn run(cx: &RunCx<'_>, goal: &Goal, model: &dyn BotModel, sink: &mut dyn Run
         draft: None,
         sub_records: Vec::new(),
         protocol: model.tool_protocol(),
+        slice,
+        slice_steps: 0,
+        slice_started: Instant::now(),
+        done: carried.done,
+        waiting: carried.waiting,
     };
     let outcome = run.go(sink);
     RunEnd {
@@ -346,6 +429,7 @@ pub fn run(cx: &RunCx<'_>, goal: &Goal, model: &dyn BotModel, sink: &mut dyn Run
         refs: run.refs,
         model_name: run.model_name,
         draft: run.draft,
+        notes: run.notes,
     }
 }
 
@@ -365,6 +449,14 @@ impl Run<'_, '_> {
             if self.cx.stop.stopped() {
                 return self.stopped(sink);
             }
+            if let Some(slice) = self.slice
+                && (self.slice_steps >= slice.steps || elapsed_ms(self.slice_started) >= slice.ms)
+            {
+                // The earlier results the next slice reads.
+                let pending = std::mem::take(&mut self.pending);
+                self.earlier.extend(pending);
+                return Outcome::Sliced;
+            }
             let step_tokens = self.row.window;
             if let Some(reached) = self.used.reached(&self.budget, self.window, step_tokens) {
                 return self.forced(sink, Some(reached));
@@ -378,7 +470,7 @@ impl Run<'_, '_> {
                 delegate: self.cx.kind != RunKind::Sub
                     && self.used.subs < self.budget.subs
                     && self.used.steps.saturating_add(2) < self.budget.steps,
-                drafts: self.cx.kind != RunKind::Sub && self.draft.is_none(),
+                drafts: self.cx.drafts && self.cx.kind != RunKind::Sub && self.draft.is_none(),
                 start_job: false,
                 answer_only: false,
             };
@@ -407,8 +499,39 @@ impl Run<'_, '_> {
         Outcome::Stopped
     }
 
+    /// The next step's number, after the steps earlier slices kept.
+    fn next_seq(&self) -> u32 {
+        u32::try_from(self.steps.len() + 1)
+            .unwrap_or(u32::MAX)
+            .saturating_add(self.done)
+    }
+
+    /// A background job paused (§6.3): one `wait` step, never two in a
+    /// row.
+    fn paused(&mut self, sink: &mut dyn RunSink) -> Outcome {
+        let last = self.steps.last().map(|s| s.kind);
+        let waiting = last.map_or(self.waiting, |kind| kind == Some(StepKind::Wait));
+        if !waiting {
+            self.record(
+                sink,
+                StepRecord {
+                    kind: Some(StepKind::Wait),
+                    outcome: "paused".to_owned(),
+                    line: StepLine {
+                        key: "paused",
+                        args: Vec::new(),
+                    },
+                    ..StepRecord::default()
+                },
+            );
+        }
+        let pending = std::mem::take(&mut self.pending);
+        self.earlier.extend(pending);
+        Outcome::Paused
+    }
+
     fn record(&mut self, sink: &mut dyn RunSink, mut step: StepRecord) {
-        step.seq = u32::try_from(self.steps.len() + 1).unwrap_or(u32::MAX);
+        step.seq = self.next_seq();
         sink.step(&step);
         self.steps.push(step);
     }
@@ -539,13 +662,20 @@ impl Run<'_, '_> {
             .map_err(|_| Outcome::Unchecked("core_overflow"))?;
         let started = Instant::now();
         let generated = self.model.generate_in(&request, self.cx.stop, self.cx.lane);
-        self.used.steps = self.used.steps.saturating_add(1);
+        self.slice_steps = self.slice_steps.saturating_add(1);
         let generated = match generated {
             Ok(generated) => generated,
             Err(failure) => {
                 if self.cx.stop.stopped() {
                     return Err(self.stopped(sink));
                 }
+                // §6.3: a background step still waiting at its ticket's
+                // deadline (lane 4 paused) pauses the job; the step is
+                // asked again in a later slice and isn't counted.
+                if self.cx.kind == RunKind::Background && failure == AiFailure::TimedOut {
+                    return Err(self.paused(sink));
+                }
+                self.used.steps = self.used.steps.saturating_add(1);
                 self.record(
                     sink,
                     StepRecord {
@@ -558,6 +688,7 @@ impl Run<'_, '_> {
                 return Err(Outcome::Failed(failure));
             }
         };
+        self.used.steps = self.used.steps.saturating_add(1);
         self.model_name = Some(generated.model_name.clone());
         let tokens_in =
             generated.draft.usage.input.unwrap_or_else(|| {
@@ -673,7 +804,7 @@ impl Run<'_, '_> {
             self.out.push(call.name.clone());
         }
         self.ledger.push(prompt::ledger_line(
-            u32::try_from(self.steps.len() + 1).unwrap_or(u32::MAX),
+            self.next_seq(),
             &call.name,
             &StepLine::default(),
             error.code(),
@@ -838,7 +969,7 @@ impl Run<'_, '_> {
             offset,
         );
         self.pending.push(summary.clone());
-        let seq = u32::try_from(self.steps.len() + 1).unwrap_or(u32::MAX);
+        let seq = self.next_seq();
         self.ledger.push(prompt::ledger_line(
             seq, &call.name, &out.line, "ok", &handles,
         ));
@@ -904,6 +1035,7 @@ impl Run<'_, '_> {
             now_ms: self.cx.now_ms,
             stop: self.cx.stop,
             user_words: &[],
+            drafts: false,
         };
         let started = Instant::now();
         let end = run(&child, &goal, self.model, &mut NoSink);
@@ -919,7 +1051,7 @@ impl Run<'_, '_> {
             key: "asked_helper",
             args: vec![crate::features::ai::tools::line_quote(&task)],
         };
-        let seq = u32::try_from(self.steps.len() + 1).unwrap_or(u32::MAX);
+        let seq = self.next_seq();
         self.ledger.push(prompt::ledger_line(
             seq,
             DELEGATE,

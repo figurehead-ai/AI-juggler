@@ -263,6 +263,9 @@ macro_rules! app_commands {
             Write features::review::commands::review_wrong,
             Write features::bot::commands::bot_ask,
             Write features::bot::commands::bot_stop,
+            Write features::bot::commands::bot_job_start,
+            Write features::bot::commands::bot_job_stop,
+            Read  features::bot::commands::bot_run_steps,
             Read  features::bot::commands::bot_page,
             Read  features::bot::commands::bot_find,
             Read  features::bot::commands::bot_count,
@@ -1186,6 +1189,11 @@ pub fn run() {
             // AJ-E2027 (ADR-0039): the one scheduler; what came due while
             // AI Juggler was closed runs under its policy now.
             features::schedule::start(&tauri::Manager::state::<Arc<state::AppState>>(app));
+            // ADR-0040 §6.4 (AJ-E3836): a background job left without its
+            // next slice gets one now.
+            features::bot::background::resume_orphans(
+                &tauri::Manager::state::<Arc<state::AppState>>(app),
+            );
             // 0.5.2 G30: each run ends with the window's lists read again.
             {
                 let handle = app.handle().clone();

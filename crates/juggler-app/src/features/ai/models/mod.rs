@@ -103,6 +103,23 @@ impl Engine {
             .map(|(engine, _)| *engine)
     }
 
+    /// ADR-0040 §9 (D-160): it runs on this computer, so on-device-only
+    /// tools may be offered to it. Both engines this build runs do.
+    #[must_use]
+    pub const fn on_this_computer(self) -> bool {
+        match self {
+            Self::GgufLocal | Self::AppleBuiltin => true,
+        }
+    }
+
+    /// Whether the engine an engine status names runs on this computer
+    /// (`None`, or a name this build doesn't run: not known to, so no).
+    #[must_use]
+    pub fn named_on_this_computer(name: Option<&str>) -> bool {
+        name.and_then(Self::from_name)
+            .is_some_and(Self::on_this_computer)
+    }
+
     /// Its name in the file (AJ-E3825: the engine status names it so).
     #[must_use]
     pub const fn name(self) -> &'static str {

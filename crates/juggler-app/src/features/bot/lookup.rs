@@ -163,6 +163,9 @@ fn looked(reach: &str, scope: Option<BotScope>) -> BotLooked {
         reach: reach.to_owned(),
         scope,
         memories: 0,
+        run: None,
+        steps: None,
+        records: None,
     }
 }
 

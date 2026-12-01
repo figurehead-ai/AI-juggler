@@ -8,7 +8,8 @@ import type { BotScope } from "./BotScope";
 export type BotLooked = { 
 /**
  * `everything` (every session, task and pool), `accounts`, `scope`
- * (the chip's), `subject` (the record the question named).
+ * (the chip's), `subject` (the record the question named), `run`
+ * (ADR-0040 §10: the agent loop's own reads).
  */
 reach: string, 
 /**
@@ -18,4 +19,19 @@ scope: BotScope | null,
 /**
  * Memories used (the receipt's count).
  */
-memories: number, };
+memories: number, 
+/**
+ * ADR-0040 §6.1: the run that answered, by id (its steps are read
+ * with it).
+ */
+run?: string | null, 
+/**
+ * The run's steps that read or delegated (its tools, sub-agents and
+ * notes), counted by code.
+ */
+steps?: number | null, 
+/**
+ * ADR-0040 §2.6: the distinct records the run's tools returned
+ * ("Checked against N records"), counted by code.
+ */
+records?: number | null, };

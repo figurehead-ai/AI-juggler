@@ -19,6 +19,9 @@ import type { BotScope } from "../../types/generated/BotScope";
 import type { BotTopicInfo } from "../../types/generated/BotTopicInfo";
 import type { BotTopicUsageInfo } from "../../types/generated/BotTopicUsageInfo";
 import type { BotTurnInfo } from "../../types/generated/BotTurnInfo";
+import type { BotStepLineInfo } from "../../types/generated/BotStepLineInfo";
+import type { Page } from "../../types/generated/Page";
+import type { PageRequest } from "../../types/generated/PageRequest";
 
 export type { BotAskInput, BotCountInfo, BotFoundInfo, BotMemoriesInfo, BotPageInfo, BotTopicInfo, BotTopicUsageInfo, BotTurnInfo };
 
@@ -140,6 +143,37 @@ export async function botStop(ask: string): Promise<boolean> {
     return stop !== undefined;
   }
   return call("bot_stop", { ask });
+}
+
+/** ADR-0040 §6.3: starts a background job for the turn `turn` (the
+ * user's Start on its confirm card); the job's id. The preview starts
+ * none. */
+export async function botJobStart(turn: string): Promise<string | null> {
+  if (!hasLiveBackend()) {
+    note("bot_job_start", turn);
+    return null;
+  }
+  return call("bot_job_start", { turn });
+}
+
+/** ADR-0040 §6.4: stops the background job `job` by id; whether it was
+ * live. */
+export async function botJobStop(job: string): Promise<boolean> {
+  if (!hasLiveBackend()) {
+    note("bot_job_stop", job);
+    return false;
+  }
+  return call("bot_job_stop", { job });
+}
+
+/** ADR-0040 §6.5: a run's steps, a page at a time (code-written lines,
+ * never model text). The preview has none. */
+export async function botRunSteps(run: string, page: PageRequest = { cursor: null, limit: null }): Promise<Page<BotStepLineInfo>> {
+  if (!hasLiveBackend()) {
+    note("bot_run_steps", run);
+    return { items: [], next_cursor: null, total: 0 };
+  }
+  return call("bot_run_steps", { run, page });
 }
 
 /** A page of the conversation, newest first: before `before` (the oldest

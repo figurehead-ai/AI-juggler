@@ -131,6 +131,10 @@ impl BotModel for Stoppable<'_, dyn BotModel + '_> {
     fn tool_protocol(&self) -> crate::features::ai::engine::ToolProtocol {
         self.inner.tool_protocol()
     }
+
+    fn runs_steps(&self) -> bool {
+        self.inner.runs_steps()
+    }
 }
 
 impl JobModel for Stoppable<'_, dyn JobModel + '_> {

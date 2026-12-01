@@ -45,6 +45,7 @@ fn cx<'a>(
         now_ms: NOW,
         stop,
         user_words: &[],
+        drafts: true,
     }
 }
 

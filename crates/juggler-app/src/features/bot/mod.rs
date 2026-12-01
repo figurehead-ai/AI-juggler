@@ -6,6 +6,7 @@
 
 pub mod agent;
 pub mod answer;
+pub mod background;
 pub mod check;
 pub mod claims;
 pub mod clause;
@@ -22,6 +23,7 @@ pub mod lookup;
 pub mod memory;
 pub mod model;
 pub mod question;
+pub mod run_turn;
 pub mod running;
 pub mod search;
 pub mod tools;

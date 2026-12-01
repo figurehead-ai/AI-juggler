@@ -223,6 +223,13 @@ export function lookedWords(looked: BotLooked, atMs: number, now: number): strin
       break;
     case "searched":
       return "sessions, tasks, pools and usage";
+    case "run": {
+      // ADR-0040 §10: the loop's own reads, counted by code.
+      const records = looked.records ?? 0;
+      const steps = looked.steps ?? 0;
+      what = `${records === 1 ? "1 record" : `${records} records`} in ${steps === 1 ? "1 step" : `${steps} steps`}`;
+      break;
+    }
     default:
       what = "every session, task and pool";
   }

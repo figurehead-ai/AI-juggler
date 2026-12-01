@@ -87,7 +87,7 @@
         },
         "bot_agent": {
           "switch": {
-            "default": false,
+            "default": true,
             "remote": "off_only"
           }
         },

@@ -183,6 +183,9 @@ pub fn turn_info(
             reach: "everything".to_owned(),
             scope: None,
             memories: 0,
+            run: None,
+            steps: None,
+            records: None,
         }),
         written,
         memory: if turn.redacted {
