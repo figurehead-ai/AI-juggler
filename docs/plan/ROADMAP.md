@@ -187,6 +187,8 @@ under D-24.
 
 **Deferred (D-166):** AJ-E1606, AJ-E1609, AJ-E1613, AJ-E1603, AJ-E1604, AJ-E1605, AJ-E1607, AJ-E1608, AJ-E1610, AJ-E1612, AJ-E1616, AJ-E3706, AJ-E3817, AJ-E3802, AJ-E3811, AJ-E3803, AJ-E3812, AJ-E3813, AJ-E818, AJ-E3210, AJ-E805, AJ-E1705, AJ-E1617, AJ-E1618, AJ-E1619, AJ-E1620, AJ-E819, AJ-E3805, AJ-E3304 — to 0.5.5 by the maintainer (2026-11-30): the new tools, the work that needs the sign-in sitting or another live step, and the large work; their built code ships in 0.5.4.
 
+**Deferred (D-166):** AJ-E3836, AJ-E3809, AJ-E3819 — the Bot agent harness (steps 9–20), its newcomer walk and chat memory's remainder, to 0.5.5 by the maintainer (2026-11-30); 0.5.4 ships Bot single-turn with D-160's facts.
+
 **Deferred (D-166):** AJ-E1011 — to 0.6 or later, part of a future team or cloud offering, not designed yet.
 
 **At the Stable promotion (D-156):** AJ-E807, AJ-E1010 — only a Stable promotion can prove them (the sign-off record's first live run, the Stable channel's rollback), so they don't block Beta; at Stable their rehearsal PASS rows are the gate evidence and Promote's record job proves them live.

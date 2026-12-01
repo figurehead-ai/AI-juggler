@@ -106,7 +106,7 @@
 **User story**: As the maintainer starting 0.4, the things I'd do on day one already worked for someone else.
 **Requirements**:
 1. Every scenario (`docs/qa/scenarios/`, 0.5's included) walked again on the 0.5 release-candidate build (a built Dev-identity app, not `tauri dev`), in one run with AJ-E3304's P1–P11 and AJ-E3307's personas: one walk batch, one findings list, triaged once (D-137). (rewritten 2026-11-28: retargeted from 0.4 to the 0.5 candidate, D-155, D-137)
-2. X1 (a day: holds, a switch, notices, mutes, a cache clear, a crash and a restart) and X2 (a 50-member pool, 1 000+ ended sessions).
+2. X1 (a day: holds, a switch, notices, mutes, a cache clear, a crash and a restart) and X2 (a 50-member pool, 1 000+ ended sessions). **Moved to 0.5.5 by D-166** (2026-11-30, large work); 0.5.4's release candidate walk is every other scenario.
 3. A summary for the maintainer: what passed, what was fixed, what's known and why, in `docs/qa/0.5-walks/release-candidate.md` (0.4's `docs/qa/0.4-walks/release-candidate.md` is the template). (rewritten 2026-11-28: the 0.5 candidate's page)
 **UI/UX reasoning**: everything flows together.
 **Performance budget**: every budget in E30–E32 held on the built app.
