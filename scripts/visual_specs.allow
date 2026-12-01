@@ -31,6 +31,7 @@ gap conversation-feed-gallery  0.3.5 evidence gallery with no gate() state; its 
 gap keep-alive-gallery         D-63 evidence gallery with no gate() state; its expects run only on a local regenerate
 gap new-session-gallery        AJ-E3207 evidence gallery with no gate() state; its expects run only on a local regenerate
 gap outside-search             AJ-E1538 evidence gallery with no gate() state; its expects run only on a local regenerate
+gap ai-broker-gallery         AJ-E3835 R5 evidence captures (the Models card busy, Bot's waiting line) with no gate() state, run by hand through the gate (scripts/visual_gate.sh -c playwright.config.ts); its lines are vitest's too (models-broker.test.tsx)
 gap related-list-gallery       AJ-E3103 evidence gallery with no gate() state; its expects run only on a local regenerate
 gap turn-review-gallery        AJ-E3820 evidence gallery with no gate() state (the coordinator's one gate pass over 0.5.2); its expects run only on a local regenerate
 gap typed-conversation-gallery AJ-E3401 evidence gallery with no gate() state (each typed block, axe on each); its expects run only on a local regenerate
