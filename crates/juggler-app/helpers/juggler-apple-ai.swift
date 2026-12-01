@@ -90,9 +90,15 @@ func shape(_ json: [String: Any], _ name: String) -> DynamicGenerationSchema {
         let low = json["min"] as? Int ?? 0, high = json["max"] as? Int ?? 1000
         return DynamicGenerationSchema(type: Int.self, guides: [.range(low...max(low, high))])
     case "array":
+        // The framework refuses a list with `minimumElements: 0`, and one with at most 1 element and no minimum
+        // (every "zero or one call" list of the agent's step shape failed on the real model, AJ-E3836): a minimum
+        // of 0 is no minimum, and "at most 1" with none is sent as at most 2 (the app reads only the first; a
+        // second call of the same tool in one step is dropped there).
         let items = shapeOf(json["items"])
-        return DynamicGenerationSchema(arrayOf: shape(items, name + "Item"), minimumElements: json["min"] as? Int,
-                                       maximumElements: json["max"] as? Int)
+        let least = (json["min"] as? Int).flatMap { $0 > 0 ? $0 : nil }
+        let most = (json["max"] as? Int).map { least == nil && $0 < 2 ? 2 : $0 }
+        return DynamicGenerationSchema(arrayOf: shape(items, name + "Item"), minimumElements: least,
+                                       maximumElements: most)
     case "object":
         let properties = (json["properties"] as? [[String: Any]] ?? []).map { property -> DynamicGenerationSchema.Property in
             let field = property["name"] as? String ?? "field"

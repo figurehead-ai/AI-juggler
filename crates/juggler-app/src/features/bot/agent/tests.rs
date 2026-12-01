@@ -595,3 +595,20 @@ fn an_unverified_sub_agent_returns_its_refs_only() {
     );
     assert!(!parent_next.prompt.contains("deleted everything"));
 }
+
+/// §4.2 (step 14): Apple's framework lets a native step reply in words
+/// instead of a call; the words are read as `answer` with no record and
+/// pass the general route's checks like any answer.
+#[test]
+fn a_native_plain_reply_is_read_as_a_checked_answer() {
+    let fake = Fake::steps(vec![ScriptStep::Text("3+5 equals 8.".to_owned())]);
+    let end = ask(&goal("what is 3+5"), &fake, RunKind::Turn);
+    match &end.outcome {
+        Outcome::Answered(checked) => {
+            assert!(checked.general);
+            assert_eq!(checked.parts[0].text, "3+5 equals 8.");
+        }
+        other => panic!("{other:?} {:#?}", end.steps),
+    }
+    assert_eq!(fake.calls.get(), 1);
+}

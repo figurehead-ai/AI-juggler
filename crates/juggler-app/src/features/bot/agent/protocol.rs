@@ -16,7 +16,9 @@
 
 use serde_json::{Value, json};
 
-use crate::features::ai::engine::{Draft, OfferedTool, ToolCallDraft, ToolOffer, ToolProtocol};
+use crate::features::ai::engine::{
+    Draft, Finish, OfferedTool, ToolCallDraft, ToolOffer, ToolProtocol,
+};
 use crate::features::ai::tools::registry::ToolRegistry;
 use crate::features::ai::tools::{EngineReach, RefKind, RefTable, ToolSpec, shape};
 
@@ -281,6 +283,25 @@ impl Malformed {
     }
 }
 
+/// A native step that ended in plain words instead of a call (Apple's
+/// framework lets the model reply; guided output never writes anything
+/// but JSON): read as `answer` with those words and no record, so the
+/// general route's checks decide whether it is shown (§2.6).
+fn replied(draft: &Draft, offered: &[Offered]) -> Result<Vec<ToolCallDraft>, Malformed> {
+    let text = draft.text.trim();
+    if text.is_empty() || draft.finish != Finish::Stop || !offered.iter().any(|o| o.name == ANSWER)
+    {
+        return Err(Malformed::Shape);
+    }
+    Ok(vec![ToolCallDraft {
+        name: ANSWER.to_owned(),
+        arguments: json!({
+            "sentences": [{ "text": text, "refs": [] }],
+            "about_their_work": false,
+        }),
+    }])
+}
+
 /// A step's calls: native ones from [`Draft::calls`], else the JSON
 /// protocol's object; at most [`PARALLEL_CALLS`] (the rest dropped, in
 /// the offer's order).
@@ -290,7 +311,9 @@ impl Malformed {
 /// [`Malformed`]: the model's output gave no call to run.
 pub fn parse(draft: &Draft, offered: &[Offered]) -> Result<Vec<ToolCallDraft>, Malformed> {
     let mut calls = if draft.calls.is_empty() {
-        let value: Value = serde_json::from_str(draft.text.trim()).map_err(|_| Malformed::Shape)?;
+        let Ok(value) = serde_json::from_str::<Value>(draft.text.trim()) else {
+            return replied(draft, offered);
+        };
         let object = value.as_object().ok_or(Malformed::Shape)?;
         let mut calls = Vec::new();
         // In the offer's order, so a model's key order can't reorder.
