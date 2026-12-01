@@ -503,7 +503,7 @@
 **Research basis**: `docs/research/calm-attention/proposal.md` §(g) phase C; E35's signal table (AJ-E3509).
 **Handover note**: the Floor is native (wgpu); pass the level from the feed (AJ-E3505), never recompute it in the renderer. Mapped and verified 2026-11-30 (`docs/plan/0.5.4-task-fit.md`): STANDS: the walk batch, with its golden frames.
 
-### AJ-E3617 The calm app closed: the classic flag removed, the principles and the guide written, the whole app walked | Status: IN-PROGRESS (Opus, 2026-11-30: claimed for R1–R3, the flag's removal, PRINCIPLES §15 and the guide's colours page; R4's whole-app walk and R5's colourfulness report are the release walk batch's, D-137) | Priority P0 | Effort S | Depends: AJ-E3602…AJ-E3616, AJ-E3701
+### AJ-E3617 The calm app closed: the classic flag removed, the principles and the guide written, the whole app walked | Status: IN-PROGRESS (Opus, 2026-11-30: R1–R3 PASS, the classic flag removed, PRINCIPLES §15 and the guide's colours page linked from the legend, `docs/qa/evidence/AJ-E3617/manifest.md`; R4's whole-app walk and R5's colourfulness report PENDING for the release walk batch, D-137) | Priority P0 | Effort S | Depends: AJ-E3602…AJ-E3616, AJ-E3701
 **Goal**: The 0.5 Stable ships one calm look on every screen, documented, with nothing of the old look left.
 **User story**: As the maintainer, I promote 0.5 to Stable knowing no screen was left on the old look and the beta's comparison flag is gone.
 **UI**: yes (one link in the legend; no screen changes look)
