@@ -15,6 +15,9 @@
 - [What's open, and getting to it](whats-open.md): what the list on the
   left shows, its apps, Go to it, View, Last messages, and Settings ›
   Desktop apps.
+- [What the colours mean](colours.md): the four levels (Broken, Needs
+  you, To review, Calm), what is counted, and why app icons stay in full
+  colour.
 - [Sessions and the terminal](sessions-and-the-terminal.md): your
   sessions, starting one, the terminal's tools (Find, links, text size,
   Maximize and its own window), how a session runs, and answering its
