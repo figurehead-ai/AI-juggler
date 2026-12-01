@@ -30,6 +30,7 @@ pub(crate) static TURNS: crate::common::store_turns::Family = crate::common::sto
     db_file: DB_FILE,
     db_folders: &["cli", "db"],
     canonical: |tool| tool,
+    v2: false,
 };
 
 /// The store inside a `ZCode` tree (the `.zcode` folder).

@@ -27,6 +27,26 @@
 //! create`, `glab mr create`), its head only (`state.output`, 2 KB), for
 //! the one parser (`common::shipped`).
 //!
+//! **`OpenCode` 2.x (AJ-E1620).** A 2.x store keeps a session's messages
+//! in `session_message` (`type`, `seq`, `data`; `packages/core/src/
+//! session/sql.ts` and `packages/schema/src/session-message.ts` at
+//! f993a89d), its sessions in `session_v2`. A `user` row's words are its
+//! `data.text`; an `assistant` row's `data.content` is its parts in order,
+//! each tagged by `type`: `text`, `reasoning` (not read) and `tool` (`name`,
+//! `state {status: streaming|running|completed|error, input, content,
+//! error, metadata}`, `time {created, ran, completed}`), a call and its
+//! result one item. Rows of the other kinds (`synthetic`, `system`,
+//! `skill`, a user's own `shell`, `compaction`, `idle`, the switches) are
+//! no request and no answer. A turn's key is its first row's `seq`. Failed
+//! is a `state.status` of `error`, or a `metadata.exit` other than 0 where
+//! a tool writes one; lines only where `metadata` says them (`filediff`);
+//! a command's output is read for what it shipped from `state.content`'s
+//! first text, its head only. A session the store keeps in
+//! `session_message` is read there; one in `message` and `part` (a 1.x
+//! store upgraded in place) as 1.x. An assistant row whose `content` isn't
+//! a list, a part without its `type` or a user row without its words
+//! refuses the read whole.
+//!
 //! **Safe beside the tool.** Every read goes through
 //! `sqlite::open_tool_store` (read-only, the log joined while the tool
 //! runs, `immutable` while it doesn't, a short busy wait), in one read
@@ -56,6 +76,17 @@ pub(crate) struct Family {
     /// The name the tool summary knows a call by (`bash` → `Bash`), or
     /// the tool's own when it is that already.
     pub canonical: fn(&str) -> &str,
+    /// Its 2.x line's `session_message` is read too (`OpenCode`'s).
+    pub v2: bool,
+}
+
+/// Which of a family's lines keeps a session.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Line {
+    /// `message` and `part` (1.x, `ZCode`'s fork).
+    V1,
+    /// `session_message` (`OpenCode` 2.x).
+    V2,
 }
 
 impl Family {
@@ -81,7 +112,30 @@ fn open(family: &Family, db: &Path) -> Option<Connection> {
             |row| row.get(0),
         )
         .ok()?;
-    (tables == 2).then_some(conn)
+    let v2 = family.v2 && crate::opencode_store::has_table(&conn, "session_message");
+    (tables == 2 || v2).then_some(conn)
+}
+
+/// The line that keeps session `id`: 2.x when its family reads 2.x and
+/// `session_message` holds its requests or answers, else 1.x when the
+/// store has its tables; `None` when neither can.
+fn line_of(family: &Family, conn: &Connection, id: &str) -> Option<Line> {
+    if family.v2 && crate::opencode_store::has_table(conn, "session_message") {
+        let held: bool = conn
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM session_message
+                 WHERE session_id = ?1 AND type IN ('user', 'assistant'))",
+                [id],
+                |row| row.get(0),
+            )
+            .ok()?;
+        if held {
+            return Some(Line::V2);
+        }
+    }
+    let v1 = crate::opencode_store::has_table(conn, "message")
+        && crate::opencode_store::has_table(conn, "part");
+    v1.then_some(Line::V1)
 }
 
 /// The stamp from three lookups the store's own indexes answer, no
@@ -89,7 +143,10 @@ fn open(family: &Family, db: &Path) -> Option<Connection> {
 /// milliseconds at most, where its messages' newest change took 70 ms).
 /// The engine moves the session's `time_updated` with every message and
 /// part it writes (on a real `ZCode` store, at or after every one's).
-fn stamp_in(conn: &Connection, id: &str) -> Option<StoreStamp> {
+fn stamp_in(family: &Family, conn: &Connection, id: &str) -> Option<StoreStamp> {
+    if line_of(family, conn, id)? == Line::V2 {
+        return stamp_v2(conn, id);
+    }
     // A 2.x `OpenCode` store keeps its sessions in `session_v2`: the
     // session's time is then the two counts' word alone.
     let sessions = if crate::opencode_store::has_table(conn, "session") {
@@ -115,12 +172,31 @@ fn stamp_in(conn: &Connection, id: &str) -> Option<StoreStamp> {
     .ok()
 }
 
+/// AJ-E1620: a 2.x session's stamp: its rows' count, their newest change
+/// (a call's state is written into its row, the count the same) and its
+/// newest row's `seq`.
+fn stamp_v2(conn: &Connection, id: &str) -> Option<StoreStamp> {
+    conn.query_row(
+        "SELECT COUNT(*), COALESCE(MAX(time_updated), 0), COALESCE(MAX(seq), 0)
+         FROM session_message WHERE session_id = ?1",
+        [id],
+        |row| {
+            Ok(StoreStamp {
+                messages: u64::try_from(row.get::<_, i64>(0)?).unwrap_or_default(),
+                changed_ms: row.get(1)?,
+                parts: u64::try_from(row.get::<_, i64>(2)?).unwrap_or_default(),
+            })
+        },
+    )
+    .ok()
+}
+
 impl Family {
     /// What the session a link names is now; `None` when it isn't one of
     /// this family's, or the store can't be read.
     pub(crate) fn stamp(&self, reference: &Path) -> Option<StoreStamp> {
         let (db, id) = self.parts(reference)?;
-        stamp_in(&open(self, &db)?, &id)
+        stamp_in(self, &open(self, &db)?, &id)
     }
 
     /// The session's turns that `window` names; `None` when the link isn't
@@ -215,15 +291,26 @@ fn read_in(
     id: &str,
     window: StoredWindow,
 ) -> Option<StoredTurns> {
-    let stamp = stamp_in(conn, id)?;
-    let (start, before, earlier) = window_start(conn, id, window).ok()?;
-    let mut messages = messages(conn, id, start, before)?;
+    let line = line_of(family, conn, id)?;
+    let stamp = stamp_in(family, conn, id)?;
+    let (start, before, earlier) = match line {
+        Line::V1 => window_start(conn, id, window).ok()?,
+        Line::V2 => window_start_v2(conn, id, window).ok()?,
+    };
+    let mut messages = match line {
+        Line::V1 => messages(conn, id, start, before)?,
+        Line::V2 => messages_v2(conn, id, start, before)?,
+    };
     let over = messages.len().saturating_sub(STORED_MESSAGES_MAX);
     // A conversation that grew a great deal: its newest, and earlier ones
     // a page away.
     messages.drain(..over);
     let first = messages.first().map(|m| m.rowid);
-    parts(family, conn, id, start, before, &mut messages)?;
+    let sql = match line {
+        Line::V1 => PARTS_V1,
+        Line::V2 => PARTS_V2,
+    };
+    parts(family, conn, sql, id, start, before, &mut messages)?;
     Some(StoredTurns {
         stamp,
         turns: turns_of(messages),
@@ -291,6 +378,99 @@ fn messages(conn: &Connection, id: &str, start: i64, before: i64) -> Option<Vec<
     Some(out)
 }
 
+/// AJ-E1620: the first 2.x row a read takes (its `seq`), as
+/// [`window_start`] for 1.x: only requests and answers count.
+fn window_start_v2(
+    conn: &Connection,
+    id: &str,
+    window: StoredWindow,
+) -> rusqlite::Result<(i64, i64, bool)> {
+    let max = i64::try_from(STORED_MESSAGES_MAX).unwrap_or(i64::MAX);
+    let earlier_than = |seq: i64| -> rusqlite::Result<bool> {
+        conn.query_row(
+            "SELECT EXISTS(SELECT 1 FROM session_message
+             WHERE session_id = ?1 AND type IN ('user', 'assistant') AND seq < ?2)",
+            rusqlite::params![id, seq],
+            |row| row.get(0),
+        )
+    };
+    let before = match window {
+        StoredWindow::From(key) => {
+            let from = i64::try_from(key).unwrap_or(i64::MAX);
+            return Ok((from, i64::MAX, earlier_than(from)?));
+        }
+        StoredWindow::Before(key) => i64::try_from(key).unwrap_or(i64::MAX),
+        StoredWindow::Last => i64::MAX,
+    };
+    let start: Option<i64> = conn
+        .query_row(
+            "SELECT seq FROM session_message
+             WHERE session_id = ?1 AND type IN ('user', 'assistant') AND seq < ?2
+             ORDER BY seq DESC LIMIT 1 OFFSET ?3",
+            rusqlite::params![id, before, max - 1],
+            |row| row.get(0),
+        )
+        .optional()?;
+    match start {
+        Some(start) => Ok((start, before, earlier_than(start)?)),
+        None => Ok((i64::MIN, before, false)),
+    }
+}
+
+/// AJ-E1620: a 2.x session's requests and answers from `start` to before
+/// `before`, each keyed by its `seq`; `None` when one isn't in the shape
+/// read (a request without its words, an answer whose parts aren't a
+/// list).
+fn messages_v2(conn: &Connection, id: &str, start: i64, before: i64) -> Option<Vec<Message>> {
+    let mut stmt = conn
+        .prepare(
+            "SELECT seq, type, time_created,
+                    json_extract(data, '$.text'),
+                    json_extract(data, '$.time.completed'),
+                    json_extract(data, '$.model.id'),
+                    json_type(data, '$.content')
+             FROM session_message
+             WHERE session_id = ?1 AND type IN ('user', 'assistant')
+               AND seq >= ?2 AND seq < ?3
+             ORDER BY seq",
+        )
+        .ok()?;
+    let mut rows = stmt.query(rusqlite::params![id, start, before]).ok()?;
+    let mut out = Vec::new();
+    while let Some(row) = rows.next().ok()? {
+        let seq: i64 = row.get(0).ok()?;
+        let user = row.get::<_, String>(1).ok()? == "user";
+        let created: i64 = row.get(2).ok()?;
+        let completed = row.get::<_, Option<i64>>(4).ok().flatten();
+        let mut message = Message {
+            rowid: seq,
+            user,
+            at_ms: Some(completed.unwrap_or(created)),
+            model: None,
+            hidden: false,
+            parts: Vec::new(),
+            words: false,
+        };
+        if user {
+            let words: String = row.get::<_, Option<String>>(3).ok()??;
+            let words = words.trim();
+            if !words.is_empty() {
+                message.words = true;
+                message
+                    .parts
+                    .push(StoredPart::Words(end_of(words, STORED_TEXT_CHARS)));
+            }
+        } else {
+            if row.get::<_, Option<String>>(6).ok()?.as_deref() != Some("array") {
+                return None;
+            }
+            message.model = row.get::<_, Option<String>>(5).ok().flatten();
+        }
+        out.push(message);
+    }
+    Some(out)
+}
+
 /// The end of `text`, at most `max` characters.
 pub(crate) fn end_of(text: &str, max: usize) -> String {
     let count = text.chars().count();
@@ -308,18 +488,9 @@ pub(crate) fn input(value: Option<String>) -> Option<String> {
         .map(|text| text.chars().take(STORED_INPUT_CHARS).collect())
 }
 
-#[allow(clippy::too_many_lines, reason = "one query's columns, read in order")]
-fn parts(
-    family: &Family,
-    conn: &Connection,
-    id: &str,
-    start: i64,
-    before: i64,
-    messages: &mut [Message],
-) -> Option<()> {
-    let mut stmt = conn
-        .prepare(
-            "SELECT m.rowid,
+/// 1.x: each part of a session's messages from `start` to before
+/// `before`, in order, only the fields a turn needs.
+const PARTS_V1: &str = "SELECT m.rowid,
                     json_extract(p.data, '$.type'),
                     json_extract(p.data, '$.text'),
                     COALESCE(json_extract(p.data, '$.synthetic'), 0)
@@ -351,9 +522,53 @@ fn parts(
                          THEN substr(json_extract(p.data, '$.state.output'), 1, 2048) END
              FROM part p JOIN message m ON m.id = p.message_id
              WHERE m.session_id = ?1 AND m.rowid >= ?2 AND m.rowid < ?3
-             ORDER BY m.rowid, p.rowid",
-        )
-        .ok()?;
+             ORDER BY m.rowid, p.rowid";
+
+/// AJ-E1620: 2.x: each item of the answers' `content`, in the same
+/// columns as [`PARTS_V1`] (an item's `name` for the tool, its call's
+/// output read only for a command that may ship).
+const PARTS_V2: &str = "SELECT m.seq,
+                    json_extract(c.value, '$.type'),
+                    json_extract(c.value, '$.text'),
+                    0,
+                    json_extract(c.value, '$.name'),
+                    json_extract(c.value, '$.state.status'),
+                    json_extract(c.value, '$.state.input.command'),
+                    json_extract(c.value, '$.state.input.description'),
+                    COALESCE(json_extract(c.value, '$.state.input.file_path'),
+                             json_extract(c.value, '$.state.input.filePath')),
+                    json_extract(c.value, '$.state.input.path'),
+                    json_extract(c.value, '$.state.input.pattern'),
+                    json_extract(c.value, '$.state.input.query'),
+                    json_extract(c.value, '$.state.input.url'),
+                    json_extract(c.value, '$.state.input.subagent_type'),
+                    0,
+                    json_extract(c.value, '$.state.metadata.exit'),
+                    json_extract(c.value, '$.state.metadata.filediff.additions'),
+                    json_extract(c.value, '$.state.metadata.filediff.deletions'),
+                    json_extract(c.value, '$.time.created'),
+                    (SELECT COUNT(*) FROM json_each(c.value, '$.state.input.todos')
+                      WHERE COALESCE(json_extract(value, '$.status'), '') != 'cancelled'),
+                    (SELECT COUNT(*) FROM json_each(c.value, '$.state.input.todos')
+                      WHERE json_extract(value, '$.status') = 'completed'),
+                    CASE WHEN json_extract(c.value, '$.state.input.command') LIKE '%commit%'
+                           OR json_extract(c.value, '$.state.input.command') LIKE '%create%'
+                         THEN substr(json_extract(c.value, '$.state.content[0].text'), 1, 2048) END
+             FROM session_message m, json_each(m.data, '$.content') c
+             WHERE m.session_id = ?1 AND m.type = 'assistant' AND m.seq >= ?2 AND m.seq < ?3
+             ORDER BY m.seq, c.key";
+
+#[allow(clippy::too_many_lines, reason = "one query's columns, read in order")]
+fn parts(
+    family: &Family,
+    conn: &Connection,
+    sql: &str,
+    id: &str,
+    start: i64,
+    before: i64,
+    messages: &mut [Message],
+) -> Option<()> {
+    let mut stmt = conn.prepare(sql).ok()?;
     let mut rows = stmt.query(rusqlite::params![id, start, before]).ok()?;
     let mut at = 0;
     while let Some(row) = rows.next().ok()? {

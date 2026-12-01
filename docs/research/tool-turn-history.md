@@ -7,7 +7,7 @@
 | Tool | On this Mac | Where it keeps turns | Reader | What its posts get now |
 |---|---|---|---|---|
 | ZCode | installed, with data | `~/.zcode/cli/db/db.sqlite`: `message` and `part` | **built (0.5.3)** | request, words and first sentence, question, tools with counts, commands, failed commands, tests, files and diff stat, not-done words, undo; the review and the AI summary |
-| OpenCode | installed, no store yet | `$XDG_DATA_HOME/opencode/opencode.db`: 1.x `message` and `part` | **built (0.5.3)**, fixture-checked | the same as ZCode (1.x stores); a 2.x-only store stays the fallback |
+| OpenCode | installed, no store yet | `$XDG_DATA_HOME/opencode/opencode.db`: 1.x `message` and `part`; 2.x `session_message` | **built (0.5.3; 2.x in 0.5.5, AJ-E1620)**, fixture-checked | the same as ZCode (1.x stores); 2.x from its own schema, fixture only (1.19.5 installed) |
 | Muse Code | installed, with data | `~/.local/share/muse/sessions/YYYY/MM/DD/<uuid>/session.jsonl` and the patch files beside it | **built (0.5.4, AJ-E1616)**, fixture-checked and on Muse 1.4.25's own log of an echo turn | request, words and first sentence, question, tools with counts, commands, files and diff stat; the review and the AI summary. A command is never called failed and a test run's result comes from the words only, until the exit's shape is read (R2, the sign-in sitting) |
 | Kimi Code | binary only, no session ever run | documented: `sessions/<workDirKey>/<id>/agents/<agent>/wire.jsonl` | **not built: filed AJ-E1617 (0.5.4)**, needs the sign-in sitting | the fallback |
 | Grok Build | binary only, no session ever run | documented: `~/.grok/sessions/<cwd>/<id>/updates.jsonl` | **not built: filed AJ-E1618 (0.5.4)**, needs the sign-in sitting | the fallback |
@@ -62,7 +62,12 @@ A transcript is read by the one turn builder (`conversation_feed::TurnLog`). A s
   - Tool names are lower case (`bash`, `edit`, `write`, `read`, `glob`, `grep`, `task`, `webfetch`, …), and inputs are camel case (`filePath`).
   - A failed command is bash's `metadata.exit` other than 0, or status `error`.
   - Edit lines come from `metadata.filediff {additions, deletions}`.
-- **2.x:** a store with only `session_message` (2.x) has no `part` table, so the reader refuses it whole. Those sessions stay the honest fallback until 2.x's message shape is read (AJ-E1620, 0.5.4).
+- **2.x (AJ-E1620, 0.5.5):** read from OpenCode's source at f993a89d (`packages/core/src/session/sql.ts`, `packages/schema/src/session-message.ts`; no 2.x store on this Mac, 1.19.5 installed).
+  - `session_message (id, session_id, type, seq, time_created, time_updated, data)`; `type` and `id` live in the columns only, the rest of the message in `data`.
+  - Kinds: `user` (`data.text`), `assistant` (`agent`, `model {id, providerID}`, `content[]`, `finish`, `error`, `time {created, streamed, completed}`), and `synthetic`, `system`, `skill`, `shell` (a user-run command), `compaction`, `idle`, `agent-switched`, `model-switched`, `location-switched`: none of these is a request or an answer.
+  - An answer's `content[]` items: `text`, `reasoning`, `tool {id, name, state, time {created, ran, completed}}`; a call and its result are one item. `state.status` is `streaming` (input still a JSON string), `running`, `completed` (`content[]` of text or file) or `error` (`error {type, message}`).
+  - The schema gives `state.metadata` no keys: a non-zero `exit` or a `filediff {additions, deletions}` is read only where a tool writes it; else a call is failed only by `error`, and an edit is files only.
+  - The reader keys a turn by its first row's `seq`, stamps a session by its rows' count, newest `time_updated` and newest `seq` (a call settling rewrites its row), and refuses an answer whose `content` isn't a list, an item without its `type`, or a request without its words.
 
 ## Muse Code
 

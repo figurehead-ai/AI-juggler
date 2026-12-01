@@ -534,10 +534,15 @@ pub struct Limits {
     pub bytes: usize,
 }
 
+impl Limits {
+    /// The turns a log keeps unless told otherwise.
+    pub const DEFAULT_TURNS: usize = 300;
+}
+
 impl Default for Limits {
     fn default() -> Self {
         Self {
-            turns: 300,
+            turns: Self::DEFAULT_TURNS,
             bytes: 4 * 1024 * 1024,
         }
     }

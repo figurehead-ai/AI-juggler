@@ -38,13 +38,14 @@ use rusqlite::{Connection, OptionalExtension};
 pub const DB_FILE: &str = "opencode.db";
 
 /// AJ-E3705 Part C: its store as the turn reader reads it
-/// (`common::store_turns`): the 1.x `message` and `part` rows (a 2.x
-/// store's `session_message` isn't read: its sessions stay the fallback).
+/// (`common::store_turns`): the 1.x `message` and `part` rows and, since
+/// AJ-E1620, a 2.x store's `session_message` rows.
 pub(crate) static TURNS: crate::common::store_turns::Family = crate::common::store_turns::Family {
     tool: "OpenCode",
     db_file: DB_FILE,
     db_folders: &[],
     canonical: canonical_tool,
+    v2: true,
 };
 
 /// The name the tool summary knows an OpenCode tool by (its own are

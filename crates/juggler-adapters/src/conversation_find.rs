@@ -503,6 +503,55 @@ pub fn find_line(
     Ok(None)
 }
 
+/// AJ-E1620: `needle` in turns a store gave (they have no lines): each
+/// turn whose shown words hold it (its words, the agent's as the page
+/// reads markdown, and each call's line), newest first, by the turn's own
+/// key, its count and the words around its first.
+#[must_use]
+pub fn find_in_turns(
+    turns: &[crate::conversation_feed::FeedTurn],
+    needle: &Needle,
+) -> Vec<FoundLine> {
+    use crate::conversation_feed::{Block, Speaker};
+    turns
+        .iter()
+        .rev()
+        .filter_map(|turn| {
+            let agent = turn.speaker == Speaker::Assistant;
+            let mut words: Vec<String> = Vec::new();
+            for block in &turn.blocks {
+                match block {
+                    Block::Text(text) | Block::Narration(text) => {
+                        let text = text.text();
+                        words.push(if agent { shown_text(&text) } else { text });
+                    }
+                    Block::Steps(run) => {
+                        words.extend(run.steps.iter().map(|step| step.line.clone()));
+                    }
+                    Block::Image(_) => {}
+                }
+            }
+            let mut count = 0u32;
+            let mut snippet = None;
+            for text in &words {
+                let folded = fold(text);
+                let (found, first) = needle.count_in(&folded);
+                count += found;
+                if snippet.is_none()
+                    && let Some(at) = first
+                {
+                    snippet = Some(snippet_of(&folded, text, at, needle.folded.len()));
+                }
+            }
+            (count > 0).then(|| FoundLine {
+                offset: turn.offset,
+                count,
+                snippet: snippet.unwrap_or_default(),
+            })
+        })
+        .collect()
+}
+
 #[cfg(test)]
 #[path = "conversation_find_tests.rs"]
 mod tests;
