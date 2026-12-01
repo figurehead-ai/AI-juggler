@@ -317,9 +317,6 @@
  "crates/juggler-app/src/features/conversations/mod.rs": {
   "jscpd:lines": 16
  },
- "crates/juggler-app/src/features/conversations/scan.rs": {
-  "jscpd:lines": 14
- },
  "crates/juggler-app/src/features/floor/harness.rs": {
   "jscpd:lines": 14
  },
@@ -421,9 +418,6 @@
  },
  "crates/juggler-app/src/features/tasks/agent.rs": {
   "jscpd:lines": 28
- },
- "crates/juggler-app/src/features/tasks/issues.rs": {
-  "jscpd:lines": 7
  },
  "crates/juggler-app/src/features/tasks/mod.rs": {
   "jscpd:lines": 32
@@ -600,7 +594,7 @@
   "jscpd:lines": 38
  },
  "crates/juggler-supervisor/src/zombies.rs": {
-  "jscpd:lines": 15
+  "jscpd:lines": 8
  },
  "crates/lib/ipc/app-lifecycle.ts": {
   "jscpd:lines": 14

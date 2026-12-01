@@ -53,6 +53,7 @@ CREATE INDEX IF NOT EXISTS idx_instance_lifecycle_at ON instance_lifecycle(at_ms
 CREATE INDEX IF NOT EXISTS idx_switch_edges_created ON switch_edges(created_at);
 CREATE INDEX IF NOT EXISTS idx_switch_edges_changed ON switch_edges(COALESCE(state_changed_at, created_at));
 CREATE INDEX IF NOT EXISTS idx_task_events_at ON task_events(at, id);
+CREATE INDEX IF NOT EXISTS idx_task_events_verb ON task_events(task_id, verb, id);
 CREATE INDEX IF NOT EXISTS idx_agent_messages_created ON agent_messages(created_at, seq);
 ";
 
@@ -224,7 +225,20 @@ pub struct FeedTaskEvent {
     pub actor_name: String,
     /// The change as logged (`In progress → Done`).
     pub detail: Option<String>,
+    /// AJ-E3706 (G5): the note its agent left with it (`task_update`'s
+    /// `note`: the newest `noted` row of the task before the change, since
+    /// it was last claimed).
+    pub note: Option<String>,
 }
+
+/// AJ-E3706: a status change's note: the newest `noted` row of the same
+/// task before it (the one `task_update` writes with it, in one
+/// transaction), since the task's last claim. Two seeks on
+/// `idx_task_events_verb`, however long the task's history.
+const TASK_NOTE: &str = "(SELECT n.detail FROM task_events n WHERE n.task_id = te.task_id \
+     AND n.verb = 'noted' AND n.id < te.id AND n.id > COALESCE((SELECT MAX(c.id) \
+     FROM task_events c WHERE c.task_id = te.task_id AND c.verb = 'claimed' AND c.id < te.id), 0) \
+     ORDER BY n.id DESC LIMIT 1) AS note";
 
 /// One agent digest (ADR-0036 §1.9): its place and its stored payload.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -618,11 +632,12 @@ impl FeedRepo<'_> {
         if scope.folders.is_some() || to.is_empty() {
             return Ok(Vec::new());
         }
-        let mut query = Query::new(
-            "SELECT te.id, te.at, te.pool_id, po.name AS pool, te.task_id, t.title, te.actor_ref, \
-             te.actor_name, te.detail FROM task_events te LEFT JOIN tasks t ON t.id = te.task_id \
-             LEFT JOIN pools po ON po.id = te.pool_id WHERE te.verb = 'status'",
-        );
+        let mut query = Query::new(&format!(
+            "SELECT te.id, te.at, te.pool_id, po.name AS pool, te.task_id, t.title, \
+                 te.actor_ref, te.actor_name, te.detail, {TASK_NOTE} FROM task_events te \
+                 LEFT JOIN tasks t ON t.id = te.task_id LEFT JOIN pools po ON po.id = te.pool_id \
+                 WHERE te.verb = 'status'"
+        ));
         let likes = vec!["te.detail LIKE ? ESCAPE '\\'"; to.len()].join(" OR ");
         query.and(
             &format!("({likes})"),
@@ -647,6 +662,7 @@ impl FeedRepo<'_> {
                     actor_ref: row.get("actor_ref")?,
                     actor_name: row.get("actor_name")?,
                     detail: row.get("detail")?,
+                    note: row.get("note")?,
                 })
             })
     }

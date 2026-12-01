@@ -89,11 +89,12 @@ const SINK_SITES: &[(&str, &str)] = &[
     // started itself, ended a second after the work is done if it hasn't
     // gone by then; never anything else.
     ("startup::end_window", CHILD),
-    ("features/conversations/scan::open_files", CHILD),
     ("features/quota/probe::run", CHILD),
-    // E19 (AJ-E1906): the `gh` look-up it started itself, stopped past its
-    // time limit; never anything else.
-    ("features/tasks/issues::ask_gh", CHILD),
+    // AJ-E3706: one bounded wait for a child the caller started itself
+    // (`lsof` for the open files, the `gh` look-up of E19, git counting a
+    // session's commits at its end), stopped past its time limit; never
+    // anything else.
+    ("worktree::output_within", CHILD),
     // AJ-E3802 (ADR-0033 §4): an AI helper process an engine started
     // itself (`Child::kill`), ended when it fails to answer its hello in
     // time (`launch_checked`, which `launch` goes through since AJ-E3823)
@@ -137,7 +138,9 @@ const SINK_SITES: &[(&str, &str)] = &[
 const SIGNALLING_COMMANDS: &[(&str, &[&str])] = &[
     ("kill_execute", &[VERIFIED]),
     ("processes_observed_stop", &[VERIFIED]),
-    ("stop_session", &[SESSION]),
+    // AJ-E3706: an ending counts the folder's commits once, off its
+    // thread, through the bounded wait for its own git (`output_within`).
+    ("stop_session", &[CHILD, SESSION]),
     ("terminal_kill", &[SESSION]),
     ("app_quit", &[SESSION]),
     ("session_handover", &[SESSION]),
@@ -153,6 +156,8 @@ const SIGNALLING_COMMANDS: &[(&str, &[&str])] = &[
     ("quota_probe_run", &[CHILD]),
     // E19: an issue's title through the user's own `gh` (its own child).
     ("tasks_look_up", &[CHILD]),
+    // AJ-E3706: a feed pull request's state, the same `gh` on a click.
+    ("feed_pr_look_up", &[CHILD]),
     // E23: every start goes through the one spawn path, whose driven try
     // stops the process it just started when its protocol doesn't answer
     // (`try_driven`, through `Supervisor::stop`); a hand-over and a resume
@@ -171,7 +176,9 @@ const SIGNALLING_COMMANDS: &[(&str, &[&str])] = &[
     // E19: "Start a session for it…" goes through the one spawn path.
     ("tasks_start", &[SESSION]),
     ("runtime_handover", &[SESSION]),
-    ("runtime_resume", &[SESSION]),
+    ("runtime_resume", &[CHILD, SESSION]),
+    // AJ-E3706: as stop_session's ending (the folder's commits).
+    ("runtime_end", &[CHILD]),
     // AJ-E1553: a sign-in's terminal starts its watch, which ends the
     // sign-in's own process through the supervisor once it reads signed
     // in; Dismiss ends a running one the same way.

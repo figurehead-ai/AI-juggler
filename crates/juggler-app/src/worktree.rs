@@ -112,6 +112,94 @@ fn git_bytes(dir: &Path, args: &[&str], codes: &[i32]) -> Option<Vec<u8>> {
         .then_some(output.stdout)
 }
 
+/// AJ-E3706: how long the folder's git may take to count a session's
+/// commits at its end (the session's end never waits on it).
+pub const COMMITS_TIMEOUT: Duration = Duration::from_secs(2);
+
+/// AJ-E3706: where a session's commits start.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum CommitsSince {
+    /// From the commit the folder was at when it started (exact).
+    Commit(String),
+    /// Made between these times, epoch ms (by committer time).
+    Between(i64, i64),
+}
+
+/// AJ-E3706: how many commits `dir`'s HEAD gained since `since`, from the
+/// folder's own git, read-only (`rev-list --count`: no hook, no diff
+/// program), never where reading `dir` could raise a folder prompt, and
+/// within [`COMMITS_TIMEOUT`] (killed past it). `None` when it can't tell
+/// (no repository, a start commit it doesn't have, too slow).
+#[must_use]
+pub fn commits_since(dir: &Path, since: &CommitsSince) -> Option<u32> {
+    let range = match since {
+        CommitsSince::Commit(sha) => {
+            if !(7..=40).contains(&sha.len()) || !sha.chars().all(|c| c.is_ascii_hexdigit()) {
+                return None;
+            }
+            vec![format!("{sha}..HEAD")]
+        }
+        CommitsSince::Between(from, to) => vec![
+            format!("--since=@{}", from / 1000),
+            format!("--until=@{}", to.div_euclid(1000) + 1),
+            "HEAD".to_owned(),
+        ],
+    };
+    let mut args = vec!["rev-list".to_owned(), "--count".to_owned()];
+    args.extend(range);
+    let args: Vec<&str> = args.iter().map(String::as_str).collect();
+    git_timed(dir, &args, COMMITS_TIMEOUT)?.trim().parse().ok()
+}
+
+/// `git` in `dir` within `timeout` (killed past it), its stdout when it
+/// succeeds; never where reading `dir` could raise a folder prompt.
+fn git_timed(dir: &Path, args: &[&str], timeout: Duration) -> Option<String> {
+    if !crate::os_prompts::may_read(dir) {
+        return None;
+    }
+    let mut git = git_command().ok()?;
+    git.arg("-C").arg(dir).args(args);
+    output_within(git, timeout, 4 * 1024).and_then(|(ok, out)| ok.then_some(out))
+}
+
+/// Runs `command` (stdin closed, stderr dropped) and waits at most
+/// `timeout` for it, killing it past that: whether it succeeded, and its
+/// stdout (at most `max_bytes`). One bounded wait, off the main thread
+/// (git at a session's end, the user's `gh` on a click, `lsof`).
+pub(crate) fn output_within(
+    mut command: Command,
+    timeout: Duration,
+    max_bytes: u64,
+) -> Option<(bool, String)> {
+    use std::io::Read as _;
+    use std::process::Stdio;
+    command.stdin(Stdio::null()).stderr(Stdio::null());
+    let mut child = command.stdout(Stdio::piped()).spawn().ok()?;
+    let deadline = Instant::now() + timeout;
+    let status = loop {
+        match child.try_wait() {
+            Ok(Some(status)) => break status,
+            Ok(None) if Instant::now() < deadline => {
+                // poll: one bounded wait for a child, by the deadline above.
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            _ => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return None;
+            }
+        }
+    };
+    let mut out = Vec::new();
+    child
+        .stdout
+        .take()?
+        .take(max_bytes)
+        .read_to_end(&mut out)
+        .ok()?;
+    Some((status.success(), String::from_utf8_lossy(&out).into_owned()))
+}
+
 /// The most a pack's uncommitted-changes patch may weigh; a larger one
 /// stays out and the pack says so.
 pub const PATCH_MAX_BYTES: usize = 4 * 1024 * 1024;

@@ -574,7 +574,8 @@ fn the_log_keeps_its_bound_and_a_scan_joins_it_without_a_seam() {
     assert_eq!(log.turns()[0].text(), "ask 4850");
 }
 
-struct Stars;
+/// A scrub that hides `SECRET` (the shipped tests use it too).
+pub(super) struct Stars;
 
 impl Scrub for Stars {
     fn scrub(&self, pieces: &mut [String]) -> u32 {

@@ -131,6 +131,12 @@ pub fn count_edits_later(state: &Arc<AppState>, recorded: Recorded) {
         .name("ending-edits".to_owned())
         .spawn(move || {
             let _ = count_edits(&state, &recorded);
+            // AJ-E3706: the folder's commits, when its commands weren't read.
+            let _ = crate::features::feed::shipped::commits_at_end(
+                &state,
+                &recorded.session,
+                recorded.at_ms,
+            );
         });
     drop(spawned);
 }

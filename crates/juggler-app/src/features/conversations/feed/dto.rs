@@ -151,6 +151,11 @@ pub struct TurnCallInfo {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional = nullable)]
     pub plan: Option<PlanInfo>,
+    /// AJ-E3706: what it shipped (a commit, a pull request), for the
+    /// feed's turn facts; never sent to a page.
+    #[serde(skip)]
+    #[ts(skip)]
+    pub shipped: Vec<juggler_adapter::shipped::Shipped>,
     /// AJ-E3401: pictures it showed or got back.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional = nullable)]
@@ -227,6 +232,12 @@ pub struct TurnInfo {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional = nullable)]
     pub usage: Option<TurnUsageInfo>,
+    /// AJ-E3706: the pull requests its tool linked the session to while
+    /// it ran (Claude Code's `pr-link` lines), for the feed's turn facts;
+    /// never sent to a page.
+    #[serde(skip)]
+    #[ts(skip)]
+    pub linked_prs: Vec<juggler_adapter::shipped::PullRequest>,
 }
 
 /// What a page is given when it starts following a conversation.
@@ -358,6 +369,7 @@ pub fn turn_info(turn: &FeedTurn, generation: u32, open: bool, layout: Layout) -
             cache_write: usage.cache_write,
             cost_micros: None,
         }),
+        linked_prs: turn.linked_prs.clone(),
     }
 }
 
@@ -500,6 +512,11 @@ fn call_info(step: &Step) -> TurnCallInfo {
         call_id: step.call_id.clone(),
         detail: step.detail.as_ref().map(detail_info),
         plan: step.plan.as_ref().map(plan_info),
+        shipped: step
+            .result
+            .as_ref()
+            .map(|result| result.shipped.clone())
+            .unwrap_or_default(),
         images: (!step.images.is_empty()).then(|| step.images.iter().map(image_info).collect()),
     }
 }

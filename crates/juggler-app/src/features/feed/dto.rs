@@ -140,6 +140,19 @@ pub struct FeedFactsInfo {
     /// on and its App's turn ends are seen; none otherwise.
     #[ts(optional = nullable)]
     pub turn: Option<FeedTurnInfo>,
+    /// AJ-E3706: a `pr` item's pull request, its state as last seen.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional = nullable)]
+    pub pr: Option<FeedPrInfo>,
+    /// AJ-E3706: a `commits` item's count, the folder's at a session's end.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional = nullable)]
+    pub commits: Option<FeedCommitsInfo>,
+    /// AJ-E3706 (G5): the note an agent left when it finished a task or
+    /// sent it for review (`task_update`'s `note`, redacted when written).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional = nullable)]
+    pub note: Option<String>,
 }
 
 /// AJ-E3705: a turn as its transcript tells it, through the readers the
@@ -206,6 +219,144 @@ pub struct FeedTurnInfo {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional = nullable)]
     pub tasks: Option<FeedTasksInfo>,
+    /// AJ-E3706: what the turn shipped, from its own commands and its
+    /// tool's own links (adapters that declare `SHIPPED`); none when it
+    /// shipped nothing that was read.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional = nullable)]
+    pub shipped: Option<FeedShippedInfo>,
+}
+
+/// AJ-E3706: what a turn shipped: the commits it made and the pull
+/// requests it opened, each as its own records say it.
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, ts_rs::TS)]
+#[ts(export, export_to = "../../../ui/src/types/generated/")]
+pub struct FeedShippedInfo {
+    /// Its commits, in order (at most [`SHIPPED_MAX`]).
+    pub commits: Vec<FeedCommitInfo>,
+    /// Commits past those kept.
+    pub commits_more: u32,
+    /// The pull requests it opened, each once (at most [`SHIPPED_MAX`]).
+    pub prs: Vec<FeedPrInfo>,
+}
+
+/// The most commits or pull requests one turn's facts keep.
+pub const SHIPPED_MAX: usize = 8;
+
+impl FeedShippedInfo {
+    /// A turn's facts of what it shipped; `None` for nothing.
+    #[must_use]
+    pub fn of(shipped: &[juggler_adapter::shipped::Shipped]) -> Option<Self> {
+        use juggler_adapter::shipped::Shipped;
+        let mut out = Self::default();
+        let mut commits = 0usize;
+        for item in shipped {
+            match item {
+                Shipped::Commit(commit) => {
+                    commits += 1;
+                    if out.commits.len() < SHIPPED_MAX {
+                        out.commits.push(FeedCommitInfo::from(commit));
+                    }
+                }
+                Shipped::PullRequest(pr) if out.prs.len() < SHIPPED_MAX => {
+                    out.prs.push(FeedPrInfo::from(pr));
+                }
+                Shipped::PullRequest(_) => {}
+            }
+        }
+        out.commits_more = u32::try_from(commits - out.commits.len()).unwrap_or(u32::MAX);
+        (commits > 0 || !out.prs.is_empty()).then_some(out)
+    }
+}
+
+/// AJ-E3706: a commit, as `git commit` printed it.
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, ts_rs::TS)]
+#[ts(export, export_to = "../../../ui/src/types/generated/")]
+pub struct FeedCommitInfo {
+    /// Its short id.
+    pub sha: String,
+    /// Its subject (redacted, at most 200 characters).
+    pub subject: String,
+    /// The branch it went on; none on a detached head.
+    #[ts(optional = nullable)]
+    pub branch: Option<String>,
+    /// It amended the commit before it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[ts(as = "Option<bool>", optional)]
+    pub amended: bool,
+}
+
+impl From<&juggler_adapter::shipped::Commit> for FeedCommitInfo {
+    fn from(commit: &juggler_adapter::shipped::Commit) -> Self {
+        Self {
+            sha: commit.sha.chars().take(7).collect(),
+            subject: commit.subject.clone(),
+            branch: commit.branch.clone(),
+            amended: commit.amended,
+        }
+    }
+}
+
+/// AJ-E3706: a pull request (a GitLab merge request): where it is, its
+/// number and link, and its state when a record keeps it.
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize, ts_rs::TS)]
+#[ts(export, export_to = "../../../ui/src/types/generated/")]
+pub struct FeedPrInfo {
+    /// The host (`github.com`, `gitlab.com`, an Enterprise host).
+    pub host: String,
+    /// The repository's path on it (`owner/repo`).
+    pub repo: String,
+    /// Its number.
+    #[ts(type = "number")]
+    pub number: u64,
+    /// Its `https` link (a pull request's shape, checked).
+    pub url: String,
+    /// Its title, when the command that opened it gave one (redacted).
+    #[serde(default)]
+    #[ts(optional = nullable)]
+    pub title: Option<String>,
+    /// Its state as last seen: `open`, `merged` or `closed`; none when
+    /// no record keeps it (looked up only on the user's click).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional = nullable)]
+    pub state: Option<String>,
+    /// The Claude app watches its checks (its record's Auto-fix).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[ts(as = "Option<bool>", optional)]
+    pub auto_fix: bool,
+}
+
+/// AJ-E3706: the commits a folder gained while a session ran, from the
+/// folder's own git at the session's end: not said to be the agent's
+/// (git can't say who made them).
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize, ts_rs::TS)]
+#[ts(export, export_to = "../../../ui/src/types/generated/")]
+pub struct FeedCommitsInfo {
+    /// How many.
+    pub count: u32,
+    /// The branch the folder is on; none on a detached head.
+    #[serde(default)]
+    #[ts(optional = nullable)]
+    pub branch: Option<String>,
+    /// Counted from the commit the session started at (exact), not by
+    /// time.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[ts(as = "Option<bool>", optional)]
+    pub from_start: bool,
+}
+
+impl From<&juggler_adapter::shipped::PullRequest> for FeedPrInfo {
+    fn from(pr: &juggler_adapter::shipped::PullRequest) -> Self {
+        Self {
+            host: pr.host.clone(),
+            repo: pr.repo.clone(),
+            number: pr.number,
+            url: pr.url.clone(),
+            title: pr.title.clone(),
+            state: None,
+            auto_fix: false,
+        }
+    }
 }
 
 /// AJ-E3704 G6 (W10): one local day's usage, summed from the usage store.

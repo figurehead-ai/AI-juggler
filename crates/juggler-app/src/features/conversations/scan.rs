@@ -87,32 +87,11 @@ impl Os for RealOs {
 /// The paths `pid` holds open, from `/usr/sbin/lsof` (names only), within
 /// two seconds; `None` when it can't say.
 fn open_files(pid: u32) -> Option<Vec<PathBuf>> {
-    let mut child = juggler_adapter::process::helper("/usr/sbin/lsof")
-        .args(["-w", "-n", "-P", "-Fn", "-p", &pid.to_string()])
-        .stdin(std::process::Stdio::null())
-        .stdout(std::process::Stdio::piped())
-        .stderr(std::process::Stdio::null())
-        .spawn()
-        .ok()?;
-    let deadline = Instant::now() + Duration::from_secs(2);
-    loop {
-        match child.try_wait() {
-            Ok(Some(_)) => break,
-            Ok(None) if Instant::now() < deadline => {
-                // poll: a child's exit, bounded by the 2 s deadline above.
-                std::thread::sleep(Duration::from_millis(20));
-            }
-            _ => {
-                let _ = child.kill();
-                let _ = child.wait();
-                return None;
-            }
-        }
-    }
-    let out = child.wait_with_output().ok()?;
+    let mut lsof = juggler_adapter::process::helper("/usr/sbin/lsof");
+    lsof.args(["-w", "-n", "-P", "-Fn", "-p", &pid.to_string()]);
+    let (_, out) = crate::worktree::output_within(lsof, Duration::from_secs(2), u64::MAX)?;
     Some(
-        String::from_utf8_lossy(&out.stdout)
-            .lines()
+        out.lines()
             .filter_map(|line| line.strip_prefix('n'))
             .filter(|name| name.starts_with('/'))
             .map(PathBuf::from)

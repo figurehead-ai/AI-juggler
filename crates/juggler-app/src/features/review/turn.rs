@@ -78,6 +78,10 @@ pub struct Runs {
     pub hidden: u32,
     /// AJ-E3708: the task list its last list-writing call wrote, as a count.
     pub tasks: Option<juggler_adapter::excerpts::TaskTally>,
+    /// AJ-E3706: what it shipped, in order: its commands' commits and pull
+    /// requests, then the pull requests its tool linked the session to
+    /// (each pull request once).
+    pub shipped: Vec<juggler_adapter::shipped::Shipped>,
 }
 
 impl Runs {
@@ -147,6 +151,9 @@ pub fn runs_of(turns: &[&TurnInfo]) -> Runs {
     };
     runs.hidden = steps().map(|b| b.hidden).sum();
     for call in steps().flat_map(|b| &b.calls) {
+        for item in &call.shipped {
+            ship(&mut runs.shipped, item.clone());
+        }
         if let Some(tasks) = call.tasks {
             runs.tasks = Some(juggler_adapter::excerpts::TaskTally {
                 done: tasks.done,
@@ -183,7 +190,32 @@ pub fn runs_of(turns: &[&TurnInfo]) -> Runs {
         }
         runs.commands.push((command, call.failed && !blocked));
     }
+    for pr in turns.iter().flat_map(|t| &t.linked_prs) {
+        ship(
+            &mut runs.shipped,
+            juggler_adapter::shipped::Shipped::PullRequest(pr.clone()),
+        );
+    }
     runs
+}
+
+/// AJ-E3706: adds `item` to what a turn shipped: a pull request told
+/// once (the one a command opened keeps its title), every commit.
+fn ship(
+    shipped: &mut Vec<juggler_adapter::shipped::Shipped>,
+    item: juggler_adapter::shipped::Shipped,
+) {
+    use juggler_adapter::shipped::Shipped;
+    if let Shipped::PullRequest(pr) = &item
+        && shipped
+            .iter()
+            .any(|seen| matches!(seen, Shipped::PullRequest(had) if had.key() == pr.key()))
+    {
+        return;
+    }
+    if !shipped.contains(&item) {
+        shipped.push(item);
+    }
 }
 
 /// A sentence that checks a fix by undoing it for a moment ("with the

@@ -403,6 +403,13 @@ fn read_records(state: &Arc<AppState>) -> bool {
             {
                 changed |= link::correct_by_records(state, &id);
             }
+            // AJ-E3706: the pull requests its records keep, by their states.
+            crate::features::feed::shipped::records_seen(
+                state,
+                harness.as_str(),
+                folder.as_deref(),
+                &records,
+            );
             if let Some(folder) = &folder {
                 index.read.insert(id.clone());
                 for (key, record) in keys.iter().zip(&records) {

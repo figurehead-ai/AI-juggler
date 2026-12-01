@@ -251,6 +251,7 @@ macro_rules! app_commands {
             Write remote::fleet_remote_clean,
             Read  overnight::overnight_summary,
             Read  features::feed::commands::feed_page,
+            Write features::feed::commands::feed_pr_look_up,
             Write features::feed::commands::prefs::feed_lean,
             Read  features::feed::commands::prefs::feed_leans,
             Write features::feed::commands::prefs::feed_unlean,
@@ -1179,6 +1180,9 @@ pub fn run() {
             );
             // AJ-E3814: the watches hear the observation bus from here on.
             features::watches::runtime::start(&tauri::Manager::state::<Arc<state::AppState>>(app));
+            // ADR-0040 §6.2 (AJ-E3836): a question's run a closed app left
+            // is marked interrupted; background jobs resume on the scheduler.
+            features::bot::jobs::at_start(&tauri::Manager::state::<Arc<state::AppState>>(app));
             // AJ-E2027 (ADR-0039): the one scheduler; what came due while
             // AI Juggler was closed runs under its policy now.
             features::schedule::start(&tauri::Manager::state::<Arc<state::AppState>>(app));

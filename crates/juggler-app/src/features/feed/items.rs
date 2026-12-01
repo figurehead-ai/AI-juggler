@@ -29,7 +29,7 @@ pub const DAY_MS: i64 = 24 * 3_600_000;
 pub fn category_of(kind: &str) -> &'static str {
     match kind {
         "failed" | "crashed" | "restarted" | "answered" | "switch_failed" => "needs",
-        "finished" | "ended" | "stopped" | "reviewed" | "archived" => "finished",
+        "finished" | "ended" | "stopped" | "reviewed" | "archived" | "pr" | "commits" => "finished",
         "switch" | "quota" | "runway" | "reset" | "renewal" | "credits" => "switches",
         "task_done" | "task_review" | "task_blocked" | "message" => "pools",
         "this_mac" | "app_started" | "keep_alive_paused" | "update" | "found" => "mac",
@@ -54,6 +54,9 @@ pub const EARLIER_KINDS: &[(&str, &str)] = &[
     ("found", "found"),
     ("import", "import"),
     ("watch", "watch"),
+    // AJ-E3706: a pull request's state, a folder's commits at a session's end.
+    ("pr", "pr"),
+    ("commits", "commits"),
 ];
 
 /// The needs whose resolution is a quiet history line ("…no longer asks
@@ -102,6 +105,8 @@ pub const SESSION_KINDS: &[&str] = &[
     "archived",
     "answered",
     "worked",
+    "pr",
+    "commits",
 ];
 
 /// Whether `kind` is under the tab `chip` (AJ-E3713 R5: All · Needs you ·
@@ -363,7 +368,9 @@ fn notice_kind(notice: &juggler_core::storage::Notice, data: &Data) -> Option<(&
         }
         "restarted" => 3,
         "keep_alive_paused" => 2,
-        "this_mac" | "import" => 0,
+        "this_mac" | "import" | "commits" => 0,
+        // AJ-E3706: opened is a note; a later state is calm.
+        "pr" => u8::from(notice.key.ends_with(":opened")),
         _ => 1,
     };
     Some((kind, level))
@@ -396,7 +403,7 @@ fn notice_who(kind: &str, session: Option<&FeedSession>, data: &Data) -> (FeedAu
         return (author, data.facts.account.clone().unwrap_or_default());
     }
     let author = match session {
-        Some(session) if matches!(kind, "finished" | "answered" | "watch") => {
+        Some(session) if matches!(kind, "finished" | "answered" | "watch" | "commits") => {
             session_author(session)
         }
         _ => juggler(),
@@ -453,6 +460,18 @@ fn notice_keys(
             });
             out.rollup_window_ms = SAME_VERB_MS;
         }
+        // AJ-E3706: a folder's commits, per App and project per hour.
+        "commits" => {
+            out.rollup = Some(verb_key(
+                "commits",
+                session.and_then(|s| s.folder.as_deref()),
+                session
+                    .and_then(|s| s.project_id.as_deref())
+                    .or(notice.project_id.as_deref()),
+                out.level,
+            ));
+            out.rollup_window_ms = TASKS_MS;
+        }
         _ => {}
     }
 }
@@ -495,6 +514,9 @@ pub fn of_notice(row: &FeedNotice) -> Option<FeedItemInfo> {
         .and_then(|s| s.folder.as_ref())
         .map(|folder| format!("f:{folder}"));
     notice_keys(&mut out, notice, session, &data);
+    if matches!(kind, "pr" | "commits") {
+        super::shipped::dress(&mut out, &notice.data, &notice.key);
+    }
     Some(out)
 }
 
@@ -558,6 +580,20 @@ pub fn of_task(row: &FeedTaskEvent) -> Option<FeedItemInfo> {
     out.facts.pool.clone_from(&row.pool);
     out.facts.pool_id = Some(row.pool_id.clone());
     out.facts.change.clone_from(&row.detail);
+    // AJ-E3706 (G5): the note it left, quoted (none: no empty quote).
+    out.facts.note = row
+        .note
+        .as_deref()
+        .map(str::trim)
+        .filter(|note| !note.is_empty())
+        .map(|note| {
+            let quote: String = note.chars().take(QUOTE_CHARS).collect();
+            if quote.len() < note.len() {
+                format!("{}…", quote.trim_end())
+            } else {
+                quote
+            }
+        });
     out.target.task_id = Some(row.task_id.clone());
     out.target.pool_id = Some(row.pool_id.clone());
     out.scope = Some(format!("p:{}", row.pool_id));

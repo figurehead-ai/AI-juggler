@@ -82,6 +82,7 @@ import type { FeedItemInfo } from "./FeedItemInfo";
 import type { FeedLeanAsk } from "./FeedLeanAsk";
 import type { FeedLeanInfo } from "./FeedLeanInfo";
 import type { FeedLineInfo } from "./FeedLineInfo";
+import type { FeedPrInfo } from "./FeedPrInfo";
 import type { FigureheadStatusInfo } from "./FigureheadStatusInfo";
 import type { FileHitInfo } from "./FileHitInfo";
 import type { FindPageInfo } from "./FindPageInfo";
@@ -610,6 +611,8 @@ export interface Commands {
   feed_line_wrong: { args: { turn: string; line: string; wrong?: boolean | null }; result: void };
   /** Read features::feed::commands::feed_page */
   feed_page: { args: { request: PageRequest; filters: FeedFiltersInfo }; result: Page<FeedItemInfo> };
+  /** Write features::feed::commands::feed_pr_look_up */
+  feed_pr_look_up: { args: { url: string }; result: FeedPrInfo };
   /** Write features::feed::commands::prefs::feed_unlean */
   feed_unlean: { args: { key: string }; result: void };
   /** Write figurehead::figurehead_claim */

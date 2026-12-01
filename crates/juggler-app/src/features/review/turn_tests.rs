@@ -46,6 +46,7 @@ fn call(command: &str, failed: bool, kind: Option<&str>) -> TurnCallInfo {
         call_id: None,
         detail: None,
         plan: None,
+        shipped: Vec::new(),
         images: None,
     }
 }
@@ -67,6 +68,7 @@ fn agent(calls: Vec<TurnCallInfo>) -> TurnInfo {
         model: None,
         redacted: 0,
         usage: None,
+        linked_prs: Vec::new(),
     }
 }
 

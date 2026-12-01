@@ -2,6 +2,7 @@
 //! request), read from the command and its result's head by the one
 //! parser, and Claude Code's `pr-link` lines land on the turn that ran.
 
+use super::tests::Stars;
 use super::*;
 use crate::transcript_tail::TailLog as _;
 
@@ -99,21 +100,6 @@ fn a_commit_and_a_pull_request_ride_on_their_calls() {
     assert!(
         matches!(&shipped[1], Shipped::PullRequest(pr) if pr.number == 142 && pr.title.as_deref() == Some("Add the export button"))
     );
-}
-
-struct Stars;
-
-impl Scrub for Stars {
-    fn scrub(&self, pieces: &mut [String]) -> u32 {
-        let mut count = 0;
-        for piece in pieces {
-            if piece.contains("SECRET") {
-                *piece = piece.replace("SECRET", "•••");
-                count += 1;
-            }
-        }
-        count
-    }
 }
 
 #[test]

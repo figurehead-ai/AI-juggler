@@ -178,6 +178,7 @@ mod tests {
             model: None,
             redacted: 0,
             usage: None,
+            linked_prs: Vec::new(),
         }
     }
 

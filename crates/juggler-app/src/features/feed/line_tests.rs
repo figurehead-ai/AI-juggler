@@ -21,6 +21,7 @@ fn view(request: &str, reply: &str) -> TurnView {
         last: Some(Run::Passed),
         hidden: 0,
         tasks: None,
+        shipped: Vec::new(),
     };
     let facts = review(&Facts {
         turn: "",

@@ -570,6 +570,7 @@ pub fn facts_of(turn: TurnRead) -> FeedTurnInfo {
         tests,
         test_runs: runs.test_runs,
         tasks: runs.tasks.map(FeedTasksInfo::from),
+        shipped: super::dto::FeedShippedInfo::of(&runs.shipped),
     }
 }
 

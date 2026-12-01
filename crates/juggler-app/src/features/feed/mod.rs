@@ -20,6 +20,8 @@
 //!   rules, eval-4), over [`structure`]'s caveats and failures.
 //! - [`usage_days`]: each local day's usage, summed when a page reaches
 //!   it (AJ-E3704 G6).
+//! - [`shipped`]: what agents shipped (AJ-E3706): a pull request's card
+//!   by its states, a folder's commits at a session's end.
 //! - Facts only: every sentence is the window's (`ui/src/lib/feed-words.ts`).
 //!
 //! F2 (AJ-E3704, AJ-E3705) and F3 (AJ-E3706) add their journals as more
@@ -35,6 +37,7 @@ pub mod items;
 pub mod line;
 pub mod page;
 pub mod pick;
+pub mod shipped;
 pub mod structure;
 pub mod summary;
 pub mod turn_reads;
