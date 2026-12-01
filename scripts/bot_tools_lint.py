@@ -1,0 +1,251 @@
+#!/usr/bin/env python3
+"""AJ-E3836 (ADR-0040 §3.1, D-162): Bot's tools and agent loop are read-only.
+
+Read-only three times over: by type (a tool's `ToolCx` holds the `Reads`
+trait, no app state), by test (the database stays byte-identical), and by
+this lint. In Bot's tools (`features/ai/tools/`, `features/bot/tools/`)
+and the agent loop (`features/bot/agent/`), outside test code and
+comments, it fails:
+
+- a `crate::` path that isn't on the read allowlist below (the tools'
+  trait, the engine seam's types, Bot's records, checks and words, the
+  feed's wire types, the secret scan);
+- a word that reaches what writes: `AppState`, `.storage`, `.lock(`,
+  `Writers`, `execute(`, `INSERT `, `UPDATE `, `DELETE `, `commands::`,
+  `std::fs::write`, `std::process`, `Command::new`.
+
+`features/bot/tools/app_reads.rs` is the one file that holds the app's
+state (its `Reads` hands out owned snapshots); it may name `crate::state`,
+`crate::paging`, the feed's page reader and lock the store to list pools,
+and nothing that writes.
+
+Usage: bot_tools_lint.py [--selftest]
+"""
+from __future__ import annotations
+
+import re
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import rust_tests  # noqa: E402  (one test-code finder for every lint, D-94)
+
+APP = "crates/juggler-app/src/"
+HOMES = (
+    APP + "features/ai/tools/",
+    APP + "features/bot/tools/",
+    APP + "features/bot/agent/",
+)
+READER = APP + "features/bot/tools/app_reads.rs"
+EXEMPT_SUFFIXES = ("/tests.rs", "_tests.rs")
+
+ALLOWED = (
+    "crate::features::ai::tools",
+    "crate::features::ai::engine",
+    "crate::features::ai::context",
+    "crate::features::flags::Flag",
+    "crate::features::ai::run::AiFailure",
+    "crate::features::ai::run::Generated",
+    "crate::features::ai::run::AiCount",
+    "crate::features::ai::run::estimate",
+    "crate::features::ai::broker::Lane",
+    "crate::features::ai::broker::BG_OUTPUT_MAX",
+    "crate::features::ai::dto::AiJob",
+    "crate::features::ai::memory::RedactionSecrets",
+    "crate::features::bot::dto",
+    "crate::features::bot::world",
+    "crate::features::bot::lookup",
+    "crate::features::bot::question",
+    "crate::features::bot::environment",
+    "crate::features::bot::usage",
+    "crate::features::bot::clean",
+    "crate::features::bot::guard",
+    "crate::features::bot::check",
+    "crate::features::bot::claims",
+    "crate::features::bot::clause",
+    "crate::features::bot::written",
+    "crate::features::bot::general",
+    "crate::features::bot::model",
+    "crate::features::bot::tools",
+    "crate::features::bot::agent",
+    "crate::features::feed::dto",
+)
+READER_ALLOWED = ALLOWED + (
+    "crate::state::AppState",
+    "crate::paging::PageRequest",
+    "crate::features::feed::commands::feed_page_impl",
+    "crate::features::feed::page::FEED_PAGE",
+    "crate::features::conversations::last_messages::read",
+    "crate::features::conversations::last_messages::Ask",
+    "crate::features::ai::world::assemble::assemble",
+    "crate::features::ai::world::assemble::Ask",
+    "crate::features::bot::memory::row_of",
+)
+
+WRITES = re.compile(
+    r"\bAppState\b|\.storage\b|\.lock\s*\(|\bWriters\b|\bexecute\s*\(|\bINSERT\s|\bUPDATE\s|\bDELETE\s"
+    r"|\bcommands::|std::fs::write|std::process|Command::new"
+)
+# The reader may hold the state and lock the store to read; never write.
+READER_WRITES = re.compile(
+    r"\bWriters\b|\bexecute\s*\(|\bINSERT\s|\bUPDATE\s|\bDELETE\s|std::fs::write|std::process|Command::new"
+    r"|\.(?:insert|update|delete|create|set|put|remove|append|record|write)\w*\s*\("
+)
+PATH = re.compile(r"\bcrate((?:::\w+)+)(::\{)?")
+
+
+def code_only(text: str) -> str:
+    """`text` without its comment lines and trailing comments."""
+    lines = []
+    for line in text.splitlines():
+        if line.lstrip().startswith(("//", "*", "/*")):
+            lines.append("")
+        else:
+            lines.append(re.sub(r"\s//.*$", "", line))
+    return "\n".join(lines)
+
+
+def group(text: str, start: int) -> list[str]:
+    """The first segment of each item of the `{…}` group opening at `start`."""
+    depth, i, items, current = 0, start, [], ""
+    while i < len(text):
+        c = text[i]
+        if c == "{":
+            depth += 1
+            if depth > 1:
+                current += c
+        elif c == "}":
+            depth -= 1
+            if depth == 0:
+                items.append(current)
+                break
+            current += c
+        elif c == "," and depth == 1:
+            items.append(current)
+            current = ""
+        else:
+            current += c
+        i += 1
+    out = []
+    for item in items:
+        name = re.split(r"[:{\s]", item.strip(), maxsplit=1)[0]
+        if name:
+            out.append(name)
+    return out
+
+
+def paths(text: str) -> list[tuple[int, str]]:
+    found = []
+    for match in PATH.finditer(text):
+        line = text.count("\n", 0, match.start()) + 1
+        base = "crate" + match.group(1)
+        if match.group(2):
+            for name in group(text, match.end() - 1):
+                found.append((line, base if name == "self" else f"{base}::{name}"))
+        else:
+            found.append((line, base))
+    return found
+
+
+def allowed(path: str, allow: tuple[str, ...]) -> bool:
+    return any(path == a or path.startswith(a + "::") for a in allow)
+
+
+def check(root: Path) -> list[str]:
+    problems: list[str] = []
+    tests = rust_tests.test_files(root)
+    for home in HOMES:
+        base = root / home
+        if not base.exists():
+            continue
+        for path in sorted(base.rglob("*.rs")):
+            rel = path.relative_to(root).as_posix()
+            if rel in tests or f"/{rel}".endswith(EXEMPT_SUFFIXES):
+                continue
+            text = code_only(rust_tests.blank_tests(path.read_text(encoding="utf-8", errors="replace")))
+            reader = rel == READER
+            allow = READER_ALLOWED if reader else ALLOWED
+            for line, used in paths(text):
+                if not allowed(used, allow):
+                    problems.append(
+                        f"{rel}:{line}: `{used}` isn't on the read allowlist: Bot's tools and loop reach only read paths (ADR-0040 §3.1)"
+                    )
+            words = READER_WRITES if reader else WRITES
+            for number, code in enumerate(text.splitlines(), 1):
+                for match in words.finditer(code):
+                    problems.append(
+                        f"{rel}:{number}: {match.group(0).strip()!r} reaches what writes: Bot's tools and loop are read-only (ADR-0040 §3.1)"
+                    )
+    return problems
+
+
+def selftest() -> int:
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        tools = root / APP / "features/ai/tools"
+        bot = root / APP / "features/bot/tools"
+        agent = root / APP / "features/bot/agent"
+        for d in (tools, bot, agent):
+            d.mkdir(parents=True)
+        (tools / "mod.rs").write_text(
+            "use crate::features::ai::engine::{Shape, Stop};\n"
+            "use crate::features::bot::dto::BotRowInfo;\n"
+            "/// crate::state::AppState in prose is fine; so is .lock( here.\n"
+            "fn f() {} // crate::storage in a trailing comment\n"
+            "#[cfg(test)]\nmod t { use crate::state::AppState; fn g(s: &AppState) { s.storage.lock(); } }\n"
+        )
+        (tools / "tests.rs").write_text("use crate::state::AppState;\n")
+        (bot / "app_reads.rs").write_text(
+            "use crate::state::AppState;\nuse crate::paging::PageRequest;\n"
+            "fn p(s: &AppState) { let st = s.storage.lock(); st.pools().list(); }\n"
+        )
+        # One hit each.
+        (bot / "a.rs").write_text("use crate::features::sessions::commands::stop_session;\n")
+        (bot / "b.rs").write_text("fn b(s: &AppState) {}\n")
+        (agent / "c.rs").write_text("use crate::features::bot::{dto, memory::save};\n")
+        (agent / "d.rs").write_text('fn d(c: &C) { c.execute("x"); }\n')
+        (bot / "e.rs").write_text("fn e(s: &S) { s.storage.lock(); }\n")
+        (bot / "app_reads.rs").write_text(
+            (bot / "app_reads.rs").read_text() + "fn w(st: &S) { st.pools().create(\"x\", None); }\n"
+        )
+        problems = check(root)
+        expected = {
+            "a.rs": 2,
+            "b.rs": 1,
+            "c.rs": 1,
+            "d.rs": 1,
+            "e.rs": 2,
+            "app_reads.rs": 1,
+        }
+        failed = False
+        for name, count in expected.items():
+            got = sum(1 for p in problems if f"/{name}:" in p)
+            if got != count:
+                print(f"selftest: {name}: expected {count} problems, got {got}: {problems}")
+                failed = True
+        if any("mod.rs" in p or "tests.rs" in p for p in problems):
+            print(f"selftest: an exempt line was flagged: {problems}")
+            failed = True
+        if failed:
+            return 1
+    print("bot_tools_lint selftest: ok")
+    return 0
+
+
+def main() -> int:
+    if "--selftest" in sys.argv:
+        return selftest()
+    problems = check(ROOT)
+    for problem in problems:
+        print(problem)
+    if problems:
+        print(f"bot_tools_lint: {len(problems)} problem(s)")
+        return 1
+    print("bot_tools_lint: ok")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

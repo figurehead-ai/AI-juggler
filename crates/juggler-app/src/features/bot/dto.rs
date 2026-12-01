@@ -23,6 +23,11 @@ pub enum BotRowKind {
     /// Its id is the memory's random subject id (a turn keeps nothing
     /// else of it: the words are read again, or it is gone).
     Memory,
+    /// ADR-0040 §3.4: a post in Home's feed (its id `n:12`, `l:34`, …),
+    /// read by the agent's `feed_item` tool; its link opens Home.
+    FeedItem,
+    /// ADR-0040 §3.4: a pool (its board), read by the `pools` tool.
+    Pool,
 }
 
 /// A row's state, from the owning module's facts. Never merged: each row

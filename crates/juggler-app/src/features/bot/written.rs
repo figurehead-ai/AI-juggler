@@ -273,6 +273,8 @@ pub fn frame(rows: &[BotRowInfo]) -> String {
             BotRowKind::Session => "session",
             BotRowKind::Task => "task",
             BotRowKind::Account => "account",
+            BotRowKind::FeedItem => "feed post",
+            BotRowKind::Pool => "pool",
             BotRowKind::Memory => {
                 out.push_str(&memory_line(i + 1, row));
                 out.push('\n');
@@ -997,17 +999,37 @@ pub fn decide_with(
     let Some(parts) = parse(draft) else {
         return Decided::Records("shape");
     };
-    let parts: Vec<BotWrittenPart> = parts.into_iter().map(|p| kind_quotes(p, rows)).collect();
-    // ADR-0034 §7.2 step 8: the secret-hiding pass leaves it unchanged.
+    decide_parts(parts, rows, question, removed, absent)
+}
+
+/// Whether the secret-hiding pass would change any of `parts` (ADR-0034
+/// §7.2 step 8): such a draft is never shown.
+#[must_use]
+pub fn holds_secret(parts: &[BotWrittenPart]) -> bool {
     let all: String = parts
         .iter()
         .map(|p| p.text.as_str())
         .collect::<Vec<_>>()
         .join(" ");
-    if juggler_core::storage::memory::SecretScan::finds_secret(
+    juggler_core::storage::memory::SecretScan::finds_secret(
         &crate::features::ai::memory::RedactionSecrets,
         &all,
-    ) {
+    )
+}
+
+/// [`decide_with`] over sentences already read (ADR-0040 §2.6: the agent
+/// loop's `answer`, its handles turned into `rows`' numbers).
+#[must_use]
+pub fn decide_parts(
+    parts: Vec<BotWrittenPart>,
+    rows: &[BotRowInfo],
+    question: &str,
+    removed: &[String],
+    absent: &super::check::Absent,
+) -> Decided {
+    let parts: Vec<BotWrittenPart> = parts.into_iter().map(|p| kind_quotes(p, rows)).collect();
+    // ADR-0034 §7.2 step 8: the secret-hiding pass leaves it unchanged.
+    if holds_secret(&parts) {
         return Decided::Records("secret");
     }
     match check_with(&parts, rows, question, removed, absent) {

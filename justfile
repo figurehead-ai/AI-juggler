@@ -34,6 +34,7 @@ verify-static:
     bash scripts/qa/lab_env.sh --selftest
     just tool-literals
     just ai-broker
+    just bot-tools
     just platform
     just webview
     python3 scripts/guard_fixture_same.py --selftest
@@ -271,6 +272,12 @@ tool-literals:
 ai-broker:
     python3 scripts/ai_broker_lint.py --selftest
     python3 scripts/ai_broker_lint.py
+
+# AJ-E3836 (ADR-0040 §3.1): Bot's tools and agent loop reach only read
+# paths; nothing in them writes.
+bot-tools:
+    python3 scripts/bot_tools_lint.py --selftest
+    python3 scripts/bot_tools_lint.py
 
 # AJ-E2003: the web views' capabilities, CSP, navigation guard and the
 # one browser opener stay narrow.

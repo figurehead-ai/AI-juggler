@@ -1,0 +1,292 @@
+//! The app's [`Reads`] (ADR-0040 §3.1): owned snapshots of the app's read
+//! models for one run. It holds the app's state privately; a tool sees
+//! only the trait, which has no method that writes. Every read goes
+//! through the module that owns the data: the world Bot's look-up reads
+//! ([`crate::features::bot::world::gather`]), the feed's own page
+//! ([`crate::features::feed::commands::feed_page_impl`]: named and
+//! redacted as Home shows it), the pools' repository's list, and D-160's
+//! functions.
+
+use std::sync::{Arc, OnceLock};
+
+use crate::features::ai::tools::reads::{FeedAsk, FeedWindow, PoolBrief, Reads, TurnBrief};
+use crate::features::ai::tools::{RefKind, ToolError};
+use crate::features::bot::environment::{ClockEnv, MachineStatus, clock_env, machine_status};
+use crate::features::bot::world::{World, gather};
+use crate::features::feed::dto::{FeedFiltersInfo, FeedItemInfo};
+use crate::paging::PageRequest;
+use crate::state::AppState;
+
+/// The most feed pages one read walks (30 posts a page).
+const FEED_PAGES: usize = 14;
+
+/// See the module.
+pub struct AppReads {
+    state: Arc<AppState>,
+    now_ms: i64,
+    world: OnceLock<Arc<World>>,
+}
+
+impl AppReads {
+    /// The reads for one run at `now_ms`.
+    #[must_use]
+    pub fn new(state: &Arc<AppState>, now_ms: i64) -> Self {
+        Self {
+            state: Arc::clone(state),
+            now_ms,
+            world: OnceLock::new(),
+        }
+    }
+
+    /// Walks the feed newest first, page by page, handing each post to
+    /// `visit` until it says stop or the pages run out.
+    fn walk(
+        &self,
+        category: Option<&str>,
+        mut visit: impl FnMut(FeedItemInfo) -> bool,
+    ) -> Result<(), ToolError> {
+        let filters = FeedFiltersInfo {
+            category: category.map(str::to_owned),
+            ..FeedFiltersInfo::default()
+        };
+        let mut request = PageRequest::first(crate::features::feed::page::FEED_PAGE);
+        for _ in 0..FEED_PAGES {
+            let page =
+                crate::features::feed::commands::feed_page_impl(&self.state, &request, &filters)
+                    .map_err(|_| ToolError::Failed("the feed couldn't be read"))?;
+            for item in page.items {
+                if !visit(item) {
+                    return Ok(());
+                }
+            }
+            match page.next_cursor {
+                Some(cursor) => {
+                    request = PageRequest::after(&cursor, crate::features::feed::page::FEED_PAGE);
+                }
+                None => return Ok(()),
+            }
+        }
+        Ok(())
+    }
+}
+
+/// Whether `item` is about `about`.
+fn is_about(item: &FeedItemInfo, about: &crate::features::ai::tools::Issued) -> bool {
+    let id = Some(about.id.as_str());
+    match about.kind {
+        RefKind::Session => item.target.session_id.as_deref() == id,
+        RefKind::Project => item.facts.project_id.as_deref() == id,
+        RefKind::Pool => item.facts.pool_id.as_deref() == id,
+        RefKind::Account => item.target.account_id.as_deref() == id,
+        RefKind::Task => item.target.task_id.as_deref() == id,
+        RefKind::FeedItem => item.id == about.id,
+        RefKind::App | RefKind::Memory => false,
+    }
+}
+
+impl Reads for AppReads {
+    fn world(&self) -> Result<Arc<World>, ToolError> {
+        if let Some(world) = self.world.get() {
+            return Ok(Arc::clone(world));
+        }
+        let world = Arc::new(
+            gather(&self.state).map_err(|_| ToolError::Failed("the records couldn't be read"))?,
+        );
+        Ok(Arc::clone(self.world.get_or_init(|| world)))
+    }
+
+    fn feed_item(&self, id: &str) -> Result<Option<FeedItemInfo>, ToolError> {
+        let mut found = None;
+        self.walk(None, |item| {
+            if item.id == id {
+                found = Some(item);
+                return false;
+            }
+            true
+        })?;
+        Ok(found)
+    }
+
+    fn feed_window(&self, ask: &FeedAsk) -> Result<FeedWindow, ToolError> {
+        let mut kept: Vec<FeedItemInfo> = Vec::new();
+        self.walk(ask.category.as_deref(), |item| {
+            if item.at_ms < ask.since_ms {
+                return false;
+            }
+            if item.at_ms <= ask.until_ms
+                && ask
+                    .about
+                    .as_ref()
+                    .is_none_or(|about| is_about(&item, about))
+            {
+                kept.push(item);
+            }
+            true
+        })?;
+        let mut counts: Vec<(String, u32)> = Vec::new();
+        for item in &kept {
+            match counts.iter_mut().find(|(kind, _)| *kind == item.kind) {
+                Some((_, n)) => *n = n.saturating_add(1),
+                None => counts.push((item.kind.clone(), 1)),
+            }
+        }
+        let total = u32::try_from(kept.len()).unwrap_or(u32::MAX);
+        let from = usize::try_from(ask.page)
+            .unwrap_or(usize::MAX)
+            .saturating_mul(super::PAGE);
+        let more = kept.len() > from.saturating_add(super::PAGE);
+        Ok(FeedWindow {
+            items: kept.into_iter().skip(from).take(super::PAGE).collect(),
+            counts,
+            total,
+            more,
+        })
+    }
+
+    fn pools(&self) -> Result<Vec<PoolBrief>, ToolError> {
+        let storage = self
+            .state
+            .storage
+            .lock()
+            .map_err(|_| ToolError::Failed("the pools couldn't be read"))?;
+        Ok(storage
+            .pools()
+            .list()
+            .map_err(|_| ToolError::Failed("the pools couldn't be read"))?
+            .into_iter()
+            .map(|pool| PoolBrief {
+                id: pool.id,
+                name: pool.name,
+            })
+            .collect())
+    }
+
+    fn clock(&self) -> ClockEnv {
+        clock_env(self.now_ms)
+    }
+
+    fn machine(&self) -> MachineStatus {
+        machine_status(&self.state)
+    }
+
+    fn memories(&self, query: &str) -> Result<Vec<crate::features::ai::tools::Row>, ToolError> {
+        use juggler_core::storage::memory::Kind;
+        let words: Vec<String> = query
+            .split_whitespace()
+            .map(str::to_lowercase)
+            .filter(|w| w.chars().count() > 2)
+            .collect();
+        let storage = self
+            .state
+            .storage
+            .lock()
+            .map_err(|_| ToolError::Failed("the memory couldn't be read"))?;
+        let store = storage.memory();
+        let mut rows = Vec::new();
+        // What the user stated to Bot (an alias, a focus, a note): their
+        // own words, current records only; nothing an agent wrote.
+        for kind in [Kind::Preference, Kind::Note] {
+            for record in store
+                .current_of_kind(kind, None, 40)
+                .map_err(|_| ToolError::Failed("the memory couldn't be read"))?
+            {
+                let row = crate::features::bot::memory::row_of(&record);
+                let title = row.title.to_lowercase();
+                if words.is_empty() || words.iter().any(|w| title.contains(w.as_str())) {
+                    rows.push(row);
+                }
+            }
+        }
+        Ok(rows)
+    }
+
+    fn session_turns(
+        &self,
+        session: &str,
+        last: usize,
+        words: bool,
+    ) -> Result<Option<Vec<TurnBrief>>, ToolError> {
+        let path = {
+            let storage = self
+                .state
+                .storage
+                .lock()
+                .map_err(|_| ToolError::Failed("the session couldn't be read"))?;
+            storage
+                .sessions()
+                .get(&juggler_core::model::SessionId::new(session))
+                .ok()
+                .and_then(|record| record.transcript_ref)
+                .map(|transcript| transcript.path)
+        };
+        let Some(path) = path else {
+            return Ok(None);
+        };
+        // The conversation reader's own redaction (D-14), read now and
+        // kept nowhere (D-37), as find-in-conversation reads.
+        let page = crate::features::conversations::last_messages::read(
+            Some(&path),
+            &crate::features::conversations::last_messages::Ask {
+                max: Some(last),
+                ..crate::features::conversations::last_messages::Ask::default()
+            },
+        );
+        if page.state != "shown" {
+            return Ok(None);
+        }
+        Ok(Some(
+            page.turns
+                .into_iter()
+                .map(|turn| {
+                    let calls: usize = turn.blocks.iter().map(|b| b.steps.len()).sum();
+                    TurnBrief {
+                        speaker: turn.speaker,
+                        at_ms: turn.at_ms,
+                        words: if words {
+                            turn.blocks
+                                .iter()
+                                .filter(|b| b.kind == "text")
+                                .map(|b| b.text.as_str())
+                                .collect::<Vec<_>>()
+                                .join(" ")
+                        } else {
+                            String::new()
+                        },
+                        steps: if words {
+                            turn.blocks
+                                .iter()
+                                .flat_map(|b| b.steps.iter().cloned())
+                                .collect()
+                        } else {
+                            Vec::new()
+                        },
+                        calls: u32::try_from(calls).unwrap_or(u32::MAX),
+                    }
+                })
+                .collect(),
+        ))
+    }
+
+    fn world_model(
+        &self,
+        query: &str,
+        about: &[crate::features::ai::tools::Row],
+    ) -> Result<Vec<String>, ToolError> {
+        let world = self.world()?;
+        let context = crate::features::ai::world::assemble::assemble(
+            &self.state,
+            &crate::features::ai::world::assemble::Ask {
+                question: query,
+                world: &world,
+                rows: about,
+                topic: None,
+                recent: &[],
+            },
+        );
+        Ok(context
+            .items
+            .into_iter()
+            .map(|item| format!("{} \u{201c}{}\u{201d}: {}", item.kind, item.name, item.why))
+            .collect())
+    }
+}

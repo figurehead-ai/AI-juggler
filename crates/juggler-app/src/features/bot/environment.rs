@@ -213,6 +213,16 @@ impl Environment {
         let mut out = String::from(
             "Facts about now and this computer (read by AI Juggler just now; they are true; use them when the message asks):\n",
         );
+        out.push_str(&self.clock_lines(lang));
+        out.push_str(&self.machine_lines());
+        out.trim_end().to_owned()
+    }
+
+    /// ADR-0040 §3.4's `clock_env` facts, one `- ` line each: now, the
+    /// zone, the region, this computer and AI Juggler's version.
+    #[must_use]
+    pub fn clock_lines(&self, lang: BotLang) -> String {
+        let mut out = String::new();
         if let Some(local) = self.local() {
             let (hour12, ampm) = twelve(local.hour());
             let _ = writeln!(
@@ -268,6 +278,15 @@ impl Environment {
             "- AI Juggler, this app (not you, the model): version {}",
             self.clock.app_version
         );
+        out
+    }
+
+    /// ADR-0040 §3.4's `machine_status` facts, one `- ` line each: how
+    /// the computer is doing now (CPU, memory and its pressure, the
+    /// monitor's summary) and its disks.
+    #[must_use]
+    pub fn machine_lines(&self) -> String {
+        let mut out = String::new();
         let mut now = Vec::new();
         if let Some(cpu) = self.machine.cpu_pct {
             now.push(format!("CPU {}% of all cores", cpu.round()));
@@ -304,7 +323,21 @@ impl Environment {
         if !disks.is_empty() {
             let _ = writeln!(out, "- Disks: {}", disks.join("; "));
         }
-        out.trim_end().to_owned()
+        out
+    }
+
+    /// This computer's memory in all, as a `- ` line (the
+    /// `machine_status` tool's first line: "how much memory" is answered
+    /// with it and the pressure).
+    #[must_use]
+    pub fn memory_line(&self) -> Option<String> {
+        self.memory_total_gb().map(|gb| {
+            format!(
+                "- This {}'s memory: {} GB in all\n",
+                self.clock.noun,
+                gb.round()
+            )
+        })
     }
 }
 

@@ -71,7 +71,7 @@ impl World {
             BotRowKind::Task => &self.tasks,
             BotRowKind::Account => &self.accounts,
             // Memories aren't records the world reads (bot::memory does).
-            BotRowKind::Memory => return None,
+            BotRowKind::Memory | BotRowKind::FeedItem | BotRowKind::Pool => return None,
         };
         rows.iter().find(|row| row.id == id)
     }

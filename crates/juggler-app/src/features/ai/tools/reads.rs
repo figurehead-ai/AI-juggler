@@ -1,0 +1,146 @@
+//! ADR-0040 §3.1: the read-only services a tool may call. **No method
+//! here writes, sends, switches, stops or approves**, and an
+//! implementation hands out owned snapshots, never a handle to the app's
+//! state or its storage. The app's implementation is
+//! `features::bot::tools::app_reads::AppReads`; the tests use fixtures.
+
+use std::sync::Arc;
+
+use super::{Row, ToolError};
+use crate::features::bot::environment::{ClockEnv, MachineStatus};
+use crate::features::bot::world::World;
+use crate::features::feed::dto::FeedItemInfo;
+
+/// A window of the feed's posts, newest first (the `history` tool).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct FeedWindow {
+    /// The posts on this page, at most 8.
+    pub items: Vec<FeedItemInfo>,
+    /// Every post in the window, counted by kind (newest kind first).
+    pub counts: Vec<(String, u32)>,
+    /// How many posts the window holds in all.
+    pub total: u32,
+    /// Another page follows.
+    pub more: bool,
+}
+
+/// What a window of the feed is narrowed to.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct FeedAsk {
+    /// From, epoch ms.
+    pub since_ms: i64,
+    /// Until, epoch ms.
+    pub until_ms: i64,
+    /// Only posts about this record (a session, project, pool or
+    /// Account).
+    pub about: Option<super::Issued>,
+    /// Only posts under this filter chip (`needs`, `sessions`, `tasks`,
+    /// `pools`, `switches`, `mac`).
+    pub category: Option<String>,
+    /// The page, from 0.
+    pub page: u32,
+}
+
+/// A pool as the `pools` tool reads it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PoolBrief {
+    /// Its id.
+    pub id: String,
+    /// Its name (the user's), before the guard.
+    pub name: String,
+}
+
+/// One turn of a session as `session_turns` reads it: through the
+/// conversation reader's own redaction (D-14), kept nowhere (D-37).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct TurnBrief {
+    /// `user` or `assistant`.
+    pub speaker: String,
+    /// When it was written, epoch ms.
+    pub at_ms: Option<i64>,
+    /// Its words, redacted (empty with Last messages off).
+    pub words: String,
+    /// One line per tool call (`ran "pnpm test"`), redacted (empty with
+    /// Last messages off).
+    pub steps: Vec<String>,
+    /// How many tool calls it made.
+    pub calls: u32,
+}
+
+/// The services (ADR-0040 §3.1's `Reads`).
+pub trait Reads: Send + Sync {
+    /// The records now: sessions, tasks with their pools, Accounts with
+    /// their windows (read once per run, then the same snapshot).
+    ///
+    /// # Errors
+    ///
+    /// The records can't be read.
+    fn world(&self) -> Result<Arc<World>, ToolError>;
+
+    /// One feed post by its id, named and redacted as the feed shows it.
+    ///
+    /// # Errors
+    ///
+    /// The feed can't be read.
+    fn feed_item(&self, id: &str) -> Result<Option<FeedItemInfo>, ToolError>;
+
+    /// The feed's posts `ask` names, newest first, at most 8 a page.
+    ///
+    /// # Errors
+    ///
+    /// The feed can't be read.
+    fn feed_window(&self, ask: &FeedAsk) -> Result<FeedWindow, ToolError>;
+
+    /// Every pool.
+    ///
+    /// # Errors
+    ///
+    /// The pools can't be read.
+    fn pools(&self) -> Result<Vec<PoolBrief>, ToolError>;
+
+    /// D-160's `clock_env`: now and what this computer is.
+    fn clock(&self) -> ClockEnv;
+
+    /// D-160's `machine_status`: how this computer is doing now.
+    fn machine(&self) -> MachineStatus;
+
+    /// Something the user told Bot to remember, as rows: current records
+    /// only, untrusted ones never (ADR-0037 §4's retriever).
+    ///
+    /// # Errors
+    ///
+    /// The memory can't be read.
+    fn memories(&self, query: &str) -> Result<Vec<Row>, ToolError> {
+        let _ = query;
+        Ok(Vec::new())
+    }
+
+    /// A session's last `last` turns, oldest first; `None` when it has no
+    /// transcript on this computer. With `words` false (Last messages
+    /// off) only the structure: times, calls, counts.
+    ///
+    /// # Errors
+    ///
+    /// The transcript can't be read.
+    fn session_turns(
+        &self,
+        session: &str,
+        last: usize,
+        words: bool,
+    ) -> Result<Option<Vec<TurnBrief>>, ToolError> {
+        let _ = (session, last, words);
+        Ok(None)
+    }
+
+    /// What the world model connects to `query` and the records `about`
+    /// (ADR-0038: gyrus seed, expand, rank), one line each: kind, name,
+    /// why.
+    ///
+    /// # Errors
+    ///
+    /// The index can't be read.
+    fn world_model(&self, query: &str, about: &[Row]) -> Result<Vec<String>, ToolError> {
+        let _ = (query, about);
+        Ok(Vec::new())
+    }
+}
