@@ -667,3 +667,62 @@ test.describe("the journal gaps' items", () => {
     });
   }
 });
+
+/**
+ * AJ-E3706 (what agents shipped): a turn's post with its own pull request
+ * and commit, the pull request's card (opened, then merged as the app's
+ * record showed: one card), its link and look-up, a folder's commits at a
+ * session's end (the folder's, never the agent's), and a task's closing
+ * note quoted.
+ */
+test.describe("what agents shipped", () => {
+  test.use({ locale: "en-US", timezoneId: "UTC" });
+  for (const theme of ["dark", "light"] as const) {
+    test(`home feed — AJ-E3706 a turn's PR and commit, a PR's card, a folder's commits, a task's note — 1280 — ${theme}`, async ({ page }) => {
+      const app = { kind: "app", name: null, provider: "claude-code", folder: "claude-work", folder_label: "Work Max", desktop: true, turn_ends: true } as const;
+      const cli = { kind: "app", name: null, provider: "codex", folder: "codex-home", folder_label: "Personal", desktop: false } as const;
+      const pr = { host: "github.com", repo: "acme/web-app", number: 142, url: "https://github.com/acme/web-app/pull/142", title: "Add the export button" };
+      const turn = { request: "Add the export button", excerpt: null, question: null, said: null, not_done: null, undone: false, failed_command: null, tests_count: 12, tools: [], commands: 4, commands_failed: 0, tests: "passed", test_runs: 1 };
+      const feed = [
+        feedItem({
+          id: "n:51", at_ms: T0 - 4 * 60_000, kind: "pr", category: "finished", level: 0, coalesce: "pr:github.com/acme/web-app#142", subject: "PR #142", author: app,
+          facts: { pr: { ...pr, state: "merged" } }, target: { conversation_id: "conv-export", account_id: "claude-work" },
+        }),
+        feedItem({
+          id: "n:50", at_ms: T0 - 20 * 60_000, kind: "pr", category: "finished", level: 1, coalesce: "pr:github.com/acme/web-app#142", subject: "PR #142", author: app,
+          facts: { pr: { ...pr, state: null, auto_fix: true } }, target: { conversation_id: "conv-export", account_id: "claude-work" },
+        }),
+        feedItem({
+          id: "c:claude-work:conv-export", at_ms: T0 - 21 * 60_000, kind: "finished", category: "finished", level: 1, coalesce: "c:claude-work:conv-export", subject: "Export button", author: app,
+          facts: { project: "web-app", project_id: "proj-web", turn: { ...turn, shipped: { commits: [{ sha: "a1b2c3d", subject: "Fix the login race", branch: "feat/export" }], commits_more: 0, prs: [pr] } } },
+          target: { conversation_id: "conv-export", account_id: "claude-work" },
+        }),
+        feedItem({
+          id: "t:61", at_ms: T0 - 30 * 60_000, kind: "task_done", category: "pools", level: 0, subject: "Wire the export button",
+          author: { kind: "agent", name: "builder-2", provider: null, folder: null, folder_label: null, desktop: false },
+          facts: { pool: "Release", pool_id: "pool-rel", change: "In progress → Done", note: "CSV and JSON both covered; the PDF export is left for a follow-up." },
+          target: { task_id: "task-1", pool_id: "pool-rel" },
+        }),
+        feedItem({
+          id: "n:49", at_ms: T0 - 45 * 60_000, kind: "commits", category: "finished", level: 0, subject: "api", author: cli,
+          facts: { project: "web-app", project_id: "proj-web", commits: { count: 3, branch: "feat/export" } },
+          target: { session_id: "sess-api", project_id: "proj-web" },
+        }),
+      ];
+      await seed(page, allStatuses, theme, { width: 1280, height: 1000 }, { feed });
+      const sentences = page.getByTestId("feed-sentence");
+      await expect(page.locator('[id="feed-c_claude-work_conv-export-what"]')).toContainText("Export button: opened PR #142 “Add the export button” in web-app, and committed a1b2c3d “Fix the login race”. All 12 tests pass.");
+      // One card per pull request: the merge newest, its opening as its thread.
+      const prCard = page.getByTestId("feed-card").filter({ hasText: "PR #142 in web-app is merged." });
+      await expect(prCard).toHaveCount(1);
+      await expect(prCard.getByTestId("feed-pr-link")).toHaveAttribute("href", pr.url);
+      await expect(prCard.getByTestId("feed-pr-check")).toHaveCount(0);
+      await expect(sentences.filter({ hasText: "new commits" })).toContainText("3 new commits on feat/export while api ran.");
+      await expect(page.getByTestId("feed-card").filter({ hasText: "Wire the export button" })).toContainText("CSV and JSON both covered");
+      await page.mouse.move(0, 0);
+      const shot = await page.getByTestId("feed").screenshot({ path: resolve(OUT, `e3706-shipped-1280-${theme}.png`) });
+      writeFileSync(test.info().outputPath(`e3706-shipped-1280-${theme}.png`), shot);
+      await axeClean(page, `what agents shipped ${theme}`);
+    });
+  }
+});

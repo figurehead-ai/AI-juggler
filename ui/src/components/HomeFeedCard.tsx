@@ -20,6 +20,7 @@
  */
 import { memo, useState, type JSX, type ReactNode } from "react";
 import { HomeFeedDigest } from "./HomeFeedDigest";
+import { PrActions } from "./HomeFeedShipped";
 import { POST, PostAttachment, PostAvatar, PostThread, Story } from "./HomeFeedParts";
 import { GestureBar, WhyPanel } from "./HomeFeedGestures";
 import { AiTag, TurnReview } from "./TurnReview";
@@ -252,6 +253,14 @@ function excerptOfCard(card: FeedCard, post: FeedItemInfo, view: { parts: StoryP
   return !card.rolled && view.single && ai === null ? excerptOf(post, view.parts) : null;
 }
 
+/** A post's own action before Open: Mark reviewed on a finished
+ * session's, a pull request card's link and look-up (AJ-E3706). */
+function extraOf(card: FeedCard, finished: string | null, actions: CardActions): JSX.Element | null {
+  const item = card.head;
+  if (finished) return <Review sessionId={finished} subject={item.subject} onReview={actions.review} />;
+  return !card.rolled && item.kind === "pr" ? <PrActions item={item} /> : null;
+}
+
 /** What a post is drawn from. */
 interface HomeFeedCardProps {
   card: FeedCard;
@@ -363,7 +372,7 @@ export const HomeFeedCard = memo(function HomeFeedCard({ card, pos, now, unread,
           if (why) onSettled?.(card.key);
           setWhy(!why);
         }}
-        extra={finished ? <Review sessionId={finished} subject={item.subject} onReview={actions.review} /> : null}
+        extra={extraOf(card, finished, actions)}
       />
       {why && <WhyPanel item={post} />}
     </article>

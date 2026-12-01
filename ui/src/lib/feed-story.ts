@@ -20,6 +20,7 @@ import { clock } from "./time-words";
 import { durationWords } from "./feed-words";
 import { endFactsWords, gapSentence } from "./feed-gap-words";
 import { fallbackStory, isTurnPost, turnLine, turnStory } from "./feed-standup";
+import { commitsStory, noteOf, prStory } from "./feed-shipped";
 import type { FeedItemInfo } from "./ipc/feed";
 
 /** A story in parts: a `chip` names a thing (it opens it: the item's
@@ -222,6 +223,9 @@ const STORIES: Record<string, (item: FeedItemInfo) => StoryPart[]> = {
   task_done: pooled,
   task_review: pooled,
   task_blocked: pooled,
+  // AJ-E3706: a pull request's card, a folder's commits at a session's end.
+  pr: (item) => prStory(item, actor(item)),
+  commits: commitsStory,
   watch: (item) => (item.facts.told && item.subject ? [subject(item.subject), words(` ${item.facts.told} — your watch.`)] : [words(`${item.facts.line ?? "A watch you set was met"} — your watch.`)]),
 };
 
@@ -315,6 +319,9 @@ export function attachmentOf(item: FeedItemInfo, follow: readonly FeedItemInfo[]
     return { kind: "switch", from: { label: appWords(facts.from_provider, facts.from_label), provider: facts.from_provider }, to: { label: appWords(facts.to_provider, facts.to_label), provider: facts.to_provider } };
   }
   if (facts.quote) return { kind: "quote", text: facts.quote, who: item.kind === "message" ? `${item.author.name ?? "The agent"}'s words` : `${actor(item)}'s last reply` };
+  // AJ-E3706 (G5): a task's closing note, its agent's own words.
+  const note = noteOf(item);
+  if (note) return note;
   const changes = changesOf([item, ...follow]);
   if (changes) return changes;
   if ((item.kind === "quota" || item.kind === "credits" || item.kind === "runway") && facts.meter !== null) return { kind: "usage", left: facts.meter, window: facts.window, resetsAt: facts.resets_at_ms };

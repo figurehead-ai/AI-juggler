@@ -24,6 +24,7 @@
  * (`feed-standup.test.ts`).
  */
 import { clock } from "./time-words";
+import { shippedClause } from "./feed-shipped";
 import type { StoryPart } from "./feed-story";
 import type { FeedItemInfo } from "./ipc/feed";
 
@@ -162,12 +163,15 @@ function tasksClause(turn: Turn): string | null {
 /** What the turn changed, its task list and its tests, as one clause ("4
  * files changed, and all 92 tests pass"); `withFiles` false when the lead
  * said the files. */
-function factsClause(item: Pick<FeedItemInfo, "facts">, withFiles = true): string | null {
+function factsClause(item: Pick<FeedItemInfo, "facts">, withFiles = true, withShipped = true): string | null {
   const turn = item.facts.turn;
   const files = item.facts.changes?.files ?? 0;
   const parts: string[] = [];
+  // AJ-E3706: what it shipped, from its own commands, first.
+  const shipped = withShipped ? shippedClause(turn?.shipped) : null;
+  if (shipped) parts.push(shipped);
   if (withFiles && files > 0) parts.push(`${plural(files, "file")} changed`);
-  if (withFiles && files === 0 && turn && turn.commands > 0 && !turn.failed_command) parts.push(`ran ${plural(turn.commands, "command")}, changed no files`);
+  if (withFiles && files === 0 && turn && turn.commands > 0 && !turn.failed_command && !turn.shipped) parts.push(`ran ${plural(turn.commands, "command")}, changed no files`);
   const tasks = turn ? tasksClause(turn) : null;
   if (tasks) parts.push(tasks);
   const tests = turn ? testsClause(turn) : null;
@@ -178,12 +182,15 @@ function factsClause(item: Pick<FeedItemInfo, "facts">, withFiles = true): strin
 
 /** The facts lead when the reply's words don't lead: what changed, else
  * the reply quoted, else that the turn ended. */
-function factsLead(item: Pick<FeedItemInfo, "facts">): { clause: string; files: boolean } {
+function factsLead(item: Pick<FeedItemInfo, "facts">): { clause: string; files: boolean; shipped?: boolean } {
   const files = item.facts.changes?.files ?? 0;
   const turn = item.facts.turn;
   if (files > 0) return { clause: `changed ${plural(files, "file")}`, files: true };
   const said = turn?.said ? bare(turn.said) : null;
   if (said && !turn?.question) return { clause: `replied “${said}.”`, files: false };
+  // AJ-E3706: what it shipped leads when nothing else does.
+  const shipped = shippedClause(turn?.shipped);
+  if (shipped) return { clause: shipped, files: false, shipped: true };
   return { clause: "ended a turn", files: false };
 }
 
@@ -203,8 +210,9 @@ export function turnStory(item: FeedItemInfo): Told {
   const said = doneLead(item.facts.turn?.said);
   const facts = said ? { clause: said, files: false } : factsLead(item);
   const covered = said !== null && item.subject !== "" && coversTitle(said, item.subject);
-  const lead: StoryPart[] = covered ? [words(`${upperFirst(facts.clause)}.`)] : [subject(item.subject), words(`: ${facts.clause}${facts.clause.endsWith("”") ? "" : "."}`)];
-  const clause = factsClause(item, !facts.files);
+  const quoted = facts.clause.endsWith("”") && !("shipped" in facts && facts.shipped);
+  const lead: StoryPart[] = covered ? [words(`${upperFirst(facts.clause)}.`)] : [subject(item.subject), words(`: ${facts.clause}${quoted ? "" : "."}`)];
+  const clause = factsClause(item, !facts.files, !("shipped" in facts && facts.shipped));
   const rest = [words(`${clause ? ` ${upperFirst(clause)}.` : ""} ${statusWords(item)}`)];
   return { lead, rest, meta: covered ? item.subject : null };
 }
@@ -219,10 +227,10 @@ export function turnLine(item: FeedItemInfo, newest = false): StoryPart[] {
   const said = doneLead(turn?.said);
   const head = said ?? factsLead(item);
   const text = typeof head === "string" ? head : head.clause;
-  const clause = factsClause(item, typeof head === "string" || !head.files);
+  const clause = factsClause(item, typeof head === "string" || !head.files, typeof head === "string" || !head.shipped);
   const status = statusOf(item);
   const tail = status === "error" ? ` ${statusWords(item)}` : status === "halfway" ? " Stopped halfway." : "";
-  const end = text.endsWith("”") ? "" : ".";
+  const end = text.endsWith("”") && (typeof head === "string" || !head.shipped) ? "" : ".";
   return [words(`${upperFirst(text)}${clause ? `; ${clause}` : ""}${clause ? "." : end}${tail}`)];
 }
 

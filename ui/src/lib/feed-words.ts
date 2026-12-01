@@ -14,7 +14,8 @@ import { clock } from "./time-words";
 import type { FeedItemInfo } from "./ipc/feed";
 import type { DigestInfo } from "../types/generated/DigestInfo";
 import type { DigestLineInfo } from "../types/generated/DigestLineInfo";
-import { endAfter, gapSentence } from "./feed-gap-words";
+import { endAfter } from "./feed-gap-words";
+import { factSentence } from "./feed-shipped";
 
 /** A sentence in parts: `strong` is the value (the object's name, a
  * number), drawn semibold; the object's name is its link. */
@@ -192,7 +193,7 @@ export function sentence(item: FeedItemInfo): Part[] {
   const { facts } = item;
   const verb = VERB_FIRST[item.kind];
   if (verb) return [plain(verb), strong(item.subject)];
-  const gap = gapSentence(item);
+  const gap = factSentence(item);
   if (gap) return gap;
   switch (item.kind) {
     case "finished":
@@ -288,6 +289,7 @@ const DIGEST: [kinds: string[], one: string, many: string][] = [
   [["switch"], "switch", "switches"],
   [["reset"], "Account got its room back", "Accounts got their room back"],
   [["quota", "credits", "runway"], "Account ran low", "Accounts ran low"],
+  [["pr"], "pull request", "pull requests"],
   [["task_done"], "task done", "tasks done"],
   [["task_review", "task_blocked"], "task waits", "tasks wait"],
   [["message"], "pool message", "pool messages"],
@@ -312,7 +314,6 @@ export function digestWords(all: readonly string[]): string {
   if (rest > 0) words.push(`${rest} more ${rest === 1 ? "update" : "updates"}`);
   return words.length > 0 ? words.join(", ") : "Nothing changed";
 }
-
 /** Kinds the digest names before "n more updates". */
 const DIGEST_KINDS = 4;
 
