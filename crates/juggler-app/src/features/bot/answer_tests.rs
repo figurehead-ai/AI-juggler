@@ -1025,7 +1025,7 @@ fn an_answer_keeps_the_records_it_cites_and_the_sentences_asked_for() {
     }));
     let turn = ask_with(&state, &named, "what are my sessions");
     assert_eq!(turn.outcome, BotOutcome::Answered, "{turn:?}");
-    assert_eq!(turn.rows.len(), 1, "{:?}", turn.rows);
+    assert_eq!(turn.rows.len(), 1, "one record kept");
     assert_eq!(turn.rows[0].id, "s-web");
     assert_eq!(turn.written.as_ref().unwrap().parts[0].cites, vec![1]);
     assert_eq!(turn.total, 1);
