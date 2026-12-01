@@ -22,7 +22,7 @@ use crate::features::feed::dto::{FeedFiltersInfo, FeedItemInfo};
 use crate::paging::PageRequest;
 use crate::state::AppState;
 
-fn add(conn: &Connection, id: &str, at: i64, data: &Value, parts: &[Value]) {
+pub(crate) fn add(conn: &Connection, id: &str, at: i64, data: &Value, parts: &[Value]) {
     conn.execute(
         "INSERT INTO message (id, session_id, time_created, time_updated, data)
          VALUES (?1, 'sess_lab', ?2, ?2, ?3)",
@@ -39,7 +39,7 @@ fn add(conn: &Connection, id: &str, at: i64, data: &Value, parts: &[Value]) {
     }
 }
 
-fn user(conn: &Connection, id: &str, at: i64, words: &str) {
+pub(crate) fn user(conn: &Connection, id: &str, at: i64, words: &str) {
     add(
         conn,
         id,
@@ -50,7 +50,7 @@ fn user(conn: &Connection, id: &str, at: i64, words: &str) {
     );
 }
 
-fn answer(conn: &Connection, id: &str, at: i64, parts: &[Value]) {
+pub(crate) fn answer(conn: &Connection, id: &str, at: i64, parts: &[Value]) {
     add(
         conn,
         id,
@@ -62,18 +62,18 @@ fn answer(conn: &Connection, id: &str, at: i64, parts: &[Value]) {
     );
 }
 
-fn tool(name: &str, input: &Value, metadata: &Value) -> Value {
+pub(crate) fn tool(name: &str, input: &Value, metadata: &Value) -> Value {
     json!({"type": "tool", "tool": name, "callID": "c",
            "state": {"status": "completed", "input": input, "metadata": metadata,
                      "output": "never read", "time": {"start": 1, "end": 2}}})
 }
 
-const T0: i64 = 1_795_000_000_000;
+pub(crate) const T0: i64 = 1_795_000_000_000;
 
 /// A `ZCode` App's folder whose store holds one session of two turns: a
 /// fix (an edit of 4 lines added and 1 removed, `cargo test` passing, the
-/// reply), then a question back.
-fn store(state_dir: &Path, cwd: &Path) -> PathBuf {
+/// reply), then a question back. AJ-E1620's followed-page tests share it.
+pub(crate) fn store(state_dir: &Path, cwd: &Path) -> PathBuf {
     let db = juggler_adapters::zcode::db_path_of(state_dir);
     std::fs::create_dir_all(db.parent().unwrap()).unwrap();
     let conn = Connection::open(&db).unwrap();

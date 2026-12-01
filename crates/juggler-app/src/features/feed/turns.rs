@@ -643,7 +643,7 @@ pub(crate) mod tests;
 
 #[cfg(test)]
 #[path = "turns_stored_tests.rs"]
-mod stored_tests;
+pub(crate) mod stored_tests;
 
 #[cfg(test)]
 #[path = "turns_muse_tests.rs"]
