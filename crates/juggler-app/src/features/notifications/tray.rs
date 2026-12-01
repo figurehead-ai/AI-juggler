@@ -554,17 +554,43 @@ mod tests {
 
     /// The gallery's and the review page's menus are this builder's own
     /// output: `AJ_WRITE_FIXTURES=1` writes `file` again.
+    ///
+    /// Keys are written sorted and compared as JSON, not as text: a
+    /// workspace build (CI's) turns on serde_json's `preserve_order`
+    /// through juggler-stats' dev-dependency, which keeps struct order,
+    /// while a build of this crate alone sorts them, so the same menu read
+    /// as two texts (#264's tests 3/6 and 6/6).
     fn kept_as(file: &str, value: &serde_json::Value) {
-        let json = serde_json::to_string_pretty(value).unwrap() + "\n";
+        fn sorted(value: &serde_json::Value) -> serde_json::Value {
+            match value {
+                serde_json::Value::Object(map) => {
+                    let mut keys: Vec<&String> = map.keys().collect();
+                    keys.sort();
+                    serde_json::Value::Object(
+                        keys.into_iter()
+                            .map(|key| (key.clone(), sorted(&map[key])))
+                            .collect(),
+                    )
+                }
+                serde_json::Value::Array(items) => {
+                    serde_json::Value::Array(items.iter().map(sorted).collect())
+                }
+                other => other.clone(),
+            }
+        }
+        let value = sorted(value);
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../ui/tests/visual/fixtures")
             .join(file);
         if std::env::var_os("AJ_WRITE_FIXTURES").is_some() {
-            std::fs::write(&path, &json).unwrap();
+            let json = serde_json::to_string_pretty(&value).unwrap() + "\n";
+            std::fs::write(&path, json).unwrap();
         }
-        let kept = std::fs::read_to_string(&path).unwrap_or_default();
+        let kept: Option<serde_json::Value> = std::fs::read_to_string(&path)
+            .ok()
+            .and_then(|text| serde_json::from_str(&text).ok());
         assert!(
-            kept == json,
+            kept.as_ref() == Some(&value),
             "{file} is stale: run with AJ_WRITE_FIXTURES=1"
         );
     }
