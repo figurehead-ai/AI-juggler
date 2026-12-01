@@ -59,7 +59,7 @@
 **Visual testing**: a conversation gallery, both themes, 1024 and 1280.
 **Files to touch**: `crates/juggler-adapters/src/conversation_feed.rs`, `conversation_lines.rs`, `ui/src/pages/session/`.
 **Research basis**: `docs/research/reply-and-read.md` §3.
-**Handover note**: —
+**Handover note**: Mapped and verified 2026-11-30 (`docs/plan/0.5.4-task-fit.md`): STANDS: the walk batch.
 
 ### AJ-E3402 Find in a conversation | Status: IN-PROGRESS (2026-11-30: R1 PASS on fixtures and the find bar's gallery, `docs/qa/evidence/AJ-E3402/manifest.md`; the walk on a long lab session (R2) and the critique and persona glance (R4) are the release walk batch's, D-137) | Priority P0 | Effort M | Depends: AJ-E3401
 **Goal**: ⌘F in a conversation finds words in all of it, not just what's loaded.
@@ -81,7 +81,7 @@
 **Visual testing**: the find bar, both themes.
 **Files to touch**: `crates/juggler-app/src/features/conversations/`, `ui/src/pages/session/`.
 **Research basis**: `docs/research/reply-and-read.md` §3.4.
-**Handover note**: —
+**Handover note**: Mapped and verified 2026-11-30 (`docs/plan/0.5.4-task-fit.md`): STANDS: the walk batch.
 
 ### AJ-E3403 One composer for the sessions AI Juggler can answer | Status: IN-PROGRESS (2026-11-30: R1–R3 PASS on fixtures and fakes, R5 the composer's gallery, `docs/qa/evidence/AJ-E3403/manifest.md`; the lab walks for each route (R4) and the critique and persona glance (R6) are the release walk batch's, D-137) | Priority P0 | Effort M | Depends: AJ-E3401
 **Goal**: Where AI Juggler can send to a session, it has a real message box.
@@ -105,15 +105,21 @@
 **Visual testing**: the composer, both themes.
 **Files to touch**: `crates/juggler-adapter/src/runtime/`, `ui/src/pages/session/`.
 **Research basis**: `docs/research/reply-and-read.md` §2, §3.5.
-**Handover note**: —
+**Handover note**: Mapped and verified 2026-11-30 (`docs/plan/0.5.4-task-fit.md`): STANDS: the walk batch; `ui/src/pages/session/ReplyArea.tsx` returns nothing when `replyCaps` has no route, and that spot is AJ-E3404's.
 
 ### AJ-E3404 Where the input would be: how this session can be answered | Status: TODO | Priority P0 | Effort S | Depends: AJ-E3403
 **Goal**: A session always says how you can answer it, and gives the one click that does it.
 **User story**: As someone reading a Claude app session in AI Juggler, I see why I can't reply here, and I can go to the app to answer or continue it here as a CLI session.
 **Requirements**:
-1. A session a desktop app holds (the Claude app, Cowork, ChatGPT's Codex) SHALL show, in place of the composer: one line on the limitation (the apps take replies only in their own window), **Go to app and respond** (opens that exact conversation; anything typed is copied first), and **Continue here as CLI** (the switch to a CLI App, after which the composer works).
-2. A Serious-choice explanation (consequence, an example, a docs link) behind "Why?".
-3. The same choice from a Needs you row and a notification ("Reply…").
+1. In the reply area's spot, a session AI Juggler can't answer SHALL show:
+   - one line on why: a desktop app takes replies only in its own window, it runs in another terminal, or it ended with no way on;
+   - **Go to app**: the existing Go to, by the session's id, copying anything typed first;
+   - **Continue here**: the existing "Switch account…" flow with CLI Apps first, after which AJ-E3403's composer shows.
+   There is no second open or switch path.
+2. Where an adapter declares a sanctioned reply route for a desktop app (D-66, AJ-E1610), it SHALL arrive as a `replyCaps` route, and AJ-E3403's composer shows instead. There are no per-app branches.
+3. "Why?" opens the serious-choice explanation: the consequence, an example, a docs link.
+4. Choices that can't be used are hidden (D-127): Continue here only when a target App exists, Go to app only while that app is installed.
+**Rewritten 2026-11-30 (the 0.5.4 task fit, verified by the coordinator)**: The spot exists (`ui/src/pages/session/ReplyArea.tsx` renders nothing when `replyCaps` has no route), and Go to, "Switch account…" (D-143) and the App picker (AJ-E213) exist, so this task reuses them by id (actions-target-by-id) and adds no new path. A desktop reply route arrives as a `replyCaps` route. The old R3 (Needs you and notifications) moved to AJ-E3405, so it is built once.
 **UI/UX reasoning**: honest about limits; one click to either way out.
 **Performance budget**: Go to app brings the window forward in ≤ 1 s.
 **Quality gates**: never a scripted click or keystroke into another app (terms; ADR-0003).
@@ -121,13 +127,16 @@
 **Visual testing**: the reply area for each kind of session, both themes.
 **Files to touch**: `ui/src/pages/session/`, `ui/src/components/Home*`.
 **Research basis**: `docs/research/reply-and-read.md` §2.2, §2.3.
-**Handover note**: —
+**Handover note**: Mapped and verified 2026-11-30 (`docs/plan/0.5.4-task-fit.md`): REWRITTEN, see the note above.
 
-### AJ-E3405 Quick reply from Needs you and a notification | Status: TODO | Priority P0 | Effort S | Depends: AJ-E3403, AJ-E3404
+### AJ-E3405 Quick reply from Needs you and a notification | Status: TODO | Priority P0 | Effort S | Depends: AJ-E3403, AJ-E3404, AJ-E3702
 **Goal**: A decision without opening the session.
 **User story**: As someone told a session needs me, I answer from the notice.
 **Requirements**:
-1. A Needs you row and a notification SHALL open a quick-reply sheet over AI Juggler for the sessions AI Juggler can answer, and AJ-E3404's choice for the rest.
+1. A Needs you item (the feed's pinned zone, AJ-E3702, or the rail's Needs you) and a notification for a session waiting on the user (AJ-E1510's click routing) SHALL open a quick-reply sheet for that session, by id. The sheet holds AJ-E3403's composer when `replyCaps` has a route, and AJ-E3404's choice when it has none.
+2. An open ask (a permission or a question) keeps its `AskCard` (AJ-E2307), answered in place. The sheet is for free replies only.
+3. The item's existing primary opens the sheet; nothing new is added to the bell (D-117).
+**Rewritten 2026-11-30 (the 0.5.4 task fit, verified by the coordinator)**: Asks already answer in place through `AskCard` (AJ-E2307), the feed pins Needs you (AJ-E3702) and a notification's click opens its session (AJ-E1510), so the sheet is for free replies only and reuses AJ-E3403's composer. AJ-E3404's old R3 moved here. AJ-E3702 added to Depends.
 **UI/UX reasoning**: the shortest path to a decision.
 **Performance budget**: the sheet opens in ≤ 150 ms.
 **Quality gates**: as AJ-E3403.
@@ -135,4 +144,4 @@
 **Visual testing**: the sheet, both themes.
 **Files to touch**: `ui/src/components/`.
 **Research basis**: `docs/research/reply-and-read.md` §2.6.
-**Handover note**: —
+**Handover note**: Mapped and verified 2026-11-30 (`docs/plan/0.5.4-task-fit.md`): REWRITTEN, see the note above.

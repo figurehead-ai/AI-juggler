@@ -102,8 +102,10 @@
 3. Polling SHALL be budgeted: no watcher/poll under 1 s without a named requirement; CPU idle <2% with 10 live sessions, memory <600 MB excluding child processes, each measured and recorded. CPU is measured by `idle-0.4.5.md`'s method: the release app's `juggler-app`, its web-content process and its GPU process summed by pid, the window shown and then hidden, 60 s medians of 5 plus 180 s readings, with 10 stand-in lab sessions (`replica.py live`). The stand-ins count for this budget only once R3a shows they produce the same event and process load as real sessions. (rewritten 2026-11-28: was "10 live Instances"; the method of `idle-0.4.5.md`, and the stand-ins' condition from the coordinating session, 2026-11-28)
 3a. The stand-ins' equivalence SHALL be measured in the lab: the events AI Juggler receives per minute (transcript writes, hook and lifecycle events) and the processes it watches, for the 10 stand-ins against real Claude Code and Codex sessions doing comparable work; they count only when both loads match within the readings' run-to-run spread, else the stand-ins are changed until they do. (added 2026-11-28: the coordinating session)
 3b. One confirmation reading SHALL be taken on the real Mac with the maintainer's actual running apps, by the same method, read-only: by pid and the CPU counters, never touching their profiles' data and never reading another process's environment (D-37). (added 2026-11-28: the coordinating session)
+3c. Each R3 reading SHALL also be taken with an engine present and D-157's AI jobs on, which is the default: the model helper processes (Apple's helper, the local engine's helper) summed by pid with the app's three; the stand-ins write turns, so the feed summary, the turn review and the digest run through the broker (ADR-0041); and the 180 s after the last turn read too, once the broker's idle unload and background pause apply. The 2 % budget holds for the idle part; the working part is recorded beside it with the jobs it ran. (added 2026-11-30: the task fit, verified by the coordinator)
 4. Regressions >10% on any budget SHALL fail the gate unless a waiver with task ID and expiry is recorded in the evidence manifest.
 5. Budgets SHALL be displayed in the gate report as measured values, never as copied targets.
+**Rewritten 2026-11-30 (the 0.5.4 task fit, verified by the coordinator)**: R3c added. Every R3 reading so far ran with no AI helper process (`docs/qa/evidence/AJ-E805/idle-0.5.3.md`, line 183). Since D-157 the feed summary, the turn review and the digest run by default wherever an engine runs, and D-163's broker (ADR-0041) owns their helpers, so the budget is read with them on. R1–R5, R3a and R3b and the readings already taken stand.
 **UI/UX reasoning**: NN-g response-time limits (0.1 s instant, 1 s flow, 10 s attention): supervision UI must feel instantaneous or users return to terminal sprawl. Budgets are therefore acceptance criteria, not aspirations.
 **Performance budget**: This task owns the numbers above; test run <10 min; fixture generation <60 s.
 **Quality gates**: `just verify` green; load test green on release candidates; waiver register reviewed at each gate.
@@ -111,7 +113,7 @@
 **Visual testing**: Capture rail and inspector under load fixture at 1440x900/1024x680, both themes; pass = no layout collapse, skeletons resolve, stale badges appear honestly under throttled refresh.
 **Files to touch**: `crates/juggler-supervisor/` (instrumentation points), `crates/juggler-app/` (timing logs), `ui/tests/` (load driver), `docs/plan/QUALITY.md` (budget table).
 **Research basis**: pass2/04 §§3-5 refresh/aggregate budgets; pass2/05 orphan ≤10 s; first-report F5.1 scale risks (thread/watcher/SQLite contention) — this task replaces estimates with measurements.
-**Handover note**: Earlier scale numbers were reasoned estimates, explicitly not measurements. Never quote them as results; the first run of this fixture is the baseline.
+**Handover note**: Earlier scale numbers were reasoned estimates, explicitly not measurements. Never quote them as results; the first run of this fixture is the baseline. Mapped and verified 2026-11-30 (`docs/plan/0.5.4-task-fit.md`): REWRITTEN (R3c added), see the note above.
 
 ### AJ-E806 Quality gates and CI enforcement | Status: DONE-EVIDENCED (zcode-primary, 2026-10-13) | Priority P0 | Effort M | Depends: AJ-E801
 **Goal**: Encode every epic's quality gate in the repo's own verification entry points so no agent can skip them.
@@ -300,15 +302,20 @@ Since D-127/D-128 (0.4.6), a switch is offered only when every fidelity area is 
 - R2: the AJ-E808 harness (`just switch-lab`) runs each `+service` pair in all 8 areas on the current versions, with file-history included. Record live cells with versions and evidence, replacing the hard-coded `ci_green: false` per pair only on a recorded run.
 - R3: a validated pair is offered by default with no Beta tag; an unvalidated one stays behind Beta. The gate watch (scripts/gate_watch.py) lists them when due.
 - Done when each `+service` pair the product offers is validated live or stays Beta-only by an explicit, logged choice.
+**Handover note**: Mapped and verified 2026-11-30 (`docs/plan/0.5.4-task-fit.md`): STANDS: nothing newer validates a `+service` pair (the register hard-codes `ci_green: false`); the maintainer's answer to Q2 decides a live check or Beta-only by a logged choice.
 
 ### AJ-E819 The lab-Mac compatibility run: the adapters' suite on the installed tool versions (D-128 point 2) | Status: PLANNED (0.5) | Priority P1 | Effort M | Depends: AJ-E808, AJ-E2022
-**Goal**: When a tool updates, a scheduled run on the lab Mac says whether AI Juggler still reads and switches it correctly, and posts the result where the update was noticed.
+**Goal**: When a tool updates, one run on the lab Mac says whether AI Juggler still reads and switches it correctly, and posts the result where the update was noticed.
 **User story**: As the maintainer, I get one issue per tool update with "parsers pass, shapes match, switch routes pass" or the failing line, so a patch is a queue item, not a surprise.
 **Requirements**:
-1. A scheduled check on the lab Mac SHALL run the adapters' compatibility suite (parsers on fresh fixtures, the shape checks of the write paths, the AJ-E808 switch routes) against each installed tool's current version.
-2. It SHALL post the result to the `tool-update` issue the daily GitHub watcher opened for that tool and version (D-128 point 2; the watcher itself ships in 0.4.6 as repo tooling).
-3. A failure SHALL be recorded as a bug against the tool and version, and, once AJ-E2022 ships, SHALL be able to produce a compat-file entry that hides only the failing option.
-4. It SHALL use lab profiles only, every launch through `lab_env.sh` and verified by `ps`, and read-only on real accounts.
+1. One run (`scripts/qa/compat_run.sh`, its lifetime bounded and cleaned up after) SHALL start from what `scripts/gate_watch.py` reports: each installed tool whose version differs from the one in the last recorded compat run. For each, it runs:
+   - that adapter's fixture suites;
+   - the shape checks, against fixtures made fresh from a lab-profile session of the installed version;
+   - the AJ-E808 switch routes that `gate_watch.py` lists as due, recording decided cells as AJ-E808 already does.
+2. It SHALL post one comment on the matching `tool-update` issue (`scripts/tool_versions.py`'s title for that tool and version): "parsers pass, shapes match, switch routes pass", or each failing line. With no issue yet, the result stays in the evidence folder; it never opens a second issue.
+3. A failure SHALL be recorded as a bug against the tool and version. With AJ-E2022's compat section, it SHALL draft the entry that hides only the failing option. The draft is published only through the Publish config workflow after review, never by the run itself.
+4. Lab profiles only: every launch through `lab_env.sh`, verified by `ps`, and read-only on real accounts. It runs when the lab Mac is quiet; no new timer or daemon.
+**Rewritten 2026-11-30 (the 0.5.4 task fit, verified by the coordinator)**: Half of it exists: the daily watcher (`scripts/tool_versions.py`, `.github/workflows/tool-versions.yml`'s `tool-update` issues from each adapter's `release_feed`), the gate watch (`scripts/gate_watch.py`: `version_probes`, due register cells, `compat/shape-mismatches.json`) and the run-time shape checks. What is left is the one run that uses them and reports on the watcher's issue, with no second watcher or scheduler. AJ-E2022's compat section and Publish config workflow are built, so R3's draft goes through that workflow.
 **UI/UX reasoning**: n/a (repo tooling).
 **Performance budget**: runs off-hours; bounded lifetime and cleaned up after.
 **Quality gates**: a selftest with a fixture that changes shape and fails; the run's output kept as evidence.
@@ -316,4 +323,4 @@ Since D-127/D-128 (0.4.6), a switch is offered only when every fidelity area is 
 **Visual testing**: n/a.
 **Files to touch**: `scripts/qa/`, `scripts/gate_watch.py`, `.github/workflows/`.
 **Research basis**: D-128 point 2; D-127.
-**Handover note**: AJ-E818 is the sibling for the `+service` pairs.
+**Handover note**: AJ-E818 is the sibling for the `+service` pairs. Mapped and verified 2026-11-30 (`docs/plan/0.5.4-task-fit.md`): REWRITTEN, see the note above.

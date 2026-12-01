@@ -382,7 +382,7 @@ Every check starts with an allowlist that may only shrink.
 **Research basis**: [ADR-0035](../adr/0035-remote-config.md); D-128 and D-129.
 **Handover note**: ADR-0035's order of work: step 1 (this crate and the compat section) and step 2 (flags and notices) are 0.5; steps 3 (params and endpoints) and 4 (the account layer and the server key) come with the features that need them, in later releases (D-129), and have no task yet.
 
-### AJ-E2022 Remote configuration, steps 2–3: the compat section, the app's wiring and the Publish config workflow (ADR-0035, D-128 point 3, D-129) | Status: IN-PROGRESS (2026-11-30, the 0.5.4 remote-config builder, Opus: R1, R2, R4 pass, R4's words now name the tool and version; R3, the first live publish, and V1, the switch screen with Move hidden by a live file, PENDING the maintainer's setup in RELEASING.md "Remote configuration"; `docs/qa/evidence/AJ-E2022/manifest.md`) | Priority P0 | Effort L | Depends: AJ-E2021
+### AJ-E2022 Remote configuration, steps 2–3: the compat section, the app's wiring and the Publish config workflow (ADR-0035, D-128 point 3, D-129) | Status: IN-PROGRESS (2026-11-30, the 0.5.4 remote-config builder, Opus: R1–R4 pass, R4's words name the tool and version; R3 passed on Publish config run 46343812188, which published nightly serial 5, signed and smoke-checked (7ba7f5dcc); V1, the switch screen with Move hidden by a file, runs on the lab-build route in the walk; no maintainer step is left; `docs/qa/evidence/AJ-E2022/manifest.md`) | Priority P0 | Effort L | Depends: AJ-E2021
 **UI**: yes (the switch screen's Move choice, hidden when the file turns it off)
 **Usability reasoning** (Opus, before building; re-checked on the built screen):
 (1) Someone continuing a session in another Claude profile, who expects the switch screen's "How it continues": Move when it can, else Copy.
@@ -405,7 +405,7 @@ Every check starts with an allowlist that may only shrink.
 **Visual testing**: the switch menu with a route hidden by the file.
 **Files to touch**: `crates/juggler-remote-config/`, `crates/juggler-app/src/remote_config.rs`, `.github/workflows/`, `docs/RELEASING.md`.
 **Research basis**: ADR-0035; D-128 point 3; D-129 order.
-**Handover note**: the signing key stays off the repo; Opus owns the review of the workflow.
+**Handover note**: the signing key stays off the repo; Opus owns the review of the workflow. Mapped and verified 2026-11-30 (`docs/plan/0.5.4-task-fit.md`): STANDS: R1–R4 pass; R3 passed on Publish config run 46343812188, which published nightly serial 5 (recorded in 7ba7f5dcc); V1 is the lab-build route in the walk. No maintainer step is left.
 
 ### AJ-E2023 Remote configuration, step 4: flags (remote: OffOnly, OnOff or Rollout) and notices, with their UI through the D-126 Alert (ADR-0035, D-129) | Status: IN-PROGRESS (2026-11-30, the 0.5.4 remote-config builder, Opus: R1–R4 pass; the notices in the app-wide band, built this round; V1, the captures in both themes, and Q1, the accessibility gate, PENDING the coordinator's visual round; `docs/qa/evidence/AJ-E2023/manifest.md`) | Priority P1 | Effort M | Depends: AJ-E2021
 **UI**: yes (a notice in the app-wide band; Settings › Privacy "Check for configuration updates")
@@ -430,7 +430,7 @@ Every check starts with an allowlist that may only shrink.
 **Visual testing**: a notice, the Settings row on and off; both themes.
 **Files to touch**: `crates/juggler-remote-config/`, `crates/juggler-app/src/remote_config.rs`, Settings UI, `ui/src/lib/`.
 **Research basis**: ADR-0035 §1, §4, §5; D-129.
-**Handover note**: params and endpoints (ADR-0035 order step 3) and the account layer (step 4) are not 0.5.
+**Handover note**: params and endpoints (ADR-0035 order step 3) and the account layer (step 4) are not 0.5. Mapped and verified 2026-11-30 (`docs/plan/0.5.4-task-fit.md`): STANDS: built on D-126's Banner (`74e6cf1de`, after #247's revert); the visual round and the a11y gate are left.
 **Progress (2026-11-18, backend and data layer built):**
 - The crate's list sections (`juggler-remote-config/src/list.rs`): records whose fields are as closed as a control (plain text, a compiled option, a flag, a time, an `https` link to compiled hosts only), targeted on this Mac, tolerant by record, strict for the publisher.
 - `features/flags`: each feature declares a `Flag` (`remote: OffOnly | OnOff | Rollout`) in its own module; `flags::DECLARED` is the one list; `flags::is_on` reads memory. The first flag is `notices_on` (OffOnly), the notices' own kill switch.

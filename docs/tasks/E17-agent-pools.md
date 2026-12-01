@@ -38,7 +38,7 @@
 >   the account. Cards may show an account's label, never an email, a plan
 >   or another detail.
 
-### AJ-E1701 The spike, ADR-0020 and the policy rulings | Status: TODO | Priority P0 | Effort S | Depends: —
+### AJ-E1701 The spike, ADR-0020 and the policy rulings | Status: SUPERSEDED (2026-11-30, by AJ-E3002: its live labs saw R2's points, AI Juggler's agent tools loading with no prompt in Claude Code, Codex, OpenCode and Grok Build, Codex's `env_vars` passing the key with the per-tool approval held, and AJ-E2306's hooks from one `--settings` file; R1's ADR-0020 was written 2026-10-25) | Priority P0 | Effort S | Depends: —
 **Goal**: The bridge's approach is proven on real tools, and the policy is written before code relies on it.
 **User story**: As the maintainer, I rule on D-28 to D-33 (ruled 2026-10-24), and I see the bridge load in Claude Code and Codex without prompts.
 **Requirements**:
@@ -55,7 +55,7 @@
 **Visual testing**: n/a.
 **Files to touch**: `docs/adr/0020-agent-bridge.md`, `docs/review/decision-log.md`.
 **Research basis**: `pools-messaging-tasks.md` §2–3.
-**Handover note**: The live part runs in separate lab profiles on the maintainer's existing accounts (D-107): agents set them up and drive the spike; the maintainer only signs them in.
+**Handover note**: The live part runs in separate lab profiles on the maintainer's existing accounts (D-107): agents set them up and drive the spike; the maintainer only signs them in. Mapped and verified 2026-11-30 (`docs/plan/0.5.4-task-fit.md`): SUPERSEDED by AJ-E3002 (`docs/qa/pools-lab.md` §1–3, `docs/qa/evidence/AJ-E3002/manifest.md`) and AJ-E2306's hooks lab; nothing to build. The bridge spike's lab sign-ins (MAINTAINER-STEPS step 17) come off the sitting.
 *2026-10-25:* ADR-0020 is written with AJ-E1704 (Req.1's ADR; D-28 to D-33 were already in the log). Req.2 stays open: MAINTAINER-STEPS §17.
 
 ### AJ-E1702 Pools, the default pool, roles and permissions | Status: DONE-EVIDENCED (IN-REVIEW until the release PR) | Priority P0 | Effort M | Depends: —
@@ -95,7 +95,7 @@
 **Research basis**: `pools-messaging-tasks.md` §2.3 (context cards).
 **Handover note**: —
 
-### AJ-E1704 The agent bridge, read-only | Status: DONE-EVIDENCED (IN-REVIEW until the release PR; the spike's live points unverified) | Priority P0 | Effort M | Depends: AJ-E1701, AJ-E1702
+### AJ-E1704 The agent bridge, read-only | Status: DONE-EVIDENCED (IN-REVIEW until the release PR; the spike's live points seen in AJ-E3002's labs) | Priority P0 | Effort M | Depends: AJ-E1701, AJ-E1702
 **Goal**: Agents in any tool can ask AI Juggler who they are and who's in their pool.
 **User story**: As an agent in a Codex session, I call `pool_roster` and see my teammates in Claude Code.
 **Requirements**:
@@ -115,21 +115,23 @@
 **Files to touch**: `crates/juggler-agentbridge/` (new), the adapters' launch specs, `crates/juggler-app/src/`.
 **Research basis**: `pools-messaging-tasks.md` §2.3 (components, how each tool gets it).
 **Handover note**: The bundle must sign and notarize the new binary; check the release workflow.
-*Built 2026-10-25* (`docs/qa/evidence/AJ-E1704/manifest.md`, ADR-0020): the binary ships as Tauri's `externalBin` and `sign_macos.sh` signs it before the app. Codex gets `enabled_tools` and a per-tool `approval_mode="approve"` for the three tools rather than `default_tools_approval_mode="writes"` (D-30 pre-allows AI Juggler's own tools, `set_status` included). An ask is a refusal until E18's pending asks exist. Unverified until the maintainer's spike (MAINTAINER-STEPS §17): `--mcp-config` without an approval prompt; Codex's `env_vars` passing the key and the per-tool approval.
+*Built 2026-10-25* (`docs/qa/evidence/AJ-E1704/manifest.md`, ADR-0020): the binary ships as Tauri's `externalBin` and `sign_macos.sh` signs it before the app. Codex gets `enabled_tools` and a per-tool `approval_mode="approve"` for the three tools rather than `default_tools_approval_mode="writes"` (D-30 pre-allows AI Juggler's own tools, `set_status` included). An ask is a refusal until E18's pending asks exist. Seen live since in AJ-E3002's labs (`docs/qa/pools-lab.md` §1–3, `docs/qa/evidence/AJ-E3002/manifest.md`): the bridge loaded with no prompt in Claude Code, Codex, OpenCode and Grok Build, and in Codex `env_vars` passed the key and the per-tool approval held (P1 step 5, the reviewer sending a task back as itself). AJ-E1701, the spike, is superseded by AJ-E3002 (2026-11-30, the 0.5.4 task fit).
 
-### AJ-E1705 Pools across your Macs | Status: TODO | Priority P1 | Effort M | Depends: AJ-E1702, AJ-E1801, AJ-E710
+### AJ-E1705 Pools across your Macs | Status: TODO | Priority P1 | Effort M | Depends: AJ-E3003…AJ-E3005, AJ-E3011, AJ-E1801, AJ-E710
 **Goal**: A pool can include sessions on the user's paired Macs, when the user switches it on for that pool (D-32).
 **User story**: As the user, I switch on "Include my other Macs" for my *Backend* pool, and the agent on my MacBook sees and messages the one on my Mac mini.
 **Requirements**:
-1. Per pool, off by default; switching it on says, in one line, that message, shared-doc and task content will travel to the user's other Macs.
-2. Pool membership, statuses, messages, shared docs and tasks travel over juggler-link (mTLS, paired Macs only, no server), and only for pools switched on; switching off stops it at once.
-3. Every check runs on the Mac that owns the session: `allowed(pool, action)`, the hop limit and the caps hold across Macs; a peer never decides for another Mac's sessions.
-4. The Privacy page's Fleet line and the link contract tests (`crates/juggler-link/tests/proto_contract.rs`) are rewritten to say exactly when pool content travels; a test proves nothing travels for a pool switched off.
-**UI/UX reasoning**: One switch on the pool's page; members on other Macs show their Mac's name.
+1. The switch SHALL be the stored `spans_macs`. It shows as one line in the pool's setup flow (AJ-E3011's order, after who's in) and in the pool's settings, only once a Mac is paired (D-127). It's off by default. Switching it on says in one line that this pool's messages, shared docs, tasks and statuses will travel to your other Macs.
+2. With it on, members SHALL include E30's member kinds on a paired Mac: the Mac itself, or a session, App or Account there. AJ-E3004 resolves them from the peer's roster. The palette (AJ-E3008) lists them, with their reasons, only while the pool spans Macs. A member on another Mac shows that Mac's name. An offline Mac's members show offline, and messages to them queue.
+3. Rosters, statuses, messages, shared docs and tasks SHALL travel over juggler-link (mTLS, paired Macs only, no server), only for pools switched on; switching off stops it at once. Delivery into a session on another Mac needs that Mac's Fleet permission at Control. With View, its members show as Watched (AJ-E3006), never messaged.
+4. Every check SHALL run on the Mac that owns the session, through AJ-E3005's decision point: `allowed(pool, action)`, the pair and role talk rules, the hop limit per chain (D-140) and the seal. A peer never decides for another Mac's sessions.
+5. The Privacy page's Fleet line and `crates/juggler-link/tests/proto_contract.rs` say exactly when pool content travels; a test proves nothing travels for a pool switched off.
+**Rewritten 2026-11-30 (the 0.5.4 task fit, verified by the coordinator)**: Rewritten onto E30's stored model: `spans_macs` (`crates/juggler-core/src/storage/pools.rs`, command `pools_set_spans_macs`, no screen yet), `MemberKind::Mac`, AJ-E3004's membership, AJ-E3005's decision point, AJ-E3011's setup order, AJ-E3008's palette, AJ-E3013's desktop members and D-140's hop limit per chain. The old "one switch on the pool's page" predates E30. What's left is the link transport, the setup line, peer members and the trust copy. Depends moved from AJ-E1702 (0.2's pools) to AJ-E3003…AJ-E3005 and AJ-E3011.
+**UI/UX reasoning**: one line in the pool's setup flow and its settings, shown only once a Mac is paired (D-127); members on other Macs show their Mac's name (rewritten 2026-11-30: was "one switch on the pool's page", before E30).
 **Performance budget**: a message reaches a peer in < 1 s on the local network.
 **Quality gates**: the link tests above; the network allowlist test; the trust tests.
 **Evidence/validation proof**: `docs/qa/evidence/AJ-E1705/manifest.md`, including the two-Mac check (AJ-E710, the maintainer's).
 **Visual testing**: the switch and its note; a member on another Mac.
 **Files to touch**: `crates/juggler-link/`, the pools module, `docs/guide/trust.md`, `crates/juggler-app/tests/trust.rs`.
 **Research basis**: `pools-messaging-tasks.md` §2 (P6 fleet pools).
-**Handover note**: Ruled into 0.2 by the maintainer, 2026-10-24.
+**Handover note**: Ruled into 0.2 by the maintainer, 2026-10-24. Mapped and verified 2026-11-30 (`docs/plan/0.5.4-task-fit.md`): REWRITTEN onto E30's pool model, see the note above.

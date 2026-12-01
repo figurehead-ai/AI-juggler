@@ -13,8 +13,10 @@
 //!   with the server's default left at `"prompt"`.
 //!
 //! They go before the `--` that ends Codex's options (the prompt comes
-//! after it). Unverified until the spike on spare accounts (AJ-E1701):
-//! that `env_vars` passes the key, and that the per-tool approval holds.
+//! after it). Seen live in AJ-E3002's labs (`docs/qa/pools-lab.md`
+//! §1–3, the AJ-E3002 evidence manifest): the bridge loaded with no
+//! prompt in Claude Code, Codex, OpenCode and Grok Build, and in Codex
+//! `env_vars` passed the key and the per-tool approval held.
 
 use juggler_adapter::agent_bridge::{
     BridgeInjection, BridgeLaunch, SERVE_ARG, toml_list, toml_string,

@@ -88,7 +88,7 @@
 **Visual testing**: the gallery's Home, rail and status states at 1024 and 1280, both themes, with and without Increase Contrast; the classic flag's captures only on the review page, never as baselines.
 **Files to touch**: `ui/src/lib/attention.ts`, `ui/src/styles.css`, `ui/src/components/AppIcon.tsx`, `ui/src/components/ProfileBadge.tsx`, `ui/src/components/RailHeader.tsx`, `ui/src/lib/mark-hues.ts`, `ui/tests/visual/attention-budget.spec.ts` (new), `ui/tests/visual/contrast.spec.ts`, `ui/tests/visual/fixtures/`, `scripts/qa/colourfulness.py` (new), `docs/qa/0.5-walks/calm-glance.md` (new).
 **Research basis**: `docs/research/calm-attention/proposal.md` §(a)–(c2), §(f); `audit.md` §1 (root causes) and §6 (the count); `research.md` §§1–3.
-**Handover note**: another session may already be editing `ui/src/styles.css` and an `attention-tokens` test on `release/0.5`: read the tree and its log first, build on what is there, and never commit its files (`git commit -- <paths>`). The level is computed in the UI from data the backend already sends; if a fact is missing, add it to the read model, not a tool check in the UI. Keep `.dot-live` at three iterations; the proposal's "remove it" is replaced by 0.4.5's rule.
+**Handover note**: another session may already be editing `ui/src/styles.css` and an `attention-tokens` test on `release/0.5`: read the tree and its log first, build on what is there, and never commit its files (`git commit -- <paths>`). The level is computed in the UI from data the backend already sends; if a fact is missing, add it to the read model, not a tool check in the UI. Keep `.dot-live` at three iterations; the proposal's "remove it" is replaced by 0.4.5's rule. Mapped and verified 2026-11-30 (`docs/plan/0.5.4-task-fit.md`): STANDS: the walk batch (R8).
 
 ### AJ-E3602 One count of what needs you: L2 and L3, in the rail, the bell, the title and the tray | Status: DONE (2026-11-30: R1–R6 PASS, `docs/qa/evidence/AJ-E3602/manifest.md`; R1's tray and badge by its Rust tests on 0346830c2; R3 amended to the approved mock) | Priority P0 | Effort S | Depends: AJ-E3601
 **Goal**: The number that says "things waiting on you" means exactly that, and agrees everywhere.
@@ -137,7 +137,7 @@
 **Visual testing**: the rail in all three densities, folded and open, App, Project and Account lenses, all-clear, typical and flood, both themes, 1024 and 1280.
 **Files to touch**: `ui/src/components/RailSections.tsx`, `rail-groups.tsx`, `RailFolded.tsx`, `RailHeader.tsx`, `PlaceBoardParts.tsx`, `PlaceHeader.tsx`, `row/SessionRow.tsx`, `AppHeader.tsx`, `MainNav.tsx`, `UserMenu.tsx`, `LegendPopover.tsx`, `ui/src/lib/rail-items.ts`.
 **Research basis**: `docs/research/calm-attention/audit.md` §§3–4 (the rail and header inventory); `proposal.md` §(c2), §(d) rows R1–R33 and H1–H6.
-**Handover note**: the maintainer could not see the chevrons in the round-2 mock; the captures on the review page must show each collapsible with its chevron, at rest and on hover.
+**Handover note**: the maintainer could not see the chevrons in the round-2 mock; the captures on the review page must show each collapsible with its chevron, at rest and on hover. Mapped and verified 2026-11-30 (`docs/plan/0.5.4-task-fit.md`): STANDS: the walk batch.
 
 ### AJ-E3604 Projects, calm: the Projects screen and the project page | Status: IN-PROGRESS (2026-11-30: R1–R4, R6 and R7 PASS, `docs/qa/evidence/AJ-E3604/manifest.md`; R5, the persona glance and walk, is the release walk batch's, D-137) | Priority P0 | Effort M | Depends: AJ-E3601, AJ-E3603
 **Goal**: Projects shows where work is happening, with only the projects that need you standing out.
@@ -165,7 +165,7 @@
 **Visual testing**: Projects and a project page, typical and busy fixtures, both themes, 1024 and 1280.
 **Files to touch**: `ui/src/screens/projects/`, `ui/src/pages/ProjectPage.tsx`, `ui/src/pages/project/`, `ui/src/components/RelatedList.tsx`.
 **Research basis**: `docs/research/calm-attention/proposal.md` §(b), §(g) phase C.
-**Handover note**: —
+**Handover note**: Mapped and verified 2026-11-30 (`docs/plan/0.5.4-task-fit.md`): STANDS: the walk batch.
 
 ### AJ-E3605 Pools, calm, on 0.4.6's calm pool redesign | Status: IN-PROGRESS (2026-11-30: R1–R4, R6 and R7 PASS on the redesign merged with v0.4.6, `docs/qa/evidence/AJ-E3605/manifest.md`; R5, the persona glance and walk, is the release walk batch's, D-137) | Priority P0 | Effort M | Depends: AJ-E3601, AJ-E3603, 0.4.6's calm pool redesign merged into release/0.5
 **Goal**: Pools reads as one calm system with the rest of the app, built on the redesign the 0.4 line ships.
@@ -193,7 +193,7 @@
 **Visual testing**: the Pools screen, a pool page with its canvas, the wizard, both themes, 1024 and 1280.
 **Files to touch**: `ui/src/screens/pools/`, `ui/src/pages/PoolPage.tsx`, `ui/src/pages/pool/`, `ui/src/components/PoolCards.tsx`.
 **Research basis**: `docs/research/calm-attention/proposal.md` §(g) phase C; D-116 (desktop sessions as full pool members, 0.4.6).
-**Handover note**: don't start before 0.4.6's pool redesign is merged into `release/0.5`; check which tokens it already defines and reuse them, never a second set.
+**Handover note**: don't start before 0.4.6's pool redesign is merged into `release/0.5`; check which tokens it already defines and reuse them, never a second set. Mapped and verified 2026-11-30 (`docs/plan/0.5.4-task-fit.md`): STANDS: the walk batch (D-126: New pool stays rich).
 
 ### AJ-E3606 Tasks, calm | Status: IN-PROGRESS (2026-11-30: R1–R4, R6 and R7 PASS, `docs/qa/evidence/AJ-E3606/manifest.md`; R5, the persona glance and walk, is the release walk batch's, D-137) | Priority P0 | Effort S | Depends: AJ-E3601, AJ-E3603
 **Goal**: The task board shows what is blocked on you, quietly showing everything else.
@@ -221,7 +221,7 @@
 **Visual testing**: the board and a task, both themes, 1024 and 1280.
 **Files to touch**: `ui/src/screens/tasks/`, `ui/src/pages/tasks/`, `ui/src/components/TaskNeeds.tsx`.
 **Research basis**: `docs/research/calm-attention/proposal.md` §(g) phase C.
-**Handover note**: —
+**Handover note**: Mapped and verified 2026-11-30 (`docs/plan/0.5.4-task-fit.md`): STANDS: the walk batch.
 
 ### AJ-E3607 Accounts and Apps, calm: the Accounts screen, the Account page and the App page | Status: IN-PROGRESS (2026-11-30: R1–R4, R6 and R7 PASS, `docs/qa/evidence/AJ-E3607/manifest.md`; R5, the persona glance and walk, is the release walk batch's, D-137) | Priority P0 | Effort M | Depends: AJ-E3601, AJ-E3603
 **Goal**: Runway reads as calm grey until an Account is really short or out with work on it.
@@ -249,7 +249,7 @@
 **Visual testing**: Accounts, an Account page and an App page, healthy, low and out, both themes, 1024 and 1280.
 **Files to touch**: `ui/src/screens/accounts/`, `ui/src/pages/AccountPage.tsx`, `ui/src/pages/account/`, `ui/src/pages/app/`, `ui/src/components/AccountRunway.tsx`, `ui/src/components/RenewalChip.tsx`.
 **Research basis**: `docs/research/calm-attention/proposal.md` §(d) rows M11, M24–M26.
-**Handover note**: —
+**Handover note**: Mapped and verified 2026-11-30 (`docs/plan/0.5.4-task-fit.md`): STANDS: the walk batch.
 
 ### AJ-E3608 Usage, calm | Status: IN-PROGRESS (2026-11-30: R1–R4, R6 and R7 PASS, `docs/qa/evidence/AJ-E3608/manifest.md`; R5, the persona glance and walk, is the release walk batch's, D-137) | Priority P0 | Effort S | Depends: AJ-E3601, AJ-E3603
 **Goal**: Usage keeps its charts' colours (they are data) and drops the status colour around them.
@@ -277,7 +277,7 @@
 **Visual testing**: Usage at a quiet and a busy week, both themes, 1024 and 1280.
 **Files to touch**: `ui/src/screens/Usage.tsx`, `ui/src/components/usage/`.
 **Research basis**: `docs/research/calm-attention/proposal.md` §(b) "Charts on Usage keep their categorical colours".
-**Handover note**: the attention-budget test must not count chart marks as loud; mark them with a role or test id rather than a colour exception.
+**Handover note**: the attention-budget test must not count chart marks as loud; mark them with a role or test id rather than a colour exception. Mapped and verified 2026-11-30 (`docs/plan/0.5.4-task-fit.md`): STANDS: the walk batch.
 
 ### AJ-E3609 History, calm | Status: IN-PROGRESS (2026-11-30: R1–R4, R6 and R7 PASS, `docs/qa/evidence/AJ-E3609/manifest.md`; R5, the persona glance and walk, is the release walk batch's, D-137) | Priority P1 | Effort S | Depends: AJ-E3601, AJ-E3603
 **Goal**: History is a quiet record, with failures marked once.
@@ -305,7 +305,7 @@
 **Visual testing**: History, both themes, 1024 and 1280.
 **Files to touch**: `ui/src/screens/History.tsx`, `ui/src/pages/SessionsList.tsx`.
 **Research basis**: `docs/research/calm-attention/audit.md` §1 root cause 6.
-**Handover note**: —
+**Handover note**: Mapped and verified 2026-11-30 (`docs/plan/0.5.4-task-fit.md`): STANDS: the walk batch.
 
 ### AJ-E3610 This Mac, calm: This Mac, Processes and your Macs | Status: IN-PROGRESS (2026-11-30: R1–R4, R6 and R7 PASS, `docs/qa/evidence/AJ-E3610/manifest.md`; R5, the persona glance and walk, is the release walk batch's, D-137) | Priority P1 | Effort S | Depends: AJ-E3601, AJ-E3603
 **Goal**: This Mac is grey when the Mac is fine, amber under warning pressure, red at critical.
@@ -333,7 +333,7 @@
 **Visual testing**: This Mac calm, warning and critical; Processes; Macs; both themes, 1024 and 1280.
 **Files to touch**: `ui/src/screens/ThisMacScreen.tsx`, `ui/src/screens/processes/`, `ui/src/screens/FleetScreen.tsx`, `ui/src/components/this-mac-parts.tsx`, `ui/src/components/this-mac-memory.tsx`.
 **Research basis**: `docs/research/calm-attention/proposal.md` §(a) L3/L2 rows for This Mac; §(d) H1–H2.
-**Handover note**: keep the `.dot-live` three-iteration rule on the status dot (0.4.5); never an infinite pulse.
+**Handover note**: keep the `.dot-live` three-iteration rule on the status dot (0.4.5); never an infinite pulse. Mapped and verified 2026-11-30 (`docs/plan/0.5.4-task-fit.md`): STANDS: the walk batch.
 
 ### AJ-E3611 The session pages, calm | Status: IN-PROGRESS (2026-11-30: R1–R4, R6 and R7 PASS, `docs/qa/evidence/AJ-E3611/manifest.md`; R5, the persona glance and walk, is the release walk batch's, D-137) | Priority P0 | Effort M | Depends: AJ-E3601, AJ-E3603
 **Goal**: A session's page says its state once, loudly only when it needs you, and keeps the conversation the brightest thing.
@@ -361,7 +361,7 @@
 **Visual testing**: a working, an asking, an ended and a crashed session; the subagents tab unfolded; both themes, 1024 and 1280.
 **Files to touch**: `ui/src/pages/session/`, `ui/src/pages/subagents/`, `ui/src/components/ConversationPage.tsx`.
 **Research basis**: `docs/research/calm-attention/proposal.md` §(b), §(g) phase C.
-**Handover note**: E34's new blocks (AJ-E3401…AJ-E3405) land on the same pages; whichever lands second follows the other's tokens, never a parallel style.
+**Handover note**: E34's new blocks (AJ-E3401…AJ-E3405) land on the same pages; whichever lands second follows the other's tokens, never a parallel style. Mapped and verified 2026-11-30 (`docs/plan/0.5.4-task-fit.md`): STANDS: the walk batch.
 
 ### AJ-E3612 Settings, calm | Status: IN-PROGRESS (2026-11-30: R1–R4, R6 and R7 PASS, `docs/qa/evidence/AJ-E3612/manifest.md`; R5, the persona glance and walk, is the release walk batch's, D-137) | Priority P1 | Effort S | Depends: AJ-E3601, AJ-E3603
 **Goal**: Settings is quiet, with only a setting that blocks work (a sign-in, a permission) at its level.
@@ -389,7 +389,7 @@
 **Visual testing**: each Settings pane, both themes, 1024 and 1280.
 **Files to touch**: `ui/src/screens/Settings.tsx`, `ui/src/screens/settings/`, `ui/src/screens/PrivacyScreen.tsx`, `ui/src/components/SettingsSections.tsx`.
 **Research basis**: `docs/research/calm-attention/proposal.md` §(c2) usage changes.
-**Handover note**: —
+**Handover note**: Mapped and verified 2026-11-30 (`docs/plan/0.5.4-task-fit.md`): STANDS: the walk batch.
 
 ### AJ-E3613 First run, calm | Status: IN-PROGRESS (2026-11-30: R1–R4, R6 and R7 PASS, `docs/qa/evidence/AJ-E3613/manifest.md`; R5, the persona glance and walk, is the release walk batch's, D-137) | Priority P1 | Effort S | Depends: AJ-E3601, AJ-E3603
 **Goal**: The first minutes feel calm and confident, with one primary action per step.
@@ -417,7 +417,7 @@
 **Visual testing**: every first-run step, both themes, 1024 and 1280.
 **Files to touch**: `ui/src/screens/FirstRun.tsx`, `FirstRunSteps.tsx`, `FirstRunFoundRow.tsx`, `FirstRunMore.tsx`, `FreshAccountStep.tsx`, `AddProviderSheet.tsx`, `ui/src/components/Welcome.tsx`, `AccessStep.tsx`.
 **Research basis**: `docs/research/calm-attention/proposal.md` §(g) phase C.
-**Handover note**: D-118 keeps first run unchanged in layout; this task changes only its look.
+**Handover note**: D-118 keeps first run unchanged in layout; this task changes only its look. Mapped and verified 2026-11-30 (`docs/plan/0.5.4-task-fit.md`): STANDS: the walk batch (D-126: the wizard keeps its rich steps; the pass only calms colour).
 
 ### AJ-E3614 Sheets, dialogs and toasts, calm | Status: IN-PROGRESS (2026-11-30: R1–R4, R6 and R7 PASS, `docs/qa/evidence/AJ-E3614/manifest.md`; R5, the persona glance and walk, is the release walk batch's, D-137) | Priority P1 | Effort M | Depends: AJ-E3601, AJ-E3603
 **Goal**: Every sheet and dialog has one primary, and a toast is loud only when something broke.
@@ -445,7 +445,7 @@
 **Visual testing**: each sheet and dialog in the gallery, both themes, 1024 and 1280.
 **Files to touch**: `ui/src/screens/NewSession.tsx`, `ui/src/screens/new-session/`, `ui/src/components/SwitchFlow.tsx`, `ContinueDialog.tsx`, `QuitSheet.tsx`, `DeleteInstanceDialog.tsx`, `RestartApp.tsx`, `Toast.tsx`, `ToastStack.tsx`, `Banner.tsx`, `AskCard.tsx`, `GoToPalette.tsx`, `ui/src/components/palette/`.
 **Research basis**: `docs/research/calm-attention/proposal.md` §(a) rule 3, §(d) M27.
-**Handover note**: —
+**Handover note**: Mapped and verified 2026-11-30 (`docs/plan/0.5.4-task-fit.md`): STANDS: the walk batch.
 
 ### AJ-E3615 The menu-bar menu and notifications, calm | Status: IN-PROGRESS (2026-11-30: R1–R4, R6 and R7 PASS, `docs/qa/evidence/AJ-E3615/manifest.md`; R5, the persona walk (a day with a crash and two asks), is the release walk batch's, D-137) | Priority P1 | Effort S | Depends: AJ-E3601, AJ-E3602
 **Goal**: The menu-bar icon and macOS notifications speak up for L3, for L2 only if the user asks, and never for L0 or L1.
@@ -473,7 +473,7 @@
 **Visual testing**: the menu bar icon at L0, L2 and L3; the menu; each notification kind; light and dark.
 **Files to touch**: `crates/juggler-app/src/features/notifications/tray.rs`, `crates/juggler-app/src/features/notifications/`, `ui/src/screens/settings/NotificationsPane.tsx`.
 **Research basis**: `docs/research/calm-attention/proposal.md` §(g) phase C ("Tray icon states and notification sounds tied to L3 only").
-**Handover note**: the tray computes its level in Rust from the shared table AJ-E3602 introduces; no second mapping.
+**Handover note**: the tray computes its level in Rust from the shared table AJ-E3602 introduces; no second mapping. Mapped and verified 2026-11-30 (`docs/plan/0.5.4-task-fit.md`): STANDS: the walk batch.
 
 ### AJ-E3616 The Floor's HUD and list, calm where it applies | Status: IN-PROGRESS (2026-11-30: R1–R4, R6 and R7 PASS, `docs/qa/evidence/AJ-E3616/manifest.md`; R5, the persona glance and walk, is the release walk batch's, D-137; the Floor's golden frames to re-approve from CI's run) | Priority P1 | Effort S | Depends: AJ-E3601, AJ-E3603
 **Goal**: The Floor keeps its playful scene, and its signals follow the same four levels.
@@ -501,7 +501,7 @@
 **Visual testing**: the Floor's golden frames with a need and a crash, day and night; the Floor list, both themes.
 **Files to touch**: `crates/juggler-floor-render/`, `crates/juggler-floor/`, `ui/src/pages/floor/`.
 **Research basis**: `docs/research/calm-attention/proposal.md` §(g) phase C; E35's signal table (AJ-E3509).
-**Handover note**: the Floor is native (wgpu); pass the level from the feed (AJ-E3505), never recompute it in the renderer.
+**Handover note**: the Floor is native (wgpu); pass the level from the feed (AJ-E3505), never recompute it in the renderer. Mapped and verified 2026-11-30 (`docs/plan/0.5.4-task-fit.md`): STANDS: the walk batch, with its golden frames.
 
 ### AJ-E3617 The calm app closed: the classic flag removed, the principles and the guide written, the whole app walked | Status: TODO | Priority P0 | Effort S | Depends: AJ-E3602…AJ-E3616, AJ-E3701
 **Goal**: The 0.5 Stable ships one calm look on every screen, documented, with nothing of the old look left.
@@ -519,9 +519,9 @@
 **Visual testing**: the review page complete: every screen's before and after.
 **Files to touch**: `ui/src/lib/attention.ts`, `docs/design/PRINCIPLES.md`, `docs/guide/`, `ui/src/components/LegendPopover.tsx`.
 **Research basis**: D-117 point 4 and point 6.
-**Handover note**: if the maintainer asks for a user-facing choice after living with the calm default, the proposal's §(e) "Emphasis: Standard / Strong" is the 0.6 candidate; it needs its own ruling.
+**Handover note**: if the maintainer asks for a user-facing choice after living with the calm default, the proposal's §(e) "Emphasis: Standard / Strong" is the 0.6 candidate; it needs its own ruling. Mapped and verified 2026-11-30 (`docs/plan/0.5.4-task-fit.md`): STANDS: last, after AJ-E3602…AJ-E3616 and AJ-E3701.
 
-### AJ-E3618 Making and editing screens, rich: the audit's worst list and the shared kit (D-126) | Status: IN-PROGRESS (Opus, 2026-11-30: R1 and R2 pass, the audit's worst 25 re-ranked with a fix each in `docs/research/screen-audit.md` and the kit's missing pieces built; R3, the maintainer's look at the mock-ups and the kit page before AJ-E3619 builds, and the RC critique PENDING for the walk batch (D-137); GAPS A5–A7 open for a baseline round: docs/qa/evidence/AJ-E3618/manifest.md) | Priority P0 | Effort M | Depends: AJ-E3601
+### AJ-E3618 Making and editing screens, rich: the audit's worst list and the shared kit (D-126) | Status: IN-PROGRESS (Opus, 2026-11-30: R1, R2 and R3 pass: the audit's worst 25 re-ranked with a fix each in `docs/research/screen-audit.md` and the kit's missing pieces built; R3, the maintainer approved the kit and ranks 1–3 and delegated ranks 4–25 to the coordinating session (270410ef9); the RC critique PENDING for the walk batch (D-137); GAPS A5–A7 open for a baseline round: docs/qa/evidence/AJ-E3618/manifest.md) | Priority P0 | Effort M | Depends: AJ-E3601
 **Goal**: Every wizard, create or edit page and setup flow is classed and ranked, so the worst are fixed first, with 0.4.6's pool-wizard kit as the one design language.
 **User story**: As someone adding an account or an app, I see a screen that looks as considered as the rest of the product, not a bare form.
 **UI**: yes
@@ -543,7 +543,7 @@
 **Visual testing**: the mock-ups, both themes.
 **Files to touch**: `docs/research/screen-audit.md`, `ui/src/components/` (the kit), `ui/src/lib/`.
 **Research basis**: D-126; 0.4.6's pool wizard.
-**Handover note**: read the wireframes and the UX spec first (read-specs rule).
+**Handover note**: read the wireframes and the UX spec first (read-specs rule). Mapped and verified 2026-11-30 (`docs/plan/0.5.4-task-fit.md`): STANDS: R3 passed 2026-11-30 (`270410ef9`): the maintainer approved the kit and ranks 1–3 and delegated ranks 4–25 to the coordinating session, which checks each batch of mock-ups (the fit's Q6, answered).
 **Rescoped by D-142 (2026-11-21)**: the standard is now `docs/design/DESIGN-SYSTEM.md`, checked by `docs/design/VALIDATION.md`, with today's gaps ranked in `docs/design/GAPS.md`. 0.5.0 ships GAPS A1 and A2 (one dialog frame for every dialog, sticky header and footer), check N1, the Move or Copy dialog (DESIGN-SYSTEM §8) and B1's light `muted` token. The rest of GAPS Part A and checks N2–N20 come after 0.5.0, here and in AJ-E3619, in VALIDATION's rollout order.
 
 ### AJ-E3619 Making and editing screens, rich: the worst 25 rebuilt, starting with Notifications, Add app and Add account (D-126) | Status: IN-PROGRESS (Opus, 2026-11-30: ranks 1–3 and batch 1's ranks 4–9 built to their approved mock-ups, R1 for them and R3's captures and a11y pass; ranks 10–21 approved in batches 2 and 3, not built yet; 22–25 wait for mock-ups; R2 and R4 PENDING: docs/qa/evidence/AJ-E3619/manifest.md) | Priority P0 | Effort XL | Depends: AJ-E3618
@@ -569,5 +569,5 @@
 **Visual testing**: each screen, both themes, narrow and wide.
 **Files to touch**: `ui/src/screens/`, `ui/src/components/`, `ui/src/lib/`.
 **Research basis**: D-126; the screen audit (AJ-E3618).
-**Handover note**: 0.4.6 has the pool wizard; 0.5 covers everything else.
+**Handover note**: 0.4.6 has the pool wizard; 0.5 covers everything else. Mapped and verified 2026-11-30 (`docs/plan/0.5.4-task-fit.md`): STANDS: ranks 10–25 are left.
 **Rescoped by D-142 (2026-11-21)**: after 0.5.0, the screens follow GAPS A3's order, each scored on VALIDATION §5 by Opus at 4 or more on every line before its baselines; N3–N20 land warn-first with shrink-only allowlists.

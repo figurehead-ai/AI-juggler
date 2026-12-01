@@ -181,22 +181,28 @@
 **Research basis**: first-report release gaps (M5 unsigned releases placeholder); pass2/12 GTM/beta; SPEC § release notes — verify current state in repo before assuming.
 **Handover note**: Inspect what release machinery exists today before designing; earlier docs said signed releases were not built. Do not design against an assumed pipeline.
 
-### AJ-E1011 Team pack export and colleague handoff | Status: TODO | Priority P2 | Effort M | Depends: AJ-E1007, AJ-E1009
+### AJ-E1011 Team pack export and colleague handoff | Status: TODO | Priority P2 | Effort S | Depends: AJ-E209, AJ-E1511
 **Goal**: Let a user hand a project context pack to a colleague, who can open it in their own Juggler under their own accounts.
 **User story**: As a consultant handing over a client project, I want to export the context so my colleague continues without my accounts, my credentials or my machine.
 **Requirements**:
-1. Team export SHALL reuse the E2 pack format with the D-14 redaction policy of the exporting user applied and shown; account identities in the pack SHALL be descriptive labels only, never credentials or config-dir paths from the exporter.
-2. Import SHALL validate the pack, map its contents to the importer's own Provider/Account choices via the onboarding inference UI (E3), and record lineage marking the cross-user origin.
-3. Packs containing withheld items SHALL list them so the recipient knows what to re-supply (their own keys/rules) instead of discovering gaps mid-task.
-4. Fleet and team export SHALL remain distinct concepts in UI copy (Fleet = my machines; Team export = a file for another person).
+1. "Save handover…" (AJ-E209 R5) SHALL offer **For someone else** beside the plain save. It uses the same pack format (AJ-E202) and the same D-14 policy (AJ-E208), shown before saving. It also removes what identifies the exporter's Mac and accounts:
+   - `project.root` becomes the project's name and its git remote;
+   - `git.worktree_path` is dropped;
+   - the account label and profile name become the tool's name;
+   - home-folder paths in turns and artifacts become `~`-relative, or are dropped and listed;
+   - ids stay only as opaque lineage ids.
+2. Opening it SHALL be AJ-E1511's Open pack, with the same flow. The project picker puts the project whose git remote matches first, then All. The lineage it records SHALL mark it "from a shared pack", with no exporter identity.
+3. For a shared pack, AJ-E1511's withheld list SHALL name what the recipient supplies: their own rules, MCP servers, keys, and any files the redaction dropped.
+4. The copy keeps Fleet and sharing apart. Your Macs (AJ-E706) moves work between my own Macs over juggler-link. A shared pack is a file the user carries to another person; AI Juggler never sends it.
+**Rewritten 2026-11-30 (the 0.5.4 task fit, verified by the coordinator)**: The import shipped as AJ-E1511 (it validates first, shows what was withheld, picks tool, account and project, and records lineage) and the save as AJ-E209 R5 ("Save handover…", `features/packs/export.rs`); the E3 inference UI the old requirement 2 named is replaced by AJ-E1511's pickers. The gap is the exporter's identity inside a saved pack: `project.root`, `git.worktree_path`, `source.account_label` and `profile_name` (`crates/juggler-handover/src/pack.rs`). Depends moved from AJ-E1007 and AJ-E1009 to AJ-E209 and AJ-E1511; effort M to S. Held on the maintainer's answer to the fit's Q1: built in 0.5, or deferred by a D-number until AJ-E809 shows the demand.
 **UI/UX reasoning**: NN-g #2 real-world match: export/import language mirrors file sharing users know; the withheld-items list prevents silent context holes (honest-fields D-06).
 **Performance budget**: Export/import inherit E2 pack budgets (<5 s/500 turns); validation <2 s before any write.
-**Quality gates**: Fixture: pack exported on fixture machine A opens on fixture B with zero exporter paths/credentials present (automated scan); lineage origin recorded.
+**Quality gates**: a pack saved for someone else on fixture A opens on fixture B with zero exporter paths, labels, emails or credentials (an automated scan plus D-101's pattern check); the lineage reads "from a shared pack" with no exporter identity.
 **Evidence/validation proof**: Store cross-fixture scan + import run in `docs/qa/evidence/AJ-E1011/`; pass = zero leakage hits, dogfood handoff between two real users recorded if cohort allows.
 **Visual testing**: Capture export summary (with withheld list) and import mapping screen at 1280x800 both themes; pass = origin, policy and withheld items readable as text.
-**Files to touch**: E2 pack module, E3 import flow, `crates/juggler-core/` (lineage origin), share/import UI.
+**Files to touch**: `crates/juggler-app/src/features/packs/export.rs` (AJ-E209 R5's save), `crates/juggler-handover/src/pack.rs` (the fields removed or rewritten), AJ-E1511's Open pack flow (the matched project first, the shared-pack lineage).
 **Research basis**: pass2/07 W9; deep/10 pack sharing signal (templates demotion revisit trigger); D-14.
-**Handover note**: Demand signal comes from AJ-E809 dogfood (repeated pack sharing). If absent by beta-exit, keep this P2 and do not promote on enthusiasm.
+**Handover note**: Demand signal comes from AJ-E809 dogfood (repeated pack sharing). If absent by beta-exit, keep this P2 and do not promote on enthusiasm. Mapped and verified 2026-11-30 (`docs/plan/0.5.4-task-fit.md`): REWRITTEN, see the note above. HELD: the maintainer's answer to Q1 (build the shared pack in 0.5, or defer it by a D-number until AJ-E809 shows the demand).
 
 ### AJ-E1012 Settings — the policies the user owns (wireframe 26) | Status: DONE-EVIDENCED | Priority P1 | Effort M | Depends: AJ-E208, AJ-E508, AJ-E610, AJ-E1203
 **Goal**: One home for every "whose choice is it?" setting, visible and reversible, as approved in wireframe 26.

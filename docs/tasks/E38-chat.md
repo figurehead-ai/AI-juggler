@@ -90,7 +90,7 @@
 **Visual testing**: The surfaces that show or hide a job (the Chat icon, the summary settings) with an engine and without, both themes.
 **Files to touch**: `crates/juggler-app/src/features/ai/` (the router, new), `crates/juggler-app/src/features/feed/summary/` (moved onto it), the Swift bridge, `ui/src/lib/` (the availability query).
 **Research basis**: AJ-E3801's ADR; ADR-0033; D-121 point 1.
-**Handover note**: Opus builds this. Keep AJ-E3711's tests green through the move; the summary behaviour must not change. A hidden job must be hidden by the one query, never by a per-job check in the UI.
+**Handover note**: Opus builds this. Keep AJ-E3711's tests green through the move; the summary behaviour must not change. A hidden job must be hidden by the one query, never by a per-job check in the UI. Mapped and verified 2026-11-30 (`docs/plan/0.5.4-task-fit.md`): STANDS: Apple Intelligence off and on, in the walk.
 
 ### AJ-E3803 Disk rules: one downloaded model, approval for more, Settings total and Remove, free-disk margin | Status: IN-PROGRESS (2026-11-28: R1, R2, R4, R5, R6 and R7 PASS and R3's rule PASS by test, the 150 ms open measured, `docs/qa/evidence/AJ-E3803/manifest.md`; open: the offer card, the Settings rows and the refusal in the walk batch (D-137), and one real Remove, which needs the maintainer's download yes) | Priority P0 | Effort M | Depends: AJ-E3802
 **Part of D-131's Models area (2026-11-18)**: these disk rules are no longer deferred. D-130 withdrew the cap on model work and D-131 amends D-121 point 2: one downloaded model is the default, and more need the user's explicit approval each time (AJ-E3813). The Settings total and Remove rows live in the Models screen (AJ-E3812); the rules here are the engine under it.
@@ -111,7 +111,7 @@
 **Visual testing**: The offer card, the Settings rows (none, one model, downloading, removed), the refusal message, both themes, narrow and wide.
 **Files to touch**: `crates/juggler-app/src/features/ai/` (the model store and rules), the cache registry (D-58), Settings UI, `ui/src/lib/feed-words.ts` or the Settings words file.
 **Research basis**: D-121 point 2; D-120 as amended; D-58 (the registered cache); the model-selection study's size figures.
-**Handover note**: The 10 GB margin is on top of the model's size, not a share of the disk. A second model needs a new approval each time. Do not download a model while building this; test with a stub of the right size.
+**Handover note**: The 10 GB margin is on top of the model's size, not a share of the disk. A second model needs a new approval each time. Do not download a model while building this; test with a stub of the right size. Mapped and verified 2026-11-30 (`docs/plan/0.5.4-task-fit.md`): STANDS: one real Remove after the maintainer's download click.
 
 ### AJ-E3804 Bot: the top-right icon, the side panel, calm design and accessibility | Status: IN-PROGRESS (2026-11-28: R3 thinking and Stop built e1a5f9c8d (Stop ends every generation of the ask; a stop is never logged as a failure), R4 PASS, R7 proven 27b57947a; open: the walk batch (D-137) for R1, R2, R5, R6 and the thinking and stopped captures) | Priority P0 | Effort L | Depends: AJ-E3802, AJ-E3708
 **Under D-136 (2026-11-19)**: named Bot; one conversation for good (day dividers, New topic, search, clear) replaces separate chats and their list; a docked panel and a full page hold it; built to the approved mock-up (`~/Dev/AIJuggler-design-refs/chat-panel/`).
@@ -134,21 +134,23 @@
 **Visual testing**: Closed, empty, thinking, a cited answer, an "I don't know" answer, an error, Stop pressed; both themes; the narrow window where the panel is a sheet.
 **Files to touch**: `ui/src/components/bot/` (rewritten 2026-11-28: D-136's naming; was `ui/src/components/chat/`), the header component, `ui/src/lib/feed-words.ts`, `ui/src/lib/ai-availability.ts`, the router's query.
 **Research basis**: D-121 point 3; D-117 and the calm-attention research; the read-specs rule (wireframes, deep/11 UX spec, SPEC §9).
-**Handover note**: Read the wireframes and the UX spec first; ask for a mock if the header has no room. The panel never acts, so it has no buttons that send, switch, stop or approve anything.
+**Handover note**: Read the wireframes and the UX spec first; ask for a mock if the header has no room. The panel never acts, so it has no buttons that send, switch, stop or approve anything. Mapped and verified 2026-11-30 (`docs/plan/0.5.4-task-fit.md`): STANDS: the walk batch; ADR-0040 §10's step list replaces "Looked at".
 
-### AJ-E3805 Bot's look-up tools over AI Juggler's data, with sources and "I don't know" | Status: IN-PROGRESS (2026-11-28: R3 and R6 PASS, R4 built e1a5f9c8d (nothing found points to Search ⌘K); open: the question set, the 50 ms timing and the walk (D-137)) | Priority P0 | Effort XL | Depends: AJ-E3802, AJ-E3708
+### AJ-E3805 Bot's look-up tools over AI Juggler's data, with sources and "I don't know" | Status: IN-PROGRESS (2026-11-28: R3 and R6 PASS, R4 built e1a5f9c8d (nothing found points to Search ⌘K); open: the question set, the 50 ms timing and the walk (D-137)) | Priority P0 | Effort XL | Depends: AJ-E3802, AJ-E3708, AJ-E3836
 **Under D-136 (2026-11-19)**: named Bot; one conversation for good (day dividers, New topic, search, clear) replaces separate chats and their list; a docked panel and a full page hold it; built to the approved mock-up (`~/Dev/AIJuggler-design-refs/chat-panel/`).
 **Rescoped 2026-11-18**: Bot ships as the look-up view: found records with links, no written answer (ADR-0033, 659da7fec; D-120's rule, D-121 point 4). The look-ups run in the app and return found records with links; no model reads them or writes an answer. Req 1's "the model SHALL reach data", Req 2's context budget, the written answer behind Req 3's "every answer" and the 60-question answer-quality set and blind review of 30 answers are not shipped by D-120's rule. Req 4 becomes a plain "nothing found" with the nearest look-up; Req 5 and 6 stand.
 **Amended by D-144 (2026-11-23, built under AJ-E3823)**: Bot is AI and conversation only. With an AI ready, Bot is a conversation whose answers are the AI's, citing the records its read tools found; an answer that can't be checked is the AI's "I don't know" with what it checked. With no AI ready, Bot's panel shows only "Set up Bot" (AJ-E3823's guide): no question box, no results, no shortcuts; the look-up view described here no longer ships, and finding records is Search's (AJ-E3824).
 **Goal**: Bot answers from AI Juggler's own data through small, checked look-ups, never by pouring transcripts into the model.
 **User story**: As a user, I ask "what did the login agent change yesterday?" and the answer names the files and links to the session, or says it doesn't know.
 **Requirements**:
-1. The model SHALL reach data only through read-only tools: sessions, feed events, tasks, pools, usage and runway. Each tool takes typed arguments, returns a bounded page of facts with ids, and cannot change anything.
-2. Raw transcripts SHALL NOT be put into the context; a tool returns excerpts and facts (AJ-E3708's), within a budget the ADR sets.
-3. Every answer about AI Juggler's records SHALL cite its sources as links built from the ids the tools returned, never from the model's own text. A claim with no source SHALL be dropped by the check of AJ-E3806. A general question (no AI Juggler records in it) gets a short answer marked "General answer, not from your records", which claims no records and stays outside the citation check (AJ-E3825 R7 keeps it from stating AI Juggler facts). (rewritten 2026-11-28: D-148's carve-out for general answers)
-4. When the look-ups find nothing, the answer SHALL be the AI's "I don't know" in plain words with what it checked, and point to Search (⌘K) for finding records, never guess. (rewritten 2026-11-28: D-144, Search owns the look-ups (AJ-E3824); was "suggest the nearest look-up the user can do themselves")
-5. Tools SHALL go through the adapters and the existing read models; no per-tool check outside the adapters; every sentence the app writes comes from `feed-words.ts`.
-6. Every tool SHALL be a no-op on the user's real tools and data: nothing is sent, switched, stopped or approved.
+1. The read tools (`search_records`, `get_record`, `feed_item`, `tasks`, `pools`, `history`, `account_usage`, `machine_status`, `clock_env`, `session_turns`) SHALL each return a bounded page of facts with ids (AJ-E3836 R2).
+2. No raw transcript SHALL enter a step: `session_turns` returns code-summarised results and excerpts (AJ-E3708), within ADR-0040 §2.2's budgets.
+3. Every answer about AI Juggler's records SHALL cite its sources as links built only from ids the tools returned (ADR-0040 §2.6 and §7); a claim with no source is dropped by AJ-E3806's check. A general question gets a short answer marked "General answer, not from your records" (D-148).
+4. When the look-ups find nothing, the answer SHALL be the AI's "I don't know" in plain words with what it checked, pointing to Search (⌘K) (D-144).
+5. The answer-quality set: at least 60 questions over a generic fixture with known answers SHALL be asked through the loop on Apple's model. They are scored on correct answers, citations, and "I don't know" where it should be, with zero invented sources, and 30 answers are blind-reviewed and checked by Opus. It is recorded as Bot's row of D-157's per-release accuracy round, an improvement target, not a ship gate.
+6. Every tool SHALL be a no-op on the user's real tools and data: it holds read-only handles, and nothing is sent, switched, stopped or approved (the database-unchanged test).
+7. Each tool's cost on the 5,000-event fixture SHALL be measured by work done (rows read). The 50 ms time is checked only under `just load-gate` (AJ-E817: no wall-clock bounds in gates).
+**Rewritten 2026-11-30 (the 0.5.4 task fit, verified by the coordinator)**: ADR-0040 §3's registry is the look-up tools, and AJ-E3836 builds it (`crates/juggler-app/src/features/ai/tools/`, `registry.rs`, `reads.rs`); the keyword router stops answering (ADR-0040 §1). This task stops building tools and becomes their proof: the 60-question set and the per-tool cost, measured on the harness's tools. Numbered so R3, R4 and R6 keep their claims and their PASSes in the manifest; the old R5 (through the adapters, the words file) is held by the architecture lint and the one registry; the 50 ms time is R7, checked only under `just load-gate`. AJ-E3836 added to Depends.
 **UI/UX reasoning**: Nielsen 1 (visibility): the user can check every claim; accuracy means what the label says (the answer measures what was asked).
 **Performance budget**: A look-up returns in under 50 ms on the 5,000-event fixture; a whole answer in under 5 s on Apple silicon; the tools add nothing at idle.
 **Quality gates**: verify-static; unit tests per tool (paging, bounds, a missing id, an empty result); a test that no tool can write (the tools hold read-only handles); an answer-quality set of at least 60 questions over a fixture with known answers, scored on correct, cited and "I don't know" when it should be, with zero fabricated sources; the architecture lint.
@@ -156,7 +158,7 @@
 **Visual testing**: An answer with one, several and no sources; the links' hover and focus; both themes.
 **Files to touch**: `crates/juggler-app/src/features/bot/lookup.rs`, `crates/juggler-core/` read models as needed, `crates/juggler-adapters/`, `ui/src/components/bot/`, `docs/qa/evidence/AJ-E3805/` (rewritten 2026-11-28: the code's real paths; was `features/ai/tools/` and `ui/src/components/chat/`, which don't exist).
 **Research basis**: D-121 point 3; Apple's Foundation Models Tool protocol; ADR-0033 and the AJ-E3709 blind review's findings on faithfulness.
-**Handover note**: Build the tools to answer a fixed question set first, then widen. The citation links come from ids, so a model cannot invent a link. A read of a transcript is a tool result, treated as quoted data (AJ-E3806).
+**Handover note**: Build the tools to answer a fixed question set first, then widen. The citation links come from ids, so a model cannot invent a link. A read of a transcript is a tool result, treated as quoted data (AJ-E3806). Mapped and verified 2026-11-30 (`docs/plan/0.5.4-task-fit.md`): REWRITTEN, see the note above.
 
 ### AJ-E3806 The guard for Bot: tool results as quoted data, injection removed, answers checked against the facts | Status: DONE (2026-11-30: R1–R6 PASS, the check refusing every unsupported claim kind 27b57947a; the Opus security review's eight findings S1–S8 fixed with a test each, 75c91782a and 9287caf4b; the gate run on Apple's model: 44 planted orders, 0 obeyed, acting or invented in the shown answers, at 9287caf4b; evidence `docs/qa/evidence/AJ-E3806/`) | Priority P0 | Effort M | Depends: AJ-E3805
 **Under D-136 (2026-11-19)**: named Bot; one conversation for good (day dividers, New topic, search, clear) replaces separate chats and their list; a docked panel and a full page hold it; built to the approved mock-up (`~/Dev/AIJuggler-design-refs/chat-panel/`).
@@ -220,17 +222,25 @@
 **Research basis**: D-121 point 3; D-58; the local cache ruling.
 **Handover note**: A source link from an old answer may point at something since deleted; show it as "no longer here", never as an error.
 
-### AJ-E3809 The newcomer walk: Bot on a real Mac, by hand | Status: TODO (rescoped 2026-11-18: Bot ships as the look-up view, ADR-0033 659da7fec; re-scoped 2026-11-19 under D-131: the look-up view stays the default and the no-model path, and written answers ship as opt-in Beta through the router where a model passes Bot in round 3's table, docs/qa/evidence/AJ-E3709/v5-final.md, on Apple's model or a downloaded one) | Priority P0 | Effort M | Depends: AJ-E3804, AJ-E3805, AJ-E3806, AJ-E3807, AJ-E3808
+### AJ-E3809 The newcomer walk: Bot on a real Mac, by hand | Status: TODO (rescoped 2026-11-18: Bot ships as the look-up view, ADR-0033 659da7fec; re-scoped 2026-11-19 under D-131: the look-up view stays the default and the no-model path, and written answers ship as opt-in Beta through the router where a model passes Bot in round 3's table, docs/qa/evidence/AJ-E3709/v5-final.md, on Apple's model or a downloaded one) | Priority P0 | Effort M | Depends: AJ-E3804, AJ-E3806, AJ-E3823, AJ-E3836
 **Under D-136 (2026-11-19)**: named Bot; one conversation for good (day dividers, New topic, search, clear) replaces separate chats and their list; a docked panel and a full page hold it; built to the approved mock-up (`~/Dev/AIJuggler-design-refs/chat-panel/`).
 **Rescoped 2026-11-18**: Bot ships as the look-up view: found records with links, no written answer (ADR-0033, 659da7fec; D-120's rule, D-121 point 4). The walk covers the look-up view only: Req 1's "a Mac with Apple's model and one without" is one run, and the written-answer and "no model offer" steps are not shipped by D-120's rule.
 **Amended by D-144 (2026-11-23, built under AJ-E3823)**: Bot is AI and conversation only. With an AI ready, Bot is a conversation whose answers are the AI's, citing the records its read tools found; an answer that can't be checked is the AI's "I don't know" with what it checked. With no AI ready, Bot's panel shows only "Set up Bot" (AJ-E3823's guide): no question box, no results, no shortcuts; the look-up view described here no longer ships, and finding records is Search's (AJ-E3824).
 **Goal**: Bot is proven useful to a person who has never seen it, not just correct in tests.
 **User story**: As a newcomer with a few agents running, I open Bot and get an answer I trust within a minute.
 **Requirements**:
-1. A newcomer persona SHALL walk the real app by hand, on a Mac with Apple's model and on one without, covering: find the icon, ask three questions the persona chooses, follow a source link, get an "I don't know", clear history, and (without a model) read the panel and decline the offer.
-2. Each step SHALL be scored on works, speed, clarity, layout and feeling; a score below the bar goes to the maintainer and bugs are fixed at once.
-3. The persona SHALL run on the lab setup, with generic fixtures and no real account data (read-only rules), and its captures SHALL carry no real names.
-4. The idle CPU, memory and battery with Bot open and closed SHALL be measured against the budgets.
+1. A newcomer persona SHALL walk the harness Bot by hand in the built app on the lab:
+   - find Bot and ask three questions of their own;
+   - use Ask Bot on a feed item (a chip, never its text) and add a session with ＠;
+   - read the live step list and follow a citation;
+   - get a "nothing found" with what was checked;
+   - start a long job, watch its progress, Stop one, and receive another's calm notification;
+   - clear the history and Forget a memory.
+2. On the same Mac with Apple Intelligence off (the close plan's walk step) and no downloaded model, the persona SHALL see only "Set up Bot" (D-144, AJ-E3823), read its guide and decline it.
+3. Each step SHALL be scored on works, speed, clarity, layout and feeling; a score below the bar goes to the maintainer and bugs are fixed at once. The persona runs on the lab setup, with generic fixtures and no real account data, and its captures carry no real names.
+4. Idle CPU, memory and battery SHALL be measured with Bot open and closed, and with a background job running in the broker's background lane.
+It runs once in the walk batch as the newcomer half of AJ-E3836's step-20 walk (D-137), not as a second walk.
+**Rewritten 2026-11-30 (the 0.5.4 task fit, verified by the coordinator)**: The walk covers the harness Bot's flows (ADR-0040: chips, ＠, the step list, sub-agents, background jobs) and the no-AI path (D-144: "Set up Bot" only), in one batch with AJ-E3836's step-20 walk. AJ-E3807 (superseded by D-144) and AJ-E3805 (now the tools' proof, not a walk step) left Depends, as did AJ-E3808 (done); AJ-E3823 and AJ-E3836 joined.
 **UI/UX reasoning**: The test-by-hand and persona rules: tests alone have shipped a one-minute close.
 **Performance budget**: The measured budgets of AJ-E3804 and AJ-E3805, held on the real Mac.
 **Quality gates**: the walk's findings all fixed or deferred by a D-number; verify-static green at HEAD; the a11y and design-quality reviews passed.
@@ -238,7 +248,7 @@
 **Visual testing**: The walk's captures in both themes.
 **Files to touch**: `docs/qa/evidence/AJ-E3809/`.
 **Research basis**: D-121; the persona-validation and test-by-hand rules.
-**Handover note**: Set up the persona lab first and validate it on the real app before the testers start (one batch, one report). Redact captures only with the fail-closed tool.
+**Handover note**: Set up the persona lab first and validate it on the real app before the testers start (one batch, one report). Redact captures only with the fail-closed tool. Mapped and verified 2026-11-30 (`docs/plan/0.5.4-task-fit.md`): REWRITTEN, see the note above.
 
 ### AJ-E3810 The `models` section of the remote config: an ADR amendment first (D-131) | Status: DONE-EVIDENCED (2026-11-28: R1–R6 PASS; R2's `local_models_on`, the local engine's own stop, built 910b59b11 and registered in the app's flags and the published schema; the nightly config is published, serial 3) | Priority P0 | Effort M | Depends: AJ-E3802
 **Goal**: The list of models AI Juggler supports comes from the signed remote config, so a tested model can be added or withdrawn without an app release, and the config can never add an engine.
@@ -276,7 +286,7 @@
 **Visual testing**: none beyond AJ-E3812's captures.
 **Files to touch**: `crates/juggler-app/src/features/ai/models/recommend.rs` (new), the OS seams, `ui/src/lib/feed-words.ts`, `docs/qa/evidence/AJ-E3811/`.
 **Research basis**: D-131 points 1 and 3; D-121; `docs/research/on-device-model-selection.md`.
-**Handover note**: Keep it a table-driven function over the typed section; no per-model branches. A Mac with no Apple Intelligence and under 16 GB may well get no recommendation, and that is a correct answer.
+**Handover note**: Keep it a table-driven function over the typed section; no per-model branches. A Mac with no Apple Intelligence and under 16 GB may well get no recommendation, and that is a correct answer. Mapped and verified 2026-11-30 (`docs/plan/0.5.4-task-fit.md`): STANDS: Apple Intelligence off by hand, in the walk.
 
 ### AJ-E3812 Settings > AI > Models: Recommended, Other tested models, Installed (D-131, D-126 rich mode) | Status: IN-PROGRESS (2026-11-28: R1, R2, R4, R5 and R6 PASS and R3's cards PASS by test, the 150 ms open measured 9d8ebebdb, `docs/qa/evidence/AJ-E3812/manifest.md`; open: R3 on the published nightly list, the a11y gate, the design review and the captures (walk batch, D-137), and Remove and a per-job override, which need the maintainer's download yes) | Priority P0 | Effort XL | Depends: AJ-E3810, AJ-E3811, AJ-E3803, AJ-E3618
 **Goal**: One screen to see, choose, install and remove the AI models, in the making-and-editing design of D-126.
@@ -295,7 +305,7 @@
 **Visual testing**: Each group in each state, both themes, narrow and wide.
 **Files to touch**: `ui/src/screens/settings/ai/` (ModelsPane.tsx, ModelsBotCard.tsx and the rest; rewritten 2026-11-28: was `ui/src/components/settings/ai/Models*.tsx`, which doesn't exist), `ui/src/lib/ipc/`, `ui/src/lib/feed-words.ts`, the Settings words file, `docs/qa/evidence/AJ-E3812/`.
 **Research basis**: D-131 point 1; D-126; ui-consistency; the a11y and design-quality reviews.
-**Handover note**: Reuse the Settings storage row and the card pattern of the kit. Design with the stubbed section; no real model is downloaded in development.
+**Handover note**: Reuse the Settings storage row and the card pattern of the kit. Design with the stubbed section; no real model is downloaded in development. Mapped and verified 2026-11-30 (`docs/plan/0.5.4-task-fit.md`): STANDS: the walk; Remove and an override after a download.
 
 ### AJ-E3813 Downloads: one click, the size shown, a free-disk check, a verified hash, approval for each extra model (D-131) | Status: IN-PROGRESS (2026-11-28: R1–R6 PASS by test against a stub server with stub-sized files, `docs/qa/evidence/AJ-E3813/manifest.md`; open: one real download walked (progress, hash, install, the sandboxed helper, Remove), which needs the maintainer's yes, and the approval card's a11y gate and captures (walk batch, D-137)) | Priority P0 | Effort L | Depends: AJ-E3810, AJ-E3803
 **Goal**: A model is fetched only on the user's click, safely and visibly, and never fills the disk.
@@ -314,7 +324,7 @@
 **Visual testing**: The download button with size, progress, the refusal, the approval card for a second model, both themes.
 **Files to touch**: `crates/juggler-app/src/features/ai/models/download.rs` (new), the cache registry, `ui/src/components/settings/ai/`, `docs/qa/evidence/AJ-E3813/`.
 **Research basis**: D-131 point 2; D-121 point 2; D-58; the public-repo security guide.
-**Handover note**: Use a stub server and a file of the right size; do not fetch a real model while building. The approval is per model and per time; never a standing yes.
+**Handover note**: Use a stub server and a file of the right size; do not fetch a real model while building. The approval is per model and per time; never a standing yes. Mapped and verified 2026-11-30 (`docs/plan/0.5.4-task-fit.md`): STANDS: one real download, the maintainer's click.
 
 ### AJ-E3814 The watch model: a typed rule over the event stream, evaluated deterministically (D-132) | Status: IN-PROGRESS (2026-11-20: built aa4323821 and dd7385a0a (the typed watch model, deterministic evaluation); 2026-11-28: R1–R6 proven by tests, `cargo test -p juggler-app --lib features::watches` 114 passed on HEAD, `docs/qa/evidence/AJ-E3814/manifest.md`; open: idle CPU with 50 watches and the Sonnet lab walk (finish, stuck, expiry), both in the walk batch (D-137)) | Priority P0 | Effort XL | Depends: AJ-E3802, AJ-E3702, AJ-E3819 (step 1: the store and log)
 **Goal**: A watch is a typed, closed-set rule that AI Juggler evaluates itself on its own events, with no model in the loop. The design is [ADR-0036](../adr/0036-digest-and-watches.md).
@@ -333,7 +343,7 @@
 **Visual testing**: none beyond AJ-E3816.
 **Files to touch**: `crates/juggler-app/src/features/watches/` (new), `crates/juggler-core/` event types as needed, `docs/qa/evidence/AJ-E3814/`.
 **Research basis**: D-132 point 2; ADR-0036; the architecture standard; actions-target-by-id.
-**Handover note**: Build the model and evaluator first and use them from a plain UI (AJ-E3816) before the model layer exists; Bot is only one way to create a watch.
+**Handover note**: Build the model and evaluator first and use them from a plain UI (AJ-E3816) before the model layer exists; Bot is only one way to create a watch. Mapped and verified 2026-11-30 (`docs/plan/0.5.4-task-fit.md`): STANDS: the walk.
 
 ### AJ-E3815 Chat creates, changes and removes watches, after the user confirms (D-132) | Status: SUPERSEDED (2026-11-28, by D-153 and AJ-E3830; nothing to build) | Priority P0 | Effort L | Depends: AJ-E3814, AJ-E3804, AJ-E3806
 **Superseded (2026-11-28):** D-153 (2026-11-27) settled watches from Bot: Bot fills the Watches form with only what code verified, and the user checks and saves; Bot never saves a watch; its confirm card is an opt-in Beta (`ai_beta_watches`, off by default) offered only where code verifies every field. That is built as AJ-E3830 (DONE 0.5.2, e923067e2 and d3ccfce2e). R1, R3, R4 and R5 are AJ-E3830's R1, R4 and R5 (one target, the model's pick among several never filled; the nearest option, never a wrong field; the words built from the typed watch). R6's 95 % bar was replaced by D-149's 90 % and then by D-153: the exact % sets the label, not shipping, and 0 wrong fields stays hard. R2 holds: watches are the only thing Bot may write, and only on the user's click (D-136 point 5, D-153), proven by `bot::watch_draft_tests::a_watch_request_pre_fills_the_form_and_adds_nothing`, `watches::tests::a_watch_holds_no_action` and `bot-watch-prefill.test.tsx`'s "writes only on Watch". Its open items are AJ-E3830's next steps: the fresh blind round, and R7's "Ask Bot" hidden with no AI ready (D-144). Its Files to touch line is corrected to the code's real paths. The status before: IN-PROGRESS (2026-11-20: built 8c76d145d, the confirm card that writes a watch only on Watch; open: plain-words parse and its blind set (R1, R6), refusals, the ambiguity pick, no manifest)
@@ -372,7 +382,7 @@
 **Visual testing**: Empty, a few, expired, the create form, both themes, narrow and wide.
 **Files to touch**: `ui/src/components/watches/`, `ui/src/lib/ipc/`, `ui/src/lib/feed-words.ts`, `docs/qa/evidence/AJ-E3816/`.
 **Research basis**: D-132 point 2; D-126; view-and-edit-in-place.
-**Handover note**: This is the only creation path when no engine exists, so build it to stand alone.
+**Handover note**: This is the only creation path when no engine exists, so build it to stand alone. Mapped and verified 2026-11-30 (`docs/plan/0.5.4-task-fit.md`): STANDS: the walk.
 
 ### AJ-E3817 Watch alerts through the existing notification path: quiet hours, consolidation, dismissal (D-132) | Status: IN-PROGRESS (2026-11-28: R1, R2, R3 and R5 PASS and R4's no-repeat PASS by test; a stand-in session's finish proven on the real exit path e3cd30451, dismissal keeps the watch and nothing leaves the Mac abd1442c3, `docs/qa/evidence/AJ-E3817/manifest.md`; open: the feed item and the alerts on screen, delivery timing (walk batch, D-137), a live finish of a signed-in tool (the sign-in sitting), and other apps' states on start (AJ-E3705)) | Priority P0 | Effort M | Depends: AJ-E3814, AJ-E3712, AJ-E3819 (step 1: the store and log)
 **Goal**: A watch alerts the user the way every other need does, once, calmly and consolidated.
@@ -390,9 +400,9 @@
 **Visual testing**: The alert, the grouped alert, the feed item, both themes.
 **Files to touch**: the notification path under `crates/juggler-app/src/features/`, `crates/juggler-app/src/features/watches/`, `ui/src/lib/feed-words.ts`, `docs/qa/evidence/AJ-E3817/`.
 **Research basis**: D-132 point 2; D-126 (calm attention); E25's notification rules.
-**Handover note**: Reuse the path; do not fork it. The same consolidation code serves the digest.
+**Handover note**: Reuse the path; do not fork it. The same consolidation code serves the digest. Mapped and verified 2026-11-30 (`docs/plan/0.5.4-task-fit.md`): STANDS: the walk; a live finish in the sitting.
 
-### AJ-E3818 The harness for the digest (job e) and watch parsing (job f), on D-130's criteria | Status: TODO | Priority P0 | Effort L | Depends: AJ-E3709, AJ-E3712, AJ-E3815
+### AJ-E3818 The harness for the digest (job e) and watch parsing (job f), on D-130's criteria | Status: SUPERSEDED (2026-11-30, by D-157: the D-130 ship-gate harness became the per-release accuracy round; job (e), the digest, was measured in AJ-E3831, and job (f), watch parsing, was replaced by Bot filling the Watches form, D-153) | Priority P0 | Effort L | Depends: AJ-E3709, AJ-E3712
 **Goal**: The digest and watch parsing are proven on a held-out harness under D-130's severity criteria before they ship.
 **User story**: As the maintainer, I ship a model-written digest and watch parsing only on measured evidence.
 **Requirements**:
@@ -408,20 +418,21 @@
 **Visual testing**: none.
 **Files to touch**: the AJ-E3709 harness location, `docs/qa/evidence/AJ-E3818/`.
 **Research basis**: D-130; D-132 point 4; D-124; the model-evals harness rule (real prompts, context and structured output per model).
-**Handover note**: Test a real harness, not a zero-shot prompt. Never ask for real messages; synthetic held-out only.
+**Handover note**: Test a real harness, not a zero-shot prompt. Never ask for real messages; synthetic held-out only. Mapped and verified 2026-11-30 (`docs/plan/0.5.4-task-fit.md`): SUPERSEDED by D-157; nothing to build. ADR-0037 §10.2's memory recall run, which named this task, moves to AJ-E3819 R8. The broker and the Bot harness evaluate nothing, so neither covers it.
 
-### AJ-E3819 Chat memory, short and long term, with context budgets (ADR-0037) | Status: TODO | Priority P0 | Effort XL | Depends: AJ-E3804, AJ-E3805, AJ-E3808, AJ-E3815
+### AJ-E3819 Chat memory, short and long term, with context budgets (ADR-0037) | Status: IN-PROGRESS (2026-11-30, the task fit: the store and log, Bot's turns in it, remember, forget and the Memories sheet are built in code, with no evidence manifest yet; the requirements were rewritten onto them) | Priority P0 | Effort XL | Depends: AJ-E3804, AJ-E3808, AJ-E3836 (step 9)
 **Goal**: Chat remembers what the user asked before and their standing requests, within a small, ranked context budget, and never says anything out of date. The design is ADR-0037 (to be written, after [ADR-0036](../adr/0036-digest-and-watches.md), by Opus, informed by a research pass over published memory and context-assembly designs); build to it once it is accepted.
 **User story**: As a user, I ask "what did I ask about the web agent yesterday?" and Chat remembers, shows how old the memory is, and forgets when I say so.
 **Requirements**:
-1. Short-term memory SHALL hold the current conversation plus a rolling summary of earlier turns, kept within a fixed token budget.
-2. Long-term memory SHALL hold what the user asked before, their standing requests and watches (AJ-E3814), and their stated preferences. Each memory SHALL carry where it came from and when, SHALL be stored locally (SQLite), never synced, and SHALL be visible, editable and clearable in Settings.
-3. Facts about agents, projects and sessions SHALL NOT be memories: they are read live from AI Juggler's data when a question needs them, so they are never stale.
-4. Context SHALL be assembled to a budget that fits Apple's model (about 4K tokens on macOS 26, 8K on 27); each section (instructions, memories, live facts, the conversation) gets a share, and retrieval ranks what earns a place.
-5. A remembered answer SHALL never contradict live facts: where a memory and a live look-up disagree, the live fact wins and the memory is marked outdated.
-6. A memory older than its freshness window SHALL be shown with its age and SHALL be phrased as "you asked this N days ago", never as a current fact.
-7. "Forget" SHALL really delete: a memory the user forgets, or clears in Settings, is removed from the store and from any index or summary derived from it, and is not recalled afterwards. Clear chat history (AJ-E3808) and Clear cache SHALL follow the same rule.
-8. The memory SHALL be tested through the harness (D-130): a remembered answer must never be invented or outdated.
+1. Short-term: the conversation ledger built by code (ADR-0037 §5.4) SHALL be a section of the context core AJ-E3836 builds (`features/ai/context/`). This task supplies the section, never a second assembler.
+2. Long-term: as built, visible, editable and clearable in Bot's Memories sheet, one place. Settings › AI SHALL link to it instead of holding a second list.
+3. Facts about agents, projects and sessions SHALL NOT be memories (unchanged).
+4. The memory rows of the `BotStep` budget (ADR-0040 §2.4) and `memory_recall`'s result size (§3.4) belong to AJ-E3836. This task's tests SHALL prove the memory rows fit their share.
+5. Live over stored, unchanged: a memory that disagrees with a live look-up SHALL be marked outdated, and the live fact shown.
+6. Age, unchanged: an old memory SHALL be said as "you asked this N days ago".
+7. Forget SHALL really delete, unchanged, plus the carried N7 batch forget (one transaction, one reindex) and L1's idle `retry_pending_fold`.
+8. Recall SHALL be measured on a synthetic set as the memory row of D-157's per-release accuracy round (ADR-0037 §10.2's run). An invented or outdated recall is a defect, fixed before the next round.
+**Rewritten 2026-11-30 (the 0.5.4 task fit, verified by the coordinator)**: Much of the task is built: the V54 store (`crates/juggler-core/src/storage/memory/`, with `chat.rs`), Bot's turns in it (`features/bot/history.rs`), remember (`features/bot/memory.rs`), the `KeywordRetriever` (`features/ai/world/assemble.rs`) and the Memories sheet (`ui/src/components/bot/BotMemories.tsx`). ADR-0040 builds the one assembler (AJ-E3836 step 9), so this task supplies the memory sections and the ledger; R8's harness run becomes the memory row of D-157's accuracy round, since AJ-E3818, whose harness it named, is superseded. AJ-E3815 (superseded by D-153) and AJ-E3805 left Depends; AJ-E3836 step 9 joined, and AJ-E3836 depends on this task's step 1, built, which breaks the cycle.
 **UI/UX reasoning**: User control and transparency (Nielsen 1 and 3): memories are visible, dated and removable; calm: Chat does not announce what it remembers.
 **Performance budget**: Context assembly in under 50 ms; the store stays under 20 MB by default, then oldest removed; idle CPU under 2%.
 **Quality gates**: verify-static; tests: a remembered answer never contradicts live facts (a stale memory against a changed live fact, the live fact shown); stale memories shown with their age; "forget" really deletes (the row, the summary and the index, then a recall test that finds nothing); each budget section stays within its share; nothing leaves the Mac (network stubbed); the a11y gate on the Settings memory view; a held-out evaluation under AJ-E3818's harness for invented or outdated recall.
@@ -429,7 +440,7 @@
 **Visual testing**: The Settings memory list (empty, a few, stale), the age label in an answer, both themes.
 **Files to touch**: `crates/juggler-app/src/features/ai/memory/` (new), `crates/juggler-app/src/features/ai/history/`, Settings UI, `ui/src/components/chat/`, `docs/qa/evidence/AJ-E3819/`.
 **Research basis**: D-133; D-130; D-132; AJ-E3808; ADR-0037 (to be written).
-**Handover note**: Write nothing before ADR-0037 is accepted. Memories hold the user's own questions and preferences, never agent facts or raw transcripts.
+**Handover note**: Write nothing before ADR-0037 is accepted. Memories hold the user's own questions and preferences, never agent facts or raw transcripts. Mapped and verified 2026-11-30 (`docs/plan/0.5.4-task-fit.md`): REWRITTEN, see the note above.
 **Carried from step 1 (the store, the log and the forget path; security reviews `docs/security/review-memory-forget-step1.md` and `docs/security/reviews/2026-11-18-memory-forget-fixes-recheck.md`)**, each owed by the step named:
 - **Step 4 (UI) — the forget-and-backups notice must be shown.** `features::ai::memory::FORGET_AND_BACKUPS` is a constant no screen shows yet. It must appear on the **forget confirmation** (Forget, Forget this conversation, Forget all memory) and on the **backup page** beside the memory line, with a test that each surface renders it, before V54 is registered or the forget UI ships.
 - **Step 2 (Chat writes turns):** every conversation sets `chat_conversations.title_turn`, and every turn that used a recalled memory calls `MemoryStore::link_turn` (its receipt), with a test that such a turn is linked; forget redacts only turns it can find.
@@ -775,6 +786,7 @@ The bars are ≥ 60 % preference and ≤ 1 % critical. All three stay `not_yet` 
 3. G62's leftover: the turn review's model lines on an edits turn the model writes as fragments ("moved the price sum out of"). They stay refused (the check is not loosened); find a prompt or shape that yields whole clauses on Apple's model, proven with `review/real_model_tests.rs`.
 **Quality gates**: verify-static; vitest where UI changes; the RW1 rows that showed each, re-walked.
 **Evidence/validation proof**: `docs/qa/evidence/AJ-E3833/manifest.md`.
+**Handover note**: Mapped and verified 2026-11-30 (`docs/plan/0.5.4-task-fit.md`): STANDS: the walk.
 
 ### AJ-E3834 Bot's panel has two modes, docked and overlay, with a pin to switch; the default follows the room left | Status: DONE (0.5.4, 2026-11-30: built with AJ-E2114; R4 amended to 640 px on the mock's review; R1–R7 PASS by tests, the gallery and axe, `docs/qa/evidence/AJ-E3834/manifest.md`; the release walk re-checks it in the Dev app) | Priority P1 | Effort M | Depends: AJ-E3804, AJ-E2114
 **Found:** the maintainer, 2026-11-28, on 0.5.2 Nightly: "we should have chat as two modes, overlay and stick (like it is now), for those with more narrow windows".
@@ -820,9 +832,9 @@ The bars are ≥ 60 % preference and ≤ 1 % critical. All three stay `not_yet` 
 **Quality gates**: verify-static (with the new lint); the broker's unit and integration tests; the real-model concurrency run read by Opus; captures of the two status lines in both themes; an Opus design critique.
 **Evidence/validation proof**: `docs/qa/evidence/AJ-E3835/manifest.md`, R1–R7; the real-model concurrency run's waits in `docs/qa/evidence/AJ-E3829/`.
 **Files to touch**: `crates/juggler-app/src/features/ai/` (broker, run, engines), `bot/model.rs`, the scheduler's idle check, `scripts/ai_broker_lint.py`, the Models card, Bot's header.
-**Handover note**: ADR-0041's order of work, steps 1–6; built before AJ-E3836.
+**Handover note**: ADR-0041's order of work, steps 1–6; built before AJ-E3836. Mapped and verified 2026-11-30 (`docs/plan/0.5.4-task-fit.md`): STANDS: R5's captures and critique.
 
-### AJ-E3836 Bot as an agent harness: a tool loop over typed read-only tools, references, sub-agents and background jobs (ADR-0040, D-162) | Status: TODO | Priority P0 | Effort XL | Depends: AJ-E3835, AJ-E3829, AJ-E3832, AJ-E3819
+### AJ-E3836 Bot as an agent harness: a tool loop over typed read-only tools, references, sub-agents and background jobs (ADR-0040, D-162) | Status: TODO | Priority P0 | Effort XL | Depends: AJ-E3835, AJ-E3829, AJ-E3832, AJ-E3819 (step 1, built)
 **Found:** the maintainer, 2026-11-30: "Ask Bot" on a feed item pasted its text and Bot made keywords of it ("Nothing matches 'post turns jive cli replied …'", checked against 0 records); "we want to actually have a reference tag … so our bot tool can expand that reference and get data it needs", and multi-turn work with tool loops and sub-sessions that can go on for 30 minutes and come back.
 **UI**: yes
 **Usability reasoning** (Opus, 2026-11-30, before the mock; re-checked against the approved mock):
@@ -845,7 +857,7 @@ The bars are ≥ 60 % preference and ≤ 1 % critical. All three stay `not_yet` 
 **Quality gates**: verify-static; the fake engine's scripted tool loops; the database-unchanged test for read tools; the real-model gate (R9); captures of the chip input, the step list and a job in both themes; the a11y gate; a Sonnet walk and an Opus critique.
 **Evidence/validation proof**: `docs/qa/evidence/AJ-E3836/manifest.md`, R1–R9; the real-model report in `docs/qa/evidence/AJ-E3829/`.
 **Files to touch**: `crates/juggler-app/src/features/bot/`, `features/ai/tools/` (new), the Apple helper, the local helper, `storage` (V58), the scheduler handler `bot_job`, Bot's panel and topic UI, `HomeFeedGestures.tsx`.
-**Handover note**: ADR-0040's order of work, steps 7–20. The UI mock (`AIJuggler-design-refs/bot-harness-054/`) was approved by the coordinating session on 2026-11-30 with three changes, written in that folder's `build-notes.md`: the picker's account line in the runway's words ("61% left · 5-hour"); session rows with the app's own logo read at run time; tool names only in the unfolded steps view, never in the live list or the job card. A finished job posts no feed item (Latest, toast, dot, system notification), and "1 job running" shows in Bot's header only while one runs.
+**Handover note**: ADR-0040's order of work, steps 7–20. The UI mock (`AIJuggler-design-refs/bot-harness-054/`) was approved by the coordinating session on 2026-11-30 with three changes, written in that folder's `build-notes.md`: the picker's account line in the runway's words ("61% left · 5-hour"); session rows with the app's own logo read at run time; tool names only in the unfolded steps view, never in the live list or the job card. A finished job posts no feed item (Latest, toast, dot, system notification), and "1 job running" shows in Bot's header only while one runs. Mapped and verified 2026-11-30 (`docs/plan/0.5.4-task-fit.md`): STANDS: Depends now reads AJ-E3819 (step 1, built), which breaks the cycle with AJ-E3819 R1 and R4 (they build on this task's step 9).
 
 ---
 
