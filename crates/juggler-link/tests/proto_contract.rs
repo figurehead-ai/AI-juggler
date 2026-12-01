@@ -7,7 +7,8 @@
 //!    Regenerate the snapshot with `AIJ_BLESS=1` after an ADDITIVE change.
 //! 2. **Payload allowlist** — no message field may be named like a
 //!    credential, key, token, or transcript (the pack fetch, AJ-E706, is
-//!    the one sanctioned exception and is not in v1).
+//!    the one sanctioned exception and is not in v1); pool content
+//!    (D-32, AJ-E1705) is exactly the listed fields, inside `PoolDelta`.
 //! 3. **Decode robustness** — random and mutated frames never panic the
 //!    decoder (an in-CI stand-in for the 60 s fuzz run; the libFuzzer
 //!    target lives in `fuzz/fuzz_targets/link_frame_decode.rs`).
@@ -147,6 +148,91 @@ fn what_starting_there_and_usage_by_machine_send_is_numbers_and_an_id() {
                 || line.ends_with(".UsageTotals"),
             "{line}"
         );
+    }
+}
+
+/// AJ-E1705 (D-32; the Privacy page's Fleet line): a pool's content
+/// travels in exactly these fields, all inside `PoolDelta`, which only
+/// `TelemetryDelta.pool` carries, and only for a pool its owner switched
+/// on to span Macs (the node's per-item check, `transport.rs`). A new
+/// field here fails until it's listed, and named on the Privacy page if
+/// it says more. A message's words (`subject`, `body`) are pool content
+/// and appear nowhere else.
+#[test]
+fn pool_content_travels_only_in_pool_delta_in_exactly_these_fields() {
+    let allowed = [
+        "juggler.link.v1.PoolDelta.message = 12:Message .juggler.link.v1.PoolMessage",
+        "juggler.link.v1.PoolDelta.owner_machine_id = 1:String",
+        "juggler.link.v1.PoolDelta.pool_id = 2:String",
+        "juggler.link.v1.PoolDelta.roster = 11:Message .juggler.link.v1.PoolRoster",
+        "juggler.link.v1.PoolDelta.spec = 10:Message .juggler.link.v1.PoolSpec",
+        "juggler.link.v1.PoolMemberRule.custom_actions = 4:String",
+        "juggler.link.v1.PoolMemberRule.level = 3:String",
+        "juggler.link.v1.PoolMemberRule.member_ref = 1:String",
+        "juggler.link.v1.PoolMemberRule.role = 2:String",
+        "juggler.link.v1.PoolMessage.body = 5:String",
+        "juggler.link.v1.PoolMessage.hops = 13:Uint32",
+        "juggler.link.v1.PoolMessage.kind = 4:String",
+        "juggler.link.v1.PoolMessage.message_id = 1:String",
+        "juggler.link.v1.PoolMessage.reply_to = 12:String",
+        "juggler.link.v1.PoolMessage.sender_name = 8:String",
+        "juggler.link.v1.PoolMessage.sender_ref = 7:String",
+        "juggler.link.v1.PoolMessage.sender_role = 9:String",
+        "juggler.link.v1.PoolMessage.sender_session_id = 6:String",
+        "juggler.link.v1.PoolMessage.sent_at_ms = 14:Int64",
+        "juggler.link.v1.PoolMessage.subject = 3:String",
+        "juggler.link.v1.PoolMessage.thread_id = 2:String",
+        "juggler.link.v1.PoolMessage.to = 10:String",
+        "juggler.link.v1.PoolMessage.to_machine_id = 11:String",
+        "juggler.link.v1.PoolRoster.members = 1:Message .juggler.link.v1.PoolRosterEntry",
+        "juggler.link.v1.PoolRosterEntry.account_label = 7:String",
+        "juggler.link.v1.PoolRosterEntry.agent_tools = 9:Bool",
+        "juggler.link.v1.PoolRosterEntry.member_ref = 2:String",
+        "juggler.link.v1.PoolRosterEntry.name = 5:String",
+        "juggler.link.v1.PoolRosterEntry.role = 4:String",
+        "juggler.link.v1.PoolRosterEntry.session_id = 1:String",
+        "juggler.link.v1.PoolRosterEntry.status_line = 8:String",
+        "juggler.link.v1.PoolRosterEntry.tool_id = 6:String",
+        "juggler.link.v1.PoolRosterEntry.via_ref = 3:String",
+        "juggler.link.v1.PoolSpec.custom_actions = 4:String",
+        "juggler.link.v1.PoolSpec.delivery_stopped = 6:Bool",
+        "juggler.link.v1.PoolSpec.hop_limit = 5:Uint32",
+        "juggler.link.v1.PoolSpec.level = 3:String",
+        "juggler.link.v1.PoolSpec.members = 11:Message .juggler.link.v1.PoolMemberRule",
+        "juggler.link.v1.PoolSpec.name = 2:String",
+        "juggler.link.v1.PoolSpec.scope_every = 8:Bool",
+        "juggler.link.v1.PoolSpec.scope_no_project = 10:Bool",
+        "juggler.link.v1.PoolSpec.scope_root_digests = 9:String",
+        "juggler.link.v1.PoolSpec.sealed = 7:Bool",
+        "juggler.link.v1.PoolSpec.spans_macs = 1:Bool",
+        "juggler.link.v1.PoolSpec.talk = 12:Message .juggler.link.v1.PoolTalkRule",
+        "juggler.link.v1.PoolTalkRule.from_ref = 1:String",
+        "juggler.link.v1.PoolTalkRule.rule = 3:String",
+        "juggler.link.v1.PoolTalkRule.to_ref = 2:String",
+        "juggler.link.v1.TelemetryDelta.pool = 15:Message .juggler.link.v1.PoolDelta",
+    ];
+    let current = current_fields();
+    let pool: Vec<&String> = current
+        .iter()
+        .filter(|line| {
+            line.starts_with("juggler.link.v1.Pool") || line.contains(" .juggler.link.v1.Pool")
+        })
+        .collect();
+    assert_eq!(pool, allowed.iter().collect::<Vec<_>>());
+    for line in &current {
+        let field = line
+            .split(" = ")
+            .next()
+            .unwrap()
+            .rsplit('.')
+            .next()
+            .unwrap();
+        if field == "body" || field == "subject" {
+            assert!(
+                line.starts_with("juggler.link.v1.PoolMessage."),
+                "a message's words travel only as pool content: {line}"
+            );
+        }
     }
 }
 

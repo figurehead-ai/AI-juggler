@@ -205,6 +205,9 @@ fn apply(
         Some(proto::telemetry_delta::Payload::Catalog(catalog)) => {
             entry.catalog = Some((catalog, now));
         }
+        // AJ-E1705: a pool's content is never kept in memory; what this
+        // Mac keeps of it is the pools feature's to decide.
+        Some(proto::telemetry_delta::Payload::Pool(_)) => {}
         Some(proto::telemetry_delta::Payload::Alert(alert)) => {
             let duplicate = entry.alerts.iter().any(|seen| {
                 seen.at_ms == alert.at_ms
