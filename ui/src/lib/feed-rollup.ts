@@ -45,7 +45,7 @@ export interface FeedCard {
 /** 0.5.5 J2: the longest gap between two turns of one conversation that
  * are still one thread: the rollup's own window (`SAME_VERB_MS`, 2 h, in
  * `features/feed/items.rs`). */
-export const THREAD_GAP_MS = 2 * 3_600_000;
+const THREAD_GAP_MS = 2 * 3_600_000;
 
 /** The conversation an item is a turn of (another app's session, `c:…`),
  * or `null`. */

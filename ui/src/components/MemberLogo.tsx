@@ -58,7 +58,7 @@ export function logoOf(ref: string, { apps, sessions }: LogoSources): LogoSpec {
       if (app) return app.kind === "desktop" ? { kind: "tool", tool: session.provider, look: "desktop", appId: app.appId, name: app.app } : { kind: "tool", tool: session.provider, look: "cli", name: app.app };
       // Its App not listed: its own kind still says which look, and the
       // tool its name ("Claude Code", never the raw id: 0.5.5 J9, the
-      // Pools card's diagram read "claude-code").
+      // Pools card's diagram read the tool's id).
       return { kind: "tool", tool: session.provider, look: session.kind === "desktop" ? "desktop" : "cli", name: providerDisplayName(session.provider) };
     }
     case "tool":
