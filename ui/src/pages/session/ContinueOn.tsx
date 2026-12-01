@@ -26,7 +26,7 @@ import { switchTargets, type PickTarget, type SwitchTargetData } from "../../lib
 import type { QuotaDisplayData } from "../../lib/ipc/quota";
 import type { SwitchBackSuggestionData } from "../../lib/ipc/switchBack";
 import { switchSetupCheck, type SetupCheckInfo } from "../../lib/ipc/switchSetup";
-import { accountOfTarget, NOT_SIGNED_IN, rankTargets, roomless, signInWords, type RoomTarget, type TargetRoom } from "../../lib/room-targets";
+import { accountOfTarget, cliAppsFirst, NOT_SIGNED_IN, rankTargets, roomless, signInWords, type RoomTarget, type TargetRoom } from "../../lib/room-targets";
 import { accountNamesApart, accountOfProfile, type SubscriptionInfo } from "../../lib/subscriptions";
 import { appWords, sessionAppName, type SessionModel } from "./model";
 import { useSessionApp } from "./AccountMenu";
@@ -175,8 +175,8 @@ export function ContinueOn({
   const [checks, setChecks] = useState<Record<string, SetupCheckInfo | null>>({});
   // ⌘⇧H, the row menu, Switch account…, a banner's or Home's "Continue
   // on another account…" (F8, 0.3.2): the list opens in a dialog over the
-  // page, its Suggested account holding the keyboard.
-  const [dialog, setDialog] = useState(false);
+  // page, its Suggested account holding the keyboard; AJ-E3404's Continue here… lists CLI Apps first.
+  const [dialog, setDialog] = useState(false), [cliFirst, setCliFirst] = useState(false);
   // rc30: the targets are asked again whenever what they depend on can
   // have changed: the session learned its conversation, a turn started or
   // ended, or the dialog opened (a live session's first turn once left
@@ -209,8 +209,8 @@ export function ContinueOn({
   // Each named by the App it's reached through (the 0.4.6 RC walk K3).
   const appOf = useTargetApp();
   const targets = useMemo(
-    () => targetsOf(rankTargets(rows ?? [], accounts, displays, model.profileId), model.profileId, appOf, model.owner ?? null),
-    [rows, accounts, displays, model.profileId, appOf, model.owner],
+    () => targetsOf(cliAppsFirst(rankTargets(rows ?? [], accounts, displays, model.profileId), dialog && cliFirst), model.profileId, appOf, model.owner ?? null),
+    [rows, accounts, displays, model.profileId, appOf, model.owner, dialog, cliFirst],
   );
   const { others, sameAccount } = byAccount(targets, accounts, model.profileId);
   const notYet = rows?.find((row) => row.not_yet)?.not_yet ?? null;
@@ -232,7 +232,7 @@ export function ContinueOn({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [source, others.length]);
 
-  useHandoverFocus(() => setDialog(true), source);
+  useHandoverFocus((ask) => (setCliFirst(ask.cliFirst === true), setDialog(true)), source);
   const pick = onPick && ((recipeId: string, label: string, placeId: string | null) => (setDialog(false), onPick(recipeId, label, placeId)));
   // Where the original stays, for a session another app runs.
   const app = appWords(model.places[0], model.tool);

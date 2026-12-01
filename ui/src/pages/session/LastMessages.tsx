@@ -160,14 +160,15 @@ function useCardFind(chat: FeedState, feedKey: string | null, enabled: boolean) 
 }
 
 /** Under the turns: the question or the working line, then (AJ-E3403)
- * the composer for a session AI Juggler can answer. */
+ * the composer for a session AI Juggler can answer, or (AJ-E3404) how
+ * it can be answered. */
 function Foot({ chat, model, speaker, onGoTo }: { chat: FeedState; model: SessionModel; speaker: string; onGoTo?: () => void }): JSX.Element {
   return (
     <>
       <Bottom chat={chat} model={model} speaker={speaker} onGoTo={onGoTo} />
-      {model.sessionId && (
-        <ReplyArea className="mx-auto w-full max-w-[800px] px-5 pb-4 pt-2" sessionId={model.sessionId} speaker={speaker} stateKey={`${model.live}:${model.state.working}:${model.state.asks}:${model.state.words}`} />
-      )}
+      {/* AJ-E3404: a session AI Juggler can't send to (one it didn't
+          start too) has its choice in the same spot. */}
+      <ReplyArea className="mx-auto w-full max-w-[800px] px-5 pb-4 pt-2" sessionId={model.sessionId} model={model} onGoTo={onGoTo} speaker={speaker} stateKey={`${model.live}:${model.state.working}:${model.state.asks}:${model.state.words}`} />
     </>
   );
 }

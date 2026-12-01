@@ -40,10 +40,25 @@ function readPicture(file: File): Promise<string> {
 
 let nextChip = 0;
 
-export function Composer({ sessionId, caps, speaker, onSent }: { sessionId: string; caps: ReplyCapsInfo; speaker: string; onSent?: (sent: ReplySentInfo) => void }): JSX.Element {
+export function Composer({ sessionId, caps, speaker, onSent, initial = "", onDraft, focusOnOpen = false }: {
+  sessionId: string;
+  caps: ReplyCapsInfo;
+  speaker: string;
+  onSent?: (sent: ReplySentInfo) => void;
+  /** AJ-E3404: what was typed before (the reply area keeps it while the route comes and goes). */
+  initial?: string;
+  /** AJ-E3404: what is typed now, for Go to's copy should the route go away. */
+  onDraft?: (text: string) => void;
+  /** AJ-E3405: the quick-reply sheet puts the keyboard in the box. */
+  focusOnOpen?: boolean;
+}): JSX.Element {
   const box = useRef<HTMLTextAreaElement | null>(null);
   const picker = useRef<HTMLInputElement | null>(null);
-  const [text, setText] = useState("");
+  const [text, setText] = useState(initial);
+  useEffect(() => onDraft?.(text), [text, onDraft]);
+  useEffect(() => {
+    if (focusOnOpen) box.current?.focus();
+  }, [focusOnOpen]);
   const [chips, setChips] = useState<Chip[]>([]);
   // A picture refused is a calm line; a send that failed, an error.
   const [note, setNote] = useState<{ text: string; failed: boolean } | null>(null);

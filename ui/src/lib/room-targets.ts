@@ -129,3 +129,12 @@ export function rankTargets(
   }));
   return keepAccountsTogether(ranked, accounts);
 }
+
+/** AJ-E3404: the CLI Apps first (no desktop App's `place_id`), each side
+ * keeping its order by room: Continue here… on a session AI Juggler can't
+ * send to, where a CLI App is the one the composer then answers; `on`
+ * false keeps the order. */
+export function cliAppsFirst<T extends { place_id?: string | null }>(targets: readonly T[], on = true): T[] {
+  if (!on) return [...targets];
+  return [...targets.filter((target) => !target.place_id), ...targets.filter((target) => target.place_id)];
+}
