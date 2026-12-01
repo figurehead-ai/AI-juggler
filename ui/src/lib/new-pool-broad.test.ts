@@ -42,19 +42,11 @@ describe("Account members to add", () => {
 describe("Mac members to add", () => {
   const session = (id: string, machine_id: string) => ({ id, machine_id, status: "running" }) as never;
 
-  it("offers this Mac and every paired Mac by its name; a paired one says why it can't join and has nothing to add", () => {
-    const rows = broadCandidates({ kind: "mac", apps: [], subscriptions: [], tools: [], sessions: [session("s1", "this-mac")], thisMac: "this-mac", paired: [{ machine_id: "mini", label: "Build mini" }] } as never);
-    expect(rows.map((row) => [row.label, row.blocked === null])).toEqual([
-      ["This Mac", true],
-      ["Build mini", false],
-    ]);
-    expect(rows[1]!.blocked).toMatch(/once pools work across Macs/);
-    expect(rows[1]!.detail).toBe("paired with this Mac");
-  });
-
-  it("names a Mac it only knows from a session, without a pairing, plainly", () => {
-    const rows = broadCandidates({ kind: "mac", apps: [], subscriptions: [], tools: [], sessions: [session("s1", "this-mac"), session("s2", "other")], thisMac: "this-mac", paired: [] } as never);
-    expect(rows.map((row) => row.label)).toEqual(["This Mac", "A paired Mac"]);
+  // 0.5.4 H49 (D-127): pools across Macs are AJ-E1705 (0.5.5), so a paired
+  // Mac, or one known only from a session, isn't offered at all.
+  it("offers only this Mac, never a paired one", () => {
+    const rows = broadCandidates({ kind: "mac", apps: [], subscriptions: [], tools: [], sessions: [session("s1", "this-mac"), session("s2", "other")], thisMac: "this-mac", paired: [{ machine_id: "mini", label: "Build mini" }] } as never);
+    expect(rows.map((row) => [row.ref, row.label, row.blocked])).toEqual([["mac:this-mac", "This Mac", null]]);
   });
 });
 

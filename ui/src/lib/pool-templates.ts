@@ -8,7 +8,6 @@
  */
 import type { PoolRole } from "./ipc/pools";
 import type { MemberKind, TalkRule } from "./ipc/pool-model";
-import { MACHINE_WORD, MACHINES_WORD } from "./machine-words";
 
 /** The four roles, in the talk grid's order. */
 export const TALK_ROLES: readonly PoolRole[] = ["lead", "member", "reviewer", "observer"];
@@ -138,23 +137,6 @@ export const POOL_TEMPLATES: readonly PoolTemplate[] = [
     broadRole: "member",
     level: "read",
     talk: observerReadsOnly,
-  },
-  {
-    id: "build-mac",
-    name: `Build ${MACHINE_WORD}`,
-    description: `A paired ${MACHINE_WORD} runs builds and tests for this project.`,
-    chips: [
-      { label: `a paired ${MACHINE_WORD}`, tone: "plain" },
-      { label: `across ${MACHINES_WORD}`, tone: "live" },
-    ],
-    scope: "one",
-    kinds: ["mac", "session"],
-    roles: ["lead"],
-    broadRole: "member",
-    level: "work_together",
-    talk: observerReadsOnly,
-    spansMacs: true,
-    waits: `A paired ${MACHINE_WORD}'s sessions join once pools work across ${MACHINES_WORD}, in a later release.`,
   },
   {
     id: "sealed-client",

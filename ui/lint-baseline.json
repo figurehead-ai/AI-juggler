@@ -1400,7 +1400,7 @@
   "typescript(no-unsafe-type-assertion)": 1
  },
  "src/lib/new-pool-broad.test.ts": {
-  "typescript(no-unsafe-type-assertion)": 5
+  "typescript(no-unsafe-type-assertion)": 4
  },
  "src/lib/new-pool.ts": {
   "typescript(consistent-return)": 1,

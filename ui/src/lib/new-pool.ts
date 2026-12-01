@@ -25,7 +25,7 @@ import { sessionNames } from "./session-titles";
 import type { AppModel } from "./apps";
 import type { SubscriptionInfo } from "./subscriptions";
 import type { ToolSpecInfo } from "../types/generated/ToolSpecInfo";
-import { MACHINE_WORD, MACHINES_WORD, THIS_MACHINE, THIS_MACHINE_IN_TEXT } from "./machine-words";
+import { MACHINE_WORD, THIS_MACHINE } from "./machine-words";
 
 /** What a member can do in the pool. */
 export type Reach = "full" | "shell" | "watched" | "later";
@@ -362,17 +362,11 @@ export function broadCandidates(input: {
       });
     case "tool":
       return input.tools.map((tool) => row(memberRef("tool", tool.id), "tool", tool.display_name, open((session) => session.provider === tool.id)));
-    case "mac": {
-      // This Mac, then every paired one (the P6 walk: a paired Mac with no
-      // sessions here was never offered). A paired Mac says it waits for
-      // pools across Macs (AJ-E1705) and has no Add: nothing pretends.
-      const macs = [input.thisMac, ...input.sessions.map((session) => session.machine_id), ...input.paired.map((mac) => mac.machine_id)].filter((id, at, all) => all.indexOf(id) === at);
-      return macs.map((id) => {
-        if (id === input.thisMac) return row(memberRef("mac", id), "mac", THIS_MACHINE, open((session) => session.machine_id === id));
-        const name = macLabel(id, input.thisMac, input.paired);
-        return { ...row(memberRef("mac", id), "mac", name, 0, `Its sessions join once pools work across ${MACHINES_WORD} (0.5).`), detail: `paired with ${THIS_MACHINE_IN_TEXT}`, group: "all" as const };
-      });
-    }
+    case "mac":
+      // This Mac only (0.5.4 H49, D-127): a paired Mac can't join a pool
+      // until pools work across Macs (AJ-E1705, 0.5.5), so it isn't
+      // offered, not even as a row with no Add.
+      return [row(memberRef("mac", input.thisMac), "mac", THIS_MACHINE, open((session) => session.machine_id === input.thisMac))];
   }
 }
 

@@ -175,7 +175,11 @@ describe("AJ-E3011 round 4", () => {
     const more = screen.getByTestId("pool-more-fold");
     expect(more.hasAttribute("open")).toBe(false);
     expect(more.querySelector("button[aria-expanded]")?.textContent).toContain("More settings");
-    for (const inside of ["pool-seal-section", "pool-spans-macs"]) expect(more.querySelector(`[data-testid="${inside}"]`)).not.toBeNull();
+    expect(more.querySelector('[data-testid="pool-seal-section"]')).not.toBeNull();
+    // 0.5.4 H49 (D-127): no "Include my paired Macs" until pools work across
+    // Macs (AJ-E1705); nothing reads it yet.
+    expect(more.querySelector('[data-testid="pool-spans-macs"]')).toBeNull();
+    expect(more.textContent).not.toMatch(/other Macs/);
     expect(more.textContent).toContain("Pools its agents may write to");
   });
 });

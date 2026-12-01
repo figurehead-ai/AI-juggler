@@ -27,7 +27,6 @@ const SHAPES: Record<string, string> = {
   "across-repos": "repos",
   "reviewer-for-everything": "reviewer",
   "rules-by-account": "account",
-  "build-mac": "mac",
   "sealed-client": "sealed",
   scouts: "scouts",
 };
