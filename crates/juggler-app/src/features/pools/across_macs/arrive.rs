@@ -68,9 +68,11 @@ impl Refused {
     pub const fn words(self) -> &'static str {
         match self {
             Self::ViewOnly => {
-                "That Mac lets this one view only, so its sessions can be watched but not messaged. Its user can change it in Fleet."
+                "That computer lets this one view only, so its sessions can be watched but not messaged. Its user can change it in Fleet."
             }
-            Self::UnknownSender => "That Mac doesn't know the sender as a member of this pool.",
+            Self::UnknownSender => {
+                "That computer doesn't know the sender as a member of this pool."
+            }
             Self::NotAMember => "That session isn't in this pool any more.",
             Self::Talk(why) => why.words(),
         }

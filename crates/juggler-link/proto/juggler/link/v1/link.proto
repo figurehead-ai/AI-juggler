@@ -208,7 +208,7 @@ message PoolMemberRule {
 }
 
 message PoolTalkRule {
-  // "role:<role>" or a member ref, at each end.
+  // `role:` and a role word, or a member ref, at each end.
   string from_ref = 1;
   string to_ref = 2;
   // "allowed" | "ask" | "blocked"

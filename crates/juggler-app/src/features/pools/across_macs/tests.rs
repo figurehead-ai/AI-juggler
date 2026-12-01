@@ -72,6 +72,22 @@ fn backend(owner: &Storage, dir: &std::path::Path) -> String {
     pool.id
 }
 
+/// The owner's "Backend" switched on and its rules queued, and a paired
+/// Mac running `b-tests`: `((dir, owner), pool, (dir, peer))`.
+fn spanning() -> (
+    (tempfile::TempDir, Storage),
+    String,
+    (tempfile::TempDir, Storage),
+) {
+    let (dir, owner) = store();
+    let pool_id = backend(&owner, dir.path());
+    owner.pools().set_spans_macs(&pool_id, true).unwrap();
+    sync_with(&owner, OWNER, &Shown::default(), None).unwrap();
+    let (peer_dir, peer) = store();
+    session(&peer, peer_dir.path(), "b-tests", PEER);
+    ((dir, owner), pool_id, (peer_dir, peer))
+}
+
 /// Every item `from` has queued, as a peer catching up from the start
 /// gets them (asked per item, as the node does).
 fn deliver(from: &Storage, from_mac: &str, to: &Storage, to_mac: &str) -> Vec<Received> {
@@ -167,12 +183,7 @@ fn the_rules_name_only_other_macs_members_and_a_pool_switched_off_sends_none() {
 /// session one of its own sealed pools holds stays out.
 #[test]
 fn the_paired_mac_places_its_own_sessions_and_its_seal_holds() {
-    let (dir, owner) = store();
-    let pool_id = backend(&owner, dir.path());
-    owner.pools().set_spans_macs(&pool_id, true).unwrap();
-    sync_with(&owner, OWNER, &Shown::default(), None).unwrap();
-    let (peer_dir, peer) = store();
-    session(&peer, peer_dir.path(), "b-tests", PEER);
+    let ((_dir, owner), pool_id, (peer_dir, peer)) = spanning();
     session(&peer, peer_dir.path(), "b-client", PEER);
     let sealed = peer.pools().create_scoped("Client", &Scope::Every).unwrap();
     peer.pools().set_sealed(&sealed.id, true).unwrap();
@@ -214,12 +225,7 @@ fn the_paired_mac_places_its_own_sessions_and_its_seal_holds() {
 /// queued goes after it, and the paired Mac forgets the pool.
 #[test]
 fn switching_off_withdraws_the_pool_and_nothing_queued_travels_after() {
-    let (dir, owner) = store();
-    let pool_id = backend(&owner, dir.path());
-    owner.pools().set_spans_macs(&pool_id, true).unwrap();
-    sync_with(&owner, OWNER, &Shown::default(), None).unwrap();
-    let (peer_dir, peer) = store();
-    session(&peer, peer_dir.path(), "b-tests", PEER);
+    let ((_dir, owner), pool_id, (_peer_dir, peer)) = spanning();
     let pool_wide = publish_message(&owner, OWNER, OWNER, &pool_id, note("m1", "pool", ""))
         .unwrap()
         .unwrap();
