@@ -197,7 +197,9 @@ export function BotEngineBadge({ under = false }: { under?: boolean }): JSX.Elem
   const broker = useBroker();
   const queued = asking && broker.waiting.some((wait) => wait.job === "chat");
   const waitingFor = botWaitingLine(broker, asking, useNowWhile(queued));
-  const state = waitingFor ?? engineStateWords(engine.status, engine.starting);
+  // The broker's reading too: while the model writes for another job, the
+  // engine is "Running" for Bot, never "Answering…" (the R5 critique).
+  const state = waitingFor ?? engineStateWords(engine.status, engine.starting, broker);
   const failed = engine.status?.state === "failed";
   const why = failed ? failureWords(engine.status?.failure ?? "unknown", modelName(engine.status)) : null;
   const whole = `${engineLabel(engine.status)}${state ? ` · ${state}` : ""}`;
@@ -261,14 +263,6 @@ export function BotHead({ job, onClear, onMemories, setup = false }: { job: AiJo
             <IconPin width={16} height={16} aria-hidden="true" className={docking === "docked" ? "" : "rotate-45"} />
           </button>
         )}
-        {docking === "overlay" && hint && (
-          <span role="note" className="absolute top-full right-[92px] z-30 mt-1 flex items-center gap-2 rounded-lg bg-surface-3 py-1.5 pr-1.5 pl-3 text-meta text-ink shadow-[0_8px_24px_-8px_rgba(0,0,0,.35)] whitespace-nowrap" data-testid="bot-pin-hint">
-            {WORDS.pinHint}
-            <button type="button" className="grid size-6 place-items-center rounded-md text-muted outline-none hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60" aria-label={WORDS.pinHintClose} onClick={() => setHintClosed(true)}>
-              <IconClose width={12} height={12} aria-hidden="true" />
-            </button>
-          </span>
-        )}
         <button type="button" className={ICON_BUTTON} title={WORDS.expandLabel} aria-label={WORDS.expandLabel} onClick={expandBot} data-testid="bot-expand">
           <IconExpand width={15} height={15} aria-hidden="true" />
         </button>
@@ -283,6 +277,16 @@ export function BotHead({ job, onClear, onMemories, setup = false }: { job: AiJo
         <div className="col-span-2 -mt-1 min-w-0">
           <BotEngineBadge under />
         </div>
+      )}
+      {/* The R5 critique: the hint is a row of the head, in its flow, so it
+          pushes the thread down and never covers a message. */}
+      {docking === "overlay" && hint && (
+        <span role="note" className="col-span-2 mt-1 flex items-center justify-end gap-2 justify-self-end rounded-lg bg-surface-3 py-1 pr-1.5 pl-3 text-meta text-ink whitespace-nowrap" data-testid="bot-pin-hint">
+          {WORDS.pinHint}
+          <button type="button" className="grid size-6 place-items-center rounded-md text-muted outline-none hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60" aria-label={WORDS.pinHintClose} onClick={() => setHintClosed(true)}>
+            <IconClose width={12} height={12} aria-hidden="true" />
+          </button>
+        </span>
       )}
       {menu && <BotMenu job={job} onClose={() => setMenu(false)} onClear={onClear} onMemories={onMemories} setup={setup} at="right-2.5 top-[calc(100%-2px)]" />}
     </div>

@@ -22,6 +22,8 @@ import { FoldChevron } from "../controls";
 import { HELP, OUT_OF_SCOPE, SHORTCUTS, WORDS, lead, lookedWords, nearestWords, unknownWords, type Piece } from "../../lib/bot-words";
 import { clock, dayWords } from "../../lib/time-words";
 import { ask, openBot, widenScope, type BotPending } from "../../lib/bot-store";
+import { useBroker, useNowWhile } from "../../lib/ai-broker";
+import { botWaitingLine } from "../../lib/broker-words";
 import type { BotRowInfo } from "../../types/generated/BotRowInfo";
 import type { BotShortcut } from "../../types/generated/BotShortcut";
 import type { BotTurnInfo } from "../../types/generated/BotTurnInfo";
@@ -86,7 +88,12 @@ export function BotPendingTurn({ pending }: { pending: BotPending }): JSX.Elemen
     const timer = window.setTimeout(() => setStill(true), STILL_AFTER_MS);
     return () => window.clearTimeout(timer);
   }, []);
-  const words = pending.stopping ? WORDS.stopping : still ? WORDS.stillThinking : WORDS.thinking;
+  // The R5 critique: while Bot's header says its question waits for other
+  // work, the thread says the same, never "Thinking…" beside it.
+  const broker = useBroker();
+  const queued = !pending.stopping && broker.waiting.some((wait) => wait.job === "chat");
+  const waitingFor = botWaitingLine(broker, !pending.stopping, useNowWhile(queued));
+  const words = pending.stopping ? WORDS.stopping : (waitingFor ?? (still ? WORDS.stillThinking : WORDS.thinking));
   return (
     <div className="flex flex-col gap-[18px]" data-testid="bot-pending">
       <Question turn={{ ...pending, redacted: false }} current={false} />

@@ -109,3 +109,14 @@ describe("AJ-E3834 Bot docked or floating", () => {
     expect(botState().mode).toBe("panel");
   });
 });
+
+describe("the R5 critique: the pin's hint never covers a message", () => {
+  it("is a row of Bot's head, in its flow, not laid over the thread", () => {
+    room(1016);
+    dock();
+    const hint = screen.getByTestId("bot-pin-hint");
+    expect(hint.parentElement).toBe(screen.getByTestId("bot-head"));
+    expect(hint.className).not.toMatch(/\babsolute\b|\bfixed\b/);
+    expect(hint.className).toMatch(/\bcol-span-2\b/);
+  });
+});
