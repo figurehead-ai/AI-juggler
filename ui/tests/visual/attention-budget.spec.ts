@@ -509,7 +509,15 @@ async function fillsAndSelection(page: Page, area: string): Promise<{ filled: st
     const shown = (el: HTMLElement) => el.getBoundingClientRect().width > 0;
     const filled = [...document.querySelectorAll<HTMLElement>("button")].filter(shown).filter((b) => accent.includes(getComputedStyle(b).backgroundColor)).map((b) => (b.textContent ?? "").trim().slice(0, 30));
     const SEL = "[role='radio'][aria-checked='true'], [aria-current]:not([aria-current='false']), [aria-selected='true'], [aria-pressed='true']";
-    const loudSelected = [...(document.querySelector(sel)?.querySelectorAll<HTMLElement>(SEL) ?? [])].filter(shown).filter((el) => loud.includes(getComputedStyle(el).backgroundColor)).map((el) => (el.textContent ?? "").trim().slice(0, 30));
+    // A making screen's live preview lights the line its field changes in
+    // the accent's soft step (D-126: accent for choice, progress and the
+    // preview; the mock's .pv-row.hl; FlowPreview's PreviewLine): a line
+    // of the result, never a control, so it is not a selection here.
+    const loudSelected = [...(document.querySelector(sel)?.querySelectorAll<HTMLElement>(SEL) ?? [])]
+      .filter(shown)
+      .filter((el) => !el.closest("[data-kit='preview']"))
+      .filter((el) => loud.includes(getComputedStyle(el).backgroundColor))
+      .map((el) => (el.textContent ?? "").trim().slice(0, 30));
     return { filled, loudSelected };
   }, area);
 }
@@ -685,6 +693,29 @@ for (const theme of ["dark", "light"] as const) {
         }
         const panel = await page.locator(shownPanel).first().getAttribute("data-testid");
         const body = `[data-testid='${panel}']`;
+        // (v) nothing loops: the head, the tab (the terminal's own cursor is
+        // the tool's). Checked once the page has settled, and before the
+        // rest is read: what loads by itself (the page's code-split area,
+        // the terminal's rows being read, an icon being read) pulses until
+        // its answer lands and then stops, as idle.spec.ts waits for it; on
+        // a loaded CI runner the page's area skeleton was still up when this
+        // was read once (#264). What still loops after 10 s loops for ever.
+        await expect
+          .poll(
+            () =>
+              page.evaluate(
+                (sels) =>
+                  document
+                    .getAnimations()
+                    .filter((a) => a.playState === "running" && a.effect?.getComputedTiming().iterations === Infinity)
+                    .map((a) => (a.effect as KeyframeEffect | null)?.target as Element | null)
+                    .filter((el): el is Element => !!el && !el.closest(".xterm") && sels.some((sel) => el.closest(sel)))
+                    .map((el) => `${el.tagName.toLowerCase()}.${String(el.className).split(" ").slice(0, 3).join(".")} in ${el.closest("[data-testid]")?.getAttribute("data-testid") ?? "?"}`),
+                [HEAD, body],
+              ),
+            { message: "an endless animation on the page", timeout: 10_000 },
+          )
+          .toEqual([]);
         // (vi) the head's state at its rail row's level, said once.
         const level = scene.level;
         await expect(page.getByTestId("session-state-chip")).toHaveAttribute("data-level", String(level));
@@ -700,17 +731,6 @@ for (const theme of ["dark", "light"] as const) {
         const { filled, loudSelected } = await fillsAndSelection(page, "main");
         expect(filled.map((words) => words.replace(/[^A-Za-z ]/g, "").trim()), "filled accent buttons").toEqual(scene.fill);
         expect(loudSelected, "a chosen tab or segment with a loud fill").toEqual([]);
-        // (v) nothing loops: the head, the tab (the terminal's own cursor is the tool's).
-        const looping = await page.evaluate(
-          (sels) =>
-            document
-              .getAnimations()
-              .filter((a) => a.playState === "running" && a.effect?.getComputedTiming().iterations === Infinity)
-              .map((a) => (a.effect as KeyframeEffect | null)?.target as Element | null)
-              .filter((el) => el && !el.closest(".xterm") && sels.some((sel) => el.closest(sel))).length,
-          [HEAD, body],
-        );
-        expect(looping, "an endless animation on the page").toBe(0);
         // (vii) every fold keeps its chevron, at rest and focused.
         const folds = page.locator(`${body} button[aria-expanded]:not([aria-haspopup]):visible`);
         for (let i = 0; i < (await folds.count()); i++) {
@@ -993,13 +1013,15 @@ for (const theme of ["dark", "light"] as const) {
 
   test(`(xvii) Settings: the folds are there, each with its chevron — ${theme}`, async ({ page }) => {
     const counts: Record<string, number> = {};
-    for (const pane of ["Sessions", "Notifications", "Agent access", "Privacy", "Advanced"] as const) {
+    // Notifications has no fold since D-126 rebuilt it (AJ-E3619 rank 1,
+    // 6386a3ba4): quiet hours, once behind "More", is a switch with its
+    // hours in view, and the other parts are Sections.
+    for (const pane of ["Sessions", "Agent access", "Privacy", "Advanced"] as const) {
       await openSettingsPane(page, theme, WIDE, pane);
       counts[pane] = await page.locator(`${SETTINGS} [data-pane] button[aria-expanded]:not([aria-haspopup]):not([role='combobox'])`).count();
     }
-    // Terminal; quiet hours; each of three pools; each claim; the cache's and the timings'.
+    // Terminal; each of three pools; each claim; the cache's and the timings'.
     expect(counts.Sessions).toBeGreaterThanOrEqual(1);
-    expect(counts.Notifications).toBeGreaterThanOrEqual(1);
     expect(counts["Agent access"]).toBeGreaterThanOrEqual(3);
     expect(counts.Privacy).toBeGreaterThan(10);
     expect(counts.Advanced).toBeGreaterThanOrEqual(2);
@@ -1019,18 +1041,21 @@ for (const theme of ["dark", "light"] as const) {
 // (xix) AJ-E3614 — sheets, dialogs and toasts, calm (D-117 read with
 // D-126 as Settings' (xvii) does): each scene's area (the dialog, the
 // palette, the banner, the toast stack) holds (i)–(iii), says amber or red
-// only where its level does (the wrong account's ⚠ and the recovery code's
-// ⚠, L2; a failed toast's ✕, L3), spends at most one filled accent button
+// only where its level does (a failed toast's ✕, L3; the wrong account's,
+// the recovery code's and the restore plan's need, L2, is its one
+// needs-you Alert, whose bell is the amber mark beside ink words, since
+// D-126 batches 2 and 3 rebuilt them: c9f7f9a71, 9289cc881, 37645b005),
+// spends at most one filled accent button
 // (the sheet's primary; a note's banner none), draws nothing chosen in a
 // loud fill (viii), every note quiet, nothing loops (v), every fold with
 // its chevron (vii), axe clean.
 /** The words a scene may say in amber or red, each its level's one mark. */
 const SHEET_LOUD: Record<string, string[]> = {
-  "dialog-the-wrong-account": ['span "⚠"'],
-  "dialog-the-recovery-code": ['span "⚠"'],
-  "dialog-the-restore-plan": ['span "⚠"'],
   "toast-error": ['span "✕"'],
 };
+/** The scenes whose need waits on the user (L2): said once, by one
+ * needs-you Alert with its bell in amber. */
+const SHEET_NEEDS = new Set(["dialog-the-wrong-account", "dialog-the-recovery-code", "dialog-the-restore-plan"]);
 /** The filled accent buttons a scene shows at rest, when not one at most. */
 const SHEET_FILLS: Record<string, number> = { "banner-offline": 0, palette: 0, "palette-offline": 0, "toast-undo": 0, "toast-error": 0 };
 
@@ -1055,6 +1080,17 @@ for (const theme of ["dark", "light"] as const) {
         for (const tag of await page.locator(`${AREA} ${DANGER}`).evaluateAll((all) => all.map((el) => el.tagName))) expect(tag).toBe("BUTTON");
         await budgetHolds(page, scene.name, AREA, false, DANGER);
         expect(await loudWords(page, AREA, DANGER), `amber or red words in ${scene.name}`).toEqual(SHEET_LOUD[scene.name] ?? []);
+        if (SHEET_NEEDS.has(scene.name)) {
+          const needs = await page.locator(`${AREA} [data-level='needs-you']`).evaluateAll((all) => {
+            const probe = document.createElement("span");
+            document.body.appendChild(probe);
+            probe.style.color = "var(--color-warning)";
+            const amber = getComputedStyle(probe).color;
+            probe.remove();
+            return all.filter((alert) => alert.getBoundingClientRect().width > 0).map((alert) => getComputedStyle(alert.querySelector("svg")!).color === amber);
+          });
+          expect(needs, `${scene.name}: its need, one needs-you Alert with an amber mark`).toEqual([true]);
+        }
         const fills = await page.evaluate((sel) => {
           const probe = document.createElement("span");
           document.body.appendChild(probe);
@@ -1449,13 +1485,14 @@ for (const theme of ["dark", "light"] as const) {
 // area holds (i)–(iii) and says amber or red only where its level does (a
 // failed copy's ✕ in its outcome, nothing else); an App still to sign in
 // is L2 once, by its mark beside ink words; exactly the step's one filled
-// primary (Add an app none; a tick is a control's own fill, counted
-// apart); nothing chosen in a loud fill; every note L1 (ink-2 words, a
+// primary (Add an app's too since its chooser became radio cards with one
+// "Continue with <tool>", AJ-E3619 rank 3, acd4b9336; a tick is a
+// control's own fill, counted apart); nothing chosen in a loud fill; every note L1 (ink-2 words, a
 // muted glyph); nothing loops; every fold keeps its chevron; axe clean.
 /** The words a scene may say in amber or red, each its level's one mark. */
 const FIRST_RUN_LOUD: Record<string, string[]> = { "wizard-apps-copies-failed": ['span "✕"'] };
 /** The filled accent buttons a scene shows, when not exactly one. */
-const FIRST_RUN_FILLS: Record<string, number> = { "add-an-app": 0 };
+const FIRST_RUN_FILLS: Record<string, number> = {};
 /** The notes a scene draws: Codex not installed and a place partly checked. */
 const FIRST_RUN_NOTES: Record<string, number> = { "wizard-apps": 2, "wizard-apps-copies-failed": 1 };
 /** The Apps still to sign in (L2), each marked once. */
