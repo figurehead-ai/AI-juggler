@@ -22,12 +22,20 @@ use juggler_adapter::subagents::LinesChanged;
 use crate::turn_changes::{FileChange, NAMES_MAX, SLACK_MS, TurnChanges};
 
 /// One kind of store whose turns an adapter reads: a database of every
-/// session (the `OpenCode` family's, `common::store_turns`), or an index
+/// session (the `OpenCode` family's, `common::store_turns`), an index
 /// whose rows point at each session's own log (Muse Code's,
-/// [`crate::muse_turns`], AJ-E1616).
+/// [`crate::muse_turns`], AJ-E1616), or a session's record file with its
+/// log beside it (Kimi Code's `state.json` and `agents/main/wire.jsonl`,
+/// AJ-E1617; Grok Build's `summary.json` and `updates.jsonl`, AJ-E1618).
+/// Hermes Agent's `state.db` (AJ-E1619) is a database of every session.
 pub(crate) trait TurnStore: Sync {
     /// Whether `reference` is a link into this store.
     fn owns(&self, reference: &Path) -> bool;
+    /// Its links are a session's record file (a log beside it holds the
+    /// turns), not a link that names no file.
+    fn record_is_file(&self) -> bool {
+        false
+    }
     /// The turns `window` names of the session it links to; `None` when
     /// it can't be read in the shape known (refused whole).
     fn read(&self, reference: &Path, window: StoredWindow) -> Option<StoredTurns>;
@@ -36,18 +44,23 @@ pub(crate) trait TurnStore: Sync {
 }
 
 /// Every store whose turns an adapter reads.
-static STORES: [&dyn TurnStore; 3] = [
+static STORES: [&dyn TurnStore; 6] = [
     &crate::zcode_sessions::TURNS,
     &crate::opencode_store::TURNS,
     &crate::muse_turns::TURNS,
+    &crate::kimi_sessions::turns::TURNS,
+    &crate::grok_turns::TURNS,
+    &crate::hermes_turns::TURNS,
 ];
 
 fn family_of(reference: &Path) -> Option<&'static dyn TurnStore> {
-    // A store's link names no file (a file never answers).
-    if reference.is_file() {
-        return None;
-    }
-    STORES.iter().copied().find(|store| store.owns(reference))
+    // A link names no file (a file never answers one), and a record is
+    // a file.
+    let file = reference.is_file();
+    STORES
+        .iter()
+        .copied()
+        .find(|store| store.record_is_file() == file && store.owns(reference))
 }
 
 /// Whether `reference` is a link into a store whose turns are read.

@@ -40,13 +40,12 @@
 //! nor failed.
 //!
 //! **Bounded and read-only.** The index through `open_tool_store`; the log
-//! opened read-only and read from its end in [`CHUNK`]s, up to
+//! opened read-only and read from its end in `common::log_back`'s steps, up to
 //! [`STORED_MESSAGES_MAX`] requests, replies and call batches and
 //! [`READ_BYTES_MAX`] bytes; a line still being written (no newline yet)
 //! is left for the next read.
 
 use std::collections::HashMap;
-use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 
 use juggler_adapter::stored_turns::{
@@ -70,9 +69,6 @@ pub const FRAME_SCHEMA: i64 = 1;
 
 /// The most bytes one read takes from a log's end.
 pub const READ_BYTES_MAX: u64 = 32 * 1024 * 1024;
-
-/// How much of a log one step back reads.
-pub const CHUNK: u64 = 1024 * 1024;
 
 /// The session log's file name.
 pub const LOG_FILE: &str = "session.jsonl";
@@ -175,7 +171,14 @@ impl TurnStore for MuseLogs {
             StoredWindow::Before(key) => (0, key.min(len)),
             StoredWindow::From(key) => (key.min(len), len),
         };
-        let lines = lines_back(&mut file, floor, to).ok()?;
+        let lines = crate::common::log_back::lines_back(
+            &mut file,
+            floor..to,
+            STORED_MESSAGES_MAX,
+            READ_BYTES_MAX,
+            counted,
+        )
+        .ok()?;
         let earlier = lines.first().map(|(at, _)| *at).filter(|at| *at > 0);
         let mut facts = Vec::new();
         for (at, bytes) in &lines {
@@ -192,81 +195,7 @@ impl TurnStore for MuseLogs {
 
 /// Whether a line counts toward a window's messages.
 fn counted(line: &[u8]) -> bool {
-    COUNTED
-        .iter()
-        .any(|needle| line.windows(needle.len()).any(|at| at == *needle))
-}
-
-/// The whole lines of `file` in `[floor, to)` (each with where it
-/// starts), oldest first: read back from `to` until
-/// [`STORED_MESSAGES_MAX`] counted lines, [`READ_BYTES_MAX`] bytes or
-/// `floor`. A last line with no newline yet is left out.
-fn lines_back(
-    file: &mut std::fs::File,
-    floor: u64,
-    to: u64,
-) -> std::io::Result<Vec<(u64, Vec<u8>)>> {
-    let mut out: Vec<(u64, Vec<u8>)> = Vec::new();
-    let mut tail: Vec<u8> = Vec::new();
-    let mut pos = to;
-    let mut first = true;
-    let mut taken = 0usize;
-    let mut read = 0u64;
-    'back: while pos > floor && read < READ_BYTES_MAX {
-        let start = pos.saturating_sub(CHUNK).max(floor);
-        let mut data = vec![0u8; usize::try_from(pos - start).unwrap_or(0)];
-        file.seek(SeekFrom::Start(start))?;
-        file.read_exact(&mut data)?;
-        read += pos - start;
-        data.extend_from_slice(&tail);
-        let mut end = if first {
-            first = false;
-            // A line still being written waits for the next read.
-            data.iter()
-                .rposition(|b| *b == b'\n')
-                .map_or(0, |at| at + 1)
-        } else {
-            data.len()
-        };
-        loop {
-            if end == 0 {
-                tail.clear();
-                break;
-            }
-            match data[..end - 1].iter().rposition(|b| *b == b'\n') {
-                Some(at) => {
-                    let line = &data[at + 1..end];
-                    let line = line.strip_suffix(b"\n").unwrap_or(line);
-                    if !line.is_empty() {
-                        if counted(line) {
-                            taken += 1;
-                        }
-                        out.push((start + at as u64 + 1, line.to_vec()));
-                    }
-                    end = at + 1;
-                    if taken >= STORED_MESSAGES_MAX {
-                        break 'back;
-                    }
-                }
-                None if start == floor => {
-                    let line = &data[..end];
-                    let line = line.strip_suffix(b"\n").unwrap_or(line);
-                    if !line.is_empty() {
-                        out.push((start, line.to_vec()));
-                    }
-                    tail.clear();
-                    break;
-                }
-                None => {
-                    tail = data[..end].to_vec();
-                    break;
-                }
-            }
-        }
-        pos = start;
-    }
-    out.reverse();
-    Ok(out)
+    crate::common::log_back::holds_any(line, COUNTED)
 }
 
 /// One fact a record gives.
@@ -700,24 +629,5 @@ mod tests {
         assert!(!owns("/h/.local/share/other/session-index.db#01a2"));
         assert!(!owns("/h/.local/share/muse/db.sqlite#01a2"));
         assert!(!owns("/h/.local/share/muse/session-index.db#"));
-    }
-
-    #[test]
-    fn lines_are_read_back_whole_and_a_line_being_written_waits() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("log.jsonl");
-        std::fs::write(&path, b"{\"a\":1}\n{\"b\":2}\n{\"c\":").unwrap();
-        let mut file = std::fs::File::open(&path).unwrap();
-        let lines = lines_back(&mut file, 0, 21).unwrap();
-        assert_eq!(
-            lines,
-            vec![(0, b"{\"a\":1}".to_vec()), (8, b"{\"b\":2}".to_vec())]
-        );
-        assert_eq!(lines_back(&mut file, 8, 21).unwrap().len(), 1, "from a key");
-        assert_eq!(
-            lines_back(&mut file, 0, 8).unwrap().len(),
-            1,
-            "before a key"
-        );
     }
 }

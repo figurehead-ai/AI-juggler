@@ -9,11 +9,11 @@
 | ZCode | installed, with data | `~/.zcode/cli/db/db.sqlite`: `message` and `part` | **built (0.5.3)** | request, words and first sentence, question, tools with counts, commands, failed commands, tests, files and diff stat, not-done words, undo; the review and the AI summary |
 | OpenCode | installed, no store yet | `$XDG_DATA_HOME/opencode/opencode.db`: 1.x `message` and `part`; 2.x `session_message` | **built (0.5.3; 2.x in 0.5.5, AJ-E1620)**, fixture-checked | the same as ZCode (1.x stores); 2.x from its own schema, fixture only (1.19.5 installed) |
 | Muse Code | installed, with data | `~/.local/share/muse/sessions/YYYY/MM/DD/<uuid>/session.jsonl` and the patch files beside it | **built (0.5.4, AJ-E1616)**, fixture-checked and on Muse 1.4.25's own log of an echo turn | request, words and first sentence, question, tools with counts, commands, files and diff stat; the review and the AI summary. A command is never called failed and a test run's result comes from the words only, until the exit's shape is read (R2, the sign-in sitting) |
-| Kimi Code | binary only, no session ever run | documented: `sessions/<workDirKey>/<id>/agents/<agent>/wire.jsonl` | **not built: filed AJ-E1617 (0.5.4)**, needs the sign-in sitting | the fallback |
-| Grok Build | binary only, no session ever run | documented: `~/.grok/sessions/<cwd>/<id>/updates.jsonl` | **not built: filed AJ-E1618 (0.5.4)**, needs the sign-in sitting | the fallback |
-| Hermes Agent | not installed | documented: `$HERMES_HOME/state.db`, table `messages` | **not built: filed AJ-E1619 (0.5.4)**, needs the sign-in sitting | the fallback |
+| Kimi Code | binary only, no session ever run | documented: `sessions/<workDirKey>/<id>/agents/<agent>/wire.jsonl` | **built on fixtures (0.5.5, AJ-E1617)** from its source's wire manifest; the lab session confirms it at the sign-in sitting | request, words, tools, commands (failed only by `isError`, else unknown), files changed (files only), what a command shipped |
+| Grok Build | binary only, no session ever run | documented: `~/.grok/sessions/<cwd>/<id>/updates.jsonl` | **built on fixtures (0.5.5, AJ-E1618)** from its source's update envelope and ACP's tool calls; the lab session confirms it at the sign-in sitting | request, words, tools, commands (failed by status or its shell exit), files changed (files only), what a command shipped |
+| Hermes Agent | not installed | documented: `$HERMES_HOME/state.db`, table `messages` | **built on fixtures (0.5.5, AJ-E1619)** from its MIT source's schema 33; the lab session confirms it after the install, at the sign-in sitting | request, words, tools, commands (failed by `exit_code`, `error` or `success`), files and a patch's lines, the task list's count, what a command shipped |
 
-No tool keeps nothing: each of the six keeps its turns locally. The fallback ("<title> was busy for N minutes … Open it to see what changed") stays only where the reader isn't built yet, and each of those is filed with its evidence.
+No tool keeps nothing: each of the six keeps its turns locally, and since 0.5.5 each has its reader (Kimi Code's, Grok Build's and Hermes Agent's on fixtures from their sources, confirmed at the sign-in sitting). The fallback ("<title> was busy for N minutes … Open it to see what changed") stays for a read that is refused (a shape not known).
 
 ## The seam (how a store's turns reach the feed)
 
@@ -103,9 +103,14 @@ A transcript is read by the one turn builder (`conversation_feed::TurnLog`). A s
   - `wire.jsonl` is a metadata line, then `{type, …payload, time}` records of 67 types.
   - Records the repo already names: `turn.prompt`, `turn.ended` (completed, cancelled, failed, blocked), `context.append_message` and `usage.record`.
 - **What the adapter reads:** `kimi_sessions/wire.rs` tail-reads `wire.jsonl` for live state and usage, and keeps no text.
-- **What's missing:** the records for tool calls, their results, shell exits and file edits are not named in the repo yet.
-- **Filed:** AJ-E1617 (0.5.4). Read those records' shapes from the manifest, and capture one tool-using lab session at the sign-in sitting.
-
+- **The records (AJ-E1617, 0.5.5)**, from Kimi Code's MIT source at e2ad1dcf (`packages/agent-core-v2/docs/wire-manifest.d.ts`, `src/agent/contextMemory/loopEventFold.ts`, `src/human/llm/message.ts`, `src/tool/toolInputDisplay.ts`):
+  - A request: `turn.prompt {agentId, input: ContentPart[], origin}`; `origin` is one of 12 words (`user`, `skill_activation`, `hook_result`, `cron_job`, `retry`, …), and only `user` is the person's.
+  - The work: `context.append_loop_event {agentId, event}` with `event.type` `step.begin`, `step.end`, `content.part {stepUuid, part}` (`text` or `think`), `tool.call {toolCallId, name, args, display}` and `tool.result {toolCallId, result {output, isError, note, durationMs}}`.
+  - A call's `display.kind` says what it is: `command {command}`, `file_io {operation, path}`, `diff {path, before, after}`, `search`, `url_fetch`, `agent_call`, `todo_list {items}`, and others.
+  - No record carries a shell's exit code (it is inside the output's text) or an edit's line counts (`diff` gives the before and after text).
+  - The end: `turn.ended {turnId, reason: completed|cancelled|failed|blocked}`.
+- **What the reader reads** (`kimi_sessions/turns.rs`): the main agent's `wire.jsonl` beside a session's `state.json` (its record), only after a known version line. A command is failed only by `isError`; otherwise its outcome is unknown. An edit or a write is files only.
+- **Left for the sign-in sitting (R2):** confirm these shapes on one tool-using lab session (does a non-zero exit set `isError`; is the person's request also a `context.append_message`; are `content.part` texts chunks or whole).
 ## Grok Build
 
 - **On this Mac:** `~/.grok/` holds `bin/`, `downloads/`, `docs/user-guide/`, `config.toml`, `skills/`, `logs/unified.jsonl` (5 diagnostic lines, keys `ctx, lvl, msg, pid, src, ts`) and `memtrace/`. The sign-in files `auth.json` and `agent_id` were looked at by name only. There is no `~/.grok/sessions/`: no session was ever run here.
@@ -113,7 +118,15 @@ A transcript is read by the one turn builder (`conversation_feed::TurnLog`). A s
   - The folder is `~/.grok/sessions/<url-encoded cwd>/<session id>/`, holding `summary.json`, `updates.jsonl`, `chat_history.jsonl`, `signals.json`, `plan.json` and `rewind_points.jsonl`.
   - The guide calls `updates.jsonl` "the authoritative conversation log": ACP session updates, conversation and tool calls.
 - **What the adapter reads:** `grok_sessions.rs` reads `summary.json`. Its tail check of `updates.jsonl` reads only update names: `user_message_chunk`, `agent_message_chunk`, `tool_call`, `tool_call_update`, `turn_completed`.
-- **Filed:** AJ-E1618 (0.5.4). Read ACP's `tool_call` and `tool_call_update` fields (status, content, diffs) on a lab session at the sign-in sitting.
+- **The lines (AJ-E1618, 0.5.5)**, from Grok Build's Apache-2.0 source (xai-org/grok-build, `crates/codegen/xai-grok-shell/src/session/storage/mod.rs` `SessionUpdateEnvelope`, `persistence.rs`, `acp_conversion.rs`, `wire_tags.rs`; `xai-grok-tools/src/types/output.rs`) and ACP's tool calls (agentclientprotocol.com/protocol/tool-calls):
+  - Each line is `{timestamp (seconds), method: "session/update" | "_x.ai/session/update", params: {sessionId, update: {sessionUpdate, …}}}`; older lines may be a bare `{sessionId, update}`.
+  - `user_message_chunk` and `agent_message_chunk` carry a text `content` block. A host's turn mark has `_meta.hostTurn`; an interjection's typed words are in `_meta.displayText`.
+  - `tool_call` has `toolCallId`, `title`, `kind` (`read`, `edit`, `delete`, `move`, `search`, `execute`, `think`, `fetch`, `switch_mode`, `other`), `status` (`pending`, `in_progress`, `completed`, `failed`), `content`, `locations`, `rawInput` and `rawOutput`; `tool_call_update` repeats any of them by `toolCallId`.
+  - A shell call's update has its output as a text `content` block and `rawOutput {type: "Bash", exit_code, …}`. A non-zero exit alone doesn't set `failed`; the exit is read from `rawOutput`.
+  - An edit's update has `diff {path, oldText, newText}` contents: the replaced snippet (`StrReplace`) or the whole file (`ApplyPatch`), so no line counts.
+  - `turn_completed {prompt_id, stop_reason, usage}` ends a turn.
+- **What the reader reads** (`grok_turns.rs`): `updates.jsonl` beside a session's `summary.json` (its record). Failed by `status` or a shell exit other than 0; a command with no exit is of unknown outcome. Thinking and `plan` updates aren't read; a rewind's turns stay as they ran.
+- **Left for the sign-in sitting (R2):** confirm the fields on one tool-using lab session.
 
 ## Hermes Agent
 
@@ -123,5 +136,10 @@ A transcript is read by the one turn builder (`conversation_feed::TurnLog`). A s
   - `sessions` has the session's metadata.
   - `messages` has `role`, `content`, `timestamp`, and (`capabilities/hermes-muse.md`) `tool_calls` and `message_uid`.
   - The schema version is 33 in the adapter and 31 in one research note.
-- **Not known:** whether a call's result, exit code or edit is stored, and the `tool_calls` JSON shape.
-- **Filed:** AJ-E1619 (0.5.4), for the sign-in sitting. Install it in a lab profile, run one tool-using session, and read the `messages` structure.
+- **The rows (AJ-E1619, 0.5.5)**, from Hermes' MIT source at 422ad186 (`hermes_state_common.py` `SCHEMA_SQL`, `SCHEMA_VERSION = 33` in a `schema_version` table; `hermes_state_messages.py` `append_message`; `tools/terminal_tool_result.py`, `tools/file_tools.py`, `tools/todo_tool.py`):
+  - `messages (id AUTOINCREMENT, session_id, role, content, tool_call_id, tool_calls, tool_name, timestamp REAL seconds, active, compacted, _compressed_summary, …)`. Only `active = 1` rows are the conversation now.
+  - `role` is `user`, `assistant`, `tool`, `system` or `session_meta`. A list `content` is stored as `"\0json:"` and its JSON.
+  - `tool_calls` is a JSON list of the live calls (the readers take `function.name` and `function.arguments`, a string or an object).
+  - A `tool` row's `content` is the tool's JSON: the terminal's `{output, exit_code, error}`, a patch's `{success, diff, files_modified, …}`, a write's `{bytes_written, files_modified, …}`, the todo list's `{todos, revision, summary}`.
+- **What the reader reads** (`hermes_turns.rs`): failed by `exit_code`, `error` or `success: false`; a patch's lines counted from its unified `diff`; a `todo_list` that replaces the list (not a `merge`) is its count. Superseded "schema 31" note: the reader needs 33 or later.
+- **Left for the sign-in sitting (R1, R2, after Q1's install):** run one tool-using lab session and confirm the stored `tool_calls` shape and which result fields are set.
