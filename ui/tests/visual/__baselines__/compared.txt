@@ -307,6 +307,10 @@ linux/gallery/99-floor-settings/pane-1280x800-dark.png
 linux/gallery/99-floor-settings/recreate-1280x800-dark.png
 linux/gallery/99-home-chips/home-1280x800-dark.png
 linux/gallery/99-home-chips/narrowed-1280x800-dark.png
+linux/gallery/99-kit/kit-1024x680-dark.png
+linux/gallery/99-kit/kit-1024x680-light.png
+linux/gallery/99-kit/kit-1440x900-dark.png
+linux/gallery/99-kit/kit-1440x900-light.png
 linux/gallery/99-palette/empty-1280x800-dark.png
 linux/gallery/99-palette/no-matches-1280x800-dark.png
 linux/gallery/99-palette/preview-1280x800-dark.png
