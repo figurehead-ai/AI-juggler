@@ -9,11 +9,11 @@
  *   AJ-E213);
  * - what goes along in one coloured line that opens to the list, and what
  *   happens to the original in one;
- * - 0.5.0 (D-142): rich mode. What stops it, or needs a look, as Alerts
- *   at their level; "What happens" as fact rows on the tinted panel; then
- *   only what needs a decision: the keys question, the original's stop
- *   choice while it runs, what can be set up, each with its explanation
- *   folded;
+ * - 0.5.0 (D-142): rich mode. 0.5.4 (DLG-3): what needs a decision
+ *   first, under where it continues: the keys question, the original's
+ *   stop choice while it runs, each with its explanation folded; then
+ *   what stops it, or needs a look, as Alerts at their level; "What
+ *   happens" as fact rows on the tinted panel; what can be set up;
  * - everything else behind "Details", closed every time the dialog opens.
  */
 import { useEffect, useState, type JSX, type ReactNode } from "react";
@@ -108,7 +108,7 @@ export function ConfirmBody({
   const offers = setup?.offers.length ?? 0;
   const stoppable = preflight.source_live && !preflight.source_keeps_running && !outside;
   const tight = risky(room);
-  const before = stoppable || offers > 0 || extra !== undefined;
+  const decide = stoppable || extra !== undefined;
   const tool = toolSpec(preflight.target_tool).display_name;
   const short = space?.kind === "short";
   return (
@@ -119,6 +119,18 @@ export function ConfirmBody({
       </div>
 
       <WhereLine preflight={preflight} destination={destination} />
+
+      {/* DLG-3: the choices this step asks for (the keys question, when
+          the original stops) first, visible on open at 1024×680, details
+          after. Since AJ-E213 made Desktop or CLI a read-only line these
+          are the step's only choice groups, and below What happens they
+          sat under the window's foot (VALIDATION N1 on #264). */}
+      {decide && (
+        <div className="flex flex-col gap-6" data-testid="switch-decide">
+          {extra}
+          {stoppable && <SwitchFreezeChoice sourceLive value={freeze} onChange={onFreeze} />}
+        </div>
+      )}
 
       {/* What stops it, or needs a look first, at its level (ALR-1). */}
       {tight && <RoomNote room={room} target={target} />}
@@ -182,15 +194,12 @@ export function ConfirmBody({
 
       {pools}
 
-      {before && (
+      {/* What can be set up there: options, after the summary. */}
+      {setup && offers > 0 && (
         <div className="flex flex-col gap-6" data-testid="switch-before">
-          {extra}
-          {stoppable && <SwitchFreezeChoice sourceLive value={freeze} onChange={onFreeze} />}
-          {setup && offers > 0 && (
-            <Section title="Set up first" help={`What ${target} doesn't have yet`} as="h4">
-              <SwitchSetupList check={setup} picked={picked} onToggle={onToggle} onCheckAgain={onCheckAgain} titled={false} toFolder={targetFolder} />
-            </Section>
-          )}
+          <Section title="Set up first" help={`What ${target} doesn't have yet`} as="h4">
+            <SwitchSetupList check={setup} picked={picked} onToggle={onToggle} onCheckAgain={onCheckAgain} titled={false} toFolder={targetFolder} />
+          </Section>
         </div>
       )}
 
