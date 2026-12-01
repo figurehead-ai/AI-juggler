@@ -23,7 +23,8 @@ import { IconWarn } from "../../../components/icons-menu";
 import { countWords, failureWords, modelName } from "../../../lib/bot-engine-words";
 import { useEngineStatus } from "../../../lib/bot-engine";
 import { useBroker } from "../../../lib/ai-broker";
-import { doingLine, pausedLines, waitingLine } from "../../../lib/broker-words";
+import { doingLine, pausedLines, runStateFor, waitingLine } from "../../../lib/broker-words";
+import type { AiBrokerInfo } from "../../../lib/ipc/ai-broker";
 import type { AiEngineStatusInfo } from "../../../lib/ipc/ai-engine";
 import type { AiJobInfo } from "../../../lib/ipc/ai";
 import type { CatalogModel, ModelsCatalog, ModelsInfo } from "../../../lib/ipc/models";
@@ -52,14 +53,17 @@ function choicesOf(catalog: ModelsCatalog | null, installed: ModelsInfo | null):
   return [{ id: AUTOMATIC, name: BOT_AI.automatic, hint: BOT_AI.automaticHint(automatic), model: null }, ...own];
 }
 
-/** The live state in words, and whether it is a failure. */
-export function stateLine(status: AiEngineStatusInfo | null, starting: boolean, now: number): { words: string; tone: "live" | "warn" | "quiet" } | null {
+/** The live state in words, and whether it is a failure. With `broker`,
+ * "Answering…" only while Bot's own question is on the model; "Running"
+ * while it writes for another job (`runStateFor`). */
+export function stateLine(status: AiEngineStatusInfo | null, starting: boolean, now: number, broker?: AiBrokerInfo): { words: string; tone: "live" | "warn" | "quiet" } | null {
   if (!status) return null;
+  const run = broker ? runStateFor(status.state, broker, "chat") : status.state;
   const at = status.answered_ms;
   const answered = knownMs(at) ? BOT_AI.answered(agoWords(at, now)) : null;
   const join = (...parts: Array<string | null>) => parts.filter(Boolean).join(" · ");
-  if (starting || status.state === "starting") return { words: BOT_AI.starting, tone: "quiet" };
-  switch (status.state) {
+  if (starting || run === "starting") return { words: BOT_AI.starting, tone: "quiet" };
+  switch (run) {
     case "running":
       return { words: join(BOT_AI.running, answered), tone: "live" };
     case "answering":
@@ -84,7 +88,7 @@ export function todayLine(status: AiEngineStatusInfo | null): string | null {
 }
 
 function StateLine({ status, starting, prefix }: { status: AiEngineStatusInfo | null; starting: boolean; prefix: string | null }): JSX.Element | null {
-  const state = stateLine(status, starting, useClock());
+  const state = stateLine(status, starting, useClock(), useBroker());
   if (!state) return null;
   return (
     <span className="flex min-w-0 items-start gap-1.5 text-meta text-ink-2" aria-live="polite" data-testid="models-bot-state" data-tone={state.tone}>

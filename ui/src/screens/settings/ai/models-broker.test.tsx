@@ -9,8 +9,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { forgetSharedReads } from "../../../lib/shared-read";
 import { resetEngineView } from "../../../lib/bot-engine";
 import { resetBrokerView } from "../../../lib/ai-broker";
-import { BOT_WAIT_SHOWN_MS, botWaitingLine, doingLine, pausedLines, waitingLine } from "../../../lib/broker-words";
+import { BOT_WAIT_SHOWN_MS, botWaitingLine, doingLine, pausedLines, runStateFor, waitingLine } from "../../../lib/broker-words";
 import { BROKER_QUIET, type AiBrokerInfo } from "../../../lib/ipc/ai-broker";
+import { engineStateWords } from "../../../lib/bot-engine-words";
 import { STATES, seedModels, type ModelsState } from "../../../preview/ai-models";
 import { ModelsPane } from "./ModelsPane";
 
@@ -47,6 +48,13 @@ describe("AJ-E3835: the Models card's broker lines", () => {
     expect(card.textContent).not.toMatch(/lane|apple_builtin|gguf/i);
   });
 
+  it("says Running, not Answering, while the model writes for another job", async () => {
+    const card = await show(STATES.busy!);
+    await waitFor(() => expect(within(card).getByTestId("models-broker-doing").textContent).toBe("Writing a feed summary"));
+    expect(within(card).getByTestId("models-bot-state").textContent).toMatch(/Running/);
+    expect(card.textContent).not.toMatch(/Answering/);
+  });
+
   it("shows nothing while the model is quiet", async () => {
     const card = await show(STATES.inuse!);
     await waitFor(() => expect(within(card).getByTestId("models-bot-today")).toBeTruthy());
@@ -74,6 +82,20 @@ describe("AJ-E3835: the broker's words", () => {
       "Background work waits while this Mac is short of memory",
       "Background work waits while the battery is low",
     ]);
+  });
+
+  it("the run state is the engine's: Answering only for the job on the model", () => {
+    const broker = busy();
+    expect(runStateFor("answering", broker, "chat")).toBe("running");
+    expect(runStateFor("answering", broker, "feed")).toBe("answering");
+    expect(runStateFor("answering", { ...broker, running: { job: "chat", starting: false, since_ms: NOW } }, "chat")).toBe("answering");
+    // No broker reading yet: the engine's word stands; other states as they are.
+    expect(runStateFor("answering", BROKER_QUIET, "chat")).toBe("answering");
+    for (const state of ["off", "idle", "starting", "running", "failed"] as const) expect(runStateFor(state, broker, "chat")).toBe(state);
+    // Bot's header words take the broker the same way.
+    const answering = STATES.busy!.engine!;
+    expect(engineStateWords(answering, false, broker)).toBe("Running");
+    expect(engineStateWords(answering, false)).toBe("Answering…");
   });
 
   it("Bot's header waits a second before saying its question waits, and says for what", () => {

@@ -3,11 +3,13 @@
  * model is doing ("Answering: Bot", "Writing a feed summary"), what waits
  * ("Waiting: 2 feed summaries, the digest"), why background work waits
  * ("Background work waits while this Mac is busy"), and Bot's own
- * waiting line ("Waiting for the feed summary to finish"). Plain job
+ * waiting line ("Waiting for the feed summary to finish"), and the
+ * model's run state as one job says it (`runStateFor`). Plain job
  * names only: never a lane, an engine's or a model's internal name; the
  * machine's word from `machine-words`.
  */
 import type { AiBrokerInfo } from "./ipc/ai-broker";
+import type { AiEngineState } from "../types/generated/AiEngineState";
 import type { AiJob } from "../types/generated/AiJob";
 import type { PauseWhy } from "../types/generated/PauseWhy";
 import { MACHINE_WORD } from "./machine-words";
@@ -85,4 +87,16 @@ export function botWaitingLine(broker: AiBrokerInfo, asking: boolean, now: numbe
   const run = broker.running;
   if (!run || run.job === "chat") return null;
   return `Waiting for ${THE[run.job]} to finish`;
+}
+
+/** The engine's run state as `job` says it. The engine is "answering"
+ * while it writes for any job, so the Models card read "Answering…" over
+ * "Writing a feed summary" (the 0.5.4 critique): the run state is the
+ * engine's, not the job's. Only the job on the model says "answering";
+ * any other reads "running". Without a broker reading, the engine's word
+ * stands. */
+export function runStateFor(state: AiEngineState, broker: AiBrokerInfo, job: AiJob): AiEngineState {
+  if (state !== "answering") return state;
+  const run = broker.running;
+  return run && run.job !== job ? "running" : state;
 }
