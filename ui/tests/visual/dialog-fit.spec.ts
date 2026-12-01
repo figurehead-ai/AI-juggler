@@ -131,12 +131,18 @@ function measure(dialog: Locator, where: "open" | "end" | "middle"): Promise<Mea
     // Reach: the title and close, the first field on open, the last at the end.
     const FIELD = "input:not([type='hidden']), select, textarea, [role='radio'], [role='checkbox'], [role='switch'], [role='combobox']";
     const fields = [...(scroller ?? frame).querySelectorAll(FIELD)].filter(sized);
+    // At the end, the last field the footer could cover: one scrolled
+    // wholly above the body's view has content after it (Rules and MCP
+    // servers' choices, then a diff and the server rows, AJ-E3619 rank 24),
+    // and isn't under the footer. A field cut at the view's foot still fails.
+    const viewTop = scroller ? scroller.getBoundingClientRect().top + scroller.clientTop : -Infinity;
+    const lastField = fields.filter((field) => field.getBoundingClientRect().bottom > viewTop + 0.5).at(-1);
     const labelled = root.getAttribute("aria-labelledby");
     const title = (labelled && document.getElementById(labelled)) || frame.querySelector("h1, h2, h3");
     for (const [name, el] of [
       ["title", title],
       ["close", frame.querySelector("[aria-label='Close']")],
-      [at === "open" ? "first field" : "last field", at === "open" ? fields[0] : at === "end" ? fields.at(-1) : null],
+      [at === "open" ? "first field" : "last field", at === "open" ? fields[0] : at === "end" ? lastField : null],
     ] as const) {
       const why = whole(el);
       if (why) problems.push(`reach: ${at}: ${name} ${why}`);
