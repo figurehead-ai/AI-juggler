@@ -1,6 +1,7 @@
 //! The system keychain, through one door (0.4.1). A run whose `HOME` isn't
-//! this user's home (a lab, a replica, the Floor harness, a test), or one
-//! started with `AIJ_NO_KEYCHAIN=1`, never touches a keychain: no `SecItem`
+//! this user's home (a lab, a replica, the Floor harness, a test), or a
+//! debug or test build started with `AIJ_NO_KEYCHAIN=1`, never touches a
+//! keychain: no `SecItem`
 //! call and no `security` process. macOS looks for the login keychain under
 //! `HOME`; finding none, it starts `SecurityAgent` and offers to create or
 //! reset one, which once nearly reset the maintainer's real keychain.
@@ -13,8 +14,23 @@
 use std::path::Path;
 use std::sync::OnceLock;
 
-/// Forces the no-keychain mode for a whole run (`AIJ_NO_KEYCHAIN=1`).
+/// Forces the no-keychain mode for a whole run (`AIJ_NO_KEYCHAIN=1`), in a
+/// build that honours it ([`ENV_OFF_HONOURED`]).
 pub const ENV_OFF: &str = "AIJ_NO_KEYCHAIN";
+
+/// Whether this build honours [`ENV_OFF`]: debug and test builds only. A
+/// shipped (release) build never reads it (0.5.4 H50): with it, a variable
+/// in the launch environment moved AI Juggler's own secrets (the device
+/// token, the vault key, service keys, the Fleet identity) out of the
+/// Keychain into plain owner-only files. A lab, a replica or the Floor
+/// harness still keeps away from the keychain by its own `HOME`.
+pub const ENV_OFF_HONOURED: bool = cfg!(debug_assertions);
+
+/// [`ENV_OFF`]'s value as this build takes it: read (by `read`) only when
+/// `honoured`, else `None` without reading it.
+fn forced_value(honoured: bool, read: impl FnOnce() -> Option<String>) -> Option<String> {
+    if honoured { read() } else { None }
+}
 
 /// Why this run must not touch a keychain, given its environment.
 #[must_use]
@@ -35,13 +51,13 @@ pub fn off_because(
 }
 
 /// Why this run keeps away from every keychain, or `None` when it may use
-/// the user's. Decided once, from `AIJ_NO_KEYCHAIN`, `HOME` and the user
-/// record.
+/// the user's. Decided once, from `AIJ_NO_KEYCHAIN` (debug and test builds
+/// only, [`ENV_OFF_HONOURED`]), `HOME` and the user record.
 #[must_use]
 pub fn off() -> Option<&'static str> {
     static OFF: OnceLock<Option<&'static str>> = OnceLock::new();
     *OFF.get_or_init(|| {
-        let forced = std::env::var(ENV_OFF).ok();
+        let forced = forced_value(ENV_OFF_HONOURED, || std::env::var(ENV_OFF).ok());
         let home = std::env::var_os("HOME").map(std::path::PathBuf::from);
         off_because(
             forced.as_deref(),
@@ -112,5 +128,29 @@ mod tests {
         );
         assert_eq!(off_because(Some("0"), Some(real), Some(real)), None);
         assert_eq!(off_because(None, Some(real), Some(real)), None);
+    }
+
+    /// 0.5.4 H50: a release build ignores `AIJ_NO_KEYCHAIN`. It doesn't
+    /// even read it, so the user's own run keeps its secrets in the
+    /// Keychain; a debug or test build reads it as before.
+    #[test]
+    fn a_release_build_ignores_aij_no_keychain() {
+        assert_eq!(ENV_OFF_HONOURED, cfg!(debug_assertions));
+        let real = Path::new("/Users/someone");
+        // Release: not read, so the user's own home uses the keychain.
+        let mut read = false;
+        let forced = forced_value(false, || {
+            read = true;
+            Some("1".to_owned())
+        });
+        assert!(!read, "a release build read AIJ_NO_KEYCHAIN");
+        assert_eq!(forced, None);
+        assert_eq!(off_because(forced.as_deref(), Some(real), Some(real)), None);
+        // Debug and test builds: read, and it turns the keychain off.
+        let forced = forced_value(true, || Some("1".to_owned()));
+        assert_eq!(
+            off_because(forced.as_deref(), Some(real), Some(real)),
+            Some("AIJ_NO_KEYCHAIN is set")
+        );
     }
 }
