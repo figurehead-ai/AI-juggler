@@ -69,18 +69,19 @@ export function waitingCount(list: FloorGroup[]): number {
   return list.reduce((n, group) => n + group.apps.reduce((m, app) => m + app.sessions.filter(isWaiting).length, 0), 0);
 }
 
-/** "2 floors · 7 Apps · 4 need you · 3 sessions waiting": Needs you's one
- * count (`needs`, the bell's and Home's number, AJ-E2502), then the
- * sessions waiting in the office; each left out at zero. */
+/** "2 floors · 7 Apps · 4 need you": Needs you's one count (`needs`, the
+ * bell's and Home's number, AJ-E2502, D-117), left out at zero. The
+ * sessions waiting on the Floor are the "Waiting on you" chip's count
+ * right under it, never a second count in this line (0.5.5 J10: "2 need
+ * you · 4 sessions waiting" over "Waiting on you 4" read as two counts of
+ * one thing). */
 export function summary(list: FloorGroup[], needs: number): string {
   const apps = list.reduce((n, group) => n + group.apps.length, 0);
   const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-  const waiting = waitingCount(list);
   return [
     plural(list.length, "floor", "floors"),
     plural(apps, "App", "Apps"),
     needs > 0 ? `${needs} ${needs === 1 ? "needs" : "need"} you` : null,
-    waiting > 0 ? `${plural(waiting, "session", "sessions")} waiting` : null,
   ]
     .filter(Boolean)
     .join(" · ");
