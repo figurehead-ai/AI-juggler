@@ -191,6 +191,8 @@ under D-24.
 
 **Deferred (D-166):** AJ-E1011 — to 0.6 or later, part of a future team or cloud offering, not designed yet.
 
+**Deferred (D-167):** AJ-E1107, AJ-E2022, AJ-E2023, AJ-E2027, AJ-E2312, AJ-E3306, AJ-E3307, AJ-E3401, AJ-E3402, AJ-E3403, AJ-E3404, AJ-E3405, AJ-E3601, AJ-E3603, AJ-E3604, AJ-E3605, AJ-E3606, AJ-E3607, AJ-E3608, AJ-E3609, AJ-E3610, AJ-E3611, AJ-E3612, AJ-E3613, AJ-E3614, AJ-E3615, AJ-E3616, AJ-E3617, AJ-E3618, AJ-E3619, AJ-E3701, AJ-E3702, AJ-E3704, AJ-E3705, AJ-E3708, AJ-E3709, AJ-E3712, AJ-E3804, AJ-E3814, AJ-E3816, AJ-E3833, AJ-E3835 — built; proven by the maintainer's own testing on the 0.5.4 Nightly (2026-12-01 ruling), which Beta waits for; the full walk batch runs in 0.5.5.
+
 **At the Stable promotion (D-156):** AJ-E807, AJ-E1010 — only a Stable promotion can prove them (the sign-off record's first live run, the Stable channel's rollback), so they don't block Beta; at Stable their rehearsal PASS rows are the gate evidence and Promote's record job proves them live.
 
 Accessibility stays proven by the automated gates on every release
