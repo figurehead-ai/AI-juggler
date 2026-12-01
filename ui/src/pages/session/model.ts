@@ -201,6 +201,15 @@ export function isDesktopApp(place: PlaceInfo | undefined, tool: string): boolea
   return place !== undefined && toolSpec(tool).desktop_app === place.app;
 }
 
+/** A desktop app holds it: it runs there (a place that is one, or the
+ * tool's own desktop app, as the header's "Running in the Claude app" and
+ * Where it runs read it: a window's place often has no `kind`), it was
+ * started there, or the backend names that App as its owner. One test for
+ * the reply area's choice and the turn review. */
+export function heldByDesktopApp(model: Pick<SessionModel, "desktop" | "startedIn" | "owner" | "places" | "tool">): boolean {
+  return model.desktop === true || Boolean(model.startedIn) || (model.owner?.startsWith("app:") ?? false) || model.places.some((place) => place.kind === "desktop" || isDesktopApp(place, model.tool));
+}
+
 /** Whether this session may still need picking in its app's sidebar once
  * the app is in front: a tool's own app that Go to it can't open the
  * session in by a link (the Codex app's thread link opens it). */

@@ -12,7 +12,7 @@
  *   own, its tool keeps nothing to resume; another's, never ran here).
  */
 import type { KnownPlaceInfo } from "../../types/generated/KnownPlaceInfo";
-import type { SessionModel } from "./model";
+import { heldByDesktopApp, type SessionModel } from "./model";
 
 type HeldKind = "desktop" | "terminal" | "ended";
 
@@ -29,19 +29,14 @@ interface Held {
 /** The guide's section on it (`docs/guide/sessions-and-the-terminal.md`). */
 export const HELD_GUIDE = "sessions-and-the-terminal#when-ai-juggler-cant-send-to-it";
 
-/** A desktop app holds it: as the turn review's own test reads it. */
-function heldByApp(model: Pick<SessionModel, "desktop" | "startedIn" | "owner" | "places">): boolean {
-  return model.desktop === true || Boolean(model.startedIn) || (model.owner?.startsWith("app:") ?? false) || model.places.some((place) => place.kind === "desktop");
-}
-
 /** What `heldOf` reads of a session. */
-type HeldFacts = Pick<SessionModel, "desktop" | "startedIn" | "owner" | "places" | "live" | "sessionId">;
+type HeldFacts = Pick<SessionModel, "desktop" | "startedIn" | "owner" | "places" | "tool" | "live" | "sessionId">;
 
 /** Why `model` can't be answered here, with `app` the name of the App it
  * is in ("Claude app") and `record` its App's record when known. */
 export function heldOf(model: HeldFacts, app: string, record: Pick<KnownPlaceInfo, "reach"> | undefined): Held {
   const continueTip = "Continue here… opens Switch account… with the CLI Apps first: picking one copies the conversation there, where AI Juggler can send your messages. The original stays as it is.";
-  if (heldByApp(model)) {
+  if (heldByDesktopApp(model)) {
     const said = record?.reach?.track_only.find((part) => part.part === "reply")?.why;
     return {
       kind: "desktop",

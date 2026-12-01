@@ -26,7 +26,7 @@ import { NewMessagesPill } from "./NewMessagesPill";
 import { TurnReview } from "../../components/TurnReview";
 import { useAiJob } from "../../lib/ai-availability";
 import type { ReviewAsk } from "../../lib/ipc/turn-review";
-import { appWords, picksInSidebar, speakerName, type SessionModel } from "./model";
+import { appWords, heldByDesktopApp, picksInSidebar, speakerName, type SessionModel } from "./model";
 import { FeedRefContext } from "./feed-ref";
 import { FindBar, FindButton } from "./FindBar";
 import { ReplyArea } from "./ReplyArea";
@@ -55,8 +55,7 @@ const BANNER: Record<string, string> = {
  * review job covers (the AI query says which). */
 function reviewAskOf(model: SessionModel, last: TurnInfo | undefined, covers: readonly string[] | undefined): ReviewAsk | null {
   if (!last || last.speaker !== "assistant" || last.at_ms === null || model.conversationId === null) return null;
-  const desktop = model.desktop || Boolean(model.startedIn) || model.owner?.startsWith("app:") || model.places.some((place) => place.kind === "desktop");
-  if ((model.live && model.state.working) || desktop || !covers?.includes(model.tool)) return null;
+  if ((model.live && model.state.working) || heldByDesktopApp(model) || !covers?.includes(model.tool)) return null;
   return {
     session_id: model.sessionId,
     account_id: model.profileId,
@@ -163,12 +162,15 @@ function useCardFind(chat: FeedState, feedKey: string | null, enabled: boolean) 
  * the composer for a session AI Juggler can answer, or (AJ-E3404) how
  * it can be answered. */
 function Foot({ chat, model, speaker, onGoTo }: { chat: FeedState; model: SessionModel; speaker: string; onGoTo?: () => void }): JSX.Element {
+  // The question card already says where to answer it and has Go to it:
+  // the choice under it doesn't say so again (one place says where).
+  const answeredAbove = model.live && model.state.asks && onGoTo !== undefined && appWords(model.places[0], model.tool) !== null;
   return (
     <>
       <Bottom chat={chat} model={model} speaker={speaker} onGoTo={onGoTo} />
       {/* AJ-E3404: a session AI Juggler can't send to (one it didn't
           start too) has its choice in the same spot. */}
-      <ReplyArea className="mx-auto w-full max-w-[800px] px-5 pb-4 pt-2" sessionId={model.sessionId} model={model} onGoTo={onGoTo} speaker={speaker} stateKey={`${model.live}:${model.state.working}:${model.state.asks}:${model.state.words}`} />
+      <ReplyArea className="mx-auto w-full max-w-[800px] px-5 pb-4 pt-2" sessionId={model.sessionId} model={model} onGoTo={onGoTo} answeredAbove={answeredAbove} speaker={speaker} stateKey={`${model.live}:${model.state.working}:${model.state.asks}:${model.state.words}`} />
     </>
   );
 }

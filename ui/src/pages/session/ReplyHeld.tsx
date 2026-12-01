@@ -12,6 +12,11 @@
  * known). Calm (D-117): ghost buttons, the page's one filled button stays
  * the header's; "What does this mean?" holds the consequence, an example
  * and the guide's section (PAT-SER).
+ *
+ * While the page's question card shows (it says where to answer it and
+ * has Go to it), the choice says neither again: only Continue here…
+ * stays, the one way out the card doesn't offer (one place says where).
+ * Something typed keeps the whole choice: its Go to copies it first.
  */
 import { useState, type JSX } from "react";
 import { Button } from "../../components/primitives";
@@ -22,7 +27,7 @@ import { useKnownPlaces } from "../../lib/places";
 import { useSubscriptions, type SubscriptionInfo } from "../../lib/subscriptions";
 import { recordPlaceOf, useSessionApp } from "./AccountMenu";
 import { heldOf, HELD_GUIDE } from "./reply-held";
-import type { SessionModel } from "./model";
+import { isDesktopApp, type SessionModel } from "./model";
 import type { KnownPlaceInfo } from "../../types/generated/KnownPlaceInfo";
 
 /** A CLI App to continue in exists: an Account's Apps as the backend
@@ -39,7 +44,7 @@ export function hasCliApp(accounts: readonly SubscriptionInfo[] | null, own: str
 function appPlaceOf(model: SessionModel, places: readonly KnownPlaceInfo[] | null): KnownPlaceInfo | undefined {
   const recorded = recordPlaceOf(model, places);
   if (recorded) return recorded;
-  const open = model.places.find((place) => place.kind === "desktop")?.app_id;
+  const open = model.places.find((place) => place.kind === "desktop" || isDesktopApp(place, model.tool))?.app_id;
   return open ? places?.find((place) => place.app_id === open) : undefined;
 }
 
@@ -48,6 +53,7 @@ export function ReplyHeld({
   draft = "",
   onGoTo,
   onContinue,
+  answeredAbove = false,
 }: {
   model: SessionModel;
   /** What was typed before the route went away: Go to copies it. */
@@ -56,7 +62,9 @@ export function ReplyHeld({
   onGoTo?: () => void;
   /** The page's own Switch account…, CLI Apps first. */
   onContinue: () => void;
-}): JSX.Element {
+  /** The question card above says where to answer it, with Go to it. */
+  answeredAbove?: boolean;
+}): JSX.Element | null {
   const places = useKnownPlaces();
   const app = useSessionApp(model);
   const place = appPlaceOf(model, places);
@@ -77,6 +85,17 @@ export function ReplyHeld({
     );
     goTo();
   };
+  if (answeredAbove && words === "") {
+    if (!canContinue) return null;
+    return (
+      <div className="flex flex-wrap items-center gap-2" data-testid="reply-held" data-held={held.kind} data-folded="true">
+        <Button size="sm" variant="ghost" onClick={onContinue} title="Switch account…, the CLI Apps first" data-testid="reply-held-continue">
+          <IconStateHandover width={14} height={14} aria-hidden="true" />
+          Continue here…
+        </Button>
+      </div>
+    );
+  }
   return (
     <div className="flex flex-col gap-2.5 rounded-xl bg-surface-2 px-4 py-3" data-testid="reply-held" data-held={held.kind}>
       <p className="text-meta leading-snug text-ink-2" data-testid="reply-held-why">

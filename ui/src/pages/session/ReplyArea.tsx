@@ -61,6 +61,7 @@ export function ReplyArea({
   model,
   onGoTo,
   onContinue,
+  answeredAbove = false,
   focusOnOpen = false,
 }: {
   sessionId: string | null;
@@ -77,6 +78,9 @@ export function ReplyArea({
   /** AJ-E3404: Continue here…; by default the page's own Switch account…
    * (its switch list, by the session's switch key), CLI Apps first. */
   onContinue?: () => void;
+  /** AJ-E3404: the question card above already says where to answer it
+   * and has Go to it: the choice keeps only Continue here…. */
+  answeredAbove?: boolean;
   /** AJ-E3405: the quick-reply sheet puts the keyboard in the box. */
   focusOnOpen?: boolean;
 }): JSX.Element | null {
@@ -93,8 +97,9 @@ export function ReplyArea({
   if (!model || (sessionId && caps === null)) return null;
   const switchKey = model.switchSource;
   return (
-    <div className={className} data-testid="reply-area" data-route="none">
-      <ReplyHeld model={model} draft={draft} onGoTo={onGoTo} onContinue={onContinue ?? (() => void focusHandover(switchKey, { cliFirst: true }))} />
+    // Empty when the choice folds to nothing (the question card above has it all).
+    <div className={`${className} empty:hidden`} data-testid="reply-area" data-route="none">
+      <ReplyHeld model={model} draft={draft} onGoTo={onGoTo} answeredAbove={answeredAbove} onContinue={onContinue ?? (() => void focusHandover(switchKey, { cliFirst: true }))} />
     </div>
   );
 }
