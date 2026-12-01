@@ -194,6 +194,8 @@ message PoolSpec {
   // Who may tell whom: every role pair, and the connections that name a
   // member of another Mac.
   repeated PoolTalkRule talk = 12;
+  // The actions the user always allows in this pool (D-28's rules).
+  repeated string always_allowed = 13;
 }
 
 message PoolMemberRule {

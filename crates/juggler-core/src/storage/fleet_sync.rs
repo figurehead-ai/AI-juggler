@@ -262,6 +262,22 @@ impl FleetSyncRepo<'_> {
         )?)
     }
 
+    /// AJ-E1705: this node's latest outbox entry of every record of
+    /// `kind` (what it has said of each, and not withdrawn).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CoreError::Storage`] on SQLite failures.
+    pub fn outbox_of_kind(&self, kind: &str) -> Result<Vec<SyncEntry>, CoreError> {
+        let mut statement = self.conn.prepare(
+            "SELECT seq, kind, record_id, payload, wall_ms FROM fleet_outbox
+              WHERE kind = ?1 ORDER BY seq",
+        )?;
+        let rows = statement.query_map(params![kind], entry_from_row)?;
+        rows.collect::<Result<Vec<_>, _>>()
+            .map_err(CoreError::Storage)
+    }
+
     /// AJ-E1705: one replicated record, with when it arrived.
     ///
     /// # Errors
@@ -467,6 +483,7 @@ mod tests {
             sync.outbox_append("pool_message", id, b"x", 0).unwrap();
         }
         sync.outbox_append("instance", "mac-a/p1", b"x", 0).unwrap();
+        assert_eq!(sync.outbox_of_kind("pool_message").unwrap().len(), 4);
         assert_eq!(sync.outbox_drop("pool_message", "mac-a/p1").unwrap(), 3);
         let left: Vec<String> = sync
             .outbox_since(0, 100)

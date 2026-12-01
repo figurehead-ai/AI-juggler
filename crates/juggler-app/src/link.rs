@@ -773,17 +773,41 @@ fn outbox_deltas(state: &Arc<AppState>, since: u64) -> Vec<proto::TelemetryDelta
     entries
         .into_iter()
         .filter_map(|entry| {
-            proto::SessionDelta::decode(entry.payload.as_slice())
-                .ok()
-                .map(|session| {
-                    delta(
-                        &origin,
-                        entry.seq,
-                        proto::telemetry_delta::Payload::Session(session),
-                    )
-                })
+            // Each record as its kind: an Instance row, or a pool's
+            // content (AJ-E1705; the node still asks per peer).
+            let payload = if crate::features::pools::across_macs::is_pool_kind(&entry.kind) {
+                proto::telemetry_delta::Payload::Pool(
+                    proto::PoolDelta::decode(entry.payload.as_slice()).ok()?,
+                )
+            } else {
+                proto::telemetry_delta::Payload::Session(
+                    proto::SessionDelta::decode(entry.payload.as_slice()).ok()?,
+                )
+            };
+            Some(delta(&origin, entry.seq, payload))
         })
         .collect()
+}
+
+/// AJ-E1705: one pass over the spanning pools now (their rules, the
+/// withdrawals, this Mac's rosters), sent live to the consoles connected.
+pub fn publish_pools(state: &Arc<AppState>) {
+    send_live(
+        state,
+        crate::features::pools::across_macs::sync::sync(state),
+    );
+}
+
+/// Sends sequenced items already in the outbox to the consoles connected
+/// now (the node still asks per peer; one offline catches up later).
+pub(crate) fn send_live(
+    state: &Arc<AppState>,
+    items: impl IntoIterator<Item = proto::TelemetryDelta>,
+) {
+    let live = state.link.telemetry();
+    for item in items {
+        let _ = live.send(item);
+    }
 }
 
 impl NodeHandler for AppNode {
@@ -829,6 +853,7 @@ impl NodeHandler for AppNode {
             return Vec::new();
         };
         let (_, live) = sync_instances(&state);
+        let _ = crate::features::pools::across_macs::sync::sync(&state);
         let origin = crate::commands::local_machine_id(&state).to_string();
         let mut backlog = outbox_deltas(&state, since);
         backlog.extend(live);
@@ -848,6 +873,24 @@ impl NodeHandler for AppNode {
 
     fn telemetry_live(&self) -> tokio::sync::broadcast::Receiver<proto::TelemetryDelta> {
         self.live.subscribe()
+    }
+
+    fn may_send(&self, peer: &PeerAccess, delta: &proto::TelemetryDelta) -> bool {
+        let Some(proto::telemetry_delta::Payload::Pool(pool)) = &delta.payload else {
+            return true;
+        };
+        // AJ-E1705 R3/R5: asked now, for this peer, from the store.
+        self.state.upgrade().is_some_and(|state| {
+            let this_mac = crate::commands::local_machine_id(&state).to_string();
+            state.storage.lock().is_ok_and(|storage| {
+                crate::features::pools::across_macs::sync::may_send(
+                    &storage,
+                    &this_mac,
+                    &peer.machine_id,
+                    pool,
+                )
+            })
+        })
     }
 
     fn execute(
@@ -1881,6 +1924,7 @@ async fn resource_ticker(
         };
         let origin = crate::commands::local_machine_id(&app).to_string();
         let (changed, live_numbers) = sync_instances(&app);
+        let pools = crate::features::pools::across_macs::sync::sync(&app);
         save_delivered(&app);
         // Processes every ~6 s: orphans reach consoles within 10 s.
         let cleanup = tick.is_multiple_of(3).then(|| here::cleanup_delta(&app));
@@ -1914,8 +1958,8 @@ async fn resource_ticker(
                 memory_total_bytes: system.total_memory(),
             }),
         ));
-        for session in changed.into_iter().chain(live_numbers) {
-            let _ = live.send(session);
+        for item in changed.into_iter().chain(live_numbers).chain(pools) {
+            let _ = live.send(item);
         }
     }
 }

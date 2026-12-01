@@ -194,6 +194,7 @@ fn pool_content_travels_only_in_pool_delta_in_exactly_these_fields() {
         "juggler.link.v1.PoolRosterEntry.status_line = 8:String",
         "juggler.link.v1.PoolRosterEntry.tool_id = 6:String",
         "juggler.link.v1.PoolRosterEntry.via_ref = 3:String",
+        "juggler.link.v1.PoolSpec.always_allowed = 13:String",
         "juggler.link.v1.PoolSpec.custom_actions = 4:String",
         "juggler.link.v1.PoolSpec.delivery_stopped = 6:Bool",
         "juggler.link.v1.PoolSpec.hop_limit = 5:Uint32",

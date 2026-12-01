@@ -174,6 +174,26 @@ fn apply(
             })
         });
     }
+    if durable
+        && delta.sequence > 0
+        && let Some(proto::telemetry_delta::Payload::Pool(pool)) = &delta.payload
+    {
+        // AJ-E1705: what this Mac keeps of a pool's content is the pools
+        // feature's call (one writer per record, only spanning pools).
+        synced = state.upgrade().is_some_and(|app| {
+            let this_mac = crate::commands::local_machine_id(&app).to_string();
+            app.storage.lock().is_ok_and(|storage| {
+                crate::features::pools::across_macs::sync::receive(
+                    &storage,
+                    &this_mac,
+                    machine_id,
+                    delta.sequence,
+                    pool,
+                )
+                .is_ok()
+            })
+        });
+    }
     let Ok(mut map) = cache.lock() else {
         return;
     };
@@ -205,9 +225,6 @@ fn apply(
         Some(proto::telemetry_delta::Payload::Catalog(catalog)) => {
             entry.catalog = Some((catalog, now));
         }
-        // AJ-E1705: a pool's content is never kept in memory; what this
-        // Mac keeps of it is the pools feature's to decide.
-        Some(proto::telemetry_delta::Payload::Pool(_)) => {}
         Some(proto::telemetry_delta::Payload::Alert(alert)) => {
             let duplicate = entry.alerts.iter().any(|seen| {
                 seen.at_ms == alert.at_ms
@@ -219,7 +236,8 @@ fn apply(
                 entry.alerts.truncate(10);
             }
         }
-        None => {}
+        // AJ-E1705: a pool's content is never kept in memory (above).
+        Some(proto::telemetry_delta::Payload::Pool(_)) | None => {}
     }
     entry
         .live

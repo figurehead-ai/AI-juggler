@@ -18,6 +18,7 @@
 //!   page at a time ([`members`]).
 
 pub mod access;
+pub mod across_macs;
 pub mod canvas;
 pub mod canvas_words;
 pub mod cards;
@@ -482,5 +483,9 @@ pub fn pool_set_spans_macs_impl(
     let storage = lock_storage_arc(state)?;
     live_pool(&storage, pool_id)?;
     storage.pools().set_spans_macs(pool_id, spans)?;
-    pools_info(&storage)
+    drop(storage);
+    // AJ-E1705 R3: its rules go out now, or its withdrawal does and
+    // nothing it queued is sent: switching off stops it at once.
+    crate::link::publish_pools(state);
+    pools_info(&*lock_storage_arc(state)?)
 }
