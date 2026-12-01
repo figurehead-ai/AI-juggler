@@ -109,7 +109,13 @@ const BEFORE: Record<string, (page: Page) => Promise<void>> = {
     await expect(page.getByTestId("bot-clear")).toBeVisible();
   },
   settings: async (page) => {
+    // At 1280 and 1024 Bot floats over the page (it docks only while the
+    // page keeps 640 px beside it), and a press outside a floating Bot
+    // closes it (AJ-E3834 R2, fe42cee97): the way to Settings is such a
+    // press, so Bot is opened again over Settings, as a user does.
     await goTo(page, "Settings");
+    await expect(page.getByTestId("settings-screen")).toBeVisible();
+    if ((await page.getByTestId("bot-panel").count()) === 0) await page.getByTestId("header-bot").click();
     await expect(page.getByTestId("bot-panel")).toBeVisible();
   },
   menu: async (page) => {
