@@ -47,6 +47,7 @@ verify-static:
     python3 scripts/cleartext_lint.py
     python3 scripts/env_read_lint.py --selftest
     python3 scripts/env_read_lint.py
+    scripts/heavy.sh --selftest
     python3 scripts/helper_identity_lint.py --selftest
     python3 scripts/helper_identity_lint.py
     python3 scripts/migration_clash.py --selftest
