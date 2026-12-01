@@ -503,9 +503,17 @@
 **Research basis**: `docs/research/calm-attention/proposal.md` §(g) phase C; E35's signal table (AJ-E3509).
 **Handover note**: the Floor is native (wgpu); pass the level from the feed (AJ-E3505), never recompute it in the renderer. Mapped and verified 2026-11-30 (`docs/plan/0.5.4-task-fit.md`): STANDS: the walk batch, with its golden frames.
 
-### AJ-E3617 The calm app closed: the classic flag removed, the principles and the guide written, the whole app walked | Status: TODO | Priority P0 | Effort S | Depends: AJ-E3602…AJ-E3616, AJ-E3701
+### AJ-E3617 The calm app closed: the classic flag removed, the principles and the guide written, the whole app walked | Status: IN-PROGRESS (Opus, 2026-11-30: claimed for R1–R3, the flag's removal, PRINCIPLES §15 and the guide's colours page; R4's whole-app walk and R5's colourfulness report are the release walk batch's, D-137) | Priority P0 | Effort S | Depends: AJ-E3602…AJ-E3616, AJ-E3701
 **Goal**: The 0.5 Stable ships one calm look on every screen, documented, with nothing of the old look left.
 **User story**: As the maintainer, I promote 0.5 to Stable knowing no screen was left on the old look and the beta's comparison flag is gone.
+**UI**: yes (one link in the legend; no screen changes look)
+**Usability reasoning** (Opus, 2026-11-30, written before building; re-checked against the built legend in the manifest's R3):
+(1) Anyone who opens the `?` legend at the foot of the rail or on Home to learn what a red ✕, an amber dot or a green tick means, and who wants more than the legend's one line each. The link's words, "What the colours mean", are the guide page's own title and the question they came with.
+(2) A newcomer sees the legend as before, with one quiet accent link under it that opens the guide's page in the browser. The page says the four levels in words first (Broken, Needs you, To review, Calm), what each looks like, what is counted, and that an App's icon is always in full colour. Nothing to choose, set up or download.
+(3) Value: the legend stays short, and the full meaning is one click away instead of nowhere. The page is the one written grammar the legend, PRINCIPLES §15 and the attention-budget test share (proposal §(e)), so they can't drift apart. Removing the hidden classic look changes nothing on screen: it was never offered, and the calm look was already the only one anyone saw.
+(4) Empty: the legend has no state of its own; the link is always there, as the guide is. No network needed to read the legend; the page opens in the browser like the other guide links (Watches, Switch).
+(5) None: no OS prompt. The browser opens through the app's existing guide link, which accepts only the guide's own pages.
+(6) Watch for: the link read as a button that changes something (it is accent words, as Watches' "How watches work"); the page's words and the legend's disagreeing (the page quotes the legend's own words, checked by eye in R3).
 **Requirements**:
 1. The `aij.attention=classic` flag and every code path behind it SHALL be removed before 0.5 goes Stable; AJ-E3601's guard test passes.
 2. PRINCIPLES.md SHALL gain "15. An attention budget" with the four levels and the budget's rules, and its reviewer checklist a line for it.
