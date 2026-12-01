@@ -306,9 +306,8 @@ pub struct FeedPrInfo {
     pub host: String,
     /// The repository's path on it (`owner/repo`).
     pub repo: String,
-    /// Its number.
-    #[ts(type = "number")]
-    pub number: u64,
+    /// Its number (a pull request's link holds at most nine digits).
+    pub number: u32,
     /// Its `https` link (a pull request's shape, checked).
     pub url: String,
     /// Its title, when the command that opened it gave one (redacted).
@@ -350,7 +349,7 @@ impl From<&juggler_adapter::shipped::PullRequest> for FeedPrInfo {
         Self {
             host: pr.host.clone(),
             repo: pr.repo.clone(),
-            number: pr.number,
+            number: u32::try_from(pr.number).unwrap_or(u32::MAX),
             url: pr.url.clone(),
             title: pr.title.clone(),
             state: None,

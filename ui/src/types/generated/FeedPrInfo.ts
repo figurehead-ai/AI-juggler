@@ -14,7 +14,7 @@ host: string,
  */
 repo: string, 
 /**
- * Its number.
+ * Its number (a pull request's link holds at most nine digits).
  */
 number: number, 
 /**
