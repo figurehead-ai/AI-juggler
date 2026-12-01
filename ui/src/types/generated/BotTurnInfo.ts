@@ -7,6 +7,7 @@ import type { BotLooked } from "./BotLooked";
 import type { BotMemoryInfo } from "./BotMemoryInfo";
 import type { BotOutcome } from "./BotOutcome";
 import type { BotPastReminder } from "./BotPastReminder";
+import type { BotRef } from "./BotRef";
 import type { BotRowInfo } from "./BotRowInfo";
 import type { BotScope } from "./BotScope";
 import type { BotShortcut } from "./BotShortcut";
@@ -43,6 +44,10 @@ outcome: BotOutcome,
  * The chip it was asked with.
  */
 scope: BotScope | null, 
+/**
+ * ADR-0040 §7: the chips it was asked with (read again by id).
+ */
+refs?: Array<BotRef>, 
 /**
  * The found rows, at most eight.
  */

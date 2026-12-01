@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AiJobInfo } from "../../lib/ipc/ai";
 import { BOT_NOW, STATES } from "../../preview/bot";
 import { openBot, resetBot } from "../../lib/bot-store";
+import { scopeRefs } from "../../lib/bot-refs";
 
 let job: AiJobInfo | null = null;
 const ready = (info: AiJobInfo | null | undefined) => info?.state === "ready" || info?.state === "waiting";
@@ -64,6 +65,6 @@ describe("This is wrong", () => {
     // same question with its chip, naming it
     fireEvent.click(screen.getByTestId("bot-wrong"));
     fireEvent.click(await screen.findByTestId("bot-ask-again"));
-    await waitFor(() => expect(window.__AIJ_BOT__?.calls).toContainEqual(["bot_ask", { question: asked.question, scope: asked.scope, again: asked.id }]));
+    await waitFor(() => expect(window.__AIJ_BOT__?.calls).toContainEqual(["bot_ask", { question: asked.question, scope: asked.scope, refs: scopeRefs(asked.scope ?? null), again: asked.id }]));
   });
 });

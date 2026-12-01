@@ -400,6 +400,7 @@ pub(super) fn ask(state: &Arc<AppState>, question: &str) -> super::dto::BotTurnI
             question: question.into(),
             scope: None,
             again: None,
+            refs: Vec::new(),
         },
         &super::fake::Fake::new(),
     )
@@ -769,6 +770,7 @@ fn this_is_wrong_marks_the_answer_undo_clears_it_and_ask_again_asks_once_more() 
             question: asked.question.clone(),
             scope: None,
             again: Some(asked.id.clone()),
+            refs: Vec::new(),
         },
         &super::fake::Fake::new(),
     )
@@ -854,6 +856,7 @@ fn a_scope_goes_with_its_ask_and_a_follow_up_that_refers_back() {
             question: "What did api change today?".into(),
             scope: Some(scope.clone()),
             again: None,
+            refs: Vec::new(),
         },
         &super::fake::Fake::new(),
     )
@@ -869,6 +872,7 @@ fn a_scope_goes_with_its_ask_and_a_follow_up_that_refers_back() {
             question: "What did api change today?".into(),
             scope: Some(scope),
             again: None,
+            refs: Vec::new(),
         },
         &super::fake::Fake::new(),
     )

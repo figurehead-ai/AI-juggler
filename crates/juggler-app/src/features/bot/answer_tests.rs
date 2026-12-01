@@ -29,6 +29,7 @@ fn ask_with(state: &Arc<AppState>, fake: &Fake, question: &str) -> BotTurnInfo {
             question: question.into(),
             scope: None,
             again: None,
+            refs: Vec::new(),
         },
         fake,
     )
@@ -977,6 +978,7 @@ fn a_post_s_ask_looks_up_its_record_by_its_key() {
             question: asked.into(),
             scope: Some(super::super::tests::session_chip("s-api")),
             again: None,
+            refs: Vec::new(),
         },
         &fake,
     )

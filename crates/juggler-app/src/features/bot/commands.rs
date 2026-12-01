@@ -68,6 +68,37 @@ fn topic_turns(
         .collect())
 }
 
+/// ADR-0040 §7: the question's chips as kept: at most
+/// [`super::dto::REFS_MAX`], each name cut to a chip's length and through
+/// the secret pass, `at` within the question; an older window's scope as
+/// one ref.
+fn refs_of(input: &BotAskInput) -> Vec<super::dto::BotRef> {
+    let len = u32::try_from(input.question.chars().count()).unwrap_or(u32::MAX);
+    let mut refs: Vec<super::dto::BotRef> = input
+        .refs
+        .iter()
+        .filter(|r| !r.id.trim().is_empty())
+        .take(super::dto::REFS_MAX)
+        .map(|r| super::dto::BotRef {
+            kind: r.kind,
+            id: r.id.chars().take(200).collect(),
+            name: RedactionSecrets.mask(
+                &r.name
+                    .chars()
+                    .take(super::world::NAME_MAX)
+                    .collect::<String>(),
+            ),
+            at: r.at.min(len),
+        })
+        .collect();
+    if refs.is_empty()
+        && let Some(scope) = &input.scope
+    {
+        refs.push(super::dto::BotRef::of_scope(scope));
+    }
+    refs
+}
+
 /// 0.5.2 G31: the scope the topic's newest turn was asked with (`None`
 /// in a New topic, or when it was asked about everything).
 fn last_scope(state: &AppState) -> Option<super::dto::BotScope> {
@@ -204,12 +235,21 @@ fn ask_turn(
     // 0.5.2 G31: the chip is the ask's own (the window drops it once
     // asked); a question that refers back keeps the topic's last scope
     // ("and why did it fail?"), one that doesn't asks about everything.
-    let scope = input.scope.clone().or_else(|| {
-        super::question::refers_back(asked)
-            .then(|| last_scope(state))
-            .flatten()
-    });
+    // ADR-0040 §7: the chips ride as refs; an older window's scope is
+    // read as one ref for one release, and a ref with a scope's kind is
+    // the scope today's look-up reads.
+    let refs = refs_of(input);
+    let scope = input
+        .scope
+        .clone()
+        .or_else(|| refs.iter().find_map(super::dto::BotRef::as_scope))
+        .or_else(|| {
+            super::question::refers_back(asked)
+                .then(|| last_scope(state))
+                .flatten()
+        });
     let mut meta = Meta {
+        refs: refs.clone(),
         scope: scope.clone(),
         lang: reading.lang,
         used: used.iter().map(|(info, _)| info.key.clone()).collect(),

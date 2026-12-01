@@ -244,6 +244,79 @@ pub enum BotScopeKind {
     Account,
 }
 
+/// ADR-0040 §7 (D-162): a reference chip in the question: a record by
+/// its kind and id, never its words pasted as text. The composer holds
+/// the text and the chips apart; `at` is the chip's place in the question,
+/// in characters. The name is as the chip shows it, never sent to the
+/// model as an instruction.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ts_rs::TS)]
+#[ts(export, export_to = "../../../ui/src/types/generated/")]
+pub struct BotRef {
+    /// What it names.
+    pub kind: crate::features::ai::tools::RefKind,
+    /// The owning module's id (a feed post's `n:12`, a session's id, …).
+    pub id: String,
+    /// Its name, as the chip shows it.
+    pub name: String,
+    /// Its place in the question, in characters.
+    pub at: u32,
+}
+
+/// The most chips one question carries.
+pub const REFS_MAX: usize = 5;
+
+impl BotRef {
+    /// The ref an older window's scope chip stands for (read as one ref
+    /// for one release, ADR-0040 §7).
+    #[must_use]
+    pub fn of_scope(scope: &BotScope) -> Self {
+        use crate::features::ai::tools::RefKind;
+        Self {
+            kind: match scope.kind {
+                BotScopeKind::Session => RefKind::Session,
+                BotScopeKind::App => RefKind::App,
+                BotScopeKind::Project => RefKind::Project,
+                BotScopeKind::Pool => RefKind::Pool,
+                BotScopeKind::Account => RefKind::Account,
+            },
+            id: scope.id.clone(),
+            name: scope.name.clone(),
+            at: 0,
+        }
+    }
+
+    /// The scope today's look-up reads for this ref, when it has one (a
+    /// feed post, a task or a memory has none).
+    #[must_use]
+    pub fn as_scope(&self) -> Option<BotScope> {
+        use crate::features::ai::tools::RefKind;
+        let kind = match self.kind {
+            RefKind::Session => BotScopeKind::Session,
+            RefKind::App => BotScopeKind::App,
+            RefKind::Project => BotScopeKind::Project,
+            RefKind::Pool => BotScopeKind::Pool,
+            RefKind::Account => BotScopeKind::Account,
+            RefKind::FeedItem | RefKind::Task | RefKind::Memory => return None,
+        };
+        Some(BotScope {
+            kind,
+            id: self.id.clone(),
+            name: self.name.clone(),
+            sessions: Vec::new(),
+        })
+    }
+
+    /// As the run's ref table holds a chip.
+    #[must_use]
+    pub fn issued(&self) -> crate::features::ai::tools::Issued {
+        crate::features::ai::tools::Issued {
+            kind: self.kind,
+            id: self.id.clone(),
+            name: self.name.clone(),
+        }
+    }
+}
+
 /// How a turn ended.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, ts_rs::TS)]
 #[serde(rename_all = "snake_case")]
@@ -559,6 +632,10 @@ pub struct BotTurnInfo {
     pub outcome: BotOutcome,
     /// The chip it was asked with.
     pub scope: Option<BotScope>,
+    /// ADR-0040 §7: the chips it was asked with (read again by id).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<BotRef>>", optional)]
+    pub refs: Vec<BotRef>,
     /// The found rows, at most eight.
     pub rows: Vec<BotRowInfo>,
     /// How many matched in all ("and 4 more").
@@ -691,8 +768,14 @@ pub struct BotFoundInfo {
 pub struct BotAskInput {
     /// The user's words.
     pub question: String,
-    /// The chip, when one rides on it.
+    /// The chip, when one rides on it (an older window's; read as one
+    /// ref for one release).
     pub scope: Option<BotScope>,
+    /// ADR-0040 §7: the question's reference chips, at most
+    /// [`REFS_MAX`].
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<BotRef>>", optional)]
+    pub refs: Vec<BotRef>,
     /// AJ-E1548 #2: Ask again: the turn whose answer was marked wrong
     /// (its question asked again with a note saying so).
     #[serde(default)]

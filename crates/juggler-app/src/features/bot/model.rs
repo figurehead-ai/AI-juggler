@@ -107,6 +107,7 @@ pub fn ask_for_check(
             question: question.to_owned(),
             scope: None,
             again: None,
+            refs: Vec::new(),
         },
         &live,
     )?;

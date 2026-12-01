@@ -524,6 +524,7 @@ pub(super) fn recorded(
             question: question.to_owned(),
             scope,
             again: None,
+            refs: Vec::new(),
         },
         &model,
     )

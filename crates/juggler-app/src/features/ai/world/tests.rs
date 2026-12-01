@@ -311,6 +311,7 @@ fn ask(state: &Arc<AppState>, question: &str) -> crate::features::bot::dto::BotT
             question: question.into(),
             scope: None,
             again: None,
+            refs: Vec::new(),
         },
         &crate::features::bot::fake::Fake::new(),
     )

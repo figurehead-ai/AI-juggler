@@ -32,6 +32,7 @@ fn ask(state: &Arc<AppState>, question: &str) -> BotOutcome {
             question: question.into(),
             scope: None,
             again: None,
+            refs: Vec::new(),
         },
         &Fake::new(),
     )

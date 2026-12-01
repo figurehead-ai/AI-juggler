@@ -293,6 +293,7 @@ fn a_bot_reminder_turn_read_back_says_whether_it_was_set() {
             question: "remind me in 3 minutes to check api".into(),
             scope: None,
             again: None,
+            refs: Vec::new(),
         },
         &crate::features::bot::fake::Fake::new(),
     )

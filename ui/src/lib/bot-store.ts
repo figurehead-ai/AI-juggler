@@ -13,6 +13,7 @@ import { readKept, keep } from "./local-store";
 import { listeners } from "./listeners";
 import { botAsk, botClear, botFind, botNewTopic, botPage, botStop, previewScope, type BotTopicInfo, type BotTurnInfo } from "./ipc/bot";
 import { errorText } from "./bridge";
+import { scopeRefs } from "./bot-refs";
 import type { BotScope } from "../types/generated/BotScope";
 
 export type { BotScope };
@@ -297,7 +298,7 @@ export async function ask(question?: string, again?: AskAgain): Promise<BotTurnI
   const pending: BotPending = { ask: askId(), question: words, scope, at_ms: Date.now(), stopping: false };
   set({ asking: true, pending, error: null, draft: question === undefined ? "" : state.draft });
   try {
-    const turn = await botAsk(again ? { question: words, scope: again.scope, again: again.turn } : { question: words, scope }, pending.ask);
+    const turn = await botAsk(again ? { question: words, scope: again.scope, refs: scopeRefs(again.scope), again: again.turn } : { question: words, scope, refs: scopeRefs(scope) }, pending.ask);
     // 0.5.2 G31: the chip goes with this ask (the turn keeps it); a
     // follow-up that refers back keeps it on the backend's side, any other
     // question asks about everything (a reminder was drafted about the

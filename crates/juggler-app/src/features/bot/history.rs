@@ -20,6 +20,10 @@ use juggler_core::storage::memory::Turn;
 pub struct Meta {
     /// The chip.
     pub scope: Option<BotScope>,
+    /// ADR-0040 §7: the question's reference chips (ids, kinds and the
+    /// chips' names; read again by id when shown).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub refs: Vec<super::dto::BotRef>,
     /// The question's language.
     #[serde(default)]
     pub lang: BotLang,
@@ -169,6 +173,7 @@ pub fn turn_info(
         lang: meta.lang,
         outcome: BotOutcome::parse(&turn.outcome),
         scope: meta.scope,
+        refs: meta.refs,
         total: meta.total.max(u32::try_from(rows.len()).unwrap_or(0)),
         tallies: meta.tallies,
         rows,
