@@ -200,9 +200,9 @@ function toldOf(card: FeedCard, post: FeedItemInfo, follow: readonly FeedItemInf
   if (card.rolled) {
     const heads = card.things.map(stateOf);
     if (heads.every(isTurnPost)) return { parts: rollupStory(author.place ?? author.name, heads, now), told: null };
-    return { parts: asStory(rollupSentence(card.head.kind, card.things.length, card.head), author), told: null };
+    return { parts: asStory(rollupSentence(card.head.kind, card.things.length, card.head, heads), author), told: null };
   }
-  if (!isTurnPost(post)) return { parts: story(post), told: null };
+  if (!isTurnPost(post)) return { parts: story(post, follow), told: null };
   const told = follow.length > 0 ? threadStory(post, follow, now) : turnStory(post);
   return { parts: [...told.lead, ...told.rest], told };
 }

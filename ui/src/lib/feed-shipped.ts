@@ -72,14 +72,23 @@ function stateWords(pr: FeedPrInfo): string {
   }
 }
 
-/** A `pr` item's story: who opened it, or the state it was seen in. */
-export function prStory(item: FeedItemInfo, who: string): Part[] {
+/** Whether a later state on the card (its follow-ups) settled the pull
+ * request: merged, or closed without a merge. */
+function settledLater(later: readonly FeedItemInfo[]): boolean {
+  return later.some((one) => one.kind === "pr" && (one.facts.pr?.state === "merged" || one.facts.pr?.state === "closed"));
+}
+
+/** A `pr` item's story: who opened it, or the state it was seen in. The
+ * opening card's Auto-fix sentence reads in the past once a later state
+ * on its card (`later`, its follow-ups) says it merged or closed: the
+ * app no longer watches a settled pull request's checks. */
+export function prStory(item: FeedItemInfo, who: string, later: readonly FeedItemInfo[] = []): Part[] {
   const pr = item.facts.pr;
   if (!pr) return [{ text: item.facts.line ?? "A pull request changed." }];
   const chip: Part = { text: item.subject || prWord(pr), chip: "subject" };
   const where = ` in ${repoName(pr.repo)}`;
   if (!pr.state) {
-    const watched = pr.auto_fix ? " The Claude app is watching its checks (Auto-fix)." : "";
+    const watched = !pr.auto_fix ? "" : settledLater(later) ? " The Claude app watched its checks (Auto-fix)." : " The Claude app is watching its checks (Auto-fix).";
     return [{ text: `${who} opened ` }, chip, { text: `${quoted(pr.title)}${where}.${watched}` }];
   }
   return [chip, { text: `${where}${stateWords(pr)}.` }];
@@ -104,6 +113,21 @@ function shippedSentence(item: FeedItemInfo): { text: string; strong?: boolean }
   const commits = item.facts.commits;
   if (item.kind === "commits" && commits) return [{ text: String(commits.count), strong: true }, { text: ` ${commits.count === 1 ? "new commit" : "new commits"}${commits.branch ? ` on ${commits.branch}` : ""}` }];
   return null;
+}
+
+/** A rollup of `commits` items: the folder's commits while its sessions
+ * ran, summed ("12 new commits on feat/export while 3 sessions ran in
+ * web-app"), never said to be an agent's; without every count, no sum
+ * ("new commits while 3 sessions ran"). */
+export function commitsRollup(sessions: string, where: string, heads: readonly FeedItemInfo[]): { text: string; strong?: boolean }[] {
+  const counts = heads.map((one) => one.facts.commits?.count);
+  const tail = [{ text: " while " }, { text: sessions, strong: true }, { text: ` ran${where}` }];
+  if (counts.some((one) => one === undefined)) return [{ text: "new commits" }, ...tail];
+  const total = counts.reduce<number>((sum, one) => sum + (one ?? 0), 0);
+  const branches = new Set(heads.map((one) => one.facts.commits?.branch ?? null));
+  const [branch] = branches;
+  const on = branches.size === 1 && branch ? ` on ${branch}` : "";
+  return [{ text: `${total} ${total === 1 ? "new commit" : "new commits"}`, strong: true }, { text: on }, ...tail];
 }
 
 /** The sentence of a kind told from its own facts (`feed-words`): the

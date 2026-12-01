@@ -223,16 +223,18 @@ const STORIES: Record<string, (item: FeedItemInfo) => StoryPart[]> = {
   task_done: pooled,
   task_review: pooled,
   task_blocked: pooled,
-  // AJ-E3706: a pull request's card, a folder's commits at a session's end.
-  pr: (item) => prStory(item, actor(item)),
+  // AJ-E3706: a folder's commits at a session's end (a pull request's
+  // card is told in `templateStory`, with its later states).
   commits: commitsStory,
   watch: (item) => (item.facts.told && item.subject ? [subject(item.subject), words(` ${item.facts.told} — your watch.`)] : [words(`${item.facts.line ?? "A watch you set was met"} — your watch.`)]),
 };
 
-/** The template's story of one item (R4: no AI, still a story). */
-export function templateStory(item: FeedItemInfo): StoryPart[] {
+/** The template's story of one item (R4: no AI, still a story); `later`
+ * is its card's follow-ups (a pull request's later states). */
+export function templateStory(item: FeedItemInfo, later: readonly FeedItemInfo[] = []): StoryPart[] {
   const session = SESSION_STORIES[item.kind];
   if (session) return session(item, actor(item));
+  if (item.kind === "pr") return prStory(item, actor(item), later);
   const other = STORIES[item.kind];
   // AI Juggler's own notices (This Mac, keep alive, an update, an app
   // found): the line it wrote from the same facts.
@@ -252,13 +254,13 @@ export function setStorySource(next: StorySource | null): void {
 }
 
 /** A post's story: the job's when it gives one that names the same
- * thing, else the template's. */
-export function story(item: FeedItemInfo): StoryPart[] {
+ * thing, else the template's (told with its card's follow-ups, `later`). */
+export function story(item: FeedItemInfo, later: readonly FeedItemInfo[] = []): StoryPart[] {
   const picked = source?.(item) ?? null;
   // A picked story must still name the item's thing (stories from facts
   // only, the usability answer's watch-for): one that doesn't is dropped.
   if (picked && picked.length > 0 && (!item.subject || picked.some((part) => part.chip === "subject" && part.text === item.subject))) return picked;
-  return templateStory(item);
+  return templateStory(item, later);
 }
 
 /** A story as one string (an accessible name, a test). */

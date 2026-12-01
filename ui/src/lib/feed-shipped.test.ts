@@ -8,7 +8,7 @@
 import { describe, expect, it } from "vitest";
 import { feedItem } from "../preview/feed";
 import { attachmentOf, story, storyText } from "./feed-story";
-import { digestWords, said, sentence } from "./feed-words";
+import { digestWords, rollupSentence, said, sentence } from "./feed-words";
 import { turnLine, turnStory } from "./feed-standup";
 import { prLink, shippedClause } from "./feed-shipped";
 import type { FeedItemInfo } from "./ipc/feed";
@@ -53,6 +53,16 @@ describe("a pull request's card", () => {
     expect(storyText(story(prCard(null, { auto_fix: true })))).toContain("The Claude app is watching its checks (Auto-fix).");
   });
 
+  it("says Auto-fix watched, in the past, once a later state on its card merged or closed it", () => {
+    const opened = prCard(null, { auto_fix: true });
+    const later = (state: string) => ({ ...prCard(state), id: `n:9-${state}`, at_ms: NOW - MIN });
+    expect(storyText(story(opened, [later("merged")]))).toBe("Claude app opened PR #142 “Add the export button” in web-app. The Claude app watched its checks (Auto-fix).");
+    expect(storyText(story(opened, [later("closed")]))).toContain("The Claude app watched its checks (Auto-fix).");
+    expect(storyText(story(opened, [later("open")]))).toContain("The Claude app is watching its checks (Auto-fix).");
+    expect(storyText(story(opened))).toContain("is watching its checks");
+    expect(storyText(story(prCard(null), [later("merged")]))).not.toMatch(/Auto-fix/);
+  });
+
   it("says a later state as seen, never a merge time", () => {
     expect(storyText(story(prCard("merged")))).toBe("PR #142 in web-app is merged.");
     expect(storyText(story(prCard("closed")))).toBe("PR #142 in web-app is closed without a merge.");
@@ -77,6 +87,24 @@ describe("a folder's commits at a session's end", () => {
     expect(told).toBe("3 new commits on feat/export while api ran.");
     expect(told).not.toMatch(/committed|it made|agent/);
     expect(storyText(story(commits("", 1)))).toBe("1 new commit on feat/export in web-app while it ran.");
+  });
+});
+
+describe("a rollup of a folder's commits", () => {
+  const head = (subject: string, count: number, branch: string | null = "feat/export") => ({ ...commits(subject, count), id: `n:${subject}`, facts: { ...commits(subject, count).facts, commits: { count, branch } } });
+
+  it("sums the commits while its sessions ran, the folder's, never an agent's", () => {
+    const heads = [head("api", 3), head("web", 1), head("docs", 2)];
+    const told = said(rollupSentence("commits", heads.length, heads[0]!, heads));
+    expect(told).toBe("6 new commits on feat/export while 3 sessions ran in web-app");
+    expect(told).not.toMatch(/committed|times|agent/);
+  });
+
+  it("names no branch when they differ, and no sum when a count is missing", () => {
+    const heads = [head("api", 1, "main"), head("web", 1, "feat/export")];
+    expect(said(rollupSentence("commits", 2, heads[0]!, heads))).toBe("2 new commits while 2 sessions ran in web-app");
+    const bare = { ...heads[1]!, facts: { ...heads[1]!.facts, commits: null } };
+    expect(said(rollupSentence("commits", 2, heads[0]!, [heads[0]!, bare]))).toBe("new commits while 2 sessions ran in web-app");
   });
 });
 

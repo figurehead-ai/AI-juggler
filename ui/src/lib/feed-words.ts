@@ -15,10 +15,9 @@ import type { FeedItemInfo } from "./ipc/feed";
 import type { DigestInfo } from "../types/generated/DigestInfo";
 import type { DigestLineInfo } from "../types/generated/DigestLineInfo";
 import { endAfter } from "./feed-gap-words";
-import { factSentence } from "./feed-shipped";
+import { commitsRollup, factSentence } from "./feed-shipped";
 
-/** A sentence in parts: `strong` is the value (the object's name, a
- * number), drawn semibold; the object's name is its link. */
+/** A sentence in parts: `strong` is the value (the object's name, a number), drawn semibold; the object's name is its link. */
 export interface Part {
   text: string;
   strong?: boolean;
@@ -251,11 +250,12 @@ export function factsLine(item: FeedItemInfo, restart?: FeedItemInfo | null): st
   return parts.length > 0 ? parts.join(" · ") : null;
 }
 
-/** A rollup's sentence: "finished 4 sessions", with its place. */
-export function rollupSentence(kind: string, count: number, head: FeedItemInfo): Part[] {
+/** A rollup's sentence: "finished 4 sessions", with its place (a `commits` rollup sums its `heads`' counts). */
+export function rollupSentence(kind: string, count: number, head: FeedItemInfo, heads: readonly FeedItemInfo[] = [head]): Part[] {
   const sessions = `${count} sessions`;
   const where = head.facts.project ? ` in ${head.facts.project}` : "";
   switch (kind) {
+    case "commits": return commitsRollup(sessions, where, heads);
     case "finished":
       return [plain("finished "), strong(sessions), plain(where)];
     case "worked":
