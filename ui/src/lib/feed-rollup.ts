@@ -12,13 +12,15 @@
  *    again, so a crash is never hidden inside a rollup.
  * 3. **Nothing broken is folded.** The level is part of every rollup key,
  *    and a level-3 thing never joins one, whatever its key says.
+ * 4. **One conversation, one thread** (0.5.5 J2): another app's
+ *    conversation's turns are one thing while each follows the last
+ *    within 2 h, and a rollup never holds one conversation twice.
  *
  * Folded over every page loaded so far, so a rollup that straddles a page
  * boundary is still one card. Pure: the tests hold it to these rules.
  */
 import type { FeedItemInfo } from "./ipc/feed";
 import { same } from "./same";
-import { periodOf } from "./feed-standup";
 
 /** One thing: its items, newest first (`head` is the newest). */
 export interface FeedThing {
@@ -40,23 +42,52 @@ export interface FeedCard {
   rolled: boolean;
 }
 
+/** 0.5.5 J2: the longest gap between two turns of one conversation that
+ * are still one thread: the rollup's own window (`SAME_VERB_MS`, 2 h, in
+ * `features/feed/items.rs`). */
+export const THREAD_GAP_MS = 2 * 3_600_000;
+
+/** The conversation an item is a turn of (another app's session, `c:…`),
+ * or `null`. */
+function conversationOf(item: FeedItemInfo): string | null {
+  return item.coalesce?.startsWith("c:") ? item.coalesce : null;
+}
+
 /** The things, in the feed's order (each where its newest item is). */
 function thingsOf(items: readonly FeedItemInfo[]): FeedThing[] {
   const things: FeedThing[] = [];
   const at = new Map<string, FeedThing>();
+  // A conversation's newest thread so far, and its oldest turn's time.
+  const threads = new Map<string, { thing: FeedThing; oldest: number }>();
   for (const item of items) {
     // AJ-E3713 R2: a task's changes are one thread too, as a session's are.
-    // AJ-E3705 Part B: another app's conversation's turns are one post a
-    // period (this morning, this afternoon…), not one for all time.
     const own = item.coalesce ?? (item.target.task_id ? `task:${item.target.task_id}` : `id:${item.id}`);
-    const key = own.startsWith("c:") ? `${own}@${periodOf(item.at_ms)}` : own;
-    const thing = at.get(key);
+    if (own.startsWith("c:")) {
+      // 0.5.5 J2 (this amends AJ-E3705 Part B's one post a period): another
+      // app's conversation stays one thread while each turn follows the
+      // last within THREAD_GAP_MS, across midnight, 05:00, 12:00 or 17:00
+      // alike; a longer gap starts a new post. Split at the period's edge,
+      // one session's turns at 23:59 and 00:18 read as "2 sessions
+      // overnight" of itself. The newest thread keeps the bare key, so its
+      // card is the same one as new turns arrive.
+      const open = threads.get(own);
+      if (open && open.oldest - item.at_ms <= THREAD_GAP_MS) {
+        if (!open.thing.items.some((one) => one.id === item.id)) open.thing.items.push(item);
+        open.oldest = Math.min(open.oldest, item.at_ms);
+        continue;
+      }
+      const made = { key: open ? `${own}@${item.id}` : own, head: item, items: [item] };
+      threads.set(own, { thing: made, oldest: item.at_ms });
+      things.push(made);
+      continue;
+    }
+    const thing = at.get(own);
     if (thing) {
       if (!thing.items.some((one) => one.id === item.id)) thing.items.push(item);
       continue;
     }
-    const made = { key, head: item, items: [item] };
-    at.set(key, made);
+    const made = { key: own, head: item, items: [item] };
+    at.set(own, made);
     things.push(made);
   }
   return things;
@@ -114,7 +145,11 @@ export function cardsOf(items: readonly FeedItemInfo[]): FeedCard[] {
       for (const [rollup, entry] of open) if (entry.scope === state.scope && rollup !== key && entry.card.head.kind !== state.kind) open.delete(rollup);
     }
     const entry = key ? open.get(key) : undefined;
-    if (entry && entry.card.head.at_ms - state.at_ms <= state.rollup_window_ms) {
+    // 0.5.5 J2: a rollup is of sessions, so never two threads of one
+    // conversation (it would say one session as two).
+    const conversation = conversationOf(thing.head);
+    const twice = conversation !== null && entry !== undefined && entry.card.things.some((one) => conversationOf(one.head) === conversation);
+    if (entry && !twice && entry.card.head.at_ms - state.at_ms <= state.rollup_window_ms) {
       entry.card.things.push(thing);
       entry.card.rolled = true;
       entry.card.level = Math.max(entry.card.level, level);

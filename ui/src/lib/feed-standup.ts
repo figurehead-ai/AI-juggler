@@ -14,8 +14,10 @@
  *   chip moves to the post's meta line; otherwise "<chip>: <lead>".
  * - **The status at the end is code's:** Finished · Stopped halfway · Hit
  *   an error · Needs your call.
- * - **One session's turns in a period** are one post with a thread
- *   (`lib/feed-rollup`); many sessions of one App, the rollup.
+ * - **One session's turns** are one post with a thread while each turn
+ *   follows the last within 2 h (`lib/feed-rollup`; 0.5.5 J2 amends this
+ *   part's one post a period: a clock boundary no longer splits a
+ *   session); many sessions of one App, the rollup.
  * - **The fallback**, for a conversation whose transcript isn't read
  *   (Last messages off, the file gone): how long it was busy and when,
  *   honestly, and to open it.
@@ -251,8 +253,7 @@ function partOf(ms: number): "overnight" | "morning" | "afternoon" | "evening" {
   return hour < 5 ? "overnight" : hour < 12 ? "morning" : hour < 17 ? "afternoon" : "evening";
 }
 
-/** A period's key: its day and its part (one session's turns in one
- * period are one post). */
+/** A period's key: its day and its part. */
 export function periodOf(ms: number): string {
   return `${dayStart(ms)}:${partOf(ms)}`;
 }
@@ -331,9 +332,18 @@ function rolledState(item: FeedItemInfo): string {
  * listed under it (0.5.3 H14: never named twice). */
 export const ROLLUP_NAMED = 3;
 
-export function rollupStory(who: string, items: readonly FeedItemInfo[], now: number = Date.now()): StoryPart[] {
+export function rollupStory(who: string, heads: readonly FeedItemInfo[], now: number = Date.now()): StoryPart[] {
+  // 0.5.5 J2: it counts and names sessions, so each conversation once (its
+  // newest state), never one session's turns as two sessions.
+  const seen = new Set<string>();
+  const items = heads.filter((item) => {
+    const own = item.coalesce ?? item.id;
+    if (seen.has(own)) return false;
+    seen.add(own);
+    return true;
+  });
   const shown = items.slice(0, ROLLUP_NAMED);
-  const parts: StoryPart[] = [words(`${who} had ${items.length} sessions ${periodWords(items[0]!.at_ms, now)}: `)];
+  const parts: StoryPart[] = [words(`${who} had ${plural(items.length, "session")} ${periodWords(items[0]!.at_ms, now)}: `)];
   shown.forEach((item, at) => {
     if (at > 0) parts.push(words(at === shown.length - 1 && items.length === shown.length ? ", and " : ", "));
     parts.push({ text: item.subject, chip: "subject", open: item });
