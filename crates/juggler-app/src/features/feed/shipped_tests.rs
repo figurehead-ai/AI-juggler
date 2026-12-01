@@ -359,6 +359,8 @@ fn an_exact_start_counts_from_the_commit_it_started_at() {
 }
 
 /// A `gh` that leaves a mark when anything runs it.
+// A shell-script stand-in: Unix only (Windows runs `gh` through 0.6's seam).
+#[cfg(unix)]
 fn fake_gh(dir: &std::path::Path) -> (std::path::PathBuf, std::path::PathBuf) {
     use std::os::unix::fs::PermissionsExt as _;
     let mark = dir.join("gh-ran");
@@ -375,6 +377,7 @@ fn fake_gh(dir: &std::path::Path) -> (std::path::PathBuf, std::path::PathBuf) {
     (gh, mark)
 }
 
+#[cfg(unix)]
 #[test]
 fn gh_never_runs_by_itself_only_on_the_users_click() {
     let _one = ONE_AT_A_TIME.lock().unwrap();

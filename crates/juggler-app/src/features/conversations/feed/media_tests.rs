@@ -88,10 +88,13 @@ fn a_picture_is_shown_by_its_offset_and_kept_in_the_registered_cache() {
     // Kept: one owner-only entry in its own folder, listed in Settings.
     let entries = cached(&f);
     assert_eq!(entries.len(), 1);
-    let mode = std::os::unix::fs::PermissionsExt::mode(
-        &std::fs::metadata(&entries[0]).unwrap().permissions(),
-    );
-    assert_eq!(mode & 0o077, 0, "owner only");
+    #[cfg(unix)]
+    {
+        let mode = std::os::unix::fs::PermissionsExt::mode(
+            &std::fs::metadata(&entries[0]).unwrap().permissions(),
+        );
+        assert_eq!(mode & 0o077, 0, "owner only");
+    }
     let info = crate::features::cache::status_impl(&f.state).unwrap();
     let row = info
         .caches

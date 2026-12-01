@@ -164,7 +164,7 @@ fn a_picture_is_read_again_by_its_offset_and_checked() {
     let (path, at) = write(dir.path(), &lines);
     // Read-only: the reader works on a file no one may write.
     let mut perms = std::fs::metadata(&path).unwrap().permissions();
-    std::os::unix::fs::PermissionsExt::set_mode(&mut perms, 0o444);
+    perms.set_readonly(true);
     std::fs::set_permissions(&path, perms).unwrap();
     let before = std::fs::metadata(&path).unwrap();
 
@@ -244,7 +244,9 @@ fn a_codex_picture_file_is_read_only_inside_the_session_folder() {
     std::fs::write(&inside, png(10, 20, 100)).unwrap();
     let outside = dir.path().join("secret.png");
     std::fs::write(&outside, png(1, 1, 100)).unwrap();
-    // A link inside the folder to a file outside it is outside.
+    // A link inside the folder to a file outside it is outside (a symbolic
+    // link needs no privilege only on Unix: Windows checks the rest).
+    #[cfg(unix)]
     std::os::unix::fs::symlink(&outside, work.join("link.png")).unwrap();
     let call = |id: &str, path: &Path| {
         serde_json::json!({"timestamp": AT, "type": "response_item", "payload": {
@@ -266,6 +268,7 @@ fn a_codex_picture_file_is_read_only_inside_the_session_folder() {
     let image = image_at(&path, at[1], 0).unwrap().unwrap();
     assert_eq!(dimensions(&image.bytes), Some((10, 20)));
     assert_eq!(image_at(&path, at[2], 0).unwrap(), Err(Refusal::Outside));
+    #[cfg(unix)]
     assert_eq!(image_at(&path, at[3], 0).unwrap(), Err(Refusal::Outside));
     let gif_read = image_at(&path, at[4], 0).unwrap().unwrap();
     assert_eq!(gif_read.format, ImageFormat::Gif);
