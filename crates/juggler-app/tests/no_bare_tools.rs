@@ -369,7 +369,11 @@ fn no_sign_in_file_is_read() {
         let name = file.to_string_lossy().replace('\\', "/");
         let code = without_comments(&product(&std::fs::read_to_string(&file).unwrap()));
         let owner = name.ends_with(SIGN_IN_MODULE);
-        if !owner && SIGN_IN_FILES.iter().any(|secret| code.contains(secret)) {
+        // A separate test file (`#[cfg(test)] #[path = "…_tests.rs"] mod`)
+        // never ships: a fixture may write an empty sign-in file there so a
+        // test sees it present; `product` cuts only inline test modules.
+        let test_file = name.ends_with("_tests.rs") || name.ends_with("/tests.rs");
+        if !owner && !test_file && SIGN_IN_FILES.iter().any(|secret| code.contains(secret)) {
             found.push(format!(
                 "{name}: names a sign-in file (only {SIGN_IN_MODULE} may)"
             ));

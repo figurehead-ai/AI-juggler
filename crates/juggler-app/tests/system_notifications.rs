@@ -412,7 +412,11 @@ fn a_click_brings_ai_juggler_forward_on_that_session() {
         *opened.lock().unwrap(),
         vec![OpenRequest {
             session_id: Some(id),
-            page: None,
+            // AJ-E3405: the click asks for the quick reply; the window opens
+            // it only while the session still waits with no open ask, else its
+            // page (`quick-reply.test.tsx`: "…a waiting session asks for the
+            // sheet, else its page").
+            page: Some("reply".to_owned()),
             machine_id: None,
             id: None,
         }]

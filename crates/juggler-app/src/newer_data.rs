@@ -74,6 +74,7 @@ const SCHEMA_RELEASES: &[(i64, &str)] = &[
     (53, "0.4.6"),
     (55, "0.5.1"),
     (57, "0.5.2"),
+    (58, "0.5.4"),
 ];
 
 /// The schemas no release stayed on: each came in with a newer one in the
