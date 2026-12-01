@@ -23,6 +23,10 @@
 //! the page shows and says so.
 
 pub mod dto;
+pub mod find;
+pub mod media;
+#[cfg(test)]
+pub(crate) mod test_kit;
 pub(crate) mod watch;
 
 use std::collections::{BTreeSet, HashMap};
@@ -31,10 +35,11 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-use juggler_adapters::conversation_feed::{Lines, Scrub, TurnLog};
+use juggler_adapters::conversation_feed::{FeedTurn, Layout, Lines, Scrub, TurnLog};
 use juggler_adapters::last_turns::{Back, scan_back};
 use juggler_adapters::transcript::is_compressed;
 use juggler_adapters::transcript_tail::TranscriptTail;
+use juggler_core::model::TokenCounts;
 
 use dto::{
     ConversationDeltaInfo, ConversationSnapshotInfo, EarlierPageInfo, layout_name, turn_info,
@@ -69,6 +74,10 @@ pub const FEEDS_KEPT: usize = 8;
 /// even when followed (its pages hear `closed` and follow again).
 pub const FEEDS_MAX: usize = 32;
 
+/// AJ-E3401: prices `tokens` of `model` at a time (epoch ms), at its list
+/// rates; `None` when the model isn't priced.
+pub type Pricer = dyn Fn(&str, i64, TokenCounts) -> Option<f64> + Send + Sync;
+
 /// Where a page's changes go.
 pub trait DeltaSink: Send + Sync {
     /// Sends one change; false when the page can't be reached.
@@ -93,7 +102,7 @@ pub struct FeedKey {
 }
 
 impl FeedKey {
-    fn lines(&self) -> Lines {
+    pub(crate) fn lines(&self) -> Lines {
         if self.subagent.is_some() {
             Lines::Subagent
         } else {
@@ -103,7 +112,7 @@ impl FeedKey {
 }
 
 /// D-14: the patterns a context pack's redaction uses.
-struct Redactor;
+pub(crate) struct Redactor;
 
 impl Scrub for Redactor {
     fn scrub(&self, pieces: &mut [String]) -> u32 {
@@ -139,6 +148,8 @@ pub struct Feed {
     used: Instant,
     /// The last pass read up to its budget: more is waiting.
     behind: bool,
+    /// AJ-E3401: what a turn's tokens cost, when the app prices them.
+    price: Option<Arc<Pricer>>,
 }
 
 /// The generation of a read of `path` (file `file`, read again `resets`
@@ -186,11 +197,21 @@ impl Feed {
             idle_since: Some(now),
             used: now,
             behind: false,
+            price: None,
         })
     }
 
     fn layout(&self) -> &'static str {
         layout_name(self.tail.log().layout())
+    }
+
+    /// A turn on the wire, its tokens priced (AJ-E3401).
+    fn info(&self, turn: &FeedTurn, open: bool, layout: Layout) -> dto::TurnInfo {
+        let mut info = turn_info(turn, self.generation, open, layout);
+        if let Some(price) = &self.price {
+            dto::priced(&mut info, turn, price.as_ref());
+        }
+        info
     }
 
     /// The latest `max` turns on the wire, and where they start.
@@ -204,14 +225,7 @@ impl Feed {
             .iter()
             .enumerate()
             .skip(skip)
-            .map(|(index, turn)| {
-                turn_info(
-                    turn,
-                    self.generation,
-                    index == last && log.last_open(),
-                    layout,
-                )
-            })
+            .map(|(index, turn)| self.info(turn, index == last && log.last_open(), layout))
             .collect();
         let earlier = if skip > 0 {
             shown.first().map(|turn| turn.offset)
@@ -276,6 +290,7 @@ impl Feed {
                 self.resets = fresh.resets;
                 self.tail = fresh.tail;
                 self.status = None;
+                // `price` stays: the same app's rates.
                 self.behind = false;
                 let (turns, earlier) = self.latest(PAGE_MAX);
                 Some(self.change("reset", turns, None, earlier))
@@ -338,14 +353,7 @@ impl Feed {
         let upserts = delta
             .upserts
             .iter()
-            .map(|turn| {
-                turn_info(
-                    turn,
-                    self.generation,
-                    Some(turn.offset) == last && log.last_open(),
-                    layout,
-                )
-            })
+            .map(|turn| self.info(turn, Some(turn.offset) == last && log.last_open(), layout))
             .collect();
         Some(self.change("append", upserts, delta.dropped_before, None))
     }
@@ -377,6 +385,9 @@ pub struct Feeds {
     inner: Mutex<Inner>,
     next: AtomicU64,
     pub(crate) wake: Mutex<Option<std::sync::mpsc::Sender<watch::Wake>>>,
+    /// AJ-E3401: how turns' tokens are priced (the app's price list,
+    /// given on each follow).
+    price: Mutex<Option<Arc<Pricer>>>,
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -385,6 +396,32 @@ fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 }
 
 impl Feeds {
+    /// AJ-E3401: prices turns' tokens with `price` from now on (each feed
+    /// as it is next read).
+    pub fn set_price(&self, price: Arc<Pricer>) {
+        *lock(&self.price) = Some(price);
+    }
+
+    /// AJ-E3401: the transcript `subscription` reads, when its turns are
+    /// still `generation`'s (a detail or a picture is asked for by an
+    /// offset into that read); `None` when the follow ended or the file
+    /// was read again since.
+    #[must_use]
+    pub fn source_of(&self, subscription: u64, generation: u32) -> Option<PathBuf> {
+        let feed = self.feed_of(subscription)?;
+        let feed = lock(&feed);
+        (feed.generation == generation).then(|| feed.path.clone())
+    }
+
+    /// AJ-E3402: the conversation `subscription` reads and its transcript,
+    /// when its turns are still `generation`'s (see [`Self::source_of`]).
+    #[must_use]
+    pub fn read_of(&self, subscription: u64, generation: u32) -> Option<(FeedKey, PathBuf)> {
+        let feed = self.feed_of(subscription)?;
+        let feed = lock(&feed);
+        (feed.generation == generation).then(|| (feed.key.clone(), feed.path.clone()))
+    }
+
     fn feed_of(&self, subscription: u64) -> Option<Arc<Mutex<Feed>>> {
         let inner = lock(&self.inner);
         let key = inner.subscriptions.get(&subscription)?;
@@ -421,8 +458,12 @@ impl Feeds {
             )
         };
         let id = self.next.fetch_add(1, Ordering::Relaxed) + 1;
+        let price = lock(&self.price).clone();
         let snapshot = {
             let mut feed = lock(&feed);
+            if price.is_some() {
+                feed.price = price;
+            }
             // Up to date before it's shown (the others hear the change).
             let resolve = |_: &FeedKey, _: &Path| Some(path.to_path_buf());
             if let Some(delta) = feed.refresh(&resolve, now) {
@@ -487,9 +528,14 @@ impl Feeds {
         };
         // Read with the feed let go: a long scan never holds up its
         // changes.
-        let (path, generation, log) = {
+        let (path, generation, log, price) = {
             let feed = lock(&feed);
-            (feed.path.clone(), feed.generation, feed.tail.log().fresh())
+            (
+                feed.path.clone(),
+                feed.generation,
+                feed.tail.log().fresh(),
+                feed.price.clone(),
+            )
         };
         match scan_back(&path, Some(before), max.clamp(1, PAGE_MAX), &log) {
             Ok(Back::Page(page)) => {
@@ -501,7 +547,13 @@ impl Feeds {
                         .log
                         .turns()
                         .iter()
-                        .map(|turn| turn_info(turn, generation, false, layout))
+                        .map(|turn| {
+                            let mut info = turn_info(turn, generation, false, layout);
+                            if let Some(price) = &price {
+                                dto::priced(&mut info, turn, price.as_ref());
+                            }
+                            info
+                        })
                         .collect(),
                     earlier: page.log.earlier(),
                 }
@@ -670,6 +722,15 @@ pub fn follow_impl(
         .and_then(|max| usize::try_from(max).ok())
         .unwrap_or(PAGE_DEFAULT);
     let kept = state.cache.gate().tier().scale(FEEDS_KEPT);
+    // AJ-E3401: turns' tokens priced at the app's list rates.
+    if let Ok(storage) = state.storage.lock() {
+        let catalog = crate::features::pricing::pricing_catalog(&storage);
+        feeds.set_price(Arc::new(
+            move |model: &str, at: i64, tokens: TokenCounts| {
+                catalog.price_tokens(model, at, tokens)
+            },
+        ));
+    }
     let snapshot = feeds.follow(key, &path, max, sink, kept, Instant::now());
     if snapshot.subscription.is_some() {
         watch::ensure(feeds, state);

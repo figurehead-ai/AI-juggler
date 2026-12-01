@@ -245,7 +245,7 @@ function MoveRow({ move, onChanged }: { move: MoveRecordInfo; onChanged: () => v
           onCancel={() => setAsking(null)}
           onConfirm={() => {
             setAsking(null);
-            act(() => askFirst(move.prompts).then(() => switchMoveUndo(move.move_id)));
+            act(() => askFirst(move.prompts, move.prompts_app).then(() => switchMoveUndo(move.move_id)));
           }}
         />
       )}

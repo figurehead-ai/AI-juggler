@@ -59,8 +59,8 @@ const target = (folder: string, label: string, provider: string, extra: Partial<
 });
 const TARGETS = [
   target("cc-work", "work", "claude-code"),
-  target("app-work", "Work Max", "claude-code", { desktop: true }),
-  target("app-side", "Side", "claude-code", { desktop: true }),
+  target("app-work", "Work Max", "claude-code"),
+  target("app-side", "Side", "claude-code"),
   target("codex", "default", "codex"),
 ];
 const NAMES = ["Claude Code CLI · work", "Claude app · Work Max", "Claude app · Side", "Codex CLI · default"];
@@ -86,7 +86,7 @@ describe("K3: a switch's targets are named by their real Apps", () => {
   });
 
   it("the limit dialog's pick", async () => {
-    setSeam("__AIJ_SWITCH_TARGETS__", [target("app-work", "Work Max", "claude-code", { desktop: true, suggested: true })]);
+    setSeam("__AIJ_SWITCH_TARGETS__", [target("app-work", "Work Max", "claude-code", { suggested: true })]);
     const blocked = instance({ id: "s-1", status: "quota_blocked", account_id: "cc-personal", account_label: "personal", started_at_ms: NOW - 3_600_000 });
     render(<LimitDialog session={blocked} sessions={[blocked]} now={NOW} onContinue={() => {}} onChooseAnother={() => {}} onParked={() => {}} onClose={() => {}} />);
     expect(await screen.findByRole("button", { name: "Continue in Claude app · Work Max" })).toBeTruthy();

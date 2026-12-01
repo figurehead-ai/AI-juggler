@@ -84,7 +84,7 @@ export function SessionUsageTab({
         {models && models.length > 0 ? (
           <ul className="flex flex-wrap gap-2">
             {models.map((model) => (
-              <li key={model} className="rounded-full border border-hairline bg-surface-2 px-2.5 py-0.5 font-mono text-meta text-ink">
+              <li key={model} className="rounded-full border border-frame bg-surface-2 px-2.5 py-0.5 font-mono text-meta text-ink">
                 {model}
               </li>
             ))}
@@ -106,7 +106,7 @@ export function SessionUsageTab({
       <div className="@container w-full" data-testid="session-usage">
         <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-4">
           <Card className="flex items-center gap-4 px-5 py-4" data-testid="session-usage-tokens">
-            <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-hairline bg-surface-2 text-muted">
+            <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-frame bg-surface-2 text-muted">
               <IconUsage width={18} height={18} />
             </span>
             <div className="flex min-w-0 flex-col gap-0.5" data-testid="session-usage-none">

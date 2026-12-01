@@ -208,7 +208,12 @@ pub(crate) fn switch_execute_core(
     // 0.3.5: Desktop continues in the App the user picked (its place id,
     // AJ-E2317), never one found again from the account; CLI (the
     // default) in a terminal.
-    let desktop = desktop_place(state, &sides, destination, target_place)?;
+    let desktop = desktop_place(
+        state,
+        &sides,
+        destination_of(destination, target_place),
+        target_place,
+    )?;
     // AJ-E1304 (D-11): across Providers the conversation REPLAYS into a
     // primed session — one vendor's file is never installed into the
     // other's home.
@@ -556,6 +561,21 @@ fn landed_key(account: &Account, record: &juggler_handover::pipeline::SwitchReco
             .as_deref()
             .unwrap_or_default(),
     )
+}
+
+/// AJ-E213: where a switch continues, from the row the user picked: a
+/// desktop App's row (`target_place`) continues in that App, a CLI App's
+/// in a terminal. A caller that names no App keeps its own `destination`
+/// (walks and tests; CLI when it names none either).
+pub(crate) fn destination_of<'a>(
+    destination: Option<&'a str>,
+    target_place: Option<&str>,
+) -> Option<&'a str> {
+    if target_place.is_some() {
+        Some("desktop")
+    } else {
+        destination.or(Some("cli"))
+    }
 }
 
 /// 0.3.5: the profile a switch continues in when the user picked Desktop

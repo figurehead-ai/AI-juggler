@@ -100,14 +100,14 @@ pub fn tools(looks: &Value, writes: &Value) -> Value {
         {
             "name": "task_update",
             "title": "Say where a task is",
-            "description": format!("Changes a task this session holds (or made, while no one holds it): its status (in_review when it's ready for a look), its words, priority or blockers, or release: true to give it back to the pool with a note for whoever takes it next (at most {NOTE_MAX} characters). The pool's lead may change any task. A reviewer gives its verdict on a task in review: approved (it waits on the person's Approve) or sent_back with a note."),
+            "description": format!("Changes a task this session holds (or made, while no one holds it): its status, its words, priority or blockers. When it's done, or in_review when it's ready for a look, say in note what came of it: one or two plain sentences the user reads in the feed (what was done, what's left, at most {NOTE_MAX} characters). release: true gives it back to the pool, with a note for whoever takes it next. The pool's lead may change any task. A reviewer gives its verdict on a task in review: approved (it waits on the person's Approve) or sent_back with a note."),
             "inputSchema": {
                 "type": "object",
                 "properties": {
                     "task": task,
                     "status": {"type": "string", "enum": UPDATE_STATUSES},
                     "release": {"type": "boolean"},
-                    "note": {"type": "string", "maxLength": NOTE_MAX},
+                    "note": {"type": "string", "maxLength": NOTE_MAX, "description": "With done or in_review: what came of it, for the user. With release: for whoever takes it next. With sent_back: what to change."},
                     "title": {"type": "string", "maxLength": TASK_TITLE_MAX},
                     "body": {"type": "string", "maxLength": BODY_MAX},
                     "acceptance": {"type": "string", "maxLength": ACCEPTANCE_MAX},
@@ -244,7 +244,49 @@ mod tests {
             .unwrap()
             .is_err()
         );
+        // AJ-E3706 (G5): a done with its closing note is one update.
+        let closed = args_of(
+            Call::TaskUpdate,
+            json!({"task": "aj-1", "status": "done", "note": "CSV and JSON both covered."}),
+        )
+        .unwrap()
+        .unwrap();
+        let change = closed.task_change.unwrap();
+        assert_eq!(change.status.as_deref(), Some("done"));
+        assert_eq!(change.note.as_deref(), Some("CSV and JSON both covered."));
         assert!(args_of(Call::Whoami, json!({})).is_none());
+    }
+
+    /// AJ-E3706 (G5): `task_update` invites a closing note when a task is
+    /// done or in review; there is no separate close tool.
+    #[test]
+    fn task_update_invites_a_closing_note() {
+        let tools = super::tools(&json!({}), &json!({}));
+        let names: Vec<&str> = tools
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|tool| tool["name"].as_str())
+            .collect();
+        assert!(
+            !names.iter().any(|name| name.contains("close")),
+            "{names:?}"
+        );
+        let update = tools
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|tool| tool["name"] == "task_update")
+            .unwrap();
+        let words = update["description"].as_str().unwrap();
+        assert!(
+            words.contains("When it's done") && words.contains("say in note what came of it"),
+            "{words}"
+        );
+        let note = update["inputSchema"]["properties"]["note"]["description"]
+            .as_str()
+            .unwrap();
+        assert!(note.starts_with("With done or in_review"), "{note}");
         let list = args_of(Call::TasksList, json!({"ready": true}))
             .unwrap()
             .unwrap();

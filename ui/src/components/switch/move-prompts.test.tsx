@@ -4,7 +4,10 @@
  * before the move starts (nothing quits until it's answered). Not now
  * still moves, and the done screen says how to open the conversation.
  * Undo asks the same way first. The fake gate here is the backend's: the
- * request shows the sheet (`os-prompt://ask`) and returns once answered.
+ * request shows the sheet (`os-prompt://ask`) and returns once answered;
+ * Not now holds for the rest of the run, so a later request shows none
+ * (0.5.4 H24). Each request names the App its link goes to, so the sheet
+ * names that app as macOS will.
  */
 import { act, cleanup, fireEvent, render, waitFor, type RenderResult } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -24,6 +27,10 @@ const gate = vi.hoisted(() => ({
   told: undefined as ((outcome: OsPromptOutcomeInfo) => void) | undefined,
   waiting: new Map<string, (outcome: OsPromptOutcomeInfo) => void>(),
   info: undefined as OsPromptInfo | undefined,
+  /** The App each request named (0.5.4 H24). */
+  apps: [] as (string | null | undefined)[],
+  /** The entries said Not now to this run. */
+  notNow: new Set<string>(),
 }));
 
 vi.mock("../../lib/ipc/os-prompts", async (original) => {
@@ -38,7 +45,12 @@ vi.mock("../../lib/ipc/os-prompts", async (original) => {
       gate.told = handler;
       return () => undefined;
     },
-    osPromptRequest: (id: string) => {
+    osPromptRequest: (id: string, options: { app?: string | null } = {}) => {
+      gate.apps.push(options.app);
+      if (gate.notNow.has(id)) {
+        log.push(`held ${id}`);
+        return Promise.resolve<OsPromptOutcomeInfo>({ id, result: "not_now", status: "not_asked", words: "Nothing was asked." });
+      }
       log.push(`asked ${id}`);
       return new Promise<OsPromptOutcomeInfo>((resolve) => {
         gate.waiting.set(id, resolve);
@@ -48,6 +60,7 @@ vi.mock("../../lib/ipc/os-prompts", async (original) => {
     osPromptAnswer: async (id: string, go: boolean) => {
       log.push(`${go ? "continue" : "not now"} ${id}`);
       const outcome: OsPromptOutcomeInfo = { id, result: go ? "called" : "not_now", status: "asked", words: "Asked." };
+      if (!go) gate.notNow.add(id);
       gate.waiting.get(id)?.(outcome);
       gate.waiting.delete(id);
       if (go) gate.told?.(outcome);
@@ -100,6 +113,7 @@ const OFFER: MoveOfferInfo = {
   bytes: 1_000_000,
   app: true,
   prompts: [LINKS],
+  prompts_app: "claude-app",
   carried: [],
   stays: [],
 };
@@ -119,6 +133,8 @@ const DECLINED: MoveDoneInfo = {
 beforeEach(async () => {
   log.length = 0;
   gate.waiting.clear();
+  gate.apps.length = 0;
+  gate.notNow.clear();
   gate.info = SHEET;
   Object.assign(window, { __AIJ_SWITCH_PREFLIGHT__: undefined });
   const sample = await switchPreflight("sess-1", "p-1");
@@ -165,6 +181,7 @@ describe("Move's system prompts (0.5.1 F93)", () => {
     expect(view.getByTestId("switch-move-confirm")).toHaveProperty("disabled", true);
     fireEvent.click(view.getByTestId("os-prompt-continue"));
     await waitFor(() => expect(log).toEqual([`asked ${LINKS}`, `continue ${LINKS}`, "move"]));
+    expect(gate.apps, "the request names the App the link goes to").toEqual(["claude-app"]);
   });
 
   it("Not now still moves, and the done screen says how to open the conversation, with Open", async () => {
@@ -186,18 +203,17 @@ describe("Move's system prompts (0.5.1 F93)", () => {
     expect(view.queryByTestId("os-prompt-sheet")).toBeNull();
   });
 
-  it("Undo after the move asks again first (Not now was no answer for good), before anything quits", async () => {
+  it("Undo after the move asks the backend first, before anything quits; Not now holds, so no second sheet (0.5.4 H24)", async () => {
     const view = await moveClicked();
     fireEvent.click(view.getByTestId("os-prompt-not-now"));
     await waitFor(() => expect(view.getByTestId("switch-moved")).toBeTruthy());
     fireEvent.click(view.getByTestId("os-prompt-done"));
     log.length = 0;
     fireEvent.click(view.getByTestId("switch-moved-undo"));
-    await waitFor(() => expect(view.getByTestId("os-prompt-sheet")).toBeTruthy());
-    expect(log).toEqual([`asked ${LINKS}`]);
-    fireEvent.click(view.getByTestId("os-prompt-not-now"));
     await waitFor(() => expect(view.getByTestId("switch-undone")).toBeTruthy());
-    expect(log).toEqual([`asked ${LINKS}`, `not now ${LINKS}`, "undo"]);
+    expect(log).toEqual([`held ${LINKS}`, "undo"]);
+    expect(view.queryByTestId("os-prompt-sheet")).toBeNull();
+    expect(gate.apps).toEqual(["claude-app", "claude-app"]);
   });
 });
 
@@ -221,6 +237,7 @@ describe("the Moves door's Undo (0.5.1 F93)", () => {
     backup_exact: true,
     recovered: null,
     prompts: [LINKS],
+    prompts_app: "claude-app",
     timeline: [],
     kept: [],
   };
@@ -240,5 +257,6 @@ describe("the Moves door's Undo (0.5.1 F93)", () => {
     expect(view.queryByTestId("move-undo-confirm")).toBeNull();
     fireEvent.click(view.getByTestId("os-prompt-continue"));
     await waitFor(() => expect(log).toEqual([`asked ${LINKS}`, `continue ${LINKS}`, "undo"]));
+    expect(gate.apps, "Undo's request names the App it goes back to").toEqual(["claude-app"]);
   });
 });

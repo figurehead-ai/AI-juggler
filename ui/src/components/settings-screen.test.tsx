@@ -159,7 +159,8 @@ describe("Settings — Account & Cloud", () => {
     const view = render(<SettingsScreen focusCloud />);
     fireEvent.click(await view.findByTestId("cloud-unlink"));
     const sheet = view.getByTestId("cloud-unlink-confirm");
-    expect(sheet.textContent).toContain("Everything stored on this Mac stays");
+    // AJ-E3619 rank 15: the compact confirm, what stays as a fact.
+    expect(sheet.textContent).toContain("Everything stored on this Mac, and backups already on figurehead.ai until you delete them");
     expect(document.activeElement?.textContent).toBe("Cancel");
     await act(async () => {
       fireEvent.click(view.getByTestId("cloud-unlink-yes"));

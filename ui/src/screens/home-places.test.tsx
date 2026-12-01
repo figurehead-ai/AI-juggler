@@ -21,6 +21,7 @@ import type { LaunchRecipeInfo } from "../types/generated/LaunchRecipeInfo";
 import { chooseApp } from "../lib/new-session-choice";
 import type { InstanceInfo } from "../types/generated/InstanceInfo";
 import { needsFor } from "../test/needs-kit";
+import * as quick from "../lib/quick-reply";
 import { keptShape, NEEDS_PLACE } from "../lib/needs-place";
 import { feedItem } from "../preview/feed";
 
@@ -163,7 +164,8 @@ describe("Home, desktop first", () => {
     // D-118's card: who and where first ("Claude app · Work Max  payments-api").
     expect(first.textContent).toContain("Claude app · Work Max");
     expect(first.textContent).toContain("payments-api");
-    expect(within(first).getByRole("button", { name: /^Open its page/ })).toBeTruthy();
+    // AJ-E3405: it waits on you with no open ask: its primary replies.
+    expect(within(first).getByRole("button", { name: /^Reply to/ })).toBeTruthy();
     expect(within(first).getByRole("button", { name: /^Switch account/ })).toBeTruthy();
     const limit = view.getByTestId("home-need-limit");
     fireEvent.click(within(limit).getByRole("button", { name: /^Switch account/ }));
@@ -177,7 +179,8 @@ describe("Home, desktop first", () => {
     expect(view.getByTestId("home-counts").textContent).toContain("2 to review");
   });
 
-  it("a session's need opens its page; its ↗ (and ⌘↩) goes to its app, and only while it's open", async () => {
+  it("a session's need opens its quick reply (AJ-E3405); its ↗ (and ⌘↩) goes to its app, and only while it's open", async () => {
+    const reply = vi.spyOn(quick, "openQuickReply").mockImplementation(() => undefined);
     const goToConversation = vi.fn();
     const openConversation = vi.fn();
     seams().__AIJ_FIXTURE__ = { conversations: placesConversations(NOW) };
@@ -192,15 +195,16 @@ describe("Home, desktop first", () => {
     const needs = await view.findByTestId("home-needs");
     await waitFor(() => expect(needs.querySelector("[data-first='true']")?.textContent).toContain("Migrate the billing webhooks"));
     const first = needs.querySelector<HTMLElement>("[data-first='true']")!;
-    fireEvent.click(within(first).getByRole("button", { name: /^Open its page/ }));
-    expect(openConversation).toHaveBeenCalledWith(expect.objectContaining({ id: "outside-3" }));
+    fireEvent.click(within(first).getByRole("button", { name: /^Reply to/ }));
+    expect(reply).toHaveBeenCalledWith(expect.objectContaining({ kind: "conversation", id: "outside-3" }));
+    expect(openConversation).not.toHaveBeenCalled();
     expect(goToConversation).not.toHaveBeenCalled();
     // Always shown on a need, named for where it goes.
     const arrow = within(first).getByRole("button", { name: "Go to it in Claude app · Work Max" });
     fireEvent.click(arrow);
     expect(goToConversation).toHaveBeenCalledTimes(1);
-    expect(openConversation).toHaveBeenCalledTimes(1);
-    fireEvent.keyDown(within(first).getByRole("button", { name: /^Open its page/ }), { key: "Enter", metaKey: true });
+    expect(openConversation).not.toHaveBeenCalled();
+    fireEvent.keyDown(within(first).getByRole("button", { name: /^Reply to/ }), { key: "Enter", metaKey: true });
     expect(goToConversation).toHaveBeenCalledTimes(2);
     // AI Juggler's own session: its page is where it runs, so no ↗.
     // Named by the shared short name (never "main", the rc12 walk; D-96:
@@ -208,6 +212,7 @@ describe("Home, desktop first", () => {
     const own_ = [...needs.querySelectorAll<HTMLElement>("[data-home-item]")].find((item) => /ai-juggler · started /.test(item.textContent ?? ""))!;
     expect(own_).toBeTruthy();
     expect(within(own_).queryByRole("button", { name: /^Go to it/ })).toBeNull();
+    reply.mockRestore();
   });
 
   it("Runway by account: each with its profiles; the way to measure one that isn't", async () => {
@@ -276,33 +281,35 @@ describe("Home, desktop first", () => {
     spy.mockRestore();
   });
 
-  it("stacks under 860 px of main area, the feed first, with Apps & runway ↓ in the head; a strip of App icons under 640 (AJ-E3701 R4)", async () => {
-    const width = (px: number) => vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ width: px, height: 800, top: 0, left: 0, right: px, bottom: 800, x: 0, y: 0, toJSON: () => ({}) });
-    const spy = width(816); // a 1120 px window with the rail open
+  it("under 860 px of main area the right column folds to its edge beside the feed, never stacked under it, keeping Your apps' icons; the edge floats the column (AJ-E2114 R2, H17)", async () => {
+    const spy = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ width: 816, height: 800, top: 0, left: 0, right: 816, bottom: 800, x: 0, y: 0, toJSON: () => ({}) });
     const view = home([], placesConversations(NOW));
     const root = await view.findByTestId("home");
-    expect(root.dataset.layout).toBe("stacked");
-    expect(view.getByTestId("home-side-link").textContent).toBe("Apps & runway ↓");
-    // The feed first, then Apps and Runway below it.
-    expect(view.getByTestId("home-main").compareDocumentPosition(view.getByTestId("home-side")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(await view.findAllByTestId("home-app-tile")).not.toHaveLength(0);
-    spy.mockRestore();
-    cleanup();
-    const narrow = width(600);
-    const strip = home([], placesConversations(NOW));
-    const icons = await strip.findByTestId("home-apps-strip");
-    // PAT-COLOR-4: every icon in full colour, the not-running ones too
-    // (they were faded to 70 %); they follow a divider, said "Start …".
-    await waitFor(() => expect(icons.querySelectorAll("[data-group='not-running']").length).toBeGreaterThan(0));
+    expect(root.dataset.layout).toBe("narrow");
+    expect(view.getByTestId("home-columns").dataset.side).toBe("collapsed");
+    expect(view.queryByTestId("home-side-link")).toBeNull();
+    // The column isn't drawn under the feed: only its edge, beside it.
+    expect(view.queryByTestId("home-side")).toBeNull();
+    const edge = view.getByTestId("side-edge");
+    expect(edge.dataset.page).toBe("home");
+    // Its App icons stay one click away, upright, every one in full colour (PAT-COLOR-4).
+    const icons = await within(edge).findByTestId("home-apps-strip");
+    expect(await within(icons).findAllByTestId("home-app-tile")).not.toHaveLength(0);
     expect(Array.from(icons.querySelectorAll("*")).filter((element) => /\bopacity-/.test(element.getAttribute("class") ?? ""))).toEqual([]);
-    const after = Array.from(icons.querySelectorAll("[data-group='not-running']"));
-    expect(after[0]!.className).toContain("border-l");
-    expect(after.slice(1).every((element) => !element.className.includes("border-l"))).toBe(true);
-    expect(icons.querySelector("[data-group='not-running']")!.compareDocumentPosition(icons.querySelector("[data-testid='home-app-tile']")!) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
-    narrow.mockRestore();
+    // Folded, the edge's toggle is the one control (no header toggle beside it).
+    const toggle = within(edge).getByTestId("side-edge-toggle");
+    expect(view.queryByTestId("side-toggle")).toBeNull();
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(toggle);
+    const float = await view.findByTestId("side-float");
+    expect(within(float).getByTestId("home-runway")).toBeTruthy();
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    fireEvent.keyDown(window, { key: "Escape" });
+    await waitFor(() => expect(view.queryByTestId("side-float")).toBeNull());
+    spy.mockRestore();
   });
 
-  it("the strip keeps the list's order: a running App with nothing open among the running, then after a divider what isn't running, every icon in full colour (PAT-COLOR-4)", async () => {
+  it("the edge's icons keep the list's order: a running App with nothing open among the running, then after a divider what isn't running, every icon in full colour (PAT-COLOR-4)", async () => {
     const place = (id: string, instance: string, pid: number | null) => ({ id, app_id: "claude-app", app: "Claude", instance, profile: instance, label: `Claude · ${instance}`, app_pid: pid, lost: false, keep_alive: false, paused: null, account_id: null, seen_ms: NOW, cannot_start: null, recent: [], found: false });
     seams().__AIJ_PLACES__ = { places: [place("app:claude-app:/p/Down", "Down", null), place("app:claude-app:/p/Up", "Up", 4242)] };
     const narrow = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ width: 600, height: 800, top: 0, left: 0, right: 600, bottom: 800, x: 0, y: 0, toJSON: () => ({}) });
@@ -314,8 +321,8 @@ describe("Home, desktop first", () => {
     expect(up.getAttribute("data-group")).toBeNull();
     expect(down.getAttribute("data-group")).toBe("not-running");
     expect(up.compareDocumentPosition(down) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(down.className).toContain("border-l");
-    expect(up.className).not.toContain("border-l");
+    expect(down.className).toContain("border-t");
+    expect(up.className).not.toContain("border-t");
     expect(Array.from(icons.querySelectorAll("*")).filter((element) => /\bopacity-/.test(element.getAttribute("class") ?? ""))).toEqual([]);
     narrow.mockRestore();
   });

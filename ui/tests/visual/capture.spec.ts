@@ -19,7 +19,7 @@ import { EXAMPLE_GITHUB_OFFER } from "../../src/preview/mcp-secret-offer";
 import { EXAMPLE_SETUP_NOTES, EXAMPLE_SETUP_NOTES_HANDOVER } from "../../src/preview/switch-setup";
 import { EXAMPLE_MOVE_OFFER } from "../../src/preview/switch-move";
 import { previewMac } from "../../src/preview/processes-fixture";
-import { allStatuses, honestEmpty, openRailGroup, readyHome, goTo, groupBy, openFilters, openSwitch, expectRail, openRailList, settingsPane, onlyMac, projectBoardByDefault, terminalDrawn, NARROW_RAIL_PX, switchRows, openRailSession } from "./fixtures";
+import { allStatuses, honestEmpty, openRailGroup, readyHome, goTo, groupBy, openFilters, openSwitch, expectRail, openRailList, settingsPane, onlyMac, projectBoardByDefault, terminalDrawn, NARROW_RAIL_PX, switchRows, openRailSession, showSessionSide } from "./fixtures";
 import { away, digestFeed } from "./fixtures/home-feed";
 
 // AJ-E2104: these galleries read the project board, every status drawn.
@@ -666,13 +666,14 @@ test.describe(() => {
   test.use({ locale: "en-US", timezoneId: "UTC" });
 
   // The renewal each tier puts on the Account's header (lib/renewal.ts): a
-  // date further off in its words, 7 days or fewer as its ⚠/⛔ chip
-  // (AJ-E411); `null`: no date, so no renewal at all — never a guess, D-12.
+  // date further off in its words, 7 days or fewer as its quiet chip
+  // (AJ-E411; H35: a note's calendar glyph, never ⚠/⛔); `null`: no date,
+  // so no renewal at all — never a guess, D-12.
   for (const [name, days, words, chip] of [
     ["date-only", 20, /Renews (?!in |tomorrow)\S/, null],
     ["countdown", 10, "Renews in 10 days", null],
-    ["warning", 6, "⚠ Renews in 6 days", "warning"],
-    ["danger", 0, "⛔ Renewal date passed", "danger"],
+    ["warning", 6, "Renews in 6 days", "warning"],
+    ["danger", 0, "Renewal date passed", "danger"],
     ["unknown", null, null, null],
   ] as const) {
     test(`renewal — Account Overview ${name} state`, async ({ page }) => {
@@ -1466,12 +1467,12 @@ for (const state of [
           await expect(stopped).toContainText(":5173 is free.");
         } else if (state === "windows-wording") {
           await expect(page.getByTestId("kill-platform-8123")).toContainText(
-            "a stop is immediate",
+            "At once: this system has no waiting time",
           );
         } else {
           await expect(page.getByTestId("kill-ready-8123")).toBeVisible();
           await expect(page.getByTestId("kill-confirm-8123")).toContainText(
-            "Stop vite (PID 8123) and free :5173",
+            "Stop vite and free :5173",
           );
         }
         await page.screenshot({
@@ -1522,7 +1523,8 @@ for (const theme of THEMES) {
         __AIJ_CLEANUP_TIERS__: { tier1_opt_in: false, tier2_opt_in: false },
       });
       await openWorkAppSettings(page);
-      await expect(page.getByTestId("account-tier-toggles")).toBeVisible();
+      // AJ-E3619 (rank 7): Tidying up is its own section of switch rows.
+      await expect(page.getByTestId("account-cleanup-toggle")).toBeVisible();
       await expect(page.getByTestId("account-cleanup-toggle")).toContainText(
         "Automatically tidy left-behind dev servers",
       );
@@ -1532,7 +1534,7 @@ for (const theme of THEMES) {
       // D-62 (AJ-E3204): the toggles live in its App's Settings, in the
       // folder's settings section.
       await frameOn(page.getByTestId("account-settings"));
-      await expect(page.getByTestId("account-tier-toggles")).toBeInViewport();
+      await expect(page.getByTestId("account-cleanup-toggle")).toBeInViewport();
       await page.screenshot({
         path: resolve(GALLERY, `21-tiers/toggles-off-${vp.name}-${theme}.png`),
       });
@@ -1543,15 +1545,10 @@ for (const theme of THEMES) {
         __AIJ_CLEANUP_TIERS__: { tier1_opt_in: true, tier2_opt_in: true },
       });
       await openWorkAppSettings(page);
-      await expect(page.getByTestId("account-tier-toggles")).toBeVisible();
-      await expect(
-        page.getByTestId("account-cleanup-toggle").locator("input"),
-      ).toBeChecked();
-      await expect(
-        page.getByTestId("account-tier2-toggle").locator("input"),
-      ).toBeChecked();
+      await expect(page.getByTestId("account-cleanup-toggle-switch")).toBeChecked();
+      await expect(page.getByTestId("account-tier2-toggle-switch")).toBeChecked();
       await frameOn(page.getByTestId("account-settings"));
-      await expect(page.getByTestId("account-tier-toggles")).toBeInViewport();
+      await expect(page.getByTestId("account-cleanup-toggle")).toBeInViewport();
       await page.screenshot({
         path: resolve(GALLERY, `21-tiers/toggles-on-${vp.name}-${theme}.png`),
       });
@@ -2707,6 +2704,9 @@ for (const theme of THEMES) {
       await expectRail(page); // D-25: the list, or its icon column when narrow
       // The session the first card is for (the folded rail lists by place).
       await page.getByTestId("rail").locator('[data-instance-id="sess-1"]').first().click();
+      // The card is the switch card's, in the side column: at 800 px the
+      // column folds to its edge (AJ-E2114), floated as a user opens it.
+      await showSessionSide(page);
     };
 
     test(`switch-back — suggestion card (verbatim, suggest-only) — ${vp.name} — ${theme}`, gate("30-switchback"), async ({ page }) => {
@@ -3476,9 +3476,8 @@ for (const theme of THEMES) {
         path: resolve(GALLERY, `37-flows/b1-tiles-${vp.name}-${theme}.png`),
         fullPage: true,
       });
-      await page
-        .getByRole("button", { name: /Work in ai-juggler.*Last used with Work Max/ })
-        .click();
+      await page.getByRole("radio", { name: "ai-juggler" }).check();
+      await page.getByTestId("new-project-continue").click();
       // Step 2 (0.5.1 F68): New session on that folder, its App chosen
       // with its why, as New session always says it.
       await expect(page.getByTestId("new-session-sheet")).toBeVisible();
@@ -3517,7 +3516,9 @@ for (const theme of THEMES) {
       await expect(page.getByRole("button", { name: "New project" }).first()).toBeVisible();
       await page.keyboard.press("Meta+Shift+N");
       await expect(page.getByRole("heading", { name: "New project" })).toBeVisible();
-      await page.getByRole("button", { name: /Work in ai-juggler/ }).click();
+      // AJ-E3619 rank 24 (D-127): with no App, Continue isn't offered; the
+      // detour shows from the start.
+      await expect(page.getByTestId("new-project-continue")).toHaveCount(0);
       await expect(page.getByTestId("no-account-detour")).toBeVisible();
       // AJ-E3201: what's set up is an app (a folder is its CLI App).
       await page.getByTestId("no-account-detour").getByRole("button", { name: "Add an app" }).click();
@@ -3621,11 +3622,14 @@ for (const theme of THEMES) {
       await expect(cards).not.toContainText("Verified against");
       await expect(cards).not.toContainText("Terminal");
       await expect(cards).toContainText("one session at a time");
-      await expect(cards).toContainText("Install Gemini CLI →");
+      // AJ-E3619: a tool not installed is never a choice; More tools lists it with its install page.
+      await expect(cards.getByTestId("add-more-toggle")).toContainText("not on this Mac");
       await page.screenshot({
         path: resolve(GALLERY, `38-flows-cde/c-provider-cards-${vp.name}-${theme}.png`),
         fullPage: true,
       });
+      await cards.getByTestId("add-more-toggle").click();
+      await expect(cards).toContainText("Install Gemini CLI");
     });
 
     // The 0.0.11 report: Codex found, its version check failed (opened
@@ -3792,7 +3796,6 @@ const NORMAL_INSPECT = {
   folders: [
     { name: "projects/", bytes: 40_000_000 },
     { name: "settings.json", bytes: 60 },
-    { name: ".credentials.json", bytes: 40 },
   ],
   truncated: false,
   ceiling_bytes: 2_147_483_648,
@@ -3800,6 +3803,7 @@ const NORMAL_INSPECT = {
   already_managed: false,
   login: "logged_in",
   keychain_bound: true,
+  kept_back: [],
 };
 
 // AJ-E1022: the folder import is first run's own step now (the old
@@ -3831,7 +3835,9 @@ const openConfirmSource = async (
   await page.getByTestId("welcome-get-started").click();
   await expect(page.getByTestId("first-run-found")).toBeVisible();
   // AJ-E1545: the wizard's Your apps says "Add from another folder…".
-  await page.getByRole("button", { name: "Add from another folder…" }).click();
+  // AJ-E3619 rank 5: it is in the wizard's "Other ways to add" menu.
+  await page.getByRole("button", { name: /Other ways to add/ }).click();
+  await page.getByRole("menuitem", { name: "Add from another folder…" }).click();
   await expect(page.getByTestId("first-run-folder-check")).toBeVisible();
 };
 
@@ -3845,7 +3851,6 @@ for (const theme of THEMES) {
       const panel = page.getByTestId("first-run-folder-check");
       await expect(panel).toContainText("128 files");
       await expect(page.getByTestId("first-run-folder-keychain")).toContainText("macOS Keychain");
-      await panel.getByText("What's in it").click();
       await expect(page.getByTestId("source-breakdown")).toContainText("projects/");
       await page.screenshot({
         path: resolve(GALLERY, `39-import/f-normal-${vp.name}-${theme}.png`),
@@ -3986,6 +3991,8 @@ for (const theme of THEMES) {
       // (its More) first; the tool itself opens the fresh account.
       const chooser = page.getByRole("dialog", { name: "Add an app: which tool?" });
       await chooser.getByTestId("provider-card").filter({ hasText: "Claude Code" }).getByTestId("provider-choose").click();
+      // AJ-E3619: a card chooses; the one primary goes on.
+      await chooser.getByTestId("provider-continue").click();
       await expect(page.getByTestId("first-run-fresh")).toBeVisible();
       await expect(page.getByTestId("first-run-fresh-name")).toHaveValue(/^Claude Code/);
       await page.screenshot({ path: resolve(GALLERY, `71-add-account/fresh-${vp.name}-${theme}.png`), fullPage: true });
@@ -4084,6 +4091,8 @@ for (const theme of THEMES) {
       await page.getByTestId("account-menu").first().click();
       await page.getByRole("menuitem", { name: "Edit launch settings" }).click();
       await page.getByTestId("recipe-env-toggle").first().click();
+      // AJ-E3619 (rank 8): the variables are behind their own fold.
+      await page.getByTestId("recipe-env-fold-toggle").first().click();
       await expect(page.getByTestId("env-overlay-editor")).toBeVisible();
       await shot41(page, `accounts-pack-secrets-${vp.name}-${theme}`);
       // D-25: the choice itself is in Settings, one link from Accounts.
@@ -4120,15 +4129,22 @@ for (const theme of THEMES) {
       await goTo(page, "Accounts");
       await page.getByTestId("account-menu").first().click();
       await page.getByRole("menuitem", { name: "Edit launch settings" }).click();
-      // AJ-E2907 R3: Deep work has three live sessions, so its bin is off
-      // before the click, saying why; nothing can be removed.
-      const deep = page.getByRole("button", { name: "Delete Deep work" });
+      // AJ-E3619 rank 8 (b72ec01f7): a set's Delete is at the foot of its
+      // own form, under its row's Edit.
+      const settings = page.getByTestId("profile-launch-settings").first();
+      const edit = (name: string) => settings.locator(":scope > div").filter({ hasText: name }).getByTestId("recipe-env-toggle").click();
+      // AJ-E2907 R3: Deep work has three live sessions, so its Delete is
+      // off before the click, saying why (BTN-5: beside it too); nothing
+      // can be removed.
+      await edit("Deep work");
+      const deep = page.getByRole("button", { name: "Delete these settings (Deep work)…" });
       await expect(deep).toBeDisabled();
       await expect(deep).toHaveAttribute("title", "3 live sessions use these launch settings — stop them first.");
       await shot41(page, `accounts-delete-launch-settings-refused-${vp.name}-${theme}`);
       // Quick fixes has none open: its delete asks first, and says its
       // sessions stay in History.
-      await page.getByRole("button", { name: "Delete Quick fixes" }).click();
+      await edit("Quick fixes");
+      await page.getByRole("button", { name: "Delete these settings (Quick fixes)…" }).click();
       await expect(page.getByTestId("delete-launch-settings")).toContainText("stay in History");
       await shot41(page, `accounts-delete-launch-settings-${vp.name}-${theme}`);
     });
@@ -5005,6 +5021,9 @@ for (const theme of THEMES) {
       await openRailList(page); // F14: below 1100 px the list is a ⌘B away
       await expect(page.getByTestId("rail-identity").first()).toBeVisible();
       await openRailSession(page, "sess-8"); // a Work Max session's identity line
+      // AJ-E2114: at 1024 with the rail's list open the side column folds
+      // to its edge; the identity line is in it, floated as a user would.
+      await showSessionSide(page);
       await expect(page.getByTestId("instance-identity")).toBeVisible();
       // D-100 (0.4.4): beside P3's longer ended time, the App's name stays whole (it was "· W").
       await expect(page.getByTestId("session-app-short")).toHaveText("Work Max");
@@ -5090,6 +5109,9 @@ for (const theme of THEMES) {
       await expect(page.getByTestId("git-badge").first()).toBeVisible();
       // sess-8: ended, so its worktree can be removed (a live one's can't).
       await openRailSession(page, "sess-8");
+      // AJ-E2114: the git line is in the side column, floated from its
+      // edge where the page is too narrow for it (1024 with the list open).
+      await showSessionSide(page);
       await expect(page.getByTestId("instance-git")).toContainText("3 uncommitted files");
       if (vp.name === "1280x800") {
         await page.screenshot({ path: resolve(GALLERY, `52-worktree/chips-1280x800-${theme}.png`) });
@@ -5475,7 +5497,8 @@ for (const theme of THEMES) {
 // failed (plain words, Details, Try again; the version untouched), a
 // failed check, installed with the restart held back (and why), ready to
 // restart, up to date, and a development build — and on Home, the
-// launch check's notice and the "Restart to update" prompt, each with
+// update mark's popover (available, a security fix, restart ready; 0.5.4,
+// D-161), each with
 // its Beta label. 1280×800, light/dark. The card is scrolled into view.
 // ---------------------------------------------------------------------
 
@@ -5538,6 +5561,7 @@ const updateNothingLive = {
  * and it is safe to restart. */
 const updateHomeStates: Record<string, Record<string, unknown>> = {
   "home-available": updateStates.available,
+  "home-security": { ...updateStates.available, available: { ...updateAvailable, severity: "security" } },
   "home-restart-ready": updateStates["restart-ready"],
 };
 
@@ -5568,7 +5592,9 @@ for (const theme of THEMES) {
       await page.setViewportSize({ width: 1280, height: 800 });
       await page.goto("/");
       if (name.startsWith("home-")) {
-        const prompt = page.getByTestId(name === "home-available" ? "update-notice" : "update-ready");
+        // 0.5.4 (D-161): the mark beside the version, its popover open.
+        await page.getByTestId("update-mark").hover();
+        const prompt = page.getByTestId("update-popover");
         await expect(prompt).toBeVisible();
         await expect(prompt.getByText("Beta", { exact: true })).toBeVisible();
       } else {

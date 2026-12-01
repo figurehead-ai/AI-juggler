@@ -20,7 +20,7 @@ type ButtonSize = "sm" | "md";
 
 /** The primary's fill (0.3.2, D-62 decision 23: one solid colour), for
  * the few primaries drawn without `Button` (the switch dialogs). */
-export const PRIMARY_FILL = "border border-transparent bg-accent-fill text-white hover:brightness-110";
+const PRIMARY_FILL = "border border-transparent bg-accent-fill text-white hover:brightness-110";
 
 const buttonVariants: Record<ButtonVariant, string> = {
   primary: `${PRIMARY_FILL} active:translate-y-px shadow-glow-accent`,
@@ -261,7 +261,7 @@ export function QuotaBar({
 
 /** A reset countdown in words: "in 45 min", "in 2 h 10 min", "in 1 d 3 h"
  * (the review of 0.1.4: "reset: 2h0m"). */
-export function formatCountdown(resetsAtMs: number, nowMs: number = Date.now()): string {
+function formatCountdown(resetsAtMs: number, nowMs: number = Date.now()): string {
   const ms = resetsAtMs - nowMs;
   if (ms <= 0) return "now";
   const minutes = Math.round(ms / 60_000);

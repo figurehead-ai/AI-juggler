@@ -11,8 +11,17 @@
 import { useEffect, useMemo, useState, type JSX } from "react";
 import { Button } from "../../components/primitives";
 import { UsageChip } from "./ServiceParts";
-import { Field, Input, Modal } from "../../components/form";
-import { LetterMark, ToolMark } from "../../components/ToolMark";
+import { listWords } from "../../lib/account-terms";
+import { FIELD_INPUT } from "../../components/controls/field-look";
+import { Modal } from "../../components/form";
+// AJ-E3619 rank 23 (D-126 batch 4): the kit pieces of the key step.
+import { ToolLogo } from "../../components/ToolLogo";
+import { Alert } from "../../components/Alert";
+import { Section } from "../../components/Section";
+import { Fact, FactPanel } from "../../components/FactPanel";
+import { CheckCard, Disclosure, Segmented } from "../../components/controls";
+import { IconKey, IconPlus } from "../../components/icons-actions";
+import { IconGauge, IconLock } from "../../components/bot/bot-icons";
 import { accountsList } from "../../lib/ipc/accounts";
 import { errorText } from "../../lib/bridge";
 import { providersDiscover } from "../../lib/ipc/providers";
@@ -21,7 +30,7 @@ import { providerDisplayName, toolFound } from "../../lib/providers";
 import { toolSpec } from "../../lib/tools";
 import { serviceAccountAdd, servicesList, type ServiceInfo } from "../../lib/ipc/services";
 import { freeLabel } from "../FreshAccountStep";
-import { Checkbox, Picker } from "../../components/controls";
+import { Picker } from "../../components/controls";
 import { IconConnect } from "../../components/icons-menu";
 
 /** A tool's row: on or off, its model and its name (`null`: the default). */
@@ -45,6 +54,8 @@ export function ServiceAccountSheet({
   const [picks, setPicks] = useState<Record<string, Pick>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // the refusal is about the key as it is now (cleared on change).
+  const [stale, setStale] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -109,102 +120,199 @@ export function ServiceAccountSheet({
       onAdded(profiles);
     } catch (cause) {
       setError(errorText(cause));
+      setStale(true);
       setBusy(false);
     }
   };
 
+  // AJ-E3619 rank 23 (D-126 batch 4): the key step on the kit.
+  // - Header: the service's letter squircle at 40, what it is and who runs it.
+  // - Plan as a Segmented (2 to 4 plans), and only when there's a choice (D-127).
+  // - The key in the kit's field look: label above (FRM-1), no placeholder
+  //   standing in for it (FRM-2), one help line with the door to the
+  //   service's key page (FRM-3), autocorrect off (FRM-8); a refusal is a
+  //   broken Alert right under it, the field's edge red until it changes
+  //   (FRM-5, ALR-1).
+  // - "Use it with" as CheckCards (logo 32, ring, fill and check), then
+  //   one row per chosen tool (logo 24): its model and its App name.
+  // - A live "What happens" panel: where the key goes, the Apps it makes,
+  //   how honest their usage can be, with the service's own words behind
+  //   the one "What does this mean?".
+  // - Foot: the Keychain line, Cancel the ghost, "Add <service>" the one primary.
+  const refusal = error ? splitRefusal(error) : null;
+  const made = chosen.map((tool) => `${names[tool.tool] ?? ""} (${providerDisplayName(tool.tool)})`);
   return (
-    <Modal icon={IconConnect}
+    <Modal
+      logo={<ToolLogo tool={service.service.id} name={service.service.name} size={40} />}
       title={`Add ${service.service.name}`}
-      subtitle={`Through another service: ${service.service.name} answers for the tools you pick, at the address it publishes.`}
+      subtitle={`A subscription that answers for your tools · by ${service.vendor}`}
       onClose={onClose}
       wide
       testId="service-account-sheet"
       footer={
         <>
-            <Button size="sm" variant="secondary" onClick={onClose}>
-              Cancel
-            </Button>
-            <Button size="sm" variant="primary" disabled={!ready || busy} onClick={() => void add()} data-testid="service-add">
-              {busy ? "Adding…" : "Add account"}
-            </Button>
+          <p className="mr-auto flex min-w-0 items-center gap-2 text-meta text-muted">
+            <IconLock aria-hidden="true" width={14} height={14} className="shrink-0" />
+            The key goes straight to the macOS Keychain.
+          </p>
+          <Button variant="ghost" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button variant="primary" disabled={!ready || busy} onClick={() => void add()} data-testid="service-add">
+            {busy ? "Adding…" : `Add ${service.service.name}`}
+          </Button>
         </>
       }
     >
-      <div className="flex flex-col gap-4">
-        <div className="flex items-center gap-3">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent-hi">
-            <LetterMark name={service.service.name} size={18} />
-          </span>
-          <div className="min-w-0 text-xs text-muted">
-            <span className="block font-medium text-ink">{service.service.name}</span>
-            {service.vendor}
+      <div className="flex flex-col gap-5">
+        {service.plans.length > 1 && (
+          <div className="flex flex-col gap-1.5">
+            <span className="text-meta font-medium text-ink" id="service-plan-label">
+              Plan
+            </span>
+            {service.plans.length <= 4 ? (
+              <Segmented label="Plan" value={plan} onChange={setPlan} segments={service.plans.map((name) => ({ value: name, label: name }))} testId="service-plan" className="self-start" />
+            ) : (
+              <Picker choice ariaLabel="Plan" value={plan} onChange={setPlan} testId="service-plan" className="self-start" options={service.plans.map((name) => ({ value: name, label: name }))} />
+            )}
           </div>
-        </div>
-        {service.plans.length > 0 && (
-          <Field label="Plan">
-            <Picker choice ariaLabel="Plan" value={plan} onChange={setPlan} testId="service-plan" className="self-start" options={service.plans.map((name) => ({ value: name, label: name }))} />
-          </Field>
         )}
-        <Field label={service.service.key_name} hint="Paste it once. It's kept in the macOS Keychain, handed only to this account's sessions when they start, and never shown again.">
-          <Input
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="service-key" className="text-meta font-medium text-ink">
+            {service.service.key_name}
+          </label>
+          <input
+            id="service-key"
             type="password"
             value={key}
-            onChange={(event) => setKey(event.target.value)}
+            onChange={(event) => {
+              setKey(event.target.value);
+              setStale(false);
+            }}
             autoComplete="off"
+            autoCorrect="off"
+            autoCapitalize="off"
             spellCheck={false}
-            placeholder="Paste it here"
+            aria-invalid={refusal !== null && stale ? true : undefined}
+            aria-describedby={refusal && stale ? "service-key-refused" : "service-key-help"}
             data-autofocus
+            className={"h-10 rounded-[10px] bg-control px-3 text-body text-ink outline-none inset-ring-1 focus:ring-4 focus:ring-accent-soft " + (refusal && stale ? "inset-ring-danger/70 focus:inset-ring-danger" : "inset-ring-frame focus:inset-ring-focus")}
             data-testid="service-key"
           />
-        </Field>
-        <fieldset className="flex flex-col gap-2" data-testid="service-tools">
-          <legend className="mb-1 text-label uppercase tracking-[0.14em] text-faint">Use it with</legend>
-          {service.tools.map((tool) => {
-            const pick = picks[tool.tool];
-            const name = providerDisplayName(tool.tool);
-            return (
-              <div key={tool.tool} className="flex flex-col gap-2 rounded-xl border border-hairline px-4 py-3" data-testid="service-tool" data-tool={tool.tool}>
-                <label className="flex items-center gap-2 text-xs font-medium text-ink">
-                  <Checkbox checked={pick?.on ?? false} onChange={(event) => set(tool.tool, { on: event.target.checked })} data-testid="service-tool-on" />
-                  <ToolMark tool={tool.tool} size={14} className="text-muted" />
-                  {name}
-                  {found !== null && !found.has(tool.tool) && <span className="text-label font-normal text-muted">Not installed</span>}
-                </label>
-                {pick?.on && (
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <Field label="Model">
-                      {tool.models.length > 0 ? (
-                        <Picker choice
-                          ariaLabel="Model"
-                          value={modelOf(tool)}
-                          onChange={(model) => set(tool.tool, { model })}
-                          testId="service-model"
-                          options={tool.models.map((model) => ({ value: model, label: model }))}
-                        />
-                      ) : (
-                        <Input value={modelOf(tool)} onChange={(event) => set(tool.tool, { model: event.target.value })} placeholder={`As ${service.service.name} names it`} spellCheck={false} data-testid="service-model" />
-                      )}
-                    </Field>
-                    <Field label="App name">
-                      <Input value={names[tool.tool] ?? ""} onChange={(event) => set(tool.tool, { label: event.target.value })} data-testid="service-profile-name" />
-                    </Field>
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </fieldset>
-        <div className="flex items-start gap-2 text-label text-muted" data-testid="service-usage">
-          <UsageChip usage={service.service.usage} />
-          <span>{service.service.usage_words}</span>
+          {refusal && stale ? (
+            <div id="service-key-refused">
+              <Alert level="broken" live="alert" title={refusal.title} testId="service-error">
+                {refusal.body}
+              </Alert>
+            </div>
+          ) : (
+            <span id="service-key-help" className="text-meta text-muted">
+              Paste it once; it's never shown again.{" "}
+              <a href={service.service.console_url} target="_blank" rel="noreferrer" className="rounded font-medium text-accent-hi outline-none underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-accent/60">
+                Get one on {service.service.name}'s site ↗
+              </a>
+            </span>
+          )}
         </div>
-        {error && (
-          <p className="text-xs text-danger" role="alert" data-testid="service-error">
-            {error}
-          </p>
-        )}
+        <Section title="Use it with" help="Each becomes an App in AI Juggler" testId="service-tools">
+          <div className="grid grid-cols-1 gap-2.5 @container sm:grid-cols-2">
+            {service.tools.map((tool) => {
+              const pick = picks[tool.tool];
+              const here = found === null || found.has(tool.tool);
+              return (
+                <div key={tool.tool} className="flex min-w-0" data-testid="service-tool" data-tool={tool.tool}>
+                  <CheckCard
+                    checked={pick?.on ?? false}
+                    onChange={(on) => set(tool.tool, { on })}
+                    logo={<ToolLogo tool={tool.tool} kind="cli" size={32} />}
+                    title={providerDisplayName(tool.tool)}
+                    sub={here ? "Installed · CLI" : "Not on this Mac yet"}
+                    testId="service-tool-on"
+                  />
+                </div>
+              );
+            })}
+          </div>
+          {chosen.length > 0 && (
+            <div className="mt-1 flex flex-col gap-2" data-testid="service-tool-details">
+              {chosen.map((tool) => (
+                <div key={tool.tool} className="grid grid-cols-[24px_minmax(0,1fr)_minmax(0,1fr)] items-end gap-x-3 gap-y-1.5 rounded-card bg-surface-2 px-3.5 py-3" data-testid="service-tool-detail" data-tool={tool.tool}>
+                  <span className="pb-2">
+                    <ToolLogo tool={tool.tool} kind="cli" size={24} />
+                  </span>
+                  <div className="flex min-w-0 flex-col gap-1.5">
+                    <span className="text-meta font-medium text-ink">Model</span>
+                    {tool.models.length > 0 ? (
+                      <Picker choice ariaLabel={`${providerDisplayName(tool.tool)}'s model`} value={modelOf(tool)} onChange={(model) => set(tool.tool, { model })} testId="service-model" options={tool.models.map((model) => ({ value: model, label: model }))} />
+                    ) : (
+                      <input
+                        aria-label={`${providerDisplayName(tool.tool)}'s model`}
+                        value={modelOf(tool)}
+                        onChange={(event) => set(tool.tool, { model: event.target.value })}
+                        autoCorrect="off"
+                        autoCapitalize="off"
+                        spellCheck={false}
+                        className={FIELD_INPUT}
+                        data-testid="service-model"
+                      />
+                    )}
+                  </div>
+                  <div className="flex min-w-0 flex-col gap-1.5">
+                    <span className="text-meta font-medium text-ink">App name</span>
+                    <input
+                      aria-label={`${providerDisplayName(tool.tool)}'s App name`}
+                      value={names[tool.tool] ?? ""}
+                      onChange={(event) => set(tool.tool, { label: event.target.value })}
+                      autoCorrect="off"
+                      autoCapitalize="off"
+                      spellCheck={false}
+                      className={FIELD_INPUT}
+                      data-testid="service-profile-name"
+                    />
+                  </div>
+                  {tool.models.length === 0 && (
+                    <span className="col-start-2 col-end-4 text-meta text-muted">
+                      Type it as {service.service.name} names it.{" "}
+                      <a href={tool.guide} target="_blank" rel="noreferrer" className="font-medium text-accent-hi underline-offset-2 hover:underline">
+                        Its guide for {providerDisplayName(tool.tool)} ↗
+                      </a>
+                    </span>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </Section>
+        <FactPanel label="What happens" testId="service-what-happens">
+          <Fact icon={IconKey} label="The key">
+            Kept in the macOS Keychain; only {made.length > 0 ? listWords(chosen.map((tool) => names[tool.tool] ?? "")) : "its Apps"} {made.length === 1 ? "starts" : "start"} with it
+          </Fact>
+          <Fact icon={IconPlus} label="Makes">
+            {made.length > 0 ? listWords(made) : "Nothing yet: pick a tool"}
+          </Fact>
+          <Fact icon={IconGauge} label="Usage">
+            <span className="flex flex-wrap items-center gap-2" data-testid="service-usage">
+              <UsageChip usage={service.service.usage} />
+              {service.service.usage === "estimate" ? "Estimated from what their sessions use" : `Unknown here; ${service.service.name}'s own pages show it`}
+            </span>
+          </Fact>
+        </FactPanel>
+        <Disclosure summary="What does this mean?" testId="service-explain">
+          <p className="mt-1.5 text-meta text-ink-2">{service.service.usage_words}</p>
+        </Disclosure>
       </div>
     </Modal>
   );
+}
+
+
+
+/** a refusal's headline and its how-to-fix ("That doesn't look
+ * like a key: paste … again"), the backend's framing dropped. */
+function splitRefusal(message: string): { title: string; body: string | null } {
+  const text = message.replace(/^Error:\s*/, "").replace(/^invalid [a-z][a-z ]*:\s*/, "");
+  const at = text.indexOf(": ");
+  if (at < 0) return { title: text, body: null };
+  const body = text.slice(at + 2);
+  return { title: `${text.slice(0, at)}.`, body: body.charAt(0).toUpperCase() + body.slice(1) + "." };
 }

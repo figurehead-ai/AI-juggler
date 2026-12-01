@@ -5,7 +5,7 @@
  * projects; the App picker on Suggested (the folder's suggestion, even
  * when the person picked another) and the Apps used in this project, then
  * All, the ones that can't start now last; a list too short for headings
- * keeps that order and its suggestion says "Suggested". Past 8 a search
+ * keeps that order and its suggestion says "Recommended" (AJ-E3619). Past 8 a search
  * field has focus. Out of room stays listed and choosable, its hint says
  * until when.
  */
@@ -126,7 +126,7 @@ export function AppPicker({
       label: data.appNameOf(recipe),
       // Not signed in: no account is in use, so none is named (the rc12
       // walk: "f…@example.com · Not signed in").
-      hint: (kind === "blocked" ? [room] : [recipe.account_id === tip ? "Suggested" : null, account, room]).filter(Boolean).join(" · ") || undefined,
+      hint: (kind === "blocked" ? [room] : [recipe.account_id === tip ? "Recommended" : null, account, room]).filter(Boolean).join(" · ") || undefined,
       empty: kind === "blocked",
       icon: IconTerminal,
     };

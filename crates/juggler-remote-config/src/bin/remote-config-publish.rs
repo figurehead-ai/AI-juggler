@@ -3,6 +3,7 @@
 //!
 //! ```text
 //! remote-config-publish validate    --schema S --source F --channel C
+//! remote-config-publish dry-run     --released DIR --source F --channel C
 //! remote-config-publish next-serial --channel C [--live F]
 //! remote-config-publish sign        --schema S --source F --channel C --serial N
 //!                                   --now T [--days D] [--live F] --out O
@@ -23,6 +24,10 @@
 //!   the dates new. It reads no source. `check-resign` (also run by
 //!   `resign`) refuses a file whose canonical content differs from the
 //!   live one's by a byte.
+//! - `dry-run` reads the source as each of the last three released app
+//!   versions would (their schemas in `DIR`, `<version>.json`), prints what
+//!   each would set and leave out, and fails if anything blocks
+//!   ([`juggler_remote_config::dry_run`]).
 //! - `verify`, `inspect` and `next-serial` check with this build's pinned
 //!   keys and compiled baseline, exactly as the app does.
 //! - `inspect` prints `serial=`, `issued_at=` and `expires_at=` lines (for
@@ -120,6 +125,7 @@ fn run(args: &[String]) -> Result<String, String> {
     let (command, rest) = args.split_first().ok_or("a command is required")?;
     match command.as_str() {
         "validate" => validate(rest),
+        "dry-run" => dry_run(rest),
         "next-serial" => next_serial(rest),
         "sign" => sign(rest),
         "resign" => resign(rest),
@@ -142,6 +148,37 @@ fn validate(rest: &[String]) -> Result<String, String> {
     let source = read_source(&flags.read("source")?).map_err(error)?;
     check_source(&source, &registry, flags.channel()?).map_err(error)?;
     Ok("valid\n".to_owned())
+}
+
+fn dry_run(rest: &[String]) -> Result<String, String> {
+    use juggler_remote_config::dry_run::{RELEASED_RUNS, dry_run, released_schemas, report};
+    let flags = Flags::parse(rest, &["released", "source", "channel"])?;
+    let source = read_source(&flags.read("source")?).map_err(error)?;
+    let channel = flags.channel()?;
+    if source.channel != channel {
+        return Err(format!(
+            "the source is for {}, not {channel}",
+            source.channel
+        ));
+    }
+    let released = released_schemas(std::path::Path::new(flags.need("released")?), RELEASED_RUNS)?;
+    if released.is_empty() {
+        return Err("no released schema to dry-run against".to_owned());
+    }
+    let mut out = String::new();
+    let mut blocked = false;
+    for (version, registry) in &released {
+        let run = dry_run(&source, registry, version);
+        blocked |= !run.passed();
+        out.push_str(&report(version, &run));
+    }
+    if blocked {
+        Err(format!(
+            "an older app would read a change it refuses:\n{out}"
+        ))
+    } else {
+        Ok(out)
+    }
 }
 
 fn next_serial(rest: &[String]) -> Result<String, String> {

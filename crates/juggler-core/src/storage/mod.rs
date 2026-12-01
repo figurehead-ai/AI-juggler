@@ -34,6 +34,7 @@ pub mod foreign;
 mod identity;
 pub mod memory;
 mod messages;
+mod migrate;
 mod notices;
 mod pool_canvas;
 mod pools;
@@ -119,8 +120,8 @@ pub use usage::{
     anchor_settings_key, cap_settings_key,
 };
 pub use usage_history::{
-    GroupCost, HOUR_MS, HourRow, ModelRow, Replace, Rollup, SETTLED_MS, SwitchRow, TurnRow,
-    UsageHistoryRepo, add as add_tokens, thin,
+    DayUsage, GroupCost, HOUR_MS, HourRow, ModelRow, Replace, Rollup, SETTLED_MS, SwitchRow,
+    TurnRow, UsageHistoryRepo, WindowPeak, add as add_tokens, thin,
 };
 
 pub use pre_migration::{KEPT_PRE_MIGRATION_COPIES, pre_migration_copies};
@@ -848,7 +849,7 @@ const V57: &str = schedules::MIGRATION;
 /// memory store and the AI log, ADR-0037 §1.7) follows 0.4.6's V53, its L1
 /// pieces in place (`scripts/migration_clash.py`'s `V54_GATE`); V55 is
 /// AJ-E3210's per-App Account; V56 is Bot's world model (AJ-E3832); V57
-/// is the scheduler's table (AJ-E2027).
+/// is the scheduler's table (AJ-E2027); `feed::V58` the feed's (AJ-E3704).
 const MIGRATIONS: &[&str] = &[
     V1,
     V2,
@@ -907,6 +908,7 @@ const MIGRATIONS: &[&str] = &[
     V55,
     V56,
     V57,
+    feed::V58,
 ];
 
 /// Owner-only (`0600`) on Unix: AI Juggler's data and its copies are no one
@@ -1083,34 +1085,6 @@ impl Storage {
     }
 
     /// Runs pending forward migrations from the current schema version; `true` when any ran.
-    fn migrate(&self, current: i64) -> Result<bool, CoreError> {
-        let supported = i64::try_from(MIGRATIONS.len()).unwrap_or(i64::MAX);
-        if current > supported {
-            return Err(CoreError::SchemaTooNew {
-                found: current,
-                supported,
-            });
-        }
-        // A negative user_version means a tampered database; treating it as 0
-        // re-runs migrations and fails cleanly on the existing tables.
-        let applied = usize::try_from(current).unwrap_or(0);
-        for (idx, sql) in MIGRATIONS.iter().enumerate().skip(applied) {
-            let version = i64::try_from(idx).unwrap_or(0) + 1;
-            // The write lock first (IMMEDIATE), so the busy wait applies: a
-            // migration that reads before it writes (V50) can't upgrade a
-            // read lock while another connection writes; SQLite refuses
-            // that at once rather than wait.
-            let tx = rusqlite::Transaction::new_unchecked(
-                &self.conn,
-                rusqlite::TransactionBehavior::Immediate,
-            )?;
-            tx.execute_batch(sql)?;
-            tx.pragma_update(None, "user_version", version)?;
-            tx.commit()?;
-        }
-        Ok(applied < MIGRATIONS.len())
-    }
-
     /// Repository for [`crate::model::Account`] rows.
     #[must_use]
     pub fn accounts(&self) -> AccountsRepo<'_> {

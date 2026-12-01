@@ -3,8 +3,11 @@
  * kit's warning chip is the neutral chip's tone with its words, and the
  * mark they carry, in amber; every chip, pill and tag that says a warning
  * draws it from the one place (`WARNING_CHIP`): "Probably stuck · 3 h" on
- * a session's page, a project's "1 stuck", "⚠ Renews in 6 days", a cost's
- * "▲ 28%", a low room chip.
+ * a session's page, a project's "1 stuck", a low room chip. A figure's
+ * change ("▲ 28%") was one of them until D-117 (AJ-E3608, COL-4): a
+ * change is a plain fact, so it is the neutral chip, neither amber nor
+ * green; so is "⚠ Renews in 6 days" since AJ-E3607 (a renewal is a note,
+ * L1: its glyph and words carry it).
  */
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
@@ -40,15 +43,24 @@ describe("0.5.1 F76: the kit's one warning chip", () => {
     calm(screen.getByTestId("pill").className);
   });
 
-  it("the renewal chip, a cost's rise and a low room chip draw it", () => {
+  it("a low room chip draws it; a renewal is the neutral chip (D-117, AJ-E3607)", () => {
     render(<RenewalChip renewal={{ tier: "warning", text: "Renews in 6 days" }} />);
-    calm(screen.getByText(/Renews in 6 days/).className);
-    cleanup();
-    render(<Delta now={128} before={100} better="down" period="last week" />);
-    calm(screen.getByTestId("stat-delta").firstElementChild!.className);
+    const renewal = screen.getByText(/Renews in 6 days/).className;
+    expect(renewal).toContain("bg-surface-2");
+    expect(renewal).not.toMatch(/warning|danger/);
     cleanup();
     render(<RoomChip mark={{ kind: "low", label: "Low · 12% left", short: "Low", title: "Low · 12% left", about: false, resetsAtMs: null }} />);
     calm(screen.getByTestId("room-chip").className);
+  });
+
+  it("a figure's change is the neutral chip, whichever way is good news (D-117, AJ-E3608)", () => {
+    for (const [now, better] of [[128, "down"], [72, "down"], [128, "up"], [72, "up"]] as const) {
+      render(<Delta now={now} before={100} better={better} period="last week" />);
+      const chip = screen.getByTestId("stat-delta").firstElementChild!.className;
+      expect(chip).toContain("bg-surface-2");
+      expect(chip).not.toMatch(/warning|success|danger|accent/);
+      cleanup();
+    }
   });
 
   it("a session page's state chip draws it (\"Probably stuck · 3 h\")", () => {

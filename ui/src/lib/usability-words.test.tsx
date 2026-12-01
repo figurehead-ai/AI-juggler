@@ -6,6 +6,7 @@
 import { describe, expect, it } from "vitest";
 import { render } from "@testing-library/react";
 import { CONDITION_LINE, NOUN } from "../components/watches/watches-words";
+import { KINDS } from "../components/notification-kinds";
 import { levelWords } from "../components/MachineStatusLine";
 import { LegendLevels } from "../components/LegendLevels";
 import { WatchesHead } from "../components/watches/WatchesHead";
@@ -24,17 +25,23 @@ const source = (path: string): string => {
 describe("AJ-E1548 #8 #10 #28: one meaning per word", () => {
   it("Finishes is a session ending on its own; a watch's turn end is said as a turn", () => {
     // Settings › Notifications and the feed: "A session finishes" is the session's end.
-    expect(source("../components/NotificationSettings.tsx")).toContain('label: "A session finishes", hint: "It ended on its own, not stopped by you."');
+    // AJ-E3619 rank 1 moved the kinds' words into notification-kinds.
+    expect(KINDS.finished.label).toBe("A session finishes");
+    expect(KINDS.finished.hint).toBe("It ended on its own, not stopped by you.");
     // Watches: the turn's end, never a bare "finish".
     expect(CONDITION_LINE.finishes).toBe("Its turn ends and it waits for you");
     expect(NOUN.finishes).toBe("A turn ending");
     // The backend's label and sentences: the shared echo fixture (watch-echo.json).
   });
 
-  it("the bell and Processes say Needs you, as the rail and Home do", () => {
+  it("the bell says Needs you, as the rail and Home do; Processes' first view says what it lists (H34)", () => {
     expect(source("../components/NotificationCentre.tsx")).toContain("`Needs you · ${count}`");
     expect(source("../components/NotificationCentre.tsx")).not.toContain("`Needs action · ${count}`");
-    expect(source("../screens/processes/Toolbar.tsx")).toContain('{ id: "attention", label: "Needs you" }');
+    // H34: one meaning of Needs you (the shared L2/L3 count). Processes'
+    // first view holds notes (left behind) and counts processes, so it is
+    // named for what it lists, never Needs you.
+    expect(source("../screens/processes/Toolbar.tsx")).toContain('{ id: "attention", label: "To look at" }');
+    expect(source("../screens/processes/Toolbar.tsx")).not.toContain('label: "Needs you"');
   });
 });
 

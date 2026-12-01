@@ -22,10 +22,10 @@ const TONES: Record<PillTone, string> = {
 /** `wrap`: a sentence, not a word — it may take two lines where its
  * column is narrow, never running past its card (a thread's "2 of 6 agent
  * messages in a row without you" did, beside a pool's canvas). */
-export function Pill({ tone, children, testId, wrap = false }: { tone: PillTone; children: ReactNode; testId?: string; wrap?: boolean }): JSX.Element {
+export function Pill({ tone, children, testId, wrap = false, kit }: { tone: PillTone; children: ReactNode; testId?: string; wrap?: boolean; kit?: string }): JSX.Element {
   const shape = wrap ? "min-w-0 max-w-full rounded-lg" : "shrink-0 whitespace-nowrap rounded-full";
   return (
-    <span className={`inline-flex items-center ${shape} border px-2 py-0.5 text-label font-medium ${TONES[tone]}`} data-testid={testId}>
+    <span className={`inline-flex items-center ${shape} border px-2 py-0.5 text-label font-medium ${TONES[tone]}`} data-kit={kit} data-testid={testId}>
       {children}
     </span>
   );
@@ -63,5 +63,19 @@ export function StatePill({ variant, children, testId }: { variant: StateVariant
       )}
       {children}
     </span>
+  );
+}
+
+/**
+ * AJ-E3618 (RC-3, GAPS A6): the one "Recommended" tag: the accent tag, on
+ * the one card a group recommends (and preselects). Never the success
+ * tone (that is L1, "done"), never muted words, and never on two cards of
+ * one group.
+ */
+export function RecommendedTag({ testId }: { testId?: string }): JSX.Element {
+  return (
+    <Pill tone="accent" kit="recommended" testId={testId}>
+      Recommended
+    </Pill>
   );
 }

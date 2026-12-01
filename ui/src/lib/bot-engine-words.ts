@@ -6,6 +6,8 @@
  */
 import type { AiCount } from "../types/generated/AiCount";
 import type { AiEngineStatusInfo, AiFailure } from "./ipc/ai-engine";
+import type { AiBrokerInfo } from "./ipc/ai-broker";
+import { runStateFor } from "./broker-words";
 import type { BotContextPart } from "../types/generated/BotContextPart";
 import { SYSTEM_NAME } from "./machine-words";
 
@@ -20,10 +22,13 @@ export function modelName(status: AiEngineStatusInfo | null): string {
   return status?.model_name ?? "Bot’s AI";
 }
 
-/** The header's state word. */
-export function engineStateWords(status: AiEngineStatusInfo | null, starting: boolean): string {
-  if (starting || status?.state === "starting") return "Starting…";
-  switch (status?.state) {
+/** The header's state word. With `broker`, "Answering…" only while Bot's
+ * own question is on the model ("Running" while it writes for another
+ * job, `runStateFor`). */
+export function engineStateWords(status: AiEngineStatusInfo | null, starting: boolean, broker?: AiBrokerInfo): string {
+  const state = status && broker ? runStateFor(status.state, broker, "chat") : status?.state;
+  if (starting || state === "starting") return "Starting…";
+  switch (state) {
     case "running":
       return "Running";
     case "answering":
@@ -31,7 +36,7 @@ export function engineStateWords(status: AiEngineStatusInfo | null, starting: bo
     case "idle":
       return "Idle";
     case "failed":
-      return `Failed: ${failureWords(status.failure ?? "unknown", modelName(status)).short}`;
+      return `Failed: ${failureWords(status?.failure ?? "unknown", modelName(status)).short}`;
     default:
       return "";
   }

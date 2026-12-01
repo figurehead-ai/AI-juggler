@@ -116,12 +116,11 @@ describe("design review 25/34 — a result lands on its row", () => {
     expect(matchedRow(section, ["zzz"])).toBeNull();
   });
 
-  it("“quiet hours” lands on Notifications' Quiet hours: unfolded and tinted; the title's ring hugs it", async () => {
+  it("“quiet hours” lands on Notifications' Quiet hours, tinted; the title's ring hugs it", async () => {
     const hit = searchSettings("quiet hours", labels)[0]!;
-    const { getByTestId, findByTestId } = render(<NotificationsPane anchor={hit.rowAnchor} />);
+    const { findByTestId } = render(<NotificationsPane anchor={hit.rowAnchor} />);
     const row = await findByTestId("quiet-hours");
     await waitFor(() => expect(row.hasAttribute("data-settings-hit")).toBe(true));
-    expect(getByTestId("notifications-more").hasAttribute("data-open")).toBe(true);
     expect(document.activeElement?.id).toBe("settings-notifications-title");
     const title = document.getElementById("settings-notifications-title")!;
     expect(title.className).toContain("w-fit");

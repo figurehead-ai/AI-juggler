@@ -10,7 +10,8 @@
  * §4.9). 0.5.0 (D-142): rich mode under one fixed header (DESIGN-SYSTEM §8).
  */
 import { useEffect, useRef, useState, type JSX } from "react";
-import { BackButton, CancelButton, ContinueButton, StepMarks, SwitchDialogFrame, useDialogKeys } from "./switch/SwitchDialogFrame";
+import { BackButton, CancelButton, ContinueButton, SwitchDialogFrame, useDialogKeys } from "./switch/SwitchDialogFrame";
+import { StepMarks } from "./StepMarks";
 import type { FreezeChoice } from "./SwitchFreezeChoice";
 import { FailedStep, failureOf } from "./switch/FailedStep";
 import { useSwitchInvoker } from "../lib/handover-focus";
@@ -24,7 +25,7 @@ import { Checking, FlowHeader, useLastCheck } from "./switch/SwitchHeader";
 import { DoneStep, familyOf, type FamilyMoved } from "./switch/DoneStep";
 import { Executing, OtherStep, risky, TargetStep, useTargetRoom } from "./switch/StepBodies";
 import { keysChoice, KeysQuestion, keysRequired, type KeysAnswer } from "./switch/KeysQuestion";
-import { defaultDestination, destinationsOf, openedPage, switchLabel, type Destination } from "./switch/WhereChoice";
+import { destinationOf, openedPage, switchLabel, type Destination } from "./switch/WhereChoice";
 import { toolSpec } from "../lib/tools";
 import { switchPreflight, switchDoorCount, switchUndo, type PreflightInfoData, type SwitchExecutedData } from "../lib/ipc/switch-preflight";
 import { switchExecute } from "../lib/ipc/switchExecute";
@@ -64,7 +65,9 @@ export function SwitchFlow({
   const [phase, setPhase] = useState<Phase>({ kind: "preflight" });
   const [attempt, setAttempt] = useState(0);
   const [freeze, setFreeze] = useState<FreezeChoice>("finish-turn");
-  const [destination, setDestination] = useState<Destination>("cli"); // where the original ran, at first
+  // AJ-E213: the App picked in the list decides where it continues: a
+  // desktop App's row in that App, a CLI App's in a terminal.
+  const destination: Destination = destinationOf(targetPlaceId);
   const [step, setStep] = useState(0);
   // The keys question: this switch's answer, whether to remember it, a
   // remembered choice being changed, and the ones shown anyway.
@@ -78,7 +81,7 @@ export function SwitchFlow({
   const setupCheck = useSwitchSetup(sessionId, targetProfileId);
   const { space, recheck: recheckSpace } = useSwitchSpace(sessionId, targetProfileId); // 0.3.9: the disk space it uses
   const carry = useCarryChoice(sessionId, targetProfileId); // D-76: the start left out, when asked
-  const room = useTargetRoom(phase.kind === "confirm" ? phase.preflight.target_account : undefined, destination === "desktop"); // its room: the one runway (F1)
+  const room = useTargetRoom(phase.kind === "confirm" ? phase.preflight.target_account : undefined, destination === "desktop", targetPlaceId); // its room, its own App's: the one runway (F1, AJ-E213)
   const { setup, picked, toggle: togglePicked } = setupCheck;
   const move = useMoveFlow(sessionId, targetProfileId, attempt, targetPlaceId); // ADR-0031 (D-93): Move, or Copy, into the App picked (AJ-E2317)
   const dialogRef = useRef<HTMLDivElement | null>(null);
@@ -120,7 +123,6 @@ export function SwitchFlow({
       .then((preflight) => {
         if (alive) {
           setStep(0);
-          setDestination(defaultDestination(destinationsOf(preflight)));
           setPhase({ kind: "confirm", preflight });
           // The door shown, counted once per opening (local only).
           if (attempt === 0) void switchDoorCount(preflight.door, preflight.wizard_steps).catch(() => undefined);
@@ -213,7 +215,6 @@ export function SwitchFlow({
       freeze={freeze}
       onFreeze={setFreeze}
       destination={destination}
-      onDestination={setDestination}
       setup={setup}
       picked={picked}
       onToggle={togglePicked}
@@ -241,7 +242,7 @@ export function SwitchFlow({
       data-testid="switch-confirm"
       aria-keyshortcuts="Enter"
     >
-      {/* 0.3.5: the button says where it goes on: Desktop or CLI. */}
+      {/* 0.3.5: the button says where it goes on: Desktop or CLI (the row picked, AJ-E213). */}
       {switchLabel(destination, risky(room))}
     </Button>
   );
@@ -275,7 +276,7 @@ export function SwitchFlow({
         return (
           <div className="flex flex-col gap-5" data-testid="switch-wizard">
             {step === 0 && move.choice(targetLabel, phase.preflight.source_account ?? "this account")}
-            {steps[step] === "Target" && <TargetStep preflight={phase.preflight} target={targetLabel} targetFolder={targetProfileId} room={room} />}
+            {steps[step] === "Target" && <TargetStep preflight={phase.preflight} target={targetLabel} targetFolder={targetProfileId} room={room} placeId={targetPlaceId} />}
             {steps[step] === "What's carried" && <CarriedStep preflight={phase.preflight} target={targetLabel} tool={toolSpec(phase.preflight.target_tool).display_name} setup={setup} picked={picked} keys={keys(phase.preflight)} />}
             {(steps[step] === "Conflicts" || steps[step] === "Rules & diff") && <OtherStep step={steps[step] as "Conflicts" | "Rules & diff"} />}
             {steps[step] === "Confirm" && confirmBody(phase.preflight)}

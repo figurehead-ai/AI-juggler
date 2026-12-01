@@ -27,6 +27,8 @@ struct Scripted {
     lost: bool,
     started: Mutex<u32>,
     sent: Mutex<Vec<(u32, String)>>,
+    /// 0.5.4 H30: the App each link went to (the host registry's id).
+    to_apps: Mutex<Vec<String>>,
     records: Option<PathBuf>,
     /// 0.4.1: the app misses this many links first (it wasn't ready).
     misses: u32,
@@ -44,7 +46,8 @@ impl System for Scripted {
         *self.pid.lock().unwrap() = Some(77);
         Ok(())
     }
-    fn send(&self, pid: u32, link: &str) -> Result<(), String> {
+    fn send(&self, app: &str, pid: u32, link: &str) -> Result<(), String> {
+        self.to_apps.lock().unwrap().push(app.to_owned());
         let mut sent = self.sent.lock().unwrap();
         sent.push((pid, link.to_owned()));
         let missed = u32::try_from(sent.len()).unwrap() <= self.misses;
@@ -64,6 +67,28 @@ fn quick() -> Waits {
         resend: Duration::from_millis(40),
         every: Duration::from_millis(10),
     }
+}
+
+/// A profile that isn't running, whose records hold the session once it
+/// was sent `misses` links that went unrecorded.
+fn starting(root: &Path, misses: u32) -> (Arc<AppState>, String, Scripted) {
+    let (state, id, profile) = state_with_profile(root, None);
+    let system = Scripted {
+        records: Some(profile.join("claude-code-sessions")),
+        misses,
+        ..Scripted::default()
+    };
+    (state, id, system)
+}
+
+/// A profile running at pid 42 that records nothing.
+fn running(root: &Path) -> (Arc<AppState>, String, Scripted) {
+    let (state, id, _) = state_with_profile(root, None);
+    let system = Scripted {
+        pid: Mutex::new(Some(42)),
+        ..Scripted::default()
+    };
+    (state, id, system)
 }
 
 #[test]
@@ -87,6 +112,36 @@ fn a_running_profile_gets_the_session_at_its_own_process_and_is_never_started_ag
     );
 }
 
+/// The app a link to the App `app` names on its sheet (0.5.4 H30).
+fn sheet_names(app: &str) -> &'static str {
+    match crate::os_prompts::app_link_prompt(app).kind {
+        juggler_platform::os_prompt::Kind::Automation(target) => target.name,
+        _ => "",
+    }
+}
+
+/// 0.5.4 H30: a hand-off's link carries the profile's App, every time it
+/// is sent, so the sheet before it names that app ("Claude"), never "the
+/// app".
+#[test]
+fn a_hand_off_s_link_names_the_profile_s_app() {
+    let root = tempfile::tempdir().unwrap();
+    let (state, id, system) = starting(root.path(), 1);
+    assert_eq!(hand_off(&state, &id, SESSION, &system, quick()), Ok(77));
+    let apps = system.to_apps.lock().unwrap().clone();
+    assert_eq!(
+        apps,
+        ["claude-app", "claude-app"],
+        "each send, sent again too"
+    );
+    assert_eq!(sheet_names(&apps[0]), "Claude");
+    assert_eq!(
+        sheet_names("no-such-app"),
+        "the app",
+        "unknown: the row's own"
+    );
+}
+
 /// 0.4.1 (the rc12 walk: S-F5 after 25 s on a profile started under
 /// load): a just-started app that misses the first links is sent the same
 /// link again until it records the session, then no more.
@@ -94,12 +149,7 @@ fn a_running_profile_gets_the_session_at_its_own_process_and_is_never_started_ag
 fn a_profile_that_isnt_running_is_started_first_then_handed_the_session() {
     for misses in [0, 2] {
         let root = tempfile::tempdir().unwrap();
-        let (state, id, profile) = state_with_profile(root.path(), None);
-        let system = Scripted {
-            records: Some(profile.join("claude-code-sessions")),
-            misses,
-            ..Scripted::default()
-        };
+        let (state, id, system) = starting(root.path(), misses);
         assert_eq!(hand_off(&state, &id, SESSION, &system, quick()), Ok(77));
         assert_eq!(*system.started.lock().unwrap(), 1);
         let sent = system.sent.lock().unwrap();
@@ -114,11 +164,7 @@ fn a_profile_that_isnt_running_is_started_first_then_handed_the_session() {
 #[test]
 fn it_isnt_switched_until_the_profile_records_the_session() {
     let root = tempfile::tempdir().unwrap();
-    let (state, id, _) = state_with_profile(root.path(), None);
-    let system = Scripted {
-        pid: Mutex::new(Some(42)),
-        ..Scripted::default()
-    };
+    let (state, id, system) = running(root.path());
     let error = hand_off(&state, &id, SESSION, &system, quick()).unwrap_err();
     assert!(error.contains("hasn't opened it yet"), "{error}");
     // 0.4.1: sent a few times in the wait, then given up on.
@@ -151,11 +197,7 @@ fn a_profile_that_lost_its_window_is_never_sent_the_session_or_started_beside() 
 #[test]
 fn an_id_that_isnt_plain_is_never_sent() {
     let root = tempfile::tempdir().unwrap();
-    let (state, id, _) = state_with_profile(root.path(), None);
-    let system = Scripted {
-        pid: Mutex::new(Some(42)),
-        ..Scripted::default()
-    };
+    let (state, id, system) = running(root.path());
     assert!(hand_off(&state, &id, "x&evil=1", &system, quick()).is_err());
     assert!(system.sent.lock().unwrap().is_empty());
 }
@@ -336,6 +378,17 @@ mod open_session_tests {
         file
     }
 
+    /// Work's profile running at pid 42, its records holding the session.
+    fn work_running(root: &Path) -> (Arc<AppState>, Scripted) {
+        let (state, _, profile) = state_with_profile(root, Some("acct-work"));
+        recorded(&profile);
+        let system = Scripted {
+            pid: Mutex::new(Some(42)),
+            ..Scripted::default()
+        };
+        (state, system)
+    }
+
     /// The Mac: what was asked to come forward and what was sent where.
     /// The app brings the session in front (its record says so) once it
     /// has missed `misses` links (`front`: the record; none: it never does).
@@ -343,6 +396,8 @@ mod open_session_tests {
     struct Mac {
         consent: bool,
         log: Mutex<Vec<String>>,
+        /// 0.5.4 H30: the App each link went to (the host registry's id).
+        to_apps: Mutex<Vec<String>>,
         front: Option<PathBuf>,
         misses: u32,
     }
@@ -378,7 +433,8 @@ mod open_session_tests {
         fn tty(&self, _: u32) -> Option<String> {
             None
         }
-        fn send_link_to(&self, pid: u32, link: &str, may_ask: bool) -> LinkSent {
+        fn send_link_to(&self, app: &str, pid: u32, link: &str, may_ask: bool) -> LinkSent {
+            self.to_apps.lock().unwrap().push(app.to_owned());
             let mut log = self.log.lock().unwrap();
             log.push(format!("send {pid} {link}"));
             if self.consent && !may_ask {
@@ -428,16 +484,25 @@ mod open_session_tests {
         );
     }
 
+    /// 0.5.4 H30: Open (the session itself, in the profile that keeps
+    /// it) sends its link with the profile's App, so the sheet the click
+    /// may show names that app.
+    #[test]
+    fn open_s_link_names_the_profile_s_app() {
+        let root = tempfile::tempdir().unwrap();
+        let (state, system) = work_running(root.path());
+        let mac = Mac::default();
+        assert_eq!(open_work(&state, &system, &mac, true).reached, "thread");
+        let apps = mac.to_apps.lock().unwrap().clone();
+        assert_eq!(apps, ["claude-app"]);
+        assert_eq!(super::sheet_names(&apps[0]), "Claude");
+    }
+
     #[test]
     fn a_running_profile_isnt_started_again_and_a_link_that_needs_asking_waits_for_the_users_click()
     {
         let root = tempfile::tempdir().unwrap();
-        let (state, _, profile) = state_with_profile(root.path(), Some("acct-work"));
-        recorded(&profile);
-        let system = Scripted {
-            pid: Mutex::new(Some(42)),
-            ..Scripted::default()
-        };
+        let (state, system) = work_running(root.path());
         let mac = Mac {
             consent: true,
             ..Mac::default()

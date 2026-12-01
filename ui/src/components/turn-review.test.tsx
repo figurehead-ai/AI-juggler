@@ -7,7 +7,7 @@
  * Beta's lines only once opened and only with the review job ready, each
  * tagged AI, with whose they are, the source and "This is wrong".
  */
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { HomeFeed } from "./HomeFeed";
 import { TurnReview } from "./TurnReview";
@@ -18,6 +18,7 @@ import { forgetFeedLeans } from "../lib/feed-leans";
 import { forgetSharedReads } from "../lib/shared-read";
 import type { AiJobInfo } from "../lib/ipc/ai";
 import type { FeedItemInfo } from "../lib/ipc/feed";
+import { REVIEW_LINES } from "../lib/ipc/turn-review";
 
 const NOW = Date.now();
 const MIN = 60_000;
@@ -158,6 +159,25 @@ describe("AJ-E3820 R2 — the Beta's lines", () => {
     await waitFor(() => expect(screen.queryByTestId("turn-review-writing")).toBeNull());
     expect(screen.queryByTestId("turn-review-about")).toBeNull();
     expect(screen.queryByTestId("turn-review-ai")).toBeNull();
+  });
+
+  it("ADR-0041 §6 (amended): lines still being written after the wait keep the cue, and show when they land", async () => {
+    window.__AIJ_AI_JOBS__ = [job({ state: "ready", beta: true, beta_on: true, model_id: "apple-on-device", model_name: "Apple’s on-device model" })];
+    window.__AIJ_REVIEWS__ = { c1: STREAMED };
+    // The wait ended first: the code-only review, its lines still coming.
+    window.__AIJ_REVIEWS_AI__ = { c1: { ...STREAMED, lines_coming: true } };
+    render(<TurnReview ask={{ account_id: "work", conversation_id: "c1", until_ms: NOW }} quote />);
+    fireEvent.click(await screen.findByTestId("turn-review-toggle"));
+    expect(screen.getByTestId("turn-review-writing")).toBeTruthy();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(screen.getByTestId("turn-review-writing")).toBeTruthy();
+    // Another turn's lines: nothing changes here.
+    act(() => void window.dispatchEvent(new CustomEvent(REVIEW_LINES, { detail: { ...STREAMED_AI, turn: "t-other" } })));
+    expect(screen.queryByTestId("turn-review-about")).toBeNull();
+    // Its own land: the lines, and the cue goes.
+    act(() => void window.dispatchEvent(new CustomEvent(REVIEW_LINES, { detail: STREAMED_AI })));
+    await waitFor(() => expect(screen.getAllByTestId("turn-review-about")).toHaveLength(2));
+    expect(screen.queryByTestId("turn-review-writing")).toBeNull();
   });
 
   it("are never asked for while the Beta is off", async () => {

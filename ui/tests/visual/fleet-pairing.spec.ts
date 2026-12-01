@@ -69,8 +69,10 @@ test("host pairing completes keyboard-only, and View only is the default", async
   const viewOnly = page.getByRole("radio", { name: /View only/ });
   await expect(viewOnly).toBeChecked();
   await expect(viewOnly).toBeFocused();
-  await expect(page.getByRole("radio", { name: /View \+ control/ })).not.toBeChecked();
-  await expect(page.getByTestId("pairing-permission-control")).toContainText("never read credentials");
+  // AJ-E3619 (b5c6dc39d) named it "View and control" on a radio card;
+  // the wizard's state still starts at "view" (least privilege).
+  await expect(page.getByRole("radio", { name: /View and control/ })).not.toBeChecked();
+  await expect(page.getByTestId("pairing-permission-control")).toContainText("Never reads a sign-in");
   // Back is always available: Permissions → Verify → Permissions. The
   // wizard's own Back (the header has a Back of its own since 0.4).
   await page.keyboard.press("Tab");

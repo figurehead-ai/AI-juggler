@@ -24,10 +24,13 @@ export function basisWords(advice: MachineAdviceInfo): string {
 export function MachineAdviceLine({
   advice,
   nameOf,
+  bare = false,
 }: {
   advice: MachineAdviceInfo | undefined;
   /** A running session's name on screen. */
   nameOf: (sessionId: string) => string | null;
+  /** AJ-E3619 rank 14: inside a Fact, whose icon says it: no glyph of its own. */
+  bare?: boolean;
 }): JSX.Element | null {
   if (!advice) return null;
   const look = GLYPH[advice.verdict] ?? GLYPH.ok!;
@@ -38,7 +41,7 @@ export function MachineAdviceLine({
   return (
     <div className="flex flex-col gap-0.5 text-xs" data-testid="machine-advice" data-verdict={advice.verdict} role="status">
       <span className="flex items-center gap-1.5 font-medium text-ink">
-        <span aria-hidden="true" className={`text-label ${look.tone}`}>{look.glyph}</span>
+        {!bare && <span aria-hidden="true" className={`text-label ${look.tone}`}>{look.glyph}</span>}
         {advice.words}
       </span>
       <span className="text-muted">

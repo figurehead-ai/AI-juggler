@@ -17,7 +17,7 @@
 import { test as base, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { relative, resolve } from "node:path";
+import { relative, resolve, sep } from "node:path";
 
 const ON = process.env.AJ_AXE_GALLERY === "1";
 const GALLERY = resolve(process.cwd(), "../docs/qa/evidence/_gallery");
@@ -154,8 +154,39 @@ function compareInstead(page: Page): { compared: () => number; restore: () => vo
   };
 }
 
+type TestInfo = import("@playwright/test").TestInfo;
+type ResolveSnapshot = (kind: string, name: unknown, update: string, ext?: string) => { absoluteSnapshotPath: string };
+
+/** 0.5.4 H28: each baseline the gate compares is noted on its test as a
+ * `baseline` annotation (its path under `__baselines__/`), so a run's
+ * report says what it compared: `scripts/visual_gate.sh --update` writes
+ * that as the record (`__baselines__/compared.txt`), CI checks each whole
+ * run against it, and `scripts/visual_specs_check.py` fails on a baseline
+ * the record doesn't list. Playwright resolves a toHaveScreenshot's file
+ * through TestInfo's `_resolveSnapshotPaths` (not public; the version is
+ * pinned by the image digest and the lockfile). If that goes, the gate
+ * stops here rather than run unrecorded. */
+function recordBaselines(testInfo: TestInfo): void {
+  const info = testInfo as TestInfo & { _resolveSnapshotPaths?: ResolveSnapshot };
+  const own = info._resolveSnapshotPaths;
+  if (typeof own !== "function") {
+    throw new Error("the gate's baseline record needs TestInfo._resolveSnapshotPaths, which this Playwright doesn't have: see recordBaselines in axe-gallery.ts");
+  }
+  const root = resolve(testInfo.project.testDir, "__baselines__");
+  info._resolveSnapshotPaths = function (this: TestInfo, kind, name, update, ext) {
+    const paths = own.call(this, kind, name, update, ext);
+    // A comparison counts its snapshot ("updateSnapshotIndex"); a bare
+    // testInfo.snapshotPath() lookup doesn't.
+    if (kind === "screenshot" && update === "updateSnapshotIndex") {
+      testInfo.annotations.push({ type: "baseline", description: relative(root, paths.absoluteSnapshotPath).split(sep).join("/") });
+    }
+    return paths;
+  };
+}
+
 export const test = base.extend({
   page: async ({ page }, use, testInfo) => {
+    if (testInfo.project.name === "regression" || testInfo.project.name === "gallery") recordBaselines(testInfo);
     if (testInfo.project.name === "regression") {
       // The gate's one clock seam: `Date.now()` and `new Date()` both read
       // GATE_NOW, so a screen that reads the clock ("5 h ago", a chart's

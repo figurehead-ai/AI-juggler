@@ -75,6 +75,10 @@ pub struct MoveRecordInfo {
     /// registry ids: Undo's button asks each one's sheet before anything
     /// quits. Empty: nothing to ask.
     pub prompts: Vec<String>,
+    /// 0.5.4 H24: the App its Undo's link goes to (where it was), by the
+    /// host registry's id: each sheet names that app as the system will.
+    /// `None`: that App isn't one AI Juggler knows any more.
+    pub prompts_app: Option<String>,
     /// Its journal, one line per event, for Copy details.
     pub timeline: Vec<String>,
     /// What it keeps where it was on purpose (output folders old messages
@@ -161,6 +165,15 @@ pub(super) fn committed_backup(txn: &Transaction) -> bool {
 pub fn moves(state: &Arc<AppState>) -> Vec<MoveRecordInfo> {
     let all = hold::all_moves(&state.data_dir);
     let unprimed = super::prompts::unprimed_now(state, true);
+    // 0.5.4 H24: each known App's app (its prompts' sheet names it).
+    let apps: std::collections::HashMap<String, String> =
+        crate::features::places::with_book(state, |book| {
+            book.places
+                .iter()
+                .map(|(id, place)| (id.clone(), place.app_id.clone()))
+                .collect()
+        })
+        .unwrap_or_default();
     let mut out: Vec<MoveRecordInfo> = all
         .iter()
         .map(|txn| {
@@ -238,6 +251,8 @@ pub fn moves(state: &Arc<AppState>) -> Vec<MoveRecordInfo> {
                 } else {
                     unprimed.clone()
                 },
+                // Undo opens it where it was: the first place, the source's.
+                prompts_app: manifest.places.first().and_then(|id| apps.get(id).cloned()),
                 timeline: txn
                     .journal()
                     .iter()

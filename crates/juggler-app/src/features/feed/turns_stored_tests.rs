@@ -126,41 +126,56 @@ fn store(state_dir: &Path, cwd: &Path) -> PathBuf {
     db
 }
 
-struct Lab {
+pub(super) struct Lab {
     _dir: tempfile::TempDir,
-    state: Arc<AppState>,
-    reference: PathBuf,
+    pub(super) state: Arc<AppState>,
+    pub(super) reference: PathBuf,
 }
 
-fn lab() -> Lab {
+/// A lab of one App, `account` of `adapter`'s tool `harness`, whose folder
+/// `make` fills (given it and the project folder) and returns the
+/// conversation's link; the App's conversations indexed by the real
+/// adapter. AJ-E1616's Muse tests share it.
+pub(super) fn lab_of(
+    adapter: juggler_adapter::SharedAdapter,
+    harness: &str,
+    account: &str,
+    make: impl FnOnce(&Path, &Path) -> PathBuf,
+) -> Lab {
     let (dir, root, cwd) = crate::test_support::lab_folder();
-    let folder = root.join("zcode-lab");
-    let db = store(&folder, &cwd);
-    let state = crate::test_support::state_with(
-        root.join("data"),
-        vec![Arc::new(juggler_adapters::ZCodeAdapter::new())],
-    );
+    let folder = root.join("app-lab");
+    let reference = make(&folder, &cwd);
+    let state = crate::test_support::state_with(root.join("data"), vec![adapter]);
     state
         .storage
         .lock()
         .unwrap()
         .accounts()
         .insert(&crate::test_support::account(
-            "acc-z",
-            juggler_adapters::ZCODE_ID,
-            "ZCode lab",
-            folder,
+            account, harness, "Lab App", folder,
         ))
         .unwrap();
     crate::features::conversations::refresh_impl(&state).unwrap();
     Lab {
         _dir: dir,
         state,
-        reference: juggler_adapters::zcode_sessions::session_ref(&db, "sess_lab"),
+        reference,
     }
 }
 
-fn posts(state: &Arc<AppState>) -> Vec<FeedItemInfo> {
+fn lab() -> Lab {
+    lab_of(
+        Arc::new(juggler_adapters::ZCodeAdapter::new()),
+        juggler_adapters::ZCODE_ID,
+        "acc-z",
+        |folder, cwd| {
+            juggler_adapters::zcode_sessions::session_ref(&store(folder, cwd), "sess_lab")
+        },
+    )
+}
+
+/// The feed's posts of conversation `id`.
+pub(super) fn posts_of(state: &Arc<AppState>, id: &str) -> Vec<FeedItemInfo> {
     let request = PageRequest {
         cursor: None,
         limit: Some(30),
@@ -169,34 +184,35 @@ fn posts(state: &Arc<AppState>) -> Vec<FeedItemInfo> {
         .unwrap()
         .items
         .into_iter()
-        .filter(|item| item.target.conversation_id.as_deref() == Some("sess_lab"))
+        .filter(|item| item.target.conversation_id.as_deref() == Some(id))
         .collect()
 }
 
-#[test]
-fn a_stores_turns_have_their_facts_as_a_transcripts_do() {
-    let lab = lab();
-    let ends = super::whole(&lab.reference).expect("the store's link reads as a transcript");
+fn posts(state: &Arc<AppState>) -> Vec<FeedItemInfo> {
+    posts_of(state, "sess_lab")
+}
+
+/// What both labs' two turns say, read as a transcript's: the fix
+/// (`Fix the cart total`, its reply, one command that ran tests, `tools`,
+/// its tests fact `tests`, ending at `done_ms`), then the question back.
+pub(super) fn two_turns(lab: &Lab, tests: Option<&str>, tools: &[(&str, u32)], done_ms: i64) {
+    let ends = super::whole(&lab.reference).expect("the link reads as a transcript");
     assert_eq!(ends.len(), 2);
     let fix = &ends[0].facts;
     assert_eq!(fix.request.as_deref(), Some("Fix the cart total"));
     assert_eq!(fix.said.as_deref(), Some("Fixed the cart total."));
-    assert_eq!(
-        fix.tests.as_deref(),
-        Some("passed"),
-        "a runner's exit, results first"
-    );
+    assert_eq!(fix.tests.as_deref(), tests);
     assert_eq!(
         (fix.commands, fix.commands_failed, fix.test_runs),
         (1, 0, 1)
     );
-    let tools: Vec<(&str, u32)> = fix
+    let have: Vec<(&str, u32)> = fix
         .tools
         .iter()
         .map(|t| (t.tool.as_str(), t.calls))
         .collect();
-    assert_eq!(tools, [("Edit", 1), ("Bash", 1)]);
-    assert_eq!(ends[0].at_ms, T0 + 11_000, "the answer's own completion");
+    assert_eq!(have, tools);
+    assert_eq!(ends[0].at_ms, done_ms, "the answer's own completion");
     let ask = &ends[1].facts;
     assert_eq!(
         ask.question.as_deref(),
@@ -205,41 +221,66 @@ fn a_stores_turns_have_their_facts_as_a_transcripts_do() {
     assert!(ends[1].last && ends[1].on_words);
 }
 
-#[test]
-fn a_zcode_session_is_turn_posts_with_their_facts_and_diff_stat() {
-    let lab = lab();
-    let posts = posts(&lab.state);
+/// Both labs' posts: two finished turns of `provider`, the fix's at
+/// `done_ms` with its diff stat (`src/cart.rs`, 4 added, 1 removed).
+pub(super) fn two_posts(lab: &Lab, id: &str, provider: &str, done_ms: i64) {
+    let posts = posts_of(&lab.state, id);
     assert_eq!(posts.len(), 2, "one post per turn that ended: {posts:#?}");
     let (ask, fix) = (&posts[0], &posts[1]);
     for post in [ask, fix] {
         assert_eq!(post.kind, "finished");
         assert!(post.author.turn_ends, "its adapter declares them");
-        assert_eq!(post.author.provider.as_deref(), Some("zcode"));
+        assert_eq!(post.author.provider.as_deref(), Some(provider));
     }
-    assert_eq!(fix.at_ms, T0 + 11_000);
-    let turn = fix.facts.turn.as_ref().expect("the turn's facts");
-    assert_eq!(turn.tests.as_deref(), Some("passed"));
+    assert_eq!(fix.at_ms, done_ms);
+    assert!(fix.facts.turn.is_some(), "the turn's facts");
     let changes = fix.facts.changes.as_ref().expect("the diff stat");
     assert_eq!(changes.names, ["src/cart.rs"]);
     assert_eq!((changes.added, changes.removed), (Some(4), Some(1)));
     assert!(ask.facts.turn.as_ref().unwrap().question.is_some());
 }
 
-#[test]
-fn the_review_reads_a_stores_turn_too() {
-    let lab = lab();
+/// The review and the summary read the fix that ended at `done_ms`.
+pub(super) fn review_and_summary(lab: &Lab, account: &str, id: &str, done_ms: i64) {
     let ask = crate::features::review::dto::ReviewAsk {
-        account_id: Some("acc-z".into()),
-        conversation_id: Some("sess_lab".into()),
-        until_ms: Some(T0 + 11_000),
+        account_id: Some(account.into()),
+        conversation_id: Some(id.into()),
+        until_ms: Some(done_ms),
         ..crate::features::review::dto::ReviewAsk::default()
     };
     let read = crate::features::review::read::read(&lab.state, &ask);
     assert_eq!(read.review.state, "shown", "{:?}", read.review);
     assert!(read.reply.starts_with("Fixed the cart total"));
-    let view = crate::features::feed::line::read_at(&lab.reference, Some(T0 + 11_000), None, None)
+    let view = crate::features::feed::line::read_at(&lab.reference, Some(done_ms), None, None)
         .expect("the summary's reading of it");
     assert_eq!(view.request, "Fix the cart total");
+}
+
+#[test]
+fn a_stores_turns_have_their_facts_as_a_transcripts_do() {
+    // A runner's exit, results first.
+    two_turns(
+        &lab(),
+        Some("passed"),
+        &[("Edit", 1), ("Bash", 1)],
+        T0 + 11_000,
+    );
+}
+
+#[test]
+fn a_zcode_session_is_turn_posts_with_their_facts_and_diff_stat() {
+    let lab = lab();
+    two_posts(&lab, "sess_lab", "zcode", T0 + 11_000);
+    let fix = &posts(&lab.state)[1];
+    assert_eq!(
+        fix.facts.turn.as_ref().unwrap().tests.as_deref(),
+        Some("passed")
+    );
+}
+
+#[test]
+fn the_review_reads_a_stores_turn_too() {
+    review_and_summary(&lab(), "acc-z", "sess_lab", T0 + 11_000);
 }
 
 #[test]

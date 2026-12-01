@@ -148,6 +148,38 @@ a timer or by default. The answer goes to the tool, and the app's log
 records it. A Claude Code session in a terminal is answered in its terminal:
 **Go to it**.
 
+## Replying to a session
+
+Under a session's conversation is where you answer it. When AI Juggler can
+send to it (a session it runs without a terminal, one in its own terminal,
+or one that ended and can go on here), that's a message box: several lines,
+pictures, `/` for the tool's commands and `@` for a file. **⌘↩** sends;
+Return makes a new line. Nothing is sent until you press Send.
+
+On Home, a session waiting on you under **Needs you** has **Reply…** (or
+press R on it): the same box opens over the page you're on, so you can
+answer without opening the session. A notification about it opens the same box. A question with
+choices or a permission is answered on its own card, as above.
+
+### When AI Juggler can't send to it
+
+Some sessions can't take a message from AI Juggler. Where the box would be,
+one line says why, with the way to answer:
+
+- **A desktop app holds it** (the Claude app, the Codex app). The app takes
+  replies only in its own window, and AI Juggler never clicks or types in
+  another app for you. **Go to Claude app** brings it forward on that
+  session; anything you had typed is copied first, so you paste it there
+  with ⌘V.
+- **It runs in a terminal AI Juggler didn't start.** **Go to its terminal**
+  brings that window forward.
+- **It ended, and nothing here can go on with it.**
+
+**Continue here…** opens **Switch account…** with your CLI Apps listed
+first. Picking one copies the conversation there, where the message box
+works; the original stays as it is. It's shown only when you have a CLI
+App to continue in.
+
 ### Claude Code without a terminal (Beta)
 
 Settings › Sessions › **Run without a terminal (Beta)** lets you start a

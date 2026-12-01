@@ -22,27 +22,28 @@
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use juggler_app::features::ai::broker::standalone;
 use juggler_app::features::ai::engine::{AiEngine, Stop};
 use juggler_app::features::ai::engines::apple::Apple;
 use juggler_app::features::ai::engines::local::Local;
-use juggler_app::features::ai::run::Timed;
 use juggler_app::features::watches::draft::{self, Job, prefill};
 use serde_json::{Value, json};
 
 /// The engine the flags name, and its model id (none: code alone).
 enum Engine {
     None,
-    Apple(Box<Apple>),
-    Local(Box<Local>, String),
+    Apple(Arc<Apple>),
+    Local(Arc<Local>, String),
 }
 
 impl Engine {
     fn of(flags: &BTreeMap<String, String>) -> Result<Self, String> {
         let helper = flags.get("--helper").map(PathBuf::from);
         match flags.get("--engine").map(String::as_str) {
-            Some("apple") => Ok(Self::Apple(Box::new(Apple::with_program(helper)))),
+            Some("apple") => Ok(Self::Apple(Arc::new(Apple::with_program(helper)))),
             Some("local") => {
                 let model = flags.get("--model").cloned().unwrap_or_default();
                 let config: Value = flags
@@ -52,7 +53,7 @@ impl Engine {
                     .unwrap_or_default();
                 let dir = PathBuf::from(flags.get("--models-dir").cloned().unwrap_or_default());
                 Local::for_listed(&config, &model, dir, helper)
-                    .map(|engine| Self::Local(Box::new(engine), model))
+                    .map(|engine| Self::Local(Arc::new(engine), model))
                     .ok_or_else(|| {
                         "--model, --models-dir and --config name no entry that reads".to_owned()
                     })
@@ -62,11 +63,14 @@ impl Engine {
         }
     }
 
-    fn parts(&self) -> (Option<&dyn AiEngine>, &str) {
+    fn parts(&self) -> (Option<Arc<dyn AiEngine>>, &str) {
         match self {
             Self::None => (None, ""),
-            Self::Apple(apple) => (Some(apple.as_ref()), "apple-on-device"),
-            Self::Local(local, model) => (Some(local.as_ref()), model),
+            Self::Apple(apple) => (
+                Some(Arc::clone(apple) as Arc<dyn AiEngine>),
+                "apple-on-device",
+            ),
+            Self::Local(local, model) => (Some(Arc::clone(local) as Arc<dyn AiEngine>), model),
         }
     }
 }
@@ -74,10 +78,11 @@ impl Engine {
 /// One request through the app's own path: the traced draft, then the
 /// pre-fill from it (`card` here: every field verified; the app also asks
 /// the form's own check and the user's Beta).
-fn one(job: &Value, engine: Option<&dyn AiEngine>, model: &str) -> Value {
+fn one(job: &Value, engine: Option<Arc<dyn AiEngine>>, model: &str) -> Value {
     let read = Job::from_json(job);
     let ask = read.ask();
-    let timed = Timed::new(engine, model);
+    // Through a broker of its own (ADR-0041 §8): the same queue code.
+    let timed = standalone(engine, model);
     let began = Instant::now();
     let stop = Stop::at(Instant::now() + Duration::from_secs(120));
     let (outcome, calls, trace) = draft::draft_traced(&timed, &ask, &stop, &|_| None);
@@ -129,7 +134,7 @@ fn main() {
         std::process::exit(2);
     });
     let (dyn_engine, model) = engine.parts();
-    if let Some(e) = dyn_engine {
+    if let Some(e) = &dyn_engine {
         e.probe();
     }
     let jobs: Vec<Value> = std::fs::read_to_string(jobs_path)
@@ -140,7 +145,7 @@ fn main() {
     let results: Vec<Value> = jobs
         .iter()
         .map(|job| {
-            let r = one(job, dyn_engine, model);
+            let r = one(job, dyn_engine.clone(), model);
             eprintln!("{} {} ms", r["id"], r["ms"]);
             r
         })

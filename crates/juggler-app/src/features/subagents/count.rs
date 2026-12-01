@@ -166,7 +166,8 @@ pub fn tick(state: &Arc<AppState>) -> Changed {
 
 /// AJ-E1520 (0.3): every this many passes (10 s), a live session's
 /// subagents' own transcripts are read on (what they ran: the Processes
-/// view's "started by"), within [`LIVE_BUDGET`].
+/// view's "started by"), within [`LIVE_BUDGET`]; AJ-E805 R3: listed,
+/// redacted and saved only when its reader's revision moved.
 const DETAILS_EVERY: u64 = 5;
 
 /// What one such read takes at most, per session.
@@ -186,7 +187,11 @@ fn follow_details(
         .map(|kept| kept.live.values().cloned().collect())
         .unwrap_or_default();
     for entry in live {
-        let Some(listed) = entry.list(LIVE_BUDGET) else {
+        // AJ-E805 R3: listed, redacted and kept again only when its reader
+        // read anything new; a checkpoint a save held back for its 60 s is
+        // still taken.
+        let Some(listed) = entry.follow(LIVE_BUDGET, messages) else {
+            entry.save_within(cache, dir, messages, super::SAVE_LIVE_EVERY);
             continue;
         };
         let Ok(cleans) = entry
@@ -197,7 +202,7 @@ fn follow_details(
             continue;
         };
         entry.remember(&listed.agents, &cleans);
-        entry.save(cache, dir, messages);
+        entry.save_within(cache, dir, messages, super::SAVE_LIVE_EVERY);
     }
 }
 
@@ -468,6 +473,139 @@ mod tests {
     }
 
     use SubagentStatus::{Done, Running, Unknown};
+
+    /// What the app asked of a [`Still`] reader.
+    #[derive(Default)]
+    struct Asked {
+        running: u32,
+        listed: u32,
+        checkpoints: u32,
+    }
+
+    /// A reader that says its revision (moved by the test), counting what
+    /// the app asks of it.
+    struct Still {
+        revision: Arc<std::sync::atomic::AtomicU64>,
+        asked: Arc<Mutex<Asked>>,
+    }
+
+    impl SubagentReader for Still {
+        fn refresh(&mut self) -> std::io::Result<bool> {
+            Ok(true)
+        }
+
+        fn revision(&self) -> Option<u64> {
+            Some(self.revision.load(std::sync::atomic::Ordering::Relaxed))
+        }
+
+        fn subagents(&self) -> Vec<Subagent> {
+            self.asked.lock().unwrap().listed += 1;
+            vec![Subagent {
+                id: "a1".to_owned(),
+                status: Running,
+                depth: 1,
+                ..Subagent::default()
+            }]
+        }
+
+        fn running(&self) -> u64 {
+            self.asked.lock().unwrap().running += 1;
+            1
+        }
+
+        fn checkpoint(&self, _: &juggler_adapter::subagents::TextFilter<'_>) -> Option<Vec<u8>> {
+            self.asked.lock().unwrap().checkpoints += 1;
+            Some(self.revision().unwrap_or_default().to_string().into_bytes())
+        }
+    }
+
+    /// One live session read by a [`Still`] reader, its revision moved by
+    /// the test, with the count's passes and the details pass.
+    struct StillSession {
+        revision: Arc<std::sync::atomic::AtomicU64>,
+        asked: Arc<Mutex<Asked>>,
+        readers: Readers,
+        cache: crate::features::cache::Gate,
+        index: tempfile::TempDir,
+    }
+
+    impl StillSession {
+        fn new() -> Self {
+            Self {
+                revision: Arc::new(std::sync::atomic::AtomicU64::new(1)),
+                asked: Arc::new(Mutex::new(Asked::default())),
+                readers: Readers::default(),
+                cache: crate::features::cache::Gate::default(),
+                index: tempfile::tempdir().unwrap(),
+            }
+        }
+
+        /// One count pass.
+        fn count(&self) {
+            let make = |_: &str, _: SubagentScope<'_>| -> Option<Box<dyn SubagentReader>> {
+                Some(Box::new(Still {
+                    revision: Arc::clone(&self.revision),
+                    asked: Arc::clone(&self.asked),
+                }))
+            };
+            pass(&self.readers, vec![followed("s1")], &make, None);
+        }
+
+        /// One details pass.
+        fn details(&self) {
+            follow_details(&self.readers, &self.cache, self.index.path(), true);
+        }
+
+        fn moved(&self) {
+            self.revision
+                .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        }
+
+        /// (running, listed, checkpoints) asked so far.
+        fn asked(&self) -> (u32, u32, u32) {
+            let asked = self.asked.lock().unwrap();
+            (asked.running, asked.listed, asked.checkpoints)
+        }
+    }
+
+    /// AJ-E805 R3: a reader whose revision stands is neither counted nor
+    /// listed, redacted or saved again; one that moved is, at once.
+    #[test]
+    fn a_reader_whose_revision_stands_is_not_counted_listed_or_saved_again() {
+        let session = StillSession::new();
+        for _ in 0..5 {
+            session.count();
+            session.details();
+        }
+        assert_eq!(count(&session.readers, "s1"), Some(1));
+        assert_eq!(session.asked(), (1, 1, 1), "counted, listed, saved once");
+        session.moved();
+        session.count();
+        session.details();
+        // Counted and listed again at once; its next checkpoint waits out
+        // the 60 s between saves.
+        assert_eq!(session.asked(), (2, 2, 1));
+    }
+
+    /// AJ-E805 R3: a checkpoint held back by the 60 s between saves is
+    /// still taken on a later details pass with nothing new to read.
+    #[test]
+    fn a_held_back_checkpoint_is_taken_once_its_wait_is_over() {
+        let session = StillSession::new();
+        session.count();
+        session.details();
+        session.moved();
+        session.details();
+        assert_eq!(session.asked().2, 1, "held back");
+        // The wait is over (as 60 s later).
+        let entry =
+            session.readers.kept.lock().unwrap().live[&Row::Session("s1".to_owned())].clone();
+        entry.saved.lock().unwrap().at = None;
+        session.details();
+        assert_eq!(session.asked(), (1, 2, 2), "taken, nothing listed again");
+        session.details();
+        assert_eq!(session.asked().2, 2, "and not again");
+    }
 
     #[test]
     fn any_tool_with_a_reader_is_counted_running_only_and_null_until_caught_up() {

@@ -102,7 +102,14 @@ impl PartKind {
     #[must_use]
     pub const fn deps(self) -> &'static [Source] {
         match self {
-            Self::Own => &[Source::Sessions, Source::Folders, Source::Pools],
+            // D-159: and the desktop Apps (their records file an ended
+            // session's App).
+            Self::Own => &[
+                Source::Sessions,
+                Source::Folders,
+                Source::Pools,
+                Source::Places,
+            ],
             // Which conversations are AI Juggler's (the sessions' links),
             // their projects, Accounts and desktop Apps.
             Self::Outside => &[

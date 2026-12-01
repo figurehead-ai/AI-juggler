@@ -29,14 +29,7 @@ fn lab() -> Lab {
         work,
         work_recipe,
         home_recipe,
-    } = crate::test_support::work_and_home(&root, NATIVE);
-    crate::settings_policy::app_setting_set_impl(
-        &state,
-        crate::features::validation::BETA_SWITCHES_KEY,
-        "1",
-    )
-    .unwrap();
-    crate::features::conversations::commands::list_impl(&state).unwrap();
+    } = crate::test_support::work_and_home_switching(&root, NATIVE);
     Lab {
         _dir: dir,
         root,

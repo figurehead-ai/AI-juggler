@@ -1,5 +1,5 @@
 {
-  "about": "rc22 (A3): which App each session is in, one order for the backend and the window: (1) AI Juggler's own desktop session: the profile it was launched in; (2) a conversation another app ran: the profile whose records hold it; (3) unless it ran in a terminal: the one profile holding its folder; (4) its folder's CLI App. Read by crates/juggler-app (places::app_of, places/tests.rs) and ui (rail-apps appKeyOf and the session chip, session-apps.test.ts); both must agree. `accounts`: each Account's Apps (apps::users_apps narrowed to its folders), which every screen lists and counts: a profile's folder is a CLI App only while a row above counts under it (side has none).",
+  "about": "rc22 (A3): which App each session is in, one order for the backend and the window: (0) D-159 (AJ-E2113): AI Juggler's own session, running, is where it runs; ended, the profile whose records name its conversation (`conversation`, `ended`), even after a terminal ran it last, else where it ran (places::session_app; the window reads its InstanceInfo.app); (1) AI Juggler's own desktop session: the profile it was launched in; (2) a conversation another app ran: the profile whose records hold it; (3) unless it ran in a terminal: the one profile holding its folder; (4) its folder's CLI App. Read by crates/juggler-app (places::app_of, places/tests.rs) and ui (rail-apps appKeyOf and the session chip, session-apps.test.ts); both must agree. `accounts`: each Account's Apps (apps::users_apps narrowed to its folders), which every screen lists and counts: a profile's folder is a CLI App only while a row above counts under it (side has none).",
   "places": [
     {
       "id": "app:claude-app:/p/P0",
@@ -21,7 +21,9 @@
       "id": "app:claude-app:/p/Work",
       "instance": "Work",
       "folder": "work",
-      "recent": [],
+      "recent": [
+        "claude-code/c-w-rec"
+      ],
       "seen_ms": 1
     },
     {
@@ -81,6 +83,56 @@
       "kind": "desktop",
       "launched_in": null,
       "app": "cli:plain"
+    },
+    {
+      "id": "s-w-res-ended",
+      "folder": "work",
+      "kind": "terminal",
+      "launched_in": null,
+      "conversation": "c-w-rec",
+      "ended": true,
+      "app": "app:claude-app:/p/Work",
+      "why": "D-159: the Work profile's conversation, resumed in AI Juggler's terminal and ended there: the Claude app's own sidebar lists it, so it's the profile's (0.4.6 filed it under its CLI App)"
+    },
+    {
+      "id": "s-w-res-running",
+      "folder": "work",
+      "kind": "terminal",
+      "launched_in": null,
+      "conversation": "c-w-rec",
+      "ended": false,
+      "app": "cli:work",
+      "why": "D-159 R1: while it runs in AI Juggler's terminal it is where it runs, its folder's CLI App"
+    },
+    {
+      "id": "s-w-term-ended",
+      "folder": "work",
+      "kind": "terminal",
+      "launched_in": null,
+      "conversation": "c-w-mine",
+      "ended": true,
+      "app": "cli:work",
+      "why": "D-159: ended, but no profile's records name its conversation: the App it ran in"
+    },
+    {
+      "id": "s-shared-res-ended",
+      "folder": "shared",
+      "kind": "terminal",
+      "launched_in": null,
+      "conversation": "c-rec",
+      "ended": true,
+      "app": "app:claude-app:/p/P0",
+      "why": "D-159: on a folder two profiles share, the one whose records name it (P0), never the folder's CLI App"
+    },
+    {
+      "id": "s-p1-desk-ended",
+      "folder": "shared",
+      "kind": "desktop",
+      "launched_in": "app:claude-app:/p/P1",
+      "conversation": "c-rec",
+      "ended": true,
+      "app": "app:claude-app:/p/P1",
+      "why": "launched in P1 by AI Juggler: P1's own records hold its copy, so it stays P1's"
     }
   ],
   "other": [

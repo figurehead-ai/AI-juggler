@@ -4,7 +4,9 @@
  * its sessions (all, then working and open), its open tasks (ready, in
  * review) and this week's tokens. Searchable by name or folder; a page at
  * a time.
- * Each row opens the project's page; New project (⌘⇧N) is on the title.
+ * Each row opens the project's page; New project (⌘⇧N) is on the title,
+ * the view's one filled button (D-117, AJ-E3604); the rows stand apart by
+ * space, no rules.
  *
  * Instant: the projects the window already holds draw at once; the needs
  * (Needs you's own list), the tasks and the sessions' counts (one call
@@ -142,7 +144,8 @@ export function ProjectsScreen({ projects, sessions, loading, now, onNewProject 
             </ul>
           }
           empty={
-            <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-hairline px-4 py-6 text-center text-body text-ink-2" data-testid="projects-empty">
+            // AJ-E3604 (D-117): the empty line without a box (no dashed borders).
+            <div className="flex flex-col items-center gap-3 px-4 py-6 text-center text-body text-ink-2" data-testid="projects-empty">
               <p>{words.trim() ? `No project matches “${words.trim()}”.` : "No projects yet. A project appears when a session runs in its folder."}</p>
               {!words.trim() && (
                 <Button size="sm" variant="secondary" onClick={onNewProject} title={`New project (${keysOf("new-project")})`} data-testid="projects-empty-new">
@@ -155,7 +158,7 @@ export function ProjectsScreen({ projects, sessions, loading, now, onNewProject 
           // never asked for: the shell's banner has the Retry (see above)
           onRetry={() => undefined}
         >
-          <ul ref={listRef} className="flex flex-col divide-y divide-hairline/70" aria-label="Projects" onKeyDown={onKeyDown} data-testid="projects-list">
+          <ul ref={listRef} className="flex flex-col" aria-label="Projects" onKeyDown={onKeyDown} data-testid="projects-list">
             {page.map((project) => (
               <ProjectRow
                 key={project.id}

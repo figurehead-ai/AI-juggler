@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "./primitives";
 import { IconTerminal } from "./icons";
+import { Alert } from "./Alert";
+import { Disclosure } from "./controls";
+import { DialogFooter } from "./DialogFrame";
+import { IconCopy } from "./icons-actions";
+import { IconUpRight } from "./icons-places";
 import { accountLoginCommand, accountLoginState, loginOpenWeb } from "../lib/ipc/accounts";
 import { errorText, signedIn } from "../lib/bridge";
 import { terminalSpawnLogin } from "../lib/ipc/terminal-io";
@@ -17,9 +22,10 @@ import { terminalSpawnLogin } from "../lib/ipc/terminal-io";
  * fallback, never the only path. The status line is aria-live so
  * screen readers hear "Signed in" the moment it lands.
  *
- * 0.5.1 F82: one status mark (its colour carries the state), the steps
- * as a short numbered list, the tool named instead of "vendor", and a
- * tonal card (no outline, PAT-SURF-1).
+ * 0.5.1 F82: one status mark (its colour carries the state), the tool
+ * named instead of "vendor", and a tonal panel (no outline, PAT-SURF-1).
+ * AJ-E3619: the steps are the dialog's step marks; the actions sit in its
+ * fixed foot (`DialogFooter`; outside a dialog, in a row of their own).
  */
 
 /** Per-state headline + action copy (Req.1/4) — words, never codes. */
@@ -75,8 +81,11 @@ export function LoginQueueCard({
   onReady,
   onSkip,
   onDone,
+  onCancel,
   compact = false,
 }: {
+  /** The dialog's Cancel, in its foot (AJ-E3619). */
+  onCancel?: () => void;
   accountId: string;
   label: string;
   providerName: string;
@@ -162,86 +171,111 @@ export function LoginQueueCard({
         ? "bg-faint"
         : "bg-live animate-breathe";
 
+  // AJ-E3619 (D-126 batch 1, rank 4): one status line on the inset
+  // tone, a sign-in that needs redoing as a needs-you Alert, the other
+  // ways behind one fold (the command quiet, not green), and the actions
+  // in the dialog's fixed foot: Check now on the left, Cancel (or Skip
+  // for now), then the one primary.
+  const redo = state === "expired" || state === "partial";
+  const open = !ready && state !== "api_key";
+  // Not signed in yet: what Start sign-in does; any other state its own words.
+  const waiting = !ready && !redo && !["api_key", "sso_pending", "unknown"].includes(state ?? "");
   return (
-    <div
-      className="flex flex-col gap-3 rounded-xl bg-surface-2 px-4 py-3.5"
-      data-testid="login-queue-card"
-      data-state={state ?? "unknown"}
-    >
-      <div className="flex flex-wrap items-center gap-2">
-        <span aria-hidden="true" className={"size-2 shrink-0 rounded-full " + mark} data-testid="login-mark" />
-        <p className="text-xs font-medium text-ink" aria-live="polite" data-testid="login-status">
-          {copy.headline}
-        </p>
-        <span className="text-label text-muted">·</span>
-        <span className="text-label text-muted">{label}</span>
-        <span className="flex-1" />
-        {onDone && ready && (
-          <Button size="sm" variant="primary" onClick={onDone}>
-            Continue
-          </Button>
-        )}
-      </div>
+    <div className="flex flex-col gap-4" data-testid="login-queue-card" data-state={state ?? "unknown"}>
+      <LoginStatus redo={redo} waiting={waiting} mark={mark} headline={copy.headline} detail={copy.detail} label={label} providerName={providerName} loginNote={loginNote} />
 
-      <p className="text-label leading-relaxed text-muted" data-testid="login-detail">
-        {copy.detail}
-        {loginNote ? ` ${loginNote}` : ""}
-      </p>
-
-      {!ready && state !== "api_key" && (
-        <>
-          <ol className="flex list-decimal flex-col gap-0.5 pl-5 text-label leading-relaxed text-ink-2" data-testid="login-steps">
-            <li>Choose {copy.reopenLabel ?? "Sign in"}: {providerName}'s own sign-in opens.</li>
-            <li>Follow {providerName}'s prompts.</li>
-            <li>Come back here: we detect it.</li>
-          </ol>
-          {!compact && (
-            <div className="rounded-lg bg-surface-3 px-3 py-2 font-mono text-label leading-relaxed text-success [overflow-wrap:anywhere]">
-              {command || "…"}
+      {open && !compact && (
+        <Disclosure summary="Other ways to sign in" testId="login-other-ways">
+          <div className="mt-3 flex flex-col gap-3 pl-5">
+            <div className="flex flex-col gap-1.5">
+              <span className="text-meta font-medium text-ink">In your own terminal</span>
+              <div className="flex items-start gap-2">
+                <code className="min-w-0 flex-1 rounded-[10px] bg-surface-2 px-3 py-2 font-mono text-label leading-relaxed text-ink-2 [overflow-wrap:anywhere]">
+                  {command || "…"}
+                </code>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={async () => {
+                    await navigator.clipboard.writeText(command).catch(() => null);
+                    setCopied(true);
+                    window.setTimeout(() => setCopied(false), 1500);
+                  }}
+                >
+                  <IconCopy width={14} height={14} />
+                  {copied ? "Copied" : "Copy"}
+                </Button>
+              </div>
             </div>
-          )}
-          <div className="flex flex-wrap gap-2">
-            <Button size="sm" variant="primary" onClick={() => void spawn()}>
-              <IconTerminal width={14} height={14} />
-              {copy.reopenLabel ?? "Sign in"}
-            </Button>
-            <Button size="sm" variant="secondary" onClick={() => void loginOpenWeb(providerName)}>
+            <button type="button" className="flex w-fit items-center gap-1 text-meta text-accent-hi hover:underline" onClick={() => void loginOpenWeb(providerName)}>
               Open {providerName}'s sign-in page
-            </Button>
-            <Button
-              size="sm"
-              variant="secondary"
-              onClick={async () => {
-                await navigator.clipboard.writeText(command).catch(() => null);
-                setCopied(true);
-                window.setTimeout(() => setCopied(false), 1500);
-              }}
-            >
-              {copied ? "Copied" : "Copy command"}
-            </Button>
-            <Button
-              size="sm"
-              variant="secondary"
-              onClick={() =>
-                void accountLoginState(accountId).then((next) => setState(next))
-              }
-            >
-              Re-check
-            </Button>
-            {onSkip && (
-              <Button size="sm" variant="secondary" onClick={onSkip} data-testid="signin-skip">
-                Skip for now
-              </Button>
-            )}
+              <IconUpRight aria-hidden="true" width={13} height={13} />
+            </button>
           </div>
-        </>
+        </Disclosure>
       )}
 
       {spawnError && (
-        <p className="text-label text-danger" role="alert">
+        <Alert level="broken" title="Sign-in didn't open.">
           {spawnError}
-        </p>
+        </Alert>
       )}
+
+      <DialogFooter>
+        {open ? (
+          <>
+            <Button variant="ghost" className="mr-auto" onClick={() => void accountLoginState(accountId).then((next) => setState(next))}>
+              Check now
+            </Button>
+            {onSkip ? (
+              <Button variant="secondary" onClick={onSkip} data-testid="signin-skip">
+                Skip for now
+              </Button>
+            ) : (
+              onCancel && (
+                <Button variant="ghost" onClick={onCancel}>
+                  Cancel
+                </Button>
+              )
+            )}
+            <Button variant="primary" onClick={() => void spawn()} data-autofocus>
+              <IconTerminal width={16} height={16} />
+              {copy.reopenLabel ?? "Start sign-in"}
+            </Button>
+          </>
+        ) : (
+          onDone && (
+            <Button variant="primary" onClick={onDone}>
+              Continue
+            </Button>
+          )
+        )}
+      </DialogFooter>
+    </div>
+  );
+}
+
+/** The card's status: a sign-in to redo as a needs-you Alert; otherwise
+ * the state dot, the headline and one line, on the inset tone. */
+function LoginStatus({ redo, waiting, mark, headline, detail, label, providerName, loginNote }: { redo: boolean; waiting: boolean; mark: string; headline: string; detail: string; label: string; providerName: string; loginNote?: string | null }) {
+  if (redo)
+    return (
+      <Alert level="needs-you" title={<span aria-live="polite" data-testid="login-status">{headline}.</span>}>
+        <span data-testid="login-detail">{detail}</span>
+      </Alert>
+    );
+  return (
+    <div className="flex items-start gap-3 rounded-xl bg-surface-2 px-4 py-3">
+      <span aria-hidden="true" className={"mt-[7px] size-2 shrink-0 rounded-full " + mark} data-testid="login-mark" />
+      <div className="flex min-w-0 flex-col gap-0.5">
+        <p className="text-body font-medium text-ink" aria-live="polite" data-testid="login-status">
+          {waiting ? `${label} isn't signed in yet` : headline}
+        </p>
+        <p className="text-meta text-ink-2" data-testid="login-detail">
+          {waiting ? `Start sign-in opens ${providerName}'s own sign-in in a terminal. AI Juggler sees it finish and carries on by itself.` : detail}
+          {loginNote ? ` ${loginNote}` : ""}
+        </p>
+      </div>
     </div>
   );
 }

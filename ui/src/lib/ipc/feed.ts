@@ -11,8 +11,9 @@ import { previewHooks } from "../preview-hooks";
 import type { Page, PageRequest } from "../paged";
 import type { FeedFiltersInfo } from "../../types/generated/FeedFiltersInfo";
 import type { FeedItemInfo } from "../../types/generated/FeedItemInfo";
+import type { FeedPrInfo } from "../../types/generated/FeedPrInfo";
 
-export type { FeedFiltersInfo, FeedItemInfo };
+export type { FeedFiltersInfo, FeedItemInfo, FeedPrInfo };
 
 /** Items in a page (D-118: 30). */
 export const FEED_PAGE = 30;
@@ -21,4 +22,12 @@ export const FEED_PAGE = 30;
 export async function feedPage(request: PageRequest, filters: FeedFiltersInfo): Promise<Page<FeedItemInfo>> {
   if (!hasBackend) return previewHooks().feed.feedPagePreview(request, filters);
   return call("feed_page", { request, filters });
+}
+
+/** AJ-E3706: the user's click on a pull request's "Check its state":
+ * looked up through their own `gh`, only now. The preview says it can't
+ * (no `gh` here); its link still opens. */
+export async function feedPrLookUp(url: string): Promise<FeedPrInfo> {
+  if (!hasBackend) throw new Error("Looking it up needs GitHub's own command line, gh; the link still opens");
+  return call("feed_pr_look_up", { url });
 }

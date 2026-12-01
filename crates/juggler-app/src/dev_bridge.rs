@@ -73,6 +73,8 @@ pub const FORWARDED_EVENTS: &[&str] = &[
     AppEvent::FloorChanged.name(),
     // AJ-E3802: the AI surfaces read which jobs are available again.
     AppEvent::AiJobsChanged.name(),
+    // AJ-E3835: the Models card's and Bot's broker lines read again.
+    AppEvent::AiBrokerChanged.name(),
     // AJ-E3803, AJ-E3813: the Models screen reads the models again, and
     // shows a download's progress.
     AppEvent::AiModelsChanged.name(),
@@ -88,6 +90,14 @@ pub const FORWARDED_EVENTS: &[&str] = &[
 /// other).
 pub const NOT_FORWARDED_EVENTS: &[(&str, &str)] = &[
     (AppEvent::TerminalOutput.name(), "a terminal's output"),
+    (
+        AppEvent::FeedLine.name(),
+        "a feed summary landing late: the bridge doesn't serve feed_line (the AI engine runs in the app's own helper)",
+    ),
+    (
+        AppEvent::ReviewLines.name(),
+        "a turn review's lines landing late: the bridge doesn't serve review_turn_ai (the AI engine runs in the app's own helper)",
+    ),
     (
         "switch://progress",
         "a running switch's steps: the bridge runs no switch (a write)",

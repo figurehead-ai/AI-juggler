@@ -224,9 +224,10 @@ pub async fn login_open_web(
     .await
 }
 
-/// Sets the per-Account live-preview opt-in (Req.3's permanent off
-/// switch; enabling is the Screen-Recording consent moment — the first
-/// start triggers the system prompt at that point, never before).
+/// Sets a config folder's live-preview opt-in (Req.3's permanent off
+/// switch, in a desktop App's Settings since H48; enabling is the
+/// Screen-Recording consent moment — the first start triggers the system
+/// prompt at that point, never before).
 #[tauri::command]
 ///
 /// # Errors
@@ -238,15 +239,11 @@ pub async fn account_set_preview_opt_in(
     opt_in: bool,
 ) -> AppResult<AccountInfo> {
     crate::ipc::blocking(state.inner(), "account set preview opt in", move |state| {
-        let account = {
-            let storage = lock_storage_arc(state)?;
-            let mut account = storage
-                .accounts()
-                .get(&AccountId::new(account_id.clone()))?;
-            account.preview_opt_in = opt_in;
-            storage.accounts().update(&account)?;
-            account
-        };
+        let account = crate::features::preview::set_preview_opt_in(
+            &*lock_storage_arc(state)?,
+            &AccountId::new(account_id),
+            opt_in,
+        )?;
         Ok(account_info_of(state, &account))
     })
     .await

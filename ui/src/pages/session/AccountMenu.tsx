@@ -47,7 +47,9 @@ export function accountWordsOf(account: SubscriptionInfo | undefined): string | 
  * says so now (rc22, walk A3: the session's chip named and opened the CLI
  * App on the profile's folder, a second App that counted it too). The
  * rail's rule (`appKeyOf`), and the backend's (`places::app_of`):
- * - AI Juggler's, in the desktop app: the profile it was launched in
+ * - AI Juggler's: the App the backend filed it under (D-159,
+ *   `places::session_app`), when it gave one; without it, in the desktop
+ *   app: the profile it was launched in
  *   (stored at launch), else the one profile on its folder (one AI
  *   Juggler runs in a terminal is its folder's CLI App);
  * - another app's, closed: the profile whose own records hold it (that
@@ -63,6 +65,8 @@ export function recordPlaceOf(model: SessionFacts, places: readonly KnownPlaceIn
   const sole = byFolder.get(`|${model.profileId}`);
   const find = (key: string | undefined) => (key ? places.find((place) => knownKey(place) === key) : undefined);
   if (model.sessionId !== null) {
+    // D-159: the App the backend filed it under, when it gave one.
+    if (model.owner) return model.owner.startsWith("app:") ? places.find((place) => place.id === model.owner) : undefined;
     if (!model.desktop) return undefined;
     return find((model.appId ? byFolder.get(`@${model.appId}`) : undefined) ?? sole);
   }
@@ -83,6 +87,12 @@ export function recordPlaceOf(model: SessionFacts, places: readonly KnownPlaceIn
  * CLI App; with neither, the session itself (a fallback by id). */
 export function sessionAppMark(model: SessionFacts & Pick<SessionModel, "profileLabel">, places: readonly KnownPlaceInfo[] | null = null): string {
   const recorded = recordPlaceOf(model, places);
+  // D-159: AI Juggler's session, the App the backend filed it under (an
+  // ended terminal run of a profile's conversation is that profile's).
+  if (model.sessionId !== null && model.owner) {
+    if (model.owner.startsWith("cli:")) return model.owner;
+    if (recorded) return knownKey(recorded);
+  }
   // A desktop session AI Juggler started: its profile's key; with the
   // places read and none its own, its folder's CLI App (the backend's
   // order); before they're read, the rail's key for its app and folder.
@@ -201,7 +211,9 @@ export function AccountMenu({ model, account }: { model: SessionModel; account: 
           dot's alone. */}
       <span
         ref={chip}
-        className="inline-flex min-w-0 max-w-full shrink items-center whitespace-nowrap rounded-md border border-hairline text-meta font-medium leading-5 text-ink"
+        // AJ-E3611 (PAT-SURF-6): a filled control, no outline; its two
+        // halves split by a gap of the page's own tone.
+        className="inline-flex min-w-0 max-w-full shrink items-center whitespace-nowrap rounded-md border border-frame bg-control text-meta font-medium leading-5 text-ink"
         data-testid="session-app-chip"
       >
         <button
@@ -209,7 +221,7 @@ export function AccountMenu({ model, account }: { model: SessionModel; account: 
           aria-label={openPage ? `Open ${app}'s page` : `App: ${app}`}
           title={words ? `${app}\nAccount: ${words}` : app}
           onClick={() => (openPage ? openPage() : at ? setAt(null) : open())}
-          className="inline-flex min-w-0 shrink items-center gap-1.5 rounded-l-md py-0.5 pl-2 pr-1 outline-none transition-colors hover:bg-surface-2 hover:underline focus-visible:ring-2 focus-visible:ring-accent/60"
+          className="inline-flex min-w-0 shrink items-center gap-1.5 rounded-l-md py-0.5 pl-2 pr-1 outline-none transition-colors hover:bg-control-hi hover:underline focus-visible:ring-2 focus-visible:ring-accent/60"
           data-testid="session-app-page"
         >
           <ProfileBadge app={mark} name={badge} size={16} />
@@ -223,7 +235,7 @@ export function AccountMenu({ model, account }: { model: SessionModel; account: 
           aria-label={`App: ${app}`}
           title="Which App, Account and folder"
           onClick={() => (at ? setAt(null) : open())}
-          className="inline-flex min-w-6 shrink-0 items-center justify-center self-stretch rounded-r-md border-l border-hairline px-1 outline-none transition-colors hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent/60"
+          className="inline-flex min-w-6 shrink-0 items-center justify-center self-stretch rounded-r-md border-l border-canvas px-1 outline-none transition-colors hover:bg-control-hi focus-visible:ring-2 focus-visible:ring-accent/60"
           data-testid="session-account-menu"
         >
           <IconChevronDown width={12} height={12} aria-hidden="true" className="shrink-0 text-muted" />

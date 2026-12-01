@@ -170,8 +170,9 @@ pub fn current() -> Edition {
 /// start ([`keep_secrets`]), in this order, so a lab never reaches the
 /// keychain even to ask whether it's there:
 /// - the keychain is off for the whole run (`keychain_off`:
-///   `AIJ_NO_KEYCHAIN=1`, or a `HOME` that isn't the user's, as for a lab,
-///   a replica or the Floor harness; `juggler_platform::keychain::off`);
+///   `AIJ_NO_KEYCHAIN=1` in a debug or test build, or a `HOME` that isn't
+///   the user's, as for a lab, a replica or the Floor harness;
+///   `juggler_platform::keychain::off`);
 /// - a Dev build: each rebuild is a new ad-hoc signature, which the
 ///   keychain item's access list doesn't trust, so it asked on every read;
 /// - no keychain reachable at all.

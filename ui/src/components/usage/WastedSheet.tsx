@@ -9,9 +9,10 @@ import { PagedList } from "../PagedList";
 import { usePagedList } from "../../lib/paged";
 import { usageHistoryWasted, type UsageQueryInput } from "../../lib/ipc/usageHistory";
 import { SessionRow, SessionsHeader } from "./TopLists";
+import { attentionLevel } from "../../lib/attention";
 
-/** The state's column, beside the sessions' own. */
-const STATE = "w-28 shrink-0 px-2.5";
+/** The state's column, beside the sessions' own: wide enough for its mark and "Probably stuck" on one line. */
+const STATE = "w-32 shrink-0 whitespace-nowrap px-2";
 
 export function WastedSheet({ input, count, projects = new Map(), labels = new Map(), onClose }: { input: UsageQueryInput; count: number; projects?: Map<string, string>; labels?: Map<string, string>; onClose: () => void }): JSX.Element {
   const key = `usage-wasted:${input.edges_ms.join(":")}`;
@@ -36,7 +37,11 @@ export function WastedSheet({ input, count, projects = new Map(), labels = new M
             <div className="min-w-0 flex-1">
               <SessionRow row={row.session} projects={projects} labels={labels} total={0} />
             </div>
-            <span className={`${STATE} text-meta text-warning`} title={row.why === "crashed" ? undefined : "Probably stuck when it was stopped"} data-testid="usage-wasted-state">
+            {/* D-117 (AJ-E3608): the level on its mark, the words calm (one
+                quiet mark per fact): ✕ for a crash (L3), the hollow ring for
+                probably stuck (L2, inferred). */}
+            <span className={`${STATE} flex items-center gap-1.5 text-meta text-ink-2`} title={row.why === "crashed" ? undefined : "Probably stuck when it was stopped"} data-testid="usage-wasted-state" data-level={attentionLevel({ need: row.why === "crashed" ? "crashed" : "stuck" })}>
+              <span aria-hidden="true" className="level-mark" data-level={row.why === "crashed" ? 3 : 2} data-probably={row.why === "crashed" ? undefined : "true"} />
               {row.why === "crashed" ? "Crashed" : "Probably stuck"}
             </span>
           </div>

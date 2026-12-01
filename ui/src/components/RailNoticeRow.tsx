@@ -63,7 +63,7 @@ function AboutRow({ notice, about, onOpen }: { notice: NoticeInfo; about: { subj
       <span aria-hidden="true" className="flex min-w-0 flex-1 flex-col">
         <span className="truncate text-meta font-semibold leading-[18px] text-ink" data-testid="rail-notice-title">{about.subject}</span>
         <span className={"flex min-w-0 items-center gap-1.5 text-label leading-4 " + tone} data-testid="rail-notice-action" data-level={level}>
-          {level >= 2 && <span className="level-mark" data-level={level} />}
+          {level >= 2 && <span className="level-mark" data-level={level} data-probably={level === 2 && notice.facts.probably ? "true" : undefined} />}
           <span className="truncate">{notice.title}</span>
         </span>
         <span className="truncate text-label leading-4 text-muted" data-testid="rail-notice-line">{about.context}</span>
@@ -101,7 +101,9 @@ function TitledRow({ notice, now, onOpen, canHandOver }: { notice: NoticeInfo; n
   // calm ink. A note's (L1: low room nothing live is on, leftovers) has
   // no mark and muted words.
   const level = noticeLevel(notice);
-  const mark = level >= 2 ? <span aria-hidden="true" className="level-mark mr-1.5 align-middle" data-level={level} /> : null;
+  // H39: an inferred need (`facts.probably`) keeps its level, its ring
+  // hollow, as a session's row draws it (`SessionRow`).
+  const mark = level >= 2 ? <span aria-hidden="true" className="level-mark mr-1.5 align-middle" data-level={level} data-probably={level === 2 && notice.facts.probably ? "true" : undefined} /> : null;
   return (
     <button
       type="button"
@@ -115,7 +117,7 @@ function TitledRow({ notice, now, onOpen, canHandOver }: { notice: NoticeInfo; n
     >
       <span className="sr-only">{[notice.title, line, showAction ? action : null].filter(Boolean).join(", ")}</span>
       <span aria-hidden="true" className="mt-0.5 flex shrink-0">
-        <NoticeMark kind={notice.kind} small />
+        <NoticeMark notice={notice} small />
       </span>
       <span aria-hidden="true" className="flex min-w-0 flex-1 flex-col">
         <span ref={titleRef} className="line-clamp-2 text-meta font-semibold leading-[18px] text-ink" data-testid="rail-notice-title" data-level={titleMarks ? level : undefined}>

@@ -151,13 +151,13 @@ under D-24.
 | Kimi Code's and Grok Build's usage finished | AJ-E1603, AJ-E1604 |
 | Every new tool checked live on existing accounts in separate lab profiles (D-107) | AJ-E1612 |
 | The Claude Code plugin published | AJ-E1905 (waits on D-43 point 6) |
-| Pools across your Macs, after the pools spike's rulings | AJ-E1701, AJ-E1705 |
-| A context pack handed to a colleague | AJ-E1011 |
+| Pools across your Macs, on E30's pool model (rewritten 2026-11-30); the pools spike superseded by AJ-E3002's live labs | AJ-E1701, AJ-E1705 |
+| A context pack handed to a colleague: "For someone else" on the existing save, opened by the existing Open pack (rewritten 2026-11-30; held on the maintainer's answer, the task fit's Q1) | AJ-E1011 |
 | The switch picker lists each App (desktop profile, CLI folder) as its own row with its own sign-in | AJ-E213 |
 | Crash reports behind their own setting | AJ-E1107 |
 | Pair review, model arbitrage and an outage day: falsified first, then built or dropped | AJ-E1006, AJ-E1008 |
 | Reply and read: the conversation drawn as richly as the tools' apps (images, links, diffs, output, plans, thinking, tokens), find in it, one composer for sessions AI Juggler runs, and where a desktop app holds a session, Go to app and respond or Continue here as CLI (D-66) | AJ-E3401…AJ-E3405 |
-| A pool line's own talk rule set from the member before its first message (the role pair covers it until then) | AJ-E3010 |
+| A pool line's own talk rule set from the member before its first message (the role pair covers it until then); superseded by AJ-E3014's "Set its rule", built in 0.4.7 | AJ-E3010 |
 | The 10-account, 50-session load proof; a cold start budget on the release build | AJ-E805 |
 | Updates and release integrity finished | AJ-E1010 |
 | Each release's sign-off recorded from the Stable approval (D-109) | AJ-E807 |
@@ -165,11 +165,14 @@ under D-24.
 | Release speed: beta promotes the tested nightly, CI builds once and tests what changed (D-99; planned after 0.4.1) | AJ-E2020 |
 | Calm attention: four levels read from one place, each need loud once per area, a quieter look (section labels, no borders, App icons in full colour with state in the dot, the words and the order (PAT-COLOR-4, rewritten 2026-11-28)), every collapsible kept, on every screen: the 0.5 Stable doesn't ship with a screen on the old look (D-117) | E36 |
 | Home as an activity feed: what needs you pinned on top, then what happened, newest first and rolled up, with a "while you were away" digest; Your apps and Runway by account beside it (D-118) | E37 |
-| AI jobs through one router, and Chat v1. **Rescoped 2026-11-18 (ADR-0033, 659da7fec):** 0.5 ships no model-written text; Chat v1 ships as the look-up view (found records with links, no written answer); the downloaded-model parts and written answers are not shipped (D-120, D-121) | E38 |
+| The feed's stand-up covers every app: other apps' turns read from their own local history unless truly impossible (AJ-E3705 Part C's readers; read-unless-impossible, D-154): Muse Code, Kimi Code, Grok Build and Hermes Agent, and a store's conversation page that follows along with OpenCode 2.x's turns (joined 0.5 on 2026-11-30) | AJ-E1616…AJ-E1620 |
+| AI jobs through one router, and Chat v1. **Rescoped 2026-11-18 (ADR-0033, 659da7fec):** 0.5 ships no model-written text; Chat v1 ships as the look-up view (found records with links, no written answer); the downloaded-model parts and written answers are not shipped (D-120, D-121) | AJ-E3801…AJ-E3836 |
 | The digest: a cross-agent scheduler posting short items to the feed, consolidated notifications and a non-AI rollup (D-132, ADR-0036) | AJ-E3712 |
-| Watches: a typed, deterministic rule over the event stream, created and edited by talking to Chat with confirmation, a Watches view, alerts through the notification path, and the harness for the digest and watch parsing (D-132, D-130) | AJ-E3814, AJ-E3815, AJ-E3816, AJ-E3817, AJ-E3818 |
+| Watches: a typed, deterministic rule over the event stream, created and edited by talking to Chat with confirmation, a Watches view, alerts through the notification path, and the harness for the digest and watch parsing (D-132, D-130; the harness superseded by D-157's per-release accuracy round) | AJ-E3814, AJ-E3815, AJ-E3816, AJ-E3817, AJ-E3818 |
 | The Models area: a `models` section of the remote config, a recommendation for this Mac, Settings > AI > Models, downloads with size, free-disk check and hash, and the disk rules of AJ-E3803 (D-131) | AJ-E3803, AJ-E3810, AJ-E3811, AJ-E3812, AJ-E3813 |
 | Chat memory, short and long term, with context budgets (D-133, ADR-0037) | AJ-E3819 |
+| One scheduler for everything time-based: reminders, watch deadlines, the digest's cadence and Bot's background jobs (D-151, ADR-0039) | AJ-E2027 |
+| One AI broker for every model call (D-163, ADR-0041), and Bot as an agent harness on it: tool loops over typed tools, references, sub-agents and background jobs (D-162, ADR-0040) | AJ-E3835, AJ-E3836 |
 | The turn review: the code-only review and the model's Beta lines (D-131; found missing by the pre-push walk, F-02) | AJ-E3820 |
 | Feed summaries: A's excerpts built in the apps; B's research and its evaluation are done and its design is ADR-0033 (superseded in part by ADR-0034's one engine seam and D-131's Models area); D-154 ships the feed's AI summary as an opt-in Beta (AJ-E3831) | AJ-E3708, AJ-E3709, AJ-E3710, AJ-E3711 |
 | The signed remote configuration: the crate and its trust rules (step 1 built and reviewed, ADR-0035), the compat section and its publish workflow, then flags and notices with their screens; hosted on the website, on by default (D-129). Params and endpoints and the account layer (ADR-0035 order, steps 3 and 4) come with the features that need them, in later releases | AJ-E2021, AJ-E2022, AJ-E2023 |
@@ -181,6 +184,12 @@ under D-24.
 | 0.4's open tasks, folded into the first Stable (D-155): an ended session under the App whose list shows it; each App on its own sign-in's Account; pools validated; the release candidate walked whole; persona validation; 0.4.6's deferred findings' R9 | AJ-E2113, AJ-E3210, AJ-E3304, AJ-E3306, AJ-E3307, AJ-E2311 |
 
 **Deferred (D-120):** AJ-E3711 — not shipped by D-120's rule (ADR-0033 verdicts: 861ee2015, 1b8b7cbec, 659da7fec; D-121 point 4): written lines ship only if blind reviewers prefer them to A's excerpt with 0 FAILs, and they did not; 0.5 ships A's excerpts and no model text.
+
+**Deferred (D-166):** AJ-E1606, AJ-E1609, AJ-E1613, AJ-E1603, AJ-E1604, AJ-E1605, AJ-E1607, AJ-E1608, AJ-E1610, AJ-E1612, AJ-E1616, AJ-E3706, AJ-E3817, AJ-E3802, AJ-E3811, AJ-E3803, AJ-E3812, AJ-E3813, AJ-E818, AJ-E3210, AJ-E805, AJ-E1705, AJ-E1617, AJ-E1618, AJ-E1619, AJ-E1620, AJ-E819, AJ-E3805, AJ-E3304 — to 0.5.5 by the maintainer (2026-11-30): the new tools, the work that needs the sign-in sitting or another live step, and the large work; their built code ships in 0.5.4.
+
+**Deferred (D-166):** AJ-E3836, AJ-E3809, AJ-E3819 — the Bot agent harness (steps 9–20), its newcomer walk and chat memory's remainder, to 0.5.5 by the maintainer (2026-11-30); 0.5.4 ships Bot single-turn with D-160's facts.
+
+**Deferred (D-166):** AJ-E1011 — to 0.6 or later, part of a future team or cloud offering, not designed yet.
 
 **At the Stable promotion (D-156):** AJ-E807, AJ-E1010 — only a Stable promotion can prove them (the sign-off record's first live run, the Stable channel's rollback), so they don't block Beta; at Stable their rehearsal PASS rows are the gate evidence and Promote's record job proves them live.
 
@@ -198,6 +207,14 @@ A dedicated first release, then Windows in every release on the same
 version and channels (D-52, [E26](../tasks/E26-windows-release.md)).
 Packaging, signing and scope are the maintainer's decisions first
 (AJ-E2601).
+
+Bot grows into the orchestrator here too (D-123, D-136), acting through plugins, an MCP client, Computer Control and Manual, Auto and YOLO permissions with a hard floor (D-164, amending them), and able to do what the app's own UI can do through one action registry shared by the UI and Bot, with guided processes and a parity checklist (D-165, amending D-164); its tasks are [E38](../tasks/E38-chat.md)'s 0.6 section, AJ-E3837…AJ-E3865, and the maintainer's open decisions beside AJ-E2601 are YOLO on shared or work machines and the plugin catalog's hosting.
+
+
+| Area | Tasks |
+|---|---|
+| The Windows first release (D-52): packaging, signing and scope are the maintainer's decisions first | E26 |
+| Bot acts (D-123, D-136, D-164, D-165): the design ruling first, the threat model, the act seam, the hard floor, the modes, plugins, the MCP client, the first plugins, Computer Control, one action registry shared by the UI and Bot, guided processes, the parity checklist and the 0.6 walk batch | AJ-E3837…AJ-E3865 |
 
 ## 0.7 — AI Juggler for Linux
 

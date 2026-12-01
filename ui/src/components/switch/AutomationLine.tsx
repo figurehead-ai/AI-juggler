@@ -17,7 +17,7 @@ import type { PreflightInfoData, SwitchExecutedData } from "../../lib/ipc/switch
 import { restartPlace } from "../../lib/go-to";
 import { Button } from "../primitives";
 import { IconClock } from "../icons-menu";
-import { Fact } from "./Facts";
+import { Fact } from "../FactPanel";
 import type { Destination } from "./WhereChoice";
 
 /** "A", "A and B", "A, B and C". */

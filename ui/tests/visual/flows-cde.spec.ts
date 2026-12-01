@@ -72,11 +72,10 @@ test("flow (c): an account for another tool ≤ 4 primary clicks", async ({ page
   await page.getByTestId("add-account").click();
   primaryClicks += 1;
   await expect(page.getByTestId("provider-cards")).toBeVisible();
-  // Click 2: the installed Codex card.
-  await page
-    .locator("[data-testid='provider-card'][data-status='installed'] button[data-testid='provider-choose']")
-    .nth(1)
-    .click();
+  // AJ-E3619 (RC-1): the installed Codex card is chosen (a choice, not
+  // a primary: the first card comes chosen), then click 2, its Continue.
+  await page.locator("[data-testid='provider-card'][data-status='installed'] [data-testid='provider-choose']").nth(1).click();
+  await page.getByTestId("provider-continue").click();
   primaryClicks += 1;
   // Add account for Codex: nothing of Codex's on this Mac yet, so it
   // opens at a fresh account, its name filled in (0 typed).

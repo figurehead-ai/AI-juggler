@@ -13,8 +13,24 @@
  *
  * Every change says what it did and can be undone here, or later from
  * Settings › Handovers and keys.
+ *
+ * AJ-E3619 rank 24 (D-126 batch 4): on the kit.
+ * - The master is a choice: RadioCards, each file led by its tool's logo
+ *   (32), the master with ring, fill and check; a file that can't be the
+ *   master is faded with why (RC-6).
+ * - "What changes" is its own Section: how to apply it as a Segmented
+ *   (when the tool can read the master), the diff on the inset tone.
+ *   Each segment leads with its icon (D-126 rich mode: a choice is never
+ *   neutral tokens alone): a file its page, Copy its copy mark, Read the
+ *   link the import line makes.
+ * - The one primary, "Apply to <file>", is in the sheet's foot (BTN-1,
+ *   DLG-1), where it floated inside the panel; with nothing to apply the
+ *   foot is Close alone.
+ * - Servers: a row per App (its logo at 24, its servers as tags) and a
+ *   row per offer with its chip and a secondary Copy.
  */
-import { useCallback, useEffect, useState, type JSX } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type JSX } from "react";
+import { createPortal } from "react-dom";
 import { Modal } from "./form";
 import { Button } from "./primitives";
 import { errorText } from "../lib/bridge";
@@ -22,11 +38,14 @@ import type { ProjectInfo } from "../types/generated/ProjectInfo";
 import { agoWords } from "../lib/time-words";
 import { projectSyncApply, projectSyncDiff, projectSyncRules, type RulesDiffInfo, type RulesFileInfo, type RulesSyncInfo } from "../lib/ipc/projectSync";
 import { ServersSection } from "./ProjectSyncServers";
-import { DoneLine, SYNC_HEADING, type Done } from "./SyncDoneLine";
-import { Radio, RowChip } from "./controls";
-import { IconLines } from "./bot/bot-icons";
-import { SELECTED_CARD } from "./controls/selected";
+import { DoneLine, type Done } from "./SyncDoneLine";
+import { RadioCard, RadioCards, Segmented } from "./controls";
 import { IconConnect } from "./icons-menu";
+import { IconCopy, IconPage } from "./icons-actions";
+import { Alert } from "./Alert";
+import { Section } from "./Section";
+import { ToolLogo } from "./ToolLogo";
+import { toolIdByName } from "../lib/tools";
 
 /** A file the master can be applied to that differs from it, or isn't
  * there. */
@@ -41,19 +60,58 @@ const needsApply = (file: RulesFileInfo) => canApply(file) && file.counts;
  * project's rules (its header line) reads them again. */
 export const PROJECT_SYNC_EVENT = "aij:project-sync";
 
+
+/** The foot's one action, set by the open diff. */
+/** The sheet's foot holds the open panel's Apply: a slot element of its
+ * own, filled through a portal, so the panel never re-renders the sheet. */
+function useFootSlot(): HTMLElement {
+  const [slot] = useState(() => {
+    const el = document.createElement("span");
+    el.className = "contents";
+    return el;
+  });
+  return slot;
+}
+
+/** Where the foot slot sits in the footer. */
+function SlotHost({ slot }: { slot: HTMLElement }): JSX.Element {
+  const host = useRef<HTMLSpanElement | null>(null);
+  useLayoutEffect(() => {
+    host.current?.appendChild(slot);
+    return () => slot.remove();
+  }, [slot]);
+  return <span ref={host} className="contents" />;
+}
+
 export function ProjectSyncSheet({ project, onClose }: { project: ProjectInfo; onClose: () => void }): JSX.Element {
   useEffect(() => () => void window.dispatchEvent(new CustomEvent(PROJECT_SYNC_EVENT, { detail: project.id })), [project.id]);
+  const slot = useFootSlot();
   return (
-    <Modal icon={IconConnect} title="Rules and MCP servers" subtitle={project.name} onClose={onClose} wide testId="project-sync">
-      <div className="flex max-h-[70vh] flex-col gap-5 overflow-y-auto pr-1">
-        <RulesSection project={project} />
+    <Modal
+      icon={IconConnect}
+      title="Rules and MCP servers"
+      subtitle={project.name}
+      onClose={onClose}
+      wide
+      testId="project-sync"
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose}>
+            Close
+          </Button>
+          <SlotHost slot={slot} />
+        </>
+      }
+    >
+      <div className="flex flex-col gap-6">
+        <RulesSection project={project} slot={slot} />
         <ServersSection project={project} />
       </div>
     </Modal>
   );
 }
 
-function RulesSection({ project }: { project: ProjectInfo }) {
+function RulesSection({ project, slot }: { project: ProjectInfo; slot: HTMLElement }) {
   const [rules, setRules] = useState<RulesSyncInfo | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
@@ -74,58 +132,77 @@ function RulesSection({ project }: { project: ProjectInfo }) {
   useEffect(() => {
     void load(picked).catch((cause) => setError(errorText(cause)));
   }, [load, picked]);
+  const master = rules?.files.find((file) => file.name === rules.master) ?? null;
+  const target = rules?.files.find((file) => file.name === open && canApply(file)) ?? null;
 
   if (!rules) {
-    return error ? <p className="text-label text-danger" role="alert">{error}</p> : <p className="text-meta text-ink-2">Reading the rules files…</p>;
+    return error ? <Alert level="broken" live="alert">{error}</Alert> : <p className="text-meta text-ink-2">Reading the rules files…</p>;
   }
-  const master = rules.files.find((file) => file.name === rules.master) ?? null;
+  const applicable = rules.files.filter(canApply);
   return (
-    <section className="flex flex-col gap-2" aria-labelledby="sync-rules-heading" data-testid="project-sync-rules">
-      <div className="flex items-baseline justify-between gap-2">
-        <h3 id="sync-rules-heading" className={SYNC_HEADING}>
-          Rules
-        </h3>
-        {rules.summary && (
-          <span className={`text-label ${rules.in_sync ? "text-muted" : "text-warning"}`} data-testid="project-sync-summary">
-            {rules.summary}
-          </span>
+    <div className="flex flex-col gap-5" data-testid="project-sync-rules">
+      <Section
+        title="Rules"
+        titleId="sync-rules-heading"
+        help={
+          rules.summary ? (
+            <>
+              <span data-testid="project-sync-summary">{rules.summary}</span>
+              {rules.files.length > 0 && ". The master is the copy the others get"}
+            </>
+          ) : undefined
+        }
+      >
+        {rules.files.length === 0 ? (
+          <p className="text-meta text-ink-2">None of your tools reads a rules file in a project.</p>
+        ) : (
+          <RadioCards label="The master copy" value={rules.master ?? null} onChange={(name) => setPicked(name)} columns={2}>
+            {rules.files.map((file) => (
+              <RadioCard
+                key={file.name}
+                value={file.name}
+                logo={<ToolLogo tool={toolIdByName(file.tools[0] ?? "")} kind="cli" size={32} />}
+                title={<span className="font-mono text-meta">{file.name}</span>}
+                sub={[file.tools.join(", "), file.words, file.modified_ms !== null ? `changed ${agoWords(file.modified_ms, Date.now())}` : null].filter(Boolean).join(" · ")}
+                disabled={!file.can_be_master}
+                reason="It has no rules of its own yet"
+                testId={`sync-file-${file.name}`}
+              />
+            ))}
+          </RadioCards>
         )}
-      </div>
-      {rules.files.length === 0 ? (
-        <p className="text-meta text-ink-2">None of your tools reads a rules file in a project.</p>
-      ) : (
-        <fieldset className="flex flex-col gap-1.5">
-          <legend className="sr-only">The master copy</legend>
-          {rules.files.map((file) => (
-            <RulesRow
-              key={file.name}
-              file={file}
-              isMaster={file.name === rules.master}
-              onPick={() => setPicked(file.name)}
-              isOpen={open === file.name}
-              onToggle={() => setOpen(open === file.name ? null : file.name)}
-            />
-          ))}
-        </fieldset>
+        {rules.files.length > 0 && !master && (
+          <p className="text-meta text-ink-2">None of these files is here with rules of its own yet, so there's nothing to compare.</p>
+        )}
+      </Section>
+      {/* A file the summary doesn't count (not there yet) can still be
+          applied, on request. */}
+      {master && !target && applicable.some((file) => file.name !== master.name) && (
+        <div className="flex flex-wrap gap-2">
+          {applicable
+            .filter((file) => file.name !== master.name)
+            .map((file) => (
+              <Button key={file.name} size="sm" variant="ghost" onClick={() => setOpen(file.name)}>
+                Show changes for {file.name}
+              </Button>
+            ))}
+        </div>
       )}
-      {rules.files.length > 0 && !master && (
-        <p className="text-meta text-ink-2">None of these files is here with rules of its own yet, so there's nothing to compare.</p>
+      {master && target && (
+        <ApplyPanel
+          key={`${target.name}|${master.name}`}
+          project={project}
+          master={master}
+          file={target}
+          others={applicable.length > 1 ? applicable.map((file) => file.name) : []}
+          onPick={setOpen}
+          slot={slot}
+          onApplied={(applied) => {
+            setDone(applied);
+            void load(picked).catch((cause) => setError(errorText(cause)));
+          }}
+        />
       )}
-      {master &&
-        rules.files
-          .filter((file) => file.name === open && canApply(file))
-          .map((file) => (
-            <ApplyPanel
-              key={`${file.name}|${master.name}`}
-              project={project}
-              master={master}
-              file={file}
-              onApplied={(applied) => {
-                setDone(applied);
-                void load(picked).catch((cause) => setError(errorText(cause)));
-              }}
-            />
-          ))}
       {done && (
         <DoneLine
           key={done.record ?? done.message}
@@ -134,62 +211,33 @@ function RulesSection({ project }: { project: ProjectInfo }) {
         />
       )}
       {error && (
-        <p className="text-label text-danger" role="alert">
+        <Alert level="broken" live="alert">
           {error}
-        </p>
-      )}
-    </section>
-  );
-}
-
-function RulesRow({
-  file,
-  isMaster,
-  onPick,
-  isOpen,
-  onToggle,
-}: {
-  file: RulesFileInfo;
-  isMaster: boolean;
-  onPick: () => void;
-  isOpen: boolean;
-  onToggle: () => void;
-}) {
-  // Warning colour only for what the summary counts.
-  const differs = file.counts;
-  return (
-    <div
-      // AJ-E1558 (D-126, PAT-SURF): its chip, the master a fill; tone, no outline.
-      className={`flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg px-3 py-2 text-meta ${isMaster ? "bg-accent-soft" : "bg-surface-2"}`}
-      data-testid={`sync-file-${file.name}`}
-    >
-      <RowChip icon={IconLines} on={isMaster} />
-      <label className={`flex items-center gap-2 ${file.can_be_master ? "" : "pl-5"}`}>
-        {file.can_be_master && <Radio name="rules-master" checked={isMaster} onChange={onPick} aria-label={`Use ${file.name} as the master`} />}
-        <span className="font-mono text-label text-ink">{file.name}</span>
-      </label>
-      <span className="text-muted">{file.tools.join(", ")}</span>
-      <span className={differs ? "text-warning" : "text-muted"}>{file.words}</span>
-      {file.modified_ms !== null && <span className="text-muted">changed {agoWords(file.modified_ms, Date.now())}</span>}
-      {canApply(file) && (
-        <Button size="sm" variant="ghost" onClick={onToggle} aria-expanded={isOpen} className="ml-auto">
-          {isOpen ? "Hide changes" : "Show changes"}
-        </Button>
+        </Alert>
       )}
     </div>
   );
 }
 
-/** The diff applying the master to one file would make, and Apply. */
+/** The diff applying the master to one file would make; its Apply is the
+ * sheet's primary. */
 function ApplyPanel({
   project,
   master,
   file,
+  others,
+  onPick,
+  slot,
   onApplied,
 }: {
   project: ProjectInfo;
   master: RulesFileInfo;
   file: RulesFileInfo;
+  /** Every file it could be applied to, when more than one. */
+  others: string[];
+  onPick: (name: string) => void;
+  /** The sheet's foot, where its Apply goes (the sheet's one primary). */
+  slot: HTMLElement;
   onApplied: (done: Done) => void;
 }) {
   const [how, setHow] = useState<"copy" | "read">("copy");
@@ -208,66 +256,60 @@ function ApplyPanel({
       alive = false;
     };
   }, [project.id, master.name, file.name, how]);
-  const apply = async () => {
+  // The latest onApplied (the parent passes a new one each render), so
+  // apply keeps one identity.
+  const appliedRef = useRef(onApplied);
+  useLayoutEffect(() => {
+    appliedRef.current = onApplied;
+  });
+  const apply = useCallback(async () => {
     setBusy(true);
     setError(null);
     try {
       const applied = await projectSyncApply(project.id, master.name, file.name, how, file.sha256, master.sha256 ?? "");
-      onApplied({ message: applied.message, record: applied.record });
+      appliedRef.current({ message: applied.message, record: applied.record });
     } catch (cause) {
       setError(errorText(cause));
       setBusy(false);
     }
-  };
+  }, [project.id, master.name, master.sha256, file.name, file.sha256, how]);
+  const counts = diff && diff.added + diff.removed > 0 ? `${diff.added} ${diff.added === 1 ? "line" : "lines"} added, ${diff.removed} removed` : undefined;
+  const primary = createPortal(
+    <Button variant="primary" disabled={busy || !diff} onClick={() => void apply()} data-testid="sync-apply-button">
+      {busy ? "Applying…" : `Apply to ${file.name}`}
+    </Button>,
+    slot,
+  );
   return (
-    <div className="flex flex-col gap-2 rounded-lg bg-surface-2 p-3" data-testid="sync-apply">
-      <p className="text-meta text-ink">
-        Applying <span className="font-mono">{master.name}</span> to <span className="font-mono">{file.name}</span>
-        {diff && diff.added + diff.removed > 0 && (
-          <span className="text-muted">
-            {" "}
-            · {diff.added} {diff.added === 1 ? "line" : "lines"} added, {diff.removed} removed
-          </span>
+    <Section title={`What changes in ${file.name}`} help={counts ? `From ${master.name}: ${counts}` : `From ${master.name}`} testId="sync-apply">
+      <div className="flex flex-col gap-3">
+        {(others.length > 0 || file.import_line) && (
+          <div className="flex flex-wrap items-center gap-3">
+            {others.length > 0 && <Segmented label="Which file" value={file.name} onChange={onPick} segments={others.map((name) => ({ value: name, label: name, icon: IconPage }))} />}
+            {file.import_line && (
+              <Segmented
+                label="How to apply it"
+                value={how}
+                onChange={setHow}
+                segments={[
+                  { value: "copy", label: "Copy the rules", icon: IconCopy },
+                  { value: "read", label: `Read ${master.name} instead`, icon: IconConnect },
+                ]}
+              />
+            )}
+          </div>
         )}
-      </p>
-      {file.import_line && (
-        <div className="flex gap-1.5" role="group" aria-label="How to apply it">
-          <HowButton pressed={how === "copy"} onClick={() => setHow("copy")}>
-            Copy the rules
-          </HowButton>
-          <HowButton pressed={how === "read"} onClick={() => setHow("read")}>
-            {`Read ${master.name} instead`}
-          </HowButton>
-        </div>
-      )}
-      {diff ? <DiffView diff={diff} /> : <p className="text-meta text-ink-2">Comparing…</p>}
-      {error && (
-        <p className="text-label text-danger" role="alert">
-          {error}
-        </p>
-      )}
-      <div className="flex justify-end">
-        <Button size="sm" variant="primary" disabled={busy || !diff} onClick={() => void apply()} data-testid="sync-apply-button">
-          {busy ? "Applying…" : `Apply to ${file.name}`}
-        </Button>
+        {diff ? <DiffView diff={diff} /> : <p className="text-meta text-ink-2">Comparing…</p>}
+        {primary}
+        {error && (
+          <Alert level="broken" live="alert">
+            {error}
+          </Alert>
+        )}
       </div>
-    </div>
+    </Section>
   );
 }
-
-function HowButton({ pressed, onClick, children }: { pressed: boolean; onClick: () => void; children: string }) {
-  return (
-    <button
-      type="button"
-      aria-pressed={pressed}
-      onClick={onClick}
-      className={`rounded-lg border px-2 py-1 text-label ${pressed ? `${SELECTED_CARD} font-semibold text-selected-ink` : "border-hairline text-muted hover:bg-surface-2"}`}
-    >
-      {children}
-    </button>
-  );
-}
-
 /** Each change with the lines around it, numbered as the file is now. */
 export function DiffView({ diff }: { diff: RulesDiffInfo }) {
   if (diff.groups.length === 0) return <p className="text-meta text-ink-2">Nothing changes.</p>;

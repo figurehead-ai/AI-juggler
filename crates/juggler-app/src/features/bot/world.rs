@@ -71,7 +71,7 @@ impl World {
             BotRowKind::Task => &self.tasks,
             BotRowKind::Account => &self.accounts,
             // Memories aren't records the world reads (bot::memory does).
-            BotRowKind::Memory => return None,
+            BotRowKind::Memory | BotRowKind::FeedItem | BotRowKind::Pool => return None,
         };
         rows.iter().find(|row| row.id == id)
     }
@@ -136,15 +136,24 @@ pub(crate) fn empty_row(kind: BotRowKind, id: String, title: String) -> BotRowIn
         about: None,
         memory_key: None,
         need: None,
+        windows: Vec::new(),
     }
 }
 
 /// A name through the guard: the cleaned words, and whether it was all
 /// an order; what was removed goes to `removed`.
-fn guarded_into(name: &str, removed: &mut Vec<String>) -> (String, bool) {
+pub(crate) fn guarded_into(name: &str, removed: &mut Vec<String>) -> (String, bool) {
+    use juggler_core::storage::memory::SecretScan as _;
     // A name is cut to what a row shows before the guard reads it (the Bot
     // review's I3: no long text is read twice under the storage lock).
-    let name: String = name.chars().take(NAME_MAX).collect();
+    let mut name: String = name.chars().take(NAME_MAX).collect();
+    // D-160 (AJ-E3829): a key, token or password pasted into a prompt
+    // that became a session's title never reaches any engine; names that
+    // identify the user's things do (an on-device engine may see them).
+    let secrets = crate::features::ai::memory::RedactionSecrets;
+    if secrets.finds_secret(&name) {
+        name = secrets.mask(&name);
+    }
     let guarded = guard_name(&name);
     let hidden = !guarded.removed.is_empty() && guarded.cleaned.is_empty();
     removed.extend(guarded.removed);
@@ -443,18 +452,28 @@ fn accounts(
                     |w| (Some("five_hour".to_owned()), Some(w)),
                 )
             });
+            // AJ-E3829: every tracked window, for the usage reading (a
+            // weekly window at its limit counts while the five-hour one has
+            // room).
+            let windows = display
+                .as_ref()
+                .map(|d| {
+                    [("five_hour", &d.five_hour), ("weekly", &d.weekly)]
+                        .into_iter()
+                        .filter_map(|(name, w)| {
+                            let w = w.as_ref()?;
+                            Some(super::dto::BotWindow {
+                                window: name,
+                                used_percent: whole_percent(w.percentage?),
+                                resets_at_ms: w.resets_at_ms,
+                            })
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
             BotRowInfo {
-                used_percent: shown.as_ref().and_then(|w| w.percentage).map(|p| {
-                    let p = p.clamp(0.0, 100.0).round();
-                    // In range by the clamp.
-                    #[expect(
-                        clippy::cast_possible_truncation,
-                        clippy::cast_sign_loss,
-                        reason = "clamped to 0..=100 first"
-                    )]
-                    let whole = p as u32;
-                    whole
-                }),
+                windows,
+                used_percent: shown.as_ref().and_then(|w| w.percentage).map(whole_percent),
                 resets_at_ms: shown.and_then(|w| w.resets_at_ms),
                 window,
                 ..empty_row(
@@ -465,6 +484,18 @@ fn accounts(
             }
         })
         .collect()
+}
+
+/// A share as a whole percent, 0 to 100.
+fn whole_percent(p: f64) -> u32 {
+    let p = p.clamp(0.0, 100.0).round();
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "clamped to 0..=100 first"
+    )]
+    let whole = p as u32;
+    whole
 }
 
 /// Rows for tests.

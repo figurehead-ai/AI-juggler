@@ -54,21 +54,16 @@ pub struct Drawn {
     pub moving: bool,
 }
 
-/// A gauge's colour for `left` (0–1): green, yellow under 40%, amber
-/// blinking under 20%, red when out.
-pub(super) fn gauge(left: f32, t: f32) -> Rgba {
-    if left <= 0.0 {
-        hex("#ef5350")
-    } else if left < 0.2 {
-        if (t * 2.0).sin() > 0.0 {
-            hex("#f0a640")
-        } else {
-            hex("#7a5a2a")
-        }
-    } else if left < 0.4 {
-        hex("#e8c84a")
-    } else {
-        hex("#5fd38d")
+/// A gauge's colour for its Account's room level (AJ-E3616, the
+/// window's `roomTone`): red at L3 (out under live work), amber at L2
+/// (10 % or less under live work), the accent below (a reading, like
+/// any other); steady, never blinking. How full it is says how much is
+/// left.
+pub(super) fn gauge(level: u8) -> Rgba {
+    match level {
+        0 | 1 => hex("#8787f6"),
+        2 => hex("#e8b25a"),
+        _ => hex("#ff8578"),
     }
 }
 
@@ -150,7 +145,7 @@ impl Scene {
             };
             drawn.moving |= prop(&mut b, p.kind, p.t, since, live.t);
         }
-        self.gauges(live.t, &on, out, &mut drawn);
+        self.gauges(&on, out);
         self.machine(live, &on, out);
         if live.walkers {
             for f in floors {
@@ -250,7 +245,9 @@ impl Scene {
             seat,
             turn,
         );
-        let icon = super::balloon_of(d.state);
+        // AJ-E3616: no need's balloon over a session at L0 (parked till
+        // its reset): its pose says it
+        let icon = super::balloon_of(d.state).filter(|_| d.session.level > 0);
         if let Some(icon) = icon {
             drawn.marks.push(Mark::Balloon {
                 at: [
@@ -268,7 +265,7 @@ impl Scene {
     }
 
     /// The usage board's gauges, and each sign's 4-segment battery.
-    fn gauges(&self, t: f32, on: &impl Fn(i32) -> bool, out: &mut Vec<Item>, drawn: &mut Drawn) {
+    fn gauges(&self, on: &impl Fn(i32) -> bool, out: &mut Vec<Item>) {
         let rows = self.accounts.len();
         for (floor, at, ids) in self.boards.iter().filter(|(f, ..)| on(*f)) {
             for (i, account) in self.accounts.iter().enumerate() {
@@ -292,17 +289,15 @@ impl Scene {
                     Mesh::Box,
                     at.t(0.35 + 0.3 * fill, y + 0.005, 0.005)
                         .s(0.6 * fill, 0.05, 0.01),
-                    gauge(left, t),
+                    gauge(account.level),
                     0.9,
                 );
-                drawn.moving |= left < 0.2;
             }
         }
         for (floor, at, account) in self.signs.iter().filter(|(f, ..)| on(*f)) {
-            let Some(left) = self
+            let Some((left, level)) = self
                 .account(account.as_deref())
-                .and_then(|a| a.left_pct)
-                .map(|l| l / 100.0)
+                .and_then(|a| Some((a.left_pct? / 100.0, a.level)))
             else {
                 continue;
             };
@@ -315,7 +310,7 @@ impl Scene {
             let lit = battery_lit(left);
             for k in 0..4 {
                 let (c, glow) = if k < lit {
-                    (gauge(left, t), 0.9)
+                    (gauge(level), 0.9)
                 } else {
                     (hex("#3a3848"), 0.0)
                 };
@@ -327,7 +322,6 @@ impl Scene {
                     glow,
                 );
             }
-            drawn.moving |= left < 0.2;
         }
     }
 

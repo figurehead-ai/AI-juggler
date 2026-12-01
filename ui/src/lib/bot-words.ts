@@ -32,8 +32,8 @@ type Kind = BotRowInfo["kind"];
 const ORDER: BotState[] = ["asks_you", "stuck", "limit", "failed", "blocked", "in_review", "working", "idle", "finished", "done", "ended", "ready", "todo", "cancelled"];
 
 const NOUN: Record<BotLang, Record<Kind, [string, string]>> = {
-  en: { session: ["session", "sessions"], task: ["task", "tasks"], account: ["account", "accounts"], memory: ["memory", "memories"] },
-  de: { session: ["Sitzung", "Sitzungen"], task: ["Aufgabe", "Aufgaben"], account: ["Konto", "Konten"], memory: ["Erinnerung", "Erinnerungen"] },
+  en: { session: ["session", "sessions"], task: ["task", "tasks"], account: ["account", "accounts"], memory: ["memory", "memories"], feed_item: ["post", "posts"], pool: ["pool", "pools"] },
+  de: { session: ["Sitzung", "Sitzungen"], task: ["Aufgabe", "Aufgaben"], account: ["Konto", "Konten"], memory: ["Erinnerung", "Erinnerungen"], feed_item: ["Beitrag", "Beiträge"], pool: ["Pool", "Pools"] },
 };
 
 /** Each state's verb phrase, one and many. */

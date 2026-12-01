@@ -12,9 +12,11 @@ export interface FeedDoors {
   host: ActionHost;
   onOpenSession: (id: string) => void;
   onOpenThisMac?: () => void;
+  /** AJ-E3704 W10: a day's usage opens the Usage page. */
+  onOpenUsage?: () => void;
 }
 
-const ACCOUNT_KINDS = new Set(["quota", "credits", "reset", "renewal"]);
+const ACCOUNT_KINDS = new Set(["quota", "credits", "runway", "reset", "renewal"]);
 
 /** Opens `item`'s thing; false when it has none. */
 export function openFeedItem(item: FeedItemInfo, doors: FeedDoors): boolean {
@@ -34,6 +36,12 @@ export function openFeedItem(item: FeedItemInfo, doors: FeedDoors): boolean {
   }
   if (ACCOUNT_KINDS.has(item.kind) && target.account_id && host.openAccountById) {
     host.openAccountById(target.account_id);
+    return true;
+  }
+  // A day's usage (AJ-E3704 G6) opens Usage, before its Account or
+  // project: the page is the whole day, not one Account's room.
+  if (item.kind === "usage_day" && doors.onOpenUsage) {
+    doors.onOpenUsage();
     return true;
   }
   if (target.page === "this_mac" && doors.onOpenThisMac) {

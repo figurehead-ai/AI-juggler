@@ -468,7 +468,21 @@ pub struct HookReport {
     /// Why it stopped or ended, as a word (`rate_limit`, `prompt_input_exit`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
+    /// AJ-E3708: the agent's closing words at a turn's end, at most
+    /// [`WORDS_MAX`] characters, sent only in a report of their own after
+    /// the app asked for them (`{"words": true}` in its answer: Last
+    /// messages on). A report carrying them changes no state.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub words: Option<String>,
 }
+
+/// AJ-E3708: the argument a hook command takes before the JSON pointer to
+/// the agent's closing words in the tool's hook input (the adapter that
+/// writes the hook names the pointer; this program knows no field names).
+pub const WORDS_ARG: &str = "--words";
+
+/// AJ-E3708: the most characters of closing words one report carries.
+pub const WORDS_MAX: usize = 4_000;
 
 /// One hook report, bridge to app (a shape of its own: never an agent's
 /// call, and its key is the report key).

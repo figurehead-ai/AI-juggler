@@ -20,8 +20,13 @@ const WORDS: Record<FloorState, string> = {
   ended: "Ended",
 };
 
+/** AJ-E3616: the level the backend's feed gives each state (the one
+ * rule, `attention_level()`): a crash 3; asks, stuck, a limit and ready
+ * 2; done to review 1; the rest calm. */
+const LEVEL: Record<FloorState, number> = { crashed: 3, asks: 2, stuck: 2, limit: 2, ready: 2, done: 1, working: 0, idle: 0, ended: 0 };
+
 function seat(key: string, title: string, state: FloorState, ago: number, extra: Partial<FloorSession> = {}): FloorSession {
-  return { key, title, state, word: WORDS[state], subagents: 0, project: "shop", tasks: 0, cpu_pct: state === "working" ? 18 : 1, started_ms: NOW - ago * MIN - 30 * MIN, last_ms: NOW - ago * MIN, ...extra };
+  return { key, title, state, word: WORDS[state], subagents: 0, project: "shop", tasks: 0, cpu_pct: state === "working" ? 18 : 1, started_ms: NOW - ago * MIN - 30 * MIN, last_ms: NOW - ago * MIN, level: LEVEL[state], probably: state === "stuck", ...extra };
 }
 
 function area(id: string, name: string, tool: string, family: string, slot: number, sessions: FloorSession[], extra: Partial<FloorApp> = {}): FloorApp {
@@ -55,8 +60,8 @@ export function previewFloor(): FloorSnapshot {
       area("cli:old", "Claude Code · Archive", "claude-code", "workshop", 4, [], { open: false, last_active_ms: NOW - 9 * 24 * 60 * MIN }),
     ],
     accounts: [
-      { id: "acct:work", label: "Work Max", left_pct: 62, resets_ms: NOW + 3 * 60 * MIN, last_used_ms: NOW - MIN, out: false },
-      { id: "acct:home", label: "Home", left_pct: 0, resets_ms: NOW + 80 * MIN, last_used_ms: NOW - 6 * MIN, out: true },
+      { id: "acct:work", label: "Work Max", left_pct: 62, resets_ms: NOW + 3 * 60 * MIN, last_used_ms: NOW - MIN, out: false, level: 1 },
+      { id: "acct:home", label: "Home", left_pct: 0, resets_ms: NOW + 80 * MIN, last_used_ms: NOW - 6 * MIN, out: true, level: 3 },
     ],
     pools: [{ id: "pool-default:shop", name: "shop", sealed: false, sessions: ["s:p1", "s:p2"] }],
     machine: { load: 0.42, alert_since_ms: null, alert: null, room: "Plenty of room", alert_kind: null, alert_critical: false },

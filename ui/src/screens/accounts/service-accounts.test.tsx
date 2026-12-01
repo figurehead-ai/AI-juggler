@@ -20,7 +20,6 @@ import { PREVIEW_SERVICES } from "../../preview/services";
 import type { AccountInfo } from "../../types/generated/AccountInfo";
 import { appsOf, type AppModel } from "../../lib/apps";
 import type { SubscriptionInfo } from "../../lib/subscriptions";
-import { pick } from "../../test/pick";
 import { previewNamed } from "../../preview/names";
 
 const w = () => window as unknown as Record<string, unknown>;
@@ -46,11 +45,14 @@ describe("Add account › More › Through another service", () => {
   it("lists the services, then takes the plan, the key once and the tools", async () => {
     const added = vi.fn();
     render(<AddProviderSheet onClose={() => null} onChoose={() => null} onServiceAdded={added} />);
+    // AJ-E3619: the More tools card opens its own view.
+    fireEvent.click(await screen.findByTestId("add-more-toggle"));
     const more = await screen.findByTestId("add-more");
     const cards = within(more).getAllByTestId("service-card");
-    expect(cards.map((card) => card.getAttribute("data-service"))).toEqual(["opencode-go", "kimi"]);
-    expect(cards[0]!.textContent).toContain("Claude Code, Codex");
-    fireEvent.click(within(cards[0]!).getByTestId("service-choose"));
+    // AJ-E3619 rank 23: the services as cards, the first chosen; one primary.
+    expect(cards.map((card) => card.getAttribute("data-value"))).toEqual(["opencode-go", "kimi"]);
+    expect(cards[0]!.textContent).toContain("Claude Code and Codex");
+    fireEvent.click(screen.getByTestId("service-continue"));
 
     const key = (await screen.findByTestId("service-key")) as HTMLInputElement;
     const sheet = screen.getByTestId("service-account-sheet");
@@ -65,10 +67,13 @@ describe("Add account › More › Through another service", () => {
     // Codex too: its guide names no model, so one is typed.
     const codex = within(sheet).getAllByTestId("service-tool").find((row) => row.getAttribute("data-tool") === "codex")!;
     fireEvent.click(within(codex).getByTestId("service-tool-on"));
-    expect((within(codex).getByTestId("service-profile-name") as HTMLInputElement).value).toBe("Go Codex");
-    fireEvent.change(within(codex).getByTestId("service-model"), { target: { value: "a-model" } });
+    // Its model and name in its row under the cards.
+    const detail = within(sheet).getAllByTestId("service-tool-detail").find((row) => row.getAttribute("data-tool") === "codex")!;
+    expect((within(detail).getByTestId("service-profile-name") as HTMLInputElement).value).toBe("Go Codex");
+    fireEvent.change(within(detail).getByTestId("service-model"), { target: { value: "a-model" } });
     fireEvent.change(key, { target: { value: KEY } });
-    pick(within(sheet).getByTestId("service-plan"), "Go Plus");
+    // Two plans: a Segmented.
+    fireEvent.click(within(within(sheet).getByTestId("service-plan")).getByRole("radio", { name: "Go Plus" }));
     expect(add.disabled).toBe(false);
     fireEvent.click(add);
 
@@ -90,7 +95,8 @@ describe("Add account › More › Through another service", () => {
   it("isn't offered where nothing takes an account through a service", async () => {
     render(<AddProviderSheet onClose={() => null} onChoose={() => null} />);
     await screen.findAllByTestId("provider-card");
-    expect(screen.queryByTestId("add-more")).toBeNull();
+    // D-127: nothing behind More tools, so no card for it.
+    expect(screen.queryByTestId("add-more-toggle")).toBeNull();
   });
 });
 

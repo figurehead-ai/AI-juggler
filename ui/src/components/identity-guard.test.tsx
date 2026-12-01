@@ -4,7 +4,7 @@
  * words, offers switch / check again / cancel and never "continue
  * anyway"; the rail marker and the identity words are text.
  */
-import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { IdentityMismatchDialog } from "./IdentityMismatchDialog";
 import { launchSession } from "../lib/ipc/launch";
@@ -49,7 +49,9 @@ describe("AJ-E1001 identity guard", () => {
     expect(q("identity-expected")!.textContent).toBe("o…@work.example · Acme");
     expect(q("identity-detected")!.textContent).toBe("o…@home.example · Acme");
     expect(document.body.textContent).not.toMatch(/continue anyway/i);
-    expect(document.activeElement).toBe(q("identity-switch"));
+    // AJ-E3619 rank 10: focus on the chosen card; the primary names it.
+    expect(document.activeElement instanceof HTMLInputElement && document.activeElement.checked).toBe(true);
+    expect(q("identity-switch")!.textContent).toMatch(/^Start on /);
     expect(w().__AIJ_LAUNCH_CALLS__).toBeUndefined();
     await act(async () => {
       fireEvent.click(q("identity-switch")!);
@@ -77,6 +79,9 @@ describe("AJ-E1001 identity guard", () => {
     await act(async () => {
       rechecked = launchSession("rec-work", null);
     });
+    // AJ-E3619 rank 10: Check again is the fix-it card, then the primary.
+    await waitFor(() => expect(screen.getByRole("radio", { name: /Fix the sign-in/ })).toBeTruthy());
+    fireEvent.click(screen.getByRole("radio", { name: /Fix the sign-in/ }));
     await waitFor(() => expect(q("identity-recheck")).not.toBeNull());
     // The user fixed the sign-in: the next check passes.
     w().__AIJ_IDENTITY_CHECK__ = {};

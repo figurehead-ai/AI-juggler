@@ -22,7 +22,10 @@
 //! lines an edit changed from `ZCode`'s `metadata.display {additions,
 //! deletions}` or `OpenCode`'s `metadata.filediff {additions, deletions}`
 //! (a write that doesn't say: files only). Only these fields are pulled
-//! from a row (`json_extract`), never a tool's output or a file's text.
+//! from a row (`json_extract`), never a file's text, and a tool's output
+//! only for a command that may ship (AJ-E3706: `git … commit`, `gh pr
+//! create`, `glab mr create`), its head only (`state.output`, 2 KB), for
+//! the one parser (`common::shipped`).
 //!
 //! **Safe beside the tool.** Every read goes through
 //! `sqlite::open_tool_store` (read-only, the log joined while the tool
@@ -32,6 +35,7 @@
 
 use std::path::Path;
 
+use juggler_adapter::excerpts::TaskTally;
 use juggler_adapter::stored_turns::{
     STORED_INPUT_CHARS, STORED_MESSAGES_MAX, STORED_TEXT_CHARS, StoreStamp, StoredCall, StoredPart,
     StoredSpeaker, StoredTurn, StoredTurns, StoredWindow, store_parts,
@@ -131,6 +135,18 @@ impl Family {
         let read = read_in(self, &conn, &id, window);
         let _ = conn.execute_batch("COMMIT");
         read
+    }
+}
+
+impl crate::stored_turns::TurnStore for Family {
+    fn owns(&self, reference: &Path) -> bool {
+        self.parts(reference).is_some()
+    }
+    fn read(&self, reference: &Path, window: StoredWindow) -> Option<StoredTurns> {
+        Family::read(self, reference, window)
+    }
+    fn stamp(&self, reference: &Path) -> Option<StoreStamp> {
+        Family::stamp(self, reference)
     }
 }
 
@@ -276,7 +292,7 @@ fn messages(conn: &Connection, id: &str, start: i64, before: i64) -> Option<Vec<
 }
 
 /// The end of `text`, at most `max` characters.
-fn end_of(text: &str, max: usize) -> String {
+pub(crate) fn end_of(text: &str, max: usize) -> String {
     let count = text.chars().count();
     if count <= max {
         return text.to_owned();
@@ -285,7 +301,7 @@ fn end_of(text: &str, max: usize) -> String {
 }
 
 /// A string input, trimmed and cut, when it says something.
-fn input(value: Option<String>) -> Option<String> {
+pub(crate) fn input(value: Option<String>) -> Option<String> {
     value
         .map(|text| text.trim().to_owned())
         .filter(|text| !text.is_empty())
@@ -325,7 +341,14 @@ fn parts(
                              json_extract(p.data, '$.state.metadata.filediff.additions')),
                     COALESCE(json_extract(p.data, '$.state.metadata.display.deletions'),
                              json_extract(p.data, '$.state.metadata.filediff.deletions')),
-                    json_extract(p.data, '$.state.time.start')
+                    json_extract(p.data, '$.state.time.start'),
+                    (SELECT COUNT(*) FROM json_each(p.data, '$.state.input.todos')
+                      WHERE COALESCE(json_extract(value, '$.status'), '') != 'cancelled'),
+                    (SELECT COUNT(*) FROM json_each(p.data, '$.state.input.todos')
+                      WHERE json_extract(value, '$.status') = 'completed'),
+                    CASE WHEN json_extract(p.data, '$.state.input.command') LIKE '%commit%'
+                           OR json_extract(p.data, '$.state.input.command') LIKE '%create%'
+                         THEN substr(json_extract(p.data, '$.state.output'), 1, 2048) END
              FROM part p JOIN message m ON m.id = p.message_id
              WHERE m.session_id = ?1 AND m.rowid >= ?2 AND m.rowid < ?3
              ORDER BY m.rowid, p.rowid",
@@ -402,6 +425,15 @@ fn parts(
                     }),
                     _ => None,
                 };
+                // AJ-E3706: what a command shipped, from its output's head.
+                let shipped = match (fields[0].1.as_deref(), get(21)) {
+                    (Some(command), Some(output)) => crate::common::shipped::parse(
+                        command,
+                        if failed { Some(1) } else { exit },
+                        &output,
+                    ),
+                    _ => Vec::new(),
+                };
                 let [
                     command,
                     description,
@@ -425,8 +457,19 @@ fn parts(
                     at_ms: int(18),
                     done: matches!(status.as_deref(), Some("completed" | "error")),
                     failed,
+                    outcome_unknown: false,
                     changed,
                     lines,
+                    // AJ-E3708: a `todos` list it wrote (`TodoWrite`,
+                    // `todowrite`), as a count.
+                    tasks: match (int(19), int(20)) {
+                        (Some(total), Some(done)) if total > 0 => Some(TaskTally {
+                            done: u32::try_from(done).unwrap_or(0),
+                            total: u32::try_from(total).unwrap_or(0),
+                        }),
+                        _ => None,
+                    },
+                    shipped,
                 })));
             }
             // Reasoning, step marks, files, compaction notes: not a turn's

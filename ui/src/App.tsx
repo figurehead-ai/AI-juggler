@@ -3,6 +3,7 @@ import { useEffect } from "react";
 import { AppActions } from "./components/AppActions";
 import { AppHeader } from "./components/AppHeader";
 import { BotDockHost, BotNavProvider } from "./components/bot/BotHost";
+import { UpdateMark } from "./components/UpdateMark";
 import { LegendPopover } from "./components/LegendPopover";
 import { MachineStatusLine } from "./components/MachineStatusLine";
 import { NoticeOpeners } from "./components/NoticeOpeners";
@@ -105,8 +106,9 @@ export default function App() {
                     surface 1 of 3 — identical content everywhere). */}
                 <LegendPopover />
               </div>
-              <div className="truncate font-mono text-label text-muted">
-                v{info?.version ?? "0.0.0"}
+              <div className="flex min-w-0 items-center gap-1.5">
+                <span className="truncate font-mono text-label text-muted">v{info?.version ?? "0.0.0"}</span>
+                <UpdateMark />
               </div>
             </div>
           )

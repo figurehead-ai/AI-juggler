@@ -59,9 +59,9 @@ function PromptCard({ prompt, onAllow }: { prompt: OsPromptInfo; onAllow: () => 
   const Icon = ICONS[prompt.id] ?? (prompt.id.startsWith("automation") ? IconGoTo : IconShield);
   const clip = permissionClip(prompt.id);
   return (
-    // 0.5.1 F46 (PAT-SURF): every card the same quiet edge; Allowed is its
-    // ✓ and word, never a green ring.
-    <li className="flex flex-col gap-4 rounded-[14px] bg-surface p-5 inset-ring-1 inset-ring-hairline" data-testid={`setup-permission-${prompt.id}`} data-state={allowed ? "allowed" : skipped ? "skipped" : prompt.status}>
+    // 0.5.1 F46, AJ-E3613 (PAT-SURF, CRD-3): every card on its tone, no
+    // edge; Allowed is its ✓ beside ink words, never green words or a ring.
+    <li className="flex flex-col gap-4 rounded-[14px] bg-surface p-5" data-testid={`setup-permission-${prompt.id}`} data-state={allowed ? "allowed" : skipped ? "skipped" : prompt.status}>
       <div className="flex flex-wrap items-start gap-3">
         <span aria-hidden="true" className={"flex size-9 shrink-0 items-center justify-center rounded-[10px] " + (allowed ? "bg-accent-soft text-accent-hi" : "bg-surface-3 text-ink-2")}>
           <Icon width={18} height={18} />
@@ -71,8 +71,8 @@ function PromptCard({ prompt, onAllow }: { prompt: OsPromptInfo; onAllow: () => 
           <span className="text-body text-ink-2">{prompt.why}</span>
         </span>
         {allowed ? (
-          <output className="flex h-9 items-center gap-1.5 text-body font-medium text-success" data-testid={`setup-permission-${prompt.id}-allowed`}>
-            <IconCheck width={16} height={16} strokeWidth={2.4} aria-hidden="true" />
+          <output className="flex h-9 items-center gap-1.5 text-body font-medium text-ink" data-testid={`setup-permission-${prompt.id}-allowed`}>
+            <IconCheck width={16} height={16} strokeWidth={2.4} aria-hidden="true" className="text-success" />
             Allowed
           </output>
         ) : (

@@ -57,31 +57,54 @@ export function roomOfApp(appId: string | null | undefined, profileId: string, a
   return { left: run.left, words: run.words, resets: run.resets, resetsAtMs: run.resetsAtMs ?? null, credits: run.credits ?? null, account: accountName(account) };
 }
 
-/** The words for a folder whose tool isn't signed in in a terminal (the
- * rc5 walk: its account's "76% left" beside New session's "isn't signed
- * in"): never a percentage, never suggested. */
-export const NOT_SIGNED_IN = "Not signed in · terminal";
+/** AJ-E213: the words for an App that isn't signed in (the rc5 walk: its
+ * account's "76% left" beside New session's "isn't signed in"): never a
+ * percentage, never suggested. Each App is its own row, named by its App
+ * ("Claude Code CLI · Work"), so the words need no qualifier. */
+export const NOT_SIGNED_IN = "Not signed in";
 
-/** 0.4.1 (main's rule: a label is true of what it labels): a target whose
- * terminal isn't signed in, but whose account's desktop app profile is
- * and takes the switch. */
-export const DESKTOP_ONLY = "Desktop ✓ · Terminal: not signed in";
-
-/** No room is its own to show: its terminal isn't signed in and no
- * desktop app profile takes it. */
-export function roomless(target: Pick<SwitchTargetData, "signed_out" | "desktop">): boolean {
-  return target.signed_out === true && target.desktop !== true;
+/** No room is its own to show: its own App isn't signed in. */
+export function roomless(target: Pick<SwitchTargetData, "signed_out">): boolean {
+  return target.signed_out === true;
 }
 
-/** Its sign-in, in words, when it isn't signed in everywhere; else `null`. */
-export function signInWords(target: Pick<SwitchTargetData, "signed_out" | "desktop">): string | null {
-  if (target.signed_out !== true) return null;
-  return target.desktop === true ? DESKTOP_ONLY : NOT_SIGNED_IN;
+/** Its own App's sign-in, in words, when it isn't signed in; else `null`. */
+export function signInWords(target: Pick<SwitchTargetData, "signed_out">): string | null {
+  return roomless(target) ? NOT_SIGNED_IN : null;
 }
 
 function signedOutRoom(profileId: string, accounts: SubscriptionInfo[] | null): Omit<TargetRoom, "kind"> {
   const account = accounts ? accountOfProfile(accounts, profileId) : undefined;
   return { left: null, words: NOT_SIGNED_IN, resets: null, resetsAtMs: null, credits: null, account: account?.account_id ? accountName(account) : null };
+}
+
+/** AJ-E213: the Account a target's App is on, as the accounts list each
+ * Account's Apps (D-135: a desktop App by its own records' sign-in, a CLI
+ * App by its folder's, one not signed in with its folder's group), else
+ * its folder's; `undefined` before the accounts are read, or for a
+ * desktop App whose Account isn't known yet. */
+export function accountOfTarget(target: Pick<SwitchTargetData, "account_id" | "place_id" | "app_id">, accounts: SubscriptionInfo[] | null): SubscriptionInfo | undefined {
+  if (!accounts) return undefined;
+  if (target.place_id) return listsApps(accounts) ? accountOfApp(accounts, target.place_id) : accountOfProfile(accounts, target.account_id);
+  return (listsApps(accounts) ? accountOfApp(accounts, target.app_id ?? `cli:${target.account_id}`) : undefined) ?? accountOfProfile(accounts, target.account_id);
+}
+
+/** AJ-E213 R2: a target's room, its own App's: a desktop App's Account's
+ * (`roomOfApp`, "Account not known yet" before its records name one), a
+ * CLI App's folder's, "Not signed in" for one that isn't. */
+function roomOfTarget(target: SwitchTargetData, accounts: SubscriptionInfo[] | null, displays: QuotaDisplayData[]): Omit<TargetRoom, "kind"> {
+  if (roomless(target)) return signedOutRoom(target.account_id, accounts);
+  return target.place_id ? roomOfApp(target.place_id, target.account_id, accounts, displays) : roomOfProfile(target.account_id, accounts, displays);
+}
+
+/** AJ-E213 R4: two Apps on one Account rank together, where the better of
+ * them ranks, the signed-in one first (the room order already puts it
+ * first); an App on no Account keeps its own place. */
+function keepAccountsTogether<T extends SwitchTargetData>(ranked: T[], accounts: SubscriptionInfo[] | null): T[] {
+  const keyOf = (target: T) => accountOfTarget(target, accounts)?.key ?? `app:${target.app_id ?? target.place_id ?? target.account_id}`;
+  const groups = new Map<string, T[]>();
+  for (const target of ranked) groups.set(keyOf(target), [...(groups.get(keyOf(target)) ?? []), target]);
+  return [...groups.values()].flat();
 }
 
 /** `targets` by room, the best "Suggested". One the ranking holds back,
@@ -93,15 +116,25 @@ export function rankTargets(
   displays: QuotaDisplayData[],
   sourceProfile: string | null,
 ): RoomTarget[] {
-  const rooms = new Map(targets.map((target) => [target, roomless(target) ? signedOutRoom(target.account_id, accounts) : roomOfProfile(target.account_id, accounts, displays)]));
+  const rooms = new Map(targets.map((target) => [target, roomOfTarget(target, accounts, displays)]));
   const usable = (target: SwitchTargetData) =>
     target.filtered_reason == null &&
     !roomless(target) &&
     target.account_id !== sourceProfile &&
     !(accounts && sourceProfile && shareAccount(accounts, sourceProfile, target.account_id));
-  return rankByRoom(targets, (target) => rooms.get(target)!.left, usable, (target) => rooms.get(target)!.credits !== null, (target) => !target.cross_provider).map(({ item, kind, suggested }) => ({
+  const ranked = rankByRoom(targets, (target) => rooms.get(target)!.left, usable, (target) => rooms.get(target)!.credits !== null, (target) => !target.cross_provider).map(({ item, kind, suggested }) => ({
     ...item,
     suggested,
     room: { ...rooms.get(item)!, kind },
   }));
+  return keepAccountsTogether(ranked, accounts);
+}
+
+/** AJ-E3404: the CLI Apps first (no desktop App's `place_id`), each side
+ * keeping its order by room: Continue here… on a session AI Juggler can't
+ * send to, where a CLI App is the one the composer then answers; `on`
+ * false keeps the order. */
+export function cliAppsFirst<T extends { place_id?: string | null }>(targets: readonly T[], on = true): T[] {
+  if (!on) return [...targets];
+  return [...targets.filter((target) => !target.place_id), ...targets.filter((target) => target.place_id)];
 }

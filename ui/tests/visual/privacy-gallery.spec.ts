@@ -87,6 +87,8 @@ for (const theme of ["dark", "light"] as const) {
     // AJ-E1601: with a service a found tool runs through, Add account asks which tool first.
     const chooser = page.getByRole("dialog", { name: "Add an app: which tool?" });
     await chooser.getByTestId("provider-card").filter({ hasText: "Claude Code" }).getByTestId("provider-choose").click();
+    // AJ-E3619: a card chooses; the one primary goes on.
+    await chooser.getByTestId("provider-continue").click();
     // AJ-E1548 R11: the terms closed until opened.
     await expect(page.getByTestId("first-run-terms-toggle")).toHaveAttribute("aria-expanded", "false");
     await page.getByTestId("first-run-terms-toggle").click();

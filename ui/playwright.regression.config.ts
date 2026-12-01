@@ -35,6 +35,8 @@ const GALLERY_SPECS = [
   "palette-gallery", "release-04-screens-gallery", "settings-keyboard-gallery",
   // 0.5's (D-118, E37): Home's two columns and its activity feed.
   "home-feed-gallery",
+  // 0.5.4's (AJ-E3618, D-126): the making and editing kit on one page.
+  "kit-gallery",
   // Not here: a11y-glyph-names (scripts/a11y_gate.sh runs it) and
   // attention-budget (an assertion spec, no gate state).
 ];

@@ -1,28 +1,75 @@
 /**
  * A profile's settings (moved from its Overview's first screen in 0.1.5:
- * limits and usage lead there): plan and renewal, the flat fee, the two
- * tidy-up opt-ins and the live preview, grouped like the Settings panes.
+ * limits and usage lead there): plan and renewal, the flat fee and the two
+ * tidy-up opt-ins, grouped like the Settings panes.
  */
 import { useEffect, useState } from "react";
 import { Section } from "../../components/charts/ChartCard";
 import { IconSettings } from "../../components/usage/controls";
-import { Button, Chip, formatCountdown } from "../../components/primitives";
+import { Button, Chip } from "../../components/primitives";
+import { PaneSection, SwitchRow } from "../../screens/settings/parts";
+import { RenewalChip } from "../../components/RenewalChip";
 import { accountSetFee } from "../../lib/ipc/accounts";
 import type { AccountInfo } from "../../types/generated/AccountInfo";
 import { renewalLabel } from "../../lib/renewal";
-import { CheckRow, DateField } from "../../components/controls";
-import { IconWindow } from "../../components/icons-places";
+import { DateField } from "../../components/controls";
 import { IconBroom } from "../../components/icons-actions";
 import { IconRestart } from "../../components/icons-settings";
+import { GuideLink } from "../../screens/pools/StepHead";
 
 /** `termsOnAccount`: its plan, renewal and fee are its Account's (D-62),
  * shown and set there, so they aren't here. */
-export function AccountSettingsSection({ account, now, resetsAtMs, termsOnAccount = false }: { account: AccountInfo; now: number; resetsAtMs: number | null; termsOnAccount?: boolean }) {
+export function AccountSettingsSection({ account, now, termsOnAccount = false }: { account: AccountInfo; now: number; termsOnAccount?: boolean }) {
+  // AJ-E3619 (D-126 batch 1, rank 7): the page's own pattern, as Name
+  // and Where it shows above: a section heading each, switch rows for
+  // what takes effect at once (TGL-1), one line of why per row, and the
+  // rules as one footer line with Learn more instead of a paragraph.
+  // This section is a CLI App's (AppSettings), so it has no live preview.
+  // "Its newest session · limit resets in…" leaves Settings (the
+  // coordinator's ruling on R7): a reading, not a setting; the App's
+  // Overview says when each window resets (AccountLimits).
+  return (
+    <div className="flex flex-col gap-grid" data-testid="account-settings">
+      {!termsOnAccount && <PlanSection account={account} now={now} />}
+      <PaneSection
+        id="app-tidy"
+        title="Tidying up"
+        footer={
+          <>
+            Shells, MCP servers and databases are never touched, and every stop is logged.{" "}
+            <GuideLink guide="processes" testId="app-tidy-learn">
+              Learn more
+            </GuideLink>
+          </>
+        }
+      >
+        <TierToggles accountId={account.id} initial={account.cleanup_opt_in} explain={false} />
+      </PaneSection>
+      {/* No Desktop sessions here (D-127): the live preview mirrors a desktop
+          session's window, and a CLI App's sessions run in a terminal, so
+          the switch would do nothing for this App. A desktop App's Settings
+          has it (H48, AppPreview). */}
+    </div>
+  );
+}
+
+/** What each tidy-up rule does, in one line: an App's Settings and
+ * Processes › Automatic cleanup say it the same (AJ-E3619 ranks 7, 19). */
+export const TIER_HELP = {
+  1: "Only verified dev servers and watchers this app left after a clean exit.",
+  2: "Waits 5 minutes first, with an Undo window.",
+} as const;
+
+/** A switch's state from a row that may lack the field (a fixture, an
+ * older row): off, never unset (axe aria-required-attr). */
+const switchedOn = (value: boolean | undefined): boolean => value ?? false;
+
+/** The plan and renewal, where its Account doesn't hold them (unchanged). */
+function PlanSection({ account, now }: { account: AccountInfo; now: number }) {
   const label = renewalLabel(account.renewal_date, now);
   return (
-    <Section title="Settings" icon={<IconSettings />} sub="for this app" testId="account-settings">
+    <Section title="Settings" icon={<IconSettings />} sub="for this app" testId="account-plan">
         <dl className="grid grid-cols-1 gap-x-8 gap-y-4 text-body @min-[700px]:grid-cols-2">
-          {!termsOnAccount && (
             <div className="flex flex-col gap-1.5">
               <dt className="text-meta font-semibold text-ink">Plan and renewal</dt>
               <dd className="flex flex-col gap-2 text-meta">
@@ -35,10 +82,9 @@ export function AccountSettingsSection({ account, now, resetsAtMs, termsOnAccoun
                 <span data-testid="account-renewal" className="flex flex-wrap items-center gap-1.5">
                   {account.renewal_date === null ? (
                     <span className="text-muted">Expiry: unknown</span>
-                  ) : label?.tier === "warning" ? (
-                    <Chip tone="warning">⚠ {label.text}</Chip>
-                  ) : label?.tier === "danger" ? (
-                    <Chip tone="danger">⛔ {label.text}</Chip>
+                  ) : label?.tier === "warning" || label?.tier === "danger" ? (
+                    // H35: a renewal is a note (L1): the one quiet chip, never amber or red.
+                    <RenewalChip renewal={label} />
                   ) : (
                     <span className="text-muted">{label?.text ?? "Expiry: unknown"}</span>
                   )}
@@ -47,48 +93,6 @@ export function AccountSettingsSection({ account, now, resetsAtMs, termsOnAccoun
                 <FeeEditor account={account} />
               </dd>
             </div>
-          )}
-          <div className="flex flex-col gap-1.5">
-            <dt className="text-meta font-semibold text-ink">Tidying up</dt>
-            <dd className="text-meta">
-              {/*
-               * AJ-E508 (D-08): the Account launch-settings area's TWO
-               * separate tier toggles — never one bundled "auto-cleanup"
-               * switch. Exact labels; both off by default.
-               */}
-              <TierToggles accountId={account.id} initial={account.cleanup_opt_in} />
-            </dd>
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <dt className="text-meta font-semibold text-ink">Desktop sessions</dt>
-            <dd className="text-meta">
-              <div data-testid="account-preview-toggle">
-                <CheckRow
-                  icon={IconWindow}
-                  title="Live preview of desktop sessions (opt-in)"
-                  checked={account.preview_opt_in}
-                  onChange={(optIn) => {
-                    void import("../../lib/ipc/desktop").then((bridge) =>
-                      bridge.accountSetPreviewOptIn(account.id, optIn).catch(() => {
-                        /* re-reads from props on the next list refresh */
-                      }),
-                    );
-                  }}
-                />
-              </div>
-            </dd>
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <dt className="text-meta font-semibold text-ink">Its newest session</dt>
-            <dd data-testid="account-reset" className="text-meta text-muted">
-              Its limit resets{" "}
-              {resetsAtMs ? (
-                <span className="text-ink">{formatCountdown(resetsAtMs, now)}</span>
-              ) : (
-                <span className="text-muted">not known yet</span>
-              )}
-            </dd>
-          </div>
         </dl>
       </Section>
   );
@@ -223,21 +227,28 @@ export function TierToggles(props: { accountId: string; initial: boolean; explai
   return (
     // AJ-E1558 (D-126): the kit's rows, each with its icon chip (the
     // accent's soft step while on); the whole row is the checkbox's label.
-    <span className="flex flex-col gap-0.5" data-testid="account-tier-toggles">
-      <div data-testid="account-cleanup-toggle">
-        <CheckRow icon={IconBroom} title="Automatically tidy left-behind dev servers" checked={tiers.tier1} disabled={!loaded} onChange={(on) => set("tier1", on)} />
-      </div>
-      <div data-testid="account-tier2-toggle">
-        <CheckRow icon={IconRestart} title="Also tidy after a crash (with notification)" checked={tiers.tier2} disabled={!loaded} onChange={(on) => set("tier2", on)} />
-      </div>
-      {props.explain !== false && (
-        <span className="text-label leading-relaxed text-muted">
-          Both off by default — only verified dev servers and watchers of this app's clean
-          exits are tidied; shells, MCP servers and databases are never touched automatically
-          and every stop is written to the log. Crash tidies wait 5 minutes and ask first
-          with an Undo window.
-        </span>
-      )}
-    </span>
+    // AJ-E3619 (D-126 batch 1, rank 7): switch rows (each takes effect at
+    // once, TGL-1), the D-08 rules split into each row's one line of why.
+    <>
+      <SwitchRow
+        icon={IconBroom}
+        title="Automatically tidy left-behind dev servers"
+        description={TIER_HELP[1]}
+        checked={switchedOn(tiers.tier1)}
+        disabled={!loaded}
+        testId="account-cleanup-toggle"
+        onChange={(on) => set("tier1", on)}
+      />
+      <SwitchRow
+        icon={IconRestart}
+        title="Also tidy after a crash (with notification)"
+        description={TIER_HELP[2]}
+        checked={switchedOn(tiers.tier2)}
+        disabled={!loaded}
+        testId="account-tier2-toggle"
+        onChange={(on) => set("tier2", on)}
+      />
+      {props.explain !== false && <li className="px-3 pb-1 text-meta text-ink-2">Both are off until you turn them on. Shells, MCP servers and databases are never touched, and every stop is logged.</li>}
+    </>
   );
 }

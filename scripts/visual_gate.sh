@@ -27,6 +27,15 @@ for arg in "$@"; do
 done
 # Free disk first (2026-11-21: parallel sessions drove it to 180 MB).
 python3 ../scripts/disk_guard.py "the visual gate" || exit 1
+# 0.5.4 H28: a whole run (no filter) checks the baselines it compared
+# against the gate's record, `__baselines__/compared.txt`; a whole
+# `--update` retakes the record (scripts/visual_specs_check.py fails on a
+# baseline it doesn't list). A part of the gate leaves the record alone.
+RECORD=""
+case "$*" in
+  "") RECORD=check ;;
+  --update) RECORD=write ;;
+esac
 # pnpm itself is kept in the aij-visual-corepack volume: fetched once (the
 # maintainer's yes, 2026-11-20), then every run is offline; `--offline` makes
 # a missing package fail loudly rather than download it (no downloads
@@ -37,3 +46,7 @@ docker run --rm --ipc=host --platform linux/amd64 \
   -v aij-visual-corepack-amd64:/corepack -e COREPACK_HOME=/corepack \
   -e CI=1 -e AIJ_VISUAL_SELFTEST="$ENV_SELFTEST" \
   "$IMAGE" bash -lc "corepack enable >/dev/null 2>&1 && corepack prepare pnpm@10 --activate >/dev/null 2>&1 && pnpm install --frozen-lockfile --offline >/dev/null && pnpm exec playwright test -c playwright.regression.config.ts $ARGS"
+case "$RECORD" in
+  check) python3 ../scripts/visual_specs_check.py --report test-results/visual-gate.json ;;
+  write) python3 ../scripts/visual_specs_check.py --report test-results/visual-gate.json --write ;;
+esac

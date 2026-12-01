@@ -30,6 +30,7 @@ pub mod budget;
 pub mod commands;
 pub mod dto;
 pub mod folder;
+pub mod memory;
 pub mod stamp;
 
 #[cfg(test)]
@@ -622,7 +623,8 @@ pub fn start(state: &Arc<AppState>) {
 }
 
 /// The subagent lists, the app icons, the search index, the counts on
-/// pages, the Floor's logos, Bot's conversation and the AI models.
+/// pages, the Floor's logos, the feed's excerpts, Bot's conversation and
+/// the AI models.
 pub fn register_defaults(state: &Arc<AppState>) {
     state
         .cache
@@ -644,6 +646,20 @@ pub fn register_defaults(state: &Arc<AppState>) {
     state
         .cache
         .register(crate::features::floor::logos::local_cache(&state.data_dir));
+    // AJ-E3708: the feed's excerpts and the turns they're read with.
+    state
+        .cache
+        .register(crate::features::feed::excerpts::local_cache(state));
+    // AJ-E3704 G6: each day's usage, summed for the feed.
+    state
+        .cache
+        .register(crate::features::feed::usage_days::local_cache(state));
+    // AJ-E3401: the pictures a session's conversation showed.
+    state
+        .cache
+        .register(crate::features::conversations::feed::media::local_cache(
+            state,
+        ));
     // AJ-E3808: Bot's conversation, which only a clear the user asks
     // for empties (Clear cache, Clear the conversation).
     state

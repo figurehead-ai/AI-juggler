@@ -9,7 +9,8 @@
  * wait, `rail-items`' `byNeed`; Home's kinds): the lists are merged, never
  * re-sorted, so nothing a list already decided changes.
  */
-import { itemLevel, noticeLevel } from "./attention";
+import { itemLevel, noticeLevel, type AttentionLevel } from "./attention";
+import { floodKind, floodOf } from "./needs-flood";
 import { waitingSince } from "./waiting";
 import type { NoticeInfo } from "./ipc/notices";
 import type { RailItem } from "./rail-items";
@@ -53,4 +54,23 @@ export function loudLines(needs: RailItem[], rest: NoticeInfo[]): Line[] {
   return mergeByWait(lines, (line) =>
     line.kind === "need" ? { level: itemLevel(line.item), since: waitingSince(line.item) } : line.kind === "notice" ? { level: noticeLevel(line.notice), since: line.notice.created_ms } : { level: 0, since: 0 },
   );
+}
+
+/** A Needs you line's level and kind (a session's need, else asks; a
+ * notice's kind), for the flood rule. */
+function lineLevel(line: Line): AttentionLevel {
+  return line.kind === "need" ? itemLevel(line.item) : line.kind === "notice" ? noticeLevel(line.notice) : 0;
+}
+function lineKind(line: Line): string {
+  return line.kind === "need" ? floodKind(line.item.need ?? "asks", line.item.probably) : line.kind === "notice" ? line.notice.kind : "other"; // H37: an inferred ask apart
+}
+
+/** AJ-E3602 R5 (D-117 rule 5): past five that count (`total`, the
+ * section's count), what broke stays on top, one row each, and what waits
+ * is grouped by kind under a head each ("4 ask you"), most first; five or
+ * fewer, the lines as they were. */
+export function floodedLines(lines: Line[], total: number): Line[] {
+  const flood = floodOf(lines, lineLevel, lineKind, total);
+  if (!flood) return lines;
+  return [...flood.broken, ...flood.groups.flatMap((group): Line[] => [{ kind: "flood-head", group: group.kind, words: group.words }, ...group.items])];
 }

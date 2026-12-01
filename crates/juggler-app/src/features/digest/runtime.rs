@@ -5,9 +5,10 @@
 //! views (Home's feed reads it), and its calm news handed to the
 //! notification path as one notification.
 //!
-//! The AI digest stays behind its flag and the router (ADR-0034, D-131):
-//! `ai_digest_on` is off ("not yet", `v5-final.md`), and no model writer
-//! is built, so the rollup writes every digest; the log says why.
+//! Where the router serves the digest job (on by default wherever an
+//! engine runs, D-157), [`super::lines`] has the model pick each calm
+//! line's words from the agent's own checked clauses; otherwise the
+//! rollup writes every line, and the log says why.
 //!
 //! Lock order: the digest's own lock is taken alone, or before the
 //! machine's; never with the store's, and let go before the scheduler is
@@ -22,6 +23,7 @@ use juggler_core::storage::memory::KindWriter;
 use super::rollup::{AgentFacts, DigestAuthorInfo, Window, notice_words, rollup};
 use super::scheduler::{Due, Scheduler};
 use super::store::{self, Why};
+use super::turn_facts;
 use crate::features::notifications::batch::Item;
 use crate::features::notifications::engine::{Kind, Target};
 use crate::features::observe::bell::Bell;
@@ -90,7 +92,8 @@ impl Digests {
     }
 }
 
-/// A new need, a session's ending or a crash brings the digest forward.
+/// A new need, a session's ending, a crash or a task it says is blocked
+/// brings the digest forward.
 const fn notable(event: &Observed) -> bool {
     matches!(
         event,
@@ -102,6 +105,9 @@ const fn notable(event: &Observed) -> bool {
         } | Observed::Ended { .. }
             | Observed::Restarted
             | Observed::AskOpened
+            | Observed::TaskMoved {
+                to: crate::features::observe::TaskState::Blocked
+            }
     )
 }
 
@@ -214,12 +220,18 @@ fn why_rollup() -> Why {
 /// How long the map step may take for one digest.
 const MAP_WAIT: std::time::Duration = std::time::Duration::from_secs(60);
 
-/// The facts of the agents that changed, and how many open agents didn't.
+/// The facts of the agents that changed in `window`, and how many open
+/// agents didn't: what the bus heard, the session rows, and each one's
+/// turns that ended in the window ([`turn_facts`], behind the feed's
+/// gates: Last messages on, its App's turn ends declared).
 pub fn gather(
     state: &Arc<AppState>,
     events: BTreeMap<String, Vec<(i64, Observed)>>,
+    window: Window,
 ) -> (Vec<AgentFacts>, u32) {
     let rows = crate::features::conversations::titled_snapshot(state);
+    let transcripts = transcripts_of(state, events.keys());
+    let budget = crate::features::feed::turns::Budget::of(turn_facts::READ_BUDGET);
     let quiet = rows
         .iter()
         .filter(|row| {
@@ -252,15 +264,53 @@ pub fn gather(
                 files: row
                     .and_then(|row| row.git_dirty_count)
                     .and_then(|n| u32::try_from(n).ok()),
+                turns: row
+                    .zip(transcripts.get(&session))
+                    .filter(|(row, _)| {
+                        crate::features::review::read::sees_turn_ends(
+                            state,
+                            &row.provider,
+                            row.kind == "desktop",
+                        )
+                    })
+                    .map_or_else(Vec::new, |(row, path)| {
+                        let at_work = matches!(row.status.as_str(), "starting" | "running");
+                        turn_facts::read(path, window, at_work, &budget)
+                    }),
                 session,
                 events,
-                // AJ-E3705 records each turn's end; until then a line has
-                // none, and says nothing of turns or tests.
-                turns: Vec::new(),
             }
         })
         .collect();
     (agents, u32::try_from(quiet).unwrap_or(u32::MAX))
+}
+
+/// The linked transcripts of `sessions`, by session id, while Last
+/// messages is on (one storage read); none while it is off, so nothing of
+/// the agents' words is read.
+fn transcripts_of<'a>(
+    state: &Arc<AppState>,
+    sessions: impl Iterator<Item = &'a String>,
+) -> std::collections::HashMap<String, std::path::PathBuf> {
+    if !crate::features::conversations::last_messages::enabled(state) {
+        return std::collections::HashMap::new();
+    }
+    let ids: Vec<juggler_core::model::SessionId> = sessions
+        .map(|id| juggler_core::model::SessionId::new(id.as_str()))
+        .collect();
+    if ids.is_empty() {
+        return std::collections::HashMap::new();
+    }
+    let Ok(storage) = state.storage.lock() else {
+        return std::collections::HashMap::new();
+    };
+    storage
+        .sessions()
+        .get_many(&ids)
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|record| Some((record.id.as_str().to_owned(), record.transcript_ref?.path)))
+        .collect()
 }
 
 /// Makes one digest: the rollup, stored; the views told; its calm news
@@ -287,15 +337,12 @@ pub fn make_with(
     if !on {
         return false;
     }
-    let (agents, quiet) = gather(state, events);
-    let mut digest = rollup(
-        Window {
-            start_ms: due.start_ms,
-            end_ms: due.end_ms,
-        },
-        &agents,
-        quiet,
-    );
+    let window = Window {
+        start_ms: due.start_ms,
+        end_ms: due.end_ms,
+    };
+    let (agents, quiet) = gather(state, events, window);
+    let mut digest = rollup(window, &agents, quiet);
     if digest.lines.is_empty() {
         return false;
     }

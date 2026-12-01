@@ -24,6 +24,8 @@ struct FakeMac {
     /// How sending an app its own link goes (`None`: `Failed`).
     link: Option<LinkSent>,
     log: Mutex<Vec<String>>,
+    /// 0.5.4 H30: the App each link went to (the host registry's id).
+    to_apps: Mutex<Vec<String>>,
 }
 
 impl FakeMac {
@@ -92,7 +94,8 @@ impl Desktop for FakeMac {
         Some("/dev/ttys003".to_owned())
     }
 
-    fn send_link_to(&self, pid: u32, link: &str, may_ask: bool) -> LinkSent {
+    fn send_link_to(&self, app: &str, pid: u32, link: &str, may_ask: bool) -> LinkSent {
+        self.to_apps.lock().unwrap().push(app.to_owned());
         self.log.lock().unwrap().push(format!(
             "send {pid} {link}{}",
             if may_ask { " (may ask)" } else { "" }
@@ -608,6 +611,32 @@ fn going_to_it_never_lets_macos_ask_and_says_one_click_more_will() {
     let done = go(&claude_session(), &hosts(), &again, gates);
     assert_eq!(done.reached, "thread");
     assert!(again.log().iter().any(|line| line.ends_with("(may ask)")));
+}
+
+/// 0.5.4 H30: Go to it's link carries the App it goes to, so the sheet
+/// before it ("Open the session itself", the click that may ask) names
+/// that app, never "the app".
+#[test]
+fn go_to_it_s_link_names_the_app_it_goes_to() {
+    let mac = FakeMac {
+        link: Some(LinkSent::NeedsConsent),
+        ..FakeMac::default()
+    };
+    let gates = Gates {
+        links_may_ask: true,
+        ..Gates::default()
+    };
+    assert_eq!(
+        go(&claude_session(), &hosts(), &mac, gates).reached,
+        "thread"
+    );
+    let apps = mac.to_apps.lock().unwrap().clone();
+    assert_eq!(apps, ["claude-app"]);
+    let kind = crate::os_prompts::app_link_prompt(&apps[0]).kind;
+    assert!(
+        matches!(kind, juggler_platform::os_prompt::Kind::Automation(target) if target.name == "Claude"),
+        "{kind:?}"
+    );
 }
 
 #[test]

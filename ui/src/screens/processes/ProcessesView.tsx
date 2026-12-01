@@ -28,6 +28,7 @@ import { HistoryView } from "./HistoryView";
 import { ProcessTree } from "./ProcessTree";
 import { clearProcess, onProcessAsk, openSubagents, peekProcess } from "../../lib/subagent-links";
 import { RowActions, canStop, isSessionItself, type RowHandlers } from "./RowActions";
+import { MACHINE_WORD } from "../../lib/machine-words";
 import { FiltersButton, NO_FILTERS, SearchBox, ViewTabs, filterCount, type Choice, type Filters, type ViewId } from "./Toolbar";
 import { useProcessRows } from "./useProcessRows";
 import { LoadingState } from "../../components/LoadingState";
@@ -208,7 +209,7 @@ export function ProcessesView({
   const zombies = rows.filter((row) => row.state === "zombie").length;
   const empty =
     view === "attention"
-      ? "Nothing needs you: no process is left behind, stuck stopping or waiting on its parent."
+      ? `Nothing to look at: no process is left behind, stuck stopping, working your ${MACHINE_WORD} hard or waiting on its parent.`
       : filterCount(filters) > 0 || words
         ? "No process matches. Clear the search or the filters."
         : embedded
@@ -245,7 +246,7 @@ export function ProcessesView({
       {view === "ports" ? (
         <section className="flex flex-col gap-2" aria-label="Ports on this computer" data-testid="processes-ports">
           <p className="text-meta text-ink-2">Every port open on this computer: what each is, and whether a session left it running.</p>
-          <div className="rounded-card border border-hairline bg-surface px-4 py-3">
+          <div className="rounded-card border border-frame bg-surface px-4 py-3">
             <PortInventoryList bridge={PORTS} />
           </div>
         </section>
@@ -269,7 +270,7 @@ export function ProcessesView({
         <ProcessTree
           rows={rows}
           total={total}
-          label={view === "attention" ? "Processes that need you" : view === "ended" ? "Processes that ended" : "Processes running"}
+          label={view === "attention" ? "Processes to look at" : view === "ended" ? "Processes that ended" : "Processes running"}
           ended={view === "ended"}
           isOpen={isOpen}
           onToggle={onToggle}

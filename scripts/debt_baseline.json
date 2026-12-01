@@ -8,12 +8,6 @@
  "crates/components/DeleteInstanceDialog.tsx": {
   "jscpd:lines": 13
  },
- "crates/components/IdentityMismatchDialog.tsx": {
-  "jscpd:lines": 7
- },
- "crates/components/IsolationOfferDialog.tsx": {
-  "jscpd:lines": 7
- },
  "crates/components/LimitDialog.tsx": {
   "jscpd:lines": 7
  },
@@ -323,9 +317,6 @@
  "crates/juggler-app/src/features/conversations/mod.rs": {
   "jscpd:lines": 16
  },
- "crates/juggler-app/src/features/conversations/scan.rs": {
-  "jscpd:lines": 14
- },
  "crates/juggler-app/src/features/floor/harness.rs": {
   "jscpd:lines": 14
  },
@@ -369,7 +360,7 @@
   "jscpd:lines": 35
  },
  "crates/juggler-app/src/features/places/handoff_tests.rs": {
-  "jscpd:lines": 26
+  "jscpd:lines": 12
  },
  "crates/juggler-app/src/features/pools/access.rs": {
   "jscpd:lines": 16
@@ -427,9 +418,6 @@
  },
  "crates/juggler-app/src/features/tasks/agent.rs": {
   "jscpd:lines": 28
- },
- "crates/juggler-app/src/features/tasks/issues.rs": {
-  "jscpd:lines": 7
  },
  "crates/juggler-app/src/features/tasks/mod.rs": {
   "jscpd:lines": 32
@@ -606,7 +594,7 @@
   "jscpd:lines": 38
  },
  "crates/juggler-supervisor/src/zombies.rs": {
-  "jscpd:lines": 15
+  "jscpd:lines": 8
  },
  "crates/lib/ipc/app-lifecycle.ts": {
   "jscpd:lines": 14
@@ -648,7 +636,7 @@
   "jscpd:lines": 15
  },
  "crates/pages/messages/Compose.tsx": {
-  "jscpd:lines": 9
+  "jscpd:lines": 8
  },
  "crates/pages/messages/useSessionMessages.ts": {
   "jscpd:lines": 9
@@ -681,7 +669,7 @@
   "jscpd:lines": 17
  },
  "crates/pages/tasks/TaskView.tsx": {
-  "jscpd:lines": 9
+  "jscpd:lines": 8
  },
  "crates/pages/tasks/useSessionTasks.ts": {
   "jscpd:lines": 8
@@ -769,9 +757,6 @@
   "knip:exports": 2,
   "knip:types": 1
  },
- "ui/src/components/charts/Gauge.tsx": {
-  "knip:exports": 2
- },
  "ui/src/components/charts/Heatmap.tsx": {
   "knip:exports": 2
  },
@@ -836,7 +821,7 @@
   "knip:exports": 1
  },
  "ui/src/components/usage/Runway.tsx": {
-  "knip:exports": 3
+  "knip:exports": 2
  },
  "ui/src/components/usage/RunwayCards.tsx": {
   "knip:exports": 1
@@ -894,9 +879,6 @@
  },
  "ui/src/lib/ipc/app-lifecycle.ts": {
   "knip:exports": 1
- },
- "ui/src/lib/ipc/conversations.ts": {
-  "knip:types": 1
  },
  "ui/src/lib/ipc/devBridge.ts": {
   "knip:exports": 1
@@ -1079,9 +1061,6 @@
  },
  "ui/src/pages/session/TurnWork.tsx": {
   "knip:exports": 2
- },
- "ui/src/pages/session/model.ts": {
-  "knip:exports": 1
  },
  "ui/src/pages/session/useStickToBottom.ts": {
   "knip:exports": 1

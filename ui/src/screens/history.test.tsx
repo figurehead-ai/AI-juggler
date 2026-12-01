@@ -202,24 +202,30 @@ describe("AJ-E1536 History you can scan", () => {
     fireEvent.click(document.body.querySelector("[aria-label^='Actions for']")!);
     const items = Array.from(document.querySelectorAll<HTMLElement>("[data-testid^='action-']")).map((item) => item.dataset.testid);
     expect(items.at(-1)).toBe("action-delete");
+    // No single-click delete: the menu's Delete… only opens the confirm.
+    fireEvent.click(document.body.querySelector("[data-testid='action-delete']")!);
+    expect(calls().filter((call) => call.startsWith("delete:"))).toEqual([]);
     expect(items).toContain("action-replay");
   });
 });
 
 describe("AJ-E1007 delete", () => {
-  it("has no single-click path: preview, then the typed word, then the token", async () => {
+  it("has no single-click path: the row's menu, then the dialog's Delete permanently, with the preview's token; Cancel first, Return never deletes", async () => {
     let closed: boolean | null = null;
-    render(<DeleteInstanceDialog sessionId="s1" onClose={(deleted) => (closed = deleted)} />);
+    render(<DeleteInstanceDialog sessionId="s1" name="storefront · Claude Code CLI · Work Max" onArchive={() => null} onClose={(deleted) => (closed = deleted)} />);
     await waitFor(() => expect(document.body.querySelector("[data-testid='delete-removes']")).not.toBeNull());
-    expect(document.body.textContent).toContain("This cannot be undone");
+    // AJ-E3619 rank 25: the compact confirm; no typed word for one session.
+    expect(document.body.textContent).toContain("Can't be undone");
+    expect(document.body.querySelector("[data-testid='delete-confirm']")).toBeNull();
     expect(document.body.querySelector("[data-testid='delete-keeps']")!.textContent).toContain("tool's own transcript file");
+    expect(document.body.querySelector("[data-testid='delete-archive']")).not.toBeNull();
+    expect(document.activeElement).toBe(document.body.querySelector("[data-testid='delete-cancel']"));
     const go = () => document.body.querySelector<HTMLButtonElement>("[data-testid='delete-go']")!;
-    expect(go().disabled).toBe(true);
-    fireEvent.click(go());
+    // Return on Delete permanently is held back.
+    const enter = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
+    go().dispatchEvent(enter);
+    expect(enter.defaultPrevented).toBe(true);
     expect(calls()).toEqual(["delete-preview:s1"]);
-    fireEvent.change(document.body.querySelector("[data-testid='delete-confirm']")!, { target: { value: "delet" } });
-    expect(go().disabled).toBe(true);
-    fireEvent.change(document.body.querySelector("[data-testid='delete-confirm']")!, { target: { value: "delete" } });
     await act(async () => {
       fireEvent.click(go());
     });

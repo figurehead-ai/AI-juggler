@@ -19,7 +19,7 @@
  */
 import { useCallback, useEffect, useRef, useState, type JSX, type ReactNode } from "react";
 import { useAiJob } from "../lib/ai-availability";
-import { reviewTurn, reviewTurnAi, reviewWrong, type ReviewAsk, type TurnReviewInfo } from "../lib/ipc/turn-review";
+import { onReviewLines, reviewTurn, reviewTurnAi, reviewWrong, type ReviewAsk, type TurnReviewInfo } from "../lib/ipc/turn-review";
 import { aiLines, foldWords, hasFindings, REVIEW, riskKey, whyWords } from "../lib/review-words";
 import { FoldRow } from "../pages/session/TurnWork";
 import { onceByTurn } from "../lib/turn-asks";
@@ -275,7 +275,9 @@ export function TurnReview({ ask, quote, card = false }: { ask: ReviewAsk; quote
       reviewTurnAi(ask).then(
         (got) => {
           if (live && got.ai && got.turn === turn) setReview(got);
-          done();
+          // Still being written after the wait: the cue stays until they
+          // land (`review://lines`, below).
+          if (!got.lines_coming) done();
         },
         done,
       );
@@ -286,6 +288,28 @@ export function TurnReview({ ask, quote, card = false }: { ask: ReviewAsk; quote
     // `key` stands for `ask`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, aiReady, review, key]);
+  // ADR-0041 §6 (amended): lines written after the wait land here, or are
+  // asked for again after the window was hidden meanwhile.
+  useEffect(() => {
+    if (writing === null) return undefined;
+    const turn = writing;
+    let live = true;
+    const landed = (got: TurnReviewInfo) => {
+      if (!live || got.turn !== turn) return;
+      if (got.ai) setReview(got);
+      if (!got.lines_coming) setWriting((was) => (was === turn ? null : was));
+    };
+    const stop = onReviewLines((got) => {
+      if (got !== null) landed(got);
+      else reviewTurnAi(ask).then(landed, () => undefined);
+    });
+    return () => {
+      live = false;
+      stop();
+    };
+    // `writing` names the turn waited on; `ask` is its post's.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [writing]);
   const shown = review !== null && review.state === "shown" && hasFindings(review);
   if (!shown) return <span ref={ref} aria-hidden="true" className="block h-0" data-testid="turn-review-probe" />;
   const risk = riskKey(review);

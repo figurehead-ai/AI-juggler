@@ -9,6 +9,7 @@ import { HomeRunway } from "./HomeRunway";
 import type { AccountInfo } from "../types/generated/AccountInfo";
 import type { QuotaDisplayData } from "../lib/ipc/quota";
 import { forecastDisplay, quotaDisplay, windowDisplay } from "../lib/wire";
+import { instance } from "../test/fixtures";
 
 afterEach(cleanup);
 
@@ -48,10 +49,14 @@ describe("Home's runway says Out", () => {
     expect(within(work).getByTestId("home-runway-out").textContent).toContain(
       "Out",
     );
-    // AJ-E1550 req 5 (PAT-COLOR): Out is the red chip with when it's back,
-    // and its bar a full red one, whatever runs on it (one hue, one meaning).
-    expect(within(work).getByTestId("home-runway-out").className).toContain("text-danger");
-    expect(within(work).getByTestId("home-runway-out").getAttribute("data-kind")).toBe("out");
+    // AJ-E1550 req 5 (PAT-COLOR): its bar a full red one, whatever runs on
+    // it. H35 (D-117): with nothing running the Out chip is a note (L1):
+    // ink-2 words, its glyph muted, never red.
+    const note = within(work).getByTestId("home-runway-out");
+    expect(note.getAttribute("data-kind")).toBe("out");
+    expect(note.dataset.level).toBe("1");
+    expect(note.className).not.toMatch(/text-danger|danger-soft/);
+    expect(within(note).getByTestId("home-runway-out-glyph").className).toContain("text-muted");
     expect(within(work).getByRole("meter").firstElementChild!.getAttribute("data-state")).toBe("out");
     // Low is amber: its bar in the strong amber.
     expect(within(side).getByRole("meter").firstElementChild!.getAttribute("data-state")).toBe("low");
@@ -60,6 +65,24 @@ describe("Home's runway says Out", () => {
     expect(side.textContent).toContain("15% left");
     // At 25 % or less the facts line says Low.
     expect(within(side).getByTestId("home-runway-facts").textContent).toMatch(/^Low/);
+  });
+});
+
+describe("H35: Home's Out chip by the work on it", () => {
+  it("is the red chip (L3) while a session works on the Account, a quiet note (L1) with none", async () => {
+    const accounts = [folder("work", "Work")];
+    const quota = [display("work", 100)];
+    const { rerender } = render(<HomeRunway accounts={accounts} quota={quota} sessions={[instance({ account_id: "work", status: "running" })]} />);
+    const loud = await screen.findByTestId("home-runway-out");
+    expect(loud.dataset.level).toBe("3");
+    expect(loud.className).toContain("text-danger");
+    expect(loud.className).toContain("bg-danger-soft");
+    // A session that ended is no work on it: the note again.
+    rerender(<HomeRunway accounts={accounts} quota={quota} sessions={[instance({ account_id: "work", status: "finished" })]} />);
+    const note = screen.getByTestId("home-runway-out");
+    expect(note.dataset.level).toBe("1");
+    expect(note.className).not.toContain("text-danger");
+    expect(within(note).getByTestId("home-runway-out-glyph").className).toContain("text-muted");
   });
 });
 

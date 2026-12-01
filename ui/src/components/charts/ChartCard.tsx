@@ -112,7 +112,9 @@ export type LegendItem = { key: string; label: string; color: string; value?: st
 export function Legend({ items, label }: { items: LegendItem[]; label: string }): JSX.Element | null {
   if (items.length < 2) return null;
   return (
-    <ul aria-label={label} className="flex flex-wrap gap-x-4 gap-y-1.5 text-meta" data-testid="chart-legend">
+    // `data-chart`: a chart's marks are data, never status (D-117): the
+    // attention budget skips them by this mark, not by their colour.
+    <ul aria-label={label} className="flex flex-wrap gap-x-4 gap-y-1.5 text-meta" data-testid="chart-legend" data-chart>
       {items.map((item) => (
         <li key={item.key} className="flex min-w-0 items-center gap-1.5">
           <span aria-hidden="true" className={item.line ? "h-0.5 w-3 rounded-full" : "size-2.5 rounded-[3px]"} style={{ background: item.color }} />
@@ -175,7 +177,7 @@ export function TableToggle({ on, onToggle }: { on: boolean; onToggle: () => voi
       type="button"
       aria-pressed={on}
       onClick={onToggle}
-      className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-hairline bg-surface-2 px-2.5 text-label font-medium text-ink outline-none hover:bg-surface-3 focus-visible:ring-2 focus-visible:ring-accent/60"
+      className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-frame bg-control px-2.5 text-label font-medium text-ink outline-none hover:bg-control-hi focus-visible:ring-2 focus-visible:ring-accent/60"
     >
       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
         <path d="M3 5h18v14H3zM3 10h18M9 10v9" />

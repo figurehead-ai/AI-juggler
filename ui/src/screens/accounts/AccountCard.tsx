@@ -19,7 +19,7 @@ import { RenameAccountSheet } from "../../pages/subscription/AccountSettings";
 import { Card } from "../../components/primitives";
 import { MeasureLimits, unmeasuredWords } from "../../components/MeasureLimits";
 import { runwayOf } from "../../components/AccountRunway";
-import { nothingRead, RunwayPanel } from "../../components/usage/Runway";
+import { nothingRead, RunwayPanel, windowLevel } from "../../components/usage/Runway";
 import { useWeekByProfile } from "../../components/usage/RunwayCards";
 import { accountColor } from "../../lib/marks";
 import { providerDisplayName, noLimitsWords } from "../../lib/providers";
@@ -131,7 +131,13 @@ export function AccountCard(props: AccountCardProps): JSX.Element {
   const signedOut = sub.state === "signed_out";
   const display = accountDisplay(sub, props.displays);
   const ownSessions = props.sessions.filter((s) => profiles.some((p) => p.id === s.account_id));
-  const unmeasured = runwayOf(display, ownSessions).left === null;
+  const run = runwayOf(display, ownSessions);
+  const unmeasured = run.left === null;
+  // D-117: the sessions working on it now (every folder's, in every app),
+  // and so its level: amber at 10 % or less under live work, red when out
+  // under live work; low or out with nothing running is a fact (L1).
+  const live = profiles.reduce((sum, profile) => sum + openOn(profile.id, props.sessions, props.conversations).count, 0);
+  const level = run.left === null ? 0 : windowLevel(run.left, live, run.credits != null);
   // No window read: said in one line, not a dial (the 0.4 review).
   const quiet = nothingRead(display);
   const renewal = renewalLabel(sub.renewal_date, props.now);
@@ -188,13 +194,14 @@ export function AccountCard(props: AccountCardProps): JSX.Element {
   // only those it shows.
   const appCount = known === null ? null : (shown?.length ?? known.ids.length);
   return (
-    <Card className="@container overflow-hidden" data-testid="account-card" data-state={sub.state} data-service={service?.id}>
+    <Card className="@container overflow-hidden" data-testid="account-card" data-state={sub.state} data-service={service?.id} data-level={level} data-live={live}>
       {/* The 0.4.6 RC walk A9: its mark and name take the room they need
           (flex-auto; the name's flex-1, a zero basis, kept everything on
           one line and cut "w…@example.invalid" to "w…@exam…" beside a long
           chip); what follows wraps as one group, under them on the right,
           when both don't fit. The name is cut only when it alone doesn't. */}
-      <div className="flex flex-wrap items-center gap-3 border-b border-hairline px-5 py-4">
+      {/* D-117 (round 2): no rules between a card's parts; space sets them apart. */}
+      <div className="flex flex-wrap items-center gap-3 px-5 pt-4 pb-2">
         <div className="flex min-w-0 flex-auto items-center gap-3">
           <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full" style={{ background: accountColor(sub) }} title="This account's colour in the charts" />
           <div className="min-w-0 flex-1">
@@ -236,7 +243,7 @@ export function AccountCard(props: AccountCardProps): JSX.Element {
         </div>
       </div>
       {menu.element}
-      {props.out !== undefined && <OutLine mark={accountMark(sub, props.displays, props.now)} target={props.out} self={name} />}
+      {props.out !== undefined && <OutLine mark={accountMark(sub, props.displays, props.now)} target={props.out} self={name} live={level === 3} />}
       {renaming && (
         <RenameAccountSheet
           sub={sub}
@@ -251,7 +258,7 @@ export function AccountCard(props: AccountCardProps): JSX.Element {
         <ReplaceKeyModal profileId={first.id} service={service} onClose={() => setNewKey(false)} onDone={() => (setNewKey(false), void props.onRechecked())} />
       )}
       {!signedOut && (
-        <div className="flex flex-col gap-2 px-5 py-4">
+        <div className="flex flex-col gap-2 px-5 pt-2 pb-4">
           {service ? (
             <ServiceUsage sub={sub} service={service} displays={props.displays} />
           ) : props.reportsLimits(sub.tool) ? (
@@ -268,6 +275,8 @@ export function AccountCard(props: AccountCardProps): JSX.Element {
                 now={props.now}
                 compact
                 unreadSaidAbove={quiet}
+                live={live}
+                outSaid={props.out !== undefined}
               />
             </>
           ) : (
@@ -277,7 +286,9 @@ export function AccountCard(props: AccountCardProps): JSX.Element {
           )}
         </div>
       )}
-      <ul className="divide-y divide-hairline border-t border-hairline" aria-label={`Apps on ${name}`}>
+      {/* M22: one divider sets its Apps apart from its runway; the rows
+          themselves stand apart by space, no rules (round 2). */}
+      <ul className="border-t border-divider py-1" aria-label={`Apps on ${name}`}>
         {rows.map((profile) => {
           const open = openOn(profile.id, props.sessions, props.conversations);
           return (
@@ -327,6 +338,10 @@ export function AccountCard(props: AccountCardProps): JSX.Element {
   );
 }
 
+/** D-117 (R23–R24): a door in a line is ink-2 words, underlined on
+ * hover; the accent only on focus. */
+const DOOR_LINK = "rounded font-medium text-ink-2 underline-offset-2 outline-none hover:text-ink hover:underline focus-visible:ring-1 focus-visible:ring-accent/60";
+
 /** AJ-E1552: an Account no App uses yet, and the way to add one. 0.5.1
  * F36: when its folder is a desktop App's, which signs in on its own (in
  * its app, AJ-E3210), that's why, and the way to that App (not another
@@ -336,7 +351,7 @@ function NoAppYet({ tool, holder }: { tool: string; holder?: AppModel }): JSX.El
     return (
       <p className="px-2 text-meta text-ink-2" data-testid="account-apps-empty" data-held={holder.id}>
         Its folder is used by {holder.name}, which signs in on its own ·{" "}
-        <button type="button" className="rounded text-accent underline-offset-2 outline-none hover:underline focus-visible:ring-1 focus-visible:ring-accent/60" onClick={() => openApp(holder.id)} data-testid="account-apps-holder">
+        <button type="button" className={DOOR_LINK} onClick={() => openApp(holder.id)} data-testid="account-apps-holder">
           Open it
         </button>
       </p>
@@ -345,7 +360,7 @@ function NoAppYet({ tool, holder }: { tool: string; holder?: AppModel }): JSX.El
   return (
     <p className="px-2 text-meta text-ink-2" data-testid="account-apps-empty">
       No app uses this account yet ·{" "}
-      <button type="button" className="rounded text-accent underline-offset-2 outline-none hover:underline focus-visible:ring-1 focus-visible:ring-accent/60" onClick={() => addAppFor(tool)} data-testid="account-apps-add">
+      <button type="button" className={DOOR_LINK} onClick={() => addAppFor(tool)} data-testid="account-apps-add">
         Add its app
       </button>
     </p>

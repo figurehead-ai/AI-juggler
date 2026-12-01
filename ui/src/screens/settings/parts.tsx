@@ -15,6 +15,7 @@ import { RowLead, type RowIcon } from "../../components/controls";
 
 export type { RowIcon };
 import { IconWarn } from "../../components/icons-menu";
+import { IconInfo } from "../../components/icons-actions";
 import { matchedRow, splitAnchor } from "./settings-index";
 
 /** What the user does that ends a pane's landing: from then on the
@@ -241,7 +242,8 @@ export function SwitchRow({
   onChange: (on: boolean) => void;
   testId?: string;
   note?: string | null;
-  /** How the note reads: a plain status line, or a warning. */
+  /** How the note reads: a plain status line, a fact to know (L1), or
+   * a failed step. */
   noteTone?: RowNoteTone;
 }): JSX.Element {
   const id = useId();
@@ -263,11 +265,23 @@ export function SwitchRow({
   );
 }
 
-export type RowNoteTone = "info" | "warning";
+export type RowNoteTone = "info" | "note" | "warning";
 
-/** A line under a row's words: what just happened (info), or something
- * to look at (warning: the app's warning icon and tone, as a notice's). */
+/** A line under a row's words: what just happened (info); a fact about
+ * the setting to know (note: L1, AJ-E3612 — a Keep alive paused, an App
+ * that can't be started from here, a disk nearly full: the quiet info
+ * glyph beside ink-2 words, never amber, D-117 COL-4); or a failed step
+ * to read (warning: the app's warning icon and tone, as a notice's). */
 export function RowNote({ tone = "info", children, testId }: { tone?: RowNoteTone; children: ReactNode; testId?: string }): JSX.Element {
+  if (tone === "note") {
+    return (
+      // A resting fact, not news: no live region (role="status" is for what just happened).
+      <span className="mt-0.5 flex items-start gap-1.5 text-label text-ink-2" data-tone="note" data-level={1} data-testid={testId}>
+        <IconInfo aria-hidden="true" width={14} height={14} className="mt-px shrink-0 text-muted" />
+        <span>{children}</span>
+      </span>
+    );
+  }
   if (tone === "warning") {
     return (
       <span className="mt-1 flex items-start gap-1.5 text-label text-warning" role="status" data-tone="warning" data-testid={testId}>

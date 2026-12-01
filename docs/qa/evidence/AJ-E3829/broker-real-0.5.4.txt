@@ -1,0 +1,6 @@
+ai-broker-real 0.5.4
+commit 2171079a245ff14476af60ece7fa5c5688e4f47b
+date 2026-12-01T00:23Z
+mac 27.0.1 arm64
+{"bg_output_max":192,"bot_outcomes":["general","general","answered","answered","general","general","general","answered","general","general"],"burst_s":328,"cpu_2min_after":[0.0],"digest_picks":12,"feed_line_shown_after_ms":{"max":276763,"p50":64495,"p95":256807},"feed_lines_asked":50,"feed_lines_failed":0,"feed_lines_in_wait":2,"feed_lines_late":48,"feed_lines_refused":0,"feed_lines_shown":50,"feed_s":276,"helper_running_2min_after":false,"helper_running_after_burst":true,"lane1":{"failed":0,"generations":10,"left":0,"ran_max_ms":1241,"ran_total_ms":9333,"wait_max_ms":2306,"wait_p50_ms":2035,"wait_p95_ms":2306},"lane2":{"failed":0,"generations":0,"left":0,"ran_max_ms":0,"ran_total_ms":0,"wait_max_ms":0,"wait_p50_ms":0,"wait_p95_ms":0},"lane3":{"failed":0,"generations":0,"left":0,"ran_max_ms":0,"ran_total_ms":0,"wait_max_ms":0,"wait_p50_ms":0,"wait_p95_ms":0},"lane4":{"failed":0,"generations":62,"left":0,"ran_max_ms":2792,"ran_total_ms":127864,"wait_max_ms":274046,"wait_p50_ms":50619,"wait_p95_ms":254334},"questions_s":55,"starts":1}
+PASS a question waited at most 3 s at p95 while the feed and the digest ran; no feed line lost; one start of the model; the helper let go after the burst

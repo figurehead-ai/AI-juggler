@@ -32,11 +32,11 @@ import { IconCopy, IconGoTo, IconMove, IconPage, IconReplay } from "../icons-act
 import { IconMessage } from "../icons-canvas";
 import { IconCheck } from "../icons-controls";
 import { IconHistory } from "../icons-places";
-import { Pill } from "../Pill";
+import { Pill, RecommendedTag } from "../Pill";
 import { Section } from "../Section";
 import { LogoTile, ToolLogo } from "../ToolLogo";
 import { Explain } from "./Explain";
-import { Fact, FactPanel } from "./Facts";
+import { Fact, FactPanel } from "../FactPanel";
 import { SwitchHeader } from "./SwitchHeader";
 import { HolderDoors } from "./HolderDoors";
 
@@ -137,7 +137,7 @@ export function MoveChoice({
           title={
             <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
               Move
-              {ready && <Pill tone="accent">Recommended</Pill>}
+              {ready && <RecommendedTag />}
             </span>
           }
           sub={`The same conversation continues on ${target}. ${source} no longer lists it.`}
@@ -145,14 +145,13 @@ export function MoveChoice({
           reason={why[0] && sentence(why[0])}
           testId="switch-how-move"
         >
-          {ready ? (
+          {/* Not ready: the card says why under its sub-line (RC-6). */}
+          {ready && (
             // Under the check mark's corner, the tags may use the card's width.
             <span className="mt-1.5 -mr-7 flex flex-wrap gap-1.5">
               <Pill tone="neutral">No extra space</Pill>
               <Pill tone="neutral">Undo available</Pill>
             </span>
-          ) : (
-            why[0] && <span className="mt-1 text-meta text-ink-2">{sentence(why[0])}</span>
           )}
         </RadioCard>
         <RadioCard align="start"

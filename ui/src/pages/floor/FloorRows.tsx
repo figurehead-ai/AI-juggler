@@ -16,7 +16,8 @@ import { openApp } from "../../lib/apps";
 import { appOfTool } from "../../lib/app-of";
 import type { FloorApp, FloorSession, FloorSnapshot } from "../../lib/ipc/floor";
 import { pageOf, usePagedList } from "../../lib/paged";
-import { appNote, appParts, columnTemplate, floorAccounts, floorColumns, floorRows, GLYPH, isWaiting, type FloorColumns, type FloorGroup, type FloorRow } from "./floor-list-model";
+import { levelTone } from "../../lib/attention";
+import { appNote, appParts, columnTemplate, floorAccounts, floorColumns, floorRows, GLYPH, levelOf, type FloorColumns, type FloorGroup, type FloorRow } from "./floor-list-model";
 
 /** Rows a page of a floor holds. */
 const FLOOR_PAGE = 50;
@@ -46,11 +47,33 @@ function AppHeader({ app, now, onShow }: { app: FloorApp; now: number; onShow: (
   );
 }
 
-/** One session: its state (a glyph and a word), its name, and the
- * figures its floor has columns for, only where there is one. A click
- * or ↩ shows its App on the Floor. */
+/** AJ-E3616 (D-117): a row's mark, the rail's grammar: the level's mark
+ * at L2 and L3 (the amber dot, a ring when AI Juggler only infers it, the
+ * red ✕), a quiet ✓ to review (L1), else its state's glyph, muted. */
+function RowMark({ session }: { session: FloorSession }): JSX.Element {
+  const level = levelOf(session);
+  if (level >= 2) {
+    return (
+      <span aria-hidden="true" className="flex w-3 shrink-0 justify-center" data-testid="floor-list-mark">
+        <span className="level-mark" data-level={level} data-probably={session.probably ? "true" : undefined} />
+      </span>
+    );
+  }
+  const quiet = level === 1 ? "text-success" : "text-muted";
+  return (
+    <span aria-hidden="true" className={"w-3 shrink-0 text-center " + quiet} data-testid="floor-list-mark">
+      {level === 1 ? "✓" : GLYPH[session.state]}
+    </span>
+  );
+}
+
+/** One session: its state (its level's mark and its word), its name, and
+ * the figures its floor has columns for, only where there is one. A
+ * click or ↩ shows its App on the Floor. */
 function SessionRow({ session, columns, template, onShow, onLook }: { session: FloorSession; columns: FloorColumns; template: string; onShow: () => void; onLook: (session: FloorSession | null) => void }): JSX.Element {
-  const waiting = isWaiting(session);
+  const level = levelOf(session);
+  // its word in its level's colour at L2 and L3, never colour alone
+  const word = level >= 2 ? "font-semibold " + levelTone(level).text : "text-ink-2";
   return (
     <button
       type="button"
@@ -66,12 +89,11 @@ function SessionRow({ session, columns, template, onShow, onLook }: { session: F
       style={{ gridTemplateColumns: template }}
       data-testid="floor-list-row"
       data-state={session.state}
+      data-level={level}
     >
       <span className="flex min-w-0 items-center gap-2">
-        <span aria-hidden="true" className={"w-3 shrink-0 text-center font-semibold " + (waiting ? "text-warning" : "text-muted")}>
-          {GLYPH[session.state]}
-        </span>
-        <span className={"truncate " + (waiting ? "font-semibold text-ink" : "text-ink")}>{session.word}</span>
+        <RowMark session={session} />
+        <span className={"truncate " + word}>{session.word}</span>
       </span>
       <span className="truncate text-ink" title={session.title}>
         <span className="sr-only">, </span>

@@ -18,7 +18,7 @@ import {
   type ProcessGraphRowInfo,
 } from "../../lib/ipc/processes";
 import { checkedWords, outcomeWords, portWords } from "../../lib/process-states";
-import { IconBroom } from "../../components/icons-actions";
+import { IconBroom, IconInfo } from "../../components/icons-actions";
 
 type Line = {
   row: ProcessGraphRowInfo;
@@ -104,7 +104,10 @@ export function GroupCleanupSheet({ session, onClose }: { session: ProcessGraphR
         </>
       }
     >
-      <ul className="flex flex-col divide-y divide-hairline" data-testid="group-cleanup-lines">
+      {/* AJ-E3614 (D-117): rows apart by space, no rules; a process the
+          check won't touch is a note (L1: the safety check working, nothing
+          lost), its quiet glyph beside ink-2 words, never amber on every row. */}
+      <ul className="flex flex-col gap-1" data-testid="group-cleanup-lines">
         {(lines ?? []).map((line) => {
           const proc = line.row.process!;
           return (
@@ -114,9 +117,14 @@ export function GroupCleanupSheet({ session, onClose }: { session: ProcessGraphR
                 {line.row.ports.length > 0 && <span className="text-muted"> {portWords(line.row.ports)}</span>}
                 <span className="text-label font-normal text-muted"> PID {proc.pid}</span>
               </span>
-              <span className={`text-meta ${line.check === "refused" ? "text-warning" : "text-muted"}`}>
-                {line.check === "checking" ? "Checking…" : line.check === "ok" ? checkWords(observed) : `Won't stop it: ${line.why ?? "the check failed"}`}
-              </span>
+              {line.check === "refused" ? (
+                <span className="flex items-start gap-1.5 text-meta text-ink-2" data-tone="note" data-level={1} data-testid={`group-refused-${proc.pid}`}>
+                  <IconInfo aria-hidden="true" width={14} height={14} className="mt-px shrink-0 text-muted" />
+                  <span>{`Won't stop it: ${line.why ?? "the check failed"}`}</span>
+                </span>
+              ) : (
+                <span className="text-meta text-muted">{line.check === "checking" ? "Checking…" : checkWords(observed)}</span>
+              )}
               {line.check === "ok" && line.warning && (
                 <span className="text-meta text-warning" data-testid={`group-unsaved-${proc.pid}`}>
                   {line.warning}

@@ -1,8 +1,8 @@
 import { useFolderDrop } from "../lib/use-folder-drop";
+import { homeRelative } from "../lib/project-words";
 import { useEscapeCloses } from "../lib/use-escape-closes";
 import { useEffect, useMemo, useRef, useState, type JSX } from "react";
 import { Button } from "../components/primitives";
-import { IconProjects } from "../components/icons";
 import { IconClose } from "../components/icons-controls";
 import { IconFolderOpen } from "../components/icons-actions";
 import { Alert } from "../components/Alert";
@@ -19,7 +19,12 @@ import type { AccountInfo } from "../types/generated/AccountInfo";
 import type { QuotaDisplayData } from "../lib/ipc/quota";
 import { pickLaunch } from "../lib/launch-pick";
 import { DialogFrame, DialogOverlay } from "../components/DialogFrame";
-import { SELECTED_FILL } from "../components/controls/selected";
+// AJ-E3619 rank 24 (D-126 batch 4): the choice as RadioCards, a live
+// preview of the project, the one primary.
+import { Picker, RadioCard, RadioCards } from "../components/controls";
+import { FlowPreview, FlowPreviewStrip, PreviewLine } from "../components/FlowPreview";
+import { IconGitBranch, IconProjects, IconSessions, IconTerminal } from "../components/icons";
+import { IconArrowRight } from "../components/bot/bot-icons";
 
 /**
  * AJ-E305 flow (b): a new project in ≤ 3 clicks and zero typed paths.
@@ -73,7 +78,13 @@ export function NewProjectSheet({
   openLoginTerminal: (id: string, title: string, options?: { select?: boolean; account?: string }) => void;
   onAccountsChanged: () => void;
 }): JSX.Element {
-  const [directory, setDirectory] = useState<string | null>(initialDirectory);
+  // AJ-E3619 rank 24 (D-126 batch 4): the folder is chosen, then
+  // continued (one primary), so the sheet can show what it is making
+  // before New session opens. The most recent folder starts chosen
+  // (PAT-PD: the likely choice made, Return continues): tile, then
+  // Continue, then New session's Start keeps flow (b) at 3 clicks.
+  const sorted = useMemo(() => [...projects].sort((a, b) => (b.last_activity_ms ?? 0) - (a.last_activity_ms ?? 0)), [projects]);
+  const [directory, setDirectory] = useState<string | null>(initialDirectory ?? sorted[0]?.root ?? null);
   const [recipes, setRecipes] = useState<LaunchRecipeInfo[] | null>(null);
   const [detour, setDetour] = useState(false);
   const [now] = useState(() => Date.now());
@@ -84,7 +95,7 @@ export function NewProjectSheet({
   useEscapeCloses(() => {
     if (!detour) onClose();
   });
-  const tilesRef = useRef<HTMLDivElement | null>(null);
+  const cardsRef = useRef<HTMLDivElement | null>(null);
 
   const reload = () => {
     void launchRecipesList().then(setRecipes);
@@ -94,16 +105,10 @@ export function NewProjectSheet({
     void launchRecipesList().then(setRecipes);
   }, []);
 
-  // DLG-7: the keyboard starts on the first choice (never on ×).
+  // DLG-7: the keyboard starts on the chosen folder (never on ×).
   useEffect(() => {
-    tilesRef.current?.querySelector<HTMLButtonElement>("button[data-tile]")?.focus();
+    cardsRef.current?.querySelector<HTMLInputElement>("input[type='radio']:checked")?.focus();
   }, []);
-
-  // A folder chosen with an App to start it: New session takes it from here.
-  const ready = directory !== null && recipes !== null && recipes.length > 0;
-  useEffect(() => {
-    if (ready && directory !== null) onFolder(directory);
-  }, [ready, directory, onFolder]);
 
   const chooseDirectory = (dir: string) => {
     funnelStep("b-new-project", "pick-dir");
@@ -111,27 +116,34 @@ export function NewProjectSheet({
   };
   const { dragging, zone } = useFolderDrop(chooseDirectory); // wf03: a dropped folder
 
-  // Arrow keys move focus within the folders; Enter and Space choose.
-  const onTilesKey = (event: React.KeyboardEvent) => {
-    const tiles = Array.from(tilesRef.current?.querySelectorAll<HTMLButtonElement>("button[data-tile]") ?? []);
-    const index = tiles.findIndex((tile) => tile === document.activeElement);
-    if (index === -1) return;
-    const forward = event.key === "ArrowRight" || event.key === "ArrowDown";
-    const back = event.key === "ArrowLeft" || event.key === "ArrowUp";
-    if (!forward && !back) return;
-    event.preventDefault();
-    const next = forward ? (index + 1) % tiles.length : (index - 1 + tiles.length) % tiles.length;
-    tiles[next]?.focus();
-  };
-
-  const recents = useMemo(() => [...projects].sort((a, b) => (b.last_activity_ms ?? 0) - (a.last_activity_ms ?? 0)).slice(0, 6), [projects]);
+  // Past 5, a list of choices becomes a picker: four recent folders as
+  // cards, the rest behind "Another project", its suggested ones first.
+  const cards = sorted.length > 5 ? sorted.slice(0, 4) : sorted;
+  const rest = sorted.length > 5 ? sorted.slice(4) : [];
+  const known = sorted.find((row) => row.root === directory) ?? null;
+  // A folder picked or dropped that isn't a card yet: its own card, first.
+  const shown = directory !== null && !cards.some((row) => row.root === directory) ? [known ?? { root: directory, name: directory.split("/").pop() ?? directory }, ...cards] : cards;
   const name = directory?.split("/").pop() ?? null;
-  const noApp = directory !== null && recipes !== null && recipes.length === 0;
+  const noApp = recipes !== null && recipes.length === 0;
+  const go = () => {
+    if (directory === null || noApp) return;
+    // AJ-E305's funnel (open → pick-dir → launch): since the newest folder
+    // starts chosen (AJ-E3619), Continue on it is where the folder is
+    // picked; a step already logged by a change of folder isn't repeated.
+    funnelStep("b-new-project", "pick-dir");
+    onFolder(directory);
+  };
+  // Req.7: once the detour has added an App, New session opens on the
+  // folder chosen, as before.
+  const [resume, setResume] = useState(false);
+  useEffect(() => {
+    if (resume && !detour && directory !== null && recipes !== null && recipes.length > 0) onFolder(directory);
+  }, [resume, detour, directory, recipes, onFolder]);
 
   return (
     <DialogOverlay className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
       <DialogFrame
-        size="M"
+        size="L"
         className="rounded-card border border-hairline bg-surface shadow-dialog"
         role="dialog"
         aria-modal="true"
@@ -151,75 +163,112 @@ export function NewProjectSheet({
             </Button>
           </>
         }
-        bodyClassName={"flex flex-col gap-5 px-6 pt-1 pb-6 " + (dragging ? "bg-accent-soft/40" : "")}
+        bodyClassName={"px-6 pt-1 pb-6 " + (dragging ? "bg-accent-soft/40" : "")}
         bodyTestId="new-project-drop"
         bodyProps={zone}
         footerClassName="flex flex-wrap items-center justify-end gap-2 border-t border-hairline px-6 py-3"
         footer={
           <>
-            <span className="mr-auto text-meta text-ink-2" data-testid="new-project-where">
-              {name ? `Starting in ${name}` : "Or drop a folder anywhere on this window."}
+            <span className="mr-auto flex items-center gap-2 text-meta text-muted" data-testid="new-project-where">
+              <IconFolderOpen aria-hidden="true" width={14} height={14} className="shrink-0" />
+              Or drop a folder anywhere on this window.
             </span>
             <Button variant="ghost" type="button" onClick={onClose} aria-keyshortcuts="Escape">
               Cancel
             </Button>
+            {!noApp && (
+              <Button variant="primary" type="button" disabled={directory === null || recipes === null} onClick={go} data-testid="new-project-continue">
+                {name ? `Continue with ${name}` : "Continue"}
+                <IconArrowRight aria-hidden="true" width={16} height={16} />
+              </Button>
+            )}
           </>
         }
       >
-        {noApp && !detour && (
-          <Alert
-            level="needs-you"
-            title="No app set up yet"
-            testId="no-account-detour"
-            actions={
-              <Button size="sm" variant="primary" type="button" onClick={() => setDetour(true)}>
-                Add an app
-              </Button>
-            }
-          >
-            Add one, and {name} opens in New session with it, the folder kept.
-          </Alert>
-        )}
-        <Section title="Where it lives" help={recents.length > 0 ? "A recent folder, or another one" : undefined} testId="project-where">
-          {/* Arrows move across the folders and Choose folder… alike. */}
-          <div ref={tilesRef} onKeyDown={onTilesKey} className="flex flex-col gap-2.5">
-            <div className="flex flex-col gap-2" data-testid="project-tiles">
-              {recents.map((row) => (
-                <button
-                  key={row.id}
-                  type="button"
-                  data-tile
-                  aria-current={directory === row.root ? "true" : undefined}
-                  onClick={() => chooseDirectory(row.root)}
-                  className={"flex min-w-0 items-center gap-3 rounded-card px-3 py-2.5 text-left transition-colors " + (directory === row.root ? SELECTED_FILL : "bg-surface-2 hover:bg-surface-3")}
+        {/* A narrow window (390 wide): the fixed preview column overlaid the
+            choice, Add an app under it unreachable (the a11y gate on #264).
+            As FlowLayout does (DESIGN-SYSTEM, Making screens), under its room
+            the preview folds into a summary strip above the choice. */}
+        <div className="@container">
+          <div className="grid grid-cols-[minmax(0,1fr)_17rem] items-start gap-6 @max-[600px]:grid-cols-1">
+            <div className="flex min-w-0 flex-col gap-4">
+              <div className="hidden @max-[600px]:block">
+                <ProjectStrip directory={directory} />
+              </div>
+              {noApp && !detour && (
+                <Alert
+                  level="needs-you"
+                  title="No app set up yet"
+                  testId="no-account-detour"
+                  actions={
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      type="button"
+                      onClick={() => {
+                        setResume(true);
+                        setDetour(true);
+                      }}
+                    >
+                      Add an app
+                    </Button>
+                  }
                 >
-                  <LogoTile icon={IconProjects} size={32} />
-                  <span className="flex min-w-0 flex-col">
-                    {/* WCAG 2.5.3: the name is the tile's own words. */}
-                    <span className="truncate text-body font-semibold text-ink">
-                      <span className="sr-only">Work in </span>
-                      {row.name}
-                    </span>
-                    <span className="truncate text-meta text-muted">{lastUsed(row, now)}</span>
-                  </span>
-                </button>
-              ))}
+                  Add one, and {name ?? "the folder"} opens in New session with it, the folder kept.
+                </Alert>
+              )}
+              <Section title="Where it lives" help={sorted.length > 0 ? "A recent folder, or another one" : undefined} testId="project-where">
+                <div
+                  ref={cardsRef}
+                  className="flex flex-col gap-2.5"
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" && event.target instanceof HTMLInputElement && event.target.type === "radio") {
+                      event.preventDefault();
+                      go();
+                    }
+                  }}
+                >
+                  <RadioCards label="Where it lives" value={directory} onChange={chooseDirectory} testId="project-tiles">
+                    {shown.map((row) => (
+                      <RadioCard
+                        key={row.root}
+                        value={row.root}
+                        logo={<LogoTile icon={IconProjects} size={32} on={directory === row.root} />}
+                        title={row.name}
+                        sub={"id" in row ? lastUsed(row, now) : homeRelative(row.root)}
+                      />
+                    ))}
+                  </RadioCards>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      variant="secondary"
+                      type="button"
+                      onClick={() => void pickDirectory().then((picked) => picked && chooseDirectory(picked))}
+                    >
+                      <IconFolderOpen aria-hidden="true" width={16} height={16} />
+                      Choose folder…
+                    </Button>
+                    {rest.length > 0 && (
+                      <Picker
+                        value={null}
+                        placeholder="Another project…"
+                        ariaLabel="Another project"
+                        groups={[{ label: "Suggested", values: rest.slice(0, 3).map((row) => row.root) }]}
+                        searchLabel="Search projects"
+                        allHeading="All projects"
+                        onChange={chooseDirectory}
+                        options={rest.map((row) => ({ value: row.root, label: row.name, hint: lastUsed(row, now) }))}
+                      />
+                    )}
+                  </div>
+                </div>
+              </Section>
             </div>
-            <Button
-              variant="secondary"
-              type="button"
-              data-tile
-              className="self-start"
-              onClick={async () => {
-                const picked = await pickDirectory();
-                if (picked) chooseDirectory(picked);
-              }}
-            >
-              <IconFolderOpen aria-hidden="true" width={16} height={16} />
-              Choose folder…
-            </Button>
+            <div className="min-w-0 @max-[600px]:hidden">
+              <ProjectPreview directory={directory} known={known} />
+            </div>
           </div>
-        </Section>
+        </div>
       </DialogFrame>
 
       {/* The inline flow (d) detour: once an app is there, New session
@@ -236,5 +285,46 @@ export function NewProjectSheet({
         />
       )}
     </DialogOverlay>
+  );
+}
+
+/** The preview folded (a narrow window): the project's name and folder. */
+function ProjectStrip({ directory }: { directory: string | null }): JSX.Element {
+  const name = directory?.split("/").pop() ?? null;
+  return (
+    <FlowPreviewStrip
+      hero={{ logo: <LogoTile icon={IconProjects} size={24} on />, title: name ?? "No folder yet", pending: name === null }}
+      summary={directory ? homeRelative(directory) : "Choose one below"}
+      testId="new-project-preview-strip"
+    />
+  );
+}
+
+/** The project as it will be (WIZ-8): its folder, its repo, the App it
+ * starts with, and its past sessions. */
+function ProjectPreview({ directory, known }: { directory: string | null; known: ProjectInfo | null }): JSX.Element {
+  const name = directory?.split("/").pop() ?? null;
+  const app = known?.accounts_used[known.accounts_used.length - 1] ?? null;
+  return (
+    <FlowPreview
+      label="Preview"
+      hero={{
+        logo: <LogoTile icon={IconProjects} size={40} on />,
+        title: name ?? "No folder yet",
+        sub: directory ? homeRelative(directory) : "Choose one on the left",
+        pending: name === null,
+      }}
+      next="Next: New session, to start it"
+      testId="new-project-preview"
+    >
+      <PreviewLine icon={IconFolderOpen}>Its folder as it is: nothing is moved or copied</PreviewLine>
+      {known?.repo && <PreviewLine icon={IconGitBranch}>{known.repo}</PreviewLine>}
+      <PreviewLine icon={IconTerminal} on>
+        {app ? `Starts with ${app}, last used here` : "Starts with the app that has the most room"}
+      </PreviewLine>
+      <PreviewLine icon={IconSessions} pending={!known}>
+        {known && known.history_sessions > 0 ? `${known.history_sessions} past sessions in History` : "Shows in Projects once it starts"}
+      </PreviewLine>
+    </FlowPreview>
   );
 }

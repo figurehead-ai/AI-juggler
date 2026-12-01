@@ -84,7 +84,7 @@
 **Visual testing**: in each sheet.
 **Files to touch**: `docs/qa/0.4-walks/`, `docs/qa/scenarios/`.
 **Research basis**: the validation plan §3 and §5.
-**Handover note**: —
+**Handover note**: Mapped and verified 2026-11-30 (`docs/plan/0.5.4-task-fit.md`): STANDS: P1–P11 run once on the release candidate.
 
 ### AJ-E3305 Every 0.4 screen scored against the 14 principles | Status: DONE-EVIDENCED (2026-11-07, release/0.4.1; every family retaken, scored on the 14 lines and walked by hand, six lows fixed, five explained for the maintainer: `docs/qa/0.4-walks/design.md`, `docs/qa/evidence/AJ-E3305/manifest.md`) | Priority P1 | Effort M | Depends: AJ-E3301
 **Goal**: Each new or changed screen is checked for design quality, not only that it's unchanged and accessible.
@@ -106,7 +106,7 @@
 **User story**: As the maintainer starting 0.4, the things I'd do on day one already worked for someone else.
 **Requirements**:
 1. Every scenario (`docs/qa/scenarios/`, 0.5's included) walked again on the 0.5 release-candidate build (a built Dev-identity app, not `tauri dev`), in one run with AJ-E3304's P1–P11 and AJ-E3307's personas: one walk batch, one findings list, triaged once (D-137). (rewritten 2026-11-28: retargeted from 0.4 to the 0.5 candidate, D-155, D-137)
-2. X1 (a day: holds, a switch, notices, mutes, a cache clear, a crash and a restart) and X2 (a 50-member pool, 1 000+ ended sessions).
+2. X1 (a day: holds, a switch, notices, mutes, a cache clear, a crash and a restart) and X2 (a 50-member pool, 1 000+ ended sessions). **Moved to 0.5.5 by D-166** (2026-11-30, large work); 0.5.4's release candidate walk is every other scenario.
 3. A summary for the maintainer: what passed, what was fixed, what's known and why, in `docs/qa/0.5-walks/release-candidate.md` (0.4's `docs/qa/0.4-walks/release-candidate.md` is the template). (rewritten 2026-11-28: the 0.5 candidate's page)
 **UI/UX reasoning**: everything flows together.
 **Performance budget**: every budget in E30–E32 held on the built app.
@@ -115,7 +115,7 @@
 **Visual testing**: captures opened by eye before commit.
 **Files to touch**: `docs/qa/0.5-walks/`.
 **Research basis**: the validation plan §7–§8.
-**Handover note**: The maintainer's findings after release go to 0.5.x (rewritten 2026-11-28: was 0.4.x; D-155 folds this task into 0.5). AJ-E3302, AJ-E3303 and AJ-E3305 are done; AJ-E3304 walks in the same batch.
+**Handover note**: The maintainer's findings after release go to 0.5.x (rewritten 2026-11-28: was 0.4.x; D-155 folds this task into 0.5). AJ-E3302, AJ-E3303 and AJ-E3305 are done; AJ-E3304 walks in the same batch. Mapped and verified 2026-11-30 (`docs/plan/0.5.4-task-fit.md`): STANDS: the release candidate's walk (D-137, D-155).
 
 ### AJ-E3307 Persona-based validation: personas walk their day from first run, scored as users feel it | Status: IN-PROGRESS (the research and the protocol written, 2026-11-02; personas, walks and the report remain) | Priority P0 | Effort L | Depends: AJ-E3301
 > Source: the maintainer, 2026-11-02 (0.4 stays whole and announcement ready): "a full Role based / persona based validation … this is a workflow, usability, value, feeling of UI/UX test … put yourself in the shoe of the user, not the developer … Everything needs to be evidence based, ranked, quality checked."
@@ -137,7 +137,7 @@
 **Visual testing**: every capture opened by eye; redacted with the fail-closed tool where it shows anything real.
 **Files to touch**: `docs/qa/persona-validation.md`, `docs/qa/0.5-walks/personas/`.
 **Research basis**: `docs/research/persona-validation.md` (usability methods adapted for an AI tester, and their known failure modes).
-**Handover note**: Runs on each piece as it lands (the App and Account pages first), and whole on the 0.5 release candidate with AJ-E3306 and AJ-E3304, in one walk batch (D-137).
+**Handover note**: Runs on each piece as it lands (the App and Account pages first), and whole on the 0.5 release candidate with AJ-E3306 and AJ-E3304, in one walk batch (D-137). Mapped and verified 2026-11-30 (`docs/plan/0.5.4-task-fit.md`): STANDS: R1's Bot step (set up, then ask) is generic enough; the harness Bot's own newcomer flows are AJ-E3809's.
 
 ### AJ-E3308 Releases that don't stall | Status: DONE-EVIDENCED (2026-11-09: built with 0.4's release work, #198's follow-up and ADR-0025; the evidence gathered for 0.4.1's release check: `docs/qa/evidence/AJ-E3308/manifest.md`) | Priority P1 | Effort M | Depends: —
 

@@ -252,8 +252,16 @@
 **Research basis**: AJ-E1509's restart limits (`sessions::restart`).
 **Handover note**: tries are counted in memory, as a session's are; an AI Juggler restart counts again.
 
-### AJ-E2113 An ended session files under the App whose own list shows it; a running one where it runs | Status: TODO | Priority P1 | Effort M | Depends: ADR-0032, D-102
+### AJ-E2113 An ended session files under the App whose own list shows it; a running one where it runs | Status: DONE (0.5.4, 2026-11-30: D-159 recorded first; one backend rule, `places::session_app`, read by every surface; R1–R4 PASS by the shared fixture in Rust and the UI, `docs/qa/evidence/AJ-E2113/manifest.md`; the real-Mac presence record is the walk batch's) | Priority P1 | Effort M | Depends: ADR-0032, D-102
 **Goal**: Go to finds a session where the user would look for it.
+**UI**: yes (where an ended session is filed; no new control)
+**Usability reasoning** (Opus, 2026-11-30, before building; re-checked against the built rail, App page, Search and chip by the fixture tests):
+(1) **Who uses it, and what they expect.** Someone who works in a Claude app profile and sometimes continues a conversation in AI Juggler's terminal. Under "Claude app · <profile>" they expect what that profile's own sidebar lists, the conversations they continued elsewhere included.
+(2) **What a newcomer sees.** Nothing new to learn: the session is a row under the profile, with its usual name, state and chip. While it runs in AI Juggler's terminal it sits under "Claude Code CLI · <folder>", where it runs, with the same row.
+(3) **The value, in one place.** One rule in the backend (`places::session_app`, D-159) that the rail, the App page, Search (⌘K), the session's chip and Accounts' counts all read, so a session's chip, its row and its App's count always agree, and nothing is listed twice.
+(4) **When it's unavailable or empty.** A profile whose records don't name the conversation (or no profile at all): the session stays in the App it ran in. A profile AI Juggler doesn't remember: the same.
+(5) **System prompts.** None.
+(6) **What could surprise.** A session seeming to "move" from the CLI App to the profile when it ends. This mirrors the Claude app's own sidebar, which lists it there all along, and the rail's open row still says where it runs while it runs. The CLI App on a profile's folder disappears from Inactive apps once nothing else counts under it (D-102: a profile's folder is a CLI App only while something counts there).
 **Context**: the 0.4.6 presence report (25f5cd67a). Four of aij-test's Claude-app conversations were later resumed in an AI Juggler terminal. 0.4.6 files them under "Claude Code CLI · aij-test", where they ran (D-102's documented rule: consistent, nothing twice), but the Claude app's own sidebar lists all 26, so the user looks for them under the profile. The coordinating session's ruling for 0.5, 2026-11-16.
 **Requirements**:
 1. A **running** session SHALL file under the App it runs in, as today.
@@ -264,16 +272,16 @@
 **Evidence/validation proof**: a fixture diff, plus a presence record showing such a conversation under the profile once ended.
 **Handover note**: 0.4.6 keeps the documented rule. While such a conversation is open in the Claude app, the rail must show it open there; 0.4.6's rc2 checks that live on aij-test.
 
-### AJ-E2114 Every page with a side column can hide or show it, remembered per page type; a narrow page collapses it instead of stacking it | Status: TODO (0.5.4) | Priority P1 | Effort M | Depends: AJ-E2104
+### AJ-E2114 Every page with a side column can hide or show it, remembered per page type; a narrow page collapses it instead of stacking it | Status: DONE (0.5.4, 2026-11-30: built to the approved mock with AJ-E3834; R1–R7 PASS by tests, the side-panels gallery and axe, `docs/qa/evidence/AJ-E2114/manifest.md`; the release walk re-checks it in the Dev app) | Priority P1 | Effort M | Depends: AJ-E2104
 **Found:** the maintainer, 2026-11-28, on 0.5.2 Nightly, with Bot docked on a session's page: "it is pushing sidebar content below the main chat content when bot sidepanel is enabled… I remember asking at one point to be able to hide / show side panels on overview and other similar pages, or collapsing them." The hide/show request had no task, so it was lost; it's filed here (the 0.5.3 findings list, H17).
 **UI**: yes
 **Usability reasoning** (Opus, 2026-11-28, before the mock; re-checked against the mock and the built pages):
-1. **Who uses it, and what they expect.** Someone on a session's, App's, Account's, Project's or Pool's page who wants more room for the main content, or who works in a narrow window. They expect a familiar panel toggle in the page header, like an editor's sidebar.
-2. **What a newcomer sees.** A quiet toggle at the page header's end, its tooltip naming the panel and the shortcut ("Hide the side panel  ⌘⌥\"). Pressing it slides the side column to a slim edge holding the toggle; the content reflows to full width.
-3. **The value, in one place.** Room for the conversation or the page's main list, on demand, the same way on every page with a side column. One component, one setting per page type, no per-page variants.
-4. **When it's unavailable or empty.** A page with no side column has no toggle. Below a page's own width threshold, the side column starts collapsed (never stacked under the content), and the toggle opens it as an overlay.
-5. **System prompts.** None.
-6. **What could surprise.** A collapsed panel hiding a need. Its slim edge keeps the panel's highest attention mark (D-117) so nothing that needs you is hidden silently. Docking Bot alone never triggers the narrow layout (H17: layouts read the page's own width).
+(1) **Who uses it, and what they expect.** Someone on a session's, App's, Account's, Project's or Pool's page who wants more room for the main content, or who works in a narrow window. They expect a familiar panel toggle in the page header, like an editor's sidebar.
+(2) **What a newcomer sees.** A quiet toggle at the page header's end, its tooltip naming the panel and the shortcut ("Hide the side panel  ⌘⌥\"). Pressing it slides the side column to a slim edge holding the toggle; the content reflows to full width.
+(3) **The value, in one place.** Room for the conversation or the page's main list, on demand, the same way on every page with a side column. One component, one setting per page type, no per-page variants.
+(4) **When it's unavailable or empty.** A page with no side column has no toggle. Below a page's own width threshold, the side column starts collapsed (never stacked under the content), and the toggle opens it as an overlay.
+(5) **System prompts.** None.
+(6) **What could surprise.** A collapsed panel hiding a need. Its slim edge keeps the panel's highest attention mark (D-117) so nothing that needs you is hidden silently. Docking Bot alone never triggers the narrow layout (H17: layouts read the page's own width).
 **Requirements**:
 1. Page layouts respond to the main area's own width (CSS container queries on the page container), never the window's. Docking Bot doesn't trigger the narrow layout on its own (H17).
 2. Below a page's container threshold, its side column turns into the collapsed panel of R3, never stacked under the main content.

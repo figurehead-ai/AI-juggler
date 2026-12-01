@@ -126,7 +126,7 @@ All values below are the real tokens in `styles.css` (`@theme` and `:root`), unl
 | `--color-surface-3` | `#242935` | `#e6e9ef` | A chip, a popover's hover, a ghost button's hover. |
 | `--color-fill` | `#181d27` | `#ffffff` | A filled control in place of its outline (search). |
 | `--color-overlay` | `#1b202b` | `#ffffff` | A floating layer: menus, popovers, tips, the date picker (PAT-SURF). |
-| `--color-control` / `-control-hi` | ink 8 % / 12 % | ink 6 % / 10 % | A secondary button's, an input's, a picker field's and a segmented track's fill, and its hover (PAT-SURF). |
+| `--color-control` / `-control-hi` | ink 8 % / 12 % | ink 6 % / 10 % | A secondary button's, an input's, a picker field's and a segmented track's fill, and its hover (PAT-SURF). A neutral icon tile that sits on more than one surface (a notice's mark: the centre's surface-2 and the rail) takes `control` too, so it stays one step off whatever is under it (H38). |
 | `--color-hover` | ink 5 % | ink 5 % | The hover fill step of a row, tab, segment or menu line. |
 | `--color-selected` | `#292f3c` | `#dfe3ea` | What is selected, chosen or current: a fill a clear step off what is around it (1.26–1.44:1), never an outline (AJ-E1550; was `#242935` / `#e6e9ef` with a ring). |
 | `--color-selected-strong` / `-ink` | `#8e97a6` / `#0b0e14` | `#5f6777` / `#ffffff` | A chosen segment (`SELECTED_STRONG`): its fill is the control's state, so it stands 3:1 off the track (3.93–5.54:1 dark, 4.06–5.03:1 light; WCAG 1.4.11), its words AA (6.56:1, 5.69:1). Neutral, never the accent (0.5.1 F53: the soft fill was 1.02:1 off light's track). |
@@ -259,7 +259,7 @@ Today there is one token (`--radius-card`, 14 px) and ten radii in use (AUDIT; `
 | 16 | Rows, buttons, menu items, Alerts, field adornments, icon chips' glyph (in a 30 px chip). |
 | 18 | Top-bar and rail chrome (the set's default). |
 | 20–24 | Section or dialog header icon tile (in a 36–40 px tile), empty states in calm screens. |
-| 24 / 32 / 40 | `ToolLogo`: 24 in rows, 32 in cards, 40 on choices (KIT). |
+| 24 / 32 / 40 | `ToolLogo`: 24 in rows, 32 in cards and in choice rows (a row the user ticks or picks, such as first run's found list; 24 read too small there, D-126 batch 1), 40 on choices (KIT). |
 | 40–48 | Empty-state icon in rich screens. |
 
 - **ICN-1.** One meaning per icon, app-wide. The meaning registry is the icons file's names (`IconTrash` = move to Trash, `IconRemove` = remove from a list). A new meaning gets a new icon. (Carbon, Primer, HIG "use color consistently"; new registry check N19)
@@ -288,7 +288,7 @@ Today there is one token (`--radius-card`, 14 px) and ten radii in use (AUDIT; `
 | Row heights | Comfortable two-line rows 44–48 px; compact rows 32 px; table rows 36 (compact) / 40 (default). | DEEP §2.2, Carbon |
 | Control heights | md 36 px (`h-9`), sm 28 px (`h-7`); never under 24 px hit area, 28 px preferred on macOS. | HIG Buttons, WCAG 2.5.8, `styles.css` |
 | Title bar | The window's traffic lights sit over its top 28 px, left 80 px: content in that band starts past them (`--spacing-titlebar`, `pl-titlebar`: the rail's head); a full-window sheet starts below it (`pt-8`). Nothing is drawn under them. | 0.5.1 F22, `RailHeader.tsx` |
-| Making screens | `FlowLayout`: steps column 240 px (280 from 1360), form to 680 px, preview 320–380 px sticky, max 1180 px, left-aligned; under 960 px the preview folds into a summary strip. | D-126, KIT, `FlowLayout.tsx` |
+| Making screens | `FlowLayout`: steps column 240 px (280 from 1360), form to 680 px, preview 320–380 px sticky, max 1180 px, left-aligned; under 960 px the preview folds into a summary strip, and under 1180 px when the flow has a steps column (at 1024 the form was left 360 px; a kit rule from D-126 batch 1, the pool wizard included). | D-126, KIT, `FlowLayout.tsx` |
 | Dialogs at 1024×680 | Height cap `min(92vh, 760px)` = 625 px: header ≤ 96, footer 56–68, so the body keeps ≥ 460 px. | new (DLG-3) |
 | Tables | At most 5 columns at default width; overflow goes to the detail level. | DEEP §1.2 |
 
@@ -723,7 +723,7 @@ The soft and the text colours are the AA tokens of §3.1 (4.5:1 on every surface
 
 **Rules:**
 - **PAT-COLOR-1.** Each hue above has one meaning, on every screen. A status colour is drawn only through its semantic tokens (`danger`, `warning`, `success`, `live`, `accent`, their `-soft` and `-strong`), never a raw palette colour.
-- **PAT-COLOR-2.** Calm states use the soft step; what needs attention uses the strong step. Amber is never a fill behind words (COL-5); its strong step is a bar or a mark. A chip, pill or tag that says a warning is the neutral chip's tone with amber words and their mark (`WARNING_CHIP` in `primitives.tsx`, the one source: Chip, Pill, the session header's state, the room chip, a figure's change).
+- **PAT-COLOR-2.** Calm states use the soft step; what needs attention uses the strong step. Amber is never a fill behind words (COL-5); its strong step is a bar or a mark. A chip, pill or tag that says a warning is the neutral chip's tone with amber words and their mark (`WARNING_CHIP` in `primitives.tsx`, the one source: Chip, Pill, the session header's state, the room chip). A figure's change on the period before (▲ 28%) is a plain fact, the neutral chip, never amber or green (COL-4; AJ-E3608, 2026-11-30).
 - **PAT-COLOR-3.** Identity colours only on small identity marks, never for state; each use outside the marks' own components is listed and reviewed.
 - **PAT-COLOR-4.** App icons are never desaturated or faded; state is the dot, the words and the order.
 - **PAT-COLOR-5.** Colour never alone: every status hue goes with its word or glyph (TAG-3, WCAG 1.4.1).

@@ -48,6 +48,13 @@ describe("AJ-E3104 This Mac's page", () => {
     expect(await screen.findByTestId("this-mac-processes")).toBeTruthy();
   });
 
+  it("H40: its head counts the sessions open here as sessions, never \"N open\"", async () => {
+    page();
+    const facts = await screen.findByTestId("page-facts");
+    await waitFor(() => expect(facts.textContent).toMatch(/\d+ apps?\s*·\s*\d+ sessions?$/));
+    expect(facts.textContent).not.toMatch(/\d+ open/);
+  });
+
   it("counts its Apps as the Apps tab lists them", async () => {
     page();
     const apps = await waitFor(() => {

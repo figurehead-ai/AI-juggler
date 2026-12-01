@@ -1134,7 +1134,8 @@ fn new_session_starts_on_the_other_mac_and_follows_it_within_five_seconds() {
     assert_eq!(offered.label, "Studio Mac");
     assert!(offered.recipes.iter().any(|r| r.id == pair.desktop_recipe
         && r.account == "Desktop Max"
-        && r.tool == "Claude Code"));
+        && r.tool == "Claude Code"
+        && r.tool_id.as_deref() == Some("claude-code")));
     assert!(
         offered
             .projects

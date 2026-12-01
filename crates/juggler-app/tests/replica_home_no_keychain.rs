@@ -10,7 +10,8 @@
 //!   Fleet identity) go to owner-only files under the data folder;
 //! - the tools' sign-in probes answer "not found" without running
 //!   `security`;
-//! - `AIJ_NO_KEYCHAIN=1` turns it off even with the real `HOME`.
+//! - `AIJ_NO_KEYCHAIN=1` turns it off even with the real `HOME` (debug and
+//!   test builds only: a release build ignores it, 0.5.4 H50).
 
 #![allow(clippy::unwrap_used, clippy::expect_used, reason = "a test")]
 
@@ -82,6 +83,11 @@ fn aij_no_keychain_turns_it_off_with_the_real_home() {
     if std::env::var_os(CHILD).is_some() {
         let data = std::path::PathBuf::from(std::env::var_os("AIJ_TEST_DATA").unwrap());
         check_no_keychain(&data, "AIJ_NO_KEYCHAIN is set");
+        return;
+    }
+    // 0.5.4 H50: only a debug or test build honours it; a `--release` run
+    // of this test would reach the real keychain, so it doesn't run there.
+    if !juggler_platform::keychain::ENV_OFF_HONOURED {
         return;
     }
     let Some(real) = juggler_platform::user::record_home() else {

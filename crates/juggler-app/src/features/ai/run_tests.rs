@@ -13,11 +13,9 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use super::{
-    AiCount, AiEngineState, AiFailure, generate_on, note_usage, start_on, status_on, today,
-};
+use super::{AiCount, AiEngineState, AiFailure, Generated, note_usage, start_on, status_on, today};
 use crate::features::ai::dto::AiJob;
-use crate::features::ai::engine::{EngineError, Reason, Stop};
+use crate::features::ai::engine::{EngineError, Reason, Request, Stop};
 use crate::features::ai::engines::Registry;
 use crate::features::ai::engines::apple::Apple;
 // The Apple engine's fake helper is a shell script: unix only (the
@@ -51,6 +49,18 @@ fn bot_on(dir: &Path) -> Arc<AppState> {
     state
 }
 
+/// One generation of Bot's job through `service`'s broker (ADR-0041: the
+/// one path to an engine), as Bot asks it.
+fn generate_on(
+    service: &Service,
+    state: &Arc<AppState>,
+    request: &Request,
+    stop: &Stop,
+) -> Result<Generated, AiFailure> {
+    use crate::features::bot::model::BotModel as _;
+    crate::features::bot::model::Live::new(service, state).generate(request, stop)
+}
+
 fn engine_service(program: PathBuf, idle: Duration) -> Service {
     Service::new(Registry::with(
         Apple::with_idle(Some(program), idle),
@@ -63,7 +73,7 @@ fn engine_service(program: PathBuf, idle: Duration) -> Service {
 #[cfg(unix)]
 fn started(
     dir: &Path,
-    state: &AppState,
+    state: &Arc<AppState>,
     name: &str,
     available: &str,
 ) -> (Service, super::AiEngineStatusInfo) {
@@ -142,7 +152,7 @@ fn the_engine_starts_lazily_stops_when_idle_and_starts_again() {
     );
 
     // The next question starts it again, lazily, and is answered.
-    let answer = generate_on(&service, &state, AiJob::Bot, &request(), &soon()).unwrap();
+    let answer = generate_on(&service, &state, &request(), &soon()).unwrap();
     assert_eq!(answer.draft.text, "fine");
     assert_eq!(
         answer.draft.usage.input,
@@ -154,7 +164,7 @@ fn the_engine_starts_lazily_stops_when_idle_and_starts_again() {
     let after = status_on(&service, &state, AiJob::Bot);
     assert_eq!(after.state, AiEngineState::Running);
     assert!(after.answered_ms.is_some());
-    service.engines().release();
+    service.release();
 }
 
 fn apple_of(service: &Service) -> &Apple {
@@ -180,7 +190,7 @@ fn every_failure_is_its_kind_and_logged() {
             "{name}"
         );
         assert!(
-            generate_on(&service, &state, AiJob::Bot, &request(), &soon()).is_err(),
+            generate_on(&service, &state, &request(), &soon()).is_err(),
             "{name}: nothing answers"
         );
     }
@@ -196,24 +206,24 @@ fn every_failure_is_its_kind_and_logged() {
         Duration::from_secs(60),
     );
     assert_eq!(
-        generate_on(&service_r, &state, AiJob::Bot, &request(), &soon()).err(),
+        generate_on(&service_r, &state, &request(), &soon()).err(),
         Some(AiFailure::Refused)
     );
     assert_eq!(
         status_on(&service_r, &state, AiJob::Bot).failure,
         Some(AiFailure::Refused)
     );
-    service_r.engines().release();
+    service_r.release();
     let service_t = engine_service(
         fake_helper(dir.path(), "slow", "available", OK, 5),
         Duration::from_secs(60),
     );
     let short = Stop::at(Instant::now() + Duration::from_millis(500));
     assert_eq!(
-        generate_on(&service_t, &state, AiJob::Bot, &request(), &short).err(),
+        generate_on(&service_t, &state, &request(), &short).err(),
         Some(AiFailure::TimedOut)
     );
-    service_t.engines().release();
+    service_t.release();
 
     let kinds: Vec<String> = logged(&state, "engine_failed")
         .iter()
@@ -255,10 +265,13 @@ fn a_stop_mid_answer_ends_the_helper_and_is_no_failure() {
         stopper.stop();
     });
     let began = Instant::now();
-    let result = generate_on(&service, &state, AiJob::Bot, &request(), &stop);
+    let result = generate_on(&service, &state, &request(), &stop);
     let took = began.elapsed();
     pressed.join().unwrap();
-    assert!(result.is_err(), "nothing written is handed back");
+    assert!(
+        result.is_err(),
+        "nothing written is handed back: {result:?} in {took:?}"
+    );
     assert!(
         took < Duration::from_secs(3),
         "ended at the stop, not the 5 s reply: {took:?}"
@@ -274,7 +287,7 @@ fn a_stop_mid_answer_ends_the_helper_and_is_no_failure() {
     assert_eq!(status.failure, None);
     assert!(logged(&state, "engine_failed").is_empty(), "no failure");
     assert_eq!(logged(&state, "answer_stopped").len(), 1);
-    service.engines().release();
+    service.release();
 }
 
 /// No AI chosen (Bot's switch turned off: D-157 has it on by default):

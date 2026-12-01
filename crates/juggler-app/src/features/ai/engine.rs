@@ -108,7 +108,7 @@ pub type Shape = serde_json::Value;
 /// How a generation decodes (D-149). A first attempt keeps the model's
 /// tested decoding; a job's retry after a failed check samples, so the
 /// rejected draft isn't written again word for word.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Decoding {
     /// The model's tested decoding (Apple's: greedy; a downloaded
     /// model's: its entry's sampling).
@@ -149,7 +149,7 @@ impl Decoding {
 }
 
 /// One generation a job asks of an engine.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Request {
     /// The job's instructions (the frame, ADR-0033 §1).
     pub instructions: String,
@@ -161,19 +161,72 @@ pub struct Request {
     pub max_tokens: u32,
     /// How it decodes (a retry samples, D-149).
     pub decoding: Decoding,
+    /// ADR-0040 §4.1: the tools this step may call, and how. An engine
+    /// that can't take native tools ignores the offer; the JSON protocol's
+    /// calls then come back as the guided output `shape` asks for, so the
+    /// caller reads them from [`Draft::text`] instead of [`Draft::calls`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tools: Option<ToolOffer>,
+}
+
+/// ADR-0040 §4.1: the tools one agent step offers its engine.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct ToolOffer {
+    /// The offered tools, in the order the model sees them.
+    pub tools: Vec<OfferedTool>,
+    /// How the calls come back.
+    pub protocol: ToolProtocol,
+}
+
+/// One offered tool: its registry name, its one line for the model, and
+/// its arguments' shape (the helpers' small schema form, [`Shape`]).
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct OfferedTool {
+    /// Its name in the registry (snake case, unique).
+    pub name: String,
+    /// When to use it, in one line.
+    pub summary: String,
+    /// Its arguments' shape.
+    pub args: Shape,
+}
+
+/// How an engine returns a step's tool calls (ADR-0040 §4.2).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ToolProtocol {
+    /// The engine's own tool calling (Apple's `Tool`, a GGUF template's
+    /// tools): the calls come back in [`Draft::calls`] with
+    /// [`Finish::Calls`].
+    Native,
+    /// One guided-output object, `{"calls": [{"name", "arguments"}]}`, in
+    /// [`Draft::text`]: every engine with guided output can run it.
+    Json,
+}
+
+/// One tool call a model made: data the loop validates before anything
+/// runs (ADR-0040 §3.5), never trusted as is.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct ToolCallDraft {
+    /// The tool's name, as the model gave it.
+    pub name: String,
+    /// Its arguments, as the model gave them.
+    pub arguments: serde_json::Value,
 }
 
 /// How a generation ended.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Finish {
     /// The model finished.
     Stop,
     /// It hit the token limit (the job's gate rejects a cut answer).
     Length,
+    /// It ended at native tool calls ([`Draft::calls`], ADR-0040 §4.2):
+    /// the step is cut there and the caller runs the tools.
+    Calls,
 }
 
 /// What an engine wrote: data for the job's own check, never shown as is.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Draft {
     /// The text, or the guided output's JSON.
     pub text: String,
@@ -183,10 +236,14 @@ pub struct Draft {
     /// didn't say; a caller that shows a figure for one labels it an
     /// estimate, never passing a guess off as a count.
     pub usage: Usage,
+    /// ADR-0040 §4.1: the native tool calls the step ended at (with
+    /// [`Finish::Calls`]); empty for every other generation.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub calls: Vec<ToolCallDraft>,
 }
 
 /// The engine's own token counts for one generation.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Usage {
     /// Tokens read (instructions and prompt), when the engine said.
     pub input: Option<u32>,
@@ -196,7 +253,7 @@ pub struct Usage {
 
 /// What a started engine says of itself (AJ-E3825: Bot's header, "which
 /// model are you", the Models page).
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Started {
     /// The context it runs the model with, in tokens (the engine's own
     /// figure: the helper's `context_size`, or the context loaded).
@@ -335,4 +392,104 @@ pub struct StopSwitch {
     pub flag: &'static Flag,
     /// The `models` section's format the engine runs.
     pub format: ModelFormat,
+}
+
+#[cfg(test)]
+mod tool_seam_tests {
+    #![allow(
+        clippy::unwrap_used,
+        clippy::indexing_slicing,
+        reason = "a test: a failed step fails the test"
+    )]
+
+    use super::{
+        Decoding, Draft, Finish, OfferedTool, Request, ToolCallDraft, ToolOffer, ToolProtocol,
+    };
+    use crate::features::ai::scripted::ScriptStep;
+
+    fn plain() -> Request {
+        Request {
+            instructions: "i".to_owned(),
+            prompt: "p".to_owned(),
+            shape: None,
+            max_tokens: 10,
+            decoding: Decoding::Tested,
+            tools: None,
+        }
+    }
+
+    /// ADR-0040 §4.1: a request with no offer reads and writes as before
+    /// (an older message without `tools` still reads), and an offer
+    /// round-trips.
+    #[test]
+    fn a_request_without_an_offer_keeps_its_wire_and_an_offer_round_trips() {
+        let text = serde_json::to_string(&plain()).unwrap();
+        assert!(!text.contains("tools"), "{text}");
+        let old: Request = serde_json::from_str(&text).unwrap();
+        assert_eq!(old, plain());
+        let offered = Request {
+            tools: Some(ToolOffer {
+                tools: vec![OfferedTool {
+                    name: "clock_env".to_owned(),
+                    summary: "Now".to_owned(),
+                    args: serde_json::json!({"type": "object", "properties": []}),
+                }],
+                protocol: ToolProtocol::Json,
+            }),
+            ..plain()
+        };
+        let back: Request =
+            serde_json::from_str(&serde_json::to_string(&offered).unwrap()).unwrap();
+        assert_eq!(back, offered);
+    }
+
+    /// The scripted step mode: native calls end the step at them; the
+    /// JSON protocol's calls are guided text; a failure is the engine's.
+    #[test]
+    fn scripted_steps_give_native_calls_json_calls_and_failures() {
+        let native = ScriptStep::Native(vec![ToolCallDraft {
+            name: "clock_env".to_owned(),
+            arguments: serde_json::json!({}),
+        }])
+        .draft()
+        .unwrap();
+        assert_eq!(native.finish, Finish::Calls);
+        assert_eq!(native.calls.len(), 1);
+        let json = ScriptStep::call("get_record", serde_json::json!({"ref": "r1"}))
+            .draft()
+            .unwrap();
+        assert!(json.calls.is_empty());
+        assert_eq!(json.finish, Finish::Stop);
+        assert!(json.text.contains("\"get_record\""));
+        let text = serde_json::to_string(&json).unwrap();
+        assert!(!text.contains("\"calls\":[]"), "{text}");
+        let back: Draft = serde_json::from_str(&text).unwrap();
+        assert_eq!(back, json);
+        assert!(
+            ScriptStep::Fail(crate::features::ai::run::AiFailure::TimedOut)
+                .draft()
+                .is_err()
+        );
+    }
+
+    /// Bot's fake in step mode answers its script in order, the last
+    /// repeated, and reports the window it was given.
+    #[test]
+    fn bots_fake_in_step_mode_answers_its_script_in_order() {
+        use crate::features::bot::model::BotModel as _;
+        let fake = crate::features::bot::fake::Fake::steps(vec![
+            ScriptStep::call("clock_env", serde_json::json!({})),
+            ScriptStep::answer(&[("It is noon.", &[])], false),
+        ])
+        .with_window(8192);
+        let stop = super::Stop::at(std::time::Instant::now() + std::time::Duration::from_secs(5));
+        let texts: Vec<String> = (0..3)
+            .map(|_| fake.generate(&plain(), &stop).unwrap().draft.text)
+            .collect();
+        assert!(texts[0].contains("clock_env"));
+        assert!(texts[1].contains("It is noon."));
+        assert_eq!(texts[2], texts[1]);
+        assert_eq!(fake.status().context_tokens, Some(8192));
+        assert_eq!(fake.calls.get(), 3);
+    }
 }

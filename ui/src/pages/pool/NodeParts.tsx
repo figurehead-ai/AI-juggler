@@ -52,8 +52,16 @@ const NODE_TEST_ID: Record<HeldAnswer, string> = {
 /** How an answer's button looks on a node: the first is the one to
  * press, Deny the quietest. */
 function nodeTone(id: HeldAnswer, first: boolean): string {
-  if (first) return "border-warning/60 bg-warning/15 font-medium text-ink hover:bg-warning/25";
-  return id === "deny" ? "border-hairline text-muted hover:bg-surface-2 hover:text-ink" : "border-hairline text-ink hover:bg-surface-2";
+  // AJ-E3605 (D-117): the node's amber word and dot say it waits; its
+  // answers are the kit's quiet buttons, the first a neutral fill.
+  if (first) return "border-transparent bg-control font-medium text-ink hover:bg-control-hi";
+  return id === "deny" ? "border-transparent text-muted hover:bg-control hover:text-ink" : "border-transparent text-ink hover:bg-control";
+}
+
+/** A node's level for the attention budget: L3 when it stopped by
+ * itself, L2 while anything waits on you, else calm. */
+export function nodeLevel(need: { tone: "warning" | "danger" } | null): 0 | 2 | 3 {
+  return need ? (need.tone === "danger" ? 3 : 2) : 0;
 }
 
 /** What about a member waits on you besides its agent's asks: its tool
@@ -82,7 +90,7 @@ export function nodeNeed(member: MemberNode, asks: readonly NodeAskInfo[], pause
  * who it's from, why, Let it continue and Don't deliver. */
 export function PausedLine({ paused, hops }: { paused: Paused; hops?: number }): JSX.Element {
   return (
-    <div className="relative z-10 flex flex-col gap-1 rounded-lg border border-warning/40 bg-warning-soft px-2 py-1.5" data-testid="node-paused">
+    <div className="relative z-10 flex flex-col gap-1 rounded-lg bg-surface-2 px-2 py-1.5" data-testid="node-paused">
       <span className="line-clamp-2 text-label text-ink">
         {paused.from}: {pendingWords(paused.edge, hops)?.label}
       </span>
@@ -107,7 +115,7 @@ export function AskLine({ ask }: { ask: NodeAskInfo }): JSX.Element {
   };
   const button = "rounded-md border px-1.5 py-0.5 text-label outline-none transition-colors focus-visible:ring-1 focus-visible:ring-accent/60 disabled:opacity-60";
   return (
-    <div className="relative z-10 flex flex-col gap-1 rounded-lg border border-warning/40 bg-warning-soft px-2 py-1.5" data-testid="node-ask">
+    <div className="relative z-10 flex flex-col gap-1 rounded-lg bg-surface-2 px-2 py-1.5" data-testid="node-ask">
       <span className="line-clamp-2 text-label text-ink" title={ask.title}>
         {ask.title}
       </span>

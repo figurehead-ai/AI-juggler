@@ -171,7 +171,7 @@ function AppBody({
               <>
                 {/* D-100: Desktop or CLI, by icon and word. */}
                 <AppKindBadge kind={app.kind} tool={app.tool} variant="chip" />
-                <ProfileRoomChip profileId={app.folder?.id} appId={app.id} size="md" testId="app-room-chip" />
+                <ProfileRoomChip profileId={app.folder?.id} appId={app.id} size="md" live={open} testId="app-room-chip" />
               </>
             }
             facts={<AppFacts app={app} now={now} sharedWith={sharedWith.map((other) => other.name)} unchecked={signInUnchecked(subs, app.folder?.id)} />}
@@ -226,7 +226,7 @@ function AppBody({
             case "launch":
               return app.folder ? <AppLaunchSettings folder={app.folder} sessions={sessions} recipes={launch.recipes} reload={launch.reload} /> : null;
             case "settings":
-              return <AppSettings app={app} now={now} resetsAtMs={soonestReset(sessions, app.folder?.id ?? null)} />;
+              return <AppSettings app={app} now={now} apps={apps} onChanged={onChanged} />;
             default:
               return null;
           }
@@ -234,14 +234,6 @@ function AppBody({
       />
     </div>
   );
-}
-
-/** When the folder's newest limit resets: the reading of its session with
- * the least left (the folder page's rule). */
-function soonestReset(sessions: InstanceInfo[], folder: string | null): number | null {
-  const read = sessions.filter((session) => session.account_id === folder && session.quota !== null);
-  read.sort((a, b) => a.quota!.used_percentage - b.quota!.used_percentage);
-  return read.at(-1)?.quota?.resets_at_ms ?? null;
 }
 
 /** Whether it runs and where, then its Account (a door, AJ-E3104). A
@@ -272,7 +264,7 @@ function AppFacts({ app, now, sharedWith, unchecked }: { app: AppModel; now: num
       {unchecked && (
         <span className="flex items-center gap-2">
           <Dot />
-          <span className="text-warning" title="It stays in its account until a check says otherwise. AI Juggler checks again on its own." data-testid="app-sign-in-unchecked">
+          <span className="text-muted" title="It stays in its account until a check says otherwise. AI Juggler checks again on its own." data-testid="app-sign-in-unchecked">
             {unchecked}
           </span>
         </span>

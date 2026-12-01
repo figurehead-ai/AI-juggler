@@ -38,6 +38,8 @@ async function openFresh(page: Page, theme: "dark" | "light") {
   // AJ-E1601: with more than one tool found, Add account asks which first.
   const chooser = page.getByRole("dialog", { name: "Add an app: which tool?" });
   await chooser.getByTestId("provider-card").filter({ hasText: "Claude Code" }).getByTestId("provider-choose").click();
+  // AJ-E3619: a card chooses; the one primary goes on.
+  await chooser.getByTestId("provider-continue").click();
   await expect(page.getByTestId("first-run-fresh")).toBeVisible();
 }
 
@@ -53,7 +55,9 @@ for (const theme of ["dark", "light"] as const) {
     const line = page.getByTestId("start-with-settings");
     await expect(line).toContainText("Start with the same settings as");
     await expect(line.getByRole("checkbox").first()).toBeChecked();
-    await expect(line.getByRole("button", { name: /Its MCP servers, permissions and status line/ })).toBeVisible();
+    // AJ-E3619: Copied · Never copied, each item behind Choose which.
+    await expect(line.getByTestId("fresh-carry")).toContainText("MCP servers");
+    await expect(line.getByTestId("fresh-choose-which")).toBeVisible();
     await page.getByTestId("first-run-fresh").screenshot({ path: resolve(OUT, `collapsed-${theme}.png`) });
     await axeClean(page, "the fresh account with its settings line");
   });
@@ -61,9 +65,9 @@ for (const theme of ["dark", "light"] as const) {
   test(`the line, open — ${theme}`, async ({ page }) => {
     await openFresh(page, theme);
     const line = page.getByTestId("start-with-settings");
-    await line.getByRole("button", { name: /Its MCP servers/ }).click();
+    await line.getByTestId("fresh-choose-which").click();
     await expect(line).toContainText("claude plugin install tidy@market");
-    await expect(line).toContainText("Never its sign-in, history or caches");
+    await expect(line.getByTestId("fresh-carry")).toContainText("Never copied");
     await page.getByTestId("first-run-fresh").screenshot({ path: resolve(OUT, `open-${theme}.png`) });
     await axeClean(page, "the settings line, open");
     // Another account: Personal has nothing to copy, and says so.
@@ -74,7 +78,7 @@ for (const theme of ["dark", "light"] as const) {
 
   test(`made, then its sign-in — ${theme}`, async ({ page }) => {
     await openFresh(page, theme);
-    await expect(page.getByTestId("start-with-settings").getByRole("button", { name: /Its MCP servers/ })).toBeVisible();
+    await expect(page.getByTestId("fresh-choose-which")).toBeVisible();
     await page.getByTestId("first-run-fresh-create").click();
     await expect(page.getByTestId("first-run-signin-row")).toBeVisible();
     await page.screenshot({ path: resolve(OUT, `signin-${theme}.png`) });

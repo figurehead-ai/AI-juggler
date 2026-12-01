@@ -591,6 +591,45 @@ pub fn search(state: &Arc<AppState>, query: &str, limit: usize) -> AppResult<Vec
         .collect())
 }
 
+/// AJ-E3402: the lines before byte `before` of one outside conversation
+/// (`account_id`'s `conversation_id`, its transcript at `path`) that hold
+/// every word of `query`, newest first, at most `limit`: candidates a
+/// find checks against what its page shows. `None` while the index is
+/// off, or when it doesn't hold that file up to `before` (the find then
+/// reads the file itself).
+///
+/// # Errors
+///
+/// Storage errors.
+pub fn candidates_before(
+    state: &Arc<AppState>,
+    account_id: &str,
+    conversation_id: &str,
+    path: &std::path::Path,
+    query: &str,
+    before: u64,
+    limit: usize,
+) -> AppResult<Option<Vec<u64>>> {
+    let key = SessionId::new(format!("{account_id}:{conversation_id}"));
+    let path = path.to_string_lossy().into_owned();
+    Ok(with_index(state, |index| {
+        let repo = index.repo();
+        let covered = repo
+            .state(&key)?
+            .is_some_and(|done| done.path == path && done.indexed_bytes >= before);
+        if !covered {
+            return Ok(None);
+        }
+        Ok(Some(
+            repo.search_before(&key, query, before, limit)?
+                .into_iter()
+                .map(|line| line.offset)
+                .collect(),
+        ))
+    })?
+    .flatten())
+}
+
 /// Starts the background builder: a pass while there is work, resting
 /// between passes; a minute between checks once it has caught up, or at
 /// once when the switch is turned on.

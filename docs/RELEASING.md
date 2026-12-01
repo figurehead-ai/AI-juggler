@@ -390,6 +390,14 @@ commits, with task IDs and PR numbers removed). To build now, run
 **Nightly** by hand (`workflow_dispatch`): it builds whatever changed, and
 only the very commit of the last nightly needs `force`.
 
+**A security fix** (D-161): run Nightly or Promote by hand with `severity`
+set to `security`. The feed then carries `"severity": "security"`, and the
+app's update mark at the foot of the rail turns amber with "Security fix:
+install soon." It installs nothing and restarts nothing by itself. The value
+is only ever set by that input, never guessed from the notes; scheduled
+nightlies, and any feed without the field, are `normal`. Promote writes the
+channel's own choice, so set it again when promoting a security build.
+
 **What ships**, and so what makes a nightly, is one ordered list:
 `RULES` in `scripts/release_ships.py`. A day whose changes are all outside
 it (docs, release notes, tests, CI, gates) builds nothing, and the run's
@@ -675,20 +683,38 @@ What goes in is checked before it's built:
 
 The app reads one signed file per channel from
 `https://config.figurehead.ai/v1/<channel>.json` (the only host it allows;
-no redirects). Until public keys are compiled in, it fetches nothing and
-runs on its compiled defaults.
+no redirects), at most once a day, only while Settings › Privacy "Check
+for configuration updates" is on (the default). A build with no public key
+compiled in fetches nothing; since 2026-11-18 builds pin `rc-2026-a`
+(`keys.rs`). With no file, or a bad one, it runs on its compiled defaults.
 
-**What it governs today:** the `compat` section (D-128). Each adapter
+**What it governs today:** four sections, `compat`, `flags`, `notices`
+and `models`. In `compat` (D-128), each adapter
 declares the features it offers only for some tool versions; for each,
 the file can turn it off (`<key>_on: false`), narrow its tool versions or
 widen them up to the compiled hard limits (`<key>_versions`), or require a
-newer shape check (`<key>_shape`). It can't add behaviour.
-`config/remote/schema.json` lists every control (a test keeps it equal to
-the app's build).
+newer shape check (`<key>_shape`). It can't add behaviour. `flags` turns a feature off (or on, only where
+the feature declares `OnOff` or `Rollout` in code), `notices` shows a
+calm line in the app's band, and `models` lists the tested AI models
+(ADR-0035 §11). `config/remote/schema.json` lists every control (a test
+keeps it equal to the app's build).
+
+**Old apps:** every change to `config/remote/` runs **Remote config check**
+(`remote-config-check.yml`): each channel's file is dry-run as the last
+three released app versions read it, their schemas taken from the release
+tags (`scripts/remote_config_released.sh`). It lists what each would set
+and leave out (an unknown section or control, a newer schema, a value it
+can't read: dropped on its own, by design) and fails when an older app
+would read a rule that turns on a switch it declares `OffOnly`; limit such
+a rule to the versions that allow it (`"when": {"app": {"min": "…"}}`).
+Locally: `scripts/remote_config_released.sh /tmp/released` then
+`remote-config-publish dry-run --released /tmp/released --source
+config/remote/stable.json --channel stable`.
 
 **A change** is a pull request to `config/remote/<channel>.json`. Then run
 **Publish config** (`publish-config.yml`) for the channel: it validates,
-stamps the next serial and 14 days, signs, verifies as the app does,
+dry-runs it against the last three releases again, stamps the next serial
+and 14 days, signs, verifies as the app does,
 uploads, and checks the public URL. It runs in the `config-publish`
 environment and waits for its required reviewer. New or changed content
 only ever goes this way.
@@ -719,7 +745,7 @@ connected as its custom domain, and Logpush is off. What's left:
    never shown or stored on the Mac. The public line `keygen` prints goes
    into `crates/juggler-remote-config/src/keys.rs`, `COMPILED_KEYS`, as
    `KeyRole::Current`.
-3. **The `next` and `emergency` keys** (standby, like the updater's): their
+3. **The `next` and `emergency` keys: optional, not asked again unless the maintainer offers the public lines** (the coordinating session's ruling, 2026-11-30). They are hardening only: with only `current` pinned, a leaked key is handled by shipping a new build with a new `current`. They block nothing (not AJ-E2022, a release, nor Stable). If they are made (standby, like the updater's): their
    private halves stay offline in your password manager, never as GitHub
    secrets. For each, run `… keygen --id rc-2026-b` with nothing after it:
    the seed is printed once in the terminal. Paste it into a new

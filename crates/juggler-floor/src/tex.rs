@@ -673,7 +673,7 @@ pub fn rack_img() -> Img {
 }
 
 /// The overlay's characters.
-pub const GLYPHS: &str = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789·-.,!?:/%+ ";
+pub const GLYPHS: &str = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789·-–.,!?:/%+ ";
 
 /// A balloon over a desk.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -757,17 +757,22 @@ pub fn ui_atlas() -> Result<Ui, Full> {
         let im = balloon(mark, hex(bg), hex(fg));
         icon.insert(k, (a.add_exact(&format!("{k:?}"), &im)?, im.w, im.h));
     }
-    let mut tick = balloon(" ", hex("#5fd38d"), hex("#0c2a18"));
+    // AJ-E3616: done to review is a note (L1): a quiet paper balloon, its
+    // tick alone in the success hue (the light theme's, on paper)
+    let mut tick = balloon(" ", hex("#f2ede0"), hex("#065f46"));
     for (x, y) in [(3, 5), (4, 6), (5, 7), (6, 6), (7, 5), (8, 4), (9, 3)] {
-        tick.rect(x, y, 1, 2, hex("#0c2a18"));
+        tick.rect(x, y, 1, 2, hex("#065f46"));
     }
     icon.insert(Icon::Done, (a.add_exact("tick", &tick)?, tick.w, tick.h));
     let mut badge = HashMap::new();
     for (k, mark, bg, fg) in MARKS.into_iter().chain([
-        (Icon::Hot, "!", "#ff7a3d", "#2a0c00"),
-        (Icon::Done, " ", "#5fd38d", "#0c2a18"),
-        (Icon::Out, " ", "#f87171", "#2a0808"),
-        (Icon::Low, " ", "#f59e0b", "#2a1600"),
+        // AJ-E3616: HOT is L2 (amber); done, out and low can be notes
+        // (L1), so their badges are quiet: the kind badges' grey with the
+        // glyph alone in its hue; the flag's edge and words say the level
+        (Icon::Hot, "!", "#e8b25a", "#2a1600"),
+        (Icon::Done, " ", "#4a4660", "#79c3a0"),
+        (Icon::Out, " ", "#4a4660", "#eceaf6"),
+        (Icon::Low, " ", "#4a4660", "#eceaf6"),
         (Icon::Desktop, " ", "#4a4660", "#eceaf6"),
         (Icon::Cli, " ", "#4a4660", "#eceaf6"),
     ]) {
@@ -814,13 +819,14 @@ pub fn ui_atlas() -> Result<Ui, Full> {
 }
 
 /// The marks a balloon and a badge share: its icon, the letter, and the
-/// background and letter colours. Sleep is asleep over the desk: out of
-/// room, in its danger red.
+/// background and letter colours, by level (AJ-E3616, D-117): asks,
+/// stuck and asleep at a limit wait on you (L2, the app's amber), a crash
+/// broke (L3, the app's red). Told apart by the letter, never the hue.
 const MARKS: [(Icon, &str, &str, &str); 4] = [
-    (Icon::Asks, "!", "#ffd34d", "#2a2000"),
-    (Icon::Stuck, "?", "#f0a640", "#2a1600"),
-    (Icon::Error, "X", "#ef5350", "#ffffff"),
-    (Icon::Sleep, "Z", "#f87171", "#2a0808"),
+    (Icon::Asks, "!", "#e8b25a", "#2a1600"),
+    (Icon::Stuck, "?", "#e8b25a", "#2a1600"),
+    (Icon::Error, "X", "#ff8578", "#2a0808"),
+    (Icon::Sleep, "Z", "#e8b25a", "#2a1600"),
 ];
 #[cfg(test)]
 mod tests {

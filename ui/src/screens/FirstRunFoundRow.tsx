@@ -8,6 +8,8 @@
 import { useId, useState, type JSX } from "react";
 import type { DiscoveredInfo } from "../types/generated/DiscoveredInfo";
 import { Checkbox } from "../components/controls";
+import { ToolLogo } from "../components/ToolLogo";
+import { FoldChevron } from "../components/controls/FoldChevron";
 import { Check } from "../components/StepCheck";
 import type { DesktopProfile, Paired } from "./FirstRunToolGroup";
 import { chooseAppFolder } from "../lib/choose-app-folder";
@@ -19,15 +21,15 @@ export type RowProgress = { state: "pending" | "working" | "done" | "already" | 
  * in the status line). */
 function RowState({ found, progress }: { found: DiscoveredInfo; progress: RowProgress }): JSX.Element {
   return (
-    <span className="flex w-32 shrink-0 items-center justify-end gap-1.5 text-xs">
+    <span className="flex shrink-0 items-center justify-end gap-1.5 text-meta empty:hidden">
       {progress?.state === "working" ? (
         <span className="text-muted">Bringing in…</span>
       ) : progress?.state === "done" ? (
-        <span className="flex items-center gap-1.5 text-success"><Check />Brought in</span>
+        <span className="flex items-center gap-1.5 text-ink"><Check className="text-success" />Brought in</span>
       ) : progress?.state === "already" ? (
         <span className="text-muted" title={progress.error}>Already in AI Juggler</span>
       ) : progress?.state === "failed" ? (
-        <span className="text-danger">Couldn't bring in</span>
+        <span className="text-ink-2">Couldn't bring in</span>
       ) : found.managed ? (
         <span className="text-muted">Already in AI Juggler</span>
       ) : null}
@@ -44,6 +46,13 @@ function chipsOf(found: DiscoveredInfo, desktop: boolean): string[] {
   const onDesktop = desktop || open.includes("desktop");
   const inTerminal = open.includes("terminal") || !onDesktop;
   return [onDesktop ? "Desktop" : null, inTerminal ? "Terminal" : null].filter((chip): chip is string => chip !== null);
+}
+
+/** Where it's used, in words ("Desktop app and terminal"; AJ-E3619: words in the help line, not chips). */
+function whereWords(chips: string[]): string {
+  const desktop = chips.includes("Desktop");
+  const terminal = chips.includes("Terminal");
+  return desktop && terminal ? "Desktop app and terminal" : desktop ? "Desktop app" : "Terminal";
 }
 
 /** An uncertain pairing asks, with the one thing to do about it (the
@@ -71,6 +80,18 @@ function PairingAsk({ paired }: { paired: Paired }): JSX.Element {
   );
 }
 
+/** AJ-E3613: open or in use now, a still teal dot beside the row's own
+ * muted words (D-117: never teal words, never a pulse). */
+function LiveWords({ live, children }: { live: boolean; children: string }): JSX.Element {
+  if (!live) return <span>{children}</span>;
+  return (
+    <span data-live="true">
+      <span aria-hidden="true" className="mr-1 inline-block size-1.5 rounded-full bg-live align-[1px]" />
+      {children}
+    </span>
+  );
+}
+
 /** Its sign-in, in plain words. */
 function statusWords(found: DiscoveredInfo): string {
   if (found.login === "logged_in") return "Signed in";
@@ -85,7 +106,6 @@ export function FoundRow({
   live,
   toolName,
   colour,
-  first,
   paired,
   checked,
   disabled,
@@ -99,7 +119,6 @@ export function FoundRow({
   live: boolean;
   toolName: string;
   colour: string;
-  first: boolean;
   /** Its desktop profile, by AJ-E2327's evidence: one row for both. */
   paired?: Paired;
   checked: boolean;
@@ -113,23 +132,22 @@ export function FoundRow({
   const confidence = rowConfidence(found);
   const source = sourceWords(found, toolName);
   return (
-    <div className={(first ? "" : "border-t border-hairline/60 ") + (found.managed ? "opacity-60" : "hover:bg-surface-2/60")} data-testid="first-run-row" data-confidence={confidence}>
-      <div className="flex items-center gap-2 pr-3">
-        <label htmlFor={id} className={"flex min-w-0 flex-1 items-center gap-4 py-3 pl-5 " + (found.managed ? "" : "cursor-pointer")}>
-          <Checkbox id={id} checked={checked} disabled={found.managed || disabled} onChange={(event) => onCheck(event.target.checked)} className="shrink-0" />
-          <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full" style={{ background: colour }} />
+    // AJ-E3619 (D-126 batch 1, rank 5): a CheckRow's look. Its app's
+    // logo leads (the desktop app's own icon, or a CLI's with the terminal
+    // badge) where the colour dot was; the App's colour is the small dot
+    // after its name; where it's used is words in the help line, not chips;
+    // the tick sits at the right.
+    <div className={"rounded-[10px] " + (found.managed ? "opacity-60" : "hover:bg-surface-2")} data-testid="first-run-row" data-confidence={confidence} data-kit="check-row">
+      <div className="flex items-center gap-3 px-3 py-2">
+        <label htmlFor={id} className={"flex min-w-0 flex-1 items-center gap-3 " + (found.managed ? "" : "cursor-pointer")}>
+          <ToolLogo tool={found.harness} kind={paired ? "desktop" : "cli"} size={32} />
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="flex min-w-0 items-center gap-2">
-              <span className="truncate text-section font-medium text-ink">{paired?.title ?? name}</span>
-              {/* AJ-E1545: where it's used, as chips; no confidence badges. */}
-              {chipsOf(found, paired !== undefined).map((chip) => (
-                <span key={chip} className="shrink-0 rounded-md bg-surface-3 px-1.5 text-label text-ink-2" data-testid="first-run-chip">
-                  {chip}
-                </span>
-              ))}
+              <span className="truncate text-body font-medium text-ink">{paired?.title ?? name}</span>
+              <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full" style={{ background: colour }} />
             </span>
             <span className="truncate text-meta text-muted" data-testid="first-run-status">
-              {statusWords(found)} · <span className={live ? "text-live" : ""}>{used}</span>
+              {whereWords(chipsOf(found, paired !== undefined))} · {statusWords(found)} · <LiveWords live={live}>{used}</LiveWords>
               {paired && !paired.certain && <PairingAsk paired={paired} />}
             </span>
           </span>
@@ -144,12 +162,13 @@ export function FoundRow({
           className="flex shrink-0 items-center gap-1 rounded-md px-1.5 py-1 text-label text-muted outline-none hover:text-ink focus-visible:ring-2 focus-visible:ring-accent"
           data-testid="first-run-details-toggle"
         >
-          <span aria-hidden="true" className={"inline-block transition-transform motion-reduce:transition-none " + (open ? "rotate-90" : "")}>▸</span>
+          <FoldChevron open={open} />
           Details
         </button>
+        <Checkbox id={id} checked={checked} disabled={found.managed || disabled} onChange={(event) => onCheck(event.target.checked)} className="shrink-0" />
       </div>
       {open && (
-        <div id={detailsId} className="flex flex-col gap-2 pb-3 pl-[4.25rem] pr-5 text-label" data-testid="first-run-details">
+        <div id={detailsId} className="flex flex-col gap-2 pb-3 pl-[56px] pr-5 text-label" data-testid="first-run-details">
           <p className="text-muted" data-testid="first-run-folder">
             Its folder: <span className="text-ink-2">{found.path.replace(/^\/Users\/[^/]+/, "~")}</span> · {source}
           </p>
@@ -185,7 +204,6 @@ export function FoundRow({
 export function DesktopRow({
   profile,
   colour,
-  first,
   checked,
   disabled,
   progress,
@@ -193,7 +211,6 @@ export function DesktopRow({
 }: {
   profile: DesktopProfile;
   colour: string;
-  first: boolean;
   checked: boolean;
   disabled: boolean;
   progress: RowProgress;
@@ -202,32 +219,34 @@ export function DesktopRow({
   const id = `first-run-desktop-${profile.id}`;
   const settled = profile.added && progress === undefined;
   return (
-    <div className={(first ? "" : "border-t border-hairline/60 ") + (settled ? "opacity-60" : "hover:bg-surface-2/60")} data-testid="first-run-row" data-desktop={profile.id}>
-      <label htmlFor={id} className={"flex min-w-0 items-center gap-4 py-3 pl-5 pr-3 " + (settled ? "" : "cursor-pointer")}>
-        <Checkbox id={id} checked={checked} disabled={settled || disabled} onChange={(event) => onCheck(event.target.checked)} className="shrink-0" />
-        <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full" style={{ background: colour }} />
+    // AJ-E3619 (rank 5): as FoundRow, the desktop app's own icon leading.
+    <div className={"rounded-[10px] " + (settled ? "opacity-60" : "hover:bg-surface-2")} data-testid="first-run-row" data-desktop={profile.id} data-kit="check-row">
+      <label htmlFor={id} className={"flex min-w-0 items-center gap-3 px-3 py-2 " + (settled ? "" : "cursor-pointer")}>
+        <ToolLogo tool={profile.tool} kind="desktop" size={32} />
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="flex min-w-0 items-center gap-2">
-            <span className="truncate text-section font-medium text-ink">{profile.title}</span>
-            <span className="shrink-0 rounded-md bg-surface-3 px-1.5 text-label text-ink-2" data-testid="first-run-chip">Desktop</span>
+            <span className="truncate text-body font-medium text-ink">{profile.title}</span>
+            <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full" style={{ background: colour }} />
           </span>
           <span className="truncate text-meta text-muted" data-testid="first-run-status">
-            <span className={profile.running ? "text-live" : ""}>{profile.running ? "Open now" : "Not open now"}</span>
+            {"Desktop app · "}
+            <LiveWords live={profile.running}>{profile.running ? "Open now" : "Not open now"}</LiveWords>
             {profile.folderName ? ` · its sessions' folder: ${profile.folderName}` : ""}
             {profile.folderName && !profile.certain && <PairingAsk paired={profile} />}
           </span>
         </span>
-        <span className="flex w-32 shrink-0 items-center justify-end gap-1.5 text-xs">
+        <span className="flex shrink-0 items-center justify-end gap-1.5 text-meta empty:hidden">
           {progress?.state === "working" ? (
             <span className="text-muted">Bringing in…</span>
           ) : progress?.state === "done" ? (
-            <span className="flex items-center gap-1.5 text-success"><Check />Brought in</span>
+            <span className="flex items-center gap-1.5 text-ink"><Check className="text-success" />Brought in</span>
           ) : progress?.state === "failed" ? (
-            <span className="text-danger" title={progress.error}>Couldn't bring in</span>
+            <span className="text-ink-2" title={progress.error}>Couldn't bring in</span>
           ) : settled ? (
             <span className="text-muted">Already in AI Juggler</span>
           ) : null}
         </span>
+        <Checkbox id={id} checked={checked} disabled={settled || disabled} onChange={(event) => onCheck(event.target.checked)} className="shrink-0" />
       </label>
     </div>
   );
@@ -260,25 +279,30 @@ export function FreshRow({
 }): JSX.Element {
   const id = `first-run-fresh-${tool}`;
   return (
-    <div className="hover:bg-surface-2/60" data-testid="first-run-fresh-row" data-tool={tool}>
-      <label htmlFor={id} className="flex min-w-0 cursor-pointer items-center gap-4 py-3 pl-5 pr-3">
-        <Checkbox id={id} checked={checked} disabled={disabled} onChange={(event) => onCheck(event.target.checked)} className="shrink-0" />
-        <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full" style={{ background: colour }} />
+    // AJ-E3619 (rank 5): the found rows' look: its tool's CLI logo, the
+    // name and the App's colour, one help line, the tick at the right.
+    <div className="rounded-[10px] hover:bg-surface-2" data-testid="first-run-fresh-row" data-tool={tool} data-kit="check-row">
+      <label htmlFor={id} className="flex min-w-0 cursor-pointer items-center gap-3 px-3 py-2">
+        <ToolLogo tool={tool} kind="cli" size={32} />
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate text-section font-medium text-ink">{name}</span>
-          <span className="truncate text-label text-muted">{installed}, with nothing set up yet · AI Juggler sets it up in its own folder</span>
+          <span className="flex min-w-0 items-center gap-2">
+            <span className="truncate text-body font-medium text-ink">{name}</span>
+            <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full" style={{ background: colour }} />
+          </span>
+          <span className="truncate text-meta text-muted">{installed}, with nothing set up yet · AI Juggler sets it up in its own folder</span>
         </span>
-        <span className="flex w-32 shrink-0 items-center justify-end gap-1.5 text-xs">
+        <span className="flex shrink-0 items-center justify-end gap-1.5 text-meta">
           {progress?.state === "working" ? (
             <span className="text-muted">Setting up…</span>
           ) : progress?.state === "done" ? (
-            <span className="flex items-center gap-1.5 text-success"><Check />Set up</span>
+            <span className="flex items-center gap-1.5 text-ink"><Check className="text-success" />Set up</span>
           ) : progress?.state === "failed" ? (
-            <span className="text-danger" title={progress.error}>Couldn't set up</span>
+            <span className="text-ink-2" title={progress.error}>Couldn't set up</span>
           ) : (
             <span className="text-muted">Sign in after</span>
           )}
         </span>
+        <Checkbox id={id} checked={checked} disabled={disabled} onChange={(event) => onCheck(event.target.checked)} className="shrink-0" />
       </label>
     </div>
   );

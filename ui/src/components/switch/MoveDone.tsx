@@ -14,7 +14,7 @@ import { IconClock, IconWarn } from "../icons-menu";
 import { IconCopy } from "../icons-actions";
 import { Button } from "../primitives";
 import { Alert } from "../Alert";
-import { Fact, FactPanel } from "./Facts";
+import { Fact, FactPanel } from "../FactPanel";
 import { DoneHead } from "./StepParts";
 import { sentence } from "./MoveChoice";
 
@@ -88,13 +88,15 @@ export function MoveUndone({ undone, source }: { undone: MoveUndoneInfo; source:
 
 /** Undo the move; once undone, `onUndone` takes the dialog to its end
  * state (MoveUndone); a refusal is said under the button. 0.5.1 F93:
- * `prompts` (the move's) are asked first, before anything quits. */
-export function MoveUndo({ moveId, prompts, onUndone }: { moveId: string; prompts?: readonly string[]; onUndone: (undone: MoveUndoneInfo) => void }): JSX.Element {
+ * `prompts` (the move's) are asked first, before anything quits, each
+ * sheet naming `promptsApp` (0.5.4 H24: a move stays in one tool's
+ * desktop app, so the offer's App is where Undo's link goes too). */
+export function MoveUndo({ moveId, prompts, promptsApp, onUndone }: { moveId: string; prompts?: readonly string[]; promptsApp?: string | null; onUndone: (undone: MoveUndoneInfo) => void }): JSX.Element {
   const [undo, setUndo] = useState<{ state: "idle" | "running" | "failed"; text?: string }>({ state: "idle" });
   const run = async () => {
     setUndo({ state: "running" });
     try {
-      await askFirst(prompts);
+      await askFirst(prompts, promptsApp);
       onUndone(await switchMoveUndo(moveId));
     } catch (cause) {
       setUndo({ state: "failed", text: errorText(cause) });
@@ -140,7 +142,7 @@ function OpenIn({ done, target }: { done: MoveDoneInfo; target: string }): JSX.E
   );
 }
 
-export function MoveDone({ done, target, source = null, prompts }: { done: MoveDoneInfo; target: string; source?: string | null; prompts?: readonly string[] }): JSX.Element {
+export function MoveDone({ done, target, source = null, prompts, promptsApp }: { done: MoveDoneInfo; target: string; source?: string | null; prompts?: readonly string[]; promptsApp?: string | null }): JSX.Element {
   const [undone, setUndone] = useState<MoveUndoneInfo | null>(null);
   if (undone) return <MoveUndone undone={undone} source={source} />;
   return (
@@ -167,7 +169,7 @@ export function MoveDone({ done, target, source = null, prompts }: { done: MoveD
           ))}
         </Alert>
       )}
-      <MoveUndo moveId={done.move_id} prompts={prompts} onUndone={setUndone} />
+      <MoveUndo moveId={done.move_id} prompts={prompts} promptsApp={promptsApp} onUndone={setUndone} />
     </div>
   );
 }

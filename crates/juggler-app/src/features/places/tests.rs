@@ -613,9 +613,9 @@ fn keep_alive_leaves_a_lost_place_while_locked_or_while_a_session_works_in_it() 
     );
 }
 
-/// rc22 (A3): the one order a session's App is found by, as the window
-/// finds it (`ui/src/lib/fixtures/session-apps.json`, read by the UI's
-/// `session-apps.test.ts` too).
+/// rc22 (A3), D-159 (AJ-E2113): the one order a session's App is found
+/// by, as the window finds it (`ui/src/lib/fixtures/session-apps.json`,
+/// read by the UI's `session-apps.test.ts` too).
 #[test]
 fn every_session_is_in_the_app_the_shared_cases_say() {
     let cases: serde_json::Value = serde_json::from_str(include_str!(
@@ -653,13 +653,19 @@ fn every_session_is_in_the_app_the_shared_cases_say() {
     }
     let desktop = DesktopApps::of(&book);
     let mut wrong = Vec::new();
+    // D-159 (AJ-E2113): AI Juggler's own, by `session_app`: running, where
+    // it runs; ended, the profile whose records name its conversation.
     for row in cases["own"].as_array().unwrap() {
-        let got = app_of(
+        let got = session_app(
             &desktop,
-            row["launched_in"].as_str(),
-            row["folder"].as_str(),
-            None,
-            row["kind"] == "terminal",
+            &OwnSession {
+                launched_in: row["launched_in"].as_str(),
+                folder: row["folder"].as_str(),
+                tool: "claude-code",
+                conversation: row["conversation"].as_str(),
+                in_terminal: row["kind"] == "terminal",
+                ended: row["ended"].as_bool().unwrap_or(true),
+            },
         );
         if got != row["app"] {
             wrong.push(format!("{}: {got}", row["id"]));
@@ -683,6 +689,73 @@ fn every_session_is_in_the_app_the_shared_cases_say() {
         }
     }
     assert!(wrong.is_empty(), "{wrong:?}");
+}
+
+/// D-159 (AJ-E2113) R1, R2: the row the window reads carries the App the
+/// backend filed it under (`InstanceInfo::app`): a profile's conversation
+/// AI Juggler resumed in a terminal is its CLI App's while it runs and the
+/// profile's once ended; one no profile's records name stays where it ran.
+#[test]
+fn a_rows_app_is_filed_once_in_the_backend() {
+    use juggler_core::model::{ConversationId, SessionStatus};
+    let storage = juggler_core::storage::Storage::open_in_memory().unwrap();
+    storage
+        .accounts()
+        .insert(&crate::test_support::account(
+            "work",
+            "claude-code",
+            "Work",
+            PathBuf::from("/nowhere/work"),
+        ))
+        .unwrap();
+    storage
+        .profiles()
+        .insert(&crate::test_support::launch_settings("rec", "Main", "work"))
+        .unwrap();
+    for (id, status, conversation) in [
+        ("s-ended", SessionStatus::Stopped, "c-w-rec"),
+        ("s-running", SessionStatus::Running, "c-w-rec-2"),
+        ("s-mine", SessionStatus::Finished, "c-w-mine"),
+    ] {
+        storage
+            .sessions()
+            .insert(&juggler_core::model::InstanceRecord {
+                conversation: Some(ConversationId::new(conversation)),
+                ..crate::test_support::instance(id, "rec", status, PathBuf::from("/nowhere/w"))
+            })
+            .unwrap();
+    }
+    let mut book = Book::default();
+    book.places.insert(
+        "app:claude-app:/p/Work".into(),
+        KnownPlace {
+            conversations: vec!["claude-code/c-w-rec".into(), "claude-code/c-w-rec-2".into()],
+            account_id: Some("work".into()),
+            ..crate::test_support::claude_profile("/p/Work")
+        },
+    );
+    let desktop = DesktopApps::of(&book);
+    let rows = filed(
+        &desktop,
+        crate::features::sessions::read_model::session_infos_snapshot(&storage).unwrap(),
+    );
+    let app = |id: &str| {
+        rows.iter()
+            .find(|row| row.id == id)
+            .and_then(|row| row.app.clone())
+            .unwrap()
+    };
+    assert_eq!(
+        app("s-ended"),
+        "app:claude-app:/p/Work",
+        "ended: the profile's"
+    );
+    assert_eq!(app("s-running"), "cli:work", "running: where it runs");
+    assert_eq!(
+        app("s-mine"),
+        "cli:work",
+        "no records name it: where it ran"
+    );
 }
 
 /// rc22 (A3): each Account's Apps in the shared cases are the Apps list

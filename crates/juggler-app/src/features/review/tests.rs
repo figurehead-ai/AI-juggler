@@ -888,3 +888,61 @@ fn a_digest_lines_report_is_a_digest_case() {
         )]
     );
 }
+
+/// AJ-E3835 (ADR-0041 §4): the review is lane 3 work, asked in pieces of
+/// at most two files, each request within the broker's cap; the first
+/// holds the risk, a later one its files' notes only, and the notes merge.
+#[test]
+fn a_review_of_many_files_is_asked_in_capped_pieces() {
+    let reply = "Moved the shrike rate limiter into ratelimit/shrike.go. Trimmed the old checks in middleware/limits.go. Added the shrike wiring in server/main.go.";
+    let r = of(
+        &[
+            ("ratelimit/shrike.go", Some((88, 0))),
+            ("middleware/limits.go", Some((3, 71))),
+            ("server/main.go", Some((4, 0))),
+        ],
+        reply,
+        false,
+    );
+    assert_eq!(
+        lines::pieces(&r),
+        vec![
+            vec![
+                "ratelimit/shrike.go".to_owned(),
+                "middleware/limits.go".to_owned()
+            ],
+            vec!["server/main.go".to_owned()],
+        ]
+    );
+    // Two files or fewer: one piece, the request as measured.
+    assert_eq!(lines::pieces(&base()).len(), 1);
+    let model = Scripted::new(&[
+        r#"{"notes":[{"path":"ratelimit/shrike.go","says":"moved the shrike rate limiter"}],"risk_reason":"none","risk":"unknown"}"#,
+        r#"{"notes":[{"path":"server/main.go","says":"added the shrike wiring"}]}"#,
+    ]);
+    let (written, attempts) = write(&model, &r, reply, &[], false, &stop());
+    let written = written.expect("both pieces kept");
+    assert_eq!(attempts.len(), 2, "{attempts:?}");
+    assert_eq!(
+        written
+            .notes
+            .iter()
+            .map(|(p, _)| p.as_str())
+            .collect::<Vec<_>>(),
+        ["ratelimit/shrike.go", "server/main.go"]
+    );
+    let seen = model.seen.borrow();
+    for request in seen.iter() {
+        assert!(request.max_tokens <= crate::features::ai::broker::BG_OUTPUT_MAX);
+    }
+    let first = seen[0].shape.as_ref().unwrap().to_string();
+    let second = seen[1].shape.as_ref().unwrap().to_string();
+    assert!(first.contains("risk") && first.contains("middleware/limits.go"));
+    // One file: its path is a plain string, named in the prompt.
+    assert!(!second.contains("risk") && !second.contains("ratelimit/shrike.go"));
+    assert!(
+        seen[1]
+            .prompt
+            .contains("Describe only these files now: server/main.go.")
+    );
+}

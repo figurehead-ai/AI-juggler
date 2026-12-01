@@ -56,7 +56,7 @@ export interface EngineSetupProps {
 function Checking(): JSX.Element {
   return (
     <output className="flex items-center gap-2.5 text-body text-ink-2" data-testid="setup-checking">
-      <span aria-hidden="true" className="size-4 shrink-0 animate-spin rounded-full border-2 border-surface-3 border-t-accent motion-reduce:animate-none" />
+      <span aria-hidden="true" className="dot-live size-2.5 shrink-0 rounded-full bg-accent" data-testid="checking-mark" />
       {SETUP.checking}
     </output>
   );
@@ -109,6 +109,9 @@ function DownloadCard({ id, view, act, chosen }: { id: string; view: SetupView; 
   if (!model) return null;
   const origin = originOf(model.licence_url);
   const here = view.downloadAction === "use" || view.downloadAction === "in-use";
+  // H43: under way, it isn't "Not downloaded yet" beside its own progress.
+  let state = here ? DOWNLOADED.here : DOWNLOADED.notHere(view.free);
+  if (view.downloadAction === "downloading") state = DOWNLOADED.downloading(view.free);
   return (
     <Choice
       titleId={id}
@@ -126,7 +129,7 @@ function DownloadCard({ id, view, act, chosen }: { id: string; view: SetupView; 
         </>
       }
       recommended={view.recommended === "download"}
-      state={here ? DOWNLOADED.here : DOWNLOADED.notHere(view.free)}
+      state={state}
       stateTone={here ? "ok" : "wait"}
       facts={<ModelFacts model={model} inCard />}
       points={DOWNLOADED.points}

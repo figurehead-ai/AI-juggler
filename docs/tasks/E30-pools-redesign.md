@@ -213,7 +213,7 @@
 
 ## Planned for 0.5
 
-### AJ-E3010 A line's own talk rule set before its first message, from the member | Status: TODO | Priority P2 | Effort S | Depends: AJ-E3008
+### AJ-E3010 A line's own talk rule set before its first message, from the member | Status: SUPERSEDED (2026-11-30, by AJ-E3014: any two members' own line rule is set from the List view's "Set its rule" before a first message, and the canvas label shows it) | Priority P2 | Effort S | Depends: AJ-E3008
 **Goal**: Two members' own talk rule can be set before they have ever messaged each other.
 **User story**: As someone setting up a pool, I open a member and set "Talk with Grok: ask first" before any message, instead of waiting for a line to appear on the canvas.
 **Requirements**:
@@ -226,7 +226,7 @@
 **Visual testing**: the member inspector, both themes.
 **Files to touch**: `ui/src/pages/pool/InspectNode.tsx`, `ui/src/pages/pool/EdgeTalk.tsx`.
 **Research basis**: `docs/qa/0.4-walks/E3002-R3.md` step 8; AJ-E3008 R4.
-**Handover note**: —
+**Handover note**: Mapped and verified 2026-11-30 (`docs/plan/0.5.4-task-fit.md`): SUPERSEDED by AJ-E3014 (SK-13, `c2b783525`: `ui/src/pages/pool/PairRule.tsx`, the canvas label in `CanvasEdges.tsx`); a member-inspector list would be a second door to the same rule. P2 is walked again with AJ-E3304.
 
 ## 0.4.6, the Stable candidate
 

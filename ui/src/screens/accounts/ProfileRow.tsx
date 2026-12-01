@@ -109,9 +109,10 @@ export function ProfileRow(props: ProfileRowProps): JSX.Element {
             )}
             <span className="truncate" data-testid="profile-apps">{where}</span>
           </span>
-          {/* 0.4.1: couldn't tell this time; it stays in this Account meanwhile. */}
+          {/* 0.4.1: couldn't tell this time; it stays in this Account meanwhile.
+              D-117: a note (L1), checked again on its own: muted words. */}
           {own?.unchecked && (
-            <span className="truncate text-meta text-warning" title="It stays in this account until a check says otherwise. AI Juggler checks again on its own." data-testid="profile-sign-in-unchecked">
+            <span className="truncate text-meta text-muted" title="It stays in this account until a check says otherwise. AI Juggler checks again on its own." data-testid="profile-sign-in-unchecked">
               {signInUncheckedWords(own.unchecked)}
             </span>
           )}
@@ -122,7 +123,7 @@ export function ProfileRow(props: ProfileRowProps): JSX.Element {
               </span>
               {/* ADR-0018: a copy can switch to the folder it came from. */}
               {account.import_source_path && !account.in_place && props.canUseInPlace && (
-                <button type="button" className="shrink-0 text-accent-hi hover:underline" onClick={() => setUseOriginal(true)} data-testid="account-use-original">
+                <button type="button" className="shrink-0 rounded font-medium text-ink-2 underline-offset-2 outline-none hover:text-ink hover:underline focus-visible:ring-1 focus-visible:ring-accent/60" onClick={() => setUseOriginal(true)} data-testid="account-use-original">
                   Use the original instead
                 </button>
               )}

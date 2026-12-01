@@ -33,6 +33,8 @@ verify-static:
     python3 scripts/bundle_check.py --selftest
     bash scripts/qa/lab_env.sh --selftest
     just tool-literals
+    just ai-broker
+    just bot-tools
     just platform
     just webview
     python3 scripts/guard_fixture_same.py --selftest
@@ -43,6 +45,9 @@ verify-static:
     python3 scripts/spawn_lint.py
     python3 scripts/cleartext_lint.py --selftest
     python3 scripts/cleartext_lint.py
+    python3 scripts/env_read_lint.py --selftest
+    python3 scripts/env_read_lint.py
+    scripts/heavy.sh --selftest
     python3 scripts/helper_identity_lint.py --selftest
     python3 scripts/helper_identity_lint.py
     python3 scripts/migration_clash.py --selftest
@@ -262,6 +267,18 @@ terminology:
 tool-literals:
     python3 scripts/tool_literal_lint.py --selftest
     python3 scripts/tool_literal_lint.py
+
+# AJ-E3835 (ADR-0041 §8): no AI engine call, name or helper start
+# outside the broker and the engines; no allowlist.
+ai-broker:
+    python3 scripts/ai_broker_lint.py --selftest
+    python3 scripts/ai_broker_lint.py
+
+# AJ-E3836 (ADR-0040 §3.1): Bot's tools and agent loop reach only read
+# paths; nothing in them writes.
+bot-tools:
+    python3 scripts/bot_tools_lint.py --selftest
+    python3 scripts/bot_tools_lint.py
 
 # AJ-E2003: the web views' capabilities, CSP, navigation guard and the
 # one browser opener stay narrow.

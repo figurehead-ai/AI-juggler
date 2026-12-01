@@ -12,8 +12,10 @@ import { afterEach, describe, expect, it } from "vitest";
 import { forgetSharedReads } from "../../../lib/shared-read";
 import { resetEngineView } from "../../../lib/bot-engine";
 import { primariesIn } from "../../../components/primitives";
-import { GEMMA, STATES, catalog, seedModels, type ModelsState } from "../../../preview/ai-models";
+import { GEMMA, STATES, catalog, jobs, seedModels, type ModelsState } from "../../../preview/ai-models";
+import type { OsPromptInfo } from "../../../lib/ipc/os-prompts";
 import { ModelsPane } from "./ModelsPane";
+import { recommended } from "./models-view";
 
 const INTERNAL = [/\bpacks?\b/i, /harness/i, /gguf/i, /apple_builtin/i, /not_yet/, /beta_off/, /\bundefined\b/, /\bnull\b/, /NaN/];
 
@@ -21,7 +23,7 @@ afterEach(() => {
   cleanup();
   forgetSharedReads();
   resetEngineView();
-  for (const key of ["__AIJ_AI_CATALOG__", "__AIJ_AI_MODELS__", "__AIJ_AI_JOBS__", "__AIJ_AI_START__", "__AIJ_AI_ENGINE__", "__AIJ_OPENED__"]) Reflect.deleteProperty(window, key);
+  for (const key of ["__AIJ_AI_CATALOG__", "__AIJ_AI_MODELS__", "__AIJ_AI_JOBS__", "__AIJ_AI_START__", "__AIJ_AI_ENGINE__", "__AIJ_OPENED__", "__AIJ_OS_PROMPTS__"]) Reflect.deleteProperty(window, key);
 });
 
 async function show(state: ModelsState): Promise<HTMLElement> {
@@ -156,6 +158,9 @@ describe("AJ-E3812 Settings › AI › Models", () => {
     fireEvent.click(within(granite).getByTestId("model-download"));
     fireEvent.click(await screen.findByTestId("models-approval-not-now"));
     await waitFor(() => expect(window.__AIJ_AI_MODELS__?.declined).toEqual(["granite-4-1-3b-q4km"]));
+    // Not now starts nothing: no download, the installed one alone.
+    expect(window.__AIJ_AI_MODELS__?.download).toBeNull();
+    expect(screen.queryByTestId("models-approval")).toBeNull();
   });
 
   it("not enough disk: the exact numbers, a way to fix it, Download held on every card", async () => {
@@ -224,5 +229,76 @@ describe("AJ-E3812 Settings › AI › Models", () => {
     cleanup();
     render(<ModelsPane />);
     expect(screen.getByTestId("models-recommended")).toBeTruthy();
+  });
+});
+
+/** H42 (the 0.5.4 lab walk): Qwen3 1.7B downloaded, Apple's AI never
+ * checked, and every engine's state unknown because nothing was asked. */
+function walked(): ModelsState {
+  const base = STATES.approval!;
+  const unknown = { state: "no_engine", why: "unknown", beta_on: true } as const;
+  return {
+    catalog: catalog({ ...base.catalog.mac!, apple_ai: "unchecked" }, base.catalog.recommendation!, base.catalog.models),
+    models: base.models,
+    jobs: jobs({ review: unknown, chat: unknown, feed: unknown, digest: unknown }),
+  };
+}
+
+/** Bot's AI helper's system-prompt entry: set up (primed) or not. */
+function helper(primed: boolean): void {
+  const entry: OsPromptInfo = { id: "helper", title: "Start Bot's AI", why: "", system_says: "", click: "", if_declined: "", offered_again: "", needed: true, status: primed ? "asked" : "not_asked", primed, change_later: null, background: "", never_shown: false, dialog: null, dialog_follows: false };
+  window.__AIJ_OS_PROMPTS__ = [entry];
+}
+
+const ROUTED = ["review", "chat", "feed", "digest", "watches"] as const;
+const lineOf = (job: string) => screen.getByTestId(`models-job-line-${job}`).textContent;
+
+describe("H42 the jobs before Bot's AI helper is set up", () => {
+  it("not set up: every routed job waits for Check this Mac, no picker, and the card offers that check instead of In use", async () => {
+    helper(false);
+    const pane = await show(walked());
+    await waitFor(() => expect(lineOf("review")).toBe("Waiting · Starts once AI Juggler checks this Mac: click Check this Mac above"));
+    for (const job of ROUTED) {
+      expect(lineOf(job), job).toBe("Waiting · Starts once AI Juggler checks this Mac: click Check this Mac above");
+      expect(screen.queryByTestId(`models-pick-${job}`), `${job}: no picker before the check`).toBeNull();
+      expect(screen.queryByTestId(`models-beta-${job}`), `${job}: no switch`).toBeNull();
+    }
+    expect(lineOf("attention")).toBe("On · Built from the facts, so it needs no model");
+    expect(pane.textContent).not.toContain("couldn’t be read");
+    const rec = screen.getByTestId("models-recommended");
+    expect(rec.textContent).not.toContain("In use");
+    expect(within(rec).getByTestId("models-recommended-state").dataset.action).toBe("check");
+    expect(within(rec).getByTestId("models-recommended-action").textContent).toBe("Check this Mac");
+    expect(rec.textContent).toContain("Downloaded and ready: its jobs start once AI Juggler checks this Mac.");
+    // The Installed row agrees: nothing runs on it yet.
+    expect(screen.getByTestId("models-installed-row").textContent).toContain("used by nothing now");
+    expect(primariesIn(pane).map((button) => button.textContent)).toEqual(["Check this Mac"]);
+    plain(pane.textContent ?? "");
+    // The check goes through the helper's gate, then asks the engines; nothing is downloaded.
+    fireEvent.click(within(rec).getByTestId("models-recommended-action"));
+    await waitFor(() => expect(within(rec).getByTestId("models-recommended-action").hasAttribute("disabled")).toBe(false));
+    expect(window.__AIJ_AI_MODELS__?.download).toBeNull();
+  });
+
+  it("set up, but the engine didn't answer: the old words, and the card says Check again, never In use", async () => {
+    helper(true);
+    const pane = await show(walked());
+    await waitFor(() => expect(screen.getByTestId("models-recommended-state").dataset.action).toBe("unread"));
+    for (const job of ["review", "chat", "feed", "digest"]) expect(lineOf(job), job).toBe("Off · Its state couldn’t be read");
+    expect(lineOf("watches")).toBe("Off · Uses Bot’s AI: turn it on above");
+    expect(pane.textContent).not.toContain("Check this Mac above");
+    expect(screen.getByTestId("models-recommended").textContent).not.toContain("In use");
+    expect(screen.getByTestId("models-recommended-action").textContent).toBe("Check again");
+  });
+
+  it("In use only when a job runs on the model; else a quiet Downloaded", () => {
+    const state = walked();
+    const qwen = state.catalog.models[0]!;
+    const ready = state.jobs.map((info) => (info.job === "chat" ? { ...info, state: "ready" as const, why: "recommended" as const, model_id: qwen.id, model_name: qwen.name } : info));
+    expect(recommended(state.catalog, state.models, ready)?.action).toBe("in-use");
+    expect(recommended(state.catalog, state.models, state.jobs, true)?.action).toBe("check");
+    expect(recommended(state.catalog, state.models, state.jobs, false)?.action).toBe("unread");
+    const nothingRuns = state.jobs.map((info) => ({ ...info, why: null }));
+    expect(recommended(state.catalog, state.models, nothingRuns)?.action).toBe("here");
   });
 });

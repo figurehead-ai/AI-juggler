@@ -334,3 +334,123 @@ fn a_bot_reminder_turn_read_back_says_whether_it_was_set() {
     // A turn that drafted no reminder is left as it is.
     crate::features::bot::commands::reminder_set(&state, "no-such-turn", "s-x");
 }
+
+/// AJ-E3713 R3 (Remind me on a post, ADR-0039 §8 and §11.1): the reminder
+/// the gesture sets is an `At` rule on the one scheduler, not a watches
+/// timer. Not due, nothing runs; due, its handler tells it through the
+/// same notification path as a watch's alert: the bell's model once and a
+/// system notification once. In quiet hours it goes as a watch whose "Even
+/// during quiet hours" is on does (the user picked its time), while a
+/// watch alert without that switch, handed over at the same moment, is
+/// held until morning; run again for the same due time, or offered again
+/// by the batch, it is never told twice.
+#[test]
+fn a_due_reminder_goes_through_the_notification_path_once_even_in_quiet_hours() {
+    use std::sync::Mutex;
+
+    use crate::features::notifications::batch::Item;
+    use crate::features::notifications::engine::{Kind, Target};
+    use crate::features::notifications::{Outgoing, hand_over, show_due_at};
+
+    let (_dir, state) = state();
+    let now = crate::commands::now_millis();
+    let due_ms = now + 3_600_000;
+    let made = remind(&state, due_ms, Some(WatchTarget::Session("s1".into())));
+    let registry = state.schedules.registry().cloned().unwrap();
+    let take = |at: i64| {
+        let storage = state.storage.lock().unwrap();
+        let ctx = context(&storage);
+        take_due(
+            &storage,
+            &registry,
+            &ctx,
+            at,
+            Some(true),
+            &HashSet::<String>::new(),
+            2,
+        )
+    };
+    // The rule: nothing before its time, the reminder at it.
+    assert!(take(due_ms - 1).is_empty(), "not due a moment early");
+    let due = take(due_ms);
+    assert_eq!(due.len(), 1);
+    assert_eq!(due[0].schedule.row.id, made.id);
+
+    let sent = std::sync::Arc::new(Mutex::new(Vec::<Outgoing>::new()));
+    let into = std::sync::Arc::clone(&sent);
+    state.notifier.set_sink(Box::new(move |out| {
+        into.lock().unwrap().push(out.clone());
+    }));
+    // 11 PM: inside the default quiet hours.
+    state.notifier.local_hour_seen(Some(23), now);
+    // A watch's alert without "Even during quiet hours", at the same time.
+    hand_over(
+        &state,
+        vec![Item {
+            name: "web".into(),
+            phrase: "failed".into(),
+            phrase_many: "failed".into(),
+            title: "web".into(),
+            body: "Failed · your watch".into(),
+            watch: true,
+            ..Item::new(
+                "watch:w-9:s2:fails:1",
+                Kind::Watch,
+                Target::Session("s2".into()),
+                3,
+            )
+        }],
+    );
+    assert!(
+        sent.lock().unwrap().is_empty(),
+        "quiet hours hold the watch's alert"
+    );
+
+    let busy = || false;
+    let ctx = RunCtx {
+        state: &state,
+        id: &made.id,
+        title: &made.title,
+        due_ms,
+        now_ms: due_ms,
+        late: false,
+        missed: 0,
+        busy: &busy,
+    };
+    assert_eq!(
+        due[0].handler.run(&due[0].schedule.payload, &ctx),
+        Outcome::Done
+    );
+    {
+        let out = sent.lock().unwrap();
+        assert_eq!(out.len(), 1, "the reminder goes at its time: {out:?}");
+        assert_eq!(out[0].title, "Look at “api”");
+        assert!(out[0].body.starts_with("Your reminder · about "), "{out:?}");
+    }
+    // Told once: the handler run again for the same due time, and the
+    // batch offered again later, send nothing new.
+    assert_eq!(
+        due[0].handler.run(&due[0].schedule.payload, &ctx),
+        Outcome::Done
+    );
+    show_due_at(&state, crate::commands::now_millis() + 120_000);
+    assert_eq!(sent.lock().unwrap().len(), 1, "never twice");
+    {
+        let storage = state.storage.lock().unwrap();
+        let kinds = storage.notices().earlier_kinds_since(0).unwrap();
+        assert!(
+            kinds.iter().any(|(kind, n)| kind == "watch" && *n == 1),
+            "one notice in the bell's model: {kinds:?}"
+        );
+    }
+    // 8 AM: the held watch alert comes; the reminder isn't told again.
+    state.notifier.local_hour_seen(Some(8), now);
+    show_due_at(&state, crate::commands::now_millis() + 240_000);
+    let out = sent.lock().unwrap().clone();
+    assert_eq!(out.len(), 2, "{out:?}");
+    assert!(
+        out[1].title.contains("web") || out[1].body.contains("web"),
+        "{out:?}"
+    );
+    assert!(!out[1].title.contains("Look at"), "{out:?}");
+}

@@ -11,12 +11,19 @@ import { errorText } from "../lib/bridge";
 import type { AccountInfo } from "../types/generated/AccountInfo";
 import type { InstanceInfo } from "../types/generated/InstanceInfo";
 import type { ActionHost } from "../lib/actions";
-import { Radio } from "../components/controls";
+import { RadioCard, RadioCards } from "../components/controls";
 import { cliAppName } from "../lib/app-name";
-import { SELECTED_CARD } from "../components/controls/selected";
 import { sessionNames, shortName } from "../lib/session-titles";
-import { IconRemove } from "../components/icons-actions";
+import { IconRemove, IconTrash } from "../components/icons-actions";
 import { IconRename } from "../components/icons-actions";
+// AJ-E3619 rank 25 (D-126 batch 4): the remove confirm's kit pieces.
+import { Alert } from "../components/Alert";
+import { Fact, FactPanel } from "../components/FactPanel";
+import { Section } from "../components/Section";
+import { LogoTile } from "../components/ToolLogo";
+import { IconShield } from "../components/icons";
+import { IconClock } from "../components/icons-menu";
+import { IconFolder } from "../components/bot/bot-icons";
 
 /** A home-relative path, for display. */
 export function shortPath(path: string): string {
@@ -123,47 +130,59 @@ export function RemoveAccountModal({
   const shownNames = allNames || names.length <= OPEN_NAMES_SHOWN ? names : names.slice(0, OPEN_NAMES_SHOWN);
   const moreNames = names.length - shownNames.length;
   const where = account.import_source_path ? shortPath(account.import_source_path) : null;
+  const app = cliAppName(account.provider, account.label);
+  // AJ-E3619 rank 25 (D-126 batch 4): the rich-compact confirm (DLG-2,
+  // PAT-DES-2): the action's tile, the App named with where its folder
+  // is, open sessions as a needs-you Alert, the folder's two ways as
+  // RadioCards with icons (Keep chosen: ring, fill and check), and a live
+  // "What happens" panel: what is forgotten, what happens to the folder,
+  // what stays. Cancel the ghost; the kit's red-tint danger button last,
+  // naming what it does.
+  const blocked = open.length > 0;
   return (
-    <Modal icon={IconRemove} title={`Remove ${cliAppName(account.provider, account.label)}?`} onClose={onClose}
+    <Modal
+      logo={<LogoTile icon={IconRemove} size={40} />}
+      title={`Remove ${app}?`}
+      subtitle={where ? (account.in_place ? `Used where it is: ${where}` : `A copy of ${where}`) : "Its folder is in AI Juggler's data"}
+      onClose={onClose}
+      form
       footer={
         <>
-            <Button size="sm" variant="ghost" onClick={onClose}>
-              {open.length > 0 ? "Close" : "Cancel"}
+          <Button variant="ghost" onClick={onClose}>
+            {blocked ? "Close" : "Cancel"}
+          </Button>
+          {!blocked && (
+            <Button
+              variant="danger"
+              disabled={busy}
+              data-testid="remove-account-confirm"
+              onClick={async () => {
+                setBusy(true);
+                setError(null);
+                try {
+                  const done = await accountRemove(account.id, folder);
+                  await onDone(
+                    done.folder === "trashed"
+                      ? `Removed ${cliAppName(account.provider, done.label)}. Its folder is in the Trash.`
+                      : done.folder === "kept"
+                        ? `Removed ${cliAppName(account.provider, done.label)}. Its folder was kept.`
+                        : `Removed ${cliAppName(account.provider, done.label)}. Your folder wasn't touched.`,
+                  );
+                } catch (cause) {
+                  setError(errorText(cause));
+                  setBusy(false);
+                }
+              }}
+            >
+              {busy ? "Removing…" : folder === "trash" && !account.in_place ? `Remove ${account.label}, folder to Trash` : `Remove ${account.label}`}
             </Button>
-            {open.length === 0 && (
-              <Button
-                size="sm"
-                variant="danger"
-                disabled={busy}
-                data-testid="remove-account-confirm"
-                onClick={async () => {
-                  setBusy(true);
-                  setError(null);
-                  try {
-                    const done = await accountRemove(account.id, folder);
-                    await onDone(
-                      done.folder === "trashed"
-                        ? `Removed ${cliAppName(account.provider, done.label)}. Its folder is in the Trash.`
-                        : done.folder === "kept"
-                          ? `Removed ${cliAppName(account.provider, done.label)}. Its folder was kept.`
-                          : `Removed ${cliAppName(account.provider, done.label)}. Your folder wasn't touched.`,
-                    );
-                  } catch (cause) {
-                    setError(errorText(cause));
-                    setBusy(false);
-                  }
-                }}
-              >
-                {busy ? "Removing…" : "Remove"}
-              </Button>
-            )}
+          )}
         </>
       }
     >
-      <div className="flex flex-col gap-4 text-sm" data-testid="remove-account" data-kind={account.in_place ? "in-place" : "copy"}>
-        {open.length > 0 ? (
-          <p className="leading-relaxed text-ink-2" data-testid="remove-account-open">
-            {cliAppName(account.provider, account.label)} has {open.length === 1 ? "a session" : `${open.length} sessions`} open:{" "}
+      <div className="flex flex-col gap-4" data-testid="remove-account" data-kind={account.in_place ? "in-place" : "copy"}>
+        {blocked ? (
+          <Alert level="needs-you" title={`${open.length === 1 ? "A session is" : `${open.length} sessions are`} open`} testId="remove-account-open">
             <span className="text-ink" data-testid="remove-account-open-names">
               {moreNames > 0 ? shownNames.join(", ") : listWords(shownNames)}
             </span>
@@ -180,66 +199,40 @@ export function RemoveAccountModal({
                 </button>
               </>
             )}
-            .
-            Stop {open.length === 1 ? "it" : "them"} first, then remove the app.
-          </p>
-        ) : account.in_place ? (
-          <>
-            <p className="leading-relaxed text-ink-2">
-              AI Juggler forgets this app. Your folder stays exactly as it is: nothing in it is moved or changed.
-            </p>
-            {where && (
-              <p className="truncate font-mono text-xs text-ink" title={account.import_source_path ?? undefined}>
-                {where}
-              </p>
-            )}
-          </>
+            . Stop {open.length === 1 ? "it" : "them"} first, then remove the app.
+          </Alert>
         ) : (
           <>
-            <p className="leading-relaxed text-ink-2">
-              AI Juggler forgets this app.{" "}
-              {where ? (
-                <>
-                  It's a copy of <span className="font-mono text-xs text-ink">{where}</span>, which stays as it is. What should happen to the copy?
-                </>
-              ) : (
-                "What should happen to its folder in AI Juggler's data?"
+            {!account.in_place && (
+              <Section title="Its folder" help="The copy AI Juggler made">
+                <RadioCards label="The app's folder" value={folder} onChange={(value) => setFolder(value === "trash" ? "trash" : "keep")} columns={2}>
+                  <RadioCard value="keep" logo={<LogoTile icon={IconFolder} size={32} />} title="Keep the folder" sub="Stays in AI Juggler's data" testId="remove-folder-keep" />
+                  <RadioCard value="trash" logo={<LogoTile icon={IconTrash} size={32} />} title="Move it to the Trash" sub="You can put it back from there" testId="remove-folder-trash" />
+                </RadioCards>
+              </Section>
+            )}
+            <FactPanel label="What happens">
+              <Fact icon={IconRemove} label="Forgets">
+                {app}, from the rail, Accounts and New session
+              </Fact>
+              <Fact icon={account.in_place ? IconFolder : folder === "trash" ? IconTrash : IconFolder} label="Its folder">
+                {account.in_place ? "Stays exactly as it is: nothing in it is moved or changed" : folder === "trash" ? "Goes to the Trash" : "Stays in AI Juggler's data"}
+              </Fact>
+              {!account.in_place && where && (
+                <Fact icon={IconShield} label="Original" tone="done">
+                  {where} isn't touched
+                </Fact>
               )}
-            </p>
-            <div className="flex flex-col gap-1.5" role="radiogroup" aria-label="The app's folder">
-              {(
-                [
-                  { id: "keep", label: "Keep the folder", what: "It stays in AI Juggler's data. Nothing is deleted." },
-                  { id: "trash", label: "Move it to the Trash", what: "You can put it back from the Trash." },
-                ] as const
-              ).map((option) => (
-                <label
-                  key={option.id}
-                  className={
-                    "flex items-center gap-2 rounded-lg border px-3 py-1.5 text-sm " +
-                    (folder === option.id ? SELECTED_CARD : "border-hairline")
-                  }
-                >
-                  <Radio
-                    name={`remove-folder-${account.id}`}
-                    checked={folder === option.id}
-                    onChange={() => setFolder(option.id)}
-                    data-testid={`remove-folder-${option.id}`}
-                  />
-                  <span className="flex flex-col">
-                    <span>{option.label}</span>
-                    <span className="text-label text-muted">{option.what}</span>
-                  </span>
-                </label>
-              ))}
-            </div>
+              <Fact icon={IconClock} label="History" tone="done">
+                Its past sessions stay, marked “removed app”
+              </Fact>
+            </FactPanel>
           </>
         )}
-        {open.length === 0 && <p className="text-xs text-ink-2">Its past sessions stay in History, marked “removed app”.</p>}
         {error && (
-          <p className="text-xs text-danger" role="alert">
+          <Alert level="broken" live="alert">
             {error}
-          </p>
+          </Alert>
         )}
       </div>
     </Modal>

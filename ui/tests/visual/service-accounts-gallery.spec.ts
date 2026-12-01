@@ -146,12 +146,13 @@ for (const theme of ["dark", "light"] as const) {
     await goTo(page, "Accounts");
     await page.getByTestId("add-account").click();
     await page.getByTestId("add-more-toggle").click();
-    await page.getByTestId("service-card").filter({ hasText: "OpenCode Go" }).getByTestId("service-choose").click();
+    await page.getByTestId("service-card").filter({ hasText: "OpenCode Go" }).click();
+    await page.getByTestId("service-continue").click();
     await page.getByTestId("service-key").fill("fixture-key-for-the-gallery-0000");
     await page.getByTestId("service-tool").filter({ hasText: "Codex" }).getByTestId("service-tool-on").check();
     await expect(page.getByTestId("service-key")).toHaveAttribute("type", "password");
     await expect(page.getByTestId("service-add")).toBeDisabled(); // Codex's model is still to type
-    await page.getByTestId("service-tool").filter({ hasText: "Codex" }).getByTestId("service-model").fill("a-model");
+    await page.locator("[data-testid='service-tool-detail'][data-tool='codex']").getByTestId("service-model").fill("a-model");
     await expect(page.getByTestId("service-add")).toBeEnabled();
     await shoot(page, "service-sheet", theme);
   });

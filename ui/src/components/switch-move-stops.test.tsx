@@ -85,6 +85,7 @@ const OFFER: MoveOfferInfo = {
   bytes: 1_200_000_000,
   app: true,
   prompts: [],
+  prompts_app: null,
   carried: [],
   stays: [],
 };
@@ -215,6 +216,7 @@ describe("Move's refusals, by class", () => {
         backup_exact: false,
         recovered: null,
         prompts: [],
+        prompts_app: null,
         repair: false,
         timeline: [],
         state: "interrupted",

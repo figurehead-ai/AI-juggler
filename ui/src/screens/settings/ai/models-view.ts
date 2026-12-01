@@ -73,8 +73,11 @@ function defaultJobs(model: CatalogModel, jobs?: readonly AiJobInfo[] | null): A
   return MODEL_JOBS.filter((job) => job !== "watches" && passed(model, job) && present(jobs, job));
 }
 
-/** What the Recommended card's action is. */
-type RecommendedAction = "use" | "in-use" | "download" | "downloading" | "no-disk";
+/** What the Recommended card's action is. For a model on this Mac: Use
+ * it (jobs switched off), In use (a job runs on it), Check this Mac (H42:
+ * Bot's AI helper not set up, so nothing has been asked yet), Check again
+ * (set up, but the engine didn't answer), else a quiet "Downloaded". */
+type RecommendedAction = "use" | "in-use" | "check" | "unread" | "here" | "download" | "downloading" | "no-disk";
 
 export interface Recommended {
   model: CatalogModel;
@@ -101,10 +104,35 @@ function installedIds(installed: ModelsInfo | null): Set<string> {
   return new Set(installed?.installed.map((model) => model.id) ?? []);
 }
 
+/** H42: whether the engines wait on the one setup step: Bot's AI helper
+ * isn't set up (AJ-E1547's gate: no helper starts until the user checks
+ * or chooses), so Apple's AI was never checked and no engine has been
+ * asked. The jobs' state then isn't unreadable: it waits on Check this
+ * Mac. `helperSetUp` is `useHelperSetUp()`'s answer (`null`: not read). */
+export function waitsForCheck(helperSetUp: boolean | null, catalog: ModelsCatalog | null): boolean {
+  return helperSetUp === false && catalog?.mac?.apple_ai === "unchecked";
+}
+
+/** A job's engine was never asked because of that step. */
+function waitsOnCheck(info: AiJobInfo, pending: boolean): boolean {
+  return pending && info.state === "no_engine" && info.why === "unknown";
+}
+
+/** What the card says of a model on this Mac (H42: "In use" only when a
+ * job runs on it, so the card and the Installed row never contradict). */
+function hereAction(model: CatalogModel, jobs: readonly AiJobInfo[] | null, pending: boolean): RecommendedAction {
+  if (offJobs(model, jobs).length > 0) return "use";
+  if ((jobs ?? []).some((info) => (info.state === "ready" || info.state === "waiting") && info.model_id === model.id)) return "in-use";
+  if (pending) return "check";
+  if ((jobs ?? []).some((info) => info.state === "no_engine" && info.why === "unknown")) return "unread";
+  return "here";
+}
+
 /** The recommended model and its action; with nothing recommended for
  * want of free disk, the model needing the least of it, its Download
- * held (the card says what it needs). `null`: nothing to show. */
-export function recommended(catalog: ModelsCatalog, installed: ModelsInfo | null, jobs: readonly AiJobInfo[] | null): Recommended | null {
+ * held (the card says what it needs). `null`: nothing to show.
+ * `pending`: `waitsForCheck`. */
+export function recommended(catalog: ModelsCatalog, installed: ModelsInfo | null, jobs: readonly AiJobInfo[] | null, pending = false): Recommended | null {
   const pick = catalog.recommendation;
   const offered = downloads(catalog);
   const smallestId = offered[0]?.id;
@@ -118,7 +146,7 @@ export function recommended(catalog: ModelsCatalog, installed: ModelsInfo | null
   const download = installed?.download;
   const running = download?.id === model.id && ["running", "waiting", "verifying"].includes(download.state);
   let action: RecommendedAction = "download";
-  if (here) action = offJobs(model, jobs).length > 0 ? "use" : "in-use";
+  if (here) action = hereAction(model, jobs, pending);
   else if (running) action = "downloading";
   return { model, turnsOn: offJobs(model, jobs), runs: defaultJobs(model, jobs), absent: absentJobs(jobs), action, smallest: model.id === smallestId };
 }
@@ -269,14 +297,17 @@ function runningNote(job: ModelJob, info: AiJobInfo, models: readonly CatalogMod
  * Bot's confirm card for a request read whole, on by default (D-157). Its
  * verdict stays "not yet": Bot fills the form, the user saves. 0.5.2 G72:
  * the row says its switch's state, and what it does then. */
-function watchesRow(info: AiJobInfo, note: string | null): JobRowView {
+function watchesRow(info: AiJobInfo, note: string | null, pending: boolean): JobRowView {
   const on = info.state === "ready" || info.state === "waiting";
   const card = info.beta_on;
+  let off = line(JOBS.offLine, JOBS.watchesNeedBot);
+  // H42: Bot's AI waits on the check, not on the user's switch.
+  if (waitsOnCheck(info, pending)) off = line(JOBS.waiting, JOBS.waitsForCheck);
   return {
     on,
     toggle: on,
     picker: false,
-    line: on ? line(JOBS.on, card ? JOBS.watchesCardLine : note) : line(JOBS.offLine, JOBS.watchesNeedBot),
+    line: on ? line(JOBS.on, card ? JOBS.watchesCardLine : note) : off,
     note: on && card ? note : null,
     covers: on ? (card ? JOBS.watchesCardOn : JOBS.watchesCard) : null,
   };
@@ -284,12 +315,19 @@ function watchesRow(info: AiJobInfo, note: string | null): JobRowView {
 
 const passedVerdict = (verdict: string) => verdict === "beta" || verdict === "ships";
 
-export function jobRowView(job: ModelJob, info: AiJobInfo | undefined, catalog: ModelsCatalog | null, installed: ModelsInfo | null, reference: CatalogModel | null): JobRowView {
+/** `pending`: `waitsForCheck` (H42). A job waiting on that check shows
+ * no picker: D-127 hides what the setup can't use yet, and "disabled if
+ * the user can clear it" would put a dead control beside the row's one
+ * step; until the check, which models can run here isn't known (Apple's
+ * isn't even listed), so a picker's choices would change under it. The
+ * picker appears as soon as the check has run (H42, recorded in the 0.5.4
+ * findings). */
+export function jobRowView(job: ModelJob, info: AiJobInfo | undefined, catalog: ModelsCatalog | null, installed: ModelsInfo | null, reference: CatalogModel | null, pending = false): JobRowView {
   const none = { on: false, toggle: false, picker: false, line: "", note: null, covers: null };
   if (job === "attention") return { ...none, on: true, line: line(JOBS.on, JOBS.attention) };
   if (!info) return none;
   const models = catalog?.models ?? [];
-  if (job === "watches" && info.state !== "off") return watchesRow(info, noteFor(models, reference, job, () => true));
+  if (job === "watches" && info.state !== "off") return watchesRow(info, noteFor(models, reference, job, () => true), pending);
   const servable = ["ready", "waiting", "beta_off"].includes(info.state);
   const model = info.model_name ?? nameOf(info.pick ?? info.model_id, catalog, installed);
   const covers = info.state !== "off" && info.covers.length > 0 ? JOBS.covers(listWords(info.covers.map((tool) => toolSpec(tool).display_name))) : null;
@@ -305,6 +343,7 @@ export function jobRowView(job: ModelJob, info: AiJobInfo | undefined, catalog: 
     case "beta_off":
       return row(false, JOBS.offLine, JOBS.switchedOff, noteFor(models, reference, job, passedVerdict));
     default:
+      if (waitsOnCheck(info, pending)) return row(false, JOBS.waiting, JOBS.waitsForCheck);
       return row(false, JOBS.offLine, noEngineWhy(job, info, models, reference));
   }
 }

@@ -8,6 +8,7 @@
 export { Checkbox, Radio, SwitchBox, type ToggleProps } from "./Toggle";
 export { ChoiceLine, ChoiceOption, type ControlIcon } from "./ChoiceLine";
 export { Picker, type PickerOption } from "./Picker";
+export { PickerMany } from "./PickerMany";
 export { Segmented, type Segment } from "./Segmented";
 export { Disclosure } from "./Disclosure";
 export { DateField } from "./DateField";

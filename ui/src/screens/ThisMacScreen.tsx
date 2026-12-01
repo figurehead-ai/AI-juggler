@@ -24,7 +24,7 @@ import { RowPlaceholders } from "../components/Placeholder";
 import { LoadingState } from "../components/LoadingState";
 import { useReadState } from "../lib/loading";
 import { thisMac } from "../lib/ipc/this-mac";
-import { alertNextStep, alertSubject, bytesWords, ThisMacContext, type ThisMacInfo, type ToolTreeInfo } from "../lib/machine";
+import { alertNextStep, alertSubject, bytesWords, reasonLevel, ThisMacContext, type ThisMacInfo, type ToolTreeInfo } from "../lib/machine";
 import type { ToolGroupInfo } from "../types/generated/ToolGroupInfo";
 
 /** A group's trees, as the backend grouped them: our sessions of that
@@ -41,7 +41,7 @@ function Section({ id, title, bare = false, children }: { id: string; title: str
       <h2 id={`${id}-title`} className="text-section font-semibold text-ink">
         {title}
       </h2>
-      {bare ? children : <div className="flex flex-col gap-3 rounded-xl border border-hairline bg-surface px-4 py-3.5">{children}</div>}
+      {bare ? children : <div className="flex flex-col gap-3 rounded-xl border border-frame bg-surface px-4 py-3.5">{children}</div>}
     </section>
   );
 }
@@ -60,7 +60,7 @@ function seeWhatsUsingIt(): void {
 /** One of the Mac's figures as a card: its name, then its content. */
 function Card({ title, testId, className = "", children }: { title: string; testId?: string; className?: string; children: ReactNode }): JSX.Element {
   return (
-    <div className={`flex flex-col gap-2.5 rounded-xl border border-hairline bg-surface px-4 py-3.5 ${className}`} data-testid={testId}>
+    <div className={`flex flex-col gap-2.5 rounded-xl border border-frame bg-surface px-4 py-3.5 ${className}`} data-testid={testId}>
       <h3 className="text-body font-semibold text-ink">{title}</h3>
       {children}
     </div>
@@ -76,12 +76,18 @@ function Figure({ value, of }: { value: string; of: string }): JSX.Element {
   );
 }
 
-/** A plain gauge: how full, out of 100. */
-function Gauge({ pct, label }: { pct: number; label: string }): JSX.Element {
+/** A gauge's fill at each level: neutral until its own reason crosses a
+ * threshold, then that level's strong step (a bar, never a fill behind
+ * words: PAT-COLOR-2). */
+const GAUGE_FILL: Record<0 | 2 | 3, string> = { 0: "bg-faint", 2: "bg-warning-strong", 3: "bg-danger-strong" };
+
+/** A plain gauge: how full, out of 100; `level`, what its own reason
+ * puts the Mac at (AJ-E3610, D-117: gauges are neutral until then). */
+function Gauge({ pct, label, level = 0 }: { pct: number; label: string; level?: 0 | 2 | 3 }): JSX.Element {
   const value = Math.max(0, Math.min(100, pct));
   return (
-    <div className="h-3 overflow-hidden rounded-full bg-surface-3" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(value)} aria-label={label}>
-      <div className="h-full rounded-full bg-faint" style={{ width: `${value}%` }} />
+    <div className="h-3 overflow-hidden rounded-full bg-surface-3" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(value)} aria-label={label} data-gauge-level={level}>
+      <div className={`h-full rounded-full ${GAUGE_FILL[level]}`} style={{ width: `${value}%` }} />
     </div>
   );
 }
@@ -104,7 +110,7 @@ function ToolGroup({
   // Ours and another app's (AJ-E2407) are sessions; the Claude tools' are windows.
   const sessions = group.ours || trees.some((tree) => !!tree.title);
   return (
-    <div className="border-t border-hairline/60 first:border-t-0" data-testid="this-mac-group" data-ours={group.ours ? "true" : "false"}>
+    <div data-testid="this-mac-group" data-ours={group.ours ? "true" : "false"}>
       {/* The app's disclosure (a button an accessibility press opens), as
           wide as the row: the figures sit at its end. */}
       <Disclosure
@@ -223,7 +229,7 @@ export function ThisMacOverview({ nameOf, onOpenSession, onOpenCleanup }: Overvi
                 ) : (
                   <>
                     <Figure value={`${Math.round(machine.cpu_pct)}%`} of={`of all ${machine.cores} cores`} />
-                    <Gauge pct={machine.cpu_pct} label={`Processor: ${Math.round(machine.cpu_pct)}% of all ${machine.cores} cores`} />
+                    <Gauge pct={machine.cpu_pct} label={`Processor: ${Math.round(machine.cpu_pct)}% of all ${machine.cores} cores`} level={reasonLevel(info, ["cpu"])} />
                   </>
                 )}
                 {info.tools.count > 0 && (
@@ -235,7 +241,7 @@ export function ThisMacOverview({ nameOf, onOpenSession, onOpenCleanup }: Overvi
               {machine.swap_total > 0 && (
                 <Card title="Swap" testId="this-mac-swap">
                   <Figure value={bytesWords(machine.swap_used)} of={`of ${bytesWords(machine.swap_total)} moved to disk`} />
-                  <Gauge pct={(machine.swap_used / machine.swap_total) * 100} label={`Swap: ${bytesWords(machine.swap_used)} of ${bytesWords(machine.swap_total)} moved to disk`} />
+                  <Gauge pct={(machine.swap_used / machine.swap_total) * 100} label={`Swap: ${bytesWords(machine.swap_used)} of ${bytesWords(machine.swap_total)} moved to disk`} level={reasonLevel(info, ["swap"])} />
                   {/* D1 (0.4.8): a nearly full swap beside "Plenty of room"
                       says why it doesn't count yet, in the backend's words
                       from the rule it uses. */}
@@ -289,7 +295,7 @@ export function ThisMacOverview({ nameOf, onOpenSession, onOpenCleanup }: Overvi
             <Section id="this-mac-heavy" title="Working your Mac hard">
               <ul className="flex flex-col">
                 {info.heavy.map((tree) => (
-                  <TreeRow key={tree.root_pid !== null ? `pid-${tree.root_pid}` : (tree.session_id ?? `${tree.place}-${tree.rss_bytes}`)} tree={tree} nameOf={nameOf} onOpenSession={onOpenSession} />
+                  <TreeRow key={tree.root_pid !== null ? `pid-${tree.root_pid}` : (tree.session_id ?? `${tree.place}-${tree.rss_bytes}`)} tree={tree} nameOf={nameOf} onOpenSession={onOpenSession} loud />
                 ))}
               </ul>
             </Section>
@@ -326,7 +332,10 @@ export function ThisMacOverview({ nameOf, onOpenSession, onOpenCleanup }: Overvi
 
           {info.leftover_processes > 0 && (
             <Section id="this-mac-leftovers-page" title="Left behind">
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+              {/* A note (L1, D-117): processes left running cost memory and
+                  stop nothing; one working the Mac hard is a heavy session
+                  (L2) under "Working your Mac hard". */}
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5" data-level={1}>
                 <span className="min-w-0 flex-1 basis-40 text-body text-muted">
                   {info.leftover_processes === 1 ? "1 process" : `${info.leftover_processes} processes`} left running after
                   {info.leftover_processes === 1 ? " its" : " their"} session closed

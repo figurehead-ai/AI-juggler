@@ -6,9 +6,12 @@
 
 pub mod answer;
 pub mod check;
+pub mod claims;
 pub mod clause;
+pub mod clean;
 pub mod commands;
 pub mod dto;
+pub mod environment;
 pub mod general;
 pub mod guard;
 pub mod history;
@@ -19,12 +22,16 @@ pub mod model;
 pub mod question;
 pub mod running;
 pub mod search;
+pub mod tools;
+pub mod usage;
 pub mod watch_draft;
 pub mod world;
 pub mod written;
 
 #[cfg(test)]
 pub(crate) mod fake;
+#[cfg(test)]
+mod real_model_guard_tests;
 #[cfg(test)]
 mod real_model_tests;
 #[cfg(test)]

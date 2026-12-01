@@ -171,6 +171,15 @@ describe("AJ-E3823 the guide on screen", () => {
     expect(window.__AIJ_AI_MODELS__?.download).toBeNull();
   });
 
+  // H43 (the 0.5.4 lab walk): the card read "Not downloaded yet" beside its own progress.
+  it("downloading: the card's state line says it's downloading, never Not downloaded yet", async () => {
+    await show(STATES.downloading!);
+    const qwen = screen.getByRole("article", { name: "Qwen3 1.7B" });
+    expect(screen.getByTestId("setup-download-card-state").textContent).toBe("Downloading · 48 GB free on this Mac");
+    expect(qwen.textContent).not.toContain("Not downloaded yet");
+    expect(qwen.textContent).toContain("0.7 GB of 1.8 GB");
+  });
+
   it("this Mac can't run Apple's: one line says so; Qwen recommended; Download starts only on its click", async () => {
     const setup = await show(STATES.noapple!);
     expect(screen.getByTestId("setup-apple-state").textContent).toContain("Apple’s built-in AI: This Mac can’t run it.");

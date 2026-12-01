@@ -24,7 +24,8 @@ import { keep, readKept } from "../lib/local-store";
 import { sharedRead, useSharedRead } from "../lib/shared-read";
 import type { LaunchRecipeInfo } from "../types/generated/LaunchRecipeInfo";
 import { useFolderTrust } from "./FolderTrustAsk";
-import { Picker } from "./controls";
+import { Picker, PickRow } from "./controls";
+import { IconTerminal } from "./icons";
 
 export type RuntimeChoice = "terminal" | "driven" | undefined;
 
@@ -96,7 +97,8 @@ export function useRuntimePick(app: RuntimeFor | null = null): {
   // Never a choice the App can't use: the launch settings say then.
   const runtime = wanted === "driven" && !offered ? undefined : wanted;
   const element = (
-    <div className="flex items-center gap-2 text-xs text-muted" data-testid="runtime-pick">
+    // AJ-E3619 rank 14 (D-126 batch 2): a PickRow, as More options' other rows.
+    <PickRow icon={IconTerminal} on={runtime !== undefined} testId="runtime-pick">
       <span aria-hidden="true">How it runs</span>
       <Picker choice
         ariaLabel="How it runs"
@@ -109,7 +111,7 @@ export function useRuntimePick(app: RuntimeFor | null = null): {
           ...(offered ? [{ value: "driven" as const, label: "Run without a terminal", hint: "Answer from AI Juggler (Beta)" }] : []),
         ]}
       />
-    </div>
+    </PickRow>
   );
   const remember = () => {
     if (app && offered) keepRuntime(app.account_id, runtime);

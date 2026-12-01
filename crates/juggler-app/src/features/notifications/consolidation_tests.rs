@@ -124,3 +124,109 @@ fn nothing_goes_out_while_ai_juggler_is_in_front() {
     show_due_at(&state, base + 2 * BATCH_MS);
     assert!(list.lock().unwrap().is_empty());
 }
+
+/// AJ-E3615: past a failure's hold.
+const PAST_HOLD: i64 = super::engine::FAILED_HOLD_MS + 1_000;
+
+/// AJ-E3615: `lab`, its crash switch ("A session crashes or stops with
+/// an error") as `crash`, a sink, and noon; `s1` (api) stopped with an
+/// error.
+fn api_failed(
+    dir: &std::path::Path,
+    crash: bool,
+) -> (Arc<AppState>, Arc<Mutex<Vec<Outgoing>>>, i64) {
+    let state = lab(dir);
+    let kinds = prefs::read(&state.storage.lock().unwrap());
+    prefs::notifications_set_impl(&state, prefs::SystemNotificationsInfo { crash, ..kinds })
+        .unwrap();
+    let list = sink(&state);
+    let base = at_noon(&state);
+    session_status(&state, "s1", "failed");
+    (state, list, base)
+}
+
+/// AJ-E3615 (D-117): a session that stopped with an error reaches the
+/// user (it never could) after a moment, with the system's sound; a need
+/// that waits is silent.
+#[test]
+fn a_session_that_breaks_is_told_after_a_moment_with_the_sound() {
+    let dir = tempfile::tempdir().unwrap();
+    let (state, list, base) = api_failed(dir.path(), true);
+    show_due_at(&state, base);
+    assert!(list.lock().unwrap().is_empty(), "held a moment");
+    show_due_at(&state, base + PAST_HOLD);
+    let sent = list.lock().unwrap().clone();
+    assert_eq!(sent.len(), 1, "{sent:?}");
+    assert_eq!(sent[0].title, "api");
+    assert!(
+        sent[0].body.starts_with("Stopped with an error"),
+        "{}",
+        sent[0].body
+    );
+    assert!(sent[0].sound, "what broke plays the sound");
+    // A wait, after the burst: told at once, silent.
+    session_status(&state, "s2", "waiting_user");
+    show_due_at(&state, base + 2 * BATCH_MS);
+    let sent = list.lock().unwrap().clone();
+    assert_eq!(sent.len(), 2, "{sent:?}");
+    assert!(!sent[1].sound, "a wait is silent");
+}
+
+/// AJ-E3615: a crash AI Juggler starts again is told once, as the
+/// restart, never first as a failure; one whose restart couldn't start
+/// is news after all. With the crash switch off (the default), a failure
+/// stays inside AI Juggler (Needs you, the bell, the icon's red mark).
+#[test]
+fn a_crash_restarted_in_the_moment_is_not_told_as_a_failure() {
+    let dir = tempfile::tempdir().unwrap();
+    let (state, list, base) = api_failed(dir.path(), true);
+    super::failure_restarting(&state, "s1");
+    show_due_at(&state, base + PAST_HOLD);
+    assert!(list.lock().unwrap().is_empty(), "the restart is the news");
+    super::failure_stays(&state, "s1");
+    show_due_at(&state, base + 2 * PAST_HOLD);
+    assert_eq!(list.lock().unwrap().len(), 1, "it stayed stopped");
+
+    let off = tempfile::tempdir().unwrap();
+    let (state, list, base) = api_failed(off.path(), false);
+    show_due_at(&state, base + PAST_HOLD);
+    assert!(list.lock().unwrap().is_empty(), "the crash switch off");
+}
+
+/// AJ-E3615 (N6, N10): a notification's level is the one table's, from
+/// the notice's or the room's own facts: low room nothing runs on is a
+/// note, This Mac at critical pressure is broken; something that
+/// happened (a finish, a reset) is a note.
+#[test]
+fn a_notifications_level_comes_from_its_own_facts() {
+    use super::engine::{Due, Kind, Target};
+    let dir = tempfile::tempdir().unwrap();
+    let state = lab(dir.path());
+    let due = |kind, target| Due {
+        kind,
+        target,
+        held: false,
+    };
+    let now = crate::commands::now_millis();
+    let level = |d: Due| super::item_of(&state, d, now).level;
+    assert_eq!(level(due(Kind::MacTight, Target::ThisMac)), 2, "tight");
+    state
+        .notifier
+        .mac_critical
+        .store(true, std::sync::atomic::Ordering::Relaxed);
+    assert_eq!(level(due(Kind::MacTight, Target::ThisMac)), 3, "critical");
+    let account = Target::Account("a".into());
+    state.notifier.told.lock().unwrap().insert(
+        (account.clone(), Kind::Quota),
+        ("Personal is low".into(), String::new(), 1),
+    );
+    assert_eq!(
+        level(due(Kind::Quota, account)),
+        1,
+        "the notice's own level"
+    );
+    assert_eq!(level(due(Kind::Finished, Target::Session("s1".into()))), 1);
+    assert_eq!(level(due(Kind::Reset, Target::Account("b".into()))), 1);
+    assert_eq!(level(due(Kind::Failed, Target::Session("s1".into()))), 3);
+    assert_eq!(level(due(Kind::Waiting, Target::Session("s1".into()))), 2);
+}

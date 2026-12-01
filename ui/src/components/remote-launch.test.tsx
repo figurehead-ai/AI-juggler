@@ -7,7 +7,7 @@
  */
 import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { MachinePicker, RemoteSessionSheet, useWhere } from "./RemoteLaunch";
+import { MachinePicker, RemoteSessionSheet, suggestedRemote, toolIdOf, useWhere } from "./RemoteLaunch";
 import { machineUsageWords } from "./MachineUsage";
 import type { LaunchMachineInfo } from "../lib/ipc/fleet-launch";
 
@@ -21,7 +21,7 @@ const STUDIO: LaunchMachineInfo = {
   machine_id: "m-studio",
   label: "Studio Mac",
   why_not: null,
-  recipes: [{ id: "r-1", name: "Main", tool: "Claude Code", account: "Desktop Max" }],
+  recipes: [{ id: "r-1", name: "Main", tool: "Claude Code", tool_id: "claude-code", account: "Desktop Max" }],
   projects: [{ id: "p-1", name: "storefront" }],
 };
 const AIR: LaunchMachineInfo = { machine_id: "m-air", label: "MacBook Air", why_not: "MacBook Air isn't connected right now", recipes: [], projects: [] };
@@ -51,6 +51,30 @@ describe("AJ-E1515 — New session on a paired Mac", () => {
     });
     expect(w().__AIJ_REMOTE_STARTED__).toEqual({ machineId: "m-studio", recipeId: "r-1", projectId: "p-1" });
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it("AJ-E3619 rank 13: past 5 projects, Where is a picker with search; Suggested is the default folder, then the ones worked in here", async () => {
+    const projects = ["api", "web", "docs", "infra", "mobile", "design"].map((name, at) => ({ id: `p-${at}`, name }));
+    w().__AIJ_LAUNCH_MACHINES__ = [{ ...STUDIO, projects }];
+    const { findByRole, getByTestId, queryAllByRole } = render(<Sheet onClose={() => {}} />);
+    fireEvent.click(await findByRole("radio", { name: "Studio Mac" }));
+    expect(getByTestId("remote-projects").querySelector("[data-testid='remote-project-picker']")).not.toBeNull();
+    // No project cards: the picker stands in for them.
+    expect(queryAllByRole("radio").every((radio) => !radio.closest("[data-testid='remote-projects']"))).toBe(true);
+    fireEvent.click(getByTestId("remote-project-picker"));
+    expect(getByTestId("remote-project-picker-search")).toBeTruthy();
+    const local = [
+      { name: "web", last_activity_ms: 2, history_last_used_ms: null },
+      { name: "infra", last_activity_ms: 5, history_last_used_ms: null },
+      { name: "elsewhere", last_activity_ms: 9, history_last_used_ms: null },
+    ];
+    expect(suggestedRemote(projects, local)).toEqual(["default-folder", "p-3", "p-1"]);
+  });
+
+  it("the logo's tool: the id the other Mac sends, else the catalog's id for its name", () => {
+    expect(toolIdOf({ id: "r", name: "Main", tool: "Claude Code", account: "A", tool_id: "codex" })).toBe("codex");
+    // An older peer's name with no id here: mapped by the name.
+    expect(toolIdOf({ id: "r", name: "Main", tool: "Some Tool", account: "A", tool_id: null })).toBe("some-tool");
   });
 
   it("says why a Mac can't start one, with Start off", async () => {

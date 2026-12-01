@@ -5,10 +5,10 @@
 //! memory, so it writes no file and survives no restart; the next read
 //! builds it again from the records.
 
-use std::path::PathBuf;
-use std::sync::{Arc, Weak};
+use std::sync::Arc;
 
-use crate::features::cache::{About, Item, LocalCache, Trim};
+use crate::features::cache::memory::InMemory;
+use crate::features::cache::{About, LocalCache, Trim};
 use crate::state::AppState;
 
 /// Its key.
@@ -17,10 +17,9 @@ pub const ID: &str = "relation-counts";
 /// The cache to register.
 #[must_use]
 pub fn local_cache(state: &Arc<AppState>) -> Arc<dyn LocalCache> {
-    Arc::new(RelationCache {
-        state: Arc::downgrade(state),
-        location: state.data_dir.clone(),
-        about: About {
+    let (held, forget) = (Arc::downgrade(state), Arc::downgrade(state));
+    Arc::new(InMemory::new(
+        About {
             id: ID,
             name: "Counts on pages",
             speeds_up: "Every page's counts (a project's sessions, an app's, an account's) show at once, however many sessions you have.",
@@ -30,43 +29,8 @@ pub fn local_cache(state: &Arc<AppState>) -> Arc<dyn LocalCache> {
             max_entries: None,
             shaped_by: &[],
         },
-    })
-}
-
-struct RelationCache {
-    state: Weak<AppState>,
-    location: PathBuf,
-    about: About,
-}
-
-impl LocalCache for RelationCache {
-    fn about(&self) -> &About {
-        &self.about
-    }
-
-    fn location(&self) -> PathBuf {
-        self.location.clone()
-    }
-
-    fn items(&self, _limit: usize) -> Vec<Item> {
-        // One entry: the counts, kept in memory.
-        let kept = self
-            .state
-            .upgrade()
-            .and_then(|state| state.relations.kept());
-        Item::whole(self.location.join(ID), kept)
-    }
-
-    fn remove(&self, _item: &Item) -> u64 {
-        self.state
-            .upgrade()
-            .map_or(0, |state| state.relations.clear())
-    }
-
-    fn clear(&self) -> std::io::Result<()> {
-        if let Some(state) = self.state.upgrade() {
-            state.relations.clear();
-        }
-        Ok(())
-    }
+        state.data_dir.clone(),
+        Box::new(move || held.upgrade().and_then(|state| state.relations.kept())),
+        Box::new(move || forget.upgrade().map_or(0, |state| state.relations.clear())),
+    ))
 }

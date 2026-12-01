@@ -49,10 +49,14 @@ pub fn feed_page_impl(
     // 0.5.2 G44: each post about a session named as the rail names it
     // (the one rule over its row), with no storage lock held.
     name_sessions(state, &mut page.items);
+    // AJ-E3704 G6: a day's fullest window named by its Account (D-62).
+    super::usage_days::name_accounts(state, &mut page.items);
     // AJ-E3705: what each turn was, from its transcript, where its App's
     // turn ends are seen (Last messages on), with no storage lock held.
     super::turns::mark(state, &mut page.items);
     super::turns::attach(state, &mut page.items, &budget);
+    // AJ-E3706: a pull request a turn opened gets its own card, once.
+    super::shipped::note_turn_prs(state, &page.items);
     // AJ-E3713 R6a: each turn's diff stat, with no storage lock held.
     super::changes::attach(state, &mut page.items);
     Ok(page)
@@ -70,6 +74,25 @@ pub fn name_sessions(state: &Arc<AppState>, items: &mut [FeedItemInfo]) {
     let names =
         crate::features::sessions::names::names_of(state, &ids, crate::commands::now_millis());
     super::items::name_sessions(items, &names);
+}
+
+/// AJ-E3706: the user's click on a pull request's "Check its state":
+/// looked up through their own `gh`, only now (see
+/// [`super::shipped::look_up`]).
+///
+/// # Errors
+///
+/// In words: not a GitHub pull request, no `gh`, or offline or signed
+/// out; the link still opens.
+#[tauri::command]
+pub async fn feed_pr_look_up(
+    state: tauri::State<'_, Arc<AppState>>,
+    url: String,
+) -> AppResult<super::dto::FeedPrInfo> {
+    crate::ipc::blocking(state.inner(), "the pull request", move |state| {
+        super::shipped::look_up(state, &url)
+    })
+    .await
 }
 
 /// One page of the activity feed (see [`feed_page_impl`]).

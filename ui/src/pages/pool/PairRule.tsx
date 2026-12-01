@@ -22,7 +22,7 @@ export function PairRule({ members, names, onSelect }: { members: readonly Membe
   const groups = [{ label: "Open now", values: open }];
   const ready = from !== null && to !== null && from !== to;
   return (
-    <div className="flex flex-col gap-2 rounded-card border border-hairline bg-surface px-4 py-3" data-testid="pool-list-pair">
+    <div className="flex flex-col gap-2 rounded-card bg-surface px-4 py-3" data-testid="pool-list-pair">
       <p className="text-meta text-ink-2">Who may message whom between two members: pick them, then set their line's rule beside.</p>
       <div className="flex flex-wrap items-center gap-2">
         <Picker groups={groups} size="sm" ariaLabel="From" prefix="From:" value={from} options={options} onChange={setFrom} testId="pool-list-pair-from" />

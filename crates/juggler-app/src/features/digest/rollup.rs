@@ -46,6 +46,31 @@ pub enum Tests {
         /// Failed.
         failed: u32,
     },
+    /// They ran and passed; how many isn't known (a turn's facts, AJ-E3705:
+    /// the runner's result, never a count guessed).
+    Passed,
+    /// They ran and some failed; how many isn't known.
+    Failed,
+}
+
+impl Tests {
+    /// A turn's tests as its facts say them (`passed`, `failed`,
+    /// `not_run`; AJ-E3705's `FeedTurnInfo::tests`), without a count.
+    #[must_use]
+    pub fn of_key(key: Option<&str>) -> Self {
+        match key {
+            Some("passed") => Self::Passed,
+            Some("failed") => Self::Failed,
+            Some("not_run") => Self::NotRun,
+            _ => Self::Unknown,
+        }
+    }
+
+    /// They ran (with or without a count).
+    #[must_use]
+    pub const fn ran(self) -> bool {
+        matches!(self, Self::Ran { .. } | Self::Passed | Self::Failed)
+    }
 }
 
 /// A caveat the agent's words or the turn's facts hold (ADR-0033 §6).
@@ -65,8 +90,8 @@ pub enum Caveat {
     Unsure,
 }
 
-/// One turn that ended in the window (AJ-E3705 records them; until then a
-/// session's digest line has none).
+/// One turn that ended in the window, from the session's own transcript
+/// (AJ-E3705's facts, AJ-E3708's excerpt: [`super::turn_facts`]).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Turn {
     /// When it ended.
@@ -84,6 +109,9 @@ pub struct Turn {
     pub question: Option<String>,
     /// The agent's own failure sentence, when it failed.
     pub failure: Option<String>,
+    /// Its whole reply says it undid its change (the excerpt may not
+    /// hold that sentence).
+    pub undone: bool,
 }
 
 /// Whose a line is: the App's mark beside the name.
@@ -154,6 +182,10 @@ pub struct DigestLineInfo {
     pub restarted: bool,
     /// A task it moved: done, blocked or in review (the newest).
     pub task: Option<TaskState>,
+    /// Messages it posted to its pools in the window.
+    #[serde(default)]
+    #[ts(optional = nullable)]
+    pub messages: Option<u32>,
     /// Turns ended in the window, when they are known.
     pub turns: Option<u32>,
     /// Files changed, when git says.
@@ -386,6 +418,7 @@ struct Happened {
     runway_left: Option<u8>,
     restarted: bool,
     task: Option<TaskState>,
+    messages: u32,
 }
 
 fn happened(agent: &AgentFacts) -> Happened {
@@ -394,6 +427,7 @@ fn happened(agent: &AgentFacts) -> Happened {
         runway_left: None,
         restarted: false,
         task: None,
+        messages: 0,
     };
     for (_, event) in &agent.events {
         match event {
@@ -403,6 +437,7 @@ fn happened(agent: &AgentFacts) -> Happened {
             Observed::RunwayLeft { percent } => out.runway_left = Some(*percent),
             Observed::Restarted => out.restarted = true,
             Observed::TaskMoved { to } => out.task = Some(*to),
+            Observed::PoolMessage { .. } => out.messages = out.messages.saturating_add(1),
             _ => {}
         }
     }
@@ -428,6 +463,7 @@ pub fn line_of(agent: &AgentFacts) -> Option<DigestLineInfo> {
         runway_left,
         restarted,
         task,
+        messages,
     } = happened(agent);
     let newest = agent.turns.last();
     // The newest turn whose tests the facts know (as the harness reads it).
@@ -444,9 +480,10 @@ pub fn line_of(agent: &AgentFacts) -> Option<DigestLineInfo> {
     let words = newest
         .and_then(|turn| turn.words.as_deref())
         .map(|w| crate::features::bot::guard::guard(w).cleaned);
-    let reverted = words
-        .as_deref()
-        .is_some_and(crate::features::review::turn::undone_in);
+    let reverted = newest.is_some_and(|turn| turn.undone)
+        || words
+            .as_deref()
+            .is_some_and(crate::features::review::turn::undone_in);
     let level = now.level();
     let blocks = level == 2
         || task == Some(TaskState::Blocked)
@@ -467,6 +504,8 @@ pub fn line_of(agent: &AgentFacts) -> Option<DigestLineInfo> {
             Some(passed),
             Some(failed),
         ),
+        Tests::Passed => (Some("passed"), None, None),
+        Tests::Failed => (Some("failed"), None, None),
     };
     let ended_or_finished = matches!(now, Now::Finished | Now::Stopped | Now::Failed);
     Some(DigestLineInfo {
@@ -486,6 +525,7 @@ pub fn line_of(agent: &AgentFacts) -> Option<DigestLineInfo> {
         runway_left,
         restarted,
         task,
+        messages: (messages > 0).then_some(messages),
         turns: (!agent.turns.is_empty())
             .then(|| u32::try_from(agent.turns.len()).unwrap_or(u32::MAX)),
         files: agent.files.filter(|files| *files > 0),
@@ -511,7 +551,7 @@ fn caveat_holds(
 ) -> bool {
     match caveat {
         // Never "tests not run" where tests ran.
-        Caveat::NotRun => !matches!(tests, Tests::Ran { .. }),
+        Caveat::NotRun => !tests.ran(),
         // Never "partly done" or "not done" on work it undid, nor "partly
         // done" on idle work (no turn: nothing was done).
         Caveat::Partial => !reverted && !turns.is_empty(),

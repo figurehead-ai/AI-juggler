@@ -263,6 +263,7 @@ pub(crate) fn inspect_with_layout(
     let mut folders: Vec<(String, u64)> = entries.into_iter().collect();
     folders.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
     inspect.folders = folders;
+    inspect.kept_back.sort();
     Ok(inspect)
 }
 
@@ -287,11 +288,17 @@ fn inspect_walk(
         let name = entry.file_name();
         let name = name.to_string_lossy().into_owned();
         let top_level = dir == root;
-        let kept_back = entry
-            .path()
-            .strip_prefix(root)
-            .is_ok_and(|relative| layout.kept_back(relative).is_some());
-        if layout.skips(&name, top_level) || kept_back {
+        // Kept back first, as the copy does (R16): never counted as
+        // copied, and said in the import outcome's words.
+        let path = entry.path();
+        if let Ok(relative) = path.strip_prefix(root)
+            && let Some(why) = layout.kept_back(relative)
+        {
+            let note = format!("{} ({why})", relative.display());
+            inspect.kept_back.push(note);
+            continue;
+        }
+        if layout.skips(&name, top_level) {
             continue;
         }
         // As the copy treats them: a linked file counts at its content's

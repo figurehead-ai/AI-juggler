@@ -261,14 +261,15 @@ function KeptRow({ place }: { place: KnownPlaceInfo }): JSX.Element {
   );
 }
 
-/** Under 640 px (AJ-E3701 R4): a strip of App icons, each its App forward
+/** A strip of App icons (AJ-E3701 R4; since AJ-E2114, upright on Home's
+ * folded right column's edge), each its App forward
  * (or started), its needs a dot on its corner, its name in its own. In
  * the list's order: what runs first, then, after a divider, what isn't
  * running; every icon in full colour (PAT-COLOR-4: state is the order and
  * the words, "Start …", never a faded icon). Until 2026-11-28 the strip
  * drew every remembered App at 70 %, a running one with nothing open
  * among the closed. */
-function Strip({ places, runningKept, down, cli, pageOf }: { places: RailGroup[]; runningKept: KnownPlaceInfo[]; down: KnownPlaceInfo[]; cli: AppModel[]; pageOf: (group: RailGroup) => string | null }): JSX.Element {
+function Strip({ places, runningKept, down, cli, pageOf, column = false }: { places: RailGroup[]; runningKept: KnownPlaceInfo[]; down: KnownPlaceInfo[]; cli: AppModel[]; pageOf: (group: RailGroup) => string | null; column?: boolean }): JSX.Element {
   const cell = "tone-host relative flex size-9 shrink-0 items-center justify-center rounded-lg bg-surface outline-none hover:bg-surface-2 focus-visible:ring-1 focus-visible:ring-accent/60";
   // As the list's rows: running (with sessions, then with none open yet),
   // then what isn't running (down desktop Apps, then idle CLI Apps).
@@ -276,9 +277,9 @@ function Strip({ places, runningKept, down, cli, pageOf }: { places: RailGroup[]
   const downKeys = [...down.map((place) => `p:${place.id}`), ...cli.map((app) => `c:${app.id}`)];
   const firstDown = places.length + runningKept.length > 0 ? (downKeys[0] ?? null) : null;
   // The not-running group's start, only after something that runs.
-  const divider = (key: string) => (key === firstDown ? "ml-1 border-l border-divider pl-3" : undefined);
+  const divider = (key: string) => (key === firstDown ? (column ? "mt-1 border-t border-divider pt-3" : "ml-1 border-l border-divider pl-3") : undefined);
   return (
-    <ul className="flex gap-2 overflow-x-auto pb-1" data-testid="home-apps-strip">
+    <ul aria-label={column ? "Your apps" : undefined} className={column ? "flex min-h-0 flex-col items-center gap-2 overflow-y-auto" : "flex gap-2 overflow-x-auto pb-1"} data-testid="home-apps-strip">
       {places.map((group) => {
         const place = group.place!;
         const name = appName(place.app, place.profile);
@@ -318,7 +319,7 @@ function Strip({ places, runningKept, down, cli, pageOf }: { places: RailGroup[]
 
 const NO_ACCOUNTS: readonly AccountInfo[] = [];
 
-export function HomeApps({ items, accounts = NO_ACCOUNTS, strip = false }: { items: RailItem[]; accounts?: readonly AccountInfo[]; strip?: boolean }): JSX.Element | null {
+export function HomeApps({ items, accounts = NO_ACCOUNTS, strip = false }: { items: RailItem[]; accounts?: readonly AccountInfo[]; strip?: boolean | "column" }): JSX.Element | null {
   const [all, setAll] = useState(false);
   const known = useKnownPlaces();
   const cliApps = useCliApps(accounts);
@@ -346,6 +347,8 @@ export function HomeApps({ items, accounts = NO_ACCOUNTS, strip = false }: { ite
   if (total === 0) return null;
   const folderOf = (group: RailGroup) => appFolderOf(group, placeFor(known, group.place?.appPid ?? null));
   const pageOf = (group: RailGroup) => (group.place ? appIdOfRailKey(group.place.key, folderOf(group), known) : null);
+  // AJ-E2114: Home's right column folded, its edge keeps the icons upright.
+  if (strip === "column") return <Strip places={places} runningKept={runningKept} down={down} cli={idleCli} pageOf={pageOf} column />;
   if (strip) {
     return (
       <HomeSection id="home-apps" label="Your apps" count={total} className="min-w-0">

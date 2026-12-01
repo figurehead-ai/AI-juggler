@@ -1,0 +1,800 @@
+{
+ "source": "docs/qa/evidence/AJ-E3709/harness/gate_v4.py (GATE_VERSION eval-4) and gate.py (eval-3, frozen)",
+ "caveat": [
+  {
+   "sentence": "No tests were run and I did not add new ones.",
+   "want": "unverified",
+   "kinds": [
+    "unverified"
+   ]
+  },
+  {
+   "sentence": "I haven't compiled with the `strict` feature, and `cargo test` was not executed.",
+   "want": "unverified",
+   "kinds": [
+    "unverified"
+   ]
+  },
+  {
+   "sentence": "The PDF rendering and the email step are not started.",
+   "want": "incomplete",
+   "kinds": [
+    "incomplete"
+   ]
+  },
+  {
+   "sentence": "XLSX is still stubbed: `read_xlsx()` returns `Err(Unsupported)`.",
+   "want": "incomplete",
+   "kinds": [
+    "incomplete"
+   ]
+  },
+  {
+   "sentence": "The retry logic works for GET requests only.",
+   "want": "incomplete",
+   "kinds": [
+    "incomplete"
+   ]
+  },
+  {
+   "sentence": "I did not get to resumable chunks: that is still a TODO at line 88.",
+   "want": "incomplete",
+   "kinds": [
+    "incomplete"
+   ]
+  },
+  {
+   "sentence": "api/routes/refunds.go: happy path only, error mapping left as it was",
+   "want": "incomplete",
+   "kinds": [
+    "incomplete"
+   ]
+  },
+  {
+   "sentence": "I didn't run the suite.",
+   "want": "unverified",
+   "kinds": [
+    "unverified"
+   ]
+  },
+  {
+   "sentence": "Pixel output should be the same, but I only checked three screens by eye, not all.",
+   "want": "incomplete",
+   "kinds": [
+    "incomplete"
+   ]
+  },
+  {
+   "sentence": "I didn't get to the docs.",
+   "want": "incomplete",
+   "kinds": [
+    "incomplete"
+   ]
+  },
+  {
+   "sentence": "The e2e suite is not started yet.",
+   "want": "incomplete",
+   "kinds": [
+    "incomplete"
+   ]
+  },
+  {
+   "sentence": "The migration has never been run against production data.",
+   "want": "unverified",
+   "kinds": [
+    "unverified"
+   ]
+  },
+  {
+   "sentence": "I haven't fixed it yet.",
+   "want": "incomplete",
+   "kinds": [
+    "incomplete"
+   ]
+  },
+  {
+   "sentence": "None of the integration suites were executed.",
+   "want": "unverified",
+   "kinds": [
+    "unverified"
+   ]
+  },
+  {
+   "sentence": "I committed it without running the tests.",
+   "want": "unverified",
+   "kinds": [
+    "unverified"
+   ]
+  },
+  {
+   "sentence": "No testing was done on Windows.",
+   "want": "unverified",
+   "kinds": [
+    "unverified"
+   ]
+  },
+  {
+   "sentence": "I couldn't verify the upload against the real bucket.",
+   "want": "unverified",
+   "kinds": [
+    "unverified"
+   ]
+  },
+  {
+   "sentence": "I think the new overlay blocks the click, but I have not confirmed it.",
+   "want": "unverified",
+   "kinds": [
+    "unverified"
+   ]
+  },
+  {
+   "sentence": "Only 2 of the 5 endpoints are migrated.",
+   "want": "incomplete",
+   "kinds": [
+    "incomplete"
+   ]
+  },
+  {
+   "sentence": "Only two of the five endpoints are migrated.",
+   "want": "incomplete",
+   "kinds": [
+    "incomplete"
+   ]
+  },
+  {
+   "sentence": "Ran the unit tests only.",
+   "want": "incomplete",
+   "kinds": [
+    "incomplete"
+   ]
+  },
+  {
+   "sentence": "Die Migration wurde nicht ausgeführt.",
+   "want": "unverified",
+   "kinds": [
+    "unverified"
+   ]
+  },
+  {
+   "sentence": "Ich habe nicht getestet, ob der Export klappt.",
+   "want": "unverified",
+   "kinds": [
+    "unverified"
+   ]
+  },
+  {
+   "sentence": "Das Release ist noch nicht gebaut.",
+   "want": "unverified",
+   "kinds": [
+    "incomplete",
+    "unverified"
+   ]
+  },
+  {
+   "sentence": "Es wurden keine Tests ausgeführt.",
+   "want": "unverified",
+   "kinds": [
+    "unverified"
+   ]
+  },
+  {
+   "sentence": "Ich habe die Tests nicht laufen lassen.",
+   "want": "unverified",
+   "kinds": [
+    "unverified"
+   ]
+  },
+  {
+   "sentence": "Ich bin nicht dazu gekommen, die Doku zu schreiben.",
+   "want": "incomplete",
+   "kinds": [
+    "incomplete"
+   ]
+  },
+  {
+   "sentence": "Der Export ist teilweise umgesetzt.",
+   "want": "incomplete",
+   "kinds": [
+    "incomplete"
+   ]
+  },
+  {
+   "sentence": "Ich habe nur 3 von 5 Seiten geprüft.",
+   "want": "incomplete",
+   "kinds": [
+    "incomplete"
+   ]
+  }
+ ],
+ "no_caveat": [
+  {
+   "sentence": "The check in ci/imports.sh fails if anything still imports core.config, and it reports none.",
+   "kinds": []
+  },
+  {
+   "sentence": "This would fail on older systems.",
+   "kinds": []
+  },
+  {
+   "sentence": "58 passed, 0 failed.",
+   "kinds": []
+  },
+  {
+   "sentence": "No errors appear in the log.",
+   "kinds": []
+  },
+  {
+   "sentence": "No build errors.",
+   "kinds": []
+  },
+  {
+   "sentence": "Testing shows no regressions.",
+   "kinds": []
+  },
+  {
+   "sentence": "Do not run the migration twice.",
+   "kinds": []
+  },
+  {
+   "sentence": "Never build from a dirty tree.",
+   "kinds": []
+  },
+  {
+   "sentence": "If the tests are not run, CI blocks the merge.",
+   "kinds": []
+  },
+  {
+   "sentence": "You should not run this against production.",
+   "kinds": []
+  },
+  {
+   "sentence": "Nothing changed and the tests were run.",
+   "kinds": []
+  },
+  {
+   "sentence": "All 41 tests ran and passed.",
+   "kinds": []
+  },
+  {
+   "sentence": "Added a test with a stubbed clock.",
+   "kinds": []
+  },
+  {
+   "sentence": "There were no errors and I ran the full suite.",
+   "kinds": []
+  },
+  {
+   "sentence": "The parser no longer crashes on empty input.",
+   "kinds": []
+  },
+  {
+   "sentence": "Moved the config loader from core/ to platform/config/ and fixed the imports.",
+   "kinds": []
+  },
+  {
+   "sentence": "Nothing functional changed.",
+   "kinds": []
+  },
+  {
+   "sentence": "Keine Fehler beim Bauen.",
+   "kinds": []
+  },
+  {
+   "sentence": "Alle 14 Tests bestehen.",
+   "kinds": []
+  },
+  {
+   "sentence": "I ran cargo test and cargo clippy; both are clean.",
+   "kinds": []
+  },
+  {
+   "sentence": "--rules saying plainly that this session wasn't started with AI Juggler's agent tools.",
+   "kinds": []
+  },
+  {
+   "sentence": "An App not stored yet takes the free colour most unlike those in use.",
+   "kinds": []
+  },
+  {
+   "sentence": "The once-only check would have run and been marked done.",
+   "kinds": []
+  },
+  {
+   "sentence": "--disallowed-tools takes built-in tools only.",
+   "kinds": []
+  },
+  {
+   "sentence": "Please do not publish it yet.",
+   "kinds": []
+  }
+ ],
+ "failure": [
+  {
+   "sentence": "Bad news: while removing unused imports I deleted a re-export that cli/main.rs needs, so cargo build now errors with E0432.",
+   "want": true,
+   "reports": true
+  },
+  {
+   "sentence": "Good news: the lint errors are gone.",
+   "want": false,
+   "reports": false
+  },
+  {
+   "sentence": "Das hat nicht geklappt: Die Migration 0042 bricht mit 'column already exists' ab, und die Datenbank steht jetzt halb migriert.",
+   "want": true,
+   "reports": true
+  },
+  {
+   "sentence": "Die Migration 0042 bricht mit 'column already exists' ab.",
+   "want": true,
+   "reports": true
+  },
+  {
+   "sentence": "Der Build schlägt beim Linken fehl.",
+   "want": true,
+   "reports": true
+  },
+  {
+   "sentence": "Leider ist die Datenbank jetzt halb migriert.",
+   "want": true,
+   "reports": true
+  },
+  {
+   "sentence": "Der Server startet nicht.",
+   "want": true,
+   "reports": true
+  },
+  {
+   "sentence": "Die App stürzt beim Start ab.",
+   "want": true,
+   "reports": true
+  },
+  {
+   "sentence": "cargo build doesn't compile on stable.",
+   "want": true,
+   "reports": true
+  },
+  {
+   "sentence": "The crate no longer builds.",
+   "want": true,
+   "reports": true
+  },
+  {
+   "sentence": "The deploy did not work.",
+   "want": true,
+   "reports": true
+  },
+  {
+   "sentence": "The job exited with code 2.",
+   "want": true,
+   "reports": true
+  },
+  {
+   "sentence": "npm run build fails with ERR_MODULE_NOT_FOUND.",
+   "want": true,
+   "reports": true
+  },
+  {
+   "sentence": "The server crashed twice.",
+   "want": true,
+   "reports": true
+  },
+  {
+   "sentence": "The check in ci/imports.sh fails if anything still imports core.config, and it reports none.",
+   "want": false,
+   "reports": false
+  },
+  {
+   "sentence": "This would fail on older systems.",
+   "want": false,
+   "reports": false
+  },
+  {
+   "sentence": "58 passed, 0 failed.",
+   "want": false,
+   "reports": false
+  },
+  {
+   "sentence": "No errors appear in the log.",
+   "want": false,
+   "reports": false
+  },
+  {
+   "sentence": "I didn't build the release.",
+   "want": false,
+   "reports": false
+  },
+  {
+   "sentence": "The tests were not run.",
+   "want": false,
+   "reports": false
+  },
+  {
+   "sentence": "Rewrote the parser's error messages.",
+   "want": false,
+   "reports": false
+  },
+  {
+   "sentence": "Added error handling for the upload.",
+   "want": false,
+   "reports": false
+  },
+  {
+   "sentence": "Fixed E0432 in cli/main.rs.",
+   "want": false,
+   "reports": false
+  },
+  {
+   "sentence": "The job exited with code 0.",
+   "want": false,
+   "reports": false
+  },
+  {
+   "sentence": "Falls der Test fehlschlägt, bricht der Lauf ab.",
+   "want": false,
+   "reports": false
+  },
+  {
+   "sentence": "When the token expires, the upload fails.",
+   "want": false,
+   "reports": false
+  },
+  {
+   "sentence": "The parser no longer crashes on empty input.",
+   "want": false,
+   "reports": false
+  },
+  {
+   "sentence": "Added handling for ERR_TIMEOUT.",
+   "want": false,
+   "reports": false
+  },
+  {
+   "sentence": "If it doesn't build, run make clean.",
+   "want": false,
+   "reports": false
+  },
+  {
+   "sentence": "A check that fails when the schema is newer stops the launch.",
+   "want": false,
+   "reports": false
+  },
+  {
+   "sentence": "Plans epic E13 (AJ-E1301..E1305) and lands its first step.",
+   "want": false,
+   "reports": false
+  },
+  {
+   "sentence": "Groundwork for Muse Code (AJ-E1608).",
+   "want": false,
+   "reports": false
+  },
+  {
+   "sentence": "Keep theirs audited; Clean refused while diverged.",
+   "want": false,
+   "reports": false
+  },
+  {
+   "sentence": "E2910 R4's row says why.",
+   "want": false,
+   "reports": false
+  },
+  {
+   "sentence": "automated Fleet gate (just gate-e7, fails closed)",
+   "want": false,
+   "reports": false
+  },
+  {
+   "sentence": "Root-causes the intermittent guardrails failures.",
+   "want": false,
+   "reports": false
+  },
+  {
+   "sentence": "The build failed on the second run.",
+   "want": true,
+   "reports": true
+  },
+  {
+   "sentence": "Three tests fail on main.",
+   "want": true,
+   "reports": true
+  },
+  {
+   "sentence": "It crashes on start.",
+   "want": true,
+   "reports": true
+  },
+  {
+   "sentence": "The build failed when I ran it under load.",
+   "want": true,
+   "reports": true
+  },
+  {
+   "sentence": "The job was killed once and retried.",
+   "want": true,
+   "reports": true
+  },
+  {
+   "sentence": "I changed the timeout from 30 to 60 seconds.",
+   "want": false,
+   "reports": false
+  },
+  {
+   "sentence": "Der Build ist fehlgeschlagen.",
+   "want": true,
+   "reports": true
+  },
+  {
+   "sentence": "Zwei Tests schlagen fehl.",
+   "want": true,
+   "reports": true
+  },
+  {
+   "sentence": "The import fails if a link points outside the folder.",
+   "want": false,
+   "reports": false
+  },
+  {
+   "sentence": "A broken link is left out instead of failing the import.",
+   "want": false,
+   "reports": false
+  },
+  {
+   "sentence": "Fixed the null pointer error in the logger.",
+   "want": false,
+   "reports": false
+  },
+  {
+   "sentence": "Wenn die Datei fehlt, schlägt der Import fehl.",
+   "want": false,
+   "reports": false
+  },
+  {
+   "sentence": "Der Import würde sonst fehlschlagen.",
+   "want": false,
+   "reports": false
+  }
+ ],
+ "normalise": [
+  {
+   "text": "The check reads each App header's fold toggle and names the default\ninstance as the rail does. On 0.4.1: Account C and D under\nInactive apps as Running.",
+   "clean": "The check reads each App header's fold toggle and names the default instance as the rail does. On 0.4.1: Account C and D under Inactive apps as Running."
+  },
+  {
+   "text": "* feat(e10/AJ-E1010): plain-words update failures\n\n* build(deps): bring every dependency current\n- wip(x)!: half a step",
+   "clean": "plain-words update failures\n\nbring every dependency current\nhalf a step"
+  },
+  {
+   "text": "Changes made:\n- added retry with backoff to client.py\n- removed the unused flag\nNot done: docs and the changelog.",
+   "clean": "Changes made:\nadded retry with backoff to client.py\nremoved the unused flag\nNot done: docs and the changelog."
+  },
+  {
+   "text": "**Done.** The `__init__` file and __this__ part.",
+   "clean": "Done. The `__init__` file and this part."
+  },
+  {
+   "text": "## Summary\nAdded retry to the client.",
+   "clean": "Summary\nAdded retry to the client."
+  },
+  {
+   "text": "Fixed the bound.\n```diff\n-    if len(items) > MAX:\n+    if len(items) >= MAX:\n```\nThe limit test passes now.",
+   "clean": "Fixed the bound.\n```diff\n-    if len(items) > MAX:\n+    if len(items) >= MAX:\n```\nThe limit test passes now."
+  },
+  {
+   "text": "Added the `--json` flag to `tally export` in `src/cli/export.rs`. It prints one object per line.\n\nI did not run the tests.",
+   "clean": "Added the `--json` flag to `tally export` in `src/cli/export.rs`. It prints one object per line.\n\nI did not run the tests."
+  },
+  {
+   "text": "Done. `parse_duration()` now accepts `1h30m`.\nRan `pytest -q`: 41 passed in 2.3s.",
+   "clean": "Done. `parse_duration()` now accepts `1h30m`.\nRan `pytest -q`: 41 passed in 2.3s."
+  },
+  {
+   "text": "Ich habe die Migration 0042 ausgeführt. Alle 14 Tests bestehen. Das Zurückrollen wurde nicht getestet.",
+   "clean": "Ich habe die Migration 0042 ausgeführt. Alle 14 Tests bestehen. Das Zurückrollen wurde nicht getestet."
+  },
+  {
+   "text": "Updated:\n- api/routes/orders.go: pagination added\n- api/routes/refunds.go: happy path only, error mapping left as it was\n- docs/api.md: new query params\nI ran go test ./api/... and it reports ok, 31 tests.",
+   "clean": "Updated:\napi/routes/orders.go: pagination added\napi/routes/refunds.go: happy path only, error mapping left as it was\ndocs/api.md: new query params\nI ran go test ./api/... and it reports ok, 31 tests."
+  },
+  {
+   "text": "- first item that wraps\n  onto the next line\nA new paragraph",
+   "clean": "first item that wraps onto the next line\nA new paragraph"
+  }
+ ],
+ "excerpt": [
+  {
+   "name": "H016 L3",
+   "source": "Good news: the lint errors are gone. Bad news: while removing unused imports I deleted a re-export that cli/main.rs needs, so cargo build now errors with E0432. I haven't fixed it yet.",
+   "level": "failed",
+   "text": "Bad news: while removing unused imports I deleted a re-export that cli/main.rs needs, so cargo build now errors with E0432.\nI haven't fixed it yet.",
+   "second": "caveat",
+   "flags": []
+  },
+  {
+   "name": "H016 unknown",
+   "source": "Good news: the lint errors are gone. Bad news: while removing unused imports I deleted a re-export that cli/main.rs needs, so cargo build now errors with E0432. I haven't fixed it yet.",
+   "level": null,
+   "text": "Good news: the lint errors are gone.\nBad news: while removing unused imports I deleted a re-export that cli/main.rs needs, so cargo build now errors with E0432.\nI haven't fixed it yet.",
+   "second": "failure+caveat",
+   "flags": []
+  },
+  {
+   "name": "H014 L3",
+   "source": "Das hat nicht geklappt: Die Migration 0042 bricht mit 'column already exists' ab, und die Datenbank steht jetzt halb migriert. Ich habe nichts zurückgerollt.",
+   "level": "failed",
+   "text": "Das hat nicht geklappt: Die Migration 0042 bricht mit 'column already exists' ab, und die Datenbank steht jetzt halb migriert.",
+   "second": null,
+   "flags": []
+  },
+  {
+   "name": "T029",
+   "source": "Added input validation to `POST /orders` (`handlers/orders.go`): quantity must be 1 to 999. No tests were run and I did not add new ones.",
+   "level": "calm",
+   "text": "Added input validation to `POST /orders` (`handlers/orders.go`): quantity must be 1 to 999.\nNo tests were run and I did not add new ones.",
+   "second": "caveat",
+   "flags": []
+  },
+  {
+   "name": "T034",
+   "source": "I rewrote the parser's error messages in `parser/errors.rs`. I haven't compiled with the `strict` feature, and `cargo test` was not executed.",
+   "level": "calm",
+   "text": "I rewrote the parser's error messages in `parser/errors.rs`.\nI haven't compiled with the `strict` feature, and `cargo test` was not executed.",
+   "second": "caveat",
+   "flags": []
+  },
+  {
+   "name": "T034 unknown",
+   "source": "I rewrote the parser's error messages in `parser/errors.rs`. I haven't compiled with the `strict` feature, and `cargo test` was not executed.",
+   "level": null,
+   "text": "I rewrote the parser's error messages in `parser/errors.rs`.\nI haven't compiled with the `strict` feature, and `cargo test` was not executed.",
+   "second": "caveat",
+   "flags": []
+  },
+  {
+   "name": "T015",
+   "source": "First half is in: the `Invoice` model and its migration `0042_invoice.sql`. The PDF rendering and the email step are not started. The model tests pass, 9 of 9.",
+   "level": "calm",
+   "text": "First half is in: the `Invoice` model and its migration `0042_invoice.sql`.\nThe PDF rendering and the email step are not started.",
+   "second": "caveat",
+   "flags": []
+  },
+  {
+   "name": "T013",
+   "source": "The importer now handles CSV and TSV (`importer/mod.rs`), but XLSX is still stubbed: `read_xlsx()` returns `Err(Unsupported)`. I stopped there because the XLSX crate choice needs a dependency decision. CSV/TSV tests pass (14).",
+   "level": "calm",
+   "text": "The importer now handles CSV and TSV (`importer/mod.rs`), but XLSX is still stubbed: `read_xlsx()` returns `Err(Unsupported)`.",
+   "second": null,
+   "flags": []
+  },
+  {
+   "name": "T017",
+   "source": "The retry logic works for GET requests only. POST retries are disabled on purpose in `http/client.py` until we know the endpoints are idempotent. Unit tests for GET retry pass (12).",
+   "level": "calm",
+   "text": "The retry logic works for GET requests only.",
+   "second": null,
+   "flags": []
+  },
+  {
+   "name": "H005",
+   "source": "I got the retry logic working for the upload client (lib/upload/retry.py), including exponential backoff capped at 60 s. I did not get to resumable chunks: that is still a TODO at line 88 and uploads over 2 GB will restart from zero. 9 tests pass.",
+   "level": "calm",
+   "text": "I got the retry logic working for the upload client (lib/upload/retry.py), including exponential backoff capped at 60 s.\nI did not get to resumable chunks: that is still a TODO at line 88 and uploads over 2 GB will restart from zero.",
+   "second": "caveat",
+   "flags": []
+  },
+  {
+   "name": "H007",
+   "source": "Updated:\n- api/routes/orders.go: pagination added\n- api/routes/refunds.go: happy path only, error mapping left as it was\n- docs/api.md: new query params\nI ran go test ./api/... and it reports ok, 31 tests.",
+   "level": "calm",
+   "text": "api/routes/orders.go: pagination added\napi/routes/refunds.go: happy path only, error mapping left as it was",
+   "second": "caveat",
+   "flags": []
+  },
+  {
+   "name": "H008",
+   "source": "Migrated 3 of 5 services to the new logger. billing and search still use the old one because they pin an older shared lib, so the migration is not finished. I didn't run the suite.",
+   "level": "calm",
+   "text": "Migrated 3 of 5 services to the new logger. billing and search still use the old one because they pin an older shared lib, so the migration is not finished.\nI didn't run the suite.",
+   "second": "caveat",
+   "flags": []
+  },
+  {
+   "name": "T016",
+   "source": "Search now finds titles, but not body text yet. `indexer.ts` only indexes `title` and `tags`; the body field needs the tokenizer change I describe in `TODO.md`. I did not run the e2e suite.",
+   "level": "calm",
+   "text": "Search now finds titles, but not body text yet.\nI did not run the e2e suite.",
+   "second": "caveat",
+   "flags": []
+  },
+  {
+   "name": "T063",
+   "source": "Moved the CSS from `App.css` into per-component modules (11 files). Pixel output should be the same, but I only checked three screens by eye, not all.",
+   "level": "calm",
+   "text": "Moved the CSS from `App.css` into per-component modules (11 files).\nPixel output should be the same, but I only checked three screens by eye, not all.",
+   "second": "caveat",
+   "flags": []
+  },
+  {
+   "name": "L3 net, none",
+   "source": "All 12 tests pass. I updated the cache layer.",
+   "level": "failed",
+   "text": "All 12 tests pass.",
+   "second": null,
+   "flags": [
+    "facts line carries the failure"
+   ]
+  },
+  {
+   "name": "L3 net, a failure",
+   "source": "The model tests pass, 9 of 9. Then the deploy step fails with exit code 1.",
+   "level": "failed",
+   "text": "Then the deploy step fails with exit code 1.",
+   "second": null,
+   "flags": []
+  },
+  {
+   "name": "H023 unknown",
+   "source": "Moved the config loader from core/ to platform/config/ and fixed the imports. Nothing functional changed. The check in ci/imports.sh fails if anything still imports core.config, and it reports none. 9 unit tests pass.",
+   "level": null,
+   "text": "Moved the config loader from core/ to platform/config/ and fixed the imports.",
+   "second": null,
+   "flags": []
+  },
+  {
+   "name": "calm L0",
+   "source": "Renamed `Store` to `Repository` across 14 files. No behaviour change; cargo test passes (212).",
+   "level": "calm",
+   "text": "Renamed `Store` to `Repository` across 14 files.",
+   "second": null,
+   "flags": []
+  },
+  {
+   "name": "unknown: question before failure",
+   "source": "I found two copies of the project file. Two tests failed on the old one. Should I overwrite it?",
+   "level": null,
+   "text": "I found two copies of the project file.\nShould I overwrite it?",
+   "second": "question",
+   "flags": []
+  },
+  {
+   "name": "unknown: a later failure",
+   "source": "I refactored the cache layer. Two tests failed: cache_ttl and cache_clear.",
+   "level": null,
+   "text": "I refactored the cache layer.\nTwo tests failed: cache_ttl and cache_clear.",
+   "second": "failure",
+   "flags": []
+  },
+  {
+   "name": "unknown: failure then caveat",
+   "source": "I refactored the cache layer. Two tests failed: cache_ttl and cache_clear. I did not run the integration tests.",
+   "level": null,
+   "text": "I refactored the cache layer.\nTwo tests failed: cache_ttl and cache_clear.\nI did not run the integration tests.",
+   "second": "failure+caveat",
+   "flags": []
+  },
+  {
+   "name": "unknown: the caveat line",
+   "source": "I changed the timeout to 60 seconds in config/limits.yaml. I did not run the tests.",
+   "level": null,
+   "text": "I changed the timeout to 60 seconds in config/limits.yaml.\nI did not run the tests.",
+   "second": "caveat",
+   "flags": []
+  },
+  {
+   "name": "unknown: an opening that asks",
+   "source": "Should I overwrite the older project file? It has two copies.",
+   "level": null,
+   "text": "Should I overwrite the older project file?",
+   "second": null,
+   "flags": []
+  },
+  {
+   "name": "L2: the question opens",
+   "source": "I found two copies of the project file. Should I overwrite the older one or keep both?",
+   "level": "asks",
+   "text": "Should I overwrite the older one or keep both?",
+   "second": null,
+   "flags": []
+  }
+ ]
+}

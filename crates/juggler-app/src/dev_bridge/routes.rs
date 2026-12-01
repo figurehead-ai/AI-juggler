@@ -409,6 +409,10 @@ read_routes! {
 #[cfg(test)]
 pub const NOT_SERVED: &[(&str, &str)] = &[
     (
+        "features::ai::commands::ai_broker_status",
+        "what the AI broker runs and waits for (AJ-E3835), read live from the app's own broker and its events; the design preview shows its words from fixtures and the real window walks it",
+    ),
+    (
         "features::bot::commands::bot_topic_usage",
         "the counts of Bot's current topic, part of Bot's conversation, which stays in the app's window (ADR-0037 §9, as bot_page); the real window walks it",
     ),

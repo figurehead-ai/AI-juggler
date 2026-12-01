@@ -180,7 +180,14 @@ export function MovingSection(): JSX.Element | null {
           description={app.checked ? "Move and Repair are available." : "Move and Repair wait for an AI Juggler update that checks this version; Copy still works."}
           icon={<AppIcon appId={app.app_id} name={app.app} size={24} />}
           testId={`moving-app-${app.app_id}`}
-          control={<Chip tone={app.checked ? "success" : "neutral"}>{app.checked ? "Checked" : "Not yet"}</Chip>}
+          // AJ-E3612 (D-117 L1): checked is a fact, its ✓ quiet in the
+          // success hue beside neutral words.
+          control={
+            <Chip tone="neutral">
+              {app.checked && <span aria-hidden="true" className="text-success">✓</span>}
+              {app.checked ? "Checked" : "Not yet"}
+            </Chip>
+          }
         />
       ))}
       {info.unreadable && (

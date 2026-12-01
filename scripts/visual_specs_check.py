@@ -26,10 +26,22 @@ it), fails; so does an allowlist line for a spec that's gone, one CI now
 runs, or one with no reason. A whole-folder run (the on-demand sweep, which
 reports and gates nothing) names no spec, so it doesn't count.
 
+Baselines too (0.5.3 H28: gallery and regression baselines drifted unseen,
+and a baseline no test compares can't fail): every file under
+ui/tests/visual/__baselines__/ must be in the gate's record of what it
+compares, `__baselines__/compared.txt`, and every line there must be a
+file. The record is the gate's own: each comparison notes its baseline as
+a test annotation (axe-gallery.ts), `scripts/visual_gate.sh --update`
+writes the record from a whole run's report, and CI's `visual` job checks
+a whole run against it (`--report`), so neither the record nor a baseline
+can go stale unseen.
+
 Usage: scripts/visual_specs_check.py [--selftest]
+       scripts/visual_specs_check.py --report <visual-gate.json> [--write]
 """
 from __future__ import annotations
 
+import json
 import re
 import shlex
 import sys
@@ -41,6 +53,14 @@ ROOT = Path(__file__).resolve().parent.parent
 VISUAL = "ui/tests/visual"
 REGRESSION_CONFIG = "ui/playwright.regression.config.ts"
 ALLOW = "scripts/visual_specs.allow"
+BASELINES = "ui/tests/visual/__baselines__"
+RECORD = f"{BASELINES}/compared.txt"
+RECORD_HEAD = """# The visual gate's record (0.5.4 H28): every baseline a whole gate run
+# compares, one per line, relative to this folder. Written by
+# `scripts/visual_gate.sh --update` from the run's report; CI's `visual` job
+# checks each whole run against it and scripts/visual_specs_check.py fails
+# on a baseline not listed here (compared by nothing) or a line with no file.
+"""
 WORKFLOWS = ".github/workflows"
 SELF = "scripts/visual_specs_check.py"
 KINDS = ("elsewhere", "local", "gap")
@@ -173,6 +193,86 @@ def load_allow(root: Path) -> tuple[dict[str, tuple[str, str]], list[str]]:
     return allow, problems
 
 
+def read_record(root: Path) -> set[str] | None:
+    path = root / RECORD
+    if not path.is_file():
+        return None
+    return {
+        line.strip()
+        for line in path.read_text(encoding="utf-8").splitlines()
+        if line.strip() and not line.lstrip().startswith("#")
+    }
+
+
+def baseline_files(root: Path) -> set[str]:
+    base = root / BASELINES
+    return {p.relative_to(base).as_posix() for p in base.rglob("*.png")} if base.is_dir() else set()
+
+
+def baseline_problems(root: Path) -> list[str]:
+    """Every baseline is one the gate compares, and the record names only files."""
+    files = baseline_files(root)
+    record = read_record(root)
+    if record is None:
+        return [f"{RECORD} is missing, so nothing says which of the {len(files)} baselines the gate compares; write it with scripts/visual_gate.sh --update"] if files else []
+    problems = [
+        f"{BASELINES}/{name}: no gate test compares this baseline (it isn't in {RECORD}), so it can drift unseen; delete it, or bring its screen into a gate test and retake the record (scripts/visual_gate.sh --update)"
+        for name in sorted(files - record)
+    ]
+    problems += [
+        f"{RECORD}: lists {name}, but there is no such baseline; retake the record (scripts/visual_gate.sh --update)"
+        for name in sorted(record - files)
+    ]
+    return problems
+
+
+def report_baselines(report: dict) -> set[str]:
+    """The baselines a gate run compared: its tests' `baseline` annotations."""
+    found: set[str] = set()
+
+    def note(annotations: list | None) -> None:
+        for a in annotations or ():
+            if a.get("type") == "baseline" and a.get("description"):
+                found.add(a["description"])
+
+    def walk(suite: dict) -> None:
+        for spec in suite.get("specs", []):
+            for test in spec.get("tests", []):
+                note(test.get("annotations"))
+                for result in test.get("results", []):
+                    note(result.get("annotations"))
+        for child in suite.get("suites", []):
+            walk(child)
+
+    for suite in report.get("suites", []):
+        walk(suite)
+    return found
+
+
+def check_report(root: Path, report_path: Path, write: bool) -> list[str]:
+    """A whole gate run against the record: `write` retakes it instead."""
+    try:
+        report = json.loads(report_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as err:
+        return [f"{report_path}: no gate report to read ({err})"]
+    compared = report_baselines(report)
+    if not compared:
+        return [f"{report_path}: the run noted no baseline it compared (axe-gallery.ts' record is off, or this isn't a gate run)"]
+    if write:
+        (root / RECORD).write_text(RECORD_HEAD + "".join(f"{name}\n" for name in sorted(compared)), encoding="utf-8")
+        return []
+    record = read_record(root) or set()
+    problems = [
+        f"{name}: the run compared it, but {RECORD} doesn't list it; retake the record (scripts/visual_gate.sh --update)"
+        for name in sorted(compared - record)
+    ]
+    problems += [
+        f"{name}: listed in {RECORD}, but the whole run compared nothing there: the test that took it no longer does; delete the baseline and its line"
+        for name in sorted(record - compared)
+    ]
+    return problems
+
+
 def check(root: Path) -> tuple[list[str], dict[str, int]]:
     found = specs(root)
     names = sorted(found)
@@ -213,6 +313,7 @@ def check(root: Path) -> tuple[list[str], dict[str, int]]:
             problems.append(f"{name}: allowlisted ({kind}) but there is no {VISUAL}/{name}.spec.ts; drop its line")
         elif len(reason.strip()) < 12:
             problems.append(f"{name}: its allowlist line gives no real reason")
+    problems += baseline_problems(root)
     return problems, tally
 
 
@@ -316,6 +417,45 @@ jobs:
         got = run()
         expect("with no CI step running the config, a listed gate spec is an orphan", any(p.startswith("listed-gallery: run by no CI job") for p in got), got)
 
+    # H28: a baseline nothing compares fails; so does a record line with no file.
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        base = root / BASELINES
+        (base / "linux/gallery/01-a").mkdir(parents=True)
+        for name in ("linux/home-dark.png", "linux/gallery/01-a/a-dark.png"):
+            (base / name).write_bytes(b"png")
+        got = baseline_problems(root)
+        expect("baselines with no record fail", len(got) == 1 and "is missing" in got[0], got)
+        (root / RECORD).write_text(RECORD_HEAD + "linux/home-dark.png\nlinux/gallery/01-a/a-dark.png\n", encoding="utf-8")
+        expect("every baseline in the record passes", baseline_problems(root) == [], baseline_problems(root))
+        (base / "linux/gallery/01-a/stale-light.png").write_bytes(b"png")
+        got = baseline_problems(root)
+        expect("a baseline nothing compares fails", any(p.startswith(f"{BASELINES}/linux/gallery/01-a/stale-light.png: no gate test compares") for p in got), got)
+        (base / "linux/gallery/01-a/stale-light.png").unlink()
+        (base / "linux/home-dark.png").unlink()
+        got = baseline_problems(root)
+        expect("a record line with no baseline fails", any("lists linux/home-dark.png, but there is no such baseline" in p for p in got), got)
+        (base / "linux/home-dark.png").write_bytes(b"png")
+
+        def report(*names: str) -> Path:
+            ann = [{"type": "baseline", "description": n} for n in names]
+            data = {"suites": [{"specs": [{"tests": [{"annotations": [], "results": [{"annotations": ann[:1]}]}]}],
+                                "suites": [{"specs": [{"tests": [{"annotations": ann[1:], "results": []}]}]}]}]}
+            path = root / f"report-{len(names)}.json"
+            path.write_text(json.dumps(data), encoding="utf-8")
+            return path
+
+        both = report("linux/home-dark.png", "linux/gallery/01-a/a-dark.png")
+        expect("a whole run that compared the record passes", check_report(root, both, False) == [], check_report(root, both, False))
+        one = report("linux/home-dark.png")
+        got = check_report(root, one, False)
+        expect("a record line the run didn't compare fails", any(p.startswith("linux/gallery/01-a/a-dark.png: listed in") for p in got), got)
+        three = report("linux/home-dark.png", "linux/gallery/01-a/a-dark.png", "linux/new-light.png")
+        got = check_report(root, three, False)
+        expect("a compared baseline the record lacks fails", any(p.startswith("linux/new-light.png: the run compared it") for p in got), got)
+        expect("an empty report fails", check_report(root, report(), False) != [], check_report(root, report(), False))
+        expect("--write retakes the record", check_report(root, one, True) == [] and read_record(root) == {"linux/home-dark.png"}, read_record(root))
+
     expect("GALLERY_SPECS parsing skips comments", gallery_specs(config) == {"listed-gallery"}, gallery_specs(config))
     expect("filters skip options and their values", playwright_filters('playwright test -c x.ts home --grep "a b" --shard=1/4 "$@"') == ["home"],
            playwright_filters('playwright test -c x.ts home --grep "a b" --shard=1/4 "$@"'))
@@ -328,6 +468,18 @@ jobs:
 def main() -> int:
     if "--selftest" in sys.argv:
         return selftest()
+    if "--report" in sys.argv:
+        at = sys.argv.index("--report")
+        if at + 1 >= len(sys.argv):
+            print("usage: scripts/visual_specs_check.py --report <visual-gate.json> [--write]")
+            return 2
+        problems = check_report(ROOT, Path(sys.argv[at + 1]), "--write" in sys.argv)
+        for problem in problems:
+            print(f"visual-baselines: {problem}")
+        if problems:
+            return 1
+        print(f"visual-baselines: {'wrote' if '--write' in sys.argv else 'the run matches'} {RECORD} ({len(read_record(ROOT) or ())} baselines)")
+        return 0
     problems, tally = check(ROOT)
     for problem in problems:
         print(f"visual-specs: {problem}")
@@ -335,7 +487,8 @@ def main() -> int:
         return 1
     total = sum(tally.values())
     print(f"visual-specs: {total} specs: {tally['gallery']} compared by the gallery gate, {tally['regression']} by the regression gate, "
-          f"{tally['named']} named by a CI step; {tally['local']} local by design and {tally['gap']} known gaps ({ALLOW})")
+          f"{tally['named']} named by a CI step; {tally['local']} local by design and {tally['gap']} known gaps ({ALLOW}); "
+          f"{len(baseline_files(ROOT))} baselines, each in the gate's record ({RECORD})")
     return 0
 
 

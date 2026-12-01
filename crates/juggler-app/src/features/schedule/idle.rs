@@ -1,14 +1,15 @@
-//! Idle, defined once (ADR-0039 §2): no AI job starting or answering (the
-//! router's run), and the Mac neither in Low Power Mode nor showing the
-//! low-battery warning (`machine_health`'s readings). `WhenIdle` work
-//! runs only then, or at its deadline.
+//! Idle, defined once (ADR-0039 §2): the AI broker holds nothing back
+//! (no generation running, nothing waiting in lanes 1 to 3, ADR-0041 §6:
+//! lane 4 waiting doesn't count), and the Mac neither in Low Power Mode
+//! nor showing the low-battery warning (`machine_health`'s readings).
+//! `WhenIdle` work runs only then, or at its deadline.
 
 use crate::state::AppState;
 
 /// The power facts idle reads.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Facts {
-    /// An AI job is starting or answering.
+    /// The AI broker runs a generation or has lane 1 to 3 work waiting.
     pub ai_busy: bool,
     /// Low Power Mode is on.
     pub low_power_mode: bool,
@@ -31,7 +32,7 @@ pub fn facts(state: &AppState) -> Facts {
         .ok()
         .and_then(|watch| watch.sampler.snapshot().power);
     Facts {
-        ai_busy: crate::features::ai::run::busy(crate::features::ai::service::shared()),
+        ai_busy: crate::features::ai::service::shared().broker().holds_idle(),
         low_power_mode: power.is_some_and(|p| p.low_power_mode),
         battery_low: power.is_some_and(|p| p.battery_low),
     }

@@ -6,10 +6,11 @@
  * themselves), "Where we looked" (F33) and the choice of how they come
  * in (ADR-0018).
  */
-import { useMemo, useState, type JSX } from "react";
+import { useMemo, useState, type JSX, type ReactNode } from "react";
 import { Disclosure, Radio } from "../components/controls";
 import { SELECTED_CARD } from "../components/controls/selected";
 import { OfferRow, usePlaceOffers } from "../components/PlaceOffers";
+import { IconInfo } from "../components/icons-actions";
 import { listWords } from "../lib/account-terms";
 import { providerDisplayName, sameAsWords, toolFound, versionNotAsked, versionUnchecked } from "../lib/providers";
 import { toolSpec } from "../lib/tools";
@@ -20,6 +21,7 @@ import type { DiscoveredInfo } from "../types/generated/DiscoveredInfo";
 import { colourAt, freeLabel } from "./FreshAccountStep";
 import { FreshRow, type RowProgress } from "./FirstRunFoundRow";
 import type { Placement, Signin } from "./FirstRun";
+import { RecommendedTag } from "../components/Pill";
 
 /** A group's tool, in its header: its version, or that it couldn't be
  * read (0.0.11) or wasn't asked (the bridge), never "not installed". */
@@ -118,7 +120,7 @@ export function FreshGroups({
   // AJ-E1545: installed but not set up is one closed group, nothing ticked;
   // ticking one sets it up in its own folder.
   return (
-    <div className="border-b border-hairline px-5 py-3 last:border-b-0" data-testid="first-run-not-set-up">
+    <div className="px-5 py-3" data-testid="first-run-not-set-up">
       <Disclosure summary={<span className="font-medium">Installed, not set up yet · {fresh.length}</span>}>
         <p className="mt-2 text-meta text-muted">Ticking one sets it up in a folder of its own, and you sign in to it after. Nothing is made until you bring it in.</p>
         {fresh.map((tool, index) => {
@@ -166,15 +168,28 @@ export function DesktopApps({ only = null }: { only?: string | null } = {}): JSX
   // not added yet are offered.
   if (offers.length === 0) return null;
   return (
-    <section className="overflow-hidden rounded-2xl border border-hairline bg-surface" aria-label="Desktop apps" data-testid="first-run-desktop">
+    <section className="overflow-hidden rounded-2xl bg-surface" aria-label="Desktop apps" data-testid="first-run-desktop">
       <h2 className="bg-surface-2 px-5 py-2.5 text-meta font-semibold text-ink">Open now, not added yet</h2>
-      <ul className="divide-y divide-hairline/60">
+      <ul>
         {offers.map((offer) => (
           <OfferRow key={offer.id} offer={offer} onAnswer={(add) => void desktop.answer(offer, add)} />
         ))}
       </ul>
       {desktop.note && <p className="px-5 pb-3 text-xs text-danger">{desktop.note}</p>}
     </section>
+  );
+}
+
+/** AJ-E3613 (D-117 L1): a fact about a setup (a tool not installed yet, a
+ * place the scan only partly checked, a very large folder): the quiet
+ * info glyph beside ink-2 words, never amber; `block`, standing on its
+ * own, on the inset tone without an edge. */
+export function SetupNote({ children, block = false, testId }: { children: ReactNode; block?: boolean; testId?: string }): JSX.Element {
+  return (
+    <span className={"flex items-start gap-2 text-ink-2 " + (block ? "rounded-xl bg-surface-2 px-4 py-3 text-sm" : "mt-0.5 text-xs")} data-tone="note" data-level={1} data-testid={testId}>
+      <IconInfo aria-hidden="true" width={14} height={14} className={"shrink-0 text-muted " + (block ? "mt-0.5" : "mt-px")} />
+      <span>{children}</span>
+    </span>
   );
 }
 
@@ -190,11 +205,12 @@ export function WhereWeLooked({ probes }: { probes: ProbeRowData[] }): JSX.Eleme
           <li key={probe.label} className="leading-relaxed">
             <span className="text-ink">{probe.label}</span>
             <span className="text-muted">: {probe.detail}</span>
+            {/* AJ-E3613: a place the scan couldn't fully check breaks nothing: a note. */}
             {probe.health !== "ok" && (
-              <span className={"block " + (probe.health === "partial" ? "text-warning" : "text-danger")}>
+              <SetupNote>
                 {probe.health === "partial" ? "Partly checked" : "Couldn't check"}
                 {probe.reason ? `: ${probe.reason}` : ""}
-              </span>
+              </SetupNote>
             )}
           </li>
         ))}
@@ -249,7 +265,8 @@ export function PlacementChoice({ tools, one, value, busy, open, onChange }: { t
             <span className="flex flex-col gap-0.5">
               <span id={`first-run-placement-${option.id}-title`} className="text-sm font-medium text-ink">
                 {option.title}
-                {option.id === "in_place" && <span className="ml-1.5 text-xs font-normal text-muted">Recommended</span>}
+                {/* AJ-E3619: the kit's one Recommended (RC-3), its hand-drawn words retired. */}
+                {option.id === "in_place" && <span className="ml-1.5 inline-flex align-middle"><RecommendedTag /></span>}
               </span>
               <span id={`first-run-placement-${option.id}-detail`} className="text-xs leading-relaxed text-muted">{option.detail}</span>
             </span>

@@ -24,6 +24,7 @@ import { THIS_MACHINE, THIS_MACHINE_IN_TEXT } from "../../lib/machine-words";
 import { appByConversation, appByFolder, appKeyOf } from "../../lib/rail-apps";
 import { itemsOf, type RailItem } from "../../lib/rail-items";
 import { placeOf } from "../../lib/project-words";
+import { sessionsCount } from "../../lib/session-count-words";
 import { useRelatedCounts, useRelationCounts } from "../../lib/relation-counts";
 import { useSeen } from "../../lib/seen";
 import { useShownConversations } from "../../lib/shown-apps";
@@ -101,9 +102,12 @@ export function ThisMacPage({ sessions, projects, accounts, now, onOpenSession, 
   const appOf = (item: RailItem): AppModel | null => (apps ? appByRailKey(apps, appKeyOf(item, byConversation, byFolder)) : null);
   const open = items.filter(openHere).length;
   const facts = [
-    status ? <span key="state" className={status.tone}>{status.words}</span> : null,
+    // D-117 (AJ-E3610): the Mac's level said once on the page's head, in
+    // its level's colour: quiet words when there is plenty of room.
+    status ? <span key="state" className={status.tone} data-testid="this-mac-head-level" data-level={status.attention}>{status.words}</span> : null,
     apps ? <span key="apps">{rows.length === 1 ? "1 app" : `${rows.length} apps`}</span> : null,
-    open > 0 ? <span key="open">{open} open</span> : null,
+    // H40 (H12's words): the sessions open here, said as the rail counts them.
+    open > 0 ? <span key="open">{sessionsCount(open)}</span> : null,
   ].filter((fact): fact is JSX.Element => fact !== null);
   return (
     <div className="mx-auto flex h-full min-h-0 w-full max-w-[1440px] flex-col" data-testid="this-mac-page">

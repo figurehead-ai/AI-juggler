@@ -141,9 +141,9 @@ pub enum Setting {
 /// A remote value this app can't take as written: why, and, for a range
 /// past its compiled bounds, the range clamped to them.
 #[derive(Debug, Clone, PartialEq, Eq)]
-struct Unreadable {
-    reason: String,
-    clamped: Option<Setting>,
+pub(crate) struct Unreadable {
+    pub(crate) reason: String,
+    pub(crate) clamped: Option<Setting>,
 }
 
 impl From<&str> for Unreadable {
@@ -191,7 +191,11 @@ impl Control {
 
     /// Parses and checks a remote value; `bucketed` says whether its rule
     /// is limited to rollout buckets.
-    fn remote_value(&self, value: &Value, bucketed: bool) -> Result<Setting, Unreadable> {
+    pub(crate) fn remote_value(
+        &self,
+        value: &Value,
+        bucketed: bool,
+    ) -> Result<Setting, Unreadable> {
         match self {
             Self::Switch { remote, .. } => {
                 let on = value.as_bool().ok_or("a switch takes true or false")?;
@@ -325,6 +329,12 @@ impl SectionSpec {
     #[must_use]
     pub const fn controls(&self) -> &BTreeMap<String, Control> {
         &self.controls
+    }
+
+    /// The newest schema version of the section this app reads.
+    #[must_use]
+    pub const fn schema(&self) -> u32 {
+        self.schema
     }
 
     /// How much of a file's section this app may read (see the module
@@ -767,7 +777,7 @@ pub(crate) enum Reading {
 
 /// A value that only makes the app safer: a switch turned off, or a range
 /// inside the compiled default (compat narrowing).
-fn is_safety(control: &Control, setting: &Setting) -> bool {
+pub(crate) fn is_safety(control: &Control, setting: &Setting) -> bool {
     match (control, setting) {
         (Control::Switch { .. }, Setting::Switch(on)) => !on,
         (Control::Versions { default, .. }, Setting::Versions(range)) => range.within(default),

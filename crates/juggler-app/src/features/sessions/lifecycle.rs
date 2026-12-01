@@ -148,13 +148,14 @@ pub fn forward(state: &Arc<AppState>, event: LifecycleEvent) {
             record.status.as_str(),
         );
     }
-    if ending.is_some() {
+    if let Some(ending) = ending {
+        // AJ-E3704 G7: the files its turns changed, set on its ending once,
+        // off this thread.
+        super::ended::count_edits_later_for(state, &quota_session);
         // rc20: an ask its hooks (or the overdue first report) opened ends
         // with its process, and the UI hears of it.
         state.runtime.process_ended(quota_session.as_str());
         state.runtime.notify(quota_session.as_str(), true);
-    }
-    if let Some(ending) = ending {
         super::restart::after_exit(state, &quota_session, ending);
     }
 }

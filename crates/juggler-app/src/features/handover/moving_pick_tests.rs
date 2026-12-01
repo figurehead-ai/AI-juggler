@@ -352,3 +352,49 @@ fn the_real_check_is_the_profiles_own_evidence() {
         "{words}"
     );
 }
+
+/// AJ-E213 R6: with every App a row of its own in the switch list, Move
+/// works from a desktop profile's row: the row's place id goes into the
+/// move, its offer restarts that profile and asks its app's prompts; the account's
+/// CLI row carries none (a terminal's folder, never a profile found from
+/// the Account).
+#[test]
+fn move_from_a_profile_row_of_the_switch_list_reads_that_profile() {
+    let two = two();
+    two.lists_main("work");
+    crate::settings_policy::app_setting_set_impl(
+        &two.state,
+        crate::features::validation::BETA_SWITCHES_KEY,
+        "1",
+    )
+    .unwrap();
+    let rows: Vec<_> = crate::features::switch::targets::switch_targets_impl(&two.state, "s-1")
+        .unwrap()
+        .into_iter()
+        .filter(|row| row.account_id == "acct-b")
+        .collect();
+    // acct-b's two profiles and its CLI App, each a row.
+    let places: Vec<Option<String>> = rows.iter().map(|row| row.place_id.clone()).collect();
+    assert!(places.contains(&Some(two.id("lab"))), "{places:?}");
+    assert!(places.contains(&Some(two.id("team-b"))), "{places:?}");
+    assert!(places.contains(&None), "{places:?}");
+    for name in ["lab", "team-b"] {
+        let row = rows
+            .iter()
+            .find(|row| row.place_id.as_deref() == Some(two.id(name).as_str()))
+            .unwrap();
+        let sides = sides(&two.state, "s-1", &row.recipe_id, row.place_id.as_deref()).unwrap();
+        assert!(sides.stop.is_none(), "{:?}", sides.stop);
+        assert_eq!(
+            sides.target_place.as_ref().map(|p| &p.0),
+            Some(&two.id(name))
+        );
+        let offer = offer_of(&two.state, &sides, &Scripted::default());
+        let shown = place_name(&two.state, &sides.target_place.as_ref().unwrap().1);
+        assert!(offer.restarts.contains(&shown), "{name}: {offer:?}");
+        assert_eq!(offer.prompts_app.as_deref(), Some("claude-app"), "{name}");
+    }
+    let cli = rows.iter().find(|row| row.place_id.is_none()).unwrap();
+    let sides = sides(&two.state, "s-1", &cli.recipe_id, None).unwrap();
+    assert!(sides.target_place.is_none());
+}

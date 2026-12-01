@@ -42,6 +42,12 @@ fn call(command: &str, failed: bool, kind: Option<&str>) -> TurnCallInfo {
         failed,
         result_kind: kind.map(str::to_owned),
         at_ms: None,
+        tasks: None,
+        call_id: None,
+        detail: None,
+        plan: None,
+        shipped: Vec::new(),
+        images: None,
     }
 }
 
@@ -61,6 +67,8 @@ fn agent(calls: Vec<TurnCallInfo>) -> TurnInfo {
         at_ms: None,
         model: None,
         redacted: 0,
+        usage: None,
+        linked_prs: Vec::new(),
     }
 }
 

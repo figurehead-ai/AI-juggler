@@ -35,8 +35,10 @@ export interface OpenRequest {
    * `subagents`, `usage` (an Account) and `tasks` (an App's), each with
    * its `id`; from its View menu (AJ-E3519) `settings`, its `id` the
    * pane (`the-floor`); (AJ-E3712) `home`: Home's feed, where several
-   * calm items told as one notification are. */
-  page: "this_mac" | "notifications" | "home" | "app" | "conversation" | "subagents" | "usage" | "pool" | "tasks" | "settings" | null;
+   * calm items told as one notification are; (AJ-E3405) `reply` with a
+   * `session_id`: a notification's own click, its quick reply while the
+   * session waits on the user. */
+  page: "this_mac" | "notifications" | "home" | "app" | "conversation" | "subagents" | "usage" | "pool" | "tasks" | "settings" | "reply" | null;
   /** AJ-E1515: the paired Mac the session runs on (absent: this one). */
   machine_id?: string | null;
   /** What `page` opens: an App's id, `<account>/<id>` of another app's

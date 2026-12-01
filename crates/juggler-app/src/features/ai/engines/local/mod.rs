@@ -742,6 +742,7 @@ impl Local {
                     input: None,
                     output: Some(tokens),
                 },
+                calls: Vec::new(),
             })),
             Ok(Answer::Error {
                 id: Some(got),

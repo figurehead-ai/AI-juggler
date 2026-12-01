@@ -35,16 +35,26 @@ async function openSession(page: Page, id = "sess-live-1") {
   await expect(page.locator(".xterm-helper-textarea")).toHaveCount(1, { timeout: 10_000 });
 }
 
-/** Where focus and the caret are: the ⊖ stays while there's no caret. */
+/**
+ * Where focus and the caret are: the ⊖ stays while there's no caret. A
+ * field here is one that takes text (and so a caret and the mark): a
+ * focused radio or checkbox is an <input> but holds neither (New
+ * project starts the keyboard on its checked folder card since
+ * AJ-E3619 rank 24, d522261e4).
+ */
 const caretState = (page: Page) =>
   page.evaluate(() => {
     const active = document.activeElement as HTMLElement | null;
     const selection = document.getSelection();
     const at = selection?.anchorNode ?? null;
     const host = at instanceof Element ? at : (at?.parentElement ?? null);
+    const noText = ["radio", "checkbox", "button", "submit", "reset", "range", "color", "file", "image", "hidden"];
     return {
       focus: active?.tagName ?? null,
-      fieldFocused: active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement || !!active?.isContentEditable,
+      fieldFocused:
+        (active instanceof HTMLInputElement && !noText.includes(active.type)) ||
+        active instanceof HTMLTextAreaElement ||
+        !!active?.isContentEditable,
       type: selection?.type ?? "None",
       editable: !!host && (host.isContentEditable || !!host.closest("input, textarea")),
     };
@@ -112,7 +122,8 @@ test("a terminal whose frame moves gives focus up and takes it back, so the ⊖ 
 test("a dialog opened from a focused terminal takes focus from it", async ({ page }) => {
   await openSession(page);
   await page.locator(".xterm-helper-textarea").focus();
-  // ⌘⇧N: New project, whose sheet sets no first focus of its own.
+  // ⌘⇧N: New project, whose sheet starts the keyboard on its checked
+  // folder card (a radio: focus inside the dialog, no text caret).
   await page.keyboard.press("Meta+Shift+N");
   const dialog = page.locator('[aria-modal="true"]');
   await expect(dialog).toHaveCount(1);
@@ -123,10 +134,18 @@ test("a dialog opened from a focused terminal takes focus from it", async ({ pag
 test("keys typed while a moved terminal lets focus go all reach it, in order", async ({ page }) => {
   await openSession(page);
   await page.evaluate(() => {
-    const seams = window as unknown as { __AIJ_TERMINALS__: Record<string, { term: { onData: (on: (data: string) => void) => void } }>; __typed: string[] };
+    const seams = window as unknown as { __AIJ_TERMINALS__: Record<string, { term: { onData: (on: (data: string) => void) => void } }>; __typed: string[]; __letGo: boolean };
     seams.__typed = [];
+    seams.__letGo = false;
     seams.__AIJ_TERMINALS__["sess-live-1"]!.term.onData((data) => seams.__typed.push(data));
-    document.querySelector<HTMLTextAreaElement>(".xterm-helper-textarea")!.focus();
+    const field = document.querySelector<HTMLTextAreaElement>(".xterm-helper-textarea")!;
+    field.focus();
+    // H27 (0.5.3 CI flake): the gap lasts CARET_REFOCUS_MS (250 ms), and a
+    // poll of document.activeElement could sample before it and after it
+    // on a busy runner, never inside. The blur itself is the condition:
+    // recorded as it happens, it can't be missed. No relatedTarget: focus
+    // went to nothing, not to another field.
+    field.addEventListener("blur", (event) => (seams.__letGo ||= event.relatedTarget === null), { once: true });
   });
   await page.getByTestId("terminal").evaluate((terminal) => {
     const line = document.createElement("p");
@@ -135,7 +154,7 @@ test("keys typed while a moved terminal lets focus go all reach it, in order", a
     terminal.closest(".min-h-0.flex-1.flex-col, .flex-1")!.parentElement!.append(line);
   });
   // The gap: focus is on nothing until the terminal takes it back.
-  await expect.poll(() => page.evaluate(() => document.activeElement === document.body), { timeout: 2000 }).toBe(true);
+  await page.waitForFunction(() => (window as unknown as { __letGo: boolean }).__letGo, null, { timeout: 5000 });
   await page.keyboard.type("ls -la");
   await page.keyboard.press("ArrowUp");
   await page.keyboard.press("Enter");

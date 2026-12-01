@@ -183,6 +183,9 @@ describe("a driven session's page", () => {
   // with no turns held yet it points at the conversation's earlier ones.
   it("points at the earlier turns when none are held yet", async () => {
     seams().__AIJ_RUNTIME__ = { "sess-1": { ...view([]), items: [] } };
+    // AJ-E3401 R5: no transcript to read yet (with one, its turns are
+    // drawn here, the session page's own).
+    Object.assign(window, { __AIJ_FIXTURE__: { last_messages: {} } });
     const session = instance({ id: "sess-1", account_id: "acc-1", conversation_id: "conv-1", project_id: null, runtime: view([]).runtime });
     const opened: string[] = [];
     const { findByTestId } = render(
@@ -194,6 +197,7 @@ describe("a driven session's page", () => {
     expect(earlier.textContent).toContain("Earlier turns are in its conversation.");
     fireEvent.click(earlier.querySelector("button")!);
     expect(opened).toEqual(["acc-1/conv-1"]);
+    Reflect.deleteProperty(window, "__AIJ_FIXTURE__");
   });
 
   // Lab 2: in a folder whose trust isn't answered yet, Open in terminal

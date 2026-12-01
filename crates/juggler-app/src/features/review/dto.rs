@@ -87,6 +87,12 @@ pub struct TurnReviewInfo {
     /// The model's lines, when the Beta wrote them (they replace nothing:
     /// each file's `about`, and this).
     pub ai: Option<ReviewAiInfo>,
+    /// `true` when the model's lines are still being written after the
+    /// window's wait (ADR-0041 §6, amended): they come as
+    /// `review://lines`. Absent otherwise.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub lines_coming: Option<bool>,
 }
 
 /// What the model added (the Beta, D-149), after the shared guard and

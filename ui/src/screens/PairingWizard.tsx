@@ -9,6 +9,15 @@ import { keepTabInside, useDialogFocus } from "../components/form";
 import { SELECTED_CARD } from "../components/controls/selected";
 import { DialogFooter, DialogFrame, DialogOverlay } from "../components/DialogFrame";
 import { Failure } from "./pairing/Failure";
+import { StepMarks } from "../components/StepMarks";
+import { LogoTile } from "../components/ToolLogo";
+import { IconComputer } from "../components/icons-actions";
+import { IconEye } from "../components/watches/watch-icons";
+import { IconPlay } from "../components/icons-controls";
+import { RadioCard, RadioCards } from "../components/controls";
+import { RecommendedTag } from "../components/Pill";
+import { Alert } from "../components/Alert";
+import { MACHINE_WORD, THIS_MACHINE, THIS_MACHINE_IN_TEXT } from "../lib/machine-words";
 
 /** Which side of pairing this Mac is on. */
 export type PairingMode = "host" | "join";
@@ -180,7 +189,7 @@ export function PairingWizard({
   return (
     <DialogOverlay ref={dialogRef} className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
       <DialogFrame
-        className="rounded-card border border-hairline bg-surface shadow-dialog w-full max-w-lg"
+        className="rounded-card border border-hairline bg-surface shadow-dialog w-full max-w-[560px]"
         onKeyDown={(event) => keepTabInside(dialogRef.current, event)}
         role="dialog"
         aria-modal="true"
@@ -192,19 +201,25 @@ export function PairingWizard({
         footerClassName="flex flex-wrap items-center justify-end gap-2 px-5 py-3"
         headerClassName="px-5 pt-5"
         header={
-          <div className="flex flex-col gap-2">
-            <h3 id="pairing-title" className="text-base font-semibold">
-              {title}
-            </h3>
-            <StepIndicator step={step} />
+          // AJ-E3619 (D-126 batch 1, rank 9): the dialog anatomy's icon
+          // tile, title and one line, then the kit's step marks (WIZ-1).
+          <div className="flex flex-col gap-3.5">
+            <div className="flex items-start gap-3">
+              <LogoTile icon={IconComputer} size={40} on />
+              <div className="flex min-w-0 flex-col">
+                <h3 id="pairing-title" className="type-section">
+                  {title}
+                </h3>
+                <p className="type-help mt-0.5">{mode === "host" ? `Pair another ${MACHINE_WORD} with this one, directly over your network` : `Pair ${THIS_MACHINE_IN_TEXT} with another, directly over your network`}</p>
+              </div>
+            </div>
+            <StepMarks steps={["Find", "Verify", "Permissions"]} step={typeof step === "number" ? step - 1 : step === "done" ? 3 : 0} testId="pairing-steps" />
           </div>
         }
       >
 
         {error && (
-          <p className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-xs text-danger" role="alert">
-            {error}
-          </p>
+          <Alert level="broken">{error}</Alert>
         )}
 
         {step === 1 && mode === "host" && (
@@ -275,44 +290,6 @@ export function PairingWizard({
   );
 }
 
-function StepIndicator({ step }: { step: 1 | 2 | 3 | "done" | "failed" }): JSX.Element {
-  const names = ["Find", "Verify", "Permissions"];
-  const current = typeof step === "number" ? step : step === "done" ? 4 : 0;
-  return (
-    <ol className="flex items-center gap-2 text-label" aria-label="Pairing steps">
-      {names.map((name, index) => {
-        const number = index + 1;
-        const state = number < current ? "done" : number === current ? "current" : "todo";
-        return (
-          <li
-            key={name}
-            className={
-              "flex items-center gap-1.5 " +
-              (state === "current" ? "font-semibold text-ink" : "text-muted")
-            }
-            aria-current={state === "current" ? "step" : undefined}
-          >
-            <span
-              aria-hidden="true"
-              className={
-                "flex h-4 w-4 items-center justify-center rounded-full border text-label " +
-                (state === "current"
-                  ? "border-transparent bg-accent-soft text-accent-hi"
-                  : state === "done"
-                    ? "border-success/40 text-success"
-                    : "border-hairline")
-              }
-            >
-              {state === "done" ? "✓" : number}
-            </span>
-            {name}
-            {index < names.length - 1 && <span aria-hidden="true" className="text-muted">→</span>}
-          </li>
-        );
-      })}
-    </ol>
-  );
-}
 
 function useCountdown(until: number | null): string | null {
   const [now, setNow] = useState(Date.now());
@@ -337,23 +314,18 @@ function HostFind({
   const code = state?.code ?? null;
   return (
     <div className="flex flex-col gap-3" data-testid="pairing-host-find">
-      <p className="text-xs leading-relaxed text-ink-2">
-        On the other machine, open Fleet, choose <span className="font-medium text-ink">Join a machine</span>,
-        pick this Mac and enter this code:
+      <p className="text-body text-ink-2">
+        On the other {MACHINE_WORD}, open Fleet, choose <span className="font-medium text-ink">Join a machine</span>,
+        pick {THIS_MACHINE_IN_TEXT} and enter this code.
       </p>
       {state?.reason === "mismatch" || state?.reason === "cancelled" ? (
-        <p
-          className="rounded-lg border border-warning/40 px-3 py-2 text-xs"
-          role="status"
-          data-testid="pairing-notice"
-          data-reason={state.reason}
-        >
+        <Alert level="info" testId="pairing-notice" data-reason={state.reason}>
           {state.reason === "mismatch"
-            ? "⚠ That code didn't match — here's a new one."
+            ? "That code didn't match, so here's a new one."
             : "Pairing was cancelled on one of the machines. The code below still works."}
-        </p>
+        </Alert>
       ) : null}
-      <div className="flex flex-col items-center gap-1 rounded-lg border border-hairline bg-canvas py-4">
+      <div className="flex flex-col items-center gap-1.5 rounded-xl bg-surface-2 py-5">
         <p
           className="font-mono text-3xl font-semibold tracking-[0.3em] text-ink"
           aria-label={code ? `Pairing code ${code.replace(/\s/g, "").split("").join(" ")}` : "Getting a code"}
@@ -363,12 +335,16 @@ function HostFind({
           {code ?? "··· ···"}
         </p>
         {left !== null && (
-          <p className="text-label text-muted" data-testid="pairing-countdown">
-            Code works for {left}
+          <p className="text-meta text-muted" data-testid="pairing-countdown">
+            Works for {left}
           </p>
         )}
       </div>
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex items-center gap-3">
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="text-body font-medium text-ink">Or send a pairing link</span>
+          <span className="text-meta text-muted">It carries {THIS_MACHINE_IN_TEXT}'s fingerprint too, so the other {MACHINE_WORD} checks it for you.</span>
+        </span>
         <Button
           size="sm"
           variant="secondary"
@@ -381,17 +357,15 @@ function HostFind({
           }}
           data-testid="pairing-copy-link"
         >
-          {copied ? "Copied" : "Copy pairing link"}
+          {copied ? "Copied" : "Copy link"}
         </Button>
-        <span className="flex-1 text-label leading-relaxed text-muted">
-          The link also carries this Mac's fingerprint, so the other machine checks it for you.
-        </span>
       </div>
-      <p className="text-label text-muted" role="status">
-        Waiting for the other machine…
-      </p>
       <DialogFooter>
-        <Button variant="secondary" onClick={onCancel} data-autofocus>
+        <p className="mr-auto flex items-center gap-2 text-meta text-ink-2" role="status">
+          <span aria-hidden="true" className="size-2 rounded-full bg-live" />
+          Waiting for the other {MACHINE_WORD}…
+        </p>
+        <Button variant="ghost" onClick={onCancel} data-autofocus>
           Cancel
         </Button>
       </DialogFooter>
@@ -622,6 +596,8 @@ function JoinFind({
   );
 }
 
+/** AJ-E3619 (D-126 batch 1, rank 9): the two fingerprints on the inset
+ * tone, side by side, the one to check first; "They match" the primary. */
 function Verify({
   state,
   selfLabel,
@@ -636,41 +612,39 @@ function Verify({
   onMatch: () => void;
 }): JSX.Element {
   return (
-    <div className="flex flex-col gap-3" data-testid="pairing-verify">
-      <p className="text-xs leading-relaxed text-ink-2">
-        The code matched. Now check you're pairing with the right machine: the
-        fingerprint below must match the one Fleet shows on{" "}
-        <span className="font-medium text-ink">{state.peer_label}</span> under This Mac.
+    <div className="flex flex-col gap-4" data-testid="pairing-verify">
+      <p className="text-body text-ink-2">
+        The code matched. Check it's the right {MACHINE_WORD}: Fleet on <span className="font-medium text-ink">{state.peer_label}</span> shows the
+        same fingerprint under {THIS_MACHINE}.
       </p>
-      <div className="flex flex-col gap-1 rounded-lg border border-hairline bg-canvas p-3">
-        <p className="text-section font-semibold text-ink">The other machine</p>
-        <p className="text-sm font-semibold" data-testid="pairing-peer-label">
-          {state.peer_label}
-        </p>
-        <code
-          className="font-mono text-sm tracking-wide text-ink"
-          aria-label={`Its fingerprint ${state.peer_fingerprint ?? ""}`}
-          data-testid="pairing-peer-fingerprint"
-        >
-          {state.peer_fingerprint}
-        </code>
-      </div>
-      <p className="text-label leading-relaxed text-muted">
-        It shows this Mac as <span className="font-medium text-ink">{selfLabel}</span> ·{" "}
-        <span className="font-mono">{selfFingerprint}</span>
-      </p>
+      <dl className="grid grid-cols-1 gap-2 @container sm:grid-cols-2">
+        <div className="flex flex-col gap-1 rounded-xl bg-surface-2 px-4 py-3">
+          <dt className="text-meta text-muted" data-testid="pairing-peer-label">
+            {state.peer_label}
+          </dt>
+          <dd className="font-mono text-body tracking-wide text-ink" aria-label={`Its fingerprint ${state.peer_fingerprint ?? ""}`} data-testid="pairing-peer-fingerprint">
+            {state.peer_fingerprint}
+          </dd>
+        </div>
+        <div className="flex flex-col gap-1 rounded-xl bg-surface-2 px-4 py-3">
+          <dt className="text-meta text-muted">{selfLabel} ({THIS_MACHINE_IN_TEXT})</dt>
+          <dd className="font-mono text-body tracking-wide text-ink-2">{selfFingerprint}</dd>
+        </div>
+      </dl>
       <DialogFooter>
-        <Button variant="secondary" onClick={onBack} data-testid="pairing-mismatch">
-          They don't match — cancel
+        <Button variant="ghost" className="mr-auto" onClick={onBack} data-testid="pairing-mismatch">
+          They don't match
         </Button>
         <Button variant="primary" onClick={onMatch} data-autofocus data-testid="pairing-fingerprints-match">
-          Fingerprints match
+          They match
         </Button>
       </DialogFooter>
     </div>
   );
 }
 
+/** AJ-E3619: the two access levels as choice cards with an icon each,
+ * the safe one recommended and chosen; the primary names the outcome. */
 function Permissions({
   peerLabel,
   permission,
@@ -686,52 +660,23 @@ function Permissions({
   onBack: () => void;
   onPair: () => void;
 }): JSX.Element {
-  const options: Array<{ id: PairPermission; title: string; body: string }> = [
-    {
-      id: "view",
-      title: "View only",
-      body: `${peerLabel} can see this Mac's accounts, apps, sessions and usage — it can't change anything.`,
-    },
-    {
-      id: "control",
-      title: "View + control",
-      body: `${peerLabel} can also start and stop work here, using Launch settings that already exist on this Mac — it can never read credentials.`,
-    },
-  ];
   return (
-    <div className="flex flex-col gap-3" data-testid="pairing-permissions">
-      <p className="text-xs text-ink-2">What may {peerLabel} do on this Mac?</p>
-      <div role="radiogroup" aria-label={`What ${peerLabel} may do on this Mac`} className="flex flex-col gap-2">
-        {options.map((option) => (
-          <label
-            key={option.id}
-            className={
-              "flex items-start gap-2.5 rounded-lg border px-3 py-2.5 " +
-              (permission === option.id ? SELECTED_CARD : "border-hairline")
-            }
-            data-testid={`pairing-permission-${option.id}`}
-          >
-            <Radio
-              name="pairing-permission"
-              className="mt-0.5"
-              checked={permission === option.id}
-              onChange={() => onChange(option.id)}
-              data-autofocus={permission === option.id ? true : undefined}
-            />
-            <span className="flex flex-col gap-0.5">
-              <span className="text-sm font-medium">{option.title}</span>
-              <span className="text-label leading-relaxed text-muted">{option.body}</span>
-            </span>
-          </label>
-        ))}
-      </div>
-      <p className="text-label text-muted">You can unpair it any time in Fleet.</p>
+    <div className="flex flex-col gap-4" data-testid="pairing-permissions">
+      <p className="text-body text-ink-2">What may {peerLabel} do on {THIS_MACHINE_IN_TEXT}? You can change it or unpair any time in Fleet.</p>
+      <RadioCards label={`What ${peerLabel} may do on ${THIS_MACHINE_IN_TEXT}`} value={permission} onChange={(next) => onChange(next === "control" ? "control" : "view")}>
+        <RadioCard value="view" align="start" logo={<LogoTile icon={IconEye} size={40} on={permission === "view"} />} title="View only" sub={`Sees ${THIS_MACHINE_IN_TEXT}'s accounts, apps, sessions and usage; changes nothing.`} testId="pairing-permission-view">
+          <span className="mt-1.5 flex">
+            <RecommendedTag />
+          </span>
+        </RadioCard>
+        <RadioCard value="control" align="start" logo={<LogoTile icon={IconPlay} size={40} on={permission === "control"} />} title="View and control" sub={`Also starts and stops work here with the launch settings already on ${THIS_MACHINE_IN_TEXT}. Never reads a sign-in.`} testId="pairing-permission-control" />
+      </RadioCards>
       <DialogFooter>
-        <Button variant="secondary" onClick={onBack}>
+        <Button variant="ghost" onClick={onBack}>
           Back
         </Button>
         <Button variant="primary" disabled={busy} onClick={onPair} data-testid="pairing-pair">
-          Pair
+          Pair with {peerLabel}
         </Button>
       </DialogFooter>
     </div>

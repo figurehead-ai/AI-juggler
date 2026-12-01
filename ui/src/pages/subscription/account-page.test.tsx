@@ -95,11 +95,13 @@ describe("D-62 the Account page", () => {
     show(daysOut(3));
     const chip = await screen.findByTestId("renewal-chip");
     expect(chip.dataset.tier).toBe("warning");
-    expect(chip.textContent).toContain("⚠ Renews in 3 days");
+    expect(chip.textContent).toContain("Renews in 3 days");
+    expect(within(chip).getByTestId("renewal-glyph").getAttribute("class")).toContain("text-muted");
     expect(screen.getByTestId("page-facts").textContent).not.toContain("Renews");
     cleanup();
     show(daysOut(-2));
-    expect((await screen.findByTestId("renewal-chip")).textContent).toContain("⛔ Renewal date passed");
+    // H35: passed is still a note: the quiet glyph, never the red ⛔ emoji.
+    expect((await screen.findByTestId("renewal-chip")).textContent).toBe("Renewal date passed");
     cleanup();
     show(daysOut(40));
     await waitFor(() => expect(screen.getByTestId("page-facts").textContent).toContain("Renews"));

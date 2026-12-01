@@ -12,6 +12,7 @@
  * buttons, ↑/↓ roving focus, no nested interactives.
  */
 import { RoomChip } from "./RoomChip";
+import { FoldChevron } from "./controls/FoldChevron";
 import { runwayDetail } from "./AccountRunway";
 import { roomMarkFrom } from "../lib/room-mark";
 import { forecastWords } from "../lib/quotaWindow";
@@ -20,12 +21,12 @@ import { noteSwitchPick } from "../lib/ipc/switchExecute";
 import { statsEvent } from "../lib/ipc/usage-stats";
 import type { SwitchTargetData } from "../lib/ipc/switch-targets";
 import { lowRoomWords, ROOM_ORDER_WORDS, outOfRoomConsequence, outOfRoomWords } from "../lib/room";
-import { DESKTOP_ONLY, roomless, type TargetRoom } from "../lib/room-targets";
+import { roomless, type TargetRoom } from "../lib/room-targets";
 import { creditsConsequence, usingCreditsWords } from "../lib/credits";
 import { useTargetApp, type TargetApp } from "../lib/apps";
 import { afterColon, BadgeLine, RoomTag, SuggestedTag, TargetButton, TargetLogo } from "./switch/TargetCard";
 
-/** "Suggested": the one with the most room (the one order by room). One
+/** "Recommended" (AJ-E3619): the one with the most room (the one order by room). One
  * look everywhere (TAG-5): the accent tag. */
 export function SuggestedMark({ className = "" }: { className?: string }): JSX.Element {
   return (
@@ -130,8 +131,10 @@ export function SwitchTargetRows({
     <div className="flex flex-col gap-3" data-testid="switch-target-rows">
       <div className="flex items-baseline justify-between gap-3">
         <p className="type-section">Ranked for you</p>
-        <button type="button" aria-expanded={whyOpen} className="rounded text-meta font-medium text-accent-hi outline-none hover:underline focus-visible:ring-2 focus-visible:ring-accent" onClick={() => setWhyOpen((open) => !open)}>
+        <button type="button" aria-expanded={whyOpen} className="inline-flex items-center gap-1 rounded text-meta font-medium text-accent-hi outline-none hover:underline focus-visible:ring-2 focus-visible:ring-accent" onClick={() => setWhyOpen((open) => !open)}>
           Why this order?
+          {/* AJ-E3614 (D-117 point 3): a "Why?" tip keeps its chevron. */}
+          <FoldChevron open={whyOpen} />
         </button>
       </div>
       {whyOpen && (
@@ -148,7 +151,7 @@ export function SwitchTargetRows({
       )}
       <ul ref={listRef} onKeyDown={onKeyDown} aria-label="Switch destinations, ranked" className="flex flex-col gap-2.5">
         {targets.map((target) => (
-          <TargetRow key={`${target.recipe_id}${target.place_id ?? ""}`} target={target} saidOnce={notYet} app={appOf({ folder: target.account_id, tool: target.provider, label: target.account_label, placeId: target.place_id ?? null })} whyOpen={whyOpen} onPick={() => pick(target)} />
+          <TargetRow key={`${target.recipe_id}${target.place_id ?? ""}`} target={target} saidOnce={notYet} app={appOf({ folder: target.account_id, tool: target.provider, label: target.account_label, placeId: target.place_id ?? null, appId: target.app_id ?? null })} whyOpen={whyOpen} onPick={() => pick(target)} />
         ))}
       </ul>
       <p className="text-meta text-ink-2">What carries is checked for each pair of tools, never assumed.</p>
@@ -202,13 +205,12 @@ function TwoTags({ room, suggested }: { room: TargetRoom | null; suggested: bool
   );
 }
 
-/** Under the badge: the room in words, a desktop-only sign-in, and what
- * doesn't carry to another tool. */
+/** Under the badge: the room in words (its own App's, or "Not signed
+ * in", AJ-E213), and what doesn't carry to another tool. */
 function RowDetail({ target }: { target: SwitchTargetData & { room?: TargetRoom } }): JSX.Element {
   return (
     <>
       {target.room && <RoomLine name={target.room.account ?? target.account_label} room={target.room} chip={false} />}
-      {target.signed_out && target.desktop && <span data-testid="target-sign-in">{DESKTOP_ONLY}</span>}
       {target.cross_provider && target.drops.length > 0 && <span data-testid="target-drop-list">Doesn't carry: {afterColon(target.drops)}</span>}
     </>
   );

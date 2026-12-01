@@ -35,6 +35,7 @@ export const DEFAULT_BINDINGS: Partial<Record<ShortcutId, Binding>> = {
   notifications: b("KeyN", { alt: true }),
   "toggle-rail": b("KeyB"),
   bot: b("KeyJ"),
+  "side-panel": b("KeyB", { alt: true }),
   inspector: b("KeyI", { shift: true }),
   theme: b("KeyL", { shift: true }),
   undo: b("KeyZ"),
@@ -83,9 +84,12 @@ export const FIXED_WHY: Partial<Record<ShortcutId, string>> = {
   "page-action": "⌘↩ is the button's own key, where a page offers one.",
   "epoch-resume": "The switch graph's own key, on its open epoch.",
   "subagents-search": "/ is search's key in a list, as in Settings and the docs.",
+  "conversation-find": "⌘F is find's key on a page, as in the terminal and a browser.",
   "home-next": "Two keys each: J and ↓.",
   "home-prev": "Two keys each: K and ↑.",
   "home-open": "↩ is the row's own key.",
+  "feed-page": "Page Down and Page Up move post by post, as in any feed.",
+  "feed-leave": "⌃End and ⌃Home leave a feed, as in any feed.",
   "go-to": "Chosen in Settings › Desktop apps, as it works from any app.",
 };
 

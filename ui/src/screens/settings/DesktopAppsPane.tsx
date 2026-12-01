@@ -10,14 +10,12 @@
  */
 import { openApp } from "../../lib/apps";
 import { useEffect, useId, useState, type JSX } from "react";
-import { Button, Chip } from "../../components/primitives";
-import { appSettingGet, appSettingSet, osAccessList, osAccessOpenSettings, osAccessRequest } from "../../lib/ipc/settings";
+import { Button } from "../../components/primitives";
+import { appSettingGet, appSettingSet } from "../../lib/ipc/settings";
 import { errorText } from "../../lib/bridge";
-import type { OsAccessInfo } from "../../types/generated/OsAccessInfo";
 import { useConversations } from "../../lib/conversations";
 import { appsFound, foundWords, setAppShown, useHiddenApps } from "../../lib/desktop-apps";
 import { setShowLastMessages, showLastMessages } from "../../lib/last-messages";
-import { accessCard, watchAccess } from "../../lib/osAccess";
 import { AppIcon } from "../../components/AppIcon";
 import { MenuItem, RowMenu } from "../../components/RowMenu";
 import { IconMessage, IconMore } from "../../components/icons-canvas";
@@ -28,6 +26,7 @@ import { askQuit, askRestart } from "../../components/RestartApp";
 import { placesForget, placesKeepAlive, placesOpen, type KnownPlaceInfo } from "../../lib/ipc/places";
 import { usePlaceOffers } from "../../components/PlaceOffers";
 import { FoundOnThisMac, ForgottenRow, type Forgotten, type Offers } from "./DesktopAppsOffers";
+import { ExactWindowRow } from "./ExactWindowRow";
 import { placeWords, useKnownPlaces } from "../../lib/places";
 import { useFindProfiles } from "../../lib/find-profiles";
 import { appName, desktopProfile } from "../../lib/app-name";
@@ -41,7 +40,6 @@ import { MovingSection } from "./MovingSection";
 import { MovesSection } from "./MovesSection";
 import { IconKeyboard } from "../../components/icons-menu";
 import { IconTerminal } from "../../components/icons";
-import { IconWindow } from "../../components/icons-places";
 
 /** AJ-E2102: Go to it may select a session's tab in Terminal or iTerm;
  * off until turned on here. */
@@ -79,50 +77,6 @@ function ShowSessionsFrom(): JSX.Element {
         </li>
       )}
     </PaneSection>
-  );
-}
-
-/** The exact window: Accessibility (and System Events), asked for here. */
-function ExactWindowRow(): JSX.Element {
-  const [entry, setEntry] = useState<OsAccessInfo | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    const load = () => void osAccessList().then((list) => setEntry(list.find((item) => item.id === "focus") ?? null), () => null);
-    load();
-    return watchAccess(load);
-  }, []);
-  const card = entry ? accessCard(entry) : null;
-  const act = () => {
-    if (!entry || !card?.primary) return;
-    setError(null);
-    const step = card.primary.action === "request" ? osAccessRequest(entry.id) : osAccessOpenSettings(entry.id).then(() => osAccessList());
-    void step.then((list) => setEntry(list.find((item) => item.id === "focus") ?? null), (cause) => setError(errorText(cause)));
-  };
-  return (
-    <SettingRow icon={IconWindow}
-      title="Bring the exact window to the front"
-      // 0.5.1 F23: setup asks for these two on two cards; this row is On
-      // when both are, from the same reads.
-      description="Needs Accessibility, and Automation of System Events. Without them, Go to it brings the right app forward, and you pick the window."
-      testId="desktop-exact-window"
-      control={
-        entry === null ? (
-          <Chip tone="neutral">Not on this computer</Chip>
-        ) : card?.state === "allowed" ? (
-          <Chip tone="success">On</Chip>
-        ) : (
-          <Button size="sm" variant="secondary" onClick={act} data-testid="desktop-exact-window-setup">
-            {card?.primary?.action === "request" ? "Set up…" : "Open System Settings"}
-          </Button>
-        )
-      }
-    >
-      {error && (
-        <span className="text-xs text-danger" role="alert">
-          {error}
-        </span>
-      )}
-    </SettingRow>
   );
 }
 
@@ -285,8 +239,8 @@ export function PlaceRow({ place, name: named, linked = true, onForgot }: { plac
         </>
       }
     >
-      {place.paused && <RowNote tone="warning">Open it to start it and keep it alive again.</RowNote>}
-      {place.cannot_start && <RowNote tone="warning">{`Can't be started from here: ${place.cannot_start}.`}</RowNote>}
+      {place.paused && <RowNote tone="note" testId="desktop-place-paused">Open it to start it and keep it alive again.</RowNote>}
+      {place.cannot_start && <RowNote tone="note" testId="desktop-place-cannot-start">{`Can't be started from here: ${place.cannot_start}.`}</RowNote>}
       {error && <RowNote tone="warning">{error}</RowNote>}
     </SettingRow>
   );

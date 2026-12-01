@@ -11,10 +11,9 @@
 //! - AI Juggler itself makes no network request here: `gh` does, as the
 //!   user's tool, with the owner, the repository and the number only.
 
-use std::io::Read;
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use super::dto::TaskDetail;
 use crate::commands::lock_storage_arc;
@@ -88,7 +87,8 @@ fn plain(word: &str) -> bool {
 /// Runs `gh api repos/<owner>/<repo>/issues/<n>` for the title and state;
 /// `None` when it can't (offline, signed out, no `gh`, too slow).
 fn ask_gh(gh: &PathBuf, owner: &str, repo: &str, number: u64) -> Option<(String, String)> {
-    let mut child = std::process::Command::new(gh)
+    let mut command = std::process::Command::new(gh);
+    command
         .args([
             "api",
             &format!("repos/{owner}/{repo}/issues/{number}"),
@@ -96,37 +96,11 @@ fn ask_gh(gh: &PathBuf, owner: &str, repo: &str, number: u64) -> Option<(String,
             "[.title, (if .pull_request.merged_at then \"merged\" else .state end)] | @tsv",
         ])
         .env("GH_PROMPT_DISABLED", "1")
-        .env("GH_NO_UPDATE_NOTIFIER", "1")
-        .stdin(std::process::Stdio::null())
-        .stdout(std::process::Stdio::piped())
-        .stderr(std::process::Stdio::null())
-        .spawn()
-        .ok()?;
-    let deadline = Instant::now() + TIMEOUT;
-    let status = loop {
-        match child.try_wait() {
-            Ok(Some(status)) => break status,
-            Ok(None) if Instant::now() < deadline => {
-                // poll: a look-up the user clicked, bounded by TIMEOUT.
-                std::thread::sleep(Duration::from_millis(50));
-            }
-            _ => {
-                let _ = child.kill();
-                let _ = child.wait();
-                return None;
-            }
-        }
-    };
-    if !status.success() {
+        .env("GH_NO_UPDATE_NOTIFIER", "1");
+    let (ok, out) = crate::worktree::output_within(command, TIMEOUT, 16 * 1024)?;
+    if !ok {
         return None;
     }
-    let mut out = String::new();
-    child
-        .stdout
-        .take()?
-        .take(16 * 1024)
-        .read_to_string(&mut out)
-        .ok()?;
     let (title, state) = out.trim_end().split_once('\t')?;
     let title = juggler_core::messaging::one_line(title, 200);
     let state = match state.trim() {
@@ -136,6 +110,23 @@ fn ask_gh(gh: &PathBuf, owner: &str, repo: &str, number: u64) -> Option<(String,
         _ => return None,
     };
     (!title.is_empty()).then(|| (title, state.to_owned()))
+}
+
+/// [`ask_gh`] for `owner/repo#number` through the user's own `gh`, or why
+/// it couldn't, in words.
+fn ask_github(
+    state: &AppState,
+    owner: &str,
+    repo: &str,
+    number: u64,
+) -> AppResult<(String, String)> {
+    let gh = gh_or_why(state).map_err(AppError::Refused)?;
+    ask_gh(&gh, owner, repo, number).ok_or_else(|| {
+        AppError::Refused(
+            "Couldn't look it up: offline, or gh isn't signed in to it. The link still opens"
+                .to_owned(),
+        )
+    })
 }
 
 /// The user's click: looks the task's issue up, keeps its title and
@@ -160,13 +151,7 @@ pub fn look_up(state: &Arc<AppState>, task_id: &str) -> AppResult<TaskDetail> {
             "Only GitHub issues and pull requests are looked up; the link still opens".to_owned(),
         ));
     };
-    let gh = gh_or_why(state).map_err(AppError::Refused)?;
-    let (title, issue_state) = ask_gh(&gh, &owner, &repo, number).ok_or_else(|| {
-        AppError::Refused(
-            "Couldn't look it up: offline, or gh isn't signed in to it. The link still opens"
-                .to_owned(),
-        )
-    })?;
+    let (title, issue_state) = ask_github(state, &owner, &repo, number)?;
     {
         let storage = lock_storage_arc(state)?;
         storage
@@ -182,6 +167,32 @@ pub fn look_up(state: &Arc<AppState>, task_id: &str) -> AppResult<TaskDetail> {
     }
     state.tasks.notify(&task.pool_id);
     super::views::detail(state, &task.id, None)
+}
+
+/// AJ-E3706: the user's click on a feed pull request's "Check its state":
+/// its title and state (`open`, `merged`, `closed`) through their own
+/// `gh`, as a task's link is looked up: a github.com pull request only,
+/// plain names only, the same bound. Nothing is kept here (the feed
+/// writes what it saw).
+///
+/// # Errors
+///
+/// [`AppError::Refused`] in words: not GitHub's, no `gh`, or it couldn't
+/// look it up (offline or signed out).
+pub fn look_up_pr(
+    state: &AppState,
+    pr: &juggler_adapter::shipped::PullRequest,
+) -> AppResult<(String, String)> {
+    let (owner, repo) = pr
+        .repo
+        .split_once('/')
+        .filter(|(owner, repo)| pr.host == "github.com" && plain(owner) && plain(repo))
+        .ok_or_else(|| {
+            AppError::Refused(
+                "Only GitHub pull requests are looked up; the link still opens".to_owned(),
+            )
+        })?;
+    ask_github(state, owner, repo, pr.number)
 }
 
 #[cfg(test)]

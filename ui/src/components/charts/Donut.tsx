@@ -101,7 +101,7 @@ export function Donut({
         <Tooltip tip={tip} width={size + 120} />
         <Spoken text={rover.said} />
       </div>
-      <ul className="flex min-w-0 flex-[1_1_220px] flex-col" aria-label={`${label}, as a list`} data-testid="donut-legend">
+      <ul className="flex min-w-0 flex-[1_1_220px] flex-col" aria-label={`${label}, as a list`} data-testid="donut-legend" data-chart>
         {shown.map((item, i) => {
           const row = (
             <>

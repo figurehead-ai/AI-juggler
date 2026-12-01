@@ -787,6 +787,19 @@ pub fn send(state: &Arc<AppState>, out: &Outgoing) -> Result<Sent, Response> {
         routes
     };
     state.messages.notify(&out.pool_id);
+    // ADR-0036 §2.3: the bus hears an agent's message where it is stored
+    // (a `pool_message` watch, the digest); the user's own isn't news.
+    if let Author::Agent { session, .. } = &out.from {
+        crate::features::observe::publish_for_pool(
+            state,
+            &out.pool_id,
+            Some(session.as_str()),
+            crate::features::observe::Observed::PoolMessage {
+                from: Some(session.as_str().to_owned()),
+            },
+            message.created_at,
+        );
+    }
     Ok(Sent {
         message,
         held,

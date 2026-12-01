@@ -8,8 +8,9 @@
  * Settings › AI › Models, with its Skip for now; this step never offers
  * an engine or a download of its own. With Bot ready, one line says so.
  */
-import type { JSX } from "react";
+import { useState, type JSX } from "react";
 import { EngineSetup } from "../ai/EngineSetup";
+import { BuiltInAiCard, useFirstCheckOffer } from "../ai/BuiltInAiCard";
 import { IconBot } from "../bot/bot-icons";
 import { IconCheck } from "../icons-controls";
 import { IconSessions, IconShield, IconUsage } from "../icons";
@@ -32,16 +33,23 @@ export function botStanding(chat: AiJobInfo | null): "ready" | "waiting" | "setu
 function BotEngine({ onSkip, onChosen }: { onSkip: () => void; onChosen: () => void }): JSX.Element {
   const chat = useAiJob("chat");
   const standing = botStanding(chat);
+  // 0.5.4 B9: the first check, announced, before the guide; once answered
+  // the guide (or "Bot is ready") says what came of it.
+  const offer = useFirstCheckOffer();
+  const [answered, setAnswered] = useState(false);
+  if (offer && !answered && standing !== "ready") {
+    return <BuiltInAiCard place="wizard" onAnswered={() => setAnswered(true)} />;
+  }
   if (standing === "ready") {
     return (
-      <output className="flex items-center gap-2 rounded-[14px] bg-surface p-5 text-body font-medium text-ink inset-ring-1 inset-ring-hairline" data-testid="setup-bot-engine" data-standing={standing}>
+      <output className="flex items-center gap-2 rounded-[14px] bg-surface p-5 text-body font-medium text-ink" data-testid="setup-bot-engine" data-standing={standing}>
         <IconCheck width={16} height={16} strokeWidth={2.4} aria-hidden="true" className="text-success" />
         Bot is ready{chat?.model_name ? `, on ${chat.model_name}` : ""}.
       </output>
     );
   }
   return (
-    <div className="rounded-[14px] bg-surface p-5 inset-ring-1 inset-ring-hairline" data-testid="setup-bot-engine" data-standing={standing}>
+    <div className="rounded-[14px] bg-surface p-5" data-testid="setup-bot-engine" data-standing={standing}>
       <EngineSetup place="wizard" onSkip={onSkip} onChosen={onChosen} />
     </div>
   );

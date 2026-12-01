@@ -16,7 +16,7 @@ import { IconMessage } from "../icons-canvas";
 import { IconGitBranch } from "../icons";
 import { IconHistory } from "../icons-places";
 import { ProgressBar } from "../UpdateProgress";
-import { Fact, FactPanel } from "./Facts";
+import { Fact, FactPanel } from "../FactPanel";
 import { StepList } from "./StepParts";
 import { BadgeTag, RoomTag, TargetLogo } from "./TargetCard";
 import { RoomFact, RoomNote } from "./TargetRoom";
@@ -26,10 +26,12 @@ import type { TargetRoom } from "../../lib/room-targets";
 
 /** Step 1: where it goes (the App, its account, its room, how much
  * carries), then what happens as facts, and only real risks, each said
- * once (0.3.5); where it continues (Desktop or CLI) is picked on the last
- * step, and this one says so. */
-export function TargetStep({ preflight, target, targetFolder, room }: { preflight: PreflightInfoData; target: string; targetFolder: string; room: TargetRoom | null }): JSX.Element {
-  const app = useTargetApp()({ folder: targetFolder, tool: preflight.target_tool, label: target });
+ * once (0.3.5); the App is the row picked in the list (AJ-E213: a Claude
+ * app profile's by its place id, else the folder's CLI App), and the last
+ * step says where it continues. */
+export function TargetStep({ preflight, target, targetFolder, room, placeId = null }: { preflight: PreflightInfoData; target: string; targetFolder: string; room: TargetRoom | null; placeId?: string | null }): JSX.Element {
+  const folder = preflight.target_account ?? targetFolder;
+  const app = useTargetApp()({ folder, tool: preflight.target_tool, label: target, placeId, appId: placeId ?? `cli:${folder}` });
   return (
     <div className="flex flex-col gap-6" data-testid="switch-step-target">
       <Section title="Where it goes">
@@ -60,7 +62,7 @@ export function TargetStep({ preflight, target, targetFolder, room }: { prefligh
           </Fact>
           <RoomFact room={room} target={target} />
           <Fact icon={IconComputer} label="Where">
-            <span data-testid="switch-target-next">Nothing changes until the last step, where you pick Desktop or CLI and switch.</span>
+            <span data-testid="switch-target-next">Nothing changes until the last step, where you check where it continues and switch.</span>
           </Fact>
         </FactPanel>
       </Section>

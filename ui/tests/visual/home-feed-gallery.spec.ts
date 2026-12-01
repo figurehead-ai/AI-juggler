@@ -12,7 +12,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { type Page } from "@playwright/test";
 import { expect, gate, test } from "./happo";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { FixtureSet } from "../../src/preview/fixtures";
 import { placesConversations } from "../../src/preview/places";
@@ -45,7 +45,7 @@ const WIDTHS = [
   { name: "1024", width: 1024, height: 768, layout: "columns" }, // the rail as icons: ≈ 924 px of main area
   { name: "1280", width: 1280, height: 800, layout: "columns" }, // the rail open: ≈ 976
   { name: "1440", width: 1440, height: 900, layout: "columns" },
-  { name: "stacked-1120-rail-open", width: 1120, height: 800, layout: "stacked" }, // the rail open: ≈ 816, the columns stack
+  { name: "narrow-1120-rail-open", width: 1120, height: 800, layout: "narrow" }, // the rail open: ≈ 816, the right column folds to its edge (AJ-E2114)
 ] as const;
 
 /** `globals`: more `window.__AIJ_*__` seams (the mock state's quota, places, messages). */
@@ -117,32 +117,27 @@ for (const theme of ["dark", "light"] as const) {
     for (const state of STATES) {
       test(`home feed — ${state.name} — ${size.name} — ${theme}`, gate("68-home-feed"), async ({ page }) => {
         await seed(page, state.fixture, theme, size, state.seams);
-        // The layout follows the main area's width (AJ-E3701 R4: stacked under 860 px).
+        // The layout follows the main area's width (AJ-E3701 R4; AJ-E2114: narrow under 860 px).
         await expect(page.getByTestId("home")).toHaveAttribute("data-layout", size.layout);
-        await expect(page.getByTestId("home-side")).toBeAttached();
-        const stacked = size.layout === "stacked";
-        // Stacked, Your apps and Runway sit under the feed, one jump away by the head's link;
-        // in two columns they are beside it and the link is gone.
-        await expect(page.getByTestId("home-side-link")).toHaveCount(stacked ? 1 : 0);
-        if (stacked) await expect(page.getByTestId("home-side-link")).toBeVisible();
+        const narrow = size.layout === "narrow";
+        // AJ-E2114 R2 (H17): narrow, the right column folds to its edge beside
+        // the feed, never stacked under it; in two columns it is beside it.
+        await expect(page.getByTestId("home-side")).toHaveCount(narrow ? 0 : 1);
+        await expect(page.getByTestId("side-edge")).toHaveCount(narrow ? 1 : 0);
+        await expect(page.getByTestId("home-side-link")).toHaveCount(0);
         if (state.name === "busy") {
           await expect(page.getByTestId("feed-card").first()).toBeVisible();
-          if (stacked) {
-            // AJ-E3701 R4: stacked, the feed is one page (12 cards), then Show more.
-            // Busy's 13 cards all came since the return, so the away
-            // boundary (AJ-E3702 R5: the divider and digest sit at it) is past
-            // that page: Show more reveals it, below.
-            await expect(page.getByTestId("feed-show-more")).toBeVisible();
-            await expect(page.getByTestId("feed-away")).toHaveCount(0);
-          } else {
-            await expectWholeBusyFeed(page);
-          }
+          await expectWholeBusyFeed(page);
         }
         await page.mouse.move(0, 0);
         await page.screenshot({ path: resolve(OUT, `${state.name}-${size.name}-${theme}.png`) });
-        if (state.name === "busy" && stacked) {
-          await page.getByTestId("feed-show-more").click();
-          await expectWholeBusyFeed(page);
+        if (narrow) {
+          // The edge floats the column over the feed; Esc puts it back.
+          await page.getByTestId("side-edge-toggle").click();
+          await expect(page.getByTestId("side-float").getByTestId("home-side")).toBeVisible();
+          await axeClean(page, `home feed ${state.name} ${size.name} floated`);
+          await page.keyboard.press("Escape");
+          await expect(page.getByTestId("side-float")).toHaveCount(0);
         }
         await axeClean(page, `home feed ${state.name} ${size.name}`);
       });
@@ -612,3 +607,122 @@ for (const theme of ["dark", "light"] as const) {
     await axeClean(page, `the new-update pill ${theme}`);
   });
 }
+
+/**
+ * AJ-E3704 (the journal gaps' four items): a switch at its measured
+ * finish with how long it took (W1), an Account window's crossings and
+ * its reset as one card (W4, W5), yesterday's usage in one quiet line
+ * (W10), and a finished session with the files it changed and left (S12).
+ */
+test.describe("the journal gaps' items", () => {
+  test.use({ locale: "en-US", timezoneId: "UTC" });
+  for (const theme of ["dark", "light"] as const) {
+    test(`home feed — AJ-E3704 a switch's finish, runway crossings, a day's usage, files left — 1280 — ${theme}`, async ({ page }) => {
+      const account = { kind: "account", name: "Work Max", provider: null, folder: "claude-work", folder_label: null, desktop: false } as const;
+      const cli = { kind: "app", name: null, provider: "claude-code", folder: "claude-work", folder_label: "Work Max", desktop: false } as const;
+      const resets = T0 - 20 * 60_000;
+      const windowCard = `rw:Work Max:5-hour:${Math.floor(resets / 60_000)}`;
+      const crossing = (id: string, ago: number, phase: string, meter: number | null) =>
+        feedItem({
+          id, at_ms: T0 - ago, kind: "runway", category: "switches", level: 1, coalesce: windowCard, subject: "Work Max", author: account,
+          facts: { window: "5-hour", meter, phase, resets_at_ms: resets, sessions: 0 },
+          target: { account_id: "claude-work" },
+        });
+      const yesterday = Date.UTC(2024, 9, 12);
+      const feed = [
+        feedItem({
+          id: "w:7", at_ms: T0 - 10 * 60_000, kind: "switch", category: "switches", level: 1, coalesce: "w:edge-7", subject: "Wire the export button",
+          facts: { project: "web-app", project_id: "proj-web", from_label: "Work Max", from_provider: "claude-code", to_label: "Personal", to_provider: "codex", mechanism: "resume", fidelity: "full", duration_ms: 40_000 },
+          target: { project_id: "proj-web" },
+        }),
+        feedItem({ id: "n:30", at_ms: T0 - 15 * 60_000, kind: "reset", category: "switches", level: 1, coalesce: windowCard, subject: "Work Max", author: account, facts: { window: "5-hour", resets_at_ms: resets }, target: { account_id: "claude-work" } }),
+        crossing("n:29", 95 * 60_000, "out", 0),
+        crossing("n:28", 150 * 60_000, "lower", 9),
+        crossing("n:27", 200 * 60_000, "low", 22),
+        feedItem({
+          id: "l:41", at_ms: T0 - 50 * 60_000, kind: "finished", category: "finished", level: 1, coalesce: "s:sess-api", subject: "api", author: cli,
+          facts: { project: "web-app", project_id: "proj-web", duration_ms: 42 * 60_000, dirty_files: 3, edited_files: 5 },
+          target: { session_id: "sess-api", project_id: "proj-web" },
+        }),
+        feedItem({
+          id: `u:${yesterday}`, at_ms: yesterday + 86_400_000 - 1, kind: "usage_day", category: "other", level: 0,
+          facts: { project: "web-app", usage_day: { day_ms: yesterday, tokens: 1_400_000, sessions: 18, accounts: 3, busiest: "web-app", top: { account: "Work Max", window: "weekly", used: 92 } } },
+        }),
+      ];
+      await seed(page, allStatuses, theme, { width: 1280, height: 1000 }, { feed });
+      const sentences = page.getByTestId("feed-sentence");
+      await expect(sentences.filter({ hasText: "AI Juggler copied it over from" })).toContainText("in under a minute.");
+      // One card per Account window: the first crossing, then the next, out
+      // of room, and the reset as its thread.
+      const window = page.getByTestId("feed-card").filter({ hasText: "Work Max dropped to 22% of its 5-hour window." });
+      await expect(window).toHaveCount(1);
+      for (const line of ["dropped to 9% of its 5-hour window.", "ran out of its 5-hour window.", "has room again: its 5-hour window reset."]) await expect(window).toContainText(line);
+      await expect(sentences.filter({ hasText: "finished" }).filter({ hasText: "api" })).toContainText("It changed 5 files; 3 are not committed.");
+      await expect(sentences.filter({ hasText: "Yesterday:" })).toContainText("1.4M new tokens across 3 accounts and 18 sessions. web-app was the busiest. Work Max reached 92% of its weekly window.");
+      await page.mouse.move(0, 0);
+      const shot = await page.getByTestId("feed").screenshot({ path: resolve(OUT, `e3704-journal-gaps-1280-${theme}.png`) });
+      // Also in the run's own output (the pinned container mounts only ui/).
+      writeFileSync(test.info().outputPath(`e3704-journal-gaps-1280-${theme}.png`), shot);
+      await axeClean(page, `the journal gaps' items ${theme}`);
+    });
+  }
+});
+
+/**
+ * AJ-E3706 (what agents shipped): a turn's post with its own pull request
+ * and commit, the pull request's card (opened, then merged as the app's
+ * record showed: one card), its link and look-up, a folder's commits at a
+ * session's end (the folder's, never the agent's), and a task's closing
+ * note quoted.
+ */
+test.describe("what agents shipped", () => {
+  test.use({ locale: "en-US", timezoneId: "UTC" });
+  for (const theme of ["dark", "light"] as const) {
+    test(`home feed — AJ-E3706 a turn's PR and commit, a PR's card, a folder's commits, a task's note — 1280 — ${theme}`, async ({ page }) => {
+      const app = { kind: "app", name: null, provider: "claude-code", folder: "claude-work", folder_label: "Work Max", desktop: true, turn_ends: true } as const;
+      const cli = { kind: "app", name: null, provider: "codex", folder: "codex-home", folder_label: "Personal", desktop: false } as const;
+      const pr = { host: "github.com", repo: "acme/web-app", number: 142, url: "https://github.com/acme/web-app/pull/142", title: "Add the export button" };
+      const turn = { request: "Add the export button", excerpt: null, question: null, said: null, not_done: null, undone: false, failed_command: null, tests_count: 12, tools: [], commands: 4, commands_failed: 0, tests: "passed", test_runs: 1 };
+      const feed = [
+        feedItem({
+          id: "n:51", at_ms: T0 - 4 * 60_000, kind: "pr", category: "finished", level: 0, coalesce: "pr:github.com/acme/web-app#142", subject: "PR #142", author: app,
+          facts: { pr: { ...pr, state: "merged" } }, target: { conversation_id: "conv-export", account_id: "claude-work" },
+        }),
+        feedItem({
+          id: "n:50", at_ms: T0 - 20 * 60_000, kind: "pr", category: "finished", level: 1, coalesce: "pr:github.com/acme/web-app#142", subject: "PR #142", author: app,
+          facts: { pr: { ...pr, state: null, auto_fix: true } }, target: { conversation_id: "conv-export", account_id: "claude-work" },
+        }),
+        feedItem({
+          id: "c:claude-work:conv-export", at_ms: T0 - 21 * 60_000, kind: "finished", category: "finished", level: 1, coalesce: "c:claude-work:conv-export", subject: "Export button", author: app,
+          facts: { project: "web-app", project_id: "proj-web", turn: { ...turn, shipped: { commits: [{ sha: "a1b2c3d", subject: "Fix the login race", branch: "feat/export" }], commits_more: 0, prs: [pr] } } },
+          target: { conversation_id: "conv-export", account_id: "claude-work" },
+        }),
+        feedItem({
+          id: "t:61", at_ms: T0 - 30 * 60_000, kind: "task_done", category: "pools", level: 0, subject: "Wire the export button",
+          author: { kind: "agent", name: "builder-2", provider: null, folder: null, folder_label: null, desktop: false },
+          facts: { pool: "Release", pool_id: "pool-rel", change: "In progress → Done", note: "CSV and JSON both covered; the PDF export is left for a follow-up." },
+          target: { task_id: "task-1", pool_id: "pool-rel" },
+        }),
+        feedItem({
+          id: "n:49", at_ms: T0 - 45 * 60_000, kind: "commits", category: "finished", level: 0, subject: "api", author: cli,
+          facts: { project: "web-app", project_id: "proj-web", commits: { count: 3, branch: "feat/export" } },
+          target: { session_id: "sess-api", project_id: "proj-web" },
+        }),
+      ];
+      await seed(page, allStatuses, theme, { width: 1280, height: 1000 }, { feed });
+      const sentences = page.getByTestId("feed-sentence");
+      await expect(page.locator('[id="feed-c_claude-work_conv-export-what"]')).toContainText("Export button: opened PR #142 “Add the export button” in web-app, and committed a1b2c3d “Fix the login race”. All 12 tests pass.");
+      // One card per pull request: the merge newest, its opening as its thread.
+      const prCard = page.getByTestId("feed-card").filter({ hasText: "PR #142 in web-app is merged." });
+      await expect(prCard).toHaveCount(1);
+      await expect(prCard.getByTestId("feed-pr-link")).toHaveAttribute("href", pr.url);
+      await expect(prCard.getByTestId("feed-pr-check")).toHaveCount(0);
+      await expect(sentences.filter({ hasText: "new commits" })).toContainText("3 new commits on feat/export while api ran.");
+      await expect(page.getByTestId("feed-card").filter({ hasText: "Wire the export button" })).toContainText("CSV and JSON both covered");
+      await page.mouse.move(0, 0);
+      const shot = await page.getByTestId("feed").screenshot({ path: resolve(OUT, `e3706-shipped-1280-${theme}.png`) });
+      writeFileSync(test.info().outputPath(`e3706-shipped-1280-${theme}.png`), shot);
+      await axeClean(page, `what agents shipped ${theme}`);
+    });
+  }
+});

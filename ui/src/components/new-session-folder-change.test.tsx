@@ -237,7 +237,7 @@ describe("Change app: suggested first, then the rest (the pickers rule)", () => 
       .filter((id) => !id?.startsWith("change-app-always"));
     // By room alone Side would lead; api's own suggestion comes first.
     expect(apps).toEqual(["change-app-claude-work", "change-app-claude-side"]);
-    await waitFor(() => expect(screen.getByTestId("change-app-claude-work").textContent).toMatch(/^Claude Code CLI · Work MaxSuggested · Work · /));
-    expect(screen.getByTestId("change-app-claude-side").textContent).not.toContain("Suggested");
+    await waitFor(() => expect(screen.getByTestId("change-app-claude-work").textContent).toMatch(/^Claude Code CLI · Work MaxRecommended · Work · /));
+    expect(screen.getByTestId("change-app-claude-side").textContent).not.toContain("Recommended");
   });
 });

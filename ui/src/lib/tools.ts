@@ -34,6 +34,12 @@ export function setToolsForTests(next: ToolSpecInfo[]): void {
 }
 
 /** Every registered tool, the primary first. */
+/** A tool's catalog id from the name another part says it by ("Claude
+ * Code"), for its logo; an unknown name as a slug of itself. */
+export function toolIdByName(name: string): string {
+  return tools().find((tool) => tool.display_name === name || tool.short_name === name)?.id ?? name.toLowerCase().replace(/\s+/g, "-");
+}
+
 export function tools(): ToolSpecInfo[] {
   return current();
 }

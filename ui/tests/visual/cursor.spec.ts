@@ -92,11 +92,12 @@ test("every clickable control shows the hand — menus and the legend", async ({
   await expectHands(page, "notification centre");
   await page.keyboard.press("Escape");
   await page.getByTestId("rail").getByRole("button", { name: "Indicator legend" }).click();
-  // The legend has no control of its own and the page under it is inert
-  // (AJ-E3011 round 4): focus is on the legend, and nothing under it is
-  // checked (none can be pressed); its "?" shows the hand once it closes.
+  // The legend's one control is the guide's colours link (AJ-E3617) and
+  // the page under it is inert (AJ-E3011 round 4): focus is on the legend,
+  // nothing under it is checked (none can be pressed), the link shows the
+  // hand; its "?" shows the hand once it closes.
   await expect(page.getByTestId("indicator-legend")).toBeFocused();
-  await expectHands(page, "legend open", 0);
+  await expectHands(page, "legend open", 1);
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("rail").getByRole("button", { name: "Indicator legend" })).toBeFocused();
   await expectHands(page, "legend closed");
@@ -150,10 +151,11 @@ test("every clickable control shows the hand — the update UI", async ({ page }
       __AIJ_UPDATE_STATUS__: status,
       __AIJ_GOING_BACK__: [{ schema: 27, version: "0.0.7", kept_at_ms: T0 - 86_400_000 }],
     });
-    const prompt = name === "available" ? "update-notice" : name === "restart-ready" ? "update-ready" : null;
-    if (prompt) {
-      await expect(page.getByTestId(prompt)).toBeVisible();
-      await expectHands(page, `Home with the update ${prompt}`);
+    if (name === "available" || name === "restart-ready") {
+      // 0.5.4: the mark beside the version and its popover.
+      await page.getByTestId("update-mark").hover();
+      await expect(page.getByTestId("update-popover")).toBeVisible();
+      await expectHands(page, `Home with the update mark open — ${name}`);
     }
     await goTo(page, "Settings");
     await page.getByTestId("settings-updates").evaluate((card) => card.scrollIntoView({ block: "start" }));

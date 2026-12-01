@@ -78,7 +78,7 @@ describe("D-25 limit decision — the dialog", () => {
   it("says when it resets and that nothing is lost; offers the pick", async () => {
     w().__AIJ_SWITCH_TARGETS__ = [target("acct-personal", "Personal", { suggested: true })];
     const onContinue = vi.fn();
-    const { getByTestId, findByRole } = renderIt({ onContinue });
+    const { getByTestId, findByRole, findByTestId } = renderIt({ onContinue });
     const dialog = getByTestId("limit-dialog");
     expect(dialog.getAttribute("role")).toBe("dialog");
     expect(dialog.textContent).toContain("Work A hit its limit");
@@ -87,11 +87,25 @@ describe("D-25 limit decision — the dialog", () => {
     // One reset wording, as its card and Home's Runway say it (lib/time-words).
     const reset = NOW + 130 * 60_000;
     expect(dialog.textContent).toContain(`It ${resetsWords(reset, NOW)}, in 2 h 10 min.`);
-    expect(dialog.textContent).toContain(`At ${whenWords(reset, NOW)} it's offered back to you`);
-    expect(within(getByTestId("limit-wait")).getByRole("button", { name: `Park until ${whenWords(reset, NOW)}` })).toBeTruthy();
+    // AJ-E3619 rank 12: two cards, Continue chosen; the primary follows.
+    expect((await findByTestId("limit-wait")).textContent).toContain(`At ${whenWords(reset, NOW)} it's offered back to you`);
+    fireEvent.click(within(getByTestId("limit-wait")).getByRole("radio"));
+    expect(within(getByTestId("limit-footer")).getByRole("button", { name: `Park until ${whenWords(reset, NOW)}` })).toBeTruthy();
+    fireEvent.click(within(getByTestId("limit-continue")).getByRole("radio"));
     fireEvent.click(await findByRole("button", { name: "Continue in Personal" }));
     expect(onContinue).toHaveBeenCalledWith(expect.objectContaining({ recipe_id: "r-acct-personal" }));
     expect(w().__AIJ_PARK_CALLS__).toBeUndefined();
+  });
+
+  it("AJ-E3619 R12: the target's room from its last session, the runway's words, the source last", async () => {
+    w().__AIJ_SWITCH_TARGETS__ = [target("acct-personal", "Personal", { suggested: true })];
+    // The runway reads the room as of now (the real clock).
+    const reset = Date.now() + 60 * 60_000;
+    const other: InstanceInfo = { ...blocked, id: "s-2", account_id: "acct-personal", quota: { used_percentage: 42, resets_at_ms: reset, confidence: "measured" } };
+    const { findByTestId } = render(<LimitDialog session={blocked} sessions={[blocked, other]} now={NOW} onContinue={() => null} onChooseAnother={() => null} onParked={() => null} onClose={() => null} />);
+    const line = await findByTestId("limit-target-runway");
+    expect(line.textContent).toBe(`58% left · ${resetsWords(reset)} · as of its last session`);
+    expect(line.textContent).not.toContain("Last read in a session");
   });
 
   it("says the switch is ready when it was prepared for the pick (AJ-E1513)", async () => {
@@ -136,8 +150,9 @@ describe("D-25 limit decision — the dialog", () => {
   it("shows what doesn't carry over, on request", async () => {
     w().__AIJ_SWITCH_TARGETS__ = [target("acct-personal", "Personal")];
     const { findByRole, getByTestId } = renderIt();
-    fireEvent.click(await findByRole("button", { name: "see what carries over" }));
-    expect(getByTestId("limit-drops").textContent).toBe("Doesn't carry: tool approvals.");
+    fireEvent.click(await findByRole("button", { name: "What carries over to Personal" }));
+    expect(getByTestId("limit-drops").textContent).toContain("Stays behind");
+    expect(getByTestId("limit-drops").textContent).toContain("tool approvals");
   });
 
   it("Park parks the session and says it comes back at the reset", async () => {
@@ -146,7 +161,7 @@ describe("D-25 limit decision — the dialog", () => {
     const { findByTestId, getByTestId } = renderIt({ onParked });
     expect((await findByTestId("limit-no-target")).textContent).toContain("No other app can take this session");
     await act(async () => {
-      fireEvent.click(within(getByTestId("limit-wait")).getByRole("button", { name: /^Park until/ }));
+      fireEvent.click(within(getByTestId("limit-footer")).getByRole("button", { name: /^Park until/ }));
     });
     await waitFor(() => expect(getByTestId("limit-parked")).toBeTruthy());
     expect(w().__AIJ_PARK_CALLS__).toEqual(["park:s-1"]);
@@ -161,10 +176,10 @@ describe("D-25 limit decision — the dialog", () => {
     expect(w().__AIJ_PARK_CALLS__).toBeUndefined();
   });
 
-  it("0.3: closes with its ×, and says switching back inside the Wait card", async () => {
+  it("0.3: closes with its ×, and says switching back while the wait is chosen", async () => {
     const onClose = vi.fn();
-    const { getByTestId } = renderIt({ onClose });
-    expect(getByTestId("limit-wait").contains(getByTestId("limit-switch-back"))).toBe(true);
+    const { getByTestId, findByTestId } = renderIt({ onClose });
+    expect(await findByTestId("limit-switch-back")).toBeTruthy();
     fireEvent.click(getByTestId("limit-close"));
     expect(onClose).toHaveBeenCalledOnce();
     expect(w().__AIJ_PARK_CALLS__).toBeUndefined();
@@ -202,9 +217,10 @@ describe("D-25 limit decision — the dialog", () => {
       },
     ]);
     await loadSubscriptions(true);
-    const { getByTestId } = renderIt();
+    const { getByTestId, findByTestId } = renderIt();
     await waitFor(() => expect(getByTestId("limit-dialog").textContent).toContain("Claude Max 20x hit its limit"));
-    expect(getByTestId("limit-switch-back").textContent).toBe("You can switch back to Claude Max 20x after the reset.");
+    fireEvent.click(within(await findByTestId("limit-wait")).getByRole("radio"));
+    expect((await findByTestId("limit-switch-back")).textContent).toBe("You can switch back to Claude Max 20x after the reset.");
     expect(getByTestId("limit-dialog").textContent).not.toContain("Work A");
     spy.mockRestore();
     staleSubscriptions();

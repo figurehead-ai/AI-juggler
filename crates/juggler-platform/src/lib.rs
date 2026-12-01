@@ -13,6 +13,8 @@
 //! - [`local_ipc`]: a local connection only this user can make.
 //! - [`system`]: what this system calls this computer and its user, and
 //!   whether the app's icon can carry a count.
+//! - [`computer`] (AJ-E3829): what this computer is (model, chip, memory,
+//!   system) and the user's locale and region, for Bot's facts.
 //! - [`room`]: free disk space and memory, for the local cache's size.
 //! - [`process`]: AI Juggler's own helper processes, with only what they need.
 //! - [`transfer`]: a file's identity on disk, clones, and renames that never
@@ -46,6 +48,7 @@ pub mod apps;
 pub mod clock;
 pub mod code_sign;
 pub mod code_trust;
+pub mod computer;
 pub mod file_trust;
 pub mod keychain;
 pub mod local_ipc;

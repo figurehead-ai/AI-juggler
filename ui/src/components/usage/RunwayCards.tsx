@@ -134,7 +134,7 @@ export function AppChips({ chips, label }: { chips: ReturnType<typeof runwayChip
     >
       <ul className="flex flex-wrap gap-1.5" aria-label={`Apps on ${label}`}>
         {(chips ?? []).map((chip) => (
-          <li key={chip.key} className="flex min-w-0 items-center gap-1.5 rounded-md border border-hairline bg-surface-2 px-2 py-0.5 text-label text-ink" data-testid="usage-account-app">
+          <li key={chip.key} className="flex min-w-0 items-center gap-1.5 rounded-md bg-surface-2 px-2 py-0.5 text-label text-ink" data-testid="usage-account-app">
             <ProfileBadge app={chip.mark} name={chip.name} size={6} />
             <span className="truncate">{chip.name}</span>
           </li>

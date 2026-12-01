@@ -221,6 +221,9 @@ pub struct SessionFacet {
     pub desktop: bool,
     /// The desktop App it was launched in, when stored (`app_id`).
     pub app: Option<String>,
+    /// Its conversation's id, once known (`conversation_id`): an ended
+    /// one is filed under the desktop App whose records name it (D-159).
+    pub conversation: Option<String>,
 }
 
 /// An indexed column of `instances` a count can narrow by.
@@ -316,7 +319,8 @@ impl RelationsRepo<'_> {
     pub fn session_facets(&self) -> Result<Vec<SessionFacet>, CoreError> {
         let mut stmt = self.conn.prepare(
             "SELECT id, project, launch_recipe_id, machine, status, \
-             COALESCE(last_activity, started_at), kind = 'desktop', app_id FROM instances",
+             COALESCE(last_activity, started_at), kind = 'desktop', app_id, conversation_id \
+             FROM instances",
         )?;
         let rows = stmt.query_map([], |row| {
             Ok(SessionFacet {
@@ -328,6 +332,7 @@ impl RelationsRepo<'_> {
                 last_ms: row.get(5)?,
                 desktop: row.get(6)?,
                 app: row.get(7)?,
+                conversation: row.get(8)?,
             })
         })?;
         rows.map(|row| row.map_err(CoreError::Storage)).collect()

@@ -9,6 +9,8 @@ import { useEffect, useRef, type JSX, type ReactNode } from "react";
 import { DialogFrame, DialogOverlay } from "./DialogFrame";
 import { keepTabInside, useFocusReturn } from "./form";
 import { Button } from "./primitives";
+import { LogoTile } from "./ToolLogo";
+import type { ControlIcon } from "./controls";
 
 export function ConfirmSheet({
   idPrefix,
@@ -20,7 +22,16 @@ export function ConfirmSheet({
   busy,
   onCancel,
   onConfirm,
+  icon,
+  subtitle,
+  facts,
 }: {
+  /** AJ-E3619 rank 15 (D-126 batch 2, the compact confirm, DLG-2): the header's
+   * icon tile, its one line naming the object, and the "What happens"
+   * panel in place of the paragraph. */
+  icon?: ControlIcon;
+  subtitle?: ReactNode;
+  facts?: ReactNode;
   /** The title's and the body's ids: `<idPrefix>-title`, `<idPrefix>-body`. */
   idPrefix: string;
   testId: string;
@@ -45,38 +56,53 @@ export function ConfirmSheet({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onCancel]);
+  const rich = icon !== undefined;
   return (
     <DialogOverlay ref={boxRef} className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
       <DialogFrame
-        className="rounded-card border border-hairline bg-surface shadow-dialog w-full max-w-sm"
+        size={rich ? "S" : undefined}
+        className={"rounded-card border border-hairline bg-surface shadow-dialog w-full " + (rich ? "" : "max-w-sm")}
         onKeyDown={(event) => keepTabInside(boxRef.current, event)}
         role="alertdialog"
         aria-modal="true"
         aria-labelledby={`${idPrefix}-title`}
         aria-describedby={`${idPrefix}-body`}
         data-testid={testId}
-        bodyClassName="px-5 pb-1.5"
-        footerClassName="px-5 pt-2.5 pb-5"
+        bodyClassName={rich ? "flex flex-col gap-3 px-5 pt-3 pb-4" : "px-5 pb-1.5"}
+        footerClassName={rich ? "flex justify-end gap-2 px-5 py-3" : "px-5 pt-2.5 pb-5"}
         footer={
           <div className="flex justify-end gap-2">
-            <Button ref={cancelRef} size="sm" variant="secondary" onClick={onCancel}>
+            <Button ref={cancelRef} size={rich ? "md" : "sm"} variant={rich ? "ghost" : "secondary"} onClick={onCancel}>
               Cancel
             </Button>
-            <Button size="sm" variant="danger" disabled={busy} onClick={onConfirm} data-testid={actionTestId}>
+            <Button size={rich ? "md" : "sm"} variant="danger" disabled={busy} onClick={onConfirm} data-testid={actionTestId}>
               {action}
             </Button>
           </div>
         }
-        headerClassName="px-5 pt-5"
+        headerClassName={rich ? "px-5 pt-5 pb-1" : "px-5 pt-5"}
         header={
-          <p id={`${idPrefix}-title`} className="text-sm font-semibold">
-            {title}
-          </p>
+          rich ? (
+            <div className="flex items-start gap-3">
+              <LogoTile icon={icon} size={40} />
+              <div className="flex min-w-0 flex-col">
+                <p id={`${idPrefix}-title`} className="type-section">
+                  {title}
+                </p>
+                {subtitle && <p className="type-help mt-0.5">{subtitle}</p>}
+              </div>
+            </div>
+          ) : (
+            <p id={`${idPrefix}-title`} className="text-sm font-semibold">
+              {title}
+            </p>
+          )
         }
       >
-        <p id={`${idPrefix}-body`} className="mt-1.5 text-xs leading-relaxed text-ink-2">
+        <p id={`${idPrefix}-body`} className={rich ? "text-body text-ink-2" : "mt-1.5 text-xs leading-relaxed text-ink-2"}>
           {children}
         </p>
+        {facts}
       </DialogFrame>
     </DialogOverlay>
   );

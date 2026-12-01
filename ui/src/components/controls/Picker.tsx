@@ -15,10 +15,11 @@
  * and Enter picking the first match; at most 60 lines are drawn, the rest
  * found by typing.
  */
-import { useId, useRef, useState, type JSX, type KeyboardEvent, type ReactNode } from "react";
-import { MenuItem, MenuSeparator, RowMenu, type MenuAt } from "../RowMenu";
+import { useId, useRef, type JSX, type ReactNode } from "react";
+import { MenuItem, MenuSeparator, RowMenu } from "../RowMenu";
 import { IconChevronDown } from "../icons-controls";
 import { ChoiceLine, type ControlIcon } from "./ChoiceLine";
+import { PickerSearch, usePickerMenu } from "./picker-menu";
 
 export interface PickerOption<T extends string = string> {
   value: T;
@@ -93,6 +94,7 @@ export function Picker<T extends string>({
   allHeading = "All",
   label,
   repick = false,
+  search = false,
 }: PickerKind<T> & {
   value: T | null | undefined;
   options: readonly PickerOption<T>[];
@@ -112,6 +114,9 @@ export function Picker<T extends string>({
    * a suggestion the person's own (New session's Change app, F-rc3g-5).
    * Off, picking it again only closes the menu. */
   repick?: boolean;
+  /** The search field even under 9 options: a list of things that grows
+   * (a picker that stands in for cards past 5, AJ-E3619). */
+  search?: boolean;
   /** Words before the value, inside the button ("Tool:"). */
   prefix?: ReactNode;
   placeholder?: string;
@@ -125,9 +130,7 @@ export function Picker<T extends string>({
   id?: string;
   describedBy?: string;
 }): JSX.Element {
-  const button = useRef<HTMLButtonElement | null>(null);
-  const [at, setAt] = useState<(MenuAt & { width: number }) | null>(null);
-  const [query, setQuery] = useState("");
+  const { button, at, setAt, query, setQuery, open, onKey } = usePickerMenu({ focus: true });
   // A press on the button while it's open closes it (the menu's own
   // outside-press already did): the click that follows doesn't reopen.
   const closing = useRef(false);
@@ -135,19 +138,7 @@ export function Picker<T extends string>({
   const chosen = options.find((option) => option.value === value);
   const shown = chosen?.label ?? placeholder;
   const withIcons = options.some((option) => option.icon !== undefined);
-  const open = () => {
-    const box = button.current?.getBoundingClientRect();
-    if (!box) return;
-    button.current?.focus();
-    setQuery("");
-    setAt({ x: box.left, y: box.bottom + 4, above: box.top - 4, right: box.right, width: box.width });
-  };
-  const onKey = (event: KeyboardEvent<HTMLButtonElement>) => {
-    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-      event.preventDefault();
-      open();
-    }
-  };
+  const searching = search || options.length >= SEARCH_FROM;
   const pick = (option: PickerOption<T>) => {
     setAt(null);
     if (repick || option.value !== value) onChange(option.value);
@@ -202,24 +193,18 @@ export function Picker<T extends string>({
           at={at}
           minWidth={at.width}
           onClose={() => setAt(null)}
-          focusFirst={options.length >= SEARCH_FROM ? "input[data-picker-search]" : undefined}
+          focusFirst={searching ? "input[data-picker-search]" : undefined}
           field={
-            options.length >= SEARCH_FROM ? (
-              <input autoCorrect="off" autoCapitalize="off" spellCheck={false}
-                data-picker-search
-                type="search"
+            searching ? (
+              <PickerSearch
                 value={query}
-                aria-label={searchLabel}
-                placeholder={`${searchLabel}…`}
-                data-testid={testId ? `${testId}-search` : undefined}
-                onChange={(event) => setQuery(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key !== "Enter") return;
-                  event.preventDefault();
+                label={searchLabel}
+                testId={testId}
+                onChange={setQuery}
+                onEnter={() => {
                   const first = sections(options, groups, query, allHeading).flatMap((section) => section.options).find((option) => !option.disabled);
                   if (first) pick(first);
                 }}
-                className="mx-0.5 mb-1 h-8 rounded-lg border border-hairline bg-surface-2 px-2.5 text-body text-ink outline-none placeholder:text-muted focus-visible:ring-2 focus-visible:ring-accent/60"
               />
             ) : undefined
           }
@@ -289,7 +274,7 @@ export function sections<T extends string>(options: readonly PickerOption<T>[], 
 
 /** The sections as menu lines: a quiet heading for each group and All,
  * a separator between them, "Nothing matches", and "N more: type to find". */
-function lines<T extends string>(list: Section<T>[], line: (option: PickerOption<T>, key: string, index: number) => JSX.Element): JSX.Element[] {
+export function lines<T extends string>(list: Section<T>[], line: (option: PickerOption<T>, key: string, index: number) => JSX.Element): JSX.Element[] {
   const out: JSX.Element[] = [];
   let index = 0;
   list.forEach((section, at) => {

@@ -248,8 +248,8 @@ impl FeedSource for Messages {
     }
 }
 
-/// The journals F1 reads, in rank order, and the agent digests
-/// (AJ-E3712).
+/// The journals F1 reads, in rank order, the agent digests (AJ-E3712)
+/// and each day's usage (AJ-E3704 G6).
 pub const SOURCES: &[&dyn FeedSource] = &[
     &Notices,
     &Lifecycle,
@@ -257,6 +257,7 @@ pub const SOURCES: &[&dyn FeedSource] = &[
     &Tasks,
     &Messages,
     &crate::features::digest::source::SOURCE,
+    &super::usage_days::SOURCE,
 ];
 
 /// An item's cursor: its key's numbers (time, rank and row id, each

@@ -19,7 +19,11 @@ lab runs. This reads the same accessibility lines and checks, read-only:
    the app's one order has it (`places::app_of`,
    `ui/src/lib/fixtures/session-apps.json`): each AI Juggler session is a
    row in the App it ran in (two on one transcript are two), and a
-   transcript one is on is that session, not a profile's record too; a
+   transcript one is on is that session, not a profile's record too.
+   0.5.4 (D-159, AJ-E2113): once that session has ended, it's in the App
+   whose own list shows it: the profile whose records name its
+   conversation (counted there once, as the session), else still the App
+   it ran in; a running one stays where it runs; a
    desktop-started transcript on a folder no profile holds is its CLI
    App's (`claude --resume` lists it: its first entrypoint isn't a
    script's).
@@ -318,6 +322,16 @@ def codex_listed(home: Path) -> tuple[frozenset[str], frozenset[str]]:
     return frozenset(desktop), frozenset(other)
 
 
+ENDED_STATUSES = ("finished", "stopped", "failed", "handed_over")
+
+
+def ended_own_sessions(db: sqlite3.Connection) -> set[str]:
+    """D-159: AI Juggler's sessions that have ended (no process of theirs
+    runs now), as the app's `read_model::is_terminal` reads them."""
+    marks = ",".join("?" for _ in ENDED_STATUSES)
+    return {sid for (sid,) in db.execute(f"select id from instances where status in ({marks})", ENDED_STATUSES)}
+
+
 def own_sessions(db: sqlite3.Connection) -> dict[str, dict[str, str | None]]:
     """AI Juggler's own sessions in no desktop App, by folder: session id →
     its conversation's id (the CLI App's records of AI Juggler's runs)."""
@@ -583,10 +597,13 @@ def check(
     leftovers: int,
     own: dict[str, dict[str, str | None]] | None = None,
     codex: dict[str, Listed] | None = None,
+    ended: set[str] | None = None,
 ) -> tuple[list[str], list[str]]:
     """The lines to print and the problems: unfold, records, Out marks,
     labs, and (D-102) each Codex home's listed threads (`codex`, from
-    [`codex_listed`] by folder)."""
+    [`codex_listed`] by folder). `ended`: AI Juggler's sessions that have
+    ended (D-159: one whose conversation a profile's records name is that
+    profile's)."""
     by_name = {app.name: app for app in apps}
     # A profile's records hold its own folder's copy only: a switch copies
     # a conversation into another folder under the same id. 0.4.6: one AI
@@ -594,17 +611,26 @@ def check(
     held: dict[str, set[str]] = {}
     records: dict[str, Records] = {}
     holders = sole_holders(apps)
+    # D-159 (AJ-E2113): an ended AI Juggler session whose conversation a
+    # profile's records name is in that profile (its record counted once,
+    # as the session); a running one stays in the App it runs in.
+    filed: set[str] = set()
     for app in apps:
         if app.kind == "desktop" and app.tool == "claude-code" and app.instance and app.state_dir:
-            linked = {conversation for conversation in (own or {}).get(app.folder or "", {}).values() if conversation}
-            records[app.name], ids = desktop_records(app.instance, app.state_dir, linked)
+            runs = (own or {}).get(app.folder or "", {})
+            linked = {conversation for conversation in runs.values() if conversation}
+            listed, ids = desktop_records(app.instance, app.state_dir, linked)
+            mine = {sid for sid, conversation in runs.items() if sid in (ended or set()) and conversation in ids and sid not in filed}
+            filed |= mine
+            records[app.name] = Records(listed=listed.listed + len(mine), shown=listed.shown + len(mine))
             held.setdefault(str(app.state_dir), set()).update(ids)
     for app in apps:
         if app.kind == "cli" and app.tool == "claude-code" and app.state_dir:
+            runs = (own or {}).get(app.folder or "", {})
             records[app.name] = cli_records(
                 app.state_dir,
                 held.get(str(app.state_dir), set()),
-                (own or {}).get(app.folder or "", {}),
+                {sid: conversation for sid, conversation in runs.items() if sid not in filed},
                 held_folder=str(app.state_dir) in holders,
             )
     lines: list[str] = []
@@ -770,7 +796,8 @@ def selftest_046() -> None:
     one terminal transcript are two rows; a desktop-started transcript on
     a folder no profile holds is its CLI App's (`claude --resume` lists
     it); a profile's record that an AI Juggler terminal session resumed is
-    that session, in its CLI App, never in both. And the Dev build's Lab
+    that session, never in both Apps: in its CLI App while it runs, in the
+    profile once it has ended (D-159, AJ-E2113). And the Dev build's Lab
     App folder, exactly, is where our lab runs belong: every other
     folder, another Dev-managed one too, still fails."""
     with tempfile.TemporaryDirectory() as tmp:
@@ -799,12 +826,25 @@ def selftest_046() -> None:
 
         # The Lab CLI App: t-term, t-twice's two sessions, t-desk, s-3 (no
         # transcript); not t-run. The profile: p-rec; p-loose is in no
-        # App (its records leave it out). Its CLI App: s-9 and p-term.
+        # App (its records leave it out). s-9 resumed the profile's p-res
+        # in a terminal: running, it's its CLI App's (with p-term)...
         lines, problems = check(idle(5, 1, 2), apps, set(), 0, own)
         assert problems == [], (problems, lines)
         _, problems = check(idle(3, 2, 2), apps, set(), 0, own)
         assert any("says 3 sessions, its records hold 5" in p for p in problems), problems
         assert any("says 2 sessions, its records hold 1: Claude app · P" in p for p in problems), problems
+        # ...ended (D-159), it's the profile's, where the Claude app's own
+        # sidebar lists it: p-rec and s-9; its CLI App keeps p-term. Never
+        # in both: the old filing now fails.
+        lines, problems = check(idle(5, 2, 1), apps, set(), 0, own, None, {"s-9"})
+        assert problems == [], (problems, lines)
+        _, problems = check(idle(5, 1, 2), apps, set(), 0, own, None, {"s-9"})
+        assert any("says 1 sessions, its records hold 2: Claude app · P" in p for p in problems), problems
+        assert any("says 2 sessions, its records hold 1: Claude Code CLI · P" in p for p in problems), problems
+        # An ended session on a conversation no profile's records name stays
+        # where it ran (the Lab's s-3, t-twice's two).
+        _, problems = check(idle(5, 1, 2), apps, set(), 0, own, None, {"s-1", "s-2", "s-3"})
+        assert problems == [], problems
         # Two profiles on one folder, neither its app's default: neither
         # holds it, so a desktop-started transcript there is its CLI App's;
         # one of them the default instance: that one holds it.

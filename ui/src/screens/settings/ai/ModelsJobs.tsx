@@ -13,6 +13,10 @@
  * tone, no rules (PAT-SURF); each model in a picker carries its icon
  * (PCK, M1). Bot's model is chosen in the Bot's AI card above, so its
  * row keeps only its switch.
+ *
+ * H42: while Bot's AI helper isn't set up, a job's engine was never asked:
+ * its row says it waits for Check this Mac (above), not that its state
+ * couldn't be read, and shows no picker until the check has run.
  */
 import type { JSX } from "react";
 import { RowChip } from "../../../components/controls/ControlRow";
@@ -77,6 +81,7 @@ function JobRow({
   catalog,
   installed,
   jobs,
+  pending,
   actions,
 }: {
   job: ModelJob;
@@ -84,9 +89,10 @@ function JobRow({
   catalog: ModelsCatalog | null;
   installed: ModelsInfo | null;
   jobs: readonly AiJobInfo[] | null;
+  pending: boolean;
   actions: JobsActions;
 }): JSX.Element {
-  const view = jobRowView(job, info, catalog, installed, referenceModel(catalog, jobs, job));
+  const view = jobRowView(job, info, catalog, installed, referenceModel(catalog, jobs, job), pending);
   const titleId = `job-${job}`;
   return (
     <li
@@ -127,18 +133,21 @@ export function JobsTable({
   jobs,
   catalog,
   installed,
+  pending = false,
   actions,
 }: {
   jobs: readonly AiJobInfo[] | null;
   catalog: ModelsCatalog | null;
   installed: ModelsInfo | null;
+  /** H42: the jobs wait on Check this Mac (`waitsForCheck`). */
+  pending?: boolean;
   actions: JobsActions;
 }): JSX.Element {
   return (
     <ModelsSection id="ai-jobs-table" title={JOBS.title} help={JOBS.help} searchable={false}>
       <ul className={`@container flex flex-col gap-0.5 p-1.5 ${CARD}`} data-testid="models-jobs">
         {JOB_ROWS.map((job) => (
-          <JobRow key={job} job={job} info={jobs?.find((info) => info.job === job)} catalog={catalog} installed={installed} jobs={jobs} actions={actions} />
+          <JobRow key={job} job={job} info={jobs?.find((info) => info.job === job)} catalog={catalog} installed={installed} jobs={jobs} pending={pending} actions={actions} />
         ))}
       </ul>
       <p className="px-1 text-meta text-muted" data-testid="models-jobs-legend">

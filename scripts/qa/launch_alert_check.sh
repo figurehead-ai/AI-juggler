@@ -11,18 +11,23 @@
 # runs only with AIJ_ALLOW_WINDOWS=1 and never from the gates. It never
 # runs while AI Juggler itself is open (a plain build shares its single-
 # instance name), and it needs no permission (window owners are listed
-# without Screen Recording). Every process it starts carries a tag in its
-# environment; on any exit all of them are killed, and it fails if one
-# is left.
+# without Screen Recording). Every process it starts leads a process
+# group of its own, set at launch (its pgid is its pid; the app's fresh
+# launch for the alert keeps it), and is told apart by that group in
+# `ps -o pgid`, never by its environment (D-37); on any exit all of them
+# are killed, and it fails if one is left.
 #
 # Usage: AIJ_ALLOW_WINDOWS=1 [AIJ_ALERT_SHOT=alert.png] scripts/qa/launch_alert_check.sh [path/to/juggler-app]
 # (AIJ_ALERT_SHOT: a capture of the alert window alone, to check it draws.)
 set -euo pipefail
 [ "$(uname)" = Darwin ] || { echo "macOS only"; exit 2; }
 [ "${AIJ_ALLOW_WINDOWS:-}" = 1 ] || { echo "shows a real alert: run it by hand with AIJ_ALLOW_WINDOWS=1"; exit 2; }
-tag="AIJ_ALERT_CHECK=$$-$RANDOM"
-# This run's processes: the app, any launch it starts, the lock holder.
-tagged() { ps eww -axo pid=,command= | { grep -F "$tag" || true; } | { grep -v grep || true; } | awk '{print $1}'; }
+# This run's process groups: the lock holder's and the app's (any launch
+# the app starts stays in its group). `in_group` starts a program as the
+# leader of a new group.
+groups=""
+in_group() { exec python3 -c 'import os, sys; os.setpgid(0, 0); os.execvp(sys.argv[1], sys.argv[1:])' "$@"; }
+tagged() { [ -n "$groups" ] || return 0; ps -axo pid=,pgid= | awk -v want="$groups" 'BEGIN { n = split(want, g, " "); for (i = 1; i <= n; i++) mine[g[i]] = 1 } ($2 in mine) { print $1 }'; }
 reap() {
   for pid in $(tagged); do kill -9 "$pid" 2>/dev/null || true; done
   rm -rf "${work:-/nonexistent}"
@@ -58,13 +63,15 @@ home="$work/home"
 data="$home/Library/Application Support/AI Juggler Dev"
 mkdir -p "$data"
 # The AI Juggler that holds the data and doesn't answer.
-env "$tag" python3 -c 'import fcntl,sys,time; f=open(sys.argv[1],"a"); fcntl.flock(f, fcntl.LOCK_EX); time.sleep(300)' "$data/juggler.lock" &
+(in_group python3 -c 'import fcntl,sys,time; f=open(sys.argv[1],"a"); fcntl.flock(f, fcntl.LOCK_EX); time.sleep(300)' "$data/juggler.lock") &
 holder=$!
+groups="$holder"
 sleep 0.5
 
 unc_before=$(windows_of UserNotificationCenter)
-env "$tag" HOME="$home" "$bin" > "$work/app.log" 2>&1 &
+(export HOME="$home"; in_group "$bin") > "$work/app.log" 2>&1 &
 app=$!
+groups="$groups $app"
 up=""
 for _ in $(seq 1 160); do
   owner=$(alert_pid)

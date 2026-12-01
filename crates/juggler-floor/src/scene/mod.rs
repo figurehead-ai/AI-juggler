@@ -499,11 +499,12 @@ impl Scene {
     #[must_use]
     pub fn needs_of(&self, app: &FloorApp) -> Vec<(crate::flags::Need, u32)> {
         use crate::flags::Need;
+        // AJ-E3616: a session at L0 (parked till its reset) needs nothing
         let count = |state: FloorState| {
             u32::try_from(
                 app.sessions
                     .iter()
-                    .filter(|s| drawn_state(s, self.now_ms) == state)
+                    .filter(|s| s.level > 0 && drawn_state(s, self.now_ms) == state)
                     .count(),
             )
             .unwrap_or(0)
@@ -539,6 +540,34 @@ impl Scene {
         needs
     }
 
+    /// AJ-E3616 (D-117): the level of `need` in `app`, never worked out
+    /// here: its sessions' (the feed's, the highest of those in that
+    /// state), its Account's room level (the feed's) for OUT and LOW, the
+    /// one table's `heavy` for HOT.
+    #[must_use]
+    pub fn need_level(&self, app: &FloorApp, need: crate::flags::Need) -> u8 {
+        use crate::flags::{HOT_LEVEL, Need};
+        let state = match need {
+            Need::Hot => return HOT_LEVEL,
+            Need::Out | Need::Low => {
+                return self
+                    .account(app.account_id.as_deref())
+                    .map_or(0, |a| a.level);
+            }
+            Need::Crashed => FloorState::Crashed,
+            Need::Asks => FloorState::Asks,
+            Need::Stuck => FloorState::Stuck,
+            Need::Ready => FloorState::Ready,
+            Need::Done => FloorState::Done,
+        };
+        app.sessions
+            .iter()
+            .filter(|s| drawn_state(s, self.now_ms) == state)
+            .map(|s| s.level)
+            .max()
+            .unwrap_or(0)
+    }
+
     /// The Apps on floor `f`, in the office's order.
     fn apps_on(&self, f: usize) -> Vec<&FloorApp> {
         self.labels
@@ -561,33 +590,34 @@ impl Scene {
         }
     }
 
-    /// Floor `f` in one line for the building view, most urgent first, in
-    /// the app's words and counts: sessions waiting, crashed, stuck; Apps
-    /// out of usage, low on it, or hot (the app's Out, Low and Hot chips). Empty when
-    /// the floor is calm (the maintainer's call, 0.4.1: one line a floor,
-    /// not a flag an App).
+    /// Floor `f` in one line for the building view, in the app's words
+    /// and counts: sessions waiting, crashed, stuck, ready; Apps out of
+    /// usage, low on it, or hot (the app's Out, Low and Hot chips), each
+    /// with its level (AJ-E3616: the feed's, the highest of what it
+    /// counts), what broke first. Empty when the floor is calm (the
+    /// maintainer's call, 0.4.1: one line a floor, not a flag an App).
     #[must_use]
-    pub fn floor_summary(&self, f: usize) -> Vec<(crate::flags::Need, String)> {
-        use crate::flags::Need;
+    pub fn floor_summary(&self, f: usize) -> Vec<(crate::flags::Need, String, u8)> {
+        use crate::flags::{HOT_LEVEL, Need};
         let apps = self.apps_on(f);
-        let sessions = |need: Need| -> u32 {
+        let sessions = |need: Need| -> (u32, u8) {
             apps.iter()
-                .flat_map(|a| self.needs_of(a))
-                .filter(|(n, _)| *n == need)
-                .map(|(_, c)| c)
-                .sum()
+                .flat_map(|a| {
+                    self.needs_of(a)
+                        .into_iter()
+                        .map(move |(n, c)| (n, c, self.need_level(a, n)))
+                })
+                .filter(|(n, _, _)| *n == need)
+                .fold((0, 0), |(c, l), (_, n, m)| (c + n, l.max(m)))
         };
-        let rooms = |need: Need| -> u32 {
-            u32::try_from(
-                apps.iter()
-                    .filter(|a| self.room_words(a).is_some_and(|(n, _)| n == need))
-                    .count(),
-            )
-            .unwrap_or(0)
+        let rooms = |need: Need| -> (u32, u8) {
+            apps.iter()
+                .filter(|a| self.room_words(a).is_some_and(|(n, _)| n == need))
+                .fold((0, 0), |(c, l), a| (c + 1, l.max(self.need_level(a, need))))
         };
         let hot =
             u32::try_from(apps.iter().filter(|a| a.hot_since_ms.is_some()).count()).unwrap_or(0);
-        [
+        let mut parts: Vec<(Need, String, u8)> = [
             (Need::Asks, sessions(Need::Asks), "WAITING"),
             (Need::Crashed, sessions(Need::Crashed), "CRASHED"),
             (Need::Stuck, sessions(Need::Stuck), "STUCK"),
@@ -595,12 +625,15 @@ impl Scene {
             // the app's chip words (its Out, Low and Hot)
             (Need::Out, rooms(Need::Out), "OUT"),
             (Need::Low, rooms(Need::Low), "LOW"),
-            (Need::Hot, hot, "HOT"),
+            (Need::Hot, (hot, HOT_LEVEL), "HOT"),
         ]
         .into_iter()
-        .filter(|(_, n, _)| *n > 0)
-        .map(|(need, n, word)| (need, format!("{n} {word}")))
-        .collect()
+        .filter(|(_, (n, level), _)| *n > 0 && *level > 0)
+        .map(|(need, (n, level), word)| (need, format!("{n} {word}"), level))
+        .collect();
+        // what broke first, then what waits, then notes (stable)
+        parts.sort_by_key(|(_, _, level)| std::cmp::Reverse(*level));
+        parts
     }
 
     /// Floor `f`'s detail, one line an App that needs you ("Claude Code ·

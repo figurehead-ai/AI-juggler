@@ -20,12 +20,13 @@
  */
 import { memo, useState, type JSX, type ReactNode } from "react";
 import { HomeFeedDigest } from "./HomeFeedDigest";
+import { PrActions } from "./HomeFeedShipped";
 import { POST, PostAttachment, PostAvatar, PostThread, Story } from "./HomeFeedParts";
 import { GestureBar, WhyPanel } from "./HomeFeedGestures";
 import { AiTag, TurnReview } from "./TurnReview";
 import { FeedSummary } from "./FeedSummary";
 import { exactWhen, feedWhen, rollupSentence, said, sentence } from "../lib/feed-words";
-import { attachmentOf, changesOf, postAuthor, story, type Attachment, type PostAuthor, type StoryPart } from "../lib/feed-story";
+import { attachmentOf, changesOf, excerptOf, postAuthor, story, type Attachment, type PostAuthor, type StoryPart } from "../lib/feed-story";
 import { stateOf, threadOf, type FeedCard, type FeedThing } from "../lib/feed-rollup";
 import { isTurnPost, ROLLUP_NAMED, rollupStory, threadStory, turnStory, type Told } from "../lib/feed-standup";
 import { needWord, type RailItem } from "../lib/rail-items";
@@ -199,9 +200,9 @@ function toldOf(card: FeedCard, post: FeedItemInfo, follow: readonly FeedItemInf
   if (card.rolled) {
     const heads = card.things.map(stateOf);
     if (heads.every(isTurnPost)) return { parts: rollupStory(author.place ?? author.name, heads, now), told: null };
-    return { parts: asStory(rollupSentence(card.head.kind, card.things.length, card.head), author), told: null };
+    return { parts: asStory(rollupSentence(card.head.kind, card.things.length, card.head, heads), author), told: null };
   }
-  if (!isTurnPost(post)) return { parts: story(post), told: null };
+  if (!isTurnPost(post)) return { parts: story(post, follow), told: null };
   const told = follow.length > 0 ? threadStory(post, follow, now) : turnStory(post);
   return { parts: [...told.lead, ...told.rest], told };
 }
@@ -244,6 +245,20 @@ function Rolled({ card, now, actions }: { card: FeedCard; now: number; actions: 
  * counted in. */
 function attachmentOfCard(card: FeedCard, post: FeedItemInfo, follow: readonly FeedItemInfo[] = []): Attachment | null {
   return card.rolled ? changesOf(card.things.flatMap((thing) => thing.items)) : attachmentOf(post, follow);
+}
+
+/** AJ-E3708 R2: one turn's own words, quoted, when no AI line stands in
+ * the lead (its "Show its words" has them then). */
+function excerptOfCard(card: FeedCard, post: FeedItemInfo, view: { parts: StoryPart[]; single: boolean }, ai: string | null): Attachment | null {
+  return !card.rolled && view.single && ai === null ? excerptOf(post, view.parts) : null;
+}
+
+/** A post's own action before Open: Mark reviewed on a finished
+ * session's, a pull request card's link and look-up (AJ-E3706). */
+function extraOf(card: FeedCard, finished: string | null, actions: CardActions): JSX.Element | null {
+  const item = card.head;
+  if (finished) return <Review sessionId={finished} subject={item.subject} onReview={actions.review} />;
+  return !card.rolled && item.kind === "pr" ? <PrActions item={item} /> : null;
 }
 
 /** What a post is drawn from. */
@@ -294,12 +309,14 @@ export const HomeFeedCard = memo(function HomeFeedCard({ card, pos, now, unread,
   const author = postAuthor(post, places);
   const view = viewOf(card, post, thread?.follow, author, now);
   const attachment = attachmentOfCard(card, post, thread?.follow);
+  const excerpt = excerptOfCard(card, post, view, ai);
   const open = () => void actions.open(item);
   const finished = !card.rolled && item.kind === "finished" ? item.target.session_id : null;
   const when = card.rolled ? whenOf(card, now) : feedWhen(post.at_ms, now);
   return (
     <article
       aria-labelledby={`${id}-who ${id}-what`}
+      aria-describedby={`${id}-facts`}
       aria-posinset={pos}
       aria-setsize={-1}
       tabIndex={-1}
@@ -322,9 +339,14 @@ export const HomeFeedCard = memo(function HomeFeedCard({ card, pos, now, unread,
         <p id={`${id}-what`} className="mb-2 mt-[3px] text-body leading-normal text-ink" data-testid="feed-sentence">
           <Sentence parts={view.parts} ai={ai} single={view.single} rest={view.rest} onOpen={open} onPool={() => void actions.open(poolOf(post))} onItem={(one) => void actions.open(one)} />
         </p>
-        <PostSummary card={card} post={post} onLine={setAi} inline={view.single} />
-        {attachment && <PostAttachment attachment={attachment} />}
-        <PostReview card={card} post={post} />
+        {/* AJ-E3707: the post's description, its quote and facts (its AI
+            line, what it shows beside its words, its review). */}
+        <div id={`${id}-facts`} className="contents">
+          <PostSummary card={card} post={post} onLine={setAi} inline={view.single} />
+          {attachment && <PostAttachment attachment={attachment} />}
+          {excerpt && <PostAttachment attachment={excerpt} />}
+          <PostReview card={card} post={post} />
+        </div>
         {card.rolled && <Rolled card={card} now={now} actions={actions} />}
         {thread && thread.follow.length > 0 && (
           <PostThread
@@ -350,7 +372,7 @@ export const HomeFeedCard = memo(function HomeFeedCard({ card, pos, now, unread,
           if (why) onSettled?.(card.key);
           setWhy(!why);
         }}
-        extra={finished ? <Review sessionId={finished} subject={item.subject} onReview={actions.review} /> : null}
+        extra={extraOf(card, finished, actions)}
       />
       {why && <WhyPanel item={post} />}
     </article>

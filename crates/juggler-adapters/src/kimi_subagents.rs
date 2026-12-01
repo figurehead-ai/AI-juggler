@@ -38,6 +38,7 @@ use juggler_adapter::subagents::{
     Subagent, SubagentConversations, SubagentReader, SubagentScope, SubagentStatus, SubagentSupport,
 };
 
+use crate::file_stamp::{Seen, Stamp};
 use crate::kimi_sessions::wire::{AGENTS_DIR, WIRE_FILE};
 use crate::transcript_tail::{TailLog, TranscriptTail};
 
@@ -155,6 +156,11 @@ pub struct KimiSubagents {
     named: HashMap<String, Named>,
     folders: BTreeSet<String>,
     journals: HashMap<String, TranscriptTail<Records>>,
+    /// AJ-E805 R3: `state.json` as last read (read again only when it
+    /// changed), and how many times it was.
+    state: (Seen, u64),
+    /// Moves on whenever anything it answers may have changed.
+    revision: u64,
 }
 
 impl KimiSubagents {
@@ -166,7 +172,19 @@ impl KimiSubagents {
             named: HashMap::new(),
             folders: BTreeSet::new(),
             journals: HashMap::new(),
+            state: (Seen::default(), 0),
+            revision: 0,
         }
+    }
+
+    /// What it has read, as far as telling a change goes.
+    fn stamp(&self) -> (u64, u64, usize, usize) {
+        (
+            self.state.1,
+            self.journals.values().map(TranscriptTail::taken).sum(),
+            self.journals.len(),
+            self.folders.len(),
+        )
     }
 
     fn journal(&self, agent: &str) -> PathBuf {
@@ -174,9 +192,16 @@ impl KimiSubagents {
     }
 
     fn read_state(&mut self) -> std::io::Result<()> {
-        let file = std::fs::File::open(self.folder.join(crate::kimi_sessions::STATE_FILE))?;
+        let path = self.folder.join(crate::kimi_sessions::STATE_FILE);
+        let stamp = Stamp::of(&std::fs::metadata(&path)?);
+        if self.state.0.unchanged(&stamp) {
+            return Ok(());
+        }
+        let file = std::fs::File::open(&path)?;
         let mut bytes = Vec::new();
         file.take(STATE_MAX).read_to_end(&mut bytes)?;
+        self.state.0.read(stamp);
+        self.state.1 += 1;
         let Ok(state) = serde_json::from_slice::<serde_json::Value>(&bytes) else {
             return Ok(());
         };
@@ -207,8 +232,10 @@ impl KimiSubagents {
     }
 }
 
-impl SubagentReader for KimiSubagents {
-    fn refresh(&mut self) -> std::io::Result<bool> {
+impl KimiSubagents {
+    /// Reads `state.json` (when it changed), the agents' folders and the
+    /// journals of the agents that start others: true when caught up.
+    fn refresh_records(&mut self) -> std::io::Result<bool> {
         self.read_state()?;
         if let Ok(entries) = std::fs::read_dir(self.folder.join(AGENTS_DIR)) {
             for entry in entries.flatten().take(AGENTS_MAX) {
@@ -233,6 +260,21 @@ impl SubagentReader for KimiSubagents {
             }
         }
         Ok(caught_up)
+    }
+}
+
+impl SubagentReader for KimiSubagents {
+    fn refresh(&mut self) -> std::io::Result<bool> {
+        let before = self.stamp();
+        let refreshed = self.refresh_records();
+        if self.stamp() != before {
+            self.revision += 1;
+        }
+        refreshed
+    }
+
+    fn revision(&self) -> Option<u64> {
+        Some(self.revision)
     }
 
     fn subagents(&self) -> Vec<Subagent> {

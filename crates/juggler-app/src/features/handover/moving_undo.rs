@@ -194,20 +194,15 @@ pub(crate) fn undo_as(
     // Opened where it was, and seen open there (AJ-E2326 R2).
     let mut words = "Undone: the conversation is back where it was. Anything done since the move is kept aside; Copy details says where.".to_owned();
     if let (true, Some((id, place))) = (reopen, places.first()) {
-        let seen = reopen::reopen_where_it_was(
+        let reopened = reopen::reopen_where_it_was(
             state,
             (id, place),
             &txn.manifest.request,
             writing.mover,
             system,
         );
-        let _ = txn.timeline("reopened", 0, serde_json::json!({ "seen": seen }));
-        if seen.is_none() {
-            let name = place_name(state, place);
-            words = format!(
-                "Undone: the conversation is back where it was, but AI Juggler couldn't see it open in {name}. Open it from {name}. Anything done since the move is kept aside; Copy details says where."
-            );
-        }
+        let _ = txn.timeline("reopened", 0, reopened.line());
+        words = undone_words(&reopened, &place_name(state, place));
     }
     // R4: no path in the words (Copy details has it).
     Ok(MoveUndoneInfo {
@@ -215,4 +210,27 @@ pub(crate) fn undo_as(
         kept: kept.display().to_string(),
         notes: kept_running,
     })
+}
+
+/// 0.5.4 H25: Undo's words as its reopen went (`name`: the App it went
+/// back to). "Couldn't see it open" only when its link went to that App,
+/// which was then expected to show it: no link sent (Not now to its
+/// sheet) or none to send says how to open it, and an App that couldn't
+/// open it says why.
+pub(super) fn undone_words(reopened: &reopen::Reopened, name: &str) -> String {
+    const KEPT: &str = "Anything done since the move is kept aside; Copy details says where.";
+    match reopened {
+        reopen::Reopened::Seen(_) | reopen::Reopened::NoLink => {
+            format!("Undone: the conversation is back where it was. {KEPT}")
+        }
+        reopen::Reopened::NotSeen => format!(
+            "Undone: the conversation is back where it was, but AI Juggler couldn't see it open in {name}. Open it from {name}. {KEPT}"
+        ),
+        reopen::Reopened::NotSent => format!(
+            "Undone: the conversation is back in {name}, not opened for you: AI Juggler may not send links to apps yet. Open it from {name}'s sidebar. {KEPT}"
+        ),
+        reopen::Reopened::Failed(why) => format!(
+            "Undone: the conversation is back where it was, but it wasn't opened in {name}: {why}. Open it from {name}. {KEPT}"
+        ),
+    }
 }

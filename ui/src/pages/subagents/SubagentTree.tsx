@@ -139,9 +139,9 @@ export function SubagentTree({
   };
 
   return (
-    <div className="@container flex min-h-0 flex-col overflow-hidden rounded-card border border-hairline bg-surface" data-testid="subagent-tree">
+    <div className="@container flex min-h-0 flex-col overflow-hidden rounded-card border border-frame bg-surface" data-testid="subagent-tree">
       <div role="treegrid" aria-label={label} aria-rowcount={shown.length + 1} className="flex min-h-0 flex-col" onKeyDown={onKey}>
-        <div role="row" aria-rowindex={1} className={`grid ${COLUMNS} items-center gap-3 border-b border-hairline bg-surface-2 px-3 py-2 text-meta font-medium text-muted`}>
+        <div role="row" aria-rowindex={1} className={`grid ${COLUMNS} items-center gap-3 border-b border-transparent bg-surface-2 px-3 py-2 text-meta font-medium text-muted`}>
           <div role="columnheader">Subagent</div>
           <div role="columnheader">State</div>
           <div role="columnheader" className="text-right">Time</div>
@@ -187,7 +187,9 @@ export function SubagentTree({
 
 type Common = Record<string, unknown> & { style: { top: number; height: number } };
 
-const ROW = "absolute inset-x-0 grid items-center gap-3 border-b border-hairline/60 px-3 outline-none focus-visible:bg-accent-soft/40 focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-accent/60";
+// AJ-E3611 (PAT-SURF-1): no row rules; the rows keep their height (a
+// transparent edge) and hover or focus is their fill.
+const ROW = "absolute inset-x-0 grid items-center gap-3 border-b border-transparent px-3 outline-none focus-visible:bg-accent-soft/40 focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-accent/60";
 
 function GroupRow({ row, now, common, onToggle }: { row: Row; now: number; common: Common; onToggle: () => void }): JSX.Element {
   const group = row.group!;
@@ -252,8 +254,8 @@ function AgentRow({ row, open, common, onOpen, onFold }: { row: Row; open: boole
         {row.context && <span className="sr-only">(shown for the one it started)</span>}
       </div>
       <div role="gridcell" title={status.hint}>
-        <Pill tone={status.tone} testId="subagent-status">
-          <Icon aria-hidden="true" width={11} height={11} className="mr-1" />
+        <Pill tone="neutral" testId="subagent-status">
+          <Icon aria-hidden="true" width={11} height={11} className={"mr-1 " + status.mark} />
           {status.word}
         </Pill>
       </div>

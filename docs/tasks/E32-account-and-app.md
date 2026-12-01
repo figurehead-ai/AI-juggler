@@ -224,6 +224,6 @@ themes; the change notice.
 **Research basis**: [the write-up](../research/split-sign-in-folder.md) (root cause with file:line on release/0.4.6, six design questions, ten acceptance tests; the first is the ignored `stored_accounts.rs` test from 920d9666e); `docs/research/desktop-pool-members.md` §2;
 `docs/research/entity-model-audit.md` (Account and App);
 `claude_limits.rs` (`instance_sign_ins`, `app_usage_samples_from`).
-**Handover note**: 0.4.6 shipped the stale-mark fix (acadb1b67) and the
+**Handover note**: 0.4.6 shipped the stale-mark fix (acadb1b67) and the Mapped and verified 2026-11-30 (`docs/plan/0.5.4-task-fit.md`): STANDS: built (V55, F36 `4a9893d91`); the live aij-test walk (test 10) is left.
 ignored repro test (920d9666e) only. No link-keeping stopgap shipped, for
 the reasons in "Why no 0.4.6 mitigation".

@@ -173,7 +173,11 @@ describe("AJ-E2901 typing", () => {
     (window as unknown as Record<string, unknown>).__AIJ_OFFLINE__ = { since_ms: NOW };
     try {
       const { view } = openPalette();
-      expect(view.getByTestId("goto-offline").textContent).toBe("AI Juggler's service isn't answering — showing what was open last.");
+      // AJ-E3614: a note, its quiet glyph before the words, no amber fill.
+      const line = view.getByTestId("goto-offline");
+      expect(line.textContent).toBe("ⓘAI Juggler's service isn't answering — showing what was open last.");
+      expect(line.className).not.toContain("warning");
+      expect(line.dataset.level).toBe("1");
     } finally {
       delete (window as unknown as Record<string, unknown>).__AIJ_OFFLINE__;
     }

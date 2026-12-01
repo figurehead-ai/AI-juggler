@@ -45,6 +45,8 @@ import { ownLineRules } from "./pool/CanvasEdges";
 import { Inspector } from "./pool/Inspector";
 import { MemberList } from "./pool/MemberList";
 import { PoolHeader, type Panel } from "./pool/PoolHeader";
+import { PoolSide, usePoolSide } from "./pool/PoolSide";
+import { revealSide } from "../lib/side-panel";
 import { opensInSetup, useDiagramChosen, usePoolMode } from "./pool/mode";
 import { addToPool, cannotJoin } from "./pool/actions";
 import { useCanvas } from "./pool/useCanvas";
@@ -174,6 +176,7 @@ function PoolCanvasPage({ poolId, sessions, projects, accounts, now, rules }: Pa
 
   const select = useCallback((next: Selection, focusInspector = false) => {
     setSelection(next);
+    if (next.kind !== "none") revealSide("pool"); // AJ-E2114: narrow, choosing floats the inspector
     if (focusInspector) requestAnimationFrame(() => inspectorTitle.current?.focus());
   }, []);
   const names = useMemo(() => new Map([...desktop.names, ...data.members.map((member) => [member.id, member.name] as const)]), [data.members, desktop.names]);
@@ -201,6 +204,7 @@ function PoolCanvasPage({ poolId, sessions, projects, accounts, now, rules }: Pa
   // sessions, as its canvas and Now count them (F-rc3g-8).
   const openHere = openInPool(pools, sessions, pool.id);
   const needs = poolNeedCount(pool.id, messageNeeds, taskNeeds, openHere);
+  const [sideRef, side] = usePoolSide(panel !== null); // AJ-E2114 (pool/PoolSide)
   const elsewhere = project ? liveOutside(all).filter((c) => c.project_id === project.id).length : 0;
   const scopeWords = scopeChipWords(pool, projects);
   // Round 5: a project's own pool says its scope here, not as a card.
@@ -242,9 +246,52 @@ function PoolCanvasPage({ poolId, sessions, projects, accounts, now, rules }: Pa
     if (globalId("pools")) window.dispatchEvent(new CustomEvent("aij:open-screen", { detail: { id: "pools" } }));
     else host.openHome?.();
   };
+  const inspectorView = (
+          <Inspector
+            ref={inspectorTitle}
+            pool={pool}
+            project={project}
+            canvas={data.canvas}
+            canvasRead={data}
+            members={data.members}
+            open={openHere}
+            names={names}
+            selection={selection}
+            now={now}
+            onSelect={(next) => select(next)}
+            onOpenTask={openTask}
+            rules={rules}
+            ruleLabel={ruleLabel}
+            ruleTool={ruleTool}
+            where={where}
+            needs={needs}
+            setup={{ rows: setup.rows, onOpen: setup.open, tools: setup.tools, held }}
+            phase={phase}
+            progress={progress}
+            hidden={hidden}
+            onHide={hide}
+            onEdit={edit}
+            leadNext={setup.leadNext?.name ?? null}
+            leadDir={setup.leadDir}
+            setupSections={
+              <PoolSetupSections
+                pool={pool}
+                rules={rules}
+                members={data.members}
+                ruleLabel={ruleLabel}
+                where={where}
+                selection={selection}
+                onAddMembers={() => setup.open("who")}
+                onSelect={(next) => select(next, true)}
+                leadDir={setup.leadDir}
+              />
+            }
+            onDeleted={onDeleted}
+          />
+  );
   const openProjects = new Set(sessions.filter((session) => sessionState(session).state !== "ended" && session.project_id).map((session) => session.project_id!));
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden rounded-card border border-hairline bg-surface" data-testid="pool-page">
+    <div className="flex h-full min-h-0 flex-col overflow-hidden rounded-card bg-surface" data-testid="pool-page">
       {scopeOpen && <ScopeSheet pool={pool} projects={projects} open={openProjects} onClose={() => setScopeOpen(false)} />}
       {template && (
         <NewPool
@@ -268,7 +315,7 @@ function PoolCanvasPage({ poolId, sessions, projects, accounts, now, rules }: Pa
           {unplaced.length === 1 ? "An agent that isn't on the diagram asks you something" : `${unplaced.length} agents that aren't on the diagram ask you something`}: answer it in Needs you, or in the List view.
         </Alert>
       )}
-      <div className="flex min-h-0 flex-1">
+      <div ref={sideRef} className="relative flex min-h-0 flex-1" data-side={side.collapsed ? "collapsed" : undefined}>
         <div className="relative min-w-0 flex-1">
           {mode === "canvas" ? (
             <Canvas
@@ -346,54 +393,7 @@ function PoolCanvasPage({ poolId, sessions, projects, accounts, now, rules }: Pa
           )}
           {panel && <PoolPanel panel={panel} poolId={poolId} taskKey={taskKey} sessions={sessions} projects={projects} members={members} now={now} onClose={() => setPanel(null)} />}
         </div>
-        {/* Tasks and Messages are the page's other tabs (D-55): open, they
-            take the whole width — beside the inspector their list and
-            their open task or thread were squeezed into a column a few
-            words wide at 1280 px (the 0.3 re-render). The inspector stays
-            mounted, as it was, for the canvas. */}
-        <div className={panel ? "hidden" : "contents"} data-testid="pool-inspector-slot">
-        <Inspector
-          ref={inspectorTitle}
-          pool={pool}
-          project={project}
-          canvas={data.canvas}
-          canvasRead={data}
-          members={data.members}
-          open={openHere}
-          names={names}
-          selection={selection}
-          now={now}
-          onSelect={(next) => select(next)}
-          onOpenTask={openTask}
-          rules={rules}
-          ruleLabel={ruleLabel}
-          ruleTool={ruleTool}
-          where={where}
-          needs={needs}
-          setup={{ rows: setup.rows, onOpen: setup.open, tools: setup.tools, held }}
-          phase={phase}
-          progress={progress}
-          hidden={hidden}
-          onHide={hide}
-          onEdit={edit}
-          leadNext={setup.leadNext?.name ?? null}
-          leadDir={setup.leadDir}
-          setupSections={
-            <PoolSetupSections
-              pool={pool}
-              rules={rules}
-              members={data.members}
-              ruleLabel={ruleLabel}
-              where={where}
-              selection={selection}
-              onAddMembers={() => setup.open("who")}
-              onSelect={(next) => select(next, true)}
-              leadDir={setup.leadDir}
-            />
-          }
-          onDeleted={onDeleted}
-        />
-        </div>
+        <PoolSide panelOpen={panel !== null} side={side} needs={needs} inspector={inspectorView} />
       </div>
     </div>
   );

@@ -275,7 +275,7 @@ export function PoolsScreen({ sessions, projects, accounts }: { sessions: Instan
               const titles = cardTitles([...(listed.get(pool.id) ?? []), ...members], names);
               const team = miniTeam(withoutBareWork(withoutHeld(teams.get(pool.id) ?? null, (id) => heldOut(pools, id, pool.id))), members.slice(0, CARD_MEMBERS), (id) => roleOf(pools, id, pool.id), { apps: apps ?? [], sessions: known }, (ref) => memberName(ref, known, titles), (ref) => (ref.startsWith("session:") ? (titles.get(ref.slice("session:".length))?.when ?? null) : null));
               return (
-                <PoolCard key={pool.id} pool={pool} local={cardHost} asks={asks.get(pool.id) ?? 0} onOpen={() => host.openPool?.(pool.id)}>
+                <PoolCard key={pool.id} pool={pool} local={cardHost} onOpen={() => host.openPool?.(pool.id)}>
                   <PoolMini lead={team.lead} members={team.members} known={teams.has(pool.id)} />
                   <span className="flex min-w-0 items-baseline gap-2 pr-6">
                     {/* F-rc3g-7: a pool by its one name, as its page, a session's
@@ -286,7 +286,9 @@ export function PoolsScreen({ sessions, projects, accounts }: { sessions: Instan
                       {pool.kind === "default" ? (pool.project_id ? "Project pool" : "") : scopeLabel(pool, projects)}
                     </span>
                   </span>
-                  <span className={"text-meta " + ((asks.get(pool.id) ?? 0) > 0 ? "text-warning" : "text-muted")} data-testid="pool-card-words">
+                  {/* AJ-E3605 (D-117): a pool that waits on you says so once, its amber mark beside ink words. */}
+                  <span className={"flex items-center gap-1.5 text-meta " + ((asks.get(pool.id) ?? 0) > 0 ? "text-ink" : "text-muted")} data-testid="pool-card-words" data-level={(asks.get(pool.id) ?? 0) > 0 ? 2 : 0}>
+                    {(asks.get(pool.id) ?? 0) > 0 && <span aria-hidden="true" className="level-mark" data-level={2} />}
                     {cardWords(pool.members, asks.get(pool.id) ?? 0, preview?.moving ?? 0)}
                   </span>
                 </PoolCard>
@@ -294,7 +296,7 @@ export function PoolsScreen({ sessions, projects, accounts }: { sessions: Instan
             })}
           </PageGrid>
           {ordered.length === 0 && (
-            <p className="rounded-lg border border-dashed border-hairline px-4 py-6 text-center text-body text-ink-2" data-testid="pools-empty">
+            <p className="py-2 text-body text-ink-2" data-testid="pools-empty">
               {projects.length === 0 ? "Pools appear with your first project." : "No pool has anyone in it yet. A project's pool shows here once a session runs in it; New pool makes one of your own."}
             </p>
           )}

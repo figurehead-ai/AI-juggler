@@ -139,6 +139,38 @@ pub fn start_emitter(state: &Arc<AppState>, app: tauri::AppHandle) {
     );
 }
 
+/// ADR-0036 §2.3: a task that moved into done, blocked or in review is
+/// told to the bus where it was written (a `task_changes` watch, the
+/// digest's line for the agent that moved it); `was`: its status before.
+pub(crate) fn moved(
+    state: &Arc<AppState>,
+    actor: &Actor,
+    was: juggler_core::tasks::TaskStatus,
+    task: &juggler_core::storage::Task,
+) {
+    use crate::features::observe::{Observed, TaskState};
+    use juggler_core::tasks::TaskStatus;
+    if task.status == was {
+        return;
+    }
+    let to = match task.status {
+        TaskStatus::Done => TaskState::Done,
+        TaskStatus::Blocked => TaskState::Blocked,
+        TaskStatus::InReview => TaskState::InReview,
+        _ => return,
+    };
+    crate::features::observe::publish_for_pool(
+        state,
+        &task.pool_id,
+        actor
+            .session
+            .as_ref()
+            .map(juggler_core::model::SessionId::as_str),
+        Observed::TaskMoved { to },
+        crate::commands::now_millis(),
+    );
+}
+
 /// Who acts on a task: an agent of the pool, or the user.
 #[derive(Clone, Debug)]
 pub struct Actor {

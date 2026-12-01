@@ -13,6 +13,15 @@
 //!   transcript (kept by the file's stamp, read from its end).
 //! - [`changes`]: a turn's diff stat, from its session's own transcript
 //!   (AJ-E3713 R6a; never git).
+//! - [`excerpts`]: each item's excerpt from the sources its adapter
+//!   declares (AJ-E3708: the turn-end hook's words, the tool's own
+//!   history, its task list), and the local cache that keeps them.
+//! - [`excerpt_text`]: what of the agent's own words a post shows (A's
+//!   rules, eval-4), over [`structure`]'s caveats and failures.
+//! - [`usage_days`]: each local day's usage, summed when a page reaches
+//!   it (AJ-E3704 G6).
+//! - [`shipped`]: what agents shipped (AJ-E3706): a pull request's card
+//!   by its states, a folder's commits at a session's end.
 //! - Facts only: every sentence is the window's (`ui/src/lib/feed-words.ts`).
 //!
 //! F2 (AJ-E3704, AJ-E3705) and F3 (AJ-E3706) add their journals as more
@@ -22,13 +31,18 @@ pub mod changes;
 pub mod commands;
 pub mod conversations;
 pub mod dto;
+pub mod excerpt_text;
+pub mod excerpts;
 pub mod items;
 pub mod line;
 pub mod page;
 pub mod pick;
+pub mod shipped;
+pub mod structure;
 pub mod summary;
 pub mod turn_reads;
 pub mod turns;
+pub mod usage_days;
 
 #[cfg(test)]
 mod tests;

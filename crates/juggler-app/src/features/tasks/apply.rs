@@ -284,6 +284,7 @@ pub fn update(
                 other => other.into(),
             })?;
         state.tasks.notify(pool_id);
+        super::moved(state, actor, task.status, &reviewed);
         return Ok(reviewed);
     }
     let title = args.title.as_deref().map(title).transpose()?;
@@ -348,6 +349,7 @@ pub fn update(
     }
     drop(storage);
     state.tasks.notify(pool_id);
+    super::moved(state, actor, task.status, &changed);
     Ok(changed)
 }
 
@@ -416,6 +418,7 @@ pub fn assign(
     }
     drop(storage);
     state.tasks.notify(pool_id);
+    super::moved(state, actor, task.status, &changed);
     Ok(changed)
 }
 

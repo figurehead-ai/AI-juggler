@@ -150,7 +150,6 @@ export type UiStatMetric =
   | "resource.alert"
   | "onboarding.login"
   | "onboarding.flow"
-  | "update.flow"
   | "perf.board_interactive_ms";
 
 /** AJ-E1103: counts one interface event — fire and forget, never awaited

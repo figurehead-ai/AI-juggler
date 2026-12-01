@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use super::dto::{ConversationInfo, GoToOutcomeInfo, PlaceInfo, StartedSessionInfo};
 use crate::commands::lock_storage_arc;
-use crate::error::AppResult;
+use crate::error::{AppError, AppResult};
 use crate::state::AppState;
 
 /// Every account's conversations, newest first: each with its account,
@@ -994,6 +994,169 @@ pub async fn conversations_earlier(
         Ok(feeds.earlier(subscription, before, max))
     })
     .await
+}
+
+/// AJ-E3402: find `query` in the conversation the read `subscription`
+/// was given (`generation`): the lines whose shown words hold it, newest
+/// first, before `before` (its end when `None`); bounded, with where to
+/// go on from. Read when asked, kept nowhere, redacted as shown.
+///
+/// # Errors
+///
+/// None today; the answer says what it couldn't read.
+#[tauri::command]
+pub async fn conversations_find(
+    state: tauri::State<'_, Arc<AppState>>,
+    feeds: tauri::State<'_, Arc<super::feed::Feeds>>,
+    subscription: u64,
+    generation: u32,
+    query: String,
+    before: Option<u64>,
+) -> AppResult<super::feed::find::FindPageInfo> {
+    let feeds = Arc::clone(feeds.inner());
+    crate::ipc::blocking(state.inner(), "find in the conversation", move |state| {
+        Ok(super::feed::find::find_impl(
+            state,
+            &feeds,
+            subscription,
+            generation,
+            &query,
+            before,
+        ))
+    })
+    .await
+}
+
+/// AJ-E3401: a call's detail (what it printed, what it changed, the plan
+/// it wrote, what a web call found), read again by its lines' offsets in
+/// the read `subscription` was given (`generation`), redacted, kept
+/// nowhere.
+///
+/// # Errors
+///
+/// None today; the answer says what it couldn't read.
+#[tauri::command]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "the reference, as the page holds it"
+)]
+pub async fn conversations_call_detail(
+    state: tauri::State<'_, Arc<AppState>>,
+    feeds: tauri::State<'_, Arc<super::feed::Feeds>>,
+    subscription: u64,
+    generation: u32,
+    kind: String,
+    call_line: Option<u64>,
+    result_line: Option<u64>,
+    call_id: String,
+) -> AppResult<super::feed::media::CallDetailInfo> {
+    let feeds = Arc::clone(feeds.inner());
+    crate::ipc::blocking(state.inner(), "the call's detail", move |state| {
+        Ok(super::feed::media::detail_impl(
+            state,
+            &feeds,
+            subscription,
+            generation,
+            &kind,
+            call_line,
+            result_line,
+            &call_id,
+        ))
+    })
+    .await
+}
+
+/// AJ-E3401: picture `nth` of the line at `line` in the read
+/// `subscription` was given: checked (PNG, JPEG, GIF or WebP, at most
+/// 20 MB, never a web address) and kept in the "Conversation images"
+/// cache.
+///
+/// # Errors
+///
+/// None today; the answer says why it isn't shown.
+#[tauri::command]
+pub async fn conversations_image(
+    state: tauri::State<'_, Arc<AppState>>,
+    feeds: tauri::State<'_, Arc<super::feed::Feeds>>,
+    subscription: u64,
+    generation: u32,
+    line: u64,
+    nth: u16,
+) -> AppResult<super::feed::media::ConversationImageInfo> {
+    let feeds = Arc::clone(feeds.inner());
+    crate::ipc::blocking(state.inner(), "the picture", move |state| {
+        Ok(super::feed::media::image_impl(
+            state,
+            &feeds,
+            subscription,
+            generation,
+            line,
+            nth,
+        ))
+    })
+    .await
+}
+
+/// AJ-E3401: saves a picture where the user picks in the Mac's own save
+/// panel (opened here, never a path from the page). True when saved,
+/// false when they cancelled.
+///
+/// # Errors
+///
+/// [`AppError::Validation`] when the picture can't be given;
+/// [`AppError::Io`] when the file can't be written.
+#[tauri::command]
+pub async fn conversations_image_save(
+    app: tauri::AppHandle,
+    state: tauri::State<'_, Arc<AppState>>,
+    feeds: tauri::State<'_, Arc<super::feed::Feeds>>,
+    subscription: u64,
+    generation: u32,
+    line: u64,
+    nth: u16,
+) -> AppResult<bool> {
+    use tauri_plugin_dialog::DialogExt as _;
+    let feeds = Arc::clone(feeds.inner());
+    let (bytes, name) = crate::ipc::blocking(state.inner(), "the picture", move |state| {
+        super::feed::media::picture_to_save(state, &feeds, subscription, generation, line, nth)
+            .map_err(|why| AppError::Validation {
+                subject: "picture",
+                message: format!("The picture can't be saved ({why})."),
+            })
+    })
+    .await?;
+    let picked = tauri::async_runtime::spawn_blocking(move || {
+        app.dialog()
+            .file()
+            .set_file_name(name)
+            .blocking_save_file()
+            .and_then(|path| path.into_path().ok())
+    })
+    .await
+    .map_err(|error| AppError::Io {
+        context: "open the save panel",
+        message: error.to_string(),
+    })?;
+    let Some(path) = picked else {
+        return Ok(false);
+    };
+    std::fs::write(&path, bytes).map_err(|error| AppError::Io {
+        context: "save the picture",
+        message: error.to_string(),
+    })?;
+    Ok(true)
+}
+
+/// AJ-E3401: opens a link from a conversation in the browser, after the
+/// page showed its whole address and the user confirmed (http and https
+/// only, `webview_guard::Opened::ByUser`).
+///
+/// # Errors
+///
+/// [`AppError::Validation`] for an address that isn't a web address.
+#[tauri::command]
+pub async fn conversations_open_link(app: tauri::AppHandle, url: String) -> AppResult<()> {
+    crate::webview_guard::open_web(&app, url, crate::webview_guard::Opened::ByUser)
 }
 
 #[cfg(test)]

@@ -185,6 +185,9 @@ pub struct AppState {
     pub watchdog: std::sync::Mutex<Option<std::process::Child>>,
     /// AJ-E1510: system notifications — what is due, and where a click goes.
     pub notifier: crate::features::notifications::Notifier,
+    /// AJ-E3704 G3: each Account's share left as last published on the
+    /// observation bus (in memory only).
+    pub runway_left: crate::features::alerts::runway::Published,
     /// AJ-E1601 (D-34): where the keys of accounts through another service
     /// are kept (the Keychain, installed at startup).
     pub service_keys: crate::features::service_accounts::ServiceKeys,
@@ -263,12 +266,13 @@ fn reconcile_after_restart(
             reconciled.attention = None;
             // The rc29 walk: it said a bare "Ended"; it ended with the quit,
             // and says so beside it (rc30: the chip read alone).
-            let _ = storage.sessions().record_lifecycle(
+            // AJ-E3704 G7: through the one helper. At start no status is
+            // cached yet, so it keeps no count of files left (never 0).
+            let _ = crate::features::sessions::ended::record(
+                storage,
                 &reconciled.id,
-                &juggler_core::model::ending_event(
-                    juggler_core::model::Ending::WithApp,
-                    Some(ENDED_WITH_THE_QUIT),
-                ),
+                juggler_core::model::Ending::WithApp,
+                Some(ENDED_WITH_THE_QUIT),
             );
         }
         let _ = storage.sessions().update(&reconciled);
@@ -541,6 +545,7 @@ impl AppState {
             ended_by_crash: std::sync::Mutex::new(ended_by_crash),
             watchdog: std::sync::Mutex::default(),
             notifier: crate::features::notifications::Notifier::default(),
+            runway_left: crate::features::alerts::runway::Published::default(),
             memory_writers: crate::features::ai::memory::MemoryWriters::taken_at_start(),
             world: crate::features::ai::world::WorldModel::new(),
             watches: crate::features::watches::Watches::default(),

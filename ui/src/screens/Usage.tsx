@@ -19,6 +19,7 @@ import { lazyNamed } from "../lib/lazy";
 import { GRID, SPAN, UsageDashboard } from "../components/usage/Dashboard";
 import { CostByAccount, CostCutTiles, priceListWords, useCostCuts } from "../components/usage/CostCuts";
 import { RunwayCards } from "../components/usage/RunwayCards";
+import { IconMoney } from "../components/usage/controls";
 import { Segmented } from "../components/controls";
 import { useRange } from "../components/usage/useUsage";
 import { RANGE_SEGMENTS } from "../lib/usage/range";
@@ -91,6 +92,18 @@ export function UsageScreen({
       ) : (
         <>
           <UsageDashboard kind="all" scope={{}} range={range} accounts={accounts} priceNote={cuts.data ? priceListWords(cuts.data.prices) : undefined} runway={<RunwayCards accounts={accounts} className={SPAN.full} />} />
+        </>
+      )}
+
+      {/* AJ-E3608 (the critique's areas): what it cost, its own area under
+          its heading, set further apart than the cards inside it, as the
+          runway is above. With no Account in, only a paired Mac's card. */}
+      {profiles > 0 ? (
+        <section aria-labelledby="usage-cost-title" className="mt-4 flex flex-col gap-grid" data-testid="usage-cost-area">
+          <h3 id="usage-cost-title" className="flex items-center gap-2 text-section text-ink">
+            <IconMoney className="text-muted" />
+            Cost and caps
+          </h3>
           {/* AJ-E2902: what the cost bought, and what it didn't. */}
           <div className={`@container ${GRID}`} data-testid="usage-cuts">
             <div className={SPAN.full}>
@@ -98,15 +111,18 @@ export function UsageScreen({
             </div>
             <CostByAccount data={cuts.data} busy={cuts.loading && cuts.data !== null} className={SPAN.full} />
           </div>
-        </>
+          {/* Each a full line, as every card above (the 0.4 review, 37: a
+              half-width Monthly caps left an empty half beside it). */}
+          <div className="grid grid-cols-1 gap-grid" data-testid="usage-caps-row">
+            <BudgetCaps accounts={accounts} projects={projects} />
+            <MachineUsageCard />
+          </div>
+        </section>
+      ) : (
+        <div className="grid grid-cols-1 gap-grid" data-testid="usage-caps-row">
+          <MachineUsageCard />
+        </div>
       )}
-
-      {/* Each a full line, as every card above (the 0.4 review, 37: a
-          half-width Monthly caps left an empty half beside it). */}
-      <div className="grid grid-cols-1 gap-grid" data-testid="usage-caps-row">
-        {profiles > 0 && <BudgetCaps accounts={accounts} projects={projects} />}
-        <MachineUsageCard />
-      </div>
 
       {review && <CostReview onClose={() => setReview(false)} />}
 

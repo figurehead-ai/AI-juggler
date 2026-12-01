@@ -22,9 +22,11 @@ export function NoticeMutes(): JSX.Element {
   }
   return (
     <Card className="flex flex-col gap-2 p-4" data-testid="notice-mutes">
-      <ul className="flex flex-col divide-y divide-hairline/60 rounded-lg border border-hairline">
+      {/* AJ-E3612 (PAT-SURF): rows on the card, apart by space; no box in
+          the box, no rules between them. */}
+      <ul className="flex flex-col gap-0.5">
         {list.items.map((mute) => (
-          <li key={`${mute.scope}:${mute.value}`} className="flex items-center gap-3 px-3 py-2">
+          <li key={`${mute.scope}:${mute.value}`} className="flex items-center gap-3 rounded-[10px] px-1 py-1.5">
             <span className="min-w-0 flex-1">
               <span className="block truncate text-body text-ink">{mute.label}</span>
               <span className="text-label text-muted">{mute.scope === "project" ? "A project" : mute.scope === "pool" ? "A pool" : "A kind of notification"}</span>

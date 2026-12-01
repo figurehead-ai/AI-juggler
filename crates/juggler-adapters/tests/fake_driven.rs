@@ -145,6 +145,7 @@ fn a_driven_session_runs_turns_and_carries_only_the_users_answers() {
             origin: TurnOrigin::Delivered {
                 sender: "planner".into(),
             },
+            attachments: Vec::new(),
         })
         .unwrap();
     let events = until(session.as_mut(), turn_end);

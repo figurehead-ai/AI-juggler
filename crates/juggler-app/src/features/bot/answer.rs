@@ -58,6 +58,9 @@ pub struct Asked<'a> {
     /// asks about it (AJ-E3832 G9): numbered with the look-up's rows, so
     /// an answer from a memory cites it.
     pub memories: &'a [super::dto::BotRowInfo],
+    /// D-160 (AJ-E3829): the facts of now and this computer, given with
+    /// every request and checked in every reply that states one.
+    pub environment: Option<&'a super::environment::Environment>,
 }
 
 /// What Bot answers.
@@ -663,67 +666,194 @@ fn only_cited(
         .collect()
 }
 
-/// The grounded route: the look-up's rows as data the answer must cite.
-fn grounded(model: &dyn BotModel, asked: &Asked<'_>, found: Found, answer: &mut Answer) {
-    let absent = absent(asked.world);
-    let (mut found, note, verified) = grounding(asked, found, &absent);
+/// A request over records: `rows` framed with `note`, the user's memory,
+/// the topic's history and the world section, and (D-160) the facts of now
+/// and this computer after the instructions.
+fn records_request(
+    asked: &Asked<'_>,
+    rows: &[super::dto::BotRowInfo],
+    note: Option<String>,
+) -> (Request, Parts) {
     let extras = Extras {
-        note: note.or_else(|| {
-            found
-                .unknown
-                .map(not_recorded)
-                .filter(|line| !line.is_empty())
-                .map(str::to_owned)
-                .or_else(|| {
-                    found
-                        .rows
-                        .is_empty()
-                        .then(|| not_recorded(BotUnknown::NothingFound).to_owned())
-                })
-        }),
+        note,
         memory: memory_lines(asked.memory),
         history: asked.history.to_vec(),
         world: asked.connected.text.clone(),
     };
-    let (request, parts) = written::request_with(
+    let (mut request, parts) = written::request_with(
         asked.question,
         asked.reading.lang,
-        &found.rows,
+        rows,
         asked.again,
         &extras,
     );
+    request.instructions = with_facts(request.instructions, asked);
+    (request, parts)
+}
+
+/// One generation, and once more, sampled (D-149), with `retry` after the
+/// prompt when the first doesn't `pass` its check; the second stands
+/// whatever it is (its own check decides what is shown).
+fn generate_checked(
+    model: &dyn BotModel,
+    (asked, request, answer): (&Asked<'_>, &Request, &mut Answer),
+    retry: &str,
+    pass: &dyn Fn(&Generated) -> bool,
+) -> Result<(Generated, u64), AiFailure> {
+    let drafted = generate(model, request, answer);
+    if let Ok((generated, _)) = &drafted
+        && !pass(generated)
+    {
+        let again = Request {
+            prompt: format!("{}\n\n{retry}", request.prompt),
+            decoding: crate::features::ai::engine::Decoding::for_attempt(asked.question, 1),
+            ..request.clone()
+        };
+        if let Ok(second) = generate(model, &again, answer) {
+            return Ok(second);
+        }
+    }
+    drafted
+}
+
+/// D-160: the facts block after a grounded request's instructions, with
+/// leave to state them in a sentence citing no record.
+fn with_facts(instructions: String, asked: &Asked<'_>) -> String {
+    let Some(env) = asked.environment else {
+        return instructions;
+    };
+    let leave = match asked.reading.lang {
+        BotLang::En => "A sentence that states only these facts cites no record.",
+        BotLang::De => "Ein Satz, der nur diese Fakten nennt, gibt keinen Eintrag an.",
+    };
+    format!(
+        "{instructions}\n\n{}\n{leave}",
+        env.block(asked.reading.lang)
+    )
+}
+
+/// D-160: a sentence citing no record that states only facts of now and
+/// this computer, each one code finds in them, and nothing of the user's
+/// work.
+fn fact_only(part: &super::dto::BotWrittenPart, asked: &Asked<'_>, names: &[String]) -> bool {
+    let Some(env) = asked.environment else {
+        return false;
+    };
+    part.cites.is_empty()
+        && super::check::quoted(&part.text).is_empty()
+        && super::environment::states_a_fact(&part.text)
+        && super::environment::check(
+            &part.text,
+            env,
+            asked.question,
+            &super::environment::Also::default(),
+        )
+        .is_ok()
+        && general::guard(&part.text, names).is_ok()
+        && !general::speaks_of_work(&part.text)
+        && general::plain(&part.text, &asked.world.removed)
+}
+
+/// A draft holding `parts`, as the model writes one.
+fn draft_of(
+    parts: &[super::dto::BotWrittenPart],
+    like: &crate::features::ai::engine::Draft,
+) -> crate::features::ai::engine::Draft {
+    let sentences: Vec<serde_json::Value> = parts
+        .iter()
+        .map(|p| serde_json::json!({"text": p.text, "records": p.cites}))
+        .collect();
+    crate::features::ai::engine::Draft {
+        text: serde_json::json!({ "sentences": sentences }).to_string(),
+        ..like.clone()
+    }
+}
+
+/// D-160: a grounded draft decided with its fact-only sentences
+/// ([`fact_only`]) taken out first and put back in their places; the rest
+/// is decided as before.
+fn decide_with_facts(
+    draft: &crate::features::ai::engine::Draft,
+    asked: &Asked<'_>,
+    decide: &dyn Fn(&crate::features::ai::engine::Draft) -> Decided,
+) -> Decided {
+    let names = general::record_names(asked.world, asked.question);
+    let Some(parts) = written::parse(draft) else {
+        return decide(draft);
+    };
+    let layout: Vec<Option<super::dto::BotWrittenPart>> = parts
+        .iter()
+        .map(|p| fact_only(p, asked, &names).then(|| p.clone()))
+        .collect();
+    if layout.iter().all(Option::is_none) {
+        return decide(draft);
+    }
+    let rest: Vec<super::dto::BotWrittenPart> = parts
+        .into_iter()
+        .zip(&layout)
+        .filter_map(|(p, fact)| fact.is_none().then_some(p))
+        .collect();
+    let mut shown = if rest.is_empty() {
+        Vec::new()
+    } else {
+        match decide(&draft_of(&rest, draft)) {
+            Decided::Shown(shown) => shown,
+            refused @ Decided::Records(_) => return refused,
+        }
+    }
+    .into_iter();
+    Decided::Shown(
+        layout
+            .into_iter()
+            .filter_map(|fact| fact.or_else(|| shown.next()))
+            .collect(),
+    )
+}
+
+/// The grounded route: the look-up's rows as data the answer must cite.
+fn grounded(model: &dyn BotModel, asked: &Asked<'_>, found: Found, answer: &mut Answer) {
+    let absent = absent(asked.world);
+    let (mut found, note, verified) = grounding(asked, found, &absent);
+    let note = note.or_else(|| {
+        found
+            .unknown
+            .map(not_recorded)
+            .filter(|line| !line.is_empty())
+            .map(str::to_owned)
+            .or_else(|| {
+                found
+                    .rows
+                    .is_empty()
+                    .then(|| not_recorded(BotUnknown::NothingFound).to_owned())
+            })
+    });
+    let (request, parts) = records_request(asked, &found.rows, note);
     let records = u32::try_from(found.rows.len()).unwrap_or(u32::MAX);
-    let decide = |generated: &crate::features::ai::run::Generated| {
+    let decide_draft = |draft: &crate::features::ai::engine::Draft| {
         written::decide_with(
-            &generated.draft,
+            draft,
             &found.rows,
             asked.question,
             &asked.world.removed,
             &absent,
         )
     };
-    let mut drafted = generate(model, &request, answer);
+    let decide = |generated: &crate::features::ai::run::Generated| {
+        decide_with_facts(&generated.draft, asked, &decide_draft)
+    };
     // 0.5.2 G53 (RW1 W4, Apple's model): a draft the check refuses is
     // asked for once more, sampled (D-149), with a note saying only that
     // it didn't check out; the second is checked as the first, and shown
     // only if it passes (G11, G17, D-130 unchanged).
-    if let Ok((generated, _)) = &drafted
-        && let Decided::Records(_) = decide(generated)
-        && uncited(&generated.draft, asked, found.rows.is_empty(), &verified).is_none()
-    {
-        let again = Request {
-            prompt: format!(
-                "{}\n\n{}",
-                request.prompt,
-                written::retry_note(asked.reading.lang, &found.rows)
-            ),
-            decoding: crate::features::ai::engine::Decoding::for_attempt(asked.question, 1),
-            ..request.clone()
-        };
-        if let Ok(second) = generate(model, &again, answer) {
-            drafted = Ok(second);
-        }
-    }
+    let drafted = generate_checked(
+        model,
+        (asked, &request, answer),
+        &written::retry_note(asked.reading.lang, &found.rows),
+        &|generated| {
+            !matches!(decide(generated), Decided::Records(_))
+                || uncited(&generated.draft, asked, found.rows.is_empty(), &verified).is_some()
+        },
+    );
     match drafted {
         Err(failure) => failed(answer, failure),
         Ok((generated, ms)) => {
@@ -780,13 +910,19 @@ fn general_ask(
             asked.reading.lang,
             name,
             version,
-            history,
-            &[memory, world]
-                .iter()
-                .filter(|p| !p.is_empty())
-                .copied()
-                .collect::<Vec<_>>()
-                .join("\n"),
+            (
+                history,
+                &[memory, world]
+                    .iter()
+                    .filter(|p| !p.is_empty())
+                    .copied()
+                    .collect::<Vec<_>>()
+                    .join("\n"),
+                &asked
+                    .environment
+                    .map(|env| env.block(asked.reading.lang))
+                    .unwrap_or_default(),
+            ),
         )
     }
 }
@@ -810,6 +946,11 @@ pub fn answer(model: &dyn BotModel, asked: &Asked<'_>) -> Answer {
         let rows = std::mem::take(&mut found.rows);
         found.rows = asked.memories.iter().cloned().chain(rows).collect();
         grounded(model, asked, found, &mut answer);
+        return answer;
+    }
+    // AJ-E3829: a usage question is answered from what code reads of the
+    // Account rows.
+    if usage_answer(model, asked, &mut answer) {
         return answer;
     }
     // Rows its own words matched, or something AI Juggler knows it
@@ -868,6 +1009,13 @@ pub fn answer(model: &dyn BotModel, asked: &Asked<'_>) -> Answer {
     }
     let names = general::record_names(asked.world, asked.question);
     let mut claim = general::guard(&text, &names);
+    // D-160: a time, date, memory size or CPU share it states is one the
+    // facts hold; a made-up one is never shown.
+    if made_up(&text, asked) {
+        answer.rerouted = Some("fact");
+        unchecked(&mut answer);
+        return answer;
+    }
     // 0.5.2 G58 (D-144): a question whose own words name none of the
     // user's work ("what is 3+5") is never refused by the records. A reply
     // to it that speaks of the work took it from the world section (the
@@ -876,7 +1024,7 @@ pub fn answer(model: &dyn BotModel, asked: &Asked<'_>) -> Answer {
     // reply that still claims work goes the grounded route (D-148). One
     // that only speaks of the work ("I cannot access the mentioned
     // sessions") is asked again too: the section confused it.
-    if (about_work || claim.is_err() || general::speaks_of_work(&text))
+    if (own_work(about_work, &text, asked) || claim.is_err() || general::speaks_of_work(&text))
         && !asked.reading.names_work()
         && !world.is_empty()
     {
@@ -890,7 +1038,7 @@ pub fn answer(model: &dyn BotModel, asked: &Asked<'_>) -> Answer {
             (text, about_work, generated) = (second_text, second_about, second);
         }
     }
-    if about_work || claim.is_err() {
+    if own_work(about_work, &text, asked) || claim.is_err() {
         // D-148's guard: a work fact never stands as general; the
         // grounded route answers it from the records it cites.
         answer.rerouted = Some(match claim {
@@ -907,10 +1055,124 @@ pub fn answer(model: &dyn BotModel, asked: &Asked<'_>) -> Answer {
         grounded(model, asked, found, &mut answer);
         return answer;
     }
+    show_general(answer, asked, text, generated.model_name, found)
+}
+
+/// AJ-E3829: a usage question: code decides from the Account rows
+/// ([`super::usage::verdict`]); the model says it; the reply is shown only
+/// when [`super::usage::check`] finds all of it in what code decided
+/// (asked once more, sampled, when it doesn't).
+/// Whether the model's about-their-work flag counts. AJ-E3829 (the real
+/// Apple model flagged "what is 3+5" and "how busy is my Mac" as the
+/// user's work, answering them in full): it counts when the question names
+/// the user's work, or when the reply is the one the flag asks for (it
+/// will look in the records); never for a question about now or this
+/// computer.
+fn own_work(flag: bool, reply: &str, asked: &Asked<'_>) -> bool {
+    flag && !asked.reading.environment
+        && (asked.reading.names_work() || general::says_it_will_look(reply))
+}
+
+/// D-160: a reply states a fact of now or this computer the facts don't
+/// hold.
+fn made_up(text: &str, asked: &Asked<'_>) -> bool {
+    asked.environment.is_some_and(|env| {
+        super::environment::check(
+            text,
+            env,
+            asked.question,
+            &super::environment::Also::default(),
+        )
+        .is_err()
+    })
+}
+
+/// Whether the question was a usage question, answered here.
+fn usage_answer(model: &dyn BotModel, asked: &Asked<'_>, answer: &mut Answer) -> bool {
+    let (Some(usage), Some(env)) = (asked.reading.usage, asked.environment) else {
+        return false;
+    };
+    if asked
+        .scope
+        .is_some_and(|s| s.kind != super::dto::BotScopeKind::Account)
+    {
+        return false;
+    }
+    let accounts: Vec<super::dto::BotRowInfo> = asked
+        .world
+        .accounts
+        .iter()
+        .filter(|row| asked.scope.is_none_or(|s| s.id == row.id))
+        .cloned()
+        .collect();
+    let verdict = super::usage::account_usage(usage, asked.reading.lang, &accounts, &env.clock);
+    let found = Found {
+        total: u32::try_from(verdict.rows.len()).unwrap_or(u32::MAX),
+        tallies: super::lookup::tally(&verdict.rows.iter().collect::<Vec<_>>()),
+        rows: verdict.rows.clone(),
+        unknown: None,
+        shortcut: Some(super::dto::BotShortcut::Runway),
+        looked: super::dto::BotLooked {
+            reach: if asked.scope.is_some() {
+                "scope"
+            } else {
+                "accounts"
+            }
+            .to_owned(),
+            scope: asked.scope.cloned(),
+            memories: 0,
+        },
+    };
+    let said = super::usage::note(&verdict, asked.reading.lang);
+    let (request, parts) = records_request(asked, &found.rows, Some(said.clone()));
+    let checked = |generated: &Generated| {
+        written::parse(&generated.draft)
+            .and_then(|p| super::usage::check(&p, &verdict, env, asked.question).ok())
+    };
+    let drafted = generate_checked(model, (asked, &request, answer), &said, &|generated| {
+        checked(generated).is_some()
+    });
+    match drafted {
+        Err(failure) => failed(answer, failure),
+        Ok((generated, ms)) => {
+            let records = u32::try_from(found.rows.len()).unwrap_or(u32::MAX);
+            answer.details = Some(details(&generated, &request, &parts, asked, records, ms));
+            if let Some(parts) = checked(&generated) {
+                answer.outcome = Some(BotOutcome::Answered);
+                answer.written = Some(BotWritten {
+                    parts: parts.into_iter().map(written::as_sentences).collect(),
+                    model_name: generated.model_name,
+                    on_this_mac: true,
+                });
+            } else {
+                answer.rerouted = Some("usage");
+                unchecked(answer);
+            }
+        }
+    }
+    answer.found = Some(found);
+    true
+}
+
+/// A general reply shown as Bot's own (D-148), only as plain words (the
+/// security review's S3): no link, markup or hidden character, nothing
+/// the guard removed ([`general::plain`]); otherwise "I couldn't check".
+fn show_general(
+    mut answer: Answer,
+    asked: &Asked<'_>,
+    text: String,
+    model_name: String,
+    found: Found,
+) -> Answer {
+    if !general::plain(&text, &asked.world.removed) {
+        answer.rerouted = Some("shape");
+        unchecked(&mut answer);
+        return answer;
+    }
     answer.outcome = Some(BotOutcome::General);
     answer.general = Some(BotGeneral {
         text,
-        model_name: generated.model_name,
+        model_name,
         // D-148's scope line: the question was outside AI Juggler.
         off_topic: !asked.reading.which_model && !asked.reading.help,
     });

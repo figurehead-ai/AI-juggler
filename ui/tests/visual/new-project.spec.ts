@@ -62,9 +62,9 @@ for (const theme of ["dark", "light"] as const) {
 
     let clicks = 0;
     // Click 1: the recent-dir tile (ai-juggler, last used with Work Max).
-    await page
-      .getByRole("button", { name: /Work in ai-juggler.*Last used with Work Max/ })
-      .click();
+    // AJ-E3619 rank 24: the newest folder is chosen; Continue takes it.
+    await expect(page.getByRole("radio", { name: "ai-juggler" })).toBeChecked();
+    await page.getByTestId("new-project-continue").click();
     clicks += 1;
     // 0.5.1 F68: New session opens on that folder and picks the App by
     // its one rule (the one last used there), said with its why.
@@ -116,7 +116,10 @@ for (const theme of ["dark", "light"] as const) {
     await expect(page.getByRole("button", { name: "New project" }).first()).toBeVisible();
     await page.keyboard.press("Meta+Shift+N");
     await expect(page.getByRole("heading", { name: "New project" })).toBeVisible();
-    await page.getByRole("button", { name: /Work in ai-juggler/ }).click();
+    // AJ-E3619 rank 24 (D-127): with no App, Continue isn't offered; the
+    // detour is the sheet's way on from the start, the newest folder chosen.
+    await expect(page.getByTestId("new-project-continue")).toHaveCount(0);
+    await expect(page.getByRole("radio", { name: "ai-juggler" })).toBeChecked();
     await expect(page.getByTestId("no-account-detour")).toBeVisible();
     // AJ-E3201: the detour's words name what is set up, an app.
     await page.getByTestId("no-account-detour").getByRole("button", { name: "Add an app" }).click();
@@ -126,6 +129,7 @@ for (const theme of ["dark", "light"] as const) {
     // Leaving it returns to the sheet, the folder still chosen.
     await page.keyboard.press("Escape");
     await expect(page.getByTestId("first-run")).toHaveCount(0);
-    await expect(page.getByText("Starting in ai-juggler")).toBeVisible();
+    // The folder still chosen (AJ-E3619: its card, no "Starting in" line).
+    await expect(page.getByRole("radio", { name: "ai-juggler" })).toBeChecked();
   });
 }

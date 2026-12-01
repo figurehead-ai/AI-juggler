@@ -60,6 +60,30 @@ pub const APP_LINKS: Prompt = Prompt {
     }),
 };
 
+/// 0.5.4 H24 (the PL1 walk: the sheet pictured macOS asking to control
+/// "the app"): `prompt` as the desktop app `app_id` (the host registry's
+/// id, a place's `app_id`) gets it. An Automation prompt whose target is
+/// known only at the call ([`APP_LINKS`]: empty bundle id) names that app
+/// as the system's dialog will, by the name the Dock shows ("Claude"),
+/// with its bundle id. Any other prompt, or an app the desktop apps'
+/// table doesn't have, is `prompt` unchanged.
+#[must_use]
+pub fn to_app(prompt: Prompt, app_id: &str) -> Prompt {
+    let Kind::Automation(target) = prompt.kind else {
+        return prompt;
+    };
+    if !target.bundle_id.is_empty() {
+        return prompt;
+    }
+    juggler_adapters::desktop_apps::row(app_id).map_or(prompt, |app| Prompt {
+        id: prompt.id,
+        kind: Kind::Automation(Target {
+            bundle_id: app.bundle_id.as_deref().unwrap_or(""),
+            name: &app.name,
+        }),
+    })
+}
+
 /// Notifications.
 pub const NOTIFICATIONS: Prompt = Prompt {
     id: "notifications",

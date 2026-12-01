@@ -119,14 +119,15 @@ export function PendingChip({ edge, compact = false, bare = false, hops }: { edg
   const label = words.label;
   const button = "whitespace-nowrap rounded-md border px-1.5 py-0.5 text-label outline-none focus-visible:ring-1 focus-visible:ring-accent/60 disabled:opacity-60";
   return (
-    <span className={bare ? "flex flex-col gap-1" : "flex flex-col items-center gap-1 rounded-lg border border-warning/50 bg-surface px-2 py-1 shadow-card"} data-testid="edge-pending" role="group" aria-label={label}>
-      {!compact && !bare && <span className="whitespace-nowrap text-label text-warning">{label}</span>}
+    // AJ-E3605 (D-117): a waiting message is L2 once, its amber mark beside ink words; no amber edge or fill.
+    <span className={bare ? "flex flex-col gap-1" : "flex flex-col items-center gap-1 rounded-lg bg-surface-2 px-2 py-1"} data-testid="edge-pending" role="group" aria-label={label} data-level={bare ? undefined : 2}>
+      {!compact && !bare && <span className="flex items-center gap-1.5 whitespace-nowrap text-label text-ink"><span aria-hidden="true" className="level-mark" data-level={2} />{label}</span>}
       <span className="flex gap-1">
-        <button type="button" disabled={busy} onClick={() => run(true)} className={button + " border-warning/60 bg-warning/15 font-medium text-ink hover:bg-warning/25"} data-testid="edge-deliver">
+        <button type="button" disabled={busy} onClick={() => run(true)} className={button + " border-transparent bg-control font-medium text-ink hover:bg-control-hi"} data-testid="edge-deliver">
           {hop ? "Let it continue" : "Deliver"}
         </button>
         {hop && (
-          <button type="button" disabled={busy} onClick={() => run(false)} className={button + " border-hairline text-muted hover:bg-surface-2 hover:text-ink"} data-testid="edge-dont-deliver">
+          <button type="button" disabled={busy} onClick={() => run(false)} className={button + " border-transparent text-muted hover:bg-control hover:text-ink"} data-testid="edge-dont-deliver">
             Don't deliver
           </button>
         )}

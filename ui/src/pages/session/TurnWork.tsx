@@ -8,7 +8,10 @@
 import { useState, type JSX, type ReactNode } from "react";
 import type { TurnInfo, TurnBlockInfo } from "../../lib/ipc/conversations";
 import { ageWords } from "../../lib/process-states";
+import { StepDetail } from "./CallDetail";
+import { ConversationImage } from "./ConversationImage";
 import { Markdown } from "./Markdown";
+import { RunParts, Thinking } from "./TurnParts";
 
 /**
  * 0.3.4: a turn as the tools' own windows show it (the Claude app's Code
@@ -44,17 +47,33 @@ export function workWords(work: TurnBlockInfo[], tookMs: number | null): string 
 }
 
 export function Blocks({ blocks }: { blocks: TurnBlockInfo[] }): JSX.Element {
-  return <>{blocks.map((block, index) => (block.kind === "steps" ? block.steps.length > 0 && <Steps key={index} block={block} /> : <Markdown key={index} text={block.text} />))}</>;
+  return (
+    <>
+      {blocks.map((block, index) =>
+        block.kind === "steps" ? (
+          <div key={index} className="flex flex-col gap-2">
+            {(block.steps.length > 0 || block.thoughts.length > 0) && <Steps block={block} />}
+            <RunParts block={block} />
+          </div>
+        ) : block.kind === "image" && block.image ? (
+          <ConversationImage key={index} image={block.image} />
+        ) : (
+          <Markdown key={index} text={block.text} />
+        ),
+      )}
+    </>
+  );
 }
 
 /** A folded row that opens onto what it names (a turn's work, its
  * review, AJ-E3820): a chevron and its words, muted until hovered. */
-export function FoldRow({ open, onToggle, testId, children }: { open: boolean; onToggle: () => void; testId: string; children: ReactNode }): JSX.Element {
+export function FoldRow({ open, onToggle, testId, children, reveal = false }: { open: boolean; onToggle: () => void; testId: string; children: ReactNode; reveal?: boolean }): JSX.Element {
   return (
     <button
       type="button"
       aria-expanded={open}
       onClick={onToggle}
+      data-find-reveal={reveal || undefined}
       className="inline-flex w-fit max-w-full items-center gap-2 rounded-lg px-1 py-1 text-left text-meta font-medium text-muted outline-none transition-colors hover:text-ink focus-visible:ring-1 focus-visible:ring-accent/60"
       data-testid={testId}
     >
@@ -81,7 +100,7 @@ export function Work({ work, words, live = false }: { work: TurnBlockInfo[]; wor
   }
   return (
     <div className="flex flex-col" data-testid="last-turn-work">
-      <FoldRow open={open} onToggle={() => setOpen(!open)} testId="last-turn-work-toggle">
+      <FoldRow open={open} onToggle={() => setOpen(!open)} testId="last-turn-work-toggle" reveal>
         {words}
       </FoldRow>
       {open && (
@@ -138,12 +157,13 @@ export function Steps({ block }: { block: TurnBlockInfo }): JSX.Element {
         type="button"
         aria-expanded={open}
         onClick={() => setOpen((now) => !now)}
-        className="inline-flex w-fit max-w-full items-center gap-2 rounded-lg border border-hairline bg-surface-2/60 px-2.5 py-1.5 text-left text-meta font-medium text-ink/85 outline-none transition-colors hover:bg-surface-2 hover:text-ink focus-visible:ring-1 focus-visible:ring-accent/60"
+        data-find-reveal
+        className="inline-flex w-fit max-w-full items-center gap-2 rounded-lg border border-frame bg-surface-2/60 px-2.5 py-1.5 text-left text-meta font-medium text-ink/85 outline-none transition-colors hover:bg-surface-2 hover:text-ink focus-visible:ring-1 focus-visible:ring-accent/60"
       >
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={"shrink-0 transition-transform " + (open ? "rotate-90" : "")}>
           <path d="M9 6l6 6-6 6" />
         </svg>
-        <span className="truncate">{stepsSummary(block.steps)}</span>
+        <span className="truncate">{block.steps.length > 0 ? stepsSummary(block.steps) : "Thought"}</span>
       </button>
       {open && (
         <ul className="mt-2 flex flex-col gap-1 border-l border-hairline pl-4" data-testid="last-turn-step-lines">
@@ -155,14 +175,19 @@ export function Steps({ block }: { block: TurnBlockInfo }): JSX.Element {
             return said ? (
               <li key={index} className="flex flex-wrap items-baseline gap-x-2 break-words text-meta leading-[1.5]" data-testid="last-turn-step-described">
                 <span className="text-ink/90">{said}</span>
-                <span className="font-mono text-muted">{line}</span>
+                <span className="font-mono text-muted" data-find>
+                  {line}
+                </span>
+                {block.calls[index] && <StepDetail call={block.calls[index]} />}
               </li>
             ) : (
               <li key={index} className="break-words font-mono text-meta leading-[1.5] text-ink/90">
-                {line}
+                <span data-find>{line}</span>
+                {block.calls[index] && <StepDetail call={block.calls[index]} />}
               </li>
             );
           })}
+          <Thinking thoughts={block.thoughts} />
         </ul>
       )}
     </div>

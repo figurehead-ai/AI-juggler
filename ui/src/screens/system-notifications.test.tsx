@@ -1,5 +1,5 @@
 /**
- * AJ-E1510 vitest — Settings › Notifications' macOS notifications: five
+ * AJ-E1510 vitest — Settings › Notifications' system notifications: five
  * kinds, every one off until chosen, each saved on its own and said in
  * words; the quiet hours and Accounts say they apply to notifications
  * too; and a clicked notification reaches the app (the preview's
@@ -32,7 +32,7 @@ describe("AJ-E1510 — Settings › Notifications", () => {
     const { findByTestId } = render(<SettingsScreen focusSection="notifications" />);
     const group = await findByTestId("system-notifications");
     for (const label of LABELS) {
-      expect((within(group).getByLabelText(label) as HTMLInputElement).checked).toBe(false);
+      expect(within(group).getByLabelText(label).getAttribute("aria-checked")).toBe("false");
     }
     expect(group.textContent).toContain("never while AI Juggler is in front");
   });
@@ -59,10 +59,10 @@ describe("AJ-E1510 — Settings › Notifications", () => {
     const group = await findByTestId("system-notifications");
     const kinds: [string, string, string][] = [
       ["An account is almost out of room", "quota", "an account is almost out of room"],
-      ["A session crashes and is restarted", "crash", "a session crashes and is restarted"],
+      ["A session crashes or stops with an error", "crash", "a session crashes or stops with an error"],
       ["An account has room again", "reset", "an account has room again"],
     ];
-    for (const [label] of kinds) expect(within(group).getByLabelText(label)).toHaveProperty("checked", false);
+    for (const [label] of kinds) expect(within(group).getByLabelText(label).getAttribute("aria-checked")).toBe("false");
     for (const [label, id, when] of kinds) {
       await act(async () => {
         fireEvent.click(within(group).getByLabelText(label));
@@ -76,8 +76,8 @@ describe("AJ-E1510 — Settings › Notifications", () => {
   it("AJ-E3817, AJ-E3712: Watches and reminders is on by default, the digest off, each saved on its own", async () => {
     const { findByTestId, getByTestId } = render(<SettingsScreen focusSection="notifications" />);
     const group = await findByTestId("system-notifications");
-    expect(within(group).getByLabelText("Watches and reminders")).toHaveProperty("checked", true);
-    expect(within(group).getByLabelText("The digest")).toHaveProperty("checked", false);
+    expect(within(group).getByLabelText("Watches and reminders").getAttribute("aria-checked")).toBe("true");
+    expect(within(group).getByLabelText("The digest").getAttribute("aria-checked")).toBe("false");
     await act(async () => {
       fireEvent.click(within(group).getByLabelText("Watches and reminders"));
     });
@@ -94,7 +94,7 @@ describe("AJ-E1510 — Settings › Notifications", () => {
     const { findByTestId, getByTestId } = render(<SettingsScreen focusSection="notifications" />);
     const group = await findByTestId("agent-digest");
     const toggle = within(group).getByLabelText("Write a digest of what your agents did");
-    expect(toggle).toHaveProperty("checked", true);
+    expect(toggle.getAttribute("aria-checked")).toBe("true");
     await act(async () => {
       fireEvent.click(toggle);
     });

@@ -30,6 +30,7 @@ const move = (over: Partial<MoveRecordInfo>): MoveRecordInfo => ({
   backup_exact: false,
   recovered: null,
   prompts: [],
+  prompts_app: null,
   repair: false,
   timeline: ["phase: phase planned", "intent: step 1"],
   kept: [],

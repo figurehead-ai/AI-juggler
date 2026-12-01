@@ -119,6 +119,10 @@ pub struct MoveOfferInfo {
     /// each one's sheet before anything quits (the move itself never
     /// asks). Empty: nothing to ask.
     pub prompts: Vec<String>,
+    /// 0.5.4 H24: the App the link goes to, by the host registry's id
+    /// (the target's): each sheet pictures the system's dialog naming that
+    /// app ("Claude"), as macOS will. `None`: no App on that side.
+    pub prompts_app: Option<String>,
     /// AJ-E2328: what moves with it beside its messages, in words ("Its
     /// worktree fix-login (branch main): Claude app · Work owns it
     /// after the move"); empty when there is nothing.

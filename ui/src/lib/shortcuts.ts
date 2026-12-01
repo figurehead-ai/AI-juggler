@@ -109,6 +109,10 @@ export const SHORTCUTS = [
   { id: "toggle-rail", owner: "app", area: "Anywhere", keys: ["⌘B"], label: "Show or hide the list", match: cmd("b") },
   // D-136: Bot, the docked panel (Esc closes it, focus back to its icon).
   { id: "bot", owner: "app", area: "Anywhere", keys: ["⌘J"], label: "Open or close Bot", match: cmd("j") },
+  // AJ-E2114 R4: a page's side column (a session's, Home's, a pool's
+  // inspector), hidden or shown; on a narrow page, floated over it. ⌥⌘B,
+  // the secondary side bar's key in the editors people know.
+  { id: "side-panel", owner: "app", area: "Anywhere", keys: ["⌥⌘B"], label: "Show or hide the side panel", match: cmdAltCode("KeyB", "b") },
   { id: "inspector", owner: "app", area: "Anywhere", keys: ["⌘⇧I"], label: "Fold or unfold the inspector", match: cmd("i", { shift: true }) },
   {
     id: "density",
@@ -170,6 +174,9 @@ export const SHORTCUTS = [
   { id: "epoch-resume", owner: "page", area: "Session", keys: ["⌘R"], label: "Resume the open epoch (a project's switch graph)" },
   // AJ-E2810 R8: the Subagents tab's search, from its list
   { id: "subagents-search", owner: "page", area: "Session", keys: ["/"], label: "Search a session's subagents (on its Subagents tab)", match: plain("/") },
+  // AJ-E3402: the conversation's own find (its bar reads the key while
+  // its card is on screen; the terminal's ⌘F stays the terminal's).
+  { id: "conversation-find", owner: "page", area: "Session", keys: ["⌘F"], label: "Find in a session's conversation" },
   {
     id: "inspector-tab",
     owner: "inspector",
@@ -206,13 +213,17 @@ export const SHORTCUTS = [
   { id: "home-open", owner: "home", area: "Home", keys: ["↩"], label: "Open the row" },
   { id: "home-action", owner: "home", area: "Home", keys: ["A"], label: "Run the row's action", match: plain("a", "A") },
   // AJ-E2910 (deep/11 §4.1): on the focused row only, never while typing.
-  { id: "home-reply", owner: "home", area: "Home", keys: ["R"], label: "Open its page, at what it asks", match: plain("r", "R") },
+  { id: "home-reply", owner: "home", area: "Home", keys: ["R"], label: "Reply to it, or open its page at what it asks", match: plain("r", "R") },
   { id: "home-handover", owner: "home", area: "Home", keys: ["H"], label: "Continue it in another app", match: plain("h", "H") },
   { id: "home-snooze", owner: "home", area: "Home", keys: ["S"], label: "Its snooze choices", match: plain("s", "S") },
   { id: "home-archive", owner: "home", area: "Home", keys: ["E"], label: "Archive an ended row", match: plain("e", "E") },
   // AJ-E3713 R7: on the focused post, More or Less like this.
   { id: "home-more", owner: "home", area: "Home", keys: ["L"], label: "More posts like this one", match: plain("l", "L") },
   { id: "home-less", owner: "home", area: "Home", keys: ["M"], label: "Fewer posts like this one", match: plain("m", "M") },
+  // AJ-E3707 (the WAI-ARIA feed pattern): post by post in the feed, and out of it.
+  { id: "feed-page", owner: "home", area: "Home", keys: ["Page Down", "Page Up"], label: "Next or previous post in the feed", match: plain("PageDown", "PageUp") },
+  // ⌃End / ⌃Home as the pattern says (⌘ too, a Mac's end of the page); a field's own in a field.
+  { id: "feed-leave", owner: "home", area: "Home", keys: ["⌃End", "⌃Home"], label: "Past the feed, or before it", match: (event: KeyLike) => (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && (event.key === "End" || event.key === "Home"), fieldOwnsIt: true },
   // From any app
   {
     id: "go-to",

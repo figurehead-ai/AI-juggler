@@ -21,7 +21,8 @@
  *   3. the footer, fixed: a top border that shows while the body scrolls,
  *      the reason or note line, the buttons (Cancel … the one primary).
  * - `DialogFooter`: the actions a step owns (a multi-step flow's own step
- *   parts), drawn in the frame's fixed footer from wherever the step sits.
+ *   parts), drawn in the frame's fixed footer from wherever the step sits
+ *   (outside a frame, in a row where it is).
  * - `DialogHeading`: a title where it must stay inside the body (a flow
  *   whose phases each draw their own); it sticks to the body's top.
  *
@@ -31,8 +32,10 @@
 import { createContext, useContext, useLayoutEffect, useRef, useState, type HTMLAttributes, type JSX, type ReactNode, type Ref, type RefObject } from "react";
 import { createPortal } from "react-dom";
 
-/** The frame's footer, for a step's own actions (`DialogFooter`). */
-const FooterSlot = createContext<HTMLElement | null>(null);
+/** The frame's footer, for a step's own actions (`DialogFooter`):
+ * `undefined` outside any frame, `null` inside one until its footer is
+ * drawn. */
+const FooterSlot = createContext<HTMLElement | null | undefined>(undefined);
 
 /** The overlay's default: the app's dim, a 16 px gutter, the card centred
  * while it fits (the frame's cap keeps it inside). */
@@ -51,6 +54,10 @@ export function DialogOverlay({ className = OVERLAY, children, ref, ...rest }: {
   );
   return typeof document === "undefined" ? overlay : createPortal(overlay, document.body);
 }
+
+/** What Tab stops on in a dialog of buttons, fields and RadioCards: a
+ * radio group is one stop, its chosen radio (AJ-E3619). */
+export const TABBABLE = "input[type=radio]:checked:not(:disabled), input:not([type=radio]):not(:disabled), button:not(:disabled)";
 
 /** Tab and Shift+Tab stay inside a dialog: from its last focusable (by
  * `selector`) to its first, and from its first back to its last. */
@@ -197,6 +204,9 @@ export function DialogFrame({
  */
 export function DialogFooter({ children }: { children: ReactNode }): JSX.Element | null {
   const slot = useContext(FooterSlot);
+  // AJ-E3619: outside a frame (a card drawn on a page) the actions stay
+  // with it, in a row of their own, rather than be lost.
+  if (slot === undefined) return <div className="flex flex-wrap items-center gap-2" data-dialog-part="inline-footer">{children}</div>;
   return slot ? createPortal(children, slot) : null;
 }
 

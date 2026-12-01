@@ -26,7 +26,7 @@ import { isSearching, matches, type RailQuery, type RailView } from "./rail-view
 import type { NoticeInfo } from "./ipc/notices";
 import type { KnownPlaceInfo } from "./ipc/places";
 import { nestRows } from "./rail-tree";
-import { loudLines } from "./needs-order";
+import { floodedLines, loudLines } from "./needs-order";
 import { footerOf, inactiveLines, pinnedLines, pinnedSection, recentOf, unfoldLines, unfoldsToARow } from "./rail-unfold";
 import { appFolderOf, IDLE_APPS_SHOWN, idleApps, idleSessionsByApp, knownKey, offeredLines, ownersOf, runningGroups, type CliAppFacts, type IdleApp, type OfferLine } from "./rail-apps";
 import { appName } from "./app-name";
@@ -37,6 +37,7 @@ export type Line =
   | { kind: "section"; id: SectionId; count: number; level?: AttentionLevel; broken?: string[]; sessions?: number } // D-117: L2+L3; the highest; AJ-E1554 R5: Inactive apps' sessions
   | { kind: "need"; item: RailItem }
   | { kind: "to-review" } // D-117: over Needs you's notes (L1), uncounted
+  | { kind: "flood-head"; group: string; words: string } // AJ-E3602 R5: past five, a kind's head ("4 ask you")
   | { kind: "notice"; notice: NoticeInfo }
   /** 0.4.3: `foldable`: unfolding shows a row; `recent`: an App with
    * something open, its past ones' count, on its header (shown in place). */
@@ -64,6 +65,7 @@ export const LINE_HEIGHT: Record<Line["kind"], number> = {
   section: 30,
   need: 64,
   "to-review": 22,
+  "flood-head": 24,
   notice: 64,
   header: 32,
   row: 34,
@@ -177,7 +179,8 @@ function needsSection(needs: RailItem[], rest: NoticeInfo[], held: NoticeInfo[] 
   const level = highest([...loudNeeds.map(itemLevel), ...loudRest.map(noticeLevel), ...held.map(noticeLevel)]);
   return [
     { kind: "section", id: "needs", count: loudNeeds.length + loudRest.length + held.length, level, broken: [...brokenOf(loudNeeds, itemLevel, (item) => item.need), ...brokenOf(loudRest, noticeLevel, (notice) => notice.kind)] }, // said aloud: its ✕ is decoration
-    ...loudLines(loudNeeds, loudRest), // one order with Home's (needs-order, D-118)
+    // one order with Home's (needs-order, D-118); past five, grouped by kind (AJ-E3602 R5)
+    ...floodedLines(loudLines(loudNeeds, loudRest), loudNeeds.length + loudRest.length + held.length),
     ...(notes.length > 0 ? [{ kind: "to-review" } as const, ...notes] : []),
   ];
 }
@@ -364,6 +367,8 @@ export function lineKey(line: Line, index: number): string {
       return `${line.kind}:${line.app}`;
     case "offer":
       return `offer:${line.offer.id}`;
+    case "flood-head":
+      return `flood:${line.group}`;
     default:
       return `${line.kind}:${"id" in line ? line.id : index}`;
   }

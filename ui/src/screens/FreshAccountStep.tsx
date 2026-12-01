@@ -1,11 +1,22 @@
 /**
- * Add account's fresh account (AJ-E1023): a name, and AJ-E1508's "Start
- * with the same settings as …" an account of the same tool. The account is
- * made in AI Juggler's own folder; what couldn't be copied is said before
- * sign-in.
+ * Add a fresh app (AJ-E1023): a name, and AJ-E1508's "Start with the
+ * same settings as …" an App of the same tool. The App is made in AI
+ * Juggler's own folder; what couldn't be copied is said before sign-in.
+ *
+ * AJ-E3619 (D-126, the d126 `addapp` mock): on its own (Add an app) it is
+ * a page of its own, `FreshPage`: the step marks in the header, "Step 1
+ * of 2" over "A fresh <tool> app", the tool's card, the name, the
+ * settings to start with as Copied · Never copied, and the live preview
+ * beside them; the actions in the foot. Inside the setup wizard (whose
+ * frame, steps and foot are its own) the same form, its actions under it.
  */
-import { useMemo, useState, type JSX } from "react";
+import { useMemo, useState, type JSX, type ReactNode } from "react";
 import { Button } from "../components/primitives";
+import { FlowHead } from "../components/FlowLayout";
+import { IconArrowRight } from "../components/bot/bot-icons";
+import { FreshPage, FreshPreview, FreshStrip, FreshToolCard } from "./FreshAppParts";
+import { ProvidersTerms } from "./FirstRunSteps";
+import type { ProviderInstallData } from "../lib/ipc/providers";
 import { StartWithSettings, type SettingsChoice } from "../components/StartWithSettings";
 import { SwitchSetupResults } from "../components/SwitchSetupList";
 import { createAccount } from "../lib/ipc/accounts";
@@ -40,6 +51,10 @@ export function FreshAccountStep({
   onImportFolder,
   onLookAgain,
   onCreated,
+  page = false,
+  install = null,
+  onCancel,
+  onChangeTool,
 }: {
   toolName: string;
   provider: string;
@@ -53,6 +68,15 @@ export function FreshAccountStep({
    * scan again, back to the found list when it finds something. */
   onLookAgain?: (() => void) | null;
   onCreated: (signin: Signin | null) => void;
+  /** AJ-E3619: a page of its own (Add an app), not a step in the setup
+   * wizard's frame. */
+  page?: boolean;
+  /** The tool's install, for its card's line. */
+  install?: ProviderInstallData | null;
+  /** The page's Cancel (Escape does the same). */
+  onCancel?: () => void;
+  /** Back to the tool chooser; only where another tool is there to choose. */
+  onChangeTool?: () => void;
 }): JSX.Element {
   const [label, setLabel] = useState<string | null>(null);
   const shown = label ?? (taken === null ? "" : freeLabel(toolName, taken));
@@ -61,6 +85,8 @@ export function FreshAccountStep({
   const [settings, setSettings] = useState<SettingsChoice>(null);
   // What couldn't be copied, shown before moving on.
   const [unfinished, setUnfinished] = useState<{ results: AppliedInfo[]; next: Signin | null; target: string } | null>(null);
+  // The settings row has focus: the preview lights its line.
+  const [editing, setEditing] = useState(false);
   const sources = useMemo(() => accounts.filter((account) => account.provider === provider), [accounts, provider]);
   // rc31 (P8, FL1): "Add, sign in later", as first run's Sign in later:
   // the App is added signed out (its card says "Not signed in · Sign
@@ -92,87 +118,120 @@ export function FreshAccountStep({
       setBusy(false);
     }
   };
+  const blocked = busy || shown.trim().length === 0 || settings?.pending === true;
   if (unfinished) {
-    return (
+    const done = (
       <div className="flex flex-col gap-6" data-testid="first-run-fresh-settings">
-        <h1 className="text-stat font-semibold leading-tight tracking-tight">{unfinished.target} is ready.</h1>
+        <FlowHead eyebrow="Step 1 of 2" title={`${unfinished.target} is ready.`} as="h2" testId="fresh-ready-head" />
         <SwitchSetupResults target={unfinished.target} results={unfinished.results} />
-        <div className="flex justify-end">
-          <Button variant="primary" onClick={() => onCreated(unfinished.next)} data-autofocus>
-            Continue
-          </Button>
-        </div>
+        {!page && (
+          <div className="flex justify-end">
+            <Button variant="primary" onClick={() => onCreated(unfinished.next)} data-autofocus>
+              Continue
+            </Button>
+          </div>
+        )}
       </div>
     );
+    if (!page) return done;
+    return (
+      <FreshPage provider={provider} install={install} preview={null} summary={null} cancel={{ label: "Cancel", onClick: () => onCancel?.() }} links={[]} primary={{ label: "Continue", onClick: () => onCreated(unfinished.next), testId: "fresh-continue" }}>
+        {done}
+      </FreshPage>
+    );
   }
-  return (
+  const submit = () => {
+    // Enter waits for what the account offers, as the button does
+    // (re-review of AJ-E1508: Enter copied nothing).
+    if (!blocked) void create();
+  };
+  const facts = { provider, toolName, install, name: shown, fallbackName: toolName, settings, offered: sources.length > 0, editingSettings: editing };
+  const later = { label: "Add, sign in later", onClick: () => void create(true), disabled: blocked, testId: "first-run-fresh-later" };
+  const primary = {
+    label: busy ? "Setting it up…" : (
+      <>
+        Create and sign in
+        <IconArrowRight aria-hidden="true" width={16} height={16} />
+      </>
+    ),
+    onClick: submit,
+    disabled: blocked,
+    testId: "first-run-fresh-create",
+  };
+  const links = [
+    ...(canGoBack ? [{ key: "back", label: "Back", onClick: onBack }] : []),
+    { key: "folder", label: "Import from a folder instead…", onClick: onImportFolder },
+    ...(onLookAgain ? [{ key: "again", label: "Look again", onClick: onLookAgain, testId: "first-run-look-again" }] : []),
+  ];
+  const form: ReactNode = (
     <form
       className="flex flex-col gap-6"
       data-testid="first-run-fresh"
       onSubmit={(event) => {
         event.preventDefault();
-        // Enter waits for what the account offers, as the button does
-        // (re-review of AJ-E1508: Enter copied nothing).
-        if (shown.trim().length > 0 && !busy && settings?.pending !== true) void create();
+        submit();
       }}
     >
+      <FlowHead eyebrow="Step 1 of 2" title={`A fresh ${toolName} app`} as="h2" testId="fresh-head">
+        Its own folder, apart from what you use now. You sign in with {ownSignIn(provider)}; AI Juggler never sees your password.
+      </FlowHead>
+      <FreshToolCard provider={provider} toolName={toolName} install={install} onChangeTool={onChangeTool} />
       <div className="flex flex-col gap-2">
-        <h1 className="text-stat font-semibold leading-tight tracking-tight">Add a fresh app.</h1>
-        <p className="max-w-2xl text-section leading-relaxed text-ink-2">
-          AI Juggler sets it up in its own folder, apart from anything you already use. Then you sign in with{" "}
-          {ownSignIn(provider)}, now or later; AI Juggler never sees your password.
-        </p>
-      </div>
-      <label className="flex max-w-md flex-col gap-1.5 text-sm font-medium text-ink">
-        Name
-        <input autoCorrect="off" autoCapitalize="off" spellCheck={false}
+        <label htmlFor="first-run-fresh-name" className="text-meta font-medium text-ink">
+          Name
+        </label>
+        <input
+          id="first-run-fresh-name"
+          aria-describedby="first-run-fresh-name-hint"
+          autoCorrect="off"
+          autoCapitalize="off"
+          spellCheck={false}
           autoFocus
           value={shown}
           onChange={(event) => setLabel(event.target.value)}
           placeholder="e.g. Work, Personal"
-          className="rounded-lg border border-hairline bg-surface px-3 py-2.5 text-section font-normal text-ink outline-none placeholder:text-muted focus:border-accent/60"
+          className="h-11 w-full rounded-[10px] bg-surface px-3.5 text-body text-ink outline-none inset-ring-1 inset-ring-hairline/75 placeholder:text-muted focus-visible:inset-ring-[1.5px] focus-visible:inset-ring-accent focus-visible:ring-4 focus-visible:ring-accent-soft"
           data-testid="first-run-fresh-name"
         />
-        <span className="text-xs font-normal text-muted">What it's for. You can rename it later; its plan comes from the account it signs in to.</span>
-      </label>
-      <StartWithSettings sources={sources} onChange={setSettings} />
+        <span id="first-run-fresh-name-hint" className="text-meta text-muted">
+          What it's for. You can rename it later; its plan comes from the account it signs in to.
+        </span>
+      </div>
+      <div onFocus={() => setEditing(true)} onBlur={() => setEditing(false)}>
+        <StartWithSettings sources={sources} onChange={setSettings} />
+      </div>
       {error && (
-        <p className="text-xs text-danger" role="alert" data-testid="first-run-fresh-error">
+        <p className="text-meta text-danger" role="alert" data-testid="first-run-fresh-error">
           {error}
         </p>
       )}
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex flex-wrap items-center gap-5 text-sm">
-          {canGoBack && (
-            <button type="button" className="text-muted hover:text-ink hover:underline" onClick={onBack}>
-              Back
-            </button>
-          )}
-          <button type="button" className="text-muted hover:text-ink hover:underline" onClick={onImportFolder}>
-            Import from a folder instead…
-          </button>
-          {onLookAgain && (
-            <button type="button" className="text-muted hover:text-ink hover:underline" onClick={onLookAgain} data-testid="first-run-look-again">
-              Look again
-            </button>
-          )}
+      {!page && (
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center gap-1">
+            {links.map((link) => (
+              <Button key={link.key} variant="ghost" type="button" onClick={link.onClick} data-testid={link.testId}>
+                {link.label}
+              </Button>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="secondary" type="button" onClick={later.onClick} disabled={later.disabled} data-testid={later.testId}>
+              {later.label}
+            </Button>
+            <Button variant="primary" type="submit" disabled={blocked} data-testid={primary.testId}>
+              {primary.label}
+            </Button>
+          </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            variant="secondary"
-            type="button"
-            onClick={() => void create(true)}
-            disabled={busy || shown.trim().length === 0 || settings?.pending === true}
-            title="Adds it signed out: its card says Not signed in, with Sign in beside it"
-            data-testid="first-run-fresh-later"
-          >
-            Add, sign in later
-          </Button>
-          <Button variant="primary" type="submit" disabled={busy || shown.trim().length === 0 || settings?.pending === true} data-testid="first-run-fresh-create">
-            {busy ? "Setting it up…" : "Create and sign in"}
-          </Button>
-        </div>
-      </div>
+      )}
+      {/* AJ-E1548 R11: the providers' terms, closed (PAT-SER-7). */}
+      <ProvidersTerms tools={[provider]} />
     </form>
+  );
+  if (!page) return form;
+  return (
+    <FreshPage provider={provider} install={install} preview={<FreshPreview {...facts} />} summary={<FreshStrip {...facts} />} cancel={{ label: "Cancel", onClick: () => onCancel?.(), testId: "fresh-cancel" }} links={links} secondary={later} primary={primary}>
+      {form}
+    </FreshPage>
   );
 }

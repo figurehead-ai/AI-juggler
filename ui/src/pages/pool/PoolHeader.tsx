@@ -22,6 +22,7 @@ import { SETUP } from "./setup-words";
 import { CrumbButton } from "../PageHeader";
 import { SELECTED } from "../../components/controls/selected";
 import { PoolHeaderMenu } from "../../screens/pools/PoolCard";
+import { SidePanelToggle } from "../../components/SidePanelToggle";
 
 export type Panel = "tasks" | "messages" | null;
 export type Mode = "canvas" | "list";
@@ -109,7 +110,7 @@ function ScopeChip({ words, onOpen }: { words: string; onOpen: () => void }): JS
       type="button"
       onClick={onOpen}
       title="Change where it works"
-      className="flex h-[22px] shrink-0 items-center gap-1 rounded-md bg-surface-3 px-2 text-label font-medium text-ink-2 outline-none hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60"
+      className="flex h-6 shrink-0 items-center gap-1 rounded-md bg-surface-3 px-2 text-label font-medium text-ink-2 outline-none hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60"
       data-testid="pool-header-scope"
     >
       <IconProjects aria-hidden="true" width={12} height={12} />
@@ -123,7 +124,7 @@ function ScopeChip({ words, onOpen }: { words: string; onOpen: () => void }): JS
 function Needs({ count, at, onPanel }: { count: number; at: Panel; onPanel: (panel: Panel) => void }): JSX.Element {
   if (!at) return <>{needWords(count)}</>;
   return (
-    <button type="button" onClick={() => onPanel(at)} className="font-medium text-warning underline-offset-2 outline-none hover:underline focus-visible:ring-1 focus-visible:ring-accent/60" title={at === "tasks" ? "Show them in Tasks" : "Show them in Messages"} data-testid="pool-header-needs">
+    <button type="button" onClick={() => onPanel(at)} className="font-medium text-warning underline-offset-2 outline-none hover:underline focus-visible:ring-1 focus-visible:ring-accent/60" title={at === "tasks" ? "Show them in Tasks" : "Show them in Messages"} data-testid="pool-header-needs" data-level={2}>
       {needWords(count)}
     </button>
   );
@@ -183,7 +184,7 @@ export function PoolHeader({
         </nav>
         <div className="flex min-w-0 items-center gap-2">
           <Name pool={pool} />
-          {pool.kind === "default" && <span className="shrink-0 rounded-md border border-hairline px-1.5 text-label text-muted">Project pool</span>}
+          {pool.kind === "default" && <span className="shrink-0 rounded-md bg-surface-3 px-1.5 text-label text-ink-2">Project pool</span>}
           {scope && <ScopeChip words={scope.words} onOpen={scope.onOpen} />}
           {setup && (
             <StatePill variant="progress" testId="pool-header-setup">
@@ -192,7 +193,8 @@ export function PoolHeader({
           )}
           {pool.sealed && (
             <span title="Kept apart: its sessions are in no other pool" data-testid="pool-header-sealed" className="shrink-0">
-              <Chip tone="danger">sealed</Chip>
+              {/* AJ-E3605: kept apart is a setting, not a failure: a neutral tag. */}
+              <Chip tone="neutral">sealed</Chip>
             </span>
           )}
         </div>
@@ -256,12 +258,16 @@ export function PoolHeader({
           page has it (the 0.4.7 nightly walk: it sat after the name's
           chips, mid-header); a rule keeps it apart from the agents'
           choice. Where the controls go down a line, it ends theirs. */}
-      {pool.kind === "user" && (
-        <span className="ml-auto flex shrink-0 items-center gap-4" title="Rename or delete" data-testid="pool-header-menu">
-          <span className="h-5 w-px bg-hairline" aria-hidden="true" />
-          <PoolHeaderMenu pool={pool} onDeleted={onDeleted} />
-        </span>
-      )}
+      <span className="ml-auto flex shrink-0 items-center gap-4">
+        {pool.kind === "user" && (
+          <span className="flex shrink-0 items-center gap-4" title="Rename or delete" data-testid="pool-header-menu">
+            <span className="h-5 w-px bg-hairline" aria-hidden="true" />
+            <PoolHeaderMenu pool={pool} onDeleted={onDeleted} />
+          </span>
+        )}
+        {/* AJ-E2114 R3: the inspector, hidden or shown (⌥⌘B). */}
+        <SidePanelToggle page="pool" />
+      </span>
       {error && (
         <p className="w-full text-label text-danger" role="alert">
           {error}

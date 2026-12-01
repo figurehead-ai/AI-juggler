@@ -3,18 +3,20 @@
  * one everywhere a session shows: the rail, Home and every page's lists.
  * Wherever it is seen it says the same things in the same places:
  *
- *   [App icon · state dot]  Title ·························· [pin][low or heavy]
- *                           project · ● App · when ··················· State
+ *   [App icon · App's dot]  Title ·························· [pin][low or heavy]
+ *                           project · App · when ················ ● State
  *
- * - **Its App**: the app's own icon (D-38) with the state's dot at its
- *   corner, and in the place line the App's one colour beside its name
- *   (AJ-E3206: colour is the Apps'). Where the App is already said — a
+ * - **Its App**: the app's own icon (D-38) with the App's one colour at
+ *   its corner (AJ-E3206: colour is the Apps'; AJ-E3609, the audit's root
+ *   cause 6: the corner dot is only ever the App's, as the rail's and
+ *   Home's), and its name in the place line. Where the App is already said — a
  *   rail group under its App's header, an App's page — the App's name
  *   isn't repeated; in the rail the state's mark alone leads, under the
  *   App's header (D-117: no coloured edge; the App is said once).
- * - **Its state** ends the second line, in its level's colour and words (one
- *   vocabulary, AJ-E2104 Req.3: why it needs you when it does), never
- *   colour alone.
+ * - **Its state** ends the second line, its mark (the rail's: the level's
+ *   mark at L2 and L3, ✓ to review, a still teal dot while working, none
+ *   when it ended) before its words in its level's colour (one vocabulary,
+ *   AJ-E2104 Req.3: why it needs you when it does), never colour alone.
  * - **Its project** opens the project's page; left out on that page.
  * - **When** it was last active (or last looked at), never cut.
  *
@@ -27,6 +29,7 @@
  */
 import type { JSX, ReactNode } from "react";
 import { AppIcon } from "../AppIcon";
+import { ProfileBadge } from "../ProfileBadge";
 import { lowLeftWords } from "../indicator";
 import { PinMark } from "../RailProjectRows";
 import type { Arrangeable } from "../RowTools";
@@ -172,7 +175,11 @@ export function SessionRow(props: SessionRowProps): JSX.Element {
       >
         <span aria-hidden="true" className="relative flex shrink-0">
           <AppIcon {...(props.app ?? { appId: item.place.appId, appPid: item.place.appPid, name: item.place.app })} size={24} />
-          <span data-state-dot={item.state} className={"absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full ring-2 ring-surface " + state.dot} />
+          {appShown && (
+            <span className="absolute -bottom-0.5 -right-0.5 flex" data-testid="page-session-app-dot">
+              <ProfileBadge app={item.place.key} name={item.place.profile ?? item.accountLabel} size={8} ring="var(--color-surface)" />
+            </span>
+          )}
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           {/* Not hidden whole: what the list adds there is a control. */}
@@ -198,7 +205,8 @@ export function SessionRow(props: SessionRowProps): JSX.Element {
           <span className="flex min-w-0 items-start gap-3">
             <PlaceLine item={item} when={when} app={appShown} project={projectShown} />
             {props.stateSlot !== undefined ? props.stateSlot : (
-              <span aria-hidden="true" className={"shrink-0 text-meta leading-[18px] " + (state.level >= 2 ? "font-semibold " : "font-medium ") + state.text} data-testid="page-session-state">
+              <span aria-hidden="true" className={"flex shrink-0 items-center gap-1.5 text-meta leading-[18px] " + (state.level >= 2 ? "font-semibold " : "font-medium ") + state.text} data-testid="page-session-state" data-level={state.level}>
+                {dot}
                 {state.word}
               </span>
             )}

@@ -29,6 +29,7 @@ use std::path::Path;
 
 use juggler_platform::ai::Chip as HostCpu;
 
+use super::broker::BrokerSeal;
 use super::engine::{AiEngine, Card, Draft, EngineError, Request, Started, Stop, StopSwitch};
 use super::models::recommend::{HostChip, MacFacts};
 use super::models::{Chip, Engine as ModelFormat, ModelEntry};
@@ -121,7 +122,8 @@ impl Registry {
             .collect()
     }
 
-    /// One generation on `card`'s engine.
+    /// One generation on `card`'s engine: the broker's alone
+    /// (ADR-0041 §8, its [`BrokerSeal`]).
     ///
     /// # Errors
     ///
@@ -131,6 +133,7 @@ impl Registry {
         card: &Card,
         request: &Request,
         stop: &Stop,
+        _seal: &BrokerSeal,
     ) -> Result<Draft, EngineError> {
         self.engines()
             .get(card.engine)
@@ -139,12 +142,17 @@ impl Registry {
     }
 
     /// Starts `card`'s engine for its model and checks it answers
-    /// (AJ-E3825).
+    /// (AJ-E3825): the broker's alone (its [`BrokerSeal`]).
     ///
     /// # Errors
     ///
     /// The engine's [`EngineError`].
-    pub fn start(&self, card: &Card, stop: &Stop) -> Result<Started, EngineError> {
+    pub fn start(
+        &self,
+        card: &Card,
+        stop: &Stop,
+        _seal: &BrokerSeal,
+    ) -> Result<Started, EngineError> {
         self.engines()
             .get(card.engine)
             .ok_or(EngineError::Unsupported)?
@@ -159,8 +167,9 @@ impl Registry {
             .is_some_and(|engine| engine.running())
     }
 
-    /// Lets every engine go of what it holds.
-    pub fn release(&self) {
+    /// Lets every engine go of what it holds: the broker's alone (its
+    /// [`BrokerSeal`]; `Service::release` asks it).
+    pub fn release(&self, _seal: &BrokerSeal) {
         for engine in self.engines() {
             engine.release();
         }

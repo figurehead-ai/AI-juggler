@@ -12,7 +12,9 @@ import { useId, useState, type JSX } from "react";
 import type { GetItInfo } from "../../lib/ipc/switchSetup";
 import { errorText } from "../../lib/bridge";
 
-const BUTTON = "min-h-7 rounded-lg border border-hairline px-3 text-meta text-ink hover:bg-surface-2";
+// AJ-E3619 (D-126 batch 1, rank 6): text actions, not outline buttons
+// (BTN-1); the row's own help line says what a tick does.
+const BUTTON = "min-h-6 rounded-md text-meta text-accent-hi hover:underline disabled:text-muted";
 
 export function SecretSteps({
   getIt,
@@ -56,10 +58,7 @@ export function SecretSteps({
   };
   return (
     <div className="flex flex-col gap-1.5" data-testid="switch-setup-secret-steps">
-      <p className="text-meta text-ink">
-        Tick it to set {name} up on {to} without the value, then give {to} its own copy.
-      </p>
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-4">
         <button type="button" onClick={() => setOpen((now) => !now)} className={BUTTON} aria-expanded={open} aria-controls={panel} aria-label={`Show me how to give ${to} its own value for ${name}`} data-testid="switch-setup-show-how">
           Show me how {open ? "▾" : "▸"}
         </button>

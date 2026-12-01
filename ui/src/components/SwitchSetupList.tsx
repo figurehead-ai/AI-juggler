@@ -8,8 +8,9 @@
  * command to give a server its own secret, AJ-E1543), or, for what comes
  * with the other account (a claude.ai skill), how to turn it on there
  * (Show me how, its page, Check again). Rows that can be set up safely and were used start
- * ticked; nothing is written until the switch runs. Each choice has a
- * "What does this mean?" with an example and the switching guide.
+ * ticked; nothing is written until the switch runs. Each list has one
+ * "What does this mean?" (AJ-E3619): every row's consequence, an example
+ * and the switching guide.
  */
 import { useState, type JSX } from "react";
 import {
@@ -18,13 +19,13 @@ import {
   type OfferInfo,
   type SetupCheckInfo,
 } from "../lib/ipc/switchSetup";
-import { Meaning, TurnOnSteps } from "./SwitchSetupTurnOn";
+import { TurnOnSteps } from "./SwitchSetupTurnOn";
+import { ListMeaning } from "./SwitchSetupMeaning";
 import { SecretSteps } from "./switch/SecretSteps";
 import { IN_HANDOVER, NOTES_KIND, NotesRow } from "./switch/NotesRow";
 import { ConnectorOfferRow } from "./switch/ConnectorOfferRow";
 import { CONNECTOR_OFFER } from "../lib/ipc/switchSetup";
 import { Checkbox, Disclosure, RowChip, type ControlIcon } from "./controls";
-import { WARNING_CHIP } from "./primitives";
 import { IconHelpers, IconShield, IconTerminal } from "./icons";
 import { IconPlus, IconSliders } from "./icons-actions";
 import { IconConnect } from "./icons-menu";
@@ -57,77 +58,6 @@ const KIND_ICONS: Record<string, ControlIcon> = {
   "status-line": IconCode,
 };
 
-/** A backend note as the end of a sentence: with its full stop. */
-function sentence(note: string | null): string {
-  const text = note ?? "";
-  return /[.!?]$/.test(text) ? text : `${text}.`;
-}
-
-/** What happens to it, and whether the switch waits for it, in a line. */
-function consequence(offer: OfferInfo, check: SetupCheckInfo): string {
-  switch (offer.verdict) {
-    case "copy":
-      return "Set up as it is when you switch. You can undo it after.";
-    case "translate":
-      return `Set up ${offer.note ?? "in this tool's form"} when you switch.`;
-    case "needs-you":
-      return `You can switch now, then finish it: ${sentence(offer.note)}`;
-    case "turn-on":
-      return `You can switch now. ${check.to} won't have ${offer.name} until you turn it on.`;
-    default:
-      return `You can switch now. ${check.to} won't have it: ${sentence(offer.note)}`;
-  }
-}
-
-/** Where it came from, when that's why it can't simply be copied. */
-function origin(offer: OfferInfo, check: SetupCheckInfo): string | null {
-  switch (offer.origin) {
-    case "provided":
-      return `From ${offer.provided_by ?? "the tool's maker"}, with ${check.from}'s account`;
-    case "account":
-      return `From ${check.from}'s account: yours, your organization's or shared with you`;
-    case "unknown":
-      return `From ${check.from}'s account`;
-    default:
-      return null;
-  }
-}
-
-/** "What does this mean?" for each verdict: a sentence and an example. */
-function meaning(offer: OfferInfo, check: SetupCheckInfo): { text: string; example: string } {
-  switch (offer.verdict) {
-    case "copy":
-      return {
-        text: `AI Juggler copies it into ${check.to}'s own folder before the switch. Undo removes the copy while it's unchanged.`,
-        example: "a skill folder is copied file by file; the original stays as it is.",
-      };
-    case "translate":
-      return {
-        text: "It's rewritten in the other tool's form, then set up there. Undo removes it.",
-        example: "a Codex prompt becomes a Claude Code command.",
-      };
-    case "needs-you":
-      return {
-        text: "It can be set up, but one step is yours. Tick it to set it up; the switch doesn't wait for your step.",
-        example: "a server that needs a token reads it from a variable you set yourself; secrets are never copied.",
-      };
-    case "turn-on":
-      return offer.can_copy
-        ? {
-            text: `It came with ${check.from}'s account. It may be yours, your organization's or shared with you, and AI Juggler can't tell which. Turn it on for ${check.to}, or, if you made it, copy it.`,
-            example: "a skill you wrote and uploaded can be copied; your organization's is turned on in the account's settings.",
-          }
-        : {
-            text: `It comes with the account, so ${check.to} turns it on itself, and it arrives with ${check.to}'s next session. AI Juggler doesn't copy it: a copy wouldn't update, and the account decides who may have it.`,
-            example: "a skill your plan includes is switched on in the account's settings; one your plan doesn't include can't be.",
-          };
-    default:
-      return {
-        text: `${check.to}'s tool has no way to use it, so it stays behind. The switch goes ahead without it.`,
-        example: "a subagent from another tool that this one has no place for.",
-      };
-  }
-}
 
 /** How many of the offers will be set up, in a sentence. */
 export function setupSummary(check: SetupCheckInfo, picked: ReadonlySet<string>): string {
@@ -180,27 +110,29 @@ function SetupRow({
   const settable = ["copy", "translate", "needs-you"].includes(offer.verdict);
   const id = `switch-setup-${offer.id}`;
   const kind = KIND_WORDS[offer.kind] ?? offer.kind;
-  const from = origin(offer, check);
   const checkAgain = onCheckAgain && (() => onCheckAgain(offer.id));
+  // AJ-E3619 (D-126 batch 1, rank 6): a CheckRow's look. The chip, the
+  // name, one line saying what a tick does (its kind first, "used here"
+  // in words), the tick at the right; one tag, only for what needs a step
+  // from you (TAG-2: what simply copies has none). Steps sit under the
+  // words as text actions; what each row means is in the list's one
+  // "What does this mean?" (the ruling on R6).
+  const one = kind.toLowerCase() === offer.name.toLowerCase();
+  const help = [one ? null : kind, offer.used === true ? "used here" : null, tickWords(offer, check)].filter(Boolean).join(" · ");
   return (
-    <li className="flex items-start gap-3" data-testid="switch-setup-row" data-verdict={offer.verdict}>
-      <RowChip icon={KIND_ICONS[offer.kind] ?? IconSliders} on={settable && picked.has(offer.id)} />
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <label htmlFor={settable ? id : undefined} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-body text-ink">
-          {/* One of a kind (an account's permissions, its status line): its
-              kind is its name, said once. */}
-          {kind.toLowerCase() === offer.name.toLowerCase() ? (
-            <span className="font-medium">{kind}</span>
-          ) : (
-            <span>
-              <span className="font-medium">{offer.name}</span> <span className="text-meta text-muted">· {kind}</span>
-            </span>
-          )}
-          <VerdictTag verdict={offer.verdict} />
-          {offer.used === true && (
-            <span className="rounded-full bg-surface-3 px-1.5 py-px text-label text-muted">Used here</span>
-          )}
-        </label>
+    <li className="flex flex-col" data-testid="switch-setup-row" data-verdict={offer.verdict}>
+      <label htmlFor={settable ? id : undefined} className={"flex min-w-0 items-center gap-3 rounded-[10px] px-3 py-[9px] " + (settable ? "cursor-pointer hover:bg-surface-2" : "")} data-kit="check-row">
+        <RowChip icon={KIND_ICONS[offer.kind] ?? IconSliders} on={settable && picked.has(offer.id)} />
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+            <span className="text-body font-medium text-ink">{one ? kind : offer.name}</span>
+            <VerdictTag verdict={offer.verdict} />
+          </span>
+          <span className="text-meta text-muted" data-testid="switch-setup-help">{help}</span>
+        </span>
+        {settable && <Checkbox id={id} className="shrink-0" checked={picked.has(offer.id)} onChange={() => onToggle(offer.id)} />}
+      </label>
+      <div className="-mt-1.5 flex min-w-0 flex-col gap-0.5 pb-1 pl-[54px] pr-3">
         {offer.verdict === "turn-on" && offer.get_it && (
           <TurnOnSteps getIt={offer.get_it} name={offer.name} onCheckAgain={checkAgain} />
         )}
@@ -213,38 +145,52 @@ function SetupRow({
             Copy {offer.name} to {check.to} now instead (only if you made it)
           </label>
         )}
-        <Meaning
-          {...meaning(offer, check)}
-          lead={
-            <>
-              {offer.about && <p>{offer.about}</p>}
-              {from && <p className="text-muted">{from}</p>}
-              <p data-testid="switch-setup-consequence">{consequence(offer, check)}</p>
-            </>
-          }
-        />
       </div>
-      {settable && <Checkbox id={id} className="mt-1.5 shrink-0" checked={picked.has(offer.id)} onChange={() => onToggle(offer.id)} />}
     </li>
   );
+}
+
+/** What a tick does, in a few words, for the row's help line. */
+function tickWords(offer: OfferInfo, check: SetupCheckInfo): string {
+  switch (offer.verdict) {
+    case "copy":
+      return `copied into ${check.to}'s own folder`;
+    case "translate":
+      return `set up ${offer.note ?? "in this tool's form"}`;
+    case "needs-you":
+      return `set up without its value; you give ${check.to} its own`;
+    case "turn-on":
+      return `${check.to} turns it on itself`;
+    default:
+      return "stays behind";
+  }
 }
 
 /** What can happen to it, in a word or two, tinted (0.3.5): AI Juggler
  * can set it up (when ticked), it needs a step from you, you turn it on,
  * or it can't go along. */
-// AJ-E1558 (PAT-COLOR-2, PAT-SURF-6): each its tint, no edge; a warning
-// is the neutral chip's tone with amber words (WARNING_CHIP), never an
-// amber fill.
-const VERDICT_TAGS: Record<string, { words: string; tone: string }> = {
-  copy: { words: "Can copy", tone: "bg-success-soft text-success" },
-  translate: { words: "Can set up", tone: "bg-success-soft text-success" },
-  "needs-you": { words: "Needs a step from you", tone: WARNING_CHIP },
-  "turn-on": { words: "You turn it on", tone: "bg-accent-soft text-accent-hi" },
+// AJ-E1558 (PAT-COLOR-2, PAT-SURF-6): no edge, never an amber fill.
+// AJ-E3614 (D-117): each a plain fact about the setting, so one neutral
+// tag; what AI Juggler can do carries a ✓ in green (the hue on the glyph,
+// as Settings' ✓ On), the rest neutral words (a step later is L1: nothing
+// waits on it).
+const VERDICT_TAGS: Record<string, { words: string; done?: boolean }> = {
+  copy: { words: "Can copy", done: true },
+  translate: { words: "Can set up", done: true },
+  "needs-you": { words: "Needs a step" },
+  "turn-on": { words: "You turn it on" },
 };
 
-function VerdictTag({ verdict }: { verdict: string }): JSX.Element {
-  const tag = VERDICT_TAGS[verdict] ?? { words: "Can't go along", tone: WARNING_CHIP };
-  return <span className={"rounded-full px-1.5 py-px text-label font-medium " + tag.tone} data-testid="switch-setup-tag">{tag.words}</span>;
+function VerdictTag({ verdict }: { verdict: string }): JSX.Element | null {
+  const tag = VERDICT_TAGS[verdict] ?? { words: "Can't go along" };
+  // AJ-E3619: healthy is no tag (TAG-2); a step from you is the exception.
+  if (tag.done) return null;
+  return (
+    <span className="rounded-full bg-surface-2 px-1.5 py-px text-label font-medium text-ink-2" data-testid="switch-setup-tag">
+      {tag.done && <span aria-hidden="true" className="mr-1 text-success">✓</span>}
+      {tag.words}
+    </span>
+  );
 }
 
 export function SwitchSetupList({
@@ -312,10 +258,12 @@ export function SwitchSetupList({
           </p>
         </>
       )}
-      {lead.length > 0 && <ul className="flex flex-col gap-3">{lead.map(row)}</ul>}
+      {lead.length > 0 && <ul className="-mx-3 flex flex-col gap-0.5">{lead.map(row)}</ul>}
+      <ListMeaning offers={lead} check={check} />
       {rest.length > 0 && (
         <Disclosure testId="switch-setup-unused" summary={<>Also on {check.from}, not on {check.to} ({rest.length}, not used in this conversation)</>}>
-          <ul className="mt-2 flex flex-col gap-3">{rest.map(row)}</ul>
+          <ul className="-mx-3 mt-2 flex flex-col gap-0.5">{rest.map(row)}</ul>
+          <ListMeaning offers={rest} check={check} />
         </Disclosure>
       )}
     </section>

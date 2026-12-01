@@ -93,5 +93,5 @@ fn bot_answers_through_the_real_model() {
             "{question}: a reply not from the model"
         );
     }
-    service.engines().release();
+    service.release();
 }

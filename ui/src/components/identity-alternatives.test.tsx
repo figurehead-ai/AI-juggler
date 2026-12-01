@@ -77,8 +77,12 @@ describe("F-A8-1: the wrong-account pause offers and names only real CLI Apps", 
       void launchSession("rec-work", null).catch(() => null);
     });
     await waitFor(() => expect(screen.getByTestId("identity-mismatch")).toBeTruthy());
-    expect(screen.getByRole("heading").textContent).toBe("⚠ Wrong account for Claude Code CLI · work");
-    expect(screen.getAllByTestId("identity-switch").map((button) => button.querySelector("span")?.textContent)).toEqual(["Use Home terminal (Default)"]);
+    expect(screen.getByRole("heading").textContent).toBe("Claude Code CLI · work is signed in to another account");
+    // AJ-E3619 rank 10: each way out a card, the fix-it card last.
+    expect(screen.getAllByRole("radio")).toHaveLength(2);
+    expect(screen.getByRole("radio", { name: /Use Home terminal/ })).toBeTruthy();
+    expect(screen.getByTestId("identity-mismatch").textContent).toContain("Launch settings: Default");
+    expect(screen.getByTestId("identity-switch").textContent).toBe("Start on Home terminal");
     expect(screen.getByTestId("identity-mismatch").textContent).not.toContain("Side");
   });
 });

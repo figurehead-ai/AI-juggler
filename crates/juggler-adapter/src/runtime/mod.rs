@@ -21,6 +21,7 @@
 //! itself offers ([`events::OptionEffect::AllowRule`]).
 
 pub mod book;
+pub mod compose;
 pub mod events;
 pub mod lines;
 pub mod pipe;
@@ -224,6 +225,16 @@ pub trait DrivenRuntime: Send + Sync {
     /// ([`DrivenSession::steer`]). Default: no.
     fn steers(&self) -> bool {
         false
+    }
+
+    /// AJ-E3403: what a message the user writes in AI Juggler's composer
+    /// can carry on this tool's protocol (pictures, inline or by file;
+    /// steering). Default: words, steered when [`Self::steers`].
+    fn compose_caps(&self) -> compose::ComposeCaps {
+        compose::ComposeCaps {
+            images: None,
+            steer: self.steers(),
+        }
     }
 
     /// Whether the tool has a terminal UI to fall back to (AJ-E1605 R3).

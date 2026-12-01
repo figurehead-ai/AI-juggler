@@ -14,6 +14,12 @@ import { vaultStatus } from "../lib/ipc/vault";
 import type { VaultStatusInfo } from "../types/generated/VaultStatusInfo";
 import { MACHINES_WORD, MACHINE_WORD, THIS_MACHINE, THIS_MACHINE_IN_TEXT } from "../lib/machine-words";
 import { ConfirmSheet } from "./ConfirmSheet";
+import { Alert } from "./Alert";
+import { RowChip, type ControlIcon } from "./controls";
+import { Fact, FactPanel } from "./FactPanel";
+import { IconFleet, IconShield, IconUsage } from "./icons";
+import { IconArchive, IconRemove } from "./icons-actions";
+import { IconCloud } from "./icons-menu";
 
 /** What each cloud feature does and sends (plain words, D-18 §4.5). */
 // AJ-E1548 #17: every machine word from machine-words (one per platform).
@@ -54,6 +60,9 @@ const FEATURE_COPY: Record<string, { title: string; does: string; sends: string;
   },
 };
 
+/** Each feature's chip on its row. */
+const FEATURE_ICONS: Record<string, ControlIcon> = { cloudBackup: IconCloud, usageSync: IconUsage, fleetDiscovery: IconFleet, transcriptVault: IconArchive };
+
 /** The consent screen's defaults (D-18 §4.3): the services you connect
  * for are on; usage sync is opt-in; everything else starts off. */
 const CONSENT_DEFAULT_ON = new Set(["cloudBackup", "fleetDiscovery"]);
@@ -79,39 +88,21 @@ function FeatureRow({
   const locked = copy.locked;
   const off = upgrade || missing || Boolean(locked);
   const id = `cloud-feature-${feature.key}`;
+  // AJ-E3619 rank 17 (D-126 batch 3): the kit's row (an icon chip, its
+  // words, the switch at the end), no divider box inside the card.
+  const on = checked && !off;
   return (
-    <li className="flex items-start gap-3 py-3" data-testid="cloud-feature" data-key={feature.key} data-access={feature.access}>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={checked && !off}
-        aria-labelledby={`${id}-title`}
-        aria-describedby={`${id}-body`}
-        disabled={disabled || off}
-        onClick={() => onToggle(!checked)}
-        className={
-          "relative mt-0.5 h-5 w-9 shrink-0 rounded-full border transition-colors disabled:opacity-40 " +
-          (checked && !off ? "border-accent bg-accent" : "border-hairline bg-surface-2")
-        }
-        data-testid="cloud-feature-switch"
-      >
-        <span
-          aria-hidden="true"
-          className={
-            "absolute top-0.5 h-3.5 w-3.5 rounded-full bg-white shadow transition-all " +
-            (checked && !off ? "left-[18px]" : "left-0.5")
-          }
-        />
-      </button>
+    <li className="flex items-start gap-3 rounded-[10px] px-3 py-2.5" data-testid="cloud-feature" data-key={feature.key} data-access={feature.access}>
+      <RowChip icon={FEATURE_ICONS[feature.key] ?? IconCloud} on={on} />
       <div className="min-w-0 flex-1">
-        <p className="flex flex-wrap items-center gap-2 text-sm font-medium" id={`${id}-title`}>
+        <p className="flex flex-wrap items-center gap-2 text-body font-medium text-ink" id={`${id}-title`}>
           {copy.title}
           {feature.tier === "paid" && <Chip tone="accent">Paid</Chip>}
         </p>
-        <div id={`${id}-body`} className="flex flex-col gap-0.5 text-label leading-relaxed text-muted">
+        <div id={`${id}-body`} className="flex flex-col gap-0.5 text-meta text-muted">
           <span>{copy.does}</span>
           <span>
-            <span className="text-ink">Sends:</span> {copy.sends}
+            <span className="text-ink-2">Sends:</span> {copy.sends}
           </span>
           {locked && <span data-testid="cloud-feature-locked">{locked}</span>}
           {!locked && !off && copy.note && <span>{copy.note}</span>}
@@ -123,6 +114,19 @@ function FeatureRow({
           Upgrade
         </Button>
       )}
+      <button
+        type="button"
+        role="switch"
+        aria-checked={on}
+        aria-labelledby={`${id}-title`}
+        aria-describedby={`${id}-body`}
+        disabled={disabled || off}
+        onClick={() => onToggle(!checked)}
+        className={"relative mt-1.5 h-5 w-[34px] shrink-0 rounded-full transition-colors disabled:opacity-40 " + (on ? "bg-accent-fill" : "bg-surface-3 inset-ring-1 inset-ring-hairline")}
+        data-testid="cloud-feature-switch"
+      >
+        <span aria-hidden="true" className={"absolute top-[3px] size-3.5 rounded-full transition-[left] " + (on ? "left-[17px] bg-white" : "left-[3px] bg-faint")} />
+      </button>
     </li>
   );
 }
@@ -156,7 +160,7 @@ export function Consent({
         Linked to {status.email ?? "your Figurehead account"}. Choose what {THIS_MACHINE_IN_TEXT} may use — you can change{" "}
         any of it here later.
       </p>
-      <ul className="flex flex-col divide-y divide-hairline">
+      <ul className="-mx-3 flex flex-col gap-0.5">
         {shownFeatures(status.features).map((feature) => (
           <FeatureRow
             key={feature.key}
@@ -213,16 +217,17 @@ export function Connected({
   return (
     <div className="flex flex-col gap-4" data-testid="cloud-connected">
       {backupOn && vault && !vault.code_saved && (
-        <p
-          className="flex flex-wrap items-center gap-2 rounded-lg border border-warning/40 bg-warning-soft px-3 py-2 text-label text-ink"
-          data-testid="vault-pending"
+        <Alert
+          level="needs-you"
+          testId="vault-pending"
+          actions={
+            <Button size="sm" variant="secondary" onClick={() => setShowCode(true)} data-testid="vault-show-code">
+              Show recovery code
+            </Button>
+          }
         >
-          <span aria-hidden="true">⚠</span>
-          <span className="flex-1">Cloud backup waits until you save your recovery code.</span>
-          <Button size="sm" variant="secondary" onClick={() => setShowCode(true)} data-testid="vault-show-code">
-            Show recovery code
-          </Button>
-        </p>
+          Cloud backup waits until you save your recovery code.
+        </Alert>
       )}
       {backupOn && vault?.code_saved && <CloudBackupPanel />}
       {showCode && (
@@ -246,11 +251,10 @@ export function Connected({
         </div>
       </dl>
       {status.offline && (
-        <p className="text-label text-warning" role="status" data-testid="cloud-offline">
-          ○ Offline — showing what Figurehead said
-          {status.refreshed_at_ms ? ` at ${new Date(status.refreshed_at_ms).toLocaleString()}` : " last time"}.
-          Everything on {THIS_MACHINE_IN_TEXT} keeps working.
-        </p>
+        <Alert level="info" title="Offline." testId="cloud-offline">
+          Showing what Figurehead said
+          {status.refreshed_at_ms ? ` at ${new Date(status.refreshed_at_ms).toLocaleString()}` : " last time"}. Everything on {THIS_MACHINE_IN_TEXT} keeps working.
+        </Alert>
       )}
       <form
         className="flex flex-wrap items-end gap-2"
@@ -265,7 +269,7 @@ export function Connected({
             value={name}
             maxLength={64}
             onChange={(event) => setName(event.target.value)}
-            className="w-64 rounded-lg border border-hairline bg-canvas px-2.5 py-1.5 text-sm font-normal text-ink outline-none focus:border-accent/50"
+            className="h-9 w-64 rounded-[10px] bg-control px-3 text-body font-normal text-ink outline-none inset-ring-1 inset-ring-frame focus:inset-ring-focus focus:ring-4 focus:ring-accent-soft"
             data-testid="cloud-rename-input"
           />
         </label>
@@ -275,7 +279,7 @@ export function Connected({
       </form>
       <div>
         <p className="text-xs font-medium">Cloud features on {THIS_MACHINE_IN_TEXT}</p>
-        <ul className="flex flex-col divide-y divide-hairline">
+        <ul className="-mx-3 flex flex-col gap-0.5">
           {shownFeatures(status.features).map((feature) => (
             <FeatureRow
               key={feature.key}
@@ -287,7 +291,7 @@ export function Connected({
           ))}
         </ul>
       </div>
-      <div className="flex flex-wrap items-center gap-2 border-t border-hairline pt-3">
+      <div className="flex flex-wrap items-center gap-2 pt-1">
         <Button size="sm" variant="secondary" onClick={() => void figureheadOpenPage("dashboard")} data-testid="cloud-dashboard">
           Open dashboard
         </Button>
@@ -317,9 +321,21 @@ export function Connected({
             setConfirmUnlink(false);
             void run(figureheadUnlink);
           }}
+          // AJ-E3619 rank 15 (D-126 batch 2): the compact confirm.
+          icon={IconCloud}
+          subtitle="Figurehead & Cloud"
+          facts={
+            <FactPanel label="What happens">
+              <Fact icon={IconRemove} label="Removes">
+                {THIS_MACHINE}'s sign-in to Figurehead
+              </Fact>
+              <Fact icon={IconShield} label="Keeps" tone="done">
+                Everything stored on {THIS_MACHINE_IN_TEXT}, and backups already on figurehead.ai until you delete them
+              </Fact>
+            </FactPanel>
+          }
         >
-          Cloud features stop on {THIS_MACHINE_IN_TEXT} and its sign-in is removed. Everything stored on {THIS_MACHINE_IN_TEXT}{" "}
-          stays as it is, and backups already on figurehead.ai stay there until you delete them.
+          Cloud features stop on {THIS_MACHINE_IN_TEXT}.
         </ConfirmSheet>
       )}
     </div>

@@ -31,7 +31,7 @@ import type { FleetSwitchBackPlanInfo } from "../types/generated/FleetSwitchBack
 import type { InstanceInfo } from "../types/generated/InstanceInfo";
 import type { RemoteSwitchTargetInfo } from "../types/generated/RemoteSwitchTargetInfo";
 import type { SwitchBackSuggestionData } from "../lib/ipc/switchBack";
-import { rankTargets, type TargetRoom } from "../lib/room-targets";
+import { cliAppsFirst, rankTargets, type TargetRoom } from "../lib/room-targets";
 import { useHandoverFocus } from "../lib/handover-focus";
 import { useOwnRoom } from "../lib/own-room-notices";
 import { sessionState } from "../lib/rail-items";
@@ -119,7 +119,9 @@ export function HandoverSection({
   // in another app…" (0.3.2): the list opens in a dialog over the
   // page, its Suggested account holding the keyboard.
   const [dialog, setDialog] = useState(false);
-  useHandoverFocus(() => setDialog(true), session.id);
+  // AJ-E3404: the reply area's Continue here… lists the CLI Apps first.
+  const [cliFirst, setCliFirst] = useState(false);
+  useHandoverFocus((ask) => (setCliFirst(ask.cliFirst === true), setDialog(true)), session.id);
   // Refetched when the session or its live state changes: the ranker's
   // inputs (quota, sessions) move with them.
   const [rows, setRows] = useState<SwitchTargetData[] | null>(null);
@@ -128,8 +130,8 @@ export function HandoverSection({
   const accounts = useSubscriptions();
   const displays = useRunways();
   const targets = useMemo(
-    () => (rows === null ? null : rankTargets(rows, accounts, displays, session.account_id)),
-    [rows, accounts, displays, session.account_id],
+    () => (rows === null ? null : cliAppsFirst(rankTargets(rows, accounts, displays, session.account_id), dialog && cliFirst)),
+    [rows, accounts, displays, session.account_id, dialog, cliFirst],
   );
   // rc30: also when it learns its conversation, a turn starts or ends, or
   // the list opens: a live session's first turn left every target greyed

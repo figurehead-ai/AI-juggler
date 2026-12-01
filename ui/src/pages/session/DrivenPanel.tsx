@@ -8,22 +8,32 @@
  * AJ-E2310: a session whose turn was cut off when AI Juggler stopped says
  * so, with Resume (its conversation resumed, nothing sent) and End.
  *
- * Until the 0.1.5 design system's conversation view lands, this reuses
- * the session page's own pieces (cards, chips, buttons).
+ * AJ-E3401 R5: its conversation is the same feed and the same turns the
+ * session page draws (`ConversationTurn`), read from the transcript the
+ * tool writes as it runs; only what the tool hasn't written yet (the
+ * words streaming in) is this panel's own line under them. Before the
+ * tool wrote anything, the runtime's own items stand in.
  */
 import { useActionHost } from "../../components/ItemMenu";
-import { useRef, useState, type JSX } from "react";
+import { useMemo, useRef, useState, type JSX, type RefObject } from "react";
+import type { FeedState } from "../../lib/conversation-feed-state";
+import { FeedRefContext } from "./feed-ref";
+import { Turn } from "./ConversationTurn";
+import { speakerName } from "./model";
+import { sessionSource, useConversation } from "./useConversation";
 import { useStickToBottom } from "./useStickToBottom";
 import { NewMessagesPill } from "./NewMessagesPill";
+import { FindBar, FindButton } from "./FindBar";
+import { ReplyArea } from "./ReplyArea";
+import { useConversationFind, type ConversationFind } from "./useConversationFind";
 import type { RuntimeViewInfo } from "../../lib/ipc/runtime";
 import { Button, Card } from "../../components/primitives";
 import { AskCard } from "../../components/AskCard";
 import { errorText } from "../../lib/bridge";
 import type { InstanceInfo } from "../../types/generated/InstanceInfo";
 import type { LimitWindowInfo } from "../../types/generated/LimitWindowInfo";
-import { runtimeEnd, runtimeHandover, runtimeInterrupt, runtimeResume, runtimeSend, useRuntimeView } from "../../lib/ipc/runtime";
+import { runtimeEnd, runtimeHandover, runtimeInterrupt, runtimeResume, useRuntimeView } from "../../lib/ipc/runtime";
 import { useFolderTrust } from "../../components/FolderTrustAsk";
-import { messagesTyping } from "../../lib/ipc/messages";
 import { resetsWords } from "../../lib/time-words";
 import { noteStop, turnNotes } from "../../lib/turn-words";
 
@@ -69,7 +79,6 @@ export function DrivenPanel({
   const view = given === undefined ? own : given;
   const host = useActionHost();
   const runtime = view?.runtime ?? session.runtime ?? null;
-  const [text, setText] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   // Lab 2: the tool's folder-trust question before its terminal opens.
@@ -88,12 +97,23 @@ export function DrivenPanel({
   // F-rc3f-5: notes and the turn's error in words, never a tool's code;
   // the line under the box only while nothing came after it.
   const notes = turnNotes(session.id, runtime, view?.items ?? []);
+  // R5: the conversation from the feed, once the tool has written it.
+  const source = useMemo(
+    () => (session.account_id && session.conversation_id ? sessionSource(session.account_id, session.conversation_id) : null),
+    [session.account_id, session.conversation_id],
+  );
+  const { state: chat } = useConversation({ source, visible: true });
+  const fromFeed = chat.status === "shown" && chat.turns.length > 0;
+  // AJ-E3402: ⌘F and Find over the same turns the session page draws.
+  const card = useRef<HTMLDivElement | null>(null);
+  const list = useRef<HTMLOListElement | null>(null);
+  const find = useConversationFind({ feedKey: source?.key ?? null, chat, card, scroller: list, enabled: fromFeed && chat.subscription !== null });
   const cutOff = runtime?.cut_off ?? null;
   const state = cutOff ? "cut_off" : runtime?.state ?? null;
   // Ended, or cut off: nothing to send to until Resume.
   const ended = state === "ended" || cutOff !== null;
   return (
-    <Card className="flex min-h-[280px] flex-1 flex-col gap-3 p-4" data-testid="driven-panel">
+    <Card ref={card} className="flex min-h-[280px] flex-1 flex-col gap-3 p-4" data-testid="driven-panel">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 flex-col">
           <span className="text-label text-ink" data-testid="runtime-line">
@@ -106,6 +126,7 @@ export function DrivenPanel({
           </span>
         </div>
         <div className="flex items-center gap-1.5">
+          {fromFeed && chat.subscription !== null && <FindButton find={find} />}
           {state === "working" && (
             <Button
               size="sm"
@@ -166,8 +187,12 @@ export function DrivenPanel({
       {(runtime?.asks ?? []).map((ask) => (
         <AskCard key={ask.id} ask={ask} />
       ))}
-      <DrivenItems items={notes.items} streaming={view?.streaming ?? null} />
-      {view?.written === true && view.items.length === 0 && !view.streaming && session.conversation_id && host.openConversationById && (
+      {fromFeed ? (
+        <DrivenTurns chat={chat} tool={session.provider} working={runtime?.state === "working"} streaming={view?.streaming ?? null} list={list} find={find} />
+      ) : (
+        <DrivenItems items={notes.items} streaming={view?.streaming ?? null} />
+      )}
+      {!fromFeed && view?.written === true && view.items.length === 0 && !view.streaming && session.conversation_id && host.openConversationById && (
         // The RC walk: a conversation continued here (Run in AI Juggler,
         // Resume) showed a blank page; its earlier turns are the tool's.
         // Only once its tool has written it (the rc3h walk: offered before
@@ -180,32 +205,9 @@ export function DrivenPanel({
         </p>
       )}
       {!ended && (
-        <form
-          className="flex items-center gap-2"
-          onSubmit={(event) => {
-            event.preventDefault();
-            const message = text.trim();
-            if (!message) return;
-            act("send", () => runtimeSend(session.id, message).then(() => (setText(""), void messagesTyping(session.id, false))));
-          }}
-        >
-          <input autoCorrect="off" autoCapitalize="off" spellCheck={false}
-            aria-label={runtime?.can_steer ? "Add to the running turn" : "Message"}
-            placeholder={runtime?.can_steer ? "Add to what it's doing…" : "Message…"}
-            className="h-9 min-w-0 flex-1 rounded-lg border border-hairline bg-surface-2 px-3 text-meta text-ink outline-none focus:border-accent/60"
-            value={text}
-            disabled={busy !== null || state === "asks_you"}
-            onChange={(event) => {
-              // E18: a delivered message waits while you type here.
-              const next = event.target.value;
-              if ((next.trim() !== "") !== (text.trim() !== "")) void messagesTyping(session.id, next.trim() !== "");
-              setText(next);
-            }}
-          />
-          <Button type="submit" size="md" variant="primary" disabled={busy !== null || !text.trim() || state === "asks_you"}>
-            Send
-          </Button>
-        </form>
+        // AJ-E3403: the one composer (several lines, pictures, `/` and
+        // `@`, steering while it works), sent by the user's Send only.
+        <ReplyArea sessionId={session.id} speaker={speakerName(session.provider)} stateKey={`${state ?? ""}:${runtime?.can_steer ? 1 : 0}`} onSent={(sent) => sent.session_id !== session.id && onOpenSession?.(sent.session_id)} />
       )}
       {notes.standing && (
         <p className={"text-label " + (notes.standing.yours ? "text-muted" : "text-warning")} data-testid="runtime-error">
@@ -219,6 +221,41 @@ export function DrivenPanel({
         </p>
       )}
     </Card>
+  );
+}
+
+/** AJ-E3401 R5: the conversation as the session page draws it (one
+ * renderer), following the newest turn unless the reader scrolled up;
+ * the words still streaming in, which the tool hasn't written yet, under
+ * the turns. */
+export function DrivenTurns({ chat, tool, working, streaming, list: given, find }: { chat: FeedState; tool: string; working: boolean; streaming: string | null; list?: RefObject<HTMLOListElement | null>; find?: ConversationFind }): JSX.Element {
+  const own = useRef<HTMLOListElement | null>(null);
+  const list = given ?? own;
+  const turns = chat.turns;
+  const last = turns[turns.length - 1];
+  const { onScroll, pill, toBottom } = useStickToBottom(list, {
+    firstId: turns[0]?.id ?? null,
+    lastKey: last ? `${last.id}:${last.revision}:${turns.length}:${streaming?.length ?? 0}` : null,
+  });
+  const feedRef = useMemo(() => (chat.subscription === null ? null : { subscription: chat.subscription, generation: chat.generation }), [chat.subscription, chat.generation]);
+  const speaker = speakerName(tool);
+  return (
+    <FeedRefContext.Provider value={feedRef}>
+      <div className="relative flex min-h-0 flex-col">
+        {find?.open && <FindBar find={find} />}
+        <ol ref={list} onScroll={onScroll} className="flex max-h-[420px] flex-col gap-5 overflow-y-auto pr-1" aria-label="Recent conversation" data-testid="driven-turns">
+          {turns.map((turn, index) => (
+            <Turn key={turn.id} turn={turn} tool={tool} speaker={speaker} layout={chat.layout} asks={false} startedMs={turns[index - 1]?.at_ms ?? null} working={working && index === turns.length - 1} />
+          ))}
+          {streaming && (
+            <li className="pl-9 text-meta whitespace-pre-wrap break-words text-muted" aria-live="polite" data-testid="driven-streaming">
+              {streaming}
+            </li>
+          )}
+        </ol>
+        {pill && <NewMessagesPill onClick={toBottom} testId="driven-new" className="bottom-2" />}
+      </div>
+    </FeedRefContext.Provider>
   );
 }
 

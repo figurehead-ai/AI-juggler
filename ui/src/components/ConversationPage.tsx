@@ -33,6 +33,7 @@ import type { ProjectInfo } from "../types/generated/ProjectInfo";
 import { GoToButton, SessionChips, SessionMark, SessionWhere } from "../pages/session/SessionHead";
 import { SessionToolChip } from "../pages/session/HeaderDoors";
 import { fromConversation, type SessionModel } from "../pages/session/model";
+import { conversationLevel } from "../pages/session/head-level";
 import { useHasSubagents } from "../pages/session/useSubagents";
 import { ConversationSubagents } from "./SessionNotes";
 import { useLastPlace } from "../lib/places";
@@ -216,10 +217,11 @@ function ConversationView({
           <PageHeader
             kind="conversation"
             layout="session"
+            side="session"
             mark={<SessionMark model={model} />}
             name={title}
             crumbs={crumbs}
-            chips={<SessionChips model={model} account={account} now={now} />}
+            chips={<SessionChips model={model} account={account} now={now} head={conversationLevel(conversation)} />}
             // Its tool (a door to its details) and where it runs, as a
             // session AI Juggler runs says them.
             facts={
@@ -232,7 +234,7 @@ function ConversationView({
             actions={
               <>
                 {conversation.live ? (
-                  (openSession(switchFirst ? "secondary" : "primary") ?? (host.goToConversation && <GoToButton onGo={goTo} why={null} />))
+                  (openSession(switchFirst ? "secondary" : "primary") ?? (host.goToConversation && <GoToButton onGo={goTo} why={null} quiet={model.state.asks} />))
                 ) : (
                   <>
                     {/* AJ-E2326 R3: last open in a desktop app, it opens there

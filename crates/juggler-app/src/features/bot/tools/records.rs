@@ -1,0 +1,434 @@
+//! `search_records`, `get_record`, `tasks` and `pools` (ADR-0040 §3.4):
+//! the records Bot's look-up already reads ([`super::super::world`],
+//! [`super::super::lookup`]), one look-up and never a copy (D-144).
+
+use serde::Deserialize;
+
+use super::{KindArg, PAGE, Since, StateArg, handle_shape, kinds_shape, since_shape, state_shape};
+use crate::features::ai::tools::{
+    Cost, RefKind, StepLine, ToolCx, ToolError, ToolOutput, ToolSpec, TypedTool, given, line_quote,
+    shape, within,
+};
+use crate::features::bot::dto::{BotRowInfo, BotRowKind};
+use crate::features::bot::lookup::look_up;
+use crate::features::bot::question::read;
+use crate::features::bot::world::{World, empty_row, guarded_into};
+
+/// Rows newest first, cut to `limit`: the output with its total.
+fn page_of(mut rows: Vec<BotRowInfo>, limit: usize, line: StepLine) -> ToolOutput {
+    rows.sort_by_key(|row| std::cmp::Reverse(row.at_ms.unwrap_or(i64::MIN)));
+    let total = u32::try_from(rows.len()).unwrap_or(u32::MAX);
+    let more = rows.len() > limit;
+    rows.truncate(limit);
+    ToolOutput {
+        rows,
+        total,
+        more,
+        line,
+        ..ToolOutput::default()
+    }
+}
+
+/// Every session, task and Account the world holds.
+fn every_row(world: &World) -> impl Iterator<Item = &BotRowInfo> {
+    world
+        .sessions
+        .iter()
+        .chain(&world.tasks)
+        .chain(&world.accounts)
+}
+
+fn in_window(row: &BotRowInfo, window: Option<(i64, i64)>) -> bool {
+    window.is_none_or(|(from, to)| row.at_ms.is_some_and(|at| at >= from && at <= to))
+}
+
+/// `search_records`' arguments.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct SearchArgs {
+    /// The words to match (blank: every record of the kinds asked).
+    pub query: String,
+    /// The kinds to keep (empty: all).
+    pub kinds: Vec<KindArg>,
+    /// The state to keep.
+    pub state: StateArg,
+    /// The time to keep.
+    pub since: Since,
+    /// The most rows, 1 to 8.
+    pub limit: u32,
+}
+
+impl Default for SearchArgs {
+    fn default() -> Self {
+        Self {
+            query: String::new(),
+            kinds: Vec::new(),
+            state: StateArg::Any,
+            since: Since::Any,
+            limit: 8,
+        }
+    }
+}
+
+/// `search_records`.
+pub struct SearchRecords;
+
+const SEARCH: ToolSpec = ToolSpec::read(
+    "search_records",
+    "Find the user's sessions, tasks and accounts by words, kind, state or time.",
+    || {
+        shape::object(
+            "SearchRecords",
+            &[
+                (
+                    "query",
+                    "Words to match; blank for every record of the kinds.",
+                    shape::text(),
+                ),
+                ("kinds", "Kinds to keep; empty for all.", kinds_shape()),
+                ("state", "A state to keep, or any.", state_shape()),
+                ("since", "A time to keep, or any.", since_shape()),
+                ("limit", "The most records, 1 to 8.", shape::integer(1, 8)),
+            ],
+        )
+    },
+    Cost::Cheap,
+    400,
+);
+
+impl TypedTool for SearchRecords {
+    type Args = SearchArgs;
+
+    fn spec(&self) -> &ToolSpec {
+        &SEARCH
+    }
+
+    fn validate(&self, args: &SearchArgs) -> Result<(), ToolError> {
+        within("limit", args.limit, 1, 8)?;
+        if args.query.chars().count() > 200 {
+            return Err(ToolError::BadArgs {
+                field: "query".to_owned(),
+                why: "must be at most 200 characters",
+            });
+        }
+        Ok(())
+    }
+
+    fn run(&self, args: SearchArgs, cx: &ToolCx<'_>) -> Result<ToolOutput, ToolError> {
+        let world = cx.reads.world()?;
+        let window = args.since.bounds(cx.now_ms, world.offset_hours);
+        let keep = |row: &BotRowInfo| {
+            (args.kinds.is_empty() || args.kinds.iter().any(|k| k.holds(row.kind)))
+                && args.state.holds(row)
+                && in_window(row, window)
+        };
+        let line = StepLine {
+            key: "searched",
+            args: vec![
+                line_quote(&args.query),
+                args.kinds
+                    .first()
+                    .map_or("records", |k| super::KIND_WORDS[*k as usize])
+                    .to_owned(),
+            ],
+        };
+        let mut rows: Vec<BotRowInfo> = match given(&args.query) {
+            // The look-up's own matching (D-144: one look-up, never a
+            // copy), then the kinds, state and time asked.
+            Some(query) => look_up(&read(query), &world, None)
+                .rows
+                .into_iter()
+                .filter(|row| keep(row))
+                .collect(),
+            None => every_row(&world).filter(|row| keep(row)).cloned().collect(),
+        };
+        if args.kinds.contains(&KindArg::Pool) {
+            rows.extend(pool_rows(cx, args.query.as_str())?);
+        }
+        let limit = usize::try_from(args.limit).unwrap_or(PAGE).min(PAGE);
+        Ok(page_of(rows, limit, line))
+    }
+}
+
+/// Pools whose name holds `query`'s words (every pool when blank), as
+/// rows through the guard.
+fn pool_rows(cx: &ToolCx<'_>, query: &str) -> Result<Vec<BotRowInfo>, ToolError> {
+    let words: Vec<String> = query
+        .split_whitespace()
+        .map(str::to_lowercase)
+        .filter(|w| w.chars().count() > 2)
+        .collect();
+    let mut removed = Vec::new();
+    Ok(cx
+        .reads
+        .pools()?
+        .into_iter()
+        .filter(|pool| {
+            let name = pool.name.to_lowercase();
+            words.is_empty() || words.iter().any(|w| name.contains(w.as_str()))
+        })
+        .map(|pool| {
+            let (title, hidden) = guarded_into(&pool.name, &mut removed);
+            BotRowInfo {
+                name_hidden: hidden,
+                ..empty_row(BotRowKind::Pool, pool.id, title)
+            }
+        })
+        .collect())
+}
+
+/// `get_record`'s arguments.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RefArgs {
+    /// The handle (`@1`, `r3`).
+    #[serde(rename = "ref")]
+    pub handle: String,
+}
+
+/// `get_record`.
+pub struct GetRecord;
+
+const GET: ToolSpec = ToolSpec::read(
+    "get_record",
+    "Read one record now by its handle (@1, r3): a project, app or pool gives its records.",
+    || {
+        shape::object(
+            "GetRecord",
+            &[(
+                "ref",
+                "The record's handle, such as @1 or r3.",
+                handle_shape(),
+            )],
+        )
+    },
+    Cost::Cheap,
+    300,
+);
+
+impl TypedTool for GetRecord {
+    type Args = RefArgs;
+
+    fn spec(&self) -> &ToolSpec {
+        &GET
+    }
+
+    fn run(&self, args: RefArgs, cx: &ToolCx<'_>) -> Result<ToolOutput, ToolError> {
+        let issued = cx.resolve(&args.handle)?.clone();
+        let line = StepLine {
+            key: "read_record",
+            args: vec![line_quote(&issued.name)],
+        };
+        if issued.kind == RefKind::FeedItem {
+            return super::feed::item_output(&issued.id, cx);
+        }
+        let world = cx.reads.world()?;
+        let one = |kind: BotRowKind, rows: &[BotRowInfo]| {
+            let row = rows.iter().find(|row| row.id == issued.id).cloned();
+            let row = row.unwrap_or_else(|| BotRowInfo {
+                gone: true,
+                ..empty_row(kind, issued.id.clone(), issued.name.clone())
+            });
+            page_of(vec![row], 1, line.clone())
+        };
+        Ok(match issued.kind {
+            RefKind::Session => one(BotRowKind::Session, &world.sessions),
+            RefKind::Task => one(BotRowKind::Task, &world.tasks),
+            RefKind::Account => one(BotRowKind::Account, &world.accounts),
+            RefKind::Memory => {
+                let memories = cx.reads.memories("")?;
+                let row = memories
+                    .into_iter()
+                    .find(|row| row.id == issued.id)
+                    .unwrap_or_else(|| BotRowInfo {
+                        gone: true,
+                        ..empty_row(BotRowKind::Memory, issued.id.clone(), issued.name.clone())
+                    });
+                page_of(vec![row], 1, line)
+            }
+            RefKind::Project => page_of(
+                every_row(&world)
+                    .filter(|row| row.project_id.as_deref() == Some(issued.id.as_str()))
+                    .cloned()
+                    .collect(),
+                PAGE,
+                line,
+            ),
+            RefKind::App => page_of(
+                world
+                    .sessions
+                    .iter()
+                    .filter(|row| row.app_id.as_deref() == Some(issued.id.as_str()))
+                    .cloned()
+                    .collect(),
+                PAGE,
+                line,
+            ),
+            RefKind::Pool => pool_output(&world, &issued.id, &issued.name, PAGE, line),
+            RefKind::FeedItem => ToolOutput::default(),
+        })
+    }
+}
+
+/// A pool's row first, then its tasks newest first.
+fn pool_output(world: &World, pool: &str, name: &str, limit: usize, line: StepLine) -> ToolOutput {
+    let tasks: Vec<BotRowInfo> = world
+        .tasks
+        .iter()
+        .filter(|row| row.pool_id.as_deref() == Some(pool))
+        .cloned()
+        .collect();
+    let mut out = page_of(tasks, limit.saturating_sub(1), line);
+    out.rows.insert(
+        0,
+        empty_row(BotRowKind::Pool, pool.to_owned(), name.to_owned()),
+    );
+    out.total = out.total.saturating_add(1);
+    out
+}
+
+/// `tasks`' arguments.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct TasksArgs {
+    /// A pool's handle (blank: every pool).
+    pub pool: String,
+    /// The state to keep.
+    pub state: StateArg,
+    /// Words in the task's title (blank: any).
+    pub text: String,
+    /// The most rows, 1 to 8.
+    pub limit: u32,
+}
+
+impl Default for TasksArgs {
+    fn default() -> Self {
+        Self {
+            pool: String::new(),
+            state: StateArg::Any,
+            text: String::new(),
+            limit: 8,
+        }
+    }
+}
+
+/// `tasks`.
+pub struct Tasks;
+
+const TASKS: ToolSpec = ToolSpec::read(
+    "tasks",
+    "List tasks, in one pool or all, by state or words in their titles.",
+    || {
+        shape::object(
+            "Tasks",
+            &[
+                ("pool", "A pool's handle, or blank for all.", handle_shape()),
+                ("state", "A state to keep, or any.", state_shape()),
+                ("text", "Words in the title, or blank.", shape::text()),
+                ("limit", "The most tasks, 1 to 8.", shape::integer(1, 8)),
+            ],
+        )
+    },
+    Cost::Cheap,
+    400,
+);
+
+impl TypedTool for Tasks {
+    type Args = TasksArgs;
+
+    fn spec(&self) -> &ToolSpec {
+        &TASKS
+    }
+
+    fn validate(&self, args: &TasksArgs) -> Result<(), ToolError> {
+        within("limit", args.limit, 1, 8)
+    }
+
+    fn run(&self, args: TasksArgs, cx: &ToolCx<'_>) -> Result<ToolOutput, ToolError> {
+        let pool = match given(&args.pool) {
+            Some(handle) => {
+                let issued = cx.resolve(handle)?;
+                if issued.kind != RefKind::Pool {
+                    return Err(ToolError::BadArgs {
+                        field: "pool".to_owned(),
+                        why: "must be a pool's handle",
+                    });
+                }
+                Some(issued.id.clone())
+            }
+            None => None,
+        };
+        let text = args.text.trim().to_lowercase();
+        let world = cx.reads.world()?;
+        let rows = world
+            .tasks
+            .iter()
+            .filter(|row| pool.is_none() || row.pool_id == pool)
+            .filter(|row| args.state.holds(row))
+            .filter(|row| text.is_empty() || row.title.to_lowercase().contains(&text))
+            .cloned()
+            .collect();
+        let line = StepLine {
+            key: "listed_tasks",
+            args: vec![line_quote(&args.text)],
+        };
+        let limit = usize::try_from(args.limit).unwrap_or(PAGE).min(PAGE);
+        Ok(page_of(rows, limit, line))
+    }
+}
+
+/// `pools`' arguments.
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct PoolsArgs {
+    /// A pool's handle (blank: every pool).
+    pub pool: String,
+}
+
+/// `pools`.
+pub struct Pools;
+
+const POOLS: ToolSpec = ToolSpec::read(
+    "pools",
+    "List the pools, or read one pool's tasks by its handle.",
+    || {
+        shape::object(
+            "Pools",
+            &[(
+                "pool",
+                "A pool's handle, or blank for every pool.",
+                handle_shape(),
+            )],
+        )
+    },
+    Cost::Cheap,
+    300,
+);
+
+impl TypedTool for Pools {
+    type Args = PoolsArgs;
+
+    fn spec(&self) -> &ToolSpec {
+        &POOLS
+    }
+
+    fn run(&self, args: PoolsArgs, cx: &ToolCx<'_>) -> Result<ToolOutput, ToolError> {
+        let line = StepLine {
+            key: "listed_pools",
+            args: Vec::new(),
+        };
+        if let Some(handle) = given(&args.pool) {
+            let issued = cx.resolve(handle)?.clone();
+            if issued.kind != RefKind::Pool {
+                return Err(ToolError::BadArgs {
+                    field: "pool".to_owned(),
+                    why: "must be a pool's handle",
+                });
+            }
+            let world = cx.reads.world()?;
+            return Ok(pool_output(&world, &issued.id, &issued.name, PAGE, line));
+        }
+        let rows = pool_rows(cx, "")?;
+        Ok(page_of(rows, PAGE, line))
+    }
+}

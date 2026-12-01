@@ -138,10 +138,8 @@ pub fn apply_lifecycle_event_as(
     storage.sessions().update(&record).ok()?;
     // D-96 C: how it ended, in its history, from its process's own exit.
     if let Some((how, detail)) = ending {
-        let _ = storage.sessions().record_lifecycle(
-            &record.id,
-            &juggler_core::model::ending_event(how, detail.as_deref()),
-        );
+        // AJ-E3704 G7: through the one helper, with what it left.
+        let _ = super::ended::record(storage, &record.id, how, detail.as_deref());
     }
     Some(record)
 }

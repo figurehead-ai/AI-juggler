@@ -698,6 +698,10 @@ fn offer_of(state: &Arc<AppState>, sides: &Sides, system: &dyn MoveSystem) -> Mo
         bytes: plan.members.iter().map(|m| m.bytes).sum(),
         app: sides.source_place.is_some(),
         prompts: prompts::unprimed_now(state, sides.target_place.is_some()),
+        prompts_app: sides
+            .target_place
+            .as_ref()
+            .map(|(_, place)| place.app_id.clone()),
         carried: carried_words(
             &plan,
             &sides.target_place.as_ref().map_or_else(
@@ -1035,9 +1039,9 @@ fn run(state: &Arc<AppState>, sides: &Sides, system: &dyn MoveSystem) -> AppResu
         if let (true, Some((id, place)), Some(mover)) =
             (ran, &sides.source_place, sides.adapter.in_place_move())
         {
-            let seen =
+            let reopened =
                 reopen::reopen_where_it_was(state, (id, place), &sides.request, mover, system);
-            let _ = txn.timeline("reopened", 0, serde_json::json!({ "seen": seen }));
+            let _ = txn.timeline("reopened", 0, reopened.line());
         }
     };
     let source_was = sides

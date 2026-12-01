@@ -4,6 +4,7 @@
 pub mod attention;
 pub mod commands;
 pub mod dto;
+pub mod ended;
 pub mod facets;
 pub mod history;
 pub mod hosts;

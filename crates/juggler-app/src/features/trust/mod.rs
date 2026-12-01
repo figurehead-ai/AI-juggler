@@ -12,7 +12,20 @@ use crate::state::AppState;
 /// Where the repository's files and its private report live.
 const REPOSITORY: &str = "https://github.com/figurehead-ai/AI-juggler";
 /// The user guide's pages the app links to (docs/guide).
-const GUIDE_PAGES: &[&str] = &["switching", "accounts", "first-run", "pools", "ai-models"];
+const GUIDE_PAGES: &[&str] = &[
+    "switching",
+    "accounts",
+    "first-run",
+    "pools",
+    "ai-models",
+    "notifications",
+    "processes",
+    // AJ-E3404: the reply area's "What does this mean?" for a session AI
+    // Juggler can't send to.
+    "sessions-and-the-terminal",
+    // AJ-E3617: the legend's "What the colours mean".
+    "colours",
+];
 
 /// The claims the page shows, as the app was built with them.
 const CLAIMS: &str = include_str!("../../../../../ui/src/lib/trust-claims.json");
@@ -42,7 +55,8 @@ fn cited_files() -> Vec<String> {
 /// - `terms`, a tool's id: that tool's terms, from its adapter;
 /// - `source`, a file a claim cites: the file in the repository;
 /// - `report`, nothing: the repository's private security report;
-/// - `licence`, a model's id: its licence text, as the list names it.
+/// - `licence`, a model's id: its licence text, as the list names it;
+/// - `notice`, a remote notice's id: its link, while it is shown.
 #[must_use]
 pub fn link_url(state: &Arc<AppState>, kind: &str, id: &str) -> Option<String> {
     match kind {
@@ -60,6 +74,9 @@ pub fn link_url(state: &Arc<AppState>, kind: &str, id: &str) -> Option<String> {
         // A tested model's licence (Settings › AI › Models): the address
         // the signed list carries, on its allowed hosts.
         "licence" => crate::features::ai::models::commands::licence_url(state, id),
+        // A remote notice's "Read more" (AJ-E2023): the link of the notice
+        // shown now with that id, on our website only.
+        "notice" => crate::features::notices::link_url(state, id),
         // A section of the user guide ("switching#keep-or-stop-the-
         // original"): a page the guide has, and a plain anchor.
         "guide" => {
@@ -105,6 +122,21 @@ mod tests {
             Some(
                 "https://github.com/figurehead-ai/AI-juggler/blob/main/docs/guide/switching.md#keep-or-stop-the-original"
             )
+        );
+        assert_eq!(
+            link_url(
+                &state,
+                "guide",
+                "sessions-and-the-terminal#when-ai-juggler-cant-send-to-it"
+            )
+            .as_deref(),
+            Some(
+                "https://github.com/figurehead-ai/AI-juggler/blob/main/docs/guide/sessions-and-the-terminal.md#when-ai-juggler-cant-send-to-it"
+            )
+        );
+        assert_eq!(
+            link_url(&state, "guide", "colours").as_deref(),
+            Some("https://github.com/figurehead-ai/AI-juggler/blob/main/docs/guide/colours.md")
         );
         assert_eq!(
             link_url(&state, "guide", "../SECURITY#x"),

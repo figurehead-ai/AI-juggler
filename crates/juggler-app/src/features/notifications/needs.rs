@@ -23,7 +23,7 @@ use std::collections::{HashMap, HashSet};
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
-use super::centre::{self, NeedInput, NoticeTarget};
+use super::centre::{self, NeedInput, NoticeFacts, NoticeTarget};
 use super::views::{OpenApp, OpenNowInput};
 use crate::features::account::dto::AccountInfo;
 use crate::features::conversations::dto::ConversationInfo;
@@ -265,6 +265,15 @@ fn kind_of(
     })
 }
 
+/// H36: an own session's need kind whose state AI Juggler worked out
+/// rather than its tool or its process reporting it: `stuck` is the
+/// AJ-E405 no-output rule's guess (no tool says it is stuck); an ask, a
+/// limit, a failure or a reset are reported. (H37: another app's
+/// session's ask is worked out when its `probably` says so.)
+fn worked_out(kind: &str) -> bool {
+    kind == "stuck"
+}
+
 /// Another app's session's need: it asks, or it finished something not
 /// looked at since.
 fn conversation_kind(c: &ConversationInfo, seen: Option<i64>) -> Option<&'static str> {
@@ -461,6 +470,12 @@ pub fn work_out<S: std::hash::BuildHasher>(
                 },
                 action: Some(if kind == "limit" { "limit" } else { "open" }.to_owned()),
                 key,
+                // H36: a stuck state is worked out, never reported, so
+                // every view says "Probably stuck", as the rail does.
+                facts: NoticeFacts {
+                    probably: worked_out(kind).then_some(true),
+                    ..NoticeFacts::default()
+                },
             });
         }
     }
@@ -475,9 +490,17 @@ pub fn work_out<S: std::hash::BuildHasher>(
         if let Some(kind) = conversation_kind(c, sources.seen.get(&key).copied()) {
             let profile =
                 place.and_then(|place| place.profile.clone().or_else(|| place.instance.clone()));
+            // H37: an ask AI Juggler inferred (from the transcript's tail,
+            // AJ-E2107), not one its tool reported, says so everywhere.
+            let probably = kind == "asks" && c.probably;
+            let name = conversation_name(c, sources.now_ms);
             needs.push(NeedInput {
                 kind: kind.to_owned(),
-                title: quoted(kind, &conversation_name(c, sources.now_ms)),
+                title: if probably {
+                    format!("“{name}” probably needs your reply")
+                } else {
+                    quoted(kind, &name)
+                },
                 detail: join([
                     project(c.project_id.as_ref()).or_else(|| folder(c.cwd.as_deref())),
                     place.map(|place| place.app.clone()),
@@ -494,6 +517,11 @@ pub fn work_out<S: std::hash::BuildHasher>(
                 },
                 action: Some("open".to_owned()),
                 key,
+                // H37: as the rail says it ("Probably asks you").
+                facts: NoticeFacts {
+                    probably: probably.then_some(true),
+                    ..NoticeFacts::default()
+                },
             });
         }
         // D-47: open now holds what asks you too.
@@ -567,6 +595,12 @@ pub fn work_out<S: std::hash::BuildHasher>(
                     ..NoticeTarget::default()
                 },
                 action: Some("this-computer".to_owned()),
+                // H33: under pressure it is broken (L3), as the top bar
+                // and This Mac read the same summary; tight, it waits (L2).
+                facts: NoticeFacts {
+                    critical: Some(mac.machine.summary.level == "pressure"),
+                    ..NoticeFacts::default()
+                },
                 ..NeedInput::default()
             });
         }
@@ -607,6 +641,7 @@ pub fn work_out<S: std::hash::BuildHasher>(
                     ..NoticeTarget::default()
                 },
                 action: Some("open".to_owned()),
+                ..NeedInput::default()
             });
         }
         if mac.leftover_processes > 0 {
@@ -910,7 +945,17 @@ pub fn refresh_from(state: &Arc<AppState>, sources: &NeedSources, now: i64) -> b
         let (needs, open) = work_out(sources, &snoozed);
         let mut hasher = std::collections::hash_map::DefaultHasher::new();
         for need in &needs {
-            (&need.key, &need.kind, &need.title, &need.detail).hash(&mut hasher);
+            // H33: a level change alone (tight to under pressure) syncs too.
+            (
+                &need.key,
+                &need.kind,
+                &need.title,
+                &need.detail,
+                need.facts.critical,
+                // H36, H37: so is the state's source (worked out or reported).
+                need.facts.probably,
+            )
+                .hash(&mut hasher);
         }
         open.total.hash(&mut hasher);
         open.working.hash(&mut hasher);

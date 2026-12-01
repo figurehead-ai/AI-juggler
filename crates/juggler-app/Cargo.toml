@@ -185,7 +185,7 @@ objc2 = { workspace = true }
 # (src/startup.rs): a window, its labels and a progress bar, and the
 # main thread's events pumped meanwhile, safe calls only.
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString", "NSData", "NSGeometry", "NSBundle", "NSURL", "NSArray", "NSDate", "NSRunLoop"] }
-objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "libc", "NSAlert", "NSApplication", "NSButton", "NSControl", "NSResponder", "NSRunningApplication", "NSView", "NSWorkspace", "NSImage", "NSImageRep", "NSBitmapImageRep", "NSColor", "NSColorSpace", "NSWindow", "NSViewController", "NSStackView", "NSTextField", "NSProgressIndicator", "NSEvent", "NSUserInterfaceLayout", "NSFont", "NSGraphics", "NSLayoutConstraint"] }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "libc", "NSAlert", "NSApplication", "NSButton", "NSControl", "NSResponder", "NSRunningApplication", "NSView", "NSWorkspace", "NSImage", "NSImageRep", "NSBitmapImageRep", "NSColor", "NSColorSpace", "NSWindow", "NSViewController", "NSStackView", "NSTextField", "NSProgressIndicator", "NSEvent", "NSUserInterfaceLayout", "NSFont", "NSGraphics", "NSLayoutConstraint", "NSStatusItem", "NSStatusBarButton", "NSAccessibilityProtocols"] }
 
 [target.'cfg(target_os = "macos")'.dev-dependencies]
 # 0.1.5: the activation live check runs the main thread's loop while it

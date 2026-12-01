@@ -667,7 +667,9 @@ fn supervise(shared: &Arc<Shared>, state: &Arc<AppState>, d: &Dispatch) {
         .name("schedule-handler".into())
         .spawn(move || {
             let _ = juggler_platform::thread::lowest_priority();
-            let busy = || crate::features::ai::run::busy(crate::features::ai::service::shared());
+            // ADR-0041 §6: the user's own AI work (lane 1 or 2) stops
+            // maintenance at its next batch.
+            let busy = || crate::features::ai::service::shared().broker().foreground();
             let mut outcome = Outcome::Done;
             for _ in 0..runs.max(1) {
                 let ctx = RunCtx {

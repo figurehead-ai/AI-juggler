@@ -45,14 +45,15 @@ export function carryWords(
   return { words: whole ? `Nothing stays behind · ${parts.join(" · ")}` : parts.join(" · "), warn: !whole };
 }
 
-/** The words with an icon chip: ✓ on the quiet green when all of it goes,
- * else a neutral (i), since what stays behind is a fact, not a call to act
- * (COL-4); the words say it too. */
+/** The words with an icon chip: ✓ in green when all of it goes, else a
+ * muted (i), since what stays behind is a fact, not a call to act (COL-4);
+ * the words say it too. The chip is the neutral tile either way: a mark's
+ * hue is on the glyph, never a fill (AJ-E3614). */
 function Headline({ words, warn, testId }: { words: string; warn: boolean; testId?: string }): JSX.Element {
   const Mark = warn ? IconInfo : IconCheck;
   return (
     <span className="inline-flex min-w-0 items-center gap-2 font-medium text-ink">
-      <span aria-hidden="true" className={"flex size-6 shrink-0 items-center justify-center rounded-md " + (warn ? "bg-surface-3 text-ink-2" : "bg-success-soft text-success")}>
+      <span aria-hidden="true" className={"flex size-6 shrink-0 items-center justify-center rounded-md bg-surface-3 " + (warn ? "text-muted" : "text-success")}>
         <Mark width={14} height={14} />
       </span>
       <span data-testid={testId}>{words}</span>
@@ -100,7 +101,7 @@ export function CarriedStep({ preflight, target, tool, setup, picked, keys }: { 
     <div className="flex flex-col gap-6" data-testid="switch-step-carried">
       <Section title="What goes along">
         {items.length > 0 && (
-          <div className="flex min-w-0 flex-col gap-0.5 rounded-card bg-accent-soft px-4 py-3" data-testid="switch-carry-headline">
+          <div className="flex min-w-0 flex-col gap-0.5 rounded-card bg-surface-2 px-4 py-3" data-testid="switch-carry-headline">
             <Headline words={words} warn={warn} />
             <span className="pl-8 text-meta text-ink-2">
               {warn ? `The new session on ${target} starts without what stays behind. What isn't there yet, you can set up on the last step.` : `The new session on ${target} picks up with all of it.`}

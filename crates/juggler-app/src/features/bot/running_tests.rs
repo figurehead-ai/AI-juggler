@@ -68,6 +68,7 @@ impl BotModel for Slow {
                 text,
                 finish: Finish::Stop,
                 usage: Usage::default(),
+                calls: Vec::new(),
             },
             model_name: "Apple's on-device model".to_owned(),
             version: None,

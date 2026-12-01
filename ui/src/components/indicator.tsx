@@ -60,9 +60,9 @@ export function stateChip(status: string): {
     case "running":
       return { label: "Working", Icon: IconStateRunning, tone: "live" };
     case "waiting_user":
-      return { label: "Asks you", Icon: IconStateWaiting, tone: "warning" };
+      return { label: asksWord(false), Icon: IconStateWaiting, tone: "warning" }; // H37: its tool said so
     case "stuck":
-      return { label: "Probably stuck", Icon: IconStateStuck, tone: "warning" };
+      return { label: stuckWord(true), Icon: IconStateStuck, tone: "warning" }; // H36: a status is the supervisor's guess
     case "quota_blocked":
       return { label: "Limit reached", Icon: IconStateQuota, tone: "danger" };
     case "finished":
@@ -159,9 +159,9 @@ export function attentionBadge(
 ): { text: string; tone: StateChipTone } | null {
   switch (session.needs_attention) {
     case "waiting_user":
-      return { text: "Asks you", tone: "warning" };
+      return { text: asksWord(false), tone: "warning" };
     case "stuck":
-      return { text: "Probably stuck", tone: "warning" };
+      return { text: stuckWord(true), tone: "warning" };
     case "quota_blocked":
       return { text: "Limit reached", tone: "danger" };
     // AJ-E2312 1: its limit has reset; it waits to be resumed.
@@ -318,8 +318,8 @@ export const STATE_WORDS: Record<string, string> = {
   // there (the review of 0.1.4).
   starting: "Working",
   running: "Working",
-  waiting_user: "Asks you",
-  stuck: "Probably stuck",
+  waiting_user: asksWord(false),
+  stuck: stuckWord(true),
   quota_blocked: "Limit reached",
   finished: "Ended",
   stopped: "Ended",
@@ -414,7 +414,7 @@ import { useEffect, useRef, useState } from "react";
  * changes are never conveyed by colour alone. The message is the badge
  * text plus the rule (`Needs you — waiting_prompt`).
  */
-import { attentionWords } from "../lib/attention";
+import { asksWord, attentionWords, stuckWord } from "../lib/attention";
 export { attentionWords };
 
 export function AttentionAnnouncer({ sessions }: { sessions: InstanceInfo[] }) {

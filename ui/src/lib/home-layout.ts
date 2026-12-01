@@ -1,30 +1,28 @@
 /**
- * D-118 (AJ-E3701 R1, R4) — Home's layout by the width of its main area:
- * two columns that scroll on their own (the feed `minmax(480px, 1fr)`
- * capped at 720 px for reading, the right column `clamp(320px, 30%,
- * 400px)`, 24 px apart); below 860 px they stack, the feed first;
- * under 640 px Your apps is a strip of icons.
+ * D-118 (AJ-E3701 R1, R4), AJ-E2114 — Home's layout by the width of its
+ * main area: two columns that scroll on their own (the feed `minmax(480px,
+ * 1fr)` capped at 720 px for reading, the right column `clamp(320px, 30%,
+ * 400px)`, 24 px apart). Below 860 px the right column folds to a slim
+ * edge beside the feed (its App icons kept there) and floats over it when
+ * asked; it never stacks under the feed (AJ-E2114 R2, H17).
  */
 import { useCallback, useState } from "react";
 
-/** Below this main-area width the columns stack (D-118: "narrow widths
- * stack"). Set just above the columns' own minimum, 824 px (480 + 24 +
- * 320), so the app's common sizes keep Your apps beside the feed: a 1024 px
- * window (the rail folds to icons below 1,100: ≈ 924 px of main area) and
- * a 1200 px one with the rail open (≈ 896). Only the narrowest windows
- * stack (0.5 session's design call, 2026-11-16). */
-const STACK_BELOW = 860;
-/** Below this, Your apps is a strip of icons. */
-const STRIP_BELOW = 640;
 
-export type HomeLayout = "columns" | "stacked" | "strip";
+/** Below this main-area width the right column folds to its edge. Set just
+ * above the columns' own minimum, 824 px (480 + 24 + 320), so the app's
+ * common sizes keep Your apps beside the feed: a 1024 px window (the rail
+ * folds to icons below 1,100: ≈ 924 px of main area) and a 1200 px one with
+ * the rail open (≈ 896). */
+const COLUMNS_FROM = 860;
+
+export type HomeLayout = "columns" | "narrow";
 
 /** The layout for a main area `width` px wide (0: not measured yet, as
  * in a test's DOM: the columns). */
 export function homeLayout(width: number): HomeLayout {
   if (width <= 0) return "columns";
-  if (width < STRIP_BELOW) return "strip";
-  return width < STACK_BELOW ? "stacked" : "columns";
+  return width < COLUMNS_FROM ? "narrow" : "columns";
 }
 
 /** The grid's columns (the ruling's widths). */

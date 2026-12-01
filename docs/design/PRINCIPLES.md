@@ -36,6 +36,7 @@ These principles extend the screen spec's own (`docs/review/deep/11-ux-redesign-
 12. **Every object has a door; everything related links.** A name you can see is a link to that thing's page, and each page links to everything related.
 13. **Plain words, one word per thing.** Account means a subscription, App an app or profile, Project a code folder, Session a conversation. No internal words.
 14. **Empty, loading and unknown states teach once.** One empty state per area, which says what fills it and links to that. Never a wall of "nothing" boxes.
+15. **An attention budget.** Four levels by what is at stake and how soon: only Broken and Needs you are loud, each loud once per area, and only they are counted. Everything running as it should is calm.
 
 ---
 
@@ -489,6 +490,47 @@ Size steps of 1 px (15/14/13/12, `styles.css:61-73`) don't read as levels. Keep 
 
 **Check.** Load the view with no data, then with partial data. Count the "nothing" messages: there must be one per area at most.
 
+## 15. An attention budget
+
+**Rule.** Everything on a calm screen sits at one of four levels, set by what is at stake and how soon the user must act, and only the top two are loud. The level comes from one place, `attentionLevel()` in `lib/attention.ts`, never from a screen's own choice of colour. The standard's rules for it are [DESIGN-SYSTEM.md](./DESIGN-SYSTEM.md) §3.1 (the status table) and §5.7 (PAT-ATT); the user guide says it in [What the colours mean](../guide/colours.md).
+
+| Level | Its words | Means | Drawn as | Counted |
+|---|---|---|---|---|
+| L3 | **Broken** | Work stopped or will be lost, and only the user can get it going again: stopped with an error, a limit with no Account that has room, an Account out under a live session, a failed switch. | A red ✕ or ⊘ with its word ("Stopped with an error"); at most one red-tinted block per area. | Yes, and the count turns red |
+| L2 | **Needs you** | Work waits on the user's decision; nothing is lost while it waits: asks you, probably stuck, a limit with somewhere to continue, a sign-in. | A 6 px amber dot (a hollow ring when "probably") with its word ("Asks you"). Never an amber fill. | Yes |
+| L1 | **To review** | Good to know, nothing to do now: done and to review, low runway nothing live depends on, an update. | A quiet glyph in its hue (✓ green, teal for live); the words stay neutral. | No: listed under "To review" |
+| L0 | **Calm** | Running as it should: working, idle, ended, plenty of room, every count, place and time. | The four text levels (§7), no hue. Working is a static calm dot. | No |
+
+The budget, the rules a test can check:
+- **Loud once per area.** Each L2 or L3 item is loud in one place per area (its Needs you row in the rail, its row on Home). Every other appearance (Open now, an App's header, the bell) uses the level's mark beside neutral words.
+- **One count, the same everywhere.** The rail's Needs you, the bell, Home's title, the window's title and the tray count L2 and L3 only, each item once. A count takes the level of the highest item it holds: Needs you's count carries the level's glyph and colour (amber ⚠ at L2, red ✕ at L3); the bell's badge stays neutral, standing out by brightness, and turns red only with a Broken item.
+- **Floods group.** Past 5 open needs, Needs you groups them by kind ("6 ask you"), with the colour on the group heads only; a Broken item is never grouped away and stays on top.
+- **No amber fills; one red block.** Amber is a word and a mark, never a fill behind words. Red tint: one block per area at most.
+- **One filled accent button per view** (§9). The accent is for action, selection and focus, never a status.
+- **Motion only for change.** No endless animation at rest; a need that arrives fades in once (600 ms), and Reduce Motion turns that off.
+- **Never colour alone.** Every level has its word or glyph, so it reads in greyscale and to colour-blind eyes (WCAG 1.4.1).
+- **App icons in full colour.** An App's icon is its identity, never faded to say "not running"; the dot, the words and the order say that (PAT-COLOR-4).
+- **The mix stays healthy.** On the reference fixtures at least 80 % of rows are L0, at most 15 % L1 or L2, at most 5 % L3. A fixture that breaks it means a state is mapped too high, not that the screen needs more colour.
+
+One calm look ships: no "classic" mode and no setting of AI Juggler's own (D-117 point 4). macOS's Increase Contrast and Reduce Motion are honoured.
+
+**Why.**
+- Alarm management ranks by consequence and time to respond, keeps normal running grey, codes every alarm by shape, colour and words, and sets a budget (about 80/15/5) and a flood rule ([ISA, The High Performance HMI](https://blog.isa.org/the-high-performance-hmi); ISA-18.2 and EEMUA 191 in `docs/research/calm-attention/research.md` §2).
+- Signals that mostly need no action get ignored, the real ones too ([Google SRE book, Monitoring Distributed Systems](https://sre.google/sre-book/monitoring-distributed-systems/): "Every page should be actionable").
+- A target pops out only when its feature is unique on screen; amber on sixteen things means none of them pops out ([Healey, Perception in Visualization](https://www.csc2.ncsu.edu/faculty/healey/PP/index.html)).
+- A periphery that stays quiet until something changes ([Calm Technology](https://calmtech.com/)). Most people keep the default, so the default must be the calm one ([NN/g, the power of defaults](https://www.nngroup.com/articles/the-power-of-defaults/)).
+- The full case, the audit and the measurements: `docs/research/calm-attention/` (research, audit, proposal) and D-117.
+
+**Here.**
+- *Don't (0.4, from the audit, `docs/research/calm-attention/audit.md` §1):* one "Asks you" shouted five or six times on one screen (its Needs you row, again in Open now, its App's header chip, its Home tile, Home's card, the bell); every need the same amber, a crash no louder than a question; "Working" cyan and breathing on every row; section heads each in their own hue with an icon.
+- *Do:* the rail's Needs you head (`components/PlaceBoardParts.tsx` `SectionHead`): a calm capital label with no icon or hue, the count in the level's colour with its glyph (amber ⚠ at L2, red ✕ at L3), and the count said in words to a screen reader. The flood's group heads (`lib/needs-order.ts` `floodedLines`). One level table (`lib/attention.ts` `attentionLevel`, `counted`) that the rail, Home, the bell, the tray and the legend all read.
+
+**Check.**
+- Count the loud elements on the view (a warm hue, a tint, a filled accent): no more than the distinct L2 and L3 items plus the Needs you count. `tests/visual/attention-budget.spec.ts` checks it per area, in both themes, on its fixtures, with the rest of the budget (no amber fill, one red block, one primary, no endless animation, each row's `data-level` equal to `attentionLevel()`).
+- Every count on the view agrees (`src/count-agreement.test.tsx`).
+- Squint, or view in greyscale: the one thing that needs the user is still found first, by its word and mark.
+- A new state gets its level in `lib/attention.ts` and its row in the level table, never a colour picked on the screen.
+
 ---
 
 ## Reviewer checklist (score 1–5 each; ship at ≥ 4 on every line)
@@ -509,6 +551,7 @@ Size steps of 1 px (15/14/13/12, `styles.css:61-73`) don't read as levels. Keep 
 | 12 | **Words:** one meaning per entity word, no internal words? | mixed | clean |
 | 13 | **States:** one teaching empty state per area; unknown said once; skeleton or cache on open? | filler walls | as the rule |
 | 14 | **Hand check:** walked by hand at 1280 and 1024, both themes, with real-sized data (memory: Test by hand, Design-quality review)? | not walked | walked, screenshots described |
+| 15 | **Attention budget:** only Broken and Needs you loud, each once per area, counted the same everywhere, words or glyphs with every hue, no amber fill? | needs repeated, or calm states coloured | the one thing that needs you found first, in greyscale too |
 
 ---
 

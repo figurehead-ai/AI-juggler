@@ -24,14 +24,15 @@
 )]
 
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use juggler_adapter::subagents::LinesChanged;
 use juggler_adapters::turn_changes::{FileChange, TurnChanges};
 use juggler_app::features::ai::{
+    broker::standalone,
     engine::{AiEngine, Stop},
     engines::{apple::Apple, local::Local},
-    run::Timed,
 };
 use juggler_app::features::feed::line::{self, APPLE, LOCAL, Options, TurnView};
 use juggler_app::features::review::turn::{Run, Runs, TurnRead, is_test_runner};
@@ -181,22 +182,22 @@ fn main() {
         datamark: arg(&args, "--datamark").as_deref() != Some("off"),
     };
     let which = arg(&args, "--engine").unwrap_or_else(|| "none".into());
-    let apple;
-    let local;
-    let (engine, model): (Option<&dyn AiEngine>, String) = match which.as_str() {
+    let (engine, model): (Option<Arc<dyn AiEngine>>, String) = match which.as_str() {
         "apple" => {
-            apple = Apple::with_program(arg(&args, "--helper").map(PathBuf::from));
+            let apple = Apple::with_program(arg(&args, "--helper").map(PathBuf::from));
             apple.probe();
-            (Some(&apple), "apple-on-device".into())
+            (
+                Some(Arc::new(apple) as Arc<dyn AiEngine>),
+                "apple-on-device".into(),
+            )
         }
         "local" => {
             let Some((engine, model)) = local_engine(&args) else {
                 eprintln!("local: --model, --models-dir and --config name an entry that reads");
                 std::process::exit(2);
             };
-            local = engine;
-            local.probe();
-            (Some(&local), model)
+            engine.probe();
+            (Some(Arc::new(engine) as Arc<dyn AiEngine>), model)
         }
         _ => (None, String::new()),
     };
@@ -222,8 +223,9 @@ fn main() {
         };
         let plain = line::plain(&view);
         let mut row = json!({"id": id, "view": view_json(&view), "plain": plain});
-        if let Some(engine) = engine {
-            let timed = Timed::new(Some(engine), &model);
+        if let Some(engine) = &engine {
+            // Through a broker of its own (ADR-0041 §8): the same queue code.
+            let timed = standalone(Some(Arc::clone(engine)), &model);
             let stop = Stop::at(Instant::now() + Duration::from_secs(60));
             let began = Instant::now();
             let (shown, attempts) = line::line(&timed, &view, options, &stop);

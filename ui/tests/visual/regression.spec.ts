@@ -246,6 +246,8 @@ for (const theme of THEMES) {
         // AJ-E1601: with more than one tool found, Add account asks which first.
         const chooser = page.getByRole("dialog", { name: "Add an app: which tool?" });
         await chooser.getByTestId("provider-card").filter({ hasText: "Claude Code" }).getByTestId("provider-choose").click();
+        // AJ-E3619: a card chooses; the one primary goes on.
+        await chooser.getByTestId("provider-continue").click();
         await expect(page.getByTestId("first-run-fresh-name")).toHaveValue(/^Claude Code/);
         await page.mouse.move(0, 0);
         await settle(page);
@@ -324,10 +326,16 @@ for (const theme of THEMES) {
       test(`loading placeholders — ${cell}`, async ({ page }) => {
         await open(page, theme, density, vp, allStatuses, { seams: { __AIJ_LOAD_HANG__: true } });
         await expect(page.getByTestId("home-loading")).toBeVisible();
+        // 0.5.4: the frame after 3 s, "Still loading…" under the shape, every
+        // time; settling alone caught either side of the 3 s line by how
+        // fast the container ran. (Accounts' read errs at 12 s: well after.)
+        const slow = (shape: string) => page.getByTestId("loading-state").filter({ has: page.getByTestId(shape) }).getByTestId("loading-slow");
+        await expect(slow("home-loading")).toHaveText("Still loading…");
         await settle(page);
         await expect.soft(page).toHaveScreenshot(`loading-home-${cell}.png`, SCREEN);
         await goTo(page, "Accounts");
         await expect(page.getByTestId("placeholder-card")).toBeVisible();
+        await expect(slow("profiles-loading")).toHaveText("Still loading…");
         await settle(page);
         await expect.soft(page).toHaveScreenshot(`loading-accounts-${cell}.png`, SCREEN);
       });

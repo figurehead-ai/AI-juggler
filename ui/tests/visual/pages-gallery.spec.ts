@@ -84,6 +84,24 @@ async function openSession(page: Page, viewport: { width: number }) {
   await expect(page.getByTestId("page-type")).toHaveText("Session");
 }
 
+/** H41: the session's Terminal tab with its caret in its steady state.
+ * The terminal takes focus on the frame after it arrives (TerminalView's
+ * requestAnimationFrame, from the rail's click), and xterm draws no caret
+ * until it has had focus once. Under a whole visual run's load the
+ * Terminal tab's click could land before that frame: focus was then in
+ * the page, the terminal never took it (`mayTakeFocus`), and the capture
+ * lost its caret (0.5.4's second baseline round). So the terminal's
+ * focus first, then the tab, which takes focus from it, and the caret it
+ * leaves: the unfocused outline, which neither blinks (only a focused
+ * caret does, for 10 s after output) nor moves; the DOM renderer draws it
+ * (the config turns WebGL off, so its late load never swaps it). */
+async function terminalTabCaretSettled(page: Page) {
+  await expect(page.locator(".xterm-helper-textarea")).toBeFocused();
+  await page.getByTestId("page-tab-terminal").click();
+  await expect(page.locator(".xterm-helper-textarea")).not.toBeFocused();
+  await expect(page.locator(".xterm-rows .xterm-cursor.xterm-cursor-outline")).toHaveCount(1);
+}
+
 async function openProject(page: Page) {
   await projectLens(page);
   await openRailList(page); // D-25: a narrow window's rail is icons until its list opens
@@ -99,7 +117,7 @@ for (const viewport of VIEWPORTS) {
     test(`a session's page: its terminal — ${at}`, gate("79-pages"), async ({ page }) => {
       await seed(page, theme, viewport);
       await openSession(page, viewport);
-      await page.getByTestId("page-tab-terminal").click();
+      await terminalTabCaretSettled(page);
       await shoot(page, "session-terminal", theme, viewport);
     });
 

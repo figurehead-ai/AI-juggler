@@ -17,6 +17,7 @@ use std::collections::HashMap;
 
 use juggler_adapter::AdapterError;
 use juggler_adapter::runtime::book::AskBook;
+use juggler_adapter::runtime::compose;
 use juggler_adapter::runtime::events::bounded;
 use juggler_adapter::runtime::{
     Approval, ApprovalKind, AskAnswer, AskId, AskOption, Choice, ErrorCategory, ItemKind,
@@ -290,6 +291,29 @@ impl Codec {
         self.limits.clone()
     }
 
+    /// AJ-E3403: a turn's content: its words alone, or with its pictures
+    /// as image blocks (base64, inline: nothing touches the disk), the
+    /// pictures first as the Claude app sends them.
+    ///
+    /// # Errors
+    ///
+    /// A picture by file: this protocol takes the bytes.
+    fn content(input: &TurnInput) -> Result<Value, AdapterError> {
+        if input.attachments.is_empty() {
+            return Ok(json!(input.text));
+        }
+        let mut blocks: Vec<Value> = compose::inline_pictures(&input.attachments)?
+            .into_iter()
+            .map(|(media_type, data)| {
+                json!({"type": "image", "source": {"type": "base64", "media_type": media_type, "data": data}})
+            })
+            .collect();
+        if !input.text.is_empty() {
+            blocks.push(json!({"type": "text", "text": input.text}));
+        }
+        Ok(Value::Array(blocks))
+    }
+
     /// A user turn (only between turns): the line and the events it makes.
     ///
     /// # Errors
@@ -301,8 +325,9 @@ impl Codec {
                 "a turn is running: it can start when this one ends".into(),
             ));
         }
+        let content = Self::content(&input)?;
         self.turn_running = true;
-        let mut line = json!({"type": "user", "message": {"role": "user", "content": input.text},
+        let mut line = json!({"type": "user", "message": {"role": "user", "content": content},
             "parent_tool_use_id": null});
         if let Some(session) = &self.session {
             line["session_id"] = json!(session);

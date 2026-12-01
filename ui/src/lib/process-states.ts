@@ -15,8 +15,9 @@ import {
 } from "../components/icons";
 import { IconShield, IconAlert } from "../components/icons";
 import { IconReplay } from "../components/icons-actions";
+import { attentionLevel, type AttentionLevel } from "./attention";
 
-export type ProcessTone = "neutral" | "live" | "warning" | "danger" | "accent";
+export type ProcessTone = "neutral" | "live" | "danger";
 
 export interface ProcessStateWords {
   /** The chip's word. */
@@ -24,55 +25,70 @@ export interface ProcessStateWords {
   /** What it means, in a sentence (the chip's title and the help). */
   hint: string;
   Icon: typeof IconStateRunning;
+  /** The glyph's hue (D-117, AJ-E3610: the words stay neutral; a note's
+   * glyph is quiet, its shape tells it apart). */
   tone: ProcessTone;
+  /** Its attention level (D-117): left behind a note (L1, as Needs you
+   * lists leftovers); a stop that didn't take broken (L3: as a switch
+   * that failed, AI Juggler's own action failed and only you can end it);
+   * the rest the running picture (L0). */
+  level: AttentionLevel;
 }
+
+/** Leftovers' level, the one rule's. */
+const LEFT_BEHIND = attentionLevel({ need: "leftovers" });
 
 /** The plain words for a zombie, where one shows. */
 export const ZOMBIE_WORDS =
   "It has finished, but its parent hasn't collected it yet. It uses no memory or CPU, and only its parent can clear it: by collecting it, or by ending.";
 
 const STATES: Record<string, ProcessStateWords> = {
-  working: { label: "Working", hint: "Running and busy now.", Icon: IconStateRunning, tone: "live" },
-  idle: { label: "Idle", hint: "Running, quiet now.", Icon: IconStateStopped, tone: "neutral" },
+  working: { label: "Working", hint: "Running and busy now.", Icon: IconStateRunning, tone: "live", level: 0 },
+  idle: { label: "Idle", hint: "Running, quiet now.", Icon: IconStateStopped, tone: "neutral", level: 0 },
   left_behind: {
     label: "Left behind",
     hint: "Still running after its session ended.",
     Icon: IconAlert,
-    tone: "warning",
+    tone: "neutral",
+    level: LEFT_BEHIND,
   },
   left_behind_closed: {
     label: "Left behind while closed",
     hint: "Its session ended while AI Juggler was closed; it is still running.",
     Icon: IconAlert,
-    tone: "warning",
+    tone: "neutral",
+    level: LEFT_BEHIND,
   },
   picked_up: {
     label: "Picked up after restart",
     hint: "Running since before AI Juggler restarted; picked up again, never stopped.",
     Icon: IconReplay,
-    tone: "accent",
+    tone: "neutral",
+    level: 0,
   },
-  zombie: { label: "Waiting for its parent", hint: ZOMBIE_WORDS, Icon: IconStateWaiting, tone: "neutral" },
+  zombie: { label: "Waiting for its parent", hint: ZOMBIE_WORDS, Icon: IconStateWaiting, tone: "neutral", level: 0 },
   didnt_stop: {
     label: "Didn't stop",
     hint: "It was asked to stop and is still running.",
     Icon: IconStateFailed,
     tone: "danger",
+    level: 3,
   },
   wont_touch: {
     label: "Won't be touched",
     hint: "AI Juggler can't confirm it's the process it started, so it never stops it.",
     Icon: IconShield,
     tone: "neutral",
+    level: 0,
   },
-  ended: { label: "Ended", hint: "It has ended. Kept here 7 days.", Icon: IconStateFinished, tone: "neutral" },
+  ended: { label: "Ended", hint: "It has ended. Kept here 7 days.", Icon: IconStateFinished, tone: "neutral", level: 0 },
   // Sessions' own words.
-  ended_session: { label: "Ended", hint: "The session has ended.", Icon: IconStateFinished, tone: "neutral" },
+  ended_session: { label: "Ended", hint: "The session has ended.", Icon: IconStateFinished, tone: "neutral", level: 0 },
 };
 
 /** A state's words (an unknown word reads "Unknown", never a blank). */
 export function processState(word: string): ProcessStateWords {
-  return STATES[word] ?? { label: "Unknown", hint: "AI Juggler doesn't know this state.", Icon: IconStateUnknown, tone: "neutral" };
+  return STATES[word] ?? { label: "Unknown", hint: "AI Juggler doesn't know this state.", Icon: IconStateUnknown, tone: "neutral", level: 0 };
 }
 
 /** A session's state, in the same words. */

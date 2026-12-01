@@ -10,7 +10,7 @@
  * waits at the bottom with Go to it. A chat its app keeps on its servers
  * has no transcript on this Mac: its title is all there is.
  */
-import { useEffect, useLayoutEffect, useMemo, useRef, type JSX, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, type JSX, type ReactNode, type RefObject } from "react";
 import { Button, Card } from "../../components/primitives";
 import { IconGoTo } from "../../components/icons-actions";
 import type { TurnInfo } from "../../lib/ipc/conversations";
@@ -26,7 +26,11 @@ import { NewMessagesPill } from "./NewMessagesPill";
 import { TurnReview } from "../../components/TurnReview";
 import { useAiJob } from "../../lib/ai-availability";
 import type { ReviewAsk } from "../../lib/ipc/turn-review";
-import { appWords, picksInSidebar, speakerName, type SessionModel } from "./model";
+import { appWords, heldByDesktopApp, picksInSidebar, speakerName, type SessionModel } from "./model";
+import { FeedRefContext } from "./feed-ref";
+import { FindBar, FindButton } from "./FindBar";
+import { ReplyArea } from "./ReplyArea";
+import { useConversationFind, type ConversationFind } from "./useConversationFind";
 
 /** Why there's nothing to show, in words. */
 const NONE: Record<string, string> = {
@@ -51,8 +55,7 @@ const BANNER: Record<string, string> = {
  * review job covers (the AI query says which). */
 function reviewAskOf(model: SessionModel, last: TurnInfo | undefined, covers: readonly string[] | undefined): ReviewAsk | null {
   if (!last || last.speaker !== "assistant" || last.at_ms === null || model.conversationId === null) return null;
-  const desktop = model.desktop || Boolean(model.startedIn) || model.owner?.startsWith("app:") || model.places.some((place) => place.kind === "desktop");
-  if ((model.live && model.state.working) || desktop || !covers?.includes(model.tool)) return null;
+  if ((model.live && model.state.working) || heldByDesktopApp(model) || !covers?.includes(model.tool)) return null;
   return {
     session_id: model.sessionId,
     account_id: model.profileId,
@@ -104,6 +107,8 @@ export function LastMessages({
   const { state: chat, showEarlier, retry } = useConversation({ source: remoteMac ? null : (source ?? own), visible: visible && !remoteMac });
   const speaker = speakerName(model.tool);
   const following = chat.status === "shown" && chat.subscription !== null && model.live && visible;
+  // AJ-E3402: ⌘F and the Find button, while there is something to search.
+  const { card, scroller, searchable, find } = useCardFind(chat, (source ?? own)?.key ?? null, !remoteMac && visible);
   return (
     // Sized to what it holds, at most the column's height (then its
     // messages scroll): a short conversation has its question card right
@@ -112,13 +117,14 @@ export function LastMessages({
     // column it asks the session page's container (`@4xl/session`), not
     // the conversation switcher's narrower one, which kept the floor and
     // made the tab's section scroll on its own.
-    <Card className="reading flex min-h-[22rem] flex-initial flex-col overflow-hidden @4xl/session:min-h-0" data-testid="last-messages">
+    <Card ref={card} className="reading flex min-h-[22rem] flex-initial flex-col overflow-hidden @4xl/session:min-h-0" data-testid="last-messages">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-hairline px-5 py-3.5">
         {head}
         <h3 className="min-w-0 max-w-full truncate text-section font-semibold text-ink">{title}</h3>
         {following && (
-          <span className="inline-flex items-center gap-1.5 text-label font-medium text-live" data-testid="last-messages-live" title="Following along while it runs">
-            <span aria-hidden="true" className="dot-live size-1.5 rounded-full bg-current" />
+          // AJ-E3611 (L0): following along is calm, its teal on the dot only.
+          <span className="inline-flex items-center gap-1.5 text-label font-medium text-muted" data-testid="last-messages-live" title="Following along while it runs">
+            <span aria-hidden="true" className="dot-live size-1.5 rounded-full bg-live" />
             Live
           </span>
         )}
@@ -128,16 +134,44 @@ export function LastMessages({
             {redacted(chat.turns) > 0 && ` · ${keysWords(redacted(chat.turns))} taken out`}
           </span>
         )}
+        {searchable && <FindButton find={find} />}
       </div>
       {remoteMac ? (
         <Quiet testId="last-messages-remote">Open on {remoteMac} to read: its messages stay on that Mac.</Quiet>
       ) : model.conversationId === null ? (
         <Quiet>It hasn't written anything yet.</Quiet>
       ) : (
-        <Body chat={chat} model={model} speaker={speaker} onShowEarlier={showEarlier} onRetry={retry} asker={asker} />
+        <Body chat={chat} model={model} speaker={speaker} onShowEarlier={showEarlier} onRetry={retry} asker={asker} scroller={scroller} find={find} />
       )}
-      {!remoteMac && !source && <Bottom chat={chat} model={model} speaker={speaker} onGoTo={onGoTo} />}
+      {!remoteMac && !source && <Foot chat={chat} model={model} speaker={speaker} onGoTo={onGoTo} />}
     </Card>
+  );
+}
+
+/** AJ-E3402: find over the card's turns, while there is something to
+ * search (shown turns of a followed read). */
+function useCardFind(chat: FeedState, feedKey: string | null, enabled: boolean) {
+  const card = useRef<HTMLDivElement | null>(null);
+  const scroller = useRef<HTMLDivElement | null>(null);
+  const searchable = enabled && chat.status === "shown" && chat.subscription !== null && chat.turns.length > 0;
+  const find = useConversationFind({ feedKey, chat, card, scroller, enabled: searchable });
+  return { card, scroller, searchable, find };
+}
+
+/** Under the turns: the question or the working line, then (AJ-E3403)
+ * the composer for a session AI Juggler can answer, or (AJ-E3404) how
+ * it can be answered. */
+function Foot({ chat, model, speaker, onGoTo }: { chat: FeedState; model: SessionModel; speaker: string; onGoTo?: () => void }): JSX.Element {
+  // The question card already says where to answer it and has Go to it:
+  // the choice under it doesn't say so again (one place says where).
+  const answeredAbove = model.live && model.state.asks && onGoTo !== undefined && appWords(model.places[0], model.tool) !== null;
+  return (
+    <>
+      <Bottom chat={chat} model={model} speaker={speaker} onGoTo={onGoTo} />
+      {/* AJ-E3404: a session AI Juggler can't send to (one it didn't
+          start too) has its choice in the same spot. */}
+      <ReplyArea className="mx-auto w-full max-w-[800px] px-5 pb-4 pt-2" sessionId={model.sessionId} model={model} onGoTo={onGoTo} answeredAbove={answeredAbove} speaker={speaker} stateKey={`${model.live}:${model.state.working}:${model.state.asks}:${model.state.words}`} />
+    </>
   );
 }
 
@@ -156,8 +190,7 @@ function Quiet({ children, testId, state }: { children: ReactNode; testId?: stri
   );
 }
 
-function Body({ chat, model, speaker, onShowEarlier, onRetry, asker }: { chat: FeedState; model: SessionModel; speaker: string; onShowEarlier: () => void; onRetry: () => void; asker?: string }): JSX.Element {
-  const scroller = useRef<HTMLDivElement | null>(null);
+function Body({ chat, model, speaker, onShowEarlier, onRetry, asker, scroller, find }: { chat: FeedState; model: SessionModel; speaker: string; onShowEarlier: () => void; onRetry: () => void; asker?: string; scroller: RefObject<HTMLDivElement | null>; find: ConversationFind }): JSX.Element {
   const turns = chat.turns;
   const last = turns[turns.length - 1];
   const { onScroll, pill, toBottom, keep } = useStickToBottom(scroller, {
@@ -173,6 +206,9 @@ function Body({ chat, model, speaker, onShowEarlier, onRetry, asker }: { chat: F
   }, [further, chat.loadingEarlier, onShowEarlier]);
 
   const covers = useAiJob("review")?.covers;
+  // AJ-E3401: the read these turns came from: a picture or a detail in
+  // them is asked for by its offset into it.
+  const feedRef = useMemo(() => (chat.subscription === null ? null : { subscription: chat.subscription, generation: chat.generation }), [chat.subscription, chat.generation]);
   if (turns.length === 0) return <Empty chat={chat} further={further} onRetry={onRetry} />;
   const reviewAsk = asker ? null : reviewAskOf(model, last, covers);
   const asksAt = model.state.asks && last?.speaker === "assistant" ? turns.length - 1 : -1;
@@ -183,6 +219,7 @@ function Body({ chat, model, speaker, onShowEarlier, onRetry, asker }: { chat: F
           {BANNER[chat.banner]}
         </p>
       )}
+      {find.open && <FindBar find={find} />}
       <div ref={scroller} onScroll={onScroll} className="min-h-0 flex-1 overflow-y-auto outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-accent/60" tabIndex={0} role="region" aria-label="Messages" data-testid="last-messages-scroll">
         <div className="mx-auto flex w-full max-w-[760px] flex-col gap-6 px-5 py-5">
           {chat.earlier !== null ? (
@@ -196,6 +233,7 @@ function Body({ chat, model, speaker, onShowEarlier, onRetry, asker }: { chat: F
               The start of the conversation
             </p>
           )}
+          <FeedRefContext.Provider value={feedRef}>
           <ol className="flex flex-col gap-6" data-testid="last-messages-turns">
             {turns.map((turn, index) => (
               <Turn
@@ -211,6 +249,7 @@ function Body({ chat, model, speaker, onShowEarlier, onRetry, asker }: { chat: F
               />
             ))}
           </ol>
+          </FeedRefContext.Provider>
           {reviewAsk && (
             <div className="-mt-3 pl-9" data-testid="last-messages-review">
               <TurnReview key={`${last?.id}:${last?.revision}`} ask={reviewAsk} quote={false} />
@@ -305,7 +344,8 @@ function Bottom({ chat, model, speaker, onGoTo }: { chat: FeedState; model: Sess
     return (
       // 0.5.1 F66 (PAT-COLOR-2, PAT-SURF-1): a need card's tone with an
       // amber mark by its words; never an amber fill behind them or a line.
-      <div className="bg-surface-2 px-5 py-4" data-testid="last-messages-asks">
+      // AJ-E3611: the question's one loud copy in the conversation (L2).
+      <div className="bg-surface-2 px-5 py-4" data-testid="last-messages-asks" data-level={2}>
         <div className="mx-auto flex w-full max-w-[760px] flex-wrap items-start gap-x-4 gap-y-3">
           <div className="flex min-w-0 flex-1 basis-72 flex-col gap-1">
             <p className="flex items-center gap-1.5 text-meta font-semibold text-warning" data-testid="last-messages-asks-who">
@@ -333,12 +373,11 @@ function Bottom({ chat, model, speaker, onGoTo }: { chat: FeedState; model: Sess
     <div className="border-t border-hairline px-5 py-3" data-testid={model.state.working ? "last-messages-working" : "last-messages-open"}>
       <div className="mx-auto flex w-full max-w-[760px] flex-col gap-1">
         {model.state.working && (
-          <p className="inline-flex items-center gap-2 text-body font-medium text-live" role="status">
-            <span aria-hidden="true" className="inline-flex gap-1">
-              {[0, 1, 2].map((dot) => (
-                <span key={dot} className="size-1.5 rounded-full bg-current motion-safe:animate-pulse" style={{ animationDelay: `${dot * 200}ms` }} />
-              ))}
-            </span>
+          // AJ-E3611 (D-117 rule 6): working is the calm picture (L0): a
+          // teal dot that breathes as it arrives, then holds still; the
+          // words in ink-2. Nothing loops while it runs.
+          <p className="inline-flex items-center gap-2 text-body font-medium text-ink-2" role="status">
+            <span aria-hidden="true" className="dot-live size-1.5 rounded-full bg-live" />
             {speaker} is working
           </p>
         )}

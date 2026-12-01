@@ -35,6 +35,7 @@ async function open(page: Page, state: ModelsState, theme: "dark" | "light", wid
       w.__AIJ_AI_JOBS__ = s.jobs;
       if (s.engine) w.__AIJ_AI_ENGINE__ = s.engine;
       if (s.start) w.__AIJ_AI_START__ = s.start;
+      if (s.broker) w.__AIJ_AI_BROKER__ = s.broker;
       localStorage.setItem("aij.theme", t);
       localStorage.setItem("aij.onboarding.dismissed", "1");
       localStorage.setItem("aij.settings.pane", "ai-models");

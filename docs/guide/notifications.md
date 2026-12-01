@@ -58,7 +58,7 @@ and offers **Retry**.
 
 ## Choose what reaches you outside AI Juggler
 
-Open Settings › Notifications › **Notify me outside AI Juggler** and turn on
+Open Settings › Notifications › **Tell me outside AI Juggler** and turn on
 the ones you want:
 
 - **A session waits for you:** it asked a question or wants your approval.
@@ -71,11 +71,17 @@ the ones you want:
   running, such as a dev server.
 - **An account is almost out of room:** its 5-hour or weekly window is
   nearly used up. Once until it resets.
-- **A session crashes and is restarted:** if you let AI Juggler restart
-  crashed sessions.
+- **A session crashes or stops with an error:** a session that stopped
+  with an error, or crashed and was started again (if you let AI Juggler
+  restart crashed sessions). A crash that AI Juggler restarts is told
+  once, as the restart. When something broke, the notification plays
+  the system's sound; every other notification is silent.
 - **An account has room again:** its window reset after it was almost out.
 - **This Mac is getting tight:** memory, disk or heat near its limit, as
   This Mac shows it.
+
+Beside the switches, **Looks like this** shows what the one you're on
+would say, and **Send a test** sends one now.
 
 The first time, macOS may ask whether AI Juggler can notify you. If none
 appear, allow AI Juggler in System Settings › Notifications.

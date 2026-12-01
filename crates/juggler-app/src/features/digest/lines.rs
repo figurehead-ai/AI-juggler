@@ -93,6 +93,7 @@ mod tests {
                 words: Some(words.into()),
                 question: None,
                 failure: None,
+                undone: false,
             }],
             ..AgentFacts::default()
         }

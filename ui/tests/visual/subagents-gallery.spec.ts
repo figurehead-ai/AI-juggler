@@ -16,45 +16,14 @@ import { expect, gate, test } from "./axe-gallery";
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { allStatuses, expectRail } from "./fixtures";
+import { agent, RUNNING_CONVERSATION, SESSION_T0, SUBAGENT_ITEMS as ITEMS } from "./fixtures/session-calm";
 
 const OUT = resolve(process.cwd(), "../docs/qa/evidence/_gallery/88-subagents");
-const T0 = 1_728_800_000_000;
+const T0 = SESSION_T0;
 const SESSION = "sess-2";
 /** The running session's conversation (fixtures.ts). */
-const CONVERSATION = "822e4125-e07d-4866-9954-ec9295efb079";
+const CONVERSATION = RUNNING_CONVERSATION;
 const MIN = 60_000;
-
-const agent = (id: string, extra: Record<string, unknown>) => ({
-  id,
-  kind: "general-purpose",
-  task: null,
-  status: "done",
-  started_ms: T0 - 40 * MIN,
-  ended_ms: T0 - 31 * MIN,
-  duration_ms: 9 * MIN,
-  parent: null,
-  depth: 1,
-  background: true,
-  has_conversation: true,
-  model: "claude-sonnet-4-5",
-  ...extra,
-});
-
-const FIX = "fix the totals and add tests for rounding";
-const SPLIT = "split the checkout page into components";
-
-const ITEMS = [
-  agent("a4", { task: "Write tests for the tail reader, then run them until they pass", status: "running", started_ms: T0 - 6 * MIN, ended_ms: null, duration_ms: 6 * MIN, own_tokens: 288_000, asked: FIX, asked_ms: T0 - 12 * MIN, model: "claude-opus-4-1" }),
-  agent("a3", { kind: "frontend-worker", task: "Run the full test suite and report failures", status: "running", started_ms: T0 - 9 * MIN, ended_ms: null, duration_ms: 9 * MIN, own_tokens: 390_000, asked: FIX, asked_ms: T0 - 12 * MIN, model: "claude-opus-4-1", prompt: "Run the whole test suite (unit and integration). For every failure, list the test, the file and line, and the first line of the error. Don't fix anything yet.\n\nGroup the failures by the module they're in, and say which ones look like the same cause.\nIf the suite takes longer than 10 minutes, report what you have.\nKeep the output short.\nUse the project's own scripts.", files: ["src/cart/store.ts", "src/cart/tax.ts", "src/cart/round.ts", "tests/cart.test.ts", "tests/tax.test.ts", "tests/round.test.ts", "tests/fixtures/cart.json"], detail: { tools: { total: 38, reads: 12, searches: 9, commands: 6, edits: 4, other: 7 }, lines: { added: 120, removed: 34 }, files_total: 7, tokens: { input: 21_000, output: 34_000, cache_read: 320_000, cache_write: 15_000, reasoning: 0 }, cost_usd: 0.92, share_pct: 6.1, counted: "in_session", commands: 6, processes: [{ key: "p:61044:1", pid: 61044, name: "npm", command: "npm run dev", rss_bytes: 212_000_000, cpu_pct: 1.2, alive: true }] } }),
-  agent("n1", { kind: "Explore", task: "Find where the suite's fixtures are written", parent: "a3", depth: 2, background: false, started_ms: T0 - 8 * MIN, ended_ms: T0 - 7 * MIN, duration_ms: 32_000, own_tokens: 38_000, model: "claude-haiku-4-5", result: "## Found them\n\nThe fixtures are written by `tests/fixtures/build.ts` before each run:\n\n- `cart.json` from the seed\n- `tax.json` from the rates table\n\nNothing else writes there.", files: [] }),
-  agent("n2", { kind: "Explore", task: "Read the tax tables", parent: "a3", depth: 2, status: "running", background: true, started_ms: T0 - 2 * MIN, ended_ms: null, duration_ms: 2 * MIN, own_tokens: 22_000, model: "claude-haiku-4-5" }),
-  agent("n3", { kind: "Explore", task: "Check the rounding helper's callers", parent: "n2", depth: 3, background: false, started_ms: T0 - MIN, ended_ms: T0 - 0.5 * MIN, duration_ms: 30_000, own_tokens: 9_000, model: "claude-haiku-4-5" }),
-  agent("a2", { kind: "code-reviewer", task: "Review how parse errors are reported", status: "failed", started_ms: T0 - 11 * MIN, ended_ms: T0 - 8 * MIN, duration_ms: 3 * MIN, own_tokens: 96_000, asked: FIX, asked_ms: T0 - 12 * MIN, failure: "The diff it was asked to review no longer exists (the branch was rebased)." }),
-  agent("b1", { kind: "Plan", task: "Plan the component split", started_ms: T0 - 25 * 60 * MIN, ended_ms: T0 - 24.5 * 60 * MIN, duration_ms: 30 * MIN, own_tokens: 140_000, asked: SPLIT, asked_ms: T0 - 25.1 * 60 * MIN }),
-  agent("b2", { task: "Move the summary into its own component", started_ms: T0 - 24 * 60 * MIN, ended_ms: T0 - 23.8 * 60 * MIN, duration_ms: 12 * MIN, own_tokens: 210_000, asked: SPLIT, asked_ms: T0 - 25.1 * 60 * MIN }),
-  agent("b3", { task: "Move the totals into their own component", status: "stopped", started_ms: T0 - 24 * 60 * MIN, ended_ms: T0 - 23.9 * 60 * MIN, duration_ms: 6 * MIN, own_tokens: 70_000, asked: SPLIT, asked_ms: T0 - 25.1 * 60 * MIN }),
-  agent("a0", { kind: null, task: null, status: "unknown", started_ms: null, ended_ms: null, duration_ms: null, background: null, has_conversation: false, model: null }),
-];
 
 /** A session the size of the largest seen: 437 in 40 turns. */
 const BIG = Array.from({ length: 437 }, (_, n) =>

@@ -41,6 +41,7 @@ impl UpdateFeed for FakeFeed {
             notes: "Morning triage and History.\n\n## New\n- **History**: find any past session."
                 .into(),
             date_ms: Some(1_800_000_000_000),
+            severity: "normal".into(),
         }))
     }
     fn download(&self, progress: &mut dyn FnMut(u64, Option<u64>)) -> Result<Vec<u8>, FeedError> {

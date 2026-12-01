@@ -20,6 +20,7 @@ import { LOW_LEFT } from "./room";
 import { whenWords } from "./time-words";
 import type { QuotaDisplayData, WindowDisplay } from "./ipc/quota";
 import type { InstanceInfo } from "../types/generated/InstanceInfo";
+import type { ConversationInfo } from "../types/generated/ConversationInfo";
 
 export interface RoomMark {
   kind: "out" | "low";
@@ -36,6 +37,9 @@ export interface RoomMark {
   /** How old its reading is, when it's old ("as of 2 days ago"): in its
    * label and title. */
   age?: string | null;
+  /** D-117: its % left (0 when out), for its level with the live work on
+   * it (`RoomChip`'s `live`). */
+  left?: number;
 }
 
 /** Whether the reading the runway uses is an estimate: the badge of the
@@ -72,10 +76,11 @@ export function roomMarkFrom(left: number, resetsAtMs: number | null, about = fa
       about,
       resetsAtMs,
       age,
+      left: 0,
     };
   }
   const words = `${about ? "about " : ""}${left}% left`;
-  return { kind, label: aged(`Low · ${words}`), short: "Low", title: aged(when ? `Low on room: ${words}, resets ${when}` : `Low on room: ${words}`), about, resetsAtMs, age };
+  return { kind, label: aged(`Low · ${words}`), short: "Low", title: aged(when ? `Low on room: ${words}, resets ${when}` : `Low on room: ${words}`), about, resetsAtMs, age, left };
 }
 
 /** The mark for folder `profileId`: its Account's room (two folders of
@@ -103,6 +108,53 @@ export function roomMarkOfApp(appId: string | null | undefined, ...folder: Param
   if (!appId?.startsWith("app:") || (accounts !== null && !listsApps(accounts))) return roomMarkOfProfile(...folder);
   const account = accounts ? accountOfApp(accounts, appId) : undefined;
   return account ? roomMarkOf(accountDisplay(account, [...displays]), [], now) : null;
+}
+
+/** D-117's live statuses (as the Accounts card and Home's runway count
+ * them): a session in one works on its Account now. */
+const WORKING = new Set(["starting", "running", "waiting_user", "stuck", "quota_blocked"]);
+
+/** H35: a session working now, by its rail key (`s:<id>`,
+ * `c:<folder>/<id>`) and the folder it runs on. */
+export interface WorkingRow {
+  key: string;
+  folder: string | null;
+}
+
+/** H35: the work running now: AI Juggler's live sessions, and the live
+ * ones other apps run (as the Accounts card counts them, `openOn`). */
+export function workingRows(sessions: readonly InstanceInfo[], conversations: readonly ConversationInfo[]): WorkingRow[] {
+  return [
+    ...sessions.filter((s) => WORKING.has(s.status)).map((s) => ({ key: `s:${s.id}`, folder: s.account_id })),
+    ...conversations.filter((c) => c.live && c.session_id === null).map((c) => ({ key: `c:${c.account_id}/${c.id}`, folder: c.account_id })),
+  ];
+}
+
+/** How many of `working` run on `folders`, and of `own` (row keys), each
+ * once. */
+function liveOnFolders(folders: ReadonlySet<string>, working: readonly WorkingRow[], own: readonly string[] = []): number {
+  const keys = new Set<string>();
+  const live = new Set(working.map((row) => row.key));
+  for (const key of own) if (live.has(key)) keys.add(key);
+  for (const row of working) if (row.folder !== null && folders.has(row.folder)) keys.add(row.key);
+  return keys.size;
+}
+
+/** H35 (D-117): how many sessions work on the room the mark of App
+ * `appId` (or folder `profileId`) reads, the Account `roomMarkOfApp` picks:
+ * those on any folder signed in to it (the folder alone when no Account
+ * lists it), and `own` (the App's own rows: a desktop App's sessions,
+ * whose folder needn't be its Account's), each once. `RoomChip`'s `live`. */
+export function liveOnRoom(appId: string | null | undefined, profileId: string | null | undefined, accounts: readonly SubscriptionInfo[] | null, working: readonly WorkingRow[], own: readonly string[] = []): number {
+  const desktop = !!appId?.startsWith("app:") && (accounts === null || listsApps(accounts));
+  const account = !accounts ? undefined : desktop ? accountOfApp(accounts, appId!) : profileId ? accountOfProfile([...accounts], profileId) : undefined;
+  const folders = new Set(account ? account.profiles.map((profile) => profile.id) : !desktop && profileId ? [profileId] : []);
+  return liveOnFolders(folders, working, own);
+}
+
+/** H35: the sessions working on `account` now (the top bar's count). */
+export function liveOnAccount(account: SubscriptionInfo, working: readonly WorkingRow[]): number {
+  return liveOnFolders(new Set(account.profiles.map((profile) => profile.id)), working);
 }
 
 /** An Account's mark as the top bar counts it, and Accounts' "Out"

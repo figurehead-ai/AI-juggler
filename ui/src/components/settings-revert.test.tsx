@@ -57,11 +57,11 @@ describe("a failed settings save", () => {
     failing.kinds = true;
     const { NotificationSettingsCard } = await import("./NotificationSettings");
     const view = render(<NotificationSettingsCard accounts={[]} />);
-    const waiting = (await view.findByLabelText(/A session waits for you/)) as HTMLInputElement;
-    expect(waiting.checked).toBe(false);
+    const waiting = await view.findByLabelText(/A session waits for you/);
+    expect(waiting.getAttribute("aria-checked")).toBe("false");
     fireEvent.click(waiting);
     await waitFor(() => expect(view.getByText(/The setting is back to what it was/)).toBeTruthy());
-    expect((view.getByLabelText(/A session waits for you/) as HTMLInputElement).checked).toBe(false);
+    expect(view.getByLabelText(/A session waits for you/).getAttribute("aria-checked")).toBe("false");
   });
 
   it("AJ-E2904 R4: puts a wait's threshold back and says why", async () => {

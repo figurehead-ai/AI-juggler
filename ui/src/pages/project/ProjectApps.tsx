@@ -49,7 +49,8 @@ export function ProjectApps({ project, sessions, accounts, projects, now }: { pr
   if (rows.length === 0)
     return <RelatedEmpty testId="project-apps-empty" teach={{ title: `No App has worked in ${project.name} yet`, body: "Start a session here and its App shows up, with what's open in it." }} />;
   return (
-    <div className="w-full max-w-content rounded-xl border border-hairline bg-surface px-2 py-2" data-testid="project-apps-tab">
+    // AJ-E3604 (D-117): the list on the surface's tone, no edge round it.
+    <div className="w-full max-w-content rounded-xl bg-surface px-2 py-2" data-testid="project-apps-tab">
       <AccountAppRows apps={rows} now={now} />
     </div>
   );

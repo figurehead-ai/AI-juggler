@@ -150,9 +150,32 @@ pub struct CodexSubagents {
     /// of a child not found yet), by thread id.
     waiting: Vec<(String, Child)>,
     scanned: Option<Instant>,
+    /// AJ-E805 R3: moves on whenever anything it answers may have changed.
+    revision: u64,
 }
 
 impl CodexSubagents {
+    /// What it has read, as far as telling a change goes: each rollout's
+    /// reads, and the children and rollouts it knows.
+    fn stamp(&self) -> (u64, usize, usize, usize, usize) {
+        let taken = self
+            .sources
+            .values()
+            .map(|source| match source {
+                Source::Unread => 0,
+                Source::Tail(tail) => tail.taken(),
+                Source::Whole(_) => 1,
+            })
+            .sum();
+        (
+            taken,
+            self.sources.len(),
+            self.children.len(),
+            self.looked.len(),
+            self.waiting.len(),
+        )
+    }
+
     /// The subagents of the thread `thread`, whose rollout is `session`.
     #[must_use]
     pub fn new(session: &Path, thread: &str) -> Self {
@@ -164,6 +187,7 @@ impl CodexSubagents {
             looked: BTreeSet::new(),
             waiting: Vec::new(),
             scanned: None,
+            revision: 0,
         }
     }
 
@@ -316,8 +340,10 @@ struct Saved {
     waiting: Vec<(String, Child)>,
 }
 
-impl SubagentReader for CodexSubagents {
-    fn refresh(&mut self) -> std::io::Result<bool> {
+impl CodexSubagents {
+    /// Reads on the session's rollout and its children's (looking for new
+    /// children while one it named isn't found): true when caught up.
+    fn refresh_sources(&mut self) -> std::io::Result<bool> {
         let session = self.session.clone();
         let mut caught_up = self
             .sources
@@ -346,6 +372,21 @@ impl SubagentReader for CodexSubagents {
                 .unwrap_or(true);
         }
         Ok(caught_up)
+    }
+}
+
+impl SubagentReader for CodexSubagents {
+    fn refresh(&mut self) -> std::io::Result<bool> {
+        let before = self.stamp();
+        let refreshed = self.refresh_sources();
+        if self.stamp() != before {
+            self.revision += 1;
+        }
+        refreshed
+    }
+
+    fn revision(&self) -> Option<u64> {
+        Some(self.revision)
     }
 
     fn session_tokens(&self) -> Option<SubagentTokens> {
@@ -404,6 +445,7 @@ impl SubagentReader for CodexSubagents {
         self.children = saved.children;
         self.looked = saved.looked;
         self.waiting = saved.waiting;
+        self.revision += 1;
         true
     }
 

@@ -62,6 +62,12 @@ describe.each(["dark", "light"] as const)("the calm-attention tokens (%s)", (the
     }
   });
 
+  it("the feed's words are AA on the filled controls' --color-fill too, where a quote or chip sits (AJ-E3707 R5)", () => {
+    for (const name of ["ink", "ink-2", "muted", "faint"]) {
+      expect(ratio(token(theme, name), token(theme, "fill")), `${name} on fill`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
   it("a section label sits between ink-2 and muted", () => {
     for (const surface of SURFACES) {
       const bg = token(theme, surface);

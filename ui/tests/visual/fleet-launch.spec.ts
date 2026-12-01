@@ -38,7 +38,7 @@ async function open(page: Page, theme: "dark" | "light") {
     ];
     w.__AIJ_LAUNCH_MACHINES__ = [
       { machine_id: "machine-mini", label: "Mac mini", why_not: null,
-        recipes: [{ id: "r-1", name: "Main", tool: "Claude Code", account: "Mini Max" }, { id: "r-2", name: "Deep work", tool: "Codex", account: "Codex Pro" }],
+        recipes: [{ id: "r-1", name: "Main", tool: "Claude Code", tool_id: "claude-code", account: "Mini Max" }, { id: "r-2", name: "Deep work", tool: "Codex", tool_id: "codex", account: "Codex Pro" }],
         projects: [{ id: "p-1", name: "storefront" }, { id: "p-2", name: "payments-api" }] },
       { machine_id: "machine-air", label: "MacBook Air", why_not: "MacBook Air isn't connected right now", recipes: [], projects: [] },
     ];
@@ -71,7 +71,7 @@ for (const theme of ["dark", "light"] as const) {
     await page.getByTestId("new-session-more-toggle").click();
     await more.getByTestId("machine-picker").getByRole("radio", { name: "Mac mini" }).click();
     const sheet = page.getByTestId("remote-session-sheet");
-    await expect(sheet.getByRole("heading")).toHaveText("New session on Mac mini");
+    await expect(sheet.getByRole("heading").first()).toHaveText("New session on Mac mini");
     await expect(sheet.getByTestId("remote-recipes")).toContainText("Mini Max");
     await page.mouse.move(0, 0);
     await page.screenshot({ path: resolve(OUT, `remote-sheet-1280x800-${theme}.png`) });

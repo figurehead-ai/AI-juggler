@@ -8,9 +8,14 @@
  * reviews) and `window.__AIJ_REVIEWS_AI__` (with the model's lines), each
  * by the turn's session or conversation id; with none, a turn has no
  * review ("none"), as for a transcript that isn't on this Mac.
+ *
+ * Lines not written within the window's wait come back with
+ * `lines_coming` and land later as `review://lines` (`onReviewLines`,
+ * ADR-0041 §6 amended).
  */
 import { call } from "./transport";
 import { hasLiveBackend } from "../bridge";
+import { lateAnswers, namesTurn } from "../late-answers";
 import type { ReviewAsk } from "../../types/generated/ReviewAsk";
 import type { TurnReviewInfo } from "../../types/generated/TurnReviewInfo";
 
@@ -56,6 +61,18 @@ export async function reviewTurnAi(ask: ReviewAsk): Promise<TurnReviewInfo> {
     });
   }
   return call("review_turn_ai", { ask });
+}
+
+/** The event lines written after the window's wait arrive by. */
+export const REVIEW_LINES = "review://lines";
+
+/** Hears each review whose lines landed after the window stopped waiting
+ * (`null`: the window was hidden meanwhile, ask again). Returns the
+ * stop. */
+export const onReviewLines = lateAnswers(REVIEW_LINES, (detail): TurnReviewInfo | null => (isTurnReviewInfo(detail) ? detail : null));
+
+function isTurnReviewInfo(detail: unknown): detail is TurnReviewInfo {
+  return namesTurn(detail);
 }
 
 /** "This is wrong" about a review's model lines (`wrong` false: its

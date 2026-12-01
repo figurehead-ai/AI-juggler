@@ -6,15 +6,22 @@
  * facts go under the name. P6 (the R3 persona walk): each column says
  * what it measures ("This week" read as sessions, beside a "Sessions"
  * that counted only the open ones).
+ *
+ * D-117 (AJ-E3604, Projects, calm): a row is loud only for what needs
+ * you there, once (`NeedsLine`: the most pressing need at its level, the
+ * rest in quiet words; the row's `data-level` its highest); something
+ * working is a still teal dot (never a pulse); a folder that moved is a
+ * note (its page says it with Relocate…); the column heads and the rows
+ * stand apart by space, no rules.
  */
 import type { JSX, ReactNode } from "react";
-import { Pill } from "../../components/Pill";
 import { useItemMenu } from "../../components/ItemMenu";
 import { ProjectMark } from "../../components/ProjectMark";
 import { exact, short } from "../../components/charts/scale";
 import { homeRelative, lastWorked } from "../../lib/project-words";
 import { agoWords } from "../../lib/time-words";
 import { needChips, openTasks, sessionsTitle, sessionsWords, taskWords, type ProjectNeeds, type ProjectOpen } from "../../lib/project-summary";
+import { NeedsLine } from "../../pages/project/ProjectChips";
 import type { TaskCounts } from "../../lib/ipc/tasks";
 import type { ProjectInfo } from "../../types/generated/ProjectInfo";
 
@@ -24,7 +31,7 @@ const GRID = "grid grid-cols-2 gap-x-4 gap-y-1.5 @min-[760px]:grid-cols-[minmax(
 
 export function ProjectRowsHead(): JSX.Element {
   return (
-    <div className={GRID + " hidden border-b border-hairline px-3 pb-2 text-meta text-muted @min-[760px]:grid"} aria-hidden="true">
+    <div className={GRID + " hidden px-3 pb-1 text-meta text-muted @min-[760px]:grid"} aria-hidden="true">
       <span>Project</span>
       <span>Needs you</span>
       <span>Sessions</span>
@@ -68,13 +75,13 @@ export function ProjectRow({
   tokens: number | null;
   onOpen: () => void;
 }): JSX.Element {
-  const chips = needChips(needs);
+  const level = needChips(needs)[0]?.level ?? 0;
   const last = lastWorked(project);
   const work = openTasks(tasks);
   // AJ-E2804 R4: the project's own menu, as in the rail (⋯, right-click, ⇧F10).
   const menu = useItemMenu("project", project, project.name);
   return (
-    <li className="group relative" {...menu.triggerProps}>
+    <li className="group relative" data-level={level} data-testid="project-row-item" {...menu.triggerProps}>
       <button
         type="button"
         onClick={onOpen}
@@ -90,26 +97,16 @@ export function ProjectRow({
             <span className="truncate text-meta text-muted" title={project.root}>
               <span className="font-mono text-label">{homeRelative(project.root)}</span>
               {last > 0 && <span> · {agoWords(last, now)}</span>}
-              {project.missing && <span className="text-danger"> · folder missing</span>}
+              {project.missing && <span className="text-ink-2" data-level={1} data-testid="project-row-missing"> · folder missing</span>}
             </span>
           </span>
         </span>
         <Fact name="Needs you">
-          {chips.length > 0 ? (
-            <span className="flex min-w-0 flex-wrap items-center gap-1" data-testid="project-row-needs">
-              {chips.map((chip) => (
-                <Pill key={chip.key} tone={chip.tone}>
-                  {chip.words}
-                </Pill>
-              ))}
-            </span>
-          ) : (
-            <span className="text-muted">Nothing waiting</span>
-          )}
+          {needs && needs.count > 0 ? <NeedsLine needs={needs} testId="project-row-needs" /> : <span className="text-muted">Nothing waiting</span>}
         </Fact>
         <Fact name="Sessions">
           <span className={"truncate " + ((total ?? 0) > 0 || (open?.open ?? 0) > 0 ? "text-ink" : "text-muted")} title={sessionsTitle(total, open)} data-testid="project-row-open">
-            {open && open.working > 0 && <span aria-hidden="true" className="mr-1.5 inline-block size-2 rounded-full bg-live align-middle motion-safe:animate-pulse" />}
+            {open && open.working > 0 && <span aria-hidden="true" className="mr-1.5 inline-block size-1.5 rounded-full bg-live align-middle" data-testid="project-row-working" />}
             {sessionsWords(total, open)}
           </span>
         </Fact>

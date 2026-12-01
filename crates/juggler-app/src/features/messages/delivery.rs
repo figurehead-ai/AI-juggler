@@ -445,6 +445,7 @@ pub fn pump(state: &Arc<AppState>, session: &SessionId) {
             .turn(TurnInput {
                 text,
                 origin: TurnOrigin::Delivered { sender },
+                attachments: Vec::new(),
             })
             .is_ok(),
         None => crate::features::runtime::typed::type_turn(state, session, &text).is_ok(),

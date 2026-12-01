@@ -12,6 +12,7 @@
  */
 import type { FocusEvent, JSX } from "react";
 import { AppIconTile } from "./AppIcon";
+import { ClampedQuote } from "./ClampedQuote";
 import { PlaceMark } from "./PlaceMarks";
 import { cliAppId } from "../lib/app-name";
 import { keyboardFocus, useTip } from "./WhyTip";
@@ -183,10 +184,10 @@ export function PostAttachment({ attachment }: { attachment: Attachment }): JSX.
     );
   }
   if (attachment.kind === "quote") {
+    // AJ-E3708 R2: two lines, Show more in place.
     return (
       <div className={look} data-testid="feed-quote">
-        <blockquote className="line-clamp-4 border-l-[3px] border-hairline pl-2.5 text-ink-2">“{attachment.text}”</blockquote>
-        <p className="mt-1 pl-[13px] text-label text-faint">{attachment.who}</p>
+        <ClampedQuote text={attachment.text} who={attachment.who} foot={<span>{attachment.who}</span>} />
       </div>
     );
   }

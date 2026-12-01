@@ -15,6 +15,7 @@
 import type { KnownPlaceInfo } from "./ipc/places";
 import type { AppModel } from "./apps";
 import type { PlaceOfferInfo } from "../types/generated/PlaceOfferInfo";
+import type { InstanceInfo } from "../types/generated/InstanceInfo";
 import { appName, cliAppKey, cliAppWord, desktopAppKey, desktopAppWord, desktopProfile } from "./app-name";
 import { tools } from "./tools";
 import { cliPlace, openNow, OWN_APP, type RailItem, type RailPlace } from "./rail-items";
@@ -129,7 +130,9 @@ export function appByFolder(known: readonly KnownPlaceInfo[]): Map<string, strin
 
 /** The App an item belongs to, in the backend's order (`places::app_of`,
  * `fixtures/session-apps.json`): an open one where it's open; AI
- * Juggler's desktop session, the profile it was launched in; another
+ * Juggler's session, the App the backend filed it under (D-159:
+ * `InstanceInfo.app`); else its desktop session, the profile it was
+ * launched in; another
  * app's, the profile whose records hold it; one its tool says a desktop
  * app started, the one profile on its folder; else its folder's CLI App.
  * ADR-0032: a conversation the backend gave an App (`app`) is that App's,
@@ -150,13 +153,29 @@ export function appKeyOf(item: RailItem, byConversation: ReadonlyMap<string, str
     const started = conversation.started_in ? byFolder.get(`|${conversation.account_id}`) : undefined;
     if (started) return started;
   }
-  // A desktop session AI Juggler started: the profile it was launched in,
-  // else the one profile on its folder, else its folder's CLI App.
   const own = item.session;
+  const filed = own ? filedKey(item, own, byFolder) : undefined;
+  if (filed) return filed;
+  // A row without the backend's answer (a preview's, a test's): a desktop
+  // session AI Juggler started is the profile it was launched in, else the
+  // one profile on its folder, else its folder's CLI App.
   if (own && item.place.kind === "own" && item.place.key.startsWith("app|") && item.accountId) {
     return (own.app_id ? byFolder.get(`@${own.app_id}`) : undefined) ?? byFolder.get(`|${item.accountId}`) ?? cliAppKey(own.provider, item.accountId, own.account_label);
   }
   return item.place.key;
+}
+
+/** D-159 (AJ-E2113): the rail key of the App the backend filed AI
+ * Juggler's session `own` under (`InstanceInfo.app`, `places::session_app`):
+ * running, where it runs; ended, the desktop App whose own records name its
+ * conversation, even after a terminal ran it last. Nothing here works it
+ * out again; `undefined` when the row has no answer (a preview's) or names
+ * a desktop App the window doesn't remember. */
+function filedKey(item: RailItem, own: InstanceInfo, byFolder: ReadonlyMap<string, string>): string | undefined {
+  const app = own.app;
+  if (app?.startsWith("app:")) return byFolder.get(`@${app}`);
+  if (!app?.startsWith("cli:")) return undefined;
+  return item.place.key.startsWith("cli|") ? item.place.key : cliAppKey(own.provider, item.accountId, own.account_label);
 }
 
 /** ADR-0032 (D-100): who owns what, for every surface that names a
@@ -177,14 +196,15 @@ export function ownersOf(known: readonly KnownPlaceInfo[]): Owners {
   const byConversation = appByConversation(known);
   const ofKey = new Map(known.map((place) => [knownKey(place), place]));
   const theirs = (item: RailItem): RailItem => {
-    // A desktop session AI Juggler started: in the App its ended ones are
-    // under (`appKeyOf`), so an App's open and past sessions are one group
-    // (rc23: a CLI App's past ones and its open one sat apart).
-    if (item.session && item.place.kind === "own" && item.place.key.startsWith("app|")) {
+    // AI Juggler's session: in the App `appKeyOf` files it under, so an
+    // App's open and past sessions are one group (rc23: a CLI App's past
+    // ones and its open one sat apart), and an ended terminal run of a
+    // profile's conversation is under that profile (D-159).
+    if (item.session && item.place.kind === "own") {
       const key = appKeyOf(item, byConversation, byFolder);
       if (key === item.place.key) return item;
       const place = ofKey.get(key);
-      if (place) return { ...item, place: { ...item.place, key, app: knownAppWord(place), appId: place.app_id, profile: desktopProfile(place.instance, place.profile) } };
+      if (place) return { ...item, place: { ...item.place, key, app: knownAppWord(place), appId: place.app_id, profile: desktopProfile(place.instance, place.profile), host: null } };
       return { ...item, place: cliPlace(item.session.provider, item.session.account_id, item.session.account_label, { name: OWN_APP, kind: "own", pid: null }) };
     }
     // ADR-0032 (D-100): a conversation is under the App the backend says

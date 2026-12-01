@@ -48,4 +48,34 @@ credits?: string | null,
  * AJ-E3817: a watch's alert: what happened, in the app's words
  * ("finished"), said after the name.
  */
-told?: string | null, };
+told?: string | null, 
+/**
+ * H33 (0.5.4): a `room` need: this computer is at critical pressure
+ * (This Mac's "Under pressure"), so the need is broken (level 3), as
+ * the top bar and This Mac say; `None` or `false`: tight (level 2).
+ * Every view reads a need's level from this one fact
+ * ([`attention_level`], the window's `noticeLevel()`). Left out when
+ * unset, so the other needs' stored data doesn't change.
+ */
+critical?: boolean | null, 
+/**
+ * H36 (0.5.4): a session's need whose state AI Juggler worked out
+ * rather than its tool reporting it (a `stuck` need: the AJ-E405
+ * no-output rule's guess; H37: an `asks` need of another app's
+ * session inferred from its transcript's tail, AJ-E2107), so every
+ * view says "Probably stuck" or "Probably asks you", as the rail and
+ * Open sessions do; `None`: the state is reported (its tool or its
+ * process said it). Left out when unset, so the other needs' stored
+ * data doesn't change.
+ */
+probably?: boolean | null, 
+/**
+ * AJ-E3704 G3: a `runway` notice's phase (`low`, `lower`, `out`).
+ * Left out when unset.
+ */
+phase?: string | null, 
+/**
+ * AJ-E3704 G3: the reading behind a `runway` notice is an estimate.
+ * Left out when unset.
+ */
+estimate?: boolean | null, };

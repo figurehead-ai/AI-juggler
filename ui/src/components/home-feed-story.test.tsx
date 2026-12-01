@@ -17,7 +17,13 @@ import { forgetSharedReads } from "../lib/shared-read";
 import { made, WATCHES_CATALOGUE } from "../preview/watches";
 import type { FeedItemInfo } from "../lib/ipc/feed";
 
-const NOW = Date.now();
+// H29 (0.5.4): the clock pinned to midday. Posts minutes before a real
+// clock just past midnight were yesterday's, and "today" counts failed.
+const NOW = (() => {
+  const noon = new Date();
+  noon.setHours(12, 0, 0, 0);
+  return noon.getTime();
+})();
 const MIN = 60_000;
 const CLAUDE = { kind: "app", name: null, provider: "claude-code", folder: "acc-work", folder_label: "work-max", desktop: true } as const;
 const CHATGPT = { kind: "app", name: null, provider: "codex", folder: "acc-codex", folder_label: "Codex", desktop: true } as const;
@@ -37,12 +43,15 @@ function feed(open = vi.fn(() => true)) {
 }
 
 beforeEach(() => {
+  // H29: Date only (timers stay real), so what reads "today" agrees with NOW.
+  vi.useFakeTimers({ toFake: ["Date"], now: NOW + 60_000 });
   forgetFeedState();
   forgetFeedLeans();
   forgetSharedReads();
   window.__AIJ_WATCH_VIEW__ = { watches: [], catalogue: { ...WATCHES_CATALOGUE }, made: (draft, id) => made(draft, id, { createdAgo: 0 }), calls: [] };
 });
 afterEach(() => {
+  vi.useRealTimers();
   cleanup();
   Reflect.deleteProperty(window, "__AIJ_FEED__");
   Reflect.deleteProperty(window, "__AIJ_WATCH_VIEW__");

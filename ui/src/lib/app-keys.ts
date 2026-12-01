@@ -5,6 +5,7 @@
  * `owner: "app"` shortcut (the type says so). Handlers read App's latest
  * state through a ref; the listener is set up once.
  */
+import { sideInView, toggleSide } from "./side-panel";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { hasLiveBackend } from "./bridge";
 import { statsEvent } from "./ipc/usage-stats";
@@ -99,6 +100,12 @@ export function useAppKeys(actions: AppKeyActions): void {
     bot: () => {
       shortcutUsed("other");
       toggleBot();
+    },
+    "side-panel": () => {
+      const page = sideInView();
+      if (!page) return;
+      shortcutUsed("other");
+      toggleSide(page);
     },
     inspector: () => {
       shortcutUsed("other");

@@ -5,7 +5,7 @@
  * own words one tap away, "This is wrong" kept on this Mac; a refused
  * draft shows the agent's words in the line's place; off, nothing shows.
  */
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { HomeFeed } from "./HomeFeed";
 import { feedItem } from "../preview/feed";
@@ -14,7 +14,7 @@ import { forgetFeedLeans } from "../lib/feed-leans";
 import { forgetSharedReads } from "../lib/shared-read";
 import type { AiJobInfo } from "../lib/ipc/ai";
 import type { FeedItemInfo } from "../lib/ipc/feed";
-import type { FeedLineInfo } from "../lib/ipc/feed-line";
+import { FEED_LINE, type FeedLineInfo } from "../lib/ipc/feed-line";
 
 const NOW = Date.now();
 const CLI = { kind: "app", name: null, provider: "claude-code", folder: "acc-work", folder_label: "Work Max", desktop: false } as const;
@@ -72,6 +72,21 @@ describe("AJ-E3831 — the feed's AI summary on a finished turn's post", () => {
     feed();
     expect((await screen.findByTestId("feed-summary-plain")).textContent).toContain(SHOWN.excerpt!);
     expect(screen.queryByTestId("feed-summary-line")).toBeNull();
+  });
+
+  it("ADR-0041 §6 (amended): a line still being written shows the agent's words, then the line when it lands", async () => {
+    Reflect.set(window, "__AIJ_FEED__", [done("s1")]);
+    window.__AIJ_AI_JOBS__ = [job({})];
+    window.__AIJ_FEED_LINES__ = { s1: { ...SHOWN, state: "waiting", line: null, model: null } };
+    feed();
+    expect((await screen.findByTestId("feed-summary-plain")).textContent).toContain(SHOWN.excerpt!);
+    // Another turn's line lands: nothing changes here.
+    act(() => void window.dispatchEvent(new CustomEvent(FEED_LINE, { detail: { ...SHOWN, turn: "t2" } })));
+    expect(screen.queryByTestId("feed-summary-line")).toBeNull();
+    // This turn's line lands.
+    act(() => void window.dispatchEvent(new CustomEvent(FEED_LINE, { detail: SHOWN })));
+    expect((await screen.findByTestId("feed-summary-line")).textContent).toBe(SHOWN.line);
+    expect(screen.queryByTestId("feed-summary-plain")).toBeNull();
   });
 
   it("shows nothing with its Beta off, or for a turn it doesn't cover", async () => {

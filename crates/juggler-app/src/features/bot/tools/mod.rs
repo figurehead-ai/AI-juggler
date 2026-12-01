@@ -1,0 +1,285 @@
+//! ADR-0040 §3.4 (AJ-E3836): Bot's read tools, contributed to the one
+//! registry ([`crate::features::ai::tools::registry::register_all`]).
+//! Each wraps code Bot already has, through
+//! [`crate::features::ai::tools::reads::Reads`], never a storage table:
+//!
+//! | File | Tools |
+//! |---|---|
+//! | [`records`] | `search_records`, `get_record`, `tasks`, `pools` |
+//! | [`feed`] | `feed_item`, `history` |
+//! | [`facts`] | D-160's `clock_env`, `machine_status`, `account_usage` |
+//! | [`app_reads`] | the app's `Reads`, over its read models |
+
+pub mod app_reads;
+pub mod facts;
+pub mod feed;
+pub mod more;
+pub mod records;
+
+#[cfg(test)]
+pub(crate) mod tests;
+
+use serde::Deserialize;
+
+use super::dto::{BotRowInfo, BotRowKind, BotState};
+use crate::features::ai::tools::registry::ToolRegistry;
+use crate::features::ai::tools::shape;
+
+/// Bot's tools, in the order a step offers them.
+///
+/// # Errors
+///
+/// A name registered twice.
+pub fn contribute(registry: &mut ToolRegistry) -> Result<(), String> {
+    registry.add(records::SearchRecords)?;
+    registry.add(records::GetRecord)?;
+    registry.add(feed::FeedItem)?;
+    registry.add(feed::History)?;
+    registry.add(records::Tasks)?;
+    registry.add(records::Pools)?;
+    registry.add(facts::AccountUsage)?;
+    registry.add(facts::MachineStatusTool)?;
+    registry.add(facts::ClockEnvTool)?;
+    registry.add(more::SessionTurns)?;
+    registry.add(more::WorldTool)?;
+    registry.add(more::MemoryRecall)?;
+    registry.add(more::DraftWatch)?;
+    registry.add(more::DraftReminder)?;
+    registry.add(more::Remember)?;
+    Ok(())
+}
+
+/// The record a handle argument names, as a row (blank: none): an issued
+/// row as returned, a chip as the records hold it now.
+///
+/// # Errors
+///
+/// A handle the run never issued.
+pub fn records_of_refs(
+    cx: &crate::features::ai::tools::ToolCx<'_>,
+    handle: &str,
+) -> Result<Vec<BotRowInfo>, crate::features::ai::tools::ToolError> {
+    use crate::features::ai::tools::RefKind;
+    let Some(handle) = crate::features::ai::tools::given(handle) else {
+        return Ok(Vec::new());
+    };
+    let issued = cx.resolve(handle)?.clone();
+    if let Some(row) = cx.refs.row(handle) {
+        return Ok(vec![row.clone()]);
+    }
+    let world = cx.reads.world()?;
+    let rows = match issued.kind {
+        RefKind::Session => &world.sessions,
+        RefKind::Task => &world.tasks,
+        RefKind::Account => &world.accounts,
+        _ => return Ok(Vec::new()),
+    };
+    Ok(rows.iter().filter(|r| r.id == issued.id).cloned().collect())
+}
+
+/// A record kind a search may be narrowed to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum KindArg {
+    /// Sessions.
+    Session,
+    /// Tasks.
+    Task,
+    /// Accounts.
+    Account,
+    /// Projects (their sessions and tasks).
+    Project,
+    /// Pools.
+    Pool,
+    /// Apps (their sessions).
+    App,
+    /// Feed posts.
+    FeedItem,
+}
+
+/// Every kind's word, as the shape offers them.
+pub const KIND_WORDS: [&str; 7] = [
+    "session",
+    "task",
+    "account",
+    "project",
+    "pool",
+    "app",
+    "feed_item",
+];
+
+impl KindArg {
+    /// Whether a row of `kind` is one of these.
+    #[must_use]
+    pub fn holds(self, kind: BotRowKind) -> bool {
+        matches!(
+            (self, kind),
+            (
+                Self::Session | Self::Project | Self::App,
+                BotRowKind::Session
+            ) | (Self::Task | Self::Project, BotRowKind::Task)
+                | (Self::Account, BotRowKind::Account)
+                | (Self::Pool, BotRowKind::Pool)
+                | (Self::FeedItem, BotRowKind::FeedItem)
+        )
+    }
+}
+
+/// A state a search may be narrowed to: `any`, or one of Bot's states.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum StateArg {
+    /// Any state.
+    #[default]
+    Any,
+    /// Asks the user.
+    AsksYou,
+    /// Looks stuck.
+    Stuck,
+    /// Hit its limit.
+    Limit,
+    /// Failed.
+    Failed,
+    /// Blocked.
+    Blocked,
+    /// In review.
+    InReview,
+    /// Working.
+    Working,
+    /// Idle.
+    Idle,
+    /// Finished.
+    Finished,
+    /// Ended.
+    Ended,
+    /// Done.
+    Done,
+    /// Ready.
+    Ready,
+    /// To do.
+    Todo,
+    /// Cancelled.
+    Cancelled,
+}
+
+/// Every state's word, `any` first.
+pub const STATE_WORDS: [&str; 15] = [
+    "any",
+    "asks_you",
+    "stuck",
+    "limit",
+    "failed",
+    "blocked",
+    "in_review",
+    "working",
+    "idle",
+    "finished",
+    "ended",
+    "done",
+    "ready",
+    "todo",
+    "cancelled",
+];
+
+impl StateArg {
+    /// The state it names; `None` for any.
+    #[must_use]
+    pub const fn state(self) -> Option<BotState> {
+        Some(match self {
+            Self::Any => return None,
+            Self::AsksYou => BotState::AsksYou,
+            Self::Stuck => BotState::Stuck,
+            Self::Limit => BotState::Limit,
+            Self::Failed => BotState::Failed,
+            Self::Blocked => BotState::Blocked,
+            Self::InReview => BotState::InReview,
+            Self::Working => BotState::Working,
+            Self::Idle => BotState::Idle,
+            Self::Finished => BotState::Finished,
+            Self::Ended => BotState::Ended,
+            Self::Done => BotState::Done,
+            Self::Ready => BotState::Ready,
+            Self::Todo => BotState::Todo,
+            Self::Cancelled => BotState::Cancelled,
+        })
+    }
+
+    /// Whether `row` is in it.
+    #[must_use]
+    pub fn holds(self, row: &BotRowInfo) -> bool {
+        self.state().is_none_or(|state| row.state == Some(state))
+    }
+}
+
+/// A time window a search or the history may be narrowed to.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Since {
+    /// Any time.
+    #[default]
+    Any,
+    /// The last hour.
+    LastHour,
+    /// Today, in this computer's zone.
+    Today,
+    /// Yesterday.
+    Yesterday,
+    /// The last seven days.
+    LastWeek,
+}
+
+/// Every window's word, `any` first.
+pub const SINCE_WORDS: [&str; 5] = ["any", "last_hour", "today", "yesterday", "last_week"];
+
+const HOUR_MS: i64 = 3_600_000;
+const DAY_MS: i64 = 86_400_000;
+
+impl Since {
+    /// The window's bounds in epoch ms at `now_ms`, with `offset_hours`
+    /// the local zone's; `None` for any time.
+    #[must_use]
+    pub fn bounds(self, now_ms: i64, offset_hours: i64) -> Option<(i64, i64)> {
+        let offset = offset_hours * HOUR_MS;
+        let midnight = (now_ms + offset).div_euclid(DAY_MS) * DAY_MS - offset;
+        match self {
+            Self::Any => None,
+            Self::LastHour => Some((now_ms - HOUR_MS, now_ms)),
+            Self::Today => Some((midnight, now_ms)),
+            Self::Yesterday => Some((midnight - DAY_MS, midnight)),
+            Self::LastWeek => Some((now_ms - 7 * DAY_MS, now_ms)),
+        }
+    }
+
+    /// Its word, for the step list.
+    #[must_use]
+    pub const fn word(self) -> &'static str {
+        match self {
+            Self::Any => "any",
+            Self::LastHour => "last_hour",
+            Self::Today => "today",
+            Self::Yesterday => "yesterday",
+            Self::LastWeek => "last_week",
+        }
+    }
+}
+
+/// The shapes the tools share.
+fn kinds_shape() -> serde_json::Value {
+    shape::list(shape::one_of("Kind", &KIND_WORDS), 0, 3)
+}
+
+fn state_shape() -> serde_json::Value {
+    shape::one_of("State", &STATE_WORDS)
+}
+
+fn since_shape() -> serde_json::Value {
+    shape::one_of("Since", &SINCE_WORDS)
+}
+
+/// A handle argument's shape: blank for none.
+fn handle_shape() -> serde_json::Value {
+    shape::text()
+}
+
+/// The most rows a tool returns in one call (ADR-0034 §6.2).
+pub const PAGE: usize = super::lookup::SHOWN;

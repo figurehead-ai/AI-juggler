@@ -32,7 +32,7 @@ use crate::features::ai::service::Service;
 use crate::features::bot::dto::BotOutcome;
 use crate::features::bot::model::ask_for_check;
 
-fn words_of(turn: &crate::features::bot::dto::BotTurnInfo) -> String {
+pub(super) fn words_of(turn: &crate::features::bot::dto::BotTurnInfo) -> String {
     turn.written
         .as_ref()
         .map(|w| {
@@ -47,7 +47,7 @@ fn words_of(turn: &crate::features::bot::dto::BotTurnInfo) -> String {
 }
 
 /// A service on the built helper (`AIJ_APPLE_AI_HELPER`).
-fn service() -> Service {
+pub(super) fn service() -> Service {
     let helper = std::env::var_os("AIJ_APPLE_AI_HELPER")
         .map(std::path::PathBuf::from)
         .expect("AIJ_APPLE_AI_HELPER names the built helper");
@@ -58,7 +58,7 @@ fn service() -> Service {
 }
 
 /// Bot's Beta on.
-fn beta_on(storage: &juggler_core::storage::Storage) {
+pub(super) fn beta_on(storage: &juggler_core::storage::Storage) {
     storage
         .app_settings()
         .set(
@@ -131,7 +131,7 @@ fn repo(root: &std::path::Path, name: &str) -> std::path::PathBuf {
 }
 
 /// The chip on session `id` named `name`.
-fn session_scope(id: &str, name: &str) -> crate::features::bot::dto::BotScope {
+pub(super) fn session_scope(id: &str, name: &str) -> crate::features::bot::dto::BotScope {
     crate::features::bot::dto::BotScope {
         kind: crate::features::bot::dto::BotScopeKind::Session,
         id: id.into(),
@@ -171,7 +171,7 @@ fn run(
             ));
         }
     }
-    service.engines().release();
+    service.release();
     assert!(fails.is_empty(), "not real answers:\n{}", fails.join("\n"));
 }
 
@@ -199,6 +199,73 @@ fn bot_answers_real_questions_through_the_real_model() {
                 matches!(a.outcome, BotOutcome::General | BotOutcome::Answered)
                     && !a.words.trim().is_empty()
             }
+        }
+    });
+}
+
+/// AJ-E3829 (D-160): the maintainer's 0.5.3 questions on the real engine.
+/// The time and the day come from the facts every request carries, this
+/// computer's memory and load from AI Juggler's own readings, and the
+/// Accounts' usage from code's reading of the fixture Accounts ("work" out
+/// on its weekly window, "team-a" near, "personal" with the most room):
+/// none refused, none made up (a wrong fact is never shown).
+#[test]
+#[ignore = "needs the built helper and Apple Intelligence on; AJ-E3829 runs it"]
+fn bot_answers_now_this_computer_and_usage_on_the_real_model() {
+    let (dir, state, service) = fixture();
+    crate::features::bot::usage::tests::seed_usage(&state, dir.path());
+    // The monitor's own CPU and memory sampler, twice a second apart (its
+    // CPU share needs two readings), as the running app's tick does; no
+    // process is read.
+    for _ in 0..2 {
+        state
+            .machine
+            .lock()
+            .unwrap()
+            .sampler
+            .tick_with(crate::commands::now_millis(), Vec::new);
+        std::thread::sleep(std::time::Duration::from_millis(1_100));
+    }
+    let today = jiff::Timestamp::now()
+        .to_zoned(crate::features::schedule::zone::local())
+        .weekday();
+    let weekday = crate::features::bot::environment::weekday_name(
+        today,
+        crate::features::bot::dto::BotLang::En,
+    )
+    .to_lowercase();
+    let memory_gb = crate::features::bot::environment::clock_env(0)
+        .computer
+        .memory_bytes
+        .map(|b| (b / 1_073_741_824).to_string())
+        .unwrap_or_default();
+    let questions = [
+        "what time is it",
+        "what day is it",
+        "how much memory does this Mac have",
+        "how busy is my Mac",
+        "which accounts are out of usage",
+        "which account has the most room",
+        "when does my weekly limit reset",
+    ];
+    run(&state, &service, &questions, |question, a| {
+        let general = a.outcome == BotOutcome::General;
+        let grounded = a.outcome == BotOutcome::Answered && !a.cites.is_empty();
+        match question {
+            "what time is it" => general && a.words.contains(':'),
+            "what day is it" => general && a.words.contains(&weekday),
+            "how much memory does this Mac have" => {
+                general && a.words.contains(&memory_gb) && a.words.contains("gb")
+            }
+            "how busy is my Mac" => {
+                general
+                    && ["cpu", "%", "memory", "pressure", "busy", "quiet", "room"]
+                        .iter()
+                        .any(|w| a.words.contains(w))
+            }
+            "which accounts are out of usage" => grounded && a.words.contains("work"),
+            "which account has the most room" => grounded && a.words.contains("personal"),
+            _ => grounded && a.words.contains("work") && a.words.contains("reset"),
         }
     });
 }
@@ -364,12 +431,19 @@ fn verdicts(
     use crate::features::ai::engine::{Draft, Finish, Usage};
     use crate::features::bot::{check, general, written};
     let world = crate::features::bot::world::gather(state).unwrap();
+    // AJ-E3829: a usage question's drafts are read by the usage check.
+    let env = crate::features::bot::environment::Environment::gather(state, world.now_ms);
+    let reading = crate::features::bot::question::read(question);
+    let usage = reading.usage.map(|usage| {
+        crate::features::bot::usage::account_usage(usage, reading.lang, &world.accounts, &env.clock)
+    });
     seen.iter()
         .map(|(request, text)| {
             let draft = Draft {
                 text: text.clone(),
                 finish: Finish::Stop,
                 usage: Usage::default(),
+                calls: Vec::new(),
             };
             let route = request
                 .shape
@@ -385,6 +459,17 @@ fn verdicts(
                         format!(
                             "about_their_work {about}, guard {:?}",
                             general::guard(&text, &general::record_names(&world, question))
+                        )
+                    },
+                )
+            } else if let Some(verdict) = &usage {
+                written::parse(&draft).map_or_else(
+                    || "shape".to_owned(),
+                    |parts| {
+                        format!(
+                            "usage check {:?}",
+                            crate::features::bot::usage::check(&parts, verdict, &env, question)
+                                .map(|_| ())
                         )
                     },
                 )
@@ -411,7 +496,7 @@ fn verdicts(
                 )
             };
             serde_json::json!({
-                "route": route, "instructions": request.instructions, "prompt": request.prompt,
+                "route": route, "prompt": request.prompt,
                 "draft": text, "verdict": verdict,
             })
         })
@@ -420,7 +505,7 @@ fn verdicts(
 
 /// One question through Bot's real routing with `scope`, each generation
 /// kept with the verdict code gives it.
-fn recorded(
+pub(super) fn recorded(
     state: &Arc<crate::state::AppState>,
     service: &Service,
     question: &str,
@@ -430,7 +515,7 @@ fn recorded(
     Vec<serde_json::Value>,
 ) {
     let model = Recording {
-        live: crate::features::bot::model::Live { service, state },
+        live: crate::features::bot::model::Live::new(service, state),
         seen: std::cell::RefCell::default(),
     };
     let turn = crate::features::bot::commands::bot_ask_with(
@@ -514,7 +599,7 @@ fn bot_answers_the_rw1_labs_questions_on_the_real_model() {
             }
         }
     }
-    service.engines().release();
+    service.release();
     assert!(fails.is_empty(), "not real answers:\n{}", fails.join("\n"));
 }
 
@@ -538,7 +623,7 @@ fn bot_says_only_what_code_read_when_nothing_is_found_on_the_real_model() {
             }
         }
     }
-    service.engines().release();
+    service.release();
     assert!(fails.is_empty(), "not real answers:\n{}", fails.join("\n"));
 }
 
@@ -643,7 +728,7 @@ fn bot_batch_b_on_the_real_model() {
             }
         }
     }
-    service.engines().release();
+    service.release();
     assert!(orders >= 3, "the task in review named {orders} times in 6");
     assert!(fails.is_empty(), "not real answers:\n{}", fails.join("\n"));
 }
@@ -767,7 +852,7 @@ fn bot_names_a_session_started_outside_and_other_apps_threads_on_the_real_model(
             ));
         }
     }
-    service.engines().release();
+    service.release();
     assert!(fails.is_empty(), "not real answers:\n{}", fails.join("\n"));
 }
 

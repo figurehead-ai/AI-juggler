@@ -213,8 +213,10 @@ describe("How to start (D-126 cards)", () => {
     const scratch = within(group).getByRole("radio", { name: /^Start from scratch/ });
     expect(scratch).toHaveProperty("checked", true);
     expect(screen.getByText("Suggested for a first pool")).toBeTruthy();
-    expect(within(group).getAllByRole("radio")).toHaveLength(9);
-    expect(screen.getAllByTestId("new-pool-art-template")).toHaveLength(8);
+    // 0.5.4 H49: seven templates, Build Mac not listed (AJ-E1705, 0.5.5).
+    expect(within(group).getAllByRole("radio")).toHaveLength(8);
+    expect(screen.getAllByTestId("new-pool-art-template")).toHaveLength(7);
+    expect(within(group).queryByRole("radio", { name: /^Build Mac/ })).toBeNull();
     fireEvent.keyDown(scratch, { key: "ArrowDown" });
     expect(chosen).toEqual(["writer-reviewer"]);
     view.rerender(<NewPoolTemplate chosen="blank" onChoose={() => undefined} first={false} />);

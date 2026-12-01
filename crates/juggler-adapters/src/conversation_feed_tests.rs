@@ -263,7 +263,15 @@ fn repro_h_a_codex_command_output_larger_than_the_old_window() {
             serde_json::json!({"type": "function_call_output", "call_id": "c1", "output": "o".repeat(3 * 1024 * 1024)}),
         )],
     );
-    assert!(tick(&mut tail, &path).is_empty());
+    // AJ-E3401: the output is the command's result (the open turn grows
+    // under its id); no turn is new or lost.
+    let delta = tick(&mut tail, &path);
+    assert!(
+        delta
+            .upserts
+            .iter()
+            .all(|turn| before.contains(&turn.offset))
+    );
     assert_eq!(ids(&tail), before);
     assert_eq!(ids(&open(&path)), before);
 }
@@ -566,7 +574,8 @@ fn the_log_keeps_its_bound_and_a_scan_joins_it_without_a_seam() {
     assert_eq!(log.turns()[0].text(), "ask 4850");
 }
 
-struct Stars;
+/// A scrub that hides `SECRET` (the shipped tests use it too).
+pub(super) struct Stars;
 
 impl Scrub for Stars {
     fn scrub(&self, pieces: &mut [String]) -> u32 {
@@ -710,6 +719,26 @@ fn cut_whole<L: crate::transcript_tail::TailLog>(bytes: &[u8]) -> L {
 }
 
 /// The image parts of a Claude line's message (and of its results).
+/// AJ-E3401: a left-out picture's data is its first bytes only (its
+/// header): a prefix of the base64 of `size`, at most `HEAD_KEEP`.
+fn assert_head_kept(data: &serde_json::Value, size: usize) {
+    let data = data.as_str().expect("data is a string");
+    assert!(
+        data.len() <= crate::inline_data::HEAD_KEEP,
+        "{} kept",
+        data.len()
+    );
+    assert!(
+        data.len() >= crate::inline_data::HEAD_KEEP / 2,
+        "{} kept",
+        data.len()
+    );
+    assert!(
+        base64_of(size).starts_with(data),
+        "a prefix of the picture's own"
+    );
+}
+
 fn image_sources(line: &str) -> Vec<serde_json::Value> {
     let value: serde_json::Value = serde_json::from_str(line).unwrap();
     let mut found = Vec::new();
@@ -764,7 +793,8 @@ fn a_message_long_only_for_its_image_shows_with_its_words_and_calls() {
         run.steps[0].result,
         Some(StepResult {
             failed: false,
-            kind: None
+            kind: None,
+            shipped: Vec::new(),
         }),
         "the result with a screenshot was read"
     );
@@ -782,11 +812,15 @@ fn a_message_long_only_for_its_image_shows_with_its_words_and_calls() {
     );
     for n in [1, 3] {
         let line = &kept.lines[n].2;
-        assert!(line.len() < 1024, "line {n} kept {} bytes", line.len());
-        assert_eq!(
-            image_sources(line),
-            vec![serde_json::json!({"type": "base64", "media_type": "image/png", "data": ""})]
+        assert!(
+            line.len() < 1024 + crate::inline_data::HEAD_KEEP,
+            "line {n} kept {} bytes",
+            line.len()
         );
+        let sources = image_sources(line);
+        assert_eq!(sources.len(), 1);
+        assert_eq!(sources[0]["media_type"], "image/png");
+        assert_head_kept(&sources[0]["data"], BIG);
     }
     // A small image is kept as it is.
     let small = with_image("small", 1_000, false);
@@ -874,7 +908,7 @@ fn an_image_split_inside_a_key_an_escape_or_at_the_bound_reads_the_same() {
         (whole.lines[0].0, whole.lines[0].1),
         (0, bytes.len() as u64)
     );
-    assert_eq!(image_sources(&whole.lines[0].2)[0]["data"], "");
+    assert_head_kept(&image_sources(&whole.lines[0].2)[0]["data"], 100_000);
     let key = line.find("\"data\":\"").unwrap();
     let content = key + 8;
     let bound = content + crate::inline_data::KEEP_MAX;
@@ -925,10 +959,13 @@ fn a_codex_image_keeps_its_data_url_header() {
     let at = offsets(&lines);
     let kept: Kept = cut_whole(&bytes);
     let value: serde_json::Value = serde_json::from_str(&kept.lines[1].2).unwrap();
-    assert_eq!(
-        value["payload"]["content"][1],
-        serde_json::json!({"type": "input_image", "image_url": "data:image/png;base64,"})
-    );
+    let url = value["payload"]["content"][1]["image_url"]
+        .as_str()
+        .unwrap();
+    let head = url
+        .strip_prefix("data:image/png;base64,")
+        .expect("its header");
+    assert_head_kept(&serde_json::Value::from(head), BIG);
     let log = chunked(&bytes, 7);
     assert_eq!(log.skipped(), 0);
     let shown: Vec<(u64, String)> = log
@@ -1068,6 +1105,84 @@ fn codexs_final_answer_is_its_own_block_and_marked() {
             ("Looking at the handler first.".to_owned(), false),
             ("Refunds are fixed and tested.".to_owned(), true),
             ("One more note on the logs.".to_owned(), false),
+        ]
+    );
+}
+
+/// AJ-E3708: the task list a turn's call writes whole is read with the
+/// call, as its count: Claude Code's `TodoWrite`, Codex's `update_plan`;
+/// any other call carries none.
+#[test]
+fn a_calls_task_list_is_read_with_it_as_its_count() {
+    use juggler_adapter::excerpts::TaskTally;
+    let tasks_of = |lines: Vec<String>| -> Vec<(String, Option<TaskTally>)> {
+        let mut log = TurnLog::new(Lines::Session);
+        log.feed_at(&(lines.join("\n") + "\n").into_bytes(), 0);
+        log.turns()
+            .iter()
+            .flat_map(|turn| &turn.blocks)
+            .filter_map(|block| match block {
+                Block::Steps(run) => Some(run),
+                _ => None,
+            })
+            .flat_map(|run| &run.steps)
+            .map(|step| (step.tool.clone(), step.input.tasks))
+            .collect()
+    };
+    let claude = vec![
+        text("user", "add the export"),
+        serde_json::json!({
+            "type": "assistant", "timestamp": AT,
+            "message": {"role": "assistant", "model": "m", "content": [
+                {"type": "tool_use", "id": "t1", "name": "TodoWrite", "input": {"todos": [
+                    {"content": "write it", "status": "completed", "activeForm": "Writing it"},
+                    {"content": "test it", "status": "in_progress", "activeForm": "Testing it"},
+                    {"content": "doc it", "status": "pending", "activeForm": "Documenting it"},
+                ]}},
+                {"type": "tool_use", "id": "t2", "name": "Bash", "input": {"command": "make"}},
+            ]},
+        })
+        .to_string(),
+    ];
+    assert_eq!(
+        tasks_of(claude),
+        vec![
+            (
+                "TodoWrite".to_owned(),
+                Some(TaskTally { done: 1, total: 3 })
+            ),
+            ("Bash".to_owned(), None),
+        ]
+    );
+    let item = |payload: serde_json::Value| {
+        serde_json::json!({"timestamp": AT, "type": "response_item", "payload": payload})
+            .to_string()
+    };
+    let plan = serde_json::json!({"explanation": "x", "plan": [
+        {"step": "a", "status": "completed"},
+        {"step": "b", "status": "completed"},
+        {"step": "c", "status": "pending"},
+    ]})
+    .to_string();
+    let codex = vec![
+        item(
+            serde_json::json!({"type": "message", "role": "user", "content": [{"type": "input_text", "text": "add the export"}]}),
+        ),
+        item(
+            serde_json::json!({"type": "function_call", "name": "update_plan", "call_id": "c1", "arguments": plan}),
+        ),
+        item(
+            serde_json::json!({"type": "function_call", "name": "shell", "call_id": "c2", "arguments": "{\"command\":[\"ls\"]}"}),
+        ),
+    ];
+    assert_eq!(
+        tasks_of(codex),
+        vec![
+            (
+                "update_plan".to_owned(),
+                Some(TaskTally { done: 2, total: 3 })
+            ),
+            ("shell".to_owned(), None),
         ]
     );
 }

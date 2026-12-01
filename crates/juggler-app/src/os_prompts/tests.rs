@@ -81,6 +81,7 @@ fn background_notifications_wait_until_primed() {
         id: 1,
         title: "payments-api".to_owned(),
         body: "Waiting for you".to_owned(),
+        sound: false,
     };
     let gate = juggler_platform::os_prompt::Gate::new(&ledger);
     assert!(!notify::deliver(gate, &outgoing, &show));
@@ -430,5 +431,172 @@ fn every_sheet_says_something_real() {
                 "{id}: the title as its body"
             );
         }
+    }
+}
+
+/// 0.5.4 H24 (the PL1 walk): the link's sheet pictured macOS asking to
+/// control "the app". Told the app a link goes to, the picture names it as
+/// the system will ("Claude", with its bundle id); the registry's other
+/// prompts, and an app the table doesn't have, stay as they are.
+#[test]
+fn the_link_s_sheet_names_the_app_it_goes_to() {
+    let named = registry::to_app(registry::APP_LINKS, "claude-app");
+    assert_eq!(
+        named.id,
+        registry::APP_LINKS.id,
+        "the same entry, primed once"
+    );
+    assert_eq!(
+        named.kind,
+        Kind::Automation(juggler_platform::os_prompt::Target {
+            bundle_id: "com.anthropic.claudefordesktop",
+            name: "Claude",
+        })
+    );
+    assert_eq!(
+        registry::to_app(registry::APP_LINKS, "no-such-app"),
+        registry::APP_LINKS
+    );
+    assert_eq!(
+        registry::to_app(registry::TERMINAL, "claude-app"),
+        registry::TERMINAL,
+        "a prompt with its own app keeps it"
+    );
+    if !cfg!(target_os = "macos") {
+        return;
+    }
+    let dir = tempfile::tempdir().unwrap();
+    let state = crate::test_support::bare_state(dir.path().to_path_buf());
+    let entry = registry::entry(registry::APP_LINKS.id).unwrap();
+    let info = info_of(&state, entry, named);
+    let dialog = info.dialog.expect("the system's dialog, pictured");
+    assert!(
+        dialog.title.ends_with("wants access to control “Claude”."),
+        "{}",
+        dialog.title
+    );
+    assert!(
+        info.system_says.contains("“Claude”"),
+        "{}",
+        info.system_says
+    );
+    assert!(
+        !info.system_says.contains("the app"),
+        "{}",
+        info.system_says
+    );
+    // The registry's own row (setup's card) is unchanged.
+    assert!(
+        info_of(&state, entry, entry.prompt)
+            .system_says
+            .contains("“the app”")
+    );
+}
+
+/// 0.5.4 H24 (the PL1 walk: Not now to a move's link sheet, then its Undo
+/// showed the same sheet at once): Not now holds at every use for the rest
+/// of the run, an entry offered again at its next use included; its own
+/// setting still asks, and the next start may offer it again.
+#[test]
+fn not_now_holds_for_the_rest_of_the_run() {
+    let dir = tempfile::tempdir().unwrap();
+    let state = crate::test_support::bare_state(dir.path().to_path_buf());
+    let links = registry::entry(registry::APP_LINKS.id).unwrap();
+    assert!(!said_not_now_this_run(&state, links.prompt.id));
+    // No window in a test: the sheet's answer is Not now.
+    let first = request_for(&state, links, Asked::ByUse, Some("claude-app")).unwrap();
+    assert_eq!(first.result, "not_now");
+    assert!(said_not_now_this_run(&state, links.prompt.id));
+    assert!(
+        !asks_again_now(links, Asked::ByUse, true, true),
+        "Undo after Not now shows no sheet"
+    );
+    assert!(
+        asks_again_now(links, Asked::FromSetting, true, true),
+        "its setting asks"
+    );
+    assert!(
+        asks_again_now(links, Asked::ByUse, true, false),
+        "the next start offers it at its next use again"
+    );
+    let again = request_for(&state, links, Asked::ByUse, Some("claude-app")).unwrap();
+    assert_eq!(again.result, "not_now");
+    assert_eq!(
+        again.words,
+        format!("Nothing was asked. {}", links.offered_again)
+    );
+    // Another data folder (another AI Juggler) wasn't told.
+    let other = tempfile::tempdir().unwrap();
+    let elsewhere = crate::test_support::bare_state(other.path().to_path_buf());
+    assert!(!said_not_now_this_run(&elsewhere, links.prompt.id));
+}
+
+/// 0.5.4 H30 (after H24): the sheet before Go to's, Open's and a
+/// hand-off's link pictured macOS asking to control "the app": those
+/// clicks sent by pid alone. Now each carries the App's id to
+/// `send_app_link`: a known App is named as the system will ("Claude"),
+/// and a pid whose App the desktop apps' table doesn't have keeps the
+/// registry row's placeholder, honestly (never another app's name).
+#[test]
+fn a_click_s_link_sheet_names_its_app_or_says_the_app() {
+    let entry = registry::entry(registry::APP_LINKS.id).unwrap();
+    let named = app_link_prompt("claude-app");
+    assert_eq!(named, registry::to_app(registry::APP_LINKS, "claude-app"));
+    assert_eq!(named.id, entry.prompt.id, "the same entry, primed once");
+    let unknown = app_link_prompt("no-such-app");
+    assert_eq!(unknown, registry::APP_LINKS, "the row as it is");
+    if cfg!(target_os = "macos") {
+        let dir = tempfile::tempdir().unwrap();
+        let state = crate::test_support::bare_state(dir.path().to_path_buf());
+        let sheet = info_of(&state, entry, named);
+        let dialog = sheet.dialog.expect("the system's dialog, pictured");
+        assert!(
+            dialog.title.ends_with("control “Claude”."),
+            "{}",
+            dialog.title
+        );
+        assert!(
+            !sheet.system_says.contains("the app"),
+            "{}",
+            sheet.system_says
+        );
+        let fallback = info_of(&state, entry, unknown);
+        let dialog = fallback.dialog.expect("the system's dialog, pictured");
+        assert!(
+            dialog.title.ends_with("control “the app”."),
+            "{}",
+            dialog.title
+        );
+        // What's primed, the title and why stay the row's.
+        assert_eq!(sheet.id, fallback.id);
+        assert_eq!(sheet.title, fallback.title);
+        assert_eq!(sheet.why, fallback.why);
+    }
+    // No click sends a link with the placeholder: each goes through
+    // `send_app_link` with its App's id (a move's link is sent in the
+    // background only, after its own sheet named the App, H24).
+    for (file, sends) in [
+        (
+            "crates/juggler-app/src/features/conversations/goto.rs",
+            true,
+        ),
+        ("crates/juggler-app/src/features/places/handoff.rs", true),
+        (
+            "crates/juggler-app/src/features/places/open_session.rs",
+            false,
+        ),
+        ("crates/juggler-app/src/features/places/reach.rs", false),
+    ] {
+        let text = std::fs::read_to_string(root().join(file)).unwrap();
+        assert!(!text.contains("APP_LINKS"), "{file}: the placeholder row");
+        assert!(
+            !text.contains("os_prompt::send_link("),
+            "{file}: by pid alone"
+        );
+        assert_eq!(
+            text.contains("send_app_link(app, pid, link)"),
+            sends,
+            "{file}"
+        );
     }
 }

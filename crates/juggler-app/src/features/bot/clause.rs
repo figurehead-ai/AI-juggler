@@ -120,3 +120,60 @@ pub(super) fn named_by_place(text: &str, cited: &[&BotRowInfo]) -> Option<String
     }
     None
 }
+
+/// The words a name said outside quotes stands beside: its kind ("the api
+/// session", "die Sitzung api"). A place word before it counts too
+/// ([`PLACE`]: "in shop").
+const KINDS: &[&str] = &[
+    "session",
+    "sessions",
+    "task",
+    "tasks",
+    "project",
+    "projects",
+    "pool",
+    "pools",
+    "account",
+    "accounts",
+    "app",
+    "apps",
+    "branch",
+    "agent",
+    "sitzung",
+    "sitzungen",
+    "aufgabe",
+    "aufgaben",
+    "projekt",
+    "konto",
+    "zweig",
+];
+
+/// The security review's S4 (AJ-E3806): whether the `i`th word of an
+/// answer's own words is said as a whole name of a cited record (an
+/// agent's words: a session's, a task's, its project's or branch), right
+/// beside its kind or after a place word: "the api session", "in shop".
+/// A name's words anywhere else would be the agent's words said as Bot's
+/// own claim ("verified", "landed", a link), which no word list can
+/// foresee.
+pub(super) fn said_as_name(sentence: &[String], i: usize, names: &[Vec<String>]) -> bool {
+    names.iter().filter(|n| !n.is_empty()).any(|name| {
+        let k = name.len();
+        (i.saturating_sub(k - 1)..=i).any(|s| {
+            let end = s + k;
+            end <= sentence.len()
+                && sentence[s..end] == name[..]
+                && ((s > 0 && {
+                    let before = sentence[s - 1].as_str();
+                    let field = |w: &str| PLACE.contains(&w) || KINDS.contains(&w);
+                    // "in shop", "the api session", and a field's value
+                    // said as the field ("the pool is Team", G37).
+                    field(before)
+                        || (matches!(before, "is" | "ist")
+                            && s > 1
+                            && field(sentence[s - 2].as_str()))
+                }) || sentence
+                    .get(end)
+                    .is_some_and(|after| KINDS.contains(&after.as_str())))
+        })
+    })
+}

@@ -31,11 +31,15 @@
 //! What today's event stream feeds (published from the notification
 //! path): a session's statuses (finishes, asks you, fails, looks stuck,
 //! ends, hits a limit, idle for N minutes), processes left, a crash's
-//! restart, an account's reset. Waiting for a source: exact turn ends of
-//! driven sessions and other apps' conversation states (AJ-E3705), the
-//! account's share left for "runs below" (AJ-E3704), new sessions'
-//! starts, pool messages and task moves (the bus at their journals),
-//! commits (AJ-E3706; not offered until then), and removals. The replay
+//! restart, an account's reset, the account's share left for "runs
+//! below" (each whole percent it changes, from the alert pass, AJ-E3704);
+//! and, where they are written (AJ-E3712),
+//! an agent's pool messages (`messages::send`) and a task's moves to done,
+//! blocked or in review (`tasks::apply`, `tasks::oversight`), each about
+//! its pool alone. Waiting for a source: exact turn ends of driven
+//! sessions and other apps' conversation states (AJ-E3705), new
+//! sessions' starts, commits
+//! (AJ-E3706; not offered until then), and removals. The replay
 //! on start reads the session endings' journal; other apps' states "as
 //! seen on start" wait for AJ-E3705.
 

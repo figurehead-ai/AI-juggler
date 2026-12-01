@@ -75,6 +75,13 @@ pub const TAB_BUDGET: u64 = 96 * 1024 * 1024;
 /// A reader's index is saved at most this often while it changes.
 const SAVE_EVERY: Duration = Duration::from_secs(15);
 
+/// AJ-E805 R3: the rail's details pass saves a live session's index at
+/// most this often (the tab's own reads still every [`SAVE_EVERY`]): a
+/// working session with hundreds of subagents changes at every pass, and
+/// its whole checkpoint is megabytes. The index only lets a tab open at
+/// once after a restart; one a minute old has a minute's growth to read.
+const SAVE_LIVE_EVERY: Duration = Duration::from_secs(60);
+
 /// What a reader is kept by: the account, the tool's id for the
 /// conversation, and the record the conversations index found for it.
 type Key = (String, String, PathBuf);
@@ -97,6 +104,9 @@ pub struct AgentCommand {
 struct Saved {
     at: Option<Instant>,
     print: u64,
+    /// AJ-E805 R3: the reader's revision its last checkpoint was taken
+    /// at; while the reader stays there, nothing is taken again.
+    revision: Option<u64>,
     /// Each text's redaction, by its raw words' print (a save redacts
     /// only what's new), as kept with last messages as `memo_messages`
     /// says: a change of the setting starts it again, so a prompt kept
@@ -113,6 +123,12 @@ struct Entry {
     saved: Mutex<Saved>,
     clean: Mutex<clean::Cleaned>,
     commands: Mutex<Arc<Vec<AgentCommand>>>,
+    /// AJ-E805 R3: the count, by the reader's revision it was taken at
+    /// (taken under the reader's lock).
+    counted: Mutex<Option<(u64, u64)>>,
+    /// AJ-E805 R3: the reader's revision and the last-messages setting
+    /// the details pass last listed, redacted and kept the commands at.
+    followed: Mutex<Option<(u64, bool)>>,
 }
 
 /// What one read of a reader found.
@@ -132,6 +148,8 @@ impl Entry {
             saved: Mutex::new(Saved::default()),
             clean: Mutex::new(clean::Cleaned::default()),
             commands: Mutex::new(Arc::new(Vec::new())),
+            counted: Mutex::new(None),
+            followed: Mutex::new(None),
         })
     }
 
@@ -153,10 +171,50 @@ impl Entry {
     /// Reads what its records gained (within the reader's budget) and how
     /// many run; `None` when a read panicked on this reader (the next ask
     /// makes a new one).
+    ///
+    /// AJ-E805 R3: a reader that says its revision is counted again only
+    /// when that moved (a session whose records stand still costs its
+    /// reader's own check).
     fn count(&self) -> Option<(std::io::Result<bool>, u64)> {
         let mut reader = self.reader.lock().ok()?;
         let refreshed = reader.refresh();
-        Some((refreshed, reader.running()))
+        let revision = reader.revision();
+        let mut counted = self.counted.lock().ok()?;
+        let running = match (*counted, revision) {
+            (Some((at, running)), Some(now)) if at == now => running,
+            _ => {
+                let running = reader.running();
+                *counted = revision.map(|now| (now, running));
+                running
+            }
+        };
+        Some((refreshed, running))
+    }
+
+    /// AJ-E805 R3: the details pass's read: what its records and its
+    /// subagents' own gained (the latter within `budget` bytes), listed
+    /// only when the reader's revision (or the last-messages setting)
+    /// moved since the last such listing; `None` when nothing did, or when
+    /// a read panicked on this reader.
+    fn follow(&self, budget: u64, messages: bool) -> Option<Listed> {
+        let mut reader = self.reader.lock().ok()?;
+        let refreshed = reader.refresh();
+        let details = reader.refresh_details(budget).unwrap_or(true);
+        let revision = reader.revision();
+        let mut followed = self.followed.lock().ok()?;
+        if let Some(now) = revision
+            && *followed == Some((now, messages))
+        {
+            return None;
+        }
+        *followed = revision.map(|now| (now, messages));
+        Some(Listed {
+            refreshed,
+            details,
+            agents: reader.subagents(),
+            session_tokens: reader.session_tokens(),
+            counted: reader.tokens_counted(),
+        })
     }
 
     /// Reads what its records and its subagents' own gained (the latter
@@ -206,6 +264,11 @@ impl Entry {
     /// Saves its index when it's due and something changed (never while
     /// the cache is off or the disk nearly full).
     fn save(&self, cache: &Gate, dir: &Path, messages: bool) {
+        self.save_within(cache, dir, messages, SAVE_EVERY);
+    }
+
+    /// [`Self::save`], at most every `every`.
+    fn save_within(&self, cache: &Gate, dir: &Path, messages: bool, every: Duration) {
         if !cache.may_write() {
             return;
         }
@@ -216,13 +279,20 @@ impl Entry {
             saved.memo.clear();
             saved.memo_messages = messages;
             saved.at = None;
-        }
-        if saved.at.is_some_and(|at| at.elapsed() < SAVE_EVERY) {
-            return;
+            saved.revision = None;
         }
         let Ok(reader) = self.reader.lock() else {
             return;
         };
+        // AJ-E805 R3: nothing read since the last checkpoint: nothing to
+        // take (a checkpoint is the whole of what was read, redacted).
+        let revision = reader.revision();
+        if revision.is_some() && saved.revision == revision {
+            return;
+        }
+        if saved.at.is_some_and(|at| at.elapsed() < every) {
+            return;
+        }
         let memo = std::cell::RefCell::new(std::mem::take(&mut saved.memo));
         let filter = |kind, text: &str| {
             let print = print_of(kind, text);
@@ -238,18 +308,27 @@ impl Entry {
         saved.memo = memo.into_inner();
         saved.at = Some(Instant::now());
         let Some(bytes) = checkpoint else {
+            saved.revision = revision;
             return;
         };
-        let print = print_of(
-            juggler_adapter::subagents::SubagentText::Task,
-            &String::from_utf8_lossy(&bytes),
-        );
-        if print == saved.print {
+        // A reader that says its revision moved has read something, and a
+        // checkpoint holds every offset: no print of the whole (megabytes)
+        // to find an unchanged one. A reader that can't tell is printed.
+        let print = if revision.is_some() {
+            0
+        } else {
+            print_of(
+                juggler_adapter::subagents::SubagentText::Task,
+                &String::from_utf8_lossy(&bytes),
+            )
+        };
+        if revision.is_none() && print == saved.print {
             return;
         }
         let path = index::path_for(dir, &self.key.0, &self.key.1, &self.key.2);
         if index::save(cache, &path, messages, &bytes).unwrap_or(false) {
             saved.print = print;
+            saved.revision = revision;
         }
     }
 }

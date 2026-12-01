@@ -76,7 +76,8 @@ fn own(state: &Arc<AppState>) -> AppResult<Part> {
             crate::features::pools::members::facts(&storage)?,
         )
     };
-    // rc22 (A3): a desktop profile's own sessions are its App's.
+    // rc22 (A3): a desktop profile's own sessions are its App's; D-159:
+    // so is an ended one its records name.
     let desktop = crate::features::places::desktop_apps(state);
     let rows = facets.into_iter().map(|facet| {
         let (folder, _, tool, _) = crate::features::sessions::read_model::resolved_join(
@@ -104,12 +105,18 @@ fn own(state: &Arc<AppState>) -> AppResult<Part> {
                 (EntityKind::Project, facet.project),
                 (
                     EntityKind::App,
-                    Some(crate::features::places::app_of(
+                    // D-159: running, where it runs; ended, the desktop App
+                    // whose own records name its conversation.
+                    Some(crate::features::places::session_app(
                         &desktop,
-                        facet.app.as_deref(),
-                        folder.as_deref(),
-                        None,
-                        !facet.desktop,
+                        &crate::features::places::OwnSession {
+                            launched_in: facet.app.as_deref(),
+                            folder: folder.as_deref(),
+                            tool: &tool,
+                            conversation: facet.conversation.as_deref(),
+                            in_terminal: !facet.desktop,
+                            ended: !live,
+                        },
                     )),
                 ),
                 (

@@ -49,7 +49,9 @@ it("Add account offers a tool whose version check failed, in plain words", async
   const codex = cards.find((card) => card.textContent?.includes("Codex"))!;
   expect(within(codex).getByTestId("provider-state").textContent).toBe("Found; couldn't check its version");
   expect(codex.textContent).not.toContain("Not installed");
-  await user.click(within(codex).getByTestId("provider-choose"));
+  // AJ-E3619: choose its card, then the one primary.
+  await user.click(within(codex).getByRole("radio"));
+  await user.click(within(chooser).getByTestId("provider-continue"));
   const frame = await view.findByTestId("first-run");
   expect(frame.getAttribute("data-mode")).toBe("add");
 });
@@ -80,6 +82,7 @@ it("first run lists that tool's setups and doesn't call it missing", async () =>
   // Its folder is a detail now (AJ-E1545's Your apps).
   fireEvent.click(within(group).getByTestId("first-run-details-toggle"));
   expect(within(group).getByTestId("first-run-folder").textContent).toContain("~/.codex");
-  expect((await view.findByTestId("first-run-cli-codex")).textContent).toBe("Codex found; couldn't check its version");
+  // AJ-E3619: the group's help line, "1 found · Codex found; couldn't check its version".
+  expect((await view.findByTestId("first-run-cli-codex")).textContent).toContain("Codex found; couldn't check its version");
   expect(view.queryByTestId("first-run-no-codex")).toBeNull();
 });

@@ -21,6 +21,7 @@
 import type { JSX } from "react";
 import { Alert } from "../../../components/Alert";
 import { useAiJobs } from "../../../lib/ai-availability";
+import { useHelperSetUp } from "../../../lib/helper-setup";
 import { EngineSetup } from "../../../components/ai/EngineSetup";
 import { setupView, showsSetup } from "../../../components/ai/engine-setup-view";
 import { useModelsCatalogRead, useModelsInstalled } from "../../../lib/ai-models";
@@ -31,7 +32,7 @@ import { Pane } from "../parts";
 import { IconChevronRight } from "../../../components/icons-controls";
 import { IconChip, IconOffline } from "./model-icons";
 import { useModelActions, type ModelActions } from "./models-actions";
-import { absentJobs, fitRows, modelInUse, nameOf, others, recommended, tags, type ModelTag, type Recommended } from "./models-view";
+import { absentJobs, fitRows, modelInUse, nameOf, others, recommended, tags, waitsForCheck, type ModelTag, type Recommended } from "./models-view";
 import { BotAiSection } from "./ModelsBotCard";
 import { HonestyLine, HowWeTest } from "./ModelParts";
 import { ApprovalDialog } from "./ModelsApproval";
@@ -125,6 +126,7 @@ function RecommendedGroup({ catalog, read, installed, pick, act }: { catalog: Mo
     onCancel: () => act.cancel(pick.model.id),
     onCheckAgain: act.checkAgain,
     onOpenStorage: act.openStorage,
+    checking: act.checking,
   };
   return (
     <RecommendedSection>
@@ -148,9 +150,10 @@ function namedBySetup(catalog: ModelsCatalog | null, installed: ModelsInfo | nul
   return setupView(catalog, installed, jobs?.find((job) => job.job === "chat") ?? null).download?.id ?? null;
 }
 
-/** What the page shows, worked out once per draw. */
-function viewOf(catalog: ModelsCatalog | null, installed: ModelsInfo | null, jobs: Parameters<typeof recommended>[2]) {
-  const pick = catalog && recommended(catalog, installed, jobs);
+/** What the page shows, worked out once per draw. `pending`: the jobs
+ * wait on Check this Mac (H42, `waitsForCheck`). */
+function viewOf(catalog: ModelsCatalog | null, installed: ModelsInfo | null, jobs: Parameters<typeof recommended>[2], pending: boolean) {
+  const pick = catalog && recommended(catalog, installed, jobs, pending);
   const builtIn = catalog?.models.find((model) => model.built_in) ?? null;
   const here = installed?.installed ?? [];
   const named = namedBySetup(catalog, installed, jobs);
@@ -178,7 +181,9 @@ export function ModelsPane({ anchor }: { anchor?: string }): JSX.Element {
   const installed = useModelsInstalled();
   const jobs = useAiJobs();
   const act = useModelActions(jobs);
-  const view = viewOf(catalog, installed, jobs);
+  // H42: Bot's AI helper not set up yet, so the jobs wait on Check this Mac.
+  const pending = waitsForCheck(useHelperSetUp(), catalog);
+  const view = viewOf(catalog, installed, jobs, pending);
   return (
     <Pane id="ai-models" title={PAGE.title} anchor={anchor} head={<Head catalog={catalog} />}>
       <div className="flex flex-col gap-8" data-testid="models-screen">
@@ -206,7 +211,7 @@ export function ModelsPane({ anchor }: { anchor?: string }): JSX.Element {
         {installed && (
           <InstalledSection info={installed} builtIn={view.builtIn} jobs={jobs} automaticName={view.automaticName} free={view.free} offline={view.offline} onRemove={act.remove} />
         )}
-        {view.anyModel && <JobsTable jobs={jobs} catalog={catalog} installed={installed} actions={{ onBeta: act.beta, onPick: act.pick }} />}
+        {view.anyModel && <JobsTable jobs={jobs} catalog={catalog} installed={installed} pending={pending} actions={{ onBeta: act.beta, onPick: act.pick }} />}
       </div>
       {act.asking && (
         <ApprovalDialog

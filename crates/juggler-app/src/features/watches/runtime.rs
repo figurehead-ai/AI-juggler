@@ -276,6 +276,33 @@ impl<'a> Facts<'a> {
         }
     }
 
+    /// What a pool's fact is about: that pool alone (never the agent's
+    /// other pools), its project, and the agent whose doing it was, with
+    /// its App and account; the user's own has no session.
+    #[must_use]
+    pub fn pool_subject(&self, pool: &str, session: Option<&str>) -> Subject {
+        let agent = session.map(|session| self.session_subject(session));
+        let project = self
+            .storage
+            .pools()
+            .get(pool)
+            .ok()
+            .and_then(|pool| {
+                // A pool for one project (a project's default pool too).
+                pool.project.or_else(|| pool.scope.only_project().cloned())
+            })
+            .map(|project| project.as_str().to_owned())
+            .or_else(|| agent.as_ref().and_then(|agent| agent.project.clone()));
+        let agent = agent.unwrap_or_default();
+        Subject {
+            session: agent.session,
+            apps: agent.apps,
+            project,
+            account: agent.account,
+            pools: vec![pool.to_owned()],
+        }
+    }
+
     /// What an observation about an account's room is about: the account
     /// and every App on its folder (its CLI App and the desktop ones that
     /// use it), by App id.
@@ -677,6 +704,7 @@ fn step(state: &Arc<AppState>, batch: Vec<Pending>) {
         state,
         batch.iter().filter_map(|pending| match pending {
             Pending::Session { session, .. } => Some(session.as_str()),
+            Pending::Pool { session, .. } => session.as_deref(),
             Pending::Account { .. } => None,
         }),
     );
@@ -827,6 +855,17 @@ fn resolve(facts: &Facts<'_>, pending: Pending) -> Vec<Observation> {
         } => vec![Observation {
             at_ms,
             subject: facts.account_subject(&account),
+            event,
+            replayed: false,
+        }],
+        Pending::Pool {
+            pool,
+            session,
+            event,
+            at_ms,
+        } => vec![Observation {
+            at_ms,
+            subject: facts.pool_subject(&pool, session.as_deref()),
             event,
             replayed: false,
         }],

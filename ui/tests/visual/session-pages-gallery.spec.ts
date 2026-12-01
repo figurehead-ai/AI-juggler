@@ -13,122 +13,16 @@ import { expect, gate, settle, test } from "./axe-gallery";
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { allStatuses, goTo, openRailList, terminalDrawn } from "./fixtures";
-import { askingTurns, workingTurns } from "./fixtures/session-chat";
+import { account, PAGE_FIXTURE, profile, RUNWAY, SESSION_T0, SWITCH_TARGETS } from "./fixtures/session-calm";
 
 const PAGES = resolve(process.cwd(), "../docs/qa/evidence/_gallery/92-session-pages");
 const ACCOUNTS = resolve(process.cwd(), "../docs/qa/evidence/_gallery/93-accounts-profiles");
-const T0 = 1_728_800_000_000;
+const T0 = SESSION_T0;
 
 test.beforeAll(() => {
   mkdirSync(PAGES, { recursive: true });
   mkdirSync(ACCOUNTS, { recursive: true });
 });
-
-const conversation = (id: string, extra: Record<string, unknown>) => ({
-  id,
-  tool: "claude-code",
-  account_id: "claude-work",
-  account_label: "Work Max",
-  project_id: "proj-1",
-  cwd: "/Users/you/Dev/web-app",
-  title: null,
-  git_branch: "main",
-  started_ms: T0 - 3_600_000,
-  last_activity_ms: T0 - 180_000,
-  tokens: { input: 52_000, output: 9_400, cache_read: 210_000, cache_write: 4_100 },
-  live: false,
-  session_id: null,
-  places: [],
-  pid: null,
-  state: null,
-  viewed_ms: null,
-  background: false,
-  inactive: false,
-  ...extra,
-});
-
-const member = (id: string) => ({ id, folder: `~/Library/Application Support/ClaudeCodeProfiles/${id}`, plan: null, renewal_date: null, fee_usd: null });
-const account = (key: string, ids: string[], extra: Record<string, unknown> = {}) => ({
-  key,
-  tool: "claude-code",
-  state: "signed_in",
-  email: "o…@work.com",
-  organisation: null,
-  reason: null,
-  profiles: ids.map(member),
-  plan: "Max",
-  renewal_date: null,
-  fee_usd: null,
-  differs: [],
-  ...extra,
-});
-
-const profile = (id: string, label: string, signedIn = true, provider = "claude-code") => ({
-  id,
-  provider,
-  label,
-  plan: null,
-  login_state: signedIn ? "logged_in" : "logged_out",
-  cleanup_opt_in: false,
-  renewal_date: null,
-  preview_opt_in: false,
-  in_place: true,
-});
-
-const asking = conversation("asks-1", {
-  title: "Fix the flaky checkout test",
-  live: true,
-  state: "asks_you",
-  places: [{ app: "Claude", app_id: "claude-app", profile: "Work Max", instance: "Work", pid: 4242, label: "Claude · Work" }],
-  pid: 4242,
-  viewed_ms: T0 - 120_000,
-});
-const working = conversation("work-1", {
-  tool: "codex",
-  account_id: "codex-main",
-  account_label: "Codex",
-  cwd: "/Users/you/Dev/shop-api",
-  // A long title: one line, an ellipsis, all of it on hover.
-  title: "Add pagination to the orders endpoint with page and limit, a default of 50, a maximum of 200, and the total for page counts",
-  live: true,
-  state: "working",
-  places: [{ app: "ChatGPT", app_id: "chatgpt", profile: "Codex", instance: null, pid: 5151, label: "ChatGPT" }],
-  pid: 5151,
-  last_activity_ms: T0 - 60_000,
-  // Not counted yet: Usage says so, and its tab stays.
-  tokens: null,
-});
-const ended = conversation("ended-1", { title: "Move the orders API to v2", account_id: "claude-personal", account_label: "Personal", last_activity_ms: T0 - 5 * 3_600_000 });
-
-const PAGE_FIXTURE = {
-  ...allStatuses,
-  // A second profile on Work's account: it shares Work's runway.
-  accounts: [...(allStatuses.accounts as unknown[]), profile("claude-work-2", "Work 2"), profile("codex-main", "Codex", true, "codex")],
-  conversations: [asking, working, ended],
-  subscriptions: [account("work", ["claude-work", "claude-work-2"], { plan: "Max" }), account("me", ["claude-personal"], { email: "o…@me.com", plan: "Pro" })],
-  last_messages: {
-    "asks-1": { state: "shown", redacted: 1, turns: askingTurns(T0) },
-    "work-1": { state: "shown", redacted: 0, layout: "folded", turns: workingTurns(T0) },
-    "822e4125-e07d-4866-9954-ec9295efb079": {
-      state: "shown",
-      redacted: 0,
-      turns: [
-        { speaker: "you", text: "Read the model from the new store and keep the old one as a fallback." },
-        { speaker: "assistant", text: "Done: the read model comes from the store, and the old path stays behind a flag until the migration lands." },
-      ],
-    },
-  },
-};
-
-const RUNWAY = (t0: number) => [
-  {
-    account: "claude-work",
-    five_hour: { state: "tracking", percentage: 38, resets_at_ms: t0 + 2 * 3_600_000, burned_tokens: 0, measured_at_ms: t0 - 60_000 },
-    weekly: { state: "tracking", percentage: 59, resets_at_ms: t0 + 4 * 86_400_000, burned_tokens: 0, measured_at_ms: t0 - 60_000 },
-    renewal: { state: "none", label: "", entered_by_user: false },
-    forecast: { state: "none" },
-  },
-];
 
 type Size = { width: number; height: number; tag: string };
 const BASE: Size = { width: 1280, height: 800, tag: "1280x800" };
@@ -142,23 +36,19 @@ const SIZES: Size[] = [
 
 async function seed(page: Page, fixture: unknown, theme: "dark" | "light", settings: Record<string, string> = {}, size: Size = BASE) {
   await page.addInitScript(
-    ({ fixture, theme, t0, settings, runway }) => {
+    ({ fixture, theme, t0, settings, runway, targets }) => {
       const w = window as unknown as Record<string, unknown>;
       w.__AIJ_FIXTURE__ = fixture;
       w.__AIJ_APP_SETTINGS__ = settings;
       w.__AIJ_QUOTA_DISPLAY__ = runway;
-      const target = (recipe: string, id: string, label: string) => ({
-        recipe_id: recipe, provider: "claude-code", account_id: id, account_label: label, badge: "Same tool · Full", validated: true,
-        cross_provider: false, drops: [], score: 0.5, filtered_reason: null, top_factors: [], factors: [], confidence: "Computed", tte_min: null, suggested: false,
-      });
       // AJ-E2108: a profile on another account, and one on the same.
-      w.__AIJ_SWITCH_TARGETS__ = [target("p-2", "claude-personal", "Personal"), target("p-w2", "claude-work-2", "Work 2")];
+      w.__AIJ_SWITCH_TARGETS__ = targets;
       localStorage.setItem("aij.theme", theme);
       localStorage.setItem("aij.onboarding.dismissed", "1");
       sessionStorage.setItem("aij.ready.skipped", "1");
       Date.now = () => t0;
     },
-    { fixture, theme, t0: T0, settings, runway: RUNWAY(T0) },
+    { fixture, theme, t0: T0, settings, runway: RUNWAY(T0), targets: SWITCH_TARGETS },
   );
   await page.emulateMedia({ reducedMotion: "reduce", colorScheme: theme });
   await page.setViewportSize({ width: size.width, height: size.height });

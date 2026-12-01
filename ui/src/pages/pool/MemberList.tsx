@@ -29,7 +29,7 @@ export function MemberList({ pool, data, canvas, sessions, names, now, onSelect 
           <h3 id="pool-list-members" className="text-section text-ink">
             Members
           </h3>
-          <div className="rounded-card border border-hairline bg-surface">
+          <div className="rounded-card bg-surface">
             {/* Each row's own choice here, behind its disclosure (the rc2
                 walk P5: reachable from the row, as from its node). */}
             <PoolCardRows
@@ -51,7 +51,7 @@ export function MemberList({ pool, data, canvas, sessions, names, now, onSelect 
           {edges.length === 0 ? (
             <p className="text-meta text-ink-2">No messages or task hand-offs between the members yet.</p>
           ) : (
-            <ul className="flex flex-col divide-y divide-hairline/60 rounded-card border border-hairline bg-surface" data-testid="pool-list-edges">
+            <ul className="flex flex-col rounded-card bg-surface" data-testid="pool-list-edges">
               {edges.map((edge) => {
                 const key = edgeKey(edge.from_session_id, edge.to_session_id);
                 const from = names.get(edge.from_session_id) ?? "A member";

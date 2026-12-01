@@ -32,6 +32,7 @@ import { RelatedList } from "../components/RelatedList";
 import { launchSettingsName } from "../lib/account-words";
 import { cliAppName } from "../lib/app-name";
 import { openByProject } from "../lib/project-summary";
+import { roomTone } from "../lib/attention";
 import { DefaultAppDoor, Dot, MacsDoor } from "./session/HeaderDoors";
 import { useRelationCounts } from "../lib/relation-counts";
 
@@ -71,8 +72,10 @@ export function ProjectFacts({ project, sessions, folders = [] }: { project: Pro
       {ahead + behind > 0 && (
         <span data-testid="project-upstream">· {[ahead > 0 && `${ahead} ahead`, behind > 0 && `${behind} behind`].filter(Boolean).join(", ")}</span>
       )}
+      {/* AJ-E3604 (D-117): files not committed are a note (L1), never
+          amber: nothing is lost while they wait. */}
       {uncommitted > 0 && (
-        <span className="text-warning" data-testid="project-uncommitted">
+        <span className="text-ink-2" data-level={1} data-testid="project-uncommitted">
           · {uncommitted === 1 ? "1 file" : `${uncommitted} files`} not committed
         </span>
       )}
@@ -85,7 +88,8 @@ export function ProjectFacts({ project, sessions, folders = [] }: { project: Pro
 
 /** AJ-E1507: whether the project's rules files agree ("Rules in sync",
  * "1 rules file differs"), opening the sheet that compares them. Nothing
- * shows where there's nothing to compare. */
+ * shows where there's nothing to compare. AJ-E3604 (D-117): rules that
+ * differ are a note (L1), ink-2 words, never amber. */
 function RulesLine({ project }: { project: ProjectInfo }) {
   // Kept per project (0.3.4); read again as the page opens and when the
   // rules sheet closes (it can also be opened from the project's menu).
@@ -99,7 +103,8 @@ function RulesLine({ project }: { project: ProjectInfo }) {
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className={`underline decoration-dotted underline-offset-2 hover:text-ink ${summary.inSync ? "" : "text-warning"}`}
+          className={`underline decoration-dotted underline-offset-2 hover:text-ink ${summary.inSync ? "" : "text-ink-2"}`}
+          data-level={summary.inSync ? 0 : 1}
           data-testid="project-rules"
         >
           {summary.words}
@@ -214,6 +219,9 @@ export function ProjectOverview(props: ProjectPanelProps) {
       active_instance: null, accounts_used: [], instance_count: 0, history_sessions: 0, history_last_used_ms: null, repo: null, missing: project.missing,
     });
   const sharedBy = Math.max(0, ...[...checkouts.values()].map((entry) => entry.live.length));
+  // AJ-E3604 (D-117, AJ-E1550): an App's room in its level's words: amber
+  // only while live work runs on it at 10 % or less, red once it's out.
+  const liveOn = (accountId: string) => props.sessions.filter((s) => s.account_id === accountId && isActiveStatus(s.status)).length;
   const accountsCard = (
     <Section title="Apps" icon={<IconUser />} sub="who starts work here" testId="project-accounts">
       <ProjectDefaultAccount project={project} accounts={props.accounts} onChanged={props.onStopped} />
@@ -233,7 +241,7 @@ export function ProjectOverview(props: ProjectPanelProps) {
                 disabled={!ready}
                 title={ready ? launchSettingsName(recipe.name) : "Needs sign-in first"}
                 onClick={() => launch(recipe)}
-                className="flex w-full items-center gap-2.5 rounded-lg border border-hairline bg-surface-2 px-3 py-2 text-left text-meta text-ink outline-none hover:border-accent/40 focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-60"
+                className="flex w-full items-center gap-2.5 rounded-lg bg-surface-2 px-3 py-2 text-left text-meta text-ink outline-none hover:bg-surface-3 focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-60"
               >
                 <CliAppMark tool={recipe.provider} folderId={recipe.account_id} folder={recipe.account_label} size={20} ring="var(--color-surface-2)" />
                 <span className="min-w-0 flex-1 truncate font-medium">
@@ -241,8 +249,9 @@ export function ProjectOverview(props: ProjectPanelProps) {
                   {/* An app with several launch settings: say which. */}
                   {ranked.filter((other) => other.recipe.account_id === recipe.account_id).length > 1 && <span className="font-normal text-muted"> · {launchSettingsName(recipe.name)}</span>}
                 </span>
-                {usual && <span className="rounded-md bg-accent-soft px-1.5 py-0.5 text-label font-semibold text-accent-hi">Usual</span>}
-                {Number.isFinite(left) && <span className={"text-label tabular-nums " + (left <= 25 ? "text-warning" : "text-muted")}>{Math.round(left)}% left</span>}
+                {/* A fact (L0): the neutral tag, never the accent. */}
+                {usual && <span className="rounded-md bg-surface-3 px-1.5 py-0.5 text-label font-medium text-ink-2" data-testid="project-launch-usual">Usual</span>}
+                {Number.isFinite(left) && <RoomWords left={left} live={liveOn(recipe.account_id)} />}
               </button>
             </li>
           );
@@ -254,7 +263,7 @@ export function ProjectOverview(props: ProjectPanelProps) {
   const checkoutsCard =
     checkouts.size > 1 ? (
       <Section title="Checkouts" icon={<IconGit />} sub={`${checkouts.size} folders this project's sessions worked in`} className="@min-[700px]:col-span-2" testId="project-checkouts">
-        <ul className="flex flex-col divide-y divide-hairline">
+        <ul className="flex flex-col">
           {[...checkouts].map(([path, entry]) => (
             <li key={path} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-meta">
               <span className="font-mono text-ink" title={path}>
@@ -289,6 +298,17 @@ export function ProjectOverview(props: ProjectPanelProps) {
         onAllSessions={() => document.getElementById("page-tab-sessions")?.click()}
       />
     </div>
+  );
+}
+
+/** An App's room on a launch row, the level in its words (AJ-E1550):
+ * muted while calm or a note, amber at L2, red and "Out" at L3. */
+function RoomWords({ left, live }: { left: number; live: number }) {
+  const tone = roomTone(left, live);
+  return (
+    <span className={"text-label tabular-nums " + (tone.level >= 2 ? `font-semibold ${tone.text}` : "text-muted")} data-level={tone.level} data-testid="project-launch-room">
+      {left <= 0 ? "Out" : `${Math.round(left)}% left`}
+    </span>
   );
 }
 

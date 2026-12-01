@@ -504,3 +504,44 @@ fn a_reviewer_at_its_own_read_level_waits_on_the_person_for_its_verdict() {
         "the person's Approve is still theirs"
     );
 }
+
+/// AJ-E3706 (G5): an agent's `task_update` to done with a note, through the
+/// bridge, writes the note beside the status (no new tool, no schema
+/// change), and the feed's task item quotes it.
+#[test]
+fn a_done_with_a_note_is_quoted_on_the_feeds_task_item() {
+    let lab = Lab::new();
+    let (_b, builder) = lab.agent("s-b", "Builder");
+    let id = task(&lab, "Wire the export button");
+    claim(&lab, &builder, &id);
+    let done = lab.call(
+        &builder,
+        Call::TaskUpdate,
+        Args {
+            task_change: Some(TaskUpdateArgs {
+                task: id.clone(),
+                status: Some("done".into()),
+                note: Some("CSV and JSON both covered.".into()),
+                ..TaskUpdateArgs::default()
+            }),
+            ..Args::default()
+        },
+    );
+    assert!(done.result.is_some(), "{done:?}");
+    let page = juggler_app::features::feed::commands::feed_page_impl(
+        &lab.state,
+        &juggler_app::paging::PageRequest::default(),
+        &juggler_app::features::feed::dto::FeedFiltersInfo::default(),
+    )
+    .unwrap();
+    let item = page
+        .items
+        .iter()
+        .find(|item| item.kind == "task_done")
+        .expect("the task's done item");
+    assert_eq!(item.subject, "Wire the export button");
+    assert_eq!(
+        item.facts.note.as_deref(),
+        Some("CSV and JSON both covered.")
+    );
+}

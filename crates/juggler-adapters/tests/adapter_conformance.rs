@@ -58,6 +58,16 @@ fn jsonl_files(dir: &Path) -> Vec<PathBuf> {
 struct Claude;
 
 impl Subject for Claude {
+    fn task_list_call(&self) -> Option<(&'static str, serde_json::Value)> {
+        Some((
+            "TodoWrite",
+            serde_json::json!({"todos": [
+                {"content": "a", "status": "completed"},
+                {"content": "b", "status": "pending"},
+            ]}),
+        ))
+    }
+
     fn switchable(&self) -> bool {
         true
     }
@@ -218,6 +228,16 @@ fn codex_rollout(state_dir: &Path, n: u32, lines: &[serde_json::Value]) -> Strin
 }
 
 impl Subject for Codex {
+    fn task_list_call(&self) -> Option<(&'static str, serde_json::Value)> {
+        Some((
+            "update_plan",
+            serde_json::json!({"plan": [
+                {"step": "a", "status": "completed"},
+                {"step": "b", "status": "pending"},
+            ]}),
+        ))
+    }
+
     fn switchable(&self) -> bool {
         true
     }
@@ -388,6 +408,16 @@ fn opencode_db(state_dir: &Path) -> PathBuf {
 }
 
 impl Subject for OpenCode {
+    fn task_list_call(&self) -> Option<(&'static str, serde_json::Value)> {
+        Some((
+            "todowrite",
+            serde_json::json!({"todos": [
+                {"content": "a", "status": "completed"},
+                {"content": "b", "status": "pending"},
+            ]}),
+        ))
+    }
+
     fn adapter(&self, sandbox: &Sandbox) -> Box<dyn HarnessAdapter> {
         let version = match self.0 {
             Line::V1 => "1.19.3",
@@ -711,6 +741,16 @@ impl Subject for Grok {
 struct ZCode;
 
 impl Subject for ZCode {
+    fn task_list_call(&self) -> Option<(&'static str, serde_json::Value)> {
+        Some((
+            "TodoWrite",
+            serde_json::json!({"todos": [
+                {"content": "a", "status": "completed"},
+                {"content": "b", "status": "pending"},
+            ]}),
+        ))
+    }
+
     fn adapter(&self, sandbox: &Sandbox) -> Box<dyn HarnessAdapter> {
         let engine = zcode_fixture::app(&sandbox.bin.join("Applications"), "dev.zcode.app");
         Box::new(

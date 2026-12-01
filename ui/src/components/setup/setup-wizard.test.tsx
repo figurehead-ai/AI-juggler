@@ -282,10 +282,10 @@ describe("0.5.1 F48: a bring-in that needs sign-ins stays on Sign in", () => {
     seam("__AIJ_OS_PROMPTS__", [prompt("accessibility", "not_asked")]);
     render(<SetupWizard openLoginTerminal={() => {}} onClose={() => {}} />);
     await screen.findByTestId("first-run-found");
-    // 0.5.1 F50 (BTN-3): Finish later, the links, Skip this step, then
-    // Bring in, last.
+    // 0.5.1 F50 (BTN-3): Finish later, AJ-E3619's Other ways to add (one
+    // menu for the three links), Skip this step, then Bring in, last.
     await waitFor(() => expect(footOrder().at(-1)).toBe("Bring in 2 apps"));
-    expect(footOrder()).toEqual(["Finish later", "Set up a new app instead", "Add from another folder…", "Look again", "Skip this step", "Bring in 2 apps"]);
+    expect(footOrder()).toEqual(["Finish later", "Other ways to add", "Skip this step", "Bring in 2 apps"]);
     const fold = document.querySelector<HTMLButtonElement>("[data-testid=first-run-more-options] button[aria-expanded=false]");
     if (fold) fireEvent.click(fold);
     fireEvent.click(within(screen.getByTestId("first-run-placement-copy")).getByRole("radio"));

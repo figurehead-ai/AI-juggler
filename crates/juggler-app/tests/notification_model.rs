@@ -142,6 +142,7 @@ fn asks(session_id: &str) -> NeedInput {
             ..NoticeTarget::default()
         },
         action: Some("open".to_owned()),
+        ..NeedInput::default()
     }
 }
 
@@ -370,7 +371,13 @@ fn the_count_is_the_same_on_the_bell_the_badge_and_the_menu_bar_item() {
     );
     let summary = views::summary_now(&state);
     let needs = centre::open_needs(&state.storage.lock().unwrap(), now, tray::NEEDS_LISTED);
-    let menu = tray::build(summary.count, &needs, &OpenNowInput::default(), now);
+    let menu = tray::build(
+        summary.count,
+        &needs,
+        &OpenNowInput::default(),
+        now,
+        &|_| false,
+    );
     assert_eq!(summary.count, 2, "the bell");
     assert_eq!(menu.title.as_deref(), Some("2"), "the menu-bar item");
     assert_eq!(
@@ -382,7 +389,7 @@ fn the_count_is_the_same_on_the_bell_the_badge_and_the_menu_bar_item() {
     // from the same count, on the same state.
     let floor = juggler_app::features::floor::rebuild(&state).unwrap();
     assert_eq!(floor.needs, summary.count, "the Floor");
-    assert_eq!(menu.lines.iter().filter(|line| matches!(line, tray::TrayLine::Item { id, .. } if id.starts_with(tray::NOTICE_PREFIX))).count(), 2);
+    assert_eq!(menu.lines.iter().filter(|line| matches!(line, tray::TrayLine::Need { id, .. } if id.starts_with(tray::NOTICE_PREFIX))).count(), 2);
 }
 
 #[test]
@@ -458,7 +465,7 @@ fn needs_you_is_worked_out_in_the_backend_with_no_window() {
             .filter(|row| !row.snoozed)
             .count();
         let listed = centre::open_needs(&storage, at, tray::NEEDS_LISTED);
-        let menu = tray::build(bell, &listed, &state.notifier.open_now(), at);
+        let menu = tray::build(bell, &listed, &state.notifier.open_now(), at, &|_| false);
         let badge = juggler_platform::system::badge_value(bell);
         (bell, u32::try_from(rail).unwrap(), menu.title, badge)
     };
@@ -929,6 +936,180 @@ fn needs_you_is_worked_out_from_every_source() {
     assert_eq!(room.title, "Your Mac is under pressure");
 }
 
+/// H33 (0.5.4): the room need carries This Mac's critical pressure as a
+/// fact, so its level is the top bar's and This Mac's: under pressure it
+/// is broken (3), tight it waits (2). The stored notice says it, and a
+/// change of level alone is written (the tick's signature includes it).
+#[test]
+fn the_room_need_is_broken_under_pressure_and_waits_when_tight() {
+    let dir = tempfile::tempdir().unwrap();
+    let state = app_state(dir.path());
+    let now = Timestamp::now().millis();
+    let level_of = |summary: &str| {
+        let mut sources = needs::NeedSources::default();
+        let mut mac = pressed_mac("s-none");
+        mac.machine.summary.level = summary.to_owned();
+        sources.this_mac = Some(mac);
+        let (needs, _) = needs::work_out(&sources, &HashSet::<String>::new());
+        let room = needs
+            .iter()
+            .find(|need| need.key == "room")
+            .unwrap()
+            .clone();
+        assert_eq!(room.facts.critical, Some(summary == "pressure"));
+        let storage = state.storage.lock().unwrap();
+        centre::sync_needs(&storage, &[room], now).unwrap();
+        let rows = centre::open_needs(&storage, now, 10);
+        let row = rows.iter().find(|row| row.kind == "room").unwrap();
+        (
+            row.facts.critical,
+            centre::notice_level(row),
+            centre::counted(row),
+        )
+    };
+    assert_eq!(level_of("tight"), (Some(false), 2, true));
+    assert_eq!(level_of("pressure"), (Some(true), 3, true));
+    // Back to tight: the same open notice, its level down again.
+    assert_eq!(level_of("tight"), (Some(false), 2, true));
+    // Other needs store no such fact (their data is unchanged).
+    let storage = state.storage.lock().unwrap();
+    centre::sync_needs(&storage, &[asks("a")], now).unwrap();
+    let rows = centre::open_needs(&storage, now, 10);
+    assert_eq!(
+        rows.iter()
+            .find(|row| row.kind == "asks")
+            .unwrap()
+            .facts
+            .critical,
+        None
+    );
+}
+
+/// H36 (0.5.4): a session's stuck state is AI Juggler's guess (the
+/// AJ-E405 no-output rule), so its need carries `probably` and every view
+/// says "Probably stuck", as the rail does; a state its tool or its
+/// process reports (an ask, a failure, a limit) carries no such fact. The
+/// tick writes it and the stored notice says it.
+#[test]
+fn a_stuck_need_says_probably_and_a_reported_one_does_not() {
+    let dir = tempfile::tempdir().unwrap();
+    let state = app_state(dir.path());
+    let now = Timestamp::now().millis();
+    let rows = own_rows(
+        &state,
+        dir.path(),
+        &[
+            ("s-stuck", "stuck"),
+            ("s-wait", "waiting_user"),
+            ("s-failed", "failed"),
+            ("s-limit", "quota_blocked"),
+        ],
+    );
+    let sources = needs::NeedSources {
+        sessions: rows,
+        ..needs::NeedSources::default()
+    };
+    let (worked, _) = needs::work_out(&sources, &HashSet::<String>::new());
+    let fact = |key: &str| {
+        worked
+            .iter()
+            .find(|need| need.key == key)
+            .unwrap()
+            .facts
+            .probably
+    };
+    assert_eq!(fact("s:s-stuck"), Some(true));
+    for reported in ["s:s-wait", "s:s-failed", "s:s-limit"] {
+        assert_eq!(fact(reported), None, "{reported}");
+    }
+    // The tick writes it; the window reads it from the stored notice.
+    assert!(needs::refresh_from(&state, &sources, now));
+    let storage = state.storage.lock().unwrap();
+    let stored = centre::open_needs(&storage, now, 10);
+    let of = |kind: &str| stored.iter().find(|row| row.kind == kind).unwrap();
+    assert_eq!(of("stuck").facts.probably, Some(true));
+    for kind in ["asks", "failed", "limit"] {
+        assert_eq!(of(kind).facts.probably, None, "{kind}");
+    }
+}
+
+/// H37 (0.5.4): another app's session that asks, as AI Juggler inferred
+/// it (from its transcript's tail, AJ-E2107: the conversation's
+/// `probably`), carries `probably` on its need, so a project's row and
+/// page say "Probably asks you" as the rail does, and its title hedges;
+/// one its tool reported (its hooks said it asks) carries none, nor does
+/// a done one. The tick writes the fact and the stored notice says it.
+#[test]
+fn an_inferred_ask_says_probably_and_a_reported_one_does_not() {
+    let dir = tempfile::tempdir().unwrap();
+    let state = app_state(dir.path());
+    let now = Timestamp::now().millis();
+    let mut inferred = theirs("c-guess", "Claude app", "claude-desktop", Some("asks_you"));
+    inferred.probably = true;
+    let reported = theirs("c-said", "Claude app", "claude-desktop", Some("asks_you"));
+    let mut done = theirs("c-done", "Codex", "codex-desktop", Some("done_review"));
+    done.probably = true;
+    let sources = needs::NeedSources {
+        conversations: vec![inferred, reported, done],
+        ..needs::NeedSources::default()
+    };
+    let (worked, _) = needs::work_out(&sources, &HashSet::<String>::new());
+    let need = |key: &str| worked.iter().find(|need| need.key == key).unwrap();
+    assert_eq!(need("c:acct-x/c-guess").facts.probably, Some(true));
+    assert_eq!(
+        need("c:acct-x/c-guess").title,
+        "“c-guess” probably needs your reply"
+    );
+    assert_eq!(need("c:acct-x/c-said").facts.probably, None);
+    assert_eq!(need("c:acct-x/c-said").title, "“c-said” needs your reply");
+    assert_eq!(
+        need("c:acct-x/c-done").facts.probably,
+        None,
+        "only an ask is guessed"
+    );
+    // The tick writes it; the window reads it from the stored notice.
+    assert!(needs::refresh_from(&state, &sources, now));
+    let storage = state.storage.lock().unwrap();
+    let stored = centre::open_needs(&storage, now, 10);
+    let of = |id: &str| {
+        stored
+            .iter()
+            .find(|row| row.target.conversation_id.as_deref() == Some(id))
+            .unwrap()
+    };
+    assert_eq!(of("c-guess").facts.probably, Some(true));
+    assert_eq!(of("c-said").facts.probably, None);
+}
+
+/// H37: the tick's change check holds the fact: an ask that turns from
+/// inferred to reported (its tool's hooks came on) is a change, written.
+#[test]
+fn an_ask_turning_reported_is_a_change_for_the_tick() {
+    let dir = tempfile::tempdir().unwrap();
+    let state = app_state(dir.path());
+    let now = Timestamp::now().millis();
+    let mut asks = theirs("c-ask", "Claude app", "claude-desktop", Some("asks_you"));
+    asks.probably = true;
+    let mut sources = needs::NeedSources {
+        conversations: vec![asks],
+        ..needs::NeedSources::default()
+    };
+    assert!(needs::refresh_from(&state, &sources, now));
+    assert!(
+        !needs::refresh_from(&state, &sources, now + 1),
+        "nothing changed"
+    );
+    sources.conversations[0].probably = false;
+    assert!(
+        needs::refresh_from(&state, &sources, now + 2),
+        "reported now"
+    );
+    let storage = state.storage.lock().unwrap();
+    let stored = centre::open_needs(&storage, now + 2, 10);
+    assert_eq!(stored[0].facts.probably, None);
+    assert_eq!(stored[0].title, "“c-ask” needs your reply");
+}
+
 /// AJ-E2506 R3: what is open now, by app, from the same tick: AI
 /// Juggler's sessions that work or ask, other apps' live ones in the
 /// foreground (an app turned off left out), most first; a snoozed ask
@@ -955,7 +1136,7 @@ fn open_now_is_counted_by_app_in_the_backend() {
     assert_eq!(open.total, 8);
     assert_eq!(open.apps[0].count, 3);
     // The menu-bar item lists them as worked out.
-    let menu = tray::build(0, &[], &open, 0);
+    let menu = tray::build(0, &[], &open, 0, &|_| false);
     assert!(menu.lines.contains(&tray::TrayLine::Heading {
         text: "Open now · 8 · 2 working".to_owned()
     }));
@@ -1186,7 +1367,13 @@ fn a_wait_shows_in_needs_you_at_once_whatever_the_threshold() {
     let listed = centre::open_needs(&state.storage.lock().unwrap(), now, tray::NEEDS_LISTED);
     assert_eq!(listed.len(), 1, "Needs you");
     assert_eq!(listed[0].title, "“s-wait” needs your reply");
-    let menu = tray::build(summary.count, &listed, &state.notifier.open_now(), now);
+    let menu = tray::build(
+        summary.count,
+        &listed,
+        &state.notifier.open_now(),
+        now,
+        &|_| false,
+    );
     assert_eq!(menu.title.as_deref(), Some("1"), "the menu-bar count");
     assert_eq!(
         juggler_platform::system::badge_value(summary.count),
@@ -1382,7 +1569,7 @@ fn the_badge_and_the_menu_bar_item_follow_every_change() {
         let notices = menu
             .lines
             .iter()
-            .filter(|line| matches!(line, tray::TrayLine::Item { id, .. } if id.starts_with(tray::NOTICE_PREFIX)))
+            .filter(|line| matches!(line, tray::TrayLine::Need { id, .. } if id.starts_with(tray::NOTICE_PREFIX)))
             .count();
         assert_eq!(notices, 2);
     }

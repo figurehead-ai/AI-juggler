@@ -94,16 +94,15 @@ it("a desktop profile and its folder are one row, by evidence; an uncertain one 
   expect(screen.getAllByTestId("first-run-row")).toHaveLength(4);
 });
 
-it("every row has a Desktop and/or Terminal chip (F1)", async () => {
+it("every row says where it's used: Desktop app and/or Terminal (F1; AJ-E3619: words in its help line, not chips)", async () => {
   render(<FirstRun mode="first-run" onDone={() => null} openLoginTerminal={() => null} />);
   await screen.findByTestId("first-run-found");
   await waitFor(() => expect(rowWith("Claude app · work")).toBeDefined());
   for (const row of screen.getAllByTestId("first-run-row")) {
-    const chips = within(row).queryAllByTestId("first-run-chip").map((chip) => chip.textContent);
-    expect(chips.length, row.textContent ?? "").toBeGreaterThan(0);
+    expect(within(row).getByTestId("first-run-status").textContent, row.textContent ?? "").toMatch(/^(Desktop app and terminal|Desktop app|Terminal) · /);
   }
   // Seen in no desktop app: its tool's terminal folder.
-  expect(within(rowWith("team-a")!).getAllByTestId("first-run-chip").map((chip) => chip.textContent)).toEqual(["Terminal"]);
+  expect(within(rowWith("team-a")!).getByTestId("first-run-status").textContent).toMatch(/^Terminal · /);
 });
 
 it("an uncertain pairing offers Choose its folder…, for an App and before it's added (F2)", async () => {
@@ -164,7 +163,7 @@ describe("F35: every desktop profile is a row in its tool's group", () => {
     await waitFor(() => expect(rowWith("Claude app · design")).toBeDefined());
     const design = rowWith("Claude app · design")!;
     expect(design.closest("[data-testid=first-run-group-claude-code]")).not.toBeNull();
-    expect(within(design).getAllByTestId("first-run-chip").map((chip) => chip.textContent)).toEqual(["Desktop"]);
+    expect(within(design).getByTestId("first-run-status").textContent).toMatch(/^Desktop app · /);
     expect(within(design).getByRole<HTMLInputElement>("checkbox").checked).toBe(false);
     expect(design.textContent).toContain("Open now");
     expect(screen.queryByTestId("first-run-desktop")).toBeNull();

@@ -23,3 +23,18 @@ passed). Vitest: `ui/src/screens/settings/ai/models-pane.test.tsx`, `models-bot-
 
 Left, so the task stays IN-PROGRESS: the walk batch (the offer card, the Settings rows, the refusal
 in both themes) and one real Remove, which needs the maintainer's yes to one download.
+
+## Real lab walk, 0.5.4 (2026-11-30, Sonnet; Opus to verify)
+
+Build: Dev debug lab-bridge .app built here from release/0.5.4 at e0880bdfc (`scripts/build_dev_app.sh lab`; the About line reads "0.5.0 · Dev", the workspace version string). Lab: `lab_scenario.sh setup FL1` in a throwaway home under /tmp (generic fixtures), the Dev app driven by its pid through the guarded `lab_drive` (Mac was in use by the maintainer at first; the driver waited for 20 s of idle before it brought Dev forward). The one approved download: Qwen3 1.7B (`qwen3-1-7b-q8`, nightly.json: size_bytes 1834426016, sha256 061b54da...cb1a), through AI Juggler's own Download button, nothing else fetched. Captures (all opened by eye, no real names or home paths): `../../AJ-E3813/captures/walk054-models-*.jpg`.
+
+| Req | Step (exact) | Threshold | Observed (exact words) | Verdict |
+|---|---|---|---|---|
+| R5 Settings total and size | read Installed after the download | total and each size, Remove per model | "Installed 1 downloaded", "AI models use 1.8 GB on this Mac", "45.2 GB free", row "Qwen3 1.7B · Downloaded Nov 30 · used by nothing now · 1.8 GB" with a Remove button, "One downloaded model covers every job it passes. Clear cache never removes it." (dark [4](../AJ-E3813/captures/walk054-models-4-installed-rows-dark.jpg), light [5](../AJ-E3813/captures/walk054-models-5-installed-rows-light.jpg)) | PASS |
+| R5 Remove asks first | pressed Remove | says what it frees and that it can be undone | "Remove Qwen3 1.7B? Frees 1.8 GB. Jobs only it could do go back to their plain version. You can download it again from Other tested models." with "Keep it" and "Remove · 1.8 GB" ([7](../AJ-E3813/captures/walk054-models-7-remove-confirm-light.jpg)) | PASS |
+| R5 Keep it | pressed Keep it | nothing removed | the .gguf and .json still in ai-models; the row still read "Downloaded Nov 30 · used by nothing now" | PASS |
+| R5 a real Remove on the real Mac | pressed Remove, then "Remove · 1.8 GB" at 11:55:50 UTC | file gone, disk back | ai-models folder listing empty at once ("total 0"); Installed "Nothing downloaded yet", "AI models use 0 GB", "47 GB free", "No models yet. Every job keeps its plain version until you download one."; df 45146656 KB to 46843240 KB (within 5 MB of the 46848276 KB before the download); Qwen offer back with "Download Qwen3 1.7B · 1.8 GB" (dark [8](../AJ-E3813/captures/walk054-models-8-after-remove-installed-empty-dark.jpg), light [9](../AJ-E3813/captures/walk054-models-9-after-remove-offer-light.jpg), dark [10](../AJ-E3813/captures/walk054-models-10-after-remove-offer-dark.jpg)) | PASS |
+| R3 the approval card seen, both themes | needs a second model's Download pressed | | not pressed (blocked, a second model is a second download beyond the one approved) | PENDING (needs the maintainer's yes) |
+| R4 refusal below size plus 10 GB | needs a nearly full disk | | not walked: no disk-limited fixture, the shared Mac's disk was not filled | PENDING (needs a disk-limited volume) |
+| Clear cache leaves the model | not pressed | | the page says "Clear cache never removes it."; button not pressed | NOT WALKED |
+| Offer card seen, both themes | read the Qwen card before the download | size, what it adds, stays on the Mac | card text "A small AI from the Qwen team, 1.8 GB, runs only on this Mac", "Private: nothing you ask leaves this Mac", "Remove it any time" (dark 1, light 9, dark 10) | PASS (the a11y gate NOT RUN) |

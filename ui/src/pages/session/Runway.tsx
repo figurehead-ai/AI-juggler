@@ -12,6 +12,7 @@
 import type { JSX, ReactNode } from "react";
 import { Card } from "../../components/primitives";
 import { runwayLines } from "../../components/AccountRunway";
+export { runwayMark } from "../../components/AccountRunway";
 import type { AccountInfo } from "../../types/generated/AccountInfo";
 import type { QuotaDisplayData } from "../../lib/ipc/quota";
 import { CardTitle } from "./CardTitle";

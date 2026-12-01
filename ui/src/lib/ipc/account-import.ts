@@ -84,16 +84,15 @@ export async function accountImport(
       files_copied: inPlace ? 0 : degraded ? 8 : 128,
       bytes_copied: inPlace ? 0 : degraded ? 6_000_000 : 46_000_000,
       folders: degraded
-        ? [{ name: "settings.json", bytes: 60 }, { name: ".credentials.json", bytes: 40 }]
+        ? [{ name: "settings.json", bytes: 60 }]
         : [
             { name: "projects/", bytes: 40_000_000 },
             { name: "settings.json", bytes: 60 },
-            { name: ".credentials.json", bytes: 40 },
           ],
       degraded,
       skipped: degraded
-        ? ["projects/ (37.3 GiB history — skipped at your choice)", "shell-snapshots/ (rebuildable cache)"]
-        : ["shell-snapshots/ (rebuildable cache)", "statsig/ (rebuildable cache)"],
+        ? [".credentials.json (your sign-in — it stays with the original; this account signs in once)", "projects/ (37.3 GiB history — skipped at your choice)", "shell-snapshots/ (rebuildable cache)"]
+        : [".credentials.json (your sign-in — it stays with the original; this account signs in once)", "shell-snapshots/ (rebuildable cache)", "statsig/ (rebuildable cache)"],
       login: inPlace ? "logged_in" : "logged_out",
       login_note: inPlace
         ? null
@@ -126,7 +125,6 @@ export async function sourceInspect(
         folders: [
           { name: "projects/", bytes: 40_000_000 },
           { name: "settings.json", bytes: 60 },
-          { name: ".credentials.json", bytes: 40 },
         ],
         truncated: false,
         ceiling_bytes: 2_147_483_648,
@@ -134,6 +132,7 @@ export async function sourceInspect(
         already_managed: false,
         login: "logged_in",
         keychain_bound: true,
+        kept_back: [],
       }
     );
   }

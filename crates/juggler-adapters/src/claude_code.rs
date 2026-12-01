@@ -616,6 +616,18 @@ impl ToolInventory for ClaudeCodeAdapter {
 }
 
 impl ToolTranscripts for ClaudeCodeAdapter {
+    // AJ-E3708: the `Stop` hook's closing words, the transcript, and the
+    // task list (`TodoWrite`'s, or the task tools' files beside it).
+    crate::task_lists::declare_excerpts!(
+        juggler_adapter::excerpts::ExcerptSources::TURN_END_HOOK
+            .union(juggler_adapter::excerpts::ExcerptSources::HISTORY)
+            .union(juggler_adapter::excerpts::ExcerptSources::TASK_LIST)
+            .union(juggler_adapter::excerpts::ExcerptSources::SHIPPED),
+        ["TodoWrite"]
+    );
+    fn task_list(&self, transcript: &Path) -> Option<juggler_adapter::excerpts::TaskTally> {
+        crate::claude_tasks::list_of(transcript)
+    }
     fn reports_activity(&self) -> bool {
         true
     }
@@ -809,6 +821,13 @@ impl ToolHandover for ClaudeCodeAdapter {
 }
 
 impl ToolRuntime for ClaudeCodeAdapter {
+    fn slash_commands(
+        &self,
+        config_dir: &Path,
+        cwd: Option<&Path>,
+    ) -> Vec<juggler_adapter::runtime::compose::SlashCommand> {
+        crate::claude_commands::slash_commands(config_dir, cwd)
+    }
     fn host_family(&self) -> Option<&dyn juggler_adapter::live::HostFamily> {
         Some(&crate::claude_app_family::ClaudeAppFamily)
     }

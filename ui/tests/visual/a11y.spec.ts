@@ -257,7 +257,7 @@ for (const theme of ["dark", "light"] as const) {
     // its Settings tab (an App's page has tabs).
     await page.getByTestId("profile-open").first().click();
     await page.getByRole("tablist", { name: "App tabs" }).getByRole("tab", { name: "Settings", exact: true }).click();
-    await expect(page.getByTestId("account-tier-toggles")).toBeVisible();
+    await expect(page.getByTestId("account-cleanup-toggle")).toBeVisible();
     const results = await new AxeBuilder({ page })
       .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
       .analyze();
@@ -920,9 +920,13 @@ for (const theme of ["dark", "light"] as const) {
     const chooserScan = await new AxeBuilder({ page })
       .include("[data-testid='switch-flow']")
       .analyze();
-    // Hide them: the "show one anyway" list, and the explainer open.
+    // Hide them: the "show one anyway" list, and the keys' explainer open
+    // (its own: the page under the dialog has one too since AJ-E3404,
+    // d9aef861d, an ended session's "What does this mean?" in the
+    // composer's spot, and the dialog another for what's carried).
     await page.getByTestId("switch-keys-hide").check();
-    await page.getByText("What does this mean?").first().click();
+    await page.getByTestId("switch-keys").getByRole("button", { name: "What does this mean?" }).click();
+    await expect(page.getByTestId("switch-keys").getByTestId("switch-learn-more")).toBeVisible();
     await expect(page.getByTestId("switch-keys-items")).toBeVisible();
     const itemsScan = await new AxeBuilder({ page })
       .include("[data-testid='switch-flow']")
@@ -1118,15 +1122,14 @@ for (const theme of ["dark", "light"] as const) {
     await expect(page.getByRole("heading", { name: "New project" })).toBeVisible();
     const confirmed = await scanSeriousWithConfirm(page);
     expect(confirmed).toHaveLength(0);
-    // Arrow keys move across the tiles with VISIBLE focus; Enter picks.
-    // Tile order (recency): ai-juggler, sacrificial, storefront, Choose.
-    await page.getByRole("button", { name: /Choose folder/ }).focus();
-    await page.keyboard.press("ArrowLeft");
-    await expect(page.getByRole("button", { name: /Work in storefront/ })).toBeFocused();
-    await page.keyboard.press("ArrowLeft");
-    await expect(page.getByRole("button", { name: /Work in sacrificial/ })).toBeFocused();
-    await page.keyboard.press("ArrowLeft");
-    await expect(page.getByRole("button", { name: /Work in ai-juggler/ })).toBeFocused();
+    // AJ-E3619 rank 24: the folders are one radio group (recency order:
+    // ai-juggler, sacrificial, storefront), the newest chosen; the arrows
+    // move the choice, Return continues with it.
+    await page.getByRole("radio", { name: "ai-juggler" }).focus();
+    await page.keyboard.press("ArrowDown");
+    await expect(page.getByRole("radio", { name: "sacrificial" })).toBeFocused();
+    await page.keyboard.press("ArrowUp");
+    await expect(page.getByRole("radio", { name: "ai-juggler" })).toBeChecked();
     await page.keyboard.press("Enter");
     // 0.5.1 F68: New session opens on that folder; its start, from the
     // keyboard, launches (preview mode's honest error proves it arrived).
@@ -1230,12 +1233,16 @@ for (const theme of ["dark", "light"] as const) {
     await expect(page.getByTestId("provider-cards")).toBeVisible();
     const confirmed = await scanSeriousWithConfirm(page);
     expect(confirmed).toHaveLength(0);
-    // Keyboard operable: focusing a card's action and pressing Enter
-    // runs it (Add account opens for that tool) — cards are real
-    // buttons, not click-only divs.
-    const codex = page.locator("button[data-testid='provider-choose']").nth(1);
-    await codex.focus();
-    await expect(codex).toBeFocused();
+    // Keyboard operable (AJ-E3619): the cards are one radio group, the
+    // arrows choose, and Continue goes on for the chosen tool — real
+    // controls, not click-only divs.
+    const first = page.getByRole("radiogroup", { name: "Which tool" }).getByRole("radio").first();
+    await first.focus();
+    await expect(first).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    const go = page.getByTestId("provider-continue");
+    await expect(go).toHaveText("Continue with Codex");
+    await go.focus();
     await page.keyboard.press("Enter");
     await expect(page.getByTestId("first-run")).toHaveAttribute("data-mode", "add");
     await expect(page.getByTestId("first-run-fresh-name")).toHaveValue("Codex");
@@ -1309,6 +1316,7 @@ for (const theme of ["dark", "light"] as const) {
           already_managed: false,
           login: "logged_in",
           keychain_bound: true,
+          kept_back: [],
         };
         localStorage.setItem("aij.theme", t);
         sessionStorage.setItem("aij.ready.skipped", "1");
@@ -1323,16 +1331,18 @@ for (const theme of ["dark", "light"] as const) {
     // Add from another folder… in the wizard's foot (0.5.1 F47).
     await page.getByTestId("welcome-get-started").click();
     await expect(page.getByTestId("setup-wizard")).toHaveAttribute("data-step", "apps");
-    await page.getByRole("button", { name: "Add from another folder…" }).click();
+    // AJ-E3619 rank 5: it is in the wizard's "Other ways to add" menu.
+    await page.getByRole("button", { name: /Other ways to add/ }).click();
+    await page.getByRole("menuitem", { name: "Add from another folder…" }).click();
     const panel = page.getByTestId("first-run-folder-check");
     await expect(panel).toBeVisible();
-    await panel.getByText("What's in it").click();
-    // The breakdown is a real list with items a screen reader counts.
+    // AJ-E3619 rank 16: what it copies is in view (no fold); a real list
+    // with items a screen reader counts.
     const breakdown = page.getByTestId("source-breakdown");
     await expect(breakdown).toBeVisible();
     expect(await breakdown.locator("li").count()).toBeGreaterThan(0);
     // Sizes are text (never colour-only).
-    await expect(panel).toContainText("projects/");
+    await expect(breakdown).toContainText("projects/");
     const confirmed = await scanSeriousWithConfirm(page);
     expect(confirmed).toHaveLength(0);
     // A rejected folder announces itself (role=alert) and stays axe-clean.
@@ -1373,13 +1383,16 @@ for (const theme of ["dark", "light"] as const) {
     await page.getByTestId("account-menu").first().click();
     await page.getByRole("menuitem", { name: "Edit launch settings" }).click();
     await page.getByTestId("recipe-env-toggle").first().click();
+    // AJ-E3619 (rank 8): the variables are behind their own fold.
+    await page.getByTestId("recipe-env-fold-toggle").first().click();
     await expect(page.getByLabel("Variable name 1")).toHaveValue("CLAUDE_CODE_MAX_OUTPUT_TOKENS");
     await page.getByTestId("expert-hatch").first().click();
     await expect(page.getByTestId("expert-panel").first()).toBeVisible();
     expect(await scanSeriousWithConfirm(page)).toHaveLength(0);
     // D-25: the pack-secrets choice is one link away, in Settings.
     await page.getByTestId("accounts-pack-settings").click();
-    await expect(page.getByRole("group", { name: "Your choice (all tools)" })).toBeVisible();
+    // AJ-E3619 rank 21: the choice for every tool is a radio group of cards.
+    await expect(page.getByRole("radiogroup", { name: "Keys and passwords, for every tool" })).toBeVisible();
     expect(await scanSeriousWithConfirm(page)).toHaveLength(0);
   });
 }
@@ -1873,10 +1886,14 @@ for (const theme of ["dark", "light"] as const) {
     await page.locator('[data-instance-id="sess-6"]').first().click(); // finished
     await page.getByTestId("header-relaunch").click();
     await expect(page.getByTestId("identity-mismatch")).toBeVisible();
-    await expect(page.getByTestId("identity-switch")).toBeFocused();
+    // AJ-E3619 rank 10: focus starts on the chosen card; Tab leaves the
+    // group for Cancel, then the one primary.
+    await expect(page.getByTestId("identity-mismatch").locator("input:checked")).toBeFocused();
     expect(await scanSeriousWithConfirm(page)).toHaveLength(0);
     await page.keyboard.press("Tab");
-    await expect(page.getByTestId("identity-recheck")).toBeFocused();
+    await expect(page.getByTestId("identity-cancel")).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(page.getByTestId("identity-switch")).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(page.getByTestId("identity-mismatch")).toHaveCount(0);
   });
@@ -1930,7 +1947,7 @@ for (const theme of ["dark", "light"] as const) {
     // AJ-E1533: relaunch an ended session from its page header.
     await page.locator('[data-instance-id="sess-6"]').first().click(); // finished
     await page.getByTestId("header-relaunch").click();
-    await expect(page.getByTestId("isolation-worktree")).toBeFocused();
+    await expect(page.getByTestId("isolation-worktree").locator("input")).toBeFocused();
     expect(await scanSeriousWithConfirm(page)).toHaveLength(0);
   });
 }
@@ -2075,8 +2092,8 @@ for (const theme of ["dark", "light"] as const) {
     // AJ-E1536: Delete is in the row's menu.
     await page.getByTestId("page-session-item").first().click({ button: "right" });
     await page.getByTestId("action-delete").click();
-    await expect(page.getByTestId("delete-confirm")).toBeFocused();
-    await expect(page.getByTestId("delete-go")).toBeDisabled();
+    // AJ-E3619 rank 25: Cancel first; one session needs no typed word.
+    await expect(page.getByTestId("delete-cancel")).toBeFocused();
     expect(await scanSeriousWithConfirm(page)).toHaveLength(0);
   });
 }
@@ -2189,13 +2206,16 @@ for (const theme of ["dark", "light"] as const) {
         await expect(page.getByTestId("going-back-27")).toBeFocused();
       }
       if (name === "available") {
-        // The notes box scrolls, and is reachable and named for it.
+        // AJ-E3619 rank 22: Install, then the notes' fold; open, the notes
+        // box scrolls, and is reachable and named for it.
+        await page.getByTestId("update-install").focus();
+        await page.keyboard.press("Tab");
+        await expect(page.getByTestId("update-notes-fold-toggle")).toBeFocused();
+        await page.keyboard.press("Enter");
         const notes = page.getByRole("region", { name: "What's new in 0.2.0" });
         await notes.focus();
         await expect(notes).toBeFocused();
-        await page.getByTestId("update-install").focus();
-        await page.keyboard.press("Tab");
-        await expect(page.getByTestId("update-check")).toBeFocused();
+        expect(await scanSeriousWithConfirm(page)).toHaveLength(0);
       }
       if (name === "failed") {
         await expect(page.getByRole("alert").filter({ hasText: "untouched" })).toBeVisible();
@@ -2210,11 +2230,14 @@ for (const theme of ["dark", "light"] as const) {
       expect(await scanSeriousWithConfirm(page)).toHaveLength(0);
     });
   }
-  for (const [name, status, prompt] of [
-    ["available notice", A11Y_UPDATE_STATES.available, "update-notice"],
-    ["restart prompt", A11Y_UPDATE_STATES["restart-ready"], "update-ready"],
+  // 0.5.4 (D-161): the update is the mark beside the version, its popover
+  // opened from the keyboard; Tab steps into it and out again (no trap).
+  for (const [name, status, label] of [
+    ["available", A11Y_UPDATE_STATES.available, "AI Juggler 0.2.0 is available: review the update"],
+    ["security fix", { ...A11Y_UPDATE_STATES.available, available: { ...A11Y_LONG_NOTES, severity: "security" } }, "AI Juggler 0.2.0 is a security fix: review the update"],
+    ["restart", A11Y_UPDATE_STATES["restart-ready"], "AI Juggler 0.2.0 is installed: restart to update"],
   ] as const) {
-    test(`update ${name} on Home — axe 0 — ${theme}`, async ({ page }) => {
+    test(`update mark ${name} — axe 0 — ${theme}`, async ({ page }) => {
       await page.addInitScript(
         ({ fixture, theme: t, seeded }) => {
           const w = window as unknown as Record<string, unknown>;
@@ -2229,14 +2252,27 @@ for (const theme of ["dark", "light"] as const) {
       await page.emulateMedia({ reducedMotion: "reduce", colorScheme: theme });
       await page.setViewportSize({ width: 1280, height: 800 });
       await page.goto("/");
-      const region = page.getByTestId(prompt);
-      await expect(region).toBeVisible();
-      await expect(region.getByText("Beta", { exact: true })).toBeVisible();
-      // Plain buttons in the page: Tab moves on past them (no trap).
-      const buttons = region.getByRole("button");
-      await buttons.last().focus();
+      const mark = page.getByRole("button", { name: label, exact: true });
+      await expect(mark).toBeVisible();
+      // Keyboard focus opens it (a Tab first, so focus is from the keyboard).
       await page.keyboard.press("Tab");
-      await expect(buttons.last()).not.toBeFocused();
+      await mark.focus();
+      const region = page.getByRole("dialog", { name: /^Update (available|installed)$/ });
+      await expect(region).toBeVisible();
+      await expect(mark).toHaveAttribute("aria-expanded", "true");
+      await expect(region.getByText("Beta", { exact: true })).toBeVisible();
+      const buttons = region.getByRole("button");
+      await page.keyboard.press("Tab");
+      await expect(buttons.first()).toBeFocused();
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("Tab");
+      // Past the last: back on the mark, closed; the next Tab moves on.
+      await expect(mark).toBeFocused();
+      await expect(region).toBeHidden();
+      await page.keyboard.press("Tab");
+      await expect(mark).not.toBeFocused();
+      await mark.click();
+      await expect(region).toBeVisible();
       expect(await scanSeriousWithConfirm(page)).toHaveLength(0);
     });
   }

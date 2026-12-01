@@ -15,6 +15,7 @@ pub(crate) fn born_ms(path: &Path) -> Option<i64> {
     epoch_ms(meta.created().or_else(|_| meta.modified()).ok()?)
 }
 
-fn epoch_ms(at: SystemTime) -> Option<i64> {
+/// A time as epoch ms.
+pub(crate) fn epoch_ms(at: SystemTime) -> Option<i64> {
     i64::try_from(at.duration_since(SystemTime::UNIX_EPOCH).ok()?.as_millis()).ok()
 }

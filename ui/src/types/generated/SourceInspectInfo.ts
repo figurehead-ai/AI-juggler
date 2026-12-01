@@ -42,4 +42,10 @@ login: string,
  * Keychain-bound login (signed in, no credentials file) — the
  * re-login note shows at Confirm-source time (Req.8).
  */
-keychain_bound: boolean, };
+keychain_bound: boolean, 
+/**
+ * R16: what the import keeps back from the source (a sign-in file),
+ * each as the import says it, `path (why)`: Never touched, never
+ * among `folders`.
+ */
+kept_back: Array<string>, };

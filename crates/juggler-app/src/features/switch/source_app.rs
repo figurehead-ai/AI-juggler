@@ -7,7 +7,7 @@
 
 use std::sync::Arc;
 
-use juggler_core::model::{Account, InstanceKind, InstanceRecord};
+use juggler_core::model::{Account, InstanceRecord};
 
 use crate::features::conversations::switch_source::parse_source_key;
 use crate::state::AppState;
@@ -36,19 +36,21 @@ pub(crate) fn source_app_of(
         crate::features::conversations::commands::app_of_conversation(state, account_id, id)
             .unwrap_or_else(|_| juggler_core::storage::cli_app_id(folder))
     } else {
-        // AI Juggler's own: the desktop App it launched in, else its CLI App.
+        // AI Juggler's own: the App its row is filed under (D-159).
         let launched = state
             .storage
             .lock()
             .ok()
             .and_then(|storage| storage.apps().session_apps().ok())
             .and_then(|apps| apps.get(session_id).cloned());
-        crate::features::places::app_of(
+        crate::features::places::session_app(
             &crate::features::places::desktop_apps(state),
-            launched.as_deref(),
-            Some(folder),
-            None,
-            source.kind != InstanceKind::Desktop,
+            &crate::features::places::OwnSession::of(
+                source,
+                launched.as_deref(),
+                Some(folder),
+                account.harness.as_str(),
+            ),
         )
     };
     let name = name_of(state, &id, account);

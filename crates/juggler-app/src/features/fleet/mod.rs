@@ -16,6 +16,9 @@ use crate::error::AppResult;
 use crate::remote::RemoteCommandOutcomeInfo;
 use crate::state::AppState;
 
+#[cfg(test)]
+mod tool_tests;
+
 /// The span the machine totals cover.
 pub const LAST_DAY_MS: i64 = 24 * 60 * 60 * 1000;
 
@@ -69,8 +72,37 @@ pub struct RemoteRecipeOption {
     pub name: String,
     /// The tool's name.
     pub tool: String,
+    /// The tool's id (`claude-code`), for its logo; `None` only when the
+    /// peer sent a name no tool here has (the window then maps the name).
+    pub tool_id: Option<String>,
     /// The account's name there.
     pub account: String,
+}
+
+/// R13: the tool a peer's launch setting names, as its name and id. Every
+/// peer since AJ-E706 sends the tool's id (`claude-code`); a sender that
+/// sent its name instead ("Claude Code") is read by that name. An id this
+/// Mac has no adapter for (a newer peer's tool) is still an id.
+pub(crate) fn remote_tool(
+    registry: &juggler_adapter::AdapterRegistry,
+    sent: &str,
+) -> (String, Option<String>) {
+    use crate::features::tools::display_name;
+    let ids = registry.ids();
+    if ids.iter().any(|id| id.as_str() == sent) {
+        return (display_name(registry, sent), Some(sent.to_owned()));
+    }
+    if let Some(id) = ids
+        .iter()
+        .find(|id| display_name(registry, id.as_str()).eq_ignore_ascii_case(sent.trim()))
+    {
+        return (display_name(registry, id.as_str()), Some(id.to_string()));
+    }
+    let an_id = !sent.is_empty()
+        && sent
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-' || b == b'_');
+    (sent.to_owned(), an_id.then(|| sent.to_owned()))
 }
 
 /// One project a paired Mac knows (its name only — never a path).
@@ -159,11 +191,15 @@ pub fn launch_options_impl(state: &Arc<AppState>) -> AppResult<Vec<LaunchMachine
                 recipes: catalog
                     .recipes
                     .into_iter()
-                    .map(|recipe| RemoteRecipeOption {
-                        tool: crate::features::quota::provider_name(&recipe.provider_id),
-                        id: recipe.recipe_id,
-                        name: recipe.name,
-                        account: recipe.account_label,
+                    .map(|recipe| {
+                        let (tool, tool_id) = remote_tool(&state.registry, &recipe.provider_id);
+                        RemoteRecipeOption {
+                            tool,
+                            tool_id,
+                            id: recipe.recipe_id,
+                            name: recipe.name,
+                            account: recipe.account_label,
+                        }
                     })
                     .collect(),
                 projects: catalog

@@ -608,3 +608,44 @@ fn the_fake_refuses_what_claude_code_refuses() {
     assert_eq!(out.status.code(), Some(1));
     assert!(String::from_utf8_lossy(&out.stderr).contains("already in use"));
 }
+
+/// AJ-E3403: a picture goes inline as an image block (base64) before the
+/// words; a turn of words alone stays a plain string; a picture by file
+/// is refused (this protocol takes the bytes).
+#[test]
+fn a_picture_goes_inline_before_the_words() {
+    use juggler_adapter::runtime::compose::Attachment;
+    let mut codec = Codec::default();
+    let input = TurnInput {
+        attachments: vec![Attachment::Image {
+            media_type: "image/png".into(),
+            data: "iVBORw0KGgo=".into(),
+        }],
+        ..TurnInput::from_user("what is wrong here?")
+    };
+    let (line, _) = codec.turn(input).unwrap();
+    assert_eq!(
+        line["message"]["content"],
+        serde_json::json!([
+            {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": "iVBORw0KGgo="}},
+            {"type": "text", "text": "what is wrong here?"},
+        ])
+    );
+    let mut plain = Codec::default();
+    let (line, _) = plain.turn(TurnInput::from_user("hello")).unwrap();
+    assert_eq!(line["message"]["content"], "hello");
+    let mut by_file = Codec::default();
+    let file = TurnInput {
+        attachments: vec![Attachment::ImageFile {
+            media_type: "image/png".into(),
+            path: "/kit/a.png".into(),
+        }],
+        ..TurnInput::from_user("x")
+    };
+    assert!(by_file.turn(file).is_err());
+    let caps = juggler_adapters::ClaudeCodeAdapter::with_bin("/bin/true")
+        .driven()
+        .unwrap()
+        .compose_caps();
+    assert_eq!(caps.images.map(|images| images.by_file), Some(false));
+}

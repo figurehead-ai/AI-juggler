@@ -12,9 +12,8 @@ import { SWITCHING_GUIDE_URL, switchSetupOpen, type GetItInfo } from "../lib/ipc
 import { errorText } from "../lib/bridge";
 import { trustOpen } from "../lib/ipc/trust";
 import { Disclosure } from "./controls";
+import { Button } from "./primitives";
 
-const BUTTON =
-  "rounded border border-hairline px-2 py-0.5 text-meta text-ink hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent";
 
 /** "Open claude.ai settings", from the page's own address. */
 export function openWords(url: string): string {
@@ -82,37 +81,31 @@ export function TurnOnSteps({
           ))}
         </ul>
       )}
-      <div className="flex flex-wrap items-center gap-1.5">
-        <button
-          type="button"
-          className={BUTTON}
+      <div className="flex flex-wrap items-center gap-4">
+        <Button size="sm" variant="ghost" className="!h-6 !px-0 text-accent-hi hover:!bg-transparent hover:underline"
           aria-expanded={open}
           aria-controls={panel}
           aria-label={`Show me how to turn on ${name}`}
           onClick={toggle}
         >
           Show me how {open ? "▾" : "▸"}
-        </button>
+        </Button>
         {page && (
-          <button
-            type="button"
-            className={BUTTON}
+          <Button size="sm" variant="ghost" className="!h-6 !px-0 text-accent-hi hover:!bg-transparent hover:underline"
             aria-label={`${openWords(page)} (opens in your browser)`}
             onClick={() => void switchSetupOpen(page).catch(say)}
           >
             {openWords(page)} ↗
-          </button>
+          </Button>
         )}
         {onCheckAgain && (
-          <button
-            type="button"
-            className={BUTTON}
+          <Button size="sm" variant="ghost" className="!h-6 !px-0 text-accent-hi hover:!bg-transparent hover:underline"
             disabled={checking}
             aria-label={`Check again for ${name}`}
             onClick={() => void checkAgain()}
           >
             {checking ? "Checking…" : "Check again"}
-          </button>
+          </Button>
         )}
       </div>
       {open && (
@@ -127,9 +120,9 @@ export function TurnOnSteps({
               <pre className="min-w-0 flex-1 whitespace-pre-wrap break-words rounded-lg bg-surface-2 px-3 py-2 font-mono text-meta text-ink" data-testid="turn-on-command">
                 {getIt.command}
               </pre>
-              <button type="button" className={BUTTON} onClick={() => void copy(getIt.command!)} aria-label={`Copy the command for ${name}`} data-testid="turn-on-copy">
+              <Button size="sm" variant="ghost" className="!h-6 !px-0 text-accent-hi hover:!bg-transparent hover:underline" onClick={() => void copy(getIt.command!)} aria-label={`Copy the command for ${name}`} data-testid="turn-on-copy">
                 Copy
-              </button>
+              </Button>
             </div>
           )}
           {copied && (

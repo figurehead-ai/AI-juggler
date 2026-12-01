@@ -10,6 +10,7 @@ import type { RemoteMachineInfo } from "../types/generated/RemoteMachineInfo";
 import { FoldButton, safeId } from "./rail-groups";
 import { STATE_TONE, statusState } from "../lib/rail-items";
 import { SELECTED_FILL } from "./controls/selected";
+import { sessionsCount } from "../lib/session-count-words";
 
 /** The search, applied to a peer's rows. */
 export function filterRemote(rows: RemoteInstanceInfo[], query: string): RemoteInstanceInfo[] {
@@ -131,7 +132,7 @@ export function OtherMacs({
                   onToggle={() => setOpened((current) => new Set([...current, machine.machine_id]))}
                 />
                 <p className="min-w-0 truncate text-meta font-semibold text-ink-2">
-                  {machine.label} <span className="font-normal">· {rows.length} open</span>
+                  {machine.label} <span className="font-normal">· {sessionsCount(rows.length)}</span>
                 </p>
               </div>
             ) : (

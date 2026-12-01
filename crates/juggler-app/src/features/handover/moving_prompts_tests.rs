@@ -85,6 +85,14 @@ fn the_offer_names_each_prompt_a_move_can_cause_until_it_is_primed() {
     let lab = lab();
     let offer = offer_of(&lab.state, &lab.sides, &Scripted::default());
     assert_eq!(offer.prompts, vec![links]);
+    // 0.5.4 H24: and the App its link goes to, so each sheet names it.
+    assert_eq!(
+        offer.prompts_app.as_deref(),
+        lab.sides
+            .target_place
+            .as_ref()
+            .map(|(_, place)| place.app_id.as_str())
+    );
 }
 
 /// The coordinator's rule: an unprimed move never quits an App before
@@ -163,8 +171,63 @@ fn a_declined_prompt_still_moves_and_says_how_to_open_it_without_waiting() {
     );
     assert_eq!(done.open_place_id, Some(target_id(&lab)));
     // Its Undo asks nothing either: back where it was, how to open it said.
+    // 0.5.4 H24: its record names the App Undo's link goes to (where it was).
+    let record = door::moves(&lab.state)
+        .into_iter()
+        .find(|record| record.move_id == done.move_id)
+        .unwrap();
+    assert_eq!(
+        record.prompts_app.as_deref(),
+        lab.sides
+            .source_place
+            .as_ref()
+            .map(|(_, place)| place.app_id.as_str())
+    );
     let undone = undo_with(&lab.state, &done.move_id, &system).unwrap();
     assert_eq!(sheet.asked(), vec![0]);
     assert!(system.sent.lock().unwrap().is_empty());
+    // 0.5.4 H25 (the PL1 walk): no link went, so nothing was expected to
+    // show it open: how to open it is said, never "couldn't see it open".
+    assert!(
+        !undone.words.contains("couldn't see it open"),
+        "{}",
+        undone.words
+    );
+    assert!(
+        undone.words.contains("may not send links to apps yet"),
+        "{}",
+        undone.words
+    );
     assert!(undone.words.contains("Open it from"), "{}", undone.words);
+}
+
+/// 0.5.4 H25: Undo says it couldn't see the conversation open only when
+/// its link went to the App, which was then expected to show it.
+#[test]
+fn undo_says_it_couldn_t_see_it_open_only_when_its_link_went() {
+    use reopen::Reopened;
+    let name = "Claude app · work";
+    let words = |reopened: Reopened| undoing::undone_words(&reopened, name);
+    let not_seen = words(Reopened::NotSeen);
+    assert!(
+        not_seen.contains("couldn't see it open in Claude app · work"),
+        "{not_seen}"
+    );
+    for (reopened, says) in [
+        (Reopened::Seen("its session".into()), "back where it was."),
+        (Reopened::NoLink, "back where it was."),
+        (
+            Reopened::NotSent,
+            "may not send links to apps yet. Open it from Claude app · work's sidebar",
+        ),
+        (
+            Reopened::Failed("Claude app · work didn't finish starting".into()),
+            "wasn't opened in Claude app · work: Claude app · work didn't finish starting",
+        ),
+    ] {
+        let said = words(reopened);
+        assert!(!said.contains("couldn't see it open"), "{said}");
+        assert!(said.contains(says), "{said}");
+        assert!(said.ends_with("Copy details says where."), "{said}");
+    }
 }

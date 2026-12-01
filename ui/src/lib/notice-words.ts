@@ -8,7 +8,7 @@ import type { NoticeInfo } from "../types/generated/NoticeInfo";
 import type { NoticeDigestInfo } from "../types/generated/NoticeDigestInfo";
 import { clock, clocksWhole, hourWords, minutes, resetsWords, whenWords } from "./time-words";
 import { waitingWords } from "./waiting";
-import { brokenParts } from "./attention";
+import { brokenParts, noticeLevel } from "./attention";
 
 /** When something happened: today a time, else its day. */
 export function happenedAt(ms: number, now: number): string {
@@ -110,10 +110,27 @@ export function secondOf(notice: NoticeInfo): { id: Second; label: string } | nu
   return null;
 }
 
-/** A notice's look: an account carrying on with its credits informs
- * (0.3.2), it doesn't warn. */
-export function noticeTone(notice: Pick<NoticeInfo, "kind" | "facts">): ReturnType<typeof toneOf> {
-  return notice.kind === "quota" && notice.facts.credits != null ? "info" : toneOf(notice.kind);
+/** What a notice's tone is read from: its kind and facts, and, for a
+ * need, what its level is worked out from (`noticeLevel`). */
+export type ToneSubject = Pick<NoticeInfo, "kind"> & { facts?: Partial<Pick<NoticeInfo["facts"], "credits" | "sessions" | "critical">> | null; meter?: number | null; needs?: boolean };
+
+/** A notice's look, the one rule every mark reads (the rail, the centre):
+ * an account carrying on with its credits informs (0.3.2), it doesn't
+ * warn. H39 (D-117): a need's hue is its level's (`noticeLevel`, with
+ * `facts.critical`), so its mark and its line never disagree: red at L3
+ * (this Mac at critical pressure, an Account out under a live session),
+ * amber at L2, and an amber kind at L1 (low room nothing live depends
+ * on) a note; a kind's own quiet hue (done, a note, news) stays. An
+ * inferred one (`facts.probably`) keeps its level: its word says
+ * "Probably", the rail's ring is hollow. What already happened (no
+ * need) has its kind's own look. */
+export function noticeTone(notice: ToneSubject): ReturnType<typeof toneOf> {
+  const own = notice.kind === "quota" && notice.facts?.credits != null ? "info" : toneOf(notice.kind);
+  if (!notice.needs) return own;
+  const level = noticeLevel(notice);
+  if (level >= 3) return "err";
+  if (level === 2) return own === "ask" ? "ask" : "warn";
+  return own === "ask" || own === "warn" ? "note" : own;
 }
 
 /** "Remind me at 9:40 PM · a watch": what the reminder button says; it
@@ -122,10 +139,13 @@ export function remindLabel(resetsAtMs: number, now: number = Date.now()): strin
   return `Remind me at ${whenWords(resetsAtMs, now)} · a watch`;
 }
 
-/** A row's look: what its mark says. */
-export function toneOf(kind: string): "ask" | "warn" | "ok" | "err" | "info" {
+/** A row's look: what its mark says. AJ-E3614 (D-117): leftovers, a
+ * Keep alive paused and an App that can't be started here are notes
+ * (L1, `attentionLevel`), never amber. */
+export function toneOf(kind: string): "ask" | "warn" | "note" | "ok" | "err" | "info" {
   if (kind === "asks" || kind === "message" || kind === "task" || kind === "signin") return "ask";
-  if (kind === "quota" || kind === "stuck" || kind === "limit" || kind === "room" || kind === "heavy" || kind === "leftovers" || kind === "cap" || kind === "keep-alive-paused" || kind === "app-not-started") return "warn";
+  if (kind === "leftovers" || kind === "keep-alive-paused" || kind === "app-not-started") return "note";
+  if (kind === "quota" || kind === "stuck" || kind === "limit" || kind === "room" || kind === "heavy" || kind === "cap") return "warn";
   if (kind === "review" || kind === "finished") return "ok";
   if (kind === "failed" || kind === "restarted") return "err";
   return "info";

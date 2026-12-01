@@ -79,6 +79,10 @@ pub struct TranscriptTail<L> {
     hold: LineHold,
     /// The file read so far (inode), to tell a replaced file.
     file: Option<u64>,
+    /// AJ-E805 R3: how many times it took in bytes or started over, so a
+    /// reader can tell its log changed without comparing it (never saved).
+    #[serde(skip)]
+    taken: u64,
 }
 
 impl<L: TailLog> TranscriptTail<L> {
@@ -104,7 +108,9 @@ impl<L: TailLog> TranscriptTail<L> {
         let metadata = file.metadata()?;
         let identity = Some(file_identity(&metadata));
         if metadata.len() < self.offset || (self.file.is_some() && self.file != identity) {
+            let taken = self.taken + 1;
             *self = Self::default();
+            self.taken = taken;
         }
         self.file = identity;
         if metadata.len() == self.offset {
@@ -161,6 +167,7 @@ impl<L: TailLog> TranscriptTail<L> {
     /// The bytes `chunk`, which start at `start` in the file: whole lines
     /// to the log, the line still being written held (bounded).
     fn take_in(&mut self, chunk: &[u8], start: u64) {
+        self.taken += 1;
         cut_lines(&mut self.hold, &mut self.log, chunk, start);
     }
 
@@ -175,6 +182,7 @@ impl<L: TailLog> TranscriptTail<L> {
             offset,
             hold: LineHold::default(),
             file,
+            taken: 0,
         }
     }
 
@@ -210,6 +218,14 @@ impl<L: TailLog> TranscriptTail<L> {
         self.offset
     }
 
+    /// AJ-E805 R3: moves on whenever it took in bytes or started over
+    /// (a replaced or shorter file): its log may have changed. Counted
+    /// from 0 in each run (a restored tail starts at 0).
+    #[must_use]
+    pub fn taken(&self) -> u64 {
+        self.taken
+    }
+
     /// What it has read without a line still being written: the offset
     /// goes back to that line's start, so a save never holds part of a
     /// line and a restore reads it whole.
@@ -223,6 +239,7 @@ impl<L: TailLog> TranscriptTail<L> {
             offset: self.hold.start(self.offset).unwrap_or(self.offset),
             hold: LineHold::default(),
             file: self.file,
+            taken: self.taken,
         }
     }
 

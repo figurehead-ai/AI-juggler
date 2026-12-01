@@ -35,6 +35,9 @@ export function useOutsideRequests(on: { hotkey: (binding: string) => void; goTo
 export interface OpenRoutes {
   remote: (machineId: string, sessionId: string | null) => void;
   session: (id: string) => void;
+  /** AJ-E3405: a notification's click on a session: its quick reply
+   * while it waits on the user, else its page. */
+  reply?: (id: string) => void;
   centre: () => void;
   /** AJ-E3712: Home's feed (several calm items told as one notification). */
   home: () => void;
@@ -56,7 +59,7 @@ export interface OpenRoutes {
  * This Mac. */
 export function routeOpen(open: OpenRequest, to: OpenRoutes): void {
   if (open.machine_id) return to.remote(open.machine_id, open.session_id);
-  if (open.session_id) return to.session(open.session_id);
+  if (open.session_id) return open.page === "reply" && to.reply ? to.reply(open.session_id) : to.session(open.session_id);
   const id = open.id ?? "";
   switch (open.page) {
     case "notifications":

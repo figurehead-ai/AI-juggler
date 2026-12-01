@@ -23,6 +23,11 @@ pub enum BotRowKind {
     /// Its id is the memory's random subject id (a turn keeps nothing
     /// else of it: the words are read again, or it is gone).
     Memory,
+    /// ADR-0040 §3.4: a post in Home's feed (its id `n:12`, `l:34`, …),
+    /// read by the agent's `feed_item` tool; its link opens Home.
+    FeedItem,
+    /// ADR-0040 §3.4: a pool (its board), read by the `pools` tool.
+    Pool,
 }
 
 /// A row's state, from the owning module's facts. Never merged: each row
@@ -187,6 +192,23 @@ pub struct BotRowInfo {
     #[serde(skip)]
     #[ts(skip)]
     pub need: Option<&'static str>,
+    /// AJ-E3829: an Account's every tracked window (five-hour, weekly),
+    /// each with its use and reset, for the usage reading
+    /// ([`super::usage`]); never sent or kept.
+    #[serde(skip)]
+    #[ts(skip)]
+    pub windows: Vec<BotWindow>,
+}
+
+/// AJ-E3829: one window an Account tracks, as the usage pipeline shows it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BotWindow {
+    /// `five_hour` or `weekly`.
+    pub window: &'static str,
+    /// The share used, percent.
+    pub used_percent: u32,
+    /// When it resets, epoch ms.
+    pub resets_at_ms: Option<i64>,
 }
 
 /// What a question was asked about (D-136 point 3): the chip "About:

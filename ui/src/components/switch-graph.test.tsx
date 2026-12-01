@@ -92,7 +92,7 @@ describe("AJ-E209 SwitchTargetRows — the badged ranked entry", () => {
     expect(container.textContent).toContain("80% headroom · used most here");
     expect(container.textContent).toContain("exhausts ≈262 min");
     expect(container.textContent).toContain("Computed");
-    expect(container.textContent).toContain("Suggested");
+    expect(container.textContent).toContain("Recommended");
   });
 
   it("a tested switch reads what it carries alone: no Beta, no 'proven'", () => {

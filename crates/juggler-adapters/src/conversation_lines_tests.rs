@@ -86,7 +86,13 @@ fn a_result_says_how_its_call_ended() {
             results: vec![CallResult {
                 call_id: "t1".to_owned(),
                 failed: false,
-                kind: Some("create".to_owned())
+                kind: Some("create".to_owned()),
+                output: Some(super::OutputSeen {
+                    lines: 1,
+                    exit_code: None
+                }),
+                images: Vec::new(),
+                head: None,
             }],
             sidechain: false
         }

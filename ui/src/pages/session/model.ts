@@ -58,7 +58,8 @@ export type SessionModel = {
   /** rc22 (A3): the desktop App AI Juggler launched it in, stored at launch. */
   appId?: string | null;
   /** ADR-0032 (D-100): the App the backend says it belongs to (a
-   * conversation's `app`): its chip names that one, nothing else does. */
+   * conversation's `app`; D-159, an AI Juggler session's `app`): its chip
+   * names that one, nothing else does. */
   owner?: string | null;
   /** rc30: why it ended, when its ending says ("AI Juggler quit while it
    * ran", "exit code 1"): beside its state chip. */
@@ -147,6 +148,9 @@ export function fromInstance(s: InstanceInfo, seen?: ConversationInfo, reported?
     desktop: s.kind === "desktop",
     driven: s.runtime?.kind === "driven",
     appId: s.app_id ?? null,
+    // D-159: the App the backend filed it under (running, where it runs;
+    // ended, the desktop App whose records name its conversation).
+    owner: s.app,
     endedWhy: live ? null : (s.ending?.detail ?? null),
     parked: s.parked ? { parked: s.parked, parked_resets_at_ms: s.parked_resets_at_ms } : null,
   };
@@ -195,6 +199,15 @@ export function sessionHost(model: SessionModel): string | null {
  * sessions to pick from). */
 export function isDesktopApp(place: PlaceInfo | undefined, tool: string): boolean {
   return place !== undefined && toolSpec(tool).desktop_app === place.app;
+}
+
+/** A desktop app holds it: it runs there (a place that is one, or the
+ * tool's own desktop app, as the header's "Running in the Claude app" and
+ * Where it runs read it: a window's place often has no `kind`), it was
+ * started there, or the backend names that App as its owner. One test for
+ * the reply area's choice and the turn review. */
+export function heldByDesktopApp(model: Pick<SessionModel, "desktop" | "startedIn" | "owner" | "places" | "tool">): boolean {
+  return model.desktop === true || Boolean(model.startedIn) || (model.owner?.startsWith("app:") ?? false) || model.places.some((place) => place.kind === "desktop" || isDesktopApp(place, model.tool));
 }
 
 /** Whether this session may still need picking in its app's sidebar once

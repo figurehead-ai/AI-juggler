@@ -12,8 +12,12 @@
 //! (`notifications::session_status`), and [`publish_for_session`] hands an
 //! observation to the subscribers. Sites that publish today: a session's
 //! status, processes left, a crash's restart and an account's reset
-//! ([`crate::features::notifications`]). The rest wait for the feed's
-//! sources (AJ-E3702, AJ-E3705, AJ-E3706): see the watches module's docs.
+//! ([`crate::features::notifications`]); an account's share left, from
+//! the alert pass (`alerts::runway`, AJ-E3704); a pool's messages where they are
+//! stored (`messages::send`) and a task's moves where they are written
+//! (`tasks::apply`, `tasks::oversight`), through [`publish_for_pool`]. The
+//! rest wait for their sources (AJ-E3706's commits): see the watches
+//! module's docs.
 
 use std::sync::Arc;
 
@@ -300,6 +304,27 @@ pub fn publish_for_account(state: &Arc<AppState>, account: &str, event: Observed
     );
 }
 
+/// Hands what happened in a pool (a message, a task's move) to the
+/// subscribers: about the pool, and the agent whose doing it was
+/// (`session`; none for the user's own).
+pub fn publish_for_pool(
+    state: &Arc<AppState>,
+    pool: &str,
+    session: Option<&str>,
+    event: Observed,
+    at_ms: i64,
+) {
+    crate::features::watches::runtime::hear(
+        state,
+        Pending::Pool {
+            pool: pool.to_owned(),
+            session: session.map(str::to_owned),
+            event,
+            at_ms,
+        },
+    );
+}
+
 /// An observation waiting for its subject to be resolved.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Pending {
@@ -321,7 +346,22 @@ pub enum Pending {
         /// When.
         at_ms: i64,
     },
+    /// About one pool, and the agent whose doing it was.
+    Pool {
+        /// The pool's id.
+        pool: String,
+        /// The agent's session; none for the user's own.
+        session: Option<String>,
+        /// What happened.
+        event: Observed,
+        /// When.
+        at_ms: i64,
+    },
 }
+
+#[cfg(test)]
+#[path = "bus_tests.rs"]
+mod bus_tests;
 
 #[cfg(test)]
 mod tests {

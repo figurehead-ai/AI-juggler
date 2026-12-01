@@ -1,0 +1,653 @@
+//! AJ-E3829 (D-160): an Accounts question about usage, answered by code.
+//! "Which accounts are out of usage" answered "Nothing matches 'out'" in
+//! 0.5.3; the model was never the one to work out which Account is out,
+//! near its limit, when a window resets or which has the most room.
+//!
+//! Code reads every Account row's tracked windows (`used_percent`,
+//! `window`, `resets_at`: the usage pipeline's own numbers), decides the
+//! answer and writes it as sentences citing those rows ([`verdict`]). The
+//! model is asked to say only that ([`super::answer`]); its reply is shown
+//! only when [`check`] finds every name, number, time and claim in it in
+//! what code decided for the rows it names. Out of usage means a window at
+//! 100 %; near the limit, one at [`NEAR`] % or more.
+
+use std::fmt::Write as _;
+
+use jiff::Timestamp;
+
+use super::check::{quoted, words};
+use super::dto::{BotLang, BotRowInfo, BotWindow, BotWrittenPart};
+use super::environment::{Also, ClockEnv, Environment, month_name, weekday_name};
+use super::question::Usage;
+use super::world::World;
+
+/// A window this full or more is near its limit.
+pub const NEAR: u32 = 80;
+
+/// The most rows one usage answer names (the check allows three
+/// sentences).
+const MOST: usize = 3;
+
+/// What an Account is, by its fullest window.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Status {
+    Out,
+    Near,
+    Room,
+}
+
+/// What code decided: the rows (numbered from 1 as cited) and the
+/// sentences it found, each with its records.
+#[derive(Clone, Debug, Default)]
+pub struct Verdict {
+    /// The rows the sentences cite, in order.
+    pub rows: Vec<BotRowInfo>,
+    /// The sentences, each with its record numbers.
+    pub sentences: Vec<(String, Vec<u32>)>,
+    /// The times, days, dates and shares the sentences say (for the facts
+    /// check).
+    pub also: Also,
+    /// Per row: its status and whether it has the most room.
+    marks: Vec<(Status, bool)>,
+}
+
+/// An Account's windows: its tracked ones, else the one the row shows.
+fn windows(row: &BotRowInfo) -> Vec<BotWindow> {
+    if !row.windows.is_empty() {
+        return row.windows.clone();
+    }
+    match (row.used_percent, row.window.as_deref()) {
+        (Some(used), Some(window)) => vec![BotWindow {
+            window: if window == "weekly" {
+                "weekly"
+            } else {
+                "five_hour"
+            },
+            used_percent: used,
+            resets_at_ms: row.resets_at_ms,
+        }],
+        _ => Vec::new(),
+    }
+}
+
+/// Its fullest window.
+fn fullest(row: &BotRowInfo) -> Option<BotWindow> {
+    windows(row).into_iter().max_by_key(|w| w.used_percent)
+}
+
+const fn status(used: u32) -> Status {
+    if used >= 100 {
+        Status::Out
+    } else if used >= NEAR {
+        Status::Near
+    } else {
+        Status::Room
+    }
+}
+
+const fn window_words(window: &str, lang: BotLang) -> &'static str {
+    match (window.as_bytes(), lang) {
+        (b"weekly", BotLang::En) => "weekly window",
+        (_, BotLang::En) => "five-hour window",
+        (b"weekly", BotLang::De) => "Wochenfenster",
+        (_, BotLang::De) => "Fünf-Stunden-Fenster",
+    }
+}
+
+/// When `ms` comes, in words, seen from now ("today at 7:00 PM",
+/// "tomorrow at 9:00 AM", "on Tuesday at 7:00 PM", "on Tuesday, 8
+/// December at 7:00 PM"); noted in `also` for the facts check.
+fn when_words(ms: i64, env: &ClockEnv, lang: BotLang, also: &mut Also) -> Option<String> {
+    let zone = env.zone.clone();
+    let at = Timestamp::from_millisecond(ms).ok()?.to_zoned(zone.clone());
+    let now = Timestamp::from_millisecond(env.now_ms).ok()?.to_zoned(zone);
+    let days = (at.date() - now.date()).get_days();
+    let hour = at.hour();
+    let (h12, ampm) = match hour {
+        0 => (12, "AM"),
+        1..=11 => (hour, "AM"),
+        12 => (12, "PM"),
+        _ => (hour - 12, "PM"),
+    };
+    also.clock
+        .push(i64::from(hour) * 60 + i64::from(at.minute()));
+    let weekday = usize::try_from(at.weekday().to_monday_zero_offset()).unwrap_or(0);
+    also.weekdays.push(weekday);
+    also.dates.push((at.month(), at.day()));
+    let clock = match lang {
+        BotLang::En => format!("{h12}:{:02} {ampm}", at.minute()),
+        BotLang::De => format!("{hour}:{:02} Uhr", at.minute()),
+    };
+    let day = weekday_name(at.weekday(), lang);
+    Some(match (lang, days) {
+        (BotLang::En, ..=0) => format!("today at {clock}"),
+        (BotLang::En, 1) => format!("tomorrow at {clock}"),
+        (BotLang::En, 2..=6) => format!("on {day} at {clock}"),
+        (BotLang::En, _) => format!(
+            "on {day}, {} {} at {clock}",
+            at.day(),
+            month_name(at.month(), lang)
+        ),
+        (BotLang::De, ..=0) => format!("heute um {clock}"),
+        (BotLang::De, 1) => format!("morgen um {clock}"),
+        (BotLang::De, 2..=6) => format!("am {day} um {clock}"),
+        (BotLang::De, _) => format!(
+            "am {day}, {}. {} um {clock}",
+            at.day(),
+            month_name(at.month(), lang)
+        ),
+    })
+}
+
+/// A sentence about one row: its claim, its fullest (or asked) window's
+/// share, and when that window resets.
+fn row_sentence(
+    row: &BotRowInfo,
+    window: &BotWindow,
+    lead: &str,
+    env: &ClockEnv,
+    lang: BotLang,
+    also: &mut Also,
+) -> String {
+    let name = super::written::neutral(&row.title);
+    also.percents.push(window.used_percent);
+    let mut out = match lang {
+        BotLang::En => format!(
+            "\u{201c}{name}\u{201d} {lead}: {}% of its {} is used",
+            window.used_percent,
+            window_words(window.window, lang)
+        ),
+        BotLang::De => format!(
+            "\u{201e}{name}\u{201c} {lead}: {} % seines {}s sind genutzt",
+            window.used_percent,
+            window_words(window.window, lang)
+        ),
+    };
+    if let Some(when) = window
+        .resets_at_ms
+        .and_then(|ms| when_words(ms, env, lang, also))
+    {
+        let _ = match lang {
+            BotLang::En => write!(out, ", and it resets {when}"),
+            BotLang::De => write!(out, ", und es wird {when} zurückgesetzt"),
+        };
+    }
+    out.push('.');
+    out
+}
+
+fn lead(status: Status, most_room: bool, lang: BotLang) -> &'static str {
+    match (status, most_room, lang) {
+        (_, true, BotLang::En) => "has the most room",
+        (_, true, BotLang::De) => "hat den meisten Platz",
+        (Status::Out, _, BotLang::En) => "is out of usage",
+        (Status::Out, _, BotLang::De) => "ist am Limit",
+        (Status::Near, _, BotLang::En) => "is near its limit",
+        (Status::Near, _, BotLang::De) => "ist nah am Limit",
+        (Status::Room, _, BotLang::En) => "has room",
+        (Status::Room, _, BotLang::De) => "hat Platz",
+    }
+}
+
+/// What code finds for `usage` over every Account row.
+#[must_use]
+pub fn verdict(usage: Usage, lang: BotLang, world: &World, env: &Environment) -> Verdict {
+    account_usage(usage, lang, &world.accounts, &env.clock)
+}
+
+/// D-162's `account_usage` (AJ-E3829): which of `accounts` are out of
+/// usage (a window at 100 %), near the limit ([`NEAR`] % or more), when
+/// their windows reset (all, or the one named), or which has the most
+/// room, read by code from each row's tracked windows; the answer as
+/// sentences citing the rows (numbered from 1 in [`Verdict::rows`]), reset
+/// times in `clock`'s zone.
+#[must_use]
+pub fn account_usage(
+    usage: Usage,
+    lang: BotLang,
+    accounts: &[BotRowInfo],
+    clock: &ClockEnv,
+) -> Verdict {
+    let env = clock;
+    let mut known: Vec<(&BotRowInfo, BotWindow)> = accounts
+        .iter()
+        .filter_map(|row| fullest(row).map(|w| (row, w)))
+        .collect();
+    known.sort_by_key(|(row, w)| (std::cmp::Reverse(w.used_percent), row.title.to_lowercase()));
+    let mut out = Verdict::default();
+    let none = |out: &mut Verdict, en: &str, de: &str| {
+        out.sentences.push((
+            match lang {
+                BotLang::En => en.to_owned(),
+                BotLang::De => de.to_owned(),
+            },
+            Vec::new(),
+        ));
+    };
+    if known.is_empty() {
+        none(
+            &mut out,
+            "AI Juggler has no usage reading for any Account yet.",
+            "AI Juggler hat noch für kein Konto eine Nutzung gemessen.",
+        );
+        return out;
+    }
+    let add = |out: &mut Verdict, row: &BotRowInfo, window: &BotWindow, most_room: bool| {
+        let status = status(window.used_percent);
+        let sentence = row_sentence(
+            row,
+            window,
+            lead(status, most_room, lang),
+            env,
+            lang,
+            &mut out.also,
+        );
+        out.rows.push(row.clone());
+        out.marks.push((status, most_room));
+        let n = u32::try_from(out.rows.len()).unwrap_or(u32::MAX);
+        out.sentences.push((sentence, vec![n]));
+    };
+    match usage {
+        Usage::Out | Usage::Near => {
+            let wanted: Vec<&(&BotRowInfo, BotWindow)> = known
+                .iter()
+                .filter(|(_, w)| match usage {
+                    Usage::Out => w.used_percent >= 100,
+                    _ => w.used_percent >= NEAR,
+                })
+                .take(MOST)
+                .collect();
+            if wanted.is_empty() {
+                match usage {
+                    Usage::Out => none(
+                        &mut out,
+                        "No Account is out of usage right now.",
+                        "Gerade ist kein Konto am Limit.",
+                    ),
+                    _ => none(
+                        &mut out,
+                        "No Account is near its limit right now.",
+                        "Gerade ist kein Konto nah am Limit.",
+                    ),
+                }
+                // The fullest, so the answer still says where things stand.
+                if let Some((row, window)) = known.first() {
+                    add(&mut out, row, window, false);
+                }
+            } else {
+                for (row, window) in wanted {
+                    add(&mut out, row, window, false);
+                }
+            }
+        }
+        Usage::MostRoom => {
+            if let Some((row, window)) = known.last() {
+                add(&mut out, row, window, true);
+            }
+        }
+        Usage::Resets(asked) => {
+            let resets = resetting(&known, asked);
+            if resets.is_empty() {
+                none(
+                    &mut out,
+                    "AI Juggler doesn't know when that window resets for any Account yet.",
+                    "AI Juggler weiß noch für kein Konto, wann dieses Fenster zurückgesetzt wird.",
+                );
+            }
+            for (row, window) in resets.into_iter().take(MOST) {
+                add(&mut out, row, &window, false);
+            }
+        }
+    }
+    out
+}
+
+/// The rows whose window `asked` (or fullest window) has a known reset,
+/// soonest first.
+fn resetting<'r>(
+    known: &[(&'r BotRowInfo, BotWindow)],
+    asked: Option<&str>,
+) -> Vec<(&'r BotRowInfo, BotWindow)> {
+    let mut resets: Vec<(&BotRowInfo, BotWindow)> = known
+        .iter()
+        .filter_map(|(row, fullest)| {
+            let window = match asked {
+                Some(name) => windows(row).into_iter().find(|w| w.window == name)?,
+                None => fullest.clone(),
+            };
+            window.resets_at_ms.is_some().then_some((*row, window))
+        })
+        .collect();
+    resets.sort_by_key(|(_, w)| w.resets_at_ms);
+    resets
+}
+
+/// The words any usage sentence may use besides what code decided.
+const GRAMMAR: &[&str] = &[
+    "a",
+    "an",
+    "the",
+    "is",
+    "are",
+    "was",
+    "has",
+    "have",
+    "and",
+    "or",
+    "at",
+    "of",
+    "its",
+    "it",
+    "it's",
+    "their",
+    "your",
+    "you",
+    "on",
+    "in",
+    "with",
+    "now",
+    "right",
+    "currently",
+    "until",
+    "by",
+    "which",
+    "that",
+    "this",
+    "so",
+    "still",
+    "will",
+    "be",
+    "account",
+    "accounts",
+    "window",
+    "windows",
+    "usage",
+    "used",
+    "use",
+    "limit",
+    "limits",
+    "percent",
+    "s",
+    "already",
+    "also",
+    "both",
+    "ist",
+    "sind",
+    "hat",
+    "um",
+    "und",
+    "am",
+    "konto",
+    "konten",
+    "fenster",
+    "nutzung",
+    "genutzt",
+    "prozent",
+    "sein",
+    "seine",
+    "seines",
+    "noch",
+    "jetzt",
+    "gerade",
+    "es",
+    "wird",
+    "der",
+    "die",
+    "das",
+    "dein",
+    "deine",
+];
+
+/// Phrases that claim a status, and the status each claims.
+const CLAIMS: &[(&str, Status)] = &[
+    ("out of", Status::Out),
+    ("at its limit", Status::Out),
+    ("at the limit", Status::Out),
+    ("at their limit", Status::Out),
+    ("hit", Status::Out),
+    ("reached", Status::Out),
+    ("maxed", Status::Out),
+    ("used up", Status::Out),
+    ("no room", Status::Out),
+    ("full", Status::Out),
+    ("exhausted", Status::Out),
+    ("ran out", Status::Out),
+    ("run out", Status::Out),
+    ("am limit", Status::Out),
+    ("aufgebraucht", Status::Out),
+    ("near", Status::Near),
+    ("close to", Status::Near),
+    ("almost", Status::Near),
+    ("nearly", Status::Near),
+    ("running low", Status::Near),
+    ("nah am", Status::Near),
+];
+
+/// Phrases that claim the most room.
+const MOST_ROOM: &[&str] = &[
+    "most room",
+    "most left",
+    "least used",
+    "most usage left",
+    "meisten platz",
+];
+
+/// The numbers in `text` (digit runs; "7:00" is 7 and 0).
+fn numbers(text: &str) -> Vec<u64> {
+    text.split(|c: char| !c.is_ascii_digit())
+        .filter(|d| !d.is_empty())
+        .filter_map(|d| d.parse().ok())
+        .collect()
+}
+
+/// Why a usage reply was refused (a code, for the log).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Refused(pub String);
+
+/// The check a model's usage reply must pass: each sentence names only
+/// rows code decided on (or says, citing none, what code said with none),
+/// and every word, number and claim in it is in what code decided for
+/// each row it names. The sentences come back with their cites (a named
+/// row is cited).
+///
+/// # Errors
+///
+/// The first word, number, claim or record it can't back.
+pub fn check(
+    parts: &[BotWrittenPart],
+    verdict: &Verdict,
+    env: &Environment,
+    question: &str,
+) -> Result<Vec<BotWrittenPart>, Refused> {
+    if parts.is_empty() || parts.len() > 3 {
+        return Err(Refused("shape".to_owned()));
+    }
+    let question_words = words(question);
+    parts
+        .iter()
+        .map(|part| check_part(part, verdict, env, question, &question_words))
+        .collect()
+}
+
+/// [`check`] for one sentence.
+fn check_part(
+    part: &BotWrittenPart,
+    verdict: &Verdict,
+    env: &Environment,
+    question: &str,
+    question_words: &[String],
+) -> Result<BotWrittenPart, Refused> {
+    // A sentence's own citation written into its text ("… (record 1)") is
+    // its cite, not words it says (Apple's model writes one).
+    let part = &BotWrittenPart {
+        text: super::written::cite_marks_out(&part.text, &part.cites),
+        cites: part.cites.clone(),
+    };
+    if !super::general::plain(&part.text, &[]) {
+        return Err(Refused("shape".to_owned()));
+    }
+    if let Some(&bad) = part
+        .cites
+        .iter()
+        .find(|&&c| c == 0 || c as usize > verdict.rows.len())
+    {
+        return Err(Refused(format!("cite {bad}")));
+    }
+    let names = quoted(&part.text);
+    let mut rows_named: Vec<usize> = Vec::new();
+    for name in &names {
+        let at = verdict
+            .rows
+            .iter()
+            .position(|r| r.title.trim().eq_ignore_ascii_case(name.trim()))
+            .ok_or_else(|| Refused(format!("name {name}")))?;
+        rows_named.push(at);
+    }
+    if rows_named.is_empty() {
+        rows_named = part
+            .cites
+            .iter()
+            .map(|&c| (c as usize).saturating_sub(1))
+            .collect();
+    }
+    rows_named.sort_unstable();
+    rows_named.dedup();
+    let picked = rows_named;
+    // The sentences code wrote for these rows (or, naming none, the
+    // ones it wrote citing none).
+    let own: Vec<&String> = if picked.is_empty() {
+        verdict
+            .sentences
+            .iter()
+            .filter(|(_, cites)| cites.is_empty())
+            .map(|(s, _)| s)
+            .collect()
+    } else {
+        picked
+            .iter()
+            .filter_map(|i| {
+                let n = u32::try_from(i + 1).ok()?;
+                verdict
+                    .sentences
+                    .iter()
+                    .find(|(_, cites)| cites.contains(&n))
+                    .map(|(s, _)| s)
+            })
+            .collect()
+    };
+    if own.is_empty() {
+        return Err(Refused("uncited".to_owned()));
+    }
+    words_held(part, &names, &own, question_words)?;
+    claims_held(&part.text, &picked, &own, verdict)?;
+    super::environment::check(&part.text, env, question, &verdict.also)
+        .map_err(|wrong| Refused(format!("fact {}", wrong.0)))?;
+    let cites = if part.cites.is_empty() {
+        picked
+            .iter()
+            .filter_map(|i| u32::try_from(i + 1).ok())
+            .collect()
+    } else {
+        part.cites.clone()
+    };
+    Ok(BotWrittenPart {
+        text: part.text.clone(),
+        cites,
+    })
+}
+
+/// Every word and number of `part` outside its quoted names is grammar,
+/// the question's, or in each of `own` (what code said of the rows it
+/// names).
+fn words_held(
+    part: &BotWrittenPart,
+    names: &[String],
+    own: &[&String],
+    question_words: &[String],
+) -> Result<(), Refused> {
+    // A word said of several rows holds for each.
+    let held = |word: &String| own.iter().all(|s| words(s).contains(word));
+    let mut rest = part.text.clone();
+    for name in names {
+        rest = rest.replace(name.as_str(), " ");
+    }
+    for word in words(&rest) {
+        if word.chars().all(|c| c.is_ascii_digit()) {
+            continue;
+        }
+        if !(GRAMMAR.contains(&word.as_str()) || question_words.contains(&word) || held(&word)) {
+            return Err(Refused(format!("word {word}")));
+        }
+    }
+    let held_numbers: Vec<Vec<u64>> = own.iter().map(|s| numbers(s)).collect();
+    for n in numbers(&rest) {
+        if !held_numbers.iter().all(|h| h.contains(&n)) {
+            return Err(Refused(format!("number {n}")));
+        }
+    }
+    Ok(())
+}
+
+/// Every claim ("out of", "near", "most room") in `text` is what code
+/// decided for each row it names (`picked`), or, naming none, what code
+/// said citing none.
+fn claims_held(
+    text: &str,
+    picked: &[usize],
+    own: &[&String],
+    verdict: &Verdict,
+) -> Result<(), Refused> {
+    let said = format!(" {} ", words(text).join(" "));
+    let says = |phrase: &str| said.contains(&format!(" {phrase} "));
+    for (phrase, claimed) in CLAIMS {
+        if says(phrase)
+            && !picked
+                .iter()
+                .all(|i| verdict.marks.get(*i).is_some_and(|(s, _)| s == claimed))
+            && !(picked.is_empty()
+                && own
+                    .iter()
+                    .all(|s| format!(" {} ", words(s).join(" ")).contains(&format!(" {phrase} "))))
+        {
+            return Err(Refused(format!("claim {phrase}")));
+        }
+    }
+    if MOST_ROOM.iter().any(|p| says(p))
+        && !picked
+            .iter()
+            .all(|i| verdict.marks.get(*i).is_some_and(|(_, most)| *most))
+    {
+        return Err(Refused("claim most room".to_owned()));
+    }
+    Ok(())
+}
+
+/// The note the model reads: what code found, to say and nothing else.
+#[must_use]
+pub fn note(verdict: &Verdict, lang: BotLang) -> String {
+    let said = verdict
+        .sentences
+        .iter()
+        .map(|(s, cites)| {
+            if cites.is_empty() {
+                format!("\u{201c}{s}\u{201d} (citing no record)")
+            } else {
+                let cites: Vec<String> = cites.iter().map(u32::to_string).collect();
+                format!("\u{201c}{s}\u{201d} (record {})", cites.join(", "))
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(" ");
+    match lang {
+        BotLang::En => format!(
+            "AI Juggler worked this out from the Account records below (checked by code). Say only that, one sentence each, keeping every name, number and time as written: {said}"
+        ),
+        BotLang::De => format!(
+            "AI Juggler hat das aus den Konto-Einträgen unten ermittelt (von Code geprüft). Sag nur das, je ein Satz, mit jedem Namen, jeder Zahl und Zeit wie geschrieben: {said}"
+        ),
+    }
+}
+
+#[cfg(test)]
+#[path = "usage_tests.rs"]
+pub(crate) mod tests;

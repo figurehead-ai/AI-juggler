@@ -246,6 +246,8 @@ pub fn after_exit(state: &Arc<AppState>, session: &SessionId, ending: Ending) {
         .unwrap_or_default();
     match decide(ending, enabled, &earlier, crate::commands::now_millis()) {
         Verdict::Restart(attempt) => {
+            // AJ-E3615: the restart is the news, not the failure.
+            crate::features::notifications::failure_restarting(state, session.as_str());
             let state = Arc::clone(state);
             let session = session.clone();
             std::thread::spawn(move || {
@@ -315,6 +317,9 @@ fn restart(state: &Arc<AppState>, crashed: &SessionId, attempt: usize) {
                     error.wire().user_message
                 ),
             );
+            // AJ-E3615: it stays stopped with an error: news after all.
+            drop(storage);
+            crate::features::notifications::failure_stays(state, crashed.as_str());
         }
     }
 }

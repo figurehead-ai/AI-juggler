@@ -28,7 +28,7 @@ import { IconCheck } from "../icons-controls";
 import { IconWarn } from "../icons-menu";
 import { IconFleet, IconShield, IconStateHandover, IconTerminal } from "../icons";
 import { IconHistory } from "../icons-places";
-import { Fact, FactPanel } from "./Facts";
+import { Fact, FactPanel } from "../FactPanel";
 import { DoneHead, StepList } from "./StepParts";
 import { BadgeTag } from "./TargetCard";
 
@@ -89,8 +89,9 @@ export function CrossTarget({ target, badge, mechanism, onMechanism, t2Possible 
             logo={<LogoTile icon={IconMessage} size={32} on={mechanism === "transplant"} />}
             title="Same conversation"
             sub={t2Possible ? `${machine} picks up this conversation where it stopped; its files are copied there.` : "Not possible here: see why above."}
+            // Its sub-line says why when it can't be chosen (RC-6), so no
+            // second reason under it.
             disabled={!t2Possible}
-            reason="Not possible here: see why above."
             testId="cross-switch-t2"
           />
           <RadioCard align="start"

@@ -6,16 +6,20 @@
  * remembers, the Bot page, the Beta switch (only where a model passes,
  * D-127), Clear the conversation… and Settings › AI.
  */
-import { useEffect, useRef, useState, type JSX } from "react";
+import { useContext, useEffect, useRef, useState, type JSX } from "react";
 import { IconChevronDown, IconClose } from "../icons-controls";
 import { IconMore } from "../icons-canvas";
 import { IconPlus, IconTrash } from "../icons-actions";
 import { IconBookmark, IconBot, IconExpand, IconEye, IconGrid, IconSearch, IconSparkle } from "./bot-icons";
 import { useBotEngine } from "../../lib/bot-engine";
+import { useBroker, useNowWhile } from "../../lib/ai-broker";
+import { botWaitingLine } from "../../lib/broker-words";
 import { engineLabel, engineStateWords, failureWords, modelName } from "../../lib/bot-engine-words";
 import { useBotNav } from "./bot-nav";
 import { WORDS } from "../../lib/bot-words";
-import { closeBot, closeFind, expandBot, findWords, newTopic, openFind, stepMatch, useBot } from "../../lib/bot-store";
+import { closeBot, closeFind, expandBot, findWords, newTopic, openFind, pinHintDue, pinHintSeen, setDocking, stepMatch, useBot } from "../../lib/bot-store";
+import { BotDockingNow } from "./bot-docking";
+import { IconPin } from "../icons";
 import { aiBetaSet, type AiJobInfo } from "../../lib/ipc/ai";
 import { botCount } from "../../lib/ipc/bot";
 import { useMemories } from "../../lib/bot-memory";
@@ -185,10 +189,17 @@ function WatchCount(): JSX.Element | null {
  * (D-157, amended: no Beta pill). `under`: the panel's head draws it as
  * the line under "Bot" (0.5.2 G35: beside it, between "Bot" and the
  * head's buttons, it was cut to "Apple on-d…" at the panel's usual
- * width). */
+ * width). AJ-E3835: while the question waits more than a second behind
+ * other work, "· Waiting for the feed summary to finish". */
 export function BotEngineBadge({ under = false }: { under?: boolean }): JSX.Element {
   const engine = useBotEngine(false);
-  const state = engineStateWords(engine.status, engine.starting);
+  const asking = useBot().asking;
+  const broker = useBroker();
+  const queued = asking && broker.waiting.some((wait) => wait.job === "chat");
+  const waitingFor = botWaitingLine(broker, asking, useNowWhile(queued));
+  // The broker's reading too: while the model writes for another job, the
+  // engine is "Running" for Bot, never "Answering…" (the R5 critique).
+  const state = waitingFor ?? engineStateWords(engine.status, engine.starting, broker);
   const failed = engine.status?.state === "failed";
   const why = failed ? failureWords(engine.status?.failure ?? "unknown", modelName(engine.status)) : null;
   const whole = `${engineLabel(engine.status)}${state ? ` · ${state}` : ""}`;
@@ -206,6 +217,14 @@ export function BotHead({ job, onClear, onMemories, setup = false }: { job: AiJo
   const bot = useBot();
   const [menu, setMenu] = useState(false);
   const ready = job?.state === "ready" && !setup;
+  const docking = useContext(BotDockingNow);
+  // The first time Bot floats by itself (the room chose), a hint at the pin.
+  const [due] = useState(pinHintDue);
+  const [hintClosed, setHintClosed] = useState(false);
+  const hint = due && !hintClosed && docking === "overlay" && bot.docking === null;
+  useEffect(() => {
+    if (hint) pinHintSeen();
+  }, [hint]);
   return (
     <div className="relative grid min-h-12 shrink-0 grid-cols-[minmax(0,1fr)_auto] content-center items-center border-b border-divider pt-1 pr-2 pb-1.5 pl-4 whitespace-nowrap" data-testid="bot-head">
       {/* 0.5.2 G35: the model and its state on the line under "Bot"; Beta
@@ -229,6 +248,21 @@ export function BotHead({ job, onClear, onMemories, setup = false }: { job: AiJo
             </button>
           </>
         )}
+        {/* AJ-E3834 R3: the pin keeps Bot beside the page (pressed) or lets
+            it float over the page. */}
+        {docking && (
+          <button
+            type="button"
+            className={ICON_BUTTON + (docking === "docked" ? " text-ink" : "")}
+            title={docking === "docked" ? WORDS.floatLabel : WORDS.dockLabel}
+            aria-label={WORDS.pinLabel}
+            aria-pressed={docking === "docked"}
+            onClick={() => setDocking(docking === "docked" ? "overlay" : "docked")}
+            data-testid="bot-pin"
+          >
+            <IconPin width={16} height={16} aria-hidden="true" className={docking === "docked" ? "" : "rotate-45"} />
+          </button>
+        )}
         <button type="button" className={ICON_BUTTON} title={WORDS.expandLabel} aria-label={WORDS.expandLabel} onClick={expandBot} data-testid="bot-expand">
           <IconExpand width={15} height={15} aria-hidden="true" />
         </button>
@@ -243,6 +277,16 @@ export function BotHead({ job, onClear, onMemories, setup = false }: { job: AiJo
         <div className="col-span-2 -mt-1 min-w-0">
           <BotEngineBadge under />
         </div>
+      )}
+      {/* The R5 critique: the hint is a row of the head, in its flow, so it
+          pushes the thread down and never covers a message. */}
+      {docking === "overlay" && hint && (
+        <span role="note" className="col-span-2 mt-1 flex items-center justify-end gap-2 justify-self-end rounded-lg bg-surface-3 py-1 pr-1.5 pl-3 text-meta text-ink whitespace-nowrap" data-testid="bot-pin-hint">
+          {WORDS.pinHint}
+          <button type="button" className="grid size-6 place-items-center rounded-md text-muted outline-none hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60" aria-label={WORDS.pinHintClose} onClick={() => setHintClosed(true)}>
+            <IconClose width={12} height={12} aria-hidden="true" />
+          </button>
+        </span>
       )}
       {menu && <BotMenu job={job} onClose={() => setMenu(false)} onClear={onClear} onMemories={onMemories} setup={setup} at="right-2.5 top-[calc(100%-2px)]" />}
     </div>

@@ -108,11 +108,51 @@ pub struct FeedFactsInfo {
     /// no file or its tool's transcript isn't read.
     #[ts(optional = nullable)]
     pub changes: Option<FeedChangesInfo>,
+    /// AJ-E3704 G7 (S12): the files the session left not committed when
+    /// it ended, from the folder's cached git status then (changed and
+    /// untracked); none when that status wasn't read (never 0 for
+    /// unknown).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional = nullable)]
+    pub dirty_files: Option<u32>,
+    /// AJ-E3704 G7 (S12): the files the session's turns changed, read
+    /// once after it ended from its own transcript through its adapter;
+    /// none for a tool whose turns aren't read.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional = nullable)]
+    pub edited_files: Option<u32>,
+    /// AJ-E3704 G3 (W4, W5): a runway crossing's phase: `low` (the first
+    /// warning), `lower` (the last) or `out` (no room left).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional = nullable)]
+    pub phase: Option<String>,
+    /// AJ-E3704 G3: the reading behind a runway crossing is an estimate
+    /// (the words say "about").
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[ts(as = "Option<bool>", optional)]
+    pub estimate: bool,
+    /// AJ-E3704 G6 (W10): a day's usage, from the usage store.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional = nullable)]
+    pub usage_day: Option<FeedUsageDayInfo>,
     /// AJ-E3705: what the turn was, from its own transcript (the request,
     /// the agent's words, its calls, its tests), while Last messages is
     /// on and its App's turn ends are seen; none otherwise.
     #[ts(optional = nullable)]
     pub turn: Option<FeedTurnInfo>,
+    /// AJ-E3706: a `pr` item's pull request, its state as last seen.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional = nullable)]
+    pub pr: Option<FeedPrInfo>,
+    /// AJ-E3706: a `commits` item's count, the folder's at a session's end.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional = nullable)]
+    pub commits: Option<FeedCommitsInfo>,
+    /// AJ-E3706 (G5): the note an agent left when it finished a task or
+    /// sent it for review (`task_update`'s `note`, redacted when written).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional = nullable)]
+    pub note: Option<String>,
 }
 
 /// AJ-E3705: a turn as its transcript tells it, through the readers the
@@ -125,9 +165,18 @@ pub struct FeedFactsInfo {
 pub struct FeedTurnInfo {
     /// What the user asked, in their own words (at most 200 characters).
     pub request: Option<String>,
-    /// The agent's own words for what came of it (`feed::line::plain`:
-    /// its question when it asks, else its reply's lead; at most 240).
+    /// AJ-E3708: the agent's own words for what came of it
+    /// (`feed::line::plain`, A's rules): its opening (its question when it
+    /// asks, its failure when the turn failed), then any caveat it states,
+    /// then git's line beside a file the turn put back; one line each, at
+    /// most three and git's, each at most 200 characters. The post shows
+    /// two lines and Show more.
     pub excerpt: Option<String>,
+    /// [`Self::excerpt`] as for a turn that ended failed, when that
+    /// differs: the post's kind says which shows (`feed::turns::attach`).
+    #[serde(skip)]
+    #[ts(skip)]
+    pub excerpt_failed: Option<String>,
     /// The agent's question to the user, in its own words.
     pub question: Option<String>,
     /// Part B: the reply's first sentence, in the agent's own words (at
@@ -162,6 +211,211 @@ pub struct FeedTurnInfo {
     pub tests: Option<String>,
     /// How many test runs.
     pub test_runs: u32,
+    /// AJ-E3708: the agent's task list or plan, as a count ("3 of 7 tasks
+    /// done"): the last one its calls in the turn wrote, else, for a
+    /// conversation's newest turn, the list its tool keeps beside the
+    /// session; none when it keeps none (newer Claude models write none
+    /// by default), never guessed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional = nullable)]
+    pub tasks: Option<FeedTasksInfo>,
+    /// AJ-E3706: what the turn shipped, from its own commands and its
+    /// tool's own links (adapters that declare `SHIPPED`); none when it
+    /// shipped nothing that was read.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional = nullable)]
+    pub shipped: Option<FeedShippedInfo>,
+}
+
+/// AJ-E3706: what a turn shipped: the commits it made and the pull
+/// requests it opened, each as its own records say it.
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, ts_rs::TS)]
+#[ts(export, export_to = "../../../ui/src/types/generated/")]
+pub struct FeedShippedInfo {
+    /// Its commits, in order (at most [`SHIPPED_MAX`]).
+    pub commits: Vec<FeedCommitInfo>,
+    /// Commits past those kept.
+    pub commits_more: u32,
+    /// The pull requests it opened, each once (at most [`SHIPPED_MAX`]).
+    pub prs: Vec<FeedPrInfo>,
+}
+
+/// The most commits or pull requests one turn's facts keep.
+pub const SHIPPED_MAX: usize = 8;
+
+impl FeedShippedInfo {
+    /// A turn's facts of what it shipped; `None` for nothing.
+    #[must_use]
+    pub fn of(shipped: &[juggler_adapter::shipped::Shipped]) -> Option<Self> {
+        use juggler_adapter::shipped::Shipped;
+        let mut out = Self::default();
+        let mut commits = 0usize;
+        for item in shipped {
+            match item {
+                Shipped::Commit(commit) => {
+                    commits += 1;
+                    if out.commits.len() < SHIPPED_MAX {
+                        out.commits.push(FeedCommitInfo::from(commit));
+                    }
+                }
+                Shipped::PullRequest(pr) if out.prs.len() < SHIPPED_MAX => {
+                    out.prs.push(FeedPrInfo::from(pr));
+                }
+                Shipped::PullRequest(_) => {}
+            }
+        }
+        out.commits_more = u32::try_from(commits - out.commits.len()).unwrap_or(u32::MAX);
+        (commits > 0 || !out.prs.is_empty()).then_some(out)
+    }
+}
+
+/// AJ-E3706: a commit, as `git commit` printed it.
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, ts_rs::TS)]
+#[ts(export, export_to = "../../../ui/src/types/generated/")]
+pub struct FeedCommitInfo {
+    /// Its short id.
+    pub sha: String,
+    /// Its subject (redacted, at most 200 characters).
+    pub subject: String,
+    /// The branch it went on; none on a detached head.
+    #[ts(optional = nullable)]
+    pub branch: Option<String>,
+    /// It amended the commit before it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[ts(as = "Option<bool>", optional)]
+    pub amended: bool,
+}
+
+impl From<&juggler_adapter::shipped::Commit> for FeedCommitInfo {
+    fn from(commit: &juggler_adapter::shipped::Commit) -> Self {
+        Self {
+            sha: commit.sha.chars().take(7).collect(),
+            subject: commit.subject.clone(),
+            branch: commit.branch.clone(),
+            amended: commit.amended,
+        }
+    }
+}
+
+/// AJ-E3706: a pull request (a GitLab merge request): where it is, its
+/// number and link, and its state when a record keeps it.
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize, ts_rs::TS)]
+#[ts(export, export_to = "../../../ui/src/types/generated/")]
+pub struct FeedPrInfo {
+    /// The host (`github.com`, `gitlab.com`, an Enterprise host).
+    pub host: String,
+    /// The repository's path on it (`owner/repo`).
+    pub repo: String,
+    /// Its number (a pull request's link holds at most nine digits).
+    pub number: u32,
+    /// Its `https` link (a pull request's shape, checked).
+    pub url: String,
+    /// Its title, when the command that opened it gave one (redacted).
+    #[serde(default)]
+    #[ts(optional = nullable)]
+    pub title: Option<String>,
+    /// Its state as last seen: `open`, `merged` or `closed`; none when
+    /// no record keeps it (looked up only on the user's click).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional = nullable)]
+    pub state: Option<String>,
+    /// The Claude app watches its checks (its record's Auto-fix).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[ts(as = "Option<bool>", optional)]
+    pub auto_fix: bool,
+}
+
+/// AJ-E3706: the commits a folder gained while a session ran, from the
+/// folder's own git at the session's end: not said to be the agent's
+/// (git can't say who made them).
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize, ts_rs::TS)]
+#[ts(export, export_to = "../../../ui/src/types/generated/")]
+pub struct FeedCommitsInfo {
+    /// How many.
+    pub count: u32,
+    /// The branch the folder is on; none on a detached head.
+    #[serde(default)]
+    #[ts(optional = nullable)]
+    pub branch: Option<String>,
+    /// Counted from the commit the session started at (exact), not by
+    /// time.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[ts(as = "Option<bool>", optional)]
+    pub from_start: bool,
+}
+
+impl From<&juggler_adapter::shipped::PullRequest> for FeedPrInfo {
+    fn from(pr: &juggler_adapter::shipped::PullRequest) -> Self {
+        Self {
+            host: pr.host.clone(),
+            repo: pr.repo.clone(),
+            number: u32::try_from(pr.number).unwrap_or(u32::MAX),
+            url: pr.url.clone(),
+            title: pr.title.clone(),
+            state: None,
+            auto_fix: false,
+        }
+    }
+}
+
+/// AJ-E3704 G6 (W10): one local day's usage, summed from the usage store.
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, ts_rs::TS)]
+#[ts(export, export_to = "../../../ui/src/types/generated/")]
+pub struct FeedUsageDayInfo {
+    /// The day's start, local midnight, epoch ms.
+    #[ts(type = "number")]
+    pub day_ms: i64,
+    /// New tokens, as Usage counts them: input, cache writes, output and
+    /// reasoning (cache reads apart).
+    #[ts(type = "number")]
+    pub tokens: i64,
+    /// Sessions with usage that day.
+    pub sessions: u32,
+    /// Accounts with usage that day (folders grouped by Account, D-62).
+    pub accounts: u32,
+    /// The project that used the most tokens, when known.
+    #[ts(optional = nullable)]
+    pub busiest: Option<String>,
+    /// The fullest window any Account reached that day: its name, the
+    /// window and the percent used.
+    #[ts(optional = nullable)]
+    pub top: Option<FeedWindowPeakInfo>,
+}
+
+/// AJ-E3704 G6: the fullest window an Account reached in a day.
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, ts_rs::TS)]
+#[ts(export, export_to = "../../../ui/src/types/generated/")]
+pub struct FeedWindowPeakInfo {
+    /// The Account's name.
+    pub account: String,
+    /// The folder the reading was taken for (named by its Account on the
+    /// page, `usage_days::name_accounts`).
+    #[serde(skip)]
+    #[ts(skip)]
+    pub folder: String,
+    /// `5-hour` | `weekly`.
+    pub window: String,
+    /// Percent used at its fullest (measured).
+    pub used: u32,
+}
+
+/// AJ-E3708: a task list's count.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, ts_rs::TS)]
+#[ts(export, export_to = "../../../ui/src/types/generated/")]
+pub struct FeedTasksInfo {
+    /// Items marked done.
+    pub done: u32,
+    /// Every item on the list.
+    pub total: u32,
+}
+
+impl From<juggler_adapter::excerpts::TaskTally> for FeedTasksInfo {
+    fn from(tally: juggler_adapter::excerpts::TaskTally) -> Self {
+        Self {
+            done: tally.done,
+            total: tally.total,
+        }
+    }
 }
 
 /// AJ-E3705: one tool's calls in a turn.

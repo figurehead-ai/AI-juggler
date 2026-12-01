@@ -16,9 +16,14 @@ import { guardModalFocus } from "./lib/modal-focus";
 import { trackInputModality } from "./lib/input-modality";
 import { fetchAppInfo } from "./lib/ipc/app-lifecycle";
 import { loadPreview } from "./lib/preview-hooks";
+import { liveBackend } from "./lib/ipc/transport";
 
 // A terminal window loads its own code; the main window never does.
 const TerminalWindow = lazyNamed(() => import("./screens/TerminalWindow"), "TerminalWindow");
+// AJ-E3618: the making and editing kit on one page, only in the design
+// preview (a plain browser, no live backend) at ?kit; the app never has it.
+const KitSheet = lazyNamed(() => import("./preview/KitSheet"), "KitSheet");
+const kitSheet = !liveBackend && new URL(window.location.href).searchParams.has("kit");
 
 // 0.3.2: no web-view menu (Reload…) where AI Juggler has none; in a Dev
 // build ⌥-right-click keeps it, for inspecting the page.
@@ -48,8 +53,6 @@ const ownTerminal = ownTerminalWindow();
 void loadPreview().then(() => {
   void fetchAppInfo().then((info) => {
     devBuild = devBuild || info?.edition === "dev";
-    // D-117: the hidden classic look, 0.5 betas only (AJ-E3617 removes it).
-    if (info) void import("./lib/attention-classic").then((mode) => mode.applyAttentionMode(info));
   }, () => null);
   return loadTools();
 }).finally(() => {
@@ -58,7 +61,7 @@ void loadPreview().then(() => {
       {/* The last resort: a screen's own boundary normally catches first. */}
       <ScreenBoundary screen="app" label="AI Juggler" root>
         {/* AJ-E1506: a terminal in its own window shows only that terminal. */}
-        {ownTerminal ? <TerminalWindow id={ownTerminal} /> : <App />}
+        {ownTerminal ? <TerminalWindow id={ownTerminal} /> : kitSheet ? <KitSheet /> : <App />}
       </ScreenBoundary>
     </React.StrictMode>,
   );

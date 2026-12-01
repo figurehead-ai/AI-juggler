@@ -41,13 +41,13 @@ function useBindingsVersion(): number {
  * action has in the menus; the go-to key, a keyboard. */
 const SHORTCUT_ICONS: Partial<Record<string, ControlIcon>> = {
   help: IconHelp, palette: IconSearch, "new-session": IconPlus, "new-project": IconProjects, notifications: IconBell,
-  "toggle-rail": IconView, bot: IconBot, inspector: IconSliders, density: IconRowsTwo, theme: IconAppearance, undo: IconUndo,
+  "toggle-rail": IconView, bot: IconBot, "side-panel": IconView, inspector: IconSliders, density: IconRowsTwo, theme: IconAppearance, undo: IconUndo,
   close: IconClose, "row-menu": IconMore, "row-open": IconPage, "row-go-to": IconUpRight, "page-action": IconPlay,
   "go-place": IconGoTo, "rail-move": IconGrip, "rail-view": IconView, "go-home": IconDashboard, back: IconChevronLeft,
   forward: IconChevronRight, "go-projects": IconProjects, "go-pools": IconPool, "go-tasks": IconTasks, "go-accounts": IconProfiles,
   "go-usage": IconUsage, "go-history": IconHistory, "go-fleet": IconFleet, settings: IconGear, floor: IconFloor,
   processes: IconComputer, "processes-search": IconSearch, stop: IconStop, handover: IconMove, "epoch-resume": IconReplay,
-  "subagents-search": IconHelpers, "inspector-tab": IconSliders, "leave-terminal": IconLeave, "terminal-find": IconSearch,
+  "subagents-search": IconHelpers, "conversation-find": IconSearch, "inspector-tab": IconSliders, "leave-terminal": IconLeave, "terminal-find": IconSearch,
   "terminal-larger": IconZoomIn, "terminal-smaller": IconZoomOut, "terminal-reset": IconFit, "terminal-maximize": IconExpand,
   "home-open": IconPage, "home-action": IconPlay, "home-reply": IconMessage, "home-handover": IconMove, "home-snooze": IconSnooze,
   "home-archive": IconArchive, "go-to": IconKeyboard,

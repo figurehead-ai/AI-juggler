@@ -472,18 +472,12 @@ impl Narrow {
         })
     }
 
-    /// The App a session on folder `folder` is in (`launched_in`: the
-    /// desktop App AI Juggler launched it in; `key`: `<tool>/<id>` for
-    /// one another app runs, which may be a desktop App's; `in_terminal`:
-    /// it runs in a terminal), by `places::app_of`.
-    fn app(
-        &self,
-        launched_in: Option<&str>,
-        folder: Option<&str>,
-        key: Option<&str>,
-        in_terminal: bool,
-    ) -> String {
-        crate::features::places::app_of(&self.desktop, launched_in, folder, key, in_terminal)
+    /// The App one of AI Juggler's sessions is filed under, by
+    /// `places::session_app` (D-159: running, where it runs; ended, the
+    /// desktop App whose own records name its conversation, else where it
+    /// ran).
+    fn app(&self, session: &crate::features::places::OwnSession<'_>) -> String {
+        crate::features::places::session_app(&self.desktop, session)
     }
 
     /// A session on `folder` in App `app` passes.
@@ -596,9 +590,13 @@ pub(super) fn read(state: &Arc<AppState>, query: &SessionsQuery, facets: bool) -
             &record.profile.to_string(),
         );
         let project = record.project.as_ref().map(ToString::to_string);
-        let in_terminal = record.kind != juggler_core::model::InstanceKind::Desktop;
         let launched_in = launched.get(record.id.as_str()).map(String::as_str);
-        let app = narrow.app(launched_in, join.0.as_deref(), None, in_terminal);
+        let app = narrow.app(&crate::features::places::OwnSession::of(
+            record,
+            launched_in,
+            join.0.as_deref(),
+            &join.2,
+        ));
         if !in_project(query, project.as_deref())
             || (query.account_id.is_some() && join.0 != query.account_id)
             || !narrow.passes(join.0.as_deref(), &app)
@@ -873,11 +871,14 @@ pub fn sessions_counts_scanned(
 mod tests {
     use super::*;
 
-    /// D-62: an App's list holds what the rail puts under it (a session
-    /// last seen in a desktop App is that App's, else its folder's CLI
-    /// App's); an Account's, what's on any folder signed in to it.
+    /// D-62, D-159 (AJ-E2113): an App's list holds what the rail puts
+    /// under it: an AI Juggler session running in a terminal is its
+    /// folder's CLI App's; once ended, it's the desktop App whose own
+    /// records name its conversation (`c-1`), else still the CLI App's; an
+    /// Account's list, what's on any folder signed in to it.
     #[test]
     fn an_app_and_an_account_narrow_like_the_rail() {
+        use crate::features::places::OwnSession;
         let desktop = crate::features::places::DesktopApps {
             by_session: [(
                 "claude-code/c-1".to_owned(),
@@ -892,47 +893,59 @@ mod tests {
             account: AccountNarrow::Any,
             folders: std::collections::BTreeSet::new(),
         };
+        let run = |conversation: Option<&'static str>, ended: bool| OwnSession {
+            launched_in: None,
+            folder: Some("work"),
+            tool: "claude-code",
+            conversation,
+            in_terminal: true,
+            ended,
+        };
         let work = app("app:claude-app:/p/Work");
-        assert!(work.passes(
-            Some("work"),
-            &work.app(None, Some("work"), Some("claude-code/c-1"), true)
-        ));
-        assert!(!work.passes(
-            Some("work"),
-            &work.app(None, Some("work"), Some("claude-code/c-2"), true)
-        ));
-        assert!(
-            !work.passes(Some("work"), &work.app(None, Some("work"), None, true)),
-            "AI Juggler's own: its CLI App"
-        );
         let cli = app("cli:work");
-        assert!(cli.passes(
-            Some("work"),
-            &cli.app(None, Some("work"), Some("claude-code/c-2"), true)
-        ));
-        assert!(cli.passes(Some("work"), &cli.app(None, Some("work"), None, true)));
-        assert!(!cli.passes(
-            Some("work"),
-            &cli.app(None, Some("work"), Some("claude-code/c-1"), true)
-        ));
+        assert!(
+            work.passes(Some("work"), &work.app(&run(Some("c-1"), true))),
+            "ended, the profile whose records name it"
+        );
+        assert!(!cli.passes(Some("work"), &cli.app(&run(Some("c-1"), true))));
+        assert!(
+            cli.passes(Some("work"), &cli.app(&run(Some("c-1"), false))),
+            "running in a terminal: its CLI App"
+        );
+        assert!(!work.passes(Some("work"), &work.app(&run(Some("c-1"), false))));
+        assert!(
+            cli.passes(Some("work"), &cli.app(&run(Some("c-2"), true))),
+            "ended, no profile's records name it: where it ran"
+        );
+        assert!(!work.passes(Some("work"), &work.app(&run(Some("c-2"), true))));
+        assert!(
+            cli.passes(Some("work"), &cli.app(&run(None, true))),
+            "no conversation yet: where it ran"
+        );
+        let on = |folder: Option<&'static str>| OwnSession {
+            folder,
+            tool: "claude-code",
+            in_terminal: true,
+            ..OwnSession::default()
+        };
         let account = Narrow {
             app: None,
             desktop: crate::features::places::DesktopApps::default(),
             account: AccountNarrow::One,
             folders: ["work".to_owned(), "side".to_owned()].into(),
         };
-        assert!(account.passes(Some("side"), &account.app(None, Some("side"), None, true)));
-        assert!(!account.passes(Some("home"), &account.app(None, Some("home"), None, true)));
-        assert!(!account.passes(None, &account.app(None, None, None, true)));
+        assert!(account.passes(Some("side"), &account.app(&on(Some("side")))));
+        assert!(!account.passes(Some("home"), &account.app(&on(Some("home")))));
+        assert!(!account.passes(None, &account.app(&on(None))));
         // "No account": a folder no sign-in was read for (`folders`: every
         // signed-in one), and AI Juggler's own rows without a folder.
         let none = Narrow {
             account: AccountNarrow::None,
             ..account
         };
-        assert!(none.passes(Some("home"), &none.app(None, Some("home"), None, true)));
-        assert!(none.passes(None, &none.app(None, None, None, true)));
-        assert!(!none.passes(Some("work"), &none.app(None, Some("work"), None, true)));
+        assert!(none.passes(Some("home"), &none.app(&on(Some("home")))));
+        assert!(none.passes(None, &none.app(&on(None))));
+        assert!(!none.passes(Some("work"), &none.app(&on(Some("work")))));
     }
 
     /// AJ-E3102: a whole list's heading comes from the relation counts; a

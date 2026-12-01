@@ -73,6 +73,10 @@ export const PAGE = {
   loading: `Reading ${THIS_MACHINE_IN_TEXT}…`,
 };
 
+/** H42: the one action that sets up Bot's AI helper and checks what this
+ * Mac can run (the engine-setup guide's Apple card says the same). */
+const CHECK_THIS_MAC = `Check ${THIS_MACHINE_IN_TEXT}`;
+
 export const RECOMMENDED = {
   title: `Recommended for ${THIS_MACHINE_IN_TEXT}`,
   help: `One pick, from ${THIS_MACHINE_IN_TEXT}'s chip, memory and free disk`,
@@ -90,6 +94,17 @@ export const RECOMMENDED = {
   downloadLine: (runs: string) => (runs ? `Stays on ${THIS_MACHINE_IN_TEXT}. Then ${runs} ${runs.includes(" and ") ? "run" : "runs"} on it; each off again any time below.` : `Stays on ${THIS_MACHINE_IN_TEXT}.`),
   inUse: "In use",
   inUseLine: "Automatic sends every job it passes here.",
+  /** H42: downloaded, but no helper starts until this Mac is checked
+   * (AJ-E1547's gate), so nothing runs on it yet. */
+  check: CHECK_THIS_MAC,
+  checkLine: `Downloaded and ready: its jobs start once AI Juggler checks ${THIS_MACHINE_IN_TEXT}. ${SYSTEM_NAME} may ask about its helper once; AI Juggler tells you first.`,
+  /** H42: checked, but the engine didn't answer. */
+  checkAgain: "Check again",
+  checking: "Checking…",
+  unreadLine: "Downloaded, but AI Juggler couldn’t read whether it runs. Check again to ask once more.",
+  /** H42: downloaded and nothing runs on it, for a reason each job says. */
+  here: "Downloaded",
+  hereLine: "Not running yet: each job below says why.",
   tipAppleLead: `${THIS_MACHINE} can also run`,
   tipAppleTitle: "Apple's on-device model",
   tipAppleRest: ", with no download. Turn on Apple Intelligence in System Settings and it becomes the pick.",
@@ -276,6 +291,10 @@ export const JOBS = {
   switchedOff: "You switched it off",
   gettingReady: (model: string) => `getting ${model} ready`,
   needsModel: "Needs a model: download one above",
+  /** H42: Bot's AI helper isn't set up, so no engine has been asked yet:
+   * the job waits on that one step, it isn't unreadable. */
+  waiting: "Waiting",
+  waitsForCheck: `Starts once AI Juggler checks ${THIS_MACHINE_IN_TEXT}: click ${CHECK_THIS_MAC} above`,
   /** A job switched off by AI Juggler's own update (the remote file). */
   paused: "Paused for now by an AI Juggler update",
   /** A job this version doesn't have yet (its flag off by default). */
@@ -288,6 +307,8 @@ export const JOBS = {
     unhealthy: "It failed three times in the last hour",
     not_this_system: `${THIS_MACHINE} can’t run its model`,
     not_this_computer: `${THIS_MACHINE} can’t run its model`,
+    /** The helper is set up but the engine didn't answer (H42: while
+     * it isn't set up, `waitsForCheck` says so instead). */
     unknown: "Its state couldn’t be read",
   } as Partial<Record<AiJobWhy, string>>,
   pickHint: (verdict: string, note: string | null) => (note ? `${verdict} · ${note}` : verdict),

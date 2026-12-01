@@ -693,6 +693,8 @@ fn tests_line(tests: Tests) -> &'static str {
         Tests::Unknown => "unknown",
         Tests::NotRun => "not run",
         Tests::Ran { .. } => "ran",
+        Tests::Passed => "ran, all passed",
+        Tests::Failed => "ran, some failed",
     }
 }
 
@@ -736,6 +738,7 @@ pub fn request(turn: &Turn<'_>, choices: &[Choice], note: &str, attempt: u32) ->
         })),
         max_tokens: 40,
         decoding: Decoding::for_attempt(&format!("feed-pick:{}", turn.words), attempt),
+        tools: None,
     }
 }
 
@@ -765,6 +768,8 @@ pub fn render(turn: &Turn<'_>, choice: &Choice) -> Option<String> {
             Tests::Ran { passed, failed } => {
                 let _ = write!(line, ", {passed} passed, {failed} failed");
             }
+            Tests::Passed => line.push_str(", tests pass"),
+            Tests::Failed => line.push_str(", tests fail"),
             Tests::NotRun => line.push_str("; tests were not run"),
             Tests::Unknown => {}
         }

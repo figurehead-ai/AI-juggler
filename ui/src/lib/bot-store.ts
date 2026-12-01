@@ -26,8 +26,21 @@ const WIDTH_MAX = 560;
 export const WIDTH_DEFAULT = 400;
 const WIDTH_KEY = "aij.bot.width";
 
-/** Under this window width the panel is a sheet over the page. */
-export const SHEET_UNDER = 1100;
+/** AJ-E3834: docked beside the page (it reflows) or floating over it.
+ * `null` until the user picks one: then the room left decides. */
+export type BotDocking = "docked" | "overlay";
+const DOCK_KEY = "aij.bot.dock";
+
+/** AJ-E3834 R4: docked by default only while the page beside Bot keeps at
+ * least this much room: enough for the conversation with the side column
+ * folded to its edge (AJ-E2114). 900 (the task's first figure) floated Bot
+ * over a 1440 px window's page, covering its header's actions. */
+export const DOCK_ROOM = 640;
+
+function keptDocking(): BotDocking | null {
+  const kept = readKept(DOCK_KEY);
+  return kept === "docked" || kept === "overlay" ? kept : null;
+}
 
 interface BotFind {
   words: string;
@@ -52,6 +65,8 @@ export interface BotPending {
 export interface BotState {
   mode: BotMode;
   width: number;
+  /** The user's own pick (AJ-E3834), `null`: the room decides. */
+  docking: BotDocking | null;
   draft: string;
   scope: BotScope | null;
   /** Oldest first. */
@@ -79,6 +94,7 @@ function keptWidth(): number {
 const INITIAL: BotState = {
   mode: "closed",
   width: WIDTH_DEFAULT,
+  docking: null,
   draft: "",
   scope: null,
   turns: [],
@@ -94,7 +110,7 @@ const INITIAL: BotState = {
   focusKey: 0,
 };
 
-let state: BotState = { ...INITIAL, width: keptWidth() };
+let state: BotState = { ...INITIAL, width: keptWidth(), docking: keptDocking() };
 const { subscribe, notify } = listeners();
 
 function set(next: Partial<BotState>): void {
@@ -114,7 +130,7 @@ export function useBot(): BotState {
 
 /** Back to nothing open and nothing read (tests). */
 export function resetBot(): void {
-  state = { ...INITIAL, width: keptWidth() };
+  state = { ...INITIAL, width: keptWidth(), docking: keptDocking() };
   notify();
 }
 
@@ -222,6 +238,32 @@ export function setWidth(width: number): void {
   const w = Math.round(Math.min(WIDTH_MAX, Math.max(WIDTH_MIN, width)));
   set({ width: w });
   keep(WIDTH_KEY, String(w));
+}
+
+/** AJ-E3834 R3: the pin. The pick is remembered and wins over the room. */
+export function setDocking(docking: BotDocking): void {
+  set({ docking });
+  keep(DOCK_KEY, docking);
+  pinHintSeen();
+}
+
+const PIN_HINT_KEY = "aij.bot.pinHint";
+
+/** The coordinator's review of AJ-E3834: the first time Bot floats by
+ * itself (the room chose, not the user), a hint at the pin says it can stay
+ * beside the page. Once seen, never again. */
+export function pinHintDue(): boolean {
+  return readKept(PIN_HINT_KEY) !== "seen";
+}
+
+export function pinHintSeen(): void {
+  keep(PIN_HINT_KEY, "seen");
+}
+
+/** AJ-E3834 R4: how Bot shows with `room` px for the page and Bot together. */
+export function dockingFor(pick: BotDocking | null, room: number, width: number): BotDocking {
+  if (pick) return pick;
+  return room - width >= DOCK_ROOM ? "docked" : "overlay";
 }
 
 export function setAnchor(anchor: string | null): void {

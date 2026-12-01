@@ -1,12 +1,11 @@
 /**
- * 0.3.5 — where the switched conversation continues, always two choices
- * (the maintainer, 2026-11-02: "always give two options … original
- * source Desktop Account or new Terminal Account … just call it a CLI and
- * Desktop"): Desktop, the target account's Claude app profile, and CLI,
- * the tool in a terminal. Where the original ran is chosen at first and
- * marked "Same as the original". Desktop is never hidden: when the target
- * has no Claude app profile it shows greyed, with why. The last button
- * names the choice ("Switch to Desktop").
+ * Where the switched conversation continues. 0.3.5 offered two choices
+ * here, Desktop and CLI, under one folder's row; AJ-E213 makes every App
+ * a row of its own in the switch list (a Claude app profile, a CLI
+ * folder), so the App picked there decides it: a desktop App's row
+ * continues in that App, a CLI App's in a terminal. This step only says
+ * where (one line, the App's logo and name), and the last button names it
+ * ("Switch to Desktop").
  */
 import type { JSX } from "react";
 import type { PreflightInfoData, SwitchExecutedData } from "../../lib/ipc/switch-preflight";
@@ -14,8 +13,6 @@ import { parseSourceKey } from "../../lib/ipc/conversations";
 import { markOpening } from "../../lib/just-opened";
 import type { DestinationsInfo } from "../../types/generated/DestinationsInfo";
 import { toolSpec } from "../../lib/tools";
-import { RadioCard, RadioCards } from "../controls";
-import { Pill } from "../Pill";
 import { Section } from "../Section";
 import { ToolLogo } from "../ToolLogo";
 
@@ -29,11 +26,10 @@ export function destinationsOf(preflight: Pick<PreflightInfoData, "destinations"
   return { ...info, cli_why_not: info.cli_why_not ?? null };
 }
 
-/** Where it ran, when that can be picked; else CLI (Desktop when CLI
- * can't be picked: a Claude app profile signed in through the app). */
-export function defaultDestination(info: DestinationsInfo): Destination {
-  if (info.desktop !== null && (info.suggested === "desktop" || info.cli_why_not)) return "desktop";
-  return "cli";
+/** AJ-E213: where a switch continues, from the row picked: a desktop
+ * App's (its place id) in that App, a CLI App's in a terminal. */
+export function destinationOf(targetPlaceId: string | null | undefined): Destination {
+  return targetPlaceId ? "desktop" : "cli";
 }
 
 /** The user-facing name of a destination. */
@@ -47,60 +43,32 @@ export function switchLabel(destination: Destination, risky: boolean): string {
   return `Switch to ${destinationName(destination)}${risky ? " anyway" : ""}`;
 }
 
-export function WhereChoice({
-  preflight,
-  value,
-  onChange,
-}: {
-  preflight: PreflightInfoData;
-  value: Destination;
-  onChange: (destination: Destination) => void;
-}): JSX.Element {
+/** AJ-E213 R3: where it continues, said (never chosen here): the App
+ * picked in the list, its logo and name; a desktop App not running says
+ * AI Juggler starts it. When the App can't take it now (gone from the
+ * account since the list was read), why, on its face (RC-6). */
+export function WhereLine({ preflight, destination }: { preflight: PreflightInfoData; destination: Destination }): JSX.Element {
   const info = destinationsOf(preflight);
   const spec = toolSpec(preflight.target_tool);
-  const desktop = info.desktop;
-  const same = (destination: Destination) => info.suggested === destination && (destination === "cli" || desktop !== null);
-  const title = (word: string, destination: Destination) => (
-    <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
-      {word}
-      {same(destination) && <Pill tone="neutral">Same as the original</Pill>}
-    </span>
-  );
-  const desktopApp = spec.desktop_app ?? "Desktop";
-  const desktopWhy = info.desktop_why_not ?? `This account has no ${desktopApp} app profile AI Juggler knows.`;
-  // A card that can't be chosen says why on its face (RC-6).
-  const why = (words: string) => <span className="mt-1 text-meta text-ink-2">{words}</span>;
+  const desktop = destination === "desktop" ? info.desktop : null;
+  const name = destination === "desktop" ? (desktop?.name ?? `${spec.desktop_app ?? "Desktop"} app`) : `${spec.display_name} in a terminal`;
+  const why = destination === "desktop" ? (desktop ? null : info.desktop_why_not) : info.cli_why_not;
   return (
-    <Section title="Continue in" testId="switch-where">
-      <RadioCards label="Continue in" value={value} onChange={(next) => onChange(next === "desktop" ? "desktop" : "cli")} columns={2}>
-        <RadioCard align="start"
-          value="desktop"
-          logo={<ToolLogo tool={preflight.target_tool} kind="desktop" appId={desktop?.app_id ?? undefined} size={32} />}
-          title={title("Desktop", "desktop")}
-          sub={desktop ? desktop.name : `${desktopApp} app`}
-          disabled={desktop === null}
-          reason={desktopWhy}
-          testId="switch-where-desktop"
-        >
-          {desktop === null && why(desktopWhy)}
-        </RadioCard>
-        <RadioCard align="start"
-          value="cli"
-          logo={<ToolLogo tool={preflight.target_tool} kind="cli" size={32} />}
-          title={title("CLI", "cli")}
-          sub={`${spec.display_name} in a terminal`}
-          disabled={info.cli_why_not !== null}
-          reason={info.cli_why_not ?? undefined}
-          testId="switch-where-cli"
-        >
-          {info.cli_why_not !== null && why(info.cli_why_not)}
-        </RadioCard>
-      </RadioCards>
-      {value === "desktop" && desktop && !desktop.running && (
-        <p className="text-meta text-ink-2" data-testid="switch-where-starts">
-          AI Juggler starts it as it switches.
-        </p>
-      )}
+    <Section title="Continues in" testId="switch-where">
+      <div className="flex items-start gap-3" data-testid={`switch-where-${destination}`} data-destination={destination}>
+        <ToolLogo tool={preflight.target_tool} kind={destination} appId={desktop?.app_id ?? undefined} size={32} />
+        <span className="flex min-w-0 flex-col gap-0.5">
+          <span className="text-body font-medium text-ink [overflow-wrap:anywhere]" data-testid="switch-where-name">
+            {name}
+          </span>
+          {why && <span className="text-meta text-ink-2" data-testid="switch-where-why">{why}</span>}
+          {desktop && !desktop.running && (
+            <span className="text-meta text-ink-2" data-testid="switch-where-starts">
+              AI Juggler starts it as it switches.
+            </span>
+          )}
+        </span>
+      </div>
     </Section>
   );
 }

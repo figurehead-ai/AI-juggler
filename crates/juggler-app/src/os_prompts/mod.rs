@@ -142,6 +142,25 @@ fn remember_not_now(state: &AppState, id: &str) {
             .app_settings()
             .set(&format!("{NOT_NOW_PREFIX}{id}"), "1");
     }
+    if let Ok(mut said) = NOT_NOW_THIS_RUN.lock() {
+        said.insert((state.data_dir.clone(), id.to_owned()));
+    }
+}
+
+/// 0.5.4 H24: the entries the user said Not now to since AI Juggler
+/// started, by data folder. An entry offered again at its next use asks
+/// nothing more by use for the rest of the run (the PL1 walk: Not now to
+/// a move's link sheet, and Undo showed it again at once); the next start
+/// may offer it again, and so does its own setting.
+static NOT_NOW_THIS_RUN: Mutex<std::collections::BTreeSet<(std::path::PathBuf, String)>> =
+    Mutex::new(std::collections::BTreeSet::new());
+
+/// Whether the user said Not now to `id`'s sheet since AI Juggler started.
+#[must_use]
+pub fn said_not_now_this_run(state: &AppState, id: &str) -> bool {
+    NOT_NOW_THIS_RUN
+        .lock()
+        .is_ok_and(|said| said.contains(&(state.data_dir.clone(), id.to_owned())))
 }
 
 /// The marks earlier versions left that say the user already went
@@ -228,8 +247,10 @@ impl Primer for WindowPrimer {
         // One sheet per entry: a second call waits on the one shown.
         if first {
             crate::main_window::bring_forward(&self.app);
+            // 0.5.4 H24: drawn from the prompt asked, which names the
+            // app a link goes to.
             self.app
-                .emit_event(AppEvent::OsPromptAsk, info(&self.state, entry));
+                .emit_event(AppEvent::OsPromptAsk, info_of(&self.state, entry, prompt));
         }
         if answer.recv_timeout(ASK_WAIT) == Ok(true) {
             return Answer::Continue;
@@ -504,10 +525,18 @@ pub fn status_of(state: &Arc<AppState>, prompt: Prompt) -> Status {
 /// An entry as the window shows it.
 #[must_use]
 pub fn info(state: &Arc<AppState>, entry: &Entry) -> OsPromptInfo {
+    info_of(state, entry, entry.prompt)
+}
+
+/// `entry` as the window shows it for the call `prompt` (its own, or one
+/// [`registry::to_app`] named the app of: the dialog's picture names that
+/// app, 0.5.4 H24).
+#[must_use]
+pub fn info_of(state: &Arc<AppState>, entry: &Entry, prompt: Prompt) -> OsPromptInfo {
     let app = crate::edition::current().app_name();
     let dialog_follows = dialog_follows(entry);
-    let dialog = os_prompt::dialog(entry.prompt.kind, app).filter(|_| dialog_follows);
-    let place = os_prompt::settings_place(entry.prompt.kind);
+    let dialog = os_prompt::dialog(prompt.kind, app).filter(|_| dialog_follows);
+    let place = os_prompt::settings_place(prompt.kind);
     OsPromptInfo {
         id: entry.prompt.id.to_owned(),
         title: entry.title.to_owned(),
@@ -683,7 +712,21 @@ pub fn prime_call(
     entry: &Entry,
     presence: Presence<'_>,
 ) -> AppResult<OsPromptOutcomeInfo> {
-    let prompt = entry.prompt;
+    prime_call_as(state, entry, entry.prompt, presence)
+}
+
+/// [`prime_call`] for the call `prompt` (`entry`'s, or one
+/// [`registry::to_app`] named the app of, 0.5.4 H24).
+///
+/// # Errors
+///
+/// [`AppError::Refused`] for an entry built never to be shown.
+pub fn prime_call_as(
+    state: &Arc<AppState>,
+    entry: &Entry,
+    prompt: Prompt,
+    presence: Presence<'_>,
+) -> AppResult<OsPromptOutcomeInfo> {
     let status = || Some(status_of(state, prompt));
     let gate = os_prompt::gate();
     let info = match prompt.id {
@@ -880,6 +923,7 @@ pub async fn os_prompt_request(
     state: tauri::State<'_, Arc<AppState>>,
     id: String,
     from_setting: Option<bool>,
+    app: Option<String>,
 ) -> AppResult<OsPromptOutcomeInfo> {
     let from = if from_setting.unwrap_or(false) {
         Asked::FromSetting
@@ -890,7 +934,7 @@ pub async fn os_prompt_request(
         state.inner(),
         "os prompt request",
         crate::ipc::Wait::Person,
-        move |state| request_impl(state, entry_of(&id)?, from),
+        move |state| request_for(state, entry_of(&id)?, from, app.as_deref()),
     )
     .await
 }
@@ -915,6 +959,15 @@ pub fn asks_again(entry: &Entry, from: Asked, said_not_now: bool) -> bool {
     !said_not_now || from == Asked::FromSetting || entry.again == registry::Again::NextUse
 }
 
+/// 0.5.4 H24: [`asks_again`], and for this run: Not now said since AI
+/// Juggler started (`this_run`) holds at every use for the rest of the
+/// run, an entry offered again at its next use included (a move's link
+/// sheet, then its Undo's); only its setting asks again.
+#[must_use]
+pub fn asks_again_now(entry: &Entry, from: Asked, said_not_now: bool, this_run: bool) -> bool {
+    asks_again(entry, from, said_not_now) && (!this_run || from == Asked::FromSetting)
+}
+
 /// Core of [`os_prompt_request`].
 ///
 /// # Errors
@@ -924,6 +977,23 @@ pub fn request_impl(
     state: &Arc<AppState>,
     entry: &Entry,
     from: Asked,
+) -> AppResult<OsPromptOutcomeInfo> {
+    request_for(state, entry, from, None)
+}
+
+/// [`request_impl`] for a use about the desktop app `app` (the host
+/// registry's id, as a place names it): the sheet pictures the system's
+/// dialog naming that app ([`registry::to_app`], 0.5.4 H24). What the
+/// system says, and whether it's primed, stay the entry's.
+///
+/// # Errors
+///
+/// An entry built never to be shown.
+pub fn request_for(
+    state: &Arc<AppState>,
+    entry: &Entry,
+    from: Asked,
+    app: Option<&str>,
 ) -> AppResult<OsPromptOutcomeInfo> {
     let entry = helper_entry_now(entry);
     let status = status_of(state, entry.prompt);
@@ -938,7 +1008,8 @@ pub fn request_impl(
     }
     // 0.5.2 G33 (PAT-OSP): Not now is remembered for an entry offered
     // again from its setting; a use elsewhere goes on without asking.
-    if !asks_again(entry, from, said_not_now(state, entry.prompt.id)) {
+    let this_run = said_not_now_this_run(state, entry.prompt.id);
+    if !asks_again_now(entry, from, said_not_now(state, entry.prompt.id), this_run) {
         return Ok(OsPromptOutcomeInfo {
             id: entry.prompt.id.to_owned(),
             result: "not_now".to_owned(),
@@ -946,11 +1017,32 @@ pub fn request_impl(
             words: not_now_words(entry.prompt.id),
         });
     }
-    let outcome = prime_call(state, entry, os_prompt::user())?;
+    let prompt = app.map_or(entry.prompt, |app| registry::to_app(entry.prompt, app));
+    let outcome = prime_call_as(state, entry, prompt, os_prompt::user())?;
     if outcome.result == "not_now" {
         remember_not_now(state, entry.prompt.id);
     }
     Ok(outcome)
+}
+
+/// 0.5.4 H30: a click's link (Go to, Open, a hand-off) to process `pid`
+/// of the desktop app `app` (the host registry's id, a place's `app_id`),
+/// through the gate: our sheet first for an entry not primed, and it
+/// pictures the system's dialog naming that app ([`registry::to_app`]:
+/// "Claude"; an app the desktop apps' table doesn't have keeps the row's
+/// "the app"). Primed or not stays [`registry::APP_LINKS`]'s (one entry,
+/// by its id); what the system already said is read for that app, as for
+/// Terminal's entry; Not now sends nothing.
+#[must_use]
+pub fn send_app_link(app: &str, pid: u32, link: &str) -> Gated<std::io::Result<()>> {
+    os_prompt::send_link(app_link_prompt(app), os_prompt::user(), pid, link)
+}
+
+/// The prompt a link to the desktop app `app` asks as (see
+/// [`send_app_link`]): [`registry::APP_LINKS`], naming that app.
+#[must_use]
+pub fn app_link_prompt(app: &str) -> Prompt {
+    registry::to_app(registry::APP_LINKS, app)
 }
 
 /// The sheet's answer: Continue (`go`) or Not now, for the entry `id`.

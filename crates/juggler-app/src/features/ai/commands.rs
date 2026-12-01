@@ -94,6 +94,39 @@ async fn engine(
     .await
 }
 
+/// The app, kept by the first `ai_broker_status` so the broker can tell
+/// the window of a change (`AppEvent::AiBrokerChanged`): before any window
+/// asked, no one listens.
+static WINDOW: std::sync::OnceLock<tauri::AppHandle> = std::sync::OnceLock::new();
+
+/// The broker's status changed (it folds a burst, at most four a
+/// second): the window reads `ai_broker_status` again.
+pub fn broker_changed() {
+    if let Some(app) = WINDOW.get() {
+        app.emit_event(AppEvent::AiBrokerChanged, ());
+    }
+}
+
+/// What the AI broker runs and what waits, by job (ADR-0041 §7): the
+/// Models card's line and Bot's waiting line. A snapshot; starts nothing.
+///
+/// # Errors
+///
+/// The work could not finish off the main thread.
+#[tauri::command]
+pub async fn ai_broker_status(
+    app: tauri::AppHandle,
+    state: tauri::State<'_, Arc<AppState>>,
+) -> AppResult<super::broker::status::AiBrokerInfo> {
+    let _ = WINDOW.set(app);
+    crate::ipc::blocking(state.inner(), "the AI broker", |_| {
+        Ok(super::broker::status::AiBrokerInfo::from(
+            &super::service::shared().broker().status(),
+        ))
+    })
+    .await
+}
+
 /// A job's engine now (AJ-E3825): started, running, idle, answering or
 /// failed with why, its model and today's use. Starts nothing.
 ///

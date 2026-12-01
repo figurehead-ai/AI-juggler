@@ -12,7 +12,8 @@
  *   logged in docs/research/brand-marks.md (the registry says so; no
  *   branch on a tool here).
  *
- * Sizes: 24 in rows, 32 on cards, 40 on choices. Decorative: the tool's
+ * Sizes: 24 in rows, 32 on cards and choice rows (first run's found
+ * list, AJ-E3619), 40 on choices. Decorative: the tool's
  * name is beside it in words (`alt` names it where it isn't).
  * `LogoTile` is the same squircle with an icon in it, for what has no
  * logo (Everyone, This Mac, No lead).

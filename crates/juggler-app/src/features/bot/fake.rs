@@ -2,11 +2,15 @@
 //! generation, so a reply made without one is caught, and answers by a
 //! rule the test gives (by default: a grounded request cites its first
 //! record by name, or says nothing matches; a general one says "8.").
+//!
+//! ADR-0040 §11's step mode ([`Fake::steps`]): the agent loop's steps
+//! answered in order from a script of [`ScriptStep`]s, the last repeated.
 
 use std::cell::{Cell, RefCell};
 
 use crate::features::ai::engine::{Draft, Finish, Request, Stop, Usage};
 use crate::features::ai::run::{AiEngineState, AiEngineStatusInfo, AiFailure, Generated};
+pub use crate::features::ai::scripted::ScriptStep;
 
 use super::model::BotModel;
 
@@ -16,6 +20,10 @@ pub type Rule = Box<dyn Fn(&Request) -> Result<String, AiFailure>>;
 /// The fake.
 pub struct Fake {
     rule: Rule,
+    /// The step mode's script (empty: the rule answers).
+    script: Vec<ScriptStep>,
+    /// The window it reports, in tokens.
+    pub window: u32,
     /// Generations asked for.
     pub calls: Cell<u32>,
     /// The requests, in order.
@@ -70,9 +78,27 @@ impl Fake {
     pub fn with(rule: Rule) -> Self {
         Self {
             rule,
+            script: Vec::new(),
+            window: 4096,
             calls: Cell::new(0),
             requests: RefCell::new(Vec::new()),
         }
+    }
+
+    /// The fake in step mode: each generation answers the next of
+    /// `script` (the last repeated).
+    #[must_use]
+    pub fn steps(script: Vec<ScriptStep>) -> Self {
+        Self {
+            script,
+            ..Self::new()
+        }
+    }
+
+    /// The same fake reporting a `window`-token context.
+    #[must_use]
+    pub fn with_window(self, window: u32) -> Self {
+        Self { window, ..self }
     }
 }
 
@@ -90,27 +116,39 @@ impl BotModel for Fake {
             short_name: Some("Apple on-device".to_owned()),
             engine: Some("apple_builtin".to_owned()),
             version: Some("26.1".to_owned()),
-            context_tokens: Some(4096),
+            context_tokens: Some(self.window),
             ..AiEngineStatusInfo::default()
         }
     }
 
     fn generate(&self, request: &Request, _stop: &Stop) -> Result<Generated, AiFailure> {
-        self.calls.set(self.calls.get() + 1);
+        let n = self.calls.get();
+        self.calls.set(n + 1);
         self.requests.borrow_mut().push(request.clone());
-        let text = (self.rule)(request)?;
+        let draft = if self.script.is_empty() {
+            Draft {
+                text: (self.rule)(request)?,
+                finish: Finish::Stop,
+                usage: Usage::default(),
+                calls: Vec::new(),
+            }
+        } else {
+            let at = usize::try_from(n).unwrap_or(usize::MAX);
+            self.script
+                .get(at.min(self.script.len().saturating_sub(1)))
+                .map_or(Err(AiFailure::TimedOut), ScriptStep::draft)?
+        };
         Ok(Generated {
             draft: Draft {
-                text,
-                finish: Finish::Stop,
                 usage: Usage {
                     input: Some(300),
                     output: None,
                 },
+                ..draft
             },
             model_name: "Apple's on-device model".to_owned(),
             version: Some("26.1".to_owned()),
-            context_tokens: 4096,
+            context_tokens: self.window,
             ms: 5,
         })
     }

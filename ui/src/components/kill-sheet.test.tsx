@@ -100,24 +100,27 @@ describe("KillSheet (AJ-E507)", () => {
     expect(text).toContain(":5173");
     // One plain proof line; the facts behind "Details".
     expect(view.getByTestId("kill-proof-8123").textContent).toBe(
-      "Checked: the process AI Juggler started (same start time and program) · stopping frees :5173",
+      "the process AI Juggler started (same start time and program) · stopping frees :5173",
     );
     expect(view.getByTestId("kill-details-8123").textContent ?? "").toContain("folder");
+    // AJ-E3619 rank 15 (ALR-1): a member's unsaved state is said once the
+    // chosen scope stops it, as one needs-you Alert.
+    expect(view.queryByTestId("kill-unsaved-8123")).toBeNull();
+    fireEvent.click(view.getByTestId("kill-scope-pgid-8123"));
     expect(view.getByTestId("kill-member-8124").textContent ?? "").toContain("probably an MCP server");
-    expect(view.getByTestId("kill-unsaved-8124").textContent).toBe(
-      "Includes an MCP server that may hold unsaved state.",
-    );
+    expect(view.getByTestId("kill-unsaved-8123").textContent).toContain("Includes an MCP server that may hold unsaved state.");
+    fireEvent.click(view.getByTestId("kill-scope-pid-8123"));
     // The ladder wording, verbatim platform string.
     // The ladder in plain words (D-25: no TERM/KILL on screen).
-    expect(view.getByTestId("kill-platform-8123").textContent ?? "").toContain("asked to close, and AI Juggler waits");
+    expect(view.getByTestId("kill-platform-8123").textContent ?? "").toContain("Asked to close first; after 5 s");
     expect(view.getByTestId("kill-platform-8123").textContent ?? "").not.toMatch(/SIGTERM|KILL|Ladder/);
     // Scope defaults to the narrowest.
     expect(
-      (view.getByTestId("kill-scope-pid-8123") as HTMLInputElement).checked,
+      view.getByTestId("kill-scope-pid-8123").querySelector("input")!.checked,
     ).toBe(true);
     // Consequence-named button (Req.1's exact example shape).
     expect(view.getByTestId("kill-confirm-8123").textContent).toBe(
-      "Stop vite (PID 8123) and free :5173",
+      "Stop vite and free :5173",
     );
     expect(view.getByRole("dialog").getAttribute("aria-label")).toBe("Stop vite?");
     view.unmount();
@@ -259,7 +262,7 @@ describe("KillSheet (AJ-E507)", () => {
     );
     await waitFor(() => expect(view.getByTestId("kill-ready-8123")).toBeTruthy());
     expect(view.getByTestId("kill-platform-8123").textContent ?? "").toContain(
-      "a stop is immediate: there's no waiting time to cancel in.",
+      "At once: this system has no waiting time to cancel in.",
     );
     view.unmount();
   });
@@ -302,13 +305,11 @@ describe("KillSheet (AJ-E507)", () => {
       <KillSheet session="sess-kill" pid={8123} bridge={b} observed sessionEnded onClose={() => {}} />,
     );
     await waitFor(() => expect(view.getByTestId("kill-ready-8123")).toBeTruthy());
-    expect(view.getByTestId("kill-unsaved-8123").textContent).toBe(
-      "Includes a database that may hold unsaved state.",
-    );
+    expect(view.getByTestId("kill-unsaved-8123").textContent).toContain("Includes a database that may hold unsaved state.");
     // No group list for a process alone in its group.
     expect(view.queryByTestId("kill-members-8123")).toBeNull();
     expect(view.getByTestId("kill-proof-8123").textContent).toBe(
-      "Checked: the process AI Juggler saw in this session (same start time, program and boot) · its session has ended · stopping frees :5173",
+      "the process AI Juggler saw in this session (same start time, program and boot) · its session has ended · stopping frees :5173",
     );
     view.unmount();
   });

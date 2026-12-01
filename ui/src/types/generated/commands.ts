@@ -9,6 +9,7 @@ import type { AccountQualityInfo } from "./AccountQualityInfo";
 import type { AccountRemovedInfo } from "./AccountRemovedInfo";
 import type { AccountStorageInfo } from "./AccountStorageInfo";
 import type { AgentBridgeInfo } from "./AgentBridgeInfo";
+import type { AiBrokerInfo } from "./AiBrokerInfo";
 import type { AiEngineStatusInfo } from "./AiEngineStatusInfo";
 import type { AiJob } from "./AiJob";
 import type { AiJobInfo } from "./AiJobInfo";
@@ -34,6 +35,7 @@ import type { BugComposedInfo } from "./BugComposedInfo";
 import type { BugContextArgs } from "./BugContextArgs";
 import type { BugReportInfo } from "./BugReportInfo";
 import type { CacheInfo } from "./CacheInfo";
+import type { CallDetailInfo } from "./CallDetailInfo";
 import type { CaptureOffInfo } from "./CaptureOffInfo";
 import type { CapturePreviewInfo } from "./CapturePreviewInfo";
 import type { CaptureStatusInfo } from "./CaptureStatusInfo";
@@ -50,6 +52,7 @@ import type { ConnectorPreviewInfo } from "./ConnectorPreviewInfo";
 import type { ConnectorRemovalInfo } from "./ConnectorRemovalInfo";
 import type { ConnectorStatusInfo } from "./ConnectorStatusInfo";
 import type { ConversationDeltaInfo } from "./ConversationDeltaInfo";
+import type { ConversationImageInfo } from "./ConversationImageInfo";
 import type { ConversationInfo } from "./ConversationInfo";
 import type { ConversationSnapshotInfo } from "./ConversationSnapshotInfo";
 import type { CostRollupsInfo } from "./CostRollupsInfo";
@@ -79,7 +82,10 @@ import type { FeedItemInfo } from "./FeedItemInfo";
 import type { FeedLeanAsk } from "./FeedLeanAsk";
 import type { FeedLeanInfo } from "./FeedLeanInfo";
 import type { FeedLineInfo } from "./FeedLineInfo";
+import type { FeedPrInfo } from "./FeedPrInfo";
 import type { FigureheadStatusInfo } from "./FigureheadStatusInfo";
+import type { FileHitInfo } from "./FileHitInfo";
+import type { FindPageInfo } from "./FindPageInfo";
 import type { FindProfilesInfo } from "./FindProfilesInfo";
 import type { FleetPeerInfo } from "./FleetPeerInfo";
 import type { FleetPromptInfo } from "./FleetPromptInfo";
@@ -198,6 +204,9 @@ import type { RemoteSwitchTargetInfo } from "./RemoteSwitchTargetInfo";
 import type { RemoteValuesInfo } from "./RemoteValuesInfo";
 import type { ReopenBlockInfo } from "./ReopenBlockInfo";
 import type { ReplayInfo } from "./ReplayInfo";
+import type { ReplyCapsInfo } from "./ReplyCapsInfo";
+import type { ReplyImageInput } from "./ReplyImageInput";
+import type { ReplySentInfo } from "./ReplySentInfo";
 import type { ResetQueueInfo } from "./ResetQueueInfo";
 import type { RestorePlanInfo } from "./RestorePlanInfo";
 import type { RestoreResultInfo } from "./RestoreResultInfo";
@@ -338,6 +347,8 @@ export interface Commands {
   agent_bridge_set: { args: { scope: string; id: string; on: boolean }; result: AgentBridgeInfo };
   /** Write features::ai::commands::ai_beta_set */
   ai_beta_set: { args: { job: AiJob; on: boolean }; result: AiJobInfo[] };
+  /** Read features::ai::commands::ai_broker_status */
+  ai_broker_status: { args: Record<string, never>; result: AiBrokerInfo };
   /** Write features::ai::commands::ai_engine_start */
   ai_engine_start: { args: { job: AiJob }; result: AiEngineStatusInfo };
   /** Read features::ai::commands::ai_engine_status */
@@ -522,22 +533,32 @@ export interface Commands {
   conversations_build_again: { args: Record<string, never>; result: void };
   /** Read features::conversations::commands::conversations_building */
   conversations_building: { args: Record<string, never>; result: ListBuildInfo };
+  /** Write features::conversations::commands::conversations_call_detail */
+  conversations_call_detail: { args: { subscription: number; generation: number; kind: string; callLine?: number | null; resultLine?: number | null; callId: string }; result: CallDetailInfo };
   /** Write features::conversations::commands::conversations_continue */
   conversations_continue: { args: { accountId: string; conversationId: string }; result: LaunchResult };
   /** Write features::conversations::commands::conversations_earlier */
   conversations_earlier: { args: { subscription: number; before: number; max?: number | null }; result: EarlierPageInfo };
+  /** Write features::conversations::commands::conversations_find */
+  conversations_find: { args: { subscription: number; generation: number; query: string; before?: number | null }; result: FindPageInfo };
   /** Write features::conversations::commands::conversations_follow */
   conversations_follow: { args: { accountId: string; conversationId: string; max?: number | null; channel: Channel<ConversationDeltaInfo> }; result: ConversationSnapshotInfo };
   /** Read features::conversations::commands::conversations_get */
   conversations_get: { args: { accountId: string; conversationId: string }; result: ConversationInfo | null };
   /** Write features::conversations::commands::conversations_go_to */
   conversations_go_to: { args: { accountId: string; conversationId: string; pid?: number | null; ask?: boolean | null }; result: GoToOutcomeInfo };
+  /** Write features::conversations::commands::conversations_image */
+  conversations_image: { args: { subscription: number; generation: number; line: number; nth: number }; result: ConversationImageInfo };
+  /** Write features::conversations::commands::conversations_image_save */
+  conversations_image_save: { args: { subscription: number; generation: number; line: number; nth: number }; result: boolean };
   /** Write features::conversations::commands::conversations_keep */
   conversations_keep: { args: { subscriptions: number[] }; result: number[] };
   /** Write features::conversations::commands::conversations_last_messages */
   conversations_last_messages: { args: { accountId: string; conversationId: string; known?: string | null; before?: number | null; from?: number | null; max?: number | null }; result: LastMessagesInfo };
   /** Read features::conversations::commands::conversations_list */
   conversations_list: { args: Record<string, never>; result: ConversationInfo[] };
+  /** Write features::conversations::commands::conversations_open_link */
+  conversations_open_link: { args: { url: string }; result: void };
   /** Read features::conversations::commands::conversations_resume_command */
   conversations_resume_command: { args: { accountId: string; conversationId: string }; result: string };
   /** Read features::conversations::commands::conversations_started */
@@ -590,6 +611,8 @@ export interface Commands {
   feed_line_wrong: { args: { turn: string; line: string; wrong?: boolean | null }; result: void };
   /** Read features::feed::commands::feed_page */
   feed_page: { args: { request: PageRequest; filters: FeedFiltersInfo }; result: Page<FeedItemInfo> };
+  /** Write features::feed::commands::feed_pr_look_up */
+  feed_pr_look_up: { args: { url: string }; result: FeedPrInfo };
   /** Write features::feed::commands::prefs::feed_unlean */
   feed_unlean: { args: { key: string }; result: void };
   /** Write figurehead::figurehead_claim */
@@ -843,7 +866,7 @@ export interface Commands {
   /** Write os_prompts::os_prompt_prime */
   os_prompt_prime: { args: { id: string }; result: OsPromptOutcomeInfo };
   /** Write os_prompts::os_prompt_request */
-  os_prompt_request: { args: { id: string; fromSetting?: boolean | null }; result: OsPromptOutcomeInfo };
+  os_prompt_request: { args: { id: string; fromSetting?: boolean | null; app?: string | null }; result: OsPromptOutcomeInfo };
   /** Read os_prompts::os_prompt_status */
   os_prompt_status: { args: { id: string }; result: OsPromptInfo };
   /** Read os_prompts::os_prompts_list */
@@ -1102,6 +1125,12 @@ export interface Commands {
   remote_config_set_check: { args: { on: boolean }; result: void };
   /** Read features::remote_config::commands::remote_config_values */
   remote_config_values: { args: { section: RemoteSection }; result: RemoteValuesInfo };
+  /** Write features::reply::commands::reply_caps */
+  reply_caps: { args: { sessionId: string }; result: ReplyCapsInfo };
+  /** Write features::reply::commands::reply_files */
+  reply_files: { args: { sessionId: string; query: string }; result: FileHitInfo[] };
+  /** Write features::reply::commands::reply_send */
+  reply_send: { args: { sessionId: string; text: string; images: ReplyImageInput[] }; result: ReplySentInfo };
   /** Write features::reset_queue::commands::reset_queue_dismiss */
   reset_queue_dismiss: { args: { id: string }; result: void };
   /** Read features::reset_queue::commands::reset_queue_list */

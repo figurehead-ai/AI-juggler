@@ -113,11 +113,15 @@ describe("AJ-E2503 R2 — a row's parts", () => {
     expect(dot(read).className).toContain("bg-transparent");
     expect(unread.textContent).toContain("Unread: ");
     expect(read.textContent).not.toContain("Unread: ");
-    // Its mark: an icon in its tone (a warning for the account, done for a review).
+    // Its mark: an icon in its tone (a warning for the account, done for a
+    // review) on the one neutral tile, never a tint behind it (AJ-E3614).
     const mark = (row: HTMLElement) => asElement(row.children[1]);
     expect(mark(unread).querySelector("svg")).not.toBeNull();
-    expect(mark(unread).className).toContain("bg-warning-soft");
-    expect(mark(read).className).toContain("bg-success-soft");
+    // H38: the tile is the control step: the centre itself is surface-2.
+    expect(mark(unread).className).toContain("bg-control");
+    expect(mark(unread).className).toContain("text-warning");
+    expect(mark(read).className).toContain("text-success");
+    expect(mark(read).className).not.toMatch(/-soft\b/);
   });
 
   it("an asking row says how long it has waited; Review and Sign in… are its primaries", async () => {

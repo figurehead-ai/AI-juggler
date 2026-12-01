@@ -525,3 +525,136 @@ fn a_long_session_is_read_from_its_end_within_the_budget() {
     assert_eq!(read.turns.len(), 240, "600 messages, every fifth a request");
     assert!(took.as_millis() < 250, "{took:?}");
 }
+
+/// AJ-E3708: a todo call's `todos` list in a store is read with the turn,
+/// as its count (cancelled items off the list); every other call carries
+/// none, and the read changes no byte.
+#[test]
+fn a_stored_todo_list_is_read_as_its_count() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = zcode_db(dir.path());
+    let conn = store(&db, true);
+    zuser(&conn, "m1", 1_000, "Add the export");
+    zassistant(
+        &conn,
+        "m2",
+        1_200,
+        "stop",
+        &[
+            ztool(
+                "TodoWrite",
+                serde_json::json!({"todos": [
+                    {"content": "write it", "status": "completed"},
+                    {"content": "test it", "status": "in_progress"},
+                    {"content": "drop it", "status": "cancelled"},
+                    {"content": "doc it", "status": "pending"},
+                ]}),
+                serde_json::json!({}),
+                "completed",
+                1_100,
+            ),
+            ztool(
+                "Bash",
+                serde_json::json!({"command": "make"}),
+                serde_json::json!({"exit": 0}),
+                "completed",
+                1_150,
+            ),
+            text("Started the export."),
+        ],
+    );
+    drop(conn);
+    let before = std::fs::read(&db).unwrap();
+    let reference = juggler_adapters::zcode_sessions::session_ref(&db, "sess_1");
+    let read = ZCodeAdapter::new()
+        .stored_turns(&reference, StoredWindow::Last)
+        .unwrap();
+    let tasks: Vec<_> = read.turns[1]
+        .parts
+        .iter()
+        .filter_map(|part| match part {
+            StoredPart::Call(call) => Some((call.tool.clone(), call.tasks)),
+            StoredPart::Words(_) => None,
+        })
+        .collect();
+    assert_eq!(
+        tasks,
+        [
+            (
+                "TodoWrite".to_owned(),
+                Some(juggler_adapter::excerpts::TaskTally { done: 1, total: 3 })
+            ),
+            ("Bash".to_owned(), None),
+        ]
+    );
+    assert_eq!(std::fs::read(&db).unwrap(), before, "read-only");
+}
+
+/// AJ-E3706: what a stored command shipped, from the head of its output,
+/// read only for a command that may ship; a failed one ships nothing.
+#[test]
+fn a_stored_commands_commit_and_pull_request_are_read_from_its_output() {
+    use juggler_adapter::shipped::Shipped;
+    let dir = tempfile::tempdir().unwrap();
+    let db = dir.path().join("opencode/opencode.db");
+    let conn = store(&db, true);
+    add(
+        &conn,
+        "ses_1",
+        "msg_1",
+        10,
+        &serde_json::json!({"role": "user", "time": {"created": 10}, "agent": "build"}),
+        &[serde_json::json!({"type": "text", "text": "Ship it"})],
+    );
+    let bash = |command: &str, output: &str, exit: i64| {
+        serde_json::json!({"type": "tool", "tool": "bash", "callID": "c",
+            "state": {"status": "completed", "input": {"command": command}, "output": output,
+                      "metadata": {"exit": exit}, "title": "t", "time": {"start": 15, "end": 16}}})
+    };
+    add(
+        &conn,
+        "ses_1",
+        "msg_2",
+        20,
+        &serde_json::json!({"role": "assistant", "time": {"created": 20, "completed": 90},
+            "modelID": "m", "providerID": "p", "finish": "stop"}),
+        &[
+            bash(
+                "git commit -m 'Fix the login race'",
+                "[feat/export a1b2c3d] Fix the login race\n 1 file changed\n",
+                0,
+            ),
+            bash("git commit -m again", "[feat/export b2c3d4e] again\n", 1),
+            bash(
+                "gh pr create --title Export --fill",
+                "https://github.com/acme/web-app/pull/142\n",
+                0,
+            ),
+            bash(
+                "echo '[main 1234567] not a commit'",
+                "[main 1234567] not a commit\n",
+                0,
+            ),
+            serde_json::json!({"type": "text", "text": "Opened the pull request."}),
+        ],
+    );
+    drop(conn);
+    let reference = juggler_adapters::opencode_store::session_ref(&db, "ses_1");
+    let read = OpenCodeAdapter::new()
+        .stored_turns(&reference, StoredWindow::Last)
+        .unwrap();
+    let shipped: Vec<Shipped> = read.turns[1]
+        .parts
+        .iter()
+        .filter_map(|part| match part {
+            StoredPart::Call(call) => Some(call.shipped.clone()),
+            StoredPart::Words(_) => None,
+        })
+        .flatten()
+        .collect();
+    assert_eq!(shipped.len(), 2, "{shipped:?}");
+    assert!(matches!(&shipped[0], Shipped::Commit(c) if c.sha == "a1b2c3d"));
+    assert!(
+        matches!(&shipped[1], Shipped::PullRequest(pr) if pr.number == 142 && pr.title.as_deref() == Some("Export"))
+    );
+}

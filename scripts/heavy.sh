@@ -18,6 +18,30 @@ if [[ $# -eq 0 ]]; then
   exit 2
 fi
 
+# 2026-11-30: a heavy run's own children never wait for it. A script run
+# through heavy.sh that calls heavy.sh again (bot_real_model.sh does)
+# deadlocked: the outer run held the lock the inner one waited for. The
+# outer run marks its children with AIJ_HEAVY_HELD=1; a call that finds the
+# mark runs straight through (it already holds the lock, through its parent).
+if [[ "${AIJ_HEAVY_HELD:-}" = "1" && "${1:-}" != "--selftest" ]]; then
+  exec "$@"
+fi
+
+# `scripts/heavy.sh --selftest`: a nested call finishes (no deadlock), in a
+# scratch folder outside git with its own target, so it never touches the
+# real locks.
+if [[ "${1:-}" = "--selftest" ]]; then
+  self="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
+  scratch="$(mktemp -d "${TMPDIR:-/tmp}/heavy-selftest.XXXXXX")"
+  trap 'rm -rf "$scratch"' EXIT
+  ( cd "$scratch" && env -u AIJ_HEAVY_HELD CARGO_TARGET_DIR="$scratch/target" \
+      python3 -I -c 'import subprocess, sys; sys.exit(subprocess.call(sys.argv[1:], timeout=30))' \
+      bash "$self" bash "$self" bash -c '[ "$AIJ_HEAVY_HELD" = 1 ]' ) \
+    || { echo "heavy.sh selftest: FAIL (a nested call deadlocked, or the mark was not set)"; exit 1; }
+  echo "heavy.sh selftest: OK"
+  exit 0
+fi
+
 target="${CARGO_TARGET_DIR:-$(pwd)/target}"
 mkdir -p "$target"
 lock="$target/.heavy.lock"
@@ -44,5 +68,7 @@ for lock in locks:
         started = time.monotonic()
         fcntl.flock(handle, fcntl.LOCK_EX)
         print(f"heavy.sh: got the lock after {time.monotonic() - started:.0f} s", file=sys.stderr, flush=True)
-sys.exit(subprocess.call(["nice", "-n", "10", *cmd]))
+import os
+env = dict(os.environ, AIJ_HEAVY_HELD="1")  # our children run straight through
+sys.exit(subprocess.call(["nice", "-n", "10", *cmd], env=env))
 ' "$common_lock" "$lock" "$@"

@@ -68,6 +68,8 @@ pub fn reader(scope: SubagentScope<'_>) -> Option<Box<dyn SubagentReader>> {
         db: PathBuf::from(db),
         session: id,
         found: Vec::new(),
+        seen: None,
+        revision: 0,
     }))
 }
 
@@ -77,6 +79,25 @@ pub struct OpenCodeSubagents {
     db: PathBuf,
     session: String,
     found: Vec<Subagent>,
+    /// AJ-E805 R3: the store's file and its write-ahead log as last read
+    /// (every commit moves one of them): the store is asked again only
+    /// when they changed.
+    seen: Option<(crate::file_stamp::Seen, crate::file_stamp::Seen)>,
+    /// Moves on whenever what it found changed.
+    revision: u64,
+}
+
+impl OpenCodeSubagents {
+    /// The store's and its log's stamps now (the log's is the default
+    /// when there's none).
+    fn stamps(&self) -> Option<(crate::file_stamp::Stamp, crate::file_stamp::Stamp)> {
+        let mut wal = self.db.clone().into_os_string();
+        wal.push("-wal");
+        Some((
+            crate::file_stamp::Stamp::at(&self.db)?,
+            crate::file_stamp::Stamp::at(std::path::Path::new(&wal)).unwrap_or_default(),
+        ))
+    }
 }
 
 /// A child session's row.
@@ -310,6 +331,42 @@ fn described(
 
 impl SubagentReader for OpenCodeSubagents {
     fn refresh(&mut self) -> std::io::Result<bool> {
+        let stamps = self.stamps();
+        if let (Some((db, wal)), Some((db_seen, wal_seen))) = (&stamps, &self.seen)
+            && db_seen.unchanged(db)
+            && wal_seen.unchanged(wal)
+        {
+            return Ok(true);
+        }
+        let found = self.query()?;
+        if found != self.found {
+            self.found = found;
+            self.revision += 1;
+        }
+        self.seen = stamps.map(|(db, wal)| {
+            let (mut db_seen, mut wal_seen) = (
+                crate::file_stamp::Seen::default(),
+                crate::file_stamp::Seen::default(),
+            );
+            db_seen.read(db);
+            wal_seen.read(wal);
+            (db_seen, wal_seen)
+        });
+        Ok(true)
+    }
+
+    fn revision(&self) -> Option<u64> {
+        Some(self.revision)
+    }
+
+    fn subagents(&self) -> Vec<Subagent> {
+        self.found.clone()
+    }
+}
+
+impl OpenCodeSubagents {
+    /// Every child session of this one (to the depth kept), from the store.
+    fn query(&self) -> std::io::Result<Vec<Subagent>> {
         let conn =
             crate::opencode_store::open_read_only(&self.db).map_err(std::io::Error::other)?;
         let tables: Vec<&str> = ["session_v2", "session"]
@@ -352,12 +409,7 @@ impl SubagentReader for OpenCodeSubagents {
             }
             level = next;
         }
-        self.found = found;
-        Ok(true)
-    }
-
-    fn subagents(&self) -> Vec<Subagent> {
-        self.found.clone()
+        Ok(found)
     }
 }
 

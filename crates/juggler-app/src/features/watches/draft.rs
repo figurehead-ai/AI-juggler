@@ -562,7 +562,9 @@ fn quoted(name: &str) -> String {
         .replace("<<<", "<<")
         .replace(">>>", ">>")
         .chars()
-        .filter(|c| !c.is_control())
+        // The Bot security review's S6: no format or tag character (text a
+        // model reads and the screen hides) reaches the labels' model.
+        .filter(|c| !c.is_control() && !crate::features::bot::written::is_format(*c))
         .take(80)
         .collect();
     format!("“{clean}”")
@@ -820,6 +822,7 @@ fn call1(ask: &Ask<'_>, picks: &[(String, &Candidate)], note: &str, attempt: u32
         ),
         max_tokens: 60,
         decoding: Decoding::for_attempt(&format!("watch-target:{}", ask.request), attempt),
+        tools: None,
     }
 }
 

@@ -112,8 +112,9 @@ function StateCard({ draft, tools }: { draft: Draft; tools: TeamTools | null }):
   if (set) {
     const added = connected.length === 0 ? "" : `, and ${listWords(connected.map((app) => `${app.name}'s`))} connector ${connected.length === 1 ? "is" : "are"} added`;
     return (
-      <div className="flex items-center gap-3.5 rounded-card bg-[color-mix(in_srgb,var(--color-accent)_9%,var(--color-surface))] px-4 py-3.5" data-testid="new-pool-review-state" data-state="set">
-        <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-accent-fill text-white">
+      // AJ-E3605 (D-117): all set is a fact, not the accent: the inset tone, a ✓ in its quiet hue.
+      <div className="flex items-center gap-3.5 rounded-card bg-surface-2 px-4 py-3.5" data-testid="new-pool-review-state" data-state="set">
+        <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-surface-3 text-success">
           <IconCheck width={18} height={18} strokeWidth={2.4} />
         </span>
         <span className="flex min-w-0 flex-col">

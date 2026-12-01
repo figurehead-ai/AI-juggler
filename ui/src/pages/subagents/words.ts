@@ -4,7 +4,6 @@
  * and token counts in a few characters, and the tree's lines.
  */
 import type { ComponentType, SVGProps } from "react";
-import type { PillTone } from "../../components/Pill";
 import { IconStateFailed, IconStateFinished, IconStateRunning, IconStateStopped, IconStateUnknown } from "../../components/icons";
 import { formatDuration } from "../../components/indicator";
 import { compactCount } from "../../lib/compact";
@@ -12,12 +11,16 @@ import type { SubagentInfo } from "../../lib/ipc/subagents";
 
 type Icon = ComponentType<SVGProps<SVGSVGElement>>;
 
-export const STATUS: Record<string, { word: string; tone: PillTone; icon: Icon; hint: string }> = {
-  running: { word: "Running", tone: "live", icon: IconStateRunning, hint: "Still working: nothing in its records says it ended." },
-  done: { word: "Done", tone: "success", icon: IconStateFinished, hint: "It finished." },
-  failed: { word: "Failed", tone: "danger", icon: IconStateFailed, hint: "It ended with an error." },
-  stopped: { word: "Stopped", tone: "warning", icon: IconStateStopped, hint: "It was stopped before it finished." },
-  unknown: { word: "Unknown", tone: "neutral", icon: IconStateUnknown, hint: "Its records don't say how it ended (its session has ended)." },
+/** AJ-E3611 (D-117): a status is one neutral tag; its hue is on its glyph
+ * alone (`mark`), never a tint behind the word. A subagent's end is part
+ * of its session's work (the session goes on), so even Failed is a note
+ * here, not a broken session: its ✕ in red, its word calm. */
+export const STATUS: Record<string, { word: string; mark: string; icon: Icon; hint: string }> = {
+  running: { word: "Running", mark: "text-live", icon: IconStateRunning, hint: "Still working: nothing in its records says it ended." },
+  done: { word: "Done", mark: "text-success", icon: IconStateFinished, hint: "It finished." },
+  failed: { word: "Failed", mark: "text-danger", icon: IconStateFailed, hint: "It ended with an error." },
+  stopped: { word: "Stopped", mark: "text-muted", icon: IconStateStopped, hint: "It was stopped before it finished." },
+  unknown: { word: "Unknown", mark: "text-muted", icon: IconStateUnknown, hint: "Its records don't say how it ended (its session has ended)." },
 };
 
 export function statusOf(word: string): (typeof STATUS)[string] {

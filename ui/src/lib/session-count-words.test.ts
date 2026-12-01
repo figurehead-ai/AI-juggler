@@ -2,6 +2,12 @@
 import { describe, expect, it } from "vitest";
 import { sessionsCount, sessionsWords } from "./session-count-words";
 
+/** A count written as "open": in a template (`${n} open`), in JSX
+ * (`{open} open`, H40: This Mac's head escaped the template-only form as
+ * "6 open"), or a literal; not a prop (`open={…}`) nor a boolean
+ * attribute after one (`ref={…} open`). */
+const COUNT_OPEN = /(\$\{[^}]+\}|(?<!=)\{[^}]+\}|\b\d+) open\b(?!\s*=)|[Nn]othing open|[Nn]one open|[Nn]o session open/g;
+
 const of = (...states: ("working" | "idle" | "asks_you" | "done_review" | "ended")[]) => states.map((state) => ({ state }));
 
 describe("H12 session counts", () => {
@@ -18,6 +24,16 @@ describe("H12 session counts", () => {
     expect(sessionsWords(of("asks_you", "asks_you"), 2)).toBe("2 sessions · 2 need you");
   });
 
+  it("the guard catches every way a count is written, and no prop", () => {
+    const hits = (line: string) => [...line.matchAll(COUNT_OPEN)].map((match) => match[0]);
+    expect(hits("label: `${count} open`")).toEqual(["${count} open"]);
+    expect(hits('open > 0 ? <span key="open">{open} open</span> : null,')).toEqual(["{open} open"]);
+    expect(hits('<span className="font-normal">· {rows.length} open</span>')).toEqual(["{rows.length} open"]);
+    expect(hits("3 open")).toEqual(["3 open"]);
+    expect(hits("<Chevron row={row} open={open} onToggle={onToggle} />")).toEqual([]);
+    expect(hits('<dialog ref={dialogRef} open aria-modal="true">')).toEqual([]);
+  });
+
   it("no source writes a count as \"N open\", \"Nothing open\" or \"None open\"", () => {
     const sources = import.meta.glob<string>("../**/*.{ts,tsx}", { query: "?raw", import: "default", eager: true });
     const offenders: string[] = [];
@@ -27,7 +43,7 @@ describe("H12 session counts", () => {
       // "open" is a task's own status ("3 open tasks").
       const lines = text.split("\n").filter((line) => !/^\s*(\*|\/\/|\/\*|\{\/\*)/.test(line) && !/task/i.test(line));
       for (const line of lines) {
-        for (const match of line.matchAll(/(\$\{[^}]+\}|\b\d+) open\b|[Nn]othing open|[Nn]one open|[Nn]o session open/g)) offenders.push(`${path}: ${match[0]}`);
+        for (const match of line.matchAll(COUNT_OPEN)) offenders.push(`${path}: ${match[0]}`);
       }
     }
     expect(offenders).toEqual([]);

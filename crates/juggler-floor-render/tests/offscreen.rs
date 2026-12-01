@@ -39,6 +39,8 @@ fn snapshot() -> FloorSnapshot {
         started_ms: NOW,
         last_ms: NOW,
         go_to: None,
+        level: if state == FloorState::Asks { 2 } else { 0 },
+        probably: false,
     };
     let app = FloorApp {
         id: "cli:a".into(),
@@ -71,6 +73,7 @@ fn snapshot() -> FloorSnapshot {
             last_used_ms: None,
             out: false,
             resets_words: None,
+            level: 1,
         }],
         pools: Vec::new(),
         machine: FloorMachine::default(),

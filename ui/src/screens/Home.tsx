@@ -21,8 +21,8 @@ import { useKeys } from "../lib/use-keys";
 import { useHomeKeys } from "../lib/use-home-keys";
 import { useResource } from "../lib/use-resource";
 import { useReviewList } from "../lib/home-review";
-import { useCallback, useEffect, useMemo, useRef, useState, type JSX, type UIEvent } from "react";
-import { runwayOf } from "../components/AccountRunway";
+import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from "react";
+import { runwayMark, runwayOf } from "../components/AccountRunway";
 import { useMachineLevel, type ThisMacInfo } from "../lib/machine";
 import { LegendPopover } from "../components/LegendPopover";
 import { sessionLabel } from "../lib/stop";
@@ -30,14 +30,17 @@ import { HomeLoading } from "./HomeLoading";
 import { Welcome } from "../components/Welcome";
 import { useKnownPlaces } from "../lib/places";
 import { HomeFeed } from "../components/HomeFeed";
-import { COLUMNS, useHomeLayout } from "../lib/home-layout";
+import { useHomeLayout } from "../lib/home-layout";
+import { SidePanelToggle } from "../components/SidePanelToggle";
+import { HomeApps } from "../components/HomeApps";
+import { HomeColumns } from "./HomeColumns";
 import { openFeedItem, railRowOf } from "../lib/feed-open";
 import { useActionHost } from "../components/ItemMenu";
 import { usePools } from "../lib/pools";
 import { useScrollMemory } from "../lib/scroll-memory";
 import { shortName } from "../lib/session-titles";
 import type { FeedItemInfo } from "../lib/ipc/feed";
-import { headCount, needsHeading, needsParts } from "../lib/home-needs";
+import { floodHeading, headCount, needsHeading, needsParts } from "../lib/home-needs";
 import { itemsOf, openNow } from "../lib/rail-items";
 import { useNoticeSummary } from "../lib/notices-store";
 import { homeCounts, runningNow } from "../lib/home-counts";
@@ -111,6 +114,7 @@ export function HomeScreen({
   thisMac: given,
   onOpenCleanup,
   onOpenThisMac,
+  onOpenUsage,
   loading = false,
 }: {
   /** AJ-E1503: the first load hasn't answered yet (placeholders). */
@@ -139,6 +143,8 @@ export function HomeScreen({
   onOpenCleanup?: () => void;
   /** AJ-E1528: the This Mac page. */
   onOpenThisMac?: () => void;
+  /** AJ-E3704 W10: the Usage page (a day's usage in the feed). */
+  onOpenUsage?: () => void;
   /** ⌘K's search (the shell's). */
   onSearch?: () => void;
 }): JSX.Element {
@@ -170,10 +176,9 @@ export function HomeScreen({
   const host = useActionHost();
   const pools = usePools();
   const [layout, measure] = useHomeLayout();
-  const stacked = layout !== "columns";
-  const feedScroll = useScrollMemory("home-feed", { active: !stacked });
+  const feedScroll = useScrollMemory("home-feed", { active: true });
   const feedBox = useRef<HTMLElement | null>(null);
-  const scroller = useCallback(() => (stacked ? document.querySelector<HTMLElement>("[data-testid='home-scroll']") : feedBox.current), [stacked]);
+  const scroller = useCallback(() => feedBox.current, []);
   // Set when Mark reviewed or Resume starts; the parent's refresh can
   // remove the row a moment later, so it holds for a few seconds.
   const restoreUntil = useRef(0);
@@ -313,7 +318,10 @@ export function HomeScreen({
   // sessions need you" over four rows): the backend's needs Home lists,
   // and the caps, agents' messages and tasks with their own rows.
   const { count: needCount, notes } = headCount(allNeeds, capNeeds.caps.length + messageNeeds.length + taskNeeds.length);
-  const headline = needsHeading(needCount, {
+  // AJ-E3602 R5: past five, the title names them by kind, as the rail's
+  // heads do ("7 need you: 1 stopped with an error, 4 ask, 2 probably stuck").
+  const flood = needCount > 0 ? floodHeading(allNeeds, { caps: capNeeds.caps.length, messages: messageNeeds.length, tasks: taskNeeds.length }) : null;
+  const calmHeadline = needsHeading(needCount, {
     // 0.3.2: one carrying on with its credits hasn't run out. D-62: the
     // room is the Account's, so it's named once by it, however many of
     // its folders show it.
@@ -321,14 +329,16 @@ export function HomeScreen({
     running: items.some((item) => item.live && item.state === "working") || items.some(openNow),
     anything: sessions.length + conversations.length > 0, known: needsNow.known,
   });
-  // The heading's parts, said with it (its visible words are one count).
-  const parts = needCount > 0 ? needsParts(allNeeds, { caps: capNeeds.caps.map(capTitle), messages: messageNeeds.length, tasks: taskNeeds.length }) : [];
+  const headline = flood ? `${calmHeadline}: ${flood}` : calmHeadline;
+  // The heading's parts, said with it (its visible words are one count;
+  // in a flood its kinds are visible, so nothing more is said).
+  const parts = needCount > 0 && !flood ? needsParts(allNeeds, { caps: capNeeds.caps.map(capTitle), messages: messageNeeds.length, tasks: taskNeeds.length }) : [];
   const counts = homeCounts({ open: items.filter(openNow).length, finishedToday, toReview: notes, inactive: items.filter((item) => item.inactive).length, hidden: hiddenApps });
   // D-118: the feed (its handlers are Home's: the session's page, Mark
   // reviewed as Home marks it, the rail's row for ↗).
   const feed = (
     <HomeFeed
-      stacked={stacked}
+      stacked={false}
       now={now}
       // Filled only once the needs are read and none waits (D-118: else the
       // first pinned need holds the one fill; an unread list counts as one).
@@ -341,7 +351,7 @@ export function HomeScreen({
       onNewSession={onNewSession}
       onOpenApp={() => document.querySelector<HTMLElement>("[data-testid='home-apps'] li button")?.focus()}
       actions={{
-        open: (item) => openFeedItem(item, { host, onOpenSession, onOpenThisMac }),
+        open: (item) => openFeedItem(item, { host, onOpenSession, onOpenThisMac, onOpenUsage }),
         review: (id) => {
           const session = sessions.find((one) => one.id === id);
           if (session) void act(session, "reviewed");
@@ -355,17 +365,10 @@ export function HomeScreen({
   // AJ-E2018: the cards themselves are a registry (screens/home-cards).
   const cards: HomeCardContext = {
     sessions, conversations, accounts, projects, subscriptions, now, items, allNeeds, capNeeds, messageNeeds, taskNeeds,
-    parked, quota, quotaKnown, ledgerDegraded, needsKnown: needsNow.known, feed, strip: layout === "strip", busy, actionKeysAria: actionKeys.aria,
+    parked, quota, quotaKnown, ledgerDegraded, needsKnown: needsNow.known, feed, busy, actionKeysAria: actionKeys.aria,
     signingIn, signInError, act, startSignIn, onOpenSession, onNewSession, onLimit, onChanged, onOpenThisMac, onOpenCleanup,
   };
 
-  // Each column's hairline once it is scrolled (`.scroll-edge`).
-  const edge = (event: UIEvent<HTMLDivElement>) => event.currentTarget.toggleAttribute("data-scrolled", event.currentTarget.scrollTop > 0);
-  const side = (
-    <aside aria-label="Apps and runway" id="home-side" className="flex min-w-0 flex-col gap-5" data-testid="home-side" data-layout={layout}>
-      <HomeCards area="right" ctx={cards} />
-    </aside>
-  );
   return (
     <div
       ref={(node) => {
@@ -374,9 +377,13 @@ export function HomeScreen({
       }}
       onKeyDown={keys.onKeyDown}
       onFocus={keys.onFocus}
-      className={"mx-auto flex w-full max-w-content flex-col gap-4 " + (stacked ? "pb-10" : "h-full min-h-0")} data-testid="home" data-layout={layout}>
+      className="mx-auto flex h-full min-h-0 w-full max-w-content flex-col gap-4" data-testid="home" data-layout={layout}>
       <header className="flex shrink-0 flex-col gap-1">
-        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        {/* The side panel's toggle keeps the first line's end; a long title
+            (six needs and more, named by kind) wraps beside it, never
+            pushing it onto a line of its own. */}
+        <div className="flex items-start gap-3">
+        <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 gap-y-1">
           {/* D-117: the title in ink; the pinned zone's count carries the colour. */}
           <h1 className="text-title text-ink" data-testid="home-heading">
             {headline}
@@ -396,52 +403,34 @@ export function HomeScreen({
           )}
           {/* AJ-E403 Req.6: the legend's Home surface. */}
           <LegendPopover className="shrink-0 self-center" placement="below" />
-          {stacked && (
-            <a href="#home-side" onClick={(event) => { event.preventDefault(); document.getElementById("home-side")?.scrollIntoView?.({ block: "start" }); }} className="ml-auto rounded text-meta text-ink-2 outline-none hover:text-ink hover:underline focus-visible:ring-1 focus-visible:ring-accent/60" data-testid="home-side-link">
-              Apps &amp; runway ↓
-            </a>
-          )}
+        </div>
+          {/* AJ-E2114 R3: the right column, hidden or shown (⌥⌘B). */}
+          {/* One title line tall, centred on it: the header keeps its height. */}
+          <span className="flex h-[1lh] shrink-0 items-center text-title">
+            <SidePanelToggle page="home" />
+          </span>
         </div>
         <ListBuilding place="home" />
       </header>
 
       <HomeCards area="top" ctx={cards} />
 
-      {stacked ? (
-        <>
-          <div className="flex min-w-0 flex-col gap-5" data-testid="home-main">
+      <HomeColumns
+        layout={layout}
+        feed={
+          <>
             <HomeCards area="left" ctx={cards} />
-          </div>
-          {side}
-          <HomeCards area="foot" ctx={cards} />
-        </>
-      ) : (
-        // Each column is `relative`: an absolutely placed child (a row's
-        // sr-only words, its hover actions) then takes the column as its
-        // box and is clipped there. Without it they escaped to the page's
-        // scroller (pages.tsx, `relative`) and gave it a scroll of its own,
-        // so a wheel moved both columns up and left a gap (CI run
-        // 43857640404, home-scrolled).
-        <div className={"grid min-h-0 flex-1 gap-6 " + COLUMNS} data-testid="home-columns">
-          <div
-            ref={(node) => {
-              feedBox.current = node;
-              return feedScroll(node);
-            }}
-            onScroll={edge}
-            className="scroll-edge relative min-h-0 min-w-0 overflow-y-auto overscroll-contain pb-10 pr-1"
-            data-testid="home-main"
-          >
-            <div className="flex w-full max-w-[720px] flex-col gap-5">
-              <HomeCards area="left" ctx={cards} />
-              <HomeCards area="foot" ctx={cards} />
-            </div>
-          </div>
-          <div onScroll={edge} className="scroll-edge relative min-h-0 min-w-0 overflow-y-auto overscroll-contain pb-10 pr-1" data-testid="home-side-scroll">
-            {side}
-          </div>
-        </div>
-      )}
+            <HomeCards area="foot" ctx={cards} />
+          </>
+        }
+        side={<HomeCards area="right" ctx={cards} />}
+        edge={<HomeApps items={items} accounts={accounts} strip="column" />}
+        mark={runwayMark(...quota)}
+        feedRef={(node) => {
+          feedBox.current = node;
+          return feedScroll(node);
+        }}
+      />
     </div>
   );
 }

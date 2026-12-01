@@ -11,6 +11,9 @@ import { highlight, type Range } from "../../lib/palette-match";
 import { homeRelative } from "../../lib/project-words";
 import { appOfConversation, appOfSession, appOfTool, type AppRef } from "../../lib/app-of";
 import { conversationItem, placeWords, sessionItem } from "../../lib/rail-items";
+import { ownersOf } from "../../lib/rail-apps";
+import { useKnownPlaces } from "../../lib/places";
+import type { KnownPlaceInfo } from "../../types/generated/KnownPlaceInfo";
 import { conversationTitle } from "../../lib/conversations";
 import { providerDisplayName } from "../../lib/providers";
 import { AppIcon } from "../AppIcon";
@@ -51,10 +54,14 @@ export function rowApp(entry: Extract<PaletteRow, { where: "local" | "outside" |
   return appOfSession(entry.row);
 }
 
-/** D-62: a session's App first, then where its window is, as the rail says it. */
-export function placeLine(entry: Extract<PaletteRow, { where: "local" | "outside" }>): string {
+/** D-62: a session's App first, then where its window is, as the rail says
+ * it. D-159 (AJ-E2113): under the App the rail files it under (`ownersOf`'s
+ * `theirs`, the backend's answer), so an ended terminal run of a profile's
+ * conversation reads as that profile's here too; `known`: the remembered
+ * desktop Apps, once read. */
+export function placeLine(entry: Extract<PaletteRow, { where: "local" | "outside" }>, known: readonly KnownPlaceInfo[] | null = null): string {
   const item = entry.where === "outside" ? conversationItem(entry.conversation, () => null, null) : sessionItem(entry.row, () => null, false);
-  return placeWords(item.place).join(" · ");
+  return placeWords((known ? ownersOf(known).theirs(item) : item).place).join(" · ");
 }
 
 /** A row's title, as the preview and the option name it. */
@@ -107,6 +114,7 @@ const End = ({ children }: { children: string }) => (
 );
 
 export function RowView({ entry }: { entry: PaletteRow }): JSX.Element {
+  const known = useKnownPlaces();
   switch (entry.where) {
     case "action":
       return <ActionOption action={entry.action} />;
@@ -201,7 +209,7 @@ export function RowView({ entry }: { entry: PaletteRow }): JSX.Element {
               <span className="min-w-0 shrink truncate">
                 <Highlighted text={rowTitle(entry)} ranges={entry.ranges} />
               </span>
-              <Muted>{placeLine(entry)}</Muted>
+              <Muted>{placeLine(entry, known)}</Muted>
             </>
           )}
           <End>{entry.where === "remote" ? "Inspect" : "Open"}</End>

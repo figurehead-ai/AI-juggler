@@ -14,13 +14,20 @@ import { clock } from "./time-words";
 import type { FeedItemInfo } from "./ipc/feed";
 import type { DigestInfo } from "../types/generated/DigestInfo";
 import type { DigestLineInfo } from "../types/generated/DigestLineInfo";
+import { endAfter } from "./feed-gap-words";
+import { commitsRollup, factSentence } from "./feed-shipped";
 
-/** A sentence in parts: `strong` is the value (the object's name, a
- * number), drawn semibold; the object's name is its link. */
+/** A sentence in parts: `strong` is the value (the object's name, a number), drawn semibold; the object's name is its link. */
 export interface Part {
   text: string;
   strong?: boolean;
 }
+
+/** AJ-E3708 R2: a quote of an agent's words shows two lines, then this
+ * in place. */
+export const QUOTE_MORE = "Show more";
+/** And this once it shows them all. */
+export const QUOTE_LESS = "Show less";
 
 const plain = (text: string): Part => ({ text });
 const strong = (text: string): Part => ({ text, strong: true });
@@ -121,7 +128,7 @@ function ended(item: FeedItemInfo, how: string): Part[] {
   const { facts } = item;
   const detail = facts.detail ? ` (${facts.detail})` : "";
   const after = facts.duration_ms ? ` after ${durationWords(facts.duration_ms)}` : "";
-  return [strong(item.subject), plain(` ${how}${detail}${after}`)];
+  return [strong(item.subject), plain(` ${how}${detail}${after}${endAfter(facts)}`)];
 }
 
 function windowWords(window: string | null): string {
@@ -185,9 +192,11 @@ export function sentence(item: FeedItemInfo): Part[] {
   const { facts } = item;
   const verb = VERB_FIRST[item.kind];
   if (verb) return [plain(verb), strong(item.subject)];
+  const gap = factSentence(item);
+  if (gap) return gap;
   switch (item.kind) {
     case "finished":
-      return [plain("finished "), strong(item.subject), plain(facts.duration_ms ? ` in ${durationWords(facts.duration_ms)}` : "")];
+      return [plain("finished "), strong(item.subject), plain(`${facts.duration_ms ? ` in ${durationWords(facts.duration_ms)}` : ""}${endAfter(facts)}`)];
     case "failed":
       return ended(item, "stopped with an error");
     case "crashed":
@@ -241,11 +250,12 @@ export function factsLine(item: FeedItemInfo, restart?: FeedItemInfo | null): st
   return parts.length > 0 ? parts.join(" · ") : null;
 }
 
-/** A rollup's sentence: "finished 4 sessions", with its place. */
-export function rollupSentence(kind: string, count: number, head: FeedItemInfo): Part[] {
+/** A rollup's sentence: "finished 4 sessions", with its place (a `commits` rollup sums its `heads`' counts). */
+export function rollupSentence(kind: string, count: number, head: FeedItemInfo, heads: readonly FeedItemInfo[] = [head]): Part[] {
   const sessions = `${count} sessions`;
   const where = head.facts.project ? ` in ${head.facts.project}` : "";
   switch (kind) {
+    case "commits": return commitsRollup(sessions, where, heads);
     case "finished":
       return [plain("finished "), strong(sessions), plain(where)];
     case "worked":
@@ -278,7 +288,8 @@ const DIGEST: [kinds: string[], one: string, many: string][] = [
   [["worked"], "session busy in another app", "sessions busy in other apps"],
   [["switch"], "switch", "switches"],
   [["reset"], "Account got its room back", "Accounts got their room back"],
-  [["quota", "credits"], "Account ran low", "Accounts ran low"],
+  [["quota", "credits", "runway"], "Account ran low", "Accounts ran low"],
+  [["pr"], "pull request", "pull requests"],
   [["task_done"], "task done", "tasks done"],
   [["task_review", "task_blocked"], "task waits", "tasks wait"],
   [["message"], "pool message", "pool messages"],
@@ -287,7 +298,9 @@ const DIGEST: [kinds: string[], one: string, many: string][] = [
 
 /** The away digest's first line: "6 finished, 1 stopped with an error,
  * 2 switches" (counts of things, by kind, most important first). */
-export function digestWords(kinds: readonly string[]): string {
+export function digestWords(all: readonly string[]): string {
+  // A day's usage is a sum, not a change (AJ-E3704 G6): never counted.
+  const kinds = all.filter((kind) => kind !== "usage_day");
   const parts: [count: number, words: string][] = [];
   for (const [group, one, many] of DIGEST) {
     const count = kinds.filter((kind) => group.includes(kind)).length;
@@ -301,7 +314,6 @@ export function digestWords(kinds: readonly string[]): string {
   if (rest > 0) words.push(`${rest} more ${rest === 1 ? "update" : "updates"}`);
   return words.length > 0 ? words.join(", ") : "Nothing changed";
 }
-
 /** Kinds the digest names before "n more updates". */
 const DIGEST_KINDS = 4;
 
@@ -351,13 +363,15 @@ export function digestLineWords(line: DigestLineInfo): { state: string; said: st
 
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
-/** What happened to the agent: processes left, room, a restart, a task. */
+/** What happened to the agent: processes left, room, a restart, a task,
+ * its pool messages. */
 function digestEvents(line: DigestLineInfo): string[] {
   const facts: string[] = [];
   if (line.left_processes) facts.push(`left ${plural(line.left_processes, "process", "processes")} running`);
   if (line.runway_left !== null) facts.push(`${line.runway_left}% room left`);
   if (line.restarted) facts.push("restarted after a crash");
   if (line.task) facts.push(DIGEST_TASK[line.task] ?? "a task moved");
+  if (line.messages) facts.push(plural(line.messages, "pool message", "pool messages"));
   return facts;
 }
 

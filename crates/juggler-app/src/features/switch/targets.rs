@@ -114,47 +114,83 @@ fn unless_signed_out<T: Clone>(
         .collect()
 }
 
-/// 0.4.1: the ranked accounts a desktop app profile signed in on them
-/// takes a switch in (Desktop), each with those profiles' place ids (the
-/// one seen last first), read before storage is held. AJ-E2317: each is a
-/// row of its own, so the App picked is the one a move goes into.
+/// A desktop App a switch can continue in: its place id and its name
+/// ("Claude app · Work").
+type DesktopRow = (String, String);
+
+/// The ranked folders a desktop app profile on them takes a switch in,
+/// each with those profiles (the one seen last first), read before
+/// storage is held. AJ-E2317, AJ-E213: each is a row of its own, so the
+/// App picked is the one a switch or a move goes into.
 fn desktop_accounts(
     state: &Arc<AppState>,
     ranked: &[RankedRowInfo],
-) -> std::collections::HashMap<String, Vec<String>> {
+) -> std::collections::HashMap<String, Vec<DesktopRow>> {
     ranked
         .iter()
         .filter_map(|row| {
-            let mut places = crate::features::places::places_on(state, &row.account, |_, host| {
-                host.handoff_link.is_some() && host.handoff_record.is_some()
-            })?;
+            // D-84: the user's Apps only (an app only seen running is an
+            // offer, never a row).
+            let mut places =
+                crate::features::places::places_on(state, &row.account, |place, host| {
+                    place.users && host.handoff_link.is_some() && host.handoff_record.is_some()
+                })?;
             places.sort_by_key(|(id, place)| (std::cmp::Reverse(place.seen_ms), id.clone()));
-            let ids: Vec<String> = places.into_iter().map(|(id, _)| id).collect();
-            (!ids.is_empty()).then(|| (row.account.clone(), ids))
+            let apps: Vec<DesktopRow> = places
+                .into_iter()
+                .map(|(id, place)| {
+                    let name = crate::features::places::named(state, &place);
+                    (id, name)
+                })
+                .collect();
+            (!apps.is_empty()).then(|| (row.account.clone(), apps))
         })
         .collect()
 }
 
-/// The desktop Apps (place ids) of `account` that take a switch of this
-/// tool's (none across tools).
+/// The desktop Apps of `account` that take a switch of this tool's (none
+/// across tools: a desktop App takes a session of its own tool only).
 fn apps_of<'a>(
-    desktops: &'a std::collections::HashMap<String, Vec<String>>,
+    desktops: &'a std::collections::HashMap<String, Vec<DesktopRow>>,
     account: &str,
     cross: bool,
-) -> &'a [String] {
+) -> &'a [DesktopRow] {
     desktops
         .get(account)
         .filter(|_| !cross)
         .map_or(&[][..], Vec::as_slice)
 }
 
-/// AJ-E2317: an account's rows, one per desktop App (`apps`), else one.
-fn rows_of(apps: &[String]) -> Vec<Option<String>> {
-    if apps.is_empty() {
-        vec![None]
-    } else {
-        apps.iter().cloned().map(Some).collect()
-    }
+/// AJ-E213: a folder's rows, one per App: each desktop App on it that
+/// takes the switch (`apps`, by place id), and its CLI App (`None`) when
+/// that is one of the user's Apps (`terminal`: `Some(signed out)`, else
+/// `None`). Each row carries its own App's sign-in (the CLI App's is its
+/// terminal's; a desktop App's is its own records', which put it on the
+/// folder). In the order R4 asks: the signed-in ones first, then the one
+/// of the same kind as the App the conversation is in (`from_desktop`),
+/// then as listed (the desktop Apps by when they were seen last).
+fn app_rows(
+    apps: &[DesktopRow],
+    terminal: Option<bool>,
+    from_desktop: bool,
+) -> Vec<(Option<String>, bool)> {
+    let mut rows: Vec<(Option<String>, bool)> = apps
+        .iter()
+        .map(|(place, _)| (Some(place.clone()), false))
+        .chain(terminal.map(|signed_out| (None, signed_out)))
+        .collect();
+    rows.sort_by_key(|(place, signed_out)| (*signed_out, place.is_some() != from_desktop));
+    rows
+}
+
+/// AJ-E213: why a folder's CLI App can't take the switch though the
+/// folder can: its terminal isn't signed in and the folder signs in
+/// through a desktop App of the same tool (`app`, its name). The switch
+/// refuses that terminal in these words (`execute::desktop_place`), so
+/// the row says them first.
+fn terminal_refused(label: &str, app: Option<&String>, signed_out: bool) -> Option<String> {
+    app.filter(|_| signed_out)
+        .map(|app| crate::features::places::handoff::cli_not_signed_in(label, app))
 }
 
 /// F94 (the AJ-E2317 class): whether a row is where the conversation is
@@ -208,6 +244,26 @@ fn matrix_row_of(
     })
 }
 
+/// `accounts` in the ranking's order (the 0.2 walk, F1: they came in the
+/// order the accounts were added).
+fn in_ranked_order(
+    mut accounts: Vec<juggler_core::model::Account>,
+    ranked: &[RankedRowInfo],
+) -> Vec<juggler_core::model::Account> {
+    let place: std::collections::BTreeMap<&str, usize> = ranked
+        .iter()
+        .enumerate()
+        .map(|(index, row)| (row.account.as_str(), index))
+        .collect();
+    accounts.sort_by_key(|account| {
+        place
+            .get(account.id.as_str())
+            .copied()
+            .unwrap_or(usize::MAX)
+    });
+    accounts
+}
+
 /// Core implementation shared with integration tests.
 ///
 /// # Errors
@@ -233,27 +289,18 @@ pub fn switch_targets_impl(
         .map(|row| (row.account.clone(), row))
         .collect();
     let desktops = desktop_accounts(state, &ranked);
+    let counted = crate::features::apps::counted_profile_folders(state)?;
     let storage = lock_storage_arc(state)?;
+    // AJ-E213 (D-84): a terminal row only where its CLI App is one of the
+    // user's Apps; a folder only a Claude app profile holds is that
+    // profile's.
+    let no_cli = crate::features::apps::folders_without_cli_app(&storage.apps().list()?, &counted);
     let dogfood = dogfood_cells_of(&storage);
     // D-127: a switch not decided live in every part isn't offered unless
     // the user turned on beta switches.
     let beta = beta_switches_on(&storage);
     let mut out = Vec::new();
-    // In the ranking's order (the 0.2 walk, F1: they came in the order the
-    // accounts were added).
-    let mut accounts = storage.accounts().list()?;
-    let place: std::collections::BTreeMap<&str, usize> = ranked
-        .iter()
-        .enumerate()
-        .map(|(index, row)| (row.account.as_str(), index))
-        .collect();
-    accounts.sort_by_key(|account| {
-        place
-            .get(account.id.as_str())
-            .copied()
-            .unwrap_or(usize::MAX)
-    });
-    for account in accounts {
+    for account in in_ranked_order(storage.accounts().list()?, &ranked) {
         let Some(row) = by_account.get(account.id.as_str()) else {
             continue;
         };
@@ -265,15 +312,18 @@ pub fn switch_targets_impl(
         );
         // 0.3.5: a first run the switch finishes never holds a target back.
         let first_run = blocker == Some(juggler_adapter::readiness::NotReady::FirstRun);
-        let signed_out = !super::execute::terminal_signed_in(state, &account);
+        let terminal_signed_out = !super::execute::terminal_signed_in(state, &account);
         let reason = door_reason(not_yet.as_ref(), row, blocker.as_ref(), first_run);
+        // Its own account gives no new room: never the suggestion; and
+        // only the first App of an account that can take it is (R4).
+        let mut suggestable = row.suggested && reason.is_none() && account.id != source_account.id;
         for recipe in storage.profiles().list_by_account(&account.id)? {
             let own = recipe.id == source.profile;
             let cross = account.harness.as_str() != context.source_provider;
-            // A signed-in desktop app profile takes it: the account's room
-            // is its own then, whatever the terminal says.
+            // AJ-E213: each desktop App on the folder that takes it is a
+            // row of its own, beside the folder's CLI App.
             let apps = apps_of(&desktops, account.id.as_str(), cross);
-            let no_room = signed_out && apps.is_empty();
+            let app_name = apps.first().map(|(_, name)| name);
             let carry = carry_lists_of(&juggler_handover::fidelity::base_dispositions(
                 context.source_provider.as_str(),
                 account.harness.as_str(),
@@ -285,12 +335,20 @@ pub fn switch_targets_impl(
             if !validated && !beta {
                 continue;
             }
-            // AJ-E2317: one row per desktop App on the account (else one).
-            // F94: each App a row by its own id; the source's App never.
-            let rows = rows_of(apps)
+            // AJ-E213: one row per App, each with its own sign-in. F94:
+            // each App a row by its own id; the source's App never.
+            let terminal = (!no_cli.contains(account.id.as_str())).then_some(terminal_signed_out);
+            let rows = app_rows(apps, terminal, from.id.starts_with("app:"))
                 .into_iter()
-                .filter(|place_id| !is_source(place_id.as_deref(), own, &from.id));
-            out.extend(rows.map(|place_id| {
+                .filter(|(place_id, _)| !is_source(place_id.as_deref(), own, &from.id));
+            out.extend(rows.map(|(place_id, signed_out)| {
+                let reason = reason.clone().or_else(|| {
+                    terminal_refused(&account.label, app_name, signed_out && !cross)
+                        .filter(|_| place_id.is_none())
+                });
+                // A signed-out App is never suggested (R2).
+                let suggested = suggestable && !signed_out && reason.is_none();
+                suggestable &= !suggested;
                 SwitchTargetInfo {
                     app_id: place_id
                         .clone()
@@ -307,22 +365,24 @@ pub fn switch_targets_impl(
                     cross_provider: cross,
                     drops: carry.dropped.clone(),
                     score: row.score,
-                    filtered_reason: reason.clone(),
+                    filtered_reason: reason,
                     not_yet: not_yet.clone(),
                     held_back: (row.filtered_reason.is_none() && set_up).then_some(HeldBack::SetUp),
                     first_run,
                     signed_out,
-                    desktop: !apps.is_empty(),
                     place_id,
-                    top_factors: unless_signed_out(&row.top_factors, no_room, |words| words),
-                    factors: unless_signed_out(&row.factors, no_room, |(words, _)| words),
+                    top_factors: unless_signed_out(&row.top_factors, signed_out, |words| words),
+                    factors: unless_signed_out(&row.factors, signed_out, |(words, _)| words),
                     confidence: row.confidence.clone(),
                     tte_min: row.tte_min,
-                    // Its own account gives no new room: never the suggestion.
-                    suggested: row.suggested && reason.is_none() && account.id != source_account.id,
+                    suggested,
                 }
             }));
         }
     }
     Ok(out)
 }
+
+#[cfg(test)]
+#[path = "targets_tests.rs"]
+mod tests;

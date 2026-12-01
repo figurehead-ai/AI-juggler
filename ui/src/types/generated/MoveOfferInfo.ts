@@ -58,6 +58,12 @@ app: boolean,
  */
 prompts: Array<string>, 
 /**
+ * 0.5.4 H24: the App the link goes to, by the host registry's id
+ * (the target's): each sheet pictures the system's dialog naming that
+ * app ("Claude"), as macOS will. `None`: no App on that side.
+ */
+prompts_app: string | null, 
+/**
  * AJ-E2328: what moves with it beside its messages, in words ("Its
  * worktree fix-login (branch main): Claude app · Work owns it
  * after the move"); empty when there is nothing.

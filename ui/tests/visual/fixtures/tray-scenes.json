@@ -1,0 +1,338 @@
+{
+  "asked": {
+    "alert": "needs",
+    "lines": [
+      {
+        "text": "Needs you · 2",
+        "type": "heading"
+      },
+      {
+        "id": "tray:notice:1",
+        "level": 2,
+        "probably": false,
+        "text": "“Docs bot” needs your reply · 24 m",
+        "type": "need"
+      },
+      {
+        "id": "tray:notice:2",
+        "level": 2,
+        "probably": false,
+        "text": "Work Max is almost out of room · 7%",
+        "type": "need"
+      },
+      {
+        "id": "tray:centre",
+        "text": "To review · 1",
+        "type": "item"
+      },
+      {
+        "type": "separator"
+      },
+      {
+        "text": "Open now · 10 · 4 working",
+        "type": "heading"
+      },
+      {
+        "text": "Claude app · 6 · Codex in ChatGPT · 3 · Terminal · 1",
+        "type": "note"
+      },
+      {
+        "type": "separator"
+      },
+      {
+        "id": "tray:open",
+        "text": "Open AI Juggler",
+        "type": "item"
+      },
+      {
+        "id": "tray:new-session",
+        "text": "New session…",
+        "type": "item"
+      },
+      {
+        "id": "floor:open",
+        "text": "The Floor",
+        "type": "item"
+      },
+      {
+        "type": "separator"
+      },
+      {
+        "id": "tray:quit",
+        "text": "Quit AI Juggler",
+        "type": "item"
+      }
+    ],
+    "title": "2",
+    "tooltip": "AI Juggler · 2 things need you"
+  },
+  "broken": {
+    "alert": "broken",
+    "lines": [
+      {
+        "text": "Needs you · 7",
+        "type": "heading"
+      },
+      {
+        "id": "tray:notice:7",
+        "level": 3,
+        "probably": false,
+        "text": "“api” stopped with an error",
+        "type": "need"
+      },
+      {
+        "id": "tray:notice:1",
+        "level": 2,
+        "probably": false,
+        "text": "“web-1” needs your reply · 39 m",
+        "type": "need"
+      },
+      {
+        "id": "tray:notice:2",
+        "level": 2,
+        "probably": false,
+        "text": "“web-2” needs your reply · 38 m",
+        "type": "need"
+      },
+      {
+        "id": "tray:notice:3",
+        "level": 2,
+        "probably": false,
+        "text": "“web-3” needs your reply · 37 m",
+        "type": "need"
+      },
+      {
+        "id": "tray:notice:4",
+        "level": 2,
+        "probably": false,
+        "text": "“web-4” needs your reply · 36 m",
+        "type": "need"
+      },
+      {
+        "id": "tray:centre",
+        "text": "and 2 more…",
+        "type": "item"
+      },
+      {
+        "id": "tray:centre",
+        "text": "To review · 1",
+        "type": "item"
+      },
+      {
+        "type": "separator"
+      },
+      {
+        "text": "Open now · 10 · 4 working",
+        "type": "heading"
+      },
+      {
+        "text": "Claude app · 6 · Codex in ChatGPT · 3 · Terminal · 1",
+        "type": "note"
+      },
+      {
+        "type": "separator"
+      },
+      {
+        "id": "tray:open",
+        "text": "Open AI Juggler",
+        "type": "item"
+      },
+      {
+        "id": "tray:new-session",
+        "text": "New session…",
+        "type": "item"
+      },
+      {
+        "id": "floor:open",
+        "text": "The Floor",
+        "type": "item"
+      },
+      {
+        "type": "separator"
+      },
+      {
+        "id": "tray:quit",
+        "text": "Quit AI Juggler",
+        "type": "item"
+      }
+    ],
+    "title": "7",
+    "tooltip": "AI Juggler · 7 things need you: 1 stopped with an error, 6 wait on you"
+  },
+  "calm": {
+    "alert": "none",
+    "lines": [
+      {
+        "text": "Needs you · 0",
+        "type": "heading"
+      },
+      {
+        "text": "Nothing needs you",
+        "type": "note"
+      },
+      {
+        "type": "separator"
+      },
+      {
+        "text": "Open now · 10 · 4 working",
+        "type": "heading"
+      },
+      {
+        "text": "Claude app · 6 · Codex in ChatGPT · 3 · Terminal · 1",
+        "type": "note"
+      },
+      {
+        "type": "separator"
+      },
+      {
+        "id": "tray:open",
+        "text": "Open AI Juggler",
+        "type": "item"
+      },
+      {
+        "id": "tray:new-session",
+        "text": "New session…",
+        "type": "item"
+      },
+      {
+        "id": "floor:open",
+        "text": "The Floor",
+        "type": "item"
+      },
+      {
+        "type": "separator"
+      },
+      {
+        "id": "tray:quit",
+        "text": "Quit AI Juggler",
+        "type": "item"
+      }
+    ],
+    "title": null,
+    "tooltip": "AI Juggler · nothing needs you"
+  },
+  "notes": {
+    "alert": "none",
+    "lines": [
+      {
+        "text": "Needs you · 0",
+        "type": "heading"
+      },
+      {
+        "text": "Nothing needs you",
+        "type": "note"
+      },
+      {
+        "id": "tray:centre",
+        "text": "To review · 2",
+        "type": "item"
+      },
+      {
+        "type": "separator"
+      },
+      {
+        "text": "Open now · 10 · 4 working",
+        "type": "heading"
+      },
+      {
+        "text": "Claude app · 6 · Codex in ChatGPT · 3 · Terminal · 1",
+        "type": "note"
+      },
+      {
+        "type": "separator"
+      },
+      {
+        "id": "tray:open",
+        "text": "Open AI Juggler",
+        "type": "item"
+      },
+      {
+        "id": "tray:new-session",
+        "text": "New session…",
+        "type": "item"
+      },
+      {
+        "id": "floor:open",
+        "text": "The Floor",
+        "type": "item"
+      },
+      {
+        "type": "separator"
+      },
+      {
+        "id": "tray:quit",
+        "text": "Quit AI Juggler",
+        "type": "item"
+      }
+    ],
+    "title": null,
+    "tooltip": "AI Juggler · nothing needs you"
+  },
+  "typical": {
+    "alert": "none",
+    "lines": [
+      {
+        "text": "Needs you · 2",
+        "type": "heading"
+      },
+      {
+        "id": "tray:notice:1",
+        "level": 2,
+        "probably": false,
+        "text": "“Docs bot” needs your reply · 24 m",
+        "type": "need"
+      },
+      {
+        "id": "tray:notice:2",
+        "level": 2,
+        "probably": false,
+        "text": "Work Max is almost out of room · 7%",
+        "type": "need"
+      },
+      {
+        "id": "tray:centre",
+        "text": "To review · 1",
+        "type": "item"
+      },
+      {
+        "type": "separator"
+      },
+      {
+        "text": "Open now · 10 · 4 working",
+        "type": "heading"
+      },
+      {
+        "text": "Claude app · 6 · Codex in ChatGPT · 3 · Terminal · 1",
+        "type": "note"
+      },
+      {
+        "type": "separator"
+      },
+      {
+        "id": "tray:open",
+        "text": "Open AI Juggler",
+        "type": "item"
+      },
+      {
+        "id": "tray:new-session",
+        "text": "New session…",
+        "type": "item"
+      },
+      {
+        "id": "floor:open",
+        "text": "The Floor",
+        "type": "item"
+      },
+      {
+        "type": "separator"
+      },
+      {
+        "id": "tray:quit",
+        "text": "Quit AI Juggler",
+        "type": "item"
+      }
+    ],
+    "title": "2",
+    "tooltip": "AI Juggler · 2 things need you"
+  }
+}

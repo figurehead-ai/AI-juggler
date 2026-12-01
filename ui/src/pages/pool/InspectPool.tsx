@@ -14,7 +14,7 @@ import { useEffect, useRef, useState, type JSX, type ReactNode } from "react";
 import { errorText } from "../../lib/bridge";
 import { useReveal } from "../../lib/reveal";
 import type { ProjectInfo } from "../../types/generated/ProjectInfo";
-import { poolDelete, poolSetSpansMacs, type PoolInfo, type PoolsInfo } from "../../lib/ipc/pools";
+import { poolDelete, type PoolInfo, type PoolsInfo } from "../../lib/ipc/pools";
 import { notificationsMute, notificationsMutes, notificationsUnmute, onNoticesChanged } from "../../lib/ipc/notices";
 import { PoolUsage } from "./PoolUsage";
 import { SealSetting } from "./SealSetting";
@@ -110,24 +110,12 @@ export function InspectPool({
       </FoldSection>
 
       {/* Round 4 (#6): the rarer settings, under one fold closed at first. */}
-      <FoldSection title="More settings" line="Keep this pool apart, let its work reach your other Macs, or let its agents write to other pools." testId="pool-more">
+      <FoldSection title="More settings" line="Keep this pool apart, or let its agents write to other pools." testId="pool-more">
         {pool.kind === "user" && (
           <MoreGroup title="Kept apart" testId="pool-seal-section">
             <SealSetting pool={pool} members={members} />
           </MoreGroup>
         )}
-        <MoreGroup title="Your other Macs">
-          <ChoiceOption
-            type="checkbox"
-            className="-mx-2"
-            label="Include my paired Macs"
-            hint="Message and task content will travel to your other Macs, directly and encrypted."
-            checked={pool.spans_macs}
-            disabled={busy}
-            onChange={(event) => void run(() => poolSetSpansMacs(pool.id, event.target.checked))}
-            data-testid="pool-spans-macs"
-          />
-        </MoreGroup>
         <MoreGroup title="Pools its agents may write to">
           <PoolLinks poolId={pool.id} />
         </MoreGroup>
@@ -153,7 +141,7 @@ export function InspectPool({
               </span>
             </DeleteConfirm>
           ) : (
-            <button type="button" onClick={() => setConfirmDelete(true)} className="self-start rounded-lg px-1 text-meta text-danger outline-none hover:underline focus-visible:ring-1 focus-visible:ring-danger/60" data-testid="pool-delete">
+            <button type="button" onClick={() => setConfirmDelete(true)} className="self-start rounded-lg px-1 text-meta text-danger outline-none hover:underline focus-visible:ring-1 focus-visible:ring-danger/60" data-testid="pool-delete" data-danger>
               Delete pool…
             </button>
           )}
@@ -185,7 +173,7 @@ function DeleteConfirm({ children }: { children: ReactNode }): JSX.Element {
   const ref = useRef<HTMLDivElement | null>(null);
   useReveal(ref);
   return (
-    <div ref={ref} className="flex flex-col gap-2 rounded-lg border border-danger/40 bg-danger-soft p-2.5" role="group" aria-label="Delete this pool?" data-testid="pool-delete-group">
+    <div ref={ref} className="flex flex-col gap-2 rounded-lg bg-danger-soft p-2.5" role="group" aria-label="Delete this pool?" data-testid="pool-delete-group">
       {children}
     </div>
   );

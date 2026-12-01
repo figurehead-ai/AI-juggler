@@ -1708,7 +1708,6 @@ pub const UI_METRICS: &[&str] = &[
     "usage.suggestion",
     "resource.alert",
     "onboarding.login",
-    "update.flow",
     "perf.board_interactive_ms",
 ];
 
@@ -1942,7 +1941,9 @@ pub const SITES: &[(&str, Site)] = &[
     ),
     (
         "update.flow",
-        Site::Both("updates (shown, installed, failed); the notice (deferred)"),
+        Site::Backend(
+            "updates (shown, installed, failed); the update notice's \"Not now\" went with the banner (0.5.4, the update mark)",
+        ),
     ),
     (
         "storage.migration",

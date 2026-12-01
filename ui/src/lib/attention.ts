@@ -97,8 +97,9 @@ export interface AttentionSubject {
 const WAITS = new Set(["asks", "stuck", "cut_off", "resume", "signin", "cap", "message", "task", "heavy"]);
 /** The kinds that are a note (L1): done work to review, leftovers, and
  * the proposal's other notes (an update, a renewal within 7 days, kept
- * alive or paused, not measured yet, uncommitted files). */
-const NOTES = new Set(["review", "leftovers", "update", "renewal", "app-started", "keep-alive-paused", "unmeasured", "uncommitted", "watch"]);
+ * alive or paused, not measured yet, uncommitted files); AJ-E3606: a task
+ * blocked on another task (it waits on work, not on you). */
+const NOTES = new Set(["review", "leftovers", "update", "renewal", "app-started", "keep-alive-paused", "unmeasured", "uncommitted", "watch", "blocked"]);
 /** The kinds that are broken (L3) whatever their facts: a session that
  * stopped with an error or crashed, a switch that failed or rolled back,
  * readings that degraded. */
@@ -148,10 +149,12 @@ export function counted(level: AttentionLevel): boolean {
   return level >= 2;
 }
 
-/** A notice's level (the backend's Needs-you row: its kind, meter and
- * the live sessions its facts name). */
-export function noticeLevel(notice: { kind: string; meter?: number | null; facts?: { sessions?: number | null } | null }): AttentionLevel {
-  return attentionLevel({ need: notice.kind, left: notice.meter ?? null, liveSessions: notice.facts?.sessions ?? null });
+/** A notice's level (the backend's Needs-you row: its kind, meter, the
+ * live sessions its facts name and, for `room`, whether this Mac is at
+ * critical pressure: H33, the rail said L2 while the top bar and This Mac
+ * said L3; the backend's `notice_level` reads the same facts). */
+export function noticeLevel(notice: { kind: string; meter?: number | null; facts?: { sessions?: number | null; critical?: boolean | null } | null }): AttentionLevel {
+  return attentionLevel({ need: notice.kind, left: notice.meter ?? null, liveSessions: notice.facts?.sessions ?? null, critical: notice.facts?.critical === true });
 }
 
 /** A level's colour as text and as a dot (the classes, never a hex):
@@ -187,6 +190,32 @@ export function roomTone(left: number | null, liveSessions: number): { text: str
 export function appTone(lit: boolean): string {
   return lit ? "app-tone is-lit" : "app-tone";
 }
+
+/** H36: a stuck state in words, one set for every surface (the rail,
+ * Home, Open sessions, a session's chip, a project's row and page): AI
+ * Juggler's guess (the no-output rule; a need's `facts.probably`, which
+ * the backend sets on every stuck need it works out) says so, "Probably
+ * stuck"; one its tool reported, "Stuck". Inside a count, lower case
+ * ("1 probably stuck"). */
+export function stuckWord(probably: boolean): string {
+  return probably ? "Probably stuck" : "Stuck";
+}
+
+/** H37: an ask in words, one set for every surface (the rail, Home, Open
+ * sessions, a session's chip, the flood heads, a project's row and page):
+ * one AI Juggler inferred (another app's session, from its transcript's
+ * tail; a need's `facts.probably`, which the backend sets on it) says
+ * so, "Probably asks you"; one its tool reported, "Asks you". `many`:
+ * the plural, for a count ("2 probably ask you"; lower case inside one). */
+export function asksWord(probably: boolean, many = false): string {
+  const ask = many ? "ask you" : "asks you";
+  return probably ? `Probably ${ask}` : ask.charAt(0).toUpperCase() + ask.slice(1);
+}
+
+/** H37: the kind a count of needs (a project's, a flood's groups) says
+ * an inferred ask under, apart from a reported one, so each is said in
+ * its own words. */
+export const ASKS_PROBABLY = "asks_probably";
 
 /** D-117, said aloud (the a11y fix of 2026-11-15, Happo's snapshots of
  * 83f700ed6: the head read "Needs you ✕ 5"): a level's glyphs (⚠ ✕, the

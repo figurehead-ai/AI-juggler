@@ -23,7 +23,7 @@ import { AgentToolsSettings } from "../../components/AgentTools";
 import { Button, Card } from "../../components/primitives";
 import { useActionHost } from "../../components/ItemMenu";
 import { Pane, PaneSection } from "./parts";
-import { RowChip } from "../../components/controls";
+import { FoldChevron, RowChip } from "../../components/controls";
 import { IconPool } from "../../components/icons-actions";
 
 export function AgentAccessPane({ anchor }: { anchor?: string }): JSX.Element {
@@ -141,9 +141,8 @@ function PoolRow({ pool, onOpen }: { pool: PoolInfo; onOpen?: () => void }): JSX
             {rules}
           </span>
           <span className="sr-only">: {open ? "hide" : "change"} what agents may do in {pool.name}</span>
-          <span aria-hidden="true" className={`transition-transform ${open ? "rotate-90" : ""}`}>
-            ›
-          </span>
+          {/* AJ-E3612 (D-117 point 3, PR-11): the app's fold chevron. */}
+          <FoldChevron open={open} />
         </button>
       </div>
       {open && (

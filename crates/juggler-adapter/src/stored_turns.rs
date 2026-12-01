@@ -109,11 +109,21 @@ pub struct StoredCall {
     pub done: bool,
     /// It failed (an error, or a command's non-zero exit).
     pub failed: bool,
+    /// Its result came but the store doesn't say whether it worked (AJ-E1616:
+    /// Muse Code keeps a command's exit inside the result's free text, not
+    /// in a field): neither failed nor passed, so a test run it was reads
+    /// as unknown, never as passing.
+    pub outcome_unknown: bool,
     /// The files it changed (an edit's or a write's), the store's paths.
     pub changed: Vec<String>,
     /// The lines it added and removed, when the store says; `None` for a
     /// call that changed files without saying (files only).
     pub lines: Option<LinesChanged>,
+    /// AJ-E3708: the task list it wrote, as a count, when it writes one.
+    pub tasks: Option<crate::excerpts::TaskTally>,
+    /// AJ-E3706: what it shipped (a commit, a pull request), read from
+    /// its command and the head of its output by the one parser.
+    pub shipped: Vec<crate::shipped::Shipped>,
 }
 
 /// A part of a turn.

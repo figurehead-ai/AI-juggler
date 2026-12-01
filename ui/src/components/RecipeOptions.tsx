@@ -5,7 +5,7 @@
  */
 import { useEffect, useState, type JSX } from "react";
 import { EnvOverlayEditor } from "./EnvOverlayEditor";
-import { Picker } from "./controls";
+import { Disclosure, Picker } from "./controls";
 import { errorText } from "../lib/bridge";
 import { expertSetupInfo } from "../lib/ipc/expert";
 import type { LaunchRecipeInfo } from "../types/generated/LaunchRecipeInfo";
@@ -20,13 +20,16 @@ function RestartChoice({ recipe }: { recipe: LaunchRecipeInfo }): JSX.Element {
   const [choice, setChoice] = useState<Choice>(choiceOf(recipe.restart_on_crash));
   const [error, setError] = useState<string | null>(null);
   return (
-    <div className="flex flex-wrap items-center gap-2 text-xs" data-testid="recipe-restart">
-      <span aria-hidden="true" className="font-medium text-ink">
+    // AJ-E3619 (D-126 batch 1, rank 8): its label above (FRM-1), one
+    // line of help under it, saved at once as before.
+    <div className="flex flex-col gap-1.5" data-testid="recipe-restart">
+      <span aria-hidden="true" className="text-meta font-medium text-ink">
         If a session crashes
       </span>
+      <span className="text-meta text-muted">Takes effect at once. As in Settings uses Settings › Sessions.</span>
+      <span className="flex">
       <Picker choice
         ariaLabel="If a session crashes"
-        size="sm"
         value={choice}
         testId="recipe-restart-choice"
         onChange={(next) => {
@@ -44,6 +47,7 @@ function RestartChoice({ recipe }: { recipe: LaunchRecipeInfo }): JSX.Element {
           { value: "stay", label: "Leave it ended" },
         ]}
       />
+      </span>
       {error && (
         <span className="text-label text-danger" role="alert">
           {error}
@@ -80,9 +84,14 @@ function RecipeEnvEditor({ provider, accountId, recipeId }: { provider: string; 
 
 export function RecipeOptions({ provider, accountId, recipe }: { provider: string; accountId: string; recipe: LaunchRecipeInfo }): JSX.Element {
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-4">
       <RestartChoice recipe={recipe} />
-      <RecipeEnvEditor provider={provider} accountId={accountId} recipeId={recipe.id} />
+      {/* AJ-E3619: the variables behind one fold that says how many. */}
+      <Disclosure tone="heading" testId="recipe-env-fold" summary={<>Environment variables <span className="font-normal text-muted">· extra variables set when it starts</span></>}>
+        <div className="mt-2.5 pl-5">
+          <RecipeEnvEditor provider={provider} accountId={accountId} recipeId={recipe.id} />
+        </div>
+      </Disclosure>
     </div>
   );
 }

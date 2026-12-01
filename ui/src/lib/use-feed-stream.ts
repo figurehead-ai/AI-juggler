@@ -8,7 +8,9 @@
  *   behind an "N new updates" pill (X's pattern); at the top they show at
  *   once, each fading in once over 600 ms (none under Reduce Motion).
  * - **One polite announcement** for what arrived while Home is open, at
- *   most one per 30 s ("3 new updates"); never one per item.
+ *   most one per 30 s ("3 new updates": what came since the last one);
+ *   never one per item, and written straight into the live region, so it
+ *   draws nothing (AJ-E3707 R4, its budget).
  * - **What was loaded stays** when a read fails: the error says when it
  *   was loaded, with Retry.
  */
@@ -19,7 +21,9 @@ import { FEED_PAGE, feedPage, type FeedFiltersInfo, type FeedItemInfo } from "./
 import type { PageRequest } from "./paged";
 
 /** At most one announcement of new items per this long. */
-const ANNOUNCE_EVERY_MS = 30_000;
+export const ANNOUNCE_EVERY_MS = 30_000;
+/** The first announcement waits this long, so a burst is said as one. */
+export const GATHER_MS = 2_000;
 
 export interface FeedStream {
   list: PagedList<FeedItemInfo>;
@@ -31,8 +35,8 @@ export interface FeedStream {
   showNew: () => void;
   /** Whether an item arrived while Home was open (it fades in once). */
   fresh: (item: FeedItemInfo) => boolean;
-  /** The polite announcement, when there is one. */
-  announced: string;
+  /** The polite live region the announcement is written into. */
+  live: (node: HTMLElement | null) => void;
   /** When what's shown was read (the error line says it). */
   loadedAt: number | null;
   /** Pages read so far. */
@@ -61,9 +65,15 @@ export function useFeedStream(filters: FeedFiltersInfo, scroller: () => HTMLElem
   // The top item when the reader scrolled down; `null` at the top.
   const [heldTop, setHeldTop] = useState<string | null>(null);
   const [opened] = useState(() => Date.now());
-  const [announced, setAnnounced] = useState("");
   const top = useRef<string | null>(null);
   const lastSaid = useRef(0);
+  const liveNode = useRef<HTMLElement | null>(null);
+  // How many of the arrivals were said; the arrivals now; the batch's timer.
+  const said = useRef(0);
+  const arrivedNow = useRef(0);
+  const batch = useRef<number | null>(null);
+  // The filters whose arrivals the count starts from.
+  const baseline = useRef(key);
   useEffect(() => {
     top.current = items[0]?.id ?? null;
   }, [items]);
@@ -81,16 +91,36 @@ export function useFeedStream(filters: FeedFiltersInfo, scroller: () => HTMLElem
   const { shown, waiting } = useMemo(() => heldBack(items, heldTop), [items, heldTop]);
   const arrived = items.filter((item) => item.at_ms > opened).length;
 
-  // Said once, batched: at most one announcement per 30 s.
+  // Said once, batched: at most one announcement per 30 s, of what came
+  // since the last; a batch that is waiting takes in what comes meanwhile.
+  // Other filters: what their first page shows is no news.
   useEffect(() => {
-    if (arrived === 0) return undefined;
-    const wait = Math.max(0, lastSaid.current + ANNOUNCE_EVERY_MS - Date.now());
-    const timer = window.setTimeout(() => {
+    arrivedNow.current = arrived;
+    if (baseline.current !== key) {
+      if (list.loading) return;
+      baseline.current = key;
+      said.current = arrived;
+      return;
+    }
+    if (arrived <= said.current || batch.current !== null) return;
+    const wait = Math.max(GATHER_MS, lastSaid.current + ANNOUNCE_EVERY_MS - Date.now());
+    batch.current = window.setTimeout(() => {
+      batch.current = null;
+      const fresh = arrivedNow.current - said.current;
+      if (fresh <= 0) return;
+      said.current = arrivedNow.current;
       lastSaid.current = Date.now();
-      setAnnounced(newWords(arrived));
+      const node = liveNode.current;
+      // The same words twice are read again: they differ by a no-break space.
+      if (node) node.textContent = node.textContent === newWords(fresh) ? `${newWords(fresh)}\u00a0` : newWords(fresh);
     }, wait);
-    return () => window.clearTimeout(timer);
-  }, [arrived]);
+  }, [arrived, key, list.loading]);
+  useEffect(() => () => {
+    if (batch.current !== null) window.clearTimeout(batch.current);
+  }, []);
+  const live = useCallback((node: HTMLElement | null) => {
+    liveNode.current = node;
+  }, []);
 
   // The first page, kept for the next visit's first paint (its cursor
   // isn't kept: the live read that replaces it pages on).
@@ -104,5 +134,5 @@ export function useFeedStream(filters: FeedFiltersInfo, scroller: () => HTMLElem
     scroller()?.scrollTo?.({ top: 0 });
   }, [scroller]);
   const fresh = useCallback((item: FeedItemInfo) => item.at_ms > opened, [opened]);
-  return { list, shown, waiting, showNew, fresh, announced, loadedAt: cachedAt(key), pages: Math.max(1, Math.ceil(items.length / FEED_PAGE)) };
+  return { list, shown, waiting, showNew, fresh, live, loadedAt: cachedAt(key), pages: Math.max(1, Math.ceil(items.length / FEED_PAGE)) };
 }

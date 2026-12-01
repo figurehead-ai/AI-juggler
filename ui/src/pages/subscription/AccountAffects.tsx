@@ -64,7 +64,7 @@ export function AccountAffects({
     <Section
       title="What this affects"
       icon={<Icon width={16} height={16} />}
-      sub={<RoomChip mark={mark} testId="account-affects-mark" />}
+      sub={<RoomChip mark={mark} live={open.length} testId="account-affects-mark" />}
       actions={<NoticeActions folders={folders} sessions={sessions} />}
       testId="account-affects"
     >
@@ -78,7 +78,8 @@ export function AccountAffects({
             const item = byKey.get(row.rail.key);
             const action = item ? switchOf(item, host) : null;
             return (
-              <li key={row.key} className="border-t border-hairline/60 first:border-t-0" data-testid="account-affects-item" data-key={row.key}>
+              // D-117 (round 2): rows apart by space, no rules.
+              <li key={row.key} data-testid="account-affects-item" data-key={row.key}>
                 <ListRow
                   row={row}
                   project={project}

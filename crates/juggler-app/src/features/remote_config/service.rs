@@ -351,6 +351,124 @@ mod tests {
         }
     }
 
+    /// AJ-E2021 R5, ADR-0035 §10: the fault-injection run. With no file, a
+    /// server error, a truncated file, garbage, an oversize file, a host
+    /// that's down or too slow (the transport's 10 s timeout is an error
+    /// like any other), the app's configuration is exactly the compiled
+    /// one; the control, a good file, does change it.
+    #[test]
+    fn the_app_runs_identically_with_no_file_a_truncated_one_or_a_down_host() {
+        use base64::Engine as _;
+        use juggler_remote_config::publish::{self, Source, Stamp};
+        use juggler_remote_config::{
+            ConfigRequest, ConfigResponse, KeyRole, MAX_FILE_BYTES, MemoryStore, NetworkError,
+            PinnedKey, Transport,
+        };
+
+        /// What the host answers: a status and a body, or a network error.
+        type Fault = Result<(u16, Vec<u8>), String>;
+        struct Faulty(Fault);
+        impl Transport for Faulty {
+            fn get(&self, _: &ConfigRequest) -> Result<ConfigResponse, NetworkError> {
+                self.0
+                    .clone()
+                    .map(|(status, body)| ConfigResponse {
+                        status,
+                        etag: None,
+                        body,
+                    })
+                    .map_err(NetworkError)
+            }
+        }
+
+        let root = tempfile::tempdir().unwrap();
+        let state = Arc::new(crate::state::AppState::init(root.path().join("data")).unwrap());
+        let registry = registry(&state.registry).unwrap();
+        let facts = facts(&state, "0.5.4".parse().unwrap());
+        // A throwaway key made here, pinned for this run only.
+        let mut seed = [0u8; 32];
+        getrandom::fill(&mut seed).unwrap();
+        let key =
+            publish::signing_key(&base64::engine::general_purpose::STANDARD.encode(seed)).unwrap();
+        let public = key.verifying_key().to_bytes();
+        let ring = KeyRing::new(vec![
+            PinnedKey::new("rc-test-a", KeyRole::Current, &public).unwrap(),
+        ])
+        .unwrap();
+        let now = crate::commands::now_millis().max(0).unsigned_abs() / 1000;
+        let source = Source {
+            channel: facts.channel,
+            min_app: None,
+            max_app: None,
+            sections: [(
+                flags::SECTION.to_owned(),
+                serde_json::json!({"schema": 1, "values": {notices::FLAG.name: false}}),
+            )]
+            .into(),
+        };
+        let good =
+            publish::sign(&source, &Stamp::new(1, now, 14).unwrap(), &key, &ring, &[]).unwrap();
+        let run = Run {
+            checking: true,
+            keys_pinned: true,
+        };
+        let outcome = |transport: Faulty| {
+            let fetcher = Fetcher::new(
+                Arc::new(transport),
+                Endpoints::compiled().unwrap(),
+                ring.clone(),
+                Arc::new(MemoryStore::default()),
+                FetchPolicy {
+                    enabled: true,
+                    ..FetchPolicy::default()
+                },
+            );
+            let refresh = fetcher.refresh(&AppContext {
+                channel: facts.channel,
+                app_version: &facts.app_version,
+                now,
+            });
+            applied(
+                &registry,
+                refresh.file.as_ref(),
+                &facts,
+                refresh.checked_at,
+                run,
+            )
+        };
+        let compiled = Snapshot::build(&registry, None, &facts);
+        let control = outcome(Faulty(Ok((200, good.clone()))));
+        assert!(control.file.is_some(), "the control: a good file is used");
+        assert!(!flags::on_in(&control.effective, &notices::FLAG));
+        let faults: [(&str, Fault); 7] = [
+            ("no file", Ok((404, Vec::new()))),
+            ("a server error", Ok((500, b"oops".to_vec()))),
+            (
+                "a truncated file",
+                Ok((200, good[..good.len() / 2].to_vec())),
+            ),
+            ("garbage", Ok((200, b"\0\xffnot json".to_vec()))),
+            (
+                "an oversize file",
+                Ok((200, vec![b' '; MAX_FILE_BYTES + 1])),
+            ),
+            ("a host that's down", Err("connection refused".to_owned())),
+            ("a slow host", Err("timed out after 10 s".to_owned())),
+        ];
+        for (name, fault) in faults {
+            let got = outcome(Faulty(fault));
+            assert!(got.file.is_none(), "{name}");
+            assert_eq!(got.effective, compiled.effective, "{name}");
+            assert_eq!(got.lists, compiled.lists, "{name}");
+            assert_eq!(
+                Gate::from_effective(&got.effective),
+                Gate::from_effective(&compiled.effective),
+                "{name}: the adapters' compat gate"
+            );
+            assert!(flags::on_in(&got.effective, &notices::FLAG), "{name}");
+        }
+    }
+
     #[test]
     fn the_install_id_round_trips() {
         let bytes = [0xab; 16];

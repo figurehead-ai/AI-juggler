@@ -832,6 +832,23 @@ The maintainer floated, for users who got the file, "some conversation with it t
 - **Whatever answers it gives** would carry the same provenance rule ("written on this Mac", the sources one click away) and never change an item's state.
 - **Nothing for it is built now:** no `ask` message, no trait, no UI.
 
+### 13. A's sources, through the adapters (amended 2026-11-30, AJ-E3708)
+
+A's excerpt, the input B reads and its fallback, comes only from sources each adapter declares. Nothing above the adapters asks which tool a session is.
+
+- **The seam** (`juggler_adapter::excerpts`): `ExcerptSources` has three sources.
+  - `TURN_END_HOOK`: the tool's turn-end hook hands over the agent's closing words.
+  - `HISTORY`: each turn's words come from the tool's own transcript, rollout or store.
+  - `TASK_LIST`: a task list or plan, as a count.
+
+  `ToolTranscripts` answers `excerpt_sources`, `task_tally` (a list-writing call) and `task_list` (a list the tool keeps beside the session). The conformance kit's check 17 holds each claim to its reader.
+- **The hook route keeps the bridge's rule: no message text in a state report.**
+  - The adapter writes the pointer to the words into the hook it adds (`--words /last_assistant_message` on Claude Code's `Stop`).
+  - The report program sends the words in a report of their own, only when the app asks: while Last messages is on.
+  - The app keeps them under the transcript the session's record links, never a path a report names. A turn's facts quote them in place of the transcript's reply, so the documented route comes first and the transcript, which the tool calls internal, is the fallback.
+- **The cache:** the feed's kept turn reads and the heard words are one registered local cache (D-58, "Feed excerpts", in memory only).
+- **The excerpt's text rules** (AJ-E3708 part 2): §6's cleaner is `bot::clean`, run before the guard for the excerpt, B's input and the review; eval-4's caveat and failure structure rules, the L3 net and the unknown-facts lines are `feed::structure` and `feed::excerpt_text`, held case for case to the harness (`fixtures/eval4-cases.json`, written by `harness/export_eval4.py`). Two additions to the harness: 0.5.3's not-done words (G50) count as a caveat, so nothing the old excerpt showed is lost; git's undone line (v5's `excerpt_v5`) reads the turn's own git commands, not the checkout's reflog, since the feed reads no git (a decision left open in AJ-E3708's manifest).
+
 ## Alternatives considered
 
 - **Swift linked into the app (`swift-rs`, or an `objc2` shim).** It couples every `cargo build` to a 26+ SDK and the Swift runtime workaround, and risks a launch failure on macOS 14 and 15 unless every symbol is weak. Rejected: a separate helper keeps `cargo` Swift-free and the app launching on 14.

@@ -3,15 +3,20 @@
  * profile (Overview at 1280 and 1024, Sessions, Settings), one that's
  * down (Start), and a CLI App (New session, its folder's limits and
  * settings). Opened from the rail's App header and Home's tiles, as a
- * user would. Both themes, axe 0 critical/serious on each.
+ * user would. Both themes, axe 0 critical/serious on each. H48: a
+ * desktop App's Settings has Live preview (on, after a click); a CLI
+ * App's has none.
  */
 import { type Page } from "@playwright/test";
-import { mkdirSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, scan, test } from "./axe-gallery";
 import { knownPlacesPreview, placesConversations } from "../../src/preview/places";
 
-const OUT = resolve(process.cwd(), "../docs/qa/evidence/_gallery/99-app-page");
+// In the visual gate's container only `ui/` is mounted: the captures go
+// under test-results there, to be opened and copied in by hand (H48).
+const DOCS = resolve(process.cwd(), "../docs");
+const OUT = existsSync(DOCS) ? resolve(DOCS, "qa/evidence/_gallery/99-app-page") : resolve(process.cwd(), "test-results/_gallery/99-app-page");
 const T0 = new Date(2026, 10, 1, 15, 0, 0).getTime();
 const H = 3_600_000;
 
@@ -104,6 +109,12 @@ for (const theme of ["dark", "light"] as const) {
     await tab(page, /^Settings/);
     await expect(page.getByTestId("app-name-row")).toBeVisible();
     await shoot(page, "app-settings", theme);
+    // H48: its Live preview switch, turned on.
+    const preview = page.getByTestId("app-preview-toggle");
+    await preview.scrollIntoViewIfNeeded();
+    await page.getByTestId("app-preview-toggle-switch").click();
+    await expect(page.getByTestId("app-preview-toggle-switch")).toHaveAttribute("aria-checked", "true");
+    await shoot(page, "app-settings-preview", theme);
   });
 
   test(`a profile that's down, from Home's tile — ${theme}`, async ({ page }) => {
@@ -119,5 +130,9 @@ for (const theme of ["dark", "light"] as const) {
     await expect(page.getByTestId("app-new-session")).toBeVisible();
     await expect(page.getByTestId("account-limits")).toBeVisible();
     await shoot(page, "app-cli", theme);
+    // H48 (D-127): a CLI App's sessions have no window to mirror.
+    await tab(page, /^Settings/);
+    await expect(page.getByTestId("account-cleanup-toggle")).toBeVisible();
+    await expect(page.getByTestId("app-preview-toggle")).toHaveCount(0);
   });
 }

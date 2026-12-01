@@ -21,9 +21,15 @@ import type { TurnCallInfo } from "../../types/generated/TurnCallInfo";
 import type { ConversationDeltaInfo } from "../../types/generated/ConversationDeltaInfo";
 import type { ConversationSnapshotInfo } from "../../types/generated/ConversationSnapshotInfo";
 import type { EarlierPageInfo } from "../../types/generated/EarlierPageInfo";
+import type { CallDetailInfo } from "../../types/generated/CallDetailInfo";
+import type { ConversationImageInfo } from "../../types/generated/ConversationImageInfo";
+import type { TurnImageInfo } from "../../types/generated/TurnImageInfo";
+import type { FindPageInfo } from "../../types/generated/FindPageInfo";
+import type { FindHitInfo } from "../../types/generated/FindHitInfo";
 import type { SeededTurn } from "../../preview/conversation-feed";
 import { previewHooks } from "../preview-hooks";
 
+export type { CallDetailInfo, ConversationImageInfo, FindHitInfo, FindPageInfo, TurnImageInfo };
 export type { ConversationInfo, ConversationDeltaInfo, ConversationSnapshotInfo, EarlierPageInfo, GoToOutcomeInfo, LastMessagesInfo, PlaceInfo, TurnBlockInfo, TurnCallInfo, TurnInfo };
 
 /** AJ-E2108: what a switch starts from, where a session id goes: AI
@@ -334,4 +340,42 @@ export async function conversationsKeep(subscriptions: number[]): Promise<number
 export async function conversationsEarlier(subscription: number, before: number, max = 30): Promise<EarlierPageInfo> {
   if (!hasLiveBackend()) return previewHooks().conversationFeed.previewEarlier(subscription, before, max);
   return call("conversations_earlier", { subscription, before, max });
+}
+
+/** AJ-E3401: a followed conversation's reference: its follow and the read
+ * its offsets are into. */
+export type FeedRef = { subscription: number; generation: number };
+
+/** AJ-E3401: a call's detail (output, diff, plan, web), read again by
+ * its lines' offsets, redacted. */
+export async function conversationsCallDetail(ref: FeedRef, kind: string, callLine: number | null, resultLine: number | null, callId: string): Promise<CallDetailInfo> {
+  if (!hasLiveBackend()) return previewHooks().conversationFeed.previewCallDetail(kind);
+  return call("conversations_call_detail", { subscription: ref.subscription, generation: ref.generation, kind, callLine, resultLine, callId });
+}
+
+/** AJ-E3402: the lines of a followed conversation whose shown words
+ * hold `query`, newest first, before `before` (its end when null). */
+export async function conversationsFind(ref: FeedRef, query: string, before: number | null): Promise<FindPageInfo> {
+  if (!hasLiveBackend()) return previewHooks().conversationFeed.previewFind(ref.subscription, query, before);
+  return call("conversations_find", { subscription: ref.subscription, generation: ref.generation, query, before });
+}
+
+/** AJ-E3401: a picture by its reference, checked by the backend. */
+export async function conversationsImage(ref: FeedRef, image: Pick<TurnImageInfo, "line" | "nth" | "width" | "height">): Promise<ConversationImageInfo> {
+  if (!hasLiveBackend()) return previewHooks().conversationFeed.previewImage(image.line, image.nth, image.width ?? undefined, image.height ?? undefined);
+  return call("conversations_image", { subscription: ref.subscription, generation: ref.generation, line: image.line, nth: image.nth });
+}
+
+/** AJ-E3401: saves a picture where the user picks (the Mac's own save
+ * panel); true when saved. */
+export async function conversationsImageSave(ref: FeedRef, image: Pick<TurnImageInfo, "line" | "nth">): Promise<boolean> {
+  if (!hasLiveBackend()) return false;
+  return call("conversations_image_save", { subscription: ref.subscription, generation: ref.generation, line: image.line, nth: image.nth });
+}
+
+/** AJ-E3401: opens a web address in the browser, after the page showed
+ * it whole and the user confirmed. */
+export async function conversationsOpenLink(url: string): Promise<void> {
+  if (!hasLiveBackend()) return;
+  return call("conversations_open_link", { url });
 }

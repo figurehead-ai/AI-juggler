@@ -99,8 +99,9 @@ export function AppHeader({
         <span ref={thisMac} className={"hidden shrink-0 text-muted " + (pairedCount > 0 ? "@min-[1160px]/header:flex" : "@min-[960px]/header:flex")} data-testid="header-this-mac">
           <MachineStatusLine minimal={false} short onOpen={onOpenThisMac} />
         </span>
-        {/* D-87: accounts out of room or low, a calm count (the bell holds the notices). */}
-        <RoomCount />
+        {/* D-87: accounts out of room or low, a calm count (the bell holds the
+            notices); H35: red only while work runs on an out one. */}
+        <RoomCount sessions={sessions} />
         {/* 0.4.2: "3 to clean up" lands on Needs attention (lib/landing). */}
         <CleanupPill count={cleanupCount} shown={global !== "cleanup"} onOpen={() => openScreenOn("cleanup", CLEAN_UP_VIEW)} />
         {/* D-117 (c2): accent words, no fill: on every page the page's

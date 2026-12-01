@@ -56,8 +56,10 @@ export function AccountAppRows({ apps, now, compact = false, empty = "No app use
     <div className="flex flex-col gap-2" data-testid="account-apps">
       {busy.length > 0 && <AppList apps={busy} now={now} compact={compact} />}
       {quiet.length > 0 && (
-        <div className="flex flex-col gap-1 rounded-xl bg-surface-2/60 px-1 py-1" data-testid="account-apps-quiet">
-          {!compact && <p className="px-2 pt-1 text-label text-muted">No sessions yet</p>}
+        // D-117 (CRD-2): the quiet ones under their label, never a box in
+        // the card that holds them.
+        <div className="flex flex-col gap-1" data-testid="account-apps-quiet">
+          {!compact && <p className="section-label px-2 pt-1">No sessions yet</p>}
           <AppList apps={quiet} now={now} compact={compact} />
         </div>
       )}

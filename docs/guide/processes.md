@@ -12,8 +12,10 @@ session's page has the same list for that session alone, under
 
 ## What it shows
 
-The page opens on **Needs attention**: only what needs you. The other
-views are:
+The page opens on **To look at**: processes left behind, a stop that
+didn't take, a process working your Mac hard and one long waiting for its
+parent. Its number counts those processes; it isn't the Needs you count,
+which counts what waits on you across AI Juggler. The other views are:
 
 - **Everything running**: every session's processes, grouped by app and
   then by session. A session with nothing wrong is one line, for example
@@ -109,7 +111,7 @@ From a process's **⋯** menu you can also:
 
 - **Keep (not a leftover)**: it stays, and stops counting as something to
   clean up.
-- **Remind me in 1 h**: it leaves Needs attention for an hour.
+- **Remind me in 1 h**: it leaves To look at for an hour.
 - **Go to session**, **Reveal folder** and **Copy PID**.
 
 ### Another app's leftovers

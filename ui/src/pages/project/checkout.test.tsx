@@ -66,26 +66,30 @@ describe("0.3.4 a project's checkout, kept", () => {
   });
 });
 
-// 0.5.1 F66 (PAT-COLOR-2, PAT-SURF-1): what needs the user in the checkout
-// is a tone tile with an amber glyph and an amber mark by its title; the
-// card gets no amber outline and no amber fill.
-describe("0.5.1 F66 the checkout's look", () => {
+// 0.5.1 F66 (PAT-COLOR-2, PAT-SURF-1) and AJ-E3604 (D-117, Projects,
+// calm): the checkout's facts are notes (L1: nothing is lost while files
+// wait to be committed, sessions share a checkout or a rules file
+// differs): a neutral tile with its quiet glyph, no amber mark, glyph,
+// fill or outline; the items apart by space, no rules.
+describe("AJ-E3604 the checkout's notes", () => {
   const dirty: GitStatusInfo = { branch: "trunk", changed: 2, untracked: 1, ahead: 0, behind: 0, worktree: false, created_by_juggler: false, path: "/w/alpha" };
   const rules = (in_sync: boolean): RulesSyncInfo => ({ master: null, files: [], in_sync, summary: in_sync ? "Rules in sync" : "1 rules file differs" });
 
-  it("an uncommitted checkout: an amber mark and glyph, no amber fill or outline", async () => {
+  it("an uncommitted, shared checkout with rules that differ: three notes, quiet glyphs, nothing amber", async () => {
     vi.spyOn(projects, "projectsGitStatus").mockResolvedValue(dirty);
     vi.spyOn(sync, "projectSyncRules").mockResolvedValue(rules(false));
     const view = render(<CheckoutCallout project={project} sharedBy={2} />);
     const uncommitted = await view.findByTestId("project-uncommitted-callout");
-    expect(view.getByTestId("project-checkout").className).not.toMatch(/warning/);
     const tile = within(uncommitted).getByTestId("callout-tile");
     expect(tile.className).toContain("bg-surface-2");
-    expect(tile.className).toContain("text-warning");
-    expect(tile.className).not.toMatch(/bg-warning/);
-    expect(within(uncommitted).getByTestId("callout-mark").getAttribute("data-level")).toBe("2");
-    await waitFor(() => expect(view.getAllByTestId("callout-mark")).toHaveLength(3));
-    expect(view.container.innerHTML).not.toMatch(/bg-warning|border-warning/);
+    expect(tile.className).toContain("text-muted");
+    await waitFor(() => expect(view.container.querySelectorAll("[data-tone='note']")).toHaveLength(3));
+    for (const note of view.container.querySelectorAll<HTMLElement>("[data-tone='note']")) {
+      expect(note.dataset.level).toBe("1");
+      expect(note.className).not.toMatch(/border-t/);
+    }
+    expect(view.container.querySelectorAll(".level-mark")).toHaveLength(0);
+    expect(view.container.innerHTML).not.toMatch(/warning|danger|success-soft/);
   });
 
   it("all committed and in sync: no amber at all", async () => {
@@ -93,7 +97,7 @@ describe("0.5.1 F66 the checkout's look", () => {
     vi.spyOn(sync, "projectSyncRules").mockResolvedValue(rules(true));
     const view = render(<CheckoutCallout project={project} sharedBy={1} />);
     await waitFor(() => expect(view.container.textContent).toContain("Every tool works from the same rules."));
-    expect(view.queryAllByTestId("callout-mark")).toHaveLength(0);
+    expect(view.container.querySelectorAll("[data-tone='note']")).toHaveLength(0);
     expect(view.container.innerHTML).not.toMatch(/warning/);
   });
 });

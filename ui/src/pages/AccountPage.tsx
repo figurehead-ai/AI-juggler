@@ -23,6 +23,9 @@ import type { AccountInfo } from "../types/generated/AccountInfo";
  * and the reading's age, the last week's windows, and its tokens. */
 /** `measure`: "Measure its limits" while nothing is read (the Account
  * page), measuring in place (0.4.4, `MeasureLimits`). */
+/** D-117: its windows' words stay calm here: the page's header chip (and
+ * an Account page's What this affects) is the loud copy of low or out
+ * room; the rings keep the room's colour. */
 export function AccountLimits({ account, now, tone = "neutral", measure = false }: { account: AccountInfo; now: number; tone?: "neutral" | "colour"; measure?: boolean }) {
   const [display, setDisplay] = useState<QuotaDisplayData | null>(null);
   useEffect(() => {

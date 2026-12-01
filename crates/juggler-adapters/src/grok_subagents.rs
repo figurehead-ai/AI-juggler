@@ -59,7 +59,7 @@ pub fn reader(scope: SubagentScope<'_>) -> Option<Box<dyn SubagentReader>> {
 }
 
 /// What one meta says.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 struct Meta {
     kind: Option<String>,
     task: Option<String>,
@@ -77,6 +77,11 @@ pub struct GrokSubagents {
     metas: HashMap<String, (Meta, Option<String>, u32)>,
     /// Each child session's folder, once found.
     children: HashMap<String, PathBuf>,
+    /// AJ-E805 R3: each meta file as last read (read again only when it
+    /// changed).
+    seen: HashMap<PathBuf, crate::file_stamp::Seen>,
+    /// Moves on whenever anything it answers may have changed.
+    revision: u64,
 }
 
 impl GrokSubagents {
@@ -87,6 +92,8 @@ impl GrokSubagents {
             folder: folder.to_path_buf(),
             metas: HashMap::new(),
             children: HashMap::new(),
+            seen: HashMap::new(),
+            revision: 0,
         }
     }
 
@@ -120,9 +127,26 @@ impl GrokSubagents {
             {
                 continue;
             }
-            let meta = read_meta(&entry.path().join(META_FILE)).unwrap_or_default();
-            self.metas
-                .insert(id, (meta, parent.map(str::to_owned), depth));
+            let path = entry.path().join(META_FILE);
+            let stamp = crate::file_stamp::Stamp::at(&path);
+            if self.metas.contains_key(&id)
+                && let Some(stamp) = &stamp
+                && self
+                    .seen
+                    .get(&path)
+                    .is_some_and(|seen| seen.unchanged(stamp))
+            {
+                continue;
+            }
+            let meta = read_meta(&path).unwrap_or_default();
+            if let Some(stamp) = stamp {
+                self.seen.entry(path).or_default().read(stamp);
+            }
+            let value = (meta, parent.map(str::to_owned), depth);
+            if self.metas.get(&id) != Some(&value) {
+                self.metas.insert(id, value);
+                self.revision += 1;
+            }
         }
     }
 }
@@ -157,6 +181,10 @@ impl SubagentReader for GrokSubagents {
             }
         }
         Ok(true)
+    }
+
+    fn revision(&self) -> Option<u64> {
+        Some(self.revision)
     }
 
     fn subagents(&self) -> Vec<Subagent> {

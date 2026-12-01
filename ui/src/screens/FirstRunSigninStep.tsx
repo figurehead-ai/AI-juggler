@@ -98,7 +98,7 @@ export function SigninStep({
           Each opens its own sign-in page; AI Juggler never sees your password.
         </p>
       </div>
-      <ul className="overflow-hidden rounded-2xl border border-hairline bg-surface">
+      <ul className="overflow-hidden rounded-2xl bg-surface">
         {queue.map((entry) => (
           <SigninRow
             onSkip={queue.length > 1 ? () => {

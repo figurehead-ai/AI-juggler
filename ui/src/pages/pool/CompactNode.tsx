@@ -26,7 +26,7 @@ import { IconLead, IconMore } from "../../components/icons-canvas";
 import { sessionState, STATE_TONE } from "../../lib/rail-items";
 import { NODE_H, NODE_W } from "./layout";
 import { NodeButton, RoleWords, titleOf } from "./NodeButton";
-import { AskLine, NO_TASK, NodeRoom, PausedLine, compactName, nodeBorder, nodeNeed, sessionAlert, useNodeDescription, type NodeProps } from "./NodeParts";
+import { AskLine, NO_TASK, NodeRoom, PausedLine, compactName, nodeBorder, nodeLevel, nodeNeed, sessionAlert, useNodeDescription, type NodeProps } from "./NodeParts";
 import { edgeKey } from "./useCanvas";
 
 export function CompactNode({ member, at, asks, paused, hops, selected, tabStop, dragging, scale, onSelect, onMenu, onPointerDown, onKey }: NodeProps): JSX.Element {
@@ -75,7 +75,7 @@ export function CompactNode({ member, at, asks, paused, hops, selected, tabStop,
   const dot = (
     <span
       aria-hidden="true"
-      className={"size-2 shrink-0 rounded-full " + (need ? (need.tone === "danger" ? "bg-danger" : "bg-warning") : STATE_TONE[state.state].dot) + (state.state === "working" && !need ? " shadow-[0_0_0_3px_var(--color-live-soft)]" : "")}
+      className={"size-2 shrink-0 rounded-full " + (need ? (need.tone === "danger" ? "bg-danger" : "bg-warning") : STATE_TONE[state.state].dot)}
     />
   );
   // The node's one mark of what waits on you, a whole 24 px target (it
@@ -150,6 +150,7 @@ export function CompactNode({ member, at, asks, paused, hops, selected, tabStop,
     <div
       ref={box}
       data-testid="canvas-node"
+      data-level={nodeLevel(need)}
       data-node={member.id}
       data-lead={lead || undefined}
       data-selected={selected || undefined}

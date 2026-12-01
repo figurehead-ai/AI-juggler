@@ -14,8 +14,14 @@ import { figureheadStatus } from "../lib/ipc/figurehead";
 import { fleetAccountMacs, fleetAccountPin } from "../lib/ipc/cloud-backup";
 import type { AccountMacInfo } from "../types/generated/AccountMacInfo";
 import type { AccountMacsInfo } from "../types/generated/AccountMacsInfo";
-import { Checkbox } from "./controls";
+import { CheckRow } from "./controls";
+import { Button } from "./primitives";
+import { Alert } from "./Alert";
+import { LogoTile } from "./ToolLogo";
+import { IconComputer } from "./icons-actions";
+import { IconShield } from "./icons";
 import { DialogFrame, DialogOverlay } from "./DialogFrame";
+import { MACHINE_WORD, THIS_MACHINE } from "../lib/machine-words";
 
 const STATE_WORDS: Record<string, string> = {
   not_paired: "Not paired",
@@ -82,14 +88,9 @@ export function AccountMacsCard({
               <span className="text-muted"> · {STATE_WORDS[mac.state] ?? mac.state}</span>
             </span>
             {mac.state === "not_paired" && (
-              <button
-                type="button"
-                onClick={() => setComparing(mac)}
-                className="rounded-lg border border-hairline px-2.5 py-1 text-label font-medium text-ink hover:border-accent/50"
-                data-testid="account-mac-compare"
-              >
+              <Button size="sm" variant="secondary" onClick={() => setComparing(mac)} data-testid="account-mac-compare">
                 Compare and pair…
-              </button>
+              </Button>
             )}
           </li>
         ))}
@@ -145,66 +146,58 @@ function CompareSheet({
         aria-modal="true"
         aria-labelledby="compare-title"
         data-testid="account-compare"
-        className="w-full max-w-lg rounded-xl border border-hairline bg-surface shadow-card"
-        headerClassName="px-5 pt-5"
-        bodyClassName="flex flex-col gap-3 px-5 pt-3 pb-3"
-        footerClassName="px-5 pt-3 pb-5"
+        // AJ-E3619 (D-126 batch 1, rank 9): the dialog anatomy (icon
+        // tile, title, one line), the fingerprints on the inset tone, the
+        // risk as one info Alert, the confirmation as a CheckRow, and the
+        // kit's buttons: ghost Cancel, the one primary naming its outcome.
+        className="w-full max-w-[560px] rounded-card border border-hairline bg-surface shadow-dialog"
+        headerClassName="px-5 pt-5 pb-1"
+        bodyClassName="flex flex-col gap-4 px-5 pt-3 pb-4"
+        footerClassName="flex flex-wrap items-center justify-end gap-2 px-5 py-3"
         header={
-          <h3 id="compare-title" className="text-sm font-semibold">
-            Pair with {mac.name || "this Mac"}
-          </h3>
-        }
-        footer={
-          <div className="flex justify-end gap-2">
-            <button type="button" onClick={() => onClose(false)} className="rounded-lg border border-hairline px-3 py-1.5 text-xs text-ink">
-              Cancel
-            </button>
-            <button
-              type="button"
-              disabled={!match}
-              onClick={() => void pair()}
-              className={
-                "rounded-lg border px-3 py-1.5 text-xs font-medium " +
-                (match ? "border-transparent bg-selected text-ink" : "border-hairline text-muted")
-              }
-              data-testid="compare-pair"
-            >
-              Pair (View only)
-            </button>
+          <div className="flex items-start gap-3">
+            <LogoTile icon={IconComputer} size={40} on />
+            <div className="flex min-w-0 flex-col">
+              <h3 id="compare-title" className="type-section">
+                Pair with {mac.name || `the other ${MACHINE_WORD}`}
+              </h3>
+              <p className="type-help mt-0.5">Found through your Figurehead account; your Macs still connect directly</p>
+            </div>
           </div>
         }
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => onClose(false)}>
+              Cancel
+            </Button>
+            <Button variant="primary" disabled={!match} onClick={() => void pair()} data-testid="compare-pair">
+              Pair with {mac.name || `the other ${MACHINE_WORD}`}
+            </Button>
+          </>
+        }
       >
-        <p className="text-label text-ink">
-          Open Fleet on {mac.name || "the other Mac"} too. Both Macs show the same two fingerprints — check they match,
-          then confirm on each.
+        <p className="text-body text-ink-2">
+          Open Fleet on {mac.name || `the other ${MACHINE_WORD}`} too. Both {MACHINE_WORD}s show these two fingerprints: check they match, then confirm on each.
         </p>
-        <dl className="grid grid-cols-1 gap-2 text-label sm:grid-cols-2">
-          <div className="rounded-lg border border-hairline p-2.5">
-            <dt className="text-muted">This Mac</dt>
-            <dd className="select-all break-all font-mono text-ink" data-testid="compare-this">
+        <dl className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <div className="flex flex-col gap-1 rounded-xl bg-surface-2 px-4 py-3">
+            <dt className="text-meta text-muted">{THIS_MACHINE}</dt>
+            <dd className="select-all font-mono text-body text-ink" data-testid="compare-this">
               {thisFingerprint}
             </dd>
           </div>
-          <div className="rounded-lg border border-hairline p-2.5">
-            <dt className="text-muted">{mac.name || "The other Mac"}, from your account</dt>
-            <dd className="select-all break-all font-mono text-ink" data-testid="compare-other">
+          <div className="flex flex-col gap-1 rounded-xl bg-surface-2 px-4 py-3">
+            <dt className="text-meta text-muted">{mac.name || `The other ${MACHINE_WORD}`}, from your account</dt>
+            <dd className="select-all font-mono text-body text-ink" data-testid="compare-other">
               {mac.fingerprint}
             </dd>
           </div>
         </dl>
-        <p className="text-label text-muted">
-          If they don't match, don't pair — someone may have changed your account's list. It starts at View only; you can
-          allow more later.
-        </p>
-        <label className="flex items-center gap-2 text-label text-ink">
-          <Checkbox checked={match} onChange={(event) => setMatch(event.target.checked)} data-testid="compare-match" />
-          Both fingerprints match on both Macs
-        </label>
-        {error && (
-          <p role="alert" className="text-label text-ink">
-            {error}
-          </p>
-        )}
+        <Alert level="info">If they don't match, don't pair: someone may have changed your account's list.</Alert>
+        <div className="-mx-3">
+          <CheckRow icon={IconShield} title="Both fingerprints match on both Macs" help="It starts at View only; you can allow more later in Fleet." checked={match} onChange={setMatch} testId="compare-match" />
+        </div>
+        {error && <Alert level="broken">{error}</Alert>}
       </DialogFrame>
     </DialogOverlay>
   );

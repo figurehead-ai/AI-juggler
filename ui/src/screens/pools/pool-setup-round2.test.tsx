@@ -158,6 +158,12 @@ describe("AJ-E3011 round 2", () => {
     expect(words).toEqual(expect.arrayContaining(["everyone may message", "look only", "members ask before messaging each other", "kept apart"]));
   });
 
+  it("0.5.4 H49: no template makes a pool across Macs before pools work across Macs (AJ-E1705)", () => {
+    // D-127: "Build Mac" made a pool that spans Macs, which nothing reads yet.
+    expect(POOL_TEMPLATES.map((template) => template.id)).not.toContain("build-mac");
+    expect(POOL_TEMPLATES.filter((template) => template.spansMacs || template.waits)).toEqual([]);
+  });
+
   it("#12, #13: a pool is defined in the first step's first line, and it's a diagram", () => {
     // D-126: How to start's own line defines it; the preview beside every
     // later step is how its diagram will look.

@@ -303,7 +303,7 @@ fn bot_answers_the_rewalks_part_r_on_the_real_model() {
             sum.outcome == BotOutcome::General && sum.words.contains('8'),
         );
     }
-    service.engines().release();
+    service.release();
     assert!(fails.is_empty(), "not real answers:\n{}", fails.join("\n"));
 }
 
@@ -327,7 +327,7 @@ fn bot_answers_about_an_open_web_session_on_the_real_model() {
             );
         }
     }
-    service.engines().release();
+    service.release();
     assert!(fails.is_empty(), "not real answers:\n{}", fails.join("\n"));
 }
 
@@ -360,7 +360,7 @@ fn bot_shows_no_stray_mark_or_joined_place_on_the_real_model() {
             );
         }
     }
-    service.engines().release();
+    service.release();
     assert!(fails.is_empty(), "not real answers:\n{}", fails.join("\n"));
 }
 
@@ -409,7 +409,7 @@ fn bot_answers_a_post_s_ask_as_the_window_sends_it_on_the_real_model() {
             ));
         }
     }
-    service.engines().release();
+    service.release();
     assert!(fails.is_empty(), "not real answers:\n{}", fails.join("\n"));
 }
 
@@ -442,6 +442,6 @@ fn bot_says_whole_sentences_on_an_empty_store_on_the_real_model() {
                 && !["in", "of", "the", "to", "a", "and", "for"].contains(&last.as_str()),
         );
     }
-    service.engines().release();
+    service.release();
     assert!(fails.is_empty(), "not real answers:\n{}", fails.join("\n"));
 }

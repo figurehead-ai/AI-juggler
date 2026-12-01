@@ -202,6 +202,10 @@ jobs:
         run: |
           python3 scripts/cleartext_lint.py --selftest
           python3 scripts/cleartext_lint.py
+      - name: No script or crate reads another process's environment (D-37, H47)
+        run: |
+          python3 scripts/env_read_lint.py --selftest
+          python3 scripts/env_read_lint.py
       - name: Every helper's identifier follows the build's identity, and every helper names itself (AJ-E3822)
         run: |
           python3 scripts/helper_identity_lint.py --selftest
@@ -222,6 +226,10 @@ jobs:
         run: |
           python3 scripts/tool_literal_lint.py --selftest
           python3 scripts/tool_literal_lint.py
+      - name: No AI engine call outside the broker (AJ-E3835, ADR-0041)
+        run: |
+          python3 scripts/ai_broker_lint.py --selftest
+          python3 scripts/ai_broker_lint.py
       - name: No new macOS- or Unix-only assumption outside the platform seams
         run: |
           python3 scripts/platform_lint.py --selftest
@@ -911,6 +919,13 @@ jobs:
         run: |
           corepack enable && corepack prepare pnpm@10 --activate && pnpm install --frozen-lockfile
           pnpm exec playwright merge-reports --reporter=json,html ./blob-reports
+      # H28 (0.5.4): the baselines this whole run compared (each test's
+      # `baseline` annotations) are exactly the gate's record, so a
+      # baseline no test compares any more can't stay behind unseen (the
+      # static check fails on a file the record doesn't list).
+      - name: Every baseline is one the run compared
+        if: always() && env.RAN == 'true' && needs.visual-shard.result == 'success'
+        run: python3 scripts/visual_specs_check.py --report ui/test-results/visual-gate.json
       - name: Summary
         if: always() && env.RAN == 'true'
         run: python3 scripts/visual_summary.py ui/test-results/visual-gate.json >> "$GITHUB_STEP_SUMMARY"

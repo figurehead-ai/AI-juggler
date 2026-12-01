@@ -50,6 +50,9 @@ describe("Show them", () => {
   const session = instance({ id: "sess-h", status: "running", account_id: "acc-1", conversation_id: "conv-h", project_id: null, runtime });
 
   function panel(written: boolean, opened: string[]): void {
+    // AJ-E3401 R5: no transcript to read here (with one, the panel draws
+    // its turns, the session page's own).
+    Object.assign(window, { __AIJ_FIXTURE__: { last_messages: {} } });
     render(
       <ActionHostProvider host={{ openConversationById: (account, id) => opened.push(`${account}/${id}`) }}>
         <DrivenPanel session={session} view={view(written)} />

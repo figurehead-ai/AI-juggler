@@ -8,7 +8,7 @@
 
 use crate::camera::View;
 use crate::driver::{CardButton, Chip};
-use crate::flags::{Band, FlagAsk, Labels, Need, Slot, place_flags};
+use crate::flags::{Band, FlagAsk, Labels, Need, PLAIN, Slot, edge, ink, paper_ink, place_flags};
 use crate::layout::{DEPTH, WALL_H};
 use crate::math::{M4, V3};
 use crate::models::rgba;
@@ -17,7 +17,7 @@ use crate::tex::Icon;
 
 mod controls;
 pub use controls::{INTRO, MacAlert, mac_chip_words};
-use controls::{intro_note, mac_chip, switcher, view_button};
+use controls::{intro_note, lift, mac_chip, switcher, view_button};
 
 /// One textured rectangle: where (device pixels), what part of the UI
 /// atlas, and its tint.
@@ -150,6 +150,9 @@ struct Out<'a> {
 pub struct Placed {
     /// Each drawn flag, `(x, y, w, h)` in device pixels.
     pub chips: Vec<[f32; 4]>,
+    /// AJ-E3616: each drawn flag's attention level, beside `chips` (0 for
+    /// a name): the highest of what it stands for.
+    pub levels: Vec<u8>,
     /// What each drawn flag's quads cover, beside `chips`: never more
     /// than its place.
     pub inks: Vec<[f32; 4]>,
@@ -157,11 +160,14 @@ pub struct Placed {
     pub kept_clear: Vec<[f32; 4]>,
     /// Name flags left out for want of room (they come back closer).
     pub left_out: usize,
+    /// AJ-E3616: notes (L1 flags) that gave way for want of room (they
+    /// come back closer; only L2 and L3 always find a place).
+    pub notes_left_out: usize,
     /// Counts that found no flag (never any: one with no room joins its
     /// neighbour's).
     pub left_out_urgent: usize,
-    /// What needs you in view, counted, and what the drawn flags say in
-    /// all: equal, so no count is lost.
+    /// What needs you in view (L2 and L3), counted, and what the drawn
+    /// flags say in all: equal, so no count is lost.
     pub counts: (u32, u32),
     /// The band drawn.
     pub band: Option<Band>,
@@ -381,7 +387,8 @@ fn opened_note(o: &mut Out<'_>, (x, y): (f32, f32), k: f32, (w, h): (f32, f32)) 
         .clamp(2.0 * k, (h - bh - 2.0 * k).max(2.0 * k))
         .round();
     o.rect(x0, y0, bw, bh, PAPER);
-    o.rect(x0, y0, 2.0 * k, bh, Need::Done.colour());
+    // the controls' accent: an echo of the user's own click, not a status
+    o.rect(x0, y0, 2.0 * k, bh, controls::ACCENT);
     o.text(x0 + 6.0 * k, y0 + 2.0 * k, OPENED, k, DARK);
     [x0, y0, bw, bh]
 }
@@ -401,9 +408,15 @@ fn marks(
         match m {
             Mark::Balloon { at, icon, id } => {
                 let need = need_of(*icon);
+                // AJ-E3616: its level is the session's, from the feed; a
+                // session at L0 (parked till its reset) has no flag
+                let level = o.scene.person(*id).map_or(0, |(_, s)| s.level);
                 if band == Band::Middle
                     && let (Some(need), Some(foot)) = (need, project(*at))
                 {
+                    if level == 0 {
+                        continue;
+                    }
                     // over each desk that needs you: its badge and word
                     let word = need.word(false);
                     asks.push((
@@ -413,6 +426,7 @@ fn marks(
                             joined_w: 0.0,
                             narrower: Vec::new(),
                             need: Some(need),
+                            level,
                             count: 1,
                             keep_out: Vec::new(),
                             hang: false,
@@ -421,7 +435,7 @@ fn marks(
                             icon: Some(*icon),
                             words: word.to_owned(),
                             name: String::new(),
-                            edge: need.colour(),
+                            edge: edge(level),
                             floor: i.view.focus.unwrap_or(0),
                             door: o.scene.door_of_flag(*id, Some(need)),
                         },
@@ -469,7 +483,8 @@ fn marks(
 }
 
 /// What a flag shows: its badge, its words, an App's name after them
-/// (dimmer) and the colour on its edge.
+/// (dimmer) and the colour on its edge (its words' colour is its ask's
+/// level).
 #[derive(Clone)]
 struct FlagBody {
     icon: Option<Icon>,
@@ -553,27 +568,50 @@ fn area_flags(
             .filter(|(f, _)| *f != l.floor)
             .map(|(_, p)| p.clone())
             .collect();
-        let needs = scene.needs_of(app);
-        let top = needs.iter().map(|(n, _)| *n).min();
-        let total: u32 = needs.iter().map(|(_, c)| c).sum();
-        let (need, words, shown_name) = match (band, top) {
+        // AJ-E3616: each need with its level (the feed's, or the table's
+        // for HOT); only L2 and L3 are counted ("N WAITING")
+        let needs: Vec<(Need, u32, u8)> = scene
+            .needs_of(app)
+            .into_iter()
+            .map(|(n, c)| (n, c, scene.need_level(app, n)))
+            .filter(|(_, _, l)| *l > 0)
+            .collect();
+        let counted: Vec<(Need, u32, u8)> =
+            needs.iter().copied().filter(|(_, _, l)| *l >= 2).collect();
+        let level = needs.iter().map(|(_, _, l)| *l).max().unwrap_or(0);
+        // the highest level first, then the kind's order
+        let top = needs
+            .iter()
+            .min_by_key(|(n, _, l)| (std::cmp::Reverse(*l), *n))
+            .map(|(n, c, _)| (*n, *c));
+        let room = scene.room_words(app);
+        let one = |(need, n): (Need, u32)| match &room {
+            // only its room: the app's own words ("LOW · 12% LEFT")
+            Some((rn, words)) if *rn == need => (n, words.clone()),
+            _ => (n, format!("{n} {}", need.word(true))),
+        };
+        let (need, words, shown_name, count) = match (band, top) {
             (Band::Far, Some(top)) => {
-                let words = match (needs.len(), scene.room_words(app)) {
-                    // only its room: the app's own words ("LOW · 12% LEFT")
-                    (1, Some((need, words))) if need == top => words,
-                    (1, _) => format!("{total} {}", top.word(true)),
-                    _ => format!("{total} WAITING"),
+                let (count, words) = match counted.as_slice() {
+                    // notes only: the first note's own words, plain
+                    [] => one(top),
+                    [(need, n, _)] => one((*need, *n)),
+                    many => {
+                        let total: u32 = many.iter().map(|(_, n, _)| n).sum();
+                        (total, format!("{total} WAITING"))
+                    }
                 };
-                (Some(top), words, name)
+                (Some(top.0), words, name, count)
             }
             (Band::Middle, _) | (Band::Far, None)
                 if i.labels == Labels::Names
                     || (band == Band::Middle && i.labels == Labels::Smart) =>
             {
-                (None, name, String::new())
+                (None, name, String::new(), 0)
             }
             _ => continue,
         };
+        let level = if need.is_some() { level } else { 0 };
         asks.push((
             FlagAsk {
                 anchor: foot,
@@ -581,7 +619,8 @@ fn area_flags(
                 joined_w: 0.0,
                 narrower: Vec::new(),
                 need,
-                count: if need.is_some() { total } else { 0 },
+                level,
+                count,
                 keep_out,
                 // in the building, above is the next floor; a name with
                 // no room above (a room at the back, under the tabs) hangs
@@ -594,6 +633,7 @@ fn area_flags(
                 icon: Some(need.map_or_else(|| kind_badge(app.kind), icon_of)),
                 words,
                 name: shown_name,
+                // the App's own accent: identity, not status
                 edge: accent,
                 floor: l.floor,
                 door: scene.door_of_flag(l.id, need),
@@ -650,9 +690,16 @@ fn flags(
     let slots = place_inside(&plain, taken, screen, side, k);
     let asked: u32 = plain
         .iter()
-        .filter(|a| a.need.is_some())
+        .filter(|a| a.need.is_some() && a.level >= 2)
         .map(|a| a.count)
         .sum();
+    // a flag others joined says the highest level it holds
+    let mut held: Vec<u8> = plain.iter().map(|a| a.level).collect();
+    for (n, slot) in slots.iter().enumerate() {
+        if let Slot::Joined(m) = slot {
+            held[*m] = held[*m].max(plain[n].level);
+        }
+    }
     let mut shown = 0;
     // poles first, so no flag is crossed by another's pole
     for ((a, _), slot) in asks.iter().zip(&slots) {
@@ -681,7 +728,7 @@ fn flags(
             );
         }
     }
-    for ((a, forms), slot) in asks.iter().zip(&slots) {
+    for (((a, forms), slot), level) in asks.iter().zip(&slots).zip(&held) {
         match slot {
             Slot::Placed {
                 rect,
@@ -690,18 +737,22 @@ fn flags(
                 joined,
             } => {
                 let body = &forms[(*form).min(forms.len() - 1)];
-                if a.need.is_some() {
+                if a.need.is_some() && a.level >= 2 {
                     shown += total;
                 }
                 o.placed.chips.push(*rect);
+                o.placed
+                    .levels
+                    .push(if a.need.is_some() { *level } else { 0 });
                 if body.door != 0 {
                     o.placed.doors.push((*rect, body.door));
                 }
                 if i.view.focus.is_none() {
                     o.placed.floors.push(body.floor);
                 }
-                draw_flag(o, (a, body), (rect, *total, *joined), k);
+                draw_flag(o, (a, body), (rect, *total, *joined, *level), k);
             }
+            Slot::Dropped if a.need.is_some() => o.placed.notes_left_out += 1,
             Slot::Dropped => o.placed.left_out += 1,
             Slot::Joined(_) => {}
         }
@@ -777,7 +828,7 @@ fn floor_outlines(scene: &Scene, project: &impl Fn(V3) -> Option<(f32, f32)>) ->
 fn draw_flag(
     o: &mut Out<'_>,
     (a, body): (&FlagAsk, &FlagBody),
-    (rect, total, joined): (&[f32; 4], u32, u32),
+    (rect, total, joined, level): (&[f32; 4], u32, u32, u8),
     k: f32,
 ) {
     let (x0, y0) = (rect[0], rect[1]);
@@ -810,15 +861,10 @@ fn draw_flag(
         });
         tx += 12.0 * k;
     }
-    let plain = [0.96, 0.94, 0.9, 1.0];
-    let ink = a.need.map_or(plain, |n| {
-        if joined > 0 {
-            Need::Asks.colour()
-        } else {
-            n.colour()
-        }
-    });
-    o.text(tx, y0 + 2.0 * k, &words, k, ink);
+    // AJ-E3616: what needs you in its level's colour (red L3, amber
+    // L2), a note's words and a name plain
+    let words_ink = if a.need.is_some() { ink(level) } else { PLAIN };
+    o.text(tx, y0 + 2.0 * k, &words, k, words_ink);
     if !name.is_empty() {
         tx += o.text_w(&words, k) + 5.0 * k;
         o.text(tx, y0 + 2.0 * k, &name, k, [0.86, 0.84, 0.9, 0.75]);
@@ -1027,116 +1073,8 @@ pub fn meets(r: &[f32; 4], poly: &[(f32, f32)]) -> bool {
 
 /// AJ-E3519: the View button, top right beside the tabs' row: its
 /// place.
-/// AJ-E3516: the lift on a floor's right edge, vertically centred: the
-/// floor above (with its waiting count) over this floor's number over
-/// the floor below; the buttons are hidden at the top and the bottom.
-/// Their rectangles, as floor chips for clicks.
-fn lift(o: &mut Out<'_>, f: usize, u: f32, (w, h): (f32, f32)) -> (Vec<Chip>, Option<[f32; 4]>) {
-    let floors = o.scene.floors;
-    if floors < 2 {
-        // one floor: nowhere to ride, and a lone "1" says nothing
-        return (Vec::new(), None);
-    }
-    let k = (u - 1.0).max(1.0);
-    let label = |n: usize| {
-        let waiting = o.scene.tower_floors.get(n).map_or(0, |t| t.waiting);
-        (o.scene.floor_label(n), waiting)
-    };
-    let mut rows: Vec<(Option<usize>, String, usize, i8)> = Vec::new();
-    if f + 1 < floors {
-        let (s, n) = label(f + 1);
-        rows.push((Some(f + 1), s, n, 1));
-    }
-    rows.push((None, format!("{}", f + 1), 0, 0));
-    if f > 0 {
-        let (s, n) = label(f - 1);
-        rows.push((Some(f - 1), s, n, -1));
-    }
-    let row_h = 14.0 * k;
-    let gap = 3.0 * k;
-    let total = rows.len() as f32 * (row_h + gap) + 6.0 * k;
-    let mut y = ((h - total) / 2.0).round();
-    let top = y;
-    let mut chips = Vec::new();
-    // one width for the stack: the widest row's
-    let bw = rows
-        .iter()
-        .map(|(to, s, waiting, _)| {
-            let tk = if to.is_none() { k * 1.6 } else { k };
-            o.text_w(s, tk)
-                + if *waiting > 0 {
-                    o.text_w(&format!("!{waiting}"), k) + 4.0 * k
-                } else {
-                    0.0
-                }
-                + 22.0 * k
-        })
-        .fold(0.0f32, f32::max);
-    for (to, s, waiting, dir) in rows {
-        let count = (waiting > 0).then(|| format!("!{waiting}"));
-        let big = to.is_none();
-        let tk = if big { k * 1.6 } else { k };
-        let bh = if big { row_h + 6.0 * k } else { row_h };
-        let r = [(w - bw - 12.0 * u).round(), y, bw, bh];
-        o.rect(
-            r[0],
-            r[1],
-            r[2],
-            r[3],
-            if big {
-                [0.36, 0.31, 0.84, 0.95]
-            } else {
-                [0.08, 0.07, 0.12, 0.9]
-            },
-        );
-        let mut tx = r[0] + 7.0 * k;
-        if dir != 0 {
-            // an arrow: a little stepped triangle
-            let (ax, ay) = (tx, r[1] + bh / 2.0);
-            for step in 0..4 {
-                let s = step as f32;
-                let yy = if dir > 0 {
-                    ay - 2.0 * k + s * k
-                } else {
-                    ay + 2.0 * k - s * k
-                };
-                o.rect(
-                    ax + (3.0 - s) * k,
-                    yy,
-                    (2.0 * s + 1.0) * k,
-                    k,
-                    [0.9, 0.88, 0.96, 1.0],
-                );
-            }
-            tx += 10.0 * k;
-        }
-        let ty = r[1] + (bh - 7.0 * tk) / 2.0;
-        if big {
-            // this floor's number, centred
-            tx = r[0] + (bw - o.text_w(&s, tk)) / 2.0;
-        }
-        o.text(tx.round(), ty.round(), &s, tk, [0.96, 0.94, 1.0, 1.0]);
-        if let Some(c) = &count {
-            o.text(
-                (tx + o.text_w(&s, tk) + 4.0 * k).round(),
-                (r[1] + (bh - 7.0 * k) / 2.0).round(),
-                c,
-                k,
-                Need::Asks.colour(),
-            );
-        }
-        if let Some(to) = to {
-            chips.push((r, Some(to)));
-        }
-        y += bh + gap;
-    }
-    // the whole stack, this floor's number too: kept clear of flags
-    let stack = [(w - bw - 12.0 * u).round(), top, bw, y - gap - top];
-    (chips, Some(stack))
-}
-
 /// One floor's line: its floor, its height on screen, its words and inks.
-type FloorLine = (usize, f32, Vec<(String, [f32; 4])>);
+type FloorLine = (usize, f32, Vec<(String, [f32; 4])>, u8);
 
 /// The hovered floor line's detail: which Apps, with reset times.
 fn floor_detail(o: &mut Out<'_>, k: f32, w: f32, r: [f32; 4], floor: usize) {
@@ -1194,12 +1132,11 @@ fn tower(
             if summary.is_empty() {
                 parts.push(("ALL CALM".to_owned(), CALM));
             }
-            parts.extend(
-                summary
-                    .into_iter()
-                    .map(|(need, words)| (words, need.colour())),
-            );
-            Some((t.floor, ly, parts))
+            // AJ-E3616: each part in its level's colour, what broke first
+            // (the summary's order); the edge the highest level's
+            let top = summary.iter().map(|(_, _, l)| *l).max().unwrap_or(0);
+            parts.extend(summary.into_iter().map(|(_, words, l)| (words, ink(l))));
+            Some((t.floor, ly, parts, top))
         })
         .collect();
     let width = |parts: &[(String, [f32; 4])], k: f32| {
@@ -1210,7 +1147,7 @@ fn tower(
     let widest = |k: f32| {
         lines
             .iter()
-            .map(|(_, _, p)| width(p, k))
+            .map(|(_, _, p, _)| width(p, k))
             .fold(0.0, f32::max)
     };
     // a font pixel smaller before any line would leave the column
@@ -1221,7 +1158,7 @@ fn tower(
     };
     let sep = o.text_w(" · ", k);
     let most = widest(k);
-    let widths: Vec<f32> = lines.iter().map(|(_, _, p)| width(p, k)).collect();
+    let widths: Vec<f32> = lines.iter().map(|(_, _, p, _)| width(p, k)).collect();
     // one left-aligned column beside the slabs (else right of them)
     let mut x0 = (column - most - 10.0 * k).round();
     if x0 < 8.0 {
@@ -1232,7 +1169,7 @@ fn tower(
             .fold(0.0, f32::max);
         x0 = (right + 10.0 * k).min(w - most - 8.0).round();
     }
-    for ((floor, ly, parts), bw) in lines.iter().zip(widths) {
+    for ((floor, ly, parts, top), bw) in lines.iter().zip(widths) {
         let bh = 13.0 * k;
         let r = [x0, (ly - bh / 2.0).round(), bw, bh];
         o.rect(r[0], r[1], r[2], r[3], [0.1, 0.09, 0.16, 0.92]);
@@ -1241,7 +1178,7 @@ fn tower(
             r[1],
             2.0 * k,
             r[3],
-            parts.get(1).map_or(CALM, |p| p.1),
+            if *top >= 2 { edge(*top) } else { CALM },
         );
         let mut x = r[0] + 6.0 * k;
         for (n, (words, ink)) in parts.iter().enumerate() {
@@ -1333,7 +1270,8 @@ fn draw_card(o: &mut Out<'_>, card: &Card, (u, (w, h)): (f32, (f32, f32))) -> Op
     let cw = (210.0 * k).max(buttons_w + 2.0 * pad).min(w - 16.0 * u);
     let room = (cw - 2.0 * pad, k);
     let line_h = 10.0 * k;
-    let need = Need::of_state(session.state);
+    // AJ-E3616: no need's badge for a session at L0 (parked till its reset)
+    let need = Need::of_state(session.state).filter(|_| session.level > 0);
     let title = wrap(o, &session.title.to_uppercase(), room, 2);
     let said: Vec<String> = match &card.said {
         Said::Asks(q) => wrap(o, &format!("ASKS: {}", q.to_uppercase()), room, 4),
@@ -1406,13 +1344,8 @@ fn draw_card(o: &mut Out<'_>, card: &Card, (u, (w, h)): (f32, (f32, f32))) -> Op
     }
     let mut ty = y + pad;
     let mut tx = x + pad;
-    let state_ink = need.map_or([0.33, 0.31, 0.42, 1.0], |n| match n {
-        Need::Asks | Need::Done => [0.48, 0.36, 0.0, 1.0],
-        other => {
-            let c = other.colour();
-            [c[0] * 0.75, c[1] * 0.6, c[2] * 0.6, 1.0]
-        }
-    });
+    // AJ-E3616: the session's level on the paper: red L3, amber L2, grey
+    let state_ink = paper_ink(session.level);
     if let Some(r) = need.and_then(|n| o.scene.ui.badge.get(&icon_of(n)).copied()) {
         o.q.push(Quad {
             dst: [tx, ty, 9.0 * k, 9.0 * k],

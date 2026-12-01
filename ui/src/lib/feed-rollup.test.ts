@@ -195,14 +195,14 @@ describe("D-118 R6 — the reader's place", () => {
 });
 
 describe("AJ-E3701 R4 — Home's layout by its main area's width", () => {
-  it("is two columns from 860 px (a 1024 px window, ≈ 924, and 1200 with the rail open, ≈ 896, keep Your apps beside the feed), stacked under it, a strip of App icons under 640", () => {
+  it("is two columns from 860 px (a 1024 px window, ≈ 924, and 1200 with the rail open, ≈ 896, keep Your apps beside the feed); under it, narrow: the right column folds to its edge (AJ-E2114)", () => {
     expect(homeLayout(1280)).toBe("columns");
     expect(homeLayout(924)).toBe("columns");
     expect(homeLayout(896)).toBe("columns");
     expect(homeLayout(860)).toBe("columns");
-    expect(homeLayout(859)).toBe("stacked");
-    expect(homeLayout(740)).toBe("stacked");
-    expect(homeLayout(639)).toBe("strip");
+    expect(homeLayout(859)).toBe("narrow");
+    expect(homeLayout(740)).toBe("narrow");
+    expect(homeLayout(639)).toBe("narrow");
     // Not measured yet (a test's DOM): the columns.
     expect(homeLayout(0)).toBe("columns");
   });

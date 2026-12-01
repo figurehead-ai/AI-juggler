@@ -24,7 +24,10 @@ export type { NeedSnoozeInfo, NoticeInfo, NoticeMuteInfo, NoticeSummaryInfo };
 /** `since`: when the thing itself began to wait (an agent's message's
  * time), the time the backend's tick first writes it within seconds of;
  * else the stand-in spaces its rows a minute apart. */
-export type StandInNeed = Pick<NoticeInfo, "kind" | "title" | "detail" | "project_id" | "project" | "target" | "action"> & { key: string; since?: number };
+/** `critical`: a `room` need with this Mac at critical pressure (the
+ * backend's `NoticeFacts.critical`, H33). `probably`: a session's state
+ * worked out, not reported (a stuck one; `NoticeFacts.probably`, H36). */
+export type StandInNeed = Pick<NoticeInfo, "kind" | "title" | "detail" | "project_id" | "project" | "target" | "action"> & { key: string; since?: number; critical?: boolean; probably?: boolean };
 
 export type NoticeSection = "needs" | "earlier" | "banners";
 
@@ -187,9 +190,10 @@ export function standInNeeds(needs: StandInNeed[]): NoticeSummaryInfo {
   const keys = new Map<string, NoticeInfo>();
   s.synced = needs.map((need, index) => {
     const kept = s.keys.get(need.key);
+    const facts: NoticeInfo["facts"] = { window: null, resets_at_ms: null, sessions: null, version: null, channel: null, attempt: null, tries: null, account: null, ...(need.critical === undefined ? {} : { critical: need.critical }), ...(need.probably === undefined ? {} : { probably: need.probably }) };
     const row: NoticeInfo = kept
-      ? { ...kept, kind: need.kind, title: need.title, detail: need.detail, project_id: need.project_id, project: need.project, target: need.target, action: need.action }
-      : { id: (s.next += 1), kind: need.kind, needs: true, title: need.title, detail: need.detail, project_id: need.project_id, project: need.project, target: need.target, facts: { window: null, resets_at_ms: null, sessions: null, version: null, channel: null, attempt: null, tries: null, account: null }, action: need.action, meter: null, created_ms: need.since ?? Date.now() - (needs.length - index) * 60_000, unread: true, subject: need.key, snoozed: false, snoozed_until_ms: null, muted: false, dismissed: false };
+      ? { ...kept, kind: need.kind, title: need.title, detail: need.detail, project_id: need.project_id, project: need.project, target: need.target, facts, action: need.action }
+      : { id: (s.next += 1), kind: need.kind, needs: true, title: need.title, detail: need.detail, project_id: need.project_id, project: need.project, target: need.target, facts, action: need.action, meter: null, created_ms: need.since ?? Date.now() - (needs.length - index) * 60_000, unread: true, subject: need.key, snoozed: false, snoozed_until_ms: null, muted: false, dismissed: false };
     keys.set(need.key, row);
     return row;
   });

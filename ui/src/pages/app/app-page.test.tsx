@@ -167,10 +167,11 @@ describe("D-62 the App page", () => {
     expect(tabs.findIndex((tab) => tab?.startsWith("Launch settings"))).toBe(tabs.findIndex((tab) => tab?.startsWith("Pools")) + 1);
     fireEvent.click(screen.getAllByRole("tab").find((tab) => tab.textContent?.startsWith("Launch settings"))!);
     const list = await screen.findByTestId("profile-launch-settings");
-    // Its own sets only, each with Launch and its bin.
+    // Its own sets only, each with Launch and Edit; AJ-E3619: Delete in the set's own form.
     expect(list.textContent).toContain("Deep work");
     expect(list.textContent).not.toContain("Elsewhere");
     expect(within(list).getByRole("button", { name: /Launch/ })).toBeTruthy();
+    fireEvent.click(within(list).getByTestId("recipe-env-toggle"));
     expect(within(list).getByTestId("recipe-delete")).toBeTruthy();
     cleanup();
     delete seams().__AIJ_RECIPES__;

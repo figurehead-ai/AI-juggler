@@ -155,6 +155,12 @@ impl Group {
         Some(Self { items })
     }
 
+    /// Its highest attention level (its first item's: they are sorted).
+    #[must_use]
+    pub fn level(&self) -> u8 {
+        self.items.first().map_or(0, |item| item.level)
+    }
+
     /// Its words, code-composed from names and phrases: one item keeps
     /// today's notification; two or more become one, titled from the
     /// highest level ("web asks you · 3 more"), its body the others'

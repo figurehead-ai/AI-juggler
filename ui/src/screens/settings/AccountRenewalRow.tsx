@@ -13,6 +13,7 @@ import { subscriptionsSetTerm } from "../../lib/ipc/subscriptions";
 import { accountName, staleSubscriptions, type SubscriptionInfo } from "../../lib/subscriptions";
 import { accountAppsNow } from "../../lib/account-items";
 import { IconCalendar } from "../../components/icons-controls";
+import { IconInfo } from "../../components/icons-actions";
 
 export function AccountRenewalRow({ sub, onChanged, name: listed }: { sub: SubscriptionInfo; onChanged: () => void; /** Its name as its list tells twins apart (F3). */ name?: string }): JSX.Element {
   // Its Apps by the one rule (rc22, A3); unknown while they're read.
@@ -49,7 +50,12 @@ export function AccountRenewalRow({ sub, onChanged, name: listed }: { sub: Subsc
       )}
       {choose ? (
         <>
-          <span className="text-label text-warning">Its apps say different dates</span>
+          {/* AJ-E3612 (D-117, COL-4): a choice to make some day, no work
+              waits on it: a note (L1), its glyph quiet, never amber. */}
+          <span className="flex items-center gap-1.5 text-label text-ink-2" data-level={1} data-testid="settings-renewal-differs">
+            <IconInfo aria-hidden="true" width={14} height={14} className="shrink-0 text-muted" />
+            Its apps say different dates
+          </span>
           <Button size="sm" variant="secondary" onClick={() => openAccount(sub.account_id!, "settings")} data-testid="settings-renewal-choose">
             Choose…{" "}<span className="sr-only">the renewal date for {name}</span>
           </Button>

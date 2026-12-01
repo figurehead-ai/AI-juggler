@@ -124,6 +124,8 @@ for (const theme of ["dark", "light"] as const) {
     // asks which tool first.
     const chooser = page.getByRole("dialog", { name: "Add an app: which tool?" });
     await chooser.getByTestId("provider-card").filter({ hasText: "Claude Code" }).getByTestId("provider-choose").click();
+    // AJ-E3619: a card chooses; the one primary goes on.
+    await chooser.getByTestId("provider-continue").click();
     const dialog = page.getByRole("dialog", { name: "Add apps" });
     // Both found setups are offered, none ticked for you when adding one
     // tool's app (AJ-E3514 F5, D-84); one tick brings in just that one.

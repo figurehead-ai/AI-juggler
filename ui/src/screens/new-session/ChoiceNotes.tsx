@@ -8,6 +8,7 @@
 import type { JSX, ReactNode } from "react";
 import { Button } from "../../components/primitives";
 import { Alert } from "../../components/Alert";
+import { IconInfo } from "../../components/icons-actions";
 import { MachineAdviceLine } from "../../components/MachineAdvice";
 import { SuggestedMark } from "../../components/SwitchTargetRows";
 import { lowRoomWords, outOfRoomWords } from "../../lib/room";
@@ -161,7 +162,7 @@ export function Notes({
     );
   if (app.kind === "low" && room.left !== null)
     lines.push(
-      <Note key="low" testId="launch-low" tone="warning">
+      <Note key="low" testId="launch-low" tone="note">
         {lowRoomWords(appName, room.left)} {offer}
       </Note>,
     );
@@ -189,17 +190,22 @@ export function Notes({
         <MachineAdviceLine advice={advice} nameOf={sessionName} />
       </div>,
     );
-  return lines.length > 0 ? <div className="mt-2 border-t border-hairline pt-1">{lines}</div> : null;
+  return lines.length > 0 ? <div className="mt-2 pt-1">{lines}</div> : null;
 }
 
-function Note({ children, testId, tone = "plain" }: { children: ReactNode; testId: string; tone?: "plain" | "warning" }): JSX.Element {
+/** A line under the choice. `warning` (L2: the launch would stop, out of
+ * room or not signed in): the amber ▲ beside ink words. `note` (L1: low
+ * room nothing depends on yet, AJ-E3614): the quiet info glyph beside
+ * ink-2 words. `plain`: ink-2 words. */
+function Note({ children, testId, tone = "plain" }: { children: ReactNode; testId: string; tone?: "plain" | "note" | "warning" }): JSX.Element {
   return (
-    <p className={"mt-1.5 text-xs " + (tone === "warning" ? "text-ink" : "text-ink-2")} data-testid={testId}>
+    <p className={"mt-1.5 text-xs " + (tone === "warning" ? "text-ink" : "text-ink-2")} data-testid={testId} data-tone={tone === "plain" ? undefined : tone} data-level={tone === "note" ? 1 : tone === "warning" ? 2 : undefined}>
       {tone === "warning" && (
         <span aria-hidden="true" className="mr-1.5 text-warning">
           ▲
         </span>
       )}
+      {tone === "note" && <IconInfo aria-hidden="true" width={12} height={12} className="mr-1.5 inline align-[-1px] text-muted" />}
       {children}
     </p>
   );

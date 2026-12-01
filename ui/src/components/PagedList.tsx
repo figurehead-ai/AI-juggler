@@ -41,9 +41,21 @@ export type PagedListProps<T> = {
   /** Plain rows, no box of their own (a list that is a sheet's whole
    * content, under its columns' headings). */
   plain?: boolean;
+  /** D-117 round 2 (AJ-E3609): rows told apart by space, no rule between
+   * them, in a box without an edge (the session lists). The other lists
+   * keep their rules until their screen's calm pass. */
+  calm?: boolean;
   className?: string;
   testId?: string;
 };
+
+/** The list's box and the rule between its rows: none for plain rows;
+ * a calm list's box has no edge and its rows no rule (AJ-E3609). */
+function listLook(plain: boolean, calm: boolean): { frame: string; rule: string } {
+  if (plain) return { frame: "overflow-hidden", rule: "border-t border-hairline/60 first:border-t-0" };
+  if (calm) return { frame: "overflow-hidden rounded-xl border border-frame bg-surface", rule: "" };
+  return { frame: "overflow-hidden rounded-xl border border-hairline bg-surface", rule: "border-t border-hairline/60 first:border-t-0" };
+}
 
 /** The nearest ancestor that scrolls (or the document's). */
 function scrollParent(node: HTMLElement | null): HTMLElement | null {
@@ -76,9 +88,11 @@ export function PagedList<T>({
   skeletonRows = 6,
   maxHeight,
   plain = false,
+  calm = false,
   className = "",
   testId = "paged-list",
 }: PagedListProps<T>): JSX.Element {
+  const { frame, rule } = listLook(plain, calm);
   const { items } = list;
   const box = useRef<HTMLDivElement | null>(null);
   const listRef = useRef<HTMLUListElement | null>(null);
@@ -193,9 +207,9 @@ export function PagedList<T>({
           </div>
         }
         skeleton={
-          <ul aria-label={label} aria-busy="true" className={(plain ? "overflow-hidden " : "overflow-hidden rounded-xl border border-hairline bg-surface ") + className} data-testid={`${testId}-skeleton`}>
+          <ul aria-label={label} aria-busy="true" className={`${frame} ${className}`} data-testid={`${testId}-skeleton`}>
             {Array.from({ length: skeletonRows }, (_, i) => (
-              <li key={i} aria-hidden="true" className="flex items-center gap-3 border-t border-hairline/60 px-4 first:border-t-0" style={{ height: rowHeight }}>
+              <li key={i} aria-hidden="true" className={`flex items-center gap-3 px-4 ${rule}`} style={{ height: rowHeight }}>
                 <span className="size-2 shrink-0 animate-pulse rounded-full bg-skeleton" />
                 <span className="h-3 flex-1 animate-pulse rounded bg-skeleton" style={{ maxWidth: `${60 + ((i * 17) % 30)}%` }} />
                 <span className="h-3 w-14 shrink-0 animate-pulse rounded bg-skeleton" />
@@ -216,12 +230,12 @@ export function PagedList<T>({
   return (
     // A box that scrolls on its own can be reached by keyboard, even when its rows hold nothing focusable (WCAG 2.1.1).
     <div ref={box} className={className} style={maxHeight !== undefined ? { maxHeight, overflowY: "auto" } : undefined} {...(maxHeight !== undefined ? { tabIndex: 0, role: "region", "aria-label": label } : {})} data-testid={testId} data-stale={list.stale ? "true" : undefined}>
-      <ul ref={listRef} aria-label={label} aria-busy={list.stale || loadingMore ? "true" : undefined} className={plain ? "overflow-hidden" : "overflow-hidden rounded-xl border border-hairline bg-surface"} onKeyDown={onKeyDown} style={{ paddingTop: offsets[from], paddingBottom: totalHeight - offsets[to]! }}>
+      <ul ref={listRef} aria-label={label} aria-busy={list.stale || loadingMore ? "true" : undefined} className={frame} onKeyDown={onKeyDown} style={{ paddingTop: offsets[from], paddingBottom: totalHeight - offsets[to]! }}>
         {shownRows.map((row, i) => {
           const index = from + i;
           const key = keyOf(row);
           return (
-            <li key={key} data-row-key={key} data-index={index} aria-setsize={total} aria-posinset={index + 1} className="border-t border-hairline/60 first:border-t-0">
+            <li key={key} data-row-key={key} data-index={index} aria-setsize={total} aria-posinset={index + 1} className={rule}>
               {renderRow(row, index)}
             </li>
           );

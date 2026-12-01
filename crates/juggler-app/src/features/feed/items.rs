@@ -29,8 +29,8 @@ pub const DAY_MS: i64 = 24 * 3_600_000;
 pub fn category_of(kind: &str) -> &'static str {
     match kind {
         "failed" | "crashed" | "restarted" | "answered" | "switch_failed" => "needs",
-        "finished" | "ended" | "stopped" | "reviewed" | "archived" => "finished",
-        "switch" | "quota" | "reset" | "renewal" | "credits" => "switches",
+        "finished" | "ended" | "stopped" | "reviewed" | "archived" | "pr" | "commits" => "finished",
+        "switch" | "quota" | "runway" | "reset" | "renewal" | "credits" => "switches",
         "task_done" | "task_review" | "task_blocked" | "message" => "pools",
         "this_mac" | "app_started" | "keep_alive_paused" | "update" | "found" => "mac",
         _ => "other",
@@ -43,6 +43,8 @@ pub const EARLIER_KINDS: &[(&str, &str)] = &[
     ("finished", "finished"),
     ("restarted", "restarted"),
     ("quota", "quota"),
+    // AJ-E3704 G3: a runway crossing (the feed's history only).
+    ("runway", "runway"),
     ("reset", "reset"),
     ("renewal", "renewal"),
     ("this-mac", "this_mac"),
@@ -52,6 +54,9 @@ pub const EARLIER_KINDS: &[(&str, &str)] = &[
     ("found", "found"),
     ("import", "import"),
     ("watch", "watch"),
+    // AJ-E3706: a pull request's state, a folder's commits at a session's end.
+    ("pr", "pr"),
+    ("commits", "commits"),
 ];
 
 /// The needs whose resolution is a quiet history line ("…no longer asks
@@ -100,6 +105,8 @@ pub const SESSION_KINDS: &[&str] = &[
     "archived",
     "answered",
     "worked",
+    "pr",
+    "commits",
 ];
 
 /// Whether `kind` is under the tab `chip` (AJ-E3713 R5: All · Needs you ·
@@ -224,7 +231,8 @@ fn verb_key(verb: &str, folder: Option<&str>, project: Option<&str>, level: u8) 
     )
 }
 
-fn item(
+/// An item with the defaults every journal's row starts from.
+pub(super) fn item(
     id: String,
     at_ms: i64,
     kind: &str,
@@ -289,6 +297,10 @@ pub fn of_lifecycle(row: &FeedLifecycle) -> Option<FeedItemInfo> {
         .started_ms
         .map(|start| row.key.at_ms - start)
         .filter(|ms| *ms > 0);
+    // G7 (S12): what the ending kept of the files it left and changed.
+    let end = crate::features::sessions::ended::EndFacts::read(row.facts.as_deref());
+    out.facts.dirty_files = end.dirty_files;
+    out.facts.edited_files = end.edited_files;
     out.target.session_id = Some(session.id.clone());
     out.target.project_id.clone_from(&session.project_id);
     out.scope = session.folder.as_ref().map(|folder| format!("f:{folder}"));
@@ -344,15 +356,40 @@ fn notice_kind(notice: &juggler_core::storage::Notice, data: &Data) -> Option<(&
                 ..LevelFacts::default()
             },
         ),
+        // AJ-E3704 G3 (W4, W5): low room is a note; at 10 % or less (or out)
+        // with a session live on it, it needed the user.
+        "runway" => {
+            let live = data.facts.sessions.unwrap_or(0) > 0;
+            if live && notice.meter.is_some_and(|left| left <= 10) {
+                2
+            } else {
+                1
+            }
+        }
         "restarted" => 3,
         "keep_alive_paused" => 2,
-        "this_mac" | "import" => 0,
+        "this_mac" | "import" | "commits" => 0,
+        // AJ-E3706: opened is a note; a later state is calm.
+        "pr" => u8::from(notice.key.ends_with(":opened")),
         _ => 1,
     };
     Some((kind, level))
 }
 
-const ACCOUNT_KINDS: [&str; 4] = ["quota", "credits", "reset", "renewal"];
+const ACCOUNT_KINDS: [&str; 5] = ["quota", "credits", "runway", "reset", "renewal"];
+
+/// AJ-E3704 G3: one card per Account window: its crossings and the reset
+/// that ends it share a key (the Account, the window, when it was due to
+/// reset); without that time, each its own card.
+fn window_card(data: &Data) -> Option<String> {
+    let at = data.facts.resets_at_ms?;
+    Some(format!(
+        "rw:{}:{}:{}",
+        data.facts.account.as_deref().unwrap_or("-"),
+        data.facts.window.as_deref().unwrap_or("-"),
+        at / 60_000
+    ))
+}
 
 /// Who a notice's item is by, and what it is about.
 fn notice_who(kind: &str, session: Option<&FeedSession>, data: &Data) -> (FeedAuthorInfo, String) {
@@ -366,7 +403,7 @@ fn notice_who(kind: &str, session: Option<&FeedSession>, data: &Data) -> (FeedAu
         return (author, data.facts.account.clone().unwrap_or_default());
     }
     let author = match session {
-        Some(session) if matches!(kind, "finished" | "answered" | "watch") => {
+        Some(session) if matches!(kind, "finished" | "answered" | "watch" | "commits") => {
             session_author(session)
         }
         _ => juggler(),
@@ -398,6 +435,7 @@ fn notice_keys(
             data.facts.window.as_deref().unwrap_or("-")
         )),
         "renewal" => Some(format!("renewal:{account}")),
+        "runway" | "reset" => window_card(data).or_else(|| Some(format!("n:{}", notice.key))),
         "update" => data
             .facts
             .version
@@ -421,6 +459,18 @@ fn notice_keys(
                 )
             });
             out.rollup_window_ms = SAME_VERB_MS;
+        }
+        // AJ-E3706: a folder's commits, per App and project per hour.
+        "commits" => {
+            out.rollup = Some(verb_key(
+                "commits",
+                session.and_then(|s| s.folder.as_deref()),
+                session
+                    .and_then(|s| s.project_id.as_deref())
+                    .or(notice.project_id.as_deref()),
+                out.level,
+            ));
+            out.rollup_window_ms = TASKS_MS;
         }
         _ => {}
     }
@@ -455,6 +505,8 @@ pub fn of_notice(row: &FeedNotice) -> Option<FeedItemInfo> {
     facts.meter = notice.meter;
     facts.line = Some(notice.title.clone());
     facts.told.clone_from(&data.facts.told);
+    facts.phase.clone_from(&data.facts.phase);
+    facts.estimate = data.facts.estimate.unwrap_or(false);
     facts.need = notice.needs.then(|| notice.kind.clone());
     out.facts = facts;
     out.target = data.target.clone();
@@ -462,10 +514,14 @@ pub fn of_notice(row: &FeedNotice) -> Option<FeedItemInfo> {
         .and_then(|s| s.folder.as_ref())
         .map(|folder| format!("f:{folder}"));
     notice_keys(&mut out, notice, session, &data);
+    if matches!(kind, "pr" | "commits") {
+        super::shipped::dress(&mut out, &notice.data, &notice.key);
+    }
     Some(out)
 }
 
-/// A switch that finished or failed.
+/// A switch that finished or failed: at its finish when measured (G2),
+/// with how long it took.
 #[must_use]
 pub fn of_switch(row: &FeedSwitch) -> FeedItemInfo {
     let failed = row.state == "failed";
@@ -488,6 +544,12 @@ pub fn of_switch(row: &FeedSwitch) -> FeedItemInfo {
         mechanism: Some(row.mechanism.clone()),
         fidelity: row.fidelity.clone(),
         detail: row.fail_reason.clone(),
+        // G2: how long it took, only when its finish was measured (an
+        // edge from before V58 sits at its start and says no time).
+        duration_ms: row
+            .finished_ms
+            .map(|finished| finished - row.started_ms)
+            .filter(|ms| *ms >= 0),
         ..FeedFactsInfo::default()
     };
     out.target.project_id.clone_from(&row.project_id);
@@ -518,6 +580,20 @@ pub fn of_task(row: &FeedTaskEvent) -> Option<FeedItemInfo> {
     out.facts.pool.clone_from(&row.pool);
     out.facts.pool_id = Some(row.pool_id.clone());
     out.facts.change.clone_from(&row.detail);
+    // AJ-E3706 (G5): the note it left, quoted (none: no empty quote).
+    out.facts.note = row
+        .note
+        .as_deref()
+        .map(str::trim)
+        .filter(|note| !note.is_empty())
+        .map(|note| {
+            let quote: String = note.chars().take(QUOTE_CHARS).collect();
+            if quote.len() < note.len() {
+                format!("{}…", quote.trim_end())
+            } else {
+                quote
+            }
+        });
     out.target.task_id = Some(row.task_id.clone());
     out.target.pool_id = Some(row.pool_id.clone());
     out.scope = Some(format!("p:{}", row.pool_id));

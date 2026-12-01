@@ -56,10 +56,16 @@ beforeEach(() => {
 });
 
 describe("AJ-E2404 the Processes page", () => {
-  it("opens on Needs attention: what to clean up, under its session, and the tallies agree", async () => {
+  it("opens on To look at: what to clean up, under its session, and the tallies agree", async () => {
     const { container, getByTestId } = page();
     await waitFor(() => expect(container.querySelector('[data-testid="process-stop-8123"]')).not.toBeNull());
     expect(getByTestId("process-view-attention").getAttribute("aria-selected") ?? getByTestId("process-view-attention").getAttribute("aria-checked")).toBe("true");
+    // H34: the view is named for what it lists (notes too), and its number
+    // counts its processes: never "Needs you", whose count is the shared one.
+    const tab = getByTestId("process-view-attention");
+    expect(tab.textContent).toMatch(/^To look at\d*$/);
+    expect(tab.textContent).not.toContain("Needs you");
+    expect(container.querySelector("[aria-label='Processes to look at']")).not.toBeNull();
     await waitFor(() => expect(getByTestId("tally-clean").textContent).toContain("7"));
     const keys = rowKeys(container);
     expect(keys).toContain("s:ours:s-pay");
@@ -168,10 +174,10 @@ describe("AJ-E2404 the Processes page", () => {
       fireEvent.click(container.querySelector('[data-testid="process-stop-7301"]')!);
       await waitFor(() => expect(document.querySelector('[data-testid="kill-proof-7301"]')).not.toBeNull());
       expect(document.querySelector('[data-testid="kill-proof-7301"]')!.textContent).toBe(
-        "Checked: the process AI Juggler saw in this session (same start time, program and boot) · its session has ended · stopping frees :4321",
+        "the process AI Juggler saw in this session (same start time, program and boot) · its session has ended · stopping frees :4321",
       );
       // Another app's leftover is one process: its warning shows anyway.
-      expect(document.querySelector('[data-testid="kill-unsaved-7301"]')!.textContent).toBe("Includes an MCP server that may hold unsaved state.");
+      expect(document.querySelector('[data-testid="kill-unsaved-7301"]')!.textContent).toContain("Includes an MCP server that may hold unsaved state.");
       resetToasts();
       fireEvent.click(document.querySelector('[data-testid="kill-confirm-7301"]')!);
       // R3: a plain success closes the sheet and says so in a toast, whose

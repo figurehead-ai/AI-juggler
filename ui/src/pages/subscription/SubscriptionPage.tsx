@@ -153,7 +153,7 @@ function AccountBody({ sub, onChanged, sessions, projects, accounts, now, onOpen
           <PageHeader
             kind="subscription"
             mark={
-              <span className="flex size-8 items-center justify-center rounded-lg border border-hairline bg-surface-2">
+              <span className="flex size-8 items-center justify-center rounded-lg bg-surface-2">
                 <span aria-hidden="true" className="size-3 rounded-full" style={{ background: accountColor(sub) }} />
               </span>
             }
@@ -161,7 +161,7 @@ function AccountBody({ sub, onChanged, sessions, projects, accounts, now, onOpen
             chips={
               <>
                 {/* 0.4.1: out of room or low, unmistakably (lib/room-mark). */}
-                <RoomChip mark={room} size="md" testId="account-room-chip" />
+                <RoomChip mark={room} size="md" live={open} testId="account-room-chip" />
                 <RenewalChip renewal={renewal} />
                 <ChooseChip sub={sub} onOpen={() => showTab("settings")} />
               </>
@@ -199,7 +199,7 @@ function AccountBody({ sub, onChanged, sessions, projects, accounts, now, onOpen
               );
             case "apps":
               return (
-                <div className="w-full max-w-content rounded-xl border border-hairline bg-surface px-2 py-2" data-testid="account-apps-tab">
+                <div className="w-full max-w-content rounded-xl bg-surface px-2 py-2" data-testid="account-apps-tab">
                   <AccountAppRows apps={onIt} now={now} />
                 </div>
               );
@@ -283,6 +283,8 @@ function AccountOverview({
     <div className="@container flex w-full max-w-content flex-col gap-grid" data-testid="account-overview">
       {affects}
       {/* AJ-E3205 R3: nothing read, a door to measuring (its App's Settings) where it can be switched on. */}
+      {/* D-117: low or out, What this affects (above) is the page's loud
+          copy; its limits keep the room's colour, in calm words. */}
       {limits && <AccountLimits account={limits} now={now} tone="colour" measure />}
       <AccountQuality folders={sub.profiles.map((profile) => profile.id)} />
       <Section

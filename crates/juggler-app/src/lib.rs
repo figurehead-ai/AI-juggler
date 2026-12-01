@@ -251,6 +251,7 @@ macro_rules! app_commands {
             Write remote::fleet_remote_clean,
             Read  overnight::overnight_summary,
             Read  features::feed::commands::feed_page,
+            Write features::feed::commands::feed_pr_look_up,
             Write features::feed::commands::prefs::feed_lean,
             Read  features::feed::commands::prefs::feed_leans,
             Write features::feed::commands::prefs::feed_unlean,
@@ -488,6 +489,11 @@ macro_rules! app_commands {
             Read  features::runtime::commands::runtime_asks,
             Write features::runtime::commands::runtime_answer,
             Write features::runtime::commands::runtime_send,
+            // AJ-E3403: the composer: how a session can be answered, the
+            // user's message to it (their Send only), the `@` list.
+            Write features::reply::commands::reply_caps,
+            Write features::reply::commands::reply_send,
+            Write features::reply::commands::reply_files,
             Write features::runtime::commands::runtime_interrupt,
             Write features::runtime::commands::runtime_handover,
             Write features::runtime::pickup::runtime_resume,
@@ -513,6 +519,7 @@ macro_rules! app_commands {
             Write features::ai::commands::ai_beta_set,
             Write features::ai::commands::ai_job_pick_set,
             Read  features::ai::commands::ai_engine_status,
+            Read  features::ai::commands::ai_broker_status,
             Write features::ai::commands::ai_engine_start,
             Read  features::ai::models::commands::ai_models_installed,
             Read  features::ai::models::commands::ai_models_catalog,
@@ -650,6 +657,16 @@ macro_rules! app_commands {
             Write features::conversations::commands::conversations_unfollow,
             Write features::conversations::commands::conversations_keep,
             Write features::conversations::commands::conversations_earlier,
+            // AJ-E3402: find in a conversation (its words: never over the
+            // bridge).
+            Write features::conversations::commands::conversations_find,
+            // AJ-E3401: a call's detail and a conversation's pictures (its
+            // words and images: never over the bridge); a link opened after
+            // the user confirmed it; a picture saved where they pick.
+            Write features::conversations::commands::conversations_call_detail,
+            Write features::conversations::commands::conversations_image,
+            Write features::conversations::commands::conversations_image_save,
+            Write features::conversations::commands::conversations_open_link,
             // 0.4.1: AI Juggler's own Archive for another app's session.
             Write features::conversations::archive::conversations_archive,
             // AJ-E1520 (0.2): the Subagents tab (a session's words: like its

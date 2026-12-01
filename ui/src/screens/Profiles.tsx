@@ -162,7 +162,7 @@ export function ProfilesScreen({
   const shownView = filter ? "accounts" : view;
 
   return (
-    <div className="mx-auto flex w-full max-w-content flex-col gap-5">
+    <div className="mx-auto flex w-full max-w-content flex-col gap-5" data-testid="accounts-screen">
       <header className="flex items-end justify-between gap-4">
         <div className="flex flex-col gap-1">
           <h2 className="text-title text-ink">Accounts</h2>
