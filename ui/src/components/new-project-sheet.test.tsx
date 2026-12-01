@@ -133,8 +133,15 @@ describe("AJ-E305 NewProjectSheet — flow (b) in ≤3 clicks", () => {
     // The recent folder is chosen on open; Continue takes it to New session.
     expect(tiles[0]!.querySelector("input")!.checked).toBe(true);
     expect(onFolder).not.toHaveBeenCalled();
+    // AJ-E305's funnel: Continue on the folder chosen at open is the pick
+    // (open → pick-dir → launch, no gap).
+    const steps: string[] = [];
+    const log = (event: Event) => event instanceof CustomEvent && steps.push(String(event.detail.step));
+    window.addEventListener("aij:funnel", log);
     fireEvent.click(document.body.querySelector("[data-testid='new-project-continue']")!);
+    window.removeEventListener("aij:funnel", log);
     await waitFor(() => expect(onFolder).toHaveBeenCalledWith("/Users/you/dev-api"));
+    expect(steps).toEqual(["pick-dir"]);
   });
 
   it("no Account → inline flow (d) detour, and the pending directory survives it (Req.7)", async () => {
