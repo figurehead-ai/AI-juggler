@@ -920,9 +920,13 @@ for (const theme of ["dark", "light"] as const) {
     const chooserScan = await new AxeBuilder({ page })
       .include("[data-testid='switch-flow']")
       .analyze();
-    // Hide them: the "show one anyway" list, and the explainer open.
+    // Hide them: the "show one anyway" list, and the keys' explainer open
+    // (its own: the page under the dialog has one too since AJ-E3404,
+    // d9aef861d, an ended session's "What does this mean?" in the
+    // composer's spot, and the dialog another for what's carried).
     await page.getByTestId("switch-keys-hide").check();
-    await page.getByText("What does this mean?").first().click();
+    await page.getByTestId("switch-keys").getByRole("button", { name: "What does this mean?" }).click();
+    await expect(page.getByTestId("switch-keys").getByTestId("switch-learn-more")).toBeVisible();
     await expect(page.getByTestId("switch-keys-items")).toBeVisible();
     const itemsScan = await new AxeBuilder({ page })
       .include("[data-testid='switch-flow']")
