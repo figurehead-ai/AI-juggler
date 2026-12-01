@@ -19,7 +19,7 @@ import { EXAMPLE_GITHUB_OFFER } from "../../src/preview/mcp-secret-offer";
 import { EXAMPLE_SETUP_NOTES, EXAMPLE_SETUP_NOTES_HANDOVER } from "../../src/preview/switch-setup";
 import { EXAMPLE_MOVE_OFFER } from "../../src/preview/switch-move";
 import { previewMac } from "../../src/preview/processes-fixture";
-import { allStatuses, honestEmpty, openRailGroup, readyHome, goTo, groupBy, openFilters, openSwitch, expectRail, openRailList, settingsPane, onlyMac, projectBoardByDefault, terminalDrawn, NARROW_RAIL_PX, switchRows, openRailSession } from "./fixtures";
+import { allStatuses, honestEmpty, openRailGroup, readyHome, goTo, groupBy, openFilters, openSwitch, expectRail, openRailList, settingsPane, onlyMac, projectBoardByDefault, terminalDrawn, NARROW_RAIL_PX, switchRows, openRailSession, showSessionSide } from "./fixtures";
 import { away, digestFeed } from "./fixtures/home-feed";
 
 // AJ-E2104: these galleries read the project board, every status drawn.
@@ -2704,6 +2704,9 @@ for (const theme of THEMES) {
       await expectRail(page); // D-25: the list, or its icon column when narrow
       // The session the first card is for (the folded rail lists by place).
       await page.getByTestId("rail").locator('[data-instance-id="sess-1"]').first().click();
+      // The card is the switch card's, in the side column: at 800 px the
+      // column folds to its edge (AJ-E2114), floated as a user opens it.
+      await showSessionSide(page);
     };
 
     test(`switch-back — suggestion card (verbatim, suggest-only) — ${vp.name} — ${theme}`, gate("30-switchback"), async ({ page }) => {
@@ -3513,7 +3516,9 @@ for (const theme of THEMES) {
       await expect(page.getByRole("button", { name: "New project" }).first()).toBeVisible();
       await page.keyboard.press("Meta+Shift+N");
       await expect(page.getByRole("heading", { name: "New project" })).toBeVisible();
-      await page.getByTestId("new-project-continue").click();
+      // AJ-E3619 rank 24 (D-127): with no App, Continue isn't offered; the
+      // detour shows from the start.
+      await expect(page.getByTestId("new-project-continue")).toHaveCount(0);
       await expect(page.getByTestId("no-account-detour")).toBeVisible();
       // AJ-E3201: what's set up is an app (a folder is its CLI App).
       await page.getByTestId("no-account-detour").getByRole("button", { name: "Add an app" }).click();
@@ -4124,15 +4129,22 @@ for (const theme of THEMES) {
       await goTo(page, "Accounts");
       await page.getByTestId("account-menu").first().click();
       await page.getByRole("menuitem", { name: "Edit launch settings" }).click();
-      // AJ-E2907 R3: Deep work has three live sessions, so its bin is off
-      // before the click, saying why; nothing can be removed.
-      const deep = page.getByRole("button", { name: "Delete Deep work" });
+      // AJ-E3619 rank 8 (b72ec01f7): a set's Delete is at the foot of its
+      // own form, under its row's Edit.
+      const settings = page.getByTestId("profile-launch-settings").first();
+      const edit = (name: string) => settings.locator(":scope > div").filter({ hasText: name }).getByTestId("recipe-env-toggle").click();
+      // AJ-E2907 R3: Deep work has three live sessions, so its Delete is
+      // off before the click, saying why (BTN-5: beside it too); nothing
+      // can be removed.
+      await edit("Deep work");
+      const deep = page.getByRole("button", { name: "Delete these settings (Deep work)…" });
       await expect(deep).toBeDisabled();
       await expect(deep).toHaveAttribute("title", "3 live sessions use these launch settings — stop them first.");
       await shot41(page, `accounts-delete-launch-settings-refused-${vp.name}-${theme}`);
       // Quick fixes has none open: its delete asks first, and says its
       // sessions stay in History.
-      await page.getByRole("button", { name: "Delete Quick fixes" }).click();
+      await edit("Quick fixes");
+      await page.getByRole("button", { name: "Delete these settings (Quick fixes)…" }).click();
       await expect(page.getByTestId("delete-launch-settings")).toContainText("stay in History");
       await shot41(page, `accounts-delete-launch-settings-${vp.name}-${theme}`);
     });
@@ -5009,6 +5021,9 @@ for (const theme of THEMES) {
       await openRailList(page); // F14: below 1100 px the list is a ⌘B away
       await expect(page.getByTestId("rail-identity").first()).toBeVisible();
       await openRailSession(page, "sess-8"); // a Work Max session's identity line
+      // AJ-E2114: at 1024 with the rail's list open the side column folds
+      // to its edge; the identity line is in it, floated as a user would.
+      await showSessionSide(page);
       await expect(page.getByTestId("instance-identity")).toBeVisible();
       // D-100 (0.4.4): beside P3's longer ended time, the App's name stays whole (it was "· W").
       await expect(page.getByTestId("session-app-short")).toHaveText("Work Max");
@@ -5094,6 +5109,9 @@ for (const theme of THEMES) {
       await expect(page.getByTestId("git-badge").first()).toBeVisible();
       // sess-8: ended, so its worktree can be removed (a live one's can't).
       await openRailSession(page, "sess-8");
+      // AJ-E2114: the git line is in the side column, floated from its
+      // edge where the page is too narrow for it (1024 with the list open).
+      await showSessionSide(page);
       await expect(page.getByTestId("instance-git")).toContainText("3 uncommitted files");
       if (vp.name === "1280x800") {
         await page.screenshot({ path: resolve(GALLERY, `52-worktree/chips-1280x800-${theme}.png`) });

@@ -532,10 +532,32 @@ export async function terminalDrawn(page: import("@playwright/test").Page): Prom
  * already (the limit hit), else Switch account…'s dialog (0.3.2; the side
  * column's button, D-143). */
 export async function openSwitch(page: import("@playwright/test").Page): Promise<void> {
+  // The card's list counts only while it is on screen: on a narrow page
+  // (800 px, 200 % zoom) the side column folds to its edge (AJ-E2114) and
+  // its cards are kept but hidden, so Switch account… is the way in. Never
+  // wait for the card: a folded column's card may never show.
   const section = page.getByTestId("handover-section");
-  if (await section.evaluate((node) => node.hasAttribute("data-open")).catch(() => false)) return;
+  if ((await section.isVisible()) && (await section.getAttribute("data-open")) !== null) return;
   await page.getByTestId("switch-account").click();
   await expect(page.getByTestId("continue-dialog")).toBeVisible();
+}
+
+/**
+ * AJ-E2114: a session page's side column on screen, as a user opens it.
+ * Beside the page while there's room; on a narrower page (1024 wide with
+ * the rail's list open, 800 px, 200 % zoom) it folds to a slim edge, never
+ * stacked under the conversation, and the edge's toggle floats it over
+ * the page. No-op while the column shows.
+ */
+export async function showSessionSide(page: import("@playwright/test").Page): Promise<void> {
+  const side = page.getByTestId("session-side");
+  const edge = page.getByTestId("side-edge-toggle");
+  await expect(side.or(edge)).toBeVisible();
+  // The column measures its page after the first frame; let it settle.
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  if (await side.isVisible()) return;
+  await edge.click();
+  await expect(page.getByTestId("side-float")).toBeVisible();
 }
 
 /**
