@@ -34,6 +34,22 @@ function useScrollbarGutter(box: RefObject<HTMLElement | null>): number {
   return gutter;
 }
 
+/** D-143 (PAT-SW): the column's cards while it isn't drawn (folded with
+ * ⌘⇧I, or set aside to its slim edge, AJ-E2114), kept mounted but not
+ * shown. Switch account… and ⌘⇧H open the switch list's dialog, which
+ * the list in this column draws in the page's body: with the column
+ * unmounted no list heard the press, and at 800 px (or 200 % zoom), where
+ * the column folds by itself, Switch account… did nothing (the a11y gate
+ * on #264). Hidden, so nothing in it is seen, read out or reachable by
+ * Tab. */
+function Parked({ children }: { children: ReactNode }): JSX.Element {
+  return (
+    <div hidden data-testid="session-side-parked">
+      {children}
+    </div>
+  );
+}
+
 export function SessionColumns({ main, side, lead, mark = null, testId = "session-overview" }: { main: ReactNode; side: ReactNode; lead?: ReactNode; mark?: SideMark; testId?: string }): JSX.Element {
   const [box, moreBelow, onSideScroll] = useMoreBelow();
   // AJ-E1504 R2 (F89): folded (⌘⇧I), the side column steps aside and the
@@ -55,6 +71,7 @@ export function SessionColumns({ main, side, lead, mark = null, testId = "sessio
           )}
           <div className="flex min-h-[28rem] min-w-0 flex-col @4xl:min-h-0">{main}</div>
         </div>
+        <Parked>{side}</Parked>
       </div>
     );
   }
@@ -75,10 +92,12 @@ export function SessionColumns({ main, side, lead, mark = null, testId = "sessio
             <SideEdge page="session" label={SIDE_LABEL} mark={mark} />
           </div>
         </div>
-        {panel.narrow && panel.open && (
+        {panel.narrow && panel.open ? (
           <SideFloat page="session" label={SIDE_LABEL} className="right-[52px]">
             {side}
           </SideFloat>
+        ) : (
+          <Parked>{side}</Parked>
         )}
       </div>
     );

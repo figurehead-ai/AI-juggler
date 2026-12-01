@@ -45,7 +45,8 @@ describe("AJ-E2114 a session page's side column", () => {
     expect(document.getElementById(toggle.getAttribute("aria-controls")!)).toBe(screen.getByTestId("session-side"));
     toggle.focus();
     fireEvent.click(toggle);
-    expect(screen.queryByText("Where it runs")).toBeNull();
+    // Kept but not shown (D-143: its switch list still hears Switch account…).
+    expect(screen.getByText("Where it runs").closest("[hidden]")).toBe(screen.getByTestId("session-side-parked"));
     expect(screen.getByTestId("side-edge")).toBeTruthy();
     expect(screen.getByText("its conversation")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Switch account…" })).toBeTruthy();
@@ -69,7 +70,8 @@ describe("AJ-E2114 a session page's side column", () => {
     page();
     const root = await screen.findByTestId("session-overview");
     await waitFor(() => expect(root.dataset.side).toBe("collapsed"));
-    expect(screen.queryByText("Where it runs")).toBeNull();
+    // Kept but not shown (D-143: its switch list still hears Switch account…).
+    expect(screen.getByText("Where it runs").closest("[hidden]")).toBe(screen.getByTestId("session-side-parked"));
     const edge = screen.getByTestId("side-edge-toggle");
     expect(edge.getAttribute("aria-label")).toBe("Show the side panel: About this session");
     fireEvent.click(edge);
