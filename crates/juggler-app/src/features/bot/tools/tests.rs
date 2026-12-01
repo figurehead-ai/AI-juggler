@@ -305,6 +305,116 @@ fn every_tools_shape_and_its_arguments_agree() {
     }
 }
 
+/// The Apple helper's source: the shape kinds its `shape()` builds.
+const APPLE_HELPER: &str = include_str!("../../../../helpers/juggler-apple-ai.swift");
+
+/// The fullest sample the Apple helper can decode for a shape, after its
+/// `typed()`: blank text (a blank is "none" in the small form), every
+/// list at its fullest (at most two items), the largest integer, the last
+/// enum value, yes.
+fn full_sample(schema: &serde_json::Value) -> serde_json::Value {
+    match schema {
+        serde_json::Value::String(word) if word == "bool" => serde_json::json!(true),
+        serde_json::Value::String(_) => serde_json::json!(""),
+        _ => match schema["type"].as_str().unwrap_or("string") {
+            "enum" => schema["values"].as_array().unwrap().last().unwrap().clone(),
+            "integer" => schema["max"].clone(),
+            "array" => {
+                let max = schema["max"].as_u64().unwrap_or(2).min(2);
+                let item = full_sample(&schema["items"]);
+                serde_json::Value::Array((0..max).map(|_| item.clone()).collect())
+            }
+            "object" => {
+                let mut map = serde_json::Map::new();
+                for prop in schema["properties"].as_array().unwrap() {
+                    map.insert(
+                        prop["name"].as_str().unwrap().to_owned(),
+                        full_sample(&prop["schema"]),
+                    );
+                }
+                serde_json::Value::Object(map)
+            }
+            _ => serde_json::json!(""),
+        },
+    }
+}
+
+/// Every kind a shape uses, depth first.
+fn kinds(schema: &serde_json::Value, out: &mut Vec<String>) {
+    let kind = match schema {
+        serde_json::Value::String(word) => word.clone(),
+        _ => schema["type"].as_str().unwrap_or("?").to_owned(),
+    };
+    if kind == "array" {
+        kinds(&schema["items"], out);
+    }
+    if kind == "object" {
+        for prop in schema["properties"].as_array().unwrap() {
+            assert!(prop["name"].as_str().is_some_and(|n| !n.is_empty()));
+            kinds(&prop["schema"], out);
+        }
+    }
+    out.push(kind);
+}
+
+/// ADR-0040 §3.1 and §4.2 (step 14): the Swift side and the Rust side
+/// agree for every tool. Each offered shape (the registry's and the
+/// control tools') uses only kinds the Apple helper's `shape()` builds
+/// (anything else would decode as free text there); and the fullest
+/// arguments that helper can decode for it, typed back by its `typed()`,
+/// read as that tool's `Args` without a bad-arguments error.
+#[test]
+fn the_apple_helper_decodes_every_tools_arguments_as_the_rust_side_reads_them() {
+    let built: Vec<&str> = APPLE_HELPER
+        .split("func shape(")
+        .nth(1)
+        .and_then(|body| body.split("\n}\n").next())
+        .unwrap()
+        .lines()
+        .filter_map(|line| line.trim().strip_prefix("case \""))
+        .filter_map(|rest| rest.split('"').next())
+        .collect();
+    assert_eq!(built, ["enum", "bool", "integer", "array", "object"]);
+    let registry = registry();
+    let holds = crate::features::bot::agent::protocol::Holds {
+        window: 8192,
+        on_device: true,
+        delegate: true,
+        start_job: true,
+        answer_only: false,
+        drafts: true,
+    };
+    let offered =
+        crate::features::bot::agent::protocol::offer(&registry, &RefTable::default(), holds, &[]);
+    assert!(offered.len() > registry.specs().count());
+    for tool in &offered {
+        let mut used = Vec::new();
+        kinds(&tool.args, &mut used);
+        for kind in used {
+            assert!(
+                kind == "string" || built.contains(&kind.as_str()),
+                "{}: the helper can't build a {kind}",
+                tool.name
+            );
+        }
+    }
+    let fixture = Fixture::new();
+    let stop = stop();
+    let refs = RefTable::default();
+    for spec in registry.specs() {
+        let args = full_sample(&(spec.args)());
+        let result = registry
+            .get(spec.name)
+            .unwrap()
+            .call(&args, &cx(&fixture, &refs, &stop, true));
+        assert!(
+            !matches!(result, Err(ToolError::BadArgs { .. })),
+            "{}: {args} gave {result:?}",
+            spec.name
+        );
+    }
+}
+
 /// `search_records`: the look-up's own matching, then the kinds, state
 /// and time asked; a blank query lists every record of the kinds, newest
 /// first; the limit is checked.

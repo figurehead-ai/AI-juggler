@@ -53,6 +53,8 @@ use juggler_remote_config::list::{Field, FieldKind, ListSpec};
 use juggler_remote_config::{Channel, Facts, InstallId, Item, Lists, Os, Registry, SectionSpec};
 use serde_json::Value;
 
+use crate::features::ai::engine::ToolProtocol;
+
 /// The section's name in the file.
 pub const SECTION: &str = "models";
 
@@ -349,6 +351,12 @@ pub struct ModelEntry {
     pub verdicts: BTreeMap<Job, JobVerdict>,
     /// No longer offered (§11.4).
     pub withdrawn: bool,
+    /// ADR-0040 §4.2: how Bot's agent steps are offered tools on it:
+    /// [`ToolProtocol::Native`] only where the real-model gate showed the
+    /// engine's own tool calling does at least as well as the JSON
+    /// protocol on this model; JSON otherwise, and when the entry says
+    /// nothing.
+    pub tools: ToolProtocol,
 }
 
 impl ModelEntry {
@@ -446,6 +454,9 @@ impl ModelEntry {
         if self.withdrawn {
             put("withdrawn", Value::from(true));
         }
+        if self.tools == ToolProtocol::Native {
+            put("tools", Value::from(TOOLS[0]));
+        }
         Value::Object(record)
     }
 }
@@ -457,6 +468,9 @@ fn name_in<T: PartialEq + Copy>(all: &[(T, &'static str)], value: T) -> &'static
         .find(|(known, _)| *known == value)
         .map_or("", |(_, name)| name)
 }
+
+/// The `tools` field's words (ADR-0040 §4.2): native first, then JSON.
+const TOOLS: [&str; 2] = ["native", "json"];
 
 /// The `models` section, to register with the app's remote-config
 /// registry.
@@ -499,7 +513,8 @@ pub fn section() -> SectionSpec {
         .field("presence_milli", Field::optional(count(0, 2_000)))
         .field("context_tokens", Field::optional(count(1_024, 32_768)))
         .field("datamark", Field::optional(FieldKind::Flag))
-        .field("withdrawn", Field::optional(FieldKind::Flag));
+        .field("withdrawn", Field::optional(FieldKind::Flag))
+        .field("tools", Field::optional(choice(&TOOLS)));
     let verdicts = Verdict::ALL.map(|(_, name)| name);
     for (_, job) in Job::ALL {
         list = list.field(job, Field::optional(choice(&verdicts))).field(
@@ -571,6 +586,11 @@ pub fn entry(item: &Item) -> Result<ModelEntry, String> {
         },
         verdicts,
         withdrawn: item.flag("withdrawn").unwrap_or(false),
+        tools: if item.choice("tools") == Some(TOOLS[0]) {
+            ToolProtocol::Native
+        } else {
+            ToolProtocol::Json
+        },
     })
 }
 

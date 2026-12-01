@@ -285,6 +285,7 @@ struct Run<'a, 'm> {
     model_name: Option<String>,
     draft: Option<ConfirmDraft>,
     sub_records: Vec<(crate::features::ai::tools::RefKind, String)>,
+    protocol: ToolProtocol,
 }
 
 /// The most characters a sub-agent's task keeps.
@@ -334,6 +335,7 @@ pub fn run(cx: &RunCx<'_>, goal: &Goal, model: &dyn BotModel, sink: &mut dyn Run
         model_name: None,
         draft: None,
         sub_records: Vec::new(),
+        protocol: model.tool_protocol(),
     };
     let outcome = run.go(sink);
     RunEnd {
@@ -522,7 +524,7 @@ impl Run<'_, '_> {
             } else {
                 Decoding::Tested
             },
-            tools: Some(protocol::tool_offer(offered, ToolProtocol::Json)),
+            tools: Some(protocol::tool_offer(offered, self.protocol)),
         })
     }
 

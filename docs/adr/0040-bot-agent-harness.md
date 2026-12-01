@@ -491,7 +491,7 @@ ADR-0041's steps 1 to 6 come first. These continue the numbering; each step buil
 - `question.rs` and `lookup.rs` stay for Search and the single-shot fallback; the answer routes in `answer.rs` (general, grounded, usage) fold into the loop's one answer step and its checks.
 - The tools are the seam the 0.6 bot builds on: its `ActTool` registry is a sibling of this one, with its own approvals.
 
-## As built (AJ-E3836, steps 7 to 13, 2026-11-30)
+## As built (AJ-E3836, steps 7 to 13, 2026-11-30; steps 14 to 16, 2026-12-01)
 
 Where the build differs from the text above, and why; each is the long-term form, not a stopgap.
 
@@ -501,4 +501,5 @@ Where the build differs from the text above, and why; each is the long-term form
 - **Tool timeouts (§3.5).** A call runs on the run's own thread and can't be pre-empted; a call that took more than five times its timeout is `TimedOut`, its result dropped and the tool taken out of the offer for the rest of the run.
 - **Read-only by lint.** `scripts/bot_tools_lint.py` (in `just verify-static`) holds `features/ai/tools/`, `features/bot/tools/` and `features/bot/agent/` to an allowlist of read paths, with `features/bot/tools/app_reads.rs` the one file that holds the app's state.
 - **Row kinds.** A feed post and a pool are result rows (`BotRowKind::FeedItem`, `BotRowKind::Pool`) so the answer's check and its citations work on them as on sessions, tasks and Accounts.
+- **Native tools on Apple's model (§4.2, step 14).** The Apple helper speaks protocol 3: a `respond` with `tools` builds one `Tool` per offered tool, its arguments `GeneratedContent` and its `parameters` from `DynamicGenerationSchema` (the same small schema form guided output takes); each tool's `call` records its call and throws `StepEnd`, so the session's own loop is cut there and the helper answers `"finish": "calls"` with the calls. The app still runs a protocol-2 helper (an older helper beside a development build) and offers it no tools: the step's guided output carries its calls, as for every engine on the JSON protocol. Which protocol a model's steps use is its `models` entry's `tools: native | json`, JSON when the entry says nothing (`Routed.tools`, `BotModel::tool_protocol`); the built-in Apple entry says nothing, so its steps stay on JSON until the real-model gate records native for it. The agreement test (`the_apple_helper_decodes_every_tools_arguments_as_the_rust_side_reads_them`) reads the kinds the Swift `shape()` builds from the helper's source and holds every offered shape to them, and the fullest arguments the helper can decode read as each tool's `Args`.
 

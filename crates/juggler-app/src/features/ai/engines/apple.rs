@@ -30,7 +30,7 @@ use super::helper::{Health, Helper, StartFailure};
 use crate::features::ai::{
     engine::{
         AiEngine, Card, Decoding, Draft, EngineError, Finish, Readiness, Reason, Request, Started,
-        Stop, Tier, Usage,
+        Stop, Tier, ToolCallDraft, ToolProtocol, Usage,
     },
     models::{Engine as ModelEngine, ModelEntry, recommend::AppleAi},
 };
@@ -52,8 +52,21 @@ pub fn identifier() -> String {
     crate::edition::current().helper_identifier(IDENTIFIER_SUFFIX)
 }
 
-/// The protocol version this build speaks (2: the `network` request).
-pub const PROTOCOL: u64 = 2;
+/// The protocol version this build speaks (3: native tools, ADR-0040
+/// §4.2; 2 added the `network` request).
+pub const PROTOCOL: u64 = 3;
+
+/// The oldest protocol this build still runs (2: everything but native
+/// tools). A helper on it is offered no tools; the step's guided output
+/// carries its calls instead (the JSON protocol).
+pub const PROTOCOL_MIN: u64 = 2;
+
+/// Whether a helper's hello names a protocol this build runs.
+fn speaks(hello: &serde_json::Value) -> bool {
+    hello["protocol"]
+        .as_u64()
+        .is_some_and(|n| (PROTOCOL_MIN..=PROTOCOL).contains(&n))
+}
 
 /// How long a network-path reading may take, the helper's start included.
 const NETWORK_WAIT: Duration = Duration::from_secs(5);
@@ -77,7 +90,7 @@ pub fn network_path(program: Option<PathBuf>) -> Option<NetworkPath> {
     let engine = Apple::with_program(program);
     let program = engine.program()?;
     let mut helper = Helper::start(&program, HELLO_WAIT).ok()?;
-    if helper.hello["protocol"].as_u64() != Some(PROTOCOL) {
+    if !speaks(&helper.hello) {
         return None;
     }
     let stop = Stop::at(Instant::now() + NETWORK_WAIT);
@@ -426,7 +439,7 @@ impl Apple {
             why.error()
         })?;
         let hello = &helper.hello;
-        if hello["protocol"].as_u64() != Some(PROTOCOL) {
+        if !speaks(hello) {
             self.health.see(Seen::Failed);
             return Err(EngineError::Crashed);
         }
@@ -520,7 +533,14 @@ impl AiEngine for Apple {
             "prompt": request.prompt,
             "max_tokens": request.max_tokens,
         });
-        if let Some(shape) = &request.shape {
+        let Some(helper) = slot.as_mut() else {
+            return Err(EngineError::Crashed);
+        };
+        // ADR-0040 §4.2: native tools on protocol 3 (the step ends at the
+        // calls); otherwise the step's guided output carries them.
+        if let Some(tools) = native_tools(request, &helper.hello) {
+            line["tools"] = tools;
+        } else if let Some(shape) = &request.shape {
             line["schema"] = shape.clone();
         }
         // D-149: a retry samples (the helper's greedy decoding otherwise).
@@ -534,9 +554,6 @@ impl AiEngine for Apple {
                 "seed": seed,
             });
         }
-        let Some(helper) = slot.as_mut() else {
-            return Err(EngineError::Crashed);
-        };
         let answer = match helper.ask(&line, stop) {
             Ok(answer) if answer["id"].as_u64() == Some(id) => answer,
             Ok(_) | Err(EngineError::Crashed) => {
@@ -592,6 +609,56 @@ impl AiEngine for Apple {
     }
 }
 
+/// The helper's `tools` for a request that offers them natively, when
+/// the helper speaks protocol 3: each tool's name, its line and its
+/// arguments' shape (the same small schema form guided output takes).
+fn native_tools(request: &Request, hello: &serde_json::Value) -> Option<serde_json::Value> {
+    let offer = request.tools.as_ref()?;
+    if offer.protocol != ToolProtocol::Native
+        || offer.tools.is_empty()
+        || hello["protocol"].as_u64() < Some(3)
+    {
+        return None;
+    }
+    Some(serde_json::Value::Array(
+        offer
+            .tools
+            .iter()
+            .map(|tool| {
+                serde_json::json!({
+                    "name": tool.name,
+                    "description": tool.summary,
+                    "schema": tool.args,
+                })
+            })
+            .collect(),
+    ))
+}
+
+/// The native calls an answer ended at: each a name and an arguments
+/// object, as the model gave them (the loop validates them before
+/// anything runs, ADR-0040 §3.5); anything else is dropped.
+fn calls(answer: &serde_json::Value) -> Vec<ToolCallDraft> {
+    answer["calls"]
+        .as_array()
+        .map(|calls| {
+            calls
+                .iter()
+                .filter_map(|call| {
+                    Some(ToolCallDraft {
+                        name: call["name"].as_str()?.to_owned(),
+                        arguments: call
+                            .get("arguments")
+                            .filter(|a| a.is_object())
+                            .cloned()
+                            .unwrap_or_else(|| serde_json::json!({})),
+                    })
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 /// A count the helper gave, when it gave one.
 fn count(answer: &serde_json::Value, key: &str) -> Option<u32> {
     answer[key].as_u64().and_then(|n| u32::try_from(n).ok())
@@ -603,13 +670,14 @@ fn draft(answer: &serde_json::Value) -> Result<Draft, EngineError> {
         None => Ok(Draft {
             text: answer["text"].as_str().unwrap_or_default().to_owned(),
             // Only "stop" is finished (the helper sends it only when the
-            // answer is known whole: counted, or guided and decoded);
-            // "length" or anything else is possibly cut, and the job's
-            // gate rejects it. Never fail open.
-            finish: if answer["finish"].as_str() == Some("stop") {
-                Finish::Stop
-            } else {
-                Finish::Length
+            // answer is known whole: counted, or guided and decoded), and
+            // "calls" with the calls it ended at; "length" or anything
+            // else is possibly cut, and the job's gate rejects it. Never
+            // fail open.
+            finish: match answer["finish"].as_str() {
+                Some("stop") => Finish::Stop,
+                Some("calls") if !calls(answer).is_empty() => Finish::Calls,
+                _ => Finish::Length,
             },
             // The helper counts only where the system's framework does
             // (macOS 27's); otherwise none, never a guess.
@@ -617,7 +685,7 @@ fn draft(answer: &serde_json::Value) -> Result<Draft, EngineError> {
                 input: count(answer, "tokens_in"),
                 output: count(answer, "tokens_out"),
             },
-            calls: Vec::new(),
+            calls: calls(answer),
         }),
         Some("refused") => Err(EngineError::Refused),
         Some("too_long") => Err(EngineError::TooLong),

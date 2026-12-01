@@ -10,7 +10,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::features::ai::broker::{AiRequest, Lane, Work, lane_of};
 use crate::features::ai::dto::AiJob;
-use crate::features::ai::engine::{Request, Stop};
+use crate::features::ai::engine::{Request, Stop, ToolProtocol};
 use crate::features::ai::run::{self, AiEngineStatusInfo, AiFailure, Generated};
 use crate::features::ai::service::Service;
 use crate::state::AppState;
@@ -42,6 +42,14 @@ pub trait BotModel {
     ) -> Result<Generated, AiFailure> {
         let _ = lane;
         self.generate(request, stop)
+    }
+
+    /// ADR-0040 §4.2: how this model's agent steps are offered tools (the
+    /// `models` entry's `tools`): JSON unless the real-model gate set
+    /// native for it. An engine that can't take native tools ignores the
+    /// offer and answers the step's guided output instead.
+    fn tool_protocol(&self) -> ToolProtocol {
+        ToolProtocol::Json
     }
 }
 
@@ -81,6 +89,11 @@ impl BotModel for Live<'_> {
 
     fn generate(&self, request: &Request, stop: &Stop) -> Result<Generated, AiFailure> {
         self.generate_in(request, stop, None)
+    }
+
+    fn tool_protocol(&self) -> ToolProtocol {
+        crate::features::ai::service::route_on(self.service, self.state, AiJob::Bot.job())
+            .map_or(ToolProtocol::Json, |routed| routed.tools)
     }
 
     fn generate_in(

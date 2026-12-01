@@ -326,6 +326,105 @@ fn a_refusal_and_a_cut_answer_reach_the_job_as_such() {
     assert_eq!(draft.finish, crate::features::ai::engine::Finish::Length);
 }
 
+/// A fake helper on `protocol` that ends at one native call when the
+/// request offers `tools`, and answers in text when it doesn't.
+#[cfg(unix)]
+fn tool_fake(dir: &Path, name: &str, protocol: u32) -> PathBuf {
+    let calls = r#"{"id":ID,"text":"","finish":"calls","calls":[{"name":"clock_env","arguments":{}},{"name":"search_records","arguments":{"query":"api"}}],"error":null}"#;
+    let text = r#"{"id":ID,"text":"{}","finish":"stop","error":null}"#;
+    let script = format!(
+        "#!/bin/sh\necho '{{\"hello\":true,\"protocol\":{protocol},\"available\":\"available\",\"context_size\":8192}}'\n\
+         while read line; do\n  case \"$line\" in *'\"op\":\"quit\"'*) exit 0;; esac\n  \
+         id=$(echo \"$line\" | sed 's/.*\"id\":\\([0-9]*\\).*/\\1/')\n  \
+         case \"$line\" in *'\"tools\":'*) echo '{calls}' | sed \"s/ID/$id/\";; \
+         *) echo '{text}' | sed \"s/ID/$id/\";; esac\ndone\n"
+    );
+    crate::test_support::script(&dir.join(name), &script)
+}
+
+#[cfg(unix)]
+fn offering(protocol: crate::features::ai::engine::ToolProtocol) -> Request {
+    Request {
+        shape: Some(serde_json::json!({"type": "object", "name": "Step", "properties": []})),
+        tools: Some(crate::features::ai::engine::ToolOffer {
+            tools: vec![crate::features::ai::engine::OfferedTool {
+                name: "clock_env".to_owned(),
+                summary: "Now and this computer.".to_owned(),
+                args: serde_json::json!({"type": "object", "name": "ClockEnv", "properties": []}),
+            }],
+            protocol,
+        }),
+        ..request()
+    }
+}
+
+/// ADR-0040 §4.2 (step 14): a native offer goes to a protocol-3 helper
+/// as its `tools`, and the step ends at the calls it made; a JSON offer,
+/// or a protocol-2 helper, gets the step's guided output instead, and the
+/// calls come back in the text.
+#[cfg(unix)]
+#[test]
+fn native_tools_go_to_a_protocol_three_helper_and_end_the_step_at_its_calls() {
+    use crate::features::ai::engine::{Finish, ToolCallDraft, ToolProtocol};
+    let dir = tempfile::tempdir().unwrap();
+    let engine = Apple::with_program(Some(tool_fake(dir.path(), "three", 3)));
+    engine.probe();
+    assert_eq!(engine.seen(), model(Availability::Available));
+    let draft = engine
+        .respond("m", &offering(ToolProtocol::Native), &soon())
+        .unwrap();
+    assert_eq!(draft.finish, Finish::Calls);
+    assert_eq!(
+        draft.calls,
+        vec![
+            ToolCallDraft {
+                name: "clock_env".to_owned(),
+                arguments: serde_json::json!({}),
+            },
+            ToolCallDraft {
+                name: "search_records".to_owned(),
+                arguments: serde_json::json!({"query": "api"}),
+            },
+        ]
+    );
+    let json = engine
+        .respond("m", &offering(ToolProtocol::Json), &soon())
+        .unwrap();
+    assert_eq!((json.finish, json.calls.len()), (Finish::Stop, 0));
+    // An older helper beside a development build runs, without tools.
+    let older = Apple::with_program(Some(tool_fake(dir.path(), "two", 2)));
+    older.probe();
+    assert_eq!(older.seen(), model(Availability::Available));
+    let draft = older
+        .respond("m", &offering(ToolProtocol::Native), &soon())
+        .unwrap();
+    assert_eq!((draft.finish, draft.calls.len()), (Finish::Stop, 0));
+    // "calls" with no call is possibly cut, never finished.
+    let empty = r#"{"id":ID,"text":"","finish":"calls","calls":[],"error":null}"#;
+    let hello3 = r#"{"hello":true,"protocol":3,"available":"available","context_size":8192}"#;
+    let engine = Apple::with_program(Some(fake(dir.path(), "empty", hello3, empty, 0)));
+    engine.probe();
+    let draft = engine
+        .respond("m", &offering(ToolProtocol::Native), &soon())
+        .unwrap();
+    assert_eq!(draft.finish, Finish::Length);
+}
+
+/// The helper's side of step 14: each offered tool's `call` records its
+/// call and throws the step-end marker, so the session's own loop is cut
+/// at the call and the helper never runs a tool.
+#[test]
+fn the_helper_ends_the_step_at_a_call_and_runs_no_tool() {
+    assert!(SOURCE.contains("let protocolVersion = 3"));
+    assert!(SOURCE.contains("struct OfferedTool: Tool"));
+    assert!(
+        SOURCE
+            .contains("box.add([\"name\": name, \"arguments\": decoded])\n        throw StepEnd()")
+    );
+    assert!(SOURCE.contains("LanguageModelSession(model: model, tools: tools,"));
+    assert!(SOURCE.contains("return (\"\", \"calls\", calls)"));
+}
+
 /// Every job keeps a measured finish on every macOS (D-127: Apple's model
 /// is never a broken option on macOS 26): a plain request is counted on
 /// FoundationModels 2.x and runs as one-field guided output on 1.x, and

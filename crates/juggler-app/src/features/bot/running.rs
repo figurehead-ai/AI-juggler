@@ -127,6 +127,10 @@ impl BotModel for Stoppable<'_, dyn BotModel + '_> {
         let both = self.both(stop)?;
         self.inner.generate_in(request, &both, lane)
     }
+
+    fn tool_protocol(&self) -> crate::features::ai::engine::ToolProtocol {
+        self.inner.tool_protocol()
+    }
 }
 
 impl JobModel for Stoppable<'_, dyn JobModel + '_> {

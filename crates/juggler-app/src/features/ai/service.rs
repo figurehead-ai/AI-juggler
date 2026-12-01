@@ -508,6 +508,9 @@ pub struct Routed {
     pub short_name: String,
     /// The engine that runs it, when its model is listed.
     pub engine: Option<models::Engine>,
+    /// ADR-0040 §4.2: how Bot's agent steps are offered tools on it (the
+    /// `models` entry's `tools`; JSON when unlisted).
+    pub tools: super::engine::ToolProtocol,
 }
 
 /// See [`Routed`].
@@ -593,6 +596,7 @@ pub fn route_in(
         name: entry.map_or_else(|| card.model.clone(), |m| m.name.clone()),
         short_name: entry.map_or_else(|| card.model.clone(), ModelEntry::short_name),
         engine: entry.map(|m| m.engine),
+        tools: entry.map_or(super::engine::ToolProtocol::Json, |m| m.tools),
         card,
     })
 }

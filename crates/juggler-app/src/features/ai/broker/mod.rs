@@ -622,6 +622,7 @@ fn fixed_route(model: &str) -> Routed {
         name: model.to_owned(),
         short_name: model.to_owned(),
         engine: None,
+        tools: crate::features::ai::engine::ToolProtocol::Json,
     }
 }
 
