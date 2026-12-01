@@ -29,10 +29,19 @@ use juggler_core::model::{
 use juggler_core::storage::{MemberRef, PoolRole, Scope};
 use juggler_link::{Permission, proto};
 
-fn app_state(dir: &Path) -> Arc<AppState> {
+/// An app on its own Mac: two made in one second would otherwise get
+/// the same generated machine id.
+fn app_state(dir: &Path, machine: &str) -> Arc<AppState> {
     let state = Arc::new(
         AppState::init_with_registry(dir.join("app-data"), AdapterRegistry::new()).unwrap(),
     );
+    state
+        .storage
+        .lock()
+        .unwrap()
+        .app_settings()
+        .set("local_machine_id", machine)
+        .unwrap();
     link::link_disable_discovery_for_test(&state);
     state
 }
@@ -173,8 +182,8 @@ fn note(id: &str) -> proto::PoolMessage {
 #[test]
 fn a_pool_spans_two_macs_only_while_switched_on_and_off_stops_it_at_once() {
     let work = tempfile::tempdir().unwrap();
-    let a = app_state(&work.path().join("a"));
-    let b = app_state(&work.path().join("b"));
+    let a = app_state(&work.path().join("a"), "machine-macbook");
+    let b = app_state(&work.path().join("b"), "machine-mini");
     let (mac_a, mac_b) = (
         commands::local_machine_id(&a),
         commands::local_machine_id(&b),
