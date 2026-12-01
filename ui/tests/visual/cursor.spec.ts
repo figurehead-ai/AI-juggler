@@ -92,11 +92,12 @@ test("every clickable control shows the hand — menus and the legend", async ({
   await expectHands(page, "notification centre");
   await page.keyboard.press("Escape");
   await page.getByTestId("rail").getByRole("button", { name: "Indicator legend" }).click();
-  // The legend has no control of its own and the page under it is inert
-  // (AJ-E3011 round 4): focus is on the legend, and nothing under it is
-  // checked (none can be pressed); its "?" shows the hand once it closes.
+  // The legend's one control is the guide's colours link (AJ-E3617) and
+  // the page under it is inert (AJ-E3011 round 4): focus is on the legend,
+  // nothing under it is checked (none can be pressed), the link shows the
+  // hand; its "?" shows the hand once it closes.
   await expect(page.getByTestId("indicator-legend")).toBeFocused();
-  await expectHands(page, "legend open", 0);
+  await expectHands(page, "legend open", 1);
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("rail").getByRole("button", { name: "Indicator legend" })).toBeFocused();
   await expectHands(page, "legend closed");

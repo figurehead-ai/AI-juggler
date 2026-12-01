@@ -23,6 +23,8 @@ const GUIDE_PAGES: &[&str] = &[
     // AJ-E3404: the reply area's "What does this mean?" for a session AI
     // Juggler can't send to.
     "sessions-and-the-terminal",
+    // AJ-E3617: the legend's "What the colours mean".
+    "colours",
 ];
 
 /// The claims the page shows, as the app was built with them.
@@ -131,6 +133,10 @@ mod tests {
             Some(
                 "https://github.com/figurehead-ai/AI-juggler/blob/main/docs/guide/sessions-and-the-terminal.md#when-ai-juggler-cant-send-to-it"
             )
+        );
+        assert_eq!(
+            link_url(&state, "guide", "colours").as_deref(),
+            Some("https://github.com/figurehead-ai/AI-juggler/blob/main/docs/guide/colours.md")
         );
         assert_eq!(
             link_url(&state, "guide", "../SECURITY#x"),

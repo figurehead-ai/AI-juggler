@@ -2,6 +2,11 @@ import { useEffect, useId, useRef, useState } from "react";
 import { useInertOutside } from "../lib/inert";
 import { createPortal } from "react-dom";
 import { IndicatorLegend } from "./indicator";
+import { trustOpen } from "../lib/ipc/trust";
+
+/** AJ-E3617: the guide's page on the four levels, opened by the app
+ * (only the guide's own pages open). */
+const COLOURS_GUIDE = "colours";
 
 /** The `?` legend popover button + panel (AJ-E403 Req.6). The panel is
  * fixed-positioned above the button and portalled to the body: the
@@ -53,10 +58,10 @@ export function LegendPopover({
         buttonRef.current?.focus();
       }
     };
-    // The page under it is inert, its "?" too, and the legend has no
-    // control of its own: focus moves onto the legend itself (WAI-ARIA's
-    // dialog pattern), never left on the page's body; Escape closes it and
-    // puts focus back on the "?".
+    // The page under it is inert, its "?" too: focus moves onto the legend
+    // itself (WAI-ARIA's dialog pattern), never left on the page's body,
+    // and Tab reaches its one link; Escape closes it and puts focus back
+    // on the "?".
     panelRef.current?.focus();
     window.addEventListener("mousedown", onDown);
     window.addEventListener("keydown", onKey);
@@ -94,6 +99,14 @@ export function LegendPopover({
           className="fixed z-50 w-80 overflow-y-auto rounded-xl border border-hairline bg-overlay p-3 shadow-popover outline-none"
         >
           <IndicatorLegend />
+          <button
+            type="button"
+            onClick={() => void trustOpen({ kind: "guide", id: COLOURS_GUIDE })}
+            className="mt-2 rounded text-label font-medium text-accent-hi outline-none hover:underline focus-visible:ring-1 focus-visible:ring-accent/60"
+            data-testid="legend-colours-guide"
+          >
+            What the colours mean
+          </button>
         </div>,
         // At the top of the page: the rail is its own stacking layer, so
         // anything placed inside it paints under the work area.
