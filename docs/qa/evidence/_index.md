@@ -331,6 +331,8 @@
 | AJ-E3401 | PASS6 | 2026-11-30 | [manifest](AJ-E3401/manifest.md) |
 | AJ-E3402 | PASS4 | 2026-11-30 | [manifest](AJ-E3402/manifest.md) |
 | AJ-E3403 | PASS5 | 2026-11-30 | [manifest](AJ-E3403/manifest.md) |
+| AJ-E3404 | PASS5 | 2026-11-30 | [manifest](AJ-E3404/manifest.md) |
+| AJ-E3405 | PASS4 | 2026-11-30 | [manifest](AJ-E3405/manifest.md) |
 | AJ-E3501 | PASS6 UNPROVEN2 | 2026-11-06 | [manifest](AJ-E3501/manifest.md) |
 | AJ-E3502 | PASS3 | 2026-11-06 | [manifest](AJ-E3502/manifest.md) |
 | AJ-E3503 | PASS8 UNPROVEN3 | 2026-11-06 | [manifest](AJ-E3503/manifest.md) |

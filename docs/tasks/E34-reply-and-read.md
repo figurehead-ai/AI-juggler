@@ -107,7 +107,7 @@
 **Research basis**: `docs/research/reply-and-read.md` §2, §3.5.
 **Handover note**: Mapped and verified 2026-11-30 (`docs/plan/0.5.4-task-fit.md`): STANDS: the walk batch; `ui/src/pages/session/ReplyArea.tsx` returns nothing when `replyCaps` has no route, and that spot is AJ-E3404's.
 
-### AJ-E3404 Where the input would be: how this session can be answered | Status: IN-PROGRESS (2026-11-30: claimed, building) | Priority P0 | Effort S | Depends: AJ-E3403
+### AJ-E3404 Where the input would be: how this session can be answered | Status: IN-PROGRESS (2026-11-30: R1–R4 PASS on fixtures, R6 the captures, `docs/qa/evidence/AJ-E3404/manifest.md`; the lab walk with a Claude app session (R5) and the critique and persona glance (R7) are the release walk batch's, D-137) | Priority P0 | Effort S | Depends: AJ-E3403
 **Goal**: A session always says how you can answer it, and gives the one click that does it.
 **User story**: As someone reading a Claude app session in AI Juggler, I see why I can't reply here, and I can go to the app to answer or continue it here as a CLI session.
 **Usability reasoning** (Opus, 2026-11-30, written before building; the reference is AJ-E3403's composer spot under the conversation and the side column's Switch account… (D-143); the walk batch re-checks it on screen):
@@ -136,7 +136,7 @@
 **Research basis**: `docs/research/reply-and-read.md` §2.2, §2.3.
 **Handover note**: Mapped and verified 2026-11-30 (`docs/plan/0.5.4-task-fit.md`): REWRITTEN, see the note above.
 
-### AJ-E3405 Quick reply from Needs you and a notification | Status: IN-PROGRESS (2026-11-30: claimed, building) | Priority P0 | Effort S | Depends: AJ-E3403, AJ-E3404, AJ-E3702
+### AJ-E3405 Quick reply from Needs you and a notification | Status: IN-PROGRESS (2026-11-30: R1–R3 PASS on fixtures, R5 the captures, `docs/qa/evidence/AJ-E3405/manifest.md`; the lab walk from a notification (R4) and the critique and persona glance (R6) are the release walk batch's, D-137) | Priority P0 | Effort S | Depends: AJ-E3403, AJ-E3404, AJ-E3702
 **Goal**: A decision without opening the session.
 **User story**: As someone told a session needs me, I answer from the notice.
 **Usability reasoning** (Opus, 2026-11-30, written before building; the reference is Home's pinned Needs you (D-118, `home-feed` refs) and the dialog frame (DESIGN-SYSTEM §4.2); the walk batch re-checks it on screen):
