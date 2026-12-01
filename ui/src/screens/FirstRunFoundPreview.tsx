@@ -49,7 +49,12 @@ function FoundPreview({ tool, apps }: { tool: string; apps: readonly PreviewApp[
         <PreviewLine key={app.key} icon={app.desktop ? IconWindow : IconTerminal}>
           <span className="flex items-center gap-2">
             {app.name}
-            {app.live && <span aria-label="in use now" className="size-1.5 rounded-full bg-live" />}
+            {app.live && (
+              <>
+                <span aria-hidden="true" className="size-1.5 rounded-full bg-live" />
+                <span className="sr-only">in use now</span>
+              </>
+            )}
           </span>
         </PreviewLine>
       ))}
