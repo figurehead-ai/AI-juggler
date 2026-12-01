@@ -122,9 +122,9 @@ export function ConfirmBody({
 
       {/* DLG-3: the choices this step asks for (the keys question, when
           the original stops) first, visible on open at 1024×680, details
-          after. Since AJ-E213 made Desktop or CLI a read-only line these
-          are the step's only choice groups, and below What happens they
-          sat under the window's foot (VALIDATION N1 on #264). */}
+          after: with where it continues a read-only line, these are the
+          step's only choice groups, and below What happens they sat under
+          the window's foot (VALIDATION N1). */}
       {decide && (
         <div className="flex flex-col gap-6" data-testid="switch-decide">
           {extra}
