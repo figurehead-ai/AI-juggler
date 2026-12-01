@@ -264,6 +264,12 @@ export const DIALOG_CASES: DialogCase[] = [
     },
     open: async (page) => {
       await openEnded(page);
+      // The worktree's row is in the session's side column. On a page too
+      // narrow for it (1024 wide) the column is a slim edge since
+      // AJ-E2114 (fe42cee97): its toggle floats the column, as a user
+      // opens it.
+      const edge = page.getByTestId("side-edge-toggle");
+      if (await edge.isVisible()) await edge.click();
       await page.getByTestId("worktree-remove").click();
       await expect(page.getByTestId("worktree-remove-dialog")).toBeVisible();
     },
