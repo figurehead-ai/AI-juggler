@@ -12,6 +12,7 @@ import { ansiRuns } from "../../lib/ansi";
 import { conversationsCallDetail, type CallDetailInfo, type TurnCallInfo } from "../../lib/ipc/conversations";
 import { useFeedRef } from "./feed-ref";
 import { Markdown } from "./Markdown";
+import { LoadingState } from "../../components/LoadingState";
 
 /** Lines shown at each end of a long output before Show all. */
 const OUTPUT_ENDS = 40;
@@ -82,7 +83,13 @@ function DetailView({ call }: { call: TurnCallInfo }): JSX.Element {
   const got = answered?.round === round ? answered.answer : null;
   const box = "mt-1.5 block w-full min-w-0 font-sans";
   if (!got) {
-    return <output className={box + " h-16 rounded-lg bg-skeleton motion-safe:animate-pulse"} data-testid="step-detail" data-state="loading" aria-label="Loading" />;
+    // Drawn through LoadingState (AJ-E1552): the skeleton only while the
+    // detail is read.
+    return (
+      <LoadingState state="loading" what="this step's detail" skeleton={<output className={box + " h-16 rounded-lg bg-skeleton motion-safe:animate-pulse"} data-testid="step-detail" data-state="loading" aria-label="Loading" />} empty={null} onRetry={() => setRound((n) => n + 1)}>
+        {null}
+      </LoadingState>
+    );
   }
   if (got.state !== "shown") {
     const words: Record<string, string> = {
