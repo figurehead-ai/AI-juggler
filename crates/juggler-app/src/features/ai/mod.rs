@@ -8,6 +8,7 @@
 
 pub mod broker;
 pub mod commands;
+pub mod context;
 pub mod dto;
 pub mod engine;
 pub mod engines;
