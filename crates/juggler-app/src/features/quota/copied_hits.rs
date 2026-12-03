@@ -38,10 +38,29 @@ pub struct Outcome {
     pub rows_taken: usize,
 }
 
-/// At start, once: the pass, when it hasn't run on this data yet, and its
-/// counts kept. `None` when it ran before or couldn't run now (noted:
-/// nothing changed, and the next start tries again).
+/// The start repair waits for the maintainer's choice (0.5.5 J26): option A
+/// takes off a hit no record says whose it was; option B keeps it, linked to
+/// no Account (a storage change). Until they answer, start runs nothing and
+/// every hit stays where it is. Filing new hits once (`records::settle_hits`)
+/// doesn't wait: it never takes anything off.
+pub const WAITS_FOR_MAINTAINER: bool = true;
+
+/// At start, once: the pass (unless it [`WAITS_FOR_MAINTAINER`]).
 pub fn once_at_start(
+    storage: &Storage,
+    data_dir: &Path,
+    registry: &AdapterRegistry,
+) -> Option<Outcome> {
+    if WAITS_FOR_MAINTAINER {
+        return None;
+    }
+    run_once_now(storage, data_dir, registry)
+}
+
+/// The pass, once per data folder: when it hasn't run on this data yet,
+/// its counts kept. `None` when it ran before or couldn't run now (noted:
+/// nothing changed, and the next start tries again).
+pub fn run_once_now(
     storage: &Storage,
     data_dir: &Path,
     registry: &AdapterRegistry,

@@ -432,7 +432,25 @@ fn hits_stored_twice_are_counted_once_at_start() {
     reset_record(&state);
     drop(state);
 
+    // Start alone changes nothing while the repair waits for the
+    // maintainer's choice (copied_hits::WAITS_FOR_MAINTAINER).
     let state = start(&data);
+    assert!(copied_hits::WAITS_FOR_MAINTAINER);
+    assert!(
+        out_of_room(&state, &lab),
+        "start took nothing off before the maintainer chose"
+    );
+    {
+        let storage = state.storage.lock().unwrap();
+        assert!(
+            storage
+                .app_settings()
+                .get(copied_hits::RECORD_KEY)
+                .unwrap()
+                .is_none()
+        );
+        copied_hits::run_once_now(&storage, &state.data_dir, &state.registry).unwrap();
+    }
     assert_eq!(
         holders(&state, &transcript(&main_dir)),
         [Vec::<String>::new(), Vec::new()],
