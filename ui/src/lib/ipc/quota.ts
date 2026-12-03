@@ -201,5 +201,5 @@ export async function limitHitsUnlinked(page: PageRequest): Promise<Page<Unlinke
     const shown = items.slice(from, from + size);
     return { items: shown, next_cursor: from + size < items.length ? String(from + size) : null, total: items.length };
   }
-  return call("limit_hits_unlinked", { page });
+  return call("quota_unlinked_hits", { page });
 }

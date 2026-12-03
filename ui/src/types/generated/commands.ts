@@ -814,8 +814,6 @@ export interface Commands {
   learning_opened: { args: { kind: string; project?: string | null }; result: boolean };
   /** Write features::learning::commands::learning_set */
   learning_set: { args: { on: boolean; forget: boolean }; result: LearningInfo };
-  /** Read features::quota::unlinked::limit_hits_unlinked */
-  limit_hits_unlinked: { args: { page: PageRequest }; result: Page<UnlinkedHitInfo> };
   /** Write link::link_set_enabled */
   link_set_enabled: { args: { enabled: boolean }; result: LinkStatusInfo };
   /** Read link::link_status */
@@ -1138,6 +1136,8 @@ export interface Commands {
   quota_probe_turn_off: { args: { accountId: string }; result: ProbeStatusInfo };
   /** Write features::quota::probe::quota_probe_turn_on */
   quota_probe_turn_on: { args: { accountId: string }; result: ProbeStatusInfo };
+  /** Read features::quota::unlinked::quota_unlinked_hits */
+  quota_unlinked_hits: { args: { page: PageRequest }; result: Page<UnlinkedHitInfo> };
   /** Read features::ranking::commands::ranking_rows */
   ranking_rows: { args: { project?: string | null }; result: RankedRowInfo[] };
   /** Write features::environment::commands::recommendation_for */

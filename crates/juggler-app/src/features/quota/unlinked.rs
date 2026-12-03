@@ -61,7 +61,7 @@ pub fn unlinked_page(
 ///
 /// Per [`unlinked_page`].
 #[tauri::command]
-pub async fn limit_hits_unlinked(
+pub async fn quota_unlinked_hits(
     state: tauri::State<'_, Arc<AppState>>,
     page: PageRequest,
 ) -> AppResult<Page<UnlinkedHitInfo>> {
