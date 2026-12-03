@@ -113,6 +113,8 @@ async function open(page: Page, theme: "dark" | "light", width: number, memoryRo
   await page.goto("/");
   await page.getByTestId("header-bot").click();
   await expect(page.getByTestId("bot-panel")).toBeVisible();
+  // 0.5.5 J23: the topic's totals are inside the newest answer's status line.
+  await page.getByTestId("bot-status-toggle").last().click();
   await expect(page.getByTestId("bot-usage")).toBeVisible();
 }
 

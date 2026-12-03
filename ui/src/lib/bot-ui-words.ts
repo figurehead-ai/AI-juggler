@@ -74,7 +74,6 @@ export const WORDS = {
   settingsAi: "Settings › AI",
   // The written answer (D-157: tagged AI, never Beta).
   writtenLabel: "Written by AI",
-  checked: (n: number) => `Checked against the ${n === 1 ? "record" : `${n} records`} below`,
   howMade: "How this was made",
   madeBy: (model: string) => `Written by ${model}, on ${THIS_MACHINE_IN_TEXT}. Nothing was sent anywhere.`,
   madeCheck: (n: number) => `Every name, number and state in it was found in ${n === 1 ? "record 1" : `records 1–${n}`}. An answer that fails this check is never shown: Bot says it doesn’t know, with the records it checked.`,

@@ -1,6 +1,7 @@
 /**
- * AJ-E3825 R8/R9 — the topic's running totals above the composer, calm
- * and muted: tokens this topic, then two indicators, each opening a short
+ * AJ-E3825 R8/R9 — the topic's running totals, calm and muted (0.5.5 J23:
+ * a line inside the newest answer's status line, no longer a bar above
+ * the composer): tokens this topic, then two indicators, each opening a short
  * breakdown on hover or click:
  * - **context** "context 3.1k / 4k": what the latest answer's request
  *   filled of the model's window, by part (instructions, Bot's memory,
@@ -35,7 +36,7 @@ function Indicator({ label, testId, children }: { label: string; testId: string;
   };
   return (
     <span ref={anchor} className="relative" onMouseEnter={() => show(true)} onMouseLeave={() => show(false)}>
-      <button type="button" className="rounded-md px-1 text-label text-muted tabular-nums outline-none hover:text-ink-2 focus-visible:ring-2 focus-visible:ring-accent/60" aria-expanded={open} onClick={() => show(!open)} onKeyDown={(event) => event.key === "Escape" && show(false)} data-testid={testId}>
+      <button type="button" className="rounded-md px-0.5 text-ink-2 tabular-nums outline-none hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60" aria-expanded={open} onClick={() => show(!open)} onKeyDown={(event) => event.key === "Escape" && show(false)} data-testid={testId}>
         {label}
       </button>
       {open && (
@@ -59,7 +60,7 @@ function Row({ label, value }: { label: string; value: string }): JSX.Element {
   );
 }
 
-export function BotUsageBar({ onMemories }: { onMemories: () => void }): JSX.Element | null {
+export function BotUsageBar({ onMemories, renderRow }: { onMemories: () => void; /** Its place around it, drawn only once there is a total. */ renderRow: (bar: JSX.Element) => JSX.Element }): JSX.Element | null {
   const bot = useBot();
   const nav = useBotNav();
   const [usage, setUsage] = useState<BotTopicUsageInfo | null>(null);
@@ -79,8 +80,8 @@ export function BotUsageBar({ onMemories }: { onMemories: () => void }): JSX.Ele
   const total = { n: usage.tokens_in.n + usage.tokens_out.n, estimated: usage.tokens_in.estimated || usage.tokens_out.estimated };
   const context = latest.context;
   const memoryItems = latest.memory.reduce((sum, kind) => sum + kind.n, 0);
-  return (
-    <div className="flex shrink-0 items-center gap-1 px-4 pt-1 text-label text-faint" data-testid="bot-usage">
+  return renderRow(
+    <span className="flex flex-wrap items-center gap-x-1 gap-y-0.5 text-ink-2" data-testid="bot-usage">
       <span className="tabular-nums" data-testid="bot-topic-tokens">This topic {countWords(total)} tokens</span>
       <span aria-hidden="true">·</span>
       <Indicator label={`context ${countWords(context.used)} / ${windowWords(context.window)}`} testId="bot-context">
@@ -115,6 +116,6 @@ export function BotUsageBar({ onMemories }: { onMemories: () => void }): JSX.Ele
           Settings › AI
         </button>
       </Indicator>
-    </div>
+    </span>,
   );
 }

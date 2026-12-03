@@ -104,6 +104,7 @@ describe("every state of the mock-up", () => {
     const rows = screen.getAllByTestId("bot-row");
     expect(rows.map((r) => r.dataset.state)).toEqual(["asks_you", "stuck", "blocked"]);
     expect(within(rows[0]!).getByTestId("bot-row-open").getAttribute("title")).toMatch(/^web Session · Agent app one · shop, Asks you/);
+    fireEvent.click(screen.getByTestId("bot-status-toggle")); // J23: Looked at is inside
     expect((screen.getByTestId("bot-looked"))?.textContent ?? '').toContain("every session, task and pool · just now");
     expect((screen.getByTestId("bot-watch-count"))?.textContent ?? '').toContain("5");
   });
@@ -115,8 +116,9 @@ describe("every state of the mock-up", () => {
     expect((leads[0])?.textContent ?? '').toContain("I don’t know. AI Juggler doesn’t record how long tests take.");
     expect((leads[1])?.textContent ?? '').toContain("I don’t know: I couldn’t find anything about that in AI Juggler.");
     expect(screen.getByText(/The nearest record is about the/)).toBeTruthy();
-    // Nothing found: finding records is Search's (⌘K), never a shortcut card.
-    expect(screen.getByTestId("bot-search-pointer").textContent).toBe("To find records yourself, use Search (⌘K)");
+    // Nothing found: Search (⌘K), never a shortcut card: J23's row 3.
+    expect(screen.getByTestId("bot-search-action").textContent).toBe("Search (⌘K)");
+    expect(screen.getByTestId("bot-action-open").textContent).toBe("Open “api” and ask its agent");
     expect(screen.queryByTestId("bot-shortcut-finished_today")).toBeNull();
   });
 
@@ -124,15 +126,16 @@ describe("every state of the mock-up", () => {
     seed("beta");
     panel();
     const card = await screen.findByTestId("bot-written");
-    expect((card)?.textContent ?? '').toContain("Written by AI");
-    // D-157 (amended): tagged AI, never Beta.
-    expect((card)?.textContent ?? '').not.toContain("Beta");
-    expect((card)?.textContent ?? '').toContain("Checked against the 2 records below");
+    // J23: the rest is inside the status line. D-157 (amended): AI, never Beta.
+    fireEvent.click(screen.getByTestId("bot-status-toggle"));
+    expect(screen.getByTestId("bot-answer").textContent ?? "").not.toContain("Beta");
+    expect(screen.getByTestId("bot-status-inside").textContent).toContain("Written by AI");
+    expect(screen.getByTestId("bot-checked").textContent).toContain("Checked against 2 records");
     fireEvent.click(screen.getByTestId("bot-how-made"));
     expect((screen.getByTestId("bot-made"))?.textContent ?? '').toContain("Written by Apple’s built-in AI, on this Mac.");
-    // D-144: a conversation with cited answers, never a records-only mode.
+    // D-144: cited answers, never a records-only mode; the records numbered.
     expect(screen.queryByTestId("bot-records-only")).toBeNull();
-    expect(screen.getAllByTestId("bot-row")).toHaveLength(2);
+    expect(screen.getAllByTestId("bot-cite").map((c) => c.textContent)).toEqual(["1Fix the login redirect", "2Wire the export button"]);
     expect(card.querySelectorAll("[aria-label^='record ']")).toHaveLength(2);
     expect(screen.getByTestId("bot-input")).toBeTruthy();
     fireEvent.click(screen.getByTestId("bot-wrong"));
@@ -176,7 +179,7 @@ describe("every state of the mock-up", () => {
     seed("remember");
     panel();
     expect((await screen.findByTestId("bot-memory-echo"))?.textContent ?? '').toContain("I’ll remember: you call “web” the api agent.");
-    fireEvent.click(screen.getAllByTestId("bot-looked")[0]!.querySelector("button")!);
+    fireEvent.click(screen.getAllByTestId("bot-status-toggle")[0]!);
     expect((screen.getByTestId("bot-receipt"))?.textContent ?? '').toContain("Your name for “web”: the api agent");
     expect(screen.getByText(/you call it the api agent/)).toBeTruthy();
   });

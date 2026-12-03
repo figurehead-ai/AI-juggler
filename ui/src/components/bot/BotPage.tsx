@@ -15,7 +15,6 @@ import { BotConversation } from "./BotConversation";
 import { BotComposer } from "./BotComposer";
 import { BotEmpty, BotSetup } from "./BotEmpty";
 import { BotEngineBadge, BotFindBar, BotMenu } from "./BotHead";
-import { BotUsageBar } from "./BotUsageBar";
 import { useBotEngine } from "../../lib/bot-engine";
 import { BotMemories } from "./BotMemories";
 import { BotClearSheet, BotForgetHost } from "./BotSheets";
@@ -161,7 +160,6 @@ export function BotPage({ onBack }: { onBack: () => void }): JSX.Element {
             {ready ? (
               <>
                 <BotConversation now={now} wide empty={<BotEmpty />} />
-                <BotUsageBar onMemories={() => setTab("memory")} />
                 <div className="px-3 pb-1">
                   <BotComposer />
                 </div>

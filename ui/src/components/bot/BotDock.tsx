@@ -16,7 +16,6 @@ import { WORDS } from "../../lib/bot-words";
 import { WIDTH_DEFAULT, closeBot, dockingFor, expandBot, openFind, setWidth, useBot } from "../../lib/bot-store";
 import { BotDockingNow } from "./bot-docking";
 import { isShown, useAiJob } from "../../lib/ai-availability";
-import { BotUsageBar } from "./BotUsageBar";
 import { refreshEngine, useBotEngine } from "../../lib/bot-engine";
 import { startingLine } from "../../lib/bot-engine-words";
 import type { AiEngineStatusInfo } from "../../lib/ipc/ai-engine";
@@ -104,7 +103,6 @@ export function BotPanelBody({ onClear, onMemories }: { onClear: () => void; onM
             </output>
           )}
           <BotConversation now={now} empty={<BotEmpty />} />
-          <BotUsageBar onMemories={onMemories} />
           <BotComposer footnote={bot.turns.length === 0 ? WORDS.footnote : undefined} />
         </>
       ) : (

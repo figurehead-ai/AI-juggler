@@ -85,6 +85,8 @@ const BEFORE: Record<string, (page: Page) => Promise<void>> = {
     await page.getByTestId("bot-plus").click();
   },
   beta: async (page) => {
+    // 0.5.5 J23: How this was made is inside the answer's status line.
+    await page.getByTestId("bot-status-toggle").click();
     await page.getByTestId("bot-how-made").click();
   },
   watch: async (page) => {
@@ -93,7 +95,9 @@ const BEFORE: Record<string, (page: Page) => Promise<void>> = {
     await expect(page.getByTestId("bot-watch-echo")).toContainText("web");
   },
   remember: async (page) => {
-    await page.getByTestId("bot-looked").last().getByRole("button").first().click();
+    // 0.5.5 J23: Looked at and its receipt are inside the status line.
+    await page.getByTestId("bot-status-toggle").last().click();
+    await expect(page.getByTestId("bot-receipt")).toBeVisible();
   },
   newtopic: async (page) => {
     await page.getByTestId("bot-new-topic").hover();

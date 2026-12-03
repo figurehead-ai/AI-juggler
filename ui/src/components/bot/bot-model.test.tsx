@@ -138,9 +138,9 @@ describe("a failure", () => {
 });
 
 describe("the details line", () => {
-  it("names the model, tokens in and out (an estimate labelled), the time and the records", () => {
+  it("names the model, tokens in and out (an estimate labelled) and the time; the records are the status line's (J23)", () => {
     render(<BotDetailsLine turn={turn({ outcome: "answered", details })} />);
-    expect(screen.getByTestId("bot-details").textContent).toBe("Apple's on-device model · 812 in · ≈ 18 est. out · 1.4 s · 2 records");
+    expect(screen.getByTestId("bot-details").textContent).toBe("Apple's on-device model · 812 in · ≈ 18 est. out · 1.4 s");
   });
 
   it("a general answer lists no records", () => {
@@ -215,7 +215,7 @@ describe("the topic's totals", () => {
     };
     const memories = vi.fn();
     await act(async () => newTopic());
-    render(<BotUsageBar onMemories={memories} />);
+    render(<BotUsageBar onMemories={memories} renderRow={(bar) => bar} />);
     await act(async () => {
       await Promise.resolve();
     });
@@ -241,7 +241,7 @@ describe("the topic's totals", () => {
   });
 
   it("shows nothing before the first answer", async () => {
-    render(<BotUsageBar onMemories={() => undefined} />);
+    render(<BotUsageBar onMemories={() => undefined} renderRow={(bar) => bar} />);
     await act(async () => {
       await Promise.resolve();
     });

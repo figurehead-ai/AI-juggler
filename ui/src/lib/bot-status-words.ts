@@ -1,0 +1,144 @@
+/**
+ * 0.5.5 J23 — the words of an answer's one status line (row 2): its
+ * headline ("AI · checked · 16 records · 5 steps · 21 s"), the lines
+ * inside it, and a run's finished steps. Code's words from the turn's own
+ * fields and the run's step lines (ADR-0040 §10), never model text.
+ */
+import { THIS_MACHINE_IN_TEXT } from "./machine-words";
+import { lookedWords } from "./bot-words";
+import { secondsWords } from "./bot-engine-words";
+import type { BotStepLineInfo } from "../types/generated/BotStepLineInfo";
+import type { BotTurnInfo } from "../types/generated/BotTurnInfo";
+
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/** Whether the AI wrote the answer's words (written or Bot's own). */
+export function byAi(turn: BotTurnInfo): boolean {
+  return turn.outcome === "general" || (turn.outcome === "answered" && turn.written !== null);
+}
+
+/** Whether the answer's words passed the check against the records. */
+export function checked(turn: BotTurnInfo): boolean {
+  return turn.outcome === "answered" && turn.written !== null;
+}
+
+/** The records an answer was checked against: a run's distinct records,
+ * else the records it rests on. */
+export function checkedCount(turn: BotTurnInfo): number {
+  return turn.looked.reach === "run" ? (turn.looked.records ?? turn.rows.length) : turn.rows.length;
+}
+
+/** The distinct records a written answer cites. */
+export function citedCount(turn: BotTurnInfo): number {
+  return new Set(turn.written?.parts.flatMap((part) => part.cites) ?? []).size;
+}
+
+/** "Looked at" without its time: "every account", "shop". */
+function lookedShort(turn: BotTurnInfo, now: number): string {
+  const words = lookedWords(turn.looked, turn.at_ms, now);
+  const cut = words.lastIndexOf(" · ");
+  return cut > 0 ? words.slice(0, cut) : words;
+}
+
+/** The headline's parts after the AI mark and "checked": what it rested
+ * on, then how long it took. */
+export function headlineParts(turn: BotTurnInfo, now: number): string[] {
+  const parts: string[] = [];
+  if (turn.looked.reach === "run") {
+    parts.push(plural(checkedCount(turn), "record"));
+    const steps = turn.looked.steps ?? 0;
+    if (steps > 0) parts.push(plural(steps, "step"));
+  } else {
+    parts.push(`looked at ${lookedShort(turn, now)}`);
+  }
+  if (turn.details) parts.push(secondsWords(turn.details.ms));
+  return parts;
+}
+
+export const STATUS = {
+  /** The headline's mark for an answer the AI wrote. */
+  ai: "AI",
+  checked: "checked",
+  /** The expander's name before its headline, for screen readers. */
+  about: "About this answer:",
+  written: "Written by AI",
+  checkedAgainst: (n: number) => `Checked against ${plural(n, "record")}`,
+  checkedRest: (cites: number) => `every name and number; it cites ${cites}`,
+  cites: "Records it cites",
+  steps: (n: number) => plural(n, "step"),
+  stepsLabel: "What Bot did",
+  moreSteps: "Show more steps",
+  stepsLoading: "Reading the steps…",
+  // The working line (the live step list while Bot works).
+  working: "Working",
+  waiting: "Waiting",
+  workingLabel: "What Bot is doing",
+  // Row 3.
+  actions: "What you can do",
+  open: (name: string) => `Open ${name}`,
+  openAsk: (name: string) => `Open ${name} and ask its agent`,
+} as const;
+
+/** "9 s", "2 min": the working line's elapsed time. */
+export function elapsedWords(ms: number): string {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  return s >= 60 ? `${Math.floor(s / 60)} min` : `${s} s`;
+}
+
+const KIND_PLURAL: Record<string, string> = {
+  session: "sessions",
+  task: "tasks",
+  account: "accounts",
+  project: "projects",
+  pool: "pools",
+  app: "Apps",
+  feed_item: "posts",
+  records: "records",
+};
+
+const WINDOW_WORDS: Record<string, string> = {
+  last_hour: " from the last hour",
+  today: " from today",
+  yesterday: " from yesterday",
+  last_week: " from the last week",
+};
+
+const quoted = (text: string | undefined) => (text ? `“${text}”` : "");
+
+type Args = readonly (string | undefined)[];
+const searchedIn = (kind: string | undefined) => KIND_PLURAL[kind ?? ""] ?? "records";
+
+/** Each step key's words from its arguments. */
+const STEP_WORDS: Record<string, (args: Args) => string> = {
+  searched: ([query, kind]) => (query ? `Searched for ${quoted(query)} in ${searchedIn(kind)}` : `Looked through the ${searchedIn(kind)}`),
+  read_record: ([name]) => `Read ${quoted(name)}`,
+  read_post: ([name]) => `Read the post ${quoted(name)}`,
+  read_history: ([window]) => `Read the feed${WINDOW_WORDS[window ?? ""] ?? ""}`,
+  read_turns: ([name]) => `Read the turns of ${quoted(name)}`,
+  listed_tasks: ([text]) => (text ? `Listed the tasks matching ${quoted(text)}` : "Listed the tasks"),
+  listed_pools: () => "Listed the pools",
+  read_clock: () => "Checked the time",
+  read_machine: () => `Read how ${THIS_MACHINE_IN_TEXT} is doing`,
+  read_usage: () => "Read the accounts’ usage",
+  read_world: ([query]) => `Looked up what connects to ${quoted(query)}`,
+  read_memory: ([query]) => `Read what Bot remembers about ${quoted(query)}`,
+  counted: ([of]) => `Counted the ${(of ?? "records").replaceAll("_", " ")}`,
+  drafted_watch: ([name]) => `Drafted a watch for ${quoted(name)}`,
+  drafted_reminder: ([name]) => `Drafted a reminder for ${quoted(name)}`,
+  drafted_memory: () => "Drafted something to remember",
+  asked_helper: ([task]) => `Asked a helper about ${quoted(task)}`,
+  noted: () => "Noted something",
+};
+
+/** One finished step's line, from its key and arguments (ADR-0040 §10:
+ * "Searched for “api” in sessions · 3 found"). */
+export function stepWords(step: BotStepLineInfo): string {
+  const said = STEP_WORDS[step.key]?.(step.args) ?? "Read your records";
+  return step.count !== null && step.kind === "tool" ? `${said} · ${step.count} found` : said;
+}
+
+/** The steps the list shows: what read or delegated (the count "N steps"
+ * counts the same), never the model's own thinking or its answer. */
+export function shownStep(step: BotStepLineInfo): boolean {
+  return step.kind === "tool" || step.kind === "sub" || step.kind === "note";
+}
