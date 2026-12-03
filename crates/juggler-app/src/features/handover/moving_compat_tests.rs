@@ -41,34 +41,31 @@ fn terminal(sides: &mut Sides, version: &str) {
     sides.target_place = None;
 }
 
+/// What hides Move once a signed file with `compat`'s values is in
+/// effect (none: Move is offered).
+fn hidden_with(lab: &Lab, compat: serde_json::Value) -> Vec<String> {
+    let now = crate::features::remote_config::pass_with_test_file(&lab.state, compat);
+    assert!(now.file.is_some(), "the signed file verified and is in use");
+    let offer = offer_of(&lab.state, &lab.sides, &Scripted::default());
+    assert!(offer.applies);
+    hidden_by(&offer)
+}
+
 #[test]
 fn a_signed_file_turning_the_app_move_off_leaves_copy_alone_and_says_which_version() {
     clones_on_any_disk();
     let lab = lab();
     let _back = BackToCompiled;
-    let before = offer_of(&lab.state, &lab.sides, &Scripted::default());
-    assert!(before.applies);
-    assert!(hidden_by(&before).is_empty(), "{:?}", before.blocks);
-
-    let now = crate::features::remote_config::pass_with_test_file(
-        &lab.state,
-        serde_json::json!({"claude_app_move_on": false}),
-    );
-    assert!(now.file.is_some(), "the signed file verified and is in use");
-    let offer = offer_of(&lab.state, &lab.sides, &Scripted::default());
-    assert!(offer.applies);
+    assert!(hidden_with(&lab, serde_json::json!({})).is_empty());
     assert_eq!(
-        hidden_by(&offer),
+        hidden_with(&lab, serde_json::json!({"claude_app_move_on": false})),
         [
             "Move for Claude app 5.11492.5 is turned off for now while AI Juggler checks a problem with it. Copy still works"
         ],
         "Move hidden, Copy the switch, the words naming the tool and its version"
     );
-
     // The file fixed (nothing turned off): Move is offered again.
-    crate::features::remote_config::pass_with_test_file(&lab.state, serde_json::json!({}));
-    let again = offer_of(&lab.state, &lab.sides, &Scripted::default());
-    assert!(hidden_by(&again).is_empty(), "{:?}", again.blocks);
+    assert!(hidden_with(&lab, serde_json::json!({})).is_empty());
 }
 
 #[test]
@@ -77,25 +74,11 @@ fn a_signed_file_turning_the_terminal_move_off_leaves_copy_alone_and_says_which_
     let mut lab = lab();
     terminal(&mut lab.sides, "2.1.4");
     let _back = BackToCompiled;
-    let before = offer_of(&lab.state, &lab.sides, &Scripted::default());
-    assert!(before.applies);
-    assert!(hidden_by(&before).is_empty(), "{:?}", before.blocks);
-
+    assert!(hidden_with(&lab, serde_json::json!({})).is_empty());
     // The app's switch alone doesn't touch the terminal's move.
-    crate::features::remote_config::pass_with_test_file(
-        &lab.state,
-        serde_json::json!({"claude_app_move_on": false}),
-    );
-    let other = offer_of(&lab.state, &lab.sides, &Scripted::default());
-    assert!(hidden_by(&other).is_empty(), "{:?}", other.blocks);
-
-    crate::features::remote_config::pass_with_test_file(
-        &lab.state,
-        serde_json::json!({"claude_code_move_on": false}),
-    );
-    let offer = offer_of(&lab.state, &lab.sides, &Scripted::default());
+    assert!(hidden_with(&lab, serde_json::json!({"claude_app_move_on": false})).is_empty());
     assert_eq!(
-        hidden_by(&offer),
+        hidden_with(&lab, serde_json::json!({"claude_code_move_on": false})),
         [
             "Move for Claude Code 2.1.4 is turned off for now while AI Juggler checks a problem with it. Copy still works"
         ]
