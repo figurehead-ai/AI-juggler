@@ -95,6 +95,9 @@ export function useListWindow(options: ListWindowOptions): ListWindow {
   const [version, setVersion] = useState(0);
   const [view, setView] = useState({ top: 0, height: typeof window === "undefined" ? 800 : window.innerHeight });
   const [pill, setPill] = useState(false);
+  /** Bottom edge, at the newest, in a box that doesn't scroll (all of it
+   * fits, or no layout at all): the window is the newest rows. */
+  const [atEnd, setAtEnd] = useState(edge === "bottom");
   /** The row the reader is at, and how far the view's top is into it. */
   const anchor = useRef<{ key: string; delta: number } | null>(null);
   /** Bottom edge: the reader is at the newest. */
@@ -265,6 +268,8 @@ export function useListWindow(options: ListWindowOptions): ListWindow {
     }
     const geo = geometry();
     if (!geo || keys.length === 0) return;
+    const pinned = edge === "bottom" && stuck.current && geo.scrollHeight <= geo.height + 1;
+    if (pinned !== atEnd) setAtEnd(pinned);
     const target = placeOf(geo);
     if (target !== null && Math.abs(target - geo.scrollTop) > 1) {
       scrollTo(target);
@@ -279,7 +284,7 @@ export function useListWindow(options: ListWindowOptions): ListWindow {
     // Every commit that can move rows: the rows, their heights, the view,
     // the space around them, the newest's growth.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [keys, offsets, view, before, after, lastKey, edge, fixed]);
+  }, [keys, offsets, view, before, after, lastKey, edge, fixed, atEnd]);
 
   // Bottom edge: the newest changed while the reader was scrolled up.
   useLayoutEffect(() => {
@@ -289,7 +294,7 @@ export function useListWindow(options: ListWindowOptions): ListWindow {
     if (seen !== null && seen !== lastKey && !stuck.current) setPill(true);
   }, [edge, lastKey]);
 
-  const range = windowRange(offsets, view.top, view.height);
+  const range = windowRange(offsets, atEnd ? Math.max(0, total - view.height) : view.top, view.height);
   const extra: number[] = [];
   if (keep !== null) {
     const index = keys.indexOf(keep);

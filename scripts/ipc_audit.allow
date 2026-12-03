@@ -303,7 +303,6 @@ unbounded conversations_find  # bounded: at most 500 lines a call (find::HITS_MA
 unbounded reply_caps  # bounded: one session's caps; its `/` list at most 200 commands a folder, four folders (claude_commands::PER_FOLDER) (AJ-E3403)
 unbounded reply_files  # bounded: at most 30 files (files::HITS_MAX) (AJ-E3403)
 # 0.5.5 J20: a `Page` command some UI caller reads only the first page of, and why one page is all it shows.
-first-page bot_run_steps  # no screen reads a job's steps yet (A10); the wrapper's default is the first page
 first-page notifications_mutes  # a pool's inspector counts the mutes in one page of 200; the list itself pages (NoticeMutes)
 first-page notifications_page  # the notice openers find a need in the one shared page of 200 needs (A1, A3)
 first-page pools_members  # the Pools screen's cards show a pool's first CARD_MEMBERS members (W19)

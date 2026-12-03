@@ -21,7 +21,7 @@
  * the receipt's surface-2 with hairline dividers; ✓ is the success tone
  * it had. The mock: `AIJuggler-design-refs/bot-harness-054-j23/`.
  */
-import { useEffect, useId, useState, type JSX, type ReactNode } from "react";
+import { useCallback, useId, useState, type JSX, type ReactNode } from "react";
 import { BotDetailsLine, BotSearchAction, BotSearchPointer } from "./BotAnswerParts";
 import { BotUsedMemories } from "./BotMemoryParts";
 import { BotUsageBar } from "./BotUsageBar";
@@ -35,12 +35,13 @@ import { WORDS, lookedWords } from "../../lib/bot-words";
 import { STATUS, byAi, checked, checkedCount, citedCount, elapsedWords, headlineParts, shownStep, stepWords } from "../../lib/bot-status-words";
 import { ask, botState, expandBot, openBot, widenScope } from "../../lib/bot-store";
 import { botRunSteps } from "../../lib/ipc/bot";
+import { useWindowedPages, type PageRequest } from "../../lib/paged";
+import { WindowedList } from "../WindowedList";
 import { useNowWhile } from "../../lib/ai-broker";
 import type { BotRowInfo } from "../../types/generated/BotRowInfo";
 import type { BotStepLineInfo } from "../../types/generated/BotStepLineInfo";
 import type { BotTurnInfo } from "../../types/generated/BotTurnInfo";
 
-const LINK = "rounded-md font-medium text-accent-hi outline-none hover:underline focus-visible:ring-2 focus-visible:ring-accent/60";
 /** Row 3's first action (one fill step) and the rest (no fill). */
 const ACTION_FIRST = "inline-flex h-8 items-center gap-1.5 rounded-lg bg-surface-2 px-3 text-meta font-medium text-ink outline-none hover:bg-surface-3 focus-visible:ring-2 focus-visible:ring-accent/60";
 const ACTION = "inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-meta font-medium text-ink-2 outline-none hover:bg-surface-2 hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60";
@@ -99,53 +100,29 @@ function Cites({ rows }: { rows: readonly BotRowInfo[] }): JSX.Element {
 }
 
 /** A run's finished steps, read when the status line opens (a page at a
- * time, never all at once). */
+ * time, never all at once). 0.5.5 J20: drawn through the shared windowed
+ * list (only the steps in view mounted, at most 10 pages kept). */
 function RunSteps({ run }: { run: string }): JSX.Element {
-  const [steps, setSteps] = useState<BotStepLineInfo[] | null>(null);
-  const [next, setNext] = useState<string | null>(null);
-  useEffect(() => {
-    let live = true;
-    botRunSteps(run).then(
-      (page) => {
-        if (!live) return;
-        setSteps(page.items);
-        setNext(page.next_cursor);
-      },
-      () => live && setSteps([]),
-    );
-    return () => {
-      live = false;
-    };
-  }, [run]);
-  const more = async () => {
-    try {
-      const page = await botRunSteps(run, { cursor: next, limit: null });
-      setSteps((had) => [...(had ?? []), ...page.items]);
-      setNext(page.next_cursor);
-    } catch {
-      setNext(null);
-    }
-  };
-  if (steps === null) return <span className="text-faint">{STATUS.stepsLoading}</span>;
-  const shown = steps.filter(shownStep);
+  const fetchPage = useCallback((request: PageRequest) => botRunSteps(run, request).then((page) => ({ ...page, items: page.items.filter(shownStep), total: null })), [run]);
+  const list = useWindowedPages<BotStepLineInfo>(`bot-run-steps:${run}`, fetchPage, { keyOf: (step) => String(step.seq) });
+  if (list.loading) return <span className="text-faint">{STATUS.stepsLoading}</span>;
   return (
-    <>
-      {shown.length > 0 && (
-        <ol className="flex flex-col gap-1" aria-label={STATUS.stepsLabel} data-testid="bot-steps">
-          {shown.map((step) => (
-            <li key={step.seq} className="grid grid-cols-[14px_minmax(0,1fr)] items-start gap-x-2" data-testid="bot-step">
-              <IconCheck width={12} height={12} strokeWidth={2.25} aria-hidden="true" className="mt-[3px] text-muted" />
-              <span>{stepWords(step)}</span>
-            </li>
-          ))}
-        </ol>
+    <WindowedList
+      list={list}
+      keyOf={(step) => String(step.seq)}
+      label={STATUS.stepsLabel}
+      empty={null}
+      rowHeight={22}
+      maxHeight="min(20rem, 40vh)"
+      bare
+      testId="bot-steps"
+      renderRow={(step) => (
+        <span className="grid grid-cols-[14px_minmax(0,1fr)] items-start gap-x-2 py-0.5" data-testid="bot-step">
+          <IconCheck width={12} height={12} strokeWidth={2.25} aria-hidden="true" className="mt-[3px] text-muted" />
+          <span>{stepWords(step)}</span>
+        </span>
       )}
-      {next && (
-        <button type="button" className={"self-start " + LINK} onClick={() => void more()}>
-          {STATUS.moreSteps}
-        </button>
-      )}
-    </>
+    />
   );
 }
 

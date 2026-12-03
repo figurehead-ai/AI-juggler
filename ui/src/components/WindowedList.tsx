@@ -64,13 +64,17 @@ export type WindowedListProps<T> = {
    * them, in a box without an edge (the session lists). The other lists
    * keep their rules until their screen's calm pass. */
   calm?: boolean;
+  /** J20: no box and no rules (a short list inside a line of text, as a
+   * Bot run's steps). */
+  bare?: boolean;
   className?: string;
   testId?: string;
 };
 
 /** The list's box and the rule between its rows: none for plain rows;
  * a calm list's box has no edge and its rows no rule (AJ-E3609). */
-function listLook(plain: boolean, calm: boolean): { frame: string; rule: string } {
+function listLook(plain: boolean, calm: boolean, bare = false): { frame: string; rule: string } {
+  if (bare) return { frame: "", rule: "" };
   if (plain) return { frame: "overflow-hidden", rule: "border-t border-hairline/60 first:border-t-0" };
   if (calm) return { frame: "overflow-hidden rounded-xl border border-frame bg-surface", rule: "" };
   return { frame: "overflow-hidden rounded-xl border border-hairline bg-surface", rule: "border-t border-hairline/60 first:border-t-0" };
@@ -80,7 +84,7 @@ type Shown<T> = Required<Pick<WindowedListProps<T>, "rowHeight" | "fixed" | "ske
 
 export function WindowedList<T>(props: WindowedListProps<T>): JSX.Element {
   const shown: Shown<T> = { rowHeight: 44, fixed: false, skeletonRows: 6, plain: false, calm: false, className: "", testId: "paged-list", ...props };
-  const { frame, rule } = listLook(shown.plain, shown.calm);
+  const { frame, rule } = listLook(shown.plain, shown.calm, shown.bare);
   const { list } = shown;
   if (list.loading || list.items.length === 0) return <ListStates {...shown} frame={frame} rule={rule} />;
   return <WindowedRows {...shown} frame={frame} rule={rule} />;

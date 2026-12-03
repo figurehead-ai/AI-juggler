@@ -204,7 +204,8 @@ def first_page_only(ui: Path, paged: set[str]) -> set[str]:
                 wrappers[owner[-1]] = name
     for text in texts.values():
         for wrapper, name in wrappers.items():
-            for match in re.finditer(r"(?<![\w$.])" + re.escape(wrapper) + r"\s*\(", text):
+            # A call, not the wrapper's own declaration (its default page).
+            for match in re.finditer(r"(?<![\w$.])(?<!function )" + re.escape(wrapper) + r"\s*\(", text):
                 if re.search(r"\bcursor\s*:\s*null\b", call_args(text, match.end() - 1)):
                     found.add(name)
     return found

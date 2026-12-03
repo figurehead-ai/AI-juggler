@@ -11,8 +11,6 @@ ui/src/components/NoticeMutes.tsx:list.items  # J20 A2: muted senders, set by th
 ui/src/components/PortMap.tsx:info.rows  # J20 W16 (step 9): listening ports, port_inventory (TO PAGE)
 ui/src/components/SwitchGraph.tsx:trailingFailed  # J20 U7 (step 9): one graph node's failed switches, of switch_graph_overview (TO PAGE)
 ui/src/components/SwitchGraph.tsx:works  # J20 U7 (step 9): a project's switch history, switch_graph_overview (TO PAGE)
-ui/src/components/bot/BotConversation.tsx:bot.turns  # J20 S2 (step 4): Bot's thread, never pruned
-ui/src/components/bot/BotStatus.tsx:shown  # J20 A10 (step 4, with Bot's thread): a Bot job's steps, read by cursor with Load more, all mounted
 ui/src/components/bot/BotMemories.tsx:items  # J20 A9 (step 8): What Bot remembers, at most 400 today; paged before D-169's learned memory
 ui/src/components/switch/MovesDoor.tsx:moves  # J20 U6 (step 9): moves, the first page only, filtered in the UI
 ui/src/components/watches/RemindersSection.tsx:list.items  # J20 A7 (step 9): reminders, hundreds at most
