@@ -447,7 +447,8 @@ test.describe("the stand-up feed", () => {
           if (state.name === "standup-ai") {
             await expect(page.getByTestId("feed-summary-line").first()).toHaveText(LINES.parser.line);
           } else {
-            await expect(page.getByTestId("feed-meta-title").first()).toHaveText("Date parser");
+            // 0.5.5 (D-169): the title the lead said is the head's name.
+            await expect(page.getByTestId("feed-head-name").first()).toHaveText("Date parser");
             expect(sentences[0]).toBe("Rewrote the date parser so it reads ISO week dates. 4 files changed, and all 92 tests pass. Finished; nothing waits on you.");
           }
         }
