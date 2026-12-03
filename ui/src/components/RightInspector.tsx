@@ -554,7 +554,10 @@ function InstanceOverview(props: PanelProps) {
         // R2: its 280 px floor is for the stacked page only; beside the
         // side column the page's height decides (`@4xl/session`).
         <Card className="min-h-[280px] flex-1 overflow-hidden bg-[#05070b] p-0 @4xl/session:min-h-0">
-          <TerminalView id={terminalId} title={terminalTitle ?? session.account_label} status={session.status} rule={session.attention?.rule ?? null} />
+          {/* 0.5.5 J20 (S9): a terminal not shown (another tab is) is let
+              go, its scrollback with it; shown again, it replays the
+              session's output ring as a terminal opening does. */}
+          {props.visible ? <TerminalView id={terminalId} title={terminalTitle ?? session.account_label} status={session.status} rule={session.attention?.rule ?? null} /> : <div className="h-full" data-testid="terminal-away" />}
         </Card>
       );
       return (
