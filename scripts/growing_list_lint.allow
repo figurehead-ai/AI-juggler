@@ -23,7 +23,6 @@ ui/src/pages/tasks/TaskView.tsx:detail.history  # bounded: tasks_detail's 20 new
 ui/src/pages/tasks/TaskView.tsx:detail.sessions  # bounded: tasks_detail's 50 sessions (W13)
 ui/src/pages/tasks/TaskView.tsx:detail.threads  # bounded: tasks_detail's 10 threads (W13)
 ui/src/screens/processes/GroupCleanupSheet.tsx:lines  # bounded: one session's processes to stop, one page of 200
-ui/src/screens/processes/HistoryView.tsx:items  # J20 W15 (step 7): cleanup history
 ui/src/screens/projects/ProjectsScreen.tsx:page  # J20 W20 (step 9): projects, 40 and Show more over projects_list (TO PAGE)
 ui/src/screens/settings/ScheduledWorkSection.tsx:rows  # bounded: the app's scheduled work, its first page of 50 (A8)
 ui/src/screens/tasks/TaskBoard.tsx:pools  # bounded: one plan a pool (the pools there are); each plan's tree is windowed (J20 W10)

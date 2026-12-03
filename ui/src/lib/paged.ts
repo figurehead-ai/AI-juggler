@@ -219,7 +219,8 @@ export function usePagedList<T>(key: string | null, fetchPage: FetchPage<T>, opt
       setState((now) => (now.key === key ? { ...now, stale: now.entry !== null, error: null } : now));
       // AJ-E1552: within the read deadline, or it failed (logged): never a
       // skeleton for ever.
-      readSpans(key ?? "a list", fetchRef.current, cursor, want).then(
+      // One page shown (or none yet): one read, as the backend pages it.
+      readSpans(key ?? "a list", fetchRef.current, cursor, want, shownRows <= pageSize).then(
         ({ spans, total }) => {
           if (generation.current !== mine) return;
           // A newer read under the key is shown already: this one is older.

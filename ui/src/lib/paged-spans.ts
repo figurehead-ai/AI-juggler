@@ -68,8 +68,8 @@ export function trimmed<T>(entry: Entry<T>, maxRows: number | null, from: "top" 
 }
 
 /** Rows read from `cursor` on, `want` of them at most, in reads of at
- * most `MAX_PAGE`: one page each, in order. */
-export async function readSpans<T>(what: string, fetch: FetchPage<T>, cursor: string | null, want: number): Promise<{ spans: Span<T>[]; total: number | null }> {
+ * most `MAX_PAGE`: one page each, in order (`once`: one read only). */
+export async function readSpans<T>(what: string, fetch: FetchPage<T>, cursor: string | null, want: number, once = false): Promise<{ spans: Span<T>[]; total: number | null }> {
   const spans: Span<T>[] = [];
   let at = cursor;
   let read = 0;
@@ -81,7 +81,7 @@ export async function readSpans<T>(what: string, fetch: FetchPage<T>, cursor: st
     total = page.total ?? total;
     read += page.items.length;
     at = page.next_cursor;
-    if (page.items.length === 0) break;
+    if (page.items.length === 0 || once) break;
   } while (at !== null && read < want);
   return { spans, total };
 }

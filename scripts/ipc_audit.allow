@@ -308,8 +308,7 @@ unbounded reply_files  # bounded: at most 30 files (files::HITS_MAX) (AJ-E3403)
 first-page notifications_mutes  # a pool's inspector counts the mutes in one page of 200; the list itself pages (NoticeMutes)
 first-page notifications_page  # the notice openers find a need in the one shared page of 200 needs (A1, A3)
 first-page pools_members  # the Pools screen's cards show a pool's first CARD_MEMBERS members (W19)
-first-page processes_history  # J20 W15 (step 7): cleanup history's first page, then Load more
-first-page processes_page  # J20 W14 (step 7): Processes reads every loaded page again from the start on each change; the cleanup sheet reads one session's first 200
+first-page processes_page  # the cleanup sheet reads one session's first 200, and Processes' first view is read ahead after first paint (one page); the list itself pages by cursor, at most 10 kept (J20 W14)
 first-page schedule_list  # Settings › Scheduled work shows the app's first 50 (A8: few)
 first-page sessions_history  # whether a session has any history: one row
 first-page sessions_page  # the app's last used session: one row

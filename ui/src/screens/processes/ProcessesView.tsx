@@ -137,7 +137,7 @@ export function ProcessesView({
       }),
     [view, sessionId, scope, filters, words, expanded, collapsed],
   );
-  const { rows, total, counts, degraded, loading, current, error, hasMore, loadMore, refresh: reread } = useProcessRows(query);
+  const { rows, total, counts, degraded, loading, current, error, hasMore, loadMore, refresh: reread, skipped, loadBefore } = useProcessRows(query);
   // AJ-E1552: the list's skeleton only while it loads; a read that fails
   // or runs past its deadline is an error with Retry (`round` restarts the
   // clock). The tree says its own empty words.
@@ -280,6 +280,8 @@ export function ProcessesView({
           }
           hasMore={hasMore}
           onNearEnd={loadMore}
+          skipped={skipped}
+          onNearStart={loadBefore}
           height={height}
           empty={empty}
           onSubagent={embedded ? (id) => openSubagents({ subagent: id }) : undefined}
