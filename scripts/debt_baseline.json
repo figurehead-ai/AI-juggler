@@ -663,7 +663,7 @@
   "jscpd:lines": 6
  },
  "crates/pages/subagents/SubagentTree.tsx": {
-  "jscpd:lines": 28
+  "jscpd:lines": 15
  },
  "crates/pages/subscription/SubscriptionPage.tsx": {
   "jscpd:lines": 17
@@ -681,7 +681,7 @@
   "jscpd:lines": 6
  },
  "crates/screens/processes/ProcessTree.tsx": {
-  "jscpd:lines": 30
+  "jscpd:lines": 16
  },
  "ui/src/components/AppIcon.tsx": {
   "knip:exports": 1
