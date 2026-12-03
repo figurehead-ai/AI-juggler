@@ -119,12 +119,19 @@ Home's feed has two summaries, and they are not the same thing:
   one name are told apart as "api (1)" and "api (2)". Turn its
   notification on under **The digest** above.
 
+<!-- 0.5.5: lands with ADR-0042 -->
+With AI on this Mac, Bot reports replace the digest: one post across
+every account, when something important happens, at your times, or after
+enough progress. See [Bot reports](home-feed.md#bot-reports).
+
 ## Watches you set
 
 A watch tells you when something you picked happens: a session finishes,
 asks you, looks stuck or fails; an app, a project, a pool or an account
 does something you chose. A watch only tells you. It never sends, stops
 or approves anything.
+[Watches](watches.md) says more, and [Reminders](reminders.md) covers
+being told at a time you pick.
 
 - **Make one** on the **Watches** page (**New watch**), from **Watch…** on
   a session, or by asking Bot ("tell me when api finishes"); Bot shows the

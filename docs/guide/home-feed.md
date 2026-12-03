@@ -1,0 +1,136 @@
+# Home's feed
+
+Home (⌘0) tells you what your agents did, the way a teammate would at a
+stand-up: "finished the login fix, tests pass, one thing left". What needs
+you stays pinned at the top. Under it, the feed: one post per piece of
+work, newest first, across every app and account. Posts are kept for 30
+days.
+
+## What needs you, pinned on top
+
+The top of Home lists what needs you now: a session that asks you
+something or looks stuck, a usage limit reached, finished work to review,
+a sign-in. It is the same list and count as the bell's
+[Needs you](notifications.md). Each row offers its next step, such as
+**Reply…** (R), **Open its page**, **Switch account…** (H) or a snooze
+(S). Filters never hide it. When nothing waits: "All clear".
+
+## What a post shows
+
+<!-- 0.5.5: lands with ADR-0042 -->
+
+Each post has the app's logo, then "name · app · time", then what
+happened, then its actions. Posts sit on the page itself, divided by thin
+lines, on a darker reading surface in dark mode so long text is easy to
+read.
+
+- **A finished turn** says what the session did, in a line written by AI
+  where this Mac can run it, tagged **AI**. **Show its words** shows the
+  agent's own reply. A turn that changed files lists them with the lines
+  added and removed; the folded **Turn review** says what changed in each.
+- **Commits and pull requests:** a turn that committed or opened a pull
+  request says so, with a card for it: who opened it, whether Auto-fix is
+  watching its checks, and later **Merged** or **Closed without a merge**,
+  with a link.
+- **Several sessions at once** are one post ("finished 4 sessions in
+  shop"), with **Show all**.
+- **Switches, limits and this Mac:** a switch, an account out of room or
+  with room again, a crash AI Juggler restarted, an update.
+
+## A post's actions
+
+Hover a post, or move to it with **J** and **K**:
+
+- **Open** (↩): the session, task, pool or account it's about.
+- **More like this** (L) and **Less like this** (M): show more or fewer
+  posts of that kind, for that app and project. Once you've chosen, the
+  arrow's tip reads **Why am I seeing this?**, with **Undo**. Your choices
+  are kept in [What Bot remembers](bot.md#what-bot-remembers).
+- **Remind me:** a reminder about it later. See [Reminders](reminders.md).
+- **Follow:** a [watch](watches.md) on what the post is about, for what it
+  can report. **Following** opens its watches.
+- **Ask Bot:** opens [Bot](bot.md) about this post.
+- **This is wrong** beside a line written by AI tells AI Juggler so. Your
+  mark stays on this Mac.
+
+## Filters
+
+<!-- 0.5.5: lands with ADR-0042 -->
+
+The row above the feed chooses what it shows. Your choice is remembered.
+
+- **Bot reports** (the default): only [Bot reports](#bot-reports), the
+  calm view of everything at once.
+- **All:** every post.
+- **Needs you**, **Sessions**, **Tasks**, **Pools**, **Switches &
+  limits** and **This Mac:** one kind each.
+- **Running**, **Finished** and **Failed:** posts in that state, each with
+  its count today.
+- **Showing:** one app, account, project or pool. The ones in your feed
+  most come first; **Every app** shows them all again.
+- **⋯:** **Include my actions** (what you did yourself), **Mark all read**
+  (clears the new dots), and under Sessions **Mark all reviewed**.
+
+Without AI on this Mac, Bot doesn't write reports: there is no Bot reports
+filter, and the feed opens on All.
+
+## Bot reports
+
+<!-- 0.5.5: lands with ADR-0042 -->
+
+A Bot report is one post that sums up, across every account, app and
+project, what happened since the last one: what needs you, what stopped,
+what finished, what moved. Seven agents and three accounts are one report,
+not ten posts.
+
+**When a report is written:** whichever comes first:
+
+- **Something important:** a session crashed, failed or looks stuck, a
+  question waited 10 minutes (at once when it's about something you care
+  about), an account ran out, or a pool stopped making progress. A burst
+  of these is one report.
+- **Your times:** 9:00 AM, 1:00 PM and 6:00 PM by default. A time with
+  nothing new posts nothing.
+- **Enough progress:** enough finished turns, closed tasks, ended sessions
+  and merged pull requests have added up.
+
+There are at least 20 minutes between two reports (5 for something
+important), and at most 12 a day. No reports are written in your quiet
+hours or while you're away: the first one after covers the whole time.
+
+**What a report says:** first what needs you, in AI Juggler's own words
+("web-app asks you: which migration to keep"). Then up to three sentences
+by Bot, each linked to the records it rests on. **Show more** has a line
+per project. "Checked against 23 records" at its foot opens what Bot
+read. A report is tagged **Written by AI**, and a sentence that doesn't
+match your records is left out. If too little passes, no report is posted:
+a quiet line says "No report for 1:00 PM · what happened is under All".
+
+**Its actions:** **Useful**, **Not useful**, **Less like this**, **Pin**
+(keeps it on top of Bot reports until you unpin it), **This is wrong** on
+each sentence, and **Ask Bot** ("why did you say web-app stopped?").
+
+**Change how Bot reports** by telling Bot: "only web-app", "keep them
+short", "a report at 8 on weekdays". See
+[How Bot reports](bot.md#how-bot-reports). Bot also learns from which
+reports you open, pin or skip; see
+[Bot learns from what you do](bot.md#bot-learns-from-what-you-do).
+
+**A notification for each report** is off by default: turn on **Bot
+reports** in Settings › Notifications. It says only counts and names
+("Bot report · 3 finished · 1 needs you"). Your report times are listed in
+Settings › Advanced › **Scheduled work**.
+
+## While you were away
+
+When you come back, a card at the top says what happened since you last
+looked: counts by kind, and the few things that matter most. **Show all**
+opens the rest in place; **Mark all seen** moves its line to now.
+
+## Keys on Home
+
+**J** and **K** (or ↓ and ↑) move between rows, **↩** opens one, **A**
+runs its action, **R** replies, **H** continues it in another app, **S**
+snoozes, **E** archives an ended row, **L** and **M** are more or less
+like this. **Page Down** and **Page Up** go post by post. Press **?** for
+every shortcut.

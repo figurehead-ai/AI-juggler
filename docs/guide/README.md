@@ -12,9 +12,17 @@
 
 **Everyday use**
 
+- [Home's feed](home-feed.md): what needs you, pinned on top, then what
+  your agents did; a post's actions, the filters, Bot reports, and While
+  you were away.
 - [What's open, and getting to it](whats-open.md): what the list on the
   left shows, its apps, Go to it, View, Last messages, and Settings ›
   Desktop apps.
+- [Search (⌘K)](search.md): finding any session, app, project, account or
+  setting, running an action, or going to a screen.
+- [Bot](bot.md): asking about your work (⌘J), how an answer shows, "This is
+  wrong", what Bot remembers, how Bot reports and learns, and what it never
+  does.
 - [What the colours mean](colours.md): the four levels (Broken, Needs
   you, To review, Calm), what is counted, and why app icons stay in full
   colour.
@@ -25,6 +33,8 @@
 - [Accounts and apps](accounts.md): an account is a subscription, an app
   is one app in one of its profiles; adding an app, starting it with your
   usual settings, the default app and launch settings.
+- [Projects](projects.md): every folder you work in, starting a new one,
+  a project's page and its menu.
 - [Usage and limits](usage-and-limits.md): what the numbers mean, "Not
   measured yet", and measuring Claude limits for sessions started elsewhere.
 - [Switch account](switching.md): carrying a conversation to
@@ -37,6 +47,10 @@
   behind, stopping a process after a check, and automatic cleanup.
 - [Notifications](notifications.md): being told when a session needs you,
   while you're in another app.
+- [Watches](watches.md): being told when something you picked happens,
+  making one yourself or by asking Bot, once or until you stop it.
+- [Reminders](reminders.md): Remind me on a post, "remind me…" to Bot, your
+  reminders, and Settings › Advanced › Scheduled work.
 - [Keep work going](keep-work-going.md): restarting crashed sessions,
   keeping the Mac awake, closing the window and quitting, reopening after
   a crash, opening at login.
