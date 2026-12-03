@@ -28,7 +28,7 @@ export const JOB_ROWS: readonly ModelJob[] = ["review", "chat", "attention", "fe
 
 /** The verdict a job is routed on: Bot reports ride the digest's
  * (ADR-0042 §3). */
-export function verdictJob(job: ModelJob | "report"): ModelJob {
+function verdictJob(job: ModelJob | "report"): ModelJob {
   return job === "report" ? "digest" : job;
 }
 
