@@ -15,9 +15,7 @@ ui/src/components/switch/MovesDoor.tsx:moves  # J20 U6 (step 9): moves, the firs
 ui/src/components/watches/RemindersSection.tsx:list.items  # J20 A7 (step 9): reminders, hundreds at most
 ui/src/components/watches/WatchesLists.tsx:ended.items  # J20 A6 (step 9): ended watches, hundreds over months
 ui/src/pages/SessionsList.tsx:shown  # bounded: the plain list a page holds whole (LIST_SHOWN until Show all); the paged one draws through WindowedList
-ui/src/pages/messages/MessagesView.tsx:shown  # J20 S7 (step 5): a pool's threads
-ui/src/pages/messages/SharedDocs.tsx:docs  # J20 S8 (step 5): a pool's shared documents
-ui/src/pages/messages/ThreadView.tsx:messages  # J20 S6 (step 5): a thread's messages
+ui/src/pages/messages/ThreadView.tsx:asks  # bounded: the asks that hold one message (one per ask); the thread's messages draw through the shared window
 ui/src/pages/pool/CanvasEdges.tsx:drawn  # bounded: the edges among at most 200 nodes (W17, MOST_NODES)
 ui/src/pages/pool/InspectNode.tsx:tasks.tasks  # bounded: a member's first TASKS_SHOWN tasks, one page
 ui/src/pages/pool/PoolUsage.tsx:used.rows  # bounded: a pool's members' usage this week, a row a member

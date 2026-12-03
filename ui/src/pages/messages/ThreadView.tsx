@@ -16,10 +16,15 @@
  *
  * The header pauses, stops or resumes the thread (resuming resets its
  * count of agent messages in a row). Earlier messages load a page at a
- * time; a reply goes at the bottom.
+ * time; a reply goes at the bottom. 0.5.5 J20 (S6): read through the
+ * shared paged list (at most 10 pages kept, the ones let go read again by
+ * their cursor) and drawn through the shared window (only the messages in
+ * view mounted).
  */
-import { useEffect, useState, type JSX } from "react";
-import { useRetriedRead } from "../../lib/loading";
+import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from "react";
+import { usePagedState } from "../../lib/paged-state";
+import { useWindowedPages, type PageRequest } from "../../lib/paged";
+import { useListWindow } from "../../lib/use-list-window";
 import { LoadingState } from "../../components/LoadingState";
 import { loadingPart } from "../../lib/lazy";
 import { Button } from "../../components/primitives";
@@ -79,7 +84,7 @@ function Bubble({ message, now, onDeliver, busy, held, onAnswer }: { message: Me
   const you = message.from_kind === "user";
   const asks = message.kind === "question" && message.recipients.some((r) => r.name === "You");
   return (
-    <li className={"flex max-w-[min(88%,720px)] flex-col gap-1.5 " + (you ? "ml-auto items-end" : "items-start")} data-testid="message-bubble" data-from={message.from_kind}>
+    <li className={"flex max-w-[min(88%,720px)] flex-col gap-1.5 " + (you ? "ml-auto items-end" : "items-start")} data-row-key={message.id} data-testid="message-bubble" data-from={message.from_kind}>
       <div className={"flex flex-wrap items-baseline gap-x-2 gap-y-0.5 " + (you ? "justify-end" : "")}>
         {/* 0.5.1 F66: an ask is said by its amber mark and name, not a fill. */}
         <span className={"inline-flex items-center gap-1.5 text-meta font-semibold " + (asks ? "text-warning" : "text-ink")} data-testid="message-from">
@@ -130,42 +135,42 @@ function Bubble({ message, now, onDeliver, busy, held, onAnswer }: { message: Me
   );
 }
 
+/** A message's height before it's drawn (px). */
+const BUBBLE_PX = 96;
+
 export function ThreadView({ threadId, poolId, members, now }: { threadId: string; poolId: string; members: Member[]; now: number }): JSX.Element {
-  const [page, setPage] = useState<ThreadPage | null>(null);
-  const [earlier, setEarlier] = useState<MessageInfo[]>([]);
-  const [more, setMore] = useState<string | null>(null);
+  const [thread, setThread] = useState<ThreadPage["thread"] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Its pages newest first, each page's messages newest first: Load more
+  // reads the older ones; the thread itself rides on the newest page.
+  const fetchPage = useCallback(
+    (request: PageRequest) =>
+      // Its first read is a loading part (lib/lazy): a capture waits for it.
+      (request.cursor === null ? loadingPart(messagesThread(threadId)) : messagesThread(threadId, request.cursor)).then((page) => {
+        if (request.cursor === null) setThread(page.thread);
+        return { items: [...page.messages].reverse(), next_cursor: page.earlier, total: null };
+      }),
+    [threadId],
+  );
+  const list = useWindowedPages<MessageInfo>(`messages-thread:${threadId}`, fetchPage, { pageSize: 30, keyOf: (message) => message.id });
   // AJ-E1552: the thread's own read failure, and its Retry.
-  const { setFailed, round, retry, ...shown } = useRetriedRead(page, "this thread", { isEmpty: () => false });
+  const shown = usePagedState({ ...list, loading: list.loading || (thread === null && list.error === null), items: thread ? [thread] : [] }, "this thread");
+  const { refresh } = list;
+  useEffect(() => onMessagesChanged(refresh), [refresh]);
+  const shownPage = useCallback((next: ThreadPage) => {
+    setThread(next.thread);
+    refresh();
+  }, [refresh]);
   // The asks that hold a message here (Needs you's list, kept current).
   const needs = useMessageNeeds();
-
-  useEffect(() => {
-    let alive = true;
-    setPage(null);
-    setEarlier([]);
-    // Its first read is a loading part (lib/lazy): a capture waits for it.
-    const read = (first = false) =>
-      void (first ? loadingPart(messagesThread(threadId)) : messagesThread(threadId)).then(
-        (next) => {
-          if (!alive) return;
-          setFailed(undefined);
-          setPage(next);
-          setMore((was) => was ?? next.earlier);
-        },
-        (cause: unknown) => alive && setFailed(cause),
-      );
-    setMore(null);
-    read(true);
-    const off = onMessagesChanged(() => read());
-    return () => {
-      alive = false;
-      off();
-    };
-    // `round` is a Retry: it reads again.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [threadId, round]);
+  // Oldest first, as a conversation reads.
+  const messages = useMemo(() => [...list.items].reverse(), [list.items]);
+  const listRef = useRef<HTMLOListElement | null>(null);
+  const box = useRef<HTMLElement | null>(null);
+  const keys = useMemo(() => messages.map((message) => message.id), [messages]);
+  const estimate = useCallback(() => BUBBLE_PX, []);
+  const win = useListWindow({ keys, estimate, gap: 16, edge: "top", box, own: false, list: listRef, keyAttr: "rowKey" });
 
   const act = (run: () => Promise<ThreadPage>) => {
     setBusy(true);
@@ -173,7 +178,7 @@ export function ThreadView({ threadId, poolId, members, now }: { threadId: strin
     void run().then(
       (next) => {
         setBusy(false);
-        setPage(next);
+        shownPage(next);
       },
       (cause) => {
         setBusy(false);
@@ -193,15 +198,7 @@ export function ThreadView({ threadId, poolId, members, now }: { threadId: strin
     );
   };
   const asksOf = (messageId: string) => needs.filter((need) => (need.kind === "ask" || need.kind === "deliver") && need.ask_id !== null && need.message_id === messageId);
-  const loadEarlier = () => {
-    if (!more) return;
-    void messagesThread(threadId, more).then((older) => {
-      setEarlier((was) => [...older.messages, ...was]);
-      setMore(older.earlier);
-    });
-  };
-
-  if (!page) {
+  if (!thread) {
     return (
       <LoadingState
         state={shown.state}
@@ -214,15 +211,19 @@ export function ThreadView({ threadId, poolId, members, now }: { threadId: strin
           </output>
         }
         empty={null}
-        onRetry={retry}
+        onRetry={refresh}
       >
         {null}
       </LoadingState>
     );
   }
-  const { thread } = page;
   const hops = hopWords(thread.hop, thread.hop_cap);
-  const messages = [...earlier, ...page.messages];
+  const skipped = list.skipped ?? 0;
+  const drawn: JSX.Element[] = [];
+  for (let index = win.from; index < win.to; index += 1) {
+    const message = messages[index]!;
+    drawn.push(<Bubble key={message.id} message={message} now={now} busy={busy} held={asksOf(message.id)} onAnswer={answer} onDeliver={(recipient) => act(() => messagesDeliver(message.id, recipient))} />);
+  }
   return (
     <section className="flex min-w-0 flex-col gap-4" aria-labelledby={`thread-${thread.id}`} data-testid="thread-view">
       <header className="flex flex-wrap items-start justify-between gap-3 border-b border-hairline/60 pb-3">
@@ -268,23 +269,26 @@ export function ThreadView({ threadId, poolId, members, now }: { threadId: strin
           {THREAD_WORDS[thread.state]}: {thread.state_reason}. {thread.state === "paused" ? "No agent can write here or be woken by it until you resume it." : "Agents can't write here any more."}
         </p>
       )}
-      {more && (
-        <Button size="sm" variant="ghost" className="self-center" onClick={loadEarlier} data-testid="thread-earlier">
-          Show earlier messages
+      {list.hasMore && (
+        <Button size="sm" variant="ghost" className="self-center" onClick={list.loadMore} disabled={list.loadingMore} data-testid="thread-earlier">
+          {list.loadingMore ? "Loading earlier messages…" : "Show earlier messages"}
         </Button>
       )}
-      <ol className="flex flex-col gap-4" aria-label={`Messages in ${thread.subject}`}>
-        {messages.map((message) => (
-          <Bubble key={message.id} message={message} now={now} busy={busy} held={asksOf(message.id)} onAnswer={answer} onDeliver={(recipient) => act(() => messagesDeliver(message.id, recipient))} />
-        ))}
+      <ol ref={listRef} className="flex flex-col gap-4" style={{ paddingTop: win.padTop, paddingBottom: win.padBottom }} aria-label={`Messages in ${thread.subject}`} data-messages-kept={messages.length}>
+        {drawn}
       </ol>
+      {skipped > 0 && list.loadBefore && (
+        <Button size="sm" variant="ghost" className="self-center" onClick={list.loadBefore} disabled={list.loadingBefore} data-testid="thread-later">
+          {list.loadingBefore ? "Loading later messages…" : "Show later messages"}
+        </Button>
+      )}
       <p className="text-label text-muted">An agent's message is its own words: it can't approve anything or change settings.</p>
       {error && (
         <p role="alert" className="text-meta text-danger">
           {error}
         </p>
       )}
-      {thread.state !== "stopped" && <Compose poolId={poolId} members={members} threadId={thread.id} onSent={setPage} />}
+      {thread.state !== "stopped" && <Compose poolId={poolId} members={members} threadId={thread.id} onSent={shownPage} />}
     </section>
   );
 }

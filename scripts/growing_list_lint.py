@@ -61,8 +61,6 @@ MAP_OR_EMPTY = re.compile(r"\(\s*([A-Za-z_$][\w$]*(?:\??\.[A-Za-z_$][\w$]*)*)\s*
 # Lists that reach a file through its props, by name (the stores' and
 # the messages pages' own lists, J20 §5.5's source list).
 NAMED: dict[str, set[str]] = {
-    "ui/src/pages/messages/ThreadView.tsx": {"messages"},
-    "ui/src/components/ReplayDialog.tsx": {"turns"},
     "ui/src/components/bot/BotMemories.tsx": {"items"},
     "ui/src/screens/projects/ProjectsScreen.tsx": {"page"},
     "ui/src/components/HomeFeedAway.tsx": {"things"},

@@ -1685,8 +1685,7 @@
   "typescript(no-unsafe-type-assertion)": 3
  },
  "src/pages/messages/MessagesView.tsx": {
-  "jsx-a11y(prefer-tag-over-role)": 1,
-  "typescript(consistent-return)": 1
+  "jsx-a11y(prefer-tag-over-role)": 1
  },
  "src/pages/messages/SharedDocs.tsx": {
   "jsx-a11y(no-noninteractive-tabindex)": 1

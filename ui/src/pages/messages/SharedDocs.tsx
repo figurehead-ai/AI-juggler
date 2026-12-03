@@ -2,12 +2,15 @@
  * E18 (AJ-E1804) — the documents agents shared with a pool: who shared
  * each, when, and what redaction found in it, said as packs say it (the
  * same "withheld" words). Opening one shows its text as stored, read-only.
- * Twenty at a time.
+ * Twenty at a time. 0.5.5 J20 (S8): read through the shared windowed
+ * list (only the documents in view drawn, at most 10 pages kept).
  */
-import { useEffect, useState, type JSX } from "react";
+import { useCallback, useEffect, useState, type JSX } from "react";
 import { Button } from "../../components/primitives";
 import { errorText } from "../../lib/bridge";
-import { useRetriedRead } from "../../lib/loading";
+import { usePagedState } from "../../lib/paged-state";
+import { useWindowedPages, type PageRequest } from "../../lib/paged";
+import { WindowedList } from "../../components/WindowedList";
 import { LoadingState } from "../../components/LoadingState";
 import { ago } from "../../lib/time-words";
 import { messagesDoc, messagesDocs, onMessagesChanged, type DocContent, type DocInfo } from "../../lib/ipc/messages";
@@ -22,28 +25,14 @@ export function withheldWords(doc: DocInfo): string {
 }
 
 export function SharedDocs({ poolId, now }: { poolId: string; now: number }): JSX.Element {
-  const [docs, setDocs] = useState<DocInfo[] | null>(null);
-  const [next, setNext] = useState<string | null>(null);
   const [open, setOpen] = useState<DocContent | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const fetchPage = useCallback((request: PageRequest) => messagesDocs(poolId, request.cursor).then((page) => ({ items: page.docs, next_cursor: page.next, total: null })), [poolId]);
+  const docs = useWindowedPages<DocInfo>(`messages-docs:${poolId}`, fetchPage, { pageSize: 20, keyOf: (doc) => doc.id });
   // AJ-E1552: the list's read failure, and its Retry.
-  const { setFailed, round, retry, ...list } = useRetriedRead(docs, "the shared documents");
-  useEffect(() => {
-    let alive = true;
-    const read = () =>
-      void messagesDocs(poolId).then(
-        (page) => alive && (setFailed(undefined), setDocs(page.docs), setNext(page.next)),
-        (cause: unknown) => alive && setFailed(cause),
-      );
-    read();
-    const off = onMessagesChanged(read);
-    return () => {
-      alive = false;
-      off();
-    };
-    // `round` is a Retry: it reads again.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [poolId, round]);
+  const list = usePagedState(docs, "the shared documents");
+  const { refresh } = docs;
+  useEffect(() => onMessagesChanged(refresh), [refresh]);
   const show = (doc: DocInfo) =>
     void messagesDoc(poolId, doc.id).then(
       (content) => setOpen(content),
@@ -64,11 +53,18 @@ export function SharedDocs({ poolId, now }: { poolId: string; now: number }): JS
             None yet. When an agent shares a document with this pool, it shows here, with any secrets handled as you chose for handovers.
           </p>
         }
-        onRetry={retry}
+        onRetry={docs.refresh}
       >
-        <ul className="flex flex-col divide-y divide-hairline/60 rounded-xl border border-hairline">
-          {(docs ?? []).map((doc) => (
-            <li key={doc.id} className="flex flex-wrap items-center gap-3 px-3 py-2.5" data-testid="shared-doc">
+        <WindowedList
+          list={docs}
+          keyOf={(doc) => doc.id}
+          label="Shared documents"
+          empty={null}
+          rowHeight={58}
+          maxHeight="min(28rem, 60vh)"
+          testId="shared-docs-list"
+          renderRow={(doc) => (
+            <div className="flex flex-wrap items-center gap-3 px-3 py-2.5" data-testid="shared-doc">
               <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className="truncate font-mono text-meta text-ink">{doc.name}</span>
                 <span className="text-label text-muted">
@@ -82,15 +78,10 @@ export function SharedDocs({ poolId, now }: { poolId: string; now: number }): JS
                 Read
                 <span className="sr-only"> {doc.name}</span>
               </Button>
-            </li>
-          ))}
-        </ul>
+            </div>
+          )}
+        />
       </LoadingState>
-      {next && (
-        <Button size="sm" variant="ghost" className="self-start" onClick={() => void messagesDocs(poolId, next).then((page) => (setDocs((was) => [...(was ?? []), ...page.docs]), setNext(page.next)))}>
-          Show more documents
-        </Button>
-      )}
       {open && (
         <div className="flex flex-col gap-2 rounded-xl border border-hairline bg-surface-2/60 p-3" data-testid="shared-doc-text">
           <div className="flex items-center justify-between gap-2">
