@@ -43,7 +43,7 @@ const LEDGER_LINE: usize = 240;
 /// engine that runs guided steps.
 #[must_use]
 pub fn on(model: &dyn BotModel) -> bool {
-    crate::features::flags::is_on(&BOT_AGENT) && model.runs_steps()
+    (crate::features::flags::is_on(&BOT_AGENT) || tests::forced()) && model.runs_steps()
 }
 
 /// What one question brings to its run.
@@ -357,9 +357,30 @@ fn keep(state: &Arc<AppState>, turn_id: &str, goal: &Goal, end: &RunEnd) {
     }
 }
 
+#[cfg(not(test))]
+mod tests {
+    /// Never outside the tests.
+    pub const fn forced() -> bool {
+        false
+    }
+}
+
 #[cfg(test)]
 mod tests {
     #![allow(clippy::unwrap_used, reason = "a test: a failed step fails the test")]
+
+    thread_local! {
+        static FORCED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    }
+
+    /// A test's `bot_agent` on, on its own thread only.
+    pub fn forced() -> bool {
+        FORCED.with(std::cell::Cell::get)
+    }
+
+    fn force() {
+        FORCED.with(|f| f.set(true));
+    }
 
     use crate::features::bot::dto::{BotAskInput, BotOutcome, BotUnknown};
     use crate::features::bot::fake::{Fake, ScriptStep};
@@ -378,6 +399,7 @@ mod tests {
     /// the run, counted by code) and the run is kept beside it.
     #[test]
     fn a_question_is_answered_through_the_loop_and_its_run_kept() {
+        force();
         let (_dir, state) = crate::features::bot::tests::state();
         let fake = Fake::steps(vec![
             ScriptStep::call("clock_env", serde_json::json!({})),
@@ -413,6 +435,7 @@ mod tests {
     /// issued fails its check, once more, and is never shown.
     #[test]
     fn an_answer_it_cant_check_is_never_shown() {
+        force();
         let (_dir, state) = crate::features::bot::tests::state();
         let fake = Fake::steps(vec![ScriptStep::answer(
             &[("\u{201c}api\u{201d} finished.", &["r9"])],
@@ -427,10 +450,24 @@ mod tests {
         assert_eq!(fake.calls.get(), 2, "the answer and its one retry");
     }
 
+    /// `bot_agent` off (its default until the real-model gate passes
+    /// through the loop): even an engine that runs guided steps answers
+    /// single-shot.
+    #[test]
+    fn with_bot_agent_off_the_single_shot_path_answers() {
+        let (_dir, state) = crate::features::bot::tests::state();
+        let fake = Fake::steps(vec![ScriptStep::answer(&[("8.", &[])], false)]);
+        let turn =
+            crate::features::bot::commands::bot_ask_with(&state, &input("what is 3+5"), &fake)
+                .unwrap();
+        assert_ne!(turn.looked.reach, "run", "{turn:?}");
+    }
+
     /// §8: a window under 4,096 tokens has no `BotStep` row: the
     /// single-shot path answers, and no run is kept.
     #[test]
     fn a_small_window_answers_single_shot() {
+        force();
         let (_dir, state) = crate::features::bot::tests::state();
         let fake = Fake::steps(vec![ScriptStep::answer(&[("8.", &[])], false)]).with_window(2048);
         let turn =

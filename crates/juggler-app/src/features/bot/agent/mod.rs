@@ -50,12 +50,15 @@ use crate::features::bot::model::BotModel;
 use crate::features::bot::usage::Verdict;
 use crate::features::flags::Flag;
 
-/// The loop's compiled flag (ADR-0040 §13): built off at step 10, on
-/// from step 15 (Bot answers through the loop). The remote file may only
-/// turn it off, and Bot then answers single-shot as before.
+/// The loop's compiled flag (ADR-0040 §13): off. Step 15's switch-over
+/// is built and tested on the fake engine, and turns on only once the
+/// real-model gate passes through the loop (`scripts/qa/bot_real_model.sh`
+/// asks through it; on 2026-12-01 it answered 6 of the 12 there, so Bot
+/// keeps its single-shot answers, which pass all 12). The remote file may
+/// only turn it off.
 pub const BOT_AGENT: Flag = Flag {
     name: "bot_agent",
-    default: true,
+    default: false,
     remote: RemoteMode::OffOnly,
 };
 
@@ -330,6 +333,7 @@ struct Run<'a, 'm> {
     out: Vec<String>,
     removed: Vec<String>,
     usage: Option<Verdict>,
+    facts_read: Vec<String>,
     used: Used,
     steps: Vec<StepRecord>,
     no_progress: u32,
@@ -404,6 +408,7 @@ pub fn run_from(
         out: Vec::new(),
         removed: Vec::new(),
         usage: None,
+        facts_read: Vec::new(),
         used: carried.used,
         steps: Vec::new(),
         no_progress: 0,
@@ -875,7 +880,14 @@ impl Run<'_, '_> {
             result
         };
         match result {
-            Ok(out) => self.took(call, key, out, ms, sink),
+            Ok(out) => {
+                if matches!(call.name.as_str(), "clock_env" | "machine_status")
+                    && !self.facts_read.contains(&call.name)
+                {
+                    self.facts_read.push(call.name.clone());
+                }
+                self.took(call, key, out, ms, sink);
+            }
             Err(error) => self.refused(sink, call, &error),
         }
         false
@@ -1351,6 +1363,7 @@ impl Run<'_, '_> {
                 env: &env,
                 removed: &self.removed,
                 usage: self.usage.as_ref(),
+                facts_read: &self.facts_read,
             },
         )
     }

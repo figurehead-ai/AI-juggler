@@ -118,6 +118,11 @@ pub struct CheckCx<'a> {
     pub removed: &'a [String],
     /// `account_usage`'s verdict, when the run read it.
     pub usage: Option<&'a Verdict>,
+    /// The facts tools that answered in this run (`clock_env`,
+    /// `machine_status`): a sentence citing one by name cites no record,
+    /// and its fact is held to what that tool read by
+    /// [`environment::check`].
+    pub facts_read: &'a [String],
 }
 
 fn cleaned(text: &str) -> String {
@@ -138,6 +143,40 @@ fn row_handle(refs: &RefTable, cited: &str) -> Option<String> {
         return refs.handle_of(chip.kind, &chip.id);
     }
     refs.row(cited).map(|_| cited.to_owned())
+}
+
+/// Each sentence's citations as record numbers, and the cited handles in
+/// first-cited order. A facts tool named as a citation (`clock_env`,
+/// `machine_status`, when it ran) cites no record.
+fn cite(
+    sentences: &[(String, Vec<String>)],
+    cx: &CheckCx<'_>,
+) -> Result<(Vec<String>, Vec<BotWrittenPart>), Refusal> {
+    let mut cited: Vec<String> = Vec::new();
+    let mut parts: Vec<BotWrittenPart> = Vec::new();
+    for (text, given_refs) in sentences {
+        let mut numbers = Vec::new();
+        for given in given_refs
+            .iter()
+            .filter(|r| !r.trim().is_empty())
+            .filter(|r| !cx.facts_read.iter().any(|f| f == r.trim()))
+        {
+            let handle = row_handle(cx.refs, given).ok_or(Refusal::UnknownRef)?;
+            let at = cited.iter().position(|h| *h == handle).unwrap_or_else(|| {
+                cited.push(handle.clone());
+                cited.len() - 1
+            });
+            let n = u32::try_from(at + 1).unwrap_or(u32::MAX);
+            if !numbers.contains(&n) {
+                numbers.push(n);
+            }
+        }
+        parts.push(BotWrittenPart {
+            text: text.clone(),
+            cites: numbers,
+        });
+    }
+    Ok((cited, parts))
 }
 
 /// Checks `args`, the `answer` call's arguments.
@@ -167,27 +206,7 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
     ) {
         return Err(Refusal::Secret);
     }
-    // Handles, in first-cited order.
-    let mut cited: Vec<String> = Vec::new();
-    let mut parts: Vec<BotWrittenPart> = Vec::new();
-    for (text, given_refs) in &sentences {
-        let mut numbers = Vec::new();
-        for given in given_refs.iter().filter(|r| !r.trim().is_empty()) {
-            let handle = row_handle(cx.refs, given).ok_or(Refusal::UnknownRef)?;
-            let at = cited.iter().position(|h| *h == handle).unwrap_or_else(|| {
-                cited.push(handle.clone());
-                cited.len() - 1
-            });
-            let n = u32::try_from(at + 1).unwrap_or(u32::MAX);
-            if !numbers.contains(&n) {
-                numbers.push(n);
-            }
-        }
-        parts.push(BotWrittenPart {
-            text: text.clone(),
-            cites: numbers,
-        });
-    }
+    let (cited, parts) = cite(&sentences, cx)?;
     let rows: Vec<Row> = cited
         .iter()
         .filter_map(|h| cx.refs.row(h).cloned())

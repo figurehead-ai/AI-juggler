@@ -285,7 +285,9 @@ impl ToolError {
         match self {
             Self::BadArgs { field, why } => format!("bad_args: `{field}` {why}"),
             Self::UnknownRef(handle) => {
-                format!("unknown_ref: `{handle}` was not given in this conversation")
+                format!(
+                    "unknown_ref: `{handle}` was not given in this conversation; use only handles a result gave, or leave the argument blank"
+                )
             }
             Self::Refused(why) | Self::Failed(why) => format!("{}: {why}", self.code()),
             _ => self.code().to_owned(),

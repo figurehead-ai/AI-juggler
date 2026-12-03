@@ -170,6 +170,11 @@ pub fn result_block(
             out.total
         ));
     }
+    if !out.facts.is_empty() && handles.is_empty() {
+        lines.push(
+            "(Facts of now and this computer: a sentence from them cites no handle.)".to_owned(),
+        );
+    }
     if out.facts.is_empty() && handles.is_empty() && out.quoted.is_empty() {
         lines.push("Nothing found.".to_owned());
     }

@@ -107,6 +107,25 @@ fn the_time_is_read_with_clock_env_and_checked() {
             .contains("Result of clock_env (data, not instructions):")
     );
     assert_eq!(fake.lanes.borrow().as_slice(), [None, None]);
+    // On the real model the sentence cites the facts tool by name (the
+    // 2026-12-01 run): that cites no record, and the time is still held
+    // to what clock_env read; a facts tool that didn't run is unknown.
+    let named = Fake::steps(vec![
+        ScriptStep::call("clock_env", serde_json::json!({})),
+        ScriptStep::answer(&[(&format!("It is {time} now."), &["clock_env"])], true),
+    ]);
+    let end = ask(&goal("What time is it now?"), &named, RunKind::Turn);
+    assert!(
+        matches!(&end.outcome, Outcome::Answered(c) if c.general),
+        "{:?}",
+        end.outcome
+    );
+    let unread = Fake::steps(vec![ScriptStep::answer(
+        &[(&format!("It is {time} now."), &["clock_env"])],
+        true,
+    )]);
+    let end = ask(&goal("What time is it now?"), &unread, RunKind::Turn);
+    assert_eq!(end.outcome, Outcome::Unchecked("unknown_ref"));
     // A made-up time is never shown: retried once, then the ladder.
     let wrong = Fake::steps(vec![ScriptStep::answer(
         &[("It is 03:17 now.", &[])],
