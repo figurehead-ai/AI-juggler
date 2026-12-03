@@ -9,8 +9,10 @@ use std::sync::Arc;
 use juggler_core::model::{MachineId, SessionId};
 
 use crate::commands::{local_machine_id, now_millis};
+use crate::error::AppResult;
 use crate::features::cleanup::sweep::{setting_f64, setting_u64};
 use crate::features::port::dto::{HogFactInfo, PortInventoryInfo, PortRowInfo, PortWarningInfo};
+use crate::paging::{Page, PageRequest, SortKey, page as page_rows};
 use crate::state::AppState;
 
 /// Humanized age for the copy-exact warning: `45s` / `12m` / `3h` /
@@ -83,44 +85,58 @@ pub(crate) fn local_ledger_rows(state: &Arc<AppState>) -> Vec<juggler_core::stor
     rows
 }
 
-/// `port_inventory` sans-Tauri (tests + evidence runs).
-pub fn port_inventory_inner(state: &Arc<AppState>) -> PortInventoryInfo {
+/// `port_inventory` sans-Tauri (tests + evidence runs): a page of the
+/// listeners, by port, then process.
+///
+/// # Errors
+///
+/// [`AppError::Validation`](crate::error::AppError) for a cursor this
+/// app didn't make.
+pub fn port_inventory_inner(
+    state: &Arc<AppState>,
+    page: &PageRequest,
+) -> AppResult<PortInventoryInfo> {
     let now = now_millis();
     let listeners = match os_listeners() {
         Ok(listeners) => listeners,
         Err(note) => {
-            return PortInventoryInfo {
-                rows: Vec::new(),
+            return Ok(PortInventoryInfo {
+                rows: Page::empty(),
                 note: Some(note),
                 hogs: Vec::new(),
-            };
+            });
         }
     };
     let inventory = classify_here(state, &listeners, now);
-    PortInventoryInfo {
-        rows: inventory
-            .into_iter()
-            .map(|row| PortRowInfo {
-                port: row.port,
-                pid: row.pid,
-                class: row.class.as_str().to_string(),
-                session: row.session,
-                provider: row.provider,
-                account: row.account,
-                project: row.project,
-                listener_age_ms: row.listener_age_ms,
-                name: row.name,
-                hint: row.hint.map(str::to_string),
-                killable: row.class != juggler_supervisor::ListenerClass::NotManaged,
-            })
-            .collect(),
+    let rows: Vec<PortRowInfo> = inventory
+        .into_iter()
+        .map(|row| PortRowInfo {
+            port: row.port,
+            pid: row.pid,
+            class: row.class.as_str().to_string(),
+            session: row.session,
+            provider: row.provider,
+            account: row.account,
+            project: row.project,
+            listener_age_ms: row.listener_age_ms,
+            name: row.name,
+            hint: row.hint.map(str::to_string),
+            killable: row.class != juggler_supervisor::ListenerClass::NotManaged,
+        })
+        .collect();
+    Ok(PortInventoryInfo {
+        rows: page_rows(
+            rows,
+            |row| SortKey::new([i64::from(row.port), i64::from(row.pid)], ""),
+            page,
+        )?,
         note: state
             .resources
             .lock()
             .ok()
             .and_then(|collector| collector.ports_note()),
         hogs: hog_facts(state, now),
-    }
+    })
 }
 
 /// Sustained-breach hog facts (Req.5): a helper >2 GiB, a tree >90%

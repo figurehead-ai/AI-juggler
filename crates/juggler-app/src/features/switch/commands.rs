@@ -12,7 +12,7 @@ use crate::features::switch::dto::{
     SwitchExecutedInfo, SwitchTargetInfo, WorkGraphInfo,
 };
 use crate::features::switch::execute::switch_execute_core;
-use crate::features::switch::graph::switch_graph_overview_impl;
+use crate::features::switch::graph::switch_graph_page_impl;
 use crate::features::switch::preflight::{switch_door_count_impl, switch_preflight_in};
 use crate::features::switch::resume::{epoch_resume_impl, session_resume_impl};
 use crate::features::switch::targets::switch_targets_impl;
@@ -235,19 +235,21 @@ pub async fn switch_targets(
 }
 
 /// AJ-E209 Req.4: the per-project Switch Graph — the timeline that
-/// answers "how did this work travel?".
+/// answers "how did this work travel?". A page of its works, newest
+/// first (0.5.5 J20, U7; `page` none: the first).
 ///
 /// # Errors
 ///
 /// Returns the typed [`AppError`](crate::error::AppError) when the project or graph reads
-/// fail.
+/// fail, or the cursor isn't this app's.
 #[tauri::command]
 pub async fn switch_graph_overview(
     state: tauri::State<'_, Arc<AppState>>,
     project_id: String,
-) -> AppResult<Vec<WorkGraphInfo>> {
+    page: Option<crate::paging::PageRequest>,
+) -> AppResult<crate::paging::Page<WorkGraphInfo>> {
     crate::ipc::blocking(state.inner(), "switch graph overview", move |state| {
-        switch_graph_overview_impl(state, &project_id)
+        switch_graph_page_impl(state, &project_id, &page.unwrap_or_default())
     })
     .await
 }

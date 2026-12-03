@@ -78,7 +78,6 @@ unbounded cleanup_pause_set  # bounded: a fixed set (settings, checks, choices o
 unbounded cleanup_resume_after_crash  # bounded: a fixed set (settings, checks, choices or tools)
 unbounded cleanup_status  # bounded: a fixed set (settings, checks, choices or tools)
 unbounded cleanup_tier2_decide  # bounded: a fixed set (settings, checks, choices or tools)
-unbounded cloud_backup_list  # TO PAGE: every cloud backup
 unbounded cloud_backup_prepare_restore  # bounded: a fixed set (settings, checks, choices or tools)
 unbounded connector_add  # bounded: the connector's few files (two for the Claude app, one for the Codex app)
 unbounded connector_desktop_sessions  # bounded: the connected desktop sessions of one pool (each a Code-tab conversation the user runs)
@@ -160,7 +159,7 @@ unbounded os_access_list  # bounded: one row per account, tool, launch setting o
 unbounded os_access_request  # bounded: one row per account, tool, launch setting or paired Mac
 unbounded os_prompts_list  # bounded: one row per system prompt in the registry (16, os_prompts::registry::ENTRIES)
 unbounded os_prompt_status  # bounded: one entry; its dialog's buttons are at most three
-unbounded overnight_summary  # TO PAGE: what happened while away (grows with sessions)
+unbounded overnight_summary  # bounded: a Page of the away rows (PageRequest; Home reads one) and a count per group (a handful of groups)
 unbounded packs_open_preview  # bounded: a fixed set (settings, checks, choices or tools)
 unbounded parked_list  # bounded: the parked sessions (one per waiting session)
 unbounded parked_offers  # bounded: one per parked session
@@ -191,7 +190,7 @@ unbounded pools_set_talk  # bounded: one pool's member rules, each one the user 
 unbounded pools_switch_lines  # bounded: one line per pool the one session is in or joins
 unbounded pools_watched  # bounded: the Watched members the user added to one pool by hand
 unbounded pools_of_session  # bounded: one session's pools and the ones that left it out: at most the user's own pools plus its project's
-unbounded port_inventory  # TO PAGE: every listening port
+unbounded port_inventory  # bounded: a Page of the listening ports (PageRequest) and the hogs over their limits now (one a process tree)
 unbounded pricing_catalog_info  # bounded: a fixed set (settings, checks, choices or tools)
 unbounded processes_dry_run  # bounded: one account's left-behind processes
 unbounded processes_observed_stop  # bounded: one process
@@ -201,7 +200,7 @@ unbounded profiles_list_alias  # bounded: one row per account, tool, launch sett
 unbounded project_sync_diff  # bounded: a fixed set (settings, checks, choices or tools)
 unbounded project_sync_rules  # bounded: a fixed set (settings, checks, choices or tools)
 unbounded project_sync_servers  # bounded: a fixed set (settings, checks, choices or tools)
-unbounded projects_list  # TO PAGE: every project (the rail; hundreds at most today)
+unbounded projects_list  # bounded: every project, for the rail and the pickers that hold them all (hundreds at most); the lists that draw them page through projects_page or the shared window
 unbounded providers_capabilities  # bounded: one row per account, tool, launch setting or paired Mac
 unbounded providers_discover  # bounded: one row per account, tool, launch setting or paired Mac
 unbounded providers_list  # bounded: one row per account, tool, launch setting or paired Mac
@@ -232,7 +231,6 @@ unbounded subagents_project  # paged: rows are a Page; besides it only one line 
 unbounded subscriptions_list  # bounded: one row per account, tool, launch setting or paired Mac
 unbounded switch_back_plan  # bounded: a fixed set (settings, checks, choices or tools)
 unbounded switch_back_suggestions  # bounded: a fixed set (settings, checks, choices or tools)
-unbounded switch_graph_overview  # TO PAGE: a project's switch history
 unbounded switch_move_execute  # bounded: one move's family (its conversations) and a few notes
 unbounded switch_move_offer  # bounded: one conversation's family, the two profiles and a few notes
 unbounded switch_move_undo  # bounded: one Undo's notes, what of its two profiles kept running (a few lines)
@@ -315,6 +313,7 @@ first-page notifications_page  # the notice openers find a need in the one share
 first-page pools_members  # the Pools screen's cards show a pool's first CARD_MEMBERS members (W19)
 first-page processes_page  # the cleanup sheet reads one session's first 200, and Processes' first view is read ahead after first paint (one page); the list itself pages by cursor, at most 10 kept (J20 W14)
 first-page schedule_list  # Settings › Scheduled work shows the app's first 50 (A8: few)
+first-page switch_graph_overview  # a project's Overview reads one work to know whether its work moved; the graph itself pages by cursor (J20 U7)
 first-page sessions_history  # whether a session has any history: one row
 first-page sessions_page  # the app's last used session: one row
 first-page tasks_session  # whether a session has tasks (one row); a pool member's first TASKS_SHOWN

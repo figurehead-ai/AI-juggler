@@ -5,7 +5,7 @@ import type { PortInventoryInfo } from "../lib/ipc/kill";
 
 function inventoryFixture(): PortInventoryInfo {
   return {
-    rows: [
+    rows: { next_cursor: null, total: 2, items: [
       {
         port: 5173,
         pid: 8123,
@@ -58,7 +58,7 @@ function inventoryFixture(): PortInventoryInfo {
         hint: "common dev server port",
         killable: false,
       },
-    ],
+    ] },
     note: null,
     hogs: [],
   };
@@ -96,7 +96,7 @@ describe("PortInventoryList (AJ-E505)", () => {
 
   it("renders the honest platform note instead of an empty truth", async () => {
     const bridge: PortsBridge = {
-      load: () => Promise.resolve({ rows: [], note: "ports unknown on this platform", hogs: [] }),
+      load: () => Promise.resolve({ rows: { items: [], next_cursor: null, total: 0 }, note: "ports unknown on this platform", hogs: [] }),
     };
     render(<PortInventoryList bridge={bridge} />);
     await waitFor(() => expect(screen.getByTestId("port-inventory-note")).toBeTruthy());
@@ -106,7 +106,7 @@ describe("PortInventoryList (AJ-E505)", () => {
   });
 
   it("renders the empty state and surfaces load failures", async () => {
-    const empty: PortsBridge = { load: () => Promise.resolve({ rows: [], note: null, hogs: [] }) };
+    const empty: PortsBridge = { load: () => Promise.resolve({ rows: { items: [], next_cursor: null, total: 0 }, note: null, hogs: [] }) };
     render(<PortInventoryList bridge={empty} />);
     await waitFor(() => expect(screen.getByTestId("port-inventory-empty")).toBeTruthy());
 

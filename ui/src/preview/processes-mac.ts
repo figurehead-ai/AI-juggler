@@ -4,7 +4,8 @@
  * `query::other_rows`) and the Ports view's port inventory. Split from
  * `processes.ts` (the size budget).
  */
-import type { PortInventoryInfo, PortRowInfo } from "../lib/ipc/kill";
+import { portsPage, type PortInventoryInfo, type PortRowInfo, type PortsSeed } from "../lib/ipc/kill";
+import type { PageRequest } from "../types/generated/PageRequest";
 import type { ProcessGraphRowInfo } from "../types/generated/ProcessGraphRowInfo";
 import type { ProcessQueryInput } from "../types/generated/ProcessQueryInput";
 import { CLEAN, mac } from "./processes";
@@ -53,9 +54,9 @@ const ACCOUNT_WORDS: Record<string, string> = { "claude-work": "Work Max", "clau
 
 /** Every port open on the made-up Mac, as the port inventory reads it
  * (a spec's `window.__AIJ_PORTS__` wins). */
-export function previewPorts(): PortInventoryInfo {
-  const seeded = (window as unknown as { __AIJ_PORTS__?: PortInventoryInfo }).__AIJ_PORTS__;
-  if (seeded) return seeded;
+export function previewPorts(page: PageRequest | null = null): PortInventoryInfo {
+  const seeded = (window as unknown as { __AIJ_PORTS__?: PortsSeed }).__AIJ_PORTS__;
+  if (seeded) return portsPage(seeded, page);
   const rows: PortRowInfo[] = [];
   for (const app of mac().apps) {
     for (const session of app.sessions) {
@@ -79,6 +80,5 @@ export function previewPorts(): PortInventoryInfo {
       }
     }
   }
-  rows.sort((a, b) => a.port - b.port);
-  return { rows, note: null, hogs: [] };
+  return portsPage({ rows, note: null, hogs: [] }, page);
 }

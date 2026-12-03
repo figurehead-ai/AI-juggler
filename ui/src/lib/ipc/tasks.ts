@@ -22,6 +22,7 @@ import type { TaskCounts } from "../../types/generated/TaskCounts";
 import type { Page, PageRequest } from "../paged";
 import type { TaskDetail } from "../../types/generated/TaskDetail";
 import type { TaskEventInfo } from "../../types/generated/TaskEventInfo";
+import { previewPage as heldPage } from "../preview-page";
 import type { TaskActions } from "../../types/generated/TaskActions";
 import type { TaskNeedInfo } from "../../types/generated/TaskNeedInfo";
 import type { TaskStartedInfo } from "../../types/generated/TaskStartedInfo";
@@ -119,10 +120,7 @@ function previewDetail(taskId: string): TaskDetail {
 
 /** A page of a preview task's history, newest first (`h<index>`). */
 function previewHistory(taskId: string, page: PageRequest): Page<TaskEventInfo> {
-  const all = preview().details[taskId]?.history ?? [];
-  const from = page.cursor ? Number(page.cursor.slice(1)) : 0;
-  const limit = Math.min(Math.max(page.limit ?? HISTORY_PAGE, 1), 200);
-  return { items: all.slice(from, from + limit), next_cursor: all.length > from + limit ? `h${from + limit}` : null, total: null };
+  return heldPage(preview().details[taskId]?.history ?? [], page, "h", HISTORY_PAGE);
 }
 
 /** The preview's rows as one keyset page (the backend's cursor is

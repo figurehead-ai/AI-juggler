@@ -170,13 +170,7 @@ fn the_command_reads_the_records_and_writes_nothing() {
         bot_search_impl(&state, "hi").unwrap(),
         SearchRecordsInfo::default()
     );
-    assert!(
-        super::super::commands::bot_page_impl(&state, &crate::paging::PageRequest::first(20))
-            .unwrap()
-            .turns
-            .items
-            .is_empty()
-    );
+    assert!(super::super::tests::newest_turns(&state, 20).is_empty());
 }
 
 /// D-144: Search's Suggested entries (Bot's former shortcuts) each find

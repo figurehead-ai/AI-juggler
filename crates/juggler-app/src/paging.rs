@@ -77,19 +77,29 @@ impl PageRequest {
     ///
     /// [`AppError::Validation`] for a cursor this app didn't make.
     pub fn before_seq(&self, default: usize) -> AppResult<(Option<i64>, usize)> {
-        let before = match self.start_after()? {
-            Some(key) => Some(
-                key.ranks
-                    .first()
-                    .copied()
-                    .ok_or_else(|| AppError::Validation {
-                        subject: "page",
-                        message: "That list moved on; read it again from the top.".to_owned(),
-                    })?,
-            ),
-            None => None,
-        };
+        let before = self.after_ranked()?.map(|(rank, _)| rank);
         Ok((before, self.limit_or(default)))
+    }
+
+    /// The key the page starts after, as its one number and its id (a
+    /// list keyed by a time or a sequence, then an id: Bot's turns).
+    ///
+    /// # Errors
+    ///
+    /// [`AppError::Validation`] for a cursor this app didn't make.
+    pub fn after_ranked(&self) -> AppResult<Option<(i64, String)>> {
+        let Some(key) = self.start_after()? else {
+            return Ok(None);
+        };
+        let rank = key
+            .ranks
+            .first()
+            .copied()
+            .ok_or_else(|| AppError::Validation {
+                subject: "page",
+                message: "That list moved on; read it again from the top.".to_owned(),
+            })?;
+        Ok(Some((rank, key.id)))
     }
 
     /// The key the page starts after.
@@ -103,7 +113,7 @@ impl PageRequest {
 }
 
 /// One page of a list.
-#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
 #[ts(export, export_to = "../../../ui/src/types/generated/")]
 pub struct Page<T> {
     /// The page's rows, in the list's order.

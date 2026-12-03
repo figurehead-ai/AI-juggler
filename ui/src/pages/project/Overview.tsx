@@ -150,8 +150,9 @@ function Travelled({ project, data, cut, onOpenSession }: { project: ProjectInfo
   const [moved, setMoved] = useState(false);
   useEffect(() => {
     let alive = true;
-    switchGraphOverview(project.id).then(
-      (works) => alive && setMoved(works.length > 0),
+    // Only whether one moved: a page of one work.
+    switchGraphOverview(project.id, { cursor: null, limit: 1 }).then(
+      (works) => alive && setMoved(works.items.length > 0),
       () => undefined,
     );
     return () => {

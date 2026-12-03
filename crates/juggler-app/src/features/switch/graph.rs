@@ -5,9 +5,10 @@ use std::sync::Arc;
 use crate::commands::lock_storage_arc;
 use crate::error::AppResult;
 use crate::features::switch::dto::{EdgeInfo, EpochNodeInfo, WorkGraphInfo};
+use crate::paging::{self, Page, PageRequest, SortKey};
 use crate::state::AppState;
 
-/// Core implementation shared with integration tests.
+/// Core implementation shared with integration tests: every work.
 ///
 /// # Errors
 ///
@@ -16,11 +17,31 @@ pub fn switch_graph_overview_impl(
     state: &Arc<AppState>,
     project_id: &str,
 ) -> AppResult<Vec<WorkGraphInfo>> {
-    graph_works_for(state, project_id)
+    graph_works_for(state, project_id, None).map(|page| page.items)
 }
 
-/// The graph walk behind [`switch_graph_overview_impl`].
-fn graph_works_for(state: &Arc<AppState>, project_id: &str) -> AppResult<Vec<WorkGraphInfo>> {
+/// A page of a project's works, newest first (0.5.5 J20, U7): only the
+/// page's works are walked.
+///
+/// # Errors
+///
+/// Validation for a cursor this app didn't make; as
+/// [`switch_graph_overview_impl`].
+pub fn switch_graph_page_impl(
+    state: &Arc<AppState>,
+    project_id: &str,
+    page: &PageRequest,
+) -> AppResult<Page<WorkGraphInfo>> {
+    graph_works_for(state, project_id, Some(page))
+}
+
+/// The graph walk behind [`switch_graph_page_impl`] (`page` none: every
+/// work).
+fn graph_works_for(
+    state: &Arc<AppState>,
+    project_id: &str,
+    page: Option<&PageRequest>,
+) -> AppResult<Page<WorkGraphInfo>> {
     let storage = lock_storage_arc(state)?;
     let graph = storage.switch_graph();
     let accounts: std::collections::BTreeMap<_, _> = storage
@@ -31,14 +52,31 @@ fn graph_works_for(state: &Arc<AppState>, project_id: &str) -> AppResult<Vec<Wor
         .collect();
     let works =
         graph.works_for_project(&juggler_core::model::ProjectId::new(project_id.to_owned()))?;
+    let works = match page {
+        Some(page) => paging::page(
+            works,
+            |work| {
+                SortKey::new(
+                    [work.created_at.millis().saturating_neg()],
+                    work.id.to_string(),
+                )
+            },
+            page,
+        )?,
+        None => Page {
+            total: u64::try_from(works.len()).ok(),
+            items: works,
+            next_cursor: None,
+        },
+    };
     let mut out = Vec::new();
-    for work in works {
+    for work in &works.items {
         out.push(work_graph_info(
             &storage,
             &graph,
             &accounts,
             &state.conversations,
-            &work,
+            work,
         )?);
     }
     drop(storage);
@@ -49,7 +87,11 @@ fn graph_works_for(state: &Arc<AppState>, project_id: &str) -> AppResult<Vec<Wor
             edge.handover = crate::features::handover::view::edge_summary(state, &edge.id);
         }
     }
-    Ok(out)
+    Ok(Page {
+        items: out,
+        next_cursor: works.next_cursor,
+        total: works.total,
+    })
 }
 
 /// Maps one work item to its timeline (collapse + nodes + edges +

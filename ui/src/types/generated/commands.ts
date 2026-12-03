@@ -513,7 +513,7 @@ export interface Commands {
   /** Write features::cleanup::commands::cleanup_tiers_set */
   cleanup_tiers_set: { args: { accountId: string; tier1OptIn: boolean; tier2OptIn: boolean }; result: CleanupTierSettings };
   /** Write cloud_backup::cloud_backup_list */
-  cloud_backup_list: { args: Record<string, never>; result: CloudBackupInfo[] };
+  cloud_backup_list: { args: { page: PageRequest }; result: Page<CloudBackupInfo> };
   /** Write cloud_backup::cloud_backup_now */
   cloud_backup_now: { args: Record<string, never>; result: LastBackupInfo };
   /** Write cloud_backup::cloud_backup_prepare_restore */
@@ -899,7 +899,7 @@ export interface Commands {
   /** Read features::outside_search::commands::outside_search_status */
   outside_search_status: { args: Record<string, never>; result: OutsideSearchInfo };
   /** Read overnight::overnight_summary */
-  overnight_summary: { args: { sinceMs?: number | null }; result: OvernightSummaryInfo };
+  overnight_summary: { args: { sinceMs?: number | null; page?: PageRequest | null }; result: OvernightSummaryInfo };
   /** Write overnight::overnight_summary_seen */
   overnight_summary_seen: { args: Record<string, never>; result: void };
   /** Write features::packs::commands::pack_export */
@@ -1021,7 +1021,7 @@ export interface Commands {
   /** Read features::pools::commands::pools_watched */
   pools_watched: { args: { poolId: string }; result: WatchedMemberInfo[] };
   /** Read features::port::commands::port_inventory */
-  port_inventory: { args: Record<string, never>; result: PortInventoryInfo };
+  port_inventory: { args: { page?: PageRequest | null }; result: PortInventoryInfo };
   /** Write features::preview::commands::preview_start */
   preview_start: { args: { sessionId: string }; result: void };
   /** Write features::preview::commands::preview_stop */
@@ -1096,6 +1096,8 @@ export interface Commands {
   projects_mark_set: { args: { projectId: string; choice: MarkChoice }; result: void };
   /** Read features::providers::commands::providers_capabilities */
   providers_capabilities: { args: Record<string, never>; result: ProviderCapabilityInfo[] };
+  /** Read features::projects::commands::projects_page */
+  projects_page: { args: { words?: string | null; page: PageRequest }; result: Page<ProjectInfo> };
   /** Write features::providers::commands::providers_discover */
   providers_discover: { args: Record<string, never>; result: ProviderInstallInfo[] };
   /** Read features::harnesses::commands::harnesses_list */
@@ -1305,7 +1307,7 @@ export interface Commands {
   /** Write features::switch::commands::switch_execute */
   switch_execute: { args: { sessionId: string; targetProfileId: string; freezeChoice: string; redactionChoice?: string | null; redactionUnredact?: number[] | null; trigger?: string | null; approved?: string[] | null; destination?: string | null; targetPlaceId?: string | null; cut?: SwitchCutArgs | null }; result: SwitchExecutedInfo };
   /** Read features::switch::commands::switch_graph_overview */
-  switch_graph_overview: { args: { projectId: string }; result: WorkGraphInfo[] };
+  switch_graph_overview: { args: { projectId: string; page?: PageRequest | null }; result: Page<WorkGraphInfo> };
   /** Read features::switch::moves::switch_move_backups */
   switch_move_backups: { args: Record<string, never>; result: MoveBackupsInfo };
   /** Write features::switch::moves::switch_move_clear_old */

@@ -14,6 +14,7 @@ import { useEffect, useMemo, useState } from "react";
 import { call } from "./transport";
 import { listenWhileShown } from "../shown-window";
 import { hasLiveBackend, refused } from "../bridge";
+import { previewPage } from "../preview-page";
 import type { ThreadsPage } from "../../types/generated/ThreadsPage";
 import type { ThreadInfo } from "../../types/generated/ThreadInfo";
 import type { ThreadPage } from "../../types/generated/ThreadPage";
@@ -25,7 +26,6 @@ import type { DocsPage } from "../../types/generated/DocsPage";
 import type { DocContent } from "../../types/generated/DocContent";
 import type { MessageNeedInfo } from "../../types/generated/MessageNeedInfo";
 import type { PauseInfo } from "../../types/generated/PauseInfo";
-import type { Page } from "../../types/generated/Page";
 import type { PageRequest } from "../../types/generated/PageRequest";
 
 export type { ThreadsPage, ThreadInfo, ThreadPage, MessageInfo, RecipientInfo, ComposeInput, DocInfo, DocsPage, DocContent, MessageNeedInfo, PauseInfo };
@@ -93,14 +93,7 @@ function involves(thread: ThreadInfo, sessionId: string): boolean {
   );
 }
 
-/** A preview page of `rows` from the page's cursor (`<prefix><index>`). */
-function previewSlice<T>(rows: T[], page: PageRequest | null, prefix: string, size: number): Page<T> {
-  const from = page?.cursor ? Number(page.cursor.slice(1)) : 0;
-  const limit = page?.limit ?? size;
-  return { items: rows.slice(from, from + limit), next_cursor: rows.length > from + limit ? `${prefix}${from + limit}` : null, total: null };
-}
-
-function previewPage(threadId: string, page: PageRequest | null = null): ThreadPage {
+function previewThread(threadId: string, page: PageRequest | null = null): ThreadPage {
   const data = preview();
   const thread = data.threads.find((t) => t.id === threadId);
   if (!thread) throw refused("That thread isn't there any more");
@@ -108,7 +101,7 @@ function previewPage(threadId: string, page: PageRequest | null = null): ThreadP
   for (const m of all) for (const r of m.recipients) if (r.id === "user" && r.state === "unread") r.state = "read";
   thread.unread = 0;
   // Newest first to page, oldest first on the page (as the backend).
-  const messages = previewSlice([...all].reverse(), page, "m", PAGE);
+  const messages = previewPage([...all].reverse(), page, "m", PAGE);
   return { thread: { ...thread }, messages: { ...messages, items: messages.items.reverse() } };
 }
 
@@ -119,7 +112,7 @@ export async function messagesThreads(scope: { poolId?: string; sessionId?: stri
     const rows = data.threads
       .filter((t) => (!scope.poolId || t.pool_id === scope.poolId) && (!scope.sessionId || involves(t, scope.sessionId)))
       .sort((a, b) => b.updated_at_ms - a.updated_at_ms);
-    const threads = previewSlice(rows, page, "t", PAGE);
+    const threads = previewPage(rows, page, "t", PAGE);
     return {
       threads: { ...threads, items: threads.items.map((t) => ({ ...t })) },
       paused: data.paused.find((p) => p.pool_id === scope.poolId) ?? null,
@@ -130,7 +123,7 @@ export async function messagesThreads(scope: { poolId?: string; sessionId?: stri
 
 /** One page of a thread, oldest message first (yours are marked read). */
 export async function messagesThread(threadId: string, page: PageRequest | null = null): Promise<ThreadPage> {
-  if (!hasLiveBackend()) return previewPage(threadId, page);
+  if (!hasLiveBackend()) return previewThread(threadId, page);
   return call("messages_thread", { threadId, page });
 }
 
@@ -164,7 +157,7 @@ export async function messagesSend(input: ComposeInput): Promise<ThreadPage> {
     const message: MessageInfo = { id: `msg-preview-${now}`, thread_id: thread.id, from_name: "You", from_kind: "user", from_session_id: null, kind: input.kind ?? "note", subject: thread.subject, body, hop: 0, redacted: 0, to_all: input.to === "pool", at_ms: now, recipients: [] };
     (data.messages[thread.id] ??= []).push(message);
     changed();
-    return previewPage(thread.id);
+    return previewThread(thread.id);
   }
   return call("messages_send", { input });
 }
@@ -179,7 +172,7 @@ export async function messagesDeliver(messageId: string, recipient: string): Pro
     if (!threadId || !row) throw refused("It wasn't sent to them");
     Object.assign(row, { state: "queued", deliverable: false, how: "Goes in at its next turn" });
     changed();
-    return previewPage(threadId);
+    return previewThread(threadId);
   }
   return call("messages_deliver", { messageId, recipient });
 }
@@ -227,7 +220,7 @@ export async function messagesSetThread(threadId: string, to: "open" | "paused" 
     const thread = preview().threads.find((t) => t.id === threadId);
     if (thread) Object.assign(thread, { state: to, state_reason: to === "open" ? null : `you ${to} it`, hop: to === "open" ? 0 : thread.hop });
     changed();
-    return previewPage(threadId);
+    return previewThread(threadId);
   }
   return call("messages_set_thread", { threadId, to });
 }
@@ -269,7 +262,7 @@ export async function messagesAnswer(askId: string, answer: "deliver" | "once" |
 export async function messagesDocs(poolId: string, page: PageRequest | null = null): Promise<DocsPage> {
   if (!hasLiveBackend()) {
     const docs = preview().docs.filter((d) => d.pool_id === poolId).sort((a, b) => b.at_ms - a.at_ms);
-    return { docs: previewSlice(docs, page, "d", 20) };
+    return { docs: previewPage(docs, page, "d", 20) };
   }
   return call("messages_docs", { poolId, page });
 }

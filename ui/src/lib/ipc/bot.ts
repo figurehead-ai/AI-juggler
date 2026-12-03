@@ -64,6 +64,35 @@ function note(command: string, args: unknown): void {
 
 const PREVIEW_PAGE = 20;
 
+/** A preview turn as kept (newest first in the seam): `over` its answer. */
+function keptTurn(input: BotAskInput, over: Partial<BotTurnInfo>): BotTurnInfo {
+  const id = `t-${Date.now()}-${(seam().turns ?? []).length}`;
+  const turn: BotTurnInfo = {
+    lang: "en",
+    outcome: "dont_know",
+    scope: input.scope,
+    rows: [],
+    total: 0,
+    tallies: [],
+    unknown: null,
+    shortcut: null,
+    looked: { reach: "searched", scope: input.scope, memories: 0 },
+    written: null,
+    memory: null,
+    used: [],
+    live: true,
+    redacted: false,
+    flagged: false,
+    ...over,
+    id,
+    cursor: id,
+    at_ms: Date.now(),
+    question: input.question,
+  };
+  seam().turns = [turn, ...(seam().turns ?? [])];
+  return turn;
+}
+
 /** The held preview answer's Stop, by its ask's id. */
 const held = new Map<string, () => void>();
 
@@ -79,60 +108,10 @@ export async function botAsk(input: BotAskInput, ask?: string): Promise<BotTurnI
       });
       held.delete(ask);
       seam().finish = undefined;
-      if (stopped) {
-        const id = `t-${Date.now()}-${(seam().turns ?? []).length}`;
-        const turn: BotTurnInfo = {
-          id,
-          cursor: id,
-          at_ms: Date.now(),
-          question: input.question,
-          lang: "en",
-          outcome: "stopped",
-          scope: input.scope,
-          rows: [],
-          total: 0,
-          tallies: [],
-          unknown: null,
-          shortcut: null,
-          looked: { reach: "searched", scope: input.scope, memories: 0 },
-          written: null,
-          memory: null,
-          used: [],
-          live: true,
-          redacted: false,
-          flagged: false,
-        };
-        seam().turns = [turn, ...(seam().turns ?? [])];
-        return turn;
-      }
+      if (stopped) return keptTurn(input, { outcome: "stopped", unknown: null, shortcut: null });
     }
     const preset = seam().answers?.[input.question];
-    const id = `t-${Date.now()}-${(seam().turns ?? []).length}`;
-    const turn: BotTurnInfo = {
-      id,
-      cursor: id,
-      at_ms: Date.now(),
-      question: input.question,
-      ...(preset ?? {
-        lang: "en",
-        outcome: "dont_know",
-        scope: input.scope,
-        rows: [],
-        total: 0,
-        tallies: [],
-        unknown: "nothing_found",
-        shortcut: "finished_today",
-        looked: { reach: "searched", scope: input.scope, memories: 0 },
-        written: null,
-        memory: null,
-        used: [],
-        live: true,
-        redacted: false,
-        flagged: false,
-      }),
-    };
-    seam().turns = [turn, ...(seam().turns ?? [])];
-    return turn;
+    return keptTurn(input, preset ?? { outcome: "dont_know", unknown: "nothing_found", shortcut: "finished_today" });
   }
   return call("bot_ask", { input, ask: ask ?? null });
 }

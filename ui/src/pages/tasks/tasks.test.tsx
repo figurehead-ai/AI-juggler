@@ -253,7 +253,8 @@ describe("a pool's tasks", () => {
     fireEvent.click(getByTestId("task-free"));
     await waitFor(() => expect(calls()).toContain("free:aj-3f88"));
     await waitFor(() => expect(queryByTestId("task-holder-ended")).toBeNull());
-    expect(getByTestId("task-history").textContent).toContain("You freed it");
+    // J20 (W13): the history reads its new first page as the task is read again.
+    await waitFor(() => expect(getByTestId("task-history").textContent).toContain("You freed it"));
   });
 
   it("cancels an open task only after you say so; a closed one offers nothing", async () => {

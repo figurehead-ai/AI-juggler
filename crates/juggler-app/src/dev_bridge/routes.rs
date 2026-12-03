@@ -203,6 +203,7 @@ read_routes! {
     "sessions_history" => async_result features::sessions::commands::sessions_history(state; session_id: String, page: crate::paging::PageRequest);
     "transcript_search" => async_result history::transcript_search(state; query: String);
     "projects_list" => async_result features::projects::commands::projects_list(state);
+    "projects_page" => async_result features::projects::commands::projects_page(state; words: Option<String>, page: crate::paging::PageRequest);
     "remote_config_values" => async_result features::remote_config::commands::remote_config_values(; section: crate::features::remote_config::dto::RemoteSection);
     "remote_config_about" => async_result features::remote_config::commands::remote_config_about();
     "notices_list" => async_result features::notices::commands::notices_list(state);
@@ -229,7 +230,7 @@ read_routes! {
     "switch_space_check" => async_result features::switch_space::switch_space_check(state; session_id: String, target_profile_id: String);
     "switch_cut_preview" => async_result features::switch_cut::switch_cut_preview(state; session_id: String, target_profile_id: String, cut: Option<features::switch_cut::SwitchCutArgs>);
     "parked_list" => async_result parked::parked_list(state);
-    "overnight_summary" => async_result overnight::overnight_summary(state; since_ms: Option<i64>);
+    "overnight_summary" => async_result overnight::overnight_summary(state; since_ms: Option<i64>, page: Option<crate::paging::PageRequest>);
     "dashboard_stats" => async_result features::dashboard::commands::dashboard_stats(state);
     "quota_display" => async_result features::quota::commands::quota_display(state; account: String);
     "quota_display_all" => async_result features::quota::commands::quota_display_all(state);
@@ -244,7 +245,7 @@ read_routes! {
     "this_mac" => async_result machine_health::this_mac(state);
     "machine_health" => async_result machine_health::machine_health(state);
     "machine_advice" => async_result machine_health::machine_advice(state);
-    "port_inventory" => async_result features::port::commands::port_inventory(state);
+    "port_inventory" => async_result features::port::commands::port_inventory(state; page: Option<crate::paging::PageRequest>);
     "cleanup_status" => async_result features::cleanup::commands::cleanup_status(state);
     "cleanup_tiers_get" => async_result features::cleanup::commands::cleanup_tiers_get(state; account_id: String);
     "recovery_summary_get" => async_result features::recovery::commands::recovery_summary_get(state);
@@ -342,7 +343,7 @@ read_routes! {
     "cache_status" => async_result features::cache::commands::cache_status(state);
     "switch_setup_list" => async_result features::switch_setup::switch_setup_list(state);
     "switch_back_plan" => async_result features::switch::commands::switch_back_plan(state; session_id: String, to_epoch: Option<String>);
-    "switch_graph_overview" => async_result features::switch::commands::switch_graph_overview(state; project_id: String);
+    "switch_graph_overview" => async_result features::switch::commands::switch_graph_overview(state; project_id: String, page: Option<crate::paging::PageRequest>);
     "staging_ready" => async_result features::staging::staging_ready(state; session_id: String);
     "app_quit_plan" => async_result quit::app_quit_plan(state);
     "fleet_launch_options" => async_result features::fleet::fleet_launch_options(state);

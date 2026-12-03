@@ -3,13 +3,9 @@
 # conversion step) that moves it onto WindowedList, or why it stays small.
 # It only shrinks: a converted list's line must leave (a stale line fails).
 ui/src/components/AgentTools.tsx:rows.profiles  # bounded: the app profiles set up on this Mac (§4, checked and bounded)
-ui/src/components/AgentTools.tsx:rows.projects  # J20 W20 (step 9): every project, projects_list (TO PAGE); hundreds at most
-ui/src/components/CloudBackupPanel.tsx:list  # J20 U8 (step 9): cloud backups, cloud_backup_list (TO PAGE)
-ui/src/components/HomeFeedAway.tsx:things  # J20 A4 (step 9): the away summary, overnight_summary (TO PAGE)
+ui/src/components/HomeFeedAway.tsx:things  # bounded: the feed items kept (at most 10 pages, J20 step 3) that came while away; three until Show all
 ui/src/components/NoticeMutes.tsx:list.items  # J20 A2: muted senders, set by the user one by one (dozens), Load more
-ui/src/components/PortMap.tsx:info.rows  # J20 W16 (step 9): listening ports, port_inventory (TO PAGE)
-ui/src/components/SwitchGraph.tsx:trailingFailed  # J20 U7 (step 9): one graph node's failed switches, of switch_graph_overview (TO PAGE)
-ui/src/components/SwitchGraph.tsx:works  # J20 U7 (step 9): a project's switch history, switch_graph_overview (TO PAGE)
+ui/src/components/SwitchGraph.tsx:trailingFailed  # bounded: one step's failed switches, in one work of a page (works page by cursor, J20 U7)
 ui/src/components/bot/BotMemories.tsx:items  # J20 A9 (step 8): What Bot remembers, at most 400 today; paged before D-169's learned memory
 ui/src/components/switch/MovesDoor.tsx:moves  # bounded: MoveRows' plain-array form, for a few rows a caller holds; the Moves screens pass the paged list and draw through WindowedRows (J20 U6)
 ui/src/pages/SessionsList.tsx:shown  # bounded: the plain list a page holds whole (LIST_SHOWN until Show all); the paged one draws through WindowedList
@@ -18,6 +14,5 @@ ui/src/pages/pool/InspectNode.tsx:tasks.tasks  # bounded: a member's first TASKS
 ui/src/pages/pool/PoolUsage.tsx:used.rows  # bounded: a pool's members' usage this week, a row a member
 ui/src/pages/tasks/PoolTasks.tsx:asks  # bounded: a pool's task asks (tasks_needs, at most 20)
 ui/src/screens/processes/GroupCleanupSheet.tsx:lines  # bounded: one session's processes to stop, one page of 200
-ui/src/screens/projects/ProjectsScreen.tsx:page  # J20 W20 (step 9): projects, 40 and Show more over projects_list (TO PAGE)
 ui/src/screens/settings/ScheduledWorkSection.tsx:rows  # bounded: the app's scheduled work, its first page of 50 (A8)
 ui/src/screens/tasks/TaskBoard.tsx:pools  # bounded: one plan a pool (the pools there are); each plan's tree is windowed (J20 W10)

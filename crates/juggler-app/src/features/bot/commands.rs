@@ -668,20 +668,8 @@ pub const BOT_PAGE: usize = 20;
 ///
 /// Validation for a cursor this app didn't make; storage failures.
 pub fn bot_page_impl(state: &Arc<AppState>, request: &PageRequest) -> AppResult<BotPageInfo> {
-    let key = request.start_after()?;
-    let before = match &key {
-        Some(key) => Some((
-            key.ranks
-                .first()
-                .copied()
-                .ok_or_else(|| AppError::Validation {
-                    subject: "page",
-                    message: "That list moved on; read it again from the top.".to_owned(),
-                })?,
-            key.id.as_str(),
-        )),
-        None => None,
-    };
+    let key = request.after_ranked()?;
+    let before = key.as_ref().map(|(at_ms, id)| (*at_ms, id.as_str()));
     let limit = u32::try_from(request.limit_or(BOT_PAGE)).unwrap_or(u32::MAX);
     let page = {
         let storage = state.storage.lock().map_err(|_| AppError::StatePoisoned)?;

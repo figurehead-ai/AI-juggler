@@ -1695,9 +1695,6 @@
   "typescript(no-unnecessary-type-assertion)": 1,
   "typescript(no-unsafe-type-assertion)": 1
  },
- "src/pages/messages/useSessionMessages.ts": {
-  "typescript(consistent-return)": 1
- },
  "src/pages/pool/Canvas.tsx": {
   "eslint(complexity)": 1,
   "jsx-a11y(no-noninteractive-element-interactions)": 1,
@@ -1977,9 +1974,6 @@
   "import(default)": 9,
   "react(globals)": 1,
   "typescript(no-unsafe-type-assertion)": 7
- },
- "src/pages/tasks/useSessionTasks.ts": {
-  "typescript(consistent-return)": 1
  },
  "src/pages/tool/ToolTabs.tsx": {
   "react(exhaustive-effect-dependencies)": 1
@@ -2293,8 +2287,6 @@
  },
  "src/screens/projects/ProjectsScreen.tsx": {
   "jsx-a11y(no-noninteractive-element-interactions)": 1,
-  "react(exhaustive-effect-dependencies)": 1,
-  "react(set-state-in-effect)": 1,
   "typescript(consistent-return)": 1,
   "typescript(no-unsafe-type-assertion)": 1
  },

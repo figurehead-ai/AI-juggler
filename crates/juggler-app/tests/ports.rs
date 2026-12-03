@@ -154,16 +154,26 @@ fn port_inventory_classifies_orphan_and_unmanaged_listeners() {
     });
     assert!(joined, "the tick join never stored the helper's listens_on");
 
-    let live = juggler_app::features::port::port_inventory_inner(&state);
+    let live = every_port(&state);
     println!("[live] {}", serde_json::to_string_pretty(&live).unwrap());
     assert!(live.note.is_none(), "the real probe works on this platform");
-    let row_5173 = live.rows.iter().find(|r| r.port == helper_port).unwrap();
+    let row_5173 = live
+        .rows
+        .items
+        .iter()
+        .find(|r| r.port == helper_port)
+        .unwrap();
     assert_eq!(row_5173.class, "managed-running");
     assert_eq!(row_5173.provider.as_deref(), Some("claude-code"));
     assert_eq!(row_5173.account.as_deref(), Some("acc-e505"));
     assert_eq!(row_5173.project.as_deref(), Some("proj-e505"));
     assert!(row_5173.killable);
-    let row_8000 = live.rows.iter().find(|r| r.port == stranger_port).unwrap();
+    let row_8000 = live
+        .rows
+        .items
+        .iter()
+        .find(|r| r.port == stranger_port)
+        .unwrap();
     assert_eq!(row_8000.class, "not-managed");
     assert!(
         !row_8000.killable,
@@ -193,13 +203,14 @@ fn port_inventory_classifies_orphan_and_unmanaged_listeners() {
     });
     assert!(orphaned, "the helper never surfaced as orphaned");
 
-    let inventory = juggler_app::features::port::port_inventory_inner(&state);
+    let inventory = every_port(&state);
     println!(
         "[orphan] {}",
         serde_json::to_string_pretty(&inventory).unwrap()
     );
     let row_5173 = inventory
         .rows
+        .items
         .iter()
         .find(|r| r.port == helper_port)
         .unwrap();
@@ -212,6 +223,7 @@ fn port_inventory_classifies_orphan_and_unmanaged_listeners() {
     );
     let row_8000 = inventory
         .rows
+        .items
         .iter()
         .find(|r| r.port == stranger_port)
         .unwrap();
@@ -253,4 +265,23 @@ fn port_inventory_classifies_orphan_and_unmanaged_listeners() {
 /// listener until it is dropped.
 fn free_port() -> std::net::TcpListener {
     std::net::TcpListener::bind("127.0.0.1:0").unwrap()
+}
+
+/// J20 (W16): the whole inventory, every page read in turn.
+fn every_port(
+    state: &std::sync::Arc<juggler_app::state::AppState>,
+) -> juggler_app::features::port::dto::PortInventoryInfo {
+    use juggler_app::paging::PageRequest;
+    let mut first =
+        juggler_app::features::port::port_inventory_inner(state, &PageRequest::first(200)).unwrap();
+    while let Some(after) = first.rows.next_cursor.take() {
+        let next = juggler_app::features::port::port_inventory_inner(
+            state,
+            &PageRequest::after(&after, 200),
+        )
+        .unwrap();
+        first.rows.items.extend(next.rows.items);
+        first.rows.next_cursor = next.rows.next_cursor;
+    }
+    first
 }

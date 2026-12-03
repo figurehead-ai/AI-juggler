@@ -1,6 +1,8 @@
 import { toolSpec } from "../lib/tools";
-import { useEffect, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import type { PortInventoryInfo, PortRowInfo } from "../lib/ipc/kill";
+import { useWindowedPages, type PageRequest } from "../lib/paged";
+import { WindowedRows } from "./WindowedRows";
 import { Button } from "./primitives";
 import { errorText } from "../lib/bridge";
 
@@ -30,10 +32,11 @@ function ageText(ms: number | null): string {
   return `${Math.floor(secs / 86_400)}d`;
 }
 
-function PortRow({ row }: { row: PortRowInfo }) {
+function PortRow({ row, rowKey }: { row: PortRowInfo; rowKey: string }) {
   const notManaged = row.class === "not-managed";
   return (
     <li
+      data-row-key={rowKey}
       className={`flex flex-col gap-[3px] border-t border-hairline py-2 first:border-t-0 ${
         notManaged ? "text-muted" : ""
       }`}
@@ -77,13 +80,14 @@ function PortRow({ row }: { row: PortRowInfo }) {
 }
 
 export type PortsBridge = {
-  load: () => Promise<PortInventoryInfo>;
+  /** A page of the inventory (`page` none: the first). */
+  load: (page: PageRequest | null) => Promise<PortInventoryInfo>;
 };
 
 // Dynamic import (the vi.mock TDZ rule): components statically
 // value-importing the bridge break test-module hoisting.
 export const defaultPortsBridge: PortsBridge = {
-  load: () => import("../lib/ipc/kill").then((bridge) => bridge.portInventory()),
+  load: (page) => import("../lib/ipc/kill").then((bridge) => bridge.portInventory(page)),
 };
 
 /**
@@ -92,49 +96,42 @@ export const defaultPortsBridge: PortsBridge = {
  */
 export function PortInventoryList(props: { bridge?: PortsBridge }) {
   const bridge = props.bridge ?? defaultPortsBridge;
-  const [info, setInfo] = useState<PortInventoryInfo | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  // The probe's honest note rides on the first page.
+  const [note, setNote] = useState<string | null>(null);
+  const fetchPage = useCallback(
+    (request: PageRequest) =>
+      bridge.load(request).then((info) => {
+        if (request.cursor === null) setNote(info.note);
+        return info.rows;
+      }),
+    [bridge],
+  );
+  // 0.5.5 J20 (W16): a page at a time, the rows around the view drawn.
+  const key = useMemo(() => `ports:${bridgeId(bridge)}`, [bridge]);
+  const list = useWindowedPages<PortRowInfo>(key, fetchPage, { pageSize: PORTS_PAGE, keyOf: portKey });
 
-  useEffect(() => {
-    let alive = true;
-    bridge
-      .load()
-      .then((result) => {
-        if (alive) {
-          setInfo(result);
-          setError(null);
-        }
-      })
-      .catch((cause: unknown) => {
-        if (alive) setError(errorText(cause));
-      });
-    return () => {
-      alive = false;
-    };
-  }, [bridge]);
-
-  if (error !== null) {
+  if (list.error !== null && list.items.length === 0) {
     return (
       <p className="text-label text-muted" role="alert" data-testid="port-inventory-error">
-        Port inventory unavailable: {error}
+        Port inventory unavailable: {errorText(list.error)}
       </p>
     );
   }
-  if (info === null) {
+  if (list.loading && list.items.length === 0) {
     return (
       <p className="text-label text-muted" data-testid="port-inventory-loading">
         Reading the listener table…
       </p>
     );
   }
-  if (info.note !== null) {
+  if (note !== null) {
     return (
       <p className="text-label text-muted" data-testid="port-inventory-note">
-        {info.note}
+        {note}
       </p>
     );
   }
-  if (info.rows.length === 0) {
+  if (list.items.length === 0) {
     return (
       <p className="text-label text-muted" data-testid="port-inventory-empty">
         Nothing is listening on a port.
@@ -144,13 +141,28 @@ export function PortInventoryList(props: { bridge?: PortsBridge }) {
   return (
     <section className="flex flex-col" data-testid="port-inventory">
       <h4 className="text-label font-medium text-ink">Port inventory</h4>
-      <ul className="mt-1">
-        {info.rows.map((row) => (
-          <PortRow key={`${row.port}-${row.pid}`} row={row} />
-        ))}
-      </ul>
+      <WindowedRows list={list} keyOf={portKey} rowHeight={PORT_ROW_HEIGHT} className="mt-1" label="Port inventory" testId="port-inventory-rows" render={(row, rowKey) => <PortRow key={rowKey} row={row} rowKey={rowKey} />} />
     </section>
   );
+}
+
+/** Rows a page holds. */
+const PORTS_PAGE = 50;
+/** A row's height before it's drawn (two lines, px). */
+const PORT_ROW_HEIGHT = 56;
+const portKey = (row: PortRowInfo) => `${row.port}-${row.pid}`;
+
+/** Each bridge its own list (a test's, the Processes page's). */
+const bridgeIds = new WeakMap<PortsBridge, number>();
+let bridgesSeen = 0;
+function bridgeId(bridge: PortsBridge): number {
+  let id = bridgeIds.get(bridge);
+  if (id === undefined) {
+    bridgesSeen += 1;
+    id = bridgesSeen;
+    bridgeIds.set(bridge, id);
+  }
+  return id;
 }
 
 /**

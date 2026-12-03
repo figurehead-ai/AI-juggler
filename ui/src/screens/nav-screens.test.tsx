@@ -182,12 +182,16 @@ describe("Projects", () => {
     expect(newProject).toHaveBeenCalledOnce();
   });
 
-  it("shows a page at a time, and skeleton rows while the projects are read", () => {
-    const many: ProjectInfo[] = Array.from({ length: PROJECTS_PAGE + 5 }, (_, n) => ({ ...SHOP, id: `p-${n}`, name: `project ${n}`, last_activity_ms: NOW - n * 1000 }));
+  it("keeps a page at a time and draws only the rows in view (J20, W20), and skeleton rows while the projects are read", () => {
+    const many: ProjectInfo[] = Array.from({ length: PROJECTS_PAGE * 3 }, (_, n) => ({ ...SHOP, id: `p-${n}`, name: `project ${n}`, last_activity_ms: NOW - n * 1000 }));
     const view = render(<ProjectsScreen projects={many} sessions={[]} loading={false} now={NOW} onNewProject={() => undefined} />);
-    expect(view.getAllByTestId("project-row")).toHaveLength(PROJECTS_PAGE);
-    fireEvent.click(view.getByTestId("projects-more"));
-    expect(view.getAllByTestId("project-row")).toHaveLength(PROJECTS_PAGE + 5);
+    // The first page kept at once (no Show more), and of it only the rows around the view drawn.
+    expect(view.getByTestId("projects-list").dataset.rowsKept).toBe(String(PROJECTS_PAGE));
+    const drawn = view.getAllByTestId("project-row");
+    expect(drawn.length).toBeGreaterThan(0);
+    expect(drawn.length).toBeLessThan(PROJECTS_PAGE * 3);
+    expect(drawn[0]!.dataset.projectId).toBe("p-0");
+    expect(view.queryByTestId("projects-more")).toBeNull();
     cleanup();
     const loading = render(<ProjectsScreen projects={[]} sessions={[]} loading now={NOW} onNewProject={() => undefined} />);
     expect(loading.getByLabelText("Loading projects").getAttribute("aria-busy")).toBe("true");

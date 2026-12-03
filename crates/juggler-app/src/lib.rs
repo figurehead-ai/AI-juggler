@@ -380,6 +380,7 @@ macro_rules! app_commands {
             Write features::handover::commands::session_handover,
             Read  features::switch::commands::switch_preflight,
             Read  features::switch::moves::switch_move_offer,
+            Read  features::projects::commands::projects_page,
             Write features::switch::moves::switch_move_execute,
             Write features::switch::moves::switch_move_undo,
             Write features::switch::moves::switch_move_finish,

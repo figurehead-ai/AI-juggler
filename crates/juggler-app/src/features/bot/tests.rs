@@ -403,6 +403,14 @@ pub(super) fn seed_tasks_in(
 
 /// AJ-E3825: every question goes to the model; the tests' model is the
 /// fake ([`super::fake`]).
+/// The conversation's newest `n` turns, newest first (`bot_page`'s first page).
+pub(super) fn newest_turns(state: &Arc<AppState>, n: usize) -> Vec<super::dto::BotTurnInfo> {
+    bot_page_impl(state, &crate::paging::PageRequest::first(n))
+        .unwrap()
+        .turns
+        .items
+}
+
 pub(super) fn ask(state: &Arc<AppState>, question: &str) -> super::dto::BotTurnInfo {
     super::commands::bot_ask_with(
         state,
@@ -463,13 +471,7 @@ fn asking_keeps_turns_that_page_find_and_clear() {
     let count = bot_count_impl(&state).unwrap();
     assert_eq!(count.questions, 4);
     assert_eq!(bot_clear_impl(&state).unwrap(), 4);
-    assert!(
-        bot_page_impl(&state, &crate::paging::PageRequest::first(20))
-            .unwrap()
-            .turns
-            .items
-            .is_empty()
-    );
+    assert!(newest_turns(&state, 20).is_empty());
 }
 
 /// D-144: Bot takes a question only while its AI is ready (here there is
@@ -480,13 +482,7 @@ fn without_an_ai_bot_takes_no_question_and_search_writes_nothing() {
     assert!(super::commands::ai_ready_or_refuse(&state).is_err());
     let found = super::lookup::find_records(&state, "What needs me?", None).unwrap();
     assert!(found.unknown.is_none() || found.rows.is_empty());
-    assert!(
-        bot_page_impl(&state, &crate::paging::PageRequest::first(20))
-            .unwrap()
-            .turns
-            .items
-            .is_empty()
-    );
+    assert!(newest_turns(&state, 20).is_empty());
 }
 
 /// AJ-E3815 Req 1 and 2: asking never writes a watch (or anything but the
@@ -777,11 +773,8 @@ fn this_is_wrong_marks_the_answer_undo_clears_it_and_ask_again_asks_once_more() 
     let (_dir, state) = state();
     let asked = ask(&state, "Did the deploy to staging work?");
     let flagged = |state: &Arc<AppState>| {
-        bot_page_impl(state, &crate::paging::PageRequest::first(20))
-            .unwrap()
-            .turns
-            .items
-            .iter()
+        newest_turns(state, 20)
+            .into_iter()
             .find(|t| t.id == asked.id)
             .unwrap()
             .flagged

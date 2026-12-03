@@ -24,6 +24,7 @@ use std::sync::Arc;
 use juggler_account::{BackupRecord, SecretStore, VaultKey};
 
 use crate::error::{AppError, AppResult};
+use crate::paging::{Page, PageRequest, SortKey};
 use crate::state::AppState;
 
 const FEATURE: &str = "cloudBackup";
@@ -257,13 +258,17 @@ pub fn cloud_backup_tick(state: &Arc<AppState>, vault: &dyn SecretStore) -> bool
     due
 }
 
-/// Core: the account's backups, newest first.
+/// Core: a page of the account's backups, newest first (0.5.5 J20, U8:
+/// the service answers them all; the window reads a page at a time).
 ///
 /// # Errors
 ///
 /// Returns [`AppError::Validation`] when Cloud backup is off (no request
-/// is made) or the service refuses.
-pub fn cloud_backup_list_impl(state: &Arc<AppState>) -> AppResult<Vec<CloudBackupInfo>> {
+/// is made), the service refuses, or the cursor isn't this app's.
+pub fn cloud_backup_list_impl(
+    state: &Arc<AppState>,
+    page: &PageRequest,
+) -> AppResult<Page<CloudBackupInfo>> {
     if !crate::figurehead::feature_on(state, FEATURE) {
         return Err(refuse("Cloud backup is off"));
     }
@@ -272,7 +277,7 @@ pub fn cloud_backup_list_impl(state: &Arc<AppState>) -> AppResult<Vec<CloudBacku
     let rows: Vec<BackupRecord> = client
         .list_backups(&token)
         .map_err(|e| crate::figurehead::handle_error(state, e))?;
-    Ok(rows
+    let infos: Vec<CloudBackupInfo> = rows
         .into_iter()
         .map(|row| CloudBackupInfo {
             this_mac: row.device_id.is_some() && row.device_id == this,
@@ -281,7 +286,19 @@ pub fn cloud_backup_list_impl(state: &Arc<AppState>) -> AppResult<Vec<CloudBacku
             size_bytes: row.size_bytes,
             created_at: row.created_at,
         })
-        .collect())
+        .collect();
+    // Newest first by when it was made (an unreadable time last), then id.
+    crate::paging::page(
+        infos,
+        |info| {
+            let at = info
+                .created_at
+                .parse::<jiff::Timestamp>()
+                .map_or(i64::MIN, jiff::Timestamp::as_millisecond);
+            SortKey::new([at.saturating_neg()], info.id.clone())
+        },
+        page,
+    )
 }
 
 /// Core: downloads one backup, checks and opens it (this Mac's key, or
@@ -389,7 +406,7 @@ pub async fn cloud_backup_now(state: tauri::State<'_, Arc<AppState>>) -> AppResu
     .await
 }
 
-/// AJ-E1205: lists the account's backups.
+/// AJ-E1205: a page of the account's backups.
 ///
 /// # Errors
 ///
@@ -397,8 +414,9 @@ pub async fn cloud_backup_now(state: tauri::State<'_, Arc<AppState>>) -> AppResu
 #[tauri::command]
 pub async fn cloud_backup_list(
     state: tauri::State<'_, Arc<AppState>>,
-) -> AppResult<Vec<CloudBackupInfo>> {
-    blocking(&state, cloud_backup_list_impl).await
+    page: PageRequest,
+) -> AppResult<Page<CloudBackupInfo>> {
+    blocking(&state, move |state| cloud_backup_list_impl(state, &page)).await
 }
 
 /// AJ-E1205: downloads and opens one backup; returns the restore plan.
