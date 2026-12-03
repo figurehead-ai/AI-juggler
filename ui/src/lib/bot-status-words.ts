@@ -126,7 +126,7 @@ const STEP_WORDS: Record<string, (args: Args) => string> = {
   drafted_watch: ([name]) => `Drafted a watch for ${quoted(name)}`,
   drafted_reminder: ([name]) => `Drafted a reminder for ${quoted(name)}`,
   drafted_memory: () => "Drafted something to remember",
-  asked_helper: ([task]) => `Asked a helper about ${quoted(task)}`,
+  asked_helper: ([task]) => `Looked into ${quoted(task)} on its own`,
   noted: () => "Noted something",
 };
 

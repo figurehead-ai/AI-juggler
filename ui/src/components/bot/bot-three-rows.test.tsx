@@ -126,7 +126,7 @@ describe("an answer's three rows (J23)", () => {
     expect(within(steps).getAllByRole("listitem").map((li) => li.textContent)).toEqual([
       "Read the post “You answered Login refactor” · 1 found",
       "Searched for “web-app” in sessions · 3 found",
-      "Asked a helper about “the last 3 sessions of web-app”",
+      "Looked into “the last 3 sessions of web-app” on its own",
     ]);
     expect(screen.getByTestId("bot-looked").textContent).toContain("Looked at 16 records in 3 steps · just now");
     await waitFor(() => expect(screen.getByTestId("bot-topic-tokens").textContent).toBe("This topic ≈ 1.7k est. tokens"));
