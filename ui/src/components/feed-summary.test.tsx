@@ -138,7 +138,8 @@ describe("AJ-E3831 — the feed's AI summary on a finished turn's post", () => {
       await screen.findAllByTestId("feed-card");
       const template = screen.getByTestId("feed-sentence").textContent ?? "";
       expect(template).toBe("Rewrote the date parser so it reads ISO week dates. 4 files changed, and all 92 tests pass. Finished; nothing waits on you.");
-      expect(screen.getByTestId("feed-meta-title").textContent).toBe("Date parser");
+      // D-169: the title the lead said is the head's name.
+      expect(screen.getByTestId("feed-head-name").textContent).toBe("Date parser");
       expect(bannedIn(template)).toBe(false);
       cleanup();
       forgetSharedReads();

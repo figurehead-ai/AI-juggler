@@ -129,9 +129,10 @@ export function HomeFeedDigest({ item, digest, when, pos, onOpen, live = () => n
       {/* AJ-E3713: AI Juggler's own post, its mark on its tile. */}
       <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-[11px] bg-surface-3"><IconJuggler width={26} height={26} /></span>
       <div className="flex min-w-0 flex-col gap-0.5">
-        <p className="flex min-w-0 items-baseline gap-1.5 text-meta text-muted">
+        {/* 0.5.5 (D-169): the head as every post's, its time faint. */}
+        <p className="flex min-w-0 items-baseline gap-1.5 text-body text-muted">
           <span id={`${id}-who`} className="truncate"><b className="font-semibold text-ink">AI Juggler</b> · Digest</span>
-          <time className="shrink-0" dateTime={new Date(item.at_ms).toISOString()} title={exactWhen(item.at_ms)} aria-label={exactWhen(item.at_ms)}>· {when}</time>
+          <time className="shrink-0 text-faint" dateTime={new Date(item.at_ms).toISOString()} title={exactWhen(item.at_ms)} aria-label={exactWhen(item.at_ms)}>· {when}</time>
         </p>
         <p id={`${id}-what`} className="mt-[3px] text-body leading-normal text-ink" data-testid="digest-header">{digestStory(digest)}</p>
         <ul id={`${id}-lines`} className="mt-1 flex flex-col gap-1" data-testid="digest-lines">

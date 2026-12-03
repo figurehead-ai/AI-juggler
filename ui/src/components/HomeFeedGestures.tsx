@@ -213,7 +213,8 @@ export function GestureBar({ item, parts, why, onOpen, onLeaned, onWhy, extra }:
     startDraft(`About this post: “${storyText(parts)}” `);
   };
   return (
-    <div className="col-start-2 flex items-center gap-0.5 border-t border-divider pt-1 text-faint" data-testid="feed-gestures">
+    // 0.5.5 (D-169): no rule above the actions; the post's own rule ends it.
+    <div className="col-start-2 -mx-2 mt-0.5 flex items-center gap-0.5 text-faint" data-testid="feed-gestures">
       <Gesture label={behind?.lean === "more" ? "Why am I seeing this?" : "More like this"} icon={UP} on={behind?.lean === "more"} expanded={behind?.lean === "more" ? why : undefined} onClick={() => setLean("more")} testId="feed-more-like" lean="more" />
       <Gesture label={behind?.lean === "less" ? "Why am I seeing this?" : "Less like this"} icon={DOWN} on={behind?.lean === "less"} expanded={behind?.lean === "less" ? why : undefined} onClick={() => setLean("less")} testId="feed-less-like" lean="less" />
       {remindOffered && target && <Gesture label="Remind me" icon={CLOCK} onClick={(event) => setRemind(menuPoint(event))} expanded={remind !== null} testId="feed-remind" />}

@@ -131,17 +131,18 @@ describe("AJ-E3713 R2 — posts", () => {
     expect(within(cards[0]!).getByTestId("feed-followup").textContent).toBe("↳ 7 min later · Session a finished.");
   });
 
-  it("0.5.1 Nightly: the ChatGPT · Codex row's title is one left-aligned box that never wraps inside itself", async () => {
+  it("0.5.5 (D-169): a long name leads the head on one line, cut with its whole name in its title, the App beside it", async () => {
     const long = "Outline the launch plan for the spring release and the docs that go with it";
     seed([feedItem({ id: "c:1", at_ms: NOW - MIN, kind: "worked", category: "other", level: 0, subject: long, author: CHATGPT, target: { conversation_id: "conv-1", account_id: "acc-codex" } })]);
     feed();
-    const chip = await screen.findByTestId("feed-subject");
-    const classes = chip.className.split(/\s+/);
-    for (const name of ["whitespace-nowrap", "text-left", "truncate", "inline-block"]) expect(classes).toContain(name);
-    expect(chip.getAttribute("title")).toBe(long);
-    // The author's bold name keeps its own box, beside its profile.
-    const card = screen.getByTestId("feed-card");
-    expect(within(card).getByText("ChatGPT").className).toContain("shrink-0");
+    const card = await screen.findByTestId("feed-card");
+    const name = within(card).getByTestId("feed-head-name");
+    expect(name.textContent).toBe(long);
+    expect(name.getAttribute("title")).toBe(long);
+    for (const one of ["truncate", "text-left", "font-semibold"]) expect(name.className.split(/\s+/)).toContain(one);
+    expect(within(card).getByTestId("feed-head-app").textContent).toContain("ChatGPT");
+    // The words don't say the name again.
+    expect(within(card).getByTestId("feed-sentence").textContent).not.toContain(long);
   });
 });
 
