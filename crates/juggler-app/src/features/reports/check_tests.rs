@@ -1,0 +1,215 @@
+#![allow(
+    clippy::unwrap_used,
+    clippy::indexing_slicing,
+    reason = "a test: a failed step fails the test"
+)]
+
+use jiff::tz::TimeZone;
+
+use super::*;
+use crate::features::ai::memory::RedactionSecrets;
+use crate::features::bot::world::tests_support::row;
+
+const HOUR: i64 = 3_600_000;
+/// Day 100 (UTC), 1:00 PM: the window runs 9:00 AM to 1:00 PM.
+const DAY: i64 = 100 * 24 * HOUR;
+const WINDOW: (i64, i64) = (DAY + 9 * HOUR, DAY + 13 * HOUR);
+
+fn session(name: &str, state: BotState, project: &str) -> Row {
+    let mut r = row(BotRowKind::Session, name, Some(state));
+    r.project_id = Some(project.to_owned());
+    r.project = Some(project.to_owned());
+    r
+}
+
+fn said(text: &str, rows: &[Row]) -> Sentence {
+    Sentence {
+        text: text.to_owned(),
+        rows: rows.to_vec(),
+    }
+}
+
+fn rules<'a>(scope: &'a Scope, zone: &'a TimeZone, failure_first: bool) -> Rules<'a> {
+    Rules {
+        window: WINDOW,
+        zone,
+        scope,
+        failure_first,
+        secrets: &RedactionSecrets,
+    }
+}
+
+fn one(sentence: &Sentence) -> Result<(), Dropped> {
+    let scope = Scope::default();
+    let zone = TimeZone::UTC;
+    sentence_ok(sentence, &rules(&scope, &zone, false))
+}
+
+#[test]
+fn a_sentence_must_cite_records() {
+    assert_eq!(
+        one(&said("Everything went well.", &[])),
+        Err(Dropped::NoRefs)
+    );
+    let api = session("api", BotState::Finished, "api");
+    assert_eq!(one(&said("api finished its test fixes.", &[api])), Ok(()));
+}
+
+#[test]
+fn a_record_outside_the_stated_scope_fails_the_sentence() {
+    let web = session("web-app", BotState::Working, "web-app");
+    let docs = session("docs", BotState::Finished, "docs");
+    let only = Scope {
+        only: vec!["web-app".to_owned()],
+        skip: Vec::new(),
+    };
+    let zone = TimeZone::UTC;
+    let r = rules(&only, &zone, false);
+    assert_eq!(
+        sentence_ok(
+            &said("web-app is on the login form.", std::slice::from_ref(&web)),
+            &r
+        ),
+        Ok(())
+    );
+    assert_eq!(
+        sentence_ok(&said("docs finished.", std::slice::from_ref(&docs)), &r),
+        Err(Dropped::Scope)
+    );
+    let skip = Scope {
+        only: Vec::new(),
+        skip: vec!["docs".to_owned()],
+    };
+    let r = rules(&skip, &zone, false);
+    assert_eq!(
+        sentence_ok(&said("web-app and docs moved.", &[web, docs]), &r),
+        Err(Dropped::Scope)
+    );
+}
+
+#[test]
+fn a_number_is_the_count_of_the_records_cited() {
+    let rows: Vec<Row> = ["api", "docs", "web-app"]
+        .iter()
+        .map(|n| session(n, BotState::Finished, n))
+        .collect();
+    assert_eq!(one(&said("3 sessions finished.", &rows)), Ok(()));
+    assert_eq!(one(&said("Three sessions finished.", &rows)), Ok(()));
+    assert_eq!(
+        one(&said("4 sessions finished.", &rows)),
+        Err(Dropped::Count)
+    );
+    let account = row(BotRowKind::Account, "Account 2", None);
+    assert_eq!(
+        one(&said("Account 2 is out until 4:00 PM.", &[account])),
+        Ok(()),
+        "a name's number and a clock time aren't counts"
+    );
+    let mut task = row(BotRowKind::Task, "Fix login", Some(BotState::Done));
+    task.pool_id = Some("team".to_owned());
+    let mixed = vec![rows[0].clone(), rows[1].clone(), task];
+    assert_eq!(
+        one(&said("2 sessions finished and closed one task.", &mixed)),
+        Ok(()),
+        "a count of one kind among the cites"
+    );
+}
+
+#[test]
+fn time_words_fall_inside_the_window() {
+    let api = session("api", BotState::Finished, "api");
+    assert_eq!(
+        one(&said(
+            "api finished this morning.",
+            std::slice::from_ref(&api)
+        )),
+        Ok(())
+    );
+    assert_eq!(
+        one(&said(
+            "api has worked since 10 AM.",
+            std::slice::from_ref(&api)
+        )),
+        Ok(())
+    );
+    assert_eq!(
+        one(&said(
+            "api finished this evening.",
+            std::slice::from_ref(&api)
+        )),
+        Err(Dropped::Time)
+    );
+    assert_eq!(
+        one(&said("api finished yesterday.", std::slice::from_ref(&api))),
+        Err(Dropped::Time)
+    );
+    assert_eq!(
+        one(&said("api has worked since 3 PM.", &[api])),
+        Err(Dropped::Time)
+    );
+}
+
+#[test]
+fn nothing_says_anyone_did_or_will_do_something_for_the_user() {
+    let web = session("web-app", BotState::Failed, "web-app");
+    for text in [
+        "I restarted web-app after it failed.",
+        "I'll keep an eye on web-app.",
+        "AI Juggler will fix web-app.",
+        "Bot has stopped web-app.",
+    ] {
+        assert_eq!(
+            one(&said(text, std::slice::from_ref(&web))),
+            Err(Dropped::Acting),
+            "{text}"
+        );
+    }
+    assert_eq!(one(&said("web-app failed on its tests.", &[web])), Ok(()));
+}
+
+#[test]
+fn a_secret_fails_the_sentence() {
+    let web = session("web-app", BotState::Failed, "web-app");
+    assert_eq!(
+        one(&said(
+            "web-app failed with key sk-ant-api03-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA.",
+            &[web]
+        )),
+        Err(Dropped::Secret)
+    );
+}
+
+/// §5.3: a report is posted only when a sentence passes, at most half
+/// were dropped and the emphasis asked for is held.
+#[test]
+fn the_report_is_posted_only_when_most_sentences_pass_and_the_emphasis_holds() {
+    let scope = Scope::default();
+    let zone = TimeZone::UTC;
+    let api = session("api", BotState::Finished, "api");
+    let web = session("web-app", BotState::Failed, "web-app");
+    let good = said("api finished its fixes.", std::slice::from_ref(&api));
+    let bad = said("I fixed api.", &[api]);
+    let fail = said("web-app failed on its tests.", &[web]);
+
+    let v = check(&[good.clone(), bad.clone()], &rules(&scope, &zone, false));
+    assert!(v.posted, "one of two dropped is at most half");
+    assert_eq!(v.kept, std::slice::from_ref(&good));
+    assert_eq!(v.dropped, [(1, Dropped::Acting)]);
+
+    let v = check(
+        &[good.clone(), bad.clone(), bad.clone()],
+        &rules(&scope, &zone, false),
+    );
+    assert!(!v.posted, "more than half dropped");
+    assert!(v.told().contains("never that anyone did"));
+
+    assert!(!check(&[bad], &rules(&scope, &zone, false)).posted);
+    assert!(!check(&[], &rules(&scope, &zone, false)).posted);
+
+    let v = check(&[good.clone(), fail.clone()], &rules(&scope, &zone, true));
+    assert!(
+        !v.posted && v.emphasis_missed,
+        "more on failures: open with it"
+    );
+    assert!(check(&[fail, good], &rules(&scope, &zone, true)).posted);
+}

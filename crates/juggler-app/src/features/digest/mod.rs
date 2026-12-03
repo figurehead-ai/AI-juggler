@@ -27,6 +27,7 @@
 //! transcript through the feed's one turn reading (AJ-E3705, AJ-E3708)
 //! while Last messages is on. What isn't known is left out.
 
+pub mod clock;
 pub mod lines;
 pub mod rollup;
 pub mod runtime;

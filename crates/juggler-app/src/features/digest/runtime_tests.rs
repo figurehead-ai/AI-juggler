@@ -38,6 +38,9 @@ fn window(events: &BTreeMap<String, Vec<(i64, Observed)>>, end: i64) -> Due {
         start_ms: end - 30 * 60_000,
         end_ms: end,
         agents: events.keys().cloned().collect(),
+        trigger: super::super::scheduler::Trigger::Scheduled,
+        important: Vec::new(),
+        long: false,
     }
 }
 
@@ -205,7 +208,7 @@ fn nothing_heard_nothing_scheduled_and_a_heard_burst_is_one_due_digest() {
             ..Default::default()
         },
         event: Observed::Ended {
-            how: EndKind::Clean,
+            how: EndKind::Error,
         },
         replayed: false,
     };
@@ -213,7 +216,7 @@ fn nothing_heard_nothing_scheduled_and_a_heard_burst_is_one_due_digest() {
     assert_eq!(
         state.digests.due_at(),
         Some(now + super::super::scheduler::NOTABLE_DELAY_MS),
-        "three endings: one digest a minute later"
+        "three error endings: one report a minute later"
     );
     // Replayed observations are the watches' alone.
     let dir2 = tempfile::tempdir().unwrap();
@@ -239,7 +242,7 @@ fn the_digest_has_no_clock_of_its_own_its_due_time_is_the_schedulers() {
             ..Default::default()
         },
         event: Observed::Ended {
-            how: EndKind::Clean,
+            how: EndKind::Error,
         },
         replayed: false,
     };

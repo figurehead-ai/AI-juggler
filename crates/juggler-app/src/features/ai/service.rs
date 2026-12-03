@@ -321,7 +321,39 @@ fn answer_now(state: &AppState, probe: Probe) -> AppResult<(Vec<AiJobInfo>, bool
     let (mut jobs, changed) = service().answer(&snapshot, &beta, &picks, &state.data_dir, probe);
     with_covers(state, &mut jobs);
     with_watch_help(&mut jobs);
+    with_report(
+        &mut jobs,
+        flags::is_on(&crate::features::bot::agent::BOT_AGENT),
+    );
     Ok((jobs, changed))
+}
+
+/// ADR-0042 §3 and §3.1: Bot reports are written through Bot's agent
+/// loop, on the digest's verdict and the user's switch for it, so the
+/// `report` job follows the digest's route while the loop is on and is
+/// `off` (not in this build yet) while it is off: the window then offers
+/// no Bot reports filter (D-127) and the rollup is posted under All.
+pub fn with_report(jobs: &mut Vec<AiJobInfo>, loop_on: bool) {
+    let Some(digest) = jobs.iter().find(|info| info.job == AiJob::Digest).cloned() else {
+        return;
+    };
+    let report = if loop_on {
+        AiJobInfo {
+            job: AiJob::Report,
+            ..digest
+        }
+    } else {
+        AiJobInfo {
+            job: AiJob::Report,
+            state: super::dto::AiJobState::Off,
+            why: Some(AiJobWhy::NotBuilt),
+            model_id: None,
+            model_name: None,
+            pick: None,
+            ..digest
+        }
+    };
+    jobs.push(report);
 }
 
 /// AJ-E3830 (0.5.2): Bot pre-fills the Watches form on Bot's own model,

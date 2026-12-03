@@ -1,0 +1,13 @@
+//! Bot reports (ADR-0042, D-169): one cross-account report on whichever
+//! comes first, something important, a time of day or enough progress.
+//!
+//! - **The trigger state** is the digest's scheduler, extended
+//!   ([`crate::features::digest::scheduler`]): the window, the three
+//!   triggers, gaps, the daily cap, quiet hours and away.
+//! - **The times of day** ([`slots`]): `Calendar` rows on the one
+//!   scheduler (ADR-0039), handler `bot_report`, titled "Bot report" and
+//!   shown in the Schedules list; each one that runs offers the trigger
+//!   state a scheduled report.
+
+pub mod check;
+pub mod slots;

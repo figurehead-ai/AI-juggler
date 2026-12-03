@@ -23,7 +23,8 @@ import { useState } from "react";
 import { isShown, useAiJobs, type AiJobInfo } from "./ai-availability";
 import type { FeedFiltersInfo } from "./ipc/feed";
 
-/** The AI router's job that writes reports (not routed yet). */
+/** The AI router's job that writes reports: `off` while Bot's agent loop
+ * is off (ADR-0042 §3.1), the digest's route while it is on. */
 export const REPORT_JOB = "report";
 
 /** The feed category Bot's reports are under (the backend's `in_chip`). */

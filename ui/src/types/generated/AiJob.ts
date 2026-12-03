@@ -3,4 +3,4 @@
 /**
  * A routed AI job.
  */
-export type AiJob = "feed" | "review" | "chat" | "digest" | "watches";
+export type AiJob = "feed" | "review" | "chat" | "digest" | "watches" | "report";

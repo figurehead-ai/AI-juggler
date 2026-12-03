@@ -253,13 +253,15 @@ fn an_agents_message_is_heard_by_its_pools_watch_and_the_digest() {
     let told_now = lab.told();
     assert_eq!(told_now.len(), 1, "{told_now:?}");
     assert!(told[0].starts_with("watch:w-a1:"), "{told:?}");
-    // The digest heard s1: due within its calm cadence (no notable
-    // event: not a minute later).
-    let due = wait_due(&lab.state).expect("the digest heard the agent");
-    assert!(
-        due - before > crate::features::digest::scheduler::NOTABLE_DELAY_MS,
-        "a message is calm news"
-    );
+    // The report's triggers heard s1 (ADR-0042 §2): a message is calm
+    // news, so it waits for a time of day or enough progress.
+    let started = Instant::now();
+    while lab.state.digests.changed() == 0 && started.elapsed() < Duration::from_secs(10) {
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert_eq!(lab.state.digests.changed(), 1, "the report heard the agent");
+    assert_eq!(lab.state.digests.due_at(), None, "a message is calm news");
+    let _ = before;
 }
 
 #[test]
@@ -309,10 +311,11 @@ fn a_task_moved_to_blocked_done_or_in_review_is_heard_and_blocked_is_notable() {
     let told = lab.wait_told(1);
     assert_eq!(told.len(), 1, "{told:?}");
     assert!(told[0].starts_with("watch:w-b1:"), "{told:?}");
-    let due = wait_due(&lab.state).expect("the digest heard the move");
+    let due = wait_due(&lab.state).expect("the report heard the move");
+    let wait = crate::features::digest::scheduler::NEED_WAIT_MS;
     assert!(
-        due - before <= crate::features::digest::scheduler::NOTABLE_DELAY_MS + 5_000,
-        "a blocked task brings the digest forward"
+        due - before <= wait + 5_000 && due - before >= wait - 5_000,
+        "a blocked task is a need: Important if left 10 minutes (ADR-0042 §2.1)"
     );
     // Back to work: no state a watch names, nothing told.
     update("in_progress");

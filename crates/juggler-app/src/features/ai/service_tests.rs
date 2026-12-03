@@ -482,3 +482,35 @@ fn the_query_on_this_mac() {
         }
     }
 }
+
+/// ADR-0042 §3.1: the `report` job follows the digest's route only while
+/// Bot's agent loop is on; with the loop off it is `off`, so the window
+/// offers no Bot reports filter and nothing names a model for it.
+#[test]
+fn the_report_job_runs_only_with_the_agent_loop_on() {
+    let digest = AiJobInfo {
+        job: AiJob::Digest,
+        state: AiJobState::Ready,
+        beta: false,
+        beta_on: true,
+        model_id: Some("apple-on-device".to_owned()),
+        model_name: Some("Apple on-device".to_owned()),
+        why: None,
+        pick: None,
+        covers: Vec::new(),
+    };
+    let mut off = vec![digest.clone()];
+    super::with_report(&mut off, false);
+    let report = off.iter().find(|info| info.job == AiJob::Report).unwrap();
+    assert_eq!(report.state, AiJobState::Off);
+    assert_eq!(report.why, Some(AiJobWhy::NotBuilt));
+    assert_eq!(report.model_id, None);
+    let mut on = vec![digest];
+    super::with_report(&mut on, true);
+    let report = on.iter().find(|info| info.job == AiJob::Report).unwrap();
+    assert_eq!(report.state, AiJobState::Ready);
+    assert_eq!(report.model_id.as_deref(), Some("apple-on-device"));
+    let mut none = Vec::new();
+    super::with_report(&mut none, true);
+    assert!(none.is_empty(), "no digest route, no report job");
+}

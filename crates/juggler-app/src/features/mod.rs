@@ -58,6 +58,7 @@ pub mod redaction;
 pub mod relations;
 pub mod remote_config;
 pub mod reply;
+pub mod reports;
 pub mod reset_queue;
 pub mod review;
 pub mod runtime;

@@ -34,7 +34,7 @@ export function chipWords(appleSilicon: boolean, chip: number | null): string {
   return chip ? `M${chip}` : "Apple silicon";
 }
 
-export const JOB_NAMES: Record<ModelJob, string> = {
+export const JOB_NAMES: Record<ModelJob | "report", string> = {
   review: "Turn reviews",
   // AJ-E1548 #6: the one name Bot and Settings both use.
   chat: "Bot’s AI",
@@ -42,6 +42,8 @@ export const JOB_NAMES: Record<ModelJob, string> = {
   feed: "AI summaries in the feed",
   digest: "Digest",
   watches: "Watches",
+  // ADR-0042 §3: Bot reports ride the digest's verdict, on Bot's loop.
+  report: "Bot reports",
 };
 
 /** D-157 (amended): every job is on by default, so `beta` is "Works",

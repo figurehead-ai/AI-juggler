@@ -21,6 +21,10 @@ pub enum AiJob {
     Digest,
     /// Watches drafted from Bot.
     Watches,
+    /// Bot reports (ADR-0042 §3): written through Bot's agent loop on the
+    /// digest's verdict and switch, so it runs only while the loop is on;
+    /// lane 4, lane 3 for an Important report.
+    Report,
 }
 
 impl AiJob {
@@ -31,7 +35,7 @@ impl AiJob {
             Self::Feed => Job::Feed,
             Self::Review => Job::Review,
             Self::Bot => Job::Bot,
-            Self::Digest => Job::Digest,
+            Self::Digest | Self::Report => Job::Digest,
             Self::Watches => Job::Watches,
         }
     }
