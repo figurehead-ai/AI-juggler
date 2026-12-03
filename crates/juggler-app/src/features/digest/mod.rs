@@ -3,15 +3,14 @@
 //! is on and what is notable, and one notification for the calm news it
 //! carries, so seven agents finishing are one ping, not seven.
 //!
-//! - [`scheduler`]: event-driven and pure; no digest while nothing
-//!   changes, every 15 to 30 minutes while agents work, a minute after a
-//!   notable event (a burst is one digest), none while the user is away
-//!   and one on return.
+//! - [`scheduler`]: the report's trigger state (ADR-0042 §2), event-driven
+//!   and pure: whichever comes first, something important, a time of day
+//!   or enough progress; none while the user is away and one on return.
 //! - [`rollup`]: the non-AI digest, deterministic, every agent accounted
 //!   for, needs and failures first, with round 3's rules on state words.
-//!   Its no-model path: where an engine runs, [`lines`] has the model pick
-//!   each calm line's words, on by default (D-157) and switched off in
-//!   Settings › AI › Models.
+//!   It is a report's facts and needs lines, and, where no engine writes
+//!   reports, AI Juggler's own summary under All (ADR-0042 §3.1).
+//! - [`clock`]: the local day and quiet hours the triggers read.
 //! - [`wrong`]: "This is wrong" about a line the model wrote (D-157).
 //! - [`store`]: each digest on ADR-0037's store, kept 30 days.
 //! - [`source`]: the feed's digest item, one more `FeedSource`.
@@ -28,7 +27,6 @@
 //! while Last messages is on. What isn't known is left out.
 
 pub mod clock;
-pub mod lines;
 pub mod rollup;
 pub mod runtime;
 pub mod scheduler;

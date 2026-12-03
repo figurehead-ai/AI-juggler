@@ -99,6 +99,7 @@ pub(crate) fn post(id: &str, kind: &str, subject: &str, ago_min: i64) -> FeedIte
             ..NoticeTarget::default()
         },
         digest: None,
+        report: None,
     }
 }
 

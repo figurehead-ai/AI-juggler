@@ -32,6 +32,8 @@ pub const GROUPS: &[(&str, &str)] = &[
     ("pool", "pool"),
     ("mac", "this computer"),
     ("digest", "digest"),
+    // ADR-0042 §5.4: Less like this on a Bot report.
+    ("report", "Bot report"),
     ("watch", "watch"),
 ];
 

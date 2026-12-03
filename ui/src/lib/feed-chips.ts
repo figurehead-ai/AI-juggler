@@ -81,6 +81,8 @@ export const GROUPS: Record<string, string> = {
   mac: THIS_MACHINE,
   digest: "digest",
   watch: "watch",
+  // ADR-0042 §5.4: Less like this on a Bot report.
+  report: "Bot report",
 };
 
 /** A kind's group. */
@@ -93,6 +95,7 @@ export function groupOf(kind: string): string {
   if (kind.startsWith("task_")) return "task";
   if (kind === "message") return "pool";
   if (kind === "agent_digest") return "digest";
+  if (kind === "bot_report") return "report";
   if (kind === "watch") return "watch";
   return "mac";
 }

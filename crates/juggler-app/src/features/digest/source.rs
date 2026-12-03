@@ -64,6 +64,7 @@ impl FeedSource for Digests {
                         facts: crate::features::feed::dto::FeedFactsInfo::default(),
                         target: NoticeTarget::default(),
                         digest: Some(digest),
+                        report: None,
                     },
                 ))
             })

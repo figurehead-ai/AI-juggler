@@ -26,7 +26,7 @@
  * clears once it's read.
  */
 import { memo, useState, type JSX } from "react";
-import { HomeFeedDigest } from "./HomeFeedDigest";
+import { ownPost } from "./HomeFeedOwnPost";
 import { PrActions } from "./HomeFeedShipped";
 import { POST, PostAttachment, PostAvatar, PostThread, Story } from "./HomeFeedParts";
 import { GestureBar, WhyPanel } from "./HomeFeedGestures";
@@ -37,7 +37,7 @@ import { attachmentOf, changesOf, excerptOf, postAuthor, story, type Attachment,
 import { stateOf, threadOf, type FeedCard, type FeedThing } from "../lib/feed-rollup";
 import { isTurnPost, limitOnly, ROLLUP_NAMED, rollupStory, statusOf, threadStory, turnStory, type Told } from "../lib/feed-standup";
 import { LimitChoices } from "./HomeFeedLimit";
-import { needWord, type RailItem } from "../lib/rail-items";
+import type { RailItem } from "../lib/rail-items";
 import { postHead } from "../lib/feed-post-head";
 import type { FeedItemInfo } from "../lib/ipc/feed";
 import type { ReviewAsk } from "../lib/ipc/turn-review";
@@ -58,6 +58,8 @@ export interface CardActions {
   /** 0.5.5 J18: the reader chose to wait for a limit's reset: the post
    * is read (its dot clears). */
   waited?: (item: FeedItemInfo) => void;
+  /** ADR-0042 §5.3: the feed shows All (a report's gap line). */
+  showAll?: () => void;
 }
 
 /** The kinds that are a session's ending (Home's e archives one). */
@@ -309,14 +311,9 @@ export const HomeFeedCard = memo(function HomeFeedCard({ card, pos, now, unread,
   // H16: profiles in the rail's words ("Work Max"), from the remembered places.
   const places = useKnownPlaces();
   const item = card.head;
-  // AJ-E3712: the agent digest, its own post: a line per session.
-  if (item.kind === "agent_digest" && item.digest) {
-    const live = (sessionId: string) => {
-      const row = actions.sessionOf?.(sessionId);
-      return row ? { name: row.title, state: needWord(row) } : null;
-    };
-    return <HomeFeedDigest item={item} digest={item.digest} when={feedWhen(item.at_ms, now)} pos={pos} rowKey={rowKey} live={live} onOpen={(sessionId) => void actions.open({ ...item, target: { ...item.target, session_id: sessionId } })} />;
-  }
+  // AJ-E3712's digest and ADR-0042's Bot report are their own posts.
+  const own = ownPost(item, actions, now, pos, rowKey);
+  if (own) return own;
   const id = `feed-${item.id.replace(/[^a-zA-Z0-9_-]/g, "_")}`;
   const thread = card.rolled ? null : threadOf(card.things[0]!);
   const post = thread?.post ?? item;

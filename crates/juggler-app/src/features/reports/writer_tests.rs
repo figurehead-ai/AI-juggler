@@ -1,0 +1,239 @@
+#![allow(
+    clippy::unwrap_used,
+    clippy::indexing_slicing,
+    reason = "a test: a failed step fails the test"
+)]
+
+use std::cell::RefCell;
+
+use jiff::tz::TimeZone;
+use juggler_core::storage::Storage;
+
+use super::*;
+use crate::features::ai::memory::RedactionSecrets;
+use crate::features::bot::dto::BotState;
+use crate::features::bot::world::tests_support::row;
+use crate::features::digest::rollup::DigestLineInfo;
+use crate::features::digest::scheduler::Trigger;
+
+const HOUR: i64 = 3_600_000;
+const DAY: i64 = 100 * 24 * HOUR;
+
+/// A drafter that gives its drafts in turn and keeps what it was told.
+struct Scripted {
+    drafts: RefCell<Vec<Drafted>>,
+    told: RefCell<Vec<Option<String>>>,
+}
+
+impl Scripted {
+    fn new(drafts: Vec<Drafted>) -> Self {
+        Self {
+            drafts: RefCell::new(drafts),
+            told: RefCell::new(Vec::new()),
+        }
+    }
+}
+
+impl Drafter for Scripted {
+    fn draft(&self, _seed: &Seed, told: Option<&str>) -> Drafted {
+        self.told.borrow_mut().push(told.map(str::to_owned));
+        let mut drafts = self.drafts.borrow_mut();
+        if drafts.is_empty() {
+            Drafted::Failed("engine")
+        } else {
+            drafts.remove(0)
+        }
+    }
+}
+
+fn session(name: &str, state: BotState) -> Row {
+    let mut r = row(BotRowKind::Session, name, Some(state));
+    r.project_id = Some(name.to_owned());
+    r
+}
+
+fn seed(scope: Scope) -> Seed {
+    Seed {
+        due: Due {
+            start_ms: DAY + 9 * HOUR,
+            end_ms: DAY + 13 * HOUR,
+            agents: vec!["api".into(), "web-app".into(), "docs".into()],
+            trigger: Trigger::Scheduled,
+            important: Vec::new(),
+            long: false,
+        },
+        rollup: DigestInfo {
+            start_ms: DAY + 9 * HOUR,
+            end_ms: DAY + 13 * HOUR,
+            lines: vec![DigestLineInfo {
+                session_id: "web-app".into(),
+                name: "web-app".into(),
+                level: 2,
+                state: "asks".into(),
+                at_ms: DAY + 12 * HOUR,
+                ..DigestLineInfo::default()
+            }],
+            ..DigestInfo::default()
+        },
+        rows: vec![
+            session("api", BotState::Finished),
+            session("web-app", BotState::AsksYou),
+            session("docs", BotState::Finished),
+        ],
+        scope,
+        more_on_failures: false,
+    }
+}
+
+fn draft(sentences: &[(&str, &[Row])]) -> Drafted {
+    Drafted::Draft(Draft {
+        sentences: sentences
+            .iter()
+            .map(|(text, rows)| Sentence {
+                text: (*text).to_owned(),
+                rows: rows.to_vec(),
+            })
+            .collect(),
+        records_checked: 3,
+        model: Some("apple-on-device".into()),
+        has_agent_words: false,
+        job_id: None,
+    })
+}
+
+fn write_with(storage: &Storage, drafter: &Scripted, seed: &Seed, id: &str) -> Written {
+    write(
+        storage,
+        drafter,
+        seed,
+        &TimeZone::UTC,
+        &RedactionSecrets,
+        id,
+        DAY + 13 * HOUR,
+    )
+    .unwrap()
+}
+
+/// §5.3, `a_report_is_never_shown_unchecked`: a draft whose sentences
+/// fail the check twice is refused; nothing of its words is kept, the
+/// feed shows the gap line in its place, and the retry was told why in
+/// plain words.
+#[test]
+fn a_report_is_never_shown_unchecked() {
+    let storage = Storage::open_in_memory().unwrap();
+    let s = seed(Scope::default());
+    let api = s.rows[0].clone();
+    let acting = draft(&[("I restarted api for you.", std::slice::from_ref(&api))]);
+    let drafter = Scripted::new(vec![acting.clone(), acting]);
+    let written = write_with(&storage, &drafter, &s, "r1");
+    assert_eq!(written, Written::Refused("r1".into(), "check"));
+    let told = drafter.told.borrow();
+    assert_eq!(told.len(), 2, "retried once");
+    assert!(told[0].is_none());
+    assert!(
+        told[1]
+            .as_deref()
+            .unwrap()
+            .contains("never that anyone did")
+    );
+    let row = storage.bot_reports().get("r1").unwrap().unwrap();
+    assert_eq!(row.state, "refused");
+    assert_eq!(row.refusal.as_deref(), Some("check"));
+    assert_eq!(
+        (
+            row.sentences.as_str(),
+            row.needs.as_str(),
+            row.cites.as_str()
+        ),
+        ("[]", "[]", "[]")
+    );
+    let page = storage
+        .bot_reports()
+        .page(None, DAY + 14 * HOUR, 10)
+        .unwrap();
+    assert_eq!(page.len(), 1, "the gap line stands in its place");
+    let log = storage.ai_log().read(None, 0, 10).unwrap();
+    assert!(log.iter().any(|e| e.verb == "refused"), "logged with codes");
+}
+
+/// A draft that fails, then passes on its retry, is posted with its
+/// code-written needs lines, its sentences and their cites.
+#[test]
+fn a_report_that_passes_on_its_retry_is_posted_with_its_needs_and_cites() {
+    let storage = Storage::open_in_memory().unwrap();
+    let s = seed(Scope::default());
+    let (api, docs) = (s.rows[0].clone(), s.rows[2].clone());
+    let drafter = Scripted::new(vec![
+        draft(&[("Everything is fine.", &[])]),
+        draft(&[(
+            "api and docs finished their test fixes this morning.",
+            &[api, docs],
+        )]),
+    ]);
+    assert_eq!(
+        write_with(&storage, &drafter, &s, "r2"),
+        Written::Posted("r2".into())
+    );
+    let row = storage.bot_reports().get("r2").unwrap().unwrap();
+    assert_eq!(row.state, "posted");
+    let needs: Vec<NeedLine> = serde_json::from_str(&row.needs).unwrap();
+    assert_eq!(needs.len(), 1);
+    assert_eq!(
+        (needs[0].key.as_str(), needs[0].session_id.as_str()),
+        ("asks", "web-app")
+    );
+    let sentences: Vec<ReportSentence> = serde_json::from_str(&row.sentences).unwrap();
+    assert_eq!(sentences[0].cites, [0, 1]);
+    let cites: Vec<ReportCite> = serde_json::from_str(&row.cites).unwrap();
+    assert_eq!(
+        cites.iter().map(|c| c.id.as_str()).collect::<Vec<_>>(),
+        ["api", "docs"]
+    );
+    assert_eq!(row.records_checked, 3);
+    assert_eq!(row.trigger, "scheduled");
+}
+
+/// The engine failing is a refusal too: no partial report.
+#[test]
+fn an_engine_failure_posts_nothing() {
+    let storage = Storage::open_in_memory().unwrap();
+    let drafter = Scripted::new(vec![Drafted::Failed("engine")]);
+    assert_eq!(
+        write_with(&storage, &drafter, &seed(Scope::default()), "r3"),
+        Written::Refused("r3".into(), "engine")
+    );
+}
+
+/// "Only web-app" (§6.1): a sentence about docs is dropped, and the needs
+/// lines hold only what is in scope.
+#[test]
+fn a_scope_preference_holds_in_the_sentences_and_the_needs() {
+    let storage = Storage::open_in_memory().unwrap();
+    let s = seed(Scope {
+        only: vec!["web-app".into()],
+        skip: Vec::new(),
+    });
+    let (web, docs) = (s.rows[1].clone(), s.rows[2].clone());
+    let drafter = Scripted::new(vec![draft(&[
+        (
+            "web-app is waiting on your answer.",
+            std::slice::from_ref(&web),
+        ),
+        ("docs finished.", std::slice::from_ref(&docs)),
+    ])]);
+    assert_eq!(
+        write_with(&storage, &drafter, &s, "r4"),
+        Written::Posted("r4".into())
+    );
+    let row = storage.bot_reports().get("r4").unwrap().unwrap();
+    assert!(!row.sentences.contains("docs") && !row.cites.contains("docs"));
+    let mut out_of_scope = seed(Scope {
+        only: vec!["api".into()],
+        skip: Vec::new(),
+    });
+    out_of_scope.rollup.lines[0].session_id = "web-app".into();
+    assert!(
+        out_of_scope.needs().is_empty(),
+        "web-app's need is outside 'only api'"
+    );
+}

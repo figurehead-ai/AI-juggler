@@ -261,8 +261,11 @@ export function HomeFeed({ stacked, now, actions, nameOf, facets, toReview, onRe
   // which names its sessions as the rail does now while it draws, has
   // Home's own (it draws with every feed draw).
   const latest = useRef(actions);
+  // ADR-0042 §5.3: a report's gap line opens All.
+  const toAll = useRef(() => {});
   useLayoutEffect(() => {
     latest.current = actions;
+    toAll.current = () => setFilters({ include_mine: filters.include_mine });
   });
   const cardActions = useMemo<CardActions>(() => ({
     open: (item) => {
@@ -278,6 +281,7 @@ export function HomeFeed({ stacked, now, actions, nameOf, facets, toReview, onRe
       markRead([item.id]);
       setRead(readIds());
     },
+    showAll: () => toAll.current(),
   }), []);
   const open = cardActions.open;
   const digestActions: CardActions = { ...actions, open };

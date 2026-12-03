@@ -123,6 +123,7 @@ fn base(row: &ConversationInfo, turn_ends: bool, kind: &str, at_ms: i64) -> Feed
             ..NoticeTarget::default()
         },
         digest: None,
+        report: None,
     }
 }
 

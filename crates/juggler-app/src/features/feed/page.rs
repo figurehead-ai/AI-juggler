@@ -258,6 +258,7 @@ pub const SOURCES: &[&dyn FeedSource] = &[
     &Messages,
     &crate::features::digest::source::SOURCE,
     &super::usage_days::SOURCE,
+    &crate::features::reports::source::SOURCE,
 ];
 
 /// An item's cursor: its key's numbers (time, rank and row id, each

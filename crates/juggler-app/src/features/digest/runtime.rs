@@ -6,10 +6,9 @@
 //! reads it), and its calm news handed to the notification path as one
 //! notification.
 //!
-//! Where the router serves the digest job (on by default wherever an
-//! engine runs, D-157), [`super::lines`] has the model pick each calm
-//! line's words from the agent's own checked clauses; otherwise the
-//! rollup writes every line, and the log says why.
+//! Where reports are written (ADR-0042 §3), the window's report is
+//! written through Bot's agent loop ([`crate::features::reports::runtime`]);
+//! otherwise the rollup writes every line, and the log says why.
 //!
 //! Lock order: the digest's own lock is taken alone, or before the
 //! machine's; never with the store's, and let go before the scheduler is
@@ -272,9 +271,6 @@ fn why_rollup() -> Why {
     }
 }
 
-/// How long the map step may take for one digest.
-const MAP_WAIT: std::time::Duration = std::time::Duration::from_secs(60);
-
 /// The facts of the agents that changed in `window`, and how many open
 /// agents didn't: what the bus heard, the session rows, and each one's
 /// turns that ended in the window ([`turn_facts`], behind the feed's
@@ -397,35 +393,21 @@ pub fn make_with(
         end_ms: due.end_ms,
     };
     let (agents, quiet) = gather(state, events, window);
-    let mut digest = rollup(window, &agents, quiet);
+    let digest = rollup(window, &agents, quiet);
     if digest.lines.is_empty() {
         return false;
     }
-    // D-149: when the router serves the digest job, its calm lines are the
-    // model's picks; the order and counts stay the rollup's.
-    let live = crate::features::ai::run::LiveJob {
-        service: crate::features::ai::service::shared(),
-        state,
-        job: crate::features::ai::dto::AiJob::Digest,
-    };
-    let routed = crate::features::ai::service::route_on(
-        live.service,
-        state,
-        crate::features::ai::models::Job::Digest,
-    )
-    .ok();
-    let why = if let Some(routed) = routed {
-        let stop = crate::features::ai::engine::Stop::at(std::time::Instant::now() + MAP_WAIT);
-        if super::lines::map(&live, &agents, &mut digest, &stop) > 0 {
-            // D-157: the post says which model wrote its AI lines.
-            digest.model = Some(routed.name);
-            Why::Mapped
-        } else {
-            why_rollup()
-        }
-    } else {
-        why_rollup()
-    };
+    // ADR-0042 §3: where reports are written (an engine routed for them
+    // and Bot's agent loop on), the window's report is Bot's, written and
+    // checked through the loop; its rollup is its facts and needs lines.
+    if crate::features::reports::runtime::writes(state) {
+        return crate::features::reports::runtime::report(state, due, digest);
+    }
+    // §3.1: otherwise (no engine, or the loop off, its compiled default
+    // until the real-model gate passes through it) the rollup is posted
+    // under All as AI Juggler's summary, never labelled Bot or AI. The
+    // model's picked lines (the digest's map step) are retired with it.
+    let why = why_rollup();
     let now = crate::commands::now_millis();
     let stored = state.storage.lock().is_ok_and(|storage| {
         store::remember(

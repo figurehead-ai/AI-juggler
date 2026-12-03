@@ -550,6 +550,7 @@ fn a_sessions_turn_post_gets_the_same_facts_from_its_transcript() {
             ..Default::default()
         },
         digest: None,
+        report: None,
     };
     // The first turn's end, told live a moment after its last line.
     let mut items = vec![

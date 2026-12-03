@@ -1140,6 +1140,14 @@ export interface Commands {
   reply_files: { args: { sessionId: string; query: string }; result: FileHitInfo[] };
   /** Write features::reply::commands::reply_send */
   reply_send: { args: { sessionId: string; text: string; images: ReplyImageInput[] }; result: ReplySentInfo };
+  /** Write features::reports::commands::report_pin */
+  report_pin: { args: { id: string; pinned: boolean }; result: boolean };
+  /** Write features::reports::commands::report_react */
+  report_react: { args: { id: string; reaction?: string | null }; result: boolean };
+  /** Write features::reports::commands::report_seen */
+  report_seen: { args: { id: string }; result: boolean };
+  /** Write features::reports::commands::report_wrong */
+  report_wrong: { args: { id: string; sentence: number; text: string; wrong?: boolean | null }; result: void };
   /** Write features::reset_queue::commands::reset_queue_dismiss */
   reset_queue_dismiss: { args: { id: string }; result: void };
   /** Read features::reset_queue::commands::reset_queue_list */

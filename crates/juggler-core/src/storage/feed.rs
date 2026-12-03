@@ -72,6 +72,8 @@ pub mod rank {
     /// The agent digests on the memory store (ADR-0036 §1.9), after the
     /// conversation index (6, the app's own).
     pub const DIGESTS: i64 = 7;
+    /// Bot's reports (ADR-0042, V60's `bot_reports`).
+    pub const REPORTS: i64 = 8;
 }
 
 /// A row's place in the feed: newest first, then the higher source rank,
@@ -502,6 +504,47 @@ impl FeedRepo<'_> {
                     },
                     payload: row.get("d_payload")?,
                 })
+            })
+    }
+
+    /// Bot's reports on the feed (ADR-0042 §10.1), newest first, after
+    /// `before`: the posted ones, and the gap lines too when `gaps` (the
+    /// Bot reports filter); never one being written, forgotten or
+    /// expired. Each key with its report's id.
+    ///
+    /// # Errors
+    ///
+    /// Storage.
+    pub fn reports(
+        &self,
+        before: Option<FeedKey>,
+        now_ms: i64,
+        gaps: bool,
+        limit: usize,
+    ) -> Result<Vec<(FeedKey, String)>, CoreError> {
+        let states = if gaps {
+            "state IN ('posted', 'refused')"
+        } else {
+            "state = 'posted'"
+        };
+        let mut query = Query::new(&format!(
+            "SELECT rowid AS r_row, posted_ms AS r_at, id AS r_id FROM bot_reports WHERE {states}"
+        ));
+        query.and(
+            "(expires_ms IS NULL OR expires_ms > ?)",
+            vec![Box::new(now_ms)],
+        );
+        query
+            .page("posted_ms", "rowid", before, rank::REPORTS, limit)
+            .rows(self.conn, |row| {
+                Ok((
+                    FeedKey {
+                        at_ms: row.get("r_at")?,
+                        source: rank::REPORTS,
+                        rowid: row.get("r_row")?,
+                    },
+                    row.get("r_id")?,
+                ))
             })
     }
 

@@ -8,9 +8,8 @@
 //!
 //! The instructions are harness v6's, as measured
 //! (`docs/qa/evidence/AJ-E3709/harness/v7/prompts/feed_pick2.md`; a test
-//! keeps them equal). The digest's map step uses it per agent
-//! ([`crate::features::digest::lines`]); it runs only when the router
-//! serves its job (its verdict), so until a round passes nothing changes.
+//! keeps them equal). The digest's map step used it per agent until
+//! ADR-0042 retired that step (the report writer replaces it).
 
 use std::fmt::Write as _;
 

@@ -1,5 +1,6 @@
-//! D-157: "This is wrong" about a digest line the model wrote (its map
-//! step's pick, [`super::lines::map`]), or its Undo: kept on this Mac
+//! D-157: "This is wrong" about a line a model wrote (a digest line kept
+//! from before ADR-0042 retired the map step, or a report's sentence), or
+//! its Undo: kept on this Mac
 //! only, in the AI log's feedback stream as `digest_line`, the line in a
 //! sidecar for the next accuracy round ([`crate::features::review::wrong_cases`]).
 

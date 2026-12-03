@@ -264,7 +264,8 @@ fn questions_stay_quick_while_the_feed_and_the_digest_run() {
         })
         .collect();
     drop(told);
-    // The digest: one pick per agent's turn, as `digest::lines::map` asks.
+    // The digest: one pick per agent's turn, as the digest's map step asked
+    // (retired by ADR-0042; the broker's load stays measured with it).
     let digest = {
         let (service, state) = (Arc::clone(&service), Arc::clone(&state));
         thread::spawn(move || {

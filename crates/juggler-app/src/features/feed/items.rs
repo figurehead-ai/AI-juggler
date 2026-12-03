@@ -256,6 +256,7 @@ pub(super) fn item(
         facts: FeedFactsInfo::default(),
         target: NoticeTarget::default(),
         digest: None,
+        report: None,
     }
 }
 

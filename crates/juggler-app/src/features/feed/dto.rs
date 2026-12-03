@@ -502,6 +502,9 @@ pub struct FeedItemInfo {
     pub target: NoticeTarget,
     /// AJ-E3712: an agent digest's lines (`agent_digest` only).
     pub digest: Option<crate::features::digest::rollup::DigestInfo>,
+    /// ADR-0042: Bot's report (`bot_report` only).
+    #[ts(optional = nullable)]
+    pub report: Option<crate::features::reports::source::BotReportInfo>,
 }
 
 /// What the feed is narrowed to (the window's filters).
