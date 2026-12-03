@@ -20,9 +20,6 @@ ui/src/pages/pool/CanvasEdges.tsx:drawn  # bounded: the edges among at most 200 
 ui/src/pages/pool/InspectNode.tsx:tasks.tasks  # bounded: a member's first TASKS_SHOWN tasks, one page
 ui/src/pages/pool/PoolUsage.tsx:used.rows  # bounded: a pool's members' usage this week, a row a member
 ui/src/pages/tasks/PoolTasks.tsx:asks  # bounded: a pool's task asks (tasks_needs, at most 20)
-ui/src/pages/tasks/PoolTasks.tsx:rows  # J20 W11 (step 6): a pool's tasks list
-ui/src/pages/tasks/PoolTasks.tsx:tasks.items  # J20 W12 (step 6): a session's tasks
-ui/src/pages/tasks/TaskTree.tsx:tasks  # J20 W10 (step 6): task plans as trees
 ui/src/pages/tasks/TaskView.tsx:detail.children  # bounded: tasks_detail's first 40 items (W13)
 ui/src/pages/tasks/TaskView.tsx:detail.history  # bounded: tasks_detail's 20 newest events (W13; older ones come with step 6)
 ui/src/pages/tasks/TaskView.tsx:detail.sessions  # bounded: tasks_detail's 50 sessions (W13)
@@ -31,5 +28,4 @@ ui/src/screens/processes/GroupCleanupSheet.tsx:lines  # bounded: one session's p
 ui/src/screens/processes/HistoryView.tsx:items  # J20 W15 (step 7): cleanup history
 ui/src/screens/projects/ProjectsScreen.tsx:page  # J20 W20 (step 9): projects, 40 and Show more over projects_list (TO PAGE)
 ui/src/screens/settings/ScheduledWorkSection.tsx:rows  # bounded: the app's scheduled work, its first page of 50 (A8)
-ui/src/screens/tasks/TaskBoard.tsx:list.items  # J20 W9 (step 6): a Tasks board column
-ui/src/screens/tasks/TaskBoard.tsx:pools  # J20 W10 (step 6): the board's plans, grouped by pool
+ui/src/screens/tasks/TaskBoard.tsx:pools  # bounded: one plan a pool (the pools there are); each plan's tree is windowed (J20 W10)
