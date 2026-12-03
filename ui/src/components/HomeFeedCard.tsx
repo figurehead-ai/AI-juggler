@@ -286,6 +286,8 @@ interface HomeFeedCardProps {
   /** Its why was closed: the lean now acts on it too (0.5.2 G24: a
    * "less" post folds, a "more" one rises). */
   onSettled?: (key: string) => void;
+  /** J20: its row's key in the feed's window. */
+  rowKey?: string;
 }
 
 /** AJ-E805 R3 (idle CPU): a post draws again only when what it shows can
@@ -297,10 +299,10 @@ interface HomeFeedCardProps {
 function samePost(a: HomeFeedCardProps, b: HomeFeedCardProps): boolean {
   if (a.card.head.kind === "agent_digest" || b.card.head.kind === "agent_digest") return false;
   return a.card === b.card && a.pos === b.pos && a.now === b.now && a.unread === b.unread && a.fresh === b.fresh
-    && a.actions === b.actions && a.onLeaned === b.onLeaned && a.onSettled === b.onSettled;
+    && a.actions === b.actions && a.onLeaned === b.onLeaned && a.onSettled === b.onSettled && a.rowKey === b.rowKey;
 }
 
-export const HomeFeedCard = memo(function HomeFeedCard({ card, pos, now, unread, fresh, actions, onLeaned, onSettled }: HomeFeedCardProps): JSX.Element {
+export const HomeFeedCard = memo(function HomeFeedCard({ card, pos, now, unread, fresh, actions, onLeaned, onSettled, rowKey }: HomeFeedCardProps): JSX.Element {
   const [why, setWhy] = useState(false);
   const [allThread, setAllThread] = useState(false);
   const [ai, setAi] = useState<string | null>(null);
@@ -313,7 +315,7 @@ export const HomeFeedCard = memo(function HomeFeedCard({ card, pos, now, unread,
       const row = actions.sessionOf?.(sessionId);
       return row ? { name: row.title, state: needWord(row) } : null;
     };
-    return <HomeFeedDigest item={item} digest={item.digest} when={feedWhen(item.at_ms, now)} pos={pos} live={live} onOpen={(sessionId) => void actions.open({ ...item, target: { ...item.target, session_id: sessionId } })} />;
+    return <HomeFeedDigest item={item} digest={item.digest} when={feedWhen(item.at_ms, now)} pos={pos} rowKey={rowKey} live={live} onOpen={(sessionId) => void actions.open({ ...item, target: { ...item.target, session_id: sessionId } })} />;
   }
   const id = `feed-${item.id.replace(/[^a-zA-Z0-9_-]/g, "_")}`;
   const thread = card.rolled ? null : threadOf(card.things[0]!);
@@ -333,6 +335,7 @@ export const HomeFeedCard = memo(function HomeFeedCard({ card, pos, now, unread,
       aria-posinset={pos}
       aria-setsize={-1}
       tabIndex={-1}
+      data-row-key={rowKey}
       data-feed-item
       data-home-item
       data-session-id={card.rolled ? undefined : (item.target.session_id ?? undefined)}

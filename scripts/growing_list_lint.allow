@@ -5,7 +5,6 @@
 ui/src/components/AgentTools.tsx:rows.profiles  # bounded: the app profiles set up on this Mac (§4, checked and bounded)
 ui/src/components/AgentTools.tsx:rows.projects  # J20 W20 (step 9): every project, projects_list (TO PAGE); hundreds at most
 ui/src/components/CloudBackupPanel.tsx:list  # J20 U8 (step 9): cloud backups, cloud_backup_list (TO PAGE)
-ui/src/components/HomeFeed.tsx:plan.rows  # J20 S1 (step 3): the Home feed, every card mounted; converts with D-169's X-style pass
 ui/src/components/HomeFeedAway.tsx:things  # J20 A4 (step 9): the away summary, overnight_summary (TO PAGE)
 ui/src/components/NoticeMutes.tsx:list.items  # J20 A2: muted senders, set by the user one by one (dozens), Load more
 ui/src/components/PortMap.tsx:info.rows  # J20 W16 (step 9): listening ports, port_inventory (TO PAGE)

@@ -103,7 +103,7 @@ function Line({ digest, line, name, now, onOpen }: { digest: string; line: Diges
 }
 
 /** The digest's body: its header, its first lines, the rest folded. */
-export function HomeFeedDigest({ item, digest, when, pos, onOpen, live = () => null }: { item: FeedItemInfo; digest: DigestInfo; when: string; pos?: number; onOpen: (sessionId: string) => void; /** The rail's name and state now of a session it holds. */ live?: (sessionId: string) => LiveSession | null }): JSX.Element {
+export function HomeFeedDigest({ item, digest, when, pos, rowKey, onOpen, live = () => null }: { item: FeedItemInfo; digest: DigestInfo; when: string; pos?: number; /** J20: its row's key in the feed's window. */ rowKey?: string; onOpen: (sessionId: string) => void; /** The rail's name and state now of a session it holds. */ live?: (sessionId: string) => LiveSession | null }): JSX.Element {
   const [all, setAll] = useState(false);
   const shown = all ? digest.lines : digest.lines.slice(0, digest.shown);
   const more = digestMoreWords(all ? 0 : digest.lines.length - digest.shown, digest.quiet);
@@ -114,6 +114,7 @@ export function HomeFeedDigest({ item, digest, when, pos, onOpen, live = () => n
   const names = tellApart(digest.lines.filter((line) => !now.get(line)), (line) => line.name, (line) => [line.at_ms, line.session_id]);
   return (
     <article
+      data-row-key={rowKey}
       aria-labelledby={`${id}-who ${id}-what`}
       aria-describedby={`${id}-lines`}
       aria-posinset={pos}

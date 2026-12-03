@@ -6,8 +6,9 @@
  * happened while away is rolled into it, never a card as well; above it
  * only what came since the return), every sentence from `lib/feed-words`.
  *
- * Paging (R8): three pages load by themselves as the end comes into view,
- * then Load more; the last visit's first page paints at once, or six
+ * Paging (R8; 0.5.5 J20): the next page loads by itself as the end comes
+ * near, Load more stays as the keyboard's way, and only the posts around
+ * the view are drawn, at most 10 pages kept (`HomeFeedList`); the last visit's first page paints at once, or six
  * skeleton cards without one; an error keeps the cards and says when
  * they were loaded. Stacked (narrow, AJ-E3701 R4): one page's first 12
  * cards, then Show more, never loading by itself, so Apps and Runway stay
@@ -16,9 +17,10 @@
  * place (the away digest and a folded line too), the keys are Home's
  * (`use-home-keys`' `feedKey`), and new posts are said once a batch.
  */
-import { Fragment, useCallback, useLayoutEffect, useMemo, useRef, useState, type JSX } from "react";
-import { HomeFeedCard, type CardActions } from "./HomeFeedCard";
-import { HomeFeedAway, useLastLook } from "./HomeFeedAway";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type JSX } from "react";
+import { type CardActions } from "./HomeFeedCard";
+import { useLastLook } from "./HomeFeedAway";
+import { HomeFeedList, type PlanRow } from "./HomeFeedList";
 import { HomeFeedReadNote } from "./HomeFeedReadNote";
 import { HomeFeedFilters, ReportsEmpty, stateOf as chipOf, tabOf, type Facets } from "./HomeFeedFilters";
 import { Button } from "./primitives";
@@ -26,7 +28,7 @@ import { cardsOf, keepCards, splitAway, type FeedCard } from "../lib/feed-rollup
 import { dayLabel, EMPTY_FEED } from "../lib/feed-words";
 import { inState, STATES, TABS, type StateChip } from "../lib/feed-chips";
 import { rank, useFeedLeans, type Section } from "../lib/feed-leans";
-import { filtered, markAllRead, markRead, readHorizon, readIds, unread, useFeedFilters } from "../lib/feed-state";
+import { filtered, markAllRead, markRead, readHorizon, readIds, useFeedFilters } from "../lib/feed-state";
 import { clock } from "../lib/time-words";
 import { usePagedState } from "../lib/paged-state";
 import { LoadingState } from "./LoadingState";
@@ -38,8 +40,6 @@ import { reportsFilters, useReportsView } from "../lib/bot-reports";
 type FeedData = Omit<FeedStream, "live">;
 import type { FeedFiltersInfo, FeedItemInfo } from "../lib/ipc/feed";
 
-/** Pages that load by themselves before Load more (NN/g). */
-const AUTO_PAGES = 3;
 /** Cards a stacked Home shows before Show more. */
 const STACKED_CARDS = 12;
 
@@ -59,26 +59,6 @@ function Skeleton(): JSX.Element {
         </div>
       ))}
     </div>
-  );
-}
-
-/** Reads the next page when `active` and its end comes into view; looked
- * at again after each page (`read`: the items so far), so an end still in
- * view after a short page reads the next one too. */
-function useAutoPage(active: boolean, loadMore: () => void, read: number): (node: HTMLElement | null) => void {
-  const observer = useRef<IntersectionObserver | null>(null);
-  return useCallback(
-    (node: HTMLElement | null) => {
-      observer.current?.disconnect();
-      if (!node || !active || typeof IntersectionObserver === "undefined") return;
-      observer.current = new IntersectionObserver((entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) loadMore();
-      }, { rootMargin: "400px" });
-      observer.current.observe(node);
-    },
-    // `read` is the point: a new page looks again.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [active, loadMore, read],
   );
 }
 
@@ -140,19 +120,16 @@ function States({ stream, quiet, onNewSession, onOpenApp, includeMine, filteredA
   );
 }
 
-/** The end of the list: Show more (stacked), the auto pages' sentinel,
- * then Load more. */
+/** The end of the list: Show more (stacked), then Load more (the
+ * keyboard's way; J20: unstacked, the next page is read as the end nears). */
 function Tail({ stream, stacked, more, hidden, onMore }: { stream: FeedData; stacked: boolean; more: boolean; hidden: number; onMore: () => void }): JSX.Element {
   const { list } = stream;
-  const auto = !stacked && list.hasMore && stream.pages < AUTO_PAGES && list.error === null;
-  const sentinel = useAutoPage(auto, list.loadMore, list.items.length);
-  const loadMore = list.hasMore && !auto && (!stacked || more) && list.error === null;
+  const loadMore = list.hasMore && (!stacked || more) && list.error === null;
   return (
     <>
       {stacked && !more && hidden > 0 && (
         <button type="button" onClick={onMore} className={GHOST} data-testid="feed-show-more">Show more ({hidden})</button>
       )}
-      {auto && <div ref={sentinel} aria-hidden="true" className="h-px" data-testid="feed-sentinel" />}
       {loadMore && (
         <button type="button" onClick={list.loadMore} disabled={list.loadingMore} className={GHOST} data-testid="feed-load-more">
           {list.loadingMore ? "Loading…" : "Load more"}
@@ -176,9 +153,10 @@ const START_OF_DAY = (now: number) => new Date(new Date(now).toDateString()).get
  * with a state chip on, only that chip's (R5; a number said is measured).
  * Over every card, the away digest's too (0.5.5 J8: two failures while
  * away were counted nowhere, "Failed 0" over a digest saying 2 failed). */
-function countsOf(cards: readonly FeedCard[], now: number, more: boolean, on: StateChip | null, running: number | null): Record<StateChip, number | null> {
+function countsOf(cards: readonly FeedCard[], now: number, more: boolean, on: StateChip | null, running: number | null, skipped = 0): Record<StateChip, number | null> {
   const today = START_OF_DAY(now);
-  const reaches = !more || cards.some((card) => card.head.at_ms < today);
+  // J20: the newest posts let go (read far down): today's aren't all here.
+  const reaches = skipped === 0 && (!more || cards.some((card) => card.head.at_ms < today));
   const count = (state: StateChip) => cards.filter((card) => card.head.at_ms >= today && inState(card.head.kind, state)).length;
   const known = (state: StateChip) => reaches && (on === null || on === state);
   return {
@@ -201,20 +179,10 @@ function seenOf(items: readonly FeedItemInfo[]): Map<string, number> {
   return seen;
 }
 
-/** One section as drawn: its label (when it starts a new one), its
- * posts with their places, and whether every post above was shown. */
-interface Row {
-  section: Section;
-  label: string | null;
-  cards: { card: FeedCard; pos: number }[];
-  shown: number;
-  room: boolean;
-}
-
 /** The sections as drawn within `budget` posts (stacked: 12, then Show
  * more), folded posts once shown, each post's place in the feed. */
-function layOut(sections: readonly Section[], budget: number, unfolded: ReadonlySet<string>): { rows: Row[]; hidden: number; left: number } {
-  const rows: Row[] = [];
+function layOut(sections: readonly Section[], budget: number, unfolded: ReadonlySet<string>): { rows: PlanRow[]; hidden: number; left: number } {
+  const rows: PlanRow[] = [];
   let left = budget;
   let pos = 0;
   let total = 0;
@@ -231,21 +199,6 @@ function layOut(sections: readonly Section[], budget: number, unfolded: Readonly
     rows.push({ section, label: cards.length > 0 ? label : null, cards, shown: shown.length, room });
   }
   return { rows, hidden: Math.max(0, total - pos), left };
-}
-
-/** A section's posts a "less" folded: one quiet line, Show in place. */
-function Folded({ cards, shown, onShow, pos }: { cards: readonly FeedCard[]; shown: boolean; onShow: () => void; /** Its place in the feed. */ pos: number }): JSX.Element | null {
-  if (cards.length === 0 || shown) return null;
-  const words = `${cards.length} ${cards.length === 1 ? "post" : "posts"} shown less`;
-  // In the feed, as one of its articles (a feed holds articles only; the
-  // 0.5.2 RW1 walk first saw this line, and axe its place).
-  return (
-    <article aria-label={words} aria-posinset={pos} aria-setsize={-1} className="flex">
-      <button type="button" onClick={onShow} className={GHOST + " text-muted"} data-testid="feed-folded">
-        {words} · Show
-      </button>
-    </article>
-  );
 }
 
 export function HomeFeed({ stacked, now, actions, nameOf, facets, toReview, onReviewAll, onNewSession, onOpenApp, scroller, quiet, running = null }: {
@@ -301,7 +254,7 @@ export function HomeFeed({ stacked, now, actions, nameOf, facets, toReview, onRe
     [cards, leans, pinned, away, lastLook, now],
   );
   const empty = feedIsEmpty(stream, view, away !== null);
-  const counts = countsOf(all, now, stream.list.hasMore, chipOf(filters), running);
+  const counts = countsOf(all, now, stream.list.hasMore, chipOf(filters), running, stream.list.skipped ?? 0);
   const seen = useMemo(() => seenOf(stream.shown), [stream.shown]);
   // AJ-E805 R3: the posts' handlers stay the same from draw to draw (the
   // posts are memoised), and each calls Home's latest; an agent digest,
@@ -365,20 +318,8 @@ export function HomeFeed({ stacked, now, actions, nameOf, facets, toReview, onRe
       {/* AJ-E3705 Part B: Last messages off, said once, not per post. */}
       <HomeFeedReadNote needed={stream.shown.some((one) => one.kind === "worked")} />
       {(cards.length > 0 || away) && (
-        <div role="feed" aria-busy={stream.list.loadingMore || stream.list.stale} aria-labelledby="activity-h" className="flex flex-col" data-testid="feed">
-          {plan.rows.map((row, index) => (
-            <Fragment key={row.section.key}>
-              {away && index === awayAt && row.room && <HomeFeedAway away={away} now={now} onOpen={open} pos={places.rows[index]!.away} />}
-              {row.label !== null && <p aria-hidden="true" className="section-label px-0.5 pb-1 pt-4" data-testid="feed-day">{row.label}</p>}
-              {row.cards.map(({ card }, at) => (
-                <HomeFeedCard key={card.key} card={card} pos={places.rows[index]!.cards[at]!} now={now} unread={unread(card.head, read, horizon)} fresh={stream.fresh(card.head)} actions={card.head.kind === "agent_digest" ? digestActions : cardActions}
-                  onLeaned={onLeaned} onSettled={onSettled} />
-              ))}
-              {row.shown > 0 && <Folded cards={row.section.folded} shown={unfolded.has(row.section.key)} pos={places.rows[index]!.folded} onShow={() => setUnfolded((was) => new Set([...was, row.section.key]))} />}
-            </Fragment>
-          ))}
-          {away && awayAt === sections.length && plan.left > 0 && <HomeFeedAway away={away} now={now} onOpen={open} pos={places.end} />}
-        </div>
+        <HomeFeedList plan={plan} places={places} away={away} awayAt={awayAt} sections={sections.length} now={now} list={stream.list} auto={!stacked && stream.list.error === null} fresh={stream.fresh} read={read} horizon={horizon}
+          cardActions={cardActions} digestActions={digestActions} open={open} onLeaned={onLeaned} onSettled={onSettled} unfolded={unfolded} onUnfold={(key) => setUnfolded((was) => new Set([...was, key]))} />
       )}
       <Tail stream={stream} stacked={stacked} more={more} hidden={plan.hidden} onMore={() => setMoreFor(filters)} />
       {cards.length > 0 && !stacked && (
