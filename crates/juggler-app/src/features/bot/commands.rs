@@ -241,8 +241,14 @@ fn ask_turn(
         .is_some_and(|words| RedactionSecrets.finds_secret(&words));
     let question = RedactionSecrets.mask(&question);
     let mut world = gather(state)?;
-    if let Some(drafted) =
-        super::watch_draft::drafted_until(state, &world, &question, input.scope.as_ref(), stop)
+    // 0.5.5 J16: "how many watches do I have" counts them; it never drafts
+    // one (the gate's run drafted a watch for it).
+    let counting = read(super::question::after_post(&question)).count;
+    if let Some(drafted) = (!counting)
+        .then(|| {
+            super::watch_draft::drafted_until(state, &world, &question, input.scope.as_ref(), stop)
+        })
+        .flatten()
     {
         if stop.stopped() {
             return stopped_turn(state, &world, &question, input.scope.clone());

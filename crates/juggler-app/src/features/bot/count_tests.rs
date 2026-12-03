@@ -425,3 +425,28 @@ fn every_gate_question_resolves_to_its_kind() {
         assert_eq!(ask(question).of, of, "{question}");
     }
 }
+
+/// The gate's run (2026-12-03): "how many watches do I have" and "how
+/// many reminders do I have" drafted a watch. A count question is counted,
+/// never drafted.
+#[test]
+fn a_count_question_never_drafts_a_watch() {
+    use crate::features::bot::commands::bot_ask_with;
+    use crate::features::bot::dto::{BotAskInput, BotOutcome};
+    use crate::features::bot::fake::Fake;
+    let (_dir, state) = crate::features::bot::tests::state();
+    for question in ["how many watches do I have", "how many reminders do I have"] {
+        let turn = bot_ask_with(
+            &state,
+            &BotAskInput {
+                question: question.to_owned(),
+                scope: None,
+                again: None,
+                refs: Vec::new(),
+            },
+            &Fake::new(),
+        )
+        .unwrap();
+        assert_ne!(turn.outcome, BotOutcome::WatchDraft, "{question}");
+    }
+}

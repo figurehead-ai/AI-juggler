@@ -6,10 +6,17 @@
 # temporary data folder; nothing of the user's is read): the five first
 # ones, and D-160's seven (the time, the day, this computer's memory and
 # load, the Accounts out of usage, with the most room, and the weekly
-# reset), and keeps the answers for the
+# reset), and 0.5.5 J16/J21's counting questions (the maintainer's "How
+# many accounts are there in total?" and "How many pools are there?",
+# verbatim, then one per kind the kind registry counts:
+# real_model_tests::COUNT_QUESTIONS), and keeps the answers for the
 # walk to read (R2) in docs/qa/evidence/AJ-E3829/real-model-<version>.txt,
 # whose last line is PASS or FAIL. scripts/release_scope.py requires a
 # passing report for a release that changes Bot or the AI features (R3).
+#
+# Standing rule (the coordinator, 2026-12-03): every question the
+# maintainer reports about Bot joins this gate verbatim, with its expected
+# answer from the fixture, from now on.
 #
 #   scripts/qa/bot_real_model.sh <version>
 set -euo pipefail
@@ -33,7 +40,8 @@ set +e
 AIJ_APPLE_AI_HELPER="$helper" scripts/heavy.sh cargo test --offline --locked -p juggler-app --lib -- \
   --ignored --nocapture --test-threads=1 --exact \
   features::bot::real_model_tests::bot_answers_real_questions_through_the_real_model \
-  features::bot::real_model_tests::bot_answers_now_this_computer_and_usage_on_the_real_model >"$log" 2>&1
+  features::bot::real_model_tests::bot_answers_now_this_computer_and_usage_on_the_real_model \
+  features::bot::real_model_tests::bot_counts_every_kind_on_the_real_model >"$log" 2>&1
 status=$?
 set -e
 {
@@ -44,8 +52,8 @@ set -e
   # Each answer is one JSON line; with --nocapture the first of a test
   # follows libtest's "test … " on the same line, so it is cut out.
   grep -oE '\{"cites":.*"question":.*' "$log" || true
-  if [[ $status -eq 0 ]] && grep -q 'test result: ok. 2 passed' "$log"; then
-    echo "PASS twelve real answers from the model (3+5, the model's name, the sessions and what needs you cited, a plain reply to nonsense; the time, the day, this computer's memory and load from the facts; out of usage, the most room and the weekly reset from the Account rows, cited)"
+  if [[ $status -eq 0 ]] && grep -q 'test result: ok. 3 passed' "$log"; then
+    echo "PASS twenty-six real answers from the model (3+5, the model's name, the sessions and what needs you cited, a plain reply to nonsense; the time, the day, this computer's memory and load from the facts; out of usage, the most room and the weekly reset from the Account rows, cited; fourteen counts, each kind's number as code counted it)"
   else
     echo "FAIL $(grep -m1 -A6 'not real answers' "$log" | tr '\n' ' ' | cut -c1-400)"
   fi

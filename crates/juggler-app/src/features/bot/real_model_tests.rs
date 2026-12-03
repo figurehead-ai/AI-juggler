@@ -297,7 +297,7 @@ pub(super) const COUNT_QUESTIONS: [(&str, crate::features::bot::count::Of); 14] 
 };
 
 /// The counting fixture: [`fixture`]'s two sessions ("web" running, "api"
-/// waiting on the user), the usage fixture's three Accounts, a CLI App on
+/// waiting on the user), the usage fixture's Accounts, a CLI App on
 /// each Account's folder, two pools ("Release", "Team") with two blocked
 /// tasks and one ready; no watch, reminder, move, process or paired Mac.
 fn count_fixture() -> (tempfile::TempDir, Arc<crate::state::AppState>, Service) {
@@ -354,6 +354,7 @@ fn says_number(words: &str, n: usize) -> bool {
     said.iter().any(|w| *w == n.to_string())
         || WORDS.get(n).is_some_and(|w| said.iter().any(|s| s == w))
         || (n == 0 && said.iter().any(|w| w == "no" || w == "none"))
+        || (n == 2 && said.iter().any(|w| w == "both"))
 }
 
 /// 0.5.5 J16 and J21 on the real engine: each count answered, with the
@@ -363,22 +364,29 @@ fn says_number(words: &str, n: usize) -> bool {
 #[ignore = "needs the built helper and Apple Intelligence on; 0.5.5 J16, J21"]
 fn bot_counts_every_kind_on_the_real_model() {
     let (_dir, state, service) = count_fixture();
-    let projects = {
+    // What the fixture's store holds, read from it directly: its Accounts
+    // (one CLI App on each one's folder), every pool (a project's own and
+    // "No project" too, as the Pools page lists them) and its projects.
+    let (accounts, pools, projects) = {
         let storage = state.storage.lock().unwrap();
-        storage
-            .projects()
-            .list()
-            .unwrap()
-            .iter()
-            .filter(|p| p.forgotten_at.is_none())
-            .count()
+        (
+            storage.accounts().list().unwrap().len(),
+            storage.pools().list().unwrap().len(),
+            storage
+                .projects()
+                .list()
+                .unwrap()
+                .iter()
+                .filter(|p| p.forgotten_at.is_none())
+                .count(),
+        )
     };
     let expected = |question: &str| -> usize {
         match question {
-            "How many accounts are there in total?" | "how many apps do I have" => 3,
+            "How many accounts are there in total?" | "how many apps do I have" => accounts,
+            "How many pools are there?" => pools,
             "how many sessions are open"
             | "how many tasks are blocked"
-            | "How many pools are there?"
             | "how many sessions do I have" => 2,
             "how many sessions are waiting on me" => 1,
             "how many tasks do I have" => 3,
