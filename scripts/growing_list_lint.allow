@@ -6,7 +6,6 @@ ui/src/components/AgentTools.tsx:rows.profiles  # bounded: the app profiles set 
 ui/src/components/HomeFeedAway.tsx:things  # bounded: the feed items kept (at most 10 pages, J20 step 3) that came while away; three until Show all
 ui/src/components/NoticeMutes.tsx:list.items  # J20 A2: muted senders, set by the user one by one (dozens), Load more
 ui/src/components/SwitchGraph.tsx:trailingFailed  # bounded: one step's failed switches, in one work of a page (works page by cursor, J20 U7)
-ui/src/components/bot/BotMemories.tsx:items  # J20 A9 (step 8): What Bot remembers, at most 400 today; paged before D-169's learned memory
 ui/src/components/switch/MovesDoor.tsx:moves  # bounded: MoveRows' plain-array form, for a few rows a caller holds; the Moves screens pass the paged list and draw through WindowedRows (J20 U6)
 ui/src/pages/SessionsList.tsx:shown  # bounded: the plain list a page holds whole (LIST_SHOWN until Show all); the paged one draws through WindowedList
 ui/src/pages/messages/ThreadView.tsx:asks  # bounded: the asks that hold one message (one per ask); the thread's messages draw through the shared window
