@@ -113,12 +113,12 @@ export async function transcriptSearch(query: string): Promise<TranscriptHitInfo
 }
 
 /** A stored message, as the preview seeds a replay. */
-export type ReplayEntry = { role: string; text: string };
+type ReplayEntry = { role: string; text: string };
 
 /** The stored messages as the conversation view's turns: yours and the
  * agent's (its consecutive messages one turn); a line of another kind
  * (a system note, a tool's record) isn't part of the conversation. */
-export function replayTurns(entries: readonly ReplayEntry[]): TurnInfo[] {
+function replayTurns(entries: readonly ReplayEntry[]): TurnInfo[] {
   const turns: TurnInfo[] = [];
   for (const entry of entries) {
     const speaker = entry.role === "user" ? "you" : entry.role === "assistant" ? "assistant" : null;

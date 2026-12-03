@@ -198,11 +198,17 @@ export function ReplayDialog({ sessionId, tool = "", onClose }: { sessionId: str
 /** Turns kept between the store and the page (the session page's gap). */
 const TURN_GAP = 24;
 
+/** Replays opened in this window (each its own read). */
+let replayOpens = 0;
+
 /** J20: the stored conversation, a page at a time, windowed. */
 function ReplayTurns({ sessionId, tool, speaker, stored }: { sessionId: string; tool: string; speaker: string; stored: boolean }): JSX.Element {
+  // Each open reads afresh (a replay kept from an earlier open is never
+  // merged into this one).
+  const [opened] = useState(() => (replayOpens += 1));
   const source = useMemo<FeedSource>(
     () => ({
-      key: `replay\u0000${sessionId}`,
+      key: `replay\u0000${sessionId}\u0000${opened}`,
       follow: async (max) => {
         const page = await instanceReplayPage(sessionId, null, max);
         // Stored, not followed: no subscription on the backend (0 here).
@@ -210,7 +216,7 @@ function ReplayTurns({ sessionId, tool, speaker, stored }: { sessionId: string; 
       },
       earlier: (before, max) => instanceReplayPage(sessionId, before, max),
     }),
-    [sessionId],
+    [sessionId, opened],
   );
   const { state: chat, showEarlier } = useConversation({ source: stored ? source : null, visible: true });
   const box = useRef<HTMLElement | null>(null);
