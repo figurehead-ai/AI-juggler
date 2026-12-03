@@ -185,7 +185,7 @@
 | AJ-E202 | PASS7 | 2026-10-16 | [manifest](AJ-E202/manifest.md) |
 | AJ-E2020 | PASS12 | 2026-11-30 | [manifest](AJ-E2020/manifest.md) |
 | AJ-E2021 | PASS6 | 2026-11-30 | [manifest](AJ-E2021/manifest.md) |
-| AJ-E2022 | PASS4 | 2026-11-30 | [manifest](AJ-E2022/manifest.md) |
+| AJ-E2022 | PASS5 | 2026-12-03 | [manifest](AJ-E2022/manifest.md) |
 | AJ-E2023 | PASS4 | 2026-11-30 | [manifest](AJ-E2023/manifest.md) |
 | AJ-E2024 | PASS5 | 2026-11-18 | [manifest](AJ-E2024/manifest.md) |
 | AJ-E2025 | PASS2 | — | [manifest](AJ-E2025/manifest.md) |

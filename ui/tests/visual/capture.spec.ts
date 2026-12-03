@@ -2434,6 +2434,41 @@ for (const theme of THEMES) {
       await page.screenshot({ path: resolve(GALLERY, `28-switch/move-waits-${vp.name}-${theme}.png`) });
     });
 
+    // AJ-E2022 V1 (D-127, D-128): the configuration file turned Move off
+    // for this version of the Claude app (the offer's block, as the Rust
+    // test `moving::tests::compat_file` builds it from a signed file). The
+    // user can't clear it, so the switch screen is Copy alone, as it always
+    // was: no Move, and no word about why.
+    test(`switch — Move turned off by the configuration file: Copy alone (AJ-E2022) — ${vp.name} — ${theme}`, async ({ page }) => {
+      const offer = {
+        ...EXAMPLE_MOVE_OFFER,
+        blocks: [{ kind: "setup", words: "Move for Claude app 5.11492.5 is turned off for now while AI Juggler checks a problem with it. Copy still works" }],
+      };
+      await page.addInitScript(
+        ({ fixture, t0, theme: themeName, offer: o }) => {
+          const w = window as unknown as Record<string, unknown>;
+          w.__AIJ_FIXTURE__ = fixture;
+          w.__AIJ_SWITCH_PREFLIGHT__ = fixture.doorFixture;
+          w.__AIJ_MOVE_OFFER__ = o;
+          localStorage.setItem("aij.theme", themeName);
+          localStorage.setItem("aij.onboarding.dismissed", "1");
+          sessionStorage.setItem("aij.ready.skipped", "1");
+          Date.now = () => t0;
+        },
+        { fixture: { ...allStatuses, doorFixture: { ...SWITCH_WIZARD_FIXTURE, door: "one-click", wizard_steps: [], wizard_reasons: [] } }, t0: T0, theme, offer },
+      );
+      await page.emulateMedia({ reducedMotion: "reduce", colorScheme: theme });
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+      await page.goto("/");
+      await openDialog(page);
+      await expect(page.getByTestId("switch-confirm")).toBeVisible();
+      await expect(page.getByTestId("switch-how")).toHaveCount(0);
+      await expect(page.getByTestId("switch-move-title")).toHaveCount(0);
+      await expect(page.getByTestId("switch-flow")).not.toContainText(/turned off|5\.11492/);
+      await page.mouse.move(0, 0);
+      await page.screenshot({ path: resolve(GALLERY, `28-switch/move-hidden-${vp.name}-${theme}.png`) });
+    });
+
     test(`switch — freeze stop-now + warnings on Confirm — ${vp.name} — ${theme}`, async ({ page }) => {
       await page.addInitScript(
         ({ fixture, t0, theme: themeName }) => {
