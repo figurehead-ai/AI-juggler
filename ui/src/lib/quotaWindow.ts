@@ -206,7 +206,7 @@ export function measured(window: WindowDisplay | null | undefined): window is Wi
 /** When a limit was hit: "Hit its limit at 7:41 PM" today, and on another
  * day its day too ("Hit its limit Sat 7:41 PM"), never a bare clock that
  * reads as today's (0.5.5 J24: a five-day-old hit read "at 7:41 PM"). */
-export function hitWords(hitMs: number, now: number = Date.now()): string {
+function hitWords(hitMs: number, now: number = Date.now()): string {
   const when = pastWhen(hitMs, now);
   return `Hit its limit ${when === clock(hitMs) ? `at ${when}` : when}`;
 }
