@@ -93,14 +93,12 @@ impl FeedSource for Reports {
         ask: &Ask,
         limit: usize,
     ) -> AppResult<Read> {
-        let scoped =
-            ask.scope.project.is_some() || ask.scope.pool.is_some() || ask.scope.folders.is_some();
         let gaps = match ask.category.as_deref() {
             None => false,
             Some(CATEGORY) => true,
             Some(_) => return Ok(Read::default()),
         };
-        if scoped || ask.state.is_some() {
+        if ask.scoped() || ask.state.is_some() {
             return Ok(Read::default());
         }
         let now = crate::commands::now_millis();

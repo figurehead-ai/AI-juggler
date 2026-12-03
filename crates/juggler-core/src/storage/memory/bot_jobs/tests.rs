@@ -4,11 +4,10 @@
     reason = "a test: a failed step fails the test"
 )]
 
-use rusqlite::Connection;
-
 use super::{BACKGROUND_KEPT, BotJobProgress, BotStepRow, NewBotJob, STEPS_MAX};
 use crate::storage::Storage;
 use crate::storage::memory::NewTurn;
+use crate::storage::memory::reports::tests::{assert_empty, dump};
 
 fn turn(storage: &Storage, at: i64) -> (String, String) {
     let kept = storage
@@ -231,34 +230,6 @@ fn clearing_forgetting_and_the_upkeep_reach_the_runs() {
     );
 }
 
-/// The dump of every table but Bot's runs: its schema and its rows.
-fn dump(conn: &Connection) -> Vec<String> {
-    let mut out = Vec::new();
-    let mut tables = conn
-        .prepare("SELECT name, sql FROM sqlite_master WHERE type IN ('table', 'index', 'trigger') AND name NOT LIKE 'bot_job%' AND name NOT LIKE 'bot_reports%' AND name NOT LIKE 'world_observations%' AND name NOT LIKE 'sqlite_%' ORDER BY name")
-        .unwrap();
-    let rows: Vec<(String, Option<String>)> = tables
-        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
-        .unwrap()
-        .map(Result::unwrap)
-        .collect();
-    for (name, sql) in rows {
-        out.push(format!("{name}: {}", sql.unwrap_or_default()));
-        if let Ok(mut select) = conn.prepare(&format!("SELECT * FROM \"{name}\""))
-            && let Ok(mut rows) = select.query([])
-        {
-            while let Ok(Some(row)) = rows.next() {
-                let n = row.as_ref().column_count();
-                let values: Vec<String> = (0..n)
-                    .map(|i| format!("{:?}", row.get_ref(i).unwrap()))
-                    .collect();
-                out.push(values.join("|"));
-            }
-        }
-    }
-    out
-}
-
 /// §6.1's forward-only test: a V58 database migrates to V59 with the two
 /// tables empty and every other table byte-identical.
 #[test]
@@ -279,15 +250,11 @@ fn v59_migrates_a_v58_database_forward_only() {
         .unwrap();
         conn.pragma_update(None, "user_version", 58).unwrap();
     }
-    let before = dump(&crate::storage::open_hardened(&db).unwrap());
+    // Bot's runs and V60's tables after them are made on open.
+    let made = ["bot_job", "bot_reports", "world_observations"];
+    let before = dump(&crate::storage::open_hardened(&db).unwrap(), &made);
     let storage = Storage::open(&db).unwrap();
     assert_eq!(storage.user_version().unwrap(), Storage::schema_version());
-    let conn = storage.raw_conn();
-    for table in ["bot_jobs", "bot_job_steps"] {
-        let n: i64 = conn
-            .query_row(&format!("SELECT count(*) FROM {table}"), [], |r| r.get(0))
-            .unwrap();
-        assert_eq!(n, 0, "{table}");
-    }
-    assert_eq!(dump(conn), before);
+    assert_empty(storage.raw_conn(), &["bot_jobs", "bot_job_steps"]);
+    assert_eq!(dump(storage.raw_conn(), &made), before);
 }

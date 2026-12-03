@@ -13,6 +13,7 @@
 import { useEffect, useState, type JSX } from "react";
 import { LogoTile } from "../ToolLogo";
 import { Switch } from "../../screens/settings/parts";
+import { Checkbox } from "../controls";
 import { IconEye, IconSparkle } from "./bot-icons";
 import { THIS_MACHINE_IN_TEXT } from "../../lib/machine-words";
 import { learningForget, learningForgetAll, learningGet, learningSet, reportPrefsForget, reportPrefsGet, type LearningInfo, type ReportPrefInfo } from "../../lib/ipc/learning";
@@ -71,7 +72,7 @@ export function BotNoticed(): JSX.Element | null {
           <fieldset className="flex flex-wrap items-center gap-3 pl-[44px]" data-testid="learning-off">
             <legend className="float-left text-meta text-ink">{NOTICED.offTitle}</legend>
             <label className="inline-flex items-center gap-1.5 text-meta text-ink-2">
-              <input type="checkbox" checked={alsoForget} onChange={(event) => setAlsoForget(event.target.checked)} />
+              <Checkbox checked={alsoForget} onChange={(event) => setAlsoForget(event.target.checked)} />
               {NOTICED.offForget}
             </label>
             <button type="button" className={BUTTON} onClick={() => { setAsking(false); void learningSet(false, alsoForget).then(setInfo); }}>{NOTICED.offConfirm}</button>

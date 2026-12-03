@@ -9,11 +9,11 @@
 //!   no copy AI Juggler keeps and no cloud backup holds them.
 //!
 //! **Clearing reaches them** (§8): a Forget empties the words and cites of
-//! every report naming the subject ([`forget_in`]), Last messages off
+//! every report naming the subject (`forget_in`), Last messages off
 //! deletes the reports that read agents' words
 //! ([`BotReportsRepo::delete_with_agent_words`]), Forget what Bot learned
 //! deletes every observation ([`ObservationsRepo::delete_all`]), and every
-//! backup scrub empties both ([`empty_in`]).
+//! backup scrub empties both (`empty_in`).
 
 use rusqlite::{Connection, OptionalExtension, Row, params};
 
@@ -559,7 +559,8 @@ impl BotReportsRepo<'_> {
             .execute("DELETE FROM bot_reports WHERE has_agent_words = 1", [])?)
     }
 
-    /// A Forget (§8) inside the caller's transaction: see [`forget_in`].
+    /// A Forget (§8): every report whose words or cites name one of `ids`
+    /// keeps none of them and is hidden. How many.
     ///
     /// # Errors
     ///
@@ -754,13 +755,12 @@ impl ObservationsRepo<'_> {
 ///
 /// Storage.
 pub(crate) fn installed(conn: &Connection) -> rusqlite::Result<bool> {
-    conn.query_row(
-        "SELECT count(*) FROM sqlite_master WHERE type = 'table'
+    let mut stmt = conn.prepare_cached(
+        "SELECT name FROM sqlite_master WHERE type = 'table'
              AND name IN ('bot_reports', 'world_observations')",
-        [],
-        |row| row.get::<_, i64>(0),
-    )
-    .map(|n| n == 2)
+    )?;
+    let names = stmt.query_map([], |row| row.get::<_, String>(0))?;
+    Ok(names.filter_map(Result::ok).count() == 2)
 }
 
 /// Empties both tables (every copy AI Juggler keeps, and the cloud copy:
@@ -784,22 +784,19 @@ pub(crate) fn empty_in(conn: &Connection) -> rusqlite::Result<()> {
 ///
 /// Storage.
 pub(crate) fn forget_in(tx: &Connection, ids: &[&str]) -> rusqlite::Result<usize> {
+    const FORGET: &str = "UPDATE bot_reports SET needs = '[]', sentences = '[]', cites = '[]',
+            state = 'forgotten'
+         WHERE cites LIKE ?1 OR sentences LIKE ?1 OR needs LIKE ?1 OR trigger_ids LIKE ?1";
     if !installed(tx)? {
         return Ok(0);
     }
-    let mut n = 0;
-    for id in ids.iter().filter(|id| !id.is_empty()) {
-        let needle = format!("%{}%", serde_json::to_string(id).unwrap_or_default());
-        n += tx.execute(
-            "UPDATE bot_reports SET needs = '[]', sentences = '[]', cites = '[]',
-                state = 'forgotten'
-             WHERE cites LIKE ?1 OR sentences LIKE ?1 OR needs LIKE ?1 OR trigger_ids LIKE ?1",
-            [&needle],
-        )?;
-    }
-    Ok(n)
+    // Each id as it appears inside the JSON columns: quoted.
+    ids.iter()
+        .filter(|id| !id.is_empty())
+        .map(|id| format!("%{}%", serde_json::to_string(id).unwrap_or_default()))
+        .try_fold(0, |n, needle| Ok(n + tx.execute(FORGET, [&needle])?))
 }
 
 #[cfg(test)]
 #[path = "reports_tests.rs"]
-mod tests;
+pub(crate) mod tests;

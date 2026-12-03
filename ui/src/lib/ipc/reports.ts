@@ -25,7 +25,7 @@ export async function reportReact(id: string, reaction: "useful" | "not_useful" 
     kept(`react:${id}:${reaction ?? "none"}`);
     return true;
   }
-  return call("report_react", { id, reaction });
+  return call("reports_react", { id, reaction });
 }
 
 /** Pinned or not. */
@@ -34,7 +34,7 @@ export async function reportPin(id: string, pinned: boolean): Promise<boolean> {
     kept(`pin:${id}:${pinned}`);
     return true;
   }
-  return call("report_pin", { id, pinned });
+  return call("reports_pin", { id, pinned });
 }
 
 /** On screen 2 s or more. */
@@ -43,7 +43,7 @@ export async function reportSeen(id: string): Promise<boolean> {
     kept(`seen:${id}`);
     return true;
   }
-  return call("report_seen", { id });
+  return call("reports_seen", { id });
 }
 
 /** This is wrong (`wrong` false: its Undo) about sentence `sentence`. */
@@ -52,5 +52,5 @@ export async function reportWrong(id: string, sentence: number, text: string, wr
     kept(`wrong:${id}:${sentence}:${wrong}`);
     return;
   }
-  return call("report_wrong", { id, sentence, text, wrong });
+  return call("reports_wrong", { id, sentence, text, wrong });
 }

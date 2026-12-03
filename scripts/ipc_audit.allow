@@ -23,6 +23,14 @@ uncalled usage_source_health
 uncalled validation_dogfood_record
 uncalled bot_job_start  # 2026-12-03: called by the "keep working in the background?" card, harness steps 17–19, next in 0.5.5's order; its window wrapper returns with that card and this line goes
 uncalled bot_job_stop  # 2026-12-03: as bot_job_start (harness steps 17–19); remove when that card lands
+uncalled reports_prefs_save  # 2026-12-03: called by the report-preferences confirm card in Bot (ADR-0042 §6.2), which lands with Bot's confirm cards in runs (harness steps 17–19); remove when that card lands
+unbounded learning_get  # bounded: at most 200 observed preferences (one per subject and group the derivation supports)
+unbounded learning_forget  # bounded: as learning_get
+unbounded learning_forget_all  # bounded: as learning_get (empty after it)
+unbounded learning_set  # bounded: as learning_get
+unbounded reports_prefs_get  # bounded: one per report-preference slot and scope (8 slots; the scopes the user named)
+unbounded reports_prefs_save  # bounded: as reports_prefs_get
+unbounded reports_prefs_forget  # bounded: as reports_prefs_get
 unbounded bot_ask  # bounded: one turn, at most 8 rows (ADR-0034 §6.2) and the memories it used
 unbounded feed_leans  # bounded: at most 200 (the store's one read), one per kind of event, App and project a reader leaned (AJ-E3713)
 unbounded bot_find  # bounded: at most 500 turn ids (FIND_MAX), the find bar's matches

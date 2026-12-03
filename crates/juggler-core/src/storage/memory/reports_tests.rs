@@ -68,10 +68,10 @@ fn v60_is_safe_to_run_again() {
         .append(&obs("opened", "web-app", 1_000))
         .unwrap();
     let conn = storage.raw_conn();
-    let before = dump(conn, true);
+    let before = dump(conn, &[]);
     conn.execute_batch(MIGRATION).unwrap();
     conn.execute_batch(MIGRATION).unwrap();
-    assert_eq!(dump(conn, true), before);
+    assert_eq!(dump(conn, &[]), before);
 }
 
 /// §8's forward-only test: a V59 database migrates to V60 with the two
@@ -101,17 +101,12 @@ fn v60_migrates_a_v59_database_forward_only() {
             .unwrap();
         conn.pragma_update(None, "user_version", 59).unwrap();
     }
-    let before = dump(&crate::storage::open_hardened(&db).unwrap(), false);
+    const V60: [&str; 2] = ["bot_reports", "world_observations"];
+    let before = dump(&crate::storage::open_hardened(&db).unwrap(), &V60);
     let storage = Storage::open(&db).unwrap();
     assert_eq!(storage.user_version().unwrap(), 60);
-    let conn = storage.raw_conn();
-    for table in ["bot_reports", "world_observations"] {
-        let n: i64 = conn
-            .query_row(&format!("SELECT count(*) FROM {table}"), [], |r| r.get(0))
-            .unwrap();
-        assert_eq!(n, 0, "{table}");
-    }
-    assert_eq!(dump(conn, false), before);
+    assert_empty(storage.raw_conn(), &V60);
+    assert_eq!(dump(storage.raw_conn(), &V60), before);
 }
 
 /// §5.3 and §5.4: a report is written, then posted with its checked
@@ -352,94 +347,47 @@ fn a_backup_copy_keeps_neither() {
     assert_eq!(storage.observations().count().unwrap(), 0);
 }
 
-/// Every table's schema and rows (V60's own left out unless `all`).
-fn dump(conn: &Connection, all: bool) -> Vec<String> {
-    let mut out = Vec::new();
-    let filter = if all {
-        ""
-    } else {
-        "AND name NOT LIKE 'bot_reports%' AND name NOT LIKE 'world_observations%'"
-    };
-    let mut tables = conn
-        .prepare(&format!(
+/// Every table's schema and rows, but those whose names start with one
+/// of `skip` (a migration's own tables): what must stay byte-identical.
+pub(crate) fn dump(conn: &Connection, skip: &[&str]) -> Vec<String> {
+    let names: Vec<(String, Option<String>)> = conn
+        .prepare(
             "SELECT name, sql FROM sqlite_master WHERE type IN ('table', 'index', 'trigger')
-             AND name NOT LIKE 'sqlite_%' {filter} ORDER BY name"
-        ))
-        .unwrap();
-    let rows: Vec<(String, Option<String>)> = tables
-        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
+             AND name NOT LIKE 'sqlite_%' ORDER BY name",
+        )
+        .unwrap()
+        .query_map([], |r| {
+            Ok((r.get::<_, String>(0)?, r.get::<_, Option<String>>(1)?))
+        })
         .unwrap()
         .map(Result::unwrap)
+        .filter(|(name, _)| !skip.iter().any(|prefix| name.starts_with(prefix)))
         .collect();
-    for (name, sql) in rows {
+    let mut out = Vec::new();
+    for (name, sql) in names {
         out.push(format!("{name}: {}", sql.unwrap_or_default()));
-        if let Ok(mut select) = conn.prepare(&format!("SELECT * FROM \"{name}\""))
-            && let Ok(mut rows) = select.query([])
-        {
-            while let Ok(Some(row)) = rows.next() {
-                let n = row.as_ref().column_count();
-                let values: Vec<String> = (0..n)
-                    .map(|i| format!("{:?}", row.get_ref(i).unwrap()))
-                    .collect();
-                out.push(values.join("|"));
-            }
-        }
+        let Ok(mut select) = conn.prepare(&format!("SELECT * FROM \"{name}\"")) else {
+            continue;
+        };
+        let width = select.column_count();
+        let rows = select
+            .query_map([], |row| {
+                (0..width)
+                    .map(|i| row.get_ref(i).map(|v| format!("{v:?}")))
+                    .collect::<rusqlite::Result<Vec<_>>>()
+            })
+            .unwrap();
+        out.extend(rows.map(|row| row.unwrap().join("|")));
     }
     out
 }
 
-/// ADR-0042 §7.2 (amends ADR-0037 §1.3): an observed preference is
-/// written by the learning writer, by the app, never surer than 0.9.
-#[test]
-fn an_observed_record_is_the_apps_and_never_as_sure_as_a_stated_one() {
-    use crate::storage::memory::{
-        Authority, Kind, NewRecord, Priority, RecordText, Scope, SecretScan, SourceKind, Tier,
-        Writers,
-    };
-    struct NoSecrets;
-    impl SecretScan for NoSecrets {
-        fn finds_secret(&self, _text: &str) -> bool {
-            false
-        }
-        fn mask(&self, text: &str) -> String {
-            text.to_owned()
-        }
+/// Each of `tables` holds no row.
+pub(crate) fn assert_empty(conn: &Connection, tables: &[&str]) {
+    for table in tables {
+        let n: i64 = conn
+            .query_row(&format!("SELECT count(*) FROM {table}"), [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(n, 0, "{table}");
     }
-    let storage = Storage::open_in_memory().unwrap();
-    let writers = Writers::for_tests();
-    let record = |confidence: f64| NewRecord {
-        subject_key: "observed:group:usage:usage".into(),
-        kind: Kind::Observed,
-        scope: Scope::Global,
-        tier: Tier::Long,
-        priority: Priority::Normal,
-        authority: Authority::App,
-        source: SourceKind::Observation,
-        source_id: None,
-        engine: None,
-        confidence,
-        as_of_ms: 1,
-        source_rev: None,
-        text: RecordText::Trusted("You skip usage posts".into()),
-        payload: serde_json::json!({"stance": "dislikes"}),
-        expires_ms: None,
-        entities: Vec::new(),
-    };
-    let memory = storage.memory();
-    assert!(
-        memory
-            .remember(&writers.learning, &NoSecrets, &record(0.8), 1)
-            .is_ok()
-    );
-    assert!(
-        memory
-            .remember(&writers.learning, &NoSecrets, &record(1.0), 2)
-            .is_err()
-    );
-    assert!(
-        memory
-            .remember(&writers.memory, &NoSecrets, &record(0.8), 3)
-            .is_err(),
-        "only its writer"
-    );
 }

@@ -24,17 +24,33 @@ fn bad_id(id: &str) -> AppResult<()> {
 /// # Errors
 ///
 /// A bad id or reaction; storage.
-pub fn report_react_impl(
+pub fn reports_react_impl(
     state: &Arc<AppState>,
     id: &str,
     reaction: Option<&str>,
+) -> AppResult<bool> {
+    acted(state, id, reaction, |repo, now| {
+        repo.react(id, reaction, now)
+    })
+}
+
+/// Runs one act on report `id`; when it took, it is observed as `signal`
+/// (§7.1) and the views are told.
+fn acted(
+    state: &Arc<AppState>,
+    id: &str,
+    signal: Option<&str>,
+    act: impl FnOnce(
+        &juggler_core::storage::memory::reports::BotReportsRepo<'_>,
+        i64,
+    ) -> Result<bool, juggler_core::error::CoreError>,
 ) -> AppResult<bool> {
     bad_id(id)?;
     let now = crate::commands::now_millis();
     let done = {
         let storage = crate::commands::lock_storage_arc(state)?;
-        let done = storage.bot_reports().react(id, reaction, now)?;
-        if done && let Some(signal) = reaction {
+        let done = act(&storage.bot_reports(), now)?;
+        if done && let Some(signal) = signal {
             observe(&storage, signal, id, now);
         }
         done
@@ -65,24 +81,11 @@ fn observe(storage: &juggler_core::storage::Storage, signal: &str, id: &str, now
 /// # Errors
 ///
 /// A bad id; storage.
-pub fn report_pin_impl(state: &Arc<AppState>, id: &str, pinned: bool) -> AppResult<bool> {
-    bad_id(id)?;
-    let now = crate::commands::now_millis();
-    let done = {
-        let storage = crate::commands::lock_storage_arc(state)?;
-        let done = storage.bot_reports().set_pinned(id, pinned, now)?;
-        if done {
-            observe(
-                &storage,
-                if pinned { "pinned" } else { "unpinned" },
-                id,
-                now,
-            );
-        }
-        done
-    };
-    crate::features::notifications::changed(state);
-    Ok(done)
+pub fn reports_pin_impl(state: &Arc<AppState>, id: &str, pinned: bool) -> AppResult<bool> {
+    let signal = if pinned { "pinned" } else { "unpinned" };
+    acted(state, id, Some(signal), |repo, now| {
+        repo.set_pinned(id, pinned, now)
+    })
 }
 
 /// On screen 2 s or more (the window says so once).
@@ -90,7 +93,7 @@ pub fn report_pin_impl(state: &Arc<AppState>, id: &str, pinned: bool) -> AppResu
 /// # Errors
 ///
 /// A bad id; storage.
-pub fn report_seen_impl(state: &Arc<AppState>, id: &str) -> AppResult<bool> {
+pub fn reports_seen_impl(state: &Arc<AppState>, id: &str) -> AppResult<bool> {
     bad_id(id)?;
     let now = crate::commands::now_millis();
     let storage = crate::commands::lock_storage_arc(state)?;
@@ -102,7 +105,7 @@ pub fn report_seen_impl(state: &Arc<AppState>, id: &str) -> AppResult<bool> {
 /// # Errors
 ///
 /// A bad id; storage.
-pub fn report_wrong_impl(
+pub fn reports_wrong_impl(
     state: &Arc<AppState>,
     id: &str,
     sentence: u32,
@@ -123,60 +126,60 @@ pub fn report_wrong_impl(
     )
 }
 
-/// See [`report_react_impl`].
+/// See [`reports_react_impl`].
 ///
 /// # Errors
 ///
-/// As [`report_react_impl`].
+/// As [`reports_react_impl`].
 #[tauri::command]
-pub async fn report_react(
+pub async fn reports_react(
     state: tauri::State<'_, Arc<AppState>>,
     id: String,
     reaction: Option<String>,
 ) -> AppResult<bool> {
     crate::ipc::blocking(state.inner(), "report", move |state| {
-        report_react_impl(state, &id, reaction.as_deref())
+        reports_react_impl(state, &id, reaction.as_deref())
     })
     .await
 }
 
-/// See [`report_pin_impl`].
+/// See [`reports_pin_impl`].
 ///
 /// # Errors
 ///
-/// As [`report_pin_impl`].
+/// As [`reports_pin_impl`].
 #[tauri::command]
-pub async fn report_pin(
+pub async fn reports_pin(
     state: tauri::State<'_, Arc<AppState>>,
     id: String,
     pinned: bool,
 ) -> AppResult<bool> {
     crate::ipc::blocking(state.inner(), "report", move |state| {
-        report_pin_impl(state, &id, pinned)
+        reports_pin_impl(state, &id, pinned)
     })
     .await
 }
 
-/// See [`report_seen_impl`].
+/// See [`reports_seen_impl`].
 ///
 /// # Errors
 ///
-/// As [`report_seen_impl`].
+/// As [`reports_seen_impl`].
 #[tauri::command]
-pub async fn report_seen(state: tauri::State<'_, Arc<AppState>>, id: String) -> AppResult<bool> {
+pub async fn reports_seen(state: tauri::State<'_, Arc<AppState>>, id: String) -> AppResult<bool> {
     crate::ipc::blocking(state.inner(), "report", move |state| {
-        report_seen_impl(state, &id)
+        reports_seen_impl(state, &id)
     })
     .await
 }
 
-/// See [`report_wrong_impl`].
+/// See [`reports_wrong_impl`].
 ///
 /// # Errors
 ///
-/// As [`report_wrong_impl`].
+/// As [`reports_wrong_impl`].
 #[tauri::command]
-pub async fn report_wrong(
+pub async fn reports_wrong(
     state: tauri::State<'_, Arc<AppState>>,
     id: String,
     sentence: u32,
@@ -184,7 +187,7 @@ pub async fn report_wrong(
     wrong: Option<bool>,
 ) -> AppResult<()> {
     crate::ipc::blocking(state.inner(), "report", move |state| {
-        report_wrong_impl(state, &id, sentence, &text, wrong.unwrap_or(true))
+        reports_wrong_impl(state, &id, sentence, &text, wrong.unwrap_or(true))
     })
     .await
 }
@@ -224,7 +227,7 @@ fn follow(state: &Arc<AppState>) {
 /// # Errors
 ///
 /// A field that doesn't fit; storage.
-pub fn report_prefs_save_impl(
+pub fn reports_prefs_save_impl(
     state: &Arc<AppState>,
     changes: &[super::prefs::ReportPrefChange],
 ) -> AppResult<Vec<ReportPrefInfo>> {
@@ -261,7 +264,7 @@ pub fn report_prefs_save_impl(
 /// # Errors
 ///
 /// A key that isn't a report preference's; storage.
-pub fn report_prefs_forget_impl(
+pub fn reports_prefs_forget_impl(
     state: &Arc<AppState>,
     key: &str,
 ) -> AppResult<Vec<ReportPrefInfo>> {
@@ -305,7 +308,7 @@ pub fn report_prefs_forget_impl(
 ///
 /// Storage.
 #[tauri::command]
-pub async fn report_prefs_get(
+pub async fn reports_prefs_get(
     state: tauri::State<'_, Arc<AppState>>,
 ) -> AppResult<Vec<ReportPrefInfo>> {
     crate::ipc::blocking(state.inner(), "report", move |state| {
@@ -315,34 +318,34 @@ pub async fn report_prefs_get(
     .await
 }
 
-/// See [`report_prefs_save_impl`].
+/// See [`reports_prefs_save_impl`].
 ///
 /// # Errors
 ///
-/// As [`report_prefs_save_impl`].
+/// As [`reports_prefs_save_impl`].
 #[tauri::command]
-pub async fn report_prefs_save(
+pub async fn reports_prefs_save(
     state: tauri::State<'_, Arc<AppState>>,
     changes: Vec<super::prefs::ReportPrefChange>,
 ) -> AppResult<Vec<ReportPrefInfo>> {
     crate::ipc::blocking(state.inner(), "report", move |state| {
-        report_prefs_save_impl(state, &changes)
+        reports_prefs_save_impl(state, &changes)
     })
     .await
 }
 
-/// See [`report_prefs_forget_impl`].
+/// See [`reports_prefs_forget_impl`].
 ///
 /// # Errors
 ///
-/// As [`report_prefs_forget_impl`].
+/// As [`reports_prefs_forget_impl`].
 #[tauri::command]
-pub async fn report_prefs_forget(
+pub async fn reports_prefs_forget(
     state: tauri::State<'_, Arc<AppState>>,
     key: String,
 ) -> AppResult<Vec<ReportPrefInfo>> {
     crate::ipc::blocking(state.inner(), "report", move |state| {
-        report_prefs_forget_impl(state, &key)
+        reports_prefs_forget_impl(state, &key)
     })
     .await
 }
@@ -393,14 +396,14 @@ mod tests {
                 )
                 .unwrap();
         }
-        assert!(report_react_impl(&state, "r1", Some("useful")).unwrap());
-        assert!(report_pin_impl(&state, "r1", true).unwrap());
-        assert!(report_seen_impl(&state, "r1").unwrap());
+        assert!(reports_react_impl(&state, "r1", Some("useful")).unwrap());
+        assert!(reports_pin_impl(&state, "r1", true).unwrap());
+        assert!(reports_seen_impl(&state, "r1").unwrap());
         assert!(
-            !report_seen_impl(&state, "r1").unwrap(),
+            !reports_seen_impl(&state, "r1").unwrap(),
             "the first time only"
         );
-        assert!(report_react_impl(&state, "not an id", None).is_err());
+        assert!(reports_react_impl(&state, "not an id", None).is_err());
         let row = state
             .storage
             .lock()
@@ -412,7 +415,7 @@ mod tests {
         assert_eq!(row.reaction.as_deref(), Some("useful"));
         assert!(row.pinned);
         assert!(row.seen_ms.is_some() && row.opened_ms.is_some());
-        report_wrong_impl(&state, "r1", 0, "api finished.", true).unwrap();
+        reports_wrong_impl(&state, "r1", 0, "api finished.", true).unwrap();
     }
 
     /// §6.2: a saved preference is read back and moves the report times;
@@ -427,7 +430,7 @@ mod tests {
             subject: None,
             value: serde_json::json!({"at": ["08:00", "17:00"]}),
         };
-        let rows = report_prefs_save_impl(&state, &[times]).unwrap();
+        let rows = reports_prefs_save_impl(&state, &[times]).unwrap();
         assert_eq!(rows.len(), 1);
         assert_eq!(rows[0].label, "Reports at 8 AM, 5 PM");
         {
@@ -443,10 +446,10 @@ mod tests {
             subject: None,
             value: serde_json::json!(40),
         };
-        assert!(report_prefs_save_impl(&state, &[bad]).is_err());
-        assert!(report_prefs_forget_impl(&state, "not-a-key").is_err());
+        assert!(reports_prefs_save_impl(&state, &[bad]).is_err());
+        assert!(reports_prefs_forget_impl(&state, "not-a-key").is_err());
         assert!(
-            report_prefs_forget_impl(&state, &rows[0].key)
+            reports_prefs_forget_impl(&state, &rows[0].key)
                 .unwrap()
                 .is_empty()
         );

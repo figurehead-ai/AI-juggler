@@ -52,7 +52,7 @@ export async function learningSet(on: boolean, forget: boolean): Promise<Learnin
 
 export async function reportPrefsGet(): Promise<ReportPrefInfo[]> {
   if (!hasLiveBackend()) return previewPrefs;
-  return call("report_prefs_get", {});
+  return call("reports_prefs_get", {});
 }
 
 export async function reportPrefsForget(key: string): Promise<ReportPrefInfo[]> {
@@ -60,5 +60,5 @@ export async function reportPrefsForget(key: string): Promise<ReportPrefInfo[]> 
     previewPrefs = previewPrefs.filter((one) => one.key !== key);
     return previewPrefs;
   }
-  return call("report_prefs_forget", { key });
+  return call("reports_prefs_forget", { key });
 }

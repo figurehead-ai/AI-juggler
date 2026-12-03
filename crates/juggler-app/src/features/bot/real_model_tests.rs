@@ -47,7 +47,7 @@ pub(super) fn words_of(turn: &crate::features::bot::dto::BotTurnInfo) -> String 
 }
 
 /// A service on the built helper (`AIJ_APPLE_AI_HELPER`).
-pub(super) fn service() -> Service {
+pub(crate) fn service() -> Service {
     let helper = std::env::var_os("AIJ_APPLE_AI_HELPER")
         .map(std::path::PathBuf::from)
         .expect("AIJ_APPLE_AI_HELPER names the built helper");
@@ -58,7 +58,7 @@ pub(super) fn service() -> Service {
 }
 
 /// Bot's Beta on.
-pub(super) fn beta_on(storage: &juggler_core::storage::Storage) {
+pub(crate) fn beta_on(storage: &juggler_core::storage::Storage) {
     storage
         .app_settings()
         .set(

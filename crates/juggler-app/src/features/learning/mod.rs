@@ -171,29 +171,7 @@ pub fn pass_in(
         if same {
             continue;
         }
-        let mut payload = serde_json::to_value(one).unwrap_or_default();
-        if let Some(map) = payload.as_object_mut() {
-            map.insert("band".into(), one.band().into());
-            map.insert("why".into(), derive::why(one).into());
-        }
-        let record = NewRecord {
-            subject_key: key,
-            kind: Kind::Observed,
-            scope: Scope::Global,
-            tier: Tier::Long,
-            priority: Priority::Normal,
-            authority: Authority::App,
-            source: SourceKind::Observation,
-            source_id: None,
-            engine: None,
-            confidence: one.confidence,
-            as_of_ms: now_ms,
-            source_rev: None,
-            text: RecordText::Trusted(derive::label(one, &one.subject_id)),
-            payload,
-            expires_ms: None,
-            entities: Vec::new(),
-        };
+        let record = record_of(one, now_ms);
         memory
             .remember(
                 writer,
@@ -238,6 +216,35 @@ fn writer(state: &AppState) -> Option<&'static KindWriter> {
     WRITER
         .get_or_init(|| state.memory_writers.take_learning())
         .as_ref()
+}
+
+/// A derived preference's memory record (§7.2): kind `observed`, by the
+/// app, its label and why code-written, ids, codes and numbers only.
+#[must_use]
+pub fn record_of(one: &derive::Derived, now_ms: i64) -> NewRecord {
+    let mut payload = serde_json::to_value(one).unwrap_or_default();
+    if let Some(map) = payload.as_object_mut() {
+        map.insert("band".into(), one.band().into());
+        map.insert("why".into(), derive::why(one).into());
+    }
+    NewRecord {
+        subject_key: one.key(),
+        kind: Kind::Observed,
+        scope: Scope::Global,
+        tier: Tier::Long,
+        priority: Priority::Normal,
+        authority: Authority::App,
+        source: SourceKind::Observation,
+        source_id: None,
+        engine: None,
+        confidence: one.confidence,
+        as_of_ms: now_ms,
+        source_rev: None,
+        text: RecordText::Trusted(derive::label(one, &one.subject_id)),
+        payload,
+        expires_ms: None,
+        entities: Vec::new(),
+    }
 }
 
 /// [`pass_in`] on the app's store, with the learning writer.

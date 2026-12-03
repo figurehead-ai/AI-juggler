@@ -19,7 +19,7 @@ const MODEL_JOBS: readonly CardJob[] = ["review", "chat", "feed", "digest", "wat
 
 /** A job a model card lists: every routed job but Bot reports, which
  * rides the digest's verdict (ADR-0042 §3). */
-export type CardJob = Exclude<AiJob, "report">;
+type CardJob = Exclude<AiJob, "report">;
 
 /** Every job's row in Each job uses, in the mock's order: AJ-E3826
  * (D-149 #4) shows each job's real state, attention hints included (on,

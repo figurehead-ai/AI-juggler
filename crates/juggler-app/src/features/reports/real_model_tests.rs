@@ -28,24 +28,10 @@ use std::sync::Arc;
 use super::check::Scope;
 use super::runtime::AgentDrafter;
 use super::writer::{Seed, Written, write};
-use crate::features::ai::engines::Registry;
-use crate::features::ai::engines::apple::Apple;
-use crate::features::ai::engines::local::Local;
-use crate::features::ai::service::Service;
 use crate::features::digest::rollup::{DigestInfo, DigestLineInfo};
 use crate::features::digest::scheduler::{Due, Trigger};
 
 const HOUR: i64 = 3_600_000;
-
-fn service() -> Service {
-    let helper = std::env::var_os("AIJ_APPLE_AI_HELPER")
-        .map(std::path::PathBuf::from)
-        .expect("AIJ_APPLE_AI_HELPER names the built helper");
-    Service::new(Registry::with(
-        Apple::with_program(Some(helper)),
-        Local::default(),
-    ))
-}
 
 fn seed(
     state: &Arc<crate::state::AppState>,
@@ -102,17 +88,8 @@ fn bot_writes_checked_reports_on_the_real_model() {
     let dir = tempfile::tempdir().unwrap();
     let state = crate::test_support::seven_sessions(dir.path());
     crate::test_support::name_seven(&state);
-    {
-        let storage = state.storage.lock().unwrap();
-        storage
-            .app_settings()
-            .set(
-                &crate::features::ai::jobs::beta_key(crate::features::ai::models::Job::Bot),
-                "1",
-            )
-            .unwrap();
-    }
-    let service = service();
+    crate::features::bot::real_model_tests::beta_on(&state.storage.lock().unwrap());
+    let service = crate::features::bot::real_model_tests::service();
     let now = crate::commands::now_millis();
     let zone = crate::features::schedule::zone::local();
     let cases: [(&str, Scope, bool); 2] = [

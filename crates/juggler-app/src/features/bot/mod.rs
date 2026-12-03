@@ -38,6 +38,6 @@ pub(crate) mod fake;
 #[cfg(test)]
 mod real_model_guard_tests;
 #[cfg(test)]
-mod real_model_tests;
+pub(crate) mod real_model_tests;
 #[cfg(test)]
 mod tests;

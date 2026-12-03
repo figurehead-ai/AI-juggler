@@ -59,6 +59,14 @@ fn three_weeks(storage: &Storage) {
     }
 }
 
+/// [`three_weeks`], then a pass: the writers it wrote with.
+fn learned(storage: &Storage) -> Writers {
+    let writers = Writers::for_tests();
+    three_weeks(storage);
+    pass_in(storage, &writers.learning, NOW, 0).unwrap();
+    writers
+}
+
 #[test]
 fn learning_records_only_while_it_is_on_and_holds_no_words() {
     let storage = Storage::open_in_memory().unwrap();
@@ -117,25 +125,10 @@ fn a_pass_writes_the_derived_preferences_with_their_why() {
             .starts_with("You pinned 5 and opened 15")
     );
     assert!(records.iter().any(|r| r.text == "You skip usage posts"));
-    // A writer that isn't the learning module's can't write one.
-    let mut record_of_another = NewRecord {
-        subject_key: "observed:group:x:-".into(),
-        kind: Kind::Observed,
-        scope: Scope::Global,
-        tier: Tier::Long,
-        priority: Priority::Normal,
-        authority: Authority::App,
-        source: SourceKind::Observation,
-        source_id: None,
-        engine: None,
-        confidence: 0.8,
-        as_of_ms: NOW,
-        source_rev: None,
-        text: RecordText::Trusted("You skip x posts".into()),
-        payload: serde_json::json!({}),
-        expires_ms: None,
-        entities: Vec::new(),
-    };
+    // A writer that isn't the learning module's can't write one, nor one
+    // surer than 0.9 or by another authority.
+    let derived = derive::derive(&storage.observations().since(0, 1_000).unwrap(), NOW, 0);
+    let mut record_of_another = record_of(&derived[0], NOW);
     assert!(
         storage
             .memory()
@@ -166,9 +159,7 @@ fn a_pass_writes_the_derived_preferences_with_their_why() {
 #[test]
 fn a_decayed_preference_is_forgotten() {
     let storage = Storage::open_in_memory().unwrap();
-    let writers = Writers::for_tests();
-    three_weeks(&storage);
-    pass_in(&storage, &writers.learning, NOW, 0).unwrap();
+    let writers = learned(&storage);
     // Months later the old signals fall out of the kept window.
     let later = NOW + 100 * DAY;
     storage.observations().prune(later).unwrap();
@@ -188,9 +179,7 @@ fn a_decayed_preference_is_forgotten() {
 #[test]
 fn one_items_forget_holds_for_90_days() {
     let storage = Storage::open_in_memory().unwrap();
-    let writers = Writers::for_tests();
-    three_weeks(&storage);
-    pass_in(&storage, &writers.learning, NOW, 0).unwrap();
+    let writers = learned(&storage);
     let key = format!("observed:project:{CANARY}:failure");
     assert!(forget_one(&storage, &key, NOW).unwrap());
     assert!(storage.memory().current(&key).unwrap().is_none());
@@ -210,9 +199,7 @@ fn learning_forget_really_deletes() {
     let dir = tempfile::tempdir().unwrap();
     let db = dir.path().join("juggler.sqlite");
     let storage = Storage::open(&db).unwrap();
-    let writers = Writers::for_tests();
-    three_weeks(&storage);
-    pass_in(&storage, &writers.learning, NOW, 0).unwrap();
+    let writers = learned(&storage);
     let bytes = |path: &std::path::Path| std::fs::read(path).unwrap_or_default();
     let holds = |data: &[u8]| data.windows(CANARY.len()).any(|w| w == CANARY.as_bytes());
     let wal = dir.path().join("juggler.sqlite-wal");

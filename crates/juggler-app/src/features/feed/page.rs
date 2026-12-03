@@ -34,6 +34,13 @@ pub struct Ask {
 }
 
 impl Ask {
+    /// Narrowed to a project, pool or App (a post about every agent, a
+    /// digest or a Bot report, shows under none of them).
+    #[must_use]
+    pub const fn scoped(&self) -> bool {
+        self.scope.project.is_some() || self.scope.pool.is_some() || self.scope.folders.is_some()
+    }
+
     /// The window's filters as a read asks them.
     #[must_use]
     pub fn of(filters: &FeedFiltersInfo) -> Self {

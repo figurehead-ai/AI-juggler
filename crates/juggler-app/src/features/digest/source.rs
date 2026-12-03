@@ -29,9 +29,7 @@ impl FeedSource for Digests {
         ask: &Ask,
         limit: usize,
     ) -> AppResult<Read> {
-        let scoped =
-            ask.scope.project.is_some() || ask.scope.pool.is_some() || ask.scope.folders.is_some();
-        if scoped || ask.category.is_some() {
+        if ask.scoped() || ask.category.is_some() {
             return Ok(Read::default());
         }
         let now = crate::commands::now_millis();
