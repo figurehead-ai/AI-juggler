@@ -120,6 +120,115 @@ impl UsageRepo<'_> {
         tx.commit()?;
         Ok(taken)
     }
+
+    /// 0.5.5 J26: for each limit hit of `hits`, the Accounts (folders)
+    /// holding it already, in ONE read: a row of its own from a transcript
+    /// in its window with its reset, at its instant or holding it (a hit
+    /// read again within the held gap lengthens the first one's run, V50).
+    /// A hit another folder holds is a copy there (a moved or copied
+    /// transcript): it is counted once.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CoreError::Storage`] on SQLite failures.
+    pub fn limit_hits_held(
+        &self,
+        hits: &[(WindowKind, QuotaSample)],
+    ) -> Result<Vec<Vec<String>>, CoreError> {
+        let (Some(first), Some(last)) = (
+            hits.iter().map(|(_, hit)| hit.ts).min(),
+            hits.iter().map(|(_, hit)| hit.ts).max(),
+        ) else {
+            return Ok(Vec::new());
+        };
+        let mut stmt = self.conn.prepare(
+            "SELECT q.account, q.window, q.ts, COALESCE(q.last_seen, q.ts), q.resets_at
+             FROM quota_sample_sources s
+             JOIN quota_samples q ON q.account = s.account AND q.window = s.window AND q.ts = s.ts
+             WHERE s.source = ?1 AND q.ts <= ?3 AND COALESCE(q.last_seen, q.ts) >= ?2",
+        )?;
+        let rows: Vec<(String, String, i64, i64, Option<i64>)> = stmt
+            .query_map(
+                params![UsageSource::ApiRetry.as_str(), first, last],
+                |row| {
+                    Ok((
+                        row.get(0)?,
+                        row.get(1)?,
+                        row.get(2)?,
+                        row.get(3)?,
+                        row.get(4)?,
+                    ))
+                },
+            )?
+            .collect::<Result<_, _>>()?;
+        Ok(hits
+            .iter()
+            .map(|(kind, hit)| {
+                let mut holders: Vec<String> = rows
+                    .iter()
+                    .filter(|(_, window, from, to, resets)| {
+                        window == kind.as_str()
+                            && *resets == hit.resets_at
+                            && (*from..=*to).contains(&hit.ts)
+                    })
+                    .map(|(account, ..)| account.clone())
+                    .collect();
+                holders.sort();
+                holders.dedup();
+                holders
+            })
+            .collect())
+    }
+
+    /// 0.5.5 J26: every limit hit more than one Account (folder) holds as
+    /// a row of its own (a transcript seen in two folders, read in each
+    /// before a hit was counted once), with its holders, oldest first.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CoreError::Storage`] on SQLite failures.
+    pub fn limit_hits_held_twice(
+        &self,
+    ) -> Result<Vec<(WindowKind, QuotaSample, Vec<String>)>, CoreError> {
+        let mut stmt = self.conn.prepare(
+            "SELECT q.window, q.ts, q.resets_at, group_concat(q.account, char(10))
+             FROM quota_sample_sources s
+             JOIN quota_samples q ON q.account = s.account AND q.window = s.window AND q.ts = s.ts
+             WHERE s.source = ?1
+             GROUP BY q.window, q.ts, q.resets_at
+             HAVING count(*) > 1
+             ORDER BY q.ts",
+        )?;
+        let rows = stmt.query_map(params![UsageSource::ApiRetry.as_str()], |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                row.get::<_, i64>(1)?,
+                row.get::<_, Option<i64>>(2)?,
+                row.get::<_, String>(3)?,
+            ))
+        })?;
+        let mut out = Vec::new();
+        for row in rows {
+            let (window, ts, resets_at, holders) = row?;
+            let kind = match window.as_str() {
+                "five_hour" => WindowKind::FiveHour,
+                "weekly" => WindowKind::Weekly { anchor_ms: None },
+                "monthly" => WindowKind::Monthly,
+                _ => continue,
+            };
+            let mut holders: Vec<String> = holders.split('\n').map(str::to_owned).collect();
+            holders.sort();
+            let hit = QuotaSample {
+                ts,
+                used_pct: 100.0,
+                resets_at,
+                confidence: crate::model::Confidence::Measured,
+                held_until: None,
+            };
+            out.push((kind, hit, holders));
+        }
+        Ok(out)
+    }
 }
 
 #[cfg(test)]
@@ -195,5 +304,55 @@ mod tests {
                 .unwrap()
                 .is_empty()
         );
+    }
+
+    /// J26: who holds a hit already, its run included (a hit read again a
+    /// minute on lengthens the first row), and the hits two folders hold.
+    #[test]
+    fn a_hit_is_held_at_its_instant_or_in_its_run_and_two_holders_are_found() {
+        let storage = Storage::open_in_memory().unwrap();
+        let usage = storage.usage();
+        let five = WindowKind::FiveHour;
+        let again = QuotaSample {
+            ts: 61_000,
+            ..hit(1_000)
+        };
+        usage
+            .insert_sourced_samples(&[
+                ("a".into(), five, hit(1_000), UsageSource::ApiRetry),
+                ("a".into(), five, again, UsageSource::ApiRetry),
+                ("b".into(), five, hit(1_000), UsageSource::ApiRetry),
+                // Not a hit: a meter's reading at another instant.
+                ("c".into(), five, hit(30_000), UsageSource::Statusline),
+            ])
+            .unwrap();
+        let other_reset = QuotaSample {
+            resets_at: Some(1),
+            ..hit(1_000)
+        };
+        assert_eq!(
+            usage
+                .limit_hits_held(&[
+                    (five, hit(1_000)),
+                    (five, again),
+                    (five, hit(30_000)),
+                    (five, other_reset),
+                    (WindowKind::Weekly { anchor_ms: None }, hit(1_000)),
+                ])
+                .unwrap(),
+            [
+                vec!["a".to_owned(), "b".to_owned()],
+                vec!["a".to_owned()],
+                Vec::new(),
+                Vec::new(),
+                Vec::new()
+            ]
+        );
+        assert!(usage.limit_hits_held(&[]).unwrap().is_empty());
+        let twice = usage.limit_hits_held_twice().unwrap();
+        assert_eq!(twice.len(), 1, "{twice:?}");
+        assert_eq!((twice[0].0, twice[0].1.ts), (five, 1_000));
+        assert_eq!(twice[0].1.resets_at, hit(1_000).resets_at);
+        assert_eq!(twice[0].2, ["a", "b"]);
     }
 }
