@@ -432,14 +432,7 @@ pub fn limit_hit_sample(line: &serde_json::Value) -> Option<(WindowKind, QuotaSa
     if line.get("error").and_then(serde_json::Value::as_str) != Some("rate_limit") {
         return None;
     }
-    let info = line
-        .get("quotaLimits")
-        .filter(|v| v.is_object())
-        .or_else(|| {
-            line.get("apiErrorParams")
-                .and_then(|params| params.get("rate_limit_info"))
-                .filter(|v| v.is_object())
-        })?;
+    let info = rate_limit_record(line)?;
     if info.get("status").and_then(serde_json::Value::as_str) != Some("rejected") {
         return None;
     }
@@ -470,6 +463,18 @@ pub fn limit_hit_sample(line: &serde_json::Value) -> Option<(WindowKind, QuotaSa
     ))
 }
 
+/// A rate-limit error line's own record of its limit: `quotaLimits`, or
+/// (older lines) `apiErrorParams.rate_limit_info`.
+fn rate_limit_record(line: &serde_json::Value) -> Option<&serde_json::Value> {
+    line.get("quotaLimits")
+        .filter(|v| v.is_object())
+        .or_else(|| {
+            line.get("apiErrorParams")
+                .and_then(|params| params.get("rate_limit_info"))
+                .filter(|v| v.is_object())
+        })
+}
+
 /// 0.5.5 J18: a turn stopped by a limit, from one transcript line: the
 /// line Claude Code (and the Claude app's Code tab, the same transcripts)
 /// writes in place of the model's reply when a limit refuses the request,
@@ -487,14 +492,7 @@ pub fn limit_stop(line: &serde_json::Value) -> Option<juggler_adapter::live::Lim
     {
         return None;
     }
-    let info = line
-        .get("quotaLimits")
-        .filter(|v| v.is_object())
-        .or_else(|| {
-            line.get("apiErrorParams")
-                .and_then(|params| params.get("rate_limit_info"))
-                .filter(|v| v.is_object())
-        });
+    let info = rate_limit_record(line);
     let window = info
         .and_then(|info| info.get("rateLimitType"))
         .and_then(serde_json::Value::as_str)

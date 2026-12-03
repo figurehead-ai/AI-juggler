@@ -446,7 +446,7 @@ pub struct FeedTurn {
     /// this turn ran (Claude Code's `pr-link` lines), each once.
     pub linked_prs: Vec<juggler_adapter::shipped::PullRequest>,
     /// 0.5.5 J18: the tool stopped this agent turn at a limit (its own
-    /// record of it: [`crate::conversation_lines`]), and nothing of the
+    /// record of it, read line by line), and nothing of the
     /// model's came after: a stop with its window and reset, never words.
     pub limit: Option<juggler_adapter::live::LimitHit>,
     /// The last message counted into `usage` (Claude Code repeats a
