@@ -130,7 +130,7 @@ fn topic_questions(state: &AppState) -> Vec<String> {
 
 /// The current topic: a New topic started after the newest turn, else
 /// the newest turn's (`None` before the first question).
-fn current_topic(state: &AppState) -> Option<String> {
+pub(super) fn current_topic(state: &AppState) -> Option<String> {
     let storage = state.storage.lock().ok()?;
     let page = storage.chat().page(None, 1).ok()?;
     let newest = page.turns.first();
@@ -207,7 +207,7 @@ pub fn bot_ask_until(
         inner: model,
         stop: asking.stop(),
     };
-    ask_turn(state, input, &stoppable, asking.stop())
+    ask_turn(state, input, &stoppable, (asking.stop(), ask))
 }
 
 /// Stops the running ask `ask` (AJ-E3804 R3): its engine's generation
@@ -225,7 +225,7 @@ fn ask_turn(
     state: &Arc<AppState>,
     input: &BotAskInput,
     model: &dyn super::model::BotModel,
-    stop: &crate::features::ai::engine::Stop,
+    (stop, ask_id): (&crate::features::ai::engine::Stop, Option<&str>),
 ) -> AppResult<BotTurnInfo> {
     let question: String = input.question.trim().chars().take(QUESTION_MAX).collect();
     if question.is_empty() {
@@ -321,6 +321,7 @@ fn ask_turn(
             history: &earlier,
             user_words,
             linked: used.iter().map(|(_, subject)| subject.clone()).collect(),
+            live: ask_id.map(|id| (id.to_owned(), current_topic(state).unwrap_or_default())),
         };
         if let Some(info) = super::run_turn::answer(state, model, stop, ask)? {
             return Ok(info);
@@ -875,7 +876,11 @@ pub async fn bot_ask(
     state: tauri::State<'_, Arc<AppState>>,
     input: BotAskInput,
     ask: Option<String>,
+    app: tauri::AppHandle,
 ) -> AppResult<BotTurnInfo> {
+    // 0.5.5 J23: a foreground run's steps are told to the window as they
+    // end (`bot://run-changed`, by the ask's own id).
+    let _ = WINDOW.set(app);
     crate::ipc::blocking(state.inner(), "Bot", move |state| {
         ai_ready_or_refuse(state)?;
         bot_ask_impl(state, &input, ask.as_deref())

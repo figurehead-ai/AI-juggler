@@ -152,7 +152,7 @@ pub struct BotStepLineInfo {
 
 /// Tells the window a run changed: at most four times a second per run
 /// (a burst folded into its last), and nothing while no window listens.
-fn tell(changed: &BotRunChanged) {
+pub(super) fn tell(changed: &BotRunChanged) {
     use std::collections::HashMap;
     use std::sync::Mutex;
     static LAST: std::sync::OnceLock<Mutex<HashMap<String, Instant>>> = std::sync::OnceLock::new();

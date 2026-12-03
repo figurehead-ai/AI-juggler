@@ -70,6 +70,39 @@ pub struct Ask<'a> {
     /// The memories the question used, by subject: each is linked to the
     /// turn, so its forget reaches the turn too (ADR-0037 §1.5).
     pub linked: Vec<String>,
+    /// 0.5.5 J23: the window's own id for this ask and the topic it is
+    /// in: each step is told to the window as it ends, so the working row
+    /// lists them (none: nothing is told).
+    pub live: Option<(String, String)>,
+}
+
+/// 0.5.5 J23: a foreground run's steps, told to the window as they end
+/// (`bot://run-changed`, the background jobs' own event, its run the
+/// ask's id), never kept: the run is kept whole with its turn.
+struct AskSink {
+    ask: String,
+    topic: String,
+}
+
+impl super::agent::RunSink for AskSink {
+    fn step(&mut self, step: &super::agent::StepRecord) {
+        super::background::tell(&super::background::BotRunChanged {
+            run_id: self.ask.clone(),
+            conversation_id: self.topic.clone(),
+            state: "running".to_owned(),
+            step: Some(super::background::BotStepLineInfo {
+                seq: step.seq,
+                kind: step
+                    .kind
+                    .map_or("stop", super::agent::StepKind::word)
+                    .to_owned(),
+                key: step.line.key.to_owned(),
+                args: step.line.args.clone(),
+                count: step.count,
+                ms: u32::try_from(step.ms).unwrap_or(u32::MAX),
+            }),
+        });
+    }
 }
 
 /// ADR-0037 §5.4's ledger of earlier turns, newest first: one
@@ -208,7 +241,10 @@ pub fn answer(
         user_words: &ask.user_words,
         drafts: false,
     };
-    let end = run(&cx, &goal, model, &mut NoSink);
+    let end = match ask.live.clone() {
+        Some((ask_id, topic)) => run(&cx, &goal, model, &mut AskSink { ask: ask_id, topic }),
+        None => run(&cx, &goal, model, &mut NoSink),
+    };
     if end.outcome == Outcome::NoRow {
         return Ok(None);
     }
