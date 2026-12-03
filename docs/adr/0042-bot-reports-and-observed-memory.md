@@ -473,3 +473,7 @@ Mocks come first, in both themes, to the design refs and the design system, show
 6. **Storage:** two new tables in V60, `bot_reports` and `world_observations` (§8). Approve before building.
 7. **May Bot offer to turn a clear pattern into a rule,** at most once per pattern and once a week, as a card the user saves (proposed)?
 8. **Without AI:** keep AI Juggler's plain summary posts at the report times under All, so D-132's fallback stays (proposed)?
+
+## Amendment (2026-12-03): the mocks and the reading surface
+
+The maintainer approved the mocks (`~/Dev/AIJuggler-design-refs/feed-x-reports-055/` and the harness revised to J23's three rows, `bot-harness-054-j23/`) and chose the dark reading surface A (2026-12-03, "A, and yes to all four questions"): `--color-reading: #0d1014` in dark, white in light, with the reading text tokens at body 15.24:1 / 15.94:1 and secondary 9.86:1 / 9.78:1. The surfaces in §10 are built to those mocks.
