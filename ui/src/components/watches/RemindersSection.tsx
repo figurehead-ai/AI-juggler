@@ -14,7 +14,8 @@
 import { useCallback, useEffect, useRef, useState, type JSX, type MouseEvent } from "react";
 import { showToast } from "../Toast";
 import { MenuItem, MenuLine, RowMenu, menuPoint, type MenuAt } from "../RowMenu";
-import { refreshPaged, usePagedList } from "../../lib/paged";
+import { refreshPaged, useWindowedPages } from "../../lib/paged";
+import { WindowedRows } from "../WindowedRows";
 import { errorText } from "../../lib/bridge";
 import { clock, minutes as span, whenWords } from "../../lib/time-words";
 import { REMIND_CHOICES } from "../../lib/feed-watch";
@@ -96,7 +97,7 @@ function TimeMenu({ at, info, onPick, onClose }: { at: MenuAt; info: ScheduleInf
   );
 }
 
-function ReminderRow({ info, book, now, actions, focused }: { info: ScheduleInfo; book: Map<string, TargetOption>; now: number; actions: RowActions; focused: boolean }): JSX.Element {
+function ReminderRow({ info, book, now, actions, focused, rowKey }: { info: ScheduleInfo; book: Map<string, TargetOption>; now: number; actions: RowActions; focused: boolean; /** J20: its row's key in the list's window. */ rowKey?: string }): JSX.Element {
   const [menuAt, setMenuAt] = useState<MenuAt | null>(null);
   const rowRef = useRef<HTMLLIElement | null>(null);
   // 0.5.2 G23: opened on this reminder (Remind me's toast, Bot's card): it
@@ -115,6 +116,7 @@ function ReminderRow({ info, book, now, actions, focused }: { info: ScheduleInfo
   return (
     <li
       ref={rowRef}
+      data-row-key={rowKey}
       tabIndex={focused ? -1 : undefined}
       className={"relative grid grid-cols-[44px_minmax(0,1fr)_minmax(150px,200px)_236px] items-center gap-x-3.5 rounded-[10px] px-3 py-3 outline-none [&+&]:rounded-none [&+&]:border-t [&+&]:border-divider" + (menuAt || focused ? " bg-selected" : "")}
       data-testid="reminder-row"
@@ -181,7 +183,7 @@ function useSummary(): [SchedulesSummary | null, () => void] {
 
 /** The section; nothing while there are no reminders. */
 export function RemindersSection({ book, now, focus = null }: { book: Map<string, TargetOption>; now: number; focus?: string | null }): JSX.Element | null {
-  const list = usePagedList<ScheduleInfo>("schedules:yours", (request) => schedulesPage("yours", request), { pageSize: 50, keyOf: (row) => row.id });
+  const list = useWindowedPages<ScheduleInfo>("schedules:yours", (request) => schedulesPage("yours", request), { pageSize: 50, keyOf: (row) => row.id });
   const [summary, readSummary] = useSummary();
   const refresh = () => {
     refreshPaged("schedules:");
@@ -247,11 +249,16 @@ export function RemindersSection({ book, now, focus = null }: { book: Map<string
         )}
       </div>
       <div className="rounded-card bg-surface p-1 inset-ring-1 inset-ring-hairline/75">
-        <ul aria-labelledby="watches-reminders" data-testid="reminders-list">
-          {list.items.map((info) => (
-            <ReminderRow key={info.id} info={info} book={book} now={now} actions={actions} focused={info.id === focus} />
-          ))}
-        </ul>
+        {/* J20 (A7): only the reminders around the view are drawn, at most 10 pages kept. */}
+        <WindowedRows
+          list={list}
+          keyOf={(info) => info.id}
+          rowHeight={64}
+          className=""
+          label={REMINDERS.title}
+          testId="reminders-list"
+          render={(info, rowKey) => <ReminderRow key={rowKey} rowKey={rowKey} info={info} book={book} now={now} actions={actions} focused={info.id === focus} />}
+        />
       </div>
     </section>
   );

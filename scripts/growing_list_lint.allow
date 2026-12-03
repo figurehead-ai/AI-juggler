@@ -12,8 +12,6 @@ ui/src/components/SwitchGraph.tsx:trailingFailed  # J20 U7 (step 9): one graph n
 ui/src/components/SwitchGraph.tsx:works  # J20 U7 (step 9): a project's switch history, switch_graph_overview (TO PAGE)
 ui/src/components/bot/BotMemories.tsx:items  # J20 A9 (step 8): What Bot remembers, at most 400 today; paged before D-169's learned memory
 ui/src/components/switch/MovesDoor.tsx:moves  # J20 U6 (step 9): moves, the first page only, filtered in the UI
-ui/src/components/watches/RemindersSection.tsx:list.items  # J20 A7 (step 9): reminders, hundreds at most
-ui/src/components/watches/WatchesLists.tsx:ended.items  # J20 A6 (step 9): ended watches, hundreds over months
 ui/src/pages/SessionsList.tsx:shown  # bounded: the plain list a page holds whole (LIST_SHOWN until Show all); the paged one draws through WindowedList
 ui/src/pages/messages/ThreadView.tsx:asks  # bounded: the asks that hold one message (one per ask); the thread's messages draw through the shared window
 ui/src/pages/pool/CanvasEdges.tsx:drawn  # bounded: the edges among at most 200 nodes (W17, MOST_NODES)
