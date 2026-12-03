@@ -62,3 +62,9 @@ export async function reportPrefsForget(key: string): Promise<ReportPrefInfo[]> 
   }
   return call("reports_prefs_forget", { key });
 }
+
+/** A feed post's target opened (an observation; nothing while learning is off). */
+export async function learningOpened(kind: string, project: string | null): Promise<boolean> {
+  if (!hasLiveBackend()) return true;
+  return call("learning_opened", { kind, project });
+}

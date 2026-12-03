@@ -86,6 +86,32 @@ fn valid_key(key: &str) -> AppResult<()> {
     }
 }
 
+/// A feed post's target opened (§7.1): an observation about its project,
+/// else its group. Nothing is kept while learning is off.
+///
+/// # Errors
+///
+/// Storage.
+#[tauri::command]
+pub async fn learning_opened(
+    state: tauri::State<'_, Arc<AppState>>,
+    kind: String,
+    project: Option<String>,
+) -> AppResult<bool> {
+    crate::ipc::blocking(state.inner(), "learning", move |state| {
+        let storage = crate::commands::lock_storage_arc(state)?;
+        Ok(super::record_about(
+            &storage,
+            "opened",
+            "feed",
+            &kind,
+            project.as_deref(),
+            crate::commands::now_millis(),
+        ))
+    })
+    .await
+}
+
 /// What Bot noticed, and whether it learns.
 ///
 /// # Errors

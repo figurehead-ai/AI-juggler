@@ -170,6 +170,17 @@ pub fn heard(state: &Arc<AppState>, observations: &[Observation]) {
     }
 }
 
+/// ADR-0042 §2.1: progress heard outside the bus (a linked pull request
+/// read as merged, 5 points) about `subject` (a task's or a pull
+/// request's key), then the next due time published.
+pub fn progressed(state: &AppState, subject: &str, points: u32) {
+    let now = crate::commands::now_millis();
+    if let Ok(mut inner) = state.digests.shared.lock() {
+        inner.scheduler.heard(subject, Heard::Progress(points), now);
+    }
+    publish(state);
+}
+
 /// AI Juggler came to the front or left it: a return from away makes the
 /// digest due at once.
 pub fn presence_changed(state: &Arc<AppState>) {
@@ -403,7 +414,7 @@ pub fn make_with(
     // and Bot's agent loop on), the window's report is Bot's, written and
     // checked through the loop; its rollup is its facts and needs lines.
     if crate::features::reports::runtime::writes(state) {
-        return crate::features::reports::runtime::report(state, due, digest);
+        return crate::features::reports::runtime::report(state, writer, due, digest);
     }
     // §3.1: otherwise (no engine, or the loop off, its compiled default
     // until the real-model gate passes through it) the rollup is posted

@@ -13,9 +13,13 @@ pub mod check;
 pub mod commands;
 pub mod prefs;
 pub mod runtime;
+pub mod single;
 pub mod slots;
 pub mod source;
 pub mod writer;
 
 #[cfg(test)]
 mod real_model_tests;
+
+#[cfg(test)]
+pub(crate) mod fleet;

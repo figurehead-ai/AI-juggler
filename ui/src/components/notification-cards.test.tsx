@@ -28,7 +28,7 @@ describe("AJ-E3619 Settings › Notifications", () => {
     expect(within(section).getByRole("heading", { name: "Tell me outside AI Juggler" })).toBeTruthy();
     expect(screen.getByTestId("notify-count").textContent).toBe("1 of 11 on");
     const groups = within(screen.getByTestId("notify-kinds")).getAllByRole("group").map((group) => group.getAttribute("aria-label"));
-    expect(groups).toEqual(["Sessions", "Accounts", "This Mac", "Watches and the digest"]);
+    expect(groups).toEqual(["Sessions", "Accounts", "This Mac", "Watches and Bot reports"]);
     expect(within(screen.getByTestId("notify-kinds")).getAllByRole("switch")).toHaveLength(11);
     expect(section.querySelectorAll("[data-kit='toggle-row']")).toHaveLength(11);
     expect(screen.getByTestId("settings-notifications").textContent).not.toMatch(/macOS|parked/);

@@ -116,8 +116,23 @@ pub const BACKGROUND: Budget = Budget {
     errors: 20,
 };
 
+/// ADR-0042 §4.1: a Bot report's run (a background run's kind, its own
+/// row): 24 model steps, 40 tool calls, 6 sub-agents (2 at once), 5
+/// minutes of work, 60,000 tokens, 6 errors.
+pub const REPORT: Budget = Budget {
+    steps: 24,
+    tools: 40,
+    subs: 6,
+    subs_at_once: 2,
+    wall_ms: 5 * 60 * 1000,
+    tokens_small: 60_000,
+    tokens_large: 60_000,
+    errors: 6,
+};
+
 // ADR-0040 §2.2: at most two sub-agents at once in any run.
-const _: () = assert!(TURN.subs_at_once <= 2 && BACKGROUND.subs_at_once <= 2);
+const _: () =
+    assert!(TURN.subs_at_once <= 2 && BACKGROUND.subs_at_once <= 2 && REPORT.subs_at_once <= 2);
 
 /// How a run has used its budget.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -175,14 +190,14 @@ impl Used {
 
 #[cfg(test)]
 mod tests {
-    use super::{BACKGROUND, Budget, RunKind, SUB, TURN};
+    use super::{BACKGROUND, Budget, REPORT, RunKind, SUB, TURN};
 
     /// ADR-0040 §2.2's build-time check: each row holds at least two full
     /// steps of its window and no more steps than its tokens can pay for;
     /// a sub-agent starts none of its own.
     #[test]
     fn each_budget_row_fits_its_windows() {
-        for budget in [TURN, SUB, BACKGROUND] {
+        for budget in [TURN, SUB, BACKGROUND, REPORT] {
             for window in [4096, 8192] {
                 let tokens = budget.tokens(window);
                 assert!(tokens >= 2 * window, "{budget:?} {window}");

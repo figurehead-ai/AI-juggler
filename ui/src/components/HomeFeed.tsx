@@ -35,6 +35,7 @@ import { LoadingState } from "./LoadingState";
 import { useFeedStream, type FeedStream } from "../lib/use-feed-stream";
 import { feedPlaces } from "../lib/feed-places";
 import { reportsFilters, useReportsView } from "../lib/bot-reports";
+import { learningOpened } from "../lib/ipc/learning";
 
 /** The stream as data: its live region's ref is drawn apart (AJ-E3707 R4). */
 type FeedData = Omit<FeedStream, "live">;
@@ -271,6 +272,8 @@ export function HomeFeed({ stacked, now, actions, nameOf, facets, toReview, onRe
     open: (item) => {
       markRead([item.id]);
       setRead(readIds());
+      // ADR-0042 §7.1: a post's target opened is an observation.
+      void learningOpened(item.kind, item.facts.project_id ?? item.target.project_id ?? null);
       return latest.current.open(item);
     },
     review: (id) => latest.current.review(id),

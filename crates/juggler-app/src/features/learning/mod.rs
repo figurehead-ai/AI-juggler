@@ -46,6 +46,99 @@ pub fn enabled(storage: &Storage) -> bool {
     storage.app_settings().get(ON_KEY).ok().flatten().as_deref() != Some("false")
 }
 
+/// A feed kind's lean group (the window's `groupOf`, `prefs.rs`'s
+/// `GROUPS`), with `report` in place of `digest` (§7.1).
+#[must_use]
+pub fn group_of(kind: &str) -> &'static str {
+    match kind {
+        "finished" | "ended" | "stopped" | "reviewed" | "archived" | "worked" => "finish",
+        "failed" | "crashed" | "restarted" => "failure",
+        "answered" | "asks" | "needs" => "need",
+        "switch" | "switch_failed" => "switch",
+        "quota" | "reset" | "renewal" | "credits" | "runway" => "usage",
+        "message" => "pool",
+        "agent_digest" | "bot_report" | "digest" => "report",
+        "watch" => "watch",
+        k if k.starts_with("task_") => "task",
+        _ => "mac",
+    }
+}
+
+/// An act about a post or a notice: on its project when it names one
+/// (an entity, so "cares about" can be learned), else on its group.
+pub fn record_about(
+    storage: &Storage,
+    signal: &str,
+    surface: &str,
+    kind: &str,
+    project: Option<&str>,
+    now_ms: i64,
+) -> bool {
+    let grp = group_of(kind);
+    let (subject_kind, subject_id) = project
+        .filter(|p| juggler_core::storage::memory::code_like(p, 128))
+        .map_or(("group", grp), |p| ("project", p));
+    record_in(
+        storage,
+        &Act {
+            signal,
+            surface,
+            subject_kind,
+            subject_id,
+            grp: Some(grp),
+            report_id: None,
+        },
+        now_ms,
+    )
+}
+
+/// A Bot question ended (§7.1 `asked`): one observation per entity it
+/// resolved to (its scope, the projects of the records it cited), ids
+/// only, never the question's words.
+pub fn asked(
+    storage: &Storage,
+    scope: Option<&crate::features::bot::dto::BotScope>,
+    rows: &[crate::features::ai::tools::Row],
+    now_ms: i64,
+) -> usize {
+    use crate::features::bot::dto::BotScopeKind;
+    let mut about: Vec<(&str, &str)> = Vec::new();
+    if let Some(scope) = scope {
+        let kind = match scope.kind {
+            BotScopeKind::Session => "session",
+            BotScopeKind::App => "app",
+            BotScopeKind::Project => "project",
+            BotScopeKind::Pool => "pool",
+            BotScopeKind::Account => "account",
+        };
+        about.push((kind, scope.id.as_str()));
+    }
+    for row in rows {
+        if let Some(project) = row.project_id.as_deref()
+            && !about.contains(&("project", project))
+        {
+            about.push(("project", project));
+        }
+    }
+    about
+        .into_iter()
+        .filter(|(kind, id)| {
+            record_in(
+                storage,
+                &Act {
+                    signal: "asked",
+                    surface: "bot",
+                    subject_kind: kind,
+                    subject_id: id,
+                    grp: None,
+                    report_id: None,
+                },
+                now_ms,
+            )
+        })
+        .count()
+}
+
 /// One act, as code records it.
 #[derive(Clone, Copy, Debug)]
 pub struct Act<'a> {

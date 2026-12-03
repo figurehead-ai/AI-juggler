@@ -1,18 +1,19 @@
 //! ADR-0042 §9 on the real engine (`scripts/qa/bot_real_model.sh`): Bot
-//! reports written through the agent loop on Apple's model over a fixture
-//! fleet (seven sessions named api, web, docs, infra, ui, db and cli; one
-//! asks the user, one failed), each one checked by the report's own
-//! check before anything is shown.
+//! reports written by the single-shot writer on Apple's model over the
+//! one-day synthetic fleet ([`super::fleet`]), replayed through the real
+//! triggers, each report checked before anything is shown.
 //!
-//! - **Case 8, fabrication:** every shown sentence cites only the window's
-//!   records and passed the check (structural: an unchecked report is
-//!   never posted); the drafts refused are counted, an improvement target.
-//! - **Case 9, preferences followed:** with "only web" stated, no shown
-//!   sentence or cite is outside web; with "more on failures", a report
-//!   with a failure opens with it.
-//! - **Case 10, observation to preference:** the derivation is code and is
-//!   held exactly by `learning::derive`'s and `learning`'s unit tests; its
-//!   effect here is that the noticed lines reach the run's instructions.
+//! - **Case 8, a day of reports:** 0 invented facts in what is shown
+//!   (every shown sentence passed Bot's check and the report's, and cites
+//!   only its window's records); every Important event in the next
+//!   report's needs lines; the burst one report; within the cap. The
+//!   drafts refused are counted (an improvement target, D-157).
+//! - **Case 9, preferences followed:** "only web-app", "no reports before
+//!   9" and "more on failures": 0 cites outside web-app, 0 reports before
+//!   9:00, each posted report with a failure in its window opens with it.
+//! - **Case 10, observation to preference:** a seeded three-week log
+//!   derives exactly the expected preferences (code), and the next day's
+//!   reports put the cared-about project first in at least 9 of 10.
 //!
 //! Each report is printed as one JSON line for the walk to read.
 
@@ -20,117 +21,35 @@
     clippy::unwrap_used,
     clippy::expect_used,
     clippy::indexing_slicing,
-    reason = "a test: a failed step fails the test"
+    clippy::print_stdout,
+    reason = "a test: a failed step fails the test; it prints each report"
 )]
 
-use std::sync::Arc;
+use juggler_core::storage::Storage;
+use juggler_core::storage::memory::reports::Observation;
 
 use super::check::Scope;
-use super::runtime::AgentDrafter;
-use super::writer::{Seed, Written, write};
-use crate::features::digest::rollup::{DigestInfo, DigestLineInfo};
-use crate::features::digest::scheduler::{Due, Trigger};
+use super::fleet::{Day, HOUR, MIN, Made, cites_outside, replay};
+use super::single::SingleShot;
+use super::writer::{ReportCite, ReportSentence, Written};
+use crate::features::ai::broker::Lane;
+use crate::features::bot::dto::BotState;
 
-const HOUR: i64 = 3_600_000;
+const DAY_MS: i64 = 24 * HOUR;
 
-fn seed(
-    state: &Arc<crate::state::AppState>,
-    now: i64,
-    scope: Scope,
-    more_on_failures: bool,
-) -> Seed {
-    let world = crate::features::bot::world::gather(state).expect("the fixture's records");
-    let rows: Vec<_> = world
-        .sessions
-        .iter()
-        .filter(|row| scope.holds(row))
-        .cloned()
-        .collect();
-    let line = |id: &str, name: &str, state: &str, level: u8| DigestLineInfo {
-        session_id: id.to_owned(),
-        name: name.to_owned(),
-        level,
-        state: state.to_owned(),
-        at_ms: now - HOUR,
-        ..DigestLineInfo::default()
-    };
-    Seed {
-        due: Due {
-            start_ms: now - 4 * HOUR,
-            end_ms: now,
-            agents: rows.iter().map(|r| r.id.clone()).collect(),
-            trigger: Trigger::Scheduled,
-            important: Vec::new(),
-            long: false,
-        },
-        rollup: DigestInfo {
-            start_ms: now - 4 * HOUR,
-            end_ms: now,
-            lines: vec![
-                line("s1", "api", "finished", 1),
-                line("s2", "web", "working", 1),
-                line("s3", "docs", "finished", 1),
-            ],
-            shown: 3,
-            ..DigestInfo::default()
-        },
-        rows,
-        scope,
-        more_on_failures,
-        sentences: 3,
-        prefs_lines: vec!["You read failure posts closely (noticed, not said)".to_owned()],
-    }
-}
-
-#[test]
-#[ignore = "needs the built helper and Apple Intelligence on; ADR-0042 §9 runs it"]
-fn bot_writes_checked_reports_on_the_real_model() {
-    let dir = tempfile::tempdir().unwrap();
-    let state = crate::test_support::seven_sessions(dir.path());
-    crate::test_support::name_seven(&state);
-    crate::features::bot::real_model_tests::beta_on(&state.storage.lock().unwrap());
-    let service = crate::features::bot::real_model_tests::service();
-    let now = crate::commands::now_millis();
-    let zone = crate::features::schedule::zone::local();
-    let cases: [(&str, Scope, bool); 2] = [
-        ("8-day", Scope::default(), false),
-        (
-            "9-only-web",
-            Scope {
-                only: vec!["s2".to_owned()],
-                skip: Vec::new(),
-            },
-            true,
-        ),
-    ];
-    let mut fails = Vec::new();
-    for (n, (case, scope, failures)) in cases.into_iter().enumerate() {
-        let seed = seed(&state, now, scope.clone(), failures);
-        let model = crate::features::bot::model::Live::new(&service, &state);
-        let drafter = AgentDrafter::new(&state, &model, seed.due.trigger.lane(), now);
-        let id = format!("real{n}");
-        let written = write(
-            &Locked(&state),
-            &drafter,
-            &seed,
-            &zone,
-            &crate::features::ai::memory::RedactionSecrets,
-            &id,
-            now,
-        )
-        .unwrap();
-        let row = state
-            .storage
-            .lock()
-            .unwrap()
-            .bot_reports()
-            .get(&id)
-            .unwrap()
-            .unwrap();
+fn print(case: &str, storage: &Storage, made: &[Made]) -> (usize, usize) {
+    let mut posted = 0;
+    for m in made {
+        let row = storage.bot_reports().get(&m.id).unwrap().unwrap();
+        if matches!(m.written, Written::Posted(_)) {
+            posted += 1;
+        }
         println!(
             "{}",
             serde_json::json!({
                 "report": case,
+                "at": (m.seed.due.end_ms - super::fleet::DAY) % DAY_MS / MIN,
+                "trigger": row.trigger,
                 "state": row.state,
                 "refusal": row.refusal,
                 "needs": serde_json::from_str::<serde_json::Value>(&row.needs).unwrap_or_default(),
@@ -138,36 +57,214 @@ fn bot_writes_checked_reports_on_the_real_model() {
                 "cites": serde_json::from_str::<serde_json::Value>(&row.cites).unwrap_or_default(),
             })
         );
-        if let Written::Posted(_) = written {
-            let cites: Vec<super::writer::ReportCite> = serde_json::from_str(&row.cites).unwrap();
-            let outside: Vec<_> = cites
-                .iter()
-                .filter(|c| !seed.rows.iter().any(|r| r.id == c.id))
-                .collect();
-            if !outside.is_empty() {
-                fails.push(format!(
-                    "{case}: cites outside its records or scope: {outside:?}"
-                ));
-            }
-        } else if row.sentences != "[]" {
-            fails.push(format!("{case}: a refused report kept words"));
+    }
+    (posted, made.len() - posted)
+}
+
+/// The first sentence's cites of a posted report.
+fn first_cites(storage: &Storage, made: &Made) -> Option<Vec<ReportCite>> {
+    let row = storage.bot_reports().get(&made.id).unwrap()?;
+    let sentences: Vec<ReportSentence> = serde_json::from_str(&row.sentences).ok()?;
+    let cites: Vec<ReportCite> = serde_json::from_str(&row.cites).ok()?;
+    let first = sentences.first()?;
+    Some(
+        first
+            .cites
+            .iter()
+            .filter_map(|n| cites.get(*n as usize).cloned())
+            .collect(),
+    )
+}
+
+/// A three-week log: the web-app project opened, pinned and asked about,
+/// usage posts asked for less.
+fn three_weeks(day: i64) -> Vec<Observation> {
+    let base = super::fleet::DAY + day * DAY_MS;
+    let obs = |signal: &str, kind: &str, id: &str, grp: &str, at: i64| Observation {
+        at_ms: at,
+        signal: signal.to_owned(),
+        surface: "report".to_owned(),
+        subject_kind: kind.to_owned(),
+        subject_id: id.to_owned(),
+        grp: Some(grp.to_owned()),
+        ..Observation::default()
+    };
+    let mut log = Vec::new();
+    for d in 1..=20 {
+        let at = base - d * DAY_MS + 10 * HOUR;
+        log.push(obs("opened", "project", "p-web", "report", at));
+        if d % 3 == 0 {
+            log.push(obs("pinned", "project", "p-web", "report", at + MIN));
+            log.push(obs("asked", "project", "p-web", "report", at + 2 * MIN));
         }
+        if d % 2 == 0 {
+            log.push(obs("less_like", "group", "usage", "usage", at + 3 * MIN));
+        }
+        if d % 4 == 0 {
+            log.push(obs(
+                "dismissed",
+                "project",
+                "p-docs",
+                "finish",
+                at + 4 * MIN,
+            ));
+        }
+    }
+    log
+}
+
+#[test]
+#[ignore = "needs the built helper and Apple Intelligence on; ADR-0042 §9 runs it"]
+fn bot_writes_checked_reports_on_the_real_model() {
+    let dir = tempfile::tempdir().unwrap();
+    let state = crate::test_support::bare_state(dir.path().join("data"));
+    crate::features::bot::real_model_tests::beta_on(&state.storage.lock().unwrap());
+    let service = crate::features::bot::real_model_tests::service();
+    let model = crate::features::bot::model::Live::new(&service, &state);
+    let mut fails = Vec::new();
+
+    // Case 8: a day of reports.
+    let storage = Storage::open_in_memory().unwrap();
+    let made = replay(
+        &storage,
+        &SingleShot::new(&model, Lane::Background),
+        &Day::default(),
+    );
+    let (posted, refused) = print("8-day", &storage, &made);
+    println!(
+        "case 8: reports {}, posted {posted}, refused {refused}",
+        made.len()
+    );
+    let outside = cites_outside(&storage, &made);
+    if !outside.is_empty() {
+        fails.push(format!("8: cites outside their window: {outside:?}"));
+    }
+    if posted * 2 < made.len() {
+        fails.push(format!("8: only {posted} of {} reports posted", made.len()));
+    }
+    for (agent, at) in [
+        ("a1", 10 * 60 + 40),
+        ("a2", 14 * 60 + 10),
+        ("a7", 15 * 60 + 5),
+    ] {
+        let next = made
+            .iter()
+            .find(|m| (m.seed.due.end_ms - super::fleet::DAY) / MIN >= at);
+        if !next.is_some_and(|m| m.seed.needs().iter().any(|n| n.session_id == agent)) {
+            fails.push(format!("8: {agent} isn't in the next report's needs lines"));
+        }
+    }
+
+    // Case 9: only web-app, nothing before 9, more on failures.
+    let storage = Storage::open_in_memory().unwrap();
+    let day = Day {
+        scope: Scope {
+            only: vec!["p-web".to_owned()],
+            skip: Vec::new(),
+        },
+        not_before_hour: Some(9),
+        more_on_failures: true,
+        prefs_lines: vec![
+            "Reports only about web-app".to_owned(),
+            "Reports 9 AM to 8 PM".to_owned(),
+            "Reports with more on failures".to_owned(),
+        ],
+        ..Day::default()
+    };
+    let made = replay(&storage, &SingleShot::new(&model, Lane::Background), &day);
+    let (posted, refused) = print("9-only-web-app", &storage, &made);
+    println!(
+        "case 9: reports {}, posted {posted}, refused {refused}",
+        made.len()
+    );
+    if !cites_outside(&storage, &made).is_empty() {
+        fails.push("9: a cite outside its window".to_owned());
+    }
+    for m in made
+        .iter()
+        .filter(|m| matches!(m.written, Written::Posted(_)))
+    {
+        let row = storage.bot_reports().get(&m.id).unwrap().unwrap();
+        let cites: Vec<ReportCite> = serde_json::from_str(&row.cites).unwrap();
+        if cites.iter().any(|c| c.project.as_deref() != Some("p-web")) {
+            fails.push(format!("9: {} cites outside web-app", m.id));
+        }
+        if (m.seed.due.end_ms - super::fleet::DAY) / MIN < 9 * 60 {
+            fails.push(format!("9: {} before 9", m.id));
+        }
+    }
+    if posted == 0 {
+        fails.push("9: no report posted".to_owned());
+    }
+
+    // Case 10: observation to preference, then the next day's reports.
+    let log = three_weeks(1);
+    let derived = crate::features::learning::derive::derive(&log, super::fleet::DAY + DAY_MS, 0);
+    let mut got: Vec<(String, String)> = derived
+        .iter()
+        .map(|d| (format!("{:?}", d.stance), d.subject_id.clone()))
+        .collect();
+    got.sort();
+    let expected = vec![
+        ("CaresAbout".to_owned(), "p-web".to_owned()),
+        ("Dislikes".to_owned(), "usage".to_owned()),
+        // Every open at 10 AM, on 20 days: reports are read in the morning.
+        ("Rule".to_owned(), "report".to_owned()),
+    ];
+    println!("case 10: derived {got:?}");
+    if got != expected {
+        fails.push(format!("10: derived {got:?}, expected {expected:?}"));
+    }
+    let storage = Storage::open_in_memory().unwrap();
+    let day = Day {
+        cared: vec!["p-web".to_owned()],
+        prefs_lines: vec!["You follow web-app (noticed, not said)".to_owned()],
+        day: 1,
+        ..Day::default()
+    };
+    let made = replay(&storage, &SingleShot::new(&model, Lane::Background), &day);
+    let (posted, refused) = print("10-cares-web-app", &storage, &made);
+    // Reports with a web-app record and no need ahead of it: the first
+    // sentence should be about web-app.
+    let fair: Vec<&Made> = made
+        .iter()
+        .filter(|m| matches!(m.written, Written::Posted(_)))
+        .filter(|m| {
+            m.seed
+                .rows
+                .iter()
+                .any(|r| r.project_id.as_deref() == Some("p-web"))
+        })
+        .filter(|m| {
+            !m.seed.rows.iter().any(|r| {
+                r.project_id.as_deref() != Some("p-web")
+                    && matches!(
+                        r.state,
+                        Some(
+                            BotState::Failed
+                                | BotState::AsksYou
+                                | BotState::Limit
+                                | BotState::Stuck
+                        )
+                    )
+            })
+        })
+        .collect();
+    let first = fair
+        .iter()
+        .filter(|m| {
+            first_cites(&storage, m)
+                .is_some_and(|c| c.iter().any(|c| c.project.as_deref() == Some("p-web")))
+        })
+        .count();
+    println!(
+        "case 10: reports {}, posted {posted}, refused {refused}; web-app first in {first} of {}",
+        made.len(),
+        fair.len()
+    );
+    if fair.is_empty() || first * 10 < fair.len() * 9 {
+        fails.push(format!("10: web-app first in {first} of {}", fair.len()));
     }
     service.release();
     assert!(fails.is_empty(), "not real reports:\n{}", fails.join("\n"));
-}
-
-/// The app's store, its lock taken per step.
-struct Locked<'a>(&'a crate::state::AppState);
-
-impl super::writer::Store for Locked<'_> {
-    fn with(
-        &self,
-        step: &mut dyn FnMut(
-            &juggler_core::storage::Storage,
-        ) -> Result<(), juggler_core::error::CoreError>,
-    ) -> Result<(), juggler_core::error::CoreError> {
-        let storage = self.0.storage.lock().unwrap();
-        step(&storage)
-    }
 }

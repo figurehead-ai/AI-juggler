@@ -230,6 +230,7 @@ pub fn answer(
         stop,
         user_words: &ask.user_words,
         drafts: false,
+        budget: None,
     };
     let end = match ask.live.clone() {
         Some((ask_id, topic)) => run(&cx, &goal, model, &mut AskSink { ask: ask_id, topic }),

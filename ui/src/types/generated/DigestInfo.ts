@@ -36,4 +36,9 @@ ai: boolean,
  * Models page's words), for the post's attribution; none for the
  * rollup.
  */
-model?: string | null, };
+model?: string | null, 
+/**
+ * ADR-0042 §3: the Bot report whose window's facts this is; such a
+ * digest is the report's evidence, never a feed post of its own.
+ */
+report_id?: string | null, };

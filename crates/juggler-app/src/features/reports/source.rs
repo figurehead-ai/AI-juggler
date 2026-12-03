@@ -98,19 +98,39 @@ impl FeedSource for Reports {
             Some(CATEGORY) => true,
             Some(_) => return Ok(Read::default()),
         };
-        if ask.scoped() || ask.state.is_some() {
+        if ask.state.is_some() {
             return Ok(Read::default());
         }
         let now = crate::commands::now_millis();
         let keys = storage.feed().reports(before, now, gaps, limit)?;
         let full = keys.len() >= limit;
         let repo = storage.bot_reports();
+        // §10.2: under a project's or an App's facet, a report shows when
+        // it cites that project or App (its gap line never does).
         let items = keys
             .into_iter()
             .filter_map(|(key, id)| Some((key, item(key, &repo.get(&id).ok()??))))
+            .filter(|(_, item)| {
+                !ask.scoped() || item.report.as_ref().is_some_and(|r| cites_scope(r, ask))
+            })
             .collect();
         Ok(Read { items, full })
     }
+}
+
+/// A posted report cites the asked project, or a record in the asked
+/// App's Account folders (a pool's facet shows none).
+fn cites_scope(report: &BotReportInfo, ask: &Ask) -> bool {
+    report.state == "posted"
+        && report.cites.iter().any(|cite| {
+            ask.scope
+                .project
+                .as_ref()
+                .is_some_and(|p| cite.project.as_ref() == Some(p))
+                || ask.scope.folders.as_ref().is_some_and(|folders| {
+                    cite.folder.as_ref().is_some_and(|f| folders.contains(f))
+                })
+        })
 }
 
 fn item(key: FeedKey, row: &ReportRow) -> FeedItemInfo {
@@ -184,7 +204,7 @@ mod tests {
                 &PostedReport {
                     needs: "[]",
                     sentences: r#"[{"text":"api finished.","cites":[0]}]"#,
-                    cites: r#"[{"kind":"session","id":"api","name":"api"}]"#,
+                    cites: r#"[{"kind":"session","id":"api","name":"api","project":"p-api"}]"#,
                     records_checked: 4,
                     now_ms: now - 2_000,
                     ..PostedReport::default()
@@ -207,6 +227,14 @@ mod tests {
         assert_eq!(ids(None), ["r:a"]);
         assert_eq!(ids(Some(CATEGORY)), ["r:b", "r:a"]);
         assert!(ids(Some("sessions")).is_empty());
+        // §10.2: under a facet, a report shows when it cites it.
+        let scoped = |project: &str| {
+            let mut ask = ask(None);
+            ask.scope.project = Some(project.to_owned());
+            SOURCE.read(&storage, None, &ask, 10).unwrap().items.len()
+        };
+        assert_eq!(scoped("p-api"), 1);
+        assert_eq!(scoped("p-docs"), 0);
         let read = SOURCE.read(&storage, None, &ask(None), 10).unwrap();
         let report = read.items[0].1.report.clone().unwrap();
         assert_eq!(report.sentences[0].text, "api finished.");

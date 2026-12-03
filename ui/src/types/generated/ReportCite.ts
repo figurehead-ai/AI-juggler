@@ -15,4 +15,13 @@ id: string,
 /**
  * Its name then.
  */
-name: string, };
+name: string, 
+/**
+ * Its project's id (a report shows under that project's facet).
+ */
+project?: string | null, 
+/**
+ * Its Account folder (`accounts.id`: a report shows under that App's
+ * facet).
+ */
+folder?: string | null, };

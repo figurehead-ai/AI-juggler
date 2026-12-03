@@ -47,6 +47,13 @@ pub struct Seed {
     /// The stated preferences and the top observed ones, code-rendered
     /// into the run's instructions (§4.2), at most a few short lines.
     pub prefs_lines: Vec<String>,
+    /// The projects the user cares about (an observed "cares about" of
+    /// medium confidence or more, §7.3): their records lead.
+    pub cared: Vec<String>,
+    /// The window's digest record (its evidence), by subject key.
+    pub digest_subject: Option<String>,
+    /// Each session's Account folder, for the cites (the App facet).
+    pub folders: std::collections::HashMap<String, String>,
 }
 
 impl Seed {
@@ -139,6 +146,15 @@ pub struct ReportCite {
     pub id: String,
     /// Its name then.
     pub name: String,
+    /// Its project's id (a report shows under that project's facet).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional = nullable)]
+    pub project: Option<String>,
+    /// Its Account folder (`accounts.id`: a report shows under that App's
+    /// facet).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional = nullable)]
+    pub folder: Option<String>,
 }
 
 /// A checked sentence as kept: its words and its cites (indexes into the
@@ -204,7 +220,10 @@ fn kind_word(kind: BotRowKind) -> &'static str {
 }
 
 /// The kept sentences and their cites, in first-cited order.
-fn kept(sentences: &[Sentence]) -> (Vec<ReportSentence>, Vec<ReportCite>) {
+fn kept(
+    sentences: &[Sentence],
+    folders: &std::collections::HashMap<String, String>,
+) -> (Vec<ReportSentence>, Vec<ReportCite>) {
     let mut cites: Vec<ReportCite> = Vec::new();
     let out = sentences
         .iter()
@@ -223,6 +242,8 @@ fn kept(sentences: &[Sentence]) -> (Vec<ReportSentence>, Vec<ReportCite>) {
                                 kind: kind.to_owned(),
                                 id: row.id.clone(),
                                 name: row.title.clone(),
+                                project: row.project_id.clone(),
+                                folder: folders.get(&row.id).cloned(),
                             });
                             cites.len() - 1
                         });
@@ -327,7 +348,7 @@ pub fn write(
     let Some((draft, verdict)) = last.filter(|(_, verdict)| verdict.posted) else {
         return refuse(store, id, "check", tries, dropped, now_ms);
     };
-    let (sentences, cites) = kept(&verdict.kept);
+    let (sentences, cites) = kept(&verdict.kept, &seed.folders);
     let needs = seed.needs();
     let mut posted = false;
     store.with(&mut |storage| {
@@ -340,7 +361,7 @@ pub fn write(
                 needs: &json(&needs),
                 sentences: &json(&sentences),
                 cites: &json(&cites),
-                digest_subject: None,
+                digest_subject: seed.digest_subject.as_deref(),
                 records_checked: i64::from(draft.records_checked),
                 engine: draft.model.as_deref(),
                 prefs_rev: None,

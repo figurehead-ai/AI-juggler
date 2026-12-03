@@ -444,6 +444,9 @@ fn ask_turn(
             "rerouted": answered.rerouted,
         });
         let _ = storage.ai_log().append(&event, None);
+        // ADR-0042 §7.1: what the question was about is observed (its
+        // scope and the projects of the records cited), never its words.
+        crate::features::learning::asked(&storage, meta.scope.as_ref(), &rows, world.now_ms);
         // Each memory the question used is linked to the turn, so its
         // forget reaches this turn too (ADR-0037 §1.5 step 3).
         for (_, subject) in &used {

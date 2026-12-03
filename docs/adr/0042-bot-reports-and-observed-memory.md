@@ -477,3 +477,19 @@ Mocks come first, in both themes, to the design refs and the design system, show
 ## Amendment (2026-12-03): the mocks and the reading surface
 
 The maintainer approved the mocks (`~/Dev/AIJuggler-design-refs/feed-x-reports-055/` and the harness revised to J23's three rows, `bot-harness-054-j23/`) and chose the dark reading surface A (2026-12-03, "A, and yes to all four questions"): `--color-reading: #0d1014` in dark, white in light, with the reading text tokens at body 15.24:1 / 15.94:1 and secondary 9.86:1 / 9.78:1. The surfaces in §10 are built to those mocks.
+
+## Amendment (2026-12-03, after the first build): the single-shot writer, and what was built differently
+
+**Why.** The first real-model gate run (`docs/qa/evidence/AJ-E3829/real-model-0.5.5.txt`, commit d4c0dc854) wrote both reports through the agent loop on Apple's model, and both ran out of the loop's budget: posted 0, refused 2. The loop's compiled default is off anyway (`bot_agent`, ed1a0bf71) until its own gate passes, so under §3.1 no report would ever post. Bot's single-turn answers pass the real-model gate on the same model. The coordinating session's design call: the report gets a single-shot route, the same shape Bot's single-turn answers use, as its default.
+
+**§4 (the writer), amended.**
+- **The default route is single-shot** (`features/reports/single.rs`). Code gathers the window: its records in the stated scope, at most 8 (the answer shape's numbers), needs and failures first, then the cared-about project's, then what finished; the rollup's evidence and needs lines; the stated report preferences and the top two observed ones as instruction lines. **One model call** writes one to three cited sentences as structured output (Bot's answer shape), in lane 4, or 3 for an Important report, within `BG_OUTPUT_MAX`.
+- Each sentence passes **Bot's answer check** (`written::decide_parts`) and then **the report's own check** (§5.2). A failed draft is retried once, sampled, with the reasons. The fabrication rules, the ladder, the gap line and "never posted unchecked" are unchanged (§5.3).
+- **The agent-loop route** (§4.1–§4.3, `AgentDrafter`) stays, chosen while `bot_agent` is on, with its own budget row `report` (24 model steps, 40 tool calls, 6 sub-agents with 2 at once, 5 minutes, 60,000 tokens, 6 errors). Sub-agents per group remain for that route only.
+
+**§3.1, amended.** The `report` job follows the digest's route (its verdict and the user's switch) and no longer waits for the loop. Wherever an engine can write reports it answers ready or waiting: the Bot reports filter appears, and becomes the default once reports are written. With no engine routed it answers no engine, and §3.1's rollup under All applies as written.
+
+**Built differently from the text above (recorded here):**
+- **§7.2's behaviour nodes are not written to gyrus.** The derivation's aggregate (score, counts per signal, days, first and last times) is kept in the `observed` record's payload, and the record is the only thing written. Why: one writer and one forget path. Forget what Bot learned and one item's Forget remove the record with the store's forget (`secure_delete`, the index rebuilt, the WAL folded), and the canary test proves the bytes are gone. A second copy in gyrus would need its own forget and proof for no reader yet. If the world model later needs `behaves` links, it derives them from these records.
+- **The window's digest record** is kept in report mode as the report's evidence (`bot_reports.digest_subject`), marked with the report's id so it is never a feed post of its own.
+- **The write gate** admits an `observed` record by the app at confidence 0.9 or below (`OBSERVED_CONFIDENCE_MAX`); every other app-authority record still needs 1.

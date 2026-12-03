@@ -54,3 +54,12 @@ export async function reportWrong(id: string, sentence: number, text: string, wr
   }
   return call("reports_wrong", { id, sentence, text, wrong });
 }
+
+/** A report's cite (or a need's session) opened. */
+export async function reportsOpened(id: string, kind: string, record: string): Promise<boolean> {
+  if (!hasLiveBackend()) {
+    kept(`opened:${id}:${kind}:${record}`);
+    return true;
+  }
+  return call("reports_opened", { id, kind, record });
+}

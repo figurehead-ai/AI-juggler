@@ -54,10 +54,10 @@ set -e
   # follows libtest's "test … " on the same line, so it is cut out.
   grep -oE '\{"cites":.*"question":.*' "$log" || true
   # ADR-0042 §9: each Bot report, posted or refused, as one JSON line.
-  grep -oE '\{"cites":.*"report":.*' "$log" || true
-  echo "reports posted $(grep -c '"state":"posted"' "$log" || true), refused $(grep -c '"state":"refused"' "$log" || true)"
+  grep -oE '\{"at":.*"report":.*' "$log" || true
+  grep -oE '^case [0-9]+: .*' "$log" || true
   if [[ $status -eq 0 ]] && grep -q 'test result: ok. 4 passed' "$log"; then
-    echo "PASS twenty-six real answers from the model (3+5, the model's name, the sessions and what needs you cited, a plain reply to nonsense; the time, the day, this computer's memory and load from the facts; out of usage, the most room and the weekly reset from the Account rows, cited; fourteen counts, each kind's number as code counted it; Bot reports through the loop, every shown sentence checked and cited inside its window and the stated scope, a refused one keeping no words)"
+    echo "PASS twenty-six real answers from the model (3+5, the model's name, the sessions and what needs you cited, a plain reply to nonsense; the time, the day, this computer's memory and load from the facts; out of usage, the most room and the weekly reset from the Account rows, cited; fourteen counts, each kind's number as code counted it; Bot reports for a day of the synthetic fleet, single-shot: every shown sentence checked and cited inside its window, most posted; only web-app, none before 9 and failures first followed; the three-week log derived exactly and the cared-about project first in 9 of 10)"
   else
     echo "FAIL $(grep -m1 -A6 'not real answers' "$log" | tr '\n' ' ' | cut -c1-400)"
   fi

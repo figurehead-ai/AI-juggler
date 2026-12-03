@@ -800,6 +800,8 @@ export interface Commands {
   learning_forget_all: { args: Record<string, never>; result: LearningInfo };
   /** Read features::learning::commands::learning_get */
   learning_get: { args: Record<string, never>; result: LearningInfo };
+  /** Write features::learning::commands::learning_opened */
+  learning_opened: { args: { kind: string; project?: string | null }; result: boolean };
   /** Write features::learning::commands::learning_set */
   learning_set: { args: { on: boolean; forget: boolean }; result: LearningInfo };
   /** Write link::link_set_enabled */
@@ -1154,6 +1156,8 @@ export interface Commands {
   reply_files: { args: { sessionId: string; query: string }; result: FileHitInfo[] };
   /** Write features::reply::commands::reply_send */
   reply_send: { args: { sessionId: string; text: string; images: ReplyImageInput[] }; result: ReplySentInfo };
+  /** Write features::reports::commands::reports_opened */
+  reports_opened: { args: { id: string; kind: string; record: string }; result: boolean };
   /** Write features::reports::commands::reports_pin */
   reports_pin: { args: { id: string; pinned: boolean }; result: boolean };
   /** Write features::reports::commands::reports_prefs_forget */

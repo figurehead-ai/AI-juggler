@@ -31,6 +31,21 @@ fn write(
     Ok(super::views::summary_now(state))
 }
 
+/// ADR-0042 §7.1: what the user did with a notice, as an observation
+/// (its project or its kind's group; ids and codes only).
+fn observe(storage: &juggler_core::storage::Storage, signal: &str, id: i64, now: i64) {
+    if let Ok(Some(notice)) = storage.notices().get(id) {
+        crate::features::learning::record_about(
+            storage,
+            signal,
+            "notification",
+            &notice.kind,
+            notice.project_id.as_deref(),
+            now,
+        );
+    }
+}
+
 /// Where the model stands (the bell, the centre's header).
 ///
 /// # Errors
@@ -82,7 +97,13 @@ pub async fn notifications_read(
     id: Option<i64>,
 ) -> AppResult<NoticeSummaryInfo> {
     crate::ipc::blocking(state.inner(), "notifications", move |state| {
-        write(state, |storage, now| centre::read(storage, id, now))
+        write(state, |storage, now| {
+            // ADR-0042 §7.1: a notice opened is an observation.
+            if let Some(id) = id {
+                observe(storage, "opened", id, now);
+            }
+            centre::read(storage, id, now)
+        })
     })
     .await
 }
@@ -141,7 +162,10 @@ pub async fn notifications_dismiss(
     id: i64,
 ) -> AppResult<NoticeSummaryInfo> {
     crate::ipc::blocking(state.inner(), "notifications", move |state| {
-        write(state, |storage, now| centre::dismiss(storage, id, now))
+        write(state, |storage, now| {
+            observe(storage, "dismissed", id, now);
+            centre::dismiss(storage, id, now)
+        })
     })
     .await
 }

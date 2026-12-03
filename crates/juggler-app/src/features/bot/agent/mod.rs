@@ -104,6 +104,8 @@ pub struct RunCx<'a> {
     /// Draft tools may be offered: the window can show a run's draft as
     /// its confirm card (D-127: never an option the setup can't use).
     pub drafts: bool,
+    /// Its budget row when not its kind's (ADR-0042 §4.1: a report's).
+    pub budget: Option<Budget>,
 }
 
 /// A step's kind (ADR-0040 §2.1).
@@ -397,7 +399,7 @@ pub fn run_from(
         cx,
         model,
         goal,
-        budget: Budget::of(cx.kind),
+        budget: cx.budget.unwrap_or_else(|| Budget::of(cx.kind)),
         window,
         row,
         refs: carried.refs,
@@ -1071,6 +1073,7 @@ impl Run<'_, '_> {
             stop: self.cx.stop,
             user_words: &[],
             drafts: false,
+            budget: None,
         };
         let started = Instant::now();
         let end = run(&child, &goal, self.model, &mut NoSink);

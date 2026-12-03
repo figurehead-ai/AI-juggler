@@ -31,17 +31,17 @@ use crate::state::AppState;
 /// The most work one report run may take (§4.1's budget row: 5 minutes).
 pub const RUN_WAIT: Duration = Duration::from_mins(5);
 
-/// Whether reports are written now: Bot's agent loop is on and the report
-/// job is routed (the digest's verdict and the user's switch, ADR-0042 §3).
+/// Whether reports are written now: the report job is routed (the
+/// digest's verdict and the user's switch, ADR-0042 §3, amended: the
+/// single-shot writer needs no agent loop).
 #[must_use]
 pub fn writes(state: &AppState) -> bool {
-    crate::features::flags::is_on(&crate::features::bot::agent::BOT_AGENT)
-        && crate::features::ai::service::route_on(
-            crate::features::ai::service::shared(),
-            state,
-            crate::features::ai::dto::AiJob::Report.job(),
-        )
-        .is_ok()
+    crate::features::ai::service::route_on(
+        crate::features::ai::service::shared(),
+        state,
+        crate::features::ai::dto::AiJob::Report.job(),
+    )
+    .is_ok()
 }
 
 /// The report run through Bot's agent loop.
@@ -114,6 +114,7 @@ impl Drafter for AgentDrafter<'_> {
             stop: &stop,
             user_words: &[],
             drafts: false,
+            budget: Some(crate::features::bot::agent::budget::REPORT),
         };
         let mut refs = RefTable::default();
         for row in &seed.rows {
@@ -165,10 +166,77 @@ impl Drafter for AgentDrafter<'_> {
     }
 }
 
-/// Writes the report for `due` through the loop; `true` when one was
-/// posted (a refused one leaves its gap line).
-pub fn report(state: &Arc<AppState>, due: &Due, rollup: DigestInfo) -> bool {
+/// Writes the report for `due`: single-shot by default, through the
+/// agent loop while `bot_agent` is on; `true` when one was posted (a
+/// refused one leaves its gap line). The window's rollup is kept as the
+/// report's evidence (its digest record, linked by `digest_subject`) and
+/// a posted report is told through the notifications' own path, in
+/// code's words ("Bot report · 3 agents finished").
+pub fn report(
+    state: &Arc<AppState>,
+    writer: &juggler_core::storage::memory::KindWriter,
+    due: &Due,
+    mut rollup: DigestInfo,
+) -> bool {
     let now = crate::commands::now_millis();
+    let id = crate::features::schedule::store::fresh_id(now).replacen("s-", "r", 1);
+    rollup.report_id = Some(id.clone());
+    let digest_subject = state
+        .storage
+        .lock()
+        .ok()
+        .and_then(|storage| {
+            crate::features::digest::store::remember(
+                &storage,
+                writer,
+                &crate::features::ai::memory::RedactionSecrets,
+                &rollup,
+                crate::features::digest::store::Why::Verdict,
+                now,
+            )
+            .ok()
+        })
+        .map(|()| crate::features::digest::store::subject_key(rollup.end_ms));
+    let seed = seed_for(state, due, rollup, digest_subject);
+    let service = crate::features::ai::service::shared();
+    let model = crate::features::bot::model::Live::new(service, state);
+    let lane = due.trigger.lane();
+    let looped = crate::features::flags::is_on(&crate::features::bot::agent::BOT_AGENT);
+    let agent;
+    let single;
+    let drafter: &dyn Drafter = if looped {
+        agent = AgentDrafter::new(state, &model, lane, now);
+        &agent
+    } else {
+        single = super::single::SingleShot::new(&model, lane);
+        &single
+    };
+    let written = super::writer::write(
+        &Locked(state),
+        drafter,
+        &seed,
+        &crate::features::schedule::zone::local(),
+        &crate::features::ai::memory::RedactionSecrets,
+        &id,
+        now,
+    )
+    .inspect_err(|error| tracing::warn!(%error, "reports: the report wasn't kept"));
+    crate::features::notifications::changed(state);
+    let posted = matches!(written, Ok(Written::Posted(_)));
+    if posted {
+        tell(state, &seed.rollup, &id);
+    }
+    posted
+}
+
+/// The report's seed: the window's records in the stated scope, the
+/// preferences, the cared-about projects.
+fn seed_for(
+    state: &Arc<AppState>,
+    due: &Due,
+    rollup: DigestInfo,
+    digest_subject: Option<String>,
+) -> Seed {
     let rows: Vec<crate::features::ai::tools::Row> = crate::features::bot::world::gather(state)
         .map(|world| {
             world
@@ -191,10 +259,9 @@ pub fn report(state: &Arc<AppState>, due: &Due, rollup: DigestInfo) -> bool {
         .filter(|row| prefs.scope.holds(row))
         .collect();
     let mut prefs_lines: Vec<String> = prefs.rows.iter().map(|(_, label)| label.clone()).collect();
-    if let Some(noticed) = noticed_lines(state) {
-        prefs_lines.extend(noticed);
-    }
-    let seed = Seed {
+    let (noticed, cared) = noticed(state);
+    prefs_lines.extend(noticed);
+    Seed {
         due: due.clone(),
         rollup,
         rows,
@@ -202,44 +269,61 @@ pub fn report(state: &Arc<AppState>, due: &Due, rollup: DigestInfo) -> bool {
         sentences: prefs.sentences(),
         scope: prefs.scope,
         prefs_lines,
-    };
-    let service = crate::features::ai::service::shared();
-    let model = crate::features::bot::model::Live::new(service, state);
-    let drafter = AgentDrafter::new(state, &model, due.trigger.lane(), now);
-    let id = crate::features::schedule::store::fresh_id(now).replacen("s-", "r", 1);
-    let written = super::writer::write(
-        &Locked(state),
-        &drafter,
-        &seed,
-        &crate::features::schedule::zone::local(),
-        &crate::features::ai::memory::RedactionSecrets,
-        &id,
-        now,
-    )
-    .inspect_err(|error| tracing::warn!(%error, "reports: the report wasn't kept"));
-    crate::features::notifications::changed(state);
-    matches!(written, Ok(Written::Posted(_)))
+        cared,
+        digest_subject,
+        folders: crate::features::conversations::titled_snapshot(state)
+            .into_iter()
+            .filter_map(|row| Some((row.id, row.account_id?)))
+            .collect(),
+    }
 }
 
-/// The top observed preferences (Clear pattern first), labels only, while
-/// learning is on (§4.2: at most two lines).
-fn noticed_lines(state: &AppState) -> Option<Vec<String>> {
-    let storage = state.storage.lock().ok()?;
-    if !crate::features::learning::enabled(&storage) {
-        return None;
-    }
-    let mut records = storage
-        .memory()
-        .current_of_kind(juggler_core::storage::memory::Kind::Observed, None, 50)
-        .ok()?;
+/// The notification for a posted report, code-composed (§3: never Bot's
+/// words), through the existing path ("Bot reports", off by default).
+fn tell(state: &Arc<AppState>, rollup: &DigestInfo, id: &str) {
+    use crate::features::notifications::batch::Item;
+    use crate::features::notifications::engine::{Kind, Target};
+    let Some((_, body)) = crate::features::digest::rollup::notice_words(rollup) else {
+        return;
+    };
+    let title = "Bot report".to_owned();
+    crate::features::notifications::hand_over(
+        state,
+        vec![Item {
+            name: title.clone(),
+            title,
+            body,
+            ..Item::new(format!("report:{id}"), Kind::Digest, Target::Feed, 1)
+        }],
+    );
+}
+
+/// The top observed preferences (Clear pattern first), labels only, and
+/// the projects the user cares about (§7.3: medium confidence or more),
+/// while learning is on (§4.2: at most two lines).
+fn noticed(state: &AppState) -> (Vec<String>, Vec<String>) {
+    let Some(mut records) = state.storage.lock().ok().and_then(|storage| {
+        crate::features::learning::enabled(&storage).then(|| {
+            storage
+                .memory()
+                .current_of_kind(juggler_core::storage::memory::Kind::Observed, None, 50)
+                .unwrap_or_default()
+        })
+    }) else {
+        return (Vec::new(), Vec::new());
+    };
     records.sort_by(|a, b| b.confidence.total_cmp(&a.confidence));
-    Some(
-        records
-            .into_iter()
-            .take(2)
-            .map(|r| format!("{} (noticed, not said)", r.text))
-            .collect(),
-    )
+    let cared = records
+        .iter()
+        .filter(|r| r.payload["stance"] == "cares_about" && r.payload["subject_kind"] == "project")
+        .filter_map(|r| r.payload["subject_id"].as_str().map(str::to_owned))
+        .collect();
+    let lines = records
+        .iter()
+        .take(2)
+        .map(|r| format!("{} (noticed, not said)", r.text))
+        .collect();
+    (lines, cared)
 }
 
 /// The app's store, its lock taken for each short step only.

@@ -51,7 +51,7 @@ export const KINDS: Record<NotifyKind, KindWords> = {
   // AJ-E3817: on by default; the user asked for each watch when they set it.
   watch: { id: "watch", label: "Watches and reminders", hint: "A watch you set was met, or a reminder came due.", when: "a watch you set is met or a reminder comes due", icon: IconEye, example: { title: "Fix the login redirect", line: "Finished · your watch" } },
   // AJ-E3712: off by default, like every other kind.
-  digest: { id: "digest", label: "The digest", hint: "When Home's digest is ready. Finished sessions are told in it, not one each.", when: "a digest is ready", icon: IconSparkle, example: { title: "Digest" } },
+  digest: { id: "digest", label: "Bot reports", hint: "When Bot writes a report. Finished sessions are told in it, not one each.", when: "a report is ready", icon: IconSparkle, example: { title: "Bot report" } },
 };
 
 /** The kinds in groups, as the pane lists them (TGL-3). */
@@ -59,7 +59,7 @@ export const KIND_GROUPS: readonly { label: string; kinds: readonly NotifyKind[]
   { label: "Sessions", kinds: ["waiting", "stuck", "limit", "finished", "left_behind", "crash"] },
   { label: "Accounts", kinds: ["quota", "reset"] },
   { label: THIS_MACHINE, kinds: ["this_mac"] },
-  { label: "Watches and the digest", kinds: ["watch", "digest"] },
+  { label: "Watches and Bot reports", kinds: ["watch", "digest"] },
 ];
 
 /** Every kind, in the order the pane lists them. */

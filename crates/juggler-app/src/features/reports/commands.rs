@@ -88,6 +88,62 @@ pub fn reports_pin_impl(state: &Arc<AppState>, id: &str, pinned: bool) -> AppRes
     })
 }
 
+/// A report's cite (or a need's session) opened: the report counts as
+/// opened, and the act is observed about the record (§7.1).
+///
+/// # Errors
+///
+/// A bad id; storage.
+pub fn reports_opened_impl(
+    state: &Arc<AppState>,
+    id: &str,
+    kind: &str,
+    record: &str,
+) -> AppResult<bool> {
+    bad_id(id)?;
+    let kinds = ["session", "task", "account", "pool", "project"];
+    if !kinds.contains(&kind) || !juggler_core::storage::memory::code_like(record, 128) {
+        return Err(AppError::Validation {
+            subject: "report",
+            message: "That record isn't one a report cites.".to_owned(),
+        });
+    }
+    let now = crate::commands::now_millis();
+    let storage = crate::commands::lock_storage_arc(state)?;
+    let opened = storage.bot_reports().mark_opened(id, now)?;
+    crate::features::learning::record_in(
+        &storage,
+        &crate::features::learning::Act {
+            signal: "opened",
+            surface: "report",
+            subject_kind: kind,
+            subject_id: record,
+            grp: Some("report"),
+            report_id: Some(id),
+        },
+        now,
+    );
+    Ok(opened)
+}
+
+/// See [`reports_opened_impl`].
+///
+/// # Errors
+///
+/// As [`reports_opened_impl`].
+#[tauri::command]
+pub async fn reports_opened(
+    state: tauri::State<'_, Arc<AppState>>,
+    id: String,
+    kind: String,
+    record: String,
+) -> AppResult<bool> {
+    crate::ipc::blocking(state.inner(), "report", move |state| {
+        reports_opened_impl(state, &id, &kind, &record)
+    })
+    .await
+}
+
 /// On screen 2 s or more (the window says so once).
 ///
 /// # Errors

@@ -24,7 +24,7 @@ import { POST } from "./HomeFeedParts";
 import { exactWhen } from "../lib/feed-words";
 import { lean } from "../lib/feed-leans";
 import { REPORT, clockWords, needWords, reportTitle, whyNow } from "../lib/report-words";
-import { reportPin, reportReact, reportSeen, reportWrong } from "../lib/ipc/reports";
+import { reportPin, reportReact, reportSeen, reportWrong, reportsOpened } from "../lib/ipc/reports";
 import type { FeedItemInfo } from "../lib/ipc/feed";
 import type { BotReportInfo } from "../types/generated/BotReportInfo";
 import type { ReportCite } from "../types/generated/ReportCite";
@@ -92,7 +92,12 @@ export function HomeFeedReport({ item, report, when, pos, rowKey, onOpen, onAll 
 }): JSX.Element {
   const ref = useSeen(report.id);
   if (report.state !== "posted") return <GapLine item={item} report={report} onAll={onAll} rowKey={rowKey} />;
-  return <Posted item={item} report={report} when={when} pos={pos} rowKey={rowKey} onOpen={onOpen} seenRef={ref} />;
+  // ADR-0042 §7.1: a cite opened is observed (and the report is opened).
+  const open = (cite: Pick<ReportCite, "kind" | "id">) => {
+    void reportsOpened(report.id, cite.kind, cite.id);
+    onOpen(cite);
+  };
+  return <Posted item={item} report={report} when={when} pos={pos} rowKey={rowKey} onOpen={open} seenRef={ref} />;
 }
 
 function Posted({ item, report, when, pos, rowKey, onOpen, seenRef }: {

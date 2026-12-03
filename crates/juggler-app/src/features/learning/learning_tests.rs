@@ -241,3 +241,61 @@ fn learning_forget_really_deletes() {
     drop(storage);
     assert!(!holds(&bytes(&db)) && !holds(&bytes(&wal)));
 }
+
+/// §7.1: a Bot question is observed by the entities it resolved to; a
+/// notice or post by its project, else its group; ids only.
+#[test]
+fn questions_posts_and_notices_are_observed_by_their_entities() {
+    use crate::features::bot::dto::{BotRowKind, BotScope, BotScopeKind};
+    let storage = Storage::open_in_memory().unwrap();
+    let scope = BotScope {
+        kind: BotScopeKind::Project,
+        id: "p-web".into(),
+        name: "web-app".into(),
+        sessions: Vec::new(),
+    };
+    let mut cited =
+        crate::features::bot::world::tests_support::row(BotRowKind::Session, "api", None);
+    cited.project_id = Some("p-api".into());
+    assert_eq!(
+        asked(&storage, Some(&scope), &[cited.clone(), cited], NOW),
+        2
+    );
+    assert!(record_about(
+        &storage,
+        "dismissed",
+        "notification",
+        "quota",
+        None,
+        NOW
+    ));
+    assert!(record_about(
+        &storage,
+        "opened",
+        "feed",
+        "failed",
+        Some("p-web"),
+        NOW
+    ));
+    let kept = storage.observations().since(0, 10).unwrap();
+    let said: Vec<(String, String, String)> = kept
+        .iter()
+        .map(|o| {
+            (
+                o.signal.clone(),
+                o.subject_kind.clone(),
+                o.subject_id.clone(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        said,
+        [
+            ("asked".into(), "project".into(), "p-web".into()),
+            ("asked".into(), "project".into(), "p-api".into()),
+            ("dismissed".into(), "group".into(), "usage".into()),
+            ("opened".into(), "project".into(), "p-web".into()),
+        ]
+    );
+    assert_eq!(kept[3].grp.as_deref(), Some("failure"));
+}

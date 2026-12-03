@@ -38,7 +38,8 @@ impl FeedSource for Digests {
         let items = rows
             .iter()
             .filter_map(|row| {
-                let digest = store::read(&row.payload)?;
+                // A report's window facts are its evidence, not a post.
+                let digest = store::read(&row.payload).filter(|d| d.report_id.is_none())?;
                 Some((
                     row.key,
                     FeedItemInfo {

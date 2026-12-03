@@ -483,11 +483,11 @@ fn the_query_on_this_mac() {
     }
 }
 
-/// ADR-0042 §3.1: the `report` job follows the digest's route only while
-/// Bot's agent loop is on; with the loop off it is `off`, so the window
-/// offers no Bot reports filter and nothing names a model for it.
+/// ADR-0042 §3 (amended): the `report` job follows the digest's route,
+/// so the filter appears wherever an engine writes reports, and not
+/// where none can.
 #[test]
-fn the_report_job_runs_only_with_the_agent_loop_on() {
+fn the_report_job_follows_the_digest_route() {
     let digest = AiJobInfo {
         job: AiJob::Digest,
         state: AiJobState::Ready,
@@ -499,18 +499,19 @@ fn the_report_job_runs_only_with_the_agent_loop_on() {
         pick: None,
         covers: Vec::new(),
     };
-    let mut off = vec![digest.clone()];
-    super::with_report(&mut off, false);
-    let report = off.iter().find(|info| info.job == AiJob::Report).unwrap();
-    assert_eq!(report.state, AiJobState::Off);
-    assert_eq!(report.why, Some(AiJobWhy::NotBuilt));
-    assert_eq!(report.model_id, None);
-    let mut on = vec![digest];
-    super::with_report(&mut on, true);
-    let report = on.iter().find(|info| info.job == AiJob::Report).unwrap();
+    let mut ready = vec![digest.clone()];
+    super::with_report(&mut ready);
+    let report = ready.iter().find(|info| info.job == AiJob::Report).unwrap();
     assert_eq!(report.state, AiJobState::Ready);
     assert_eq!(report.model_id.as_deref(), Some("apple-on-device"));
-    let mut none = Vec::new();
-    super::with_report(&mut none, true);
-    assert!(none.is_empty(), "no digest route, no report job");
+    let mut none = vec![AiJobInfo {
+        state: AiJobState::NoEngine,
+        model_id: None,
+        ..digest
+    }];
+    super::with_report(&mut none);
+    assert_eq!(none[1].state, AiJobState::NoEngine);
+    let mut empty = Vec::new();
+    super::with_report(&mut empty);
+    assert!(empty.is_empty(), "no digest route, no report job");
 }
