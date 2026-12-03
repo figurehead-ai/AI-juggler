@@ -104,7 +104,7 @@ fn v60_migrates_a_v59_database_forward_only() {
     const V60: [&str; 2] = ["bot_reports", "world_observations"];
     let before = dump(&crate::storage::open_hardened(&db).unwrap(), &V60);
     let storage = Storage::open(&db).unwrap();
-    assert_eq!(storage.user_version().unwrap(), 60);
+    assert_eq!(storage.user_version().unwrap(), Storage::schema_version());
     assert_empty(storage.raw_conn(), &V60);
     assert_eq!(dump(storage.raw_conn(), &V60), before);
 }

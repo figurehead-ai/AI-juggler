@@ -15,6 +15,7 @@ pub mod past_hits;
 pub mod probe;
 pub(crate) mod records;
 pub mod sources;
+pub mod unlinked;
 
 /// A window used up (no whole percent left): the core's one rule.
 pub use juggler_core::quota::used_up;

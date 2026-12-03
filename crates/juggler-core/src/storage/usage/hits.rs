@@ -16,10 +16,42 @@ use crate::storage::write_transaction;
 /// hit as its transcript records it.
 pub type HitMove = (String, Option<String>, WindowKind, QuotaSample);
 
+/// 0.5.5 J26: one folder's row of a limit hit: the folder, the hit's window
+/// and the hit as its transcript records it.
+pub type HitRow = (String, WindowKind, QuotaSample);
+
+/// A stored hit's row as [`UsageRepo::limit_hits_held`] reads it: folder,
+/// window, first and last instant of its run, reset, and whether it is
+/// linked to no Account.
+type HeldRow = (String, String, i64, i64, Option<i64>, bool);
+
+/// 0.5.5 J26: the folders holding one limit hit already.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct HitHolders {
+    /// Holding it linked to their Account, sorted.
+    pub linked: Vec<String>,
+    /// Holding it linked to no Account (D-171: no record says whose it
+    /// was), sorted.
+    pub unlinked: Vec<String>,
+}
+
+/// 0.5.5 J26 (D-171): a limit hit linked to no Account, once: its window,
+/// instant and reset.
+#[derive(Clone, Debug, PartialEq)]
+pub struct UnlinkedHit {
+    /// Its window's storage name (`five_hour`, `weekly`).
+    pub window: String,
+    /// When it was hit, epoch ms.
+    pub ts: i64,
+    /// When the vendor said the window resets, epoch ms.
+    pub resets_at: Option<i64>,
+}
+
 /// A hit's own row (`?1` window, `?2` instant, `?3` reset, `?4` the
 /// transcript source): stored from its transcript at its instant, in its
 /// window, with its reset.
 const HIT_ROW: &str = "q.window = ?1 AND q.ts = ?2 AND q.resets_at IS ?3
+    AND q.unlinked_at IS NULL
     AND EXISTS (SELECT 1 FROM quota_sample_sources s
         WHERE s.account = q.account AND s.window = q.window AND s.ts = q.ts
           AND s.source = ?4)";
@@ -134,7 +166,7 @@ impl UsageRepo<'_> {
     pub fn limit_hits_held(
         &self,
         hits: &[(WindowKind, QuotaSample)],
-    ) -> Result<Vec<Vec<String>>, CoreError> {
+    ) -> Result<Vec<HitHolders>, CoreError> {
         let (Some(first), Some(last)) = (
             hits.iter().map(|(_, hit)| hit.ts).min(),
             hits.iter().map(|(_, hit)| hit.ts).max(),
@@ -142,12 +174,13 @@ impl UsageRepo<'_> {
             return Ok(Vec::new());
         };
         let mut stmt = self.conn.prepare(
-            "SELECT q.account, q.window, q.ts, COALESCE(q.last_seen, q.ts), q.resets_at
+            "SELECT q.account, q.window, q.ts, COALESCE(q.last_seen, q.ts), q.resets_at,
+                    q.unlinked_at IS NOT NULL
              FROM quota_sample_sources s
              JOIN quota_samples q ON q.account = s.account AND q.window = s.window AND q.ts = s.ts
              WHERE s.source = ?1 AND q.ts <= ?3 AND COALESCE(q.last_seen, q.ts) >= ?2",
         )?;
-        let rows: Vec<(String, String, i64, i64, Option<i64>)> = stmt
+        let rows: Vec<HeldRow> = stmt
             .query_map(
                 params![UsageSource::ApiRetry.as_str(), first, last],
                 |row| {
@@ -157,6 +190,7 @@ impl UsageRepo<'_> {
                         row.get(2)?,
                         row.get(3)?,
                         row.get(4)?,
+                        row.get(5)?,
                     ))
                 },
             )?
@@ -164,24 +198,30 @@ impl UsageRepo<'_> {
         Ok(hits
             .iter()
             .map(|(kind, hit)| {
-                let mut holders: Vec<String> = rows
-                    .iter()
-                    .filter(|(_, window, from, to, resets)| {
-                        window == kind.as_str()
-                            && *resets == hit.resets_at
-                            && (*from..=*to).contains(&hit.ts)
-                    })
-                    .map(|(account, ..)| account.clone())
-                    .collect();
-                holders.sort();
-                holders.dedup();
-                holders
+                let mut out = HitHolders::default();
+                for (account, window, from, to, resets, unlinked) in &rows {
+                    if window == kind.as_str()
+                        && *resets == hit.resets_at
+                        && (*from..=*to).contains(&hit.ts)
+                    {
+                        if *unlinked {
+                            out.unlinked.push(account.clone());
+                        } else {
+                            out.linked.push(account.clone());
+                        }
+                    }
+                }
+                for list in [&mut out.linked, &mut out.unlinked] {
+                    list.sort();
+                    list.dedup();
+                }
+                out
             })
             .collect())
     }
 
-    /// 0.5.5 J26: every limit hit more than one Account (folder) holds as
-    /// a row of its own (a transcript seen in two folders, read in each
+    /// 0.5.5 J26: every limit hit more than one Account (folder) holds,
+    /// linked to its Account, as a row of its own (a transcript seen in two folders, read in each
     /// before a hit was counted once), with its holders, oldest first.
     ///
     /// # Errors
@@ -194,7 +234,7 @@ impl UsageRepo<'_> {
             "SELECT q.window, q.ts, q.resets_at, group_concat(q.account, char(10))
              FROM quota_sample_sources s
              JOIN quota_samples q ON q.account = s.account AND q.window = s.window AND q.ts = s.ts
-             WHERE s.source = ?1
+             WHERE s.source = ?1 AND q.unlinked_at IS NULL
              GROUP BY q.window, q.ts, q.resets_at
              HAVING count(*) > 1
              ORDER BY q.ts",
@@ -228,6 +268,100 @@ impl UsageRepo<'_> {
             out.push((kind, hit, holders));
         }
         Ok(out)
+    }
+
+    /// 0.5.5 J26 (D-171): links these folders' rows of limit hits to no
+    /// Account, in ONE transaction, as of `at_ms`: kept whole (never
+    /// deleted), shown on no card. A row already unlinked, or that isn't
+    /// the hit's own, is left. Returns how many rows were unlinked.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CoreError::Storage`] on SQLite failures; nothing changed then.
+    pub fn unlink_limit_hits(&self, rows: &[HitRow], at_ms: i64) -> Result<usize, CoreError> {
+        let tx = write_transaction(self.conn)?;
+        let mut done = 0;
+        for (account, kind, hit) in rows {
+            done += tx.execute(
+                &format!(
+                    "UPDATE quota_samples AS q SET unlinked_at = ?6
+                     WHERE q.account = ?5 AND {HIT_ROW}"
+                ),
+                params![
+                    kind.as_str(),
+                    hit.ts,
+                    hit.resets_at,
+                    UsageSource::ApiRetry.as_str(),
+                    account,
+                    at_ms
+                ],
+            )?;
+        }
+        tx.commit()?;
+        Ok(done)
+    }
+
+    /// 0.5.5 J26 (D-171): links these folders' rows of limit hits to their
+    /// Account again (a move record says whose they were), in ONE
+    /// transaction. Returns how many rows were linked.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CoreError::Storage`] on SQLite failures; nothing changed then.
+    pub fn relink_limit_hits(&self, rows: &[HitRow]) -> Result<usize, CoreError> {
+        let tx = write_transaction(self.conn)?;
+        let mut done = 0;
+        for (account, kind, hit) in rows {
+            done += tx.execute(
+                "UPDATE quota_samples SET unlinked_at = NULL
+                 WHERE account = ?1 AND window = ?2 AND ts = ?3 AND resets_at IS ?4
+                   AND unlinked_at IS NOT NULL",
+                params![account, kind.as_str(), hit.ts, hit.resets_at],
+            )?;
+        }
+        tx.commit()?;
+        Ok(done)
+    }
+
+    /// 0.5.5 J26 (D-171): the limit hits linked to no Account, each once
+    /// (however many folders hold a row of it), newest first, `limit` of
+    /// them before `before_ms` (`None`: from the newest), for History and
+    /// Usage's "Not linked to an account".
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CoreError::Storage`] on SQLite failures.
+    pub fn unlinked_limit_hits(
+        &self,
+        before_ms: Option<i64>,
+        limit: usize,
+    ) -> Result<Vec<UnlinkedHit>, CoreError> {
+        let mut stmt = self.conn.prepare(
+            "SELECT DISTINCT q.window, q.ts, q.resets_at FROM quota_samples q
+             JOIN quota_sample_sources s
+               ON s.account = q.account AND s.window = q.window AND s.ts = q.ts
+             WHERE q.unlinked_at IS NOT NULL AND s.source = ?1 AND q.ts < ?2
+               AND NOT EXISTS (SELECT 1 FROM quota_samples o
+                 WHERE o.window = q.window AND o.ts = q.ts AND o.resets_at IS q.resets_at
+                   AND o.unlinked_at IS NULL)
+             ORDER BY q.ts DESC, q.window
+             LIMIT ?3",
+        )?;
+        let rows = stmt.query_map(
+            params![
+                UsageSource::ApiRetry.as_str(),
+                before_ms.unwrap_or(i64::MAX),
+                i64::try_from(limit).unwrap_or(i64::MAX)
+            ],
+            |row| {
+                Ok(UnlinkedHit {
+                    window: row.get(0)?,
+                    ts: row.get(1)?,
+                    resets_at: row.get(2)?,
+                })
+            },
+        )?;
+        rows.collect::<Result<_, _>>().map_err(CoreError::Storage)
     }
 }
 
@@ -330,16 +464,19 @@ mod tests {
             resets_at: Some(1),
             ..hit(1_000)
         };
+        let held = usage
+            .limit_hits_held(&[
+                (five, hit(1_000)),
+                (five, again),
+                (five, hit(30_000)),
+                (five, other_reset),
+                (WindowKind::Weekly { anchor_ms: None }, hit(1_000)),
+            ])
+            .unwrap();
         assert_eq!(
-            usage
-                .limit_hits_held(&[
-                    (five, hit(1_000)),
-                    (five, again),
-                    (five, hit(30_000)),
-                    (five, other_reset),
-                    (WindowKind::Weekly { anchor_ms: None }, hit(1_000)),
-                ])
-                .unwrap(),
+            held.iter()
+                .map(|held| held.linked.clone())
+                .collect::<Vec<_>>(),
             [
                 vec!["a".to_owned(), "b".to_owned()],
                 vec!["a".to_owned()],
@@ -348,11 +485,134 @@ mod tests {
                 Vec::new()
             ]
         );
+        assert!(held.iter().all(|held| held.unlinked.is_empty()));
         assert!(usage.limit_hits_held(&[]).unwrap().is_empty());
         let twice = usage.limit_hits_held_twice().unwrap();
         assert_eq!(twice.len(), 1, "{twice:?}");
         assert_eq!((twice[0].0, twice[0].1.ts), (five, 1_000));
         assert_eq!(twice[0].1.resets_at, hit(1_000).resets_at);
         assert_eq!(twice[0].2, ["a", "b"]);
+    }
+
+    /// J26 (D-171): a hit unlinked is kept whole, shown under no folder's
+    /// readings, listed once as linked to no Account, and can be linked
+    /// again; nothing is ever deleted.
+    #[test]
+    fn an_unlinked_hit_is_kept_whole_listed_once_and_can_be_linked_again() {
+        let storage = Storage::open_in_memory().unwrap();
+        let usage = storage.usage();
+        let five = WindowKind::FiveHour;
+        usage
+            .insert_sourced_samples(&[
+                ("a".into(), five, hit(1_000), UsageSource::ApiRetry),
+                ("b".into(), five, hit(1_000), UsageSource::ApiRetry),
+                ("a".into(), five, hit(9_000_000), UsageSource::ApiRetry),
+                ("c".into(), five, hit(5_000), UsageSource::Statusline),
+            ])
+            .unwrap();
+        let count = |conn: &rusqlite::Connection| -> i64 {
+            conn.query_row("SELECT count(*) FROM quota_samples", [], |row| row.get(0))
+                .unwrap()
+        };
+        let before = count(storage.raw_conn());
+        let rows = [
+            ("a".to_owned(), five, hit(1_000)),
+            ("b".to_owned(), five, hit(1_000)),
+            // Not a hit's own row: left.
+            ("c".to_owned(), five, hit(5_000)),
+        ];
+        assert_eq!(usage.unlink_limit_hits(&rows, 42).unwrap(), 2);
+        assert_eq!(
+            usage.unlink_limit_hits(&rows, 43).unwrap(),
+            0,
+            "again: nothing"
+        );
+        assert_eq!(count(storage.raw_conn()), before, "nothing deleted");
+        assert_eq!(
+            usage
+                .sourced_samples_for_account("a", five)
+                .unwrap()
+                .iter()
+                .map(|(sample, _)| sample.ts)
+                .collect::<Vec<_>>(),
+            [9_000_000],
+            "a's card reads only its linked hit"
+        );
+        assert!(
+            usage
+                .sourced_samples_for_account("b", five)
+                .unwrap()
+                .is_empty()
+        );
+        assert!(
+            usage
+                .limit_hit_holders(five, &hit(1_000))
+                .unwrap()
+                .is_empty()
+        );
+        assert!(usage.limit_hits_held_twice().unwrap().is_empty());
+        let held = usage.limit_hits_held(&[(five, hit(1_000))]).unwrap();
+        assert_eq!(held[0].unlinked, ["a", "b"]);
+        let listed = usage.unlinked_limit_hits(None, 10).unwrap();
+        assert_eq!(
+            listed,
+            [UnlinkedHit {
+                window: "five_hour".into(),
+                ts: 1_000,
+                resets_at: hit(1_000).resets_at
+            }],
+            "once"
+        );
+        assert!(
+            usage
+                .unlinked_limit_hits(Some(1_000), 10)
+                .unwrap()
+                .is_empty()
+        );
+        // A record says whose it was: linked again, listed no more.
+        assert_eq!(
+            usage
+                .relink_limit_hits(&[("b".to_owned(), five, hit(1_000))])
+                .unwrap(),
+            1
+        );
+        assert_eq!(usage.limit_hit_holders(five, &hit(1_000)).unwrap(), ["b"]);
+        assert!(usage.unlinked_limit_hits(None, 10).unwrap().is_empty());
+        assert_eq!(count(storage.raw_conn()), before);
+    }
+
+    /// J26 (H51): V61 only adds a column, safe to run again over itself.
+    #[test]
+    fn v61_is_safe_to_run_again() {
+        let storage = Storage::open_in_memory().unwrap();
+        storage
+            .usage()
+            .insert_sourced_samples(&[(
+                "a".into(),
+                WindowKind::FiveHour,
+                hit(1_000),
+                UsageSource::ApiRetry,
+            )])
+            .unwrap();
+        let conn = storage.raw_conn();
+        let v61 = "ALTER TABLE quota_samples ADD COLUMN unlinked_at INTEGER;";
+        assert!(crate::storage::migrate::add_columns_if_missing(conn, v61).unwrap());
+        crate::storage::migrate::run(conn, v61).unwrap();
+        let columns: i64 = conn
+            .query_row(
+                "SELECT count(*) FROM pragma_table_info('quota_samples') WHERE name = 'unlinked_at'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(columns, 1);
+        let rows: i64 = conn
+            .query_row(
+                "SELECT count(*) FROM quota_samples WHERE unlinked_at IS NULL",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(rows, 1, "the reading kept, linked");
     }
 }

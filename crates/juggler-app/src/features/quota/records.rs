@@ -53,6 +53,9 @@ pub(crate) struct TranscriptHit {
     /// When its transcript file was made (epoch ms): of two copies read
     /// for the first time in one pass, the one made first is the original.
     pub born_ms: Option<i64>,
+    /// D-171: a move record named the folder it was spent on (not only
+    /// where it is read): enough to link a hit linked to no Account again.
+    pub recorded: bool,
 }
 
 /// AJ-E3210: the Accounts a folder's Apps are on: its CLI's, and each
@@ -423,7 +426,7 @@ pub(crate) fn read_claude_records(
 /// wrong Out on the other Account); as before where no App is known.
 pub(crate) fn push_hit(
     out: &mut SourcedBatch,
-    (on, kind, sample): (String, WindowKind, QuotaSample),
+    ((on, recorded), kind, sample): ((String, bool), WindowKind, QuotaSample),
     transcript: &Path,
     sign_ins: &SignInsByFolder<'_>,
 ) {
@@ -444,14 +447,17 @@ pub(crate) fn push_hit(
         tagged,
         who,
         born_ms,
+        recorded,
     });
 }
 
-/// The readings [`settle_hits`] files: untagged, and tagged with the
-/// Account each was spent on.
+/// What [`settle_hits`] files: readings untagged, readings tagged with the
+/// Account each was spent on, and the rows of hits linked to no Account
+/// that a move record now says whose they were (linked again, D-171).
 pub(crate) type SettledHits = (
     Vec<(String, WindowKind, QuotaSample, UsageSource)>,
     juggler_core::storage::SignedSamples,
+    Vec<juggler_core::storage::HitRow>,
 );
 
 /// 0.5.5 J26: a pass's limit hits, each filed once, under the folder whose
@@ -466,6 +472,10 @@ pub(crate) type SettledHits = (
 /// - A hit no folder holds yet, read in two folders in this pass (two
 ///   copies read for the first time): the copy made first is the
 ///   original; when that can't be said, no one's (never a wrong one).
+/// - D-171: a hit held only linked to no Account (no record said whose it
+///   was) stays so, unless a move record now names the folder it was
+///   spent on: that folder's row is linked again (or filed, if it has
+///   none).
 ///
 /// # Errors
 ///
@@ -476,8 +486,9 @@ pub(crate) fn settle_hits(
 ) -> Result<SettledHits, juggler_core::CoreError> {
     let mut plain = Vec::new();
     let mut signed = juggler_core::storage::SignedSamples::default();
+    let mut relink = Vec::new();
     if hits.is_empty() {
-        return Ok((plain, signed));
+        return Ok((plain, signed, relink));
     }
     let asked: Vec<(WindowKind, QuotaSample)> =
         hits.iter().map(|hit| (hit.kind, hit.sample)).collect();
@@ -488,12 +499,18 @@ pub(crate) fn settle_hits(
         lines
             .entry((hit.kind.as_str(), hit.sample.ts, hit.sample.resets_at))
             .or_default()
-            .push((hit, holders.as_slice()));
+            .push((hit, holders));
     }
     for seen in lines.values() {
         let Some(keeper) = keeper_of(seen) else {
             continue;
         };
+        if let Some((first, held)) = seen.first()
+            && held.unlinked.contains(&keeper)
+        {
+            relink.push((keeper, first.kind, first.sample));
+            continue;
+        }
         for (hit, _) in seen.iter().filter(|(hit, _)| hit.on == keeper) {
             let (on, kind, sample) = (hit.on.clone(), hit.kind, hit.sample);
             if hit.tagged {
@@ -506,26 +523,42 @@ pub(crate) fn settle_hits(
             }
         }
     }
-    Ok((plain, signed))
+    Ok((plain, signed, relink))
 }
 
 /// One line: its window, instant and reset.
 type LineKey<'a> = (&'a str, i64, Option<i64>);
 
 /// One folder's reading of a line, with the folders holding it already.
-type Sighting<'a> = (&'a TranscriptHit, &'a [String]);
+type Sighting<'a> = (&'a TranscriptHit, &'a juggler_core::storage::HitHolders);
 
 /// The folder one line's hit is filed under, of the folders `seen` read
 /// it in (each with the folders holding it already): see [`settle_hits`].
 fn keeper_of(seen: &[Sighting<'_>]) -> Option<String> {
-    let holders: BTreeSet<&String> = seen.iter().flat_map(|(_, held)| held.iter()).collect();
-    if !holders.is_empty() {
+    let linked: BTreeSet<&String> = seen
+        .iter()
+        .flat_map(|(_, held)| held.linked.iter())
+        .collect();
+    if !linked.is_empty() {
         // Its holder reads it again; anyone else holds a copy.
         return seen
             .iter()
             .map(|(hit, _)| &hit.on)
-            .find(|on| holders.contains(on))
+            .find(|on| linked.contains(on))
             .cloned();
+    }
+    if seen.iter().any(|(_, held)| !held.unlinked.is_empty()) {
+        // Linked to no Account: only a move record links it again, to the
+        // one folder it names.
+        let named: BTreeSet<&String> = seen
+            .iter()
+            .filter(|(hit, _)| hit.recorded)
+            .map(|(hit, _)| &hit.on)
+            .collect();
+        return match named.into_iter().collect::<Vec<_>>().as_slice() {
+            [one] => Some((*one).clone()),
+            _ => None,
+        };
     }
     let readers: BTreeSet<&String> = seen.iter().map(|(hit, _)| &hit.on).collect();
     if readers.len() == 1 {
@@ -577,7 +610,7 @@ pub(crate) fn look_back_for_hits(
             .into_iter()
             .filter(|(_, sample)| now_ms.saturating_sub(sample.ts) <= HITS_LOOKBACK_MS)
         {
-            if let Some(on) = spent.folder(account, path, sample.ts) {
+            if let Some(on) = spent.folder_by(account, path, sample.ts) {
                 push_hit(out, (on, kind, sample), path, sign_ins);
             }
         }
@@ -846,6 +879,7 @@ mod tests {
             tagged: true,
             who: Some(format!("acct-{on}")),
             born_ms,
+            recorded: false,
         }
     }
 
@@ -857,7 +891,8 @@ mod tests {
         let storage = juggler_core::storage::Storage::open_in_memory().unwrap();
         let usage = storage.usage();
         let filed = |hits: &[TranscriptHit]| {
-            let (plain, signed) = settle_hits(&usage, hits).unwrap();
+            let (plain, signed, relink) = settle_hits(&usage, hits).unwrap();
+            assert!(relink.is_empty());
             assert!(plain.is_empty());
             signed
                 .windows
@@ -876,10 +911,10 @@ mod tests {
 
         // Held by a already (a minute's run of it too): b's copy is never
         // b's, read alone or beside a's.
-        let (_, signed) = settle_hits(&usage, &[line_hit("a", T0, Some(10))]).unwrap();
+        let (_, signed, _) = settle_hits(&usage, &[line_hit("a", T0, Some(10))]).unwrap();
         usage.insert_signed_samples(&signed).unwrap();
         let again = line_hit("a", T0 + 60_000, Some(10));
-        let (_, signed) = settle_hits(&usage, std::slice::from_ref(&again)).unwrap();
+        let (_, signed, _) = settle_hits(&usage, std::slice::from_ref(&again)).unwrap();
         usage.insert_signed_samples(&signed).unwrap();
         assert!(filed(&[line_hit("b", T0, Some(1))]).is_empty(), "a copy");
         assert!(

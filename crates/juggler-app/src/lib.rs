@@ -182,6 +182,7 @@ macro_rules! app_commands {
             Read  features::pricing::commands::pricing_catalog_info,
             Read  features::quota::commands::quota_display,
             Read  features::quota::commands::quota_display_all,
+            Read  features::quota::unlinked::limit_hits_unlinked,
             Read  features::quota::capture::quota_capture_status,
             Read  features::quota::capture::quota_capture_preview,
             Write features::quota::capture::quota_capture_turn_on,

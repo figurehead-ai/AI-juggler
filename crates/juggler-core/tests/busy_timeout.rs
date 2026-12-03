@@ -318,25 +318,21 @@ fn a_migration_waits_for_another_connection_that_changes_the_database() {
     let dir = tempfile::tempdir().unwrap();
     let db = dir.path().join("juggler.sqlite");
     drop(Storage::open(&db).unwrap());
-    // One version behind: the last migration (v60, Bot's reports and the
-    // observations it learns from, ADR-0042) is undone by dropping its two
-    // tables (their indexes go with them) and rolling the version back,
-    // and runs again on open.
+    // One version behind: the last migration (v61, the limit hits linked
+    // to no Account, D-171) is undone by dropping its column and rolling
+    // the version back, and runs again on open.
     let version: i64 = Connection::open(&db)
         .unwrap()
         .query_row("PRAGMA user_version", [], |row| row.get(0))
         .unwrap();
     assert_eq!(
-        version, 60,
-        "a new migration landed: undo it here instead (this test's undo is v60's)"
+        version, 61,
+        "a new migration landed: undo it here instead (this test's undo is v61's)"
     );
     {
         let conn = Connection::open(&db).unwrap();
-        conn.execute_batch(
-            "DROP TABLE bot_reports;
-             DROP TABLE world_observations;",
-        )
-        .unwrap();
+        conn.execute_batch("ALTER TABLE quota_samples DROP COLUMN unlinked_at;")
+            .unwrap();
         conn.pragma_update(None, "user_version", version - 1)
             .unwrap();
     }

@@ -285,6 +285,7 @@ import type { TranscriptHitInfo } from "./TranscriptHitInfo";
 import type { TurnOnInfo } from "./TurnOnInfo";
 import type { TurnReviewInfo } from "./TurnReviewInfo";
 import type { UninstallPrepInfo } from "./UninstallPrepInfo";
+import type { UnlinkedHitInfo } from "./UnlinkedHitInfo";
 import type { UpdateStatusInfo } from "./UpdateStatusInfo";
 import type { UsageCostCutsInfo } from "./UsageCostCutsInfo";
 import type { UsageHistoryInfo } from "./UsageHistoryInfo";
@@ -813,6 +814,8 @@ export interface Commands {
   learning_opened: { args: { kind: string; project?: string | null }; result: boolean };
   /** Write features::learning::commands::learning_set */
   learning_set: { args: { on: boolean; forget: boolean }; result: LearningInfo };
+  /** Read features::quota::unlinked::limit_hits_unlinked */
+  limit_hits_unlinked: { args: { page: PageRequest }; result: Page<UnlinkedHitInfo> };
   /** Write link::link_set_enabled */
   link_set_enabled: { args: { enabled: boolean }; result: LinkStatusInfo };
   /** Read link::link_status */

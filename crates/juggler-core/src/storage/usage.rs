@@ -24,7 +24,7 @@ mod detail;
 pub use detail::RepriceCursor;
 mod hits;
 use detail::{Details, EVENT_COLUMNS, event_row};
-pub use hits::HitMove;
+pub use hits::{HitHolders, HitMove, HitRow, UnlinkedHit};
 mod owners;
 use owners::{Owners, Rows, SessionKey};
 
@@ -49,7 +49,10 @@ pub enum SignedInAs<'a> {
 impl SignedInAs<'_> {
     /// The filter, on `g` with the mode at `?4` and the Account at `?5`:
     /// `g` is `quota_sample_sign_ins`, joined on the reading's key.
-    const CLAUSE: &'static str = "(?4 = 0 OR (?4 = 1 AND (g.signed_in_as IS NULL OR g.signed_in_as IS ?5)) OR (?4 = 2 AND g.signed_in_as IS ?5))";
+    ///
+    /// 0.5.5 J26 (D-171): never a reading linked to no Account
+    /// (`unlinked_at`): it shows on no card, runway, notice or answer.
+    const CLAUSE: &'static str = "q.unlinked_at IS NULL AND (?4 = 0 OR (?4 = 1 AND (g.signed_in_as IS NULL OR g.signed_in_as IS ?5)) OR (?4 = 2 AND g.signed_in_as IS ?5))";
 
     fn params(self) -> (i64, Option<String>) {
         match self {
@@ -485,6 +488,7 @@ impl UsageRepo<'_> {
                             COALESCE(q.last_seen, q.ts)
                      FROM {READINGS}
                      WHERE q.account = ?1 AND q.window = ?2 AND g.signed_in_as IS ?3
+                       AND q.unlinked_at IS NULL
                      ORDER BY q.ts DESC LIMIT 1"
                 ),
                 params![account, window, signed_in_as],
@@ -661,9 +665,11 @@ impl UsageRepo<'_> {
         since_ms: i64,
     ) -> Result<Vec<String>, CoreError> {
         let mut stmt = self.conn.prepare(
-            "SELECT DISTINCT signed_in_as FROM quota_sample_sign_ins
-             WHERE account = ?1 AND ts >= ?2 AND signed_in_as IS NOT ?3
-             ORDER BY signed_in_as",
+            "SELECT DISTINCT g.signed_in_as FROM quota_sample_sign_ins g
+             JOIN quota_samples q ON q.account = g.account AND q.window = g.window AND q.ts = g.ts
+             WHERE g.account = ?1 AND g.ts >= ?2 AND g.signed_in_as IS NOT ?3
+               AND q.unlinked_at IS NULL
+             ORDER BY g.signed_in_as",
         )?;
         let rows = stmt.query_map(params![account, since_ms, own], |row| row.get(0))?;
         rows.collect::<Result<Vec<_>, _>>()

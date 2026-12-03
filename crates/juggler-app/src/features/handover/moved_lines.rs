@@ -263,13 +263,28 @@ impl Moves {
         path: &Path,
         ts: i64,
     ) -> Option<String> {
+        self.spent_on_by(folders, here, path, ts)
+            .map(|(folder, _)| folder)
+    }
+
+    /// [`Self::spent_on`], and whether a move record named that folder
+    /// (D-171: enough to link a hit linked to no Account again); `false`
+    /// when it is `here`, where it is read, with no move behind it.
+    #[must_use]
+    pub fn spent_on_by(
+        &self,
+        folders: &[(PathBuf, String)],
+        here: &str,
+        path: &Path,
+        ts: i64,
+    ) -> Option<(String, bool)> {
         let trail = self.trail(path, ts);
         if trail.unknown {
             return None;
         }
         match trail.hops.last() {
-            None => Some(here.to_owned()),
-            Some(hop) => hop.left.among(folders),
+            None => Some((here.to_owned(), false)),
+            Some(hop) => hop.left.among(folders).map(|folder| (folder, true)),
         }
     }
 
@@ -366,12 +381,12 @@ impl<'a> SpentOn<'a> {
     }
 
     /// The folder a line written at `ts` in `path`, read in `here`, was
-    /// spent on ([`Moves::spent_on`]).
+    /// spent on, and whether a move record named it ([`Moves::spent_on_by`]).
     #[must_use]
-    pub fn folder(&self, here: &str, path: &Path, ts: i64) -> Option<String> {
+    pub fn folder_by(&self, here: &str, path: &Path, ts: i64) -> Option<(String, bool)> {
         self.moves
             .get_or_init(|| self.state.map(Moves::read).unwrap_or_default())
-            .spent_on(&self.folders, here, path, ts)
+            .spent_on_by(&self.folders, here, path, ts)
     }
 }
 

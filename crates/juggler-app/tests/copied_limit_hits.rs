@@ -375,12 +375,65 @@ fn stored_where_read(state: &Arc<AppState>, folder: &str, file: &Path) {
     storage.usage().insert_sourced_samples(&hits).unwrap();
 }
 
-/// At start, once: hits two folders hold are kept only where a move
-/// record says they were spent; where no record says (a stay with no
-/// record, a copy made outside AI Juggler), no one's, never the wrong
-/// Account's. Running it again changes nothing.
+/// Every row of the quota readings, whole: folder, window, instant, value,
+/// reset, run end and whether it is linked to no Account (the canary:
+/// D-171 never deletes, only marks).
+type Row = (String, String, i64, f64, Option<i64>, Option<i64>, bool);
+
+fn rows(state: &Arc<AppState>) -> Vec<Row> {
+    let storage = state.storage.lock().unwrap();
+    let mut stmt = storage
+        .raw_conn()
+        .prepare(
+            "SELECT account, window, ts, used_pct, resets_at, last_seen, unlinked_at IS NOT NULL
+             FROM quota_samples ORDER BY 1, 2, 3",
+        )
+        .unwrap();
+    stmt.query_map([], |row| {
+        Ok((
+            row.get(0)?,
+            row.get(1)?,
+            row.get(2)?,
+            row.get(3)?,
+            row.get(4)?,
+            row.get(5)?,
+            row.get(6)?,
+        ))
+    })
+    .unwrap()
+    .map(Result::unwrap)
+    .collect()
+}
+
+/// The limit hits linked to no Account, as History and Usage list them.
+fn unlinked(state: &Arc<AppState>) -> Vec<i64> {
+    let page = juggler_app::paging::PageRequest::first(50);
+    juggler_app::features::quota::unlinked::unlinked_page(state, &page)
+        .unwrap()
+        .items
+        .iter()
+        .map(|hit| hit.at_ms)
+        .collect()
+}
+
+/// No card, of any Account, shows an hours-window reading of these.
+fn on_no_card(state: &Arc<AppState>, ids: &[&String]) {
+    for id in ids {
+        assert!(!out_of_room(state, id), "{id}'s card");
+        assert_eq!(
+            five_hour(state, id).and_then(|(_, reset)| reset),
+            None,
+            "{id}'s card reads none of them"
+        );
+    }
+}
+
+/// D-171, at start, once: hits two folders hold that no move record
+/// attributes (a stay with no record, a copy made outside AI Juggler) are
+/// kept once, linked to no Account: on no card, listed under "Not linked
+/// to an account", nothing deleted. Running it again changes nothing.
 #[test]
-fn hits_stored_twice_are_counted_once_at_start() {
+fn hits_stored_twice_with_no_record_are_kept_once_linked_to_no_account() {
     let dir = tempfile::tempdir().unwrap();
     let data = dir.path().join("app-data");
     let state = start(&data);
@@ -404,63 +457,70 @@ fn hits_stored_twice_are_counted_once_at_start() {
         now() - 10 * MIN,
         Some("m-0"),
     );
+    let (first, second) = (now() - 40 * MIN, now() - 20 * MIN);
     std::fs::write(
         transcript(&main_dir),
-        hit(now() - 40 * MIN, reset_in(2)) + &hit(now() - 20 * MIN, reset_in(3)),
+        hit(first, reset_in(2)) + &hit(second, reset_in(3)),
     )
     .unwrap();
     // A copy made outside AI Juggler, in both folders: no record at all.
     let copy = main_dir.join("projects/-w-p/s-9.jsonl");
-    std::fs::write(&copy, hit(now() - 35 * MIN, reset_in(4))).unwrap();
+    let copied = now() - 35 * MIN;
+    std::fs::write(&copy, hit(copied, reset_in(4))).unwrap();
     // As before the fix: each folder it sat in filed every hit.
     for (id, _) in [(&main, &main_dir), (&lab, &lab_dir)] {
         stored_where_read(&state, id, &transcript(&main_dir));
         stored_where_read(&state, id, &copy);
     }
     assert!(out_of_room(&state, &lab), "the lab card showed main's hits");
+    let before = rows(&state);
     // A fresh setup's first start ran the pass on nothing; as an upgrade's.
-    let reset_record = |state: &Arc<AppState>| {
-        let storage = state.storage.lock().unwrap();
-        storage
-            .raw_conn()
-            .execute(
-                "DELETE FROM app_settings WHERE key = ?1",
-                [copied_hits::RECORD_KEY],
-            )
-            .unwrap();
-    };
-    reset_record(&state);
+    state
+        .storage
+        .lock()
+        .unwrap()
+        .raw_conn()
+        .execute(
+            "DELETE FROM app_settings WHERE key = ?1",
+            [copied_hits::RECORD_KEY],
+        )
+        .unwrap();
     drop(state);
 
-    // Start alone changes nothing while the repair waits for the
-    // maintainer's choice (copied_hits::WAITS_FOR_MAINTAINER).
     let state = start(&data);
-    assert!(copied_hits::WAITS_FOR_MAINTAINER);
-    assert!(
-        out_of_room(&state, &lab),
-        "start took nothing off before the maintainer chose"
-    );
-    {
-        let storage = state.storage.lock().unwrap();
-        assert!(
-            storage
-                .app_settings()
-                .get(copied_hits::RECORD_KEY)
-                .unwrap()
-                .is_none()
-        );
-        copied_hits::run_once_now(&storage, &state.data_dir, &state.registry).unwrap();
-    }
     assert_eq!(
         holders(&state, &transcript(&main_dir)),
         [Vec::<String>::new(), Vec::new()],
-        "no record says whose: no one's"
+        "linked to no folder's Account"
     );
     assert_eq!(holders(&state, &copy), [Vec::<String>::new()]);
-    assert!(
-        !out_of_room(&state, &lab),
-        "the lab card shows none of main's"
+    on_no_card(&state, &[&main, &lab, &side]);
+    assert_eq!(
+        unlinked(&state),
+        [second, copied, first],
+        "each once, newest first"
     );
+    // The canary: every row and every byte of each hit still there, only
+    // marked.
+    let after = rows(&state);
+    assert_eq!(after.len(), before.len(), "nothing deleted");
+    let unmarked = |rows: &[Row]| -> Vec<Row> {
+        rows.iter()
+            .map(|row| {
+                (
+                    row.0.clone(),
+                    row.1.clone(),
+                    row.2,
+                    row.3,
+                    row.4,
+                    row.5,
+                    false,
+                )
+            })
+            .collect()
+    };
+    assert_eq!(unmarked(&after), unmarked(&before), "each hit whole");
+    assert_eq!(after.iter().filter(|row| row.6).count(), 6);
     let kept = state
         .storage
         .lock()
@@ -474,20 +534,30 @@ fn hits_stored_twice_are_counted_once_at_start() {
         Outcome {
             held_twice: 3,
             kept_once: 0,
-            cleared: 3,
-            rows_taken: 6,
+            unattributed: 3,
+            rows_unlinked: 6,
         }
     );
-    // Again: nothing held twice, nothing changes.
-    let storage = state.storage.lock().unwrap();
-    assert_eq!(
-        copied_hits::count_once(&storage, &state.data_dir, &state.registry).unwrap(),
-        Outcome::default()
-    );
+    // Again, by hand and at the next start: nothing changes.
+    {
+        let storage = state.storage.lock().unwrap();
+        assert_eq!(
+            copied_hits::count_once(&storage, &state.data_dir, &state.registry).unwrap(),
+            Outcome::default()
+        );
+    }
+    drop(state);
+    let state = start(&data);
+    assert_eq!(rows(&state), after);
+    // Read again (the next pass, every transcript): still no one's.
+    usage_pipeline::ingest_pass(&state, 1);
+    on_no_card(&state, &[&main, &lab, &side]);
+    assert_eq!(unlinked(&state), [second, copied, first]);
 }
 
-/// At start, a hit two folders hold whose move record says where it was
-/// spent stays there only.
+/// D-171: a hit two folders hold whose move record says where it was spent
+/// stays there only; the other row is linked to no Account, never deleted,
+/// and never listed as not linked (its Account is known).
 #[test]
 fn a_hit_stored_twice_stays_where_its_move_record_says() {
     let dir = tempfile::tempdir().unwrap();
@@ -506,21 +576,66 @@ fn a_hit_stored_twice_stays_where_its_move_record_says() {
     std::fs::write(transcript(&main_dir), hit(now() - 20 * MIN, lab_reset)).unwrap();
     stored_where_read(&state, &main, &transcript(&main_dir));
     stored_where_read(&state, &lab, &transcript(&main_dir));
+    let before = rows(&state).len();
     let storage = state.storage.lock().unwrap();
     assert_eq!(
         copied_hits::count_once(&storage, &state.data_dir, &state.registry).unwrap(),
         Outcome {
             held_twice: 1,
             kept_once: 1,
-            cleared: 0,
-            rows_taken: 1,
+            unattributed: 0,
+            rows_unlinked: 1,
         }
     );
     drop(storage);
+    assert_eq!(rows(&state).len(), before, "nothing deleted");
     assert_eq!(holders(&state, &transcript(&main_dir)), [[lab.as_str()]]);
     assert!(!out_of_room(&state, &main));
     assert_eq!(
         five_hour(&state, &lab),
         Some(("exhausted".to_owned(), Some(lab_reset)))
     );
+    assert!(unlinked(&state).is_empty(), "its Account is known");
+}
+
+/// D-171: a hit linked to no Account is linked again when a move record
+/// later says whose it was (here the record arrives after the repair: an
+/// installed AI Juggler's journal read for the first time).
+#[test]
+fn a_hit_linked_to_no_account_is_linked_again_by_a_later_move_record() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = dir.path().join("app-data");
+    let state = start(&data);
+    let (main, main_dir) = folder(&state, dir.path(), "main", "acct-main");
+    let (lab, lab_dir) = folder(&state, dir.path(), "lab", "acct-lab");
+    let lab_reset = reset_in(3);
+    let at = now() - 20 * MIN;
+    std::fs::write(transcript(&main_dir), hit(at, lab_reset)).unwrap();
+    stored_where_read(&state, &main, &transcript(&main_dir));
+    stored_where_read(&state, &lab, &transcript(&main_dir));
+    {
+        let storage = state.storage.lock().unwrap();
+        let outcome = copied_hits::count_once(&storage, &state.data_dir, &state.registry);
+        assert_eq!(outcome.unwrap().unattributed, 1);
+    }
+    assert_eq!(unlinked(&state), [at]);
+    on_no_card(&state, &[&main, &lab]);
+
+    // The record of the move lab → main, after the hit.
+    journal(
+        &state,
+        "m-1",
+        [(&lab, &lab_dir), (&main, &main_dir)],
+        now() - 10 * MIN,
+        None,
+    );
+    usage_pipeline::ingest_pass(&state, 1);
+    assert_eq!(holders(&state, &transcript(&main_dir)), [[lab.as_str()]]);
+    assert_eq!(
+        five_hour(&state, &lab),
+        Some(("exhausted".to_owned(), Some(lab_reset))),
+        "the lab's again"
+    );
+    assert!(!out_of_room(&state, &main));
+    assert!(unlinked(&state).is_empty(), "linked: listed no more");
 }

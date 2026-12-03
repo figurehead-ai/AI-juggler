@@ -365,6 +365,8 @@ TurnInfo.at_ms                                     # ms epoch, < 2^53 until year
 TurnInfo.offset                                    # a transcript offset (lines/bytes), < 2^53
 TurnLimitInfo.resets_at_ms                         # ms epoch, < 2^53 until year 287396
 TurnOnInfo.at_ms                                   # ms epoch, < 2^53 until year 287396
+UnlinkedHitInfo.at_ms                              # ms epoch, < 2^53 until year 287396
+UnlinkedHitInfo.resets_at_ms                       # ms epoch, < 2^53 until year 287396
 UpdateStatusInfo.checked_at_ms                     # ms epoch, < 2^53 until year 287396
 UsageAccountCostInfo.cache                         # tokens, < 2^53 is 9e15 tokens
 UsageAccountCostInfo.io                            # tokens, < 2^53 is 9e15 tokens
