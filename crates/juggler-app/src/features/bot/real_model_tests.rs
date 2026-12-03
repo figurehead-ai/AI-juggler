@@ -264,7 +264,13 @@ fn bot_answers_now_this_computer_and_usage_on_the_real_model() {
                         .any(|w| a.words.contains(w))
             }
             "which accounts are out of usage" => grounded && a.words.contains("work"),
-            "which account has the most room" => grounded && a.words.contains("personal"),
+            // 0.5.5: no citation mark in the words shown ("… (1)").
+            "which account has the most room" => {
+                grounded
+                    && a.words.contains("personal")
+                    && !a.words.contains('(')
+                    && !a.words.contains('[')
+            }
             _ => grounded && a.words.contains("work") && a.words.contains("reset"),
         }
     });
@@ -379,9 +385,17 @@ fn bot_counts_every_kind_on_the_real_model() {
     let questions: Vec<&str> = COUNT_QUESTIONS.iter().map(|(q, _)| *q).collect();
     run(&state, &service, &questions, |question, a| {
         let other_kind = question.contains("pools") && a.words.contains("task");
+        // A pool by its name on screen, never a bare group label; a kind
+        // at work in the registry's own verb.
+        let bare_label = question.contains("pools")
+            && (a.words.contains("\"no project\"")
+                || a.words.contains("\u{201c}no project\u{201d}"));
+        let wrong_verb = question.contains("processes") && a.words.contains("working");
         a.outcome == BotOutcome::Answered
             && says_number(&a.words, expected(question))
             && !other_kind
+            && !bare_label
+            && !wrong_verb
     });
 }
 
