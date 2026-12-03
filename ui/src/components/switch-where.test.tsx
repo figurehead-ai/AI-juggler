@@ -43,7 +43,7 @@ const ONECLICK = {
   target_tool: "claude-code",
 } as unknown as PreflightInfoData;
 
-const WIZARD = { ...ONECLICK, door: "wizard", wizard_steps: ["Target", "What's carried", "Confirm"], wizard_reasons: ["This switch is in beta: AI Juggler is still testing it with these tools."] } as PreflightInfoData;
+const WIZARD = { ...ONECLICK, door: "wizard", wizard_steps: ["Target", "What's carried", "Confirm"], wizard_reasons: ["This switch is in beta with these tools."] } as PreflightInfoData;
 
 /** A session another app (the Claude app) runs. */
 const OUTSIDE = { ...ONECLICK, source_keeps_running: true, source_outside: true, source_app: "Claude" } as PreflightInfoData;

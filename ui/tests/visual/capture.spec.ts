@@ -3306,7 +3306,7 @@ const MATRIX_FAILED: import("../../src/lib/ipc/validation").ValidationCellData[]
       at: "2026-10-16", project_shape: "monorepo", verdict: "fail",
       source_sha256: "aa", target_sha256: "bb", note: "S-F4: rules ring lost",
     },
-    status: "Failed when tried by hand 2026-10-16: the rules didn't carry. It promises one level less until fixed",
+    status: "In beta",
     notes: [],
   },
 ];
@@ -3321,15 +3321,15 @@ const MATRIX_MIXED: import("../../src/lib/ipc/validation").ValidationCellData[] 
       source_sha256: "aa", target_sha256: "bb",
       note: "target answered the pre-switch question",
     },
-    status: "Proven: tried by hand 2026-10-17 on a tiny project",
+    status: "Ready",
     notes: [],
   },
   {
     from: "claude-code", to: "codex", mechanism: "replay",
     researched_ceiling: "F1", advertised: "F1", badge: "Full story, fresh start · Beta",
     validated: false, mechanism_green: true, ci_green: false, dogfood: null,
-    status: "Automatic tests with the real tools aren't in place; not tried by hand yet",
-    notes: ["Replays the story into a new Codex session; tested with stand-in tools"],
+    status: "In beta",
+    notes: ["Replays the story into a new Codex session"],
   },
 ];
 
@@ -3369,11 +3369,9 @@ for (const theme of THEMES) {
       // E16 brings tools more (OpenCode, AJ-E1602; ZCode, AJ-E1605), so
       // the fixture's matrix has ten switches.
       await expect(page.getByTestId("beta-matrix-summary")).toContainText(
-        "None of the 10 switches is tested in every part yet",
+        "All 10 switches are in beta",
       );
-      await expect(page.getByTestId("beta-matrix-row").first()).toContainText(
-        "Beta: still being tested",
-      );
+      await expect(page.getByTestId("beta-matrix-row").first()).toContainText("Beta");
       // Ten rows are taller than the screen: the matrix's top (its summary
       // line) in view, not its middle, so no sentence is cut.
       await page.getByTestId("beta-matrix").evaluate((matrix) => matrix.scrollIntoView({ block: "start" }));
@@ -3386,7 +3384,7 @@ for (const theme of THEMES) {
     test(`beta — failed cell lowers the ceiling — ${vp.name} — ${theme}`, async ({ page }) => {
       await openProfiles(page, MATRIX_FAILED);
       await expect(page.getByTestId("beta-matrix-row").first()).toContainText(
-        "one level less — a hand check failed",
+        "one level less until a known problem is fixed",
       );
       await page.screenshot({
         path: resolve(GALLERY, `33-beta/matrix-failed-${vp.name}-${theme}.png`),
@@ -3396,9 +3394,9 @@ for (const theme of THEMES) {
     test(`beta — validated pair graduates — ${vp.name} — ${theme}`, async ({ page }) => {
       await openProfiles(page, MATRIX_MIXED);
       await expect(page.getByTestId("beta-matrix-summary")).toContainText(
-        "1 of 2 switches tested", // D-127: "proven" is never said on screen
+        "1 of 2 switches ready", // D-127: "proven" is never said on screen; D-168: nor "tested"
       );
-      await expect(page.getByTestId("beta-matrix-row").first()).toContainText("Tested ✓");
+      await expect(page.getByTestId("beta-matrix-row").first()).toContainText("Ready ✓");
       await page.screenshot({
         path: resolve(GALLERY, `33-beta/matrix-validated-${vp.name}-${theme}.png`),
       });

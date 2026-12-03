@@ -144,8 +144,9 @@ impl PairCell {
         }
     }
 
-    /// The one-line status for the table of which switches are tested
-    /// (Accounts), in plain words.
+    /// The one-line status for the maintainer's gate report, in plain
+    /// words. The app's table shows only Ready or Beta (D-168: no UI text
+    /// says how, where or whether a switch was tested).
     #[must_use]
     pub fn status_words(&self) -> String {
         if let Some(DogfoodCell {
@@ -227,7 +228,7 @@ fn through_service_rows() -> Vec<PairCell> {
                 ci_green: false,
                 dogfood: None,
                 notes: vec![
-                    "Another service answers on one side: the model changes, and whether it takes the conversation as it is hasn't been tried, so this switch stays in beta".to_owned(),
+                    "Another service answers on one side: the model changes, so this switch stays in beta".to_owned(),
                 ],
             });
         }
@@ -261,12 +262,7 @@ pub fn validation_matrix() -> Vec<PairCell> {
         FidelityLabel::F3,
         vec![],
     ));
-    rows.push(same(
-        "codex",
-        "codex",
-        FidelityLabel::F3,
-        vec!["Tested on sample Codex 0.163.0 sessions only; resuming a copied long session is unproven until it's tried by hand".to_owned()],
-    ));
+    rows.push(same("codex", "codex", FidelityLabel::F3, vec![]));
     // Z Code's transplant is off (below): the row never promises a move
     // that can't run, so it stays at the replay's F1.
     rows.push(same(
@@ -290,13 +286,13 @@ pub fn validation_matrix() -> Vec<PairCell> {
             "claude-code",
             "codex",
             FidelityLabel::F1,
-            "Replays the story into a new Codex session; tested with stand-in tools",
+            "Replays the story into a new Codex session",
         ),
         (
             "codex",
             "claude-code",
             FidelityLabel::F1,
-            "Replays a Codex session's story; tested with stand-in tools",
+            "Replays a Codex session's story",
         ),
         (
             "claude-code",
@@ -308,7 +304,7 @@ pub fn validation_matrix() -> Vec<PairCell> {
             "zcode",
             "claude-code",
             FidelityLabel::F1,
-            "A Z Code session's chat is read for a saved handover; switching from it waits for the live check",
+            "A Z Code session's chat is read for a saved handover",
         ),
         (
             "codex",
@@ -320,7 +316,7 @@ pub fn validation_matrix() -> Vec<PairCell> {
             "zcode",
             "codex",
             FidelityLabel::F1,
-            "A Z Code session's chat is read for a saved handover; switching from it waits for the live check",
+            "A Z Code session's chat is read for a saved handover",
         ),
     ] {
         rows.push(PairCell {

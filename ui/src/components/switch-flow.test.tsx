@@ -73,7 +73,7 @@ const WIZARD: PreflightInfoData = {
   fidelity_words: "Same conversation, another app",
   door: "wizard",
   wizard_steps: ["Target", "What's carried", "Confirm"],
-  wizard_reasons: ["This switch is in beta: AI Juggler is still testing it with these tools."],
+  wizard_reasons: ["This switch is in beta with these tools."],
   usual_account: false,
   carry: {
     carried: ["The whole conversation"],
