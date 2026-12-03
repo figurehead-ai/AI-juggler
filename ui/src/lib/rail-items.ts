@@ -23,7 +23,9 @@ import { toolSpec } from "./tools";
 import { shortName, tellFactsApart } from "./session-titles";
 import { waitingSince, type NeedRow } from "./waiting";
 import { endedWord } from "./ended-how";
-import { asksWord, attentionLevel, itemLevel, levelTone, stuckWord } from "./attention";
+import { pausedOf, pausedWord } from "./left-behind";
+import { attentionLevel, itemLevel, levelTone, stuckWord } from "./attention";
+import { isRailState, stateWord } from "./rail-state-words";
 import { withEveryPlace, type TwoPlaces } from "./two-places";
 export { goToWhere } from "./go-to-where"; // moved out, so this list stays within its size
 
@@ -129,24 +131,14 @@ export interface RailItem {
    * Claude app side session): drawn under it (`rail-tree`). */
   parentKey: string | null;
   endedHow?: string | null; // D-96 C: how it ended, when its signal said (`lib/ended-how`)
+  paused?: ConversationInfo["paused"] | null; // 0.5.5 J25: stopped at a usage limit, nothing since: "Paused: out of usage", never "Ended"
 }
 
-const WORDS: Record<RailState, string> = {
-  asks_you: asksWord(false),
-  working: "Working",
-  idle: "Idle",
-  done_review: "Done, review it",
-  ended: "Ended",
-};
-
-/** The state in words: "Asks you", "Probably asks you" (H37: `asksWord`, every surface's). */
-export function stateWord(state: RailState, probably = false): string {
-  return state === "asks_you" ? asksWord(probably) : probably ? `Probably ${WORDS[state].toLowerCase()}` : WORDS[state];
-}
+export { stateWord }; // its words live in `rail-state-words`, so this list stays within its size
 
 /** Why it needs you, in a few words — the reason line ("Limit reached", "Probably stuck") —
  * else its state in words. One wording for every row that shows a session's state (AJ-E2104 Req.3). */
-export function needWord(item: Pick<RailItem, "need" | "state" | "probably"> & Partial<Pick<RailItem, "endedHow" | "session">>): string {
+export function needWord(item: Pick<RailItem, "need" | "state" | "probably"> & Partial<Pick<RailItem, "endedHow" | "session" | "paused">>): string {
   switch (item.need) {
     case "limit":
       return "Limit reached";
@@ -160,6 +152,7 @@ export function needWord(item: Pick<RailItem, "need" | "state" | "probably"> & P
     case "review":
       return stateWord("done_review");
     default:
+      if (item.paused && (item.state === "ended" || item.state === "idle")) return pausedWord(item.paused); // 0.5.5 J25
       if (item.state === "ended" && item.endedHow) return endedWord(item.endedHow); // D-96 C
       if (item.session?.parked) return "Parked"; // SK-20: apart from Needs you, as the backend's leaves it
       return stateWord(item.state, item.probably);
@@ -205,7 +198,7 @@ export function sessionItem(row: InstanceInfo, projectName: (id: string | null) 
   // parked session is calm (CI run 43777785232: its limit lit the folded rail, uncounted).
   const need = said !== null && attentionLevel({ need: said, parked: row.parked != null }) > 0 ? said : null;
   const guessed: RailState = need === "asks" || need === "stuck" || need === "limit" || need === "resume" || need === "cut_off" ? "asks_you" : ended ? "ended" : ACTIVE.has(row.status) ? "working" : "idle";
-  const state: RailState = !snoozed && exact && exact in WORDS ? exact : guessed;
+  const state: RailState = !snoozed && exact && isRailState(exact) ? exact : guessed;
   return {
     key: `s:${row.id}`,
     session: row,
@@ -267,13 +260,14 @@ export function conversationItem(c: ConversationInfo, projectName: (id: string |
   const last = c.last_activity_ms ?? 0;
   const looked = Math.max(seenMs ?? 0, c.viewed_ms ?? 0);
   const raw = c.live ? c.state : null;
+  const paused = pausedOf(c); // 0.5.5 J25: stopped at a usage limit, nothing since: paused, not done
   const state: RailState = !c.live
     ? "ended"
     : raw === "asks_you"
       ? "asks_you"
       : raw === "working"
         ? "working"
-        : raw === "done_review" && looked < last
+        : raw === "done_review" && looked < last && !paused
           ? "done_review"
           : "idle";
   return {
@@ -308,6 +302,7 @@ export function conversationItem(c: ConversationInfo, projectName: (id: string |
     pinned,
     startMs: c.started_ms ?? last,
     parentKey: c.started_from ? `c:${c.account_id}/${c.started_from}` : null,
+    paused,
   };
 }
 

@@ -211,7 +211,7 @@ export function ProcessTree({
                     <NameCell row={row} open={rowOpen} onToggle={() => toggle(row, !rowOpen)} onSubagent={onSubagent} />
                     {row.kind !== "app" && (
                       <div role="gridcell" className="min-w-0">
-                        {row.kind !== "program" && <StateChip word={row.state} session={row.kind === "session"} />}
+                        {row.kind !== "program" && <StateChip word={row.state} session={row.kind === "session"} paused={row.session?.paused} />}
                       </div>
                     )}
                     <NumberCells row={row} />
