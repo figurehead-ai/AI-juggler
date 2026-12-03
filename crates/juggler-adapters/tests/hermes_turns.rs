@@ -177,6 +177,7 @@ fn said(read: &StoredTurns) -> Vec<(StoredSpeaker, String)> {
                         call.line,
                         if call.failed { " failed" } else { "" }
                     ),
+                    StoredPart::Limit(_) => "[limit]".to_owned(),
                 })
                 .collect::<Vec<_>>()
                 .join(" ");
@@ -191,7 +192,7 @@ fn calls(read: &StoredTurns, turn: usize) -> Vec<&StoredCall> {
         .iter()
         .filter_map(|part| match part {
             StoredPart::Call(call) => Some(&**call),
-            StoredPart::Words(_) => None,
+            StoredPart::Words(_) | StoredPart::Limit(_) => None,
         })
         .collect()
 }

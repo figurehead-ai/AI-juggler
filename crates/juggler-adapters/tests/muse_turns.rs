@@ -77,14 +77,14 @@ fn read(reference: &Path) -> StoredTurns {
 fn words(part: &StoredPart) -> &str {
     match part {
         StoredPart::Words(text) => text,
-        StoredPart::Call(_) => panic!("words, not a call"),
+        StoredPart::Call(_) | StoredPart::Limit(_) => panic!("words, not a call"),
     }
 }
 
 fn call(part: &StoredPart) -> &StoredCall {
     match part {
         StoredPart::Call(call) => call,
-        StoredPart::Words(_) => panic!("a call, not words"),
+        StoredPart::Words(_) | StoredPart::Limit(_) => panic!("a call, not words"),
     }
 }
 

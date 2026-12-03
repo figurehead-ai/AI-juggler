@@ -146,6 +146,7 @@ fn said(read: &StoredTurns) -> Vec<(StoredSpeaker, String)> {
                         call.line,
                         if call.failed { " failed" } else { "" }
                     ),
+                    StoredPart::Limit(_) => "[limit]".to_owned(),
                 })
                 .collect::<Vec<_>>()
                 .join(" ");
@@ -160,7 +161,7 @@ fn calls(read: &StoredTurns, turn: usize) -> Vec<&StoredCall> {
         .iter()
         .filter_map(|part| match part {
             StoredPart::Call(call) => Some(&**call),
-            StoredPart::Words(_) => None,
+            StoredPart::Words(_) | StoredPart::Limit(_) => None,
         })
         .collect()
 }
@@ -308,4 +309,48 @@ fn kimi_declares_its_history_and_what_its_commands_shipped() {
     let sources = adapter.excerpt_sources();
     assert!(sources.contains(ExcerptSources::HISTORY | ExcerptSources::SHIPPED));
     assert!(!sources.contains(ExcerptSources::TASK_LIST));
+}
+
+/// 0.5.5 J18: a turn Kimi Code ended at its plan's limit (`turn.ended`
+/// failed with the quota error, its shape as `kimi_limits` reads it) is a
+/// stop with its window, the turn's last part: never words, and the feed's
+/// turn says it as its limit.
+#[test]
+fn a_turn_ended_at_the_limit_is_a_stop_never_words() {
+    let dir = tempfile::tempdir().unwrap();
+    let state = add_session(dir.path(), "ses-3", Path::new("/w"), "Notes");
+    append_wire(
+        &state,
+        "main",
+        &[
+            WIRE_META.to_owned(),
+            prompt(T0, "user", "Write the release notes"),
+            record(
+                "turn.ended",
+                T0 + 120,
+                json!({"agentId": "main", "turnId": 1, "reason": "failed",
+                       "error": {"code": "provider.api_error", "message": "You've reached your weekly (7-day) usage limit.",
+                                 "name": "APIProviderQuotaExhaustedError", "details": {"statusCode": 429, "requestId": null}, "retryable": false}}),
+            ),
+        ],
+    );
+    let read = stored_turns::read(&state, StoredWindow::Last).unwrap();
+    let agent = read.turns.last().unwrap();
+    assert_eq!(agent.speaker, StoredSpeaker::Assistant);
+    let [StoredPart::Limit(hit)] = agent.parts.as_slice() else {
+        panic!("one stop: {:?}", agent.parts);
+    };
+    assert_eq!(
+        hit.window,
+        Some(juggler_core::quota::WindowKind::Weekly { anchor_ms: None })
+    );
+    assert_eq!(hit.at_ms, T0 + 120);
+
+    let log = juggler_adapters::conversation_feed::TurnLog::new(
+        juggler_adapters::conversation_feed::Lines::Session,
+    );
+    let turns = juggler_adapters::conversation_feed::stored_feed_turns(&read, &log);
+    let turn = turns.last().unwrap();
+    assert!(turn.blocks.is_empty());
+    assert_eq!(turn.limit.map(|hit| hit.window), Some(hit.window));
 }

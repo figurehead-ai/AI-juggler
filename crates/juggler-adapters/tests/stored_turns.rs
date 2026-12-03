@@ -224,6 +224,7 @@ fn words(read: &StoredTurns) -> Vec<(StoredSpeaker, String)> {
                         call.line,
                         if call.failed { " failed" } else { "" }
                     ),
+                    StoredPart::Limit(_) => "[limit]".to_owned(),
                 })
                 .collect::<Vec<_>>()
                 .join(" ");
@@ -663,7 +664,7 @@ fn an_opencode_sessions_turns_come_from_its_2x_store_read_only() {
         .iter()
         .filter_map(|part| match part {
             StoredPart::Call(call) => Some(&**call),
-            StoredPart::Words(_) => None,
+            StoredPart::Words(_) | StoredPart::Limit(_) => None,
         })
         .collect();
     assert!(calls[0].failed && calls[0].done, "an error state");
@@ -871,7 +872,7 @@ fn a_stored_todo_list_is_read_as_its_count() {
         .iter()
         .filter_map(|part| match part {
             StoredPart::Call(call) => Some((call.tool.clone(), call.tasks)),
-            StoredPart::Words(_) => None,
+            StoredPart::Words(_) | StoredPart::Limit(_) => None,
         })
         .collect();
     assert_eq!(
@@ -945,7 +946,7 @@ fn a_stored_commands_commit_and_pull_request_are_read_from_its_output() {
         .iter()
         .filter_map(|part| match part {
             StoredPart::Call(call) => Some(call.shipped.clone()),
-            StoredPart::Words(_) => None,
+            StoredPart::Words(_) | StoredPart::Limit(_) => None,
         })
         .flatten()
         .collect();

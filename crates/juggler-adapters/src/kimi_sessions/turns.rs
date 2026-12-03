@@ -147,8 +147,9 @@ enum Fact {
     Call(Call),
     /// A call's result.
     Result(Outcome),
-    /// The turn ended.
-    End,
+    /// The turn ended; 0.5.5 J18: at its plan's limit, when the record
+    /// says so (`turn.ended` failed with the quota error).
+    End(Option<juggler_adapter::live::LimitHit>),
     /// A record read that tells the turns nothing (thinking, a step's
     /// mark).
     Nothing,
@@ -215,8 +216,17 @@ fn record(value: &Value, at: u64, facts: &mut Vec<Placed>) -> Option<()> {
             Fact::Request(words.to_owned())
         }
         "turn.ended" => {
-            value.get("reason")?.as_str()?;
-            Fact::End
+            let reason = value.get("reason")?.as_str()?;
+            Fact::End(
+                (reason == "failed")
+                    .then(|| crate::kimi_limits::hit_of(value))
+                    .flatten()
+                    .map(|window| juggler_adapter::live::LimitHit {
+                        at_ms: at_ms.unwrap_or_default(),
+                        resets_at_ms: None,
+                        window,
+                    }),
+            )
         }
         "context.append_loop_event" => match loop_event(value.get("event")?)? {
             Fact::Nothing => return Some(()),
@@ -407,7 +417,12 @@ fn turns_of(facts: Vec<Placed>) -> Vec<StoredTurn> {
                 }
                 turns.touch(at_ms);
             }
-            Fact::End => turns.touch(at_ms),
+            Fact::End(hit) => {
+                turns.touch(at_ms);
+                if let Some(hit) = hit {
+                    turns.limit(at, at_ms, hit);
+                }
+            }
             Fact::Nothing => {}
         }
     }

@@ -167,8 +167,19 @@ impl Turns {
     pub(crate) fn call_at(&mut self, (turn, part): (usize, usize)) -> Option<&mut StoredCall> {
         match self.turns.get_mut(turn)?.parts.get_mut(part)? {
             StoredPart::Call(call) => Some(call),
-            StoredPart::Words(_) => None,
+            StoredPart::Words(_) | StoredPart::Limit(_) => None,
         }
+    }
+
+    /// 0.5.5 J18: the tool stopped the agent's turn at a limit (a new
+    /// agent turn after the person's request).
+    pub(crate) fn limit(
+        &mut self,
+        key: u64,
+        at_ms: Option<i64>,
+        hit: juggler_adapter::live::LimitHit,
+    ) {
+        self.agent(key, at_ms).parts.push(StoredPart::Limit(hit));
     }
 
     /// The agent's turn under way ends no earlier than `at_ms`.
