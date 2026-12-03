@@ -60,6 +60,14 @@ impl PageRequest {
             .clamp(1, MAX_LIMIT)
     }
 
+    /// The rows to read when a list has its own page size: `default`
+    /// unless asked, then between 1 and [`MAX_LIMIT`] (0.5.5 J20: a
+    /// command never reads `limit` raw; `ipc_audit.py` checks).
+    #[must_use]
+    pub fn limit_or(&self, default: usize) -> usize {
+        self.limit.map_or(default, |_| self.limit())
+    }
+
     /// The key the page starts after.
     ///
     /// # Errors
@@ -260,6 +268,10 @@ mod tests {
         assert_eq!(PageRequest::default().limit(), DEFAULT_LIMIT);
         assert_eq!(PageRequest::first(0).limit(), 1);
         assert_eq!(PageRequest::first(10_000).limit(), MAX_LIMIT);
+        // J20: a list with its own page size, the same ceiling.
+        assert_eq!(PageRequest::default().limit_or(30), 30);
+        assert_eq!(PageRequest::first(12).limit_or(30), 12);
+        assert_eq!(PageRequest::first(10_000).limit_or(30), MAX_LIMIT);
     }
 
     #[test]

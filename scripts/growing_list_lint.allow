@@ -1,0 +1,41 @@
+# 0.5.5 J20 (docs/design/growing-lists.md §5.5): the lists still drawn whole.
+# One line a list, `path:receiver  # why`: the J20 inventory row (and its
+# conversion step) that moves it onto WindowedList, or why it stays small.
+# It only shrinks: a converted list's line must leave (a stale line fails).
+ui/src/components/AgentTools.tsx:rows.profiles  # bounded: the app profiles set up on this Mac (§4, checked and bounded)
+ui/src/components/AgentTools.tsx:rows.projects  # J20 W20 (step 9): every project, projects_list (TO PAGE); hundreds at most
+ui/src/components/CloudBackupPanel.tsx:list  # J20 U8 (step 9): cloud backups, cloud_backup_list (TO PAGE)
+ui/src/components/HomeFeed.tsx:plan.rows  # J20 S1 (step 3): the Home feed, every card mounted; converts with D-169's X-style pass
+ui/src/components/HomeFeedAway.tsx:things  # J20 A4 (step 9): the away summary, overnight_summary (TO PAGE)
+ui/src/components/NoticeMutes.tsx:list.items  # J20 A2: muted senders, set by the user one by one (dozens), Load more
+ui/src/components/PortMap.tsx:info.rows  # J20 W16 (step 9): listening ports, port_inventory (TO PAGE)
+ui/src/components/ReplayDialog.tsx:turns  # J20 S5 (step 2): Replay, up to 16 MB in one answer; moves onto the conversation's reader
+ui/src/components/SwitchGraph.tsx:trailingFailed  # J20 U7 (step 9): one graph node's failed switches, of switch_graph_overview (TO PAGE)
+ui/src/components/SwitchGraph.tsx:works  # J20 U7 (step 9): a project's switch history, switch_graph_overview (TO PAGE)
+ui/src/components/bot/BotConversation.tsx:bot.turns  # J20 S2 (step 4): Bot's thread, never pruned
+ui/src/components/bot/BotStatus.tsx:shown  # J20 A10 (step 4, with Bot's thread): a Bot job's steps, read by cursor with Load more, all mounted
+ui/src/components/bot/BotMemories.tsx:items  # J20 A9 (step 8): What Bot remembers, at most 400 today; paged before D-169's learned memory
+ui/src/components/switch/MovesDoor.tsx:moves  # J20 U6 (step 9): moves, the first page only, filtered in the UI
+ui/src/components/watches/RemindersSection.tsx:list.items  # J20 A7 (step 9): reminders, hundreds at most
+ui/src/components/watches/WatchesLists.tsx:ended.items  # J20 A6 (step 9): ended watches, hundreds over months
+ui/src/pages/SessionsList.tsx:shown  # bounded: the plain list a page holds whole (LIST_SHOWN until Show all); the paged one draws through WindowedList
+ui/src/pages/messages/MessagesView.tsx:shown  # J20 S7 (step 5): a pool's threads
+ui/src/pages/messages/SharedDocs.tsx:docs  # J20 S8 (step 5): a pool's shared documents
+ui/src/pages/messages/ThreadView.tsx:messages  # J20 S6 (step 5): a thread's messages
+ui/src/pages/pool/CanvasEdges.tsx:drawn  # bounded: the edges among at most 200 nodes (W17, MOST_NODES)
+ui/src/pages/pool/InspectNode.tsx:tasks.tasks  # bounded: a member's first TASKS_SHOWN tasks, one page
+ui/src/pages/pool/PoolUsage.tsx:used.rows  # bounded: a pool's members' usage this week, a row a member
+ui/src/pages/tasks/PoolTasks.tsx:asks  # bounded: a pool's task asks (tasks_needs, at most 20)
+ui/src/pages/tasks/PoolTasks.tsx:rows  # J20 W11 (step 6): a pool's tasks list
+ui/src/pages/tasks/PoolTasks.tsx:tasks.items  # J20 W12 (step 6): a session's tasks
+ui/src/pages/tasks/TaskTree.tsx:tasks  # J20 W10 (step 6): task plans as trees
+ui/src/pages/tasks/TaskView.tsx:detail.children  # bounded: tasks_detail's first 40 items (W13)
+ui/src/pages/tasks/TaskView.tsx:detail.history  # bounded: tasks_detail's 20 newest events (W13; older ones come with step 6)
+ui/src/pages/tasks/TaskView.tsx:detail.sessions  # bounded: tasks_detail's 50 sessions (W13)
+ui/src/pages/tasks/TaskView.tsx:detail.threads  # bounded: tasks_detail's 10 threads (W13)
+ui/src/screens/processes/GroupCleanupSheet.tsx:lines  # bounded: one session's processes to stop, one page of 200
+ui/src/screens/processes/HistoryView.tsx:items  # J20 W15 (step 7): cleanup history
+ui/src/screens/projects/ProjectsScreen.tsx:page  # J20 W20 (step 9): projects, 40 and Show more over projects_list (TO PAGE)
+ui/src/screens/settings/ScheduledWorkSection.tsx:rows  # bounded: the app's scheduled work, its first page of 50 (A8)
+ui/src/screens/tasks/TaskBoard.tsx:list.items  # J20 W9 (step 6): a Tasks board column
+ui/src/screens/tasks/TaskBoard.tsx:pools  # J20 W10 (step 6): the board's plans, grouped by pool

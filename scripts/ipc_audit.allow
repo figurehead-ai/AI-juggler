@@ -25,7 +25,7 @@ unbounded bot_ask  # bounded: one turn, at most 8 rows (ADR-0034 §6.2) and the 
 unbounded feed_leans  # bounded: at most 200 (the store's one read), one per kind of event, App and project a reader leaned (AJ-E3713)
 unbounded bot_find  # bounded: at most 500 turn ids (FIND_MAX), the find bar's matches
 unbounded bot_memories  # bounded: at most 200 stated memories a kind (LISTED), the user's own words
-unbounded bot_page  # paged by its own keyset: at most 50 turns a page, before the oldest shown
+unbounded bot_page  # paged by its own keyset: at most 50 turns a page, before the oldest shown; J20 debt, until 0.5.5 (step 4: onto PageRequest)
 unbounded ai_broker_status  # bounded: at most 20 waiters listed (WAITING_SHOWN, the rest a count) and at most two paused lanes (AJ-E3835)
 unbounded bot_search  # bounded: at most 8 rows in all (lookup::SHOWN), split by kind; its pools only those rows' own
 unbounded account_import  # bounded: one import's notes and top-level folders
@@ -132,18 +132,18 @@ unbounded launch_recipe_env_set  # bounded: one row per account, tool, launch se
 unbounded launch_recipes_list  # bounded: one row per account, tool, launch setting or paired Mac
 unbounded machine_advice  # bounded: a fixed set (settings, checks, choices or tools)
 unbounded machine_health  # bounded: a fixed set (settings, checks, choices or tools)
-unbounded messages_deliver  # bounded: a page of 30 messages (its own cursor: views::MESSAGES_PAGE)
+unbounded messages_deliver  # bounded: a page of 30 messages (its own cursor: views::MESSAGES_PAGE); J20 debt, until 0.5.5 (step 5: onto PageRequest)
 unbounded messages_doc  # bounded: one shared doc, read in 24 KB chunks
-unbounded messages_docs  # bounded: a page of 20 docs (its own cursor: docs::PAGE)
+unbounded messages_docs  # bounded: a page of 20 docs (its own cursor: docs::PAGE); J20 debt, until 0.5.5 (step 5: onto PageRequest)
 unbounded messages_link  # bounded: the pools linked with one pool (one per pool)
 unbounded messages_links  # bounded: the pools linked with one pool (one per pool)
 unbounded messages_needs  # bounded: at most 20 of each kind of need (needs::EACH)
 unbounded messages_search  # bounded: at most 30 hits
-unbounded messages_send  # bounded: a page of 30 messages (its own cursor: views::MESSAGES_PAGE)
-unbounded messages_set_pool  # bounded: a page of 30 threads (its own cursor: views::THREADS_PAGE)
-unbounded messages_set_thread  # bounded: a page of 30 messages (its own cursor: views::MESSAGES_PAGE)
-unbounded messages_thread  # bounded: a page of 30 messages (its own cursor: views::MESSAGES_PAGE)
-unbounded messages_threads  # bounded: a page of 30 threads (its own cursor: views::THREADS_PAGE)
+unbounded messages_send  # bounded: a page of 30 messages (its own cursor: views::MESSAGES_PAGE); J20 debt, until 0.5.5 (step 5: onto PageRequest)
+unbounded messages_set_pool  # bounded: a page of 30 threads (its own cursor: views::THREADS_PAGE); J20 debt, until 0.5.5 (step 5: onto PageRequest)
+unbounded messages_set_thread  # bounded: a page of 30 messages (its own cursor: views::MESSAGES_PAGE); J20 debt, until 0.5.5 (step 5: onto PageRequest)
+unbounded messages_thread  # bounded: a page of 30 messages (its own cursor: views::MESSAGES_PAGE); J20 debt, until 0.5.5 (step 5: onto PageRequest)
+unbounded messages_threads  # bounded: a page of 30 threads (its own cursor: views::THREADS_PAGE); J20 debt, until 0.5.5 (step 5: onto PageRequest)
 unbounded notices_dismiss  # bounded: at most 16 notices in a file (notices::MAX_NOTICES)
 unbounded notices_list  # bounded: at most 16 notices in a file (notices::MAX_NOTICES)
 unbounded notification_prefs_get  # bounded: a fixed set (settings, checks, choices or tools)
@@ -236,13 +236,13 @@ unbounded switch_setup_check  # bounded: a fixed set (settings, checks, choices 
 unbounded switch_setup_list  # bounded: a fixed set (settings, checks, choices or tools)
 unbounded switch_setup_turn_ons  # bounded: one row per account and thing it still has to turn on; each leaves once there
 unbounded switch_targets  # bounded: one row per account, tool, launch setting or paired Mac
-unbounded tasks_approve  # bounded: one task: a page of 40 items under it (views::PAGE), 20 history events (views::HISTORY, its own cursor), its first 100 links (LINKS_READ), 50 sessions, 10 threads, 20 blockers named (BLOCKERS_SHOWN)
-unbounded tasks_cancel  # bounded: one task: a page of 40 items under it (views::PAGE), 20 history events (views::HISTORY, its own cursor), its first 100 links (LINKS_READ), 50 sessions, 10 threads, 20 blockers named (BLOCKERS_SHOWN)
-unbounded tasks_detail  # bounded: one task: a page of 40 items under it (views::PAGE), 20 history events (views::HISTORY, its own cursor), its first 100 links (LINKS_READ), 50 sessions, 10 threads, 20 blockers named (BLOCKERS_SHOWN)
-unbounded tasks_free  # bounded: one task: a page of 40 items under it (views::PAGE), 20 history events (views::HISTORY, its own cursor), its first 100 links (LINKS_READ), 50 sessions, 10 threads, 20 blockers named (BLOCKERS_SHOWN)
-unbounded tasks_look_up  # bounded: one task: a page of 40 items under it (views::PAGE), 20 history events (views::HISTORY, its own cursor), its first 100 links (LINKS_READ), 50 sessions, 10 threads, 20 blockers named (BLOCKERS_SHOWN)
+unbounded tasks_approve  # bounded: one task: a page of 40 items under it (views::PAGE), 20 history events (views::HISTORY, its own cursor), its first 100 links (LINKS_READ), 50 sessions, 10 threads, 20 blockers named (BLOCKERS_SHOWN); J20 debt, until 0.5.5 (step 6: onto PageRequest)
+unbounded tasks_cancel  # bounded: one task: a page of 40 items under it (views::PAGE), 20 history events (views::HISTORY, its own cursor), its first 100 links (LINKS_READ), 50 sessions, 10 threads, 20 blockers named (BLOCKERS_SHOWN); J20 debt, until 0.5.5 (step 6: onto PageRequest)
+unbounded tasks_detail  # bounded: one task: a page of 40 items under it (views::PAGE), 20 history events (views::HISTORY, its own cursor), its first 100 links (LINKS_READ), 50 sessions, 10 threads, 20 blockers named (BLOCKERS_SHOWN); J20 debt, until 0.5.5 (step 6: onto PageRequest)
+unbounded tasks_free  # bounded: one task: a page of 40 items under it (views::PAGE), 20 history events (views::HISTORY, its own cursor), its first 100 links (LINKS_READ), 50 sessions, 10 threads, 20 blockers named (BLOCKERS_SHOWN); J20 debt, until 0.5.5 (step 6: onto PageRequest)
+unbounded tasks_look_up  # bounded: one task: a page of 40 items under it (views::PAGE), 20 history events (views::HISTORY, its own cursor), its first 100 links (LINKS_READ), 50 sessions, 10 threads, 20 blockers named (BLOCKERS_SHOWN); J20 debt, until 0.5.5 (step 6: onto PageRequest)
 unbounded tasks_needs  # bounded: the oldest 40 open needs (needs::EACH)
-unbounded tasks_send_back  # bounded: one task: a page of 40 items under it (views::PAGE), 20 history events (views::HISTORY, its own cursor), its first 100 links (LINKS_READ), 50 sessions, 10 threads, 20 blockers named (BLOCKERS_SHOWN)
+unbounded tasks_send_back  # bounded: one task: a page of 40 items under it (views::PAGE), 20 history events (views::HISTORY, its own cursor), its first 100 links (LINKS_READ), 50 sessions, 10 threads, 20 blockers named (BLOCKERS_SHOWN); J20 debt, until 0.5.5 (step 6: onto PageRequest)
 unbounded tasks_start  # bounded: one task, its blockers named up to 20 (BLOCKERS_SHOWN)
 unbounded terminal_windows  # bounded: one row per account, tool, launch setting or paired Mac
 unbounded this_mac  # bounded: a fixed set (settings, checks, choices or tools)
@@ -301,3 +301,17 @@ unbounded review_turn_ai  # bounded: the same review, with at most 5 model notes
 unbounded conversations_find  # bounded: at most 500 lines a call (find::HITS_MAX), each with a snippet of at most 160 characters; the next call goes on from `further` (AJ-E3402)
 unbounded reply_caps  # bounded: one session's caps; its `/` list at most 200 commands a folder, four folders (claude_commands::PER_FOLDER) (AJ-E3403)
 unbounded reply_files  # bounded: at most 30 files (files::HITS_MAX) (AJ-E3403)
+# 0.5.5 J20: a `Page` command some UI caller reads only the first page of, and why one page is all it shows.
+first-page bot_run_steps  # no screen reads a job's steps yet (A10); the wrapper's default is the first page
+first-page notifications_mutes  # a pool's inspector counts the mutes in one page of 200; the list itself pages (NoticeMutes)
+first-page notifications_page  # the notice openers find a need in the one shared page of 200 needs (A1, A3)
+first-page pools_members  # the Pools screen's cards show a pool's first CARD_MEMBERS members (W19)
+first-page processes_history  # J20 W15 (step 7): cleanup history's first page, then Load more
+first-page processes_page  # J20 W14 (step 7): Processes reads every loaded page again from the start on each change; the cleanup sheet reads one session's first 200
+first-page schedule_list  # Settings › Scheduled work shows the app's first 50 (A8: few)
+first-page sessions_history  # whether a session has any history: one row
+first-page sessions_page  # the app's last used session: one row
+first-page switch_moves  # J20 U6 (step 9): moves, the first page only, filtered by conversation in the UI
+first-page tasks_session  # whether a session has tasks (one row); a pool member's first TASKS_SHOWN
+first-page usage_history_sessions  # a pool's usage by member: one page of 200, a row a member
+first-page watches_list  # the live watches: at most 50 active (MAX_ACTIVE), one page; every watch for the watches page, one page of 200

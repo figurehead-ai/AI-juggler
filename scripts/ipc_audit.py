@@ -25,7 +25,18 @@ code), then checks:
 - a command in `features/<feature>/` is named `<feature>_<verb>`, and every
   command has a verb after its feature (I4).
 
-The last five start from `scripts/ipc_audit.allow`, which only shrinks: a
+0.5.5 J20 (docs/design/growing-lists.md §5.5) adds three:
+
+- a command whose `unbounded` line says it pages by "its own cursor" or
+  "its own keyset" is debt: the line names the release that moves it onto
+  `PageRequest` (`until 0.5.5`), and `--print` lists it;
+- a command answering a `Page` is read past its first page: no UI caller
+  passes only a literal first page (`page: null`, `{ cursor: null, … }`)
+  unless its `first-page` line says why one page is all it shows;
+- `PageRequest::limit()` (or `limit_or`) is the only way a command reads
+  a limit: never `request.limit` raw (`raw-limit`).
+
+The allow rules start from `scripts/ipc_audit.allow`, which only shrinks: a
 listed command that now passes (or is gone) must leave the list.
 
 Usage: ipc_audit.py [--print] [--selftest]
@@ -40,7 +51,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 ALLOW = ROOT / "scripts" / "ipc_audit.allow"
 MAX_BODY = 40
-RULES = ("uncalled", "sync", "main-thread", "unbounded", "long", "name")
+RULES = ("uncalled", "sync", "main-thread", "unbounded", "long", "name", "first-page", "raw-limit")
+OWN_CURSOR = re.compile(r"own (?:cursor|keyset)", re.IGNORECASE)
+DEBT_UNTIL = re.compile(r"\buntil \d+\.\d+(?:\.\d+)?\b")
+FIRST_PAGE = re.compile(r"\b(?:page|request|cursor)\s*:\s*null\b|^\s*null\s*$")
+FN_DECL = re.compile(r"export\s+(?:async\s+)?function\s+([A-Za-z_$][\w$]*)\s*[<(]")
+PAGE_PARAM = re.compile(r"\b(\w+)\s*:\s*&?(?:crate::paging::)?PageRequest\b")
 LIST = re.compile(r"\b(?:Vec|BTreeMap|HashMap|BTreeSet|HashSet)\s*<")
 STRUCT = re.compile(r"pub struct (\w+)(?:<[^>{]*>)?\s*\{")
 PAGED = re.compile(r"^(?:AppResult\s*<\s*)?(?:crate::paging::)?Page\s*<")
@@ -153,6 +169,62 @@ def grows(kind: str, structs: dict[str, str], depth: int = 2) -> bool:
     return any(grows(structs[name], structs, depth - 1) for name in names if name in structs)
 
 
+def call_args(text: str, open_at: int) -> str:
+    """The arguments of the call whose `(` is at `open_at`."""
+    depth = 0
+    for index in range(open_at, len(text)):
+        if text[index] in "([{":
+            depth += 1
+        elif text[index] in ")]}":
+            depth -= 1
+            if depth == 0:
+                return text[open_at + 1: index]
+    return text[open_at + 1:]
+
+
+def first_page_only(ui: Path, paged: set[str]) -> set[str]:
+    """J20: the `Page` commands some UI caller reads only the first page
+    of: a literal first page at the invoke, or to its `lib/ipc` wrapper."""
+    found: set[str] = set()
+    wrappers: dict[str, str] = {}
+    files = [path for path in sorted(list(ui.rglob("*.ts")) + list(ui.rglob("*.tsx"))) if not any(mark in path.as_posix() for mark in (".test.", ".spec.", "/types/generated/", "/preview/"))]
+    texts = {path: path.read_text(encoding="utf-8") for path in files}
+    for path, text in texts.items():
+        fns = [(m.start(), m.group(1)) for m in FN_DECL.finditer(text)]
+        for match in INVOKE.finditer(text):
+            name = match.group(1)
+            if name not in paged:
+                continue
+            args = call_args(text, match.start() + match.group(0).rindex("("))
+            rest = args.split(",", 1)[1] if "," in args else ""
+            if FIRST_PAGE.search(rest):
+                found.add(name)
+            owner = [fn for at, fn in fns if at < match.start()]
+            if owner and "/lib/ipc/" in path.as_posix():
+                wrappers[owner[-1]] = name
+    for text in texts.values():
+        for wrapper, name in wrappers.items():
+            for match in re.finditer(r"(?<![\w$.])" + re.escape(wrapper) + r"\s*\(", text):
+                if re.search(r"\bcursor\s*:\s*null\b", call_args(text, match.end() - 1)):
+                    found.add(name)
+    return found
+
+
+def raw_limits(src: Path) -> set[str]:
+    """J20: the files whose code reads a `PageRequest`'s `limit` field raw
+    (`request.limit`, not `request.limit()`), outside paging.rs."""
+    found: set[str] = set()
+    for path in sorted(src.rglob("*.rs")):
+        rel = path.relative_to(src).as_posix()
+        if rel == "paging.rs" or "/tests/" in f"/{rel}" or rel.endswith("_tests.rs") or rel.endswith("tests.rs"):
+            continue
+        text = path.read_text(encoding="utf-8")
+        for name in set(PAGE_PARAM.findall(text)):
+            if re.search(r"\b" + re.escape(name) + r"\.limit\b(?!\s*\(|_or\b)", text):
+                found.add(rel)
+    return found
+
+
 def ui_invokes(ui: Path) -> set[str]:
     names = set()
     for path in sorted(list(ui.rglob("*.ts")) + list(ui.rglob("*.tsx"))):
@@ -192,7 +264,26 @@ def findings(root: Path) -> tuple[list[str], dict[str, set[str]]]:
         feature = re.match(r"features/([a-z0-9_]+)/", info["file"])
         if "_" not in name or (feature and not name.startswith(f"{feature.group(1)}_")):
             rules["name"].add(name)
+    paged = {name for name, info in defs.items() if PAGED.search(info["returns"])}
+    rules["first-page"] = first_page_only(root / "ui" / "src", paged)
+    rules["raw-limit"] = raw_limits(src)
     return hard, rules
+
+
+def own_cursor_debt(allow: Path) -> tuple[list[str], list[str]]:
+    """J20: the `unbounded` lines that page by their own cursor (debt), and
+    those of them that don't name the release that pays it."""
+    debt: list[str] = []
+    unnamed: list[str] = []
+    if allow.exists():
+        for raw in allow.read_text(encoding="utf-8").splitlines():
+            line, _, why = raw.partition("#")
+            parts = line.split()
+            if parts[:1] == ["unbounded"] and len(parts) > 1 and OWN_CURSOR.search(why):
+                debt.append(parts[1])
+                if not DEBT_UNTIL.search(why):
+                    unnamed.append(parts[1])
+    return debt, unnamed
 
 
 WORDS = {
@@ -202,6 +293,8 @@ WORDS = {
     "unbounded": "returns a list that can grow — take a `PageRequest` and answer a `Page` (paging.rs), or list it under `unbounded` with why it stays small",
     "long": f"has a body over {MAX_BODY} lines — move the logic into the feature's service (A3)",
     "name": "isn't named <feature>_<verb> (I4)",
+    "first-page": "answers a `Page`, but a UI caller reads only its first page (`page: null` or `{ cursor: null }`) — pass the cursor on (J20), or list it under `first-page` with why one page is all it shows",
+    "raw-limit": "reads a `PageRequest`'s `limit` raw — use `request.limit()` or `request.limit_or(default)` (J20: one ceiling for every list)",
 }
 
 
@@ -220,6 +313,9 @@ def check(root: Path, allow: Path) -> list[str]:
     hard, rules = findings(root)
     listed = allowed(allow)
     problems = list(hard)
+    _, unnamed = own_cursor_debt(allow)
+    for name in unnamed:
+        problems.append(f"`{name}` pages by its own cursor (J20 debt) — its allow line names the release that moves it onto PageRequest: `until 0.5.5`")
     for rule in RULES:
         for name in sorted(rules[rule] - listed.get(rule, set())):
             problems.append(f"`{name}` {WORDS[rule]}")
@@ -294,6 +390,27 @@ def selftest() -> int:
         if check(root, allow):
             print(f"ipc-audit selftest FAILED: listed lists must pass: {check(root, allow)}")
             bad += 1
+        # J20: a Page command read only at its first page, a raw limit,
+        # and own-cursor debt without its release.
+        (src / "features" / "tools" / "lists.rs").write_text(
+            "#[tauri::command]\npub async fn tools_page(request: PageRequest) -> AppResult<Page<u8>> {\n    let n = request.limit.unwrap_or(3);\n    todo!()\n}\n"
+        )
+        (src / "lib.rs").write_text("tauri::generate_handler![features::tools::commands::tools_catalog, commands::old_thing, commands::app_pure, features::tools::lists::tools_page]")
+        (root / "ui" / "src" / "c.ts").write_text('invoke("tools_catalog"); invoke("old_thing"); invoke("app_pure"); call("tools_page", { request: null });\n')
+        base = "sync old_thing\nlong old_thing\nmain-thread app_pure\n"
+        allow.write_text(base)
+        got = " ".join(check(root, allow))
+        if "first page" not in got or "raw" not in got:
+            print(f"ipc-audit selftest FAILED: a first-page-only read and a raw limit must fail: {got}")
+            bad += 1
+        allow.write_text(base + "first-page tools_page  # one row\nraw-limit features/tools/lists.rs  # test\n")
+        if check(root, allow):
+            print(f"ipc-audit selftest FAILED: listed first-page and raw-limit lines must pass: {check(root, allow)}")
+            bad += 1
+        allow.write_text(base + "first-page tools_page  # one row\nraw-limit features/tools/lists.rs  # test\nunbounded tools_catalog  # its own cursor\n")
+        if not any("own cursor" in problem for problem in check(root, allow)):
+            print("ipc-audit selftest FAILED: own-cursor debt must name its release")
+            bad += 1
         # The registry form reads the same commands.
         lib = "macro_rules! app_commands {\n    Read  features::tools::commands::tools_catalog,\n    Write commands::old_thing,\n    Read  commands::app_pure,\n}"
         if registered(lib) != {"tools_catalog", "old_thing", "app_pure"}:
@@ -312,6 +429,8 @@ def main() -> int:
         hard, rules = findings(ROOT)
         for problem in hard:
             print(f"# HARD: {problem}")
+        for name in own_cursor_debt(ALLOW)[0]:
+            print(f"# DEBT (own cursor): {name}")
         for rule in RULES:
             for name in sorted(rules[rule]):
                 print(f"{rule} {name}")
@@ -322,7 +441,8 @@ def main() -> int:
     if problems:
         return 1
     _, rules = findings(ROOT)
-    print("ipc-audit: OK (" + ", ".join(f"{len(rules[rule])} {rule}" for rule in RULES) + " allowlisted)")
+    debt, _ = own_cursor_debt(ALLOW)
+    print("ipc-audit: OK (" + ", ".join(f"{len(rules[rule])} {rule}" for rule in RULES) + f" allowlisted; {len(debt)} paged by their own cursor, each with its release)")
     return 0
 
 

@@ -314,7 +314,7 @@ pub fn page_for(
     ask: &Ask,
     more: Read,
 ) -> AppResult<Page<FeedItemInfo>> {
-    let limit = request.limit.map_or(FEED_PAGE, |_| request.limit());
+    let limit = request.limit_or(FEED_PAGE);
     let before = request.cursor.as_deref().map(key_of).transpose()?;
     let ask = ask.clone();
     let mut full = more.full;
