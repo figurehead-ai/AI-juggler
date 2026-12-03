@@ -363,9 +363,9 @@ read_routes! {
     "pools_canvas" => async_result features::pools::commands::pools_canvas(state; pool_id: String, session_ids: Vec<String>);
     "pools_canvas_previews" => async_result features::pools::commands::pools_canvas_previews(state; pool_ids: Vec<String>);
     // E18: messages' lists (reads only; opening a thread marks it read).
-    "messages_threads" => async_result features::messages::commands::messages_threads(state; pool_id: Option<String>, session_id: Option<String>, cursor: Option<String>);
+    "messages_threads" => async_result features::messages::commands::messages_threads(state; pool_id: Option<String>, session_id: Option<String>, page: Option<crate::paging::PageRequest>);
     "messages_needs" => async_result features::messages::commands::messages_needs(state);
-    "messages_docs" => async_result features::messages::commands::messages_docs(state; pool_id: String, cursor: Option<String>);
+    "messages_docs" => async_result features::messages::commands::messages_docs(state; pool_id: String, page: Option<crate::paging::PageRequest>);
     "messages_links" => async_result features::messages::commands::messages_links(state; pool_id: String);
     // E17 and E23: the agent tools' settings, and the runtimes' reads.
     "agent_bridge_get" => async_result features::agent_bridge::commands::agent_bridge_get(state);
@@ -398,7 +398,8 @@ read_routes! {
     "tasks_plan" => async_result features::tasks::commands::tasks_plan(state; pool_id: String, page: crate::paging::PageRequest);
     "tasks_children" => async_result features::tasks::commands::tasks_children(state; pool_id: String, parent: String, page: crate::paging::PageRequest);
     "tasks_session" => async_result features::tasks::commands::tasks_session(state; session_id: String, page: crate::paging::PageRequest);
-    "tasks_detail" => async_result features::tasks::commands::tasks_detail(state; task_id: String, cursor: Option<String>);
+    "tasks_detail" => async_result features::tasks::commands::tasks_detail(state; task_id: String);
+    "tasks_history" => async_result features::tasks::commands::tasks_history(state; task_id: String, page: crate::paging::PageRequest);
     "tasks_needs" => async_result features::tasks::commands::tasks_needs(state);
 }
 

@@ -147,9 +147,9 @@ export function ThreadView({ threadId, poolId, members, now }: { threadId: strin
   const fetchPage = useCallback(
     (request: PageRequest) =>
       // Its first read is a loading part (lib/lazy): a capture waits for it.
-      (request.cursor === null ? loadingPart(messagesThread(threadId)) : messagesThread(threadId, request.cursor)).then((page) => {
+      (request.cursor === null ? loadingPart(messagesThread(threadId, request)) : messagesThread(threadId, request)).then((page) => {
         if (request.cursor === null) setThread(page.thread);
-        return { items: [...page.messages].reverse(), next_cursor: page.earlier, total: null };
+        return { ...page.messages, items: [...page.messages.items].reverse() };
       }),
     [threadId],
   );

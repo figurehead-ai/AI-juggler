@@ -50,7 +50,7 @@ const DETAILS: BotDetails = {
 
 function answered(over: Partial<BotTurnInfo> = {}): BotTurnInfo {
   return {
-    id: "t-j23",
+    id: "t-j23", cursor: "t-j23",
     at_ms: BOT_NOW - 60_000,
     question: "What did web change?",
     lang: "en",

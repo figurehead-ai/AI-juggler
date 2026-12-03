@@ -467,6 +467,7 @@ macro_rules! app_commands {
             Read  features::tasks::commands::tasks_children,
             Read  features::tasks::commands::tasks_session,
             Read  features::tasks::commands::tasks_detail,
+            Read  features::tasks::commands::tasks_history,
             Write features::tasks::commands::tasks_approve,
             Write features::tasks::commands::tasks_send_back,
             Write features::tasks::commands::tasks_free,

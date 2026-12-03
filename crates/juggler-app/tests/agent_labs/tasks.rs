@@ -53,7 +53,7 @@ fn id_of(task: Option<&Value>) -> String {
 }
 
 fn detail(rig: &Rig, id: &str) -> Value {
-    tasks::views::detail(&rig.state, id, None)
+    tasks::views::detail(&rig.state, id)
         .map(|d| serde_json::to_value(d).unwrap())
         .unwrap_or(Value::Null)
 }
@@ -74,7 +74,7 @@ fn need_for(rig: &Rig, kind: &str, task: Option<&str>) -> Option<Value> {
 }
 
 fn history(detail: &Value) -> Vec<String> {
-    detail["history"]
+    detail["history"]["items"]
         .as_array()
         .map(|events| {
             events

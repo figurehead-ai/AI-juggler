@@ -245,10 +245,9 @@ pub struct TaskDetail {
     pub sessions: Vec<TaskSessionInfo>,
     /// Threads whose messages name it.
     pub threads: Vec<TaskThreadInfo>,
-    /// Its history, newest first (a page).
-    pub history: Vec<TaskEventInfo>,
-    /// The cursor for older history, when there is some.
-    pub history_next: Option<String>,
+    /// Its history, newest first: the first page (0.5.5 J20, W13:
+    /// `tasks_history` reads the older ones from its cursor).
+    pub history: crate::paging::Page<TaskEventInfo>,
     /// The issue it comes from.
     pub issue: Option<TaskIssueInfo>,
     /// A request for a new session for it waits on you (its id).

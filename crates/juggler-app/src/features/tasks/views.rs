@@ -19,7 +19,7 @@ use super::dto::{
 use crate::commands::lock_storage_arc;
 use crate::error::{AppError, AppResult};
 use crate::features::messages::NamesNow;
-use crate::paging::{Page, PageRequest, SortKey, page, page_of_fetched};
+use crate::paging::{Page, PageRequest, SortKey, fetch_limit, page, page_by_seq, page_of_fetched};
 use crate::state::AppState;
 
 /// The items a task's page shows under it.
@@ -418,23 +418,24 @@ fn sessions_of(
         .collect())
 }
 
-/// A page of history in words, and the cursor for older events.
+/// A page of a task's history in words, newest first: `limit` events
+/// before the page's cursor (`h<event id>`), and the cursor for older
+/// ones.
 fn history_of(
     storage: &Storage,
     names: &NamesNow,
-    events: &[juggler_core::storage::TaskEvent],
-) -> (Vec<TaskEventInfo>, Option<String>) {
-    let next = (events.len() > HISTORY as usize)
-        .then(|| {
-            events
-                .get(HISTORY as usize - 1)
-                .map(|e| format!("h{}", e.id))
-        })
-        .flatten();
-    let page = events
-        .iter()
-        .take(HISTORY as usize)
-        .map(|e| TaskEventInfo {
+    task_id: &str,
+    page: &PageRequest,
+) -> AppResult<Page<TaskEventInfo>> {
+    let (before, limit) = page.before_seq(HISTORY as usize)?;
+    let events = storage
+        .tasks()
+        .events(task_id, before, fetch_limit(limit))?;
+    Ok(page_by_seq(
+        events,
+        limit,
+        |e| e.id,
+        |e| TaskEventInfo {
             id: e.id,
             at_ms: e.at,
             who: if e.actor_ref == TASK_USER {
@@ -446,9 +447,29 @@ fn history_of(
             // D-25: each task in it by its title, named as it's read
             // (lines kept before name ids).
             what: super::words::name_tasks(storage, &what(&e.verb, e.detail.as_deref())),
-        })
-        .collect();
-    (page, next)
+        },
+    ))
+}
+
+/// 0.5.5 J20 (W13): a page of a task's history, newest first, from the
+/// request's cursor (the first page is the task's own, in [`detail`]).
+///
+/// # Errors
+///
+/// [`AppError::Refused`] for a task that isn't there; storage failures.
+pub fn history(
+    state: &Arc<AppState>,
+    task_id: &str,
+    page: &PageRequest,
+) -> AppResult<Page<TaskEventInfo>> {
+    let now = NamesNow::read(state);
+    let storage = lock_storage_arc(state)?;
+    if storage.tasks().get(task_id)?.is_none() {
+        return Err(AppError::Refused(
+            "That task isn't there any more".to_owned(),
+        ));
+    }
+    history_of(&storage, &now, task_id, page)
 }
 
 /// What the user may do to `task` now (D-44): the same rules the actions
@@ -471,12 +492,12 @@ pub(crate) fn actions_of(task: &Task, holder_running: bool) -> TaskActions {
     }
 }
 
-/// One task in full, with a page of its history (`cursor`: older).
+/// One task in full, with the first page of its history.
 ///
 /// # Errors
 ///
 /// [`AppError::Refused`] for a task that isn't there; storage failures.
-pub fn detail(state: &Arc<AppState>, task_id: &str, cursor: Option<&str>) -> AppResult<TaskDetail> {
+pub fn detail(state: &Arc<AppState>, task_id: &str) -> AppResult<TaskDetail> {
     let names: HashMap<String, String> = {
         let pool = lock_storage_arc(state)?
             .tasks()
@@ -504,11 +525,7 @@ pub fn detail(state: &Arc<AppState>, task_id: &str, cursor: Option<&str>) -> App
         .get(task_id)?
         .ok_or_else(|| AppError::Refused("That task isn't there any more".to_owned()))?;
     let row = info(&storage, &now, &task);
-    let before = cursor
-        .and_then(|c| c.strip_prefix('h'))
-        .and_then(|n| n.parse().ok());
-    let (history, history_next) =
-        history_of(&storage, &now, &repo.events(&task.id, before, HISTORY + 1)?);
+    let history = history_of(&storage, &now, &task.id, &PageRequest::default())?;
     let children = repo.list(
         &TaskQuery {
             pool_id: Some(&task.pool_id),
@@ -554,7 +571,6 @@ pub fn detail(state: &Arc<AppState>, task_id: &str, cursor: Option<&str>) -> App
                 at_ms: t.updated_at,
             })
             .collect(),
-        history_next,
         history,
         issue: issue_of(state, &task),
         session_asked,

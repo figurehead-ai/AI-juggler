@@ -68,6 +68,30 @@ impl PageRequest {
         self.limit.map_or(default, |_| self.limit())
     }
 
+    /// For a list stored by one sequence number, read newest first
+    /// (0.5.5 J20: a pool's threads and messages, its docs, a task's
+    /// history): the number the page starts before, and its rows
+    /// (`default` unless asked).
+    ///
+    /// # Errors
+    ///
+    /// [`AppError::Validation`] for a cursor this app didn't make.
+    pub fn before_seq(&self, default: usize) -> AppResult<(Option<i64>, usize)> {
+        let before = match self.start_after()? {
+            Some(key) => Some(
+                key.ranks
+                    .first()
+                    .copied()
+                    .ok_or_else(|| AppError::Validation {
+                        subject: "page",
+                        message: "That list moved on; read it again from the top.".to_owned(),
+                    })?,
+            ),
+            None => None,
+        };
+        Ok((before, self.limit_or(default)))
+    }
+
     /// The key the page starts after.
     ///
     /// # Errors
@@ -214,6 +238,29 @@ pub fn page<T>(
         items: items.into_iter().map(|(_, row)| row).collect(),
         total,
     })
+}
+
+/// Rows to ask storage for: one past `limit`, to know whether another
+/// page follows.
+#[must_use]
+pub fn fetch_limit(limit: usize) -> u32 {
+    u32::try_from(limit.saturating_add(1)).unwrap_or(u32::MAX)
+}
+
+/// A page from rows storage read by sequence number before the cursor
+/// ([`PageRequest::before_seq`]), one more than the page holds, each
+/// turned into what the page shows.
+pub fn page_by_seq<T, U>(
+    rows: Vec<T>,
+    limit: usize,
+    seq: impl Fn(&T) -> i64,
+    info: impl FnMut(T) -> U,
+) -> Page<U> {
+    let keyed = rows
+        .into_iter()
+        .map(|row| (SortKey::new([seq(&row)], ""), row))
+        .collect();
+    page_of_fetched(keyed, limit, None).map(info)
 }
 
 /// A page from rows a query read in key order after the cursor, one more

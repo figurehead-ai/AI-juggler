@@ -25,6 +25,8 @@ import type { DocsPage } from "../../types/generated/DocsPage";
 import type { DocContent } from "../../types/generated/DocContent";
 import type { MessageNeedInfo } from "../../types/generated/MessageNeedInfo";
 import type { PauseInfo } from "../../types/generated/PauseInfo";
+import type { Page } from "../../types/generated/Page";
+import type { PageRequest } from "../../types/generated/PageRequest";
 
 export type { ThreadsPage, ThreadInfo, ThreadPage, MessageInfo, RecipientInfo, ComposeInput, DocInfo, DocsPage, DocContent, MessageNeedInfo, PauseInfo };
 
@@ -91,37 +93,45 @@ function involves(thread: ThreadInfo, sessionId: string): boolean {
   );
 }
 
-function previewPage(threadId: string): ThreadPage {
+/** A preview page of `rows` from the page's cursor (`<prefix><index>`). */
+function previewSlice<T>(rows: T[], page: PageRequest | null, prefix: string, size: number): Page<T> {
+  const from = page?.cursor ? Number(page.cursor.slice(1)) : 0;
+  const limit = page?.limit ?? size;
+  return { items: rows.slice(from, from + limit), next_cursor: rows.length > from + limit ? `${prefix}${from + limit}` : null, total: null };
+}
+
+function previewPage(threadId: string, page: PageRequest | null = null): ThreadPage {
   const data = preview();
   const thread = data.threads.find((t) => t.id === threadId);
   if (!thread) throw refused("That thread isn't there any more");
   const all = data.messages[threadId] ?? [];
   for (const m of all) for (const r of m.recipients) if (r.id === "user" && r.state === "unread") r.state = "read";
   thread.unread = 0;
-  return { thread: { ...thread }, messages: all.slice(-PAGE), earlier: all.length > PAGE ? `m${all.length - PAGE}` : null };
+  // Newest first to page, oldest first on the page (as the backend).
+  const messages = previewSlice([...all].reverse(), page, "m", PAGE);
+  return { thread: { ...thread }, messages: { ...messages, items: messages.items.reverse() } };
 }
 
 /** One page of a pool's threads, or a session's, newest first. */
-export async function messagesThreads(scope: { poolId?: string; sessionId?: string }, cursor: string | null = null): Promise<ThreadsPage> {
+export async function messagesThreads(scope: { poolId?: string; sessionId?: string }, page: PageRequest | null = null): Promise<ThreadsPage> {
   if (!hasLiveBackend()) {
     const data = preview();
     const rows = data.threads
       .filter((t) => (!scope.poolId || t.pool_id === scope.poolId) && (!scope.sessionId || involves(t, scope.sessionId)))
       .sort((a, b) => b.updated_at_ms - a.updated_at_ms);
-    const from = cursor ? Number(cursor.slice(1)) : 0;
+    const threads = previewSlice(rows, page, "t", PAGE);
     return {
-      threads: rows.slice(from, from + PAGE).map((t) => ({ ...t })),
-      next: rows.length > from + PAGE ? `t${from + PAGE}` : null,
+      threads: { ...threads, items: threads.items.map((t) => ({ ...t })) },
       paused: data.paused.find((p) => p.pool_id === scope.poolId) ?? null,
     };
   }
-  return call("messages_threads", { poolId: scope.poolId ?? null, sessionId: scope.sessionId ?? null, cursor });
+  return call("messages_threads", { poolId: scope.poolId ?? null, sessionId: scope.sessionId ?? null, page });
 }
 
 /** One page of a thread, oldest message first (yours are marked read). */
-export async function messagesThread(threadId: string, cursor: string | null = null): Promise<ThreadPage> {
-  if (!hasLiveBackend()) return previewPage(threadId);
-  return call("messages_thread", { threadId, cursor });
+export async function messagesThread(threadId: string, page: PageRequest | null = null): Promise<ThreadPage> {
+  if (!hasLiveBackend()) return previewPage(threadId, page);
+  return call("messages_thread", { threadId, page });
 }
 
 /** As the backend's `messaging::subject_from`: a body's first line as a
@@ -256,13 +266,12 @@ export async function messagesAnswer(askId: string, answer: "deliver" | "once" |
 }
 
 /** One page of a pool's shared documents. */
-export async function messagesDocs(poolId: string, cursor: string | null = null): Promise<DocsPage> {
+export async function messagesDocs(poolId: string, page: PageRequest | null = null): Promise<DocsPage> {
   if (!hasLiveBackend()) {
     const docs = preview().docs.filter((d) => d.pool_id === poolId).sort((a, b) => b.at_ms - a.at_ms);
-    const from = cursor ? Number(cursor.slice(1)) : 0;
-    return { docs: docs.slice(from, from + 20), next: docs.length > from + 20 ? `d${from + 20}` : null };
+    return { docs: previewSlice(docs, page, "d", 20) };
   }
-  return call("messages_docs", { poolId, cursor });
+  return call("messages_docs", { poolId, page });
 }
 
 /** One shared document's text. */

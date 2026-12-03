@@ -9,6 +9,7 @@ use super::dto::{
     ComposeInput, DocContent, DocsPage, MessageInfo, MessageNeedInfo, ThreadPage, ThreadsPage,
 };
 use crate::error::AppResult;
+use crate::paging::PageRequest;
 use crate::state::AppState;
 use juggler_core::model::SessionId;
 
@@ -22,14 +23,14 @@ pub async fn messages_threads(
     state: tauri::State<'_, Arc<AppState>>,
     pool_id: Option<String>,
     session_id: Option<String>,
-    cursor: Option<String>,
+    page: Option<PageRequest>,
 ) -> AppResult<ThreadsPage> {
     crate::ipc::blocking(state.inner(), "the messages", move |state| {
         super::views::threads(
             state,
             pool_id.as_deref(),
             session_id.as_deref(),
-            cursor.as_deref(),
+            page.as_ref(),
         )
     })
     .await
@@ -44,10 +45,10 @@ pub async fn messages_threads(
 pub async fn messages_thread(
     state: tauri::State<'_, Arc<AppState>>,
     thread_id: String,
-    cursor: Option<String>,
+    page: Option<PageRequest>,
 ) -> AppResult<ThreadPage> {
     crate::ipc::blocking(state.inner(), "the thread", move |state| {
-        super::views::thread(state, &thread_id, cursor.as_deref())
+        super::views::thread(state, &thread_id, page.as_ref())
     })
     .await
 }
@@ -174,10 +175,10 @@ pub async fn messages_answer(
 pub async fn messages_docs(
     state: tauri::State<'_, Arc<AppState>>,
     pool_id: String,
-    cursor: Option<String>,
+    page: Option<PageRequest>,
 ) -> AppResult<DocsPage> {
     crate::ipc::blocking(state.inner(), "the shared docs", move |state| {
-        super::docs::list(state, &pool_id, cursor.as_deref())
+        super::docs::list(state, &pool_id, page.as_ref())
     })
     .await
 }

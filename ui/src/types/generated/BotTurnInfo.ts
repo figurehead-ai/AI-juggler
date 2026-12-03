@@ -25,6 +25,11 @@ export type BotTurnInfo = {
  */
 id: string, 
 /**
+ * 0.5.5 J20: its place in the conversation's pages: `bot_page` from
+ * this cursor reads the turns before it (opaque, as every cursor).
+ */
+cursor: string, 
+/**
  * When it was asked.
  */
 at_ms: number, 

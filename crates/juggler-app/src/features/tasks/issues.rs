@@ -166,7 +166,7 @@ pub fn look_up(state: &Arc<AppState>, task_id: &str) -> AppResult<TaskDetail> {
         )?;
     }
     state.tasks.notify(&task.pool_id);
-    super::views::detail(state, &task.id, None)
+    super::views::detail(state, &task.id)
 }
 
 /// AJ-E3706: the user's click on a feed pull request's "Check its state":

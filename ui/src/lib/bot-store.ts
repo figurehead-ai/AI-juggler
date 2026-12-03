@@ -164,9 +164,9 @@ async function loadNewest(): Promise<void> {
     const page = await botPage(null);
     // 0.5.2 G31: a New topic with nothing asked yet opens empty, as it
     // started; Earlier reads the turns before it.
-    const newest = page.turns[0];
+    const newest = page.turns.items[0];
     const fresh = newest !== undefined && page.topics.some((t) => !t.first && t.started_ms > newest.at_ms);
-    set({ turns: fresh ? [] : [...page.turns].reverse(), topics: mergeTopics([], page.topics), more: fresh || page.more, loaded: true, loading: false });
+    set({ turns: fresh ? [] : [...page.turns.items].reverse(), topics: mergeTopics([], page.topics), more: fresh || page.turns.next_cursor !== null, loaded: true, loading: false });
   } catch (cause) {
     set({ loading: false, error: errorText(cause) });
   }
@@ -179,11 +179,11 @@ export async function loadEarlier(): Promise<void> {
   set({ loading: true });
   try {
     // A New topic shows none at first: Earlier reads the newest kept.
-    const page = await botPage(oldest ? { atMs: oldest.at_ms, id: oldest.id } : null);
-    const older = [...page.turns].reverse();
+    const page = await botPage(oldest ? oldest.cursor : null);
+    const older = [...page.turns.items].reverse();
     // J20: the reader is up here: the newest kept go if there are too many.
     const kept = trimmedBot({ turns: [...older, ...state.turns], above: Math.max(0, state.above - older.length), gap: state.gap }, state.anchor ?? older[0]?.id ?? null);
-    set({ ...kept, topics: mergeTopics(state.topics, page.topics), more: page.more, loading: false });
+    set({ ...kept, topics: mergeTopics(state.topics, page.topics), more: page.turns.next_cursor !== null, loading: false });
   } catch (cause) {
     set({ loading: false, error: errorText(cause) });
   }

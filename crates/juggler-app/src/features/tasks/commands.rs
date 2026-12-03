@@ -9,7 +9,7 @@
 use std::sync::Arc;
 
 use super::dto::{
-    ProjectTaskCounts, TaskBoardRow, TaskCounts, TaskDetail, TaskInfo, TaskNeedInfo,
+    ProjectTaskCounts, TaskBoardRow, TaskCounts, TaskDetail, TaskEventInfo, TaskInfo, TaskNeedInfo,
     TaskStartedInfo, TasksFilterInput,
 };
 use crate::error::AppResult;
@@ -165,10 +165,26 @@ pub async fn tasks_session(
 pub async fn tasks_detail(
     state: tauri::State<'_, Arc<AppState>>,
     task_id: String,
-    cursor: Option<String>,
 ) -> AppResult<TaskDetail> {
     crate::ipc::blocking(state.inner(), "the task", move |state| {
-        super::views::detail(state, &task_id, cursor.as_deref())
+        super::views::detail(state, &task_id)
+    })
+    .await
+}
+
+/// 0.5.5 J20 (W13): a page of a task's older history.
+///
+/// # Errors
+///
+/// As [`super::views::history`].
+#[tauri::command]
+pub async fn tasks_history(
+    state: tauri::State<'_, Arc<AppState>>,
+    task_id: String,
+    page: PageRequest,
+) -> AppResult<Page<TaskEventInfo>> {
+    crate::ipc::blocking(state.inner(), "the task's history", move |state| {
+        super::views::history(state, &task_id, &page)
     })
     .await
 }

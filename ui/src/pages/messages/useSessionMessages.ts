@@ -27,10 +27,11 @@ export function useSessionMessagesFact(sessionId: string | null): { poolId: stri
     if (!sessionId) return;
     let alive = true;
     const read = () =>
-      void messagesThreads({ sessionId }).then(
+      // Only whether there is one: a page of one thread.
+      void messagesThreads({ sessionId }, { cursor: null, limit: 1 }).then(
         (page) => {
-          keepFact(KEPT, sessionId, page.threads.length > 0);
-          if (alive) setFact({ sessionId, has: page.threads.length > 0 });
+          keepFact(KEPT, sessionId, page.threads.items.length > 0);
+          if (alive) setFact({ sessionId, has: page.threads.items.length > 0 });
         },
         () => alive && setFact((now) => (now.has === undefined ? { sessionId, has: false } : now)),
       );

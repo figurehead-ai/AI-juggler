@@ -9,12 +9,12 @@ import { BOT_KEPT, BOT_PAGE, laterBefore, trimmedBot, withLater, type BotKept, t
 
 const T0 = 1_800_000_000_000;
 /** 1,000 turns, oldest first, a minute apart. */
-type Turn = { id: string; at_ms: number };
-const ALL: Turn[] = Array.from({ length: 1_000 }, (_, index) => ({ id: `t${String(index).padStart(4, "0")}`, at_ms: T0 + index * 60_000 }));
+type Turn = { id: string; at_ms: number; cursor: string };
+const ALL: Turn[] = Array.from({ length: 1_000 }, (_, index) => ({ id: `t${String(index).padStart(4, "0")}`, at_ms: T0 + index * 60_000, cursor: `c${index}` }));
 
 /** `bot_page`: the `limit` turns before `before` (the newest when null), newest first. */
 function botPage(before: BotKey | null, limit = BOT_PAGE): Turn[] {
-  const end = before === null ? ALL.length : ALL.findIndex((turn) => turn.id === before.id);
+  const end = before === null ? ALL.length : ALL.findIndex((turn) => turn.cursor === before.cursor);
   return ALL.slice(Math.max(0, end - limit), end).reverse();
 }
 
@@ -25,7 +25,7 @@ describe("J20 Bot's thread, kept around the reader", () => {
     // Up: each page above, the reader at its oldest turn.
     for (let guard = 0; guard < 100; guard += 1) {
       const oldest = kept.turns[0]!;
-      const older = botPage({ atMs: oldest.at_ms, id: oldest.id }).reverse();
+      const older = botPage({ atMs: oldest.at_ms, id: oldest.id, cursor: oldest.cursor }).reverse();
       if (older.length === 0) break;
       kept = trimmedBot({ turns: [...older, ...kept.turns], above: Math.max(0, kept.above - older.length), gap: kept.gap }, older[0]!.id);
       most = Math.max(most, kept.turns.length);

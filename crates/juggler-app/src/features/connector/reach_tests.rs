@@ -546,7 +546,7 @@ fn a_desktop_session_that_claims_a_task_is_its_running_named_holder() {
         ),
     )
     .unwrap();
-    let detail = crate::features::tasks::views::detail(&lab.state, &task, None).unwrap();
+    let detail = crate::features::tasks::views::detail(&lab.state, &task).unwrap();
     assert_eq!(
         detail.task.holder.as_deref(),
         Some("AI Juggler pool whoami result"),
@@ -578,7 +578,7 @@ fn messages_name_a_desktop_session_as_sender_and_recipient() {
     let to_it = lab.send("s-cli", "session:s-cli", MEMBER, 1).unwrap();
     let page = crate::features::messages::views::thread(&lab.state, &to_it.message.thread_id, None)
         .unwrap();
-    let copy = page.messages[0]
+    let copy = page.messages.items[0]
         .recipients
         .iter()
         .find(|r| r.id == MEMBER)
@@ -591,7 +591,7 @@ fn messages_name_a_desktop_session_as_sender_and_recipient() {
         crate::features::messages::views::thread(&lab.state, &from_it.message.thread_id, None)
             .unwrap();
     assert_eq!(
-        page.messages[0].from_session_id.as_deref(),
+        page.messages.items[0].from_session_id.as_deref(),
         Some(desk.as_str())
     );
 }

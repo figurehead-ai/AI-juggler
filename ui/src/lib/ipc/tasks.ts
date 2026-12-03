@@ -21,6 +21,7 @@ import type { TaskInfo } from "../../types/generated/TaskInfo";
 import type { TaskCounts } from "../../types/generated/TaskCounts";
 import type { Page, PageRequest } from "../paged";
 import type { TaskDetail } from "../../types/generated/TaskDetail";
+import type { TaskEventInfo } from "../../types/generated/TaskEventInfo";
 import type { TaskActions } from "../../types/generated/TaskActions";
 import type { TaskNeedInfo } from "../../types/generated/TaskNeedInfo";
 import type { TaskStartedInfo } from "../../types/generated/TaskStartedInfo";
@@ -36,7 +37,9 @@ export const TASKS_CHANGED = "tasks://changed";
 
 /** A task's full view in the preview, beyond its row (its actions follow
  * from the row, as the backend's do). */
-export type PreviewDetail = Partial<Omit<TaskDetail, "task" | "actions">>;
+/** A preview task's extras; its history whole, newest first (paged as
+ * the backend pages it). */
+export type PreviewDetail = Partial<Omit<TaskDetail, "task" | "actions" | "history">> & { history?: TaskEventInfo[] };
 
 /** What the preview starts with. */
 export interface TasksSeed {
@@ -107,12 +110,19 @@ function previewDetail(taskId: string): TaskDetail {
     links: extra.links ?? [],
     sessions: extra.sessions ?? [],
     threads: extra.threads ?? [],
-    history: extra.history ?? [],
-    history_next: null,
+    history: previewHistory(taskId, { cursor: null, limit: null }),
     issue: extra.issue ?? null,
     session_asked: data.needs.find((n) => n.kind === "launch" && n.task_id === taskId)?.id ?? null,
     actions: previewActions(task),
   };
+}
+
+/** A page of a preview task's history, newest first (`h<index>`). */
+function previewHistory(taskId: string, page: PageRequest): Page<TaskEventInfo> {
+  const all = preview().details[taskId]?.history ?? [];
+  const from = page.cursor ? Number(page.cursor.slice(1)) : 0;
+  const limit = Math.min(Math.max(page.limit ?? HISTORY_PAGE, 1), 200);
+  return { items: all.slice(from, from + limit), next_cursor: all.length > from + limit ? `h${from + limit}` : null, total: null };
 }
 
 /** The preview's rows as one keyset page (the backend's cursor is
@@ -193,10 +203,22 @@ export async function tasksOfSession(sessionId: string, page: PageRequest): Prom
   return call("tasks_session", { sessionId, page });
 }
 
-/** One task in full (`cursor`: older history). */
-export async function tasksDetail(taskId: string, cursor: string | null = null): Promise<TaskDetail> {
+/** One task in full, with the first page of its history. */
+export async function tasksDetail(taskId: string): Promise<TaskDetail> {
   if (!hasLiveBackend()) return previewDetail(taskId);
-  return call("tasks_detail", { taskId, cursor });
+  return call("tasks_detail", { taskId });
+}
+
+/** Events in a page of a task's history (the backend's `HISTORY`). */
+export const HISTORY_PAGE = 20;
+
+/** 0.5.5 J20 (W13): a page of a task's older history, newest first. */
+export async function tasksHistory(taskId: string, page: PageRequest): Promise<Page<TaskEventInfo>> {
+  if (!hasLiveBackend()) {
+    if (!preview().tasks.some((t) => t.id === taskId)) throw refused("That task isn't there any more");
+    return previewHistory(taskId, page);
+  }
+  return call("tasks_history", { taskId, page });
 }
 
 /** What you may do to a preview task now (the backend's `may_user`). */

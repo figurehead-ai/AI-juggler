@@ -60,6 +60,8 @@ PAGE_PARAM = re.compile(r"\b(\w+)\s*:\s*&?(?:crate::paging::)?PageRequest\b")
 LIST = re.compile(r"\b(?:Vec|BTreeMap|HashMap|BTreeSet|HashSet)\s*<")
 STRUCT = re.compile(r"pub struct (\w+)(?:<[^>{]*>)?\s*\{")
 PAGED = re.compile(r"^(?:AppResult\s*<\s*)?(?:crate::paging::)?Page\s*<")
+# A `Page<…>` inside a struct: its rows are read a page at a time.
+PAGE_OF = re.compile(r"\b(?:crate::paging::)?Page\s*<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>")
 MARKER = re.compile(r"ipc: main-thread\s*\(([^)]+)\)")
 COMMAND = re.compile(r"#\[tauri::command(?:\(([^)]*)\))?\][^\n]*\n((?:\s*(?://[^\n]*|#\[[^\]\n]*\][^\n]*)\n)*)\s*pub(?:\(crate\))?\s+(async\s+)?fn\s+(\w+)")
 RENAME = re.compile(r'rename\s*=\s*"([a-z0-9_]+)"')
@@ -164,7 +166,9 @@ def grows(kind: str, structs: dict[str, str], depth: int = 2) -> bool:
     if depth == 0:
         return False
     # A `Page` is bounded wherever it sits (a struct holding one and the
-    # page's own facts, like the Subagents tab's answer).
+    # page's own facts, like the Subagents tab's answer); so are its rows'
+    # own small lists (a message's recipients), a page at a time.
+    kind = PAGE_OF.sub("", kind)
     names = set(re.findall(r"\b([A-Z]\w+)\b", kind)) - {"AppResult", "Option", "String", "Result", "Page"}
     return any(grows(structs[name], structs, depth - 1) for name in names if name in structs)
 
@@ -376,12 +380,16 @@ def selftest() -> int:
         (root / "ui" / "src" / "b.ts").unlink()
         (src / "features" / "tools" / "lists.rs").write_text(
             "pub struct ToolsReport {\n    pub rows: Vec<u8>,\n}\n"
+            # A struct holding a Page of rows that hold small lists: bounded.
+            "pub struct ToolsRow {\n    pub names: Vec<String>,\n}\n"
+            "pub struct ToolsPaged {\n    pub rows: Page<ToolsRow>,\n}\n"
+            "#[tauri::command]\npub async fn tools_paged(page: PageRequest) -> AppResult<ToolsPaged> {\n    todo!()\n}\n"
             "#[tauri::command]\npub async fn tools_rows() -> AppResult<Vec<u8>> {\n    Ok(vec![])\n}\n"
             "#[tauri::command]\npub async fn tools_report() -> AppResult<ToolsReport> {\n    todo!()\n}\n"
             "#[tauri::command]\npub async fn tools_page(page: PageRequest) -> AppResult<Page<u8>> {\n    todo!()\n}\n"
         )
-        (src / "lib.rs").write_text("tauri::generate_handler![features::tools::commands::tools_catalog, commands::old_thing, commands::app_pure, features::tools::lists::tools_rows, features::tools::lists::tools_report, features::tools::lists::tools_page]")
-        (root / "ui" / "src" / "c.ts").write_text('invoke("tools_rows"); invoke("tools_report"); invoke<Page<number>>("tools_page");\n')
+        (src / "lib.rs").write_text("tauri::generate_handler![features::tools::commands::tools_catalog, commands::old_thing, commands::app_pure, features::tools::lists::tools_rows, features::tools::lists::tools_report, features::tools::lists::tools_page, features::tools::lists::tools_paged]")
+        (root / "ui" / "src" / "c.ts").write_text('invoke("tools_rows"); invoke("tools_report"); invoke<Page<number>>("tools_page"); invoke("tools_paged");\n')
         allow.write_text("sync old_thing\nlong old_thing\nmain-thread app_pure\n")
         flagged = {problem.split("`")[1] for problem in check(root, allow) if "can grow" in problem}
         if flagged != {"tools_rows", "tools_report"}:

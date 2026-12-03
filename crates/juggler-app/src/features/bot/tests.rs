@@ -444,22 +444,32 @@ fn asking_keeps_turns_that_page_find_and_clear() {
     );
     bot_new_topic_impl(&state).unwrap();
     ask(&state, "What needs me?");
-    let page = bot_page_impl(&state, None, 2).unwrap();
-    assert_eq!(page.turns.len(), 2);
-    assert!(page.more);
+    let page = bot_page_impl(&state, &crate::paging::PageRequest::first(2)).unwrap();
+    assert_eq!(page.turns.items.len(), 2);
+    assert!(page.turns.next_cursor.is_some());
     assert_eq!(
         page.topics.iter().filter(|t| !t.first).count(),
         1,
         "the New topic divider"
     );
-    let oldest = page.turns.last().unwrap();
-    let rest = bot_page_impl(&state, Some((oldest.at_ms, oldest.id.as_str())), 20).unwrap();
-    assert_eq!(rest.turns.len(), 2);
+    let oldest = page.turns.items.last().unwrap();
+    let rest = bot_page_impl(
+        &state,
+        &crate::paging::PageRequest::after(&oldest.cursor, 20),
+    )
+    .unwrap();
+    assert_eq!(rest.turns.items.len(), 2);
     assert_eq!(bot_find_impl(&state, "staging").unwrap().len(), 1);
     let count = bot_count_impl(&state).unwrap();
     assert_eq!(count.questions, 4);
     assert_eq!(bot_clear_impl(&state).unwrap(), 4);
-    assert!(bot_page_impl(&state, None, 20).unwrap().turns.is_empty());
+    assert!(
+        bot_page_impl(&state, &crate::paging::PageRequest::first(20))
+            .unwrap()
+            .turns
+            .items
+            .is_empty()
+    );
 }
 
 /// D-144: Bot takes a question only while its AI is ready (here there is
@@ -470,7 +480,13 @@ fn without_an_ai_bot_takes_no_question_and_search_writes_nothing() {
     assert!(super::commands::ai_ready_or_refuse(&state).is_err());
     let found = super::lookup::find_records(&state, "What needs me?", None).unwrap();
     assert!(found.unknown.is_none() || found.rows.is_empty());
-    assert!(bot_page_impl(&state, None, 20).unwrap().turns.is_empty());
+    assert!(
+        bot_page_impl(&state, &crate::paging::PageRequest::first(20))
+            .unwrap()
+            .turns
+            .items
+            .is_empty()
+    );
 }
 
 /// AJ-E3815 Req 1 and 2: asking never writes a watch (or anything but the
@@ -499,8 +515,8 @@ fn a_secret_in_a_question_is_kept_masked() {
     let key = "sk-ant-api03-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
     let turn = ask(&state, &format!("is {key} still used by api?"));
     assert!(!turn.question.contains(key));
-    let page = bot_page_impl(&state, None, 5).unwrap();
-    assert!(!page.turns[0].question.contains(key));
+    let page = bot_page_impl(&state, &crate::paging::PageRequest::first(5)).unwrap();
+    assert!(!page.turns.items[0].question.contains(key));
 }
 
 /// AJ-E3819 (UI part): "Remember: call web the api agent" keeps a name for
@@ -666,9 +682,10 @@ fn forget_reaches_every_turn_the_memory_was_said_or_used_in() {
     let note_key = note.memory.as_ref().unwrap().key.clone();
     let used = ask(&state, &format!("Is the {NAME} working?"));
     assert_eq!(used.used.len(), 1, "the alias was used");
-    let page = bot_page_impl(&state, None, 20).unwrap();
+    let page = bot_page_impl(&state, &crate::paging::PageRequest::first(20)).unwrap();
     assert!(
         page.turns
+            .items
             .iter()
             .any(|t| t.used.iter().any(|m| m.text.contains(NAME))),
         "shown while remembered"
@@ -676,8 +693,8 @@ fn forget_reaches_every_turn_the_memory_was_said_or_used_in() {
 
     super::memory::forget(&state, &key).unwrap();
     super::memory::forget(&state, &note_key).unwrap();
-    let page = bot_page_impl(&state, None, 20).unwrap();
-    for turn in &page.turns {
+    let page = bot_page_impl(&state, &crate::paging::PageRequest::first(20)).unwrap();
+    for turn in &page.turns.items {
         let shown = serde_json::to_string(turn).unwrap();
         assert!(
             !shown.contains(NAME) && !shown.contains(NOTE),
@@ -685,7 +702,7 @@ fn forget_reaches_every_turn_the_memory_was_said_or_used_in() {
         );
     }
     assert!(
-        page.turns.iter().filter(|t| t.redacted).count() >= 3,
+        page.turns.items.iter().filter(|t| t.redacted).count() >= 3,
         "the turns it came from and was used in are cleared"
     );
     assert!(
@@ -700,7 +717,7 @@ fn forget_reaches_every_turn_the_memory_was_said_or_used_in() {
     );
     drop(state);
     let again = crate::test_support::bare_state(data.clone());
-    let page = bot_page_impl(&again, None, 20).unwrap();
+    let page = bot_page_impl(&again, &crate::paging::PageRequest::first(20)).unwrap();
     let shown = serde_json::to_string(&page).unwrap();
     assert!(
         !shown.contains(NAME) && !shown.contains(NOTE),
@@ -760,9 +777,10 @@ fn this_is_wrong_marks_the_answer_undo_clears_it_and_ask_again_asks_once_more() 
     let (_dir, state) = state();
     let asked = ask(&state, "Did the deploy to staging work?");
     let flagged = |state: &Arc<AppState>| {
-        bot_page_impl(state, None, 20)
+        bot_page_impl(state, &crate::paging::PageRequest::first(20))
             .unwrap()
             .turns
+            .items
             .iter()
             .find(|t| t.id == asked.id)
             .unwrap()

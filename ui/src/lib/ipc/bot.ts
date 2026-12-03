@@ -31,7 +31,7 @@ export interface BotSeam {
   turns?: BotTurnInfo[];
   topics?: BotTopicInfo[];
   /** Answers by question (the preview's look-ups). */
-  answers?: Record<string, Omit<BotTurnInfo, "id" | "at_ms" | "question">>;
+  answers?: Record<string, Omit<BotTurnInfo, "id" | "cursor" | "at_ms" | "question">>;
   count?: BotCountInfo;
   /** The topic's totals (AJ-E3825). */
   usage?: BotTopicUsageInfo;
@@ -80,8 +80,10 @@ export async function botAsk(input: BotAskInput, ask?: string): Promise<BotTurnI
       held.delete(ask);
       seam().finish = undefined;
       if (stopped) {
+        const id = `t-${Date.now()}-${(seam().turns ?? []).length}`;
         const turn: BotTurnInfo = {
-          id: `t-${Date.now()}-${(seam().turns ?? []).length}`,
+          id,
+          cursor: id,
           at_ms: Date.now(),
           question: input.question,
           lang: "en",
@@ -105,8 +107,10 @@ export async function botAsk(input: BotAskInput, ask?: string): Promise<BotTurnI
       }
     }
     const preset = seam().answers?.[input.question];
+    const id = `t-${Date.now()}-${(seam().turns ?? []).length}`;
     const turn: BotTurnInfo = {
-      id: `t-${Date.now()}-${(seam().turns ?? []).length}`,
+      id,
+      cursor: id,
       at_ms: Date.now(),
       question: input.question,
       ...(preset ?? {
@@ -155,19 +159,21 @@ export async function botRunSteps(run: string, page: PageRequest = { cursor: nul
   return call("bot_run_steps", { run, page });
 }
 
-/** A page of the conversation, newest first: before `before` (the oldest
- * turn shown), or the newest. */
-export async function botPage(before: { atMs: number; id: string } | null, limit = PREVIEW_PAGE): Promise<BotPageInfo> {
+/** A page of the conversation, newest first: before the turn whose
+ * `cursor` is `before` (the oldest shown), or the newest. */
+export async function botPage(before: string | null, limit = PREVIEW_PAGE): Promise<BotPageInfo> {
   if (!hasLiveBackend()) {
     const all = seam().turns ?? [];
-    const start = before ? all.findIndex((t) => t.id === before.id) + 1 : 0;
+    const at = before ? all.findIndex((t) => t.cursor === before) : -1;
+    const start = at + 1;
     const turns = all.slice(start, start + limit);
-    const low = start + limit < all.length ? (turns.at(-1)?.at_ms ?? 0) : Number.NEGATIVE_INFINITY;
-    const high = before ? before.atMs : Number.POSITIVE_INFINITY;
+    const more = start + limit < all.length;
+    const low = more ? (turns.at(-1)?.at_ms ?? 0) : Number.NEGATIVE_INFINITY;
+    const high = at >= 0 ? all[at]!.at_ms : Number.POSITIVE_INFINITY;
     const topics = (seam().topics ?? []).filter((t) => t.started_ms >= low && t.started_ms <= high);
-    return { turns, topics, more: start + limit < all.length };
+    return { turns: { items: turns, next_cursor: more ? (turns.at(-1)?.cursor ?? null) : null, total: null }, topics };
   }
-  return call("bot_page", { beforeMs: before?.atMs ?? null, beforeId: before?.id ?? null, limit });
+  return call("bot_page", { page: { cursor: before, limit } });
 }
 
 /** The turns holding `words`, oldest first. */

@@ -14,18 +14,19 @@ export const BOT_PAGE = 20;
 /** The most turns kept around the reader. */
 export const BOT_KEPT = 10 * BOT_PAGE;
 
-/** A turn's place in the keyset `bot_page` reads by. */
-export type BotKey = { atMs: number; id: string };
+/** A turn's place in the keyset `bot_page` reads by (its `cursor` reads
+ * the turns before it). */
+export type BotKey = { atMs: number; id: string; cursor: string };
 
 /** A page let go below the kept turns: its first turn and its size. */
 export type BotGapPage = { first: BotKey; count: number };
 
 /** A turn as the keyset knows it (`BotTurnInfo` has more). */
-type Keyed = { id: string; at_ms: number };
+type Keyed = { id: string; at_ms: number; cursor: string };
 
 export type BotKept<T extends Keyed = Keyed> = { turns: T[]; above: number; gap: BotGapPage[] };
 
-const keyOf = (turn: Keyed): BotKey => ({ atMs: turn.at_ms, id: turn.id });
+const keyOf = (turn: Keyed): BotKey => ({ atMs: turn.at_ms, id: turn.id, cursor: turn.cursor });
 
 /** At most `BOT_KEPT` turns, the ones furthest from `reader` (a turn's
  * id; null: at the newest) let go a page at a time. */

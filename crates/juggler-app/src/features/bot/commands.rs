@@ -13,12 +13,13 @@ use super::dto::{
     BotAskInput, BotCountInfo, BotFoundInfo, BotOutcome, BotPageInfo, BotPastReminder,
     BotTopicInfo, BotTopicUsageInfo, BotTurnInfo,
 };
-use super::history::{Meta, cites_json, shown_text, turn_info};
+use super::history::{Meta, cites_json, shown_text, turn_cursor, turn_info};
 use super::question::read;
 use super::world::{World, gather};
 use crate::error::{AppError, AppResult};
 use crate::features::ai::dto::{AiJob, AiJobState};
 use crate::features::ai::memory::RedactionSecrets;
+use crate::paging::{Page, PageRequest};
 use crate::state::AppState;
 
 /// The longest question taken, in characters (ADR-0037 §1.6).
@@ -655,16 +656,33 @@ fn remember_turn(
     Ok(info)
 }
 
-/// A page of the conversation, newest first, each row looked up again.
+/// Turns in a page of the conversation unless asked (at most 50, as
+/// storage reads them).
+pub const BOT_PAGE: usize = 20;
+
+/// A page of the conversation, newest first, each row looked up again:
+/// before the request's cursor (a turn's own), `BOT_PAGE` turns unless
+/// asked (0.5.5 J20: on `PageRequest`).
 ///
 /// # Errors
 ///
-/// Storage failures.
-pub fn bot_page_impl(
-    state: &Arc<AppState>,
-    before: Option<(i64, &str)>,
-    limit: u32,
-) -> AppResult<BotPageInfo> {
+/// Validation for a cursor this app didn't make; storage failures.
+pub fn bot_page_impl(state: &Arc<AppState>, request: &PageRequest) -> AppResult<BotPageInfo> {
+    let key = request.start_after()?;
+    let before = match &key {
+        Some(key) => Some((
+            key.ranks
+                .first()
+                .copied()
+                .ok_or_else(|| AppError::Validation {
+                    subject: "page",
+                    message: "That list moved on; read it again from the top.".to_owned(),
+                })?,
+            key.id.as_str(),
+        )),
+        None => None,
+    };
+    let limit = u32::try_from(request.limit_or(BOT_PAGE)).unwrap_or(u32::MAX);
     let page = {
         let storage = state.storage.lock().map_err(|_| AppError::StatePoisoned)?;
         storage.chat().page(before, limit).map_err(memory_error)?
@@ -676,12 +694,24 @@ pub fn bot_page_impl(
     };
     let storage = state.storage.lock().map_err(|_| AppError::StatePoisoned)?;
     let memory = |key: &str| super::memory::current(&storage, key);
+    let next_cursor = page
+        .more
+        .then(|| {
+            page.turns
+                .last()
+                .map(|turn| turn_cursor(turn.at_ms, &turn.id))
+        })
+        .flatten();
     Ok(BotPageInfo {
-        turns: page
-            .turns
-            .iter()
-            .map(|turn| turn_info(turn, world.as_ref(), &memory))
-            .collect(),
+        turns: Page {
+            items: page
+                .turns
+                .iter()
+                .map(|turn| turn_info(turn, world.as_ref(), &memory))
+                .collect(),
+            next_cursor,
+            total: None,
+        },
         topics: page
             .topics
             .into_iter()
@@ -691,7 +721,6 @@ pub fn bot_page_impl(
                 first: t.first,
             })
             .collect(),
-        more: page.more,
     })
 }
 
@@ -987,16 +1016,10 @@ pub async fn bot_topic_usage(
 #[tauri::command]
 pub async fn bot_page(
     state: tauri::State<'_, Arc<AppState>>,
-    before_ms: Option<i64>,
-    before_id: Option<String>,
-    limit: Option<u32>,
+    page: PageRequest,
 ) -> AppResult<BotPageInfo> {
     crate::ipc::blocking(state.inner(), "Bot", move |state| {
-        bot_page_impl(
-            state,
-            before_ms.zip(before_id.as_deref()),
-            limit.unwrap_or(20),
-        )
+        bot_page_impl(state, &page)
     })
     .await
 }

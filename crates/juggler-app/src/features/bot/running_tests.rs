@@ -107,8 +107,8 @@ fn stopped_as_kept(state: &Arc<AppState>, turn: &BotTurnInfo) {
     assert_eq!(turn.outcome, BotOutcome::Stopped);
     assert!(turn.written.is_none() && turn.general.is_none());
     assert!(turn.rows.is_empty(), "no records stand as its answer");
-    let kept = bot_page_impl(state, None, 5).unwrap();
-    let newest = &kept.turns[0];
+    let kept = bot_page_impl(state, &crate::paging::PageRequest::first(5)).unwrap();
+    let newest = &kept.turns.items[0];
     assert_eq!(newest.id, turn.id);
     assert_eq!(newest.outcome, BotOutcome::Stopped, "read back as Stopped");
     assert!(newest.written.is_none() && newest.general.is_none());

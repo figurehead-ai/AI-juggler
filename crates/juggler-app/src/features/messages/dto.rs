@@ -4,15 +4,15 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 pub use crate::features::packs::WithheldInfo;
+use crate::paging::Page;
 
 /// One page of threads.
 #[derive(Debug, Clone, Serialize, TS)]
 #[ts(export, export_to = "../../../ui/src/types/generated/")]
 pub struct ThreadsPage {
-    /// Newest message first.
-    pub threads: Vec<ThreadInfo>,
-    /// The next page's cursor, when there is one.
-    pub next: Option<String>,
+    /// Newest message first (0.5.5 J20: a [`Page`], read by
+    /// [`PageRequest`](crate::paging::PageRequest)).
+    pub threads: Page<ThreadInfo>,
     /// For one pool's page: why its messages are paused, when they are.
     pub paused: Option<PauseInfo>,
 }
@@ -75,10 +75,9 @@ pub struct ThreadInfo {
 pub struct ThreadPage {
     /// The thread.
     pub thread: ThreadInfo,
-    /// Its messages on this page, oldest first.
-    pub messages: Vec<MessageInfo>,
-    /// The cursor for earlier messages, when there are some.
-    pub earlier: Option<String>,
+    /// Its messages on this page, oldest first; the page's cursor reads
+    /// the earlier ones.
+    pub messages: Page<MessageInfo>,
 }
 
 /// One message.
@@ -189,9 +188,7 @@ pub struct DocInfo {
 #[ts(export, export_to = "../../../ui/src/types/generated/")]
 pub struct DocsPage {
     /// Newest first.
-    pub docs: Vec<DocInfo>,
-    /// The next page's cursor.
-    pub next: Option<String>,
+    pub docs: Page<DocInfo>,
 }
 
 /// A doc's text.

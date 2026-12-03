@@ -71,7 +71,7 @@ fn act(
 /// [`AppError::Refused`](crate::error::AppError::Refused) for a task that isn't in review (or isn't there).
 pub fn approve(state: &Arc<AppState>, task_id: &str) -> AppResult<TaskDetail> {
     let task = act(state, task_id, UserAction::Approve, None)?;
-    super::views::detail(state, &task.id, None)
+    super::views::detail(state, &task.id)
 }
 
 /// The user sends a task in review back to in progress, its holder kept,
@@ -89,7 +89,7 @@ pub fn send_back(state: &Arc<AppState>, task_id: &str, note: &str) -> AppResult<
     }
     let task = act(state, task_id, UserAction::SendBack, Some(&note))?;
     tell_holder(state, &task, &note);
-    super::views::detail(state, &task.id, None)
+    super::views::detail(state, &task.id)
 }
 
 /// The user frees a task whose holder's session ended or crashed: no one
@@ -101,7 +101,7 @@ pub fn send_back(state: &Arc<AppState>, task_id: &str, note: &str) -> AppResult<
 /// one holds it.
 pub fn free(state: &Arc<AppState>, task_id: &str) -> AppResult<TaskDetail> {
     let task = act(state, task_id, UserAction::Free, None)?;
-    super::views::detail(state, &task.id, None)
+    super::views::detail(state, &task.id)
 }
 
 /// The user cancels an open task.
@@ -111,7 +111,7 @@ pub fn free(state: &Arc<AppState>, task_id: &str) -> AppResult<TaskDetail> {
 /// [`AppError::Refused`](crate::error::AppError::Refused) for a task that's done or cancelled already.
 pub fn cancel(state: &Arc<AppState>, task_id: &str) -> AppResult<TaskDetail> {
     let task = act(state, task_id, UserAction::Cancel, None)?;
-    super::views::detail(state, &task.id, None)
+    super::views::detail(state, &task.id)
 }
 
 /// The send-back note reaches the task's holder the way the user's words

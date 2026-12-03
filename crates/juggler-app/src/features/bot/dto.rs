@@ -645,6 +645,9 @@ pub struct BotMemoryInfo {
 pub struct BotTurnInfo {
     /// Its id.
     pub id: String,
+    /// 0.5.5 J20: its place in the conversation's pages: `bot_page` from
+    /// this cursor reads the turns before it (opaque, as every cursor).
+    pub cursor: String,
     /// When it was asked.
     #[ts(type = "number")]
     pub at_ms: i64,
@@ -749,15 +752,14 @@ pub struct BotTopicInfo {
 }
 
 /// One page of the conversation, newest first.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, ts_rs::TS)]
+#[derive(Clone, Debug, PartialEq, Serialize, ts_rs::TS)]
 #[ts(export, export_to = "../../../ui/src/types/generated/")]
 pub struct BotPageInfo {
-    /// The turns, newest first.
-    pub turns: Vec<BotTurnInfo>,
+    /// The turns, newest first (a [`Page`](crate::paging::Page): its
+    /// cursor reads the older ones).
+    pub turns: crate::paging::Page<BotTurnInfo>,
     /// The topics that begin within the page.
     pub topics: Vec<BotTopicInfo>,
-    /// Older turns remain.
-    pub more: bool,
 }
 
 /// What the clear sheet says goes and what stays.

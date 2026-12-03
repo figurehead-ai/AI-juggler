@@ -55,7 +55,7 @@ const details: BotDetails = {
 
 function turn(over: Partial<BotTurnInfo>): BotTurnInfo {
   return {
-    id: "t1",
+    id: "t1", cursor: "t1",
     at_ms: 0,
     question: "what is 3+5",
     lang: "en",

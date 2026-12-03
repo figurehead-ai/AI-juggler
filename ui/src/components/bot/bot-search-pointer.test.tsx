@@ -23,7 +23,7 @@ const { BotPanelBody } = await import("./BotDock");
 
 function answered(over: Partial<BotTurnInfo>): BotTurnInfo {
   return {
-    id: "t-none",
+    id: "t-none", cursor: "t-none",
     at_ms: BOT_NOW - 60_000,
     question: "Is my billing session stuck?",
     lang: "en",

@@ -14,8 +14,8 @@ export async function loadLater(): Promise<void> {
   if (!wanted || botState().loadingLater) return;
   patchBot({ loadingLater: true });
   try {
-    const page = await botPage(laterBefore(botState().gap), wanted.count);
-    patchBot({ ...withLater(botState(), page.turns, botState().anchor), topics: mergeTopics(botState().topics, page.topics), loadingLater: false });
+    const page = await botPage(laterBefore(botState().gap)?.cursor ?? null, wanted.count);
+    patchBot({ ...withLater(botState(), page.turns.items, botState().anchor), topics: mergeTopics(botState().topics, page.topics), loadingLater: false });
   } catch (cause) {
     patchBot({ loadingLater: false, error: errorText(cause) });
   }
@@ -25,6 +25,6 @@ export async function loadLater(): Promise<void> {
 export async function showNewestBot(): Promise<void> {
   if (botState().gap.length === 0) return;
   const page = await botPage(null);
-  patchBot({ turns: [...page.turns].reverse(), topics: mergeTopics(botState().topics, page.topics), above: botState().above + botState().turns.length + belowBot(botState().gap) - page.turns.length, gap: [], more: true, anchor: null });
+  patchBot({ turns: [...page.turns.items].reverse(), topics: mergeTopics(botState().topics, page.topics), above: botState().above + botState().turns.length + belowBot(botState().gap) - page.turns.items.length, gap: [], more: true, anchor: null });
 }
 

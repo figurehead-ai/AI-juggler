@@ -27,7 +27,7 @@ export function withheldWords(doc: DocInfo): string {
 export function SharedDocs({ poolId, now }: { poolId: string; now: number }): JSX.Element {
   const [open, setOpen] = useState<DocContent | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const fetchPage = useCallback((request: PageRequest) => messagesDocs(poolId, request.cursor).then((page) => ({ items: page.docs, next_cursor: page.next, total: null })), [poolId]);
+  const fetchPage = useCallback((request: PageRequest) => messagesDocs(poolId, request).then((page) => page.docs), [poolId]);
   const docs = useWindowedPages<DocInfo>(`messages-docs:${poolId}`, fetchPage, { pageSize: 20, keyOf: (doc) => doc.id });
   // AJ-E1552: the list's read failure, and its Retry.
   const list = usePagedState(docs, "the shared documents");

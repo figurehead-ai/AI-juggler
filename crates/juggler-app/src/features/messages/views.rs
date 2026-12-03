@@ -24,17 +24,13 @@ use super::send::{Author, Outgoing, send};
 use super::{NamesNow, refs_of, session_now};
 use crate::commands::lock_storage_arc;
 use crate::error::{AppError, AppResult};
+use crate::paging::{PageRequest, fetch_limit, page_by_seq};
 use crate::state::AppState;
 
 /// A page of threads.
 pub const THREADS_PAGE: u32 = 30;
 /// A page of a thread's messages.
 pub const MESSAGES_PAGE: u32 = 30;
-
-fn cursor(text: Option<&str>, prefix: char) -> Option<i64> {
-    text.and_then(|c| c.strip_prefix(prefix))
-        .and_then(|seq| seq.parse().ok())
-}
 
 fn first_line(text: &str) -> String {
     let line = text.lines().find(|l| !l.trim().is_empty()).unwrap_or("");
@@ -207,21 +203,18 @@ pub fn threads(
     state: &Arc<AppState>,
     pool_id: Option<&str>,
     session_id: Option<&str>,
-    cursor_text: Option<&str>,
+    page: Option<&PageRequest>,
 ) -> AppResult<ThreadsPage> {
     let now = NamesNow::read(state);
     let storage = lock_storage_arc(state)?;
     let refs = session_id.map(|session| refs_of(&storage, &SessionId::new(session)));
-    let mut rows = storage.messages().threads(
-        pool_id,
-        refs.as_deref(),
-        cursor(cursor_text, 't'),
-        THREADS_PAGE + 1,
-    )?;
-    let next = (rows.len() > THREADS_PAGE as usize).then(|| {
-        rows.truncate(THREADS_PAGE as usize);
-        rows.last().map(|thread| format!("t{}", thread.last_seq))
-    });
+    let (before, limit) = page
+        .cloned()
+        .unwrap_or_default()
+        .before_seq(THREADS_PAGE as usize)?;
+    let rows = storage
+        .messages()
+        .threads(pool_id, refs.as_deref(), before, fetch_limit(limit))?;
     let names = crate::features::pools::pool_names(&storage)?;
     let paused = pool_id.and_then(|pool| {
         storage
@@ -236,22 +229,20 @@ pub fn threads(
                 reason,
             })
     });
-    let threads = rows
-        .into_iter()
-        .map(|thread| {
+    let threads = page_by_seq(
+        rows,
+        limit,
+        |thread| thread.last_seq,
+        |thread| {
             let name = names.get(&thread.pool_id).cloned().unwrap_or_default();
             thread_info(&storage, &now, thread, &name)
-        })
-        .collect();
-    Ok(ThreadsPage {
-        threads,
-        next: next.flatten(),
-        paused,
-    })
+        },
+    );
+    Ok(ThreadsPage { threads, paused })
 }
 
-/// One page of a thread (the newest, or before `cursor`), oldest first;
-/// the messages to the user on it are marked read.
+/// One page of a thread (the newest, or before the page's cursor),
+/// oldest first; the messages to the user on it are marked read.
 ///
 /// # Errors
 ///
@@ -259,7 +250,7 @@ pub fn threads(
 pub fn thread(
     state: &Arc<AppState>,
     thread_id: &str,
-    cursor_text: Option<&str>,
+    page: Option<&PageRequest>,
 ) -> AppResult<ThreadPage> {
     let now = NamesNow::read(state);
     let storage = lock_storage_arc(state)?;
@@ -267,12 +258,12 @@ pub fn thread(
     let thread = repo
         .thread(thread_id)?
         .ok_or_else(|| AppError::Refused("That thread isn't there any more".to_owned()))?;
-    let mut rows = repo.thread_messages(thread_id, cursor(cursor_text, 'm'), MESSAGES_PAGE + 1)?;
-    let earlier = (rows.len() > MESSAGES_PAGE as usize).then(|| {
-        rows.truncate(MESSAGES_PAGE as usize);
-        rows.last().map(|m| format!("m{}", m.seq))
-    });
-    let ids: Vec<String> = rows.iter().map(|m| m.id.clone()).collect();
+    let (before, limit) = page
+        .cloned()
+        .unwrap_or_default()
+        .before_seq(MESSAGES_PAGE as usize)?;
+    let rows = repo.thread_messages(thread_id, before, fetch_limit(limit))?;
+    let ids: Vec<String> = rows.iter().take(limit).map(|m| m.id.clone()).collect();
     let read = repo.set_state(
         &ids,
         &[SENDER_USER.to_owned()],
@@ -286,11 +277,14 @@ pub fn thread(
     let pool_name = super::pool_name(&storage, &thread.pool_id).unwrap_or_default();
     let pool = thread.pool_id.clone();
     let info = thread_info(&storage, &now, thread, &pool_name);
-    let messages = rows
-        .into_iter()
-        .rev()
-        .map(|message| message_info(state, &storage, &now, open, message))
-        .collect();
+    // Newest first from storage; the page shows them oldest first.
+    let mut messages = page_by_seq(
+        rows,
+        limit,
+        |m| m.seq,
+        |message| message_info(state, &storage, &now, open, message),
+    );
+    messages.items.reverse();
     drop(storage);
     if read > 0 {
         state.messages.notify(&pool);
@@ -298,7 +292,6 @@ pub fn thread(
     Ok(ThreadPage {
         thread: info,
         messages,
-        earlier: earlier.flatten(),
     })
 }
 

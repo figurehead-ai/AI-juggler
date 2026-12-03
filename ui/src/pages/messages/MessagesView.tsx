@@ -109,9 +109,9 @@ function ScopedMessages({ poolId, sessionId, members, now, composeTo }: ViewProp
   const [paused, setPaused] = useState<PauseInfo | null>(null);
   const fetchPage = useCallback(
     (request: PageRequest) =>
-      messagesThreads(sessionId ? { sessionId } : { poolId }, request.cursor).then((page) => {
+      messagesThreads(sessionId ? { sessionId } : { poolId }, request).then((page) => {
         if (request.cursor === null) setPaused(page.paused);
-        return { items: page.threads, next_cursor: page.next, total: null };
+        return page.threads;
       }),
     [poolId, sessionId],
   );

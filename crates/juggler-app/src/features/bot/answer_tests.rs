@@ -175,9 +175,13 @@ fn a_general_question_gets_a_general_answer_with_the_scope_line() {
     );
     assert!(!grounded(&fake.requests.borrow()[0]));
     // Kept, it reads back the same.
-    let page = crate::features::bot::commands::bot_page_impl(&state, None, 5).unwrap();
-    assert_eq!(page.turns[0].general.as_ref().unwrap().text, "8.");
-    assert_eq!(page.turns[0].outcome, BotOutcome::General);
+    let page = crate::features::bot::commands::bot_page_impl(
+        &state,
+        &crate::paging::PageRequest::first(5),
+    )
+    .unwrap();
+    assert_eq!(page.turns.items[0].general.as_ref().unwrap().text, "8.");
+    assert_eq!(page.turns.items[0].outcome, BotOutcome::General);
 }
 
 /// R3: "which model are you" is answered from the engine's own name and
@@ -488,8 +492,12 @@ fn a_memory_is_a_record_an_answer_can_cite() {
     let kept = storage.chat().turn(&turn.id).unwrap().unwrap();
     assert!(!kept.cites.contains("payments"), "{}", kept.cites);
     drop(storage);
-    let page = crate::features::bot::commands::bot_page_impl(&state, None, 20).unwrap();
-    let shown = page.turns.iter().find(|t| t.id == turn.id).unwrap();
+    let page = crate::features::bot::commands::bot_page_impl(
+        &state,
+        &crate::paging::PageRequest::first(20),
+    )
+    .unwrap();
+    let shown = page.turns.items.iter().find(|t| t.id == turn.id).unwrap();
     assert!(
         shown
             .rows

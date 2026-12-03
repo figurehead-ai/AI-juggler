@@ -107,6 +107,13 @@ pub fn shown_text(written: Option<&BotWritten>) -> Option<String> {
 }
 
 /// A kept turn as the window shows it, its rows looked up again in
+/// 0.5.5 J20: the cursor `bot_page` reads the turns before a turn from
+/// (its keyset: when it was asked, then its id).
+#[must_use]
+pub fn turn_cursor(at_ms: i64, id: &str) -> String {
+    crate::paging::SortKey::new([at_ms], id).cursor()
+}
+
 /// `world` (`None`: show them as kept, the turn just asked), its memories
 /// read now through `memory` (a forgotten one reads as none).
 #[must_use]
@@ -168,6 +175,7 @@ pub fn turn_info(
     };
     BotTurnInfo {
         id: turn.id.clone(),
+        cursor: turn_cursor(turn.at_ms, &turn.id),
         at_ms: turn.at_ms,
         question: turn.question.clone(),
         lang: meta.lang,

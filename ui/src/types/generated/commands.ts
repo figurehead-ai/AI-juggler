@@ -266,6 +266,7 @@ import type { SystemPage } from "./SystemPage";
 import type { TaskBoardRow } from "./TaskBoardRow";
 import type { TaskCounts } from "./TaskCounts";
 import type { TaskDetail } from "./TaskDetail";
+import type { TaskEventInfo } from "./TaskEventInfo";
 import type { TaskInfo } from "./TaskInfo";
 import type { TaskNeedInfo } from "./TaskNeedInfo";
 import type { TaskStartedInfo } from "./TaskStartedInfo";
@@ -464,7 +465,7 @@ export interface Commands {
   /** Write features::bot::commands::bot_new_topic */
   bot_new_topic: { args: Record<string, never>; result: BotTopicInfo };
   /** Read features::bot::commands::bot_page */
-  bot_page: { args: { beforeMs?: number | null; beforeId?: string | null; limit?: number | null }; result: BotPageInfo };
+  bot_page: { args: { page: PageRequest }; result: BotPageInfo };
   /** Read features::bot::commands::bot_run_steps */
   bot_run_steps: { args: { run: string; page: PageRequest }; result: Page<BotStepLineInfo> };
   /** Read features::bot::search::bot_search */
@@ -820,7 +821,7 @@ export interface Commands {
   /** Read features::messages::commands::messages_doc */
   messages_doc: { args: { poolId: string; docId: string }; result: DocContent };
   /** Read features::messages::commands::messages_docs */
-  messages_docs: { args: { poolId: string; cursor?: string | null }; result: DocsPage };
+  messages_docs: { args: { poolId: string; page?: PageRequest | null }; result: DocsPage };
   /** Write features::messages::commands::messages_link */
   messages_link: { args: { poolId: string; other: string; on: boolean }; result: string[] };
   /** Read features::messages::commands::messages_links */
@@ -836,9 +837,9 @@ export interface Commands {
   /** Write features::messages::commands::messages_set_thread */
   messages_set_thread: { args: { threadId: string; to: string }; result: ThreadPage };
   /** Write features::messages::commands::messages_thread */
-  messages_thread: { args: { threadId: string; cursor?: string | null }; result: ThreadPage };
+  messages_thread: { args: { threadId: string; page?: PageRequest | null }; result: ThreadPage };
   /** Read features::messages::commands::messages_threads */
-  messages_threads: { args: { poolId?: string | null; sessionId?: string | null; cursor?: string | null }; result: ThreadsPage };
+  messages_threads: { args: { poolId?: string | null; sessionId?: string | null; page?: PageRequest | null }; result: ThreadsPage };
   /** Write features::messages::commands::messages_typing */
   messages_typing: { args: { sessionId: string; typing: boolean }; result: void };
   /** Write features::notices::commands::notices_dismiss */
@@ -1364,11 +1365,13 @@ export interface Commands {
   /** Read features::tasks::commands::tasks_counts */
   tasks_counts: { args: { poolId: string }; result: TaskCounts };
   /** Read features::tasks::commands::tasks_detail */
-  tasks_detail: { args: { taskId: string; cursor?: string | null }; result: TaskDetail };
+  tasks_detail: { args: { taskId: string }; result: TaskDetail };
   /** Write features::tasks::commands::tasks_dismiss */
   tasks_dismiss: { args: { needId: string }; result: void };
   /** Write features::tasks::commands::tasks_free */
   tasks_free: { args: { taskId: string }; result: TaskDetail };
+  /** Read features::tasks::commands::tasks_history */
+  tasks_history: { args: { taskId: string; page: PageRequest }; result: Page<TaskEventInfo> };
   /** Read features::tasks::commands::tasks_list */
   tasks_list: { args: { poolId: string; filter?: string | null; words?: string | null; page: PageRequest }; result: Page<TaskInfo> };
   /** Write features::tasks::commands::tasks_look_up */

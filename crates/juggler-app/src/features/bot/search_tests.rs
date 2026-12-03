@@ -171,9 +171,10 @@ fn the_command_reads_the_records_and_writes_nothing() {
         SearchRecordsInfo::default()
     );
     assert!(
-        super::super::commands::bot_page_impl(&state, None, 20)
+        super::super::commands::bot_page_impl(&state, &crate::paging::PageRequest::first(20))
             .unwrap()
             .turns
+            .items
             .is_empty()
     );
 }
