@@ -427,15 +427,21 @@ fn every_gate_question_resolves_to_its_kind() {
 }
 
 /// The gate's run (2026-12-03): "how many watches do I have" and "how
-/// many reminders do I have" drafted a watch. A count question is counted,
-/// never drafted.
+/// many reminders do I have" drafted a watch, and the capability matrix's
+/// run "How do I add a watch?". A count question is counted and a how-to
+/// answered, never drafted.
 #[test]
 fn a_count_question_never_drafts_a_watch() {
     use crate::features::bot::commands::bot_ask_with;
     use crate::features::bot::dto::{BotAskInput, BotOutcome};
     use crate::features::bot::fake::Fake;
     let (_dir, state) = crate::features::bot::tests::state();
-    for question in ["how many watches do I have", "how many reminders do I have"] {
+    // 0.5.5 J22's matrix run: a how-to question asks the guide.
+    for question in [
+        "how many watches do I have",
+        "how many reminders do I have",
+        "How do I add a watch?",
+    ] {
         let turn = bot_ask_with(
             &state,
             &BotAskInput {

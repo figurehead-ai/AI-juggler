@@ -10,11 +10,9 @@ use serde::Deserialize;
 
 use super::handle_shape;
 use crate::features::ai::tools::{
-    Cost, Quoted, RefKind, StepLine, ToolCx, ToolError, ToolOutput, ToolSpec, TypedTool, given,
-    line_quote, shape,
+    Cost, RefKind, StepLine, ToolCx, ToolError, ToolOutput, ToolSpec, TypedTool, line_quote, shape,
 };
 use crate::features::bot::dto::BotRowKind;
-use crate::features::bot::world::empty_row;
 
 /// The most messages one call reads.
 const MESSAGES_MAX: u32 = 8;
@@ -64,35 +62,26 @@ impl TypedTool for PoolMessages {
     }
 
     fn run(&self, args: PoolMessagesArgs, cx: &ToolCx<'_>) -> Result<ToolOutput, ToolError> {
-        if !cx.on_device {
-            return Err(ToolError::NotOffered);
-        }
-        let issued = cx.resolve(&args.pool)?.clone();
-        if issued.kind != RefKind::Pool {
-            return Err(ToolError::BadArgs {
-                field: "pool".to_owned(),
-                why: "must be a pool's handle",
-            });
-        }
+        let issued = super::on_device_ref(
+            cx,
+            &args.pool,
+            RefKind::Pool,
+            ("pool", "must be a pool's handle"),
+        )?;
         let world = cx.reads.world()?;
-        let row = world
-            .pools
-            .iter()
-            .find(|r| r.id == issued.id)
-            .cloned()
-            .unwrap_or_else(|| empty_row(BotRowKind::Pool, issued.id.clone(), issued.name.clone()));
+        let row = super::row_now(&world.pools, &issued, BotRowKind::Pool);
         let line = StepLine {
             key: "read_pool_messages",
             args: vec![line_quote(&issued.name)],
         };
         if !cx.last_messages {
-            return Ok(ToolOutput {
-                rows: vec![row],
-                total: 1,
-                facts: vec!["- Last messages is off: the pool's messages aren't read.".to_owned()],
+            return Ok(super::quoted_output(
+                row,
+                Vec::new(),
+                vec!["- Last messages is off: the pool's messages aren't read.".to_owned()],
+                Vec::new(),
                 line,
-                ..ToolOutput::default()
-            });
+            ));
         }
         let messages = cx.reads.pool_messages(&issued.id, MESSAGES_MAX)?;
         let mut removed = Vec::new();
@@ -105,26 +94,8 @@ impl TypedTool for PoolMessages {
                 "- {sender} wrote in \u{201c}{thread}\u{201d}, {} ago",
                 ago(cx.now_ms.saturating_sub(*at_ms))
             ));
-            let guarded =
-                crate::features::bot::guard::guard(&crate::features::bot::clean::clean(body));
-            removed.extend(guarded.removed);
-            if let Some(words) = given(&guarded.cleaned) {
-                quoted.push(Quoted {
-                    row: Some(0),
-                    by: "agent",
-                    text: words.chars().take(MESSAGE_WORDS).collect(),
-                });
-            }
+            quoted.extend(super::quote(body, "agent", MESSAGE_WORDS, &mut removed));
         }
-        Ok(ToolOutput {
-            rows: vec![row],
-            total: 1,
-            untrusted: !quoted.is_empty(),
-            quoted,
-            facts,
-            removed,
-            line,
-            ..ToolOutput::default()
-        })
+        Ok(super::quoted_output(row, quoted, facts, removed, line))
     }
 }

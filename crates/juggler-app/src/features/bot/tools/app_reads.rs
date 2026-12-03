@@ -362,26 +362,26 @@ fn hour(h: u32) -> String {
 fn allowed_settings(state: &Arc<AppState>, area: &str) -> Vec<String> {
     let all = area == "all";
     let mut out = Vec::new();
-    if all || area == "notifications" {
-        if let Ok(prefs) = crate::settings_policy::notification_prefs_get_impl(state) {
-            out.push(if prefs.quiet_start == prefs.quiet_end {
-                "- Quiet hours: none".to_owned()
-            } else {
-                format!(
-                    "- Quiet hours: {} to {}",
-                    hour(prefs.quiet_start),
-                    hour(prefs.quiet_end)
-                )
-            });
-            out.push(format!(
-                "- A session waiting on you is notified after: {} min",
-                prefs.wait_after_min
-            ));
-            out.push(format!(
-                "- Usage warnings at: {}% and {}% of a window",
-                prefs.quota_first_pct, prefs.quota_last_pct
-            ));
-        }
+    if (all || area == "notifications")
+        && let Ok(prefs) = crate::settings_policy::notification_prefs_get_impl(state)
+    {
+        out.push(if prefs.quiet_start == prefs.quiet_end {
+            "- Quiet hours: none".to_owned()
+        } else {
+            format!(
+                "- Quiet hours: {} to {}",
+                hour(prefs.quiet_start),
+                hour(prefs.quiet_end)
+            )
+        });
+        out.push(format!(
+            "- A session waiting on you is notified after: {} min",
+            prefs.wait_after_min
+        ));
+        out.push(format!(
+            "- Usage warnings at: {}% and {}% of a window",
+            prefs.quota_first_pct, prefs.quota_last_pct
+        ));
     }
     if all || area == "privacy" {
         out.push(format!(
@@ -397,28 +397,28 @@ fn allowed_settings(state: &Arc<AppState>, area: &str) -> Vec<String> {
             ));
         }
     }
-    if all || area == "ai" {
-        if let Ok((jobs, _)) = crate::features::ai::service::jobs_now(state) {
-            for info in jobs {
-                let state_word = match info.state {
-                    crate::features::ai::dto::AiJobState::Ready
-                    | crate::features::ai::dto::AiJobState::Waiting => "on",
-                    crate::features::ai::dto::AiJobState::NoEngine => "no AI set up",
-                    _ => "off",
-                };
-                let job = serde_json::to_value(info.job)
-                    .ok()
-                    .and_then(|v| v.as_str().map(str::to_owned))
-                    .unwrap_or_default();
-                let model = info
-                    .model_name
-                    .filter(|_| state_word == "on")
-                    .map(|m| format!(", on {m}"))
-                    .unwrap_or_default();
-                out.push(format!(
-                    "- AI job \u{201c}{job}\u{201d}: {state_word}{model}"
-                ));
-            }
+    if (all || area == "ai")
+        && let Ok((jobs, _)) = crate::features::ai::service::jobs_now(state)
+    {
+        for info in jobs {
+            let state_word = match info.state {
+                crate::features::ai::dto::AiJobState::Ready
+                | crate::features::ai::dto::AiJobState::Waiting => "on",
+                crate::features::ai::dto::AiJobState::NoEngine => "no AI set up",
+                _ => "off",
+            };
+            let job = serde_json::to_value(info.job)
+                .ok()
+                .and_then(|v| v.as_str().map(str::to_owned))
+                .unwrap_or_default();
+            let model = info
+                .model_name
+                .filter(|_| state_word == "on")
+                .map(|m| format!(", on {m}"))
+                .unwrap_or_default();
+            out.push(format!(
+                "- AI job \u{201c}{job}\u{201d}: {state_word}{model}"
+            ));
         }
     }
     out

@@ -245,7 +245,10 @@ fn ask_turn(
     // 0.5.5 J16: "how many watches do I have" counts them; it never drafts
     // one (the gate's run drafted a watch for it).
     let counting = read(super::question::after_post(&question)).count;
-    if let Some(drafted) = (!counting)
+    // 0.5.5 J22 (the capability matrix's run): "How do I add a watch?" asks
+    // how, from the guide; it never drafts a watch.
+    let how = super::tools::guide::asks_how(super::question::after_post(&question));
+    if let Some(drafted) = (!counting && !how)
         .then(|| {
             super::watch_draft::drafted_until(state, &world, &question, input.scope.as_ref(), stop)
         })

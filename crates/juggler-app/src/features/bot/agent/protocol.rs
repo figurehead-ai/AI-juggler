@@ -354,6 +354,11 @@ pub fn parse(draft: &Draft, offered: &[Offered]) -> Result<Vec<ToolCallDraft>, M
         let Ok(value) = serde_json::from_str::<Value>(draft.text.trim()) else {
             return replied(draft, offered);
         };
+        // A bare list of `{name, arguments}` reads as `{"calls": [...]}`.
+        let value = match value {
+            Value::Array(items) => json!({ "calls": items }),
+            other => other,
+        };
         let object = value.as_object().ok_or(Malformed::Shape)?;
         let mut calls = Vec::new();
         // In the offer's order, so a model's key order can't reorder.
@@ -365,6 +370,14 @@ pub fn parse(draft: &Draft, offered: &[Offered]) -> Result<Vec<ToolCallDraft>, M
                         arguments: arguments.clone(),
                     }));
                 }
+                // 2026-12-03, the gate's loop run: Apple's model wrote
+                // `{"answer": {…}}`, one call as an object rather than a
+                // list of one; it reads as that one call (its arguments
+                // are still checked against the tool's shape).
+                Some(Value::Object(arguments)) => calls.push(ToolCallDraft {
+                    name: o.name.to_owned(),
+                    arguments: Value::Object(arguments.clone()),
+                }),
                 Some(Value::Null) | None => {}
                 Some(_) => return Err(Malformed::Shape),
             }
@@ -393,4 +406,55 @@ pub fn parse(draft: &Draft, offered: &[Offered]) -> Result<Vec<ToolCallDraft>, M
     }
     calls.truncate(PARALLEL_CALLS);
     Ok(calls)
+}
+
+#[cfg(test)]
+mod parse_tests {
+    use super::*;
+    use crate::features::ai::engine::{Draft, Finish};
+
+    fn draft(text: &str) -> Draft {
+        Draft {
+            text: text.to_owned(),
+            finish: Finish::Stop,
+            usage: crate::features::ai::engine::Usage::default(),
+            calls: Vec::new(),
+        }
+    }
+
+    fn offered() -> Vec<Offered> {
+        ["count", ANSWER]
+            .into_iter()
+            .map(|name| Offered {
+                name,
+                summary: "",
+                args: json!({}),
+            })
+            .collect()
+    }
+
+    /// The gate's loop run (2026-12-03): Apple's model wrote one call as an
+    /// object (`{"answer": {…}}`) and a step as a bare list of calls; both
+    /// read as the calls they are, and a value that is neither is still
+    /// malformed.
+    #[test]
+    fn one_call_as_an_object_and_a_bare_list_read_as_calls() {
+        let one = parse(
+            &draft(r#"{"answer": {"sentences": [], "about_their_work": false}}"#),
+            &offered(),
+        )
+        .unwrap();
+        assert_eq!(one[0].name, ANSWER);
+        let list = parse(
+            &draft(r#"[{"name": "count", "arguments": {"of": "pools"}}]"#),
+            &offered(),
+        )
+        .unwrap();
+        assert_eq!(list[0].name, "count");
+        assert_eq!(list[0].arguments["of"], "pools");
+        assert_eq!(
+            parse(&draft(r#"{"count": 3}"#), &offered()).unwrap_err(),
+            Malformed::Shape
+        );
+    }
 }

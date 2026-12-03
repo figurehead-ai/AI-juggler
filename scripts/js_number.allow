@@ -494,3 +494,4 @@ BotReportInfo.window_start_ms                      # ms epoch, < 2^53 until year
 BotReportInfo.window_end_ms                        # ms epoch, < 2^53 until year 287396 (ADR-0042)
 NeedLine.at_ms                                     # ms epoch, < 2^53 until year 287396 (ADR-0042)
 ObservedItemInfo.at_ms                             # ms epoch, < 2^53 until year 287396 (ADR-0042)
+BotJobInfo.started_ms                              # ms epoch, < 2^53 until year 287396 (AJ-E3836 step 19)

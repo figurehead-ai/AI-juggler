@@ -58,7 +58,7 @@ const FILL_BUTTON = "inline-flex h-8 items-center gap-1.5 rounded-lg bg-accent-f
 const PLAIN_BUTTON = "inline-flex h-8 items-center rounded-lg px-3 text-meta font-medium text-ink-2 outline-none hover:bg-surface-2 hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60";
 
 /** A running job: one inset card. */
-export function BotJobCard({ job }: { job: BotJobInfo }): JSX.Element {
+function BotJobCard({ job }: { job: BotJobInfo }): JSX.Element {
   const harness = useHarness();
   const [open, setOpen] = useState(false);
   const [stopping, setStopping] = useState(false);

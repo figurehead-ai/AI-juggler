@@ -74,6 +74,13 @@ ALLOWED = (
     "crate::features::bot::tools",
     "crate::features::bot::agent",
     "crate::features::feed::dto",
+    # ADR-0042 §6.2: the report preferences' closed sets and their pure
+    # field check, for `draft_report_prefs` (it writes nothing).
+    "crate::features::reports::prefs::ReportPrefChange",
+    "crate::features::reports::prefs::ReportSubject",
+    "crate::features::reports::prefs::SLOTS",
+    "crate::features::reports::prefs::EMPHASIS",
+    "crate::features::reports::prefs::check",
 )
 READER_ALLOWED = ALLOWED + (
     "crate::state::AppState",
@@ -87,6 +94,14 @@ READER_ALLOWED = ALLOWED + (
     "crate::features::bot::memory::row_of",
     # ADR-0042 §6.2: the stated report preferences, a pure read.
     "crate::features::reports::prefs::read",
+    # 0.5.5 J22: a pool's messages read without marking any read, and the
+    # settings' allowed list (each a read of its own module).
+    "crate::features::messages::views::peek",
+    "crate::settings_policy::notification_prefs_get_impl",
+    "crate::features::conversations::last_messages::enabled",
+    "crate::features::learning::enabled",
+    "crate::features::ai::service::jobs_now",
+    "crate::features::ai::dto::AiJobState",
 )
 
 WRITES = re.compile(

@@ -449,8 +449,16 @@ fn bot_answers_the_capability_matrix_on_the_real_model() {
     let mut passed = 0;
     for cell in &cells {
         let asked = ask(&state, &service, &cell.question);
+        // A record's name in quotation marks is its name, not a kind
+        // ("api · all sessions" is a pool), as the runtime check reads it.
+        let unquoted: String = asked
+            .words
+            .split(['\u{201c}', '\u{201d}', '"'])
+            .step_by(2)
+            .collect::<Vec<_>>()
+            .join(" ");
         let named =
-            crate::features::ai::kinds::named(&crate::features::bot::check::words(&asked.words));
+            crate::features::ai::kinds::named(&crate::features::bot::check::words(&unquoted));
         let strays: Vec<&str> = named
             .iter()
             .map(|k| crate::features::ai::kinds::spec(*k).key)

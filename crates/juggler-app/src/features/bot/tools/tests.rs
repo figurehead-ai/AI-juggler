@@ -239,6 +239,21 @@ fn the_registry_holds_each_tool_once_read_or_draft_only() {
     assert!(again.add(super::records::SearchRecords).is_err());
 }
 
+/// An object shape's sample: each property's own, by `each`.
+fn object_of(
+    schema: &serde_json::Value,
+    each: fn(&serde_json::Value) -> serde_json::Value,
+) -> serde_json::Value {
+    let mut map = serde_json::Map::new();
+    for prop in schema["properties"].as_array().unwrap() {
+        map.insert(
+            prop["name"].as_str().unwrap().to_owned(),
+            each(&prop["schema"]),
+        );
+    }
+    serde_json::Value::Object(map)
+}
+
 /// The small form's sample for a shape: blank text, the first enum value,
 /// the least integer, an empty list, no.
 fn sample(schema: &serde_json::Value) -> serde_json::Value {
@@ -249,16 +264,7 @@ fn sample(schema: &serde_json::Value) -> serde_json::Value {
             "enum" => schema["values"][0].clone(),
             "integer" => schema["min"].clone(),
             "array" => serde_json::json!([]),
-            "object" => {
-                let mut map = serde_json::Map::new();
-                for prop in schema["properties"].as_array().unwrap() {
-                    map.insert(
-                        prop["name"].as_str().unwrap().to_owned(),
-                        sample(&prop["schema"]),
-                    );
-                }
-                serde_json::Value::Object(map)
-            }
+            "object" => object_of(schema, sample),
             _ => serde_json::json!(""),
         },
     }
@@ -326,16 +332,7 @@ fn full_sample(schema: &serde_json::Value) -> serde_json::Value {
                 let item = full_sample(&schema["items"]);
                 serde_json::Value::Array((0..max).map(|_| item.clone()).collect())
             }
-            "object" => {
-                let mut map = serde_json::Map::new();
-                for prop in schema["properties"].as_array().unwrap() {
-                    map.insert(
-                        prop["name"].as_str().unwrap().to_owned(),
-                        full_sample(&prop["schema"]),
-                    );
-                }
-                serde_json::Value::Object(map)
-            }
+            "object" => object_of(schema, full_sample),
             _ => serde_json::json!(""),
         },
     }

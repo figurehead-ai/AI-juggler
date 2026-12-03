@@ -1223,7 +1223,7 @@
   {
     "kind": "this_mac",
     "qtype": "routed",
-    "question": "Is this Mac busy right now?",
+    "question": "how busy is this computer right now?",
     "resolves": {
       "by": "route",
       "is": "machine_status"

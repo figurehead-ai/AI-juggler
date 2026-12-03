@@ -67,6 +67,91 @@ pub fn contribute(registry: &mut ToolRegistry) -> Result<(), String> {
     Ok(())
 }
 
+/// An on-device read's subject: the issued record `handle` names, which
+/// must be of `kind` (`field` and `why` say so when it isn't).
+///
+/// # Errors
+///
+/// Off this computer, an unissued handle, or another kind.
+pub fn on_device_ref(
+    cx: &crate::features::ai::tools::ToolCx<'_>,
+    handle: &str,
+    kind: crate::features::ai::tools::RefKind,
+    (field, why): (&str, &'static str),
+) -> Result<crate::features::ai::tools::Issued, crate::features::ai::tools::ToolError> {
+    use crate::features::ai::tools::ToolError;
+    if !cx.on_device {
+        return Err(ToolError::NotOffered);
+    }
+    let issued = cx.resolve(handle)?.clone();
+    if issued.kind != kind {
+        return Err(ToolError::BadArgs {
+            field: field.to_owned(),
+            why,
+        });
+    }
+    Ok(issued)
+}
+
+/// The issued record `issued` as `rows` hold it now, else a row of
+/// `kind` with only its id and name.
+#[must_use]
+pub fn row_now(
+    rows: &[BotRowInfo],
+    issued: &crate::features::ai::tools::Issued,
+    kind: crate::features::bot::dto::BotRowKind,
+) -> BotRowInfo {
+    rows.iter()
+        .find(|r| r.id == issued.id)
+        .cloned()
+        .unwrap_or_else(|| {
+            crate::features::bot::world::empty_row(kind, issued.id.clone(), issued.name.clone())
+        })
+}
+
+/// Words a person or an agent wrote, as a result quotes them (ADR-0040
+/// §9): cleaned and guarded, at most `max` characters, the guard's
+/// removed sentences kept in `removed` for the answer's echo check; none
+/// when nothing is left.
+pub fn quote(
+    text: &str,
+    by: &'static str,
+    max: usize,
+    removed: &mut Vec<String>,
+) -> Option<crate::features::ai::tools::Quoted> {
+    let guarded = crate::features::bot::guard::guard(&crate::features::bot::clean::clean(text));
+    removed.extend(guarded.removed);
+    crate::features::ai::tools::given(&guarded.cleaned).map(|words| {
+        crate::features::ai::tools::Quoted {
+            row: Some(0),
+            by,
+            text: words.chars().take(max).collect(),
+        }
+    })
+}
+
+/// A quoting read's result: its one record, its facts and the quoted
+/// words, marked untrusted when it quotes any.
+#[must_use]
+pub fn quoted_output(
+    row: BotRowInfo,
+    quoted: Vec<crate::features::ai::tools::Quoted>,
+    facts: Vec<String>,
+    removed: Vec<String>,
+    line: crate::features::ai::tools::StepLine,
+) -> crate::features::ai::tools::ToolOutput {
+    crate::features::ai::tools::ToolOutput {
+        rows: vec![row],
+        total: 1,
+        untrusted: !quoted.is_empty(),
+        quoted,
+        facts,
+        removed,
+        line,
+        ..crate::features::ai::tools::ToolOutput::default()
+    }
+}
+
 /// The record a handle argument names, as a row (blank: none): an issued
 /// row as returned, a chip as the records hold it now.
 ///

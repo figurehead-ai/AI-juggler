@@ -19,7 +19,7 @@ import type { PageRequest } from "../../types/generated/PageRequest";
 export type { BotJobInfo, BotMentionInfo, BotRunChanged };
 
 /** The preview's seam. */
-export interface BotHarnessSeam {
+interface BotHarnessSeam {
   /** Everything `＠` can attach, in the backend's order (suggested first). */
   mentions?: BotMentionInfo[];
   /** The live background jobs. */

@@ -34,7 +34,8 @@ pub enum Resolves {
 pub struct Cell {
     /// The kind it is about (the registry's key, or a routed read's).
     pub kind: &'static str,
-    /// count, list, which, state, when, how_to, find, negative.
+    /// `count`, `list`, `which`, `state`, `when`, `how_to`, `find`, `negative`,
+    /// `routed` or `reported`.
     pub qtype: &'static str,
     /// The question, as asked.
     pub question: String,
@@ -110,7 +111,7 @@ const ROUTED: &[(&str, &str, &[&str])] = &[
         "machine_status",
         &[
             "how much memory this machine has ?",
-            "Is this Mac busy right now?",
+            "how busy is this computer right now?",
         ],
     ),
     (

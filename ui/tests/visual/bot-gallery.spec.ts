@@ -71,7 +71,7 @@ const BEFORE: Record<string, (page: Page) => Promise<void>> = {
     await page.getByTestId("bot-row").first().hover();
   },
   scope: async (page) => {
-    await page.getByTestId("bot-scope-x").hover();
+    await page.getByTestId("bot-ref-x").hover();
   },
   doors: async (page) => {
     const first = page.getByTestId("rail-open-now").locator("xpath=following::*[@data-instance-id][1]");
@@ -79,7 +79,7 @@ const BEFORE: Record<string, (page: Page) => Promise<void>> = {
     else await page.locator("[data-testid='rail'] [data-instance-id]").first().click();
     await expect(page.getByTestId("page-type")).toHaveText("Session");
     await page.getByTestId("ask-bot").first().click();
-    await expect(page.getByTestId("bot-scope-chip")).toBeVisible();
+    await expect(page.getByTestId("bot-ref-chip")).toBeVisible();
   },
   dontknow: async (page) => {
     await page.getByTestId("bot-plus").click();
