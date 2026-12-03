@@ -5,6 +5,8 @@ import { call, liveBackend as hasBackend } from "./transport";
 import type { AccountStorageInfo } from "../../types/generated/AccountStorageInfo";
 import type { DeletePreviewInfo } from "../../types/generated/DeletePreviewInfo";
 import type { ReplayInfo } from "../../types/generated/ReplayInfo";
+import type { EarlierPageInfo } from "../../types/generated/EarlierPageInfo";
+import type { TurnInfo } from "../../types/generated/TurnInfo";
 import type { RetentionPreviewInfo } from "../../types/generated/RetentionPreviewInfo";
 import type { TranscriptHitInfo } from "../../types/generated/TranscriptHitInfo";
 import { previewHooks } from "../preview-hooks";
@@ -15,7 +17,9 @@ import { needsMoved } from "../notices-store";
 interface HistorySeams {
   __AIJ_HISTORY_CALLS__?: string[];
   __AIJ_TRANSCRIPT_HITS__?: TranscriptHitInfo[];
-  __AIJ_REPLAY__?: ReplayInfo;
+  /** The preview's replay; its messages as stored (`entries`), paged
+   * as the backend pages a stored transcript (J20). */
+  __AIJ_REPLAY__?: ReplayInfo & { entries?: ReplayEntry[] };
   __AIJ_DELETE_PREVIEW__?: DeletePreviewInfo;
   __AIJ_ACCOUNT_STORAGE__?: AccountStorageInfo[];
   __AIJ_RETENTION_PREVIEW__?: RetentionPreviewInfo;
@@ -106,6 +110,43 @@ export async function transcriptSearch(query: string): Promise<TranscriptHitInfo
     return (historySeams().__AIJ_TRANSCRIPT_HITS__ ?? []).filter((hit) => hit.snippet.toLowerCase().includes(needle));
   }
   return call("transcript_search", { query });
+}
+
+/** A stored message, as the preview seeds a replay. */
+export type ReplayEntry = { role: string; text: string };
+
+/** The stored messages as the conversation view's turns: yours and the
+ * agent's (its consecutive messages one turn); a line of another kind
+ * (a system note, a tool's record) isn't part of the conversation. */
+export function replayTurns(entries: readonly ReplayEntry[]): TurnInfo[] {
+  const turns: TurnInfo[] = [];
+  for (const entry of entries) {
+    const speaker = entry.role === "user" ? "you" : entry.role === "assistant" ? "assistant" : null;
+    if (speaker === null || !entry.text.trim()) continue;
+    const block = { kind: "text", text: entry.text, steps: [], hidden: 0, calls: [], thoughts: [], title: null, title_running: null, after_thinking: false, message_id: null, at_ms: null, final_answer: false };
+    const last = turns[turns.length - 1];
+    if (last && last.speaker === speaker && speaker === "assistant") {
+      last.blocks.push(block);
+      continue;
+    }
+    turns.push({ id: `replay-${turns.length}`, revision: 0, offset: turns.length, open: false, speaker, blocks: [block], blocks_hidden: 0, at_ms: null, model: null, redacted: 0 });
+  }
+  return turns;
+}
+
+/** 0.5.5 J20: a page of an ended session's stored conversation, the
+ * turns before `before` (its newest when null), redacted as the session
+ * page shows them; never the whole transcript in one answer. */
+export async function instanceReplayPage(sessionId: string, before: number | null, max = 30): Promise<EarlierPageInfo> {
+  if (!hasBackend) {
+    const seeded = historySeams().__AIJ_REPLAY__;
+    if (!seeded?.entries) return { state: "none", generation: 0, turns: [], earlier: null };
+    const all = replayTurns(seeded.entries);
+    const end = before === null ? all.length : Math.min(before, all.length);
+    const start = Math.max(0, end - Math.min(Math.max(max, 1), 60));
+    return { state: "shown", generation: 1, turns: all.slice(start, end), earlier: start > 0 ? start : null };
+  }
+  return call("instance_replay_page", { sessionId, before, max });
 }
 
 /** The read-only replay of an ended or archived Instance. */

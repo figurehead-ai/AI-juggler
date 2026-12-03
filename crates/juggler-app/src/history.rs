@@ -18,7 +18,7 @@
 #![allow(clippy::needless_pass_by_value)]
 
 use std::collections::BTreeMap;
-use std::io::{Read, Seek, SeekFrom};
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -34,8 +34,8 @@ const TOKENS_KEY: &str = "history_tokens";
 const RETENTION_KEY: &str = "retention_days";
 /// A token is good for this long after its preview.
 const TOKEN_TTL_MS: i64 = 10 * 60 * 1000;
-/// Replay returns at most this much transcript text.
-const REPLAY_CAP_BYTES: u64 = 16 * 1024 * 1024;
+/// 0.5.5 J20: Replay's conversation, a page of turns at a time.
+const REPLAY_PAGE: usize = 30;
 
 fn validation(subject: &'static str, message: impl Into<String>) -> AppError {
     AppError::Validation {
@@ -486,16 +486,6 @@ pub fn transcript_search_impl(
 
 // --- replay ----------------------------------------------------------------
 
-/// One transcript message, for display.
-#[derive(Clone, PartialEq, Eq, Debug, serde::Serialize, ts_rs::TS)]
-#[ts(export, export_to = "../../../ui/src/types/generated/")]
-pub struct ReplayEntryInfo {
-    /// `user` | `assistant` | `system` | the line's own type.
-    pub role: String,
-    /// Its text.
-    pub text: String,
-}
-
 /// One lifecycle step in the replay's history.
 #[derive(Clone, PartialEq, Eq, Debug, serde::Serialize, ts_rs::TS)]
 #[ts(export, export_to = "../../../ui/src/types/generated/")]
@@ -554,17 +544,11 @@ pub struct ReplayInfo {
     pub session_id: String,
     /// The transcript file, when there is one.
     pub transcript_path: Option<String>,
-    /// The transcript exactly as stored (the last 16 MiB when larger).
-    pub transcript: String,
-    /// Whether the start of a large transcript was left out.
-    pub truncated: bool,
     /// Its size in bytes.
     #[ts(type = "number")]
     pub bytes: u64,
     /// sha256 of the whole file — proof it is the stored transcript.
     pub sha256: Option<String>,
-    /// The messages, for display.
-    pub entries: Vec<ReplayEntryInfo>,
     /// Status changes and lifecycle steps, oldest first.
     pub history: Vec<HistoryEventInfo>,
     /// The switches it took part in.
@@ -655,21 +639,10 @@ fn process_records(
         .map_err(juggler_core::CoreError::from)?)
 }
 
-fn role_of(line: &str) -> String {
-    serde_json::from_str::<serde_json::Value>(line)
-        .ok()
-        .and_then(|value| {
-            value
-                .pointer("/message/role")
-                .or_else(|| value.get("role"))
-                .or_else(|| value.get("type"))
-                .and_then(serde_json::Value::as_str)
-                .map(str::to_owned)
-        })
-        .unwrap_or_else(|| "output".to_owned())
-}
-
-fn read_transcript(path: &Path) -> AppResult<(String, bool, u64, String)> {
+/// The stored transcript's size and sha256, read a chunk at a time
+/// (0.5.5 J20: its text is read a page of turns at a time, by
+/// [`instance_replay_page_impl`], never whole into one answer).
+fn transcript_proof(path: &Path) -> AppResult<(u64, String)> {
     let mut file = std::fs::File::open(path).map_err(|e| io_error("replay transcript", &e))?;
     let size = file
         .metadata()
@@ -686,19 +659,7 @@ fn read_transcript(path: &Path) -> AppResult<(String, bool, u64, String)> {
         }
         hasher.update(&chunk[..read]);
     }
-    let sha = hex(&hasher.finalize());
-    let skip = size.saturating_sub(REPLAY_CAP_BYTES);
-    file.seek(SeekFrom::Start(skip))
-        .map_err(|e| io_error("replay transcript", &e))?;
-    let mut raw = Vec::new();
-    file.read_to_end(&mut raw)
-        .map_err(|e| io_error("replay transcript", &e))?;
-    Ok((
-        String::from_utf8_lossy(&raw).into_owned(),
-        skip > 0,
-        size,
-        sha,
-    ))
+    Ok((size, hex(&hasher.finalize())))
 }
 
 /// Core: the read-only replay of an ended or archived Instance.
@@ -742,47 +703,61 @@ pub fn instance_replay_impl(state: &Arc<AppState>, session_id: &str) -> AppResul
     let lineage = lineage_of(&storage, session_id)?;
     let processes = process_records(&storage, session_id)?;
     drop(storage);
-    let (transcript, truncated, bytes, sha256, path) = match &record.transcript_ref {
+    let (bytes, sha256, path) = match &record.transcript_ref {
         Some(tr) if tr.path.exists() => {
-            let (text, truncated, bytes, sha) = read_transcript(&tr.path)?;
-            (
-                text,
-                truncated,
-                bytes,
-                Some(sha),
-                Some(tr.path.display().to_string()),
-            )
+            let (bytes, sha) = transcript_proof(&tr.path)?;
+            (bytes, Some(sha), Some(tr.path.display().to_string()))
         }
-        Some(tr) => (
-            String::new(),
-            false,
-            0,
-            None,
-            Some(tr.path.display().to_string()),
-        ),
-        None => (String::new(), false, 0, None, None),
+        Some(tr) => (0, None, Some(tr.path.display().to_string())),
+        None => (0, None, None),
     };
-    let entries = transcript
-        .lines()
-        .filter_map(|line| {
-            let text = juggler_core::storage::line_text(line);
-            (!text.trim().is_empty()).then(|| ReplayEntryInfo {
-                role: role_of(line),
-                text,
-            })
-        })
-        .collect();
     Ok(ReplayInfo {
         session_id: session_id.to_owned(),
         transcript_path: path,
-        transcript,
-        truncated,
         bytes,
         sha256,
-        entries,
         history,
         lineage,
         processes,
+    })
+}
+
+/// 0.5.5 J20 (S5): a page of an ended or archived Instance's stored
+/// conversation, its turns before `before` (its newest when `None`), at
+/// most `max` (30 unless asked, 60 at most), read and redacted as the
+/// session page reads a followed one. Kept nowhere.
+///
+/// # Errors
+///
+/// Returns [`AppError::Validation`] for a live Instance, or the typed
+/// storage error.
+pub fn instance_replay_page_impl(
+    state: &Arc<AppState>,
+    session_id: &str,
+    before: Option<u64>,
+    max: Option<usize>,
+) -> AppResult<crate::features::conversations::feed::dto::EarlierPageInfo> {
+    let record = {
+        let storage = crate::commands::lock_storage_arc(state)?;
+        storage.sessions().get(&SessionId::new(session_id))?
+    };
+    if !crate::features::sessions::read_model::is_terminal(record.status) {
+        return Err(validation(
+            "replay",
+            "it is still live — its terminal shows it as it runs",
+        ));
+    }
+    let max = max.unwrap_or(REPLAY_PAGE);
+    Ok(match &record.transcript_ref {
+        Some(tr) if tr.path.exists() => {
+            crate::features::conversations::feed::file_page::read_page(&tr.path, before, max)
+        }
+        _ => crate::features::conversations::feed::dto::EarlierPageInfo {
+            state: "none".to_owned(),
+            generation: 0,
+            turns: Vec::new(),
+            earlier: None,
+        },
     })
 }
 
@@ -1149,6 +1124,25 @@ pub async fn instance_replay(
 ) -> AppResult<ReplayInfo> {
     crate::ipc::blocking(state.inner(), "instance replay", move |state| {
         instance_replay_impl(state, &session_id)
+    })
+    .await
+}
+
+/// 0.5.5 J20: a page of Replay's conversation.
+///
+/// # Errors
+///
+/// Per [`instance_replay_page_impl`].
+#[tauri::command]
+pub async fn instance_replay_page(
+    state: tauri::State<'_, Arc<AppState>>,
+    session_id: String,
+    before: Option<u64>,
+    max: Option<u32>,
+) -> AppResult<crate::features::conversations::feed::dto::EarlierPageInfo> {
+    let max = max.and_then(|max| usize::try_from(max).ok());
+    crate::ipc::blocking(state.inner(), "instance replay", move |state| {
+        instance_replay_page_impl(state, &session_id, before, max)
     })
     .await
 }

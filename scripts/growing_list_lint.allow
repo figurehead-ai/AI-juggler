@@ -9,7 +9,6 @@ ui/src/components/HomeFeed.tsx:plan.rows  # J20 S1 (step 3): the Home feed, ever
 ui/src/components/HomeFeedAway.tsx:things  # J20 A4 (step 9): the away summary, overnight_summary (TO PAGE)
 ui/src/components/NoticeMutes.tsx:list.items  # J20 A2: muted senders, set by the user one by one (dozens), Load more
 ui/src/components/PortMap.tsx:info.rows  # J20 W16 (step 9): listening ports, port_inventory (TO PAGE)
-ui/src/components/ReplayDialog.tsx:turns  # J20 S5 (step 2): Replay, up to 16 MB in one answer; moves onto the conversation's reader
 ui/src/components/SwitchGraph.tsx:trailingFailed  # J20 U7 (step 9): one graph node's failed switches, of switch_graph_overview (TO PAGE)
 ui/src/components/SwitchGraph.tsx:works  # J20 U7 (step 9): a project's switch history, switch_graph_overview (TO PAGE)
 ui/src/components/bot/BotConversation.tsx:bot.turns  # J20 S2 (step 4): Bot's thread, never pruned

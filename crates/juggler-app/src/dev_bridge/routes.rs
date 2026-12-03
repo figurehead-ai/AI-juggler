@@ -409,6 +409,10 @@ read_routes! {
 #[cfg(test)]
 pub const NOT_SERVED: &[(&str, &str)] = &[
     (
+        "history::instance_replay_page",
+        "a page of an ended session's conversation for Replay (0.5.5 J20): message text, which the bridge never serves (AJ-E2108, as conversations_earlier); the real window walks it",
+    ),
+    (
         "features::ai::commands::ai_broker_status",
         "what the AI broker runs and waits for (AJ-E3835), read live from the app's own broker and its events; the design preview shows its words from fixtures and the real window walks it",
     ),

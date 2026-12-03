@@ -756,6 +756,8 @@ export interface Commands {
   instance_quality: { args: { sessionId: string }; result: QualitySignalsInfo };
   /** Read history::instance_replay */
   instance_replay: { args: { sessionId: string }; result: ReplayInfo };
+  /** Read history::instance_replay_page */
+  instance_replay_page: { args: { sessionId: string; before?: number | null; max?: number | null }; result: EarlierPageInfo };
   /** Write history::instance_unarchive */
   instance_unarchive: { args: { sessionId: string }; result: number };
   /** Write lifecycle::instance_unmark_reviewed */

@@ -120,7 +120,8 @@ unbounded harnesses_list_alias  # bounded: one row per account, tool, launch set
 unbounded identity_check  # bounded: a fixed set (settings, checks, choices or tools)
 unbounded instance_delete_preview  # bounded: a fixed set (settings, checks, choices or tools)
 unbounded instance_quality  # bounded: a fixed set (settings, checks, choices or tools)
-unbounded instance_replay  # bounded: the transcript is cut at its size limit (truncated)
+unbounded instance_replay  # bounded: one session's status steps, switches and processes; its conversation comes a page at a time (instance_replay_page, J20)
+unbounded instance_replay_page  # bounded: one page of at most 60 turns (feed::PAGE_MAX), keyset-paged by the offset where a turn starts, as conversations_earlier
 unbounded instances_list  # bounded: the working set (open, pinned, the newest 200 ended this week); History and the Sessions tabs page the rest
 unbounded isolation_check  # bounded: a fixed set (settings, checks, choices or tools)
 unbounded isolation_offer  # bounded: a fixed set (settings, checks, choices or tools)

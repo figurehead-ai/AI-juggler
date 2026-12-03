@@ -9,13 +9,22 @@
  * nothing to send. Its facts are said in plain words, times as "2 h ago"
  * (the date on hover); no checksum, process roles, ledger states or
  * fidelity codes on screen.
+ *
+ * 0.5.5 J20 (S5): the conversation comes a page at a time from the
+ * stored transcript (`instance_replay_page`, the session page's reader
+ * and redaction), never the whole file in one answer, and is drawn as
+ * the session page draws it: only the turns in view mounted, at most 10
+ * pages kept, earlier ones as the top nears.
  */
 import { useEffect, useMemo, useRef, useState, type JSX, type ReactNode } from "react";
 import { errorText } from "../lib/bridge";
-import { instanceReplay } from "../lib/ipc/session-history";
+import { instanceReplay, instanceReplayPage } from "../lib/ipc/session-history";
 import type { ReplayInfo } from "../types/generated/ReplayInfo";
-import type { ReplayEntryInfo } from "../types/generated/ReplayEntryInfo";
-import type { TurnInfo } from "../lib/ipc/conversations";
+import type { FeedSource } from "../lib/conversation-store";
+import { useConversation } from "../pages/session/useConversation";
+import { rowKey, useTurnWindow } from "../pages/session/useTurnWindow";
+import { LaterTurns } from "../pages/session/LaterTurns";
+import { showLater } from "../lib/conversation-store";
 import { cliAppName } from "../lib/app-name";
 import { byteSize } from "../lib/compact";
 import { statusWords } from "../lib/status-words";
@@ -24,25 +33,6 @@ import { Turn } from "../pages/session/ConversationTurn";
 import { speakerName } from "../pages/session/model";
 import { Button } from "./primitives";
 import { DialogFrame, DialogOverlay } from "./DialogFrame";
-
-/** The stored messages as the conversation view's turns: yours and the
- * agent's (its consecutive messages one turn); a line of another kind
- * (a system note, a tool's record) isn't part of the conversation. */
-export function replayTurns(entries: readonly ReplayEntryInfo[]): TurnInfo[] {
-  const turns: TurnInfo[] = [];
-  for (const entry of entries) {
-    const speaker = entry.role === "user" ? "you" : entry.role === "assistant" ? "assistant" : null;
-    if (speaker === null || !entry.text.trim()) continue;
-    const block = { kind: "text", text: entry.text, steps: [], hidden: 0, calls: [], thoughts: [], title: null, title_running: null, after_thinking: false, message_id: null, at_ms: null, final_answer: false };
-    const last = turns[turns.length - 1];
-    if (last && last.speaker === speaker && speaker === "assistant") {
-      last.blocks.push(block);
-      continue;
-    }
-    turns.push({ id: `replay-${turns.length}`, revision: 0, offset: turns.length, open: false, speaker, blocks: [block], blocks_hidden: 0, at_ms: null, model: null, redacted: 0 });
-  }
-  return turns;
-}
 
 const LIFECYCLE: Record<string, string> = { reviewed: "Marked reviewed", archived: "Archived", unarchived: "Back from the archive", resumed: "Resumed", relaunched: "Relaunched" };
 
@@ -119,7 +109,6 @@ export function ReplayDialog({ sessionId, tool = "", onClose }: { sessionId: str
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
-  const turns = useMemo(() => (replay ? replayTurns(replay.entries) : []), [replay]);
   const speaker = tool ? speakerName(tool) : "Agent";
   return (
     <DialogOverlay className="fixed inset-0 z-50 flex items-stretch justify-center bg-black/60 p-4 backdrop-blur-sm">
@@ -140,7 +129,6 @@ export function ReplayDialog({ sessionId, tool = "", onClose }: { sessionId: str
               {replay && (
                 <span className="text-meta text-muted" data-testid="replay-proof">
                   {replay.transcript_path ? `Read-only: the conversation as it was stored · ${byteSize(replay.bytes)}` : "Read-only: no conversation was stored for it"}
-                  {replay.truncated ? " · its last 16 MB" : ""}
                 </span>
               )}
             </span>
@@ -159,22 +147,7 @@ export function ReplayDialog({ sessionId, tool = "", onClose }: { sessionId: str
         )}
         {replay && (
           <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_17rem]">
-            <section className="min-h-[240px] overflow-y-auto rounded-card bg-surface-2" aria-label="The conversation, read-only" data-testid="replay-transcript">
-              {turns.length === 0 ? (
-                <p className="p-5 text-body text-muted" data-testid="replay-empty">
-                  Nothing to replay: the conversation is empty or wasn't stored.
-                </p>
-              ) : (
-                <div className="mx-auto flex w-full max-w-[760px] flex-col gap-6 px-5 py-5">
-                  <p className="text-center text-meta text-muted">{replay.truncated ? "Its last 16 MB" : "The start of the conversation"}</p>
-                  <ol className="flex flex-col gap-6" data-testid="replay-turns">
-                    {turns.map((turn, index) => (
-                      <Turn key={turn.id} turn={turn} tool={tool} speaker={speaker} layout="stretches" asks={false} startedMs={turns[index - 1]?.at_ms ?? null} working={false} />
-                    ))}
-                  </ol>
-                </div>
-              )}
-            </section>
+            <ReplayTurns sessionId={sessionId} tool={tool} speaker={speaker} stored={replay.transcript_path !== null} />
             <div className="flex min-h-0 flex-col gap-5 overflow-y-auto text-meta">
               <Facts id="replay-history" title="What happened">
                 <ol className="flex flex-col gap-1" data-testid="replay-history-list">
@@ -219,5 +192,59 @@ export function ReplayDialog({ sessionId, tool = "", onClose }: { sessionId: str
         )}
       </DialogFrame>
     </DialogOverlay>
+  );
+}
+
+/** Turns kept between the store and the page (the session page's gap). */
+const TURN_GAP = 24;
+
+/** J20: the stored conversation, a page at a time, windowed. */
+function ReplayTurns({ sessionId, tool, speaker, stored }: { sessionId: string; tool: string; speaker: string; stored: boolean }): JSX.Element {
+  const source = useMemo<FeedSource>(
+    () => ({
+      key: `replay\u0000${sessionId}`,
+      follow: async (max) => {
+        const page = await instanceReplayPage(sessionId, null, max);
+        // Stored, not followed: no subscription on the backend (0 here).
+        return { state: page.state, subscription: page.state === "shown" ? 0 : null, generation: page.generation, revision: 0, layout: "stretches", turns: page.turns, earlier: page.earlier, status: null, skipped: 0 };
+      },
+      earlier: (before, max) => instanceReplayPage(sessionId, before, max),
+    }),
+    [sessionId],
+  );
+  const { state: chat, showEarlier } = useConversation({ source: stored ? source : null, visible: true });
+  const box = useRef<HTMLElement | null>(null);
+  const list = useRef<HTMLOListElement | null>(null);
+  const { rows, win } = useTurnWindow({ chat, feedKey: stored ? source.key : null, box, list, gap: TURN_GAP, lastKey: null });
+  const shown: JSX.Element[] = [];
+  for (let index = win.from; index < win.to; index += 1) {
+    const row = rows[index]!;
+    if (row.kind === "gap") shown.push(<LaterTurns key={rowKey(row)} rowKey={rowKey(row)} count={row.count} height={win.offsets[index + 1]! - win.offsets[index]! - TURN_GAP} loading={chat.loadingLater} onShow={() => void showLater(source.key)} />);
+    else shown.push(<Turn key={row.turn.id} turn={row.turn} tool={tool} speaker={speaker} layout={chat.layout} asks={false} startedMs={row.before?.at_ms ?? null} working={false} />);
+  }
+  const empty = !stored || (chat.status !== "loading" && chat.turns.length === 0 && chat.earlier === null);
+  return (
+    <section ref={box} onScroll={win.onScroll} className="min-h-[240px] overflow-y-auto rounded-card bg-surface-2" aria-label="The conversation, read-only" data-testid="replay-transcript">
+      {empty ? (
+        <p className="p-5 text-body text-muted" data-testid="replay-empty">
+          Nothing to replay: the conversation is empty or wasn't stored.
+        </p>
+      ) : (
+        <div className="mx-auto flex w-full max-w-[760px] flex-col gap-6 px-5 py-5">
+          {chat.earlier !== null ? (
+            <div className="flex justify-center">
+              <Button size="md" variant="secondary" onClick={showEarlier} disabled={chat.loadingEarlier} data-testid="replay-earlier">
+                {chat.loadingEarlier ? "Loading earlier messages…" : "Show earlier messages"}
+              </Button>
+            </div>
+          ) : (
+            chat.turns.length > 0 && <p className="text-center text-meta text-muted">The start of the conversation</p>
+          )}
+          <ol ref={list} className="flex flex-col gap-6" style={{ paddingTop: win.padTop, paddingBottom: win.padBottom }} data-testid="replay-turns" data-turns-kept={chat.turns.length + chat.tail.length}>
+            {shown}
+          </ol>
+        </div>
+      )}
+    </section>
   );
 }

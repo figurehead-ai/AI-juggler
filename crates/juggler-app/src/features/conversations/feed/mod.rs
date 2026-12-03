@@ -32,6 +32,7 @@
 //! page shows and says so.
 
 pub mod dto;
+pub mod file_page;
 pub mod find;
 pub mod media;
 #[cfg(test)]

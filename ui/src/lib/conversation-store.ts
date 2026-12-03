@@ -14,7 +14,7 @@
  * is shown. A follow that fails after turns were shown keeps them and
  * tries again, a little later each time.
  */
-import { conversationsEarlier, conversationsKeep, conversationsUnfollow, type ConversationDeltaInfo, type ConversationSnapshotInfo } from "./ipc/conversations";
+import { conversationsEarlier, conversationsKeep, conversationsUnfollow, type ConversationDeltaInfo, type ConversationSnapshotInfo, type EarlierPageInfo } from "./ipc/conversations";
 import { errorText } from "./bridge";
 import { LAST_MESSAGES_EVENT } from "./last-messages";
 import { applyDelta, applyEarlier, applyLater, applySnapshot, atNewest, FEED_PAGE, INITIAL, laterBefore, outsideKept, toNewest, type FeedState, type Reader } from "./conversation-feed-state";
@@ -23,7 +23,17 @@ import { applyDelta, applyEarlier, applyLater, applySnapshot, atNewest, FEED_PAG
 export type FeedSource = {
   key: string;
   follow: (max: number, onDelta: (delta: ConversationDeltaInfo) => void) => Promise<ConversationSnapshotInfo>;
+  /** J20: a stored conversation read a page at a time with no follow
+   * (History › Replay): its earlier pages, and nothing to keep or let go
+   * on the backend. */
+  earlier?: (before: number, max: number) => Promise<EarlierPageInfo>;
 };
+
+/** A page of turns before `before`: the source's own reader, else the
+ * follow's (`conversations_earlier`). */
+function pageBefore(found: Entry, subscription: number, before: number, max: number): Promise<EarlierPageInfo> {
+  return found.source?.earlier ? found.source.earlier(before, max) : conversationsEarlier(subscription, before, max);
+}
 
 /** Conversations whose turns stay in memory with no page showing them. */
 export const KEPT = 8;
@@ -88,7 +98,7 @@ export function stateOf(key: string): FeedState {
 
 function unfollow(found: Entry): void {
   const subscription = found.state.subscription;
-  if (subscription !== null) void conversationsUnfollow(subscription).catch(() => undefined);
+  if (subscription !== null && !found.source?.earlier) void conversationsUnfollow(subscription).catch(() => undefined);
 }
 
 function start(key: string): void {
@@ -180,7 +190,7 @@ export async function showEarlier(key: string, size = PAGE): Promise<void> {
     if (now.earlier === null || now.subscription === null || (page === 0 && now.loadingEarlier)) return;
     set(key, { ...now, loadingEarlier: true });
     try {
-      const answer = await conversationsEarlier(now.subscription, now.earlier, size);
+      const answer = await pageBefore(found, now.subscription, now.earlier, size);
       set(key, applyEarlier(found.state, answer, found.reader));
     } catch {
       set(key, { ...found.state, loadingEarlier: false, lookingFurther: false, banner: "earlier" });
@@ -201,7 +211,7 @@ export async function showLater(key: string): Promise<void> {
   if (!found || !now || !wanted || end === null || now.subscription === null || now.loadingLater) return;
   set(key, { ...now, loadingLater: true });
   try {
-    const answer = await conversationsEarlier(now.subscription, end, Math.min(JUMP_PAGE, Math.max(wanted.count, 1)));
+    const answer = await pageBefore(found, now.subscription, end, Math.min(JUMP_PAGE, Math.max(wanted.count, 1)));
     set(key, applyLater(found.state, answer, found.reader ?? wanted.from));
   } catch {
     set(key, { ...found.state, loadingLater: false, banner: "earlier" });
@@ -235,7 +245,7 @@ export async function reach(key: string, offset: number, still: () => boolean = 
 
 /** The follows the store has, renewed; those the backend ended, again. */
 async function keepFollows(): Promise<void> {
-  const held = [...entries.entries()].filter(([, found]) => found.shown > 0 && found.state.subscription !== null);
+  const held = [...entries.entries()].filter(([, found]) => found.shown > 0 && found.state.subscription !== null && !found.source?.earlier);
   if (held.length === 0) {
     if (keeper) clearInterval(keeper);
     keeper = null;

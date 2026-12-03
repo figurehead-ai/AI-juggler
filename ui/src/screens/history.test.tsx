@@ -345,4 +345,17 @@ describe("AJ-E1538 History searches every session's words when that's on", () =>
     await waitFor(() => expect(keys(document.body)).toEqual(["c/acc2/c1"]));
     expect(document.body.querySelector("[data-testid='history-snippet']")!.textContent).toContain("refund path");
   });
+
+  it("0.5.5 J20: a long conversation comes a page at a time, never the whole transcript at once", async () => {
+    w().__AIJ_REPLAY__ = {
+      session_id: "s1", transcript_path: "/t/s1.jsonl", bytes: 9 * 1024 * 1024, sha256: "ab",
+      entries: Array.from({ length: 2_000 }, (_, index) => ({ role: index % 2 ? "assistant" : "user", text: `message ${index}` })),
+      history: [], lineage: [], processes: [],
+    };
+    render(<ReplayDialog sessionId="s1" tool="claude-code" onClose={() => {}} />);
+    await waitFor(() => expect(document.body.querySelector("[data-testid='replay-turns']")?.getAttribute("data-turns-kept")).toBe("30"));
+    expect(document.body.querySelectorAll("[data-testid='replay-turns'] [data-testid='last-turn']").length).toBeLessThanOrEqual(30);
+    expect(document.body.querySelector("[data-testid='replay-earlier']")).not.toBeNull();
+    expect(document.body.querySelector("[data-testid='replay-proof']")!.textContent).not.toContain("16 MB");
+  });
 });
