@@ -50,11 +50,11 @@ pub struct Outcome {
 /// A limit hit in a moved conversation: as its transcript records it, the
 /// Account it was spent on (`None`: removed) and those a move carried it
 /// into, where it was read (none: it was written where it is).
-struct MovedHit {
-    kind: WindowKind,
-    hit: QuotaSample,
-    spent: Option<String>,
-    read_in: Vec<String>,
+pub(crate) struct MovedHit {
+    pub(crate) kind: WindowKind,
+    pub(crate) hit: QuotaSample,
+    pub(crate) spent: Option<String>,
+    pub(crate) read_in: Vec<String>,
 }
 
 impl MovedHit {
@@ -159,7 +159,7 @@ pub fn give_back(
 /// Every limit hit in what the moves brought in (a hit written after the
 /// move too, read in none but where it is), read by its tool's adapter,
 /// each once.
-fn carried_hits(
+pub(crate) fn carried_hits(
     moves: &Moves,
     folders: &[(PathBuf, String)],
     registry: &AdapterRegistry,

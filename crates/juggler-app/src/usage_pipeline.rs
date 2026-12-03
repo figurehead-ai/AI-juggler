@@ -581,11 +581,19 @@ fn store_pass(
         // is not new use.
         crate::usage_stats::tokens_ingested(accounts, store_batch, &stored);
     }
+    // 0.5.5 J26: the transcripts' limit hits, each once, its writer's.
+    let Ok((hits, signed_hits)) =
+        crate::features::quota::records::settle_hits(&usage, &sample_batch.hits)
+    else {
+        return false;
+    };
     if usage.insert_sourced_samples(&sample_batch.windows).is_err()
         || usage
             .insert_model_week_samples(&sample_batch.model_weeks)
             .is_err()
         || usage.insert_signed_samples(&sample_batch.signed).is_err()
+        || usage.insert_sourced_samples(&hits).is_err()
+        || usage.insert_signed_samples(&signed_hits).is_err()
     {
         return false;
     }
