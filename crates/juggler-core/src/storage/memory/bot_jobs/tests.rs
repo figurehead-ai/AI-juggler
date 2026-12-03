@@ -235,7 +235,7 @@ fn clearing_forgetting_and_the_upkeep_reach_the_runs() {
 fn dump(conn: &Connection) -> Vec<String> {
     let mut out = Vec::new();
     let mut tables = conn
-        .prepare("SELECT name, sql FROM sqlite_master WHERE type IN ('table', 'index', 'trigger') AND name NOT LIKE 'bot_job%' AND name NOT LIKE 'sqlite_%' ORDER BY name")
+        .prepare("SELECT name, sql FROM sqlite_master WHERE type IN ('table', 'index', 'trigger') AND name NOT LIKE 'bot_job%' AND name NOT LIKE 'bot_reports%' AND name NOT LIKE 'world_observations%' AND name NOT LIKE 'sqlite_%' ORDER BY name")
         .unwrap();
     let rows: Vec<(String, Option<String>)> = tables
         .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
@@ -271,13 +271,17 @@ fn v59_migrates_a_v58_database_forward_only() {
     }
     {
         let conn = crate::storage::open_hardened(&db).unwrap();
-        conn.execute_batch("DROP TABLE bot_job_steps; DROP TABLE bot_jobs;")
-            .unwrap();
+        // A V58 database has neither V59's tables nor V60's after them.
+        conn.execute_batch(
+            "DROP TABLE bot_reports; DROP TABLE world_observations;
+             DROP TABLE bot_job_steps; DROP TABLE bot_jobs;",
+        )
+        .unwrap();
         conn.pragma_update(None, "user_version", 58).unwrap();
     }
     let before = dump(&crate::storage::open_hardened(&db).unwrap());
     let storage = Storage::open(&db).unwrap();
-    assert_eq!(storage.user_version().unwrap(), 59);
+    assert_eq!(storage.user_version().unwrap(), Storage::schema_version());
     let conn = storage.raw_conn();
     for table in ["bot_jobs", "bot_job_steps"] {
         let n: i64 = conn

@@ -94,6 +94,8 @@ pub(super) fn erase_subject(conn: &Connection, subject_id: &str) -> rusqlite::Re
     )?;
     // ADR-0040 §6.1: Bot's runs that named it keep no text of it.
     super::bot_jobs::forget_in(conn, &[subject_id])?;
+    // ADR-0042 §8: Bot's reports that named it keep none of their words.
+    super::reports::forget_in(conn, &[subject_id])?;
     Ok(out)
 }
 

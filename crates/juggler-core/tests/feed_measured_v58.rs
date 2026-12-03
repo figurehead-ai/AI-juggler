@@ -57,7 +57,7 @@ fn upgrade_keeps_rows_from(version: usize) {
     let at: i64 = conn
         .query_row("PRAGMA user_version", [], |row| row.get(0))
         .unwrap();
-    assert_eq!(at, 58);
+    assert_eq!(at, Storage::schema_version());
     let edge: (String, i64, Option<i64>) = conn
         .query_row(
             "SELECT state, created_at, state_changed_at FROM switch_edges WHERE id = 'edge-old'",
@@ -119,11 +119,12 @@ fn a_database_newer_than_this_build_is_refused() {
     drop(Storage::open(&path).unwrap());
     Connection::open(&path)
         .unwrap()
-        .pragma_update(None, "user_version", 59)
+        .pragma_update(None, "user_version", Storage::schema_version() + 1)
         .unwrap();
     match Storage::open(&path) {
         Err(CoreError::SchemaTooNew { found, supported }) => {
-            assert_eq!((found, supported), (59, 58));
+            let newest = Storage::schema_version();
+            assert_eq!((found, supported), (newest + 1, newest));
         }
         other => panic!("not refused: {other:?}"),
     }

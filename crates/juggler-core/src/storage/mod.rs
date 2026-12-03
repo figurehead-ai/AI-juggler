@@ -848,7 +848,8 @@ const V57: &str = schedules::MIGRATION;
 /// The runner's list: a version is its index + 1. 0.5's `memory::V54` (the memory store and the AI
 /// log, ADR-0037 §1.7) follows 0.4.6's V53, its L1 pieces in place (`scripts/migration_clash.py`'s
 /// `V54_GATE`); V55 is AJ-E3210's per-App Account; V56 is Bot's world model (AJ-E3832); V57 is the
-/// scheduler's table (AJ-E2027); `feed::V58` the feed's (AJ-E3704); `memory::V59` Bot's runs.
+/// scheduler's table (AJ-E2027); `feed::V58` the feed's (AJ-E3704); `memory::V59` Bot's runs;
+/// `memory::V60` Bot's reports and the observations it learns from (ADR-0042 §8).
 const MIGRATIONS: &[&str] = &[
     V1,
     V2,
@@ -909,6 +910,7 @@ const MIGRATIONS: &[&str] = &[
     V57,
     feed::V58,
     memory::V59,
+    memory::V60,
 ];
 
 /// Owner-only (`0600`) on Unix: AI Juggler's data and its copies are no one
