@@ -14,8 +14,11 @@ use crate::state::AppState;
 pub struct Clock {
     /// The local day's start, epoch ms.
     pub day_start_ms: i64,
-    /// When quiet hours end, while now is inside them.
+    /// When quiet hours end, while now is inside them (or the report's
+    /// active hours begin, while now is outside them).
     pub quiet_until: Option<i64>,
+    /// The report preferences' triggers and cap (ADR-0042 §6.1).
+    pub prefs: super::scheduler::Prefs,
 }
 
 impl Clock {
@@ -23,17 +26,41 @@ impl Clock {
     #[must_use]
     pub fn now(state: &AppState, now_ms: i64) -> Self {
         let zone = crate::features::schedule::zone::local();
-        let quiet = state
-            .storage
-            .lock()
-            .ok()
-            .map(|storage| crate::settings_policy::quiet_hours(&storage));
+        let (quiet, prefs) = state.storage.lock().ok().map_or((None, None), |storage| {
+            (
+                Some(crate::settings_policy::quiet_hours(&storage)),
+                crate::features::reports::prefs::read(&storage).ok(),
+            )
+        });
         let quiet = quiet.and_then(|hours| {
             let from = ClockTime::new(u8::try_from(hours.start).ok()?, 0);
             let until = ClockTime::new(u8::try_from(hours.end).ok()?, 0);
             Some((from, until))
         });
-        Self::of(now_ms, &zone, quiet)
+        let mut clock = Self::of(now_ms, &zone, quiet);
+        if let Some(prefs) = prefs {
+            clock.with_active(now_ms, &zone, prefs.active);
+            clock.prefs = prefs.triggers;
+        }
+        clock
+    }
+
+    /// §2.3: outside the report's active hours nothing is written until
+    /// they begin, as in quiet hours.
+    pub fn with_active(
+        &mut self,
+        now_ms: i64,
+        zone: &TimeZone,
+        active: Option<(ClockTime, ClockTime)>,
+    ) {
+        let Some((from, until)) = active.filter(|(from, until)| from != until) else {
+            return;
+        };
+        if in_window(now_ms, from, until, zone) {
+            return;
+        }
+        let begins = calendar_after(&CalendarRule::Daily { at: from }, now_ms, zone);
+        self.quiet_until = self.quiet_until.max(begins);
     }
 
     /// `now_ms`'s facts in `zone`, with quiet hours `from..until` (none, or
@@ -41,6 +68,7 @@ impl Clock {
     #[must_use]
     pub fn of(now_ms: i64, zone: &TimeZone, quiet: Option<(ClockTime, ClockTime)>) -> Self {
         Self {
+            prefs: super::scheduler::Prefs::default(),
             day_start_ms: day_start(now_ms, zone),
             quiet_until: quiet
                 .filter(|(from, until)| from != until)
@@ -81,5 +109,13 @@ mod tests {
         let day = Clock::of(11 * 24 * HOUR + 9 * HOUR, &zone, quiet);
         assert_eq!(day.quiet_until, None);
         assert_eq!(Clock::of(3 * HOUR, &zone, None).quiet_until, None);
+        // "No reports before 9": at 8 nothing until 9; at 10 nothing held.
+        let active = Some((ClockTime::new(9, 0), ClockTime::new(19, 0)));
+        let mut eight = Clock::of(11 * 24 * HOUR + 8 * HOUR, &zone, None);
+        eight.with_active(11 * 24 * HOUR + 8 * HOUR, &zone, active);
+        assert_eq!(eight.quiet_until, Some(11 * 24 * HOUR + 9 * HOUR));
+        let mut ten = Clock::of(11 * 24 * HOUR + 10 * HOUR, &zone, None);
+        ten.with_active(11 * 24 * HOUR + 10 * HOUR, &zone, active);
+        assert_eq!(ten.quiet_until, None);
     }
 }

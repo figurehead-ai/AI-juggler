@@ -114,6 +114,9 @@ const STEP_WORDS: Record<string, (args: Args) => string> = {
   read_record: ([name]) => `Read ${quoted(name)}`,
   read_post: ([name]) => `Read the post ${quoted(name)}`,
   read_history: ([window]) => `Read the feed${WINDOW_WORDS[window ?? ""] ?? ""}`,
+  // ADR-0042 §4.2: a report's reads.
+  read_window: ([window]) => `Read what changed${WINDOW_WORDS[window ?? ""] ?? ""}`,
+  read_report_prefs: () => "Read how you want reports",
   read_turns: ([name]) => `Read the turns of ${quoted(name)}`,
   listed_tasks: ([text]) => (text ? `Listed the tasks matching ${quoted(text)}` : "Listed the tasks"),
   listed_pools: () => "Listed the pools",

@@ -18,6 +18,10 @@ pub const TEXT_MAX_CHARS: usize = 280;
 pub const PAYLOAD_MAX_BYTES: usize = 16 * 1024;
 /// The versions kept per subject key; older superseded ones are removed.
 pub const KEPT_VERSIONS: i64 = 20;
+/// The most confidence an observed preference has (ADR-0042 §7.2: a
+/// stated one is 1).
+pub const OBSERVED_CONFIDENCE_MAX: f64 = 0.9;
+
 /// A model-inferred record's least confidence (ADR-0037 §2.4).
 pub const MODEL_CONFIDENCE_GATE: f64 = 0.8;
 /// The longest subject key.
@@ -285,6 +289,9 @@ fn gate(
     let confident = c.is_finite()
         && (0.0..=1.0).contains(&c)
         && match record.authority {
+            // ADR-0042 §7.2 (amends §1.3): a preference code derived from
+            // what the user does is never as sure as a stated one.
+            Authority::App if record.kind == Kind::Observed => c <= OBSERVED_CONFIDENCE_MAX,
             Authority::User | Authority::App => (c - 1.0).abs() < f64::EPSILON,
             Authority::Model => c >= MODEL_CONFIDENCE_GATE,
             Authority::Agent | Authority::Bot => true,

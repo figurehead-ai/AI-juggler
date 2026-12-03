@@ -120,6 +120,7 @@ import type { LastMessagesInfo } from "./LastMessagesInfo";
 import type { LaunchMachineInfo } from "./LaunchMachineInfo";
 import type { LaunchRecipeInfo } from "./LaunchRecipeInfo";
 import type { LaunchResult } from "./LaunchResult";
+import type { LearningInfo } from "./LearningInfo";
 import type { LedgerPriceRow } from "./LedgerPriceRow";
 import type { LinkStatusInfo } from "./LinkStatusInfo";
 import type { ListBuildInfo } from "./ListBuildInfo";
@@ -208,6 +209,8 @@ import type { ReplayInfo } from "./ReplayInfo";
 import type { ReplyCapsInfo } from "./ReplyCapsInfo";
 import type { ReplyImageInput } from "./ReplyImageInput";
 import type { ReplySentInfo } from "./ReplySentInfo";
+import type { ReportPrefChange } from "./ReportPrefChange";
+import type { ReportPrefInfo } from "./ReportPrefInfo";
 import type { ResetQueueInfo } from "./ResetQueueInfo";
 import type { RestorePlanInfo } from "./RestorePlanInfo";
 import type { RestoreResultInfo } from "./RestoreResultInfo";
@@ -790,6 +793,14 @@ export interface Commands {
   launch_recipes_list: { args: Record<string, never>; result: LaunchRecipeInfo[] };
   /** Write features::launch::commands::launch_session */
   launch_session: { args: { profileId: string; cwd?: string | null; runtime?: string | null }; result: LaunchResult };
+  /** Write features::learning::commands::learning_forget */
+  learning_forget: { args: { key: string }; result: LearningInfo };
+  /** Write features::learning::commands::learning_forget_all */
+  learning_forget_all: { args: Record<string, never>; result: LearningInfo };
+  /** Read features::learning::commands::learning_get */
+  learning_get: { args: Record<string, never>; result: LearningInfo };
+  /** Write features::learning::commands::learning_set */
+  learning_set: { args: { on: boolean; forget: boolean }; result: LearningInfo };
   /** Write link::link_set_enabled */
   link_set_enabled: { args: { enabled: boolean }; result: LinkStatusInfo };
   /** Read link::link_status */
@@ -1142,6 +1153,12 @@ export interface Commands {
   reply_send: { args: { sessionId: string; text: string; images: ReplyImageInput[] }; result: ReplySentInfo };
   /** Write features::reports::commands::report_pin */
   report_pin: { args: { id: string; pinned: boolean }; result: boolean };
+  /** Write features::reports::commands::report_prefs_forget */
+  report_prefs_forget: { args: { key: string }; result: ReportPrefInfo[] };
+  /** Read features::reports::commands::report_prefs_get */
+  report_prefs_get: { args: Record<string, never>; result: ReportPrefInfo[] };
+  /** Write features::reports::commands::report_prefs_save */
+  report_prefs_save: { args: { changes: ReportPrefChange[] }; result: ReportPrefInfo[] };
   /** Write features::reports::commands::report_react */
   report_react: { args: { id: string; reaction?: string | null }; result: boolean };
   /** Write features::reports::commands::report_seen */

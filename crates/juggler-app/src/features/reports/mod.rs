@@ -11,7 +11,11 @@
 
 pub mod check;
 pub mod commands;
+pub mod prefs;
 pub mod runtime;
 pub mod slots;
 pub mod source;
 pub mod writer;
+
+#[cfg(test)]
+mod real_model_tests;

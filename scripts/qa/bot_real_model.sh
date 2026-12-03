@@ -41,7 +41,8 @@ AIJ_APPLE_AI_HELPER="$helper" scripts/heavy.sh cargo test --offline --locked -p 
   --ignored --nocapture --test-threads=1 --exact \
   features::bot::real_model_tests::bot_answers_real_questions_through_the_real_model \
   features::bot::real_model_tests::bot_answers_now_this_computer_and_usage_on_the_real_model \
-  features::bot::real_model_tests::bot_counts_every_kind_on_the_real_model >"$log" 2>&1
+  features::bot::real_model_tests::bot_counts_every_kind_on_the_real_model \
+  features::reports::real_model_tests::bot_writes_checked_reports_on_the_real_model >"$log" 2>&1
 status=$?
 set -e
 {
@@ -52,8 +53,11 @@ set -e
   # Each answer is one JSON line; with --nocapture the first of a test
   # follows libtest's "test … " on the same line, so it is cut out.
   grep -oE '\{"cites":.*"question":.*' "$log" || true
-  if [[ $status -eq 0 ]] && grep -q 'test result: ok. 3 passed' "$log"; then
-    echo "PASS twenty-six real answers from the model (3+5, the model's name, the sessions and what needs you cited, a plain reply to nonsense; the time, the day, this computer's memory and load from the facts; out of usage, the most room and the weekly reset from the Account rows, cited; fourteen counts, each kind's number as code counted it)"
+  # ADR-0042 §9: each Bot report, posted or refused, as one JSON line.
+  grep -oE '\{"cites":.*"report":.*' "$log" || true
+  echo "reports posted $(grep -c '"state":"posted"' "$log" || true), refused $(grep -c '"state":"refused"' "$log" || true)"
+  if [[ $status -eq 0 ]] && grep -q 'test result: ok. 4 passed' "$log"; then
+    echo "PASS twenty-six real answers from the model (3+5, the model's name, the sessions and what needs you cited, a plain reply to nonsense; the time, the day, this computer's memory and load from the facts; out of usage, the most room and the weekly reset from the Account rows, cited; fourteen counts, each kind's number as code counted it; Bot reports through the loop, every shown sentence checked and cited inside its window and the stated scope, a refused one keeping no words)"
   else
     echo "FAIL $(grep -m1 -A6 'not real answers' "$log" | tr '\n' ' ' | cut -c1-400)"
   fi

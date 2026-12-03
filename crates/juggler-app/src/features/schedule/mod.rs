@@ -64,10 +64,6 @@ pub fn transient(state: &Arc<AppState>, key: &'static str) {
 pub fn start(state: &Arc<AppState>) {
     let registry = handlers();
     upkeep::ensure_all(state, &registry);
-    crate::features::reports::slots::ensure(
-        state,
-        &registry,
-        &crate::features::reports::slots::DEFAULT_TIMES,
-    );
+    crate::features::reports::slots::ensure_from_prefs(state, &registry);
     service::start(state, registry);
 }

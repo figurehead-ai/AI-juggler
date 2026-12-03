@@ -19,6 +19,7 @@ pub mod feed;
 pub mod guide;
 pub mod more;
 pub mod records;
+pub mod reports;
 
 #[cfg(test)]
 pub(crate) mod tests;
@@ -52,6 +53,9 @@ pub fn contribute(registry: &mut ToolRegistry) -> Result<(), String> {
     registry.add(more::DraftWatch)?;
     registry.add(more::DraftReminder)?;
     registry.add(more::Remember)?;
+    // ADR-0042 §4.2: the report writer's reads.
+    registry.add(reports::WindowFacts)?;
+    registry.add(reports::ReportPrefsTool)?;
     Ok(())
 }
 

@@ -85,6 +85,8 @@ READER_ALLOWED = ALLOWED + (
     "crate::features::ai::world::assemble::assemble",
     "crate::features::ai::world::assemble::Ask",
     "crate::features::bot::memory::row_of",
+    # ADR-0042 §6.2: the stated report preferences, a pure read.
+    "crate::features::reports::prefs::read",
 )
 
 WRITES = re.compile(

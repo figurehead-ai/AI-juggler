@@ -60,6 +60,10 @@ impl ScheduleHandler for Maintain {
     }
     fn run(&self, _payload: &Value, ctx: &RunCtx<'_>) -> Outcome {
         let _ = crate::features::ai::world::maintain::pass(ctx.state, ctx.busy);
+        // ADR-0042 §7.2: what the user does, derived into preferences.
+        if !(ctx.busy)() {
+            let _ = crate::features::learning::pass(ctx.state);
+        }
         Outcome::Done
     }
 }

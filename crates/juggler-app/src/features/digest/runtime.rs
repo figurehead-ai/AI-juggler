@@ -185,6 +185,7 @@ pub fn publish(state: &AppState) {
     let due = state.digests.shared.lock().ok().and_then(|mut inner| {
         inner.scheduler.set_away(state.notifier.away(now), now);
         inner.scheduler.set_quiet(clock.quiet_until);
+        inner.scheduler.set_prefs(clock.prefs);
         inner.scheduler.due_at(clock.day_start_ms)
     });
     state
@@ -233,6 +234,7 @@ pub fn due_now_at(state: &Arc<AppState>, now: i64) {
     let taken: Option<Taken> = state.digests.shared.lock().ok().and_then(|mut inner| {
         inner.scheduler.set_away(state.notifier.away(now), now);
         inner.scheduler.set_quiet(clock.quiet_until);
+        inner.scheduler.set_prefs(clock.prefs);
         if inner
             .scheduler
             .due_at(clock.day_start_ms)

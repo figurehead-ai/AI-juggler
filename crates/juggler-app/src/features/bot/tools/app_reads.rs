@@ -275,6 +275,30 @@ impl Reads for AppReads {
         ))
     }
 
+    fn report_prefs(&self) -> Result<(Vec<String>, Vec<String>), ToolError> {
+        use juggler_core::storage::memory::Kind;
+        let failed = |_| ToolError::Failed("the report preferences couldn't be read");
+        let storage = self
+            .state
+            .storage
+            .lock()
+            .map_err(|_| ToolError::Failed("the report preferences couldn't be read"))?;
+        let stated = crate::features::reports::prefs::read(&storage)
+            .map_err(failed)?
+            .rows
+            .into_iter()
+            .map(|(_, label)| label)
+            .collect();
+        let noticed = storage
+            .memory()
+            .current_of_kind(Kind::Observed, None, 50)
+            .map_err(failed)?
+            .into_iter()
+            .map(|record| record.text)
+            .collect();
+        Ok((stated, noticed))
+    }
+
     fn world_model(
         &self,
         query: &str,

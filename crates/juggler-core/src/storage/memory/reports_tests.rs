@@ -387,3 +387,59 @@ fn dump(conn: &Connection, all: bool) -> Vec<String> {
     }
     out
 }
+
+/// ADR-0042 §7.2 (amends ADR-0037 §1.3): an observed preference is
+/// written by the learning writer, by the app, never surer than 0.9.
+#[test]
+fn an_observed_record_is_the_apps_and_never_as_sure_as_a_stated_one() {
+    use crate::storage::memory::{
+        Authority, Kind, NewRecord, Priority, RecordText, Scope, SecretScan, SourceKind, Tier,
+        Writers,
+    };
+    struct NoSecrets;
+    impl SecretScan for NoSecrets {
+        fn finds_secret(&self, _text: &str) -> bool {
+            false
+        }
+        fn mask(&self, text: &str) -> String {
+            text.to_owned()
+        }
+    }
+    let storage = Storage::open_in_memory().unwrap();
+    let writers = Writers::for_tests();
+    let record = |confidence: f64| NewRecord {
+        subject_key: "observed:group:usage:usage".into(),
+        kind: Kind::Observed,
+        scope: Scope::Global,
+        tier: Tier::Long,
+        priority: Priority::Normal,
+        authority: Authority::App,
+        source: SourceKind::Observation,
+        source_id: None,
+        engine: None,
+        confidence,
+        as_of_ms: 1,
+        source_rev: None,
+        text: RecordText::Trusted("You skip usage posts".into()),
+        payload: serde_json::json!({"stance": "dislikes"}),
+        expires_ms: None,
+        entities: Vec::new(),
+    };
+    let memory = storage.memory();
+    assert!(
+        memory
+            .remember(&writers.learning, &NoSecrets, &record(0.8), 1)
+            .is_ok()
+    );
+    assert!(
+        memory
+            .remember(&writers.learning, &NoSecrets, &record(1.0), 2)
+            .is_err()
+    );
+    assert!(
+        memory
+            .remember(&writers.memory, &NoSecrets, &record(0.8), 3)
+            .is_err(),
+        "only its writer"
+    );
+}

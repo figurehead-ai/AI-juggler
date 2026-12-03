@@ -64,6 +64,21 @@ impl ScheduleHandler for Slot {
     }
 }
 
+/// The times the report preferences ask for (§6.1), else the defaults.
+pub fn ensure_from_prefs(state: &Arc<AppState>, registry: &Registry) -> usize {
+    let prefs = state
+        .storage
+        .lock()
+        .ok()
+        .and_then(|storage| super::prefs::read(&storage).ok())
+        .unwrap_or_default();
+    if prefs.times.is_empty() {
+        ensure(state, registry, &DEFAULT_TIMES, false)
+    } else {
+        ensure(state, registry, &prefs.times, prefs.weekdays)
+    }
+}
+
 /// Registers the handler.
 pub fn register(registry: &mut Registry) {
     let _ = registry.register(Arc::new(Slot));
@@ -71,14 +86,18 @@ pub fn register(registry: &mut Registry) {
 
 /// One row for a time of day.
 #[must_use]
-pub fn wanted(at: ClockTime) -> NewSchedule {
+pub fn wanted(at: ClockTime, weekdays: bool) -> NewSchedule {
     NewSchedule {
         owner: OWNER,
         handler: HANDLER,
         payload: json!({ "trigger": "scheduled" }),
         spec: Spec {
             trigger: Trigger::Calendar {
-                rule: CalendarRule::Daily { at },
+                rule: if weekdays {
+                    CalendarRule::Weekdays { at }
+                } else {
+                    CalendarRule::Daily { at }
+                },
             },
             modifiers: Modifiers {
                 window: Some(Window::OutsideQuietHours),
@@ -103,11 +122,20 @@ fn key_of(times: &[ClockTime]) -> String {
 /// Keeps the rows in step with `times`: when they differ from the times
 /// the rows were last made for, the app's rows end and one is made a
 /// time. How many were made.
-pub fn ensure(state: &Arc<AppState>, registry: &Registry, times: &[ClockTime]) -> usize {
+pub fn ensure(
+    state: &Arc<AppState>,
+    registry: &Registry,
+    times: &[ClockTime],
+    weekdays: bool,
+) -> usize {
     let Ok(storage) = state.storage.lock() else {
         return 0;
     };
-    let key = key_of(times);
+    let key = format!(
+        "{}{}",
+        key_of(times),
+        if weekdays { ":weekdays" } else { "" }
+    );
     let made = storage.app_settings().get(MADE_KEY).ok().flatten();
     if made.as_deref() == Some(key.as_str()) {
         return 0;
@@ -124,7 +152,7 @@ pub fn ensure(state: &Arc<AppState>, registry: &Registry, times: &[ClockTime]) -
     let ctx = crate::features::schedule::service::context(&storage);
     let mut n = 0;
     for at in times {
-        match store::create(&storage, registry, wanted(*at), &ctx, now) {
+        match store::create(&storage, registry, wanted(*at, weekdays), &ctx, now) {
             Ok(_) => n += 1,
             Err(error) => tracing::debug!(%error, "reports: a time of day wasn't kept"),
         }
@@ -152,8 +180,8 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let state = crate::test_support::seven_sessions(dir.path());
         let registry = registry();
-        assert_eq!(ensure(&state, &registry, &DEFAULT_TIMES), 3);
-        assert_eq!(ensure(&state, &registry, &DEFAULT_TIMES), 0, "kept");
+        assert_eq!(ensure(&state, &registry, &DEFAULT_TIMES, false), 3);
+        assert_eq!(ensure(&state, &registry, &DEFAULT_TIMES, false), 0, "kept");
         {
             let storage = state.storage.lock().unwrap();
             let rows = storage.schedules().of_handler(OWNER, HANDLER).unwrap();
@@ -174,7 +202,8 @@ mod tests {
             ensure(
                 &state,
                 &registry,
-                &[ClockTime::new(8, 0), ClockTime::new(17, 0)]
+                &[ClockTime::new(8, 0), ClockTime::new(17, 0)],
+                true
             ),
             2
         );

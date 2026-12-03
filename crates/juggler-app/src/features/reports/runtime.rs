@@ -16,7 +16,7 @@ use std::time::{Duration, Instant};
 
 use juggler_core::error::CoreError;
 
-use super::check::{Scope, Sentence};
+use super::check::Sentence;
 use super::writer::{Draft, Drafted, Drafter, Seed, Written};
 use crate::features::ai::broker::Lane;
 use crate::features::ai::engine::Stop;
@@ -169,7 +169,7 @@ impl Drafter for AgentDrafter<'_> {
 /// posted (a refused one leaves its gap line).
 pub fn report(state: &Arc<AppState>, due: &Due, rollup: DigestInfo) -> bool {
     let now = crate::commands::now_millis();
-    let rows = crate::features::bot::world::gather(state)
+    let rows: Vec<crate::features::ai::tools::Row> = crate::features::bot::world::gather(state)
         .map(|world| {
             world
                 .sessions
@@ -178,12 +178,30 @@ pub fn report(state: &Arc<AppState>, due: &Due, rollup: DigestInfo) -> bool {
                 .collect()
         })
         .unwrap_or_default();
+    // §4.2: what code enforces is never left to the model: the stated
+    // scope filters the records the run is given.
+    let prefs = state
+        .storage
+        .lock()
+        .ok()
+        .and_then(|storage| super::prefs::read(&storage).ok())
+        .unwrap_or_default();
+    let rows: Vec<_> = rows
+        .into_iter()
+        .filter(|row| prefs.scope.holds(row))
+        .collect();
+    let mut prefs_lines: Vec<String> = prefs.rows.iter().map(|(_, label)| label.clone()).collect();
+    if let Some(noticed) = noticed_lines(state) {
+        prefs_lines.extend(noticed);
+    }
     let seed = Seed {
         due: due.clone(),
         rollup,
         rows,
-        scope: Scope::default(),
-        more_on_failures: false,
+        more_on_failures: prefs.more.iter().any(|m| m == "failures"),
+        sentences: prefs.sentences(),
+        scope: prefs.scope,
+        prefs_lines,
     };
     let service = crate::features::ai::service::shared();
     let model = crate::features::bot::model::Live::new(service, state);
@@ -201,6 +219,27 @@ pub fn report(state: &Arc<AppState>, due: &Due, rollup: DigestInfo) -> bool {
     .inspect_err(|error| tracing::warn!(%error, "reports: the report wasn't kept"));
     crate::features::notifications::changed(state);
     matches!(written, Ok(Written::Posted(_)))
+}
+
+/// The top observed preferences (Clear pattern first), labels only, while
+/// learning is on (§4.2: at most two lines).
+fn noticed_lines(state: &AppState) -> Option<Vec<String>> {
+    let storage = state.storage.lock().ok()?;
+    if !crate::features::learning::enabled(&storage) {
+        return None;
+    }
+    let mut records = storage
+        .memory()
+        .current_of_kind(juggler_core::storage::memory::Kind::Observed, None, 50)
+        .ok()?;
+    records.sort_by(|a, b| b.confidence.total_cmp(&a.confidence));
+    Some(
+        records
+            .into_iter()
+            .take(2)
+            .map(|r| format!("{} (noticed, not said)", r.text))
+            .collect(),
+    )
 }
 
 /// The app's store, its lock taken for each short step only.

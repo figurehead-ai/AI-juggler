@@ -42,6 +42,11 @@ pub struct Seed {
     pub scope: Scope,
     /// "More on failures" is stated.
     pub more_on_failures: bool,
+    /// The summary's sentence cap (the `length` preference: 1, 3 or 5).
+    pub sentences: usize,
+    /// The stated preferences and the top observed ones, code-rendered
+    /// into the run's instructions (§4.2), at most a few short lines.
+    pub prefs_lines: Vec<String>,
 }
 
 impl Seed {
@@ -54,12 +59,19 @@ impl Seed {
                 .map(|dt| format!("{:02}:{:02}", dt.hour(), dt.minute()))
                 .unwrap_or_default()
         };
-        format!(
-            "Report on {} to {}; trigger: {}. Write at most 3 sentences, each citing the records it rests on.",
+        let mut goal = format!(
+            "Report on {} to {}; trigger: {}. Write at most {} sentences, each citing the records it rests on.",
             at(self.due.start_ms),
             at(self.due.end_ms),
-            self.due.trigger.word()
-        )
+            self.due.trigger.word(),
+            self.sentences.clamp(1, 5)
+        );
+        for line in self.prefs_lines.iter().take(6) {
+            goal.push_str(" The user: ");
+            goal.push_str(line);
+            goal.push('.');
+        }
+        goal
     }
 
     /// The window holds a failure the needs lines don't carry: with more

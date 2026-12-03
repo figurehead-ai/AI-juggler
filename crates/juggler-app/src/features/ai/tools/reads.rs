@@ -147,6 +147,16 @@ pub trait Reads: Send + Sync {
         Ok(None)
     }
 
+    /// ADR-0042 §6.2: the report preferences the user stated and the ones
+    /// Bot noticed (labels only), as lines; none by default.
+    ///
+    /// # Errors
+    ///
+    /// The store can't be read.
+    fn report_prefs(&self) -> Result<(Vec<String>, Vec<String>), ToolError> {
+        Ok((Vec::new(), Vec::new()))
+    }
+
     /// What the world model connects to `query` and the records `about`
     /// (ADR-0038: gyrus seed, expand, rank), one line each: kind, name,
     /// why.

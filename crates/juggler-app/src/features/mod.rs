@@ -32,6 +32,7 @@ pub mod harnesses;
 pub mod isolation;
 pub mod kill;
 pub mod launch;
+pub mod learning;
 pub mod messages;
 pub mod notices;
 pub mod notifications;

@@ -82,6 +82,8 @@ fn seed(scope: Scope) -> Seed {
         ],
         scope,
         more_on_failures: false,
+        sentences: 3,
+        prefs_lines: Vec::new(),
     }
 }
 

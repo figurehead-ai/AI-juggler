@@ -12,6 +12,7 @@ import { LogoTile } from "../ToolLogo";
 import { IconPool } from "../icons-actions";
 import { IconBookmark, IconEdit, IconEye, IconFolder, IconLock, IconQuestion } from "./bot-icons";
 import { memoryWords } from "./BotMemoryParts";
+import { BotNoticed } from "./BotNoticed";
 import { askForget, editMemory, useMemories } from "../../lib/bot-memory";
 import { agoWords } from "../../lib/time-words";
 import type { BotMemoryInfo } from "../../types/generated/BotMemoryInfo";
@@ -105,6 +106,8 @@ export function BotMemories(): JSX.Element {
         <IconLock width={15} height={15} aria-hidden="true" className="text-faint" />
         <span>On {THIS_MACHINE_IN_TEXT} only · never synced, never sent</span>
       </div>
+      {/* ADR-0042: the learning switch, What Bot noticed, How Bot reports. */}
+      <BotNoticed />
       {error && <p className="text-meta text-danger" role="alert">{error}</p>}
       {info && items.length === 0 && (
         <div className="rounded-[14px] bg-surface px-4 py-5 inset-ring-1 inset-ring-hairline/75" data-testid="bot-memories-empty">

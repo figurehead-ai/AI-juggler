@@ -33,10 +33,31 @@ pub fn report_react_impl(
     let now = crate::commands::now_millis();
     let done = {
         let storage = crate::commands::lock_storage_arc(state)?;
-        storage.bot_reports().react(id, reaction, now)?
+        let done = storage.bot_reports().react(id, reaction, now)?;
+        if done && let Some(signal) = reaction {
+            observe(&storage, signal, id, now);
+        }
+        done
     };
     crate::features::notifications::changed(state);
     Ok(done)
+}
+
+/// ADR-0042 §7.1: a report's reaction is also an observation, about the
+/// reports' group.
+fn observe(storage: &juggler_core::storage::Storage, signal: &str, id: &str, now: i64) {
+    crate::features::learning::record_in(
+        storage,
+        &crate::features::learning::Act {
+            signal,
+            surface: "report",
+            subject_kind: "group",
+            subject_id: "report",
+            grp: Some("report"),
+            report_id: Some(id),
+        },
+        now,
+    );
 }
 
 /// Pinned or not.
@@ -49,7 +70,16 @@ pub fn report_pin_impl(state: &Arc<AppState>, id: &str, pinned: bool) -> AppResu
     let now = crate::commands::now_millis();
     let done = {
         let storage = crate::commands::lock_storage_arc(state)?;
-        storage.bot_reports().set_pinned(id, pinned, now)?
+        let done = storage.bot_reports().set_pinned(id, pinned, now)?;
+        if done {
+            observe(
+                &storage,
+                if pinned { "pinned" } else { "unpinned" },
+                id,
+                now,
+            );
+        }
+        done
     };
     crate::features::notifications::changed(state);
     Ok(done)
@@ -80,6 +110,10 @@ pub fn report_wrong_impl(
     wrong: bool,
 ) -> AppResult<()> {
     bad_id(id)?;
+    if wrong {
+        let storage = crate::commands::lock_storage_arc(state)?;
+        observe(&storage, "wrong", id, crate::commands::now_millis());
+    }
     crate::features::review::commands::record_wrong(
         state,
         "report_sentence",
@@ -155,6 +189,164 @@ pub async fn report_wrong(
     .await
 }
 
+/// One stated report preference as Settings and What Bot remembers show
+/// it (How Bot reports).
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, ts_rs::TS)]
+#[ts(export, export_to = "../../../ui/src/types/generated/")]
+pub struct ReportPrefInfo {
+    /// Its key (Forget names it).
+    pub key: String,
+    /// Its setting name ("Reports only about web-app").
+    pub label: String,
+}
+
+fn prefs_of(storage: &juggler_core::storage::Storage) -> AppResult<Vec<ReportPrefInfo>> {
+    Ok(super::prefs::read(storage)
+        .map_err(|error| AppError::Io {
+            context: "report preferences",
+            message: error.to_string(),
+        })?
+        .rows
+        .into_iter()
+        .map(|(key, label)| ReportPrefInfo { key, label })
+        .collect())
+}
+
+/// The report times and triggers follow what was saved.
+fn follow(state: &Arc<AppState>) {
+    super::slots::ensure_from_prefs(state, &crate::features::schedule::handlers());
+    crate::features::digest::runtime::publish(state);
+}
+
+/// Saves report preferences (ADR-0042 §6.2: only the user's Save writes;
+/// every field is checked first; all or nothing).
+///
+/// # Errors
+///
+/// A field that doesn't fit; storage.
+pub fn report_prefs_save_impl(
+    state: &Arc<AppState>,
+    changes: &[super::prefs::ReportPrefChange],
+) -> AppResult<Vec<ReportPrefInfo>> {
+    let now = crate::commands::now_millis();
+    let rows = {
+        let storage = crate::commands::lock_storage_arc(state)?;
+        state
+            .memory_writers
+            .with_memory(|writer| {
+                super::prefs::save(
+                    &storage,
+                    writer,
+                    changes,
+                    juggler_core::storage::memory::SourceKind::Settings,
+                    now,
+                )
+            })
+            .ok_or_else(|| AppError::Validation {
+                subject: "memory",
+                message: "unavailable".to_owned(),
+            })?
+            .map_err(|why| AppError::Validation {
+                subject: "report preference",
+                message: why,
+            })?;
+        prefs_of(&storage)?
+    };
+    follow(state);
+    Ok(rows)
+}
+
+/// Forgets one stated report preference.
+///
+/// # Errors
+///
+/// A key that isn't a report preference's; storage.
+pub fn report_prefs_forget_impl(
+    state: &Arc<AppState>,
+    key: &str,
+) -> AppResult<Vec<ReportPrefInfo>> {
+    if !key.starts_with("report:") || !juggler_core::storage::memory::code_like(key, 200) {
+        return Err(AppError::Validation {
+            subject: "report preference",
+            message: "That isn't a report preference.".to_owned(),
+        });
+    }
+    let now = crate::commands::now_millis();
+    let rows = {
+        let storage = crate::commands::lock_storage_arc(state)?;
+        storage
+            .memory()
+            .forget(key, &juggler_core::storage::memory::Actor::User, now)
+            .map_err(|error| AppError::Io {
+                context: "report preferences",
+                message: error.to_string(),
+            })?;
+        crate::features::learning::record_in(
+            &storage,
+            &crate::features::learning::Act {
+                signal: "pref_removed",
+                surface: "settings",
+                subject_kind: "group",
+                subject_id: "report",
+                grp: Some("report"),
+                report_id: None,
+            },
+            now,
+        );
+        prefs_of(&storage)?
+    };
+    follow(state);
+    Ok(rows)
+}
+
+/// How Bot reports: the stated report preferences.
+///
+/// # Errors
+///
+/// Storage.
+#[tauri::command]
+pub async fn report_prefs_get(
+    state: tauri::State<'_, Arc<AppState>>,
+) -> AppResult<Vec<ReportPrefInfo>> {
+    crate::ipc::blocking(state.inner(), "report", move |state| {
+        let storage = crate::commands::lock_storage_arc(state)?;
+        prefs_of(&storage)
+    })
+    .await
+}
+
+/// See [`report_prefs_save_impl`].
+///
+/// # Errors
+///
+/// As [`report_prefs_save_impl`].
+#[tauri::command]
+pub async fn report_prefs_save(
+    state: tauri::State<'_, Arc<AppState>>,
+    changes: Vec<super::prefs::ReportPrefChange>,
+) -> AppResult<Vec<ReportPrefInfo>> {
+    crate::ipc::blocking(state.inner(), "report", move |state| {
+        report_prefs_save_impl(state, &changes)
+    })
+    .await
+}
+
+/// See [`report_prefs_forget_impl`].
+///
+/// # Errors
+///
+/// As [`report_prefs_forget_impl`].
+#[tauri::command]
+pub async fn report_prefs_forget(
+    state: tauri::State<'_, Arc<AppState>>,
+    key: String,
+) -> AppResult<Vec<ReportPrefInfo>> {
+    crate::ipc::blocking(state.inner(), "report", move |state| {
+        report_prefs_forget_impl(state, &key)
+    })
+    .await
+}
+
 #[cfg(test)]
 mod tests {
     #![allow(clippy::unwrap_used, reason = "a test")]
@@ -221,5 +413,42 @@ mod tests {
         assert!(row.pinned);
         assert!(row.seen_ms.is_some() && row.opened_ms.is_some());
         report_wrong_impl(&state, "r1", 0, "api finished.", true).unwrap();
+    }
+
+    /// §6.2: a saved preference is read back and moves the report times;
+    /// a bad field saves nothing; Forget removes it.
+    #[test]
+    fn report_preferences_are_saved_checked_and_forgotten() {
+        use super::super::prefs::ReportPrefChange;
+        let dir = tempfile::tempdir().unwrap();
+        let state = crate::test_support::seven_sessions(dir.path());
+        let times = ReportPrefChange {
+            slot: "times".into(),
+            subject: None,
+            value: serde_json::json!({"at": ["08:00", "17:00"]}),
+        };
+        let rows = report_prefs_save_impl(&state, &[times]).unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].label, "Reports at 8 AM, 5 PM");
+        {
+            let storage = state.storage.lock().unwrap();
+            let slots = storage
+                .schedules()
+                .of_handler(super::super::slots::OWNER, super::super::slots::HANDLER)
+                .unwrap();
+            assert_eq!(slots.len(), 2, "the report times follow the preference");
+        }
+        let bad = ReportPrefChange {
+            slot: "daily_cap".into(),
+            subject: None,
+            value: serde_json::json!(40),
+        };
+        assert!(report_prefs_save_impl(&state, &[bad]).is_err());
+        assert!(report_prefs_forget_impl(&state, "not-a-key").is_err());
+        assert!(
+            report_prefs_forget_impl(&state, &rows[0].key)
+                .unwrap()
+                .is_empty()
+        );
     }
 }
