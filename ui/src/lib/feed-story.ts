@@ -333,8 +333,12 @@ export function attachmentOf(item: FeedItemInfo, follow: readonly FeedItemInfo[]
 /** AJ-E3708 R2: a turn post's excerpt of the agent's own words (its
  * opening, a caveat it states, git's line), quoted beside the story as the
  * mock's "last reply", unless the story already quotes those very words
- * (an answer's "replied “…”", a question's "Needs your call: “…”"). */
+ * (an answer's "replied “…”", a question's "Needs your call: “…”"), or
+ * the turn stopped at a limit (its story says the stop). */
 export function excerptOf(item: FeedItemInfo, parts: readonly StoryPart[]): Attachment | null {
+  // 0.5.5 J18: a turn its tool stopped at a limit has no last reply: the
+  // story says the stop, never words said on the way as the turn's answer.
+  if (item.facts.turn?.limit) return null;
   const text = item.facts.turn?.excerpt?.trim();
   if (!text) return null;
   const told = storyText(parts);

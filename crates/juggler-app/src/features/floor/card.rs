@@ -179,6 +179,7 @@ mod tests {
             redacted: 0,
             usage: None,
             linked_prs: Vec::new(),
+            limit: None,
         }
     }
 

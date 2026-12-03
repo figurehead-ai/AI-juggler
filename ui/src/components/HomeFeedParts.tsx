@@ -20,6 +20,7 @@ import { IconJuggler } from "./icons";
 import { appOfTool } from "../lib/app-of";
 import { clock } from "../lib/time-words";
 import { followUp, laterWords, type Attachment, type Changes, type PostAuthor, type StoryPart } from "../lib/feed-story";
+import { collapsedFollow } from "../lib/feed-follow";
 import type { FeedItemInfo } from "../lib/ipc/feed";
 
 /** The post's look, 0.5.5 (D-169, PAT-SURF-9): no panel, a row on the
@@ -217,9 +218,11 @@ export function PostThread({ from, follow, shownAll, onAll, onOpen, onPool }: {
   onOpen: (item: FeedItemInfo) => void;
   onPool: (item: FeedItemInfo) => void;
 }): JSX.Element {
-  const newest = follow.slice(-3);
-  const shown = shownAll ? follow : follow.filter((item) => newest.includes(item) || item.level >= 2);
-  const hidden = follow.length - shown.length;
+  // 0.5.5 J18: a run of the same words in a row is one line ("(3 times)").
+  const lines = collapsedFollow(follow);
+  const newest = lines.slice(-3);
+  const shown = shownAll ? lines : lines.filter((line) => newest.includes(line) || line.item.level >= 2);
+  const hidden = lines.filter((line) => !shown.includes(line)).reduce((sum, line) => sum + line.times, 0);
   return (
     <div className="mb-2 ml-0.5 flex flex-col gap-0.5 border-l-2 border-divider py-0.5 pl-3 text-meta text-ink-2" data-testid="feed-thread">
       {hidden > 0 && (
@@ -227,9 +230,10 @@ export function PostThread({ from, follow, shownAll, onAll, onOpen, onPool }: {
           {hidden} earlier {hidden === 1 ? "update" : "updates"}
         </button>
       )}
-      {shown.map((item) => (
+      {shown.map(({ item, times }) => (
         <p key={item.id} className="min-w-0" data-testid="feed-followup" data-level={item.level}>
           <span className="text-faint">{laterWords(item.at_ms, from)}</span> · <Story parts={followUp(item, item === follow[follow.length - 1])} onOpen={() => onOpen(item)} onPool={() => onPool(item)} />
+          {times > 1 && <span className="text-faint" data-testid="feed-followup-times"> ({times} times)</span>}
         </p>
       ))}
     </div>

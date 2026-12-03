@@ -320,6 +320,11 @@ export function HomeFeed({ stacked, now, actions, nameOf, facets, toReview, onRe
     review: (id) => latest.current.review(id),
     railOf: (item) => latest.current.railOf(item),
     sessionOf: (id) => latest.current.sessionOf?.(id) ?? null,
+    // 0.5.5 J18: Wait on a turn stopped at its limit: it is read.
+    waited: (item) => {
+      markRead([item.id]);
+      setRead(readIds());
+    },
   }), []);
   const open = cardActions.open;
   const digestActions: CardActions = { ...actions, open };

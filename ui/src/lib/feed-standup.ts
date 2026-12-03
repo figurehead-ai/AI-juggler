@@ -13,7 +13,8 @@
  *   of the session's title, the post starts with the verb and the title's
  *   chip moves to the post's meta line; otherwise "<chip>: <lead>".
  * - **The status at the end is code's:** Finished · Stopped halfway · Hit
- *   an error · Needs your call.
+ *   an error · Needs your call · (0.5.5 J18) "Stopped: hit its weekly
+ *   limit (resets …)", its tool's own record, never "Finished".
  * - **One session's turns** are one post with a thread while each turn
  *   follows the last within 2 h (`lib/feed-rollup`; 0.5.5 J2 amends this
  *   part's one post a period: a clock boundary no longer splits a
@@ -27,6 +28,7 @@
  */
 import { clock } from "./time-words";
 import { shippedClause } from "./feed-shipped";
+import { limitName, limitStopSentence, limitStopWords } from "./limit-stop-words";
 import type { StoryPart } from "./feed-story";
 import type { FeedItemInfo } from "./ipc/feed";
 
@@ -68,6 +70,13 @@ function bare(text: string): string {
   return text.trim().replace(/[.!…]+$/u, "").trim();
 }
 
+/** The agent's words quoted as a sentence: “Done.”; words cut short keep
+ * their "…" (0.5.5 J18: a cut never reads as a whole sentence). */
+function quote(text: string): string {
+  const said = text.trim();
+  return said.endsWith("…") ? `“${said}”` : `“${bare(said)}.”`;
+}
+
 function upperFirst(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
@@ -104,12 +113,14 @@ export function coversTitle(lead: string, title: string): boolean {
   return wanted.length > 0 && wanted.every((word) => said.has(word) || said.has(`${word}s`) || said.has(word.replace(/s$/u, "")));
 }
 
-/** How a turn ended, by code (never the model): Needs your call, Hit an
- * error, Stopped halfway, Finished. */
-export type Status = "asks" | "error" | "halfway" | "finished";
+/** How a turn ended, by code (never the model): Stopped at a limit, Needs
+ * your call, Hit an error, Stopped halfway, Finished. */
+export type Status = "limit" | "asks" | "error" | "halfway" | "finished";
 
 export function statusOf(item: Pick<FeedItemInfo, "kind" | "facts">): Status {
   const turn = item.facts.turn;
+  // J18: its tool stopped it at a limit: never "Finished".
+  if (turn?.limit) return "limit";
   if (turn?.question) return "asks";
   if (item.kind === "failed" || item.kind === "crashed" || turn?.failed_command || turn?.tests === "failed") return "error";
   if (turn?.not_done || turn?.undone) return "halfway";
@@ -117,9 +128,11 @@ export function statusOf(item: Pick<FeedItemInfo, "kind" | "facts">): Status {
 }
 
 /** The status, as the post's last sentence. */
-function statusWords(item: Pick<FeedItemInfo, "kind" | "facts">): string {
+function statusWords(item: Pick<FeedItemInfo, "kind" | "facts">, now: number = Date.now()): string {
   const turn = item.facts.turn;
   switch (statusOf(item)) {
+    case "limit":
+      return turn?.limit ? limitStopSentence(turn.limit, now) : "";
     case "asks":
       return `Needs your call: “${turn?.question ?? ""}”`;
     case "error":
@@ -188,13 +201,16 @@ function factsLead(item: Pick<FeedItemInfo, "facts">): { clause: string; files: 
   const files = item.facts.changes?.files ?? 0;
   const turn = item.facts.turn;
   if (files > 0) return { clause: `changed ${plural(files, "file")}`, files: true };
-  const said = turn?.said ? bare(turn.said) : null;
-  if (said && !turn?.question) return { clause: `replied “${said}.”`, files: false };
+  const said = turn?.said ? quote(turn.said) : null;
+  if (said && !turn?.question) return { clause: `replied ${said}`, files: false };
   // AJ-E3706: what it shipped leads when nothing else does.
   const shipped = shippedClause(turn?.shipped);
   if (shipped) return { clause: shipped, files: false, shipped: true };
-  return { clause: "ended a turn", files: false };
+  return { clause: ENDED, files: false };
 }
+
+/** The facts lead's last resort. */
+const ENDED = "ended a turn";
 
 /** A turn's post: its story, and the title when it moves to the meta
  * line (the lead said it). */
@@ -207,22 +223,41 @@ export interface Told {
   meta: string | null;
 }
 
+/** J18: the turn's tool stopped it at a limit and nothing else leads (no
+ * file changed, no reply, nothing shipped): the stop is its whole story. */
+export function limitOnly(item: Pick<FeedItemInfo, "kind" | "facts">): boolean {
+  return statusOf(item) === "limit" && doneLead(item.facts.turn?.said) === null && factsLead(item).clause === ENDED;
+}
+
+/** J18: a limit-only turn's lead ("stopped: hit its weekly limit (…)"). */
+function stopClause(item: Pick<FeedItemInfo, "facts">, now: number): string {
+  const limit = item.facts.turn?.limit;
+  return limit ? `stopped: ${limitStopWords(limit, now)}` : ENDED;
+}
+
 /** One turn's post (AJ-E3705 Part B). */
-export function turnStory(item: FeedItemInfo): Told {
+export function turnStory(item: FeedItemInfo, now: number = Date.now()): Told {
+  if (limitOnly(item)) {
+    // J18: "<chip> stopped: hit its weekly limit (resets Thu 11:00 AM)."
+    const clause = factsClause(item);
+    return { lead: [subject(item.subject), words(` ${stopClause(item, now)}.`)], rest: clause ? [words(` ${upperFirst(clause)}.`)] : [], meta: null };
+  }
   const said = doneLead(item.facts.turn?.said);
   const facts = said ? { clause: said, files: false } : factsLead(item);
   const covered = said !== null && item.subject !== "" && coversTitle(said, item.subject);
   const quoted = facts.clause.endsWith("”") && !("shipped" in facts && facts.shipped);
   const lead: StoryPart[] = covered ? [words(`${upperFirst(facts.clause)}.`)] : [subject(item.subject), words(`: ${facts.clause}${quoted ? "" : "."}`)];
   const clause = factsClause(item, !facts.files, !("shipped" in facts && facts.shipped));
-  const rest = [words(`${clause ? ` ${upperFirst(clause)}.` : ""} ${statusWords(item)}`)];
+  const rest = [words(`${clause ? ` ${upperFirst(clause)}.` : ""} ${statusWords(item, now)}`)];
   return { lead, rest, meta: covered ? item.subject : null };
 }
 
 /** A turn as a follow-up line under its session's post ("↳ 9:12 ·
  * Changed 6 files; the tests fail."). */
-export function turnLine(item: FeedItemInfo, newest = false): StoryPart[] {
+export function turnLine(item: FeedItemInfo, newest = false, now: number = Date.now()): StoryPart[] {
   const turn = item.facts.turn;
+  // J18: a turn stopped at a limit, with nothing else to say: the stop.
+  if (turn?.limit && limitOnly(item)) return [words(limitStopSentence(turn.limit, now))];
   // 0.5.3 H15: the thread's newest turn's question is its lead's status
   // ("Needs your call: …"); its own line says only that it stopped to ask.
   if (turn?.question) return [words(newest ? "Stopped to ask you." : `Asked you: “${turn.question}”`)];
@@ -231,7 +266,7 @@ export function turnLine(item: FeedItemInfo, newest = false): StoryPart[] {
   const text = typeof head === "string" ? head : head.clause;
   const clause = factsClause(item, typeof head === "string" || !head.files, typeof head === "string" || !head.shipped);
   const status = statusOf(item);
-  const tail = status === "error" ? ` ${statusWords(item)}` : status === "halfway" ? " Stopped halfway." : "";
+  const tail = status === "error" || status === "limit" ? ` ${statusWords(item, now)}` : status === "halfway" ? " Stopped halfway." : "";
   const end = text.endsWith("”") && (typeof head === "string" || !head.shipped) ? "" : ".";
   return [words(`${upperFirst(text)}${clause ? `; ${clause}` : ""}${clause ? "." : end}${tail}`)];
 }
@@ -275,9 +310,12 @@ export function periodWords(ms: number, now: number = Date.now()): string {
 export function threadStory(post: FeedItemInfo, follow: readonly FeedItemInfo[], now: number = Date.now()): Told {
   const newest = follow[follow.length - 1] ?? post;
   const said = doneLead(post.facts.turn?.said);
-  const first = said ?? factsLead(post).clause;
+  const first = limitOnly(post) ? stopClause(post, now) : (said ?? factsLead(post).clause);
   const lead = [words(`${upperFirst(periodWords(post.at_ms, now))}, ${follow.length + 1} turns on `), subject(post.subject), words(`: ${first}${first.endsWith("”") ? "" : "."}`)];
-  return { lead, rest: [words(` ${statusWords(newest)}`)], meta: null };
+  // J18: the newest turn's status, unless the lead said it word for word.
+  const status = statusWords(newest, now);
+  const again = status.toLowerCase() === `${first}.`.toLowerCase();
+  return { lead, rest: again ? [] : [words(` ${status}`)], meta: null };
 }
 
 // ---- the fallback ----------------------------------------------------------
@@ -313,6 +351,8 @@ export function fallbackStory(item: FeedItemInfo, now: number = Date.now()): Sto
 /** A session's state in a rollup's sentence, by code. */
 function rolledState(item: FeedItemInfo): string {
   switch (statusOf(item)) {
+    case "limit":
+      return ` hit its ${item.facts.turn?.limit ? limitName(item.facts.turn.limit) : "usage limit"}`;
     case "asks":
       return " asks you";
     case "error":

@@ -2,6 +2,7 @@
 import type { FeedShippedInfo } from "./FeedShippedInfo";
 import type { FeedTasksInfo } from "./FeedTasksInfo";
 import type { FeedToolInfo } from "./FeedToolInfo";
+import type { TurnLimitInfo } from "./TurnLimitInfo";
 
 /**
  * AJ-E3705: a turn as its transcript tells it, through the readers the
@@ -87,4 +88,10 @@ tasks?: FeedTasksInfo | null,
  * tool's own links (adapters that declare `SHIPPED`); none when it
  * shipped nothing that was read.
  */
-shipped?: FeedShippedInfo | null, };
+shipped?: FeedShippedInfo | null, 
+/**
+ * 0.5.5 J18: the tool stopped the turn at a limit (its own record,
+ * read by its adapter): a stop, said as a state ("stopped: hit its
+ * weekly limit"), never a reply; none when it didn't.
+ */
+limit?: TurnLimitInfo | null, };

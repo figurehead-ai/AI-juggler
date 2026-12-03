@@ -94,7 +94,9 @@ impl TurnEnd {
     /// index's live look says working or asking).
     #[must_use]
     pub const fn ended(&self, at_work: bool) -> bool {
-        !self.last || (self.on_words && !at_work)
+        // 0.5.5 J18: a turn the tool stopped at a limit ended there, even
+        // while its app still reads as at work.
+        !self.last || (self.on_words && (!at_work || self.facts.limit.is_some()))
     }
 }
 
@@ -458,7 +460,11 @@ fn facts_from(
     next_ms: Option<i64>,
     newest: bool,
 ) -> FeedTurnInfo {
-    if let Some(words) = super::excerpts::hook_words(path, at_ms, next_ms) {
+    // J18: a turn stopped at a limit has no reply: the hook's words for
+    // it are the limit's message, never the agent's.
+    if turn.limit.is_none()
+        && let Some(words) = super::excerpts::hook_words(path, at_ms, next_ms)
+    {
         turn.reply = Some(words);
     }
     let mut facts = facts_of(turn);
@@ -521,6 +527,7 @@ pub fn facts_of(turn: TurnRead) -> FeedTurnInfo {
         .map(|request| cap(guard(request).cleaned.trim(), REQUEST_MAX))
         .filter(|request| !request.is_empty());
     let runs = turn.runs.clone();
+    let limit = turn.limit.clone();
     let view = super::line::assemble(turn, None, false);
     let tests = view.as_ref().map_or_else(
         || runs.tests(None).map(|tests| tests.key().to_owned()),
@@ -571,6 +578,7 @@ pub fn facts_of(turn: TurnRead) -> FeedTurnInfo {
         test_runs: runs.test_runs,
         tasks: runs.tasks.map(FeedTasksInfo::from),
         shipped: super::dto::FeedShippedInfo::of(&runs.shipped),
+        limit,
     }
 }
 
@@ -648,3 +656,7 @@ pub(crate) mod stored_tests;
 #[cfg(test)]
 #[path = "turns_muse_tests.rs"]
 mod muse_tests;
+
+#[cfg(test)]
+#[path = "turns_limit_tests.rs"]
+mod limit_tests;

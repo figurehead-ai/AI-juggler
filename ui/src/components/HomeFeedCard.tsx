@@ -35,7 +35,8 @@ import { FeedSummary } from "./FeedSummary";
 import { exactWhen, feedWhen, rollupSentence, said, sentence } from "../lib/feed-words";
 import { attachmentOf, changesOf, excerptOf, postAuthor, story, type Attachment, type PostAuthor, type StoryPart } from "../lib/feed-story";
 import { stateOf, threadOf, type FeedCard, type FeedThing } from "../lib/feed-rollup";
-import { isTurnPost, ROLLUP_NAMED, rollupStory, threadStory, turnStory, type Told } from "../lib/feed-standup";
+import { isTurnPost, limitOnly, ROLLUP_NAMED, rollupStory, statusOf, threadStory, turnStory, type Told } from "../lib/feed-standup";
+import { LimitChoices } from "./HomeFeedLimit";
 import { needWord, type RailItem } from "../lib/rail-items";
 import { postHead } from "../lib/feed-post-head";
 import type { FeedItemInfo } from "../lib/ipc/feed";
@@ -54,6 +55,9 @@ export interface CardActions {
   /** The rail's row for a session it lists, live or ended (a digest's
    * lines name each as the rail does, in its state now: 0.5.2 G21). */
   sessionOf?: (sessionId: string) => RailItem | null;
+  /** 0.5.5 J18: the reader chose to wait for a limit's reset: the post
+   * is read (its dot clears). */
+  waited?: (item: FeedItemInfo) => void;
 }
 
 /** The kinds that are a session's ending (Home's e archives one). */
@@ -170,6 +174,9 @@ function reviewAskOf(card: Pick<FeedCard, "rolled">, post: FeedItemInfo, covers:
   const provider = post.author.provider;
   const seen = post.author.turn_ends ?? !post.author.desktop;
   if (card.rolled || !TURN_ENDS.has(post.kind) || !provider || !seen || !covers?.includes(provider)) return null;
+  // 0.5.5 J18: a turn its tool stopped at a limit before it did anything
+  // has nothing to review or summarise: its post says the stop.
+  if (limitOnly(post)) return null;
   const { session_id, account_id, conversation_id } = post.target;
   if (!session_id && !(account_id && conversation_id)) return null;
   return { session_id, account_id, conversation_id, until_ms: post.at_ms, ended: post.kind };
@@ -257,9 +264,11 @@ function excerptOfCard(card: FeedCard, post: FeedItemInfo, view: { parts: StoryP
 }
 
 /** A post's own action before Open: Mark reviewed on a finished
- * session's, a pull request card's link and look-up (AJ-E3706). */
+ * session's, a pull request card's link and look-up (AJ-E3706); a turn
+ * stopped at a limit, its choices (0.5.5 J18). */
 function extraOf(card: FeedCard, finished: string | null, actions: CardActions): JSX.Element | null {
   const item = card.head;
+  if (!card.rolled && item.level >= 2 && isTurnPost(item) && statusOf(item) === "limit") return <LimitChoices item={item} actions={actions} />;
   if (finished) return <Review sessionId={finished} subject={item.subject} onReview={actions.review} />;
   return !card.rolled && item.kind === "pr" ? <PrActions item={item} /> : null;
 }
