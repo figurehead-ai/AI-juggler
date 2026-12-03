@@ -34,7 +34,7 @@ fn stuck_after_applies_live_survives_a_restart_and_resets() {
     let quiet_builds = SessionPrefsInfo {
         stuck_after_minutes: 10,
         terminal_font_size: 14.0,
-        terminal_scrollback_lines: 20_000,
+        terminal_scrollback_lines: 8_000,
         // AJ-E1509: the always-on switches survive a restart too.
         restart_on_crash: true,
         keep_awake_on_power: false,
@@ -99,7 +99,14 @@ fn each_value_keeps_to_its_range() {
                 terminal_scrollback_lines: 100,
                 ..base.clone()
             },
-            "500 to 100000 lines",
+            "500 to 10000 lines",
+        ),
+        (
+            SessionPrefsInfo {
+                terminal_scrollback_lines: 20_000,
+                ..base.clone()
+            },
+            "500 to 10000 lines",
         ),
     ] {
         let refused = settings_policy::session_prefs_set_impl(&state, &prefs).unwrap_err();
@@ -111,4 +118,19 @@ fn each_value_keeps_to_its_range() {
         base
     );
     assert_eq!(state.heuristics.thresholds().stuck_no_output_secs, 300);
+}
+
+#[test]
+fn a_scrollback_saved_above_the_maximum_reads_as_the_maximum() {
+    // 0.5.5 J20: the range went up to 100,000 lines before; a value saved
+    // then reads as 10,000, never more than the setting now offers.
+    assert_eq!(settings_policy::scrollback_in_range(Some(100_000)), 10_000);
+    assert_eq!(settings_policy::scrollback_in_range(Some(10_001)), 10_000);
+    assert_eq!(settings_policy::scrollback_in_range(Some(10_000)), 10_000);
+    assert_eq!(settings_policy::scrollback_in_range(Some(7_000)), 7_000);
+    assert_eq!(settings_policy::scrollback_in_range(Some(100)), 500);
+    assert_eq!(
+        settings_policy::scrollback_in_range(None),
+        settings_policy::TERMINAL_SCROLLBACK_DEFAULT
+    );
 }

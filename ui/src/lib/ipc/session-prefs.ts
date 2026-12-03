@@ -22,7 +22,7 @@ export const SESSION_PREFS_DEFAULT: SessionPrefsInfo = {
 export const SESSION_PREFS_RANGE = {
   stuck_after_minutes: [1, 120],
   terminal_font_size: [9, 24],
-  terminal_scrollback_lines: [500, 100_000],
+  terminal_scrollback_lines: [500, 10_000],
 } as const;
 
 /** Fired on window with the saved prefs: open terminals apply them live. */

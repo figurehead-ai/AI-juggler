@@ -277,7 +277,7 @@ export function SessionsSettingsCard(): JSX.Element {
                 icon={IconScrollback}
                 label="Scrollback"
                 unit="lines"
-                hint="Lines each terminal keeps above the screen. More lines use more memory."
+                hint="Lines each terminal keeps above the screen, at most 10,000 (about 20 MB for each terminal)."
                 value={prefs.terminal_scrollback_lines}
                 step={500}
                 range={SESSION_PREFS_RANGE.terminal_scrollback_lines}
