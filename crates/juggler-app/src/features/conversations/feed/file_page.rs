@@ -7,10 +7,10 @@
 use std::path::Path;
 
 use juggler_adapter::stored_turns::StoredWindow;
-use juggler_adapters::conversation_feed::{Layout, Lines};
+use juggler_adapters::conversation_feed::{FeedTurn, Layout, Lines};
 use juggler_adapters::last_turns::{Back, scan_back};
 
-use super::dto::{EarlierPageInfo, turn_info};
+use super::dto::{EarlierPageInfo, TurnInfo, turn_info};
 use super::{PAGE_MAX, generation_of, stored_page, template};
 
 /// The `max` turns (at most [`PAGE_MAX`]) before `before` in the
@@ -36,9 +36,24 @@ pub fn read_page(path: &Path, before: Option<u64>, max: usize) -> EarlierPageInf
             None => EarlierPageInfo::without("unreadable"),
         };
     }
-    match scan_back(path, before, max, &template(Lines::Session)) {
+    from_back(
+        scan_back(path, before, max, &template(Lines::Session)),
+        |file| generation_of(path, file, 0),
+        turn_info,
+    )
+}
+
+/// A backward read's page as the page is given it (a followed one's
+/// earlier pages too): its turns as `info` makes them, under the read's
+/// generation (`generation` from the file read), or why there are none.
+pub(super) fn from_back<E>(
+    read: Result<Back, E>,
+    generation: impl FnOnce(u64) -> u32,
+    info: impl Fn(&FeedTurn, u32, bool, Layout) -> TurnInfo,
+) -> EarlierPageInfo {
+    match read {
         Ok(Back::Page(page)) => {
-            let generation = generation_of(path, page.file, 0);
+            let generation = generation(page.file);
             let layout = page.log.layout();
             EarlierPageInfo {
                 state: "shown".to_owned(),
@@ -47,7 +62,7 @@ pub fn read_page(path: &Path, before: Option<u64>, max: usize) -> EarlierPageInf
                     .log
                     .turns()
                     .iter()
-                    .map(|turn| turn_info(turn, generation, false, layout))
+                    .map(|turn| info(turn, generation, false, layout))
                     .collect(),
                 earlier: page.log.earlier(),
             }

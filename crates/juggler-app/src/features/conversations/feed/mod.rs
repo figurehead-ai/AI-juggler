@@ -789,24 +789,11 @@ impl Feeds {
                 None => EarlierPageInfo::without("unreadable"),
             };
         };
-        match scan_back(&path, Some(before), max.clamp(1, PAGE_MAX), &log) {
-            Ok(Back::Page(page)) => {
-                let layout = page.log.layout();
-                EarlierPageInfo {
-                    state: "shown".to_owned(),
-                    generation,
-                    turns: page
-                        .log
-                        .turns()
-                        .iter()
-                        .map(|turn| priced(turn, layout))
-                        .collect(),
-                    earlier: page.log.earlier(),
-                }
-            }
-            Ok(Back::Compressed) => EarlierPageInfo::without("compressed"),
-            Err(_) => EarlierPageInfo::without("unreadable"),
-        }
+        file_page::from_back(
+            scan_back(&path, Some(before), max.clamp(1, PAGE_MAX), &log),
+            |_| generation,
+            |turn, _, _, layout| priced(turn, layout),
+        )
     }
 
     /// One pass: each followed feed's changes read and sent, leases that

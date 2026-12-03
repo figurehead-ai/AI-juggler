@@ -415,6 +415,7 @@ command conversations_call_detail(result_line)     # a transcript offset (lines/
 command conversations_call_detail(subscription)    # in-process counter, fetch_add from 0/1: one per event, never near 2^53
 command conversations_earlier(before)              # a transcript offset (lines/bytes), < 2^53
 command conversations_earlier(subscription)        # in-process counter, fetch_add from 0/1: one per event, never near 2^53
+command instance_replay_page(before)                # a transcript offset (lines/bytes), < 2^53
 command conversations_image(line)                 # a transcript offset (lines/bytes), < 2^53
 command conversations_image(subscription)         # in-process counter, fetch_add from 0/1: one per event, never near 2^53
 command conversations_image_save(line)            # a transcript offset (lines/bytes), < 2^53
