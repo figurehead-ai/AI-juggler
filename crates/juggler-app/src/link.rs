@@ -417,6 +417,8 @@ impl ReplayStore for SettingsReplayStore {
 /// What a paired machine asks this Mac to do (AJ-E707, AJ-E711): split
 /// from this file (the size budget).
 mod here;
+mod listener;
+use listener::bind_listener;
 
 // ------------------------------------------------------- node handlers
 
@@ -1315,27 +1317,6 @@ pub fn resume_if_enabled(state: Arc<AppState>) {
                 }
             });
     }
-}
-
-/// Opens the Fleet listener: the port this Mac used last, else the
-/// edition's preferred port, else any free one.
-async fn bind_listener(last_port: Option<u16>) -> std::io::Result<tokio::net::TcpListener> {
-    // Retried briefly: right after Link off the old listener may not be
-    // released yet, and falling back to another port would strand peers
-    // paired by address.
-    if let Some(port) = last_port.filter(|port| *port != 0) {
-        for _ in 0..10 {
-            if let Ok(listener) = tokio::net::TcpListener::bind(("0.0.0.0", port)).await {
-                return Ok(listener);
-            }
-            // poll: re-binding the last port after Link off; 10 tries, 2 s at most
-            tokio::time::sleep(Duration::from_millis(200)).await;
-        }
-    }
-    if let Ok(listener) = tokio::net::TcpListener::bind(("0.0.0.0", preferred_port())).await {
-        return Ok(listener);
-    }
-    tokio::net::TcpListener::bind(("0.0.0.0", 0)).await
 }
 
 fn start(state: &Arc<AppState>) -> AppResult<()> {
