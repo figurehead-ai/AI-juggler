@@ -15,7 +15,8 @@ import { readKept, keep } from "./local-store";
 import { listeners } from "./listeners";
 import { botAsk, botClear, botNewTopic, botPage, botStop, previewScope, type BotTopicInfo, type BotTurnInfo } from "./ipc/bot";
 import { errorText } from "./bridge";
-import { scopeRefs } from "./bot-refs";
+import { scopeRef, type BotRef } from "./bot-refs";
+import { forgetSteps } from "./bot-harness";
 import type { BotScope } from "../types/generated/BotScope";
 import { trimmedBot, type BotGapPage } from "./bot-kept";
 import { loadLater, showNewestBot } from "./bot-reread";
@@ -66,6 +67,8 @@ export interface BotPending {
   ask: string;
   question: string;
   scope: BotScope | null;
+  /** ADR-0040 §7: its chips. */
+  refs: BotRef[];
   at_ms: number;
   /** Stop was pressed; the answer is ending. */
   stopping: boolean;
@@ -78,6 +81,8 @@ export interface BotState {
   docking: BotDocking | null;
   draft: string;
   scope: BotScope | null;
+  /** ADR-0040 §7: the box's chips, by kind and id (a door's scope too). */
+  refs: BotRef[];
   /** Oldest first. */
   turns: BotTurnInfo[];
   topics: BotTopicInfo[];
@@ -112,6 +117,7 @@ const INITIAL: BotState = {
   docking: null,
   draft: "",
   scope: null,
+  refs: [],
   turns: [],
   topics: [],
   more: false,
@@ -195,6 +201,7 @@ export function openBot(scope?: BotScope | null): void {
   const next: Partial<BotState> = { mode: state.mode === "page" ? "page" : "panel", focusKey: state.focusKey + 1 };
   if (scope !== undefined) next.scope = scope;
   else if (!state.loaded && state.scope === null) next.scope = previewScope();
+  if (next.scope !== undefined) next.refs = next.scope ? [scopeRef(next.scope)] : [];
   set(next);
   void loadNewest();
 }
@@ -252,7 +259,7 @@ export function startDraft(draft: string): void {
 
 /** × on the chip: ask about everything. */
 export function widenScope(): void {
-  set({ scope: null, focusKey: state.focusKey + 1 });
+  set({ scope: null, refs: [], focusKey: state.focusKey + 1 });
 }
 
 export function setWidth(width: number): void {
@@ -315,10 +322,13 @@ export async function ask(question?: string, again?: AskAgain): Promise<BotTurnI
   const words = (question ?? state.draft).trim();
   if (!words || state.asking) return null;
   const scope = again ? again.scope : state.scope;
-  const pending: BotPending = { ask: askId(), question: words, scope, at_ms: Date.now(), stopping: false };
-  set({ asking: true, pending, error: null, draft: question === undefined ? "" : state.draft });
+  const refs = again ? (again.scope ? [scopeRef(again.scope)] : []) : state.refs;
+  const pending: BotPending = { ask: askId(), question: words, scope, refs, at_ms: Date.now(), stopping: false };
+  // ADR-0040 §7: the chips go with the question (its bubble shows them).
+  set({ asking: true, pending, error: null, draft: question === undefined ? "" : state.draft, refs: again ? state.refs : [] });
   try {
-    const turn = await botAsk(again ? { question: words, scope: again.scope, refs: scopeRefs(again.scope), again: again.turn } : { question: words, scope, refs: scopeRefs(scope) }, pending.ask);
+    const turn = await botAsk(again ? { question: words, scope: again.scope, refs, again: again.turn } : { question: words, scope, refs }, pending.ask);
+    forgetSteps(pending.ask);
     // 0.5.2 G31: the chip goes with this ask (the turn keeps it); a
     // follow-up that refers back keeps it on the backend's side, any other
     // question asks about everything (a reminder was drafted about the
@@ -332,7 +342,8 @@ export async function ask(question?: string, again?: AskAgain): Promise<BotTurnI
     if (turn.memory) window.dispatchEvent(new Event(MEMORY_CHANGED));
     return turn;
   } catch (cause) {
-    set({ asking: false, pending: null, error: errorText(cause), draft: question === undefined ? words : state.draft });
+    forgetSteps(pending.ask);
+    set({ asking: false, pending: null, error: errorText(cause), draft: question === undefined ? words : state.draft, refs: again ? state.refs : refs });
     return null;
   }
 }
@@ -368,7 +379,7 @@ export function markWrong(id: string, flagged: boolean): void {
 export async function newTopic(): Promise<void> {
   try {
     const topic = await botNewTopic();
-    set({ topics: mergeTopics(state.topics, [topic]), turns: [], gap: [], above: 0, more: state.more || state.turns.length > 0 || state.gap.length > 0, anchor: null, find: null, scope: null, focusKey: state.focusKey + 1 });
+    set({ topics: mergeTopics(state.topics, [topic]), turns: [], gap: [], above: 0, more: state.more || state.turns.length > 0 || state.gap.length > 0, anchor: null, find: null, scope: null, refs: [], focusKey: state.focusKey + 1 });
   } catch (cause) {
     set({ error: errorText(cause) });
   }
@@ -386,3 +397,4 @@ export function patchBot(next: Partial<BotState>): void {
 }
 
 export { closeFind, findWords, openFind, stepMatch } from "./bot-find";
+export { attachRef, removeRef } from "./bot-chips";

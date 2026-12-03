@@ -575,6 +575,12 @@ pub fn listed(state: &Arc<AppState>, of: super::count::Of) -> Option<Listed> {
 /// The user's Apps (`apps::users_apps`), each by the name the rail gives
 /// it.
 fn apps(state: &Arc<AppState>) -> Vec<String> {
+    app_rows(state).into_iter().map(|(_, name)| name).collect()
+}
+
+/// The user's Apps (`apps::users_apps`), each by its id and the name the
+/// rail gives it.
+pub fn app_rows(state: &Arc<AppState>) -> Vec<(String, String)> {
     let counted = crate::features::apps::counted_profile_folders(state).unwrap_or_default();
     let names = crate::features::subscriptions::app_accounts::app_names(state);
     let Ok(storage) = state.storage.lock() else {
@@ -592,11 +598,13 @@ fn apps(state: &Arc<AppState>) -> Vec<String> {
     crate::features::apps::users_apps(stored, &in_use, &counted)
         .into_iter()
         .map(|app| {
-            app.label
+            let name = app
+                .label
                 .clone()
                 .filter(|l| !l.trim().is_empty())
                 .or_else(|| names.get(&app.id).cloned())
-                .unwrap_or_else(|| app.tool.clone())
+                .unwrap_or_else(|| app.tool.clone());
+            (app.id, name)
         })
         .collect()
 }

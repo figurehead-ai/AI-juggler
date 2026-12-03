@@ -170,7 +170,7 @@ pub(crate) fn stop() -> Stop {
     Stop::at(Instant::now() + Duration::from_secs(5))
 }
 
-fn cx<'a>(
+pub(crate) fn cx<'a>(
     reads: &'a dyn Reads,
     refs: &'a RefTable,
     stop: &'a Stop,

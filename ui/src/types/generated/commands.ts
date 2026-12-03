@@ -22,9 +22,12 @@ import type { ApprovalInfo } from "./ApprovalInfo";
 import type { AskInfo } from "./AskInfo";
 import type { BackupExportInfo } from "./BackupExportInfo";
 import type { BotAskInput } from "./BotAskInput";
+import type { BotCard } from "./BotCard";
 import type { BotCountInfo } from "./BotCountInfo";
 import type { BotFoundInfo } from "./BotFoundInfo";
+import type { BotJobInfo } from "./BotJobInfo";
 import type { BotMemoriesInfo } from "./BotMemoriesInfo";
+import type { BotMentionInfo } from "./BotMentionInfo";
 import type { BotPageInfo } from "./BotPageInfo";
 import type { BotStepLineInfo } from "./BotStepLineInfo";
 import type { BotTopicInfo } from "./BotTopicInfo";
@@ -460,12 +463,18 @@ export interface Commands {
   bot_job_start: { args: { turn: string }; result: string };
   /** Write features::bot::commands::bot_job_stop */
   bot_job_stop: { args: { job: string }; result: boolean };
+  /** Read features::bot::job_list::bot_jobs_live */
+  bot_jobs_live: { args: Record<string, never>; result: BotJobInfo[] };
   /** Read features::bot::commands::bot_memories */
   bot_memories: { args: Record<string, never>; result: BotMemoriesInfo };
+  /** Read features::bot::mention::bot_mention */
+  bot_mention: { args: { query: string; page: PageRequest }; result: Page<BotMentionInfo> };
   /** Write features::bot::commands::bot_new_topic */
   bot_new_topic: { args: Record<string, never>; result: BotTopicInfo };
   /** Read features::bot::commands::bot_page */
   bot_page: { args: { page: PageRequest }; result: BotPageInfo };
+  /** Read features::bot::report_card::bot_report_rule */
+  bot_report_rule: { args: { key: string }; result: BotCard | null };
   /** Read features::bot::commands::bot_run_steps */
   bot_run_steps: { args: { run: string; page: PageRequest }; result: Page<BotStepLineInfo> };
   /** Read features::bot::search::bot_search */

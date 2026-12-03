@@ -5,7 +5,7 @@
  * in one line, Watch / Change… / Cancel, the "acts only" line, and the
  * line once it is set. One look for both cards (ui-consistency).
  */
-import { useEffect, useState, type JSX, type ReactNode } from "react";
+import { useEffect, useState, type JSX, type ReactNode, type SVGProps } from "react";
 import { IconClose } from "../icons-controls";
 import { IconShield } from "../icons";
 import { IconEye, IconMoon } from "./bot-icons";
@@ -32,11 +32,11 @@ export function useQuietLine(): string | null {
 }
 
 /** The card: its eyebrow, its close, and what it holds. */
-export function ConfirmShell({ label, testId, onClose, children, cardRef }: { label: string; testId: string; onClose: () => void; children: ReactNode; cardRef?: (node: HTMLElement | null) => void }): JSX.Element {
+export function ConfirmShell({ label, testId, onClose, children, cardRef, eyebrow = WORDS.confirmEyebrow }: { label: string; testId: string; onClose: () => void; children: ReactNode; cardRef?: (node: HTMLElement | null) => void; eyebrow?: string }): JSX.Element {
   return (
     <section ref={cardRef} aria-label={label} className="flex flex-col gap-3 rounded-[14px] bg-[color-mix(in_srgb,var(--color-accent)_6%,var(--color-surface))] p-3.5 inset-ring-1 inset-ring-hairline/75 [[data-theme=dark]_&]:bg-[color-mix(in_srgb,var(--color-accent)_9%,var(--color-surface))]" data-testid={testId}>
       <div className="flex items-center gap-2">
-        <span className="grow text-label font-semibold tracking-[.07em] text-accent-hi uppercase">{WORDS.confirmEyebrow}</span>
+        <span className="grow text-label font-semibold tracking-[.07em] text-accent-hi uppercase">{eyebrow}</span>
         <button type="button" className="grid size-6 place-items-center rounded-lg text-muted outline-none hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent/60" title={WORDS.cancel} aria-label={WORDS.cancel} onClick={onClose}>
           <IconClose width={14} height={14} aria-hidden="true" />
         </button>
@@ -76,13 +76,14 @@ export function ConfirmNotes({ problem, quiet, error }: { problem: string | null
 }
 
 /** Watch / Change… / Cancel, then the "acts only" line. */
-export function ConfirmFoot({ canWatch, onWatch, onChange, changeExpanded, onCancel, testPrefix = "bot-watch" }: { canWatch: boolean; onWatch: () => void; onChange: () => void; changeExpanded?: boolean; onCancel: () => void; testPrefix?: string }): JSX.Element {
+export function ConfirmFoot({ canWatch, onWatch, onChange, changeExpanded, onCancel, testPrefix = "bot-watch", confirm = { label: WORDS.watchButton, icon: IconEye } }: { canWatch: boolean; onWatch: () => void; onChange: () => void; changeExpanded?: boolean; onCancel: () => void; testPrefix?: string; confirm?: { label: string; icon: (props: SVGProps<SVGSVGElement>) => JSX.Element } }): JSX.Element {
+  const Mark = confirm.icon;
   return (
     <>
       <div className="flex items-center gap-2">
         <button type="button" disabled={!canWatch} className="inline-flex h-7 items-center gap-1.5 rounded-lg bg-accent-fill px-2.5 text-meta font-medium text-white outline-none focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-50 disabled:shadow-none" onClick={onWatch} data-testid={`${testPrefix}-confirm`}>
-          <IconEye width={14} height={14} aria-hidden="true" />
-          {WORDS.watchButton}
+          <Mark width={14} height={14} aria-hidden="true" />
+          {confirm.label}
         </button>
         <button type="button" aria-expanded={changeExpanded} className="inline-flex h-7 items-center rounded-lg bg-surface-2 px-2.5 text-meta font-medium text-ink inset-ring-1 inset-ring-hairline outline-none hover:bg-surface-3 focus-visible:ring-2 focus-visible:ring-accent/60" onClick={onChange} data-testid={`${testPrefix}-change`}>
           {WORDS.change}

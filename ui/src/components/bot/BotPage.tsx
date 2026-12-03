@@ -15,6 +15,7 @@ import { BotConversation } from "./BotConversation";
 import { BotComposer } from "./BotComposer";
 import { BotEmpty, BotSetup } from "./BotEmpty";
 import { BotEngineBadge, BotFindBar, BotMenu } from "./BotHead";
+import { useRunChanges } from "../../lib/bot-harness";
 import { useBotEngine } from "../../lib/bot-engine";
 import { BotMemories } from "./BotMemories";
 import { BotClearSheet, BotForgetHost } from "./BotSheets";
@@ -22,10 +23,12 @@ import { IconBookmark, IconBot, IconCollapse, IconEye, IconFolder, IconSearch } 
 import { WORDS } from "../../lib/bot-words";
 import { backToPanel, leftPage, openFind, pageOpened, useBot } from "../../lib/bot-store";
 import { useMemories } from "../../lib/bot-memory";
-import { isShown, useAiJob } from "../../lib/ai-availability";
+import { isShown, useAiJob, useAiJobs } from "../../lib/ai-availability";
+import { reportsState } from "../../lib/bot-reports";
+import { BotReports, REPORTS } from "./BotReports";
 import { watchesNewest, type WatchLine } from "../../lib/ipc/watches";
 
-type Tab = "conversation" | "memory";
+type Tab = "conversation" | "reports" | "memory";
 
 function SideCard({ title, link, onLink, children }: { title: string; link?: string; onLink?: () => void; children: JSX.Element | JSX.Element[] | null }): JSX.Element {
   return (
@@ -100,6 +103,15 @@ export function BotPage({ onBack }: { onBack: () => void }): JSX.Element {
   const ready = isShown(job);
   // AJ-E3825: the engine starts lazily when Bot opens with an AI chosen.
   useBotEngine(ready);
+  // ADR-0040 §6.5: steps and jobs heard while Bot shows.
+  useRunChanges(ready);
+  // ADR-0042 §10.4: the Reports topic, only while reports are written.
+  const reports = reportsState(useAiJobs()).shown && ready;
+  // A reply asked from the Reports topic is answered in the conversation.
+  const asking = bot.pending !== null;
+  useEffect(() => {
+    if (asking && tab === "reports") setTab("conversation");
+  }, [asking, tab]);
   useEffect(() => {
     pageOpened();
     const toMemory = () => setTab("memory");
@@ -131,6 +143,7 @@ export function BotPage({ onBack }: { onBack: () => void }): JSX.Element {
           onChange={setTab}
           segments={[
             { value: "conversation", label: WORDS.tabConversation },
+            ...(reports ? [{ value: "reports" as const, label: REPORTS.tab }] : []),
             { value: "memory", label: `${WORDS.tabMemory} ${info?.items.length ?? ""}`.trim() },
           ]}
           testId="bot-tabs"
@@ -153,6 +166,8 @@ export function BotPage({ onBack }: { onBack: () => void }): JSX.Element {
       </div>
       {tab === "memory" ? (
         <BotMemories />
+      ) : tab === "reports" && reports ? (
+        <BotReports now={now} onReply={() => setTab("conversation")} />
       ) : (
         <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_308px] gap-x-7 max-[1180px]:grid-cols-1">
           <section className="flex min-h-0 flex-col overflow-hidden rounded-2xl bg-surface inset-ring-1 inset-ring-hairline/75" aria-label={WORDS.tabConversation}>

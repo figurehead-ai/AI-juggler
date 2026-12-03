@@ -69,6 +69,10 @@ pub struct Meta {
     /// it once the user sets it (no words: the reminder keeps its own).
     #[serde(default)]
     pub remind: Option<BotPastReminder>,
+    /// ADR-0040 §3.3: the card the answer offered (checked by code; ids,
+    /// codes and code's labels, no model words).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub card: Option<super::dto::BotCard>,
 }
 
 /// A row as kept: no agent words, no then/now marks.
@@ -215,5 +219,6 @@ pub fn turn_info(
         details: meta.details,
         watch_draft: None,
         past_reminder: meta.remind,
+        card: meta.card.filter(|_| !turn.redacted),
     }
 }

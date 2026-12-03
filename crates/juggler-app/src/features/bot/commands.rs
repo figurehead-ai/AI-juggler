@@ -46,7 +46,7 @@ fn written_on(state: &AppState) -> bool {
 
 /// The current topic's turns, newest first (at most `limit`): none when
 /// a New topic was started after the newest turn.
-fn topic_turns(
+pub(super) fn topic_turns(
     state: &AppState,
     limit: u32,
 ) -> AppResult<Vec<juggler_core::storage::memory::Turn>> {
@@ -922,6 +922,12 @@ pub async fn bot_stop(ask: String) -> AppResult<bool> {
 /// The app, kept by the first job command (ADR-0040 §6.5): before a
 /// window asked about a run, no one listens and nothing is pushed.
 static WINDOW: std::sync::OnceLock<tauri::AppHandle> = std::sync::OnceLock::new();
+
+/// A window asked about runs (the live jobs' list): from here on it is
+/// told as they change.
+pub(super) fn listening(app: tauri::AppHandle) {
+    let _ = WINDOW.set(app);
+}
 
 /// A run took a step or changed state: the window is told
 /// (`AppEvent::BotRunChanged`), when one asked about runs.

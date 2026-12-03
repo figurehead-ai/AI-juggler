@@ -713,6 +713,84 @@ pub struct BotTurnInfo {
     #[serde(default)]
     #[ts(optional = nullable)]
     pub past_reminder: Option<BotPastReminder>,
+    /// ADR-0040 §3.3: the card the answer offers for the user's click (a
+    /// run's draft, checked by code); nothing happens until they click.
+    #[serde(default)]
+    #[ts(optional = nullable)]
+    pub card: Option<BotCard>,
+}
+
+/// ADR-0040 §3.3 and §6.3, ADR-0042 §6.2: a run's draft, carried to the
+/// window as its confirm card. It writes nothing: only the user's click
+/// runs the existing command (`bot_job_start`, `reports_prefs_save`).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, ts_rs::TS)]
+#[serde(rename_all = "snake_case", tag = "card")]
+#[ts(export, export_to = "../../../ui/src/types/generated/")]
+pub enum BotCard {
+    /// "This needs longer. Keep working on it in the background?": the
+    /// job's goal is the turn's question, never model text.
+    BackgroundJob,
+    /// Report preferences, each change checked by code
+    /// (`reports::prefs::check`) before the card is shown.
+    ReportPrefs {
+        /// The changes, as Save sends them.
+        changes: Vec<crate::features::reports::prefs::ReportPrefChange>,
+        /// Each change's setting name, code's words ("Reports only about
+        /// web-app").
+        labels: Vec<String>,
+    },
+}
+
+/// ADR-0040 §6, §10: a background job the user started, as its topic and
+/// Bot's header show it (`bot_jobs_live`). Ids, states and numbers; its
+/// goal is the user's own question.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, ts_rs::TS)]
+#[ts(export, export_to = "../../../ui/src/types/generated/")]
+pub struct BotJobInfo {
+    /// Its id (Stop names it).
+    pub id: String,
+    /// The turn it was started from.
+    pub turn: String,
+    /// Its topic.
+    pub conversation_id: String,
+    /// The user's question.
+    pub goal: String,
+    /// `queued`, `running` or `paused`.
+    pub state: String,
+    /// When it was started.
+    #[ts(type = "number")]
+    pub started_ms: i64,
+    /// Model steps taken so far.
+    pub steps: u32,
+    /// Its budget's model steps.
+    pub steps_max: u32,
+    /// Distinct records read so far.
+    pub records: u32,
+}
+
+/// ADR-0040 §7: one line of the `＠` picker: a record a chip can name,
+/// by kind and id, with the words that place it ("Session · Claude app ·
+/// web-app").
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, ts_rs::TS)]
+#[ts(export, export_to = "../../../ui/src/types/generated/")]
+pub struct BotMentionInfo {
+    /// What it names.
+    pub kind: crate::features::ai::tools::RefKind,
+    /// Its id.
+    pub id: String,
+    /// Its name, as the chip shows it.
+    pub name: String,
+    /// Where it is, code's words (its App and project; an Account's
+    /// room), when known.
+    pub place: Option<String>,
+    /// Suggested: already in this topic, or needing the user now.
+    pub suggested: bool,
+    /// A session's App, for its own logo read at run time.
+    pub app_id: Option<String>,
+    /// A session's tool (`claude`, `codex`, …).
+    pub provider: Option<String>,
+    /// A session in a desktop app (else a CLI).
+    pub desktop: bool,
 }
 
 /// 0.5.2 G30: a reminder turn as it ended: the reminder set from it (its

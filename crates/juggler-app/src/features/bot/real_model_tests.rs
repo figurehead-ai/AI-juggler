@@ -172,7 +172,43 @@ fn run(
         }
     }
     service.release();
+    // The gate's loop run (ADR-0040 §11): counted and printed, never a
+    // failed test (the single-shot run is the gate's verdict).
+    let counted = LOOP_RUN.with(|run| {
+        run.get().map(|(passed, asked)| {
+            let n = questions.len();
+            run.set(Some((passed + n - fails.len(), asked + n)));
+        })
+    });
+    if counted.is_some() {
+        for fail in &fails {
+            println!("loop-fail: {fail}");
+        }
+        return;
+    }
     assert!(fails.is_empty(), "not real answers:\n{}", fails.join("\n"));
+}
+
+thread_local! {
+    /// The loop run's (passed, asked), while it runs.
+    static LOOP_RUN: std::cell::Cell<Option<(usize, usize)>> = const { std::cell::Cell::new(None) };
+}
+
+/// ADR-0040 §11 and §13 step 15: the gate's three sets (the first five,
+/// D-160's seven, the fourteen counts) asked through the agent loop on
+/// this Mac's Apple model, with the same pass rules. `bot_agent` turns on
+/// by default only when every one passes; until then the count is the
+/// report's.
+#[test]
+#[ignore = "needs the built helper and Apple Intelligence on; ADR-0040's loop run"]
+fn bot_answers_the_gate_through_the_loop_on_the_real_model() {
+    crate::features::bot::run_turn::force_loop();
+    LOOP_RUN.with(|run| run.set(Some((0, 0))));
+    bot_answers_real_questions_through_the_real_model();
+    bot_answers_now_this_computer_and_usage_on_the_real_model();
+    bot_counts_every_kind_on_the_real_model();
+    let (passed, asked) = LOOP_RUN.with(std::cell::Cell::get).unwrap_or_default();
+    println!("case loop: {passed} of {asked} gate answers passed through the agent loop");
 }
 
 #[test]
@@ -397,6 +433,47 @@ fn bot_counts_every_kind_on_the_real_model() {
             && !bare_label
             && !wrong_verb
     });
+}
+
+/// 0.5.5 J22 (§5): the capability-coverage matrix on the real engine,
+/// on the counting fixture: each cell asked in a topic of its own and
+/// scored by code: an answer (not refused, not failed), and for a
+/// wrong-kind negative, no sentence naming a kind it forbids. Printed one
+/// JSON line a cell and counted; the count is the report's (the bar is
+/// research §5.3's 95 %, measured here first, never lowered).
+#[test]
+#[ignore = "needs the built helper and Apple Intelligence on; 0.5.5 J22's matrix"]
+fn bot_answers_the_capability_matrix_on_the_real_model() {
+    let (_dir, state, service) = count_fixture();
+    let cells = crate::features::bot::matrix::cells();
+    let mut passed = 0;
+    for cell in &cells {
+        let asked = ask(&state, &service, &cell.question);
+        let named =
+            crate::features::ai::kinds::named(&crate::features::bot::check::words(&asked.words));
+        let strays: Vec<&str> = named
+            .iter()
+            .map(|k| crate::features::ai::kinds::spec(*k).key)
+            .filter(|k| cell.forbidden.contains(k))
+            .collect();
+        let answered = matches!(
+            asked.outcome,
+            BotOutcome::Answered | BotOutcome::General | BotOutcome::Rows
+        ) || (asked.outcome == BotOutcome::DontKnow && !asked.words.is_empty());
+        let ok = answered && strays.is_empty();
+        if ok {
+            passed += 1;
+        }
+        println!(
+            "{}",
+            serde_json::json!({ "cell": cell.kind, "type": cell.qtype, "matrix": cell.question, "verdict": if ok { "pass" } else { "fail" }, "strays": strays })
+        );
+    }
+    service.release();
+    println!(
+        "case matrix: {passed} of {} capability cells answered on their kind",
+        cells.len()
+    );
 }
 
 /// AJ-E3832 R6 (ADR-0038 §5): the world model on the real engine. A name

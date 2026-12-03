@@ -160,6 +160,10 @@ pub struct Holds {
 /// J22 §3.3: the reads every step offers.
 pub const CORE: [&str; 3] = ["search_records", "count", "get_record"];
 
+/// The routed tools a question's own words ask for, offered ahead of
+/// the ones its chips bring in.
+pub const ASKED_FIRST: [&str; 3] = ["pool_messages", "settings_read", "draft_report_prefs"];
+
 /// J22 §3.3: the most tools routed in besides [`CORE`].
 pub const ROUTED_MAX: usize = 2;
 
@@ -184,6 +188,16 @@ pub fn offer(
         // core reads, at most two routed by code (the refs held first,
         // then the asked kinds' own tools), and `answer`.
         let mut routed: Vec<&str> = Vec::new();
+        // What the question's own words ask for comes first: a pool's
+        // messages, the settings, a report setting to draft.
+        routed.extend(
+            holds
+                .routes
+                .iter()
+                .flatten()
+                .copied()
+                .filter(|name| ASKED_FIRST.contains(name)),
+        );
         if has(RefKind::FeedItem) {
             routed.extend(["feed_item", "history"]);
         }
@@ -209,9 +223,9 @@ pub fn offer(
             }
         }
         for spec in registry.specs() {
-            let draft = spec.access == crate::features::ai::tools::Access::Draft;
-            let wanted =
-                CORE.contains(&spec.name) || chosen.contains(&spec.name) || (draft && holds.drafts);
+            // A Draft tool only when routed in (ADR-0042 §6.2: a question
+            // about how Bot reports), never all of them on every step.
+            let wanted = CORE.contains(&spec.name) || chosen.contains(&spec.name);
             if wanted && usable(spec.name) {
                 offered.push(of_spec(spec));
             }

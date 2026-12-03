@@ -157,6 +157,35 @@ pub trait Reads: Send + Sync {
         Ok((Vec::new(), Vec::new()))
     }
 
+    /// 0.5.5 J22: a pool's newest messages, newest first, at most
+    /// `limit`: (thread, sender, epoch ms, words), read without marking
+    /// anything read (`messages::views::peek`). None by default.
+    ///
+    /// # Errors
+    ///
+    /// The messages can't be read.
+    fn pool_messages(
+        &self,
+        pool: &str,
+        limit: u32,
+    ) -> Result<Vec<(String, String, i64, String)>, ToolError> {
+        let _ = (pool, limit);
+        Ok(Vec::new())
+    }
+
+    /// 0.5.5 J22: an allowed list of the user's settings in `area`
+    /// (`notifications`, `privacy`, `ai` or `all`), one code-written line
+    /// each: switches, hours and levels; never a path, a key or anything
+    /// secret (the maintainer, 2026-12-03). None by default.
+    ///
+    /// # Errors
+    ///
+    /// The settings can't be read.
+    fn settings(&self, area: &str) -> Result<Vec<String>, ToolError> {
+        let _ = area;
+        Ok(Vec::new())
+    }
+
     /// What the world model connects to `query` and the records `about`
     /// (ADR-0038: gyrus seed, expand, rank), one line each: kind, name,
     /// why.

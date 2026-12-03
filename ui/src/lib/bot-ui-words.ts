@@ -15,6 +15,8 @@ export const WORDS = {
   iconTip: "Bot",
   placeholder: "Ask about your sessions, tasks, pools or usage…",
   placeholderAbout: (name: string) => `Ask about ${name}…`,
+  placeholderPost: "Ask about this post…",
+  placeholderThese: "Ask about these…",
   askLabel: "Ask",
   plusLabel: "More ways to ask",
   newTopic: "New topic",

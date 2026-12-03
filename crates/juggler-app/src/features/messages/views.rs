@@ -295,6 +295,48 @@ pub fn thread(
     })
 }
 
+/// One message as a read-only peek gives it (0.5.5 J22's
+/// `pool_messages`): who wrote it, when, in which thread, its words.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PeekedMessage {
+    /// The thread's subject.
+    pub thread: String,
+    /// The sender's name when it was sent.
+    pub sender: String,
+    /// When, epoch ms.
+    pub at_ms: i64,
+    /// Its words (secrets were withheld when it was sent).
+    pub body: String,
+}
+
+/// A pool's newest messages, newest first, at most `limit`, from its
+/// newest threads: **read-only**, unlike [`thread`] (which marks the
+/// messages to the user read as the thread view opens). Bot's
+/// `pool_messages` reads through this, so asking about a pool never
+/// changes what the user has read.
+///
+/// # Errors
+///
+/// Storage failures.
+pub fn peek(state: &Arc<AppState>, pool_id: &str, limit: u32) -> AppResult<Vec<PeekedMessage>> {
+    let storage = lock_storage_arc(state)?;
+    let repo = storage.messages();
+    let mut out: Vec<PeekedMessage> = Vec::new();
+    for thread in repo.threads(Some(pool_id), None, None, 4)? {
+        for message in repo.thread_messages(&thread.id, None, limit)? {
+            out.push(PeekedMessage {
+                thread: thread.subject.clone(),
+                sender: message.sender_name,
+                at_ms: message.created_at,
+                body: message.body,
+            });
+        }
+    }
+    out.sort_by_key(|m| std::cmp::Reverse(m.at_ms));
+    out.truncate(usize::try_from(limit).unwrap_or(usize::MAX));
+    Ok(out)
+}
+
 /// The user writes to a member or the pool: a person's word (it resets
 /// the thread's hops and reopens it), delivered with Deliver.
 ///

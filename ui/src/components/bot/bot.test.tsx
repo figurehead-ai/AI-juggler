@@ -300,23 +300,23 @@ describe("the scope chip", () => {
     seed("lookup");
     act(() => openBot({ kind: "session", id: "s-api", name: "api", sessions: [] }));
     render(<BotPanelBody onClear={() => undefined} onMemories={() => undefined} />);
-    expect((screen.getByTestId("bot-scope-chip"))?.textContent ?? '').toContain("About: api");
+    expect(screen.getByTestId("bot-ref-chip").textContent).toContain("api");
     expect(screen.getByTestId("bot-input").getAttribute("placeholder")).toBe("Ask about api…");
     await act(async () => {
       await ask("What did it change today?");
     });
     const asked: unknown = window.__AIJ_BOT__?.calls?.filter(([c]) => c === "bot_ask").at(-1)?.[1];
     expect(Reflect.get(Object(Reflect.get(Object(asked), "scope")), "id")).toBe("s-api");
+    expect(Reflect.get(Object(asked), "refs")).toEqual([{ kind: "session", id: "s-api", name: "api", at: 0 }]);
     // 0.5.2 G31: the chip goes with its ask; the next question asks about
     // everything (a follow-up that refers back keeps it, backend-side).
-    expect(screen.queryByTestId("bot-scope-chip")).toBeNull();
+    expect(screen.queryByTestId("bot-ref-chip")).toBeNull();
     await act(async () => {
       await ask("Anything else stuck?");
     });
     const widened: unknown = window.__AIJ_BOT__?.calls?.filter(([c]) => c === "bot_ask").at(-1)?.[1];
     expect(Reflect.get(Object(widened), "scope")).toBeNull();
   });
-
 });
 
 describe("acting needs a confirm card", () => {

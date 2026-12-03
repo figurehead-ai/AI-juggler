@@ -306,7 +306,9 @@ pub fn start_on(state: &Arc<AppState>, turn_id: &str, model: Option<String>) -> 
                 kind: RunKind::Background.word(),
                 parent_id: None,
                 conversation_id: &turn.topic,
-                turn_id: None,
+                // The turn it answers until its result is posted (then
+                // that turn's): the window shows the job under it.
+                turn_id: Some(turn_id),
                 state: "queued",
                 goal: &goal,
                 refs: &serde_json::to_string(&chips).unwrap_or_else(|_| "[]".to_owned()),

@@ -21,9 +21,6 @@ uncalled scan_cancel
 uncalled sessions_list_alias
 uncalled usage_source_health
 uncalled validation_dogfood_record
-uncalled bot_job_start  # 2026-12-03: called by the "keep working in the background?" card, harness steps 17–19, next in 0.5.5's order; its window wrapper returns with that card and this line goes
-uncalled bot_job_stop  # 2026-12-03: as bot_job_start (harness steps 17–19); remove when that card lands
-uncalled reports_prefs_save  # 2026-12-03: called by the report-preferences confirm card in Bot (ADR-0042 §6.2), which lands with Bot's confirm cards in runs (harness steps 17–19); remove when that card lands
 unbounded learning_get  # bounded: at most 200 observed preferences (one per subject and group the derivation supports)
 unbounded learning_forget  # bounded: as learning_get
 unbounded learning_forget_all  # bounded: as learning_get (empty after it)
@@ -37,6 +34,7 @@ unbounded bot_find  # bounded: at most 500 turn ids (FIND_MAX), the find bar's m
 unbounded bot_memories  # bounded: at most 200 stated memories a kind (LISTED), the user's own words
 unbounded bot_page  # bounded: a Page of turns (PageRequest, 20 unless asked, at most 50 as storage reads them) and the topics that begin within it
 unbounded ai_broker_status  # bounded: at most 20 waiters listed (WAITING_SHOWN, the rest a count) and at most two paused lanes (AJ-E3835)
+unbounded bot_jobs_live  # bounded: at most 20 live background jobs (job_list::LIVE_LISTED), each one started by the user's Start
 unbounded bot_search  # bounded: at most 8 rows in all (lookup::SHOWN), split by kind; its pools only those rows' own
 unbounded account_import  # bounded: one import's notes and top-level folders
 unbounded sign_ins_list  # bounded: at most 16 sign-ins (sign_ins::MOST), the newest kept
@@ -308,6 +306,7 @@ unbounded conversations_find  # bounded: at most 500 lines a call (find::HITS_MA
 unbounded reply_caps  # bounded: one session's caps; its `/` list at most 200 commands a folder, four folders (claude_commands::PER_FOLDER) (AJ-E3403)
 unbounded reply_files  # bounded: at most 30 files (files::HITS_MAX) (AJ-E3403)
 # 0.5.5 J20: a `Page` command some UI caller reads only the first page of, and why one page is all it shows.
+first-page bot_mention  # the ＠ picker shows one page of at most 8 lines; typing narrows it ("N more: type to find them", the pickers rule)
 first-page notifications_mutes  # a pool's inspector counts the mutes in one page of 200; the list itself pages (NoticeMutes)
 first-page notifications_page  # the notice openers find a need in the one shared page of 200 needs (A1, A3)
 first-page pools_members  # the Pools screen's cards show a pool's first CARD_MEMBERS members (W19)

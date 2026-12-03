@@ -41,6 +41,19 @@ pub fn routes(question: &str) -> [Option<&'static str>; 3] {
     if reading.environment {
         routes.extend(["machine_status", "clock_env"]);
     }
+    // ADR-0042 §6.2: a question about Bot's reports may change how they
+    // work (drafted for the user's Save) or ask how they work now.
+    if about_reports(question) {
+        routes.extend(["draft_report_prefs", "report_prefs"]);
+    }
+    // 0.5.5 J22: a question about messages in a pool reads them.
+    if about_messages(question) {
+        routes.push("pool_messages");
+    }
+    // 0.5.5 J22: a question about the user's settings reads the allowed list.
+    if about_settings(question) {
+        routes.push("settings_read");
+    }
     for kind in kinds_of(question) {
         routes.extend(kinds::spec(kind).routes.iter().copied());
     }
@@ -53,6 +66,48 @@ pub fn routes(question: &str) -> [Option<&'static str>; 3] {
         }
     }
     out
+}
+
+/// Whether `question` is about Bot's reports ("only web-app in my
+/// reports", "keine Berichte vor 9").
+#[must_use]
+pub fn about_reports(question: &str) -> bool {
+    crate::features::bot::check::words(question)
+        .iter()
+        .any(|w| {
+            matches!(
+                w.as_str(),
+                "report" | "reports" | "bericht" | "berichte" | "berichten"
+            )
+        })
+}
+
+/// Whether `question` is about the messages between a pool's members.
+#[must_use]
+pub fn about_messages(question: &str) -> bool {
+    crate::features::bot::check::words(question)
+        .iter()
+        .any(|w| {
+            matches!(
+                w.as_str(),
+                "message" | "messages" | "nachricht" | "nachrichten"
+            )
+        })
+}
+
+/// Whether `question` is about the user's settings ("are my quiet hours
+/// on", "is Last messages on", "welche Einstellungen").
+#[must_use]
+pub fn about_settings(question: &str) -> bool {
+    let words = crate::features::bot::check::words(question);
+    let has = |w: &str| words.iter().any(|x| x == w);
+    has("setting")
+        || has("settings")
+        || has("einstellung")
+        || has("einstellungen")
+        || (has("quiet") && has("hours"))
+        || (has("last") && has("messages"))
+        || has("notifications")
 }
 
 /// The capability card's section of a step.

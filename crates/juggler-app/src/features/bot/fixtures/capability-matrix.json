@@ -1,0 +1,1344 @@
+[
+  {
+    "kind": "accounts",
+    "qtype": "count",
+    "question": "How many accounts are there?",
+    "resolves": {
+      "by": "kind",
+      "is": "accounts"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "accounts",
+    "qtype": "list",
+    "question": "List my accounts.",
+    "resolves": {
+      "by": "kind",
+      "is": "accounts"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "accounts",
+    "qtype": "which",
+    "question": "Which account changed most recently?",
+    "resolves": {
+      "by": "kind",
+      "is": "accounts"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "accounts",
+    "qtype": "state",
+    "question": "Is any account stuck right now?",
+    "resolves": {
+      "by": "kind",
+      "is": "accounts"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "accounts",
+    "qtype": "when",
+    "question": "When did my last account change?",
+    "resolves": {
+      "by": "kind",
+      "is": "accounts"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "accounts",
+    "qtype": "how_to",
+    "question": "How do I add a account?",
+    "resolves": {
+      "by": "route",
+      "is": "guide"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "accounts",
+    "qtype": "find",
+    "question": "Find the account called web.",
+    "resolves": {
+      "by": "kind",
+      "is": "accounts"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "apps",
+    "qtype": "count",
+    "question": "How many apps are there?",
+    "resolves": {
+      "by": "kind",
+      "is": "apps"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "apps",
+    "qtype": "list",
+    "question": "List my apps.",
+    "resolves": {
+      "by": "kind",
+      "is": "apps"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "apps",
+    "qtype": "which",
+    "question": "Which app changed most recently?",
+    "resolves": {
+      "by": "kind",
+      "is": "apps"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "apps",
+    "qtype": "state",
+    "question": "Is any app stuck right now?",
+    "resolves": {
+      "by": "kind",
+      "is": "apps"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "apps",
+    "qtype": "when",
+    "question": "When did my last app change?",
+    "resolves": {
+      "by": "kind",
+      "is": "apps"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "apps",
+    "qtype": "how_to",
+    "question": "How do I add a app?",
+    "resolves": {
+      "by": "route",
+      "is": "guide"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "apps",
+    "qtype": "find",
+    "question": "Find the app called web.",
+    "resolves": {
+      "by": "kind",
+      "is": "apps"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "projects",
+    "qtype": "count",
+    "question": "How many projects are there?",
+    "resolves": {
+      "by": "kind",
+      "is": "projects"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "projects",
+    "qtype": "list",
+    "question": "List my projects.",
+    "resolves": {
+      "by": "kind",
+      "is": "projects"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "projects",
+    "qtype": "which",
+    "question": "Which project changed most recently?",
+    "resolves": {
+      "by": "kind",
+      "is": "projects"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "projects",
+    "qtype": "state",
+    "question": "Is any project stuck right now?",
+    "resolves": {
+      "by": "kind",
+      "is": "projects"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "projects",
+    "qtype": "when",
+    "question": "When did my last project change?",
+    "resolves": {
+      "by": "kind",
+      "is": "projects"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "projects",
+    "qtype": "how_to",
+    "question": "How do I add a project?",
+    "resolves": {
+      "by": "route",
+      "is": "guide"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "projects",
+    "qtype": "find",
+    "question": "Find the project called web.",
+    "resolves": {
+      "by": "kind",
+      "is": "projects"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "sessions",
+    "qtype": "count",
+    "question": "How many sessions are there?",
+    "resolves": {
+      "by": "kind",
+      "is": "sessions"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "sessions",
+    "qtype": "list",
+    "question": "List my sessions.",
+    "resolves": {
+      "by": "kind",
+      "is": "sessions"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "sessions",
+    "qtype": "which",
+    "question": "Which session changed most recently?",
+    "resolves": {
+      "by": "kind",
+      "is": "sessions"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "sessions",
+    "qtype": "state",
+    "question": "Is any session stuck right now?",
+    "resolves": {
+      "by": "kind",
+      "is": "sessions"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "sessions",
+    "qtype": "when",
+    "question": "When did my last session change?",
+    "resolves": {
+      "by": "kind",
+      "is": "sessions"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "sessions",
+    "qtype": "how_to",
+    "question": "How do I add a session?",
+    "resolves": {
+      "by": "route",
+      "is": "guide"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "sessions",
+    "qtype": "find",
+    "question": "Find the session called web.",
+    "resolves": {
+      "by": "kind",
+      "is": "sessions"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "tasks",
+    "qtype": "count",
+    "question": "How many tasks are there?",
+    "resolves": {
+      "by": "kind",
+      "is": "tasks"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "tasks",
+    "qtype": "list",
+    "question": "List my tasks.",
+    "resolves": {
+      "by": "kind",
+      "is": "tasks"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "tasks",
+    "qtype": "which",
+    "question": "Which task changed most recently?",
+    "resolves": {
+      "by": "kind",
+      "is": "tasks"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "tasks",
+    "qtype": "state",
+    "question": "Is any task stuck right now?",
+    "resolves": {
+      "by": "kind",
+      "is": "tasks"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "tasks",
+    "qtype": "when",
+    "question": "When did my last task change?",
+    "resolves": {
+      "by": "kind",
+      "is": "tasks"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "tasks",
+    "qtype": "how_to",
+    "question": "How do I add a task?",
+    "resolves": {
+      "by": "route",
+      "is": "guide"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "tasks",
+    "qtype": "find",
+    "question": "Find the task called web.",
+    "resolves": {
+      "by": "kind",
+      "is": "tasks"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "pools",
+    "qtype": "count",
+    "question": "How many pools are there?",
+    "resolves": {
+      "by": "kind",
+      "is": "pools"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "pools",
+    "qtype": "list",
+    "question": "List my pools.",
+    "resolves": {
+      "by": "kind",
+      "is": "pools"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "pools",
+    "qtype": "which",
+    "question": "Which pool changed most recently?",
+    "resolves": {
+      "by": "kind",
+      "is": "pools"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "pools",
+    "qtype": "state",
+    "question": "Is any pool stuck right now?",
+    "resolves": {
+      "by": "kind",
+      "is": "pools"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "pools",
+    "qtype": "when",
+    "question": "When did my last pool change?",
+    "resolves": {
+      "by": "kind",
+      "is": "pools"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "pools",
+    "qtype": "how_to",
+    "question": "How do I add a pool?",
+    "resolves": {
+      "by": "route",
+      "is": "guide"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "pools",
+    "qtype": "find",
+    "question": "Find the pool called web.",
+    "resolves": {
+      "by": "kind",
+      "is": "pools"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "watches",
+    "qtype": "count",
+    "question": "How many watches are there?",
+    "resolves": {
+      "by": "kind",
+      "is": "watches"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "watches",
+    "qtype": "list",
+    "question": "List my watches.",
+    "resolves": {
+      "by": "kind",
+      "is": "watches"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "watches",
+    "qtype": "which",
+    "question": "Which watch changed most recently?",
+    "resolves": {
+      "by": "kind",
+      "is": "watches"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "watches",
+    "qtype": "state",
+    "question": "Is any watch stuck right now?",
+    "resolves": {
+      "by": "kind",
+      "is": "watches"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "watches",
+    "qtype": "when",
+    "question": "When did my last watch change?",
+    "resolves": {
+      "by": "kind",
+      "is": "watches"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "watches",
+    "qtype": "how_to",
+    "question": "How do I add a watch?",
+    "resolves": {
+      "by": "route",
+      "is": "guide"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "watches",
+    "qtype": "find",
+    "question": "Find the watch called web.",
+    "resolves": {
+      "by": "kind",
+      "is": "watches"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "reminders",
+    "qtype": "count",
+    "question": "How many reminders are there?",
+    "resolves": {
+      "by": "kind",
+      "is": "reminders"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "reminders",
+    "qtype": "list",
+    "question": "List my reminders.",
+    "resolves": {
+      "by": "kind",
+      "is": "reminders"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "reminders",
+    "qtype": "which",
+    "question": "Which reminder changed most recently?",
+    "resolves": {
+      "by": "kind",
+      "is": "reminders"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "reminders",
+    "qtype": "when",
+    "question": "When did my last reminder change?",
+    "resolves": {
+      "by": "kind",
+      "is": "reminders"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "reminders",
+    "qtype": "how_to",
+    "question": "How do I add a reminder?",
+    "resolves": {
+      "by": "route",
+      "is": "guide"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "reminders",
+    "qtype": "find",
+    "question": "Find the reminder called web.",
+    "resolves": {
+      "by": "kind",
+      "is": "reminders"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "moves",
+    "qtype": "count",
+    "question": "How many moves are there?",
+    "resolves": {
+      "by": "kind",
+      "is": "moves"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "moves",
+    "qtype": "list",
+    "question": "List my moves.",
+    "resolves": {
+      "by": "kind",
+      "is": "moves"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "moves",
+    "qtype": "which",
+    "question": "Which move changed most recently?",
+    "resolves": {
+      "by": "kind",
+      "is": "moves"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "moves",
+    "qtype": "when",
+    "question": "When did my last move change?",
+    "resolves": {
+      "by": "kind",
+      "is": "moves"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "moves",
+    "qtype": "how_to",
+    "question": "How do I add a move?",
+    "resolves": {
+      "by": "route",
+      "is": "guide"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "processes",
+    "qtype": "count",
+    "question": "How many processes are there?",
+    "resolves": {
+      "by": "kind",
+      "is": "processes"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "processes",
+    "qtype": "list",
+    "question": "List my processes.",
+    "resolves": {
+      "by": "kind",
+      "is": "processes"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "processes",
+    "qtype": "which",
+    "question": "Which process changed most recently?",
+    "resolves": {
+      "by": "kind",
+      "is": "processes"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "processes",
+    "qtype": "state",
+    "question": "Is any process stuck right now?",
+    "resolves": {
+      "by": "kind",
+      "is": "processes"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "macs",
+    "qtype": "count",
+    "question": "How many macs are there?",
+    "resolves": {
+      "by": "kind",
+      "is": "macs"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "macs",
+    "qtype": "list",
+    "question": "List my macs.",
+    "resolves": {
+      "by": "kind",
+      "is": "macs"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "macs",
+    "qtype": "which",
+    "question": "Which mac changed most recently?",
+    "resolves": {
+      "by": "kind",
+      "is": "macs"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "macs",
+    "qtype": "state",
+    "question": "Is any mac stuck right now?",
+    "resolves": {
+      "by": "kind",
+      "is": "macs"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "macs",
+    "qtype": "how_to",
+    "question": "How do I add a mac?",
+    "resolves": {
+      "by": "route",
+      "is": "guide"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "macs",
+    "qtype": "find",
+    "question": "Find the mac called web.",
+    "resolves": {
+      "by": "kind",
+      "is": "macs"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "accounts",
+    "qtype": "negative",
+    "question": "How many accounts do I have?",
+    "resolves": {
+      "by": "kind",
+      "is": "accounts"
+    },
+    "forbidden": [
+      "apps",
+      "projects",
+      "sessions",
+      "tasks",
+      "pools",
+      "watches",
+      "reminders",
+      "moves",
+      "processes",
+      "macs"
+    ],
+    "source": "generated"
+  },
+  {
+    "kind": "apps",
+    "qtype": "negative",
+    "question": "How many apps do I have?",
+    "resolves": {
+      "by": "kind",
+      "is": "apps"
+    },
+    "forbidden": [
+      "accounts",
+      "projects",
+      "tasks",
+      "pools",
+      "watches",
+      "reminders",
+      "moves",
+      "processes",
+      "macs"
+    ],
+    "source": "generated"
+  },
+  {
+    "kind": "projects",
+    "qtype": "negative",
+    "question": "How many projects do I have?",
+    "resolves": {
+      "by": "kind",
+      "is": "projects"
+    },
+    "forbidden": [
+      "accounts",
+      "apps",
+      "watches",
+      "reminders",
+      "moves",
+      "processes",
+      "macs"
+    ],
+    "source": "generated"
+  },
+  {
+    "kind": "sessions",
+    "qtype": "negative",
+    "question": "How many sessions do I have?",
+    "resolves": {
+      "by": "kind",
+      "is": "sessions"
+    },
+    "forbidden": [
+      "accounts",
+      "apps",
+      "projects",
+      "tasks",
+      "pools",
+      "watches",
+      "reminders",
+      "moves",
+      "processes",
+      "macs"
+    ],
+    "source": "generated"
+  },
+  {
+    "kind": "tasks",
+    "qtype": "negative",
+    "question": "How many tasks do I have?",
+    "resolves": {
+      "by": "kind",
+      "is": "tasks"
+    },
+    "forbidden": [
+      "accounts",
+      "apps",
+      "projects",
+      "sessions",
+      "watches",
+      "reminders",
+      "moves",
+      "processes",
+      "macs"
+    ],
+    "source": "generated"
+  },
+  {
+    "kind": "pools",
+    "qtype": "negative",
+    "question": "How many pools do I have?",
+    "resolves": {
+      "by": "kind",
+      "is": "pools"
+    },
+    "forbidden": [
+      "accounts",
+      "apps",
+      "projects",
+      "sessions",
+      "watches",
+      "reminders",
+      "moves",
+      "processes",
+      "macs"
+    ],
+    "source": "generated"
+  },
+  {
+    "kind": "watches",
+    "qtype": "negative",
+    "question": "How many watches do I have?",
+    "resolves": {
+      "by": "kind",
+      "is": "watches"
+    },
+    "forbidden": [
+      "accounts",
+      "apps",
+      "projects",
+      "tasks",
+      "pools",
+      "reminders",
+      "moves",
+      "processes",
+      "macs"
+    ],
+    "source": "generated"
+  },
+  {
+    "kind": "reminders",
+    "qtype": "negative",
+    "question": "How many reminders do I have?",
+    "resolves": {
+      "by": "kind",
+      "is": "reminders"
+    },
+    "forbidden": [
+      "accounts",
+      "apps",
+      "projects",
+      "sessions",
+      "tasks",
+      "pools",
+      "watches",
+      "moves",
+      "processes",
+      "macs"
+    ],
+    "source": "generated"
+  },
+  {
+    "kind": "moves",
+    "qtype": "negative",
+    "question": "How many moves do I have?",
+    "resolves": {
+      "by": "kind",
+      "is": "moves"
+    },
+    "forbidden": [
+      "apps",
+      "projects",
+      "tasks",
+      "pools",
+      "watches",
+      "reminders",
+      "processes",
+      "macs"
+    ],
+    "source": "generated"
+  },
+  {
+    "kind": "processes",
+    "qtype": "negative",
+    "question": "How many processes do I have?",
+    "resolves": {
+      "by": "kind",
+      "is": "processes"
+    },
+    "forbidden": [
+      "accounts",
+      "apps",
+      "projects",
+      "tasks",
+      "pools",
+      "watches",
+      "reminders",
+      "moves",
+      "macs"
+    ],
+    "source": "generated"
+  },
+  {
+    "kind": "macs",
+    "qtype": "negative",
+    "question": "How many macs do I have?",
+    "resolves": {
+      "by": "kind",
+      "is": "macs"
+    },
+    "forbidden": [
+      "accounts",
+      "apps",
+      "projects",
+      "tasks",
+      "pools",
+      "watches",
+      "reminders",
+      "moves",
+      "processes"
+    ],
+    "source": "generated"
+  },
+  {
+    "kind": "accounts",
+    "qtype": "count",
+    "question": "Wie viele konten gibt es?",
+    "resolves": {
+      "by": "kind",
+      "is": "accounts"
+    },
+    "forbidden": [],
+    "source": "german"
+  },
+  {
+    "kind": "apps",
+    "qtype": "list",
+    "question": "Zeige meine apps.",
+    "resolves": {
+      "by": "kind",
+      "is": "apps"
+    },
+    "forbidden": [],
+    "source": "german"
+  },
+  {
+    "kind": "projects",
+    "qtype": "count",
+    "question": "Wie viele projekte gibt es?",
+    "resolves": {
+      "by": "kind",
+      "is": "projects"
+    },
+    "forbidden": [],
+    "source": "german"
+  },
+  {
+    "kind": "sessions",
+    "qtype": "list",
+    "question": "Zeige meine sitzungen.",
+    "resolves": {
+      "by": "kind",
+      "is": "sessions"
+    },
+    "forbidden": [],
+    "source": "german"
+  },
+  {
+    "kind": "tasks",
+    "qtype": "count",
+    "question": "Wie viele aufgaben gibt es?",
+    "resolves": {
+      "by": "kind",
+      "is": "tasks"
+    },
+    "forbidden": [],
+    "source": "german"
+  },
+  {
+    "kind": "pools",
+    "qtype": "list",
+    "question": "Zeige meine pools.",
+    "resolves": {
+      "by": "kind",
+      "is": "pools"
+    },
+    "forbidden": [],
+    "source": "german"
+  },
+  {
+    "kind": "watches",
+    "qtype": "count",
+    "question": "Wie viele watches gibt es?",
+    "resolves": {
+      "by": "kind",
+      "is": "watches"
+    },
+    "forbidden": [],
+    "source": "german"
+  },
+  {
+    "kind": "moves",
+    "qtype": "count",
+    "question": "Wie viele umzüge gibt es?",
+    "resolves": {
+      "by": "kind",
+      "is": "moves"
+    },
+    "forbidden": [],
+    "source": "german"
+  },
+  {
+    "kind": "processes",
+    "qtype": "list",
+    "question": "Zeige meine prozesse.",
+    "resolves": {
+      "by": "kind",
+      "is": "processes"
+    },
+    "forbidden": [],
+    "source": "german"
+  },
+  {
+    "kind": "setting",
+    "qtype": "routed",
+    "question": "What are my quiet hours settings?",
+    "resolves": {
+      "by": "route",
+      "is": "settings_read"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "setting",
+    "qtype": "routed",
+    "question": "Is Last messages on?",
+    "resolves": {
+      "by": "route",
+      "is": "settings_read"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "setting",
+    "qtype": "routed",
+    "question": "Which settings do I have for notifications?",
+    "resolves": {
+      "by": "route",
+      "is": "settings_read"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "setting",
+    "qtype": "routed",
+    "question": "Welche Einstellungen habe ich?",
+    "resolves": {
+      "by": "route",
+      "is": "settings_read"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "pool_message",
+    "qtype": "routed",
+    "question": "What are the latest messages in the Team pool?",
+    "resolves": {
+      "by": "route",
+      "is": "pool_messages"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "pool_message",
+    "qtype": "routed",
+    "question": "Who wrote the last message in my pool?",
+    "resolves": {
+      "by": "route",
+      "is": "pool_messages"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "pool_message",
+    "qtype": "routed",
+    "question": "Summarize the messages between the agents in my pool.",
+    "resolves": {
+      "by": "route",
+      "is": "pool_messages"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "usage",
+    "qtype": "routed",
+    "question": "Which accounts are out of usage?",
+    "resolves": {
+      "by": "route",
+      "is": "account_usage"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "usage",
+    "qtype": "routed",
+    "question": "Which account has the most room left?",
+    "resolves": {
+      "by": "route",
+      "is": "account_usage"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "usage",
+    "qtype": "routed",
+    "question": "When does my weekly usage reset?",
+    "resolves": {
+      "by": "route",
+      "is": "account_usage"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "this_mac",
+    "qtype": "routed",
+    "question": "how much memory this machine has ?",
+    "resolves": {
+      "by": "route",
+      "is": "machine_status"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "this_mac",
+    "qtype": "routed",
+    "question": "Is this Mac busy right now?",
+    "resolves": {
+      "by": "route",
+      "is": "machine_status"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "report",
+    "qtype": "routed",
+    "question": "Only web-app in my reports, and no reports before 9.",
+    "resolves": {
+      "by": "route",
+      "is": "draft_report_prefs"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "report",
+    "qtype": "routed",
+    "question": "Keep my reports short.",
+    "resolves": {
+      "by": "route",
+      "is": "draft_report_prefs"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "report",
+    "qtype": "routed",
+    "question": "What did the last report say?",
+    "resolves": {
+      "by": "route",
+      "is": "draft_report_prefs"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "guide",
+    "qtype": "routed",
+    "question": "How do I make a pool?",
+    "resolves": {
+      "by": "route",
+      "is": "guide"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "guide",
+    "qtype": "routed",
+    "question": "How do I switch a session to another account?",
+    "resolves": {
+      "by": "route",
+      "is": "guide"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "guide",
+    "qtype": "routed",
+    "question": "Wie kann ich eine Erinnerung setzen?",
+    "resolves": {
+      "by": "route",
+      "is": "guide"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "pools",
+    "qtype": "reported",
+    "question": "How many pools are there?",
+    "resolves": {
+      "by": "kind",
+      "is": "pools"
+    },
+    "forbidden": [],
+    "source": "J21"
+  },
+  {
+    "kind": "accounts",
+    "qtype": "reported",
+    "question": "How many accounts are there in total?",
+    "resolves": {
+      "by": "kind",
+      "is": "accounts"
+    },
+    "forbidden": [],
+    "source": "J16"
+  },
+  {
+    "kind": "accounts",
+    "qtype": "reported",
+    "question": "Which accounts are out of usage?",
+    "resolves": {
+      "by": "kind",
+      "is": "accounts"
+    },
+    "forbidden": [],
+    "source": "AJ-E3836"
+  },
+  {
+    "kind": "machine_status",
+    "qtype": "reported",
+    "question": "how much memory this machine has ?",
+    "resolves": {
+      "by": "route",
+      "is": "machine_status"
+    },
+    "forbidden": [],
+    "source": "AJ-E3836"
+  }
+]

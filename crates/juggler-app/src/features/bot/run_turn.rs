@@ -11,9 +11,11 @@
 //! steps ([`BotModel::runs_steps`]), when no `BotStep` row fits its
 //! window, or with `bot_agent` turned off.
 //!
-//! **Draft tools aren't offered to a question's run here**
-//! ([`RunCx::drafts`] off, D-127): the requests they draft for are drafted
-//! by code before the loop, so a run's draft would have no card to fill.
+//! **A run's draft is its turn's card** (ADR-0040 §3.3): a Draft tool is
+//! offered only when the question routes it in (ADR-0042 §6.2's
+//! `draft_report_prefs` for a question about Bot's reports); a watch or
+//! a reminder is still drafted by code before the loop. When a run's
+//! budget runs out on long work, its card offers the background job.
 
 use std::sync::Arc;
 
@@ -194,6 +196,20 @@ pub(super) fn shown(end: &RunEnd, model_name: String) -> Shown {
     out
 }
 
+/// ADR-0040 §2.3 and §3.3: the card a run's end offers the user: the
+/// background job when its budget ran out on long work, or the
+/// report-preferences card its draft filled (ADR-0042 §6.2).
+pub(super) fn card_of(end: &RunEnd) -> Option<super::dto::BotCard> {
+    use crate::features::ai::tools::ConfirmDraft;
+    if end.outcome == Outcome::OfferJob {
+        return Some(super::dto::BotCard::BackgroundJob);
+    }
+    match &end.draft {
+        Some(ConfirmDraft::ReportPrefs { changes }) => super::report_card::card(changes.clone()),
+        _ => None,
+    }
+}
+
 /// Answers `ask` through the loop: the turn as the window shows it, or
 /// `None` when the single-shot path should answer (no `BotStep` row fits
 /// the engine's window).
@@ -229,7 +245,9 @@ pub fn answer(
         now_ms: now,
         stop,
         user_words: &ask.user_words,
-        drafts: false,
+        // ADR-0042 §6.2: a run's report-preferences draft shows as its
+        // card (the other drafts are code's, before the loop).
+        drafts: true,
         budget: None,
     };
     let end = match ask.live.clone() {
@@ -275,6 +293,7 @@ pub fn answer(
     if let Some(general) = &shown.general {
         meta.general_model = Some(general.model_name.clone());
     }
+    meta.card = card_of(&end);
     let kept = keep_turn(state, ask.question, &ask.linked, &shown, &end, &meta, now)?;
     keep_as(state, &run_id, &kept, &goal, &end);
     let mut info = turn_info(&kept, None, &|_| None);
@@ -385,6 +404,13 @@ fn keep(state: &Arc<AppState>, turn_id: &str, goal: &Goal, end: &RunEnd) {
     }
 }
 
+/// The real-model gate's loop run: `bot_agent` on for this thread only
+/// (tests only).
+#[cfg(test)]
+pub(crate) fn force_loop() {
+    tests::force();
+}
+
 #[cfg(not(test))]
 mod tests {
     /// Never outside the tests.
@@ -406,7 +432,7 @@ mod tests {
         FORCED.with(std::cell::Cell::get)
     }
 
-    fn force() {
+    pub(super) fn force() {
         FORCED.with(|f| f.set(true));
     }
 

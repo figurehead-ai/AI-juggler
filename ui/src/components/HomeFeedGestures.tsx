@@ -14,8 +14,9 @@
  *   App for what it can report (finishes, asks you, fails …), made the
  *   Watches way (the Notifications prompt primed first, PAT-OSP);
  *   "Following" opens the watches that name it.
- * - **Ask Bot**: Bot opened on the post's thing, the post in the question
- *   box (only while Bot's AI is ready, D-144). **Open**: its thing.
+ * - **Ask Bot**: Bot opened with the post as a chip in the question box,
+ *   its kind and id, never its words (ADR-0040 §7; only while Bot's AI is
+ *   ready, D-144). **Open**: its thing.
  */
 import { useState, type JSX, type ReactNode } from "react";
 import { MenuItem, MenuLine, RowMenu, menuPoint, type MenuAt } from "./RowMenu";
@@ -23,7 +24,7 @@ import { TipLayer, useTipSpot } from "./WhyTip";
 import { showToast } from "./Toast";
 import { watchesChanged } from "./watches/WatchDoor";
 import { errorText } from "../lib/bridge";
-import { expandBot, openBot, startDraft } from "../lib/bot-store";
+import { attachRef, expandBot, openBot } from "../lib/bot-store";
 import { useBotReady } from "../lib/ai-availability";
 import { lean, leanFor, scopeOf, unlean, useFeedLeans, whyWords } from "../lib/feed-leans";
 import { followTarget, follow, remindAt, REMIND_CHOICES, useFollowing, useRemindOffered, type Followed } from "../lib/feed-watch";
@@ -94,14 +95,11 @@ function Gesture({ label, icon, words, on, onClick, testId, lean: leanAttr, expa
   );
 }
 
-/** The post's thing, as Bot's scope names it. */
-function botScope(item: FeedItemInfo): Parameters<typeof openBot>[0] {
-  const { target } = item;
-  if (target.session_id) return { kind: "session", id: target.session_id, name: item.subject || "this session", sessions: [] };
-  if (target.pool_id) return { kind: "pool", id: target.pool_id, name: item.facts.pool ?? "this pool", sessions: [] };
-  if (target.project_id) return { kind: "project", id: target.project_id, name: item.facts.project ?? "this project", sessions: [] };
-  if (target.account_id) return { kind: "account", id: target.account_id, name: item.author.name ?? "this Account", sessions: [] };
-  return null;
+/** ADR-0040 §7: a post's chip name: its story's first clause ("You
+ * answered Login refactor"), at most 32 characters. */
+function postName(item: FeedItemInfo, parts: readonly StoryPart[]): string {
+  const text = (storyText(parts).split(/ — | · |: |\. /)[0] ?? "").trim() || item.subject || "This post";
+  return text.length > 32 ? `${text.slice(0, 31)}…` : text;
 }
 
 /** "Why am I seeing this?": the lean behind the post, Undo, and where
@@ -208,9 +206,11 @@ export function GestureBar({ item, parts, why, onOpen, onLeaned, onWhy, extra }:
       (error: unknown) => showToast({ message: `${name} couldn't be followed.`, detail: errorText(error), tone: "error" }),
     );
   };
+  // ADR-0040 §7 (D-162): the post's chip, never its words. Bot reads it
+  // with its feed_item tool (its session, project, Account and changes).
   const ask = () => {
-    openBot(botScope(item));
-    startDraft(`About this post: “${storyText(parts)}” `);
+    openBot(null);
+    attachRef({ kind: "feed_item", id: item.id, name: postName(item, parts), at: 0 });
   };
   return (
     // 0.5.5 (D-169): no rule above the actions; the post's own rule ends it.
@@ -219,7 +219,7 @@ export function GestureBar({ item, parts, why, onOpen, onLeaned, onWhy, extra }:
       <Gesture label={behind?.lean === "less" ? "Why am I seeing this?" : "Less like this"} icon={DOWN} on={behind?.lean === "less"} expanded={behind?.lean === "less" ? why : undefined} onClick={() => setLean("less")} testId="feed-less-like" lean="less" />
       {remindOffered && target && <Gesture label="Remind me" icon={CLOCK} onClick={(event) => setRemind(menuPoint(event))} expanded={remind !== null} testId="feed-remind" />}
       {target && <Gesture label={following ? "Following: see its watches" : "Follow"} icon={PLUS} words={following ? "Following" : undefined} on={following !== null} onClick={doFollow} testId="feed-follow" />}
-      {botReady && botScope(item) && <Gesture label="Ask Bot" icon={BUBBLE} onClick={ask} testId="feed-ask-bot" />}
+      {botReady && <Gesture label="Ask Bot" icon={BUBBLE} onClick={ask} testId="feed-ask-bot" />}
       <span className="flex-1" />
       {extra}
       <Gesture label="Open" icon={OPEN} words="Open" onClick={onOpen} testId="feed-open" row />

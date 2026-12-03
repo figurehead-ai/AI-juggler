@@ -324,20 +324,37 @@ export function BotActions({ turn, latest, said, onWatch }: { turn: BotTurnInfo;
 /** Row 2 while Bot works: "● Working · 9 s" over the live step (said
  * politely as it changes). It folds into the answer's headline when the
  * answer lands. `words` is the current step's line. */
-export function BotWorkingLine({ words, since, waiting }: { words: string; since: number; waiting: boolean }): JSX.Element {
+export function BotWorkingLine({ words, since, waiting, steps = [] }: { words: string; since: number; waiting: boolean; steps?: readonly BotStepLineInfo[] }): JSX.Element {
   // The elapsed time, a second apart, only while Bot works.
   const now = useNowWhile(true, 1000);
+  // ADR-0040 §10 (step 18): the steps done so far, code's words; the
+  // live one last.
+  const done = steps.filter(shownStep);
   return (
     <div className="flex flex-col gap-1.5" data-testid="bot-working">
       <span className="inline-flex items-center gap-1.5 text-meta text-muted">
         <span aria-hidden="true" className="dot-live size-1.5 rounded-full bg-live" />
         <span className="font-medium text-ink-2">{waiting ? STATUS.waiting : STATUS.working}</span>
+        {done.length > 0 && (
+          <>
+            <Sep />
+            <span className="tabular-nums" data-testid="bot-working-done">
+              {STATUS.done(done.length)}
+            </span>
+          </>
+        )}
         <Sep />
         <span className="tabular-nums" data-testid="bot-working-time">
           {elapsedWords(now - since)}
         </span>
       </span>
       <ol className="flex flex-col gap-1 pl-3" aria-label={STATUS.workingLabel}>
+        {done.map((step) => (
+          <li key={step.seq} className="grid grid-cols-[14px_minmax(0,1fr)] items-start gap-x-2 text-body text-ink-2" data-testid="bot-working-step">
+            <IconCheck width={12} height={12} strokeWidth={2.25} aria-hidden="true" className="mt-[5px] text-muted" />
+            <span>{stepWords(step)}</span>
+          </li>
+        ))}
         <li className="flex items-center gap-2 text-body text-ink-2">
           <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-live" />
           <output className="min-w-0" data-testid="bot-thinking">

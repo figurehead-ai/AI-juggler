@@ -16,6 +16,8 @@ import { loadEarlier, loadLater, setAnchor, useBot, type BotState } from "../../
 import { indexAt } from "../../lib/list-window";
 import { useListWindow } from "../../lib/use-list-window";
 import { botCount } from "../../lib/ipc/bot";
+import { readPosted } from "../../lib/bot-reread";
+import { JOB_ENDED } from "../../lib/bot-harness";
 import type { BotRowInfo } from "../../types/generated/BotRowInfo";
 import type { BotTopicInfo } from "../../types/generated/BotTopicInfo";
 import type { BotTurnInfo } from "../../types/generated/BotTurnInfo";
@@ -184,6 +186,12 @@ export function BotConversation({ now, empty, wide = false }: { now: number; emp
   useEffect(() => {
     if (bot.more && since === null) void botCount().then((c) => setSince(c.since_ms)).catch(() => undefined);
   }, [bot.more, since]);
+  // ADR-0040 §6.6: a background job's result lands as a turn of its own.
+  useEffect(() => {
+    const read = () => void readPosted().catch(() => undefined);
+    window.addEventListener(JOB_ENDED, read);
+    return () => window.removeEventListener(JOB_ENDED, read);
+  }, []);
   const rows = threadRows(bot, now);
   const win = useThreadWindow(bot, rows, scroller, list, wide);
   const topics = bot.topics.filter((t) => !t.first);

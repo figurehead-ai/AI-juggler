@@ -7,8 +7,10 @@
  * `AIJuggler-design-refs/feed-x-reports-055/5-memory`.
  *
  * Turning learning off asks once, with "Also forget what Bot learned"
- * ticked. Make it a rule and Edit open the report-preference card, which
- * comes with Bot's confirm cards.
+ * ticked. Make it a rule (§7.4) opens the report-preference card filled
+ * from the item, Edit the same card with its Change… open; Save writes a
+ * stated preference (How Bot reports), and only Save does. They show on
+ * an item a report preference can hold (D-127).
  */
 import { useEffect, useState, type JSX } from "react";
 import { LogoTile } from "../ToolLogo";
@@ -17,6 +19,8 @@ import { Checkbox } from "../controls";
 import { IconEye, IconSparkle } from "./bot-icons";
 import { THIS_MACHINE_IN_TEXT } from "../../lib/machine-words";
 import { learningForget, learningForgetAll, learningGet, learningSet, reportPrefsForget, reportPrefsGet, type LearningInfo, type ReportPrefInfo } from "../../lib/ipc/learning";
+import { botReportRule, type BotCard } from "../../lib/ipc/bot-cards";
+import { BotReportCard } from "./BotReportCard";
 
 export const NOTICED = {
   switchTitle: "Learn from how you use AI Juggler",
@@ -35,11 +39,62 @@ export const NOTICED = {
   reports: "How Bot reports",
   reportsHelp: "What you set for Bot’s reports.",
   youSet: "You set this",
+  makeRule: "Make it a rule",
+  edit: "Edit",
+  noRule: "This can’t be a report rule now: what it’s about is gone.",
 } as const;
 
 const BUTTON = "inline-flex h-7 items-center rounded-lg px-2.5 text-meta font-medium text-ink-2 outline-none hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent/60";
 const LIST = "rounded-[14px] bg-surface inset-ring-1 inset-ring-hairline/75";
 const ROW = "grid grid-cols-[32px_minmax(0,1fr)_auto] items-center gap-x-3.5 px-3.5 py-3 [&+&]:border-t [&+&]:border-divider";
+
+/** The emphasis subjects a report preference holds (ADR-0042 §6.1). */
+const EMPHASIS = new Set(["needs", "failures", "finished", "tests", "changes", "tasks", "pools", "usage"]);
+
+/** Whether an observed item can be a report rule (the backend's
+ * `report_card::rule_of`, short of the name it reads): a group read or
+ * skipped, a project, App, Account or pool followed, a part of the day. */
+function ruleable(key: string, stance: string): boolean {
+  const [, kind = "", id = "", group = "-"] = key.split(":");
+  const subject = group !== "-" ? group : kind === "group" ? id : "";
+  if (stance === "likes" || stance === "dislikes") return EMPHASIS.has(subject);
+  if (stance === "cares_about") return ["project", "app", "account", "pool"].includes(kind);
+  return stance === "rule";
+}
+
+/** One noticed item: its words and why, Make it a rule and Edit where a
+ * report preference can hold it, Forget; the card they open under it. */
+function NoticedRow({ item, onForget, onSaved }: { item: LearningInfo["items"][number]; onForget: () => void; onSaved: (prefs: ReportPrefInfo[]) => void }): JSX.Element {
+  const [open, setOpen] = useState<{ card: BotCard | null; edit: boolean } | null>(null);
+  const show = (edit: boolean) => void botReportRule(item.key).then((card) => setOpen({ card, edit }));
+  return (
+    <li className={ROW} data-testid="noticed-row">
+      <LogoTile icon={IconSparkle} size={32} />
+      <div className="min-w-0">
+        <div className="text-body leading-snug text-ink-2">{item.label}</div>
+        <div className="mt-0.5 text-meta text-muted">{NOTICED.band(item.band)} · {item.why}</div>
+      </div>
+      <span className="flex items-center">
+        {ruleable(item.key, item.stance) && (
+          <>
+            <button type="button" className={BUTTON} aria-label={`${NOTICED.makeRule}: ${item.label}`} onClick={() => show(false)} data-testid="noticed-make-rule">{NOTICED.makeRule}</button>
+            <button type="button" className={BUTTON} aria-label={`${NOTICED.edit}: ${item.label}`} onClick={() => show(true)} data-testid="noticed-edit">{NOTICED.edit}</button>
+          </>
+        )}
+        <button type="button" className={BUTTON} aria-label={`${NOTICED.forget}: ${item.label}`} onClick={onForget}>{NOTICED.forget}</button>
+      </span>
+      {open && (
+        <div className="col-span-3 mt-2.5">
+          {open.card?.card === "report_prefs" ? (
+            <BotReportCard changes={open.card.changes} labels={open.card.labels} edit={open.edit} onClose={() => setOpen(null)} onSaved={onSaved} />
+          ) : (
+            <p className="text-meta text-muted" role="status">{NOTICED.noRule}</p>
+          )}
+        </div>
+      )}
+    </li>
+  );
+}
 
 export function BotNoticed(): JSX.Element | null {
   const [info, setInfo] = useState<LearningInfo | null>(null);
@@ -93,14 +148,7 @@ export function BotNoticed(): JSX.Element | null {
           </div>
           <ul className={LIST}>
             {info.items.map((item) => (
-              <li key={item.key} className={ROW} data-testid="noticed-row">
-                <LogoTile icon={IconSparkle} size={32} />
-                <div className="min-w-0">
-                  <div className="text-body leading-snug text-ink-2">{item.label}</div>
-                  <div className="mt-0.5 text-meta text-muted">{NOTICED.band(item.band)} · {item.why}</div>
-                </div>
-                <button type="button" className={BUTTON} aria-label={`${NOTICED.forget}: ${item.label}`} onClick={() => void learningForget(item.key).then((next) => { setInfo(next); setSaid(NOTICED.forgotten); })}>{NOTICED.forget}</button>
-              </li>
+              <NoticedRow key={item.key} item={item} onSaved={setPrefs} onForget={() => void learningForget(item.key).then((next) => { setInfo(next); setSaid(NOTICED.forgotten); })} />
             ))}
           </ul>
           {said && <output className="block text-meta text-muted">{said}</output>}

@@ -18,8 +18,11 @@ pub mod facts;
 pub mod feed;
 pub mod guide;
 pub mod more;
+pub mod pool_messages;
 pub mod records;
+pub mod report_draft;
 pub mod reports;
+pub mod settings;
 
 #[cfg(test)]
 pub(crate) mod tests;
@@ -56,6 +59,11 @@ pub fn contribute(registry: &mut ToolRegistry) -> Result<(), String> {
     // ADR-0042 §4.2: the report writer's reads.
     registry.add(reports::WindowFacts)?;
     registry.add(reports::ReportPrefsTool)?;
+    // ADR-0042 §6.2: how Bot reports, drafted for the user's Save.
+    registry.add(report_draft::DraftReportPrefs)?;
+    // 0.5.5 J22: an allowed list of the user's settings.
+    registry.add(settings::SettingsRead)?;
+    registry.add(pool_messages::PoolMessages)?;
     Ok(())
 }
 

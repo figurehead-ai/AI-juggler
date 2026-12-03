@@ -30,7 +30,7 @@ const busy = (chatSince: number): AiBrokerInfo => ({
 
 const answering: AiEngineStatusInfo = { ...ENGINE_OFF, state: "answering", model_name: "Apple's on-device model", short_name: "Apple on-device", engine: "apple_builtin" };
 
-const pending = { ask: "ask-1", question: "what is api doing", scope: null, at_ms: NOW, stopping: false };
+const pending = { ask: "ask-1", question: "what is api doing", scope: null, refs: [], at_ms: NOW, stopping: false };
 
 beforeEach(() => {
   vi.spyOn(Date, "now").mockReturnValue(NOW);

@@ -16,6 +16,7 @@ import { WORDS } from "../../lib/bot-words";
 import { WIDTH_DEFAULT, closeBot, dockingFor, expandBot, openFind, setWidth, useBot } from "../../lib/bot-store";
 import { BotDockingNow } from "./bot-docking";
 import { isShown, useAiJob } from "../../lib/ai-availability";
+import { useRunChanges } from "../../lib/bot-harness";
 import { refreshEngine, useBotEngine } from "../../lib/bot-engine";
 import { startingLine } from "../../lib/bot-engine-words";
 import type { AiEngineStatusInfo } from "../../lib/ipc/ai-engine";
@@ -86,6 +87,8 @@ export function BotPanelBody({ onClear, onMemories }: { onClear: () => void; onM
   // AJ-E3825: the engine starts lazily when Bot opens with an AI chosen,
   // and is looked at again after each answer.
   const engine = useBotEngine(ready);
+  // ADR-0040 §6.5: steps and jobs heard while Bot shows.
+  useRunChanges(ready);
   const turns = bot.turns.length;
   useEffect(() => {
     if (ready && turns > 0) void refreshEngine();

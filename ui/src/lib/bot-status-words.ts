@@ -71,6 +71,7 @@ export const STATUS = {
   stepsLoading: "Reading the steps…",
   // The working line (the live step list while Bot works).
   working: "Working",
+  done: (n: number) => `${n} done`,
   waiting: "Waiting",
   workingLabel: "What Bot is doing",
   // Row 3.
@@ -117,6 +118,9 @@ const STEP_WORDS: Record<string, (args: Args) => string> = {
   // ADR-0042 §4.2: a report's reads.
   read_window: ([window]) => `Read what changed${WINDOW_WORDS[window ?? ""] ?? ""}`,
   read_report_prefs: () => "Read how you want reports",
+  read_settings: ([area]) => (area && area !== "all" ? `Read your ${area === "ai" ? "AI" : area} settings` : "Read your settings"),
+  read_guide: ([query]) => (query ? `Looked up ${quoted(query)} in the guide` : "Looked it up in the guide"),
+  read_pool_messages: ([name]) => `Read the messages in ${quoted(name)}`,
   read_turns: ([name]) => `Read the turns of ${quoted(name)}`,
   listed_tasks: ([text]) => (text ? `Listed the tasks matching ${quoted(text)}` : "Listed the tasks"),
   listed_pools: () => "Listed the pools",
@@ -129,6 +133,7 @@ const STEP_WORDS: Record<string, (args: Args) => string> = {
   drafted_watch: ([name]) => `Drafted a watch for ${quoted(name)}`,
   drafted_reminder: ([name]) => `Drafted a reminder for ${quoted(name)}`,
   drafted_memory: () => "Drafted something to remember",
+  drafted_report_prefs: ([label]) => (label ? `Drafted a report setting: ${quoted(label)}` : "Drafted a report setting"),
   asked_helper: ([task]) => `Looked into ${quoted(task)} on its own`,
   noted: () => "Noted something",
 };

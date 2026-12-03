@@ -182,7 +182,7 @@ pub struct StepLine {
 /// A Draft tool's card (ADR-0040 §3.3): what the window shows as the
 /// existing confirm card. Nothing is written until the user's click runs
 /// the existing command.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", tag = "card")]
 pub enum ConfirmDraft {
     /// The Watches confirm card, for an issued target.
@@ -211,6 +211,12 @@ pub enum ConfirmDraft {
     /// "Work on this in the background?": the goal is the user's
     /// question, never model text.
     BackgroundJob,
+    /// ADR-0042 §6.2: report preferences, each change checked by code
+    /// (`reports::prefs::check`); only the user's Save writes them.
+    ReportPrefs {
+        /// The changes, as Save sends them.
+        changes: Vec<crate::features::reports::prefs::ReportPrefChange>,
+    },
 }
 
 /// What one call returns (ADR-0040 §3.1).

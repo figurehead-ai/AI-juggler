@@ -17,6 +17,10 @@ import { BotWrittenText, useWrong } from "./BotWritten";
 import { BotFailedAnswer, BotGeneralAnswer } from "./BotAnswerParts";
 import { BotMemoryEcho } from "./BotMemoryParts";
 import { BotActions, BotStatusLine, BotWorkingLine } from "./BotStatus";
+import { RefChipsSent } from "./BotRefChip";
+import { BotJobRow, JOB } from "./BotJob";
+import { BotReportCard } from "./BotReportCard";
+import { useHarness } from "../../lib/bot-harness";
 import { Marked } from "./Marked";
 import { useBotNav } from "./bot-nav";
 import { IconArrowRight, IconBot, IconCheckCircle, IconGauge, IconMessage } from "./bot-icons";
@@ -24,7 +28,7 @@ import { IconTerminal } from "../icons";
 import { LogoTile } from "../ToolLogo";
 import { HELP, OUT_OF_SCOPE, SHORTCUTS, WORDS, lead, nearestWords, unknownWords, type Piece } from "../../lib/bot-words";
 import { clock, dayWords } from "../../lib/time-words";
-import { ask, openBot, type BotPending } from "../../lib/bot-store";
+import { ask, attachRef, openBot, type BotPending } from "../../lib/bot-store";
 import { useBroker, useNowWhile } from "../../lib/ai-broker";
 import { botWaitingLine } from "../../lib/broker-words";
 import type { BotRowInfo } from "../../types/generated/BotRowInfo";
@@ -62,10 +66,15 @@ function Shortcut({ shortcut }: { shortcut: BotShortcut }): JSX.Element {
   );
 }
 
-function Question({ turn, find, current }: { turn: Pick<BotTurnInfo, "question" | "scope" | "at_ms" | "redacted">; find?: string; current: boolean }): JSX.Element {
+function Question({ turn, find, current }: { turn: Pick<BotTurnInfo, "question" | "scope" | "refs" | "at_ms" | "redacted">; find?: string; current: boolean }): JSX.Element {
+  // ADR-0040 §7: the chips it was asked with, above the bubble; an older
+  // turn's scope as its "About" line.
+  const chips = turn.refs ?? [];
   return (
+    <>
+    <RefChipsSent chips={chips} />
     <div className="max-w-[86%] self-end rounded-[14px_14px_4px_14px] bg-surface-3 px-3 py-2 text-body leading-snug text-ink" data-testid="bot-question">
-      {turn.scope && (
+      {turn.scope && chips.length === 0 && (
         <span className="mb-1 flex items-center justify-end gap-1.5 text-label text-muted">
           <IconBot width={12} height={12} aria-hidden="true" />
           About <b className="font-semibold text-ink-2">{turn.scope.name}</b>
@@ -74,6 +83,7 @@ function Question({ turn, find, current }: { turn: Pick<BotTurnInfo, "question" 
       {turn.redacted ? <span className="text-muted italic">Forgotten</span> : <Marked text={turn.question} words={find} current={current} />}
       <span className="mt-0.5 block text-right text-label text-muted">{clock(turn.at_ms)}</span>
     </div>
+    </>
   );
 }
 
@@ -99,10 +109,13 @@ export function BotPendingTurn({ pending }: { pending: BotPending }): JSX.Elemen
   const queued = !pending.stopping && broker.waiting.some((wait) => wait.job === "chat");
   const waitingFor = botWaitingLine(broker, !pending.stopping, useNowWhile(queued));
   const words = pending.stopping ? WORDS.stopping : (waitingFor ?? (still ? WORDS.stillThinking : WORDS.thinking));
+  // ADR-0040 §10 (step 18): the steps the run has ended so far, told by
+  // the backend under this ask's id.
+  const steps = useHarness().steps[pending.ask] ?? [];
   return (
     <div className="flex flex-col gap-[18px]" data-testid="bot-pending" data-stopping={pending.stopping ? "" : undefined}>
       <Question turn={{ ...pending, redacted: false }} current={false} />
-      <BotWorkingLine words={words} since={pending.at_ms} waiting={waitingFor !== null} />
+      <BotWorkingLine words={words} since={pending.at_ms} waiting={waitingFor !== null} steps={steps} />
     </div>
   );
 }
@@ -123,6 +136,7 @@ function Stopped({ turn }: { turn: BotTurnInfo }): JSX.Element {
           className="rounded-md font-medium text-accent-hi outline-none hover:underline focus-visible:ring-2 focus-visible:ring-accent/60"
           onClick={() => {
             if (turn.scope) openBot(turn.scope);
+            for (const chip of turn.refs ?? []) attachRef(chip);
             void ask(turn.question);
           }}
           data-testid="bot-ask-again"
@@ -190,13 +204,29 @@ function Response({ turn, now, latest, find, onWatch, said, onUndo }: { turn: Bo
   );
 }
 
+/** Row 3: the card a run drafted (ADR-0042 §6.2's report preferences,
+ * on the newest answer, until it is saved or closed), else the actions. */
+function CardOrActions({ turn, latest, said, onWatch }: { turn: BotTurnInfo; latest: boolean; said: boolean; onWatch?: (row: BotRowInfo) => void }): JSX.Element | null {
+  const [closed, setClosed] = useState(false);
+  const card = turn.card?.card === "report_prefs" ? turn.card : null;
+  if (card && latest && !closed) return <BotReportCard changes={card.changes} labels={card.labels} onClose={() => setClosed(true)} />;
+  return <BotActions turn={turn} latest={latest} said={said} onWatch={onWatch} />;
+}
+
 /** An answer in its three rows: the response, its status line, and its
  * actions when it has any. */
 function ThreeRows({ turn, now, latest, find, onWatch }: { turn: BotTurnInfo; now: number; latest: boolean; find?: string; onWatch?: (row: BotRowInfo) => void }): JSX.Element {
   const wrong = useWrong(turn);
+  // ADR-0040 §2.3: the run ran out of room on long work; row 3 offers
+  // the background job (and shows it once started).
+  const offersJob = turn.card?.card === "background_job";
   return (
     <div className="flex flex-col gap-2" data-testid="bot-answer">
-      {turn.outcome === "dont_know" ? (
+      {offersJob ? (
+        <p className="text-body leading-normal text-ink-2" data-testid="bot-lead">
+          <b className="font-semibold text-ink">{JOB.offerLead}</b> {JOB.offerAsk}
+        </p>
+      ) : turn.outcome === "dont_know" ? (
         <Unknown turn={turn} now={now} find={find} onWatch={onWatch} />
       ) : turn.outcome === "general" ? (
         <BotGeneralAnswer turn={turn} />
@@ -204,7 +234,7 @@ function ThreeRows({ turn, now, latest, find, onWatch }: { turn: BotTurnInfo; no
         <Response turn={turn} now={now} latest={latest} find={find} onWatch={onWatch} said={wrong.said} onUndo={() => void wrong.mark(false)} />
       )}
       <BotStatusLine turn={turn} now={now} latest={latest} wrong={wrong} />
-      <BotActions turn={turn} latest={latest} said={wrong.said} onWatch={onWatch} />
+      {offersJob ? <BotJobRow turn={turn} latest={latest} /> : <CardOrActions turn={turn} latest={latest} said={wrong.said} onWatch={onWatch} />}
     </div>
   );
 }
