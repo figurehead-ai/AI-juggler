@@ -6,12 +6,12 @@
  * list (only the documents in view drawn, at most 10 pages kept).
  */
 import { useCallback, useEffect, useState, type JSX } from "react";
+import { LoadingState } from "../../components/LoadingState";
+import { WindowedList } from "../../components/WindowedList";
 import { Button } from "../../components/primitives";
 import { errorText } from "../../lib/bridge";
-import { usePagedState } from "../../lib/paged-state";
 import { useWindowedPages, type PageRequest } from "../../lib/paged";
-import { WindowedList } from "../../components/WindowedList";
-import { LoadingState } from "../../components/LoadingState";
+import { usePagedState } from "../../lib/paged-state";
 import { ago } from "../../lib/time-words";
 import { messagesDoc, messagesDocs, onMessagesChanged, type DocContent, type DocInfo } from "../../lib/ipc/messages";
 import { byteSize } from "../../lib/compact";

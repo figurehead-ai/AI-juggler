@@ -21,15 +21,14 @@
  * It scrolls with whatever scrolls around it (the page), not in a box of
  * its own, unless `maxHeight` gives it one.
  */
-import { useCallback, useEffect, useMemo, useRef, type JSX, type ReactNode } from "react";
+import { useCallback, useMemo, useRef, type JSX, type ReactNode } from "react";
 import type { PagedList as Paged } from "../lib/paged";
 import { useLoadDeadline } from "../lib/loading";
 import { useListWindow } from "../lib/use-list-window";
+import { useEdgeReads } from "../lib/use-edge-reads";
 import { LoadingState } from "./LoadingState";
 import { useFocusKey, useWindowedKeys } from "./windowed-keys";
 
-/** How near the end (px) the next page is read. */
-const AHEAD = 600;
 
 export type WindowedListProps<T> = {
   list: Paged<T>;
@@ -97,19 +96,6 @@ function useStableKeys<T>(items: readonly T[], keyOf: (row: T) => string): strin
   // The same keys are the same array, whatever new array holds the rows.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   return useMemo(() => fresh, [joined]);
-}
-
-/** The next page when the end of what's kept comes near; the page let
- * go above when the start of what's kept does. */
-function useEdgeReads<T>(list: Paged<T>, kept: number, top: number, height: number): void {
-  const { hasMore, loadingMore, loadMore, loadBefore, loadingBefore } = list;
-  const skipped = list.skipped ?? 0;
-  useEffect(() => {
-    if (hasMore && !loadingMore && kept - (top + height) < AHEAD) loadMore();
-  }, [hasMore, loadingMore, loadMore, kept, top, height]);
-  useEffect(() => {
-    if (skipped > 0 && loadBefore && !loadingBefore && !loadingMore && top < AHEAD) loadBefore();
-  }, [skipped, loadBefore, loadingBefore, loadingMore, top]);
 }
 
 function WindowedRows<T>({ list, keyOf, renderRow, rowHeight, kindOf, heights, fixed, pinned, label, maxHeight, className, testId, frame, rule }: Shown<T> & { frame: string; rule: string }): JSX.Element {

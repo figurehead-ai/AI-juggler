@@ -10,13 +10,14 @@
  * so the feed's own keys still walk its articles. D-169's X-style post
  * (8803a0dc0) is self-contained, so any slice draws alone.
  */
-import { useCallback, useEffect, useMemo, useRef, type JSX } from "react";
+import { useCallback, useMemo, useRef, type JSX } from "react";
 import { HomeFeedCard, type CardActions } from "./HomeFeedCard";
 import { HomeFeedAway } from "./HomeFeedAway";
 import type { Away, FeedCard } from "../lib/feed-rollup";
 import type { Section } from "../lib/feed-leans";
 import type { FeedItemInfo } from "../lib/ipc/feed";
 import { useListWindow } from "../lib/use-list-window";
+import { useEdgeReads } from "../lib/use-edge-reads";
 import { unread } from "../lib/feed-state";
 
 const GHOST = "btn-ghost self-start rounded-md px-3 py-1 text-meta font-medium outline-none focus-visible:ring-1 focus-visible:ring-accent/60";
@@ -111,13 +112,8 @@ export function HomeFeedList(props: FeedListProps): JSX.Element {
   const win = useListWindow({ keys, estimate, edge: "top", box, own: false, list: feed, keyAttr: "rowKey", before: skipped * CARD_PX });
   const end = win.offsets[keys.length] ?? 0;
   const { top, height } = win.view;
-  const { hasMore, loadingMore, loadMore, loadBefore, loadingBefore } = list;
-  useEffect(() => {
-    if (auto && hasMore && !loadingMore && end - (top + height) < AHEAD) loadMore();
-  }, [auto, hasMore, loadingMore, loadMore, end, top, height]);
-  useEffect(() => {
-    if (skipped > 0 && loadBefore && !loadingBefore && !loadingMore && top < AHEAD) loadBefore();
-  }, [skipped, loadBefore, loadingBefore, loadingMore, top]);
+  useEdgeReads(list, end, top, height, { auto, ahead: AHEAD });
+  const { loadingMore, loadBefore, loadingBefore } = list;
   const drawn: JSX.Element[] = [];
   for (let index = win.from; index < win.to; index += 1) {
     const row = rows[index]!;

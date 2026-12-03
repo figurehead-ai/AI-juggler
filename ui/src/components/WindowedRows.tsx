@@ -8,12 +8,10 @@
  * screen's own button). Each row's `<li>` carries `data-row-key` (`rowKey`
  * in `render`), so it is measured once drawn.
  */
-import { useCallback, useEffect, useMemo, useRef, type JSX } from "react";
+import { useCallback, useMemo, useRef, type JSX } from "react";
 import type { PagedList } from "../lib/paged";
 import { useListWindow } from "../lib/use-list-window";
-
-/** How near an edge (px) its next page is read. */
-const AHEAD = 600;
+import { useEdgeReads } from "../lib/use-edge-reads";
 
 export function WindowedRows<T>({
   list,
@@ -50,13 +48,8 @@ export function WindowedRows<T>({
   const win = useListWindow({ keys, estimate, gap, edge: "top", box, own: false, list: ul, keyAttr: "rowKey", before: skipped * (rowHeight + gap) });
   const end = win.offsets[keys.length] ?? 0;
   const { top, height } = win.view;
-  const { hasMore, loadingMore, loadMore, loadBefore, loadingBefore } = list;
-  useEffect(() => {
-    if (auto && hasMore && !loadingMore && end - (top + height) < AHEAD) loadMore();
-  }, [auto, hasMore, loadingMore, loadMore, end, top, height]);
-  useEffect(() => {
-    if (skipped > 0 && loadBefore && !loadingBefore && !loadingMore && top < AHEAD) loadBefore();
-  }, [skipped, loadBefore, loadingBefore, loadingMore, top]);
+  useEdgeReads(list, end, top, height, { auto });
+  const { loadBefore, loadingBefore } = list;
   const rows: JSX.Element[] = [];
   for (let index = win.from; index < win.to; index += 1) rows.push(render(list.items[index]!, keys[index]!, index));
   return (
