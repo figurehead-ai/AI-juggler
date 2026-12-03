@@ -7,7 +7,7 @@
  */
 import { THIS_MACHINE } from "./machine-words";
 
-export type Tab = "all" | "needs" | "sessions" | "tasks" | "pools" | "switches" | "mac";
+export type Tab = "reports" | "all" | "needs" | "sessions" | "tasks" | "pools" | "switches" | "mac";
 export type StateChip = "running" | "finished" | "failed";
 
 /** The tabs, in the mock's order. */
@@ -20,6 +20,17 @@ export const TABS: readonly { value: Tab; label: string }[] = [
   { value: "switches", label: "Switches & limits" },
   { value: "mac", label: THIS_MACHINE },
 ];
+
+/** 0.5.5 (D-169): the Bot reports filter, first when it shows
+ * (`lib/bot-reports`: only with an engine). */
+const REPORTS_TAB: { value: Tab; label: string } = { value: "reports", label: "Bot reports" };
+
+/** The tabs drawn: Bot reports first when it shows, then every other
+ * filter in the mock's order, All included. */
+export function tabsOf(reports: boolean): readonly { value: Tab; label: string }[] {
+  return reports ? WITH_REPORTS : TABS;
+}
+const WITH_REPORTS: readonly { value: Tab; label: string }[] = [REPORTS_TAB, ...TABS];
 
 /** The state chips. */
 export const STATES: readonly { value: StateChip; label: string }[] = [

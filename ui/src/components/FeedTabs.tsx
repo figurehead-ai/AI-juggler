@@ -24,11 +24,13 @@ import { SELECTED } from "./controls/selected";
 import { IconAlert, IconSessions, IconStateQuota } from "./icons";
 import { IconComputer, IconPool } from "./icons-actions";
 import { IconBoard, IconTasks } from "./icons-places";
+import { IconReports } from "./bot/bot-icons";
 import { TABS, type Tab } from "../lib/feed-chips";
 
 /** Each tab's icon, for its line in the ⋯ menu (every menu line carries
  * its icon, F60). */
 export const TAB_ICONS: Record<Tab, typeof IconAlert> = {
+  reports: IconReports,
   all: IconBoard,
   needs: IconAlert,
   sessions: IconSessions,
@@ -84,25 +86,38 @@ function useFit(row: RefObject<HTMLElement | null>, measure: RefObject<HTMLEleme
   return fit;
 }
 
-/** The tab row; `onHidden` hears which tabs went to the ⋯ menu. */
-export function FeedTabs({ tab, onTab, onHidden }: { tab: Tab; onTab: (value: Tab) => void; onHidden: (hidden: Tab[]) => void }): JSX.Element {
+/** A tab's words; Bot reports leads with its icon (0.5.5, D-169: the
+ * mock's, in the accent's words colour, chosen or not). */
+function TabWords({ value, label }: { value: Tab; label: string }): JSX.Element {
+  if (value !== "reports") return <>{label}</>;
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <IconReports width={14} height={14} aria-hidden="true" className="shrink-0 text-accent-hi" />
+      {label}
+    </span>
+  );
+}
+
+/** The tab row (`tabs`: every filter drawn, in order; Bot reports first
+ * when it shows); `onHidden` hears which tabs went to the More menu. */
+export function FeedTabs({ tab, onTab, onHidden, tabs = TABS }: { tab: Tab; onTab: (value: Tab) => void; onHidden: (hidden: Tab[]) => void; tabs?: readonly { value: Tab; label: string }[] }): JSX.Element {
   const row = useRef<HTMLFieldSetElement | null>(null);
   const measure = useRef<HTMLDivElement | null>(null);
-  const chosen = TABS.findIndex((one) => one.value === tab);
+  const chosen = tabs.findIndex((one) => one.value === tab);
   const { widths, room } = useFit(row, measure);
   // Not laid out yet (or no layout at all, as in a test's DOM): every tab.
-  const measured = widths.length === TABS.length && Number.isFinite(room) && room > 0 && widths.some((w) => w > 0);
-  const shown = measured ? fitTabs(widths, room, chosen) : TABS.map((_, i) => i);
+  const measured = widths.length === tabs.length && Number.isFinite(room) && room > 0 && widths.some((w) => w > 0);
+  const shown = measured ? fitTabs(widths, room, chosen) : tabs.map((_, i) => i);
   // A tab the row wrapped (its fonts wider than measured) is in ⋯ too.
   const [wrapped, setWrapped] = useState<Tab[]>([]);
   const shownKey = shown.join();
   useLayoutEffect(() => {
-    const tabs = [...(row.current?.querySelectorAll<HTMLElement>("button[data-tab]") ?? [])];
-    const top = tabs[0]?.offsetTop ?? 0;
-    const off = shownKey && room > 0 ? TABS.filter((one) => tabs.some((button) => button.dataset["tab"] === one.value && button.offsetTop > top)).map((one) => one.value) : [];
+    const buttons = [...(row.current?.querySelectorAll<HTMLElement>("button[data-tab]") ?? [])];
+    const top = buttons[0]?.offsetTop ?? 0;
+    const off = shownKey && room > 0 ? tabs.filter((one) => buttons.some((button) => button.dataset["tab"] === one.value && button.offsetTop > top)).map((one) => one.value) : [];
     if (off.join() !== wrapped.join()) setWrapped(off);
-  }, [shownKey, room, wrapped]);
-  const hidden = TABS.filter((one, i) => !shown.includes(i) || wrapped.includes(one.value)).map((one) => one.value);
+  }, [shownKey, room, wrapped, tabs]);
+  const hidden = tabs.filter((one, i) => !shown.includes(i) || wrapped.includes(one.value)).map((one) => one.value);
   const key = hidden.join();
   const told = useRef("");
   useLayoutEffect(() => {
@@ -114,7 +129,7 @@ export function FeedTabs({ tab, onTab, onHidden }: { tab: Tab; onTab: (value: Ta
     <fieldset ref={row} className={ROW} data-testid="feed-chip" data-hidden={key}>
       <legend className="sr-only">Show in the feed</legend>
       {shown.map((i) => {
-        const one = TABS[i]!;
+        const one = tabs[i]!;
         return (
           <button
             key={one.value}
@@ -123,19 +138,19 @@ export function FeedTabs({ tab, onTab, onHidden }: { tab: Tab; onTab: (value: Ta
             onClick={() => onTab(one.value)}
             // PAT-SURF-3: the chosen tab wears the selected look (the
             // attention budget's rule: a selection is never a loud fill).
-            className={TAB + (tab === one.value ? ` ${SELECTED}` : " text-muted hover:bg-surface-2 hover:text-ink")}
+            className={TAB + (tab === one.value ? ` ${SELECTED}` : " text-ink-2 hover:bg-hover hover:text-ink")}
             data-testid={`feed-chip-${one.value}`}
             data-tab={one.value}
           >
-            {one.label}
+            <TabWords value={one.value} label={one.label} />
           </button>
         );
       })}
       {/* Every tab as the row would draw it, unseen: their widths. */}
       <div ref={measure} aria-hidden="true" className="pointer-events-none invisible absolute top-0 left-0 flex gap-1.5">
-        {TABS.map((one) => (
+        {tabs.map((one) => (
           <span key={one.value} className={TAB + (one.value === tab ? " font-semibold" : "")}>
-            {one.label}
+            <TabWords value={one.value} label={one.label} />
           </span>
         ))}
       </div>

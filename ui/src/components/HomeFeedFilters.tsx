@@ -8,18 +8,29 @@
  * "Showing:" one App, Account or project (the pickers rule: the ones in
  * the feed most first, then All, search past 8). Remembered per viewer.
  * The pinned zone is never filtered.
+ *
+ * 0.5.5 (D-169, the approved mock `feed-x-reports-055/3-filter-bar`):
+ * "Bot reports" first, beside every other filter, All included, only with
+ * an engine (`lib/bot-reports`); while it's chosen the state chips and the
+ * Showing picker hide (a report isn't running, finished or failed, and it
+ * spans every App) and one help line says when reports come. The ⋯ is
+ * "More ⌄" in words (ICN-3).
  */
 import { useState, type JSX } from "react";
 import { Picker, type PickerOption } from "./controls";
+import { SELECTED } from "./controls/selected";
+import { Button } from "./primitives";
 import { MenuItem, MenuLine, MenuSeparator, RowMenu, menuPoint, type MenuAt } from "./RowMenu";
 import { FeedTabs, TAB_ICONS } from "./FeedTabs";
 import { IconProfiles, IconProjects, IconSessions } from "./icons";
 import { IconPool } from "./icons-actions";
-import { IconCheck } from "./icons-controls";
+import { IconCheck, IconChevronDown, IconChevronRight } from "./icons-controls";
 import { IconRead } from "./icons-menu";
 import { cliAppName } from "../lib/app-name";
 import { MARK_HINTS } from "../lib/feed-words";
-import { STATES, TABS, type StateChip, type Tab } from "../lib/feed-chips";
+import { STATES, TABS, tabsOf, type StateChip, type Tab } from "../lib/feed-chips";
+import type { ReportsState } from "../lib/bot-reports";
+import { openBot } from "../lib/bot-store";
 import type { FeedFiltersInfo } from "../lib/ipc/feed";
 import type { AccountInfo } from "../types/generated/AccountInfo";
 import type { ProjectInfo } from "../types/generated/ProjectInfo";
@@ -93,16 +104,56 @@ export function stateOf(filters: FeedFiltersInfo): StateChip | null {
   return STATES.find((one) => one.value === filters.state)?.value ?? null;
 }
 
-const TINT: Record<StateChip, string> = {
-  running: "bg-live-soft text-live",
-  finished: "bg-success-soft text-success",
-  failed: "bg-danger-soft text-danger",
+/** 0.5.5 (D-169, the mock's state chips): a neutral chip, its state's
+ * hue only on its 6 px dot (COL-4: words stay neutral). */
+const DOT: Record<StateChip, string> = {
+  running: "bg-live",
+  finished: "bg-success",
+  failed: "bg-danger",
 };
 
 const NO_COUNTS: Readonly<Record<StateChip, number | null>> = { running: null, finished: null, failed: null };
 
-export function HomeFeedFilters({ filters, onChange, facets, seen = new Map(), counts = NO_COUNTS, toReview, onReviewAll, onReadAll }: {
+/** The Bot reports filter as Home holds it. */
+interface ReportsChoice {
+  state: ReportsState;
+  /** Bot reports is the filter shown now. */
+  chosen: boolean;
+  /** Choose it. */
+  choose: () => void;
+}
+
+/** 0.5.5 (D-169): Bot reports with none written yet: the way to what
+ * happened (All). */
+export function ReportsEmpty({ onShowAll }: { onShowAll: () => void }): JSX.Element {
+  return (
+    <div className="flex flex-wrap items-center gap-2 py-3" data-testid="feed-empty" data-reports="yes">
+      <p className="text-body text-ink-2">No report yet. What happened is under All.</p>
+      <Button size="sm" variant="secondary" onClick={onShowAll} data-testid="feed-show-all">Show All</Button>
+    </div>
+  );
+}
+
+/** Under Bot reports: when reports come, and (once reports are written)
+ * the way to change that in Bot. */
+function ReportsHelp({ on }: { on: boolean }): JSX.Element {
+  return (
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-meta text-muted" data-testid="feed-reports-help">
+      <p className="min-w-0 flex-1 basis-64">Bot writes one report across your accounts at your times, sooner when something breaks or a lot gets done.</p>
+      {on && (
+        <button type="button" onClick={() => openBot()} className="inline-flex shrink-0 items-center gap-1 rounded-md px-0.5 font-medium text-accent-hi outline-none hover:underline focus-visible:ring-1 focus-visible:ring-accent/60" data-testid="feed-reports-change">
+          Change in Bot
+          <IconChevronRight width={14} height={14} aria-hidden="true" />
+        </button>
+      )}
+    </div>
+  );
+}
+
+export function HomeFeedFilters({ filters, onChange, facets, seen = new Map(), counts = NO_COUNTS, toReview, onReviewAll, onReadAll, reports }: {
   filters: FeedFiltersInfo;
+  /** The Bot reports filter (`lib/bot-reports`); none: not offered. */
+  reports?: ReportsChoice;
   onChange: (next: FeedFiltersInfo) => void;
   facets: Facets;
   seen?: Seen;
@@ -116,25 +167,32 @@ export function HomeFeedFilters({ filters, onChange, facets, seen = new Map(), c
 }): JSX.Element {
   const [menu, setMenu] = useState<MenuAt | null>(null);
   const [hiddenTabs, setHiddenTabs] = useState<Tab[]>([]);
-  const tab = tabOf(filters);
+  const offered = reports?.state.shown ?? false;
+  const onReports = offered && (reports?.chosen ?? false);
+  const tabs = tabsOf(offered);
+  const tab = onReports ? "reports" : tabOf(filters);
   const state = stateOf(filters);
   const { options, suggested } = facetOptions(facets, seen);
   const facet = facetOf(filters, facets);
-  const setTab = (value: Tab) => onChange({ ...filters, category: value === "all" ? null : value, state: state ?? null });
+  // Any other tab is a change to the remembered filters (which leaves
+  // Bot reports); Bot reports itself never is.
+  const setTab = (value: Tab) => (value === "reports" ? reports?.choose() : onChange({ ...filters, category: value === "all" ? null : value, state: state ?? null }));
   const setState = (value: StateChip) => onChange({ ...filters, category: tab === "all" ? null : tab, state: state === value ? null : value });
   return (
     <div className="flex flex-col gap-2.5" data-testid="feed-filters">
-      <div className="flex items-start gap-2" data-testid="feed-toolbar">
-        <FeedTabs tab={tab} onTab={setTab} onHidden={setHiddenTabs} />
-        <button type="button" aria-label="More feed options" aria-haspopup="menu" aria-expanded={menu !== null} onClick={(event) => setMenu(menuPoint(event))} className="btn-ghost flex size-7 shrink-0 items-center justify-center rounded-md text-label outline-none focus-visible:ring-1 focus-visible:ring-accent/60" data-testid="feed-more">
-          ⋯
+      {/* 0.5.5 (D-169): the bar ends in the column's rule, as the mock. */}
+      <div className="flex items-start gap-2 border-b border-hairline pb-2.5" data-testid="feed-toolbar">
+        <FeedTabs tab={tab} onTab={setTab} onHidden={setHiddenTabs} tabs={tabs} />
+        <button type="button" aria-label="More feed options" aria-haspopup="menu" aria-expanded={menu !== null} onClick={(event) => setMenu(menuPoint(event))} className={"flex shrink-0 items-center gap-1 rounded-full py-[5px] pr-2.5 pl-[11px] text-meta text-ink-2 outline-none hover:bg-hover hover:text-ink focus-visible:ring-1 focus-visible:ring-accent/60" + (menu ? " bg-hover" : "")} data-testid="feed-more">
+          More
+          <IconChevronDown width={14} height={14} aria-hidden="true" />
         </button>
         {menu && (
           <RowMenu heading="Feed" ariaLabel="Feed options" at={menu} onClose={() => setMenu(null)} testId="feed-menu">
             {/* 0.5.2: the tabs the row has no room for (FeedTabs), first. */}
             {hiddenTabs.map((value) => (
               <MenuItem key={value} onClick={() => { setTab(value); setMenu(null); }} testId={`feed-more-tab-${value}`}>
-                <MenuLine icon={TAB_ICONS[value]} label={TABS.find((one) => one.value === value)?.label ?? value} />
+                <MenuLine icon={TAB_ICONS[value]} label={tabs.find((one) => one.value === value)?.label ?? value} />
               </MenuItem>
             ))}
             {hiddenTabs.length > 0 && <MenuSeparator />}
@@ -159,49 +217,52 @@ export function HomeFeedFilters({ filters, onChange, facets, seen = new Map(), c
           </RowMenu>
         )}
       </div>
-      <div className="flex flex-wrap items-center gap-1.5" data-testid="feed-states">
-        {STATES.map((one) => {
-          const count = counts[one.value];
-          // 0.5.5 J8: a today count says no zero ("Failed 0" beside two
-          // sessions stopped with an error yesterday read as "nothing
-          // broke"); its title says none today. Running is now, so its 0 is.
-          const said = count !== null && (count > 0 || one.value === "running") ? count : null;
-          const on = state === one.value;
-          return (
-            <button
-              key={one.value}
-              type="button"
-              aria-pressed={on}
-              onClick={() => setState(one.value)}
-              title={count === null ? undefined : one.value === "running" ? `${count} running now` : count === 0 ? "None today" : `${count} today`}
-              className={"rounded-full px-[9px] py-0.5 text-label outline-none focus-visible:ring-1 focus-visible:ring-accent/60 " + TINT[one.value] + (on ? " inline-flex items-center gap-1 font-semibold" : "")}
-              data-testid={`feed-state-${one.value}`}
-            >
-              {on && <IconCheck width={11} height={11} aria-hidden="true" />}
-              {one.label}
-              {said !== null && <span className="tabular-nums"> {said}</span>}
-            </button>
-          );
-        })}
-        <span className="flex-1" />
-        <Picker
-          value={facet}
-          options={options}
-          groups={[{ label: "In your feed", values: suggested }]}
-          onChange={(value) => onChange(withFacet(filters, value, facets))}
-          // AJ-E1548 #21: closed, it says what it narrows ("Showing: Every
-          // app", or the picked one with its kind); its name reads the same.
-          ariaLabel="Showing"
-          prefix="Showing:"
-          label={facetLabel(options, facet)}
-          heading="Show one"
-          allHeading="All"
-          searchLabel="Search Apps, Accounts and projects"
-          size="sm"
-          look="quiet"
-          testId="feed-facet"
-        />
-      </div>
+      {onReports && <ReportsHelp on={reports?.state.on ?? false} />}
+      {!onReports && (
+        <div className="flex flex-wrap items-center gap-1.5" data-testid="feed-states">
+          {STATES.map((one) => {
+            const count = counts[one.value];
+            // 0.5.5 J8: a today count says no zero ("Failed 0" beside two
+            // sessions stopped with an error yesterday read as "nothing
+            // broke"); its title says none today. Running is now, so its 0 is.
+            const said = count !== null && (count > 0 || one.value === "running") ? count : null;
+            const on = state === one.value;
+            return (
+              <button
+                key={one.value}
+                type="button"
+                aria-pressed={on}
+                onClick={() => setState(one.value)}
+                title={count === null ? undefined : one.value === "running" ? `${count} running now` : count === 0 ? "None today" : `${count} today`}
+                className={"inline-flex items-center gap-1.5 rounded-full px-2.5 py-[3px] text-label outline-none focus-visible:ring-1 focus-visible:ring-accent/60 " + (on ? SELECTED : "bg-control text-ink-2 hover:bg-control-hi")}
+                data-testid={`feed-state-${one.value}`}
+              >
+                {on ? <IconCheck width={11} height={11} aria-hidden="true" /> : <span aria-hidden="true" className={"size-1.5 shrink-0 rounded-full " + DOT[one.value]} />}
+                {one.label}
+                {said !== null && <span className="tabular-nums"> {said}</span>}
+              </button>
+            );
+          })}
+          <span className="flex-1" />
+          <Picker
+            value={facet}
+            options={options}
+            groups={[{ label: "In your feed", values: suggested }]}
+            onChange={(value) => onChange(withFacet(filters, value, facets))}
+            // AJ-E1548 #21: closed, it says what it narrows ("Showing: Every
+            // app", or the picked one with its kind); its name reads the same.
+            ariaLabel="Showing"
+            prefix="Showing:"
+            label={facetLabel(options, facet)}
+            heading="Show one"
+            allHeading="All"
+            searchLabel="Search Apps, Accounts and projects"
+            size="sm"
+            look="quiet"
+            testId="feed-facet"
+          />
+        </div>
+      )}
     </div>
   );
 }

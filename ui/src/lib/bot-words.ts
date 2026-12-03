@@ -207,36 +207,8 @@ export function rowLabel(row: BotRowInfo, now: number): string {
   return [shown, gone || state, stateSub(row, now)].filter(Boolean).join(", ");
 }
 
-/** 0.5.5 J16, J21: what a count counted ("every account"), by its kind. */
-const COUNTED: Record<string, string> = {
-  accounts: "every account",
-  sessions: "every session",
-  tasks: "every task",
-  records: "every session and task",
-  apps: "every App",
-  projects: "every project",
-  pools: "every pool",
-  watches: "every watch",
-  reminders: "every reminder",
-  moves: "every move",
-  processes: "every process",
-  macs: "every paired Mac",
-};
-
-/** "as of 10:42", or "as of yesterday 10:42" on another day. */
-function asOf(atMs: number, now: number): string {
-  const day = dayWords(atMs, now);
-  if (day === "Today") return `as of ${clock(atMs)}`;
-  return `as of ${day === "Yesterday" ? "yesterday" : day} ${clock(atMs)}`;
-}
-
 /** The words after "Looked at ·". */
 export function lookedWords(looked: BotLooked, atMs: number, now: number): string {
-  // 0.5.5 J16: a count says what it counted and as of when, never an age.
-  if (looked.reach === "counted") {
-    const what = looked.scope ? scopeWords(looked.scope, true) : (COUNTED[looked.counted ?? ""] ?? "every record");
-    return `${what} · ${asOf(atMs, now)}`;
-  }
   const when = now - atMs < 90_000 ? "just now" : agoWords(atMs, now);
   const scope = looked.scope;
   const memory = looked.memories > 0 ? `, and ${looked.memories === 1 ? "1 memory" : `${looked.memories} memories`}` : "";

@@ -20,7 +20,7 @@ import { Fragment, useCallback, useLayoutEffect, useMemo, useRef, useState, type
 import { HomeFeedCard, type CardActions } from "./HomeFeedCard";
 import { HomeFeedAway, useLastLook } from "./HomeFeedAway";
 import { HomeFeedReadNote } from "./HomeFeedReadNote";
-import { HomeFeedFilters, stateOf as chipOf, tabOf, type Facets } from "./HomeFeedFilters";
+import { HomeFeedFilters, ReportsEmpty, stateOf as chipOf, tabOf, type Facets } from "./HomeFeedFilters";
 import { Button } from "./primitives";
 import { cardsOf, keepCards, splitAway, type FeedCard } from "../lib/feed-rollup";
 import { dayLabel, EMPTY_FEED } from "../lib/feed-words";
@@ -32,6 +32,7 @@ import { usePagedState } from "../lib/paged-state";
 import { LoadingState } from "./LoadingState";
 import { useFeedStream, type FeedStream } from "../lib/use-feed-stream";
 import { feedPlaces } from "../lib/feed-places";
+import { reportsFilters, useReportsView } from "../lib/bot-reports";
 
 /** The stream as data: its live region's ref is drawn apart (AJ-E3707 R4). */
 type FeedData = Omit<FeedStream, "live">;
@@ -90,8 +91,9 @@ function feedIsEmpty(stream: Pick<FeedStream, "list" | "waiting">, filters: Feed
   return !list.loading && list.error === null && list.items.length === 0 && stream.waiting === 0 && !away && !filtered(filters);
 }
 
-/** Loading, a failed read, or nothing yet (R8, R12). */
-function States({ stream, quiet, onNewSession, onOpenApp, includeMine, filteredAs, onShowAll }: { stream: FeedData; quiet: boolean; onNewSession: () => void; onOpenApp: () => void; includeMine: (() => void) | null; filteredAs: string | null; onShowAll: () => void }): JSX.Element | null {
+/** Loading, a failed read, or nothing yet (R8, R12); under Bot reports,
+ * its own empty line (`reports`). */
+function States({ stream, quiet, onNewSession, onOpenApp, includeMine, filteredAs, onShowAll, reports = false }: { stream: FeedData; quiet: boolean; onNewSession: () => void; onOpenApp: () => void; includeMine: (() => void) | null; filteredAs: string | null; onShowAll: () => void; reports?: boolean }): JSX.Element | null {
   const { list } = stream;
   // AJ-E1552: the skeleton only while the first page is read, Still
   // loading after 3 s; the error keeps its own words (what was loaded).
@@ -107,6 +109,7 @@ function States({ stream, quiet, onNewSession, onOpenApp, includeMine, filteredA
     );
   }
   if (list.items.length > 0) return null;
+  if (reports) return <ReportsEmpty onShowAll={onShowAll} />;
   // AJ-E3713 (usability answer 4): a filter with nothing says so and
   // offers All.
   if (filteredAs !== null) {
@@ -265,8 +268,11 @@ export function HomeFeed({ stacked, now, actions, nameOf, facets, toReview, onRe
   running?: number | null;
 }): JSX.Element {
   const [filters, setFilters] = useFeedFilters();
+  // 0.5.5 (D-169): Bot reports, its own category (`lib/bot-reports`).
+  const reports = useReportsView(filters);
+  const view = useMemo(() => (reports.chosen ? reportsFilters(filters) : filters), [reports.chosen, filters]);
   // The live region's callback ref apart: the stream itself is plain data.
-  const { live, ...stream } = useFeedStream(filters, scroller);
+  const { live, ...stream } = useFeedStream(view, scroller);
   const leans = useFeedLeans();
   // Show more holds for these filters only: a new choice starts at one page.
   const [moreFor, setMoreFor] = useState<FeedFiltersKey | null>(null);
@@ -294,7 +300,7 @@ export function HomeFeed({ stacked, now, actions, nameOf, facets, toReview, onRe
     () => rank(cards, leans, pinned, (card) => `${away && lastLook && card.head.at_ms <= lastLook.backMs ? "b" : "a"}|${sectionOf(card.head.at_ms, now)}`),
     [cards, leans, pinned, away, lastLook, now],
   );
-  const empty = feedIsEmpty(stream, filters, away !== null);
+  const empty = feedIsEmpty(stream, view, away !== null);
   const counts = countsOf(all, now, stream.list.hasMore, chipOf(filters), running);
   const seen = useMemo(() => seenOf(stream.shown), [stream.shown]);
   // AJ-E805 R3: the posts' handlers stay the same from draw to draw (the
@@ -333,7 +339,7 @@ export function HomeFeed({ stacked, now, actions, nameOf, facets, toReview, onRe
   return (
     <section aria-labelledby="activity-h" className="flex min-w-0 flex-col gap-3" data-testid="home-feed">
       <h2 id="activity-h" className="sr-only">Activity</h2>
-      {!empty && <HomeFeedFilters filters={filters} onChange={setFilters} facets={facets} seen={seen} counts={counts} toReview={toReview} onReviewAll={onReviewAll} onReadAll={readAll} />}
+      {!empty && <HomeFeedFilters filters={filters} onChange={setFilters} facets={facets} seen={seen} counts={counts} toReview={toReview} onReviewAll={onReviewAll} onReadAll={readAll} reports={reports} />}
       {stream.waiting > 0 && (
         // 0.5.2 G63 (RW1 F-RW2-9): in a scrolled feed the pill sat on a
         // post's header line, the words running out on both sides of it.
@@ -342,7 +348,7 @@ export function HomeFeed({ stacked, now, actions, nameOf, facets, toReview, onRe
         // 0.5.2 G70 (RW1 S15): in the app's web view a sliver of the post
         // showed above the band's top edge while it stuck; the band's
         // colour reaches 12 px above it (clipped by the column itself).
-        <div className="pointer-events-none sticky top-0 z-10 -mb-6 flex justify-center bg-linear-to-b from-canvas from-60% to-transparent pb-6 pt-1 before:absolute before:inset-x-0 before:-top-3 before:h-3 before:bg-canvas before:content-['']" data-testid="feed-new-band">
+        <div className="pointer-events-none sticky top-0 z-10 -mb-6 flex justify-center bg-linear-to-b from-reading from-60% to-transparent pb-6 pt-1 before:absolute before:inset-x-0 before:-top-3 before:h-3 before:bg-reading before:content-['']" data-testid="feed-new-band">
           <button type="button" onClick={stream.showNew} className="pointer-events-auto rounded-full bg-surface-3 px-3 py-1 text-meta font-medium text-ink shadow-card outline-none hover:bg-selected focus-visible:ring-1 focus-visible:ring-accent/60" data-testid="feed-new-pill">
             ↑ {stream.waiting} new {stream.waiting === 1 ? "update" : "updates"}
           </button>
@@ -350,15 +356,15 @@ export function HomeFeed({ stacked, now, actions, nameOf, facets, toReview, onRe
       )}
       <States stream={stream} quiet={quiet} onNewSession={onNewSession} onOpenApp={onOpenApp} includeMine={empty && !filters.include_mine ? () => setFilters({ ...filters, include_mine: true }) : null}
         filteredAs={filtered(filters) ? [tab !== "all" ? TABS.find((one) => one.value === tab)?.label : null, state ? STATES.find((one) => one.value === state)?.label : null].filter(Boolean).join(" · ") || "this filter" : null}
-        onShowAll={() => setFilters({ include_mine: filters.include_mine })} />
+        onShowAll={() => setFilters(reports.chosen ? { ...filters, category: null, state: null } : { include_mine: filters.include_mine })} reports={reports.chosen} />
       {/* AJ-E3705 Part B: Last messages off, said once, not per post. */}
       <HomeFeedReadNote needed={stream.shown.some((one) => one.kind === "worked")} />
       {(cards.length > 0 || away) && (
-        <div role="feed" aria-busy={stream.list.loadingMore || stream.list.stale} aria-labelledby="activity-h" className="flex flex-col gap-3" data-testid="feed">
+        <div role="feed" aria-busy={stream.list.loadingMore || stream.list.stale} aria-labelledby="activity-h" className="flex flex-col" data-testid="feed">
           {plan.rows.map((row, index) => (
             <Fragment key={row.section.key}>
               {away && index === awayAt && row.room && <HomeFeedAway away={away} now={now} onOpen={open} pos={places.rows[index]!.away} />}
-              {row.label !== null && <p aria-hidden="true" className="section-label px-0.5 pb-0 pt-1" data-testid="feed-day">{row.label}</p>}
+              {row.label !== null && <p aria-hidden="true" className="section-label px-0.5 pb-1 pt-4" data-testid="feed-day">{row.label}</p>}
               {row.cards.map(({ card }, at) => (
                 <HomeFeedCard key={card.key} card={card} pos={places.rows[index]!.cards[at]!} now={now} unread={unread(card.head, read, horizon)} fresh={stream.fresh(card.head)} actions={card.head.kind === "agent_digest" ? digestActions : cardActions}
                   onLeaned={onLeaned} onSettled={onSettled} />

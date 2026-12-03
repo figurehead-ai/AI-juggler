@@ -28,6 +28,8 @@ const SIDE_LABEL = "Apps and runway";
 const edgeLine = (event: UIEvent<HTMLDivElement>) => event.currentTarget.toggleAttribute("data-scrolled", event.currentTarget.scrollTop > 0);
 
 const SCROLLER = "scroll-edge relative min-h-0 min-w-0 overflow-y-auto overscroll-contain pb-10 pr-1";
+/** The feed's column: the reading scope, a calm page with its own room. */
+const READING = "reading scroll-edge relative min-h-0 min-w-0 overflow-y-auto overscroll-contain rounded-[14px] px-5 pt-4 pb-10";
 
 export function HomeColumns({ layout, feed, side, edge, mark, feedRef }: {
   layout: HomeLayout;
@@ -48,8 +50,11 @@ export function HomeColumns({ layout, feed, side, edge, mark, feedRef }: {
       {side}
     </aside>
   );
+  // 0.5.5 (D-169, COL-12): the feed's column is the reading surface (its
+  // posts have no panel of their own, PAT-SURF-9), the side column stays
+  // on the canvas.
   const feedColumn = (
-    <div ref={feedRef} onScroll={edgeLine} className={SCROLLER} data-testid="home-main">
+    <div ref={feedRef} onScroll={edgeLine} className={READING} data-testid="home-main">
       <div className="flex w-full max-w-[720px] flex-col gap-5">{feed}</div>
     </div>
   );

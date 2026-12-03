@@ -36,8 +36,6 @@ export function BotNavProvider({
       openRow: (row) => {
         if (row.kind === "session") openSession(row.id);
         else if (row.kind === "task" && row.pool_id) openPool(row.pool_id);
-        // 0.5.5 J21: a pool counted by "how many pools" opens its board.
-        else if (row.kind === "pool") openPool(row.id);
         else if (row.kind === "account") openAccount(row.id);
         else if (row.kind === "memory") {
           // AJ-E3832 G9: a memory's chip opens What Bot remembers on it.
