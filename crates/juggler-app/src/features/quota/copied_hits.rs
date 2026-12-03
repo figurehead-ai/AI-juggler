@@ -46,26 +46,9 @@ pub fn once_at_start(
     data_dir: &Path,
     registry: &AdapterRegistry,
 ) -> Option<Outcome> {
-    let settings = storage.app_settings();
-    match settings.get(RECORD_KEY) {
-        Ok(None) => {}
-        Ok(Some(_)) => return None,
-        Err(error) => {
-            tracing::warn!("limit hits held twice weren't checked: {error}");
-            return None;
-        }
-    }
-    let outcome = match count_once(storage, data_dir, registry) {
-        Ok(outcome) => outcome,
-        Err(error) => {
-            tracing::warn!("limit hits held twice weren't counted once: {error}");
-            return None;
-        }
-    };
-    let record = serde_json::to_string(&outcome).ok()?;
-    if let Err(error) = settings.set(RECORD_KEY, &record) {
-        tracing::warn!("limit hits held twice: the counts weren't kept: {error}");
-    }
+    let outcome = super::past_hits::run_once(storage, RECORD_KEY, "limit hits held twice", || {
+        count_once(storage, data_dir, registry)
+    })?;
     tracing::info!(
         held_twice = outcome.held_twice,
         kept_once = outcome.kept_once,
