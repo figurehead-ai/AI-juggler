@@ -9,7 +9,8 @@ export type BotLooked = {
 /**
  * `everything` (every session, task and pool), `accounts`, `scope`
  * (the chip's), `subject` (the record the question named), `run`
- * (ADR-0040 §10: the agent loop's own reads).
+ * (ADR-0040 §10: the agent loop's own reads), `counted` (0.5.5 J16:
+ * a count over every record, `counted` says of what).
  */
 reach: string, 
 /**
@@ -34,4 +35,11 @@ steps?: number | null,
  * ADR-0040 §2.6: the distinct records the run's tools returned
  * ("Checked against N records"), counted by code.
  */
-records?: number | null, };
+records?: number | null, 
+/**
+ * 0.5.5 J16: what a count counted over every record (`accounts`,
+ * `sessions`, `tasks`, `records`, `apps`, `projects`, `pools`), with
+ * `reach` `counted`: "Looked at" says what was counted and as of
+ * when, never an age.
+ */
+counted?: string | null, };

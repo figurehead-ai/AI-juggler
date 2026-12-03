@@ -5,6 +5,7 @@
 //! "I don't know", never a nearby answer.
 
 use super::dto::{BotLang, BotState, BotUnknown};
+use crate::features::ai::kinds::Kind;
 
 /// What a question asks.
 #[allow(
@@ -52,6 +53,13 @@ pub struct Reading {
     /// AJ-E3829: an Accounts question about usage, answered by code from
     /// the Account rows ([`super::usage`]).
     pub usage: Option<Usage>,
+    /// 0.5.5 J16: it asks how many ("how many accounts are there in
+    /// total?"): the number is code's, from every match
+    /// ([`super::count`]), never the model's.
+    pub count: bool,
+    /// 0.5.5 J21 (J22 §3.2): the kinds it names, by the one kind
+    /// registry, in the order named (empty: none, the look-up's reach).
+    pub asked: Vec<Kind>,
 }
 
 /// AJ-E3829: what an Accounts question asks about their usage.
@@ -69,6 +77,10 @@ pub enum Usage {
 }
 
 /// The kinds of record named.
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "each says whether the question names one kind of record"
+)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Kinds {
     /// Sessions (agents).
@@ -77,6 +89,8 @@ pub struct Kinds {
     pub tasks: bool,
     /// Accounts, usage and runway.
     pub accounts: bool,
+    /// 0.5.5 J21: pools, their own kind (their tasks with them).
+    pub pools: bool,
 }
 
 impl Kinds {
@@ -84,7 +98,7 @@ impl Kinds {
     /// pool" reach).
     #[must_use]
     pub const fn any(self) -> bool {
-        self.sessions || self.tasks || self.accounts
+        self.sessions || self.tasks || self.accounts || self.pools
     }
 }
 
@@ -443,21 +457,15 @@ const STOP: &[&str] = &[
     "gibt",
 ];
 
-const SESSION_WORDS: &[&str] = &[
-    "session",
-    "sessions",
-    "agent",
-    "agents",
-    "sitzung",
-    "sitzungen",
-    "agenten",
-];
-const TASK_WORDS: &[&str] = &[
-    "task", "tasks", "aufgabe", "aufgaben", "pool", "pools", "ticket", "tickets",
-];
+/// 0.5.5 J21: a kind's words, from the one kind registry
+/// ([`crate::features::ai::kinds`]): "pool" is a pool's, never a task's.
+fn kind_words(kind: Kind) -> &'static [&'static str] {
+    crate::features::ai::kinds::spec(kind).words
+}
+
+/// Words asking about an Account's usage besides its name ("how much
+/// room is left").
 const ACCOUNT_WORDS: &[&str] = &[
-    "account",
-    "accounts",
     "usage",
     "runway",
     "room",
@@ -1059,6 +1067,37 @@ fn read_environment(reading: &mut Reading, words: &[String], text: &str) {
     }
 }
 
+/// 0.5.5 J16: the words of a count ("how many", "in total", "number
+/// of", "wie viele", "Anzahl").
+fn asks_count(words: &[String], lower: &str) -> bool {
+    [
+        "how many",
+        "in total",
+        "number of",
+        "total number",
+        "wie viele",
+        "wieviele",
+        "insgesamt",
+    ]
+    .iter()
+    .any(|phrase| lower.contains(phrase))
+        || ["count my", "count the", "count of", "count all"]
+            .iter()
+            .any(|phrase| lower.contains(phrase))
+        || has(words, &["anzahl", "wieviele"])
+}
+
+/// The kinds of record a question's words name (the kind registry's
+/// words; an Account's usage words too).
+fn kinds_of(words: &[String]) -> Kinds {
+    Kinds {
+        sessions: has(words, kind_words(Kind::Session)),
+        tasks: has(words, kind_words(Kind::Task)),
+        accounts: has(words, kind_words(Kind::Account)) || has(words, ACCOUNT_WORDS),
+        pools: has(words, kind_words(Kind::Pool)),
+    }
+}
+
 /// Reads a question.
 #[must_use]
 pub fn read(text: &str) -> Reading {
@@ -1092,14 +1131,15 @@ pub fn read(text: &str) -> Reading {
     // "needs me" is Home's Needs you; "asks" alone is only asks.
     reading.states = states;
     reading.needs = has(&words, &["needs", "need", "braucht", "brauchen"]);
-    reading.kinds = Kinds {
-        sessions: has(&words, SESSION_WORDS),
-        tasks: has(&words, TASK_WORDS),
-        accounts: has(&words, ACCOUNT_WORDS),
-    };
+    reading.kinds = kinds_of(&words);
+    // 0.5.5 J21 (J22 §3.2): the kinds asked about, read by code first.
+    reading.asked = crate::features::ai::kinds::asked(&words);
     // AJ-E3829: an Accounts question about usage is read by code.
     let lower = text.to_lowercase();
-    let accounts_only = reading.kinds.accounts && !reading.kinds.sessions && !reading.kinds.tasks;
+    let accounts_only = reading.kinds.accounts
+        && !reading.kinds.sessions
+        && !reading.kinds.tasks
+        && !reading.kinds.pools;
     reading.usage = usage(&words, &lower, reading.most_room).filter(|_| accounts_only);
     if reading.usage.is_some() {
         // "running low", "blocked by its limit": the Account's usage, no
@@ -1110,8 +1150,10 @@ pub fn read(text: &str) -> Reading {
     let cue_words: Vec<&str> = STATE_CUES
         .iter()
         .flat_map(|(cues, _)| cues.iter().copied())
-        .chain(SESSION_WORDS.iter().copied())
-        .chain(TASK_WORDS.iter().copied())
+        .chain(kind_words(Kind::Session).iter().copied())
+        .chain(kind_words(Kind::Task).iter().copied())
+        .chain(kind_words(Kind::Pool).iter().copied())
+        .chain(kind_words(Kind::Account).iter().copied())
         .chain(ACCOUNT_WORDS.iter().copied())
         .chain(HELP.iter().copied())
         .chain([
@@ -1130,6 +1172,7 @@ pub fn read(text: &str) -> Reading {
         .cloned()
         .collect();
     read_environment(&mut reading, &words, text);
+    reading.count = !reading.environment && asks_count(&words, &lower);
     let asks_anything = !reading.states.is_empty()
         || reading.kinds.any()
         || reading.when != When::Any

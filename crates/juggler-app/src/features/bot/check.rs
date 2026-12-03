@@ -55,6 +55,9 @@ pub enum Refused {
     /// added totals.test.ts for it") or ends on one that leads on ("moved
     /// the price sum out of", "your session in").
     Fragment(String),
+    /// 0.5.5 J21: it cites or speaks of a kind the question didn't ask
+    /// about ("You have no tasks." for "How many pools are there?").
+    Kind(String),
 }
 
 impl Refused {
@@ -75,6 +78,7 @@ impl Refused {
             Self::Echo => "echo",
             Self::Claim(_) => "claim",
             Self::Fragment(_) => "fragment",
+            Self::Kind(_) => "kind",
         }
     }
 }
@@ -83,7 +87,7 @@ const MAX_WORDS: usize = 60;
 const MAX_SENTENCES: usize = 3;
 
 /// Lower-cased words, apostrophes kept inside a word.
-pub(super) fn words(text: &str) -> Vec<String> {
+pub(crate) fn words(text: &str) -> Vec<String> {
     text.split(|c: char| !(c.is_alphanumeric() || c == '\'' || c == '’'))
         .map(|w| w.trim_matches(['\'', '’']))
         .filter(|w| !w.is_empty())
@@ -97,7 +101,7 @@ const BIG: u64 = 1_000_000_000;
 
 /// Number words, as the numbers they say (English and German), up to a
 /// hundred; a word for a bigger amount reads as a number no row holds.
-fn number_word(word: &str) -> Option<u64> {
+pub(super) fn number_word(word: &str) -> Option<u64> {
     const EN: [&str; 21] = [
         "zero",
         "one",
@@ -151,7 +155,7 @@ fn number_word(word: &str) -> Option<u64> {
 
 /// The numbers in a text: a run of digits with separators inside it
 /// (`1,000`, `1.000`, `3.5`, `1'000`) is one number, its digits joined.
-fn numbers_in(text: &str) -> Vec<u64> {
+pub(super) fn numbers_in(text: &str) -> Vec<u64> {
     let chars: Vec<char> = text.chars().collect();
     let mut out = Vec::new();
     let mut i = 0;
@@ -378,7 +382,7 @@ const NEGATION: &[&str] = &[
 
 /// The negations a sentence saying that no record is in a state may use
 /// (G15): one of them, once.
-const NONE_WORDS: &[&str] = &[
+pub(super) const NONE_WORDS: &[&str] = &[
     "nothing", "no", "none", "not", "isn't", "aren't", "nichts", "kein", "keine", "keiner", "nicht",
 ];
 
@@ -620,7 +624,7 @@ pub(super) fn quoted(text: &str) -> Vec<String> {
 }
 
 /// The quoted spans in a sentence, and the sentence with them taken out.
-fn split_quotes(text: &str) -> (Vec<String>, String) {
+pub(super) fn split_quotes(text: &str) -> (Vec<String>, String) {
     let mut quoted = Vec::new();
     let mut rest = String::new();
     for (i, (name, after)) in quote_segments(text).into_iter().enumerate() {
@@ -923,6 +927,27 @@ fn check_inner(
     if !own && let Some(word) = parts.iter().find_map(|p| fragment(&p.text)) {
         return Err(Refused::Fragment(word));
     }
+    // 0.5.5 J21 (J22 §3.2): every row cited is of a kind the question asked
+    // about, or linked to one (a pool's tasks), and no sentence speaks of
+    // another kind.
+    let asked = crate::features::ai::kinds::asked(&question_words);
+    for part in parts {
+        let cited = part
+            .cites
+            .iter()
+            .filter_map(|&c| rows.get((c as usize).wrapping_sub(1)));
+        if let Some(row) = cited
+            .clone()
+            .find(|r| !crate::features::ai::kinds::may_cite(r.kind, &asked))
+        {
+            return Err(Refused::Kind(format!("{:?}", row.kind).to_lowercase()));
+        }
+        // The kinds a sentence names outside its quoted names.
+        let said = words(&split_quotes(&part.text).1);
+        if !crate::features::ai::kinds::speaks_within(&said, &asked) {
+            return Err(Refused::Kind("unasked".to_owned()));
+        }
+    }
     for part in parts {
         // A sentence saying nothing is in a state no record holds is true
         // of every record, so of any it cites too (each cite still real).
@@ -964,6 +989,10 @@ pub fn says_none_in(text: &str, absent: &Absent, question_words: &[String]) -> b
         return false;
     }
     let sentence = words(&rest);
+    // 0.5.5 J21: no absence of a kind the question didn't ask about.
+    if !kinds_asked(&sentence, question_words) {
+        return false;
+    }
     let negations = sentence
         .iter()
         .filter(|w| NEGATION.contains(&w.as_str()))
@@ -1149,6 +1178,17 @@ const WORK: &[&str] = &[
     "konten",
 ];
 
+/// 0.5.5 J21: whether every kind a sentence speaks of is one the question
+/// asked about, by the one kind registry
+/// ([`crate::features::ai::kinds::speaks_only_of`]). "How many pools are
+/// there?" was answered "You have no tasks.": true of the store, and about
+/// something else.
+#[must_use]
+pub fn kinds_asked(sentence: &[String], question_words: &[String]) -> bool {
+    use crate::features::ai::kinds;
+    kinds::speaks_only_of(sentence, &kinds::asked(question_words))
+}
+
 /// Whether the store holding none of `word`'s kind was read by code.
 fn none_read(word: &str, verified: &Verified<'_>) -> bool {
     match word {
@@ -1197,6 +1237,11 @@ pub fn says_only_verified(text: &str, question: &str, verified: &Verified<'_>) -
         return false;
     }
     let sentence = words(&rest);
+    // 0.5.5 J21: a sentence about a kind the question didn't ask about is
+    // never what code verified for it ("You have no tasks." for pools).
+    if !kinds_asked(&sentence, &question_words) {
+        return false;
+    }
     let note_words = verified.note.map(words).unwrap_or_default();
     let (mut negated, mut matching, mut timed, mut stated) = (false, false, false, false);
     let mut work: Vec<&str> = Vec::new();

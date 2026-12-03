@@ -161,6 +161,14 @@ impl Reads for AppReads {
             .collect())
     }
 
+    fn listed(
+        &self,
+        of: crate::features::bot::count::Of,
+    ) -> Result<crate::features::bot::world::Listed, ToolError> {
+        crate::features::bot::world::listed(&self.state, of)
+            .ok_or(ToolError::Failed("that couldn't be read"))
+    }
+
     fn clock(&self) -> ClockEnv {
         clock_env(self.now_ms)
     }

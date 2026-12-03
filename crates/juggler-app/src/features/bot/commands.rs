@@ -240,7 +240,7 @@ fn ask_turn(
         .remember
         .is_some_and(|words| RedactionSecrets.finds_secret(&words));
     let question = RedactionSecrets.mask(&question);
-    let world = gather(state)?;
+    let mut world = gather(state)?;
     if let Some(drafted) =
         super::watch_draft::drafted_until(state, &world, &question, input.scope.as_ref(), stop)
     {
@@ -254,6 +254,12 @@ fn ask_turn(
     let asked = super::question::after_post(&question);
     let (read_as, used) = super::memory::with_aliases(state, &world, asked);
     let reading = read(&read_as);
+    // 0.5.5 J16, J21: what a count reads beyond the records (Apps,
+    // watches, reminders, moves, processes, Macs) is read only for a
+    // question counting it.
+    if let Some(ask) = super::count::ask_of(&read_as, &reading) {
+        world.listed = super::world::listed(state, ask.of);
+    }
     // 0.5.2 G31: the chip is the ask's own (the window drops it once
     // asked); a question that refers back keeps the topic's last scope
     // ("and why did it fail?"), one that doesn't asks about everything.

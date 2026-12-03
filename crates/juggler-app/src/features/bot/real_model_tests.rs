@@ -270,6 +270,131 @@ fn bot_answers_now_this_computer_and_usage_on_the_real_model() {
     });
 }
 
+/// 0.5.5 J16 and J21: the counting questions, verbatim, the maintainer's
+/// first ("How many accounts are there in total?", refused on the 0.5.4
+/// Nightly; "How many pools are there?", answered "You have no tasks."),
+/// then one per kind the kind registry counts. Every question the
+/// maintainer reports joins this list verbatim. With the expected count
+/// each must say, from this fixture.
+pub(super) const COUNT_QUESTIONS: [(&str, crate::features::bot::count::Of); 14] = {
+    use crate::features::bot::count::Of;
+    [
+        ("How many accounts are there in total?", Of::Accounts),
+        ("how many sessions are open", Of::Sessions),
+        ("how many apps do I have", Of::Apps),
+        ("how many tasks are blocked", Of::Tasks),
+        ("how many sessions are waiting on me", Of::Sessions),
+        ("How many pools are there?", Of::Pools),
+        ("how many projects do I have", Of::Projects),
+        ("how many watches do I have", Of::Watches),
+        ("how many reminders do I have", Of::Reminders),
+        ("how many moves have I made", Of::Moves),
+        ("how many processes are running", Of::Processes),
+        ("how many Macs are paired", Of::Macs),
+        ("how many sessions do I have", Of::Sessions),
+        ("how many tasks do I have", Of::Tasks),
+    ]
+};
+
+/// The counting fixture: [`fixture`]'s two sessions ("web" running, "api"
+/// waiting on the user), the usage fixture's three Accounts, a CLI App on
+/// each Account's folder, two pools ("Release", "Team") with two blocked
+/// tasks and one ready; no watch, reminder, move, process or paired Mac.
+fn count_fixture() -> (tempfile::TempDir, Arc<crate::state::AppState>, Service) {
+    use juggler_core::storage::{NewTask, TASK_USER};
+    use juggler_core::tasks::{Priority, TaskKind, TaskStatus};
+    let (dir, state, service) = fixture();
+    crate::features::bot::usage::tests::seed_usage(&state, dir.path());
+    let storage = state.storage.lock().unwrap();
+    let now = crate::commands::now_millis();
+    for folder in storage.accounts().list().unwrap() {
+        storage
+            .apps()
+            .upsert_cli(folder.harness.as_str(), folder.id.as_str(), now)
+            .unwrap();
+    }
+    let release = storage.pools().create("Release", None).unwrap().id;
+    storage.pools().create("Team", None).unwrap();
+    for (id, title, status) in [
+        ("t-notes", "Write the release notes", TaskStatus::Blocked),
+        ("t-sign", "Sign the build", TaskStatus::Blocked),
+        ("t-tag", "Tag the release", TaskStatus::Ready),
+    ] {
+        storage
+            .tasks()
+            .create(&NewTask {
+                id,
+                pool_id: &release,
+                kind: TaskKind::Task,
+                parent_id: None,
+                title,
+                body: "",
+                acceptance: "",
+                priority: Priority::Normal,
+                status,
+                assignee: None,
+                created_by: TASK_USER,
+                created_by_name: "You",
+                external_url: None,
+                blocked_by: &[],
+                project: None,
+            })
+            .unwrap();
+    }
+    drop(storage);
+    (dir, state, service)
+}
+
+/// Whether `words` say `n` (digits or the number word).
+fn says_number(words: &str, n: usize) -> bool {
+    const WORDS: [&str; 11] = [
+        "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
+    ];
+    let said = crate::features::bot::check::words(words);
+    said.iter().any(|w| *w == n.to_string())
+        || WORDS.get(n).is_some_and(|w| said.iter().any(|s| s == w))
+        || (n == 0 && said.iter().any(|w| w == "no" || w == "none"))
+}
+
+/// 0.5.5 J16 and J21 on the real engine: each count answered, with the
+/// fixture's own number (read from its store, not from Bot's count), never
+/// refused, never about another kind.
+#[test]
+#[ignore = "needs the built helper and Apple Intelligence on; 0.5.5 J16, J21"]
+fn bot_counts_every_kind_on_the_real_model() {
+    let (_dir, state, service) = count_fixture();
+    let projects = {
+        let storage = state.storage.lock().unwrap();
+        storage
+            .projects()
+            .list()
+            .unwrap()
+            .iter()
+            .filter(|p| p.forgotten_at.is_none())
+            .count()
+    };
+    let expected = |question: &str| -> usize {
+        match question {
+            "How many accounts are there in total?" | "how many apps do I have" => 3,
+            "how many sessions are open"
+            | "how many tasks are blocked"
+            | "How many pools are there?"
+            | "how many sessions do I have" => 2,
+            "how many sessions are waiting on me" => 1,
+            "how many tasks do I have" => 3,
+            "how many projects do I have" => projects,
+            _ => 0,
+        }
+    };
+    let questions: Vec<&str> = COUNT_QUESTIONS.iter().map(|(q, _)| *q).collect();
+    run(&state, &service, &questions, |question, a| {
+        let other_kind = question.contains("pools") && a.words.contains("task");
+        a.outcome == BotOutcome::Answered
+            && says_number(&a.words, expected(question))
+            && !other_kind
+    });
+}
+
 /// AJ-E3832 R6 (ADR-0038 §5): the world model on the real engine. A name
 /// the user taught Bot ("the payments agent") is found through the graph's
 /// aliases, a session's App through its links, and what was remembered is

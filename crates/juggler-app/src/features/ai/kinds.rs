@@ -1,0 +1,330 @@
+//! 0.5.5 J21, J22 (`docs/research/bot-capability-context.md` §3.1): **one
+//! declaration of the kinds of things AI Juggler holds.** Each kind's
+//! words (English and German), its nouns, the row kind an answer cites it
+//! by, the kinds whose rows an answer about it may cite (a pool's tasks),
+//! and the specialist tools a question about it routes in. The question
+//! reader, Bot's count, the tools' kind arguments, the step's tool offer
+//! and the answer check all read this table, so a word can never name two
+//! kinds ("pools" sat in the task words, and "How many pools are there?"
+//! was answered "You have no tasks.").
+
+use serde::Deserialize;
+
+use crate::features::bot::dto::{BotLang, BotRowKind};
+
+/// A kind of thing AI Juggler holds.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Kind {
+    /// An Account (a subscription).
+    Account,
+    /// An App (an app or CLI in one profile).
+    App,
+    /// A project (a code folder).
+    Project,
+    /// A session (a chat in an App).
+    Session,
+    /// A task.
+    Task,
+    /// A pool.
+    Pool,
+    /// A watch.
+    Watch,
+    /// A reminder.
+    Reminder,
+    /// A move to another account.
+    Move,
+    /// A process the Processes page shows.
+    Process,
+    /// A paired Mac (Fleet).
+    Mac,
+}
+
+/// One kind's declaration.
+#[derive(Debug)]
+pub struct KindSpec {
+    /// The kind.
+    pub kind: Kind,
+    /// Its key, plural ("pools"): the `count` tool's argument and "Looked
+    /// at"'s word.
+    pub key: &'static str,
+    /// Its English nouns, one and many.
+    pub en: (&'static str, &'static str),
+    /// Its German nouns, one and many.
+    pub de: (&'static str, &'static str),
+    /// Every word naming it, lower case, English and German.
+    pub words: &'static [&'static str],
+    /// The row kind an answer cites it by (none: counted, never cited).
+    pub row: Option<BotRowKind>,
+    /// The kinds of row an answer about it may cite besides its own (a
+    /// pool's tasks, a project's sessions and tasks).
+    pub linked: &'static [BotRowKind],
+    /// The specialist tools a question about it routes in (§3.3).
+    pub routes: &'static [&'static str],
+}
+
+impl KindSpec {
+    /// Its noun for `n`, in `lang`.
+    #[must_use]
+    pub const fn noun(&self, n: u32, lang: BotLang) -> &'static str {
+        match (lang, n == 1) {
+            (BotLang::En, true) => self.en.0,
+            (BotLang::En, false) => self.en.1,
+            (BotLang::De, true) => self.de.0,
+            (BotLang::De, false) => self.de.1,
+        }
+    }
+}
+
+/// Every kind, in the order the card says them.
+pub const KINDS: &[KindSpec] = &[
+    KindSpec {
+        kind: Kind::Account,
+        key: "accounts",
+        en: ("account", "accounts"),
+        de: ("Konto", "Konten"),
+        words: &["account", "accounts", "konto", "konten"],
+        row: Some(BotRowKind::Account),
+        linked: &[],
+        routes: &["account_usage"],
+    },
+    KindSpec {
+        kind: Kind::App,
+        key: "apps",
+        en: ("App", "Apps"),
+        de: ("App", "Apps"),
+        words: &["app", "apps"],
+        row: None,
+        linked: &[BotRowKind::Session],
+        routes: &[],
+    },
+    KindSpec {
+        kind: Kind::Project,
+        key: "projects",
+        en: ("project", "projects"),
+        de: ("Projekt", "Projekte"),
+        words: &["project", "projects", "projekt", "projekte", "projekten"],
+        row: None,
+        linked: &[BotRowKind::Session, BotRowKind::Task, BotRowKind::Pool],
+        routes: &[],
+    },
+    KindSpec {
+        kind: Kind::Session,
+        key: "sessions",
+        en: ("session", "sessions"),
+        de: ("Sitzung", "Sitzungen"),
+        words: &[
+            "session",
+            "sessions",
+            "agent",
+            "agents",
+            "sitzung",
+            "sitzungen",
+            "agenten",
+        ],
+        row: Some(BotRowKind::Session),
+        linked: &[],
+        routes: &["session_turns"],
+    },
+    KindSpec {
+        kind: Kind::Task,
+        key: "tasks",
+        en: ("task", "tasks"),
+        de: ("Aufgabe", "Aufgaben"),
+        words: &["task", "tasks", "aufgabe", "aufgaben", "ticket", "tickets"],
+        row: Some(BotRowKind::Task),
+        linked: &[BotRowKind::Pool],
+        routes: &["tasks"],
+    },
+    KindSpec {
+        kind: Kind::Pool,
+        key: "pools",
+        en: ("pool", "pools"),
+        de: ("Pool", "Pools"),
+        words: &["pool", "pools"],
+        row: Some(BotRowKind::Pool),
+        linked: &[BotRowKind::Task],
+        routes: &["pools"],
+    },
+    KindSpec {
+        kind: Kind::Watch,
+        key: "watches",
+        en: ("watch", "watches"),
+        de: ("Watch", "Watches"),
+        words: &["watch", "watches"],
+        row: None,
+        linked: &[BotRowKind::Session],
+        routes: &[],
+    },
+    KindSpec {
+        kind: Kind::Reminder,
+        key: "reminders",
+        en: ("reminder", "reminders"),
+        de: ("Erinnerung", "Erinnerungen"),
+        words: &["reminder", "reminders"],
+        row: None,
+        linked: &[],
+        routes: &[],
+    },
+    KindSpec {
+        kind: Kind::Move,
+        key: "moves",
+        en: ("move", "moves"),
+        de: ("Umzug", "Umzüge"),
+        words: &["move", "moves", "umzug", "umzüge"],
+        row: None,
+        linked: &[BotRowKind::Session, BotRowKind::Account],
+        routes: &[],
+    },
+    KindSpec {
+        kind: Kind::Process,
+        key: "processes",
+        en: ("process", "processes"),
+        de: ("Prozess", "Prozesse"),
+        words: &["process", "processes", "prozess", "prozesse"],
+        row: None,
+        linked: &[BotRowKind::Session],
+        routes: &["machine_status"],
+    },
+    KindSpec {
+        kind: Kind::Mac,
+        key: "macs",
+        en: ("paired Mac", "paired Macs"),
+        de: ("verbundener Mac", "verbundene Macs"),
+        words: &["mac", "macs", "machine", "machines", "fleet", "rechner"],
+        row: None,
+        linked: &[BotRowKind::Session],
+        routes: &["machine_status"],
+    },
+];
+
+/// `kind`'s declaration.
+#[must_use]
+pub fn spec(kind: Kind) -> &'static KindSpec {
+    KINDS.iter().find(|s| s.kind == kind).unwrap_or(&KINDS[0])
+}
+
+/// The kind `word` (lower case) names.
+#[must_use]
+pub fn of_word(word: &str) -> Option<Kind> {
+    KINDS
+        .iter()
+        .find(|s| s.words.contains(&word))
+        .map(|s| s.kind)
+}
+
+/// The kinds `words` name, in the order first named.
+#[must_use]
+pub fn named(words: &[String]) -> Vec<Kind> {
+    let mut out: Vec<Kind> = Vec::new();
+    for kind in words.iter().filter_map(|w| of_word(w)) {
+        if !out.contains(&kind) {
+            out.push(kind);
+        }
+    }
+    out
+}
+
+/// §3.2: the kinds a question asks about, read by code before any step:
+/// the kinds its words name, a paired Mac only when nothing else is
+/// named ("what's running on my Mac" asks about sessions). Empty: none
+/// named (the look-up's own reach).
+#[must_use]
+pub fn asked(question_words: &[String]) -> Vec<Kind> {
+    let mut kinds = named(question_words);
+    if kinds.len() > 1 {
+        kinds.retain(|k| *k != Kind::Mac);
+    }
+    kinds
+}
+
+/// The kinds the look-up reaches when a question names none.
+pub const REACH: &[Kind] = &[
+    Kind::Session,
+    Kind::Task,
+    Kind::Pool,
+    Kind::Project,
+    Kind::App,
+    Kind::Mac,
+];
+
+/// §3.2's rule for words: every kind `sentence` speaks of is one `asked`
+/// names (or, with none asked, one the look-up reaches).
+#[must_use]
+pub fn speaks_only_of(sentence: &[String], asked: &[Kind]) -> bool {
+    named(sentence).iter().all(|kind| {
+        if asked.is_empty() {
+            REACH.contains(kind)
+        } else {
+            asked.contains(kind)
+        }
+    })
+}
+
+/// §3.2's rule for a sentence resting on rows: every kind with rows of
+/// its own it names (an Account, a session, a task, a pool) is asked, or
+/// linked to an asked kind ("the pool “Team” holds 2 tasks"); the places
+/// a row is in (its project, its App, a Mac) describe it and are free.
+#[must_use]
+pub fn speaks_within(sentence: &[String], asked: &[Kind]) -> bool {
+    named(sentence)
+        .iter()
+        .filter_map(|kind| spec(*kind).row)
+        .all(|row| may_cite(row, asked))
+}
+
+/// §3.2's rule for cites: a row an answer cites is of an asked kind, or
+/// linked to one (a pool's tasks, a project's sessions); a memory always.
+/// With none asked, every row.
+#[must_use]
+pub fn may_cite(row: BotRowKind, asked: &[Kind]) -> bool {
+    asked.is_empty()
+        || row == BotRowKind::Memory
+        || asked.iter().any(|kind| {
+            let s = spec(*kind);
+            s.row == Some(row) || s.linked.contains(&row)
+        })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// §3.1: no word names two kinds, and every kind has its words in
+    /// both languages' nouns.
+    #[test]
+    fn no_word_names_two_kinds() {
+        for (i, a) in KINDS.iter().enumerate() {
+            assert!(!a.words.is_empty(), "{:?}", a.kind);
+            assert!(a.words.contains(&a.key), "{:?}: its key is a word", a.kind);
+            for b in &KINDS[i + 1..] {
+                for word in a.words {
+                    assert!(
+                        !b.words.contains(word),
+                        "{word}: {:?} and {:?}",
+                        a.kind,
+                        b.kind
+                    );
+                }
+            }
+        }
+        for s in KINDS {
+            assert_eq!(spec(s.kind).kind, s.kind);
+        }
+    }
+
+    /// J21: pools are their own kind, never tasks.
+    #[test]
+    fn pools_are_their_own_kind() {
+        let words = |q: &str| crate::features::bot::check::words(q);
+        assert_eq!(asked(&words("How many pools are there?")), [Kind::Pool]);
+        assert!(!speaks_only_of(&words("You have no tasks."), &[Kind::Pool]));
+        assert!(speaks_only_of(&words("You have 2 pools."), &[Kind::Pool]));
+        assert!(may_cite(BotRowKind::Task, &[Kind::Pool]), "a pool's tasks");
+        assert!(!may_cite(BotRowKind::Account, &[Kind::Pool]));
+        assert_eq!(
+            asked(&words("what's running on my Mac in sessions")),
+            [Kind::Session]
+        );
+    }
+}

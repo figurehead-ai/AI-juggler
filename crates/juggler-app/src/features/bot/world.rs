@@ -35,6 +35,38 @@ pub struct World {
     pub accounts: Vec<BotRowInfo>,
     /// What the guard removed from the records' names (for the echo check).
     pub removed: Vec<String>,
+    /// 0.5.5 J16: every project the user hasn't forgotten, by name, for a
+    /// count ([`super::count`]).
+    pub projects: Vec<Named>,
+    /// 0.5.5 J16: every pool, as a row its link opens, for a count.
+    pub pools: Vec<BotRowInfo>,
+    /// 0.5.5 J16, J21: what a question counts beyond the records (the
+    /// user's Apps, watches, reminders, moves, processes, paired Macs),
+    /// read only for a question that counts it ([`listed`]), `None` until
+    /// then.
+    pub listed: Option<Listed>,
+}
+
+/// 0.5.5 J16, J21: a count read from its own page's source: how many,
+/// and their names where the page names them.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Listed {
+    /// What was counted.
+    pub of: super::count::Of,
+    /// How many.
+    pub total: u32,
+    /// Their names, through the guard (none where only a number is kept).
+    pub names: Vec<String>,
+}
+
+/// A thing counted by its name only (a project, an App): no row of its
+/// own in Bot's answers.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Named {
+    /// Its id.
+    pub id: String,
+    /// Its name, through the guard.
+    pub name: String,
 }
 
 /// The longest name a row keeps, in characters.
@@ -70,8 +102,9 @@ impl World {
             BotRowKind::Session => &self.sessions,
             BotRowKind::Task => &self.tasks,
             BotRowKind::Account => &self.accounts,
+            BotRowKind::Pool => &self.pools,
             // Memories aren't records the world reads (bot::memory does).
-            BotRowKind::Memory | BotRowKind::FeedItem | BotRowKind::Pool => return None,
+            BotRowKind::Memory | BotRowKind::FeedItem => return None,
         };
         rows.iter().find(|row| row.id == id)
     }
@@ -317,6 +350,53 @@ fn task_needs(state: &Arc<AppState>) -> HashMap<String, &'static str> {
         .collect()
 }
 
+/// 0.5.5 J16: every project's name by id (through the guard), and the
+/// ones the user hasn't forgotten, for a count.
+fn projects_named(
+    projects: Vec<juggler_core::model::ProjectRecord>,
+    removed: &mut Vec<String>,
+) -> (HashMap<String, String>, Vec<Named>) {
+    let kept: Vec<String> = projects
+        .iter()
+        .filter(|p| p.forgotten_at.is_none())
+        .map(|p| p.id.to_string())
+        .collect();
+    let named: HashMap<String, String> = projects
+        .into_iter()
+        .map(|p| (p.id.to_string(), guarded_into(&p.name, removed).0))
+        .collect();
+    let listed = kept
+        .into_iter()
+        .map(|id| Named {
+            name: named.get(&id).cloned().unwrap_or_default(),
+            id,
+        })
+        .collect();
+    (named, listed)
+}
+
+/// 0.5.5 J21: each pool as a row of its own (its link opens its board).
+fn pool_rows<S: BuildHasher>(
+    pools: &[juggler_core::storage::Pool],
+    projects: &HashMap<String, String, S>,
+    removed: &mut Vec<String>,
+) -> Vec<BotRowInfo> {
+    pools
+        .iter()
+        .map(|p| {
+            let (name, name_hidden) = guarded_into(&p.name, removed);
+            let project_id = p.project.as_ref().map(ToString::to_string);
+            BotRowInfo {
+                name_hidden,
+                at_ms: Some(p.created_at),
+                project: project_id.as_ref().and_then(|id| projects.get(id).cloned()),
+                project_id,
+                ..empty_row(BotRowKind::Pool, p.id.clone(), name)
+            }
+        })
+        .collect()
+}
+
 /// Reads the records now.
 ///
 /// # Errors
@@ -356,10 +436,8 @@ pub fn gather(state: &Arc<AppState>) -> AppResult<World> {
         )
     };
     let mut removed = Vec::new();
-    let projects: HashMap<String, String> = projects
-        .into_iter()
-        .map(|p| (p.id.to_string(), guarded_into(&p.name, &mut removed).0))
-        .collect();
+    let (projects, listed) = projects_named(projects, &mut removed);
+    let pool_rows = pool_rows(&pools, &projects, &mut removed);
     let pools: HashMap<String, (String, Option<String>)> = pools
         .into_iter()
         .map(|p| {
@@ -420,7 +498,105 @@ pub fn gather(state: &Arc<AppState>) -> AppResult<World> {
         tasks,
         accounts,
         removed,
+        projects: listed,
+        pools: pool_rows,
+        listed: None,
     })
+}
+
+/// 0.5.5 J16, J21: what `of` counts beyond the records, read now from
+/// the source its own page reads, read-only (`None`: not such a count,
+/// or its source can't be read):
+///
+/// - Apps: `apps::users_apps` (the user's own, not hidden, a CLI App only
+///   while its folder is in use), each by the name the rail gives it (the
+///   Apps page's own list also makes missing CLI rows; this never writes);
+/// - watches: the Watches page's count (watching and paused);
+/// - reminders: the user's reminders (active and paused);
+/// - moves: every move AI Juggler knows of;
+/// - processes: the Processes page's shown count;
+/// - Macs: the paired Macs in Fleet, by name.
+#[must_use]
+pub fn listed(state: &Arc<AppState>, of: super::count::Of) -> Option<Listed> {
+    use super::count::Of;
+    let mut removed = Vec::new();
+    let mut guarded = |names: Vec<String>| -> Vec<String> {
+        let mut out: Vec<String> = names
+            .iter()
+            .map(|n| guarded_into(n, &mut removed).0)
+            .filter(|n| !n.trim().is_empty())
+            .collect();
+        out.sort_by_key(|n| n.to_lowercase());
+        out
+    };
+    let (total, names) = match of {
+        Of::Apps => {
+            let names = apps(state);
+            (names.len(), guarded(names))
+        }
+        Of::Watches => {
+            let summary = crate::features::watches::commands::watches_summary_impl(state).ok()?;
+            (
+                usize::try_from(summary.watching.saturating_add(summary.paused)).ok()?,
+                Vec::new(),
+            )
+        }
+        Of::Reminders => {
+            let summary = crate::features::schedule::commands::schedule_summary_impl(state).ok()?;
+            (
+                usize::try_from(summary.active.saturating_add(summary.paused)).ok()?,
+                Vec::new(),
+            )
+        }
+        Of::Moves => (
+            crate::features::handover::moving::moves(state).len(),
+            Vec::new(),
+        ),
+        Of::Processes => (
+            usize::try_from(state.processes.graph().counts.processes).ok()?,
+            Vec::new(),
+        ),
+        Of::Macs => {
+            let peers = crate::fleet::fleet_peers_impl(state).ok()?;
+            let names: Vec<String> = peers.into_iter().map(|p| p.label).collect();
+            (names.len(), guarded(names))
+        }
+        _ => return None,
+    };
+    Some(Listed {
+        of,
+        total: u32::try_from(total).unwrap_or(u32::MAX),
+        names,
+    })
+}
+
+/// The user's Apps (`apps::users_apps`), each by the name the rail gives
+/// it.
+fn apps(state: &Arc<AppState>) -> Vec<String> {
+    let counted = crate::features::apps::counted_profile_folders(state).unwrap_or_default();
+    let names = crate::features::subscriptions::app_accounts::app_names(state);
+    let Ok(storage) = state.storage.lock() else {
+        return Vec::new();
+    };
+    let in_use: std::collections::BTreeSet<String> = storage
+        .accounts()
+        .list()
+        .unwrap_or_default()
+        .iter()
+        .map(|folder| folder.id.as_str().to_owned())
+        .collect();
+    let stored = storage.apps().list().unwrap_or_default();
+    drop(storage);
+    crate::features::apps::users_apps(stored, &in_use, &counted)
+        .into_iter()
+        .map(|app| {
+            app.label
+                .clone()
+                .filter(|l| !l.trim().is_empty())
+                .or_else(|| names.get(&app.id).cloned())
+                .unwrap_or_else(|| app.tool.clone())
+        })
+        .collect()
 }
 
 /// Every Account, with the room the usage pipeline shows.

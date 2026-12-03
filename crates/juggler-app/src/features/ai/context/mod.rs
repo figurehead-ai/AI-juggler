@@ -88,15 +88,19 @@ pub const BOT_STEP: [BudgetRow; 2] = [
     BudgetRow {
         name: "bot_step",
         window: 4096,
+        // 0.5.5 J22 §3.4: the capability card (counts only) is core; it
+        // is paid for by shorter instructions and scratchpad and smaller
+        // earlier results, and the last result grows.
         shares: &[
-            core("instructions", 700),
+            core("instructions", 650),
+            core("card", 200),
             core("tools", 450),
             core("goal", 250),
-            core("scratchpad", 300),
-            droppable("last_result", 4, 1100),
-            droppable("ledger", 3, 300),
-            droppable("earlier_results", 2, 300),
-            droppable("conversation", 1, 200),
+            core("scratchpad", 250),
+            droppable("last_result", 4, 1200),
+            droppable("ledger", 3, 250),
+            droppable("earlier_results", 2, 200),
+            droppable("conversation", 1, 150),
         ],
         output: 250,
         margin: 246,
@@ -104,18 +108,21 @@ pub const BOT_STEP: [BudgetRow; 2] = [
     BudgetRow {
         name: "bot_step",
         window: 8192,
+        // J22 §3.4: the card, paid for by a smaller tool offer (at most
+        // six tools), shorter instructions, scratchpad and earlier results.
         shares: &[
-            core("instructions", 800),
-            core("tools", 900),
+            core("instructions", 750),
+            core("card", 350),
+            core("tools", 650),
             core("goal", 300),
-            core("scratchpad", 600),
-            droppable("last_result", 4, 3100),
-            droppable("ledger", 3, 600),
-            droppable("earlier_results", 2, 900),
+            core("scratchpad", 500),
+            droppable("last_result", 4, 3300),
+            droppable("ledger", 3, 500),
+            droppable("earlier_results", 2, 700),
             droppable("conversation", 1, 400),
         ],
         output: 300,
-        margin: 292,
+        margin: 442,
     },
 ];
 

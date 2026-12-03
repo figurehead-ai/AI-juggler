@@ -103,6 +103,7 @@ fn world() -> World {
             },
         ],
         removed: Vec::new(),
+        ..World::default()
     }
 }
 
@@ -930,6 +931,7 @@ fn what_are_my_sessions_names_the_open_ones_first_then_the_recent_ones() {
         tasks: Vec::new(),
         accounts: Vec::new(),
         removed: Vec::new(),
+        ..World::default()
     };
     let mine = look_up(&read("what are my sessions"), &world, None);
     assert_eq!(

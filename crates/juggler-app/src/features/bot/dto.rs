@@ -433,7 +433,8 @@ pub enum BotShortcut {
 pub struct BotLooked {
     /// `everything` (every session, task and pool), `accounts`, `scope`
     /// (the chip's), `subject` (the record the question named), `run`
-    /// (ADR-0040 §10: the agent loop's own reads).
+    /// (ADR-0040 §10: the agent loop's own reads), `counted` (0.5.5 J16:
+    /// a count over every record, `counted` says of what).
     pub reach: String,
     /// The scope or the subject, by kind and name.
     pub scope: Option<BotScope>,
@@ -455,6 +456,13 @@ pub struct BotLooked {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional = nullable)]
     pub records: Option<u32>,
+    /// 0.5.5 J16: what a count counted over every record (`accounts`,
+    /// `sessions`, `tasks`, `records`, `apps`, `projects`, `pools`), with
+    /// `reach` `counted`: "Looked at" says what was counted and as of
+    /// when, never an age.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional = nullable)]
+    pub counted: Option<String>,
 }
 
 /// A written answer (Beta, ADR-0034 §6.5): shown only when every name,

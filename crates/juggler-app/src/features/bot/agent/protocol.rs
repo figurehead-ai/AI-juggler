@@ -151,12 +151,22 @@ pub struct Holds {
     pub answer_only: bool,
     /// Draft tools may be offered (never to a sub-agent, §5).
     pub drafts: bool,
+    /// 0.5.5 J22 §3.3: the specialist tools the asked kinds route in
+    /// (the kind registry's `routes`), in the order the question named
+    /// them.
+    pub routes: [Option<&'static str>; 3],
 }
 
-/// The tools a step offers (§4.3): every tool from 8,192 tokens; on a
-/// 4,096 window the core set and the tools the run's refs call for;
-/// never an on-device-only tool to an engine off this computer, never a
-/// tool taken out (`out`).
+/// J22 §3.3: the reads every step offers.
+pub const CORE: [&str; 3] = ["search_records", "count", "get_record"];
+
+/// J22 §3.3: the most tools routed in besides [`CORE`].
+pub const ROUTED_MAX: usize = 2;
+
+/// The tools a step offers (J22 §3.3, replacing ADR-0040 §4.3's "every
+/// tool from 8,192"): [`CORE`] and at most [`ROUTED_MAX`] routed by code,
+/// on every window; never an on-device-only tool to an engine off this
+/// computer, never a tool taken out (`out`).
 #[must_use]
 pub fn offer(
     registry: &ToolRegistry,
@@ -170,23 +180,39 @@ pub fn offer(
             refs.chips().iter().any(|c| c.kind == kind)
                 || refs.rows().any(|r| RefKind::of_row(r.kind) == kind)
         };
-        for spec in registry.specs() {
-            if out.iter().any(|o| o == spec.name)
-                || (spec.engines == EngineReach::OnDeviceOnly && !holds.on_device)
-                || (spec.access == crate::features::ai::tools::Access::Draft && !holds.drafts)
-            {
-                continue;
+        // 0.5.5 J22 §3.3: at most six tools a step on every window: the
+        // core reads, at most two routed by code (the refs held first,
+        // then the asked kinds' own tools), and `answer`.
+        let mut routed: Vec<&str> = Vec::new();
+        if has(RefKind::FeedItem) {
+            routed.extend(["feed_item", "history"]);
+        }
+        if has(RefKind::Session) {
+            routed.push("session_turns");
+        }
+        if has(RefKind::Pool) || has(RefKind::Task) {
+            routed.extend(["pools", "tasks"]);
+        }
+        routed.extend(holds.routes.iter().flatten().copied());
+        let usable = |name: &str| {
+            registry.get(name).is_some_and(|tool| {
+                let spec = tool.spec();
+                !(out.iter().any(|o| o == spec.name)
+                    || (spec.engines == EngineReach::OnDeviceOnly && !holds.on_device)
+                    || (spec.access == crate::features::ai::tools::Access::Draft && !holds.drafts))
+            })
+        };
+        let mut chosen: Vec<&str> = Vec::new();
+        for name in routed {
+            if chosen.len() < ROUTED_MAX && usable(name) && !chosen.contains(&name) {
+                chosen.push(name);
             }
-            let wanted = holds.window >= 8192
-                || match spec.name {
-                    "search_records" | "get_record" | "clock_env" | "machine_status"
-                    | "account_usage" => true,
-                    "feed_item" | "history" => has(RefKind::FeedItem),
-                    "session_turns" => has(RefKind::Session),
-                    "tasks" | "pools" => has(RefKind::Pool) || has(RefKind::Task),
-                    _ => false,
-                };
-            if wanted {
+        }
+        for spec in registry.specs() {
+            let draft = spec.access == crate::features::ai::tools::Access::Draft;
+            let wanted =
+                CORE.contains(&spec.name) || chosen.contains(&spec.name) || (draft && holds.drafts);
+            if wanted && usable(spec.name) {
                 offered.push(of_spec(spec));
             }
         }

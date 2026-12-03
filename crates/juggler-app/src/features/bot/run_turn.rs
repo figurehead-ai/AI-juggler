@@ -234,6 +234,7 @@ pub fn answer(
             run: Some(run_id.clone()),
             steps: Some(reads(&end)),
             records: Some(end.records_checked),
+            counted: None,
         }),
         total: end.records_checked,
         unknown: shown.unknown,

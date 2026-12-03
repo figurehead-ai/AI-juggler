@@ -77,6 +77,7 @@ pub(super) fn world() -> World {
             ..row(BotRowKind::Account, "Work", None)
         }],
         removed: Vec::new(),
+        ..World::default()
     }
 }
 

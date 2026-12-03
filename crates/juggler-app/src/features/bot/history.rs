@@ -186,6 +186,7 @@ pub fn turn_info(
             run: None,
             steps: None,
             records: None,
+            counted: None,
         }),
         written,
         memory: if turn.redacted {

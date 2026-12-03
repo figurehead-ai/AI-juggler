@@ -166,6 +166,7 @@ fn looked(reach: &str, scope: Option<BotScope>) -> BotLooked {
         run: None,
         steps: None,
         records: None,
+        counted: None,
     }
 }
 
@@ -178,13 +179,17 @@ fn candidates<'w>(
 ) -> Vec<&'w BotRowInfo> {
     let kinds = reading.kinds;
     let mut pool: Vec<&BotRowInfo> = Vec::new();
-    if kinds.accounts && !kinds.sessions && !kinds.tasks {
+    if kinds.accounts && !kinds.sessions && !kinds.tasks && !kinds.pools {
         pool.extend(&world.accounts);
     } else {
         if kinds.sessions || !kinds.any() {
             pool.extend(&world.sessions);
         }
-        if kinds.tasks || !kinds.any() {
+        // 0.5.5 J21: a pool is its own kind; its tasks come with it.
+        if kinds.pools {
+            pool.extend(&world.pools);
+        }
+        if kinds.tasks || kinds.pools || !kinds.any() {
             pool.extend(&world.tasks);
         }
         if kinds.accounts || scope.is_some_and(|s| s.kind == BotScopeKind::Account) {
@@ -253,7 +258,10 @@ fn each_tool_kept<'w>(
 pub fn look_up(reading: &Reading, world: &World, scope: Option<&BotScope>) -> Found {
     let scoped = of_scope(reading, scope);
     let reading = scoped.as_ref().unwrap_or(reading);
-    let accounts_only = reading.kinds.accounts && !reading.kinds.sessions && !reading.kinds.tasks;
+    let accounts_only = reading.kinds.accounts
+        && !reading.kinds.sessions
+        && !reading.kinds.tasks
+        && !reading.kinds.pools;
     // AJ-E3829: an Accounts question whose other words name no Account is
     // asked of every Account ("which accounts are out of usage" answered
     // "Nothing matches “out”" in 0.5.3).
@@ -363,7 +371,10 @@ pub const NEAREST: usize = 3;
 pub fn nearest(reading: &Reading, world: &World, scope: Option<&BotScope>) -> Option<Found> {
     let scoped = of_scope(reading, scope);
     let reading = scoped.as_ref().unwrap_or(reading);
-    let accounts_only = reading.kinds.accounts && !reading.kinds.sessions && !reading.kinds.tasks;
+    let accounts_only = reading.kinds.accounts
+        && !reading.kinds.sessions
+        && !reading.kinds.tasks
+        && !reading.kinds.pools;
     if !reading.subject.is_empty()
         || reading.when != When::Any
         || reading.unknown.is_some()
@@ -475,7 +486,9 @@ fn narrow<'w>(
     if answer.is_empty() && by_subject {
         answer = matched;
     }
+    // 0.5.5 J16: a count is of every match, never only what is open.
     if !by_subject
+        && !reading.count
         && reading.states.is_empty()
         && reading.when == When::Any
         && scope.is_none()
@@ -483,7 +496,7 @@ fn narrow<'w>(
     {
         // "What's going on?": what is open now, never every past session.
         let open = |row: &&BotRowInfo| {
-            row.kind == BotRowKind::Account
+            matches!(row.kind, BotRowKind::Account | BotRowKind::Pool)
                 || row.state.is_some_and(|s| super::check::OPEN.contains(&s))
         };
         let mut recent: Vec<&BotRowInfo> = answer

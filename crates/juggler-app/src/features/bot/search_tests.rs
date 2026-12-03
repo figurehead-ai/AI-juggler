@@ -72,6 +72,7 @@ fn world() -> World {
             },
         ],
         removed: Vec::new(),
+        ..World::default()
     }
 }
 

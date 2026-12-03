@@ -547,6 +547,13 @@ If that answers it, say so in one sentence of your own with the question's time 
         (false, true) if asked.reading.kinds.tasks => "tasks",
         _ => return None,
     };
+    // 0.5.5 J21: only of a kind the question asked about.
+    if !super::check::kinds_asked(
+        &super::check::words(kinds),
+        &super::check::words(asked.question),
+    ) {
+        return None;
+    }
     Some(format!(
         "The user has no {kinds} in AI Juggler yet (AI Juggler checked). Say so in one sentence of your own, citing no record."
     ))
@@ -953,6 +960,10 @@ pub fn answer(model: &dyn BotModel, asked: &Asked<'_>) -> Answer {
     if usage_answer(model, asked, &mut answer) {
         return answer;
     }
+    // 0.5.5 J16: a count is code's, over every record; the model says it.
+    if count_answer(model, asked, &mut answer) {
+        return answer;
+    }
     // Rows its own words matched, or something AI Juggler knows it
     // doesn't record; a question whose words matched nothing isn't about
     // the records (the 0.5.1 Nightly's "nothing matches" for 3+5).
@@ -1124,6 +1135,7 @@ fn usage_answer(model: &dyn BotModel, asked: &Asked<'_>, answer: &mut Answer) ->
             run: None,
             steps: None,
             records: None,
+            counted: None,
         },
     };
     let said = super::usage::note(&verdict, asked.reading.lang);
@@ -1149,6 +1161,55 @@ fn usage_answer(model: &dyn BotModel, asked: &Asked<'_>, answer: &mut Answer) ->
                 });
             } else {
                 answer.rerouted = Some("usage");
+                unchecked(answer);
+            }
+        }
+    }
+    answer.found = Some(found);
+    true
+}
+
+/// 0.5.5 J16: a how-many question code can count ([`super::count`]):
+/// code counts every record and writes the sentence, the model says it,
+/// and the reply is shown only when [`super::count::check`] finds its
+/// number, names and words in what code counted (asked once more,
+/// sampled, when it doesn't). Whether the question was one, answered here.
+fn count_answer(model: &dyn BotModel, asked: &Asked<'_>, answer: &mut Answer) -> bool {
+    let Some(count) = super::count::ask_of(asked.question, asked.reading)
+        .and_then(|ask| super::count::count(&ask, asked.world, asked.scope))
+    else {
+        return false;
+    };
+    let found = count.found();
+    let note = count.note();
+    let (request, parts) = records_request(asked, &count.rows, Some(note.clone()));
+    let checked = |generated: &Generated| {
+        let mut parts = written::parse(&generated.draft)?;
+        // With no row to cite, no cite can be real (as `uncited` reads it).
+        if count.rows.is_empty() {
+            for part in &mut parts {
+                part.cites.clear();
+            }
+        }
+        super::count::check(&parts, &count, asked.question, &asked.world.removed).ok()
+    };
+    let drafted = generate_checked(model, (asked, &request, answer), &note, &|generated| {
+        checked(generated).is_some()
+    });
+    match drafted {
+        Err(failure) => failed(answer, failure),
+        Ok((generated, ms)) => {
+            let records = u32::try_from(found.rows.len()).unwrap_or(u32::MAX);
+            answer.details = Some(details(&generated, &request, &parts, asked, records, ms));
+            if let Some(parts) = checked(&generated) {
+                answer.outcome = Some(BotOutcome::Answered);
+                answer.written = Some(BotWritten {
+                    parts,
+                    model_name: generated.model_name,
+                    on_this_mac: true,
+                });
+            } else {
+                answer.rerouted = Some("count");
                 unchecked(answer);
             }
         }

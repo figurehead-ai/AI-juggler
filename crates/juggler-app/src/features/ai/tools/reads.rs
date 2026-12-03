@@ -98,6 +98,21 @@ pub trait Reads: Send + Sync {
     /// The pools can't be read.
     fn pools(&self) -> Result<Vec<PoolBrief>, ToolError>;
 
+    /// 0.5.5 J16, J21: what a count reads beyond the records (the
+    /// user's Apps, watches, reminders, moves, processes, paired Macs),
+    /// from its own page's source (`bot::world::listed`).
+    ///
+    /// # Errors
+    ///
+    /// It can't be read.
+    fn listed(
+        &self,
+        of: crate::features::bot::count::Of,
+    ) -> Result<crate::features::bot::world::Listed, ToolError> {
+        let _ = of;
+        Err(ToolError::Failed("that couldn't be read"))
+    }
+
     /// D-160's `clock_env`: now and what this computer is.
     fn clock(&self) -> ClockEnv;
 

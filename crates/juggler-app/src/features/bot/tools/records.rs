@@ -29,13 +29,15 @@ fn page_of(mut rows: Vec<BotRowInfo>, limit: usize, line: StepLine) -> ToolOutpu
     }
 }
 
-/// Every session, task and Account the world holds.
+/// Every session, task, Account and pool the world holds (0.5.5 J21:
+/// a pool is a record of its own).
 fn every_row(world: &World) -> impl Iterator<Item = &BotRowInfo> {
     world
         .sessions
         .iter()
         .chain(&world.tasks)
         .chain(&world.accounts)
+        .chain(&world.pools)
 }
 
 fn in_window(row: &BotRowInfo, window: Option<(i64, i64)>) -> bool {
@@ -75,7 +77,7 @@ pub struct SearchRecords;
 
 const SEARCH: ToolSpec = ToolSpec::read(
     "search_records",
-    "Find the user's sessions, tasks and accounts by words, kind, state or time.",
+    "Find any record (sessions, tasks, accounts, pools) by kind, words, state or time.",
     || {
         shape::object(
             "SearchRecords",

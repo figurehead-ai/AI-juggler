@@ -68,6 +68,7 @@ pub(crate) fn world() -> World {
         tasks: vec![task],
         accounts: vec![account("work", 100), account("team", 42)],
         removed: Vec::new(),
+        ..World::default()
     }
 }
 
@@ -383,18 +384,24 @@ fn the_apple_helper_decodes_every_tools_arguments_as_the_rust_side_reads_them() 
         start_job: true,
         answer_only: false,
         drafts: true,
+        ..crate::features::bot::agent::protocol::Holds::default()
     };
+    // J22 §3.3: a step offers at most six tools, so every registered
+    // tool's shape is read from the registry, the controls from the offer.
     let offered =
         crate::features::bot::agent::protocol::offer(&registry, &RefTable::default(), holds, &[]);
-    assert!(offered.len() > registry.specs().count());
-    for tool in &offered {
+    let shapes: Vec<(&str, serde_json::Value)> = registry
+        .specs()
+        .map(|spec| (spec.name, (spec.args)()))
+        .chain(offered.iter().map(|tool| (tool.name, tool.args.clone())))
+        .collect();
+    for (name, args) in &shapes {
         let mut used = Vec::new();
-        kinds(&tool.args, &mut used);
+        kinds(args, &mut used);
         for kind in used {
             assert!(
                 kind == "string" || built.contains(&kind.as_str()),
-                "{}: the helper can't build a {kind}",
-                tool.name
+                "{name}: the helper can't build a {kind}"
             );
         }
     }

@@ -25,6 +25,7 @@ fn world_of(sessions: Vec<BotRowInfo>) -> World {
         tasks: Vec::new(),
         accounts: Vec::new(),
         removed: Vec::new(),
+        ..World::default()
     }
 }
 

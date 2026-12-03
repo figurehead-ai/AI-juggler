@@ -755,6 +755,7 @@ fn finish(
             run: Some(job.id.clone()),
             steps: None,
             records: Some(end.records_checked),
+            counted: None,
         }),
         total: end.records_checked,
         unknown: shown.unknown,

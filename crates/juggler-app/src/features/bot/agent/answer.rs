@@ -5,12 +5,15 @@
 //! `account_usage` decided on); a sentence citing none goes through the
 //! general route's checks ([`general::guard`], [`general::plain`]); every
 //! sentence stating a time, a memory size or a share is checked by
-//! [`environment::check`] against the facts this run read. A handle the
-//! run never issued fails the whole answer.
+//! [`environment::check`] against the facts this run read. An answer
+//! saying a count the `count` tool made is checked against that count
+//! ([`count::check`], 0.5.5 J16). A handle the run never issued fails the
+//! whole answer.
 
 use serde::Deserialize;
 
 use crate::features::ai::tools::{RefTable, Row};
+use crate::features::bot::count;
 use crate::features::bot::dto::{BotRowKind, BotWrittenPart};
 use crate::features::bot::environment::{self, Also, Environment};
 use crate::features::bot::general;
@@ -118,6 +121,12 @@ pub struct CheckCx<'a> {
     pub removed: &'a [String],
     /// `account_usage`'s verdict, when the run read it.
     pub usage: Option<&'a Verdict>,
+    /// 0.5.5 J16: the counts the `count` tool made in this run: a number
+    /// is said only as one of them holds it ([`by_count`]).
+    pub counts: &'a [crate::features::bot::count::Count],
+    /// 0.5.5 J22 §3.2: the kinds the question asks about, read by code
+    /// before step 1 (empty: none named).
+    pub asked: &'a [crate::features::ai::kinds::Kind],
     /// The facts tools that answered in this run (`clock_env`,
     /// `machine_status`): a sentence citing one by name cites no record,
     /// and its fact is held to what that tool read by
@@ -212,6 +221,16 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
         .filter_map(|h| cx.refs.row(h).cloned())
         .collect();
     let general = cited.is_empty();
+    kinds_checked(&parts, &rows, cx)?;
+    // 0.5.5 J16: an answer saying a count `count` made is checked against
+    // that count (its number code's, never one the model added up).
+    if let Some(shown) = by_count(&parts, &rows, cx) {
+        return Ok(Checked {
+            parts: shown,
+            rows,
+            general,
+        });
+    }
     if general && args.about_their_work && general::speaks_of_work(&all) {
         return Err(Refusal::WorkWithoutRefs);
     }
@@ -321,4 +340,74 @@ fn by_usage(
             })
             .collect(),
     )
+}
+
+/// 0.5.5 J16: the count route: the first count this run made that the
+/// whole answer says, by [`count::check`], every row it cites one that
+/// count gave (cites moved to the count's numbering and back).
+fn by_count(
+    parts: &[BotWrittenPart],
+    rows: &[Row],
+    cx: &CheckCx<'_>,
+) -> Option<Vec<BotWrittenPart>> {
+    cx.counts.iter().find_map(|counted| {
+        let to_count: Vec<u32> = rows
+            .iter()
+            .map(|row| {
+                counted
+                    .rows
+                    .iter()
+                    .position(|c| c.kind == row.kind && c.id == row.id)
+                    .and_then(|at| u32::try_from(at + 1).ok())
+            })
+            .collect::<Option<Vec<u32>>>()?;
+        let moved: Vec<BotWrittenPart> = parts
+            .iter()
+            .map(|p| BotWrittenPart {
+                text: p.text.clone(),
+                cites: p
+                    .cites
+                    .iter()
+                    .filter_map(|n| {
+                        to_count
+                            .get(usize::try_from(*n).ok()?.checked_sub(1)?)
+                            .copied()
+                    })
+                    .collect(),
+            })
+            .collect();
+        let shown = count::check(&moved, counted, cx.question, cx.removed).ok()?;
+        Some(
+            shown
+                .into_iter()
+                .zip(parts)
+                .map(|(p, given)| BotWrittenPart {
+                    text: p.text,
+                    cites: given.cites.clone(),
+                })
+                .collect(),
+        )
+    })
+}
+
+/// 0.5.5 J21 (J22 §3.2): every row cited is of an asked kind or linked to
+/// one, and a sentence resting on none speaks of no other kind (an
+/// absence of tasks is no answer to a question about pools).
+fn kinds_checked(parts: &[BotWrittenPart], rows: &[Row], cx: &CheckCx<'_>) -> Result<(), Refusal> {
+    use crate::features::ai::kinds;
+    if rows.iter().any(|r| !kinds::may_cite(r.kind, cx.asked)) {
+        return Err(Refusal::Check("kind"));
+    }
+    for part in parts {
+        let said = crate::features::bot::check::words(&part.text);
+        let within = if part.cites.is_empty() {
+            kinds::speaks_only_of(&said, cx.asked)
+        } else {
+            kinds::speaks_within(&said, cx.asked)
+        };
+        if !within {
+            return Err(Refusal::Check("kind"));
+        }
+    }
+    Ok(())
 }
