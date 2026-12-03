@@ -313,7 +313,6 @@ first-page processes_page  # J20 W14 (step 7): Processes reads every loaded page
 first-page schedule_list  # Settings › Scheduled work shows the app's first 50 (A8: few)
 first-page sessions_history  # whether a session has any history: one row
 first-page sessions_page  # the app's last used session: one row
-first-page switch_moves  # J20 U6 (step 9): moves, the first page only, filtered by conversation in the UI
 first-page tasks_session  # whether a session has tasks (one row); a pool member's first TASKS_SHOWN
 first-page usage_history_sessions  # a pool's usage by member: one page of 200, a row a member
 first-page watches_list  # the live watches: at most 50 active (MAX_ACTIVE), one page; every watch for the watches page, one page of 200

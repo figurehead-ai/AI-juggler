@@ -222,7 +222,7 @@ read_routes! {
     // AJ-E2325: the backups kept for Undo, together (reads only).
     "switch_move_backups" => async_result features::switch::moves::switch_move_backups(state);
     // The moves AI Juggler knows of (for Undo), a page at a time.
-    "switch_moves" => async_result features::switch::moves::switch_moves(state; page: Option<crate::paging::PageRequest>);
+    "switch_moves" => async_result features::switch::moves::switch_moves(state; page: Option<crate::paging::PageRequest>, conversation: Option<String>);
     // AJ-E2328: the worktree ownership check (reads only).
     "switch_ownership" => async_result features::switch::moves::switch_ownership(state);
     "switch_setup_check" => async_result features::switch_setup::switch_setup_check(state; session_id: String, target_profile_id: String);

@@ -1295,7 +1295,7 @@ export interface Commands {
   /** Write features::switch::moves::switch_move_undo */
   switch_move_undo: { args: { moveId: string }; result: MoveUndoneInfo };
   /** Read features::switch::moves::switch_moves */
-  switch_moves: { args: { page?: PageRequest | null }; result: Page<MoveRecordInfo> };
+  switch_moves: { args: { page?: PageRequest | null; conversation?: string | null }; result: Page<MoveRecordInfo> };
   /** Read features::switch::moves::switch_ownership */
   switch_ownership: { args: Record<string, never>; result: OwnershipInfo };
   /** Write features::switch::moves::switch_ownership_repair */

@@ -47,12 +47,12 @@ export type OverviewProps = {
 
 /** AJ-E2321: the conversation's moves; none: no card. */
 function SessionMoves({ conversation }: { conversation: string }): JSX.Element | null {
-  const [moves, reload] = useMoves(conversation);
+  const [moves, reload, list] = useMoves(conversation);
   if (!moves || moves.length === 0) return null;
   return (
     <Card className="flex flex-col gap-1 p-5" data-testid="session-moves">
       <CardTitle>Moves</CardTitle>
-      <MoveRows moves={moves} onChanged={reload} />
+      <MoveRows moves={moves} onChanged={reload} list={list} />
     </Card>
   );
 }
