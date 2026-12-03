@@ -122,7 +122,7 @@ pub struct CheckCx<'a> {
     /// `account_usage`'s verdict, when the run read it.
     pub usage: Option<&'a Verdict>,
     /// 0.5.5 J16: the counts the `count` tool made in this run: a number
-    /// is said only as one of them holds it ([`by_count`]).
+    /// is said only as one of them holds it (the count route, `by_count`).
     pub counts: &'a [crate::features::bot::count::Count],
     /// 0.5.5 J22 §3.2: the kinds the question asks about, read by code
     /// before step 1 (empty: none named).
@@ -306,6 +306,19 @@ fn by_usage(
                 .and_then(|at| u32::try_from(at + 1).ok())
         })
         .collect::<Option<Vec<u32>>>()?;
+    renumbered(parts, &to_verdict, |moved| {
+        usage::check(moved, verdict, cx.env, cx.question).ok()
+    })
+}
+
+/// A check over another numbering of the rows (`to`: each cited row's
+/// number there, in the answer's order): the cites moved to it, `check`
+/// run, and the shown sentences' cites moved back.
+fn renumbered(
+    parts: &[BotWrittenPart],
+    to: &[u32],
+    check: impl FnOnce(&[BotWrittenPart]) -> Option<Vec<BotWrittenPart>>,
+) -> Option<Vec<BotWrittenPart>> {
     let moved: Vec<BotWrittenPart> = parts
         .iter()
         .map(|p| BotWrittenPart {
@@ -313,25 +326,19 @@ fn by_usage(
             cites: p
                 .cites
                 .iter()
-                .filter_map(|n| {
-                    to_verdict
-                        .get(usize::try_from(*n).ok()?.checked_sub(1)?)
-                        .copied()
-                })
+                .filter_map(|n| to.get(usize::try_from(*n).ok()?.checked_sub(1)?).copied())
                 .collect(),
         })
         .collect();
-    let shown = usage::check(&moved, verdict, cx.env, cx.question).ok()?;
     Some(
-        shown
+        check(&moved)?
             .into_iter()
             .map(|p| BotWrittenPart {
                 cites: p
                     .cites
                     .iter()
                     .filter_map(|v| {
-                        to_verdict
-                            .iter()
+                        to.iter()
                             .position(|x| x == v)
                             .and_then(|at| u32::try_from(at + 1).ok())
                     })
@@ -361,32 +368,9 @@ fn by_count(
                     .and_then(|at| u32::try_from(at + 1).ok())
             })
             .collect::<Option<Vec<u32>>>()?;
-        let moved: Vec<BotWrittenPart> = parts
-            .iter()
-            .map(|p| BotWrittenPart {
-                text: p.text.clone(),
-                cites: p
-                    .cites
-                    .iter()
-                    .filter_map(|n| {
-                        to_count
-                            .get(usize::try_from(*n).ok()?.checked_sub(1)?)
-                            .copied()
-                    })
-                    .collect(),
-            })
-            .collect();
-        let shown = count::check(&moved, counted, cx.question, cx.removed).ok()?;
-        Some(
-            shown
-                .into_iter()
-                .zip(parts)
-                .map(|(p, given)| BotWrittenPart {
-                    text: p.text,
-                    cites: given.cites.clone(),
-                })
-                .collect(),
-        )
+        renumbered(parts, &to_count, |moved| {
+            count::check(moved, counted, cx.question, cx.removed).ok()
+        })
     })
 }
 

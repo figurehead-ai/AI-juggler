@@ -220,7 +220,7 @@ const COUNTED: Record<string, string> = {
   reminders: "every reminder",
   moves: "every move",
   processes: "every process",
-  macs: "every paired Mac",
+  macs: "every paired computer",
 };
 
 /** "as of 10:42", or "as of yesterday 10:42" on another day. */

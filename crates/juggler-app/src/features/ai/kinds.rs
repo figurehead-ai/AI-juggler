@@ -189,8 +189,8 @@ pub const KINDS: &[KindSpec] = &[
     KindSpec {
         kind: Kind::Mac,
         key: "macs",
-        en: ("paired Mac", "paired Macs"),
-        de: ("verbundener Mac", "verbundene Macs"),
+        en: ("paired computer", "paired computers"),
+        de: ("verbundener Computer", "verbundene Computer"),
         words: &["mac", "macs", "machine", "machines", "fleet", "rechner"],
         row: None,
         linked: &[BotRowKind::Session],

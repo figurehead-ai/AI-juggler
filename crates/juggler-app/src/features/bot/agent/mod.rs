@@ -21,6 +21,7 @@
 //! ([`RunSink`]): nothing here writes (`scripts/bot_tools_lint.py`).
 
 pub mod answer;
+pub mod asked;
 pub mod budget;
 pub mod prompt;
 pub mod protocol;
@@ -487,7 +488,7 @@ impl Run<'_, '_> {
                 drafts: self.cx.drafts && self.cx.kind != RunKind::Sub && self.draft.is_none(),
                 start_job: false,
                 answer_only: false,
-                routes: self.routes(),
+                routes: asked::routes(&self.goal.question),
             };
             let offered = protocol::offer(self.cx.registry, &self.refs, holds, &self.out);
             let calls = match self.generate(&offered, sink) {
@@ -551,74 +552,6 @@ impl Run<'_, '_> {
         self.steps.push(step);
     }
 
-    /// 0.5.5 J22 §3.2: the kinds the question asks about, read by code
-    /// from its words before any step (the one kind registry).
-    fn asked(&self) -> Vec<crate::features::ai::kinds::Kind> {
-        crate::features::ai::kinds::asked(&crate::features::bot::check::words(&self.goal.question))
-    }
-
-    /// J22 §2.2: the capability card's section.
-    fn card_piece(&self) -> Piece {
-        Piece {
-            section: "card",
-            heading: Some(
-                "What AI Juggler holds now (counted by code; say these numbers as they are):"
-                    .to_owned(),
-            ),
-            items: self.card.clone(),
-            ..Piece::default()
-        }
-    }
-
-    /// J22 §3.2: the goal's "Asked about: pools." line, the kinds found by
-    /// code (none when the question names none).
-    fn asked_line(&self) -> Option<String> {
-        let asked = self.asked();
-        (!asked.is_empty()).then(|| {
-            let keys: Vec<&str> = asked
-                .iter()
-                .map(|k| crate::features::ai::kinds::spec(*k).key)
-                .collect();
-            format!("Asked about: {}.", keys.join(", "))
-        })
-    }
-
-    /// 0.5.5 J22 §3.3: the specialist tools the question routes in: its
-    /// asked kinds' own (the registry's `routes`), the usage reading for a
-    /// usage question, and this computer's facts for a question about now
-    /// or this computer.
-    fn routes(&self) -> [Option<&'static str>; 3] {
-        let reading = crate::features::bot::question::read(&self.goal.question);
-        let mut routes: Vec<&'static str> = Vec::new();
-        // J22: a how-to question reads the user guide first.
-        if crate::features::bot::tools::guide::asks_how(&self.goal.question) {
-            routes.push("guide");
-        }
-        if reading.usage.is_some() {
-            routes.push("account_usage");
-        }
-        if reading.environment {
-            routes.extend(["machine_status", "clock_env"]);
-        }
-        for kind in self.asked() {
-            routes.extend(
-                crate::features::ai::kinds::spec(kind)
-                    .routes
-                    .iter()
-                    .copied(),
-            );
-        }
-        let mut out = [None; 3];
-        let mut at = 0;
-        for route in routes {
-            if at < out.len() && !out.contains(&Some(route)) {
-                out[at] = Some(route);
-                at += 1;
-            }
-        }
-        out
-    }
-
     /// The line of now: the clock's date, time and zone lines.
     fn now_line(&self) -> String {
         let env = self.environment();
@@ -641,7 +574,7 @@ impl Run<'_, '_> {
     fn request(&self, offered: &[Offered]) -> Result<Request, context::CoreOverflow> {
         let sub = self.cx.kind == RunKind::Sub;
         let mut goal = prompt::goal(&self.goal.question, &self.refs, sub);
-        goal.extend(self.asked_line());
+        goal.extend(asked::line(&self.goal.question));
         if let Some(told) = self.retry {
             goal.push(format!("Note from AI Juggler: {told}"));
         }
@@ -675,7 +608,7 @@ impl Run<'_, '_> {
                 items: goal,
                 ..Piece::default()
             },
-            self.card_piece(),
+            asked::card_piece(&self.card),
             Piece {
                 section: "scratchpad",
                 heading: (!notes.is_empty())
@@ -1454,7 +1387,7 @@ impl Run<'_, '_> {
                 removed: &self.removed,
                 usage: self.usage.as_ref(),
                 counts: &self.counts,
-                asked: &self.asked(),
+                asked: &asked::kinds_of(&self.goal.question),
                 facts_read: &self.facts_read,
             },
         )

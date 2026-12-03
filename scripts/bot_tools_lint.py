@@ -60,6 +60,9 @@ ALLOWED = (
     "crate::features::bot::question",
     "crate::features::bot::environment",
     "crate::features::bot::usage",
+    # 0.5.5 J16, J21: the count and the kind registry, pure reads.
+    "crate::features::bot::count",
+    "crate::features::ai::kinds",
     "crate::features::bot::clean",
     "crate::features::bot::guard",
     "crate::features::bot::check",
