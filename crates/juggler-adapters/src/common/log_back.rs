@@ -1,14 +1,209 @@
-//! A session log read back from a point, whole lines only: the turn
-//! readers of the tools that keep one append-only log per session (Muse
-//! Code's `session.jsonl`, Kimi Code's `wire.jsonl`, Grok Build's
-//! `updates.jsonl`) read a window of it from its end, bounded by how many
-//! lines that count they take and by bytes.
+//! A session log read back from a point, whole lines only, and what the
+//! turn readers of the tools that keep one append-only log per session
+//! (Muse Code's `session.jsonl`, Kimi Code's `wire.jsonl`, Grok Build's
+//! `updates.jsonl`) share: the log's stamp, a window of its records read
+//! from its end (bounded by how many lines that count they take and by
+//! bytes), and the turns built from what those records say ([`Turns`]).
 
 use std::io::{Read, Seek, SeekFrom};
 use std::ops::Range;
+use std::path::Path;
+
+use juggler_adapter::stored_turns::{
+    STORED_MESSAGES_MAX, STORED_TEXT_CHARS, StoreStamp, StoredCall, StoredPart, StoredSpeaker,
+    StoredTurn, StoredWindow,
+};
+use serde_json::Value;
+
+use crate::common::store_turns::end_of;
 
 /// How much of a log one step back reads.
 pub(crate) const CHUNK: u64 = 1024 * 1024;
+
+/// The most bytes one read takes from a log's end.
+pub const READ_BYTES_MAX: u64 = 32 * 1024 * 1024;
+
+/// A log's stamp: its length standing for the message count (it only
+/// grows), its last change.
+pub(crate) fn stamp(log: &Path) -> Option<StoreStamp> {
+    std::fs::metadata(log).ok().map(|meta| stamp_of(&meta))
+}
+
+fn stamp_of(meta: &std::fs::Metadata) -> StoreStamp {
+    StoreStamp {
+        messages: meta.len(),
+        changed_ms: meta
+            .modified()
+            .ok()
+            .and_then(crate::common::file_time::epoch_ms)
+            .unwrap_or_default(),
+        parts: 0,
+    }
+}
+
+/// The records `window` names of the log at `log`, each given to `each`
+/// with where it starts, oldest first: from `body` (where its records
+/// start, after any version line; `None` refuses the log) up to
+/// [`STORED_MESSAGES_MAX`] lines holding one of `counted` and
+/// [`READ_BYTES_MAX`] bytes, read back from the end. Its stamp when read
+/// and where the records start when earlier ones are left; `None` when it
+/// can't be read, a line isn't JSON or `each` refuses a record.
+pub(crate) fn read_log(
+    log: &Path,
+    window: StoredWindow,
+    counted: &[&[u8]],
+    body: impl FnOnce(&std::fs::File) -> Option<u64>,
+    mut each: impl FnMut(&Value, u64) -> Option<()>,
+) -> Option<(StoreStamp, Option<u64>)> {
+    let mut file = std::fs::File::open(log).ok()?;
+    let meta = file.metadata().ok()?;
+    let body = body(&file)?;
+    let len = meta.len();
+    let (floor, to) = match window {
+        StoredWindow::Last => (body, len),
+        StoredWindow::Before(key) => (body, key.min(len)),
+        StoredWindow::From(key) => (key.clamp(body, len), len),
+    };
+    let lines = lines_back(
+        &mut file,
+        floor..to,
+        STORED_MESSAGES_MAX,
+        READ_BYTES_MAX,
+        |line| holds_any(line, counted),
+    )
+    .ok()?;
+    let earlier = lines.first().map(|(at, _)| *at).filter(|at| *at > body);
+    for (at, bytes) in &lines {
+        let value: Value = serde_json::from_slice(bytes).ok()?;
+        each(&value, *at)?;
+    }
+    Some((stamp_of(&meta), earlier))
+}
+
+/// The agent's turn under way ends no earlier than `at_ms`.
+pub(crate) fn touch(turns: &mut [StoredTurn], at_ms: i64) {
+    if let Some(turn) = turns
+        .last_mut()
+        .filter(|turn| turn.speaker == StoredSpeaker::Assistant)
+    {
+        turn.at_ms = Some(turn.at_ms.map_or(at_ms, |was| was.max(at_ms)));
+    }
+}
+
+/// Turns built from a log's facts in order: a request is a turn of the
+/// person's; what the agent said and did after it, up to the next, one
+/// turn of its; text that comes in chunks joined.
+#[derive(Debug, Default)]
+pub(crate) struct Turns {
+    turns: Vec<StoredTurn>,
+}
+
+impl Turns {
+    /// A chunk of the person's request starting at `key`: a new turn, or,
+    /// when `joins` and the last turn is the person's, more of it.
+    pub(crate) fn request(&mut self, key: u64, at_ms: Option<i64>, words: &str, joins: bool) {
+        if joins
+            && let Some(turn) = self
+                .turns
+                .last_mut()
+                .filter(|turn| turn.speaker == StoredSpeaker::You)
+        {
+            append(turn, words);
+            turn.at_ms = at_ms.or(turn.at_ms);
+            return;
+        }
+        self.turns.push(StoredTurn {
+            key,
+            speaker: StoredSpeaker::You,
+            at_ms,
+            model: None,
+            parts: vec![StoredPart::Words(end_of(words, STORED_TEXT_CHARS))],
+        });
+    }
+
+    /// The agent's turn under way (a new one at `key` after the person's),
+    /// its time moved to `at_ms`.
+    fn agent(&mut self, key: u64, at_ms: Option<i64>) -> &mut StoredTurn {
+        if self
+            .turns
+            .last()
+            .is_none_or(|turn| turn.speaker != StoredSpeaker::Assistant)
+        {
+            self.turns.push(StoredTurn {
+                key,
+                speaker: StoredSpeaker::Assistant,
+                at_ms,
+                model: None,
+                parts: Vec::new(),
+            });
+        }
+        let index = self.turns.len() - 1;
+        let turn = &mut self.turns[index];
+        if at_ms.is_some() {
+            turn.at_ms = at_ms;
+        }
+        turn
+    }
+
+    /// A chunk of the agent's words.
+    pub(crate) fn words(&mut self, key: u64, at_ms: Option<i64>, words: &str) {
+        append(self.agent(key, at_ms), words);
+    }
+
+    /// A call the agent made; where it is, to settle it by.
+    pub(crate) fn call(
+        &mut self,
+        key: u64,
+        at_ms: Option<i64>,
+        call: StoredCall,
+    ) -> (usize, usize) {
+        let turn = self.agent(key, at_ms);
+        turn.parts.push(StoredPart::Call(Box::new(call)));
+        let part = turn.parts.len() - 1;
+        (self.turns.len() - 1, part)
+    }
+
+    /// The call at `at`.
+    pub(crate) fn call_at(&mut self, (turn, part): (usize, usize)) -> Option<&mut StoredCall> {
+        match self.turns.get_mut(turn)?.parts.get_mut(part)? {
+            StoredPart::Call(call) => Some(call),
+            StoredPart::Words(_) => None,
+        }
+    }
+
+    /// The agent's turn under way ends no earlier than `at_ms`.
+    pub(crate) fn touch(&mut self, at_ms: Option<i64>) {
+        if let Some(at_ms) = at_ms {
+            touch(&mut self.turns, at_ms);
+        }
+    }
+
+    /// The turns, their words trimmed and empty ones left out.
+    pub(crate) fn finish(mut self) -> Vec<StoredTurn> {
+        for turn in &mut self.turns {
+            for part in &mut turn.parts {
+                if let StoredPart::Words(words) = part {
+                    *words = words.trim().to_owned();
+                }
+            }
+            turn.parts
+                .retain(|part| !matches!(part, StoredPart::Words(words) if words.is_empty()));
+        }
+        self.turns
+            .retain(|turn| turn.speaker == StoredSpeaker::Assistant || !turn.parts.is_empty());
+        self.turns
+    }
+}
+
+/// `words` after a turn's last words, or as its next part.
+fn append(turn: &mut StoredTurn, words: &str) {
+    match turn.parts.last_mut() {
+        Some(StoredPart::Words(was)) => *was = end_of(&format!("{was}{words}"), STORED_TEXT_CHARS),
+        _ => turn
+            .parts
+            .push(StoredPart::Words(end_of(words, STORED_TEXT_CHARS))),
+    }
+}
 
 /// The whole lines of `file` in `range` (each with where it starts),
 /// oldest first: read back from its end until `max_counted` lines that

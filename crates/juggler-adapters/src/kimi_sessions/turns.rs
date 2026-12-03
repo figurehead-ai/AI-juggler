@@ -39,24 +39,22 @@
 //! display's `before` and `after` are no line counts.
 //!
 //! **Bounded and read-only.** The log opened read-only and read from its
-//! end ([`crate::common::log_back`]), up to [`STORED_MESSAGES_MAX`]
-//! requests, words and calls and [`READ_BYTES_MAX`] bytes.
+//! end (`common::log_back`), up to
+//! [`juggler_adapter::stored_turns::STORED_MESSAGES_MAX`] requests, words
+//! and calls and 32 MB.
 
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
 
 use juggler_adapter::stored_turns::{
-    STORED_MESSAGES_MAX, STORED_TEXT_CHARS, StoreStamp, StoredCall, StoredPart, StoredSpeaker,
-    StoredTurn, StoredTurns, StoredWindow,
+    StoreStamp, StoredCall, StoredTurn, StoredTurns, StoredWindow,
 };
 use serde_json::Value;
 
-use crate::common::store_turns::{end_of, input};
+use crate::common::log_back::{self, Turns};
+use crate::common::store_turns::input;
 use crate::stored_turns::TurnStore;
-
-/// The most bytes one read takes from a log's end.
-pub const READ_BYTES_MAX: u64 = 32 * 1024 * 1024;
 
 /// The most bytes the log's first (version) line may take.
 const META_MAX: u64 = 64 * 1024;
@@ -94,18 +92,6 @@ impl KimiLogs {
     }
 }
 
-fn stamp_of(meta: &std::fs::Metadata) -> StoreStamp {
-    StoreStamp {
-        messages: meta.len(),
-        changed_ms: meta
-            .modified()
-            .ok()
-            .and_then(crate::common::file_time::epoch_ms)
-            .unwrap_or_default(),
-        parts: 0,
-    }
-}
-
 impl TurnStore for KimiLogs {
     fn owns(&self, reference: &Path) -> bool {
         self.log_of(reference).is_some()
@@ -116,38 +102,18 @@ impl TurnStore for KimiLogs {
     }
 
     fn stamp(&self, reference: &Path) -> Option<StoreStamp> {
-        std::fs::metadata(self.log_of(reference)?)
-            .ok()
-            .map(|meta| stamp_of(&meta))
+        log_back::stamp(&self.log_of(reference)?)
     }
 
     fn read(&self, reference: &Path, window: StoredWindow) -> Option<StoredTurns> {
         let log = self.log_of(reference)?;
-        let mut file = std::fs::File::open(&log).ok()?;
-        let meta = file.metadata().ok()?;
-        let body = version_end(&file)?;
-        let len = meta.len();
-        let (floor, to) = match window {
-            StoredWindow::Last => (body, len),
-            StoredWindow::Before(key) => (body, key.min(len)),
-            StoredWindow::From(key) => (key.clamp(body, len), len),
-        };
-        let lines = crate::common::log_back::lines_back(
-            &mut file,
-            floor..to,
-            STORED_MESSAGES_MAX,
-            READ_BYTES_MAX,
-            |line| crate::common::log_back::holds_any(line, COUNTED),
-        )
-        .ok()?;
-        let earlier = lines.first().map(|(at, _)| *at).filter(|at| *at > body);
         let mut facts = Vec::new();
-        for (at, bytes) in &lines {
-            let value: Value = serde_json::from_slice(bytes).ok()?;
-            record(&value, *at, &mut facts)?;
-        }
+        let (stamp, earlier) =
+            log_back::read_log(&log, window, COUNTED, version_end, |value, at| {
+                record(value, at, &mut facts)
+            })?;
         Some(StoredTurns {
-            stamp: stamp_of(&meta),
+            stamp,
             turns: turns_of(facts),
             earlier,
         })
@@ -419,86 +385,33 @@ fn call_of(call: &Call, at_ms: Option<i64>) -> (StoredCall, bool) {
     (stored, edits)
 }
 
-/// Facts to turns: a request is a turn of yours; everything the agent
-/// did after it, up to the next, one turn of its.
+/// Facts to turns ([`Turns`]): a step's text parts one block of words,
+/// each call settled by its result.
 fn turns_of(facts: Vec<Placed>) -> Vec<StoredTurn> {
-    let mut turns: Vec<StoredTurn> = Vec::new();
-    // A call's id → its turn and part, and whether it edits.
-    let mut calls: HashMap<String, (usize, usize, bool)> = HashMap::new();
+    let mut turns = Turns::default();
+    // A call's id → where it is, and whether it edits.
+    let mut calls: HashMap<String, ((usize, usize), bool)> = HashMap::new();
     for (at, at_ms, fact) in facts {
         match fact {
-            Fact::Request(words) => {
-                turns.push(StoredTurn {
-                    key: at,
-                    speaker: StoredSpeaker::You,
-                    at_ms,
-                    model: None,
-                    parts: vec![StoredPart::Words(end_of(&words, STORED_TEXT_CHARS))],
-                });
-                continue;
+            Fact::Request(words) => turns.request(at, at_ms, &words, false),
+            Fact::Words(words) => turns.words(at, at_ms, &words),
+            Fact::Call(call) => {
+                let (stored, edits) = call_of(&call, at_ms);
+                calls.insert(call.id.clone(), (turns.call(at, at_ms, stored), edits));
             }
             Fact::Result(outcome) => {
-                if let Some((turn, part, edits)) = calls.get(&outcome.id).copied()
-                    && let Some(StoredPart::Call(call)) = turns[turn].parts.get_mut(part)
+                if let Some((place, edits)) = calls.get(&outcome.id).copied()
+                    && let Some(call) = turns.call_at(place)
                 {
                     settle(call, &outcome, edits);
                 }
-                touch(&mut turns, at_ms);
-                continue;
+                turns.touch(at_ms);
             }
-            Fact::End => {
-                touch(&mut turns, at_ms);
-                continue;
-            }
-            Fact::Nothing => continue,
-            Fact::Words(_) | Fact::Call(_) => {}
-        }
-        if turns
-            .last()
-            .is_none_or(|turn| turn.speaker != StoredSpeaker::Assistant)
-        {
-            turns.push(StoredTurn {
-                key: at,
-                speaker: StoredSpeaker::Assistant,
-                at_ms,
-                model: None,
-                parts: Vec::new(),
-            });
-        }
-        let index = turns.len() - 1;
-        let turn = &mut turns[index];
-        if at_ms.is_some() {
-            turn.at_ms = at_ms;
-        }
-        match fact {
-            // A step's text comes in parts: one block of words.
-            Fact::Words(words) => match turn.parts.last_mut() {
-                Some(StoredPart::Words(was)) => {
-                    *was = end_of(&format!("{was}{words}"), STORED_TEXT_CHARS);
-                }
-                _ if words.trim().is_empty() => {}
-                _ => turn
-                    .parts
-                    .push(StoredPart::Words(end_of(&words, STORED_TEXT_CHARS))),
-            },
-            Fact::Call(call) => {
-                let (stored, edits) = call_of(&call, at_ms);
-                calls.insert(call.id.clone(), (index, turn.parts.len(), edits));
-                turn.parts.push(StoredPart::Call(Box::new(stored)));
-            }
-            _ => {}
+            Fact::End => turns.touch(at_ms),
+            Fact::Nothing => {}
         }
     }
-    for turn in &mut turns {
-        for part in &mut turn.parts {
-            if let StoredPart::Words(words) = part {
-                *words = words.trim().to_owned();
-            }
-        }
-        turn.parts
-            .retain(|part| !matches!(part, StoredPart::Words(words) if words.is_empty()));
-    }
-    turns
+    turns.finish()
 }
 
 /// A call's result on it: failed only when the result says so; a
@@ -517,19 +430,6 @@ fn settle(call: &mut StoredCall, outcome: &Outcome, edits: bool) {
         if let (Some(command), Some(head)) = (command, &outcome.head) {
             call.shipped = crate::common::shipped::parse(&command, None, head);
         }
-    }
-}
-
-/// The agent's turn under way ends no earlier than `at_ms`.
-fn touch(turns: &mut [StoredTurn], at_ms: Option<i64>) {
-    let Some(at_ms) = at_ms else {
-        return;
-    };
-    if let Some(turn) = turns
-        .last_mut()
-        .filter(|turn| turn.speaker == StoredSpeaker::Assistant)
-    {
-        turn.at_ms = Some(turn.at_ms.map_or(at_ms, |was| was.max(at_ms)));
     }
 }
 

@@ -45,23 +45,21 @@
 //! shipped.
 //!
 //! **Bounded and read-only.** The file opened read-only and read from its
-//! end ([`crate::common::log_back`]), up to [`STORED_MESSAGES_MAX`]
-//! requests, words and calls and [`READ_BYTES_MAX`] bytes.
+//! end (`common::log_back`), up to
+//! [`juggler_adapter::stored_turns::STORED_MESSAGES_MAX`] requests, words
+//! and calls and 32 MB.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use juggler_adapter::stored_turns::{
-    STORED_MESSAGES_MAX, STORED_TEXT_CHARS, StoreStamp, StoredCall, StoredPart, StoredSpeaker,
-    StoredTurn, StoredTurns, StoredWindow,
+    StoreStamp, StoredCall, StoredTurn, StoredTurns, StoredWindow,
 };
 use serde_json::Value;
 
-use crate::common::store_turns::{end_of, input};
+use crate::common::log_back::{self, Turns};
+use crate::common::store_turns::input;
 use crate::stored_turns::TurnStore;
-
-/// The most bytes one read takes from the file's end.
-pub const READ_BYTES_MAX: u64 = 32 * 1024 * 1024;
 
 /// The most characters of a command's output read for what it shipped.
 const OUTPUT_HEAD: usize = 2_048;
@@ -97,18 +95,6 @@ impl GrokUpdates {
     }
 }
 
-fn stamp_of(meta: &std::fs::Metadata) -> StoreStamp {
-    StoreStamp {
-        messages: meta.len(),
-        changed_ms: meta
-            .modified()
-            .ok()
-            .and_then(crate::common::file_time::epoch_ms)
-            .unwrap_or_default(),
-        parts: 0,
-    }
-}
-
 impl TurnStore for GrokUpdates {
     fn owns(&self, reference: &Path) -> bool {
         self.updates_of(reference).is_some()
@@ -119,37 +105,21 @@ impl TurnStore for GrokUpdates {
     }
 
     fn stamp(&self, reference: &Path) -> Option<StoreStamp> {
-        std::fs::metadata(self.updates_of(reference)?)
-            .ok()
-            .map(|meta| stamp_of(&meta))
+        log_back::stamp(&self.updates_of(reference)?)
     }
 
     fn read(&self, reference: &Path, window: StoredWindow) -> Option<StoredTurns> {
         let updates = self.updates_of(reference)?;
-        let mut file = std::fs::File::open(&updates).ok()?;
-        let meta = file.metadata().ok()?;
-        let len = meta.len();
-        let (floor, to) = match window {
-            StoredWindow::Last => (0, len),
-            StoredWindow::Before(key) => (0, key.min(len)),
-            StoredWindow::From(key) => (key.min(len), len),
-        };
-        let lines = crate::common::log_back::lines_back(
-            &mut file,
-            floor..to,
-            STORED_MESSAGES_MAX,
-            READ_BYTES_MAX,
-            |line| crate::common::log_back::holds_any(line, COUNTED),
-        )
-        .ok()?;
-        let earlier = lines.first().map(|(at, _)| *at).filter(|at| *at > 0);
         let mut facts = Vec::new();
-        for (at, bytes) in &lines {
-            let value: Value = serde_json::from_slice(bytes).ok()?;
-            line(&value, *at, &mut facts)?;
-        }
+        let (stamp, earlier) = log_back::read_log(
+            &updates,
+            window,
+            COUNTED,
+            |_| Some(0),
+            |value, at| line(value, at, &mut facts),
+        )?;
         Some(StoredTurns {
-            stamp: stamp_of(&meta),
+            stamp,
             turns: turns_of(facts),
             earlier,
         })
@@ -399,110 +369,37 @@ impl Call {
     }
 }
 
-/// Facts to turns: a request is a turn of yours (its chunks one request);
-/// everything the agent did after it, up to the next, one turn of its.
+/// Facts to turns ([`Turns`]): a request's chunks one request, the
+/// agent's chunks one block of words, each call as its updates leave it.
 fn turns_of(facts: Vec<Placed>) -> Vec<StoredTurn> {
-    let mut turns: Vec<StoredTurn> = Vec::new();
-    // Each call by its id, and its turn and part.
-    let mut calls: HashMap<String, (usize, usize, Call)> = HashMap::new();
+    let mut turns = Turns::default();
+    // Each call by its id: where it is, and what its updates said so far.
+    let mut calls: HashMap<String, ((usize, usize), Call)> = HashMap::new();
     for (at, at_ms, fact) in facts {
         match fact {
-            Fact::Request(words) => {
-                match turns.last_mut() {
-                    Some(turn) if turn.speaker == StoredSpeaker::You => {
-                        if let Some(StoredPart::Words(was)) = turn.parts.last_mut() {
-                            *was = end_of(&format!("{was}{words}"), STORED_TEXT_CHARS);
-                        }
-                        turn.at_ms = at_ms.or(turn.at_ms);
-                    }
-                    _ => turns.push(StoredTurn {
-                        key: at,
-                        speaker: StoredSpeaker::You,
-                        at_ms,
-                        model: None,
-                        parts: vec![StoredPart::Words(end_of(&words, STORED_TEXT_CHARS))],
-                    }),
-                }
-                continue;
-            }
-            Fact::End => {
-                touch(&mut turns, at_ms);
-                continue;
-            }
-            Fact::Call(id, update) if calls.contains_key(&id) => {
-                if let Some((turn, part, call)) = calls.get_mut(&id) {
-                    call.merge(&update);
-                    if let Some(StoredPart::Call(stored)) = turns[*turn].parts.get_mut(*part) {
-                        **stored = call.stored();
-                    }
-                }
-                touch(&mut turns, at_ms);
-                continue;
-            }
-            Fact::Words(_) | Fact::Call(..) => {}
-        }
-        if turns
-            .last()
-            .is_none_or(|turn| turn.speaker != StoredSpeaker::Assistant)
-        {
-            turns.push(StoredTurn {
-                key: at,
-                speaker: StoredSpeaker::Assistant,
-                at_ms,
-                model: None,
-                parts: Vec::new(),
-            });
-        }
-        let index = turns.len() - 1;
-        let turn = &mut turns[index];
-        if at_ms.is_some() {
-            turn.at_ms = at_ms;
-        }
-        match fact {
-            Fact::Words(words) => match turn.parts.last_mut() {
-                Some(StoredPart::Words(was)) => {
-                    *was = end_of(&format!("{was}{words}"), STORED_TEXT_CHARS);
-                }
-                _ => turn
-                    .parts
-                    .push(StoredPart::Words(end_of(&words, STORED_TEXT_CHARS))),
-            },
+            Fact::Request(words) => turns.request(at, at_ms, &words, true),
+            Fact::Words(words) => turns.words(at, at_ms, &words),
             Fact::Call(id, update) => {
-                let mut call = Call {
-                    at_ms,
-                    ..Call::default()
-                };
-                call.merge(&update);
-                turn.parts.push(StoredPart::Call(Box::new(call.stored())));
-                calls.insert(id, (index, turn.parts.len() - 1, call));
+                if let Some((place, call)) = calls.get_mut(&id) {
+                    call.merge(&update);
+                    if let Some(stored) = turns.call_at(*place) {
+                        *stored = call.stored();
+                    }
+                    turns.touch(at_ms);
+                } else {
+                    let mut call = Call {
+                        at_ms,
+                        ..Call::default()
+                    };
+                    call.merge(&update);
+                    let place = turns.call(at, at_ms, call.stored());
+                    calls.insert(id, (place, call));
+                }
             }
-            _ => {}
+            Fact::End => turns.touch(at_ms),
         }
     }
-    for turn in &mut turns {
-        for part in &mut turn.parts {
-            if let StoredPart::Words(words) = part {
-                *words = words.trim().to_owned();
-            }
-        }
-        turn.parts
-            .retain(|part| !matches!(part, StoredPart::Words(words) if words.is_empty()));
-    }
-    turns.retain(|turn| turn.speaker == StoredSpeaker::Assistant || !turn.parts.is_empty());
-    turns
-}
-
-/// The agent's turn under way ends no earlier than `at_ms`.
-fn touch(turns: &mut [StoredTurn], at_ms: Option<i64>) {
-    let Some(at_ms) = at_ms else {
-        return;
-    };
-    if let Some(turn) = turns
-        .last_mut()
-        .filter(|turn| turn.speaker == StoredSpeaker::Assistant)
-    {
-        turn.at_ms = Some(turn.at_ms.map_or(at_ms, |was| was.max(at_ms)));
-    }
+    turns.finish()
 }
 
 #[cfg(test)]

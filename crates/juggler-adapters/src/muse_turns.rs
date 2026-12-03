@@ -41,16 +41,16 @@
 //!
 //! **Bounded and read-only.** The index through `open_tool_store`; the log
 //! opened read-only and read from its end in `common::log_back`'s steps, up to
-//! [`STORED_MESSAGES_MAX`] requests, replies and call batches and
-//! [`READ_BYTES_MAX`] bytes; a line still being written (no newline yet)
+//! [`juggler_adapter::stored_turns::STORED_MESSAGES_MAX`] requests, replies and call batches and
+//! 32 MB; a line still being written (no newline yet)
 //! is left for the next read.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use juggler_adapter::stored_turns::{
-    STORED_MESSAGES_MAX, STORED_TEXT_CHARS, StoreStamp, StoredCall, StoredPart, StoredSpeaker,
-    StoredTurn, StoredTurns, StoredWindow, store_parts,
+    STORED_TEXT_CHARS, StoreStamp, StoredCall, StoredPart, StoredSpeaker, StoredTurn, StoredTurns,
+    StoredWindow, store_parts,
 };
 use juggler_adapter::subagents::LinesChanged;
 use serde_json::Value;
@@ -67,9 +67,6 @@ pub const PAYLOAD_SCHEMA: i64 = 1;
 /// The retained frame schema read.
 pub const FRAME_SCHEMA: i64 = 1;
 
-/// The most bytes one read takes from a log's end.
-pub const READ_BYTES_MAX: u64 = 32 * 1024 * 1024;
-
 /// The session log's file name.
 pub const LOG_FILE: &str = "session.jsonl";
 
@@ -82,7 +79,7 @@ const READ_EVENTS: &[&str] = &[
     "terminal",
 ];
 
-/// The lines a window counts toward [`STORED_MESSAGES_MAX`]: requests,
+/// The lines a window counts toward [`juggler_adapter::stored_turns::STORED_MESSAGES_MAX`]: requests,
 /// replies and call batches (a cheap look at the bytes; the line is
 /// parsed after).
 const COUNTED: &[&[u8]] = &[
@@ -135,67 +132,31 @@ impl MuseLogs {
     }
 }
 
-/// A log's stamp: its length standing for the message count (it only
-/// grows), its last change.
-fn stamp_of(meta: &std::fs::Metadata) -> StoreStamp {
-    let changed_ms = meta
-        .modified()
-        .ok()
-        .and_then(crate::common::file_time::epoch_ms)
-        .unwrap_or_default();
-    StoreStamp {
-        messages: meta.len(),
-        changed_ms,
-        parts: 0,
-    }
-}
-
 impl TurnStore for MuseLogs {
     fn owns(&self, reference: &Path) -> bool {
         self.parts(reference).is_some()
     }
 
     fn stamp(&self, reference: &Path) -> Option<StoreStamp> {
-        let log = self.log_of(reference)?;
-        std::fs::metadata(log).ok().map(|meta| stamp_of(&meta))
+        crate::common::log_back::stamp(&self.log_of(reference)?)
     }
 
     fn read(&self, reference: &Path, window: StoredWindow) -> Option<StoredTurns> {
         let log = self.log_of(reference)?;
-        let mut file = std::fs::File::open(&log).ok()?;
-        let meta = file.metadata().ok()?;
-        let stamp = stamp_of(&meta);
-        let len = meta.len();
-        let (floor, to) = match window {
-            StoredWindow::Last => (0, len),
-            StoredWindow::Before(key) => (0, key.min(len)),
-            StoredWindow::From(key) => (key.min(len), len),
-        };
-        let lines = crate::common::log_back::lines_back(
-            &mut file,
-            floor..to,
-            STORED_MESSAGES_MAX,
-            READ_BYTES_MAX,
-            counted,
-        )
-        .ok()?;
-        let earlier = lines.first().map(|(at, _)| *at).filter(|at| *at > 0);
         let mut facts = Vec::new();
-        for (at, bytes) in &lines {
-            let value: Value = serde_json::from_slice(bytes).ok()?;
-            record(&value, *at, &mut facts)?;
-        }
+        let (stamp, earlier) = crate::common::log_back::read_log(
+            &log,
+            window,
+            COUNTED,
+            |_| Some(0),
+            |value, at| record(value, at, &mut facts),
+        )?;
         Some(StoredTurns {
             stamp,
             turns: turns_of(facts),
             earlier,
         })
     }
-}
-
-/// Whether a line counts toward a window's messages.
-fn counted(line: &[u8]) -> bool {
-    crate::common::log_back::holds_any(line, COUNTED)
 }
 
 /// One fact a record gives.
@@ -529,7 +490,7 @@ fn turns_of(facts: Vec<Placed>) -> Vec<StoredTurn> {
                         call.outcome_unknown = true;
                     }
                 }
-                touch(&mut turns, at_ms);
+                crate::common::log_back::touch(&mut turns, at_ms);
                 continue;
             }
             Fact::Change(change) => {
@@ -551,7 +512,7 @@ fn turns_of(facts: Vec<Placed>) -> Vec<StoredTurn> {
                 continue;
             }
             Fact::End => {
-                touch(&mut turns, at_ms);
+                crate::common::log_back::touch(&mut turns, at_ms);
                 continue;
             }
             _ => {}
@@ -588,16 +549,6 @@ fn turns_of(facts: Vec<Placed>) -> Vec<StoredTurn> {
         }
     }
     turns
-}
-
-/// The agent's turn under way ends no earlier than `at_ms`.
-fn touch(turns: &mut [StoredTurn], at_ms: i64) {
-    if let Some(turn) = turns
-        .last_mut()
-        .filter(|turn| turn.speaker == StoredSpeaker::Assistant)
-    {
-        turn.at_ms = Some(turn.at_ms.map_or(at_ms, |was| was.max(at_ms)));
-    }
 }
 
 /// An edit's change on its call: the files Muse names, else the call's
