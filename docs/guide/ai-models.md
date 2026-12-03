@@ -1,8 +1,10 @@
 # AI models
 
+<!-- 0.5.5: lands with ADR-0042 -->
 AI Juggler can answer your questions in Bot, sum up an agent's finished
-turn in the feed, write a short review of it, put a digest together while
-you're away, and fill in a watch from what you ask Bot. These are **on by
+turn in the feed, write a short review of it, write
+[Bot reports](home-feed.md#bot-reports) across all your work, and fill in
+a watch from what you ask Bot. These are **on by
 default** wherever a model can run them, and each can be switched off on
 its own. Everything runs on this Mac: nothing you write is sent anywhere.
 

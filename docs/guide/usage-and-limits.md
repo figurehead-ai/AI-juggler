@@ -144,6 +144,28 @@ Out mark and its notices show it, named by where it came from: "64% left
 5-hour and weekly windows count; a week on one model shows on the
 session's own page.
 
+## Runway by account, on Home
+
+Home's **Runway by account** shows, for each account, how much room is
+left at a glance: its name, the room left in the tighter of its windows
+("42% left"), a thin meter, and one line under it. All the apps signed in
+to one account share one row; point at its name for its plan and its
+apps.
+
+- **The line under the meter** says when it resets, how old the reading
+  is when it isn't fresh, and how many sessions use it now: "Low · resets
+  3:13 PM · 2 sessions on it". **Low** means 25% or less is left.
+- **On credits** means its window is used up and its credits carry the
+  work on.
+- **Not measured yet**, with **Measure its limits ›**, means the tool
+  hasn't reported this account's limits. AI Juggler never guesses a
+  percentage.
+
+Click a row to open the account's page. The Accounts page sums the rows
+up in one line, such as "Best for new work: Personal, 62% left.", and
+**New session** ranks apps by the same room; see
+[Sessions and the terminal](sessions-and-the-terminal.md).
+
 ## How long a limit will last
 
 Each account's card on the **Usage** page shows, for its 5-hour window and

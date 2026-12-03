@@ -127,6 +127,12 @@ When you come back, a card at the top says what happened since you last
 looked: counts by kind, and the few things that matter most. **Show all**
 opens the rest in place; **Mark all seen** moves its line to now.
 
+## Runway by account
+
+Beside the feed, **Runway by account** shows how much room each account
+has left and when it resets. See
+[Runway by account, on Home](usage-and-limits.md#runway-by-account-on-home).
+
 ## Keys on Home
 
 **J** and **K** (or ↓ and ↑) move between rows, **↩** opens one, **A**

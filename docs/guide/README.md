@@ -35,10 +35,17 @@
   usual settings, the default app and launch settings.
 - [Projects](projects.md): every folder you work in, starting a new one,
   a project's page and its menu.
+- [Tasks](tasks.md): every pool's tasks in one board or plan, finding one,
+  and what you can do on it.
+- [History](history.md): every ended session, searching what was said,
+  Archived, Replay and Delete.
 - [Usage and limits](usage-and-limits.md): what the numbers mean, "Not
-  measured yet", and measuring Claude limits for sessions started elsewhere.
+  measured yet", Runway by account on Home, and measuring Claude limits for
+  sessions started elsewhere.
 - [Switch account](switching.md): carrying a conversation to
   another app or tool, what carries over, and switching back.
+- [Moves](moves.md): every move with Undo…, a move that stopped part way,
+  move backups, and Repair.
 - [Rules and MCP servers](rules-and-servers.md): keeping `CLAUDE.md` and
   `AGENTS.md` the same, and your apps' MCP servers.
 - [This Mac](this-mac.md): what your AI tools use, and how your Mac is
@@ -66,6 +73,16 @@
 
 - [What AI Juggler touches](trust.md): what it reads, changes and sends,
   and what it never does, each line checked by tests.
+
+**Settings and keys**
+
+- [Settings](settings.md): every pane and section, and where to find a
+  setting.
+- [Settings › Advanced](settings-advanced.md): cleanup, how long records
+  are kept, backup and restore, Cloud backup, the local cache, diagnostics
+  and Debug mode.
+- [Keyboard shortcuts](keyboard-shortcuts.md): every shortcut, and
+  changing one.
 
 **When things go wrong**
 

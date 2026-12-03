@@ -100,29 +100,32 @@ session, on This Mac, or on the notification centre.
   back to it within 5 minutes isn't told again (30 minutes for This Mac and
   for an account almost out of room).
 - **Never while AI Juggler is in front:** it's already showing you.
-- **Not in your quiet hours:** **Quiet hours** hold notifications as well as
-  the digest. When they end, you're told about anything still in that
-  state.
+- **Not in your quiet hours:** **Quiet hours** hold notifications, and no
+  Bot report is written in them. When they end, you're told about anything
+  still in that state, and the first report covers the night.
+  <!-- 0.5.5: lands with ADR-0042 -->
 - **Only for the apps you choose:** an app left out under **In the
   digest and notifications** stays quiet.
 - **Not what you snoozed or muted** in the notification centre.
 
-## "While you were away" and the digest
+## "While you were away" and Bot reports
+
+<!-- 0.5.5: lands with ADR-0042 -->
 
 Home's feed has two summaries, and they are not the same thing:
 
 - **While you were away** is the card at the top of Home when you come
   back: what happened since you last looked, counted by kind, with the few
   that matter most. **Mark all seen** moves its line to now.
-- **The digest** ("AI Juggler · Digest") is a few lines on what your
-  sessions did, every 15 to 30 minutes while they work. Two sessions with
-  one name are told apart as "api (1)" and "api (2)". Turn its
-  notification on under **The digest** above.
-
-<!-- 0.5.5: lands with ADR-0042 -->
-With AI on this Mac, Bot reports replace the digest: one post across
-every account, when something important happens, at your times, or after
-enough progress. See [Bot reports](home-feed.md#bot-reports).
+- **Bot reports** replace the digest. A report is one post across every
+  account, app and project, written when something important happens, at
+  your times (9:00 AM, 1:00 PM and 6:00 PM by default), or after enough
+  progress, whichever comes first. Its notification is off by default:
+  turn on **Bot reports** under **Tell me outside AI Juggler**. It says only
+  counts and names: "Bot report · 3 finished · 1 needs you". See
+  [Bot reports](home-feed.md#bot-reports).
+- **Without AI on this Mac,** AI Juggler posts its own summary under All at
+  the same moments, in its own words, never tagged Bot or AI.
 
 ## Watches you set
 
