@@ -5,8 +5,7 @@ usage, start a session on one, or carry a conversation to it. Your Macs
 connect directly to each other over your network. Nothing relays the
 traffic, and no Mac ever reads another's sign-ins.
 
-Fleet has been checked with two copies of AI Juggler on one Mac, not yet on
-two real Macs. Tell us how it goes in
+Tell us how it goes in
 [Discussions](https://github.com/figurehead-ai/AI-juggler/discussions).
 
 ## Turn it on

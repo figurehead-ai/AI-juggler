@@ -78,7 +78,6 @@ export const WORDS = {
   howMade: "How this was made",
   madeBy: (model: string) => `Written by ${model}, on ${THIS_MACHINE_IN_TEXT}. Nothing was sent anywhere.`,
   madeCheck: (n: number) => `Every name, number and state in it was found in ${n === 1 ? "record 1" : `records 1–${n}`}. An answer that fails this check is never shown: Bot says it doesn’t know, with the records it checked.`,
-  madeBeta: "Tested on sample work, not on real messages yet.",
   wrong: "This is wrong",
   // AJ-E1548 #2: what marking it does, said where it collapses.
   wrongMarked: "Marked wrong: Bot won’t use it in this conversation.",

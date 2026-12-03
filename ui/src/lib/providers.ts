@@ -86,18 +86,14 @@ export function versionUnchecked(row: InstallRow): boolean {
 /** The words for a found tool whose version couldn't be read. */
 export const FOUND_UNCHECKED = "Found; couldn't check its version";
 
-/** The installed version and verified range, in words. */
+/** The installed version, in words (D-168: never which versions AI
+ * Juggler was tested with). */
 export function installWords(install: import("./ipc/providers").ProviderInstallData): string {
-  const verified = install.verified_against ?? [];
   switch (install.status) {
     case "installed":
-      return `${install.version ? `Version ${install.version}` : "Installed"}${verified.length > 0 ? ` · tested with ${verified.join(", ")}` : ""}`;
+      return install.version ? `Version ${install.version}` : "Installed";
     case "unverified":
-      // A tool no version of which was tried yet (E16's, until their
-      // live check) isn't "newer" than anything.
-      return verified.length > 0
-        ? `Version ${install.version ?? "unknown"} · newer than AI Juggler has been tested with`
-        : `Version ${install.version ?? "unknown"} · not tested with AI Juggler yet`;
+      return `Version ${install.version ?? "unknown"}`;
     case "not_installed":
       return "Not installed on this computer";
     case "found":

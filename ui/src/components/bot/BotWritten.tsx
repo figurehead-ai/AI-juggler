@@ -114,10 +114,6 @@ export function BotWrittenCard({ written, rows, turn }: { written: BotWritten; r
             <IconShield width={15} height={15} aria-hidden="true" className="mt-px shrink-0 text-faint" />
             <span>{WORDS.madeCheck(rows)}</span>
           </div>
-          <div className="flex items-start gap-2.5 px-2 py-1.5 text-meta leading-snug text-ink-2">
-            <IconFlag width={15} height={15} aria-hidden="true" className="mt-px shrink-0 text-faint" />
-            <span>{WORDS.madeBeta}</span>
-          </div>
           <div className="flex items-center gap-2.5 px-2 pt-1.5 pb-0.5">
             <button type="button" className="inline-flex h-7 items-center gap-1.5 rounded-lg bg-surface-2 px-2.5 text-meta font-medium text-ink inset-ring-1 inset-ring-hairline outline-none hover:bg-surface-3 focus-visible:ring-2 focus-visible:ring-accent/60" onClick={() => void mark(true)} data-testid="bot-wrong">
               <IconFlag width={13} height={13} aria-hidden="true" />

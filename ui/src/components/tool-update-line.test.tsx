@@ -1,6 +1,6 @@
 /**
- * AJ-E1611 vitest — a tool's page says when a newer version is out,
- * whether AI Juggler was tested with it, and the command to update it
+ * AJ-E1611 vitest — a tool's page says when a newer version is out
+ * (D-168: nothing about whether it was tested), and the command to update it
  * yourself; nothing when it's current; the daily check can be turned off.
  */
 import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react";
@@ -29,21 +29,21 @@ afterEach(() => {
 });
 
 describe("AJ-E1611 — the tool update line", () => {
-  it("says a newer version is out, not tested yet, and how to update it yourself", async () => {
+  it("says a newer version is out and how to update it yourself", async () => {
     w().__AIJ_TOOL_UPDATES__ = { codex: row() };
     const view = render(<ToolUpdateLine tool="codex" name="Codex" />);
     const line = await view.findByTestId("provider-update-available");
     expect(line.textContent).toBe(
-      "Codex 0.170.0 is out; not tested with AI Juggler yet. To update, run npm install -g @openai/codex@latest yourself.",
+      "Codex 0.170.0 is out. To update, run npm install -g @openai/codex@latest yourself.",
     );
     // A command to copy, never a button that runs it.
     expect(view.queryAllByRole("button")).toHaveLength(0);
   });
 
-  it("says nothing more of a version it was tested with", async () => {
-    w().__AIJ_TOOL_UPDATES__ = { codex: row({ verified: true }) };
+  it("reads the same whether or not the version is one AI Juggler knows (D-168)", async () => {
+    w().__AIJ_TOOL_UPDATES__ = { codex: row({ verified: true, update_command: null }) };
     const view = render(<ToolUpdateLine tool="codex" name="Codex" />);
-    expect((await view.findByTestId("provider-update-available")).textContent).toContain("Codex 0.170.0 is out.");
+    expect((await view.findByTestId("provider-update-available")).textContent).toBe("Codex 0.170.0 is out.");
   });
 
   it("is quiet when the tool is current, and can turn the daily check off", async () => {

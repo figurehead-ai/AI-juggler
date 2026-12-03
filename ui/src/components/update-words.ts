@@ -14,12 +14,12 @@ import type { UpdateChannel } from "../lib/ipc/updates";
  * decides which of these this edition shows. */
 export const CHANNELS: { id: UpdateChannel; title: string; consequence: string; icon: ControlIcon }[] = [
   // AJ-E3619 rank 22 (D-126 batch 4): "Recommended" is the card's tag.
-  { id: "stable", title: "Stable", consequence: "Well-tested releases, for everyday work.", icon: IconShield },
+  { id: "stable", title: "Stable", consequence: "The steadiest releases, for everyday work.", icon: IconShield },
   {
     id: "beta",
     title: "Beta",
     icon: IconFlask,
-    consequence: "Newer features a little earlier. Tested, but less than Stable.",
+    consequence: "Newer features a little earlier, a little less settled than Stable.",
   },
 ];
 

@@ -1,6 +1,6 @@
 /**
- * AJ-E1611 — a calm line on a tool's row when a newer version is out,
- * whether AI Juggler was tested with it, and the command to update it
+ * AJ-E1611 — a calm line on a tool's row when a newer version is out
+ * (D-168: "Claude Code 2.1.400 is out", nothing about testing), and the command to update it
  * yourself (AI Juggler never updates a tool). Never a popup. 0.3.2: the
  * tool page folded into Settings › Accounts (0.1.5) and these went with
  * it — each tool's row says when a newer version is out, and the section
@@ -39,7 +39,7 @@ export function ToolNewerLine({ info, name }: { info: ToolUpdateInfo | undefined
   if (!info?.newer || !info.latest) return null;
   return (
     <p className="text-label text-ink-2" data-testid="provider-update-available">
-      {name} {info.latest} is out{info.verified ? "" : "; not tested with AI Juggler yet"}.
+      {name} {info.latest} is out.
       {info.update_command && (
         <>
           {" "}To update, run <code className="font-mono text-ink">{info.update_command}</code> yourself.
