@@ -248,7 +248,7 @@ function Body({ chat, model, speaker, onShowEarlier, onRetry, asker, scroller, f
             </p>
           )}
           <FeedRefContext.Provider value={feedRef}>
-          <ol ref={list} className="flex flex-col gap-6" style={{ paddingTop: win.padTop, paddingBottom: win.padBottom }} data-testid="last-messages-turns" data-turns-kept={turns.length + chat.tail.length}>
+          <ol ref={list} className="flex flex-col gap-6" style={{ paddingTop: win.padTop, paddingBottom: win.padBottom }} data-testid="last-messages-turns" data-turns-kept={turns.length + chat.tail.length} data-pages-below={chat.gap.length}>
             {shown}
           </ol>
           </FeedRefContext.Provider>

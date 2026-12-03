@@ -11,7 +11,7 @@
  * there only when the reader is already there, else the pill says so
  * and takes them down (back to the newest, if they read far back).
  */
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { atNewest, newestTurn, type FeedState } from "../../lib/conversation-feed-state";
 import { setReader, showEarlier, showLater, showNewest } from "../../lib/conversation-store";
 import { indexAt } from "../../lib/list-window";
@@ -90,7 +90,23 @@ export function useTurnWindow({
     },
     [rows],
   );
-  const win = useListWindow({ keys, estimate, gap, edge: "bottom", box, own: true, list, keyAttr: "turnId", lastKey });
+  // The turn holding the focus stays mounted wherever the box scrolls.
+  const [focused, setFocused] = useState<string | null>(null);
+  useEffect(() => {
+    const element = list.current;
+    if (!element) return undefined;
+    const inside = (event: FocusEvent) => setFocused(event.target instanceof Element ? (event.target.closest<HTMLElement>("[data-turn-id]")?.dataset.turnId ?? null) : null);
+    const outside = (event: FocusEvent) => {
+      if (!(event.relatedTarget instanceof Node) || !element.contains(event.relatedTarget)) setFocused(null);
+    };
+    element.addEventListener("focusin", inside);
+    element.addEventListener("focusout", outside);
+    return () => {
+      element.removeEventListener("focusin", inside);
+      element.removeEventListener("focusout", outside);
+    };
+  }, [list]);
+  const win = useListWindow({ keys, estimate, gap, edge: "bottom", box, own: true, list, keyAttr: "turnId", lastKey, keep: focused });
   const drawn = win.offsets[keys.length] ?? 0;
   const turnsDrawn = keys.length - (chat.gap.length > 0 ? 1 : 0);
   if (turnsDrawn > 0 && drawn > 0) average.current = Math.max(48, drawn / Math.max(1, keys.length));
