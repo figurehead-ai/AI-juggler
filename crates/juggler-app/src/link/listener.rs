@@ -35,7 +35,7 @@ pub(super) async fn bind_listener(
 /// Whether another app already listens on `127.0.0.1:port`. Binding the
 /// wildcard address still succeeds then (tokio sets `SO_REUSEADDR`), but
 /// this Mac's own connections to that port reach the other app: on
-/// 2026-12-03 ZCode held 127.0.0.1:47821 and every same-Mac pairing failed
+/// 2026-12-03 `ZCode` held `127.0.0.1:47821` and every same-Mac pairing failed
 /// its TLS handshake ("transport error"). An exact bind of the loopback
 /// address fails only while another socket listens on it; this app's own
 /// wildcard listener doesn't stop it.
