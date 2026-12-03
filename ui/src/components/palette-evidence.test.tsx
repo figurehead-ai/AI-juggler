@@ -111,7 +111,7 @@ describe("R2 — the top actions before typing", () => {
   const actionLabels = (view: ReturnType<typeof openPalette>["view"]) => [...view.getByTestId("goto-group-actions").querySelectorAll("[role='option']")].map((row) => row.querySelector("[data-label], span")?.textContent ?? row.textContent);
 
   it("adds Processes with what's left running and Notifications with the unread count, only when above 0", async () => {
-    vi.spyOn(processes, "processesCounts").mockResolvedValue({ processes: 9, sessions: 1, attention: 0, to_clean: 2, left_behind: 2, zombies: 0, didnt_stop: 0, wont_touch: 0 });
+    vi.spyOn(processes, "processesCounts").mockResolvedValue({ processes: 9, sessions: 1, attention: 0, to_clean: 2, paused: 0, paused_sessions: 0, left_behind: 2, zombies: 0, didnt_stop: 0, wont_touch: 0 });
     setSeam("__AIJ_NOTICES__", { earlier: [1, 2, 3].map((id) => ({ id, kind: "finished", needs: false, title: `Done ${id}`, detail: "", project_id: null, project: null, target: { session_id: null, conversation_id: null, account_id: null, project_id: null, page: null, task_id: null, pool_id: null }, facts: { window: null, resets_at_ms: null, sessions: null, version: null, channel: null, attempt: null, tries: null, account: null }, action: null, meter: null, created_ms: NOW, unread: true, subject: `n:${id}`, snoozed: false, snoozed_until_ms: null, muted: false, dismissed: false })) });
     const { view } = openPalette();
     await waitFor(() => expect(view.getByTestId("goto-group-actions").textContent).toContain("Notifications — 3 unread"));
@@ -121,7 +121,7 @@ describe("R2 — the top actions before typing", () => {
   });
 
   it("leaves both out at zero", async () => {
-    vi.spyOn(processes, "processesCounts").mockResolvedValue({ processes: 9, sessions: 1, attention: 0, to_clean: 0, left_behind: 0, zombies: 0, didnt_stop: 0, wont_touch: 0 });
+    vi.spyOn(processes, "processesCounts").mockResolvedValue({ processes: 9, sessions: 1, attention: 0, to_clean: 0, paused: 0, paused_sessions: 0, left_behind: 0, zombies: 0, didnt_stop: 0, wont_touch: 0 });
     const { view } = openPalette();
     await act(async () => {
       await Promise.resolve();

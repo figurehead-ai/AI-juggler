@@ -191,6 +191,8 @@ PairingStateInfo.expires_at_ms                     # ms epoch, < 2^53 until year
 ParkedInfo.parked_at_ms                            # ms epoch, < 2^53 until year 287396
 ParkedInfo.resets_at_ms                            # ms epoch, < 2^53 until year 287396
 PauseInfo.at_ms                                    # ms epoch, < 2^53 until year 287396
+PausedInfo.at_ms                                   # ms epoch, < 2^53 until year 287396
+PausedInfo.resets_at_ms                            # ms epoch, < 2^53 until year 287396
 PendingInfo.at_ms                                  # ms epoch, < 2^53 until year 287396
 PoolCanvasInfo.since_ms                            # ms epoch, < 2^53 until year 287396
 PoolRuleInfo.joined_at                             # ms epoch, < 2^53 until year 287396

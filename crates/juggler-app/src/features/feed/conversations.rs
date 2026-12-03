@@ -334,8 +334,6 @@ pub fn read(
 /// resetting after the stop (the later of the two when both are). Only
 /// a waiting stop (L2) is looked up; nothing is guessed.
 fn with_runway(state: &AppState, items: &mut [Placed]) {
-    use juggler_core::quota::{WEEK_MS, WindowKind};
-    const SLACK_MS: i64 = 60_000;
     let wanted = |item: &FeedItemInfo| {
         item.level >= 2
             && item
@@ -364,27 +362,13 @@ fn with_runway(state: &AppState, items: &mut [Placed]) {
         else {
             continue;
         };
-        let kinds: &[WindowKind] = match limit.window.as_deref() {
-            None => &[WindowKind::FiveHour, WindowKind::Weekly { anchor_ms: None }],
-            Some("five_hour") => &[WindowKind::FiveHour],
-            Some("weekly") => &[WindowKind::Weekly { anchor_ms: None }],
-            Some(_) => &[],
-        };
-        let spent = kinds
-            .iter()
-            .filter_map(|kind| {
-                let samples = storage
-                    .usage()
-                    .sourced_samples_since(&account, *kind, stopped - WEEK_MS)
-                    .ok()?;
-                let (sample, _) = samples
-                    .into_iter()
-                    .filter(|(sample, _)| sample.ts <= stopped + SLACK_MS)
-                    .max_by_key(|(sample, _)| sample.ts)?;
-                let reset = sample.resets_at.filter(|reset| *reset > stopped)?;
-                (sample.used_pct >= 99.5).then_some((*kind, reset))
-            })
-            .max_by_key(|(_, reset)| *reset);
+        // 0.5.5 J25: the one rule a paused session's reset is read by too.
+        let spent = crate::features::sessions::paused::runway_reset(
+            &storage,
+            &account,
+            limit.window.as_deref(),
+            stopped,
+        );
         if let Some((kind, reset)) = spent {
             limit.window = Some(kind.as_str().to_owned());
             limit.resets_at_ms = Some(reset);

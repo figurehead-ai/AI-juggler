@@ -284,6 +284,8 @@ mod tests {
             shared_by: 0,
             sharers: Vec::new(),
             app_itself: false,
+            paused: None,
+            left: None,
         }
     }
 

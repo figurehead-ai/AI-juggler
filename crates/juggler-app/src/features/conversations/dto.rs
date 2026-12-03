@@ -101,6 +101,13 @@ pub struct ConversationInfo {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub resume_refusal: Option<crate::features::launch::resume_gate::ResumeRefusalInfo>,
+    /// 0.5.5 J25: its last turn stopped at a usage limit and nothing has
+    /// carried on since (its tool's own record): its rows say "Paused: out
+    /// of usage", never "Ended". Read for the window's working set only
+    /// (`features::sessions::paused::attach`); left out when not.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub paused: Option<crate::features::sessions::paused::PausedInfo>,
 }
 
 impl ConversationInfo {

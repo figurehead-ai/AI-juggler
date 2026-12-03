@@ -593,6 +593,7 @@ fn theirs(id: &str, app: &str, app_id: &str, state: Option<&str>) -> Conversatio
         archived_here: false,
         app_unlisted: false,
         resume_refusal: None,
+        paused: None,
     }
 }
 
@@ -914,7 +915,8 @@ fn needs_you_is_worked_out_from_every_source() {
         "Working your Mac hard — CPU 300%"
     );
     assert!(by_key("heavy:s-run").detail.ends_with("2 more processes"));
-    assert_eq!(by_key("leftovers").title, "3 processes left running");
+    assert_eq!(by_key("leftovers").title, "3 processes left behind");
+    assert_eq!(by_key("leftovers").detail, "after their sessions closed");
     assert_eq!(by_key("cap:cap-over").title, "Team is over its monthly cap");
     assert_eq!(by_key("message:ask-1").detail, "Checkout · From reviewer");
     assert_eq!(by_key("task:task-1").project_id.as_deref(), Some("p-web"));

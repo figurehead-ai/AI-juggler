@@ -46,6 +46,9 @@ pub struct Candidate {
     pub heavy: bool,
     /// The user said Keep.
     pub kept: bool,
+    /// 0.5.5 J25: its session is paused at its usage limit (kept for its
+    /// work: never a rule's).
+    pub paused: bool,
 }
 
 /// What `tier` would do with each candidate at `now_ms` (pure).
@@ -69,6 +72,8 @@ pub fn preview(candidates: &[Candidate], tier: u8, now_ms: i64) -> Vec<RulePrevi
                 });
             let (when, reason) = if candidate.kept {
                 ("never", Some("You chose Keep".to_owned()))
+            } else if candidate.paused {
+                ("never", Some(PAUSED_WORDS.to_owned()))
             } else if candidate.heavy {
                 (
                     "never",
@@ -104,6 +109,10 @@ pub fn preview(candidates: &[Candidate], tier: u8, now_ms: i64) -> Vec<RulePrevi
         })
         .collect()
 }
+
+/// 0.5.5 J25: why no rule tidies what a paused session left.
+pub const PAUSED_WORDS: &str =
+    "Its session is paused, out of usage: it can go on after the reset, so only you decide";
 
 /// The evaluator's reason in plain words.
 fn plain(why: &str) -> String {
@@ -204,6 +213,7 @@ pub fn dry_run(state: &Arc<AppState>, account_id: &str, tier: u8) -> AppResult<R
                     ended_ms: root.map_or(0, |row| row.last_seen),
                     heavy: node.heavy,
                     kept: state.processes.is_kept(node.pid, node.start_time),
+                    paused: session.left == Some(super::model::LeftWhy::Paused),
                 });
             }
         }
@@ -266,6 +276,7 @@ mod tests {
             ended_ms: 0,
             heavy: false,
             kept: false,
+            paused: false,
         }
     }
 
@@ -289,6 +300,26 @@ mod tests {
         let early = preview(&list[..1], 1, 30_000);
         assert_eq!(early[0].when, "later");
         assert_eq!(words(&early), "Nothing now; 1 after their wait");
+    }
+
+    /// 0.5.5 J25: neither rule ever tidies what a paused session left,
+    /// after a clean exit or a crash, whatever the wait.
+    #[test]
+    fn no_rule_tidies_a_paused_sessions_leftovers() {
+        let mut paused = candidate(9, "DevServer");
+        paused.paused = true;
+        for clean in [Some(true), Some(false)] {
+            paused.root_exit_clean = clean;
+            for tier in [1, 2] {
+                let items = preview(std::slice::from_ref(&paused), tier, 10_000_000);
+                assert_eq!(items[0].when, "never");
+                assert_eq!(items[0].reason.as_deref(), Some(PAUSED_WORDS));
+            }
+        }
+        assert_eq!(
+            words(&preview(&[paused], 2, 10_000_000)),
+            "Nothing to tidy now"
+        );
     }
 
     #[test]

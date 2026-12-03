@@ -24,8 +24,10 @@ pub mod dto;
 pub mod ended;
 pub mod instance;
 pub mod lab_scope;
+pub mod left_why;
 pub mod model;
 pub mod observe;
+mod order;
 pub mod query;
 pub mod roles;
 pub mod rules;
@@ -88,6 +90,9 @@ struct Inner {
     fingerprint: u64,
     /// Helpers the reconciler found left behind, by session, with when.
     orphaned: HashMap<String, (i64, u32)>,
+    /// 0.5.5 J25: other apps' sessions paused at a usage limit, by
+    /// `(tool, id)` (their transcripts' own record, read every 10 s).
+    pauses: HashMap<(String, String), crate::features::sessions::paused::PausedInfo>,
 }
 
 /// The Processes view's state, held by [`AppState`].
@@ -155,6 +160,7 @@ impl Processes {
             .apps
             .iter()
             .flat_map(|app| app.sessions.iter())
+            .filter(|session| session.left != Some(model::LeftWhy::Paused))
             .flat_map(|session| session.processes.iter())
             .filter(|node| {
                 node.state.to_clean()
@@ -167,6 +173,20 @@ impl Processes {
             graph.counts.to_clean,
             u32::try_from(ports).unwrap_or(u32::MAX),
         ))
+    }
+
+    /// 0.5.5 J25: what was left behind, once the graph has been built:
+    /// every process to clean up and those a paused session keeps (not
+    /// kept or snoozed), and how many paused sessions keep theirs.
+    #[must_use]
+    pub fn left_behind(&self) -> Option<(u32, u32)> {
+        let graph = self.graph();
+        (graph.built_ms != 0).then(|| {
+            (
+                graph.counts.to_clean + graph.counts.paused,
+                graph.counts.paused_sessions,
+            )
+        })
     }
 
     /// The graph's version (moves on with every change).
@@ -303,6 +323,9 @@ fn fingerprint(graph: &Graph) -> u64 {
             session.key.hash(&mut hasher);
             session.state.hash(&mut hasher);
             session.title.hash(&mut hasher);
+            // 0.5.5 J25: why it left them, and its pause (a reset found).
+            session.left.hash(&mut hasher);
+            session.paused.hash(&mut hasher);
             for node in &session.processes {
                 node.key.hash(&mut hasher);
                 node.state.hash(&mut hasher);
@@ -481,8 +504,33 @@ pub fn tick(state: &Arc<AppState>) -> Option<ProcessGraphChangedInfo> {
             })
             .collect::<HashMap<_, _>>()
     });
+    // 0.5.5 J25: which of other apps' sessions (open, or ended with
+    // leftovers) stopped at a usage limit, from their transcripts (every
+    // 10 s; a file is read again only when it changed).
+    let fresh_pauses = slow.then(|| {
+        let mut wanted: HashSet<(String, String)> = model_now
+            .entries
+            .iter()
+            .map(|entry| (entry.tool.clone(), entry.session_id.clone()))
+            .collect();
+        if let Ok(inner) = state.processes.inner.lock() {
+            wanted.extend(inner.sightings.sessions());
+        }
+        state
+            .conversations
+            .files_of(&wanted)
+            .into_iter()
+            .filter_map(|((tool, id), (account, path))| {
+                crate::features::sessions::paused::conversation_pause(state, &tool, &account, &path)
+                    .map(|pause| ((tool, id), pause))
+            })
+            .collect::<HashMap<_, _>>()
+    });
     let (graph, writes, extra, prune, notify) = {
         let mut inner = state.processes.inner.lock().ok()?;
+        if let Some(pauses) = fresh_pauses {
+            inner.pauses = pauses;
+        }
         inner.machine = Some(machine);
         inner.boot_id.clone_from(&boot_id);
         if let Some(Some((sighted, marks, salt))) = stored {
@@ -591,7 +639,9 @@ pub fn tick(state: &Arc<AppState>) -> Option<ProcessGraphChangedInfo> {
             others: view.others.clone(),
             subagents: HashMap::new(),
             tools: tool_trees,
+            ends: HashMap::new(),
         };
+        inputs.ends = session_ends(&inner.meta, &inner.pauses);
         // AJ-E1520 (0.3): what each session's subagents ran, for "started
         // by subagent" (only sessions whose readers are kept: no read).
         let mut subagents = HashMap::new();
@@ -750,12 +800,14 @@ pub fn tick(state: &Arc<AppState>) -> Option<ProcessGraphChangedInfo> {
         collector.set_observed_extra(extra);
     }
     for (session, _) in &notify {
+        // 0.5.5 J25: a paused session's leftovers are kept for its work:
+        // no notification (Needs you's line says why they run).
         let left = graph
             .apps
             .iter()
             .flat_map(|app| app.sessions.iter())
             .find(|node| node.session_id == *session)
-            .map_or(0, |node| node.rollup.to_clean);
+            .map_or(0, |node| node.rollup.to_clean - node.rollup.paused);
         if left > 0 {
             crate::features::notifications::left_behind(state, session, left);
         }
@@ -813,6 +865,37 @@ pub fn helper_orphaned(state: &Arc<AppState>, session: &SessionId, pid: u32) {
     state
         .processes
         .helper_orphaned(session, pid, crate::commands::now_millis());
+}
+
+/// 0.5.5 J25: how each session stopped, by its node's key: AI Juggler's
+/// own from their stored marks and endings, other apps' from their
+/// transcripts' limit stops.
+fn session_ends(
+    meta: &HashMap<String, OursMeta>,
+    pauses: &HashMap<(String, String), crate::features::sessions::paused::PausedInfo>,
+) -> HashMap<String, model::SessionEnd> {
+    let ours = meta
+        .iter()
+        .filter(|(_, meta)| meta.paused.is_some() || meta.how.is_some())
+        .map(|(id, meta)| {
+            (
+                format!("s:ours:{id}"),
+                model::SessionEnd {
+                    paused: meta.paused.clone(),
+                    how: meta.how,
+                },
+            )
+        });
+    let theirs = pauses.iter().map(|((tool, id), pause)| {
+        (
+            format!("s:theirs:{tool}:{id}"),
+            model::SessionEnd {
+                paused: Some(pause.clone()),
+                how: None,
+            },
+        )
+    });
+    ours.chain(theirs).collect()
 }
 
 impl Inner {

@@ -332,6 +332,10 @@ pub struct OursMeta {
     pub folder: Option<std::path::PathBuf>,
     /// Its stored status says it ended.
     pub marked_ended: bool,
+    /// 0.5.5 J25: paused at its usage limit (its limit mark).
+    pub paused: Option<crate::features::sessions::paused::PausedInfo>,
+    /// 0.5.5 J25: how its process ended, when it did (its last ending).
+    pub how: Option<juggler_core::model::Ending>,
 }
 
 /// Reads the stored title and status of each session.
@@ -351,6 +355,15 @@ pub fn ours_meta(state: &Arc<AppState>, sessions: &[String]) -> HashMap<String, 
             .map(|name| name.to_string_lossy().into_owned())
             .unwrap_or_default();
         let status = record.status.as_str();
+        let paused = crate::features::sessions::paused::of_record(&storage, &record);
+        let how = storage
+            .sessions()
+            .lifecycle_events(&record.id)
+            .unwrap_or_default()
+            .iter()
+            .rev()
+            .find_map(|(event, _)| juggler_core::model::ending_of(event))
+            .map(|(how, _)| how);
         out.insert(
             id.clone(),
             OursMeta {
@@ -361,6 +374,8 @@ pub fn ours_meta(state: &Arc<AppState>, sessions: &[String]) -> HashMap<String, 
                     .as_ref()
                     .map(|id| id.as_str().to_owned()),
                 marked_ended: matches!(status, "stopped" | "finished" | "exited" | "failed"),
+                paused,
+                how,
             },
         );
     }

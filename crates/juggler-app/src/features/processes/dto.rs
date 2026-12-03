@@ -16,8 +16,13 @@ pub struct ProcessCountsInfo {
     /// Processes needing the user (Needs attention).
     pub attention: u32,
     /// To clean up: left behind or didn't stop, not kept or snoozed (the
-    /// top bar's and This Mac's count).
+    /// top bar's and This Mac's count); a paused session's left out.
     pub to_clean: u32,
+    /// 0.5.5 J25: left behind by sessions paused at a usage limit, kept
+    /// for their work (not kept or snoozed).
+    pub paused: u32,
+    /// 0.5.5 J25: the paused sessions that left them.
+    pub paused_sessions: u32,
     /// Left behind.
     pub left_behind: u32,
     /// Finished, waiting for their parent.
@@ -37,6 +42,8 @@ impl ProcessCountsInfo {
             sessions: counts.sessions,
             attention: counts.attention,
             to_clean: counts.to_clean,
+            paused: counts.paused,
+            paused_sessions: counts.paused_sessions,
             left_behind: counts.left_behind,
             zombies: counts.zombies,
             didnt_stop: counts.didnt_stop,
@@ -122,6 +129,17 @@ pub struct ProcessSessionInfo {
     /// untitled session is named by it.
     #[ts(type = "number | null")]
     pub started_ms: Option<i64>,
+    /// 0.5.5 J25: paused at a usage limit: "Paused: out of usage", never
+    /// "Ended"; left out when not.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub paused: Option<crate::features::sessions::paused::PausedInfo>,
+    /// 0.5.5 J25: why what it left behind still runs: `paused`,
+    /// `stopped` (by you), `crashed`, `orphaned` or `ended`; left out when
+    /// it left nothing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub left_why: Option<String>,
 }
 
 /// A process's row.
