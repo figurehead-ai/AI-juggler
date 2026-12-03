@@ -44,13 +44,14 @@ export const JOB_NAMES: Record<ModelJob, string> = {
   watches: "Watches",
 };
 
-/** D-157 (amended): every job is on by default, so `beta` is "Tested",
- * its note saying how often it was wrong; Beta is never said. */
+/** D-157 (amended): every job is on by default, so `beta` is "Works",
+ * its note saying how often it was wrong; Beta is never said. D-168: no
+ * verdict says whether it was tested; a job with no verdict is "Not yet". */
 export const VERDICT_WORDS: Record<ModelVerdict, string> = {
   ships: "Works well",
-  beta: "Tested",
+  beta: "Works",
   not_yet: "Not yet",
-  not_tested: "Not tested",
+  not_tested: "Not yet",
 };
 
 export const SPEED_WORDS: Record<ModelSpeed, string> = { quick: "Quick", moderate: "Moderate", slow: "Slow" };
@@ -66,7 +67,7 @@ export const PAGE = {
   title: "Models",
   // AJ-E1548 #7: only what ships; D-157: the jobs on by default too.
   lead: `The AI that writes Bot's answers, the feed's summaries, turn reviews and the digest. It runs on ${THIS_MACHINE_IN_TEXT}; nothing you write is sent anywhere.`,
-  howWeTest: "How we test models",
+  whatFiguresMean: "What the figures mean",
   thisMac: THIS_MACHINE,
   free: (bytes: number) => `${gb(bytes)} free`,
   offline: "Offline",
@@ -83,8 +84,8 @@ export const RECOMMENDED = {
   builtIn: `Built into ${SYSTEM_NAME}`,
   reasonBuiltIn: `Apple Intelligence is on, so it's already part of ${THIS_MACHINE_IN_TEXT}: no download, no disk.`,
   reasonInstalled: `It's on ${THIS_MACHINE_IN_TEXT} already and fits it: nothing more to download.`,
-  reasonSmallest: (memory: string) => `The smallest model that passed our tests, and it fits ${THIS_MACHINE_IN_TEXT}'s ${memory} of memory.`,
-  reasonMost: (memory: string) => `It passed the most of our tests, and it fits ${THIS_MACHINE_IN_TEXT}'s ${memory} of memory.`,
+  reasonSmallest: (memory: string) => `The smallest model that fits ${THIS_MACHINE_IN_TEXT}'s ${memory} of memory.`,
+  reasonMost: (memory: string) => `It does the most jobs, and it fits ${THIS_MACHINE_IN_TEXT}'s ${memory} of memory.`,
   fitTitle: `Why it fits ${THIS_MACHINE_IN_TEXT}`,
   needsTitle: "What it needs",
   notYet: (count: number) => `${count} not yet`,
@@ -113,10 +114,10 @@ export const RECOMMENDED = {
 
 export const NOTHING = {
   title: "Nothing to recommend",
-  notAppleSilicon: `The tested models need a ${MACHINE_WORD} with Apple silicon. Every job keeps its plain version.`,
-  notEnoughMemory: (memory: string) => `The tested models need more memory than ${THIS_MACHINE_IN_TEXT}'s ${memory}. Every job keeps its plain version.`,
-  nothingListed: `No tested model fits ${THIS_MACHINE_IN_TEXT} yet. Every job keeps its plain version.`,
-  offline: "Nothing to recommend while the list of tested models can't be read. Every job keeps its plain version.",
+  notAppleSilicon: `The listed models need a ${MACHINE_WORD} with Apple silicon. Every job keeps its plain version.`,
+  notEnoughMemory: (memory: string) => `The listed models need more memory than ${THIS_MACHINE_IN_TEXT}'s ${memory}. Every job keeps its plain version.`,
+  nothingListed: `No listed model fits ${THIS_MACHINE_IN_TEXT} yet. Every job keeps its plain version.`,
+  offline: "Nothing to recommend while the list of models can't be read. Every job keeps its plain version.",
 };
 
 export const FIT = {
@@ -146,7 +147,8 @@ export const FACTS = {
   /** The list's figure is the smallest Mac we list it for, not a measurement. */
   memoryFloorNote: `${MACHINE_WORD} or more`,
   speed: "Speed",
-  speedNote: `our test ${MACHINE_WORD}`,
+  /** D-168: a real limit, not where it was measured. */
+  speedNote: `varies by ${MACHINE_WORD}`,
 };
 
 export const DOWNLOAD = {
@@ -170,8 +172,8 @@ export const WAITS: Record<DownloadWait["kind"], (wait: DownloadWait) => string>
 };
 
 export const FAILURES: Record<DownloadFailure, string> = {
-  not_the_tested_file: "Download stopped: the file wasn't the one we tested, so it was deleted.",
-  wrong_size: "Download stopped: the file wasn't the size we tested.",
+  not_the_tested_file: "Download stopped: the file wasn't the one AI Juggler lists, so it was deleted.",
+  wrong_size: "Download stopped: the file wasn't the size AI Juggler lists.",
   redirected: "Download stopped: the file came from somewhere we don't download from.",
   disk_full: "Download stopped: the disk filled up.",
   network: "Download stopped: the network kept failing.",
@@ -200,9 +202,9 @@ export const REFUSALS: Partial<Record<StartRefusal, string>> = {
 };
 
 export const OTHERS = {
-  title: "Other tested models",
-  help: "Each passed our tests for at least one job. Downloading one doesn't change Automatic.",
-  helpFits: `Each passed our tests and fits ${THIS_MACHINE_IN_TEXT}. Smallest first.`,
+  title: "Other models",
+  help: "Each does at least one job. Downloading one doesn't change Automatic.",
+  helpFits: `Each fits ${THIS_MACHINE_IN_TEXT}. Smallest first.`,
   helpDisk: "They need more free disk too.",
   stays: `Stays on ${THIS_MACHINE_IN_TEXT}`,
   notYet: (jobs: string) => `Not yet: ${jobs}`,
@@ -210,14 +212,11 @@ export const OTHERS = {
   smallest: "Smallest",
   fastest: "Fastest",
   installed: "Installed",
-  unreadTitle: "Can't read the list of tested models",
+  unreadTitle: "Can't read the list of models",
   unreadOffline: "You're offline, so only Apple's built-in model shows. Installed models keep working, and the full list comes back when you're online.",
   unreadLater: "Only Apple's built-in model shows until AI Juggler reads the list; it checks once a day. Installed models keep working.",
   unreadNoBuiltIn: "No model shows until AI Juggler reads the list; it checks once a day. Installed models keep working.",
 };
-
-/** The honesty line, by the verdicts (the maintainer's fix 3). */
-export const HONESTY = "These figures come from our tests on sample work we wrote, not on real messages.";
 
 export const INSTALLED = {
   title: "Installed",
@@ -247,14 +246,14 @@ export const INSTALLED = {
   confirmFrees: (bytes: number) => `Frees ${gb(bytes)}.`,
   confirmBack: (jobs: string, model: string | null) => `${jobs} ${jobs.includes(" and ") ? "go" : "goes"} back to Automatic${model ? ` (${model})` : ""}.`,
   confirmHides: "Jobs only it could do go back to their plain version.",
-  confirmAgain: "You can download it again from Other tested models.",
+  confirmAgain: "You can download it again from Other models.",
   confirmGone: "You can't download it again: we no longer list it.",
 };
 
 export const APPROVAL = {
   title: "Download a second model?",
   sub: (have: string) => `You already have ${have}. Most people need only one.`,
-  adds: (jobs: string) => `Passed our tests for ${jobs}.`,
+  adds: (jobs: string) => `Covers ${jobs}.`,
   diskTitle: "Disk used by AI models",
   now: "Now",
   after: "After",

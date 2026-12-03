@@ -3,8 +3,9 @@
  * one installed, downloading, withdrawn, no list, offline, not enough
  * disk), on the preview's data with the backend mocked: nothing is ever
  * downloaded. Also the maintainer's three fixes: no Attention hints on a
- * model card, memory minimums from the list, and the honesty line with
- * its "How we test models" link; one filled primary per view; and the
+ * model card, memory minimums from the list, and the guide's "What the
+ * figures mean" link (D-168: no line on how anything was tested); one
+ * filled primary per view; and the
  * clicks (Use it, the second-model approval, Remove, a job's pick).
  */
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -40,7 +41,7 @@ function plain(text: string): void {
 }
 
 describe("AJ-E3812 Settings › AI › Models", () => {
-  it("none installed: Apple's model recommended with Use it, four tested models, nothing downloaded", async () => {
+  it("none installed: Apple's model recommended with Use it, four listed models, nothing downloaded", async () => {
     const pane = await show(STATES.models!);
     const rec = screen.getByTestId("models-recommended");
     expect(rec.textContent).toContain("Apple's on-device model");
@@ -75,12 +76,12 @@ describe("AJ-E3812 Settings › AI › Models", () => {
     expect(within(qwen).getByTestId("model-facts").textContent).toContain("8 GB");
   });
 
-  it("fix 3: the honesty line sits by the verdicts and opens How we test models", async () => {
+  it("D-168: no line says how the figures were tested; the lead opens What the figures mean", async () => {
     await show(STATES.models!);
-    const line = screen.getByTestId("models-honesty");
-    expect(line.textContent).toContain("not on real messages");
-    fireEvent.click(within(line).getByRole("button", { name: "How we test models" }));
-    expect(window.__AIJ_OPENED__).toContainEqual({ kind: "guide", id: "ai-models#how-we-test-models" });
+    expect(screen.queryByTestId("models-honesty")).toBeNull();
+    expect(document.body.textContent).not.toMatch(/tested|sample work|real messages|our tests?/i);
+    fireEvent.click(screen.getByRole("button", { name: "What the figures mean" }));
+    expect(window.__AIJ_OPENED__).toContainEqual({ kind: "guide", id: "ai-models#what-the-figures-mean" });
   });
 
   it("Use it turns back on the jobs the model passed that were switched off (D-157)", async () => {
@@ -183,7 +184,7 @@ describe("AJ-E3812 Settings › AI › Models", () => {
     const automatic = screen.getByTestId("models-bot-choice-automatic");
     expect(automatic.dataset.chosen).toBe("true");
     await waitFor(() => expect(within(automatic).getByTestId("models-bot-state").textContent).toBe("Apple's on-device model · Idle · starts when you ask Bot"));
-    expect(screen.getByTestId("models-unread").textContent).toContain("Can't read the list of tested models");
+    expect(screen.getByTestId("models-unread").textContent).toContain("Can't read the list of models");
     expect(screen.queryAllByTestId("model-card")).toHaveLength(0);
     expect(screen.getByTestId("models-installed").textContent).toContain("Qwen3 1.7B");
     expect(document.getElementById("settings-ai-installed")?.textContent).toContain("1 downloaded · works offline");
@@ -214,8 +215,8 @@ describe("AJ-E3812 Settings › AI › Models", () => {
     const menu = await screen.findByRole("menu");
     const items = within(menu).getAllByRole("menuitemradio");
     expect(items[0]!.textContent).toMatch(/^Automatic/);
-    // D-157: a job on by default calls a passed model "Tested", never Beta.
-    expect(items.slice(1).map((line) => (line.textContent ?? "").split("Tested")[0])).toEqual(["Apple's on-device model"]);
+    // D-157: a job on by default calls a passed model "Works", never Beta.
+    expect(items.slice(1).map((line) => (line.textContent ?? "").split("Works")[0])).toEqual(["Apple's on-device model"]);
     expect(within(menu).queryByText(/Beta/)).toBeNull();
     for (const item of items) expect(item.querySelector("svg"), `${item.textContent}: its icon`).not.toBeNull();
     // The chosen one's icon is in the field.

@@ -41,7 +41,7 @@
         },
         "attention": {
           "verdict": "ships",
-          "note": "Built from the facts; no misses in testing.",
+          "note": "Built from the facts.",
           "evidence": "docs/qa/evidence/AJ-E3709/v5-final.md",
           "confirmed_by": "opus",
           "date": "2026-11-18",
@@ -57,7 +57,7 @@
         },
         "digest": {
           "verdict": "beta",
-          "note": "Preferred over the plain roundup in 64 % of blind checks; none of the 17 tested had a wrong detail.",
+          "note": "Preferred over the plain roundup in 64 % of blind checks; none of 17 had a wrong detail.",
           "evidence": "docs/qa/evidence/AJ-E3709/v6-results/review-opus.md",
           "confirmed_by": "opus",
           "date": "2026-11-26",
@@ -65,7 +65,7 @@
         },
         "watches": {
           "verdict": "not_yet",
-          "note": "Fills in only what it understands, and you save. In testing it filled no field wrong.",
+          "note": "Fills in only what it understands, and you save.",
           "evidence": "docs/qa/evidence/AJ-E3830/manifest.md",
           "confirmed_by": "opus",
           "date": "2026-11-27",
@@ -111,7 +111,7 @@
         },
         "attention": {
           "verdict": "ships",
-          "note": "Built from the facts; no misses in testing.",
+          "note": "Built from the facts.",
           "evidence": "docs/qa/evidence/AJ-E3709/v5-final.md",
           "confirmed_by": "opus",
           "date": "2026-11-18",
@@ -127,7 +127,7 @@
         },
         "digest": {
           "verdict": "not_yet",
-          "note": "Not tested in its current form on this model yet, so the plain roundup shows.",
+          "note": "Not on this model yet, so the plain roundup shows.",
           "evidence": "docs/qa/evidence/AJ-E3709/v5-final.md",
           "confirmed_by": "opus",
           "date": "2026-11-18",
@@ -135,7 +135,7 @@
         },
         "watches": {
           "verdict": "not_yet",
-          "note": "Fills in only what it understands, and you save. In testing it filled no field wrong.",
+          "note": "Fills in only what it understands, and you save.",
           "evidence": "docs/qa/evidence/AJ-E3830/manifest.md",
           "confirmed_by": "opus",
           "date": "2026-11-27",
@@ -164,7 +164,7 @@
       "jobs": {
         "feed": {
           "verdict": "not_yet",
-          "note": "Not tested in its current form on this model yet, so the plain line shows.",
+          "note": "Not on this model yet, so the plain line shows.",
           "evidence": "docs/qa/evidence/AJ-E3709/v5-final.md",
           "confirmed_by": "opus",
           "date": "2026-11-18",
@@ -180,7 +180,7 @@
         },
         "attention": {
           "verdict": "ships",
-          "note": "Built from the facts; no misses in testing.",
+          "note": "Built from the facts.",
           "evidence": "docs/qa/evidence/AJ-E3709/v5-final.md",
           "confirmed_by": "opus",
           "date": "2026-11-18",
@@ -196,7 +196,7 @@
         },
         "digest": {
           "verdict": "not_yet",
-          "note": "Not tested in its current form on this model yet, so the plain roundup shows.",
+          "note": "Not on this model yet, so the plain roundup shows.",
           "evidence": "docs/qa/evidence/AJ-E3709/v5-final.md",
           "confirmed_by": "opus",
           "date": "2026-11-18",
@@ -249,7 +249,7 @@
         },
         "attention": {
           "verdict": "ships",
-          "note": "Built from the facts; no misses in testing.",
+          "note": "Built from the facts.",
           "evidence": "docs/qa/evidence/AJ-E3709/v5-final.md",
           "confirmed_by": "opus",
           "date": "2026-11-18",
@@ -265,7 +265,7 @@
         },
         "digest": {
           "verdict": "not_yet",
-          "note": "Not tested in its current form on this model yet, so the plain roundup shows.",
+          "note": "Not on this model yet, so the plain roundup shows.",
           "evidence": "docs/qa/evidence/AJ-E3709/v5-final.md",
           "confirmed_by": "opus",
           "date": "2026-11-18",
@@ -273,7 +273,7 @@
         },
         "watches": {
           "verdict": "not_yet",
-          "note": "Fills in only what it understands, and you save. In testing it filled no field wrong.",
+          "note": "Fills in only what it understands, and you save.",
           "evidence": "docs/qa/evidence/AJ-E3830/manifest.md",
           "confirmed_by": "opus",
           "date": "2026-11-27",
@@ -296,7 +296,7 @@
       "jobs": {
         "feed": {
           "verdict": "not_yet",
-          "note": "Not tested in its current form on this model yet, so the plain line shows.",
+          "note": "Not on this model yet, so the plain line shows.",
           "evidence": "docs/qa/evidence/AJ-E3709/v5-final.md",
           "confirmed_by": "opus",
           "date": "2026-11-18",
@@ -312,7 +312,7 @@
         },
         "attention": {
           "verdict": "ships",
-          "note": "Built from the facts; no misses in testing.",
+          "note": "Built from the facts.",
           "evidence": "docs/qa/evidence/AJ-E3709/v5-final.md",
           "confirmed_by": "opus",
           "date": "2026-11-18",
@@ -328,7 +328,7 @@
         },
         "digest": {
           "verdict": "not_yet",
-          "note": "Not tested in its current form on this model yet, so the plain roundup shows.",
+          "note": "Not on this model yet, so the plain roundup shows.",
           "evidence": "docs/qa/evidence/AJ-E3709/v5-final.md",
           "confirmed_by": "opus",
           "date": "2026-11-18",
@@ -365,7 +365,7 @@
       "jobs": {
         "feed": {
           "verdict": "not_yet",
-          "note": "Not tested in its current form on this model yet, so the plain line shows.",
+          "note": "Not on this model yet, so the plain line shows.",
           "evidence": "docs/qa/evidence/AJ-E3709/v5-final.md",
           "confirmed_by": "opus",
           "date": "2026-11-18",
@@ -381,7 +381,7 @@
         },
         "attention": {
           "verdict": "ships",
-          "note": "Built from the facts; no misses in testing.",
+          "note": "Built from the facts.",
           "evidence": "docs/qa/evidence/AJ-E3709/v5-final.md",
           "confirmed_by": "opus",
           "date": "2026-11-18",
@@ -389,7 +389,7 @@
         },
         "chat": {
           "verdict": "beta",
-          "note": "Preferred over the plain answer in 89 % of blind checks; none of the 50 tested had a wrong detail.",
+          "note": "Preferred over the plain answer in 89 % of blind checks; none of 50 had a wrong detail.",
           "evidence": "docs/qa/evidence/AJ-E3709/v5-final.md",
           "confirmed_by": "opus",
           "date": "2026-11-18",
@@ -397,7 +397,7 @@
         },
         "digest": {
           "verdict": "not_yet",
-          "note": "Not tested in its current form on this model yet, so the plain roundup shows.",
+          "note": "Not on this model yet, so the plain roundup shows.",
           "evidence": "docs/qa/evidence/AJ-E3709/v5-final.md",
           "confirmed_by": "opus",
           "date": "2026-11-18",

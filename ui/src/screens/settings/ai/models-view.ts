@@ -2,7 +2,7 @@
  * AJ-E3812 — what Settings › AI › Models shows, worked out from its three
  * reads (the list, the models on this Mac, the AI jobs' answer), with no
  * drawing: which model is recommended and what its button does, the
- * other tested models smallest first with at most one tag each, and each
+ * other models smallest first with at most one tag each, and each
  * job's row. Pure, so each state is a test of data.
  */
 import type { AiJob, AiJobInfo } from "../../../lib/ipc/ai";
@@ -49,7 +49,7 @@ export function absentJobs(jobs: readonly AiJobInfo[] | null): AiJob[] {
 }
 
 /** A verdict's word for a job (D-157, amended: every job is on by
- * default, so a model that passed one as `beta` is "Tested", its note
+ * default, so a model that passed one as `beta` is "Works", its note
  * saying how often it was wrong; Beta is never said). */
 export function verdictWord(verdict: ModelVerdict): string {
   return VERDICT_WORDS[verdict];
@@ -151,7 +151,7 @@ export function recommended(catalog: ModelsCatalog, installed: ModelsInfo | null
   return { model, turnsOn: offJobs(model, jobs), runs: defaultJobs(model, jobs), absent: absentJobs(jobs), action, smallest: model.id === smallestId };
 }
 
-/** The other tested models: offered downloads not on this Mac and not
+/** The other models: offered downloads not on this Mac and not
  * the recommended one, smallest first. */
 export function others(catalog: ModelsCatalog, installed: ModelsInfo | null, recommendedId: string | null): CatalogModel[] {
   const here = installedIds(installed);

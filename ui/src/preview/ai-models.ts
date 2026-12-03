@@ -1,5 +1,5 @@
 /**
- * AJ-E3812 — the Models screen's preview data: the tested models as the
+ * AJ-E3812 — the Models screen's preview data: the listed models as the
  * nightly list carries them (config/remote/nightly.json), three Macs, and
  * each state of the approved mock-up (`?s=`): Apple recommended, a
  * download recommended, downloading, the second-model approval, not
@@ -62,10 +62,10 @@ const APPLE: CatalogModel = model({
     // AJ-E3826: as builtin.json has them (D-157's notes).
     v("feed", "beta", "Preferred in 69 % of blind checks; about 1 line in 5 got something wrong."),
     v("review", "beta", "Preferred over the plain review in 81 % of blind checks; about 1 in 7 had a wrong detail."),
-    v("attention", "ships", "Built from the facts; no misses in testing."),
+    v("attention", "ships", "Built from the facts."),
     v("chat", "beta", "Preferred over the plain answer in 75 % of blind checks; about 1 in 50 had a wrong detail."),
-    v("digest", "beta", "Preferred over the plain roundup in 64 % of blind checks; none of the 17 tested had a wrong detail."),
-    v("watches", "not_yet", "Fills in only what it understands, and you save. In testing it filled no field wrong."),
+    v("digest", "beta", "Preferred over the plain roundup in 64 % of blind checks; none of 17 had a wrong detail."),
+    v("watches", "not_yet", "Fills in only what it understands, and you save."),
   ],
 });
 
@@ -79,10 +79,10 @@ const QWEN: CatalogModel = model({
   verdicts: [
     v("feed", "beta", "Preferred in 65 % of blind checks; about 3 lines in 10 got something wrong."),
     v("review", "beta", "Preferred over the plain review in 89 % of blind checks; about 1 in 12 had a wrong detail."),
-    v("attention", "ships", "Built from the facts; no misses in testing."),
+    v("attention", "ships", "Built from the facts."),
     v("chat", "beta", "Answers in about half a second; preferred in 76 % of blind checks; about 1 in 16 had a wrong detail."),
-    v("digest", "not_yet", "Not tested in its current form on this model yet, so the plain roundup shows."),
-    v("watches", "not_yet", "Fills in only what it understands, and you save. In testing it filled no field wrong."),
+    v("digest", "not_yet", "Not on this model yet, so the plain roundup shows."),
+    v("watches", "not_yet", "Fills in only what it understands, and you save."),
   ],
 });
 
@@ -94,11 +94,11 @@ const NEMOTRON: CatalogModel = model({
   memory: 8,
   speed: "moderate",
   verdicts: [
-    v("feed", "not_yet", "Not tested in its current form on this model yet, so the plain line shows."),
+    v("feed", "not_yet", "Not on this model yet, so the plain line shows."),
     v("review", "beta", "Preferred over the plain review in 71 % of blind checks; about 1 in 8 had a wrong detail."),
-    v("attention", "ships", "Built from the facts; no misses in testing."),
+    v("attention", "ships", "Built from the facts."),
     v("chat", "beta", "Preferred over the plain answer in 80 % of blind checks; about 1 in 50 had a wrong detail."),
-    v("digest", "not_yet", "Not tested in its current form on this model yet, so the plain roundup shows."),
+    v("digest", "not_yet", "Not on this model yet, so the plain roundup shows."),
     v("watches", "not_yet", "Fills in what it understands from your words; you check the form and save."),
   ],
 });
@@ -113,10 +113,10 @@ const GRANITE: CatalogModel = model({
   verdicts: [
     v("feed", "beta", "Preferred in 59 % of blind checks; about 1 line in 3 got something wrong."),
     v("review", "beta", "Preferred over the plain review in 77 % of blind checks; about 1 in 8 had a wrong detail."),
-    v("attention", "ships", "Built from the facts; no misses in testing."),
+    v("attention", "ships", "Built from the facts."),
     v("chat", "beta", "Preferred over the plain answer in 79 % of blind checks; about 1 in 25 had a wrong detail."),
-    v("digest", "not_yet", "Not tested in its current form on this model yet, so the plain roundup shows."),
-    v("watches", "not_yet", "Fills in only what it understands, and you save. In testing it filled no field wrong."),
+    v("digest", "not_yet", "Not on this model yet, so the plain roundup shows."),
+    v("watches", "not_yet", "Fills in only what it understands, and you save."),
   ],
 });
 
@@ -128,11 +128,11 @@ export const GEMMA: CatalogModel = model({
   memory: 16,
   speed: "moderate",
   verdicts: [
-    v("feed", "not_yet", "Not tested in its current form on this model yet, so the plain line shows."),
+    v("feed", "not_yet", "Not on this model yet, so the plain line shows."),
     v("review", "beta", "Preferred over the plain review in 74 % of blind checks; about 1 in 12 had a wrong detail."),
-    v("attention", "ships", "Built from the facts; no misses in testing."),
-    v("chat", "beta", "Preferred over the plain answer in 89 % of blind checks; none of the 50 tested had a wrong detail."),
-    v("digest", "not_yet", "Not tested in its current form on this model yet, so the plain roundup shows."),
+    v("attention", "ships", "Built from the facts."),
+    v("chat", "beta", "Preferred over the plain answer in 89 % of blind checks; none of 50 had a wrong detail."),
+    v("digest", "not_yet", "Not on this model yet, so the plain roundup shows."),
     v("watches", "not_yet", "Fills in what it understands from your words; you check the form and save."),
   ],
 });

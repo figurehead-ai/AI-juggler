@@ -153,7 +153,7 @@ describe("AJ-E3826 R3: each AI job's row says its real state (D-149, D-157)", ()
     expect(screen.getByTestId("models-job-note-review").textContent).toBe("Preferred over the plain review in 81 % of blind checks; about 1 in 7 had a wrong detail.");
     expect(screen.getByTestId("models-beta-review").getAttribute("aria-checked")).toBe("false");
     expect(lineOf("feed")).toBe("Off · You switched it off");
-    expect(lineOf("watches")).toBe("On · Fills in only what it understands, and you save. In testing it filled no field wrong.");
+    expect(lineOf("watches")).toBe("On · Fills in only what it understands, and you save.");
     expect(screen.getByTestId("models-job-covers-watches").textContent).toBe("Off: Bot opens the Watches form for you to check. Switch it on and, when Bot understands every part of a request, it asks you to confirm in its own card instead");
   });
 
@@ -172,12 +172,12 @@ describe("AJ-E3826 R3: each AI job's row says its real state (D-149, D-157)", ()
     expect(screen.getByTestId("models-job-chat").querySelector("[data-on]")).toBeNull();
   });
 
-  it("D-157: Use it turns back on what was switched off; the cards call a passed job Tested, never Beta", async () => {
+  it("D-157: Use it turns back on what was switched off; the cards call a passed job Works, never Beta", async () => {
     await show(STATES.models!);
     const rec = screen.getByTestId("models-recommended");
     expect(rec.textContent).toContain("Turns Turn reviews, Bot’s AI, AI summaries in the feed and Digest back on, on this model.");
     const chip = (name: string) => within(rec).getAllByRole("listitem").find((item) => item.textContent?.startsWith(name))?.textContent;
-    for (const name of ["Turn reviews", "Bot’s AI", "AI summaries in the feed", "Digest"]) expect(chip(name), name).toBe(`${name}·Tested`);
+    for (const name of ["Turn reviews", "Bot’s AI", "AI summaries in the feed", "Digest"]) expect(chip(name), name).toBe(`${name}·Works`);
     expect(rec.textContent).not.toMatch(/Beta/);
   });
 
@@ -198,7 +198,7 @@ describe("AJ-E3826 R3: each AI job's row says its real state (D-149, D-157)", ()
     const granite = screen.getAllByTestId("model-card").find((card) => card.dataset.model === "granite-4-1-3b-q4km")!;
     fireEvent.click(within(granite).getByTestId("model-download"));
     const dialog = await screen.findByTestId("models-approval");
-    expect(dialog.textContent).toContain("Passed our tests for Bot’s AI and AI summaries in the feed.");
+    expect(dialog.textContent).toContain("Covers Bot’s AI and AI summaries in the feed.");
   });
 
   it("a download's line names what will run on it (D-157)", async () => {
@@ -211,7 +211,7 @@ describe("AJ-E3826 R3: each AI job's row says its real state (D-149, D-157)", ()
     expect(lineOf("chat")).toBe("On · your pick: Nemotron 3 Nano 4B");
     // Nemotron's note (Bot's model), not Apple's (Automatic's).
     expect(lineOf("watches")).toBe("On · Fills in what it understands from your words; you check the form and save.");
-    expect(screen.getByTestId("models-job-note-digest").textContent).toBe("Preferred over the plain roundup in 64 % of blind checks; none of the 17 tested had a wrong detail.");
+    expect(screen.getByTestId("models-job-note-digest").textContent).toBe("Preferred over the plain roundup in 64 % of blind checks; none of 17 had a wrong detail.");
   });
 
   it("never a bare Not yet; a job stopped by an update says so, not 'not built'", async () => {

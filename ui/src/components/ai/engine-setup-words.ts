@@ -112,7 +112,7 @@ export const WHAT = {
   kept: (name: string | null, size: number | null) =>
     `${APPLE_NAME} is part of ${SYSTEM_NAME}.${name && size ? ` ${name} is one ${gb(size)} file in AI Juggler’s own folder on ${THIS_MACHINE_IN_TEXT}.` : ""}`,
   from: (name: string | null, maker: string | null, host: string | null) =>
-    `Apple’s comes with ${SYSTEM_NAME}.${name ? ` ${name} is made by ${maker ?? "its publisher"} and downloaded${host ? ` from ${host}` : ""}: the exact file we tested, checked before it’s used.` : ""}`,
+    `Apple’s comes with ${SYSTEM_NAME}.${name ? ` ${name} is made by ${maker ?? "its publisher"} and downloaded${host ? ` from ${host}` : ""}: the exact file AI Juggler lists, checked before it’s used.` : ""}`,
   private: `Nothing you ask leaves ${THIS_MACHINE_IN_TEXT}: neither AI sends your questions anywhere.`,
   remove: (name: string | null) =>
     `${name ? `Remove ${name} any time in Settings › AI › Models. ` : ""}${APPLE_NAME} goes when you turn Apple Intelligence off.`,

@@ -2,9 +2,9 @@
  * AJ-E3812 — the small parts every Models card is made of, on the D-126
  * kit's tokens: a model's tile (two letters, or a chip for Apple's), its
  * facts strip (download, memory, speed), a verdict in words and colour
- * ("Works well" green, "Beta" accent, "Not yet" muted, never a warning),
- * a job's verdict row, a section with its one-line help, and the honesty
- * line by the verdicts.
+ * ("Works well" green, "Works" accent, "Not yet" muted, never a warning),
+ * a job's verdict row, a section with its one-line help, and the link to
+ * the guide's "What the figures mean".
  */
 import type { JSX, ReactNode } from "react";
 import { trustOpen } from "../../../lib/ipc/trust";
@@ -12,13 +12,13 @@ import type { CatalogModel } from "../../../lib/ipc/models";
 import type { ModelJob } from "../../../types/generated/ModelJob";
 import type { ModelSpeed } from "../../../types/generated/ModelSpeed";
 import type { ModelVerdict } from "../../../types/generated/ModelVerdict";
-import { IconInfo } from "../../../components/icons-actions";
 import { IconChip, JobIcon } from "./model-icons";
 import { initials, verdictOf, verdictWord } from "./models-view";
-import { FACTS, HONESTY, JOB_NAMES, PAGE, SPEED_WORDS, gb } from "./models-words";
+import { FACTS, JOB_NAMES, PAGE, SPEED_WORDS, gb } from "./models-words";
 
-/** The guide page "How we test models" opens. */
-const HOW_WE_TEST = "ai-models#how-we-test-models";
+/** The guide's section "What the figures mean" (D-168: what a verdict's
+ * figures say, never how they were measured). */
+const FIGURES_MEAN = "ai-models#what-the-figures-mean";
 
 /** A card: the kit's RowList area, tone on the canvas with no edge
  * (PAT-SURF-1; its frame only under Increase Contrast). */
@@ -137,23 +137,11 @@ export function ModelsSection({ id, title, help, searchable = true, children }: 
   );
 }
 
-/** "How we test models": the guide's page, in the browser. */
-export function HowWeTest({ className = "" }: { className?: string }): JSX.Element {
+/** "What the figures mean": the guide's section, in the browser. */
+export function FiguresMean({ className = "" }: { className?: string }): JSX.Element {
   return (
-    <button type="button" className={`font-medium text-accent-hi hover:underline ${className}`} onClick={() => void trustOpen({ kind: "guide", id: HOW_WE_TEST })} data-testid="models-how-we-test">
-      {PAGE.howWeTest}
+    <button type="button" className={`font-medium text-accent-hi hover:underline ${className}`} onClick={() => void trustOpen({ kind: "guide", id: FIGURES_MEAN })} data-testid="models-figures-mean">
+      {PAGE.whatFiguresMean}
     </button>
-  );
-}
-
-/** The honesty line, by the verdicts: synthetic tests, not real messages. */
-export function HonestyLine(): JSX.Element {
-  return (
-    <p className="flex items-start gap-2 px-1 text-label text-muted" data-testid="models-honesty">
-      <IconInfo width={14} height={14} aria-hidden="true" className="mt-px shrink-0 text-faint" />
-      <span>
-        {HONESTY} <HowWeTest />
-      </span>
-    </p>
   );
 }
