@@ -1,6 +1,6 @@
 # ADR-0042: Bot reports and observed memory: one cross-account report built on the digest, report preferences the user confirms, and learning from what the user does
 
-**Status:** Proposed. The storage in §8 (V60) is a proposal the coordinating session reviews before anything is built (storage changes are discussed first, D-169's "the memory model changes"); the UI surfaces in §10 are built only after their mocks, in both themes, are shown to the maintainer.
+**Status:** Accepted (2026-12-03, the coordinating session's review): the design, its six UX calls and the 3-row rule for report posts (J23: the report text, one expandable status line, an action line only when there is an action). Pending the maintainer: V60's two tables (§8) and learning on by default; no migration is built until they answer. The UI surfaces in §10 are built after their mocks, in both themes, are shown to the maintainer.
 **Date:** 2026-12-03
 **Deciders:** the maintainer (D-169: the direction, the triggers, the default filter, learning from behaviour); Opus (design); the coordinating session (review of this ADR and of V60)
 **Serves:**

@@ -43,6 +43,6 @@ ADRs capture the *why* behind non-obvious decisions: context, decision, alternat
 | [0039](./0039-one-scheduler.md) | One scheduler: durable, typed, visible triggers for everything time-based (At, Every, Calendar, AfterEvent, WhenIdle) | Accepted (2026-11-26) |
 | [0040](./0040-bot-agent-harness.md) | Bot as an agent harness: a tool loop over typed read-only tools, typed references instead of pasted text, sub-agents, background jobs on the one scheduler (`bot_jobs`, `bot_job_steps`, V58) (D-162) | Accepted (2026-11-30) |
 | [0041](./0041-ai-broker.md) | One AI broker: every model call through one queue with priority lanes, one warm instance per model, an in-process actor shaped to move out later (D-163) | Accepted (2026-11-30) |
-| [0042](./0042-bot-reports-and-observed-memory.md) | Bot reports as the feed's calm default (one cross-account post on important, scheduled or progress triggers, built on the digest), report preferences, and observed memory that learns from what the user does (D-169) | Proposed (2026-12-03) |
+| [0042](./0042-bot-reports-and-observed-memory.md) | Bot reports as the feed's calm default (one cross-account post on important, scheduled or progress triggers, built on the digest), report preferences, and observed memory that learns from what the user does (D-169) | Accepted (2026-12-03; V60 pending) |
 
 To add one: copy `0000-template.md`, number sequentially, PR it with the change that implements the decision.
