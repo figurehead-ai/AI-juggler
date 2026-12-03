@@ -364,10 +364,19 @@ pub(super) fn seed_tasks(
     state: &Arc<AppState>,
     tasks: &[(&str, &str, juggler_core::tasks::TaskStatus)],
 ) {
+    seed_tasks_in(state, "Team", tasks);
+}
+
+/// A pool named `pool` holding these tasks (id, title, status).
+pub(super) fn seed_tasks_in(
+    state: &Arc<AppState>,
+    pool: &str,
+    tasks: &[(&str, &str, juggler_core::tasks::TaskStatus)],
+) {
     use juggler_core::storage::{NewTask, TASK_USER};
     use juggler_core::tasks::{Priority, TaskKind};
     let storage = state.storage.lock().unwrap();
-    let pool = storage.pools().create("Team", None).unwrap().id;
+    let pool = storage.pools().create(pool, None).unwrap().id;
     for &(id, title, status) in tasks {
         storage
             .tasks()

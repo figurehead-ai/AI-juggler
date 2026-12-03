@@ -253,15 +253,18 @@ fn each_tool_kept<'w>(
         .collect()
 }
 
+/// The question names Accounts and no other kind of record.
+const fn accounts_only(reading: &Reading) -> bool {
+    let kinds = reading.kinds;
+    kinds.accounts && !kinds.sessions && !kinds.tasks && !kinds.pools
+}
+
 /// The question over the records.
 #[must_use]
 pub fn look_up(reading: &Reading, world: &World, scope: Option<&BotScope>) -> Found {
     let scoped = of_scope(reading, scope);
     let reading = scoped.as_ref().unwrap_or(reading);
-    let accounts_only = reading.kinds.accounts
-        && !reading.kinds.sessions
-        && !reading.kinds.tasks
-        && !reading.kinds.pools;
+    let accounts_only = accounts_only(reading);
     // AJ-E3829: an Accounts question whose other words name no Account is
     // asked of every Account ("which accounts are out of usage" answered
     // "Nothing matches “out”" in 0.5.3).
@@ -371,10 +374,7 @@ pub const NEAREST: usize = 3;
 pub fn nearest(reading: &Reading, world: &World, scope: Option<&BotScope>) -> Option<Found> {
     let scoped = of_scope(reading, scope);
     let reading = scoped.as_ref().unwrap_or(reading);
-    let accounts_only = reading.kinds.accounts
-        && !reading.kinds.sessions
-        && !reading.kinds.tasks
-        && !reading.kinds.pools;
+    let accounts_only = accounts_only(reading);
     if !reading.subject.is_empty()
         || reading.when != When::Any
         || reading.unknown.is_some()

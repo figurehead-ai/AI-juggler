@@ -287,5 +287,20 @@ fn handle_shape() -> serde_json::Value {
     shape::text()
 }
 
+/// A query argument of at most 200 characters.
+///
+/// # Errors
+///
+/// A longer one.
+pub fn query_within(query: &str) -> Result<(), crate::features::ai::tools::ToolError> {
+    if query.chars().count() > 200 {
+        return Err(crate::features::ai::tools::ToolError::BadArgs {
+            field: "query".to_owned(),
+            why: "must be at most 200 characters",
+        });
+    }
+    Ok(())
+}
+
 /// The most rows a tool returns in one call (ADR-0034 §6.2).
 pub const PAGE: usize = super::lookup::SHOWN;

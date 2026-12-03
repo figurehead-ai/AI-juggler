@@ -354,13 +354,7 @@ impl TypedTool for Guide {
     }
 
     fn validate(&self, args: &GuideArgs) -> Result<(), ToolError> {
-        if args.query.chars().count() > 200 {
-            return Err(ToolError::BadArgs {
-                field: "query".to_owned(),
-                why: "must be at most 200 characters",
-            });
-        }
-        Ok(())
+        super::query_within(&args.query)
     }
 
     fn run(&self, args: GuideArgs, _cx: &ToolCx<'_>) -> Result<ToolOutput, ToolError> {

@@ -197,18 +197,23 @@ impl RunSink for JobSink<'_> {
             run_id: self.job.id.clone(),
             conversation_id: self.job.conversation_id.clone(),
             state: "running".to_owned(),
-            step: Some(BotStepLineInfo {
-                seq: step.seq,
-                kind: step
-                    .kind
-                    .map_or("stop", super::agent::StepKind::word)
-                    .to_owned(),
-                key: step.line.key.to_owned(),
-                args: step.line.args.clone(),
-                count: step.count,
-                ms: u32::try_from(step.ms).unwrap_or(u32::MAX),
-            }),
+            step: Some(step_line(step)),
         });
+    }
+}
+
+/// A step's line for the window, as the step list words it.
+pub(super) fn step_line(step: &super::agent::StepRecord) -> BotStepLineInfo {
+    BotStepLineInfo {
+        seq: step.seq,
+        kind: step
+            .kind
+            .map_or("stop", super::agent::StepKind::word)
+            .to_owned(),
+        key: step.line.key.to_owned(),
+        args: step.line.args.clone(),
+        count: step.count,
+        ms: u32::try_from(step.ms).unwrap_or(u32::MAX),
     }
 }
 

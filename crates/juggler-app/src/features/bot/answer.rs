@@ -1139,61 +1139,36 @@ fn usage_answer(model: &dyn BotModel, asked: &Asked<'_>, answer: &mut Answer) ->
         },
     };
     let said = super::usage::note(&verdict, asked.reading.lang);
-    let (request, parts) = records_request(asked, &found.rows, Some(said.clone()));
-    let checked = |generated: &Generated| {
-        written::parse(&generated.draft)
-            .and_then(|p| super::usage::check(&p, &verdict, env, asked.question).ok())
-    };
-    let drafted = generate_checked(model, (asked, &request, answer), &said, &|generated| {
-        checked(generated).is_some()
-    });
-    match drafted {
-        Err(failure) => failed(answer, failure),
-        Ok((generated, ms)) => {
-            let records = u32::try_from(found.rows.len()).unwrap_or(u32::MAX);
-            answer.details = Some(details(&generated, &request, &parts, asked, records, ms));
-            if let Some(parts) = checked(&generated) {
-                answer.outcome = Some(BotOutcome::Answered);
-                answer.written = Some(BotWritten {
-                    parts: parts.into_iter().map(written::as_sentences).collect(),
-                    model_name: generated.model_name,
-                    on_this_mac: true,
-                });
-            } else {
-                answer.rerouted = Some("usage");
-                unchecked(answer);
-            }
-        }
-    }
-    answer.found = Some(found);
+    said_by_code(
+        model,
+        (asked, answer),
+        found,
+        &said,
+        ("usage", &|generated: &Generated| {
+            written::parse(&generated.draft)
+                .and_then(|p| super::usage::check(&p, &verdict, env, asked.question).ok())
+                .map(|parts| parts.into_iter().map(written::as_sentences).collect())
+        }),
+    );
     true
 }
 
-/// 0.5.5 J16: a how-many question code can count ([`super::count`]):
-/// code counts every record and writes the sentence, the model says it,
-/// and the reply is shown only when [`super::count::check`] finds its
-/// number, names and words in what code counted (asked once more,
-/// sampled, when it doesn't). Whether the question was one, answered here.
-fn count_answer(model: &dyn BotModel, asked: &Asked<'_>, answer: &mut Answer) -> bool {
-    let Some(count) = super::count::ask_of(asked.question, asked.reading)
-        .and_then(|ask| super::count::count(&ask, asked.world, asked.scope))
-    else {
-        return false;
-    };
-    let found = count.found();
-    let note = count.note();
-    let (request, parts) = records_request(asked, &count.rows, Some(note.clone()));
-    let checked = |generated: &Generated| {
-        let mut parts = written::parse(&generated.draft)?;
-        // With no row to cite, no cite can be real (as `uncited` reads it).
-        if count.rows.is_empty() {
-            for part in &mut parts {
-                part.cites.clear();
-            }
-        }
-        super::count::check(&parts, &count, asked.question, &asked.world.removed).ok()
-    };
-    let drafted = generate_checked(model, (asked, &request, answer), &note, &|generated| {
+/// A reply's check against what code decided: the parts shown, or none.
+type Checked<'a> = dyn Fn(&Generated) -> Option<Vec<super::dto::BotWrittenPart>> + 'a;
+
+/// What code decided (a usage verdict, a count), said by the model: the
+/// rows framed with `note` (the sentence to say), asked once more,
+/// sampled, when the reply doesn't pass `checked`; shown only when it
+/// does, otherwise the "didn't check out" ladder with `code` logged.
+fn said_by_code(
+    model: &dyn BotModel,
+    (asked, answer): (&Asked<'_>, &mut Answer),
+    found: Found,
+    note: &str,
+    (code, checked): (&'static str, &Checked<'_>),
+) {
+    let (request, parts) = records_request(asked, &found.rows, Some(note.to_owned()));
+    let drafted = generate_checked(model, (asked, &request, answer), note, &|generated| {
         checked(generated).is_some()
     });
     match drafted {
@@ -1209,12 +1184,44 @@ fn count_answer(model: &dyn BotModel, asked: &Asked<'_>, answer: &mut Answer) ->
                     on_this_mac: true,
                 });
             } else {
-                answer.rerouted = Some("count");
+                answer.rerouted = Some(code);
                 unchecked(answer);
             }
         }
     }
     answer.found = Some(found);
+}
+
+/// 0.5.5 J16: a how-many question code can count ([`super::count`]):
+/// code counts every record and writes the sentence, the model says it,
+/// and the reply is shown only when [`super::count::check`] finds its
+/// number, names and words in what code counted (asked once more,
+/// sampled, when it doesn't). Whether the question was one, answered here.
+fn count_answer(model: &dyn BotModel, asked: &Asked<'_>, answer: &mut Answer) -> bool {
+    let Some(count) = super::count::ask_of(asked.question, asked.reading)
+        .and_then(|ask| super::count::count(&ask, asked.world, asked.scope))
+    else {
+        return false;
+    };
+    let found = count.found();
+    let note = count.note();
+    said_by_code(
+        model,
+        (asked, answer),
+        found,
+        &note,
+        ("count", &|generated: &Generated| {
+            let mut parts = written::parse(&generated.draft)?;
+            // With no row to cite, no cite can be real (as `uncited` reads
+            // it).
+            if count.rows.is_empty() {
+                for part in &mut parts {
+                    part.cites.clear();
+                }
+            }
+            super::count::check(&parts, &count, asked.question, &asked.world.removed).ok()
+        }),
+    );
     true
 }
 

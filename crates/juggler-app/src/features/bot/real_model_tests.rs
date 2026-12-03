@@ -301,47 +301,29 @@ pub(super) const COUNT_QUESTIONS: [(&str, crate::features::bot::count::Of); 14] 
 /// each Account's folder, two pools ("Release", "Team") with two blocked
 /// tasks and one ready; no watch, reminder, move, process or paired Mac.
 fn count_fixture() -> (tempfile::TempDir, Arc<crate::state::AppState>, Service) {
-    use juggler_core::storage::{NewTask, TASK_USER};
-    use juggler_core::tasks::{Priority, TaskKind, TaskStatus};
+    use juggler_core::tasks::TaskStatus;
     let (dir, state, service) = fixture();
     crate::features::bot::usage::tests::seed_usage(&state, dir.path());
-    let storage = state.storage.lock().unwrap();
-    let now = crate::commands::now_millis();
-    for folder in storage.accounts().list().unwrap() {
-        storage
-            .apps()
-            .upsert_cli(folder.harness.as_str(), folder.id.as_str(), now)
-            .unwrap();
+    {
+        let storage = state.storage.lock().unwrap();
+        let now = crate::commands::now_millis();
+        for folder in storage.accounts().list().unwrap() {
+            storage
+                .apps()
+                .upsert_cli(folder.harness.as_str(), folder.id.as_str(), now)
+                .unwrap();
+        }
+        storage.pools().create("Team", None).unwrap();
     }
-    let release = storage.pools().create("Release", None).unwrap().id;
-    storage.pools().create("Team", None).unwrap();
-    for (id, title, status) in [
-        ("t-notes", "Write the release notes", TaskStatus::Blocked),
-        ("t-sign", "Sign the build", TaskStatus::Blocked),
-        ("t-tag", "Tag the release", TaskStatus::Ready),
-    ] {
-        storage
-            .tasks()
-            .create(&NewTask {
-                id,
-                pool_id: &release,
-                kind: TaskKind::Task,
-                parent_id: None,
-                title,
-                body: "",
-                acceptance: "",
-                priority: Priority::Normal,
-                status,
-                assignee: None,
-                created_by: TASK_USER,
-                created_by_name: "You",
-                external_url: None,
-                blocked_by: &[],
-                project: None,
-            })
-            .unwrap();
-    }
-    drop(storage);
+    super::tests::seed_tasks_in(
+        &state,
+        "Release",
+        &[
+            ("t-notes", "Write the release notes", TaskStatus::Blocked),
+            ("t-sign", "Sign the build", TaskStatus::Blocked),
+            ("t-tag", "Tag the release", TaskStatus::Ready),
+        ],
+    );
     (dir, state, service)
 }
 

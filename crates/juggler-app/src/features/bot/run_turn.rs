@@ -90,17 +90,7 @@ impl super::agent::RunSink for AskSink {
             run_id: self.ask.clone(),
             conversation_id: self.topic.clone(),
             state: "running".to_owned(),
-            step: Some(super::background::BotStepLineInfo {
-                seq: step.seq,
-                kind: step
-                    .kind
-                    .map_or("stop", super::agent::StepKind::word)
-                    .to_owned(),
-                key: step.line.key.to_owned(),
-                args: step.line.args.clone(),
-                count: step.count,
-                ms: u32::try_from(step.ms).unwrap_or(u32::MAX),
-            }),
+            step: Some(super::background::step_line(step)),
         });
     }
 }

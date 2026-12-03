@@ -107,13 +107,7 @@ impl TypedTool for SearchRecords {
 
     fn validate(&self, args: &SearchArgs) -> Result<(), ToolError> {
         within("limit", args.limit, 1, 8)?;
-        if args.query.chars().count() > 200 {
-            return Err(ToolError::BadArgs {
-                field: "query".to_owned(),
-                why: "must be at most 200 characters",
-            });
-        }
-        Ok(())
+        super::query_within(&args.query)
     }
 
     fn run(&self, args: SearchArgs, cx: &ToolCx<'_>) -> Result<ToolOutput, ToolError> {
