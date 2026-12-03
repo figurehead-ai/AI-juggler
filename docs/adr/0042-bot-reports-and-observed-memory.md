@@ -1,0 +1,475 @@
+# ADR-0042: Bot reports and observed memory: one cross-account report built on the digest, report preferences the user confirms, and learning from what the user does
+
+**Status:** Proposed. The storage in §8 (V60) is a proposal the coordinating session reviews before anything is built (storage changes are discussed first, D-169's "the memory model changes"); the UI surfaces in §10 are built only after their mocks, in both themes, are shown to the maintainer.
+**Date:** 2026-12-03
+**Deciders:** the maintainer (D-169: the direction, the triggers, the default filter, learning from behaviour); Opus (design); the coordinating session (review of this ADR and of V60)
+**Serves:**
+- [D-169](../review/decision-log.md) (the ruling, binding scope); D-132 (the digest's purpose: consolidate, summarise, tweet-like, every so often); D-157 (AI on by default where an engine runs; the support gate stays hard); D-160 (on-device names, never secrets); D-37 (no other process's environment); D-14 (secrets hidden); D-117 and D-126 (calm attention levels; rich making-and-editing surfaces); D-123, D-136 and D-153 (Bot never changes anything by itself; one Bot; drafts the user saves); D-127 (never show what can't be used); D-144 (Bot is AI only); D-168 (no testing provenance in UI words);
+- [ADR-0036](./0036-digest-and-watches.md) §1 (the digest), which this ADR **turns into the report's fact layer** (§3);
+- [ADR-0037](./0037-memory-and-context.md), **amended**: §1.1's kinds, §1.3's write gate, §1.8's backup table, §9's What Bot remembers (§6 and §7 here);
+- [ADR-0038](./0038-world-model-engine.md), **amended**: the kind pack's `behaviour` nodes and one link (§7.4);
+- [ADR-0039](./0039-one-scheduler.md) (the report's triggers and slots are schedules);
+- [ADR-0040](./0040-bot-agent-harness.md) (the report is a harness run: tools, sub-agents, the answer check, a budget row), **extended**;
+- [ADR-0041](./0041-ai-broker.md) (lanes 3 and 4).
+
+## Context
+
+**The ruling (D-169, 2026-12-03).** The maintainer wants the feed to read like X, with one more filter, "Bot reports", as its default beside every other filter, All included; reports that come "every once in a while, in a smart way, either when there is something super important or certain times of day or when certain amount of progress has accumulated, whichever reaches first"; a "bot summary from all accounts", "one feed filter which is true calm … like a true assistant"; a report writer that knows projects, tasks and apps, has its own tool in Bot chat to adjust how it reports and its own memory of what the user wants, likes, dislikes and pins, and reads general Bot memory. On learning: "every interaction with bot from user is updating bot world model about the user: behaviour, preferences, memory, rules, what user likes and doesn't like, what user cares … that is how real human assistants operate, they watch and adjust."
+
+**What HEAD has, which this design rests on:**
+
+- **The digest** (AJ-E3712, `features/digest/`, about 3,000 lines with tests; ADR-0036 §1):
+  - `scheduler.rs`: pure and event-driven; every 15 to 30 minutes while agents work (by how many are active), a minute after a notable event, never sooner than 5 minutes after the last, none while the user is away and one on return. Its due time is published to the one scheduler as a transient `At` (ADR-0039 §11.4).
+  - `runtime.rs` `gather` and `turn_facts.rs`: per changed agent, the facts of the window (states, endings, processes left, crashes, pool messages, task moves, each turn that ended with its tests and, while Last messages is on, the agent's excerpt).
+  - `rollup.rs`: the non-AI digest, deterministic, every agent accounted for, needs and failures first.
+  - `lines.rs`: the model picks each calm agent's line from that agent's checked clauses (on by default, D-157).
+  - `store.rs`: one `digest` record per window on ADR-0037's store, 30 days; `source.rs`: the feed's `agent_digest` item; `wrong.rs`: This is wrong.
+- **The harness** (ADR-0040, steps 7 to 16 built): typed read tools, refs, sub-agents, the answer check (`written::decide_with`, `environment::check`, `usage::check`, the support gate), background jobs in slices on the scheduler (`bot_jobs`, `bot_job_steps`, V59). Steps 17 to 19 (chips and the `＠` picker, the live step list, the job UI) wait on their mock. Since ed1a0bf71 the loop's compiled default is off until the real-model gate passes through it on Apple's model (6 of 12 there on 2026-12-01).
+- **The broker** (ADR-0041): one generation at a time, lanes 1 to 4, lanes 3 and 4 paused while the Mac is busy, capped at `BG_OUTPUT_MAX` (192 tokens) a generation, with a burst allowance.
+- **Memory** (ADR-0037, V54): `memory_records` with text kinds checked in Rust (a new kind needs no table rebuild), one `KindWriter` per owner, supersede, forget with `secure_delete`, the AI log; the feed's More or Less like this is already a `preference` record (slot `feed`, AJ-E3713, `features/feed/commands/prefs.rs`).
+- **The world model** (ADR-0038, V56, `gyrus`): the pack already declares `user`, `preference` and `behaviour` kinds and the `prefers` and `behaves` links; nothing writes `behaviour` yet.
+- **The feed's filters** (`ui/src/lib/feed-chips.ts`): All, Needs you, Sessions, Tasks, Pools, Switches & limits, This Mac, then the state chips and the App, Account, project and pool picker.
+
+**What is missing.** The digest posts every 15 to 30 minutes per agent: that is the feed's busiest calm item, not a calm summary. Nothing summarises across Accounts, Apps and projects together; nothing waits for "enough happened"; there are no times of day. The user can't tell Bot how to report. Bot remembers only what the user says or asks (ADR-0037 §2.4: inferred notes stay an off-by-default Beta); it notices nothing of what the user does.
+
+## Decision
+
+### 1. One report, across everything
+
+A **Bot report** is one feed post that summarises, across every Account, App and project, what happened since the previous report: what needs the user, what stopped, what finished, what moved. It is written by Bot through the harness (§4), every sentence cited to records, labelled **Written by AI**, checked before it is shown (§5).
+
+- **One post at a time, never per agent.** A report replaces the digest's per-window, per-agent post (§3). Seven agents and three Accounts are one post.
+- **Its shape** (the post's words are code's where the facts are code's, D-157):
+  1. **The needs lines**, code-written from templates (ADR-0036 §1.5 rule 1, kept: an L2 or L3 need, a failure, an Account out, get no model words): "web-app asks you: which migration to keep", "Account 2 is out · resets 4:00 PM".
+  2. **The summary**, Bot's words: at most 3 sentences, at most 280 characters together, each with its cites ("api and docs finished their test fixes; web-app is still on the login form").
+  3. **Per group, folded:** one checked line per project (or Account where no project applies), from the sub-agents (§4.3), behind "Show more".
+  4. **The footer:** "Checked against 23 records", opening the run's step list (ADR-0040 §10).
+- **A report is never a need.** Needs stay pinned on top of the feed with their own notifications (D-117); the report mentions them in normal ink with a link.
+
+### 2. When a report is written: whichever comes first
+
+The report's trigger state is the digest's scheduler, extended (§3). It hears what the digest hears (the observation bus, the session rows, task and pool events) and keeps a **window**: from the end of the last posted report to now.
+
+#### 2.1 The three triggers
+
+| Trigger | Fires when | Settles | Lane |
+|---|---|---|---|
+| **Important** | a new L3; a needs-you that matters (an L2 need unanswered for 10 minutes, or at once when it is about something the user cares about: a stated focus or an observed "cares about" of medium confidence or more, §7); work stopped (a session crashed, failed, ended with an error, or looks stuck past the watch catalogue's stuck threshold; a pool with open tasks and no progress for 30 minutes; keep-alive gave up); an Account out (D-160's code verdict, its first crossing only) | 60 s, so a burst is one report (the digest's `NOTABLE_DELAY_MS`) | 3 |
+| **Scheduled** | a time of day: by default 9:00 AM, 1:00 PM and 6:00 PM local, every day; changed through report preferences (§6) | — | 4 |
+| **Progress** | accumulated work reaches 10 points: a finished turn 1, a task closed 3, a session done 3, a linked pull request read as merged 5 (the tasks' issue links, `tasks/issues.rs`) | 3 minutes with no new progress, at most 15 after crossing | 4 |
+
+- **A scheduled time with nothing new posts nothing.** A slot within 45 minutes after a posted report folds into it.
+- **Return from away** (the digest's `set_away`): nothing is written while the user is away; on return, one report covers the whole window at once ("While you were away"), whatever triggers fired meanwhile.
+
+#### 2.2 Debounce, gaps and caps
+
+- **Gaps:** at least 20 minutes between two reports; an Important one may come 5 minutes after the last (the digest's `MIN_GAP_MS`).
+- **One at a time:** a trigger while a report is being written widens the next window (the digest's rule).
+- **A daily cap of 12 reports;** past it only Important ones are written. A report preference may lower it.
+- **The window is at most 36 hours;** a longer gap (the Mac asleep over a weekend) is reported as counts per project, then the newest day in full.
+
+#### 2.3 Quiet hours and active hours
+
+- **Quiet hours** (the user's notification setting, by reference, ADR-0039 §2's `window`): no report is written; the first report after them covers the night. The needs' own path still applies (pinned on top; their notifications by their own rules, "Even during quiet hours" included).
+- **Active hours from a report preference** ("no reports before 9") work the same way for reports only.
+
+#### 2.4 On the one scheduler (ADR-0039)
+
+- Handler `bot_report`, owner the report module, payload `{trigger, window_end_ms}`:
+  - **the trigger state's next due time** as a transient `At`, not user-visible, as the digest's is today;
+  - **each scheduled time** as a `Calendar` row (`daily at 09:00`), `user_visible`, `created_by: app`, titled "Bot report", in the Schedules list (ADR-0039 §6), with its `window` from quiet and active hours, missed policy `RunOnce` (one report on launch covers what was missed).
+- **A report is a background run** of ADR-0040 §6 (§4), so its slices run on the same scheduler and resume after a restart. A report run more than 2 hours old ends `interrupted`, and its window rolls into the next report.
+
+### 3. What the digest becomes
+
+The report is **built on AJ-E3712's digest, not beside it.** One window, one fact gatherer, one store of facts, one notification path:
+
+| Digest part | Becomes |
+|---|---|
+| `scheduler.rs` (adaptive 15 to 30 minute cadence, notable at a minute) | **The report's trigger state.** It keeps `heard`, `set_away`, `take`, `defer`, the window and the transient `At`; the 15 to 30 minute cadence is removed; it gains §2's three triggers, gaps, cap, and quiet and active hours. Still pure, on the caller's clock. |
+| `runtime.rs` `gather` and `turn_facts.rs` | **The report's facts**, unchanged, now served as the read tool `window_facts` (§4.2). Every report run starts with them. |
+| `rollup.rs` | **The report's evidence and its needs lines.** It is computed for every report window and stored with it; its needs, failures and Account lines are the report's code-written lines (§1); it is what the check reads, and the baseline the gate compares against. Without an engine it is still posted (§3.1). |
+| `lines.rs` (the model picks each calm agent's line) | **Retired.** The report writer (§4) replaces it. |
+| `store.rs` (one `digest` record per window) | **Kept, as the facts of a report's window.** One `digest` record per report window, linked from the report (`bot_reports.digest_subject`, §8). The record is no longer a feed post. |
+| `source.rs` (the `agent_digest` feed item) | **Replaced** by the report's feed source, `bot_report`. Digests written before this change stay visible under All until they expire (30 days). |
+| `wrong.rs` (This is wrong) | **Kept**, now on a report's sentences, into the same feedback log. |
+| The notification ("The digest", off by default) | **Renamed "Bot reports"**, still off by default; its text is code-composed from counts and names, never Bot's words (ADR-0036 §1.7): "Bot report · 3 finished · 1 needs you". The 60-second batch and consolidation stay in the notifications module. |
+| Router job `Digest`, broker lane 4 | Job `Report`: lane 3 for an Important report, lane 4 otherwise (ADR-0041 §3's table gains the row; `lane_of` and its test). |
+
+#### 3.1 Without an engine
+
+With no engine routed for reports (no AI set up, or the loop's gate not passed on this Mac's engine), Bot doesn't write reports (D-144: Bot is AI only):
+- **the Bot reports filter is not shown** and the feed opens on All (D-127);
+- **the rollup is posted under All at the report's triggers**, as AI Juggler's summary, never labelled Bot or AI, so a Mac without AI keeps D-132's consolidated summary.
+
+### 4. The report writer: a harness run
+
+#### 4.1 The run
+
+- **A `background` run** in `bot_jobs` (ADR-0040 §6), started by the `bot_report` handler, never by a model.
+  - Its **goal is the app's own words** for the window ("Report on 9:00 AM to 1:00 PM; trigger: scheduled"), never the user's and never an agent's.
+  - Its **conversation** is Bot's **Reports** topic, one per Mac, made with the first report: `bot_jobs.conversation_id` needs one, and it is where the user reads reports in Bot and replies to them (§10).
+- **Its budget row, `report`** (ADR-0040 §2.2's table gains it; a build-time test checks it against each window): 24 model steps, 40 tool calls, 6 sub-agents (at most 2 at once), 5 minutes of work, 60,000 tokens, 6 errors.
+- **Lanes:** its steps go through the broker in lane 3 for an Important report and lane 4 otherwise. Each generation stays under `BG_OUTPUT_MAX`. That is why the report's own words are short, and why each group is written by its own sub-agent (§4.3).
+- **The run offers no Draft tools.** A report never drafts a watch, a reminder, a memory or a preference: drafts come only from the user's own words in a turn (ADR-0040 §3.3).
+- **Report runs don't count against the 50 kept background jobs.** Their `bot_jobs` rows are pruned after 7 days; the post keeps its "Checked against N records" count, and its step list then says the steps are no longer kept.
+
+#### 4.2 Context through the harness tools
+
+The run's first step is **seeded by code** with `window_facts` (below) as its `last_result`, so every report starts from the same facts the rollup used. The model then reads more through the existing tools:
+
+| Tool | In a report run |
+|---|---|
+| `window_facts` (**new**, Read, Heavy) | `{window, group?: ref}`: the digest's `gather` and `turn_facts` for the window, as rows with refs, grouped by project, App and Account, needs first. It is the digest's code exposed as a tool, with one implementation. |
+| `history`, `search_records`, `get_record`, `feed_item` | as ADR-0040 §3.4 |
+| `tasks`, `pools` | tasks closed or blocked and pool progress in the window |
+| `account_usage` | each Account's state (out, near, resets), with D-160's verdict and check |
+| `session_turns` (on-device only) | a session's turns in the window, words only while Last messages is on |
+| `world` (on-device only), `memory_recall` | general Bot memory (notes, the user's names for things, focus) and observed preferences (§7), read like any memory |
+| `report_prefs` (**new**, Read, Cheap) | the stated report preferences and the observed ones, each as a row with a ref (§6) |
+| `note`, `delegate`, `answer` | as ADR-0040 §2 |
+
+- **Stated report preferences are also core context:** code renders them into the run's `instructions` section, at most 150 tokens, never dropped. The top observed "cares about" and "likes" are rendered there too, at most 80 tokens, with their confidence.
+- **What code enforces is never left to the model:** scope preferences ("only web-app") filter `window_facts`, `history` and `search_records` in this run by code, so out-of-scope records are never offered. Active hours are the scheduler's. Emphasis ("more on failures") and length go to the model as instructions, and the check holds the order (§5).
+
+#### 4.3 Map and reduce, by sub-agents
+
+- **One sub-agent per group** with changes in the window (a project, or an Account where no project applies), at most 6, ranked by needs, then by the user's cares-about, then by activity. Groups past 6 are counted by code ("and 2 more projects with small changes").
+- **Each sub-agent** gets its group's ref and `window_facts` for that group, reads further as it needs (`session_turns`, `tasks`), and returns checked sentences (ADR-0040 §5: an unverified summary returns refs only).
+- **The parent** writes the summary from the sub-agents' checked sentences and its own reads, then calls `answer`.
+
+### 5. Cited, checked, and what happens when a report fails its check
+
+#### 5.1 Citations
+
+As Bot's answers cite (ADR-0040 §2.6): every sentence carries the refs it rests on; code turns them into links from each record's `Cite`. A sentence with no refs is refused in a report: the general route has no place in one.
+
+#### 5.2 The check
+
+Each sentence passes ADR-0040 §2.6's check (`written::decide_with` over the cited rows, `environment::check`, `usage::check`, the echo check, the support gate of D-149 amendment 2: support, not only no contradiction), plus the report's own rules:
+
+1. **Scope:** every cited record is inside the stated scope preferences; one outside fails the sentence.
+2. **Counts by code:** a number in a sentence ("4 sessions finished") must equal the count code makes over the cited rows.
+3. **Time words** ("this morning", "since 1 PM") must fall within the report's window, checked against `clock_env`.
+4. **No acting or promising:** nothing that says Bot, AI Juggler or anyone did or will do something for the user (ADR-0034 §7.2 step 6's stems).
+5. **Emphasis held:** with "more on failures" stated, a failure in the window is in the needs lines or the first sentence.
+6. **No secrets:** the D-14 pass leaves the text unchanged.
+
+#### 5.3 When a report fails
+
+- **The ladder:** a failed draft is retried once, sampled, with the reasons in plain words (D-149). Sentences that still fail are dropped: never shown, never rewritten by code. A group line that fails is left out of "Show more".
+- **The report is not posted** when no summary sentence passes, when more than half of them were dropped, or when the engine fails. **An unchecked report is never posted, and no partial report is passed off as complete.**
+- **The window carries forward:** the next report covers it.
+- **Under the Bot reports filter, a quiet gap line** written by code, not by Bot, stands in its place: "No report for 1:00 PM · what happened is under All", linking to All for that window. It has no AI label: it states a fact.
+- **Logged:** the refusal goes to the AI log (`report.refused`, with codes and counts) and is counted in the accuracy round (D-157).
+
+#### 5.4 The post's labels and reactions
+
+- **Written by AI** on the post (the existing AI tag), and **This is wrong** per sentence (`wrong.rs`, kept on this Mac).
+- **Reactions:** **Useful**, **Not useful**, **Less like this**, **Pin**.
+  - **Less like this** is the existing feed lean (a `preference` record, slot `feed`, group `report`, scoped to what the post was mostly about). It is a stated preference: the user said it.
+  - **Useful** and **Not useful** are one reaction per report (`bot_reports.reaction`).
+  - **Pin** keeps the report at the top of the Bot reports filter, under pinned needs, without expiry until unpinned.
+  - Every reaction is also an observation (§7.1).
+- **Ask Bot** on a report attaches the report's chip (`r:<id>`, a feed item ref, ADR-0040 §7); `feed_item` reads a report's sentences and cites, so "why did you say web-app stopped?" is answered from them.
+
+### 6. Report preferences
+
+#### 6.1 Their own memory section
+
+Report preferences are `preference` records with a new slot, **`report`**, on ADR-0037's store: stated by the user (authority user, confidence 1), supersede-only, forgettable, one current record per slot and scope. Subject key `report:<slot>:<scope hash>`. They are shown as their own group in What Bot remembers, **How Bot reports** (§10). Their labels are `SettingLabel`s, so they travel as settings in backups (ADR-0037 §1.8).
+
+| Slot | Example words | What code does with it |
+|---|---|---|
+| `scope_only` / `scope_skip` (a project, App, Account or pool, by id) | "only web-app", "leave docs out" | filters the run's reads (§4.2); the check's scope rule (§5.2) |
+| `active_hours` | "no reports before 9", "nothing after 7 PM" | the report schedules' `window` |
+| `times` (up to 6 times, with days) | "a report at 8 and at 5 on weekdays" | the `Calendar` rows (§2.4) |
+| `triggers` (Important, Scheduled, Progress: each on or off; progress fewer or more) | "only when something important happens" | the trigger state |
+| `emphasis` (more or less, from the closed set: needs, failures, finished work, tests, changes, tasks, pools, usage) | "more on failures", "less about usage" | instructions; the check's emphasis rule |
+| `length` (short, normal, detailed) | "keep them short" | instructions; the summary's sentence cap (1, 3 or 5) |
+| `daily_cap` | "at most 4 a day" | the trigger state's cap |
+
+#### 6.2 The `report_prefs` tool pair
+
+- **`report_prefs`** (Read, Cheap): the stated preferences and the observed ones, labelled apart, as rows with refs. It is offered in every Bot turn and in report runs, so "why are there no reports about docs?" is answered from the record.
+- **`draft_report_prefs`** (Draft, ADR-0040 §3.3): `{changes: [{slot, subject?: ref, value}]}`. It returns a `ConfirmDraft` that the window shows as a confirm card. **It writes nothing.** Code checks every field before the card is shown, as D-153 checks a watch's:
+  - the slot is in the closed set;
+  - a subject is a ref issued in this run, or resolved by code from the user's own words in this message (⌘K Search's `find_records`), never from the model's words or an agent's;
+  - a time is read by code from the user's words (`schedule::remind_draft`'s reader);
+  - a value is in the slot's range.
+
+  A draft whose arguments trace only to agent-written text is refused (ADR-0040 §3.3).
+- **Only the user's Save writes.** The card reads, for example, "Bot reports: only about web-app · Save · Change · Cancel". Save runs one command, `report_prefs_save`, which in one transaction writes the records through the memory writer (source `bot_card`) and updates the report schedules. **Bot never changes a preference by itself** (D-123, D-136). Settings and What Bot remembers edit the same records directly (source `settings`).
+- **Drafts in a turn wait for ADR-0040 steps 17 to 19.** Today a run's drafts are off (`RunCx::drafts`) until the card UI lands.
+
+#### 6.3 The writer reads all of Bot's memory
+
+Besides its own section, the report writer reads general Bot memory through `memory_recall` and `world`: the user's names for things (aliases), their notes, their focus, and observed preferences. Report preferences outrank observed ones; a stated preference always wins over an observed one on the same subject (§7.3).
+
+### 7. Observed memory (amends ADR-0037 §1.1, §1.3, §1.8 and §9; ADR-0038 §2 and §6)
+
+#### 7.1 The signals
+
+What the user does is recorded as **observations**: typed, text-free events with ids, codes and numbers only. **Never a transcript, never the words of a question, never an agent's text.**
+
+| Signal | Recorded when | Subject |
+|---|---|---|
+| `asked` | a Bot turn ends (only while Remember what I ask is on) | each entity the question resolved to, and the kinds it asked about (not its words) |
+| `pinned`, `unpinned` | a post, a report or a memory is pinned or unpinned | the post's entities and its feed group |
+| `opened` | a post's target, a report's cite, or a session from a notification is opened | the entity, the feed group |
+| `dismissed` | a notification or a need is dismissed, a post is marked done | the entity, the feed group |
+| `useful`, `not_useful` | a report's reaction | the report's main entities and groups |
+| `more_like`, `less_like` | the feed's lean (already a stated preference) | the lean's group and scope |
+| `wrong` | This is wrong | the item's entity and group |
+| `pref_saved`, `pref_removed` | a report preference saved or forgotten | its slot and subject |
+| `ignored` | a report was on screen for 2 s or more (`seen_ms`) and nothing was opened or reacted to within 24 hours (written by the derivation pass, §7.2) | the report's main entities and groups |
+| `unlearn` | the user forgot an observed preference (§7.3) | the forgotten preference's subject and stance |
+
+- **The feed groups** are the lean's existing groups (`prefs.rs` `GROUPS`: finish, failure, need, switch, usage, task, pool, mac, watch), with `report` in place of `digest`.
+- **Where they live:** the table `world_observations` (§8). It is the world model's input, in the same database and under the same writer, not the AI log. The log is an audit trail, never a source for a model (ADR-0037 §7.3), and its spine can't be deleted on request.
+- **Why not one gyrus node per signal:** observations are events, hundreds a day, and they would flood walks and the in-memory index. The graph holds their aggregates (§7.2).
+- **Kept** 90 days, at most 50,000 rows; maintenance prunes the oldest in its batches.
+- **Recorded by code** at the commands that already handle those acts (the feed's gestures, Bot's turn end, the notification centre, the report's reactions), through the learning module's one writer. Recording is a short append, never on the UI's thread.
+
+#### 7.2 Deriving preferences: code, not a model
+
+`learning::derive(now)`, a `WhenIdle` handler on the one scheduler (ADR-0039), runs inside ADR-0037 §2.3's bounded maintenance batches. It is deterministic code; no model reads the user's behaviour.
+
+- **Engagement per (subject, group):**
+  - each signal has a compiled weight: pinned +3, useful +2, opened +1, asked +1, more_like +3, wrong +1 (it shows the user reads that closely; never a like or a dislike), dismissed −1, ignored −0.5, not_useful −2, less_like −3;
+  - weights decay with a 21-day half-life.
+- **Behaviour nodes (amends ADR-0038 §2):** the aggregate is a `behaviour` node per (subject, group): props with the score, the counts per signal, the days seen and the last time, `behaves` from `user` and `about` its entity. It is written by code (authority app), never untrusted, not keyword-searchable, with a 21-day half-life in the pack.
+- **A derived preference** is written when the evidence is clear: |score| ≥ 6, from at least 5 signals on at least 3 different days. Bursts of one session don't count. Its stance:
+
+| Stance | From | Example label (code-written) |
+|---|---|---|
+| **likes** | a positive score on a feed group | "You read failure reports closely" |
+| **dislikes** | a negative score on a feed group | "You skip usage posts" |
+| **cares about** | a positive score on an entity, with `asked` among its signals | "You follow web-app" |
+| **rule** (timing) | at least 70 % of `opened` signals in one part of the day, over at least 10 days | "You read reports in the morning" |
+
+- **Confidence** comes from the count and the consistency, at most 0.9 (an observed preference is never as sure as a stated one, which is 1). The words shown are **Clear pattern** (0.75 and up) or **Early sign** (0.6 to 0.75). Below 0.6 nothing is written.
+- **Decay:** the pass recomputes every derived preference. One whose confidence falls below 0.45 is removed through the forget path; it was never the user's word. A new version is written only when the stance flips or the confidence crosses a band, so versions don't churn.
+- **Storage:** each derived preference is a memory record of a new kind, **`observed`**:
+  - written only by the learning module's `KindWriter`;
+  - authority `app`, source `observation`, tier long while current;
+  - text a code template (at most 280 characters, no user or agent words);
+  - payload the stance, the group, the subject, the score, the counts per signal, the days and the first and last times (ids, codes and numbers only).
+  - The existing link pass makes it a `memory` node `about` its entity, `derived_from` its behaviour node. The pack's `derived_from` gains `behaviour` as an allowed end.
+
+#### 7.3 What observed preferences change, and what they never change
+
+- **They adjust:**
+  - the report writer's order and emphasis (§4.2's core lines; groups ranked by cares-about);
+  - which needs count as "matters" for an Important trigger (§2.1);
+  - Bot's context everywhere: they are recalled like any memory, the `world` tool returns them with their confidence and the reasoning question "This was learned from what the user does, not said: does it fit this question?".
+- **They never change:**
+  - a stated preference, a setting, a schedule, a watch or anything else the user set;
+  - which records exist or what they say (D-123, D-136).
+- **Stated wins:** a stated record on the same subject outranks an observed one; the write gate refuses an `observed` write against a user-authority row on the same subject key.
+- **Turning a pattern into a rule is the user's call:** when a derived preference reaches Clear pattern, Bot may offer, once per preference and at most once a week, a report-preference card in the Reports topic ("You skip usage posts. Leave usage out of reports? · Save · No thanks"). No thanks writes `unlearn` for the card only; the observed preference stays.
+
+#### 7.4 What Bot remembers: observed items, editable and forgettable
+
+A new group, **What Bot noticed**. Each item shows:
+- its label, its why in plain numbers ("You pinned 4 and opened 11 failure reports about web-app in the last 3 weeks"), its confidence words and its age;
+- **Make it a rule:** opens the report-preference card filled from it; Save writes a stated preference;
+- **Edit:** the same card, changed;
+- **Forget:**
+  - removes the record, its behaviour node and the observations behind it, through the forget path (§7.5);
+  - writes an `unlearn` observation so the same stance on the same subject isn't learned again for 90 days. The sheet says so: "Bot will stop using this and won't learn it again for 90 days."
+
+#### 7.5 Privacy and deletion
+
+- **On this Mac only.** Observations, behaviour nodes and observed records:
+  - are never in the Fleet outbox, usage statistics, crash reports or logs (ids and codes in tracing, as ADR-0037 §9);
+  - never travel in the cloud backup; they go to the user's local export only;
+  - are emptied from AI Juggler's own copies (before an update, a migration or a restore), as Chat's words are. ADR-0037 §1.8's table gains these rows.
+- **On-device engines only see them** (D-160: names of the user's things, never secrets); a non-local engine is offered neither `world` nor observed rows.
+- **No secrets, nothing from another process (D-37).** Observations hold no text, so there is nothing to scan; every observed record's text and payload passes the write gate's D-14 secret pass (ADR-0037 §1.3 step 4) like any record.
+- **The switch: Settings › AI › Bot, Learn from what I do** (also at the top of What Bot noticed):
+  - on by default (D-169: "every interaction … updating bot world model");
+  - off stops recording and deriving at once, and Bot stops reading observed preferences;
+  - turning it off opens a sheet with **Also forget what Bot learned** ticked.
+- **Forget what Bot learned** (What Bot remembers, and the sheet) deletes, in one transaction with `secure_delete` on:
+  - every `world_observations` row;
+  - every `observed` record (all versions), its `memory_entities` and FTS entries;
+  - every behaviour node and the `memory` nodes of the forgotten records (gyrus's forget);
+  - then the FTS index is rebuilt, the WAL truncated (`wal_checkpoint(TRUNCATE)`) and the in-memory graph updated (ADR-0037 §1.5, ADR-0038 §6).
+  - Forget all memory includes it. Forgetting an entity's memories ("Forget everything about web-app") also deletes the observations naming it.
+- **How deletion is proven** (`learning_forget_really_deletes`, beside `forget_really_deletes`): a fixture with a canary project (its id and its name) gets observations, a derivation pass, an observed record and a behaviour node. After Forget what Bot learned, the canary's bytes must be absent from:
+  - the database file, the WAL and the FTS shadow tables;
+  - gyrus's tables and its in-memory index;
+  - a pre-migration copy made after it was written, and a backup snapshot.
+
+  `recall`, `world` and the report run's assembled context then return nothing about it. The same check runs for one item's Forget, for an entity's forget, and for turning learning off with the box ticked. The trust guide's "AI on this Mac" gains the claim with this test's name.
+
+### 8. Storage: migration V60 (a proposal for the coordinating session)
+
+**The number.** Checked on 2026-12-03 across every local and remote branch (`git for-each-ref refs/heads refs/remotes`, each branch's storage `const V<N>` and `as V<N>` definitions, plus every worktree): the highest is **V59** (`bot_jobs`, `bot_job_steps`, on local release/0.5.5; origin/release/0.5.5, origin/main and release/0.5.4 stop at V58). No branch, worktree or doc claims V60. **V60 is the next free number**; it is checked again when this is built, and `scripts/migration_clash.py` guards it.
+
+**The step is create-only:** two tables and their indexes, every object `IF NOT EXISTS`, no `ALTER TABLE … ADD COLUMN`. It is safe to run again by construction, as gyrus's `SCHEMA_V1` is, so it is neither a columns-only step nor a mixed one under the H51 rule (`migrate.rs`): it needs no `MIXED_WITH_OWN_TEST` entry, and it carries its own `v60_is_safe_to_run_again` test anyway. If building finds a column is needed on an existing table, it goes in its own columns-only step (V61), never mixed into V60.
+
+```sql
+CREATE TABLE IF NOT EXISTS bot_reports (
+    id               TEXT PRIMARY KEY,                   -- random; the feed item and chip id is `r:<id>`
+    conversation_id  TEXT NOT NULL REFERENCES chat_conversations(id) ON DELETE CASCADE,  -- the Reports topic
+    job_id           TEXT REFERENCES bot_jobs(id) ON DELETE SET NULL,  -- the run that wrote it (pruned after 7 days)
+    trigger          TEXT NOT NULL,                      -- important | scheduled | progress | returned (checked in Rust)
+    trigger_ids      TEXT NOT NULL DEFAULT '[]',         -- what fired it: record ids and codes, no words
+    window_start_ms  INTEGER NOT NULL,
+    window_end_ms    INTEGER NOT NULL,
+    state            TEXT NOT NULL CHECK (state IN ('writing', 'posted', 'refused', 'forgotten')),
+    refusal          TEXT,                               -- a code: check | engine | budget | interrupted
+    needs            TEXT NOT NULL DEFAULT '[]',         -- the code-written lines: template key, record ids, facts
+    sentences        TEXT NOT NULL DEFAULT '[]',         -- the checked summary and group lines, each with its refs
+    cites            TEXT NOT NULL DEFAULT '[]',         -- every cited record: kind, id, its state then
+    digest_subject   TEXT,                               -- the window's digest record (its rollup), by subject id
+    records_checked  INTEGER NOT NULL DEFAULT 0,
+    engine           TEXT,                               -- the model id
+    prompt_version   INTEGER NOT NULL,
+    prefs_rev        TEXT,                               -- a hash of the stated report preferences it followed
+    has_agent_words  INTEGER NOT NULL DEFAULT 0,
+    pinned           INTEGER NOT NULL DEFAULT 0,
+    reaction         TEXT CHECK (reaction IS NULL OR reaction IN ('useful', 'not_useful')),
+    seen_ms          INTEGER,                            -- first on screen 2 s or more
+    opened_ms        INTEGER,                            -- first opened or reacted to
+    created_ms       INTEGER NOT NULL,
+    posted_ms        INTEGER,
+    expires_ms       INTEGER,                            -- 30 days after posting; NULL while pinned
+    CHECK (length(CAST(sentences AS BLOB)) <= 8192),
+    CHECK (length(CAST(needs AS BLOB)) <= 4096)
+);
+CREATE INDEX IF NOT EXISTS bot_reports_feed ON bot_reports(posted_ms) WHERE state = 'posted';
+CREATE INDEX IF NOT EXISTS bot_reports_writing ON bot_reports(state) WHERE state = 'writing';
+CREATE INDEX IF NOT EXISTS bot_reports_by_job ON bot_reports(job_id);
+
+CREATE TABLE IF NOT EXISTS world_observations (
+    seq          INTEGER PRIMARY KEY,
+    at_ms        INTEGER NOT NULL,
+    signal       TEXT NOT NULL,                          -- §7.1's closed set, checked in Rust
+    surface      TEXT NOT NULL,                          -- feed | report | bot | notification | memory | settings
+    subject_kind TEXT NOT NULL,                          -- session | app | project | pool | account | task | report | group
+    subject_id   TEXT NOT NULL CHECK (length(subject_id) <= 128),  -- an id or a group code; never words
+    grp          TEXT,                                   -- the feed group the act was about
+    report_id    TEXT                                    -- the report it was about (no foreign key: reports expire first)
+);
+CREATE INDEX IF NOT EXISTS world_observations_subject ON world_observations(subject_kind, subject_id);
+CREATE INDEX IF NOT EXISTS world_observations_at ON world_observations(at_ms);
+```
+
+- **Text kinds, no rebuild.** The new memory kind `observed`, the `report` slot and the sources `bot_card` and `observation` need no schema change: ADR-0037's `kind` and `source_kind` columns are text checked in Rust (§1.7 there). `KindWriter` gains the learning module's writer; the report module takes the digest's.
+- **Clearing reaches them in the same transaction:**
+  - **Clear chat history** removes the Reports topic, and its reports cascade with it (they are Bot's words, built from agents' words);
+  - **Last messages off** deletes reports with `has_agent_words`;
+  - **a Forget** empties `sentences`, `needs` and `cites` of every report whose cites name the subject and marks it `forgotten` (hidden), as ADR-0040 §6.1 empties a run's text;
+  - **Forget what Bot learned** deletes `world_observations` (§7.5).
+- **Backups:** `bot_reports` as conversations (the user's export only); `world_observations` the same; the report preferences travel as settings (§6.1).
+- **Tests:** a forward-only test opens a V59 fixture, migrates, checks the two tables are empty and every other table byte-identical; `v60_is_safe_to_run_again`; `learning_forget_really_deletes`; `a_report_is_never_shown_unchecked`.
+
+### 9. The real-model gate's additions
+
+Added to `scripts/qa/bot_real_model.sh` on the reference Mac with the real engine, beside ADR-0040 §11's set (cases 8 to 10), each reported in full. Opus reads every report before the result is recorded (`ai-features-tested-for-real`).
+
+**The fixture: a one-day synthetic fleet.** Generic names only (projects api, web-app and docs; three Accounts; two Apps; 7 agents). It is replayed on a fake clock from 7:00 AM to 8:00 PM:
+- about 120 turns ending, with tests passing, failing and not run;
+- two failures and one crash;
+- an L3 need at 10:40, an L2 need left unanswered at 2:10 PM;
+- Account 2 out at 3:05 PM;
+- 9 tasks closed and one linked pull request merged;
+- a quiet hour over lunch, and a burst of 15 finishes within 4 minutes.
+
+The reports come from the real triggers.
+
+| Case | What is scored | Pass |
+|---|---|---|
+| **8. Reports for a day** | every shown sentence against its cited records | **0 invented facts** in what is shown (the runtime check makes it structural; the gate also records how many drafts were refused, an improvement target, D-157). Every Important event is in the next report's needs lines. The burst gives one report, not several. Reports for the day are within the cap. |
+| **9. Preferences followed** | the same day with "only web-app", "no reports before 9" and "more on failures" saved through the card | 0 sentences or cites outside web-app; 0 reports posted before 9:00 AM; each report that has a failure in its window opens with it. |
+| **10. Observation to preference** | a seeded three-week interaction log (pins, opens, dismissals, reactions, ignored reports); the derivation is code and is held exactly by unit tests; here the effect on real reports is scored | the derived preferences equal the expected set (0 the log doesn't support); the next day's reports put the cared-about project first in at least 9 of 10; after one item's Forget, 0 reports use it and it isn't derived again. |
+
+Also in code, with the fake engine:
+- the trigger state's property tests: whichever comes first, gaps, the cap, quiet and active hours, away and return, the 36-hour window;
+- `a_report_is_never_shown_unchecked`;
+- a report run never offers a Draft tool;
+- `draft_report_prefs` refuses a subject or time traced only to model or agent words;
+- 0 preferences changed without the user's Save;
+- derivation's thresholds, decay, stance bands and `unlearn`;
+- the broker lane per trigger.
+
+### 10. UI surfaces (named here; designed in the mocks)
+
+Mocks come first, in both themes, to the design refs and the design system, shown to the maintainer before any UI build (D-169):
+
+1. **The report post**, in the X-style feed:
+   - Bot's mark, "Bot · report · 1:00 PM", the needs lines, the summary with its cite links, "Show more" for the group lines, and "Checked against N records";
+   - actions: Useful, Not useful, Less like this, Pin, This is wrong (per sentence), Ask Bot;
+   - **Written by AI**;
+   - the gap line ("No report for 1:00 PM · what happened is under All").
+2. **The filter bar:** **Bot reports** first and the default, then All, Needs you, Sessions, Tasks, Pools, Switches & limits, This Mac, the state chips and the picker. Hidden when no engine writes reports (§3.1). Under an App or project facet, a report shows when it cites that App or project.
+3. **The report-preferences confirm card** in Bot chat (the existing confirm card's parts), and its "Make it a rule" variant.
+4. **The Reports topic** in Bot: the reports as Bot's posts, with the composer for replies.
+5. **What Bot remembers:** the new groups **How Bot reports** (stated) and **What Bot noticed** (observed, with the why, the confidence words, Make it a rule, Edit, Forget), and **Forget what Bot learned**.
+6. **The learning switch**, Settings › AI › Bot: "Learn from what I do: Bot notices what you open, pin and skip, and adjusts its reports. Kept on this Mac." Its off sheet has the forget box.
+7. **The Schedules list's "Bot report" rows** (ADR-0039 §6) and the notification kind **Bot reports** in Settings › Notifications.
+
+**Words.** No proposed word says how, where or whether anything was tested (D-168): the post says "Written by AI", "This is wrong", "Checked against N records"; confidence says "Clear pattern" or "Early sign". The plain-words and testing-provenance lints run over them.
+
+### 11. Order and dependencies
+
+**After ADR-0040's steps 17 to 19** (D-169's order): the report-preference card needs the confirm card UI and drafts in runs; the report's footer needs the live step list. **The report writer also needs the loop on** for the engine: since ed1a0bf71 the loop stays off until the real-model gate passes through it, and until then §3.1 applies (no Bot reports filter; the rollup posts under All).
+
+| Step | What | Can start |
+|---|---|---|
+| R1 | V60 (both tables), its repo, the clear, forget, Last-messages and backup hooks; `v60_is_safe_to_run_again`; the forward-only test | once the coordinating session approves §8; in parallel with ADR-0040 17 to 19 |
+| R2 | The trigger state (the digest's scheduler extended), the `bot_report` handler, the `Calendar` slots, quiet and active hours; property tests. The digest's cadence is removed in the same step, so there's never a second clock. | with R1 (no model) |
+| R3 | Observations recorded at each act (§7.1), through the learning writer | after R1 |
+| R4 | Derivation (§7.2): behaviour nodes, `observed` records, decay, `unlearn`, the switch's backend, Forget what Bot learned and `learning_forget_really_deletes` | after R3 |
+| R5 | `window_facts` and `report_prefs` (Read tools), the `report` budget row, the report run (sub-agents, check, gap, post), `JobKind::Report` and its lanes | after ADR-0040 steps 15 to 16 and the loop's gate; with R2 |
+| R6 | `draft_report_prefs`, `report_prefs_save`, the report-preferences slots in the store | after ADR-0040 steps 17 to 19 |
+| R7 | The UI of §10, to the approved mocks; the X-style feed and reading surfaces land earlier on their own (D-169) | after the mocks |
+| R8 | §9's gate cases, a Sonnet walk of every flow, an Opus critique against the mocks; each report read by Opus | last |
+
+**In parallel:** R1 to R4 need no model and no UI. R5 and R6 wait for the harness steps. R7 waits for the mocks.
+
+## Alternatives considered
+
+- **Keep the digest and restyle it.** It posts per agent every 15 to 30 minutes. It isn't the calm, cross-account summary D-169 asks for, has no times of day and no "enough happened", and can't read further than its window.
+- **A report pipeline beside the digest.** Two windows, two fact gatherers, two notifications and two clocks for the same events. The architecture standard and D-169 ("built on AJ-E3712's digest") rule it out; the digest becomes the report's facts (§3).
+- **One single-shot report prompt.** A day's facts don't fit a 4,096-token window, and one prompt can't read more when a group needs it. The harness gives sub-agents per group, refs and the same check Bot's answers pass.
+- **Post the rollup when a report fails its check** (D-157's template fallback). Kept as an open question (Q1). The default proposed is the gap line: All already holds every event as its own post, and a code template under the Bot reports filter would read as Bot's.
+- **Let the model infer preferences from what the user types** (ADR-0037 §2.4's `MemoryNote`). It stays the separate, off-by-default Beta. Observed memory is derived by code from typed acts, so no model can invent a preference.
+- **Record observations in the AI log.** The log is an audit trail that is never a model's source, and its spine is append-only for 90 days, so "clearing really deletes" couldn't hold.
+- **One gyrus node per observation.** Hundreds of events a day would flood walks and the in-memory index. Aggregates in the graph; events in a table.
+- **Keep raw interactions or turn text to learn from.** D-169 says observations, never transcripts; and text can't be guaranteed secret-free.
+- **Let learning change preferences or schedules by itself.** D-123 and D-136: Bot changes nothing by itself. Observed preferences adjust emphasis and order; a rule needs the user's Save.
+- **Embeddings of the user's behaviour.** They need an embedder and give no reason that can be shown. The closed groups and entities are enough, and each derived preference can say why.
+- **Reports as notifications.** That isn't calm. The report is a post; its notification is optional, off by default, and code-worded.
+- **A `report` kind in `bot_jobs`.** It would need a table rebuild for the kind's `CHECK`. A report run is a `background` run, and `bot_reports.job_id` tells them apart.
+
+## Consequences
+
+- **Easier:**
+  - one calm post replaces the busiest calm item;
+  - the feed opens on what Bot found, and every other filter is a tap away;
+  - the user tells Bot how to report in plain words and sees the rule as a card first;
+  - Bot gets better at reporting from what the user does, and shows why.
+- **Harder:**
+  - two tables and a new memory kind, each reached by every clear and forget, with the canary test;
+  - the report writer depends on the loop's gate, so on a Mac whose engine hasn't passed it, reports wait (§3.1);
+  - one more budget row and two more tools to keep within each window.
+- **Accepted:**
+  - a report that fails its check leaves a gap line rather than words;
+  - observed preferences need three weeks of ordinary use before they show;
+  - "Bot won't learn this again for 90 days" keeps one id-only row per forgotten pattern until then, or until Forget what Bot learned;
+  - the digest's 15 to 30 minute posts stop.
+
+## Open questions for the coordinating session (product words)
+
+1. **When a report can't be checked, what shows under Bot reports?** Proposed: a quiet line "No report for 1:00 PM · what happened is under All". The other choice is AI Juggler's plain written summary in its place (D-157's template rule).
+2. **Default report times:** 9 AM, 1 PM and 6 PM, every day, posting only when something happened? Or weekdays only?
+3. **Is learning on by default,** with the switch and a first-time note in What Bot noticed (proposed, from D-169's words)?
+4. **Should Clear chat history also clear Bot's reports?** Proposed: yes, because they are Bot's words.
+5. **A Reports topic in Bot,** where reports also appear and the user can reply to them: yes (proposed)?
+6. **Storage:** two new tables in V60, `bot_reports` and `world_observations` (§8). Approve before building.
+7. **May Bot offer to turn a clear pattern into a rule,** at most once per pattern and once a week, as a card the user saves (proposed)?
+8. **Without AI:** keep AI Juggler's plain summary posts at the report times under All, so D-132's fallback stays (proposed)?
