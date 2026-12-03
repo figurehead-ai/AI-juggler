@@ -6,11 +6,12 @@
  *   no filter, and the feed opens on All.
  * - **The default** only when reports are written: an engine routes the
  *   report job and it runs (ready, or waiting a moment for its model).
- *   Until then the filter is there, not chosen, and shows its empty state.
+ *   Until the report job exists the filter is hidden (D-127: nothing is
+ *   offered that the setup can't use yet).
  *
  * The hook the backend satisfies: the AI router's job `report` (ADR-0042
- * §3, the digest's job renamed) in `ai_jobs`' answer. Until that job is
- * routed, the engine is Bot's own (`chat`). Its posts come from the feed's
+ * §3, the digest's job renamed) in `ai_jobs`' answer; until that job is
+ * routed the filter isn't offered. Its posts come from the feed's
  * `reports` category (`feed_page` with `category: "reports"`), which the
  * `bot_report` kind answers once it exists; nothing else is under it.
  *
@@ -45,7 +46,7 @@ export type JobAnswer = Omit<AiJobInfo, "job"> & { job: string };
 export function reportsState(jobs: readonly JobAnswer[] | null): ReportsState {
   if (!jobs) return { shown: false, on: false };
   const report = jobs.find((info) => info.job === REPORT_JOB);
-  const engine = report ? report.state !== "no_engine" && report.state !== "off" : isShown(jobs.find((info) => info.job === "chat"));
+  const engine = report ? report.state !== "no_engine" && report.state !== "off" : false;
   return { shown: engine, on: engine && isShown(report) };
 }
 

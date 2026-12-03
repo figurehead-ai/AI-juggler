@@ -62,8 +62,8 @@ describe("the rules (lib/bot-reports)", () => {
     expect(reportsState([job({ job: "chat", state: "off" })])).toEqual({ shown: false, on: false });
   });
 
-  it("an engine without reports written: offered, never the default", () => {
-    expect(reportsState([CHAT])).toEqual({ shown: true, on: false });
+  it("no report job yet (only Bot's chat engine): not offered (D-127); a report job not running: offered, never the default", () => {
+    expect(reportsState([CHAT])).toEqual({ shown: false, on: false });
     expect(reportsState([CHAT, job({ job: REPORT_JOB, state: "beta_off" })])).toEqual({ shown: true, on: false });
   });
 
@@ -94,8 +94,15 @@ describe("the filter bar", () => {
     expect(screen.getByTestId("feed-states")).toBeTruthy();
   });
 
-  it("with an engine but no reports yet: first, not the default; All stays chosen with its posts", async () => {
+  it("before the report job exists: no Bot reports filter at all (D-127)", async () => {
     seedJobs([CHAT]);
+    feed();
+    await waitFor(() => expect(tabs()[0]).toBe("all"));
+    expect(screen.queryByTestId("feed-chip-reports")).toBeNull();
+  });
+
+  it("with a report job but no reports yet: first, not the default; All stays chosen with its posts", async () => {
+    seedJobs([CHAT, job({ job: REPORT_JOB, state: "beta_off" })]);
     feed();
     await waitFor(() => expect(tabs()[0]).toBe("reports"));
     expect(tabs()).toEqual(["reports", "all", "needs", "sessions", "tasks", "pools", "switches", "mac"]);
@@ -105,7 +112,7 @@ describe("the filter bar", () => {
   });
 
   it("chosen with none written: the help line and the empty line, no state chips or picker, Show All goes back", async () => {
-    seedJobs([CHAT]);
+    seedJobs([CHAT, job({ job: REPORT_JOB, state: "beta_off" })]);
     feed();
     fireEvent.click(await screen.findByTestId("feed-chip-reports"));
     expect(pressed()).toBe("reports");
