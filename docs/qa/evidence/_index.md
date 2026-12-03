@@ -483,6 +483,7 @@
 | AJ-E813 | PASS2 | 2026-11-16 | [manifest](AJ-E813/manifest.md) |
 | AJ-E814 | PASS2 | 2026-11-16 | [manifest](AJ-E814/manifest.md) |
 | AJ-E815 | PASS6 | 2026-11-15 | [manifest](AJ-E815/manifest.md) |
+| AJ-E819 | PASS4 | 2026-12-03 | [manifest](AJ-E819/manifest.md) |
 | AJ-E901 | (no claims yet) | 2026-10-13 | [manifest](AJ-E901/manifest.md) |
 | AJ-E902 | (no claims yet) | 2026-10-13 | [manifest](AJ-E902/manifest.md) |
 | AJ-E903 | (no claims yet) | 2026-10-13 | [manifest](AJ-E903/manifest.md) |

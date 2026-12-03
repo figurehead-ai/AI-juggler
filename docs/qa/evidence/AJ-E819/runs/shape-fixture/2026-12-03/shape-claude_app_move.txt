@@ -1,0 +1,6 @@
+SHAPE a file beside the records AI Juggler doesn't know (sessions.db)
+thread 'claude_move::tests::compat_shape_check_claude_app_move' (120877391) panicked at crates/juggler-adapters/src/claude_move.rs:1538:9:
+        FAIL [   0.012s] (1/1) juggler-adapters claude_move::tests::compat_shape_check_claude_app_move
+     Summary [   0.018s] 1 test run: 0 passed, 1 failed, 1196 skipped
+        FAIL [   0.012s] (1/1) juggler-adapters claude_move::tests::compat_shape_check_claude_app_move
+error: test run failed

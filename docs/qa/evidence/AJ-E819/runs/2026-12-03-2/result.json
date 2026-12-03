@@ -1,0 +1,58 @@
+[
+  {
+    "tool": "opencode",
+    "probes": {
+      "opencode": "1.19.5"
+    },
+    "verdict": "PASS",
+    "summary": "parsers pass (81 tests), shapes match (no shape check: it rewrites none of the tool's files), switch routes pass (none due)",
+    "parts": [
+      {
+        "name": "parsers",
+        "verdict": "PASS",
+        "words": "parsers pass (81 tests)",
+        "failing": []
+      },
+      {
+        "name": "shapes",
+        "verdict": "PASS",
+        "words": "shapes match (no shape check: it rewrites none of the tool's files)",
+        "failing": []
+      },
+      {
+        "name": "switch routes",
+        "verdict": "PASS",
+        "words": "switch routes pass (none due)",
+        "failing": []
+      }
+    ]
+  },
+  {
+    "tool": "zcode",
+    "probes": {
+      "zcode app": "4.1.2"
+    },
+    "verdict": "PASS",
+    "summary": "parsers pass (42 tests), shapes match (no shape check: it rewrites none of the tool's files), switch routes pass (none due)",
+    "parts": [
+      {
+        "name": "parsers",
+        "verdict": "PASS",
+        "words": "parsers pass (42 tests)",
+        "failing": []
+      },
+      {
+        "name": "shapes",
+        "verdict": "PASS",
+        "words": "shapes match (no shape check: it rewrites none of the tool's files)",
+        "failing": []
+      },
+      {
+        "name": "switch routes",
+        "verdict": "PASS",
+        "words": "switch routes pass (none due)",
+        "failing": []
+      }
+    ]
+  }
+]

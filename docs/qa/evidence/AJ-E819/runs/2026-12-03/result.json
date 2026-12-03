@@ -1,0 +1,203 @@
+[
+  {
+    "tool": "claude-code",
+    "probes": {
+      "claude-code": "2.1.333",
+      "claude-code app": "5.11492.5"
+    },
+    "verdict": "PASS",
+    "summary": "parsers pass (324 tests), shapes match (claude_app_move), switch routes pass (none due)",
+    "parts": [
+      {
+        "name": "parsers",
+        "verdict": "PASS",
+        "words": "parsers pass (324 tests)",
+        "failing": []
+      },
+      {
+        "name": "shapes",
+        "verdict": "PASS",
+        "words": "shapes match (claude_app_move)",
+        "failing": []
+      },
+      {
+        "name": "switch routes",
+        "verdict": "PASS",
+        "words": "switch routes pass (none due)",
+        "failing": []
+      }
+    ]
+  },
+  {
+    "tool": "codex",
+    "probes": {
+      "codex": "0.163.0"
+    },
+    "verdict": "PASS",
+    "summary": "parsers pass (167 tests), shapes match (no shape check: it rewrites none of the tool's files), switch routes pass (none due)",
+    "parts": [
+      {
+        "name": "parsers",
+        "verdict": "PASS",
+        "words": "parsers pass (167 tests)",
+        "failing": []
+      },
+      {
+        "name": "shapes",
+        "verdict": "PASS",
+        "words": "shapes match (no shape check: it rewrites none of the tool's files)",
+        "failing": []
+      },
+      {
+        "name": "switch routes",
+        "verdict": "PASS",
+        "words": "switch routes pass (none due)",
+        "failing": []
+      }
+    ]
+  },
+  {
+    "tool": "grok-build",
+    "probes": {
+      "grok-build": "1.0.77"
+    },
+    "verdict": "PASS",
+    "summary": "parsers pass (46 tests), shapes match (no shape check: it rewrites none of the tool's files), switch routes pass (none due)",
+    "parts": [
+      {
+        "name": "parsers",
+        "verdict": "PASS",
+        "words": "parsers pass (46 tests)",
+        "failing": []
+      },
+      {
+        "name": "shapes",
+        "verdict": "PASS",
+        "words": "shapes match (no shape check: it rewrites none of the tool's files)",
+        "failing": []
+      },
+      {
+        "name": "switch routes",
+        "verdict": "PASS",
+        "words": "switch routes pass (none due)",
+        "failing": []
+      }
+    ]
+  },
+  {
+    "tool": "kimi-code",
+    "probes": {
+      "kimi-code": "2.5.3"
+    },
+    "verdict": "PASS",
+    "summary": "parsers pass (74 tests), shapes match (no shape check: it rewrites none of the tool's files), switch routes pass (none due)",
+    "parts": [
+      {
+        "name": "parsers",
+        "verdict": "PASS",
+        "words": "parsers pass (74 tests)",
+        "failing": []
+      },
+      {
+        "name": "shapes",
+        "verdict": "PASS",
+        "words": "shapes match (no shape check: it rewrites none of the tool's files)",
+        "failing": []
+      },
+      {
+        "name": "switch routes",
+        "verdict": "PASS",
+        "words": "switch routes pass (none due)",
+        "failing": []
+      }
+    ]
+  },
+  {
+    "tool": "muse-code",
+    "probes": {
+      "muse-code": "1.4.25"
+    },
+    "verdict": "PASS",
+    "summary": "parsers pass (58 tests), shapes match (no shape check: it rewrites none of the tool's files), switch routes pass (none due)",
+    "parts": [
+      {
+        "name": "parsers",
+        "verdict": "PASS",
+        "words": "parsers pass (58 tests)",
+        "failing": []
+      },
+      {
+        "name": "shapes",
+        "verdict": "PASS",
+        "words": "shapes match (no shape check: it rewrites none of the tool's files)",
+        "failing": []
+      },
+      {
+        "name": "switch routes",
+        "verdict": "PASS",
+        "words": "switch routes pass (none due)",
+        "failing": []
+      }
+    ]
+  },
+  {
+    "tool": "opencode",
+    "probes": {
+      "opencode": "1.19.5"
+    },
+    "verdict": "FAIL",
+    "summary": "parsers FAIL (1), shapes match (no shape check: it rewrites none of the tool's files), switch routes pass (none due)",
+    "parts": [
+      {
+        "name": "parsers",
+        "verdict": "FAIL",
+        "words": "parsers FAIL (1)",
+        "failing": [
+          "the fixture suites ended with exit 101, no test ran"
+        ]
+      },
+      {
+        "name": "shapes",
+        "verdict": "PASS",
+        "words": "shapes match (no shape check: it rewrites none of the tool's files)",
+        "failing": []
+      },
+      {
+        "name": "switch routes",
+        "verdict": "PASS",
+        "words": "switch routes pass (none due)",
+        "failing": []
+      }
+    ]
+  },
+  {
+    "tool": "zcode",
+    "probes": {
+      "zcode app": "4.1.2"
+    },
+    "verdict": "FAIL",
+    "summary": "parsers FAIL (1), shapes match (no shape check: it rewrites none of the tool's files), switch routes pass (none due)",
+    "parts": [
+      {
+        "name": "parsers",
+        "verdict": "FAIL",
+        "words": "parsers FAIL (1)",
+        "failing": [
+          "the fixture suites ended with exit 101, no test ran"
+        ]
+      },
+      {
+        "name": "shapes",
+        "verdict": "PASS",
+        "words": "shapes match (no shape check: it rewrites none of the tool's files)",
+        "failing": []
+      },
+      {
+        "name": "switch routes",
+        "verdict": "PASS",
+        "words": "switch routes pass (none due)",
+        "failing": []
+      }
+    ]
+  }
+]
