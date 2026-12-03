@@ -51,6 +51,7 @@ Paths are repo-relative. All new checks follow the repo's existing pattern for l
 | `ui/tests/visual/regression.spec.ts` (AJ-E803) + Happo | Core screens unchanged, both themes, both densities, 1280×800 and 1024×680; text in chrome 0 px | DEN (sizes), regression only |
 | `scripts/visual_sweep.sh` (D-21) | Whole gallery base vs head, report | regression only |
 | `ui/src/lib/attention-tokens.test.ts`, `theme-namespaces.test.ts` | Token contrast pairs; `--text-*` vs `--color-*` name clashes | COL-7, TYP-1 (namespace) |
+| `ui/src/lib/reading-contrast.test.ts` (0.5.5, D-169) | The reading surface from `styles.css`, both themes: body and names ≥ 7:1, `muted` ≥ 7:1, `faint` ≥ 4.5:1 on `reading` and `reading-2`; links and status words ≥ 4.5:1 on both; the four levels in order; the rule ≤ the ink at 10 %; `.reading` re-points every text, inset and rule token; `tests/bundle/palette-surfaces.test.ts` keeps every swatch 3:1 off both reading steps | COL-12, COL-7, COL-8 (reading) |
 | `primariesIn()` in 6 component tests | One primary in those views | BTN-1 (6 views only) |
 | `controls/picker-groups.test.tsx` + `PickerKind` type | Pickers of things name a top group; search past 8 | PCK-1, PCK-2 |
 | `controls/kit-controls.test.tsx`, `flow-layout.test.tsx`, `scroll-edge.test.tsx`, `alert.test.tsx` | Kit roles and keys | RC-5, TGL-1, WIZ-1, DLG-4 (rail only) |
@@ -259,6 +260,7 @@ Legend: **A** = existing automated, **N#** = new automated (§3), **R** = Opus r
 | COL-8 muted 7:1 | contrast.spec raised to 7:1 for `muted` (B1 decided, D-142) |
 | COL-9 Increase Contrast | A (styles.css media rule); add a contrast.spec pass with `prefers-contrast: more` |
 | COL-10 Chart colours | A charts.test; R7 |
+| COL-12 Reading surface 7:1 / 4.5:1 | A reading-contrast.test, palette-surfaces.test; R7 (Opus, both themes, against the 0.5.5 mocks' `6-reading-surfaces`) |
 | TYP-1 Role classes | N3 (`tw-size`, `px-text`); A theme-namespaces.test |
 | TYP-2 ≥ 12 px | N3 (static), N5.1 (rendered) |
 | TYP-3 ≤ 3 sizes | R8 |
@@ -403,7 +405,7 @@ Legend: **A** = existing automated, **N#** = new automated (§3), **R** = Opus r
 | PAT-SW-1…5 | N21, N22; walk step "from any session page, the switch is one visible click"; R2, R9 |
 | PAT-OSP-1…6 | the registry tests and the gate's lint (AJ-E1547); `release_scope.py` (the walks' dialog log, from 0.5.1); R17 |
 | PAT-USE-1…3 | `release_scope.py` (a UI task's section, from 0.5.1); R18 |
-| PAT-SURF-1…8 | `scripts/design_tokens_lint.py` (bright lines outside focus, hover or attention; allowlist shrinks; in `just verify-static`); `attention-tokens.test.ts` and `contrast.spec.ts` (`selected-ring` ≥ 3:1, the Increase Contrast edge); attention-budget (iv, viii: selection quiet, in the selected look); R4, R7 (Opus side by side with the Claude app's Code view, both themes) |
+| PAT-SURF-1…9 | `scripts/design_tokens_lint.py` (bright lines outside focus, hover or attention; allowlist shrinks; in `just verify-static`); `attention-tokens.test.ts` and `contrast.spec.ts` (`selected-ring` ≥ 3:1, the Increase Contrast edge); attention-budget (iv, viii: selection quiet, in the selected look); R4, R7 (Opus side by side with the Claude app's Code view, both themes); PAT-SURF-9: `home-feed-post-shape.test.tsx` (no panel, the divider, one row per post) |
 | PAT-COLOR-1…7 | `scripts/design_tokens_lint.py` (`raw-hue`, `grayscale`, `identity`); `lib/runway-look` and `home-runway-out.test.tsx` (the bar by state); `rail-model.test.ts` (identity slots apart from the states, 3:1 on every surface); the dataviz palette validator, both themes (manifest of AJ-E1550); R7 |
 | CNT-1 Plain words | A plain_words_lint, plain-words-on-screen.test |
 | CNT-2 One word per thing | A terminology_lint, one-vocabulary.test |

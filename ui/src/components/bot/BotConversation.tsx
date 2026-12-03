@@ -111,8 +111,10 @@ export function BotConversation({ now, empty, wide = false }: { now: number; emp
   // the empty state.
   const fresh = topics.filter((t) => t.started_ms > (last?.at_ms ?? Number.NEGATIVE_INFINITY)).map((topic) => <TopicDivider key={topic.id} topic={topic} withNote />);
   items.push(...fresh);
+  // 0.5.5 (D-169): the thread is a reading surface (COL-12): its tone
+  // and text levels come from the `.reading` scope.
   return (
-    <div ref={scroller} onScroll={keepAnchor} data-scrolled={edge.up ? "" : undefined} data-more={edge.more ? "" : undefined} className={"scroll-edge relative flex min-h-0 flex-1 flex-col overflow-y-auto before:shrink-0 " + (wide ? "gap-5 px-7 pt-5 pb-2.5 before:-mb-[21px]!" : "gap-[18px] px-4 pt-[18px] pb-2.5 before:-mb-[19px]!")} data-testid="bot-conversation">
+    <div ref={scroller} onScroll={keepAnchor} data-scrolled={edge.up ? "" : undefined} data-more={edge.more ? "" : undefined} className={"reading scroll-edge relative flex min-h-0 flex-1 flex-col overflow-y-auto before:shrink-0 " + (wide ? "gap-5 px-7 pt-5 pb-2.5 before:-mb-[21px]!" : "gap-[18px] px-4 pt-[18px] pb-2.5 before:-mb-[19px]!")} data-testid="bot-conversation">
       {bot.more && (
         // The pill floats over the oldest turn shown, the turns fading under it (the mock's top fade).
         <div className={"pointer-events-none sticky top-0 z-[4] -mb-12 flex shrink-0 justify-center bg-linear-to-b from-surface from-40% to-transparent pt-0 pb-8 " + (wide ? "-mx-7 -mt-5" : "-mx-4 -mt-[18px]")}>
