@@ -1,0 +1,350 @@
+#!/usr/bin/env python3
+"""No UI or guide text says how, where or whether something was tested (D-168).
+
+D-168 (the maintainer, 2026-12-03): Nightly and Beta users know the app
+is still being finished; a line such as "Tested on sample work, not on
+real messages yet" or "not tested with AI Juggler yet" reads as fine
+print and costs their confidence. Words that describe the thing itself
+stay ("Written by AI", "This is wrong", "estimate", "as of …", "not
+measured yet", a plain Beta tag, real errors and limits). What isn't
+ready stays hidden or behind Beta (D-127) without saying why.
+
+Fails on "tested" / "untested", "sample work" or "real messages" (any
+case, as whole words: `not_tested`, `isTested` and "attested" are not
+hits) in text a user reads:
+
+  ui/src/**/*.ts, *.tsx   string literals (quotes and template text) and
+                          JSX text; comments are skipped, and so is a
+                          literal that is one lower-case identifier
+                          (`"not_tested"`, a wire value or key, never
+                          shown). Tests are skipped: *.test.*, and the
+                          test/, tests/ and __tests__/ folders.
+  ui/src/**/*.json        every string value, except documentation keys
+                          (`about`, or a key starting with `_` or `$`).
+  docs/guide/*.md         every line outside fenced code.
+  config/remote/{nightly,beta,stable}.json and the built-in model list
+  (crates/juggler-app/src/features/ai/models/builtin.json): every string
+                          value (the model notes the Models screen shows).
+
+A real use (words about the user's own agents' tests, say) goes in
+ALLOWED as ("path", "phrase") with its reason; a hit is allowed when its
+text contains the phrase. Rust strings are checked by hand and by their
+own tests (the switch table's and the model notes' words).
+
+Usage: scripts/testing_provenance_lint.py [--selftest]
+"""
+from __future__ import annotations
+
+import json
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+WORDS = re.compile(r"\b(?:un)?tested\b|\bsample work\b|\breal messages\b", re.IGNORECASE)
+IDENTIFIER = re.compile(r"^[a-z][a-z0-9_]*$")
+TEST_DIRS = {"test", "tests", "__tests__"}
+REMOTE_FILES = (
+    "config/remote/nightly.json",
+    "config/remote/beta.json",
+    "config/remote/stable.json",
+    "crates/juggler-app/src/features/ai/models/builtin.json",
+)
+
+# (path relative to the repo, phrase the hit's text contains): the reason.
+ALLOWED: dict[tuple[str, str], str] = {}
+
+# ------------------------------------------------------------------ lexing
+
+
+def _regex_may_start(text: str, i: int) -> bool:
+    """Whether a `/` at `i` starts a regex literal (by what precedes it)."""
+    j = i - 1
+    while j >= 0 and text[j] in " \t\r\n":
+        j -= 1
+    if j < 0:
+        return True
+    # Never after `<` or `>`: in TSX, `</p>` closes a tag.
+    if text[j] in "(,=:[!&|?{};+-*%~^":
+        return True
+    word = re.search(r"([A-Za-z_$][\w$]*)$", text[max(0, j - 16) : j + 1])
+    return bool(word and word.group(1) in {"return", "typeof", "case", "in", "of", "void", "delete", "throw", "new"})
+
+
+def lex(text: str) -> tuple[list[tuple[int, str]], str]:
+    """The string literals' text with their lines, and the code with every
+    comment and literal blanked (newlines kept), for the JSX pass."""
+    strings: list[tuple[int, str]] = []
+    code: list[str] = []
+    i, n = 0, len(text)
+    line = 1
+    # Template literal nesting: each entry is the brace depth at which the
+    # `${` opened, so its `}` returns to the template's text.
+    templates: list[int] = []
+    depth = 0
+
+    def blank(segment: str) -> None:
+        code.append("".join("\n" if c == "\n" else " " for c in segment))
+
+    def template_text(start: int) -> int:
+        """Reads template text from `start` (after a backtick or a `}`) to
+        its end or the next `${`; returns the index after it."""
+        nonlocal line
+        j = start
+        buf: list[str] = []
+        first = line
+        while j < n:
+            c = text[j]
+            if c == "\\" and j + 1 < n:
+                buf.append(text[j + 1])
+                j += 2
+                continue
+            if c == "`":
+                strings.append((first, "".join(buf)))
+                line += text.count("\n", start, j + 1)
+                return j + 1
+            if c == "$" and j + 1 < n and text[j + 1] == "{":
+                strings.append((first, "".join(buf)))
+                line += text.count("\n", start, j + 2)
+                templates.append(depth)
+                return j + 2
+            buf.append(c)
+            j += 1
+        strings.append((first, "".join(buf)))
+        line += text.count("\n", start, n)
+        return n
+
+    while i < n:
+        c = text[i]
+        two = text[i : i + 2]
+        if two == "//":
+            end = text.find("\n", i)
+            end = n if end < 0 else end
+            blank(text[i:end])
+            i = end
+        elif two == "/*":
+            end = text.find("*/", i + 2)
+            end = n if end < 0 else end + 2
+            blank(text[i:end])
+            line += text.count("\n", i, end)
+            i = end
+        elif c in "'\"":
+            j = i + 1
+            buf: list[str] = []
+            while j < n and text[j] != c and text[j] != "\n":
+                if text[j] == "\\" and j + 1 < n:
+                    buf.append(text[j + 1])
+                    j += 2
+                    continue
+                buf.append(text[j])
+                j += 1
+            strings.append((line, "".join(buf)))
+            # An apostrophe in JSX text opens no string: it ends at the
+            # line's end, and the newline stays for the line count.
+            end = j + 1 if j < n and text[j] == c else j
+            blank(text[i:end])
+            i = end
+        elif c == "`":
+            end = template_text(i + 1)
+            blank(text[i:end])
+            i = end
+        elif c == "}" and templates and templates[-1] == depth:
+            templates.pop()
+            end = template_text(i + 1)
+            blank(text[i:end])
+            i = end
+        elif c == "/" and _regex_may_start(text, i):
+            j = i + 1
+            in_class = False
+            while j < n and text[j] != "\n":
+                if text[j] == "\\":
+                    j += 2
+                    continue
+                if text[j] == "[":
+                    in_class = True
+                elif text[j] == "]":
+                    in_class = False
+                elif text[j] == "/" and not in_class:
+                    break
+                j += 1
+            end = j + 1 if j < n and text[j] == "/" else j
+            blank(text[i:end])
+            i = end
+        else:
+            if c == "{":
+                depth += 1
+            elif c == "}":
+                depth -= 1
+            elif c == "\n":
+                line += 1
+            code.append(c)
+            i += 1
+    return strings, "".join(code)
+
+
+# Prose has "; " mid-line; a statement ends its line with one.
+CODE_LIKE = re.compile(r";\s*$|=>|==|&&|\|\||\bconst\b|\blet\b|\breturn\b|\bimport\b|\bexport\b|[A-Za-z_$][\w$]*\s*\(|\.[a-z]\w*")
+
+
+def jsx_text(code: str) -> list[tuple[int, str]]:
+    """Text after a tag's `>` or an expression's `}` up to the next `<` or
+    `{` (JSX text), each line that doesn't read as code."""
+    found: list[tuple[int, str]] = []
+    for match in re.finditer(r"(?:(?<![=>-])>|\})([^<>{}]+)", code):
+        start_line = code.count("\n", 0, match.start(1)) + 1
+        for k, part in enumerate(match.group(1).split("\n")):
+            if part.strip() and not CODE_LIKE.search(part):
+                found.append((start_line + k, part.strip()))
+    return found
+
+
+def json_strings(value: object, key: str = "") -> list[str]:
+    if isinstance(value, str):
+        return [] if key == "about" or key[:1] in {"_", "$"} else [value]
+    if isinstance(value, list):
+        return [s for item in value for s in json_strings(item, key)]
+    if isinstance(value, dict):
+        return [s for k, v in value.items() for s in json_strings(v, str(k))]
+    return []
+
+
+# ------------------------------------------------------------------ scanning
+
+
+def hits_in(path: str, text: str) -> list[tuple[int, str]]:
+    """(line, text) for each piece of user-facing text that says it."""
+    pieces: list[tuple[int, str]] = []
+    if path.endswith((".ts", ".tsx")):
+        strings, code = lex(text)
+        pieces = [(ln, s) for ln, s in strings if not IDENTIFIER.match(s.strip())]
+        if path.endswith(".tsx"):
+            pieces += jsx_text(code)
+    elif path.endswith(".json"):
+        try:
+            data = json.loads(text)
+        except ValueError:
+            return [(0, "not valid JSON")]
+        for s in json_strings(data):
+            if WORDS.search(s):
+                ln = next((k + 1 for k, row in enumerate(text.splitlines()) if s[:40] in row), 0)
+                pieces.append((ln, s))
+    elif path.endswith(".md"):
+        fenced = False
+        for k, row in enumerate(text.splitlines(), 1):
+            if row.lstrip().startswith("```"):
+                fenced = not fenced
+                continue
+            if not fenced:
+                pieces.append((k, row))
+    found = []
+    for ln, piece in pieces:
+        if not WORDS.search(piece):
+            continue
+        if any(p == path and phrase in piece for (p, phrase) in ALLOWED):
+            continue
+        found.append((ln, piece))
+    return found
+
+
+def is_test(rel: str) -> bool:
+    parts = rel.split("/")
+    return ".test." in parts[-1] or any(part in TEST_DIRS for part in parts[:-1])
+
+
+def scanned(root: Path) -> list[str]:
+    files: list[str] = []
+    ui = root / "ui" / "src"
+    if ui.is_dir():
+        for path in sorted(ui.rglob("*")):
+            rel = path.relative_to(root).as_posix()
+            if path.suffix in {".ts", ".tsx", ".json"} and path.is_file() and not is_test(rel):
+                files.append(rel)
+    guide = root / "docs" / "guide"
+    if guide.is_dir():
+        files += [p.relative_to(root).as_posix() for p in sorted(guide.glob("*.md"))]
+    files += [rel for rel in REMOTE_FILES if (root / rel).is_file()]
+    return files
+
+
+def scan(root: Path) -> list[str]:
+    out = []
+    for rel in scanned(root):
+        for ln, piece in hits_in(rel, (root / rel).read_text(encoding="utf-8")):
+            out.append(f"{rel}:{ln}: {piece.strip()[:140]}")
+    return out
+
+
+def stale_allowed(root: Path) -> list[str]:
+    """Allowlist entries whose phrase is no longer in their file."""
+    stale = []
+    for (path, phrase), _reason in ALLOWED.items():
+        file = root / path
+        if not file.is_file() or phrase not in file.read_text(encoding="utf-8"):
+            stale.append(f"{path}: {phrase!r}")
+    return stale
+
+
+# ------------------------------------------------------------------ selftest
+
+
+def selftest() -> int:
+    bad = [
+        ("a.ts", 'export const W = { made: "Tested on sample work, not on real messages yet." };'),
+        ("a.ts", "const line = `${name} ${v} is out; not tested with AI Juggler yet.`;"),
+        ("a.ts", "const f = (n: number) => `Passed ${n} checks, untested elsewhere`;"),
+        ("a.ts", 'const LABEL = "Tested";'),
+        ("a.ts", "const x = `${a ? `nested ${b} TESTED` : ''}`;"),
+        ("a.tsx", "<p>\n  A switch is tested once its checks pass.\n</p>"),
+        ("a.tsx", "<span>{ok ? \"Tested ✓\" : \"Beta\"}</span>"),
+        ("a.tsx", "<p>\n  {n} ready.{\" \"}\n  A switch is tested once it carries.\n</p>"),
+        ("a.tsx", "<p>\n  It carries; only tested switches are offered\n</p>"),
+        ("a.json", '{"notes": ["Built from the facts; no misses on sample work."]}'),
+        ("a.md", "The figures come from our tests on real messages."),
+        ("a.ts", 'const re = /x/; const s = "these were tested";'),
+    ]
+    good = [
+        ("a.ts", "// The tested models: a comment, never shown.\nconst a = 1;"),
+        ("a.ts", "/* Pure, so it is unit-tested. */ export const b = 2;"),
+        ("a.ts", 'type V = "ships" | "not_tested"; const k = "untested";'),
+        ("a.ts", 'const c = "attested and contested"; const isTested = true;'),
+        ("a.tsx", "const tested = rows.filter((row) => row.ok).length;\nreturn <p>{tested} ready</p>;"),
+        ("a.tsx", "const n = a > b ? tested(c) : 0;"),
+        ("a.ts", 'const W = { stable: "The steadiest releases, for everyday work." };'),
+        ("a.json", '{"about": "Both are tested against these cases.", "x": "fine"}'),
+        ("a.md", "Plain words.\n```\nthe tests are tested here\n```"),
+        ("a.ts", "const re = /tested/i; const s = 'ok';"),
+    ]
+    failed = []
+    for path, text in bad:
+        if not hits_in(path, text):
+            failed.append(f"missed: {path}: {text!r}")
+    for path, text in good:
+        if hits_in(path, text):
+            failed.append(f"false hit: {path}: {text!r} -> {hits_in(path, text)}")
+    ALLOWED[("a.ts", "no test run mentioned")] = "selftest"
+    if hits_in("a.ts", 'const why = "untested: no test run mentioned";'):
+        failed.append("an allowed phrase was flagged")
+    del ALLOWED[("a.ts", "no test run mentioned")]
+    for line in failed:
+        print(f"FAIL: {line}")
+    print(f"testing_provenance_lint selftest: {'ok' if not failed else f'{len(failed)} failed'} ({len(bad)} bad, {len(good)} good samples)")
+    return 1 if failed else 0
+
+
+def main() -> int:
+    if "--selftest" in sys.argv:
+        return selftest()
+    found = scan(ROOT)
+    stale = stale_allowed(ROOT)
+    for site in found:
+        print(f"{site} (D-168: no UI or guide text says how, where or whether something was tested)")
+    for entry in stale:
+        print(f"stale allowlist entry: {entry}")
+    if found or stale:
+        return 1
+    print(f"testing_provenance_lint: no testing provenance in {len(scanned(ROOT))} UI, guide and model-note files")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

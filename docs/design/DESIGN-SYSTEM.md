@@ -743,6 +743,7 @@ The soft and the text colours are the AA tokens of §3.1 (4.5:1 on every surface
 - **CNT-8. Tone.** Calm, direct, no blame, no "oops", no exclamation marks. Errors say what happened and what to do. Inferred states say "probably" or end with "?". (HIG Writing, DEEP §2.4)
 - **CNT-9. Generic examples.** Fixtures, previews and screenshots use generic names (Work, Personal, payments-api), never real people's names, emails or home paths. (D-101, M:no-real-names-in-outputs)
 - **CNT-10. Numbers and time.** Tabular; relative plus absolute on hover; units spelled ("1.2 GB", "12 min ago"). (DEEP §1.2)
+- **CNT-11. No testing provenance.** No screen or guide line says how, where or whether something was tested ("tested on sample work", "not tested with AI Juggler yet", "our tests show…"). Words that describe the thing itself stay: Written by AI, This is wrong, estimate, as of …, not measured yet, a plain Beta tag, real errors and limits; what isn't ready stays hidden or behind Beta without saying why. (D-168, `testing_provenance_lint.py`)
 
 ---
 

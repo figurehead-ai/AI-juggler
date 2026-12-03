@@ -47,6 +47,8 @@ verify-static:
     python3 scripts/cleartext_lint.py
     python3 scripts/env_read_lint.py --selftest
     python3 scripts/env_read_lint.py
+    python3 -I scripts/testing_provenance_lint.py --selftest
+    python3 -I scripts/testing_provenance_lint.py
     python3 -I scripts/kill_by_port_lint.py --selftest
     python3 -I scripts/kill_by_port_lint.py
     scripts/heavy.sh --selftest
