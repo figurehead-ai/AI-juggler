@@ -4111,3 +4111,9 @@ With an AI ready, a question with no AI Juggler records in it ("what is 3+5") ge
 
 - **Ruling** (the maintainer, through the coordinating session, 2026-12-03): "We are going to wait for 0.5.5 for beta; 0.5.4 still lacks important quality."
 - **What it changes:** 0.5.4 is never promoted to Beta (D-167's "Beta waits for the maintainer's testing" no longer leads to a 0.5.4 Beta). The next Beta promotion point is 0.5.5, after the maintainer's own testing on its Nightly and 0.5.5's full walk batch. Plan lines that promoted 0.5.4 are corrected: the 0.5.4 close plan is marked superseded, the 0.5.5 fit table and ROADMAP's Deferred (D-167) line point at 0.5.5's Beta, and 0.5.4's notes say Nightly.
+
+### D-171 — Limit hits no record can attribute are kept, marked unattributed, never deleted (2026-12-03)
+
+- **Ruling** (the maintainer, through the coordinating session, 2026-12-03, after options A and B for 0.5.5 J26 were explained in full): "Your recommendation", that is option B.
+- **What it decides:** a limit hit that two or more folders hold (a transcript seen in both) and that no move record attributes is kept once, marked unattributed, and taken off every account it was wrongly filed under; it is never deleted. An unattributed hit shows on no account's card, runway, notices or Bot answers; History and Usage list it under "Not linked to an account" (e.g. "Nov 20, 3:14 PM · a limit was hit · account unknown"), in plain words; a later move record or attribution can link it again. The one-time repair at start: a hit held twice stays on the folder the move records name; otherwise kept once, unattributed.
+- **Storage:** one nullable column on the limit-hits table, in its own columns-only migration step (ADD COLUMN only, safe to run again under H51, with its own test), at the next V-number free across every branch.
