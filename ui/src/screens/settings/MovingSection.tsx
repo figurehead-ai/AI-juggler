@@ -29,9 +29,9 @@ import { PaneSection, RowNote, SettingRow } from "./parts";
 import { IconDone } from "../../components/icons-menu";
 import { IconGitBranch } from "../../components/icons";
 
-/** "Claude app 5.11492.5 · moves checked". */
+/** "Claude app 5.11492.5 · moves ready" (D-168: what it is, never whether it was checked). */
 export function checkedWords(app: string, version: string | null, checked: boolean): string {
-  return `${app}${version ? ` ${version}` : ""} · ${checked ? "moves checked" : "not yet checked"}`;
+  return `${app}${version ? ` ${version}` : ""} · ${checked ? "moves ready" : "moves in Beta"}`;
 }
 
 /** Names in words: "a", "a and b", "a, b and c". */
