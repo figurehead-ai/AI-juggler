@@ -61,6 +61,9 @@ pub struct KindSpec {
     pub linked: &'static [BotRowKind],
     /// The specialist tools a question about it routes in (§3.3).
     pub routes: &'static [&'static str],
+    /// What one at work is said to be doing, English and German ("2
+    /// processes running", "2 tasks in progress").
+    pub working: (&'static str, &'static str),
 }
 
 impl KindSpec {
@@ -87,6 +90,7 @@ pub const KINDS: &[KindSpec] = &[
         row: Some(BotRowKind::Account),
         linked: &[],
         routes: &["account_usage"],
+        working: ("working", "aktiv"),
     },
     KindSpec {
         kind: Kind::App,
@@ -97,6 +101,7 @@ pub const KINDS: &[KindSpec] = &[
         row: None,
         linked: &[BotRowKind::Session],
         routes: &[],
+        working: ("running", "laufen"),
     },
     KindSpec {
         kind: Kind::Project,
@@ -107,6 +112,7 @@ pub const KINDS: &[KindSpec] = &[
         row: None,
         linked: &[BotRowKind::Session, BotRowKind::Task, BotRowKind::Pool],
         routes: &[],
+        working: ("active", "aktiv"),
     },
     KindSpec {
         kind: Kind::Session,
@@ -125,6 +131,7 @@ pub const KINDS: &[KindSpec] = &[
         row: Some(BotRowKind::Session),
         linked: &[],
         routes: &["session_turns"],
+        working: ("working", "arbeiten"),
     },
     KindSpec {
         kind: Kind::Task,
@@ -135,6 +142,7 @@ pub const KINDS: &[KindSpec] = &[
         row: Some(BotRowKind::Task),
         linked: &[BotRowKind::Pool],
         routes: &["tasks"],
+        working: ("in progress", "in Arbeit"),
     },
     KindSpec {
         kind: Kind::Pool,
@@ -145,6 +153,7 @@ pub const KINDS: &[KindSpec] = &[
         row: Some(BotRowKind::Pool),
         linked: &[BotRowKind::Task],
         routes: &["pools"],
+        working: ("active", "aktiv"),
     },
     KindSpec {
         kind: Kind::Watch,
@@ -155,6 +164,7 @@ pub const KINDS: &[KindSpec] = &[
         row: None,
         linked: &[BotRowKind::Session],
         routes: &[],
+        working: ("watching", "aktiv"),
     },
     KindSpec {
         kind: Kind::Reminder,
@@ -165,6 +175,7 @@ pub const KINDS: &[KindSpec] = &[
         row: None,
         linked: &[],
         routes: &[],
+        working: ("set", "gesetzt"),
     },
     KindSpec {
         kind: Kind::Move,
@@ -175,6 +186,7 @@ pub const KINDS: &[KindSpec] = &[
         row: None,
         linked: &[BotRowKind::Session, BotRowKind::Account],
         routes: &[],
+        working: ("running", "laufen"),
     },
     KindSpec {
         kind: Kind::Process,
@@ -185,6 +197,7 @@ pub const KINDS: &[KindSpec] = &[
         row: None,
         linked: &[BotRowKind::Session],
         routes: &["machine_status"],
+        working: ("running", "laufen"),
     },
     KindSpec {
         kind: Kind::Mac,
@@ -195,6 +208,7 @@ pub const KINDS: &[KindSpec] = &[
         row: None,
         linked: &[BotRowKind::Session],
         routes: &["machine_status"],
+        working: ("online", "online"),
     },
 ];
 

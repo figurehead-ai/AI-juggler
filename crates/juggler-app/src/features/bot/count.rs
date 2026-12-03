@@ -633,7 +633,19 @@ fn sentence(count: &Count) -> String {
         .as_ref()
         .map(|s| format!(" in \u{201c}{}\u{201d}", s.name))
         .unwrap_or_default();
-    let tail = format!("{}{when}{within}", ask.said.words(lang));
+    // A kind at work in its own words ("processes running"), the
+    // registry's.
+    let state = match (ask.said, ask.of.kind()) {
+        (Said::Working, Some(kind)) => {
+            let working = kinds::spec(kind).working;
+            match lang {
+                BotLang::En => format!(" {}", working.0),
+                BotLang::De => format!(" ({})", working.1),
+            }
+        }
+        _ => ask.said.words(lang).to_owned(),
+    };
+    let tail = format!("{state}{when}{within}");
     let (have, none) = match lang {
         BotLang::En => ("You have", "You have no"),
         BotLang::De => ("Du hast", "Du hast keine"),

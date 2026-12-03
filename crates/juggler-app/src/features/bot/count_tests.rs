@@ -450,3 +450,93 @@ fn a_count_question_never_drafts_a_watch() {
         assert_ne!(turn.outcome, BotOutcome::WatchDraft, "{question}");
     }
 }
+
+/// The gate (2026-12-03): "which account has the most room" was shown
+/// ending in the model's own citation mark ("… 9:19 AM. (1)"); the chips
+/// carry the citations, so no mark is ever in the words shown.
+#[test]
+fn a_citation_mark_is_never_in_the_words_shown() {
+    use crate::features::bot::commands::bot_ask_with;
+    use crate::features::bot::dto::{BotAskInput, BotOutcome};
+    use crate::features::bot::fake::Fake;
+    let (dir, state) = crate::features::bot::tests::state();
+    crate::features::bot::usage::tests::seed_usage(&state, dir.path());
+    for mark in ["(1)", "[1]", "(record 1)"] {
+        let fake = Fake::with(Box::new(move |request| {
+            let name = crate::features::bot::fake::first_record(request).unwrap_or_default();
+            Ok(serde_json::json!({"sentences": [{
+                "text": format!("\u{201c}{name}\u{201d} has the most room: 12% of its weekly window is used. {mark}"),
+                "records": [1],
+            }]})
+            .to_string())
+        }));
+        let turn = bot_ask_with(
+            &state,
+            &BotAskInput {
+                question: "which account has the most room".to_owned(),
+                scope: None,
+                again: None,
+                refs: Vec::new(),
+            },
+            &fake,
+        )
+        .unwrap();
+        let words: String = turn
+            .written
+            .as_ref()
+            .map(|w| w.parts.iter().map(|p| p.text.clone()).collect())
+            .unwrap_or_default();
+        assert_eq!(turn.outcome, BotOutcome::Answered, "{mark}: {turn:?}");
+        assert!(
+            !words.contains('(') && !words.contains('['),
+            "{mark}: {words}"
+        );
+    }
+}
+
+/// The gate (2026-12-03): "how many processes are running" was answered
+/// "You have no processes working." Each kind's sentence says the
+/// registry's own noun, and a kind at work the registry's own verb.
+#[test]
+fn each_kind_s_sentence_uses_its_registry_words() {
+    use crate::features::bot::dto::BotLang;
+    let ask = |of: Of, said: Said| Ask {
+        of,
+        said,
+        when: When::Any,
+        subject: Vec::new(),
+        lang: BotLang::En,
+    };
+    for spec in crate::features::ai::kinds::KINDS {
+        let of = Of::of_kind(spec.kind);
+        let mut counted_in = world();
+        if of.kinds_read().is_none() && !matches!(of, Of::Projects | Of::Pools) {
+            counted_in.listed = Some(Listed {
+                of,
+                total: 2,
+                names: Vec::new(),
+            });
+        }
+        let made = count(&ask(of, Said::Any), &counted_in, None);
+        assert!(made.is_some(), "{:?}", spec.kind);
+        let c = made.unwrap();
+        assert!(
+            c.sentence.contains(spec.noun(c.total, BotLang::En)),
+            "{:?}: {}",
+            spec.kind,
+            c.sentence
+        );
+    }
+    let none_running = World {
+        listed: Some(Listed {
+            of: Of::Processes,
+            total: 0,
+            names: Vec::new(),
+        }),
+        ..World::default()
+    };
+    let c = count(&ask(Of::Processes, Said::Working), &none_running, None).unwrap();
+    assert_eq!(c.sentence, "You have no processes running.");
+    let c = counted("how many sessions are working", &world());
+    assert!(c.sentence.contains(" working"), "{}", c.sentence);
+}

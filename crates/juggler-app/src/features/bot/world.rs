@@ -377,14 +377,14 @@ fn projects_named(
 
 /// 0.5.5 J21: each pool as a row of its own (its link opens its board).
 fn pool_rows<S: BuildHasher>(
-    pools: &[juggler_core::storage::Pool],
+    pools: &[(juggler_core::storage::Pool, String)],
     projects: &HashMap<String, String, S>,
     removed: &mut Vec<String>,
 ) -> Vec<BotRowInfo> {
     pools
         .iter()
-        .map(|p| {
-            let (name, name_hidden) = guarded_into(&p.name, removed);
+        .map(|(p, shown)| {
+            let (name, name_hidden) = guarded_into(shown, removed);
             let project_id = p.project.as_ref().map(ToString::to_string);
             BotRowInfo {
                 name_hidden,
@@ -427,7 +427,9 @@ pub fn gather(state: &Arc<AppState>) -> AppResult<World> {
         let storage = state.storage.lock().map_err(|_| AppError::StatePoisoned)?;
         (
             storage.projects().list().unwrap_or_default(),
-            storage.pools().list().unwrap_or_default(),
+            // 0.5.5 J22: each pool by its name on screen (a default pool is
+            // "api · all sessions", never its bare group label).
+            crate::features::pools::shown_pools(&storage).unwrap_or_default(),
             storage
                 .tasks()
                 .list(&TaskQuery::default(), TASKS_READ)
@@ -440,11 +442,11 @@ pub fn gather(state: &Arc<AppState>) -> AppResult<World> {
     let pool_rows = pool_rows(&pools, &projects, &mut removed);
     let pools: HashMap<String, (String, Option<String>)> = pools
         .into_iter()
-        .map(|p| {
+        .map(|(p, shown)| {
             (
                 p.id,
                 (
-                    guarded_into(&p.name, &mut removed).0,
+                    guarded_into(&shown, &mut removed).0,
                     p.project.map(|id| id.to_string()),
                 ),
             )
