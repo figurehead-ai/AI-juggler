@@ -257,34 +257,45 @@ export function usePagedList<T>(key: string | null, fetchPage: FetchPage<T>, opt
     setState((now) => (now.key === key ? { ...now, entry, stale: false, error: null } : now));
   }, [key, readFirst]);
 
+  // A page read at an edge lands (dropped when the key or a refresh moved
+  // on): `build` puts it in what is kept then.
+  const settle = useCallback(
+    (work: Promise<(before: Entry<T>) => Entry<T>>, entry: Entry<T>, flag: "loadingMore" | "loadingBefore") => {
+      const mine = generation.current;
+      work.then(
+        (build) => {
+          busyMore.current = false;
+          if (generation.current !== mine || key === null) return;
+          const next = build(entryRef.current ?? entry);
+          remember(key, next, windowed);
+          setState((now) => (now.key === key ? { ...now, entry: next, [flag]: false, error: null } : now));
+        },
+        (error: unknown) => {
+          busyMore.current = false;
+          if (generation.current !== mine) return;
+          setState((now) => (now.key === key ? { ...now, [flag]: false, error } : now));
+        },
+      );
+    },
+    [key, windowed],
+  );
+
   const loadMore = useCallback(() => {
     const entry = entryRef.current;
     if (key === null || !entry || entry.nextCursor === null || busyMore.current) return;
     busyMore.current = true;
-    const mine = generation.current;
     const cursor = entry.nextCursor;
     setState((now) => (now.key === key ? { ...now, loadingMore: true } : now));
-    withDeadline(key ?? "a list", fetchRef.current({ cursor, limit: pageSize })).then(
-      (page) => {
-        busyMore.current = false;
-        if (generation.current !== mine) return;
-        const before = entryRef.current ?? entry;
-        const keyOf = keyOfRef.current;
-        const seen = keyOf ? new Set(before.items.map(keyOf)) : null;
-        const added = seen && keyOf ? page.items.filter((row) => !seen.has(keyOf(row))) : page.items;
-        const spans = [...spansOf(before), { cursor, rows: added, next: page.next_cursor }];
-        const after = Math.max(0, (before.after ?? 0) - added.length);
-        const next = trimmed(entryOf(spans, page.total ?? before.total, before.at, before.above, after), maxRows, "top");
-        remember(key, next, windowed);
-        setState((now) => (now.key === key ? { ...now, entry: next, loadingMore: false, error: null } : now));
-      },
-      (error: unknown) => {
-        busyMore.current = false;
-        if (generation.current !== mine) return;
-        setState((now) => (now.key === key ? { ...now, loadingMore: false, error } : now));
-      },
-    );
-  }, [key, pageSize, maxRows, windowed]);
+    const read = withDeadline(key ?? "a list", fetchRef.current({ cursor, limit: pageSize })).then((page) => (before: Entry<T>) => {
+      const keyOf = keyOfRef.current;
+      const seen = keyOf ? new Set(before.items.map(keyOf)) : null;
+      const added = seen && keyOf ? page.items.filter((row) => !seen.has(keyOf(row))) : page.items;
+      const spans = [...spansOf(before), { cursor, rows: added, next: page.next_cursor }];
+      const after = Math.max(0, (before.after ?? 0) - added.length);
+      return trimmed(entryOf(spans, page.total ?? before.total, before.at, before.above, after), maxRows, "top");
+    });
+    settle(read, entry, "loadingMore");
+  }, [key, pageSize, maxRows, settle]);
 
   // J20: the page let go just above the kept ones, read again by its
   // cursor. Rows put in above meanwhile can push its end past where the
@@ -295,28 +306,16 @@ export function usePagedList<T>(key: string | null, fetchPage: FetchPage<T>, opt
     const gone = entry?.above?.[entry.above.length - 1];
     if (key === null || !entry || !gone || busyMore.current) return;
     busyMore.current = true;
-    const mine = generation.current;
     const meets = spansOf(entry)[0]?.cursor ?? null;
     setState((now) => (now.key === key ? { ...now, loadingBefore: true } : now));
     const keyOf = keyOfRef.current;
-    readBefore(key ?? "a list", fetchRef.current, gone, meets, keyOf ? new Set(entry.items.map(keyOf)) : null, keyOf, pageSize).then(
-      ({ rows, next }) => {
-        busyMore.current = false;
-        if (generation.current !== mine) return;
-        const before = entryRef.current ?? entry;
-        const above = (before.above ?? []).slice(0, -1);
-        const spans = [{ cursor: gone.cursor, rows, next }, ...spansOf(before)];
-        const entryNext = trimmed(entryOf(spans, before.total, before.at, above, before.after ?? 0), maxRows, "bottom");
-        remember(key, entryNext, windowed);
-        setState((now) => (now.key === key ? { ...now, entry: entryNext, loadingBefore: false, error: null } : now));
-      },
-      (error: unknown) => {
-        busyMore.current = false;
-        if (generation.current !== mine) return;
-        setState((now) => (now.key === key ? { ...now, loadingBefore: false, error } : now));
-      },
-    );
-  }, [key, pageSize, maxRows, windowed]);
+    const read = readBefore(key ?? "a list", fetchRef.current, gone, meets, keyOf ? new Set(entry.items.map(keyOf)) : null, keyOf, pageSize).then(({ rows, next }) => (before: Entry<T>) => {
+      const above = (before.above ?? []).slice(0, -1);
+      const spans = [{ cursor: gone.cursor, rows, next }, ...spansOf(before)];
+      return trimmed(entryOf(spans, before.total, before.at, above, before.after ?? 0), maxRows, "bottom");
+    });
+    settle(read, entry, "loadingBefore");
+  }, [key, pageSize, maxRows, settle]);
 
   // Read (again) when shown, and whenever someone says it changed.
   useEffect(() => {

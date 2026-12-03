@@ -32,7 +32,7 @@ export function rowKey(row: TurnRow): string {
 }
 
 /** The turns kept, the pages let go below them as one row, the newest. */
-export function turnRows(chat: Pick<FeedState, "turns" | "gap" | "tail">): TurnRow[] {
+function turnRows(chat: Pick<FeedState, "turns" | "gap" | "tail">): TurnRow[] {
   const rows: TurnRow[] = [];
   let before: TurnInfo | null = null;
   for (const turn of chat.turns) {

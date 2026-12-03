@@ -3,4 +3,4 @@
  * shared windowed list (0.5.5 J20, `WindowedList.tsx`): this name stays
  * for its callers until each has moved.
  */
-export { WindowedList as PagedList, type WindowedListProps as PagedListProps } from "./WindowedList";
+export { WindowedList as PagedList } from "./WindowedList";

@@ -26,7 +26,7 @@ export type FeedStatus = "loading" | "shown" | "off" | "none" | "compressed" | "
 
 /** A page let go between the kept turns and the newest: where it starts
  * and how many turns it held. */
-export type GapPage = { from: number; count: number };
+type GapPage = { from: number; count: number };
 
 export type FeedState = {
   status: FeedStatus;
@@ -78,7 +78,7 @@ export const INITIAL: FeedState = {
 /** Turns a follow starts with, and a page of earlier ones. */
 export const FEED_PAGE = 30;
 /** J20: the most pages kept around the reader. */
-export const PAGES_KEPT = 10;
+const PAGES_KEPT = 10;
 /** The most turns kept (older or newer ones go; scrolling brings them). */
 export const TURNS_KEPT = PAGES_KEPT * FEED_PAGE;
 
@@ -129,7 +129,7 @@ export function belowCount(state: FeedState): number {
  * time, until at most `TURNS_KEPT` are kept. At the newest, the oldest
  * go; read far back, the newest kept go (the newest of all stay as
  * `tail`, still followed). */
-export function trimmed(state: FeedState, reader: Reader): FeedState {
+function trimmed(state: FeedState, reader: Reader): FeedState {
   if (state.turns.length <= TURNS_KEPT) return state;
   let { turns, above, earlier, gap, tail } = state;
   while (turns.length > TURNS_KEPT) {

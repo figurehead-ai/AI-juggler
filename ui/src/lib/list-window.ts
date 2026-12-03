@@ -13,7 +13,7 @@
  */
 
 /** Rows drawn beyond each edge of the view, at least. */
-export const OVERSCAN_ROWS = 6;
+const OVERSCAN_ROWS = 6;
 
 /** Where each row starts: `out[i]` is row i's top, `out[count]` the
  * whole height. `gap` is the space between two rows (a flex gap). */

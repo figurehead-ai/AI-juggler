@@ -23,7 +23,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { indexAt, prefixOffsets, windowRange } from "./list-window";
 
 /** How close to the bottom counts as at it (px). */
-export const AT_EDGE_PX = 48;
+const AT_EDGE_PX = 48;
 /** Rows past the window a kept row may pull in. */
 const KEEP_REACH = 150;
 
@@ -79,7 +79,7 @@ export type ListWindow = {
 };
 
 /** The nearest ancestor that scrolls (or null: the page). */
-export function scrollParent(node: HTMLElement | null): HTMLElement | null {
+function scrollParent(node: HTMLElement | null): HTMLElement | null {
   for (let at = node?.parentElement ?? null; at; at = at.parentElement) {
     const { overflowY } = getComputedStyle(at);
     if (overflowY === "auto" || overflowY === "scroll") return at;
