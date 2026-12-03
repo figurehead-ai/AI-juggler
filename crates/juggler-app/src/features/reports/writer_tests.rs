@@ -103,6 +103,7 @@ fn draft(sentences: &[(&str, &[Row])]) -> Drafted {
         model: Some("apple-on-device".into()),
         has_agent_words: false,
         job_id: None,
+        unchecked: 0,
     })
 }
 

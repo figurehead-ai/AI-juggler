@@ -157,6 +157,7 @@ impl Drafter for AgentDrafter<'_> {
                 model: status.model_id,
                 has_agent_words,
                 job_id: None,
+                unchecked: 0,
             }),
             // The loop's own check refused it twice: nothing to show.
             Outcome::Unchecked(_) => Drafted::Draft(Draft::default()),

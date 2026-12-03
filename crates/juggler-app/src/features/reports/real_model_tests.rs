@@ -38,6 +38,12 @@ use crate::features::bot::dto::BotState;
 const DAY_MS: i64 = 24 * HOUR;
 
 fn print(case: &str, storage: &Storage, made: &[Made]) -> (usize, usize) {
+    // Why each refused report was refused (codes only, the AI log's).
+    for event in storage.ai_log().read(None, 0, 500).unwrap() {
+        if event.verb == "refused" {
+            println!("refused {case}: {}", event.payload);
+        }
+    }
     let mut posted = 0;
     for m in made {
         let row = storage.bot_reports().get(&m.id).unwrap().unwrap();
@@ -61,18 +67,40 @@ fn print(case: &str, storage: &Storage, made: &[Made]) -> (usize, usize) {
     (posted, made.len() - posted)
 }
 
-/// The first sentence's cites of a posted report.
-fn first_cites(storage: &Storage, made: &Made) -> Option<Vec<ReportCite>> {
+/// Each draft as written, with Bot's check's verdict (for the walk).
+fn drafts(single: &SingleShot<'_>) {
+    for (text, verdict) in single.drafts.borrow().iter() {
+        println!("draft {verdict}: {text}");
+    }
+}
+
+/// After the sentences about needs, whether the first sentence of a
+/// posted report cites web-app (none: every sentence is about a need).
+fn web_app_leads(storage: &Storage, made: &Made) -> Option<bool> {
     let row = storage.bot_reports().get(&made.id).unwrap()?;
     let sentences: Vec<ReportSentence> = serde_json::from_str(&row.sentences).ok()?;
     let cites: Vec<ReportCite> = serde_json::from_str(&row.cites).ok()?;
-    let first = sentences.first()?;
+    let need = |id: &str| {
+        made.seed.rows.iter().any(|r| {
+            r.id == id
+                && matches!(
+                    r.state,
+                    Some(BotState::Failed | BotState::AsksYou | BotState::Limit | BotState::Stuck)
+                )
+        })
+    };
+    let first = sentences.iter().find(|s| {
+        !s.cites
+            .iter()
+            .filter_map(|n| cites.get(*n as usize))
+            .all(|c| need(&c.id))
+    })?;
     Some(
         first
             .cites
             .iter()
-            .filter_map(|n| cites.get(*n as usize).cloned())
-            .collect(),
+            .filter_map(|n| cites.get(*n as usize))
+            .any(|c| c.project.as_deref() == Some("p-web")),
     )
 }
 
@@ -125,11 +153,9 @@ fn bot_writes_checked_reports_on_the_real_model() {
 
     // Case 8: a day of reports.
     let storage = Storage::open_in_memory().unwrap();
-    let made = replay(
-        &storage,
-        &SingleShot::new(&model, Lane::Background),
-        &Day::default(),
-    );
+    let single = SingleShot::new(&model, Lane::Background);
+    let made = replay(&storage, &single, &Day::default());
+    drafts(&single);
     let (posted, refused) = print("8-day", &storage, &made);
     println!(
         "case 8: reports {}, posted {posted}, refused {refused}",
@@ -171,7 +197,9 @@ fn bot_writes_checked_reports_on_the_real_model() {
         ],
         ..Day::default()
     };
-    let made = replay(&storage, &SingleShot::new(&model, Lane::Background), &day);
+    let single = SingleShot::new(&model, Lane::Background);
+    let made = replay(&storage, &single, &day);
+    drafts(&single);
     let (posted, refused) = print("9-only-web-app", &storage, &made);
     println!(
         "case 9: reports {}, posted {posted}, refused {refused}",
@@ -222,23 +250,21 @@ fn bot_writes_checked_reports_on_the_real_model() {
         day: 1,
         ..Day::default()
     };
-    let made = replay(&storage, &SingleShot::new(&model, Lane::Background), &day);
+    let single = SingleShot::new(&model, Lane::Background);
+    let made = replay(&storage, &single, &day);
+    drafts(&single);
     let (posted, refused) = print("10-cares-web-app", &storage, &made);
-    // Reports with a web-app record and no need ahead of it: the first
-    // sentence should be about web-app.
-    let fair: Vec<&Made> = made
+    // §7.3: needs lead whatever their project; after them, the first
+    // sentence of a report holding a web-app record is about web-app.
+    let led: Vec<bool> = made
         .iter()
         .filter(|m| matches!(m.written, Written::Posted(_)))
+        // Only a report holding a web-app record beyond the needs can
+        // put web-app first after them.
         .filter(|m| {
-            m.seed
-                .rows
-                .iter()
-                .any(|r| r.project_id.as_deref() == Some("p-web"))
-        })
-        .filter(|m| {
-            !m.seed.rows.iter().any(|r| {
-                r.project_id.as_deref() != Some("p-web")
-                    && matches!(
+            m.seed.rows.iter().any(|r| {
+                r.project_id.as_deref() == Some("p-web")
+                    && !matches!(
                         r.state,
                         Some(
                             BotState::Failed
@@ -249,16 +275,12 @@ fn bot_writes_checked_reports_on_the_real_model() {
                     )
             })
         })
+        .filter_map(|m| web_app_leads(&storage, m))
         .collect();
-    let first = fair
-        .iter()
-        .filter(|m| {
-            first_cites(&storage, m)
-                .is_some_and(|c| c.iter().any(|c| c.project.as_deref() == Some("p-web")))
-        })
-        .count();
+    let first = led.iter().filter(|l| **l).count();
+    let fair = led;
     println!(
-        "case 10: reports {}, posted {posted}, refused {refused}; web-app first in {first} of {}",
+        "case 10: reports {}, posted {posted}, refused {refused}; web-app first after the needs in {first} of {}",
         made.len(),
         fair.len()
     );

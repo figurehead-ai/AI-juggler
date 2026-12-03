@@ -67,7 +67,7 @@ fn the_records_lead_with_needs_then_the_cared_about_project() {
 }
 
 /// One call a draft, in the report's lane, within lanes 3 and 4's output
-/// cap, the user's preferences in its instructions.
+/// cap.
 #[test]
 fn one_call_writes_a_checked_cited_report() {
     let storage = Storage::open_in_memory().unwrap();
@@ -97,7 +97,10 @@ fn one_call_writes_a_checked_cited_report() {
     assert_eq!(*fake.lanes.borrow(), [Some(Lane::Background)]);
     let request = &fake.requests.borrow()[0];
     assert!(request.max_tokens <= BG_OUTPUT_MAX);
-    assert!(request.instructions.contains("Reports only about web-app"));
+    // The preferences are applied by code (the scope, the order), never
+    // handed to the model as lines it could echo.
+    assert!(!request.instructions.contains("Reports only about web-app"));
+    assert!(request.instructions.contains("one record to a sentence"));
     let kept = storage.bot_reports().get("r1").unwrap().unwrap();
     assert!(kept.sentences.contains("finished"), "{}", kept.sentences);
     assert!(kept.cites.contains("\"api\"") && kept.cites.contains("\"web\""));

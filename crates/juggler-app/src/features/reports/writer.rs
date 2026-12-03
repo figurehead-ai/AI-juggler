@@ -181,6 +181,9 @@ pub struct Draft {
     pub has_agent_words: bool,
     /// The run that wrote it.
     pub job_id: Option<String>,
+    /// Sentences Bot's answer check already dropped (they count against
+    /// the report as the report's own drops do, §5.3).
+    pub unchecked: usize,
 }
 
 /// What a drafter gave.
@@ -331,10 +334,15 @@ pub fn write(
         let draft = match drafter.draft(seed, told.as_deref()) {
             Drafted::Draft(draft) => draft,
             Drafted::Failed(code) => {
-                return refuse(store, id, code, tries, 0, now_ms);
+                return refuse(store, id, code, tries, &[], now_ms);
             }
         };
-        let verdict = check::check(&draft.sentences, &rules);
+        let mut verdict = check::check(&draft.sentences, &rules);
+        // §5.3: more than half dropped, by either check, posts nothing.
+        let total = draft.sentences.len() + draft.unchecked;
+        if (verdict.dropped.len() + draft.unchecked) * 2 > total {
+            verdict.posted = false;
+        }
         let posted = verdict.posted;
         told = Some(verdict.told());
         last = Some((draft, verdict));
@@ -342,11 +350,19 @@ pub fn write(
             break;
         }
     }
-    let dropped = last.as_ref().map_or(0, |(_, verdict)| {
-        u32::try_from(verdict.dropped.len()).unwrap_or(u32::MAX)
+    let dropped: Vec<&'static str> = last.as_ref().map_or_else(Vec::new, |(_, verdict)| {
+        let mut codes: Vec<&'static str> =
+            verdict.dropped.iter().map(|(_, why)| why.code()).collect();
+        if verdict.kept.is_empty() && verdict.dropped.is_empty() {
+            codes.push("no_sentence");
+        }
+        if verdict.emphasis_missed {
+            codes.push("emphasis");
+        }
+        codes
     });
     let Some((draft, verdict)) = last.filter(|(_, verdict)| verdict.posted) else {
-        return refuse(store, id, "check", tries, dropped, now_ms);
+        return refuse(store, id, "check", tries, &dropped, now_ms);
     };
     let (sentences, cites) = kept(&verdict.kept, &seed.folders);
     let needs = seed.needs();
@@ -394,7 +410,7 @@ fn refuse(
     id: &str,
     code: &'static str,
     tries: u32,
-    dropped: u32,
+    dropped: &[&'static str],
     now_ms: i64,
 ) -> Result<Written, CoreError> {
     store.with(&mut |storage| {
@@ -402,7 +418,7 @@ fn refuse(
         log(
             storage,
             "refused",
-            serde_json::json!({ "code": code, "drafts": tries, "dropped": dropped }),
+            serde_json::json!({ "code": code, "drafts": tries, "drop_codes": dropped }),
             now_ms,
         );
         Ok(())
