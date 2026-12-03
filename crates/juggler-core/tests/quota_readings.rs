@@ -210,14 +210,17 @@ fn a_meter_reading_inside_a_known_window_keeps_its_reset() {
         "the newest reading's age"
     );
 
-    // A lower meter reading in the same window: use only rises.
+    // 0.5.5 J24: a newer meter reading in the same window a little lower
+    // stands as the app read it (the Claude app's own meter is preferred,
+    // and the figure shown is the one its source read), with the reset.
     let samples = [
         reading(NOW - 2 * HOUR, 60.0, reset),
         meter(NOW - 30 * MIN, 58.0),
     ];
     let window = five_hour(&samples);
-    assert_eq!(window.percentage, Some(60.0));
+    assert_eq!(window.percentage, Some(58.0));
     assert_eq!(window.resets_at, Some(reset));
+    assert_eq!(window.measured_at, Some(NOW - 30 * MIN));
 }
 
 #[test]
@@ -236,12 +239,20 @@ fn a_meter_reading_far_below_its_window_means_the_window_ended_early() {
         "the newer reading stands on its own"
     );
     assert_ne!(window.state, QuotaState::Exhausted);
-    // A source lagging by a few points is still the same window.
+    // A newer reading still used up keeps it used up, with the reset.
+    let samples = [
+        reading(NOW - 3 * HOUR, 100.0, reset),
+        meter(NOW - 30 * MIN, 100.0),
+    ];
+    assert_eq!(five_hour(&samples).state, QuotaState::Exhausted);
+    // 0.5.5 J24: any newer reading with room clears a used-up one.
     let samples = [
         reading(NOW - 3 * HOUR, 100.0, reset),
         meter(NOW - 30 * MIN, 95.0),
     ];
-    assert_eq!(five_hour(&samples).state, QuotaState::Exhausted);
+    let window = five_hour(&samples);
+    assert_ne!(window.state, QuotaState::Exhausted);
+    assert_eq!(window.percentage, Some(95.0));
 }
 
 #[test]

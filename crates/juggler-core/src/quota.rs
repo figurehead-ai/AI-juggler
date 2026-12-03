@@ -521,13 +521,31 @@ impl WindowReading {
 /// rollovers).
 pub const SAME_WINDOW_MS: i64 = 3_600_000;
 
-/// 0.4.3: a newer meter reading this many points below its window's
-/// highest isn't a source lagging (a point or two, [`current_reading`]):
-/// the window ended before its known reset. On the maintainer's Mac,
-/// 2026-11-12, an Account read 100% weekly to a 3 PM reset, then its own
-/// meter read 25% at 6 AM while its sessions ran: kept at 100%, it was
-/// marked out for nine hours with room.
+/// 0.4.3: a newer reading this many points below its window's highest
+/// isn't a source lagging (a point or two, [`current_reading`]): the
+/// window's use was taken back before its known reset. On the
+/// maintainer's Mac, 2026-11-12, an Account read 100% weekly to a 3 PM
+/// reset, then its own meter read 25% at 6 AM while its sessions ran:
+/// kept at 100%, it was marked out for nine hours with room. 0.5.5 J24:
+/// the same holds for a reading that carries the reset (Claude Code's
+/// last `/usage`), not only for the app's meter.
 pub const EARLY_RESET_DROP: f64 = 10.0;
+
+/// 0.5.5 J24: whether `newer`, read after `held` in the same window, says
+/// the window's use was taken back rather than a source lagging: any
+/// reading with room after a used-up one (a limit hit, or 100%, is
+/// cleared by the next reading that isn't used up), or one
+/// [`EARLY_RESET_DROP`] or more below. On the maintainer's 0.5.4 Nightly,
+/// an Account hit its weekly limit (Saturday, 7:41 PM, resetting Friday
+/// 7 AM), the vendor gave its week back (its meter read 0% the next
+/// morning, the reset unchanged), and Claude Code's `/usage` read 15%
+/// to 30% the following days with the same reset: the hit, the highest
+/// reading of that window, stood as "Hit its limit at 7:41 PM" for five
+/// days while the Claude app said 30% used.
+#[must_use]
+pub fn use_taken_back(held: f64, newer: f64) -> bool {
+    (used_up(held) && !used_up(newer)) || held - newer >= EARLY_RESET_DROP
+}
 
 /// The reading that describes a window now, from all of its Measured
 /// readings — not simply the newest line (QA, 2026-10-21, on 30 days of
@@ -535,14 +553,20 @@ pub const EARLY_RESET_DROP: f64 = 10.0;
 /// - the window is the one with the latest `resets_at` (within
 ///   [`SAME_WINDOW_MS`]): a session resumed days later reports its OLD
 ///   window, so the newest line can describe a window already gone;
-/// - inside it, the highest `used_pct`: use only rises within a window,
-///   and a concurrent session's reading can lag by a point;
+/// - inside it, read oldest first, the highest `used_pct` so far: use
+///   only rises within a window, and a concurrent session's reading can
+///   lag by a point; but a newer reading that says the use was taken back
+///   ([`use_taken_back`]: room after a used-up reading, or a drop of
+///   [`EARLY_RESET_DROP`] or more) stands from then on (0.5.5 J24);
 /// - a reading with no `resets_at` (a desktop app's meter) is newer news
 ///   when it was taken after every reading of that window: taken before
-///   the window's reset, it is the same window (the higher of the two,
-///   with the known reset), unless it is [`EARLY_RESET_DROP`] or more
-///   below it (the window ended early); taken after it, it describes a
-///   newer window on its own. The newest source wins, never an older one.
+///   the window's reset, it is the same window and stands as the app read
+///   it, with the known reset (the Claude app's own meter is preferred
+///   over a lagging reading of Claude Code's, J24), unless the use was
+///   taken back, when it stands on its own with no reset; taken after the
+///   reset, it describes a newer window on its own. The newest source
+///   wins, never an older one, and the reading returned is one a source
+///   read (its time names its source).
 #[must_use]
 pub fn current_reading(samples: &[QuotaSample]) -> Option<QuotaSample> {
     let measured = || {
@@ -557,42 +581,39 @@ pub fn current_reading(samples: &[QuotaSample]) -> Option<QuotaSample> {
     let Some(latest_reset) = measured().filter_map(|sample| sample.resets_at).max() else {
         return newest_unreset;
     };
-    let in_window = || {
-        measured().filter(move |sample| {
+    let mut in_window: Vec<QuotaSample> = measured()
+        .filter(|sample| {
             sample
                 .resets_at
                 .is_some_and(|at| latest_reset - at < SAME_WINDOW_MS)
         })
-    };
-    let highest = in_window()
-        .max_by(|a, b| {
-            a.used_pct
-                .total_cmp(&b.used_pct)
-                .then_with(|| a.ts.cmp(&b.ts))
-        })
-        .copied()?;
+        .copied()
+        .collect();
+    // Oldest first; at one instant, the higher last (it stands).
+    in_window.sort_by(|a, b| a.ts.cmp(&b.ts).then(a.used_pct.total_cmp(&b.used_pct)));
+    let newest_in_window = in_window.last().map(|sample| sample.ts)?;
+    let current = in_window.into_iter().reduce(|held, next| {
+        if next.used_pct >= held.used_pct || use_taken_back(held.used_pct, next.used_pct) {
+            next
+        } else {
+            held
+        }
+    })?;
     let Some(unreset) = newest_unreset else {
-        return Some(highest);
+        return Some(current);
     };
-    let newest_in_window = in_window()
-        .map(|sample| sample.ts)
-        .max()
-        .unwrap_or(highest.ts);
     if unreset.ts <= newest_in_window {
-        return Some(highest);
+        return Some(current);
     }
-    match highest.resets_at {
-        // Read inside the window the reset closes: the same window, unless
-        // it fell too far to be a lagging source (0.4.3: ended early).
+    match current.resets_at {
+        // Read inside the window the reset closes: the same window, as the
+        // app read it, unless its use was taken back (0.4.3: ended early).
         Some(reset)
-            if unreset.ts < reset && highest.used_pct - unreset.used_pct < EARLY_RESET_DROP =>
+            if unreset.ts < reset && !use_taken_back(current.used_pct, unreset.used_pct) =>
         {
             Some(QuotaSample {
-                ts: unreset.ts,
-                used_pct: unreset.used_pct.max(highest.used_pct),
                 resets_at: Some(reset),
-                confidence: Confidence::Measured,
-                held_until: None,
+                ..unreset
             })
         }
         _ => Some(unreset),
@@ -618,17 +639,21 @@ pub fn reading_window_ended(sample: &QuotaSample, kind: WindowKind, now_ms: i64)
 /// window has ended ([`reading_window_ended`]), with no window used up now
 /// (out on both, both must reset): the latest such window's end. A limit
 /// no reading saw used up never reads as reset (D-06: nothing is known of
-/// it), however long ago it was reached.
+/// it), however long ago it was reached. 0.5.5 J24: a window whose use was
+/// taken back before its reset (a newer reading of it with room,
+/// [`taken_back_at`]) ended then.
 #[must_use]
 pub fn limit_reset_at(
     windows: &[(WindowKind, &[QuotaSample])],
     since_ms: i64,
     now_ms: i64,
 ) -> Option<i64> {
-    let ended_at = |sample: &QuotaSample, kind: WindowKind| {
-        sample
-            .resets_at
-            .unwrap_or_else(|| sample.ts.saturating_add(kind.width_ms()))
+    let ended_at = |sample: &QuotaSample, kind: WindowKind, samples: &[QuotaSample]| {
+        taken_back_at(samples, sample, kind).unwrap_or_else(|| {
+            sample
+                .resets_at
+                .unwrap_or_else(|| sample.ts.saturating_add(kind.width_ms()))
+        })
     };
     let out_now = windows.iter().any(|(kind, samples)| {
         current_reading(samples).is_some_and(|sample| {
@@ -640,15 +665,45 @@ pub fn limit_reset_at(
     }
     windows
         .iter()
-        .flat_map(|(kind, samples)| samples.iter().map(move |sample| (*kind, sample)))
-        .filter(|(kind, sample)| {
+        .flat_map(|(kind, samples)| {
+            samples
+                .iter()
+                .map(move |sample| (*kind, sample, ended_at(sample, *kind, samples)))
+        })
+        .filter(|(kind, sample, ended)| {
             sample.confidence == Confidence::Measured
                 && used_up(sample.used_pct)
-                && ended_at(sample, *kind) > since_ms
-                && reading_window_ended(sample, *kind, now_ms)
+                && *ended > since_ms
+                && (*ended <= now_ms || reading_window_ended(sample, *kind, now_ms))
         })
-        .map(|(kind, sample)| ended_at(sample, kind).min(now_ms))
+        .map(|(_, _, ended)| ended.min(now_ms))
         .max()
+}
+
+/// 0.5.5 J24: when the use of the window a used-up reading `hit` found was
+/// taken back before that window ended: the first newer Measured reading
+/// of the same window (its reset within [`SAME_WINDOW_MS`]; one with no
+/// reset, the app's meter, read before the window could end) that isn't
+/// used up. `None` while every newer reading of it is used up.
+#[must_use]
+pub fn taken_back_at(samples: &[QuotaSample], hit: &QuotaSample, kind: WindowKind) -> Option<i64> {
+    let ends = hit
+        .resets_at
+        .unwrap_or_else(|| hit.ts.saturating_add(kind.width_ms()));
+    samples
+        .iter()
+        .filter(|later| {
+            later.confidence == Confidence::Measured
+                && later.ts > hit.ts
+                && later.ts < ends
+                && !used_up(later.used_pct)
+                && match (later.resets_at, hit.resets_at) {
+                    (Some(at), Some(reset)) => (at - reset).abs() < SAME_WINDOW_MS,
+                    _ => true,
+                }
+        })
+        .map(|later| later.ts)
+        .min()
 }
 
 /// A window used up: no whole percent left (what every screen rounds to
