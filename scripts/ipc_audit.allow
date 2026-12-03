@@ -21,6 +21,8 @@ uncalled scan_cancel
 uncalled sessions_list_alias
 uncalled usage_source_health
 uncalled validation_dogfood_record
+uncalled bot_job_start  # 2026-12-03: called by the "keep working in the background?" card, harness steps 17–19, next in 0.5.5's order; its window wrapper returns with that card and this line goes
+uncalled bot_job_stop  # 2026-12-03: as bot_job_start (harness steps 17–19); remove when that card lands
 unbounded bot_ask  # bounded: one turn, at most 8 rows (ADR-0034 §6.2) and the memories it used
 unbounded feed_leans  # bounded: at most 200 (the store's one read), one per kind of event, App and project a reader leaned (AJ-E3713)
 unbounded bot_find  # bounded: at most 500 turn ids (FIND_MAX), the find bar's matches

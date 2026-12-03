@@ -145,27 +145,6 @@ export async function botStop(ask: string): Promise<boolean> {
   return call("bot_stop", { ask });
 }
 
-/** ADR-0040 §6.3: starts a background job for the turn `turn` (the
- * user's Start on its confirm card); the job's id. The preview starts
- * none. */
-export async function botJobStart(turn: string): Promise<string | null> {
-  if (!hasLiveBackend()) {
-    note("bot_job_start", turn);
-    return null;
-  }
-  return call("bot_job_start", { turn });
-}
-
-/** ADR-0040 §6.4: stops the background job `job` by id; whether it was
- * live. */
-export async function botJobStop(job: string): Promise<boolean> {
-  if (!hasLiveBackend()) {
-    note("bot_job_stop", job);
-    return false;
-  }
-  return call("bot_job_stop", { job });
-}
-
 /** ADR-0040 §6.5: a run's steps, a page at a time (code-written lines,
  * never model text). The preview has none. */
 export async function botRunSteps(run: string, page: PageRequest = { cursor: null, limit: null }): Promise<Page<BotStepLineInfo>> {
