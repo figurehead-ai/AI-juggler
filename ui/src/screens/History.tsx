@@ -38,6 +38,7 @@ import { FacetChips, type FacetChip } from "../components/related/FacetChips";
 import { useBelongs } from "../components/related/local";
 import { NO_FILTERS, filtersOn, passesChosen, type FacetKind, type Filters } from "../components/related/order";
 import { chosenKey, useFacetNames, useFacets } from "../components/related/useFacets";
+import { UnlinkedHits } from "../components/usage/UnlinkedHits";
 
 /** History's filters, the related lists' chips (a project's tab: no Project). */
 const CHIPS: readonly FacetChip[] = [{ kind: "project", label: "Project" }, { kind: "app", label: "App" }, { kind: "tool", label: "Tool" }];
@@ -149,7 +150,6 @@ export function History({
   const host = useActionHost();
   const openSession = (id: string) => host.openSessionById?.(id);
   const all = useSessionRows(live ? [] : sessions, {}, openSession, Date.now());
-
   // A project's History tab leaves the keyboard on its tab (APG tabs).
   useEffect(() => void (fixedProject ? undefined : searchRef.current?.focus()), [fixedProject]);
   useEffect(() => {
@@ -183,7 +183,6 @@ export function History({
       window.clearTimeout(timer);
     };
   }, [query, live]);
-
   const archived = (session: InstanceInfo) => session.lifecycle === "archived";
   // The desktop app a closed session was last open in, for its mark's words.
   const places = useKnownPlaces();
@@ -380,6 +379,7 @@ export function History({
           groupOf={(row) => dayWords(row.last, Date.now())}
         />
       </ActionHostProvider>
+      <UnlinkedHits className="mt-6" hidden={Boolean(fixedProject) || list !== "ended" || query.trim() !== ""} />
       {replay && <ReplayDialog sessionId={replay.id} tool={replay.tool} onClose={() => setReplay(null)} />}
       {deleting && (
         <DeleteInstanceDialog
