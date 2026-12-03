@@ -1,10 +1,10 @@
 /**
- * 0.5.5 J20 (S9) — a terminal not shown is let go: the session page's
- * terminal (its Overview tab) is mounted while that tab shows, and gone
- * while another tab does (its scrollback with it); back on Overview, it
- * mounts again (and replays the session's output ring as it opens).
+ * 0.5.5 J20 (S9) — a terminal not shown is let go: a session page holds
+ * one terminal, its own; moving to another session lets the first one's
+ * go (its scrollback with it). A tab switch keeps it mounted, hidden
+ * (AJ-E1533's gate: instant, never replayed).
  */
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { RightInspector } from "./RightInspector";
 import type { InstanceInfo } from "../types/generated/InstanceInfo";
@@ -24,33 +24,35 @@ const session: InstanceInfo = {
   last_activity_ms: NOW - 1_000, machine_id: "this-mac", cwd: "/Users/dev/lab/cont", kind: "terminal", isolation_label: null, project_id: null, conversation_id: null,
 };
 
+function inspector(one: InstanceInfo) {
+  return (
+    <RightInspector
+      selection={{ kind: "instance", id: one.id }}
+      data={{ instance: one, project: null, account: null, provider: null, machineId: "this-mac" }}
+      sessions={[one]}
+      projects={[]}
+      accounts={[]}
+      profiles={[]}
+      terminalTitle="Lab · session"
+      freshness={{}}
+      now={NOW}
+      onOpenProject={() => {}}
+      onOpenSession={() => {}}
+      onLaunch={() => {}}
+      onStopped={() => {}}
+      onHandover={() => {}}
+      onNew={() => {}}
+    />
+  );
+}
+
 describe("J20 a terminal not shown is let go", () => {
-  it("is mounted on Overview only, and mounted again when Overview shows again", async () => {
-    render(
-      <RightInspector
-        selection={{ kind: "instance", id: session.id }}
-        data={{ instance: session, project: null, account: null, provider: null, machineId: "this-mac" }}
-        sessions={[session]}
-        projects={[]}
-        accounts={[]}
-        profiles={[]}
-        terminalTitle="Lab · session"
-        freshness={{}}
-        now={NOW}
-        onOpenProject={() => {}}
-        onOpenSession={() => {}}
-        onLaunch={() => {}}
-        onStopped={() => {}}
-        onHandover={() => {}}
-        onNew={() => {}}
-      />,
-    );
-    expect(await screen.findAllByTestId("instance-terminal")).toHaveLength(1);
-    const tabs = screen.getAllByRole("tab");
-    const other = tabs.find((tab) => tab.getAttribute("aria-selected") !== "true")!;
-    fireEvent.click(other);
-    expect(screen.queryAllByTestId("instance-terminal")).toHaveLength(0);
-    fireEvent.click(tabs.find((tab) => tab !== other && /overview/i.test(tab.textContent ?? ""))!);
-    expect(await screen.findAllByTestId("instance-terminal")).toHaveLength(1);
+  // A tab switch keeps it (AJ-E1533's gate: instant, never replayed); the
+  // page moving to another session lets the first one's go.
+  it("one terminal at a time: moving to another session lets the first one's go", async () => {
+    const view = render(inspector(session));
+    expect((await screen.findAllByTestId("instance-terminal")).map((one) => one.dataset.terminalId)).toEqual(["sess-term"]);
+    view.rerender(inspector({ ...session, id: "sess-other" }));
+    expect((await screen.findAllByTestId("instance-terminal")).map((one) => one.dataset.terminalId)).toEqual(["sess-other"]);
   });
 });

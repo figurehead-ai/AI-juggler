@@ -554,7 +554,7 @@ function InstanceOverview(props: PanelProps) {
         // R2: its 280 px floor is for the stacked page only; beside the
         // side column the page's height decides (`@4xl/session`).
         <Card className="min-h-[280px] flex-1 overflow-hidden bg-[#05070b] p-0 @4xl/session:min-h-0">
-          {props.visible ? <TerminalView id={terminalId} title={terminalTitle ?? session.account_label} status={session.status} rule={session.attention?.rule ?? null} /> : <div className="h-full" data-testid="terminal-away" />}
+          <TerminalView id={terminalId} title={terminalTitle ?? session.account_label} status={session.status} rule={session.attention?.rule ?? null} />
         </Card>
       );
       return (
