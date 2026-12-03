@@ -590,6 +590,10 @@ impl Run<'_, '_> {
     fn routes(&self) -> [Option<&'static str>; 3] {
         let reading = crate::features::bot::question::read(&self.goal.question);
         let mut routes: Vec<&'static str> = Vec::new();
+        // J22: a how-to question reads the user guide first.
+        if crate::features::bot::tools::guide::asks_how(&self.goal.question) {
+            routes.push("guide");
+        }
         if reading.usage.is_some() {
             routes.push("account_usage");
         }

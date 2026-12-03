@@ -9,12 +9,14 @@
 //! | [`feed`] | `feed_item`, `history` |
 //! | [`facts`] | D-160's `clock_env`, `machine_status`, `account_usage` |
 //! | [`count`] | 0.5.5 J16's `count`: how many, counted by code |
+//! | [`guide`] | 0.5.5 J22's `guide`: the user guide's sections |
 //! | [`app_reads`] | the app's `Reads`, over its read models |
 
 pub mod app_reads;
 pub mod count;
 pub mod facts;
 pub mod feed;
+pub mod guide;
 pub mod more;
 pub mod records;
 
@@ -41,6 +43,7 @@ pub fn contribute(registry: &mut ToolRegistry) -> Result<(), String> {
     registry.add(records::Pools)?;
     registry.add(facts::AccountUsage)?;
     registry.add(count::CountTool)?;
+    registry.add(guide::Guide)?;
     registry.add(facts::MachineStatusTool)?;
     registry.add(facts::ClockEnvTool)?;
     registry.add(more::SessionTurns)?;
