@@ -72,6 +72,8 @@ ALLOWED = (
     "crate::features::bot::general",
     "crate::features::bot::model",
     "crate::features::bot::tools",
+    # The report card's sentence to the user: words from its labels, no read.
+    "crate::features::bot::report_card::said",
     "crate::features::bot::agent",
     "crate::features::feed::dto",
     # ADR-0042 §6.2: the report preferences' closed sets and their pure

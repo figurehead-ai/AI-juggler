@@ -226,13 +226,7 @@ fn a_planned_job_reads_each_session_in_slices_then_writes() {
         crate::features::bot::tests::seed_session_at(&state, dir.path(), (id, name, "main"), None);
     }
     let fake = crate::features::bot::fake::Fake::new().planned();
-    let input = crate::features::bot::dto::BotAskInput {
-        question: "summarize what my sessions did".to_owned(),
-        scope: None,
-        again: None,
-        refs: Vec::new(),
-    };
-    let turn = crate::features::bot::commands::bot_ask_with(&state, &input, &fake).unwrap();
+    let turn = asked_planned(&state, "summarize what my sessions did", &fake);
     assert_eq!(
         turn.card,
         Some(crate::features::bot::dto::BotCard::BackgroundJob),
@@ -295,13 +289,7 @@ fn a_drafted_report_card_is_said_to_you() {
     crate::features::bot::run_turn::force_loop();
     let (_dir, state) = crate::features::bot::tests::state();
     let fake = crate::features::bot::fake::Fake::new().planned();
-    let input = crate::features::bot::dto::BotAskInput {
-        question: "Keep my reports short.".to_owned(),
-        scope: None,
-        again: None,
-        refs: Vec::new(),
-    };
-    let turn = crate::features::bot::commands::bot_ask_with(&state, &input, &fake).unwrap();
+    let turn = asked_planned(&state, "Keep my reports short.", &fake);
     let labels = match &turn.card {
         Some(crate::features::bot::dto::BotCard::ReportPrefs { labels, .. }) => labels.clone(),
         _ => Vec::new(),
@@ -318,4 +306,19 @@ fn a_drafted_report_card_is_said_to_you() {
             .starts_with("Here's the change, \u{201c}"),
         "spoken to you"
     );
+}
+
+/// `question` asked through the planned path on `fake`, with no chip.
+fn asked_planned(
+    state: &std::sync::Arc<crate::state::AppState>,
+    question: &str,
+    fake: &crate::features::bot::fake::Fake,
+) -> crate::features::bot::dto::BotTurnInfo {
+    let input = crate::features::bot::dto::BotAskInput {
+        question: question.to_owned(),
+        scope: None,
+        again: None,
+        refs: Vec::new(),
+    };
+    crate::features::bot::commands::bot_ask_with(state, &input, fake).unwrap()
 }
