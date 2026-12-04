@@ -106,7 +106,9 @@ function Files({ review }: { review: TurnReviewInfo }): JSX.Element {
 }
 
 /** The source, "This is wrong", and (D-172: never on the face) the model
- * that wrote the lines, as plain information inside the opened source. */
+ * that wrote the lines, as plain information once the source is opened:
+ * on the lines' own row, above the agent's words (J35: under the quote it
+ * read as if the model wrote them). */
 function AiFoot({ review, quote }: { review: TurnReviewInfo; quote: boolean }): JSX.Element | null {
   const [source, setSource] = useState(false);
   const [wrong, setWrong] = useState(false);
@@ -120,7 +122,9 @@ function AiFoot({ review, quote }: { review: TurnReviewInfo; quote: boolean }): 
   return (
     <div className="flex flex-col gap-2 border-t border-divider pt-2" data-testid="turn-review-ai">
       <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-label text-faint">
-        <span className="flex-1" />
+        <span className="min-w-0 flex-1">
+          {source && <span data-testid="turn-review-model">{REVIEW.model(ai.model)}</span>}
+        </span>
         {quote && ai.source && (
           <button type="button" aria-expanded={source} onClick={() => setSource((was) => !was)} className={link} data-testid="turn-review-source-toggle">
             {source ? REVIEW.hideWords : REVIEW.showWords}
@@ -141,7 +145,6 @@ function AiFoot({ review, quote }: { review: TurnReviewInfo; quote: boolean }): 
         <figure className="m-0" data-testid="turn-review-source">
           <figcaption className="text-label text-faint">{REVIEW.wordsLabel}</figcaption>
           <p className="mt-1 whitespace-pre-wrap text-meta text-ink-2">{ai.source}</p>
-          <p className="mt-1 text-label text-faint" data-testid="turn-review-model">{REVIEW.model(ai.model)}</p>
         </figure>
       )}
     </div>

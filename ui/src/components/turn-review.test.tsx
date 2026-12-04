@@ -131,7 +131,12 @@ describe("AJ-E3820 R2 — the Beta's lines", () => {
     fireEvent.click(within(foot).getByTestId("turn-review-source-toggle"));
     expect(screen.getByTestId("turn-review-source").textContent).toContain("Switched the dunnock export to stream rows instead of building one big list");
     // Opened, the model that wrote the lines, as plain information.
-    expect(screen.getByTestId("turn-review-model").textContent).toMatch(/^Apple.s on-device model, on this Mac\.$/u);
+    const model = screen.getByTestId("turn-review-model");
+    expect(model.textContent).toMatch(/^Apple.s on-device model, on this Mac\.$/u);
+    // J35: with the lines it wrote, above the agent's words, not under them.
+    const source = screen.getByTestId("turn-review-source");
+    expect(source.contains(model)).toBe(false);
+    expect(model.compareDocumentPosition(source) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     fireEvent.click(within(foot).getByTestId("turn-review-wrong"));
     expect(screen.getByTestId("turn-review-wrong-kept").textContent).toContain("Marked wrong, kept on");
     expect(window.__AIJ_REVIEW_WRONG__).toEqual(["t-stream"]);

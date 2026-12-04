@@ -11,8 +11,9 @@
  * D-172: no AI label and no "Summary by", and nothing about the model on
  * the card's face (the eye check, 2026-12-04: "✧ <model>" under every
  * line was the AI label again under another name). The model is plain
- * information inside Show its words, as Bot's answers keep theirs in
- * their opened status line.
+ * information shown with Show its words, as Bot's answers keep theirs in
+ * their opened status line: on the summary's own row, above the agent's
+ * words (J35), never under the quote.
  *
  * The agent's own words are one tap away ("Show its words"), and stand in
  * the line's place when every draft was refused. Asked once the post is
@@ -34,9 +35,8 @@ const lineOnce = onceByTurn(feedLine, (got) => got.state === "shown" || got.stat
 
 const LINK = "rounded text-label text-muted outline-none hover:text-ink hover:underline focus-visible:ring-1 focus-visible:ring-accent/60";
 
-/** `model`: the model that wrote the line above, as plain information
- * under the agent's words (D-172), only once they're opened. */
-function Words({ text, label, model }: { text: string; label: string; model?: string | null }): JSX.Element {
+/** The agent's words, quoted under their label. */
+function Words({ text, label }: { text: string; label: string }): JSX.Element {
   return (
     <figure className="m-0" data-testid="feed-summary-words">
       <figcaption className="text-label text-faint">{label}</figcaption>
@@ -44,11 +44,6 @@ function Words({ text, label, model }: { text: string; label: string; model?: st
       <div className="mt-1 text-meta">
         <ClampedQuote text={text} who={label} />
       </div>
-      {model && (
-        <p className="mt-1 text-label text-faint" data-testid="feed-summary-model">
-          {REVIEW.model(model)}
-        </p>
-      )}
     </figure>
   );
 }
@@ -70,8 +65,13 @@ function Line({ info, inline = false }: { info: FeedLineInfo; inline?: boolean }
         </p>
       )}
       <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-label text-faint">
-        {/* D-157: on by default, never a Beta chip; D-172: nothing about the model here. */}
-        <span className="flex-1" />
+        {/* D-157: on by default, never a Beta chip. D-172: the model is
+            named only once Show its words is open, as plain information on
+            the summary's own row, so it reads as the line's (J35: under the
+            quote it read as if the model wrote the agent's words). */}
+        <span className="min-w-0 flex-1">
+          {words && info.model && <span data-testid="feed-summary-model">{REVIEW.model(info.model)}</span>}
+        </span>
         {info.excerpt && (
           <button type="button" aria-expanded={words} onClick={() => setWords((was) => !was)} className={LINK} data-testid="feed-summary-words-toggle">
             {words ? REVIEW.hideWords : REVIEW.showWords}
@@ -88,7 +88,7 @@ function Line({ info, inline = false }: { info: FeedLineInfo; inline?: boolean }
           </button>
         )}
       </div>
-      {words && info.excerpt && <Words text={info.excerpt} label={REVIEW.summaryWords} model={info.model} />}
+      {words && info.excerpt && <Words text={info.excerpt} label={REVIEW.summaryWords} />}
     </div>
   );
 }

@@ -64,7 +64,13 @@ describe("AJ-E3831 — the feed's AI summary on a finished turn's post", () => {
     expect(screen.queryByTestId("feed-summary-words")).toBeNull();
     fireEvent.click(screen.getByTestId("feed-summary-words-toggle"));
     expect(screen.getByTestId("feed-summary-words").textContent).toContain(SHOWN.excerpt!);
-    expect(screen.getByTestId("feed-summary-model").textContent).toBe("Apple's on-device model, on this Mac.");
+    const model = screen.getByTestId("feed-summary-model");
+    expect(model.textContent).toBe("Apple's on-device model, on this Mac.");
+    // J35: the model goes with the summary line, above the agent's words,
+    // never under the quote (where it read as the quote's author).
+    const words = screen.getByTestId("feed-summary-words");
+    expect(words.contains(model)).toBe(false);
+    expect(model.compareDocumentPosition(words) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     fireEvent.click(screen.getByTestId("feed-summary-wrong"));
     await waitFor(() => expect(window.__AIJ_FEED_LINE_WRONG__).toEqual(["t1"]));
     expect(screen.getByTestId("feed-summary-wrong-kept")).toBeTruthy();
