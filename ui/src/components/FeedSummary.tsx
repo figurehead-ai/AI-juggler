@@ -5,8 +5,11 @@
  * runs it (D-157); switched off ("AI summaries in the feed" in Settings ›
  * AI › Models), nothing here shows or runs.
  *
- *   [AI] Partly done: added the priority option · open: calendar sync
- *   Summary by Apple's on-device model   Show its words · This is wrong
+ *   Partly done: added the priority option · open: calendar sync
+ *   ✦ Apple's on-device model   Show its words · This is wrong
+ *
+ * D-172: no AI label and no "Summary by": the model is named as plain
+ * information (`ModelName`), as Bot's answers and reports name theirs.
  *
  * The agent's own words are one tap away ("Show its words"), and stand in
  * the line's place when every draft was refused. Asked once the post is
@@ -21,6 +24,19 @@ import { REVIEW } from "../lib/review-words";
 import { onceByTurn } from "../lib/turn-asks";
 import { useNear } from "./TurnReview";
 import { ClampedQuote } from "./ClampedQuote";
+import { IconSparkle } from "./bot/bot-icons";
+
+/** D-172: the model that wrote a line, as plain information (its name,
+ * the mark Bot's answers and reports give theirs); never "Summary by" or
+ * an AI label. */
+export function ModelName({ model, testId }: { model: string; testId: string }): JSX.Element {
+  return (
+    <span className="inline-flex items-center gap-1" data-testid={testId}>
+      <IconSparkle width={12} height={12} aria-hidden="true" />
+      {model}
+    </span>
+  );
+}
 
 /** AJ-E805 R3: a turn's summary, asked once (an answer saying why there
  * is none yet is asked again). */
@@ -57,8 +73,8 @@ function Line({ info, inline = false }: { info: FeedLineInfo; inline?: boolean }
         </p>
       )}
       <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-label text-faint">
-        {/* D-157: on by default: a plain attribution, never a Beta chip. */}
-        {info.model && <span>{REVIEW.summaryBy(info.model)}</span>}
+        {/* D-157: on by default, never a Beta chip; D-172: the model as plain information. */}
+        {info.model && <ModelName model={info.model} testId="feed-summary-model" />}
         <span className="flex-1" />
         {info.excerpt && (
           <button type="button" aria-expanded={words} onClick={() => setWords((was) => !was)} className={LINK} data-testid="feed-summary-words-toggle">

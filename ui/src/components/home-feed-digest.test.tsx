@@ -189,8 +189,9 @@ describe("D-157 — a digest line the model wrote", () => {
     expect(tagged.textContent).not.toContain("Beta");
     expect(within(second!).queryByTestId("digest-line-ai")).toBeNull();
     expect(within(second!).queryByText("This is wrong")).toBeNull();
-    // Whose they are, said once and plainly; no Beta anywhere on the post.
-    expect(getByTestId("digest-ai-by").textContent).toBe("Summary by Apple's on-device model");
+    // The model, said once as plain information (D-172: no "Summary by"); no Beta anywhere on the post.
+    expect(getByTestId("digest-ai-by").textContent).toBe("Apple's on-device model");
+    expect(getByTestId("feed-digest").textContent).not.toContain("Summary by");
     expect(getByTestId("feed-digest").textContent).not.toContain("Beta");
     fireEvent.click(getByTestId("digest-line-wrong"));
     expect(window.__AIJ_DIGEST_LINE_WRONG__).toEqual(["d:7:s-sync"]);

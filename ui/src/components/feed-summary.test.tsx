@@ -53,7 +53,9 @@ describe("AJ-E3831 — the feed's AI summary on a finished turn's post", () => {
     feed();
     expect((await screen.findByTestId("feed-summary-line")).textContent).toBe(SHOWN.line);
     const summary = screen.getByTestId("feed-summary");
-    expect(summary.textContent).toContain("Summary by Apple's on-device model");
+    // D-172: the model as plain information, never "Summary by" or an AI label.
+    expect(screen.getByTestId("feed-summary-model").textContent).toBe("Apple's on-device model");
+    expect(summary.textContent).not.toMatch(/Summary by|Written by AI/u);
     expect(summary.textContent).not.toContain("Beta");
     expect(within(summary).queryByText("AI")).toBeNull();
     expect(summary.textContent).toContain("This is wrong");

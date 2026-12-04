@@ -10,9 +10,10 @@
  *        [▣] docs · finished · tests passed (52)
  *        and 2 more agents · 3 quiet
  *
- * D-157: a line the model wrote (where an engine runs the digest job) is
- * tagged AI, with "This is wrong" and its Undo beside it; under the lines,
- * once, which model wrote them ("Summary by Apple's on-device model").
+ * D-157: a line the model wrote (where an engine runs the digest job) has
+ * "This is wrong" and its Undo beside it; under the lines, once, the model
+ * that wrote them as plain information ("✦ Apple's on-device model";
+ * D-172: no AI label, no "Summary by").
  *
  * Calm (D-126): normal ink, no amber or red, even for a need (its loud
  * copy is the pinned zone's, D-117). Each name opens its session. The
@@ -30,6 +31,7 @@ import { REVIEW } from "../lib/review-words";
 import { digestLineWrong } from "../lib/ipc/digest-line";
 import { IconJuggler } from "./icons";
 import { POST } from "./HomeFeedParts";
+import { ModelName } from "./FeedSummary";
 import { digestHeader, digestLineWords, digestMoreWords, exactWhen } from "../lib/feed-words";
 
 /** AJ-E3713 R4: the digest's header as its story's first line. */
@@ -138,10 +140,10 @@ export function HomeFeedDigest({ item, digest, when, pos, rowKey, onOpen, live =
         <ul id={`${id}-lines`} className="mt-1 flex flex-col gap-1" data-testid="digest-lines">
           {shown.map((line) => <Line key={line.session_id} digest={item.id} line={line} name={now.get(line)?.name ?? names.get(line) ?? line.name} now={now.get(line) ?? null} onOpen={onOpen} />)}
         </ul>
-        {/* D-157: whose the AI lines are, said once, plainly; never a Beta chip. */}
+        {/* D-157: the model that picked the lines, said once, never a Beta chip; D-172: as plain information. */}
         {digest.model && shown.some((line) => line.picked) && (
-          <p className="text-label text-faint" data-testid="digest-ai-by">
-            {REVIEW.summaryBy(digest.model)}
+          <p className="text-label text-faint">
+            <ModelName model={digest.model} testId="digest-ai-by" />
           </p>
         )}
         {more && (
