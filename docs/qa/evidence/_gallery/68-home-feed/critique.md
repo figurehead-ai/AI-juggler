@@ -1,4 +1,4 @@
-<!-- captures: 6d477aad843a -->
+<!-- captures: 35d652cbba18 -->
 # 68-home-feed: Home's two columns and its activity feed (D-118): pinned needs, the narrated stream with rollups and the away digest, Your apps and Runway by account, at 1024, 1280, 1440 and stacked, each section folded, empty and flooded
 
 Design critique (D-57, AJ-E2814), against the approved home-feed design (2026-11-14) and its mock (`AIJuggler-design-refs/calm-ui/home-feed/`).
@@ -240,3 +240,5 @@ Re-captured from a clean export of 0fd6b8528, both themes; the frames that chang
 | 19 | Rich-mode colour | 4 | Unchanged colour; calm. |
 
 The other lines are as the sections above scored them.
+
+**0.5.5: renamed captures removed.** The four *-stacked-1120-rail-open states (both themes) are gone: at 1120 with the rail open, Home is narrow now. The right column folds to its edge beside the feed and is never stacked under it (AJ-E2114 R2, H17). The spec writes those states as *-narrow-1120-rail-open. Git history keeps the stacked ones.

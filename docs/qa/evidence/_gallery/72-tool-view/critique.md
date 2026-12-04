@@ -1,4 +1,4 @@
-<!-- captures: 016f5dbc9ebb -->
+<!-- captures: f0a208a56431 -->
 # 72-tool-view: a tool's own page (its Overview, and its Apps, Sessions, Projects and Pools tabs), and the tool's header menu
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design passes.
@@ -23,3 +23,5 @@ Re-captured on 0.5.1; only the shared chrome changed in these screens. The rail'
 ## 0.5.1 final round (2026-11-24)
 
 Re-captured once on the release HEAD after the last fixes. What changed: The lens switch's chosen segment is a solid fill; rail rows carry a model mark where the model changed (F77). Every state was compared with its last capture (the sweep's pixel diff, a Sonnet checker opening base, head and diff; Opus checked each suspect: none broken). Scores unchanged.
+
+**0.5.5: retired captures removed.** header-menu-* (1024 and 1280, both themes) are gone: no test has taken them since 0.5.4's H28, and the family's spec captures only the tool view's overview. Git history keeps them.

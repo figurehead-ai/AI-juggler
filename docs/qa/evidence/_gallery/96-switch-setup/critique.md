@@ -1,4 +1,4 @@
-<!-- captures: 6faa59231964 -->
+<!-- captures: 860e93ddf8ca -->
 # 96-switch-setup: what the other account is missing before you switch, and how to set it up
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design passes.
@@ -58,3 +58,5 @@ Re-captured after F53 (only where-narrow changed, at its top bar); every state o
 Lowest: 3 (line 18), logged as F69.
 
 **Fixed after the critique (F69), re-captured:** where-done-desktop is unchanged (the preview's app shows it open); the new where-done-sent (both themes) is the same done step when the app took the copy but didn't show it open: Where "Sent to Claude app · Personal" in the plain tone (no green tick), the sentence, and Open in Claude app · Personal as a secondary. Lowest now: 4.
+
+**0.5.5: a retired capture removed.** where-no-desktop-* (both themes) is gone. AJ-E213 (e4fa73d8f) replaced the confirm step's Desktop and CLI cards with one read-only line, and the row you pick decides where the session continues, so there is no greyed Desktop card left to show. AJ-E2801's manifest cites it at its commit, and git history keeps it.

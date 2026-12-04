@@ -1,4 +1,4 @@
-<!-- captures: 67b1ae99adde -->
+<!-- captures: e02906051c4c -->
 # 97-pool-canvas: the Pools screen and a pool's canvas
 
 Design critique (D-57, AJ-E2814) against the reference screens: the row menus (77-menus), the rail's order menu, Usage and Processes. The baseline note says what changed on purpose; this says whether it is good.
@@ -169,3 +169,5 @@ list-names-1280x800 and -1024x700, dark and light, opened by eye (2026-12-04). T
 - Good: no name is cut to a letter any more (was "Pl…", "F"). At 1280 four of six names read whole and the two long ones keep most of their words ("Review the checkou…", "Spike: payment sandb…"). Every state word reads whole, in its colour ("Asks you" amber). The tool's mark, the time and the role menu each line up in one column, and the role column holds Reviewer and Observer as well as the shown Lead and Member. Nothing spills off a row. Both themes read the same.
 - Weak: at 1024 five of six names are cut ("Fix the cart t…", "Checkout co…", "Review the …", "Tax rules rese…", "Spike: payme…"), so telling members apart takes the hover or the second line. Where a name is cut, its "· State" keeps a gap after the ellipsis ("Spike: payme…  · Ended"), which reads as a separate column. The times ("just now", "2 min ago", "5 h ago") are still in the monospace face, as in list-1280x800.
 - Score: works; the H44 fix holds. Pass, with the Weak items above for a later polish (a name could take the role menu's room on a narrow row, the role shown as its icon).
+
+**0.5.5: retired captures removed.** new-pool-1280x800-* (the removed "by hand" path) and new-pool-roles-* (the old four-step wizard) are gone: no spec writes them. The wizard's steps are new-pool-<step>-*. AJ-E2807's manifest cites new-pool-1280x800 at its commit, and git history keeps them.

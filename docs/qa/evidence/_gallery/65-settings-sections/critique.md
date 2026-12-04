@@ -1,4 +1,4 @@
-<!-- captures: b71b57fe521a -->
+<!-- captures: e116902a1d17 -->
 # 65-settings-sections: every Settings section (General, Desktop apps, Accounts, Sessions, Switching, Agent access, Notifications, Privacy, Your Macs, Advanced)
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design fixes.
@@ -38,3 +38,5 @@ Re-captured on the host from a clean export of HEAD (the shared tree held anothe
 | 19 | Rich-mode colour | 4 | Before (42aab7661): 2, monochrome rows, bare checkboxes, a dot or a ✓ alone for chosen. Now every row and choice its icon, on and chosen in the accent's soft step, chosen a fill. |
 
 The other lines are as the 0.5.1 critique scored them (unchanged by this work; lowest 4).
+
+**0.5.5: retired captures removed.** cleanup-, fleet-, packs- and renewal-1280x800 (both themes) are gone: Settings has no such panes any more, and the spec captures exactly the panes it has (capture.spec.ts `PANE_IDS`). Git history keeps them.

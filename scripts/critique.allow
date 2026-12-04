@@ -3,5 +3,3 @@
 # A family whose captures change (staged or committed) leaves this list
 # with its own docs/qa/evidence/_gallery/<family>/critique.md, stamped by
 # `scripts/critique_check.py --stamp <family>`.
-10-processes 40e444d9fc63
-19-cleanup 35d7b7692ced
