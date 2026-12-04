@@ -483,6 +483,11 @@ fn check_part(
         text: super::written::cite_marks_out(&part.text, &part.cites),
         cites: part.cites.clone(),
     };
+    // 0.5.5 (the round showed "… at 12:18 AM.”."): every quote opened and
+    // closed in turn, as Bot's other answers are checked.
+    if !super::check::well_quoted(&part.text) {
+        return Err(Refused("shape".to_owned()));
+    }
     if !super::general::plain(&part.text, &[]) {
         return Err(Refused("shape".to_owned()));
     }

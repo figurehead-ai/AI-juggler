@@ -177,6 +177,8 @@ fn only_what_code_found_is_shown() {
         "\u{201c}work\u{201d} is not out of usage.",
         "\u{201c}work\u{201d} has the most room.",
         "All your accounts are out of usage.",
+        // 0.5.5's round: a stray closing quote is never shown.
+        "\u{201c}work\u{201d} is out of usage.\u{201d}.",
     ] {
         assert!(
             check(
