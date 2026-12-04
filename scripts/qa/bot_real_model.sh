@@ -23,7 +23,8 @@
 # 2026-12-03 amendment; it turns on by default only when they all pass;
 # the count is reported either way) and the capability-coverage matrix
 # (features::bot::matrix, about a hundred and twenty cells), each cell
-# one JSON line and a count.
+# one JSON line and a count; and every question 0.5.5's accuracy round
+# failed, verbatim, on both shipped paths (real_model_tests::quality).
 #
 # 0.5.5 (D-157's accuracy round, AJ-E3805 R5 and AJ-E3819 R8): with
 # --round it asks the round's sets instead (real_model_tests::quality: the
@@ -79,7 +80,8 @@ AIJ_APPLE_AI_HELPER="$helper" scripts/heavy.sh cargo test --offline --locked -p 
   features::bot::real_model_tests::bot_counts_every_kind_on_the_real_model \
   features::reports::real_model_tests::bot_writes_checked_reports_on_the_real_model \
   features::bot::real_model_tests::bot_answers_the_gate_through_the_agent_path_on_the_real_model \
-  features::bot::real_model_tests::bot_answers_the_capability_matrix_on_the_real_model >"$log" 2>&1
+  features::bot::real_model_tests::bot_answers_the_capability_matrix_on_the_real_model \
+  features::bot::real_model_tests::quality::bot_answers_the_rounds_misses_on_the_real_model >"$log" 2>&1
 status=$?
 set -e
 {
@@ -134,8 +136,8 @@ PY
   # bot_agent's default for planned models follows this line.
   echo "agent-path: $(head -1 <<<"$agent")"
   tail -n +2 <<<"$agent"
-  if [[ $status -eq 0 ]] && grep -q 'test result: ok. 6 passed' "$log" && [[ "$agent" == ok* ]]; then
-    echo "PASS twenty-six real answers from the model (3+5, the model's name, the sessions and what needs you cited, a plain reply to nonsense; the time, the day, this computer's memory and load from the facts; out of usage, the most room and the weekly reset from the Account rows, cited; fourteen counts, each kind's number as code counted it; Bot reports for a day of the synthetic fleet, single-shot: every shown sentence checked and cited inside its window, most posted; only web-app, none before 9 and failures first followed; the three-week log derived exactly and the cared-about project first in 9 of 10)"
+  if [[ $status -eq 0 ]] && grep -q 'test result: ok. 7 passed' "$log" && [[ "$agent" == ok* ]]; then
+    echo "PASS twenty-six real answers from the model (3+5, the model's name, the sessions and what needs you cited, a plain reply to nonsense; the time, the day, this computer's memory and load from the facts; out of usage, the most room and the weekly reset from the Account rows, cited; fourteen counts, each kind's number as code counted it; Bot reports for a day of the synthetic fleet, single-shot: every shown sentence checked and cited inside its window, most posted; only web-app, none before 9 and failures first followed; the three-week log derived exactly and the cared-about project first in 9 of 10; the 0.5.5 round's sixteen failed questions on both paths and its two recall questions)"
   else
     echo "FAIL $(head -1 <<<"$agent") $(grep -m1 -A6 'not real answers' "$log" | tr '\n' ' ' | cut -c1-400)"
   fi

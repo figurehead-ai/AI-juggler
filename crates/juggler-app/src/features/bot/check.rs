@@ -1349,6 +1349,10 @@ fn names_by_author(cited: &[&BotRowInfo]) -> (Vec<String>, Vec<Vec<String>>) {
     (memory_words, agent_names)
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "one sentence's rules in order: cites, acting, negation, quantifier, names, numbers and figures, then each word"
+)]
 fn check_part(
     part: &BotWrittenPart,
     rows: &[BotRowInfo],
@@ -1422,9 +1426,7 @@ fn check_part(
         .collect();
     check_numbers(&cited, all_cited, &rest, &sentence, question_numbers)?;
     // 0.5.5: a record's figure said only of that record, named quoted or not.
-    if !own && !names_free {
-        super::bind::figures_bound(&part.text, &cited)?;
-    }
+    super::bind::figures_bound(&part.text, &cited, own || names_free)?;
     // G45: each state word of the records it is said of.
     let owners = word_owners(&part.text, &cited, sentence.len());
     for (i, word) in sentence.iter().enumerate() {

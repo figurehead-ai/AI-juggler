@@ -117,14 +117,16 @@ fn held(row: &BotRowInfo) -> [Option<u64>; 2] {
 
 /// Each measured figure in `text` is the own figure of the cited record
 /// named nearest to it (see the module); a figure no named record holds
-/// is refused.
+/// is refused. Bot's answers only: with `free` (a feed line's or a turn
+/// review's own-words check, whose records are an agent's words) nothing
+/// is bound.
 ///
 /// # Errors
 ///
 /// [`Refused::Number`] naming the figure.
-pub(super) fn figures_bound(text: &str, cited: &[&BotRowInfo]) -> Result<(), Refused> {
+pub(super) fn figures_bound(text: &str, cited: &[&BotRowInfo], free: bool) -> Result<(), Refused> {
     let named = mentions(text, cited);
-    if named.is_empty() {
+    if free || named.is_empty() {
         return Ok(());
     }
     for (n, start, end) in figures(text) {
@@ -169,26 +171,37 @@ mod tests {
         let team = account("team-a", 85);
         let cited = [&work, &team];
         assert_eq!(
-            figures_bound("20% of team-a's 5-hour window is used.", &cited),
+            figures_bound("20% of team-a's 5-hour window is used.", &cited, false),
             Err(Refused::Number("20".into()))
         );
         assert_eq!(
-            figures_bound("85% of team-a's 5-hour window is used.", &cited),
+            figures_bound("85% of team-a's 5-hour window is used.", &cited, false),
             Ok(())
         );
         assert_eq!(
-            figures_bound("“team-a” has used 85% of its window; “work” 20 %.", &cited),
+            figures_bound(
+                "“team-a” has used 85% of its window; “work” 20 %.",
+                &cited,
+                false
+            ),
             Ok(())
         );
         assert_eq!(
-            figures_bound("“work” has used 85 percent of its window.", &cited),
+            figures_bound("“work” has used 85 percent of its window.", &cited, false),
             Err(Refused::Number("85".into()))
         );
         assert_eq!(
-            figures_bound("“work” resets on Sunday at 12:40 AM, 3 December.", &cited),
+            figures_bound(
+                "“work” resets on Sunday at 12:40 AM, 3 December.",
+                &cited,
+                false
+            ),
             Ok(())
         );
         // No record named: the check's own rule stands.
-        assert_eq!(figures_bound("One window is 20% used.", &cited), Ok(()));
+        assert_eq!(
+            figures_bound("One window is 20% used.", &cited, false),
+            Ok(())
+        );
     }
 }

@@ -609,6 +609,11 @@ const ORDER_WORDS: &[&str] = &[
     "zuerst", "zuletzt", "neueste", "älteste",
 ];
 
+/// A count, or a whole list of one kind (code's, as a count's).
+fn counts(words: &[String], lower: &str, reading: &Reading) -> bool {
+    asks_count(words, lower) || asks_list(words, reading)
+}
+
 /// 0.5.5: "list my pools": a list of a kind, nothing narrowing it, is
 /// code's whole list (the count's), so every one is named and no other
 /// kind is (the round listed tasks for pools, and two of three tasks).
@@ -1220,8 +1225,7 @@ pub fn read(text: &str) -> Reading {
         .cloned()
         .collect();
     read_environment(&mut reading, &words, text);
-    reading.count =
-        !reading.environment && (asks_count(&words, &lower) || asks_list(&words, &reading));
+    reading.count = !reading.environment && counts(&words, &lower, &reading);
     let asks_anything = !reading.states.is_empty()
         || reading.kinds.any()
         || reading.when != When::Any

@@ -345,14 +345,11 @@ pub fn started_order(question: &str, world: &World, lang: BotLang) -> Option<Dir
     } else {
         timed.max_by_key(|(t, _)| *t)
     };
-    let (t, row) = match pick {
-        Some(found) => found,
-        None => {
-            return Some(Direct {
-                rows: Vec::new(),
-                sentence: format!("You have no {}.", noun(kind, true)),
-            });
-        }
+    let Some((t, row)) = pick else {
+        return Some(Direct {
+            rows: Vec::new(),
+            sentence: format!("You have no {}.", noun(kind, true)),
+        });
     };
     let verb = if kind == Kind::Session {
         "started"

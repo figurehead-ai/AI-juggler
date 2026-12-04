@@ -236,7 +236,6 @@ impl TypedTool for GetRecord {
         }
         let world = cx.reads.world()?;
         Ok(match issued.kind {
-            RefKind::Session | RefKind::Task | RefKind::Account => ToolOutput::default(),
             RefKind::Memory => {
                 let memories = cx.reads.memories("")?;
                 let row = memories
@@ -267,7 +266,9 @@ impl TypedTool for GetRecord {
                 line,
             ),
             RefKind::Pool => pool_output(&world, &issued.id, &issued.name, PAGE, line),
-            RefKind::FeedItem => ToolOutput::default(),
+            RefKind::Session | RefKind::Task | RefKind::Account | RefKind::FeedItem => {
+                ToolOutput::default()
+            }
         })
     }
 }

@@ -287,14 +287,14 @@ pub fn session_row<S: BuildHasher>(
     }
 }
 
+/// Each pool's name on screen and its project's id, by the pool's id.
+type PoolNames<S> = HashMap<String, (String, Option<String>), S>;
+
 /// A task's row: its pool by the name on screen, its project, its need
 /// by Home's rule.
 fn task_row<S: BuildHasher, T: BuildHasher>(
     task: &juggler_core::storage::Task,
-    (pools, projects): (
-        &HashMap<String, (String, Option<String>), S>,
-        &HashMap<String, String, T>,
-    ),
+    (pools, projects): (&PoolNames<S>, &HashMap<String, String, T>),
     task_needs: &HashMap<String, &'static str>,
     removed: &mut Vec<String>,
 ) -> BotRowInfo {

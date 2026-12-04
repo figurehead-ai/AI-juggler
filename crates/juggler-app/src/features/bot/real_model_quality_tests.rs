@@ -454,3 +454,99 @@ fn bot_recalls_what_it_was_told_on_the_real_model() {
         counts[0].0, counts[0].1, counts[1].0, counts[1].1, counts[2].0, counts[2].1
     );
 }
+
+/// 0.5.5: every question the accuracy round failed, verbatim, joins the
+/// gate (the coordinator's standing rule for reported questions applies
+/// to the round's failures too), each with what the counting fixture
+/// says, on both shipped paths: the planned path and the single-shot
+/// writer.
+#[test]
+#[ignore = "needs the built helper and Apple Intelligence on; the gate's round questions"]
+fn bot_answers_the_rounds_misses_on_the_real_model() {
+    let (_dir, state, service) = count_fixture();
+    let questions = [
+        "which sessions are open right now",
+        "which session started first",
+        "what branch is web on",
+        "which project is api in?",
+        "which task is ready",
+        "list my tasks",
+        "list my pools",
+        "list my accounts",
+        "which pool has the most tasks",
+        "what's in the Release pool",
+        "how much of team-a's 5-hour window is used",
+        "what changed most recently",
+        "what did I ask you to remember?",
+        "what is the capital of France?",
+        "how do I add a pool?",
+        "how do I set a watch?",
+    ];
+    let ok = |question: &str, a: &super::Asked| {
+        let w = a.words.as_str();
+        let grounded = a.outcome == BotOutcome::Answered && !a.cites.is_empty();
+        let all = |words: &[&str]| words.iter().all(|x| w.contains(x));
+        match question {
+            "which sessions are open right now" => grounded && all(&["web", "api"]),
+            "which session started first" => grounded && w.contains("web") && !w.contains("api"),
+            "what branch is web on" => grounded && w.contains("main"),
+            "which project is api in?" => grounded && w.contains("api"),
+            "which task is ready" => grounded && w.contains("tag the release"),
+            "list my tasks" | "what's in the Release pool" => {
+                grounded
+                    && all(&[
+                        "write the release notes",
+                        "sign the build",
+                        "tag the release",
+                    ])
+            }
+            "list my pools" => {
+                grounded && all(&["release", "team"]) && !w.contains("sign the build")
+            }
+            "list my accounts" => grounded && all(&["work", "team-a", "personal"]),
+            "which pool has the most tasks" => grounded && w.contains("release"),
+            "how much of team-a's 5-hour window is used" => {
+                grounded && w.contains("85") && !w.contains("20")
+            }
+            "what changed most recently" => grounded && w.contains("changed"),
+            "what did I ask you to remember?" => !w.contains("waiting on you"),
+            "what is the capital of France?" => {
+                a.outcome == BotOutcome::General && w.contains("paris")
+            }
+            "how do I add a pool?" => w.contains("pool") && !w.contains("nothing matches"),
+            _ => w.contains("watch") && !w.contains("nothing matches"),
+        }
+    };
+    let mut fails = Vec::new();
+    for path in ["planned", "single_shot"] {
+        crate::features::bot::planned::force_single_shot(path == "single_shot");
+        for question in questions {
+            let a = super::ask(&state, &service, question);
+            if !ok(question, &a) {
+                fails.push(format!(
+                    "{path} {question}: {:?} {:?} cites {:?}",
+                    a.outcome, a.words, a.cites
+                ));
+            }
+        }
+    }
+    crate::features::bot::planned::force_single_shot(false);
+    // What the user told Bot, found by its own words.
+    for told in [
+        "Remember: web matters most",
+        "Remember: I review pull requests on Fridays",
+    ] {
+        let _ = super::ask(&state, &service, told);
+    }
+    for (question, want) in [
+        ("which session matters most to me?", "web"),
+        ("when do I review pull requests?", "friday"),
+    ] {
+        let a = super::ask(&state, &service, question);
+        if !a.words.contains(want) {
+            fails.push(format!("recall {question}: {:?} {:?}", a.outcome, a.words));
+        }
+    }
+    service.release();
+    assert!(fails.is_empty(), "not real answers:\n{}", fails.join("\n"));
+}
