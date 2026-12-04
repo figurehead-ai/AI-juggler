@@ -350,5 +350,8 @@ export const BOT_AI = {
   answers: (n: number) => (n === 1 ? "1 answer" : `${n} answers`),
   tokensIn: (count: string) => `${count} tokens in`,
   tokensOut: (count: string) => `${count} out`,
+  /** AJ-E3819 R2: Bot's memory has one place, Bot's own page. */
+  memories: "What Bot remembers",
+  memoriesWhere: "see, edit or forget it in Bot",
 };
 

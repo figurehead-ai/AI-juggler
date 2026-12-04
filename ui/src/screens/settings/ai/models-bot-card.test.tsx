@@ -56,6 +56,24 @@ describe("AJ-E3826 R1: the Bot's AI card", () => {
     expect(within(card).queryByRole("radio")).toBeNull();
   });
 
+  it("AJ-E3819 R2: links to What Bot remembers on Bot's page, holding no list of its own", async () => {
+    await show(STATES.inuse!);
+    const card = screen.getByTestId("models-bot");
+    const line = within(card).getByTestId("models-bot-memories");
+    expect(line.textContent).toBe("What Bot remembers · see, edit or forget it in Bot");
+    const screens: string[] = [];
+    let memories = 0;
+    const onScreen = (event: Event) => screens.push((event as CustomEvent<{ id: string }>).detail.id);
+    const onMemories = () => { memories += 1; };
+    window.addEventListener("aij:open-screen", onScreen);
+    window.addEventListener("aij:bot-memories", onMemories);
+    await act(async () => fireEvent.click(within(line).getByRole("button", { name: "What Bot remembers" })));
+    await waitFor(() => expect(memories).toBe(1));
+    expect(screens).toEqual(["bot"]);
+    window.removeEventListener("aij:open-screen", onScreen);
+    window.removeEventListener("aij:bot-memories", onMemories);
+  });
+
   it("failed: why and the fix in one line, the warning's mark, never a fill", async () => {
     await show(STATES.failed!);
     const state = await screen.findByTestId("models-bot-state");
