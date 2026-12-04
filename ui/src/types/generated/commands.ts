@@ -1106,10 +1106,10 @@ export interface Commands {
   projects_list: { args: Record<string, never>; result: ProjectInfo[] };
   /** Write features::projects::mark::projects_mark_set */
   projects_mark_set: { args: { projectId: string; choice: MarkChoice }; result: void };
-  /** Read features::providers::commands::providers_capabilities */
-  providers_capabilities: { args: Record<string, never>; result: ProviderCapabilityInfo[] };
   /** Read features::projects::commands::projects_page */
   projects_page: { args: { words?: string | null; page: PageRequest }; result: Page<ProjectInfo> };
+  /** Read features::providers::commands::providers_capabilities */
+  providers_capabilities: { args: Record<string, never>; result: ProviderCapabilityInfo[] };
   /** Write features::providers::commands::providers_discover */
   providers_discover: { args: Record<string, never>; result: ProviderInstallInfo[] };
   /** Read features::harnesses::commands::harnesses_list */
