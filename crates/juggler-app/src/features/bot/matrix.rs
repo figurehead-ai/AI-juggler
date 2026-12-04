@@ -141,11 +141,13 @@ pub fn steps(question: &str) -> &'static [&'static str] {
 pub const TYPES: [&str; 7] = ["count", "list", "which", "state", "when", "how_to", "find"];
 
 /// The question types that don't apply to a kind (declared, never skipped
-/// silently): a process has no how-to; a move is made, not found by name.
+/// silently): a process has no how-to, and what Bot holds of processes is
+/// how many and how many to clean up, no change to order by; a move is
+/// made, not found by name.
 fn not_applicable(kind: Kind, qtype: &str) -> bool {
     matches!(
         (kind, qtype),
-        (Kind::Process, "how_to" | "find" | "when")
+        (Kind::Process, "how_to" | "find" | "when" | "which")
             | (Kind::Move, "find" | "state")
             | (Kind::Mac, "when")
             | (Kind::Reminder, "state")

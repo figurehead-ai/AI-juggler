@@ -180,9 +180,9 @@ conversations aren't kept on your Mac.
 
 ## Subagents
 
-When a session starts subagents (helpers it hands part of the work to),
-its page gets a **Subagents** tab. It shows for any session, whichever app
-runs it, once the session has started one. Each row says:
+To see a session's subagents (helpers it hands part of the work to),
+open the **Subagents** tab on its page. The tab shows for any session,
+whichever app runs it, once the session has started one. Each row says:
 
 - the subagent's type and what it was asked to do (point at it for the
   whole task);

@@ -773,18 +773,6 @@
   },
   {
     "kind": "processes",
-    "qtype": "which",
-    "question": "Which process changed most recently?",
-    "resolves": {
-      "by": "kind",
-      "is": "processes"
-    },
-    "forbidden": [],
-    "source": "generated",
-    "steps": []
-  },
-  {
-    "kind": "processes",
     "qtype": "state",
     "question": "Is any process stuck right now?",
     "resolves": {

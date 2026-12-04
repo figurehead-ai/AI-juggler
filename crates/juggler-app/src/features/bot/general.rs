@@ -201,7 +201,46 @@ pub fn has_protocol(text: &str) -> bool {
 /// `text` without the sentences that echo the reply format.
 #[must_use]
 pub fn without_protocol(text: &str) -> String {
-    let mut kept = String::new();
+    sentences(text)
+        .into_iter()
+        .filter(|sentence| !echoes_protocol(sentence))
+        .collect::<String>()
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// A reply that says what Bot runs on in its own words ("I run on Apple's
+/// on-device model, macOS 27.0.1"), outside "which model are you": that
+/// sentence is code's fact line instead (the system's version is never
+/// the model's).
+#[must_use]
+pub fn own_model_said_by_code(text: &str, lang: BotLang, model: &str) -> String {
+    let name = model.to_lowercase();
+    if name.trim().is_empty() || !text.to_lowercase().contains(&name) {
+        return text.to_owned();
+    }
+    let mut told = false;
+    sentences(text)
+        .into_iter()
+        .filter_map(|sentence| {
+            if !sentence.to_lowercase().contains(&name) {
+                return Some(sentence.trim().to_owned());
+            }
+            if told {
+                return None;
+            }
+            told = true;
+            Some(which_model_line(lang, model))
+        })
+        .filter(|s| !s.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// `text`'s sentences, each with its end mark and the space after it.
+fn sentences(text: &str) -> Vec<&str> {
+    let mut out = Vec::new();
     let mut rest = text;
     while !rest.is_empty() {
         let end = rest
@@ -214,13 +253,10 @@ pub fn without_protocol(text: &str) -> String {
                         .is_none_or(char::is_whitespace)
             })
             .map_or(rest.len(), |(i, c)| i + c.len_utf8());
-        let sentence = &rest[..end];
-        if !echoes_protocol(sentence) {
-            kept.push_str(sentence);
-        }
+        out.push(&rest[..end]);
         rest = &rest[end..];
     }
-    kept.split_whitespace().collect::<Vec<_>>().join(" ")
+    out
 }
 
 /// Why a general reply can't be shown as general.
@@ -525,6 +561,26 @@ mod tests {
             "I'll look in your records. The text says 3 sentences. Your records: 3 sessions.";
         assert_eq!(without_protocol(plain), plain);
         assert!(echoes_protocol("x {\"text\":\"y\"}"));
+    }
+
+    /// The coordinator's read of the J22 gate: what Bot runs on, said in
+    /// passing, is code's line, never with the system's version.
+    #[test]
+    fn what_bot_runs_on_is_codes_line() {
+        let model = "Apple's on-device model";
+        let mac = juggler_platform::system::computer_noun().0;
+        assert_eq!(
+            own_model_said_by_code(
+                "I am Bot, the assistant inside AI Juggler, and I run on Apple's on-device model, macOS 27.0.1. I don't know which models AI Juggler uses.",
+                BotLang::En,
+                model
+            ),
+            format!(
+                "I'm Bot, running on Apple's on-device model on this {mac}. I don't know which models AI Juggler uses."
+            )
+        );
+        let plain = "No AI is set up for summaries.";
+        assert_eq!(own_model_said_by_code(plain, BotLang::En, model), plain);
     }
 
     /// J22's follow-up: a reply from code's lines may say the counts they

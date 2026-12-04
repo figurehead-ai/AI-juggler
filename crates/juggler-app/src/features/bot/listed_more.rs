@@ -155,7 +155,13 @@ fn notifications(state: &Arc<AppState>, now_ms: i64) -> Option<(u64, Vec<String>
     let total = open.saturating_add(earlier.total.unwrap_or(earlier.items.len() as u64));
     let mut newest: Vec<_> = needs.items.into_iter().chain(earlier.items).collect();
     newest.sort_by_key(|n| std::cmp::Reverse(n.created_ms));
-    Some((total, newest.into_iter().map(|n| n.title).collect()))
+    Some((
+        total,
+        newest
+            .into_iter()
+            .map(|n| without_marks(&n.title))
+            .collect(),
+    ))
 }
 
 /// The first moment of this calendar month, in this computer's zone.
@@ -180,7 +186,26 @@ fn caps(state: &Arc<AppState>, now_ms: i64) -> Option<(u64, Vec<String>)> {
     Some((names.len() as u64, names))
 }
 
-/// A pull request's name: "web#12 Fix the login".
+/// `name` as Bot may say it: a "#" before a number is a mark Bot's
+/// replies never carry (it reads as a heading), so "Pull request #8" is
+/// "Pull request 8".
+#[must_use]
+pub fn without_marks(name: &str) -> String {
+    let mut out = String::with_capacity(name.len());
+    let mut chars = name.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c == '#' && chars.peek().is_some_and(char::is_ascii_digit) {
+            if !out.is_empty() && !out.ends_with(' ') {
+                out.push(' ');
+            }
+            continue;
+        }
+        out.push(c);
+    }
+    out
+}
+
+/// A pull request's name: "web PR 12 Fix the login".
 #[must_use]
 pub fn pr_name(pr: &crate::features::feed::dto::FeedPrInfo) -> String {
     // "owner/web" names its repository "web" (a GitHub name, not a path).
@@ -189,8 +214,8 @@ pub fn pr_name(pr: &crate::features::feed::dto::FeedPrInfo) -> String {
         .split_once('/')
         .map_or(pr.repo.as_str(), |(_, name)| name);
     match pr.title.as_deref().filter(|t| !t.trim().is_empty()) {
-        Some(title) => format!("{repo}#{} {title}", pr.number),
-        None => format!("{repo}#{}", pr.number),
+        Some(title) => format!("{repo} PR {} {}", pr.number, without_marks(title)),
+        None => format!("{repo} PR {}", pr.number),
     }
 }
 

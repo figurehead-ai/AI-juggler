@@ -306,7 +306,14 @@ fn terms(text: &str) -> Vec<String> {
 #[must_use]
 pub fn excerpt(section: &Section, query: &str) -> String {
     let start: String = section.text.chars().take(SECTION_CHARS).collect();
-    let asked = terms(query);
+    let mut asked = terms(query);
+    // A heading that already says the question's verb ("Make a pool" for
+    // "add a pool") answers it from its start: the verb alone never
+    // moves the passage on ("Add the AI Juggler connector…").
+    let heading_verb = terms(&section.heading).first().and_then(|t| verb_group(t));
+    if heading_verb.is_some() {
+        asked.retain(|t| verb_group(t) != heading_verb);
+    }
     // Its passages: each paragraph, list item and sub-heading, by where
     // it starts.
     let mut starts = vec![0];
@@ -437,6 +444,18 @@ pub fn search(query: &str, n: usize) -> Vec<Section> {
         .filter(|(score, _)| *score > 0.0)
         .collect();
     scored.sort_by(|a, b| b.0.total_cmp(&a.0));
+    // A section headed by the question's own verb on the page it names
+    // ("Make a pool" for "add a pool") is the answer whole: another
+    // section beside it only draws the writer off ("Desktop apps in a
+    // pool").
+    let n = if scored
+        .first()
+        .is_some_and(|(score, _)| *score >= PAGE_FIRST + VERB_FIRST)
+    {
+        1
+    } else {
+        n
+    };
     scored
         .into_iter()
         .take(n)

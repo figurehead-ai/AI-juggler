@@ -643,10 +643,25 @@ pub fn listed(state: &Arc<AppState>, of: super::count::Of) -> Option<Listed> {
                 Vec::new(),
             )
         }
-        Of::Moves => (
-            crate::features::handover::moving::moves(state).len(),
-            Vec::new(),
-        ),
+        // J22's follow-up: each move by what moved and where, newest
+        // first ("“Fix the parser” · A → B").
+        Of::Moves => {
+            let mut moves = crate::features::handover::moving::moves(state);
+            let mut cut = Vec::new();
+            moves.sort_by_key(|m| std::cmp::Reverse(m.at_ms));
+            let names: Vec<String> = moves
+                .iter()
+                .map(
+                    |m| match m.title.as_deref().filter(|t| !t.trim().is_empty()) {
+                        Some(title) => format!("{title} \u{b7} {} \u{2192} {}", m.from, m.to),
+                        None => format!("{} \u{2192} {}", m.from, m.to),
+                    },
+                )
+                .map(|n| guarded_into(&n, &mut cut).0)
+                .filter(|n| !n.trim().is_empty())
+                .collect();
+            (moves.len(), names)
+        }
         Of::Processes => {
             let graph = state.processes.graph();
             stuck = graph.counts.to_clean;

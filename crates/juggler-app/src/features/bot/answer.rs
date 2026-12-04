@@ -1052,6 +1052,8 @@ pub fn answer(model: &dyn BotModel, asked: &Asked<'_>) -> Answer {
     // is shown as code's fact line, which says nothing else.
     if asked.reading.which_model {
         text = general::which_model_line(asked.reading.lang, &generated.model_name);
+    } else {
+        text = general::own_model_said_by_code(&text, asked.reading.lang, &generated.model_name);
     }
     let names = names_held(asked);
     let mut claim = general::guard(&text, &names);

@@ -28,10 +28,10 @@ read.
   where this Mac can run it. **Show its words** shows the
   agent's own reply. A turn that changed files lists them with the lines
   added and removed; the folded **Turn review** says what changed in each.
-- **Commits and pull requests:** a turn that committed or opened a pull
-  request says so, with a card for it: who opened it, whether Auto-fix is
-  watching its checks, and later **Merged** or **Closed without a merge**,
-  with a link.
+- **Commits and pull requests:** the pull requests agents opened are in
+  Home's feed. A turn that committed or opened a pull request says so,
+  with a card for it: who opened it, whether Auto-fix is watching its
+  checks, and later **Merged** or **Closed without a merge**, with a link.
 - **Several sessions at once** are one post ("finished 4 sessions in
   shop"), with **Show all**.
 - **Switches, limits and this Mac:** a switch, an account out of room or

@@ -350,7 +350,10 @@ fn alerts(state: &Arc<AppState>, now_ms: i64) -> Vec<String> {
     let notices = crate::features::notices::active_now(state).unwrap_or_default();
     out.push(format!("- AI Juggler's own notices now: {}", notices.len()));
     for notice in notices.iter().take(3) {
-        out.push(format!("- Notice \u{201c}{}\u{201d}", notice.title));
+        out.push(format!(
+            "- Notice \u{201c}{}\u{201d}",
+            super::listed_more::without_marks(&notice.title)
+        ));
     }
     let machine = super::environment::machine_status(state);
     if let Some(room) = machine.room.as_deref().or(machine.pressure.as_deref()) {
@@ -409,7 +412,7 @@ fn notifications(state: &Arc<AppState>, now_ms: i64) -> Vec<String> {
         for n in page.items {
             out.push(format!(
                 "- \u{201c}{}\u{201d}, {}",
-                n.title,
+                super::listed_more::without_marks(&n.title),
                 super::direct::time_words(n.created_ms, now_ms)
             ));
         }

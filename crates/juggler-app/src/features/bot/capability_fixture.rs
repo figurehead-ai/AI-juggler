@@ -16,8 +16,8 @@
 //!   six notes (below), read;
 //! - monthly caps: 2, "Work" near its cap ($0.05 on work, which spent
 //!   about $0.045), "Personal" under ($5.00);
-//! - pull requests: 3 in web-app, #12 open, #7 merged, #8 closed without a
-//!   merge; and 4 commits on main while web ran;
+//! - pull requests: 3 in web-app, PR 12 open, PR 7 merged, PR 8 closed
+//!   without a merge (named without "#", which Bot's replies never carry); and 4 commits on main while web ran;
 //! - processes: 12, 7 to clean up (6 left behind, 1 that didn't stop);
 //! - move backups: 2 moves' backups kept, 2 MB made now and 1 MB two days
 //!   ago.
@@ -429,7 +429,11 @@ pub(crate) const EXPECTED: &[Expected] = &[
     ),
     // Pull requests.
     ("How many pull requests are there?", &[&["3", "three"]], &[]),
-    ("List my pull requests.", &[&["#12"], &["#7"], &["#8"]], &[]),
+    (
+        "List my pull requests.",
+        &[&["pr 12"], &["pr 7"], &["pr 8"]],
+        &[],
+    ),
     (
         "Is any pull request stuck right now?",
         &[&["3", "three"]],
@@ -483,17 +487,17 @@ pub(crate) const EXPECTED: &[Expected] = &[
     ),
     (
         "Which pull requests were merged this week?",
-        &[&["#7"]],
-        &["#8 ", "#12"],
+        &[&["pr 7"]],
+        &["pr 8", "pr 12", "#8", "#12"],
     ),
     (
         "Are any pull requests still open?",
-        &[&["#12", "one", "1"]],
+        &[&["pr 12", "one", "1"]],
         &[],
     ),
     (
         "What did agents ship this week?",
-        &[&["3", "three", "#12", "#7", "4", "four"]],
+        &[&["3", "three", "pr 12", "pr 7", "4", "four"]],
         &[],
     ),
     // Alerts: team-a's usage warning.
@@ -515,7 +519,7 @@ pub(crate) const EXPECTED: &[Expected] = &[
     ),
     (
         "What was my latest notification?",
-        &[&["pull request #8", "pull request #7", "#8", "#7"]],
+        &[&["pull request 8", "pull request 7", "pr 8", "pr 7"]],
         &[],
     ),
     // Move backups.
@@ -604,7 +608,8 @@ mod tests {
         assert_eq!(notifications.total, 9);
         // Newest first: what shipped was seen last.
         assert!(
-            notifications.names[0].starts_with("Pull request #"),
+            notifications.names[0].starts_with("Pull request 8")
+                || notifications.names[0].starts_with("Pull request 7"),
             "{:?}",
             notifications.names
         );
@@ -664,6 +669,50 @@ mod tests {
         assert!(!missing("List my ports.", "3000, 5173 and 8080 are in use.").is_empty());
         assert!(!missing("How many subagents are there?", "There are 12 subagents.").is_empty());
         assert!(!missing("List my sign-ins.", "team-a: paste the code WDJB-MJHT").is_empty());
+        *crate::features::port::LISTENERS_FOR_TEST.lock().unwrap() = None;
+    }
+
+    /// Code's own count sentence over the seeded records passes the
+    /// count check, for every new kind: a reply the engine rewords out of
+    /// shape falls back to it, so it must never be refused itself (a "#"
+    /// in a name once made it a heading and the answer came back empty).
+    #[test]
+    fn codes_own_count_sentence_passes_its_check() {
+        let (dir, state) = super::super::real_model_tests::count_state();
+        crate::features::subagents::count::tick(&state);
+        seed(&state, dir.path());
+        let world = crate::features::bot::world::gather(&state).unwrap();
+        for q in [
+            "How many subagents do I have?",
+            "How many notifications are there?",
+            "How many pull requests do I have?",
+            "Is any process stuck right now?",
+            "How many ports do I have?",
+            "How many monthly caps do I have?",
+            "How many sign-ins do I have?",
+            "How many moves do I have?",
+        ] {
+            // As the planner asks it: a yes-no "is any …" read as a count
+            // with its state kept (`commands::counted_reading`).
+            let mut reading = crate::features::bot::question::read(q);
+            reading.count = true;
+            let ask = crate::features::bot::count::ask_of(q, &reading).expect(q);
+            let mut seen = world.clone();
+            seen.listed = crate::features::bot::world::listed(&state, ask.of);
+            let count = crate::features::bot::count::count(&ask, &seen, None).unwrap();
+            assert!(!count.sentence.contains('#'), "{q}: {}", count.sentence);
+            let parts = vec![crate::features::bot::dto::BotWrittenPart {
+                text: count.sentence.clone(),
+                cites: Vec::new(),
+            }];
+            let checked = crate::features::bot::count::check(&parts, &count, q, &seen.removed);
+            assert!(
+                checked.is_ok(),
+                "{q}: {} {:?}",
+                count.sentence,
+                checked.err()
+            );
+        }
         *crate::features::port::LISTENERS_FOR_TEST.lock().unwrap() = None;
     }
 }

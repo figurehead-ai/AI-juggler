@@ -925,6 +925,13 @@ fn allowed(count: &Count, says_more: bool, named: usize, question: &str) -> Vec<
         out.push(u64::from(count.total).saturating_sub(u64::try_from(named).unwrap_or(u64::MAX)));
     }
     out.extend(numbers_in(question));
+    // A sentence that names nothing states only code's own figures ("7 of
+    // your 12 processes are stuck or left behind"): saying them is never
+    // a made-up number. (One that names things says "and 7 more", which a
+    // reply may say only with the names.)
+    if count.named.is_empty() {
+        out.extend(numbers_in(&count.sentence));
+    }
     out
 }
 
