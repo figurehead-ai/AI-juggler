@@ -18,6 +18,20 @@ impl DeltaSink for Quiet {
     }
 }
 
+/// Account `account`'s conversation `conversation`, no sub-agent's.
+pub(crate) fn feed_key(account: &str, conversation: &str) -> FeedKey {
+    FeedKey {
+        account: account.to_owned(),
+        conversation: conversation.to_owned(),
+        subagent: None,
+    }
+}
+
+/// A feed's path resolver that finds every conversation at `path`.
+pub(crate) fn same(path: &Path) -> impl Fn(&FeedKey, &Path) -> Option<PathBuf> + '_ {
+    move |_, _| Some(path.to_path_buf())
+}
+
 /// A transcript followed by one page.
 pub(crate) struct Followed {
     pub(crate) feeds: Feeds,
@@ -40,13 +54,8 @@ pub(crate) fn follow_lines(dir: &Path, lines: &[String]) -> Followed {
         }))
         .collect();
     let feeds = Feeds::default();
-    let key = FeedKey {
-        account: "acc".to_owned(),
-        conversation: "c1".to_owned(),
-        subagent: None,
-    };
     let snapshot = feeds.follow(
-        key,
+        feed_key("acc", "c1"),
         &path,
         30,
         Arc::new(Quiet::default()),

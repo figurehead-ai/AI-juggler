@@ -20,7 +20,7 @@ use std::time::Instant;
 use rusqlite::Connection;
 use serde_json::json;
 
-use super::test_kit::Quiet;
+use super::test_kit::{Quiet, feed_key, same};
 use super::*;
 use crate::features::feed::turns::stored_tests::{T0, answer, store, user};
 
@@ -45,18 +45,6 @@ fn lab() -> Lab {
     }
 }
 
-fn key() -> FeedKey {
-    FeedKey {
-        account: "acc-z".to_owned(),
-        conversation: "sess_lab".to_owned(),
-        subagent: None,
-    }
-}
-
-fn same(path: &Path) -> impl Fn(&FeedKey, &Path) -> Option<PathBuf> + '_ {
-    move |_, _| Some(path.to_path_buf())
-}
-
 fn words(turn: &dto::TurnInfo) -> String {
     turn.blocks
         .iter()
@@ -65,27 +53,51 @@ fn words(turn: &dto::TurnInfo) -> String {
         .join("\n")
 }
 
-fn follow(lab: &Lab, feeds: &Feeds, sink: &Arc<Quiet>) -> ConversationSnapshotInfo {
+/// The lab's session followed by a page of its newest `turns` turns.
+fn follow_some(
+    lab: &Lab,
+    feeds: &Feeds,
+    sink: &Arc<Quiet>,
+    turns: usize,
+) -> ConversationSnapshotInfo {
     feeds.follow(
-        key(),
+        feed_key("acc-z", "sess_lab"),
         &lab.link,
-        30,
+        turns,
         Arc::clone(sink) as Arc<dyn DeltaSink>,
         8,
         Instant::now(),
     )
 }
 
+fn follow(lab: &Lab, feeds: &Feeds, sink: &Arc<Quiet>) -> ConversationSnapshotInfo {
+    follow_some(lab, feeds, sink, 30)
+}
+
+/// A new lab followed by one page that keeps what it hears.
+fn followed(turns: usize) -> (Lab, Feeds, Arc<Quiet>, ConversationSnapshotInfo) {
+    let lab = lab();
+    let feeds = Feeds::default();
+    let sink = Arc::new(Quiet::default());
+    let snapshot = follow_some(&lab, &feeds, &sink, turns);
+    (lab, feeds, sink, snapshot)
+}
+
 fn taken(sink: &Quiet) -> Vec<ConversationDeltaInfo> {
     std::mem::take(&mut *sink.0.lock().unwrap())
 }
 
+/// One pass over the lab's store: the one change the page heard.
+fn one_change(lab: &Lab, feeds: &Feeds, sink: &Quiet) -> ConversationDeltaInfo {
+    feeds.pass(Instant::now(), true, &same(&lab.link));
+    let mut got = taken(sink);
+    assert_eq!(got.len(), 1, "{got:?}");
+    got.remove(0)
+}
+
 #[test]
 fn a_stores_conversation_is_shown_then_followed_by_its_stamp() {
-    let lab = lab();
-    let feeds = Feeds::default();
-    let sink = Arc::new(Quiet::default());
-    let snapshot = follow(&lab, &feeds, &sink);
+    let (lab, feeds, sink, snapshot) = followed(30);
     assert_eq!(snapshot.state, "shown", "{snapshot:?}");
     let speakers: Vec<&str> = snapshot.turns.iter().map(|t| t.speaker.as_str()).collect();
     assert_eq!(speakers, ["you", "assistant", "you", "assistant"]);
@@ -107,13 +119,11 @@ fn a_stores_conversation_is_shown_then_followed_by_its_stamp() {
         T0 + 1_820_000,
         &[json!({"type": "text", "text": "Per line, I think: say if not."})],
     );
-    feeds.pass(Instant::now(), true, &same(&lab.link));
-    let got = taken(&sink);
-    assert_eq!(got.len(), 1, "{got:?}");
-    assert_eq!(got[0].kind, "append");
-    assert_eq!(got[0].revision, snapshot.revision + 1);
-    assert_eq!(got[0].upserts.len(), 1);
-    let grown = &got[0].upserts[0];
+    let got = one_change(&lab, &feeds, &sink);
+    assert_eq!(got.kind, "append");
+    assert_eq!(got.revision, snapshot.revision + 1);
+    assert_eq!(got.upserts.len(), 1);
+    let grown = &got.upserts[0];
     assert_eq!(grown.id, last.id, "the same turn");
     assert_eq!(grown.revision, last.revision + 1, "written to once more");
     assert!(words(grown).contains("Per line, I think"));
@@ -126,13 +136,11 @@ fn a_stores_conversation_is_shown_then_followed_by_its_stamp() {
         T0 + 1_910_000,
         &[json!({"type": "text", "text": "Done: tax rounds per line."})],
     );
-    feeds.pass(Instant::now(), true, &same(&lab.link));
-    let got = taken(&sink);
-    assert_eq!(got.len(), 1, "{got:?}");
-    let new: Vec<&str> = got[0].upserts.iter().map(|t| t.speaker.as_str()).collect();
+    let got = one_change(&lab, &feeds, &sink);
+    let new: Vec<&str> = got.upserts.iter().map(|t| t.speaker.as_str()).collect();
     assert_eq!(new, ["you", "assistant"]);
-    assert!(got[0].upserts.iter().all(|t| t.offset > last.offset));
-    assert!(got[0].upserts[1].open && !got[0].upserts[0].open);
+    assert!(got.upserts.iter().all(|t| t.offset > last.offset));
+    assert!(got.upserts[1].open && !got.upserts[0].open);
 
     // A page that follows it now sees all six, at once.
     let again = follow(&lab, &feeds, &Arc::new(Quiet::default()));
@@ -142,17 +150,7 @@ fn a_stores_conversation_is_shown_then_followed_by_its_stamp() {
 
 #[test]
 fn a_stores_earlier_turns_page_back_by_their_keys() {
-    let lab = lab();
-    let feeds = Feeds::default();
-    let sink = Arc::new(Quiet::default());
-    let snapshot = feeds.follow(
-        key(),
-        &lab.link,
-        2,
-        Arc::clone(&sink) as Arc<dyn DeltaSink>,
-        8,
-        Instant::now(),
-    );
+    let (_lab, feeds, _sink, snapshot) = followed(2);
     assert_eq!(snapshot.turns.len(), 2);
     let before = snapshot.earlier.expect("earlier turns are left");
     assert_eq!(before, snapshot.turns[0].offset);
@@ -168,10 +166,7 @@ fn a_stores_earlier_turns_page_back_by_their_keys() {
 
 #[test]
 fn a_store_rewritten_is_read_again_and_one_gone_says_so() {
-    let lab = lab();
-    let feeds = Feeds::default();
-    let sink = Arc::new(Quiet::default());
-    let snapshot = follow(&lab, &feeds, &sink);
+    let (lab, feeds, sink, snapshot) = followed(30);
     assert_eq!(snapshot.turns.len(), 4);
 
     // The engine rewrote the session (its last two messages replaced):
@@ -183,24 +178,20 @@ fn a_store_rewritten_is_read_again_and_one_gone_says_so() {
     )
     .unwrap();
     user(&conn, "m8", T0 + 2_000_000, "Start over on tax");
-    feeds.pass(Instant::now(), true, &same(&lab.link));
-    let got = taken(&sink);
-    assert_eq!(got.len(), 1, "{got:?}");
-    assert_eq!(got[0].kind, "reset");
-    let speakers: Vec<&str> = got[0].upserts.iter().map(|t| t.speaker.as_str()).collect();
+    let got = one_change(&lab, &feeds, &sink);
+    assert_eq!(got.kind, "reset");
+    let speakers: Vec<&str> = got.upserts.iter().map(|t| t.speaker.as_str()).collect();
     assert_eq!(speakers, ["you", "assistant", "you"]);
-    assert_ne!(got[0].generation, snapshot.generation, "a new read");
+    assert_ne!(got.generation, snapshot.generation, "a new read");
 
     // The store deleted: what the page shows stays, and it says so.
     drop(conn);
     for suffix in ["", "-wal", "-shm"] {
         let _ = std::fs::remove_file(format!("{}{suffix}", lab.db.display()));
     }
-    feeds.pass(Instant::now(), true, &same(&lab.link));
-    let got = taken(&sink);
-    assert_eq!(got.len(), 1, "{got:?}");
-    assert_eq!(got[0].status.as_deref(), Some("gone"));
-    assert!(got[0].upserts.is_empty());
+    let got = one_change(&lab, &feeds, &sink);
+    assert_eq!(got.status.as_deref(), Some("gone"));
+    assert!(got.upserts.is_empty());
 }
 
 #[test]
