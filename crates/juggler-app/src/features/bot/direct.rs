@@ -121,12 +121,7 @@ pub fn when_last(question: &str, world: &World, lang: BotLang) -> Option<Direct>
     }
     let kind = kind_of(question)?;
     let rows = rows_of(world, kind)?;
-    let newest = rows
-        .iter()
-        .filter(|r| !r.name_hidden && !r.title.trim().is_empty())
-        .filter_map(|r| last_change(r, world).map(|at| (at, r)))
-        .max_by_key(|(at, _)| *at);
-    Some(match newest {
+    Some(match newest(rows.iter(), world) {
         None if rows.is_empty() => Direct {
             rows: Vec::new(),
             sentence: format!("You have no {}.", noun(kind, true)),
@@ -138,15 +133,30 @@ pub fn when_last(question: &str, world: &World, lang: BotLang) -> Option<Direct>
                 noun(kind, true)
             ),
         },
-        Some((at, row)) => Direct {
-            rows: vec![row.clone()],
-            sentence: format!(
-                "\u{201c}{}\u{201d} changed last, at {}.",
-                row.title,
-                time_words(at, world.now_ms)
-            ),
-        },
+        Some((at, row)) => changed_at(at, row, world),
     })
+}
+
+/// The newest change of `rows` (a pool's is its newest task's).
+fn newest<'w>(
+    rows: impl Iterator<Item = &'w BotRowInfo>,
+    world: &World,
+) -> Option<(i64, &'w BotRowInfo)> {
+    rows.filter(|r| !r.name_hidden && !r.title.trim().is_empty())
+        .filter_map(|r| last_change(r, world).map(|at| (at, r)))
+        .max_by_key(|(at, _)| *at)
+}
+
+/// "“X” changed last, at 7:44 PM today."
+fn changed_at(at: i64, row: &BotRowInfo, world: &World) -> Direct {
+    Direct {
+        rows: vec![row.clone()],
+        sentence: format!(
+            "\u{201c}{}\u{201d} changed last, at {}.",
+            row.title,
+            time_words(at, world.now_ms)
+        ),
+    }
 }
 
 /// The name a find question gives: the words after "called" or "named".
@@ -374,27 +384,17 @@ pub fn changed_last(question: &str, world: &World, lang: BotLang) -> Option<Dire
     if lang != BotLang::En || !changed_shape(question) {
         return None;
     }
-    let newest = world
+    let all = world
         .sessions
         .iter()
         .chain(&world.tasks)
-        .chain(&world.pools)
-        .filter(|r| !r.name_hidden && !r.title.trim().is_empty())
-        .filter_map(|r| last_change(r, world).map(|at| (at, r)))
-        .max_by_key(|(at, _)| *at);
-    Some(match newest {
+        .chain(&world.pools);
+    Some(match newest(all, world) {
         None => Direct {
             rows: Vec::new(),
             sentence: "Nothing has a change AI Juggler records.".to_owned(),
         },
-        Some((at, row)) => Direct {
-            rows: vec![row.clone()],
-            sentence: format!(
-                "\u{201c}{}\u{201d} changed last, at {}.",
-                row.title,
-                time_words(at, world.now_ms)
-            ),
-        },
+        Some((at, row)) => changed_at(at, row, world),
     })
 }
 

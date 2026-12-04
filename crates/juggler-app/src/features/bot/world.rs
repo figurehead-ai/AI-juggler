@@ -290,6 +290,25 @@ pub fn session_row<S: BuildHasher>(
 /// Each pool's name on screen and its project's id, by the pool's id.
 type PoolNames<S> = HashMap<String, (String, Option<String>), S>;
 
+/// Each pool's name on screen (through the guard) and its project's id.
+fn pool_names(
+    pools: impl IntoIterator<Item = (juggler_core::storage::Pool, String)>,
+    removed: &mut Vec<String>,
+) -> PoolNames<std::collections::hash_map::RandomState> {
+    pools
+        .into_iter()
+        .map(|(p, shown)| {
+            (
+                p.id,
+                (
+                    guarded_into(&shown, removed).0,
+                    p.project.map(|id| id.to_string()),
+                ),
+            )
+        })
+        .collect()
+}
+
 /// A task's row: its pool by the name on screen, its project, its need
 /// by Home's rule.
 fn task_row<S: BuildHasher, T: BuildHasher>(
@@ -335,19 +354,10 @@ pub fn task_one(state: &Arc<AppState>, id: &str) -> Option<BotRowInfo> {
     };
     let mut removed = Vec::new();
     let (projects, _) = projects_named(projects, &mut removed);
-    let pools: HashMap<String, (String, Option<String>)> = pools
-        .into_iter()
-        .filter(|(p, _)| p.id == task.pool_id)
-        .map(|(p, shown)| {
-            (
-                p.id,
-                (
-                    guarded_into(&shown, &mut removed).0,
-                    p.project.map(|id| id.to_string()),
-                ),
-            )
-        })
-        .collect();
+    let pools = pool_names(
+        pools.into_iter().filter(|(p, _)| p.id == task.pool_id),
+        &mut removed,
+    );
     Some(task_row(
         &task,
         (&pools, &projects),
@@ -544,18 +554,7 @@ pub fn gather(state: &Arc<AppState>) -> AppResult<World> {
     let mut removed = Vec::new();
     let (projects, listed) = projects_named(projects, &mut removed);
     let pool_rows = pool_rows(&pools, &projects, &mut removed);
-    let pools: HashMap<String, (String, Option<String>)> = pools
-        .into_iter()
-        .map(|(p, shown)| {
-            (
-                p.id,
-                (
-                    guarded_into(&shown, &mut removed).0,
-                    p.project.map(|id| id.to_string()),
-                ),
-            )
-        })
-        .collect();
+    let pools = pool_names(pools, &mut removed);
     let mut sessions: Vec<BotRowInfo> = rows
         .iter()
         .map(|row| session_row(row, &projects, now_ms, &mut removed))
