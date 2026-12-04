@@ -603,6 +603,15 @@ The card now holds 17 kinds. At its widest (four-digit counts), it is about 80 t
   - **Heading match.** A section whose heading is a rare word the question says ranks with the page the question names. So "a session's subagents" reaches What's open › Subagents, not the Sessions page. Words that name a page or appear in more than a tenth of the sections never count.
   - **The passage that answers.** The section's passage that says most of the question comes first when it ends past what the planned writer reads (600 characters): Usage's Monthly caps, or the feed's Commits and pull requests. Before, a cut start could drop the answer.
   - **The notifications page** now says how to turn notifications off.
+- **The how-to's own verb.** The coordinator's review of the first gate found how-tos answered from the wrong section, so the guide read changed again:
+  - A section headed by the question's kind of verb comes first: add, make, new, set, start, pair or remind. "Add a watch" reaches Make a watch, not Open the Watches page. "Add a Mac" reaches Fleet's Pair two Macs. "Add an app" reaches Add an app, whichever page.
+  - "Start a switch" answers "switch a session…": a Start heading whose object is the question's first word.
+  - Page names read "-ing" as the verb ("switching"), and Fleet also answers to "Mac" and "machine".
+  - A German how-to's words are read as the guide's English ones ("Erinnerung setzen" as set a reminder).
+  - The guide gained the two sections a how-to lacked: Sessions › Start a session and Moves › Make a move. Usage's Monthly caps now names its button first.
+- **The reply format is never shown.** A reply field echoed into the text ("About_their_work: I'll look in their records.") is dropped by the cleaner, sentence by sentence. The scorer fails any answer that still holds one.
+- **Code's sentence is kept when a rewording changes the kind.** "There are no sign-ins." for code's "You have no Apps to sign in." is replaced with code's sentence (`count::keeps_meaning`).
+- **Which model.** When Bot names the model it runs on, the line is code's: "I'm Bot, running on Apple's on-device model on this Mac." It never gives the system's version.
 
 ### 6.3 The gate
 
@@ -610,6 +619,19 @@ The capability matrix (§5) now has 186 cells.
 - Every new kind appears in each question type that applies, with a wrong-kind negative each.
 - Every area has its type cells and one negative.
 - Six acts expect "a later version".
+- Every how-to names its guide section's key step ("New watch" or "ask Bot" for a watch), not only the guide's subject.
+
+The new kinds and areas are asked over records that are there (`bot/capability_fixture.rs`):
+- 2 subagents, one on the session waiting on you;
+- 3 ports, two held by AI sessions and one by another program;
+- 1 App to sign in, its code never said;
+- 9 notifications in the centre, 2 unread (what shipped is told there too);
+- 2 monthly caps, one near its cap;
+- 3 pull requests (open, merged, closed without a merge) and 4 commits;
+- 12 processes, 7 to clean up;
+- 2 moves' backups, one older than a day.
+
+Each answer about them must name those records with those numbers, checked beside the scorer. A model-free test reads the same records by code on every push.
 
 The run on Apple's model is kept in `docs/qa/evidence/AJ-E3829/real-model-0.5.5.txt`. Each cell's line carries the answer as given.
 

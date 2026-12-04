@@ -216,6 +216,12 @@ impl SignIns {
             .is_ok_and(|inner| inner.entries.iter().any(|entry| entry.info.id == id))
     }
 
+    /// A test's sign-in, as one that started would be added.
+    #[cfg(test)]
+    pub(crate) fn add_for_test(&self, state: &Arc<AppState>, info: SignInInfo) {
+        self.add(state, info);
+    }
+
     /// Adds a sign-in that just started; the oldest finished ones go past
     /// [`MOST`].
     fn add(&self, state: &Arc<AppState>, info: SignInInfo) {

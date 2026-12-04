@@ -30,10 +30,20 @@ fn human_age(ms: i64) -> String {
     }
 }
 
+/// A test's listeners in place of this computer's (`None`: the real
+/// probe).
+#[cfg(test)]
+pub(crate) static LISTENERS_FOR_TEST: std::sync::Mutex<Option<Vec<juggler_supervisor::Listener>>> =
+    std::sync::Mutex::new(None);
+
 /// The real probe for THIS platform (query-time freshness; the tick
 /// join stores the durable view).
 pub(crate) fn os_listeners() -> Result<Vec<juggler_supervisor::Listener>, String> {
     use juggler_supervisor::PortProbe as _;
+    #[cfg(test)]
+    if let Some(listeners) = LISTENERS_FOR_TEST.lock().ok().and_then(|kept| kept.clone()) {
+        return Ok(listeners);
+    }
     #[cfg(unix)]
     let probe = juggler_supervisor::NetstatProbe;
     #[cfg(not(unix))]

@@ -71,6 +71,13 @@ pub(crate) fn beta_on(storage: &juggler_core::storage::Storage) {
 /// Two fixture sessions ("web" running, "api" waiting on the user) in a
 /// temporary data folder, Bot's Beta on, and a service on the built helper.
 fn fixture() -> (tempfile::TempDir, Arc<crate::state::AppState>, Service) {
+    let (dir, state) = fixture_state();
+    (dir, state, service())
+}
+
+/// [`fixture`]'s data folder and state, with no service (read by code
+/// alone, J22's follow-up).
+pub(super) fn fixture_state() -> (tempfile::TempDir, Arc<crate::state::AppState>) {
     let dir = tempfile::tempdir().unwrap();
     let state: Arc<crate::state::AppState> =
         crate::test_support::bare_state(dir.path().join("data"));
@@ -100,7 +107,7 @@ fn fixture() -> (tempfile::TempDir, Arc<crate::state::AppState>, Service) {
         storage.sessions().insert(&api).unwrap();
         beta_on(&storage);
     }
-    (dir, state, service())
+    (dir, state)
 }
 
 /// The fixtures' Accounts (`(id, tool, label)`), each on its own folder
@@ -369,8 +376,14 @@ fn held_counts(state: &crate::state::AppState) -> (usize, usize, usize) {
 /// each Account's folder, two pools ("Release", "Team") with two blocked
 /// tasks and one ready; no watch, reminder, move, process or paired Mac.
 fn count_fixture() -> (tempfile::TempDir, Arc<crate::state::AppState>, Service) {
+    let (dir, state) = count_state();
+    (dir, state, service())
+}
+
+/// [`count_fixture`]'s data folder and state, with no service.
+pub(super) fn count_state() -> (tempfile::TempDir, Arc<crate::state::AppState>) {
     use juggler_core::tasks::TaskStatus;
-    let (dir, state, service) = fixture();
+    let (dir, state) = fixture_state();
     crate::features::bot::usage::tests::seed_usage(&state, dir.path());
     {
         let storage = state.storage.lock().unwrap();
@@ -392,7 +405,7 @@ fn count_fixture() -> (tempfile::TempDir, Arc<crate::state::AppState>, Service) 
             ("t-tag", "Tag the release", TaskStatus::Ready),
         ],
     );
-    (dir, state, service)
+    (dir, state)
 }
 
 /// Whether `words` say `n` (digits or the number word).
@@ -460,10 +473,13 @@ fn bot_answers_the_capability_matrix_on_the_real_model() {
     // Through the path Bot takes with `bot_agent` on (Apple's model:
     // code-planned, the 2026-12-03 amendment).
     crate::features::bot::run_turn::force_loop();
-    let (_dir, state, service) = count_fixture();
+    let (dir, state, service) = count_fixture();
     // The subagent count's own tick, as the app runs it from its start
     // (before its first pass the count is unknown, never a guessed 0).
     crate::features::subagents::count::tick(&state);
+    // J22's follow-up (the coordinator's review): the new kinds and areas
+    // asked over records that are there, each answer checked for them.
+    super::capability_fixture::seed(&state, dir.path());
     let cells = crate::features::bot::matrix::cells();
     // How many of each kind the fixture holds, counted by code (processes
     // are this computer's own: unknown).
@@ -473,10 +489,6 @@ fn bot_answers_the_capability_matrix_on_the_real_model() {
         world
     };
     let held = |key: &str| -> Option<u32> {
-        // J22's follow-up: ports are this computer's own too.
-        if key == "processes" || key == "ports" {
-            return None;
-        }
         let question = format!("how many {key} do I have");
         let reading = crate::features::bot::question::read(&question);
         let ask = crate::features::bot::count::ask_of(&question, &reading)?;
@@ -515,7 +527,8 @@ fn bot_answers_the_capability_matrix_on_the_real_model() {
             &asked.words,
             held(cell.kind),
         );
-        let ok = answers && strays.is_empty();
+        let missing = super::capability_fixture::missing(&cell.question, &asked.words);
+        let ok = answers && strays.is_empty() && missing.is_empty();
         if ok {
             passed += 1;
         }
@@ -524,7 +537,7 @@ fn bot_answers_the_capability_matrix_on_the_real_model() {
         }
         println!(
             "{}",
-            serde_json::json!({ "cell": cell.kind, "type": cell.qtype, "matrix": cell.question, "verdict": if ok { "pass" } else { "fail" }, "strays": strays, "lenient": if lenient { "pass" } else { "fail" }, "held": held(cell.kind), "words": asked.words })
+            serde_json::json!({ "cell": cell.kind, "type": cell.qtype, "matrix": cell.question, "verdict": if ok { "pass" } else { "fail" }, "strays": strays, "missing": missing, "lenient": if lenient { "pass" } else { "fail" }, "held": held(cell.kind), "words": asked.words })
         );
     }
     service.release();

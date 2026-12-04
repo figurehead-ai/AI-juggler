@@ -276,6 +276,14 @@ impl Processes {
         }
     }
 
+    /// A test's graph, as a tick would build it.
+    #[cfg(test)]
+    pub(crate) fn set_graph_for_test(&self, graph: model::Graph) {
+        if let Ok(mut kept) = self.graph.write() {
+            *kept = Arc::new(graph);
+        }
+    }
+
     /// The labels held for `session`, oldest first (tests).
     #[cfg(test)]
     pub(crate) fn labels_of(&self, session: &str) -> Vec<String> {

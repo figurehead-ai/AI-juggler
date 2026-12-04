@@ -48,6 +48,8 @@ pub mod world;
 pub mod written;
 
 #[cfg(test)]
+mod capability_fixture;
+#[cfg(test)]
 pub(crate) mod fake;
 #[cfg(test)]
 mod real_model_guard_tests;

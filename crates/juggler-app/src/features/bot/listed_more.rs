@@ -3,12 +3,15 @@
 //! from the read its own screen uses, read-only, never a table of its own:
 //!
 //! - subagents: the rail's running count (`subagents::Readers::running_now`),
-//!   over the live sessions; unknown before its first pass;
+//!   over the live sessions, named by session ("web: 1 running"); unknown
+//!   before its first pass;
 //! - ports: This Mac's port list (`port::port_inventory_inner`), the ports
-//!   an AI session's process listens on (another app's are left out);
+//!   an AI session's process listens on (another app's are left out), by
+//!   the program's name, never its folder;
 //! - Apps to sign in: the Accounts page's sign-in state
 //!   (`subscriptions::list_impl`: an Account read as not signed in) and the
-//!   sign-ins AI Juggler is waiting on (`sign_ins`): only each App's name,
+//!   sign-ins AI Juggler is waiting on or that ended before it read signed
+//!   in (`sign_ins`): only each App's name,
 //!   never a code, a page, a line of its output or anything of the sign-in;
 //! - notifications: the notification centre (`notifications::centre`):
 //!   what needs you, then the earlier ones, newest first;
@@ -31,7 +34,7 @@ const NAMES_MAX: usize = 20;
 #[must_use]
 pub fn listed(state: &Arc<AppState>, of: Of, now_ms: i64) -> Option<(u32, Vec<String>)> {
     let (total, names) = match of {
-        Of::Subagents => (state.subagents.running_now()?, Vec::new()),
+        Of::Subagents => subagents(state)?,
         Of::Ports => ports(state)?,
         Of::Signins => signins(state),
         Of::Notifications => notifications(state, now_ms)?,
@@ -49,6 +52,37 @@ pub fn listed(state: &Arc<AppState>, of: Of, now_ms: i64) -> Option<(u32, Vec<St
     Some((u32::try_from(total).unwrap_or(u32::MAX), names))
 }
 
+/// The subagents running now, and by session: "web: 2 running", the
+/// session as Bot names it ("a session in another app" when it isn't
+/// one of Bot's records).
+fn subagents(state: &Arc<AppState>) -> Option<(u64, Vec<String>)> {
+    use crate::features::subagents::count::Row;
+    let total = state.subagents.running_now()?;
+    let rows = state.subagents.running_by_row().unwrap_or_default();
+    let sessions = super::world::gather(state)
+        .map(|world| world.sessions)
+        .unwrap_or_default();
+    let mut names: Vec<String> = rows
+        .iter()
+        .map(|(row, n)| {
+            let id = match row {
+                Row::Session(id) => id.clone(),
+                Row::Conversation(account, id) => format!("{account}:{id}"),
+            };
+            let name = sessions
+                .iter()
+                .find(|s| s.id == id || s.id.ends_with(&format!(":{id}")))
+                .map_or_else(
+                    || "a session in another app".to_owned(),
+                    |s| s.title.clone(),
+                );
+            format!("{name}: {n} running")
+        })
+        .collect();
+    names.sort_by_key(|n| n.to_lowercase());
+    Some((total, names))
+}
+
 /// The ports AI sessions' processes listen on, each as "3000 · node".
 fn ports(state: &Arc<AppState>) -> Option<(u64, Vec<String>)> {
     let page = crate::features::port::port_inventory_inner(state, &PageRequest::first(200)).ok()?;
@@ -63,7 +97,15 @@ fn ports(state: &Arc<AppState>) -> Option<(u64, Vec<String>)> {
     let names = ours
         .iter()
         .map(
-            |row| match row.name.as_deref().filter(|n| !n.trim().is_empty()) {
+            // The program's name, never its folder ("node", not
+            // "/opt/…/bin/node").
+            |row| match row
+                .name
+                .as_deref()
+                .and_then(|path| std::path::Path::new(path).file_name())
+                .and_then(|name| name.to_str())
+                .filter(|n| !n.trim().is_empty())
+            {
                 Some(name) => format!("{} \u{b7} {name}", row.port),
                 None => row.port.to_string(),
             },
@@ -73,7 +115,8 @@ fn ports(state: &Arc<AppState>) -> Option<(u64, Vec<String>)> {
 }
 
 /// The Apps whose Account reads not signed in, and the ones whose sign-in
-/// AI Juggler is waiting on, by the App's name only.
+/// AI Juggler is waiting on or that ended before they read signed in, by
+/// the App's name only.
 fn signins(state: &Arc<AppState>) -> (u64, Vec<String>) {
     let mut names: Vec<String> = crate::features::subscriptions::list_impl(state)
         .unwrap_or_default()
@@ -85,7 +128,7 @@ fn signins(state: &Arc<AppState>) -> (u64, Vec<String>) {
         .sign_ins
         .list(state)
         .into_iter()
-        .filter(|s| s.state == crate::features::sign_ins::SignInState::Running)
+        .filter(|s| s.state != crate::features::sign_ins::SignInState::SignedIn)
     {
         let app = waiting
             .title
