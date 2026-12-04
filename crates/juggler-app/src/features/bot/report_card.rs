@@ -23,6 +23,38 @@ pub fn card(changes: Vec<ReportPrefChange>) -> Option<BotCard> {
     (!changes.is_empty()).then_some(BotCard::ReportPrefs { changes, labels })
 }
 
+/// Bot's words with the card, to the user: "Here's the change, “Short
+/// reports”, so you can check it. Nothing changes until you save it."
+#[must_use]
+pub fn said(labels: &[String]) -> String {
+    let named = labels
+        .iter()
+        .map(|l| format!("\u{201c}{l}\u{201d}"))
+        .collect::<Vec<_>>()
+        .join(" and ");
+    let change = if labels.len() == 1 {
+        "change"
+    } else {
+        "changes"
+    };
+    format!("Here's the {change}, {named}, so you can check it. Nothing changes until you save it.")
+}
+
+/// A turn whose reply is the card's sentence, written by code (no model
+/// step: the card says what it changes).
+#[must_use]
+pub fn answered(labels: &[String], model: &dyn super::model::BotModel) -> super::answer::Answer {
+    super::answer::Answer {
+        outcome: Some(super::dto::BotOutcome::General),
+        general: Some(super::dto::BotGeneral {
+            text: said(labels),
+            model_name: model.status().model_name.unwrap_or_default(),
+            off_topic: false,
+        }),
+        ..super::answer::Answer::default()
+    }
+}
+
 /// What an observed preference (`observed:<kind>:<id>:<group>`) says, as a
 /// stated one would: a group read closely or skipped as more or less of
 /// it; a project, App, Account or pool followed as reports only about it;

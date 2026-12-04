@@ -407,23 +407,37 @@ fn ask_turn(
         (planned.as_count, planned.count_of.as_deref()),
         &mut world,
     );
-    let answered = super::answer::answer(
-        model,
-        &super::answer::Asked {
-            question: counted.as_deref().unwrap_or(asked),
-            reading: &reading,
-            world: &world,
-            scope: scope.as_ref(),
-            again: marked_wrong(state, input.again.as_deref()),
-            memory: &memory,
-            history: &history,
-            connected: &connected,
-            memories: &memories,
-            environment: Some(&environment),
-            extra: &planned.extra,
-            from_reads: planned.from_reads,
-        },
-    );
+    // A report preference code drafted from the user's words is the
+    // turn's card (ADR-0042 §6.2): only the user's Save writes it, and the
+    // reply is code's calm sentence to the user (the gate's run had the
+    // model reword it into advice).
+    let card = match &planned.draft {
+        Some(crate::features::ai::tools::ConfirmDraft::ReportPrefs { changes }) => {
+            super::report_card::card(changes.clone())
+        }
+        _ => None,
+    };
+    let answered = if let Some(super::dto::BotCard::ReportPrefs { labels, .. }) = &card {
+        super::report_card::answered(labels, model)
+    } else {
+        super::answer::answer(
+            model,
+            &super::answer::Asked {
+                question: counted.as_deref().unwrap_or(asked),
+                reading: &reading,
+                world: &world,
+                scope: scope.as_ref(),
+                again: marked_wrong(state, input.again.as_deref()),
+                memory: &memory,
+                history: &history,
+                connected: &connected,
+                memories: &memories,
+                environment: Some(&environment),
+                extra: &planned.extra,
+                from_reads: planned.from_reads,
+            },
+        )
+    };
     // AJ-E3804 R3: a stopped answer keeps nothing the model wrote.
     if stop.stopped() {
         return stopped_turn(state, &world, &question, scope);
@@ -435,11 +449,8 @@ fn ask_turn(
         .map(|found| found.rows.clone())
         .unwrap_or_default();
     keep_in_meta(&mut meta, &answered);
-    // A report preference code drafted from the user's words is the
-    // turn's card (ADR-0042 §6.2): only the user's Save writes it.
-    if let Some(crate::features::ai::tools::ConfirmDraft::ReportPrefs { changes }) = &planned.draft
-    {
-        meta.card = super::report_card::card(changes.clone());
+    if card.is_some() {
+        meta.card = card;
     }
     // More was found than a turn reads (each session of a summary): the
     // turn answers with what it read and offers to keep working on it in

@@ -54,33 +54,36 @@ fn kind_of(question: &str) -> Option<Kind> {
     }
 }
 
-/// "7:44 PM", "7:44 PM yesterday", "7:44 PM on 1 Dec", in this computer's
-/// local time.
+/// "7:44 PM today", "7:44 PM yesterday", "7:44 PM on 1 Dec", in this
+/// computer's own time zone (the gate's run said UTC from the clock's
+/// offset, which a test clock doesn't hold).
 #[must_use]
-pub fn time_words(at_ms: i64, now_ms: i64, offset_hours: i64) -> String {
-    let shift = offset_hours * 3_600_000;
-    let local = at_ms + shift;
-    let minutes = local.div_euclid(60_000).rem_euclid(24 * 60);
-    let (h, m) = (minutes / 60, minutes % 60);
+pub fn time_words(at_ms: i64, now_ms: i64) -> String {
+    let zone = crate::features::schedule::zone::local();
+    let zoned = |ms: i64| {
+        jiff::Timestamp::from_millisecond(ms)
+            .ok()
+            .map(|t| t.to_zoned(zone.clone()))
+    };
+    let (Some(at), Some(now)) = (zoned(at_ms), zoned(now_ms)) else {
+        return String::new();
+    };
+    let h = i64::from(at.hour());
     let (h12, half) = match h {
         0 => (12, "AM"),
         1..=11 => (h, "AM"),
         12 => (12, "PM"),
         _ => (h - 12, "PM"),
     };
-    let day = |ms: i64| (ms + shift).div_euclid(86_400_000);
-    let clock = format!("{h12}:{m:02} {half}");
-    match day(now_ms) - day(at_ms) {
+    let clock = format!("{h12}:{:02} {half}", at.minute());
+    let days = at
+        .date()
+        .until(now.date())
+        .map_or(i32::MAX, |span| span.get_days());
+    match days {
         0 => format!("{clock} today"),
         1 => format!("{clock} yesterday"),
-        _ => {
-            let date = jiff::Timestamp::from_millisecond(at_ms)
-                .ok()
-                .map(|t| t.to_zoned(crate::features::schedule::zone::local()))
-                .map(|z| format!("{} {}", z.day(), month(z.month())))
-                .unwrap_or_default();
-            format!("{clock} on {date}")
-        }
+        _ => format!("{clock} on {} {}", at.day(), month(at.month())),
     }
 }
 
@@ -140,7 +143,7 @@ pub fn when_last(question: &str, world: &World, lang: BotLang) -> Option<Direct>
             sentence: format!(
                 "\u{201c}{}\u{201d} changed last, at {}.",
                 row.title,
-                time_words(at, world.now_ms, world.offset_hours)
+                time_words(at, world.now_ms)
             ),
         },
     })
@@ -264,7 +267,11 @@ mod tests {
             "{}",
             task.sentence
         );
-        assert!(task.sentence.contains("today"));
+        assert!(
+            task.sentence.contains(" today") || task.sentence.contains(" yesterday"),
+            "{}",
+            task.sentence
+        );
         let pool = when_last("When did my last pool change?", &w, BotLang::En).unwrap();
         assert!(
             pool.sentence

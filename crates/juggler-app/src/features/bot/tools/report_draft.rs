@@ -213,7 +213,8 @@ impl TypedTool for DraftReportPrefs {
                 changes: vec![change],
             }),
             facts: vec![format!(
-                "- Here's the change, \u{201c}{label}\u{201d}, so you can check it. Nothing changes until you save it."
+                "- {}",
+                crate::features::bot::report_card::said(std::slice::from_ref(&label))
             )],
             line: StepLine {
                 key: "drafted_report_prefs",

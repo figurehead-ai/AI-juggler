@@ -286,3 +286,34 @@ fn a_planned_job_reads_each_session_in_slices_then_writes() {
         "the result is its own turn"
     );
 }
+
+/// The coordinator's 2026-12-03 round, item 3: a report preference drafted
+/// from the user's words is answered by code's calm sentence to the user,
+/// with the card; the model doesn't reword it.
+#[test]
+fn a_drafted_report_card_is_said_to_you() {
+    crate::features::bot::run_turn::force_loop();
+    let (_dir, state) = crate::features::bot::tests::state();
+    let fake = crate::features::bot::fake::Fake::new().planned();
+    let input = crate::features::bot::dto::BotAskInput {
+        question: "Keep my reports short.".to_owned(),
+        scope: None,
+        again: None,
+        refs: Vec::new(),
+    };
+    let turn = crate::features::bot::commands::bot_ask_with(&state, &input, &fake).unwrap();
+    let Some(crate::features::bot::dto::BotCard::ReportPrefs { labels, .. }) = &turn.card else {
+        panic!("no card: {turn:?}");
+    };
+    assert_eq!(
+        turn.general.as_ref().map(|g| g.text.as_str()),
+        Some(crate::features::bot::report_card::said(labels).as_str())
+    );
+    assert!(
+        turn.general
+            .unwrap()
+            .text
+            .starts_with("Here's the change, \u{201c}"),
+        "spoken to you"
+    );
+}
