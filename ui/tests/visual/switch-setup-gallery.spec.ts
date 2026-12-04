@@ -132,7 +132,8 @@ const FROM_DESKTOP = {
   source_outside: true,
   source_app: "Claude",
   experimental_copy: "Beta: the whole session is carried over, with its subagents and file history. The source stays resumable.",
-  destinations: EXAMPLE_DESTINATIONS_DESKTOP,
+  // J36: the profile row picked below (Work Max) is the App it continues in.
+  destinations: { ...EXAMPLE_DESTINATIONS_DESKTOP, desktop: { ...EXAMPLE_DESTINATIONS_DESKTOP.desktop!, name: "Claude app · Work Max" } },
 };
 /** AJ-E213: the Claude app profile Work Max as a row of its own (its
  * place id): a switch from it continues in Desktop. */
@@ -162,7 +163,7 @@ for (const theme of ["dark", "light"] as const) {
     await page.getByTestId("switch-continue").click();
     await expect(page.getByTestId("switch-step-confirm")).toBeVisible();
     await expect(page.getByTestId("switch-where-desktop")).toBeVisible();
-    await expect(page.getByTestId("switch-confirm")).toHaveText("Switch to Desktop");
+    await expect(page.getByTestId("switch-confirm")).toHaveText("Switch to Work Max");
     await expect(page.getByTestId("switch-details")).not.toHaveAttribute("data-open", "true");
     await page.mouse.move(0, 0);
     await page.getByTestId("switch-flow").screenshot({ path: resolve(OUT, `where-desktop-${theme}.png`) });
@@ -175,7 +176,7 @@ for (const theme of ["dark", "light"] as const) {
   test(`AJ-E213 confirm — a CLI App's row continues in a terminal — ${theme}`, async ({ page }) => {
     await openWith(page, theme, { ...EXAMPLE_SETUP, offers: [] }, { ...ONE_CLICK, source_live: true, destinations: EXAMPLE_DESTINATIONS_NO_DESKTOP });
     await expect(page.getByTestId("switch-where-cli")).toBeVisible();
-    await expect(page.getByTestId("switch-confirm")).toHaveText("Switch to CLI");
+    await expect(page.getByTestId("switch-confirm")).toHaveText("Switch to Personal");
     await page.mouse.move(0, 0);
     await page.getByTestId("switch-flow").screenshot({ path: resolve(OUT, `where-cli-row-${theme}.png`) });
     await axeClean(page, "a CLI row");

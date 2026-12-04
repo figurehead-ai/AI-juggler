@@ -5,6 +5,8 @@ import type { PreflightInfoData } from "../lib/ipc/switch-preflight";
 import type { DestinationsInfo } from "../types/generated/DestinationsInfo";
 import { EXAMPLE_DESTINATIONS, EXAMPLE_DESTINATIONS_DESKTOP, EXAMPLE_DESTINATIONS_NO_DESKTOP } from "../preview/switch-destinations";
 import { parseSourceKey, switchSourceOf } from "../lib/ipc/conversations";
+import { switchTarget } from "./switch/SwitchHeader";
+import { appShortOf } from "../lib/app-name";
 
 /**
  * Where the switched conversation continues. 0.3.5 had two cards on the
@@ -85,14 +87,16 @@ async function toConfirm(view: ReturnType<typeof render>) {
 }
 
 describe("AJ-E213 R3: the row picked decides where it continues; the confirm step only says it", () => {
-  it("a Claude app profile's row continues in it: one line names it, no choice, and the button says Desktop", async () => {
+  it("a Claude app profile's row continues in it: one line names it, no choice, and the button names the App the title and the chip name (J36)", async () => {
     const view = mount(OUTSIDE, EXAMPLE_DESTINATIONS_DESKTOP, vi.fn(), PLACE);
     await waitFor(() => expect(view.getByTestId("switch-where")).toBeTruthy());
     expect(view.queryByRole("radio", { name: /^(Desktop|CLI)/ })).toBeNull();
     expect(view.getByTestId("switch-where-desktop").dataset.destination).toBe("desktop");
     expect(view.getByTestId("switch-where-name").textContent).toBe("Claude app · Personal");
     expect(view.getByTestId("switch-where").textContent).not.toContain("in a terminal");
-    expect(view.getByTestId("switch-confirm").textContent).toBe("Switch to Desktop");
+    expect(view.getByTestId("switch-title").textContent).toBe("Switch to Personal");
+    expect(view.getByTestId("switch-strip").textContent).toContain("Claude app · Personal");
+    expect(view.getByTestId("switch-confirm").textContent).toBe("Switch to Personal");
     // It isn't open on Personal: one quiet line says AI Juggler opens it.
     expect(view.getByTestId("switch-where-starts").textContent).toBe("AI Juggler starts it as it switches.");
     expect(view.getByTestId("switch-outside").textContent).toBe("The original stays open in Claude, untouched. It continues in Claude app · Personal.");
@@ -105,7 +109,8 @@ describe("AJ-E213 R3: the row picked decides where it continues; the confirm ste
     expect(view.getByTestId("switch-where-cli").dataset.destination).toBe("cli");
     expect(view.getByTestId("switch-where-name").textContent).toBe("Claude Code in a terminal");
     expect(view.getByTestId("switch-where").textContent).not.toContain("Claude app · Personal");
-    expect(view.getByTestId("switch-confirm").textContent).toBe("Switch to CLI");
+    expect(view.getByTestId("switch-strip").textContent).toContain("Claude Code CLI · Personal");
+    expect(view.getByTestId("switch-confirm").textContent).toBe("Switch to Personal");
     expect(view.queryByTestId("switch-where-starts")).toBeNull();
   });
 
@@ -194,7 +199,7 @@ describe("AJ-E213 R3: the row picked decides where it continues; the confirm ste
     const view = render(<SwitchFlow sessionId="sess-1" targetProfileId="p-1" targetLabel="Personal" onClose={vi.fn()} onSwitched={vi.fn()} />);
     await waitFor(() => expect(view.getByTestId("switch-where")).toBeTruthy());
     expect(view.getByTestId("switch-where-name").textContent).toBe("Claude Code in a terminal");
-    expect(view.getByTestId("switch-confirm").textContent).toBe("Switch to CLI");
+    expect(view.getByTestId("switch-confirm").textContent).toBe("Switch to Personal");
   });
 });
 
@@ -287,5 +292,46 @@ describe("0.3.5 never 'here in AI Juggler'", () => {
     const key = switchSourceOf({ session_id: null, account_id: "claude-east", id: "abc:def" });
     expect(parseSourceKey(key)).toEqual({ accountId: "claude-east", id: "abc:def" });
     expect(parseSourceKey("sess-1")).toBeNull();
+  });
+});
+
+// J36 (0.5.5, DESIGN-SYSTEM DLG-11): the title said "Switch to Personal"
+// while the button said "Switch to CLI" (both sides CLI), and a profile's
+// row said Work Max in the title and Claude app · Personal on the chip.
+describe("J36 the title, the chip and the button name one target", () => {
+  it("names the App once: its full name on the chip, its short name in the title and on the button", () => {
+    const cli = { target_tool: "claude-code", destinations: EXAMPLE_DESTINATIONS };
+    expect(switchTarget(cli, "Personal", "cli")).toEqual({ app: "Claude Code CLI · Personal", name: "Personal" });
+    const desktop = { target_tool: "claude-code", destinations: { ...EXAMPLE_DESTINATIONS_DESKTOP, desktop: { ...EXAMPLE_DESTINATIONS_DESKTOP.desktop!, name: "Claude app · b-lab" } } };
+    expect(switchTarget(desktop, "Personal", "desktop")).toEqual({ app: "Claude app · b-lab", name: "b-lab" });
+    // Move names the App its offer restarts.
+    expect(switchTarget(cli, "Personal", "cli", "Claude app · Personal")).toEqual({ app: "Claude app · Personal", name: "Personal" });
+    // Before the check answers: the target alone.
+    expect(switchTarget(null, "Personal", "cli")).toEqual({ app: "Personal", name: "Personal" });
+    expect(appShortOf("ChatGPT")).toBe("ChatGPT");
+    expect(appShortOf("Codex · ~/.codex")).toBe("~/.codex");
+  });
+
+  it("a profile named apart from its account: every place says that App, never Desktop or CLI", async () => {
+    const view = mount(WIZARD, { ...EXAMPLE_DESTINATIONS_DESKTOP, desktop: { ...EXAMPLE_DESTINATIONS_DESKTOP.desktop!, name: "Claude app · b-lab" } }, vi.fn(), PLACE);
+    await toConfirm(view);
+    expect(view.getByTestId("switch-title").textContent).toBe("Switch to b-lab");
+    expect(view.getByTestId("switch-strip").textContent).toContain("Claude app · b-lab");
+    expect(view.getByTestId("switch-step-confirm").textContent).toContain("Ready to switch to b-lab");
+    expect(view.getByTestId("switch-confirm").textContent).toBe("Switch to b-lab");
+    // The dialog is named by its title (DLG-7).
+    expect(view.getByRole("dialog").getAttribute("aria-label")).toBe("Switch to b-lab");
+  });
+
+  it("each confirm's button names the target its title names", async () => {
+    for (const [destinations, place] of [[EXAMPLE_DESTINATIONS, null], [EXAMPLE_DESTINATIONS_DESKTOP, PLACE], [EXAMPLE_DESTINATIONS_NO_DESKTOP, null]] as const) {
+      const view = mount(ONECLICK, destinations, vi.fn(), place);
+      await waitFor(() => expect(view.getByTestId("switch-confirm")).toBeTruthy());
+      const title = view.getByTestId("switch-title").textContent ?? "";
+      expect(title).toMatch(/^Switch to /);
+      expect(view.getByTestId("switch-confirm").textContent).toBe(title);
+      expect(view.getByTestId("switch-strip").textContent).toContain(title.replace(/^Switch to /, ""));
+      cleanup();
+    }
   });
 });

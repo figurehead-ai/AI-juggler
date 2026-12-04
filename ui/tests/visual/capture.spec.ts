@@ -4958,7 +4958,8 @@ for (const theme of THEMES) {
     await expect(page.getByTestId("switch-carry-stays")).toContainText("The task list");
     await page.screenshot({ path: resolve(GALLERY, `50-cross-switch/carried-1280x800-${theme}.png`) });
     await page.getByTestId("cross-switch-next").click();
-    await expect(page.getByTestId("cross-switch-go")).toHaveText(/^Switch to CLI on /);
+    // J36 (DLG-11): the button names the target the title names.
+    await expect(page.getByTestId("cross-switch-go")).toHaveText((await page.getByTestId("cross-switch-title").textContent())!);
     await page.screenshot({ path: resolve(GALLERY, `50-cross-switch/confirm-1280x800-${theme}.png`) });
     // The push, held: Esc says it's still sending, and only Stop sending stops it.
     await page.evaluate(() => {
@@ -6401,7 +6402,7 @@ for (const theme of THEMES) {
     await openSwitchWith(page, theme, roomSeams);
     await pickTarget(page, /Personal/);
     await expect(page.getByTestId("switch-summary-room")).toHaveText("Personal is out of room: see above before you switch.");
-    await expect(page.getByTestId("switch-confirm")).toHaveText("Switch to CLI anyway");
+    await expect(page.getByTestId("switch-confirm")).toHaveText("Switch to Personal anyway");
     await page.mouse.move(0, 0);
     await page.screenshot({ path: resolve(GALLERY, `28-switch/switch-anyway-1280x900-${theme}.png`) });
   });

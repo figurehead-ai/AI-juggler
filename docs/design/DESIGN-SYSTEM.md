@@ -371,6 +371,7 @@ Each component lists its anatomy, when to use it, do's and don'ts, accessibility
 - **DLG-8.** An invalid entry keeps the dialog open, marks the field and says how to fix it. A backdrop click doesn't close a dialog with unsaved input; closing one asks first. (Carbon, Primer, HIG Sheets)
 - **DLG-9.** No modal for information only. Modals are for wizards, decisions the user asked for, and destructive confirms. (DEEP §3 disclosure rules, HIG Alerts)
 - **DLG-10.** While a long action runs inside the dialog, the body shows determinate progress (steps done, the current one) and the footer is replaced by its one honest option ("Runs in the background" or none, never a dead Cancel). (HIG Progress, `MoveChoice` phases)
+- **DLG-11.** A confirm names one target. Its title, the from → to strip's destination and its primary button say the same App (or Account) in the same terms: the strip gives its full name ("Claude app · Personal"), the title and the button its short name, the profile as the rail shortens it ("Switch to Personal", "Move to Personal"); a title that names it whole ("Continue on Claude app · Personal") ends in that same name. Never the kind of place on the button ("Switch to CLI", "Switch to Desktop"): where it continues is the body's Continues in. A switch to another Mac adds the Mac to both ("Switch to Personal on Studio"). (J36, 0.5.5; CNT-6, BTN-2; `switchTarget` in `switch/SwitchHeader.tsx`, `switch-where.test.tsx`)
 
 ### 4.3 Wizard and FlowSteps
 
