@@ -35,10 +35,25 @@ it again.
 - **The time:** "What time is it?", "What's the date?" Bot knows your time
   zone.
 - **Counts:** "How many apps do I have?" counts accounts, sessions, tasks,
-  apps, projects, pools, watches, reminders, moves, processes and your
-  paired Macs. A count comes from AI Juggler's records, never from the
-  model, and says as of when.
+  apps, projects, pools, watches, reminders, moves, processes, your paired
+  Macs, running subagents, ports your sessions use, apps to sign in,
+  notifications, monthly caps and pull requests. "Which apps need a
+  sign-in?" and "List my monthly caps" name them too. A count comes from
+  AI Juggler's records, never from the model, and says as of when. For
+  sign-ins Bot says only which app; never anything of the sign-in itself.
   <!-- 0.5.5: lands with J16, J21 and J22 -->
+- **Cost and caps:** "How much have I spent on AI this month?", "Am I near
+  my monthly cap?" The figure is the estimate Usage shows.
+- **The Floor:** "What's on the Floor?", "How full is the Floor?"
+- **Cleanup:** "Is anything left behind to clean up?", "Is cleanup
+  paused?"
+- **What shipped:** "What did agents ship this week?", "Which pull
+  requests were merged?"
+- **Alerts and notifications:** "Any alerts right now?", "Which
+  notifications are unread?"
+- **Moves:** "How much room do my move backups take?"
+- **Models:** "Which model writes my summaries?", "Which AI features are
+  on?"
 - **How to do something in AI Juggler:** "How do I pair another Mac?",
   "Where do I turn off notifications?" Bot answers from this guide, the
   one for the version you run, and links to the section.
@@ -48,6 +63,11 @@ it again.
 - **What Bot remembers:** "Remember: call web the api agent".
 
 Bot answers questions about AI Juggler. For coding, ask your agent.
+
+Bot reads; it doesn't act yet. Ask it to stop a session, clean up, sign
+in, switch an account or turn something off, and it says it can't do that
+in this version and where in AI Juggler you can do it yourself. Acting for
+you, after you confirm each step, comes in a later version.
 
 ## How an answer shows
 

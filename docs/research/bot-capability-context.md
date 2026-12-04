@@ -553,7 +553,67 @@ Plus:
 
 ---
 
-## 6. Risks and what to measure
+## 6. Coverage as built: every feature area against what Bot reads (J22's follow-up, 2026-12-04)
+
+The maintainer's follow-up to J22: "tools for Bot for all the features AI Juggler has, available in chat". Each user-facing area of the guide and of `crates/juggler-app/src/features/` is checked against what Bot reads, before and after this round. Every read reuses its screen's own read (no new SQL, no storage or schema change). Every read is read-only: anything that acts is answered by code with "not in this version" (§6.2).
+
+### 6.1 The table
+
+**Before:** what Bot had after J16, J21 and J22's first round.
+**After:** this round's read.
+
+**Kind** means the kind registry (`ai::kinds`), so `count` counts and names it, and the card and the wrong-kind rule hold it.
+**`status_read {area}`** is the new routed read (`bot::status`): code-written figure lines per area, chosen by code from the question's words before step 1.
+
+| Area | Before | After: the read or kind | Read service it reuses | Sample question | Covered |
+|---|---|---|---|---|---|
+| Accounts, usage and runway | Kind, `account_usage` | as before | `subscriptions`, `quota` | "Which accounts are out?" | yes |
+| Sessions, tasks, pools, projects, apps | Kinds; `tasks`, `pools`, `pool_messages`, `session_turns` | as before | each module's list | "How many pools are there?" | yes |
+| Watches, reminders, moves, processes, paired Macs | Kinds | as before | each module's list | "How many reminders do I have?" | yes |
+| This Mac | `machine_status` | as before | `environment` | "Is my Mac short of memory?" | yes |
+| Settings (read) | `settings_read` | as before | the settings' allowed list | "Are quiet hours on?" | yes |
+| How-to | `guide` | as before | the bundled guide | "How do I set a monthly cap?" | yes |
+| **The Floor** | none | `status_read {floor}`: places, rooms in use, alert, notices | `floor::kept` (the last snapshot; builds nothing) | "What's on the Floor?" | **yes (new)** |
+| **Notification history** | the `needs_you` state only | Kind `notifications` (count, newest titles) + `status_read {notification_centre}` (unread, snoozed, the latest earlier ones) | `notifications::centre` | "Which notifications are unread?" | **yes (new)** |
+| **Models and AI jobs** | "which model are you" only | `settings_read {ai}`, routed by code for model and job questions: each AI job, on or off, and its model | the AI jobs' settings | "Which model writes my summaries?" | **yes (new)** |
+| **Subagents** | none | Kind `subagents`: the number running now | `subagents::Readers::running_now` (the rail's count) | "How many subagents are running?" | **yes (new)**, count only: there are no names to list, and before the first pass Bot says it can't read it yet |
+| **PRs and commits** | in feed posts only | Kind `prs` (count, "repo#12 title") + `status_read {shipped}`: pull requests by state, commits over 7 days | the feed's pr and commits posts | "Which pull requests were merged?" | **yes (new)** |
+| **Backups and handovers** | Kind `moves` (the moves) | `status_read {backups}`: how many, their size, the old ones, how long they're kept | `handover::moving::retention` | "How much room do my move backups take?" | **yes (new)** |
+| **Cost and budgets** | none (`account_usage` is quota, not cost) | Kind `caps` + `status_read {cost}`: the estimate at list prices, unpriced models, each cap's spend of its limit and level | `cost::cost_rollups_impl`, `budgets::list_impl` | "Am I near my monthly cap?" | **yes (new)** |
+| **Ports** | none | Kind `ports`: the ports AI sessions' processes listen on, "3000 · node" (another app's ports left out) | `port::port_inventory_inner` | "How many ports are in use?" | **yes (new)** |
+| **Cleanup** | Kind `processes` (left behind) | `status_read {cleanup}`: to clean, paused, suspended, waiting for approval, cleanup alerts | the process graph, `cleanup_status_inner`, `cleanup_alerts_inner` | "Is anything left behind to clean up?" | **yes (new)** |
+| **Alerts and notices** | none | `status_read {alerts}`: AI Juggler's notices, This Mac's room and alert, the Floor's alert, usage warnings, cleanup alerts | `notices::active_now`, `environment`, `floor::kept` | "Any alerts right now?" | **yes (new)** |
+| **Sign-ins** | none | Kind `signins`: the Apps whose Account reads signed out, and the sign-ins AI Juggler waits on, **by the App's name only** | `subscriptions::list_impl` (state), `sign_ins.list` (title) | "Which apps need a sign-in?" | **yes (new)**, status only: never a code, page, token, output line or anything of the sign-in; no other process's environment (D-37) |
+| **Acts** (stop, clean, kill, move, switch, sign in, turn off…) | answered as a question (a count or list that could read as done) | code's reply (`bot::acts`): Bot can't do that yet, acting after you confirm comes in a later version (D-123, D-164, D-165), and where to do it yourself | none (nothing is read or done) | "Stop the api session." | **yes (new)**, as a refusal by design |
+| Keep alive per app | none | not added: no per-app line in the allowed settings | — | "Is Keep alive on for Codex?" | no (a follow-up: one allowed-settings line per app) |
+| Tool updates | none | not added | `tool_updates` | "Is there an update for Codex?" | no (a follow-up) |
+| Rules and MCP servers | guide only | as planned in §4: guide only until 0.6's MCP client | `harnesses` | "How do I add an MCP server?" | how-to only |
+| Search (⌘K), install, uninstall | guide only | as before (Bot is AI only; search lives in ⌘K) | — | "How do I uninstall?" | how-to only |
+
+The card now holds 17 kinds. At its widest (four-digit counts), it is about 80 tokens (ADR-0037's estimate) of its 200-token share on the 4,096 window, as tested in `tools::count::card_tests`.
+
+### 6.2 How each new area is read
+
+- **Counts and names.** A count question about a new kind takes the code-planned `count` (ADR-0040's 2026-12-03 amendment). Its sentence is code's.
+- **Figure questions.** Questions about money, cap use, the Floor, cleanup, what shipped, alerts, unread notifications and backups take one `status_read`. When the question names an area, code skips the kind's count: "How much of my cap is left?" reads the cost area, not a count of caps. The model writes the reply from the area's lines. The guard lets it state a count only when the lines state that same count (`general::counts_held`); a name or a state it made up is still refused.
+- **Requests to act.** A request that starts with an act verb, after any polite words ("please", "can you"), is answered by code before any step runs. The engine isn't called, nothing is read and nothing is done. "How do I stop a process?" is a how-to, not an act.
+- **Sizes in an area's lines.** A size the lines state ("0 MB" of move backups) may be said. D-160's fact check had refused it as a made-up memory size (`environment::Also::sizes`).
+- **A count said with an extra sentence.** When the model says code's count and adds a sentence the check refuses ("The pools include…"), only the first sentence is shown, checked on its own.
+- **The guide's how-tos.** The first real-model run found three how-to misses, so the guide read changed in two ways:
+  - **Heading match.** A section whose heading is a rare word the question says ranks with the page the question names. So "a session's subagents" reaches What's open › Subagents, not the Sessions page. Words that name a page or appear in more than a tenth of the sections never count.
+  - **Long sections.** A long section gives the passage that says most of the question: Usage's Monthly caps, or the feed's Commits and pull requests. Before, its first 1,200 characters were cut off, which could drop the answer.
+  - **The notifications page** now says how to turn notifications off.
+
+### 6.3 The gate
+
+The capability matrix (§5) now has 186 cells.
+- Every new kind appears in each question type that applies, with a wrong-kind negative each.
+- Every area has its type cells and one negative.
+- Six acts expect "a later version".
+
+The run on Apple's model is kept in `docs/qa/evidence/AJ-E3829/real-model-0.5.5.txt`. Each cell's line carries the answer as given.
+
+## 7. Risks and what to measure
 
 | Risk | Why it matters | Measure | Mitigation |
 |---|---|---|---|
@@ -572,7 +632,7 @@ Plus:
 
 ---
 
-## 7. Open questions for the coordinator (product words)
+## 8. Open questions for the coordinator (product words)
 
 1. **How-to answers from the guide.** Should Bot answer "how do I…" questions from the user guide, shipped inside the app for the user's own version? The guide also has no page yet for Bot, Home's feed, watches and reminders. Should those pages be written in 0.5.5, so Bot can explain them?
 2. **Settings.** May Bot read which of the user's settings are on (switches, channels, Keep alive; never paths or secrets), to answer "is Keep alive on for Codex?"
