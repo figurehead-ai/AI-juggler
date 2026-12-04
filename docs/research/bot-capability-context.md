@@ -601,7 +601,7 @@ The card now holds 17 kinds. At its widest (four-digit counts), it is about 80 t
 - **A count said with an extra sentence.** When the model says code's count and adds a sentence the check refuses ("The pools include…"), only the first sentence is shown, checked on its own.
 - **The guide's how-tos.** The first real-model run found three how-to misses, so the guide read changed in two ways:
   - **Heading match.** A section whose heading is a rare word the question says ranks with the page the question names. So "a session's subagents" reaches What's open › Subagents, not the Sessions page. Words that name a page or appear in more than a tenth of the sections never count.
-  - **Long sections.** A long section gives the passage that says most of the question: Usage's Monthly caps, or the feed's Commits and pull requests. Before, its first 1,200 characters were cut off, which could drop the answer.
+  - **The passage that answers.** The section's passage that says most of the question comes first when it ends past what the planned writer reads (600 characters): Usage's Monthly caps, or the feed's Commits and pull requests. Before, a cut start could drop the answer.
   - **The notifications page** now says how to turn notifications off.
 
 ### 6.3 The gate
