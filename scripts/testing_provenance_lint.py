@@ -26,8 +26,11 @@ and its short name the engine's.
 
 Fails on "tested" / "untested", "sample work" or "real messages" (any
 case, as whole words: `not_tested`, `isTested` and "attested" are not
-hits), and on a test's method in a model note ("blind checks", "blind
-pairs", "preferred … in 81 %"), in text a user reads:
+hits), on a test's method in a model note ("blind checks", "blind
+pairs", "preferred … in 81 %"), and on a line saying lines are checked by
+tests (J38, 0.5.5: Privacy's "Every line here is checked by the tests
+named under it…", the guide's "Checked by [`a_test`](…)", "each line
+names the tests that check it"), in text a user reads:
 
   ui/src/**/*.ts, *.tsx   string literals (quotes and template text) and
                           JSX text; comments are skipped, and so is a
@@ -37,6 +40,11 @@ pairs", "preferred … in 81 %"), in text a user reads:
                           test/, tests/ and __tests__/ folders.
   ui/src/**/*.json        every string value, except documentation keys
                           (`about`, or a key starting with `_` or `$`).
+                          The Privacy page's claims (ui/src/lib/trust-
+                          claims.json) are covered as well: every line,
+                          never its `tests` (each line's binding to the
+                          tests that prove it, kept in code and checked by
+                          crates/juggler-app/tests/trust.rs, never shown).
   docs/guide/*.md         every line outside fenced code.
   config/remote/{nightly,beta,stable}.json and the built-in model list
   (crates/juggler-app/src/features/ai/models/builtin.json): every string
@@ -64,7 +72,10 @@ ROOT = Path(__file__).resolve().parent.parent
 WORDS = re.compile(
     r"\b(?:un)?tested\b|\bsample work\b|\breal messages\b"
     # A test's method in a model note: "in 81 % of blind checks".
-    r"|\bblind (?:checks?|pairs?|tests?)\b|\bpreferred\b[^.;\"]{0,40}?\bin \d+ ?%",
+    r"|\bblind (?:checks?|pairs?|tests?)\b|\bpreferred\b[^.;\"]{0,40}?\bin \d+ ?%"
+    # J38: lines said to be checked by tests, or the tests named.
+    r"|\bchecked by (?:the |these |this )?(?:\d+ )?tests?\b|\bchecked by \[`|\btests? named\b"
+    r"|\bnames? the tests?\b|\bthe tests? that (?:checks?|proves?)\b|\bwhose tests\b|\btests run on every change\b",
     re.IGNORECASE,
 )
 # D-172: words labelled as AI's.
@@ -89,6 +100,10 @@ RULES = (
     (APPLE_NAME, "one name: \"Apple's on-device model\" (or \"Apple on-device\" where room is short)"),
 )
 IDENTIFIER = re.compile(r"^[a-z][a-z0-9_]*$")
+# J38: the Privacy page's claims; each line's `tests` are its binding in
+# code, never shown, so they aren't read as text.
+TRUST_CLAIMS = "ui/src/lib/trust-claims.json"
+HIDDEN_KEYS = {TRUST_CLAIMS: {"tests"}}
 TEST_DIRS = {"test", "tests", "__tests__"}
 REMOTE_FILES = (
     "config/remote/nightly.json",
@@ -257,15 +272,17 @@ def is_note(key: str) -> bool:
     return key == "note" or key.endswith("_note")
 
 
-def json_strings(value: object, key: str = "", notes_only: bool = False) -> list[str]:
+def json_strings(value: object, key: str = "", notes_only: bool = False, hidden: frozenset[str] = frozenset()) -> list[str]:
+    if key in hidden:
+        return []
     if isinstance(value, str):
         if notes_only and not is_note(key):
             return []
         return [] if key == "about" or key[:1] in {"_", "$"} else [value]
     if isinstance(value, list):
-        return [s for item in value for s in json_strings(item, key, notes_only)]
+        return [s for item in value for s in json_strings(item, key, notes_only, hidden)]
     if isinstance(value, dict):
-        return [s for k, v in value.items() for s in json_strings(v, str(k), notes_only)]
+        return [s for k, v in value.items() for s in json_strings(v, str(k), notes_only, hidden)]
     return []
 
 
@@ -285,7 +302,7 @@ def hits_in(path: str, text: str, words: re.Pattern[str] = WORDS) -> list[tuple[
             data = json.loads(text)
         except ValueError:
             return [(0, "not valid JSON")]
-        for s in json_strings(data, notes_only=path in NOTE_FILES):
+        for s in json_strings(data, notes_only=path in NOTE_FILES, hidden=frozenset(HIDDEN_KEYS.get(path, ()))):
             if words.search(s):
                 ln = next((k + 1 for k, row in enumerate(text.splitlines()) if s[:40] in row), 0)
                 pieces.append((ln, s))
@@ -395,6 +412,15 @@ def selftest() -> int:
         ("a.md", "In blind pairs the model's version won."),
         ("a.json", '{"chat_note": "Preferred over the plain answer in 89%."}'),
         (NOTE_FILES[0], '{"models": [{"jobs": {"feed": {"note": "Preferred in 69 % of blind checks."}}}]}'),
+        # J38 (0.5.5): the Privacy page's and the guide's lines about tests.
+        (TRUST_CLAIMS, '{"checked": "Every line here is checked by the tests named under it, on every change to AI Juggler. A line without a test can\'t be added.", "groups": []}'),
+        (TRUST_CLAIMS, '{"groups": [{"claims": [{"text": "It reads only your files, checked by these 3 tests.", "tests": ["crates/a.rs::x"]}]}]}'),
+        ("a.tsx", '<PaneSection footer="All of it on this computer. Every line below names the tests that check it." />'),
+        ("a.tsx", "<span>{n === 1 ? \"Checked by this test:\" : `Checked by these ${n} tests:`}</span>"),
+        ("a.md", "  <sub>Checked by [`no_sign_in_file_is_read`](../../crates/juggler-app/tests/no_bare_tools.rs).</sub>"),
+        ("a.md", "This page says it, and each line names the tests that check it. Those tests run on every change to AI Juggler."),
+        ("a.md", "- [What AI Juggler touches](trust.md): what it never does, each line checked by tests."),
+        ("a.md", "A line whose tests are gone fails the build."),
     ]
     good = [
         ("a.ts", "// The tested models: a comment, never shown.\nconst a = 1;"),
@@ -413,6 +439,13 @@ def selftest() -> int:
         ("a.ts", 'const pick = "the preferred model for this Mac, 8 GB or more";'),
         ("a.json", '{"about": "Blind checks preferred it in 81 % of pairs."}'),
         (NOTE_FILES[0], '{"statement": "Blind preference is round 3\'s, not a fresh blind check.", "models": [{"jobs": {"feed": {"note": "Often better than the plain line."}}}]}'),
+        # J38: a claim's tests are its binding, never shown; the user's own
+        # agents' tests and a check by the app itself are words about them.
+        (TRUST_CLAIMS, '{"groups": [{"claims": [{"text": "It never reads your keys.", "tests": ["crates/a.rs::checked_by_the_tests_named", "ui/src/a.test.tsx::the tests that check it"]}]}]}'),
+        ("a.ts", 'const done = " finished with its tests passing";'),
+        ("a.md", "What finished and how its tests went, in one line."),
+        ("a.ts", 'const line = "A picture by its reference, checked by the backend.";'),
+        ("a.md", "It stops it only once it has checked it is the same process it saw."),
     ]
     failed = []
     for path, text in bad:

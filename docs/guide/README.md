@@ -72,7 +72,7 @@
   your Mac, what it costs in disk, and what its figures mean.
 
 - [What AI Juggler touches](trust.md): what it reads, changes and sends,
-  and what it never does, each line checked by tests.
+  and what it never does.
 
 **Settings and keys**
 
