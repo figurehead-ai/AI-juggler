@@ -18,10 +18,10 @@ import { errorText } from "./bridge";
 import { scopeRef, type BotRef } from "./bot-refs";
 import { forgetSteps } from "./bot-harness";
 import type { BotScope } from "../types/generated/BotScope";
-import { trimmedBot, type BotGapPage } from "./bot-kept";
-import { loadLater, showNewestBot } from "./bot-reread";
+import { moreAbove, trimmedBot, type BotGapPage } from "./bot-kept";
+import { loadEarlier, loadLater, showNewestBot } from "./bot-reread";
 
-export { loadLater };
+export { loadEarlier, loadLater };
 
 export type { BotScope };
 
@@ -178,23 +178,6 @@ async function loadNewest(): Promise<void> {
   }
 }
 
-/** The page above the oldest turn shown. */
-export async function loadEarlier(): Promise<void> {
-  const oldest = state.turns[0];
-  if (!state.more || state.loading) return;
-  set({ loading: true });
-  try {
-    // A New topic shows none at first: Earlier reads the newest kept.
-    const page = await botPage(oldest ? oldest.cursor : null);
-    const older = [...page.turns.items].reverse();
-    // J20: the reader is up here: the newest kept go if there are too many.
-    const kept = trimmedBot({ turns: [...older, ...state.turns], above: Math.max(0, state.above - older.length), gap: state.gap }, state.anchor ?? older[0]?.id ?? null);
-    set({ ...kept, topics: mergeTopics(state.topics, page.topics), more: page.turns.next_cursor !== null, loading: false });
-  } catch (cause) {
-    set({ loading: false, error: errorText(cause) });
-  }
-}
-
 /** Opens the panel (or keeps the page), the box focused; a door sets the
  * scope (the chip), by id. */
 export function openBot(scope?: BotScope | null): void {
@@ -336,7 +319,8 @@ export async function ask(question?: string, again?: AskAgain): Promise<BotTurnI
     // J20: read far back, the newest come back first (the answer is newest).
     if (state.gap.length > 0) await showNewestBot().catch(() => undefined);
     const turns = state.turns.some((one) => one.id === turn.id) ? state.turns : [...state.turns, turn];
-    set({ ...trimmedBot({ turns, above: state.above, gap: state.gap }, null), asking: false, pending: null, loaded: true, scope: null, anchor: null });
+    const kept = trimmedBot({ turns, above: state.above, gap: state.gap }, null);
+    set({ ...kept, more: moreAbove(state.more, kept), asking: false, pending: null, loaded: true, scope: null, anchor: null });
     // "What Bot remembers" reads again at once (the 0.5 walk's N-03: it
     // said 0 beside a note just kept until the tab was opened).
     if (turn.memory) window.dispatchEvent(new Event(MEMORY_CHANGED));

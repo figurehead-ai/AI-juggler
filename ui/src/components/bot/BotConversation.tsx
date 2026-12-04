@@ -106,7 +106,10 @@ const AHEAD = 600;
  * into view, the reader told to the store, the next pages read as an
  * edge nears. */
 function useThreadWindow(bot: BotState, rows: Row[], scroller: RefObject<HTMLDivElement | null>, list: RefObject<HTMLDivElement | null>, wide: boolean) {
-  const lastId = bot.turns.at(-1)?.id;
+  // The newest turn ever kept here (its time): a newer one is news.
+  const lastAt = bot.turns.at(-1)?.at_ms ?? null;
+  const [newest, setNewest] = useState<number | null>(null);
+  if (lastAt !== null && (newest === null || lastAt > newest)) setNewest(lastAt);
   const pendingAsk = bot.pending?.ask;
   const openTopic = bot.topics.find((t) => !t.first && t.started_ms > (bot.turns.at(-1)?.at_ms ?? Number.NEGATIVE_INFINITY))?.id;
   const joined = rows.map((row) => row.key).join("\u0000");
@@ -115,23 +118,36 @@ function useThreadWindow(bot: BotState, rows: Row[], scroller: RefObject<HTMLDiv
   const average = useRef(TURN_PX);
   const end = rows.at(-1);
   const below = end?.kind === "gap" ? end.count : 0;
+  // The turns let go below stand as one row of their estimated height:
+  // drawn at that height, never at a height read back from its own
+  // measure (the last row has no gap after it, so "measured minus the
+  // gap" shrank it 18 to 20 px a commit: React's update-depth error past
+  // 200 turns, J20 stress).
+  const gapPx = useCallback((count: number) => Math.max(48, count * average.current), []);
   const estimate = useCallback(
     (index: number) => {
       const row = rows[index];
-      if (row?.kind === "gap") return Math.max(48, row.count * average.current);
+      if (row?.kind === "gap") return gapPx(row.count);
       return row?.kind === "turn" ? TURN_PX : DIVIDER_PX;
     },
     // `rows` follow `keys`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [keys],
   );
-  const win = useListWindow({ keys, estimate, gap: wide ? 20 : 18, edge: "bottom", box: scroller, own: true, list, keyAttr: "rowKey", lastKey: `${lastId ?? ""}:${pendingAsk ?? ""}:${openTopic ?? ""}` });
+  const win = useListWindow({ keys, estimate, gap: wide ? 20 : 18, edge: "bottom", box: scroller, own: true, list, keyAttr: "rowKey", lastKey: `${newest ?? ""}:${pendingAsk ?? ""}:${openTopic ?? ""}` });
   const drawn = win.offsets[keys.length] ?? 0;
   if (keys.length > 0 && drawn > 0 && below === 0) average.current = drawn / keys.length;
   const { toEdge, reveal } = win;
+  // To the end for a turn newer than any kept yet (an answer, a posted
+  // job), an ask or a new topic: never for the newest page read back
+  // after it was let go (that jumped the reader to the end, where the
+  // page was let go again, and so on: J20 stress past 200 turns).
   useLayoutEffect(() => {
-    if (lastId || pendingAsk || openTopic) toEdge();
-  }, [lastId, openTopic, pendingAsk, toEdge]);
+    if (newest !== null) toEdge();
+  }, [newest, toEdge]);
+  useLayoutEffect(() => {
+    if (pendingAsk || openTopic) toEdge();
+  }, [openTopic, pendingAsk, toEdge]);
   const [anchorAtOpen] = useState(bot.anchor);
   useLayoutEffect(() => {
     if (anchorAtOpen && keys.includes(anchorAtOpen)) reveal(anchorAtOpen);
@@ -157,7 +173,7 @@ function useThreadWindow(bot: BotState, rows: Row[], scroller: RefObject<HTMLDiv
     // `rows` and `win` follow `keys` and the view.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [keys, top, height, bot.more, bot.loading, bot.loadingLater, gapAt, below]);
-  return win;
+  return { win, gapPx };
 }
 
 /** One row of the thread. */
@@ -193,8 +209,17 @@ export function BotConversation({ now, empty, wide = false }: { now: number; emp
     return () => window.removeEventListener(JOB_ENDED, read);
   }, []);
   const rows = threadRows(bot, now);
-  const win = useThreadWindow(bot, rows, scroller, list, wide);
+  const { win, gapPx } = useThreadWindow(bot, rows, scroller, list, wide);
   const topics = bot.topics.filter((t) => !t.first);
+  // Earlier: the reader goes up to the oldest kept turn, then the page
+  // above is read (from far down, the page was read and let go at once,
+  // the reader being down there: J20 stress).
+  const earlier = () => {
+    const el = scroller.current;
+    if (el) el.scrollTop = 0;
+    win.onScroll();
+    void loadEarlier();
+  };
   const onScroll = () => {
     win.onScroll();
     const el = scroller.current;
@@ -208,7 +233,7 @@ export function BotConversation({ now, empty, wide = false }: { now: number; emp
     const row = rows[index]!;
     items.push(
       <div key={row.key} data-row-key={row.key} className={row.kind === "turn" ? "flex flex-col gap-[18px]" : undefined}>
-        <ThreadRow row={row} height={(win.offsets[index + 1] ?? 0) - (win.offsets[index] ?? 0) - (wide ? 20 : 18)} bot={bot} now={now} watching={watching} onWatch={(turn, watched) => setWatching({ turn, row: watched })} onUnwatch={() => setWatching(null)} />
+        <ThreadRow row={row} height={row.kind === "gap" ? gapPx(row.count) : 0} bot={bot} now={now} watching={watching} onWatch={(turn, watched) => setWatching({ turn, row: watched })} onUnwatch={() => setWatching(null)} />
       </div>,
     );
   }
@@ -223,7 +248,7 @@ export function BotConversation({ now, empty, wide = false }: { now: number; emp
       {bot.more && (
         // The pill floats over the oldest turn shown, the turns fading under it (the mock's top fade).
         <div className={"pointer-events-none sticky top-0 z-[4] -mb-12 flex shrink-0 justify-center bg-linear-to-b from-surface from-40% to-transparent pt-0 pb-8 " + (wide ? "-mx-7 -mt-5" : "-mx-4 -mt-[18px]")}>
-          <button type="button" className="pointer-events-auto mt-2.5 inline-flex h-7 items-center gap-1.5 rounded-lg bg-surface-2 px-2.5 text-meta font-medium text-ink shadow-[0_18px_48px_-12px_rgba(0,0,0,.45)] inset-ring-1 inset-ring-hairline outline-none hover:bg-surface-3 focus-visible:ring-2 focus-visible:ring-accent/60" onClick={() => void loadEarlier()} data-testid="bot-earlier">
+          <button type="button" className="pointer-events-auto mt-2.5 inline-flex h-7 items-center gap-1.5 rounded-lg bg-surface-2 px-2.5 text-meta font-medium text-ink shadow-[0_18px_48px_-12px_rgba(0,0,0,.45)] inset-ring-1 inset-ring-hairline outline-none hover:bg-surface-3 focus-visible:ring-2 focus-visible:ring-accent/60" onClick={earlier} data-testid="bot-earlier">
             <IconChevronDown width={13} height={13} aria-hidden="true" className="rotate-180" />
             {bot.loading ? "Loading…" : WORDS.earlier(since)}
           </button>

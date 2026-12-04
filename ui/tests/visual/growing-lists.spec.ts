@@ -16,6 +16,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { allStatuses } from "./fixtures";
 import { longConversation } from "./fixtures/long-conversation";
+import { manyFeed } from "./fixtures/home-feed";
 
 const PROOF = process.env.AJ_LIST_PROOF === "1";
 const LABEL = process.env.AJ_LIST_PROOF_LABEL ?? "after";
@@ -143,4 +144,69 @@ test(`J20: a ${TURNS}-turn conversation scrolled end to end mounts under 200 tur
   expect(runs.every((run) => run.top && run.bottom), "reached the oldest and the newest each time").toBe(true);
   expect(most).toBeLessThan(200);
   if (PROOF) expect(heap[1]!).toBeLessThanOrEqual(heap[0]! * 1.1);
+});
+
+/** J29: the Home feed of 5,000 posts read to its oldest post and back to
+ * its newest: Load more pressed whenever it shows (even off screen, as
+ * assistive tech or a script may), never more than 10 pages kept. It
+ * stalled past ~100 posts before (the reader's page let go and read
+ * again, the page just read let go, and so on). */
+test("J29: a 5,000-post Home feed reads to its oldest post and back, at most 300 posts kept", async ({ page }) => {
+  test.setTimeout(5 * 60_000);
+  await page.clock.setFixedTime(T0);
+  await page.addInitScript(
+    ({ fixture, feed }) => {
+      const w = window as unknown as Record<string, unknown>;
+      w.__AIJ_FIXTURE__ = fixture;
+      w.__AIJ_FEED__ = feed;
+      localStorage.setItem("aij.theme", "light");
+      localStorage.setItem("aij.onboarding.dismissed", "1");
+      localStorage.setItem("aij.smoother.dismissed", JSON.stringify(["all"]));
+      sessionStorage.setItem("aij.ready.skipped", "1");
+    },
+    { fixture: allStatuses, feed: manyFeed(T0, 5_000) },
+  );
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  await expect(page.getByTestId("feed-card").first()).toBeVisible({ timeout: 20_000 });
+  const run = await page.evaluate(async () => {
+    const frames = (n: number) =>
+      new Promise<void>((done) => {
+        let left = n;
+        const tick = () => (--left <= 0 ? done() : requestAnimationFrame(tick));
+        requestAnimationFrame(tick);
+      });
+    const feed = () => document.querySelector<HTMLElement>('[data-testid="feed"]')!;
+    const box = (): HTMLElement => {
+      for (let at = feed().parentElement; at; at = at.parentElement) {
+        const y = getComputedStyle(at).overflowY;
+        if (y === "auto" || y === "scroll") return at;
+      }
+      return document.documentElement;
+    };
+    const has = (key: string) => feed().querySelector(`[data-row-key="${key}"]`) !== null;
+    let mostKept = 0;
+    let oldest = false;
+    for (let step = 0; step < 3_000 && !oldest; step += 1) {
+      box().scrollTop += box().clientHeight * 2;
+      await frames(2);
+      const more = document.querySelector<HTMLButtonElement>('[data-testid="feed-load-more"]');
+      if (more && !more.disabled) more.click();
+      await frames(2);
+      mostKept = Math.max(mostKept, Number(feed().dataset.postsKept ?? 0));
+      oldest = has("s:p4999") && !document.querySelector('[data-testid="feed-load-more"]');
+    }
+    let newest = false;
+    for (let step = 0; step < 3_000 && !newest; step += 1) {
+      box().scrollTop -= box().clientHeight * 2;
+      await frames(3);
+      mostKept = Math.max(mostKept, Number(feed().dataset.postsKept ?? 0));
+      newest = has("s:p0") && !document.querySelector('[data-testid="feed-newer"]');
+    }
+    return { oldest, newest, mostKept };
+  });
+  expect(run.oldest, "reached the oldest post").toBe(true);
+  expect(run.newest, "came back to the newest post").toBe(true);
+  expect(run.mostKept).toBeLessThanOrEqual(300);
 });

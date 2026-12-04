@@ -5,8 +5,30 @@
  */
 import { botPage } from "./ipc/bot";
 import { errorText } from "./bridge";
-import { belowBot, laterBefore, trimmedBot, withLater } from "./bot-kept";
+import { belowBot, laterBefore, moreAbove, trimmedBot, withLater } from "./bot-kept";
 import { botState, mergeTopics, patchBot } from "./bot-store";
+
+/** The page above the oldest turn shown. */
+export async function loadEarlier(): Promise<void> {
+  const state = botState();
+  const oldest = state.turns[0];
+  if (!state.more || state.loading) return;
+  patchBot({ loading: true });
+  try {
+    // A New topic shows none at first: Earlier reads the newest kept.
+    const page = await botPage(oldest ? oldest.cursor : null);
+    const older = [...page.turns.items].reverse();
+    const now = botState();
+    // J20: the reader is at the page just read (Earlier was asked for), so
+    // the newest kept go if there are too many, never that page: kept
+    // around a reader further down, it was let go as it came, the next
+    // Earlier read it again, and so on (J20 stress past 200 turns).
+    const kept = trimmedBot({ turns: [...older, ...now.turns], above: Math.max(0, now.above - older.length), gap: now.gap }, older[0]?.id ?? now.anchor);
+    patchBot({ ...kept, topics: mergeTopics(now.topics, page.topics), more: moreAbove(page.turns.next_cursor !== null, kept), loading: false });
+  } catch (cause) {
+    patchBot({ loading: false, error: errorText(cause) });
+  }
+}
 
 /** J20: the page let go just below the kept turns, read again. */
 export async function loadLater(): Promise<void> {
@@ -15,7 +37,10 @@ export async function loadLater(): Promise<void> {
   patchBot({ loadingLater: true });
   try {
     const page = await botPage(laterBefore(botState().gap)?.cursor ?? null, wanted.count);
-    patchBot({ ...withLater(botState(), page.turns.items, botState().anchor), topics: mergeTopics(botState().topics, page.topics), loadingLater: false });
+    // The reader is at the page just read: the oldest kept go if there are
+    // too many, never that page (it would be let go as it came).
+    const kept = withLater(botState(), page.turns.items, null);
+    patchBot({ ...kept, more: moreAbove(botState().more, kept), topics: mergeTopics(botState().topics, page.topics), loadingLater: false });
   } catch (cause) {
     patchBot({ loadingLater: false, error: errorText(cause) });
   }
@@ -40,5 +65,6 @@ export async function readPosted(): Promise<void> {
   const fresh = [...page.turns.items].reverse().filter((turn) => !have.has(turn.id));
   if (fresh.length === 0) return;
   const at = botState();
-  patchBot({ ...trimmedBot({ turns: [...at.turns, ...fresh], above: at.above, gap: at.gap }, at.anchor), topics: mergeTopics(at.topics, page.topics) });
+  const kept = trimmedBot({ turns: [...at.turns, ...fresh], above: at.above, gap: at.gap }, at.anchor);
+  patchBot({ ...kept, more: moreAbove(at.more, kept), topics: mergeTopics(at.topics, page.topics) });
 }

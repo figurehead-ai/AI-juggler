@@ -63,6 +63,12 @@ export function withLater<T extends Keyed>(kept: BotKept<T>, newestFirst: readon
   return trimmedBot({ turns: [...kept.turns, ...page], above: kept.above, gap: kept.gap.slice(1) }, reader ?? page.at(-1)?.id ?? null);
 }
 
+/** Older turns remain: the page read says so, or turns were let go above
+ * (J20 stress: a trim above that left `more` false stranded them). */
+export function moreAbove(said: boolean, kept: { above: number }): boolean {
+  return said || kept.above > 0;
+}
+
 /** Turns let go below (how many). */
 export function belowBot(gap: readonly BotGapPage[]): number {
   return gap.reduce((sum, page) => sum + page.count, 0);

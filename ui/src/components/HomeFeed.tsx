@@ -121,6 +121,22 @@ function States({ stream, quiet, onNewSession, onOpenApp, includeMine, filteredA
   );
 }
 
+/** J29: Load more reads on from the end, so the reader goes there first
+ * (the button stands after the last kept post). Pressed from further up
+ * (assistive tech, a script), the next page let go the reader's own page
+ * at the top of the 10 kept, the window read it again and let go the page
+ * just read, and the feed went nowhere. The read waits two frames, for
+ * the window to see the reader at the end. */
+function readOn(button: HTMLElement, loadMore: () => void): void {
+  const rect = button.getBoundingClientRect();
+  if (rect.bottom <= 0 || rect.top >= window.innerHeight) {
+    button.scrollIntoView?.({ block: "end" });
+    requestAnimationFrame(() => requestAnimationFrame(loadMore));
+    return;
+  }
+  loadMore();
+}
+
 /** The end of the list: Show more (stacked), then Load more (the
  * keyboard's way; J20: unstacked, the next page is read as the end nears). */
 function Tail({ stream, stacked, more, hidden, onMore }: { stream: FeedData; stacked: boolean; more: boolean; hidden: number; onMore: () => void }): JSX.Element {
@@ -132,7 +148,7 @@ function Tail({ stream, stacked, more, hidden, onMore }: { stream: FeedData; sta
         <button type="button" onClick={onMore} className={GHOST} data-testid="feed-show-more">Show more ({hidden})</button>
       )}
       {loadMore && (
-        <button type="button" onClick={list.loadMore} disabled={list.loadingMore} className={GHOST} data-testid="feed-load-more">
+        <button type="button" onClick={(event) => readOn(event.currentTarget, list.loadMore)} disabled={list.loadingMore} className={GHOST} data-testid="feed-load-more">
           {list.loadingMore ? "Loading…" : "Load more"}
         </button>
       )}
