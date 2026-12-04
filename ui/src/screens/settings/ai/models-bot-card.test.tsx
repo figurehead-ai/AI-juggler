@@ -157,9 +157,9 @@ describe("AJ-E3826 R3: each AI job's row says its real state (D-149, D-157)", ()
     // Beta is said nowhere on the jobs.
     expect(screen.getByTestId("models-jobs").textContent).not.toMatch(/Beta/);
     for (const toggle of screen.getAllByRole("switch")) expect(toggle.getAttribute("aria-label") ?? "").not.toMatch(/Beta/);
-    // The legend says it once: on by default, tagged AI, This is wrong, kept here, switch off here.
+    // The legend says it once: on by default, This is wrong, kept here, switch off here (D-172: no AI tag).
     expect(screen.getByTestId("models-jobs-legend").textContent).toBe(
-      "Every job runs by default wherever a model can. What they write is tagged AI, with This is wrong beside it to mark a line that's wrong; your marks stay on this Mac. Switch any job off here.",
+      "Every job runs by default wherever a model can. Mark a line that's wrong with This is wrong; your marks stay on this Mac. Switch any job off here.",
     );
     const lit = (job: string) => screen.getByTestId(`models-job-${job}`).querySelector("[data-on]") !== null;
     expect(["review", "chat", "attention", "feed", "digest", "watches"].filter(lit)).toEqual(["review", "chat", "attention", "feed", "digest", "watches"]);

@@ -4,7 +4,7 @@
  * this Mac, Other models, Installed — then Each job uses. One
  * answer first, the choices next, management last.
  *
- * AJ-E3823: while Apple's built-in AI is off, getting ready or couldn't
+ * AJ-E3823: while Apple's on-device model is off, getting ready or couldn't
  * be checked, the top group is the engine-setup guide (the same one as
  * "Set up Bot"): it takes the Recommended card's place, and the AI it
  * names leaves Other models, so nothing shows twice.

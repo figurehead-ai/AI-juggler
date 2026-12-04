@@ -38,7 +38,7 @@ vi.mock("../../lib/ipc/bot", async (actual) => ({ ...(await actual<typeof import
 const { BotPanelBody } = await import("./BotDock");
 
 const DETAILS: BotDetails = {
-  model_name: "Apple’s built-in AI",
+  model_name: "Apple's on-device model",
   tokens_in: { n: 3200, estimated: false },
   tokens_out: { n: 142, estimated: false },
   ms: 1800,
@@ -62,7 +62,7 @@ function answered(over: Partial<BotTurnInfo> = {}): BotTurnInfo {
     unknown: null,
     shortcut: null,
     looked: { reach: "run", scope: null, memories: 0, run: "run-1", steps: 3, records: 16 },
-    written: { parts: [{ text: "“Fix the login redirect” finished.", cites: [1] }, { text: "“Draft the settings page” finished too.", cites: [2] }], model_name: "Apple’s built-in AI", on_this_mac: true },
+    written: { parts: [{ text: "“Fix the login redirect” finished.", cites: [1] }, { text: "“Draft the settings page” finished too.", cites: [2] }], model_name: "Apple's on-device model", on_this_mac: true },
     memory: null,
     used: [],
     live: true,
@@ -118,7 +118,7 @@ describe("an answer's three rows (J23)", () => {
     const inside = screen.getByTestId("bot-status-inside");
     expect(document.getElementById(toggle.getAttribute("aria-controls")!)?.contains(inside)).toBe(true);
     // D-172: the model as plain information, no "Written by AI" label.
-    expect(screen.getByTestId("bot-model").textContent).toBe("Apple’s built-in AI · 3.2k in · 142 out · 1.8 s");
+    expect(screen.getByTestId("bot-model").textContent).toBe("Apple's on-device model · 3.2k in · 142 out · 1.8 s");
     expect(inside.textContent).not.toContain("Written by AI");
     expect(screen.getByTestId("bot-checked").textContent).toContain("Checked against 16 records every name and number; it cites 2");
     expect(within(screen.getByRole("list", { name: "Records it cites" })).getAllByRole("button").map((b) => b.textContent)).toEqual(["1Fix the login redirect", "2Draft the settings page"]);
@@ -136,7 +136,7 @@ describe("an answer's three rows (J23)", () => {
     expect(screen.getByRole("button", { name: WORDS.wrong })).toBeTruthy();
     expect(screen.getByRole("button", { name: WORDS.copy })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: WORDS.howMade }));
-    expect(screen.getByTestId("bot-made").textContent).toContain("Written by Apple’s built-in AI, on this Mac.");
+    expect(screen.getByTestId("bot-made").textContent).toContain("Written by Apple's on-device model, on this Mac.");
     // Folds again from the keyboard.
     await user.keyboard("{Enter}");
     expect(toggle.getAttribute("aria-expanded")).toBe("false");

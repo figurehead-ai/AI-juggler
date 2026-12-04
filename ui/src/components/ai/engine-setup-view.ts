@@ -4,7 +4,7 @@
  * use), the models on this Mac and Bot's job, with no drawing. Pure, so
  * each state is a test of data.
  *
- * - **Apple's built-in AI** is ready, turned off, still being downloaded
+ * - **Apple's on-device model** is ready, turned off, still being downloaded
  *   by the system, can't run here, or couldn't be checked (no answer, or
  *   its helper blocked): an unknown is never "can't run it".
  * - **The downloadable AI** is the one the recommendation names, else
@@ -18,8 +18,9 @@ import type { AiJobInfo } from "../../lib/ipc/ai";
 import type { CatalogModel, ModelsCatalog, ModelsInfo } from "../../lib/ipc/models";
 import type { AppleAiState } from "../../types/generated/AppleAiState";
 import type { NothingWhy } from "../../types/generated/NothingWhy";
+import { SYSTEM_MODEL } from "../../lib/machine-words";
 
-/** Apple's built-in AI, as the guide says it. */
+/** Apple's on-device model, as the guide says it. */
 export type AppleSetup = "ready" | "off" | "preparing" | "cant_run" | "unchecked" | "no_answer" | "blocked";
 
 const APPLE_OF: Record<AppleAiState, AppleSetup> = {
@@ -63,7 +64,7 @@ export interface SetupView {
 /** Drawn only (its tile and facts): no id, so nothing routes to it. */
 const APPLE_STAND_IN: CatalogModel = {
   id: "",
-  name: "Apple's on-device model",
+  name: SYSTEM_MODEL,
   built_in: true,
   offered: false,
   size_bytes: null,

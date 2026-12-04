@@ -40,7 +40,7 @@ how much disk it uses, and which model each job uses.
   its usual context size, to leave room for AI Juggler, macOS and your
   agents, rounded up to the next common Mac size (8, 16, 18, 24, 32 GB …).
   When the result comes within 10 % of a size, we go one size up, to be
-  safe. Longer contexts may need more. Apple's model needs what macOS
+  safe. Longer contexts may need more. Apple's on-device model needs what macOS
   itself requires for Apple Intelligence.
 - **Clear cache never removes a model.** Remove it in **Installed**: the
   size it frees is shown before you confirm.

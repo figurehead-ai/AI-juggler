@@ -422,7 +422,7 @@ pub const ENTRIES: &[Entry] = &[
     Entry {
         prompt: HELPER,
         title: "Start Bot's AI helper",
-        why: "Bot writes its answers on this computer, through a small helper inside AI Juggler. It starts the first time you check or choose Apple's AI (or a downloaded one) in Bot's setup guide.",
+        why: "Bot writes its answers on this computer, through a small helper inside AI Juggler. It starts the first time you check or choose Apple's on-device model (or a downloaded one) in Bot's setup guide.",
         if_declined: "Bot stays on its setup guide (Set up Bot) until its AI can start; nothing else changes.",
         offered_again: "You can turn this on later: check this computer in Settings › AI › Models.",
         again: Again::Setting,

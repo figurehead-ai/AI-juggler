@@ -16,6 +16,7 @@ import type { CatalogModel, ModelsCatalog, ModelsInfo, StartInfo } from "../lib/
 import type { MacInfo } from "../types/generated/MacInfo";
 import type { ModelJobVerdict } from "../types/generated/ModelJobVerdict";
 import type { RecommendationInfo } from "../types/generated/RecommendationInfo";
+import { SYSTEM_MODEL, SYSTEM_MODEL_SHORT } from "../lib/machine-words";
 
 const GB = 1_000_000_000;
 const GIB = 2 ** 30;
@@ -53,7 +54,7 @@ function model(spec: {
 
 const APPLE: CatalogModel = model({
   id: "apple-on-device",
-  name: "Apple's on-device model",
+  name: SYSTEM_MODEL,
   size: null,
   licence: null,
   memory: 8,
@@ -242,7 +243,7 @@ export const STATES: Record<string, ModelsState> = {
     catalog: catalog(MAC_AI, rec({ model_id: APPLE.id, why: "built_in" }), [APPLE, ...DOWNLOADS]),
     models: NO_MODELS,
     jobs: jobs({ chat: on(APPLE.id, APPLE.name) }, APPLE),
-    engine: running(APPLE.id, APPLE.name, "Apple on-device"),
+    engine: running(APPLE.id, APPLE.name, SYSTEM_MODEL_SHORT),
   },
   /** `busy` (AJ-E3835): the model writes a feed summary while two more
    * and the digest wait, and Bot's question waits behind it. */
@@ -250,7 +251,7 @@ export const STATES: Record<string, ModelsState> = {
     catalog: catalog(MAC_AI, rec({ model_id: APPLE.id, why: "built_in" }), [APPLE, ...DOWNLOADS]),
     models: NO_MODELS,
     jobs: jobs({ chat: on(APPLE.id, APPLE.name) }, APPLE),
-    engine: running(APPLE.id, APPLE.name, "Apple on-device", { state: "answering" }),
+    engine: running(APPLE.id, APPLE.name, SYSTEM_MODEL_SHORT, { state: "answering" }),
     broker: {
       running: { job: "feed", starting: false, since_ms: NOW - 900 },
       waiting: [
@@ -267,7 +268,7 @@ export const STATES: Record<string, ModelsState> = {
     catalog: catalog(MAC_AI, rec({ model_id: APPLE.id, why: "built_in" }), [APPLE, ...DOWNLOADS]),
     models: NO_MODELS,
     jobs: jobs({ chat: on(APPLE.id, APPLE.name) }, APPLE),
-    engine: running(APPLE.id, APPLE.name, "Apple on-device", { state: "failed", failure: "timed_out", today: { answers: 3, tokens_in: { n: 2_480, estimated: false }, tokens_out: { n: 640, estimated: true } } }),
+    engine: running(APPLE.id, APPLE.name, SYSTEM_MODEL_SHORT, { state: "failed", failure: "timed_out", today: { answers: 3, tokens_in: { n: 2_480, estimated: false }, tokens_out: { n: 640, estimated: true } } }),
   },
   noapple: { catalog: catalog(MAC_PLAIN, rec({ model_id: QWEN.id, why: "fits" }), DOWNLOADS), models: NO_MODELS, jobs: jobs(NONE) },
   downloading: {
@@ -291,7 +292,7 @@ export const STATES: Record<string, ModelsState> = {
     catalog: catalog(MAC_AI, rec({ model_id: APPLE.id, why: "built_in" }), [APPLE, { ...QWEN, offered: false }], false),
     models: installed([QWEN, NOV_12, "unknown"]),
     jobs: jobs({ chat: on(APPLE.id, APPLE.name) }, APPLE),
-    engine: running(APPLE.id, APPLE.name, "Apple on-device", { state: "idle", answered_ms: null, today: { answers: 0, tokens_in: { n: 0, estimated: false }, tokens_out: { n: 0, estimated: false } } }),
+    engine: running(APPLE.id, APPLE.name, SYSTEM_MODEL_SHORT, { state: "idle", answered_ms: null, today: { answers: 0, tokens_in: { n: 0, estimated: false }, tokens_out: { n: 0, estimated: false } } }),
   },
   installed: {
     catalog: catalog({ ...MAC_AI, free_disk_bytes: 207 * GB }, rec({ model_id: APPLE.id, why: "built_in" }), [APPLE, QWEN, GRANITE, GEMMA, { ...NEMOTRON, offered: false }]),

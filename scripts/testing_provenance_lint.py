@@ -13,7 +13,16 @@ behind Beta (D-127) without saying why.
 D-172 (the maintainer, 2026-12-04): Bot is a bot and AI Juggler manages
 AI agents, so every Bot answer, report, feed summary and digest line is
 AI's by what it is: no text says "Written by AI" or "AI-written" (any
-case). The model is named as plain information instead.
+case), nor that words are "tagged AI" or carry an "AI tag". The model is
+named as plain information instead.
+
+One name for Apple's model (the coordinator's eye check, 2026-12-04):
+"Apple's on-device model", or "Apple on-device" where room is short
+(Bot's header, from the engine's `short_name`). Fails on the other names
+it had: "Apple's built-in AI", "Apple's built-in model", "built-in Apple
+AI", "Apple's AI", "Apple AI", "Apple's model", "this Mac's built-in AI";
+and the UI's name (`machine-words.ts`) must be the built-in model list's
+and its short name the engine's.
 
 Fails on "tested" / "untested", "sample work" or "real messages" (any
 case, as whole words: `not_tested`, `isTested` and "attested" are not
@@ -60,10 +69,16 @@ WORDS = re.compile(
 )
 # D-172: words labelled as AI's.
 # "Summary by <model>" says the same (the model is named as information).
-AI_LABEL = re.compile(r"\bwritten by ai\b|\bai-written\b|\bsummary by\b", re.IGNORECASE)
+AI_LABEL = re.compile(r"\bwritten by ai\b|\bai-written\b|\bsummary by\b|\btagged ai\b|\bai tag\b", re.IGNORECASE)
+# One name for Apple's model: "Apple's on-device model" (short: "Apple
+# on-device"). Either apostrophe.
+APPLE_NAME = re.compile(
+    r"\bApple['’]s built-in\b|\bbuilt-in (?:Apple )?AI\b|\bApple['’]s (?:AI|model)\b|\bApple AI\b|\bApple['’]s on device\b",
+)
 RULES = (
     (WORDS, "D-168: no UI or guide text says how, where or whether something was tested"),
-    (AI_LABEL, "D-172: no \"Written by AI\", \"AI-written\" or \"Summary by\" label; name the model as plain information"),
+    (AI_LABEL, "D-172: no \"Written by AI\", \"AI-written\", \"Summary by\" or \"tagged AI\" label; name the model as plain information"),
+    (APPLE_NAME, "one name: \"Apple's on-device model\" (or \"Apple on-device\" where room is short)"),
 )
 IDENTIFIER = re.compile(r"^[a-z][a-z0-9_]*$")
 TEST_DIRS = {"test", "tests", "__tests__"}
@@ -310,6 +325,30 @@ def scan(root: Path) -> list[str]:
     return out
 
 
+MACHINE_WORDS = "ui/src/lib/machine-words.ts"
+BUILTIN = "crates/juggler-app/src/features/ai/models/builtin.json"
+ENGINE_NAMES = "crates/juggler-app/src/features/ai/models/mod.rs"
+
+
+def one_name(root: Path) -> list[str]:
+    """The UI's name for Apple's model is the built-in list's (where the
+    engine's display name and every model name come from), and its short
+    name the engine's (Bot's header)."""
+    words = (root / MACHINE_WORDS).read_text(encoding="utf-8")
+    full = re.search(r'export const SYSTEM_MODEL = "([^"]+)"', words)
+    short = re.search(r'export const SYSTEM_MODEL_SHORT = "([^"]+)"', words)
+    if not full or not short:
+        return [f"{MACHINE_WORDS}: SYSTEM_MODEL and SYSTEM_MODEL_SHORT, Apple's model's one name, not found"]
+    out = []
+    items = json.loads((root / BUILTIN).read_text(encoding="utf-8")).get("items", [])
+    listed = next((item.get("name") for item in items if item.get("id") == "apple-on-device"), None)
+    if listed != full.group(1):
+        out.append(f"{BUILTIN}: Apple's model is named {listed!r}, the UI's words {full.group(1)!r}: one name")
+    if f'Engine::AppleBuiltin => "{short.group(1)}"' not in (root / ENGINE_NAMES).read_text(encoding="utf-8"):
+        out.append(f"{ENGINE_NAMES}: the engine's short name for Apple's model isn't the UI's {short.group(1)!r}")
+    return out
+
+
 def stale_allowed(root: Path) -> list[str]:
     """Allowlist entries whose phrase is no longer in their file."""
     stale = []
@@ -378,6 +417,9 @@ def selftest() -> int:
         ("a.md", "A report is tagged **Written by AI**."),
         ("a.ts", "export const summaryBy = (model: string): string => `Summary by ${model}`;"),
         ("a.tsx", "<p>\n  Summary by Apple's on-device model\n</p>"),
+        # The 0.5.5 eye check: the Models legend's tag.
+        ("a.ts", "export const J = { legend: `What they write is tagged AI, with This is wrong beside it.` };"),
+        ("a.md", "Every line carries an AI tag."),
     ]
     label_good = [
         ("a.ts", '// D-172: no "Written by AI" label (a comment).\nconst a = 1;'),
@@ -386,6 +428,8 @@ def selftest() -> int:
         ("a.md", "The model that wrote it is named in its details."),
         ("a.ts", "const line = `${model}, on this Mac`;"),
         ("a.ts", "// D-172: no \"Summary by\" (a comment).\nconst b = 2;"),
+        ("a.ts", "export const J = { legend: `Mark a line that's wrong with This is wrong; your marks stay on this Mac.` };"),
+        ("a.ts", 'const t = "Tagged items stay"; const ai = "AI Juggler";'),
     ]
     for path, text in label_bad:
         if not hits_in(path, text, AI_LABEL):
@@ -393,20 +437,43 @@ def selftest() -> int:
     for path, text in label_good:
         if hits_in(path, text, AI_LABEL):
             failed.append(f"false label hit: {path}: {text!r}")
+    name_bad = [
+        ("a.ts", 'const APPLE_NAME = "Apple’s built-in AI";'),
+        ("a.ts", 'const x = { unread: "Only Apple\'s built-in model shows until it reads the list." };'),
+        ("a.ts", "const t = `Use ${THIS}’s built-in AI`;"),
+        ("a.ts", "const l = `your Mac’s built-in Apple AI for summaries`;"),
+        ("a.ts", 'const adopt = "Use Apple’s AI";'),
+        ("a.json", '{"model_name": "Apple\'s model"}'),
+        ("a.md", "Apple's model needs what macOS needs."),
+        ("a.tsx", "<p>\n  Apple's built-in AI is off.\n</p>"),
+    ]
+    name_good = [
+        ("a.ts", 'const n = "Apple’s on-device model"; const s = "Apple on-device";'),
+        ("a.json", '{"name": "Apple\'s on-device model"}'),
+        ("a.md", "With Apple Intelligence on, AI Juggler uses Apple's on-device model."),
+        ("a.ts", "// Apple's built-in AI (a comment).\nconst c = 3;"),
+        ("a.ts", 'const off = "Apple Intelligence is off"; const chip = "Apple silicon";'),
+    ]
+    for path, text in name_bad:
+        if not hits_in(path, text, APPLE_NAME):
+            failed.append(f"missed name: {path}: {text!r}")
+    for path, text in name_good:
+        if hits_in(path, text, APPLE_NAME):
+            failed.append(f"false name hit: {path}: {text!r}")
     ALLOWED[("a.ts", "no test run mentioned")] = "selftest"
     if hits_in("a.ts", 'const why = "untested: no test run mentioned";'):
         failed.append("an allowed phrase was flagged")
     del ALLOWED[("a.ts", "no test run mentioned")]
     for line in failed:
         print(f"FAIL: {line}")
-    print(f"testing_provenance_lint selftest: {'ok' if not failed else f'{len(failed)} failed'} ({len(bad) + len(label_bad)} bad, {len(good) + len(label_good)} good samples)")
+    print(f"testing_provenance_lint selftest: {'ok' if not failed else f'{len(failed)} failed'} ({len(bad) + len(label_bad) + len(name_bad)} bad, {len(good) + len(label_good) + len(name_good)} good samples)")
     return 1 if failed else 0
 
 
 def main() -> int:
     if "--selftest" in sys.argv:
         return selftest()
-    found = scan(ROOT)
+    found = scan(ROOT) + one_name(ROOT)
     stale = stale_allowed(ROOT)
     for site in found:
         print(site)

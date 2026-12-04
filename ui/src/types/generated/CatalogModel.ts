@@ -15,7 +15,7 @@ id: string,
  */
 name: string, 
 /**
- * Apple's built-in model: nothing to download.
+ * Apple's on-device model: nothing to download.
  */
 built_in: boolean, 
 /**

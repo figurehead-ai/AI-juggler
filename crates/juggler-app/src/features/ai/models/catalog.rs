@@ -131,7 +131,7 @@ pub struct CatalogModel {
     pub id: String,
     /// Its display name.
     pub name: String,
-    /// Apple's built-in model: nothing to download.
+    /// Apple's on-device model: nothing to download.
     pub built_in: bool,
     /// Offered now (Recommended, Other tested models); `false` for an
     /// installed copy the list no longer has.

@@ -417,10 +417,10 @@ test.describe("the story mock's data", () => {
  */
 test.describe("the stand-up feed", () => {
   test.use({ locale: "en-US", timezoneId: "UTC" });
-  const AI = modelJobs({ feed: { state: "ready", beta: true, beta_on: true, model_id: "apple-on-device", model_name: "Apple’s built-in AI", why: "recommended" } });
+  const AI = modelJobs({ feed: { state: "ready", beta: true, beta_on: true, model_id: "apple-on-device", model_name: "Apple's on-device model", why: "recommended" } });
   const LINES = {
-    parser: { state: "shown", turn: "t-parser", line: "Done: the date parser reads ISO week dates, and the old formats still work", excerpt: "I rewrote the date parser so it reads ISO week dates.", model: "Apple’s built-in AI" },
-    steps: { state: "shown", turn: "t-steps", line: "Answered: tag first, run the Nightly job, then Promote moves it to Beta", excerpt: "Tag first, then run the Nightly job; Promote moves it to Beta.", model: "Apple’s built-in AI" },
+    parser: { state: "shown", turn: "t-parser", line: "Done: the date parser reads ISO week dates, and the old formats still work", excerpt: "I rewrote the date parser so it reads ISO week dates.", model: "Apple's on-device model" },
+    steps: { state: "shown", turn: "t-steps", line: "Answered: tag first, run the Nightly job, then Promote moves it to Beta", excerpt: "Tag first, then run the Nightly job; Promote moves it to Beta.", model: "Apple's on-device model" },
   };
   const STATES = [
     { name: "standup-template", off: false, jobs: modelJobs(), lines: {} },
@@ -562,13 +562,13 @@ for (const theme of ["dark", "light"] as const) {
     const cli = { kind: "app", name: null, provider: "claude-code", folder: "claude-work", folder_label: "Work Max", desktop: false } as const;
     const post = (id: string, ago: number, subject: string, project: string) =>
       feedItem({ id: `l:${id}`, at_ms: T0 - ago, kind: "finished", category: "finished", level: 1, coalesce: `s:${id}`, subject, author: cli, facts: { project, duration_ms: 14 * 60_000 }, target: { session_id: id } });
-    const ready = { state: "ready", beta: true, beta_on: true, model_id: "apple-on-device", model_name: "Apple’s built-in AI", why: "recommended" } as const;
+    const ready = { state: "ready", beta: true, beta_on: true, model_id: "apple-on-device", model_name: "Apple's on-device model", why: "recommended" } as const;
     await seed(page, allStatuses, theme, { width: 1280, height: 900 }, {
       feed: [post("sum-1", 3 * 60_000, "Add priorities and calendar sync", "kestrel"), post("sum-2", 25 * 60_000, "Fix the cron range end", "fennel")],
       globals: {
         __AIJ_AI_JOBS__: modelJobs({ feed: ready, chat: ready }),
         __AIJ_FEED_LINES__: {
-          "sum-1": { state: "shown", turn: "t-sum-1", line: "Partly done: added the priority option and due-date checks · open: calendar sync · 6 tests pass", excerpt: "Two of the three are done, and the 6 tests pass. I haven't done the calendar sync.", model: "Apple’s built-in AI" },
+          "sum-1": { state: "shown", turn: "t-sum-1", line: "Partly done: added the priority option and due-date checks · open: calendar sync · 6 tests pass", excerpt: "Two of the three are done, and the 6 tests pass. I haven't done the calendar sync.", model: "Apple's on-device model" },
           "sum-2": { state: "plain", turn: "t-sum-2", line: null, excerpt: "I fixed the bug, but I couldn't run the tests.", model: null },
         },
       },

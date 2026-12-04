@@ -12,6 +12,7 @@ import type { ModelsCatalog } from "../lib/ipc/models";
 import type { BotSeam } from "../lib/ipc/bot";
 import type { WatchesSeam } from "../lib/ipc/watches";
 import { made } from "./watches";
+import { SYSTEM_MODEL } from "../lib/machine-words";
 import type { BotMemoryInfo } from "../types/generated/BotMemoryInfo";
 import type { BotRowInfo } from "../types/generated/BotRowInfo";
 import type { BotTurnInfo } from "../types/generated/BotTurnInfo";
@@ -73,8 +74,8 @@ const MEMORIES: BotMemoryInfo[] = [
 
 /** Bot's answer: Beta off where Apple's model passes: "Set up Bot"
  * offers it (D-144). */
-const BETA_OFF = modelJobs({ chat: { state: "beta_off", model_id: "apple-on-device", model_name: "Apple’s built-in AI" } });
-const BETA_ON = modelJobs({ chat: { state: "ready", beta: true, beta_on: true, model_id: "apple-on-device", model_name: "Apple’s built-in AI", why: "recommended" } });
+const BETA_OFF = modelJobs({ chat: { state: "beta_off", model_id: "apple-on-device", model_name: SYSTEM_MODEL } });
+const BETA_ON = modelJobs({ chat: { state: "ready", beta: true, beta_on: true, model_id: "apple-on-device", model_name: SYSTEM_MODEL, why: "recommended" } });
 const NO_ENGINE = modelJobs({ chat: { state: "no_engine", why: "not_this_computer" } });
 
 export interface BotPreviewState {
@@ -144,7 +145,7 @@ export const STATES: Record<string, BotPreviewState> = {
           outcome: "answered",
           rows: [R.loginDone, R.taskDone],
           looked: { reach: "subject", scope: { kind: "project", id: "p-shop", name: "shop", sessions: [] }, memories: 0 },
-          written: { parts: [{ text: "“Fix the login redirect” finished yesterday with 3 files changed.", cites: [1] }, { text: "In Release pool, “Wire the export button” is done.", cites: [2] }], model_name: "Apple’s built-in AI", on_this_mac: true },
+          written: { parts: [{ text: "“Fix the login redirect” finished yesterday with 3 files changed.", cites: [1] }, { text: "In Release pool, “Wire the export button” is done.", cites: [2] }], model_name: SYSTEM_MODEL, on_this_mac: true },
         }),
       ),
       count: COUNT,

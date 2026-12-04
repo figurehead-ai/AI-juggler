@@ -11,7 +11,7 @@ import type { ModelSpeed } from "../../../types/generated/ModelSpeed";
 import type { ModelVerdict } from "../../../types/generated/ModelVerdict";
 import type { StartRefusal } from "../../../types/generated/StartRefusal";
 import type { AiJobWhy } from "../../../types/generated/AiJobWhy";
-import { MACHINE_WORD, SYSTEM_NAME, THIS_MACHINE, THIS_MACHINE_IN_TEXT } from "../../../lib/machine-words";
+import { MACHINE_WORD, SYSTEM_MODEL, SYSTEM_NAME, THIS_MACHINE, THIS_MACHINE_IN_TEXT } from "../../../lib/machine-words";
 
 const GB = 1_000_000_000;
 
@@ -96,7 +96,7 @@ export const RECOMMENDED = {
   /** D-157: what the download starts, each job named. */
   downloadLine: (runs: string) => (runs ? `Stays on ${THIS_MACHINE_IN_TEXT}. Then ${runs} ${runs.includes(" and ") ? "run" : "runs"} on it; each off again any time below.` : `Stays on ${THIS_MACHINE_IN_TEXT}.`),
   inUse: "In use",
-  inUseLine: "Automatic sends every job it passes here.",
+  inUseLine: "Automatic sends every job it does here.",
   /** H42: downloaded, but no helper starts until this Mac is checked
    * (AJ-E1547's gate), so nothing runs on it yet. */
   check: CHECK_THIS_MAC,
@@ -109,7 +109,7 @@ export const RECOMMENDED = {
   here: "Downloaded",
   hereLine: "Not running yet: each job below says why.",
   tipAppleLead: `${THIS_MACHINE} can also run`,
-  tipAppleTitle: "Apple's on-device model",
+  tipAppleTitle: SYSTEM_MODEL,
   tipAppleRest: ", with no download. Turn on Apple Intelligence in System Settings and it becomes the pick.",
   openSystemSettings: "Open System Settings",
 };
@@ -197,7 +197,7 @@ export const DISK = {
  * approval (each of those has its own card). */
 export const REFUSALS: Partial<Record<StartRefusal, string>> = {
   not_offered: "This model isn't offered any more.",
-  nothing_to_fetch: `Apple's model is part of ${SYSTEM_NAME}: nothing to download.`,
+  nothing_to_fetch: `${SYSTEM_MODEL} is part of ${SYSTEM_NAME}: nothing to download.`,
   already_installed: `It's on ${THIS_MACHINE_IN_TEXT} already.`,
   busy: "Another download is running. Cancel it or let it finish first.",
   disk_unknown: "The free disk can't be read, so nothing was downloaded.",
@@ -215,8 +215,8 @@ export const OTHERS = {
   fastest: "Fastest",
   installed: "Installed",
   unreadTitle: "Can't read the list of models",
-  unreadOffline: "You're offline, so only Apple's built-in model shows. Installed models keep working, and the full list comes back when you're online.",
-  unreadLater: "Only Apple's built-in model shows until AI Juggler reads the list; it checks once a day. Installed models keep working.",
+  unreadOffline: `You're offline, so only ${SYSTEM_MODEL} shows. Installed models keep working, and the full list comes back when you're online.`,
+  unreadLater: `Only ${SYSTEM_MODEL} shows until AI Juggler reads the list; it checks once a day. Installed models keep working.`,
   unreadNoBuiltIn: "No model shows until AI Juggler reads the list; it checks once a day. Installed models keep working.",
 };
 
@@ -229,7 +229,7 @@ export const INSTALLED = {
   use: "AI models use",
   onThisMac: `on ${THIS_MACHINE_IN_TEXT}`,
   legendNone: "A model you download shows here with its size and Remove. Clear cache never removes it.",
-  legendOne: "One downloaded model covers every job it passes. Clear cache never removes it.",
+  legendOne: "One downloaded model covers every job it does. Clear cache never removes it.",
   legendOffline: (name: string) => `${name} keeps working offline. Clear cache never removes it.`,
   neverCleared: "Clear cache never removes these.",
   noModelsTitle: "No models yet",
@@ -275,11 +275,11 @@ export const JOBS = {
   title: "Each job uses",
   help: "Automatic follows the recommendation. Pick a model only if you want a different one.",
   /** D-157: the four on by default, said once under the rows. */
-  legend: `Every job runs by default wherever a model can. What they write is tagged AI, with This is wrong beside it to mark a line that's wrong; your marks stay on ${THIS_MACHINE_IN_TEXT}. Switch any job off here.`,
+  legend: `Every job runs by default wherever a model can. Mark a line that's wrong with This is wrong; your marks stay on ${THIS_MACHINE_IN_TEXT}. Switch any job off here.`,
   automatic: "Automatic",
   automaticHint: (model: string | null) => (model ? `Uses the recommended model: ${model}` : "Uses the recommended model"),
   pickerLabel: (job: string) => `Model for ${job}`,
-  pickerHeading: (job: string) => `Installed and passed for ${job}`,
+  pickerHeading: (job: string) => `Installed models that do ${job}`,
   /** AJ-E3826 (D-149): each row's one line, its state and why. */
   on: "On",
   offLine: "Off",

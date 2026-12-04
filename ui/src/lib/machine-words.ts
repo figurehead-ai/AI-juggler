@@ -17,3 +17,14 @@ export const MACHINES_WORD = `${MACHINE_WORD}s`;
 /** The system's own name ("Built into macOS", Apple's on-device model):
  * from here, so each OS sets it once (AJ-E3812). */
 export const SYSTEM_NAME = "macOS";
+
+/** The system's own model, by one name everywhere: the name the built-in
+ * model list gives it (`builtin.json`, which the engine's display name and
+ * every summary's, review's and Bot answer's model name come from), for
+ * the words written here (`scripts/testing_provenance_lint.py` holds them
+ * equal). */
+export const SYSTEM_MODEL = "Apple's on-device model";
+
+/** The same where room is short: Bot's header (the engine's `short_name`,
+ * `models/mod.rs`) and the preview's engine. */
+export const SYSTEM_MODEL_SHORT = "Apple on-device";

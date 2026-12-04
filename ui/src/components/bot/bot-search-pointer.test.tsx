@@ -35,7 +35,7 @@ function answered(over: Partial<BotTurnInfo>): BotTurnInfo {
     unknown: null,
     shortcut: null,
     looked: { reach: "searched", scope: null, memories: 0 },
-    written: { parts: [{ text: "Nothing matches “billing”.", cites: [] }], model_name: "Apple’s built-in AI", on_this_mac: true },
+    written: { parts: [{ text: "Nothing matches “billing”.", cites: [] }], model_name: "Apple's on-device model", on_this_mac: true },
     memory: null,
     used: [],
     live: true,
