@@ -24,6 +24,9 @@ pub mod report_draft;
 pub mod reports;
 pub mod settings;
 
+/// AJ-E3805 R7: each read tool's cost in rows read on the 5,000-event fixture.
+#[cfg(test)]
+mod cost_tests;
 #[cfg(test)]
 pub(crate) mod tests;
 

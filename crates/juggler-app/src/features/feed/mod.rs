@@ -45,4 +45,4 @@ pub mod turns;
 pub mod usage_days;
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

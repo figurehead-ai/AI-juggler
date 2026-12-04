@@ -514,6 +514,30 @@ fn app() -> (tempfile::TempDir, std::sync::Arc<crate::state::AppState>) {
     (dir, state)
 }
 
+/// The 5,000-event fixture in an app: [`busy`]'s journals over 2,000
+/// sessions (each with its lifecycle row), every row whole; the newest
+/// event at [`BUSY_LAST`]. Bot's tools are measured on it too (AJ-E3805
+/// R7).
+pub(crate) fn busy_app() -> (tempfile::TempDir, std::sync::Arc<crate::state::AppState>) {
+    let (dir, state) = app();
+    {
+        let storage = state.storage.lock().unwrap();
+        busy(&storage);
+        let conn = storage.raw_conn();
+        conn.execute_batch("BEGIN").unwrap();
+        for n in 20..2_000 {
+            session(&storage, &format!("s-{n}"), "prof-work", "proj-web", T0);
+            ended(&storage, &format!("s-{n}"), "ended: finished", T0 - n);
+        }
+        conn.execute_batch("COMMIT").unwrap();
+        whole(&storage);
+    }
+    (dir, state)
+}
+
+/// When [`busy`]'s newest event happened.
+pub(crate) const BUSY_LAST: i64 = T0 + 4_999 * 7_000;
+
 /// Every session row whole, as the app writes them (the journal tests'
 /// rows carry an empty usage, which the read model's rows can't read).
 fn whole(storage: &Storage) {
@@ -616,19 +640,7 @@ fn a_post_names_its_session_as_the_rail_does() {
 /// sessions (each with lifecycle rows the rail's row reads), ten pages.
 #[test]
 fn naming_a_page_s_sessions_stays_inside_the_page_budget() {
-    let (_dir, state) = app();
-    {
-        let storage = state.storage.lock().unwrap();
-        busy(&storage);
-        let conn = storage.raw_conn();
-        conn.execute_batch("BEGIN").unwrap();
-        for n in 20..2_000 {
-            session(&storage, &format!("s-{n}"), "prof-work", "proj-web", T0);
-            ended(&storage, &format!("s-{n}"), "ended: finished", T0 - n);
-        }
-        conn.execute_batch("COMMIT").unwrap();
-        whole(&storage);
-    }
+    let (_dir, state) = busy_app();
     let mut cursor: Option<String> = None;
     let (mut slowest, mut slowest_names) = (Duration::ZERO, Duration::ZERO);
     for _ in 0..10 {

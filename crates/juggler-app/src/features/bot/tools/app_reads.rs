@@ -7,6 +7,7 @@
 //! redacted as Home shows it), the pools' repository's list, and D-160's
 //! functions.
 
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, OnceLock};
 
 use crate::features::ai::tools::reads::{FeedAsk, FeedWindow, PoolBrief, Reads, TurnBrief};
@@ -25,6 +26,9 @@ pub struct AppReads {
     state: Arc<AppState>,
     now_ms: i64,
     world: OnceLock<Arc<World>>,
+    /// The feed posts this run's reads walked (AJ-E3805 R7: a tool's cost
+    /// in rows read).
+    walked: AtomicUsize,
 }
 
 impl AppReads {
@@ -35,7 +39,14 @@ impl AppReads {
             state: Arc::clone(state),
             now_ms,
             world: OnceLock::new(),
+            walked: AtomicUsize::new(0),
         }
+    }
+
+    /// How many feed posts this run's reads have walked so far.
+    #[must_use]
+    pub fn walked(&self) -> usize {
+        self.walked.load(Ordering::Relaxed)
     }
 
     /// Walks the feed newest first, page by page, handing each post to
@@ -55,6 +66,7 @@ impl AppReads {
                 crate::features::feed::commands::feed_page_impl(&self.state, &request, &filters)
                     .map_err(|_| ToolError::Failed("the feed couldn't be read"))?;
             for item in page.items {
+                self.walked.fetch_add(1, Ordering::Relaxed);
                 if !visit(item) {
                     return Ok(());
                 }
