@@ -805,9 +805,6 @@
  "ui/src/components/switch/StepBodies.tsx": {
   "knip:exports": 2
  },
- "ui/src/components/switch/WhereChoice.tsx": {
-  "knip:exports": 1
- },
  "ui/src/components/this-mac-memory.tsx": {
   "knip:exports": 1
  },
