@@ -46,15 +46,17 @@ afterEach(() => {
 });
 
 describe("AJ-E3831 — the feed's AI summary on a finished turn's post", () => {
-  it("shows the line tagged AI (D-157: never Beta), the agent's words one tap away, and keeps 'This is wrong'", async () => {
+  it("shows the line with no AI tag (D-157: never Beta), the agent's words and the model one tap away, and keeps 'This is wrong'", async () => {
     Reflect.set(window, "__AIJ_FEED__", [done("s1")]);
     window.__AIJ_AI_JOBS__ = [job({})];
     window.__AIJ_FEED_LINES__ = { s1: SHOWN };
     feed();
     expect((await screen.findByTestId("feed-summary-line")).textContent).toBe(SHOWN.line);
     const summary = screen.getByTestId("feed-summary");
-    // D-172: the model as plain information, never "Summary by" or an AI label.
-    expect(screen.getByTestId("feed-summary-model").textContent).toBe("Apple's on-device model");
+    // D-172: nothing about the model on the card's face (no "Summary by",
+    // no AI label, no model name); it is information inside Show its words.
+    expect(screen.queryByTestId("feed-summary-model")).toBeNull();
+    expect(summary.textContent).not.toContain("Apple's on-device model");
     expect(summary.textContent).not.toMatch(/Summary by|Written by AI/u);
     expect(summary.textContent).not.toContain("Beta");
     expect(within(summary).queryByText("AI")).toBeNull();
@@ -62,6 +64,7 @@ describe("AJ-E3831 — the feed's AI summary on a finished turn's post", () => {
     expect(screen.queryByTestId("feed-summary-words")).toBeNull();
     fireEvent.click(screen.getByTestId("feed-summary-words-toggle"));
     expect(screen.getByTestId("feed-summary-words").textContent).toContain(SHOWN.excerpt!);
+    expect(screen.getByTestId("feed-summary-model").textContent).toBe("The line above: Apple's on-device model, on this Mac.");
     fireEvent.click(screen.getByTestId("feed-summary-wrong"));
     await waitFor(() => expect(window.__AIJ_FEED_LINE_WRONG__).toEqual(["t1"]));
     expect(screen.getByTestId("feed-summary-wrong-kept")).toBeTruthy();

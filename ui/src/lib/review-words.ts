@@ -53,6 +53,10 @@ export const REVIEW = {
   wordsLabel: "Its last reply, as the lines were checked against",
   wrong: "This is wrong",
   summaryWords: "The agent's own words",
+  /** D-172: under them, the model that wrote the line, as information. */
+  lineBy: (model: string) => `The line above: ${model}, on ${THIS_MACHINE_IN_TEXT}.`,
+  /** D-172: a digest line's tooltip, as Bot names its answers' model. */
+  writtenBy: (model: string) => `Written by ${model}, on ${THIS_MACHINE_IN_TEXT}.`,
   lastReply: "Its last reply",
   wrongKept: `Marked wrong, kept on ${THIS_MACHINE_IN_TEXT} for the next check.`,
   undo: "Undo",

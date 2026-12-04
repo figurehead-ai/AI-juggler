@@ -173,7 +173,7 @@ describe("0.5.2 G21: a digest never hides a post", () => {
 });
 
 describe("D-157 — a digest line the model wrote", () => {
-  it("is tagged AI with This is wrong and its Undo, kept on this Mac; a rollup line carries neither", () => {
+  it("has This is wrong and its Undo, kept on this Mac, with no AI tag; a rollup line carries neither", () => {
     Reflect.deleteProperty(window, "__AIJ_DIGEST_LINE_WRONG__");
     const item = feedItem({ id: "d:7", at_ms: 1_000, kind: "agent_digest", category: "digest" });
     const ai = line("sync", { state: "finished", picked: "Added a flush after the final batch, 14 passed" });
@@ -189,8 +189,11 @@ describe("D-157 — a digest line the model wrote", () => {
     expect(tagged.textContent).not.toContain("Beta");
     expect(within(second!).queryByTestId("digest-line-ai")).toBeNull();
     expect(within(second!).queryByText("This is wrong")).toBeNull();
-    // The model, said once as plain information (D-172: no "Summary by"); no Beta anywhere on the post.
-    expect(getByTestId("digest-ai-by").textContent).toBe("Apple's on-device model");
+    // D-172: nothing about the model on the post's face; who picked the
+    // line is on its words' tooltip. No Beta anywhere on the post.
+    expect(queryByTestId("digest-ai-by")).toBeNull();
+    expect(getByTestId("feed-digest").textContent).not.toContain("Apple's on-device model");
+    expect(within(tagged).getByTestId("digest-line-model").getAttribute("title")).toBe("Written by Apple's on-device model, on this Mac.");
     expect(getByTestId("feed-digest").textContent).not.toContain("Summary by");
     expect(getByTestId("feed-digest").textContent).not.toContain("Beta");
     fireEvent.click(getByTestId("digest-line-wrong"));

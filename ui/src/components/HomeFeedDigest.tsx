@@ -11,9 +11,9 @@
  *        and 2 more agents · 3 quiet
  *
  * D-157: a line the model wrote (where an engine runs the digest job) has
- * "This is wrong" and its Undo beside it; under the lines, once, the model
- * that wrote them as plain information ("✦ Apple's on-device model";
- * D-172: no AI label, no "Summary by").
+ * "This is wrong" and its Undo beside it. D-172: nothing about the model
+ * on the post's face (the eye check, 2026-12-04); the model that picked a
+ * line is plain information on that line's words (their tooltip).
  *
  * Calm (D-126): normal ink, no amber or red, even for a need (its loud
  * copy is the pinned zone's, D-117). Each name opens its session. The
@@ -31,7 +31,6 @@ import { REVIEW } from "../lib/review-words";
 import { digestLineWrong } from "../lib/ipc/digest-line";
 import { IconJuggler } from "./icons";
 import { POST } from "./HomeFeedParts";
-import { ModelName } from "./FeedSummary";
 import { digestHeader, digestLineWords, digestMoreWords, exactWhen } from "../lib/feed-words";
 
 /** AJ-E3713 R4: the digest's header as its story's first line. */
@@ -60,9 +59,10 @@ export interface LiveSession {
 
 const LINK = "rounded text-label text-muted outline-none hover:text-ink hover:underline focus-visible:ring-1 focus-visible:ring-accent/60";
 
-/** D-157: a line the model wrote (the map step's pick), tagged AI, with
- * "This is wrong" and its Undo, kept on this Mac only. */
-function Picked({ digest, line }: { digest: string; line: DigestLineInfo & { picked: string } }): JSX.Element {
+/** D-157: a line the model wrote (the map step's pick), with "This is
+ * wrong" and its Undo, kept on this Mac only; `model` names who picked it
+ * on hover (D-172: never on the face). */
+function Picked({ digest, line, model }: { digest: string; line: DigestLineInfo & { picked: string }; model: string | null }): JSX.Element {
   const [wrong, setWrong] = useState(false);
   const mark = (on: boolean) => {
     setWrong(on);
@@ -71,7 +71,7 @@ function Picked({ digest, line }: { digest: string; line: DigestLineInfo & { pic
   return (
     <span data-testid="digest-line-ai">
       <span className="text-muted"> · </span>
-      <span className="text-muted">{line.picked}</span>{" "}
+      <span className="text-muted" title={model ? REVIEW.writtenBy(model) : undefined} data-testid="digest-line-model">{line.picked}</span>{" "}
       {wrong ? (
         <output data-testid="digest-line-wrong-kept" className="text-label text-faint">
           {REVIEW.wrongKept}{" "}
@@ -86,7 +86,7 @@ function Picked({ digest, line }: { digest: string; line: DigestLineInfo & { pic
   );
 }
 
-function Line({ digest, line, name, now, onOpen }: { digest: string; line: DigestLineInfo; name: string; now: LiveSession | null; onOpen: (sessionId: string) => void }): JSX.Element {
+function Line({ digest, line, name, now, model, onOpen }: { digest: string; line: DigestLineInfo; name: string; now: LiveSession | null; model: string | null; onOpen: (sessionId: string) => void }): JSX.Element {
   const words = digestLineWords(line);
   if (now) words.state = ` · ${now.state.charAt(0).toLowerCase()}${now.state.slice(1)}`;
   return (
@@ -97,7 +97,7 @@ function Line({ digest, line, name, now, onOpen }: { digest: string; line: Diges
         <span>{words.state}</span>
         {words.said && <span>{words.said}</span>}
         {words.facts && <span className="text-muted">{words.facts}</span>}
-        {line.picked ? <Picked digest={digest} line={{ ...line, picked: line.picked }} /> : words.last && <span className="text-muted">{words.last}</span>}
+        {line.picked ? <Picked digest={digest} line={{ ...line, picked: line.picked }} model={model} /> : words.last && <span className="text-muted">{words.last}</span>}
       </span>
     </li>
   );
@@ -138,14 +138,8 @@ export function HomeFeedDigest({ item, digest, when, pos, rowKey, onOpen, live =
         </p>
         <p id={`${id}-what`} className="mt-[3px] text-body leading-normal text-ink" data-testid="digest-header">{digestStory(digest)}</p>
         <ul id={`${id}-lines`} className="mt-1 flex flex-col gap-1" data-testid="digest-lines">
-          {shown.map((line) => <Line key={line.session_id} digest={item.id} line={line} name={now.get(line)?.name ?? names.get(line) ?? line.name} now={now.get(line) ?? null} onOpen={onOpen} />)}
+          {shown.map((line) => <Line key={line.session_id} digest={item.id} line={line} name={now.get(line)?.name ?? names.get(line) ?? line.name} now={now.get(line) ?? null} model={digest.model ?? null} onOpen={onOpen} />)}
         </ul>
-        {/* D-157: the model that picked the lines, said once, never a Beta chip; D-172: as plain information. */}
-        {digest.model && shown.some((line) => line.picked) && (
-          <p className="text-label text-faint">
-            <ModelName model={digest.model} testId="digest-ai-by" />
-          </p>
-        )}
         {more && (
           digest.lines.length > digest.shown && !all ? (
             <button type="button" aria-expanded={false} onClick={() => setAll(true)} className="self-start rounded text-label text-ink-2 outline-none hover:underline focus-visible:ring-1 focus-visible:ring-accent/60" data-testid="digest-more">{more}</button>

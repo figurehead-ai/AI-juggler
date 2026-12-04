@@ -6,10 +6,13 @@
  * AI › Models), nothing here shows or runs.
  *
  *   Partly done: added the priority option · open: calendar sync
- *   ✦ Apple's on-device model   Show its words · This is wrong
+ *                                Show its words · This is wrong
  *
- * D-172: no AI label and no "Summary by": the model is named as plain
- * information (`ModelName`), as Bot's answers and reports name theirs.
+ * D-172: no AI label and no "Summary by", and nothing about the model on
+ * the card's face (the eye check, 2026-12-04: "✧ <model>" under every
+ * line was the AI label again under another name). The model is plain
+ * information inside Show its words, as Bot's answers keep theirs in
+ * their opened status line.
  *
  * The agent's own words are one tap away ("Show its words"), and stand in
  * the line's place when every draft was refused. Asked once the post is
@@ -24,19 +27,6 @@ import { REVIEW } from "../lib/review-words";
 import { onceByTurn } from "../lib/turn-asks";
 import { useNear } from "./TurnReview";
 import { ClampedQuote } from "./ClampedQuote";
-import { IconSparkle } from "./bot/bot-icons";
-
-/** D-172: the model that wrote a line, as plain information (its name,
- * the mark Bot's answers and reports give theirs); never "Summary by" or
- * an AI label. */
-export function ModelName({ model, testId }: { model: string; testId: string }): JSX.Element {
-  return (
-    <span className="inline-flex items-center gap-1" data-testid={testId}>
-      <IconSparkle width={12} height={12} aria-hidden="true" />
-      {model}
-    </span>
-  );
-}
 
 /** AJ-E805 R3: a turn's summary, asked once (an answer saying why there
  * is none yet is asked again). */
@@ -44,7 +34,9 @@ const lineOnce = onceByTurn(feedLine, (got) => got.state === "shown" || got.stat
 
 const LINK = "rounded text-label text-muted outline-none hover:text-ink hover:underline focus-visible:ring-1 focus-visible:ring-accent/60";
 
-function Words({ text, label }: { text: string; label: string }): JSX.Element {
+/** `model`: the model that wrote the line above, as plain information
+ * under the agent's words (D-172), only once they're opened. */
+function Words({ text, label, model }: { text: string; label: string; model?: string | null }): JSX.Element {
   return (
     <figure className="m-0" data-testid="feed-summary-words">
       <figcaption className="text-label text-faint">{label}</figcaption>
@@ -52,6 +44,11 @@ function Words({ text, label }: { text: string; label: string }): JSX.Element {
       <div className="mt-1 text-meta">
         <ClampedQuote text={text} who={label} />
       </div>
+      {model && (
+        <p className="mt-1 text-label text-faint" data-testid="feed-summary-model">
+          {REVIEW.lineBy(model)}
+        </p>
+      )}
     </figure>
   );
 }
@@ -73,8 +70,7 @@ function Line({ info, inline = false }: { info: FeedLineInfo; inline?: boolean }
         </p>
       )}
       <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-label text-faint">
-        {/* D-157: on by default, never a Beta chip; D-172: the model as plain information. */}
-        {info.model && <ModelName model={info.model} testId="feed-summary-model" />}
+        {/* D-157: on by default, never a Beta chip; D-172: nothing about the model here. */}
         <span className="flex-1" />
         {info.excerpt && (
           <button type="button" aria-expanded={words} onClick={() => setWords((was) => !was)} className={LINK} data-testid="feed-summary-words-toggle">
@@ -92,7 +88,7 @@ function Line({ info, inline = false }: { info: FeedLineInfo; inline?: boolean }
           </button>
         )}
       </div>
-      {words && info.excerpt && <Words text={info.excerpt} label={REVIEW.summaryWords} />}
+      {words && info.excerpt && <Words text={info.excerpt} label={REVIEW.summaryWords} model={info.model} />}
     </div>
   );
 }
