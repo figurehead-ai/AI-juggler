@@ -16,7 +16,7 @@ use super::dto::{
 use super::lookup::look_up;
 use super::question::read;
 use super::world::World;
-use super::world::tests_support::row;
+use super::world::tests_support::{account, row};
 use crate::state::AppState;
 
 /// 2026-11-19 12:00 UTC.
@@ -92,16 +92,7 @@ fn world() -> World {
                 NOW - 90 * MIN,
             ),
         ],
-        accounts: vec![
-            BotRowInfo {
-                used_percent: Some(54),
-                ..row(BotRowKind::Account, "Work", None)
-            },
-            BotRowInfo {
-                used_percent: Some(36),
-                ..row(BotRowKind::Account, "Personal", None)
-            },
-        ],
+        accounts: vec![account("Work", 54), account("Personal", 36)],
         removed: Vec::new(),
         ..World::default()
     }

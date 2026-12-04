@@ -724,4 +724,13 @@ pub mod tests_support {
             ..empty_row(kind, title.to_owned(), title.to_owned())
         }
     }
+
+    /// An Account named `title`, `used_percent` of its window used.
+    #[must_use]
+    pub fn account(title: &str, used_percent: u32) -> BotRowInfo {
+        BotRowInfo {
+            used_percent: Some(used_percent),
+            ..row(BotRowKind::Account, title, None)
+        }
+    }
 }

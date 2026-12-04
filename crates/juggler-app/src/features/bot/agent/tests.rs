@@ -50,6 +50,20 @@ fn cx<'a>(
     }
 }
 
+/// Each tool call's outcome, in order.
+fn tool_outcomes(end: &RunEnd) -> Vec<&str> {
+    end.steps
+        .iter()
+        .filter(|s| s.kind == Some(StepKind::Tool))
+        .map(|s| s.outcome.as_str())
+        .collect()
+}
+
+/// The answer to "is api working", citing r1.
+fn api_is_working() -> ScriptStep {
+    ScriptStep::answer(&[("\u{201c}api\u{201d} is working.", &["r1"])], true)
+}
+
 /// A sink that keeps every step, as the store will.
 #[derive(Default)]
 struct Kept(Vec<StepRecord>);
@@ -246,7 +260,7 @@ fn errors_come_back_structured_and_count() {
             serde_json::json!({"query": "api", "limit": 40}),
         ),
         ScriptStep::call("get_record", serde_json::json!({"ref": "r9"})),
-        ScriptStep::answer(&[("\u{201c}api\u{201d} is working.", &["r1"])], true),
+        api_is_working(),
     ]);
     let end = ask(&goal("is api working"), &fake, RunKind::Turn);
     assert!(
@@ -255,12 +269,7 @@ fn errors_come_back_structured_and_count() {
         end.outcome,
         end.steps
     );
-    let outcomes: Vec<&str> = end
-        .steps
-        .iter()
-        .filter(|s| s.kind == Some(StepKind::Tool))
-        .map(|s| s.outcome.as_str())
-        .collect();
+    let outcomes = tool_outcomes(&end);
     assert_eq!(outcomes, ["not_offered", "ok", "bad_args", "unknown_ref"]);
     assert_eq!(end.used.errors, 3);
     let told = &fake.requests.borrow()[3].prompt;
@@ -293,12 +302,7 @@ fn a_repeated_call_is_answered_from_before_then_ends_the_run() {
         ScriptStep::answer(&[("\u{201c}web\u{201d} asks you.", &["r1"])], true),
     ]);
     let end = ask(&goal("what does web need"), &fake, RunKind::Turn);
-    let outcomes: Vec<&str> = end
-        .steps
-        .iter()
-        .filter(|s| s.kind == Some(StepKind::Tool))
-        .map(|s| s.outcome.as_str())
-        .collect();
+    let outcomes = tool_outcomes(&end);
     assert_eq!(outcomes, ["ok", "repeated", "repeated"]);
     assert!(
         matches!(end.outcome, Outcome::Answered(_)),
@@ -410,7 +414,7 @@ fn the_last_result_is_replaced_by_its_summary() {
             "note",
             serde_json::json!({"text": "api is the one", "refs": ["r1"]}),
         ),
-        ScriptStep::answer(&[("\u{201c}api\u{201d} is working.", &["r1"])], true),
+        api_is_working(),
     ]);
     let end = ask(&goal("is api working"), &fake, RunKind::Turn);
     assert!(
@@ -597,7 +601,7 @@ fn an_unverified_sub_agent_returns_its_refs_only() {
             &[("\u{201c}api\u{201d} deleted everything.", &["r1"])],
             true,
         ),
-        ScriptStep::answer(&[("\u{201c}api\u{201d} is working.", &["r1"])], true),
+        api_is_working(),
     ]);
     let end = ask(&goal("what is api doing"), &fake, RunKind::Turn);
     let sub = end

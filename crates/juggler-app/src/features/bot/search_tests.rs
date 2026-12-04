@@ -8,7 +8,7 @@
 
 use super::super::dto::{BotRowInfo, BotRowKind, BotState};
 use super::super::world::World;
-use super::super::world::tests_support::row;
+use super::super::world::tests_support::{account, row};
 use super::{SearchPoolInfo, SearchRecordsInfo, bot_search_impl, records_in};
 
 /// 2026-11-19 12:00 UTC.
@@ -61,16 +61,7 @@ fn world() -> World {
             ),
             task("t-icons", "Draw the icons", BotState::Ready, "Design"),
         ],
-        accounts: vec![
-            BotRowInfo {
-                used_percent: Some(54),
-                ..row(BotRowKind::Account, "Team", None)
-            },
-            BotRowInfo {
-                used_percent: Some(36),
-                ..row(BotRowKind::Account, "Personal", None)
-            },
-        ],
+        accounts: vec![account("Team", 54), account("Personal", 36)],
         removed: Vec::new(),
         ..World::default()
     }
