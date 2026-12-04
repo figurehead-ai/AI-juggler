@@ -501,6 +501,59 @@ fn listed(
 /// so).
 #[must_use]
 pub fn count(ask: &Ask, world: &World, scope: Option<&BotScope>) -> Option<Count> {
+    // 0.5.5 (the capability matrix, tightened): a state asked of a kind
+    // that holds no states ("Is any app stuck right now?") is answered with
+    // that: none is, and AI Juggler doesn't record it for that kind.
+    let stateless = matches!(
+        ask.of,
+        Of::Accounts | Of::Apps | Of::Projects | Of::Watches | Of::Reminders | Of::Moves | Of::Macs
+    ) || (ask.of == Of::Processes && !matches!(ask.said, Said::Working));
+    if stateless && ask.said != Said::Any {
+        let every = Ask {
+            said: Said::Any,
+            ..ask.clone()
+        };
+        let mut all = counted(&every, world, scope)?;
+        all.ask = ask.clone();
+        all.named.clear();
+        all.cites.clear();
+        all.sentence = no_state_sentence(&all);
+        return Some(all);
+    }
+    counted(ask, world, scope)
+}
+
+/// "None of your 4 Apps is stuck: AI Juggler doesn't record that for
+/// Apps.", code's words for a state a kind doesn't hold.
+fn no_state_sentence(count: &Count) -> String {
+    let lang = count.ask.lang;
+    let many = noun(count.ask.of, None, 2, lang);
+    let state = count
+        .ask
+        .said
+        .words(lang)
+        .trim()
+        .trim_start_matches("that ")
+        .trim_matches(|c| c == '(' || c == ')');
+    match lang {
+        BotLang::En if count.total == 0 => format!("You have no {many}."),
+        BotLang::En => format!(
+            "None of your {} {} is {state}: AI Juggler doesn't record that for {many}.",
+            count.total,
+            noun(count.ask.of, None, count.total, lang)
+        ),
+        BotLang::De if count.total == 0 => format!("Du hast keine {many}."),
+        BotLang::De => format!(
+            "Keine deiner {} {} {state}: AI Juggler erfasst das für {many} nicht.",
+            count.total,
+            noun(count.ask.of, None, count.total, lang)
+        ),
+    }
+    .replace("  ", " ")
+}
+
+/// [`count`] for a state the kind holds, or none asked.
+fn counted(ask: &Ask, world: &World, scope: Option<&BotScope>) -> Option<Count> {
     let (names, rows, total, by_kind) = if let Some(kinds) = ask.of.kinds_read() {
         let (states, needs) = ask.said.states();
         if ask.of == Of::Accounts && ask.said != Said::Any {

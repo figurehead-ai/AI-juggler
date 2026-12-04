@@ -1,0 +1,181 @@
+//! 0.5.5 J22 (the coordinating session, 2026-12-03): **the capability
+//! matrix's scorer, tightened.** A passing answer answers the question, not
+//! only "was not refused": a count says a number; a list names the kind's
+//! records (or says there are none, only where the fixture holds none); a
+//! state question says the state ("stuck", with a no or the ones that
+//! are), never a bare list; which, find and when name a record or a time;
+//! a setting states its value; a pool's last message names who wrote it or
+//! that there is none. "Nothing matches" and "I don't know" pass only
+//! where the fixture truly holds nothing. Pure, so it is tested without a
+//! model; the real-model gate scores every cell with it.
+
+use super::matrix::Cell;
+
+/// Words that say there is none.
+const NONE: [&str; 8] = [
+    "no", "none", "not", "isn't", "aren't", "nothing", "keine", "kein",
+];
+
+fn words(text: &str) -> Vec<String> {
+    super::check::words(text)
+}
+
+fn has_number(words: &[String]) -> bool {
+    const SAID: [&str; 11] = [
+        "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
+    ];
+    words
+        .iter()
+        .any(|w| w.chars().any(|c| c.is_ascii_digit()) || SAID.contains(&w.as_str()))
+}
+
+fn says_none(words: &[String]) -> bool {
+    words.iter().any(|w| NONE.contains(&w.as_str()))
+}
+
+/// A record named in quotation marks.
+fn names_one(text: &str) -> bool {
+    text.contains('\u{201c}') || text.matches('"').count() >= 2
+}
+
+/// The answer gives up ("Nothing matches", "I don't know", "couldn't").
+fn gives_up(outcome: &str, text: &str) -> bool {
+    let lower = text.to_lowercase();
+    outcome == "dont_know"
+        || text.trim().is_empty()
+        || lower.contains("nothing matches")
+        || lower.contains("don't know")
+        || lower.contains("don\u{2019}t know")
+        || lower.contains("couldn't")
+        || lower.contains("couldn\u{2019}t")
+}
+
+/// Whether the answer (`outcome`'s code, the words shown) answers `cell`;
+/// `held` is how many of the cell's kind the fixture holds (`None`:
+/// unknown, read live from this computer).
+#[must_use]
+pub fn answers(cell: &Cell, outcome: &str, text: &str, held: Option<u32>) -> bool {
+    let said = words(text);
+    let empty = held == Some(0);
+    if gives_up(outcome, text) {
+        // "Nothing matches" or "I don't know" is an answer only about
+        // nothing.
+        return empty;
+    }
+    match (cell.qtype, cell.kind) {
+        ("count" | "negative", _) => has_number(&said) || (empty && says_none(&said)),
+        ("list", _) => {
+            if empty {
+                says_none(&said)
+            } else {
+                names_one(text) || has_number(&said)
+            }
+        }
+        ("state", _) => {
+            let state = ["stuck", "festhängen", "hängen", "hängt"]
+                .iter()
+                .any(|s| said.iter().any(|w| w == s));
+            state && (says_none(&said) || names_one(text))
+        }
+        ("which" | "find", _) => {
+            if empty {
+                says_none(&said)
+            } else {
+                names_one(text) || says_none(&said)
+            }
+        }
+        ("when", _) => {
+            empty && says_none(&said)
+                || text.contains(':')
+                || said.iter().any(|w| {
+                    matches!(
+                        w.as_str(),
+                        "am" | "pm" | "today" | "yesterday" | "ago" | "minutes" | "hours"
+                    )
+                })
+                || says_none(&said)
+        }
+        ("routed", "setting") => {
+            said.iter().any(|w| {
+                matches!(
+                    w.as_str(),
+                    "on" | "off" | "am" | "pm" | "none" | "an" | "aus" | "keine"
+                )
+            }) || has_number(&said)
+        }
+        ("routed", "pool_message") => names_one(text) || says_none(&said),
+        ("routed", "usage" | "this_mac") => has_number(&said) || names_one(text),
+        _ => !text.trim().is_empty(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn cell(kind: &'static str, qtype: &'static str) -> Cell {
+        Cell {
+            kind,
+            qtype,
+            question: String::new(),
+            resolves: super::super::matrix::Resolves::Kind(kind),
+            forbidden: Vec::new(),
+            source: "generated",
+        }
+    }
+
+    /// The poor answers the lenient scorer passed now fail; the real ones
+    /// pass.
+    #[test]
+    fn a_passing_answer_answers_the_question() {
+        let state = cell("apps", "state");
+        // A bare list answers no state question.
+        assert!(!answers(
+            &state,
+            "answered",
+            "You have 4 Apps: \u{201c}a\u{201d}, \u{201c}b\u{201d}.",
+            Some(4)
+        ));
+        assert!(answers(
+            &state,
+            "answered",
+            "None of your 4 Apps is stuck: AI Juggler doesn't record that for Apps.",
+            Some(4)
+        ));
+        let setting = cell("setting", "routed");
+        assert!(!answers(
+            &setting,
+            "answered",
+            "Nothing matches \u{201c}quiet hours settings\u{201d}.",
+            None
+        ));
+        assert!(answers(
+            &setting,
+            "general",
+            "Your quiet hours are from 10 PM to 7 AM.",
+            None
+        ));
+        // "I don't know" passes only about nothing.
+        let list = cell("accounts", "list");
+        assert!(!answers(&list, "dont_know", "", Some(3)));
+        let watches = cell("watches", "list");
+        assert!(answers(
+            &watches,
+            "answered",
+            "You have no watches.",
+            Some(0)
+        ));
+        assert!(!answers(
+            &cell("pool_message", "routed"),
+            "dont_know",
+            "",
+            None
+        ));
+        assert!(answers(
+            &cell("pool_message", "routed"),
+            "general",
+            "There are no messages in \u{201c}Team\u{201d} yet.",
+            None
+        ));
+    }
+}

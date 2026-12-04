@@ -155,3 +155,37 @@ fn a_guide_section_is_plain_words() {
         "Pools\nNew pool (⌘N), see Pools."
     );
 }
+
+/// The amendment's point 2: the model may pick only from the records in
+/// play's own reads, at most two, anything else ignored; a question about
+/// what sessions did reads each one's turns.
+#[test]
+fn picks_stay_inside_the_narrowed_set() {
+    let mut refs = RefTable::with_chips(vec![Issued {
+        kind: RefKind::Session,
+        id: "s-web".to_owned(),
+        name: "web".to_owned(),
+    }]);
+    assert_eq!(pick_set(&refs), ["get_record", "session_turns"]);
+    let pool = crate::features::bot::world::empty_row(
+        crate::features::bot::dto::BotRowKind::Pool,
+        "p1".to_owned(),
+        "Team".to_owned(),
+    );
+    refs.issue(&pool);
+    assert!(pick_set(&refs).contains(&"pool_messages"));
+    // A pick outside the set (a count of everything) is ignored.
+    let fake = crate::features::bot::fake::Fake::with(Box::new(|_| {
+        Ok(r#"{"calls":[{"name":"count","arguments":{"of":"sessions"}},{"name":"session_turns","arguments":{"ref":"@1","last":3}},{"name":"get_record","arguments":{"ref":"r1"}},{"name":"tasks","arguments":{}}]}"#.to_owned())
+    }));
+    let stop = crate::features::bot::tools::tests::stop();
+    let picked = picks(&fake, "and what did it change?", &refs, &stop);
+    assert_eq!(
+        picked.iter().map(|c| c.tool).collect::<Vec<_>>(),
+        ["session_turns", "get_record"]
+    );
+    assert_eq!(
+        tools("summarize what my sessions did today"),
+        ["search_records", "session_turns", "session_turns"]
+    );
+}

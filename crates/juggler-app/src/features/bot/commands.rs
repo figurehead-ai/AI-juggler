@@ -404,11 +404,14 @@ fn ask_turn(
     // and names (Apps, watches, reminders, projects, Accounts…) is answered
     // by the count's code-made sentence over all of them: states and times
     // don't apply to those kinds.
+    // A state asked of such a kind ("Is any app stuck right now?") keeps
+    // its state: the count answers it ("None of your 4 Apps is stuck").
+    let stated = planned.as_count && !reading.states.is_empty();
     let reading = if planned.as_count {
         super::question::Reading {
             count: true,
-            states: Vec::new(),
-            needs: false,
+            states: if stated { reading.states } else { Vec::new() },
+            needs: stated && reading.needs,
             when: super::question::When::Any,
             ..reading
         }
@@ -416,16 +419,15 @@ fn ask_turn(
         reading
     };
     // Its count is asked of code in code's own words ("how many apps do I
-    // have"), so a state or time the kind doesn't hold ("Is any app stuck
-    // right now?") can't make the count refuse; the list it counts is read.
+    // have"), so a time or a name the list can't narrow can't make the
+    // count refuse; the list it counts is read.
     let counted = planned
         .count_of
         .as_deref()
-        .filter(|_| planned.as_count)
+        .filter(|_| planned.as_count && !stated)
         .map(|of| format!("how many {of} do I have"));
-    if let Some(ask) = counted
-        .as_deref()
-        .and_then(|words| super::count::ask_of(words, &reading))
+    if let Some(ask) = super::count::ask_of(counted.as_deref().unwrap_or(asked), &reading)
+        .filter(|_| planned.as_count)
     {
         world.listed = super::world::listed(state, ask.of);
     }
@@ -443,7 +445,7 @@ fn ask_turn(
             memories: &memories,
             environment: Some(&environment),
             extra: &planned.extra,
-            how_to: planned.how_to,
+            from_reads: planned.from_reads,
         },
     );
     // AJ-E3804 R3: a stopped answer keeps nothing the model wrote.
@@ -580,7 +582,14 @@ fn planned_reads(
     live: Option<&(String, String)>,
     stop: &crate::features::ai::engine::Stop,
 ) -> super::planned::Gathered {
-    if !super::planned::on(model) {
+    let planned = super::planned::on(model);
+    // Off the planned path, a settings or pool-messages question still has
+    // code read them for the writer (the single-shot path answered
+    // "Nothing matches" for the quiet hours): no step list, no run kept.
+    if !planned
+        && !super::agent::asked::about_settings(asked)
+        && !super::agent::asked::about_messages(asked)
+    {
         return super::planned::Gathered::default();
     }
     let chips: Vec<_> = if refs.is_empty() && follow_up {
@@ -594,7 +603,24 @@ fn planned_reads(
     let on_device = crate::features::ai::models::Engine::named_on_this_computer(
         model.status().engine.as_deref(),
     );
-    super::planned::gather(state, asked, reading, chips, on_device, live, stop).unwrap_or_default()
+    // A follow-up in the same topic: the model may add two reads from a
+    // set code narrowed (the amendment, point 2).
+    let picker = (planned && follow_up).then_some(model);
+    let mut gathered = super::planned::gather(
+        state,
+        (asked, reading),
+        chips,
+        on_device,
+        live.filter(|_| planned),
+        stop,
+        picker,
+    )
+    .unwrap_or_default();
+    if !planned {
+        gathered.steps.clear();
+        gathered.as_count = false;
+    }
+    gathered
 }
 
 /// The planned run kept with its turn (§6.1): its steps (the step list a

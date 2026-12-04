@@ -546,3 +546,25 @@ fn each_kind_s_sentence_uses_its_registry_words() {
     let c = counted("how many sessions are working", &world());
     assert!(c.sentence.contains(" working"), "{}", c.sentence);
 }
+
+/// The capability matrix, tightened (2026-12-03): a state asked of a kind
+/// that holds none is answered with that state ("None of your 2 projects
+/// is stuck"), and its own sentence passes the count's check.
+#[test]
+fn a_state_a_kind_doesnt_hold_is_answered_as_none() {
+    let world = world();
+    let stuck = counted("how many projects are stuck", &world);
+    assert_eq!(
+        stuck.sentence,
+        "None of your 2 projects is stuck: AI Juggler doesn't record that for projects."
+    );
+    assert!(check(&says(&stuck), &stuck, "how many projects are stuck", &[]).is_ok());
+    let accounts = counted("how many accounts are stuck", &world);
+    assert!(
+        accounts
+            .sentence
+            .starts_with("None of your 3 accounts is stuck"),
+        "{}",
+        accounts.sentence
+    );
+}

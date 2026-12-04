@@ -23,6 +23,8 @@ pub mod job_list;
 pub mod jobs;
 pub mod lookup;
 pub mod matrix;
+#[cfg(test)]
+pub(crate) mod matrix_score;
 pub mod memory;
 pub mod mention;
 pub mod model;

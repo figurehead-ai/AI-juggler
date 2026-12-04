@@ -66,10 +66,10 @@ pub struct Asked<'a> {
     /// settings' allowed list, a pool's messages), as data lines for the
     /// writer; empty single-shot.
     pub extra: &'a [String],
-    /// The question asks how to do something: the guide's words are its
-    /// grounding, so it is answered on the general route with them, never
-    /// by the records.
-    pub how_to: bool,
+    /// The answer rests on what code's reads said (a guide section, the
+    /// settings, a pool's messages): it is answered on the general route
+    /// with them, never by the records.
+    pub from_reads: bool,
 }
 
 /// What Bot answers.
@@ -793,7 +793,13 @@ fn decide_with_facts(
     asked: &Asked<'_>,
     decide: &dyn Fn(&crate::features::ai::engine::Draft) -> Decided,
 ) -> Decided {
-    let names = general::record_names(asked.world, asked.question);
+    // A name the reads themselves gave (a pool message's sender) may be
+    // said: it rests on them.
+    let read_words = asked.extra.join("\n").to_lowercase();
+    let names: Vec<String> = general::record_names(asked.world, asked.question)
+        .into_iter()
+        .filter(|name| !(asked.from_reads && read_words.contains(&name.to_lowercase())))
+        .collect();
     let Some(parts) = written::parse(draft) else {
         return decide(draft);
     };
@@ -986,7 +992,7 @@ pub fn answer(model: &dyn BotModel, asked: &Asked<'_>) -> Answer {
         || found
             .unknown
             .is_some_and(|unknown| unknown != BotUnknown::NothingFound);
-    if !asked.how_to
+    if !asked.from_reads
         && (asked.reading.work
             || asked.scope.is_some()
             || (has_records && !asked.reading.which_model))
@@ -1042,7 +1048,13 @@ pub fn answer(model: &dyn BotModel, asked: &Asked<'_>) -> Answer {
         unchecked(&mut answer);
         return answer;
     }
-    let names = general::record_names(asked.world, asked.question);
+    // A name the reads themselves gave (a pool message's sender) may be
+    // said: it rests on them.
+    let read_words = asked.extra.join("\n").to_lowercase();
+    let names: Vec<String> = general::record_names(asked.world, asked.question)
+        .into_iter()
+        .filter(|name| !(asked.from_reads && read_words.contains(&name.to_lowercase())))
+        .collect();
     let mut claim = general::guard(&text, &names);
     // D-160: a time, date, memory size or CPU share it states is one the
     // facts hold; a made-up one is never shown.
@@ -1062,6 +1074,7 @@ pub fn answer(model: &dyn BotModel, asked: &Asked<'_>) -> Answer {
     if (own_work(about_work, &text, asked) || claim.is_err() || general::speaks_of_work(&text))
         && !asked.reading.names_work()
         && !world.is_empty()
+        && !asked.from_reads
     {
         let again = general_request("", 1);
         if let Ok((second, second_ms)) = generate(model, &again, &mut answer)
@@ -1073,15 +1086,15 @@ pub fn answer(model: &dyn BotModel, asked: &Asked<'_>) -> Answer {
             (text, about_work, generated) = (second_text, second_about, second);
         }
     }
-    // A how-to answer rests on the guide's words: a work fact in it (a
-    // record named, counted or given a state) is never shown.
-    // (A state word in it is the guide's own: "waiting ones first".)
-    if asked.how_to && matches!(claim, Err(general::Claim::Name | general::Claim::Count)) {
-        answer.rerouted = Some("how_to");
+    // An answer from the reads rests on their words: a work fact in it
+    // they don't hold (a record named or counted) is never shown. (A state
+    // word in it is theirs: "waiting ones first".)
+    if asked.from_reads && matches!(claim, Err(general::Claim::Name | general::Claim::Count)) {
+        answer.rerouted = Some("from_reads");
         unchecked(&mut answer);
         return answer;
     }
-    if !asked.how_to && (own_work(about_work, &text, asked) || claim.is_err()) {
+    if !asked.from_reads && (own_work(about_work, &text, asked) || claim.is_err()) {
         // D-148's guard: a work fact never stands as general; the
         // grounded route answers it from the records it cites.
         answer.rerouted = Some(match claim {

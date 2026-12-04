@@ -83,6 +83,9 @@ pub struct Plan {
     pub as_count: bool,
     /// A how-to question.
     pub how_to: bool,
+    /// Answered from what the reads said (a guide section, the settings, a
+    /// pool's messages), on the general route.
+    pub from_reads: bool,
 }
 
 /// Kinds with no rows of their own: what code holds of them is a count
@@ -158,6 +161,24 @@ fn plain(text: &str) -> String {
         .join("\n")
 }
 
+/// The question asks what sessions did or how they compare: each one's
+/// words are read.
+fn reads_each(question: &str) -> bool {
+    let words = super::check::words(question);
+    words.iter().any(|w| {
+        matches!(
+            w.as_str(),
+            "summarize"
+                | "summarise"
+                | "summary"
+                | "compare"
+                | "did"
+                | "zusammenfassung"
+                | "vergleiche"
+        )
+    })
+}
+
 /// The question asks about the user's work: its own words for work, a
 /// state or a time (a name alone, "flurble wibbit", isn't: D-148).
 fn about_records(reading: &Reading) -> bool {
@@ -206,6 +227,7 @@ pub fn plan(question: &str, reading: &Reading, chips: &[Issued]) -> Option<Plan>
             calls,
             as_count: false,
             how_to,
+            from_reads: true,
         });
     }
     if super::agent::asked::about_settings(question) {
@@ -246,6 +268,15 @@ pub fn plan(question: &str, reading: &Reading, chips: &[Issued]) -> Option<Plan>
         if reading.count || COUNTED.contains(kind) {
             push("count", json!({ "of": key }));
             as_count |= !reading.count;
+        } else if *kind == Kind::Session && reads_each(question) {
+            // Each session's own words, read one by one (the sub-agent
+            // reads of ADR-0040 §5, planned): the two most recent found.
+            push(
+                "search_records",
+                json!({ "query": query_of(reading), "kinds": ["session"], "limit": 8 }),
+            );
+            push("session_turns", json!({ "ref": "r1", "last": 6 }));
+            push("session_turns", json!({ "ref": "r2", "last": 6 }));
         } else if let Some(arg) = kind_arg(*kind) {
             push(
                 "search_records",
@@ -260,10 +291,13 @@ pub fn plan(question: &str, reading: &Reading, chips: &[Issued]) -> Option<Plan>
         });
     }
     calls.truncate(STEPS_MAX);
+    let from_reads = super::agent::asked::about_settings(question)
+        || super::agent::asked::about_messages(question);
     Some(Plan {
         calls,
-        as_count,
+        as_count: as_count && !from_reads,
         how_to,
+        from_reads,
     })
 }
 
@@ -280,6 +314,8 @@ pub struct Gathered {
     pub as_count: bool,
     /// A how-to question.
     pub how_to: bool,
+    /// Answered from what the reads said (see [`Plan::from_reads`]).
+    pub from_reads: bool,
     /// The kind its count step counted (`apps`), when one did.
     pub count_of: Option<String>,
 }
@@ -323,18 +359,35 @@ pub fn run(
     plan: &Plan,
     base: &Base<'_>,
     refs: &mut RefTable,
-    live: Option<&(String, String)>,
+    (live, after): (Option<&(String, String)>, usize),
 ) -> (Vec<StepRecord>, Vec<String>) {
     let registry = crate::features::ai::tools::registry::shared();
     let mut steps = Vec::new();
     let mut extra = Vec::new();
     for (seq, call) in plan.calls.iter().enumerate() {
+        let seq = seq + after;
         let started = Instant::now();
         let Some(tool) = registry.get(call.tool) else {
             continue;
         };
+        // A pool looked for by the question's words and not found ("my
+        // pool"): the pools themselves, the first one read.
+        let args = if call.tool == "search_records"
+            && call.args["kinds"] == json!(["pool"])
+            && base.reads.world().is_ok_and(|w| {
+                !w.pools.iter().any(|p| {
+                    let name = p.title.to_lowercase();
+                    call.args["query"]
+                        .as_str()
+                        .is_some_and(|q| !q.is_empty() && name.contains(&q.to_lowercase()))
+                })
+            }) {
+            json!({ "query": "", "kinds": ["pool"], "limit": 1 })
+        } else {
+            call.args.clone()
+        };
         let result = tool.call(
-            &call.args,
+            &args,
             &ToolCx {
                 reads: base.reads,
                 refs,
@@ -351,7 +404,7 @@ pub fn run(
             seq: u32::try_from(seq + 1).unwrap_or(u32::MAX),
             kind: Some(StepKind::Tool),
             tool: Some(call.tool.to_owned()),
-            args: serde_json::to_string(&call.args).ok(),
+            args: serde_json::to_string(&args).ok(),
             ms,
             ..StepRecord::default()
         };
@@ -397,12 +450,12 @@ pub fn run(
 #[must_use]
 pub fn gather(
     state: &Arc<AppState>,
-    question: &str,
-    reading: &Reading,
+    (question, reading): (&str, &Reading),
     chips: Vec<Issued>,
     on_device: bool,
     live: Option<&(String, String)>,
     stop: &crate::features::ai::engine::Stop,
+    picker: Option<&dyn super::model::BotModel>,
 ) -> Option<Gathered> {
     let plan = plan(question, reading, &chips)?;
     let now = state.notifier.clock().now;
@@ -418,7 +471,22 @@ pub fn gather(
         lang: reading.lang,
         user_words: &words,
     };
-    let (steps, extra) = run(&plan, &base, &mut refs, live);
+    let (mut steps, mut extra) = run(&plan, &base, &mut refs, (live, 0));
+    // The amendment's point 2: in a follow-up the model may add at most two
+    // reads from a set code narrowed to the records in play; a pick outside
+    // it is ignored.
+    if let Some(model) = picker {
+        let asked_for = picks(model, question, &refs, stop);
+        if !asked_for.is_empty() {
+            let more = Plan {
+                calls: asked_for,
+                ..Plan::default()
+            };
+            let (picked_steps, picked_extra) = run(&more, &base, &mut refs, (live, steps.len()));
+            steps.extend(picked_steps);
+            extra.extend(picked_extra);
+        }
+    }
     let count_of = plan
         .calls
         .iter()
@@ -431,7 +499,104 @@ pub fn gather(
         extra,
         as_count: plan.as_count,
         how_to: plan.how_to,
+        from_reads: plan.from_reads,
     })
+}
+
+/// The most tools the model may add to code's plan (the amendment).
+pub const PICKS_MAX: usize = 2;
+
+/// The code-narrowed set the model may pick from: a record's own read for
+/// the records in play (a session's turns, a post, a pool's messages and
+/// tasks), and any record by its handle.
+#[must_use]
+pub fn pick_set(refs: &RefTable) -> Vec<&'static str> {
+    let has = |kind: RefKind| {
+        refs.chips().iter().any(|c| c.kind == kind)
+            || refs.rows().any(|r| RefKind::of_row(r.kind) == kind)
+    };
+    let mut set = vec!["get_record"];
+    if has(RefKind::Session) {
+        set.push("session_turns");
+    }
+    if has(RefKind::FeedItem) {
+        set.push("feed_item");
+    }
+    if has(RefKind::Pool) {
+        set.extend(["pool_messages", "tasks"]);
+    }
+    set
+}
+
+/// The model's picks for a follow-up: one generation offered only
+/// [`pick_set`], at most [`PICKS_MAX`] calls kept, each by a tool in the
+/// set (anything else is ignored and code's plan stands).
+pub fn picks(
+    model: &dyn super::model::BotModel,
+    question: &str,
+    refs: &RefTable,
+    stop: &crate::features::ai::engine::Stop,
+) -> Vec<Call> {
+    use super::agent::protocol::{Offered, parse, step_shape, tool_offer};
+    let registry = crate::features::ai::tools::registry::shared();
+    let set = pick_set(refs);
+    let offered: Vec<Offered> = set
+        .iter()
+        .filter_map(|name| registry.get(name))
+        .map(|tool| {
+            let spec = tool.spec();
+            Offered {
+                name: spec.name,
+                summary: spec.summary,
+                args: (spec.args)(),
+            }
+        })
+        .collect();
+    let handles: Vec<String> = refs
+        .chips()
+        .iter()
+        .enumerate()
+        .map(|(i, c)| format!("@{}: {} \u{201c}{}\u{201d}", i + 1, c.kind.word(), c.name))
+        .chain(refs.rows().enumerate().map(|(i, r)| {
+            format!(
+                "r{}: {} \u{201c}{}\u{201d}",
+                i + 1,
+                RefKind::of_row(r.kind).word(),
+                r.title
+            )
+        }))
+        .take(12)
+        .collect();
+    if handles.is_empty() {
+        return Vec::new();
+    }
+    let request = crate::features::ai::engine::Request {
+        instructions: "AI Juggler has already read records for the user's follow-up question. You may ask for at most two more reads of the records listed, by their handles, if they would help answer it; ask for none if what was read is enough.".to_owned(),
+        prompt: format!(
+            "Records in play:\n{}\n\nFollow-up question: \u{201c}{question}\u{201d}\n\nYour reads:",
+            handles.join("\n")
+        ),
+        shape: Some(step_shape(&offered)),
+        max_tokens: 120,
+        decoding: crate::features::ai::engine::Decoding::Tested,
+        tools: Some(tool_offer(&offered, model.tool_protocol())),
+    };
+    let Ok(generated) = model.generate(&request, stop) else {
+        return Vec::new();
+    };
+    parse(&generated.draft, &offered)
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|call| set.contains(&call.name.as_str()))
+        .filter_map(|call| {
+            let tool = set.iter().copied().find(|n| *n == call.name)?;
+            Some(Call {
+                tool,
+                args: call.arguments,
+            })
+        })
+        .take(PICKS_MAX)
+        .collect()
 }
 
 #[cfg(test)]

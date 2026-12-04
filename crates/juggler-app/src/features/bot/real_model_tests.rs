@@ -452,7 +452,26 @@ fn bot_answers_the_capability_matrix_on_the_real_model() {
     crate::features::bot::run_turn::force_loop();
     let (_dir, state, service) = count_fixture();
     let cells = crate::features::bot::matrix::cells();
+    // How many of each kind the fixture holds, counted by code (processes
+    // are this computer's own: unknown).
+    let world = {
+        let mut world = crate::features::bot::world::gather(&state).unwrap();
+        world.listed = None;
+        world
+    };
+    let held = |key: &str| -> Option<u32> {
+        if key == "processes" {
+            return None;
+        }
+        let question = format!("how many {key} do I have");
+        let reading = crate::features::bot::question::read(&question);
+        let ask = crate::features::bot::count::ask_of(&question, &reading)?;
+        let mut world = world.clone();
+        world.listed = crate::features::bot::world::listed(&state, ask.of);
+        crate::features::bot::count::count(&ask, &world, None).map(|c| c.total)
+    };
     let mut passed = 0;
+    let mut changed = 0;
     for cell in &cells {
         let asked = ask(&state, &service, &cell.question);
         // A record's name in quotation marks is its name, not a kind
@@ -470,22 +489,33 @@ fn bot_answers_the_capability_matrix_on_the_real_model() {
             .map(|k| crate::features::ai::kinds::spec(*k).key)
             .filter(|k| cell.forbidden.contains(k))
             .collect();
-        let answered = matches!(
+        // The lenient rule (not refused), kept to mark the cells the
+        // tightened one changes.
+        let lenient = matches!(
             asked.outcome,
             BotOutcome::Answered | BotOutcome::General | BotOutcome::Rows
         ) || (asked.outcome == BotOutcome::DontKnow && !asked.words.is_empty());
-        let ok = answered && strays.is_empty();
+        let answers = crate::features::bot::matrix_score::answers(
+            cell,
+            asked.outcome.code(),
+            &asked.words,
+            held(cell.kind),
+        );
+        let ok = answers && strays.is_empty();
         if ok {
             passed += 1;
         }
+        if ok != lenient {
+            changed += 1;
+        }
         println!(
             "{}",
-            serde_json::json!({ "cell": cell.kind, "type": cell.qtype, "matrix": cell.question, "verdict": if ok { "pass" } else { "fail" }, "strays": strays })
+            serde_json::json!({ "cell": cell.kind, "type": cell.qtype, "matrix": cell.question, "verdict": if ok { "pass" } else { "fail" }, "strays": strays, "lenient": if lenient { "pass" } else { "fail" }, "held": held(cell.kind) })
         );
     }
     service.release();
     println!(
-        "case matrix: {passed} of {} capability cells answered on their kind",
+        "case matrix: {passed} of {} capability cells answered (the tightened scorer; {changed} cells scored otherwise than the lenient rule)",
         cells.len()
     );
 }
