@@ -27,7 +27,8 @@ export function OfflineBanner({ onRetry }: { onRetry: () => void }): JSX.Element
   }, [downSince]);
   if (downSince === null) return null;
   return (
-    <div className="mb-4 shrink-0">
+    // data-offline: Home's edge-to-edge page keeps its room (styles.css, J33).
+    <div className="mb-4 shrink-0" data-offline="">
       <Banner
         tone="danger"
         role="alert"

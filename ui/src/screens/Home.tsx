@@ -369,15 +369,12 @@ export function HomeScreen({
     signingIn, signInError, act, startSignIn, onOpenSession, onNewSession, onLimit, onChanged, onOpenThisMac, onOpenCleanup,
   };
 
-  return (
-    <div
-      ref={(node) => {
-        keys.attach(node);
-        return measure(node);
-      }}
-      onKeyDown={keys.onKeyDown}
-      onFocus={keys.onFocus}
-      className="mx-auto flex h-full min-h-0 w-full max-w-content flex-col gap-4" data-testid="home" data-layout={layout}>
+  // J33 (D-169, the approved home-feed mock): the title, its counts and
+  // a page banner sit inside the reading column, at its top; Home runs
+  // edge to edge (styles.css gives up the work area's padding for
+  // data-home-bleed).
+  const head = (
+    <>
       <header className="flex shrink-0 flex-col gap-1">
         {/* The side panel's toggle keeps the first line's end; a long title
             (six needs and more, named by kind) wraps beside it, never
@@ -412,11 +409,22 @@ export function HomeScreen({
         </div>
         <ListBuilding place="home" />
       </header>
-
       <HomeCards area="top" ctx={cards} />
+    </>
+  );
 
+  return (
+    <div
+      ref={(node) => {
+        keys.attach(node);
+        return measure(node);
+      }}
+      onKeyDown={keys.onKeyDown}
+      onFocus={keys.onFocus}
+      className="flex h-full min-h-0 w-full flex-col" data-testid="home" data-layout={layout} data-home-bleed="">
       <HomeColumns
         layout={layout}
+        head={head}
         feed={
           <>
             <HomeCards area="left" ctx={cards} />

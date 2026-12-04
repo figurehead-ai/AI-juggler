@@ -739,6 +739,24 @@ main::-webkit-scrollbar-track,
   mask-image: linear-gradient(to bottom, #000 calc(100% - 20px), transparent);
 }
 
+/* J33 (D-169, the approved home-feed mock): Home's reading column runs
+   edge to edge, from the header to the window's foot and from the rail to
+   the right column, so the work area gives up its padding while Home's
+   columns show (Home's root carries data-home-bleed; its welcome and
+   loading skeleton don't). What can sit above Home keeps the padding:
+   the offline banner and the notification band, while they show. Outside
+   any layer, so it wins over main's `p-5`. */
+main:has([data-home-bleed]) {
+  padding: 0;
+}
+main:has([data-home-bleed]) > [data-offline] {
+  margin-inline: 1.25rem;
+  margin-top: 1.25rem;
+}
+main:has([data-home-bleed]) [data-testid="notification-band"]:has(> :not(:empty)) {
+  padding: 1.25rem 1.25rem 0;
+}
+
 /* D-118 (AJ-E3702 R6): a feed item that arrives while the reader is at
    the top fades in once, over 600 ms; never loops, and none at all under
    Reduce Motion (the rule below stops every animation). */

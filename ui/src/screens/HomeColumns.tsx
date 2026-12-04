@@ -9,6 +9,12 @@
  * and the runway's loudest mark, and it floats the column over the feed
  * when asked. Never stacked under it (H17).
  *
+ * J33 (D-169, the approved home-feed mock): the feed's column is the
+ * reading surface, edge to edge (Home gives up the work area's padding,
+ * `data-home-bleed`), with Home's title and counts inside it at its top;
+ * the right column stays on the canvas with its own padding. The title
+ * and the feed share one 720 px measure, centred in the column.
+ *
  * Each column is `relative`: an absolutely placed child (a row's sr-only
  * words, its hover actions) then takes the column as its box and is
  * clipped there. Without it they escaped to the page's scroller
@@ -27,12 +33,18 @@ const SIDE_LABEL = "Apps and runway";
 /** Each column's hairline once it is scrolled (`.scroll-edge`). */
 const edgeLine = (event: UIEvent<HTMLDivElement>) => event.currentTarget.toggleAttribute("data-scrolled", event.currentTarget.scrollTop > 0);
 
-const SCROLLER = "scroll-edge relative min-h-0 min-w-0 overflow-y-auto overscroll-contain pb-10 pr-1";
-/** The feed's column: the reading scope, a calm page with its own room. */
-const READING = "reading scroll-edge relative min-h-0 min-w-0 overflow-y-auto overscroll-contain rounded-[14px] px-5 pt-4 pb-10";
+const SCROLLER = "scroll-edge relative min-h-0 min-w-0 overflow-y-auto overscroll-contain px-5 pt-5 pb-10";
+/** The feed's column: the reading scope, edge to edge, its head on top. */
+const READING = "reading flex min-h-0 min-w-0 flex-col";
+/** The column's room on each side, the head's and the feed's alike. */
+const GUTTER = "px-8";
+/** The one measure the title and the feed are read at. */
+const MEASURE = "mx-auto flex w-full max-w-[720px] flex-col";
 
-export function HomeColumns({ layout, feed, side, edge, mark, feedRef }: {
+export function HomeColumns({ layout, head, feed, side, edge, mark, feedRef }: {
   layout: HomeLayout;
+  /** Home's title, counts and any page banner, at the top of the column. */
+  head: ReactNode;
   /** The feed's column: the pinned zone, the feed, its foot. */
   feed: ReactNode;
   /** The right column's cards. */
@@ -54,21 +66,26 @@ export function HomeColumns({ layout, feed, side, edge, mark, feedRef }: {
   // posts have no panel of their own, PAT-SURF-9), the side column stays
   // on the canvas.
   const feedColumn = (
-    <div ref={feedRef} onScroll={edgeLine} className={READING} data-testid="home-main">
-      <div className="flex w-full max-w-[720px] flex-col gap-5">{feed}</div>
+    <div className={READING} data-testid="home-reading">
+      <div className={"shrink-0 pt-5 " + GUTTER} data-testid="home-head">
+        <div className={MEASURE + " gap-4"}>{head}</div>
+      </div>
+      <div ref={feedRef} onScroll={edgeLine} className={"scroll-edge relative min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain pt-4 pb-10 " + GUTTER} data-testid="home-main">
+        <div className={MEASURE + " gap-5"}>{feed}</div>
+      </div>
     </div>
   );
   if (panel.collapsed) {
     return (
-      <div className="relative grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_auto] gap-3" data-testid="home-columns" data-side="collapsed">
+      <div className="relative grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_auto]" data-testid="home-columns" data-side="collapsed">
         {feedColumn}
-        <div className="flex min-h-0 pb-10">
+        <div className="flex min-h-0 px-2 py-5">
           <SideEdge page="home" label={SIDE_LABEL} mark={mark}>
             {edge}
           </SideEdge>
         </div>
         {panel.open && (
-          <SideFloat page="home" label={SIDE_LABEL} className="right-[52px] bottom-10">
+          <SideFloat page="home" label={SIDE_LABEL} className="right-14 bottom-5 mt-5">
             {aside}
           </SideFloat>
         )}
@@ -76,7 +93,7 @@ export function HomeColumns({ layout, feed, side, edge, mark, feedRef }: {
     );
   }
   return (
-    <div className={"grid min-h-0 flex-1 gap-6 " + COLUMNS} data-testid="home-columns">
+    <div className={"grid min-h-0 flex-1 " + COLUMNS} data-testid="home-columns">
       {feedColumn}
       <div onScroll={edgeLine} className={SCROLLER} data-testid="home-side-scroll">
         {aside}

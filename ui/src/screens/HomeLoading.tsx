@@ -1,8 +1,9 @@
 /**
  * AJ-E1503 Req.4 / AJ-E1552: Home while its first load answers, in Home's
  * own shape (0.5.1 F64, D-103.6, AJ-E1551: the first frame holds the page
- * that lands, so nothing moves when the content arrives): its heading,
- * then D-118's two columns (`lib/home-layout`; narrow, the right column's edge) — on
+ * that lands, so nothing moves when the content arrives): D-118's two
+ * columns (`lib/home-layout`; narrow, the right column's edge), edge to
+ * edge with the heading inside the reading column (J33) — on
  * the left Needs you now's head, a need card and the feed's chips and
  * rows; on the right Your apps and Runway by account, each a head over its
  * card. Cards by tone, no outlines (PAT-SURF-1). "Still loading…" after
@@ -100,6 +101,25 @@ function Right(): JSX.Element {
   );
 }
 
+/** The reading column (HomeColumns' shape): Home's heading ("5 need you
+ * 6 sessions", its title's height) at its top, then the left column. */
+function Reading(): JSX.Element {
+  return (
+    <div className="reading flex min-h-0 min-w-0 flex-col overflow-hidden" data-testid="home-loading-reading">
+      <div className="shrink-0 px-8 pt-5">
+        <span className="mx-auto flex h-[1lh] w-full max-w-[720px] items-center text-title">
+          <Bar className="h-6 w-56" />
+        </span>
+      </div>
+      <div className="min-w-0 px-8 pt-4">
+        <div className="mx-auto w-full max-w-[720px]">
+          <Left />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function HomeLoading() {
   const { slow } = useLoadDeadline(true, "Home", { timeoutMs: Number.POSITIVE_INFINITY });
   const [layout, measure] = useHomeLayout();
@@ -113,28 +133,24 @@ export function HomeLoading() {
           ref={measure}
           aria-label="Loading Home"
           aria-busy="true"
-          className="mx-auto flex h-full min-h-0 w-full max-w-content flex-col gap-4 motion-safe:animate-pulse"
+          // J33: Home's edge-to-edge shape, the heading inside the reading column.
+          className="flex h-full min-h-0 w-full flex-col motion-safe:animate-pulse"
           data-testid="home-loading"
           data-layout={layout}
+          data-home-bleed=""
         >
-          {/* Home's heading ("5 need you  6 sessions"), its title's height. */}
-          <span aria-hidden="true" className="flex h-[1lh] shrink-0 items-center text-title">
-            <Bar className="h-6 w-56" />
-          </span>
           {layout === "narrow" ? (
             // AJ-E2114: narrow, the feed beside the right column's slim edge.
-            <div aria-hidden="true" className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_2.5rem] gap-3" data-testid="home-loading-narrow">
-              <div className="min-w-0 overflow-hidden pr-1">
-                <Left />
+            <div aria-hidden="true" className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_auto]" data-testid="home-loading-narrow">
+              <Reading />
+              <div className="flex min-h-0 px-2 py-5">
+                <Bar className="h-full w-10" />
               </div>
-              <Bar className="h-full w-10" />
             </div>
           ) : (
-            <div aria-hidden="true" className={"grid min-h-0 flex-1 gap-6 " + COLUMNS} data-testid="home-loading-columns">
-              <div className="min-w-0 overflow-hidden pr-1">
-                <Left />
-              </div>
-              <div className="min-w-0 overflow-hidden pr-1">
+            <div aria-hidden="true" className={"grid min-h-0 flex-1 " + COLUMNS} data-testid="home-loading-columns">
+              <Reading />
+              <div className="min-w-0 overflow-hidden px-5 pt-5">
                 <Right />
               </div>
             </div>
