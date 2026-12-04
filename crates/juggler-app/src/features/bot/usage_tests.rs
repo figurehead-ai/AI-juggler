@@ -108,7 +108,13 @@ fn usage_is_read_from_every_window() {
             .iter()
             .map(|r| r.title.as_str())
             .collect::<Vec<_>>(),
-        ["work", "personal"]
+        ["work", "personal", "team-a"]
+    );
+    // J22's second read: an Account without the window asked says so.
+    assert!(
+        said(&weekly).contains(&"\u{201c}team-a\u{201d} has no weekly window tracked."),
+        "{:?}",
+        said(&weekly)
     );
     let five = account_usage(
         Usage::Resets(Some("five_hour")),
@@ -121,8 +127,9 @@ fn usage_is_read_from_every_window() {
             .iter()
             .map(|r| r.title.as_str())
             .collect::<Vec<_>>(),
-        ["team-a", "work"]
+        ["team-a", "work", "personal"]
     );
+    assert!(said(&five).contains(&"\u{201c}personal\u{201d} has no five-hour window tracked."));
 }
 
 #[test]

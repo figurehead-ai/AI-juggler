@@ -294,12 +294,47 @@ pub fn account_usage(
                     "AI Juggler weiß noch für kein Konto, wann dieses Fenster zurückgesetzt wird.",
                 );
             }
+            let said: Vec<&str> = resets.iter().map(|(row, _)| row.id.as_str()).collect();
             for (row, window) in resets.into_iter().take(MOST) {
                 add(&mut out, row, &window, false);
+            }
+            // J22's second read ("When does my weekly usage reset?" named
+            // one Account of three): the Accounts without that window say
+            // so, each citing its row.
+            if let Some(name) = asked {
+                without_window(&mut out, &known, &said, name, lang);
             }
         }
     }
     out
+}
+
+/// The Accounts of `known` not in `said`: each one says it has no `name`
+/// window tracked, citing its row.
+fn without_window(
+    out: &mut Verdict,
+    known: &[(&BotRowInfo, BotWindow)],
+    said: &[&str],
+    name: &str,
+    lang: BotLang,
+) {
+    for (row, _) in known
+        .iter()
+        .filter(|(row, _)| !said.contains(&row.id.as_str()))
+    {
+        let title = super::written::neutral(&row.title);
+        let words = window_words(name, lang);
+        out.rows.push((*row).clone());
+        out.marks.push((Status::Room, false));
+        let n = u32::try_from(out.rows.len()).unwrap_or(u32::MAX);
+        out.sentences.push((
+            match lang {
+                BotLang::En => format!("\u{201c}{title}\u{201d} has no {words} tracked."),
+                BotLang::De => format!("\u{201e}{title}\u{201c} hat kein {words} erfasst."),
+            },
+            vec![n],
+        ));
+    }
 }
 
 /// The rows whose window `asked` (or fullest window) has a known reset,

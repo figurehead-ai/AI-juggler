@@ -1473,10 +1473,20 @@ fn usage_answer(model: &dyn BotModel, asked: &Asked<'_>, answer: &mut Answer) ->
         (asked, answer),
         found,
         &said,
-        ("usage", &|generated: &Generated| {
-            written::parse(&generated.draft)
-                .and_then(|p| super::usage::check(&p, &verdict, env, asked.question).ok())
-                .map(|parts| parts.into_iter().map(written::as_sentences).collect())
+        // J22's second read ("When does my weekly usage reset?" said one
+        // Account of the three code decided): code's sentences are shown,
+        // every one, as a count's are.
+        ("usage", &|_: &Generated| {
+            Some(
+                verdict
+                    .sentences
+                    .iter()
+                    .map(|(text, cites)| super::dto::BotWrittenPart {
+                        text: text.clone(),
+                        cites: cites.clone(),
+                    })
+                    .collect(),
+            )
         }),
     );
     true

@@ -714,11 +714,25 @@ pub fn listed(state: &Arc<AppState>, of: super::count::Of) -> Option<Listed> {
             let mut moves = crate::features::handover::moving::moves(state);
             let mut cut = Vec::new();
             moves.sort_by_key(|m| std::cmp::Reverse(m.at_ms));
-            // Where it moved from and to: the App's name, else its folder's
-            // own name ("acc-work", never the folder's full path).
+            // Where it moved from and to: the App's name, else the Account
+            // whose folder it is (J22's second read: "acc-work →
+            // acc-personal" said the folders' ids), else the folder's own
+            // name, never its full path.
+            let accounts: Vec<(std::path::PathBuf, String)> = state
+                .storage
+                .lock()
+                .ok()
+                .and_then(|storage| storage.accounts().list().ok())
+                .unwrap_or_default()
+                .into_iter()
+                .map(|account| (account.state_dir, account.label))
+                .collect();
             let side = |name: &str| {
-                std::path::Path::new(name)
-                    .file_name()
+                let path = std::path::Path::new(name);
+                if let Some((_, label)) = accounts.iter().find(|(dir, _)| dir.as_path() == path) {
+                    return label.clone();
+                }
+                path.file_name()
                     .filter(|_| name.contains('/'))
                     .map_or_else(|| name.to_owned(), |f| f.to_string_lossy().into_owned())
             };

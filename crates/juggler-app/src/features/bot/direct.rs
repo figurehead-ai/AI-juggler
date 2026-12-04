@@ -354,11 +354,7 @@ pub fn find_named(question: &str, world: &World, lang: BotLang) -> Option<Direct
         .collect();
     let sentence = match found.as_slice() {
         [] => format!("No {} is called \u{201c}{name}\u{201d}.", noun(kind, false)),
-        [one] => format!(
-            "\u{201c}{}\u{201d} is the {} called \u{201c}{name}\u{201d}.",
-            one.name,
-            noun(kind, false)
-        ),
+        [one] => found_one(one, kind, world),
         many => format!(
             "{} are the {} called \u{201c}{name}\u{201d}.",
             many.iter()
@@ -372,6 +368,59 @@ pub fn find_named(question: &str, world: &World, lang: BotLang) -> Option<Direct
         rows: found.iter().filter_map(|r| r.row.clone()).collect(),
         sentence,
     })
+}
+
+/// J22's second read ("\"web\" is the project called \"web\"", said
+/// back and nothing more): the one record found, with what its row holds:
+/// a project's sessions and their states, a record's state, its project,
+/// and when it last changed.
+fn found_one(one: &Record, kind: Kind, world: &World) -> String {
+    let noun = noun(kind, false);
+    let mut said = Vec::new();
+    if let Some(row) = &one.row {
+        if kind == Kind::Project {
+            let sessions: Vec<String> = world
+                .sessions
+                .iter()
+                .filter(|s| s.project_id.as_deref() == Some(row.id.as_str()) && !s.name_hidden)
+                .map(|s| match s.state {
+                    Some(state) => format!(
+                        "\u{201c}{}\u{201d} ({})",
+                        s.title,
+                        super::written::state_words(state)
+                    ),
+                    None => format!("\u{201c}{}\u{201d}", s.title),
+                })
+                .collect();
+            said.push(match sessions.len() {
+                0 => "no session in it".to_owned(),
+                1 => format!("1 session in it, {}", sessions[0]),
+                n => format!("{n} sessions in it, {}", sessions.join(" and ")),
+            });
+        } else if let Some(state) = row.state {
+            said.push(super::written::state_words(state).to_owned());
+        }
+        if kind != Kind::Project
+            && let Some(project) = row.project.as_deref().filter(|p| !p.trim().is_empty())
+        {
+            said.push(format!("in the project \u{201c}{project}\u{201d}"));
+        }
+    }
+    if let Some(at) = one.at.or_else(|| one.row.as_ref().and_then(|r| r.at_ms)) {
+        said.push(format!("last changed at {}", time_words(at, world.now_ms)));
+    }
+    if said.is_empty() {
+        format!(
+            "You have one {noun} called that: \u{201c}{}\u{201d}.",
+            one.name
+        )
+    } else {
+        format!(
+            "The {noun} \u{201c}{}\u{201d}: {}.",
+            one.name,
+            said.join("; ")
+        )
+    }
 }
 
 /// A session's own name, its first words before the " · " the naming
@@ -767,9 +816,12 @@ mod tests {
             &none
         ));
         let one = find_named("Find the pool called release.", &w, BotLang::En).unwrap();
-        assert_eq!(
-            one.sentence,
-            "\u{201c}Release\u{201d} is the pool called \u{201c}release\u{201d}."
+        // J22's second read: what the row holds, never the name said back.
+        assert!(
+            one.sentence
+                .starts_with("The pool \u{201c}Release\u{201d}: last changed at "),
+            "{}",
+            one.sentence
         );
     }
 

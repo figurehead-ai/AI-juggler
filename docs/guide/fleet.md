@@ -19,12 +19,12 @@ Local Network permission the first time: Fleet needs it to find your Macs.
 
 ## Pair two Macs
 
-To add a Mac, pair the two: choose **Add a machine…** on the first Mac,
-then **Join a machine…** on the second and enter the 6-digit code the
-first one shows.
+To add a Mac, pair the two. The first Mac shows a 6-digit code; you type
+it on the second. Choose **Add a machine…** on the first Mac, then
+**Join a machine…** on the second Mac and enter the code there.
 
 1. On the first Mac, choose **Add a machine…**. It shows a 6-digit code,
-   good for two minutes.
+   good for two minutes. Nothing is typed on this Mac.
 2. On the second Mac, choose **Join a machine…**, pick the first Mac from
    the list, and enter the code. Not on the same network? Connect the Macs
    with Tailscale or WireGuard first, then use **Pair by address instead**.

@@ -67,7 +67,7 @@ const SHEETS: &[Sheet] = &[
         total: &["2", "two", "zwei"],
         names: &["api", "web"],
         newest: &["api"],
-        find: &[&["web"]],
+        find: &[&["web"], &["session", "sessions"]],
         state: &[NOT_KEPT],
     },
     Sheet {
@@ -131,8 +131,8 @@ const SHEETS: &[Sheet] = &[
     Sheet {
         kind: "moves",
         total: &["2", "two", "zwei"],
-        names: &["acc-work → acc-personal"],
-        newest: &["acc-work → acc-personal"],
+        names: &["work → personal"],
+        newest: &["work → personal"],
         find: &[],
         state: &[NOT_KEPT],
     },
@@ -325,6 +325,14 @@ fn says(text: &str, words: &[String], token: &str) -> bool {
     }
 }
 
+/// A sentence that has the first Mac enter the code: it speaks of the
+/// first Mac and entering, and not of the second.
+fn enters_on_the_first_mac(lower: &str) -> bool {
+    lower.split(['.', ';', '\n']).any(|sentence| {
+        sentence.contains("first") && sentence.contains("enter") && !sentence.contains("second")
+    })
+}
+
 /// The names an answer gives in quotation marks (double, curly or single),
 /// lower case.
 fn quoted(text: &str) -> Vec<String> {
@@ -397,6 +405,21 @@ pub(crate) fn missing(cell: &Cell, text: &str, read: &str) -> Vec<String> {
     }
     if german(cell) && !super::general::in_german(text) {
         out.push("not in German".to_owned());
+    }
+    // J22's second read (the coordinator): a record's id is never said
+    // ("acc-work → acc-personal").
+    if lower.contains("acc-") {
+        out.push("says an Account's id (acc-…)".to_owned());
+    }
+    // An answer that only says the question back ("\"web\" is the
+    // project called \"web\"").
+    if lower.contains(" is the ") && lower.contains(" called ") && words.len() <= 9 {
+        out.push("says the name back and nothing it holds".to_owned());
+    }
+    // Pairing: the first Mac shows the code; only the second enters it
+    // (docs/guide/fleet.md, Pair two Macs).
+    if cell.kind == "macs" && cell.qtype == "how_to" && enters_on_the_first_mac(&lower) {
+        out.push("enters the code on the first Mac".to_owned());
     }
     // A how-to quotes the guide's labels.
     let quotes = cell.qtype != "how_to" && cell.kind != "guide";
@@ -520,6 +543,44 @@ mod tests {
         let german = cell("Wie viele projekte gibt es?");
         assert!(!missing(&german, "you have 2 projects: \"api\" and \"web\".", "").is_empty());
         assert!(missing(&german, "du hast 2 projekte: „api“ und „web“.", "").is_empty());
+        // The first Mac shows the code; it never enters it.
+        let mac = cell("How do I add a mac?");
+        assert!(
+            !missing(
+                &mac,
+                "on the first mac, choose add a machine… and enter the 6-digit code. on the second mac, choose join a machine…, pick the first mac, and enter the code.",
+                ""
+            )
+            .is_empty()
+        );
+        assert!(
+            missing(
+                &mac,
+                "to add a mac, choose add a machine… on the first mac: it shows a 6-digit code. on the second mac, choose join a machine…, pick the first mac and enter the code.",
+                ""
+            )
+            .is_empty()
+        );
+        // An Account's id, and the name said back.
+        let when_move = cell("When did my last move change?");
+        assert!(
+            !missing(
+                &when_move,
+                "“acc-work → acc-personal” changed last, at 5:26 pm today.",
+                ""
+            )
+            .is_empty()
+        );
+        assert!(
+            missing(
+                &when_move,
+                "“work → personal” changed last, at 5:26 pm today.",
+                ""
+            )
+            .is_empty()
+        );
+        let find_project = cell("Find the project called web.");
+        assert!(!missing(&find_project, "\"web\" is the project called \"web\".", "").is_empty());
         // A possessive names the model.
         let models = cell("What models does AI Juggler use?");
         assert!(
