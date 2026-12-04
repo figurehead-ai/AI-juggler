@@ -232,15 +232,13 @@ fn terms(text: &str) -> Vec<String> {
 }
 
 /// At most [`SECTION_CHARS`] of `section` for `query`: from its start,
-/// or, when the paragraph that says the most of the question lies past
-/// that (Usage's "Monthly caps", the feed's "Commits and pull requests"),
-/// its heading's line and the text from that paragraph on.
+/// or, when the passage that says the most of the question ends past
+/// what the planned writer reads of it (Usage's "Monthly caps", the
+/// feed's "Commits and pull requests"), its heading's line and the text
+/// from that passage on.
 #[must_use]
 pub fn excerpt(section: &Section, query: &str) -> String {
     let start: String = section.text.chars().take(SECTION_CHARS).collect();
-    if start.len() == section.text.len() {
-        return start;
-    }
     let asked = terms(query);
     // Its passages: each paragraph, list item and sub-heading, by where
     // it starts.
@@ -264,9 +262,15 @@ pub fn excerpt(section: &Section, query: &str) -> String {
             best = (score, from, to);
         }
     }
-    // The start holds that passage whole: kept as it is.
+    // The start holds that passage whole where the planned writer reads
+    // (its first `EXTRA_WORDS` characters): kept as it is.
     let (score, from, to) = best;
-    if score == 0 || to <= start.len() {
+    let read = section
+        .text
+        .char_indices()
+        .nth(crate::features::bot::planned::EXTRA_WORDS)
+        .map_or(section.text.len(), |(at, _)| at);
+    if score == 0 || to <= read {
         return start;
     }
     let heading = section.text.lines().next().unwrap_or_default();
@@ -525,7 +529,11 @@ mod tests {
         ] {
             let found = search(query, SECTIONS);
             let first = found.first().unwrap();
-            assert!(excerpt(first, query).contains(said), "{query}");
+            let read: String = excerpt(first, query)
+                .chars()
+                .take(crate::features::bot::planned::EXTRA_WORDS)
+                .collect();
+            assert!(read.contains(said), "{query}: {read}");
             assert!(excerpt(first, query).chars().count() <= SECTION_CHARS);
         }
     }

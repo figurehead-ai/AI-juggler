@@ -42,7 +42,7 @@ use crate::state::AppState;
 /// The most planned steps a question runs.
 const STEPS_MAX: usize = 5;
 /// The most characters of one quoted text the writer is given.
-const EXTRA_WORDS: usize = 600;
+pub(crate) const EXTRA_WORDS: usize = 600;
 
 /// The planned path's compiled flag (the amendment: `bot_agent` on by
 /// default for `planned` models once the real-model gate passes through
