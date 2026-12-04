@@ -268,7 +268,16 @@ pub fn build(
         String::new()
     };
     lines.push(TrayLine::Heading {
-        text: format!("Open now · {}{working}", open.total),
+        // H12/J37: the count is of sessions, so it says so ("10 open" read as nothing).
+        text: format!(
+            "Open now · {} {}{working}",
+            open.total,
+            if open.total == 1 {
+                "session"
+            } else {
+                "sessions"
+            }
+        ),
     });
     let apps: Vec<String> = open
         .apps
@@ -623,7 +632,7 @@ mod tests {
                 "[tray:notice:2] Work Max is almost out of room · 7%",
                 "[tray:centre] To review · 1",
                 "---",
-                "# Open now · 10 · 4 working",
+                "# Open now · 10 sessions · 4 working",
                 "(Claude app · 6 · Codex in ChatGPT · 3 · Terminal · 1)",
                 "---",
                 "[tray:open] Open AI Juggler",

@@ -1140,7 +1140,7 @@ fn open_now_is_counted_by_app_in_the_backend() {
     // The menu-bar item lists them as worked out.
     let menu = tray::build(0, &[], &open, 0, &|_| false);
     assert!(menu.lines.contains(&tray::TrayLine::Heading {
-        text: "Open now · 8 · 2 working".to_owned()
+        text: "Open now · 8 sessions · 2 working".to_owned()
     }));
     assert!(menu.lines.contains(&tray::TrayLine::Note {
         text: "AI Juggler · 3 · Codex · 3 · Claude app · 2".to_owned()

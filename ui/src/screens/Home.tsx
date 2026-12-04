@@ -374,9 +374,8 @@ export function HomeScreen({
     signingIn, signInError, act, startSignIn, onOpenSession, onNewSession, onLimit, onChanged, onOpenThisMac, onOpenCleanup,
   };
 
-  // J33 (D-169, the approved home-feed mock): the title, its counts and
-  // a page banner sit inside the reading column, at its top; Home runs
-  // edge to edge (its scroller, pages.tsx).
+  // J33 (D-169's mock): title, counts and a page banner sit inside the
+  // reading column, at its top; edge to edge by its scroller (pages.tsx).
   const head = (
     <>
       <header className="flex shrink-0 flex-col gap-1">
