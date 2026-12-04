@@ -142,6 +142,11 @@ pub fn lines(state: &Arc<AppState>, area: &str, now_ms: i64) -> Vec<String> {
     }
 }
 
+/// What this system calls the computer ("Mac").
+fn computer() -> &'static str {
+    juggler_platform::system::computer_noun().0
+}
+
 /// "$12.40".
 fn usd(amount: f64) -> String {
     format!("${amount:.2}")
@@ -168,7 +173,8 @@ fn cost(state: &Arc<AppState>, now_ms: i64) -> Vec<String> {
     let rolled = crate::features::cost::cost_rollups_impl(state, None);
     match rolled.total_usd {
         Some(total) => out.push(format!(
-            "- Usage estimate at the AI providers' list prices, everything recorded on this Mac: {}",
+            "- Usage estimate at the AI providers' list prices, everything recorded on this {}: {}",
+            computer(),
             usd(total)
         )),
         None => out.push("- Usage estimate: nothing priced recorded yet".to_owned()),
@@ -205,9 +211,10 @@ fn cost(state: &Arc<AppState>, now_ms: i64) -> Vec<String> {
 
 /// What the Floor shows, as last built; else the same from Bot's records.
 fn floor(state: &Arc<AppState>) -> Vec<String> {
-    let mut out = vec![
-        "- The Floor shows your AI work as an office: each App an office, its sessions at desks, pools as shared rooms, this Mac as a rack".to_owned(),
-    ];
+    let mut out = vec![format!(
+        "- The Floor shows your AI work as an office: each App an office, its sessions at desks, pools as shared rooms, this {} as a rack",
+        computer()
+    )];
     if let Some(snapshot) = crate::features::floor::kept(state) {
         let sessions: usize = snapshot.apps.iter().map(|a| a.sessions.len()).sum();
         out.push(format!(
@@ -222,10 +229,10 @@ fn floor(state: &Arc<AppState>) -> Vec<String> {
             plural(snapshot.pools.len(), "pool", "pools"),
         ));
         if let Some(room) = &snapshot.machine.room {
-            out.push(format!("- This Mac's rack: {room}"));
+            out.push(format!("- This {}'s rack: {room}", computer()));
         }
         if let Some(alert) = &snapshot.machine.alert {
-            out.push(format!("- This Mac's alert: {alert}"));
+            out.push(format!("- This {}'s alert: {alert}", computer()));
         }
         out.push(format!("- Notes on its notice board: {}", snapshot.notices));
     } else if let Ok(world) = super::world::gather(state) {
@@ -347,10 +354,10 @@ fn alerts(state: &Arc<AppState>, now_ms: i64) -> Vec<String> {
     }
     let machine = super::environment::machine_status(state);
     if let Some(room) = machine.room.as_deref().or(machine.pressure.as_deref()) {
-        out.push(format!("- This Mac: {room}"));
+        out.push(format!("- This {}: {room}", computer()));
     }
     if let Some(alert) = crate::features::floor::kept(state).and_then(|s| s.machine.alert.clone()) {
-        out.push(format!("- This Mac's alert: {alert}"));
+        out.push(format!("- This {}'s alert: {alert}", computer()));
     }
     let usage = state.storage.lock().ok().and_then(|storage| {
         crate::features::notifications::centre::page(

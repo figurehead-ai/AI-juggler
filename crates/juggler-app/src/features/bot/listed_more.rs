@@ -140,7 +140,11 @@ fn caps(state: &Arc<AppState>, now_ms: i64) -> Option<(u64, Vec<String>)> {
 /// A pull request's name: "web#12 Fix the login".
 #[must_use]
 pub fn pr_name(pr: &crate::features::feed::dto::FeedPrInfo) -> String {
-    let repo = pr.repo.rsplit('/').next().unwrap_or(&pr.repo);
+    // "owner/web" names its repository "web" (a GitHub name, not a path).
+    let repo = pr
+        .repo
+        .split_once('/')
+        .map_or(pr.repo.as_str(), |(_, name)| name);
     match pr.title.as_deref().filter(|t| !t.trim().is_empty()) {
         Some(title) => format!("{repo}#{} {title}", pr.number),
         None => format!("{repo}#{}", pr.number),

@@ -87,6 +87,9 @@ ALLOWED = (
     # area a question's words name (pure, on the words).
     "crate::features::bot::status::AREAS",
     "crate::features::bot::status::area_of",
+    # J22's follow-up: how much of a quoted text the planned writer reads
+    # (a number), so the guide gives the passage that answers within it.
+    "crate::features::bot::planned::EXTRA_WORDS",
 )
 READER_ALLOWED = ALLOWED + (
     "crate::state::AppState",

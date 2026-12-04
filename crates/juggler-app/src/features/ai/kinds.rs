@@ -377,7 +377,8 @@ const PAIRS: &[(&str, &str, &str)] = &[
     ("monthly", "caps", "caps"),
 ];
 
-/// `words` with each pair of [`PAIRS`] read as its one word.
+/// `words` with each pair of words that name a kind together ("sign
+/// in", "pull request") read as its one word.
 #[must_use]
 pub fn joined(words: &[String]) -> Vec<String> {
     let mut out: Vec<String> = Vec::with_capacity(words.len());

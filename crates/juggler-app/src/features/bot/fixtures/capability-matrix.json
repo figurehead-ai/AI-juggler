@@ -2116,7 +2116,7 @@
   {
     "kind": "alerts",
     "qtype": "state",
-    "question": "Are there any alerts about this Mac?",
+    "question": "Are there any alerts about this computer?",
     "resolves": {
       "by": "route",
       "is": "status_read"

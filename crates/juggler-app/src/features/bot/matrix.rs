@@ -233,7 +233,7 @@ const AREAS: &[(&str, &str, &[(&str, &str)], &[&str], &str)] = &[
         "status_read",
         &[
             ("list", "What alerts are there right now?"),
-            ("state", "Are there any alerts about this Mac?"),
+            ("state", "Are there any alerts about this computer?"),
         ],
         &["macs", "accounts", "processes", "notifications", "apps"],
         "Do I have any notices?",
