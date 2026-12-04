@@ -283,7 +283,6 @@ describe("Home, desktop first", () => {
     expect(classes(reading).filter((name) => name === "reading" || name.startsWith("rounded"))).toEqual(["reading"]);
     expect(reading.contains(view.getByTestId("home-heading")) && reading.contains(main)).toBe(true);
     expect(classes(view.getByTestId("home-head").firstElementChild!)).toContain("max-w-[720px]");
-    expect(view.getByTestId("home").hasAttribute("data-home-bleed")).toBe(true);
     expect(side.contains(view.getByTestId("home-side"))).toBe(true);
     spy.mockRestore();
   });

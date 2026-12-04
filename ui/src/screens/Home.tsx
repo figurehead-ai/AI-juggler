@@ -310,7 +310,12 @@ export function HomeScreen({
   // AJ-E1524: a new install is welcomed — what it's for, what's on this
   // Mac, the way in.
   if (accounts.length === 0) {
-    return <Welcome onGetStarted={onAddAccounts} onFreshAccount={onFreshAccount ?? onAddAccounts} />;
+    // J33: Home's scroller runs edge to edge; the welcome keeps its room.
+    return (
+      <div className="p-5">
+        <Welcome onGetStarted={onAddAccounts} onFreshAccount={onFreshAccount ?? onAddAccounts} />
+      </div>
+    );
   }
 
   const allNeeds = homeNeedsOf(needsNow.rows, items, accounts, sessions, macLevel, now, known ?? []);
@@ -371,8 +376,7 @@ export function HomeScreen({
 
   // J33 (D-169, the approved home-feed mock): the title, its counts and
   // a page banner sit inside the reading column, at its top; Home runs
-  // edge to edge (styles.css gives up the work area's padding for
-  // data-home-bleed).
+  // edge to edge (its scroller, pages.tsx).
   const head = (
     <>
       <header className="flex shrink-0 flex-col gap-1">
@@ -421,7 +425,7 @@ export function HomeScreen({
       }}
       onKeyDown={keys.onKeyDown}
       onFocus={keys.onFocus}
-      className="flex h-full min-h-0 w-full flex-col" data-testid="home" data-layout={layout} data-home-bleed="">
+      className="flex h-full min-h-0 w-full flex-col" data-testid="home" data-layout={layout}>
       <HomeColumns
         layout={layout}
         head={head}

@@ -198,11 +198,11 @@ for (const size of [{ width: 1024, height: 680 }, { width: 1280, height: 800 }])
         const at = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`)!;
         const outer = at("home-scroll");
         const work = outer.parentElement!.closest("main")!;
-        const pad = parseFloat(getComputedStyle(work).paddingBottom);
         const box = (node: HTMLElement) => node.getBoundingClientRect();
         return {
           outer: { scroll: outer.scrollHeight, client: outer.clientHeight, top: outer.scrollTop },
-          foot: box(work).bottom - pad,
+          // J33: Home runs edge to edge, over the work area's padding.
+          foot: box(work).bottom,
           main: { top: box(at("home-main")).top, bottom: box(at("home-main")).bottom, scroll: at("home-main").scrollHeight, client: at("home-main").clientHeight },
           side: { top: box(at("home-side-scroll")).top, bottom: box(at("home-side-scroll")).bottom },
           sideFirst: box(at("home-side")).top,
@@ -218,7 +218,7 @@ for (const size of [{ width: 1024, height: 680 }, { width: 1280, height: 800 }])
     expect(before.outer.scroll, "the page has no scroll of its own").toBe(before.outer.client);
     expect(Math.abs(before.main.bottom - before.foot), "the feed column reaches the work area's foot").toBeLessThanOrEqual(1);
     expect(Math.abs(before.side.bottom - before.foot), "the right column reaches the work area's foot").toBeLessThanOrEqual(1);
-    expect(before.main.bottom, "…which is the window's foot, less the work area's padding").toBeGreaterThan(size.height - 32);
+    expect(before.main.bottom, "…which is the window's foot").toBeGreaterThan(size.height - 1);
     expect(before.main.scroll, "busy's feed is longer than its column").toBeGreaterThan(before.main.client);
     // Scroll the feed to its end: the page and the right column stay put.
     await page.getByTestId("home-main").evaluate((node) => node.scrollTo(0, node.scrollHeight));

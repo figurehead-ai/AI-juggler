@@ -10,8 +10,8 @@
  * when asked. Never stacked under it (H17).
  *
  * J33 (D-169, the approved home-feed mock): the feed's column is the
- * reading surface, edge to edge (Home gives up the work area's padding,
- * `data-home-bleed`), with Home's title and counts inside it at its top;
+ * reading surface, edge to edge (Home's scroller reaches over the work
+ * area's padding, shell/pages.tsx), with Home's title and counts inside it at its top;
  * the right column stays on the canvas with its own padding. The title
  * and the feed share one 720 px measure, centred in the column.
  *

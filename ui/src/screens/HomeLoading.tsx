@@ -137,7 +137,6 @@ export function HomeLoading() {
           className="flex h-full min-h-0 w-full flex-col motion-safe:animate-pulse"
           data-testid="home-loading"
           data-layout={layout}
-          data-home-bleed=""
         >
           {layout === "narrow" ? (
             // AJ-E2114: narrow, the feed beside the right column's slim edge.
