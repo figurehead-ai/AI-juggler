@@ -4000,9 +4000,14 @@ for (const theme of THEMES) {
 
 // AJ-E1022 — 71-add-account: Add account with nothing new on this Mac
 // opens at a fresh account (its name filled in), then its sign-in —
-// 1280×800 + 390×844 × light+dark.
+// 1280×800 + 1024×680 × light+dark. J39 (F51's rule): at the window's
+// sizes only; 390×844 is below its minimum (1024×680), a layout no one gets.
+const ADD_ACCOUNT_VP = [
+  { name: "1280x800", width: 1280, height: 800 },
+  { name: "1024x680", width: 1024, height: 680 },
+] as const;
 for (const theme of THEMES) {
-  for (const vp of CDE_VP) {
+  for (const vp of ADD_ACCOUNT_VP) {
     test(`71 add account — fresh, then its sign-in — ${vp.name} — ${theme}`, gate("71-add-account"), async ({ page }) => {
       await page.addInitScript(
         ({ fixture, t }) => {
