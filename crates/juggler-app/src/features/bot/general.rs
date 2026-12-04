@@ -406,7 +406,17 @@ pub fn guide_lead_answer(question: &str, extra: &[String]) -> Option<String> {
             && said.len() > task.len()
             && said[1..=task.len()].iter().zip(&task).all(|(a, b)| a == *b)
         {
-            return Some(lead);
+            // Its first three sentences at most, never one that opens a
+            // list ("Each row says:").
+            let mut kept = String::new();
+            for sentence in sentences(&lead).into_iter().take(3) {
+                if sentence.trim_end().ends_with(':') {
+                    break;
+                }
+                kept.push_str(sentence);
+            }
+            let kept = kept.trim();
+            return (!kept.is_empty()).then(|| kept.to_owned());
         }
     }
     None
@@ -470,7 +480,18 @@ pub fn with_guide_lead(question: &str, extra: &[String], reply: &str) -> Option<
                 .map_or(sentence, |(_, said)| said);
             let words = super::check::words(sentence).join(" ");
             if runs.iter().any(|run| words.contains(run.as_str())) {
-                if reply_words.contains(&words) {
+                // The reply says it already, in its own words (J22's second
+                // read: "… are in Home's feed. … are shown in the Home's
+                // feed.").
+                let content: Vec<String> = super::check::words(sentence)
+                    .into_iter()
+                    .filter(|w| w.chars().count() > 3)
+                    .collect();
+                let held = content
+                    .iter()
+                    .filter(|w| reply_words.split(' ').any(|r| r == w.as_str()))
+                    .count();
+                if reply_words.contains(&words) || held * 10 >= content.len() * 7 {
                     return None;
                 }
                 let mut chars = sentence.chars();
@@ -799,6 +820,31 @@ mod tests {
             )
         );
         assert_eq!(guide_lead_answer("How do I add a pool?", &extra), None);
+        let listed = vec![
+            "\u{201c}Subagents".to_owned(),
+            String::new(),
+            "To see a session's subagents, open the Subagents tab on its page. The tab shows for any session. Each row says:".to_owned(),
+            String::new(),
+            "- its type\u{201d}".to_owned(),
+        ];
+        assert_eq!(
+            guide_lead_answer("How do I see a session's subagents?", &listed).as_deref(),
+            Some(
+                "To see a session's subagents, open the Subagents tab on its page. The tab shows for any session."
+            )
+        );
+        assert_eq!(
+            with_guide_lead(
+                "How do I see the pull requests agents opened?",
+                &[
+                    "\u{201c}Posts".to_owned(),
+                    String::new(),
+                    "- Commits and pull requests: the pull requests agents opened are in Home's feed.\u{201d}".to_owned()
+                ],
+                "The pull requests agents opened are shown in the Home's feed."
+            ),
+            None
+        );
         assert_eq!(guide_lead_answer("Add a mac", &extra), None);
     }
 
