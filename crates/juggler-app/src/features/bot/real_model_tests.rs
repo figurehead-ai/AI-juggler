@@ -242,20 +242,11 @@ fn bot_answers_real_questions_through_the_real_model() {
     });
 }
 
-/// AJ-E3829 (D-160): the maintainer's 0.5.3 questions on the real engine.
-/// The time and the day come from the facts every request carries, this
-/// computer's memory and load from AI Juggler's own readings, and the
-/// Accounts' usage from code's reading of the fixture Accounts ("work" out
-/// on its weekly window, "team-a" near, "personal" with the most room):
-/// none refused, none made up (a wrong fact is never shown).
-#[test]
-#[ignore = "needs the built helper and Apple Intelligence on; AJ-E3829 runs it"]
-fn bot_answers_now_this_computer_and_usage_on_the_real_model() {
-    let (dir, state, service) = fixture();
-    crate::features::bot::usage::tests::seed_usage(&state, dir.path());
-    // The monitor's own CPU and memory sampler, twice a second apart (its
-    // CPU share needs two readings), as the running app's tick does; no
-    // process is read.
+/// The monitor's own CPU and memory sampler ticked twice a second apart
+/// (its CPU share needs two readings), as the running app's tick does (no
+/// process is read); today's weekday and this computer's memory in whole
+/// GB, as an answer must say them.
+pub(super) fn this_computer(state: &Arc<crate::state::AppState>) -> (String, String) {
     for _ in 0..2 {
         state
             .machine
@@ -278,6 +269,21 @@ fn bot_answers_now_this_computer_and_usage_on_the_real_model() {
         .memory_bytes
         .map(|b| (b / 1_073_741_824).to_string())
         .unwrap_or_default();
+    (weekday, memory_gb)
+}
+
+/// AJ-E3829 (D-160): the maintainer's 0.5.3 questions on the real engine.
+/// The time and the day come from the facts every request carries, this
+/// computer's memory and load from AI Juggler's own readings, and the
+/// Accounts' usage from code's reading of the fixture Accounts ("work" out
+/// on its weekly window, "team-a" near, "personal" with the most room):
+/// none refused, none made up (a wrong fact is never shown).
+#[test]
+#[ignore = "needs the built helper and Apple Intelligence on; AJ-E3829 runs it"]
+fn bot_answers_now_this_computer_and_usage_on_the_real_model() {
+    let (dir, state, service) = fixture();
+    crate::features::bot::usage::tests::seed_usage(&state, dir.path());
+    let (weekday, memory_gb) = this_computer(&state);
     let questions = [
         "what time is it",
         "what day is it",
@@ -1308,3 +1314,8 @@ fn bot_answers_with_the_labs_outside_session_open_on_the_real_model() {
 /// 0.5.2 G57–G59: the RW1 re-walk's exact states.
 #[path = "real_model_rw1_tests.rs"]
 mod rw1;
+
+/// AJ-E3805 R5 and AJ-E3819 R8: the accuracy round's question set and
+/// memory recall set on the real engine.
+#[path = "real_model_quality_tests.rs"]
+mod quality;

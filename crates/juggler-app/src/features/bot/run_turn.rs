@@ -217,12 +217,12 @@ pub fn answer(
         chips: ask.refs.iter().map(BotRef::issued).collect(),
         // AJ-E3819 R1: ADR-0037 §5.4's ledger, built by code from the
         // topic's kept turns, when the question refers back to them.
-        conversation: if !super::question::refers_back(ask.asked) {
-            Vec::new()
-        } else {
+        conversation: if super::question::refers_back(ask.asked) {
             super::ledger::lines(
                 &super::commands::topic_turns(state, super::ledger::TURNS).unwrap_or_default(),
             )
+        } else {
+            Vec::new()
         },
     };
     let status = model.status();

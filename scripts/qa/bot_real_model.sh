@@ -25,7 +25,13 @@
 # (features::bot::matrix, about a hundred and twenty cells), each cell
 # one JSON line and a count.
 #
-#   scripts/qa/bot_real_model.sh <version>
+# 0.5.5 (D-157's accuracy round, AJ-E3805 R5 and AJ-E3819 R8): with
+# --round it asks the round's sets instead (real_model_tests::quality: the
+# sixty questions on both shipped paths and the memory recall set), every
+# answer one JSON line, and writes docs/qa/evidence/AJ-E3805/round-<version>.txt;
+# its numbers are an improvement target, not a ship gate.
+#
+#   scripts/qa/bot_real_model.sh <version> [--round]
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
@@ -43,6 +49,28 @@ report="docs/qa/evidence/AJ-E3829/real-model-$version.txt"
 mkdir -p "$(dirname "$report")"
 log="$(mktemp -t bot-real-model-log)"
 trap 'rm -f "$log"' EXIT
+if [[ "${2:-}" == "--round" ]]; then
+  report="docs/qa/evidence/AJ-E3805/round-$version.txt"
+  set +e
+  AIJ_APPLE_AI_HELPER="$helper" scripts/heavy.sh cargo test --offline --locked -p juggler-app --lib -- \
+    --ignored --nocapture --test-threads=1 --exact \
+    features::bot::real_model_tests::quality::bot_answers_the_quality_set_on_the_real_model \
+    features::bot::real_model_tests::quality::bot_recalls_what_it_was_told_on_the_real_model >"$log" 2>&1
+  status=$?
+  set -e
+  {
+    echo "accuracy-round $version"
+    echo "commit $(git rev-parse HEAD)"
+    echo "date $(date -u +%Y-%m-%dT%H:%MZ)"
+    echo "mac $(sw_vers -productVersion) $(uname -m)"
+    grep -oE '\{"[a-z_]+":.*"quality":.*' "$log" || true
+    grep -oE '\{"[a-z_]+":.*"recall":.*' "$log" || true
+    grep -oE '^case (quality|recall).*' "$log" || true
+    if [[ $status -eq 0 ]] && grep -q 'test result: ok. 2 passed' "$log"; then echo "RAN both sets"; else echo "DID NOT RUN $(grep -m1 -E 'panicked|error' "$log" | cut -c1-300)"; fi
+  } >"$report"
+  tail -4 "$report"
+  exit "$status"
+fi
 set +e
 AIJ_APPLE_AI_HELPER="$helper" scripts/heavy.sh cargo test --offline --locked -p juggler-app --lib -- \
   --ignored --nocapture --test-threads=1 --exact \

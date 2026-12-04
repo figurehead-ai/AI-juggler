@@ -59,9 +59,34 @@ pub const BOT_AGENT_PLANNED: crate::features::flags::Flag = crate::features::fla
 /// flag (or `bot_agent`) on, and a model whose agent mode is code-planned.
 #[must_use]
 pub fn on(model: &dyn super::model::BotModel) -> bool {
-    (crate::features::flags::is_on(&BOT_AGENT_PLANNED) || super::run_turn::flag_on())
+    !single_shot_forced()
+        && (crate::features::flags::is_on(&BOT_AGENT_PLANNED) || super::run_turn::flag_on())
         && model.runs_steps()
         && model.tool_protocol() == ToolProtocol::Planned
+}
+
+#[cfg(test)]
+thread_local! {
+    /// A test's single-shot path on this thread (the accuracy round asks
+    /// each question on both shipped paths, AJ-E3805 R5).
+    static SINGLE_SHOT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// The planned path off on this thread only (tests only).
+#[cfg(test)]
+pub(crate) fn force_single_shot(on: bool) {
+    SINGLE_SHOT.with(|f| f.set(on));
+}
+
+#[cfg(test)]
+fn single_shot_forced() -> bool {
+    SINGLE_SHOT.with(std::cell::Cell::get)
+}
+
+/// Never outside the tests.
+#[cfg(not(test))]
+const fn single_shot_forced() -> bool {
+    false
 }
 
 /// One step code chose.
