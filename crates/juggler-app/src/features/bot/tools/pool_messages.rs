@@ -96,11 +96,18 @@ impl TypedTool for PoolMessages {
         } else {
             format!("- {} messages read", messages.len())
         }];
-        for (thread, sender, at_ms, body) in &messages {
+        for (at, (thread, sender, at_ms, body)) in messages.iter().enumerate() {
             let sender = crate::features::bot::guard::guard_name(sender).cleaned;
             let thread = crate::features::bot::guard::guard_name(thread).cleaned;
+            // Newest first, the newest said so ("who wrote the last
+            // message" was answered "both api and web").
             facts.push(format!(
-                "- {sender} wrote in \u{201c}{thread}\u{201d}, {} ago",
+                "- {} {sender} wrote in \u{201c}{thread}\u{201d}, {} ago",
+                if at == 0 {
+                    "The newest message:"
+                } else {
+                    "Before it:"
+                },
                 ago(cx.now_ms.saturating_sub(*at_ms))
             ));
             quoted.extend(super::quote(body, "agent", MESSAGE_WORDS, &mut removed));

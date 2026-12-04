@@ -1056,7 +1056,11 @@ pub fn answer(model: &dyn BotModel, asked: &Asked<'_>) -> Answer {
     // is shown as code's fact line, which says nothing else.
     if which_model {
         text = general::which_model_line(asked.reading.lang, &generated.model_name);
-    } else {
+    } else if asked.extra.is_empty() {
+        // A reply from reads that name the model (Settings › AI › Models:
+        // "Feed summaries: on, on Apple's on-device model") says it from
+        // them, not as Bot's own (J22's second read: the jobs became
+        // "I'm Bot, running on …").
         text = general::own_model_said_by_code(&text, asked.reading.lang, &generated.model_name);
     }
     let names = names_held(asked);

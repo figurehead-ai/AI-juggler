@@ -177,7 +177,9 @@ pub fn answers(cell: &Cell, outcome: &str, text: &str, held: Option<u32>) -> boo
                 )
             }) || has_number(&said)
         }
-        ("routed", "pool_message") => names_one(text) || says_none(&said),
+        // What was asked of the messages is the cell's facts' (who wrote,
+        // what was said: `matrix_facts`).
+        ("routed", "pool_message") => !text.trim().is_empty(),
         ("routed", "usage" | "this_mac") => has_number(&said) || names_one(text),
         _ => !text.trim().is_empty(),
     }
