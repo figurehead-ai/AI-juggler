@@ -51,11 +51,11 @@ Each job's note on the Models screen compares the model's version with the
 plain one AI Juggler shows without any AI (a line written from the facts,
 a list of what it found).
 
-- **"Preferred in 89 % of blind checks"** means that, side by side and
-  without knowing which was which, the model's version was picked as the
-  better one 89 times in 100.
-- **"About 1 line in 5 got something wrong"** means about one in five of
-  the model's lines stated something the facts didn't support (an agent
+- **"Usually better than the plain review"** means the model's version is
+  the better one most of the time; **"often better"**, more often than
+  not.
+- **"About 1 line in 5 has something wrong"** means about one in five of
+  the model's lines states something the facts don't support (an agent
   says it pushed when it didn't, for example). These figures are rounded
   against us, never in our favour. AI Juggler's own checks stop a claim
   it can't trace to the facts, and then you see the agent's own words or

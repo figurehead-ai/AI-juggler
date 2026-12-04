@@ -17,7 +17,8 @@ case). The model is named as plain information instead.
 
 Fails on "tested" / "untested", "sample work" or "real messages" (any
 case, as whole words: `not_tested`, `isTested` and "attested" are not
-hits) in text a user reads:
+hits), and on a test's method in a model note ("blind checks", "blind
+pairs", "preferred … in 81 %"), in text a user reads:
 
   ui/src/**/*.ts, *.tsx   string literals (quotes and template text) and
                           JSX text; comments are skipped, and so is a
@@ -31,6 +32,10 @@ hits) in text a user reads:
   config/remote/{nightly,beta,stable}.json and the built-in model list
   (crates/juggler-app/src/features/ai/models/builtin.json): every string
                           value (the model notes the Models screen shows).
+  config/remote/models-ledger.json and the recommendation fixture
+  (crates/juggler-app/src/features/ai/models/fixtures/recommend-matrix.json):
+                          the notes only (`note`, `*_note`), which the
+                          channel files copy; the rest is the publisher's.
 
 A real use (words about the user's own agents' tests, say) goes in
 ALLOWED as ("path", "phrase") with its reason; a hit is allowed when its
@@ -47,12 +52,18 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-WORDS = re.compile(r"\b(?:un)?tested\b|\bsample work\b|\breal messages\b", re.IGNORECASE)
+WORDS = re.compile(
+    r"\b(?:un)?tested\b|\bsample work\b|\breal messages\b"
+    # A test's method in a model note: "in 81 % of blind checks".
+    r"|\bblind (?:checks?|pairs?|tests?)\b|\bpreferred\b[^.;\"]{0,40}?\bin \d+ ?%",
+    re.IGNORECASE,
+)
 # D-172: words labelled as AI's.
-AI_LABEL = re.compile(r"\bwritten by ai\b|\bai-written\b", re.IGNORECASE)
+# "Summary by <model>" says the same (the model is named as information).
+AI_LABEL = re.compile(r"\bwritten by ai\b|\bai-written\b|\bsummary by\b", re.IGNORECASE)
 RULES = (
     (WORDS, "D-168: no UI or guide text says how, where or whether something was tested"),
-    (AI_LABEL, "D-172: no \"Written by AI\" or \"AI-written\" label; name the model as plain information"),
+    (AI_LABEL, "D-172: no \"Written by AI\", \"AI-written\" or \"Summary by\" label; name the model as plain information"),
 )
 IDENTIFIER = re.compile(r"^[a-z][a-z0-9_]*$")
 TEST_DIRS = {"test", "tests", "__tests__"}
@@ -61,6 +72,11 @@ REMOTE_FILES = (
     "config/remote/beta.json",
     "config/remote/stable.json",
     "crates/juggler-app/src/features/ai/models/builtin.json",
+)
+# Only their notes are read: the channel files copy them.
+NOTE_FILES = (
+    "config/remote/models-ledger.json",
+    "crates/juggler-app/src/features/ai/models/fixtures/recommend-matrix.json",
 )
 
 # (path relative to the repo, phrase the hit's text contains): the reason.
@@ -210,13 +226,19 @@ def jsx_text(code: str) -> list[tuple[int, str]]:
     return found
 
 
-def json_strings(value: object, key: str = "") -> list[str]:
+def is_note(key: str) -> bool:
+    return key == "note" or key.endswith("_note")
+
+
+def json_strings(value: object, key: str = "", notes_only: bool = False) -> list[str]:
     if isinstance(value, str):
+        if notes_only and not is_note(key):
+            return []
         return [] if key == "about" or key[:1] in {"_", "$"} else [value]
     if isinstance(value, list):
-        return [s for item in value for s in json_strings(item, key)]
+        return [s for item in value for s in json_strings(item, key, notes_only)]
     if isinstance(value, dict):
-        return [s for k, v in value.items() for s in json_strings(v, str(k))]
+        return [s for k, v in value.items() for s in json_strings(v, str(k), notes_only)]
     return []
 
 
@@ -236,7 +258,7 @@ def hits_in(path: str, text: str, words: re.Pattern[str] = WORDS) -> list[tuple[
             data = json.loads(text)
         except ValueError:
             return [(0, "not valid JSON")]
-        for s in json_strings(data):
+        for s in json_strings(data, notes_only=path in NOTE_FILES):
             if words.search(s):
                 ln = next((k + 1 for k, row in enumerate(text.splitlines()) if s[:40] in row), 0)
                 pieces.append((ln, s))
@@ -274,7 +296,7 @@ def scanned(root: Path) -> list[str]:
     guide = root / "docs" / "guide"
     if guide.is_dir():
         files += [p.relative_to(root).as_posix() for p in sorted(guide.glob("*.md"))]
-    files += [rel for rel in REMOTE_FILES if (root / rel).is_file()]
+    files += [rel for rel in REMOTE_FILES + NOTE_FILES if (root / rel).is_file()]
     return files
 
 
@@ -315,6 +337,13 @@ def selftest() -> int:
         ("a.json", '{"notes": ["Built from the facts; no misses on sample work."]}'),
         ("a.md", "The figures come from our tests on real messages."),
         ("a.ts", 'const re = /x/; const s = "these were tested";'),
+        # D-168: a test's method in a model note (the 0.5.5 baseline round's finds).
+        ("a.json", '{"review_note": "Preferred over the plain review in 81 % of blind checks; about 1 in 7 had a wrong detail."}'),
+        ("a.json", '{"feed_note": "Preferred in 69 % of blind checks; about 1 line in 5 got something wrong."}'),
+        ("a.ts", 'v("chat", "beta", "Answers in about half a second; preferred in 76 % of blind checks.");'),
+        ("a.md", "In blind pairs the model's version won."),
+        ("a.json", '{"chat_note": "Preferred over the plain answer in 89%."}'),
+        (NOTE_FILES[0], '{"models": [{"jobs": {"feed": {"note": "Preferred in 69 % of blind checks."}}}]}'),
     ]
     good = [
         ("a.ts", "// The tested models: a comment, never shown.\nconst a = 1;"),
@@ -327,6 +356,12 @@ def selftest() -> int:
         ("a.json", '{"about": "Both are tested against these cases.", "x": "fine"}'),
         ("a.md", "Plain words.\n```\nthe tests are tested here\n```"),
         ("a.ts", "const re = /tested/i; const s = 'ok';"),
+        # The notes as rewritten: what the model is like, not how it was tested.
+        ("a.json", '{"review_note": "Usually better than the plain review; about 1 in 7 has a wrong detail."}'),
+        ("a.json", '{"chat_note": "Answers in about half a second; usually better than the plain answer; rarely has a wrong detail."}'),
+        ("a.ts", 'const pick = "the preferred model for this Mac, 8 GB or more";'),
+        ("a.json", '{"about": "Blind checks preferred it in 81 % of pairs."}'),
+        (NOTE_FILES[0], '{"statement": "Blind preference is round 3\'s, not a fresh blind check.", "models": [{"jobs": {"feed": {"note": "Often better than the plain line."}}}]}'),
     ]
     failed = []
     for path, text in bad:
@@ -341,12 +376,16 @@ def selftest() -> int:
         ("a.tsx", "<p>\n  An AI-written summary of the turn.\n</p>"),
         ("a.json", '{"label": "written by AI"}'),
         ("a.md", "A report is tagged **Written by AI**."),
+        ("a.ts", "export const summaryBy = (model: string): string => `Summary by ${model}`;"),
+        ("a.tsx", "<p>\n  Summary by Apple's on-device model\n</p>"),
     ]
     label_good = [
         ("a.ts", '// D-172: no "Written by AI" label (a comment).\nconst a = 1;'),
         ("a.ts", 'const made = (m: string) => `Written by ${m}, on this Mac.`;'),
         ("a.ts", 'const n = "Apple’s on-device model";'),
         ("a.md", "The model that wrote it is named in its details."),
+        ("a.ts", "const line = `${model}, on this Mac`;"),
+        ("a.ts", "// D-172: no \"Summary by\" (a comment).\nconst b = 2;"),
     ]
     for path, text in label_bad:
         if not hits_in(path, text, AI_LABEL):

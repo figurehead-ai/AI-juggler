@@ -41,7 +41,7 @@ fn qwen() -> Value {
         "speed": "quick",
         "feed": "not_yet",
         "review": "beta",
-        "review_note": "Preferred over the plain review in 89 % of blind checks.",
+        "review_note": "Usually better than the plain review.",
         "attention": "ships",
         "chat": "beta",
         "digest": "not_yet",
@@ -103,7 +103,7 @@ fn a_valid_entry_of_each_engine_is_read_typed() {
     assert_eq!(qwen.verdict(Job::Feed), Verdict::NotYet);
     assert_eq!(
         qwen.verdicts[&Job::Review].note.as_deref(),
-        Some("Preferred over the plain review in 89 % of blind checks.")
+        Some("Usually better than the plain review.")
     );
     assert!(qwen.passes_any_job());
 }

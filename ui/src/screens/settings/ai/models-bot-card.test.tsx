@@ -147,9 +147,9 @@ describe("AJ-E3826 R3: each AI job's row says its real state (D-149, D-157)", ()
       expect(screen.getByTestId(`models-beta-${job}`).getAttribute("aria-checked"), job).toBe("true");
     }
     // The note is the models section's, as the model the job runs on has it.
-    expect(screen.getByTestId("models-job-note-review").textContent).toBe("Preferred over the plain review in 81 % of blind checks; about 1 in 7 had a wrong detail.");
-    expect(screen.getByTestId("models-job-note-chat").textContent).toBe("Preferred over the plain answer in 75 % of blind checks; about 1 in 50 had a wrong detail.");
-    expect(screen.getByTestId("models-job-note-feed").textContent).toBe("Preferred in 69 % of blind checks; about 1 line in 5 got something wrong.");
+    expect(screen.getByTestId("models-job-note-review").textContent).toBe("Usually better than the plain review; about 1 in 7 has a wrong detail.");
+    expect(screen.getByTestId("models-job-note-chat").textContent).toBe("Usually better than the plain answer; about 1 in 50 has a wrong detail.");
+    expect(screen.getByTestId("models-job-note-feed").textContent).toBe("Often better than the plain line; about 1 line in 5 has something wrong.");
     // Beta is said nowhere on the jobs.
     expect(screen.getByTestId("models-jobs").textContent).not.toMatch(/Beta/);
     for (const toggle of screen.getAllByRole("switch")) expect(toggle.getAttribute("aria-label") ?? "").not.toMatch(/Beta/);
@@ -168,7 +168,7 @@ describe("AJ-E3826 R3: each AI job's row says its real state (D-149, D-157)", ()
   it("D-157: a job the user switched off says so, keeps its switch and its tests' numbers; Watches' card off says what Bot does instead", async () => {
     await show(switchedOff(STATES.inuse!, "review", "feed", "watches"));
     expect(lineOf("review")).toBe("Off · You switched it off");
-    expect(screen.getByTestId("models-job-note-review").textContent).toBe("Preferred over the plain review in 81 % of blind checks; about 1 in 7 had a wrong detail.");
+    expect(screen.getByTestId("models-job-note-review").textContent).toBe("Usually better than the plain review; about 1 in 7 has a wrong detail.");
     expect(screen.getByTestId("models-beta-review").getAttribute("aria-checked")).toBe("false");
     expect(lineOf("feed")).toBe("Off · You switched it off");
     expect(lineOf("watches")).toBe("On · Fills in only what it understands, and you save.");
@@ -185,7 +185,7 @@ describe("AJ-E3826 R3: each AI job's row says its real state (D-149, D-157)", ()
   it("Bot's AI switched off: its row says so, with its switch and its numbers", async () => {
     await show(STATES.models!);
     expect(lineOf("chat")).toBe("Off · You switched it off");
-    expect(screen.getByTestId("models-job-note-chat").textContent).toBe("Preferred over the plain answer in 75 % of blind checks; about 1 in 50 had a wrong detail.");
+    expect(screen.getByTestId("models-job-note-chat").textContent).toBe("Usually better than the plain answer; about 1 in 50 has a wrong detail.");
     expect(screen.getByTestId("models-beta-chat")).toBeTruthy();
     expect(screen.getByTestId("models-job-chat").querySelector("[data-on]")).toBeNull();
   });
@@ -229,7 +229,7 @@ describe("AJ-E3826 R3: each AI job's row says its real state (D-149, D-157)", ()
     expect(lineOf("chat")).toBe("On · your pick: Nemotron 3 Nano 4B");
     // Nemotron's note (Bot's model), not Apple's (Automatic's).
     expect(lineOf("watches")).toBe("On · Fills in what it understands from your words; you check the form and save.");
-    expect(screen.getByTestId("models-job-note-digest").textContent).toBe("Preferred over the plain roundup in 64 % of blind checks; none of 17 had a wrong detail.");
+    expect(screen.getByTestId("models-job-note-digest").textContent).toBe("Often better than the plain roundup; rarely has a wrong detail.");
   });
 
   it("never a bare Not yet; a job stopped by an update says so, not 'not built'", async () => {
