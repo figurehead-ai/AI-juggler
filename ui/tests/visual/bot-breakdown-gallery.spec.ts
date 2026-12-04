@@ -4,6 +4,8 @@
  * and 1024; axe on each (0 critical or serious) and the keyboard: each
  * indicator opens with Enter and closes with Escape. Mocked data only.
  *
+ * Also (0.5.5 D-172) an answer's status line, closed and open.
+ *
  * Captures go to `AIJ_BREAKDOWN_OUT` when it names a folder (the gallery
  * family 99-bot-breakdown); without it the states are walked and scanned.
  */
@@ -124,7 +126,59 @@ async function axeClean(page: Page, what: string): Promise<void> {
   expect(bad.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).slice(0, 3).join(", ")}`), `axe on ${what}`).toEqual([]);
 }
 
+/** 0.5.5 D-172: an answer a run wrote and checked, its status line's
+ * headline in the ruling's shape ("✓ checked · 6 records · 3 steps ·
+ * 1.8 s"), no AI mark; open, the model as plain information and no
+ * "Written by AI". The beta state's written answer, made a run's. */
+async function openRunAnswer(page: Page, theme: "dark" | "light", width: number): Promise<void> {
+  const state = STATES.beta!;
+  await page.addInitScript(
+    ({ fixture, theme: t, now, bot, jobs, details, engine }) => {
+      const w = window as unknown as Record<string, unknown>;
+      w.__AIJ_FIXTURE__ = fixture;
+      const seeded = JSON.parse(JSON.stringify(bot)) as { turns: Record<string, unknown>[] };
+      seeded.turns = seeded.turns.map((one) =>
+        one.written ? { ...one, looked: { reach: "run", scope: null, memories: 0, run: "run-1", steps: 3, records: 6 }, details, written: { ...(one.written as object), model_name: details.model_name } } : one,
+      );
+      w.__AIJ_BOT__ = seeded;
+      w.__AIJ_AI_JOBS__ = jobs;
+      w.__AIJ_AI_ENGINE__ = engine;
+      localStorage.setItem("aij.theme", t);
+      localStorage.setItem("aij.onboarding.dismissed", "1");
+      sessionStorage.setItem("aij.ready.skipped", "1");
+      Date.now = () => now;
+    },
+    { fixture: allStatuses, theme, now: BOT_NOW, bot: state.bot, jobs: state.jobs, details: { ...LATEST, ms: 1800, records: 6 }, engine: ENGINE },
+  );
+  await page.emulateMedia({ reducedMotion: "reduce", colorScheme: theme });
+  await page.setViewportSize({ width, height: 860 });
+  await page.goto("/");
+  await page.getByTestId("header-bot").click();
+  await expect(page.getByTestId("bot-panel")).toBeVisible();
+}
+
 for (const theme of ["dark", "light"] as const) {
+  test(`an answer's status line after D-172, closed and open — ${theme} — 1280`, async ({ page }) => {
+    await openRunAnswer(page, theme, 1280);
+    const toggle = page.getByTestId("bot-status-toggle").last();
+    // (Each "·" has a comma for the ear: "checked, · 6 records, · …".)
+    await expect(toggle).toContainText(/checked,?\s*·\s*6 records,?\s*·\s*3 steps,?\s*·\s*1\.8 s/u);
+    // No AI mark on the line, no "Written by AI" anywhere in the panel.
+    expect(await toggle.textContent()).not.toMatch(/\bAI\b/u);
+    await toggle.scrollIntoViewIfNeeded();
+    await page.mouse.move(0, 0);
+    await page.waitForTimeout(150);
+    if (OUT) await page.screenshot({ path: `${OUT}/status-line-${theme}-1280.png` });
+    await toggle.click();
+    await expect(page.getByTestId("bot-model")).toContainText("Apple's on-device model");
+    await expect(page.getByTestId("bot-panel")).not.toContainText("Written by AI");
+    await page.getByTestId("bot-model").scrollIntoViewIfNeeded();
+    await page.mouse.move(0, 0);
+    await page.waitForTimeout(150);
+    if (OUT) await page.screenshot({ path: `${OUT}/status-line-open-${theme}-1280.png` });
+    await axeClean(page, `status line ${theme}`);
+  });
+
   /** 0.5.2 G61 (RW1 R31, F-RW2-7): with the watch count up, the head's
    * model line read "Apple on-device · Runn…" at 1755 wide; it is whole at
    * every width now (the line spans the head under its buttons). */

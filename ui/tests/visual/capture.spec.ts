@@ -5454,6 +5454,50 @@ for (const theme of THEMES) {
   }
 }
 
+// 0.5.5 J26 (D-171): History's Ended list ends with "Not linked to an
+// account" (limits hit that no record ties to one account): none (the
+// section hidden) and a few. 1280×800, both themes.
+const UNLINKED_HITS = [
+  { at_ms: T0 - 2 * 3_600_000, window: "five_hour", resets_at_ms: null },
+  { at_ms: T0 - 26 * 3_600_000, window: "weekly", resets_at_ms: null },
+  { at_ms: T0 - 9 * 86_400_000, window: "five_hour", resets_at_ms: null },
+];
+
+for (const theme of THEMES) {
+  for (const { state, hits } of [{ state: "none", hits: [] }, { state: "few", hits: UNLINKED_HITS }]) {
+    test(`56 history — not linked to an account, ${state} — 1280x800 — ${theme}`, async ({ page }) => {
+      await page.addInitScript(
+        ({ fixture, t, t0, rows }) => {
+          const w = window as unknown as Record<string, unknown>;
+          w.__AIJ_FIXTURE__ = fixture;
+          w.__AIJ_UNLINKED_HITS__ = rows;
+          localStorage.setItem("aij.theme", t);
+          localStorage.setItem("aij.onboarding.dismissed", "1");
+          sessionStorage.setItem("aij.ready.skipped", "1");
+          Date.now = () => t0;
+        },
+        { fixture: historyFixture, t: theme, t0: T0, rows: hits },
+      );
+      await page.emulateMedia({ reducedMotion: "reduce", colorScheme: theme });
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await page.goto("/");
+      await page.locator("header").getByRole("button", { name: "History", exact: true }).click();
+      await expect(page.getByTestId("page-session-item").first()).toBeVisible();
+      const section = page.getByTestId("unlinked-hits");
+      if (hits.length === 0) {
+        await expect(section).toHaveCount(0);
+        await page.getByTestId("page-session-item").last().scrollIntoViewIfNeeded();
+      } else {
+        await expect(section.getByTestId("unlinked-hit")).toHaveCount(hits.length);
+        await expect(section.getByTestId("unlinked-hit").nth(1)).toContainText("a weekly limit was hit · account unknown");
+        await section.scrollIntoViewIfNeeded();
+      }
+      await page.mouse.move(0, 0);
+      await page.screenshot({ path: resolve(GALLERY, `56-history/unlinked-${state}-1280x800-${theme}.png`) });
+    });
+  }
+}
+
 // ---------------------------------------------------------------------
 // AJ-E1009 — 57-backup: Settings › Backup & restore — export in
 // progress, export done (what was written and withheld), the verified
