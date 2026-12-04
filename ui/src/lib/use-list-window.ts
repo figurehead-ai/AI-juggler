@@ -188,14 +188,36 @@ export function useListWindow(options: ListWindowOptions): ListWindow {
     };
   }, [own, scroller, look]);
 
+  // Its own box resized by this commit (a line over it came or went): a
+  // reader at the newest stays at it before anything reads or paints the
+  // box (0.5.5 pass 4: the newest was cut by the line's height until the
+  // observer below caught up). The observer covers resizes from outside.
+  const boxHeight = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const outer = own ? box.current : null;
+    if (!outer) return;
+    const height = outer.clientHeight;
+    if (boxHeight.current !== null && height !== boxHeight.current && edge === "bottom" && stuck.current) outer.scrollTop = outer.scrollHeight;
+    boxHeight.current = height;
+  });
+
   // Its own box resizing (a line over it came or went) is a scroll too.
   useEffect(() => {
     const outer = own ? box.current : null;
     if (!outer || typeof ResizeObserver === "undefined") return undefined;
-    const watch = new ResizeObserver(() => look());
+    const watch = new ResizeObserver(() => {
+      // A reader at the newest stays at it in this frame (0.5.5 pass 4):
+      // through `look` alone the box came back down a render later, so
+      // the frame the line came in showed the newest cut by its height.
+      if (edge === "bottom" && stuck.current) {
+        const geo = geometry();
+        if (geo) scrollTo(Math.max(0, geo.scrollHeight - geo.height));
+      }
+      look();
+    });
     watch.observe(outer);
     return () => watch.disconnect();
-  }, [own, box, look]);
+  }, [own, box, look, edge, geometry, scrollTo]);
 
   // Rows changing height after they were drawn (a picture loaded, a fold
   // opened): measured again.
