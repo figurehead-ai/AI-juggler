@@ -268,3 +268,113 @@ fn a_sentence_says_only_what_its_records_did() {
         "still working is the rollup line's"
     );
 }
+
+/// D-172: the prompt's own words ("record 1") fail a sentence, but a name
+/// that holds the word ("“Fix the recording bug”") is the user's and passes.
+#[test]
+fn record_words_fail_only_outside_the_names() {
+    use super::super::outcome::Outcome;
+    let fix = session("Fix the recording bug", BotState::Finished, "recorder");
+    let outcomes = [Outcome {
+        id: "Fix the recording bug".into(),
+        name: "Fix the recording bug".into(),
+        project: Some("recorder".into()),
+        state: "finished".into(),
+        ..Outcome::default()
+    }];
+    let scope = Scope::default();
+    let zone = TimeZone::UTC;
+    let r = Rules {
+        outcomes: &outcomes,
+        ..rules(&scope, &zone, false)
+    };
+    let rows = std::slice::from_ref(&fix);
+    assert_eq!(
+        sentence_ok(
+            &said("“Fix the recording bug” in “recorder” finished.", rows),
+            &r
+        ),
+        Ok(())
+    );
+    assert_eq!(
+        sentence_ok(
+            &said("“Fix the recording bug” finished in record 1.", rows),
+            &r
+        ),
+        Err(Dropped::Claim)
+    );
+}
+
+/// 2026-12-04: a part of a whole is one its record holds ("3 of 151
+/// tests"), never two true numbers paired ("1 of 3 sessions", from "3 need
+/// you"); and a session that needs the user is named in its state.
+#[test]
+fn parts_and_needs_hold_as_the_records_say() {
+    use super::super::outcome::Outcome;
+    let parser = session("parser", BotState::Failed, "api");
+    let outcomes = [Outcome {
+        id: "parser".into(),
+        name: "parser".into(),
+        project: Some("api".into()),
+        state: "failed".into(),
+        need_new: true,
+        passed: Some(148),
+        failed: Some(3),
+        task: Some(crate::features::observe::TaskState::Done),
+        ..Outcome::default()
+    }];
+    let scope = Scope::default();
+    let zone = TimeZone::UTC;
+    let r = Rules {
+        outcomes: &outcomes,
+        needs: 3,
+        ..rules(&scope, &zone, false)
+    };
+    let rows = std::slice::from_ref(&parser);
+    let ok = |text: &str| sentence_ok(&said(text, rows), &r);
+    assert_eq!(
+        ok("“parser” stopped with an error, with 3 of 151 tests failing."),
+        Ok(())
+    );
+    assert_eq!(
+        ok("“parser” stopped with an error, and 1 of 3 sessions still needs your help."),
+        Err(Dropped::Count)
+    );
+    assert_eq!(ok("“parser” in “api” closed a task."), Err(Dropped::Claim));
+    assert_eq!(
+        ok("“parser” in “api” closed a task and is now stopped with an error."),
+        Ok(())
+    );
+}
+
+/// 2026-12-04: "needs you" is held by a need: a cited one, or the
+/// report's needs lines; never said of a window where nothing needs the
+/// user.
+#[test]
+fn needs_you_only_when_something_does() {
+    use super::super::outcome::Outcome;
+    let docs = session("docs", BotState::Finished, "docs");
+    let outcomes = [Outcome {
+        id: "docs".into(),
+        name: "docs".into(),
+        project: Some("docs".into()),
+        state: "finished".into(),
+        ..Outcome::default()
+    }];
+    let scope = Scope::default();
+    let zone = TimeZone::UTC;
+    let text = "“docs” finished, and 1 still needs you.";
+    let rows = std::slice::from_ref(&docs);
+    let none = Rules {
+        outcomes: &outcomes,
+        needs: 0,
+        ..rules(&scope, &zone, false)
+    };
+    assert_eq!(sentence_ok(&said(text, rows), &none), Err(Dropped::Claim));
+    let one = Rules {
+        outcomes: &outcomes,
+        needs: 1,
+        ..rules(&scope, &zone, false)
+    };
+    assert_eq!(sentence_ok(&said(text, rows), &one), Ok(()));
+}

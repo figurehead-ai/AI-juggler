@@ -19,9 +19,10 @@ impl Drafter for Example {
         let sentences: Vec<Sentence> =
             crate::features::reports::single::lines(seed, &news, &TimeZone::UTC)
                 .into_iter()
-                .map(|(text, cites)| Sentence {
-                    text,
-                    rows: cites
+                .map(|line| Sentence {
+                    text: line.text,
+                    rows: line
+                        .cites
                         .iter()
                         .map(|n| news[usize::try_from(*n).unwrap() - 1].1.clone())
                         .collect(),
@@ -117,4 +118,90 @@ fn the_preferences_hold_over_the_day() {
             .all(|r| r.project_id.as_deref() == Some("p-web"))
     }));
     assert!(cites_outside(&storage, &made).is_empty());
+}
+
+/// Case 8's posted sentences on Apple's model before the 2026-12-04
+/// rework (`reports-fleet-0.5.5.txt` at 7efdd3414): facts right, one
+/// formula throughout.
+const CASE_8_BEFORE: [&str; 20] = [
+    "Since 8:10 AM, 2 sessions moved forward across \u{201c}Account 1\u{201d} and \u{201c}Account 3\u{201d}: 1 finished and 1 closed a task.",
+    "In \u{201c}api\u{201d}, \u{201c}Port the settings parser\u{201d} closed a task.",
+    "All 40 tests pass on \u{201c}Docs search\u{201d}, which finished in \u{201c}docs\u{201d} and changed 2 files.",
+    "\u{201c}Release checks\u{201d} in \u{201c}web-app\u{201d} closed a task, with all 64 tests passing, changing 2 files.",
+    "\u{201c}Fix the login redirect\u{201d} in \u{201c}web-app\u{201d} closed a task, with all 212 tests passing, changing 2 files.",
+    "\u{201c}Port the settings parser\u{201d} in \u{201c}api\u{201d} stopped with an error, with all 148 tests passing, changing 2 files.",
+    "\u{201c}Cart endpoints\u{201d} in \u{201c}api\u{201d} closed a task, with all 96 tests passing, changing 2 files.",
+    "All 96 tests pass on \u{201c}Cart endpoints\u{201d}, which restarted after a crash in \u{201c}api\u{201d} and changed 2 files.",
+    "Since 11:16 AM, 2 sessions moved forward across \u{201c}Account 1\u{201d} and \u{201c}Account 3\u{201d}: 1 finished and 1 closed a task, while 1 needs you.",
+    "In \u{201c}web-app\u{201d}, \u{201c}Fix the login redirect\u{201d} finished, with all 212 tests passing, changing 2 files.",
+    "\u{201c}Docs search\u{201d} closed a task in \u{201c}docs\u{201d}.",
+    "\u{201c}Weekly notes\u{201d} in \u{201c}docs\u{201d} closed a task, changing 2 files.",
+    "\u{201c}Fix the login redirect\u{201d} in \u{201c}web-app\u{201d} is waiting on you with a question, with all 212 tests passing, changing 2 files.",
+    "All 64 tests pass on \u{201c}Release checks\u{201d}, which closed its task in \u{201c}web-app\u{201d}.",
+    "\u{201c}Billing webhooks\u{201d} in \u{201c}api\u{201d} reached its usage limit, with all 131 tests passing, changing 2 files.",
+    "All 131 tests pass on \u{201c}Billing webhooks\u{201d}, which closed its task in \u{201c}api\u{201d}.",
+    "Since 3:52 PM, 2 sessions moved forward across \u{201c}Account 1\u{201d} and \u{201c}Account 2\u{201d}: 1 closed a task and 1 had a pull request merged, while 3 need you.",
+    "In \u{201c}api\u{201d}, \u{201c}Port the settings parser\u{201d} closed a task, with all 148 tests passing, changing 12 files.",
+    "In \u{201c}web-app\u{201d}, \u{201c}Release checks\u{201d} had its pull request merged, with all 64 tests passing, changing 10 files.",
+    "\u{201c}Account 2\u{201d} is out of usage: \u{201c}Billing webhooks\u{201d} reached its usage limit.",
+];
+
+/// (a) Repetition: a day whose sentences share one clause of eight words
+/// or more (names and numbers taken out) in more than 30% of them fails;
+/// the sentences of the rework's shapes pass.
+#[test]
+fn a_day_of_one_formula_fails_the_repetition_check() {
+    let before: Vec<String> = CASE_8_BEFORE.iter().map(|t| (*t).to_owned()).collect();
+    let (clause, n) = repeated(&before).unwrap();
+    assert_eq!(clause, "with all _ tests passing changing _ files");
+    assert_eq!(n, 9, "9 of 20");
+    let after: Vec<String> = [
+        "Since 8:10 AM, 2 of your sessions moved forward in \u{201c}Account 1\u{201d} and \u{201c}Account 3\u{201d}: one finished and one closed a task.",
+        "\u{201c}Docs search\u{201d} is done in \u{201c}docs\u{201d}, with 2 files changed and all 40 tests passing.",
+        "\u{201c}Release checks\u{201d} in \u{201c}web-app\u{201d} closed a task.",
+        "Over in \u{201c}web-app\u{201d}, \u{201c}Fix the login redirect\u{201d} closed a task.",
+        "\u{201c}Port the settings parser\u{201d} in \u{201c}api\u{201d} stopped with an error.",
+        "\u{201c}Cart endpoints\u{201d} restarted after a crash in \u{201c}api\u{201d}.",
+        "In \u{201c}web-app\u{201d}, \u{201c}Fix the login redirect\u{201d} finished, with all 212 tests passing and 2 files changed.",
+        "\u{201c}Fix the login redirect\u{201d} is waiting on your answer.",
+        "\u{201c}Billing webhooks\u{201d} reached its usage limit in \u{201c}api\u{201d}.",
+        "Merged: \u{201c}Release checks\u{201d} had its pull request merged, with all 64 tests passing and 10 files changed.",
+    ]
+    .iter()
+    .map(|t| (*t).to_owned())
+    .collect();
+    assert_eq!(repeated(&after), None, "{:?}", most_repeated(&after));
+}
+
+/// (b) Progress honesty: a session that needs the user, counted as moved
+/// forward or told as "closed a task" alone, fails; named in its state,
+/// it passes.
+#[test]
+fn a_session_that_needs_you_is_never_told_as_progress_alone() {
+    // Case 8 at 6:00 PM: the failed parser counted as moved forward.
+    assert_eq!(
+        unnamed_need(CASE_8_BEFORE[16], &["failed", "working"]),
+        Some("failed")
+    );
+    assert_eq!(unnamed_need(CASE_8_BEFORE[17], &["failed"]), Some("failed"));
+    // Case 9 at 6:19 PM: the login redirect asks, and its line said only
+    // that it closed a task.
+    let asks = "\u{201c}Fix the login redirect\u{201d} in \u{201c}web-app\u{201d} closed a task, with all 212 tests passing, changing 2 files.";
+    assert_eq!(unnamed_need(asks, &["asks"]), Some("asks"));
+    for (text, state) in [
+        (
+            "In \u{201c}api\u{201d}, \u{201c}Port the settings parser\u{201d} closed a task and is now stopped with an error.",
+            "failed",
+        ),
+        (
+            "\u{201c}Fix the login redirect\u{201d} closed a task, but now it is waiting on your answer.",
+            "asks",
+        ),
+        (
+            "\u{201c}Billing webhooks\u{201d} closed its task and is now at its usage limit.",
+            "limit",
+        ),
+    ] {
+        assert_eq!(unnamed_need(text, &[state, "working"]), None, "{text}");
+    }
 }

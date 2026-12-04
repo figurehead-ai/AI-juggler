@@ -103,8 +103,12 @@ hours or while you're away: the first one after covers the whole time.
 linked to the records it rests on: what finished and how its tests went,
 what moved forward, what needs you. A report at 9, 1 and 6 opens with the
 totals since the last one, then a line per project, then a line when an
-account is out or low. Sessions that are only still working get one line
-("3 sessions still working"), and a report with nothing new isn't posted.
+account is out or low (none if you skip usage posts). Test results and
+changed files come up where they matter: when something finished, merged
+or has failing tests. A session that needs you is always said with what it
+needs, even when it also closed a task. Sessions that are only still
+working get one line ("3 sessions still working"), and a report with
+nothing new isn't posted.
 Every name, number and state Bot writes is checked against your records;
 a sentence that doesn't match is said in AI Juggler's own words instead.
 Its status line ("✓ checked · 23 records") opens what Bot read and the

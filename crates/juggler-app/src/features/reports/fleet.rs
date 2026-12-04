@@ -242,6 +242,8 @@ pub struct Day {
     pub prefs_lines: Vec<String>,
     /// The cared-about projects.
     pub cared: Vec<String>,
+    /// The feed groups the user skips (observed).
+    pub dislikes: Vec<String>,
     /// The day, as days after [`DAY`].
     pub day: i64,
 }
@@ -416,6 +418,7 @@ fn seed(
         sentences: 3,
         prefs_lines: day.prefs_lines.clone(),
         cared: day.cared.clone(),
+        dislikes: day.dislikes.clone(),
         digest_subject: None,
         folders: AGENTS
             .iter()
@@ -462,11 +465,14 @@ fn cited_states(storage: &Storage, id: &str) -> Option<Vec<(String, String)>> {
 /// in a row cite the same set of records in the same states; a report
 /// whose window finished something says so in at least one sentence about
 /// it; nothing that only went on working gets a sentence, only the rollup
-/// line. What breaks them, by report.
+/// line. Added 2026-12-04: no session that needs the user is told without
+/// its state ([`unnamed_need`]), and no clause runs through the day's
+/// sentences ([`repeated`]). What breaks them, by report.
 #[must_use]
 pub fn gate(storage: &Storage, made: &[Made]) -> Vec<String> {
     use super::outcome::{Claim, claims};
     let mut out = Vec::new();
+    let mut texts: Vec<String> = Vec::new();
     let mut last: Option<Vec<(String, String)>> = None;
     for m in made
         .iter()
@@ -540,8 +546,112 @@ pub fn gate(storage: &Storage, made: &[Made]) -> Vec<String> {
                 m.id
             ));
         }
+        for s in &sentences {
+            let states: Vec<&str> = s
+                .cites
+                .iter()
+                .filter_map(|n| cites.get(usize::try_from(*n).ok()?)?.state.as_deref())
+                .collect();
+            if let Some(state) = unnamed_need(&s.text, &states) {
+                out.push(format!(
+                    "{}: a {state} session told as progress without its state: {}",
+                    m.id, s.text
+                ));
+            }
+        }
+        texts.extend(sentences.into_iter().map(|s| s.text));
+    }
+    if let Some((clause, n)) = repeated(&texts) {
+        out.push(format!(
+            "the day: \"{clause}\" in {n} of its {} sentences",
+            texts.len()
+        ));
     }
     out
+}
+
+/// The most sentences of a day one clause may be in: 30% (2026-12-04).
+pub const REPEAT_SHARE: (usize, usize) = (3, 10);
+
+/// The words a clause is counted in (2026-12-04).
+pub const CLAUSE_WORDS: usize = 8;
+
+/// A sentence's words with its names and numbers taken out (each one
+/// placeholder), so "“Docs search” finished, with all 40 tests passing"
+/// and "“Release checks” finished, with all 64 tests passing" are one
+/// clause.
+fn skeleton(text: &str) -> Vec<String> {
+    const NUMBERS: [&str; 10] = [
+        "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
+    ];
+    let mut plain = String::new();
+    for (n, part) in text.split(['\u{201c}', '\u{201d}']).enumerate() {
+        plain.push_str(if n % 2 == 0 { part } else { " _ " });
+    }
+    plain
+        .to_lowercase()
+        .split(|c: char| !(c.is_alphanumeric() || c == '\'' || c == '_'))
+        .filter(|w| !w.is_empty())
+        .map(|w| {
+            if w.chars().all(|c| c.is_ascii_digit()) || NUMBERS.contains(&w) {
+                "_".to_owned()
+            } else {
+                w.to_owned()
+            }
+        })
+        .collect()
+}
+
+/// (a) Repetition: the day's [`most_repeated`] clause, when more than
+/// [`REPEAT_SHARE`] of its posted sentences hold it: the day reads as one
+/// template.
+#[must_use]
+pub fn repeated(texts: &[String]) -> Option<(String, usize)> {
+    most_repeated(texts)
+        .filter(|(_, n)| *n > 1 && n * REPEAT_SHARE.1 > texts.len() * REPEAT_SHARE.0)
+}
+
+/// The clause of [`CLAUSE_WORDS`] words, names and numbers taken out,
+/// that the most of `texts` hold, and how many hold it.
+#[must_use]
+pub fn most_repeated(texts: &[String]) -> Option<(String, usize)> {
+    let mut counts: BTreeMap<String, usize> = BTreeMap::new();
+    for text in texts {
+        let words = skeleton(text);
+        let mut seen: Vec<String> = words.windows(CLAUSE_WORDS).map(|w| w.join(" ")).collect();
+        seen.sort();
+        seen.dedup();
+        for clause in seen {
+            *counts.entry(clause).or_default() += 1;
+        }
+    }
+    counts.into_iter().max_by_key(|(_, n)| *n)
+}
+
+/// A day's posted sentences, in order.
+#[must_use]
+pub fn day_texts(storage: &Storage, made: &[Made]) -> Vec<String> {
+    made.iter()
+        .filter(|m| matches!(m.written, Written::Posted(_)))
+        .filter_map(|m| storage.bot_reports().get(&m.id).unwrap())
+        .flat_map(|row| {
+            serde_json::from_str::<Vec<super::writer::ReportSentence>>(&row.sentences)
+                .unwrap_or_default()
+        })
+        .map(|s| s.text)
+        .collect()
+}
+
+/// (b) Progress honesty: the state of a cited session that needs the user
+/// (failed, asks, limit, stuck) that a sentence leaves unnamed, as when a
+/// failed session is counted as "moved forward" or told as "closed a
+/// task" alone.
+#[must_use]
+pub fn unnamed_need<'s>(text: &str, states: &[&'s str]) -> Option<&'s str> {
+    states
+        .iter()
+        .find(|state| !super::outcome::names_state(text, state))
+        .copied()
 }
 
 #[cfg(test)]

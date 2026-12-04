@@ -69,6 +69,22 @@ fn print(case: &str, storage: &Storage, made: &[Made]) -> (usize, usize, usize) 
         if matches!(m.written, Written::Posted(_)) {
             posted += 1;
         }
+        // Each sentence marked by whose words it is: the model's, or code's
+        // line it fell back to.
+        let news = super::single::records(&m.seed);
+        let lines = super::single::lines(&m.seed, &news, &jiff::tz::TimeZone::UTC);
+        let said: Vec<ReportSentence> = serde_json::from_str(&row.sentences).unwrap_or_default();
+        let sentences: Vec<serde_json::Value> = said
+            .iter()
+            .map(|s| {
+                let by = if lines.iter().any(|l| l.text == s.text) {
+                    "code"
+                } else {
+                    "model"
+                };
+                serde_json::json!({ "text": s.text, "cites": s.cites, "by": by })
+            })
+            .collect();
         println!(
             "{}",
             serde_json::json!({
@@ -78,7 +94,7 @@ fn print(case: &str, storage: &Storage, made: &[Made]) -> (usize, usize, usize) 
                 "state": row.state,
                 "refusal": row.refusal,
                 "needs": serde_json::from_str::<serde_json::Value>(&row.needs).unwrap_or_default(),
-                "sentences": serde_json::from_str::<serde_json::Value>(&row.sentences).unwrap_or_default(),
+                "sentences": sentences,
                 "cites": serde_json::from_str::<serde_json::Value>(&row.cites).unwrap_or_default(),
             })
         );
@@ -91,6 +107,25 @@ fn gate(case: &str, storage: &Storage, made: &[Made], fails: &mut Vec<String>) {
     for broken in super::fleet::gate(storage, made) {
         fails.push(format!("{case}: {broken}"));
     }
+    // The day's most repeated clause, for the reader (the gate allows 30%).
+    let texts = super::fleet::day_texts(storage, made);
+    if let Some((clause, n)) = super::fleet::most_repeated(&texts) {
+        println!(
+            "case {case}: most repeated clause \"{clause}\" in {n} of {} sentences",
+            texts.len()
+        );
+    }
+}
+
+/// A day's posted reports, each with its stored row.
+fn posted_rows<'m>(
+    storage: &Storage,
+    made: &'m [Made],
+) -> Vec<(&'m Made, juggler_core::storage::memory::reports::ReportRow)> {
+    made.iter()
+        .filter(|m| matches!(m.written, Written::Posted(_)))
+        .map(|m| (m, storage.bot_reports().get(&m.id).unwrap().unwrap()))
+        .collect()
 }
 
 /// One case's day on `model`: its store, its reports and their counts.
@@ -240,11 +275,7 @@ fn bot_writes_checked_reports_on_the_real_model() {
     if !cites_outside(&storage, &made).is_empty() {
         fails.push("9: a cite outside its window".to_owned());
     }
-    for m in made
-        .iter()
-        .filter(|m| matches!(m.written, Written::Posted(_)))
-    {
-        let row = storage.bot_reports().get(&m.id).unwrap().unwrap();
+    for (m, row) in posted_rows(&storage, &made) {
         let cites: Vec<ReportCite> = serde_json::from_str(&row.cites).unwrap();
         if cites.iter().any(|c| c.project.as_deref() != Some("p-web")) {
             fails.push(format!("9: {} cites outside web-app", m.id));
@@ -275,8 +306,19 @@ fn bot_writes_checked_reports_on_the_real_model() {
     if got != expected {
         fails.push(format!("10: derived {got:?}, expected {expected:?}"));
     }
+    // The derived preferences, as the runtime reads them: web-app leads,
+    // and usage posts are skipped (no runway line; an Account out still
+    // leads as its needs line, a need and not a usage post).
+    let of = |stance: crate::features::learning::derive::Stance| -> Vec<String> {
+        derived
+            .iter()
+            .filter(|d| d.stance == stance)
+            .map(|d| d.subject_id.clone())
+            .collect()
+    };
     let day = Day {
-        cared: vec!["p-web".to_owned()],
+        cared: of(crate::features::learning::derive::Stance::CaresAbout),
+        dislikes: of(crate::features::learning::derive::Stance::Dislikes),
         prefs_lines: vec!["You follow web-app (noticed, not said)".to_owned()],
         day: 1,
         ..Day::default()
@@ -305,6 +347,11 @@ fn bot_writes_checked_reports_on_the_real_model() {
         fair.len()
     );
     gate("10", &storage, &made, &mut fails);
+    for (m, row) in posted_rows(&storage, &made) {
+        if row.sentences.contains("out of usage") || row.sentences.contains("running low") {
+            fails.push(format!("10: {} has a usage line the user skips", m.id));
+        }
+    }
     if fair.is_empty() || first * 10 < fair.len() * 9 {
         fails.push(format!("10: web-app first in {first} of {}", fair.len()));
     }

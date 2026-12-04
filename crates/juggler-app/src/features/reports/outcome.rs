@@ -16,8 +16,13 @@
 //!   line leads the report, and nothing about it is written again.
 //!
 //! Nothing new, no report (§2.1, amended).
-
-use std::fmt::Write as _;
+//!
+//! What a record's line says (amended 2026-12-04, after a day of reports
+//! read as one formula): its tests and files only where they are the news
+//! (a finish, a merge, failing tests), never on a routine closed task, a
+//! restart or a need; and a session that needs the user now is said in
+//! that state beside whatever else it did ("closed a task and is now
+//! stopped with an error"), never as progress alone.
 
 use crate::features::ai::tools::Row;
 use crate::features::digest::rollup::DigestLineInfo;
@@ -109,57 +114,47 @@ impl Outcome {
         !self.citable()
     }
 
-    /// Its line for the writer: "1. " and its [`Self::sentence`].
-    #[must_use]
-    pub fn line(&self, n: usize) -> String {
-        let said = self.sentence().or_else(|| {
-            let what = match self.state.as_str() {
-                "limit" => "is at its usage limit",
-                _ if self.runway_left.is_some() => "runs on an Account low on room",
-                _ => return None,
-            };
-            Some(format!("{} {what}.", self.named()))
-        });
-        format!("{n}. {}", said.unwrap_or_else(|| self.named()))
-    }
-
     /// "“Fix the login redirect” in “web-app”".
     #[must_use]
     pub fn named(&self) -> String {
         let place = self
             .project
             .as_deref()
-            .map(|p| format!(" in \u{201c}{p}\u{201d}"))
+            .map(|p| format!(" in {}", quote(p)))
             .unwrap_or_default();
-        format!("\u{201c}{}\u{201d}{place}", self.name)
+        format!("{}{place}", quote(&self.name))
     }
 
-    /// What it did in the window as one plain sentence, true of it by
-    /// construction: "“Port the settings parser” in “api” finished and
-    /// closed a task, with all 148 tests passing, changing 2 files." Its
-    /// outcomes only: "is working" and turn counts are never news, and a
-    /// need told before isn't said again. None without an outcome.
-    #[must_use]
-    pub fn sentence(&self) -> Option<String> {
-        Some(format!("{} {}.", self.named(), self.clause(true)?))
+    /// Its need, said as its state now: alone ("stopped with an error"),
+    /// or after what else it did ("is now stopped with an error"). A
+    /// session that needs the user is never told as progress without it
+    /// (the 2026-12-04 rework: "closed a task" alone, for a failed
+    /// session, read as all well).
+    fn need_words(&self, after: bool) -> Option<&'static str> {
+        Some(match (self.state.as_str(), after) {
+            ("failed", false) => "stopped with an error",
+            ("failed", true) => "is now stopped with an error",
+            ("asks", false) => "is waiting on you with a question",
+            ("asks", true) => "is now waiting on your answer",
+            ("limit", false) => "reached its usage limit",
+            ("limit", true) => "is now at its usage limit",
+            ("stuck", false) => "looks stuck",
+            ("stuck", true) => "now looks stuck",
+            _ => return None,
+        })
     }
 
-    /// What it did, after its name: "closed a task, with all 148 tests
-    /// passing, changing 2 files" (the files only with `files`).
+    /// What it did in the window, without its results: "finished",
+    /// "closed a task and is now waiting on your answer". A need told
+    /// before is said again only beside other news (as its state now,
+    /// never as new). None without an outcome.
     #[must_use]
-    pub fn clause(&self, files: bool) -> Option<String> {
-        let told = self.is_need() && !self.need_new;
+    pub fn did(&self) -> Option<String> {
         let mut did: Vec<&str> = Vec::new();
-        if !told {
-            match self.state.as_str() {
-                "finished" => did.push("finished"),
-                "stopped" => did.push("stopped"),
-                "failed" => did.push("stopped with an error"),
-                "asks" => did.push("is waiting on you with a question"),
-                "limit" => did.push("reached its usage limit"),
-                "stuck" => did.push("looks stuck"),
-                _ => {}
-            }
+        match self.state.as_str() {
+            "finished" => did.push("finished"),
+            "stopped" => did.push("stopped"),
+            _ => {}
         }
         match self.task {
             Some(TaskState::Done) => did.push("closed a task"),
@@ -173,32 +168,106 @@ impl Outcome {
         if self.restarted {
             did.push("restarted after a crash");
         }
-        let failing = self.failed.map(|f| match self.passed {
-            Some(p) => format!("{f} of {} tests failing", p + f),
-            None => format!("{f} tests failing"),
-        });
-        if did.is_empty() {
+        if self.failed.is_some() && did.is_empty() && !self.is_need() {
             // Failing tests alone are its news.
-            return Some(format!("ran its tests, with {}", failing?));
+            did.push("has failing tests");
         }
-        let mut out = join(&did);
-        match (failing, self.passed) {
-            (Some(failing), _) => {
-                let _ = write!(out, ", with {failing}");
-            }
-            (None, Some(p)) => {
-                let _ = write!(out, ", with all {p} tests passing");
-            }
-            (None, None) => {}
+        let told = self.is_need() && !self.need_new;
+        if let Some(words) = self.need_words(!did.is_empty())
+            && (!did.is_empty() || !told)
+        {
+            did.push(words);
         }
-        match self.files.filter(|_| files) {
-            Some(1) => out.push_str(", changing 1 file"),
-            Some(n) => {
-                let _ = write!(out, ", changing {n} files");
-            }
-            None => {}
+        (!did.is_empty()).then(|| join(&did))
+    }
+
+    /// It landed its work: finished, stopped by itself, or merged, and
+    /// doesn't need the user. Only then are its passing tests and its
+    /// files the news; a routine closed task, a restart or a need is told
+    /// without them.
+    fn landed(&self) -> bool {
+        !self.is_need() && (matches!(self.state.as_str(), "finished" | "stopped") || self.merged)
+    }
+
+    /// Its tests, where they are the news: failing ones always ("3 of 151
+    /// tests failing"), passing ones when it landed ("all 148 tests
+    /// passing").
+    fn tests(&self) -> Option<String> {
+        match (self.failed, self.passed) {
+            (Some(f), Some(p)) => Some(format!("{f} of {} tests failing", p + f)),
+            (Some(f), None) => Some(format!("{f} tests failing")),
+            (None, Some(p)) if self.landed() => Some(format!("all {p} tests passing")),
+            _ => None,
         }
-        Some(out)
+    }
+
+    /// Its files changed, when it landed.
+    fn files_changed(&self) -> Option<u32> {
+        self.files.filter(|_| self.landed())
+    }
+
+    /// Its results, where they are the news: "with all 148 tests passing
+    /// and 12 files changed", "with 3 of 151 tests failing".
+    fn results(&self) -> Option<String> {
+        let files = self.files_changed().map(|n| match n {
+            1 => "1 file changed".to_owned(),
+            n => format!("{n} files changed"),
+        });
+        match (self.tests(), files) {
+            (Some(t), Some(f)) => Some(format!("with {t} and {f}")),
+            (Some(t), None) => Some(format!("with {t}")),
+            (None, Some(f)) => Some(format!("with {f}")),
+            (None, None) => None,
+        }
+    }
+
+    /// What it did, after its name, with its results where they matter:
+    /// "finished, with all 148 tests passing and 12 files changed",
+    /// "closed a task and is now stopped with an error".
+    #[must_use]
+    pub fn clause(&self) -> Option<String> {
+        let did = self.did()?;
+        Some(match self.results() {
+            Some(results) => format!("{did}, {results}"),
+            None => did,
+        })
+    }
+
+    /// What it did as one plain sentence, true of it by construction: the
+    /// line a model's sentence falls back to. Two shapes, by the record,
+    /// so a day's fall-backs don't read as one template: "“Docs search” in
+    /// “docs” finished, with all 40 tests passing and 2 files changed." or
+    /// "In “docs”, “Docs search” finished, with ...". None without an
+    /// outcome.
+    #[must_use]
+    pub fn sentence(&self) -> Option<String> {
+        let clause = self.clause()?;
+        let turned = self.id.bytes().map(u32::from).sum::<u32>() % 2 == 1;
+        Some(match self.project.as_deref() {
+            Some(p) if turned => format!("In {}, {} {clause}.", quote(p), quote(&self.name)),
+            _ => format!("{} {clause}.", self.named()),
+        })
+    }
+
+    /// Its facts for the model: names in quotation marks, its outcome in
+    /// plain words, its results only where they matter. Never its state
+    /// alone, its turns or "is working".
+    #[must_use]
+    pub fn facts(&self) -> Facts {
+        let mut out: Facts = vec![("session", quote(&self.name).into())];
+        if let Some(p) = &self.project {
+            out.push(("project", quote(p).into()));
+        }
+        if let Some(did) = self.did() {
+            out.push(("outcome", did.into()));
+        }
+        if let Some(tests) = self.tests() {
+            out.push(("tests", tests.into()));
+        }
+        if let Some(files) = self.files_changed() {
+            out.push(("files changed", files.into()));
+        }
+        out
     }
 
     /// The numbers its line holds (a sentence may say them).
@@ -231,6 +300,7 @@ impl Outcome {
             Claim::Merged => self.merged,
             Claim::Stopped => matches!(self.state.as_str(), "stopped" | "failed"),
             Claim::Low => self.runway_left.is_some(),
+            Claim::Needs => self.is_need(),
         }
     }
 }
@@ -264,6 +334,8 @@ pub enum Claim {
     Stopped,
     /// Its Account runs low.
     Low,
+    /// It needs the user (or the report's needs lines hold one).
+    Needs,
 }
 
 /// The counts a report's opening may state of `outcomes`, in its
@@ -295,7 +367,7 @@ pub fn join(parts: &[&str]) -> String {
 }
 
 /// Each claim's words (whole words, lower case).
-const WORDS: [(&str, Claim); 24] = [
+const WORDS: [(&str, Claim); 26] = [
     ("finished", Claim::Finished),
     ("completed", Claim::Finished),
     ("done", Claim::Finished),
@@ -320,6 +392,8 @@ const WORDS: [(&str, Claim); 24] = [
     ("low", Claim::Low),
     ("passes", Claim::Passed),
     ("fails", Claim::Failed),
+    ("need", Claim::Needs),
+    ("needs", Claim::Needs),
 ];
 
 /// The claims a sentence makes.
@@ -353,4 +427,45 @@ pub fn quoted(text: &str) -> Vec<String> {
         rest = &after[close + '\u{201d}'.len_utf8()..];
     }
     out
+}
+
+/// The claims that name a need's state now (`failed`: an error or a
+/// stop); none for a state that isn't a need.
+#[must_use]
+pub fn state_claims(state: &str) -> &'static [Claim] {
+    match state {
+        "failed" => &[Claim::Failed, Claim::Stopped],
+        "asks" => &[Claim::Asks],
+        "limit" => &[Claim::Limit],
+        "stuck" => &[Claim::Stuck],
+        _ => &[],
+    }
+}
+
+/// A sentence names `state` when the state is a need (§5.2, amended
+/// 2026-12-04: a session that needs the user is never told as progress
+/// without it).
+#[must_use]
+pub fn names_state(text: &str, state: &str) -> bool {
+    let wanted = state_claims(state);
+    wanted.is_empty() || claims(text).iter().any(|c| wanted.contains(c))
+}
+
+/// A line's facts for the model, in order: `(field, value)`.
+pub type Facts = Vec<(&'static str, serde_json::Value)>;
+
+/// “name”.
+#[must_use]
+pub fn quote(name: &str) -> String {
+    format!("\u{201c}{name}\u{201d}")
+}
+
+/// Facts as one JSON object, its fields in their order.
+#[must_use]
+pub fn render(facts: &Facts) -> String {
+    let fields: Vec<String> = facts
+        .iter()
+        .map(|(k, v)| format!("{}: {v}", serde_json::Value::from(*k)))
+        .collect();
+    format!("{{{}}}", fields.join(", "))
 }

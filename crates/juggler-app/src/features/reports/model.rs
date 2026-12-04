@@ -40,6 +40,9 @@ pub struct Seed {
     /// The projects the user cares about (an observed "cares about" of
     /// medium confidence or more, §7.3): their records lead.
     pub cared: Vec<String>,
+    /// The feed groups the user skips (an observed "dislikes", §7): code
+    /// leaves their lines out (`usage`: the runway line).
+    pub dislikes: Vec<String>,
     /// The window's digest record (its evidence), by subject key.
     pub digest_subject: Option<String>,
     /// Each session's Account folder, for the cites (the App facet).

@@ -16,7 +16,10 @@
 //! 7. **Claims** (amended 2026-12-03, single-shot route): every outcome
 //!    word ("finished", "failed", "closed", ...) and quoted name is a
 //!    cited record's, every number one its facts hold, and no sentence
-//!    cites a record that only went on working.
+//!    cites a record that only went on working. Amended 2026-12-04: a
+//!    cited session that needs the user now (failed, asks, at its limit,
+//!    stuck) is named in that state, never told as progress alone, and a
+//!    sentence never lists the line's facts as labels ("tests: …").
 
 use jiff::tz::TimeZone;
 use juggler_core::storage::memory::SecretScan;
@@ -218,7 +221,7 @@ pub fn sentence_ok(sentence: &Sentence, rules: &Rules<'_>) -> Result<(), Dropped
     if !sentence.rows.iter().all(|row| rules.scope.holds(row)) {
         return Err(Dropped::Scope);
     }
-    if !rules.outcomes.is_empty() && !claims_hold(sentence, rules.outcomes) {
+    if !rules.outcomes.is_empty() && !claims_hold(sentence, rules.outcomes, rules.needs) {
         return Err(Dropped::Claim);
     }
     if !counts_hold(sentence, rules.outcomes, rules.needs) {
@@ -247,13 +250,7 @@ const NUMBER_WORDS: [&str; 13] = [
 /// so "Account 2" isn't a count; clock times and percents aren't counts).
 fn numbers(sentence: &Sentence) -> Vec<usize> {
     // Quoted names aren't counts ("“Account 2”").
-    let mut text = String::new();
-    for (n, part) in sentence.text.split(['\u{201c}', '\u{201d}']).enumerate() {
-        if n % 2 == 0 {
-            text.push_str(&part.to_lowercase());
-        }
-        text.push(' ');
-    }
+    let mut text = unquoted(&sentence.text);
     for row in &sentence.rows {
         let name = row.title.to_lowercase();
         if !name.is_empty() {
@@ -286,6 +283,33 @@ fn numbers(sentence: &Sentence) -> Vec<usize> {
     out
 }
 
+/// The sentence in lower case with its quoted names taken out (a name is
+/// the user's words, never the sentence's: "“Account 2”", "“Fix the
+/// recording bug”").
+pub(super) fn unquoted(text: &str) -> String {
+    let mut out = String::new();
+    for (n, part) in text.split(['\u{201c}', '\u{201d}']).enumerate() {
+        if n % 2 == 0 {
+            out.push_str(&part.to_lowercase());
+        }
+        out.push(' ');
+    }
+    out
+}
+
+/// The facts' labels, as a sentence that lists them would hold them.
+const LABELS: [&str; 9] = [
+    "session:",
+    "project:",
+    "outcome:",
+    "tests:",
+    "files changed:",
+    "account:",
+    "since:",
+    "of them:",
+    "{",
+];
+
 /// The cited records' outcomes.
 fn cited<'o>(
     sentence: &Sentence,
@@ -299,7 +323,7 @@ fn cited<'o>(
 
 /// §5.2 (amended): every outcome word, and every quoted name, of a
 /// sentence is held by a record it cites (its name or its project's).
-fn claims_hold(sentence: &Sentence, outcomes: &[super::outcome::Outcome]) -> bool {
+fn claims_hold(sentence: &Sentence, outcomes: &[super::outcome::Outcome], needs: usize) -> bool {
     let cited = cited(sentence, outcomes);
     // Every cited record is one of the window's, and news: what only went
     // on working is the rollup line's, never a sentence's.
@@ -309,16 +333,29 @@ fn claims_hold(sentence: &Sentence, outcomes: &[super::outcome::Outcome]) -> boo
     // A sentence says an outcome, in plain words: never the record's line
     // cut short ("Cart endpoints in") nor its facts as a list.
     let said = super::outcome::claims(&sentence.text);
-    // Nor the prompt's own words ("(records 1, 2)").
-    if said.is_empty()
-        || sentence.text.contains(';')
-        || sentence.text.to_lowercase().contains("record")
+    // Nor the prompt's own words ("(records 1, 2)"), outside the names.
+    if said.is_empty() || sentence.text.contains(';') || unquoted(&sentence.text).contains("record")
     {
         return false;
     }
-    let claims_ok = said
-        .into_iter()
-        .all(|claim| cited.iter().any(|o| o.holds(claim)));
+    // Nor the facts as labels ("outcome: finished").
+    let plain = unquoted(&sentence.text);
+    if LABELS.iter().any(|label| plain.contains(label)) {
+        return false;
+    }
+    // A session that needs the user is named in its state.
+    if !cited
+        .iter()
+        .all(|o| super::outcome::names_state(&sentence.text, &o.state))
+    {
+        return false;
+    }
+    // "Needs you" is held by a cited need or the report's needs lines
+    // (2026-12-04: Apple's model wrote "and 1 still needs you" when
+    // nothing did).
+    let claims_ok = said.into_iter().all(|claim| {
+        cited.iter().any(|o| o.holds(claim)) || (claim == super::outcome::Claim::Needs && needs > 0)
+    });
     let names_ok = super::outcome::quoted(&sentence.text).iter().all(|name| {
         cited.iter().any(|o| {
             &o.name == name || o.project.as_ref() == Some(name) || o.account.as_ref() == Some(name)
@@ -327,8 +364,38 @@ fn claims_hold(sentence: &Sentence, outcomes: &[super::outcome::Outcome]) -> boo
     claims_ok && names_ok
 }
 
+/// A part of a whole ("3 of 151 tests") is one a cited record's facts
+/// hold: its failing tests of all it ran (2026-12-04: Apple's model wrote
+/// "1 of 3 sessions still needs your help" from "3 need you", each number
+/// true, the pair not).
+fn parts_hold(sentence: &Sentence, of: &[&super::outcome::Outcome]) -> bool {
+    let value = |w: &str| {
+        let w = w.trim_matches(|c: char| !c.is_alphanumeric());
+        w.parse::<u32>().ok().or_else(|| {
+            NUMBER_WORDS
+                .iter()
+                .position(|n| *n == w)
+                .and_then(|n| u32::try_from(n).ok())
+        })
+    };
+    let text = unquoted(&sentence.text);
+    let words: Vec<&str> = text.split_whitespace().collect();
+    words
+        .windows(3)
+        .all(|w| match (value(w[0]), w[1], value(w[2])) {
+            (Some(part), "of", Some(whole)) => of.iter().any(|o| {
+                o.failed == Some(part)
+                    && o.passed.map_or(Some(part), |p| Some(p + part)) == Some(whole)
+            }),
+            _ => true,
+        })
+}
+
 fn counts_hold(sentence: &Sentence, outcomes: &[super::outcome::Outcome], needs: usize) -> bool {
     let of = cited(sentence, outcomes);
+    if !outcomes.is_empty() && !parts_hold(sentence, &of) {
+        return false;
+    }
     let mut facts: Vec<usize> = of.iter().flat_map(|o| o.numbers()).collect();
     if !outcomes.is_empty() {
         facts.extend(super::outcome::tallies(&of));

@@ -262,7 +262,11 @@ fn seed_for(
         .filter(|row| prefs.scope.holds(row))
         .collect();
     let mut prefs_lines: Vec<String> = prefs.rows.iter().map(|(_, label)| label.clone()).collect();
-    let (noticed, cared) = noticed(state);
+    let Noticed {
+        lines: noticed,
+        cared,
+        dislikes,
+    } = noticed(state);
     prefs_lines.extend(noticed);
     // §1 (amended): what each record did, from the window's facts.
     let outcomes = rollup
@@ -282,6 +286,7 @@ fn seed_for(
         scope: prefs.scope,
         prefs_lines,
         cared,
+        dislikes,
         digest_subject,
         folders: crate::features::conversations::titled_snapshot(state)
             .into_iter()
@@ -312,10 +317,18 @@ fn tell(state: &Arc<AppState>, rollup: &DigestInfo, id: &str) {
     );
 }
 
-/// The top observed preferences (Clear pattern first), labels only, and
-/// the projects the user cares about (§7.3: medium confidence or more),
-/// while learning is on (§4.2: at most two lines).
-fn noticed(state: &AppState) -> (Vec<String>, Vec<String>) {
+/// The top observed preferences, while learning is on (§7): their labels
+/// for the instructions (Clear pattern first, §4.2: at most two lines),
+/// the projects the user cares about (§7.3), the feed groups the user
+/// skips (code leaves their lines out).
+#[derive(Default)]
+struct Noticed {
+    lines: Vec<String>,
+    cared: Vec<String>,
+    dislikes: Vec<String>,
+}
+
+fn noticed(state: &AppState) -> Noticed {
     let Some(mut records) = state.storage.lock().ok().and_then(|storage| {
         crate::features::learning::enabled(&storage).then(|| {
             storage
@@ -324,20 +337,25 @@ fn noticed(state: &AppState) -> (Vec<String>, Vec<String>) {
                 .unwrap_or_default()
         })
     }) else {
-        return (Vec::new(), Vec::new());
+        return Noticed::default();
     };
     records.sort_by(|a, b| b.confidence.total_cmp(&a.confidence));
-    let cared = records
-        .iter()
-        .filter(|r| r.payload["stance"] == "cares_about" && r.payload["subject_kind"] == "project")
-        .filter_map(|r| r.payload["subject_id"].as_str().map(str::to_owned))
-        .collect();
-    let lines = records
-        .iter()
-        .take(2)
-        .map(|r| format!("{} (noticed, not said)", r.text))
-        .collect();
-    (lines, cared)
+    let of = |stance: &str, kind: &str| -> Vec<String> {
+        records
+            .iter()
+            .filter(|r| r.payload["stance"] == stance && r.payload["subject_kind"] == kind)
+            .filter_map(|r| r.payload["subject_id"].as_str().map(str::to_owned))
+            .collect()
+    };
+    Noticed {
+        cared: of("cares_about", "project"),
+        dislikes: of("dislikes", "group"),
+        lines: records
+            .iter()
+            .take(2)
+            .map(|r| format!("{} (noticed, not said)", r.text))
+            .collect(),
+    }
 }
 
 /// The app's store, its lock taken for each short step only.

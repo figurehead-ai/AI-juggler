@@ -62,6 +62,7 @@ fn seed(items: Vec<(Row, Outcome)>, cared: Vec<String>) -> Seed {
         sentences: 3,
         prefs_lines: vec!["Reports only about web-app".to_owned()],
         cared,
+        dislikes: Vec::new(),
         digest_subject: None,
         folders: std::collections::HashMap::new(),
         outcomes,
@@ -128,8 +129,16 @@ fn one_call_writes_a_checked_cited_report_of_outcomes() {
     assert_eq!(*fake.lanes.borrow(), [Some(Lane::Background)]);
     let request = &fake.requests.borrow()[0];
     assert!(request.max_tokens <= BG_OUTPUT_MAX);
+    // The model gets the line's facts, never code's sentence.
     assert!(
-        request.prompt.contains("with all 212 tests passing"),
+        request
+            .prompt
+            .contains(r#""outcome": "finished", "tests": "all 212 tests passing""#),
+        "{}",
+        request.prompt
+    );
+    assert!(
+        !request.prompt.contains("finished, with"),
         "{}",
         request.prompt
     );
@@ -140,7 +149,7 @@ fn one_call_writes_a_checked_cited_report_of_outcomes() {
     // The preferences are applied by code (the scope, the order), never
     // handed to the model as lines it could echo.
     assert!(!request.instructions.contains("Reports only about web-app"));
-    assert!(request.instructions.contains("in your own words"));
+    assert!(request.instructions.contains("your own way"));
     let kept = storage.bot_reports().get("r1").unwrap().unwrap();
     assert!(
         kept.sentences.contains("All 212 tests pass"),
@@ -239,7 +248,7 @@ fn a_full_report_keeps_the_outline_order() {
         .iter()
         .rev()
         .chain(lines.first())
-        .map(|(text, cites)| serde_json::json!({ "text": text, "records": cites }))
+        .map(|line| serde_json::json!({ "text": line.text, "records": line.cites }))
         .collect::<Vec<_>>() })
     .to_string();
     let fake = Fake::with(Box::new(move |_| Ok(answer.clone())));
@@ -253,7 +262,7 @@ fn a_full_report_keeps_the_outline_order() {
     let said: Vec<crate::features::reports::writer::ReportSentence> =
         serde_json::from_str(&kept.sentences).unwrap();
     let texts: Vec<&str> = said.iter().map(|s| s.text.as_str()).collect();
-    let expected: Vec<&str> = lines.iter().map(|(t, _)| t.as_str()).collect();
+    let expected: Vec<&str> = lines.iter().map(|l| l.text.as_str()).collect();
     assert_eq!(texts, expected);
 
     assert!(
@@ -298,13 +307,15 @@ fn a_scheduled_report_has_its_totals_projects_and_runway() {
     assert!(full(&s));
     let news = records(&s);
     let lines = outline(&s, &news, &TimeZone::UTC);
-    let texts: Vec<&str> = lines.iter().map(|(t, _)| t.as_str()).collect();
+    let texts: Vec<&str> = lines.iter().map(|l| l.text.as_str()).collect();
+    // Tests and files only where they are the news: the finish's, never
+    // the routine closed task's or the restart's.
     assert_eq!(
         texts,
         [
             "Since 9:00 AM, 3 sessions moved forward across \u{201c}Work Max\u{201d} and \u{201c}Personal\u{201d}: 1 finished, 1 closed a task and 1 restarted after a crash, while 1 needs you.",
-            "In \u{201c}api\u{201d}, \u{201c}parser\u{201d} finished, with all 148 tests passing, and \u{201c}cart\u{201d} restarted after a crash.",
-            "In \u{201c}web-app\u{201d}, \u{201c}login\u{201d} closed a task, changing 2 files.",
+            "In \u{201c}api\u{201d}, \u{201c}parser\u{201d} finished, with all 148 tests passing and 2 files changed, and \u{201c}cart\u{201d} restarted after a crash.",
+            "In \u{201c}web-app\u{201d}, \u{201c}login\u{201d} closed a task.",
             "\u{201c}Personal\u{201d} is out of usage: \u{201c}hooks\u{201d} reached its usage limit.",
         ]
     );
@@ -318,17 +329,101 @@ fn a_scheduled_report_has_its_totals_projects_and_runway() {
         outcomes: &s.outcomes,
         needs: s.needs().len(),
     };
-    for (text, cites) in &lines {
-        let rows = cites
+    for line in &lines {
+        let rows = line
+            .cites
             .iter()
             .map(|n| news[usize::try_from(*n).unwrap() - 1].1.clone())
             .collect();
         let sentence = crate::features::reports::check::Sentence {
-            text: text.clone(),
+            text: line.text.clone(),
             rows,
         };
-        assert_eq!(sentence_ok(&sentence, &rules), Ok(()), "{text}");
+        assert_eq!(sentence_ok(&sentence, &rules), Ok(()), "{}", line.text);
     }
+    // The user skips usage posts: no runway line (the Account out still
+    // leads as its needs line).
+    s.dislikes = vec!["usage".to_owned()];
+    assert_eq!(outline(&s, &records(&s), &TimeZone::UTC).len(), 3);
     s.due.trigger = Trigger::Important;
     assert!(!full(&s));
+}
+
+/// 2026-12-04: a session that needs the user is told in its state beside
+/// whatever else it did; tests and files only where they are the news.
+#[test]
+fn each_line_says_the_state_and_the_results_that_matter() {
+    use crate::features::observe::TaskState;
+    let one = |state: &str, need_new: bool| Outcome {
+        id: "a".into(),
+        name: "parser".into(),
+        project: Some("api".into()),
+        state: state.into(),
+        need_new,
+        passed: Some(148),
+        files: Some(12),
+        ..Outcome::default()
+    };
+    // A failure: what failed, never the last passing run.
+    assert_eq!(
+        one("failed", true).clause().unwrap(),
+        "stopped with an error"
+    );
+    let mut failing = one("failed", true);
+    failing.failed = Some(3);
+    assert_eq!(
+        failing.clause().unwrap(),
+        "stopped with an error, with 3 of 151 tests failing"
+    );
+    // Told before, and a task closed since: both, the state now.
+    let mut closed = one("failed", false);
+    closed.task = Some(TaskState::Done);
+    assert_eq!(
+        closed.clause().unwrap(),
+        "closed a task and is now stopped with an error"
+    );
+    let mut asks = one("asks", false);
+    asks.task = Some(TaskState::Done);
+    assert_eq!(
+        asks.clause().unwrap(),
+        "closed a task and is now waiting on your answer"
+    );
+    // A routine closed task: no tests, no files.
+    let mut routine = one("working", false);
+    routine.task = Some(TaskState::Done);
+    assert_eq!(routine.clause().unwrap(), "closed a task");
+    // A finish: its results are the news.
+    assert_eq!(
+        one("finished", false).clause().unwrap(),
+        "finished, with all 148 tests passing and 12 files changed"
+    );
+    // A need told before and nothing else new: no line.
+    assert_eq!(one("asks", false).clause(), None);
+}
+
+/// 2026-12-04: the model's sentence that tells a failed session's closed
+/// task without its failure fails the check and falls back to code's.
+#[test]
+fn a_need_told_as_progress_alone_falls_back() {
+    let storage = Storage::open_in_memory().unwrap();
+    let fake = Fake::with(Box::new(|_| {
+        Ok(r#"{"sentences":[{"text":"“api” in “api” closed a task.","records":[1]}]}"#.to_owned())
+    }));
+    let drafter = SingleShot::new(&fake, Lane::Attention);
+    let (api, mut failed) = session("api", "failed", "api");
+    failed.need_new = false;
+    failed.task = Some(crate::features::observe::TaskState::Done);
+    let mut s = seed(vec![(api, failed)], Vec::new());
+    s.due.trigger = Trigger::Important;
+    assert_eq!(
+        write_one(&storage, &drafter, &s, "r7"),
+        Written::Posted("r7".into())
+    );
+    let kept = storage.bot_reports().get("r7").unwrap().unwrap();
+    assert!(
+        kept.sentences
+            .contains("closed a task and is now stopped with an error"),
+        "{}",
+        kept.sentences
+    );
 }
