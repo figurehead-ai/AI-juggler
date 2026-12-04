@@ -38,8 +38,8 @@ export function stageWords(target: string, app?: string | null): string[] {
 /** The badge, the same everywhere in the dialog: what the move does, and
  * "Beta" on a switch the user turned on in Settings › Switching (D-127:
  * a tested switch is just what it does; never "proven"). */
-export function badgeWords(fidelityWords: string, validated: boolean | undefined): string {
-  return validated ? fidelityWords : `${fidelityWords} · Beta`;
+export function badgeWords(label: string, validated: boolean | undefined): string {
+  return validated ? label : `${label} · Beta`;
 }
 
 /** The badge's words as `BadgeTag` takes them: "Same conversation,
@@ -60,3 +60,34 @@ export const GUIDE = {
   move: "switching#move-or-copy-claude-to-claude",
   stays: "switching#artifacts-stay-with-their-account",
 } as const;
+
+/** What a switch carried, in words: its fidelity label (deep/09 §H6) and
+ * how it went, never the wire code ("F1", "native-resume"; 0.5.5 smoke
+ * walk). Free text passes through. */
+const FIDELITY_WORDS: Record<string, string> = {
+  full: "the whole conversation",
+  F0: "handover notes",
+  F1: "the full story, fresh start",
+  F2: "the same conversation, a check failed",
+  F3: "the same conversation",
+  F4: "continues exactly",
+};
+const MECHANISM_WORDS: Record<string, string> = {
+  "native-resume": "resumed in place",
+  transplant: "copied as is",
+  replay: "retold from the start",
+  pack: "by pack",
+  copy: "by copy",
+};
+export function fidelityWords(fidelity: string): string {
+  return FIDELITY_WORDS[fidelity] ?? fidelity;
+}
+
+export function mechanismWords(mechanism: string): string {
+  return MECHANISM_WORDS[mechanism] ?? `by ${mechanism}`;
+}
+
+/** The facts line's switch parts: what it carried, then how. */
+export function switchFacts(fidelity: string | null | undefined, mechanism: string | null | undefined): string[] {
+  return [...(fidelity ? [`carried: ${fidelityWords(fidelity)}`] : []), ...(mechanism ? [mechanismWords(mechanism)] : [])];
+}

@@ -45,6 +45,10 @@ describe("AJ-E3713 R4 — the template stories", () => {
     const text = storyText(story(switched("w:1", NOW)));
     expect(text).toBe("Port the parser carries on in Codex CLI · Personal: AI Juggler copied it over from Claude Code CLI · Work Max. It took the whole conversation along.");
     expect(text).not.toMatch(/\bmoved\b/);
+    // 0.5.5 smoke walk: a fidelity code is told in words, never "It carried: F1".
+    const f1 = storyText(story({ ...switched("w:2", NOW), facts: { ...switched("w:2", NOW).facts, fidelity: "F1" } }));
+    expect(f1).toContain("It took the full story along, as a fresh start.");
+    expect(f1).not.toMatch(/\bF\d\b/);
     expect(attachmentOf(switched("w:1", NOW))).toMatchObject({ kind: "switch", from: { label: "Claude Code CLI · Work Max" }, to: { label: "Codex CLI · Personal" } });
   });
 

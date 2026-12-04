@@ -533,7 +533,13 @@ pub fn of_switch(row: &FeedSwitch) -> FeedItemInfo {
         kind,
         if failed { 2 } else { 1 },
         juggler(),
-        row.work_title.clone(),
+        // Before 0.5.5 every switch's Work item was titled "Work" (the
+        // placeholder, never a name the user gave); those say "A session".
+        if row.work_title == "Work" {
+            "A session".to_owned()
+        } else {
+            row.work_title.clone()
+        },
     );
     out.facts = FeedFactsInfo {
         project: row.project.clone(),

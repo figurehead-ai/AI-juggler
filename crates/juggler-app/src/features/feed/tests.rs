@@ -681,3 +681,28 @@ fn naming_a_page_s_sessions_stays_inside_the_page_budget() {
         "a page took {slowest:?} (budget 250 ms)"
     );
 }
+
+/// 0.5.5 smoke walk: a switch names the session it moved; a Work item an
+/// older version titled with the "Work" placeholder reads "A session".
+#[test]
+fn a_switch_names_its_session_never_the_work_placeholder() {
+    let storage = store();
+    switch(&storage, "edge-1", "confirmed", 1_000);
+    let named = read(&storage, None, 10, &FeedFiltersInfo::default());
+    let line = named
+        .items
+        .iter()
+        .find(|item| item.kind == "switch")
+        .unwrap();
+    assert_eq!(line.subject, "Answer the release question");
+    storage
+        .raw_conn()
+        .execute(
+            "UPDATE work_items SET title = 'Work' WHERE id = 'work-1'",
+            [],
+        )
+        .unwrap();
+    let old = read(&storage, None, 10, &FeedFiltersInfo::default());
+    let line = old.items.iter().find(|item| item.kind == "switch").unwrap();
+    assert_eq!(line.subject, "A session");
+}

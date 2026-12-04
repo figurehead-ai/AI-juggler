@@ -130,3 +130,12 @@ describe("D-118 R5 — the away divider's words, on a pinned clock (the morning 
     expect(awayWords(new Date(2026, 9, 20, 21, 12, 0).getTime(), at)).toBe("While you were away · since Oct 20");
   });
 });
+
+// 0.5.5 smoke walk: a switch's fidelity and mechanism codes never show.
+describe("a switch's facts in words", () => {
+  it("says what F1 and native-resume mean", () => {
+    const line = factsLine(item({ kind: "switch" }, { fidelity: "F1", mechanism: "native-resume" }));
+    expect(line).toBe("carried: the full story, fresh start · resumed in place");
+    expect(line).not.toMatch(/\bF\d\b|native-resume/);
+  });
+});

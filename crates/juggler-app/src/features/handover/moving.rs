@@ -457,7 +457,7 @@ fn quiet_held(
 }
 
 /// 0.5.1 F72: the sessions of these accounts open outside the apps, by
-/// name ("“Fix the login test” in Terminal is open outside the app; Move
+/// name ("“Fix the login test” in Terminal is running outside the app; Move
 /// becomes available once you end it").
 fn elsewhere_clears(sessions: &[MoveHolder], action: &str) -> String {
     let titles: Vec<&str> = sessions.iter().map(|s| s.name.as_str()).collect();
@@ -468,7 +468,7 @@ fn elsewhere_clears(sessions: &[MoveHolder], action: &str) -> String {
         [] => String::new(),
     };
     format!(
-        "{named} {} open outside the app; {action} becomes available once you end {}",
+        "{named} {} running outside the app; {action} becomes available once you end {}",
         if one { "is" } else { "are" },
         if one { "it" } else { "them" },
     )
