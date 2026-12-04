@@ -7,6 +7,7 @@
 pub mod agent;
 pub mod answer;
 pub mod background;
+mod bind;
 pub mod check;
 pub mod claims;
 pub mod clause;

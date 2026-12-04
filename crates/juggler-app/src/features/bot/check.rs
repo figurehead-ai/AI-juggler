@@ -1421,6 +1421,10 @@ fn check_part(
         .flat_map(|s| words(super::written::state_words(s)))
         .collect();
     check_numbers(&cited, all_cited, &rest, &sentence, question_numbers)?;
+    // 0.5.5: a record's figure said only of that record, named quoted or not.
+    if !own && !names_free {
+        super::bind::figures_bound(&part.text, &cited)?;
+    }
     // G45: each state word of the records it is said of.
     let owners = word_owners(&part.text, &cited, sentence.len());
     for (i, word) in sentence.iter().enumerate() {
