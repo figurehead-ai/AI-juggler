@@ -690,3 +690,35 @@ fn draft_tools_take_only_the_users_words_and_issued_handles() {
         ToolError::NotOffered
     );
 }
+
+/// AJ-E3819 R4: `memory_recall`'s rows fit its result size (ADR-0040
+/// §3.4, 250 tokens) as the step shows them: a page of the longest
+/// memories (280 characters each) is cut to what fits, the first always
+/// kept, `more` set; a page of short ones is kept whole.
+#[test]
+fn memory_recall_fits_its_result_size() {
+    let memory = |n: usize, words: &str| {
+        let mut row = row(BotRowKind::Memory, words, None);
+        row.id = format!("m{n}");
+        row.at_ms = Some(NOW - 3 * 86_400_000);
+        row
+    };
+    let long = "a".repeat(40) + &" and the longer part of the note".repeat(8);
+    let long = long.chars().take(280).collect::<String>();
+    let longs: Vec<BotRowInfo> = (0..8).map(|n| memory(n, &long)).collect();
+    let kept = super::more::within_result(longs, 250);
+    assert!(!kept.is_empty() && kept.len() < 8, "{}", kept.len());
+    let shown: Vec<String> = kept
+        .iter()
+        .enumerate()
+        .map(|(n, row)| {
+            crate::features::bot::agent::prompt::row_line(&format!("r{n}"), row, NOW, 0)
+        })
+        .collect();
+    let tokens = crate::features::ai::run::estimate(&shown.join("\n"));
+    assert!(tokens <= 250, "{tokens} tokens for {} rows", kept.len());
+    let shorts: Vec<BotRowInfo> = (0..8)
+        .map(|n| memory(n, "call api the payments agent"))
+        .collect();
+    assert_eq!(super::more::within_result(shorts, 250).len(), 8);
+}
