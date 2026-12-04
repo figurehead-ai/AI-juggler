@@ -1,0 +1,103 @@
+{
+  "case": "pool-tasks",
+  "rows": 5000,
+  "scrolls": 10,
+  "most_rows_mounted": 39,
+  "per_scroll_most": [
+    39,
+    39,
+    39,
+    39,
+    39,
+    39,
+    39,
+    39,
+    39,
+    39
+  ],
+  "heap_after_scroll_1": 15165812,
+  "heap_after_scroll_last": 15680268,
+  "reached_both_ends_every_scroll": true,
+  "passes": [
+    {
+      "down_or_up_first": true,
+      "then": true,
+      "end": [
+        "firstkey=aj-00000 lastkey=aj-0006e btns=node-more,node-more,tasks-more passes_ms 290/9214/4127 reached true/true/true ends aj-00000..aj-0009b ; aj-01313..aj-01386 ; aj-00000..aj-0006e | clicked tasks-more,task-list-earlier | text Skip to page\nClaude Max 20x renewal: Renews in 6 days\nAI Juggler\n⌕\nApp\nProject\nAccount\nPool\n1 new above\nNEEDS YOU\n1\nPersonal needs its sign-in, Claude Code's ow | pass true/true end: top=0 h=28109 ch=601 rows=23"
+      ]
+    },
+    {
+      "down_or_up_first": true,
+      "then": true,
+      "end": [
+        "firstkey=aj-00000 lastkey=aj-0006e btns=node-more,node-more,tasks-more passes_ms 288/9152/4064 reached true/true/true ends aj-00000..aj-0006e ; aj-01313..aj-01386 ; aj-00000..aj-0006e | clicked tasks-more,task-list-earlier | text Skip to page\nClaude Max 20x renewal: Renews in 6 days\nAI Juggler\n⌕\nApp\nProject\nAccount\nPool\n1 new above\nNEEDS YOU\n1\nPersonal needs its sign-in, Claude Code's ow | pass true/true end: top=0 h=28109 ch=601 rows=23"
+      ]
+    },
+    {
+      "down_or_up_first": true,
+      "then": true,
+      "end": [
+        "firstkey=aj-00000 lastkey=aj-0006e btns=node-more,node-more,tasks-more passes_ms 284/9154/4128 reached true/true/true ends aj-00000..aj-0006e ; aj-01313..aj-01386 ; aj-00000..aj-0006e | clicked tasks-more,task-list-earlier | text Skip to page\nClaude Max 20x renewal: Renews in 6 days\nAI Juggler\n⌕\nApp\nProject\nAccount\nPool\n1 new above\nNEEDS YOU\n1\nPersonal needs its sign-in, Claude Code's ow | pass true/true end: top=0 h=28109 ch=601 rows=23"
+      ]
+    },
+    {
+      "down_or_up_first": true,
+      "then": true,
+      "end": [
+        "firstkey=aj-00000 lastkey=aj-0006e btns=node-more,node-more,tasks-more passes_ms 284/9279/4129 reached true/true/true ends aj-00000..aj-0006e ; aj-01313..aj-01386 ; aj-00000..aj-0006e | clicked tasks-more,task-list-earlier | text Skip to page\nClaude Max 20x renewal: Renews in 6 days\nAI Juggler\n⌕\nApp\nProject\nAccount\nPool\n1 new above\nNEEDS YOU\n1\nPersonal needs its sign-in, Claude Code's ow | pass true/true end: top=0 h=28109 ch=601 rows=23"
+      ]
+    },
+    {
+      "down_or_up_first": true,
+      "then": true,
+      "end": [
+        "firstkey=aj-00000 lastkey=aj-0006e btns=node-more,node-more,tasks-more passes_ms 285/8703/3970 reached true/true/true ends aj-00000..aj-0006e ; aj-01313..aj-01386 ; aj-00000..aj-0006e | clicked tasks-more,task-list-earlier | text Skip to page\nClaude Max 20x renewal: Renews in 6 days\nAI Juggler\n⌕\nApp\nProject\nAccount\nPool\n1 new above\nNEEDS YOU\n1\nPersonal needs its sign-in, Claude Code's ow | pass true/true end: top=0 h=28109 ch=601 rows=23"
+      ]
+    },
+    {
+      "down_or_up_first": true,
+      "then": true,
+      "end": [
+        "firstkey=aj-00000 lastkey=aj-0006e btns=node-more,node-more,tasks-more passes_ms 285/9182/4130 reached true/true/true ends aj-00000..aj-0006e ; aj-01313..aj-01386 ; aj-00000..aj-0006e | clicked tasks-more,task-list-earlier | text Skip to page\nClaude Max 20x renewal: Renews in 6 days\nAI Juggler\n⌕\nApp\nProject\nAccount\nPool\n1 new above\nNEEDS YOU\n1\nPersonal needs its sign-in, Claude Code's ow | pass true/true end: top=0 h=28109 ch=601 rows=23"
+      ]
+    },
+    {
+      "down_or_up_first": true,
+      "then": true,
+      "end": [
+        "firstkey=aj-00000 lastkey=aj-0006e btns=node-more,node-more,tasks-more passes_ms 284/9120/4097 reached true/true/true ends aj-00000..aj-0006e ; aj-01313..aj-01386 ; aj-00000..aj-0006e | clicked tasks-more,task-list-earlier | text Skip to page\nClaude Max 20x renewal: Renews in 6 days\nAI Juggler\n⌕\nApp\nProject\nAccount\nPool\n1 new above\nNEEDS YOU\n1\nPersonal needs its sign-in, Claude Code's ow | pass true/true end: top=0 h=28109 ch=601 rows=23"
+      ]
+    },
+    {
+      "down_or_up_first": true,
+      "then": true,
+      "end": [
+        "firstkey=aj-00000 lastkey=aj-0006e btns=node-more,node-more,tasks-more passes_ms 286/9217/4127 reached true/true/true ends aj-00000..aj-0006e ; aj-01313..aj-01386 ; aj-00000..aj-0006e | clicked tasks-more,task-list-earlier | text Skip to page\nClaude Max 20x renewal: Renews in 6 days\nAI Juggler\n⌕\nApp\nProject\nAccount\nPool\n1 new above\nNEEDS YOU\n1\nPersonal needs its sign-in, Claude Code's ow | pass true/true end: top=0 h=28109 ch=601 rows=23"
+      ]
+    },
+    {
+      "down_or_up_first": true,
+      "then": true,
+      "end": [
+        "firstkey=aj-00000 lastkey=aj-0006e btns=node-more,node-more,tasks-more passes_ms 286/9279/4128 reached true/true/true ends aj-00000..aj-0006e ; aj-01313..aj-01386 ; aj-00000..aj-0006e | clicked tasks-more,task-list-earlier | text Skip to page\nClaude Max 20x renewal: Renews in 6 days\nAI Juggler\n⌕\nApp\nProject\nAccount\nPool\n1 new above\nNEEDS YOU\n1\nPersonal needs its sign-in, Claude Code's ow | pass true/true end: top=0 h=28109 ch=601 rows=23"
+      ]
+    },
+    {
+      "down_or_up_first": true,
+      "then": true,
+      "end": [
+        "firstkey=aj-00000 lastkey=aj-0006e btns=node-more,node-more,tasks-more passes_ms 286/9121/3998 reached true/true/true ends aj-00000..aj-0006e ; aj-01313..aj-01386 ; aj-00000..aj-0006e | clicked tasks-more,task-list-earlier | text Skip to page\nClaude Max 20x renewal: Renews in 6 days\nAI Juggler\n⌕\nApp\nProject\nAccount\nPool\n1 new above\nNEEDS YOU\n1\nPersonal needs its sign-in, Claude Code's ow | pass true/true end: top=0 h=25309 ch=601 rows=23"
+      ]
+    }
+  ],
+  "fps": {
+    "frames": 1868,
+    "wheel_events": 600,
+    "p50_ms": 16,
+    "p95_ms": 18,
+    "max_ms": 20,
+    "over_16_7_pct": 31.2,
+    "fps_median": 62.5
+  },
+  "page_errors": []
+}
