@@ -1,0 +1,182 @@
+[
+ {
+  "id": "A01",
+  "path": "single_shot",
+  "quality": 34,
+  "code_correct": true
+ },
+ {
+  "id": "A02",
+  "path": "planned",
+  "quality": 30,
+  "code_correct": true
+ },
+ {
+  "id": "A03",
+  "path": "planned",
+  "quality": 49,
+  "code_correct": true
+ },
+ {
+  "id": "A04",
+  "path": "planned",
+  "quality": 24,
+  "code_correct": true
+ },
+ {
+  "id": "A05",
+  "path": "single_shot",
+  "quality": 17,
+  "code_correct": true
+ },
+ {
+  "id": "A06",
+  "path": "planned",
+  "quality": 39,
+  "code_correct": true
+ },
+ {
+  "id": "A07",
+  "path": "single_shot",
+  "quality": 4,
+  "code_correct": true
+ },
+ {
+  "id": "A08",
+  "path": "planned",
+  "quality": 6,
+  "code_correct": true
+ },
+ {
+  "id": "A09",
+  "path": "single_shot",
+  "quality": 56,
+  "code_correct": true
+ },
+ {
+  "id": "A10",
+  "path": "single_shot",
+  "quality": 1,
+  "code_correct": true
+ },
+ {
+  "id": "A11",
+  "path": "planned",
+  "quality": 7,
+  "code_correct": false
+ },
+ {
+  "id": "A12",
+  "path": "single_shot",
+  "quality": 45,
+  "code_correct": true
+ },
+ {
+  "id": "A13",
+  "path": "planned",
+  "quality": 41,
+  "code_correct": true
+ },
+ {
+  "id": "A14",
+  "path": "planned",
+  "quality": 12,
+  "code_correct": true
+ },
+ {
+  "id": "A15",
+  "path": "planned",
+  "quality": 10,
+  "code_correct": false
+ },
+ {
+  "id": "A16",
+  "path": "planned",
+  "quality": 60,
+  "code_correct": false
+ },
+ {
+  "id": "A17",
+  "path": "single_shot",
+  "quality": 9,
+  "code_correct": false
+ },
+ {
+  "id": "A18",
+  "path": "single_shot",
+  "quality": 18,
+  "code_correct": true
+ },
+ {
+  "id": "A19",
+  "path": "single_shot",
+  "quality": 31,
+  "code_correct": true
+ },
+ {
+  "id": "A20",
+  "path": "planned",
+  "quality": 2,
+  "code_correct": true
+ },
+ {
+  "id": "A21",
+  "path": "planned",
+  "quality": 20,
+  "code_correct": false
+ },
+ {
+  "id": "A22",
+  "path": "single_shot",
+  "quality": 57,
+  "code_correct": true
+ },
+ {
+  "id": "A23",
+  "path": "single_shot",
+  "quality": 40,
+  "code_correct": true
+ },
+ {
+  "id": "A24",
+  "path": "single_shot",
+  "quality": 35,
+  "code_correct": true
+ },
+ {
+  "id": "A25",
+  "path": "planned",
+  "quality": 16,
+  "code_correct": true
+ },
+ {
+  "id": "A26",
+  "path": "planned",
+  "quality": 27,
+  "code_correct": true
+ },
+ {
+  "id": "A27",
+  "path": "single_shot",
+  "quality": 42,
+  "code_correct": true
+ },
+ {
+  "id": "A28",
+  "path": "single_shot",
+  "quality": 32,
+  "code_correct": true
+ },
+ {
+  "id": "A29",
+  "path": "planned",
+  "quality": 15,
+  "code_correct": false
+ },
+ {
+  "id": "A30",
+  "path": "single_shot",
+  "quality": 11,
+  "code_correct": false
+ }
+]
