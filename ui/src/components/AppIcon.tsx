@@ -72,9 +72,13 @@ export function useAppIcon(ask: AppIconAsk, px: AppIconPixels, visible: boolean)
   const [read, setRead] = useState<Read>(() => (key === null ? { url: null, done: true } : icons.has(key) ? { url: icons.get(key) ?? null, done: true } : { url: null, done: false }));
   const { appId, appPid } = ask;
   useEffect(() => {
-    if (key === null) return setRead({ url: null, done: true });
-    if (icons.has(key)) return setRead({ url: icons.get(key) ?? null, done: true });
-    setRead({ url: null, done: false });
+    // J29: the same answer sets nothing (a new object each mount made
+    // every icon drawn render again; a windowed list mounting rows as it
+    // scrolls chained those renders into React's update-depth error).
+    const show = (url: string | null, done: boolean) => setRead((now) => (now.url === url && now.done === done ? now : { url, done }));
+    if (key === null) return show(null, true);
+    if (icons.has(key)) return show(icons.get(key) ?? null, true);
+    show(null, false);
     if (!visible) return;
     let alive = true;
     let pending = reading.get(key);
@@ -89,7 +93,7 @@ export function useAppIcon(ask: AppIconAsk, px: AppIconPixels, visible: boolean)
         reading.delete(key);
       });
     }
-    void pending.then((url) => alive && setRead({ url, done: true }));
+    void pending.then((url) => alive && show(url, true));
     return () => {
       alive = false;
     };

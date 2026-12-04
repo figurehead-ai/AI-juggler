@@ -151,8 +151,13 @@ test(`J20: a ${TURNS}-turn conversation scrolled end to end mounts under 200 tur
  * assistive tech or a script may), never more than 10 pages kept. It
  * stalled past ~100 posts before (the reader's page let go and read
  * again, the page just read let go, and so on). */
-test("J29: a 5,000-post Home feed reads to its oldest post and back, at most 300 posts kept", async ({ page }) => {
+test("J29: a 5,000-post Home feed reads to its oldest post and back, at most 300 posts kept, never an error", async ({ page }) => {
   test.setTimeout(5 * 60_000);
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (message) => {
+    if (message.type() === "error" && /Maximum update depth|#185/.test(message.text())) errors.push(message.text());
+  });
   await page.clock.setFixedTime(T0);
   await page.addInitScript(
     ({ fixture, feed }) => {
@@ -177,35 +182,40 @@ test("J29: a 5,000-post Home feed reads to its oldest post and back, at most 300
         const tick = () => (--left <= 0 ? done() : requestAnimationFrame(tick));
         requestAnimationFrame(tick);
       });
-    const feed = () => document.querySelector<HTMLElement>('[data-testid="feed"]')!;
+    const feed = () => document.querySelector<HTMLElement>('[data-testid="feed"]');
     const box = (): HTMLElement => {
-      for (let at = feed().parentElement; at; at = at.parentElement) {
+      for (let at = feed()?.parentElement ?? null; at; at = at.parentElement) {
         const y = getComputedStyle(at).overflowY;
         if (y === "auto" || y === "scroll") return at;
       }
       return document.documentElement;
     };
-    const has = (key: string) => feed().querySelector(`[data-row-key="${key}"]`) !== null;
+    const has = (key: string) => feed()?.querySelector(`[data-row-key="${key}"]`) != null;
     let mostKept = 0;
     let oldest = false;
+    // The stress run's pace: a view and a half a frame (rows mount fast).
     for (let step = 0; step < 3_000 && !oldest; step += 1) {
-      box().scrollTop += box().clientHeight * 2;
-      await frames(2);
+      if (!document.querySelector('[data-testid="feed"]')) break;
+      box().scrollTop += box().clientHeight * 1.5;
+      await frames(1);
       const more = document.querySelector<HTMLButtonElement>('[data-testid="feed-load-more"]');
       if (more && !more.disabled) more.click();
-      await frames(2);
-      mostKept = Math.max(mostKept, Number(feed().dataset.postsKept ?? 0));
+      await frames(1);
+      mostKept = Math.max(mostKept, Number(feed()?.dataset.postsKept ?? 0));
       oldest = has("s:p4999") && !document.querySelector('[data-testid="feed-load-more"]');
     }
     let newest = false;
     for (let step = 0; step < 3_000 && !newest; step += 1) {
-      box().scrollTop -= box().clientHeight * 2;
-      await frames(3);
-      mostKept = Math.max(mostKept, Number(feed().dataset.postsKept ?? 0));
+      if (!document.querySelector('[data-testid="feed"]')) break;
+      box().scrollTop -= box().clientHeight * 1.5;
+      await frames(2);
+      mostKept = Math.max(mostKept, Number(feed()?.dataset.postsKept ?? 0));
       newest = has("s:p0") && !document.querySelector('[data-testid="feed-newer"]');
     }
-    return { oldest, newest, mostKept };
+    return { oldest, newest, mostKept, shown: feed() !== null };
   });
+  expect(run.shown, "the feed is still shown").toBe(true);
+  expect(errors, "no update loop (J29: an icon set its state again on every mount)").toEqual([]);
   expect(run.oldest, "reached the oldest post").toBe(true);
   expect(run.newest, "came back to the newest post").toBe(true);
   expect(run.mostKept).toBeLessThanOrEqual(300);
