@@ -214,3 +214,44 @@ fn the_ledger_fits_its_share_in_every_row() {
         }
     }
 }
+
+/// AJ-E3819 R5 (ADR-0037 §10.1's `a_remembered_answer_never_contradicts_live_facts`):
+/// a kept turn read back shows each record as it stands now: a changed
+/// one with its state *then* beside it, an unchanged one once, a removed
+/// one "no longer here", and a forgotten memory gone; nothing of then is
+/// shown as now.
+#[test]
+fn a_remembered_answer_never_contradicts_live_facts() {
+    use crate::features::bot::world::tests_support::row as live;
+    let kept = turn(
+        0,
+        "what needs me",
+        "answered",
+        &[
+            live(BotRowKind::Session, "web", Some(BotState::Stuck)),
+            live(BotRowKind::Session, "api", Some(BotState::AsksYou)),
+            live(BotRowKind::Session, "docs", Some(BotState::Working)),
+            empty_row(BotRowKind::Memory, "m1".into(), String::new()),
+        ],
+        "",
+    );
+    let world = crate::features::bot::world::World {
+        sessions: vec![
+            live(BotRowKind::Session, "web", Some(BotState::Finished)),
+            live(BotRowKind::Session, "api", Some(BotState::AsksYou)),
+        ],
+        ..crate::features::bot::world::World::default()
+    };
+    let info = crate::features::bot::history::turn_info(&kept, Some(&world), &|_| None);
+    let by = |id: &str| info.rows.iter().find(|r| r.id == id).unwrap();
+    assert_eq!(by("web").state, Some(BotState::Finished), "now");
+    assert_eq!(
+        by("web").then_state,
+        Some(BotState::Stuck),
+        "then, beside it"
+    );
+    assert_eq!(by("api").state, Some(BotState::AsksYou));
+    assert_eq!(by("api").then_state, None, "unchanged: said once");
+    assert!(by("docs").gone, "removed: no longer here");
+    assert!(by("m1").gone, "a forgotten memory reads as gone");
+}
