@@ -211,10 +211,14 @@ fn floor(state: &Arc<AppState>) -> Vec<String> {
     if let Some(snapshot) = crate::features::floor::kept(state) {
         let sessions: usize = snapshot.apps.iter().map(|a| a.sessions.len()).sum();
         out.push(format!(
-            "- On it now: {}, {}, {} waiting on you, {}",
+            "- On it now: {}, {}, {}, {}",
             plural(snapshot.apps.len(), "App", "Apps"),
             plural(sessions, "session", "sessions"),
-            snapshot.waiting().len(),
+            plural(
+                snapshot.waiting().len(),
+                "session waiting on you",
+                "sessions waiting on you"
+            ),
             plural(snapshot.pools.len(), "pool", "pools"),
         ));
         if let Some(room) = &snapshot.machine.room {
@@ -230,9 +234,15 @@ fn floor(state: &Arc<AppState>) -> Vec<String> {
             .iter()
             .filter(|s| s.state.is_some_and(|st| super::check::OPEN.contains(&st)))
             .count();
+        let waiting = world
+            .sessions
+            .iter()
+            .filter(|s| s.state == Some(super::dto::BotState::AsksYou))
+            .count();
         out.push(format!(
-            "- The Floor window hasn't been opened since AI Juggler started; what it would show: {}, {}",
+            "- The Floor window hasn't been opened since AI Juggler started; what it would show: {}, {}, {}",
             plural(open, "session open", "sessions open"),
+            plural(waiting, "session waiting on you", "sessions waiting on you"),
             plural(world.pools.len(), "pool", "pools"),
         ));
     }
@@ -266,7 +276,7 @@ fn cleanup(state: &Arc<AppState>) -> Vec<String> {
             }
         ));
         out.push(format!(
-            "- Waiting for your decision before a stop: {}",
+            "- Stops waiting for you to decide on them: {}",
             status.tier2_pending.len()
         ));
     }
@@ -442,6 +452,10 @@ mod tests {
                 Some("notification_centre"),
             ),
             ("How much room do my move backups take?", Some("backups")),
+            // The guide's examples (docs/guide/bot.md, What you can ask Bot).
+            ("How full is the Floor?", Some("floor")),
+            ("Is cleanup paused?", Some("cleanup")),
+            ("What did agents ship this week?", Some("shipped")),
             ("How many sessions are open?", None),
             ("List my monthly caps.", None),
             ("How many pull requests are there?", None),

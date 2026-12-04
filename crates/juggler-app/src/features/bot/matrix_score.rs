@@ -84,13 +84,22 @@ pub fn answers(cell: &Cell, outcome: &str, text: &str, held: Option<u32>) -> boo
         return lower.contains("later version") || lower.contains("späteren version");
     }
     if AREAS.contains(&cell.kind) && cell.qtype != "how_to" {
+        // An area's negative is about the kind it must not answer as (its
+        // strays fail it outright): any answer from the area's lines
+        // answers it ("The Floor shows each App as an office…").
+        if cell.qtype == "negative" {
+            return true;
+        }
         return match cell.kind {
             "cost" => text.contains('$') || has_number(&said) || says_none(&said),
+            // A job's state as the settings say it: on (with its model),
+            // off, or no AI set up.
             "models" => {
                 names_one(text)
                     || said
                         .iter()
                         .any(|w| matches!(w.as_str(), "on" | "off" | "apple" | "model"))
+                    || text.to_lowercase().contains("set up")
             }
             "shipped" | "alerts" | "notification_centre" => {
                 has_number(&said) || says_none(&said) || names_one(text)
@@ -121,7 +130,10 @@ pub fn answers(cell: &Cell, outcome: &str, text: &str, held: Option<u32>) -> boo
                 .iter()
                 .any(|s| said.iter().any(|w| w == s));
             // With none of the kind, "you have none" answers it.
-            state && (says_none(&said) || names_one(text)) || (empty && says_none(&said))
+            // A kind read live from this computer (ports, processes): its
+            // none is a fact ("No ports are in use right now").
+            state && (says_none(&said) || names_one(text))
+                || ((empty || held.is_none()) && says_none(&said))
         }
         ("which" | "find", _) => {
             if empty {

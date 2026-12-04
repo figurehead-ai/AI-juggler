@@ -231,6 +231,52 @@ fn terms(text: &str) -> Vec<String> {
         .collect()
 }
 
+/// At most [`SECTION_CHARS`] of `section` for `query`: from its start,
+/// or, when the paragraph that says the most of the question lies past
+/// that (Usage's "Monthly caps", the feed's "Commits and pull requests"),
+/// its heading's line and the text from that paragraph on.
+#[must_use]
+pub fn excerpt(section: &Section, query: &str) -> String {
+    let start: String = section.text.chars().take(SECTION_CHARS).collect();
+    if start.len() == section.text.len() {
+        return start;
+    }
+    let asked = terms(query);
+    // Its passages: each paragraph, list item and sub-heading, by where
+    // it starts.
+    let mut starts = vec![0];
+    let mut at = 0;
+    let mut blank = false;
+    for line in section.text.split_inclusive('\n') {
+        if at > 0 && (blank || line.starts_with("- ") || line.starts_with("### ")) {
+            starts.push(at);
+        }
+        blank = line.trim().is_empty();
+        at += line.len();
+    }
+    starts.push(section.text.len());
+    let mut best = (0, 0, 0);
+    for pair in starts.windows(2) {
+        let (from, to) = (pair[0], pair[1]);
+        let said = terms(section.text.get(from..to).unwrap_or_default());
+        let score = asked.iter().filter(|t| said.contains(t)).count();
+        if score > best.0 {
+            best = (score, from, to);
+        }
+    }
+    // The start holds that passage whole: kept as it is.
+    let (score, from, to) = best;
+    if score == 0 || to <= start.len() {
+        return start;
+    }
+    let heading = section.text.lines().next().unwrap_or_default();
+    let rest = section.text.get(from..).unwrap_or_default();
+    format!("{heading}\n\n{rest}")
+        .chars()
+        .take(SECTION_CHARS)
+        .collect()
+}
+
 /// The sections that best answer `query`, best first, at most `n`
 /// (BM25, k1 1.2, b 0.75; a heading's and its page's words count three
 /// times).
@@ -277,9 +323,21 @@ pub fn search(query: &str, n: usize) -> Vec<Section> {
                 })
                 .sum();
             // A page named by the question comes first ("pools" on Pools).
-            let page_named = all
-                .get(i)
-                .is_some_and(|s| terms(s.page).iter().any(|t| asked.contains(t)));
+            // J22's follow-up: so is a section whose heading is all words
+            // the question says, each a rare one in the guide ("Subagents"
+            // for "a session's subagents", though "session" names another
+            // page; never "Apps"), and no page's own name (a Floor question
+            // stays on the Floor's page).
+            let rare = |t: &String| {
+                docs.iter().filter(|d| d.contains(t)).count() as f64 * 10.0 <= count
+                    && !all.iter().any(|s| terms(s.page).contains(t))
+            };
+            let page_named = all.get(i).is_some_and(|s| {
+                terms(s.page).iter().any(|t| asked.contains(t)) || {
+                    let heading = terms(&s.heading);
+                    !heading.is_empty() && heading.iter().all(|t| asked.contains(t) && rare(t))
+                }
+            });
             (
                 if page_named && score > 0.0 {
                     score + PAGE_FIRST
@@ -364,7 +422,7 @@ impl TypedTool for Guide {
             .map(|s| Quoted {
                 row: None,
                 by: "guide",
-                text: s.text.chars().take(SECTION_CHARS).collect(),
+                text: excerpt(s, &args.query),
             })
             .collect();
         Ok(ToolOutput {
@@ -400,6 +458,19 @@ mod tests {
         assert_eq!(listed, on_disk);
     }
 
+    /// `query` finds a section of `page` first.
+    fn first_is(query: &str, page: &str) {
+        let found = search(query, SECTIONS);
+        assert!(
+            found.first().is_some_and(|s| s.page == page),
+            "{query}: {:?}",
+            found
+                .iter()
+                .map(|s| (s.page, &s.heading))
+                .collect::<Vec<_>>()
+        );
+    }
+
     /// A how-to question finds its own page's section first.
     #[test]
     fn a_how_to_finds_its_section() {
@@ -409,17 +480,54 @@ mod tests {
             ("watch a session", "watches"),
             ("move a session to another account", "moves"),
         ] {
-            let found = search(query, SECTIONS);
-            assert!(
-                found.first().is_some_and(|s| s.page == page),
-                "{query}: {:?}",
-                found
-                    .iter()
-                    .map(|s| (s.page, &s.heading))
-                    .collect::<Vec<_>>()
-            );
+            first_is(query, page);
         }
         assert!(search("zzqx", SECTIONS).is_empty());
+    }
+
+    /// J22's follow-up: the how-to questions of the kinds and areas Bot
+    /// now reads find their own page first, never Bot's page listing what
+    /// to ask.
+    #[test]
+    fn the_newer_how_tos_find_their_pages() {
+        for (query, page) in [
+            ("How do I set a monthly cap?", "usage-and-limits"),
+            (
+                "How do I set a monthly cap on spending?",
+                "usage-and-limits",
+            ),
+            ("How do I turn off notifications?", "notifications"),
+            ("How do I stop notifications?", "notifications"),
+            ("How do I see which ports are in use?", "processes"),
+            ("How do I sign in to an app?", "first-run"),
+            ("How do I see a session's subagents?", "whats-open"),
+            ("How do I see the pull requests agents opened?", "home-feed"),
+            ("How do I open the Floor?", "the-floor"),
+        ] {
+            first_is(query, page);
+        }
+    }
+
+    /// A long section's passage that answers the question is kept, past
+    /// the length its start would be cut at.
+    #[test]
+    fn a_long_section_keeps_the_passage_asked_about() {
+        for (query, said) in [
+            ("How do I set a monthly cap?", "Give it a name"),
+            (
+                "How do I see the pull requests agents opened?",
+                "with a card for it",
+            ),
+            (
+                "How do I turn off notifications?",
+                "To turn notifications off",
+            ),
+        ] {
+            let found = search(query, SECTIONS);
+            let first = found.first().unwrap();
+            assert!(excerpt(first, query).contains(said), "{query}");
+            assert!(excerpt(first, query).chars().count() <= SECTION_CHARS);
+        }
     }
 
     /// Only a how-to question routes the guide in.

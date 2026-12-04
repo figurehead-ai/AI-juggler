@@ -475,6 +475,9 @@ pub struct Also {
     pub dates: Vec<(i8, i8)>,
     /// Percentages.
     pub percents: Vec<u32>,
+    /// J22's follow-up: sizes the reads stated (move backups' "340 MB"),
+    /// in GB.
+    pub sizes: Vec<f64>,
 }
 
 /// A token of a reply: a word (lower case) or a number with what follows.
@@ -694,6 +697,10 @@ pub fn check(text: &str, env: &Environment, question: &str, also: &Also) -> Resu
                     ]
                     .iter()
                     .any(|(fact, slack)| fact.is_some_and(|f| (f - gb).abs() <= *slack))
+                        || also
+                            .sizes
+                            .iter()
+                            .any(|s| (s - gb).abs() <= (s * 0.05).max(0.001))
                         || env.machine.disks.iter().any(|d| {
                             [d.total_bytes, d.available_bytes].iter().any(|b| {
                                 (gb_decimal(*b) - gb).abs() <= 2.0

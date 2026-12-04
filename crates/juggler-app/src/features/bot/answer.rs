@@ -1195,6 +1195,16 @@ fn also_of(extra: &[String]) -> super::environment::Also {
             if let Some(half) = half.filter(|_| (1..=12).contains(&n)) {
                 also.clock.push((n % 12 + half) * 60);
             }
+            // J22's follow-up: a size the reads state ("340 MB", "1.2 GB").
+            let unit = next.trim_end_matches([',', '.', ';', ')']);
+            if let Some(per) = match unit {
+                "MB" => Some(1.0 / 1024.0),
+                "GB" => Some(1.0),
+                _ => None,
+            } && let Ok(value) = word.trim_end_matches([',', '.']).parse::<f64>()
+            {
+                also.sizes.push(value * per);
+            }
         }
     }
     also
@@ -1321,8 +1331,17 @@ fn count_answer(model: &dyn BotModel, asked: &Asked<'_>, answer: &mut Answer) ->
                     part.cites.clear();
                 }
             }
-            let mut parts =
-                super::count::check(&parts, &count, asked.question, &asked.world.removed).ok()?;
+            // J22's follow-up: code's sentence is the whole answer, so a
+            // reply that says it and adds a sentence the check refuses
+            // ("The pools include …") is shown as its first sentence,
+            // checked on its own.
+            let removed = &asked.world.removed;
+            let mut parts = super::count::check(&parts, &count, asked.question, removed)
+                .ok()
+                .or_else(|| {
+                    let first = parts.get(..1).filter(|_| parts.len() > 1)?;
+                    super::count::check(first, &count, asked.question, removed).ok()
+                })?;
             // The records code named are code's to cite (an App, a project,
             // a pool): a reply that cites none cites them, so each links.
             if parts.iter().all(|p| p.cites.is_empty())

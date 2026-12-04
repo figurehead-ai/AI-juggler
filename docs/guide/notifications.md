@@ -80,6 +80,10 @@ the ones you want:
 - **This Mac is getting tight:** memory, disk or heat near its limit, as
   This Mac shows it.
 
+To turn notifications off, turn these off; watch alerts have their own
+switch, **Watches you set** (below). The bell and the notification centre
+still keep count inside AI Juggler.
+
 Beside the switches, **Looks like this** shows what the one you're on
 would say, and **Send a test** sends one now.
 

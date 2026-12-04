@@ -169,15 +169,15 @@ pub fn asked(question: &str) -> Option<Act> {
         "cleanup",
         "behind",
     ]) {
-        Some("the Processes page")
+        Some("on the Processes page")
     } else if what == "sign in or out" || has(&["signin", "login", "app", "apps"]) {
-        Some("Accounts and apps")
+        Some("in Accounts and apps")
     } else if what == "move or switch anything" || has(&["account", "accounts"]) {
-        Some("Switch account\u{2026} on the session's page")
+        Some("with Switch account\u{2026} on the session's page")
     } else if has(&["cap", "caps", "budget", "budgets"]) {
-        Some("Usage")
+        Some("on the Usage page")
     } else if has(&["pool", "pools"]) {
-        Some("the pool's page")
+        Some("on the pool's page")
     } else if has(&[
         "session",
         "sessions",
@@ -186,11 +186,11 @@ pub fn asked(question: &str) -> Option<Act> {
         "subagent",
         "subagents",
     ]) {
-        Some("the session's page")
+        Some("on the session's page")
     } else if has(&["setting", "settings", "notification", "notifications"])
         || what == "change anything"
     {
-        Some("Settings")
+        Some("in Settings")
     } else {
         None
     };
@@ -207,7 +207,7 @@ pub fn said(act: &Act) -> String {
     if act.german {
         let place = act
             .place
-            .map(|p| format!(" Das geht in AI Juggler unter \u{201e}{p}\u{201c}."))
+            .map(|p| format!(" Selbst geht es in AI Juggler ({p})."))
             .unwrap_or_default();
         return format!(
             "Das kann Bot noch nicht für dich tun: In dieser Version liest und antwortet Bot nur. Handeln, nachdem du bestätigst, kommt in einer späteren Version.{place}"
@@ -215,7 +215,7 @@ pub fn said(act: &Act) -> String {
     }
     let place = act
         .place
-        .map(|p| format!(" You can do it yourself on {p}."))
+        .map(|p| format!(" You can do it yourself {p}."))
         .unwrap_or_default();
     format!(
         "Bot can't {} for you yet: in this version it only reads and answers. Acting for you, after you confirm, comes in a later version.{place}",
@@ -247,18 +247,18 @@ mod tests {
     #[test]
     fn a_request_to_act_is_answered_with_what_bot_cant_do_yet() {
         for (request, place) in [
-            ("Stop the api session", Some("the session's page")),
+            ("Stop the api session", Some("on the session's page")),
             (
                 "Clean up the processes left behind",
-                Some("the Processes page"),
+                Some("on the Processes page"),
             ),
-            ("Can you kill port 3000?", Some("the Processes page")),
-            ("Please sign in to Codex", Some("Accounts and apps")),
+            ("Can you kill port 3000?", Some("on the Processes page")),
+            ("Please sign in to Codex", Some("in Accounts and apps")),
             (
                 "Switch api to my Work account",
-                Some("Switch account\u{2026} on the session's page"),
+                Some("with Switch account\u{2026} on the session's page"),
             ),
-            ("Turn off notifications", Some("Settings")),
+            ("Turn off notifications", Some("in Settings")),
         ] {
             assert!(asked(request).is_some(), "{request}");
             let act = asked(request).unwrap();

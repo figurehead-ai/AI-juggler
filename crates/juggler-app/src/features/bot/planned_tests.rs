@@ -96,6 +96,8 @@ fn the_newer_kinds_and_areas_read_what_answers_them() {
         assert_eq!(planned.calls[0].args["area"], area, "{question}");
         assert!(planned.from_reads && !planned.as_count, "{question}");
     }
+    let features = plan_of("Which AI features are on?").unwrap();
+    assert_eq!(features.calls[0].tool, "settings_read");
     let models = plan_of("Which model writes my summaries?").unwrap();
     assert_eq!(models.calls[0].tool, "settings_read");
     assert_eq!(models.calls[0].args["area"], "ai");

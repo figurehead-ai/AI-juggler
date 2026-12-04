@@ -461,6 +461,9 @@ fn bot_answers_the_capability_matrix_on_the_real_model() {
     // code-planned, the 2026-12-03 amendment).
     crate::features::bot::run_turn::force_loop();
     let (_dir, state, service) = count_fixture();
+    // The subagent count's own tick, as the app runs it from its start
+    // (before its first pass the count is unknown, never a guessed 0).
+    crate::features::subagents::count::tick(&state);
     let cells = crate::features::bot::matrix::cells();
     // How many of each kind the fixture holds, counted by code (processes
     // are this computer's own: unknown).
@@ -521,7 +524,7 @@ fn bot_answers_the_capability_matrix_on_the_real_model() {
         }
         println!(
             "{}",
-            serde_json::json!({ "cell": cell.kind, "type": cell.qtype, "matrix": cell.question, "verdict": if ok { "pass" } else { "fail" }, "strays": strays, "lenient": if lenient { "pass" } else { "fail" }, "held": held(cell.kind), "answer": asked.words })
+            serde_json::json!({ "cell": cell.kind, "type": cell.qtype, "matrix": cell.question, "verdict": if ok { "pass" } else { "fail" }, "strays": strays, "lenient": if lenient { "pass" } else { "fail" }, "held": held(cell.kind), "words": asked.words })
         );
     }
     service.release();
