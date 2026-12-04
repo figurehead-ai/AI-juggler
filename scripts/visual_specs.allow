@@ -10,6 +10,7 @@
 
 # Local by design.
 local load                     AJ-E805 wall-clock budgets on the reference Mac: `just load-gate`
+local growing-lists-stress   0.5.5 J20 stress measurement (10 scrolls, CDP heap, fps): a run behind its own switch (AJ_STRESS=1), fps only under `just load-gate`; the normal run's counts are the vitest guards'
 local pool-canvas-frames       AJ-E2808 frame-time trace, skipped unless AIJ_FRAMES=1 (a timing run)
 local pool-open                D-62.20 first paint <= 100 ms, a wall-clock budget a shared runner can't hold
 local readme-shots             the README's screenshots, skipped unless `just readme-shots` sets AIJ_README_SHOTS
