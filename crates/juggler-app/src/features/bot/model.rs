@@ -60,6 +60,26 @@ pub trait BotModel {
     }
 }
 
+/// A model that wraps another (`self.$inner`) answers as it does on the
+/// engine: its status, how its steps are offered tools and whether it runs
+/// them; only its generations are its own.
+macro_rules! inner_model_answers {
+    ($inner:ident) => {
+        fn status(&self) -> crate::features::ai::run::AiEngineStatusInfo {
+            self.$inner.status()
+        }
+
+        fn tool_protocol(&self) -> crate::features::ai::engine::ToolProtocol {
+            self.$inner.tool_protocol()
+        }
+
+        fn runs_steps(&self) -> bool {
+            self.$inner.runs_steps()
+        }
+    };
+}
+pub(crate) use inner_model_answers;
+
 /// The app's model: Bot's job through `service`'s broker, for one
 /// question.
 pub struct Live<'a> {

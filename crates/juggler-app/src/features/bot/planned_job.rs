@@ -56,9 +56,7 @@ pub fn slice(
     let status = model.status();
     let base = super::planned::Base {
         reads: &reads,
-        on_device: crate::features::ai::models::Engine::named_on_this_computer(
-            status.engine.as_deref(),
-        ),
+        on_device: status.on_this_computer(),
         last_messages: crate::features::conversations::last_messages::enabled(state),
         stop: &stop,
         now_ms: now,

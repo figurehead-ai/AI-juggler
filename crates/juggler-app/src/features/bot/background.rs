@@ -26,7 +26,7 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use juggler_core::storage::memory::bot_jobs::{BotJobProgress, BotJobRow, NewBotJob};
+use juggler_core::storage::memory::bot_jobs::{BotJobRow, NewBotJob};
 use juggler_core::storage::memory::{Actor, NewEvent, NewTurn, Stream};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -225,9 +225,7 @@ pub(super) struct StepDeadline<'a> {
 }
 
 impl BotModel for StepDeadline<'_> {
-    fn status(&self) -> AiEngineStatusInfo {
-        self.inner.status()
-    }
+    super::model::inner_model_answers!(inner);
 
     fn generate(&self, request: &Request, stop: &Stop) -> Result<Generated, AiFailure> {
         self.generate_in(request, stop, Some(Lane::Background))
@@ -241,14 +239,6 @@ impl BotModel for StepDeadline<'_> {
     ) -> Result<Generated, AiFailure> {
         let deadline = (Instant::now() + STEP_DEADLINE).min(self.slice_ends);
         self.inner.generate_in(request, &stop.until(deadline), lane)
-    }
-
-    fn tool_protocol(&self) -> crate::features::ai::engine::ToolProtocol {
-        self.inner.tool_protocol()
-    }
-
-    fn runs_steps(&self) -> bool {
-        self.inner.runs_steps()
     }
 }
 
@@ -527,17 +517,20 @@ impl Ended {
     }
 }
 
+/// The background job `job_id` while it hasn't ended.
+fn live_job(state: &AppState, job_id: &str) -> AppResult<Option<BotJobRow>> {
+    let storage = state.storage.lock().map_err(|_| AppError::StatePoisoned)?;
+    let job = storage.bot_jobs().get(job_id).map_err(AppError::from)?;
+    Ok(job.filter(|j| j.ended_ms.is_none() && j.kind == "background"))
+}
+
 /// One slice of the job `job_id` on `model` (the handler's run).
 ///
 /// # Errors
 ///
 /// Storage; the scheduler not running when it re-arms.
 pub fn slice(state: &Arc<AppState>, job_id: &str, model: &dyn BotModel, now: i64) -> AppResult<()> {
-    let job = {
-        let storage = state.storage.lock().map_err(|_| AppError::StatePoisoned)?;
-        storage.bot_jobs().get(job_id).map_err(AppError::from)?
-    };
-    let Some(job) = job.filter(|j| j.ended_ms.is_none() && j.kind == "background") else {
+    let Some(job) = live_job(state, job_id)? else {
         return Ok(());
     };
     if now.saturating_sub(job.created_ms) > RESUME_WITHIN_MS {
@@ -589,9 +582,7 @@ pub fn slice(state: &Arc<AppState>, job_id: &str, model: &dyn BotModel, now: i64
         registry: &registry,
         kind: RunKind::Background,
         lane: Some(Lane::Background),
-        on_device: crate::features::ai::models::Engine::named_on_this_computer(
-            status.engine.as_deref(),
-        ),
+        on_device: status.on_this_computer(),
         last_messages: crate::features::conversations::last_messages::enabled(state),
         now_ms: now,
         stop: &stop,
@@ -664,18 +655,14 @@ pub(super) fn keep_progress(
         .bot_jobs()
         .progress(
             &job.id,
-            &BotJobProgress {
-                state: run_state,
-                issued: &serde_json::to_string(&issued).unwrap_or_else(|_| "[]".to_owned()),
-                scratchpad: &scratchpad,
-                used_steps: i64::from(end.used.steps),
-                used_tools: i64::from(end.used.tools),
-                used_tokens: i64::from(end.used.tokens),
-                used_ms: i64::try_from(end.used.ms).unwrap_or(i64::MAX),
-                records_checked: i64::from(end.records_checked),
-                has_agent_words: job.has_agent_words || end.steps.iter().any(|s| s.untrusted),
-                now_ms: now,
-            },
+            &super::jobs::progress(
+                end,
+                run_state,
+                &serde_json::to_string(&issued).unwrap_or_else(|_| "[]".to_owned()),
+                &scratchpad,
+                job.has_agent_words,
+                now,
+            ),
         )
         .map_err(AppError::from)?;
     Ok(())
@@ -775,13 +762,7 @@ fn finish(
         failure: shown.failure,
         ..Meta::default()
     };
-    if let Some(written) = &shown.written {
-        meta.written_model = Some(written.model_name.clone());
-        meta.written_cites = written.parts.iter().map(|p| p.cites.clone()).collect();
-    }
-    if let Some(general) = &shown.general {
-        meta.general_model = Some(general.model_name.clone());
-    }
+    meta.answered_by(shown.written.as_ref(), shown.general.as_ref());
     let text = shown_text(shown.written.as_ref())
         .or_else(|| shown.general.as_ref().map(|g| g.text.clone()));
     let (run_state, code) = match &end.outcome {
@@ -838,7 +819,6 @@ fn interrupted(state: &Arc<AppState>, job: &BotJobRow, why: Ended, now: i64) -> 
 /// sound; under the switch of what the user asked to be told about.
 pub(super) fn notify(state: &Arc<AppState>, job: &BotJobRow, finished: bool) {
     use crate::features::notifications::batch::Item;
-    use crate::features::notifications::centre;
     use crate::features::notifications::engine::{Kind, Target};
     use juggler_core::storage::NewNotice;
     let what: String = job.goal.chars().take(60).collect();
@@ -855,16 +835,9 @@ pub(super) fn notify(state: &Arc<AppState>, job: &BotJobRow, finished: bool) {
         detail: "Your background job".to_owned(),
         ..NewNotice::default()
     };
-    let now = crate::commands::now_millis();
-    let told = state
-        .storage
-        .lock()
-        .ok()
-        .and_then(|storage| centre::record(&storage, &notice, now).ok().flatten());
-    if told.is_none() {
+    if !crate::features::notifications::record_new(state, &notice) {
         return;
     }
-    crate::features::notifications::changed(state);
     crate::features::notifications::hand_over(
         state,
         vec![Item {
@@ -887,11 +860,7 @@ pub(super) fn notify(state: &Arc<AppState>, job: &BotJobRow, finished: bool) {
 ///
 /// Storage.
 pub fn stop(state: &Arc<AppState>, job_id: &str) -> AppResult<bool> {
-    let job = {
-        let storage = state.storage.lock().map_err(|_| AppError::StatePoisoned)?;
-        storage.bot_jobs().get(job_id).map_err(AppError::from)?
-    };
-    let Some(job) = job.filter(|j| j.ended_ms.is_none() && j.kind == "background") else {
+    let Some(job) = live_job(state, job_id)? else {
         return Ok(false);
     };
     let _ = super::running::shared().stop(job_id);

@@ -483,6 +483,22 @@ pub fn changed(state: &Arc<AppState>) {
     }
 }
 
+/// `notice` recorded in the model now (told once per key) and, when it
+/// was new, the views told ([`changed`]); whether it was new.
+pub fn record_new(state: &Arc<AppState>, notice: &juggler_core::storage::NewNotice) -> bool {
+    let now = crate::commands::now_millis();
+    let told = state
+        .storage
+        .lock()
+        .ok()
+        .and_then(|storage| centre::record(&storage, notice, now).ok().flatten());
+    if told.is_none() {
+        return false;
+    }
+    changed(state);
+    true
+}
+
 /// AJ-E2501: something the model wrote may become a system notification
 /// (its kind on in Settings, its project and kind not muted, and the
 /// rules every notification keeps: told once, quiet hours, never while

@@ -233,9 +233,7 @@ pub fn answer(
         registry: &registry,
         kind: RunKind::Turn,
         lane: None,
-        on_device: crate::features::ai::models::Engine::named_on_this_computer(
-            status.engine.as_deref(),
-        ),
+        on_device: status.on_this_computer(),
         last_messages: crate::features::conversations::last_messages::enabled(state),
         now_ms: now,
         stop,
@@ -281,13 +279,7 @@ pub fn answer(
         failure: shown.failure,
         ..ask.meta
     };
-    if let Some(written) = &shown.written {
-        meta.written_model = Some(written.model_name.clone());
-        meta.written_cites = written.parts.iter().map(|p| p.cites.clone()).collect();
-    }
-    if let Some(general) = &shown.general {
-        meta.general_model = Some(general.model_name.clone());
-    }
+    meta.answered_by(shown.written.as_ref(), shown.general.as_ref());
     meta.card = card_of(&end);
     let kept = keep_turn(state, ask.question, &ask.linked, &shown, &end, &meta, now)?;
     keep_as(state, &run_id, &kept, &goal, &end);

@@ -75,6 +75,24 @@ pub struct Meta {
     pub card: Option<super::dto::BotCard>,
 }
 
+impl Meta {
+    /// The models that wrote the answer, and each checked sentence's
+    /// cites.
+    pub(super) fn answered_by(
+        &mut self,
+        written: Option<&BotWritten>,
+        general: Option<&BotGeneral>,
+    ) {
+        if let Some(written) = written {
+            self.written_model = Some(written.model_name.clone());
+            self.written_cites = written.parts.iter().map(|p| p.cites.clone()).collect();
+        }
+        if let Some(general) = general {
+            self.general_model = Some(general.model_name.clone());
+        }
+    }
+}
+
 /// A row as kept: no agent words, no then/now marks.
 #[must_use]
 pub fn kept_row(row: &BotRowInfo) -> BotRowInfo {

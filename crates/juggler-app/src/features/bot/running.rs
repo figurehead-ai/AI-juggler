@@ -15,7 +15,7 @@ use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use crate::features::ai::engine::{Draft, Request, Stop};
-use crate::features::ai::run::{AiEngineStatusInfo, AiFailure, Generated, JobModel};
+use crate::features::ai::run::{AiFailure, Generated, JobModel};
 
 use super::model::BotModel;
 
@@ -109,9 +109,7 @@ impl<M: ?Sized> Stoppable<'_, M> {
 }
 
 impl BotModel for Stoppable<'_, dyn BotModel + '_> {
-    fn status(&self) -> AiEngineStatusInfo {
-        self.inner.status()
-    }
+    super::model::inner_model_answers!(inner);
 
     fn generate(&self, request: &Request, stop: &Stop) -> Result<Generated, AiFailure> {
         let both = self.both(stop)?;
@@ -126,14 +124,6 @@ impl BotModel for Stoppable<'_, dyn BotModel + '_> {
     ) -> Result<Generated, AiFailure> {
         let both = self.both(stop)?;
         self.inner.generate_in(request, &both, lane)
-    }
-
-    fn tool_protocol(&self) -> crate::features::ai::engine::ToolProtocol {
-        self.inner.tool_protocol()
-    }
-
-    fn runs_steps(&self) -> bool {
-        self.inner.runs_steps()
     }
 }
 

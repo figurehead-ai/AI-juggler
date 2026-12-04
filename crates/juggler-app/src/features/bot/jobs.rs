@@ -71,6 +71,31 @@ struct IssuedKept<'a> {
     id: &'a str,
 }
 
+/// A run's progress row in `state`: the refs it issued and its notes as
+/// written (JSON), what it used and read, and whether it read agents' words
+/// (now, or `agent_words_before`).
+pub(super) fn progress<'a>(
+    end: &RunEnd,
+    state: &'a str,
+    issued: &'a str,
+    scratchpad: &'a str,
+    agent_words_before: bool,
+    now: i64,
+) -> BotJobProgress<'a> {
+    BotJobProgress {
+        state,
+        issued,
+        scratchpad,
+        used_steps: i64::from(end.used.steps),
+        used_tools: i64::from(end.used.tools),
+        used_tokens: i64::from(end.used.tokens),
+        used_ms: i64::try_from(end.used.ms).unwrap_or(i64::MAX),
+        records_checked: i64::from(end.records_checked),
+        has_agent_words: agent_words_before || end.steps.iter().any(|s| s.untrusted),
+        now_ms: now,
+    }
+}
+
 /// A step as its row.
 #[must_use]
 pub fn step_row(job_id: &str, step: &StepRecord, at_ms: i64) -> BotStepRow {
@@ -170,18 +195,14 @@ pub fn keep_run(
     }
     repo.progress(
         id,
-        &BotJobProgress {
-            state: "running",
-            issued: &serde_json::to_string(&issued).unwrap_or_else(|_| "[]".to_owned()),
-            scratchpad: "[]",
-            used_steps: i64::from(end.used.steps),
-            used_tools: i64::from(end.used.tools),
-            used_tokens: i64::from(end.used.tokens),
-            used_ms: i64::try_from(end.used.ms).unwrap_or(i64::MAX),
-            records_checked: i64::from(end.records_checked),
-            has_agent_words: end.steps.iter().any(|s| s.untrusted),
-            now_ms: now,
-        },
+        &progress(
+            end,
+            "running",
+            &serde_json::to_string(&issued).unwrap_or_else(|_| "[]".to_owned()),
+            "[]",
+            false,
+            now,
+        ),
     )
     .map_err(AppError::from)?;
     let (run_state, outcome) = ended(&end.outcome);

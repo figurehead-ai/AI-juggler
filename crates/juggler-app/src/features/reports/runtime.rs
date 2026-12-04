@@ -106,9 +106,7 @@ impl Drafter for AgentDrafter<'_> {
             registry: &registry,
             kind: RunKind::Background,
             lane: Some(self.lane),
-            on_device: crate::features::ai::models::Engine::named_on_this_computer(
-                status.engine.as_deref(),
-            ),
+            on_device: status.on_this_computer(),
             last_messages: crate::features::conversations::last_messages::enabled(self.state),
             now_ms: self.now_ms,
             stop: &stop,
