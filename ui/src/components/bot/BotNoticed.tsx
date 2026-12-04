@@ -88,7 +88,7 @@ function NoticedRow({ item, onForget, onSaved }: { item: LearningInfo["items"][n
           {open.card?.card === "report_prefs" ? (
             <BotReportCard changes={open.card.changes} labels={open.card.labels} edit={open.edit} onClose={() => setOpen(null)} onSaved={onSaved} />
           ) : (
-            <p className="text-meta text-muted" role="status">{NOTICED.noRule}</p>
+            <output className="block text-meta text-muted">{NOTICED.noRule}</output>
           )}
         </div>
       )}

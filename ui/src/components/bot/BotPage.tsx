@@ -109,9 +109,13 @@ export function BotPage({ onBack }: { onBack: () => void }): JSX.Element {
   const reports = reportsState(useAiJobs()).shown && ready;
   // A reply asked from the Reports topic is answered in the conversation.
   const asking = bot.pending !== null;
-  useEffect(() => {
+  // Adjusted while rendering (no effect): the moment a reply is asked from
+  // the Reports topic, the conversation shows.
+  const [wasAsking, setWasAsking] = useState(asking);
+  if (asking !== wasAsking) {
+    setWasAsking(asking);
     if (asking && tab === "reports") setTab("conversation");
-  }, [asking, tab]);
+  }
   useEffect(() => {
     pageOpened();
     const toMemory = () => setTab("memory");

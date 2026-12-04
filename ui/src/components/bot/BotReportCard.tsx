@@ -46,7 +46,8 @@ const ICON: Record<string, (props: SVGProps<SVGSVGElement>) => JSX.Element> = {
 };
 
 type Json = Record<string, unknown>;
-const obj = (value: unknown): Json => (typeof value === "object" && value !== null ? (value as Json) : {});
+const isJson = (value: unknown): value is Json => typeof value === "object" && value !== null && !Array.isArray(value);
+const obj = (value: unknown): Json => (isJson(value) ? value : {});
 const strings = (value: unknown): string[] => (Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : []);
 
 /** One change's own controls (Change…): what the slot can be set to. */

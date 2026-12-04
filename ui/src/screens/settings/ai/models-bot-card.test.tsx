@@ -11,6 +11,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { forgetSharedReads } from "../../../lib/shared-read";
+import { detailOf } from "../../../test/fixtures";
 import { resetEngineView } from "../../../lib/bot-engine";
 import { STATES, engine, jobs, seedModels, type ModelsState } from "../../../preview/ai-models";
 import { ModelsPane } from "./ModelsPane";
@@ -63,7 +64,10 @@ describe("AJ-E3826 R1: the Bot's AI card", () => {
     expect(line.textContent).toBe("What Bot remembers · see, edit or forget it in Bot");
     const screens: string[] = [];
     let memories = 0;
-    const onScreen = (event: Event) => screens.push((event as CustomEvent<{ id: string }>).detail.id);
+    const onScreen = (event: Event) => {
+      const detail = detailOf(event);
+      if (typeof detail === "object" && detail !== null && "id" in detail && typeof detail.id === "string") screens.push(detail.id);
+    };
     const onMemories = () => { memories += 1; };
     window.addEventListener("aij:open-screen", onScreen);
     window.addEventListener("aij:bot-memories", onMemories);
