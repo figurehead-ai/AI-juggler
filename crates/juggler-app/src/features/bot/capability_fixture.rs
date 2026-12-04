@@ -643,11 +643,11 @@ mod tests {
         assert!(lines("alerts").contains("Usage warnings needing you: 1"));
         let backups = lines("backups");
         assert!(
-            backups.contains("kept (Undo works from them): 2, 3 MB"),
+            backups.contains("kept (Undo works from them): 2, taking 3 MB"),
             "{backups}"
         );
         assert!(
-            backups.contains("more than a day ago: 1, 1 MB"),
+            backups.contains("more than a day ago: 1, taking 1 MB"),
             "{backups}"
         );
         // Nothing of the sign-in but the App's name, anywhere Bot reads.

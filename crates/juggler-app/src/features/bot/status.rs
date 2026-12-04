@@ -434,12 +434,12 @@ fn backups(state: &Arc<AppState>, now_ms: i64) -> Vec<String> {
     let about = if b.exact { "" } else { "at most " };
     vec![
         format!(
-            "- Move backups kept (Undo works from them): {}, {about}{}",
+            "- Move backups kept (Undo works from them): {}, taking {about}{}",
             b.count,
             size(b.bytes)
         ),
         format!(
-            "- Of them, made more than a day ago: {}, {about}{}",
+            "- Of them, made more than a day ago: {}, taking {about}{}",
             b.old_count,
             size(b.old_bytes)
         ),

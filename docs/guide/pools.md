@@ -26,8 +26,8 @@ project · all sessions**.
 
 ## Make a pool
 
-**Pools › New pool** opens one guided setup. Its steps are listed at the
-left in three groups, each with what it's set to under its name ("Who
+To make a pool, open **Pools** and choose **New pool**: one guided setup
+opens. Its steps are listed at the left in three groups, each with what it's set to under its name ("Who
 leads · Claude's next session"). The form is in the middle. At the right,
 a live preview draws the team as its diagram will look, with a row for
 each choice (Where, Who's in, Lead, Roles, Messages, On their own);

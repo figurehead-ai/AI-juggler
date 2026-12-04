@@ -635,5 +635,24 @@ fn a_rewording_that_changes_the_kind_is_told_apart() {
     assert!(keeps_meaning(
         &[part("There are no apps to sign in.")],
         &count
+    )); // A state the kind doesn't record, said as a fact without code's
+    // "doesn't record", changes what code's sentence means.
+    world.listed = Some(Listed {
+        of: Of::Signins,
+        total: 1,
+        names: vec!["team-a".to_owned()],
+        stuck: 0,
+        rows: Vec::new(),
+    });
+    let stuck = counted("How many sign-ins are stuck?", &world);
+    assert!(
+        stuck.sentence.contains("doesn't record"),
+        "{}",
+        stuck.sentence
+    );
+    assert!(!keeps_meaning(
+        &[part("None of your 1 app to sign in is stuck.")],
+        &stuck
     ));
+    assert!(keeps_meaning(&[part(&stuck.sentence)], &stuck));
 }

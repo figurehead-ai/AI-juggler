@@ -960,7 +960,13 @@ pub fn keeps_meaning(parts: &[BotWrittenPart], count: &Count) -> bool {
         .map(|p| p.text.to_lowercase())
         .collect::<Vec<_>>()
         .join(" ");
-    nouns.is_empty() || nouns.iter().any(|n| said.contains(n.as_str()))
+    // J22's follow-up (the third gate's read): "None of your 2 running
+    // subagents is stuck" without code's "AI Juggler doesn't record that"
+    // states a fact Bot doesn't hold.
+    let unrecorded = [("doesn't record", "record"), ("erfasst das", "erfasst")]
+        .iter()
+        .all(|(code_says, reply_says)| !code.contains(code_says) || said.contains(reply_says));
+    unrecorded && (nouns.is_empty() || nouns.iter().any(|n| said.contains(n.as_str())))
 }
 
 /// Checks a reply to a count: every number one code counted, every quoted
