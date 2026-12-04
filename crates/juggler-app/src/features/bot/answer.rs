@@ -793,13 +793,7 @@ fn decide_with_facts(
     asked: &Asked<'_>,
     decide: &dyn Fn(&crate::features::ai::engine::Draft) -> Decided,
 ) -> Decided {
-    // A name the reads themselves gave (a pool message's sender) may be
-    // said: it rests on them.
-    let read_words = asked.extra.join("\n").to_lowercase();
-    let names: Vec<String> = general::record_names(asked.world, asked.question)
-        .into_iter()
-        .filter(|name| !(asked.from_reads && read_words.contains(&name.to_lowercase())))
-        .collect();
+    let names = names_held(asked);
     let Some(parts) = written::parse(draft) else {
         return decide(draft);
     };
@@ -1048,13 +1042,7 @@ pub fn answer(model: &dyn BotModel, asked: &Asked<'_>) -> Answer {
         unchecked(&mut answer);
         return answer;
     }
-    // A name the reads themselves gave (a pool message's sender) may be
-    // said: it rests on them.
-    let read_words = asked.extra.join("\n").to_lowercase();
-    let names: Vec<String> = general::record_names(asked.world, asked.question)
-        .into_iter()
-        .filter(|name| !(asked.from_reads && read_words.contains(&name.to_lowercase())))
-        .collect();
+    let names = names_held(asked);
     let mut claim = general::guard(&text, &names);
     // D-160: a time, date, memory size or CPU share it states is one the
     // facts hold; a made-up one is never shown.
@@ -1135,6 +1123,17 @@ fn made_up(text: &str, asked: &Asked<'_>) -> bool {
     asked.environment.is_some_and(|env| {
         super::environment::check(text, env, asked.question, &also_of(asked.extra)).is_err()
     })
+}
+
+/// The records' names a reply may not state as general words: every
+/// record's but a name the reads themselves gave (a pool message's
+/// sender), which rests on them.
+fn names_held(asked: &Asked<'_>) -> Vec<String> {
+    let read_words = asked.extra.join("\n").to_lowercase();
+    general::record_names(asked.world, asked.question)
+        .into_iter()
+        .filter(|name| !(asked.from_reads && read_words.contains(&name.to_lowercase())))
+        .collect()
 }
 
 /// The times of day and percentages code's planned reads stated (the

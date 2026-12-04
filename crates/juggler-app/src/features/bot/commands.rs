@@ -541,18 +541,7 @@ fn ask_turn(
         // queued, in this same hold.
         let about: Vec<(super::dto::BotRowKind, String)> =
             rows.iter().map(|r| (r.kind, r.id.clone())).collect();
-        let _ = state.world.write(
-            state,
-            &storage,
-            &crate::features::ai::world::link::turn_batch(
-                &kept.id,
-                &kept.topic,
-                &about,
-                world.now_ms,
-            ),
-            world.now_ms,
-        );
-        state.world.flush_uses(&storage, world.now_ms);
+        super::run_turn::in_world(state, &storage, &kept, &about, world.now_ms);
         kept
     };
     if let Some(run) = &run_id {

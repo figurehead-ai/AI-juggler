@@ -161,6 +161,58 @@ fn plain(text: &str) -> String {
         .join("\n")
 }
 
+/// The reads a question names itself: how Bot reports (a preference in
+/// the user's words drafted by code, ADR-0042 §6.2, or how they are set),
+/// the settings, a pool's messages.
+fn read_reads(question: &str, reading: &Reading, chips: &[Issued]) -> Vec<Call> {
+    let call = |tool: &'static str, args: Value| Call { tool, args };
+    let mut out = Vec::new();
+    if super::agent::asked::about_reports(question) {
+        out.push(match report_pref(question) {
+            Some((slot, value)) => call(
+                "draft_report_prefs",
+                json!({ "slot": slot, "subject": "", "value": value }),
+            ),
+            None => call("report_prefs", json!({})),
+        });
+    }
+    if super::agent::asked::about_settings(question) {
+        out.push(call("settings_read", json!({ "area": "all" })));
+    }
+    if super::agent::asked::about_messages(question) {
+        if let Some(at) = chips.iter().position(|c| c.kind == RefKind::Pool) {
+            out.push(call("pool_messages", json!({ "pool": chip_handle(at) })));
+        } else {
+            // "My pool": looked for by the words, else the first (`run`).
+            out.push(call(
+                "search_records",
+                json!({ "query": query_of(reading), "kinds": ["pool"], "limit": 1 }),
+            ));
+            out.push(call("pool_messages", json!({ "pool": "r1" })));
+        }
+    }
+    out
+}
+
+/// Each chip's own read: a post's `feed_item`, a session's record and
+/// turns, any other's record.
+fn chip_reads(chips: &[Issued]) -> Vec<Call> {
+    let mut out = Vec::new();
+    for (at, chip) in chips.iter().enumerate() {
+        let handle = chip_handle(at);
+        let call = |tool: &'static str, args: Value| Call { tool, args };
+        match chip.kind {
+            RefKind::FeedItem => out.push(call("feed_item", json!({ "ref": handle }))),
+            RefKind::Session => {
+                out.push(call("get_record", json!({ "ref": handle })));
+                out.push(call("session_turns", json!({ "ref": handle, "last": 6 })));
+            }
+            _ => out.push(call("get_record", json!({ "ref": handle }))),
+        }
+    }
+    out
+}
+
 /// A report preference in the user's own words, read by code: its slot
 /// and the draft tool's value ("keep my reports short" → length short;
 /// "more on failures" → emphasis; "at most 4 a day" → the daily cap).
@@ -239,16 +291,8 @@ pub fn plan(question: &str, reading: &Reading, chips: &[Issued]) -> Option<Plan>
     }
     let mut calls: Vec<Call> = Vec::new();
     let mut push = |tool: &'static str, args: Value| calls.push(Call { tool, args });
-    for (at, chip) in chips.iter().enumerate() {
-        let handle = chip_handle(at);
-        match chip.kind {
-            RefKind::FeedItem => push("feed_item", json!({ "ref": handle })),
-            RefKind::Session => {
-                push("get_record", json!({ "ref": handle }));
-                push("session_turns", json!({ "ref": handle, "last": 6 }));
-            }
-            _ => push("get_record", json!({ "ref": handle })),
-        }
+    for call in chip_reads(chips) {
+        push(call.tool, call.args);
     }
     if how_to {
         push("guide", json!({ "query": question }));
@@ -260,32 +304,8 @@ pub fn plan(question: &str, reading: &Reading, chips: &[Issued]) -> Option<Plan>
             from_reads: true,
         });
     }
-    // ADR-0042 §6.2, planned: how Bot reports, as the user said it, drafted
-    // by code for the card (only the user's Save writes); a question about
-    // the reports reads how they are set.
-    if super::agent::asked::about_reports(question) {
-        match report_pref(question) {
-            Some((slot, value)) => push(
-                "draft_report_prefs",
-                json!({ "slot": slot, "subject": "", "value": value }),
-            ),
-            None => push("report_prefs", json!({})),
-        }
-    }
-    if super::agent::asked::about_settings(question) {
-        push("settings_read", json!({ "area": "all" }));
-    }
-    if super::agent::asked::about_messages(question) {
-        let pool = chips.iter().position(|c| c.kind == RefKind::Pool);
-        if let Some(at) = pool {
-            push("pool_messages", json!({ "pool": chip_handle(at) }));
-        } else {
-            push(
-                "search_records",
-                json!({ "query": query_of(reading), "kinds": ["pool"], "limit": 1 }),
-            );
-            push("pool_messages", json!({ "pool": "r1" }));
-        }
+    for call in read_reads(question, reading, chips) {
+        push(call.tool, call.args);
     }
     if reading.usage.is_some() {
         push("account_usage", json!({}));

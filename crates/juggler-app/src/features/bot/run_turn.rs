@@ -370,14 +370,27 @@ fn keep_turn(
         .filter(|_| shown.outcome == BotOutcome::Answered)
         .map(|r| (r.kind, r.id.clone()))
         .collect();
+    in_world(state, &storage, &kept, &about, now);
+    Ok(kept)
+}
+
+/// The turn in the world model, part of its topic, about the records its
+/// answer rested on (ADR-0038 §5); then the uses its context queued, in
+/// the same hold.
+pub(super) fn in_world(
+    state: &Arc<AppState>,
+    storage: &juggler_core::storage::Storage,
+    kept: &juggler_core::storage::memory::Turn,
+    about: &[(super::dto::BotRowKind, String)],
+    now: i64,
+) {
     let _ = state.world.write(
         state,
-        &storage,
-        &crate::features::ai::world::link::turn_batch(&kept.id, &kept.topic, &about, now),
+        storage,
+        &crate::features::ai::world::link::turn_batch(&kept.id, &kept.topic, about, now),
         now,
     );
-    state.world.flush_uses(&storage, now);
-    Ok(kept)
+    state.world.flush_uses(storage, now);
 }
 
 /// The run kept with its steps beside its turn (§6.1); a failure to keep
