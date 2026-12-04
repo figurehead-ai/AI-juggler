@@ -459,6 +459,12 @@ fn ask_turn(
         .map(|found| found.rows.clone())
         .unwrap_or_default();
     keep_in_meta(&mut meta, &answered);
+    // A report preference code drafted from the user's words is the
+    // turn's card (ADR-0042 §6.2): only the user's Save writes it.
+    if let Some(crate::features::ai::tools::ConfirmDraft::ReportPrefs { changes }) = &planned.draft
+    {
+        meta.card = super::report_card::card(changes.clone());
+    }
     let run_id = (!planned.steps.is_empty()).then(|| super::jobs::fresh_id(world.now_ms));
     if let Some(run) = &run_id {
         meta.looked = Some(super::dto::BotLooked {

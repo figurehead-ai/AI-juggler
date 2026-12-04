@@ -189,3 +189,18 @@ fn picks_stay_inside_the_narrowed_set() {
         ["search_records", "session_turns", "session_turns"]
     );
 }
+
+/// ADR-0042 §6.2, planned: a report preference in the user's words is
+/// drafted by code for the card; a question about reports reads them.
+#[test]
+fn a_report_preference_is_drafted_by_code() {
+    let short = plan_of("Keep my reports short.").unwrap();
+    assert_eq!(short.calls[0].tool, "draft_report_prefs");
+    assert_eq!(short.calls[0].args["value"], "short");
+    assert!(short.from_reads);
+    assert_eq!(
+        plan_of("More on failures in my reports").unwrap().calls[0].args["value"],
+        "more failures"
+    );
+    assert_eq!(tools("What did the last report say?"), ["report_prefs"]);
+}

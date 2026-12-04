@@ -335,6 +335,18 @@ const STOP: &[&str] = &[
     "something",
     "everything",
     "list",
+    // The capability matrix's run (2026-12-03): "Find the session called
+    // web." looked for "find called web", "Zeige meine pools." for "zeige
+    // meine".
+    "find",
+    "called",
+    "named",
+    "zeige",
+    "zeig",
+    "meine",
+    "mein",
+    "liste",
+    "finde",
     "give",
     "get",
     "got",

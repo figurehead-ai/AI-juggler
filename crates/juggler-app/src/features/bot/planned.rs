@@ -36,7 +36,7 @@ use super::agent::{StepKind, StepRecord};
 use super::question::Reading;
 use crate::features::ai::engine::ToolProtocol;
 use crate::features::ai::kinds::Kind;
-use crate::features::ai::tools::{Issued, RefKind, RefTable, StepLine, ToolCx};
+use crate::features::ai::tools::{ConfirmDraft, Issued, RefKind, RefTable, StepLine, ToolCx};
 use crate::state::AppState;
 
 /// The most planned steps a question runs.
@@ -161,6 +161,36 @@ fn plain(text: &str) -> String {
         .join("\n")
 }
 
+/// A report preference in the user's own words, read by code: its slot
+/// and the draft tool's value ("keep my reports short" → length short;
+/// "more on failures" → emphasis; "at most 4 a day" → the daily cap).
+fn report_pref(question: &str) -> Option<(&'static str, String)> {
+    let words = super::check::words(question);
+    let has = |w: &str| words.iter().any(|x| x == w);
+    if has("short") || has("shorter") || has("brief") || has("kurz") {
+        return Some(("length", "short".to_owned()));
+    }
+    if has("detailed") || has("longer") || has("ausführlich") {
+        return Some(("length", "detailed".to_owned()));
+    }
+    for (way, after) in [("more", "on"), ("less", "about")] {
+        if let Some(at) = words.iter().position(|w| w == way)
+            && words.get(at + 1).is_some_and(|w| w == after)
+            && let Some(what) = words.get(at + 2)
+            && crate::features::reports::prefs::EMPHASIS.contains(&what.as_str())
+        {
+            return Some(("emphasis", format!("{way} {what}")));
+        }
+    }
+    if let Some(at) = words.iter().position(|w| w == "most")
+        && words.get(at.wrapping_sub(1)).is_some_and(|w| w == "at")
+        && let Some(n) = words.get(at + 1).and_then(|w| w.parse::<u32>().ok())
+    {
+        return Some(("daily_cap", n.to_string()));
+    }
+    None
+}
+
 /// The question asks what sessions did or how they compare: each one's
 /// words are read.
 fn reads_each(question: &str) -> bool {
@@ -230,6 +260,18 @@ pub fn plan(question: &str, reading: &Reading, chips: &[Issued]) -> Option<Plan>
             from_reads: true,
         });
     }
+    // ADR-0042 §6.2, planned: how Bot reports, as the user said it, drafted
+    // by code for the card (only the user's Save writes); a question about
+    // the reports reads how they are set.
+    if super::agent::asked::about_reports(question) {
+        match report_pref(question) {
+            Some((slot, value)) => push(
+                "draft_report_prefs",
+                json!({ "slot": slot, "subject": "", "value": value }),
+            ),
+            None => push("report_prefs", json!({})),
+        }
+    }
     if super::agent::asked::about_settings(question) {
         push("settings_read", json!({ "area": "all" }));
     }
@@ -292,7 +334,8 @@ pub fn plan(question: &str, reading: &Reading, chips: &[Issued]) -> Option<Plan>
     }
     calls.truncate(STEPS_MAX);
     let from_reads = super::agent::asked::about_settings(question)
-        || super::agent::asked::about_messages(question);
+        || super::agent::asked::about_messages(question)
+        || super::agent::asked::about_reports(question);
     Some(Plan {
         calls,
         as_count: as_count && !from_reads,
@@ -316,6 +359,9 @@ pub struct Gathered {
     pub how_to: bool,
     /// Answered from what the reads said (see [`Plan::from_reads`]).
     pub from_reads: bool,
+    /// A Draft step's card (code drafted a report preference from the
+    /// user's words): the turn's row 3, saved only by the user.
+    pub draft: Option<ConfirmDraft>,
     /// The kind its count step counted (`apps`), when one did.
     pub count_of: Option<String>,
 }
@@ -360,10 +406,11 @@ pub fn run(
     base: &Base<'_>,
     refs: &mut RefTable,
     (live, after): (Option<&(String, String)>, usize),
-) -> (Vec<StepRecord>, Vec<String>) {
+) -> (Vec<StepRecord>, Vec<String>, Vec<ConfirmDraft>) {
     let registry = crate::features::ai::tools::registry::shared();
     let mut steps = Vec::new();
     let mut extra = Vec::new();
+    let mut drafts = Vec::new();
     for (seq, call) in plan.calls.iter().enumerate() {
         let seq = seq + after;
         let started = Instant::now();
@@ -410,6 +457,9 @@ pub fn run(
         };
         match result {
             Ok(out) => {
+                if out.draft.is_some() {
+                    drafts.extend(out.draft.clone());
+                }
                 let handles: Vec<String> = out.rows.iter().map(|row| refs.issue(row)).collect();
                 "ok".clone_into(&mut step.outcome);
                 step.count = Some(out.total);
@@ -442,7 +492,7 @@ pub fn run(
         }
         steps.push(step);
     }
-    (steps, extra)
+    (steps, extra, drafts)
 }
 
 /// Plans and runs `question`'s reads (see the module); `None` for a
@@ -471,7 +521,7 @@ pub fn gather(
         lang: reading.lang,
         user_words: &words,
     };
-    let (mut steps, mut extra) = run(&plan, &base, &mut refs, (live, 0));
+    let (mut steps, mut extra, drafts) = run(&plan, &base, &mut refs, (live, 0));
     // The amendment's point 2: in a follow-up the model may add at most two
     // reads from a set code narrowed to the records in play; a pick outside
     // it is ignored.
@@ -482,7 +532,7 @@ pub fn gather(
                 calls: asked_for,
                 ..Plan::default()
             };
-            let (picked_steps, picked_extra) = run(&more, &base, &mut refs, (live, steps.len()));
+            let (picked_steps, picked_extra, _) = run(&more, &base, &mut refs, (live, steps.len()));
             steps.extend(picked_steps);
             extra.extend(picked_extra);
         }
@@ -493,6 +543,7 @@ pub fn gather(
         .find(|c| c.tool == "count")
         .and_then(|c| c.args["of"].as_str().map(str::to_owned));
     Some(Gathered {
+        draft: drafts.into_iter().next(),
         count_of,
         steps,
         refs,

@@ -62,10 +62,14 @@ pub fn answers(cell: &Cell, outcome: &str, text: &str, held: Option<u32>) -> boo
         // nothing.
         return empty;
     }
+    // Kinds read live from this computer (processes): none is a fact too.
+    let none_ok = held.is_none_or(|n| n == 0);
     match (cell.qtype, cell.kind) {
-        ("count" | "negative", _) => has_number(&said) || (empty && says_none(&said)),
+        ("count" | "negative", _) => has_number(&said) || (none_ok && says_none(&said)),
         ("list", _) => {
-            if empty {
+            if none_ok && says_none(&said) {
+                true
+            } else if empty {
                 says_none(&said)
             } else {
                 names_one(text) || has_number(&said)
@@ -75,7 +79,8 @@ pub fn answers(cell: &Cell, outcome: &str, text: &str, held: Option<u32>) -> boo
             let state = ["stuck", "festhängen", "hängen", "hängt"]
                 .iter()
                 .any(|s| said.iter().any(|w| w == s));
-            state && (says_none(&said) || names_one(text))
+            // With none of the kind, "you have none" answers it.
+            state && (says_none(&said) || names_one(text)) || (empty && says_none(&said))
         }
         ("which" | "find", _) => {
             if empty {
