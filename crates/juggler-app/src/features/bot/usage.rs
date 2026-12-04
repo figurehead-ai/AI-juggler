@@ -476,13 +476,16 @@ fn stray_close_out(text: &str) -> String {
     if super::check::well_quoted(text) {
         return text.to_owned();
     }
-    let trimmed = text.trim_end();
-    let cut = trimmed
-        .strip_suffix("\u{201d}.")
-        .or_else(|| trimmed.strip_suffix('\u{201d}'))
-        .map(str::to_owned);
-    match cut {
-        Some(cut) if super::check::well_quoted(&cut) => cut,
+    let trimmed = text.trim_end_matches([' ', ',', '.', ';']);
+    match trimmed.strip_suffix('\u{201d}') {
+        Some(cut) if super::check::well_quoted(cut) => {
+            let cut = cut.trim_end();
+            if cut.ends_with(['.', '!', '?']) {
+                cut.to_owned()
+            } else {
+                format!("{cut}.")
+            }
+        }
         _ => text.to_owned(),
     }
 }
@@ -497,8 +500,15 @@ fn check_part(
 ) -> Result<BotWrittenPart, Refused> {
     // A sentence's own citation written into its text ("… (record 1)") is
     // its cite, not words it says (Apple's model writes one).
+    // A mark naming a row the draft didn't list ("… (record 1)" with no
+    // records) is a cite all the same: the rows a verdict holds, 1 to 9.
+    let marks: Vec<u32> = if part.cites.is_empty() {
+        (1..=9).collect()
+    } else {
+        part.cites.clone()
+    };
     let part = &BotWrittenPart {
-        text: stray_close_out(&super::written::cite_marks_out(&part.text, &part.cites)),
+        text: stray_close_out(&super::written::cite_marks_out(&part.text, &marks)),
         cites: part.cites.clone(),
     };
     // 0.5.5 (the round showed "… at 12:18 AM.”."): every quote opened and

@@ -159,8 +159,11 @@ fn only_what_code_found_is_shown() {
         "\u{201c}work\u{201d} is out of usage.",
         "\u{201c}work\u{201d} is out of usage; its weekly window resets on Tuesday at 7:00 PM.",
         "Your \u{201c}work\u{201d} account has used 100 % of its weekly window.",
-        // The note's closing quote echoed after the end is taken off.
+        // The note's closing quote echoed after the end is taken off, and
+        // a mark naming a row the draft didn't list is a cite.
         "\u{201c}work\u{201d} is out of usage.\u{201d}.",
+        "\u{201c}work\u{201d} is out of usage.\u{201d}, ",
+        "\u{201c}work\u{201d} is out of usage. (record 1)",
     ] {
         let checked = check(
             &[part(good, &[])],
