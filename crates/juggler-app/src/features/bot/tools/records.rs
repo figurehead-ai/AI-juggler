@@ -218,19 +218,25 @@ impl TypedTool for GetRecord {
         if issued.kind == RefKind::FeedItem {
             return super::feed::item_output(&issued.id, cx);
         }
-        let world = cx.reads.world()?;
-        let one = |kind: BotRowKind, rows: &[BotRowInfo]| {
-            let row = rows.iter().find(|row| row.id == issued.id).cloned();
+        // 0.5.5: one record by its id reads that record (the service reads
+        // it alone where it can), never every session.
+        let one = |kind: BotRowKind| -> Result<ToolOutput, ToolError> {
+            let row = cx.reads.record(issued.kind, &issued.id)?;
             let row = row.unwrap_or_else(|| BotRowInfo {
                 gone: true,
                 ..empty_row(kind, issued.id.clone(), issued.name.clone())
             });
-            page_of(vec![row], 1, line.clone())
+            Ok(page_of(vec![row], 1, line.clone()))
         };
+        match issued.kind {
+            RefKind::Session => return one(BotRowKind::Session),
+            RefKind::Task => return one(BotRowKind::Task),
+            RefKind::Account => return one(BotRowKind::Account),
+            _ => {}
+        }
+        let world = cx.reads.world()?;
         Ok(match issued.kind {
-            RefKind::Session => one(BotRowKind::Session, &world.sessions),
-            RefKind::Task => one(BotRowKind::Task, &world.tasks),
-            RefKind::Account => one(BotRowKind::Account, &world.accounts),
+            RefKind::Session | RefKind::Task | RefKind::Account => ToolOutput::default(),
             RefKind::Memory => {
                 let memories = cx.reads.memories("")?;
                 let row = memories

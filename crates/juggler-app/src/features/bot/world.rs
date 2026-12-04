@@ -287,6 +287,101 @@ pub fn session_row<S: BuildHasher>(
     }
 }
 
+/// A task's row: its pool by the name on screen, its project, its need
+/// by Home's rule.
+fn task_row<S: BuildHasher, T: BuildHasher>(
+    task: &juggler_core::storage::Task,
+    (pools, projects): (
+        &HashMap<String, (String, Option<String>), S>,
+        &HashMap<String, String, T>,
+    ),
+    task_needs: &HashMap<String, &'static str>,
+    removed: &mut Vec<String>,
+) -> BotRowInfo {
+    let (title, name_hidden) = guarded_into(&task.title, removed);
+    let (pool, pool_project) = pools.get(&task.pool_id).cloned().unwrap_or_default();
+    let project_id = task.project.clone().or(pool_project);
+    BotRowInfo {
+        name_hidden,
+        state: Some(task_state(task.status)),
+        need: task_needs.get(&task.id).copied(),
+        at_ms: Some(task.updated_at),
+        project: project_id.as_ref().and_then(|id| projects.get(id).cloned()),
+        project_id,
+        pool: Some(pool).filter(|p| !p.is_empty()),
+        pool_id: Some(task.pool_id.clone()),
+        holder: task
+            .assignee_name
+            .clone()
+            .map(|h| guarded_into(&h, removed).0)
+            .filter(|h: &String| !h.is_empty()),
+        blocked_by: u32::try_from(task.blocked_by.len()).ok().filter(|&n| n > 0),
+        ..empty_row(BotRowKind::Task, task.id.clone(), title)
+    }
+}
+
+/// 0.5.5: one task's row by its id, read alone (its pool's and project's
+/// names, its need), as [`gather`] makes it. `None`: no such task.
+#[must_use]
+pub fn task_one(state: &Arc<AppState>, id: &str) -> Option<BotRowInfo> {
+    let task_needs = task_needs(state);
+    let (task, projects, pools) = {
+        let storage = state.storage.lock().ok()?;
+        (
+            storage.tasks().get(id).ok()??,
+            storage.projects().list().unwrap_or_default(),
+            crate::features::pools::shown_pools(&storage).unwrap_or_default(),
+        )
+    };
+    let mut removed = Vec::new();
+    let (projects, _) = projects_named(projects, &mut removed);
+    let pools: HashMap<String, (String, Option<String>)> = pools
+        .into_iter()
+        .filter(|(p, _)| p.id == task.pool_id)
+        .map(|(p, shown)| {
+            (
+                p.id,
+                (
+                    guarded_into(&shown, &mut removed).0,
+                    p.project.map(|id| id.to_string()),
+                ),
+            )
+        })
+        .collect();
+    Some(task_row(
+        &task,
+        (&pools, &projects),
+        &task_needs,
+        &mut removed,
+    ))
+}
+
+/// 0.5.5 (AJ-E3805 R7's finding: `get_record` read every session the app
+/// holds, 2,007 rows on the 5,000-event fixture, for one id): one stored
+/// session's row by its id, read alone through the session list's own
+/// read (`sessions::list::instances_of`: its joins, its runtime's words,
+/// its title) and named by [`session_row`]. `None`: no stored session has
+/// that id (a session AI Juggler didn't start is in the snapshot only).
+#[must_use]
+pub fn session_one(state: &Arc<AppState>, id: &str) -> Option<BotRowInfo> {
+    let now_ms = state.notifier.clock().now;
+    let (record, projects) = {
+        let storage = state.storage.lock().ok()?;
+        (
+            storage
+                .sessions()
+                .get(&juggler_core::model::SessionId::new(id))
+                .ok()?,
+            storage.projects().list().unwrap_or_default(),
+        )
+    };
+    let rows = crate::features::sessions::list::instances_of(state, vec![record]).ok()?;
+    let mut removed = Vec::new();
+    let (projects, _) = projects_named(projects, &mut removed);
+    rows.first()
+        .map(|row| session_row(row, &projects, now_ms, &mut removed))
+}
+
 /// 0.5.2 G45 (RW1 W3): a session AI Juggler didn't start (`sessions::seen`:
 /// one started in the user's own terminal, a Codex thread, a Claude app's
 /// session), by its key where a session id goes, named and in the state
@@ -472,28 +567,7 @@ pub fn gather(state: &Arc<AppState>) -> AppResult<World> {
     );
     let tasks = tasks
         .into_iter()
-        .map(|task| {
-            let (title, name_hidden) = guarded_into(&task.title, &mut removed);
-            let (pool, pool_project) = pools.get(&task.pool_id).cloned().unwrap_or_default();
-            let project_id = task.project.clone().or(pool_project);
-            BotRowInfo {
-                name_hidden,
-                state: Some(task_state(task.status)),
-                need: task_needs.get(&task.id).copied(),
-                at_ms: Some(task.updated_at),
-                project: project_id.as_ref().and_then(|id| projects.get(id).cloned()),
-                project_id,
-                pool: Some(pool).filter(|p| !p.is_empty()),
-                pool_id: Some(task.pool_id.clone()),
-                holder: task
-                    .assignee_name
-                    .clone()
-                    .map(|h| guarded_into(&h, &mut removed).0)
-                    .filter(|h| !h.is_empty()),
-                blocked_by: u32::try_from(task.blocked_by.len()).ok().filter(|&n| n > 0),
-                ..empty_row(BotRowKind::Task, task.id.clone(), title)
-            }
-        })
+        .map(|task| task_row(&task, (&pools, &projects), &task_needs, &mut removed))
         .collect();
     let accounts = accounts
         .into_iter()

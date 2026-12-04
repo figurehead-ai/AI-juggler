@@ -119,6 +119,25 @@ pub trait Reads: Send + Sync {
     /// D-160's `machine_status`: how this computer is doing now.
     fn machine(&self) -> MachineStatus;
 
+    /// One record of `kind` by its id, read alone where the service can
+    /// (0.5.5: a record tool reads only what it needs); by default from
+    /// [`Self::world`]'s snapshot. `None`: no such record now.
+    ///
+    /// # Errors
+    ///
+    /// The records can't be read.
+    fn record(&self, kind: super::RefKind, id: &str) -> Result<Option<Row>, ToolError> {
+        let world = self.world()?;
+        let rows = match kind {
+            super::RefKind::Session => &world.sessions,
+            super::RefKind::Task => &world.tasks,
+            super::RefKind::Account => &world.accounts,
+            super::RefKind::Pool => &world.pools,
+            _ => return Ok(None),
+        };
+        Ok(rows.iter().find(|row| row.id == id).cloned())
+    }
+
     /// Something the user told Bot to remember, as rows: current records
     /// only, untrusted ones never (ADR-0037 §4's retriever).
     ///

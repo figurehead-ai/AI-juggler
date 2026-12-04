@@ -66,6 +66,22 @@ impl Reads for Counted<'_> {
         Ok(world)
     }
 
+    fn record(
+        &self,
+        kind: crate::features::ai::tools::RefKind,
+        id: &str,
+    ) -> Result<Option<Row>, ToolError> {
+        // A record read alone is one row; one found in the snapshot is the
+        // snapshot's read (counted once, by `world`).
+        let out = self.inner.record(kind, id)?;
+        if self.world_read.load(Ordering::Relaxed) || self.inner.world_read() {
+            let _ = self.world()?;
+        } else {
+            self.add(usize::from(out.is_some()));
+        }
+        Ok(out)
+    }
+
     fn feed_item(&self, id: &str) -> Result<Option<FeedItemInfo>, ToolError> {
         self.walking(|| self.inner.feed_item(id))
     }
@@ -233,6 +249,42 @@ fn each_read_tools_cost_in_rows_read_on_the_5000_event_fixture() {
         assert!(
             rows <= records + WALK_CAP,
             "{name} read {rows} rows: more than one snapshot and one walk"
+        );
+        // A record by its id reads that one record.
+        if name == "get_record" {
+            assert_eq!(rows, 1, "get_record by id reads one row");
+        }
+    }
+}
+
+/// 0.5.5: a session and a task read alone by id are the rows the
+/// snapshot holds for them (name, state, project, pool, need).
+#[test]
+fn a_record_read_alone_is_the_snapshots_row() {
+    let (_dir, state) = crate::features::feed::tests::busy_app();
+    let world = crate::features::bot::world::gather(&state).unwrap();
+    let now = crate::features::feed::tests::BUSY_LAST + 60_000;
+    for (kind, row) in [
+        (
+            crate::features::ai::tools::RefKind::Session,
+            &world.sessions[0],
+        ),
+        (crate::features::ai::tools::RefKind::Task, &world.tasks[0]),
+    ] {
+        let alone = AppReads::new(&state, now)
+            .record(kind, &row.id)
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            (
+                &alone.title,
+                alone.state,
+                &alone.project,
+                &alone.pool,
+                alone.need
+            ),
+            (&row.title, row.state, &row.project, &row.pool, row.need),
+            "{kind:?}"
         );
     }
 }

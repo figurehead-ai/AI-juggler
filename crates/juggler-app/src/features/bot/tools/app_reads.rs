@@ -43,6 +43,12 @@ impl AppReads {
         }
     }
 
+    /// Whether this run's snapshot of the records has been read.
+    #[must_use]
+    pub fn world_read(&self) -> bool {
+        self.world.get().is_some()
+    }
+
     /// How many feed posts this run's reads have walked so far.
     #[must_use]
     pub fn walked(&self) -> usize {
@@ -105,6 +111,35 @@ impl Reads for AppReads {
             gather(&self.state).map_err(|_| ToolError::Failed("the records couldn't be read"))?,
         );
         Ok(Arc::clone(self.world.get_or_init(|| world)))
+    }
+
+    fn record(
+        &self,
+        kind: RefKind,
+        id: &str,
+    ) -> Result<Option<crate::features::ai::tools::Row>, ToolError> {
+        // A session read alone, unless this run's snapshot is already read
+        // (then it is free) or it isn't a stored one (one AI Juggler didn't
+        // start is in the snapshot only).
+        if self.world.get().is_none() {
+            let alone = match kind {
+                RefKind::Session => crate::features::bot::world::session_one(&self.state, id),
+                RefKind::Task => crate::features::bot::world::task_one(&self.state, id),
+                _ => None,
+            };
+            if alone.is_some() {
+                return Ok(alone);
+            }
+        }
+        let world = self.world()?;
+        let rows = match kind {
+            RefKind::Session => &world.sessions,
+            RefKind::Task => &world.tasks,
+            RefKind::Account => &world.accounts,
+            RefKind::Pool => &world.pools,
+            _ => return Ok(None),
+        };
+        Ok(rows.iter().find(|row| row.id == id).cloned())
     }
 
     fn feed_item(&self, id: &str) -> Result<Option<FeedItemInfo>, ToolError> {
