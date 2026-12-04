@@ -195,7 +195,7 @@ fn plain(text: &str) -> String {
 /// The reads a question names itself: how Bot reports (a preference in
 /// the user's words drafted by code, ADR-0042 §6.2, or how they are set),
 /// the settings, a pool's messages.
-fn read_reads(question: &str, reading: &Reading, chips: &[Issued]) -> Vec<Call> {
+fn read_reads(question: &str, chips: &[Issued]) -> Vec<Call> {
     let call = |tool: &'static str, args: Value| Call { tool, args };
     let mut out = Vec::new();
     if super::agent::asked::about_reports(question) {
@@ -222,10 +222,13 @@ fn read_reads(question: &str, reading: &Reading, chips: &[Issued]) -> Vec<Call> 
         if let Some(at) = chips.iter().position(|c| c.kind == RefKind::Pool) {
             out.push(call("pool_messages", json!({ "pool": chip_handle(at) })));
         } else {
-            // "My pool": looked for by the words, else the first (`run`).
+            // "The Team pool" by its name; "my pool" (no name) is the one
+            // its members wrote in last (`search_records` orders pools so
+            // for a blank query). J22's second read: "query_of" carried the
+            // question's other words and found "Release".
             out.push(call(
                 "search_records",
-                json!({ "query": query_of(reading), "kinds": ["pool"], "limit": 1 }),
+                json!({ "query": pool_named(question), "kinds": ["pool"], "limit": 1 }),
             ));
             out.push(call("pool_messages", json!({ "pool": "r1" })));
         }
@@ -308,6 +311,25 @@ fn about_records(reading: &Reading) -> bool {
 }
 
 /// The words of the question that name something (the reading's subject).
+/// The pool a question names by the word before "pool" ("the Team pool")
+/// or after "called"; blank for "my pool", "the pool" or none.
+fn pool_named(question: &str) -> String {
+    let words = super::check::words(question);
+    let at = words
+        .iter()
+        .position(|w| matches!(w.as_str(), "pool" | "pools"));
+    let before = at
+        .and_then(|i| i.checked_sub(1))
+        .and_then(|i| words.get(i))
+        .map(String::as_str);
+    match before {
+        Some("my" | "the" | "a" | "our" | "this" | "each" | "any" | "every" | "in") | None => {
+            String::new()
+        }
+        Some(name) => name.to_owned(),
+    }
+}
+
 fn query_of(reading: &Reading) -> String {
     reading.subject.join(" ")
 }
@@ -360,7 +382,7 @@ pub fn plan(question: &str, reading: &Reading, chips: &[Issued]) -> Option<Plan>
             from_reads: true,
         });
     }
-    for call in read_reads(question, reading, chips) {
+    for call in read_reads(question, chips) {
         push(call.tool, call.args);
     }
     if reading.usage.is_some() {

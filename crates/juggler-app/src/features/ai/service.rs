@@ -277,6 +277,14 @@ fn service() -> &'static Service {
     SERVICE.get_or_init(|| Service::new(Registry::new()))
 }
 
+/// J22's follow-up: a real-model test's own service as the app's, so
+/// Settings › AI › Models reads the engine that answers (the gate's
+/// "No AI is set up" while Apple's model answered). The first call wins.
+#[cfg(test)]
+pub(crate) fn share_for_test(made: Service) {
+    let _ = SERVICE.set(made);
+}
+
 /// The app's one service (AJ-E3825: Bot's engine runs on it; a test
 /// makes its own over fake helpers).
 #[must_use]

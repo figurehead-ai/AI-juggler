@@ -842,9 +842,9 @@
     "forbidden": [],
     "source": "generated",
     "steps": [
-      "add a machine",
       "join a machine",
-      "pair"
+      "enter the code",
+      "enter the 6-digit code"
     ]
   },
   {
@@ -1758,7 +1758,7 @@
   {
     "kind": "ports",
     "qtype": "count",
-    "question": "Wie viele belegte ports gibt es?",
+    "question": "Wie viele von deinen sitzungen belegte ports gibt es?",
     "resolves": {
       "by": "kind",
       "is": "ports"
@@ -2036,10 +2036,8 @@
     "source": "generated",
     "steps": [
       "remind me",
-      "set reminder",
       "erinnere mich",
-      "frag bot",
-      "bot"
+      "frag bot"
     ]
   },
   {
@@ -2423,8 +2421,7 @@
       "subagents",
       "ports",
       "signins",
-      "caps",
-      "prs"
+      "caps"
     ],
     "source": "generated",
     "steps": []

@@ -350,6 +350,33 @@ impl Reads for AppReads {
         ))
     }
 
+    fn last_report(&self) -> Result<Option<(String, Vec<String>)>, ToolError> {
+        let failed = |_| ToolError::Failed("the last report couldn't be read");
+        let storage = self
+            .state
+            .storage
+            .lock()
+            .map_err(|_| ToolError::Failed("the last report couldn't be read"))?;
+        let rows = storage
+            .bot_reports()
+            .page(None, self.now_ms, 5)
+            .map_err(failed)?;
+        drop(storage);
+        let Some(row) = rows.into_iter().find(|r| r.state == "posted") else {
+            return Ok(None);
+        };
+        let sentences: Vec<String> = serde_json::from_str::<Vec<serde_json::Value>>(&row.sentences)
+            .unwrap_or_default()
+            .iter()
+            .filter_map(|s| s.get("text").and_then(|t| t.as_str()).map(str::to_owned))
+            .collect();
+        let at = row.posted_ms.unwrap_or(row.created_ms);
+        Ok(Some((
+            crate::features::bot::direct::time_words(at, self.now_ms),
+            sentences,
+        )))
+    }
+
     fn report_prefs(&self) -> Result<(Vec<String>, Vec<String>), ToolError> {
         use juggler_core::storage::memory::Kind;
         let failed = |_| ToolError::Failed("the report preferences couldn't be read");
@@ -456,6 +483,9 @@ fn allowed_settings(state: &Arc<AppState>, area: &str) -> Vec<String> {
     if (all || area == "ai")
         && let Ok((jobs, _)) = crate::features::ai::service::jobs_now(state)
     {
+        // J22's follow-up ("ai job feed summaries, ai job turn reviews"
+        // said as is): one heading, each job by its name.
+        out.push("- The AI jobs, as Settings › AI › Models has them:".to_owned());
         for info in jobs {
             let state_word = match info.state {
                 crate::features::ai::dto::AiJobState::Ready
@@ -463,18 +493,27 @@ fn allowed_settings(state: &Arc<AppState>, area: &str) -> Vec<String> {
                 crate::features::ai::dto::AiJobState::NoEngine => "no AI set up",
                 _ => "off",
             };
-            let job = serde_json::to_value(info.job)
+            let key = serde_json::to_value(info.job)
                 .ok()
                 .and_then(|v| v.as_str().map(str::to_owned))
                 .unwrap_or_default();
+            // J22's follow-up: each job as Settings › AI › Models names
+            // it, so a reply says "Bot's answers" and not "chat".
+            let job = match key.as_str() {
+                "chat" => "Bot's answers (Bot)",
+                "feed" => "Feed summaries",
+                "review" => "Turn reviews",
+                "digest" => "The digest",
+                "watches" => "Watches",
+                "report" => "Bot reports",
+                other => other,
+            };
             let model = info
                 .model_name
                 .filter(|_| state_word == "on")
                 .map(|m| format!(", on {m}"))
                 .unwrap_or_default();
-            out.push(format!(
-                "- AI job \u{201c}{job}\u{201d}: {state_word}{model}"
-            ));
+            out.push(format!("- {job}: {state_word}{model}"));
         }
     }
     out

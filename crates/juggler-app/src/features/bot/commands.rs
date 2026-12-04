@@ -410,6 +410,13 @@ fn ask_turn(
         (planned.as_count, planned.count_of.as_deref()),
         &mut world,
     );
+    // J22's follow-up: a which, when or find question about a kind read
+    // from its own page (moves, Apps, watches…) reads it, as a count does.
+    if world.listed.is_none()
+        && let Some(of) = super::direct::listed_asked(asked)
+    {
+        world.listed = super::world::listed(state, of);
+    }
     // A report preference code drafted from the user's words is the
     // turn's card (ADR-0042 §6.2): only the user's Save writes it, and the
     // reply is code's calm sentence to the user (the gate's run had the

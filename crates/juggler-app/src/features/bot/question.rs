@@ -142,6 +142,39 @@ fn tokens(text: &str) -> Vec<String> {
 }
 
 const GERMAN: &[&str] = &[
+    // J22's follow-up: "Wie viele belegte ports gibt es?", "Wie kann ich
+    // eine Erinnerung setzen?" read as English with only "wie" known.
+    "viele",
+    "wieviele",
+    "gibt",
+    "es",
+    "zeige",
+    "zeig",
+    "meine",
+    "meinen",
+    "mein",
+    "kann",
+    "ich",
+    "eine",
+    "einen",
+    "setzen",
+    "alle",
+    // A German reply's own words (`general::in_german` reads them too).
+    "du",
+    "hast",
+    "deine",
+    "dein",
+    "keine",
+    "kein",
+    "für",
+    "auf",
+    "mit",
+    "von",
+    "dann",
+    "oder",
+    "wähle",
+    "wird",
+    "werden",
     "was",
     "welche",
     "welcher",
@@ -190,6 +223,16 @@ const GERMAN: &[&str] = &[
     "diese",
     "woche",
 ];
+
+/// Whether `word` (lower case) is one of German's own words.
+#[must_use]
+pub fn is_german_word(word: &str) -> bool {
+    (word != "was" && GERMAN.contains(&word))
+        || matches!(
+            word,
+            "sie" | "wurde" | "wurden" | "nach" | "bei" | "eines" | "einem"
+        )
+}
 
 /// The question's language, from its words (German when two or more of
 /// its words are German's own).
@@ -619,7 +662,9 @@ fn counts(words: &[String], lower: &str, reading: &Reading) -> bool {
 /// kind is (the round listed tasks for pools, and two of three tasks).
 fn asks_list(words: &[String], reading: &Reading) -> bool {
     let first = words.first().map(String::as_str);
-    let lists = first == Some("list")
+    // J22's follow-up: German's "Zeige meine pools." too (answered with
+    // tasks, in English).
+    let lists = matches!(first, Some("list" | "zeige" | "zeig" | "liste"))
         || (first == Some("show") && words.iter().any(|w| w == "all" || w == "every"));
     lists
         && reading.subject.is_empty()

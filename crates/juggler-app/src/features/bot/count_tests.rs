@@ -227,6 +227,9 @@ fn each_count_kind_is_counted_by_code() {
     world.listed = Some(Listed {
         of: Of::Apps,
         stuck: 0,
+        left_behind: 0,
+        didnt_stop: 0,
+        newest: None,
         rows: Vec::new(),
         total: 3,
         names: vec![
@@ -245,6 +248,9 @@ fn each_count_kind_is_counted_by_code() {
     world.listed = Some(Listed {
         of: Of::Watches,
         stuck: 0,
+        left_behind: 0,
+        didnt_stop: 0,
+        newest: None,
         rows: Vec::new(),
         total: 4,
         names: Vec::new(),
@@ -260,6 +266,9 @@ fn each_count_kind_is_counted_by_code() {
             listed: Some(Listed {
                 of: Of::Reminders,
                 stuck: 0,
+                left_behind: 0,
+                didnt_stop: 0,
+                newest: None,
                 rows: Vec::new(),
                 total: 0,
                 names: Vec::new(),
@@ -375,7 +384,8 @@ fn a_count_is_answered_through_the_model_with_code_s_number() {
     assert_eq!(turn.rows.len(), SHOWN);
     assert_eq!(turn.looked.reach, "counted");
     assert_eq!(turn.looked.counted.as_deref(), Some("accounts"));
-    // A model that counts for itself is never shown.
+    // A model that counts for itself is never shown: code's sentence is
+    // (J22's second read), with no retry.
     let adds = Fake::with(Box::new(|_| {
         Ok(r#"{"sentences":[{"text":"You have 8 accounts.","records":[]}]}"#.to_owned())
     }));
@@ -385,8 +395,11 @@ fn a_count_is_answered_through_the_model_with_code_s_number() {
         &adds,
     )
     .unwrap();
-    assert_eq!(turn.outcome, BotOutcome::DontKnow, "{turn:?}");
-    assert_eq!(adds.calls.get(), 2, "the reply and its one retry");
+    assert_eq!(turn.outcome, BotOutcome::Answered, "{turn:?}");
+    let shown = turn.written.as_ref().unwrap().parts[0].text.clone();
+    assert!(shown.starts_with("You have 10 accounts: "), "{shown}");
+    assert!(!shown.contains(" 8 "), "{shown}");
+    assert_eq!(adds.calls.get(), 1, "the reply, never retried");
 }
 
 /// J21: "How many pools are there?" was answered "You have no tasks.": a
@@ -532,6 +545,9 @@ fn each_kind_s_sentence_uses_its_registry_words() {
             counted_in.listed = Some(Listed {
                 of,
                 stuck: 0,
+                left_behind: 0,
+                didnt_stop: 0,
+                newest: None,
                 rows: Vec::new(),
                 total: 2,
                 names: Vec::new(),
@@ -551,6 +567,9 @@ fn each_kind_s_sentence_uses_its_registry_words() {
         listed: Some(Listed {
             of: Of::Processes,
             stuck: 0,
+            left_behind: 0,
+            didnt_stop: 0,
+            newest: None,
             rows: Vec::new(),
             total: 0,
             names: Vec::new(),
@@ -563,42 +582,52 @@ fn each_kind_s_sentence_uses_its_registry_words() {
     let c = count(&ask(Of::Processes, Said::Stuck), &none_running, None).unwrap();
     assert_eq!(
         c.sentence,
-        "No process is running, so none is stuck or left behind."
+        "No process is running, so none needs cleaning up."
     );
     let mut some_left = none_running.clone();
     some_left.listed = Some(Listed {
         of: Of::Processes,
         stuck: 2,
+        left_behind: 1,
+        didnt_stop: 1,
+        newest: None,
         rows: Vec::new(),
         total: 12,
-        names: Vec::new(),
+        names: vec![
+            "node · left behind".to_owned(),
+            "vite · didn't stop".to_owned(),
+            "zsh · running".to_owned(),
+        ],
     });
     let c = count(&ask(Of::Processes, Said::Stuck), &some_left, None).unwrap();
     assert_eq!(
         c.sentence,
-        "2 of your 12 processes are stuck or left behind: the Processes page offers to clean them up."
+        "AI Juggler doesn't mark processes stuck. 2 of your 12 processes need cleaning up: \
+         1 left behind and 1 that didn't stop. They are “node · left behind” and \
+         “vite · didn't stop”. The Processes page offers to clean them up."
     );
     let c = counted("how many sessions are working", &world());
     assert!(c.sentence.contains(" working"), "{}", c.sentence);
 }
 
-/// The capability matrix, tightened (2026-12-03): a state asked of a kind
-/// that holds none is answered with that state ("None of your 2 projects
-/// is stuck"), and its own sentence passes the count's check.
+/// The capability matrix, tightened (2026-12-03), and J22's follow-up: a
+/// state asked of a kind that holds none says only that ("AI Juggler
+/// doesn't record whether your 2 projects are stuck."), never "None of
+/// your 2 … is stuck", and its own sentence passes the count's check.
 #[test]
 fn a_state_a_kind_doesnt_hold_is_answered_as_none() {
     let world = world();
     let stuck = counted("how many projects are stuck", &world);
     assert_eq!(
         stuck.sentence,
-        "None of your 2 projects is stuck: AI Juggler doesn't record that for projects."
+        "AI Juggler doesn't record whether your 2 projects are stuck."
     );
     assert!(check(&says(&stuck), &stuck, "how many projects are stuck", &[]).is_ok());
     let accounts = counted("how many accounts are stuck", &world);
     assert!(
         accounts
             .sentence
-            .starts_with("None of your 3 accounts is stuck"),
+            .starts_with("AI Juggler doesn't record whether your 3 accounts are stuck"),
         "{}",
         accounts.sentence
     );
@@ -615,6 +644,9 @@ fn a_rewording_that_changes_the_kind_is_told_apart() {
         total: 0,
         names: Vec::new(),
         stuck: 0,
+        left_behind: 0,
+        didnt_stop: 0,
+        newest: None,
         rows: Vec::new(),
     });
     let count = counted("How many sign-ins are there?", &world);
@@ -642,6 +674,9 @@ fn a_rewording_that_changes_the_kind_is_told_apart() {
         total: 1,
         names: vec!["team-a".to_owned()],
         stuck: 0,
+        left_behind: 0,
+        didnt_stop: 0,
+        newest: None,
         rows: Vec::new(),
     });
     let stuck = counted("How many sign-ins are stuck?", &world);
@@ -655,4 +690,11 @@ fn a_rewording_that_changes_the_kind_is_told_apart() {
         &stuck
     ));
     assert!(keeps_meaning(&[part(&stuck.sentence)], &stuck));
+    // What a sign-in does hold is said: it waits on its sign-in.
+    assert!(
+        stuck.sentence.ends_with("“team-a” needs a sign-in."),
+        "{}",
+        stuck.sentence
+    );
+    assert!(!stuck.sentence.contains("None of"), "{}", stuck.sentence);
 }

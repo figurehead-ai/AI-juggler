@@ -110,30 +110,190 @@ fn last_change(row: &BotRowInfo, world: &World) -> Option<i64> {
         .max()
 }
 
-/// "When did my last task change?": the kind's newest change, said as a
-/// time.
-#[must_use]
-pub fn when_last(question: &str, world: &World, lang: BotLang) -> Option<Direct> {
+/// One record of a kind as a which, when or find question reads it: its
+/// name, its row when it has one (to cite), and when it last changed.
+struct Record {
+    name: String,
+    row: Option<BotRowInfo>,
+    at: Option<i64>,
+}
+
+/// A kind's records, and the newest one its page keeps apart from them.
+type Records = (Vec<Record>, Option<(String, i64)>);
+
+/// The one kind a question asks about, any kind of the registry.
+fn any_kind_of(question: &str) -> Option<Kind> {
+    match kinds::asked(&super::check::words(question)).as_slice() {
+        [kind] => Some(*kind),
+        _ => None,
+    }
+}
+
+/// J22's follow-up (the coordinator's read: which and when answered with
+/// a list): a kind's records with their last change, from its own
+/// records: sessions, tasks, pools and accounts by their rows (a pool's
+/// newest task), a project by its newest session, the rest from the
+/// count's read of its page (`World::listed`: a move's time, a watch's
+/// last change, an App's newest session). `None` when the kind wasn't
+/// read.
+fn records(world: &World, kind: Kind) -> Option<Records> {
+    if let Some(rows) = rows_of(world, kind) {
+        let out = rows
+            .iter()
+            .filter(|r| !r.name_hidden && !r.title.trim().is_empty())
+            .map(|r| Record {
+                name: r.title.clone(),
+                row: Some(r.clone()),
+                at: last_change(r, world),
+            })
+            .collect();
+        return Some((out, None));
+    }
+    if kind == Kind::Project {
+        let out = world
+            .projects
+            .iter()
+            .filter(|p| !p.name.trim().is_empty())
+            .map(|p| Record {
+                name: p.name.clone(),
+                row: Some(super::world::empty_row(
+                    BotRowKind::Project,
+                    p.id.clone(),
+                    p.name.clone(),
+                )),
+                at: world
+                    .sessions
+                    .iter()
+                    .filter(|s| s.project_id.as_deref() == Some(p.id.as_str()))
+                    .filter_map(|s| s.at_ms)
+                    .max(),
+            })
+            .collect();
+        return Some((out, None));
+    }
+    let listed = world
+        .listed
+        .as_ref()
+        .filter(|l| l.of == super::count::Of::of_kind(kind))?;
+    // A kind counted without names (watches, reminders) is still known
+    // by its newest.
+    let names: Vec<String> = if listed.names.is_empty() {
+        listed.newest.iter().map(|(n, _)| n.clone()).collect()
+    } else {
+        listed.names.clone()
+    };
+    let out = names
+        .iter()
+        .map(|name| Record {
+            name: name.clone(),
+            row: listed.rows.iter().find(|r| &r.title == name).cloned(),
+            at: listed
+                .newest
+                .as_ref()
+                .filter(|(n, _)| n == name)
+                .map(|(_, at)| *at),
+        })
+        .collect();
+    Some((out, listed.newest.clone()))
+}
+
+/// Whether a question asks which record of a kind changed last ("Which
+/// move changed most recently?") or when ("When did my last move
+/// change?").
+fn newest_shape(question: &str) -> bool {
     let lower = question.trim().to_lowercase();
-    let asks = lower.starts_with("when") && (lower.contains("last") || lower.contains("latest"));
-    if !asks || lang != BotLang::En {
+    let recent = ["recently", "last", "latest", "newest"]
+        .iter()
+        .any(|w| lower.contains(w));
+    ((lower.starts_with("which") && lower.contains("changed"))
+        || (lower.starts_with("when") && lower.contains("change")))
+        && recent
+}
+
+/// The kind a which, when or find question needs read from its page
+/// (`World::listed`): one the world's rows don't hold.
+#[must_use]
+pub fn listed_asked(question: &str) -> Option<super::count::Of> {
+    if !(newest_shape(question) || name_asked(question).is_some()) {
         return None;
     }
-    let kind = kind_of(question)?;
-    let rows = rows_of(world, kind)?;
-    Some(match newest(rows.iter(), world) {
-        None if rows.is_empty() => Direct {
+    let kind = any_kind_of(question)?;
+    let held = matches!(
+        kind,
+        Kind::Session | Kind::Task | Kind::Pool | Kind::Account | Kind::Project
+    );
+    (!held).then(|| super::count::Of::of_kind(kind))
+}
+
+/// "Which move changed most recently?", "When did my last move change?":
+/// the kind's newest change, said as a time; plainly that AI Juggler
+/// doesn't keep it where the kind keeps no time (never the list as if it
+/// answered).
+#[must_use]
+pub fn when_last(question: &str, world: &World, lang: BotLang) -> Option<Direct> {
+    if !newest_shape(question) || lang != BotLang::En {
+        return None;
+    }
+    let kind = any_kind_of(question)?;
+    let (records, newest_listed) = records(world, kind)?;
+    let many = noun(kind, true);
+    if records.is_empty() {
+        // Counted without names and no newest kept: how many, plainly.
+        let total = world
+            .listed
+            .as_ref()
+            .filter(|l| l.of == super::count::Of::of_kind(kind))
+            .map_or(0, |l| l.total);
+        return Some(Direct {
             rows: Vec::new(),
-            sentence: format!("You have no {}.", noun(kind, true)),
-        },
-        None => Direct {
+            sentence: if total == 0 {
+                format!("You have no {many}.")
+            } else {
+                format!("AI Juggler doesn't keep when your {many} last changed. You have {total}.")
+            },
+        });
+    }
+    let newest = records
+        .iter()
+        .filter_map(|r| r.at.map(|at| (at, r)))
+        .max_by_key(|(at, _)| *at);
+    if let Some((at, record)) = newest {
+        return Some(Direct {
+            rows: record.row.clone().into_iter().collect(),
+            sentence: format!(
+                "\u{201c}{}\u{201d} changed last, at {}.",
+                record.name,
+                time_words(at, world.now_ms)
+            ),
+        });
+    }
+    // A kind whose newest is kept apart from its names (a move named by
+    // its way, its time kept with the newest).
+    if let Some((name, at)) = newest_listed {
+        return Some(Direct {
             rows: Vec::new(),
             sentence: format!(
-                "None of your {} has a time AI Juggler records.",
-                noun(kind, true)
+                "\u{201c}{name}\u{201d} changed last, at {}.",
+                time_words(at, world.now_ms)
             ),
-        },
-        Some((at, row)) => changed_at(at, row, world),
+        });
+    }
+    let shown: Vec<&Record> = records.iter().take(5).collect();
+    let names = shown
+        .iter()
+        .map(|r| format!("\u{201c}{}\u{201d}", r.name))
+        .collect::<Vec<_>>();
+    let listed = match names.split_last() {
+        Some((last, [])) => last.clone(),
+        Some((last, rest)) => format!("{} and {last}", rest.join(", ")),
+        None => String::new(),
+    };
+    Some(Direct {
+        rows: shown.iter().filter_map(|r| r.row.clone()).collect(),
+        sentence: format!(
+            "AI Juggler doesn't keep when your {many} last changed. You have {}: {listed}.",
+            records.len()
+        ),
     })
 }
 
@@ -182,33 +342,34 @@ pub fn find_named(question: &str, world: &World, lang: BotLang) -> Option<Direct
         return None;
     }
     let name = name_asked(question)?;
-    let kind = kind_of(question)?;
-    let rows = rows_of(world, kind)?;
+    // J22's follow-up ("Find the project called web." said none): every
+    // kind of the registry, by its own records.
+    let kind = any_kind_of(question)?;
+    let (records, _) = records(world, kind)?;
     let wanted = name.to_lowercase();
-    let found: Vec<BotRowInfo> = rows
+    let found: Vec<&Record> = records
         .iter()
-        .filter(|r| !r.name_hidden && r.title.to_lowercase().contains(&wanted))
+        .filter(|r| r.name.to_lowercase().contains(&wanted))
         .take(3)
-        .cloned()
         .collect();
     let sentence = match found.as_slice() {
         [] => format!("No {} is called \u{201c}{name}\u{201d}.", noun(kind, false)),
         [one] => format!(
             "\u{201c}{}\u{201d} is the {} called \u{201c}{name}\u{201d}.",
-            one.title,
+            one.name,
             noun(kind, false)
         ),
         many => format!(
             "{} are the {} called \u{201c}{name}\u{201d}.",
             many.iter()
-                .map(|r| format!("\u{201c}{}\u{201d}", r.title))
+                .map(|r| format!("\u{201c}{}\u{201d}", r.name))
                 .collect::<Vec<_>>()
                 .join(" and "),
             noun(kind, true)
         ),
     };
     Some(Direct {
-        rows: found,
+        rows: found.iter().filter_map(|r| r.row.clone()).collect(),
         sentence,
     })
 }
@@ -263,7 +424,9 @@ fn place_shape(question: &str) -> Option<&'static str> {
 /// last (`Some(false)`) started.
 fn order_shape(question: &str) -> Option<bool> {
     let lower = question.trim().to_lowercase();
-    if lower.starts_with("when") {
+    // "the latest messages in the Team pool" asks for messages, not the
+    // newest pool (J22's follow-up).
+    if lower.starts_with("when") || lower.contains("message") || lower.contains("nachricht") {
         return None;
     }
     let said = super::check::words(&lower);
@@ -296,7 +459,9 @@ fn contents_shape(question: &str) -> bool {
 /// then reads nothing for it and never counts it; English only).
 #[must_use]
 pub fn shaped(question: &str) -> bool {
-    place_shape(question).is_some()
+    newest_shape(question) && any_kind_of(question).is_some()
+        || name_asked(question).is_some() && any_kind_of(question).is_some()
+        || place_shape(question).is_some()
         || (order_shape(question).is_some() && kind_of(question).is_some())
         || changed_shape(question)
         || most_shape(question)

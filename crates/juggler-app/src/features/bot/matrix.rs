@@ -85,18 +85,14 @@ const STEPS: &[(&str, &[&str])] = &[
     ),
     (
         "Wie kann ich eine Erinnerung setzen?",
-        &[
-            "remind me",
-            "set reminder",
-            "erinnere mich",
-            "frag bot",
-            "bot",
-        ],
+        &["remind me", "erinnere mich", "frag bot"],
     ),
     ("How do I add a move?", &["switch account"]),
     (
         "How do I add a mac?",
-        &["add a machine", "join a machine", "pair"],
+        // J22's follow-up: the key step is the second Mac's, entering the
+        // code (an answer that stopped at "it shows a code" passed).
+        &["join a machine", "enter the code", "enter the 6-digit code"],
     ),
     (
         "How do I see a session's subagents?",
@@ -338,7 +334,16 @@ const AREAS: &[(&str, &str, &[(&str, &str)], &[&str], &str)] = &[
             ("state", "Are any notifications snoozed?"),
             ("which", "What was my latest notification?"),
         ],
-        &["notifications", "sessions", "tasks", "accounts", "apps"],
+        // A notification may be about a pull request ("Pull request 8 …
+        // is closed").
+        &[
+            "notifications",
+            "sessions",
+            "tasks",
+            "accounts",
+            "apps",
+            "prs",
+        ],
         "Do I have unread notifications?",
     ),
     (

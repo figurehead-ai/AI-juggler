@@ -107,8 +107,27 @@ fn subagents(state: &Arc<AppState>) -> Option<(u64, Vec<String>)> {
     Some((total, names))
 }
 
-/// The ports AI sessions' processes listen on, each as "3000 · node".
+/// The ports AI sessions' processes listen on, each as "3000 · node, held
+/// by web".
 fn ports(state: &Arc<AppState>) -> Option<(u64, Vec<String>)> {
+    // J22's follow-up: each with the session that holds it, by its own
+    // name ("3000 · node, held by web").
+    let sessions = super::world::gather(state)
+        .map(|world| world.sessions)
+        .unwrap_or_default();
+    let holder = |id: &str| {
+        sessions
+            .iter()
+            .find(|s| s.id == id || s.id.ends_with(&format!(":{id}")))
+            .map(|s| {
+                s.title
+                    .split(" \u{b7} ")
+                    .next()
+                    .unwrap_or(&s.title)
+                    .trim()
+                    .to_owned()
+            })
+    };
     let page = crate::features::port::port_inventory_inner(state, &PageRequest::first(200)).ok()?;
     let mut ours: Vec<_> = page
         .rows
@@ -123,15 +142,21 @@ fn ports(state: &Arc<AppState>) -> Option<(u64, Vec<String>)> {
         .map(
             // The program's name, never its folder ("node", not
             // "/opt/…/bin/node").
-            |row| match row
-                .name
-                .as_deref()
-                .and_then(|path| std::path::Path::new(path).file_name())
-                .and_then(|name| name.to_str())
-                .filter(|n| !n.trim().is_empty())
-            {
-                Some(name) => format!("{} \u{b7} {name}", row.port),
-                None => row.port.to_string(),
+            |row| {
+                let named = match row
+                    .name
+                    .as_deref()
+                    .and_then(|path| std::path::Path::new(path).file_name())
+                    .and_then(|name| name.to_str())
+                    .filter(|n| !n.trim().is_empty())
+                {
+                    Some(name) => format!("{} \u{b7} {name}", row.port),
+                    None => row.port.to_string(),
+                };
+                match row.session.as_deref().and_then(holder) {
+                    Some(session) => format!("{named}, held by {session}"),
+                    None => named,
+                }
             },
         )
         .collect::<Vec<_>>();
@@ -205,7 +230,18 @@ pub fn month_start_ms(now_ms: i64) -> Option<i64> {
 /// Usage's monthly caps, by name.
 fn caps(state: &Arc<AppState>, now_ms: i64) -> Option<(u64, Vec<String>)> {
     let caps = crate::features::budgets::list_impl(state, month_start_ms(now_ms)?).ok()?;
-    let mut names: Vec<String> = caps.into_iter().map(|cap| cap.name).collect();
+    // J22's follow-up: each with what it holds, its use against the cap.
+    let mut names: Vec<String> = caps
+        .into_iter()
+        .map(|cap| {
+            let level = match cap.level.as_str() {
+                "over" => "over its cap",
+                "near" => "near its cap",
+                _ => "under its cap",
+            };
+            format!("{} \u{b7} {level}", cap.name)
+        })
+        .collect();
     names.sort_by_key(|n| n.to_lowercase());
     Some((names.len() as u64, names))
 }
@@ -229,9 +265,9 @@ pub fn without_marks(name: &str) -> String {
     out
 }
 
-/// A pull request's name: "web PR 12 Fix the login".
+/// A pull request's name without its state: "web PR 12 Fix the login".
 #[must_use]
-pub fn pr_name(pr: &crate::features::feed::dto::FeedPrInfo) -> String {
+pub fn pr_base_name(pr: &crate::features::feed::dto::FeedPrInfo) -> String {
     // "owner/web" names its repository "web" (a GitHub name, not a path).
     let repo = pr
         .repo
@@ -241,6 +277,19 @@ pub fn pr_name(pr: &crate::features::feed::dto::FeedPrInfo) -> String {
         Some(title) => format!("{repo} PR {} {}", pr.number, without_marks(title)),
         None => format!("{repo} PR {}", pr.number),
     }
+}
+
+/// A pull request's name: "web PR 12 Fix the login · open".
+#[must_use]
+pub fn pr_name(pr: &crate::features::feed::dto::FeedPrInfo) -> String {
+    // J22's follow-up: its state with it ("web-app PR 12 · open").
+    let state = match pr.state.as_deref() {
+        Some("merged") => " \u{b7} merged",
+        Some("closed") => " \u{b7} closed without a merge",
+        // No state yet is open, as what shipped counts it.
+        _ => " \u{b7} open",
+    };
+    format!("{}{state}", pr_base_name(pr))
 }
 
 /// Home's feed's pull requests, one per pull request, newest first.

@@ -153,6 +153,9 @@ struct Asked {
     outcome: BotOutcome,
     words: String,
     cites: Vec<u32>,
+    /// What the model was given (its prompts), to tell a name it read
+    /// from one it made up; empty when code wrote the answer.
+    read: String,
 }
 
 /// `text` without code's line about the model Bot runs on
@@ -210,9 +213,11 @@ fn run(
     let mut fails = Vec::new();
     for question in questions {
         let asked = ask(state, service, question);
-        if !ok(question, &asked) {
+        // J22's follow-up: no record it didn't read, whatever else.
+        let unread = super::matrix_facts::unread(&asked.words, &asked.read, true);
+        if !ok(question, &asked) || !unread.is_empty() {
             fails.push(format!(
-                "{question}: {:?} {:?} cites {:?}",
+                "{question}: {:?} {:?} cites {:?} {unread:?}",
                 asked.outcome, asked.words, asked.cites
             ));
         }
@@ -513,6 +518,8 @@ fn bot_answers_the_capability_matrix_on_the_real_model() {
     // code-planned, the 2026-12-03 amendment).
     crate::features::bot::run_turn::force_loop();
     let (dir, state, service) = count_fixture();
+    // Settings › AI › Models reads the engine that answers.
+    crate::features::ai::service::share_for_test(super::real_model_tests::service());
     // The subagent count's own tick, as the app runs it from its start
     // (before its first pass the count is unknown, never a guessed 0).
     crate::features::subagents::count::tick(&state);
@@ -568,7 +575,9 @@ fn bot_answers_the_capability_matrix_on_the_real_model() {
             &asked.words,
             held(cell.kind),
         );
-        let missing = super::capability_fixture::missing(&cell.question, &asked.words);
+        // J22's follow-up: the cell's expected facts, in its language,
+        // and no record it didn't read.
+        let missing = super::matrix_facts::missing(cell, &asked.words, &asked.read);
         let ok = answers && strays.is_empty() && missing.is_empty();
         if ok {
             passed += 1;
@@ -902,10 +911,16 @@ fn ask_recorded(
             "generations": generations,
         })
     );
+    let read = generations
+        .iter()
+        .filter_map(|g| g.get("prompt").and_then(serde_json::Value::as_str))
+        .collect::<Vec<_>>()
+        .join("\n");
     Asked {
         outcome: turn.outcome,
         words: words.to_lowercase(),
         cites,
+        read,
     }
 }
 

@@ -260,8 +260,13 @@ pub const KINDS: &[KindSpec] = &[
     KindSpec {
         kind: Kind::Port,
         key: "ports",
-        en: ("port in use", "ports in use"),
-        de: ("belegter Port", "belegte Ports"),
+        // J22's follow-up: the ports AI sessions hold, not every port in
+        // use (another program's 8080 isn't one).
+        en: ("port held by a session", "ports held by your sessions"),
+        de: (
+            "von einer Sitzung belegter Port",
+            "von deinen Sitzungen belegte Ports",
+        ),
         words: &["port", "ports"],
         row: None,
         linked: &[BotRowKind::Session],

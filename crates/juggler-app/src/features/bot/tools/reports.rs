@@ -134,7 +134,7 @@ pub struct ReportPrefsTool;
 
 const REPORT_PREFS: ToolSpec = ToolSpec::read(
     "report_prefs",
-    "How the user wants Bot's reports: what they said, and what Bot noticed from what they do.",
+    "How the user wants Bot's reports (what they said, what Bot noticed from what they do), and what the last report said.",
     || shape::object("ReportPrefs", &[]),
     Cost::Cheap,
     160,
@@ -163,6 +163,30 @@ impl TypedTool for ReportPrefsTool {
         }
         if facts.is_empty() {
             facts.push("- No report preferences: the defaults apply.".to_owned());
+        }
+        // The last report, only when the question asks what it said (a
+        // preference given isn't answered with a report: J22's second read).
+        let asks_last = cx.user_words.last().is_some_and(|q| {
+            let q = q.to_lowercase();
+            [
+                "last report",
+                "latest report",
+                "newest report",
+                "report say",
+                "letzte bericht",
+                "letzten bericht",
+            ]
+            .iter()
+            .any(|w| q.contains(w))
+        });
+        match cx.reads.last_report()?.filter(|_| asks_last) {
+            Some((at, sentences)) if !sentences.is_empty() => {
+                facts.push(format!("- The last report, posted {at}, said:"));
+                facts.extend(sentences.iter().map(|s| format!("  \u{201c}{s}\u{201d}")));
+            }
+            Some((at, _)) => facts.push(format!("- The last report, posted {at}, said nothing.")),
+            None if asks_last => facts.push("- No report has been posted yet.".to_owned()),
+            None => {}
         }
         Ok(ToolOutput {
             total: u32::try_from(stated.len() + noticed.len()).unwrap_or(u32::MAX),

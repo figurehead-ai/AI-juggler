@@ -176,6 +176,17 @@ pub trait Reads: Send + Sync {
         Ok((Vec::new(), Vec::new()))
     }
 
+    /// J22's follow-up ("What did the last report say?" read only the
+    /// preferences): the newest posted Bot report, when it was posted (in
+    /// words) and its sentences; none by default.
+    ///
+    /// # Errors
+    ///
+    /// The store can't be read.
+    fn last_report(&self) -> Result<Option<(String, Vec<String>)>, ToolError> {
+        Ok(None)
+    }
+
     /// 0.5.5 J22: a pool's newest messages, newest first, at most
     /// `limit`: (thread, sender, epoch ms, words), read without marking
     /// anything read (`messages::views::peek`). None by default.

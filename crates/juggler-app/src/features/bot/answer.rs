@@ -1043,14 +1043,18 @@ pub fn answer(model: &dyn BotModel, asked: &Asked<'_>) -> Answer {
         unchecked(&mut answer);
         return answer;
     };
-    if asked.reading.which_model && !general::names_itself(&text, &generated.model_name) {
+    // J22's follow-up ("Which model writes my summaries?" answered with
+    // Bot's own model): a question the reads answer (Settings › AI ›
+    // Models) is theirs, not "which model are you".
+    let which_model = asked.reading.which_model && !asked.from_reads && asked.extra.is_empty();
+    if which_model && !general::names_itself(&text, &generated.model_name) {
         unchecked(&mut answer);
         return answer;
     }
     // J22's follow-up (the coordinator: "version 27.0.1" said as the
     // model's, though it is the system's): a reply naming its own model
     // is shown as code's fact line, which says nothing else.
-    if asked.reading.which_model {
+    if which_model {
         text = general::which_model_line(asked.reading.lang, &generated.model_name);
     } else {
         text = general::own_model_said_by_code(&text, asked.reading.lang, &generated.model_name);
@@ -1059,10 +1063,26 @@ pub fn answer(model: &dyn BotModel, asked: &Asked<'_>) -> Answer {
     let mut claim = general::guard(&text, &names);
     // D-160: a time, date, memory size or CPU share it states is one the
     // facts hold; a made-up one is never shown.
+    // J22's second read (a guide's example time said as the user's
+    // reminder): asked once more, sampled, before it is never shown.
     if made_up(&text, asked) {
-        answer.rerouted = Some("fact");
-        unchecked(&mut answer);
-        return answer;
+        let again = general_request(&world, 1);
+        match generate(model, &again, &mut answer) {
+            Ok((second, _))
+                if general::parse(&second.draft).is_some_and(|(t, _)| !made_up(&t, asked)) =>
+            {
+                if let Some((second_text, _)) = general::parse(&second.draft) {
+                    claim = general::guard(&second_text, &names);
+                    text = second_text;
+                    generated = second;
+                }
+            }
+            _ => {
+                answer.rerouted = Some("fact");
+                unchecked(&mut answer);
+                return answer;
+            }
+        }
     }
     // 0.5.2 G58 (D-144): a question whose own words name none of the
     // user's work ("what is 3+5") is never refused by the records. A reply
@@ -1085,6 +1105,54 @@ pub fn answer(model: &dyn BotModel, asked: &Asked<'_>) -> Answer {
             answer.details = Some(details(&second, &again, &parts, asked, 0, second_ms));
             claim = general::guard(&second_text, &names);
             (text, about_work, generated) = (second_text, second_about, second);
+        }
+    }
+    // J22's follow-up ("'web-app PR 7' and another one", where one was
+    // merged): a reply from the reads that speaks of a record it doesn't
+    // name is asked once more, sampled; never shown.
+    if asked.from_reads && general::names_unnamed(&text) {
+        let again = general_request(&world, 1);
+        match generate(model, &again, &mut answer) {
+            Ok((second, second_ms))
+                if general::parse(&second.draft)
+                    .is_some_and(|(t, _)| !general::names_unnamed(&t)) =>
+            {
+                if let Some((second_text, second_about)) = general::parse(&second.draft) {
+                    answer.details = Some(details(&second, &again, &parts, asked, 0, second_ms));
+                    claim = general::guard(&second_text, &names);
+                    (text, about_work, generated) = (second_text, second_about, second);
+                }
+            }
+            _ => {
+                answer.rerouted = Some("unnamed");
+                unchecked(&mut answer);
+                return answer;
+            }
+        }
+    }
+    // J22's follow-up (the coordinator: German questions answered in
+    // English, a guide's passage copied as it is): a reply in another
+    // language than the question's is asked once more, told to say what
+    // was read in German; a second one in English is never shown.
+    if asked.reading.lang == BotLang::De && !general::in_german(&text) {
+        let told = format!("{}\n{world}", general::SAY_IN_GERMAN);
+        match generate(model, &general_request(&told, 1), &mut answer) {
+            Ok((second, _)) => match general::parse(&second.draft) {
+                Some((second_text, _)) if general::in_german(&second_text) => {
+                    claim = general::guard(&second_text, &names);
+                    text = second_text;
+                    generated = second;
+                }
+                _ => {
+                    answer.rerouted = Some("language");
+                    unchecked(&mut answer);
+                    return answer;
+                }
+            },
+            Err(failure) => {
+                failed(&mut answer, failure);
+                return answer;
+            }
         }
     }
     // An answer from the reads rests on their words: a work fact in it
@@ -1327,10 +1395,9 @@ fn said_by_code(
 }
 
 /// 0.5.5 J16: a how-many question code can count ([`super::count`]):
-/// code counts every record and writes the sentence, the model says it,
-/// and the reply is shown only when [`super::count::check`] finds its
-/// number, names and words in what code counted (asked once more,
-/// sampled, when it doesn't). Whether the question was one, answered here.
+/// code counts every record and writes the sentence, which is shown
+/// whole (J22's second read: the model's rewordings only lost or garbled
+/// it). Whether the question was one, answered here.
 fn count_answer(model: &dyn BotModel, asked: &Asked<'_>, answer: &mut Answer) -> bool {
     let Some(count) = super::count::ask_of(asked.question, asked.reading)
         .and_then(|ask| super::count::count(&ask, asked.world, asked.scope))
@@ -1344,43 +1411,15 @@ fn count_answer(model: &dyn BotModel, asked: &Asked<'_>, answer: &mut Answer) ->
         (asked, answer),
         found,
         &note,
-        ("count", &|generated: &Generated| {
-            let mut parts = written::parse(&generated.draft)?;
-            // With no row to cite, no cite can be real (as `uncited` reads
-            // it).
-            if count.rows.is_empty() {
-                for part in &mut parts {
-                    part.cites.clear();
-                }
-            }
-            // J22's follow-up: code's sentence is the whole answer, so a
-            // reply that says it and adds a sentence the check refuses
-            // ("The pools include …") is shown as its first sentence,
-            // checked on its own.
-            let removed = &asked.world.removed;
-            let mut parts = super::count::check(&parts, &count, asked.question, removed)
-                .ok()
-                .or_else(|| {
-                    let first = parts.get(..1).filter(|_| parts.len() > 1)?;
-                    super::count::check(first, &count, asked.question, removed).ok()
-                })?;
-            // The coordinator's read of the J22 gate ("There are no
-            // sign-ins." for "You have no Apps to sign in."): a rewording
-            // that changes what code's sentence means shows code's.
-            if !super::count::keeps_meaning(&parts, &count) {
-                parts = vec![super::dto::BotWrittenPart {
-                    text: count.sentence.clone(),
-                    cites: count.cites.clone(),
-                }];
-            }
-            // The records code named are code's to cite (an App, a project,
-            // a pool): a reply that cites none cites them, so each links.
-            if parts.iter().all(|p| p.cites.is_empty())
-                && let Some(first) = parts.first_mut()
-            {
-                first.cites.clone_from(&count.cites);
-            }
-            Some(parts)
+        // J22's second read ("du hast 4 apps: … du hast 4 apps: …", a list
+        // cut to one of three, a list refused and none shown): what the
+        // model may say of a count is code's sentence and nothing else, so
+        // code's sentence is shown, whole, citing the records it names.
+        ("count", &|_: &Generated| {
+            Some(vec![super::dto::BotWrittenPart {
+                text: count.sentence.clone(),
+                cites: count.cites.clone(),
+            }])
         }),
     );
     true

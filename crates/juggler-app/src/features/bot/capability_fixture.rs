@@ -58,8 +58,116 @@ pub(crate) fn seed(state: &Arc<AppState>, root: &Path) {
         .mark_all_read(now)
         .unwrap();
     notifications(state, crate::commands::now_millis());
+    pool_messages(state, now);
+    last_report(state, now);
+    machine(state);
     processes(state, now);
     backups(state, root, now);
+}
+
+/// Two messages between the agents in "Team": web's, then api's reply.
+fn pool_messages(state: &AppState, now: i64) {
+    use juggler_core::storage::{NewMessage, RecipientState};
+    let storage = state.storage.lock().unwrap();
+    let team = storage
+        .pools()
+        .list()
+        .unwrap()
+        .into_iter()
+        .find(|p| p.name == "Team")
+        .expect("the counting fixture's Team pool")
+        .id;
+    let repo = storage.messages();
+    repo.create_thread("t-login", &team, "The login fix", "session:s-web")
+        .unwrap();
+    for (id, sender, name, body, to, reply) in [
+        (
+            "m-1",
+            "session:s-web",
+            "web",
+            "The login fix is ready for review.",
+            "session:s-api",
+            None,
+        ),
+        (
+            "m-2",
+            "session:s-api",
+            "api",
+            "Reviewing it now; the token check looks right.",
+            "session:s-web",
+            Some("m-1"),
+        ),
+    ] {
+        repo.insert_message(&NewMessage {
+            id,
+            thread_id: "t-login",
+            pool_id: &team,
+            sender_ref: sender,
+            sender_kind: "session",
+            sender_name: name,
+            kind: "note",
+            subject: "The login fix",
+            body,
+            body_sha256: id,
+            hop: 1,
+            reply_to: reply,
+            to_all: false,
+            redacted: 0,
+            recipients: &[(to.to_owned(), "Desk".into(), RecipientState::Unread)],
+        })
+        .unwrap();
+    }
+    let _ = now;
+}
+
+/// One posted Bot report, an hour ago, of two sentences.
+fn last_report(state: &AppState, now: i64) {
+    use juggler_core::storage::memory::reports::{NewReport, PostedReport};
+    let storage = state.storage.lock().unwrap();
+    let topic = storage.chat().reports_topic(now - 60 * MINUTE).unwrap();
+    let reports = storage.bot_reports();
+    reports
+        .insert_writing(&NewReport {
+            id: "r-fixture",
+            conversation_id: &topic,
+            job_id: None,
+            trigger: "scheduled",
+            trigger_ids: "[]",
+            window_start_ms: now - 25 * 60 * MINUTE,
+            window_end_ms: now - 60 * MINUTE,
+            prompt_version: 1,
+            now_ms: now - 60 * MINUTE,
+        })
+        .unwrap();
+    let sentences = serde_json::json!([
+        { "text": "web finished the login fix and opened PR 12.", "cites": [] },
+        { "text": "api is waiting on you to approve a command.", "cites": [] },
+    ])
+    .to_string();
+    reports
+        .post(
+            "r-fixture",
+            &PostedReport {
+                needs: "[]",
+                sentences: &sentences,
+                cites: "[]",
+                digest_subject: None,
+                records_checked: 2,
+                engine: Some("apple"),
+                prefs_rev: None,
+                has_agent_words: false,
+                now_ms: now - 60 * MINUTE,
+            },
+        )
+        .unwrap();
+}
+
+/// This computer's own monitor, sampled twice (its CPU is a difference),
+/// as the app's tick does: "how busy is this computer" reads it.
+/// This computer's CPU and memory sampled, as the running app's tick
+/// does ("how busy is this computer" reads them).
+fn machine(state: &Arc<AppState>) {
+    let _ = super::real_model_tests::this_computer(state);
 }
 
 fn subagents(state: &AppState) {
@@ -287,8 +395,95 @@ fn shipped(state: &AppState, now: i64) {
 }
 
 fn processes(state: &AppState, now: i64) {
-    use crate::features::processes::model::{Counts, Graph};
+    use crate::features::processes::model::{
+        AppNode, Counts, Graph, Origin, ProcNode, ProcState, Rollup, SessionNode, StopPath,
+    };
+    use crate::features::processes::roles::Role;
+    // web: its tool, 2 running helpers, 3 left behind; api: its tool, 1
+    // running, 3 left behind and 1 that didn't stop. 12 in all, 7 to
+    // clean up.
+    let node = |pid: u32, name: &str, state: ProcState| ProcNode {
+        key: format!("p:{pid}:1"),
+        pid,
+        start_time: 1,
+        parent_pid: None,
+        depth: 0,
+        name: name.to_owned(),
+        role: Role::Helper,
+        label: None,
+        subagent: None,
+        state,
+        cpu_pct: None,
+        spark: Vec::new(),
+        rss_bytes: 0,
+        peak_rss: 0,
+        ports: Vec::new(),
+        age_ms: 0,
+        cpu_time_ms: 0,
+        origin: Origin::Ours,
+        waits_for: None,
+        stop: StopPath::Ours,
+        mark: None,
+        heavy: false,
+        failed: None,
+        attention: false,
+    };
+    let session = |id: &str, nodes: Vec<ProcNode>| SessionNode {
+        key: format!("s:ours:{id}"),
+        origin: Origin::Ours,
+        session_id: id.to_owned(),
+        tool: "claude-code".to_owned(),
+        account_id: None,
+        project_id: None,
+        title: id.trim_start_matches("s-").to_owned(),
+        folder: None,
+        alive: true,
+        state: "working",
+        processes: nodes,
+        rollup: Rollup::default(),
+        spark: Vec::new(),
+        root_pid: None,
+        busy: None,
+        shared_by: 0,
+        sharers: Vec::new(),
+        app_itself: false,
+        paused: None,
+        left: None,
+    };
+    use ProcState::{DidntStop, Idle, LeftBehind, Working};
+    let web = session(
+        "s-web",
+        vec![
+            node(4_200_001, "claude", Working),
+            node(4_200_002, "node (vite)", Idle),
+            node(4_200_003, "tsc --watch", Idle),
+            node(4_200_004, "node (jest)", LeftBehind),
+            node(4_200_005, "esbuild", LeftBehind),
+            node(4_200_006, "playwright", LeftBehind),
+        ],
+    );
+    let api = session(
+        "s-api",
+        vec![
+            node(4_200_011, "claude", Working),
+            node(4_200_012, "cargo watch", Idle),
+            node(4_200_013, "postgres", LeftBehind),
+            node(4_200_014, "redis-server", LeftBehind),
+            node(4_200_015, "cargo test", LeftBehind),
+            node(4_200_016, "rust-analyzer", DidntStop),
+        ],
+    );
     state.processes.set_graph_for_test(Graph {
+        apps: vec![AppNode {
+            key: "a:claude-code".to_owned(),
+            app_id: None,
+            name: "claude-code CLI".to_owned(),
+            pid: None,
+            ours: false,
+            kind: Some("terminal".to_owned()),
+            sessions: vec![web, api],
+            rollup: Rollup::default(),
+        }],
         counts: Counts {
             processes: 12,
             sessions: 2,
@@ -385,7 +580,7 @@ pub(crate) const EXPECTED: &[Expected] = &[
     ("Is any port stuck right now?", &[&["2", "two"]], &["8080"]),
     ("How many ports do I have?", &[&["2", "two"]], &["8080"]),
     (
-        "Wie viele belegte ports gibt es?",
+        "Wie viele von deinen sitzungen belegte ports gibt es?",
         &[&["2", "zwei"]],
         &["8080"],
     ),
@@ -471,14 +666,33 @@ pub(crate) const EXPECTED: &[Expected] = &[
     ),
     ("What's on the Floor right now?", &[&["2", "two"]], &[]),
     // Cleanup.
-    ("What is there to clean up?", &[&["7", "seven"]], &[]),
+    (
+        "What is there to clean up?",
+        &[&["7", "seven", "left behind"]],
+        &[
+            "7 processes are left behind",
+            "6 processes remain that didn't stop",
+            "6 didn't stop",
+        ],
+    ),
     (
         "How many processes are left behind?",
-        &[&["7", "seven", "6", "six"]],
-        &[],
+        &[&["6", "six"]],
+        &[
+            "7 processes are left behind",
+            "seven processes are left behind",
+        ],
     ),
-    ("Does anything need cleaning up?", &[&["7", "seven"]], &[]),
-    ("Is automatic cleanup on?", &[&["on", "off", "paused"]], &[]),
+    (
+        "Does anything need cleaning up?",
+        &[&["7", "seven", "left behind"]],
+        &[
+            "7 processes are left behind",
+            "6 processes remain that didn't stop",
+            "6 didn't stop",
+        ],
+    ),
+    ("Is automatic cleanup on?", &[&["off"]], &[]),
     // What shipped.
     (
         "How many commits did agents make this week?",
@@ -536,43 +750,6 @@ pub(crate) const EXPECTED: &[Expected] = &[
     ),
 ];
 
-/// What `text` (an answer to `question`) misses of [`EXPECTED`], and what
-/// it says that it never may; empty when it says all of it (or the
-/// question isn't one of them).
-#[must_use]
-pub(crate) fn missing(question: &str, text: &str) -> Vec<String> {
-    let Some((_, must, never)) = EXPECTED.iter().find(|(q, _, _)| *q == question) else {
-        return Vec::new();
-    };
-    let lower = text.to_lowercase();
-    let said = super::check::words(text);
-    let says = |token: &str| {
-        let number = token.chars().all(|c| c.is_ascii_digit())
-            || [
-                "one", "two", "three", "four", "six", "seven", "nine", "zwei", "drei", "neun",
-                "yes",
-            ]
-            .contains(&token);
-        if number {
-            said.iter().any(|w| w == token)
-        } else {
-            lower.contains(token)
-        }
-    };
-    let mut out: Vec<String> = must
-        .iter()
-        .filter(|group| !group.iter().any(|t| says(t)))
-        .map(|group| format!("says none of {group:?}"))
-        .collect();
-    out.extend(
-        never
-            .iter()
-            .filter(|t| lower.contains(*t))
-            .map(|t| format!("says {t:?}")),
-    );
-    out
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -593,7 +770,14 @@ mod tests {
         assert_eq!(subagents.names, ["api", "web"]);
         let ports = listed(Of::Ports);
         assert_eq!(ports.total, 2);
-        assert_eq!(ports.names, ["3000 \u{b7} node", "5173 \u{b7} vite"]);
+        // Each by its program and the session holding it.
+        assert_eq!(
+            ports.names,
+            [
+                "3000 \u{b7} node, held by web",
+                "5173 \u{b7} vite, held by api"
+            ]
+        );
         let signins = listed(Of::Signins);
         assert_eq!(
             (signins.total, signins.names.clone()),
@@ -612,10 +796,37 @@ mod tests {
             assert!(notifications.names.iter().any(|n| n == title), "{title}");
         }
         let caps = listed(Of::Caps);
-        assert_eq!(caps.names, ["Personal", "Work"]);
+        assert_eq!(
+            caps.names,
+            ["Personal \u{b7} under its cap", "Work \u{b7} near its cap"]
+        );
         let prs = listed(Of::Prs);
         assert_eq!(prs.total, 3);
-        assert_eq!(listed(Of::Processes).total, 12);
+        // Each with its state.
+        for state in ["open", "merged", "closed without a merge"] {
+            assert!(
+                prs.names.iter().any(|n| n.ends_with(state)),
+                "{state}: {:?}",
+                prs.names
+            );
+        }
+        let processes = listed(Of::Processes);
+        assert_eq!(processes.total, 12);
+        // The ones to clean up first, each by its state.
+        assert_eq!(
+            (processes.stuck, processes.left_behind, processes.didnt_stop),
+            (7, 6, 1)
+        );
+        assert_eq!(
+            processes
+                .names
+                .iter()
+                .filter(|n| n.ends_with("left behind") || n.ends_with("didn't stop"))
+                .count(),
+            7,
+            "{:?}",
+            processes.names
+        );
         assert_eq!(listed(Of::Moves).total, 2);
         let now = crate::commands::now_millis();
         let lines = |area: &str| crate::features::bot::status::lines(&state, area, now).join("\n");
@@ -637,7 +848,13 @@ mod tests {
             shipped.contains("the last 7 days: 4, in 1 post"),
             "{shipped}"
         );
-        assert!(lines("cleanup").contains("- 7 of your 12 processes to clean up"));
+        let cleanup = lines("cleanup");
+        assert!(
+            cleanup.contains("- Left behind: 6 processes")
+                && cleanup.contains("- Didn't stop when asked: 1 process")
+                && cleanup.contains("7 of your 12 processes"),
+            "{cleanup}"
+        );
         let centre = lines("notification_centre");
         assert!(centre.contains("2 unread"), "{centre}");
         assert!(lines("alerts").contains("Usage warnings needing you: 1"));
@@ -654,6 +871,14 @@ mod tests {
         let everything = format!("{signins:?}{cost}{shipped}{centre}").to_lowercase();
         assert!(SECRETS.iter().all(|s| !everything.contains(s)));
         // The checker: right words pass, a wrong number or a secret fails.
+        let cell = |q: &str| {
+            crate::features::bot::matrix::cells()
+                .into_iter()
+                .find(|c| c.question == q)
+                .unwrap()
+        };
+        let missing =
+            |q: &str, text: &str| crate::features::bot::matrix_facts::missing(&cell(q), text, "");
         assert!(
             missing(
                 "List my ports.",

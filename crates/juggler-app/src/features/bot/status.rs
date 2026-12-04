@@ -211,10 +211,12 @@ fn cost(state: &Arc<AppState>, now_ms: i64) -> Vec<String> {
 
 /// What the Floor shows, as last built; else the same from Bot's records.
 fn floor(state: &Arc<AppState>) -> Vec<String> {
-    let mut out = vec![format!(
-        "- The Floor shows your AI work as an office: each App an office, its sessions at desks, pools as shared rooms, this {} as a rack",
-        computer()
-    )];
+    // J22's follow-up: "This Mac is a rack" was all a reply kept of the
+    // picture's last part; the rack is said where it has a state.
+    let mut out = vec![
+        "- The Floor shows your AI work as an office: each App an office, its sessions at desks, pools as shared rooms"
+            .to_owned(),
+    ];
     if let Some(snapshot) = crate::features::floor::kept(state) {
         let sessions: usize = snapshot.apps.iter().map(|a| a.sessions.len()).sum();
         out.push(format!(
@@ -248,12 +250,38 @@ fn floor(state: &Arc<AppState>) -> Vec<String> {
             .count();
         out.push(format!(
             "- The Floor window hasn't been opened since AI Juggler started; what it would show: {}, {}, {}",
-            plural(open, "session open", "sessions open"),
+            plural(open, "session running", "sessions running"),
             plural(waiting, "session waiting on you", "sessions waiting on you"),
             plural(world.pools.len(), "pool", "pools"),
         ));
     }
     out
+}
+
+/// Automatic cleanup as the Accounts' settings have it: "off (no
+/// Account's settings turn it on)" or "on for “work”".
+fn automatic_cleanup(state: &Arc<AppState>) -> String {
+    let accounts = state
+        .storage
+        .lock()
+        .ok()
+        .and_then(|storage| storage.accounts().list().ok())
+        .unwrap_or_default();
+    let on: Vec<String> = accounts
+        .iter()
+        .filter(|account| {
+            state
+                .cleanup_settings
+                .get(account.id.as_str())
+                .is_ok_and(|s| s.tier1_opt_in || s.tier2_opt_in)
+        })
+        .map(|account| format!("\u{201c}{}\u{201d}", account.label))
+        .collect();
+    if on.is_empty() {
+        "off (no Account's settings turn it on)".to_owned()
+    } else {
+        format!("on for {}", on.join(", "))
+    }
 }
 
 /// What is left behind, and automatic cleanup.
@@ -263,8 +291,26 @@ fn cleanup(state: &Arc<AppState>) -> Vec<String> {
     let counts = &graph.counts;
     // The number first, as a sentence says it: "some processes" was all a
     // reply kept of "To clean up …: 7 of 12 processes".
+    // J22's follow-up ("7 processes are left behind" where 1 didn't
+    // stop): each state apart.
     out.push(format!(
-        "- {} of your {} to clean up (left behind or didn't stop), on the Processes page",
+        "- Left behind: {}",
+        plural(
+            usize::try_from(counts.left_behind).unwrap_or(0),
+            "process",
+            "processes"
+        )
+    ));
+    out.push(format!(
+        "- Didn't stop when asked: {}",
+        plural(
+            usize::try_from(counts.didnt_stop).unwrap_or(0),
+            "process",
+            "processes"
+        )
+    ));
+    out.push(format!(
+        "- To clean up in all, on the Processes page: {} of your {}",
         counts.to_clean,
         plural(
             usize::try_from(counts.processes).unwrap_or(0),
@@ -273,6 +319,7 @@ fn cleanup(state: &Arc<AppState>) -> Vec<String> {
         )
     ));
     let status = crate::features::cleanup::status::cleanup_status_inner(state).ok();
+    let automatic = automatic_cleanup(state);
     if let Some(status) = status {
         out.push(format!(
             "- Automatic cleanup: {}",
@@ -281,7 +328,9 @@ fn cleanup(state: &Arc<AppState>) -> Vec<String> {
             } else if status.suspended {
                 "held for now"
             } else {
-                "as set per app (off unless you turned it on)"
+                // J22's follow-up ("off unless turned on. The setting is
+                // not active"): on or off as each Account's settings say.
+                &automatic
             }
         ));
         out.push(format!(
@@ -312,7 +361,11 @@ fn shipped(state: &Arc<AppState>, now_ms: i64) -> Vec<String> {
             && !prs.iter().any(|(url, _, _)| *url == pr.url)
         {
             let state_word = pr.state.clone().unwrap_or_else(|| "open".to_owned());
-            prs.push((pr.url.clone(), super::listed_more::pr_name(pr), state_word));
+            prs.push((
+                pr.url.clone(),
+                super::listed_more::pr_base_name(pr),
+                state_word,
+            ));
         }
         if let Some(c) = item
             .facts
@@ -336,8 +389,25 @@ fn shipped(state: &Arc<AppState>, now_ms: i64) -> Vec<String> {
         by_state("merged"),
         by_state("closed")
     )];
-    for (_, name, state_word) in prs.iter().take(5) {
-        out.push(format!("- \u{201c}{name}\u{201d}: {state_word}"));
+    // J22's follow-up ("PR 7 and another one" merged, though one was):
+    // each state's own pull requests on its own line, so a reply names
+    // only those.
+    for (word, label) in [
+        ("merged", "Merged"),
+        ("open", "Still open"),
+        ("closed", "Closed without a merge"),
+    ] {
+        let names: Vec<String> = prs
+            .iter()
+            .filter(|(_, _, s)| s == word)
+            .take(5)
+            .map(|(_, name, _)| format!("\u{201c}{name}\u{201d}"))
+            .collect();
+        out.push(if names.is_empty() {
+            format!("- {label}: none")
+        } else {
+            format!("- {label} ({}): {}", names.len(), names.join(", "))
+        });
     }
     out.push(format!(
         "- Commits made while sessions ran, the last 7 days: {commits}, in {}",
@@ -350,7 +420,12 @@ fn shipped(state: &Arc<AppState>, now_ms: i64) -> Vec<String> {
 fn alerts(state: &Arc<AppState>, now_ms: i64) -> Vec<String> {
     let mut out = Vec::new();
     let notices = crate::features::notices::active_now(state).unwrap_or_default();
-    out.push(format!("- AI Juggler's own notices now: {}", notices.len()));
+    // J22's follow-up ("ai juggler's own notices now: 0." said as is).
+    out.push(if notices.is_empty() {
+        "- AI Juggler's own notices: none now".to_owned()
+    } else {
+        format!("- AI Juggler's own notices now: {}", notices.len())
+    });
     for notice in notices.iter().take(3) {
         out.push(format!(
             "- Notice \u{201c}{}\u{201d}",
@@ -402,8 +477,12 @@ fn notifications(state: &Arc<AppState>, now_ms: i64) -> Vec<String> {
             s.count, s.unread, s.snoozed, s.muted
         ));
         out.push(format!(
-            "- Quiet hours: {}",
-            if s.quiet { "on now" } else { "not now" }
+            "- {}",
+            if s.quiet {
+                "Inside quiet hours now"
+            } else {
+                "Not inside quiet hours now"
+            }
         ));
     }
     if let Some(page) = newest {

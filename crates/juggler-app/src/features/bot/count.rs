@@ -223,6 +223,24 @@ impl Said {
         }
     }
 
+    /// What "whether they are …" says of it: English (its "be", or none
+    /// for a past tense, and the words), and German's plural clause end.
+    const fn whether(self) -> ((&'static str, &'static str), &'static str) {
+        match self {
+            Self::Any => (("", ""), ""),
+            Self::Open => (("be", "open"), "offen sind"),
+            Self::WaitingOnYou => (("be", "waiting on you"), "auf dich warten"),
+            Self::AsksYou => (("be", "asking you"), "dich fragen"),
+            Self::Working => (("be", "working"), "laufen"),
+            Self::Stuck => (("be", "stuck"), "festhängen"),
+            Self::Blocked => (("be", "blocked"), "blockiert sind"),
+            Self::Failed => (("", "failed"), "fehlgeschlagen sind"),
+            Self::Finished => (("", "finished"), "fertig sind"),
+            Self::InReview => (("be", "in review"), "in Prüfung sind"),
+            Self::Idle => (("be", "idle"), "im Leerlauf sind"),
+        }
+    }
+
     /// Its words after the noun ("You have 2 sessions open").
     const fn words(self, lang: BotLang) -> &'static str {
         match (self, lang) {
@@ -581,15 +599,24 @@ pub fn count(ask: &Ask, world: &World, scope: Option<&BotScope>) -> Option<Count
             ..ask.clone()
         };
         let mut all = counted(&every, world, scope)?;
-        let stuck = world
-            .listed
-            .as_ref()
-            .filter(|l| l.of == Of::Processes)?
-            .stuck;
+        let listed = world.listed.as_ref().filter(|l| l.of == Of::Processes)?;
         all.ask = ask.clone();
         all.named.clear();
         all.cites.clear();
-        all.sentence = stuck_sentence(all.total, stuck, ask.lang);
+        // The ones to clean up, by their state (`world::listed` names each
+        // "program · state").
+        all.named = listed
+            .names
+            .iter()
+            .filter(|n| n.ends_with(" \u{b7} left behind") || n.ends_with(" \u{b7} didn't stop"))
+            .cloned()
+            .collect();
+        all.sentence = stuck_sentence(
+            all.total,
+            (listed.stuck, listed.left_behind, listed.didnt_stop),
+            &all.named,
+            ask.lang,
+        );
         return Some(all);
     }
     let stateless = matches!(
@@ -615,7 +642,12 @@ pub fn count(ask: &Ask, world: &World, scope: Option<&BotScope>) -> Option<Count
         };
         let mut all = counted(&every, world, scope)?;
         all.ask = ask.clone();
-        all.named.clear();
+        // J22's follow-up: what such a kind does hold is said instead
+        // (a cap's use, a port's session, a pull request's state, an App
+        // waiting on its sign-in): their names carry it.
+        if !matches!(ask.of, Of::Caps | Of::Ports | Of::Prs | Of::Signins) {
+            all.named.clear();
+        }
         all.cites.clear();
         all.sentence = no_state_sentence(&all);
         return Some(all);
@@ -623,62 +655,136 @@ pub fn count(ask: &Ask, world: &World, scope: Option<&BotScope>) -> Option<Count
     counted(ask, world, scope)
 }
 
-/// "None of your 4 Apps is stuck: AI Juggler doesn't record that for
-/// Apps.", code's words for a state a kind doesn't hold.
+/// Code's words for a state a kind doesn't hold (J22's follow-up: never
+/// "None of your 2 caps is stuck" beside "doesn't record that", which
+/// contradicts itself): "AI Juggler doesn't record whether your 4 Apps
+/// are stuck.", then what the kind does hold, where its names carry it
+/// ("Your 2: “Work · near its cap” and …").
 fn no_state_sentence(count: &Count) -> String {
     let lang = count.ask.lang;
+    let n = count.total;
     let many = noun(count.ask.of, None, 2, lang);
-    let state = count
-        .ask
-        .said
-        .words(lang)
-        .trim()
-        .trim_start_matches("that ")
-        .trim_matches(|c| c == '(' || c == ')');
-    match lang {
-        BotLang::En if count.total == 0 => format!("You have no {many}."),
-        BotLang::En => format!(
-            "None of your {} {} is {state}: AI Juggler doesn't record that for {many}.",
-            count.total,
-            noun(count.ask.of, None, count.total, lang)
-        ),
-        BotLang::De if count.total == 0 => format!("Du hast keine {many}."),
-        BotLang::De => format!(
-            "Keine deiner {} {} {state}: AI Juggler erfasst das für {many} nicht.",
-            count.total,
-            noun(count.ask.of, None, count.total, lang)
-        ),
+    let these = noun(count.ask.of, None, n, lang);
+    if n == 0 {
+        return match lang {
+            BotLang::En => format!("You have no {many}."),
+            BotLang::De => format!("Du hast keine {many}."),
+        };
     }
-    .replace("  ", " ")
+    let (en, de) = count.ask.said.whether();
+    let head = match lang {
+        BotLang::En => {
+            let (be, pred) = en;
+            let be = match be {
+                "" => "",
+                _ if n == 1 => "is ",
+                _ => "are ",
+            };
+            format!("AI Juggler doesn't record whether your {n} {these} {be}{pred}.")
+        }
+        BotLang::De => format!("AI Juggler erfasst für {many} nicht, ob sie {de}. Du hast {n}."),
+    };
+    let names = list(&count.named, more(count), lang);
+    if names.is_empty() {
+        return head;
+    }
+    let tail = match (count.ask.of, lang) {
+        (Of::Signins, BotLang::En) => format!(
+            " {names} {} a sign-in.",
+            if count.named.len() == 1 {
+                "needs"
+            } else {
+                "need"
+            }
+        ),
+        (Of::Signins, BotLang::De) => format!(" {names} wartet auf die Anmeldung."),
+        (_, BotLang::En) => format!(" Your {n}: {names}."),
+        (_, BotLang::De) => format!(" Deine {n}: {names}."),
+    };
+    format!("{head}{tail}")
 }
 
-/// "None of your 12 processes is stuck or left behind.", code's words for
-/// the Processes page's to-clean count.
-fn stuck_sentence(total: u32, stuck: u32, lang: BotLang) -> String {
+/// Code's words for "is any process stuck" (J22's follow-up: the
+/// Processes page marks none stuck; what it counts is what to clean up,
+/// left behind or didn't stop, each said apart):
+/// "AI Juggler doesn't mark processes stuck. 7 of your 12 processes need
+/// cleaning up: 6 left behind and 1 that didn't stop. The Processes page
+/// offers to clean them up."
+fn stuck_sentence(
+    total: u32,
+    (to_clean, left, didnt): (u32, u32, u32),
+    named: &[String],
+    lang: BotLang,
+) -> String {
     let many = |n: u32| if n == 1 { "process" } else { "processes" };
     let viele = |n: u32| if n == 1 { "Prozess" } else { "Prozesse" };
-    match (lang, total, stuck) {
-        (BotLang::En, 0, _) => "No process is running, so none is stuck or left behind.".to_owned(),
+    let parts = |en: bool| -> String {
+        let mut out = Vec::new();
+        if left > 0 {
+            out.push(if en {
+                format!("{left} left behind")
+            } else {
+                format!("{left} zurückgeblieben")
+            });
+        }
+        if didnt > 0 {
+            out.push(match (en, didnt) {
+                (true, 1) => "1 that didn't stop".to_owned(),
+                (true, n) => format!("{n} that didn't stop"),
+                (false, 1) => "1 nicht beendet".to_owned(),
+                (false, n) => format!("{n} nicht beendet"),
+            });
+        }
+        let other = to_clean.saturating_sub(left + didnt);
+        if other > 0 && !out.is_empty() {
+            out.push(if en {
+                format!("{other} more")
+            } else {
+                format!("{other} weitere")
+            });
+        }
+        let and = if en { " and " } else { " und " };
+        match out.split_last() {
+            None => String::new(),
+            Some((last, [])) => format!(": {last}"),
+            Some((last, rest)) => format!(": {}{and}{last}", rest.join(", ")),
+        }
+    };
+    // Which they are: "They are “node · left behind” and …".
+    let which = |en: bool| -> String {
+        let shown = u32::try_from(named.len()).unwrap_or(u32::MAX);
+        let quoted = list(named, to_clean.saturating_sub(shown), lang);
+        match (quoted.is_empty(), en, to_clean) {
+            (true, _, _) => String::new(),
+            (false, true, 1) => format!(" It is {quoted}."),
+            (false, true, _) => format!(" They are {quoted}."),
+            (false, false, 1) => format!(" Es ist {quoted}."),
+            (false, false, _) => format!(" Es sind {quoted}."),
+        }
+    };
+    match (lang, total, to_clean) {
+        (BotLang::En, 0, _) => "No process is running, so none needs cleaning up.".to_owned(),
         (BotLang::En, _, 0) => format!(
-            "None of your {total} {} is stuck or left behind.",
+            "AI Juggler doesn't mark processes stuck, and none of your {total} {} needs cleaning up.",
             many(total)
         ),
         (BotLang::En, _, _) => format!(
-            "{stuck} of your {total} {} {} stuck or left behind: the Processes page offers to clean them up.",
+            "AI Juggler doesn't mark processes stuck. {to_clean} of your {total} {} {} cleaning up{}.{} The Processes page offers to clean them up.",
             many(total),
-            if stuck == 1 { "is" } else { "are" }
+            if to_clean == 1 { "needs" } else { "need" },
+            parts(true),
+            which(true)
         ),
-        (BotLang::De, 0, _) => {
-            "Es läuft kein Prozess, also hängt keiner fest und keiner ist zurückgeblieben."
-                .to_owned()
-        }
+        (BotLang::De, 0, _) => "Es läuft kein Prozess, also ist nichts aufzuräumen.".to_owned(),
         (BotLang::De, _, 0) => format!(
-            "Keiner deiner {total} {} hängt fest oder ist zurückgeblieben.",
+            "AI Juggler markiert Prozesse nicht als festhängend, und keiner deiner {total} {} ist aufzuräumen.",
             viele(total)
         ),
         (BotLang::De, _, _) => format!(
-            "{stuck} deiner {total} {} hängen fest oder sind zurückgeblieben: die Prozesse-Seite bietet an, sie aufzuräumen.",
-            viele(total)
+            "AI Juggler markiert Prozesse nicht als festhängend. {to_clean} deiner {total} {} sind aufzuräumen{}.{} Die Prozesse-Seite bietet an, sie aufzuräumen.",
+            viele(total),
+            parts(false),
+            which(false)
         ),
     }
 }
@@ -929,7 +1035,9 @@ fn allowed(count: &Count, says_more: bool, named: usize, question: &str) -> Vec<
     // your 12 processes are stuck or left behind"): saying them is never
     // a made-up number. (One that names things says "and 7 more", which a
     // reply may say only with the names.)
-    if count.named.is_empty() {
+    // So does "is any process stuck": its figures are each a state's
+    // count, its names those processes.
+    if count.named.is_empty() || (count.ask.of == Of::Processes && count.ask.said == Said::Stuck) {
         out.extend(numbers_in(&count.sentence));
     }
     out
@@ -963,9 +1071,14 @@ pub fn keeps_meaning(parts: &[BotWrittenPart], count: &Count) -> bool {
     // J22's follow-up (the third gate's read): "None of your 2 running
     // subagents is stuck" without code's "AI Juggler doesn't record that"
     // states a fact Bot doesn't hold.
-    let unrecorded = [("doesn't record", "record"), ("erfasst das", "erfasst")]
-        .iter()
-        .all(|(code_says, reply_says)| !code.contains(code_says) || said.contains(reply_says));
+    let unrecorded = [
+        ("doesn't record", "record"),
+        ("doesn't mark", "mark"),
+        ("erfasst ", "erfasst"),
+        ("markiert prozesse nicht", "markiert"),
+    ]
+    .iter()
+    .all(|(code_says, reply_says)| !code.contains(code_says) || said.contains(reply_says));
     unrecorded && (nouns.is_empty() || nouns.iter().any(|n| said.contains(n.as_str())))
 }
 

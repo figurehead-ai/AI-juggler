@@ -138,8 +138,16 @@ impl TypedTool for SearchRecords {
                 .collect(),
             None => every_row(&world).filter(|row| keep(row)).cloned().collect(),
         };
+        // J22's follow-up ("the latest messages in the Team pool" read
+        // "Release"): a pool named by the words comes first.
         if args.kinds.contains(&KindArg::Pool) {
-            rows.extend(pool_rows(cx, args.query.as_str())?);
+            let named = pool_rows(cx, args.query.as_str())?;
+            rows.retain(|r| {
+                !named
+                    .iter()
+                    .any(|pool| r.kind == pool.kind && r.id == pool.id)
+            });
+            rows.splice(0..0, named);
         }
         let limit = usize::try_from(args.limit).unwrap_or(PAGE).min(PAGE);
         Ok(page_of(rows, limit, line))
@@ -155,7 +163,7 @@ fn pool_rows(cx: &ToolCx<'_>, query: &str) -> Result<Vec<BotRowInfo>, ToolError>
         .filter(|w| w.chars().count() > 2)
         .collect();
     let mut removed = Vec::new();
-    Ok(cx
+    let mut pools: Vec<_> = cx
         .reads
         .pools()?
         .into_iter()
@@ -163,6 +171,20 @@ fn pool_rows(cx: &ToolCx<'_>, query: &str) -> Result<Vec<BotRowInfo>, ToolError>
             let name = pool.name.to_lowercase();
             words.is_empty() || words.iter().any(|w| name.contains(w.as_str()))
         })
+        .collect();
+    // "My pool", no name: the one its members wrote in last first.
+    if words.is_empty() {
+        let newest = |id: &str| {
+            cx.reads
+                .pool_messages(id, 1)
+                .ok()
+                .and_then(|m| m.first().map(|(_, _, at, _)| *at))
+                .unwrap_or(i64::MIN)
+        };
+        pools.sort_by_cached_key(|pool| std::cmp::Reverse(newest(pool.id.as_str())));
+    }
+    Ok(pools
+        .into_iter()
         .map(|pool| {
             let (title, hidden) = guarded_into(&pool.name, &mut removed);
             BotRowInfo {

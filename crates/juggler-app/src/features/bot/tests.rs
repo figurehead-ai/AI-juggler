@@ -369,6 +369,9 @@ pub(super) fn seed_tasks_in(
     let storage = state.storage.lock().unwrap();
     let pool = storage.pools().create(pool, None).unwrap().id;
     for &(id, title, status) in tasks {
+        // Each a millisecond apart at least, so the newest is the last
+        // given (a which or when answer has one newest, never a tie).
+        std::thread::sleep(std::time::Duration::from_millis(2));
         storage
             .tasks()
             .create(&NewTask {

@@ -60,6 +60,16 @@ pub struct Listed {
     /// Processes only: how many are stuck or left behind (the Processes
     /// page's to-clean count: left behind or didn't stop).
     pub stuck: u32,
+    /// Processes only: of `stuck`, how many were left behind and how many
+    /// didn't stop (J22's follow-up: said apart, never as "stuck").
+    pub left_behind: u32,
+    /// Processes only: see `left_behind`.
+    pub didnt_stop: u32,
+    /// J22's follow-up (which and when answered with a list): the record
+    /// that changed last and when, where the kind keeps a time (a move, a
+    /// watch, a reminder, an App by its newest session); `None` where it
+    /// keeps none.
+    pub newest: Option<(String, i64)>,
     /// 0.5.5 J22: Apps only: each as a row an answer cites and links (its
     /// page), in `names`' order.
     pub rows: Vec<BotRowInfo>,
@@ -602,6 +612,10 @@ pub fn gather(state: &Arc<AppState>) -> AppResult<World> {
 /// - Macs: the paired Macs in Fleet, by name;
 /// - the rest: [`super::listed_more`].
 #[must_use]
+#[expect(
+    clippy::too_many_lines,
+    reason = "one read per kind of the registry, each its own page's, in one match"
+)]
 pub fn listed(state: &Arc<AppState>, of: super::count::Of) -> Option<Listed> {
     use super::count::Of;
     let mut removed = Vec::new();
@@ -615,6 +629,9 @@ pub fn listed(state: &Arc<AppState>, of: super::count::Of) -> Option<Listed> {
         out
     };
     let mut stuck = 0;
+    let mut left_behind = 0;
+    let mut didnt_stop = 0;
+    let mut newest: Option<(String, i64)> = None;
     let mut rows = Vec::new();
     let (total, names) = match of {
         Of::Apps => {
@@ -627,10 +644,37 @@ pub fn listed(state: &Arc<AppState>, of: super::count::Of) -> Option<Listed> {
                 .filter(|row| !row.title.trim().is_empty())
                 .collect();
             rows.sort_by_key(|row| row.title.to_lowercase());
+            // An App's last change is its newest session's.
+            if let Ok(world) = gather(state) {
+                newest = rows
+                    .iter()
+                    .filter_map(|row| {
+                        world
+                            .sessions
+                            .iter()
+                            .filter(|s| s.app_id.as_deref() == Some(row.id.as_str()))
+                            .filter_map(|s| s.at_ms)
+                            .max()
+                            .map(|at| (row.title.clone(), at))
+                    })
+                    .max_by_key(|(_, at)| *at);
+            }
             (total, rows.iter().map(|row| row.title.clone()).collect())
         }
         Of::Watches => {
             let summary = crate::features::watches::commands::watches_summary_impl(state).ok()?;
+            // The newest change first, as the Watches page lists them.
+            let page = crate::features::watches::commands::watches_list_impl(
+                state,
+                &crate::paging::PageRequest::first(1),
+                crate::features::watches::words::Lang::En,
+            )
+            .ok();
+            let mut cut = Vec::new();
+            newest = page
+                .and_then(|p| p.items.into_iter().next())
+                .map(|w| (guarded_into(&w.words, &mut cut).0, w.changed_ms))
+                .filter(|(name, _)| !name.trim().is_empty());
             (
                 usize::try_from(summary.watching.saturating_add(summary.paused)).ok()?,
                 Vec::new(),
@@ -638,6 +682,27 @@ pub fn listed(state: &Arc<AppState>, of: super::count::Of) -> Option<Listed> {
         }
         Of::Reminders => {
             let summary = crate::features::schedule::commands::schedule_summary_impl(state).ok()?;
+            let page = crate::features::schedule::commands::schedule_list_impl(
+                state,
+                &crate::paging::PageRequest::first(50),
+                crate::features::schedule::commands::ScheduleListWhich::Yours,
+            )
+            .ok();
+            let mut cut = Vec::new();
+            newest = page
+                .and_then(|p| {
+                    p.items
+                        .into_iter()
+                        .map(|r| {
+                            (
+                                r.title,
+                                r.last_run_ms.unwrap_or(r.created_ms).max(r.created_ms),
+                            )
+                        })
+                        .max_by_key(|(_, at)| *at)
+                })
+                .map(|(title, at)| (guarded_into(&title, &mut cut).0, at))
+                .filter(|(name, _)| !name.trim().is_empty());
             (
                 usize::try_from(summary.active.saturating_add(summary.paused)).ok()?,
                 Vec::new(),
@@ -669,12 +734,21 @@ pub fn listed(state: &Arc<AppState>, of: super::count::Of) -> Option<Listed> {
                 .map(|n| guarded_into(&n, &mut cut).0)
                 .filter(|n| !n.trim().is_empty())
                 .collect();
+            newest = names.first().cloned().zip(moves.first().map(|m| m.at_ms));
             (moves.len(), names)
         }
         Of::Processes => {
             let graph = state.processes.graph();
             stuck = graph.counts.to_clean;
-            (usize::try_from(graph.counts.processes).ok()?, Vec::new())
+            left_behind = graph.counts.left_behind;
+            didnt_stop = graph.counts.didnt_stop;
+            // J22's follow-up: each process by its program and state
+            // ("node · left behind"), so a stuck or list answer says which
+            // records they are.
+            (
+                usize::try_from(graph.counts.processes).ok()?,
+                guarded(process_names(&graph)),
+            )
         }
         Of::Macs => {
             let peers = crate::fleet::fleet_peers_impl(state).ok()?;
@@ -694,8 +768,36 @@ pub fn listed(state: &Arc<AppState>, of: super::count::Of) -> Option<Listed> {
         total: u32::try_from(total).unwrap_or(u32::MAX),
         names,
         stuck,
+        left_behind,
+        didnt_stop,
+        newest,
         rows,
     })
+}
+
+/// The Processes page's processes (AI Juggler's own helpers left out, as
+/// its count leaves them), each "program · state".
+fn process_names(graph: &crate::features::processes::model::Graph) -> Vec<String> {
+    use crate::features::processes::model::ProcState;
+    graph
+        .apps
+        .iter()
+        .flat_map(|app| app.sessions.iter())
+        .flat_map(|session| session.processes.iter())
+        .filter(|node| !node.role.ours_internal())
+        .map(|node| {
+            let state = match node.state {
+                ProcState::LeftBehind | ProcState::LeftBehindClosed => "left behind",
+                ProcState::DidntStop => "didn't stop",
+                ProcState::Zombie => "finished, not collected",
+                ProcState::WontTouch => "not started by AI Juggler",
+                ProcState::Ended => "ended",
+                ProcState::Idle => "idle",
+                ProcState::Working | ProcState::PickedUp => "running",
+            };
+            format!("{} \u{b7} {state}", node.name)
+        })
+        .collect()
 }
 
 /// The user's Apps (`apps::users_apps`), each by its id and the name the

@@ -19,6 +19,10 @@ Local Network permission the first time: Fleet needs it to find your Macs.
 
 ## Pair two Macs
 
+To add a Mac, pair the two: choose **Add a machine…** on the first Mac,
+then **Join a machine…** on the second and enter the 6-digit code the
+first one shows.
+
 1. On the first Mac, choose **Add a machine…**. It shows a 6-digit code,
    good for two minutes.
 2. On the second Mac, choose **Join a machine…**, pick the first Mac from

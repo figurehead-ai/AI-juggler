@@ -29,6 +29,8 @@ pub mod listed_more;
 pub mod lookup;
 pub mod matrix;
 #[cfg(test)]
+pub(crate) mod matrix_facts;
+#[cfg(test)]
 pub(crate) mod matrix_score;
 pub mod memory;
 pub mod mention;
