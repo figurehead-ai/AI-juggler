@@ -115,3 +115,90 @@ impl TypedTool for PoolMessages {
         Ok(super::quoted_output(row, quoted, facts, removed, line))
     }
 }
+
+/// J22's second read: "Who wrote the last message in my pool?" was
+/// answered with the messages' words and no sender. A who-wrote question
+/// answered from the pool's messages gets code's sentence when the reply
+/// doesn't name the newest message's sender (`read` is the reads' text).
+#[must_use]
+pub fn who_wrote(
+    question: &str,
+    read: &[String],
+    reply: &str,
+    lang: crate::features::bot::dto::BotLang,
+) -> Option<String> {
+    let asked = question.to_lowercase();
+    let who = asked.contains("who wrote")
+        || asked.contains("who sent")
+        || asked.contains("who posted")
+        || (asked.starts_with("wer ")
+            && (asked.contains("schrieb") || asked.contains("geschrieben")));
+    if !who {
+        return None;
+    }
+    let line = read
+        .iter()
+        .flat_map(|part| part.lines())
+        .find_map(|line| line.strip_prefix("- The newest message: "))?;
+    let (sender, rest) = line.split_once(" wrote in ")?;
+    if reply.to_lowercase().contains(&sender.to_lowercase()) {
+        return None;
+    }
+    let (thread, when) = rest.rsplit_once(", ").unwrap_or((rest, ""));
+    let when = when.trim_end_matches(" ago");
+    Some(match lang {
+        crate::features::bot::dto::BotLang::En => {
+            format!("{sender} wrote the newest message, in {thread}, {when} ago.")
+        }
+        crate::features::bot::dto::BotLang::De => format!(
+            "{sender} hat die neueste Nachricht geschrieben, in {}, vor {}.",
+            thread
+                .replace('\u{201c}', "\u{201e}")
+                .replace('\u{201d}', "\u{201c}"),
+            when.replace(" min", " Min.")
+                .replace(" h", " Std.")
+                .replace(" days", " Tagen")
+        ),
+    })
+}
+
+#[cfg(test)]
+mod who_wrote_tests {
+    use super::who_wrote;
+    use crate::features::bot::dto::BotLang;
+
+    #[test]
+    fn who_wrote_the_last_message_names_its_sender() {
+        let read = vec![
+            "- 2 messages read\n- The newest message: api wrote in \u{201c}The login fix\u{201d}, 2 min ago\n- Before it: web wrote in \u{201c}The login fix\u{201d}, 2 min ago".to_owned(),
+        ];
+        assert_eq!(
+            who_wrote(
+                "Who wrote the last message in my pool?",
+                &read,
+                "The login fix is ready for review.",
+                BotLang::En
+            )
+            .as_deref(),
+            Some("api wrote the newest message, in \u{201c}The login fix\u{201d}, 2 min ago.")
+        );
+        assert_eq!(
+            who_wrote(
+                "Who wrote the last message in my pool?",
+                &read,
+                "api wrote it.",
+                BotLang::En
+            ),
+            None
+        );
+        assert_eq!(
+            who_wrote(
+                "What did the pool say last?",
+                &read,
+                "Ready for review.",
+                BotLang::En
+            ),
+            None
+        );
+    }
+}

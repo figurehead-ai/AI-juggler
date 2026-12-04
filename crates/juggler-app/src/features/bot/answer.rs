@@ -1134,6 +1134,35 @@ pub fn answer(model: &dyn BotModel, asked: &Asked<'_>) -> Answer {
             }
         }
     }
+    // J22's second read: a setting asked on or off, which model does which
+    // AI job, and a report choice Bot doesn't draft are code's sentences.
+    if asked.from_reads {
+        let read = asked.extra;
+        let lang = asked.reading.lang;
+        let said = super::tools::settings::is_it_on(asked.question, read, lang)
+            .or_else(|| {
+                super::agent::asked::about_models(asked.question)
+                    .then(|| super::tools::settings::jobs_answer(asked.question, read, lang))
+                    .flatten()
+            })
+            .or_else(|| super::planned::report_choice_not_drafted(asked.question, lang));
+        if let Some(said) = said {
+            claim = general::guard(&said, &names);
+            text = said;
+        }
+    }
+    // J22's second read: who wrote a pool's newest message is code's.
+    if asked.from_reads
+        && let Some(said) = super::tools::pool_messages::who_wrote(
+            asked.question,
+            asked.extra,
+            &text,
+            asked.reading.lang,
+        )
+    {
+        claim = general::guard(&said, &names);
+        text = said;
+    }
     // J22's follow-up (the coordinator: German questions answered in
     // English, a guide's passage copied as it is): a reply in another
     // language than the question's is asked once more, told to say what
@@ -1234,6 +1263,39 @@ fn names_own_work(asked: &Asked<'_>) -> bool {
 fn made_up(text: &str, asked: &Asked<'_>) -> bool {
     asked.environment.is_some_and(|env| {
         super::environment::check(text, env, asked.question, &also_of(asked.extra)).is_err()
+    }) || (asked.from_reads && unread_duration(text, asked.extra, asked.question))
+}
+
+/// The words a duration is said in.
+const DURATION_WORDS: [&str; 20] = [
+    "min", "mins", "minute", "minutes", "minuten", "hour", "hours", "h", "stunde", "stunden",
+    "std", "day", "days", "tag", "tage", "tagen", "week", "weeks", "woche", "wochen",
+];
+
+/// J22's second read ("Die Erinnerung wird für 15 Minuten ab jetzt
+/// gesetzt", where the guide offers 30 minutes, 1 hour, 3 hours or
+/// tomorrow): a reply from the reads that states a duration whose number
+/// neither the reads nor the question hold.
+fn unread_duration(text: &str, extra: &[String], question: &str) -> bool {
+    let numbers = |of: &str| -> Vec<String> {
+        of.split(|c: char| !c.is_ascii_digit())
+            .filter(|n| !n.is_empty())
+            .map(str::to_owned)
+            .collect()
+    };
+    let mut held = numbers(question);
+    for part in extra {
+        held.extend(numbers(part));
+    }
+    let lower = text.to_lowercase();
+    let words: Vec<&str> = lower
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .collect();
+    words.windows(2).any(|pair| {
+        pair[0].chars().all(|c| c.is_ascii_digit())
+            && DURATION_WORDS.contains(&pair[1])
+            && !held.iter().any(|n| n == pair[0])
     })
 }
 

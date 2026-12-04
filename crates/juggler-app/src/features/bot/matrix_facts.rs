@@ -312,7 +312,14 @@ fn says(text: &str, words: &[String], token: &str) -> bool {
     let whole = token.chars().all(|c| c.is_ascii_digit())
         || (token.chars().all(char::is_alphabetic) && token.chars().count() <= 5);
     if whole {
-        words.iter().any(|w| w == token)
+        // "Apple's on-device model" says "apple" (J22's second read: the
+        // possessive was one word, and three right answers failed).
+        words.iter().any(|w| {
+            w == token
+                || w.strip_suffix("'s")
+                    .or_else(|| w.strip_suffix("\u{2019}s"))
+                    .is_some_and(|stem| stem == token)
+        })
     } else {
         text.contains(token)
     }
@@ -513,6 +520,17 @@ mod tests {
         let german = cell("Wie viele projekte gibt es?");
         assert!(!missing(&german, "you have 2 projects: \"api\" and \"web\".", "").is_empty());
         assert!(missing(&german, "du hast 2 projekte: „api“ und „web“.", "").is_empty());
+        // A possessive names the model.
+        let models = cell("What models does AI Juggler use?");
+        assert!(
+            missing(
+                &models,
+                "ai juggler uses apple's on-device model for all jobs.",
+                ""
+            )
+            .is_empty()
+        );
+        assert!(!missing(&models, "ai juggler uses a model for all jobs.", "").is_empty());
         // Find by name.
         let find = cell("Find the project called web.");
         assert!(!missing(&find, "no record matched these words.", "").is_empty());

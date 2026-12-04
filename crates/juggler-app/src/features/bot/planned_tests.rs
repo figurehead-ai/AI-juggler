@@ -365,3 +365,23 @@ fn asked_planned(
     };
     crate::features::bot::commands::bot_ask_with(state, &input, fake).unwrap()
 }
+
+/// J22's second read: a report choice the plan doesn't draft is code's
+/// sentence; a question about reports, or a choice it drafts, isn't.
+#[test]
+fn a_report_choice_bot_cannot_draft_says_so() {
+    use super::report_choice_not_drafted;
+    use crate::features::bot::dto::BotLang;
+    let said = report_choice_not_drafted(
+        "Only web-app in my reports, and no reports before 9.",
+        BotLang::En,
+    )
+    .unwrap();
+    assert!(said.starts_with(
+        "Bot can't draft \u{201c}Only web-app in my reports, and no reports before 9\u{201d} as a report choice yet."
+    ));
+    assert!(report_choice_not_drafted("Keep my reports short.", BotLang::En).is_none());
+    assert!(report_choice_not_drafted("What did the last report say?", BotLang::En).is_none());
+    assert!(report_choice_not_drafted("How do Bot reports work", BotLang::En).is_none());
+    assert!(report_choice_not_drafted("Nur web-app in meinen Berichten.", BotLang::De).is_some());
+}

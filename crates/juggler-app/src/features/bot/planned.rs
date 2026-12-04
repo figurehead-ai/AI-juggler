@@ -285,6 +285,36 @@ fn report_pref(question: &str) -> Option<(&'static str, String)> {
     None
 }
 
+/// The words a question starts with (a report choice is said, not asked).
+const ASKING: [&str; 24] = [
+    "what", "which", "how", "when", "who", "why", "where", "is", "are", "do", "does", "did", "can",
+    "could", "was", "were", "wie", "welche", "welcher", "wann", "wer", "was", "ist", "sind",
+];
+
+/// J22's second read ("Only web-app in my reports, and no reports before
+/// 9." was said back as if done): a report choice the plan doesn't draft
+/// (which records reports cover, their hours and times) is answered by
+/// code with what Bot drafts and where the rest is set. A question about
+/// reports, or a choice it drafts, is `None`.
+#[must_use]
+pub fn report_choice_not_drafted(question: &str, lang: super::dto::BotLang) -> Option<String> {
+    let said = question.trim();
+    let words = super::check::words(said);
+    let asks = said.ends_with('?') || words.first().is_some_and(|w| ASKING.contains(&w.as_str()));
+    if asks || !super::agent::asked::about_reports(said) || report_pref(said).is_some() {
+        return None;
+    }
+    let choice = said.trim_end_matches(['.', '!', ' ']);
+    Some(match lang {
+        super::dto::BotLang::En => format!(
+            "Bot can't draft \u{201c}{choice}\u{201d} as a report choice yet. Here it drafts a report's length (\u{201c}Keep my reports short\u{201d}), more on or less about a subject, and the most reports a day, each on a card you save. Which apps are in your reports is set in Settings \u{203a} Notifications, under Bot reports."
+        ),
+        super::dto::BotLang::De => format!(
+            "\u{201e}{choice}\u{201c} kann Bot noch nicht als Berichtswahl entwerfen. Hier entwirft Bot die Länge der Berichte (\u{201e}Halte meine Berichte kurz\u{201c}), mehr oder weniger zu einem Thema und höchstens so viele Berichte am Tag, jeweils auf einer Karte, die du speicherst. Welche Apps in deinen Berichten sind, stellst du in Settings \u{203a} Notifications unter Bot reports ein."
+        ),
+    })
+}
+
 /// The words asking what sessions did or how they compare.
 const EACH_WORDS: [&str; 7] = [
     "summarize",
