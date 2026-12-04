@@ -599,13 +599,48 @@ impl<'c> MemoryStore<'c> {
         now_ms: i64,
         graph: Option<&gyrus::Graph>,
     ) -> Result<Forgotten, MemoryError> {
+        self.forget_many_with_world(&[subject_key], actor, now_ms, graph)
+    }
+
+    /// [`Self::forget`] for many subjects at once (AJ-E3819 R7, the
+    /// carried N7): every subject erased in **one** transaction, the index
+    /// rebuilt **once** and the WAL folded once, so forgetting 50 subjects
+    /// costs one rebuild, not 50 (each rebuild reads the whole index under
+    /// the storage lock). Each subject still gets its tombstone and its
+    /// `memory.forgot` event. Keys with nothing stored are skipped.
+    ///
+    /// # Errors
+    ///
+    /// Storage failures (nothing is removed unless all of it is).
+    pub fn forget_many(
+        &self,
+        subject_keys: &[&str],
+        actor: &Actor,
+        now_ms: i64,
+    ) -> Result<Forgotten, MemoryError> {
+        self.forget_many_with_world(subject_keys, actor, now_ms, None)
+    }
+
+    /// [`Self::forget_many`], reaching Bot's world model as
+    /// [`Self::forget_with_world`] does.
+    ///
+    /// # Errors
+    ///
+    /// Storage failures (nothing is removed unless all of it is).
+    pub fn forget_many_with_world(
+        &self,
+        subject_keys: &[&str],
+        actor: &Actor,
+        now_ms: i64,
+        graph: Option<&gyrus::Graph>,
+    ) -> Result<Forgotten, MemoryError> {
         let mut out = Forgotten::default();
         let mut world = None;
         {
             let _hold = SecureHold::on(self.conn)?;
             let tx = write_transaction(self.conn)?;
             let mut forgotten_subjects: Vec<String> = Vec::new();
-            for key in linked_keys(subject_key) {
+            for key in subject_keys.iter().flat_map(|key| linked_keys(key)) {
                 let subjects: Vec<String> = tx
                     .prepare_cached(
                         "SELECT DISTINCT subject_id FROM memory_records WHERE subject_key = ?1",
@@ -649,6 +684,18 @@ impl<'c> MemoryStore<'c> {
             graph.publish(&pending);
         }
         Ok(out)
+    }
+
+    /// Folds the WAL again if a forget's fold was blocked by another
+    /// reader (the security review's L1): maintenance's idle pass calls it,
+    /// so a pending fold lands even when no memory write follows. `true`
+    /// when nothing is pending any more.
+    ///
+    /// # Errors
+    ///
+    /// The checkpoint's storage failure.
+    pub fn retry_pending_fold(&self) -> Result<bool, MemoryError> {
+        Ok(super::secure::retry_pending_fold(self.conn)?)
     }
 
     /// Links a Chat turn to a subject it used (the turn's receipt, ADR-0037

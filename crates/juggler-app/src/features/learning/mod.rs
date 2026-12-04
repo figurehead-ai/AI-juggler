@@ -279,7 +279,8 @@ pub fn pass_in(
     let written = memory
         .current_of_kind(Kind::Observed, None, 500)
         .map_err(io)?;
-    for record in written {
+    let mut decayed: Vec<&str> = Vec::new();
+    for record in &written {
         let parts: Vec<&str> = record.subject_key.splitn(4, ':').collect();
         let [_, kind, id, grp] = parts.as_slice() else {
             continue;
@@ -293,11 +294,15 @@ pub fn pass_in(
             || derive::confidence_now(&observations, &key, now_ms, offset_ms)
                 .is_some_and(|c| c >= derive::FORGET_BELOW);
         if !still {
-            memory
-                .forget(&record.subject_key, &Actor::App, now_ms)
-                .map_err(io)?;
-            out.decayed += 1;
+            decayed.push(&record.subject_key);
         }
+    }
+    // AJ-E3819 R7 (N7): one transaction and one index rebuild for all.
+    if !decayed.is_empty() {
+        memory
+            .forget_many(&decayed, &Actor::App, now_ms)
+            .map_err(io)?;
+        out.decayed += decayed.len();
     }
     Ok(out)
 }
@@ -415,13 +420,14 @@ pub fn forget_learned(
         if page.is_empty() {
             break;
         }
-        for record in page {
-            storage
-                .memory()
-                .forget(&record.subject_key, &Actor::User, now_ms)
-                .map_err(io)?;
-            n += 1;
-        }
+        // AJ-E3819 R7 (N7): a page at a time, one transaction and one
+        // index rebuild each, never one per record.
+        let keys: Vec<&str> = page.iter().map(|r| r.subject_key.as_str()).collect();
+        storage
+            .memory()
+            .forget_many(&keys, &Actor::User, now_ms)
+            .map_err(io)?;
+        n += keys.len();
     }
     storage.observations().delete_all()?;
     Ok(n)

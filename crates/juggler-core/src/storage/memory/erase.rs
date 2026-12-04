@@ -108,10 +108,19 @@ pub(super) fn erase_subject(conn: &Connection, subject_id: &str) -> rusqlite::Re
 /// segments are freed zeroed (`SecureHold`), the new separators come from
 /// the terms left. The index is small (the store's cap is 20 MB).
 pub(super) fn reindex(conn: &Connection) -> rusqlite::Result<()> {
+    #[cfg(test)]
+    REINDEXES.with(|n| n.set(n.get() + 1));
     conn.execute_batch(
         "INSERT INTO memory_fts(memory_fts) VALUES ('delete-all');
          INSERT INTO memory_fts(rowid, text)
              SELECT seq, text FROM memory_records
              WHERE superseded_by IS NULL AND untrusted = 0;",
     )
+}
+
+#[cfg(test)]
+thread_local! {
+    /// How many times this thread rebuilt the index (AJ-E3819 R7's test:
+    /// a batch forget rebuilds it once).
+    pub(super) static REINDEXES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
