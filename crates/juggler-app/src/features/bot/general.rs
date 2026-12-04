@@ -373,6 +373,45 @@ fn guide_passages(extra: &[String]) -> Vec<String> {
     out
 }
 
+/// J22's second read (Add a Mac said "on the first Mac … enter the
+/// 6-digit code", where the first Mac shows it): a how-to whose guide
+/// section leads with that very task ("To add a Mac, …") is answered with
+/// that lead paragraph as the guide words it.
+#[must_use]
+pub fn guide_lead_answer(question: &str, extra: &[String]) -> Option<String> {
+    const ASKING: [&str; 10] = [
+        "how", "do", "does", "i", "can", "could", "should", "to", "we", "you",
+    ];
+    let words = super::check::words(question);
+    let task: Vec<&String> = words
+        .iter()
+        .skip_while(|w| ASKING.contains(&w.as_str()))
+        .collect();
+    if task.len() < 2 || words.first().is_none_or(|w| w != "how") {
+        return None;
+    }
+    let all = extra.join("\n");
+    let mut rest = all.as_str();
+    while let Some(open) = rest.find('\u{201c}') {
+        let after = &rest[open + '\u{201c}'.len_utf8()..];
+        let close = after.find('\u{201d}')?;
+        let passage = &after[..close];
+        rest = &after[close + '\u{201d}'.len_utf8()..];
+        let Some(lead) = passage.split("\n\n").nth(1) else {
+            continue;
+        };
+        let lead = lead.split_whitespace().collect::<Vec<_>>().join(" ");
+        let said = super::check::words(&lead);
+        if said.first().is_some_and(|w| w == "to")
+            && said.len() > task.len()
+            && said[1..=task.len()].iter().zip(&task).all(|(a, b)| a == *b)
+        {
+            return Some(lead);
+        }
+    }
+    None
+}
+
 /// J22's second read: a German question whose replies came back in
 /// English or with a made-up fact still gets a German answer: code says
 /// so in German and gives what was read as it is (the guide's passage, or
@@ -741,6 +780,28 @@ mod tests {
     /// J22's follow-up, the coordinator's reads: the exact draft that made
     /// up a merged pull request; filler that adds nothing; a German
     /// question read as German.
+    /// J22's second read: a how-to whose guide section leads with the
+    /// task is answered with that lead.
+    #[test]
+    fn a_how_to_the_guide_leads_with_is_its_lead() {
+        let extra = vec![
+            "\u{201c}Pair two Macs".to_owned(),
+            String::new(),
+            "To add a Mac, pair the two. The first Mac shows a 6-digit code; you type".to_owned(),
+            "it on the second.".to_owned(),
+            String::new(),
+            "1. On the first Mac, choose Add a machine\u{2026}.\u{201d}".to_owned(),
+        ];
+        assert_eq!(
+            guide_lead_answer("How do I add a mac?", &extra).as_deref(),
+            Some(
+                "To add a Mac, pair the two. The first Mac shows a 6-digit code; you type it on the second."
+            )
+        );
+        assert_eq!(guide_lead_answer("How do I add a pool?", &extra), None);
+        assert_eq!(guide_lead_answer("Add a mac", &extra), None);
+    }
+
     /// J22's second read: a how-to leads with the guide's sentence that
     /// repeats the question; a German fallback is never empty.
     #[test]

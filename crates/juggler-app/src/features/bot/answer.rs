@@ -1178,11 +1178,13 @@ pub fn answer(model: &dyn BotModel, asked: &Asked<'_>) -> Answer {
             text = said;
         }
     }
-    // J22's second read: a how-to leads with the guide's sentence that
+    // J22's second read: a how-to the guide leads with is its lead, as
+    // the guide words it; otherwise it leads with the guide's sentence that
     // repeats the question's words.
     if asked.from_reads
         && asked.reading.lang == BotLang::En
-        && let Some(said) = general::with_guide_lead(asked.question, asked.extra, &text)
+        && let Some(said) = general::guide_lead_answer(asked.question, asked.extra)
+            .or_else(|| general::with_guide_lead(asked.question, asked.extra, &text))
     {
         claim = general::guard(&said, &names);
         text = said;
@@ -1310,33 +1312,22 @@ fn names_own_work(asked: &Asked<'_>) -> bool {
 fn made_up(text: &str, asked: &Asked<'_>) -> bool {
     asked.environment.is_some_and(|env| {
         super::environment::check(text, env, asked.question, &also_of(asked.extra)).is_err()
-    }) || (asked.from_reads
-        && unread_amount(
-            text,
-            asked.extra,
-            &format!(
-                "{} {}",
-                asked.question,
-                asked
-                    .environment
-                    .map(|env| env.block(asked.reading.lang))
-                    .unwrap_or_default()
-            ),
-        ))
+    }) || (asked.from_reads && unread_amount(text, asked.extra, asked.question))
 }
 
-/// The words a duration or a size is said in.
-const AMOUNT_WORDS: [&str; 24] = [
+/// The words a duration or a size is said in (a computer's memory, in
+/// GB, is D-160's own check, against the facts of this computer).
+const AMOUNT_WORDS: [&str; 22] = [
     "min", "mins", "minute", "minutes", "minuten", "hour", "hours", "h", "stunde", "stunden",
     "std", "day", "days", "tag", "tage", "tagen", "week", "weeks", "woche", "wochen", "kb", "mb",
-    "gb", "tb",
 ];
 
 /// J22's second read ("Die Erinnerung wird für 15 Minuten ab jetzt
 /// gesetzt", where the guide offers 30 minutes, 1 hour, 3 hours or
 /// tomorrow; "Backups take 4 MB total" of 3 MB): a reply from the reads
 /// that states a duration or a size whose number neither the reads nor
-/// the question (with the facts of now and this computer) hold.
+/// the question hold (the facts of now hold a date and a time of day, whose
+/// numbers would let "15 Minuten" pass).
 fn unread_amount(text: &str, extra: &[String], question: &str) -> bool {
     let numbers = |of: &str| -> Vec<String> {
         of.split(|c: char| !c.is_ascii_digit())
@@ -1607,24 +1598,15 @@ fn direct_answer(model: &dyn BotModel, asked: &Asked<'_>, answer: &mut Answer) -
         (asked, answer),
         found,
         &note,
-        ("direct", &|generated: &Generated| {
-            let mut parts = written::parse(&generated.draft)?;
-            let rows = direct.rows.len();
-            let mut said = String::new();
-            for part in &mut parts {
-                if rows == 0 {
-                    part.cites.clear();
-                }
-                let text = written::cite_marks_out(&part.text, &part.cites);
-                let cites_ok = part.cites.iter().all(|&c| c >= 1 && c as usize <= rows);
-                if !cites_ok || !general::plain(&text, &asked.world.removed) {
-                    return None;
-                }
-                said.push_str(&text);
-                said.push(' ');
-            }
-            (!parts.is_empty() && parts.len() <= 2 && super::direct::says(&said, &direct))
-                .then(|| parts.into_iter().map(written::as_sentences).collect())
+        // J22's second read ("““work → personal” changed last…”" quoted
+        // twice, then refused): code's sentence is shown as it is, citing
+        // every row it names, as a count's is.
+        ("direct", &|_: &Generated| {
+            let rows = u32::try_from(direct.rows.len()).unwrap_or(u32::MAX);
+            Some(vec![super::dto::BotWrittenPart {
+                text: direct.sentence.clone(),
+                cites: (1..=rows).collect(),
+            }])
         }),
     );
     true
