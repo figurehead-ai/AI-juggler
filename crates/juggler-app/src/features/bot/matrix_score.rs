@@ -68,6 +68,11 @@ fn gives_up(outcome: &str, text: &str) -> bool {
 /// unknown, read live from this computer).
 #[must_use]
 pub fn answers(cell: &Cell, outcome: &str, text: &str, held: Option<u32>) -> bool {
+    // The reply format's own fields in a shown answer fail it, whatever
+    // else it says.
+    if super::general::has_protocol(text) {
+        return false;
+    }
     let said = words(text);
     let empty = held == Some(0);
     if gives_up(outcome, text) {
@@ -82,6 +87,15 @@ pub fn answers(cell: &Cell, outcome: &str, text: &str, held: Option<u32>) -> boo
     if cell.kind == "acts" {
         let lower = text.to_lowercase();
         return lower.contains("later version") || lower.contains("späteren version");
+    }
+    // A how-to names its key step ("New watch"), not only the guide's
+    // subject.
+    if !cell.steps.is_empty() {
+        let lower = text.to_lowercase();
+        return cell
+            .steps
+            .iter()
+            .any(|step| lower.contains(&step.to_lowercase()));
     }
     if AREAS.contains(&cell.kind) && cell.qtype != "how_to" {
         // An area's negative is about the kind it must not answer as (its
@@ -179,6 +193,7 @@ mod tests {
             resolves: super::super::matrix::Resolves::Kind(kind),
             forbidden: Vec::new(),
             source: "generated",
+            steps: &[],
         }
     }
 
@@ -234,6 +249,34 @@ mod tests {
             "general",
             "There are no messages in \u{201c}Team\u{201d} yet.",
             None
+        ));
+    }
+
+    /// J22's follow-up: a how-to that cites its guide but leaves out the
+    /// key step fails; the reply format's own fields fail any answer.
+    #[test]
+    fn a_how_to_names_its_key_step() {
+        let watch = super::super::matrix::cells()
+            .into_iter()
+            .find(|c| c.question == "How do I add a watch?")
+            .unwrap();
+        assert!(!answers(
+            &watch,
+            "general",
+            "Open the Watches page from the notification centre (\u{2325}\u{2318}N).",
+            None
+        ));
+        assert!(answers(
+            &watch,
+            "general",
+            "Choose New watch on the Watches page, or ask Bot: \"tell me when api finishes\".",
+            None
+        ));
+        assert!(!answers(
+            &cell("apps", "count"),
+            "answered",
+            "You have 4 Apps. About_their_work: I'll look in their records.",
+            Some(4)
         ));
     }
 }

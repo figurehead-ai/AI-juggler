@@ -1047,6 +1047,12 @@ pub fn answer(model: &dyn BotModel, asked: &Asked<'_>) -> Answer {
         unchecked(&mut answer);
         return answer;
     }
+    // J22's follow-up (the coordinator: "version 27.0.1" said as the
+    // model's, though it is the system's): a reply naming its own model
+    // is shown as code's fact line, which says nothing else.
+    if asked.reading.which_model {
+        text = general::which_model_line(asked.reading.lang, &generated.model_name);
+    }
     let names = names_held(asked);
     let mut claim = general::guard(&text, &names);
     // D-160: a time, date, memory size or CPU share it states is one the
@@ -1342,6 +1348,15 @@ fn count_answer(model: &dyn BotModel, asked: &Asked<'_>, answer: &mut Answer) ->
                     let first = parts.get(..1).filter(|_| parts.len() > 1)?;
                     super::count::check(first, &count, asked.question, removed).ok()
                 })?;
+            // The coordinator's read of the J22 gate ("There are no
+            // sign-ins." for "You have no Apps to sign in."): a rewording
+            // that changes what code's sentence means shows code's.
+            if !super::count::keeps_meaning(&parts, &count) {
+                parts = vec![super::dto::BotWrittenPart {
+                    text: count.sentence.clone(),
+                    cites: count.cites.clone(),
+                }];
+            }
             // The records code named are code's to cite (an App, a project,
             // a pool): a reply that cites none cites them, so each links.
             if parts.iter().all(|p| p.cites.is_empty())

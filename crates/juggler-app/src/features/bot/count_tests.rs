@@ -603,3 +603,37 @@ fn a_state_a_kind_doesnt_hold_is_answered_as_none() {
         accounts.sentence
     );
 }
+
+/// The coordinator's read of the J22 gate: "There are no sign-ins." for
+/// code's "You have no Apps to sign in." passes the word check but means
+/// something else; it is told apart, and code's sentence kept.
+#[test]
+fn a_rewording_that_changes_the_kind_is_told_apart() {
+    let mut world = world();
+    world.listed = Some(Listed {
+        of: Of::Signins,
+        total: 0,
+        names: Vec::new(),
+        stuck: 0,
+        rows: Vec::new(),
+    });
+    let count = counted("How many sign-ins are there?", &world);
+    assert!(
+        count.sentence.contains("Apps to sign in"),
+        "{}",
+        count.sentence
+    );
+    let part = |text: &str| BotWrittenPart {
+        text: text.to_owned(),
+        cites: Vec::new(),
+    };
+    assert!(!keeps_meaning(&[part("There are no sign-ins.")], &count));
+    assert!(keeps_meaning(
+        &[part("You have no Apps to sign in.")],
+        &count
+    ));
+    assert!(keeps_meaning(
+        &[part("There are no apps to sign in.")],
+        &count
+    ));
+}

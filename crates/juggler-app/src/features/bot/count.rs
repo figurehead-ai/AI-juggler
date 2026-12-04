@@ -928,6 +928,34 @@ fn allowed(count: &Count, says_more: bool, named: usize, question: &str) -> Vec<
     out
 }
 
+/// Whether a reply that passed [`check`] still means code's sentence: it
+/// says the kind as code named it ("Apps to sign in", not "sign-ins";
+/// "running subagents", not "subagents"), singular or plural, whenever
+/// code's sentence does.
+#[must_use]
+pub fn keeps_meaning(parts: &[BotWrittenPart], count: &Count) -> bool {
+    let Some(kind) = count.ask.of.kind() else {
+        return true;
+    };
+    let spec = kinds::spec(kind);
+    let (one, many) = match count.ask.lang {
+        BotLang::De => spec.de,
+        BotLang::En => spec.en,
+    };
+    let code = count.sentence.to_lowercase();
+    let nouns: Vec<String> = [one, many]
+        .iter()
+        .map(|n| n.to_lowercase())
+        .filter(|n| code.contains(n.as_str()))
+        .collect();
+    let said = parts
+        .iter()
+        .map(|p| p.text.to_lowercase())
+        .collect::<Vec<_>>()
+        .join(" ");
+    nouns.is_empty() || nouns.iter().any(|n| said.contains(n.as_str()))
+}
+
 /// Checks a reply to a count: every number one code counted, every quoted
 /// name a counted thing's, every other word the sentence's own, the
 /// question's or plain grammar, each cite a row given, and the total said

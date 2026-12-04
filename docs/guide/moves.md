@@ -4,6 +4,13 @@ A move carries a conversation to another app, with its whole history, as
 [Switch account](switching.md) describes. AI Juggler keeps a list of every
 move, so you can see where a conversation went and put it back.
 
+## Make a move
+
+Open the conversation's session and choose **Switch account…** (⌘⇧H),
+then pick the app to carry it to. Between two Claude accounts, **Move to
+account** moves it; [Switch account](switching.md#start-a-switch) has the
+steps. Each move then joins the lists below.
+
 ## Where to find your moves
 
 - **On a conversation's page:** **Moves** lists that conversation's moves.

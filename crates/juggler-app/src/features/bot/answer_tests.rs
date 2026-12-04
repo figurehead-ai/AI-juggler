@@ -212,12 +212,13 @@ fn which_model_comes_from_the_engine() {
     let fake = Fake::new();
     let turn = ask_with(&state, &fake, "what LLM model are you");
     assert_eq!(turn.outcome, BotOutcome::General);
-    assert!(
-        turn.general
-            .as_ref()
-            .unwrap()
-            .text
-            .contains("Apple's on-device model")
+    // Code's fact line: no version said as the model's.
+    assert_eq!(
+        turn.general.as_ref().unwrap().text,
+        format!(
+            "I'm Bot, running on Apple's on-device model on this {}.",
+            juggler_platform::system::computer_noun().0
+        )
     );
     assert!(!turn.general.as_ref().unwrap().off_topic);
     let sent = &fake.requests.borrow()[0];

@@ -203,6 +203,70 @@ pub fn sections() -> Vec<Section> {
 /// every other page's.
 const PAGE_FIRST: f64 = 1_000.0;
 
+/// What a section headed by the question's kind of verb gains within its
+/// page (more than any word score, less than a page named).
+const VERB_FIRST: f64 = 100.0;
+
+/// The kind of thing a how-to's verb asks: make, see, change or remove
+/// ("Pair two Macs" makes a Mac part of Fleet, "Remind me…" makes a
+/// reminder, "Opening it" opens).
+fn verb_group(word: &str) -> Option<u8> {
+    Some(match word {
+        "add" | "adding" | "make" | "making" | "new" | "create" | "set" | "setting" | "start"
+        | "starting" | "build" | "write" | "pair" | "join" | "connect" | "remind" => 0,
+        "open" | "opening" | "see" | "view" | "show" | "find" | "look" | "check" => 1,
+        "edit" | "change" | "rename" | "update" | "pause" | "resume" => 2,
+        "remove" | "delete" | "stop" | "end" | "close" | "archive" | "forget" => 3,
+        _ => return None,
+    })
+}
+
+/// The other names a page goes by ("add a Mac" asks Fleet, whose page is
+/// "Your other Macs").
+const PAGE_NAMES: &[(&str, &[&str])] = &[("fleet", &["mac", "machine"])];
+
+/// The words that name `page`: its file's words, "-ing" read as the verb
+/// ("switching" as "switch"), and its other names.
+fn page_terms(page: &str) -> Vec<String> {
+    let mut out: Vec<String> = terms(page)
+        .into_iter()
+        .map(|t| match t.strip_suffix("ing") {
+            Some(verb) if verb.len() > 3 => verb.to_owned(),
+            _ => t,
+        })
+        .collect();
+    for (name, also) in PAGE_NAMES {
+        if *name == page {
+            out.extend(also.iter().map(|t| (*t).to_owned()));
+        }
+    }
+    out
+}
+
+/// German words of a how-to read as the guide's English ones (the guide
+/// is written in English): "Wie kann ich eine Erinnerung setzen?".
+const GERMAN: &[(&str, &str)] = &[
+    ("erinnerung", "reminder"),
+    ("erinnerungen", "reminder"),
+    ("setzen", "set"),
+    ("anlegen", "add"),
+    ("erstellen", "add"),
+    ("hinzufügen", "add"),
+    ("öffnen", "open"),
+    ("sitzung", "session"),
+    ("sitzungen", "session"),
+    ("konto", "account"),
+    ("konten", "account"),
+    ("aufgabe", "task"),
+    ("aufgaben", "task"),
+    ("projekt", "project"),
+    ("projekte", "project"),
+    ("beobachtung", "watch"),
+    ("benachrichtigungen", "notification"),
+    ("einstellungen", "setting"),
+    ("wechseln", "switch"),
+];
+
 /// Words that say nothing of what is asked.
 const STOP: &[&str] = &[
     "a", "an", "the", "is", "are", "be", "to", "of", "in", "on", "for", "and", "or", "it", "its",
@@ -217,6 +281,9 @@ fn terms(text: &str) -> Vec<String> {
         .map(str::to_lowercase)
         .filter(|w| !STOP.contains(&w.as_str()))
         .map(|w| {
+            if let Some((_, english)) = GERMAN.iter().find(|(de, _)| *de == w) {
+                return (*english).to_owned();
+            }
             // "watches" as "watch", "pools" as "pool", "class" as itself.
             if let Some(one) = w.strip_suffix("es")
                 && ["ch", "sh", "x", "ss"].iter().any(|end| one.ends_with(end))
@@ -299,7 +366,7 @@ pub fn search(query: &str, n: usize) -> Vec<Section> {
             let mut words = terms(&s.text);
             for _ in 0..2 {
                 words.extend(terms(&s.heading));
-                words.extend(terms(s.page));
+                words.extend(page_terms(s.page));
             }
             words
         })
@@ -307,6 +374,9 @@ pub fn search(query: &str, n: usize) -> Vec<Section> {
     let count = docs.len().max(1) as f64;
     let average = docs.iter().map(Vec::len).sum::<usize>() as f64 / count;
     let mut asked = terms(query);
+    let verb = asked.iter().find_map(|t| verb_group(t));
+    // The question's first word ("switch" in "switch a session to…").
+    let lead = asked.first().cloned();
     asked.sort();
     asked.dedup();
     let mut scored: Vec<(f64, usize)> = docs
@@ -334,17 +404,30 @@ pub fn search(query: &str, n: usize) -> Vec<Section> {
             // stays on the Floor's page).
             let rare = |t: &String| {
                 docs.iter().filter(|d| d.contains(t)).count() as f64 * 10.0 <= count
-                    && !all.iter().any(|s| terms(s.page).contains(t))
+                    && !all.iter().any(|s| page_terms(s.page).contains(t))
             };
+            let heading = all.get(i).map(|s| terms(&s.heading)).unwrap_or_default();
+            // A section headed by the question's own kind of verb ("add a
+            // watch" → "Make a watch", not "Open the Watches page"), or by
+            // "Start a …" its first word ("switch a session" → "Start a
+            // switch").
+            let heading_verb = heading.first().and_then(|t| verb_group(t));
+            let object = heading.get(1..).unwrap_or_default();
+            let same_verb = (verb.is_some() && heading_verb == verb)
+                || (heading_verb == Some(0) && lead.as_ref().is_some_and(|l| object.contains(l)));
             let page_named = all.get(i).is_some_and(|s| {
-                terms(s.page).iter().any(|t| asked.contains(t)) || {
-                    let heading = terms(&s.heading);
-                    !heading.is_empty() && heading.iter().all(|t| asked.contains(t) && rare(t))
-                }
+                page_terms(s.page).iter().any(|t| asked.contains(t))
+                    || (!heading.is_empty()
+                        && heading.iter().all(|t| asked.contains(t) && rare(t)))
+                    // "Add an app" for "add a app": its verb and all it
+                    // names asked, on whichever page.
+                    || (same_verb
+                        && !object.is_empty()
+                        && object.iter().all(|t| asked.contains(t)))
             });
             (
                 if page_named && score > 0.0 {
-                    score + PAGE_FIRST
+                    score + PAGE_FIRST + if same_verb { VERB_FIRST } else { 0.0 }
                 } else {
                     score
                 },
@@ -507,6 +590,7 @@ mod tests {
             ("How do I see a session's subagents?", "whats-open"),
             ("How do I see the pull requests agents opened?", "home-feed"),
             ("How do I open the Floor?", "the-floor"),
+            ("How do I add a watch?", "watches"),
         ] {
             first_is(query, page);
         }
@@ -517,7 +601,10 @@ mod tests {
     #[test]
     fn a_long_section_keeps_the_passage_asked_about() {
         for (query, said) in [
-            ("How do I set a monthly cap?", "Give it a name"),
+            (
+                "How do I set a monthly cap?",
+                "choose **Set a monthly cap**",
+            ),
             (
                 "How do I see the pull requests agents opened?",
                 "with a card for it",
@@ -526,6 +613,7 @@ mod tests {
                 "How do I turn off notifications?",
                 "To turn notifications off",
             ),
+            ("How do I add a watch?", "New watch"),
         ] {
             let found = search(query, SECTIONS);
             let first = found.first().unwrap();
@@ -535,6 +623,54 @@ mod tests {
                 .collect();
             assert!(read.contains(said), "{query}: {read}");
             assert!(excerpt(first, query).chars().count() <= SECTION_CHARS);
+        }
+    }
+
+    /// J22's follow-up: each how-to of the capability matrix finds the
+    /// section that says how first, by its verb ("add a watch" → "Make a
+    /// watch", "add a Mac" → "Pair two Macs", "switch a session" → "Start
+    /// a switch", German words read as the guide's).
+    #[test]
+    fn each_how_to_finds_the_section_that_says_how() {
+        for (query, page, heading) in [
+            ("How do I add a account?", "accounts", "Add an app"),
+            ("How do I add a app?", "accounts", "Add an app"),
+            ("How do I add a project?", "projects", "Start a new project"),
+            (
+                "How do I add a session?",
+                "sessions-and-the-terminal",
+                "Start a session",
+            ),
+            ("How do I add a task?", "tasks", "Tasks"),
+            ("How do I add a pool?", "pools", "Make a pool"),
+            ("How do I make a pool?", "pools", "Make a pool"),
+            ("How do I add a watch?", "watches", "Make a watch"),
+            (
+                "How do I add a reminder?",
+                "reminders",
+                "Remind me on a post",
+            ),
+            (
+                "Wie kann ich eine Erinnerung setzen?",
+                "reminders",
+                "Remind me on a post",
+            ),
+            ("How do I add a move?", "moves", "Make a move"),
+            ("How do I add a mac?", "fleet", "Pair two Macs"),
+            (
+                "How do I switch a session to another account?",
+                "switching",
+                "Start a switch",
+            ),
+            ("How do I open the Floor?", "the-floor", "Opening it"),
+        ] {
+            let found = search(query, SECTIONS);
+            let first = found.first().unwrap();
+            assert_eq!(
+                (first.page, first.heading.as_str()),
+                (page, heading),
+                "{query}"
+            );
         }
     }
 

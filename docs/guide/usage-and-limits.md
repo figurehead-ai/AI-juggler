@@ -50,9 +50,9 @@ AI providers' API list prices.
 ### Monthly caps
 
 If you work for clients, or keep an eye on what an API key costs, set a
-monthly cap: **Usage** › **Set a monthly cap**. Give it a name, an amount
-in US dollars, and what it counts: **One app**, or **A group of projects,
-in any app**.
+monthly cap: open **Usage** and choose **Set a monthly cap**. Give it a
+name, an amount in US dollars, and what it counts: **One app**, or **A
+group of projects, in any app**.
 
 - **Needs you** on Home tells you when this month reaches 80 % of the cap,
   and again at 100 %. **Got it** hides the warning until the next one, or

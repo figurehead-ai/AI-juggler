@@ -141,7 +141,86 @@ pub fn parse(draft: &Draft) -> Option<(String, bool)> {
         .and_then(|t| t.strip_suffix('"'))
         .unwrap_or(text)
         .trim();
-    (!text.is_empty()).then(|| (text.to_owned(), reply.about_their_work))
+    let text = without_protocol(text);
+    (!text.is_empty()).then_some((text, reply.about_their_work))
+}
+
+/// Code's answer to "which model are you": Bot, its model, this computer;
+/// no version (the system's version isn't the model's).
+#[must_use]
+pub fn which_model_line(lang: BotLang, model: &str) -> String {
+    let computer = juggler_platform::system::computer_noun().0;
+    match lang {
+        BotLang::En => format!("I'm Bot, running on {model} on this {computer}."),
+        BotLang::De => format!("Ich bin Bot und laufe auf {model} auf diesem {computer}."),
+    }
+}
+
+/// The reply format's own field names: a sentence that echoes one
+/// ("… with a clear name. `About_their_work`: I'll look in their records.")
+/// is the format talking, never shown.
+const PROTOCOL: &[&str] = &[
+    "about_their_work",
+    "sentences",
+    "records",
+    "text",
+    "get_record",
+    "search_records",
+    "session_turns",
+    "cites",
+];
+
+/// Whether `sentence` echoes the reply format, in any case: a JSON brace,
+/// a field in quotes (`"records": [1]`), a field with an underscore and a
+/// colon (`about_their_work: true`), or a sentence that starts with a
+/// field and a colon ("Sentences: none."). A plain word that is also a
+/// field ("I'll look in your records: 3 sessions") stays.
+#[must_use]
+pub fn echoes_protocol(sentence: &str) -> bool {
+    let lower = sentence.to_lowercase();
+    if lower.contains("about_their_work") || lower.contains("{\"") || lower.contains("\"}") {
+        return true;
+    }
+    PROTOCOL.iter().any(|field| {
+        lower.match_indices(field).any(|(at, _)| {
+            let before = lower[..at].chars().next_back();
+            let after = lower[at + field.len()..].trim_start_matches(['"', '\'', ' ']);
+            let named =
+                after.starts_with(':') && (field.contains('_') || lower[..at].trim().is_empty());
+            !before.is_some_and(char::is_alphanumeric) && (named || before == Some('"'))
+        })
+    })
+}
+
+/// Whether any sentence of `text` echoes the reply format.
+#[must_use]
+pub fn has_protocol(text: &str) -> bool {
+    without_protocol(text) != text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// `text` without the sentences that echo the reply format.
+#[must_use]
+pub fn without_protocol(text: &str) -> String {
+    let mut kept = String::new();
+    let mut rest = text;
+    while !rest.is_empty() {
+        let end = rest
+            .char_indices()
+            .find(|&(i, c)| {
+                matches!(c, '.' | '!' | '?' | '\n')
+                    && rest[i + c.len_utf8()..]
+                        .chars()
+                        .next()
+                        .is_none_or(char::is_whitespace)
+            })
+            .map_or(rest.len(), |(i, c)| i + c.len_utf8());
+        let sentence = &rest[..end];
+        if !echoes_protocol(sentence) {
+            kept.push_str(sentence);
+        }
+        rest = &rest[end..];
+    }
+    kept.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 /// Why a general reply can't be shown as general.
@@ -424,6 +503,28 @@ mod tests {
             )],
             ..World::default()
         }
+    }
+
+    /// The coordinator's read of the J22 gate: the format's own fields
+    /// echoed into a reply are never shown (the real draft, verbatim).
+    #[test]
+    fn an_echoed_format_field_is_never_shown() {
+        let draft = "Choose Add an app on the Accounts page, then pick the tool. Use a setup already on this Mac or create a fresh app with a clear name. About_their_work: I'll look in their records.";
+        assert_eq!(
+            without_protocol(draft),
+            "Choose Add an app on the Accounts page, then pick the tool. Use a setup already on this Mac or create a fresh app with a clear name."
+        );
+        assert_eq!(
+            without_protocol("A session runs in a terminal. about_their_work: true"),
+            "A session runs in a terminal."
+        );
+        assert_eq!(without_protocol("Done. \"records\": [1]"), "Done.");
+        assert_eq!(without_protocol("Sentences: none."), "");
+        // Plain words that are also field names stay.
+        let plain =
+            "I'll look in your records. The text says 3 sentences. Your records: 3 sessions.";
+        assert_eq!(without_protocol(plain), plain);
+        assert!(echoes_protocol("x {\"text\":\"y\"}"));
     }
 
     /// J22's follow-up: a reply from code's lines may say the counts they
