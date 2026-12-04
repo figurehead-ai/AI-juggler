@@ -18,8 +18,9 @@
 # maintainer reports about Bot joins this gate verbatim, with its expected
 # answer from the fixture, from now on.
 #
-# 0.5.5 (AJ-E3836, J22): the gate's three sets asked again through the
-# agent loop (bot_agent turns on by default only when they all pass;
+# 0.5.5 (AJ-E3836, J22): the gate's three sets asked again with bot_agent
+# on, so on Apple's model through the code-planned path (ADR-0040's
+# 2026-12-03 amendment; it turns on by default only when they all pass;
 # the count is reported either way) and the capability-coverage matrix
 # (features::bot::matrix, about a hundred and twenty cells), each cell
 # one JSON line and a count.
@@ -49,7 +50,7 @@ AIJ_APPLE_AI_HELPER="$helper" scripts/heavy.sh cargo test --offline --locked -p 
   features::bot::real_model_tests::bot_answers_now_this_computer_and_usage_on_the_real_model \
   features::bot::real_model_tests::bot_counts_every_kind_on_the_real_model \
   features::reports::real_model_tests::bot_writes_checked_reports_on_the_real_model \
-  features::bot::real_model_tests::bot_answers_the_gate_through_the_loop_on_the_real_model \
+  features::bot::real_model_tests::bot_answers_the_gate_through_the_agent_path_on_the_real_model \
   features::bot::real_model_tests::bot_answers_the_capability_matrix_on_the_real_model >"$log" 2>&1
 status=$?
 set -e
@@ -66,9 +67,26 @@ set -e
   grep -oE '^case [0-9]+: .*' "$log" || true
   # ADR-0040 §11: the same sets through the agent loop (counted, the
   # loop's default decided on it), and 0.5.5 J22's capability matrix.
-  grep -oE '^loop-fail: .*' "$log" || true
+  grep -oE '^agent-fail: .*' "$log" || true
   grep -oE '\{"cell":.*' "$log" || true
-  grep -oE '^case (loop|matrix): .*' "$log" || true
+  grep -oE '^case (agent|matrix): .*' "$log" || true
+  # The amendment's bar for bot_agent (ADR-0040, 2026-12-03): every one
+  # of the 26 with bot_agent on, the matrix at 95 %, and no wrong-kind
+  # answer or failed maintainer question in it (each fails outright).
+  agent="$(python3 -I - "$log" <<'PY'
+import json, re, sys
+text = open(sys.argv[1], encoding="utf-8", errors="replace").read()
+agent = re.search(r"^case agent: (\d+) of (\d+)", text, re.M)
+cells = [json.loads(m) for m in re.findall(r'^.*?(\{"cell":.*\})\s*$', text, re.M)]
+passed = sum(c["verdict"] == "pass" for c in cells)
+strays = [c["matrix"] for c in cells if c["strays"]]
+reported = [c["matrix"] for c in cells if c["type"] == "reported" and c["verdict"] != "pass"]
+ok = bool(agent) and agent[1] == agent[2] and cells and passed * 100 >= 95 * len(cells) and not strays and not reported
+print(("ok" if ok else "short") + f" agent {agent[1] if agent else 0} of {agent[2] if agent else 0}; matrix {passed} of {len(cells)}; wrong-kind {len(strays)}; reported failed {len(reported)}")
+PY
+)"
+  # bot_agent's default for planned models follows this line.
+  echo "agent-path: $agent"
   if [[ $status -eq 0 ]] && grep -q 'test result: ok. 6 passed' "$log"; then
     echo "PASS twenty-six real answers from the model (3+5, the model's name, the sessions and what needs you cited, a plain reply to nonsense; the time, the day, this computer's memory and load from the facts; out of usage, the most room and the weekly reset from the Account rows, cited; fourteen counts, each kind's number as code counted it; Bot reports for a day of the synthetic fleet, single-shot: every shown sentence checked and cited inside its window, most posted; only web-app, none before 9 and failures first followed; the three-week log derived exactly and the cared-about project first in 9 of 10)"
   else

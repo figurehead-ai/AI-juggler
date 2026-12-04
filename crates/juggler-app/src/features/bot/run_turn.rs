@@ -41,11 +41,21 @@ const SHOWN: usize = 8;
 /// The most characters one line of the conversation ledger keeps.
 const LEDGER_LINE: usize = 240;
 
-/// Whether this question goes through the loop: `bot_agent` on and an
-/// engine that runs guided steps.
+/// Whether this question goes through the free-choice loop: `bot_agent`
+/// on and an engine that runs guided steps whose agent mode isn't
+/// code-planned (ADR-0040's 2026-12-03 amendment: `planned` models take
+/// [`super::planned`]).
 #[must_use]
 pub fn on(model: &dyn BotModel) -> bool {
-    (crate::features::flags::is_on(&BOT_AGENT) || tests::forced()) && model.runs_steps()
+    flag_on()
+        && model.runs_steps()
+        && model.tool_protocol() != crate::features::ai::engine::ToolProtocol::Planned
+}
+
+/// `bot_agent` is on (a test's own thread may force it).
+#[must_use]
+pub fn flag_on() -> bool {
+    crate::features::flags::is_on(&BOT_AGENT) || tests::forced()
 }
 
 /// What one question brings to its run.

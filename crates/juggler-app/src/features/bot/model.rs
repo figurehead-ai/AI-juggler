@@ -100,7 +100,7 @@ impl BotModel for Live<'_> {
 
     fn tool_protocol(&self) -> ToolProtocol {
         crate::features::ai::service::route_on(self.service, self.state, AiJob::Bot.job())
-            .map_or(ToolProtocol::Json, |routed| routed.tools)
+            .map_or(ToolProtocol::Planned, |routed| routed.tools)
     }
 
     /// Both engines AI Juggler runs (Apple's model, the local helper) hold

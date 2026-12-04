@@ -248,7 +248,11 @@ fn ask_turn(
     // 0.5.5 J22 (the capability matrix's run): "How do I add a watch?" asks
     // how, from the guide; it never drafts a watch.
     let how = super::tools::guide::asks_how(super::question::after_post(&question));
-    if let Some(drafted) = (!counting && !how)
+    // The matrix's run on the planned path (2026-12-03): "List my watches",
+    // "Which watch changed…", "Find the reminder called web" were drafted
+    // as watches. A question that asks about what exists never drafts one.
+    let asks = super::planned::asks_about(super::question::after_post(&question));
+    if let Some(drafted) = (!counting && !how && !asks)
         .then(|| {
             super::watch_draft::drafted_until(state, &world, &question, input.scope.as_ref(), stop)
         })
@@ -384,10 +388,51 @@ fn ask_turn(
     };
     // D-160: the facts of now and this computer, with every request.
     let environment = super::environment::Environment::gather(state, world.now_ms);
+    // ADR-0040's amendment (2026-12-03): on a code-planned model, code
+    // chooses and runs the question's reads; the model writes from them.
+    let live = ask_id.map(|id| (id.to_owned(), current_topic(state).unwrap_or_default()));
+    let planned = planned_reads(
+        state,
+        model,
+        (asked, &reading),
+        &refs,
+        follow_up,
+        live.as_ref(),
+        stop,
+    );
+    // A list, which, state or find question about a kind code only counts
+    // and names (Apps, watches, reminders, projects, Accounts…) is answered
+    // by the count's code-made sentence over all of them: states and times
+    // don't apply to those kinds.
+    let reading = if planned.as_count {
+        super::question::Reading {
+            count: true,
+            states: Vec::new(),
+            needs: false,
+            when: super::question::When::Any,
+            ..reading
+        }
+    } else {
+        reading
+    };
+    // Its count is asked of code in code's own words ("how many apps do I
+    // have"), so a state or time the kind doesn't hold ("Is any app stuck
+    // right now?") can't make the count refuse; the list it counts is read.
+    let counted = planned
+        .count_of
+        .as_deref()
+        .filter(|_| planned.as_count)
+        .map(|of| format!("how many {of} do I have"));
+    if let Some(ask) = counted
+        .as_deref()
+        .and_then(|words| super::count::ask_of(words, &reading))
+    {
+        world.listed = super::world::listed(state, ask.of);
+    }
     let answered = super::answer::answer(
         model,
         &super::answer::Asked {
-            question: asked,
+            question: counted.as_deref().unwrap_or(asked),
             reading: &reading,
             world: &world,
             scope: scope.as_ref(),
@@ -397,6 +442,8 @@ fn ask_turn(
             connected: &connected,
             memories: &memories,
             environment: Some(&environment),
+            extra: &planned.extra,
+            how_to: planned.how_to,
         },
     );
     // AJ-E3804 R3: a stopped answer keeps nothing the model wrote.
@@ -410,6 +457,18 @@ fn ask_turn(
         .map(|found| found.rows.clone())
         .unwrap_or_default();
     keep_in_meta(&mut meta, &answered);
+    let run_id = (!planned.steps.is_empty()).then(|| super::jobs::fresh_id(world.now_ms));
+    if let Some(run) = &run_id {
+        meta.looked = Some(super::dto::BotLooked {
+            reach: "run".to_owned(),
+            scope: None,
+            memories: u32::try_from(meta.used.len()).unwrap_or(0),
+            run: Some(run.clone()),
+            steps: Some(planned.reads()),
+            records: Some(planned.records()),
+            counted: None,
+        });
+    }
     let written = answered.written.clone();
     let general = answered.general.clone();
     // Today's answers and tokens are counted by the broker, once per
@@ -488,6 +547,16 @@ fn ask_turn(
         state.world.flush_uses(&storage, world.now_ms);
         kept
     };
+    if let Some(run) = &run_id {
+        keep_planned(
+            state,
+            run,
+            &kept,
+            (&question, reading.lang),
+            planned,
+            &answered,
+        );
+    }
     let mut info = turn_info(&kept, None, &|_| None);
     info.used = used.into_iter().map(|(info, _)| info).collect();
     // The turn just asked shows its rows as found, agent words included.
@@ -496,6 +565,97 @@ fn ask_turn(
     info.general = general;
     info.live = true;
     Ok(info)
+}
+
+/// ADR-0040's amendment "code-planned": the question's reads, planned and
+/// run by code on a `planned` model (none on another, or for a question
+/// about no records). A follow-up with no chips of its own takes the
+/// topic's newest turn's.
+fn planned_reads(
+    state: &Arc<AppState>,
+    model: &dyn super::model::BotModel,
+    (asked, reading): (&str, &super::question::Reading),
+    refs: &[super::dto::BotRef],
+    follow_up: bool,
+    live: Option<&(String, String)>,
+    stop: &crate::features::ai::engine::Stop,
+) -> super::planned::Gathered {
+    if !super::planned::on(model) {
+        return super::planned::Gathered::default();
+    }
+    let chips: Vec<_> = if refs.is_empty() && follow_up {
+        last_refs(state)
+    } else {
+        refs.to_vec()
+    }
+    .iter()
+    .map(super::dto::BotRef::issued)
+    .collect();
+    let on_device = crate::features::ai::models::Engine::named_on_this_computer(
+        model.status().engine.as_deref(),
+    );
+    super::planned::gather(state, asked, reading, chips, on_device, live, stop).unwrap_or_default()
+}
+
+/// The planned run kept with its turn (§6.1): its steps (the step list a
+/// past turn opens), what it read, how it ended.
+fn keep_planned(
+    state: &Arc<AppState>,
+    run: &str,
+    turn: &juggler_core::storage::memory::Turn,
+    (question, lang): (&str, super::dto::BotLang),
+    planned: super::planned::Gathered,
+    answered: &super::answer::Answer,
+) {
+    use super::agent::{Goal, Outcome, RunEnd, answer::Checked};
+    let outcome = match (&answered.written, &answered.general, answered.failure) {
+        (_, _, Some(failure)) => Outcome::Failed(failure),
+        (Some(written), _, _) => Outcome::Answered(Checked {
+            parts: written.parts.clone(),
+            rows: planned.refs.rows().cloned().collect(),
+            general: false,
+        }),
+        (None, Some(general), _) => Outcome::Answered(Checked {
+            parts: vec![super::dto::BotWrittenPart {
+                text: general.text.clone(),
+                cites: Vec::new(),
+            }],
+            rows: Vec::new(),
+            general: true,
+        }),
+        _ => Outcome::Unchecked("planned"),
+    };
+    let goal = Goal {
+        question: question.chars().take(super::agent::GOAL_MAX).collect(),
+        lang,
+        chips: planned.refs.chips().to_vec(),
+        conversation: Vec::new(),
+    };
+    let end = RunEnd {
+        outcome,
+        used: super::agent::budget::Used {
+            tools: planned.reads(),
+            steps: answered.calls,
+            ..super::agent::budget::Used::default()
+        },
+        records_checked: planned.records(),
+        model_name: answered.written.as_ref().map(|w| w.model_name.clone()),
+        steps: planned.steps,
+        refs: planned.refs,
+        draft: None,
+        notes: Vec::new(),
+    };
+    if let Err(error) = super::jobs::keep_run(
+        state,
+        run,
+        &turn.topic,
+        Some(&turn.id),
+        super::agent::budget::RunKind::Turn,
+        &goal,
+        &end,
+    ) {
+        tracing::warn!(?error, "bot planned run: couldn't keep it");
+    }
 }
 
 /// What a turn keeps of its answer beside its question (no words: the

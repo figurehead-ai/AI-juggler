@@ -1,0 +1,151 @@
+//! ADR-0040's amendment "code-planned": code's plan for each kind of
+//! question (no model), and the planned path end to end on the fake
+//! engine: the steps run and kept with the turn, the model writing.
+#![allow(clippy::unwrap_used, reason = "a test: a failed step fails the test")]
+
+use super::*;
+use crate::features::ai::tools::RefKind;
+
+fn plan_of(question: &str) -> Option<Plan> {
+    plan(
+        question,
+        &crate::features::bot::question::read(question),
+        &[],
+    )
+}
+
+fn tools(question: &str) -> Vec<&'static str> {
+    plan_of(question)
+        .map(|p| p.calls.iter().map(|c| c.tool).collect())
+        .unwrap_or_default()
+}
+
+/// A question about no records runs no step (D-148's general path).
+#[test]
+fn a_general_question_runs_no_step() {
+    assert!(plan_of("what is 3+5").is_none());
+    assert!(plan_of("flurble wibbit quantum toaster?").is_none());
+}
+
+/// Each question type reads what answers it: a count, a list of a kind
+/// with no rows of its own as its count, a how-to from the guide, usage
+/// from the Accounts' reading, the settings, now and this computer.
+#[test]
+fn each_question_type_reads_what_answers_it() {
+    assert_eq!(tools("How many pools are there?"), ["count"]);
+    let list = plan_of("List my watches.").unwrap();
+    assert_eq!(list.calls[0].tool, "count");
+    assert!(list.as_count);
+    let how = plan_of("How do I add a watch?").unwrap();
+    assert!(how.how_to);
+    assert_eq!(
+        how.calls.iter().map(|c| c.tool).collect::<Vec<_>>(),
+        ["guide"]
+    );
+    assert_eq!(tools("Which accounts are out of usage?"), ["account_usage"]);
+    assert_eq!(
+        tools("What are my quiet hours settings?")[0],
+        "settings_read"
+    );
+    assert_eq!(tools("what are my sessions"), ["search_records"]);
+    assert_eq!(tools("what time is it"), ["clock_env", "machine_status"]);
+    assert_eq!(
+        tools("Who wrote the last message in my pool?")[..2],
+        ["search_records", "pool_messages"]
+    );
+}
+
+/// A chip is read by its kind's own tool.
+#[test]
+fn a_chip_is_read_by_its_kinds_tool() {
+    let post = Issued {
+        kind: RefKind::FeedItem,
+        id: "n:12".to_owned(),
+        name: "web finished".to_owned(),
+    };
+    let planned = plan(
+        "what happened here?",
+        &crate::features::bot::question::read("what happened here?"),
+        &[post],
+    )
+    .unwrap();
+    assert_eq!(planned.calls[0].tool, "feed_item");
+    assert_eq!(planned.calls[0].args["ref"], "@1");
+}
+
+/// The capability matrix: every cell has a plan (none is left to the
+/// general path), and none runs more than the step cap.
+#[test]
+fn every_capability_cell_has_a_plan() {
+    for cell in crate::features::bot::matrix::cells() {
+        let planned = plan_of(&cell.question);
+        assert!(planned.is_some(), "{} has no plan", cell.question);
+        assert!(planned.unwrap().calls.len() <= STEPS_MAX);
+    }
+}
+
+/// End to end on the fake engine: a planned model's question runs code's
+/// steps, the turn shows the run ("Looked at" from it) and keeps it; a
+/// general question runs none.
+#[test]
+fn a_planned_question_runs_codes_steps_and_keeps_the_run() {
+    crate::features::bot::run_turn::force_loop();
+    let (dir, state) = crate::features::bot::tests::state();
+    crate::features::bot::tests::seed_session_at(
+        &state,
+        dir.path(),
+        ("s-web", "web", "main"),
+        None,
+    );
+    let input = |q: &str| crate::features::bot::dto::BotAskInput {
+        question: q.to_owned(),
+        scope: None,
+        again: None,
+        refs: Vec::new(),
+    };
+    let fake = crate::features::bot::fake::Fake::new().planned();
+    let turn =
+        crate::features::bot::commands::bot_ask_with(&state, &input("what are my sessions"), &fake)
+            .unwrap();
+    assert_eq!(turn.looked.reach, "run", "{turn:?}");
+    let run = turn.looked.run.clone().unwrap();
+    let storage = state.storage.lock().unwrap();
+    let steps = storage.bot_jobs().steps(&run, 0, 100).unwrap();
+    assert_eq!(
+        steps
+            .iter()
+            .filter_map(|s| s.tool.as_deref())
+            .collect::<Vec<_>>(),
+        ["search_records"]
+    );
+    drop(storage);
+    let general =
+        crate::features::bot::commands::bot_ask_with(&state, &input("what is 3+5"), &fake).unwrap();
+    assert_ne!(general.looked.reach, "run");
+}
+
+/// The matrix's run: a question about what exists is answered, never
+/// drafted as a watch; a request to be told still may be.
+#[test]
+fn a_question_about_what_exists_is_never_a_draft() {
+    for asked in [
+        "List my watches.",
+        "Which watch changed most recently?",
+        "Find the reminder called web.",
+        "How do I add a watch?",
+    ] {
+        assert!(asks_about(asked), "{asked}");
+    }
+    assert!(!asks_about("Tell me when api finishes"));
+    assert!(!asks_about("watch api for failures"));
+}
+
+/// A guide section reaches the writer as plain words: no bold, code or
+/// heading marks, a link's words kept.
+#[test]
+fn a_guide_section_is_plain_words() {
+    assert_eq!(
+        plain("## Pools\n**New pool** (`⌘N`), see [Pools](pools.md#make)."),
+        "Pools\nNew pool (⌘N), see Pools."
+    );
+}

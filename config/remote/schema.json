@@ -364,7 +364,8 @@
               "choice": {
                 "options": [
                   "native",
-                  "json"
+                  "json",
+                  "planned"
                 ]
               }
             },

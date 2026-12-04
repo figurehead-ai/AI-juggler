@@ -613,7 +613,7 @@ pub fn route_in(
         name: entry.map_or_else(|| card.model.clone(), |m| m.name.clone()),
         short_name: entry.map_or_else(|| card.model.clone(), ModelEntry::short_name),
         engine: entry.map(|m| m.engine),
-        tools: entry.map_or(super::engine::ToolProtocol::Json, |m| m.tools),
+        tools: entry.map_or(super::engine::ToolProtocol::Planned, |m| m.tools),
         card,
     })
 }

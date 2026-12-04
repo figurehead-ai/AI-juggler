@@ -31,6 +31,9 @@ pub struct Fake {
     /// The lane each agent step asked for, in order (`None`: the
     /// question's own rule).
     pub lanes: RefCell<Vec<Option<crate::features::ai::broker::Lane>>>,
+    /// Its agent mode: code-planned (ADR-0040's 2026-12-03 amendment),
+    /// a real model's single-shot writer answering every request.
+    pub planned: bool,
 }
 
 /// The first record's name in a grounded request's frame.
@@ -86,6 +89,17 @@ impl Fake {
             calls: Cell::new(0),
             requests: RefCell::new(Vec::new()),
             lanes: RefCell::new(Vec::new()),
+            planned: false,
+        }
+    }
+
+    /// The same fake on a code-planned model (Apple's agent mode, the
+    /// 2026-12-03 amendment): it runs steps, and code plans them.
+    #[must_use]
+    pub fn planned(self) -> Self {
+        Self {
+            planned: true,
+            ..self
         }
     }
 
@@ -129,7 +143,15 @@ impl BotModel for Fake {
     /// In step mode only: the rule answers as an engine without guided
     /// steps does (the single-shot path, ADR-0040 §8).
     fn runs_steps(&self) -> bool {
-        !self.script.is_empty()
+        self.planned || !self.script.is_empty()
+    }
+
+    fn tool_protocol(&self) -> crate::features::ai::engine::ToolProtocol {
+        if self.planned {
+            crate::features::ai::engine::ToolProtocol::Planned
+        } else {
+            crate::features::ai::engine::ToolProtocol::Json
+        }
     }
 
     fn generate_in(

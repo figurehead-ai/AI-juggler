@@ -182,7 +182,7 @@ fn run(
     });
     if counted.is_some() {
         for fail in &fails {
-            println!("loop-fail: {fail}");
+            println!("agent-fail: {fail}");
         }
         return;
     }
@@ -194,21 +194,24 @@ thread_local! {
     static LOOP_RUN: std::cell::Cell<Option<(usize, usize)>> = const { std::cell::Cell::new(None) };
 }
 
-/// ADR-0040 §11 and §13 step 15: the gate's three sets (the first five,
-/// D-160's seven, the fourteen counts) asked through the agent loop on
-/// this Mac's Apple model, with the same pass rules. `bot_agent` turns on
-/// by default only when every one passes; until then the count is the
-/// report's.
+/// ADR-0040 §11 and its amendment "Apple's agent mode is code-planned"
+/// (2026-12-03): the gate's three sets (the first five, D-160's seven,
+/// the fourteen counts) asked with `bot_agent` on, so on Apple's model
+/// (`tools: planned`) through the planned path, with the same pass rules.
+/// `bot_agent` turns on by default for planned models only when every one
+/// passes; the count is the report's.
 #[test]
-#[ignore = "needs the built helper and Apple Intelligence on; ADR-0040's loop run"]
-fn bot_answers_the_gate_through_the_loop_on_the_real_model() {
+#[ignore = "needs the built helper and Apple Intelligence on; ADR-0040's agent run"]
+fn bot_answers_the_gate_through_the_agent_path_on_the_real_model() {
     crate::features::bot::run_turn::force_loop();
     LOOP_RUN.with(|run| run.set(Some((0, 0))));
     bot_answers_real_questions_through_the_real_model();
     bot_answers_now_this_computer_and_usage_on_the_real_model();
     bot_counts_every_kind_on_the_real_model();
     let (passed, asked) = LOOP_RUN.with(std::cell::Cell::get).unwrap_or_default();
-    println!("case loop: {passed} of {asked} gate answers passed through the agent loop");
+    println!(
+        "case agent: {passed} of {asked} gate answers passed with bot_agent on (Apple's model: the planned path)"
+    );
 }
 
 #[test]
@@ -444,6 +447,9 @@ fn bot_counts_every_kind_on_the_real_model() {
 #[test]
 #[ignore = "needs the built helper and Apple Intelligence on; 0.5.5 J22's matrix"]
 fn bot_answers_the_capability_matrix_on_the_real_model() {
+    // Through the path Bot takes with `bot_agent` on (Apple's model:
+    // code-planned, the 2026-12-03 amendment).
+    crate::features::bot::run_turn::force_loop();
     let (_dir, state, service) = count_fixture();
     let cells = crate::features::bot::matrix::cells();
     let mut passed = 0;

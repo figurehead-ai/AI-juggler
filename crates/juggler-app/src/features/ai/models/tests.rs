@@ -222,11 +222,11 @@ fn the_built_in_list_is_apple_only_through_the_same_reader() {
     assert_eq!(built_in[0].verdict(Job::Digest), Verdict::Beta);
     assert_eq!(built_in[0].verdict(Job::Feed), Verdict::Beta);
     assert_eq!(built_in[0].verdict(Job::Watches), Verdict::NotYet);
-    // ADR-0040 §4.2 (2026-12-01's real-model run): Bot's agent steps on
-    // Apple's model use its native tool calling.
+    // ADR-0040's amendment (2026-12-03): Apple's agent mode is
+    // code-planned (the free-choice loop passed 0–1 of 26 on it).
     assert_eq!(
         built_in[0].tools,
-        crate::features::ai::engine::ToolProtocol::Native
+        crate::features::ai::engine::ToolProtocol::Planned
     );
     let raw: Value = serde_json::from_str(include_str!("builtin.json")).unwrap();
     assert!(
