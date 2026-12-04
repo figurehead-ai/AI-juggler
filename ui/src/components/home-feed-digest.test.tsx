@@ -193,7 +193,7 @@ describe("D-157 — a digest line the model wrote", () => {
     // line is on its words' tooltip. No Beta anywhere on the post.
     expect(queryByTestId("digest-ai-by")).toBeNull();
     expect(getByTestId("feed-digest").textContent).not.toContain("Apple's on-device model");
-    expect(within(tagged).getByTestId("digest-line-model").getAttribute("title")).toBe("Written by Apple's on-device model, on this Mac.");
+    expect(within(tagged).getByTestId("digest-line-model").getAttribute("title")).toBe("Apple's on-device model, on this Mac.");
     expect(getByTestId("feed-digest").textContent).not.toContain("Summary by");
     expect(getByTestId("feed-digest").textContent).not.toContain("Beta");
     fireEvent.click(getByTestId("digest-line-wrong"));

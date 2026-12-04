@@ -71,7 +71,7 @@ function Picked({ digest, line, model }: { digest: string; line: DigestLineInfo 
   return (
     <span data-testid="digest-line-ai">
       <span className="text-muted"> · </span>
-      <span className="text-muted" title={model ? REVIEW.writtenBy(model) : undefined} data-testid="digest-line-model">{line.picked}</span>{" "}
+      <span className="text-muted" title={model ? REVIEW.model(model) : undefined} data-testid="digest-line-model">{line.picked}</span>{" "}
       {wrong ? (
         <output data-testid="digest-line-wrong-kept" className="text-label text-faint">
           {REVIEW.wrongKept}{" "}

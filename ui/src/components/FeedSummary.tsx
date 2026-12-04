@@ -46,7 +46,7 @@ function Words({ text, label, model }: { text: string; label: string; model?: st
       </div>
       {model && (
         <p className="mt-1 text-label text-faint" data-testid="feed-summary-model">
-          {REVIEW.lineBy(model)}
+          {REVIEW.model(model)}
         </p>
       )}
     </figure>

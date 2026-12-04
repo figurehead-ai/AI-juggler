@@ -109,7 +109,7 @@ describe("AJ-E3820 R3 — on a finished turn's feed post", () => {
 });
 
 describe("AJ-E3820 R2 — the Beta's lines", () => {
-  it("come only once opened, with the review job ready: tagged AI, whose they are, the source and This is wrong", async () => {
+  it("come only once opened, with the review job ready: no AI tag and no model on the face, the source with its model, and This is wrong", async () => {
     window.__AIJ_AI_JOBS__ = [job({ state: "ready", beta: true, beta_on: true, model_id: "apple-on-device", model_name: "Apple’s on-device model" })];
     seedFeed([done("s-stream")]);
     window.__AIJ_REVIEWS__ = { "s-stream": STREAMED };
@@ -124,12 +124,14 @@ describe("AJ-E3820 R2 — the Beta's lines", () => {
       "the writer now takes rows one at a time",
     ]);
     const foot = screen.getByTestId("turn-review-ai");
-    expect(foot.textContent).toContain("Lines by Apple’s on-device model");
-    // D-172: no AI tag, never Beta.
+    // D-172: no AI tag and nothing about the model on the face, never Beta.
+    expect(foot.textContent).not.toMatch(/Lines by|on-device model/u);
     expect(foot.textContent).not.toContain("Beta");
     expect(within(foot).queryByText("AI")).toBeNull();
     fireEvent.click(within(foot).getByTestId("turn-review-source-toggle"));
     expect(screen.getByTestId("turn-review-source").textContent).toContain("Switched the dunnock export to stream rows instead of building one big list");
+    // Opened, the model that wrote the lines, as plain information.
+    expect(screen.getByTestId("turn-review-model").textContent).toMatch(/^Apple.s on-device model, on this Mac\.$/u);
     fireEvent.click(within(foot).getByTestId("turn-review-wrong"));
     expect(screen.getByTestId("turn-review-wrong-kept").textContent).toContain("Marked wrong, kept on");
     expect(window.__AIJ_REVIEW_WRONG__).toEqual(["t-stream"]);
@@ -146,7 +148,8 @@ describe("AJ-E3820 R2 — the Beta's lines", () => {
     fireEvent.click(await screen.findByTestId("turn-review-toggle"));
     // The facts are there at once; the cue says the lines are coming.
     expect(screen.getByTestId("turn-review-changed")).toBeTruthy();
-    expect(screen.getByTestId("turn-review-writing").textContent).toBe("Apple’s on-device model is writing lines on this turn…");
+    // D-172: the cue on the face doesn't name the model.
+    expect(screen.getByTestId("turn-review-writing").textContent).toBe("Writing lines on this turn…");
     await waitFor(() => expect(screen.getAllByTestId("turn-review-about")).toHaveLength(2));
     expect(screen.queryByTestId("turn-review-writing")).toBeNull();
     cleanup();

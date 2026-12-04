@@ -68,8 +68,16 @@ WORDS = re.compile(
     re.IGNORECASE,
 )
 # D-172: words labelled as AI's.
-# "Summary by <model>" says the same (the model is named as information).
-AI_LABEL = re.compile(r"\bwritten by ai\b|\bai-written\b|\bsummary by\b|\btagged ai\b|\bai tag\b", re.IGNORECASE)
+# "Summary by <model>", "Lines by <model>" and "Written by <model>" say the
+# same (the model is named as plain information). "Written by " that ends a
+# piece is a template's "Written by ${model}"; a person's name after it (a
+# task's author) is allowed by path in ALLOWED.
+AI_LABEL = re.compile(
+    r"\bwritten by ai\b|\bai-written\b|\bsummary by\b|\blines by\b|\btagged ai\b|\bai tag\b"
+    r"|\bwritten by(?=\s*$|\s+(?:apple|qwen|gemma|granite|nemotron|llama|mistral|phi|gpt|claude|gemini"
+    r"|deepseek|the (?:local |on-device )?model|a (?:local |on-device )?model|this mac)\b)",
+    re.IGNORECASE,
+)
 # One name for Apple's model: "Apple's on-device model" (short: "Apple
 # on-device"). Either apostrophe.
 APPLE_NAME = re.compile(
@@ -77,7 +85,7 @@ APPLE_NAME = re.compile(
 )
 RULES = (
     (WORDS, "D-168: no UI or guide text says how, where or whether something was tested"),
-    (AI_LABEL, "D-172: no \"Written by AI\", \"AI-written\", \"Summary by\" or \"tagged AI\" label; name the model as plain information"),
+    (AI_LABEL, "D-172: no \"Written by AI\", \"Written by <model>\", \"Lines by\", \"AI-written\", \"Summary by\" or \"tagged AI\" label; name the model as plain information"),
     (APPLE_NAME, "one name: \"Apple's on-device model\" (or \"Apple on-device\" where room is short)"),
 )
 IDENTIFIER = re.compile(r"^[a-z][a-z0-9_]*$")
@@ -95,7 +103,11 @@ NOTE_FILES = (
 )
 
 # (path relative to the repo, phrase the hit's text contains): the reason.
-ALLOWED: dict[tuple[str, str], str] = {}
+ALLOWED: dict[tuple[str, str], str] = {
+    ("ui/src/pages/tasks/TaskView.tsx", "Written by"): (
+        "a task's author (the agent or person who wrote the task, from its file), not a model's label"
+    ),
+}
 
 # ------------------------------------------------------------------ lexing
 
@@ -420,11 +432,19 @@ def selftest() -> int:
         # The 0.5.5 eye check: the Models legend's tag.
         ("a.ts", "export const J = { legend: `What they write is tagged AI, with This is wrong beside it.` };"),
         ("a.md", "Every line carries an AI tag."),
+        # The 0.5.5 round: the model as a label, in any of its words.
+        ("a.ts", 'const made = (m: string) => `Written by ${m}, on this Mac.`;'),
+        ("a.ts", "export const R = { aiBy: (m: string) => `Lines by ${m}` };"),
+        ("a.tsx", "<p>\n  Written by Apple's on-device model\n</p>"),
+        ("a.md", "Each line is written by the on-device model."),
+        ("a.json", '{"tip": "Lines by Qwen 3"}'),
     ]
     label_good = [
         ("a.ts", '// D-172: no "Written by AI" label (a comment).\nconst a = 1;'),
-        ("a.ts", 'const made = (m: string) => `Written by ${m}, on this Mac.`;'),
+        ("a.ts", 'const made = (m: string) => `${m}, on this Mac.`;'),
         ("a.ts", 'const n = "Apple’s on-device model";'),
+        ("a.md", "Notes written by you stay on this Mac."),
+        ("a.ts", 'const w = "written byte by byte";'),
         ("a.md", "The model that wrote it is named in its details."),
         ("a.ts", "const line = `${model}, on this Mac`;"),
         ("a.ts", "// D-172: no \"Summary by\" (a comment).\nconst b = 2;"),

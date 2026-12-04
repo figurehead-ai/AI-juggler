@@ -132,7 +132,7 @@ describe("every state of the mock-up", () => {
     expect(`${screen.getByTestId("bot-status-toggle").textContent} ${screen.getByTestId("bot-status-inside").textContent}`).not.toMatch(/Written by AI|^AI\b/);
     expect(screen.getByTestId("bot-checked").textContent).toContain("Checked against 2 records");
     fireEvent.click(screen.getByTestId("bot-how-made"));
-    expect((screen.getByTestId("bot-made"))?.textContent ?? '').toContain("Written by Apple's on-device model, on this Mac.");
+    expect((screen.getByTestId("bot-made"))?.textContent ?? '').toContain("Apple's on-device model, on this Mac.");
     // D-144: cited answers, never a records-only mode; the records numbered.
     expect(screen.queryByTestId("bot-records-only")).toBeNull();
     expect(screen.getAllByTestId("bot-cite").map((c) => c.textContent)).toEqual(["1Fix the login redirect", "2Wire the export button"]);

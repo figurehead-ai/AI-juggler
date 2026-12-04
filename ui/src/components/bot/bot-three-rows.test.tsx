@@ -136,7 +136,7 @@ describe("an answer's three rows (J23)", () => {
     expect(screen.getByRole("button", { name: WORDS.wrong })).toBeTruthy();
     expect(screen.getByRole("button", { name: WORDS.copy })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: WORDS.howMade }));
-    expect(screen.getByTestId("bot-made").textContent).toContain("Written by Apple's on-device model, on this Mac.");
+    expect(screen.getByTestId("bot-made").textContent).toContain("Apple's on-device model, on this Mac.");
     // Folds again from the keyboard.
     await user.keyboard("{Enter}");
     expect(toggle.getAttribute("aria-expanded")).toBe("false");

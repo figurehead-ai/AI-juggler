@@ -45,18 +45,18 @@ export const REVIEW = {
   /** On the session page the reply is right above. */
   askedAbove: "its question is above",
   yes: "Yes",
-  aiBy: (model: string) => `Lines by ${model}`,
-  /** 0.5.2 G28: while the model's lines are written (after the facts). */
-  writing: (model: string | null) => `${model ?? "The model"} is writing lines on this turn…`,
+  /** 0.5.2 G28: while the model's lines are written (after the facts).
+   * D-172: it doesn't name the model (that's on the face). */
+  writing: "Writing lines on this turn…",
   showWords: "Show its words",
   hideWords: "Hide its words",
   wordsLabel: "Its last reply, as the lines were checked against",
   wrong: "This is wrong",
   summaryWords: "The agent's own words",
-  /** D-172: under them, the model that wrote the line, as information. */
-  lineBy: (model: string) => `The line above: ${model}, on ${THIS_MACHINE_IN_TEXT}.`,
-  /** D-172: a digest line's tooltip, as Bot names its answers' model. */
-  writtenBy: (model: string) => `Written by ${model}, on ${THIS_MACHINE_IN_TEXT}.`,
+  /** D-172: the model that wrote a summary, review or digest line, as
+   * plain information (never "Written by", "Lines by" or "Summary by"),
+   * only where it's opened: never on a card's face. */
+  model: (model: string) => `${model}, on ${THIS_MACHINE_IN_TEXT}.`,
   lastReply: "Its last reply",
   wrongKept: `Marked wrong, kept on ${THIS_MACHINE_IN_TEXT} for the next check.`,
   undo: "Undo",

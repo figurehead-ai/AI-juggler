@@ -64,7 +64,7 @@ describe("AJ-E3831 — the feed's AI summary on a finished turn's post", () => {
     expect(screen.queryByTestId("feed-summary-words")).toBeNull();
     fireEvent.click(screen.getByTestId("feed-summary-words-toggle"));
     expect(screen.getByTestId("feed-summary-words").textContent).toContain(SHOWN.excerpt!);
-    expect(screen.getByTestId("feed-summary-model").textContent).toBe("The line above: Apple's on-device model, on this Mac.");
+    expect(screen.getByTestId("feed-summary-model").textContent).toBe("Apple's on-device model, on this Mac.");
     fireEvent.click(screen.getByTestId("feed-summary-wrong"));
     await waitFor(() => expect(window.__AIJ_FEED_LINE_WRONG__).toEqual(["t1"]));
     expect(screen.getByTestId("feed-summary-wrong-kept")).toBeTruthy();

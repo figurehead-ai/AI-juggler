@@ -77,7 +77,7 @@ export const WORDS = {
   // The written answer's region name (D-172: no "Written by AI" label).
   writtenLabel: "Bot’s answer",
   howMade: "How this was made",
-  madeBy: (model: string) => `Written by ${model}, on ${THIS_MACHINE_IN_TEXT}. Nothing was sent anywhere.`,
+  madeBy: (model: string) => `${model}, on ${THIS_MACHINE_IN_TEXT}. Nothing was sent anywhere.`,
   madeCheck: (n: number) => `Every name, number and state in it was found in ${n === 1 ? "record 1" : `records 1–${n}`}. An answer that fails this check is never shown: Bot says it doesn’t know, with the records it checked.`,
   wrong: "This is wrong",
   // AJ-E1548 #2: what marking it does, said where it collapses.
