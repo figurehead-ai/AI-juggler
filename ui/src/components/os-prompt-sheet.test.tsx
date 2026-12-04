@@ -149,7 +149,7 @@ describe("the sheet before a system prompt", () => {
       ...accessibility,
       id: "helper",
       title: "Start Bot's AI helper",
-      why: "Bot's answers are written by AI on this computer, through a small helper inside AI Juggler.",
+      why: "Bot writes its answers on this computer, through a small helper inside AI Juggler.",
       system_says: "",
       click: "",
       dialog: null,
