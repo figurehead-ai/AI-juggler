@@ -347,6 +347,23 @@ pub(super) const COUNT_QUESTIONS: [(&str, crate::features::bot::count::Of); 14] 
     ]
 };
 
+/// What the store holds, read from it directly: its Accounts, every pool
+/// (a project's own and "No project" too) and its projects not forgotten.
+fn held_counts(state: &crate::state::AppState) -> (usize, usize, usize) {
+    let storage = state.storage.lock().unwrap();
+    (
+        storage.accounts().list().unwrap().len(),
+        storage.pools().list().unwrap().len(),
+        storage
+            .projects()
+            .list()
+            .unwrap()
+            .iter()
+            .filter(|p| p.forgotten_at.is_none())
+            .count(),
+    )
+}
+
 /// The counting fixture: [`fixture`]'s two sessions ("web" running, "api"
 /// waiting on the user), the usage fixture's Accounts, a CLI App on
 /// each Account's folder, two pools ("Release", "Team") with two blocked
@@ -400,20 +417,7 @@ fn bot_counts_every_kind_on_the_real_model() {
     // What the fixture's store holds, read from it directly: its Accounts
     // (one CLI App on each one's folder), every pool (a project's own and
     // "No project" too, as the Pools page lists them) and its projects.
-    let (accounts, pools, projects) = {
-        let storage = state.storage.lock().unwrap();
-        (
-            storage.accounts().list().unwrap().len(),
-            storage.pools().list().unwrap().len(),
-            storage
-                .projects()
-                .list()
-                .unwrap()
-                .iter()
-                .filter(|p| p.forgotten_at.is_none())
-                .count(),
-        )
-    };
+    let (accounts, pools, projects) = held_counts(&state);
     let expected = |question: &str| -> usize {
         match question {
             "How many accounts are there in total?" | "how many apps do I have" => accounts,
