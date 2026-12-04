@@ -142,6 +142,9 @@ fn one_call_writes_a_checked_cited_report_of_outcomes() {
     assert!(request.instructions.contains("one record to a sentence"));
     let kept = storage.bot_reports().get("r1").unwrap().unwrap();
     assert!(kept.sentences.contains("212 tests"), "{}", kept.sentences);
+    // Its own wording (no comma where code's sentence has one): the post
+    // is labelled Written by AI, with the model.
+    assert_eq!(kept.engine.as_deref(), Some("apple-on-device"));
     assert!(kept.cites.contains("\"finished\""), "{}", kept.cites);
     assert!(
         kept.needs.contains("\"working\"") && kept.needs.contains("\"count\":1"),
@@ -244,6 +247,9 @@ fn a_full_report_keeps_the_outline_order() {
     let texts: Vec<&str> = said.iter().map(|s| s.text.as_str()).collect();
     let expected: Vec<&str> = lines.iter().map(|(t, _)| t.as_str()).collect();
     assert_eq!(texts, expected);
+    // Every shown sentence as code wrote it: AI Juggler's own summary, not
+    // labelled Written by AI.
+    assert_eq!(kept.engine, None);
     assert!(
         texts[0].starts_with("Since 9:00 AM, 2 sessions moved forward"),
         "{}",

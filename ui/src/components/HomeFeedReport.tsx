@@ -180,8 +180,9 @@ function Posted({ item, report, when, pos, rowKey, onOpen, seenRef }: {
         {/* Row 2: one status line; open, how the report was made. */}
         <button type="button" aria-expanded={open} aria-controls={panel} aria-label={REPORT.statusLabel} onClick={() => setOpen((was) => !was)} className="mt-0.5 inline-flex items-center gap-1.5 self-start rounded text-label text-muted outline-none hover:text-ink focus-visible:ring-1 focus-visible:ring-accent/60" data-testid="report-status">
           <FoldChevron open={open} />
-          <span className="rounded bg-surface-2 px-1 text-[11px] font-medium text-ink-2">{REPORT.ai}</span>
-          <span aria-hidden="true">·</span>
+          {/* "AI" only when a shown sentence is the model's own wording. */}
+          {report.model && <span className="rounded bg-surface-2 px-1 text-[11px] font-medium text-ink-2">{REPORT.ai}</span>}
+          {report.model && <span aria-hidden="true">·</span>}
           <span className="inline-flex items-center gap-1"><IconCheckCircle width={12} height={12} className="text-success" />{REPORT.checked}</span>
           <span aria-hidden="true">·</span>
           <span>{REPORT.records(report.records_checked)}</span>
@@ -190,7 +191,7 @@ function Posted({ item, report, when, pos, rowKey, onOpen, seenRef }: {
         </button>
         {open && (
           <div id={panel} className="flex flex-col divide-y divide-line rounded-xl bg-surface-2 text-label text-ink-2" data-testid="report-made">
-            <p className="flex items-center gap-2 px-3 py-2"><IconSparkle width={14} height={14} />{REPORT.writtenBy(report.model)}</p>
+            <p className="flex items-center gap-2 px-3 py-2">{report.model ? <IconSparkle width={14} height={14} /> : <IconBot width={14} height={14} />}{report.model ? REPORT.writtenBy(report.model) : REPORT.ownSummary}</p>
             <div className="flex flex-col gap-1 px-3 py-2">
               <p className="flex items-center gap-2"><IconCheckCircle width={14} height={14} />{REPORT.checkedAgainst(report.records_checked)}</p>
               <p className="flex flex-wrap gap-x-3 gap-y-1 pl-6">

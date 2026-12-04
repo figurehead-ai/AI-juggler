@@ -109,6 +109,7 @@ fn draft(sentences: &[(&str, &[Row])]) -> Drafted {
         has_agent_words: false,
         job_id: None,
         unchecked: 0,
+        code: Vec::new(),
     })
 }
 

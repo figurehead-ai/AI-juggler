@@ -269,9 +269,11 @@ impl Drafter for SingleShot<'_> {
         }
         let attempt = self.attempts.get();
         self.attempts.set(attempt + 1);
+        let mut code: Vec<String> = news.iter().filter_map(|(o, _)| o.sentence()).collect();
         let (sentences, unchecked) = if outline::full(seed) {
             // Two sentences a call: the background lanes' output cap.
             let lines = outline::outline(seed, &news, &self.zone);
+            code = lines.iter().map(|(text, _)| text.clone()).collect();
             let mut got = Vec::new();
             for chunk in lines.chunks(2) {
                 let request = request_full(&news, chunk, told, attempt);
@@ -295,6 +297,7 @@ impl Drafter for SingleShot<'_> {
             job_id: None,
             sentences,
             unchecked,
+            code,
         })
     }
 }

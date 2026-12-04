@@ -202,7 +202,12 @@ fn post(
                 cites: &json(&cites),
                 digest_subject: seed.digest_subject.as_deref(),
                 records_checked: i64::from(draft.records_checked),
-                engine: draft.model.as_deref(),
+                // "Written by AI" only when a shown sentence is the
+                // model's own wording.
+                engine: draft
+                    .model
+                    .as_deref()
+                    .filter(|_| draft.ai_worded(&verdict.kept)),
                 prefs_rev: None,
                 has_agent_words: draft.has_agent_words,
                 now_ms,
@@ -216,6 +221,7 @@ fn post(
                 "kept": verdict.kept.len(),
                 "dropped": verdict.dropped.len(),
                 "drop_codes": verdict.dropped.iter().map(|(_, why)| why.code()).collect::<Vec<_>>(),
+                "ai_worded": draft.ai_worded(&verdict.kept),
             }),
             now_ms,
         );

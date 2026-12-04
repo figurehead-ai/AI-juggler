@@ -58,6 +58,7 @@ export const REPORT = {
   checked: "checked",
   records: (n: number) => (n === 1 ? "1 record" : `${n} records`),
   writtenBy: (model: string | null | undefined) => (model ? `Written by AI with ${model}` : "Written by AI"),
+  ownSummary: "Summed up by AI Juggler from the records",
   checkedAgainst: (n: number) => `Checked against ${n === 1 ? "1 record" : `${n} records`}`,
   wrong: "This is wrong",
   wrongSaid: "Marked wrong · Undo",

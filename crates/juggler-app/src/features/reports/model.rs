@@ -279,6 +279,24 @@ pub struct Draft {
     /// Sentences Bot's answer check already dropped (they count against
     /// the report as the report's own drops do, §5.3).
     pub unchecked: usize,
+    /// The sentences code wrote for the model to put in words (the
+    /// single-shot route). A shown sentence that is one of them as written
+    /// is code's; any other is the model's own wording.
+    pub code: Vec<String>,
+}
+
+impl Draft {
+    /// Whether any of the `shown` sentences is the model's own wording:
+    /// only then is the post labelled "Written by AI" (accuracy means what
+    /// it claims; code-worded posts are AI Juggler's own summary, as D-157
+    /// does for code-written posts). The agent loop's are always its own.
+    #[must_use]
+    pub fn ai_worded(&self, shown: &[Sentence]) -> bool {
+        let plain = |text: &str| text.split_whitespace().collect::<Vec<_>>().join(" ");
+        shown
+            .iter()
+            .any(|s| !self.code.iter().any(|c| plain(c) == plain(&s.text)))
+    }
 }
 
 /// What a drafter gave.
