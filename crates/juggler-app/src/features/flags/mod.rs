@@ -54,6 +54,9 @@ pub const DECLARED: &[&Flag] = &[
     // ADR-0040 §13 (AJ-E3836): Bot's agent loop, off until the real-model
     // gate passes through it.
     &crate::features::bot::agent::BOT_AGENT,
+    // ADR-0040's amendment (2026-12-03): the code-planned path, on for
+    // `planned` models since the real-model gate passed through it.
+    &crate::features::bot::planned::BOT_AGENT_PLANNED,
     // The engines' own stops (ADR-0035 §11.4); `router_tests` holds that
     // every one of `engines::STOPS` is here.
     crate::features::ai::engines::STOPS[0].flag,

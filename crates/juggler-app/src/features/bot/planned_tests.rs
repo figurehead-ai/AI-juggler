@@ -49,6 +49,12 @@ fn each_question_type_reads_what_answers_it() {
     );
     assert_eq!(tools("what are my sessions"), ["search_records"]);
     assert_eq!(tools("what time is it"), ["clock_env", "machine_status"]);
+    // About this computer, not a count of paired Macs.
+    assert_eq!(
+        tools("how much memory does this Mac have"),
+        ["clock_env", "machine_status"]
+    );
+    assert!(!plan_of("how busy is my Mac").unwrap().as_count);
     assert_eq!(
         tools("Who wrote the last message in my pool?")[..2],
         ["search_records", "pool_messages"]

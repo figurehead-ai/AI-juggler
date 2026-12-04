@@ -44,11 +44,22 @@ const STEPS_MAX: usize = 5;
 /// The most characters of one quoted text the writer is given.
 const EXTRA_WORDS: usize = 600;
 
-/// Whether this question is answered on the planned path: `bot_agent` on
-/// and a model whose agent mode is code-planned.
+/// The planned path's compiled flag (the amendment: `bot_agent` on by
+/// default for `planned` models once the real-model gate passes through
+/// this path; it did on 2026-12-03, the report's `agent-path: ok` line).
+/// Its own switch, so the free-choice loop (`bot_agent`) and the report
+/// writer's route stay as they are; the remote file may only turn it off.
+pub const BOT_AGENT_PLANNED: crate::features::flags::Flag = crate::features::flags::Flag {
+    name: "bot_agent_planned",
+    default: true,
+    remote: juggler_remote_config::RemoteMode::OffOnly,
+};
+
+/// Whether this question is answered on the planned path: the planned
+/// flag (or `bot_agent`) on, and a model whose agent mode is code-planned.
 #[must_use]
 pub fn on(model: &dyn super::model::BotModel) -> bool {
-    super::run_turn::flag_on()
+    (crate::features::flags::is_on(&BOT_AGENT_PLANNED) || super::run_turn::flag_on())
         && model.runs_steps()
         && model.tool_protocol() == ToolProtocol::Planned
 }
@@ -224,6 +235,12 @@ pub fn plan(question: &str, reading: &Reading, chips: &[Issued]) -> Option<Plan>
         let key = crate::features::ai::kinds::spec(*kind).key;
         // A usage question about Accounts is `account_usage`'s.
         if *kind == Kind::Account && reading.usage.is_some() {
+            continue;
+        }
+        // "How much memory does this Mac have?" is about this computer:
+        // its facts answer it, not a count of paired Macs (the gate's run
+        // on the planned path, 2026-12-03).
+        if matches!(kind, Kind::Mac | Kind::Process) && reading.environment && !reading.count {
             continue;
         }
         if reading.count || COUNTED.contains(kind) {

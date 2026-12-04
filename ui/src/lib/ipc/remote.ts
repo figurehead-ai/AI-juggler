@@ -53,6 +53,7 @@ const BUILT_IN_FLAGS: Record<string, boolean> = {
   ai_digest_on: true,
   ai_watches_on: true,
   bot_agent: false,
+  bot_agent_planned: true,
 };
 
 /** `section`'s values in effect (narrow them with `isSection`). */
