@@ -522,15 +522,24 @@ pub fn about_named(rows: Vec<BotRowInfo>, question: &str) -> Vec<BotRowInfo> {
         let words = super::check::words(&about);
         !words.is_empty() && said.windows(words.len()).any(|w| w == words.as_slice())
     };
+    // A name question takes only the user's names for records (the
+    // round's "what do I call web?" was answered with web's focus).
+    let asks_name = NAME_CUES.iter().any(|cue| lower.contains(cue));
     let about_this: Vec<&BotRowInfo> = rows
         .iter()
         .filter(|r| r.about.as_deref().is_some_and(named))
+        .filter(|r| {
+            !asks_name
+                || r.memory_key
+                    .as_deref()
+                    .is_none_or(|k| k.starts_with("alias:"))
+        })
         .collect();
     if !about_this.is_empty() {
         let keep: Vec<String> = about_this.iter().map(|r| r.id.clone()).collect();
         return rows.into_iter().filter(|r| keep.contains(&r.id)).collect();
     }
-    if NAME_CUES.iter().any(|cue| lower.contains(cue)) {
+    if asks_name {
         return Vec::new();
     }
     rows

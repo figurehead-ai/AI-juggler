@@ -74,11 +74,13 @@ fn what_matters_most_is_the_focus() {
     let mut focus = memory("m4", "web", Some("web"));
     focus.memory_key = Some("focus:global".into());
     let rows = vec![memory("m1", "the payments agent", Some("api")), focus];
-    let kept = about_named(rows, "which session matters most to me?");
+    let kept = about_named(rows.clone(), "which session matters most to me?");
     assert_eq!(
         kept.iter().map(|r| r.id.as_str()).collect::<Vec<_>>(),
         ["m4"]
     );
+    // A name question about web, with only web's focus held: no name.
+    assert!(about_named(rows, "what do I call web?").is_empty());
 }
 
 /// 0.5.5's round: code's sentences for what the user said matters most,
