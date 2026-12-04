@@ -1020,10 +1020,12 @@ for (const theme of ["dark", "light"] as const) {
       await openSettingsPane(page, theme, WIDE, pane);
       counts[pane] = await page.locator(`${SETTINGS} [data-pane] button[aria-expanded]:not([aria-haspopup]):not([role='combobox'])`).count();
     }
-    // Terminal; each of three pools; each claim; the cache's and the timings'.
+    // Terminal; each of three pools; the providers' terms; the cache's and
+    // the timings'. J38 (0.5.5, D-168): a claim is a plain row now, its
+    // tests no longer a fold of its own, so Privacy keeps the one fold.
     expect(counts.Sessions).toBeGreaterThanOrEqual(1);
     expect(counts["Agent access"]).toBeGreaterThanOrEqual(3);
-    expect(counts.Privacy).toBeGreaterThan(10);
+    expect(counts.Privacy).toBe(1);
     expect(counts.Advanced).toBeGreaterThanOrEqual(2);
   });
 
