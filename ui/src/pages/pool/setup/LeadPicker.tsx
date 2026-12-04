@@ -101,7 +101,7 @@ export function LeadPicker({
         </div>
       )}
       <div className="flex flex-col gap-1">
-        <span className="section-label">Open now</span>
+        <span className="section-label">Running</span>
         {sessions.length === 0 ? (
           <p className="px-3 text-meta text-muted" data-testid={`${testId}-none-open`}>
             No session is running in these projects now.

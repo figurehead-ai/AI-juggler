@@ -38,7 +38,7 @@ export type StateCounts = Record<Exclude<StateFilter, "all">, number>;
 
 /** Walk K2 (AJ-E3306): the State filter's "· N", as every other filter
  * has, over the list in its search (as the others are over the list in
- * its state and search): Open now and Ended from the list's counts,
+ * its state and search): Running and Ended from the list's counts,
  * Recent from its counts since `opened` less 7 days (the rows the Recent
  * filter asks for). `base` is the list's query with no state; `local`
  * counts the design preview's rows. `null` until read. */

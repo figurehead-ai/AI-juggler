@@ -298,7 +298,7 @@ function AccountOverview({
       </Section>
       <div className={"grid grid-cols-1 gap-grid" + (affects ? "" : " @min-[900px]:grid-cols-2")}>
         {!affects && (
-          <Section title="Open now" icon={<IconPlay />} sub={open.length > 0 ? `${open.length} ${open.length === 1 ? "session" : "sessions"}` : undefined} testId="account-open">
+          <Section title="Running" icon={<IconPlay />} sub={open.length > 0 ? `${open.length} ${open.length === 1 ? "session" : "sessions"}` : undefined} testId="account-open">
             <RowList rows={rows(open)} empty="No sessions on this account now." within="account" />
           </Section>
         )}

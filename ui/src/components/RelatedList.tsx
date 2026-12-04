@@ -7,7 +7,7 @@
  *   active in the last 7 days, then the rest (each newest first), headed
  *   by section once there's more than one.
  * - **Search** past 8 rows (its words, and what was said where the
- *   transcripts are indexed); **filter chips** for state (Open now,
+ *   transcripts are indexed); **filter chips** for state (Running,
  *   Recent, Ended), App, Account, project and Mac, each offered only when
  *   it could narrow something (two values or more; Mac only when paired
  *   Macs ran its sessions), with how many rows each value shows.

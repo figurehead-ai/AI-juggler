@@ -96,9 +96,9 @@ export function AppOverview({
       {signedOut && <SignedOut name={app.name} />}
       {/* The 0.4 review: Open now's count is its rows (not a sub-line
           again), and Last used shows only once something has ended;
-          until then Open now takes the whole width (47, 78). */}
+          until then Running takes the whole width (47, 78). */}
       <div className={"grid grid-cols-1 gap-grid" + (recent.length > 0 ? " @min-[900px]:grid-cols-2" : "")}>
-        <Section title="Open now" icon={<IconPlay />} testId="app-open">
+        <Section title="Running" icon={<IconPlay />} testId="app-open">
           <RowList rows={rows(open)} empty={app.kind === "desktop" ? `No sessions in ${app.name} now.` : `Nothing running on ${app.name} now.`} />
         </Section>
         {recent.length > 0 && (

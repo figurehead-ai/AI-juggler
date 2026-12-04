@@ -179,7 +179,7 @@ export function NewPoolWhere({
             <Picker
               ariaLabel="Add another project"
               value={null}
-              groups={[{ label: "Open now", values: others.filter((project) => project.open).map((project) => project.id) }]}
+              groups={[{ label: "Running", values: others.filter((project) => project.open).map((project) => project.id) }]}
               allHeading="All projects"
               searchLabel="Search projects"
               size="sm"

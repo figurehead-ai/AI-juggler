@@ -32,7 +32,7 @@ const folder = (id: string, label: string) => account({ id, label });
 const SOURCES = [folder("f-a", "Alpha"), folder("f-b", "Beta"), folder("f-work", "Work"), folder("f-c", "Gamma"), folder("f-lab", "Lab"), folder("f-side", "Side"), folder("f-d", "Delta")];
 
 describe("AJ-E3105 R1 — a picker in the app opens on its suggested group", () => {
-  it("Start with the same settings as: Open now, then Most used, then All", async () => {
+  it("Start with the same settings as: Running, then Most used, then All", async () => {
     const { StartWithSettings } = await import("./StartWithSettings");
     render(<StartWithSettings sources={SOURCES} onChange={() => {}} />);
     await waitFor(() => expect(asked.ids.sort()).toEqual(SOURCES.map((source) => source.id).sort()));
@@ -44,7 +44,7 @@ describe("AJ-E3105 R1 — a picker in the app opens on its suggested group", () 
     const lines = [...menu.querySelectorAll<HTMLElement>("[role='menuitemradio'], [role='menuitem'], span.font-semibold")]
       .filter((node) => node.closest("[role='menu']") === menu && !node.closest("[role='menuitemradio'] span.font-semibold, [role='menuitem'] span.font-semibold"))
       .map((node) => (node.getAttribute("role") ? node.querySelector("[data-label]")?.textContent ?? node.textContent : `# ${node.textContent}`));
-    expect(lines[0]).toBe("# Open now");
+    expect(lines[0]).toBe("# Running");
     expect(lines[1]).toBe("Lab");
     expect(lines[2]).toBe("# Most used");
     expect(lines.slice(3, 5)).toEqual(["Work", "Side"]);
