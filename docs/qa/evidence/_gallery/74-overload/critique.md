@@ -1,4 +1,4 @@
-<!-- captures: cfb018a9d9db -->
+<!-- captures: ab41b61f45bd -->
 # 74-overload: the Mac-under-strain states: the memory and CPU banner above a session, Home with the pressure item, and This Mac's advice
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design passes.
@@ -56,3 +56,11 @@ Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every
 **What changed.** Needs you flat on the reading column; "2 sessions" (was "2 open"); Your apps' "1 session working" lines with Go to; the Jump to a session's own window ask and the keyboard line now sit inside the column.
 
 Scores stand.
+
+## 0.5.5 fix round (2026-12-04)
+
+Re-captured on HEAD 2ae5e8010 after the fix round for J32 to J39 (gate 354 passed). Every changed capture was diffed against the last round's and classified by cause; the coordinator checked each one by eye, and Opus opened old and new side by side for the family's most-changed captures.
+
+**What changed.** Home's reading column now runs edge to edge up to the right column, with its title and "N sessions" inside the column (J33), and Home looks the same behind dialogs.
+
+Scores stand; the J33 inset framing this family's last section noted is fixed.

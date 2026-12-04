@@ -1,4 +1,4 @@
-<!-- captures: a464f6b91b65 -->
+<!-- captures: 22c1cff0f7fc -->
 # 63-consent: the "Usage statistics changed" dialog asking again over Home
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design fixes.
@@ -26,3 +26,11 @@ Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every
 **What changed.** "Usage statistics changed": the three choices are icon cards. Home behind is in its new style.
 
 Scores stand: the change follows the design system's patterns and opens no new weakness.
+
+## 0.5.5 fix round (2026-12-04)
+
+Re-captured on HEAD 2ae5e8010 after the fix round for J32 to J39 (gate 354 passed). Every changed capture was diffed against the last round's and classified by cause; the coordinator checked each one by eye, and Opus opened old and new side by side for the family's most-changed captures.
+
+**What changed.** The Usage statistics changed dialog is unchanged. Home's reading column now runs edge to edge up to the right column, with its title and "N sessions" inside the column (J33), and Home looks the same behind dialogs.
+
+Only the backdrop changed. Scores stand.

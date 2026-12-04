@@ -1,4 +1,4 @@
-<!-- captures: 05e6d75db21d -->
+<!-- captures: 589f523cf605 -->
 # 68-accounts: Accounts, Usage, the limit decision, and an account on its credits
 
 Design critique (D-57, AJ-E2814). Written at 0.3.2 for the four new captures of the maintainer's report: a Codex account whose week is used up while its pre-bought credits carry the work on. Before 0.3.2 it was called "out of room". The family's other captures were not re-taken this round, and this critique doesn't judge them.
@@ -71,3 +71,11 @@ Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every
 **What changed.** The limit dialog's two options are choice cards: Continue now in Claude Code CLI · Work Max (Recommended, chosen) and Wait for the reset; "What carries over to …" is folded; the footer is Choose another app or tool… · Not now · Continue in Claude Code CLI · Work Max (the action moved out of the first option into the footer).
 
 Scores stand: the change follows the design system's patterns and opens no new weakness.
+
+## 0.5.5 fix round (2026-12-04)
+
+Re-captured on HEAD 2ae5e8010 after the fix round for J32 to J39 (gate 354 passed). Every changed capture was diffed against the last round's and classified by cause; the coordinator checked each one by eye, and Opus opened old and new side by side for the family's most-changed captures.
+
+**What changed.** The limit dialog is unchanged. Home's reading column now runs edge to edge up to the right column, with its title and "N sessions" inside the column (J33), and Home looks the same behind dialogs.
+
+Only the backdrop changed. Scores stand.

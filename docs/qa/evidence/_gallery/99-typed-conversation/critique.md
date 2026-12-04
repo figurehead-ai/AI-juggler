@@ -1,4 +1,4 @@
-<!-- captures: 7f707f7a77a9 -->
+<!-- captures: 573346d2658f -->
 # 99-typed-conversation: a session's conversation, typed block by block
 
 Design critique (D-57, Opus, 2026-12-04, the 0.5.5 baseline round) of AJ-E3401–E3405: the conversation drawn from its typed blocks (pictures, the plan, a subagent's card, code with its colours, links, the turn's cost), the run opened onto an output, a diff and its thinking, find (⌘F), the composer, the reply area's choice for a Claude app session, the quick-reply sheet from Needs you, the picture viewer and a link's confirmation. Scored against `docs/design/DESIGN-SYSTEM.md` (COL-12's reading surface, the dialog order, PAT-SURF), the reading-surfaces mock (`AIJuggler-design-refs/feed-x-reports-055/6-reading-surfaces`) and 99-conversation-feed. Captured by `ui/tests/visual/typed-conversation-gallery.spec.ts` in both themes, the card alone at 1280 and 1024 for the rest frames, at 1280 for the others; axe has 0 critical or serious findings on each. These images are for review pages and are not committed, so the stamp is over no tracked capture (`none`).
@@ -83,3 +83,11 @@ Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every
 **What changed.** These 28 captures are committed now, in this round, so the stamp covers them (it was `none` while they lived only on review pages). They are the same images the Scores section above was written from today: rest and rest-end at 1024 and 1280, composer, composer-slash, find, find-older, open-link, opened, quick-reply, reply-held and reply-held-explain, viewer, both themes.
 
 Scores stand. The held reply area is the J32 item noted above.
+
+## 0.5.5 fix round (2026-12-04)
+
+Re-captured on HEAD 2ae5e8010 after the fix round for J32 to J39 (gate 354 passed). Every changed capture was diffed against the last round's and classified by cause; the coordinator checked each one by eye, and Opus opened old and new side by side for the family's most-changed captures.
+
+**What changed.** Under the conversation, the reply area is one compact row: the sentence, then Go to it or Continue here… beside it, and What does this mean? under it (J32). The conversation keeps its room. The button reads Go to it (was Go to Claude app); the hint line above the reply area is gone, so the held reply and its explanation take less room (reply-held-explain changed size). viewer is unchanged.
+
+Scores stand (the held reply area the Scores section called J32 is fixed).

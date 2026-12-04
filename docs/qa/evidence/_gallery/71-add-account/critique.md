@@ -1,4 +1,4 @@
-<!-- captures: bc6e14015575 -->
+<!-- captures: 6479fdb4fff2 -->
 # 71-add-account: adding a fresh account: name it, then its sign-in step
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design fixes.
@@ -13,8 +13,8 @@ In fresh, the page reads top to bottom: stepper, heading, a brighter semibold in
 
 ## Weak
 
-- fresh-signin-390x844-dark/light: the account name is cut to "Cla…", the one word that says which account it is.
-- fresh-signin-390x844-dark/light: the stepper wraps after step 1; the connector line sits alone at the start of the second row, before "2 Sign in where needed".
+- fresh-signin-390x844-dark/light: the account name is cut to "Cla…", the one word that says which account it is. (Capture retired in the 0.5.5 fix round, J39.)
+- fresh-signin-390x844-dark/light: the stepper wraps after step 1; the connector line sits alone at the start of the second row, before "2 Sign in where needed". (Capture retired in the 0.5.5 fix round, J39.)
 - fresh-signin-*: the stepper names step 1 "Bring in your accounts", but this flow's first step is "Name the account".
 - fresh-*: the expander for "Its MCP servers, permissions and status line" is a tiny trailing triangle.
 
@@ -57,5 +57,17 @@ Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every
 |---|---|---|---|
 | 6 | Areas | 3 | Was 4: at 390 the header, the copy line and the footer each break up (DEN-1: the title cut to one letter). |
 | 12 | Words | 4 | COPIED / NEVER COPIED say what moves and what doesn't. |
+
+The other lines are as the sections above scored them.
+
+## 0.5.5 fix round (2026-12-04)
+
+Re-captured on HEAD 2ae5e8010 after the fix round for J32 to J39 (gate 354 passed). Every changed capture was diffed against the last round's and classified by cause; the coordinator checked each one by eye, and Opus opened old and new side by side for the family's most-changed captures.
+
+**What changed.** The 390×844 captures retire (J39: below the window's 1024×680 minimum); fresh and fresh-signin are captured at 1024×680 and 1280×800. At 1024 the sheet reads in full: "Add a fresh app" with Name it · Sign in, STEP 1 OF 2, the tool card, Name, Start with the same settings as (COPIED / NEVER COPIED), and the Preview column beside it; the footer holds Cancel, Import from a folder instead…, Look again, Add, sign in later and Create and sign in on one row.
+
+| # | Line | Score | Note |
+|---|---|---|---|
+| 6 | Areas | 4 | Back to 4: at the window's sizes nothing breaks up; the 390 captures are gone. |
 
 The other lines are as the sections above scored them.

@@ -1,4 +1,4 @@
-<!-- captures: ea3b827b8dc6 -->
+<!-- captures: 2e120f8b3275 -->
 # 99-app-page: an App's own page (0.4, D-62, AJ-E3204)
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at 0.4 from its captures.
@@ -92,3 +92,11 @@ Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every
 **What changed.** The app's Settings rows are in the icon-row style: Name with Rename, the Show in the rail switch, Start and keep alive with Open and the Keep alive switch, the Live preview switch, Plan, renewal and fee.
 
 Scores stand (0.5.4 H48's Live preview row reads the same).
+
+## 0.5.5 fix round (2026-12-04)
+
+Re-captured on HEAD 2ae5e8010 after the fix round for J32 to J39 (gate 354 passed). Every changed capture was diffed against the last round's and classified by cause; the coordinator checked each one by eye, and Opus opened old and new side by side for the family's most-changed captures.
+
+**What changed.** The app page is unchanged. In app-cli the rail's list is scrolled a little, so its first visible row is cut at the top edge, a scroll position in the capture, not the page's design.
+
+Scores stand.

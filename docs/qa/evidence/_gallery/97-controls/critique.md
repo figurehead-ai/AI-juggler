@@ -1,4 +1,4 @@
-<!-- captures: b15b94455c48 -->
+<!-- captures: b4c59834da09 -->
 # 97-controls: the shared controls and the rail's View
 
 Design critique (D-57, AJ-E2814) against the reference screens: the row menus (77-menus), the rail's order menu, Usage and Processes. The baseline note says what changed on purpose; this says whether it is good.
@@ -98,3 +98,15 @@ Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every
 | 19 | Rich-mode colour | 4 | Unchanged. |
 
 Only the backdrop changed. The other lines are as the sections above scored them.
+
+## 0.5.5 fix round (2026-12-04)
+
+Re-captured on HEAD 2ae5e8010 after the fix round for J32 to J39 (gate 354 passed). Every changed capture was diffed against the last round's and classified by cause; the coordinator checked each one by eye, and Opus opened old and new side by side for the family's most-changed captures.
+
+**What changed.** The rail's group switch is unchanged. Home's reading column now runs edge to edge up to the right column, with its title and "N sessions" inside the column (J33), and Home looks the same behind dialogs.
+
+| # | Line | Score | Note |
+|---|---|---|---|
+| 19 | Rich-mode colour | 4 | Unchanged. |
+
+Only the backdrop changed. Scores stand. The other lines are as the sections above scored them.

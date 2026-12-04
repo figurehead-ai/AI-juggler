@@ -1,4 +1,4 @@
-<!-- captures: d808d0aefd01 -->
+<!-- captures: 7f13083366b9 -->
 # 68-home-feed: Home's two columns and its activity feed (D-118): pinned needs, the narrated stream with rollups and the away digest, Your apps and Runway by account, at 1024, 1280, 1440 and stacked, each section folded, empty and flooded
 
 Design critique (D-57, AJ-E2814), against the approved home-feed design (2026-11-14) and its mock (`AIJuggler-design-refs/calm-ui/home-feed/`).
@@ -259,5 +259,19 @@ Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every
 | 12 | Words | 4 | No "AI" or "Summary by" on the face (D-172); the model named once, in plain words. |
 | 16 | Hand walk | 3 | Unchanged: not re-walked by hand this round. |
 | 19 | Rich-mode colour | 4 | Unchanged: the accent only on actions and the chosen tab. |
+
+The other lines are as the sections above scored them.
+
+## 0.5.5 fix round (2026-12-04)
+
+Re-captured on HEAD 2ae5e8010 after the fix round for J32 to J39 (gate 354 passed). Every changed capture was diffed against the last round's and classified by cause; the coordinator checked each one by eye, and Opus opened old and new side by side for the family's most-changed captures.
+
+**What changed.** Home's reading column now runs edge to edge up to the right column, with its title and "N sessions" inside the column (J33), and Home looks the same behind dialogs. With a summary's words open, the model line "Apple's on-device model, on this Mac." sits on the summary's own row, left of Hide its words · This is wrong, above "The agent's own words" (J35); closed, the row shows Show its words · This is wrong and no model line. The g63 new-pill crops changed size with the column.
+
+| # | Line | Score | Note |
+|---|---|---|---|
+| 6 | Areas | 5 | Back to 5: the model line belongs to the summary, not the quote (J35); the column edge to edge (J33). |
+| 16 | Hand walk | 3 | Unchanged: not re-walked by hand. |
+| 19 | Rich-mode colour | 4 | Unchanged. |
 
 The other lines are as the sections above scored them.

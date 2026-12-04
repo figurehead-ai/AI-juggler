@@ -1,4 +1,4 @@
-<!-- captures: 6070e7630056 -->
+<!-- captures: 49325e972c31 -->
 # 62-privacy: Settings › Privacy: usage statistics choices, what is collected, the exact weekly report, the dashboard link, and an upload error
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design fixes.
@@ -52,5 +52,18 @@ Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every
 | # | Line | Score | Note |
 |---|---|---|---|
 | 19 | Rich-mode colour | 4 | Unchanged: icon rows and switches. |
+
+The other lines are as the sections above scored them.
+
+## 0.5.5 fix round (2026-12-04)
+
+Re-captured on HEAD 2ae5e8010 after the fix round for J32 to J39 (gate 354 passed). Every changed capture was diffed against the last round's and classified by cause; the coordinator checked each one by eye, and Opus opened old and new side by side for the family's most-changed captures.
+
+**What changed.** The "Every line here is checked by the tests named under it…" paragraph is gone; the claims under What it reads, on your Mac only are plain sentences, no longer folded behind chevrons (J38). The weakness the last section noted is fixed.
+
+| # | Line | Score | Note |
+|---|---|---|---|
+| 12 | Words | 4 | Plain claims about what it reads; no test talk (D-168, J38). |
+| 19 | Rich-mode colour | 4 | Unchanged. |
 
 The other lines are as the sections above scored them.

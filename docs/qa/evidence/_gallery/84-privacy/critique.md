@@ -1,4 +1,4 @@
-<!-- captures: 42bd0d295e26 -->
+<!-- captures: c2d88876191a -->
 # 84-privacy: Settings › Privacy, what AI Juggler reads, keeps and sends, the tools' terms, and the terms note on the import screen
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design passes.
@@ -55,3 +55,11 @@ Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every
 **What changed.** First run's Bring in your apps in its new row style (app mark, "Terminal · Signed in · Used yesterday", Select all, the Recommended chip, footer Other ways to add ▾ · Names and plans can be changed later · Bring in 0 apps).
 
 Scores stand: the change follows the design system's patterns and opens no new weakness.
+
+## 0.5.5 fix round (2026-12-04)
+
+Re-captured on HEAD 2ae5e8010 after the fix round for J32 to J39 (gate 354 passed). Every changed capture was diffed against the last round's and classified by cause; the coordinator checked each one by eye, and Opus opened old and new side by side for the family's most-changed captures.
+
+**What changed.** The page says "All of it on this computer." where it said every line below names the tests that check it, and the test names are gone from the page (J38). tests-open-dark and -light retire with them (no spec writes them; their gate baseline goes too). The terms captures moved by a line.
+
+Scores stand.

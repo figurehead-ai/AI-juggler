@@ -1,4 +1,4 @@
-<!-- captures: 5d917e78228c -->
+<!-- captures: 18e65013b066 -->
 <!-- captures: pending -->
 # 99-bot-breakdown: Bot's context and memory breakdown, and a memory as a record
 
@@ -183,3 +183,11 @@ Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every
 | 19 | Rich-mode colour | 4 | Unchanged: one accent for the send action and the chosen topic. |
 
 The other lines are as the sections above scored them.
+
+## 0.5.5 fix round (2026-12-04)
+
+Re-captured on HEAD 2ae5e8010 after the fix round for J32 to J39 (gate 354 passed). Every changed capture was diffed against the last round's and classified by cause; the coordinator checked each one by eye, and Opus opened old and new side by side for the family's most-changed captures.
+
+**What changed.** The Bot panel, its status line and the context breakdown are unchanged. Home's reading column now runs edge to edge up to the right column, with its title and "N sessions" inside the column (J33), and Home looks the same behind dialogs.
+
+Only the backdrop changed. Scores stand.

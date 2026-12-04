@@ -1,4 +1,4 @@
-<!-- captures: a1e72d0ac404 -->
+<!-- captures: 74a8dd2d635b -->
 # 96-switch-setup: what the other account is missing before you switch, and how to set it up
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design passes.
@@ -72,5 +72,19 @@ Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every
 | # | Line | Score | Note |
 |---|---|---|---|
 | 12 | Words | 3 | Was 4: title, target and button disagree on what you switch to (J36). |
+
+The other lines are as the sections above scored them.
+
+## 0.5.5 fix round (2026-12-04)
+
+Re-captured on HEAD 2ae5e8010 after the fix round for J32 to J39 (gate 354 passed). Every changed capture was diffed against the last round's and classified by cause; the coordinator checked each one by eye, and Opus opened old and new side by side for the family's most-changed captures.
+
+**What changed.** where-narrow names one target throughout: the title, the target chip, "Continues in Claude app · Work Max", the Original line and the button "Switch to Work Max" (J36). The other captures moved by a word or a few pixels.
+
+**Held back.** where-desktop-dark and -light aren't in this commit: their "Set up first" block may name the other app where it means the target, and waits for a check. The stamp covers this commit's captures with those two at their last version, so the family goes stale again when they land.
+
+| # | Line | Score | Note |
+|---|---|---|---|
+| 12 | Words | 4 | Back to 4: where-narrow's title, chip and button agree (J36); where-desktop is held for its Set up first wording. |
 
 The other lines are as the sections above scored them.

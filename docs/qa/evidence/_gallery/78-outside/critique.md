@@ -1,4 +1,4 @@
-<!-- captures: faf7bdcb3061 -->
+<!-- captures: 57028946a381 -->
 # 78-outside: sessions started outside AI Juggler, on home, Accounts and their own pages
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design passes.
@@ -60,5 +60,13 @@ Re-captured Home's rail, the conversation page, the project page and Accounts, b
 Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; the coordinator checked each one by eye, and Opus opened old, new and diff side by side for its most-changed captures.
 
 **What changed.** All clear on the flat column; Your apps' rows say "1 session · idle" (was "1 open") with Go to.
+
+Scores stand.
+
+## 0.5.5 fix round (2026-12-04)
+
+Re-captured on HEAD 2ae5e8010 after the fix round for J32 to J39 (gate 354 passed). Every changed capture was diffed against the last round's and classified by cause; the coordinator checked each one by eye, and Opus opened old and new side by side for the family's most-changed captures.
+
+**What changed.** Home's reading column now runs edge to edge up to the right column, with its title and "N sessions" inside the column (J33), and Home looks the same behind dialogs. On the conversation page the reply area is one compact row (J32), and the line under the page starts with a capital ("From the apps' own session files…").
 
 Scores stand.

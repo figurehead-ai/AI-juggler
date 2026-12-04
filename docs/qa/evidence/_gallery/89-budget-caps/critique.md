@@ -1,4 +1,4 @@
-<!-- captures: 9b70bb0b200f -->
+<!-- captures: 0434e2c3a6ef -->
 # 89-budget-caps: monthly caps, setting one, its alerts on Home, and the caps on Usage
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design passes.
@@ -77,5 +77,17 @@ Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every
 | # | Line | Score | Note |
 |---|---|---|---|
 | 19 | Rich-mode colour | 4 | Unchanged: the caps are calm notices; the accent kept for actions. |
+
+The other lines are as the sections above scored them.
+
+## 0.5.5 fix round (2026-12-04)
+
+Re-captured on HEAD 2ae5e8010 after the fix round for J32 to J39 (gate 354 passed). Every changed capture was diffed against the last round's and classified by cause; the coordinator checked each one by eye, and Opus opened old and new side by side for the family's most-changed captures.
+
+**What changed.** Home's reading column now runs edge to edge up to the right column, with its title and "N sessions" inside the column (J33), and Home looks the same behind dialogs. The cap notices are unchanged.
+
+| # | Line | Score | Note |
+|---|---|---|---|
+| 19 | Rich-mode colour | 4 | Unchanged. |
 
 The other lines are as the sections above scored them.

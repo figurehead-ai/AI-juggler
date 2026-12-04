@@ -1,4 +1,4 @@
-<!-- captures: 8bf5a0e95dd7 -->
+<!-- captures: b7e11a09528e -->
 # 06-inspector: the main panel for an account's sessions, a project's sessions and a session's terminal, and Home with nothing opened
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design passes.
@@ -53,3 +53,11 @@ Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every
 **What changed.** On an account's Sessions tab the header says "2 sessions" (was "2 open"), and the group labels Needs you, Working and Last 7 days are small-capital section labels like the rest of the app.
 
 Scores stand: the change follows the design system's patterns and opens no new weakness.
+
+## 0.5.5 fix round (2026-12-04)
+
+Re-captured on HEAD 2ae5e8010 after the fix round for J32 to J39 (gate 354 passed). Every changed capture was diffed against the last round's and classified by cause; the coordinator checked each one by eye, and Opus opened old and new side by side for the family's most-changed captures.
+
+**What changed.** The account's Sessions tab is unchanged; the empty captures show Home. Home's reading column now runs edge to edge up to the right column, with its title and "N sessions" inside the column (J33), and Home looks the same behind dialogs.
+
+Only the backdrop changed. Scores stand.

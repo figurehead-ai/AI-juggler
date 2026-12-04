@@ -1,4 +1,4 @@
-<!-- captures: 3442a00aea15 -->
+<!-- captures: c62905380c8b -->
 # 65-settings-sections: every Settings section (General, Desktop apps, Accounts, Sessions, Switching, Agent access, Notifications, Privacy, Your Macs, Advanced)
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design fixes.
@@ -52,5 +52,17 @@ Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every
 | 5 | Mock-up | 4 | The notif mock's rows and its preview card. |
 | 17 | System prompts | 5 | The preview says where to allow notifications before macOS is asked. |
 | 19 | Rich-mode colour | 4 | Every row its icon, on in the accent's step; the preview card in tone. |
+
+The other lines are as the sections above scored them.
+
+## 0.5.5 fix round (2026-12-04)
+
+Re-captured on HEAD 2ae5e8010 after the fix round for J32 to J39 (gate 354 passed). Every changed capture was diffed against the last round's and classified by cause; the coordinator checked each one by eye, and Opus opened old and new side by side for the family's most-changed captures.
+
+**What changed.** Privacy's line "Every line below names the tests that check it" reads "All of it on this computer." (J38).
+
+| # | Line | Score | Note |
+|---|---|---|---|
+| 19 | Rich-mode colour | 4 | Unchanged. |
 
 The other lines are as the sections above scored them.

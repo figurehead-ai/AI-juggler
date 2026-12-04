@@ -1,4 +1,4 @@
-<!-- captures: 26db1433f329 -->
+<!-- captures: ca375f5b7aa2 -->
 # 99-inactive-apps: the rail grouped by App is about apps (0.3.4, D-64)
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at 0.3.4 from its captures.
@@ -84,3 +84,11 @@ Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every
 **What changed.** Your apps: "No sessions" (was "Nothing open"), "1 session · idle" (was "1 open"), Go to (was Open); closed apps keep Start, so the two verbs now say different things. Home's column is flat.
 
 Scores stand.
+
+## 0.5.5 fix round (2026-12-04)
+
+Re-captured on HEAD 2ae5e8010 after the fix round for J32 to J39 (gate 354 passed). Every changed capture was diffed against the last round's and classified by cause; the coordinator checked each one by eye, and Opus opened old and new side by side for the family's most-changed captures.
+
+**What changed.** Home's reading column now runs edge to edge up to the right column, with its title and "N sessions" inside the column (J33), and Home looks the same behind dialogs.
+
+Scores stand; the J33 inset framing this family's last section noted is fixed.

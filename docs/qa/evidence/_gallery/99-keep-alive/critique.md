@@ -1,4 +1,4 @@
-<!-- captures: a48892b25a98 -->
+<!-- captures: 80fd8d0bd5d7 -->
 # 99-keep-alive: Open starts an app that isn't running, and Keep alive (0.3.3)
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at 0.3.3 from its captures.
@@ -50,5 +50,17 @@ Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every
 |---|---|---|---|
 | 12 | Words | 4 | "Moves after an update" says when, not how it's built. |
 | 19 | Rich-mode colour | 4 | Icon rows and switches, the accent for on; the jump's focus frame is the one outline. |
+
+The other lines are as the sections above scored them.
+
+## 0.5.5 fix round (2026-12-04)
+
+Re-captured on HEAD 2ae5e8010 after the fix round for J32 to J39 (gate 354 passed). Every changed capture was diffed against the last round's and classified by cause; the coordinator checked each one by eye, and Opus opened old and new side by side for the family's most-changed captures.
+
+**What changed.** Home's reading column now runs edge to edge up to the right column, with its title and "N sessions" inside the column (J33), and Home looks the same behind dialogs. In session-open-in the ended session's reply area is one compact row ("It ended outside AI Juggler, so nothing here can send to it." with Continue here… beside it) (J32).
+
+| # | Line | Score | Note |
+|---|---|---|---|
+| 19 | Rich-mode colour | 4 | Unchanged. |
 
 The other lines are as the sections above scored them.

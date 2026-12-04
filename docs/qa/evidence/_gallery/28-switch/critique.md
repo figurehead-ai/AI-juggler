@@ -1,4 +1,4 @@
-<!-- captures: ac1b353323aa -->
+<!-- captures: 08c31147868b -->
 # 28-switch: switching a conversation to another account: the "Continue on another account" list, the 3-step switch dialog's Confirm step in its variants, the running and failed states, and the notes and switch-anyway prompts
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design passes.
@@ -134,5 +134,17 @@ Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every
 |---|---|---|---|
 | 3 | Default | 5 | Letting the reply finish is chosen and marked Recommended. |
 | 12 | Words | 3 | Was 4: the title and the button name the target differently (J36). |
+
+The other lines are as the sections above scored them.
+
+## 0.5.5 fix round (2026-12-04)
+
+Re-captured on HEAD 2ae5e8010 after the fix round for J32 to J39 (gate 354 passed). Every changed capture was diffed against the last round's and classified by cause; the coordinator checked each one by eye, and Opus opened old and new side by side for the family's most-changed captures.
+
+**What changed.** Each confirm names one target: the title, the target chip and the button all say Personal ("Switch to Personal", where the button said "Switch to CLI") (J36).
+
+| # | Line | Score | Note |
+|---|---|---|---|
+| 12 | Words | 4 | Back to 4: title, chip and button agree (J36 fixed). |
 
 The other lines are as the sections above scored them.

@@ -1,4 +1,4 @@
-<!-- captures: 024160539368 -->
+<!-- captures: b85bebc6a999 -->
 # 93-messages: a pool's Messages and messages in Needs you
 
 Design critique (D-57, AJ-E2814) against the reference screens: the row menus (77-menus), the rail's order menu, Usage and Processes. The baseline note says what changed on purpose; this says whether it is good.
@@ -93,3 +93,11 @@ Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every
 **What changed.** The pool-message asks ("An agent asks to send", "A chain of replies paused for you") sit flat on the reading column with their buttons unchanged; the header says "2 sessions"; pool messages are windowed (J20).
 
 Scores stand.
+
+## 0.5.5 fix round (2026-12-04)
+
+Re-captured on HEAD 2ae5e8010 after the fix round for J32 to J39 (gate 354 passed). Every changed capture was diffed against the last round's and classified by cause; the coordinator checked each one by eye, and Opus opened old and new side by side for the family's most-changed captures.
+
+**What changed.** Home's reading column now runs edge to edge up to the right column, with its title and "N sessions" inside the column (J33), and Home looks the same behind dialogs.
+
+Scores stand; the J33 inset framing this family's last section noted is fixed.

@@ -1,4 +1,4 @@
-<!-- captures: 0912d31a96d0 -->
+<!-- captures: 6e075feb7d5a -->
 # 53-parked: a session parked until its account's quota resets, and the "has reset" banner that offers to resume it
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design passes.
@@ -88,3 +88,11 @@ Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every
 **What changed.** Needs you sits flat on the reading column (D-169), no tinted cards; the Parked until a reset row is flat with its Open; the header says "5 sessions"; Your apps says Go to with session counts; the new lens row and Running/Finished/Failed chips.
 
 Scores stand: the parked row still reads as its own state; the column is framed as an inset rather than edge-to-edge as the mock draws it (J33, open).
+
+## 0.5.5 fix round (2026-12-04)
+
+Re-captured on HEAD 2ae5e8010 after the fix round for J32 to J39 (gate 354 passed). Every changed capture was diffed against the last round's and classified by cause; the coordinator checked each one by eye, and Opus opened old and new side by side for the family's most-changed captures.
+
+**What changed.** Home's reading column now runs edge to edge up to the right column, with its title and "N sessions" inside the column (J33), and Home looks the same behind dialogs.
+
+Scores stand; the J33 inset framing this family's last section noted is fixed.

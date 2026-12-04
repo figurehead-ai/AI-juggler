@@ -1,4 +1,4 @@
-<!-- captures: d37bfa576647 -->
+<!-- captures: 147c906048f4 -->
 # 50-cross-switch: continuing a session on another account or Mac: the target list, the switch wizard's steps, progress, conflicts and switching back
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design passes.
@@ -66,3 +66,11 @@ Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every
 **What changed.** The confirm's top three lines (Continues, Carries, Original) have icons in a tinted block; "When to stop the original" was already there; the button reads "Switch to CLI on Mac mini".
 
 Scores stand. The button names the app where the title names the account, the J36 wording family; fixed with J36.
+
+## 0.5.5 fix round (2026-12-04)
+
+Re-captured on HEAD 2ae5e8010 after the fix round for J32 to J39 (gate 354 passed). Every changed capture was diffed against the last round's and classified by cause; the coordinator checked each one by eye, and Opus opened old and new side by side for the family's most-changed captures.
+
+**What changed.** The button says "Switch to Team on Mac mini", the same target as the title (was "Switch to CLI on Mac mini") (J36).
+
+Scores stand; the J36 note in the last section is resolved.

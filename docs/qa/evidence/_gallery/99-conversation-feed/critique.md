@@ -1,4 +1,4 @@
-<!-- captures: 770ceaedf9a2 -->
+<!-- captures: 8d49041150fd -->
 # 99-conversation-feed: a Claude session's conversation, followed live
 
 Design critique (D-57, AJ-E2814) for 0.3.5 (ADR-0024), against the Claude app's Code tab (`docs/research/native-conversation-display.md` §1) and the reference screens of 92-session-pages. The captures are the Conversation card alone, at 1280×800, both themes.
@@ -54,3 +54,17 @@ Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every
 | 6 | Areas | 3 | The turns lose a third of the box to the reply area (J32). |
 | 12 | Words | 4 | Says why it can't send and where to answer. |
 | 13 | States | 4 | Working, windowed and ended states each say themselves. |
+
+## 0.5.5 fix round (2026-12-04)
+
+Re-captured on HEAD 2ae5e8010 after the fix round for J32 to J39 (gate 354 passed). Every changed capture was diffed against the last round's and classified by cause; the coordinator checked each one by eye, and Opus opened old and new side by side for the family's most-changed captures.
+
+**What changed.** Under the conversation, the reply area is one compact row: the sentence, then Go to it or Continue here… beside it, and What does this mean? under it (J32). The conversation keeps its room. For a Claude app session the button reads Go to it (was Go to Claude app), and the hint line above the reply area is gone.
+
+**Held back.** banner-dark and -light aren't in this commit: their spec fails (the newest turn sits 36 px short of the bottom with the banner shown) and waits for a decision. The stamp covers this commit's captures with those two at their last version.
+
+| # | Line | Score | Note |
+|---|---|---|---|
+| 6 | Areas | 4 | Was 3: the turns keep their room; the reply area is one row (J32 fixed). |
+
+The other lines are as the sections above scored them.

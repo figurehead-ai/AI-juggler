@@ -1,4 +1,4 @@
-<!-- captures: 398cb8ceeabe -->
+<!-- captures: 77e932d44597 -->
 # 79-pages: account, project, session and settings pages at 1024 and 1280
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design passes.
@@ -54,3 +54,15 @@ Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every
 |---|---|---|---|
 | 6 | Areas | 3 | The reply area takes room from the conversation (J32). |
 | 12 | Words | 4 | Says where to answer and why. |
+
+## 0.5.5 fix round (2026-12-04)
+
+Re-captured on HEAD 2ae5e8010 after the fix round for J32 to J39 (gate 354 passed). Every changed capture was diffed against the last round's and classified by cause; the coordinator checked each one by eye, and Opus opened old and new side by side for the family's most-changed captures.
+
+**What changed.** Under the conversation, the reply area is one compact row: the sentence, then Go to it or Continue here… beside it, and What does this mean? under it (J32). The conversation keeps its room. The line under the page starts with a capital ("From the apps' own session files…").
+
+| # | Line | Score | Note |
+|---|---|---|---|
+| 6 | Areas | 4 | Was 3: one compact reply row (J32 fixed). |
+
+The other lines are as the sections above scored them.

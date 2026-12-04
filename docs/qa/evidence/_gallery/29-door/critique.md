@@ -1,4 +1,4 @@
-<!-- captures: 2b340f0a4cb2 -->
+<!-- captures: e86588037a5a -->
 # 29-door: the one-click door into a switch: the switch dialog from one click, the wizard's Target and What's carried steps (3- and 5-step), and the Undo toast after switching
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design passes.
@@ -63,5 +63,17 @@ Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every
 |---|---|---|---|
 | 6 | Areas | 5 | Header, where, when; less to read than the What happens list. |
 | 12 | Words | 3 | Was 4: title and button name the target differently (J36). |
+
+The other lines are as the sections above scored them.
+
+## 0.5.5 fix round (2026-12-04)
+
+Re-captured on HEAD 2ae5e8010 after the fix round for J32 to J39 (gate 354 passed). Every changed capture was diffed against the last round's and classified by cause; the coordinator checked each one by eye, and Opus opened old and new side by side for the family's most-changed captures.
+
+**What changed.** The one-click confirm's button says "Switch to Personal", the same target as its title (J36).
+
+| # | Line | Score | Note |
+|---|---|---|---|
+| 12 | Words | 4 | Back to 4: title and button agree (J36 fixed). |
 
 The other lines are as the sections above scored them.

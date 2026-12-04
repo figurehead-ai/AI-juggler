@@ -1,4 +1,4 @@
-<!-- captures: c86e1c52ef3c -->
+<!-- captures: 1167cd511248 -->
 # 94-places: Home and the rail with no, one, a typical and a busy set of sessions
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design passes.
@@ -48,3 +48,11 @@ Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every
 **What changed.** "40 sessions" (was "40 open"); Needs you flat; the first row's button is Reply… (was Open its page), naming what you'd do; Your apps' rows "12 sessions · 4 working" with Go to.
 
 Scores stand.
+
+## 0.5.5 fix round (2026-12-04)
+
+Re-captured on HEAD 2ae5e8010 after the fix round for J32 to J39 (gate 354 passed). Every changed capture was diffed against the last round's and classified by cause; the coordinator checked each one by eye, and Opus opened old and new side by side for the family's most-changed captures.
+
+**What changed.** Home's reading column now runs edge to edge up to the right column, with its title and "N sessions" inside the column (J33), and Home looks the same behind dialogs.
+
+Scores stand; the J33 inset framing this family's last section noted is fixed.

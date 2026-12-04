@@ -1,4 +1,4 @@
-<!-- captures: 8fc5ecbeeb98 -->
+<!-- captures: 124dde356b0c -->
 # 89-limit-ready: "Personal hit its limit", continue now on a ready account or wait for the reset
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design passes.
@@ -27,3 +27,11 @@ Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every
 **What changed.** The limit dialog as in 68-accounts: icon title, choice cards (Continue now in … chosen, "Ready to continue … prepared 4 min ago"; Wait for the reset), What carries over folded, the footer action.
 
 Scores stand: the change follows the design system's patterns and opens no new weakness.
+
+## 0.5.5 fix round (2026-12-04)
+
+Re-captured on HEAD 2ae5e8010 after the fix round for J32 to J39 (gate 354 passed). Every changed capture was diffed against the last round's and classified by cause; the coordinator checked each one by eye, and Opus opened old and new side by side for the family's most-changed captures.
+
+**What changed.** The limit dialog is unchanged. Home's reading column now runs edge to edge up to the right column, with its title and "N sessions" inside the column (J33), and Home looks the same behind dialogs.
+
+Only the backdrop changed. Scores stand.

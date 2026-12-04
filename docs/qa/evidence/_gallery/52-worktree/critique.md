@@ -1,4 +1,4 @@
-<!-- captures: 605ec4fcc62d -->
+<!-- captures: 823c27b73390 -->
 # 52-worktree: a session in its own git worktree, the offer to make one, and removing a worktree with uncommitted files
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design passes.
@@ -28,3 +28,11 @@ Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every
 **What changed.** The worktree offer: icon title "ai-juggler is busy · Work Max is already working in it. Where should this session work?", choice cards with icons (Its own worktree, Recommended; Share the checkout), "Worktree folder · Made when you start; nothing is created before." with the path, the button "Make the worktree and start".
 
 Scores stand: the change follows the design system's patterns and opens no new weakness.
+
+## 0.5.5 fix round (2026-12-04)
+
+Re-captured on HEAD 2ae5e8010 after the fix round for J32 to J39 (gate 354 passed). Every changed capture was diffed against the last round's and classified by cause; the coordinator checked each one by eye, and Opus opened old and new side by side for the family's most-changed captures.
+
+**What changed.** The worktree offer is unchanged apart from a few pixels. Home's reading column now runs edge to edge up to the right column, with its title and "N sessions" inside the column (J33), and Home looks the same behind dialogs.
+
+Only the backdrop changed. Scores stand.

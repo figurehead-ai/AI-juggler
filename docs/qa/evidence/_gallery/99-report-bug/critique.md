@@ -1,4 +1,4 @@
-<!-- captures: 5e579b78acc6 -->
+<!-- captures: eaa694452c6d -->
 <!-- captures: pending -->
 # 99-report-bug: Report a bug
 
@@ -53,3 +53,11 @@ Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every
 **What changed.** The Report a bug sheet has its icon at the title; nothing else.
 
 Scores stand.
+
+## 0.5.5 fix round (2026-12-04)
+
+Re-captured on HEAD 2ae5e8010 after the fix round for J32 to J39 (gate 354 passed). Every changed capture was diffed against the last round's and classified by cause; the coordinator checked each one by eye, and Opus opened old and new side by side for the family's most-changed captures.
+
+**What changed.** The Report a bug sheet is unchanged. Home's reading column now runs edge to edge up to the right column, with its title and "N sessions" inside the column (J33), and Home looks the same behind dialogs.
+
+Only the backdrop changed. Scores stand.

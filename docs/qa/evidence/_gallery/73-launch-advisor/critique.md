@@ -1,4 +1,4 @@
-<!-- captures: 6f8b046499aa -->
+<!-- captures: 3fc46fe7f32b -->
 # 73-launch-advisor: the New session sheet advising whether this Mac has room for one more session
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design fixes.
@@ -51,3 +51,11 @@ Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every
 **What changed.** In the New session sheet the suggested account's chip says "Recommended" (was "Suggested"), as every other picker does; the app shows its mark; "Advanced…" sits under More options.
 
 Scores stand.
+
+## 0.5.5 fix round (2026-12-04)
+
+Re-captured on HEAD 2ae5e8010 after the fix round for J32 to J39 (gate 354 passed). Every changed capture was diffed against the last round's and classified by cause; the coordinator checked each one by eye, and Opus opened old and new side by side for the family's most-changed captures.
+
+**What changed.** The New session sheet is unchanged. Home's reading column now runs edge to edge up to the right column, with its title and "N sessions" inside the column (J33), and Home looks the same behind dialogs.
+
+Only the backdrop changed. Scores stand.

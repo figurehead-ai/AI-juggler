@@ -1,4 +1,4 @@
-<!-- captures: 87deff53029c -->
+<!-- captures: 1ceed2e38073 -->
 # 99-reminders: the Reminders list beside the watches, and Settings › Advanced › Scheduled work
 
 Design critique (D-57, AJ-E2814), AJ-E2027 (ADR-0039 §6), Opus, 2026-11-26. Captured on the host from a clean export of HEAD (`watches-gallery.spec.ts`: one reminder set about "api", one made by Bot and paused, one told; the app's own two schedules), both themes, the list at 1280 and 1024, Scheduled work at 1280; every capture opened. Mock-ups: the Watches page's approved mock (its rows, state column and actions), `d126-rich-ui/kit-*.png` for the settings rows.
@@ -88,3 +88,15 @@ Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every
 | 19 | Rich-mode colour | 4 | Unchanged: the Reminders list and Scheduled work as the sections above. |
 
 Only the backdrop changed. The other lines are as the sections above scored them.
+
+## 0.5.5 fix round (2026-12-04)
+
+Re-captured on HEAD 2ae5e8010 after the fix round for J32 to J39 (gate 354 passed). Every changed capture was diffed against the last round's and classified by cause; the coordinator checked each one by eye, and Opus opened old and new side by side for the family's most-changed captures.
+
+**What changed.** The reminder toast is unchanged. Home's reading column now runs edge to edge up to the right column, with its title and "N sessions" inside the column (J33), and Home looks the same behind dialogs.
+
+| # | Line | Score | Note |
+|---|---|---|---|
+| 19 | Rich-mode colour | 4 | Unchanged. |
+
+Only the backdrop changed. Scores stand. The other lines are as the sections above scored them.

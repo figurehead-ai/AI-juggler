@@ -1,4 +1,4 @@
-<!-- captures: f28ef95b404c -->
+<!-- captures: b695c3135a49 -->
 # 88-fleet-launch: Fleet, starting a session on another Mac, and Usage split by machine
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design passes.
@@ -37,3 +37,11 @@ Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every
 **What changed.** "New session on Mac mini" in the dialog style: icon title with "Mac mini checks it again and starts it there; it opens here.", a Runs on segmented control, Where and Which app as choice cards with marks, Cancel · Start on Mac mini (was Close · Start there →).
 
 Scores stand: the change follows the design system's patterns and opens no new weakness.
+
+## 0.5.5 fix round (2026-12-04)
+
+Re-captured on HEAD 2ae5e8010 after the fix round for J32 to J39 (gate 354 passed). Every changed capture was diffed against the last round's and classified by cause; the coordinator checked each one by eye, and Opus opened old and new side by side for the family's most-changed captures.
+
+**What changed.** "New session on Mac mini" is unchanged. Home's reading column now runs edge to edge up to the right column, with its title and "N sessions" inside the column (J33), and Home looks the same behind dialogs.
+
+Only the backdrop changed. Scores stand.

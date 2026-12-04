@@ -1,4 +1,4 @@
-<!-- captures: cf9614e5d7ee -->
+<!-- captures: 870e339a9c35 -->
 # 07-inspector-content: a session page's Overview and Usage tabs, its header menu, and an untitled session that has ended
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design passes.
@@ -54,3 +54,11 @@ Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every
 **What changed.** The session page's header gains a pane toggle at its right end, the state chip carries its mark ("× Stopped with an error"), and the conversation box has a find icon. Under an ended or outside session's conversation sits the new reply area ("It ended, and its tool can't go on with it from here", Continue here…, What does this mean?); it is taller than it needs to be (J32, open). The overview's own content (Where it runs, Apps that can take it over, the conversation's first turns) is unchanged.
 
 Scores stand for the inspector's content; the reply area is scored in 92-session-pages and 99-resume.
+
+## 0.5.5 fix round (2026-12-04)
+
+Re-captured on HEAD 2ae5e8010 after the fix round for J32 to J39 (gate 354 passed). Every changed capture was diffed against the last round's and classified by cause; the coordinator checked each one by eye, and Opus opened old and new side by side for the family's most-changed captures.
+
+**What changed.** Under the conversation, the reply area is one compact row: the sentence, then Go to it or Continue here… beside it, and What does this mean? under it (J32). The conversation keeps its room. The overview's own content is unchanged.
+
+Scores stand.

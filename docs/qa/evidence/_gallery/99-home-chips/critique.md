@@ -1,4 +1,4 @@
-<!-- captures: 4ac26c2917d1 -->
+<!-- captures: ecb18ef0d79f -->
 <!-- captures: pending -->
 # 99-home-chips: Home's chips
 
@@ -91,3 +91,11 @@ Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every
 **What changed.** The lens row is All · Needs you · Sessions · Tasks · Pools · More ▾ (This Mac moved under More); the state chips Running 3 · Finished · Failed show no zero counts; all on the flat reading column.
 
 Scores stand: fewer words in the row, the same chip pattern.
+
+## 0.5.5 fix round (2026-12-04)
+
+Re-captured on HEAD 2ae5e8010 after the fix round for J32 to J39 (gate 354 passed). Every changed capture was diffed against the last round's and classified by cause; the coordinator checked each one by eye, and Opus opened old and new side by side for the family's most-changed captures.
+
+**What changed.** Home's reading column now runs edge to edge up to the right column, with its title and "N sessions" inside the column (J33), and Home looks the same behind dialogs.
+
+Scores stand; the J33 inset framing this family's last section noted is fixed.
