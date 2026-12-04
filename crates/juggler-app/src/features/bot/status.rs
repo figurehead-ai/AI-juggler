@@ -507,23 +507,86 @@ fn notifications(state: &Arc<AppState>, now_ms: i64) -> Vec<String> {
     out
 }
 
+/// The lines of the alerts read.
+const ALERT_LINES: [&str; 5] = [
+    "AI Juggler's own notices",
+    "Notice \u{201c}",
+    "This ",
+    "Usage warnings needing you",
+    "Cleanup alerts",
+];
+
+/// J22's second read ("There is a usage warning about memory pressure",
+/// where the reads said the Mac's memory is getting tight and one usage
+/// warning needs you): the alerts are said by code, each as read.
+#[must_use]
+pub fn alerts_said(question: &str, read: &[String], lang: super::dto::BotLang) -> Option<String> {
+    if area_of(question) != Some("alerts") {
+        return None;
+    }
+    let lines: Vec<&str> = read
+        .iter()
+        .flat_map(|part| part.lines())
+        .filter_map(|line| line.strip_prefix("- "))
+        .filter(|line| ALERT_LINES.iter().any(|start| line.starts_with(start)))
+        .collect();
+    if lines.is_empty() {
+        return None;
+    }
+    let lead = match lang {
+        super::dto::BotLang::En => "Right now",
+        super::dto::BotLang::De => "Gerade jetzt",
+    };
+    Some(format!("{lead}: {}.", lines.join("; ")))
+}
+
 /// Move backups.
 fn backups(state: &Arc<AppState>, now_ms: i64) -> Vec<String> {
     let b = crate::features::handover::moving::retention::backups(state, now_ms);
     let about = if b.exact { "" } else { "at most " };
     vec![
         format!(
-            "- Move backups kept (Undo works from them): {}, taking {about}{}",
+            "- Move backups kept (Undo works from them): {}, taking {about}{} in all",
             b.count,
             size(b.bytes)
         ),
+        // J22's second read: "Backups take 4 MB total" added the two
+        // lines up; the second says it is part of the first.
         format!(
-            "- Of them, made more than a day ago: {}, taking {about}{}",
+            "- Of those {}, made more than a day ago: {}, taking {about}{} of the {}",
+            b.count,
             b.old_count,
-            size(b.old_bytes)
+            size(b.old_bytes),
+            size(b.bytes)
         ),
         "- How long they're kept: Settings › Desktop apps › Moves".to_owned(),
     ]
+}
+
+#[cfg(test)]
+mod alerts_tests {
+    use super::alerts_said;
+    use crate::features::bot::dto::BotLang;
+
+    #[test]
+    fn the_alerts_are_said_as_read() {
+        let read: Vec<String> = [
+            "- AI Juggler's own notices: none now",
+            "- This Mac: Getting tight (memory pressure)",
+            "- Usage warnings needing you: 1",
+            "- Cleanup alerts: 0",
+        ]
+        .iter()
+        .map(|l| (*l).to_owned())
+        .collect();
+        assert_eq!(
+            alerts_said("What alerts are there right now?", &read, BotLang::En).as_deref(),
+            Some(
+                "Right now: AI Juggler's own notices: none now; This Mac: Getting tight (memory pressure); Usage warnings needing you: 1; Cleanup alerts: 0."
+            )
+        );
+        assert!(alerts_said("How many sessions are there?", &read, BotLang::En).is_none());
+    }
 }
 
 #[cfg(test)]

@@ -1331,14 +1331,33 @@ fn a_time_or_level_the_reads_state_may_be_said() {
 #[test]
 fn a_duration_the_reads_dont_hold_is_made_up() {
     let guide = vec!["In 30 minutes, In 1 hour, In 3 hours or Tomorrow at 9 AM.".to_owned()];
-    assert!(super::unread_duration(
+    assert!(super::unread_amount(
         "Die Erinnerung wird für 15 Minuten ab jetzt gesetzt.",
         &guide,
         "Wie kann ich eine Erinnerung setzen?"
     ));
-    assert!(!super::unread_duration(
+    assert!(!super::unread_amount(
         "Wähle „Erinnere mich“, dann in 30 Minuten oder in 1 Stunde.",
         &guide,
         "Wie kann ich eine Erinnerung setzen?"
+    ));
+}
+
+/// J22's second read: a size the reads don't hold ("4 MB" of 3 MB).
+#[test]
+fn a_size_the_reads_dont_hold_is_made_up() {
+    let read = vec![
+        "- Move backups kept (Undo works from them): 2, taking 3 MB in all".to_owned(),
+        "- Of those 2, made more than a day ago: 1, taking 1 MB of the 3 MB".to_owned(),
+    ];
+    assert!(super::unread_amount(
+        "Backups take 4 MB total.",
+        &read,
+        "How much space?"
+    ));
+    assert!(!super::unread_amount(
+        "Backups take 3 MB, 1 MB of it more than a day old.",
+        &read,
+        "How much space?"
     ));
 }

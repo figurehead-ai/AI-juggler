@@ -1171,6 +1171,7 @@ pub fn answer(model: &dyn BotModel, asked: &Asked<'_>) -> Answer {
                     .then(|| super::tools::settings::jobs_answer(asked.question, read, lang))
                     .flatten()
             })
+            .or_else(|| super::status::alerts_said(asked.question, read, lang))
             .or_else(|| super::planned::report_choice_not_drafted(asked.question, lang));
         if let Some(said) = said {
             claim = general::guard(&said, &names);
@@ -1309,20 +1310,34 @@ fn names_own_work(asked: &Asked<'_>) -> bool {
 fn made_up(text: &str, asked: &Asked<'_>) -> bool {
     asked.environment.is_some_and(|env| {
         super::environment::check(text, env, asked.question, &also_of(asked.extra)).is_err()
-    }) || (asked.from_reads && unread_duration(text, asked.extra, asked.question))
+    }) || (asked.from_reads
+        && unread_amount(
+            text,
+            asked.extra,
+            &format!(
+                "{} {}",
+                asked.question,
+                asked
+                    .environment
+                    .map(|env| env.block(asked.reading.lang))
+                    .unwrap_or_default()
+            ),
+        ))
 }
 
-/// The words a duration is said in.
-const DURATION_WORDS: [&str; 20] = [
+/// The words a duration or a size is said in.
+const AMOUNT_WORDS: [&str; 24] = [
     "min", "mins", "minute", "minutes", "minuten", "hour", "hours", "h", "stunde", "stunden",
-    "std", "day", "days", "tag", "tage", "tagen", "week", "weeks", "woche", "wochen",
+    "std", "day", "days", "tag", "tage", "tagen", "week", "weeks", "woche", "wochen", "kb", "mb",
+    "gb", "tb",
 ];
 
 /// J22's second read ("Die Erinnerung wird für 15 Minuten ab jetzt
 /// gesetzt", where the guide offers 30 minutes, 1 hour, 3 hours or
-/// tomorrow): a reply from the reads that states a duration whose number
-/// neither the reads nor the question hold.
-fn unread_duration(text: &str, extra: &[String], question: &str) -> bool {
+/// tomorrow; "Backups take 4 MB total" of 3 MB): a reply from the reads
+/// that states a duration or a size whose number neither the reads nor
+/// the question (with the facts of now and this computer) hold.
+fn unread_amount(text: &str, extra: &[String], question: &str) -> bool {
     let numbers = |of: &str| -> Vec<String> {
         of.split(|c: char| !c.is_ascii_digit())
             .filter(|n| !n.is_empty())
@@ -1340,7 +1355,7 @@ fn unread_duration(text: &str, extra: &[String], question: &str) -> bool {
         .collect();
     words.windows(2).any(|pair| {
         pair[0].chars().all(|c| c.is_ascii_digit())
-            && DURATION_WORDS.contains(&pair[1])
+            && AMOUNT_WORDS.contains(&pair[1])
             && !held.iter().any(|n| n == pair[0])
     })
 }
