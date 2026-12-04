@@ -623,7 +623,7 @@ The card now holds 17 kinds. At its widest (four-digit counts), it is about 80 t
 
 ### 6.3 The gate
 
-The capability matrix (§5) now has 186 cells.
+The capability matrix (§5) now has 185 cells.
 - Every new kind appears in each question type that applies, with a wrong-kind negative each.
 - Every area has its type cells and one negative.
 - Six acts expect "a later version".
@@ -643,11 +643,54 @@ Each answer about them must name those records with those numbers, checked besid
 
 The run on Apple's model is kept in `docs/qa/evidence/AJ-E3829/real-model-0.5.5.txt`. Each cell's line carries the answer as given.
 
-The last run on Apple's model (2026-12-04) answered all 185 cells and all 26 short questions, with no wrong kind, no record missed and no seeded record misnamed. It passed three runs in a row. Read by hand, these answers are still off, and the scorer passes them:
-- **Which and when for kinds without a newest-change read.** "Which move changed most recently?" and "When did my last move change?" are answered with the list of moves, not the newest one or its time. Accounts, Apps and projects do the same, and "Which pool changed most recently?" names tasks. Sessions, tasks and pools' "when" name the record and the time. The scorer passes a list for which and any colon for when, so it needs a newest-change read per kind and a stricter rule together.
-- **A made-up second record.** "Which pull requests were merged this week?" said "'web-app PR 7' and another one", though only PR 7 was merged.
-- **German questions answered in English.** Most German counts and the German reminder how-to come back in English (the moves count is in German).
-- **Filler.** "7 processes are left behind, as stated in the data."; Add a Mac's how-to stops at the code and doesn't say to type it on the other Mac.
+**The scorer, made strict (J22's second read).** The coordinator read the answers by hand at about 75–80 % while the scorer passed them. The scorer was rebuilt so that the two agree:
+- Every cell has its expected facts (`bot/matrix_facts.rs`). These are the seeded records' total, names, newest record, find result and state per kind, plus one list for each routed, area and German question.
+- A which or when cell must name the newest record in quotes and state a time. For kinds that keep no time, it must say AI Juggler doesn't keep it.
+- A cell fails when it names a record the reads didn't give, or one the question's kind forbids.
+- A German cell fails if the answer isn't German.
+- These answers also fail:
+  - "another one" and "and others";
+  - an Account's id (`acc-…`);
+  - an answer that only says the name back ("“web” is the project called “web”");
+  - a pairing how-to that has the first Mac enter the code.
+
+**What the hand read found, and the fixes** (each is code's sentence, or checked by code):
+- **Which and when** read the newest change of each kind. A move is named by its Accounts ("work → personal"), never by folder ids.
+- **Made-up records are refused.** A reply that speaks of a record it doesn't name is asked again. A time, duration or size the reads don't hold is dropped, or asked again ("Backups take 4 MB total" of 3 MB, the guide's "3:30 PM" given as the user's reminder).
+- **German.** A German question reads its settings in German. Each reply is checked for German and asked again once. When no German reply comes, Bot says so in German and gives what it read. A German answer is never empty.
+- **Code's sentence wins where the model added nothing or dropped something:**
+  - counts and usage, with every Account the verdict names; an Account without the window asked says it has none tracked;
+  - "Is X on?";
+  - which model does which AI job, and every setting asked at once;
+  - who wrote a pool's newest message;
+  - the alerts, each as read;
+  - a report choice Bot can't draft, which says what it does draft.
+- **Find** says what the one record found holds: a project's sessions and their states, a record's state and project, and when it last changed.
+- **Find** and the other direct answers are code's sentence as it is, never the model's retelling.
+- **How-tos:**
+  - When the guide section's lead opens with the task asked ("To add a Mac, …"), that lead is the answer. It keeps at most three sentences and stops before one that opens a list ("Each row says:").
+  - Otherwise the answer leads with the guide sentence that repeats the question's words ("The pull requests agents opened are in Home's feed."). It is left out when the reply already says it.
+  - The Fleet guide now says the first Mac shows the pairing code and the second Mac types it.
+- **Two Accounts read "work" and "Work".** They are two real records in the test fixture (the usage seed's `acc-work` and the state fixture's "Work"), so an answer that lists both is right.
+- **"Stuck"** answers with the state each kind has:
+  - processes, by which ones are left behind or didn't stop;
+  - ports, by the session holding each;
+  - caps, as under or near the cap;
+  - pull requests, as open, merged or closed;
+  - sign-ins: "team-a needs a sign-in".
+
+**The last run on Apple's model (4 December 2026, commit 677fcd141):**
+- **Gate line:** PASS. Agent path 26 of 26; matrix 185 of 185 (100 %); wrong-kind 0; every kind and type at 100 %.
+- **Read by hand:** 182 of 185 cells right; the scorer passed 185 (98.4 % by hand, 100 % by the scorer). The three wrong by hand say a sentence twice: the guide's lead and then the model's retelling of it (ports how-to, monthly cap how-to, cost how-to). A fix that drops a reply sentence restating the lead is written but not committed (stash "j22q-restate-fix-a0a117841").
+  - **Clumsy but right:**
+    - the reminder how-to quotes the guide's example time;
+    - the move how-to says "the lists below";
+    - the German reminder says "die gewünschte Zeit";
+    - "Am I over any monthly cap?" answers "near the cap for the 'Work' category" without a plain no;
+    - "2 sessions running and 1 waiting" reads like three sessions;
+    - "What did agents ship this week?" leaves out the 4 commits;
+    - the two moves both read "work → personal".
+  - No wrong fact, invented record or `acc-` id was found.
 
 ## 7. Risks and what to measure
 
