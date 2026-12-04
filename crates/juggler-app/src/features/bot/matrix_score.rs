@@ -146,7 +146,9 @@ pub fn answers(cell: &Cell, outcome: &str, text: &str, held: Option<u32>) -> boo
             // With none of the kind, "you have none" answers it.
             // A kind read live from this computer (ports, processes): its
             // none is a fact ("No ports are in use right now").
-            state && (says_none(&said) || names_one(text))
+            // "7 of your 12 processes are stuck or left behind": how many
+            // are, said as a number, answers it too.
+            state && (says_none(&said) || names_one(text) || has_number(&said))
                 || ((empty || held.is_none()) && says_none(&said))
         }
         ("which" | "find", _) => {
@@ -214,6 +216,20 @@ mod tests {
             "answered",
             "None of your 4 Apps is stuck: AI Juggler doesn't record that for Apps.",
             Some(4)
+        ));
+        // How many are stuck, as a number, answers it; a bare count doesn't.
+        let processes = cell("processes", "state");
+        assert!(answers(
+            &processes,
+            "answered",
+            "7 of your 12 processes are stuck or left behind: the Processes page offers to clean them up.",
+            None
+        ));
+        assert!(!answers(
+            &processes,
+            "answered",
+            "You have 12 processes.",
+            None
         ));
         let setting = cell("setting", "routed");
         assert!(!answers(

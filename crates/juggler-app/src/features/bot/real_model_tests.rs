@@ -155,6 +155,45 @@ struct Asked {
     cites: Vec<u32>,
 }
 
+/// `text` without code's line about the model Bot runs on
+/// ([`crate::features::bot::general::which_model_line`]).
+fn without_codes_model_line(text: &str) -> String {
+    // The shown words come lower-cased, the apostrophe either way.
+    let mut out = text.to_lowercase().replace('\u{2019}', "'");
+    for start in ["i'm bot, running on ", "ich bin bot und laufe auf "] {
+        if let Some(i) = out.find(start) {
+            let rest = &out[i..];
+            let end = rest.find(". ").map_or(rest.len(), |e| e + 1);
+            out.replace_range(i..i + end, "");
+        }
+    }
+    out
+}
+
+/// `text` without its names in single quotes ('web-app PR 8'): a quote
+/// that opens after a space (or at the start) and closes before one, a
+/// stop or the end; an apostrophe inside a word ("I'm") is neither.
+fn without_single_quoted(text: &str) -> String {
+    let mut kept: Vec<&str> = Vec::new();
+    let mut inside = false;
+    for word in text.split(' ') {
+        let opens = word.trim_start_matches('(').starts_with('\'');
+        if !inside && opens {
+            inside = true;
+        }
+        if inside {
+            // Its last word ends the quote, before any stop after it.
+            let bare = word.trim_end_matches(['.', ',', ';', ':', '!', '?', ')']);
+            if (bare.len() > 1 && bare.ends_with('\'')) || bare == "'" {
+                inside = false;
+            }
+            continue;
+        }
+        kept.push(word);
+    }
+    kept.join(" ")
+}
+
 /// Asks `question` in a topic of its own (no answer leans on the last).
 fn ask(state: &Arc<crate::state::AppState>, service: &Service, question: &str) -> Asked {
     ask_recorded(state, service, question, false)
@@ -502,8 +541,10 @@ fn bot_answers_the_capability_matrix_on_the_real_model() {
         let asked = ask(&state, &service, &cell.question);
         // A record's name in quotation marks is its name, not a kind
         // ("api · all sessions" is a pool), as the runtime check reads it.
-        let unquoted: String = asked
-            .words
+        // So is one in single quotes ('web-app PR 8' is no App), and
+        // code's own line about the model Bot runs on ("on this Mac" is no
+        // Mac of the fleet).
+        let unquoted: String = without_single_quoted(&without_codes_model_line(&asked.words))
             .split(['\u{201c}', '\u{201d}', '"'])
             .step_by(2)
             .collect::<Vec<_>>()

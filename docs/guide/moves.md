@@ -6,10 +6,10 @@ move, so you can see where a conversation went and put it back.
 
 ## Make a move
 
-Open the conversation's session and choose **Switch account…** (⌘⇧H),
-then pick the app to carry it to. Between two Claude accounts, **Move to
-account** moves it; [Switch account](switching.md#start-a-switch) has the
-steps. Each move then joins the lists below.
+To make a move, open the conversation's session, choose **Switch
+account…** (⌘⇧H) and pick the app to carry it to. Between two Claude
+accounts, choose **Move to account**; [Switch account](switching.md#start-a-switch)
+has the steps. Each move then joins the lists below.
 
 ## Where to find your moves
 

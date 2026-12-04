@@ -588,14 +588,9 @@ mod tests {
         let listed = |of: Of| crate::features::bot::world::listed(&state, of).unwrap();
         let subagents = listed(Of::Subagents);
         assert_eq!(subagents.total, 2);
-        // Each session as Bot names it ("web · started 4:51 PM").
+        // Each session by its own name.
         assert_eq!(subagents.names.len(), 2);
-        assert!(
-            subagents.names[0].starts_with("api") && subagents.names[0].ends_with(": 1 running")
-        );
-        assert!(
-            subagents.names[1].starts_with("web") && subagents.names[1].ends_with(": 1 running")
-        );
+        assert_eq!(subagents.names, ["api", "web"]);
         let ports = listed(Of::Ports);
         assert_eq!(ports.total, 2);
         assert_eq!(ports.names, ["3000 \u{b7} node", "5173 \u{b7} vite"]);
@@ -642,7 +637,7 @@ mod tests {
             shipped.contains("the last 7 days: 4, in 1 post"),
             "{shipped}"
         );
-        assert!(lines("cleanup").contains(": 7 of 12 processes"));
+        assert!(lines("cleanup").contains("- 7 of your 12 processes to clean up"));
         let centre = lines("notification_centre");
         assert!(centre.contains("2 unread"), "{centre}");
         assert!(lines("alerts").contains("Usage warnings needing you: 1"));

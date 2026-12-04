@@ -3,7 +3,7 @@
 //! from the read its own screen uses, read-only, never a table of its own:
 //!
 //! - subagents: the rail's running count (`subagents::Readers::running_now`),
-//!   over the live sessions, named by session ("web: 1 running"); unknown
+//!   over the live sessions, named by session ("web", "api (2 running)"); unknown
 //!   before its first pass;
 //! - ports: This Mac's port list (`port::port_inventory_inner`), the ports
 //!   an AI session's process listens on (another app's are left out), by
@@ -62,7 +62,7 @@ fn subagents(state: &Arc<AppState>) -> Option<(u64, Vec<String>)> {
     let sessions = super::world::gather(state)
         .map(|world| world.sessions)
         .unwrap_or_default();
-    let mut names: Vec<String> = rows
+    let titled: Vec<(String, u64)> = rows
         .iter()
         .map(|(row, n)| {
             let id = match row {
@@ -76,7 +76,31 @@ fn subagents(state: &Arc<AppState>) -> Option<(u64, Vec<String>)> {
                     || "a session in another app".to_owned(),
                     |s| s.title.clone(),
                 );
-            format!("{name}: {n} running")
+            (name, *n)
+        })
+        .collect();
+    // The session's own name ("web", not "web · started 4:51 PM") unless
+    // two share it, and the number only when it is more than one: a name
+    // with a time and a colon in it came back mangled from the model.
+    let own = |title: &str| {
+        title
+            .split(" \u{b7} ")
+            .next()
+            .unwrap_or(title)
+            .trim()
+            .to_owned()
+    };
+    let mut names: Vec<String> = titled
+        .iter()
+        .map(|(title, n)| {
+            let short = own(title);
+            let shared = titled.iter().filter(|(t, _)| own(t) == short).count() > 1;
+            let name = if shared { title.clone() } else { short };
+            if *n > 1 {
+                format!("{name} ({n} running)")
+            } else {
+                name
+            }
         })
         .collect();
     names.sort_by_key(|n| n.to_lowercase());

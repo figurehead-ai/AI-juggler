@@ -18,7 +18,7 @@ watches** in Settings › Notifications, **Edit watch** on any watch alert,
 
 ## Make a watch
 
-- **On the Watches page:** **New watch**. With no watches yet, the page
+- **On the Watches page:** choose **New watch**. With no watches yet, the page
   offers a few to start from, from what's open now; each opens the form
   filled in.
 - **On a session:** **Watch…** on its page or in its menu.

@@ -649,14 +649,23 @@ pub fn listed(state: &Arc<AppState>, of: super::count::Of) -> Option<Listed> {
             let mut moves = crate::features::handover::moving::moves(state);
             let mut cut = Vec::new();
             moves.sort_by_key(|m| std::cmp::Reverse(m.at_ms));
+            // Where it moved from and to: the App's name, else its folder's
+            // own name ("acc-work", never the folder's full path).
+            let side = |name: &str| {
+                std::path::Path::new(name)
+                    .file_name()
+                    .filter(|_| name.contains('/'))
+                    .map_or_else(|| name.to_owned(), |f| f.to_string_lossy().into_owned())
+            };
             let names: Vec<String> = moves
                 .iter()
-                .map(
-                    |m| match m.title.as_deref().filter(|t| !t.trim().is_empty()) {
-                        Some(title) => format!("{title} \u{b7} {} \u{2192} {}", m.from, m.to),
-                        None => format!("{} \u{2192} {}", m.from, m.to),
-                    },
-                )
+                .map(|m| {
+                    let way = format!("{} \u{2192} {}", side(&m.from), side(&m.to));
+                    match m.title.as_deref().filter(|t| !t.trim().is_empty()) {
+                        Some(title) => format!("{title} \u{b7} {way}"),
+                        None => way,
+                    }
+                })
                 .map(|n| guarded_into(&n, &mut cut).0)
                 .filter(|n| !n.trim().is_empty())
                 .collect();

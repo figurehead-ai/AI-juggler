@@ -261,8 +261,10 @@ fn cleanup(state: &Arc<AppState>) -> Vec<String> {
     let mut out = Vec::new();
     let graph = state.processes.graph();
     let counts = &graph.counts;
+    // The number first, as a sentence says it: "some processes" was all a
+    // reply kept of "To clean up …: 7 of 12 processes".
     out.push(format!(
-        "- To clean up (left behind or didn't stop), on the Processes page: {} of {}",
+        "- {} of your {} to clean up (left behind or didn't stop), on the Processes page",
         counts.to_clean,
         plural(
             usize::try_from(counts.processes).unwrap_or(0),
@@ -409,9 +411,15 @@ fn notifications(state: &Arc<AppState>, now_ms: i64) -> Vec<String> {
             "- Earlier notifications kept: {}",
             page.total.unwrap_or(page.items.len() as u64)
         ));
-        for n in page.items {
+        // Newest first, the first one said as the latest.
+        for (i, n) in page.items.into_iter().enumerate() {
             out.push(format!(
-                "- \u{201c}{}\u{201d}, {}",
+                "- {}\u{201c}{}\u{201d}, {}",
+                if i == 0 {
+                    "The latest: "
+                } else {
+                    "Before it: "
+                },
                 super::listed_more::without_marks(&n.title),
                 super::direct::time_words(n.created_ms, now_ms)
             ));

@@ -1184,14 +1184,28 @@ fn also_of(extra: &[String]) -> super::environment::Also {
     for line in extra {
         let words: Vec<&str> = line.split_whitespace().collect();
         for (i, word) in words.iter().enumerate() {
+            // J22's follow-up: "(80 % or more)", a cap line's level: the
+            // number after its bracket, its "%" a word of its own.
+            let word = word.trim_start_matches(['(', '\u{201c}', '"']);
             let digits: String = word.chars().take_while(char::is_ascii_digit).collect();
             let Ok(n) = digits.parse::<i64>() else {
                 continue;
             };
             let rest = &word[digits.len()..];
-            if rest.starts_with('%') {
+            let next_is_percent = words.get(i + 1).is_some_and(|w| w.starts_with('%'));
+            if rest.starts_with('%') || (rest.is_empty() && next_is_percent) {
                 also.percents.extend(u32::try_from(n));
             }
+            // J22's follow-up: a time with its minutes ("3:30 PM", a guide
+            // passage's example) as well as a whole hour ("9 PM").
+            let minutes: String = rest
+                .strip_prefix(':')
+                .map(|m| m.chars().take_while(char::is_ascii_digit).collect())
+                .unwrap_or_default();
+            let (rest, minutes) = match minutes.parse::<i64>() {
+                Ok(m) if minutes.len() == 2 && m < 60 => (&rest[1 + minutes.len()..], m),
+                _ => (rest, 0),
+            };
             let next = words.get(i + 1).copied().unwrap_or_default();
             let half = match (rest, next) {
                 (r, _) if r.starts_with("AM") || r.starts_with("am") => Some(0),
@@ -1201,7 +1215,7 @@ fn also_of(extra: &[String]) -> super::environment::Also {
                 _ => None,
             };
             if let Some(half) = half.filter(|_| (1..=12).contains(&n)) {
-                also.clock.push((n % 12 + half) * 60);
+                also.clock.push((n % 12 + half) * 60 + minutes);
             }
             // J22's follow-up: a size the reads state ("340 MB", "1.2 GB").
             let unit = next.trim_end_matches([',', '.', ';', ')']);

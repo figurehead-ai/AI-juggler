@@ -1291,3 +1291,38 @@ fn a_flagged_plain_answer_stays_general_and_a_look_goes_grounded() {
     let going = ask_with(&state, &flagging, "how are things going?");
     assert_ne!(going.outcome, BotOutcome::General, "{going:?}");
 }
+
+/// J22's follow-up (the German reminder how-to and a cap answer came back
+/// empty): a time with its minutes that a guide passage states ("Reminder
+/// set for 3:30 PM") and a cap line's level in brackets ("(80 % or
+/// more)") may be said as the reads say them; others may not.
+#[test]
+fn a_time_or_level_the_reads_state_may_be_said() {
+    let also = super::also_of(&[
+        "AI Juggler says \"Reminder set for 3:30 PM\", with Open reminder.".to_owned(),
+        "Tomorrow at 9 AM.".to_owned(),
+        "- Monthly cap \u{201c}Work\u{201d}: $0.04 of $0.05 this month, near the cap (80 % or more)"
+            .to_owned(),
+    ]);
+    assert_eq!(also.clock, [15 * 60 + 30, 9 * 60]);
+    assert_eq!(also.percents, [80]);
+    let env = crate::features::bot::environment::tests::sunday();
+    for (text, ok) in [
+        (
+            "AI Juggler says 'Reminder set for 3:30 PM', with Open reminder.",
+            true,
+        ),
+        ("AI Juggler says 'Reminder set for 4:30 PM'.", false),
+        (
+            "The monthly cap Work used $0.04 of $0.05, near the cap (80 % or more).",
+            true,
+        ),
+        ("The monthly cap Work is at 95 %.", false),
+    ] {
+        assert_eq!(
+            crate::features::bot::environment::check(text, &env, "", &also).is_ok(),
+            ok,
+            "{text}"
+        );
+    }
+}
