@@ -54,11 +54,11 @@ afterEach(() => {
 describe("Moving conversations", () => {
   it("says the Claude app's version and whether moves were checked on it", async () => {
     expect(checkedWords("Claude app", "5.11492.5", true)).toBe("Claude app 5.11492.5 · moves ready");
-    expect(checkedWords("Claude app", "5.11610.2", false)).toBe("Claude app 5.11610.2 · moves in Beta");
+    expect(checkedWords("Claude app", "5.11610.2", false)).toBe("Claude app 5.11610.2 · moves after an update");
     seeded({ apps: [{ app_id: "claude-app", app: "Claude app", version: "5.11610.2", checked: false }], findings: [], tidied: [], watches: [], unreadable: null });
     render(<MovingSection />);
     const row = await screen.findByTestId("moving-app-claude-app");
-    expect(row.textContent).toContain("Claude app 5.11610.2 · moves in Beta");
+    expect(row.textContent).toContain("Claude app 5.11610.2 · moves after an update");
     expect(row.textContent).toContain("Copy still works");
     expect(screen.queryByTestId("moving-finding")).toBeNull();
   });

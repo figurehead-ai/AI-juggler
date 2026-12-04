@@ -114,10 +114,10 @@ for (const theme of ["dark", "light"] as const) {
 
   // 0.5.5 (D-168): Moving conversations says what the Claude app's moves
   // are on its version, never whether they were checked: ready on a
-  // version AI Juggler knows, in Beta on a newer one.
+  // version AI Juggler knows, after an update on a newer one.
   for (const { state, version, checked, words } of [
     { state: "ready", version: "5.11492.5", checked: true, words: "Claude app 5.11492.5 · moves ready" },
-    { state: "beta", version: "5.11610.2", checked: false, words: "Claude app 5.11610.2 · moves in Beta" },
+    { state: "after-update", version: "5.11610.2", checked: false, words: "Claude app 5.11610.2 · moves after an update" },
   ]) {
     test(`Settings › Desktop apps: Moving conversations, moves ${state} — ${theme}`, async ({ page }) => {
       await page.addInitScript((row) => {
