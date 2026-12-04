@@ -1345,7 +1345,7 @@ fn direct_answer(model: &dyn BotModel, asked: &Asked<'_>, answer: &mut Answer) -
         "citing the records it names by their numbers"
     };
     let note = format!(
-        "AI Juggler found this by code, in the records: \u{201c}{}\u{201d} Say exactly that sentence, {cite}, with each name in quotation marks and the time as written.",
+        "Say only this sentence, {cite}, with each name in quotation marks and the time as written: \u{201c}{}\u{201d}",
         direct.sentence
     );
     said_by_code(

@@ -203,6 +203,11 @@ pub fn find_named(question: &str, world: &World, lang: BotLang) -> Option<Direct
     })
 }
 
+/// Words a reply may join code's sentence with.
+const JOINING: [&str; 12] = [
+    "the", "a", "your", "you", "it", "was", "is", "at", "of", "in", "called", "named",
+];
+
 /// The reply says code's sentence: every quoted name and time in it is
 /// code's, and nothing quoted or numbered beyond them.
 #[must_use]
@@ -224,7 +229,17 @@ pub fn says(text: &str, direct: &Direct) -> bool {
             .collect()
     };
     let own_numbers = numbers(&direct.sentence);
-    own.iter().all(|q| said.contains(q))
+    // Its words are code's sentence's, give or take a few joining ones
+    // (the gate's run echoed the note: "AI Juggler found this by code…").
+    let own_words = super::check::words(&direct.sentence);
+    let only_code_words = super::check::words(text).iter().all(|w| {
+        own_words.contains(w)
+            || JOINING.contains(&w.as_str())
+            || kinds::of_word(w).is_some()
+            || w.chars().all(|c| c.is_ascii_digit())
+    });
+    only_code_words
+        && own.iter().all(|q| said.contains(q))
         && said.iter().all(|q| own.contains(q))
         && numbers(text).iter().all(|n| own_numbers.contains(n))
         && numbers(text).len() >= own_numbers.len().min(2)
@@ -282,6 +297,16 @@ mod tests {
             !says("\u{201c}Release\u{201d} changed last.", &pool),
             "the time is code's"
         );
+        let echoed = format!(
+            "AI Juggler found this by code, in the records: {}",
+            pool.sentence
+        );
+        assert!(!says(&echoed, &pool), "the note isn't the answer");
+        let plain = pool.sentence.replace(
+            "\u{201c}Release\u{201d}",
+            "The pool \u{201c}Release\u{201d}",
+        );
+        assert!(says(&plain, &pool), "a kind's own word may join it");
     }
 
     /// Find by name: the match named, or plainly none.
