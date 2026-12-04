@@ -275,6 +275,8 @@ pub fn frame(rows: &[BotRowInfo]) -> String {
             BotRowKind::Account => "account",
             BotRowKind::FeedItem => "feed post",
             BotRowKind::Pool => "pool",
+            BotRowKind::App => "App",
+            BotRowKind::Project => "project",
             BotRowKind::Memory => {
                 out.push_str(&memory_line(i + 1, row));
                 out.push('\n');

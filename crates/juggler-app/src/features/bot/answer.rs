@@ -1294,7 +1294,16 @@ fn count_answer(model: &dyn BotModel, asked: &Asked<'_>, answer: &mut Answer) ->
                     part.cites.clear();
                 }
             }
-            super::count::check(&parts, &count, asked.question, &asked.world.removed).ok()
+            let mut parts =
+                super::count::check(&parts, &count, asked.question, &asked.world.removed).ok()?;
+            // The records code named are code's to cite (an App, a project,
+            // a pool): a reply that cites none cites them, so each links.
+            if parts.iter().all(|p| p.cites.is_empty())
+                && let Some(first) = parts.first_mut()
+            {
+                first.cites.clone_from(&count.cites);
+            }
+            Some(parts)
         }),
     );
     true

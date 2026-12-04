@@ -99,7 +99,8 @@ pub const KINDS: &[KindSpec] = &[
         de: ("App", "Apps"),
         words: &["app", "apps"],
         row: None,
-        linked: &[BotRowKind::Session],
+        // 0.5.5 J22: an App counted is cited by its own row.
+        linked: &[BotRowKind::Session, BotRowKind::App],
         routes: &[],
         working: ("running", "laufen"),
     },
@@ -110,7 +111,12 @@ pub const KINDS: &[KindSpec] = &[
         de: ("Projekt", "Projekte"),
         words: &["project", "projects", "projekt", "projekte", "projekten"],
         row: None,
-        linked: &[BotRowKind::Session, BotRowKind::Task, BotRowKind::Pool],
+        linked: &[
+            BotRowKind::Session,
+            BotRowKind::Task,
+            BotRowKind::Pool,
+            BotRowKind::Project,
+        ],
         routes: &[],
         working: ("active", "aktiv"),
     },

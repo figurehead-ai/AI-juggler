@@ -60,6 +60,8 @@ fn kind_word(kind: BotRowKind) -> &'static str {
         BotRowKind::Memory => "memory",
         BotRowKind::FeedItem => "feed post",
         BotRowKind::Pool => "pool",
+        BotRowKind::App => "App",
+        BotRowKind::Project => "project",
     }
 }
 

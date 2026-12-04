@@ -49,7 +49,7 @@ pub struct World {
 
 /// 0.5.5 J16, J21: a count read from its own page's source: how many,
 /// and their names where the page names them.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Listed {
     /// What was counted.
     pub of: super::count::Of,
@@ -60,6 +60,9 @@ pub struct Listed {
     /// Processes only: how many are stuck or left behind (the Processes
     /// page's to-clean count: left behind or didn't stop).
     pub stuck: u32,
+    /// 0.5.5 J22: Apps only: each as a row an answer cites and links (its
+    /// page), in `names`' order.
+    pub rows: Vec<BotRowInfo>,
 }
 
 /// A thing counted by its name only (a project, an App): no row of its
@@ -106,8 +109,11 @@ impl World {
             BotRowKind::Task => &self.tasks,
             BotRowKind::Account => &self.accounts,
             BotRowKind::Pool => &self.pools,
-            // Memories aren't records the world reads (bot::memory does).
-            BotRowKind::Memory | BotRowKind::FeedItem => return None,
+            // Memories aren't records the world reads (bot::memory does);
+            // an App or a project is a count's row, read again with it.
+            BotRowKind::Memory | BotRowKind::FeedItem | BotRowKind::App | BotRowKind::Project => {
+                return None;
+            }
         };
         rows.iter().find(|row| row.id == id)
     }
@@ -535,10 +541,19 @@ pub fn listed(state: &Arc<AppState>, of: super::count::Of) -> Option<Listed> {
         out
     };
     let mut stuck = 0;
+    let mut rows = Vec::new();
     let (total, names) = match of {
         Of::Apps => {
-            let names = apps(state);
-            (names.len(), guarded(names))
+            let apps = app_rows(state);
+            let total = apps.len();
+            let mut cut = Vec::new();
+            rows = apps
+                .into_iter()
+                .map(|(id, name)| empty_row(BotRowKind::App, id, guarded_into(&name, &mut cut).0))
+                .filter(|row| !row.title.trim().is_empty())
+                .collect();
+            rows.sort_by_key(|row| row.title.to_lowercase());
+            (total, rows.iter().map(|row| row.title.clone()).collect())
         }
         Of::Watches => {
             let summary = crate::features::watches::commands::watches_summary_impl(state).ok()?;
@@ -575,13 +590,8 @@ pub fn listed(state: &Arc<AppState>, of: super::count::Of) -> Option<Listed> {
         total: u32::try_from(total).unwrap_or(u32::MAX),
         names,
         stuck,
+        rows,
     })
-}
-
-/// The user's Apps (`apps::users_apps`), each by the name the rail gives
-/// it.
-fn apps(state: &Arc<AppState>) -> Vec<String> {
-    app_rows(state).into_iter().map(|(_, name)| name).collect()
 }
 
 /// The user's Apps (`apps::users_apps`), each by its id and the name the

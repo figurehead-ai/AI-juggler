@@ -28,6 +28,12 @@ pub enum BotRowKind {
     FeedItem,
     /// ADR-0040 §3.4: a pool (its board), read by the `pools` tool.
     Pool,
+    /// 0.5.5 J22: an App (a desktop app or profile, a CLI folder): its
+    /// link opens the Apps page on it. Its id is the App's.
+    App,
+    /// 0.5.5 J22: a project (a code folder): its link opens the project's
+    /// page. Its id is the project's.
+    Project,
 }
 
 /// A row's state, from the owning module's facts. Never merged: each row

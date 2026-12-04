@@ -378,6 +378,10 @@ pub fn plan(question: &str, reading: &Reading, chips: &[Issued]) -> Option<Plan>
 
 /// What the planned steps gathered for the writer.
 #[derive(Debug, Default)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "four independent facts of one plan's reads, each read on its own by the turn"
+)]
 pub struct Gathered {
     /// The steps, as kept and told.
     pub steps: Vec<StepRecord>,

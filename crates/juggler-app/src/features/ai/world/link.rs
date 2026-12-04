@@ -190,7 +190,11 @@ pub fn entities_batch(
             }
             // A feed post or a pool read by an agent's tool isn't one of
             // the turn's own records (ADR-0040: the world links them later).
-            BotRowKind::Memory | BotRowKind::FeedItem | BotRowKind::Pool => continue,
+            BotRowKind::Memory
+            | BotRowKind::FeedItem
+            | BotRowKind::Pool
+            | BotRowKind::App
+            | BotRowKind::Project => continue,
         };
         if let Some(project) = &row.project_id {
             let p = node(&mut batch, "project", format!("project:{project}"));
@@ -244,6 +248,9 @@ pub fn turn_batch(
             BotRowKind::Session => ("session", format!("session:{id}")),
             BotRowKind::Task => ("task", format!("task:{id}")),
             BotRowKind::Account => ("account", format!("account:{id}")),
+            // 0.5.5 J22: an App or a project an answer cited.
+            BotRowKind::App => ("app", format!("app:{id}")),
+            BotRowKind::Project => ("project", format!("project:{id}")),
             // A memory's own node is the user's (written with its record);
             // a turn never writes it, and its link waits for the upkeep.
             BotRowKind::Memory | BotRowKind::FeedItem | BotRowKind::Pool => continue,

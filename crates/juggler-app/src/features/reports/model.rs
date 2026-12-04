@@ -334,6 +334,8 @@ pub(super) fn kind_word(kind: BotRowKind) -> &'static str {
         BotRowKind::Pool => "pool",
         BotRowKind::Memory => "memory",
         BotRowKind::FeedItem => "feed_item",
+        BotRowKind::App => "app",
+        BotRowKind::Project => "project",
     }
 }
 

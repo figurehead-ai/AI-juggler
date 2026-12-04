@@ -32,8 +32,8 @@ type Kind = BotRowInfo["kind"];
 const ORDER: BotState[] = ["asks_you", "stuck", "limit", "failed", "blocked", "in_review", "working", "idle", "finished", "done", "ended", "ready", "todo", "cancelled"];
 
 const NOUN: Record<BotLang, Record<Kind, [string, string]>> = {
-  en: { session: ["session", "sessions"], task: ["task", "tasks"], account: ["account", "accounts"], memory: ["memory", "memories"], feed_item: ["post", "posts"], pool: ["pool", "pools"] },
-  de: { session: ["Sitzung", "Sitzungen"], task: ["Aufgabe", "Aufgaben"], account: ["Konto", "Konten"], memory: ["Erinnerung", "Erinnerungen"], feed_item: ["Beitrag", "Beiträge"], pool: ["Pool", "Pools"] },
+  en: { session: ["session", "sessions"], task: ["task", "tasks"], account: ["account", "accounts"], memory: ["memory", "memories"], feed_item: ["post", "posts"], pool: ["pool", "pools"], app: ["App", "Apps"], project: ["project", "projects"] },
+  de: { session: ["Sitzung", "Sitzungen"], task: ["Aufgabe", "Aufgaben"], account: ["Konto", "Konten"], memory: ["Erinnerung", "Erinnerungen"], feed_item: ["Beitrag", "Beiträge"], pool: ["Pool", "Pools"], app: ["App", "Apps"], project: ["Projekt", "Projekte"] },
 };
 
 /** Each state's verb phrase, one and many. */
@@ -196,6 +196,10 @@ export function rowPlace(row: BotRowInfo): string {
   if (row.kind === "task") return ["Task", row.pool, row.holder].filter(Boolean).join(" · ");
   // AJ-E3832 G9: something the user told Bot, in their own words.
   if (row.kind === "memory") return row.about ? `What Bot remembers · your name for ${row.about}` : "What Bot remembers · your note";
+  // 0.5.5 J22: a pool, an App or a project a count named: its kind.
+  if (row.kind === "pool") return "Pool";
+  if (row.kind === "app") return "App";
+  if (row.kind === "project") return "Project";
   return ["Account", row.window === "weekly" ? "this week" : row.window === "five_hour" ? "5-hour window" : null].filter(Boolean).join(" · ");
 }
 

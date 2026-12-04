@@ -237,8 +237,7 @@ pub struct Count {
     /// Sessions and tasks apart, for [`Of::Records`] (each kind with any).
     pub by_kind: Vec<(BotRowKind, u32)>,
     /// The rows given to cite, the first [`SHOWN`] (none for what has no
-    /// row of its own: Apps, projects, watches, reminders, moves,
-    /// processes, Macs).
+    /// row of its own: watches, reminders, moves, processes, Macs).
     pub rows: Vec<BotRowInfo>,
     /// The names the sentence says, the first [`NAMED`].
     pub named: Vec<String>,
@@ -471,13 +470,20 @@ fn listed(
         return None;
     }
     let mut names: Vec<String>;
-    let mut rows: Vec<BotRowInfo> = Vec::new();
+    let rows: Vec<BotRowInfo>;
     let total;
     match ask.of {
         Of::Projects => {
-            total = world.projects.len();
-            names = world.projects.iter().map(|n| n.name.clone()).collect();
-            names.sort_by_key(|n| n.to_lowercase());
+            // 0.5.5 J22: each project a row an answer cites and links.
+            let mut projects: Vec<BotRowInfo> = world
+                .projects
+                .iter()
+                .map(|n| super::world::empty_row(BotRowKind::Project, n.id.clone(), n.name.clone()))
+                .collect();
+            projects.sort_by_key(|p| p.title.to_lowercase());
+            total = projects.len();
+            names = projects.iter().map(|p| p.title.clone()).collect();
+            rows = projects.into_iter().take(SHOWN).collect();
         }
         Of::Pools => {
             let mut pools = world.pools.clone();
@@ -490,6 +496,7 @@ fn listed(
             let listed = world.listed.as_ref().filter(|l| l.of == ask.of)?;
             total = usize::try_from(listed.total).unwrap_or(usize::MAX);
             names = listed.names.clone();
+            rows = listed.rows.iter().take(SHOWN).cloned().collect();
         }
     }
     names.retain(|n| !n.trim().is_empty());

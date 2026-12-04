@@ -210,7 +210,13 @@ fn each_count_kind_is_counted_by_code() {
     );
     let c = counted("how many projects do I have", &world);
     assert_eq!(c.total, 2);
-    assert!(c.rows.is_empty() && c.cites.is_empty());
+    // 0.5.5 J22: a project is a row an answer cites and links (its page).
+    assert_eq!(c.cites, [1, 2]);
+    assert!(
+        c.rows
+            .iter()
+            .all(|r| r.kind == crate::features::bot::dto::BotRowKind::Project)
+    );
     assert_eq!(
         c.sentence,
         "You have 2 projects: \u{201c}docs-site\u{201d} and \u{201c}shop\u{201d}."
@@ -221,6 +227,7 @@ fn each_count_kind_is_counted_by_code() {
     world.listed = Some(Listed {
         of: Of::Apps,
         stuck: 0,
+        rows: Vec::new(),
         total: 3,
         names: vec![
             "Claude Code · work".into(),
@@ -238,6 +245,7 @@ fn each_count_kind_is_counted_by_code() {
     world.listed = Some(Listed {
         of: Of::Watches,
         stuck: 0,
+        rows: Vec::new(),
         total: 4,
         names: Vec::new(),
     });
@@ -252,6 +260,7 @@ fn each_count_kind_is_counted_by_code() {
             listed: Some(Listed {
                 of: Of::Reminders,
                 stuck: 0,
+                rows: Vec::new(),
                 total: 0,
                 names: Vec::new(),
             }),
@@ -523,6 +532,7 @@ fn each_kind_s_sentence_uses_its_registry_words() {
             counted_in.listed = Some(Listed {
                 of,
                 stuck: 0,
+                rows: Vec::new(),
                 total: 2,
                 names: Vec::new(),
             });
@@ -541,6 +551,7 @@ fn each_kind_s_sentence_uses_its_registry_words() {
         listed: Some(Listed {
             of: Of::Processes,
             stuck: 0,
+            rows: Vec::new(),
             total: 0,
             names: Vec::new(),
         }),
@@ -558,6 +569,7 @@ fn each_kind_s_sentence_uses_its_registry_words() {
     some_left.listed = Some(Listed {
         of: Of::Processes,
         stuck: 2,
+        rows: Vec::new(),
         total: 12,
         names: Vec::new(),
     });
