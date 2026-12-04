@@ -243,22 +243,23 @@ fn report_pref(question: &str) -> Option<(&'static str, String)> {
     None
 }
 
+/// The words asking what sessions did or how they compare.
+const EACH_WORDS: [&str; 7] = [
+    "summarize",
+    "summarise",
+    "summary",
+    "compare",
+    "did",
+    "zusammenfassung",
+    "vergleiche",
+];
+
 /// The question asks what sessions did or how they compare: each one's
 /// words are read.
 fn reads_each(question: &str) -> bool {
-    let words = super::check::words(question);
-    words.iter().any(|w| {
-        matches!(
-            w.as_str(),
-            "summarize"
-                | "summarise"
-                | "summary"
-                | "compare"
-                | "did"
-                | "zusammenfassung"
-                | "vergleiche"
-        )
-    })
+    super::check::words(question)
+        .iter()
+        .any(|w| EACH_WORDS.contains(&w.as_str()))
 }
 
 /// The question asks about the user's work: its own words for work, a
@@ -333,12 +334,23 @@ pub fn plan(question: &str, reading: &Reading, chips: &[Issued]) -> Option<Plan>
         } else if *kind == Kind::Session && reads_each(question) {
             // Each session's own words, read one by one (the sub-agent
             // reads of ADR-0040 §5, planned): the two most recent found.
+            // "Summarize" names no session: the search is for the rest.
+            let query: Vec<&str> = reading
+                .subject
+                .iter()
+                .map(String::as_str)
+                .filter(|w| !EACH_WORDS.contains(w))
+                .collect();
             push(
                 "search_records",
-                json!({ "query": query_of(reading), "kinds": ["session"], "limit": 8 }),
+                json!({ "query": query.join(" "), "kinds": ["session"], "limit": 8 }),
             );
-            push("session_turns", json!({ "ref": "r1", "last": 6 }));
-            push("session_turns", json!({ "ref": "r2", "last": 6 }));
+            for at in 1..=TURN_READS_EACH {
+                push(
+                    "session_turns",
+                    json!({ "ref": format!("r{at}"), "last": 6 }),
+                );
+            }
         } else if let Some(arg) = kind_arg(*kind) {
             push(
                 "search_records",
@@ -384,6 +396,11 @@ pub struct Gathered {
     pub draft: Option<ConfirmDraft>,
     /// The kind its count step counted (`apps`), when one did.
     pub count_of: Option<String>,
+    /// Item 1 of the coordinator's 2026-12-03 round: more was found than a
+    /// turn reads (each of the sessions a summary names, past the two a
+    /// turn reads), so the turn offers to keep working in the background
+    /// ([`job_plan`] reads each one there).
+    pub offer_job: bool,
 }
 
 impl Gathered {
@@ -486,13 +503,21 @@ pub fn run(
                 step.refs = handles;
                 step.untrusted = out.untrusted;
                 step.line = out.line.clone();
-                extra.extend(out.facts.iter().cloned());
-                extra.extend(out.quoted.iter().map(|q| {
-                    format!(
-                        "\u{201c}{}\u{201d}",
-                        plain(&q.text).chars().take(EXTRA_WORDS).collect::<String>()
-                    )
-                }));
+                let said: Vec<String> = out
+                    .facts
+                    .iter()
+                    .cloned()
+                    .chain(out.quoted.iter().map(|q| {
+                        format!(
+                            "\u{201c}{}\u{201d}",
+                            plain(&q.text).chars().take(EXTRA_WORDS).collect::<String>()
+                        )
+                    }))
+                    .collect();
+                // What the step said, kept with it: a background job's
+                // writer reads it back after its slices (`job_plan`).
+                step.summary = (!said.is_empty()).then(|| said.join("\n"));
+                extra.extend(said);
             }
             Err(error) => {
                 error.code().clone_into(&mut step.outcome);
@@ -562,7 +587,14 @@ pub fn gather(
         .iter()
         .find(|c| c.tool == "count")
         .and_then(|c| c.args["of"].as_str().map(str::to_owned));
+    let offer_job = reads_each(question)
+        && refs
+            .rows()
+            .filter(|r| r.kind == super::dto::BotRowKind::Session)
+            .count()
+            > TURN_READS_EACH;
     Some(Gathered {
+        offer_job,
         draft: drafts.into_iter().next(),
         count_of,
         steps,
@@ -572,6 +604,44 @@ pub fn gather(
         how_to: plan.how_to,
         from_reads: plan.from_reads,
     })
+}
+
+/// The sessions a turn reads one by one for a summary; a background job
+/// reads each one found, up to [`JOB_READS_EACH`].
+pub const TURN_READS_EACH: usize = 2;
+/// The sessions a background job reads one by one.
+pub const JOB_READS_EACH: usize = 8;
+
+/// A background job's plan (item 1 of the coordinator's 2026-12-03
+/// round): the turn's own plan, then, for a summary or a comparison, each
+/// session found read one by one ([`JOB_READS_EACH`], not the turn's two),
+/// over the handles `refs` has issued so far. It is planned again at each
+/// slice, so the reads a search issued are read in the slices after it.
+#[must_use]
+pub fn job_plan(
+    question: &str,
+    reading: &Reading,
+    chips: &[Issued],
+    refs: &RefTable,
+) -> Option<Plan> {
+    let mut plan = plan(question, reading, chips)?;
+    if reads_each(question) {
+        plan.calls.retain(|c| {
+            c.tool != "session_turns" || !c.args["ref"].as_str().is_some_and(|r| r.starts_with('r'))
+        });
+        let each = refs
+            .rows()
+            .enumerate()
+            .filter(|(_, r)| r.kind == super::dto::BotRowKind::Session)
+            .take(JOB_READS_EACH)
+            .map(|(at, _)| Call {
+                tool: "session_turns",
+                args: json!({ "ref": format!("r{}", at + 1), "last": 6 }),
+            })
+            .collect::<Vec<_>>();
+        plan.calls.extend(each);
+    }
+    Some(plan)
 }
 
 /// The most tools the model may add to code's plan (the amendment).

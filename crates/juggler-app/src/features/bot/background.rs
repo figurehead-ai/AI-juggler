@@ -55,13 +55,13 @@ pub const OWNER: &str = "bot";
 /// A job older than this ends rather than resumes (§6.4).
 pub const RESUME_WITHIN_MS: i64 = 24 * 60 * 60 * 1000;
 /// The rest before the next slice.
-const NEXT_SLICE_MS: i64 = 1_000;
+pub(super) const NEXT_SLICE_MS: i64 = 1_000;
 /// A paused job's next look (§6.3).
 const PAUSE_REST_MS: i64 = 2 * 60 * 1000;
 /// Each step's ticket (§6.3).
 const STEP_DEADLINE: Duration = Duration::from_secs(90);
 /// A slice ends within the handler's timeout (120 s).
-const SLICE_WALL: Duration = Duration::from_secs(110);
+pub(super) const SLICE_WALL: Duration = Duration::from_secs(110);
 
 /// The schedule's data: the job, by id.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -177,9 +177,9 @@ pub(super) fn tell(changed: &BotRunChanged) {
 }
 
 /// Each step kept as it ends, and told.
-struct JobSink<'a> {
-    state: &'a Arc<AppState>,
-    job: &'a BotJobRow,
+pub(super) struct JobSink<'a> {
+    pub(super) state: &'a Arc<AppState>,
+    pub(super) job: &'a BotJobRow,
 }
 
 impl RunSink for JobSink<'_> {
@@ -219,9 +219,9 @@ pub(super) fn step_line(step: &super::agent::StepRecord) -> BotStepLineInfo {
 
 /// Each step's ticket ends at [`STEP_DEADLINE`] (or the slice's own end),
 /// still stopped with the job.
-struct StepDeadline<'a> {
-    inner: &'a dyn BotModel,
-    slice_ends: Instant,
+pub(super) struct StepDeadline<'a> {
+    pub(super) inner: &'a dyn BotModel,
+    pub(super) slice_ends: Instant,
 }
 
 impl BotModel for StepDeadline<'_> {
@@ -325,7 +325,7 @@ pub fn start_on(state: &Arc<AppState>, turn_id: &str, model: Option<String>) -> 
 
 /// The job's next slice at `at_ms`: a fresh `At` schedule, its id kept on
 /// the job (the one before it ended when it fired).
-fn arm(state: &Arc<AppState>, job_id: &str, at_ms: i64) -> AppResult<()> {
+pub(super) fn arm(state: &Arc<AppState>, job_id: &str, at_ms: i64) -> AppResult<()> {
     use crate::features::schedule::store::{CreatedBy, NewSchedule, create};
     use crate::features::schedule::trigger::{MissedPolicy, Modifiers, Spec, Trigger};
     let registry = state
@@ -568,6 +568,11 @@ pub fn slice(state: &Arc<AppState>, job_id: &str, model: &dyn BotModel, now: i64
         state: "running".to_owned(),
         step: None,
     });
+    // A code-planned model's job runs as planned slices (code's reads, the
+    // model writing at the end), never the free loop it can't drive.
+    if super::planned::on(model) {
+        return super::planned_job::slice(state, &job, model, &world, carried);
+    }
     let asking = super::running::shared().begin(Some(&job.id));
     let slice_ends = Instant::now() + SLICE_WALL;
     let stop = asking.stop().until(slice_ends);
@@ -625,7 +630,7 @@ pub fn slice(state: &Arc<AppState>, job_id: &str, model: &dyn BotModel, now: i64
 
 /// The run's progress kept: its handles (ids only), its scratchpad (at
 /// most 8 KB, the oldest notes dropped first) and what it used.
-fn keep_progress(
+pub(super) fn keep_progress(
     state: &Arc<AppState>,
     job: &BotJobRow,
     end: &RunEnd,
@@ -682,7 +687,7 @@ fn keep_progress(
     clippy::too_many_arguments,
     reason = "one post's parts, written together"
 )]
-fn post(
+pub(super) fn post(
     state: &Arc<AppState>,
     job: &BotJobRow,
     outcome: BotOutcome,
@@ -831,7 +836,7 @@ fn interrupted(state: &Arc<AppState>, job: &BotJobRow, why: Ended, now: i64) -> 
 /// The calm notification (§6.6): a bell entry, and a system notification
 /// only when AI Juggler isn't in front (the batch's own rule), never a
 /// sound; under the switch of what the user asked to be told about.
-fn notify(state: &Arc<AppState>, job: &BotJobRow, finished: bool) {
+pub(super) fn notify(state: &Arc<AppState>, job: &BotJobRow, finished: bool) {
     use crate::features::notifications::batch::Item;
     use crate::features::notifications::centre;
     use crate::features::notifications::engine::{Kind, Target};

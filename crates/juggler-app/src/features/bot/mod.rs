@@ -30,6 +30,7 @@ pub mod memory;
 pub mod mention;
 pub mod model;
 pub mod planned;
+pub mod planned_job;
 pub mod question;
 pub mod report_card;
 pub mod run_turn;

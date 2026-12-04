@@ -71,8 +71,11 @@ set -e
   grep -oE '\{"cell":.*' "$log" || true
   grep -oE '^case (agent|matrix): .*' "$log" || true
   # The amendment's bar for bot_agent (ADR-0040, 2026-12-03): every one
-  # of the 26 with bot_agent on, the matrix at 95 %, and no wrong-kind
-  # answer or failed maintainer question in it (each fails outright).
+  # of the 26 with bot_agent on, the matrix at 95 %, no kind and no
+  # question type under 90 % (the research's bar), the five questions the
+  # coordinator named passing, and no wrong-kind answer or failed
+  # maintainer question in it (each fails outright). Its per-kind and
+  # per-type table follows the line.
   agent="$(python3 -I - "$log" <<'PY'
 import json, re, sys
 text = open(sys.argv[1], encoding="utf-8", errors="replace").read()
@@ -81,16 +84,32 @@ cells = [json.loads(m) for m in re.findall(r'^.*?(\{"cell":.*\})\s*$', text, re.
 passed = sum(c["verdict"] == "pass" for c in cells)
 strays = [c["matrix"] for c in cells if c["strays"]]
 reported = [c["matrix"] for c in cells if c["type"] == "reported" and c["verdict"] != "pass"]
-ok = bool(agent) and agent[1] == agent[2] and cells and passed * 100 >= 95 * len(cells) and not strays and not reported
-print(("ok" if ok else "short") + f" agent {agent[1] if agent else 0} of {agent[2] if agent else 0}; matrix {passed} of {len(cells)}; wrong-kind {len(strays)}; reported failed {len(reported)}")
+named = ["When did my last task change?", "When did my last pool change?",
+         "Find the task called web.", "Find the pool called web.", "Is any process stuck right now?"]
+missed = [q for q in named if not any(c["matrix"] == q and c["verdict"] == "pass" for c in cells)]
+def table(key):
+    out = {}
+    for c in cells:
+        n, p = out.get(c[key], (0, 0))
+        out[c[key]] = (n + 1, p + (c["verdict"] == "pass"))
+    return out
+kinds, types = table("cell"), table("type")
+low = [f"{k} {p}/{n}" for t in (kinds, types) for k, (n, p) in t.items() if p * 100 < 90 * n]
+ok = (bool(agent) and agent[1] == agent[2] and cells and passed * 100 >= 95 * len(cells)
+      and not strays and not reported and not missed and not low)
+print(("ok" if ok else "short") + f" agent {agent[1] if agent else 0} of {agent[2] if agent else 0}; matrix {passed} of {len(cells)}; wrong-kind {len(strays)}; reported failed {len(reported)}; named missed {len(missed)}; under 90 % {len(low)}" + (f" ({', '.join(missed + low)})" if missed or low else ""))
+for label, t in (("kind", kinds), ("type", types)):
+    for k, (n, p) in sorted(t.items()):
+        print(f"matrix-{label} {k}: {p} of {n} ({p * 100 // n} %)")
 PY
 )"
   # bot_agent's default for planned models follows this line.
-  echo "agent-path: $agent"
-  if [[ $status -eq 0 ]] && grep -q 'test result: ok. 6 passed' "$log"; then
+  echo "agent-path: $(head -1 <<<"$agent")"
+  tail -n +2 <<<"$agent"
+  if [[ $status -eq 0 ]] && grep -q 'test result: ok. 6 passed' "$log" && [[ "$agent" == ok* ]]; then
     echo "PASS twenty-six real answers from the model (3+5, the model's name, the sessions and what needs you cited, a plain reply to nonsense; the time, the day, this computer's memory and load from the facts; out of usage, the most room and the weekly reset from the Account rows, cited; fourteen counts, each kind's number as code counted it; Bot reports for a day of the synthetic fleet, single-shot: every shown sentence checked and cited inside its window, most posted; only web-app, none before 9 and failures first followed; the three-week log derived exactly and the cared-about project first in 9 of 10)"
   else
-    echo "FAIL $(grep -m1 -A6 'not real answers' "$log" | tr '\n' ' ' | cut -c1-400)"
+    echo "FAIL $(head -1 <<<"$agent") $(grep -m1 -A6 'not real answers' "$log" | tr '\n' ' ' | cut -c1-400)"
   fi
 } >"$report"
 tail -1 "$report"

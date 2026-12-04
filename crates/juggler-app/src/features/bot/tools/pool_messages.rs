@@ -86,7 +86,16 @@ impl TypedTool for PoolMessages {
         let messages = cx.reads.pool_messages(&issued.id, MESSAGES_MAX)?;
         let mut removed = Vec::new();
         let mut quoted = Vec::new();
-        let mut facts = vec![format!("- {} messages read", messages.len())];
+        // An empty pool is said plainly ("who wrote the last message?"
+        // has an answer: no one yet).
+        let mut facts = vec![if messages.is_empty() {
+            format!(
+                "- No message has been sent in the pool \u{201c}{}\u{201d} yet.",
+                crate::features::bot::guard::guard_name(&issued.name).cleaned
+            )
+        } else {
+            format!("- {} messages read", messages.len())
+        }];
         for (thread, sender, at_ms, body) in &messages {
             let sender = crate::features::bot::guard::guard_name(sender).cleaned;
             let thread = crate::features::bot::guard::guard_name(thread).cleaned;

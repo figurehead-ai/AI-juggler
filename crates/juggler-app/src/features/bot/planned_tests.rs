@@ -204,3 +204,85 @@ fn a_report_preference_is_drafted_by_code() {
     );
     assert_eq!(tools("What did the last report say?"), ["report_prefs"]);
 }
+
+/// Item 1 of the coordinator's 2026-12-03 round: a summary that finds more
+/// sessions than a turn reads offers the background job; on a code-planned
+/// model the job runs as planned slices (each session read, a few per
+/// slice, each kept as a step), and the model writes the result at the end,
+/// posted to the topic.
+#[test]
+fn a_planned_job_reads_each_session_in_slices_then_writes() {
+    crate::features::bot::run_turn::force_loop();
+    let (dir, state) = crate::features::bot::tests::state();
+    let _ = state
+        .schedules
+        .install(crate::features::schedule::handlers());
+    for (id, name) in [
+        ("s-a", "api"),
+        ("s-b", "web"),
+        ("s-c", "docs"),
+        ("s-d", "ops"),
+    ] {
+        crate::features::bot::tests::seed_session_at(&state, dir.path(), (id, name, "main"), None);
+    }
+    let fake = crate::features::bot::fake::Fake::new().planned();
+    let input = crate::features::bot::dto::BotAskInput {
+        question: "summarize what my sessions did".to_owned(),
+        scope: None,
+        again: None,
+        refs: Vec::new(),
+    };
+    let turn = crate::features::bot::commands::bot_ask_with(&state, &input, &fake).unwrap();
+    assert_eq!(
+        turn.card,
+        Some(crate::features::bot::dto::BotCard::BackgroundJob),
+        "{turn:?}"
+    );
+    let id = crate::features::bot::background::start_on(
+        &state,
+        &turn.id,
+        Some("apple-on-device".to_owned()),
+    )
+    .unwrap();
+    let now = state.notifier.clock().now;
+    let job = |state: &crate::state::AppState| {
+        state
+            .storage
+            .lock()
+            .unwrap()
+            .bot_jobs()
+            .get(&id)
+            .unwrap()
+            .unwrap()
+    };
+    crate::features::bot::background::slice(&state, &id, &fake, now).unwrap();
+    assert_eq!(job(&state).state, "running", "more to read: the next slice");
+    for _ in 0..4 {
+        if job(&state).ended_ms.is_some() {
+            break;
+        }
+        crate::features::bot::background::slice(&state, &id, &fake, now).unwrap();
+    }
+    let done = job(&state);
+    assert_eq!(done.outcome.as_deref(), Some("answered"), "{done:?}");
+    let steps = state
+        .storage
+        .lock()
+        .unwrap()
+        .bot_jobs()
+        .steps(&id, 0, 100)
+        .unwrap();
+    let read_each = steps
+        .iter()
+        .filter(|s| s.tool.as_deref() == Some("session_turns"))
+        .count();
+    assert_eq!(
+        read_each, 4,
+        "each session found, not the turn's two: {steps:?}"
+    );
+    assert!(steps.iter().all(|s| s.kind == "tool"), "code's reads only");
+    assert!(
+        done.turn_id.is_some_and(|t| t != turn.id),
+        "the result is its own turn"
+    );
+}

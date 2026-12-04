@@ -400,37 +400,13 @@ fn ask_turn(
         live.as_ref(),
         stop,
     );
-    // A list, which, state or find question about a kind code only counts
-    // and names (Apps, watches, reminders, projects, Accounts…) is answered
-    // by the count's code-made sentence over all of them: states and times
-    // don't apply to those kinds.
-    // A state asked of such a kind ("Is any app stuck right now?") keeps
-    // its state: the count answers it ("None of your 4 Apps is stuck").
-    let stated = planned.as_count && !reading.states.is_empty();
-    let reading = if planned.as_count {
-        super::question::Reading {
-            count: true,
-            states: if stated { reading.states } else { Vec::new() },
-            needs: stated && reading.needs,
-            when: super::question::When::Any,
-            ..reading
-        }
-    } else {
-        reading
-    };
-    // Its count is asked of code in code's own words ("how many apps do I
-    // have"), so a time or a name the list can't narrow can't make the
-    // count refuse; the list it counts is read.
-    let counted = planned
-        .count_of
-        .as_deref()
-        .filter(|_| planned.as_count && !stated)
-        .map(|of| format!("how many {of} do I have"));
-    if let Some(ask) = super::count::ask_of(counted.as_deref().unwrap_or(asked), &reading)
-        .filter(|_| planned.as_count)
-    {
-        world.listed = super::world::listed(state, ask.of);
-    }
+    let (counted, reading) = counted_reading(
+        state,
+        asked,
+        reading,
+        (planned.as_count, planned.count_of.as_deref()),
+        &mut world,
+    );
     let answered = super::answer::answer(
         model,
         &super::answer::Asked {
@@ -464,6 +440,12 @@ fn ask_turn(
     if let Some(crate::features::ai::tools::ConfirmDraft::ReportPrefs { changes }) = &planned.draft
     {
         meta.card = super::report_card::card(changes.clone());
+    }
+    // More was found than a turn reads (each session of a summary): the
+    // turn answers with what it read and offers to keep working on it in
+    // the background, where each one is read (`planned_job`).
+    if planned.offer_job && meta.card.is_none() && outcome == BotOutcome::Answered {
+        meta.card = Some(super::dto::BotCard::BackgroundJob);
     }
     let run_id = (!planned.steps.is_empty()).then(|| super::jobs::fresh_id(world.now_ms));
     if let Some(run) = &run_id {
@@ -562,6 +544,45 @@ fn ask_turn(
     info.general = general;
     info.live = true;
     Ok(info)
+}
+
+/// A list, which, state or find question about a kind code only counts
+/// and names (Apps, watches, reminders, projects, Accounts…) is answered by
+/// the count's code-made sentence over all of them: states and times don't
+/// apply to those kinds. A state asked of such a kind ("Is any app stuck
+/// right now?") keeps its state: the count answers it ("None of your 4
+/// Apps is stuck"). Its count is asked of code in code's own words ("how
+/// many apps do I have"), so a time or a name the list can't narrow can't
+/// make the count refuse; the list it counts is read into `world`. The
+/// question the writer is asked, when it's code's, and the reading.
+pub(super) fn counted_reading(
+    state: &Arc<AppState>,
+    asked: &str,
+    reading: super::question::Reading,
+    (as_count, count_of): (bool, Option<&str>),
+    world: &mut super::world::World,
+) -> (Option<String>, super::question::Reading) {
+    let stated = as_count && !reading.states.is_empty();
+    let reading = if as_count {
+        super::question::Reading {
+            count: true,
+            states: if stated { reading.states } else { Vec::new() },
+            needs: stated && reading.needs,
+            when: super::question::When::Any,
+            ..reading
+        }
+    } else {
+        reading
+    };
+    let counted = count_of
+        .filter(|_| as_count && !stated)
+        .map(|of| format!("how many {of} do I have"));
+    if let Some(ask) =
+        super::count::ask_of(counted.as_deref().unwrap_or(asked), &reading).filter(|_| as_count)
+    {
+        world.listed = super::world::listed(state, ask.of);
+    }
+    (counted, reading)
 }
 
 /// ADR-0040's amendment "code-planned": the question's reads, planned and
@@ -681,7 +702,7 @@ fn keep_planned(
 
 /// What a turn keeps of its answer beside its question (no words: the
 /// shown answer is the `shown` column).
-fn keep_in_meta(meta: &mut Meta, answered: &super::answer::Answer) {
+pub(super) fn keep_in_meta(meta: &mut Meta, answered: &super::answer::Answer) {
     if let Some(found) = &answered.found {
         meta.shortcut = found.shortcut;
         meta.looked = Some(super::dto::BotLooked {
