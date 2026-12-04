@@ -47,14 +47,11 @@ use std::collections::HashMap;
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
 
-use juggler_adapter::stored_turns::{
-    StoreStamp, StoredCall, StoredTurn, StoredTurns, StoredWindow,
-};
+use juggler_adapter::stored_turns::{StoredCall, StoredTurn, StoredTurns, StoredWindow};
 use serde_json::Value;
 
-use crate::common::log_back::{self, Turns};
-use crate::common::store_turns::input;
-use crate::stored_turns::TurnStore;
+use crate::common::log_back::{self, RecordLog, Turns};
+use crate::common::store_turns::{args_of, input, text_parts};
 
 /// The most bytes the log's first (version) line may take.
 const META_MAX: u64 = 64 * 1024;
@@ -69,12 +66,10 @@ pub struct KimiLogs;
 /// The one instance the shared reader and the adapter answer with.
 pub static TURNS: KimiLogs = KimiLogs;
 
-impl KimiLogs {
+impl RecordLog for KimiLogs {
     /// The main agent's log of the session whose record is `reference`
-    /// (`<home>/sessions/<key>/<id>/state.json`); `None` for any other
-    /// file, or when the log isn't there.
-    #[must_use]
-    pub fn log_of(&self, reference: &Path) -> Option<PathBuf> {
+    /// (`<home>/sessions/<key>/<id>/state.json`).
+    fn log_of(&self, reference: &Path) -> Option<PathBuf> {
         if reference.file_name()? != super::STATE_FILE {
             return None;
         }
@@ -90,33 +85,9 @@ impl KimiLogs {
             .join(super::wire::WIRE_FILE);
         (in_sessions && reference.is_file() && log.is_file()).then_some(log)
     }
-}
 
-impl TurnStore for KimiLogs {
-    fn owns(&self, reference: &Path) -> bool {
-        self.log_of(reference).is_some()
-    }
-
-    fn record_is_file(&self) -> bool {
-        true
-    }
-
-    fn stamp(&self, reference: &Path) -> Option<StoreStamp> {
-        log_back::stamp(&self.log_of(reference)?)
-    }
-
-    fn read(&self, reference: &Path, window: StoredWindow) -> Option<StoredTurns> {
-        let log = self.log_of(reference)?;
-        let mut facts = Vec::new();
-        let (stamp, earlier) =
-            log_back::read_log(&log, window, COUNTED, version_end, |value, at| {
-                record(value, at, &mut facts)
-            })?;
-        Some(StoredTurns {
-            stamp,
-            turns: turns_of(facts),
-            earlier,
-        })
+    fn turns_in(&self, log: &Path, window: StoredWindow) -> Option<StoredTurns> {
+        log_back::read_turns(log, window, COUNTED, version_end, record, turns_of)
     }
 }
 
@@ -176,15 +147,7 @@ type Placed = (u64, Option<i64>, Fact);
 
 /// The `text` parts of a list of content parts, joined.
 fn texts(parts: &Value) -> Option<String> {
-    let parts = parts.as_array()?;
-    Some(
-        parts
-            .iter()
-            .filter(|part| part.get("type").and_then(Value::as_str) == Some("text"))
-            .filter_map(|part| part.get("text").and_then(Value::as_str))
-            .collect::<Vec<_>>()
-            .join(""),
-    )
+    Some(text_parts(parts.as_array()?, ""))
 }
 
 /// The person's: a prompt's origin, on the wire a word (`user`), or the
@@ -250,14 +213,7 @@ fn loop_event(event: &Value) -> Option<Fact> {
             }
         }
         "tool.call" => {
-            let args = match event.get("args") {
-                Some(Value::Object(map)) => map.clone(),
-                Some(Value::String(json)) => serde_json::from_str::<Value>(json)
-                    .ok()
-                    .and_then(|value| value.as_object().cloned())
-                    .unwrap_or_default(),
-                _ => serde_json::Map::new(),
-            };
+            let args = args_of(event.get("args"));
             Fact::Call(Call {
                 id: text("toolCallId")?,
                 name: text("name")?,
@@ -451,6 +407,7 @@ fn settle(call: &mut StoredCall, outcome: &Outcome, edits: bool) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::stored_turns::TurnStore;
 
     #[test]
     fn a_record_is_kimis_only_by_its_place_and_its_log() {

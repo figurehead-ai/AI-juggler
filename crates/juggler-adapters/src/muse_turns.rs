@@ -55,7 +55,7 @@ use juggler_adapter::stored_turns::{
 use juggler_adapter::subagents::LinesChanged;
 use serde_json::Value;
 
-use crate::common::store_turns::{end_of, input};
+use crate::common::store_turns::{args_of, end_of, input, input_json};
 use crate::stored_turns::TurnStore;
 
 /// The envelope schema read.
@@ -143,19 +143,7 @@ impl TurnStore for MuseLogs {
 
     fn read(&self, reference: &Path, window: StoredWindow) -> Option<StoredTurns> {
         let log = self.log_of(reference)?;
-        let mut facts = Vec::new();
-        let (stamp, earlier) = crate::common::log_back::read_log(
-            &log,
-            window,
-            COUNTED,
-            |_| Some(0),
-            |value, at| record(value, at, &mut facts),
-        )?;
-        Some(StoredTurns {
-            stamp,
-            turns: turns_of(facts),
-            earlier,
-        })
+        crate::common::log_back::read_turns(&log, window, COUNTED, |_| Some(0), record, turns_of)
     }
 }
 
@@ -306,14 +294,7 @@ fn session_event(kind: &str, event: &Value) -> Option<Fact> {
                 if ids.is_empty() {
                     return None;
                 }
-                let args = match call.get("args") {
-                    Some(Value::String(json)) => serde_json::from_str::<Value>(json)
-                        .ok()
-                        .and_then(|value| value.as_object().cloned())
-                        .unwrap_or_default(),
-                    Some(Value::Object(map)) => map.clone(),
-                    _ => serde_json::Map::new(),
-                };
+                let args = args_of(call.get("args"));
                 calls.push(Call {
                     ids,
                     name: call.get("name")?.as_str()?.to_owned(),
@@ -433,11 +414,7 @@ fn call_of(call: &Call, at_ms: i64) -> StoredCall {
         ("url", input(string(&["url"]))),
         ("input", input(string(&["patch", "input"]))),
     ];
-    let json: serde_json::Map<String, Value> = fields
-        .iter()
-        .filter_map(|(key, value)| Some(((*key).to_owned(), Value::from(value.clone()?))))
-        .collect();
-    let json = Value::Object(json);
+    let json = input_json(&fields);
     let [command, description, file_path, path, pattern, query, _, _] =
         fields.map(|(_, value)| value);
     StoredCall {

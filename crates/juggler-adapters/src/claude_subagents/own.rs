@@ -368,12 +368,7 @@ fn first_prompt(line: &[u8]) -> Option<String> {
     let content = value.get("message")?.get("content")?;
     let text = match content {
         serde_json::Value::String(text) => text.clone(),
-        serde_json::Value::Array(parts) => parts
-            .iter()
-            .filter(|part| part.get("type").and_then(serde_json::Value::as_str) == Some("text"))
-            .filter_map(|part| part.get("text").and_then(serde_json::Value::as_str))
-            .collect::<Vec<_>>()
-            .join("\n"),
+        serde_json::Value::Array(parts) => crate::common::store_turns::text_parts(parts, "\n"),
         _ => return None,
     };
     let text = cut(&text, PROMPT_CHARS);

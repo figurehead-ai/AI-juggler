@@ -54,7 +54,7 @@ use juggler_adapter::subagents::LinesChanged;
 use rusqlite::{Connection, OptionalExtension};
 use serde_json::Value;
 
-use crate::common::store_turns::{end_of, input};
+use crate::common::store_turns::{args_of, end_of, input, input_json, text_parts, window_keys};
 use crate::stored_turns::TurnStore;
 
 /// The `messages` columns read.
@@ -164,7 +164,6 @@ struct Row {
 
 fn read_in(conn: &Connection, id: &str, window: StoredWindow) -> Option<StoredTurns> {
     let stamp = stamp_in(conn, id)?;
-    let max = i64::try_from(STORED_MESSAGES_MAX).unwrap_or(i64::MAX);
     let earlier_than = |row: i64| -> Option<bool> {
         conn.query_row(
             &format!("SELECT EXISTS(SELECT 1 FROM messages WHERE {LIVE} AND id < ?2)"),
@@ -173,27 +172,19 @@ fn read_in(conn: &Connection, id: &str, window: StoredWindow) -> Option<StoredTu
         )
         .ok()
     };
-    let (start, before) = match window {
-        StoredWindow::From(key) => (i64::try_from(key).unwrap_or(i64::MAX), i64::MAX),
-        StoredWindow::Last | StoredWindow::Before(_) => {
-            let before = match window {
-                StoredWindow::Before(key) => i64::try_from(key).unwrap_or(i64::MAX),
-                _ => i64::MAX,
-            };
-            let start: Option<i64> = conn
-                .query_row(
-                    &format!(
-                        "SELECT id FROM messages WHERE {LIVE} AND id < ?2
-                         ORDER BY id DESC LIMIT 1 OFFSET ?3"
-                    ),
-                    rusqlite::params![id, before, max - 1],
-                    |row| row.get(0),
-                )
-                .optional()
-                .ok()?;
-            (start.unwrap_or(i64::MIN), before)
-        }
-    };
+    let (start, before) = window_keys(window, |before, offset| {
+        conn.query_row(
+            &format!(
+                "SELECT id FROM messages WHERE {LIVE} AND id < ?2
+                 ORDER BY id DESC LIMIT 1 OFFSET ?3"
+            ),
+            rusqlite::params![id, before, offset],
+            |row| row.get(0),
+        )
+        .optional()
+    })
+    .ok()?;
+    let start = start.unwrap_or(i64::MIN);
     let mut stmt = conn
         .prepare(&format!(
             "SELECT id, role, content, tool_call_id, tool_calls, timestamp
@@ -239,14 +230,7 @@ fn words_of(content: Option<&str>) -> String {
             .ok()
             .and_then(|value| match value {
                 Value::String(text) => Some(text),
-                Value::Array(parts) => Some(
-                    parts
-                        .iter()
-                        .filter(|part| part.get("type").and_then(Value::as_str) == Some("text"))
-                        .filter_map(|part| part.get("text").and_then(Value::as_str))
-                        .collect::<Vec<_>>()
-                        .join("\n\n"),
-                ),
+                Value::Array(parts) => Some(text_parts(&parts, "\n\n")),
                 _ => None,
             })
             .unwrap_or_default(),
@@ -261,14 +245,7 @@ fn call_parts(call: &Value) -> Option<(String, String, serde_json::Map<String, V
     let id = call.get("id")?.as_str()?.to_owned();
     let function = call.get("function")?;
     let name = function.get("name")?.as_str()?.to_owned();
-    let args = match function.get("arguments") {
-        Some(Value::String(json)) => serde_json::from_str::<Value>(json)
-            .ok()
-            .and_then(|value| value.as_object().cloned())
-            .unwrap_or_default(),
-        Some(Value::Object(map)) => map.clone(),
-        _ => serde_json::Map::new(),
-    };
+    let args = args_of(function.get("arguments"));
     Some((id, name, args))
 }
 
@@ -330,11 +307,7 @@ fn call_of(name: &str, args: &serde_json::Map<String, Value>, at_ms: i64) -> Sto
         ),
         ("url", get(&["url"])),
     ];
-    let json: serde_json::Map<String, Value> = fields
-        .iter()
-        .filter_map(|(key, value)| Some(((*key).to_owned(), Value::from(value.clone()?))))
-        .collect();
-    let line = crate::tool_summary::summarize(canonical, &Value::Object(json));
+    let line = crate::tool_summary::summarize(canonical, &input_json(&fields));
     let [command, description, file_path, path, pattern, query, _] = fields.map(|(_, value)| value);
     StoredCall {
         tool: name.to_owned(),

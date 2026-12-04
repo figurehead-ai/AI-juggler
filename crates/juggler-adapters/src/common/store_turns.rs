@@ -161,13 +161,7 @@ fn stamp_in(family: &Family, conn: &Connection, id: &str) -> Option<StoreStamp> 
                     (SELECT COALESCE(MAX(rowid), 0) FROM part WHERE session_id = ?1)"
         ),
         [id],
-        |row| {
-            Ok(StoreStamp {
-                messages: u64::try_from(row.get::<_, i64>(0)?).unwrap_or_default(),
-                changed_ms: row.get(1)?,
-                parts: u64::try_from(row.get::<_, i64>(2)?).unwrap_or_default(),
-            })
-        },
+        stamp_row,
     )
     .ok()
 }
@@ -180,15 +174,19 @@ fn stamp_v2(conn: &Connection, id: &str) -> Option<StoreStamp> {
         "SELECT COUNT(*), COALESCE(MAX(time_updated), 0), COALESCE(MAX(seq), 0)
          FROM session_message WHERE session_id = ?1",
         [id],
-        |row| {
-            Ok(StoreStamp {
-                messages: u64::try_from(row.get::<_, i64>(0)?).unwrap_or_default(),
-                changed_ms: row.get(1)?,
-                parts: u64::try_from(row.get::<_, i64>(2)?).unwrap_or_default(),
-            })
-        },
+        stamp_row,
     )
     .ok()
+}
+
+/// A stamp's row: the message count, the newest change and the newest
+/// part's (1.x) or row's (2.x) number.
+fn stamp_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<StoreStamp> {
+    Ok(StoreStamp {
+        messages: u64::try_from(row.get::<_, i64>(0)?).unwrap_or_default(),
+        changed_ms: row.get(1)?,
+        parts: u64::try_from(row.get::<_, i64>(2)?).unwrap_or_default(),
+    })
 }
 
 impl Family {
@@ -246,42 +244,56 @@ fn window_start(
     id: &str,
     window: StoredWindow,
 ) -> rusqlite::Result<(i64, i64, bool)> {
-    let max = i64::try_from(STORED_MESSAGES_MAX).unwrap_or(i64::MAX);
-    match window {
-        StoredWindow::From(key) => {
-            let from = i64::try_from(key).unwrap_or(i64::MAX);
-            let earlier: bool = conn.query_row(
-                "SELECT EXISTS(SELECT 1 FROM message WHERE session_id = ?1 AND rowid < ?2)",
-                rusqlite::params![id, from],
+    window_start_by(
+        window,
+        |before, offset| {
+            conn.query_row(
+                "SELECT rowid FROM message WHERE session_id = ?1 AND rowid < ?2
+                 ORDER BY rowid DESC LIMIT 1 OFFSET ?3",
+                rusqlite::params![id, before, offset],
                 |row| row.get(0),
-            )?;
-            Ok((from, i64::MAX, earlier))
+            )
+            .optional()
+        },
+        |start| {
+            conn.query_row(
+                "SELECT EXISTS(SELECT 1 FROM message WHERE session_id = ?1 AND rowid < ?2)",
+                rusqlite::params![id, start],
+                |row| row.get(0),
+            )
+        },
+    )
+}
+
+/// Where a read of `window` starts and where it stops (before), over a
+/// session's rows keyed by a number that grows: from its key, or the row
+/// [`STORED_MESSAGES_MAX`] back from where it stops (`nth_back(before,
+/// offset)`); `None` when fewer rows are there.
+pub(crate) fn window_keys<E>(
+    window: StoredWindow,
+    nth_back: impl FnOnce(i64, i64) -> Result<Option<i64>, E>,
+) -> Result<(Option<i64>, i64), E> {
+    let max = i64::try_from(STORED_MESSAGES_MAX).unwrap_or(i64::MAX);
+    let before = match window {
+        StoredWindow::From(key) => {
+            return Ok((Some(i64::try_from(key).unwrap_or(i64::MAX)), i64::MAX));
         }
-        StoredWindow::Last | StoredWindow::Before(_) => {
-            let before = match window {
-                StoredWindow::Before(key) => i64::try_from(key).unwrap_or(i64::MAX),
-                _ => i64::MAX,
-            };
-            let start: Option<i64> = conn
-                .query_row(
-                    "SELECT rowid FROM message WHERE session_id = ?1 AND rowid < ?2
-                     ORDER BY rowid DESC LIMIT 1 OFFSET ?3",
-                    rusqlite::params![id, before, max - 1],
-                    |row| row.get(0),
-                )
-                .optional()?;
-            match start {
-                Some(start) => {
-                    let earlier: bool = conn.query_row(
-                        "SELECT EXISTS(SELECT 1 FROM message WHERE session_id = ?1 AND rowid < ?2)",
-                        rusqlite::params![id, start],
-                        |row| row.get(0),
-                    )?;
-                    Ok((start, before, earlier))
-                }
-                None => Ok((i64::MIN, before, false)),
-            }
-        }
+        StoredWindow::Before(key) => i64::try_from(key).unwrap_or(i64::MAX),
+        StoredWindow::Last => i64::MAX,
+    };
+    Ok((nth_back(before, max - 1)?, before))
+}
+
+/// [`window_keys`], and whether rows earlier than its start are left
+/// (`earlier_than`); a window that holds every row starts at `i64::MIN`.
+fn window_start_by(
+    window: StoredWindow,
+    nth_back: impl FnOnce(i64, i64) -> rusqlite::Result<Option<i64>>,
+    earlier_than: impl FnOnce(i64) -> rusqlite::Result<bool>,
+) -> rusqlite::Result<(i64, i64, bool)> {
+    match window_keys(window, nth_back)? {
+        (Some(start), before) => Ok((start, before, earlier_than(start)?)),
+        (None, before) => Ok((i64::MIN, before, false)),
     }
 }
 
@@ -385,36 +397,27 @@ fn window_start_v2(
     id: &str,
     window: StoredWindow,
 ) -> rusqlite::Result<(i64, i64, bool)> {
-    let max = i64::try_from(STORED_MESSAGES_MAX).unwrap_or(i64::MAX);
-    let earlier_than = |seq: i64| -> rusqlite::Result<bool> {
-        conn.query_row(
-            "SELECT EXISTS(SELECT 1 FROM session_message
-             WHERE session_id = ?1 AND type IN ('user', 'assistant') AND seq < ?2)",
-            rusqlite::params![id, seq],
-            |row| row.get(0),
-        )
-    };
-    let before = match window {
-        StoredWindow::From(key) => {
-            let from = i64::try_from(key).unwrap_or(i64::MAX);
-            return Ok((from, i64::MAX, earlier_than(from)?));
-        }
-        StoredWindow::Before(key) => i64::try_from(key).unwrap_or(i64::MAX),
-        StoredWindow::Last => i64::MAX,
-    };
-    let start: Option<i64> = conn
-        .query_row(
-            "SELECT seq FROM session_message
-             WHERE session_id = ?1 AND type IN ('user', 'assistant') AND seq < ?2
-             ORDER BY seq DESC LIMIT 1 OFFSET ?3",
-            rusqlite::params![id, before, max - 1],
-            |row| row.get(0),
-        )
-        .optional()?;
-    match start {
-        Some(start) => Ok((start, before, earlier_than(start)?)),
-        None => Ok((i64::MIN, before, false)),
-    }
+    window_start_by(
+        window,
+        |before, offset| {
+            conn.query_row(
+                "SELECT seq FROM session_message
+                 WHERE session_id = ?1 AND type IN ('user', 'assistant') AND seq < ?2
+                 ORDER BY seq DESC LIMIT 1 OFFSET ?3",
+                rusqlite::params![id, before, offset],
+                |row| row.get(0),
+            )
+            .optional()
+        },
+        |seq| {
+            conn.query_row(
+                "SELECT EXISTS(SELECT 1 FROM session_message
+                 WHERE session_id = ?1 AND type IN ('user', 'assistant') AND seq < ?2)",
+                rusqlite::params![id, seq],
+                |row| row.get(0),
+            )
+        },
+    )
 }
 
 /// AJ-E1620: a 2.x session's requests and answers from `start` to before
@@ -486,6 +489,45 @@ pub(crate) fn input(value: Option<String>) -> Option<String> {
         .map(|text| text.trim().to_owned())
         .filter(|text| !text.is_empty())
         .map(|text| text.chars().take(STORED_INPUT_CHARS).collect())
+}
+
+/// A call's input as the tool summary reads it: the fields that hold a
+/// value.
+pub(crate) fn input_json(fields: &[(&str, Option<String>)]) -> serde_json::Value {
+    serde_json::Value::Object(
+        fields
+            .iter()
+            .filter_map(|(key, value)| {
+                Some(((*key).to_owned(), serde_json::Value::from(value.clone()?)))
+            })
+            .collect(),
+    )
+}
+
+/// A call's arguments: an object, or JSON text that holds one; none
+/// otherwise.
+pub(crate) fn args_of(
+    args: Option<&serde_json::Value>,
+) -> serde_json::Map<String, serde_json::Value> {
+    match args {
+        Some(serde_json::Value::Object(map)) => map.clone(),
+        Some(serde_json::Value::String(json)) => serde_json::from_str::<serde_json::Value>(json)
+            .ok()
+            .and_then(|value| value.as_object().cloned())
+            .unwrap_or_default(),
+        _ => serde_json::Map::new(),
+    }
+}
+
+/// The words of a list of content parts: its `text` parts' `text`, joined
+/// by `between`.
+pub(crate) fn text_parts(parts: &[serde_json::Value], between: &str) -> String {
+    parts
+        .iter()
+        .filter(|part| part.get("type").and_then(serde_json::Value::as_str) == Some("text"))
+        .filter_map(|part| part.get("text").and_then(serde_json::Value::as_str))
+        .collect::<Vec<_>>()
+        .join(between)
 }
 
 /// 1.x: each part of a session's messages from `start` to before
@@ -616,13 +658,7 @@ fn parts(
                     ("url", input(get(12))),
                     ("subagent_type", input(get(13))),
                 ];
-                let json: serde_json::Map<String, serde_json::Value> = fields
-                    .iter()
-                    .filter_map(|(key, value)| {
-                        Some(((*key).to_owned(), serde_json::Value::from(value.clone()?)))
-                    })
-                    .collect();
-                let json = serde_json::Value::Object(json);
+                let json = input_json(&fields);
                 let changed = if failed {
                     Vec::new()
                 } else {

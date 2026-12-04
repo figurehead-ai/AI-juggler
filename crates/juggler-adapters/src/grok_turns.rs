@@ -52,14 +52,11 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use juggler_adapter::stored_turns::{
-    StoreStamp, StoredCall, StoredTurn, StoredTurns, StoredWindow,
-};
+use juggler_adapter::stored_turns::{StoredCall, StoredTurn, StoredTurns, StoredWindow};
 use serde_json::Value;
 
-use crate::common::log_back::{self, Turns};
+use crate::common::log_back::Turns;
 use crate::common::store_turns::input;
-use crate::stored_turns::TurnStore;
 
 /// The most characters of a command's output read for what it shipped.
 const OUTPUT_HEAD: usize = 2_048;
@@ -78,12 +75,10 @@ pub struct GrokUpdates;
 /// The one instance the shared reader and the adapter answer with.
 pub static TURNS: GrokUpdates = GrokUpdates;
 
-impl GrokUpdates {
+impl crate::common::log_back::RecordLog for GrokUpdates {
     /// The update file of the session whose record is `reference`
-    /// (`<home>/sessions/<folder>/<id>/summary.json`); `None` for any
-    /// other file, or when it isn't there.
-    #[must_use]
-    pub fn updates_of(&self, reference: &Path) -> Option<PathBuf> {
+    /// (`<home>/sessions/<folder>/<id>/summary.json`).
+    fn log_of(&self, reference: &Path) -> Option<PathBuf> {
         let updates = crate::grok_sessions::updates_of(reference)?;
         let in_sessions = reference
             .parent()
@@ -93,36 +88,9 @@ impl GrokUpdates {
             .is_some_and(|name| name == crate::grok_sessions::SESSIONS_DIR);
         (in_sessions && reference.is_file() && updates.is_file()).then_some(updates)
     }
-}
 
-impl TurnStore for GrokUpdates {
-    fn owns(&self, reference: &Path) -> bool {
-        self.updates_of(reference).is_some()
-    }
-
-    fn record_is_file(&self) -> bool {
-        true
-    }
-
-    fn stamp(&self, reference: &Path) -> Option<StoreStamp> {
-        log_back::stamp(&self.updates_of(reference)?)
-    }
-
-    fn read(&self, reference: &Path, window: StoredWindow) -> Option<StoredTurns> {
-        let updates = self.updates_of(reference)?;
-        let mut facts = Vec::new();
-        let (stamp, earlier) = log_back::read_log(
-            &updates,
-            window,
-            COUNTED,
-            |_| Some(0),
-            |value, at| line(value, at, &mut facts),
-        )?;
-        Some(StoredTurns {
-            stamp,
-            turns: turns_of(facts),
-            earlier,
-        })
+    fn turns_in(&self, updates: &Path, window: StoredWindow) -> Option<StoredTurns> {
+        crate::common::log_back::read_turns(updates, window, COUNTED, |_| Some(0), line, turns_of)
     }
 }
 
@@ -405,6 +373,7 @@ fn turns_of(facts: Vec<Placed>) -> Vec<StoredTurn> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::stored_turns::TurnStore;
 
     #[test]
     fn a_record_is_groks_only_by_its_place_and_its_updates() {

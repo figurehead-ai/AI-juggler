@@ -7,11 +7,11 @@
 
 use std::io::{Read, Seek, SeekFrom};
 use std::ops::Range;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use juggler_adapter::stored_turns::{
     STORED_MESSAGES_MAX, STORED_TEXT_CHARS, StoreStamp, StoredCall, StoredPart, StoredSpeaker,
-    StoredTurn, StoredWindow,
+    StoredTurn, StoredTurns, StoredWindow,
 };
 use serde_json::Value;
 
@@ -48,7 +48,7 @@ fn stamp_of(meta: &std::fs::Metadata) -> StoreStamp {
 /// [`READ_BYTES_MAX`] bytes, read back from the end. Its stamp when read
 /// and where the records start when earlier ones are left; `None` when it
 /// can't be read, a line isn't JSON or `each` refuses a record.
-pub(crate) fn read_log(
+fn read_log(
     log: &Path,
     window: StoredWindow,
     counted: &[&[u8]],
@@ -78,6 +78,58 @@ pub(crate) fn read_log(
         each(&value, *at)?;
     }
     Some((stamp_of(&meta), earlier))
+}
+
+/// A store whose sessions each keep a record file with their log beside
+/// it (Kimi Code's `state.json` and `wire.jsonl`, Grok Build's
+/// `summary.json` and `updates.jsonl`): its links are those records, a
+/// session's stamp its log's, and its turns read from the log.
+pub(crate) trait RecordLog: Sync {
+    /// The log of the session whose record is `reference`; `None` for any
+    /// other file, or when the log isn't there.
+    fn log_of(&self, reference: &Path) -> Option<PathBuf>;
+    /// The turns `window` names of the session's log at `log`.
+    fn turns_in(&self, log: &Path, window: StoredWindow) -> Option<StoredTurns>;
+}
+
+impl<T: RecordLog> crate::stored_turns::TurnStore for T {
+    fn owns(&self, reference: &Path) -> bool {
+        self.log_of(reference).is_some()
+    }
+
+    fn record_is_file(&self) -> bool {
+        true
+    }
+
+    fn stamp(&self, reference: &Path) -> Option<StoreStamp> {
+        stamp(&self.log_of(reference)?)
+    }
+
+    fn read(&self, reference: &Path, window: StoredWindow) -> Option<StoredTurns> {
+        self.turns_in(&self.log_of(reference)?, window)
+    }
+}
+
+/// The turns `window` names of the log at `log`, read as [`read_log`]
+/// reads it: each record gives its facts to `record`, and `turns_of`
+/// builds the turns from them all, oldest first.
+pub(crate) fn read_turns<F>(
+    log: &Path,
+    window: StoredWindow,
+    counted: &[&[u8]],
+    body: impl FnOnce(&std::fs::File) -> Option<u64>,
+    mut record: impl FnMut(&Value, u64, &mut Vec<F>) -> Option<()>,
+    turns_of: impl FnOnce(Vec<F>) -> Vec<StoredTurn>,
+) -> Option<StoredTurns> {
+    let mut facts = Vec::new();
+    let (stamp, earlier) = read_log(log, window, counted, body, |value, at| {
+        record(value, at, &mut facts)
+    })?;
+    Some(StoredTurns {
+        stamp,
+        turns: turns_of(facts),
+        earlier,
+    })
 }
 
 /// The agent's turn under way ends no earlier than `at_ms`.

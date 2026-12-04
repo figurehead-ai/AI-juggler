@@ -258,9 +258,23 @@ fn hit_of(
     scrub: Option<&dyn Scrub>,
 ) -> Option<(Option<String>, FoundLine)> {
     let (uuid, words) = shown_words(lines, bytes, scrub)?;
+    let (count, snippet) = found_in(&words, needle)?;
+    Some((
+        uuid,
+        FoundLine {
+            offset,
+            count,
+            snippet,
+        },
+    ))
+}
+
+/// How many times `words` hold `needle`, and the words around the first
+/// match; `None` when they don't.
+fn found_in(words: &[String], needle: &Needle) -> Option<(u32, String)> {
     let mut count = 0u32;
     let mut snippet = None;
-    for text in &words {
+    for text in words {
         let folded = fold(text);
         let (found, first) = needle.count_in(&folded);
         count += found;
@@ -270,16 +284,7 @@ fn hit_of(
             snippet = Some(snippet_of(&folded, text, at, needle.folded.len()));
         }
     }
-    (count > 0).then(|| {
-        (
-            uuid,
-            FoundLine {
-                offset,
-                count,
-                snippet: snippet.unwrap_or_default(),
-            },
-        )
-    })
+    (count > 0).then(|| (count, snippet.unwrap_or_default()))
 }
 
 /// The words around the match at `at` (in `folded`, `size` long), with
@@ -531,22 +536,11 @@ pub fn find_in_turns(
                     Block::Image(_) => {}
                 }
             }
-            let mut count = 0u32;
-            let mut snippet = None;
-            for text in &words {
-                let folded = fold(text);
-                let (found, first) = needle.count_in(&folded);
-                count += found;
-                if snippet.is_none()
-                    && let Some(at) = first
-                {
-                    snippet = Some(snippet_of(&folded, text, at, needle.folded.len()));
-                }
-            }
-            (count > 0).then(|| FoundLine {
+            let (count, snippet) = found_in(&words, needle)?;
+            Some(FoundLine {
                 offset: turn.offset,
                 count,
-                snippet: snippet.unwrap_or_default(),
+                snippet,
             })
         })
         .collect()
