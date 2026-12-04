@@ -611,6 +611,9 @@ fn planned_reads(
     if !planned
         && !super::agent::asked::about_settings(asked)
         && !super::agent::asked::about_messages(asked)
+        // 0.5.5 (the round: "how do I add a pool?" answered "Nothing
+        // matches “add”" on the single-shot path): a how-to reads the guide.
+        && !super::tools::guide::asks_how(asked)
     {
         return super::planned::Gathered::default();
     }

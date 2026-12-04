@@ -955,6 +955,11 @@ mod tests;
 )]
 pub fn answer(model: &dyn BotModel, asked: &Asked<'_>) -> Answer {
     let mut answer = Answer::default();
+    // Code's own sentences first (where a session is, what changed last,
+    // what the user said matters most, nothing told): the model says them.
+    if direct_answer(model, asked, &mut answer) {
+        return answer;
+    }
     let mut found = look_up(asked.reading, asked.world, asked.scope);
     if !asked.memories.is_empty() {
         // The memories are records of this question: the grounded route,
@@ -971,11 +976,6 @@ pub fn answer(model: &dyn BotModel, asked: &Asked<'_>) -> Answer {
     // AJ-E3829: a usage question is answered from what code reads of the
     // Account rows.
     if usage_answer(model, asked, &mut answer) {
-        return answer;
-    }
-    // The capability matrix's last misses: "when did my last task
-    // change", "find the task called web" are code's; the model says them.
-    if direct_answer(model, asked, &mut answer) {
         return answer;
     }
     // 0.5.5 J16: a count is code's, over every record; the model says it.
@@ -1337,7 +1337,10 @@ fn direct_answer(model: &dyn BotModel, asked: &Asked<'_>, answer: &mut Answer) -
         return false;
     }
     let lang = asked.reading.lang;
-    let Some(direct) = super::direct::any(asked.question, asked.world, lang) else {
+    let Some(direct) = super::direct::any(asked.question, asked.world, lang)
+        .or_else(|| super::memory::focus_told(asked.question, asked.memories))
+        .or_else(|| super::memory::nothing_told(asked.question, asked.memories))
+    else {
         return false;
     };
     let found = Found {

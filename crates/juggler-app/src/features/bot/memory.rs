@@ -536,6 +536,48 @@ pub fn about_named(rows: Vec<BotRowInfo>, question: &str) -> Vec<BotRowInfo> {
     rows
 }
 
+/// 0.5.5 (the round: "which session matters most to me?" found nothing,
+/// then the model couldn't word it): what the user said matters most, in
+/// code's sentence citing that memory.
+#[must_use]
+pub fn focus_told(question: &str, memories: &[BotRowInfo]) -> Option<super::direct::Direct> {
+    let lower = question.to_lowercase();
+    if !FOCUS_CUES.iter().any(|cue| lower.contains(cue)) {
+        return None;
+    }
+    let focus = memories.iter().find(|r| {
+        r.memory_key
+            .as_deref()
+            .is_some_and(|k| k.starts_with("focus:"))
+    })?;
+    let what = focus.about.as_deref().unwrap_or(focus.title.as_str());
+    Some(super::direct::Direct {
+        rows: vec![focus.clone()],
+        sentence: format!("You told me \u{201c}{what}\u{201d} matters most."),
+    })
+}
+
+/// 0.5.5 (the round: "what did I ask you to remember?" with nothing kept
+/// was answered "“api …” is waiting on you in “api”."): a question about
+/// what the user told Bot, with nothing told that answers it, is code's
+/// plain sentence: no record stands in for a memory.
+#[must_use]
+pub fn nothing_told(question: &str, memories: &[BotRowInfo]) -> Option<super::direct::Direct> {
+    if !memories.is_empty() || !asks_about_memory(question) {
+        return None;
+    }
+    let lower = question.to_lowercase();
+    let sentence = if NAME_CUES.iter().any(|cue| lower.contains(cue)) {
+        "You haven't told me a name for that."
+    } else {
+        "You haven't asked me to remember anything about that."
+    };
+    Some(super::direct::Direct {
+        rows: Vec::new(),
+        sentence: sentence.to_owned(),
+    })
+}
+
 /// Words too common to tie a question to a note.
 const COMMON: &[&str] = &[
     "what", "when", "where", "which", "does", "have", "about", "with", "that", "this", "your",

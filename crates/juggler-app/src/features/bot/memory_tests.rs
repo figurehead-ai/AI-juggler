@@ -80,3 +80,27 @@ fn what_matters_most_is_the_focus() {
         ["m4"]
     );
 }
+
+/// 0.5.5's round: code's sentences for what the user said matters most,
+/// and for a memory question nothing told answers.
+#[test]
+fn what_was_told_or_not_is_codes_sentence() {
+    let mut focus = memory("m4", "web", Some("web"));
+    focus.memory_key = Some("focus:global".into());
+    let said = super::focus_told("which session matters most to me?", &[focus]).map(|d| d.sentence);
+    assert_eq!(
+        said.as_deref(),
+        Some("You told me \u{201c}web\u{201d} matters most.")
+    );
+    let none = super::nothing_told("what did I ask you to remember?", &[]).map(|d| d.sentence);
+    assert_eq!(
+        none.as_deref(),
+        Some("You haven't asked me to remember anything about that.")
+    );
+    let name = super::nothing_told("what do I call web?", &[]).map(|d| d.sentence);
+    assert_eq!(
+        name.as_deref(),
+        Some("You haven't told me a name for that.")
+    );
+    assert!(super::nothing_told("what are my sessions", &[]).is_none());
+}
