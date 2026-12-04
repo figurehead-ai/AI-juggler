@@ -376,7 +376,7 @@ fn ask_turn(
             .chain(memory.iter().map(|m| m.key.clone()))
             .collect();
         let storage = state.storage.lock().map_err(|_| AppError::StatePoisoned)?;
-        super::memory::rows_for(&storage, &keys)
+        super::memory::about_named(super::memory::rows_for(&storage, &keys), asked)
     } else {
         Vec::new()
     };

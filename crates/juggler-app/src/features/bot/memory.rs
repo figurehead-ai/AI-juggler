@@ -470,6 +470,43 @@ pub fn rows_for(storage: &juggler_core::storage::Storage, keys: &[String]) -> Ve
         .collect()
 }
 
+/// The words that ask for the user's own name for a record.
+const NAME_CUES: &[&str] = &[
+    "what do i call",
+    "what did i call",
+    "my name for",
+    "wie nenne ich",
+];
+
+/// AJ-E3819 R8 (0.5.5's accuracy round: "what do I call web?" was
+/// answered "You call web the payments agent", the user's name for api):
+/// a question naming the record it asks about gets only the memories
+/// about that record. A question asking for the user's name for a record
+/// they gave none gets no memory at all, so no other record's name can be
+/// said as this one's.
+#[must_use]
+pub fn about_named(rows: Vec<BotRowInfo>, question: &str) -> Vec<BotRowInfo> {
+    let lower = question.to_lowercase();
+    let said = super::check::words(&lower);
+    let named = |about: &str| {
+        let about = about.to_lowercase();
+        let words = super::check::words(&about);
+        !words.is_empty() && said.windows(words.len()).any(|w| w == words.as_slice())
+    };
+    let about_this: Vec<&BotRowInfo> = rows
+        .iter()
+        .filter(|r| r.about.as_deref().is_some_and(named))
+        .collect();
+    if !about_this.is_empty() {
+        let keep: Vec<String> = about_this.iter().map(|r| r.id.clone()).collect();
+        return rows.into_iter().filter(|r| keep.contains(&r.id)).collect();
+    }
+    if NAME_CUES.iter().any(|cue| lower.contains(cue)) {
+        return Vec::new();
+    }
+    rows
+}
+
 /// A memory as it stands now, by its subject key, or by its random subject
 /// id written `subject:<id>` (a kept turn's memory row); `None`: forgotten.
 #[must_use]
@@ -536,3 +573,7 @@ pub fn forget(state: &Arc<AppState>, key: &str) -> AppResult<()> {
     crate::features::ai::memory::forget(state, key, &Actor::User)?;
     Ok(())
 }
+
+#[cfg(test)]
+#[path = "memory_tests.rs"]
+mod tests;

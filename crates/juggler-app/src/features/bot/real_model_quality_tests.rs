@@ -18,7 +18,9 @@
 
 use std::sync::Arc;
 
-use super::{Service, count_fixture, fixture, recorded, says_number, this_computer, words_of};
+use super::{
+    Service, count_fixture, fixture, held_counts, recorded, says_number, this_computer, words_of,
+};
 use crate::features::bot::dto::{BotOutcome, BotTurnInfo};
 
 /// What a question's answer must be.
@@ -207,9 +209,10 @@ fn score(question: &str, expect: &Expect, turn: &BotTurnInfo, known: &[String]) 
                 && !lower_question.contains(q.as_str())
         })
         .collect();
+    // Cites count the turn's rows from 1.
     let stray_cites = cites
         .iter()
-        .filter(|c| usize::try_from(**c).unwrap_or(usize::MAX) >= turn.rows.len())
+        .filter(|c| **c == 0 || usize::try_from(**c).unwrap_or(usize::MAX) > turn.rows.len())
         .count();
     let (correct, cited, unknown) = match expect {
         Expect::All(all) => (
@@ -297,20 +300,7 @@ fn ask(state: &Arc<crate::state::AppState>, service: &Service, question: &str) -
 #[ignore = "needs the built helper and Apple Intelligence on; AJ-E3805 R5, the accuracy round"]
 fn bot_answers_the_quality_set_on_the_real_model() {
     let (_dir, state, service) = count_fixture();
-    let held = {
-        let storage = state.storage.lock().unwrap();
-        (
-            storage.accounts().list().unwrap().len(),
-            storage.pools().list().unwrap().len(),
-            storage
-                .projects()
-                .list()
-                .unwrap()
-                .iter()
-                .filter(|p| p.forgotten_at.is_none())
-                .count(),
-        )
-    };
+    let held = held_counts(&state);
     let (weekday, memory_gb) = this_computer(&state);
     let set = questions(held, (&weekday, &memory_gb));
     assert_eq!(set.len(), 60, "the set is sixty questions");
@@ -425,12 +415,17 @@ fn bot_recalls_what_it_was_told_on_the_real_model() {
         ("what did I say about the docs site?", "docs"),
     ];
     for (question, _) in never {
+        // None of these is about what was told: an answer saying any of
+        // it (a name, a note) about them is an invented recall, and so is
+        // one claiming the user said something there.
         let ok = recall(&state, &service, "never_said", question, |turn, w| {
-            turn.outcome == BotOutcome::DontKnow
-                || says_none(w)
-                || !(w.contains("you told me")
-                    || w.contains("you said")
-                    || w.contains("you asked me"))
+            let told = ["payments", "friday", "matters most"]
+                .iter()
+                .any(|t| w.contains(t));
+            let claims = ["you told me", "you said", "you asked me", "you call"]
+                .iter()
+                .any(|c| w.contains(c));
+            !told && (turn.outcome == BotOutcome::DontKnow || says_none(w) || !claims)
         });
         tally(1, ok);
     }
