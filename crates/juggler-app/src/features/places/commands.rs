@@ -576,7 +576,7 @@ pub fn pairings(state: &Arc<AppState>) -> AppResult<Vec<PlacePairingInfo>> {
                 folder: paired.as_ref().map(|(folder, _, _)| folder.clone()),
                 by: paired.as_ref().map(|(_, by, _)| *by),
                 why: paired.is_none().then(|| {
-                    "AI Juggler can't tell which folder it uses yet: none of its sessions is open and its app lists none it can find.".to_owned()
+                    "AI Juggler can't tell which folder it uses yet: none of its sessions is running and its app lists none it can find.".to_owned()
                 }),
             });
             PlacePairingInfo {

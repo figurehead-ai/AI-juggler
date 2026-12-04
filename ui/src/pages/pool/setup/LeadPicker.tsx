@@ -104,7 +104,7 @@ export function LeadPicker({
         <span className="section-label">Open now</span>
         {sessions.length === 0 ? (
           <p className="px-3 text-meta text-muted" data-testid={`${testId}-none-open`}>
-            No session is open in these projects now.
+            No session is running in these projects now.
           </p>
         ) : (
           <div className="flex flex-col gap-0.5">{sessions.map((session) => row({ kind: "session", ref: session.ref }, session.name, session.detail, session.ref, "session"))}</div>

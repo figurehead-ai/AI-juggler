@@ -8,6 +8,13 @@ import { sessionsCount, sessionsWords } from "./session-count-words";
  * attribute after one (`ref={…} open`). */
 const COUNT_OPEN = /(\$\{[^}]+\}|(?<!=)\{[^}]+\}|\b\d+) open\b(?!\s*=)|[Nn]othing open|[Nn]one open|[Nn]o session open|(?:\$\{[^}]+\}|\b\d+) sessions are[`"'}\s]*open\b(?!\s+in\b)/g;
 
+/** J37 (0.5.5): a session said to be "open" in a sentence ("None of its
+ * sessions is open", "No session is open in these projects now",
+ * "Everything on it is open now"): open means a running App, sessions
+ * run. Open in an App is a place and stays ("1 session is open in it",
+ * "sessions are open in Claude app"). */
+const SESSION_OPEN = /\b(?:sessions? (?:is|are)|[Ee]verything (?:on it|here|there) is) open\b(?!\s+in (?:it\b|its app\b|the app\b|an? app\b|[A-Z]))/g;
+
 const of = (...states: ("working" | "idle" | "asks_you" | "done_review" | "ended")[]) => states.map((state) => ({ state }));
 
 describe("H12 session counts", () => {
@@ -39,6 +46,20 @@ describe("H12 session counts", () => {
     expect(hits('<dialog ref={dialogRef} open aria-modal="true">')).toEqual([]);
   });
 
+  it("J37: the guard catches a session said to be open, and no place", () => {
+    const hits = (line: string) => [...line.matchAll(SESSION_OPEN)].map((match) => match[0]);
+    expect(hits('titleNoneOpen: "Your team is drawn. None of its sessions is open.",')).toEqual(["sessions is open"]);
+    expect(hits("No session is open in these projects now.")).toEqual(["session is open"]);
+    expect(hits('empty={"Everything on it is open now."}')).toEqual(["Everything on it is open"]);
+    expect(hits("Everything here is open now.")).toEqual(["Everything here is open"]);
+    expect(hits("2 sessions are open")).toEqual(["sessions are open"]);
+    // Open in an App is a place.
+    expect(hits("1 session is open in it, none working.")).toEqual([]);
+    expect(hits("3 sessions are open in Claude app · Work")).toEqual([]);
+    expect(hits("None of its sessions is running: they show here as they start.")).toEqual([]);
+    expect(hits("No session is running in these projects now.")).toEqual([]);
+  });
+
   it("no source writes a count as \"N open\", \"Nothing open\" or \"None open\"", () => {
     const sources = import.meta.glob<string>("../**/*.{ts,tsx}", { query: "?raw", import: "default", eager: true });
     const offenders: string[] = [];
@@ -49,6 +70,7 @@ describe("H12 session counts", () => {
       const lines = text.split("\n").filter((line) => !/^\s*(\*|\/\/|\/\*|\{\/\*)/.test(line) && !/task/i.test(line));
       for (const line of lines) {
         for (const match of line.matchAll(COUNT_OPEN)) offenders.push(`${path}: ${match[0]}`);
+        for (const match of line.matchAll(SESSION_OPEN)) offenders.push(`${path}: ${match[0]}`);
       }
     }
     expect(offenders).toEqual([]);

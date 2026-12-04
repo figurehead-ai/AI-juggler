@@ -303,7 +303,7 @@ function AccountOverview({
           </Section>
         )}
         <Section title="Last used" icon={<IconHistory />} actions={items.length > open.length + recent.length ? <MoreLink label="All sessions" onOpen={() => showTab("sessions")} testId="account-all-sessions" /> : undefined} testId="account-recent">
-          <RowList rows={rows(recent)} empty={items.length === 0 ? "No sessions on it yet." : "Everything on it is open now."} within="account" />
+          <RowList rows={rows(recent)} empty={items.length === 0 ? "No sessions on it yet." : "Every session on it is running now."} within="account" />
         </Section>
       </div>
       {items.length > 0 && (

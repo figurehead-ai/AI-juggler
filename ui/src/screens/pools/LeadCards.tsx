@@ -53,7 +53,7 @@ export function LeadCards({
         {label("Open now")}
         {sessions.length === 0 ? (
           <p className="text-meta text-muted @xl:col-span-2" data-testid={`${testId}-none-open`}>
-            No session is open in these projects now.
+            No session is running in these projects now.
           </p>
         ) : (
           sessions.map((session) => (
