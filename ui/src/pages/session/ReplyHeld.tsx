@@ -97,29 +97,34 @@ export function ReplyHeld({
     );
   }
   return (
-    <div className="flex flex-col gap-2.5 rounded-xl bg-surface-2 px-4 py-3" data-testid="reply-held" data-held={held.kind}>
-      <p className="text-meta leading-snug text-ink-2" data-testid="reply-held-why">
-        {held.why}
-      </p>
-      {(goTo || canContinue) && (
-        <div className="flex flex-wrap items-center gap-2">
-          {goTo && (
-            <Button size="sm" variant="secondary" onClick={go} data-testid="reply-held-go-to">
-              <IconGoTo width={14} height={14} aria-hidden="true" />
-              {held.goTo}
-            </Button>
-          )}
-          {canContinue && (
-            <Button size="sm" variant="ghost" onClick={onContinue} title="Switch account…, the CLI Apps first" data-testid="reply-held-continue">
-              <IconStateHandover width={14} height={14} aria-hidden="true" />
-              Continue here…
-            </Button>
-          )}
-        </div>
-      )}
+    // J32 (0.5.5): compact, so the turns above keep their room: why and
+    // the buttons on one line where they fit, "What does this mean?" under.
+    <div className="flex flex-col gap-1.5 rounded-xl bg-surface-2 px-4 py-2.5" data-testid="reply-held" data-held={held.kind}>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <p className="min-w-0 flex-1 basis-64 text-meta leading-snug text-ink-2" data-testid="reply-held-why">
+          {held.why}
+        </p>
+        {(goTo || canContinue) && (
+          <div className="flex flex-wrap items-center gap-2">
+            {goTo && (
+              // The header's own words for the same action (J32).
+              <Button size="sm" variant="secondary" onClick={go} data-testid="reply-held-go-to">
+                <IconGoTo width={14} height={14} aria-hidden="true" />
+                Go to it
+              </Button>
+            )}
+            {canContinue && (
+              <Button size="sm" variant="ghost" onClick={onContinue} title="Switch account…, the CLI Apps first" data-testid="reply-held-continue">
+                <IconStateHandover width={14} height={14} aria-hidden="true" />
+                Continue here…
+              </Button>
+            )}
+          </div>
+        )}
+      </div>
       {words !== "" && goTo && (
         <output className="block text-label text-muted" data-testid="reply-held-copied">
-          {copied ? "What you typed is copied: paste it there with ⌘V." : "Go to copies what you typed, to paste there."}
+          {copied ? "What you typed is copied: paste it there with ⌘V." : "Go to it copies what you typed, to paste there."}
         </output>
       )}
       <Explain tips={held.tips} guide={HELD_GUIDE} testId="reply-held-explain" />

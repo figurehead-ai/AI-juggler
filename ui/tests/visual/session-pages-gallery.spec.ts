@@ -64,6 +64,14 @@ async function shoot(page: Page, dir: string, name: string, theme: string, size:
   expect(bad.map((v) => `${v.id}: ${v.nodes[0]?.target}`), `axe on ${name}`).toEqual([]);
 }
 
+/** J32, J34 (0.5.5): the turns keep a usable room at every size (22 px
+ * at 2000×1100 and 200 % zoom before): the question card and the reply
+ * area under them scroll first. */
+async function turnsKeepTheirRoom(page: Page) {
+  const turns = await page.getByTestId("last-messages-scroll").boundingBox();
+  expect(turns?.height ?? 0, "the conversation's turns keep their room").toBeGreaterThanOrEqual(120);
+}
+
 /** An outside session's page, from its row in the list (a click opens it
  * here; its ↗ goes to its app). */
 async function openConversation(page: Page, title: string) {
@@ -112,6 +120,7 @@ for (const theme of ["dark", "light"] as const) {
       await scroll.evaluate((box) => (box.scrollTop = box.scrollHeight));
       await expect(page.locator("[data-testid='last-turn'][data-asks='true']")).toBeInViewport();
       await expect(page.getByTestId("session-go-to")).toBeVisible();
+      await turnsKeepTheirRoom(page);
       await shoot(page, PAGES, "outside-asks", theme, size);
     });
 
@@ -120,6 +129,7 @@ for (const theme of ["dark", "light"] as const) {
       await openConversation(page, "Add pagination to the orders endpoint with page");
       await expect(page.getByTestId("last-messages-working")).toContainText("Codex is working");
       await expect(page.getByTestId("page-tab-usage")).toBeVisible();
+      await turnsKeepTheirRoom(page);
       await shoot(page, PAGES, "outside-working", theme, size);
     });
   }

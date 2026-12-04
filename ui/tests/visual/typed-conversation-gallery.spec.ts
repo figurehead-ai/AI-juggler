@@ -254,8 +254,15 @@ for (const theme of ["dark", "light"] as const) {
     await open(page, theme, 1280, HELD);
     const held = page.getByTestId("reply-held");
     await expect(held).toHaveAttribute("data-held", "desktop");
-    await expect(page.getByTestId("reply-held-go-to")).toHaveText(/^Go to /);
+    // J32 (0.5.5): the header's words for the same action, Go to it's hint
+    // in "What does this mean?" (no line of its own above), and the choice
+    // compact: the turns keep most of the card at 1280×800.
+    await expect(page.getByTestId("reply-held-go-to")).toHaveText("Go to it");
     await expect(page.getByTestId("reply-held-continue")).toHaveText("Continue here…");
+    await expect(page.getByTestId("last-messages-answer")).toHaveCount(0);
+    const card = (await page.getByTestId("last-messages").boundingBox())!.height;
+    const area = (await page.getByTestId("last-messages-foot").boundingBox())!.height;
+    expect(area, "the reply area's share of the card").toBeLessThanOrEqual(card * 0.25);
     await page.getByTestId("last-messages-scroll").evaluate((box) => (box.scrollTop = box.scrollHeight));
     await shoot(page, `reply-held-${theme}`);
     await page.getByTestId("reply-held-explain").locator("button").first().click();

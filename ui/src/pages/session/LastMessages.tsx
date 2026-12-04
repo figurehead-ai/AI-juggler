@@ -172,12 +172,16 @@ function Foot({ chat, model, speaker, onGoTo }: { chat: FeedState; model: Sessio
   // the choice under it doesn't say so again (one place says where).
   const answeredAbove = model.live && model.state.asks && onGoTo !== undefined && appWords(model.places[0], model.tool) !== null;
   return (
-    <>
+    // J32, J34 (0.5.5): the turns keep their room. The question card and
+    // the reply area take what they need up to what the turns leave
+    // (`Body`'s floor), then scroll here, never squeezing the turns to a
+    // sliver (22 px at 2000×1100 and 200 % zoom).
+    <div className="flex min-h-0 shrink flex-col overflow-y-auto" data-testid="last-messages-foot">
       <Bottom chat={chat} model={model} speaker={speaker} onGoTo={onGoTo} />
       {/* AJ-E3404: a session AI Juggler can't send to (one it didn't
           start too) has its choice in the same spot. */}
       <ReplyArea className="mx-auto w-full max-w-[800px] px-5 pb-4 pt-2" sessionId={model.sessionId} model={model} onGoTo={onGoTo} answeredAbove={answeredAbove} speaker={speaker} stateKey={`${model.live}:${model.state.working}:${model.state.asks}:${model.state.words}`} />
-    </>
+    </div>
   );
 }
 
@@ -227,7 +231,9 @@ function Body({ chat, model, speaker, onShowEarlier, onRetry, asker, scroller, f
   };
   for (let index = win.from; index < win.to; index += 1) draw(index);
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col">
+    // J34: a floor for the turns (about five lines), so the question card
+    // and the reply area under them scroll before the turns go.
+    <div className="relative flex min-h-32 flex-1 flex-col" data-testid="last-messages-body">
       {chat.banner && BANNER[chat.banner] && (
         <p className={"border-b border-hairline bg-surface-2 px-5 py-2 " + META} role="status" data-testid="last-messages-banner" data-banner={chat.banner}>
           {BANNER[chat.banner]}
@@ -332,11 +338,11 @@ function Bottom({ chat, model, speaker, onGoTo }: { chat: FeedState; model: Sess
   if (!model.live) return null;
   const place = model.places[0];
   const app = appWords(place, model.tool);
-  // "Answer it" only while it asks (the backlog: a working session's
-  // page said "Answer it in ChatGPT" with nothing to answer).
-  const answer = app ? (
+  // Said only while it asks (the backlog: a working session's page said
+  // "Answer it in ChatGPT" with nothing to answer).
+  const answer = app && model.state.asks ? (
     <p className={META} data-testid="last-messages-answer">
-      {model.state.asks ? `Answer it in ${app}. ` : ""}Go to it brings {place?.label || app} to the front
+      Answer it in {app}. Go to it brings {place?.label || app} to the front
       {picksInSidebar(place, model.tool) ? "; if another session is showing there, pick this one in its sidebar." : "."}
     </p>
   ) : null;
@@ -371,19 +377,20 @@ function Bottom({ chat, model, speaker, onGoTo }: { chat: FeedState; model: Sess
       </div>
     );
   }
+  // J32 (0.5.5): not asking, Go to it's hint isn't said here: the header
+  // has Go to it, and the reply area's choice has it with its hint in
+  // "What does this mean?". Only the working line stays.
+  if (!model.state.working) return null;
   return (
-    <div className="border-t border-hairline px-5 py-3" data-testid={model.state.working ? "last-messages-working" : "last-messages-open"}>
+    <div className="border-t border-hairline px-5 py-3" data-testid="last-messages-working">
       <div className="mx-auto flex w-full max-w-[760px] flex-col gap-1">
-        {model.state.working && (
-          // AJ-E3611 (D-117 rule 6): working is the calm picture (L0): a
-          // teal dot that breathes as it arrives, then holds still; the
-          // words in ink-2. Nothing loops while it runs.
-          <p className="inline-flex items-center gap-2 text-body font-medium text-ink-2" role="status">
-            <span aria-hidden="true" className="dot-live size-1.5 rounded-full bg-live" />
-            {speaker} is working
-          </p>
-        )}
-        {answer}
+        {/* AJ-E3611 (D-117 rule 6): working is the calm picture (L0): a
+            teal dot that breathes as it arrives, then holds still; the
+            words in ink-2. Nothing loops while it runs. */}
+        <p className="inline-flex items-center gap-2 text-body font-medium text-ink-2" role="status">
+          <span aria-hidden="true" className="dot-live size-1.5 rounded-full bg-live" />
+          {speaker} is working
+        </p>
       </div>
     </div>
   );
