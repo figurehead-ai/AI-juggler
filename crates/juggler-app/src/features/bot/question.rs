@@ -586,7 +586,42 @@ const STATE_CUES: &[(&[&str], &[BotState])] = &[
     ),
     // 0.5.2 G45: open, between turns (the rail's Idle).
     (&["idle", "inaktiv", "leerlauf"], &[BotState::Idle]),
+    // 0.5.5 (the accuracy round: "which sessions are open right now" and
+    // "which task is ready" matched "open" and "ready" as names): an open
+    // session is one not ended; a ready task is Ready.
+    (
+        &["open", "offen", "offene", "offenen"],
+        &[
+            BotState::Working,
+            BotState::AsksYou,
+            BotState::Stuck,
+            BotState::Limit,
+            BotState::Idle,
+        ],
+    ),
+    (&["ready", "bereit"], &[BotState::Ready]),
 ];
+
+/// 0.5.5: words of an order ("which session started first"), never a
+/// record's name.
+const ORDER_WORDS: &[&str] = &[
+    "first", "earliest", "oldest", "newest", "latest", "recently", "recent", "started", "last",
+    "zuerst", "zuletzt", "neueste", "älteste",
+];
+
+/// 0.5.5: "list my pools": a list of a kind, nothing narrowing it, is
+/// code's whole list (the count's), so every one is named and no other
+/// kind is (the round listed tasks for pools, and two of three tasks).
+fn asks_list(words: &[String], reading: &Reading) -> bool {
+    let first = words.first().map(String::as_str);
+    let lists = first == Some("list")
+        || (first == Some("show") && words.iter().any(|w| w == "all" || w == "every"));
+    lists
+        && reading.subject.is_empty()
+        && reading.states.is_empty()
+        && reading.when == When::Any
+        && crate::features::ai::kinds::asked(words).len() == 1
+}
 
 /// AJ-E3829: words asking the time or the date.
 const NOW_WORDS: &[&str] = &[
@@ -1172,6 +1207,7 @@ pub fn read(text: &str) -> Reading {
             "tests", "test", "long", "lange", "much", "most", "meisten", "did", "dauer",
             "duration", "else", "sonst",
         ])
+        .chain(ORDER_WORDS.iter().copied())
         .chain(QUESTION_WORDS.iter().copied())
         .chain(USAGE_WORDS.iter().copied())
         .collect();
@@ -1184,7 +1220,8 @@ pub fn read(text: &str) -> Reading {
         .cloned()
         .collect();
     read_environment(&mut reading, &words, text);
-    reading.count = !reading.environment && asks_count(&words, &lower);
+    reading.count =
+        !reading.environment && (asks_count(&words, &lower) || asks_list(&words, &reading));
     let asks_anything = !reading.states.is_empty()
         || reading.kinds.any()
         || reading.when != When::Any
@@ -1222,6 +1259,29 @@ pub fn read(text: &str) -> Reading {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 0.5.5's round: "open" and "ready" are states, an order word is no
+    /// name, and "list my pools" is code's whole list.
+    #[test]
+    fn open_ready_order_and_list_are_read_by_code() {
+        let open = read("which sessions are open right now");
+        assert!(
+            open.states.contains(&BotState::Working) && open.states.contains(&BotState::AsksYou)
+        );
+        assert!(!open.states.contains(&BotState::Ended));
+        assert!(open.subject.is_empty(), "{:?}", open.subject);
+        let ready = read("which task is ready");
+        assert_eq!(ready.states, vec![BotState::Ready]);
+        assert!(ready.subject.is_empty());
+        assert!(read("which session started first").subject.is_empty());
+        assert!(read("list my pools").count);
+        assert!(read("list my tasks").count);
+        assert!(
+            !read("list the tasks in web").count,
+            "narrowed: not the whole list"
+        );
+        assert!(!read("which pools are there").count);
+    }
 
     /// 0.5.2 G16: a question is a follow-up only when its words point back
     /// at the conversation; "3+5" after a question about sessions isn't.

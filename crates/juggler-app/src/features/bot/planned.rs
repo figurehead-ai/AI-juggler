@@ -315,6 +315,16 @@ pub fn plan(question: &str, reading: &Reading, chips: &[Issued]) -> Option<Plan>
     {
         return None;
     }
+    // 0.5.5: a question code answers itself from the records (where a
+    // session is, which started first, what changed last, a pool's tasks)
+    // reads nothing more and is never counted (the round counted "which
+    // project is api in?" as "how many projects").
+    if chips.is_empty()
+        && reading.lang == super::dto::BotLang::En
+        && super::direct::shaped(question)
+    {
+        return Some(Plan::default());
+    }
     let mut calls: Vec<Call> = Vec::new();
     let mut push = |tool: &'static str, args: Value| calls.push(Call { tool, args });
     for call in chip_reads(chips) {

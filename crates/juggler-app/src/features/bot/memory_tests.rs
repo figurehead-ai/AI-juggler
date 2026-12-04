@@ -41,3 +41,42 @@ fn a_name_for_one_record_is_never_offered_as_anothers() {
         ["m3"]
     );
 }
+
+/// 0.5.5's round: "when do I review pull requests?" finds the user's note
+/// "I review pull requests on Fridays" (two of its words or more); a
+/// question sharing none, or one word only, finds nothing.
+#[test]
+fn a_note_is_found_by_the_words_it_shares_with_the_question() {
+    #![allow(clippy::unwrap_used, reason = "a test: a failed step fails the test")]
+    let storage = juggler_core::storage::Storage::open_in_memory().unwrap();
+    storage
+        .raw_conn()
+        .execute(
+            "INSERT INTO memory_records (id, subject_key, subject_id, version, kind, scope_kind,
+                 tier, priority, authority, untrusted, source_kind, confidence, as_of_ms, text,
+                 created_ms)
+             VALUES ('m1', 'note:pr', 'sub-pr', 1, 'note', 'global', 'long', 1, 'user', 0,
+                     'settings', 1, 0, 'I review pull requests on Fridays', 0)",
+            [],
+        )
+        .unwrap();
+    let found = super::notes_matching(&storage, "when do I review pull requests?");
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].title, "I review pull requests on Fridays");
+    assert!(super::notes_matching(&storage, "what is 3+5").is_empty());
+    assert!(super::notes_matching(&storage, "what happens on Fridays?").is_empty());
+}
+
+/// 0.5.5's round: "which session matters most to me?" gets what the user
+/// said matters most, not their names or notes.
+#[test]
+fn what_matters_most_is_the_focus() {
+    let mut focus = memory("m4", "web", Some("web"));
+    focus.memory_key = Some("focus:global".into());
+    let rows = vec![memory("m1", "the payments agent", Some("api")), focus];
+    let kept = about_named(rows, "which session matters most to me?");
+    assert_eq!(
+        kept.iter().map(|r| r.id.as_str()).collect::<Vec<_>>(),
+        ["m4"]
+    );
+}

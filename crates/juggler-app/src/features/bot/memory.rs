@@ -414,6 +414,20 @@ const RECALL_CUES: &[&str] = &[
     "gemerkt",
     "gesagt",
     "wie nenne ich",
+    // 0.5.5 (the round: "which session matters most to me?" found nothing):
+    // what the user said matters most.
+    "matters most",
+    "matter most",
+    "most to me",
+    "am wichtigsten",
+];
+
+/// The words of "what matters most to me".
+const FOCUS_CUES: &[&str] = &[
+    "matters most",
+    "matter most",
+    "most to me",
+    "am wichtigsten",
 ];
 
 /// The question asks what the user told Bot (not a "Remember …" itself).
@@ -487,6 +501,21 @@ const NAME_CUES: &[&str] = &[
 #[must_use]
 pub fn about_named(rows: Vec<BotRowInfo>, question: &str) -> Vec<BotRowInfo> {
     let lower = question.to_lowercase();
+    // "Which session matters most to me?": what the user said matters.
+    if FOCUS_CUES.iter().any(|cue| lower.contains(cue)) {
+        let focus: Vec<BotRowInfo> = rows
+            .iter()
+            .filter(|r| {
+                r.memory_key
+                    .as_deref()
+                    .is_some_and(|k| k.starts_with("focus:"))
+            })
+            .cloned()
+            .collect();
+        if !focus.is_empty() {
+            return focus;
+        }
+    }
     let said = super::check::words(&lower);
     let named = |about: &str| {
         let about = about.to_lowercase();
@@ -505,6 +534,44 @@ pub fn about_named(rows: Vec<BotRowInfo>, question: &str) -> Vec<BotRowInfo> {
         return Vec::new();
     }
     rows
+}
+
+/// Words too common to tie a question to a note.
+const COMMON: &[&str] = &[
+    "what", "when", "where", "which", "does", "have", "about", "with", "that", "this", "your",
+    "from", "they", "there", "their", "will", "would", "should", "could", "were", "been",
+];
+
+/// 0.5.5 (the round: "when do I review pull requests?" found nothing,
+/// though the user had said "Remember: I review pull requests on
+/// Fridays"): the user's own notes that share two of the question's words
+/// (four letters or more, none of the commonest), as citable records. Only
+/// notes: a name for a record is found by its record's name.
+#[must_use]
+pub fn notes_matching(storage: &juggler_core::storage::Storage, question: &str) -> Vec<BotRowInfo> {
+    let content = |text: &str| -> Vec<String> {
+        super::check::words(text)
+            .into_iter()
+            .filter(|w| w.chars().count() >= 4 && !COMMON.contains(&w.as_str()))
+            .collect()
+    };
+    let asked = content(question);
+    if asked.len() < 2 {
+        return Vec::new();
+    }
+    storage
+        .memory()
+        .current_of_kind(Kind::Note, None, LISTED)
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|r| !r.untrusted)
+        .filter(|r| {
+            let said = content(&r.text);
+            asked.iter().filter(|w| said.contains(w)).count() >= 2
+        })
+        .take(MEMORY_ROWS)
+        .map(|r| row_of(&r))
+        .collect()
 }
 
 /// A memory as it stands now, by its subject key, or by its random subject

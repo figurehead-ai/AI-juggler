@@ -1119,7 +1119,26 @@ pub fn answer(model: &dyn BotModel, asked: &Asked<'_>) -> Answer {
 /// computer.
 fn own_work(flag: bool, reply: &str, asked: &Asked<'_>) -> bool {
     flag && !asked.reading.environment
-        && (asked.reading.names_work() || general::says_it_will_look(reply))
+        && (names_own_work(asked) || general::says_it_will_look(reply))
+}
+
+/// Whether the question names the user's work: a kind, a state, a time,
+/// or words that are a record's (0.5.5, the accuracy round: "what is the
+/// capital of France?" named "capital" and "france", which match no
+/// record, and the model's about-their-work flag sent it to the records:
+/// "Nothing matches “capital france”"; D-148's general path answers it).
+fn names_own_work(asked: &Asked<'_>) -> bool {
+    let reading = asked.reading;
+    if reading.names_work() && reading.subject.is_empty() {
+        return true;
+    }
+    let beyond_subject = Reading {
+        subject: Vec::new(),
+        ..reading.clone()
+    };
+    beyond_subject.names_work()
+        || (!reading.subject.is_empty()
+            && look_up(reading, asked.world, asked.scope).unknown != Some(BotUnknown::NothingFound))
 }
 
 /// D-160: a reply states a fact of now or this computer the facts don't
@@ -1318,9 +1337,7 @@ fn direct_answer(model: &dyn BotModel, asked: &Asked<'_>, answer: &mut Answer) -
         return false;
     }
     let lang = asked.reading.lang;
-    let Some(direct) = super::direct::when_last(asked.question, asked.world, lang)
-        .or_else(|| super::direct::find_named(asked.question, asked.world, lang))
-    else {
+    let Some(direct) = super::direct::any(asked.question, asked.world, lang) else {
         return false;
     };
     let found = Found {

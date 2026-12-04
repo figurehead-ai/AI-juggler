@@ -203,9 +203,293 @@ pub fn find_named(question: &str, world: &World, lang: BotLang) -> Option<Direct
     })
 }
 
+/// A session's own name, its first words before the " · " the naming
+/// rule adds ("web · started 10:20 PM" is "web").
+fn short_name(row: &BotRowInfo) -> String {
+    row.title
+        .split(" \u{b7} ")
+        .next()
+        .unwrap_or_default()
+        .trim()
+        .to_lowercase()
+}
+
+/// The session or task a question names by its own name, its project's
+/// or its words (the first whole-word match; none when two differ).
+fn named_record<'w>(question: &str, world: &'w World) -> Option<&'w BotRowInfo> {
+    let said = super::check::words(question);
+    let says = |name: &str| {
+        let name = super::check::words(name);
+        !name.is_empty() && said.windows(name.len()).any(|w| w == name.as_slice())
+    };
+    let mut hits = world
+        .sessions
+        .iter()
+        .chain(&world.tasks)
+        .filter(|r| !r.name_hidden)
+        .filter(|r| says(&short_name(r)) || says(&r.title));
+    let first = hits.next()?;
+    hits.all(|r| std::ptr::eq(r, first) || r.title == first.title)
+        .then_some(first)
+}
+
+/// The place a where-question asks ("what branch is web on": `branch`).
+fn place_shape(question: &str) -> Option<&'static str> {
+    let lower = question.trim().to_lowercase();
+    if !(lower.starts_with("what ") || lower.starts_with("which ")) || lower.contains(" most ") {
+        return None;
+    }
+    let said = super::check::words(&lower);
+    let ends = said.last().is_some_and(|w| w == "on" || w == "in");
+    match said.get(1).map(String::as_str) {
+        Some("branch") => Some("branch"),
+        Some("project") if ends => Some("project"),
+        Some("pool") if ends => Some("pool"),
+        _ => None,
+    }
+}
+
+/// Whether an order question asks for the first (`Some(true)`) or the
+/// last (`Some(false)`) started.
+fn order_shape(question: &str) -> Option<bool> {
+    let lower = question.trim().to_lowercase();
+    if lower.starts_with("when") {
+        return None;
+    }
+    let said = super::check::words(&lower);
+    let has = |w: &str| said.iter().any(|x| x == w);
+    let first = has("first") || has("earliest") || has("oldest");
+    let last = has("recently") || has("newest") || has("latest") || (has("started") && has("last"));
+    (first != last && (has("started") || has("newest") || has("oldest") || has("latest")))
+        .then_some(first)
+}
+
+fn changed_shape(question: &str) -> bool {
+    let lower = question.trim().to_lowercase();
+    lower.starts_with("what")
+        && lower.contains("changed")
+        && (lower.contains("recently") || lower.contains("last") || lower.contains("latest"))
+        && kind_of(question).is_none()
+}
+
+fn most_shape(question: &str) -> bool {
+    let lower = question.to_lowercase();
+    lower.contains("pool") && lower.contains("most task")
+}
+
+fn contents_shape(question: &str) -> bool {
+    let lower = question.trim().to_lowercase();
+    (lower.starts_with("what's in") || lower.starts_with("what is in")) && lower.contains("pool")
+}
+
+/// Whether code answers `question` itself by its shape (the planned path
+/// then reads nothing for it and never counts it; English only).
+#[must_use]
+pub fn shaped(question: &str) -> bool {
+    place_shape(question).is_some()
+        || (order_shape(question).is_some() && kind_of(question).is_some())
+        || changed_shape(question)
+        || most_shape(question)
+        || contents_shape(question)
+}
+
+/// 0.5.5 (the accuracy round): "what branch is web on", "which project is
+/// api in", "which pool is “Sign the build” in": where a named session or
+/// task is, from its row.
+#[must_use]
+pub fn place_of(question: &str, world: &World, lang: BotLang) -> Option<Direct> {
+    if lang != BotLang::En {
+        return None;
+    }
+    let (place, what): (&str, fn(&BotRowInfo) -> Option<&String>) = match place_shape(question)? {
+        "branch" => ("on branch", |r| r.branch.as_ref()),
+        "project" => ("in project", |r| r.project.as_ref()),
+        _ => ("in pool", |r| r.pool.as_ref()),
+    };
+    let row = named_record(question, world)?;
+    let sentence = match what(row) {
+        Some(at) => format!(
+            "\u{201c}{}\u{201d} is {place} \u{201c}{at}\u{201d}.",
+            row.title
+        ),
+        None => format!(
+            "AI Juggler records no {} for \u{201c}{}\u{201d}.",
+            place.trim_start_matches("in ").trim_start_matches("on "),
+            row.title
+        ),
+    };
+    Some(Direct {
+        rows: vec![row.clone()],
+        sentence,
+    })
+}
+
+/// 0.5.5: "which session started first", "… most recently", "the newest
+/// session": the kind's first or last started (a session's start, a
+/// task's or pool's last change), said with its time.
+#[must_use]
+pub fn started_order(question: &str, world: &World, lang: BotLang) -> Option<Direct> {
+    if lang != BotLang::En {
+        return None;
+    }
+    let first = order_shape(question)?;
+    let kind = kind_of(question)?;
+    let rows = rows_of(world, kind)?;
+    let at = |r: &BotRowInfo| r.started_ms.or_else(|| last_change(r, world));
+    let timed = rows
+        .iter()
+        .filter(|r| !r.name_hidden)
+        .filter_map(|r| at(r).map(|t| (t, r)));
+    let pick = if first {
+        timed.min_by_key(|(t, _)| *t)
+    } else {
+        timed.max_by_key(|(t, _)| *t)
+    };
+    let (t, row) = match pick {
+        Some(found) => found,
+        None => {
+            return Some(Direct {
+                rows: Vec::new(),
+                sentence: format!("You have no {}.", noun(kind, true)),
+            });
+        }
+    };
+    let verb = if kind == Kind::Session {
+        "started"
+    } else {
+        "changed"
+    };
+    Some(Direct {
+        rows: vec![row.clone()],
+        sentence: format!(
+            "\u{201c}{}\u{201d} {verb} {}, at {}.",
+            row.title,
+            if first { "first" } else { "last" },
+            time_words(t, world.now_ms)
+        ),
+    })
+}
+
+/// 0.5.5: "what changed most recently", "what changed last": the newest
+/// change of any session, task or pool, with its time.
+#[must_use]
+pub fn changed_last(question: &str, world: &World, lang: BotLang) -> Option<Direct> {
+    if lang != BotLang::En || !changed_shape(question) {
+        return None;
+    }
+    let newest = world
+        .sessions
+        .iter()
+        .chain(&world.tasks)
+        .chain(&world.pools)
+        .filter(|r| !r.name_hidden && !r.title.trim().is_empty())
+        .filter_map(|r| last_change(r, world).map(|at| (at, r)))
+        .max_by_key(|(at, _)| *at);
+    Some(match newest {
+        None => Direct {
+            rows: Vec::new(),
+            sentence: "Nothing has a change AI Juggler records.".to_owned(),
+        },
+        Some((at, row)) => Direct {
+            rows: vec![row.clone()],
+            sentence: format!(
+                "\u{201c}{}\u{201d} changed last, at {}.",
+                row.title,
+                time_words(at, world.now_ms)
+            ),
+        },
+    })
+}
+
+/// A pool's tasks.
+fn tasks_of<'w>(pool: &BotRowInfo, world: &'w World) -> Vec<&'w BotRowInfo> {
+    world
+        .tasks
+        .iter()
+        .filter(|t| t.pool_id.as_deref() == Some(pool.id.as_str()) && !t.name_hidden)
+        .collect()
+}
+
+fn listed_names(rows: &[&BotRowInfo]) -> String {
+    let names: Vec<String> = rows
+        .iter()
+        .map(|r| format!("\u{201c}{}\u{201d}", r.title))
+        .collect();
+    match names.as_slice() {
+        [] => String::new(),
+        [one] => one.clone(),
+        [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
+    }
+}
+
+/// 0.5.5: "which pool has the most tasks": counted by code from the
+/// tasks' pools.
+#[must_use]
+pub fn most_tasks(question: &str, world: &World, lang: BotLang) -> Option<Direct> {
+    if lang != BotLang::En || !most_shape(question) {
+        return None;
+    }
+    let best = world
+        .pools
+        .iter()
+        .filter(|p| !p.name_hidden)
+        .map(|p| (tasks_of(p, world).len(), p))
+        .max_by_key(|(n, _)| *n);
+    Some(match best {
+        Some((n, pool)) if n > 0 => Direct {
+            rows: vec![pool.clone()],
+            sentence: format!("\u{201c}{}\u{201d} has the most tasks: {n}.", pool.title),
+        },
+        _ => Direct {
+            rows: Vec::new(),
+            sentence: "None of your pools has a task.".to_owned(),
+        },
+    })
+}
+
+/// 0.5.5: "what's in the Release pool": the named pool's tasks, every one.
+#[must_use]
+pub fn pool_contents(question: &str, world: &World, lang: BotLang) -> Option<Direct> {
+    if lang != BotLang::En || !contents_shape(question) {
+        return None;
+    }
+    let said = super::check::words(&question.to_lowercase());
+    let pool = world.pools.iter().filter(|p| !p.name_hidden).find(|p| {
+        let name = super::check::words(&p.title);
+        !name.is_empty() && said.windows(name.len()).any(|w| w == name.as_slice())
+    })?;
+    let tasks = tasks_of(pool, world);
+    let sentence = if tasks.is_empty() {
+        format!("\u{201c}{}\u{201d} holds no task.", pool.title)
+    } else {
+        format!(
+            "\u{201c}{}\u{201d} holds {} {}: {}.",
+            pool.title,
+            tasks.len(),
+            if tasks.len() == 1 { "task" } else { "tasks" },
+            listed_names(&tasks)
+        )
+    };
+    let mut rows = vec![pool.clone()];
+    rows.extend(tasks.into_iter().cloned());
+    Some(Direct { rows, sentence })
+}
+
+/// Every direct answer, in order: the first that reads the question.
+#[must_use]
+pub fn any(question: &str, world: &World, lang: BotLang) -> Option<Direct> {
+    when_last(question, world, lang)
+        .or_else(|| find_named(question, world, lang))
+        .or_else(|| place_of(question, world, lang))
+        .or_else(|| started_order(question, world, lang))
+        .or_else(|| changed_last(question, world, lang))
+        .or_else(|| most_tasks(question, world, lang))
+        .or_else(|| pool_contents(question, world, lang))
+}
+
 /// Words a reply may join code's sentence with.
-const JOINING: [&str; 12] = [
-    "the", "a", "your", "you", "it", "was", "is", "at", "of", "in", "called", "named",
+const JOINING: [&str; 14] = [
+    "the", "a", "your", "you", "it", "was", "is", "at", "of", "in", "called", "named", "on", "has",
 ];
 
 /// The reply says code's sentence: every quoted name and time in it is
@@ -325,5 +609,98 @@ mod tests {
             one.sentence,
             "\u{201c}Release\u{201d} is the pool called \u{201c}release\u{201d}."
         );
+    }
+
+    /// 0.5.5's round: the questions code now answers itself, each from the
+    /// records, and only those by their shape.
+    #[test]
+    fn the_rounds_misses_are_answered_by_code() {
+        let now = 1_000_000_000_000;
+        let session =
+            |id: &str, title: &str, started: i64, project: &str, branch: Option<&str>| BotRowInfo {
+                started_ms: Some(started),
+                at_ms: Some(started),
+                project: Some(project.to_owned()),
+                branch: branch.map(str::to_owned),
+                ..empty_row(BotRowKind::Session, id.to_owned(), title.to_owned())
+            };
+        let mut w = world();
+        w.sessions = vec![
+            session(
+                "s-web",
+                "web \u{b7} started 10:20 PM",
+                now - 20 * 60_000,
+                "web",
+                Some("main"),
+            ),
+            session(
+                "s-api",
+                "api \u{b7} started 10:28 PM",
+                now - 12 * 60_000,
+                "api",
+                None,
+            ),
+        ];
+        w.pools.push(empty_row(
+            BotRowKind::Pool,
+            "p2".to_owned(),
+            "Team".to_owned(),
+        ));
+        let said = |d: Option<Direct>| d.map(|d| d.sentence).unwrap_or_default();
+        assert_eq!(
+            said(place_of("what branch is web on", &w, BotLang::En)),
+            "\u{201c}web \u{b7} started 10:20 PM\u{201d} is on branch \u{201c}main\u{201d}."
+        );
+        assert_eq!(
+            said(place_of("which project is api in?", &w, BotLang::En)),
+            "\u{201c}api \u{b7} started 10:28 PM\u{201d} is in project \u{201c}api\u{201d}."
+        );
+        assert!(
+            said(started_order(
+                "which session started first",
+                &w,
+                BotLang::En
+            ))
+            .starts_with("\u{201c}web")
+        );
+        assert!(
+            said(started_order(
+                "which session started most recently",
+                &w,
+                BotLang::En
+            ))
+            .starts_with("\u{201c}api")
+        );
+        assert!(
+            said(changed_last("what changed most recently", &w, BotLang::En))
+                .contains("changed last, at ")
+        );
+        assert_eq!(
+            said(most_tasks("which pool has the most tasks", &w, BotLang::En)),
+            "\u{201c}Release\u{201d} has the most tasks: 2."
+        );
+        assert_eq!(
+            said(pool_contents("what's in the Release pool", &w, BotLang::En)),
+            "\u{201c}Release\u{201d} holds 2 tasks: \u{201c}Sign the build\u{201d} and \u{201c}Write notes\u{201d}."
+        );
+        for q in [
+            "what branch is web on",
+            "which project is api in?",
+            "which session started first",
+            "what changed most recently",
+            "which pool has the most tasks",
+            "what's in the Release pool",
+        ] {
+            assert!(shaped(q), "{q}");
+        }
+        for q in [
+            "what are my sessions",
+            "which project has the most sessions",
+            "how many projects do I have",
+        ] {
+            assert!(!shaped(q), "{q}");
+        }
+        let d = place_of("what branch is web on", &w, BotLang::En).unwrap();
+        assert!(says(&d.sentence, &d));
     }
 }

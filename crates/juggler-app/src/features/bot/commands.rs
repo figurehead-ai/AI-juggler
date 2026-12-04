@@ -378,7 +378,8 @@ fn ask_turn(
         let storage = state.storage.lock().map_err(|_| AppError::StatePoisoned)?;
         super::memory::about_named(super::memory::rows_for(&storage, &keys), asked)
     } else {
-        Vec::new()
+        let storage = state.storage.lock().map_err(|_| AppError::StatePoisoned)?;
+        super::memory::notes_matching(&storage, asked)
     };
     // D-160: the facts of now and this computer, with every request.
     let environment = super::environment::Environment::gather(state, world.now_ms);
