@@ -611,7 +611,15 @@ The card now holds 17 kinds. At its widest (four-digit counts), it is about 80 t
   - The guide gained the two sections a how-to lacked: Sessions › Start a session and Moves › Make a move. Usage's Monthly caps now names its button first.
 - **The reply format is never shown.** A reply field echoed into the text ("About_their_work: I'll look in their records.") is dropped by the cleaner, sentence by sentence. The scorer fails any answer that still holds one.
 - **Code's sentence is kept when a rewording changes the kind.** "There are no sign-ins." for code's "You have no Apps to sign in." is replaced with code's sentence (`count::keeps_meaning`).
-- **Which model.** When Bot names the model it runs on, the line is code's: "I'm Bot, running on Apple's on-device model on this Mac." It never gives the system's version.
+- **Which model.** When Bot names the model it runs on, the line is code's: "I'm Bot, running on Apple's on-device model on this Mac." It never gives the system's version, also when a reply names the model in passing.
+- **Names Bot can say whole.** The runs over seeded records found answers that came back empty because a name could not be said:
+  - A "#" before a number reads as a heading, so even code's own count sentence was refused. Pull requests are "web-app PR 12", notifications "Pull request 8 in acme/web-app is closed".
+  - A subagent's session is named by its own name ("api", or "api (2 running)"), not with its start time and a colon.
+  - A move's sides are the App's name, else the folder's own name ("acc-work → acc-personal"), never a full path.
+- **Code's own figures.** Code's count sentence that names nothing may be said with its own figures ("7 of your 12 processes are stuck or left behind"). A time with minutes ("3:30 PM") and a bracketed level ("(80 % or more)") that the reads state may be said; both had been refused as made up.
+- **Lines a reply keeps.** The cleanup line leads with its number ("7 of your 12 processes to clean up"), since "some processes" was all a reply kept of the old one. The notification centre marks its latest notification.
+- **One strong section.** A how-to whose guide section matches both its verb and its page reads that section alone, so a second section can't crowd out the key step.
+- **Processes.** Which, find and when are declared not to apply to processes: what Bot holds of them is how many and how many to clean up, with no change to order by. A process has no how-to of its own; cleaning up is asked of the cleanup area.
 
 ### 6.3 The gate
 
@@ -634,6 +642,12 @@ The new kinds and areas are asked over records that are there (`bot/capability_f
 Each answer about them must name those records with those numbers, checked beside the scorer. A model-free test reads the same records by code on every push.
 
 The run on Apple's model is kept in `docs/qa/evidence/AJ-E3829/real-model-0.5.5.txt`. Each cell's line carries the answer as given.
+
+The last run on Apple's model (2026-12-04) answered all 185 cells and all 26 short questions, with no wrong kind, no record missed and no seeded record misnamed. It passed three runs in a row. Read by hand, these answers are still off, and the scorer passes them:
+- **Which and when for kinds without a newest-change read.** "Which move changed most recently?" and "When did my last move change?" are answered with the list of moves, not the newest one or its time. Accounts, Apps and projects do the same, and "Which pool changed most recently?" names tasks. Sessions, tasks and pools' "when" name the record and the time. The scorer passes a list for which and any colon for when, so it needs a newest-change read per kind and a stricter rule together.
+- **A made-up second record.** "Which pull requests were merged this week?" said "'web-app PR 7' and another one", though only PR 7 was merged.
+- **German questions answered in English.** Most German counts and the German reminder how-to come back in English (the moves count is in German).
+- **Filler.** "7 processes are left behind, as stated in the data."; Add a Mac's how-to stops at the code and doesn't say to type it on the other Mac.
 
 ## 7. Risks and what to measure
 
