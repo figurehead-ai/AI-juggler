@@ -469,6 +469,24 @@ pub fn check(
         .collect()
 }
 
+/// The closing quote of the note's own sentence, echoed after the
+/// sentence's end ("… at 12:18 AM.”." from "Say only this sentence: “…”"),
+/// taken off; any other unbalanced quote stays, and is refused.
+fn stray_close_out(text: &str) -> String {
+    if super::check::well_quoted(text) {
+        return text.to_owned();
+    }
+    let trimmed = text.trim_end();
+    let cut = trimmed
+        .strip_suffix("\u{201d}.")
+        .or_else(|| trimmed.strip_suffix('\u{201d}'))
+        .map(str::to_owned);
+    match cut {
+        Some(cut) if super::check::well_quoted(&cut) => cut,
+        _ => text.to_owned(),
+    }
+}
+
 /// [`check`] for one sentence.
 fn check_part(
     part: &BotWrittenPart,
@@ -480,7 +498,7 @@ fn check_part(
     // A sentence's own citation written into its text ("… (record 1)") is
     // its cite, not words it says (Apple's model writes one).
     let part = &BotWrittenPart {
-        text: super::written::cite_marks_out(&part.text, &part.cites),
+        text: stray_close_out(&super::written::cite_marks_out(&part.text, &part.cites)),
         cites: part.cites.clone(),
     };
     // 0.5.5 (the round showed "… at 12:18 AM.”."): every quote opened and

@@ -159,6 +159,8 @@ fn only_what_code_found_is_shown() {
         "\u{201c}work\u{201d} is out of usage.",
         "\u{201c}work\u{201d} is out of usage; its weekly window resets on Tuesday at 7:00 PM.",
         "Your \u{201c}work\u{201d} account has used 100 % of its weekly window.",
+        // The note's closing quote echoed after the end is taken off.
+        "\u{201c}work\u{201d} is out of usage.\u{201d}.",
     ] {
         let checked = check(
             &[part(good, &[])],
@@ -177,8 +179,8 @@ fn only_what_code_found_is_shown() {
         "\u{201c}work\u{201d} is not out of usage.",
         "\u{201c}work\u{201d} has the most room.",
         "All your accounts are out of usage.",
-        // 0.5.5's round: a stray closing quote is never shown.
-        "\u{201c}work\u{201d} is out of usage.\u{201d}.",
+        // 0.5.5's round: a stray quote inside is never shown.
+        "\u{201c}work\u{201d} is \u{201d}out of usage.",
     ] {
         assert!(
             check(
