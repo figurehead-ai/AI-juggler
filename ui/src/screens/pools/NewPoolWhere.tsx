@@ -44,7 +44,7 @@ export interface ClearedPick {
   why: string;
 }
 
-/** What's in a project now, in a line: "2 sessions open now · Claude
+/** What's in a project now, in a line: "2 sessions now · Claude
  * Code, Codex", else "No sessions now · last used 3 h ago". */
 export function projectLine(id: string | null, sessions: readonly InstanceInfo[], now: number): string {
   const here = sessions.filter((session) => session.project_id === id);

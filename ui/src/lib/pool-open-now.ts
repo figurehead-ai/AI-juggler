@@ -3,8 +3,9 @@
  * "its sessions here join by themselves, now and later", and the pool's
  * card then read "7 sessions now" for one open session and six long
  * ended. "Now" is the open ones, said alike in the wizard's Review and on
- * the canvas's card ("1 open now · new ones join", the backend's
- * `PoolRuleInfo.sessions`); an App member still covers its ended
+ * the canvas's card ("1 session now · new ones join", the backend's
+ * `PoolRuleInfo.sessions`; 0.5.3 H12: a count of sessions says
+ * sessions, never "open"); an App member still covers its ended
  * sessions, which the List view keeps.
  *
  * What a broad member brings in now, by the resolver's rule
@@ -88,8 +89,8 @@ export function openNowWords(count: number, where?: string, quiet = 0): string {
 /** AJ-E3014 item 4: who joins now and who later, in a line, for New
  * pool's side panel (P1's sheet: only Review said it). Now: the sessions
  * open here now that a member brings in (`openNow`); later: the members
- * whose new sessions join by themselves, or no one. "Now: 2 open
- * sessions · Later: every new session in web". */
+ * whose new sessions join by themselves, or no one. "Now: 2 sessions ·
+ * Later: every new session in web". */
 export function joinsLine(members: readonly { ref: string; label: string; later: boolean }[], openNow: ReadonlyMap<string, number>, where: string): string {
   const open = members.reduce((sum, member) => sum + (openNow.get(member.ref) ?? 0), 0);
   const now = open === 0 ? "no sessions" : open === 1 ? "1 session" : `${open} sessions`;
@@ -104,7 +105,7 @@ export function joinsLine(members: readonly { ref: string; label: string; later:
 
 /** The same in one short line, for the side panel's narrow column (the
  * visual review: two lines there pushed the step's own row out of view):
- * "1 open now · new ones join"; `joinsLine` is its full words. */
+ * "1 session now · new ones join"; `joinsLine` is its full words. */
 export function joinsShort(members: readonly { ref: string; label: string; later: boolean }[], openNow: ReadonlyMap<string, number>): string {
   const open = members.reduce((sum, member) => sum + (openNow.get(member.ref) ?? 0), 0);
   const laters = members.filter((member) => member.ref !== "all" && member.later).map((member) => member.label);

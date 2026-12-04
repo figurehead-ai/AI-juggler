@@ -68,6 +68,9 @@ export type ListWindow = {
   pill: boolean;
   /** At the newest edge now. */
   atEdge: () => boolean;
+  /** The box has been placed once (bottom edge: opened at the newest).
+   * Before that the view's top is the box's unplaced 0, not the reader's. */
+  placed: () => boolean;
   /** To the newest edge (bottom: the end; top: the start). */
   toEdge: () => void;
   /** Brings a row into view (a third of the way down), drawn first. */
@@ -344,6 +347,7 @@ export function useListWindow(options: ListWindowOptions): ListWindow {
       const geo = geometry();
       return geo ? atEdgeOf(geo) : true;
     },
+    placed: () => edge !== "bottom" || opened.current,
     toEdge,
     reveal,
     onScroll: look,

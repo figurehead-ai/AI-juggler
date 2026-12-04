@@ -92,10 +92,25 @@ for (const theme of ["dark", "light"] as const) {
       // 0.3 polish: two chips (state, Account); where it runs on the facts line.
       await expect(page.getByTestId("session-where")).toContainText("Running in the Claude app · viewed 2 min ago");
       await expect(page.getByTestId("page-chips").locator("> *")).toHaveCount(2);
-      await expect(page.getByTestId("last-turn")).toHaveCount(30);
+      // J20: only the turns near the view are mounted; the 30 read are
+      // the window's own count, with earlier ones still to read above.
+      await expect(page.getByTestId("last-messages-turns")).toHaveAttribute("data-turns-kept", "30");
+      await expect(page.getByTestId("last-messages-earlier")).toHaveCount(1);
       await expect(page.locator("[data-testid='last-turn'][data-asks='true']")).toContainText("asks you");
       await expect(page.getByTestId("last-messages-question")).toContainText("rebase onto main first");
+      // J20: the code blocks are in turns further up, mounted as the
+      // reader reaches them; up to the first, then back to the newest
+      // for the capture.
+      const scroll = page.getByTestId("last-messages-scroll");
+      await expect
+        .poll(async () => {
+          await scroll.evaluate((box) => (box.scrollTop = Math.max(0, box.scrollTop - Math.max(box.clientHeight, 400))));
+          return page.getByTestId("md-code").count();
+        })
+        .toBeGreaterThan(0);
       await expect(page.getByTestId("md-code").first()).toBeVisible();
+      await scroll.evaluate((box) => (box.scrollTop = box.scrollHeight));
+      await expect(page.locator("[data-testid='last-turn'][data-asks='true']")).toBeInViewport();
       await expect(page.getByTestId("session-go-to")).toBeVisible();
       await shoot(page, PAGES, "outside-asks", theme, size);
     });
@@ -112,14 +127,20 @@ for (const theme of ["dark", "light"] as const) {
   test(`a session's steps open to their lines, and earlier messages load — ${theme}`, async ({ page }) => {
     await seed(page, PAGE_FIXTURE, theme);
     await openConversation(page, "Fix the flaky checkout test");
+    await expect(page.getByTestId("last-messages-turns")).toHaveAttribute("data-turns-kept", "30");
+    // J20 (acae80093): reaching the top reads the earlier turns on its
+    // own (Show earlier is the keyboard's way while they are unread), so
+    // the button gives way to the conversation's start.
     await page.getByTestId("last-messages-scroll").evaluate((box) => (box.scrollTop = 0));
-    await expect(page.getByTestId("last-messages-earlier")).toBeVisible();
+    await expect(page.getByTestId("last-messages-start")).toBeVisible();
+    await expect(page.getByTestId("last-messages-earlier")).toHaveCount(0);
+    await expect(page.getByTestId("last-messages-turns")).toHaveAttribute("data-turns-kept", "32");
+    await expect(page.getByTestId("last-turn").first()).toContainText("Morning. Can you pull main");
     // 0.3.5: a Claude turn's runs of work are one line each, as in the
     // Claude app; one opens onto its steps.
-    await page.getByTestId("last-turn-fold-toggle").first().click();
-    await expect(page.getByTestId("last-turn-step-lines").first()).toContainText('ran "pnpm vitest run checkout --repeat 40"');
-    await page.getByTestId("last-messages-earlier").click();
-    await expect(page.getByTestId("last-turn")).toHaveCount(32);
+    const looped = page.getByTestId("last-turn").filter({ hasText: "8 failures" });
+    await looped.getByTestId("last-turn-fold-toggle").first().click();
+    await expect(looped.getByTestId("last-turn-step-lines").first()).toContainText('ran "pnpm vitest run checkout --repeat 40"');
     await page.getByTestId("last-messages-scroll").evaluate((box) => (box.scrollTop = 0));
     await shoot(page, PAGES, "outside-steps-open", theme);
   });

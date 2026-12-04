@@ -132,7 +132,11 @@ export function useTurnWindow({
   const gapAt = rows.findIndex((row) => row.kind === "gap");
   useEffect(() => {
     if (!feedKey || subscription === null || !scrolls(box.current)) return;
-    if (earlier !== null && !loadingEarlier && top < AHEAD) void showEarlier(feedKey);
+    // The box's own top, once it was placed at the newest: the first
+    // commits draw it at 0 before it scrolls to the end, which read the
+    // earlier page on every open (the 0.5.5 baseline round).
+    const near = win.placed() && box.current!.scrollTop < AHEAD;
+    if (earlier !== null && !loadingEarlier && near) void showEarlier(feedKey);
     else if (gapAt >= 0 && !loadingLater && (win.offsets[gapAt] ?? 0) < top + height + AHEAD && (win.offsets[gapAt + 1] ?? 0) > top - AHEAD) void showLater(feedKey);
     // `win.offsets` moves with `rows`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
