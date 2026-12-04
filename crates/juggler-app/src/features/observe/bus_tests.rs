@@ -267,6 +267,15 @@ fn an_agents_message_is_heard_by_its_pools_watch_and_the_digest() {
 #[test]
 fn a_task_moved_to_blocked_done_or_in_review_is_heard_and_blocked_is_notable() {
     let lab = lab();
+    // No quiet hours: a due time held to their end would make the test
+    // depend on the hour it runs (it failed after 10 PM, 2026-12-03).
+    lab.state
+        .storage
+        .lock()
+        .unwrap()
+        .app_settings()
+        .set("alert_quiet_hours", "0-0")
+        .unwrap();
     lab.watch(
         "w-b1",
         &lab.team,

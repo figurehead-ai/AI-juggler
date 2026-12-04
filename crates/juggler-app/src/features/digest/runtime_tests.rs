@@ -199,6 +199,15 @@ fn the_switch_off_makes_no_digest() {
 fn nothing_heard_nothing_scheduled_and_a_heard_burst_is_one_due_digest() {
     let dir = tempfile::tempdir().unwrap();
     let state = crate::test_support::seven_sessions(dir.path());
+    // No quiet hours: a due time held to their end would make the test
+    // depend on the hour it runs (it failed after 10 PM, 2026-12-03).
+    state
+        .storage
+        .lock()
+        .unwrap()
+        .app_settings()
+        .set("alert_quiet_hours", "0-0")
+        .unwrap();
     assert_eq!(state.digests.due_at(), None, "quiet: no timer");
     let now = crate::commands::now_millis();
     let obs = |session: &str| Observation {
