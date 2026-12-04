@@ -1,15 +1,16 @@
 {
   "home-app-lens-1280-dark": {
-    "hovered": 102,
+    "hovered": 114,
     "tips": {
       "button-tip": 1,
       "rail-history-tip": 1,
-      "rail-new-project-tip": 1
+      "rail-new-project-tip": 1,
+      "feed-gesture-tip": 4
     },
     "findings": []
   },
   "home-app-lens-1024-light": {
-    "hovered": 49,
+    "hovered": 54,
     "tips": {
       "button-tip": 1,
       "rail-folded-show-list-tip": 1,
@@ -46,26 +47,26 @@
     "findings": []
   },
   "bot-panel-1280": {
-    "hovered": 17,
+    "hovered": 20,
     "tips": {
       "bot-topic-tip": 1
     },
     "findings": []
   },
   "bot-panel-1024": {
-    "hovered": 17,
+    "hovered": 20,
     "tips": {
       "bot-topic-tip": 1
     },
     "findings": []
   },
   "session-page-1280-dark": {
-    "hovered": 21,
+    "hovered": 25,
     "tips": {},
     "findings": []
   },
   "ended-session-page-1280-dark": {
-    "hovered": 21,
+    "hovered": 25,
     "tips": {},
     "findings": []
   },
