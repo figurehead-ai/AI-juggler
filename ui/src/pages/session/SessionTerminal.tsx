@@ -153,7 +153,7 @@ export function SessionTerminal({ session, live, terminal, now }: { session: Ins
     return (
       <div className="flex min-h-0 flex-1 flex-col gap-2" data-testid={live ? undefined : kept ? "ended-terminal-kept" : "ended-terminal-asked-live"}>
         {terminal}
-        {!live && kept && <p className="text-meta text-ink-2">{`ran ${since(session.started_at_ms, now)} · scrollback replayed`}</p>}
+        {!live && kept && <p className="text-meta text-ink-2">{`Ran ${since(session.started_at_ms, now)} · scrollback replayed`}</p>}
         {!live && kept && <LastTurnReview session={session} />}
       </div>
     );
