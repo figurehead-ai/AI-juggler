@@ -36,6 +36,8 @@ fn rules<'a>(scope: &'a Scope, zone: &'a TimeZone, failure_first: bool) -> Rules
         scope,
         failure_first,
         secrets: &RedactionSecrets,
+        outcomes: &[],
+        needs: 0,
     }
 }
 
@@ -212,4 +214,57 @@ fn the_report_is_posted_only_when_most_sentences_pass_and_the_emphasis_holds() {
         "more on failures: open with it"
     );
     assert!(check(&[fail, good], &rules(&scope, &zone, true)).posted);
+}
+
+/// §5.2, amended: a sentence's outcome words, quoted names and numbers
+/// are its cited records'; a record that only went on working gets none.
+#[test]
+fn a_sentence_says_only_what_its_records_did() {
+    use super::super::outcome::Outcome;
+    let api = session("api", BotState::Finished, "api");
+    let web = session("web", BotState::Working, "web-app");
+    let outcomes = [
+        Outcome {
+            id: "api".into(),
+            name: "api".into(),
+            project: Some("api".into()),
+            state: "finished".into(),
+            passed: Some(212),
+            ..Outcome::default()
+        },
+        Outcome {
+            id: "web".into(),
+            name: "web".into(),
+            project: Some("web-app".into()),
+            state: "working".into(),
+            turns: Some(3),
+            ..Outcome::default()
+        },
+    ];
+    let scope = Scope::default();
+    let zone = TimeZone::UTC;
+    let r = Rules {
+        outcomes: &outcomes,
+        ..rules(&scope, &zone, false)
+    };
+    let check = |text: &str, rows: &[Row]| sentence_ok(&said(text, rows), &r);
+    let api_only = std::slice::from_ref(&api);
+    assert_eq!(
+        check("“api” finished with all 212 tests passing.", api_only),
+        Ok(())
+    );
+    assert_eq!(check("“api” failed.", api_only), Err(Dropped::Claim));
+    assert_eq!(
+        check("“api” in “docs” finished.", api_only),
+        Err(Dropped::Claim)
+    );
+    assert_eq!(
+        check("“api” finished with all 213 tests passing.", api_only),
+        Err(Dropped::Count)
+    );
+    assert_eq!(
+        check("“web” ended 3 turns.", std::slice::from_ref(&web)),
+        Err(Dropped::Claim),
+        "still working is the rollup line's"
+    );
 }

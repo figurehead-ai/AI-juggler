@@ -7,11 +7,16 @@
 //! 1. **Cited** (§5.1): a sentence with no records is refused.
 //! 2. **Scope:** every cited record is inside the stated scope.
 //! 3. **Counts by code:** a number in a sentence equals the records it
-//!    cites, all or of one kind.
+//!    cites, all or of one kind, or is one its cited records' facts hold
+//!    (tests passed, turns, files).
 //! 4. **Time words** fall within the report's window.
 //! 5. **No acting or promising:** nothing says Bot, AI Juggler or anyone
 //!    did or will do something for the user.
 //! 6. **No secrets:** the D-14 pass leaves the text unchanged.
+//! 7. **Claims** (amended 2026-12-03, single-shot route): every outcome
+//!    word ("finished", "failed", "closed", ...) and quoted name is a
+//!    cited record's, every number one its facts hold, and no sentence
+//!    cites a record that only went on working.
 
 use jiff::tz::TimeZone;
 use juggler_core::storage::memory::SecretScan;
@@ -71,6 +76,8 @@ pub enum Dropped {
     Acting,
     /// It holds a secret.
     Secret,
+    /// An outcome, name or number its cited records' facts don't hold.
+    Claim,
 }
 
 impl Dropped {
@@ -84,6 +91,7 @@ impl Dropped {
             Self::Time => "time",
             Self::Acting => "acting",
             Self::Secret => "secret",
+            Self::Claim => "claim",
         }
     }
 
@@ -101,6 +109,9 @@ impl Dropped {
                 "Say only what happened; never that anyone did or will do something for the user."
             }
             Self::Secret => "Leave out anything that looks like a secret.",
+            Self::Claim => {
+                "Say only what each record's line holds: its own outcome, names and numbers."
+            }
         }
     }
 }
@@ -118,6 +129,13 @@ pub struct Rules<'a> {
     pub failure_first: bool,
     /// The D-14 pass.
     pub secrets: &'a dyn SecretScan,
+    /// The window's outcomes the sentences may cite (§1, amended): their
+    /// words, names and numbers are what a sentence may say. Empty: the
+    /// agent loop's route, checked by Bot's answer check instead.
+    pub outcomes: &'a [super::outcome::Outcome],
+    /// The needs lines the report leads with: a sentence may count them
+    /// ("while 2 need you").
+    pub needs: usize,
 }
 
 /// The report's verdict.
@@ -197,7 +215,10 @@ pub fn sentence_ok(sentence: &Sentence, rules: &Rules<'_>) -> Result<(), Dropped
     if !sentence.rows.iter().all(|row| rules.scope.holds(row)) {
         return Err(Dropped::Scope);
     }
-    if !counts_hold(sentence) {
+    if !rules.outcomes.is_empty() && !claims_hold(sentence, rules.outcomes) {
+        return Err(Dropped::Claim);
+    }
+    if !counts_hold(sentence, rules.outcomes, rules.needs) {
         return Err(Dropped::Count);
     }
     if !times_hold(&sentence.text, rules) {
@@ -222,7 +243,14 @@ const NUMBER_WORDS: [&str; 13] = [
 /// The numbers the sentence states (its records' names taken out first,
 /// so "Account 2" isn't a count; clock times and percents aren't counts).
 fn numbers(sentence: &Sentence) -> Vec<usize> {
-    let mut text = sentence.text.to_lowercase();
+    // Quoted names aren't counts ("“Account 2”").
+    let mut text = String::new();
+    for (n, part) in sentence.text.split(['\u{201c}', '\u{201d}']).enumerate() {
+        if n % 2 == 0 {
+            text.push_str(&part.to_lowercase());
+        }
+        text.push(' ');
+    }
     for row in &sentence.rows {
         let name = row.title.to_lowercase();
         if !name.is_empty() {
@@ -255,11 +283,56 @@ fn numbers(sentence: &Sentence) -> Vec<usize> {
     out
 }
 
-fn counts_hold(sentence: &Sentence) -> bool {
+/// The cited records' outcomes.
+fn cited<'o>(
+    sentence: &Sentence,
+    outcomes: &'o [super::outcome::Outcome],
+) -> Vec<&'o super::outcome::Outcome> {
+    outcomes
+        .iter()
+        .filter(|o| sentence.rows.iter().any(|r| r.id == o.id))
+        .collect()
+}
+
+/// §5.2 (amended): every outcome word, and every quoted name, of a
+/// sentence is held by a record it cites (its name or its project's).
+fn claims_hold(sentence: &Sentence, outcomes: &[super::outcome::Outcome]) -> bool {
+    let cited = cited(sentence, outcomes);
+    // Every cited record is one of the window's, and news: what only went
+    // on working is the rollup line's, never a sentence's.
+    if cited.len() != sentence.rows.len() || !cited.iter().all(|o| o.citable()) {
+        return false;
+    }
+    // A sentence says an outcome, in plain words: never the record's line
+    // cut short ("Cart endpoints in") nor its facts as a list.
+    let said = super::outcome::claims(&sentence.text);
+    if said.is_empty() || sentence.text.contains(';') {
+        return false;
+    }
+    let claims_ok = said
+        .into_iter()
+        .all(|claim| cited.iter().any(|o| o.holds(claim)));
+    let names_ok = super::outcome::quoted(&sentence.text).iter().all(|name| {
+        cited.iter().any(|o| {
+            &o.name == name || o.project.as_ref() == Some(name) || o.account.as_ref() == Some(name)
+        })
+    });
+    claims_ok && names_ok
+}
+
+fn counts_hold(sentence: &Sentence, outcomes: &[super::outcome::Outcome], needs: usize) -> bool {
+    let of = cited(sentence, outcomes);
+    let mut facts: Vec<usize> = of.iter().flat_map(|o| o.numbers()).collect();
+    if !outcomes.is_empty() {
+        facts.extend(super::outcome::tallies(&of));
+        facts.push(needs);
+        facts.retain(|n| *n > 0);
+    }
     let all = sentence.rows.len();
     let of_kind = |kind: BotRowKind| sentence.rows.iter().filter(|r| r.kind == kind).count();
     numbers(sentence).into_iter().all(|n| {
         n == all
+            || facts.contains(&n)
             || [
                 BotRowKind::Session,
                 BotRowKind::Task,

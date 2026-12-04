@@ -19,268 +19,12 @@ use juggler_core::storage::memory::reports::{NewReport, PostedReport};
 use juggler_core::storage::memory::{Actor, NewEvent, SecretScan, Stream};
 use serde::Serialize;
 
-use super::check::{self, Rules, Scope, Sentence, Verdict};
-use crate::features::ai::tools::Row;
-use crate::features::bot::dto::BotRowKind;
-use crate::features::digest::rollup::DigestInfo;
-use crate::features::digest::scheduler::Due;
-
-/// The writer's prompt version (`bot_reports.prompt_version`).
-pub const PROMPT_VERSION: i64 = 1;
-
-/// What a report is written from.
-#[derive(Clone, Debug)]
-pub struct Seed {
-    /// The window and what fired it.
-    pub due: Due,
-    /// The window's facts, as the rollup holds them (its needs lines and
-    /// the evidence).
-    pub rollup: DigestInfo,
-    /// The window's records, as rows a sentence may cite.
-    pub rows: Vec<Row>,
-    /// The stated scope.
-    pub scope: Scope,
-    /// "More on failures" is stated.
-    pub more_on_failures: bool,
-    /// The summary's sentence cap (the `length` preference: 1, 3 or 5).
-    pub sentences: usize,
-    /// The stated preferences and the top observed ones, code-rendered
-    /// into the run's instructions (§4.2), at most a few short lines.
-    pub prefs_lines: Vec<String>,
-    /// The projects the user cares about (an observed "cares about" of
-    /// medium confidence or more, §7.3): their records lead.
-    pub cared: Vec<String>,
-    /// The window's digest record (its evidence), by subject key.
-    pub digest_subject: Option<String>,
-    /// Each session's Account folder, for the cites (the App facet).
-    pub folders: std::collections::HashMap<String, String>,
-}
-
-impl Seed {
-    /// The goal in the app's own words (§4.1), never the user's or an
-    /// agent's.
-    #[must_use]
-    pub fn goal(&self, zone: &TimeZone) -> String {
-        let at = |ms: i64| {
-            crate::features::schedule::trigger::local(ms, zone)
-                .map(|dt| format!("{:02}:{:02}", dt.hour(), dt.minute()))
-                .unwrap_or_default()
-        };
-        let mut goal = format!(
-            "Report on {} to {}; trigger: {}. Write at most {} sentences, each citing the records it rests on.",
-            at(self.due.start_ms),
-            at(self.due.end_ms),
-            self.due.trigger.word(),
-            self.sentences.clamp(1, 5)
-        );
-        for line in self.prefs_lines.iter().take(6) {
-            goal.push_str(" The user: ");
-            goal.push_str(line);
-            goal.push('.');
-        }
-        goal
-    }
-
-    /// The window holds a failure the needs lines don't carry: with more
-    /// on failures stated, the first sentence must.
-    fn failure_first(&self) -> bool {
-        self.more_on_failures
-            && self.needs().is_empty()
-            && self.rows.iter().any(|row| {
-                matches!(
-                    row.state,
-                    Some(
-                        crate::features::bot::dto::BotState::Failed
-                            | crate::features::bot::dto::BotState::Stuck
-                    )
-                )
-            })
-    }
-
-    /// The code-written needs lines (§1, ADR-0036 §1.5 rule 1): an L2 or
-    /// L3 line of the rollup gets no model words.
-    #[must_use]
-    pub fn needs(&self) -> Vec<NeedLine> {
-        self.rollup
-            .lines
-            .iter()
-            .filter(|line| line.level >= 2)
-            .filter(|line| {
-                self.rows
-                    .iter()
-                    .find(|row| row.id == line.session_id)
-                    .is_none_or(|row| self.scope.holds(row))
-            })
-            .map(|line| NeedLine {
-                key: line.state.clone(),
-                session_id: line.session_id.clone(),
-                name: line.name.clone(),
-                at_ms: line.at_ms,
-            })
-            .collect()
-    }
-}
-
-/// One code-written needs line: a template key and its record.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, serde::Deserialize, ts_rs::TS)]
-#[ts(export, export_to = "../../../ui/src/types/generated/")]
-pub struct NeedLine {
-    /// The template: `asks`, `failed`, `limit`, `stuck`.
-    pub key: String,
-    /// The session it is about (its link).
-    pub session_id: String,
-    /// Its name, as its row names it (agent-written: shown as a name).
-    pub name: String,
-    /// When.
-    #[ts(type = "number")]
-    pub at_ms: i64,
-}
-
-/// A record a sentence cites, kept with the report.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, serde::Deserialize, ts_rs::TS)]
-#[ts(export, export_to = "../../../ui/src/types/generated/")]
-pub struct ReportCite {
-    /// `session`, `task`, `account`, `pool`.
-    pub kind: String,
-    /// Its id (the link).
-    pub id: String,
-    /// Its name then.
-    pub name: String,
-    /// Its project's id (a report shows under that project's facet).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[ts(optional = nullable)]
-    pub project: Option<String>,
-    /// Its Account folder (`accounts.id`: a report shows under that App's
-    /// facet).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[ts(optional = nullable)]
-    pub folder: Option<String>,
-}
-
-/// A checked sentence as kept: its words and its cites (indexes into the
-/// report's cites).
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, serde::Deserialize, ts_rs::TS)]
-#[ts(export, export_to = "../../../ui/src/types/generated/")]
-pub struct ReportSentence {
-    /// Bot's words.
-    pub text: String,
-    /// The records it rests on, as indexes into the cites.
-    pub cites: Vec<u32>,
-}
-
-/// A draft from the drafter.
-#[derive(Clone, Debug, Default)]
-pub struct Draft {
-    /// The sentences, each passed Bot's answer check, with their rows.
-    pub sentences: Vec<Sentence>,
-    /// Distinct records read.
-    pub records_checked: u32,
-    /// The model's id.
-    pub model: Option<String>,
-    /// It read agents' words.
-    pub has_agent_words: bool,
-    /// The run that wrote it.
-    pub job_id: Option<String>,
-    /// Sentences Bot's answer check already dropped (they count against
-    /// the report as the report's own drops do, §5.3).
-    pub unchecked: usize,
-}
-
-/// What a drafter gave.
-#[derive(Clone, Debug)]
-pub enum Drafted {
-    /// A draft.
-    Draft(Draft),
-    /// No draft: `engine` or `budget`.
-    Failed(&'static str),
-}
-
-/// Writes the summary's sentences.
-pub trait Drafter {
-    /// A draft for `seed`; `told` holds the reasons the last draft failed
-    /// (its one retry).
-    fn draft(&self, seed: &Seed, told: Option<&str>) -> Drafted;
-}
-
-/// How a report ended.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Written {
-    /// Posted, checked.
-    Posted(String),
-    /// Refused (the gap line): its id and code.
-    Refused(String, &'static str),
-}
-
-fn kind_word(kind: BotRowKind) -> &'static str {
-    match kind {
-        BotRowKind::Session => "session",
-        BotRowKind::Task => "task",
-        BotRowKind::Account => "account",
-        BotRowKind::Pool => "pool",
-        BotRowKind::Memory => "memory",
-        BotRowKind::FeedItem => "feed_item",
-    }
-}
-
-/// The kept sentences and their cites, in first-cited order.
-fn kept(
-    sentences: &[Sentence],
-    folders: &std::collections::HashMap<String, String>,
-) -> (Vec<ReportSentence>, Vec<ReportCite>) {
-    let mut cites: Vec<ReportCite> = Vec::new();
-    let out = sentences
-        .iter()
-        .map(|sentence| ReportSentence {
-            text: sentence.text.clone(),
-            cites: sentence
-                .rows
-                .iter()
-                .map(|row| {
-                    let kind = kind_word(row.kind);
-                    let at = cites
-                        .iter()
-                        .position(|c| c.kind == kind && c.id == row.id)
-                        .unwrap_or_else(|| {
-                            cites.push(ReportCite {
-                                kind: kind.to_owned(),
-                                id: row.id.clone(),
-                                name: row.title.clone(),
-                                project: row.project_id.clone(),
-                                folder: folders.get(&row.id).cloned(),
-                            });
-                            cites.len() - 1
-                        });
-                    u32::try_from(at).unwrap_or(u32::MAX)
-                })
-                .collect(),
-        })
-        .collect();
-    (out, cites)
-}
-
-/// The store a report is kept in, reached one short step at a time: the
-/// app's storage lock is never held while the run drafts (its tools read
-/// the store too).
-pub trait Store {
-    /// Runs `step` on the store.
-    ///
-    /// # Errors
-    ///
-    /// The step's own; the store can't be reached.
-    fn with(
-        &self,
-        step: &mut dyn FnMut(&Storage) -> Result<(), CoreError>,
-    ) -> Result<(), CoreError>;
-}
-
-impl Store for Storage {
-    fn with(
-        &self,
-        step: &mut dyn FnMut(&Storage) -> Result<(), CoreError>,
-    ) -> Result<(), CoreError> {
-        step(self)
-    }
-}
+use super::check::{self, Rules, Verdict};
+use super::model::kept;
+pub use super::model::{
+    Draft, Drafted, Drafter, NeedLine, PROMPT_VERSION, ReportCite, ReportSentence, Seed, Store,
+    Written,
+};
 
 /// Writes one report for `seed` as `id`: drafted, checked, retried once,
 /// then posted or refused. Never posts what didn't pass.
@@ -301,6 +45,66 @@ pub fn write(
     id: &str,
     now_ms: i64,
 ) -> Result<Written, CoreError> {
+    // §2.1 (amended): the delta against the previous report; nothing new,
+    // no report at all.
+    let seed = &seed.clone().since(previous(store, now_ms)?);
+    if !seed.outcomes.is_empty() && seed.news().is_empty() {
+        return Ok(Written::Nothing);
+    }
+    begin(store, seed, id, now_ms)?;
+    let rules = Rules {
+        window: (seed.due.start_ms, seed.due.end_ms),
+        zone,
+        scope: &seed.scope,
+        failure_first: seed.failure_first(),
+        secrets,
+        outcomes: &seed.outcomes,
+        needs: seed.needs().len(),
+    };
+    let (tries, last) = match drafted(drafter, seed, &rules) {
+        Ok(tried) => tried,
+        Err((code, failed_at)) => return refuse(store, id, code, failed_at, &[], now_ms),
+    };
+    let dropped = drop_codes(last.as_ref());
+    let Some((draft, verdict)) = last.filter(|(_, verdict)| verdict.posted) else {
+        return refuse(store, id, "check", tries, &dropped, now_ms);
+    };
+    post(store, seed, id, &draft, &verdict, tries, now_ms)
+}
+
+/// What the newest posted report told, as `(record id, its state then)`:
+/// its needs lines and its cited records.
+///
+/// # Errors
+///
+/// Storage.
+pub fn previous(store: &dyn Store, now_ms: i64) -> Result<Vec<(String, String)>, CoreError> {
+    let mut out = Vec::new();
+    store.with(&mut |storage| {
+        let newest = storage
+            .bot_reports()
+            .page(None, now_ms, 20)?
+            .into_iter()
+            .filter(|row| row.state == "posted")
+            .max_by_key(|row| row.window_end_ms);
+        let Some(newest) = newest else {
+            return Ok(());
+        };
+        let needs: Vec<NeedLine> = serde_json::from_str(&newest.needs).unwrap_or_default();
+        let cites: Vec<ReportCite> = serde_json::from_str(&newest.cites).unwrap_or_default();
+        out = needs
+            .into_iter()
+            .filter(|n| n.key != "working")
+            .map(|n| (n.session_id, n.key))
+            .chain(cites.into_iter().filter_map(|c| Some((c.id, c.state?))))
+            .collect();
+        Ok(())
+    })?;
+    Ok(out)
+}
+
+/// The report's row, `writing`, in the Reports topic.
+fn begin(store: &dyn Store, seed: &Seed, id: &str, now_ms: i64) -> Result<(), CoreError> {
     let trigger_ids = serde_json::to_string(&seed.due.important).unwrap_or_else(|_| "[]".into());
     store.with(&mut |storage| {
         let topic = storage
@@ -318,14 +122,20 @@ pub fn write(
             prompt_version: PROMPT_VERSION,
             now_ms,
         })
-    })?;
-    let rules = Rules {
-        window: (seed.due.start_ms, seed.due.end_ms),
-        zone,
-        scope: &seed.scope,
-        failure_first: seed.failure_first(),
-        secrets,
-    };
+    })
+}
+
+/// The tries made and the last draft with its verdict.
+type Tried = (u32, Option<(Draft, Verdict)>);
+
+/// Drafts, checks, and drafts once more with the reasons when the first
+/// doesn't pass (§5.3); the tries and the last draft with its verdict, or
+/// the drafter's failure code.
+fn drafted(
+    drafter: &dyn Drafter,
+    seed: &Seed,
+    rules: &Rules<'_>,
+) -> Result<Tried, (&'static str, u32)> {
     let mut tries = 0_u32;
     let mut told: Option<String> = None;
     let mut last: Option<(Draft, Verdict)> = None;
@@ -333,11 +143,9 @@ pub fn write(
         tries += 1;
         let draft = match drafter.draft(seed, told.as_deref()) {
             Drafted::Draft(draft) => draft,
-            Drafted::Failed(code) => {
-                return refuse(store, id, code, tries, &[], now_ms);
-            }
+            Drafted::Failed(code) => return Err((code, tries)),
         };
-        let mut verdict = check::check(&draft.sentences, &rules);
+        let mut verdict = check::check(&draft.sentences, rules);
         // §5.3: more than half dropped, by either check, posts nothing.
         let total = draft.sentences.len() + draft.unchecked;
         if (verdict.dropped.len() + draft.unchecked) * 2 > total {
@@ -350,7 +158,12 @@ pub fn write(
             break;
         }
     }
-    let dropped: Vec<&'static str> = last.as_ref().map_or_else(Vec::new, |(_, verdict)| {
+    Ok((tries, last))
+}
+
+/// Why the last draft didn't pass, as codes for the log.
+fn drop_codes(last: Option<&(Draft, Verdict)>) -> Vec<&'static str> {
+    last.map_or_else(Vec::new, |(_, verdict)| {
         let mut codes: Vec<&'static str> =
             verdict.dropped.iter().map(|(_, why)| why.code()).collect();
         if verdict.kept.is_empty() && verdict.dropped.is_empty() {
@@ -360,12 +173,22 @@ pub fn write(
             codes.push("emphasis");
         }
         codes
-    });
-    let Some((draft, verdict)) = last.filter(|(_, verdict)| verdict.posted) else {
-        return refuse(store, id, "check", tries, &dropped, now_ms);
-    };
-    let (sentences, cites) = kept(&verdict.kept, &seed.folders);
-    let needs = seed.needs();
+    })
+}
+
+/// Posts the checked report: its code-written lines, its sentences and
+/// cites, logged with codes and counts.
+fn post(
+    store: &dyn Store,
+    seed: &Seed,
+    id: &str,
+    draft: &Draft,
+    verdict: &Verdict,
+    tries: u32,
+    now_ms: i64,
+) -> Result<Written, CoreError> {
+    let (sentences, cites) = kept(&verdict.kept, seed);
+    let lines = seed.lines();
     let mut posted = false;
     store.with(&mut |storage| {
         if let Some(job) = &draft.job_id {
@@ -374,7 +197,7 @@ pub fn write(
         posted = storage.bot_reports().post(
             id,
             &PostedReport {
-                needs: &json(&needs),
+                needs: &json(&lines),
                 sentences: &json(&sentences),
                 cites: &json(&cites),
                 digest_subject: seed.digest_subject.as_deref(),

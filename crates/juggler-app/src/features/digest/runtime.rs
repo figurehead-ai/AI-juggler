@@ -274,6 +274,14 @@ pub fn due_now_at(state: &Arc<AppState>, now: i64) {
     publish(state);
 }
 
+/// The report taken at `end_ms` posted nothing, as nothing was new: it
+/// doesn't count against the daily cap.
+pub fn nothing_new(state: &Arc<AppState>, end_ms: i64) {
+    if let Ok(mut inner) = state.digests.shared.lock() {
+        inner.scheduler.nothing_new(end_ms);
+    }
+}
+
 /// Why the rollup writes this digest alone: the AI digest's flag, else
 /// its verdict (D-149). Asking the router starts no engine.
 fn why_rollup() -> Why {

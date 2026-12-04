@@ -70,4 +70,5 @@ export const REPORT = {
   cite: (n: number, name: string) => `Open ${name} (${n})`,
   gap: (at: number) => `No report for ${clockWords(at)}`,
   gapAll: "what happened is under All",
+  stillWorking: (n: number) => (n === 1 ? "1 session still working" : `${n} sessions still working`),
 } as const;

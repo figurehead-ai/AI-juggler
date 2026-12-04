@@ -60,6 +60,19 @@ describe("a Bot report", () => {
     expect(reportTitle({ trigger: "important", window_end_ms: AT })).toBe("Report");
   });
 
+  it("a need says why in the agent's own words; what only went on working is one quiet line after the sentences", () => {
+    draw(report({
+      needs: [
+        { key: "asks", session_id: "s-web", name: "web-app", at_ms: AT - 600_000, why: "Keep the old path?" },
+        { key: "working", session_id: "", name: "", at_ms: AT, count: 3 },
+      ],
+    }));
+    const words = screen.getByTestId("report-words");
+    expect(within(words).getByTestId("report-need").textContent).toBe(`web-app ${needWords({ key: "asks" })}: “Keep the old path?”`);
+    expect(within(words).getByTestId("report-working").textContent).toBe(REPORT.stillWorking(3));
+    expect(words.lastElementChild?.getAttribute("data-testid")).toBe("report-working");
+  });
+
   it("row 2: one status line; open, Written by AI, the records checked and This is wrong per sentence", () => {
     draw(report());
     const status = screen.getByTestId("report-status");

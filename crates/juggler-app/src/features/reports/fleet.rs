@@ -4,7 +4,12 @@
 //! agents. About 120 turns ending, two failures and one crash, an L3 at
 //! 10:40, an L2 left unanswered at 2:10 PM, Account 2 out at 3:05 PM, nine
 //! tasks closed and one linked pull request merged, a quiet hour over
-//! lunch and a burst of 15 finishes within 4 minutes.
+//! lunch and a burst of 15 finishes within 4 minutes; four sessions
+//! finish their work (8:30 AM, 11:50 AM, 4:20 PM, 6:40 PM).
+//!
+//! Each window's facts are code's, per agent: turns ended, its suite's
+//! tests passed or failed with their counts, files changed, a task closed,
+//! a merge, a restart, a need opened (ADR-0042 §1, amended: outcomes).
 //!
 //! Each report the triggers make is written by a [`Drafter`] (a fake in
 //! the unit tests, Apple's model in the real-model gate) and kept on an
@@ -22,6 +27,7 @@ use jiff::tz::TimeZone;
 use juggler_core::storage::Storage;
 
 use super::check::Scope;
+use super::outcome::Outcome;
 use super::writer::{Drafter, Seed, Written, write};
 use crate::features::ai::memory::RedactionSecrets;
 use crate::features::ai::tools::Row;
@@ -45,6 +51,53 @@ pub const AGENTS: [(&str, &str, &str, &str); 7] = [
     ("a6", "Release checks", "p-web", "acct-2"),
     ("a7", "Billing webhooks", "p-api", "acct-2"),
 ];
+
+/// Each agent's test suite (tests a turn runs; none for notes).
+pub const SUITE: [u32; 7] = [148, 212, 96, 40, 0, 64, 131];
+
+/// The tests a failing turn fails.
+pub const FAILING: u32 = 3;
+
+/// The question the 2:10 PM need asks (the agent's own words).
+pub const QUESTION_ASKED: &str = "Keep the old /login path for bookmarks?";
+
+/// The day's Important events: (agent, minute of the day).
+pub const IMPORTANT: [(&str, i64); 3] = [
+    ("a1", 10 * 60 + 40),
+    ("a2", 14 * 60 + 10),
+    ("a7", 15 * 60 + 5),
+];
+
+/// "Only web-app" (§9 case 9).
+#[must_use]
+pub fn only_web_app() -> Scope {
+    Scope {
+        only: vec!["p-web".to_owned()],
+        skip: Vec::new(),
+    }
+}
+
+/// The report after each Important event, by its agent (none: no report
+/// came after it).
+#[must_use]
+pub fn next_after(made: &[Made]) -> Vec<(&'static str, Option<&Made>)> {
+    IMPORTANT
+        .iter()
+        .map(|(agent, at)| {
+            let minute = |m: &&Made| (m.seed.due.end_ms - DAY) % (24 * HOUR) / MIN;
+            (*agent, made.iter().find(|m| minute(m) >= *at))
+        })
+        .collect()
+}
+
+/// The Apps' names, by Account folder.
+pub fn account_name(folder: &str) -> &'static str {
+    match folder {
+        "acct-1" => "Account 1",
+        "acct-2" => "Account 2",
+        _ => "Account 3",
+    }
+}
 
 /// The project names, by id.
 pub fn project_name(id: &str) -> &'static str {
@@ -126,7 +179,13 @@ pub fn timeline() -> Vec<(i64, usize, Event)> {
             Event::Turn,
         ));
     }
-    out.push((18 * 60 + 40, 4, Event::Finished));
+    out.extend([
+        (8 * 60 + 30, 3, Event::Finished),
+        (8 * 60 + 45, 5, Event::TaskDone),
+        (11 * 60 + 50, 1, Event::Finished),
+        (16 * 60 + 20, 5, Event::Finished),
+        (18 * 60 + 40, 4, Event::Finished),
+    ]);
     out.sort_by_key(|(at, i, _)| (*at, *i));
     out
 }
@@ -192,12 +251,13 @@ fn rows(agents: &[String], states: &BTreeMap<usize, (BotState, i64)>, scope: &Sc
         .iter()
         .enumerate()
         .filter(|(_, (id, ..))| agents.iter().any(|a| a == id))
-        .map(|(i, (id, name, project, _))| {
+        .map(|(i, (id, name, project, folder))| {
             let (state, at) = states.get(&i).copied().unwrap_or((BotState::Working, DAY));
             let mut r = row(BotRowKind::Session, name, Some(state));
             r.id = (*id).to_owned();
             r.project_id = Some((*project).to_owned());
             r.project = Some(project_name(project).to_owned());
+            r.app_label = Some(account_name(folder).to_owned());
             r.at_ms = Some(at);
             r
         })
@@ -205,31 +265,54 @@ fn rows(agents: &[String], states: &BTreeMap<usize, (BotState, i64)>, scope: &Sc
         .collect()
 }
 
-fn needs(rows: &[Row], end_ms: i64) -> DigestInfo {
-    let lines = rows
+/// An agent's window facts as the rollup's line: its turns and their
+/// tests, files, a task closed, a restart, and its state now (a need's
+/// level and whether it opened in this window).
+fn line(i: usize, r: &Row, window: &[(i64, usize, Event)], end_ms: i64) -> DigestLineInfo {
+    let mine: Vec<Event> = window
         .iter()
-        .filter_map(|r| {
-            let (state, level) = match r.state? {
-                BotState::Failed => ("failed", 3),
-                BotState::AsksYou => ("asks", 2),
-                BotState::Limit => ("limit", 2),
-                BotState::Stuck => ("stuck", 2),
-                _ => return None,
-            };
-            Some(DigestLineInfo {
-                session_id: r.id.clone(),
-                name: r.title.clone(),
-                level,
-                state: state.to_owned(),
-                at_ms: r.at_ms.unwrap_or(end_ms),
-                ..DigestLineInfo::default()
-            })
-        })
+        .filter(|(_, a, _)| *a == i)
+        .map(|e| e.2)
         .collect();
-    DigestInfo {
-        end_ms,
-        lines,
-        ..DigestInfo::default()
+    let count = |event: Event| u32::try_from(mine.iter().filter(|e| **e == event).count()).unwrap();
+    let turns = count(Event::Turn) + count(Event::TestsFailed);
+    let (state, level) = match r.state {
+        Some(BotState::Failed) => ("failed", 3),
+        Some(BotState::AsksYou) => ("asks", 2),
+        Some(BotState::Limit) => ("limit", 2),
+        Some(BotState::Stuck) => ("stuck", 2),
+        Some(BotState::Finished) => ("finished", 1),
+        _ => ("working", 1),
+    };
+    let opened = mine
+        .iter()
+        .any(|e| matches!(e, Event::Failed | Event::Asks | Event::Out));
+    let suite = SUITE[i];
+    let failing = mine
+        .iter()
+        .rev()
+        .find(|e| matches!(e, Event::Turn | Event::TestsFailed))
+        == Some(&Event::TestsFailed);
+    let ran = turns > 0 && suite > 0;
+    DigestLineInfo {
+        session_id: r.id.clone(),
+        name: r.title.clone(),
+        level,
+        state: state.to_owned(),
+        notable: opened || state == "finished" || mine.contains(&Event::TaskDone),
+        restarted: mine.contains(&Event::Crashed),
+        task: mine
+            .contains(&Event::TaskDone)
+            .then_some(crate::features::observe::TaskState::Done),
+        turns: (turns > 0).then_some(turns),
+        files: (turns > 0).then_some(turns * 2),
+        tests: ran.then(|| if failing { "failed" } else { "passed" }.to_owned()),
+        passed: ran.then_some(if failing { suite - FAILING } else { suite }),
+        failed: (ran && failing).then_some(FAILING),
+        quote: (state == "asks").then(|| QUESTION_ASKED.to_owned()),
+        quote_kind: (state == "asks").then(|| "asks".to_owned()),
+        at_ms: r.at_ms.unwrap_or(end_ms),
+        ..DigestLineInfo::default()
     }
 }
 
@@ -263,7 +346,13 @@ pub fn replay(storage: &Storage, drafter: &dyn Drafter, day: &Day) -> Vec<Made> 
         let Some(due) = scheduler.take(now, base) else {
             continue;
         };
-        let seed = seed(&due, &states, day, now);
+        let window: Vec<(i64, usize, Event)> = events
+            .iter()
+            .filter(|(m, ..)| base + m * MIN > due.start_ms && base + m * MIN <= now)
+            .copied()
+            .collect();
+        let seed = seed(&due, &states, &window, day, now)
+            .since(super::writer::previous(storage, now).unwrap());
         let id = format!("d{}-{}", day.day, made.len());
         let written = write(
             storage,
@@ -275,16 +364,52 @@ pub fn replay(storage: &Storage, drafter: &dyn Drafter, day: &Day) -> Vec<Made> 
             now,
         )
         .unwrap();
+        if written == Written::Nothing {
+            scheduler.nothing_new(now);
+        }
         made.push(Made { seed, id, written });
     }
     made
 }
 
-fn seed(due: &Due, states: &BTreeMap<usize, (BotState, i64)>, day: &Day, now: i64) -> Seed {
+fn seed(
+    due: &Due,
+    states: &BTreeMap<usize, (BotState, i64)>,
+    window: &[(i64, usize, Event)],
+    day: &Day,
+    now: i64,
+) -> Seed {
     let rows = rows(&due.agents, states, &day.scope);
+    let lines: Vec<DigestLineInfo> = rows
+        .iter()
+        .map(|r| {
+            let i = AGENTS.iter().position(|a| a.0 == r.id).unwrap();
+            line(i, r, window, now)
+        })
+        .collect();
+    let outcomes = lines
+        .iter()
+        .zip(&rows)
+        .map(|(l, r)| {
+            let i = AGENTS.iter().position(|a| a.0 == r.id).unwrap();
+            let mut o = Outcome::of(l, Some(r));
+            o.merged = window.iter().any(|e| e.1 == i && e.2 == Event::Merged);
+            o.need_new = o.is_need()
+                && window
+                    .iter()
+                    .any(|e| e.1 == i && matches!(e.2, Event::Failed | Event::Asks | Event::Out));
+            o
+        })
+        .collect();
     Seed {
         due: due.clone(),
-        rollup: needs(&rows, now),
+        rollup: DigestInfo {
+            end_ms: now,
+            lines,
+            ..DigestInfo::default()
+        },
+        outcomes,
+        before: Vec::new(),
         rows,
         scope: day.scope.clone(),
         more_on_failures: day.more_on_failures,
@@ -315,6 +440,101 @@ pub fn cites_outside(storage: &Storage, made: &[Made]) -> Vec<String> {
             if !m.seed.rows.iter().any(|r| r.id == cite.id) {
                 out.push(format!("{}: {}", m.id, cite.id));
             }
+        }
+    }
+    out
+}
+
+/// The cited `(record, state)` set of a posted report.
+fn cited_states(storage: &Storage, id: &str) -> Option<Vec<(String, String)>> {
+    let row = storage.bot_reports().get(id).unwrap()?;
+    let cites: Vec<super::writer::ReportCite> = serde_json::from_str(&row.cites).ok()?;
+    let mut set: Vec<(String, String)> = cites
+        .into_iter()
+        .map(|c| (c.id, c.state.unwrap_or_default()))
+        .collect();
+    set.sort();
+    set.dedup();
+    Some(set)
+}
+
+/// The amended §9 rules over a day's posted reports (2026-12-03): no two
+/// in a row cite the same set of records in the same states; a report
+/// whose window finished something says so in at least one sentence about
+/// it; nothing that only went on working gets a sentence, only the rollup
+/// line. What breaks them, by report.
+#[must_use]
+pub fn gate(storage: &Storage, made: &[Made]) -> Vec<String> {
+    use super::outcome::{Claim, claims};
+    let mut out = Vec::new();
+    let mut last: Option<Vec<(String, String)>> = None;
+    for m in made
+        .iter()
+        .filter(|m| matches!(m.written, Written::Posted(_)))
+    {
+        let set = cited_states(storage, &m.id).unwrap_or_default();
+        if last.as_ref() == Some(&set) {
+            out.push(format!(
+                "{}: cites what the report before did, in the same states",
+                m.id
+            ));
+        }
+        last = Some(set);
+        let row = storage.bot_reports().get(&m.id).unwrap().unwrap();
+        let sentences: Vec<super::writer::ReportSentence> =
+            serde_json::from_str(&row.sentences).unwrap_or_default();
+        let cites: Vec<super::writer::ReportCite> =
+            serde_json::from_str(&row.cites).unwrap_or_default();
+        let outcome = |n: &u32| {
+            let cite = cites.get(usize::try_from(*n).ok()?)?;
+            m.seed.outcomes.iter().find(|o| o.id == cite.id)
+        };
+        let finished = m.seed.news().iter().any(|o| o.holds(Claim::Finished));
+        // A time of day's report takes the full shape: its opening, a
+        // line a project, the runway line.
+        if super::outline::full(&m.seed) {
+            let records = super::single::records(&m.seed);
+            let lines = super::outline::outline(&m.seed, &records, &TimeZone::UTC);
+            if sentences.len() < lines.len().min(3) {
+                out.push(format!(
+                    "{}: a time of day's report of {} sentences, its outline {}",
+                    m.id,
+                    sentences.len(),
+                    lines.len()
+                ));
+            }
+        }
+        let said = sentences.iter().any(|s| {
+            s.cites
+                .iter()
+                .filter_map(outcome)
+                .any(|o| o.holds(Claim::Finished))
+                && claims(&s.text)
+                    .iter()
+                    .any(|c| matches!(c, Claim::Finished | Claim::Closed | Claim::Passed))
+        });
+        if finished && !said {
+            out.push(format!(
+                "{}: something finished and no sentence says so",
+                m.id
+            ));
+        }
+        if sentences
+            .iter()
+            .flat_map(|s| s.cites.iter().filter_map(outcome))
+            .any(|o| o.still_working())
+        {
+            out.push(format!(
+                "{}: a sentence about a session that only went on working",
+                m.id
+            ));
+        }
+        let working = m.seed.still_working();
+        if working > 0 && !row.needs.contains("\"working\"") {
+            out.push(format!(
+                "{}: {working} still working and no rollup line",
+                m.id
+            ));
         }
     }
     out

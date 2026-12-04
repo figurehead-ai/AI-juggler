@@ -11,10 +11,13 @@ use juggler_core::storage::Storage;
 
 use super::*;
 use crate::features::ai::memory::RedactionSecrets;
+use crate::features::ai::tools::Row;
+use crate::features::bot::dto::BotRowKind;
 use crate::features::bot::dto::BotState;
 use crate::features::bot::world::tests_support::row;
-use crate::features::digest::rollup::DigestLineInfo;
-use crate::features::digest::scheduler::Trigger;
+use crate::features::digest::rollup::{DigestInfo, DigestLineInfo};
+use crate::features::digest::scheduler::{Due, Trigger};
+use crate::features::reports::check::{Scope, Sentence};
 
 const HOUR: i64 = 3_600_000;
 const DAY: i64 = 100 * 24 * HOUR;
@@ -87,6 +90,8 @@ fn seed(scope: Scope) -> Seed {
         cared: Vec::new(),
         digest_subject: None,
         folders: std::collections::HashMap::new(),
+        outcomes: Vec::new(),
+        before: Vec::new(),
     }
 }
 

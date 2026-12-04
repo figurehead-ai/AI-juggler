@@ -24,4 +24,9 @@ project?: string | null,
  * Its Account folder (`accounts.id`: a report shows under that App's
  * facet).
  */
-folder?: string | null, };
+folder?: string | null, 
+/**
+ * Its state when cited (`finished`, `asks`, ...): the next report's
+ * delta is taken against it.
+ */
+state?: string | null, };

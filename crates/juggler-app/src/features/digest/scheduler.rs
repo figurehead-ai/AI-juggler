@@ -57,6 +57,11 @@ pub const POINTS_SESSION: u32 = 3;
 pub const POINTS_MERGED: u32 = 5;
 /// The most reports a day (§2.2).
 pub const DAILY_CAP: u32 = 12;
+
+/// Room the cap keeps for the day's later time-of-day reports: progress
+/// stops this many short of it, so a busy day still gets its afternoon and
+/// evening report (ADR-0042 §2.2, amended 2026-12-03).
+pub const SLOTS_KEPT: u32 = 2;
 /// A day.
 const DAY_MS: i64 = 24 * 3_600_000;
 
@@ -278,7 +283,9 @@ impl Scheduler {
         if self.away || self.changed.is_empty() {
             return None;
         }
-        let capped = self.made_today(day_start_ms) >= self.prefs.daily_cap;
+        let made = self.made_today(day_start_ms);
+        let capped = made >= self.prefs.daily_cap;
+        let progress_capped = made + SLOTS_KEPT >= self.prefs.daily_cap;
         let gap = |least: i64| self.last_end_ms.map_or(i64::MIN, |end| end + least);
         let mut due: Option<(i64, Trigger)> = None;
         let mut offer = |at: i64, trigger: Trigger| {
@@ -307,6 +314,7 @@ impl Scheduler {
                 offer(slot.max(gap(MIN_GAP_MS)), Trigger::Scheduled);
             }
             if self.prefs.progress
+                && !progress_capped
                 && let (Some(crossed), Some(last)) = (self.crossed_ms, self.last_progress_ms)
             {
                 let settled = (last + PROGRESS_SETTLE_MS).min(crossed + PROGRESS_MAX_WAIT_MS);
@@ -357,6 +365,15 @@ impl Scheduler {
             important,
             long: now_ms - start_ms > LONG_WINDOW_MS,
         })
+    }
+
+    /// The report taken at `end_ms` found nothing new and posted nothing
+    /// (ADR-0042 §2.1, amended): it doesn't count against the daily cap.
+    /// Its window stays closed: what was in it was already told.
+    pub fn nothing_new(&mut self, end_ms: i64) {
+        if let Some(at) = self.made.iter().rposition(|made| *made == end_ms) {
+            self.made.remove(at);
+        }
     }
 
     /// No report now (the battery is critical): what changed is kept and

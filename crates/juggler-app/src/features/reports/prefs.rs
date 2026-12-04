@@ -14,7 +14,7 @@
 //! | `length` | the summary's sentence cap (1, 3 or 5) |
 //! | `daily_cap` | the trigger state's cap |
 //!
-//! **Code checks every field** ([`check`]) before anything is kept or a
+//! **Code checks every field** ([`check()`]) before anything is kept or a
 //! card is shown: the slot in the closed set, a subject an id (never
 //! words), a time read by code, a value in the slot's range. **Only the
 //! user's Save writes** (`report_prefs_save`); Bot never changes one.
@@ -77,7 +77,7 @@ pub struct ReportPrefChange {
     pub value: serde_json::Value,
 }
 
-/// A change that passed [`check`]: its record's key, label and payload.
+/// A change that passed [`check()`]: its record's key, label and payload.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Checked {
     /// `report:<slot>:<scope>`.

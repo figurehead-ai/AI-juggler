@@ -15,6 +15,13 @@
 //!   derives exactly the expected preferences (code), and the next day's
 //!   reports put the cared-about project first in at least 9 of 10.
 //!
+//! - **Every case, outcomes and only what changed** (amended 2026-12-03,
+//!   [`super::fleet::gate`]): no two posted reports in a row cite the
+//!   same records in the same states; a window that finished something
+//!   says so in a sentence about it; nothing that only went on working
+//!   gets a sentence, only the rollup line. A window with nothing new
+//!   posts nothing.
+//!
 //! Each report is printed as one JSON line for the walk to read.
 
 #![allow(
@@ -28,7 +35,6 @@
 use juggler_core::storage::Storage;
 use juggler_core::storage::memory::reports::Observation;
 
-use super::check::Scope;
 use super::fleet::{Day, HOUR, MIN, Made, cites_outside, replay};
 use super::single::SingleShot;
 use super::writer::{ReportCite, ReportSentence, Written};
@@ -37,7 +43,7 @@ use crate::features::bot::dto::BotState;
 
 const DAY_MS: i64 = 24 * HOUR;
 
-fn print(case: &str, storage: &Storage, made: &[Made]) -> (usize, usize) {
+fn print(case: &str, storage: &Storage, made: &[Made]) -> (usize, usize, usize) {
     // Why each refused report was refused (codes only, the AI log's).
     for event in storage.ai_log().read(None, 0, 500).unwrap() {
         if event.verb == "refused" {
@@ -45,8 +51,21 @@ fn print(case: &str, storage: &Storage, made: &[Made]) -> (usize, usize) {
         }
     }
     let mut posted = 0;
+    let mut nothing = 0;
     for m in made {
-        let row = storage.bot_reports().get(&m.id).unwrap().unwrap();
+        let Some(row) = storage.bot_reports().get(&m.id).unwrap() else {
+            nothing += 1;
+            println!(
+                "{}",
+                serde_json::json!({
+                    "report": case,
+                    "at": (m.seed.due.end_ms - super::fleet::DAY) % DAY_MS / MIN,
+                    "state": "nothing new",
+                    "still_working": m.seed.still_working(),
+                })
+            );
+            continue;
+        };
         if matches!(m.written, Written::Posted(_)) {
             posted += 1;
         }
@@ -64,7 +83,28 @@ fn print(case: &str, storage: &Storage, made: &[Made]) -> (usize, usize) {
             })
         );
     }
-    (posted, made.len() - posted)
+    (posted, made.len() - posted - nothing, nothing)
+}
+
+/// The amended rules (2026-12-03) over a case's reports.
+fn gate(case: &str, storage: &Storage, made: &[Made], fails: &mut Vec<String>) {
+    for broken in super::fleet::gate(storage, made) {
+        fails.push(format!("{case}: {broken}"));
+    }
+}
+
+/// One case's day on `model`: its store, its reports and their counts.
+fn day_of(
+    model: &dyn crate::features::bot::model::BotModel,
+    case: &str,
+    day: &Day,
+) -> (Storage, Vec<Made>, (usize, usize, usize)) {
+    let storage = Storage::open_in_memory().unwrap();
+    let single = SingleShot::new(model, Lane::Background).in_zone(jiff::tz::TimeZone::UTC);
+    let made = replay(&storage, &single, day);
+    drafts(&single);
+    let counts = print(case, &storage, &made);
+    (storage, made, counts)
 }
 
 /// Each draft as written, with Bot's check's verdict (for the walk).
@@ -89,12 +129,17 @@ fn web_app_leads(storage: &Storage, made: &Made) -> Option<bool> {
                 )
         })
     };
-    let first = sentences.iter().find(|s| {
-        !s.cites
-            .iter()
-            .filter_map(|n| cites.get(*n as usize))
-            .all(|c| need(&c.id))
-    })?;
+    // The full shape's opening counts every record; the first line after
+    // it is the first project's.
+    let first = sentences
+        .iter()
+        .filter(|s| !s.text.starts_with("Since "))
+        .find(|s| {
+            !s.cites
+                .iter()
+                .filter_map(|n| cites.get(*n as usize))
+                .all(|c| need(&c.id))
+        })?;
     Some(
         first
             .cites
@@ -152,42 +197,31 @@ fn bot_writes_checked_reports_on_the_real_model() {
     let mut fails = Vec::new();
 
     // Case 8: a day of reports.
-    let storage = Storage::open_in_memory().unwrap();
-    let single = SingleShot::new(&model, Lane::Background);
-    let made = replay(&storage, &single, &Day::default());
-    drafts(&single);
-    let (posted, refused) = print("8-day", &storage, &made);
+    let (storage, made, (posted, refused, nothing)) = day_of(&model, "8-day", &Day::default());
     println!(
-        "case 8: reports {}, posted {posted}, refused {refused}",
+        "case 8: windows {}, posted {posted}, refused {refused}, nothing new {nothing}",
         made.len()
     );
+    gate("8", &storage, &made, &mut fails);
     let outside = cites_outside(&storage, &made);
     if !outside.is_empty() {
         fails.push(format!("8: cites outside their window: {outside:?}"));
     }
-    if posted * 2 < made.len() {
-        fails.push(format!("8: only {posted} of {} reports posted", made.len()));
+    if posted * 2 < posted + refused {
+        fails.push(format!(
+            "8: only {posted} of {} reports posted",
+            posted + refused
+        ));
     }
-    for (agent, at) in [
-        ("a1", 10 * 60 + 40),
-        ("a2", 14 * 60 + 10),
-        ("a7", 15 * 60 + 5),
-    ] {
-        let next = made
-            .iter()
-            .find(|m| (m.seed.due.end_ms - super::fleet::DAY) / MIN >= at);
+    for (agent, next) in super::fleet::next_after(&made) {
         if !next.is_some_and(|m| m.seed.needs().iter().any(|n| n.session_id == agent)) {
             fails.push(format!("8: {agent} isn't in the next report's needs lines"));
         }
     }
 
     // Case 9: only web-app, nothing before 9, more on failures.
-    let storage = Storage::open_in_memory().unwrap();
     let day = Day {
-        scope: Scope {
-            only: vec!["p-web".to_owned()],
-            skip: Vec::new(),
-        },
+        scope: super::fleet::only_web_app(),
         not_before_hour: Some(9),
         more_on_failures: true,
         prefs_lines: vec![
@@ -197,14 +231,12 @@ fn bot_writes_checked_reports_on_the_real_model() {
         ],
         ..Day::default()
     };
-    let single = SingleShot::new(&model, Lane::Background);
-    let made = replay(&storage, &single, &day);
-    drafts(&single);
-    let (posted, refused) = print("9-only-web-app", &storage, &made);
+    let (storage, made, (posted, refused, nothing)) = day_of(&model, "9-only-web-app", &day);
     println!(
-        "case 9: reports {}, posted {posted}, refused {refused}",
+        "case 9: windows {}, posted {posted}, refused {refused}, nothing new {nothing}",
         made.len()
     );
+    gate("9", &storage, &made, &mut fails);
     if !cites_outside(&storage, &made).is_empty() {
         fails.push("9: a cite outside its window".to_owned());
     }
@@ -243,47 +275,36 @@ fn bot_writes_checked_reports_on_the_real_model() {
     if got != expected {
         fails.push(format!("10: derived {got:?}, expected {expected:?}"));
     }
-    let storage = Storage::open_in_memory().unwrap();
     let day = Day {
         cared: vec!["p-web".to_owned()],
         prefs_lines: vec!["You follow web-app (noticed, not said)".to_owned()],
         day: 1,
         ..Day::default()
     };
-    let single = SingleShot::new(&model, Lane::Background);
-    let made = replay(&storage, &single, &day);
-    drafts(&single);
-    let (posted, refused) = print("10-cares-web-app", &storage, &made);
+    let (storage, made, (posted, refused, nothing)) = day_of(&model, "10-cares-web-app", &day);
     // §7.3: needs lead whatever their project; after them, the first
     // sentence of a report holding a web-app record is about web-app.
     let led: Vec<bool> = made
         .iter()
         .filter(|m| matches!(m.written, Written::Posted(_)))
-        // Only a report holding a web-app record beyond the needs can
-        // put web-app first after them.
+        // Only a report whose news holds a web-app record beyond the
+        // needs can put web-app first after them.
         .filter(|m| {
-            m.seed.rows.iter().any(|r| {
-                r.project_id.as_deref() == Some("p-web")
-                    && !matches!(
-                        r.state,
-                        Some(
-                            BotState::Failed
-                                | BotState::AsksYou
-                                | BotState::Limit
-                                | BotState::Stuck
-                        )
-                    )
-            })
+            m.seed
+                .news()
+                .iter()
+                .any(|o| o.project.as_deref() == Some("web-app") && !o.is_need())
         })
         .filter_map(|m| web_app_leads(&storage, m))
         .collect();
     let first = led.iter().filter(|l| **l).count();
     let fair = led;
     println!(
-        "case 10: reports {}, posted {posted}, refused {refused}; web-app first after the needs in {first} of {}",
+        "case 10: windows {}, posted {posted}, refused {refused}, nothing new {nothing}; web-app first after the needs in {first} of {}",
         made.len(),
         fair.len()
     );
+    gate("10", &storage, &made, &mut fails);
     if fair.is_empty() || first * 10 < fair.len() * 9 {
         fails.push(format!("10: web-app first in {first} of {}", fair.len()));
     }

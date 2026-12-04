@@ -5,31 +5,47 @@
 )]
 
 use super::*;
-use crate::features::bot::dto::BotLang;
 use crate::features::reports::check::Sentence;
 use crate::features::reports::writer::{Draft, Drafted};
 
-/// A drafter that writes the sentence Bot's own example would: true of
-/// the records by construction (the triggers are what is tested here).
+/// A drafter that writes one sentence a record, true of it by
+/// construction (the triggers and the delta are what is tested here).
 pub(crate) struct Example;
 
 impl Drafter for Example {
     fn draft(&self, seed: &Seed, _told: Option<&str>) -> Drafted {
-        let rows = crate::features::reports::single::records(seed);
-        let sentences = crate::features::bot::written::example(&rows, BotLang::En)
-            .map(|(text, cites)| {
-                vec![Sentence {
+        let news = crate::features::reports::single::records(seed);
+        if crate::features::reports::outline::full(seed) {
+            let lines = crate::features::reports::outline::outline(seed, &news, &TimeZone::UTC);
+            let sentences = lines
+                .into_iter()
+                .map(|(text, cites)| Sentence {
                     text,
                     rows: cites
                         .iter()
-                        .map(|n| rows[usize::try_from(*n).unwrap() - 1].clone())
+                        .map(|n| news[usize::try_from(*n).unwrap() - 1].1.clone())
                         .collect(),
-                }]
+                })
+                .collect();
+            return Drafted::Draft(Draft {
+                sentences,
+                records_checked: u32::try_from(news.len()).unwrap(),
+                ..Draft::default()
+            });
+        }
+        let sentences = news
+            .iter()
+            .filter_map(|(outcome, row)| {
+                Some(Sentence {
+                    text: crate::features::reports::single::sentence_of(outcome)?,
+                    rows: vec![row.clone()],
+                })
             })
-            .unwrap_or_default();
+            .take(seed.sentences)
+            .collect();
         Drafted::Draft(Draft {
             sentences,
-            records_checked: u32::try_from(rows.len()).unwrap(),
+            records_checked: u32::try_from(news.len()).unwrap(),
             ..Draft::default()
         })
     }
@@ -67,12 +83,8 @@ fn the_day_reports_by_its_triggers() {
         })
         .count();
     assert!(calm <= 12, "the cap: {times:?}");
-    for (agent, at) in [
-        ("a1", 10 * 60 + 40),
-        ("a2", 14 * 60 + 10),
-        ("a7", 15 * 60 + 5),
-    ] {
-        let next = made.iter().find(|m| hhmm(m) >= at).unwrap();
+    for ((agent, next), (_, at)) in next_after(&made).into_iter().zip(IMPORTANT) {
+        let next = next.unwrap();
         assert!(
             next.seed.needs().iter().any(|n| n.session_id == agent),
             "{agent} in the needs of the {} report",
@@ -88,8 +100,17 @@ fn the_day_reports_by_its_triggers() {
         .iter()
         .filter(|m| matches!(m.written, Written::Posted(_)))
         .count();
-    assert!(posted > made.len() / 2, "{posted} of {}", made.len());
+    let written = made
+        .iter()
+        .filter(|m| m.written != Written::Nothing)
+        .count();
+    assert!(posted == written && posted > 0, "{posted} of {written}");
     assert!(cites_outside(&storage, &made).is_empty());
+    assert!(
+        gate(&storage, &made).is_empty(),
+        "{:?}",
+        gate(&storage, &made)
+    );
 }
 
 /// §9 case 9's rules in code: "only web-app" and "no reports before 9".
@@ -97,10 +118,7 @@ fn the_day_reports_by_its_triggers() {
 fn the_preferences_hold_over_the_day() {
     let storage = Storage::open_in_memory().unwrap();
     let day = Day {
-        scope: Scope {
-            only: vec!["p-web".to_owned()],
-            skip: Vec::new(),
-        },
+        scope: only_web_app(),
         not_before_hour: Some(9),
         ..Day::default()
     };

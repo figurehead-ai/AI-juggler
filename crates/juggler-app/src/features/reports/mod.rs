@@ -11,6 +11,9 @@
 
 pub mod check;
 pub mod commands;
+pub mod model;
+pub mod outcome;
+pub mod outline;
 pub mod prefs;
 pub mod runtime;
 pub mod single;

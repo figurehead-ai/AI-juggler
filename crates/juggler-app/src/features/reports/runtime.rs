@@ -223,6 +223,9 @@ pub fn report(
     )
     .inspect_err(|error| tracing::warn!(%error, "reports: the report wasn't kept"));
     crate::features::notifications::changed(state);
+    if matches!(written, Ok(Written::Nothing)) {
+        crate::features::digest::runtime::nothing_new(state, due.end_ms);
+    }
     let posted = matches!(written, Ok(Written::Posted(_)));
     if posted {
         tell(state, &seed.rollup, &id);
@@ -262,6 +265,15 @@ fn seed_for(
     let mut prefs_lines: Vec<String> = prefs.rows.iter().map(|(_, label)| label.clone()).collect();
     let (noticed, cared) = noticed(state);
     prefs_lines.extend(noticed);
+    // §1 (amended): what each record did, from the window's facts.
+    let outcomes = rollup
+        .lines
+        .iter()
+        .map(|line| {
+            let row = rows.iter().find(|row| row.id == line.session_id);
+            super::outcome::Outcome::of(line, row)
+        })
+        .collect();
     Seed {
         due: due.clone(),
         rollup,
@@ -276,6 +288,8 @@ fn seed_for(
             .into_iter()
             .filter_map(|row| Some((row.id, row.account_id?)))
             .collect(),
+        outcomes,
+        before: Vec::new(),
     }
 }
 

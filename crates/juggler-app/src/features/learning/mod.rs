@@ -4,7 +4,7 @@
 //! - **Observations** ([`record`]): typed, text-free acts (ids, codes and
 //!   numbers) recorded by code at the commands that already handle them,
 //!   while Learn from what I do is on (on by default, [`ON_KEY`]).
-//! - **Derivation** ([`derive`], run by [`pass`] in the idle maintenance):
+//! - **Derivation** ([`mod@derive`], run by [`pass`] in the idle maintenance):
 //!   code, not a model; each preference an `observed` memory record with
 //!   its why, written by this module's own writer, authority app.
 //! - **Decay:** a written preference whose confidence falls below 0.45 is

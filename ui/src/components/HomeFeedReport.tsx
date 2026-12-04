@@ -116,6 +116,9 @@ function Posted({ item, report, when, pos, rowKey, onOpen, seenRef }: {
   const [pinned, setPinned] = useState(report.pinned);
   const [less, setLess] = useState(false);
   const [wrong, setWrong] = useState<ReadonlySet<number>>(new Set());
+  // The still-working rollup is one quiet line after the sentences.
+  const needs = report.needs.filter((line) => line.key !== "working");
+  const working = report.needs.find((line) => line.key === "working");
   const react = (to: "useful" | "not_useful") => {
     const next = reaction === to ? null : to;
     setReaction(next);
@@ -155,9 +158,10 @@ function Posted({ item, report, when, pos, rowKey, onOpen, seenRef }: {
         </p>
         {/* Row 1: the needs lines (code's words), then Bot's sentences. */}
         <div id={`${id}-what`} className="flex flex-col gap-1.5 text-body leading-normal text-ink" data-testid="report-words">
-          {report.needs.map((line) => (
+          {needs.map((line) => (
             <p key={`${line.key}:${line.session_id}`} data-testid="report-need">
               <button type="button" className={LINK} onClick={() => onOpen({ kind: "session", id: line.session_id })}>{line.name}</button> {needWords(line)}
+              {line.why && <span className="text-muted">: “{line.why}”</span>}
             </p>
           ))}
           {report.sentences.map((sentence, n) => (
@@ -171,6 +175,7 @@ function Posted({ item, report, when, pos, rowKey, onOpen, seenRef }: {
               })}
             </p>
           ))}
+          {working && <p className="text-muted" data-testid="report-working">{REPORT.stillWorking(working.count ?? 0)}</p>}
         </div>
         {/* Row 2: one status line; open, how the report was made. */}
         <button type="button" aria-expanded={open} aria-controls={panel} aria-label={REPORT.statusLabel} onClick={() => setOpen((was) => !was)} className="mt-0.5 inline-flex items-center gap-1.5 self-start rounded text-label text-muted outline-none hover:text-ink focus-visible:ring-1 focus-visible:ring-accent/60" data-testid="report-status">
