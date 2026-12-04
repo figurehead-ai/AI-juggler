@@ -153,7 +153,7 @@ for (const theme of ["dark", "light"] as const) {
     await page.getByTestId("related-filter-project-proj-ai-juggler").click();
     await page.getByTestId("related-filter-state").click();
     await page.getByTestId("related-filter-state-open").click();
-    await expect(page.getByTestId("page-sessions-count")).toHaveText("2 sessions · 2 open");
+    await expect(page.getByTestId("page-sessions-count")).toHaveText("2 sessions · 2 running");
     await shoot(page, "filtered", theme);
   });
 

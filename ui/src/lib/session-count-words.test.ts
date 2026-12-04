@@ -6,7 +6,7 @@ import { sessionsCount, sessionsWords } from "./session-count-words";
  * (`{open} open`, H40: This Mac's head escaped the template-only form as
  * "6 open"), or a literal; not a prop (`open={…}`) nor a boolean
  * attribute after one (`ref={…} open`). */
-const COUNT_OPEN = /(\$\{[^}]+\}|(?<!=)\{[^}]+\}|\b\d+) open\b(?!\s*=)|[Nn]othing open|[Nn]one open|[Nn]o session open/g;
+const COUNT_OPEN = /(\$\{[^}]+\}|(?<!=)\{[^}]+\}|\b\d+) open\b(?!\s*=)|[Nn]othing open|[Nn]one open|[Nn]o session open|(?:\$\{[^}]+\}|\b\d+) sessions are[`"'}\s]*open\b(?!\s+in\b)/g;
 
 const of = (...states: ("working" | "idle" | "asks_you" | "done_review" | "ended")[]) => states.map((state) => ({ state }));
 
@@ -30,6 +30,11 @@ describe("H12 session counts", () => {
     expect(hits('open > 0 ? <span key="open">{open} open</span> : null,')).toEqual(["{open} open"]);
     expect(hits('<span className="font-normal">· {rows.length} open</span>')).toEqual(["{rows.length} open"]);
     expect(hits("3 open")).toEqual(["3 open"]);
+    // 0.5.5: the remove sheet's "3 sessions are open" (live ones run).
+    expect(hits("title={`${open.length === 1 ? \"A session is\" : `${open.length} sessions are`} open`}")).toHaveLength(1);
+    expect(hits("2 sessions are open")).toEqual(["2 sessions are open"]);
+    // Open in an app (the restart's "3 sessions are open in it") is a place.
+    expect(hits("${open} sessions are`} open in it, none working.")).toEqual([]);
     expect(hits("<Chevron row={row} open={open} onToggle={onToggle} />")).toEqual([]);
     expect(hits('<dialog ref={dialogRef} open aria-modal="true">')).toEqual([]);
   });
