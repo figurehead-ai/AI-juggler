@@ -1,4 +1,4 @@
-<!-- captures: e712ab842bf9 -->
+<!-- captures: 26d55406b0b7 -->
 <!-- captures: pending -->
 # 99-usage-cost: cost you can act on
 
@@ -48,3 +48,16 @@ Re-captured on 0.5.1; only the shared chrome changed in these screens. The rail'
 ## 0.5.1 final round (2026-11-24)
 
 Re-captured once on the release HEAD after the last fixes. What changed: Behind the dialog the rail and Needs you are in their 0.5.1 style; the dialog itself is unchanged. Every state was compared with its last capture (the sweep's pixel diff, a Sonnet checker opening base, head and diff; Opus checked each suspect: none broken). Scores unchanged.
+
+## 0.5.5 round (2026-12-04)
+
+Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; the coordinator checked each one by eye, and Opus opened old, new and diff side by side for its most-changed captures.
+
+**What changed.** Usage's cost part is reorganised as "Cost and caps": two figure cards (Per finished task ~$28; Crashed or probably stuck ~$490 with "see them"), Cost by account as a table (Account · Tokens · ~Cost · Mostly on), and Monthly caps with Set a monthly cap. Top sessions sits above it, out of this crop.
+
+| # | Line | Score | Note |
+|---|---|---|---|
+| 2 | Prominence | 4 | The two figures lead; the table follows; unchanged score. |
+| 6 | Areas | 4 | Figure cards, then a table, then caps: three clear areas by tone. |
+
+The other lines are as the sections above scored them.

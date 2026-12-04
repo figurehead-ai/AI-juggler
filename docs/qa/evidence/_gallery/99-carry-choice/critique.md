@@ -1,4 +1,4 @@
-<!-- captures: 02b5b9c189bf -->
+<!-- captures: 27eae0822c30 -->
 <!-- captures: pending -->
 # 99-carry-choice: the switch's "leave out the start" choice
 
@@ -66,3 +66,11 @@ Re-captured after F53 (last-1280 changed only at the rail's lens). The fold "Ver
 | 18 | Usability | 4 | |
 
 Lowest: 4.
+
+## 0.5.5 round (2026-12-04)
+
+Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; the coordinator checked each one by eye, and Opus opened old, new and diff side by side for its most-changed captures.
+
+**What changed.** In the confirm's lower part "When to stop the original" now sits behind "› Details" at the end; the carry choices are unchanged.
+
+Scores stand: the change follows the design system's patterns and opens no new weakness.

@@ -1,4 +1,4 @@
-<!-- captures: e116902a1d17 -->
+<!-- captures: 3442a00aea15 -->
 # 65-settings-sections: every Settings section (General, Desktop apps, Accounts, Sessions, Switching, Agent access, Notifications, Privacy, Your Macs, Advanced)
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design fixes.
@@ -40,3 +40,17 @@ Re-captured on the host from a clean export of HEAD (the shared tree held anothe
 The other lines are as the 0.5.1 critique scored them (unchanged by this work; lowest 4).
 
 **0.5.5: retired captures removed.** cleanup-, fleet-, packs- and renewal-1280x800 (both themes) are gone: Settings has no such panes any more, and the spec captures exactly the panes it has (capture.spec.ts `PANE_IDS`). Git history keeps them.
+
+## 0.5.5 round (2026-12-04)
+
+Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; the coordinator checked each one by eye, and Opus opened old, new and diff side by side for its most-changed captures.
+
+**What changed.** The Notifications page is rebuilt: an intro with Learn more, "Tell me outside AI Juggler · 1 of 11 on", rows grouped under SESSIONS and ACCOUNTS, each with an icon, a sentence and a switch, and a "Looks like this" preview card on the right with Send a test and "None showing? Allow AI Juggler in System Settings › Notifications." The Settings navigation's icons are one muted tone (no coloured squares).
+
+| # | Line | Score | Note |
+|---|---|---|---|
+| 5 | Mock-up | 4 | The notif mock's rows and its preview card. |
+| 17 | System prompts | 5 | The preview says where to allow notifications before macOS is asked. |
+| 19 | Rich-mode colour | 4 | Every row its icon, on in the accent's step; the preview card in tone. |
+
+The other lines are as the sections above scored them.

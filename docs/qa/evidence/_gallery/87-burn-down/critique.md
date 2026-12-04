@@ -1,4 +1,4 @@
-<!-- captures: dd0459d1e66a -->
+<!-- captures: 48ad5dde4807 -->
 # 87-burn-down: Usage, an account's week and 5-hour charts, its tokens line and When you work, in comfortable and compact density
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design passes.
@@ -42,3 +42,11 @@ Re-captured (comfortable and compact, both themes); opened at full size: usage-1
 | 18 | Usability | 4 | Re-read against PAT-USE: the estimate says how it's worked out. Match. |
 
 Lowest: 4 (every line 4 or 5).
+
+## 0.5.5 round (2026-12-04)
+
+Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; the coordinator checked each one by eye, and Opus opened old, new and diff side by side for its most-changed captures.
+
+**What changed.** Data, not design: the fixture's days and figures moved with the capture date (bars Fri…Fri instead of Tue…Tue, 61M to 47M tokens, the reset times). The layout is unchanged.
+
+Scores stand.

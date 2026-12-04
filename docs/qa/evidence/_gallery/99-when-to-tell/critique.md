@@ -1,4 +1,4 @@
-<!-- captures: c8ffb3e632ec -->
+<!-- captures: 3f7390bbd8d5 -->
 <!-- captures: pending -->
 # 99-when-to-tell: Notifications › When to tell me
 
@@ -59,3 +59,15 @@ Re-captured from the worktree at HEAD (ea6bda3e2) with the family's own spec; ea
 | 11 | Plain words | 4 | One time style across Settings, the Watches form and Bot. |
 | 14 | Consistency | 4 | The fold's line uses the app's one time rule. |
 | 19 | Rich-mode colour | 4 | Every row its icon chip; switches on in the accent; the fold calm on the surface; no bright edge. |
+
+## 0.5.5 round (2026-12-04)
+
+Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; the coordinator checked each one by eye, and Opus opened old, new and diff side by side for its most-changed captures.
+
+**What changed.** Settings › Notifications in its new order: Quiet hours first (Hold notifications at night, a switch and the range), When to tell me, then "The digest and your apps · Every app is in" with Write a digest of what your agents did (a switch).
+
+| # | Line | Score | Note |
+|---|---|---|---|
+| 19 | Rich-mode colour | 4 | Icon rows, switches, the accent for on. |
+
+The other lines are as the sections above scored them.

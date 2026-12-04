@@ -1,4 +1,4 @@
-<!-- captures: b575e7fe2ed4 -->
+<!-- captures: 024160539368 -->
 # 93-messages: a pool's Messages and messages in Needs you
 
 Design critique (D-57, AJ-E2814) against the reference screens: the row menus (77-menus), the rail's order menu, Usage and Processes. The baseline note says what changed on purpose; this says whether it is good.
@@ -85,3 +85,11 @@ Lowest: 4 (line 7 was 3: F59 fixed).
 ## 0.5.1 final round (2026-11-24)
 
 Re-captured once on the release HEAD after the last fixes. What changed: The rail holds Needs you's late rows behind its "new above" pill (nothing moves after it appears); the Messages page is the same. Every state was compared with its last capture (the sweep's pixel diff, a Sonnet checker opening base, head and diff; Opus checked each suspect: none broken). Scores unchanged.
+
+## 0.5.5 round (2026-12-04)
+
+Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; the coordinator checked each one by eye, and Opus opened old, new and diff side by side for its most-changed captures.
+
+**What changed.** The pool-message asks ("An agent asks to send", "A chain of replies paused for you") sit flat on the reading column with their buttons unchanged; the header says "2 sessions"; pool messages are windowed (J20).
+
+Scores stand.

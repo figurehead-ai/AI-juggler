@@ -1,4 +1,4 @@
-<!-- captures: 752d15b41d25 -->
+<!-- captures: f0417fbf97d7 -->
 # 51-identity: a session's identity chip on its page, and the wrong-account dialog that stops a launch
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design passes.
@@ -23,3 +23,16 @@ Re-captured once on the release HEAD after the last fixes. What changed: Behind 
 ## 0.5.2 (2026-11-25, AJ-E1557, AJ-E1556)
 
 Re-captured `rail-and-chip` and `wrong-account` at 1024 and 1280, both themes. What changed: no dot before the idle and ended rows (behind the dialog, their soft blots gone); the chip, the dialog and the words are unchanged (AJ-E1557). Each re-captured state was diffed against its last capture (pixel counts per region: the rail, the top bar, the content) and opened by eye, old and new side by side, both themes. Nothing broken. Scores unchanged; the rail is calmer: the eye goes to the four marked states.
+
+## 0.5.5 round (2026-12-04)
+
+Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; the coordinator checked each one by eye, and Opus opened old, new and diff side by side for its most-changed captures.
+
+**What changed.** The wrong-account dialog: app-mark title "Claude Code CLI · Work Max is signed in to another account · Nothing has started. Pick how to go on.", an amber "Wrong account." note, Set up with / Signed in as rows, two choice cards (Use Claude Code CLI · Personal, Recommended; Fix the sign-in, then check again), Cancel · Start on Claude Code CLI · Personal.
+
+| # | Line | Score | Note |
+|---|---|---|---|
+| 3 | Default | 5 | The safe way on is chosen and marked. |
+| 10 | Serious | 4 | Says nothing has started before asking. |
+
+The other lines are as the sections above scored them.

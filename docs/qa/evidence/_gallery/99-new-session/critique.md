@@ -1,4 +1,4 @@
-<!-- captures: 28bc9374a237 -->
+<!-- captures: 995075839a4c -->
 # 99-new-session: New session, the usual made and said (0.4, D-62, AJ-E3207)
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at 0.4 from its captures.
@@ -77,3 +77,16 @@ Lowest: 4; F73 logged for the toast's action.
 ## 0.5.1 final round (2026-11-24)
 
 Re-captured once on the release HEAD after the last fixes. What changed: Behind the dialog the rail and Needs you are in their 0.5.1 style; the dialog itself is unchanged. Every state was compared with its last capture (the sweep's pixel diff, a Sonnet checker opening base, head and diff; Opus checked each suspect: none broken). Scores unchanged.
+
+## 0.5.5 round (2026-12-04)
+
+Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; the coordinator checked each one by eye, and Opus opened old, new and diff side by side for its most-changed captures.
+
+**What changed.** The folder picker opens beside the sheet's right edge instead of over it, so the sheet's Start button stays visible; the account chip says "Recommended" (was "Suggested"); "Advanced…" sits under More options.
+
+| # | Line | Score | Note |
+|---|---|---|---|
+| 9 | Actions | 5 | Start stays in view while the folder is chosen. |
+| 19 | Rich-mode colour | 4 | The kit's choice chips and Recommended tag, the accent on chosen and Start. |
+
+The other lines are as the sections above scored them.

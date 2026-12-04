@@ -1,4 +1,4 @@
-<!-- captures: ff7afec8df84 -->
+<!-- captures: ac1b353323aa -->
 # 28-switch: switching a conversation to another account: the "Continue on another account" list, the 3-step switch dialog's Confirm step in its variants, the running and failed states, and the notes and switch-anyway prompts
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design passes.
@@ -121,3 +121,18 @@ Lowest: 4. No fix in this family; logged F69, F72, F75.
 ## 0.5.1 final round (2026-11-24)
 
 Re-captured once on the release HEAD after the last fixes. What changed: Behind the dialog the rail and Needs you are in their 0.5.1 style; the dialog itself is unchanged. Every state was compared with its last capture (the sweep's pixel diff, a Sonnet checker opening base, head and diff; Opus checked each suspect: none broken). Scores unchanged.
+
+## 0.5.5 round (2026-12-04)
+
+Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; the coordinator checked each one by eye, and Opus opened old, new and diff side by side for its most-changed captures.
+
+**What changed.** The confirm step's Desktop/CLI choice cards are gone: "Continues in: Claude Code in a terminal" is one line, because Desktop can't be used here (D-127). New "When to stop the original": Let it finish its reply, then switch (Recommended, chosen) or Stop it now and switch. Worth knowing follows.
+
+**Weak.** The title says "Switch to Personal" (the account) while the button says "Switch to CLI" (the app): two names for one target (J36, open).
+
+| # | Line | Score | Note |
+|---|---|---|---|
+| 3 | Default | 5 | Letting the reply finish is chosen and marked Recommended. |
+| 12 | Words | 3 | Was 4: the title and the button name the target differently (J36). |
+
+The other lines are as the sections above scored them.

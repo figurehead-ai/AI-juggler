@@ -1,4 +1,4 @@
-<!-- captures: 11705e7b4215 -->
+<!-- captures: 4ac26c2917d1 -->
 <!-- captures: pending -->
 # 99-home-chips: Home's chips
 
@@ -83,3 +83,11 @@ Re-captured on the host; every changed capture opened (contact sheets, four to a
 **What changed (AJ-E3713).** Home's feed below the pinned needs is the story feed now: the tabs All · Needs you · Sessions · Tasks · Pools · Switches & limits · This Mac (the chosen one the accent's soft fill), the state chips Running / Finished / Failed in their soft tints with today's counts, Showing: Every app at that row's end, and posts in place of log rows: a tone card each with the App's own icon (or AI Juggler's mark), the calm line "**Claude Code CLI** · Work Max · 10 min", the story with its thing as an accent-soft chip, a quiet gesture bar (↑ ↓ + … Mark reviewed · ↗ Open). Nothing else on these screens moved. The chips are the story feed's tabs and state chips; narrowed shows Needs you chosen (the soft accent fill), the rail unchanged by any chip (the spec checks).
 
 Scores unchanged but for: line 5 (Mock-up) 4: the feed follows the approved story mock (68-home-feed's 0.5.2 section lists the deviations); line 19 (Rich-mode colour) **4**: the feed's filters are choices, the chosen tab a soft accent fill, the state chips their own hues with a ✓ when on, the Showing picker's options with their icons; nothing chosen by a ring.
+
+## 0.5.5 round (2026-12-04)
+
+Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; the coordinator checked each one by eye, and Opus opened old, new and diff side by side for its most-changed captures.
+
+**What changed.** The lens row is All · Needs you · Sessions · Tasks · Pools · More ▾ (This Mac moved under More); the state chips Running 3 · Finished · Failed show no zero counts; all on the flat reading column.
+
+Scores stand: fewer words in the row, the same chip pattern.

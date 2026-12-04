@@ -1,4 +1,4 @@
-<!-- captures: c6547f1f1984 -->
+<!-- captures: b5367ecbf659 -->
 # 41-policy: a profile's launch settings, its keys and passwords choice, and deleting launch settings
 
 Design critique (D-57, AJ-E2814) against the reference screens: the row menus (77-menus), Settings' cards (98-local-cache) and the remove-account sheet. The baseline note says what changed on purpose; this says whether it is good. First critique of this family: its captures were last taken at 0.1 and were re-rendered for 0.3.1 (D-60).
@@ -86,3 +86,11 @@ Lowest: 4 (every line 4 or 5).
 ## 0.5.1 final round (2026-11-24)
 
 Re-captured once on the release HEAD after the last fixes. What changed: Behind the dialog the rail and Needs you are in their 0.5.1 style; the dialog itself is unchanged. Every state was compared with its last capture (the sweep's pixel diff, a Sonnet checker opening base, head and diff; Opus checked each suspect: none broken). Scores unchanged.
+
+## 0.5.5 round (2026-12-04)
+
+Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; the coordinator checked each one by eye, and Opus opened old, new and diff side by side for its most-changed captures.
+
+**What changed.** Accounts scrolled to an app's Launch settings: rows with icons, "If a session crashes · As in Settings", Environment variables as Name/Value fields with Add variable, "No changes yet · Save", and Delete these settings… with "3 live sessions use these launch settings — stop them first".
+
+Scores stand: the change follows the design system's patterns and opens no new weakness.

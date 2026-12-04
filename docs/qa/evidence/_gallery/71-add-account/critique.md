@@ -1,4 +1,4 @@
-<!-- captures: dcf90343dca0 -->
+<!-- captures: bc6e14015575 -->
 # 71-add-account: adding a fresh account: name it, then its sign-in step
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design fixes.
@@ -44,3 +44,18 @@ The captures from d86510acc (this batch's capture left them byte-identical), bot
 | 18 | Usability | 4 | |
 
 Lowest: 4.
+
+## 0.5.5 round (2026-12-04)
+
+Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; the coordinator checked each one by eye, and Opus opened old, new and diff side by side for its most-changed captures.
+
+**What changed.** The add sheet is rebuilt: a header with the tool's mark and the steps Name it · Sign in, a summary row of the chosen tool, STEP 1 OF 2 "A fresh Claude Code app", the tool as a card (CLI · installed on this Mac), Name, then "Start with the same settings as Work Max" with COPIED / NEVER COPIED lists.
+
+**Weak.** fresh-390: the header's title cuts to "A…"; "Start with the same settings as" wraps into four short lines; the footer squeezes "Import from a folder instead… Look again" into four lines between Cancel and Add, sign in later. (390 is under §3.8's 1024 minimum; at 1280 the sheet reads well.)
+
+| # | Line | Score | Note |
+|---|---|---|---|
+| 6 | Areas | 3 | Was 4: at 390 the header, the copy line and the footer each break up (DEN-1: the title cut to one letter). |
+| 12 | Words | 4 | COPIED / NEVER COPIED say what moves and what doesn't. |
+
+The other lines are as the sections above scored them.

@@ -1,4 +1,4 @@
-<!-- captures: a478b32437c5 -->
+<!-- captures: 0057923734ee -->
 <!-- captures: pending -->
 # 99-resume: an ended session's Resume
 
@@ -66,3 +66,18 @@ Re-captured (release-04-screens' Resume, 1280×800 and 1024×700, both themes); 
 | 18 | Usability | 4 | AJ-E2908's intent (Resume first on an ended session) holds. Match. |
 
 Lowest: 4 (every line 4 or 5).
+
+## 0.5.5 round (2026-12-04)
+
+Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; the coordinator checked each one by eye, and Opus opened old, new and diff side by side for its most-changed captures.
+
+**What changed.** The ended page's conversation opens on its last turns (J20) with a find icon; under it "It ended, and its tool can't go on with it from here." with Continue here… and What does this mean?; the header's pane toggle; the account chip shows the account only ("Work Max").
+
+**Weak.** The reply area is taller than its line needs (J32, open).
+
+| # | Line | Score | Note |
+|---|---|---|---|
+| 6 | Areas | 3 | Was 4: the reply area takes room from the conversation (J32). |
+| 12 | Words | 4 | "It ended, and its tool can't go on with it from here": plain. |
+
+The other lines are as the sections above scored them.

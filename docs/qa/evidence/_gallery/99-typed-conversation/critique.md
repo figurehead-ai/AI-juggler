@@ -1,4 +1,4 @@
-<!-- captures: none -->
+<!-- captures: 7f707f7a77a9 -->
 # 99-typed-conversation: a session's conversation, typed block by block
 
 Design critique (D-57, Opus, 2026-12-04, the 0.5.5 baseline round) of AJ-E3401–E3405: the conversation drawn from its typed blocks (pictures, the plan, a subagent's card, code with its colours, links, the turn's cost), the run opened onto an output, a diff and its thinking, find (⌘F), the composer, the reply area's choice for a Claude app session, the quick-reply sheet from Needs you, the picture viewer and a link's confirmation. Scored against `docs/design/DESIGN-SYSTEM.md` (COL-12's reading surface, the dialog order, PAT-SURF), the reading-surfaces mock (`AIJuggler-design-refs/feed-x-reports-055/6-reading-surfaces`) and 99-conversation-feed. Captured by `ui/tests/visual/typed-conversation-gallery.spec.ts` in both themes, the card alone at 1280 and 1024 for the rest frames, at 1280 for the others; axe has 0 critical or serious findings on each. These images are for review pages and are not committed, so the stamp is over no tracked capture (`none`).
@@ -75,3 +75,11 @@ All 28 images were opened, dark and light.
 | 19 | Rich-mode colour | 4 | Not a create, edit or settings surface. The composer is the one making control here; it has its accent focus ring and violet send, and the chips sit on the reading inset. |
 
 Lowest: 3 (line 2: the held reply area's share of the card). Proposed fix, not made in this round: fold the hint line into the box, under its buttons, and keep "What does this mean?" there, which gives back about 50 px. Name the header's action and the box's action the same way.
+
+## 0.5.5 round (2026-12-04)
+
+Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; the coordinator checked each one by eye, and Opus opened old, new and diff side by side for its most-changed captures.
+
+**What changed.** These 28 captures are committed now, in this round, so the stamp covers them (it was `none` while they lived only on review pages). They are the same images the Scores section above was written from today: rest and rest-end at 1024 and 1280, composer, composer-slash, find, find-older, open-link, opened, quick-reply, reply-held and reply-held-explain, viewer, both themes.
+
+Scores stand. The held reply area is the J32 item noted above.

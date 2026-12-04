@@ -1,4 +1,4 @@
-<!-- captures: 860e93ddf8ca -->
+<!-- captures: a1e72d0ac404 -->
 # 96-switch-setup: what the other account is missing before you switch, and how to set it up
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design passes.
@@ -60,3 +60,17 @@ Lowest: 3 (line 18), logged as F69.
 **Fixed after the critique (F69), re-captured:** where-done-desktop is unchanged (the preview's app shows it open); the new where-done-sent (both themes) is the same done step when the app took the copy but didn't show it open: Where "Sent to Claude app · Personal" in the plain tone (no green tick), the sentence, and Open in Claude app · Personal as a secondary. Lowest now: 4.
 
 **0.5.5: a retired capture removed.** where-no-desktop-* (both themes) is gone. AJ-E213 (e4fa73d8f) replaced the confirm step's Desktop and CLI cards with one read-only line, and the row you pick decides where the session continues, so there is no greyed Desktop card left to show. AJ-E2801's manifest cites it at its commit, and git history keeps it.
+
+## 0.5.5 round (2026-12-04)
+
+Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; the coordinator checked each one by eye, and Opus opened old, new and diff side by side for its most-changed captures.
+
+**What changed.** The Desktop/CLI choice is gone: "Continues in Claude app · Personal · AI Juggler starts it as it switches" is one line; a "Set up first · What Work Max doesn't have yet" section follows What happens.
+
+**Weak.** where-narrow: the title reads "Switch to Work Max" / "Ready to switch to Work Max" while the target chip and Continues in say Claude app · Personal and the button says "Switch to Desktop": three names for one move (J36's mismatch in another form, open).
+
+| # | Line | Score | Note |
+|---|---|---|---|
+| 12 | Words | 3 | Was 4: title, target and button disagree on what you switch to (J36). |
+
+The other lines are as the sections above scored them.

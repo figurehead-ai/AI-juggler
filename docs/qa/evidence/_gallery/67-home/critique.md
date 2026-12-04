@@ -1,4 +1,4 @@
-<!-- captures: 0a19285c6b6b -->
+<!-- captures: de6bcb3fa314 -->
 # 67-home: Home in its states (welcome, no sessions, all clear, sessions that need you) with the legend, the account menu and the rail's View menu
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design passes.
@@ -154,3 +154,22 @@ Re-captured: the whole family, both themes, all 28. A Sonnet checker opened ever
 | 13 | States | 5 | No separator ends or starts a line, at 1024, 1280 or 1440 (checked geometrically too). |
 
 The other lines are as the sections above scored them (lowest 4).
+
+## 0.5.5 round (2026-12-04)
+
+Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; the coordinator checked each one by eye, and Opus opened old, new and diff side by side for its most-changed captures.
+
+**What changed.** Needs you sits flat on the reading column (D-169); the header counts sessions; the lens row is All · Needs you · Sessions · Tasks · Pools · More with Running/Finished/Failed chips; Your apps says Go to with "N sessions · M working"; feed rows are narrated with the app's mark. At 1024 and up the right column folds to an "Apps and runway" strip when narrow.
+
+**Weak.**
+- needs-you-390x844: the folded right strip plus the column's inset leave about 280 px. Titles wrap to three lines ("Rename the photo / exports × stopped / with an error"), the app line cuts to "fake-desktop CLI · …", and "See what happened" wraps onto two lines inside its button. 390 is below §3.8's 1024 minimum, but the family captures it, so it counts.
+- At 390 the lens row is All · More ▾ and the Running/Finished/Failed chips wrap to a second line.
+- The reading column is framed as an inset, not edge-to-edge as the mock draws it (J33, open).
+
+| # | Line | Score | Note |
+|---|---|---|---|
+| 6 | Areas | 4 | Was 5: at 1024 and up one flat column and its strip; at 390 the strip and inset squeeze the column until a button label wraps. |
+| 5 | Mock-up | 4 | The flat column is the mock's; its inset framing is not (J33). |
+| 19 | Rich-mode colour | 4 | Unchanged: calm Home, the accent kept for actions. |
+
+The other lines are as the sections above scored them.

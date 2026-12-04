@@ -1,4 +1,4 @@
-<!-- captures: 428cd0db2907 -->
+<!-- captures: 6f5f4fff6fe7 -->
 # 20-kill: the "Stop vite?" sheet for a process AI Juggler started: choosing what to stop, the 5-second wait, the outcome, and when the PID now belongs to another program
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design passes.
@@ -23,3 +23,16 @@ Re-captured on 0.5.1; only the shared chrome changed in these screens. The rail'
 ## 0.5.1 final round (2026-11-24)
 
 Re-captured once on the release HEAD after the last fixes. What changed: Behind the dialog the rail and Needs you are in their 0.5.1 style; the dialog itself is unchanged. Every state was compared with its last capture (the sweep's pixel diff, a Sonnet checker opening base, head and diff; Opus checked each suspect: none broken). Scores unchanged.
+
+## 0.5.5 round (2026-12-04)
+
+Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; the coordinator checked each one by eye, and Opus opened old, new and diff side by side for its most-changed captures.
+
+**What changed.** The Stop dialog is in the D-126 dialog style: an icon at the title, an amber "Unsaved work may be lost" note on top, Checked / Stops / How icon rows, What to stop as cards with icons and a check, Details folded at the end, and the button "Stop vite and free :5173" in the destructive style.
+
+| # | Line | Score | Note |
+|---|---|---|---|
+| 10 | Serious | 5 | The risk is the first thing read, then what stops and how. |
+| 14 | Consistency | 4 | The same dialog pieces as every other confirm. |
+
+The other lines are as the sections above scored them.

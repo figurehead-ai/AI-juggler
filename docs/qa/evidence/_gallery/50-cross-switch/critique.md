@@ -1,4 +1,4 @@
-<!-- captures: 42a1e5c3fc82 -->
+<!-- captures: d37bfa576647 -->
 # 50-cross-switch: continuing a session on another account or Mac: the target list, the switch wizard's steps, progress, conflicts and switching back
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design passes.
@@ -58,3 +58,11 @@ Lowest: 3 (switch back and the diverged sheet: lines 4, 5, 6, 12, 14), logged as
 ## 0.5.1 final round (2026-11-24)
 
 Re-captured once on the release HEAD after the last fixes. What changed: Behind the dialog the rail and Needs you are in their 0.5.1 style; the dialog itself is unchanged. Every state was compared with its last capture (the sweep's pixel diff, a Sonnet checker opening base, head and diff; Opus checked each suspect: none broken). Scores unchanged.
+
+## 0.5.5 round (2026-12-04)
+
+Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; the coordinator checked each one by eye, and Opus opened old, new and diff side by side for its most-changed captures.
+
+**What changed.** The confirm's top three lines (Continues, Carries, Original) have icons in a tinted block; "When to stop the original" was already there; the button reads "Switch to CLI on Mac mini".
+
+Scores stand. The button names the app where the title names the account, the J36 wording family; fixed with J36.

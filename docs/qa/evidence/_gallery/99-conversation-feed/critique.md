@@ -1,4 +1,4 @@
-<!-- captures: 81094b475b06 -->
+<!-- captures: 770ceaedf9a2 -->
 # 99-conversation-feed: a Claude session's conversation, followed live
 
 Design critique (D-57, AJ-E2814) for 0.3.5 (ADR-0024), against the Claude app's Code tab (`docs/research/native-conversation-display.md` §1) and the reference screens of 92-session-pages. The captures are the Conversation card alone, at 1280×800, both themes.
@@ -39,3 +39,18 @@ Design critique (D-57, AJ-E2814) for 0.3.5 (ADR-0024), against the Claude app's 
 ## 0.5.1
 
 Re-captured on 0.5.1; only the shared chrome changed in these screens. The rail's head now starts past the traffic lights, its rows hold a fixed dot column (tools on hover), cards and panels separate by tone instead of a border, a chosen item is a fill, and the top bar's bottom line is calmer. The conversation card is unchanged; its status says not saved instead of nothing kept.
+
+## 0.5.5 round (2026-12-04)
+
+Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; the coordinator checked each one by eye, and Opus opened old, new and diff side by side for its most-changed captures.
+
+**What changed.** The conversation opens on its last turns (J20: older ones load above); a find icon sits in its header; "Claude is working" is a quiet line with its dot; under it, for a Claude app session, the reply area: "AI Juggler can't send to Claude app yet, so answer it there." with Go to Claude app · Continue here… · What does this mean?
+
+**Weak.**
+- The reply area takes about a third of the conversation box for one line and three links (J32, open).
+
+| # | Line | Score | Note |
+|---|---|---|---|
+| 6 | Areas | 3 | The turns lose a third of the box to the reply area (J32). |
+| 12 | Words | 4 | Says why it can't send and where to answer. |
+| 13 | States | 4 | Working, windowed and ended states each say themselves. |

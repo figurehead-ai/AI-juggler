@@ -1,4 +1,4 @@
-<!-- captures: 0bf685a1db61 -->
+<!-- captures: 26db1433f329 -->
 # 99-inactive-apps: the rail grouped by App is about apps (0.3.4, D-64)
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at 0.3.4 from its captures.
@@ -76,3 +76,11 @@ Lowest: 4 (line 14 was 3: F60 fixed).
 ## 0.5.1 final round (2026-11-24)
 
 Re-captured once on the release HEAD after the last fixes. What changed: The system-prompt card is restyled slightly (tone, no bright border). Every state was compared with its last capture (the sweep's pixel diff, a Sonnet checker opening base, head and diff; Opus checked each suspect: none broken). Scores unchanged.
+
+## 0.5.5 round (2026-12-04)
+
+Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; the coordinator checked each one by eye, and Opus opened old, new and diff side by side for its most-changed captures.
+
+**What changed.** Your apps: "No sessions" (was "Nothing open"), "1 session · idle" (was "1 open"), Go to (was Open); closed apps keep Start, so the two verbs now say different things. Home's column is flat.
+
+Scores stand.

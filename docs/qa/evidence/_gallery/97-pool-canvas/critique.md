@@ -1,4 +1,4 @@
-<!-- captures: e02906051c4c -->
+<!-- captures: debd81fadec8 -->
 # 97-pool-canvas: the Pools screen and a pool's canvas
 
 Design critique (D-57, AJ-E2814) against the reference screens: the row menus (77-menus), the rail's order menu, Usage and Processes. The baseline note says what changed on purpose; this says whether it is good.
@@ -171,3 +171,11 @@ list-names-1280x800 and -1024x700, dark and light, opened by eye (2026-12-04). T
 - Score: works; the H44 fix holds. Pass, with the Weak items above for a later polish (a name could take the role menu's room on a narrow row, the role shown as its icon).
 
 **0.5.5: retired captures removed.** new-pool-1280x800-* (the removed "by hand" path) and new-pool-roles-* (the old four-step wizard) are gone: no spec writes them. The wizard's steps are new-pool-<step>-*. AJ-E2807's manifest cites new-pool-1280x800 at its commit, and git history keeps them.
+
+## 0.5.5 round (2026-12-04)
+
+Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; the coordinator checked each one by eye, and Opus opened old, new and diff side by side for its most-changed captures.
+
+**What changed.** New pool at 1024: the live diagram preview no longer squeezes in; a one-line summary strip of the pool sits on top instead ("storefront team · Claude Code CLI, and every new session in storefront · No lead yet", the FlowLayout fold rule), so the four role cards read in full and each member row shows Member · Reviewer · Observer on one line. The List view's names are the section above (H44).
+
+Scores stand; line 6 gains at 1024.

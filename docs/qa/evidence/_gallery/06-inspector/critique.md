@@ -1,4 +1,4 @@
-<!-- captures: 253be5c69f62 -->
+<!-- captures: 8bf5a0e95dd7 -->
 # 06-inspector: the main panel for an account's sessions, a project's sessions and a session's terminal, and Home with nothing opened
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design passes.
@@ -45,3 +45,11 @@ Lowest: 4 (every line 4 or 5).
 ## 0.5.1 final round (2026-11-24)
 
 Re-captured once on the release HEAD after the last fixes. What changed: Needs you's cards are tone fills with their level's mark (a stopped one in the broken tone), the most urgent first (F53, F66, F80); the lens switch's chosen segment is a solid fill; rail rows carry a model mark where the model changed (F77). Every state was compared with its last capture (the sweep's pixel diff, a Sonnet checker opening base, head and diff; Opus checked each suspect: none broken). Scores unchanged.
+
+## 0.5.5 round (2026-12-04)
+
+Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; the coordinator checked each one by eye, and Opus opened old, new and diff side by side for its most-changed captures.
+
+**What changed.** On an account's Sessions tab the header says "2 sessions" (was "2 open"), and the group labels Needs you, Working and Last 7 days are small-capital section labels like the rest of the app.
+
+Scores stand: the change follows the design system's patterns and opens no new weakness.

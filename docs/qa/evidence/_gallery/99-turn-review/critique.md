@@ -1,4 +1,4 @@
-<!-- captures: 101874d4f479 -->
+<!-- captures: a5c0aa23a6e2 -->
 # 99-turn-review: the turn review on a finished turn's feed post and under the session page's last turn
 
 Design critique (D-57, AJ-E2814), AJ-E3820, Opus, 2026-11-26. Captured on the host (`turn-review-gallery.spec.ts`: three finished turns on Home, the first with the Beta's lines opened, a failed one opened, a clean one folded; a command-line session's page with its last turn's review opened, code-only), both themes at 1280; every capture opened. Mock-up: `~/Dev/AIJuggler-design-refs/turn-review/mock-turn-review-{dark,light}.png` (made first, the story-feed mock's style).
@@ -96,3 +96,16 @@ Re-captured on the host (`turn-review-gallery.spec.ts`), both themes, every capt
 The other lines are as the first section scored them (lowest 3: line 16).
 
 **2026-11-27 (D-154, Opus):** `models-row-{dark,light}.png` re-captured and opened in both themes. The Each job uses card gains "AI summaries in the feed" (an opt-in Beta, off, with its honest note and the review's covers line), between Attention hints and Digest. The other rows are as before.
+
+## 0.5.5 round (2026-12-04)
+
+Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; the coordinator checked each one by eye, and Opus opened old, new and diff side by side for its most-changed captures.
+
+**What changed.** Posts sit flat on the reading column. The turn review's last line no longer says who wrote it: "AI · Lines by Apple's on-device model · Beta" is gone, Show its words and This is wrong stay (D-172); while a review is being written it says "Writing lines on this turn…" with no model or AI label; the models row drops its Beta chips.
+
+| # | Line | Score | Note |
+|---|---|---|---|
+| 12 | Words | 4 | No AI label on the face; the model is a line inside Show its words (D-172). |
+| 16 | Hand walk | 3 | Unchanged: not re-walked by hand. |
+
+Note: in ended-terminal the "ran 6h · scrollback replayed" line starts at the crop's left edge, as it did at HEAD (the crop, not the page). The other lines are as the sections above scored them.

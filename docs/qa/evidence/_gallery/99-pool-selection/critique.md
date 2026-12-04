@@ -1,4 +1,4 @@
-<!-- captures: 80fd3b6bd2e1 -->
+<!-- captures: 12ae02089b69 -->
 # 99-pool-selection: the canvas's selection and the inspector's title (AJ-E3012)
 
 Design critique (D-57, AJ-E2814) against 97-pool-canvas (the canvas before) and the calm UI round 2 rules. The canvas with each kind selected — nothing (the pool), a session, an App, an Account, a Tool, everyone in scope, a line, the pool's own setup opened from the checklist, and the lead's place waiting for an App's next session — dark and light, 1280×800. Fixture names only.
@@ -144,3 +144,11 @@ Lowest: 4. No fix made (nothing under 4); the 33 % truncation is the canvas's fi
 ## 0.5.1 final round (2026-11-24)
 
 Re-captured once on the release HEAD after the last fixes. What changed: The chosen segment of the lens switch and the view toggle is a solid fill. Every state was compared with its last capture (the sweep's pixel diff, a Sonnet checker opening base, head and diff; Opus checked each suspect: none broken). Scores unchanged.
+
+## 0.5.5 round (2026-12-04)
+
+Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; the coordinator checked each one by eye, and Opus opened old, new and diff side by side for its most-changed captures.
+
+**What changed.** Pool header "5 running" (was "5 open"); member cards "No sessions yet" and "1 session now". The selected line's panel shows "1 message waiting" with Deliver as a plain button, no longer in an amber-outlined box (PAT-SURF: tone, not lines).
+
+Scores stand: the change follows the design system's patterns and opens no new weakness.

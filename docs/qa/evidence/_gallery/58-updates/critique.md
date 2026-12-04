@@ -1,4 +1,4 @@
-<!-- captures: a082ecc0bb6a -->
+<!-- captures: 25726fbe7d0e -->
 # 58-updates: About & updates in Settings across every update state, and the update mark on Home
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design fixes.
@@ -45,3 +45,11 @@ Scores unchanged but for: line 5 (Mock-up) **4**: built to the approved mock; th
 - home-available, home-security, home-restart-ready: the open popover covers the rail's last two rows. It is transient and closes on leave or Esc, but a user reading those rows has to move away first.
 - The narrow rail shows no version, so it shows no mark; there the bell's update notice is the only sign of an update.
 
+
+## 0.5.5 round (2026-12-04)
+
+Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; the coordinator checked each one by eye, and Opus opened old, new and diff side by side for its most-changed captures.
+
+**What changed.** About & updates: the available update is a card (AI Juggler 0.2.0, Try again, What's new, a Back up first line); the failed check is a red note with Details; Update channel is two choice cards (Stable, Recommended; Beta); Check for updates is a switch. The Settings navigation's icons are one muted tone (no coloured squares).
+
+Scores stand: the change follows the design system's patterns and opens no new weakness.

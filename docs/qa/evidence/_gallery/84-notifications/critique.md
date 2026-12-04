@@ -1,4 +1,4 @@
-<!-- captures: 8fc73fe5693d -->
+<!-- captures: 483641d355b2 -->
 # 84-notifications: Settings › Notifications, which alerts reach macOS, quiet hours and the digest's accounts
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design passes.
@@ -51,3 +51,15 @@ Re-captured on the host from a clean export of HEAD (`notifications.spec.ts`); t
 | 19 | Rich-mode colour | 4 | Unchanged: every row its icon chip, on in the accent's soft step, the switch's fill. |
 
 The other lines are as the 0.5.1 section scored them (lowest 4).
+
+## 0.5.5 round (2026-12-04)
+
+Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; the coordinator checked each one by eye, and Opus opened old, new and diff side by side for its most-changed captures.
+
+**What changed.** Settings › Notifications as in 65-settings-sections: rows grouped under ACCOUNTS, THIS MAC and WATCHES AND BOT REPORTS with switches, the "Looks like this" preview card with Send a test, the Quiet hours line.
+
+| # | Line | Score | Note |
+|---|---|---|---|
+| 19 | Rich-mode colour | 4 | Icon rows and switches; the accent for on. |
+
+The other lines are as the sections above scored them.

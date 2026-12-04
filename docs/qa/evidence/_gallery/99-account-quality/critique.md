@@ -1,4 +1,4 @@
-<!-- captures: 8267218f0459 -->
+<!-- captures: 760b49ab0035 -->
 <!-- captures: pending -->
 # 99-account-quality: how an Account's sessions went
 
@@ -46,3 +46,11 @@ Re-captured on 0.5.1; only the shared chrome changed in these screens. The rail'
 ## 0.5.1 final round (2026-11-24)
 
 Re-captured once on the release HEAD after the last fixes. What changed: The renewal chip is the neutral chip with amber words (F76); the lens switch's chosen segment is a solid fill. Every state was compared with its last capture (the sweep's pixel diff, a Sonnet checker opening base, head and diff; Opus checked each suspect: none broken). Scores unchanged.
+
+## 0.5.5 round (2026-12-04)
+
+Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; the coordinator checked each one by eye, and Opus opened old, new and diff side by side for its most-changed captures.
+
+**What changed.** The account header's "Renews in 6 days" is a neutral chip with a calendar mark (it was amber, which read as a warning it isn't); "2 open" is "2 sessions". How its sessions went is unchanged.
+
+Scores stand; the neutral chip is a small gain for line 7 (amber now only where something needs you).

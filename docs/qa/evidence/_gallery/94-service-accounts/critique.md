@@ -1,4 +1,4 @@
-<!-- captures: fb11c75be6e4 -->
+<!-- captures: 46cc913dbfa8 -->
 # 94-service-accounts: accounts that run through another service (OpenCode Go, Kimi), a missing key, and adding one
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design fixes.
@@ -20,3 +20,11 @@ Re-captured on 0.5.1; only the shared chrome changed in these screens. The rail'
 ## 0.5.1 final round (2026-11-24)
 
 Re-captured once on the release HEAD after the last fixes. What changed: Add an app chooses with one secondary per tool (B2), not a primary each. Every state was compared with its last capture (the sweep's pixel diff, a Sonnet checker opening base, head and diff; Opus checked each suspect: none broken). Scores unchanged.
+
+## 0.5.5 round (2026-12-04)
+
+Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; the coordinator checked each one by eye, and Opus opened old, new and diff side by side for its most-changed captures.
+
+**What changed.** More tools in the dialog style: icon title "More tools · Tools not on this Mac, and services that answer for yours.", "Through another service" with OpenCode Go and Kimi as choice cards, Back · Continue with OpenCode Go → (was a list with per-row buttons and Close).
+
+Scores stand: the change follows the design system's patterns and opens no new weakness.

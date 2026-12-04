@@ -1,4 +1,4 @@
-<!-- captures: 4ffe042c9967 -->
+<!-- captures: 05e6d75db21d -->
 # 68-accounts: Accounts, Usage, the limit decision, and an account on its credits
 
 Design critique (D-57, AJ-E2814). Written at 0.3.2 for the four new captures of the maintainer's report: a Codex account whose week is used up while its pre-bought credits carry the work on. Before 0.3.2 it was called "out of room". The family's other captures were not re-taken this round, and this critique doesn't judge them.
@@ -63,3 +63,11 @@ Nothing broken (checked both themes).
 ## 0.5.1 final round (2026-11-24)
 
 Re-captured once on the release HEAD after the last fixes. What changed: The lens switch's chosen segment is a solid fill; rail rows carry a model mark where the model changed (F77). Every state was compared with its last capture (the sweep's pixel diff, a Sonnet checker opening base, head and diff; Opus checked each suspect: none broken). Scores unchanged.
+
+## 0.5.5 round (2026-12-04)
+
+Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; the coordinator checked each one by eye, and Opus opened old, new and diff side by side for its most-changed captures.
+
+**What changed.** The limit dialog's two options are choice cards: Continue now in Claude Code CLI · Work Max (Recommended, chosen) and Wait for the reset; "What carries over to …" is folded; the footer is Choose another app or tool… · Not now · Continue in Claude Code CLI · Work Max (the action moved out of the first option into the footer).
+
+Scores stand: the change follows the design system's patterns and opens no new weakness.
