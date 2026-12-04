@@ -133,8 +133,9 @@ function ProjectSwitches({ info, busy, toggle }: { info: AgentBridgeInfo; busy: 
   const fetchPage = useCallback((request: PageRequest) => projectsPage(null, request), []);
   const list = useWindowedPages<ProjectInfo>("agent-tools-projects", fetchPage, { pageSize: 50, keyOf: (project) => project.id });
   return (
-    <section className="flex flex-col gap-1.5" aria-label="Projects">
-      <p className="text-label font-medium uppercase tracking-wide text-faint">Projects</p>
+    // A group, as Apps' is (J20 made it a section, a region, and the
+    // Projects switches left their group); the list says when it's empty.
+    <Group title="Projects">
       <WindowedList
         list={list}
         keyOf={(project) => project.id}
@@ -155,15 +156,16 @@ function ProjectSwitches({ info, busy, toggle }: { info: AgentBridgeInfo; busy: 
           />
         )}
       />
-    </section>
+    </Group>
   );
 }
 
-function Group({ title, empty, children }: { title: string; empty: string; children: JSX.Element[] }): JSX.Element {
+/** A titled group of switches; `empty` stands in for an empty list. */
+function Group({ title, empty, children }: { title: string; empty?: string; children: JSX.Element | JSX.Element[] }): JSX.Element {
   return (
     <div className="flex flex-col gap-1.5" role="group" aria-label={title}>
       <p className="text-label font-medium uppercase tracking-wide text-faint">{title}</p>
-      {children.length === 0 ? <p className="text-xs text-ink-2">{empty}</p> : children}
+      {Array.isArray(children) && children.length === 0 && empty ? <p className="text-xs text-ink-2">{empty}</p> : children}
     </div>
   );
 }
