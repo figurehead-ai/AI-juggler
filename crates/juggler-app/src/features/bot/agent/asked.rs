@@ -139,7 +139,16 @@ pub fn about_models(question: &str) -> bool {
         || has("models")
         || has("modell")
         || has("modelle")
-        || (has("ai") && (has("job") || has("jobs") || has("features") || has("on")))
+        // "Is Bot's AI on?"; never "how much have I spent on AI" (J22's
+        // second read: a cost question got the AI jobs).
+        || (has("ai")
+            && (has("job")
+                || has("jobs")
+                || has("features")
+                || (has("on")
+                    && words
+                        .first()
+                        .is_some_and(|w| matches!(w.as_str(), "is" | "are" | "ist" | "sind")))))
 }
 
 /// The capability card's section of a step.

@@ -1069,22 +1069,47 @@ pub fn answer(model: &dyn BotModel, asked: &Asked<'_>) -> Answer {
     // facts hold; a made-up one is never shown.
     // J22's second read (a guide's example time said as the user's
     // reminder): asked once more, sampled, before it is never shown.
+    // J22's second read: the sentences stating it are dropped first, when
+    // the rest says something ("Wähle 'Erinnere mich' … Die Erinnerung
+    // wird für 17:30 Uhr gesetzt.").
+    let checked = |said: &str| {
+        let kept = general::without_sentences(said, |sentence| made_up(sentence, asked));
+        (!kept.is_empty() && !made_up(&kept, asked)).then_some(kept)
+    };
     if made_up(&text, asked) {
-        let again = general_request(&world, 1);
-        match generate(model, &again, &mut answer) {
-            Ok((second, _))
-                if general::parse(&second.draft).is_some_and(|(t, _)| !made_up(&t, asked)) =>
-            {
-                if let Some((second_text, _)) = general::parse(&second.draft) {
-                    claim = general::guard(&second_text, &names);
-                    text = second_text;
-                    generated = second;
-                }
-            }
-            _ => {
-                answer.rerouted = Some("fact");
-                unchecked(&mut answer);
-                return answer;
+        if let Some(kept) = checked(&text) {
+            claim = general::guard(&kept, &names);
+            text = kept;
+        } else {
+            let again = general_request(&world, 1);
+            let second = generate(model, &again, &mut answer)
+                .ok()
+                .and_then(|(second, _)| {
+                    let said = general::parse(&second.draft)?.0;
+                    let said = if made_up(&said, asked) {
+                        checked(&said)?
+                    } else {
+                        said
+                    };
+                    Some((said, second))
+                });
+            if let Some((second_text, second)) = second {
+                claim = general::guard(&second_text, &names);
+                text = second_text;
+                generated = second;
+            } else {
+                let Some(said) = asked
+                    .from_reads
+                    .then(|| general::read_back_in_german(asked.extra))
+                    .flatten()
+                    .filter(|_| asked.reading.lang == BotLang::De)
+                else {
+                    answer.rerouted = Some("fact");
+                    unchecked(&mut answer);
+                    return answer;
+                };
+                claim = general::guard(&said, &names);
+                text = said;
             }
         }
     }
@@ -1140,6 +1165,7 @@ pub fn answer(model: &dyn BotModel, asked: &Asked<'_>) -> Answer {
         let read = asked.extra;
         let lang = asked.reading.lang;
         let said = super::tools::settings::is_it_on(asked.question, read, lang)
+            .or_else(|| super::tools::settings::settings_answer(asked.question, read, lang))
             .or_else(|| {
                 super::agent::asked::about_models(asked.question)
                     .then(|| super::tools::settings::jobs_answer(asked.question, read, lang))
@@ -1150,6 +1176,15 @@ pub fn answer(model: &dyn BotModel, asked: &Asked<'_>) -> Answer {
             claim = general::guard(&said, &names);
             text = said;
         }
+    }
+    // J22's second read: a how-to leads with the guide's sentence that
+    // repeats the question's words.
+    if asked.from_reads
+        && asked.reading.lang == BotLang::En
+        && let Some(said) = general::with_guide_lead(asked.question, asked.extra, &text)
+    {
+        claim = general::guard(&said, &names);
+        text = said;
     }
     // J22's second read: who wrote a pool's newest message is code's.
     if asked.from_reads
@@ -1171,15 +1206,26 @@ pub fn answer(model: &dyn BotModel, asked: &Asked<'_>) -> Answer {
         let told = format!("{}\n{world}", general::SAY_IN_GERMAN);
         match generate(model, &general_request(&told, 1), &mut answer) {
             Ok((second, _)) => match general::parse(&second.draft) {
-                Some((second_text, _)) if general::in_german(&second_text) => {
+                Some((second_text, _))
+                    if general::in_german(&second_text) && !made_up(&second_text, asked) =>
+                {
                     claim = general::guard(&second_text, &names);
                     text = second_text;
                     generated = second;
                 }
                 _ => {
-                    answer.rerouted = Some("language");
-                    unchecked(&mut answer);
-                    return answer;
+                    // J22's second read: German, never nothing.
+                    let Some(said) = asked
+                        .from_reads
+                        .then(|| general::read_back_in_german(asked.extra))
+                        .flatten()
+                    else {
+                        answer.rerouted = Some("language");
+                        unchecked(&mut answer);
+                        return answer;
+                    };
+                    claim = general::guard(&said, &names);
+                    text = said;
                 }
             },
             Err(failure) => {

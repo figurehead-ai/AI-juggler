@@ -307,10 +307,10 @@ pub fn report_choice_not_drafted(question: &str, lang: super::dto::BotLang) -> O
     let choice = said.trim_end_matches(['.', '!', ' ']);
     Some(match lang {
         super::dto::BotLang::En => format!(
-            "Bot can't draft \u{201c}{choice}\u{201d} as a report choice yet. Here it drafts a report's length (\u{201c}Keep my reports short\u{201d}), more on or less about a subject, and the most reports a day, each on a card you save. Which apps are in your reports is set in Settings \u{203a} Notifications, under Bot reports."
+            "Bot can't draft \u{201c}{choice}\u{201d} as a report choice yet. Here it drafts a report's length (short or detailed), more on or less about a subject, and the most reports a day, each on a card you save. Which apps are in your reports is set in Settings \u{203a} Notifications, under Bot reports."
         ),
         super::dto::BotLang::De => format!(
-            "\u{201e}{choice}\u{201c} kann Bot noch nicht als Berichtswahl entwerfen. Hier entwirft Bot die Länge der Berichte (\u{201e}Halte meine Berichte kurz\u{201c}), mehr oder weniger zu einem Thema und höchstens so viele Berichte am Tag, jeweils auf einer Karte, die du speicherst. Welche Apps in deinen Berichten sind, stellst du in Settings \u{203a} Notifications unter Bot reports ein."
+            "\u{201e}{choice}\u{201c} kann Bot noch nicht als Berichtswahl entwerfen. Hier entwirft Bot die Länge der Berichte (kurz oder ausführlich), mehr oder weniger zu einem Thema und höchstens so viele Berichte am Tag, jeweils auf einer Karte, die du speicherst. Welche Apps in deinen Berichten sind, stellst du in Settings \u{203a} Notifications unter Bot reports ein."
         ),
     })
 }

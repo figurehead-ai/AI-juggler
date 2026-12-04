@@ -232,21 +232,124 @@ fn model_of(value: &str) -> Option<String> {
         .map(|(_, model)| model.to_owned())
 }
 
+/// Whether `line` is the AI jobs' heading.
+fn jobs_heading(line: &str) -> bool {
+    line.starts_with("- The AI jobs") || line.starts_with("- Die KI-Aufgaben")
+}
+
+/// The AI jobs Settings › AI › Models names.
+const JOBS: [&str; 6] = [
+    "Bot's answers (Bot)",
+    "Feed summaries",
+    "Turn reviews",
+    "The digest",
+    "Watches",
+    "Bot reports",
+];
+
+/// The AI jobs' lines after their heading (each read line is its own
+/// string): a job Settings names, or a job's key (J22's second read: a
+/// cost read's lines after them were taken for jobs).
+fn job_lines(read: &[String]) -> Vec<(String, String)> {
+    read.iter()
+        .flat_map(|part| part.lines())
+        .skip_while(|line| !jobs_heading(line))
+        .skip(1)
+        .map_while(|line| {
+            label_value(line).filter(|(label, _)| {
+                JOBS.contains(&label.as_str())
+                    || label.chars().all(|c| c.is_ascii_lowercase() || c == '_')
+            })
+        })
+        .map(|(label, value)| (label, value.to_owned()))
+        .collect()
+}
+
+/// The settings' own labels, as read and in German.
+const SETTING_LABELS: [&str; 10] = [
+    "Quiet hours",
+    "A session waiting on you is notified after",
+    "Usage warnings at",
+    "Last messages",
+    "Learn from what I do",
+    "Ruhezeiten",
+    "Eine Sitzung, die auf dich wartet, wird gemeldet nach",
+    "Nutzungswarnungen bei",
+    "\u{201e}Last messages",
+    "\u{201e}Learn from what I do",
+];
+
+/// The words of a question that asks for every setting and nothing more.
+const EVERY_SETTING: [&str; 26] = [
+    "which",
+    "what",
+    "welche",
+    "was",
+    "show",
+    "zeige",
+    "zeig",
+    "list",
+    "settings",
+    "einstellungen",
+    "do",
+    "i",
+    "have",
+    "habe",
+    "hab",
+    "ich",
+    "my",
+    "meine",
+    "are",
+    "sind",
+    "me",
+    "mir",
+    "all",
+    "alle",
+    "the",
+    "die",
+];
+
+/// J22's second read ("Welche Einstellungen habe ich?" answered with the
+/// AI jobs only): a question for every setting gets every setting read,
+/// in code's words.
+#[must_use]
+pub fn settings_answer(question: &str, read: &[String], lang: BotLang) -> Option<String> {
+    let words = super::super::check::words(question);
+    let every = words
+        .iter()
+        .any(|w| w == "settings" || w == "einstellungen")
+        && words.iter().all(|w| EVERY_SETTING.contains(&w.as_str()));
+    if !every {
+        return None;
+    }
+    let lines: Vec<&str> = read
+        .iter()
+        .flat_map(|part| part.lines())
+        .filter_map(|line| line.strip_prefix("- "))
+        .filter(|line| SETTING_LABELS.iter().any(|label| line.starts_with(label)))
+        .collect();
+    let jobs = job_lines(read);
+    if lines.is_empty() && jobs.is_empty() {
+        return None;
+    }
+    let mut said = match lang {
+        BotLang::En => format!("Your settings: {}.", lines.join("; ")),
+        BotLang::De => format!("Deine Einstellungen: {}.", lines.join("; ")),
+    };
+    if !jobs.is_empty() {
+        said.push(' ');
+        said.push_str(&every_job(&jobs, lang));
+    }
+    Some(said)
+}
+
 /// J22's second read ("Which AI jobs are on?" left Bot reports out; "Which
 /// model writes my summaries?" listed every job): which model does which
 /// AI job, as Settings › AI › Models has it, is code's sentence: the jobs
 /// the question names, or every job by its state and model.
 #[must_use]
 pub fn jobs_answer(question: &str, read: &[String], lang: BotLang) -> Option<String> {
-    let lines: Vec<(String, String)> = read
-        .iter()
-        .flat_map(|part| part.lines())
-        .skip_while(|line| {
-            !line.starts_with("- The AI jobs") && !line.starts_with("- Die KI-Aufgaben")
-        })
-        .skip(1)
-        .map_while(|line| label_value(line).map(|(label, value)| (label, value.to_owned())))
-        .collect();
+    let lines = job_lines(read);
     if lines.is_empty() {
         return None;
     }
@@ -362,6 +465,44 @@ mod tests {
             ]
             .join("\n"),
         ]
+    }
+
+    #[test]
+    fn the_jobs_stop_where_another_read_starts() {
+        let mut lines: Vec<String> = read()[0].lines().map(str::to_owned).collect();
+        lines.push("- Usage estimate at the AI providers' list prices: $0.14".to_owned());
+        let said = jobs_answer("What models does AI Juggler use?", &lines, BotLang::En).unwrap();
+        assert!(!said.contains("Usage estimate"), "{said}");
+        assert!(said.contains("\u{201c}Bot reports\u{201d}"), "{said}");
+    }
+
+    #[test]
+    fn every_setting_asked_is_codes_sentence() {
+        let german: Vec<String> = read()[0].lines().map(in_german).collect();
+        let said = super::settings_answer(
+            "Welche Einstellungen habe ich?",
+            &[german.join("\n")],
+            BotLang::De,
+        )
+        .unwrap();
+        assert!(
+            said.starts_with("Deine Einstellungen: Ruhezeiten: 22 bis 7 Uhr; "),
+            "{said}"
+        );
+        assert!(said.contains("Die KI-Aufgaben"), "{said}");
+        assert!(super::settings_answer("What settings do I have?", &read(), BotLang::En).is_some());
+        assert!(
+            super::settings_answer(
+                "Which settings do I have for notifications?",
+                &read(),
+                BotLang::En
+            )
+            .is_none()
+        );
+        assert!(
+            super::settings_answer("What are my quiet hours settings?", &read(), BotLang::En)
+                .is_none()
+        );
     }
 
     #[test]

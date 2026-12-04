@@ -340,6 +340,112 @@ pub fn own_model_said_by_code(text: &str, lang: BotLang, model: &str) -> String 
         .join(" ")
 }
 
+/// `text` without the sentences `drop` picks (J22's second read: a
+/// guide's example time added as the user's reminder is dropped, the steps
+/// kept). Empty when every sentence is dropped.
+#[must_use]
+pub fn without_sentences(text: &str, drop: impl Fn(&str) -> bool) -> String {
+    sentences(text)
+        .into_iter()
+        .filter(|sentence| !sentence.trim().is_empty() && !drop(sentence))
+        .collect::<String>()
+        .trim()
+        .to_owned()
+}
+
+/// The guide passages the reads quote, each without its heading line.
+fn guide_passages(extra: &[String]) -> Vec<String> {
+    let all = extra.join("\n");
+    let mut out = Vec::new();
+    let mut rest = all.as_str();
+    while let Some(open) = rest.find('\u{201c}') {
+        let after = &rest[open + '\u{201c}'.len_utf8()..];
+        let Some(close) = after.find('\u{201d}') else {
+            break;
+        };
+        let passage = &after[..close];
+        // A passage is a heading, a blank line, then its text.
+        if let Some((_, body)) = passage.split_once("\n\n") {
+            out.push(body.split_whitespace().collect::<Vec<_>>().join(" "));
+        }
+        rest = &after[close + '\u{201d}'.len_utf8()..];
+    }
+    out
+}
+
+/// J22's second read: a German question whose replies came back in
+/// English or with a made-up fact still gets a German answer: code says
+/// so in German and gives what was read as it is (the guide's passage, or
+/// the reads' lines).
+#[must_use]
+pub fn read_back_in_german(extra: &[String]) -> Option<String> {
+    let lead = "Auf Deutsch kann ich das gerade nicht sicher sagen.";
+    if let Some(passage) = guide_passages(extra).into_iter().next() {
+        let words: Vec<&str> = passage.split_whitespace().collect();
+        let cut = if words.len() > 60 {
+            format!("{} \u{2026}", words[..60].join(" "))
+        } else {
+            passage.clone()
+        };
+        return Some(format!(
+            "{lead} So steht es im Handbuch, auf Englisch: \u{201e}{cut}\u{201c}"
+        ));
+    }
+    let lines: Vec<&str> = extra
+        .iter()
+        .flat_map(|part| part.lines())
+        .filter_map(|line| line.strip_prefix("- "))
+        .take(8)
+        .collect();
+    (!lines.is_empty()).then(|| {
+        format!(
+            "{lead} Das hat AI Juggler dazu gelesen, auf Englisch: {}.",
+            lines.join("; ").trim_end_matches(['.', ':'])
+        )
+    })
+}
+
+/// J22's second read ("How do I see the pull requests agents opened?"
+/// answered with the passage's second sentence, not where they are): a
+/// how-to reply from a guide passage leads with the passage's sentence
+/// that repeats the question's own words (four in a row), when the reply
+/// leaves it out.
+#[must_use]
+pub fn with_guide_lead(question: &str, extra: &[String], reply: &str) -> Option<String> {
+    let asked = super::check::words(question);
+    if asked.len() < 4 {
+        return None;
+    }
+    let runs: Vec<String> = asked.windows(4).map(|w| w.join(" ")).collect();
+    let reply_words = super::check::words(reply).join(" ");
+    for passage in guide_passages(extra) {
+        for sentence in sentences(&passage) {
+            let sentence = sentence.trim();
+            // A list item's label ("Commits and pull requests: ") is not
+            // part of its sentence.
+            let sentence = sentence
+                .strip_prefix("- ")
+                .unwrap_or(sentence)
+                .split_once(": ")
+                .filter(|(label, _)| label.split_whitespace().count() <= 5)
+                .map_or(sentence, |(_, said)| said);
+            let words = super::check::words(sentence).join(" ");
+            if runs.iter().any(|run| words.contains(run.as_str())) {
+                if reply_words.contains(&words) {
+                    return None;
+                }
+                let mut chars = sentence.chars();
+                let lead: String = chars
+                    .next()
+                    .map(|c| c.to_uppercase().chain(chars).collect())
+                    .unwrap_or_default();
+                return Some(format!("{lead} {reply}"));
+            }
+        }
+    }
+    None
+}
+
 /// `text`'s sentences, each with its end mark and the space after it.
 fn sentences(text: &str) -> Vec<&str> {
     let mut out = Vec::new();
@@ -635,6 +741,51 @@ mod tests {
     /// J22's follow-up, the coordinator's reads: the exact draft that made
     /// up a merged pull request; filler that adds nothing; a German
     /// question read as German.
+    /// J22's second read: a how-to leads with the guide's sentence that
+    /// repeats the question; a German fallback is never empty.
+    #[test]
+    fn guide_lead_and_the_german_read_back() {
+        let extra = vec![
+            "\u{201c}What a post shows".to_owned(),
+            String::new(),
+            "- Commits and pull requests: the pull requests agents opened are in".to_owned(),
+            "Home's feed. A turn that committed or opened a pull request says so.".to_owned(),
+            "\u{201d}".to_owned(),
+        ];
+        assert_eq!(
+            with_guide_lead(
+                "How do I see the pull requests agents opened?",
+                &extra,
+                "A turn that committed or opened a pull request says so."
+            )
+            .as_deref(),
+            Some(
+                "The pull requests agents opened are in Home's feed. A turn that committed or opened a pull request says so."
+            )
+        );
+        assert_eq!(
+            with_guide_lead(
+                "How do I see the pull requests agents opened?",
+                &extra,
+                "The pull requests agents opened are in Home's feed."
+            ),
+            None
+        );
+        let back = read_back_in_german(&extra).unwrap();
+        assert!(
+            back.starts_with("Auf Deutsch kann ich das gerade nicht sicher sagen."),
+            "{back}"
+        );
+        assert!(in_german(&back), "{back}");
+        assert_eq!(
+            without_sentences(
+                "Wähle Erinnere mich. Die Erinnerung ist für 17:30 Uhr.",
+                |s| s.contains("17:30")
+            ),
+            "Wähle Erinnere mich."
+        );
+    }
+
     #[test]
     fn made_up_records_filler_and_language() {
         let draft = "The merged pull requests were 'web-app PR 7' and another one. The other pull requests were either open or closed.";
