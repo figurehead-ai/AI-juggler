@@ -4,7 +4,7 @@
  * ran out, when it can go on), and its state wherever it shows ("Paused:
  * out of usage, resets …", never "Ended"), the rail's included.
  */
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { leftSuggestion, leftWhyLabel, leftWhySentence, pausedSentence, pausedWord } from "./left-behind";
 import { conversationItem, needWord } from "./rail-items";
 import type { ConversationInfo } from "./ipc/conversations";
@@ -85,6 +85,15 @@ function conversation(over: Partial<ConversationInfo>): ConversationInfo {
 
 describe("the rail's state of a conversation stopped at its limit", () => {
   const paused = { at_ms: RAN_OUT_SAT, window: "weekly", resets_at_ms: FRIDAY_RESET };
+  // The rail reads the clock itself: pin it before FRIDAY_RESET, so the
+  // reset is still ahead whatever today's date is.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOW);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   it("closed, it reads Paused with its reset, never Ended", () => {
     const item = conversationItem(conversation({ paused }), () => null, null);
     expect(item.state).toBe("ended");
