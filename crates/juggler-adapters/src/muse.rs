@@ -920,21 +920,9 @@ impl ToolTranscripts for MuseAdapter {
             state_dir,
         )))
     }
-    /// AJ-E1616: a session's turns from its own log, read only
-    /// ([`crate::muse_turns`]).
-    fn stored_turns(
-        &self,
-        reference: &Path,
-        window: juggler_adapter::stored_turns::StoredWindow,
-    ) -> Option<juggler_adapter::stored_turns::StoredTurns> {
-        crate::stored_turns::TurnStore::read(&crate::muse_turns::TURNS, reference, window)
-    }
-    fn stored_turns_stamp(
-        &self,
-        reference: &Path,
-    ) -> Option<juggler_adapter::stored_turns::StoreStamp> {
-        crate::stored_turns::TurnStore::stamp(&crate::muse_turns::TURNS, reference)
-    }
+    // AJ-E1616: a session's turns from its own log, read only
+    // ([`crate::muse_turns`]).
+    crate::stored_turns::declare_stored_turns!(crate::muse_turns::TURNS);
     fn subagent_support(&self) -> juggler_adapter::SubagentSupport {
         juggler_adapter::SubagentSupport::NotSupported(
             "Muse Code keeps a sub-agent as a session of its own beside its parent's; AI Juggler doesn't list them yet.",

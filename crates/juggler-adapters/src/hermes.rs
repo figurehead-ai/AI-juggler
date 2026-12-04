@@ -621,45 +621,19 @@ impl ToolConfig for HermesAdapter {}
 impl ToolInventory for HermesAdapter {}
 
 impl ToolTranscripts for HermesAdapter {
-    /// AJ-E1619: each turn's words from its store (`STORED_TURNS`), its
-    /// `todo_list` call's count (one that replaces the list), and what its
-    /// commands shipped from their results' `output` and `exit_code`, by
-    /// the one parser.
-    fn excerpt_sources(&self) -> juggler_adapter::excerpts::ExcerptSources {
+    // AJ-E1619: each turn's words from its store (`STORED_TURNS`), its
+    // `todo_list` call's count (one that replaces the list), and what its
+    // commands shipped from their results' `output` and `exit_code`, by
+    // the one parser.
+    crate::task_lists::declare_excerpts!(
         juggler_adapter::excerpts::ExcerptSources::HISTORY
             .union(juggler_adapter::excerpts::ExcerptSources::TASK_LIST)
-            .union(juggler_adapter::excerpts::ExcerptSources::SHIPPED)
-    }
-    fn task_tally(
-        &self,
-        tool: &str,
-        input: &serde_json::Value,
-    ) -> Option<juggler_adapter::excerpts::TaskTally> {
-        crate::hermes_turns::todo_tally(tool, input)
-    }
-    fn shipped(
-        &self,
-        command: &str,
-        exit: Option<i64>,
-        output: &str,
-    ) -> Vec<juggler_adapter::shipped::Shipped> {
-        crate::common::shipped::parse(command, exit, output)
-    }
-    /// AJ-E1619: a session's turns from `state.db`'s `messages`
-    /// (`hermes_turns`), read only.
-    fn stored_turns(
-        &self,
-        reference: &Path,
-        window: juggler_adapter::stored_turns::StoredWindow,
-    ) -> Option<juggler_adapter::stored_turns::StoredTurns> {
-        crate::stored_turns::TurnStore::read(&crate::hermes_turns::TURNS, reference, window)
-    }
-    fn stored_turns_stamp(
-        &self,
-        reference: &Path,
-    ) -> Option<juggler_adapter::stored_turns::StoreStamp> {
-        crate::stored_turns::TurnStore::stamp(&crate::hermes_turns::TURNS, reference)
-    }
+            .union(juggler_adapter::excerpts::ExcerptSources::SHIPPED),
+        tally = crate::hermes_turns::todo_tally
+    );
+    // AJ-E1619: a session's turns from `state.db`'s `messages`
+    // (`hermes_turns`), read only.
+    crate::stored_turns::declare_stored_turns!(crate::hermes_turns::TURNS);
     fn watcher(&self, transcript_root: &Path) -> Result<Box<dyn SessionWatcher>, AdapterError> {
         Ok(Box::new(crate::common::sqlite::StoreWatcher::new(
             crate::hermes_sessions::store_of(transcript_root),

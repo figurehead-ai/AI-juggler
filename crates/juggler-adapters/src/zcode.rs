@@ -758,20 +758,8 @@ impl ToolTranscripts for ZCodeAdapter {
                 .collect()
         })
     }
-    /// AJ-E3705 Part C: the store's turns, read only (`zcode_sessions::TURNS`).
-    fn stored_turns(
-        &self,
-        reference: &Path,
-        window: juggler_adapter::stored_turns::StoredWindow,
-    ) -> Option<juggler_adapter::stored_turns::StoredTurns> {
-        crate::zcode_sessions::TURNS.read(reference, window)
-    }
-    fn stored_turns_stamp(
-        &self,
-        reference: &Path,
-    ) -> Option<juggler_adapter::stored_turns::StoreStamp> {
-        crate::zcode_sessions::TURNS.stamp(reference)
-    }
+    // AJ-E3705 Part C: the store's turns, read only (`zcode_sessions::TURNS`).
+    crate::stored_turns::declare_stored_turns!(crate::zcode_sessions::TURNS);
     fn subagent_support(&self) -> juggler_adapter::SubagentSupport {
         juggler_adapter::SubagentSupport::NotSupported(
             "ZCode keeps a sub-agent as a session of its own in its store, under its parent's id; AI Juggler doesn't list them yet.",

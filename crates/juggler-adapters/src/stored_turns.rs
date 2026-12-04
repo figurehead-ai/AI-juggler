@@ -43,6 +43,28 @@ pub(crate) trait TurnStore: Sync {
     fn stamp(&self, reference: &Path) -> Option<StoreStamp>;
 }
 
+/// An adapter's stored-turns answers in its `ToolTranscripts` impl
+/// (`stored_turns`, `stored_turns_stamp`), both from its one store, so
+/// each adapter states it in one line and answers as [`read`] does.
+macro_rules! declare_stored_turns {
+    ($store:path) => {
+        fn stored_turns(
+            &self,
+            reference: &std::path::Path,
+            window: juggler_adapter::stored_turns::StoredWindow,
+        ) -> Option<juggler_adapter::stored_turns::StoredTurns> {
+            crate::stored_turns::TurnStore::read(&$store, reference, window)
+        }
+        fn stored_turns_stamp(
+            &self,
+            reference: &std::path::Path,
+        ) -> Option<juggler_adapter::stored_turns::StoreStamp> {
+            crate::stored_turns::TurnStore::stamp(&$store, reference)
+        }
+    };
+}
+pub(crate) use declare_stored_turns;
+
 /// Every store whose turns an adapter reads.
 static STORES: [&dyn TurnStore; 6] = [
     &crate::zcode_sessions::TURNS,
