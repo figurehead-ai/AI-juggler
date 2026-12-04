@@ -22,6 +22,7 @@ pub mod history;
 pub mod history_cache;
 pub mod job_list;
 pub mod jobs;
+pub mod ledger;
 pub mod lookup;
 pub mod matrix;
 #[cfg(test)]

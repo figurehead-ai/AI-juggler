@@ -38,9 +38,6 @@ use crate::state::AppState;
 /// The most records a turn shows as "what I checked".
 const SHOWN: usize = 8;
 
-/// The most characters one line of the conversation ledger keeps.
-const LEDGER_LINE: usize = 240;
-
 /// Whether this question goes through the free-choice loop: `bot_agent`
 /// on and an engine that runs guided steps whose agent mode isn't
 /// code-planned (ADR-0040's 2026-12-03 amendment: `planned` models take
@@ -73,9 +70,6 @@ pub struct Ask<'a> {
     pub meta: Meta,
     /// The records now.
     pub world: &'a World,
-    /// ADR-0037 §5.4: the topic's last exchanges, oldest first, when the
-    /// question refers back.
-    pub history: &'a [(String, String)],
     /// The user's own words in this topic, oldest first, this question
     /// last.
     pub user_words: Vec<String>,
@@ -105,23 +99,6 @@ impl super::agent::RunSink for AskSink {
             step: Some(super::background::step_line(step)),
         });
     }
-}
-
-/// ADR-0037 §5.4's ledger of earlier turns, newest first: one
-/// code-written line each.
-fn ledger(history: &[(String, String)]) -> Vec<String> {
-    history
-        .iter()
-        .rev()
-        .map(|(asked, said)| {
-            let line = format!(
-                "You asked \u{201c}{}\u{201d}; Bot answered \u{201c}{}\u{201d}",
-                asked.replace('\n', " "),
-                said.replace('\n', " ")
-            );
-            line.chars().take(LEDGER_LINE).collect()
-        })
-        .collect()
 }
 
 /// The steps that read or delegated, counted by code.
@@ -238,7 +215,15 @@ pub fn answer(
         question: ask.asked.trim().chars().take(GOAL_MAX).collect(),
         lang: ask.meta.lang,
         chips: ask.refs.iter().map(BotRef::issued).collect(),
-        conversation: ledger(ask.history),
+        // AJ-E3819 R1: ADR-0037 §5.4's ledger, built by code from the
+        // topic's kept turns, when the question refers back to them.
+        conversation: if !super::question::refers_back(ask.asked) {
+            Vec::new()
+        } else {
+            super::ledger::lines(
+                &super::commands::topic_turns(state, super::ledger::TURNS).unwrap_or_default(),
+            )
+        },
     };
     let status = model.status();
     let reads_now = super::tools::app_reads::AppReads::new(state, now);

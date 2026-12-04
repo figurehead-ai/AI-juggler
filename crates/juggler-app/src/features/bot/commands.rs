@@ -308,11 +308,6 @@ fn ask_turn(
     // steps, no `BotStep` row fits its window, or `bot_agent` is off.
     if super::run_turn::on(model) {
         let follow_up = super::question::refers_back(asked);
-        let earlier = if follow_up {
-            history(state)?
-        } else {
-            Vec::new()
-        };
         let mut user_words = topic_questions(state);
         user_words.push(question.clone());
         let ask = super::run_turn::Ask {
@@ -326,7 +321,6 @@ fn ask_turn(
             scope: scope.clone(),
             meta: meta.clone(),
             world: &world,
-            history: &earlier,
             user_words,
             linked: used.iter().map(|(_, subject)| subject.clone()).collect(),
             live: ask_id.map(|id| (id.to_owned(), current_topic(state).unwrap_or_default())),
