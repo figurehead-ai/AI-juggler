@@ -286,14 +286,16 @@ test("home feed — the toolbar keeps the ⋯ on the chips' row — 1200 rail op
 });
 
 /**
- * AJ-E3702's quality gate (R8): 5,000 items, each its own card, in the two
- * columns (1440 wide; stacked, the feed pages differently: one page, then
- * Show more). Reaching
- * the end of the feed column loads exactly three pages by itself, then
- * "Load more"; no request ever asks for more than one page (30); Load more
- * makes the fourth.
+ * AJ-E3702's quality gate (R8), as 0.5.5 J20 step 3 (153b0e925) reads it:
+ * 5,000 items, each its own card, in the two columns (1440 wide; stacked,
+ * the feed pages differently: one page, then Show more). The feed no
+ * longer stops after three pages: each time the reader reaches the end of
+ * what is kept, the next page is read by itself, one page (30) a request,
+ * and nothing more while the reader stays; no page is ever read twice
+ * (only the first may be, AJ-E3712's notices re-read); Load more (the
+ * keyboard's way, J29: it goes to the end first) reads exactly one more.
  */
-test("home feed paging — 5,000 items: three pages by themselves, then Load more, a page a request", async ({ page }) => {
+test("home feed paging — 5,000 items: the next page as the end nears, a page a request, none read twice, then Load more", async ({ page }) => {
   await seed(page, allStatuses, "dark", { width: 1440, height: 900 }, { feed: manyFeed(T0, 5_000) });
   await expect(page.getByTestId("home")).toHaveAttribute("data-layout", "columns");
   const main = page.getByTestId("home-main");
@@ -303,22 +305,32 @@ test("home feed paging — 5,000 items: three pages by themselves, then Load mor
   // counted as one more page.
   const asked = () => page.evaluate(() => (window as unknown as { __AIJ_FEED_CALLS__?: Array<{ cursor: string | null; limit: number }> }).__AIJ_FEED_CALLS__ ?? []);
   const pages = async () => new Set((await asked()).map((call) => call.cursor)).size;
+  // Every page after the first asked once: a second read of one is waste.
+  const readTwice = async () => {
+    const later = (await asked()).map((call) => call.cursor).filter((cursor) => cursor !== null);
+    return later.filter((cursor, at) => later.indexOf(cursor) !== at);
+  };
   await expect(page.getByTestId("feed-card").first()).toBeVisible();
-  // Scroll to the end until the button shows (each page that lands moves the end further).
-  await expect(async () => {
+  await page.waitForTimeout(300);
+  expect(await pages()).toBe(1);
+  // The reader at the end of what is kept: the next page, one, each time.
+  for (let n = 2; n <= 4; n++) {
     await main.evaluate((node) => node.scrollTo(0, node.scrollHeight));
-    await expect(page.getByTestId("feed-load-more")).toBeVisible({ timeout: 500 });
-  }).toPass({ timeout: 15_000 });
-  // More scrolling asks for nothing more: the three pages were the automatic ones.
-  for (let n = 0; n < 4; n++) {
-    await main.evaluate((node) => node.scrollTo(0, node.scrollHeight));
-    await page.waitForTimeout(150);
+    await expect.poll(pages).toBe(n);
+    // Staying there asks for nothing more (the page that landed moved the end on).
+    await page.waitForTimeout(300);
+    expect(await pages()).toBe(n);
   }
-  expect(await pages()).toBe(3);
+  await expect(page.getByTestId("feed-load-more")).toBeAttached();
   for (const call of await asked()) expect(call.limit).toBe(30);
-  await page.getByTestId("feed-load-more").click();
-  await expect.poll(pages).toBe(4);
+  // Load more, pressed from up the list (J29), reads exactly one more page.
+  await main.evaluate((node) => node.scrollTo(0, 0));
+  await page.getByTestId("feed-load-more").evaluate((button) => (button as HTMLButtonElement).click());
+  await expect.poll(pages).toBe(5);
+  await page.waitForTimeout(300);
+  expect(await pages()).toBe(5);
   expect(Math.max(...(await asked()).map((call) => call.limit))).toBe(30);
+  expect(await readTwice()).toEqual([]);
 });
 
 /**
@@ -436,14 +448,26 @@ test.describe("the stand-up feed", () => {
         for (const line of [...sentences, ...followups]) expect(line).not.toMatch(/\bworked on\b|\bwas active\b|\bactivity in\b/iu);
         if (state.off) {
           await expect(page.getByTestId("feed-read-note")).toHaveCount(1);
-          for (const line of sentences) expect(line).toMatch(/ was busy ((for \d+ minutes|until [^.]+) [a-z ]+|overnight[^,.]*, until [^.]+)\. Open it to see what changed\.$/u);
+          // 0.5.5 D-169 (8803a0dc0): each session's name leads its post's
+          // head, so the words start at "Was busy".
+          for (const line of sentences) expect(line).toMatch(/^Was busy ((for \d+ minutes|until [^.]+) [a-z ]+|overnight[^,.]*, until [^.]+)\. Open it to see what changed\.$/u);
+          expect(await page.getByTestId("feed-head-name").allTextContents()).toEqual(["Date parser", "Release steps", "Gallery lazy loading"]);
         } else {
           await expect(page.getByTestId("feed-read-note")).toHaveCount(0);
           // 0.5.3 H14: the rollup's three sessions are named once, in its
           // sentence (chips that open them): no list under it.
           await expect(page.getByTestId("feed-rollup")).toHaveCount(0);
           await expect(page.getByTestId("feed-sentence").filter({ hasText: /had 3 sessions/u })).toHaveCount(1);
-          await expect(page.getByTestId("feed-thread")).toHaveCount(1);
+          // Two threads, each one conversation's, under its one post: the
+          // gallery's morning (three turns), and (0.5.5 J18, 9e9d7169f)
+          // Release notes stopped at its weekly limit twice (the older stop
+          // under the newer). Never a conversation posted twice.
+          await expect(page.getByTestId("feed-thread")).toHaveCount(2);
+          for (const title of ["Gallery lazy loading", "Release notes"]) {
+            const post = posts.filter({ hasText: title });
+            await expect(post, title).toHaveCount(1);
+            await expect(post.getByTestId("feed-thread"), title).toHaveCount(1);
+          }
           if (state.name === "standup-ai") {
             await expect(page.getByTestId("feed-summary-line").first()).toHaveText(LINES.parser.line);
           } else {
@@ -712,7 +736,11 @@ test.describe("what agents shipped", () => {
       ];
       await seed(page, allStatuses, theme, { width: 1280, height: 1000 }, { feed });
       const sentences = page.getByTestId("feed-sentence");
-      await expect(page.locator('[id="feed-c_claude-work_conv-export-what"]')).toContainText("Export button: opened PR #142 “Add the export button” in web-app, and committed a1b2c3d “Fix the login race”. All 12 tests pass.");
+      // 0.5.5 D-169 (8803a0dc0): the session's name leads the post's head, so
+      // the words start at what it shipped (no title said twice).
+      const turnPost = page.getByTestId("feed-card").filter({ has: page.locator('[id="feed-c_claude-work_conv-export-what"]') });
+      await expect(turnPost.getByTestId("feed-head-name")).toHaveText("Export button");
+      await expect(page.locator('[id="feed-c_claude-work_conv-export-what"]')).toHaveText("Opened PR #142 “Add the export button” in web-app, and committed a1b2c3d “Fix the login race”. All 12 tests pass. Finished; nothing waits on you.");
       // One card per pull request: the merge newest, its opening as its thread.
       const prCard = page.getByTestId("feed-card").filter({ hasText: "PR #142 in web-app is merged." });
       await expect(prCard).toHaveCount(1);

@@ -126,21 +126,34 @@ function States({ stream, quiet, onNewSession, onOpenApp, includeMine, filteredA
  * (assistive tech, a script), the next page let go the reader's own page
  * at the top of the 10 kept, the window read it again and let go the page
  * just read, and the feed went nowhere. The read waits two frames, for
- * the window to see the reader at the end. */
-function readOn(button: HTMLElement, loadMore: () => void): void {
+ * the window to see the reader at the end. At the end the edge read may
+ * take the next page itself (J20): then that page is the one asked for,
+ * and the press reads no second one (the baseline round's paging test). */
+function readOn(button: HTMLElement, list: { readonly current: FeedData["list"] }): void {
   const rect = button.getBoundingClientRect();
   if (rect.bottom <= 0 || rect.top >= window.innerHeight) {
+    const last = list.current.items[list.current.items.length - 1];
     button.scrollIntoView?.({ block: "end" });
-    requestAnimationFrame(() => requestAnimationFrame(loadMore));
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        const now = list.current;
+        if (!now.loadingMore && now.items[now.items.length - 1] === last) now.loadMore();
+      }),
+    );
     return;
   }
-  loadMore();
+  list.current.loadMore();
 }
 
 /** The end of the list: Show more (stacked), then Load more (the
  * keyboard's way; J20: unstacked, the next page is read as the end nears). */
 function Tail({ stream, stacked, more, hidden, onMore }: { stream: FeedData; stacked: boolean; more: boolean; hidden: number; onMore: () => void }): JSX.Element {
   const { list } = stream;
+  // The list as it is when a press's deferred read runs (`readOn`).
+  const latest = useRef(list);
+  useLayoutEffect(() => {
+    latest.current = list;
+  });
   const loadMore = list.hasMore && (!stacked || more) && list.error === null;
   return (
     <>
@@ -148,7 +161,7 @@ function Tail({ stream, stacked, more, hidden, onMore }: { stream: FeedData; sta
         <button type="button" onClick={onMore} className={GHOST} data-testid="feed-show-more">Show more ({hidden})</button>
       )}
       {loadMore && (
-        <button type="button" onClick={(event) => readOn(event.currentTarget, list.loadMore)} disabled={list.loadingMore} className={GHOST} data-testid="feed-load-more">
+        <button type="button" onClick={(event) => readOn(event.currentTarget, latest)} disabled={list.loadingMore} className={GHOST} data-testid="feed-load-more">
           {list.loadingMore ? "Loading…" : "Load more"}
         </button>
       )}
