@@ -302,12 +302,14 @@ fn a_drafted_report_card_is_said_to_you() {
         refs: Vec::new(),
     };
     let turn = crate::features::bot::commands::bot_ask_with(&state, &input, &fake).unwrap();
-    let Some(crate::features::bot::dto::BotCard::ReportPrefs { labels, .. }) = &turn.card else {
-        panic!("no card: {turn:?}");
+    let labels = match &turn.card {
+        Some(crate::features::bot::dto::BotCard::ReportPrefs { labels, .. }) => labels.clone(),
+        _ => Vec::new(),
     };
+    assert!(!labels.is_empty(), "no card: {turn:?}");
     assert_eq!(
         turn.general.as_ref().map(|g| g.text.as_str()),
-        Some(crate::features::bot::report_card::said(labels).as_str())
+        Some(crate::features::bot::report_card::said(&labels).as_str())
     );
     assert!(
         turn.general
