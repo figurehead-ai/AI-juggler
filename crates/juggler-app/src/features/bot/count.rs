@@ -504,6 +504,25 @@ pub fn count(ask: &Ask, world: &World, scope: Option<&BotScope>) -> Option<Count
     // 0.5.5 (the capability matrix, tightened): a state asked of a kind
     // that holds no states ("Is any app stuck right now?") is answered with
     // that: none is, and AI Juggler doesn't record it for that kind.
+    // The capability matrix's last misses: processes are stuck or left
+    // behind, in the Processes page's own words, with the count.
+    if ask.of == Of::Processes && ask.said == Said::Stuck {
+        let every = Ask {
+            said: Said::Any,
+            ..ask.clone()
+        };
+        let mut all = counted(&every, world, scope)?;
+        let stuck = world
+            .listed
+            .as_ref()
+            .filter(|l| l.of == Of::Processes)?
+            .stuck;
+        all.ask = ask.clone();
+        all.named.clear();
+        all.cites.clear();
+        all.sentence = stuck_sentence(all.total, stuck, ask.lang);
+        return Some(all);
+    }
     let stateless = matches!(
         ask.of,
         Of::Accounts | Of::Apps | Of::Projects | Of::Watches | Of::Reminders | Of::Moves | Of::Macs
@@ -550,6 +569,37 @@ fn no_state_sentence(count: &Count) -> String {
         ),
     }
     .replace("  ", " ")
+}
+
+/// "None of your 12 processes is stuck or left behind.", code's words for
+/// the Processes page's to-clean count.
+fn stuck_sentence(total: u32, stuck: u32, lang: BotLang) -> String {
+    let many = |n: u32| if n == 1 { "process" } else { "processes" };
+    let viele = |n: u32| if n == 1 { "Prozess" } else { "Prozesse" };
+    match (lang, total, stuck) {
+        (BotLang::En, 0, _) => "No process is running, so none is stuck or left behind.".to_owned(),
+        (BotLang::En, _, 0) => format!(
+            "None of your {total} {} is stuck or left behind.",
+            many(total)
+        ),
+        (BotLang::En, _, _) => format!(
+            "{stuck} of your {total} {} {} stuck or left behind: the Processes page offers to clean them up.",
+            many(total),
+            if stuck == 1 { "is" } else { "are" }
+        ),
+        (BotLang::De, 0, _) => {
+            "Es läuft kein Prozess, also hängt keiner fest und keiner ist zurückgeblieben."
+                .to_owned()
+        }
+        (BotLang::De, _, 0) => format!(
+            "Keiner deiner {total} {} hängt fest oder ist zurückgeblieben.",
+            viele(total)
+        ),
+        (BotLang::De, _, _) => format!(
+            "{stuck} deiner {total} {} hängen fest oder sind zurückgeblieben: die Prozesse-Seite bietet an, sie aufzuräumen.",
+            viele(total)
+        ),
+    }
 }
 
 /// [`count`] for a state the kind holds, or none asked.

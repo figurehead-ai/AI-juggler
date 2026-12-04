@@ -973,6 +973,11 @@ pub fn answer(model: &dyn BotModel, asked: &Asked<'_>) -> Answer {
     if usage_answer(model, asked, &mut answer) {
         return answer;
     }
+    // The capability matrix's last misses: "when did my last task
+    // change", "find the task called web" are code's; the model says them.
+    if direct_answer(model, asked, &mut answer) {
+        return answer;
+    }
     // 0.5.5 J16: a count is code's, over every record; the model says it.
     if count_answer(model, asked, &mut answer) {
         return answer;
@@ -1290,6 +1295,73 @@ fn count_answer(model: &dyn BotModel, asked: &Asked<'_>, answer: &mut Answer) ->
                 }
             }
             super::count::check(&parts, &count, asked.question, &asked.world.removed).ok()
+        }),
+    );
+    true
+}
+
+/// A when-last or find-by-name question ([`super::direct`]): code finds
+/// the newest change or the names and writes the sentence, the model says
+/// it, and the reply is shown only when it holds code's names and time and
+/// nothing else. Whether the question was one, answered here.
+fn direct_answer(model: &dyn BotModel, asked: &Asked<'_>, answer: &mut Answer) -> bool {
+    if asked.scope.is_some() {
+        return false;
+    }
+    let lang = asked.reading.lang;
+    let Some(direct) = super::direct::when_last(asked.question, asked.world, lang)
+        .or_else(|| super::direct::find_named(asked.question, asked.world, lang))
+    else {
+        return false;
+    };
+    let found = Found {
+        total: u32::try_from(direct.rows.len()).unwrap_or(u32::MAX),
+        tallies: super::lookup::tally(&direct.rows.iter().collect::<Vec<_>>()),
+        rows: direct.rows.clone(),
+        unknown: None,
+        shortcut: None,
+        looked: super::dto::BotLooked {
+            reach: "records".to_owned(),
+            scope: None,
+            memories: 0,
+            run: None,
+            steps: None,
+            records: None,
+            counted: None,
+        },
+    };
+    let cite = if direct.rows.is_empty() {
+        "citing no record"
+    } else {
+        "citing the records it names by their numbers"
+    };
+    let note = format!(
+        "AI Juggler found this by code, in the records: \u{201c}{}\u{201d} Say exactly that sentence, {cite}, with each name in quotation marks and the time as written.",
+        direct.sentence
+    );
+    said_by_code(
+        model,
+        (asked, answer),
+        found,
+        &note,
+        ("direct", &|generated: &Generated| {
+            let mut parts = written::parse(&generated.draft)?;
+            let rows = direct.rows.len();
+            let mut said = String::new();
+            for part in &mut parts {
+                if rows == 0 {
+                    part.cites.clear();
+                }
+                let text = written::cite_marks_out(&part.text, &part.cites);
+                let cites_ok = part.cites.iter().all(|&c| c >= 1 && c as usize <= rows);
+                if !cites_ok || !general::plain(&text, &asked.world.removed) {
+                    return None;
+                }
+                said.push_str(&text);
+                said.push(' ');
+            }
+            (!parts.is_empty() && parts.len() <= 2 && super::direct::says(&said, &direct))
+                .then(|| parts.into_iter().map(written::as_sentences).collect())
         }),
     );
     true

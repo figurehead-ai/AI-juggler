@@ -57,6 +57,9 @@ pub struct Listed {
     pub total: u32,
     /// Their names, through the guard (none where only a number is kept).
     pub names: Vec<String>,
+    /// Processes only: how many are stuck or left behind (the Processes
+    /// page's to-clean count: left behind or didn't stop).
+    pub stuck: u32,
 }
 
 /// A thing counted by its name only (a project, an App): no row of its
@@ -531,6 +534,7 @@ pub fn listed(state: &Arc<AppState>, of: super::count::Of) -> Option<Listed> {
         out.sort_by_key(|n| n.to_lowercase());
         out
     };
+    let mut stuck = 0;
     let (total, names) = match of {
         Of::Apps => {
             let names = apps(state);
@@ -554,10 +558,11 @@ pub fn listed(state: &Arc<AppState>, of: super::count::Of) -> Option<Listed> {
             crate::features::handover::moving::moves(state).len(),
             Vec::new(),
         ),
-        Of::Processes => (
-            usize::try_from(state.processes.graph().counts.processes).ok()?,
-            Vec::new(),
-        ),
+        Of::Processes => {
+            let graph = state.processes.graph();
+            stuck = graph.counts.to_clean;
+            (usize::try_from(graph.counts.processes).ok()?, Vec::new())
+        }
         Of::Macs => {
             let peers = crate::fleet::fleet_peers_impl(state).ok()?;
             let names: Vec<String> = peers.into_iter().map(|p| p.label).collect();
@@ -569,6 +574,7 @@ pub fn listed(state: &Arc<AppState>, of: super::count::Of) -> Option<Listed> {
         of,
         total: u32::try_from(total).unwrap_or(u32::MAX),
         names,
+        stuck,
     })
 }
 

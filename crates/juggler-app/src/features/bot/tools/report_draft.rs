@@ -213,7 +213,7 @@ impl TypedTool for DraftReportPrefs {
                 changes: vec![change],
             }),
             facts: vec![format!(
-                "- The card \u{201c}{label}\u{201d} is shown to the user; nothing changes until they save it."
+                "- Here's the change, \u{201c}{label}\u{201d}, so you can check it. Nothing changes until you save it."
             )],
             line: StepLine {
                 key: "drafted_report_prefs",

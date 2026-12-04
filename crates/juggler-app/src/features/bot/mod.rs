@@ -13,6 +13,7 @@ pub mod clause;
 pub mod clean;
 pub mod commands;
 pub mod count;
+pub mod direct;
 pub mod dto;
 pub mod environment;
 pub mod general;

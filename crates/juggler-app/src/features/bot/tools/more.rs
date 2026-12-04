@@ -261,7 +261,7 @@ fn draft_out(card: ConfirmDraft, key: &'static str, name: &str) -> ToolOutput {
     ToolOutput {
         draft: Some(card),
         facts: vec![
-            "- The card is shown to the user; nothing happens until they confirm it.".to_owned(),
+            "- Here it is, so you can check it. Nothing happens until you confirm it.".to_owned(),
         ],
         line: StepLine {
             key,

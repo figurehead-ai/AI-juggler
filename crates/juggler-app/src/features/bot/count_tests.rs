@@ -220,6 +220,7 @@ fn each_count_kind_is_counted_by_code() {
     assert!(count(&ask("how many apps do I have"), &world, None).is_none());
     world.listed = Some(Listed {
         of: Of::Apps,
+        stuck: 0,
         total: 3,
         names: vec![
             "Claude Code · work".into(),
@@ -236,6 +237,7 @@ fn each_count_kind_is_counted_by_code() {
     );
     world.listed = Some(Listed {
         of: Of::Watches,
+        stuck: 0,
         total: 4,
         names: Vec::new(),
     });
@@ -249,6 +251,7 @@ fn each_count_kind_is_counted_by_code() {
         &World {
             listed: Some(Listed {
                 of: Of::Reminders,
+                stuck: 0,
                 total: 0,
                 names: Vec::new(),
             }),
@@ -519,6 +522,7 @@ fn each_kind_s_sentence_uses_its_registry_words() {
         if of.kinds_read().is_none() && !matches!(of, Of::Projects | Of::Pools) {
             counted_in.listed = Some(Listed {
                 of,
+                stuck: 0,
                 total: 2,
                 names: Vec::new(),
             });
@@ -536,6 +540,7 @@ fn each_kind_s_sentence_uses_its_registry_words() {
     let none_running = World {
         listed: Some(Listed {
             of: Of::Processes,
+            stuck: 0,
             total: 0,
             names: Vec::new(),
         }),
@@ -543,6 +548,24 @@ fn each_kind_s_sentence_uses_its_registry_words() {
     };
     let c = count(&ask(Of::Processes, Said::Working), &none_running, None).unwrap();
     assert_eq!(c.sentence, "You have no processes running.");
+    // "Is any process stuck?": the Processes page's words, with the count.
+    let c = count(&ask(Of::Processes, Said::Stuck), &none_running, None).unwrap();
+    assert_eq!(
+        c.sentence,
+        "No process is running, so none is stuck or left behind."
+    );
+    let mut some_left = none_running.clone();
+    some_left.listed = Some(Listed {
+        of: Of::Processes,
+        stuck: 2,
+        total: 12,
+        names: Vec::new(),
+    });
+    let c = count(&ask(Of::Processes, Said::Stuck), &some_left, None).unwrap();
+    assert_eq!(
+        c.sentence,
+        "2 of your 12 processes are stuck or left behind: the Processes page offers to clean them up."
+    );
     let c = counted("how many sessions are working", &world());
     assert!(c.sentence.contains(" working"), "{}", c.sentence);
 }
