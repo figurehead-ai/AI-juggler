@@ -15,89 +15,81 @@
     24,
     24
   ],
-  "heap_after_scroll_1": 15766224,
-  "heap_after_scroll_last": 15566832,
+  "heap_after_scroll_1": 15799844,
+  "heap_after_scroll_last": 15583368,
   "reached_both_ends_every_scroll": false,
   "passes": [
     {
       "down_or_up_first": false,
       "then": true,
       "end": [
-        "firstkey=undefined lastkey=undefined btns=switch-learn-more passes_ms 14113/120001/14047 reached true/false/true ends undefined..undefined ; undefined..undefined ; undefined..undefined | clicked last-messages-earlier,session-side-more,last-messages-later | text Skip to page\nPersonal needs you — waiting for your reply. Work Max needs you — no output for a while. Personal needs you — hit its usage limit. Work Max needs y | pass false/true end: top=0 h=33554432 ch=333 rows=12"
+        "firstkey=undefined lastkey=undefined btns=switch-learn-more passes_ms 14113/120031/14048 reached true/false/true ends undefined..undefined ; undefined..undefined ; undefined..undefined | clicked last-messages-earlier,session-side-more,last-messages-later | text Skip to page\nPersonal needs you — waiting for your reply. Work Max needs you — no output for a while. Personal needs you — hit its usage limit. Work Max needs y | pass false/true end: top=0 h=33554432 ch=333 rows=12"
       ]
     },
     {
       "down_or_up_first": false,
       "then": true,
       "end": [
-        "firstkey=undefined lastkey=undefined btns=switch-learn-more passes_ms 282/120018/14048 reached true/false/true ends undefined..undefined ; undefined..undefined ; undefined..undefined | clicked last-messages-later,last-messages-earlier | text Skip to page\nPersonal needs you — waiting for your reply. Work Max needs you — no output for a while. Personal needs you — hit its usage limit. Work Max needs y | pass false/true end: top=0 h=33554432 ch=333 rows=12"
+        "firstkey=undefined lastkey=undefined btns=switch-learn-more passes_ms 277/120002/14015 reached true/false/true ends undefined..undefined ; undefined..undefined ; undefined..undefined | clicked last-messages-later,last-messages-earlier | text Skip to page\nPersonal needs you — waiting for your reply. Work Max needs you — no output for a while. Personal needs you — hit its usage limit. Work Max needs y | pass false/true end: top=0 h=33554432 ch=333 rows=12"
       ]
     },
     {
       "down_or_up_first": false,
       "then": true,
       "end": [
-        "firstkey=undefined lastkey=undefined btns=switch-learn-more passes_ms 285/120018/14269 reached true/false/true ends undefined..undefined ; undefined..undefined ; undefined..undefined | clicked last-messages-later,last-messages-earlier | text Skip to page\nPersonal needs you — waiting for your reply. Work Max needs you — no output for a while. Personal needs you — hit its usage limit. Work Max needs y | pass false/true end: top=0 h=33554432 ch=333 rows=12"
+        "firstkey=undefined lastkey=undefined btns=switch-learn-more passes_ms 286/120031/14017 reached true/false/true ends undefined..undefined ; undefined..undefined ; undefined..undefined | clicked last-messages-later,last-messages-earlier | text Skip to page\nPersonal needs you — waiting for your reply. Work Max needs you — no output for a while. Personal needs you — hit its usage limit. Work Max needs y | pass false/true end: top=0 h=33554432 ch=333 rows=12"
       ]
     },
     {
       "down_or_up_first": false,
       "then": true,
       "end": [
-        "firstkey=undefined lastkey=undefined btns=switch-learn-more passes_ms 285/120002/14207 reached true/false/true ends undefined..undefined ; undefined..undefined ; undefined..undefined | clicked last-messages-later,last-messages-earlier | text Skip to page\nPersonal needs you — waiting for your reply. Work Max needs you — no output for a while. Personal needs you — hit its usage limit. Work Max needs y | pass false/true end: top=0 h=33554432 ch=333 rows=12"
+        "firstkey=undefined lastkey=undefined btns=switch-learn-more passes_ms 284/120031/14144 reached true/false/true ends undefined..undefined ; undefined..undefined ; undefined..undefined | clicked last-messages-later,last-messages-earlier | text Skip to page\nPersonal needs you — waiting for your reply. Work Max needs you — no output for a while. Personal needs you — hit its usage limit. Work Max needs y | pass false/true end: top=0 h=33554432 ch=333 rows=12"
       ]
     },
     {
       "down_or_up_first": false,
       "then": true,
       "end": [
-        "firstkey=undefined lastkey=undefined btns=switch-learn-more passes_ms 287/120032/14112 reached true/false/true ends undefined..undefined ; undefined..undefined ; undefined..undefined | clicked last-messages-later,last-messages-earlier | text Skip to page\nPersonal needs you — waiting for your reply. Work Max needs you — no output for a while. Personal needs you — hit its usage limit. Work Max needs y | pass false/true end: top=0 h=33554432 ch=333 rows=12"
+        "firstkey=undefined lastkey=undefined btns=switch-learn-more passes_ms 286/120001/14079 reached true/false/true ends undefined..undefined ; undefined..undefined ; undefined..undefined | clicked last-messages-later,last-messages-earlier | text Skip to page\nPersonal needs you — waiting for your reply. Work Max needs you — no output for a while. Personal needs you — hit its usage limit. Work Max needs y | pass false/true end: top=0 h=33554432 ch=333 rows=12"
       ]
     },
     {
       "down_or_up_first": false,
       "then": true,
       "end": [
-        "firstkey=undefined lastkey=undefined btns=switch-learn-more passes_ms 285/120001/14015 reached true/false/true ends undefined..undefined ; undefined..undefined ; undefined..undefined | clicked last-messages-later,last-messages-earlier | text Skip to page\nPersonal needs you — waiting for your reply. Work Max needs you — no output for a while. Personal needs you — hit its usage limit. Work Max needs y | pass false/true end: top=0 h=33554432 ch=333 rows=12"
+        "firstkey=undefined lastkey=undefined btns=switch-learn-more passes_ms 286/120000/13952 reached true/false/true ends undefined..undefined ; undefined..undefined ; undefined..undefined | clicked last-messages-later,last-messages-earlier | text Skip to page\nPersonal needs you — waiting for your reply. Work Max needs you — no output for a while. Personal needs you — hit its usage limit. Work Max needs y | pass false/true end: top=0 h=33554432 ch=333 rows=12"
       ]
     },
     {
       "down_or_up_first": false,
       "then": true,
       "end": [
-        "firstkey=undefined lastkey=undefined btns=switch-learn-more passes_ms 285/120017/14015 reached true/false/true ends undefined..undefined ; undefined..undefined ; undefined..undefined | clicked last-messages-later,last-messages-earlier | text Skip to page\nPersonal needs you — waiting for your reply. Work Max needs you — no output for a while. Personal needs you — hit its usage limit. Work Max needs y | pass false/true end: top=0 h=33554432 ch=333 rows=12"
+        "firstkey=undefined lastkey=undefined btns=switch-learn-more passes_ms 286/120000/13920 reached true/false/true ends undefined..undefined ; undefined..undefined ; undefined..undefined | clicked last-messages-later,last-messages-earlier | text Skip to page\nPersonal needs you — waiting for your reply. Work Max needs you — no output for a while. Personal needs you — hit its usage limit. Work Max needs y | pass false/true end: top=0 h=33554432 ch=333 rows=12"
       ]
     },
     {
       "down_or_up_first": false,
       "then": true,
       "end": [
-        "firstkey=undefined lastkey=undefined btns=switch-learn-more passes_ms 285/120000/14079 reached true/false/true ends undefined..undefined ; undefined..undefined ; undefined..undefined | clicked last-messages-later,last-messages-earlier | text Skip to page\nPersonal needs you — waiting for your reply. Work Max needs you — no output for a while. Personal needs you — hit its usage limit. Work Max needs y | pass false/true end: top=0 h=33554432 ch=333 rows=12"
+        "firstkey=undefined lastkey=undefined btns=switch-learn-more passes_ms 286/120001/13951 reached true/false/true ends undefined..undefined ; undefined..undefined ; undefined..undefined | clicked last-messages-later,last-messages-earlier | text Skip to page\nPersonal needs you — waiting for your reply. Work Max needs you — no output for a while. Personal needs you — hit its usage limit. Work Max needs y | pass false/true end: top=0 h=33554432 ch=333 rows=12"
       ]
     },
     {
       "down_or_up_first": false,
       "then": true,
       "end": [
-        "firstkey=undefined lastkey=undefined btns=switch-learn-more passes_ms 285/120032/14014 reached true/false/true ends undefined..undefined ; undefined..undefined ; undefined..undefined | clicked last-messages-later,last-messages-earlier | text Skip to page\nPersonal needs you — waiting for your reply. Work Max needs you — no output for a while. Personal needs you — hit its usage limit. Work Max needs y | pass false/true end: top=0 h=33554432 ch=333 rows=12"
+        "firstkey=undefined lastkey=undefined btns=switch-learn-more passes_ms 284/120000/14272 reached true/false/true ends undefined..undefined ; undefined..undefined ; undefined..undefined | clicked last-messages-later,last-messages-earlier | text Skip to page\nPersonal needs you — waiting for your reply. Work Max needs you — no output for a while. Personal needs you — hit its usage limit. Work Max needs y | pass false/true end: top=0 h=33554432 ch=333 rows=12"
       ]
     },
     {
       "down_or_up_first": false,
       "then": true,
       "end": [
-        "firstkey=undefined lastkey=undefined btns=switch-learn-more passes_ms 287/120030/14019 reached true/false/true ends undefined..undefined ; undefined..undefined ; undefined..undefined | clicked last-messages-later,last-messages-earlier | text Skip to page\nPersonal needs you — waiting for your reply. Work Max needs you — no output for a while. Personal needs you — hit its usage limit. Work Max needs y | pass false/true end: top=0 h=33554432 ch=333 rows=12"
+        "firstkey=undefined lastkey=undefined btns=switch-learn-more passes_ms 282/120000/13984 reached true/false/true ends undefined..undefined ; undefined..undefined ; undefined..undefined | clicked last-messages-later,last-messages-earlier | text Skip to page\nPersonal needs you — waiting for your reply. Work Max needs you — no output for a while. Personal needs you — hit its usage limit. Work Max needs y | pass false/true end: top=0 h=33554432 ch=333 rows=12"
       ]
     }
   ],
-  "fps": {
-    "frames": 1251,
-    "wheel_events": 600,
-    "p50_ms": 16,
-    "p95_ms": 18,
-    "max_ms": 37,
-    "over_16_7_pct": 31.3,
-    "fps_median": 62.5
-  },
+  "fps": null,
   "page_errors": []
 }

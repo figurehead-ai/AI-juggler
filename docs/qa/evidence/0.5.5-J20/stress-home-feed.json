@@ -15,89 +15,81 @@
     36,
     36
   ],
-  "heap_after_scroll_1": 15715776,
-  "heap_after_scroll_last": 15980156,
-  "reached_both_ends_every_scroll": false,
+  "heap_after_scroll_1": 15395152,
+  "heap_after_scroll_last": 15835660,
+  "reached_both_ends_every_scroll": true,
   "passes": [
     {
-      "down_or_up_first": false,
+      "down_or_up_first": true,
       "then": true,
       "end": [
-        "firstkey=day:a|Today lastkey=s:p15 btns=home-needs-more,feed-more,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-load-more passes_ms 476/30016/287 reached true/false/true ends day:a|Today..s:p22 ; day:a|Yesterday..s:p56 ; day:a|Today..s:p15 | clicked feed-load-more | text Skip to page\nPersonal needs you — waiting for your reply. Work Max needs you — no output for a while. Personal needs you — hit its usage limit. Work Max needs y | pass false/true end: top=0 h=32053 ch=761 rows=17"
+        "firstkey=day:a|Today lastkey=s:p15 btns=home-needs-more,feed-more,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-load-more passes_ms 461/6609/5583 reached true/true/true ends day:a|Today..s:p22 ; s:p4980..s:p4999 ; day:a|Today..s:p15 | clicked feed-load-more | text Skip to page\nPersonal needs you — waiting for your reply. Work Max needs you — no output for a while. Personal needs you — hit its usage limit. Work Max needs y | pass true/true end: top=0 h=35623 ch=761 rows=17"
       ]
     },
     {
-      "down_or_up_first": false,
+      "down_or_up_first": true,
       "then": true,
       "end": [
-        "firstkey=day:a|Today lastkey=s:p15 btns=home-needs-more,feed-more,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-load-more passes_ms 278/30015/752 reached true/false/true ends day:a|Today..s:p15 ; day:a|Fri, Oct 11..s:p256 ; day:a|Today..s:p15 | clicked feed-load-more | text Skip to page\nPersonal needs you — waiting for your reply. Work Max needs you — no output for a while. Personal needs you — hit its usage limit. Work Max needs y | pass false/true end: top=0 h=28861 ch=761 rows=17"
+        "firstkey=day:a|Today lastkey=s:p15 btns=home-needs-more,feed-more,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-load-more passes_ms 280/6640/5744 reached true/true/true ends day:a|Today..s:p15 ; s:p4980..s:p4999 ; day:a|Today..s:p15 | clicked feed-load-more | text Skip to page\nPersonal needs you — waiting for your reply. Work Max needs you — no output for a while. Personal needs you — hit its usage limit. Work Max needs y | pass true/true end: top=0 h=35623 ch=761 rows=17"
       ]
     },
     {
-      "down_or_up_first": false,
+      "down_or_up_first": true,
       "then": true,
       "end": [
-        "firstkey=day:a|Today lastkey=s:p15 btns=home-needs-more,feed-more,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-load-more passes_ms 286/30014/290 reached true/false/true ends day:a|Today..s:p15 ; day:a|Yesterday..s:p56 ; day:a|Today..s:p15 | clicked feed-load-more | text Skip to page\nPersonal needs you — waiting for your reply. Work Max needs you — no output for a while. Personal needs you — hit its usage limit. Work Max needs y | pass false/true end: top=0 h=32223 ch=761 rows=17"
+        "firstkey=day:a|Today lastkey=s:p15 btns=home-needs-more,feed-more,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-load-more passes_ms 284/6720/4689 reached true/true/true ends day:a|Today..s:p15 ; s:p4980..s:p4999 ; day:a|Today..s:p15 | clicked feed-load-more | text Skip to page\nPersonal needs you — waiting for your reply. Work Max needs you — no output for a while. Personal needs you — hit its usage limit. Work Max needs y | pass true/true end: top=0 h=35623 ch=761 rows=17"
       ]
     },
     {
-      "down_or_up_first": false,
+      "down_or_up_first": true,
       "then": true,
       "end": [
-        "firstkey=day:a|Today lastkey=s:p15 btns=home-needs-more,feed-more,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-load-more passes_ms 286/30023/378 reached true/false/true ends day:a|Today..s:p15 ; s:p78..s:p112 ; day:a|Today..s:p15 | clicked feed-load-more | text Skip to page\nPersonal needs you — waiting for your reply. Work Max needs you — no output for a while. Personal needs you — hit its usage limit. Work Max needs y | pass false/true end: top=0 h=31713 ch=761 rows=17"
+        "firstkey=day:a|Today lastkey=s:p15 btns=home-needs-more,feed-more,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-load-more passes_ms 285/6399/6015 reached true/true/true ends day:a|Today..s:p15 ; s:p4980..s:p4999 ; day:a|Today..s:p15 | clicked feed-load-more | text Skip to page\nPersonal needs you — waiting for your reply. Work Max needs you — no output for a while. Personal needs you — hit its usage limit. Work Max needs y | pass true/true end: top=0 h=35623 ch=761 rows=17"
       ]
     },
     {
-      "down_or_up_first": false,
+      "down_or_up_first": true,
       "then": true,
       "end": [
-        "firstkey=day:a|Today lastkey=s:p15 btns=home-needs-more,feed-more,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-load-more passes_ms 283/30035/412 reached true/false/true ends day:a|Today..s:p15 ; s:p61..s:p95 ; day:a|Today..s:p15 | clicked feed-load-more | text Skip to page\nPersonal needs you — waiting for your reply. Work Max needs you — no output for a while. Personal needs you — hit its usage limit. Work Max needs y | pass false/true end: top=0 h=31713 ch=761 rows=17"
+        "firstkey=day:a|Today lastkey=s:p5 btns=home-needs-more,feed-more,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-load-more passes_ms 286/6399/4576 reached true/true/true ends day:a|Today..s:p15 ; s:p4980..s:p4999 ; day:a|Today..s:p5 | clicked feed-load-more | text Skip to page\nPersonal needs you — waiting for your reply. Work Max needs you — no output for a while. Personal needs you — hit its usage limit. Work Max needs y | pass true/true end: top=0 h=35793 ch=761 rows=7"
       ]
     },
     {
-      "down_or_up_first": false,
+      "down_or_up_first": true,
       "then": true,
       "end": [
-        "firstkey=day:a|Today lastkey=s:p15 btns=home-needs-more,feed-more,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-load-more passes_ms 287/30013/352 reached true/false/true ends day:a|Today..s:p15 ; s:p185..s:p219 ; day:a|Today..s:p15 | clicked feed-load-more | text Skip to page\nPersonal needs you — waiting for your reply. Work Max needs you — no output for a while. Personal needs you — hit its usage limit. Work Max needs y | pass false/true end: top=0 h=31713 ch=761 rows=17"
+        "firstkey=day:a|Today lastkey=s:p5 btns=home-needs-more,feed-more,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-load-more passes_ms 286/6128/4224 reached true/true/true ends day:a|Today..s:p5 ; s:p4980..s:p4999 ; day:a|Today..s:p5 | clicked feed-load-more | text Skip to page\nPersonal needs you — waiting for your reply. Work Max needs you — no output for a while. Personal needs you — hit its usage limit. Work Max needs y | pass true/true end: top=0 h=35793 ch=761 rows=7"
       ]
     },
     {
-      "down_or_up_first": false,
+      "down_or_up_first": true,
       "then": true,
       "end": [
-        "firstkey=day:a|Today lastkey=s:p15 btns=home-needs-more,feed-more,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-load-more passes_ms 287/30049/320 reached true/false/true ends day:a|Today..s:p15 ; s:p125..s:p159 ; day:a|Today..s:p15 | clicked feed-load-more | text Skip to page\nPersonal needs you — waiting for your reply. Work Max needs you — no output for a while. Personal needs you — hit its usage limit. Work Max needs y | pass false/true end: top=0 h=31713 ch=761 rows=17"
+        "firstkey=day:a|Today lastkey=s:p15 btns=home-needs-more,feed-more,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-load-more passes_ms 287/6399/4991 reached true/true/true ends day:a|Today..s:p5 ; s:p4980..s:p4999 ; day:a|Today..s:p15 | clicked feed-load-more | text Skip to page\nPersonal needs you — waiting for your reply. Work Max needs you — no output for a while. Personal needs you — hit its usage limit. Work Max needs y | pass true/true end: top=0 h=35623 ch=761 rows=17"
       ]
     },
     {
-      "down_or_up_first": false,
+      "down_or_up_first": true,
       "then": true,
       "end": [
-        "firstkey=day:a|Today lastkey=s:p15 btns=home-needs-more,feed-more,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-load-more passes_ms 283/30036/410 reached true/false/true ends day:a|Today..s:p15 ; s:p106..s:p141 ; day:a|Today..s:p15 | clicked feed-load-more | text Skip to page\nPersonal needs you — waiting for your reply. Work Max needs you — no output for a while. Personal needs you — hit its usage limit. Work Max needs y | pass false/true end: top=0 h=31713 ch=761 rows=17"
+        "firstkey=day:a|Today lastkey=s:p15 btns=home-needs-more,feed-more,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-load-more passes_ms 285/6144/4368 reached true/true/true ends day:a|Today..s:p15 ; s:p4980..s:p4999 ; day:a|Today..s:p15 | clicked feed-load-more | text Skip to page\nPersonal needs you — waiting for your reply. Work Max needs you — no output for a while. Personal needs you — hit its usage limit. Work Max needs y | pass true/true end: top=0 h=35623 ch=761 rows=17"
       ]
     },
     {
-      "down_or_up_first": false,
+      "down_or_up_first": true,
       "then": true,
       "end": [
-        "firstkey=day:a|Today lastkey=s:p15 btns=home-needs-more,feed-more,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-load-more passes_ms 286/30002/287 reached true/false/true ends day:a|Today..s:p15 ; day:a|Yesterday..s:p35 ; day:a|Today..s:p15 | clicked feed-load-more | text Skip to page\nPersonal needs you — waiting for your reply. Work Max needs you — no output for a while. Personal needs you — hit its usage limit. Work Max needs y | pass false/true end: top=0 h=31713 ch=761 rows=17"
+        "firstkey=day:a|Today lastkey=s:p15 btns=home-needs-more,feed-more,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-load-more passes_ms 286/5856/4335 reached true/true/true ends day:a|Today..s:p15 ; s:p4980..s:p4999 ; day:a|Today..s:p15 | clicked feed-load-more | text Skip to page\nPersonal needs you — waiting for your reply. Work Max needs you — no output for a while. Personal needs you — hit its usage limit. Work Max needs y | pass true/true end: top=0 h=35453 ch=761 rows=17"
       ]
     },
     {
-      "down_or_up_first": false,
+      "down_or_up_first": true,
       "then": true,
       "end": [
-        "firstkey=day:a|Today lastkey=s:p15 btns=home-needs-more,feed-more,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-load-more passes_ms 288/30002/284 reached true/false/true ends day:a|Today..s:p15 ; day:a|Today..s:p15 ; day:a|Today..s:p15 | clicked feed-load-more | text Skip to page\nPersonal needs you — waiting for your reply. Work Max needs you — no output for a while. Personal needs you — hit its usage limit. Work Max needs y | pass false/true end: top=0 h=31713 ch=761 rows=17"
+        "firstkey=day:a|Today lastkey=s:p15 btns=home-needs-more,feed-more,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-more-like,feed-load-more passes_ms 287/6111/5072 reached true/true/true ends day:a|Today..s:p15 ; s:p4980..s:p4999 ; day:a|Today..s:p15 | clicked feed-load-more | text Skip to page\nPersonal needs you — waiting for your reply. Work Max needs you — no output for a while. Personal needs you — hit its usage limit. Work Max needs y | pass true/true end: top=0 h=35623 ch=761 rows=17"
       ]
     }
   ],
-  "fps": {
-    "frames": 1548,
-    "wheel_events": 600,
-    "p50_ms": 16,
-    "p95_ms": 18,
-    "max_ms": 43,
-    "over_16_7_pct": 31.2,
-    "fps_median": 62.5
-  },
+  "fps": null,
   "page_errors": []
 }

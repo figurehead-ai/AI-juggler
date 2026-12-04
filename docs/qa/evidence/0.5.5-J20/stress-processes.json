@@ -15,89 +15,81 @@
     29,
     29
   ],
-  "heap_after_scroll_1": 15667304,
-  "heap_after_scroll_last": 16097140,
+  "heap_after_scroll_1": 15685400,
+  "heap_after_scroll_last": 16133060,
   "reached_both_ends_every_scroll": true,
   "passes": [
     {
       "down_or_up_first": true,
       "then": true,
       "end": [
-        "firstkey=undefined lastkey=undefined btns= passes_ms 280/1701/1699 reached true/true/true ends undefined..undefined ; undefined..undefined ; undefined..undefined | clicked  | text Skip to page\nPersonal needs you — waiting for your reply. Work Max needs you — no output for a while. Personal needs you — hit its usage limit. Work Max needs y | pass true/true end: top=0 h=39408 ch=596 rows=29"
+        "firstkey=undefined lastkey=undefined btns= passes_ms 291/1700/1700 reached true/true/true ends undefined..undefined ; undefined..undefined ; undefined..undefined | clicked  | text Skip to page\nPersonal needs you — waiting for your reply. Work Max needs you — no output for a while. Personal needs you — hit its usage limit. Work Max needs y | pass true/true end: top=0 h=39408 ch=596 rows=29"
       ]
     },
     {
       "down_or_up_first": true,
       "then": true,
       "end": [
-        "firstkey=undefined lastkey=undefined btns= passes_ms 290/1700/1700 reached true/true/true ends undefined..undefined ; undefined..undefined ; undefined..undefined | clicked  | text Skip to page\nPersonal needs you — waiting for your reply. Work Max needs you — no output for a while. Personal needs you — hit its usage limit. Work Max needs y | pass true/true end: top=0 h=39408 ch=596 rows=29"
+        "firstkey=undefined lastkey=undefined btns= passes_ms 298/1700/1699 reached true/true/true ends undefined..undefined ; undefined..undefined ; undefined..undefined | clicked  | text Skip to page\nPersonal needs you — waiting for your reply. Work Max needs you — no output for a while. Personal needs you — hit its usage limit. Work Max needs y | pass true/true end: top=0 h=39408 ch=596 rows=29"
       ]
     },
     {
       "down_or_up_first": true,
       "then": true,
       "end": [
-        "firstkey=undefined lastkey=undefined btns= passes_ms 296/1700/1698 reached true/true/true ends undefined..undefined ; undefined..undefined ; undefined..undefined | clicked  | text Skip to page\nPersonal needs you — waiting for your reply. Work Max needs you — no output for a while. Personal needs you — hit its usage limit. Work Max needs y | pass true/true end: top=0 h=39408 ch=596 rows=29"
+        "firstkey=undefined lastkey=undefined btns= passes_ms 295/1700/1700 reached true/true/true ends undefined..undefined ; undefined..undefined ; undefined..undefined | clicked  | text Skip to page\nPersonal needs you — waiting for your reply. Work Max needs you — no output for a while. Personal needs you — hit its usage limit. Work Max needs y | pass true/true end: top=0 h=39408 ch=596 rows=29"
       ]
     },
     {
       "down_or_up_first": true,
       "then": true,
       "end": [
-        "firstkey=undefined lastkey=undefined btns= passes_ms 298/1699/1700 reached true/true/true ends undefined..undefined ; undefined..undefined ; undefined..undefined | clicked  | text Skip to page\nPersonal needs you — waiting for your reply. Work Max needs you — no output for a while. Personal needs you — hit its usage limit. Work Max needs y | pass true/true end: top=0 h=39408 ch=596 rows=29"
+        "firstkey=undefined lastkey=undefined btns= passes_ms 297/1700/1700 reached true/true/true ends undefined..undefined ; undefined..undefined ; undefined..undefined | clicked  | text Skip to page\nPersonal needs you — waiting for your reply. Work Max needs you — no output for a while. Personal needs you — hit its usage limit. Work Max needs y | pass true/true end: top=0 h=39408 ch=596 rows=29"
       ]
     },
     {
       "down_or_up_first": true,
       "then": true,
       "end": [
-        "firstkey=undefined lastkey=undefined btns= passes_ms 297/1701/1699 reached true/true/true ends undefined..undefined ; undefined..undefined ; undefined..undefined | clicked  | text Skip to page\nPersonal needs you — waiting for your reply. Work Max needs you — no output for a while. Personal needs you — hit its usage limit. Work Max needs y | pass true/true end: top=0 h=39408 ch=596 rows=29"
+        "firstkey=undefined lastkey=undefined btns= passes_ms 298/1700/1700 reached true/true/true ends undefined..undefined ; undefined..undefined ; undefined..undefined | clicked  | text Skip to page\nPersonal needs you — waiting for your reply. Work Max needs you — no output for a while. Personal needs you — hit its usage limit. Work Max needs y | pass true/true end: top=0 h=39408 ch=596 rows=29"
       ]
     },
     {
       "down_or_up_first": true,
       "then": true,
       "end": [
-        "firstkey=undefined lastkey=undefined btns= passes_ms 295/1701/1700 reached true/true/true ends undefined..undefined ; undefined..undefined ; undefined..undefined | clicked  | text Skip to page\nPersonal needs you — waiting for your reply. Work Max needs you — no output for a while. Personal needs you — hit its usage limit. Work Max needs y | pass true/true end: top=0 h=39408 ch=596 rows=29"
+        "firstkey=undefined lastkey=undefined btns= passes_ms 297/1700/1700 reached true/true/true ends undefined..undefined ; undefined..undefined ; undefined..undefined | clicked  | text Skip to page\nPersonal needs you — waiting for your reply. Work Max needs you — no output for a while. Personal needs you — hit its usage limit. Work Max needs y | pass true/true end: top=0 h=39408 ch=596 rows=29"
       ]
     },
     {
       "down_or_up_first": true,
       "then": true,
       "end": [
-        "firstkey=undefined lastkey=undefined btns= passes_ms 294/1702/1699 reached true/true/true ends undefined..undefined ; undefined..undefined ; undefined..undefined | clicked  | text Skip to page\nPersonal needs you — waiting for your reply. Work Max needs you — no output for a while. Personal needs you — hit its usage limit. Work Max needs y | pass true/true end: top=0 h=39408 ch=596 rows=29"
+        "firstkey=undefined lastkey=undefined btns= passes_ms 298/1700/1699 reached true/true/true ends undefined..undefined ; undefined..undefined ; undefined..undefined | clicked  | text Skip to page\nPersonal needs you — waiting for your reply. Work Max needs you — no output for a while. Personal needs you — hit its usage limit. Work Max needs y | pass true/true end: top=0 h=39408 ch=596 rows=29"
       ]
     },
     {
       "down_or_up_first": true,
       "then": true,
       "end": [
-        "firstkey=undefined lastkey=undefined btns= passes_ms 299/1700/1698 reached true/true/true ends undefined..undefined ; undefined..undefined ; undefined..undefined | clicked  | text Skip to page\nPersonal needs you — waiting for your reply. Work Max needs you — no output for a while. Personal needs you — hit its usage limit. Work Max needs y | pass true/true end: top=0 h=39408 ch=596 rows=29"
+        "firstkey=undefined lastkey=undefined btns= passes_ms 297/1700/1700 reached true/true/true ends undefined..undefined ; undefined..undefined ; undefined..undefined | clicked  | text Skip to page\nPersonal needs you — waiting for your reply. Work Max needs you — no output for a while. Personal needs you — hit its usage limit. Work Max needs y | pass true/true end: top=0 h=39408 ch=596 rows=29"
       ]
     },
     {
       "down_or_up_first": true,
       "then": true,
       "end": [
-        "firstkey=undefined lastkey=undefined btns= passes_ms 299/1699/1700 reached true/true/true ends undefined..undefined ; undefined..undefined ; undefined..undefined | clicked  | text Skip to page\nPersonal needs you — waiting for your reply. Work Max needs you — no output for a while. Personal needs you — hit its usage limit. Work Max needs y | pass true/true end: top=0 h=39408 ch=596 rows=29"
+        "firstkey=undefined lastkey=undefined btns= passes_ms 298/1700/1699 reached true/true/true ends undefined..undefined ; undefined..undefined ; undefined..undefined | clicked  | text Skip to page\nPersonal needs you — waiting for your reply. Work Max needs you — no output for a while. Personal needs you — hit its usage limit. Work Max needs y | pass true/true end: top=0 h=39408 ch=596 rows=29"
       ]
     },
     {
       "down_or_up_first": true,
       "then": true,
       "end": [
-        "firstkey=undefined lastkey=undefined btns= passes_ms 298/1701/1698 reached true/true/true ends undefined..undefined ; undefined..undefined ; undefined..undefined | clicked  | text Skip to page\nPersonal needs you — waiting for your reply. Work Max needs you — no output for a while. Personal needs you — hit its usage limit. Work Max needs y | pass true/true end: top=0 h=39408 ch=596 rows=29"
+        "firstkey=undefined lastkey=undefined btns= passes_ms 299/1699/1701 reached true/true/true ends undefined..undefined ; undefined..undefined ; undefined..undefined | clicked  | text Skip to page\nPersonal needs you — waiting for your reply. Work Max needs you — no output for a while. Personal needs you — hit its usage limit. Work Max needs y | pass true/true end: top=0 h=39408 ch=596 rows=29"
       ]
     }
   ],
-  "fps": {
-    "frames": 1607,
-    "wheel_events": 600,
-    "p50_ms": 16.7,
-    "p95_ms": 16.7,
-    "max_ms": 16.8,
-    "over_16_7_pct": 28,
-    "fps_median": 59.9
-  },
+  "fps": null,
   "page_errors": []
 }
