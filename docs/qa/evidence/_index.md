@@ -418,7 +418,7 @@
 | AJ-E3833 | (no claims yet) | 2026-11-28 | [manifest](AJ-E3833/manifest.md) |
 | AJ-E3834 | PASS7 | 2026-11-30 | [manifest](AJ-E3834/manifest.md) |
 | AJ-E3835 | PASS6 | 2026-11-30 | [manifest](AJ-E3835/manifest.md) |
-| AJ-E3836 | FAIL1 PASS5 | 2026-12-03 | [manifest](AJ-E3836/manifest.md) |
+| AJ-E3836 | PASS6 | 2026-12-03 | [manifest](AJ-E3836/manifest.md) |
 | AJ-E401 | PASS9 | 2026-10-13 | [manifest](AJ-E401/manifest.md) |
 | AJ-E402 | PASS11 | 2026-10-13 | [manifest](AJ-E402/manifest.md) |
 | AJ-E403 | PASS10 | 2026-10-13 | [manifest](AJ-E403/manifest.md) |
