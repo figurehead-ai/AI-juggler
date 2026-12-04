@@ -115,7 +115,7 @@ pub struct Plan {
 
 /// Kinds with no rows of their own: what code holds of them is a count
 /// and their names.
-const COUNTED: [Kind; 8] = [
+const COUNTED: [Kind; 14] = [
     Kind::App,
     Kind::Watch,
     Kind::Reminder,
@@ -124,6 +124,12 @@ const COUNTED: [Kind; 8] = [
     Kind::Mac,
     Kind::Project,
     Kind::Account,
+    Kind::Subagent,
+    Kind::Port,
+    Kind::SignIn,
+    Kind::Notification,
+    Kind::Cap,
+    Kind::Pr,
 ];
 
 /// A search argument's kind word for a kind with rows.
@@ -203,6 +209,14 @@ fn read_reads(question: &str, reading: &Reading, chips: &[Issued]) -> Vec<Call> 
     }
     if super::agent::asked::about_settings(question) {
         out.push(call("settings_read", json!({ "area": "all" })));
+    } else if super::agent::asked::about_models(question) {
+        // J22's follow-up: which model does which AI job.
+        out.push(call("settings_read", json!({ "area": "ai" })));
+    }
+    // J22's follow-up: the figures a count can't say (cost and caps, the
+    // Floor, cleanup, what shipped, alerts, notifications, backups).
+    if let Some(area) = super::status::area_of(question) {
+        out.push(call("status_read", json!({ "area": area })));
     }
     if super::agent::asked::about_messages(question) {
         if let Some(at) = chips.iter().position(|c| c.kind == RefKind::Pool) {
@@ -315,6 +329,12 @@ pub fn plan(question: &str, reading: &Reading, chips: &[Issued]) -> Option<Plan>
     {
         return None;
     }
+    // J22's follow-up: a question with an area of its own ("how much of my
+    // cap is left", "what's on the Floor", "how many unread notifications")
+    // is answered from that area's figures, not a count or a search of the
+    // kinds it names.
+    let by_area =
+        super::status::area_of(question).is_some() || super::agent::asked::about_models(question);
     // 0.5.5: a question code answers itself from the records (where a
     // session is, which started first, what changed last, a pool's tasks)
     // reads nothing more and is never counted (the round counted "which
@@ -351,7 +371,7 @@ pub fn plan(question: &str, reading: &Reading, chips: &[Issued]) -> Option<Plan>
         push("machine_status", json!({}));
     }
     let mut as_count = false;
-    for kind in &kinds {
+    for kind in kinds.iter().filter(|_| !by_area) {
         let key = crate::features::ai::kinds::spec(*kind).key;
         // A usage question about Accounts is `account_usage`'s.
         if *kind == Kind::Account && reading.usage.is_some() {
@@ -402,7 +422,8 @@ pub fn plan(question: &str, reading: &Reading, chips: &[Issued]) -> Option<Plan>
     calls.truncate(STEPS_MAX);
     let from_reads = super::agent::asked::about_settings(question)
         || super::agent::asked::about_messages(question)
-        || super::agent::asked::about_reports(question);
+        || super::agent::asked::about_reports(question)
+        || by_area;
     Some(Plan {
         calls,
         as_count: as_count && !from_reads,

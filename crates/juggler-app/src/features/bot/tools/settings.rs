@@ -6,9 +6,7 @@
 
 use serde::Deserialize;
 
-use crate::features::ai::tools::{
-    Cost, StepLine, ToolCx, ToolError, ToolOutput, ToolSpec, TypedTool, shape,
-};
+use crate::features::ai::tools::{Cost, ToolCx, ToolError, ToolOutput, ToolSpec, TypedTool, shape};
 
 /// The areas it reads.
 pub const AREAS: [&str; 4] = ["all", "notifications", "privacy", "ai"];
@@ -57,23 +55,12 @@ impl TypedTool for SettingsRead {
     }
 
     fn run(&self, args: SettingsArgs, cx: &ToolCx<'_>) -> Result<ToolOutput, ToolError> {
-        let area = AREAS
-            .iter()
-            .find(|a| **a == args.area.trim())
-            .copied()
-            .ok_or(ToolError::BadArgs {
-                field: "area".to_owned(),
-                why: "all, notifications, privacy or ai",
-            })?;
-        let facts = cx.reads.settings(area)?;
-        Ok(ToolOutput {
-            total: u32::try_from(facts.len()).unwrap_or(0),
-            facts,
-            line: StepLine {
-                key: "read_settings",
-                args: vec![area.to_owned()],
-            },
-            ..ToolOutput::default()
-        })
+        super::area_read(
+            &AREAS,
+            &args.area,
+            "all, notifications, privacy or ai",
+            "read_settings",
+            |area| cx.reads.settings(area),
+        )
     }
 }

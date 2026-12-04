@@ -38,6 +38,19 @@ pub enum Kind {
     Process,
     /// A paired Mac (Fleet).
     Mac,
+    /// 0.5.5 J22's follow-up: a subagent running now (the rail's count).
+    Subagent,
+    /// A port an AI session's process listens on (This Mac's ports).
+    Port,
+    /// An App whose Account isn't signed in, or whose sign-in AI Juggler
+    /// is waiting on (status only: never a code, a token or its words).
+    SignIn,
+    /// A notification in the notification centre (its history).
+    Notification,
+    /// A monthly cap (Usage › Set a monthly cap).
+    Cap,
+    /// A pull request an agent opened, as Home's feed shows it.
+    Pr,
 }
 
 /// One kind's declaration.
@@ -64,6 +77,11 @@ pub struct KindSpec {
     /// What one at work is said to be doing, English and German ("2
     /// processes running", "2 tasks in progress").
     pub working: (&'static str, &'static str),
+    /// The kinds a question naming this one is about only through it
+    /// ("which apps need a sign-in" asks about sign-ins, "my agents'
+    /// pull requests" about pull requests): named beside it, they are
+    /// left out of what is asked, and an answer about it may name them.
+    pub within: &'static [Kind],
 }
 
 impl KindSpec {
@@ -91,6 +109,7 @@ pub const KINDS: &[KindSpec] = &[
         linked: &[],
         routes: &["account_usage"],
         working: ("working", "aktiv"),
+        within: &[],
     },
     KindSpec {
         kind: Kind::App,
@@ -103,6 +122,7 @@ pub const KINDS: &[KindSpec] = &[
         linked: &[BotRowKind::Session, BotRowKind::App],
         routes: &[],
         working: ("running", "laufen"),
+        within: &[],
     },
     KindSpec {
         kind: Kind::Project,
@@ -119,6 +139,7 @@ pub const KINDS: &[KindSpec] = &[
         ],
         routes: &[],
         working: ("active", "aktiv"),
+        within: &[],
     },
     KindSpec {
         kind: Kind::Session,
@@ -138,6 +159,7 @@ pub const KINDS: &[KindSpec] = &[
         linked: &[],
         routes: &["session_turns"],
         working: ("working", "arbeiten"),
+        within: &[],
     },
     KindSpec {
         kind: Kind::Task,
@@ -149,6 +171,7 @@ pub const KINDS: &[KindSpec] = &[
         linked: &[BotRowKind::Pool],
         routes: &["tasks"],
         working: ("in progress", "in Arbeit"),
+        within: &[],
     },
     KindSpec {
         kind: Kind::Pool,
@@ -160,6 +183,7 @@ pub const KINDS: &[KindSpec] = &[
         linked: &[BotRowKind::Task],
         routes: &["pools"],
         working: ("active", "aktiv"),
+        within: &[],
     },
     KindSpec {
         kind: Kind::Watch,
@@ -171,6 +195,7 @@ pub const KINDS: &[KindSpec] = &[
         linked: &[BotRowKind::Session],
         routes: &[],
         working: ("watching", "aktiv"),
+        within: &[],
     },
     KindSpec {
         kind: Kind::Reminder,
@@ -182,6 +207,7 @@ pub const KINDS: &[KindSpec] = &[
         linked: &[],
         routes: &[],
         working: ("set", "gesetzt"),
+        within: &[],
     },
     KindSpec {
         kind: Kind::Move,
@@ -193,6 +219,7 @@ pub const KINDS: &[KindSpec] = &[
         linked: &[BotRowKind::Session, BotRowKind::Account],
         routes: &[],
         working: ("running", "laufen"),
+        within: &[],
     },
     KindSpec {
         kind: Kind::Process,
@@ -204,6 +231,7 @@ pub const KINDS: &[KindSpec] = &[
         linked: &[BotRowKind::Session],
         routes: &["machine_status"],
         working: ("running", "laufen"),
+        within: &[],
     },
     KindSpec {
         kind: Kind::Mac,
@@ -215,6 +243,106 @@ pub const KINDS: &[KindSpec] = &[
         linked: &[BotRowKind::Session],
         routes: &["machine_status"],
         working: ("online", "online"),
+        within: &[],
+    },
+    KindSpec {
+        kind: Kind::Subagent,
+        key: "subagents",
+        en: ("running subagent", "running subagents"),
+        de: ("laufender Subagent", "laufende Subagenten"),
+        words: &["subagent", "subagents", "subagenten"],
+        row: None,
+        linked: &[BotRowKind::Session],
+        routes: &[],
+        working: ("running", "laufen"),
+        within: &[Kind::Session],
+    },
+    KindSpec {
+        kind: Kind::Port,
+        key: "ports",
+        en: ("port in use", "ports in use"),
+        de: ("belegter Port", "belegte Ports"),
+        words: &["port", "ports"],
+        row: None,
+        linked: &[BotRowKind::Session],
+        routes: &[],
+        working: ("in use", "belegt"),
+        within: &[Kind::Session, Kind::Process],
+    },
+    KindSpec {
+        kind: Kind::SignIn,
+        key: "signins",
+        en: ("App to sign in", "Apps to sign in"),
+        de: ("App zum Anmelden", "Apps zum Anmelden"),
+        // "sign in", "log in", "signed out" are read as one word
+        // ([`joined`]).
+        words: &[
+            "signins",
+            "signin",
+            "login",
+            "logins",
+            "signedout",
+            "loggedout",
+            "anmeldung",
+            "anmeldungen",
+            "anmelden",
+        ],
+        row: None,
+        linked: &[BotRowKind::App],
+        routes: &[],
+        working: ("waiting", "warten"),
+        within: &[Kind::App, Kind::Account],
+    },
+    KindSpec {
+        kind: Kind::Notification,
+        key: "notifications",
+        en: ("notification", "notifications"),
+        de: ("Benachrichtigung", "Benachrichtigungen"),
+        words: &[
+            "notification",
+            "notifications",
+            "benachrichtigung",
+            "benachrichtigungen",
+            "mitteilung",
+            "mitteilungen",
+        ],
+        row: None,
+        linked: &[BotRowKind::Session],
+        routes: &["status_read"],
+        working: ("waiting", "offen"),
+        within: &[Kind::Session, Kind::Task],
+    },
+    KindSpec {
+        kind: Kind::Cap,
+        key: "caps",
+        en: ("monthly cap", "monthly caps"),
+        de: ("Monatslimit", "Monatslimits"),
+        words: &[
+            "caps",
+            "cap",
+            "budget",
+            "budgets",
+            "monatslimit",
+            "monatslimits",
+        ],
+        row: None,
+        linked: &[BotRowKind::Account, BotRowKind::Project],
+        routes: &["status_read"],
+        working: ("counting", "aktiv"),
+        within: &[Kind::Account, Kind::App, Kind::Project],
+    },
+    KindSpec {
+        kind: Kind::Pr,
+        key: "prs",
+        en: ("pull request", "pull requests"),
+        de: ("Pull Request", "Pull Requests"),
+        // "pull request" is read as one word ([`joined`]).
+        words: &["prs", "pr", "pullrequest", "pullrequests"],
+        row: None,
+        linked: &[BotRowKind::Session, BotRowKind::FeedItem],
+        routes: &["status_read"],
+        working: ("open", "offen"),
+        within: &[Kind::Session, Kind::Project],
     },
 ];
 
@@ -233,11 +361,50 @@ pub fn of_word(word: &str) -> Option<Kind> {
         .map(|s| s.kind)
 }
 
+/// Two words that name a kind together ("sign in", "pull request"),
+/// read as the one word the registry holds.
+const PAIRS: &[(&str, &str, &str)] = &[
+    ("sign", "in", "signin"),
+    ("sign", "ins", "signins"),
+    ("log", "in", "login"),
+    ("logged", "out", "loggedout"),
+    ("signed", "out", "signedout"),
+    ("pull", "request", "pullrequest"),
+    ("pull", "requests", "pullrequests"),
+    ("sub", "agent", "subagent"),
+    ("sub", "agents", "subagents"),
+    ("monthly", "cap", "cap"),
+    ("monthly", "caps", "caps"),
+];
+
+/// `words` with each pair of [`PAIRS`] read as its one word.
+#[must_use]
+pub fn joined(words: &[String]) -> Vec<String> {
+    let mut out: Vec<String> = Vec::with_capacity(words.len());
+    let mut at = 0;
+    while at < words.len() {
+        let pair = words.get(at + 1).and_then(|next| {
+            PAIRS
+                .iter()
+                .find(|(a, b, _)| words[at] == *a && next == b)
+                .map(|(_, _, one)| (*one).to_owned())
+        });
+        if let Some(one) = pair {
+            out.push(one);
+            at += 2;
+        } else {
+            out.push(words[at].clone());
+            at += 1;
+        }
+    }
+    out
+}
+
 /// The kinds `words` name, in the order first named.
 #[must_use]
 pub fn named(words: &[String]) -> Vec<Kind> {
     let mut out: Vec<Kind> = Vec::new();
-    for kind in words.iter().filter_map(|w| of_word(w)) {
+    for kind in joined(words).iter().filter_map(|w| of_word(w)) {
         if !out.contains(&kind) {
             out.push(kind);
         }
@@ -246,12 +413,19 @@ pub fn named(words: &[String]) -> Vec<Kind> {
 }
 
 /// §3.2: the kinds a question asks about, read by code before any step:
-/// the kinds its words name, a paired Mac only when nothing else is
-/// named ("what's running on my Mac" asks about sessions). Empty: none
-/// named (the look-up's own reach).
+/// the kinds its words name, less those another one named is about only
+/// through it ("which apps need a sign-in" asks about sign-ins: a kind's
+/// `within`), a paired Mac only when nothing else is named ("what's
+/// running on my Mac" asks about sessions). Empty: none named (the
+/// look-up's own reach).
 #[must_use]
 pub fn asked(question_words: &[String]) -> Vec<Kind> {
     let mut kinds = named(question_words);
+    let within: Vec<Kind> = kinds
+        .iter()
+        .flat_map(|k| spec(*k).within.iter().copied())
+        .collect();
+    kinds.retain(|k| !within.contains(k));
     if kinds.len() > 1 {
         kinds.retain(|k| *k != Kind::Mac);
     }
@@ -276,7 +450,7 @@ pub fn speaks_only_of(sentence: &[String], asked: &[Kind]) -> bool {
         if asked.is_empty() {
             REACH.contains(kind)
         } else {
-            asked.contains(kind)
+            asked.contains(kind) || asked.iter().any(|a| spec(*a).within.contains(kind))
         }
     })
 }
@@ -346,5 +520,32 @@ mod tests {
             asked(&words("what's running on my Mac in sessions")),
             [Kind::Session]
         );
+    }
+
+    /// J22's follow-up: the kinds read beyond the records are asked by
+    /// their own words, two-word names included, and a kind a question is
+    /// about only through another ("which apps need a sign-in") isn't.
+    #[test]
+    fn the_newer_kinds_are_asked_by_their_words() {
+        let words = |q: &str| crate::features::bot::check::words(q);
+        for (question, kind) in [
+            ("Which apps need a sign-in?", Kind::SignIn),
+            ("Am I signed out of any app?", Kind::SignIn),
+            ("How many subagents are running?", Kind::Subagent),
+            ("Which ports do my sessions use?", Kind::Port),
+            ("How many notifications do I have?", Kind::Notification),
+            ("List my monthly caps.", Kind::Cap),
+            ("Am I over budget?", Kind::Cap),
+            ("Which pull requests did my agents open?", Kind::Pr),
+            ("Wie viele Benachrichtigungen habe ich?", Kind::Notification),
+        ] {
+            assert_eq!(asked(&words(question)), [kind], "{question}");
+        }
+        assert!(speaks_only_of(
+            &words("You have 2 Apps to sign in."),
+            &[Kind::SignIn]
+        ));
+        assert!(!speaks_only_of(&words("You have 2 pools."), &[Kind::Port]));
+        assert_eq!(joined(&words("pull requests")), ["pullrequests".to_owned()]);
     }
 }

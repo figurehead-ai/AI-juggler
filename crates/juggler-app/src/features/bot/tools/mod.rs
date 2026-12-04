@@ -10,6 +10,7 @@
 //! | [`facts`] | D-160's `clock_env`, `machine_status`, `account_usage` |
 //! | [`count`] | 0.5.5 J16's `count`: how many, counted by code |
 //! | [`guide`] | 0.5.5 J22's `guide`: the user guide's sections |
+//! | [`settings`], [`pool_messages`], [`status`] | J22's `settings_read`, `pool_messages` and `status_read` |
 //! | [`app_reads`] | the app's `Reads`, over its read models |
 
 pub mod app_reads;
@@ -23,6 +24,7 @@ pub mod records;
 pub mod report_draft;
 pub mod reports;
 pub mod settings;
+pub mod status;
 
 /// AJ-E3805 R7: each read tool's cost in rows read on the 5,000-event fixture.
 #[cfg(test)]
@@ -67,6 +69,8 @@ pub fn contribute(registry: &mut ToolRegistry) -> Result<(), String> {
     // 0.5.5 J22: an allowed list of the user's settings.
     registry.add(settings::SettingsRead)?;
     registry.add(pool_messages::PoolMessages)?;
+    // 0.5.5 J22's follow-up: the figures by area.
+    registry.add(status::StatusRead)?;
     Ok(())
 }
 
@@ -400,6 +404,41 @@ pub fn query_within(query: &str) -> Result<(), crate::features::ai::tools::ToolE
         });
     }
     Ok(())
+}
+
+/// An area tool's step (`settings_read`, `status_read`): `given` checked
+/// against `areas`, then that area's code-written lines read and said
+/// under `key`.
+///
+/// # Errors
+///
+/// An area not offered, or the read's own.
+pub fn area_read(
+    areas: &[&'static str],
+    given: &str,
+    why: &'static str,
+    key: &'static str,
+    read: impl FnOnce(&'static str) -> Result<Vec<String>, crate::features::ai::tools::ToolError>,
+) -> Result<crate::features::ai::tools::ToolOutput, crate::features::ai::tools::ToolError> {
+    use crate::features::ai::tools::{StepLine, ToolError, ToolOutput};
+    let area = areas
+        .iter()
+        .find(|a| **a == given.trim())
+        .copied()
+        .ok_or(ToolError::BadArgs {
+            field: "area".to_owned(),
+            why,
+        })?;
+    let facts = read(area)?;
+    Ok(ToolOutput {
+        total: u32::try_from(facts.len()).unwrap_or(0),
+        facts,
+        line: StepLine {
+            key,
+            args: vec![area.to_owned()],
+        },
+        ..ToolOutput::default()
+    })
 }
 
 /// The most rows a tool returns in one call (ADR-0034 §6.2).

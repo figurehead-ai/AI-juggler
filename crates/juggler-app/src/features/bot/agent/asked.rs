@@ -50,9 +50,14 @@ pub fn routes(question: &str) -> [Option<&'static str>; 3] {
     if about_messages(question) {
         routes.push("pool_messages");
     }
-    // 0.5.5 J22: a question about the user's settings reads the allowed list.
-    if about_settings(question) {
+    // 0.5.5 J22: a question about the user's settings reads the allowed list,
+    // as does one about which model does which AI job (its `ai` area).
+    if about_settings(question) || about_models(question) {
         routes.push("settings_read");
+    }
+    // J22's follow-up: the figures a count can't say, by area.
+    if crate::features::bot::status::area_of(question).is_some() {
+        routes.push("status_read");
     }
     for kind in kinds_of(question) {
         routes.extend(kinds::spec(kind).routes.iter().copied());
@@ -107,7 +112,34 @@ pub fn about_settings(question: &str) -> bool {
         || has("einstellungen")
         || (has("quiet") && has("hours"))
         || (has("last") && has("messages"))
-        || has("notifications")
+        // J22's follow-up: "how many notifications" counts them; only
+        // whether they're on is a setting.
+        || ((has("notifications") || has("notification"))
+            && ["on", "off", "turned", "enabled", "disabled", "sound", "sounds", "banners"]
+                .iter()
+                .any(|w| has(w)))
+}
+
+/// J22's follow-up: whether `question` asks which model does which AI job
+/// ("which model writes my summaries?", "is Bot's AI on?"), the settings'
+/// `ai` area; "which model are you" is D-148's own answer.
+#[must_use]
+pub fn about_models(question: &str) -> bool {
+    let reading = crate::features::bot::question::read(question);
+    if reading.which_model {
+        return false;
+    }
+    let words = crate::features::bot::check::words(question);
+    // A session's model is its own row's ("which model does api use").
+    if !crate::features::ai::kinds::asked(&words).is_empty() {
+        return false;
+    }
+    let has = |w: &str| words.iter().any(|x| x == w);
+    has("model")
+        || has("models")
+        || has("modell")
+        || has("modelle")
+        || (has("ai") && (has("job") || has("jobs") || has("features") || has("on")))
 }
 
 /// The capability card's section of a step.

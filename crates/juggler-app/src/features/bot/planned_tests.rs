@@ -61,6 +61,47 @@ fn each_question_type_reads_what_answers_it() {
     );
 }
 
+/// J22's follow-up: the kinds read beyond the records are counted, an
+/// area's figures read by `status_read` (never a count of what it names),
+/// which model does which job by the settings' `ai` area, and a request
+/// to act reads nothing.
+#[test]
+fn the_newer_kinds_and_areas_read_what_answers_them() {
+    for (question, of) in [
+        ("How many subagents are running?", "subagents"),
+        ("Which apps need a sign-in?", "signins"),
+        ("List my monthly caps.", "caps"),
+        ("How many pull requests are there?", "prs"),
+        ("How many ports are in use?", "ports"),
+        ("How many notifications do I have?", "notifications"),
+    ] {
+        let planned = plan_of(question).unwrap();
+        assert_eq!(planned.calls[0].tool, "count", "{question}");
+        assert_eq!(planned.calls[0].args["of"], of, "{question}");
+    }
+    for (question, area) in [
+        ("How much of my monthly cap is left?", "cost"),
+        ("What's on the Floor right now?", "floor"),
+        ("How many processes are left behind?", "cleanup"),
+        ("How many commits did agents make this week?", "shipped"),
+        ("Are there any alerts?", "alerts"),
+        (
+            "How many unread notifications do I have?",
+            "notification_centre",
+        ),
+        ("How much space do my backups take?", "backups"),
+    ] {
+        let planned = plan_of(question).unwrap();
+        assert_eq!(tools(question), ["status_read"], "{question}");
+        assert_eq!(planned.calls[0].args["area"], area, "{question}");
+        assert!(planned.from_reads && !planned.as_count, "{question}");
+    }
+    let models = plan_of("Which model writes my summaries?").unwrap();
+    assert_eq!(models.calls[0].tool, "settings_read");
+    assert_eq!(models.calls[0].args["area"], "ai");
+    assert!(plan_of("Which model are you?").is_none_or(|p| p.calls.is_empty()));
+}
+
 /// A chip is read by its kind's own tool.
 #[test]
 fn a_chip_is_read_by_its_kinds_tool() {

@@ -26,7 +26,7 @@ pub struct CountArgs {
 /// `count`.
 pub struct CountTool;
 
-const OF_WORDS: [&str; 12] = [
+const OF_WORDS: [&str; 18] = [
     "accounts",
     "sessions",
     "tasks",
@@ -39,6 +39,12 @@ const OF_WORDS: [&str; 12] = [
     "moves",
     "processes",
     "macs",
+    "subagents",
+    "ports",
+    "signins",
+    "notifications",
+    "caps",
+    "prs",
 ];
 
 const STATE_WORDS: [&str; 11] = [
@@ -57,7 +63,7 @@ const STATE_WORDS: [&str; 11] = [
 
 const COUNT: ToolSpec = ToolSpec::read(
     "count",
-    "How many accounts, sessions, tasks, Apps, projects, pools, watches, reminders, moves, processes or paired Macs there are, in all or in a state: counted over every record, with the sentence to say.",
+    "How many there are of any kind AI Juggler holds, in all or in a state: counted over every record, with the sentence to say.",
     || {
         shape::object(
             "Count",
@@ -131,7 +137,7 @@ impl TypedTool for CountTool {
             rows: counted.rows,
             line: StepLine {
                 key: "counted",
-                args: vec![args.of.word().to_owned()],
+                args: vec![args.of.said()],
             },
             ..ToolOutput::default()
         })
@@ -194,4 +200,26 @@ pub fn card(
     }
     let lines = said.chunks(4).map(|chunk| chunk.join(" \u{b7} ")).collect();
     (lines, counts)
+}
+
+#[cfg(test)]
+mod card_tests {
+    /// J22's follow-up: with every kind the registry holds, at its widest
+    /// (four-digit counts, both beside-counts), the card still fits the
+    /// 200-token share the smaller context gives it.
+    #[test]
+    fn the_card_with_every_kind_fits_its_share() {
+        use crate::features::ai::kinds::KINDS;
+        let said: Vec<String> = KINDS
+            .iter()
+            .map(|spec| match spec.key {
+                "sessions" => "sessions 9999 (9999 open)".to_owned(),
+                "tasks" => "tasks 9999 (9999 blocked)".to_owned(),
+                key => format!("{key} 9999"),
+            })
+            .collect();
+        let lines: Vec<String> = said.chunks(4).map(|c| c.join(" \u{b7} ")).collect();
+        let tokens = crate::features::ai::run::estimate(&lines.join("\n"));
+        assert!(tokens <= 180, "the card takes {tokens} tokens");
+    }
 }

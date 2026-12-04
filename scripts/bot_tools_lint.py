@@ -83,6 +83,10 @@ ALLOWED = (
     "crate::features::reports::prefs::SLOTS",
     "crate::features::reports::prefs::EMPHASIS",
     "crate::features::reports::prefs::check",
+    # 0.5.5 J22's follow-up: `status_read`'s closed list of areas and the
+    # area a question's words name (pure, on the words).
+    "crate::features::bot::status::AREAS",
+    "crate::features::bot::status::area_of",
 )
 READER_ALLOWED = ALLOWED + (
     "crate::state::AppState",
@@ -104,6 +108,9 @@ READER_ALLOWED = ALLOWED + (
     "crate::features::learning::enabled",
     "crate::features::ai::service::jobs_now",
     "crate::features::ai::dto::AiJobState",
+    # 0.5.5 J22's follow-up: the figures by area, each from its screen's
+    # own read (`features/bot/status.rs`, read-only).
+    "crate::features::bot::status::lines",
 )
 
 WRITES = re.compile(

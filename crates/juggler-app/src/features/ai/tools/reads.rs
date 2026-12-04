@@ -205,6 +205,18 @@ pub trait Reads: Send + Sync {
         Ok(Vec::new())
     }
 
+    /// 0.5.5 J22's follow-up: `status_read`'s lines for `area`
+    /// (`bot::status::AREAS`), code-written from each screen's own read.
+    /// None by default.
+    ///
+    /// # Errors
+    ///
+    /// The area can't be read.
+    fn status(&self, area: &str) -> Result<Vec<String>, ToolError> {
+        let _ = area;
+        Ok(Vec::new())
+    }
+
     /// What the world model connects to `query` and the records `about`
     /// (ADR-0038: gyrus seed, expand, rank), one line each: kind, name,
     /// why.

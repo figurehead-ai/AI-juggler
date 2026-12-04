@@ -470,7 +470,8 @@ fn bot_answers_the_capability_matrix_on_the_real_model() {
         world
     };
     let held = |key: &str| -> Option<u32> {
-        if key == "processes" {
+        // J22's follow-up: ports are this computer's own too.
+        if key == "processes" || key == "ports" {
             return None;
         }
         let question = format!("how many {key} do I have");
@@ -520,7 +521,7 @@ fn bot_answers_the_capability_matrix_on_the_real_model() {
         }
         println!(
             "{}",
-            serde_json::json!({ "cell": cell.kind, "type": cell.qtype, "matrix": cell.question, "verdict": if ok { "pass" } else { "fail" }, "strays": strays, "lenient": if lenient { "pass" } else { "fail" }, "held": held(cell.kind) })
+            serde_json::json!({ "cell": cell.kind, "type": cell.qtype, "matrix": cell.question, "verdict": if ok { "pass" } else { "fail" }, "strays": strays, "lenient": if lenient { "pass" } else { "fail" }, "held": held(cell.kind), "answer": asked.words })
         );
     }
     service.release();

@@ -56,8 +56,9 @@ impl AppReads {
     }
 
     /// Walks the feed newest first, page by page, handing each post to
-    /// `visit` until it says stop or the pages run out.
-    fn walk(
+    /// `visit` until it says stop or the pages run out (also Bot's count
+    /// of pull requests, `bot::listed_more`).
+    pub(crate) fn walk(
         &self,
         category: Option<&str>,
         mut visit: impl FnMut(FeedItemInfo) -> bool,
@@ -237,6 +238,14 @@ impl Reads for AppReads {
 
     fn settings(&self, area: &str) -> Result<Vec<String>, ToolError> {
         Ok(allowed_settings(&self.state, area))
+    }
+
+    fn status(&self, area: &str) -> Result<Vec<String>, ToolError> {
+        Ok(crate::features::bot::status::lines(
+            &self.state,
+            area,
+            self.now_ms,
+        ))
     }
 
     fn machine(&self) -> MachineStatus {

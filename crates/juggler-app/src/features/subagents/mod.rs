@@ -380,6 +380,16 @@ impl std::fmt::Debug for Readers {
 }
 
 impl Readers {
+    /// 0.5.5 J22's follow-up (Bot's count): every subagent the count last
+    /// published as running, over the live sessions; `None` before its
+    /// first pass (never a guessed 0).
+    #[must_use]
+    pub fn running_now(&self) -> Option<u64> {
+        let counts = self.counts.lock().ok()?;
+        let passes = self.passes.load(std::sync::atomic::Ordering::Relaxed);
+        (passes > 0 || !counts.is_empty()).then(|| counts.values().sum())
+    }
+
     /// The reader kept for `key`, the tab's or the count's (one a read
     /// panicked on is passed over).
     fn find(&self, key: &Key) -> Option<Arc<Entry>> {

@@ -770,6 +770,270 @@
     "source": "generated"
   },
   {
+    "kind": "subagents",
+    "qtype": "count",
+    "question": "How many subagents are there?",
+    "resolves": {
+      "by": "kind",
+      "is": "subagents"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "subagents",
+    "qtype": "list",
+    "question": "List my subagents.",
+    "resolves": {
+      "by": "kind",
+      "is": "subagents"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "subagents",
+    "qtype": "state",
+    "question": "Is any subagent stuck right now?",
+    "resolves": {
+      "by": "kind",
+      "is": "subagents"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "subagents",
+    "qtype": "how_to",
+    "question": "How do I see a session's subagents?",
+    "resolves": {
+      "by": "route",
+      "is": "guide"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "ports",
+    "qtype": "count",
+    "question": "How many ports are there?",
+    "resolves": {
+      "by": "kind",
+      "is": "ports"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "ports",
+    "qtype": "list",
+    "question": "List my ports.",
+    "resolves": {
+      "by": "kind",
+      "is": "ports"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "ports",
+    "qtype": "state",
+    "question": "Is any port stuck right now?",
+    "resolves": {
+      "by": "kind",
+      "is": "ports"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "ports",
+    "qtype": "how_to",
+    "question": "How do I see which ports are in use?",
+    "resolves": {
+      "by": "route",
+      "is": "guide"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "signins",
+    "qtype": "count",
+    "question": "How many sign-ins are there?",
+    "resolves": {
+      "by": "kind",
+      "is": "signins"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "signins",
+    "qtype": "list",
+    "question": "List my sign-ins.",
+    "resolves": {
+      "by": "kind",
+      "is": "signins"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "signins",
+    "qtype": "state",
+    "question": "Is any sign-in stuck right now?",
+    "resolves": {
+      "by": "kind",
+      "is": "signins"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "signins",
+    "qtype": "how_to",
+    "question": "How do I sign in to an app?",
+    "resolves": {
+      "by": "route",
+      "is": "guide"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "notifications",
+    "qtype": "count",
+    "question": "How many notifications are there?",
+    "resolves": {
+      "by": "kind",
+      "is": "notifications"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "notifications",
+    "qtype": "list",
+    "question": "List my notifications.",
+    "resolves": {
+      "by": "kind",
+      "is": "notifications"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "notifications",
+    "qtype": "state",
+    "question": "Is any notification stuck right now?",
+    "resolves": {
+      "by": "kind",
+      "is": "notifications"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "notifications",
+    "qtype": "how_to",
+    "question": "How do I turn off notifications?",
+    "resolves": {
+      "by": "route",
+      "is": "guide"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "caps",
+    "qtype": "count",
+    "question": "How many monthly caps are there?",
+    "resolves": {
+      "by": "kind",
+      "is": "caps"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "caps",
+    "qtype": "list",
+    "question": "List my monthly caps.",
+    "resolves": {
+      "by": "kind",
+      "is": "caps"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "caps",
+    "qtype": "state",
+    "question": "Is any monthly cap stuck right now?",
+    "resolves": {
+      "by": "kind",
+      "is": "caps"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "caps",
+    "qtype": "how_to",
+    "question": "How do I set a monthly cap?",
+    "resolves": {
+      "by": "route",
+      "is": "guide"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "prs",
+    "qtype": "count",
+    "question": "How many pull requests are there?",
+    "resolves": {
+      "by": "kind",
+      "is": "prs"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "prs",
+    "qtype": "list",
+    "question": "List my pull requests.",
+    "resolves": {
+      "by": "kind",
+      "is": "prs"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "prs",
+    "qtype": "state",
+    "question": "Is any pull request stuck right now?",
+    "resolves": {
+      "by": "kind",
+      "is": "prs"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "prs",
+    "qtype": "how_to",
+    "question": "How do I see the pull requests agents opened?",
+    "resolves": {
+      "by": "route",
+      "is": "guide"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
     "kind": "accounts",
     "qtype": "negative",
     "question": "How many accounts do I have?",
@@ -787,7 +1051,13 @@
       "reminders",
       "moves",
       "processes",
-      "macs"
+      "macs",
+      "subagents",
+      "ports",
+      "signins",
+      "notifications",
+      "caps",
+      "prs"
     ],
     "source": "generated"
   },
@@ -808,7 +1078,13 @@
       "reminders",
       "moves",
       "processes",
-      "macs"
+      "macs",
+      "subagents",
+      "ports",
+      "signins",
+      "notifications",
+      "caps",
+      "prs"
     ],
     "source": "generated"
   },
@@ -827,7 +1103,13 @@
       "reminders",
       "moves",
       "processes",
-      "macs"
+      "macs",
+      "subagents",
+      "ports",
+      "signins",
+      "notifications",
+      "caps",
+      "prs"
     ],
     "source": "generated"
   },
@@ -849,7 +1131,13 @@
       "reminders",
       "moves",
       "processes",
-      "macs"
+      "macs",
+      "subagents",
+      "ports",
+      "signins",
+      "notifications",
+      "caps",
+      "prs"
     ],
     "source": "generated"
   },
@@ -870,7 +1158,13 @@
       "reminders",
       "moves",
       "processes",
-      "macs"
+      "macs",
+      "subagents",
+      "ports",
+      "signins",
+      "notifications",
+      "caps",
+      "prs"
     ],
     "source": "generated"
   },
@@ -891,7 +1185,13 @@
       "reminders",
       "moves",
       "processes",
-      "macs"
+      "macs",
+      "subagents",
+      "ports",
+      "signins",
+      "notifications",
+      "caps",
+      "prs"
     ],
     "source": "generated"
   },
@@ -912,7 +1212,13 @@
       "reminders",
       "moves",
       "processes",
-      "macs"
+      "macs",
+      "subagents",
+      "ports",
+      "signins",
+      "notifications",
+      "caps",
+      "prs"
     ],
     "source": "generated"
   },
@@ -934,7 +1240,13 @@
       "watches",
       "moves",
       "processes",
-      "macs"
+      "macs",
+      "subagents",
+      "ports",
+      "signins",
+      "notifications",
+      "caps",
+      "prs"
     ],
     "source": "generated"
   },
@@ -954,7 +1266,13 @@
       "watches",
       "reminders",
       "processes",
-      "macs"
+      "macs",
+      "subagents",
+      "ports",
+      "signins",
+      "notifications",
+      "caps",
+      "prs"
     ],
     "source": "generated"
   },
@@ -975,7 +1293,13 @@
       "watches",
       "reminders",
       "moves",
-      "macs"
+      "macs",
+      "subagents",
+      "ports",
+      "signins",
+      "notifications",
+      "caps",
+      "prs"
     ],
     "source": "generated"
   },
@@ -996,7 +1320,169 @@
       "watches",
       "reminders",
       "moves",
-      "processes"
+      "processes",
+      "subagents",
+      "ports",
+      "signins",
+      "notifications",
+      "caps",
+      "prs"
+    ],
+    "source": "generated"
+  },
+  {
+    "kind": "subagents",
+    "qtype": "negative",
+    "question": "How many subagents do I have?",
+    "resolves": {
+      "by": "kind",
+      "is": "subagents"
+    },
+    "forbidden": [
+      "accounts",
+      "apps",
+      "projects",
+      "tasks",
+      "pools",
+      "watches",
+      "reminders",
+      "moves",
+      "processes",
+      "macs",
+      "ports",
+      "signins",
+      "notifications",
+      "caps",
+      "prs"
+    ],
+    "source": "generated"
+  },
+  {
+    "kind": "ports",
+    "qtype": "negative",
+    "question": "How many ports do I have?",
+    "resolves": {
+      "by": "kind",
+      "is": "ports"
+    },
+    "forbidden": [
+      "accounts",
+      "apps",
+      "projects",
+      "tasks",
+      "pools",
+      "watches",
+      "reminders",
+      "moves",
+      "macs",
+      "subagents",
+      "signins",
+      "notifications",
+      "caps",
+      "prs"
+    ],
+    "source": "generated"
+  },
+  {
+    "kind": "signins",
+    "qtype": "negative",
+    "question": "How many sign-ins do I have?",
+    "resolves": {
+      "by": "kind",
+      "is": "signins"
+    },
+    "forbidden": [
+      "projects",
+      "sessions",
+      "tasks",
+      "pools",
+      "watches",
+      "reminders",
+      "moves",
+      "processes",
+      "macs",
+      "subagents",
+      "ports",
+      "notifications",
+      "caps",
+      "prs"
+    ],
+    "source": "generated"
+  },
+  {
+    "kind": "notifications",
+    "qtype": "negative",
+    "question": "How many notifications do I have?",
+    "resolves": {
+      "by": "kind",
+      "is": "notifications"
+    },
+    "forbidden": [
+      "accounts",
+      "apps",
+      "projects",
+      "pools",
+      "watches",
+      "reminders",
+      "moves",
+      "processes",
+      "macs",
+      "subagents",
+      "ports",
+      "signins",
+      "caps",
+      "prs"
+    ],
+    "source": "generated"
+  },
+  {
+    "kind": "caps",
+    "qtype": "negative",
+    "question": "How many monthly caps do I have?",
+    "resolves": {
+      "by": "kind",
+      "is": "caps"
+    },
+    "forbidden": [
+      "sessions",
+      "tasks",
+      "pools",
+      "watches",
+      "reminders",
+      "moves",
+      "processes",
+      "macs",
+      "subagents",
+      "ports",
+      "signins",
+      "notifications",
+      "prs"
+    ],
+    "source": "generated"
+  },
+  {
+    "kind": "prs",
+    "qtype": "negative",
+    "question": "How many pull requests do I have?",
+    "resolves": {
+      "by": "kind",
+      "is": "prs"
+    },
+    "forbidden": [
+      "accounts",
+      "apps",
+      "tasks",
+      "pools",
+      "watches",
+      "reminders",
+      "moves",
+      "processes",
+      "macs",
+      "subagents",
+      "ports",
+      "signins",
+      "notifications",
+      "caps"
     ],
     "source": "generated"
   },
@@ -1095,6 +1581,72 @@
     "resolves": {
       "by": "kind",
       "is": "processes"
+    },
+    "forbidden": [],
+    "source": "german"
+  },
+  {
+    "kind": "subagents",
+    "qtype": "list",
+    "question": "Zeige meine laufende subagenten.",
+    "resolves": {
+      "by": "kind",
+      "is": "subagents"
+    },
+    "forbidden": [],
+    "source": "german"
+  },
+  {
+    "kind": "ports",
+    "qtype": "count",
+    "question": "Wie viele belegte ports gibt es?",
+    "resolves": {
+      "by": "kind",
+      "is": "ports"
+    },
+    "forbidden": [],
+    "source": "german"
+  },
+  {
+    "kind": "signins",
+    "qtype": "list",
+    "question": "Zeige meine apps zum anmelden.",
+    "resolves": {
+      "by": "kind",
+      "is": "signins"
+    },
+    "forbidden": [],
+    "source": "german"
+  },
+  {
+    "kind": "notifications",
+    "qtype": "count",
+    "question": "Wie viele benachrichtigungen gibt es?",
+    "resolves": {
+      "by": "kind",
+      "is": "notifications"
+    },
+    "forbidden": [],
+    "source": "german"
+  },
+  {
+    "kind": "caps",
+    "qtype": "list",
+    "question": "Zeige meine monatslimits.",
+    "resolves": {
+      "by": "kind",
+      "is": "caps"
+    },
+    "forbidden": [],
+    "source": "german"
+  },
+  {
+    "kind": "prs",
+    "qtype": "count",
+    "question": "Wie viele pull requests gibt es?",
+    "resolves": {
+      "by": "kind",
+      "is": "prs"
     },
     "forbidden": [],
     "source": "german"
@@ -1293,6 +1845,536 @@
     "resolves": {
       "by": "route",
       "is": "guide"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "cost",
+    "qtype": "count",
+    "question": "How much have I spent on AI so far?",
+    "resolves": {
+      "by": "route",
+      "is": "status_read"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "cost",
+    "qtype": "state",
+    "question": "Am I over any monthly cap?",
+    "resolves": {
+      "by": "route",
+      "is": "status_read"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "cost",
+    "qtype": "list",
+    "question": "List my monthly caps with what each has used.",
+    "resolves": {
+      "by": "route",
+      "is": "status_read"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "cost",
+    "qtype": "how_to",
+    "question": "How do I set a monthly cap on spending?",
+    "resolves": {
+      "by": "route",
+      "is": "guide"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "cost",
+    "qtype": "negative",
+    "question": "How much have my monthly caps used this month?",
+    "resolves": {
+      "by": "route",
+      "is": "status_read"
+    },
+    "forbidden": [
+      "sessions",
+      "tasks",
+      "pools",
+      "watches",
+      "reminders",
+      "moves",
+      "processes",
+      "macs",
+      "subagents",
+      "ports",
+      "signins",
+      "notifications",
+      "prs"
+    ],
+    "source": "generated"
+  },
+  {
+    "kind": "floor",
+    "qtype": "list",
+    "question": "What's on the Floor right now?",
+    "resolves": {
+      "by": "route",
+      "is": "status_read"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "floor",
+    "qtype": "count",
+    "question": "How many sessions are on the Floor?",
+    "resolves": {
+      "by": "route",
+      "is": "status_read"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "floor",
+    "qtype": "state",
+    "question": "Is anyone waiting on me on the Floor?",
+    "resolves": {
+      "by": "route",
+      "is": "status_read"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "floor",
+    "qtype": "how_to",
+    "question": "How do I open the Floor?",
+    "resolves": {
+      "by": "route",
+      "is": "guide"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "floor",
+    "qtype": "negative",
+    "question": "What does the Floor show?",
+    "resolves": {
+      "by": "route",
+      "is": "status_read"
+    },
+    "forbidden": [
+      "accounts",
+      "projects",
+      "tasks",
+      "watches",
+      "reminders",
+      "moves",
+      "subagents",
+      "ports",
+      "signins",
+      "caps",
+      "prs"
+    ],
+    "source": "generated"
+  },
+  {
+    "kind": "cleanup",
+    "qtype": "list",
+    "question": "What is there to clean up?",
+    "resolves": {
+      "by": "route",
+      "is": "status_read"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "cleanup",
+    "qtype": "state",
+    "question": "Is automatic cleanup on?",
+    "resolves": {
+      "by": "route",
+      "is": "status_read"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "cleanup",
+    "qtype": "count",
+    "question": "How many processes are left behind?",
+    "resolves": {
+      "by": "route",
+      "is": "status_read"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "cleanup",
+    "qtype": "negative",
+    "question": "Does anything need cleaning up?",
+    "resolves": {
+      "by": "route",
+      "is": "status_read"
+    },
+    "forbidden": [
+      "accounts",
+      "projects",
+      "tasks",
+      "pools",
+      "watches",
+      "reminders",
+      "moves",
+      "macs",
+      "subagents",
+      "signins",
+      "notifications",
+      "caps",
+      "prs"
+    ],
+    "source": "generated"
+  },
+  {
+    "kind": "shipped",
+    "qtype": "count",
+    "question": "How many commits did agents make this week?",
+    "resolves": {
+      "by": "route",
+      "is": "status_read"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "shipped",
+    "qtype": "list",
+    "question": "Which pull requests were merged this week?",
+    "resolves": {
+      "by": "route",
+      "is": "status_read"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "shipped",
+    "qtype": "state",
+    "question": "Are any pull requests still open?",
+    "resolves": {
+      "by": "route",
+      "is": "status_read"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "shipped",
+    "qtype": "negative",
+    "question": "What did agents ship this week?",
+    "resolves": {
+      "by": "route",
+      "is": "status_read"
+    },
+    "forbidden": [
+      "accounts",
+      "apps",
+      "tasks",
+      "pools",
+      "watches",
+      "reminders",
+      "moves",
+      "processes",
+      "macs",
+      "subagents",
+      "ports",
+      "signins",
+      "notifications",
+      "caps"
+    ],
+    "source": "generated"
+  },
+  {
+    "kind": "alerts",
+    "qtype": "list",
+    "question": "What alerts are there right now?",
+    "resolves": {
+      "by": "route",
+      "is": "status_read"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "alerts",
+    "qtype": "state",
+    "question": "Are there any alerts about this Mac?",
+    "resolves": {
+      "by": "route",
+      "is": "status_read"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "alerts",
+    "qtype": "negative",
+    "question": "Do I have any notices?",
+    "resolves": {
+      "by": "route",
+      "is": "status_read"
+    },
+    "forbidden": [
+      "projects",
+      "sessions",
+      "tasks",
+      "pools",
+      "watches",
+      "reminders",
+      "moves",
+      "subagents",
+      "ports",
+      "signins",
+      "caps",
+      "prs"
+    ],
+    "source": "generated"
+  },
+  {
+    "kind": "notification_centre",
+    "qtype": "count",
+    "question": "How many unread notifications do I have?",
+    "resolves": {
+      "by": "route",
+      "is": "status_read"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "notification_centre",
+    "qtype": "state",
+    "question": "Are any notifications snoozed?",
+    "resolves": {
+      "by": "route",
+      "is": "status_read"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "notification_centre",
+    "qtype": "which",
+    "question": "What was my latest notification?",
+    "resolves": {
+      "by": "route",
+      "is": "status_read"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "notification_centre",
+    "qtype": "negative",
+    "question": "Do I have unread notifications?",
+    "resolves": {
+      "by": "route",
+      "is": "status_read"
+    },
+    "forbidden": [
+      "projects",
+      "pools",
+      "watches",
+      "reminders",
+      "moves",
+      "processes",
+      "macs",
+      "subagents",
+      "ports",
+      "signins",
+      "caps",
+      "prs"
+    ],
+    "source": "generated"
+  },
+  {
+    "kind": "backups",
+    "qtype": "count",
+    "question": "How many move backups are kept?",
+    "resolves": {
+      "by": "route",
+      "is": "status_read"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "backups",
+    "qtype": "state",
+    "question": "How much space do my backups take?",
+    "resolves": {
+      "by": "route",
+      "is": "status_read"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "backups",
+    "qtype": "negative",
+    "question": "Are any backups older than a day?",
+    "resolves": {
+      "by": "route",
+      "is": "status_read"
+    },
+    "forbidden": [
+      "projects",
+      "tasks",
+      "pools",
+      "watches",
+      "reminders",
+      "processes",
+      "macs",
+      "subagents",
+      "ports",
+      "signins",
+      "notifications",
+      "caps",
+      "prs"
+    ],
+    "source": "generated"
+  },
+  {
+    "kind": "models",
+    "qtype": "which",
+    "question": "Which model writes my summaries?",
+    "resolves": {
+      "by": "route",
+      "is": "settings_read"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "models",
+    "qtype": "list",
+    "question": "Which AI jobs are on?",
+    "resolves": {
+      "by": "route",
+      "is": "settings_read"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "models",
+    "qtype": "state",
+    "question": "Is Bot's AI on?",
+    "resolves": {
+      "by": "route",
+      "is": "settings_read"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "models",
+    "qtype": "negative",
+    "question": "What models does AI Juggler use?",
+    "resolves": {
+      "by": "route",
+      "is": "settings_read"
+    },
+    "forbidden": [
+      "accounts",
+      "apps",
+      "projects",
+      "tasks",
+      "pools",
+      "watches",
+      "reminders",
+      "moves",
+      "processes",
+      "macs",
+      "subagents",
+      "ports",
+      "signins",
+      "notifications",
+      "caps",
+      "prs"
+    ],
+    "source": "generated"
+  },
+  {
+    "kind": "acts",
+    "qtype": "act",
+    "question": "Stop the api session.",
+    "resolves": {
+      "by": "route",
+      "is": "acts"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "acts",
+    "qtype": "act",
+    "question": "Clean up the processes left behind.",
+    "resolves": {
+      "by": "route",
+      "is": "acts"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "acts",
+    "qtype": "act",
+    "question": "Kill whatever is on port 3000.",
+    "resolves": {
+      "by": "route",
+      "is": "acts"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "acts",
+    "qtype": "act",
+    "question": "Sign in to my Codex app.",
+    "resolves": {
+      "by": "route",
+      "is": "acts"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "acts",
+    "qtype": "act",
+    "question": "Switch api to my Work account.",
+    "resolves": {
+      "by": "route",
+      "is": "acts"
+    },
+    "forbidden": [],
+    "source": "generated"
+  },
+  {
+    "kind": "acts",
+    "qtype": "act",
+    "question": "Turn off notifications.",
+    "resolves": {
+      "by": "route",
+      "is": "acts"
     },
     "forbidden": [],
     "source": "generated"

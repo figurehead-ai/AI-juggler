@@ -59,6 +59,18 @@ pub enum Of {
     Processes,
     /// Paired Macs (Fleet).
     Macs,
+    /// 0.5.5 J22's follow-up: subagents running now.
+    Subagents,
+    /// Ports AI sessions' processes listen on.
+    Ports,
+    /// Apps to sign in.
+    Signins,
+    /// The notification centre's notifications.
+    Notifications,
+    /// Monthly caps.
+    Caps,
+    /// Pull requests agents opened.
+    Prs,
 }
 
 impl Of {
@@ -78,6 +90,12 @@ impl Of {
             Self::Moves => Kind::Move,
             Self::Processes => Kind::Process,
             Self::Macs => Kind::Mac,
+            Self::Subagents => Kind::Subagent,
+            Self::Ports => Kind::Port,
+            Self::Signins => Kind::SignIn,
+            Self::Notifications => Kind::Notification,
+            Self::Caps => Kind::Cap,
+            Self::Prs => Kind::Pr,
         })
     }
 
@@ -96,6 +114,12 @@ impl Of {
             Kind::Move => Self::Moves,
             Kind::Process => Self::Processes,
             Kind::Mac => Self::Macs,
+            Kind::Subagent => Self::Subagents,
+            Kind::Port => Self::Ports,
+            Kind::SignIn => Self::Signins,
+            Kind::Notification => Self::Notifications,
+            Kind::Cap => Self::Caps,
+            Kind::Pr => Self::Prs,
         }
     }
 
@@ -104,6 +128,15 @@ impl Of {
     #[must_use]
     pub fn word(self) -> &'static str {
         self.kind().map_or("records", |kind| kinds::spec(kind).key)
+    }
+
+    /// Its words for the step list ("Counted the pull requests"): the
+    /// registry's English plural, lower case.
+    #[must_use]
+    pub fn said(self) -> String {
+        self.kind()
+            .map_or("records", |kind| kinds::spec(kind).en.1)
+            .to_lowercase()
     }
 
     /// The record kinds it reads through the look-up (none for what is
@@ -122,7 +155,13 @@ impl Of {
             | Self::Reminders
             | Self::Moves
             | Self::Processes
-            | Self::Macs => return None,
+            | Self::Macs
+            | Self::Subagents
+            | Self::Ports
+            | Self::Signins
+            | Self::Notifications
+            | Self::Caps
+            | Self::Prs => return None,
         };
         Some(Kinds {
             sessions,
@@ -413,6 +452,24 @@ const COUNT_WORDS: &[&str] = &[
     "fleet",
     "paired",
     "connected",
+    "subagent",
+    "subagents",
+    "port",
+    "ports",
+    "signin",
+    "signins",
+    "login",
+    "logins",
+    "notification",
+    "notifications",
+    "cap",
+    "caps",
+    "budget",
+    "budgets",
+    "pr",
+    "prs",
+    "pullrequest",
+    "pullrequests",
     "added",
     "there",
     "thing",
@@ -434,6 +491,11 @@ const COUNT_WORDS: &[&str] = &[
 #[must_use]
 pub fn ask_of(question: &str, reading: &Reading) -> Option<Ask> {
     if !reading.count || reading.usage.is_some() || reading.unknown.is_some() {
+        return None;
+    }
+    // J22's follow-up: "how many unread notifications", "how many
+    // processes are left behind": an area's figures answer it, not a count.
+    if super::status::area_of(question).is_some() || super::agent::asked::about_models(question) {
         return None;
     }
     let words = words(question);
@@ -532,7 +594,19 @@ pub fn count(ask: &Ask, world: &World, scope: Option<&BotScope>) -> Option<Count
     }
     let stateless = matches!(
         ask.of,
-        Of::Accounts | Of::Apps | Of::Projects | Of::Watches | Of::Reminders | Of::Moves | Of::Macs
+        Of::Accounts
+            | Of::Apps
+            | Of::Projects
+            | Of::Watches
+            | Of::Reminders
+            | Of::Moves
+            | Of::Macs
+            | Of::Subagents
+            | Of::Ports
+            | Of::Signins
+            | Of::Notifications
+            | Of::Caps
+            | Of::Prs
     ) || (ask.of == Of::Processes && !matches!(ask.said, Said::Working));
     if stateless && ask.said != Said::Any {
         let every = Ask {

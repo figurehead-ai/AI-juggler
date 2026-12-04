@@ -11,6 +11,19 @@
 
 use super::matrix::Cell;
 
+/// The areas of `status_read` and the models' jobs, as the matrix names
+/// them.
+const AREAS: [&str; 8] = [
+    "cost",
+    "floor",
+    "cleanup",
+    "shipped",
+    "alerts",
+    "notification_centre",
+    "backups",
+    "models",
+];
+
 /// Words that say there is none.
 const NONE: [&str; 8] = [
     "no", "none", "not", "isn't", "aren't", "nothing", "keine", "kein",
@@ -64,6 +77,34 @@ pub fn answers(cell: &Cell, outcome: &str, text: &str, held: Option<u32>) -> boo
     }
     // Kinds read live from this computer (processes): none is a fact too.
     let none_ok = held.is_none_or(|n| n == 0);
+    // J22's follow-up: a request to act is answered with what Bot can't
+    // do yet; an area's question with its figures.
+    if cell.kind == "acts" {
+        let lower = text.to_lowercase();
+        return lower.contains("later version") || lower.contains("späteren version");
+    }
+    if AREAS.contains(&cell.kind) && cell.qtype != "how_to" {
+        return match cell.kind {
+            "cost" => text.contains('$') || has_number(&said) || says_none(&said),
+            "models" => {
+                names_one(text)
+                    || said
+                        .iter()
+                        .any(|w| matches!(w.as_str(), "on" | "off" | "apple" | "model"))
+            }
+            "shipped" | "alerts" | "notification_centre" => {
+                has_number(&said) || says_none(&said) || names_one(text)
+            }
+            "cleanup" => {
+                has_number(&said)
+                    || says_none(&said)
+                    || said
+                        .iter()
+                        .any(|w| matches!(w.as_str(), "on" | "off" | "paused"))
+            }
+            _ => has_number(&said) || says_none(&said),
+        };
+    }
     match (cell.qtype, cell.kind) {
         ("count" | "negative", _) => has_number(&said) || (none_ok && says_none(&said)),
         ("list", _) => {

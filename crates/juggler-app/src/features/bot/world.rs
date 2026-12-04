@@ -599,7 +599,8 @@ pub fn gather(state: &Arc<AppState>) -> AppResult<World> {
 /// - reminders: the user's reminders (active and paused);
 /// - moves: every move AI Juggler knows of;
 /// - processes: the Processes page's shown count;
-/// - Macs: the paired Macs in Fleet, by name.
+/// - Macs: the paired Macs in Fleet, by name;
+/// - the rest: [`super::listed_more`].
 #[must_use]
 pub fn listed(state: &Arc<AppState>, of: super::count::Of) -> Option<Listed> {
     use super::count::Of;
@@ -656,7 +657,13 @@ pub fn listed(state: &Arc<AppState>, of: super::count::Of) -> Option<Listed> {
             let names: Vec<String> = peers.into_iter().map(|p| p.label).collect();
             (names.len(), guarded(names))
         }
-        _ => return None,
+        // 0.5.5 J22's follow-up: subagents, ports, Apps to sign in,
+        // notifications, monthly caps, pull requests.
+        other => {
+            let (total, names) =
+                super::listed_more::listed(state, other, state.notifier.clock().now)?;
+            (usize::try_from(total).ok()?, names)
+        }
     };
     Some(Listed {
         of,

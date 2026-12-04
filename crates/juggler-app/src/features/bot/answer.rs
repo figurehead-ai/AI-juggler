@@ -1082,6 +1082,14 @@ pub fn answer(model: &dyn BotModel, asked: &Asked<'_>) -> Answer {
     // An answer from the reads rests on their words: a work fact in it
     // they don't hold (a record named or counted) is never shown. (A state
     // word in it is theirs: "waiting ones first".)
+    // J22's follow-up: a count the reads state themselves ("On it now: 4
+    // sessions") is theirs, as their names are.
+    if asked.from_reads
+        && claim == Err(general::Claim::Count)
+        && general::counts_held(&text, &asked.extra.join("\n"))
+    {
+        claim = Ok(());
+    }
     if asked.from_reads && matches!(claim, Err(general::Claim::Name | general::Claim::Count)) {
         answer.rerouted = Some("from_reads");
         unchecked(&mut answer);

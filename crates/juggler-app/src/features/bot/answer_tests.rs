@@ -147,6 +147,26 @@ fn records_found_are_grounded_and_cited() {
     assert!(turn.written.is_none());
 }
 
+/// J22's follow-up: a request to act is answered by code with what Bot
+/// can't do yet and where to do it (acts come in a later version, after
+/// the user confirms): no step reads, nothing is done, no record claimed.
+#[test]
+fn a_request_to_act_is_told_bot_cant_act_yet() {
+    let (_dir, state) = seeded();
+    let fake = Fake::new();
+    let turn = ask_with(&state, &fake, "Stop the api session.");
+    assert_eq!(turn.outcome, BotOutcome::General);
+    let general = turn.general.as_ref().unwrap();
+    assert!(general.text.contains("later version"), "{}", general.text);
+    assert!(
+        general.text.contains("the session's page"),
+        "{}",
+        general.text
+    );
+    assert!(turn.rows.is_empty() && turn.written.is_none());
+    assert_eq!(fake.calls.get(), 0, "code says it; no engine call");
+}
+
 /// R2 and D-148: a question with no records gets the model's short
 /// answer, labelled general, with the scope line, never "nothing
 /// matches"; it claims no records.

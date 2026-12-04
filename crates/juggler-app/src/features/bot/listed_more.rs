@@ -1,0 +1,167 @@
+//! 0.5.5 J22's follow-up ("tools for Bot for all the features AI Juggler
+//! has"): what Bot's count reads for the kinds beyond the records, each
+//! from the read its own screen uses, read-only, never a table of its own:
+//!
+//! - subagents: the rail's running count (`subagents::Readers::running_now`),
+//!   over the live sessions; unknown before its first pass;
+//! - ports: This Mac's port list (`port::port_inventory_inner`), the ports
+//!   an AI session's process listens on (another app's are left out);
+//! - Apps to sign in: the Accounts page's sign-in state
+//!   (`subscriptions::list_impl`: an Account read as not signed in) and the
+//!   sign-ins AI Juggler is waiting on (`sign_ins`): only each App's name,
+//!   never a code, a page, a line of its output or anything of the sign-in;
+//! - notifications: the notification centre (`notifications::centre`):
+//!   what needs you, then the earlier ones, newest first;
+//! - monthly caps: Usage's caps (`budgets::list_impl`), this month;
+//! - pull requests: Home's feed's pull request posts (one per pull
+//!   request), newest first.
+
+use std::sync::Arc;
+
+use super::count::Of;
+use super::world::guarded_into;
+use crate::paging::PageRequest;
+use crate::state::AppState;
+
+/// The most names one count keeps (its sentence says the first few).
+const NAMES_MAX: usize = 20;
+
+/// How many of `of` there are now and their names, read from its own
+/// screen's source (`None`: not one of these kinds, or it can't be read).
+#[must_use]
+pub fn listed(state: &Arc<AppState>, of: Of, now_ms: i64) -> Option<(u32, Vec<String>)> {
+    let (total, names) = match of {
+        Of::Subagents => (state.subagents.running_now()?, Vec::new()),
+        Of::Ports => ports(state)?,
+        Of::Signins => signins(state),
+        Of::Notifications => notifications(state, now_ms)?,
+        Of::Caps => caps(state, now_ms)?,
+        Of::Prs => prs(state, now_ms)?,
+        _ => return None,
+    };
+    let mut removed = Vec::new();
+    let names = names
+        .iter()
+        .map(|n| guarded_into(n, &mut removed).0)
+        .filter(|n| !n.trim().is_empty())
+        .take(NAMES_MAX)
+        .collect();
+    Some((u32::try_from(total).unwrap_or(u32::MAX), names))
+}
+
+/// The ports AI sessions' processes listen on, each as "3000 · node".
+fn ports(state: &Arc<AppState>) -> Option<(u64, Vec<String>)> {
+    let page = crate::features::port::port_inventory_inner(state, &PageRequest::first(200)).ok()?;
+    let mut ours: Vec<_> = page
+        .rows
+        .items
+        .into_iter()
+        .filter(|row| row.class != "not-managed")
+        .collect();
+    ours.sort_by_key(|row| row.port);
+    ours.dedup_by_key(|row| row.port);
+    let names = ours
+        .iter()
+        .map(
+            |row| match row.name.as_deref().filter(|n| !n.trim().is_empty()) {
+                Some(name) => format!("{} \u{b7} {name}", row.port),
+                None => row.port.to_string(),
+            },
+        )
+        .collect::<Vec<_>>();
+    Some((names.len() as u64, names))
+}
+
+/// The Apps whose Account reads not signed in, and the ones whose sign-in
+/// AI Juggler is waiting on, by the App's name only.
+fn signins(state: &Arc<AppState>) -> (u64, Vec<String>) {
+    let mut names: Vec<String> = crate::features::subscriptions::list_impl(state)
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|account| account.state == "signed_out")
+        .flat_map(|account| account.profiles.into_iter().map(|p| p.label))
+        .collect();
+    for waiting in state
+        .sign_ins
+        .list(state)
+        .into_iter()
+        .filter(|s| s.state == crate::features::sign_ins::SignInState::Running)
+    {
+        let app = waiting
+            .title
+            .split_once(" \u{b7} ")
+            .map_or(waiting.title.as_str(), |(_, app)| app)
+            .to_owned();
+        if !names.contains(&app) {
+            names.push(app);
+        }
+    }
+    names.sort_by_key(|n| n.to_lowercase());
+    (names.len() as u64, names)
+}
+
+/// The notification centre's notifications: what needs you, then the
+/// earlier ones; the newest named first.
+fn notifications(state: &Arc<AppState>, now_ms: i64) -> Option<(u64, Vec<String>)> {
+    use crate::features::notifications::centre;
+    let storage = state.storage.lock().ok()?;
+    let needs = centre::page(&storage, "needs", &PageRequest::first(200), now_ms).ok()?;
+    let earlier = centre::page(&storage, "earlier", &PageRequest::first(5), now_ms).ok()?;
+    drop(storage);
+    let open = needs.items.len() as u64;
+    let total = open.saturating_add(earlier.total.unwrap_or(earlier.items.len() as u64));
+    let mut newest: Vec<_> = needs.items.into_iter().chain(earlier.items).collect();
+    newest.sort_by_key(|n| std::cmp::Reverse(n.created_ms));
+    Some((total, newest.into_iter().map(|n| n.title).collect()))
+}
+
+/// The first moment of this calendar month, in this computer's zone.
+#[must_use]
+pub fn month_start_ms(now_ms: i64) -> Option<i64> {
+    let zone = crate::features::schedule::zone::local();
+    let now = jiff::Timestamp::from_millisecond(now_ms)
+        .ok()?
+        .to_zoned(zone.clone());
+    now.date()
+        .first_of_month()
+        .to_zoned(zone)
+        .ok()
+        .map(|z| z.timestamp().as_millisecond())
+}
+
+/// Usage's monthly caps, by name.
+fn caps(state: &Arc<AppState>, now_ms: i64) -> Option<(u64, Vec<String>)> {
+    let caps = crate::features::budgets::list_impl(state, month_start_ms(now_ms)?).ok()?;
+    let mut names: Vec<String> = caps.into_iter().map(|cap| cap.name).collect();
+    names.sort_by_key(|n| n.to_lowercase());
+    Some((names.len() as u64, names))
+}
+
+/// A pull request's name: "web#12 Fix the login".
+#[must_use]
+pub fn pr_name(pr: &crate::features::feed::dto::FeedPrInfo) -> String {
+    let repo = pr.repo.rsplit('/').next().unwrap_or(&pr.repo);
+    match pr.title.as_deref().filter(|t| !t.trim().is_empty()) {
+        Some(title) => format!("{repo}#{} {title}", pr.number),
+        None => format!("{repo}#{}", pr.number),
+    }
+}
+
+/// Home's feed's pull requests, one per pull request, newest first.
+fn prs(state: &Arc<AppState>, now_ms: i64) -> Option<(u64, Vec<String>)> {
+    let reads = super::tools::app_reads::AppReads::new(state, now_ms);
+    let mut seen: Vec<String> = Vec::new();
+    let mut names = Vec::new();
+    reads
+        .walk(None, |item| {
+            if let Some(pr) = item.facts.pr.as_ref().filter(|_| item.kind == "pr")
+                && !seen.contains(&pr.url)
+            {
+                seen.push(pr.url.clone());
+                names.push(pr_name(pr));
+            }
+            true
+        })
+        .ok()?;
+    Some((names.len() as u64, names))
+}

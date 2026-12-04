@@ -4,6 +4,7 @@
 //! code, links every row to its source, says "I don't know" rather than
 //! answering a nearby question, and acts only through a confirm card.
 
+pub mod acts;
 pub mod agent;
 pub mod answer;
 pub mod background;
@@ -24,6 +25,7 @@ pub mod history_cache;
 pub mod job_list;
 pub mod jobs;
 pub mod ledger;
+pub mod listed_more;
 pub mod lookup;
 pub mod matrix;
 #[cfg(test)]
@@ -38,6 +40,7 @@ pub mod report_card;
 pub mod run_turn;
 pub mod running;
 pub mod search;
+pub mod status;
 pub mod tools;
 pub mod usage;
 pub mod watch_draft;

@@ -303,10 +303,14 @@ fn ask_turn(
     if let Some(words) = reading.remember.as_deref().or(alias.as_deref()) {
         return remember_turn(state, &world, &question, words, secret, meta);
     }
+    // J22's follow-up: a request to act (stop, clean up, switch, sign in…)
+    // is answered by code with what Bot can't do yet and where to do it;
+    // nothing is read for it (D-123: acting comes in a later version).
+    let act = super::acts::asked(asked);
     // ADR-0040 §13 step 15: Bot answers through the agent loop. The
     // single-shot path below answers when the engine can't run guided
     // steps, no `BotStep` row fits its window, or `bot_agent` is off.
-    if super::run_turn::on(model) {
+    if act.is_none() && super::run_turn::on(model) {
         let follow_up = super::question::refers_back(asked);
         let mut user_words = topic_questions(state);
         user_words.push(question.clone());
@@ -386,15 +390,19 @@ fn ask_turn(
     // ADR-0040's amendment (2026-12-03): on a code-planned model, code
     // chooses and runs the question's reads; the model writes from them.
     let live = ask_id.map(|id| (id.to_owned(), current_topic(state).unwrap_or_default()));
-    let planned = planned_reads(
-        state,
-        model,
-        (asked, &reading),
-        &refs,
-        follow_up,
-        live.as_ref(),
-        stop,
-    );
+    let planned = if act.is_some() {
+        super::planned::Gathered::default()
+    } else {
+        planned_reads(
+            state,
+            model,
+            (asked, &reading),
+            &refs,
+            follow_up,
+            live.as_ref(),
+            stop,
+        )
+    };
     let (counted, reading) = counted_reading(
         state,
         asked,
@@ -414,6 +422,8 @@ fn ask_turn(
     };
     let answered = if let Some(super::dto::BotCard::ReportPrefs { labels, .. }) = &card {
         super::report_card::answered(labels, model)
+    } else if let Some(act) = &act {
+        super::acts::answered(act, model)
     } else {
         super::answer::answer(
             model,
@@ -614,6 +624,9 @@ fn planned_reads(
         // 0.5.5 (the round: "how do I add a pool?" answered "Nothing
         // matches “add”" on the single-shot path): a how-to reads the guide.
         && !super::tools::guide::asks_how(asked)
+        // J22's follow-up: an area's figures and the models' jobs too.
+        && super::status::area_of(asked).is_none()
+        && !super::agent::asked::about_models(asked)
     {
         return super::planned::Gathered::default();
     }

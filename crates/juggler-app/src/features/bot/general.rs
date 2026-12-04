@@ -314,6 +314,37 @@ pub fn guard(text: &str, names: &[String]) -> Result<(), Claim> {
     Ok(())
 }
 
+/// Each count of work a text states, as (the number, the noun): "3
+/// sessions", "two pools" (a number word as its digits).
+fn counts_of(text: &str) -> Vec<(String, String)> {
+    let all = words(text);
+    let mut out = Vec::new();
+    for (i, word) in all.iter().enumerate() {
+        let number = if word.chars().all(|c| c.is_ascii_digit()) {
+            Some(word.clone())
+        } else {
+            super::check::number_word(word).map(|n| n.to_string())
+        };
+        let Some(number) = number else {
+            continue;
+        };
+        if let Some(noun) = all.iter().skip(i + 1).take(2).find(|w| work_noun(w)) {
+            out.push((number, noun.trim_end_matches('s').to_owned()));
+        }
+    }
+    out
+}
+
+/// J22's follow-up: whether every count of work `text` states is one
+/// `reads` (code's lines for the question) state too, so a reply from
+/// them may say "2 sessions waiting on you" as they do.
+#[must_use]
+pub fn counts_held(text: &str, reads: &str) -> bool {
+    let held = counts_of(reads);
+    let said = counts_of(text);
+    !said.is_empty() && said.iter().all(|pair| held.contains(pair))
+}
+
 /// The web's endings a general reply's bare address would end on.
 const WEB_ENDINGS: &[&str] = &[
     "com", "net", "org", "io", "dev", "app", "ai", "co", "xyz", "info", "me", "ly", "gg", "site",
@@ -393,6 +424,20 @@ mod tests {
             )],
             ..World::default()
         }
+    }
+
+    /// J22's follow-up: a reply from code's lines may say the counts they
+    /// say, and no other.
+    #[test]
+    fn a_reply_may_say_the_counts_its_reads_say() {
+        let reads = "2 sessions wait on you.\n3 processes are left behind.";
+        assert!(counts_held("Two sessions are waiting on you.", reads));
+        assert!(counts_held(
+            "3 processes are left behind, 2 sessions wait.",
+            reads
+        ));
+        assert!(!counts_held("4 sessions are waiting on you.", reads));
+        assert!(!counts_held("Nothing to say.", reads));
     }
 
     /// AJ-E3825 (the coordinator's R7): a plain answer that names a
