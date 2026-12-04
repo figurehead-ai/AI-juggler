@@ -63,6 +63,7 @@ fn seed(items: Vec<(Row, Outcome)>, cared: Vec<String>) -> Seed {
         prefs_lines: vec!["Reports only about web-app".to_owned()],
         cared,
         dislikes: Vec::new(),
+        openers: Vec::new(),
         digest_subject: None,
         folders: std::collections::HashMap::new(),
         outcomes,
@@ -123,7 +124,22 @@ fn one_call_writes_a_checked_cited_report_of_outcomes() {
         Ok(r#"{"sentences":[{"text":"All 212 tests pass on “api” in “api”, which is finished.","records":[1]}]}"#.to_owned())
     }));
     let drafter = SingleShot::new(&fake, Lane::Background);
-    let written = write_one(&storage, &drafter, &seed(items, Vec::new()), "r1");
+    // Today's sentences opened every other way: this line begins with its
+    // tests ("All 212 tests"), as the model's sentence does.
+    let mut s = seed(items, Vec::new());
+    s.openers = ["_ finished", "_ in", "in _", "on _"]
+        .map(str::to_owned)
+        .to_vec();
+    let written = write(
+        &storage,
+        &drafter,
+        &s,
+        &TimeZone::UTC,
+        &RedactionSecrets,
+        "r1",
+        DAY + 13 * HOUR,
+    )
+    .unwrap();
     assert_eq!(written, Written::Posted("r1".into()));
     assert_eq!(fake.calls.get(), 1);
     assert_eq!(*fake.lanes.borrow(), [Some(Lane::Background)]);
@@ -192,7 +208,7 @@ fn a_sentence_that_fails_falls_back_to_its_draft_line() {
     assert_eq!(
         texts,
         [
-            "\u{201c}api\u{201d} in \u{201c}api\u{201d} finished.",
+            "In \u{201c}api\u{201d}, \u{201c}api\u{201d} finished.",
             "\u{201c}web\u{201d} in \u{201c}web-app\u{201d} has closed a task."
         ]
     );
@@ -315,7 +331,7 @@ fn a_scheduled_report_has_its_totals_projects_and_runway() {
         [
             "Since 9:00 AM, 3 sessions moved forward across \u{201c}Work Max\u{201d} and \u{201c}Personal\u{201d}: 1 finished, 1 closed a task and 1 restarted after a crash, while 1 needs you.",
             "In \u{201c}api\u{201d}, \u{201c}parser\u{201d} finished, with all 148 tests passing and 2 files changed, and \u{201c}cart\u{201d} restarted after a crash.",
-            "In \u{201c}web-app\u{201d}, \u{201c}login\u{201d} closed a task.",
+            "\u{201c}login\u{201d} in \u{201c}web-app\u{201d} closed a task.",
             "\u{201c}Personal\u{201d} is out of usage: \u{201c}hooks\u{201d} reached its usage limit.",
         ]
     );

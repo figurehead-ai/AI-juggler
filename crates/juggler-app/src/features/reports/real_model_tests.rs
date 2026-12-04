@@ -107,8 +107,10 @@ fn gate(case: &str, storage: &Storage, made: &[Made], fails: &mut Vec<String>) {
     for broken in super::fleet::gate(storage, made) {
         fails.push(format!("{case}: {broken}"));
     }
-    // The day's most repeated clause, for the reader (the gate allows 30%).
+    // The day's most repeated clause and its openers, for the reader (the
+    // gate allows 30% and 25%).
     let texts = super::fleet::day_texts(storage, made);
+    println!("case {case}: openers {:?}", super::fleet::openers(&texts));
     if let Some((clause, n)) = super::fleet::most_repeated(&texts) {
         println!(
             "case {case}: most repeated clause \"{clause}\" in {n} of {} sentences",

@@ -205,3 +205,51 @@ fn a_session_that_needs_you_is_never_told_as_progress_alone() {
         assert_eq!(unnamed_need(text, &[state, "working"]), None, "{text}");
     }
 }
+
+/// Case 8's posted sentences after the facts-first rework (7fea53cf7):
+/// varied clauses, but 11 of 19 start "In “…”," and 3 "Over in".
+const CASE_8_FACTS_FIRST: [&str; 19] = [
+    "Since 8:10 AM, 2 sessions moved forward across \u{201c}Account 1\u{201d} and \u{201c}Account 3\u{201d}: 1 finished and 1 closed a task.",
+    "In \u{201c}api\u{201d}, \u{201c}Port the settings parser\u{201d} closed a task.",
+    "In \u{201c}docs\u{201d}, \u{201c}Docs search\u{201d} finished with 2 files changed and all 40 tests passing.",
+    "In \u{201c}web-app\u{201d}, \u{201c}Release checks\u{201d} closed a task.",
+    "In \u{201c}web-app\u{201d}, \u{201c}Fix the login redirect\u{201d} closed a task.",
+    "\u{201c}Port the settings parser\u{201d} in \u{201c}api\u{201d} stopped with an error.",
+    "In \u{201c}api\u{201d}, \u{201c}Cart endpoints\u{201d} closed a task.",
+    "\u{201c}Cart endpoints\u{201d} in \u{201c}api\u{201d} restarted after a crash.",
+    "Two sessions in \u{201c}Account 1\u{201d} and \u{201c}Account 3\u{201d} moved forward, with one finished and one task closed, and one still needs your input.",
+    "In \u{201c}web-app\u{201d}, the \u{201c}Fix the login redirect\u{201d} session finished after changing two files and passing all 212 tests.",
+    "In \u{201c}docs\u{201d}, \u{201c}Docs search\u{201d} closed a task.",
+    "In \u{201c}docs\u{201d}, \u{201c}Weekly notes\u{201d} closed a task.",
+    "In \u{201c}web-app\u{201d}, \u{201c}Fix the login redirect\u{201d} is waiting on you with a question.",
+    "In \u{201c}web-app\u{201d}, \u{201c}Release checks\u{201d} closed a task.",
+    "Over in \u{201c}api\u{201d}, \u{201c}Billing webhooks\u{201d} reached its usage limit.",
+    "Over in \u{201c}api\u{201d}, \u{201c}Billing webhooks\u{201d} closed a task and is now at its usage limit.",
+    "In \u{201c}api\u{201d}, \u{201c}Port the settings parser\u{201d} closed a task and is now stopped with an error.",
+    "Over in \u{201c}web-app\u{201d}, \u{201c}Release checks\u{201d} had its pull request merged and all 64 tests passed.",
+    "\u{201c}Account 2\u{201d} is out of usage: \u{201c}Billing webhooks\u{201d} reached its usage limit.",
+];
+
+/// (a) Repetition, its openers: a day where more than 25% of the
+/// sentences start with the same two words (names and numbers taken out)
+/// fails; the same day turned by leads passes.
+#[test]
+fn a_day_of_one_opener_fails_the_opener_check() {
+    let day: Vec<String> = CASE_8_FACTS_FIRST.iter().map(|t| (*t).to_owned()).collect();
+    assert_eq!(opener_overused(&day), Some(("in _".to_owned(), 11)));
+    assert_eq!(openers(&day)[1], ("over in".to_owned(), 3));
+    let turned: Vec<String> = [
+        "Since 8:10 AM, 2 sessions moved forward: 1 finished and 1 closed a task.",
+        "\u{201c}Port the settings parser\u{201d} closed a task in \u{201c}api\u{201d}.",
+        "With all 40 tests passing and 2 files changed, \u{201c}Docs search\u{201d} finished in \u{201c}docs\u{201d}.",
+        "In \u{201c}web-app\u{201d}, \u{201c}Release checks\u{201d} closed a task.",
+        "\u{201c}Fix the login redirect\u{201d} in \u{201c}web-app\u{201d} closed a task.",
+        "In \u{201c}api\u{201d}, \u{201c}Port the settings parser\u{201d} stopped with an error.",
+        "\u{201c}Cart endpoints\u{201d} restarted after a crash in \u{201c}api\u{201d}.",
+        "All 212 tests passed as \u{201c}Fix the login redirect\u{201d} finished in \u{201c}web-app\u{201d}.",
+    ]
+    .iter()
+    .map(|t| (*t).to_owned())
+    .collect();
+    assert_eq!(opener_overused(&turned), None, "{:?}", openers(&turned));
+}

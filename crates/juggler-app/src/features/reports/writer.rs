@@ -47,7 +47,9 @@ pub fn write(
 ) -> Result<Written, CoreError> {
     // §2.1 (amended): the delta against the previous report; nothing new,
     // no report at all.
-    let seed = &seed.clone().since(previous(store, now_ms)?);
+    let mut seed = seed.clone().since(previous(store, now_ms)?);
+    seed.openers.extend(openers_today(store, now_ms, zone)?);
+    let seed = &seed;
     if !seed.outcomes.is_empty() && seed.news().is_empty() {
         return Ok(Written::Nothing);
     }
@@ -98,6 +100,32 @@ pub fn previous(store: &dyn Store, now_ms: i64) -> Result<Vec<(String, String)>,
             .map(|n| (n.session_id, n.key))
             .chain(cites.into_iter().filter_map(|c| Some((c.id, c.state?))))
             .collect();
+        Ok(())
+    })?;
+    Ok(out)
+}
+
+/// The openers of the sentences posted today, before `now_ms`.
+///
+/// # Errors
+///
+/// Storage.
+pub fn openers_today(
+    store: &dyn Store,
+    now_ms: i64,
+    zone: &TimeZone,
+) -> Result<Vec<String>, CoreError> {
+    let day = crate::features::digest::clock::day_start(now_ms, zone);
+    let mut out = Vec::new();
+    store.with(&mut |storage| {
+        for row in storage.bot_reports().page(None, now_ms, 50)? {
+            if row.state != "posted" || row.window_end_ms < day {
+                continue;
+            }
+            let said: Vec<ReportSentence> =
+                serde_json::from_str(&row.sentences).unwrap_or_default();
+            out.extend(said.iter().map(|s| super::outcome::opener(&s.text)));
+        }
         Ok(())
     })?;
     Ok(out)

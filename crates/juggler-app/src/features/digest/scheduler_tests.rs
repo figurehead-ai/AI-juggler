@@ -248,7 +248,10 @@ proptest! {
         let mut away = false;
         let mut quiet: Option<i64> = None;
         let mut last: Option<(i64, Trigger)> = None;
-        let mut calm_made = 0u32;
+        // The calm reports' times: the cap holds over any 24 hours (the
+        // day passed to `take` stays at 0, so a run longer than a day is
+        // capped by the scheduler's own 24-hour memory, not by the day).
+        let mut calm_made: Vec<i64> = Vec::new();
         for (step, op) in ops {
             now += i64::from(step) * MIN;
             match op {
@@ -276,11 +279,14 @@ proptest! {
                     prop_assert!(due.end_ms - end >= least, "{:?} too soon", due.trigger);
                 }
                 if matches!(due.trigger, Trigger::Scheduled | Trigger::Progress) {
-                    calm_made += 1;
+                    calm_made.push(due.end_ms);
                 }
                 last = Some((due.end_ms, due.trigger));
             }
         }
-        prop_assert!(calm_made <= cap, "the cap holds for calm reports");
+        for at in &calm_made {
+            let within = calm_made.iter().filter(|t| **t <= *at && at - **t < 24 * 60 * MIN).count();
+            prop_assert!(within <= cap as usize, "the cap holds for calm reports");
+        }
     }
 }

@@ -13,7 +13,7 @@
 
 use jiff::tz::TimeZone;
 
-use super::outcome::{Facts, Outcome, join, quote, tallies};
+use super::outcome::{Facts, Outcome, join, opener, pick, quote, tallies};
 use super::writer::Seed;
 use crate::features::ai::tools::Row;
 use crate::features::digest::scheduler::Trigger;
@@ -95,10 +95,12 @@ pub fn outline(seed: &Seed, records: &[(Outcome, Row)], zone: &TimeZone) -> Vec<
         .filter(|(_, (o, _))| o.is_news())
         .map(|(n, (o, _))| (n, o))
         .collect();
+    let mut used = seed.openers.clone();
     if let Some(line) = opening(seed, &news, zone) {
+        used.push(opener(&line.text));
         out.push(line);
     }
-    out.extend(projects(&news));
+    out.extend(projects(&news, seed.due.end_ms / 60_000, &mut used));
     let mut lines: Vec<Line> = out.into_iter().take(FULL_MAX - 1).collect();
     if let Some(line) = runway(records).filter(|_| !usage_skipped(seed)) {
         lines.push(line);
@@ -218,7 +220,7 @@ type Group<'o> = (Option<&'o str>, Vec<(u32, &'o Outcome)>);
 /// One line a project, in the records' order: "In “api”, “Port the
 /// settings parser” finished, with all 148 tests passing and 12 files
 /// changed, and “Cart endpoints” restarted after a crash."
-fn projects(news: &[(u32, &Outcome)]) -> Vec<Line> {
+fn projects(news: &[(u32, &Outcome)], minute: i64, used: &mut Vec<String>) -> Vec<Line> {
     let mut groups: Vec<Group<'_>> = Vec::new();
     for (n, o) in news {
         let project = o.project.as_deref();
@@ -232,6 +234,17 @@ fn projects(news: &[(u32, &Outcome)]) -> Vec<Line> {
         .take(PROJECTS_MAX)
         .filter_map(|(project, mut group)| {
             group.truncate(NAMED_MAX);
+            // One session's line is its own sentence, started with the
+            // opener the day has used least; several are told "In “api”,
+            // ...".
+            if let [(n, o)] = group.as_slice() {
+                let (text, begin) = pick(o, used, minute)?;
+                return Some(Line {
+                    text,
+                    cites: vec![*n],
+                    facts: o.led_facts(begin),
+                });
+            }
             let said: Vec<String> = group
                 .iter()
                 .filter_map(|(_, o)| Some(format!("{} {}", quote(&o.name), o.clause()?)))
@@ -245,6 +258,10 @@ fn projects(news: &[(u32, &Outcome)]) -> Vec<Line> {
                 None => format!("{said}."),
             };
             let mut facts: Facts = Vec::new();
+            if let Some(p) = project {
+                facts.push(("begin with", format!("In {},", quote(p)).into()));
+                used.push("in _".to_owned());
+            }
             if let Some(p) = project {
                 facts.push(("project", quote(p).into()));
             }

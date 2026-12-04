@@ -43,6 +43,9 @@ pub struct Seed {
     /// The feed groups the user skips (an observed "dislikes", §7): code
     /// leaves their lines out (`usage`: the runway line).
     pub dislikes: Vec<String>,
+    /// The openers of today's posted sentences: each new line starts with
+    /// the one used least (filled by the writer from the store).
+    pub openers: Vec<String>,
     /// The window's digest record (its evidence), by subject key.
     pub digest_subject: Option<String>,
     /// Each session's Account folder, for the cites (the App facet).

@@ -89,6 +89,7 @@ fn seed(scope: Scope) -> Seed {
         prefs_lines: Vec::new(),
         cared: Vec::new(),
         dislikes: Vec::new(),
+        openers: Vec::new(),
         digest_subject: None,
         folders: std::collections::HashMap::new(),
         outcomes: Vec::new(),

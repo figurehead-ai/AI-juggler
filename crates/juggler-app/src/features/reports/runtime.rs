@@ -287,6 +287,8 @@ fn seed_for(
         prefs_lines,
         cared,
         dislikes,
+        // Filled by the writer from the store.
+        openers: Vec::new(),
         digest_subject,
         folders: crate::features::conversations::titled_snapshot(state)
             .into_iter()

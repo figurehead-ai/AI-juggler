@@ -209,11 +209,19 @@ impl Outcome {
     /// Its results, where they are the news: "with all 148 tests passing
     /// and 12 files changed", "with 3 of 151 tests failing".
     fn results(&self) -> Option<String> {
+        self.results_in(false)
+    }
+
+    /// Its results, the files first when `files_first` ("with 12 files
+    /// changed and all 148 tests passing"): one more shape, so finishes
+    /// don't all end alike.
+    fn results_in(&self, files_first: bool) -> Option<String> {
         let files = self.files_changed().map(|n| match n {
             1 => "1 file changed".to_owned(),
             n => format!("{n} files changed"),
         });
         match (self.tests(), files) {
+            (Some(t), Some(f)) if files_first => Some(format!("with {f} and {t}")),
             (Some(t), Some(f)) => Some(format!("with {t} and {f}")),
             (Some(t), None) => Some(format!("with {t}")),
             (None, Some(f)) => Some(format!("with {f}")),
@@ -233,20 +241,102 @@ impl Outcome {
         })
     }
 
-    /// What it did as one plain sentence, true of it by construction: the
-    /// line a model's sentence falls back to. Two shapes, by the record,
-    /// so a day's fall-backs don't read as one template: "“Docs search” in
-    /// “docs” finished, with all 40 tests passing and 2 files changed." or
-    /// "In “docs”, “Docs search” finished, with ...". None without an
-    /// outcome.
+    /// What it did as one plain sentence, true of it by construction (the
+    /// line a model's sentence falls back to), and the words it begins
+    /// with, which the model's sentence begins with too: `lead` turns them
+    /// through a day so a day's sentences don't all start alike. "“Docs
+    /// search” finished in “docs”, with ...", "In “docs”, “Docs search”
+    /// finished, with ...", "With all 40 tests passing and 2 files
+    /// changed, “Docs search” finished in “docs”.", "For “docs”, “Weekly
+    /// notes” closed a task." None without an outcome.
     #[must_use]
-    pub fn sentence(&self) -> Option<String> {
+    pub fn led(&self, lead: Lead) -> Option<(String, String)> {
+        let did = self.did()?;
         let clause = self.clause()?;
-        let turned = self.id.bytes().map(u32::from).sum::<u32>() % 2 == 1;
-        Some(match self.project.as_deref() {
-            Some(p) if turned => format!("In {}, {} {clause}.", quote(p), quote(&self.name)),
-            _ => format!("{} {clause}.", self.named()),
+        let name = quote(&self.name);
+        let Some(p) = self.project.as_deref().map(quote) else {
+            return Some((format!("{name} {clause}."), name));
+        };
+        let place = |word: &str| {
+            (
+                format!("{word} {p}, {name} {clause}."),
+                format!("{word} {p},"),
+            )
+        };
+        Some(match (lead, self.results()) {
+            (Lead::Project, _) => place("In"),
+            (Lead::On, _) => place("On"),
+            (Lead::Result, Some(_)) if self.tests().is_some() => {
+                // "All 64 tests passed and 10 files changed as “X” finished
+                // in “p”."
+                let tests = self.tests().unwrap_or_default();
+                let (w, rest) = tests.split_at(1);
+                let begin = format!(
+                    "{}{}",
+                    w.to_uppercase(),
+                    rest.trim_end_matches(" passing")
+                        .trim_end_matches(" failing")
+                );
+                let how = if self.failed.is_some() {
+                    "were failing"
+                } else {
+                    "passed"
+                };
+                let files = self
+                    .files_changed()
+                    .map(|n| format!(" and {n} {} changed", if n == 1 { "file" } else { "files" }))
+                    .unwrap_or_default();
+                (
+                    format!("{begin} {how}{files} as {name} {did} in {p}."),
+                    begin,
+                )
+            }
+            (Lead::Result, None) => place("For"),
+            (Lead::ResultAt, None) => place("At"),
+            (Lead::Session | Lead::ResultAt, results) if !did.contains(" and ") => {
+                let results = results.map(|r| format!(", {r}")).unwrap_or_default();
+                (format!("{name} {did} in {p}{results}."), name)
+            }
+            _ => {
+                let results = self
+                    .results_in(true)
+                    .map(|r| format!(", {r}"))
+                    .unwrap_or_default();
+                (
+                    format!("{name} in {p} {did}{results}."),
+                    format!("{name} in {p}"),
+                )
+            }
         })
+    }
+
+    /// Its line's facts for the model, after the words to begin with
+    /// (without the project when they hold it: told twice, the model said
+    /// it twice, "For “api”, “Cart endpoints” closed a task in “api”").
+    #[must_use]
+    pub fn led_facts(&self, begin: String) -> Facts {
+        let named = self
+            .project
+            .as_deref()
+            .is_some_and(|p| begin.contains(&quote(p)));
+        // "“X” in “p”" ends with its files first.
+        let files_first = begin.starts_with(&quote(&self.name)) && named;
+        let mut facts: Facts = vec![("begin with", begin.into())];
+        let mut own: Facts = self
+            .facts()
+            .into_iter()
+            .filter(|(k, _)| !(named && *k == "project"))
+            .collect();
+        if files_first
+            && let (Some(t), Some(f)) = (
+                own.iter().position(|(k, _)| *k == "tests"),
+                own.iter().position(|(k, _)| *k == "files changed"),
+            )
+        {
+            own.swap(t, f);
+        }
+        facts.extend(own);
+        facts
     }
 
     /// Its facts for the model: names in quotation marks, its outcome in
@@ -468,4 +558,120 @@ pub fn render(facts: &Facts) -> String {
         .map(|(k, v)| format!("{}: {v}", serde_json::Value::from(*k)))
         .collect();
     format!("{{{}}}", fields.join(", "))
+}
+
+/// What a sentence starts with, turned through a day (2026-12-04: Apple's
+/// model started 11 of a day's 19 sentences with "In “…”,", then, told
+/// only "start with the session's name", 7 of 19 with "“…” closed a
+/// task"). Code picks the first words; the model writes the rest.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Lead {
+    /// "“X” closed a task in “p”".
+    Session,
+    /// "“X” in “p” closed a task".
+    SessionPlace,
+    /// "In “p”, “X” closed a task".
+    Project,
+    /// "On “p”, “X” closed a task".
+    On,
+    /// "With all 40 tests passing, …", or "For “p”, …".
+    Result,
+    /// "“X” finished in “p”, with …", or "At “p”, …".
+    ResultAt,
+}
+
+impl Lead {
+    /// The lead of a record's line in the report at `minute`: spread
+    /// evenly over a day (a hash of both, so neither the report's time nor
+    /// the record's place fixes it).
+    #[must_use]
+    pub fn of(minute: i64, id: &str) -> Self {
+        // FNV-1a.
+        let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+        for byte in minute.to_le_bytes().iter().chain(id.as_bytes()) {
+            hash ^= u64::from(*byte);
+            hash = hash.wrapping_mul(0x0100_0000_01b3);
+        }
+        match hash % 6 {
+            0 => Self::Session,
+            1 => Self::SessionPlace,
+            2 => Self::Project,
+            3 => Self::On,
+            4 => Self::Result,
+            _ => Self::ResultAt,
+        }
+    }
+}
+
+/// A sentence's words with its names and numbers taken out (each one
+/// placeholder), so "“Docs search” finished, with all 40 tests passing"
+/// and "“Release checks” finished, with all 64 tests passing" are one
+/// clause.
+#[must_use]
+pub fn skeleton(text: &str) -> Vec<String> {
+    const NUMBERS: [&str; 10] = [
+        "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
+    ];
+    let mut plain = String::new();
+    for (n, part) in text.split(['\u{201c}', '\u{201d}']).enumerate() {
+        plain.push_str(if n % 2 == 0 { part } else { " _ " });
+    }
+    plain
+        .to_lowercase()
+        .split(|c: char| !(c.is_alphanumeric() || c == '\'' || c == '_'))
+        .filter(|w| !w.is_empty())
+        .map(|w| {
+            if w.chars().all(|c| c.is_ascii_digit()) || NUMBERS.contains(&w) {
+                "_".to_owned()
+            } else {
+                w.to_owned()
+            }
+        })
+        .collect()
+}
+
+/// A sentence's opener: its first two words, names and numbers taken out
+/// ("in _", "over in", "_ closed").
+#[must_use]
+pub fn opener(text: &str) -> String {
+    skeleton(text)
+        .into_iter()
+        .take(2)
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// The leads, in order.
+const LEADS: [Lead; 6] = [
+    Lead::Session,
+    Lead::SessionPlace,
+    Lead::Project,
+    Lead::On,
+    Lead::Result,
+    Lead::ResultAt,
+];
+
+/// `outcome`'s line led by the opener the day has used least so far
+/// (`used`: the openers of today's posted sentences and of this report's
+/// lines before it), ties turned by [`Lead::of`]; its opener is added to
+/// `used`. (2026-12-04: a lead picked by a hash alone still gave one
+/// opener a third of a day's sentences.)
+#[must_use]
+pub fn pick(outcome: &Outcome, used: &mut Vec<String>, minute: i64) -> Option<(String, String)> {
+    let start = LEADS
+        .iter()
+        .position(|l| *l == Lead::of(minute, &outcome.id))
+        .unwrap_or(0);
+    let mut best: Option<(usize, String, String)> = None;
+    for k in 0..LEADS.len() {
+        let lead = LEADS[(start + k) % LEADS.len()];
+        let (text, begin) = outcome.led(lead)?;
+        let count = used.iter().filter(|u| **u == opener(&text)).count();
+        if best.as_ref().is_none_or(|(c, ..)| count < *c) {
+            best = Some((count, text, begin));
+        }
+    }
+    let (_, text, begin) = best?;
+    used.push(opener(&text));
+    Some((text, begin))
 }

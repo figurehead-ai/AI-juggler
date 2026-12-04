@@ -298,7 +298,7 @@ pub(super) fn unquoted(text: &str) -> String {
 }
 
 /// The facts' labels, as a sentence that lists them would hold them.
-const LABELS: [&str; 9] = [
+const LABELS: [&str; 10] = [
     "session:",
     "project:",
     "outcome:",
@@ -308,6 +308,8 @@ const LABELS: [&str; 9] = [
     "since:",
     "of them:",
     "{",
+    // A name in straight quotes escapes the names rule.
+    "\"",
 ];
 
 /// The cited records' outcomes.

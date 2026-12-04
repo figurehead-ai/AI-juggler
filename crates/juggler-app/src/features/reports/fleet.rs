@@ -419,6 +419,7 @@ fn seed(
         prefs_lines: day.prefs_lines.clone(),
         cared: day.cared.clone(),
         dislikes: day.dislikes.clone(),
+        openers: Vec::new(),
         digest_subject: None,
         folders: AGENTS
             .iter()
@@ -561,6 +562,12 @@ pub fn gate(storage: &Storage, made: &[Made]) -> Vec<String> {
         }
         texts.extend(sentences.into_iter().map(|s| s.text));
     }
+    if let Some((opener, n)) = opener_overused(&texts) {
+        out.push(format!(
+            "the day: {n} of its {} sentences start \"{opener}\"",
+            texts.len()
+        ));
+    }
     if let Some((clause, n)) = repeated(&texts) {
         out.push(format!(
             "the day: \"{clause}\" in {n} of its {} sentences",
@@ -575,32 +582,6 @@ pub const REPEAT_SHARE: (usize, usize) = (3, 10);
 
 /// The words a clause is counted in (2026-12-04).
 pub const CLAUSE_WORDS: usize = 8;
-
-/// A sentence's words with its names and numbers taken out (each one
-/// placeholder), so "“Docs search” finished, with all 40 tests passing"
-/// and "“Release checks” finished, with all 64 tests passing" are one
-/// clause.
-fn skeleton(text: &str) -> Vec<String> {
-    const NUMBERS: [&str; 10] = [
-        "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
-    ];
-    let mut plain = String::new();
-    for (n, part) in text.split(['\u{201c}', '\u{201d}']).enumerate() {
-        plain.push_str(if n % 2 == 0 { part } else { " _ " });
-    }
-    plain
-        .to_lowercase()
-        .split(|c: char| !(c.is_alphanumeric() || c == '\'' || c == '_'))
-        .filter(|w| !w.is_empty())
-        .map(|w| {
-            if w.chars().all(|c| c.is_ascii_digit()) || NUMBERS.contains(&w) {
-                "_".to_owned()
-            } else {
-                w.to_owned()
-            }
-        })
-        .collect()
-}
 
 /// (a) Repetition: the day's [`most_repeated`] clause, when more than
 /// [`REPEAT_SHARE`] of its posted sentences hold it: the day reads as one
@@ -617,7 +598,7 @@ pub fn repeated(texts: &[String]) -> Option<(String, usize)> {
 pub fn most_repeated(texts: &[String]) -> Option<(String, usize)> {
     let mut counts: BTreeMap<String, usize> = BTreeMap::new();
     for text in texts {
-        let words = skeleton(text);
+        let words = super::outcome::skeleton(text);
         let mut seen: Vec<String> = words.windows(CLAUSE_WORDS).map(|w| w.join(" ")).collect();
         seen.sort();
         seen.dedup();
@@ -640,6 +621,33 @@ pub fn day_texts(storage: &Storage, made: &[Made]) -> Vec<String> {
         })
         .map(|s| s.text)
         .collect()
+}
+
+/// The most sentences of a day one opener may start: 25% (2026-12-04).
+pub const OPENER_SHARE: (usize, usize) = (1, 4);
+
+/// Each opener of a day's sentences (its first two words, names and
+/// numbers taken out) and how many start with it, the most first.
+#[must_use]
+pub fn openers(texts: &[String]) -> Vec<(String, usize)> {
+    let mut counts: BTreeMap<String, usize> = BTreeMap::new();
+    for text in texts {
+        let opener = super::outcome::opener(text);
+        *counts.entry(opener).or_default() += 1;
+    }
+    let mut out: Vec<(String, usize)> = counts.into_iter().collect();
+    out.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    out
+}
+
+/// (a) Repetition, its openers: the opener more than [`OPENER_SHARE`] of
+/// a day's sentences start with ("Over in", "In “…”,").
+#[must_use]
+pub fn opener_overused(texts: &[String]) -> Option<(String, usize)> {
+    openers(texts)
+        .into_iter()
+        .next()
+        .filter(|(_, n)| *n > 1 && n * OPENER_SHARE.1 > texts.len() * OPENER_SHARE.0)
 }
 
 /// (b) Progress honesty: the state of a cited session that needs the user
