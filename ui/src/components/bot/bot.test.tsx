@@ -122,14 +122,14 @@ describe("every state of the mock-up", () => {
     expect(screen.queryByTestId("bot-shortcut-finished_today")).toBeNull();
   });
 
-  it("beta: written by AI, checked, How this was made, This is wrong kept on this Mac", async () => {
+  it("beta: the model as plain information (no AI label), checked, How this was made, This is wrong kept on this Mac", async () => {
     seed("beta");
     panel();
     const card = await screen.findByTestId("bot-written");
-    // J23: the rest is inside the status line. D-157 (amended): AI, never Beta.
+    // J23: the rest is inside the status line. D-172: no AI label, never Beta.
     fireEvent.click(screen.getByTestId("bot-status-toggle"));
     expect(screen.getByTestId("bot-answer").textContent ?? "").not.toContain("Beta");
-    expect(screen.getByTestId("bot-status-inside").textContent).toContain("Written by AI");
+    expect(`${screen.getByTestId("bot-status-toggle").textContent} ${screen.getByTestId("bot-status-inside").textContent}`).not.toMatch(/Written by AI|^AI\b/);
     expect(screen.getByTestId("bot-checked").textContent).toContain("Checked against 2 records");
     fireEvent.click(screen.getByTestId("bot-how-made"));
     expect((screen.getByTestId("bot-made"))?.textContent ?? '').toContain("Written by Apple’s built-in AI, on this Mac.");

@@ -3,9 +3,10 @@
  *
  * 1. The response (`BotTurn`'s Answer).
  * 2. **One small status line** (`BotStatusLine`) whose headline holds the
- *    most important parts ("AI · ✓ checked · 16 records · 5 steps · 21 s").
- *    It is a button with `aria-expanded`; open, it holds everything that
- *    used to stack under an answer: Written by AI (model, tokens, time),
+ *    most important parts ("✓ checked · 16 records · 5 steps · 21 s"; D-172:
+ *    no AI mark, Bot's words are AI's by what Bot is). It is a button with
+ *    `aria-expanded`; open, it holds everything that used to stack under an
+ *    answer: the model as plain information (model, tokens, time),
  *    Checked against N records with the records it cites, a run's
  *    finished steps (read when opened, a page at a time), Looked at, the
  *    topic's totals (newest answer), "To find records yourself, use
@@ -133,17 +134,14 @@ function modelOf(turn: BotTurnInfo): string | null {
 
 /** The status line's headline: the expander, read as its name. */
 function Headline({ turn, now, open, controls, onToggle }: { turn: BotTurnInfo; now: number; open: boolean; controls: string; onToggle: () => void }): JSX.Element {
-  const ai = byAi(turn);
   const passed = checked(turn);
   const parts = headlineParts(turn, now);
   return (
     <button type="button" className="inline-flex flex-wrap items-center gap-x-1 gap-y-0.5 self-start rounded-md text-left text-meta text-muted outline-none hover:text-ink-2 focus-visible:ring-2 focus-visible:ring-accent/60" aria-expanded={open} aria-controls={controls} onClick={onToggle} data-testid="bot-status-toggle">
       <FoldChevron open={open} />
       <span className="sr-only">{STATUS.about}</span>{" "}
-      {ai && <span className="inline-flex h-5 items-center rounded-md bg-accent-soft px-1.5 text-label font-semibold text-accent-hi">{STATUS.ai}</span>}
       {passed && (
         <>
-          <Sep />
           <span className="inline-flex items-center gap-1 text-ink-2">
             <IconCheckCircle width={14} height={14} aria-hidden="true" className="text-success" />
             {STATUS.checked}
@@ -152,7 +150,7 @@ function Headline({ turn, now, open, controls, onToggle }: { turn: BotTurnInfo; 
       )}
       {parts.map((part, i) => (
         <span key={i} className="contents">
-          {(i > 0 || ai) && <Sep />}
+          {(i > 0 || passed) && <Sep />}
           <span className="tabular-nums">{part}</span>
         </span>
       ))}
@@ -190,11 +188,8 @@ export function BotStatusLine({ turn, now, latest, wrong }: { turn: BotTurnInfo;
         {open && (
           <div className="flex flex-col rounded-xl bg-surface-2 py-0.5 [&>*+*]:border-t [&>*+*]:border-divider [[data-theme=dark]_&]:bg-surface-3" data-testid="bot-status-inside">
             {ai && (
-              <Line icon={<IconSparkle width={15} height={15} />}>
-                <span>
-                  <b className="font-semibold text-ink">{WORDS.writtenLabel}</b>{" "}
-                  {turn.details ? <BotDetailsLine turn={turn} /> : modelOf(turn)}
-                </span>
+              <Line icon={<IconSparkle width={15} height={15} />} testId="bot-model">
+                <span>{turn.details ? <BotDetailsLine turn={turn} /> : modelOf(turn)}</span>
               </Line>
             )}
             {passed && (

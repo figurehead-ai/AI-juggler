@@ -109,8 +109,9 @@ fn the_records_are_news_led_by_needs_then_the_cared_about_project() {
 }
 
 /// One call a draft, in the report's lane, within lanes 3 and 4's output
-/// cap; it says what finished and with what result; what only went on
-/// working is one code-written line, never handed to the model.
+/// cap; the model's own words for what finished and with what result are
+/// shown when they check out; what only went on working is one
+/// code-written line, never handed to the model.
 #[test]
 fn one_call_writes_a_checked_cited_report_of_outcomes() {
     let storage = Storage::open_in_memory().unwrap();
@@ -118,7 +119,7 @@ fn one_call_writes_a_checked_cited_report_of_outcomes() {
     done.passed = Some(212);
     let items = vec![(api, done), session("web", "working", "web-app")];
     let fake = Fake::with(Box::new(|_| {
-        Ok(r#"{"sentences":[{"text":"“api” in “api” finished with all 212 tests passing.","records":[1]}]}"#.to_owned())
+        Ok(r#"{"sentences":[{"text":"All 212 tests pass on “api” in “api”, which is finished.","records":[1]}]}"#.to_owned())
     }));
     let drafter = SingleShot::new(&fake, Lane::Background);
     let written = write_one(&storage, &drafter, &seed(items, Vec::new()), "r1");
@@ -139,12 +140,15 @@ fn one_call_writes_a_checked_cited_report_of_outcomes() {
     // The preferences are applied by code (the scope, the order), never
     // handed to the model as lines it could echo.
     assert!(!request.instructions.contains("Reports only about web-app"));
-    assert!(request.instructions.contains("one record to a sentence"));
+    assert!(request.instructions.contains("in your own words"));
     let kept = storage.bot_reports().get("r1").unwrap().unwrap();
-    assert!(kept.sentences.contains("212 tests"), "{}", kept.sentences);
-    // Its own wording (no comma where code's sentence has one): the post
-    // is labelled Written by AI, with the model.
-    assert_eq!(kept.engine.as_deref(), Some("apple-on-device"));
+    assert!(
+        kept.sentences.contains("All 212 tests pass"),
+        "{}",
+        kept.sentences
+    );
+    // The model is kept as plain information for the expansion (D-172).
+    assert_eq!(kept.engine.as_deref(), Some("Apple's on-device model"));
     assert!(kept.cites.contains("\"finished\""), "{}", kept.cites);
     assert!(
         kept.needs.contains("\"working\"") && kept.needs.contains("\"count\":1"),
@@ -153,32 +157,36 @@ fn one_call_writes_a_checked_cited_report_of_outcomes() {
     );
 }
 
-/// A draft claiming an outcome its record doesn't hold is retried once
-/// with the reasons; refused again, nothing is posted.
+/// D-172: a sentence of the model's that doesn't check out (an outcome
+/// its record doesn't hold) falls back to its draft line, that sentence
+/// alone; the report still posts, from one call.
 #[test]
-fn a_draft_that_fails_is_retried_once_then_refused() {
+fn a_sentence_that_fails_falls_back_to_its_draft_line() {
     let storage = Storage::open_in_memory().unwrap();
     let fake = Fake::with(Box::new(|_| {
-        Ok(r#"{"sentences":[{"text":"“api” failed.","records":[1]}]}"#.to_owned())
+        Ok(r#"{"sentences":[{"text":"“api” failed in record 1.","records":[1]},{"text":"“web” in “web-app” has closed a task.","records":[2]}]}"#.to_owned())
     }));
     let drafter = SingleShot::new(&fake, Lane::Attention);
-    let items = vec![session("api", "finished", "api")];
-    let written = write_one(&storage, &drafter, &seed(items, Vec::new()), "r2");
-    assert_eq!(written, Written::Refused("r2".into(), "check"));
-    assert_eq!(fake.calls.get(), 2);
-    let retry = &fake.requests.borrow()[1];
-    assert!(
-        retry.prompt.contains("didn't check out"),
-        "{}",
-        retry.prompt
-    );
-    assert_ne!(
-        retry.decoding,
-        fake.requests.borrow()[0].decoding,
-        "sampled"
-    );
+    let (web, mut closed) = session("web", "working", "web-app");
+    closed.task = Some(crate::features::observe::TaskState::Done);
+    let items = vec![session("api", "finished", "api"), (web, closed)];
+    // An Important report: short, one sentence a record.
+    let mut s = seed(items, Vec::new());
+    s.due.trigger = Trigger::Important;
+    let written = write_one(&storage, &drafter, &s, "r2");
+    assert_eq!(written, Written::Posted("r2".into()));
+    assert_eq!(fake.calls.get(), 1);
     let kept = storage.bot_reports().get("r2").unwrap().unwrap();
-    assert_eq!(kept.sentences, "[]");
+    let said: Vec<crate::features::reports::writer::ReportSentence> =
+        serde_json::from_str(&kept.sentences).unwrap();
+    let texts: Vec<&str> = said.iter().map(|s| s.text.as_str()).collect();
+    assert_eq!(
+        texts,
+        [
+            "\u{201c}api\u{201d} in \u{201c}api\u{201d} finished.",
+            "\u{201c}web\u{201d} in \u{201c}web-app\u{201d} has closed a task."
+        ]
+    );
 }
 
 /// Nothing new, no report: a window where everything only went on
@@ -247,9 +255,7 @@ fn a_full_report_keeps_the_outline_order() {
     let texts: Vec<&str> = said.iter().map(|s| s.text.as_str()).collect();
     let expected: Vec<&str> = lines.iter().map(|(t, _)| t.as_str()).collect();
     assert_eq!(texts, expected);
-    // Every shown sentence as code wrote it: AI Juggler's own summary, not
-    // labelled Written by AI.
-    assert_eq!(kept.engine, None);
+
     assert!(
         texts[0].starts_with("Since 9:00 AM, 2 sessions moved forward"),
         "{}",

@@ -149,6 +149,8 @@ pub struct Verdict {
     pub posted: bool,
     /// The emphasis the user asked for wasn't held.
     pub emphasis_missed: bool,
+    /// Sentences replaced by their draft lines (D-172).
+    pub fell_back: usize,
 }
 
 impl Verdict {
@@ -192,6 +194,7 @@ pub fn check(sentences: &[Sentence], rules: &Rules<'_>) -> Verdict {
         dropped,
         posted,
         emphasis_missed,
+        fell_back: 0,
     }
 }
 
@@ -306,7 +309,11 @@ fn claims_hold(sentence: &Sentence, outcomes: &[super::outcome::Outcome]) -> boo
     // A sentence says an outcome, in plain words: never the record's line
     // cut short ("Cart endpoints in") nor its facts as a list.
     let said = super::outcome::claims(&sentence.text);
-    if said.is_empty() || sentence.text.contains(';') {
+    // Nor the prompt's own words ("(records 1, 2)").
+    if said.is_empty()
+        || sentence.text.contains(';')
+        || sentence.text.to_lowercase().contains("record")
+    {
         return false;
     }
     let claims_ok = said

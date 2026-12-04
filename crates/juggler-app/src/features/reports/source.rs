@@ -46,9 +46,8 @@ pub struct BotReportInfo {
     pub cites: Vec<ReportCite>,
     /// "Checked against N records".
     pub records_checked: u32,
-    /// The model whose own wording it shows (D-157's attribution); none
-    /// when every shown sentence is as code wrote it (AI Juggler's own
-    /// summary, not labelled Written by AI).
+    /// The model that wrote it: shown inside the expansion as plain
+    /// information (D-172: no "Written by AI" label).
     #[serde(default)]
     #[ts(optional = nullable)]
     pub model: Option<String>,

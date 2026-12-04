@@ -217,10 +217,8 @@ impl Outcome {
     #[must_use]
     pub fn holds(&self, claim: Claim) -> bool {
         match claim {
-            Claim::Finished => {
-                matches!(self.state.as_str(), "finished" | "stopped")
-                    || self.task == Some(TaskState::Done)
-            }
+            // "Finished" is the session's own state, never a task it closed.
+            Claim::Finished => matches!(self.state.as_str(), "finished" | "stopped"),
             Claim::Failed => self.state == "failed" || self.failed.is_some(),
             Claim::Passed => self.passed.is_some(),
             Claim::Asks => self.state == "asks",

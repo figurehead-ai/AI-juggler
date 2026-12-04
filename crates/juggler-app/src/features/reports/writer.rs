@@ -146,6 +146,9 @@ fn drafted(
             Drafted::Failed(code) => return Err((code, tries)),
         };
         let mut verdict = check::check(&draft.sentences, rules);
+        if !draft.fallbacks.is_empty() {
+            verdict = fall_back(&draft, &verdict, rules);
+        }
         // §5.3: more than half dropped, by either check, posts nothing.
         let total = draft.sentences.len() + draft.unchecked;
         if (verdict.dropped.len() + draft.unchecked) * 2 > total {
@@ -159,6 +162,26 @@ fn drafted(
         }
     }
     Ok((tries, last))
+}
+
+/// D-172: each sentence that failed the check replaced by its draft line
+/// (true of its records by construction), then the whole checked again.
+fn fall_back(draft: &Draft, verdict: &Verdict, rules: &Rules<'_>) -> Verdict {
+    let merged: Vec<check::Sentence> = draft
+        .sentences
+        .iter()
+        .enumerate()
+        .map(|(at, sentence)| {
+            let failed = verdict.dropped.iter().any(|(d, _)| *d == at);
+            match draft.fallbacks.get(at) {
+                Some(line) if failed => line.clone(),
+                _ => sentence.clone(),
+            }
+        })
+        .collect();
+    let mut again = check::check(&merged, rules);
+    again.fell_back = verdict.dropped.len();
+    again
 }
 
 /// Why the last draft didn't pass, as codes for the log.
@@ -202,12 +225,7 @@ fn post(
                 cites: &json(&cites),
                 digest_subject: seed.digest_subject.as_deref(),
                 records_checked: i64::from(draft.records_checked),
-                // "Written by AI" only when a shown sentence is the
-                // model's own wording.
-                engine: draft
-                    .model
-                    .as_deref()
-                    .filter(|_| draft.ai_worded(&verdict.kept)),
+                engine: draft.model.as_deref(),
                 prefs_rev: None,
                 has_agent_words: draft.has_agent_words,
                 now_ms,
@@ -221,7 +239,7 @@ fn post(
                 "kept": verdict.kept.len(),
                 "dropped": verdict.dropped.len(),
                 "drop_codes": verdict.dropped.iter().map(|(_, why)| why.code()).collect::<Vec<_>>(),
-                "ai_worded": draft.ai_worded(&verdict.kept),
+                "fell_back": verdict.fell_back,
             }),
             now_ms,
         );

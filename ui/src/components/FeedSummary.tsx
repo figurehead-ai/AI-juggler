@@ -19,7 +19,7 @@ import { feedLine, feedLineWrong, onFeedLine, type FeedLineInfo } from "../lib/i
 import type { ReviewAsk } from "../lib/ipc/turn-review";
 import { REVIEW } from "../lib/review-words";
 import { onceByTurn } from "../lib/turn-asks";
-import { AiTag, useNear } from "./TurnReview";
+import { useNear } from "./TurnReview";
 import { ClampedQuote } from "./ClampedQuote";
 
 /** AJ-E805 R3: a turn's summary, asked once (an answer saying why there
@@ -53,7 +53,6 @@ function Line({ info, inline = false }: { info: FeedLineInfo; inline?: boolean }
     <div className="mb-2 flex flex-col gap-1.5" data-testid="feed-summary">
       {!inline && (
         <p className="flex items-baseline gap-2 text-body text-ink">
-          <AiTag />
           <span data-testid="feed-summary-line">{info.line}</span>
         </p>
       )}

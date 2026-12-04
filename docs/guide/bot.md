@@ -57,7 +57,7 @@ An answer has at most three rows:
 
 1. **The answer.** Each session, task, pool or account it names is a link
    to its page.
-2. **One status line,** small, such as "AI · checked · looked at 4 pools ·
+2. **One status line,** small, such as "✓ checked · looked at 4 pools ·
    1.8 s". Click it for the details: which model wrote the answer, the
    records it checked, the steps Bot took, and **This is wrong**. While
    Bot works, its steps show here as they happen, then fold away.

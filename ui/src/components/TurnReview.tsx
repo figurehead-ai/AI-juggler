@@ -79,10 +79,6 @@ function Row({ label, children, testId }: { label: string; children: ReactNode; 
   );
 }
 
-export function AiTag(): JSX.Element {
-  return <span className="shrink-0 rounded-[5px] bg-accent-soft px-1.5 text-label font-semibold text-accent-hi">{REVIEW.aiTag}</span>;
-}
-
 function Files({ review }: { review: TurnReviewInfo }): JSX.Element {
   return (
     <ul className="flex flex-col gap-1">
@@ -99,7 +95,6 @@ function Files({ review }: { review: TurnReviewInfo }): JSX.Element {
           )}
           {file.about && (
             <span className="col-span-2 mb-0.5 flex items-baseline gap-1.5 text-meta text-muted" data-testid="turn-review-about">
-              <AiTag />
               {file.about}
             </span>
           )}
@@ -123,7 +118,6 @@ function AiFoot({ review, quote }: { review: TurnReviewInfo; quote: boolean }): 
   return (
     <div className="flex flex-col gap-2 border-t border-divider pt-2" data-testid="turn-review-ai">
       <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-label text-faint">
-        <AiTag />
         <span>{REVIEW.aiBy(ai.model)}</span>
         <span className="flex-1" />
         {quote && ai.source && (
@@ -158,7 +152,6 @@ function AiFoot({ review, quote }: { review: TurnReviewInfo; quote: boolean }): 
 function Writing({ model }: { model: string | null }): JSX.Element {
   return (
     <output className="flex items-center gap-2 border-t border-divider pt-2 text-label text-faint" data-testid="turn-review-writing">
-      <AiTag />
       <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-accent motion-safe:animate-pulse" />
       <span>{REVIEW.writing(model)}</span>
     </output>
@@ -180,7 +173,6 @@ function Panel({ review, quote, writing }: { review: TurnReviewInfo; quote: bool
         {review.ai?.risk && <span className="text-muted"> · {REVIEW.aiRisk(review.ai.risk)}</span>}
         {review.ai?.risk_reason && (
           <span className="mt-0.5 flex items-baseline gap-1.5 text-muted" data-testid="turn-review-risk-reason">
-            <AiTag />
             {review.ai.risk_reason}
           </span>
         )}

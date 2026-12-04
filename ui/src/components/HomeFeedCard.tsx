@@ -30,7 +30,7 @@ import { ownPost } from "./HomeFeedOwnPost";
 import { PrActions } from "./HomeFeedShipped";
 import { POST, PostAttachment, PostAvatar, PostThread, Story } from "./HomeFeedParts";
 import { GestureBar, WhyPanel } from "./HomeFeedGestures";
-import { AiTag, TurnReview } from "./TurnReview";
+import { TurnReview } from "./TurnReview";
 import { FeedSummary } from "./FeedSummary";
 import { exactWhen, feedWhen, rollupSentence, said, sentence } from "../lib/feed-words";
 import { attachmentOf, changesOf, excerptOf, postAuthor, story, type Attachment, type PostAuthor, type StoryPart } from "../lib/feed-story";
@@ -140,13 +140,13 @@ function headOf(card: FeedCard, post: FeedItemInfo, view: { parts: StoryPart[]; 
 }
 
 /** A post's sentence: its story, or (AJ-E3705 Part B, D-157) the AI
- * summary's line in its lead's place, tagged AI, then the facts and the
- * status, which stay code's. */
+ * summary's line in its lead's place (D-172: no AI tag), then the facts
+ * and the status, which stay code's. */
 function Sentence({ parts, ai, single, rest, onOpen, onPool, onItem }: { parts: readonly StoryPart[]; ai: string | null; single: boolean; rest: readonly StoryPart[]; onOpen: () => void; onPool: () => void; onItem: (item: FeedItemInfo) => void }): JSX.Element {
   if (ai === null || !single) return <Story parts={parts} onOpen={onOpen} onPool={onPool} onItem={onItem} />;
   return (
     <>
-      <AiTag /> <span data-testid="feed-summary-line">{ai}</span>
+      <span data-testid="feed-summary-line">{ai}</span>
       {/[.!?…”]$/u.test(ai) ? "" : "."}
       <Story parts={rest} onOpen={onOpen} onPool={onPool} />
     </>

@@ -8,8 +8,9 @@ a watch from what you ask Bot. These are **on by
 default** wherever a model can run them, and each can be switched off on
 its own. Everything runs on this Mac: nothing you write is sent anywhere.
 
-Whatever a model writes is tagged **AI**. If a line is wrong, mark it with
-**This is wrong** beside it. Your marks stay on this Mac; they never leave
+Bot and the summaries are AI, so their words carry no extra label; the
+model that wrote them is named in their details. If a line is wrong, mark
+it with **This is wrong** beside it. Your marks stay on this Mac; they never leave
 it.
 
 Open **Settings › AI › Models** to see which model AI Juggler recommends

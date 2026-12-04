@@ -7,8 +7,8 @@
  *   records-only answer in its place.
  * - **Search** (AJ-E3805 R4, D-144): when the look-ups found nothing,
  *   finding records yourself is Search's (⌘K), one click away.
- * - **Details** (0.5.5 J23: inside the answer's status line, after
- *   "Written by AI"): the model, tokens in and out (the engine's own
+ * - **Details** (0.5.5 J23: inside the answer's status line, its first
+ *   line; D-172: no "Written by AI" label): the model, tokens in and out (the engine's own
  *   counts; an estimate says "≈ … est.") and how long it took; the
  *   records it rested on are the status line's own.
  */

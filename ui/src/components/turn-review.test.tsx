@@ -120,14 +120,14 @@ describe("AJ-E3820 R2 — the Beta's lines", () => {
     fireEvent.click(toggle);
     await waitFor(() => expect(screen.getByTestId("turn-review").getAttribute("data-ai")).toBe("yes"));
     expect(screen.getAllByTestId("turn-review-about").map((a) => a.textContent)).toEqual([
-      "AIswitched the dunnock export to stream rows",
-      "AIthe writer now takes rows one at a time",
+      "switched the dunnock export to stream rows",
+      "the writer now takes rows one at a time",
     ]);
     const foot = screen.getByTestId("turn-review-ai");
     expect(foot.textContent).toContain("Lines by Apple’s on-device model");
-    // D-157: tagged AI, never Beta.
+    // D-172: no AI tag, never Beta.
     expect(foot.textContent).not.toContain("Beta");
-    expect(within(foot).getAllByText("AI").length).toBeGreaterThan(0);
+    expect(within(foot).queryByText("AI")).toBeNull();
     fireEvent.click(within(foot).getByTestId("turn-review-source-toggle"));
     expect(screen.getByTestId("turn-review-source").textContent).toContain("Switched the dunnock export to stream rows instead of building one big list");
     fireEvent.click(within(foot).getByTestId("turn-review-wrong"));
@@ -146,7 +146,7 @@ describe("AJ-E3820 R2 — the Beta's lines", () => {
     fireEvent.click(await screen.findByTestId("turn-review-toggle"));
     // The facts are there at once; the cue says the lines are coming.
     expect(screen.getByTestId("turn-review-changed")).toBeTruthy();
-    expect(screen.getByTestId("turn-review-writing").textContent).toBe("AIApple’s on-device model is writing lines on this turn…");
+    expect(screen.getByTestId("turn-review-writing").textContent).toBe("Apple’s on-device model is writing lines on this turn…");
     await waitFor(() => expect(screen.getAllByTestId("turn-review-about")).toHaveLength(2));
     expect(screen.queryByTestId("turn-review-writing")).toBeNull();
     cleanup();

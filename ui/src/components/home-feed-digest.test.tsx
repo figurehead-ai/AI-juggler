@@ -183,7 +183,8 @@ describe("D-157 — a digest line the model wrote", () => {
     );
     const [first, second] = getAllByTestId("digest-line");
     const tagged = within(first!).getByTestId("digest-line-ai");
-    expect(tagged.textContent).toContain("AI");
+    // D-172: no AI tag; the model's line is plain.
+    expect(within(tagged).queryByText("AI")).toBeNull();
     expect(tagged.textContent).toContain("Added a flush after the final batch, 14 passed");
     expect(tagged.textContent).not.toContain("Beta");
     expect(within(second!).queryByTestId("digest-line-ai")).toBeNull();

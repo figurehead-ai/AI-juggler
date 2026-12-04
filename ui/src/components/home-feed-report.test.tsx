@@ -73,19 +73,7 @@ describe("a Bot report", () => {
     expect(words.lastElementChild?.getAttribute("data-testid")).toBe("report-working");
   });
 
-  it("a post whose sentences are all code's is AI Juggler's own summary: no AI label, This is wrong kept", () => {
-    draw(report({ model: null }));
-    const status = screen.getByTestId("report-status");
-    expect(status.textContent).not.toContain(REPORT.ai);
-    fireEvent.click(status);
-    const made = screen.getByTestId("report-made");
-    expect(made.textContent).toContain(REPORT.ownSummary);
-    expect(made.textContent).not.toContain("Written by AI");
-    expect(within(made).getAllByTestId("report-wrong")).toHaveLength(2);
-    expect(screen.getByTestId("report-actions")).toBeTruthy();
-  });
-
-  it("row 2: one status line; open, Written by AI, the records checked and This is wrong per sentence", () => {
+  it("row 2: one status line, no AI label (D-172); open, the model as plain information, the records checked and This is wrong per sentence", () => {
     draw(report());
     const status = screen.getByTestId("report-status");
     expect(status.getAttribute("aria-expanded")).toBe("false");
@@ -93,7 +81,9 @@ describe("a Bot report", () => {
     expect(screen.queryByTestId("report-made")).toBeNull();
     fireEvent.click(status);
     const made = screen.getByTestId("report-made");
-    expect(made.textContent).toContain(REPORT.writtenBy("Apple on-device"));
+    expect(status.textContent).not.toMatch(/\bAI\b/);
+    expect(screen.getByTestId("report-model").textContent).toBe("Apple on-device");
+    expect(made.textContent).not.toContain("Written by AI");
     expect(made.textContent).toContain(REPORT.checkedAgainst(3));
     const wrong = within(made).getAllByTestId("report-wrong");
     expect(wrong).toHaveLength(2);

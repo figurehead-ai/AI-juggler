@@ -1,7 +1,7 @@
 /**
  * AJ-E3806, D-131 — a written answer's parts. 0.5.5 J23: the words are
  * row 1 (each sentence with its numbered citations, no card around
- * them); "Written by AI", Copy, "How this was made" (the AI, on this Mac,
+ * them); the model line, Copy, "How this was made" (the model, on this Mac,
  * the check) and This is wrong live inside the answer's one status line
  * (`BotStatus.tsx`). AJ-E1548 #2: marked wrong, the words collapse to one
  * line saying Bot won't use it, with Undo and Ask again (the same

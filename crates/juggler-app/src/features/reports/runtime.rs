@@ -156,7 +156,7 @@ impl Drafter for AgentDrafter<'_> {
                 has_agent_words,
                 job_id: None,
                 unchecked: 0,
-                code: Vec::new(),
+                fallbacks: Vec::new(),
             }),
             // The loop's own check refused it twice: nothing to show.
             Outcome::Unchecked(_) => Drafted::Draft(Draft::default()),

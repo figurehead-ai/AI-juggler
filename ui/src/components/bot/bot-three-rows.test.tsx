@@ -96,7 +96,7 @@ describe("an answer's three rows (J23)", () => {
     show([answered()]);
     const answer = await screen.findByTestId("bot-answer");
     // Its headline is its name, the dots read as pauses.
-    const toggle = within(answer).getByRole("button", { name: "About this answer: AI, checked, 16 records, 3 steps, 1.8 s" });
+    const toggle = within(answer).getByRole("button", { name: "About this answer: checked, 16 records, 3 steps, 1.8 s" });
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
     // Nothing else stacks under the words while it is folded.
     for (const gone of ["bot-details", "bot-looked", "bot-search-pointer", "bot-usage", "bot-how-made", "bot-wrong", "bot-cites", "bot-steps"]) expect(screen.queryByTestId(gone)).toBeNull();
@@ -107,7 +107,7 @@ describe("an answer's three rows (J23)", () => {
     expect(runSteps).not.toHaveBeenCalled();
   });
 
-  it("expanded: Written by AI, Checked against N with its citations, the finished steps, Looked at, the topic, Search, This is wrong, Copy and How this was made; focus stays on the headline", async () => {
+  it("expanded: the model line, Checked against N with its citations, the finished steps, Looked at, the topic, Search, This is wrong, Copy and How this was made; focus stays on the headline", async () => {
     show([answered()], { usage: { answers: 1, tokens_in: { n: 1600, estimated: true }, tokens_out: { n: 100, estimated: true }, latest: DETAILS } });
     const user = userEvent.setup();
     const toggle = await screen.findByTestId("bot-status-toggle");
@@ -117,7 +117,9 @@ describe("an answer's three rows (J23)", () => {
     expect(document.activeElement).toBe(toggle);
     const inside = screen.getByTestId("bot-status-inside");
     expect(document.getElementById(toggle.getAttribute("aria-controls")!)?.contains(inside)).toBe(true);
-    expect(inside.textContent).toContain("Written by AI Apple’s built-in AI · 3.2k in · 142 out · 1.8 s");
+    // D-172: the model as plain information, no "Written by AI" label.
+    expect(screen.getByTestId("bot-model").textContent).toBe("Apple’s built-in AI · 3.2k in · 142 out · 1.8 s");
+    expect(inside.textContent).not.toContain("Written by AI");
     expect(screen.getByTestId("bot-checked").textContent).toContain("Checked against 16 records every name and number; it cites 2");
     expect(within(screen.getByRole("list", { name: "Records it cites" })).getAllByRole("button").map((b) => b.textContent)).toEqual(["1Fix the login redirect", "2Draft the settings page"]);
     // The run's finished steps, read when opened: what read or delegated.

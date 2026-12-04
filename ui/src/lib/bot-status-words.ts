@@ -1,6 +1,6 @@
 /**
  * 0.5.5 J23 — the words of an answer's one status line (row 2): its
- * headline ("AI · checked · 16 records · 5 steps · 21 s"), the lines
+ * headline ("✓ checked · 16 records · 5 steps · 21 s"; D-172: no AI mark), the lines
  * inside it, and a run's finished steps. Code's words from the turn's own
  * fields and the run's step lines (ADR-0040 §10), never model text.
  */
@@ -12,7 +12,8 @@ import type { BotTurnInfo } from "../types/generated/BotTurnInfo";
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-/** Whether the AI wrote the answer's words (written or Bot's own). */
+/** Whether a model wrote the answer's words (written or Bot's own): its
+ * model line shows inside the status line. */
 export function byAi(turn: BotTurnInfo): boolean {
   return turn.outcome === "general" || (turn.outcome === "answered" && turn.written !== null);
 }
@@ -40,8 +41,8 @@ function lookedShort(turn: BotTurnInfo, now: number): string {
   return cut > 0 ? words.slice(0, cut) : words;
 }
 
-/** The headline's parts after the AI mark and "checked": what it rested
- * on, then how long it took. */
+/** The headline's parts after "checked": what it rested on, then how
+ * long it took. */
 export function headlineParts(turn: BotTurnInfo, now: number): string[] {
   const parts: string[] = [];
   if (turn.looked.reach === "run") {
@@ -56,12 +57,9 @@ export function headlineParts(turn: BotTurnInfo, now: number): string[] {
 }
 
 export const STATUS = {
-  /** The headline's mark for an answer the AI wrote. */
-  ai: "AI",
   checked: "checked",
   /** The expander's name before its headline, for screen readers. */
   about: "About this answer:",
-  written: "Written by AI",
   checkedAgainst: (n: number) => `Checked against ${plural(n, "record")}`,
   checkedRest: (cites: number) => `every name and number; it cites ${cites}`,
   cites: "Records it cites",

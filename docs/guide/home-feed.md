@@ -24,8 +24,8 @@ happened, then its actions. Posts sit on the page itself, divided by thin
 lines, on a darker reading surface in dark mode so long text is easy to
 read.
 
-- **A finished turn** says what the session did, in a line written by AI
-  where this Mac can run it, tagged **AI**. **Show its words** shows the
+- **A finished turn** says what the session did, in a line a model writes
+  where this Mac can run it. **Show its words** shows the
   agent's own reply. A turn that changed files lists them with the lines
   added and removed; the folded **Turn review** says what changed in each.
 - **Commits and pull requests:** a turn that committed or opened a pull
@@ -50,7 +50,7 @@ Hover a post, or move to it with **J** and **K**:
 - **Follow:** a [watch](watches.md) on what the post is about, for what it
   can report. **Following** opens its watches.
 - **Ask Bot:** opens [Bot](bot.md) about this post.
-- **This is wrong** beside a line written by AI tells AI Juggler so. Your
+- **This is wrong** beside a line a model wrote tells AI Juggler so. Your
   mark stays on this Mac.
 
 ## Filters
@@ -99,12 +99,17 @@ important), and at most 12 a day. No reports are written in your quiet
 hours or while you're away: the first one after covers the whole time.
 
 **What a report says:** first what needs you, in AI Juggler's own words
-("web-app asks you: which migration to keep"). Then up to three sentences
-by Bot, each linked to the records it rests on. **Show more** has a line
-per project. "Checked against 23 records" at its foot opens what Bot
-read. A report is tagged **Written by AI**, and a sentence that doesn't
-match your records is left out. If too little passes, no report is posted:
-a quiet line says "No report for 1:00 PM · what happened is under All".
+("web-app asks you: which migration to keep"). Then Bot's sentences, each
+linked to the records it rests on: what finished and how its tests went,
+what moved forward, what needs you. A report at 9, 1 and 6 opens with the
+totals since the last one, then a line per project, then a line when an
+account is out or low. Sessions that are only still working get one line
+("3 sessions still working"), and a report with nothing new isn't posted.
+Every name, number and state Bot writes is checked against your records;
+a sentence that doesn't match is said in AI Juggler's own words instead.
+Its status line ("✓ checked · 23 records") opens what Bot read and the
+model that wrote it. If a report can't be checked at all, a quiet line
+says "No report for 1:00 PM · what happened is under All".
 
 **Its actions:** **Useful**, **Not useful**, **Less like this**, **Pin**
 (keeps it on top of Bot reports until you unpin it), **This is wrong** on

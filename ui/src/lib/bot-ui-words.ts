@@ -74,8 +74,8 @@ export const WORDS = {
   clear: "Clear the conversation…",
   clearHint: `Deletes it from ${THIS_MACHINE_IN_TEXT}`,
   settingsAi: "Settings › AI",
-  // The written answer (D-157: tagged AI, never Beta).
-  writtenLabel: "Written by AI",
+  // The written answer's region name (D-172: no "Written by AI" label).
+  writtenLabel: "Bot’s answer",
   howMade: "How this was made",
   madeBy: (model: string) => `Written by ${model}, on ${THIS_MACHINE_IN_TEXT}. Nothing was sent anywhere.`,
   madeCheck: (n: number) => `Every name, number and state in it was found in ${n === 1 ? "record 1" : `records 1–${n}`}. An answer that fails this check is never shown: Bot says it doesn’t know, with the records it checked.`,

@@ -26,7 +26,6 @@
  */
 import { useState, type JSX } from "react";
 import { CliAppMark } from "./PlaceMarks";
-import { AiTag } from "./TurnReview";
 import { REVIEW } from "../lib/review-words";
 import { digestLineWrong } from "../lib/ipc/digest-line";
 import { IconJuggler } from "./icons";
@@ -70,7 +69,7 @@ function Picked({ digest, line }: { digest: string; line: DigestLineInfo & { pic
   return (
     <span data-testid="digest-line-ai">
       <span className="text-muted"> · </span>
-      <AiTag /> <span className="text-muted">{line.picked}</span>{" "}
+      <span className="text-muted">{line.picked}</span>{" "}
       {wrong ? (
         <output data-testid="digest-line-wrong-kept" className="text-label text-faint">
           {REVIEW.wrongKept}{" "}

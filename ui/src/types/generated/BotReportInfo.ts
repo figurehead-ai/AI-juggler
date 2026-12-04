@@ -45,9 +45,8 @@ cites: Array<ReportCite>,
  */
 records_checked: number, 
 /**
- * The model whose own wording it shows (D-157's attribution); none
- * when every shown sentence is as code wrote it (AI Juggler's own
- * summary, not labelled Written by AI).
+ * The model that wrote it: shown inside the expansion as plain
+ * information (D-172: no "Written by AI" label).
  */
 model?: string | null, 
 /**

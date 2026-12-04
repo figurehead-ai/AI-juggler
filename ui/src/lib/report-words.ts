@@ -2,8 +2,8 @@
  * ADR-0042 §10.1 — a Bot report's words: its head ("Morning report"), the
  * code-written needs lines, the status line's headline, its folded parts,
  * the reactions and the gap line. D-168: nothing says how or whether
- * anything was tested; "Written by AI", "This is wrong" and "Checked
- * against N records" describe the post itself.
+ * anything was tested; "This is wrong" and "Checked against N records"
+ * describe the post itself. D-172: no "Written by AI" or "AI" label.
  */
 import type { BotReportInfo } from "../types/generated/BotReportInfo";
 import type { NeedLine } from "../types/generated/NeedLine";
@@ -54,11 +54,8 @@ export function whyNow(report: Pick<BotReportInfo, "trigger">): string {
 
 export const REPORT = {
   bot: "Bot",
-  ai: "AI",
   checked: "checked",
   records: (n: number) => (n === 1 ? "1 record" : `${n} records`),
-  writtenBy: (model: string | null | undefined) => (model ? `Written by AI with ${model}` : "Written by AI"),
-  ownSummary: "Summed up by AI Juggler from the records",
   checkedAgainst: (n: number) => `Checked against ${n === 1 ? "1 record" : `${n} records`}`,
   wrong: "This is wrong",
   wrongSaid: "Marked wrong · Undo",

@@ -1,13 +1,19 @@
 #!/usr/bin/env python3
-"""No UI or guide text says how, where or whether something was tested (D-168).
+"""No UI or guide text says how, where or whether something was tested
+(D-168), nor labels words as AI's (D-172).
 
 D-168 (the maintainer, 2026-12-03): Nightly and Beta users know the app
 is still being finished; a line such as "Tested on sample work, not on
 real messages yet" or "not tested with AI Juggler yet" reads as fine
 print and costs their confidence. Words that describe the thing itself
-stay ("Written by AI", "This is wrong", "estimate", "as of …", "not
-measured yet", a plain Beta tag, real errors and limits). What isn't
-ready stays hidden or behind Beta (D-127) without saying why.
+stay ("This is wrong", "estimate", "as of …", "not measured yet", a
+plain Beta tag, real errors and limits). What isn't ready stays hidden or
+behind Beta (D-127) without saying why.
+
+D-172 (the maintainer, 2026-12-04): Bot is a bot and AI Juggler manages
+AI agents, so every Bot answer, report, feed summary and digest line is
+AI's by what it is: no text says "Written by AI" or "AI-written" (any
+case). The model is named as plain information instead.
 
 Fails on "tested" / "untested", "sample work" or "real messages" (any
 case, as whole words: `not_tested`, `isTested` and "attested" are not
@@ -42,6 +48,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 WORDS = re.compile(r"\b(?:un)?tested\b|\bsample work\b|\breal messages\b", re.IGNORECASE)
+# D-172: words labelled as AI's.
+AI_LABEL = re.compile(r"\bwritten by ai\b|\bai-written\b", re.IGNORECASE)
+RULES = (
+    (WORDS, "D-168: no UI or guide text says how, where or whether something was tested"),
+    (AI_LABEL, "D-172: no \"Written by AI\" or \"AI-written\" label; name the model as plain information"),
+)
 IDENTIFIER = re.compile(r"^[a-z][a-z0-9_]*$")
 TEST_DIRS = {"test", "tests", "__tests__"}
 REMOTE_FILES = (
@@ -211,8 +223,8 @@ def json_strings(value: object, key: str = "") -> list[str]:
 # ------------------------------------------------------------------ scanning
 
 
-def hits_in(path: str, text: str) -> list[tuple[int, str]]:
-    """(line, text) for each piece of user-facing text that says it."""
+def hits_in(path: str, text: str, words: re.Pattern[str] = WORDS) -> list[tuple[int, str]]:
+    """(line, text) for each piece of user-facing text that says `words`."""
     pieces: list[tuple[int, str]] = []
     if path.endswith((".ts", ".tsx")):
         strings, code = lex(text)
@@ -225,7 +237,7 @@ def hits_in(path: str, text: str) -> list[tuple[int, str]]:
         except ValueError:
             return [(0, "not valid JSON")]
         for s in json_strings(data):
-            if WORDS.search(s):
+            if words.search(s):
                 ln = next((k + 1 for k, row in enumerate(text.splitlines()) if s[:40] in row), 0)
                 pieces.append((ln, s))
     elif path.endswith(".md"):
@@ -238,7 +250,7 @@ def hits_in(path: str, text: str) -> list[tuple[int, str]]:
                 pieces.append((k, row))
     found = []
     for ln, piece in pieces:
-        if not WORDS.search(piece):
+        if not words.search(piece):
             continue
         if any(p == path and phrase in piece for (p, phrase) in ALLOWED):
             continue
@@ -269,8 +281,10 @@ def scanned(root: Path) -> list[str]:
 def scan(root: Path) -> list[str]:
     out = []
     for rel in scanned(root):
-        for ln, piece in hits_in(rel, (root / rel).read_text(encoding="utf-8")):
-            out.append(f"{rel}:{ln}: {piece.strip()[:140]}")
+        text = (root / rel).read_text(encoding="utf-8")
+        for words, why in RULES:
+            for ln, piece in hits_in(rel, text, words):
+                out.append(f"{rel}:{ln}: {piece.strip()[:140]} ({why})")
     return out
 
 
@@ -321,13 +335,32 @@ def selftest() -> int:
     for path, text in good:
         if hits_in(path, text):
             failed.append(f"false hit: {path}: {text!r} -> {hits_in(path, text)}")
+    label_bad = [
+        ("a.ts", 'export const W = { written: "Written by AI" };'),
+        ("a.ts", "const by = (m: string) => `Written by AI with ${m}`;"),
+        ("a.tsx", "<p>\n  An AI-written summary of the turn.\n</p>"),
+        ("a.json", '{"label": "written by AI"}'),
+        ("a.md", "A report is tagged **Written by AI**."),
+    ]
+    label_good = [
+        ("a.ts", '// D-172: no "Written by AI" label (a comment).\nconst a = 1;'),
+        ("a.ts", 'const made = (m: string) => `Written by ${m}, on this Mac.`;'),
+        ("a.ts", 'const n = "Apple’s on-device model";'),
+        ("a.md", "The model that wrote it is named in its details."),
+    ]
+    for path, text in label_bad:
+        if not hits_in(path, text, AI_LABEL):
+            failed.append(f"missed label: {path}: {text!r}")
+    for path, text in label_good:
+        if hits_in(path, text, AI_LABEL):
+            failed.append(f"false label hit: {path}: {text!r}")
     ALLOWED[("a.ts", "no test run mentioned")] = "selftest"
     if hits_in("a.ts", 'const why = "untested: no test run mentioned";'):
         failed.append("an allowed phrase was flagged")
     del ALLOWED[("a.ts", "no test run mentioned")]
     for line in failed:
         print(f"FAIL: {line}")
-    print(f"testing_provenance_lint selftest: {'ok' if not failed else f'{len(failed)} failed'} ({len(bad)} bad, {len(good)} good samples)")
+    print(f"testing_provenance_lint selftest: {'ok' if not failed else f'{len(failed)} failed'} ({len(bad) + len(label_bad)} bad, {len(good) + len(label_good)} good samples)")
     return 1 if failed else 0
 
 
@@ -337,12 +370,12 @@ def main() -> int:
     found = scan(ROOT)
     stale = stale_allowed(ROOT)
     for site in found:
-        print(f"{site} (D-168: no UI or guide text says how, where or whether something was tested)")
+        print(site)
     for entry in stale:
         print(f"stale allowlist entry: {entry}")
     if found or stale:
         return 1
-    print(f"testing_provenance_lint: no testing provenance in {len(scanned(ROOT))} UI, guide and model-note files")
+    print(f"testing_provenance_lint: no testing provenance and no AI label in {len(scanned(ROOT))} UI, guide and model-note files")
     return 0
 
 

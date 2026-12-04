@@ -8,16 +8,16 @@ use super::*;
 use crate::features::reports::check::Sentence;
 use crate::features::reports::writer::{Draft, Drafted};
 
-/// A drafter that writes one sentence a record, true of it by
-/// construction (the triggers and the delta are what is tested here).
+/// A drafter that writes each draft line as it stands: true of its
+/// records by construction (the triggers and the delta are what is tested
+/// here).
 pub(crate) struct Example;
 
 impl Drafter for Example {
     fn draft(&self, seed: &Seed, _told: Option<&str>) -> Drafted {
         let news = crate::features::reports::single::records(seed);
-        if crate::features::reports::outline::full(seed) {
-            let lines = crate::features::reports::outline::outline(seed, &news, &TimeZone::UTC);
-            let sentences = lines
+        let sentences: Vec<Sentence> =
+            crate::features::reports::single::lines(seed, &news, &TimeZone::UTC)
                 .into_iter()
                 .map(|(text, cites)| Sentence {
                     text,
@@ -27,23 +27,8 @@ impl Drafter for Example {
                         .collect(),
                 })
                 .collect();
-            return Drafted::Draft(Draft {
-                sentences,
-                records_checked: u32::try_from(news.len()).unwrap(),
-                ..Draft::default()
-            });
-        }
-        let sentences = news
-            .iter()
-            .filter_map(|(outcome, row)| {
-                Some(Sentence {
-                    text: crate::features::reports::single::sentence_of(outcome)?,
-                    rows: vec![row.clone()],
-                })
-            })
-            .take(seed.sentences)
-            .collect();
         Drafted::Draft(Draft {
+            fallbacks: sentences.clone(),
             sentences,
             records_checked: u32::try_from(news.len()).unwrap(),
             ..Draft::default()

@@ -45,7 +45,6 @@ export const REVIEW = {
   /** On the session page the reply is right above. */
   askedAbove: "its question is above",
   yes: "Yes",
-  aiTag: "AI",
   aiBy: (model: string) => `Lines by ${model}`,
   /** 0.5.2 G28: while the model's lines are written (after the facts). */
   writing: (model: string | null) => `${model ?? "The model"} is writing lines on this turn…`,

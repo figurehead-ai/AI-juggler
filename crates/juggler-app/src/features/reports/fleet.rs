@@ -489,7 +489,11 @@ pub fn gate(storage: &Storage, made: &[Made]) -> Vec<String> {
             let cite = cites.get(usize::try_from(*n).ok()?)?;
             m.seed.outcomes.iter().find(|o| o.id == cite.id)
         };
-        let finished = m.seed.news().iter().any(|o| o.holds(Claim::Finished));
+        let finished = m
+            .seed
+            .news()
+            .iter()
+            .any(|o| o.holds(Claim::Finished) || o.holds(Claim::Closed));
         // A time of day's report takes the full shape: its opening, a
         // line a project, the runway line.
         if super::outline::full(&m.seed) {
@@ -508,7 +512,7 @@ pub fn gate(storage: &Storage, made: &[Made]) -> Vec<String> {
             s.cites
                 .iter()
                 .filter_map(outcome)
-                .any(|o| o.holds(Claim::Finished))
+                .any(|o| o.holds(Claim::Finished) || o.holds(Claim::Closed))
                 && claims(&s.text)
                     .iter()
                     .any(|c| matches!(c, Claim::Finished | Claim::Closed | Claim::Passed))

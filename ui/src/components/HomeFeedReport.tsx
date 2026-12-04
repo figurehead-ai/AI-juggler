@@ -6,10 +6,11 @@
  * 1. **The report**: the needs lines in code's words ("web asks you"),
  *    then Bot's checked sentences, each record cited by a numbered link
  *    that opens it.
- * 2. **One status line** ("AI · ✓ checked · 6 records · your report
- *    time"), a button with `aria-expanded`; open, it holds Written by AI
- *    (the model), Checked against N records with the records, and This is
- *    wrong per sentence.
+ * 2. **One status line** ("✓ checked · 6 records · your report time";
+ *    D-172: no AI label, a Bot's words are AI's), a button with
+ *    `aria-expanded`; open, it holds the model as plain information,
+ *    Checked against N records with the records, and This is wrong per
+ *    sentence.
  * 3. **The reactions**: Useful, Not useful, Less like this, Pin.
  *
  * A report that couldn't be checked is never shown: its gap line stands
@@ -180,9 +181,6 @@ function Posted({ item, report, when, pos, rowKey, onOpen, seenRef }: {
         {/* Row 2: one status line; open, how the report was made. */}
         <button type="button" aria-expanded={open} aria-controls={panel} aria-label={REPORT.statusLabel} onClick={() => setOpen((was) => !was)} className="mt-0.5 inline-flex items-center gap-1.5 self-start rounded text-label text-muted outline-none hover:text-ink focus-visible:ring-1 focus-visible:ring-accent/60" data-testid="report-status">
           <FoldChevron open={open} />
-          {/* "AI" only when a shown sentence is the model's own wording. */}
-          {report.model && <span className="rounded bg-surface-2 px-1 text-[11px] font-medium text-ink-2">{REPORT.ai}</span>}
-          {report.model && <span aria-hidden="true">·</span>}
           <span className="inline-flex items-center gap-1"><IconCheckCircle width={12} height={12} className="text-success" />{REPORT.checked}</span>
           <span aria-hidden="true">·</span>
           <span>{REPORT.records(report.records_checked)}</span>
@@ -191,7 +189,7 @@ function Posted({ item, report, when, pos, rowKey, onOpen, seenRef }: {
         </button>
         {open && (
           <div id={panel} className="flex flex-col divide-y divide-line rounded-xl bg-surface-2 text-label text-ink-2" data-testid="report-made">
-            <p className="flex items-center gap-2 px-3 py-2">{report.model ? <IconSparkle width={14} height={14} /> : <IconBot width={14} height={14} />}{report.model ? REPORT.writtenBy(report.model) : REPORT.ownSummary}</p>
+            {report.model && <p className="flex items-center gap-2 px-3 py-2" data-testid="report-model"><IconSparkle width={14} height={14} />{report.model}</p>}
             <div className="flex flex-col gap-1 px-3 py-2">
               <p className="flex items-center gap-2"><IconCheckCircle width={14} height={14} />{REPORT.checkedAgainst(report.records_checked)}</p>
               <p className="flex flex-wrap gap-x-3 gap-y-1 pl-6">

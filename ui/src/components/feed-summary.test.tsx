@@ -55,7 +55,7 @@ describe("AJ-E3831 — the feed's AI summary on a finished turn's post", () => {
     const summary = screen.getByTestId("feed-summary");
     expect(summary.textContent).toContain("Summary by Apple's on-device model");
     expect(summary.textContent).not.toContain("Beta");
-    expect(within(summary).getAllByText("AI").length).toBeGreaterThan(0);
+    expect(within(summary).queryByText("AI")).toBeNull();
     expect(summary.textContent).toContain("This is wrong");
     expect(screen.queryByTestId("feed-summary-words")).toBeNull();
     fireEvent.click(screen.getByTestId("feed-summary-words-toggle"));
