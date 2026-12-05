@@ -241,6 +241,8 @@ read_routes! {
     "cost_rows_page" => async_result features::cost::commands::cost_rows_page(state; account: Option<String>, page: crate::paging::PageRequest);
     "pricing_catalog_info" => async_result features::pricing::commands::pricing_catalog_info(state);
     "usage_source_health" => async_result features::quota::commands::usage_source_health(state);
+    // 0.5.5 J26: limit hits no Account could be tied to, a page at a time.
+    "quota_unlinked_hits" => async_result features::quota::unlinked::quota_unlinked_hits(state; page: crate::paging::PageRequest);
     "reset_queue_list" => async_result features::reset_queue::commands::reset_queue_list(state);
     "this_mac" => async_result machine_health::this_mac(state);
     "machine_health" => async_result machine_health::machine_health(state);
@@ -395,6 +397,9 @@ read_routes! {
     "tasks_across_counts" => async_result features::tasks::commands::tasks_across_counts(state; filter: features::tasks::dto::TasksFilterInput);
     // AJ-E3824: Search's records (reads only, at most 8 rows).
     "bot_search" => async_result features::bot::search::bot_search(state; text: String);
+    // 0.5.5: what each report is set to, and what Bot has learned (settings reads).
+    "reports_prefs_get" => async_result features::reports::commands::reports_prefs_get(state);
+    "learning_get" => async_result features::learning::commands::learning_get(state);
     "tasks_project_counts" => async_result features::tasks::commands::tasks_project_counts(state; project_ids: Vec<String>, page: crate::paging::PageRequest);
     "tasks_plan" => async_result features::tasks::commands::tasks_plan(state; pool_id: String, page: crate::paging::PageRequest);
     "tasks_children" => async_result features::tasks::commands::tasks_children(state; pool_id: String, parent: String, page: crate::paging::PageRequest);
@@ -410,6 +415,18 @@ read_routes! {
 /// checks it).
 #[cfg(test)]
 pub const NOT_SERVED: &[(&str, &str)] = &[
+    (
+        "features::bot::job_list::bot_jobs_live",
+        "Bot's jobs as they run, read live from the app's own AI helper and its events (as ai_broker_status); the real window walks it",
+    ),
+    (
+        "features::bot::mention::bot_mention",
+        "the @ picker of Bot's message box, part of Bot's conversation, which stays in the app's window (ADR-0037 §9, as bot_find); the real window walks it",
+    ),
+    (
+        "features::bot::report_card::bot_report_rule",
+        "a rule Bot noticed, from Bot's memory, which stays in the app's window (ADR-0037 §9, as bot_memories); the real window walks it",
+    ),
     (
         "history::instance_replay_page",
         "a page of an ended session's conversation for Replay (0.5.5 J20): message text, which the bridge never serves (AJ-E2108, as conversations_earlier); the real window walks it",
