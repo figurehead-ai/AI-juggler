@@ -30,7 +30,9 @@ turn on **Search the words of every session** in Settings › Privacy:
   session the tool deletes leaves the index too.
 - **Turning it off deletes the index.**
 
-To start one, choose **New session** (⌘N). Pick the project folder, then
+## Start a session
+
+Choose **New session** (⌘N). Pick the project folder, then
 the app under **Which app?**. A project can have its own app (**Set its
 app…** in the project's menu). Otherwise new sessions use your default
 app, then the one you used last in that folder.

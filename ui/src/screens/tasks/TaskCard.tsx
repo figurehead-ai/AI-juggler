@@ -69,7 +69,10 @@ export function TaskCard({
   onSendBack,
   onOpenTask,
   onOpenProject,
+  rowKey,
 }: {
+  /** J20: its row's key in the column's window. */
+  rowKey?: string;
   row: TaskBoardRow;
   projectName: string | null;
   holderApp?: string | null;
@@ -101,6 +104,7 @@ export function TaskCard({
         "relative flex min-w-0 flex-col gap-1 rounded-lg px-3 py-2.5 transition-colors focus-within:ring-2 focus-within:ring-accent/60 " +
         (selected ? SELECTED_FILL : "bg-surface hover:bg-surface-2")
       }
+      data-row-key={rowKey}
       data-testid="task-card"
       data-status={task.status}
       data-level={taskLevel(task.status, need !== null)}

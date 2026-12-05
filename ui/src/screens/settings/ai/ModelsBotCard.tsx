@@ -28,6 +28,7 @@ import type { AiBrokerInfo } from "../../../lib/ipc/ai-broker";
 import type { AiEngineStatusInfo } from "../../../lib/ipc/ai-engine";
 import type { AiJobInfo } from "../../../lib/ipc/ai";
 import type { CatalogModel, ModelsCatalog, ModelsInfo } from "../../../lib/ipc/models";
+import { openBotMemories } from "../../../lib/bot-memory-focus";
 import { useClock } from "../../../lib/clock";
 import { agoWords, knownMs } from "../../../lib/time-words";
 import { IconAuto, IconPulse } from "./model-icons";
@@ -239,6 +240,17 @@ export function BotAiSection({
             <span className="tabular-nums">{today}</span>
           </p>
         )}
+        {/* AJ-E3819 R2: Bot's memory lives in one place, Bot's page; this
+            links there rather than holding a second list. */}
+        <p className="flex items-center gap-2 px-3 pt-0.5 pb-1 text-meta text-muted" data-testid="models-bot-memories">
+          <span aria-hidden="true" className="w-3.5 shrink-0" />
+          <span className="min-w-0">
+            <button type="button" className="rounded-md font-medium text-accent-hi outline-none hover:underline focus-visible:ring-2 focus-visible:ring-accent/60" onClick={openBotMemories}>
+              {BOT_AI.memories}
+            </button>
+            {` · ${BOT_AI.memoriesWhere}`}
+          </span>
+        </p>
       </div>
     </ModelsSection>
   );

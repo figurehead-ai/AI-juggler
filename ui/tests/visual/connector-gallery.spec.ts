@@ -230,7 +230,7 @@ for (const theme of ["dark", "light"] as const) {
     const sessions = page.getByTestId("canvas-desktop-session");
     await expect(sessions).toHaveCount(2);
     await expect(sessions.nth(0)).toHaveText("Active lately: Tidy the checkout testsMember · reads messages on its next turn");
-    await expect(page.locator(`[data-rule-ref="app:${WORK}"]`).getByTestId("canvas-rule-open")).toHaveText("1 open now · new ones in any project join");
+    await expect(page.locator(`[data-rule-ref="app:${WORK}"]`).getByTestId("canvas-rule-open")).toHaveText("1 session now · new ones in any project join");
     await expect(sessions.nth(1)).toHaveAttribute("data-member", "conversation:claude-work/outside-8");
     await axe(page, `sessions ${theme}`);
     await shoot(page, `sessions-1280x800-${theme}.png`);

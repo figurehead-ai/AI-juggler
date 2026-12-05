@@ -33,6 +33,7 @@ use super::{new_id, sha256_hex};
 use crate::commands::lock_storage_arc;
 use crate::error::{AppError, AppResult};
 use crate::features::agent_bridge::{DIR, own_dir, write_private};
+use crate::paging::{PageRequest, fetch_limit, page_by_seq};
 use crate::state::AppState;
 
 /// The docs' folder in the bridge's own folder.
@@ -40,7 +41,7 @@ pub const DOCS: &str = "docs";
 /// The most of a doc one read returns.
 pub const CHUNK: usize = 24 * 1024;
 /// A page of the doc list.
-const PAGE: u32 = 20;
+const PAGE: usize = 20;
 
 fn refuse(refusal: Refusal, words: impl Into<String>) -> Response {
     Response::refused(refusal, words)
@@ -216,19 +217,18 @@ fn store(
 /// # Errors
 ///
 /// Storage failures.
-pub fn list(state: &Arc<AppState>, pool_id: &str, cursor: Option<&str>) -> AppResult<DocsPage> {
-    let before = cursor
-        .and_then(|cursor| cursor.strip_prefix('d'))
-        .and_then(|seq| seq.parse::<i64>().ok());
+pub fn list(
+    state: &Arc<AppState>,
+    pool_id: &str,
+    page: Option<&PageRequest>,
+) -> AppResult<DocsPage> {
+    let (before, limit) = page.cloned().unwrap_or_default().before_seq(PAGE)?;
     let storage = lock_storage_arc(state)?;
-    let mut rows = storage.messages().docs(pool_id, before, PAGE + 1)?;
-    let next = (rows.len() > PAGE as usize).then(|| {
-        rows.truncate(PAGE as usize);
-        rows.last().map(|(seq, _)| format!("d{seq}"))
-    });
+    let rows = storage
+        .messages()
+        .docs(pool_id, before, fetch_limit(limit))?;
     Ok(DocsPage {
-        docs: rows.into_iter().map(|(_, doc)| info_of(doc)).collect(),
-        next: next.flatten(),
+        docs: page_by_seq(rows, limit, |(seq, _)| *seq, |(_, doc)| info_of(doc)),
     })
 }
 
@@ -267,14 +267,18 @@ pub(crate) fn read_for_agent(
     cursor: Option<&str>,
 ) -> Result<Value, Response> {
     let Some(doc) = doc else {
-        let page = list(state, &caller.pool_id, cursor)
+        let asked = PageRequest {
+            cursor: cursor.map(str::to_owned),
+            limit: None,
+        };
+        let page = list(state, &caller.pool_id, Some(&asked))
             .map_err(|_| refuse(Refusal::Bad, "AI Juggler couldn't read the documents."))?;
         return Ok(json!({
-            "docs": page.docs.iter().map(|doc| json!({
+            "docs": page.docs.items.iter().map(|doc| json!({
                 "doc": doc.id, "name": doc.name, "size_bytes": doc.size_bytes,
                 "shared_by": doc.shared_by, "at_ms": doc.at_ms,
             })).collect::<Vec<_>>(),
-            "next": page.next,
+            "next": page.docs.next_cursor,
         }));
     };
     let content = content(state, &caller.pool_id, doc).map_err(|_| {

@@ -6,12 +6,12 @@
  * what to click. Machine and system names come from the one seam
  * (`machine-words.ts`), so each OS sets them once.
  */
-import { MACHINE_WORD, SYSTEM_NAME, THIS_MACHINE, THIS_MACHINE_IN_TEXT } from "../../lib/machine-words";
+import { MACHINE_WORD, SYSTEM_MODEL, SYSTEM_NAME, THIS_MACHINE, THIS_MACHINE_IN_TEXT } from "../../lib/machine-words";
 import { gb } from "../../screens/settings/ai/models-words";
 import type { AppleSetup } from "./engine-setup-view";
 
-/** Apple's AI, by the name the guide gives it. */
-const APPLE_NAME = "Apple’s built-in AI";
+/** Apple's model, by its one name (`machine-words.ts`). */
+const APPLE_NAME = SYSTEM_MODEL;
 
 export const SETUP = {
   eyebrow: "Bot",
@@ -53,7 +53,7 @@ export const APPLE = {
     no_answer: "Couldn’t check: no answer",
     blocked: `AI Juggler’s helper was blocked by ${SYSTEM_NAME}`,
   } satisfies Record<AppleSetup, string>,
-  adopt: "Use Apple’s AI",
+  adopt: `Use ${APPLE_NAME}`,
   adoptLine: `Bot’s answers are written on ${THIS_MACHINE_IN_TEXT}, with nothing to download.`,
   open: "Open Apple Intelligence settings",
   steps: [
@@ -112,7 +112,7 @@ export const WHAT = {
   kept: (name: string | null, size: number | null) =>
     `${APPLE_NAME} is part of ${SYSTEM_NAME}.${name && size ? ` ${name} is one ${gb(size)} file in AI Juggler’s own folder on ${THIS_MACHINE_IN_TEXT}.` : ""}`,
   from: (name: string | null, maker: string | null, host: string | null) =>
-    `Apple’s comes with ${SYSTEM_NAME}.${name ? ` ${name} is made by ${maker ?? "its publisher"} and downloaded${host ? ` from ${host}` : ""}: the exact file we tested, checked before it’s used.` : ""}`,
+    `Apple’s comes with ${SYSTEM_NAME}.${name ? ` ${name} is made by ${maker ?? "its publisher"} and downloaded${host ? ` from ${host}` : ""}: the exact file AI Juggler lists, checked before it’s used.` : ""}`,
   private: `Nothing you ask leaves ${THIS_MACHINE_IN_TEXT}: neither AI sends your questions anywhere.`,
   remove: (name: string | null) =>
     `${name ? `Remove ${name} any time in Settings › AI › Models. ` : ""}${APPLE_NAME} goes when you turn Apple Intelligence off.`,
@@ -129,8 +129,8 @@ export const NO_AI = {
 /** 0.5.4 B9: the announced first check (Home's one-time card and the
  * wizard's Meet Bot step), in the coordinator's words. */
 export const FIRST_CHECK = {
-  title: `Use ${THIS_MACHINE_IN_TEXT}’s built-in AI`,
-  line: `AI Juggler can use your ${MACHINE_WORD}’s built-in Apple AI for summaries and Bot. ${SYSTEM_NAME} may ask once.`,
+  title: `Use ${APPLE_NAME}`,
+  line: `AI Juggler can use ${APPLE_NAME}, part of ${SYSTEM_NAME}, for summaries and Bot. ${SYSTEM_NAME} may ask once.`,
   how: `To check, AI Juggler starts a small helper inside itself. Nothing is downloaded and nothing you ask leaves ${THIS_MACHINE_IN_TEXT}.`,
   turnOn: "Turn on",
   notNow: "Not now",
@@ -139,7 +139,7 @@ export const FIRST_CHECK = {
   result: {
     ready: `Turned on: summaries and Bot use ${APPLE_NAME}.`,
     off: `Apple Intelligence is turned off on ${THIS_MACHINE_IN_TEXT}. Turn it on in System Settings, and AI Juggler uses it from then on.`,
-    preparing: `${SYSTEM_NAME} is still downloading Apple’s AI. AI Juggler uses it once it’s ready; nothing for you to do.`,
+    preparing: `${SYSTEM_NAME} is still downloading ${APPLE_NAME}. AI Juggler uses it once it’s ready; nothing for you to do.`,
     cant_run: `${THIS_MACHINE} can’t run ${APPLE_NAME}. Bot can use a small AI you download instead.`,
     unchecked: APPLE.uncheckedLine,
     no_answer: APPLE.noAnswerLine,

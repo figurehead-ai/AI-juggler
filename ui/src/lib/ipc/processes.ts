@@ -69,9 +69,9 @@ export function processQuery(over: Partial<ProcessQueryInput> = {}): ProcessQuer
 const preview = () => import("../../preview/processes");
 
 /** Every port open on this Mac (the Ports view). */
-export async function processesPorts(): Promise<PortInventoryInfo> {
-  if (!hasLiveBackend()) return (await preview()).previewPorts();
-  return portInventory();
+export async function processesPorts(page: PageRequest | null = null): Promise<PortInventoryInfo> {
+  if (!hasLiveBackend()) return (await preview()).previewPorts(page);
+  return portInventory(page);
 }
 
 /** One page of the Processes view (`page`: the cursor of the page before

@@ -99,7 +99,12 @@ fn every_state_lands_in_its_group_and_a_restart_loses_nothing() {
     walk(&state, "s-finished", &[Running, Finished], work.path());
     walk(&state, "s-stopped", &[Running, Stopped], work.path());
 
-    let summary = overnight::overnight_summary_impl(&state, None).unwrap();
+    let summary = overnight::overnight_summary_impl(
+        &state,
+        None,
+        &juggler_app::paging::PageRequest::first(200),
+    )
+    .unwrap();
     // D-97 (5): no last look kept, so the 12 h default, said as such.
     assert!(summary.default_window, "no last look: the default window");
     assert_eq!(summary.generated_ms - summary.since_ms, 12 * 3_600_000);
@@ -109,6 +114,7 @@ fn every_state_lands_in_its_group_and_a_restart_loses_nothing() {
     );
     let order: Vec<(&str, &str)> = summary
         .rows
+        .items
         .iter()
         .map(|row| (row.session_id.as_str(), row.group.as_str()))
         .collect();
@@ -127,7 +133,7 @@ fn every_state_lands_in_its_group_and_a_restart_loses_nothing() {
     assert_eq!(order[5], ("s-finished", "finished"));
     assert_eq!(order[6], ("s-stopped", "ended"));
     assert_eq!(summary.counts["needs_you"], 3);
-    let crashed = &summary.rows[0];
+    let crashed = &summary.rows.items[0];
     assert_eq!(
         crashed
             .transitions
@@ -144,14 +150,20 @@ fn every_state_lands_in_its_group_and_a_restart_loses_nothing() {
     let since = summary.since_ms;
     drop(state);
     let state = app_state(&data);
-    let again = overnight::overnight_summary_impl(&state, Some(since)).unwrap();
+    let again = overnight::overnight_summary_impl(
+        &state,
+        Some(since),
+        &juggler_app::paging::PageRequest::first(200),
+    )
+    .unwrap();
     eprintln!(
         "[replay] after restart: {}",
         serde_json::to_string_pretty(&again).unwrap()
     );
-    for before in &summary.rows {
+    for before in &summary.rows.items {
         let after = again
             .rows
+            .items
             .iter()
             .find(|row| row.session_id == before.session_id)
             .unwrap();
@@ -166,6 +178,7 @@ fn every_state_lands_in_its_group_and_a_restart_loses_nothing() {
     // was running (its process gone) is now recorded as stopped.
     let running = again
         .rows
+        .items
         .iter()
         .find(|row| row.session_id == "s-running")
         .unwrap();
@@ -177,12 +190,17 @@ fn every_state_lands_in_its_group_and_a_restart_loses_nothing() {
     std::thread::sleep(Duration::from_millis(5));
     overnight::overnight_summary_seen_impl(&state).unwrap();
     std::thread::sleep(Duration::from_millis(5));
-    let fresh = overnight::overnight_summary_impl(&state, None).unwrap();
+    let fresh = overnight::overnight_summary_impl(
+        &state,
+        None,
+        &juggler_app::paging::PageRequest::first(200),
+    )
+    .unwrap();
     assert!(!fresh.default_window, "it starts at the last look");
     assert!(
-        fresh.rows.is_empty(),
+        fresh.rows.items.is_empty(),
         "nothing changed since the last look and nothing runs: {:?}",
-        fresh.rows
+        fresh.rows.items
     );
 }
 
@@ -203,11 +221,63 @@ fn fifty_instances_summarise_inside_two_seconds() {
         walk(&state, &format!("s-{n}"), path, work.path());
     }
     let started = Instant::now();
-    let summary = overnight::overnight_summary_impl(&state, None).unwrap();
+    let summary = overnight::overnight_summary_impl(
+        &state,
+        None,
+        &juggler_app::paging::PageRequest::first(200),
+    )
+    .unwrap();
     let took = started.elapsed();
     eprintln!("[perf] overnight summary over 50 Instances: {took:?}");
-    assert_eq!(summary.rows.len(), 50);
+    assert_eq!(summary.rows.items.len(), 50);
     assert!(took < Duration::from_secs(2), "{took:?}");
+}
+
+/// 0.5.5 J20 (A4): the summary's rows read a page at a time, in the same
+/// order as all at once, every row once; the counts are over all of them.
+#[test]
+fn the_summary_rows_read_a_page_at_a_time() {
+    use SessionStatus::*;
+    use juggler_app::paging::PageRequest;
+    let work = tempfile::tempdir().unwrap();
+    let state = app_state(&work.path().join("a"));
+    seed(&state, work.path());
+    for n in 0..45 {
+        let path: &[SessionStatus] = match n % 3 {
+            0 => &[Running, Failed],
+            1 => &[Running, Stuck],
+            _ => &[Running, Finished],
+        };
+        walk(&state, &format!("s-{n}"), path, work.path());
+    }
+    let whole = overnight::overnight_summary_impl(&state, None, &PageRequest::first(200)).unwrap();
+    let first = overnight::overnight_summary_impl(&state, None, &PageRequest::first(20)).unwrap();
+    assert_eq!(first.rows.items.len(), 20);
+    assert_eq!(first.counts, whole.counts, "the headline counts every row");
+    let mut ids: Vec<String> = first
+        .rows
+        .items
+        .iter()
+        .map(|row| row.session_id.clone())
+        .collect();
+    let mut cursor = first.rows.next_cursor.clone();
+    while let Some(after) = cursor {
+        let page = overnight::overnight_summary_impl(
+            &state,
+            Some(first.since_ms),
+            &PageRequest::after(&after, 20),
+        )
+        .unwrap();
+        ids.extend(page.rows.items.iter().map(|row| row.session_id.clone()));
+        cursor = page.rows.next_cursor;
+    }
+    let all: Vec<String> = whole
+        .rows
+        .items
+        .iter()
+        .map(|row| row.session_id.clone())
+        .collect();
+    assert_eq!(ids, all, "page by page, the same rows in the same order");
 }
 
 /// AJ-E3307 (D2): one inserted straight into `status`, its last activity
@@ -297,9 +367,15 @@ fn an_ended_one_counts_when_it_ended_and_the_longest_wait_comes_first() {
         work.path(),
     );
     let since = Timestamp::now().millis() - 12 * H;
-    let summary = overnight::overnight_summary_impl(&state, Some(since)).unwrap();
+    let summary = overnight::overnight_summary_impl(
+        &state,
+        Some(since),
+        &juggler_app::paging::PageRequest::first(200),
+    )
+    .unwrap();
     let order: Vec<&str> = summary
         .rows
+        .items
         .iter()
         .map(|row| row.session_id.as_str())
         .collect();
@@ -314,13 +390,13 @@ fn an_ended_one_counts_when_it_ended_and_the_longest_wait_comes_first() {
         "{:?}",
         summary.counts
     );
-    let early = &summary.rows[0];
+    let early = &summary.rows.items[0];
     let waited = summary.generated_ms - early.at_ms.unwrap();
     assert!(
         (7 * H - 5_000..=7 * H + 5_000).contains(&waited),
         "waiting since its ask, not its last report: {waited} ms"
     );
-    let ended = &summary.rows[2];
+    let ended = &summary.rows.items[2];
     assert!(
         ended.at_ms.unwrap() <= summary.generated_ms - 3 * H + 5_000,
         "ended when its last activity says"
@@ -369,10 +445,16 @@ fn an_ended_run_says_how_it_ended_from_its_exit() {
         &[SessionStatus::Running, SessionStatus::Stopped],
         work.path(),
     );
-    let summary = overnight::overnight_summary_impl(&state, None).unwrap();
+    let summary = overnight::overnight_summary_impl(
+        &state,
+        None,
+        &juggler_app::paging::PageRequest::first(200),
+    )
+    .unwrap();
     let by = |id: &str| {
         summary
             .rows
+            .items
             .iter()
             .find(|row| row.session_id == id)
             .unwrap()
@@ -400,6 +482,7 @@ fn an_ended_run_says_how_it_ended_from_its_exit() {
     );
     let order: Vec<&str> = summary
         .rows
+        .items
         .iter()
         .map(|row| row.session_id.as_str())
         .collect();
@@ -500,9 +583,15 @@ fn a_session_handed_over_to_its_terminal_is_one_row() {
     assert_eq!(went("h-b-driven").as_deref(), Some("h-b-terminal"));
     assert_eq!(went("h-b-terminal"), None);
     assert_eq!(went("other"), None);
-    let summary = overnight::overnight_summary_impl(&state, None).unwrap();
+    let summary = overnight::overnight_summary_impl(
+        &state,
+        None,
+        &juggler_app::paging::PageRequest::first(200),
+    )
+    .unwrap();
     let listed: Vec<&str> = summary
         .rows
+        .items
         .iter()
         .map(|row| row.session_id.as_str())
         .collect();

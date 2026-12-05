@@ -89,6 +89,9 @@ pub struct NeedSources {
     /// When the sources were read: an untitled session's name says when
     /// it started from here ("started yesterday 1:14 AM", D-96).
     pub now_ms: i64,
+    /// 0.5.5 J25: of what was left behind (This Mac's leftovers), the
+    /// sessions paused at a usage limit that keep theirs.
+    pub paused_sessions: u32,
 }
 
 fn folder(cwd: Option<&str>) -> Option<String> {
@@ -649,12 +652,9 @@ pub fn work_out<S: std::hash::BuildHasher>(
             needs.push(NeedInput {
                 key: "leftovers".to_owned(),
                 kind: "leftovers".to_owned(),
-                title: if n == 1 {
-                    "1 process left running".to_owned()
-                } else {
-                    format!("{n} processes left running")
-                },
-                detail: "after their sessions closed".to_owned(),
+                title: left_behind_title(n),
+                // 0.5.5 J25: why, before Processes is opened.
+                detail: left_behind_detail(sources.paused_sessions),
                 target: NoticeTarget {
                     page: Some("processes".to_owned()),
                     ..NoticeTarget::default()
@@ -836,6 +836,28 @@ pub fn session_rows(state: &Arc<AppState>, now: i64) -> Vec<InstanceInfo> {
         .unwrap_or_default()
 }
 
+/// 0.5.5 J25: what was left behind, counted: "37 processes left behind".
+#[must_use]
+pub fn left_behind_title(processes: u32) -> String {
+    if processes == 1 {
+        "1 process left behind".to_owned()
+    } else {
+        format!("{processes} processes left behind")
+    }
+}
+
+/// 0.5.5 J25: why it runs, in a few words: "1 paused session (out of
+/// usage)" when a session paused at its usage limit keeps some, else
+/// "after their sessions closed".
+#[must_use]
+pub fn left_behind_detail(paused_sessions: u32) -> String {
+    match paused_sessions {
+        0 => "after their sessions closed".to_owned(),
+        1 => "1 paused session (out of usage)".to_owned(),
+        n => format!("{n} paused sessions (out of usage)"),
+    }
+}
+
 /// Reads the sources now (the storage lock is held only to read).
 fn read_sources(state: &Arc<AppState>, now: i64) -> NeedSources {
     let clock = state.notifier.clock();
@@ -864,8 +886,13 @@ fn read_sources(state: &Arc<AppState>, now: i64) -> NeedSources {
     // SK48-14: what's left to clean up is the Processes graph's count, the
     // one the tile and the top bar read, never This Mac's last sample (up
     // to a 5 s tick older): a stopped leftover leaves every count at once.
-    if let (Some(mac), Some((left, _))) = (sources.this_mac.as_mut(), state.processes.leftovers()) {
+    // 0.5.5 J25: Needs you counts every process left behind, a paused
+    // session's too, and says how many sessions are paused.
+    if let (Some(mac), Some((left, paused))) =
+        (sources.this_mac.as_mut(), state.processes.left_behind())
+    {
         mac.leftover_processes = left;
+        sources.paused_sessions = paused;
     }
     for id in state.registry.ids() {
         if let Some(adapter) = state.registry.get(&id) {

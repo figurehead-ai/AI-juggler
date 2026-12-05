@@ -29,7 +29,8 @@ OUT = ROOT / "docs" / "qa" / "pairwise"
 # The options on each screen and their values (the validation plan, §3).
 MATRICES: dict[str, dict[str, list[str]]] = {
     "wizard": {
-        "template": ["writer-and-reviewer", "feature-team", "across-repos", "reviewer-for-everything", "rules-by-account", "build-mac", "sealed-client", "scouts", "blank", "by-hand"],
+        # H49 (D-127, 0.5.5): no Build Mac template until pools work across Macs.
+        "template": ["writer-and-reviewer", "feature-team", "across-repos", "reviewer-for-everything", "rules-by-account", "sealed-client", "scouts", "blank", "by-hand"],
         "scope": ["every-project", "one-project", "several-projects", "no-project"],
         "member": ["session", "app", "account", "tool", "mac", "everyone-in-scope", "not-matched"],
         "capability": ["full", "shell", "watched"],

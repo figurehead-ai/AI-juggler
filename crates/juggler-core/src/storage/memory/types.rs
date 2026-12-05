@@ -42,6 +42,9 @@ coded! {
         Answer = "answer",
         /// A digest (ADR-0036 §1.9).
         Digest = "digest",
+        /// A preference derived by code from what the user does (ADR-0042
+        /// §7.2): never the user's words, never a model's.
+        Observed = "observed",
         /// 0.6, reserved: a rule the user set for the bot.
         Policy = "policy",
         /// 0.6, reserved: a bot decision.
@@ -71,6 +74,7 @@ impl Kind {
             Self::Note | Self::Preference => 90.0,
             Self::StandingRequest if long => 90.0,
             Self::StandingRequest => 30.0,
+            Self::Observed => 21.0,
             _ => 14.0,
         }
     }
@@ -136,6 +140,9 @@ coded! {
         NoteJob = "note_job",
         /// Maintenance.
         Maintenance = "maintenance",
+        /// The learning module's derivation from observations (ADR-0042
+        /// §7.2).
+        Observation = "observation",
     }
 }
 
@@ -299,6 +306,7 @@ impl KindWriter {
                 Kind::Asked,
                 Kind::Answer,
                 Kind::Digest,
+                Kind::Observed,
                 Kind::Policy,
             ],
             authorities: &[
@@ -316,6 +324,7 @@ impl KindWriter {
                 SourceKind::DigestJob,
                 SourceKind::NoteJob,
                 SourceKind::Maintenance,
+                SourceKind::Observation,
             ],
             world: true,
         }
@@ -339,6 +348,9 @@ pub struct Writers {
     /// `features/ai/world`: Bot's world model (ADR-0038), nodes and links
     /// only, no record kind.
     pub world: KindWriter,
+    /// `features/learning`: preferences derived by code from observations
+    /// (ADR-0042 §7.2), the app's authority only.
+    pub learning: KindWriter,
 }
 
 static ISSUED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -399,6 +411,12 @@ impl Writers {
                 authorities: &[],
                 sources: &[],
                 world: true,
+            },
+            learning: KindWriter {
+                kinds: &[Kind::Observed],
+                authorities: &[Authority::App],
+                sources: &[SourceKind::Observation],
+                world: false,
             },
         }
     }

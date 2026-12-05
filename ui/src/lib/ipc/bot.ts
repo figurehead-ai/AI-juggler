@@ -19,6 +19,9 @@ import type { BotScope } from "../../types/generated/BotScope";
 import type { BotTopicInfo } from "../../types/generated/BotTopicInfo";
 import type { BotTopicUsageInfo } from "../../types/generated/BotTopicUsageInfo";
 import type { BotTurnInfo } from "../../types/generated/BotTurnInfo";
+import type { BotStepLineInfo } from "../../types/generated/BotStepLineInfo";
+import type { Page } from "../../types/generated/Page";
+import type { PageRequest } from "../../types/generated/PageRequest";
 
 export type { BotAskInput, BotCountInfo, BotFoundInfo, BotMemoriesInfo, BotPageInfo, BotTopicInfo, BotTopicUsageInfo, BotTurnInfo };
 
@@ -28,7 +31,7 @@ export interface BotSeam {
   turns?: BotTurnInfo[];
   topics?: BotTopicInfo[];
   /** Answers by question (the preview's look-ups). */
-  answers?: Record<string, Omit<BotTurnInfo, "id" | "at_ms" | "question">>;
+  answers?: Record<string, Omit<BotTurnInfo, "id" | "cursor" | "at_ms" | "question">>;
   count?: BotCountInfo;
   /** The topic's totals (AJ-E3825). */
   usage?: BotTopicUsageInfo;
@@ -61,6 +64,35 @@ function note(command: string, args: unknown): void {
 
 const PREVIEW_PAGE = 20;
 
+/** A preview turn as kept (newest first in the seam): `over` its answer. */
+function keptTurn(input: BotAskInput, over: Partial<BotTurnInfo>): BotTurnInfo {
+  const id = `t-${Date.now()}-${(seam().turns ?? []).length}`;
+  const turn: BotTurnInfo = {
+    lang: "en",
+    outcome: "dont_know",
+    scope: input.scope,
+    rows: [],
+    total: 0,
+    tallies: [],
+    unknown: null,
+    shortcut: null,
+    looked: { reach: "searched", scope: input.scope, memories: 0 },
+    written: null,
+    memory: null,
+    used: [],
+    live: true,
+    redacted: false,
+    flagged: false,
+    ...over,
+    id,
+    cursor: id,
+    at_ms: Date.now(),
+    question: input.question,
+  };
+  seam().turns = [turn, ...(seam().turns ?? [])];
+  return turn;
+}
+
 /** The held preview answer's Stop, by its ask's id. */
 const held = new Map<string, () => void>();
 
@@ -76,56 +108,10 @@ export async function botAsk(input: BotAskInput, ask?: string): Promise<BotTurnI
       });
       held.delete(ask);
       seam().finish = undefined;
-      if (stopped) {
-        const turn: BotTurnInfo = {
-          id: `t-${Date.now()}-${(seam().turns ?? []).length}`,
-          at_ms: Date.now(),
-          question: input.question,
-          lang: "en",
-          outcome: "stopped",
-          scope: input.scope,
-          rows: [],
-          total: 0,
-          tallies: [],
-          unknown: null,
-          shortcut: null,
-          looked: { reach: "searched", scope: input.scope, memories: 0 },
-          written: null,
-          memory: null,
-          used: [],
-          live: true,
-          redacted: false,
-          flagged: false,
-        };
-        seam().turns = [turn, ...(seam().turns ?? [])];
-        return turn;
-      }
+      if (stopped) return keptTurn(input, { outcome: "stopped", unknown: null, shortcut: null });
     }
     const preset = seam().answers?.[input.question];
-    const turn: BotTurnInfo = {
-      id: `t-${Date.now()}-${(seam().turns ?? []).length}`,
-      at_ms: Date.now(),
-      question: input.question,
-      ...(preset ?? {
-        lang: "en",
-        outcome: "dont_know",
-        scope: input.scope,
-        rows: [],
-        total: 0,
-        tallies: [],
-        unknown: "nothing_found",
-        shortcut: "finished_today",
-        looked: { reach: "searched", scope: input.scope, memories: 0 },
-        written: null,
-        memory: null,
-        used: [],
-        live: true,
-        redacted: false,
-        flagged: false,
-      }),
-    };
-    seam().turns = [turn, ...(seam().turns ?? [])];
-    return turn;
+    return keptTurn(input, preset ?? { outcome: "dont_know", unknown: "nothing_found", shortcut: "finished_today" });
   }
   return call("bot_ask", { input, ask: ask ?? null });
 }
@@ -142,19 +128,31 @@ export async function botStop(ask: string): Promise<boolean> {
   return call("bot_stop", { ask });
 }
 
-/** A page of the conversation, newest first: before `before` (the oldest
- * turn shown), or the newest. */
-export async function botPage(before: { atMs: number; id: string } | null, limit = PREVIEW_PAGE): Promise<BotPageInfo> {
+/** ADR-0040 §6.5: a run's steps, a page at a time (code-written lines,
+ * never model text). The preview has none. */
+export async function botRunSteps(run: string, page: PageRequest = { cursor: null, limit: null }): Promise<Page<BotStepLineInfo>> {
+  if (!hasLiveBackend()) {
+    note("bot_run_steps", run);
+    return { items: [], next_cursor: null, total: 0 };
+  }
+  return call("bot_run_steps", { run, page });
+}
+
+/** A page of the conversation, newest first: before the turn whose
+ * `cursor` is `before` (the oldest shown), or the newest. */
+export async function botPage(before: string | null, limit = PREVIEW_PAGE): Promise<BotPageInfo> {
   if (!hasLiveBackend()) {
     const all = seam().turns ?? [];
-    const start = before ? all.findIndex((t) => t.id === before.id) + 1 : 0;
+    const at = before ? all.findIndex((t) => t.cursor === before) : -1;
+    const start = at + 1;
     const turns = all.slice(start, start + limit);
-    const low = start + limit < all.length ? (turns.at(-1)?.at_ms ?? 0) : Number.NEGATIVE_INFINITY;
-    const high = before ? before.atMs : Number.POSITIVE_INFINITY;
+    const more = start + limit < all.length;
+    const low = more ? (turns.at(-1)?.at_ms ?? 0) : Number.NEGATIVE_INFINITY;
+    const high = at >= 0 ? all[at]!.at_ms : Number.POSITIVE_INFINITY;
     const topics = (seam().topics ?? []).filter((t) => t.started_ms >= low && t.started_ms <= high);
-    return { turns, topics, more: start + limit < all.length };
+    return { turns: { items: turns, next_cursor: more ? (turns.at(-1)?.cursor ?? null) : null, total: null }, topics };
   }
-  return call("bot_page", { beforeMs: before?.atMs ?? null, beforeId: before?.id ?? null, limit });
+  return call("bot_page", { page: { cursor: before, limit } });
 }
 
 /** The turns holding `words`, oldest first. */

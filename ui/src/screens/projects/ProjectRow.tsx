@@ -63,6 +63,7 @@ export function ProjectRow({
   tasks,
   tokens,
   onOpen,
+  rowKey,
 }: {
   project: ProjectInfo;
   now: number;
@@ -74,6 +75,8 @@ export function ProjectRow({
   /** This week's new tokens; `null` while they're read. */
   tokens: number | null;
   onOpen: () => void;
+  /** J20: its row's key in the shared window. */
+  rowKey?: string;
 }): JSX.Element {
   const level = needChips(needs)[0]?.level ?? 0;
   const last = lastWorked(project);
@@ -81,7 +84,7 @@ export function ProjectRow({
   // AJ-E2804 R4: the project's own menu, as in the rail (⋯, right-click, ⇧F10).
   const menu = useItemMenu("project", project, project.name);
   return (
-    <li className="group relative" data-level={level} data-testid="project-row-item" {...menu.triggerProps}>
+    <li className="group relative" data-row-key={rowKey} data-level={level} data-testid="project-row-item" {...menu.triggerProps}>
       <button
         type="button"
         onClick={onOpen}

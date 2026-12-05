@@ -16,6 +16,12 @@ to open one that the app itself would refuse.
   lab_dev_place.py check <path>   exit 1, naming the entry, when the app would
                                   refuse what is at <path> (the entries that
                                   exist, as file_trust walks them)
+  lab_dev_place.py owns <lab> <app>
+                                  exit 0 when the lab may sign <app> again: it
+                                  lies under the lab's HOME or the lab's Dev
+                                  place (the folder `path` names). Any other
+                                  bundle (a shared release candidate, a build
+                                  folder's) is never touched (0.5.5 J1)
   lab_dev_place.py --selftest
 """
 from __future__ import annotations
@@ -68,6 +74,18 @@ def first_untrusted(path: Path, me: int) -> str | None:
     return None
 
 
+def owns(lab: Path, app: Path, env: dict[str, str] | None = None) -> bool:
+    """Whether `app` is the lab's own to sign again (0.5.5 J1): under the
+    lab's HOME or the lab's Dev place, both as resolved, so a link into
+    either from elsewhere (or out of it) counts by where it leads."""
+    real = Path(os.path.realpath(app))
+    for place in (lab, default_dir(env)):
+        root = Path(os.path.realpath(place))
+        if real != root and root in real.parents:
+            return True
+    return False
+
+
 def selftest() -> int:
     me = 501
     assert entry_trusted(0, 0, 0o755, False, me)
@@ -94,6 +112,21 @@ def selftest() -> int:
             why = first_untrusted(own / APP, real_me)
             assert why == f"other users can change {own}", why
             own.chmod(0o700)
+    # J1: the lab signs only its own copies again, never a shared candidate.
+    with tempfile.TemporaryDirectory() as tmp:
+        base = Path(tmp)
+        lab, place, shared = base / "aij-lab-x", base / "lab-dev", base / "rc"
+        for folder in (lab, place, shared):
+            (folder / APP).mkdir(parents=True)
+        env = {"HOME": "/nowhere", "AIJ_LAB_DEV_DIR": str(place)}
+        assert owns(lab, lab / APP, env), "a bundle in the lab's HOME"
+        assert owns(lab, place / APP, env), "the lab's Dev copy"
+        assert not owns(lab, shared / APP, env), "a shared candidate"
+        assert not owns(lab, lab, env) and not owns(lab, place, env), "the folders themselves"
+        (lab / "link.app").symlink_to(shared / APP)
+        assert not owns(lab, lab / "link.app", env), "a link in the lab to a shared bundle"
+        (base / "into.app").symlink_to(place / APP)
+        assert owns(lab, base / "into.app", env), "a link to the lab's copy"
     print("lab-dev-place selftest: OK")
     return 0
 
@@ -112,6 +145,8 @@ def main(argv: list[str]) -> int:
                   f"of your own ({default_dir()})", file=sys.stderr)
             return 1
         return 0
+    if len(argv) == 3 and argv[0] == "owns":
+        return 0 if owns(Path(argv[1]), Path(argv[2])) else 1
     print(__doc__, file=sys.stderr)
     return 2
 

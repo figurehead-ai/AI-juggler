@@ -219,7 +219,7 @@ describe("the switching matrix", () => {
         mechanism_green: true,
         ci_green: false,
         dogfood: null,
-        status: "Automatic tests with the real tools aren't in place; not tried by hand yet",
+        status: "In beta",
         notes: ["Another service answers on one side"],
       },
     ];
@@ -227,7 +227,7 @@ describe("the switching matrix", () => {
     const row = await screen.findByTestId("beta-matrix-row");
     expect(row.textContent).toContain("Claude Code → Claude Code through another service");
     expect(row.getAttribute("data-validated")).toBe("false");
-    expect(row.textContent).toContain("Beta: still being tested");
+    expect(row.textContent).toContain("Beta");
   });
 });
 

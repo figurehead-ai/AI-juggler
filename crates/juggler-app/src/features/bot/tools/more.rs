@@ -9,11 +9,10 @@ use serde::Deserialize;
 
 use super::{handle_shape, records_of_refs};
 use crate::features::ai::tools::{
-    ConfirmDraft, Cost, Quoted, RefKind, StepLine, ToolCx, ToolError, ToolOutput, ToolSpec,
-    TypedTool, given, line_quote, shape, within,
+    ConfirmDraft, Cost, RefKind, Row, StepLine, ToolCx, ToolError, ToolOutput, ToolSpec, TypedTool,
+    given, line_quote, shape, within,
 };
 use crate::features::bot::dto::BotRowKind;
-use crate::features::bot::world::empty_row;
 
 /// `session_turns`' arguments.
 #[derive(Debug, Deserialize)]
@@ -74,38 +73,27 @@ impl TypedTool for SessionTurns {
     }
 
     fn run(&self, args: TurnsArgs, cx: &ToolCx<'_>) -> Result<ToolOutput, ToolError> {
-        if !cx.on_device {
-            return Err(ToolError::NotOffered);
-        }
-        let issued = cx.resolve(&args.handle)?.clone();
-        if issued.kind != RefKind::Session {
-            return Err(ToolError::BadArgs {
-                field: "ref".to_owned(),
-                why: "must be a session's handle",
-            });
-        }
+        let issued = super::on_device_ref(
+            cx,
+            &args.handle,
+            RefKind::Session,
+            ("ref", "must be a session's handle"),
+        )?;
         let world = cx.reads.world()?;
-        let row = world
-            .sessions
-            .iter()
-            .find(|r| r.id == issued.id)
-            .cloned()
-            .unwrap_or_else(|| {
-                empty_row(BotRowKind::Session, issued.id.clone(), issued.name.clone())
-            });
+        let row = super::row_now(&world.sessions, &issued, BotRowKind::Session);
         let line = StepLine {
             key: "read_turns",
             args: vec![line_quote(&issued.name)],
         };
         let last = usize::try_from(args.last).unwrap_or(6);
         let Some(turns) = cx.reads.session_turns(&issued.id, last, cx.last_messages)? else {
-            return Ok(ToolOutput {
-                rows: vec![row],
-                total: 1,
-                facts: vec!["- This session's turns aren't on this computer.".to_owned()],
+            return Ok(super::quoted_output(
+                row,
+                Vec::new(),
+                vec!["- This session's turns aren't on this computer.".to_owned()],
+                Vec::new(),
                 line,
-                ..ToolOutput::default()
-            });
+            ));
         };
         let mut removed = Vec::new();
         let mut quoted = Vec::new();
@@ -125,31 +113,14 @@ impl TypedTool for SessionTurns {
                 text.push_str(" Steps: ");
                 text.push_str(&turn.steps.join("; "));
             }
-            let guarded =
-                crate::features::bot::guard::guard(&crate::features::bot::clean::clean(&text));
-            removed.extend(guarded.removed);
-            if let Some(words) = given(&guarded.cleaned) {
-                quoted.push(Quoted {
-                    row: Some(0),
-                    by: if turn.speaker == "user" {
-                        "user"
-                    } else {
-                        "agent"
-                    },
-                    text: words.chars().take(TURN_WORDS).collect(),
-                });
-            }
+            let by = if turn.speaker == "user" {
+                "user"
+            } else {
+                "agent"
+            };
+            quoted.extend(super::quote(&text, by, TURN_WORDS, &mut removed));
         }
-        Ok(ToolOutput {
-            rows: vec![row],
-            total: 1,
-            untrusted: !quoted.is_empty(),
-            quoted,
-            facts,
-            removed,
-            line,
-            ..ToolOutput::default()
-        })
+        Ok(super::quoted_output(row, quoted, facts, removed, line))
     }
 }
 
@@ -262,9 +233,11 @@ impl TypedTool for MemoryRecall {
                     || row.title.to_lowercase().contains(&about)
             });
         }
-        rows.truncate(super::PAGE);
+        let found = rows.len();
+        let rows = within_result(rows, RECALL.result_tokens);
         Ok(ToolOutput {
-            total: u32::try_from(rows.len()).unwrap_or(u32::MAX),
+            total: u32::try_from(found).unwrap_or(u32::MAX),
+            more: rows.len() < found,
             rows,
             line: StepLine {
                 key: "read_memory",
@@ -273,6 +246,28 @@ impl TypedTool for MemoryRecall {
             ..ToolOutput::default()
         })
     }
+}
+
+/// The tokens a record's line takes beside its words (its handle, kind,
+/// quotes and time: `r3: memory “…”, 2 days ago`).
+const ROW_LINE_TOKENS: u32 = 14;
+
+/// AJ-E3819 R4: the first rows (at most a page) whose lines fit `tokens`,
+/// the tool's result size (ADR-0040 §3.4), and always the first: a
+/// memory is at most 280 characters, so a page of long ones would be
+/// about three times `memory_recall`'s 250.
+pub(super) fn within_result(rows: Vec<Row>, tokens: u32) -> Vec<Row> {
+    let mut used = 0u32;
+    let mut kept = Vec::new();
+    for row in rows.into_iter().take(super::PAGE) {
+        let cost = crate::features::ai::run::estimate(&row.title) + ROW_LINE_TOKENS;
+        if !kept.is_empty() && used + cost > tokens {
+            break;
+        }
+        used += cost;
+        kept.push(row);
+    }
+    kept
 }
 
 /// Whether `text` is a span of the user's own words in this topic
@@ -290,7 +285,7 @@ fn draft_out(card: ConfirmDraft, key: &'static str, name: &str) -> ToolOutput {
     ToolOutput {
         draft: Some(card),
         facts: vec![
-            "- The card is shown to the user; nothing happens until they confirm it.".to_owned(),
+            "- Here it is, so you can check it. Nothing happens until you confirm it.".to_owned(),
         ],
         line: StepLine {
             key,

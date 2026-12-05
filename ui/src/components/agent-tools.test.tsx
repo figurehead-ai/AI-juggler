@@ -83,6 +83,8 @@ describe("Settings › Agent access", () => {
     await act(async () => fireEvent.click(fold));
     const row = (await findByLabelText(project.name)) as HTMLInputElement;
     expect(row.checked).toBe(true);
+    // The projects' switches are a group, as the apps' are.
+    expect(getByRole("group", { name: "Projects" }).contains(row)).toBe(true);
     await act(async () => fireEvent.click(row));
     await waitFor(() => expect(calls()).toContain(`set:project:${project.id}:false`));
     await waitFor(() => expect(getByTestId("agent-tools-where").textContent).toContain("1 off"));

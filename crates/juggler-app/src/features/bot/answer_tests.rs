@@ -29,6 +29,7 @@ fn ask_with(state: &Arc<AppState>, fake: &Fake, question: &str) -> BotTurnInfo {
             question: question.into(),
             scope: None,
             again: None,
+            refs: Vec::new(),
         },
         fake,
     )
@@ -146,6 +147,26 @@ fn records_found_are_grounded_and_cited() {
     assert!(turn.written.is_none());
 }
 
+/// J22's follow-up: a request to act is answered by code with what Bot
+/// can't do yet and where to do it (acts come in a later version, after
+/// the user confirms): no step reads, nothing is done, no record claimed.
+#[test]
+fn a_request_to_act_is_told_bot_cant_act_yet() {
+    let (_dir, state) = seeded();
+    let fake = Fake::new();
+    let turn = ask_with(&state, &fake, "Stop the api session.");
+    assert_eq!(turn.outcome, BotOutcome::General);
+    let general = turn.general.as_ref().unwrap();
+    assert!(general.text.contains("later version"), "{}", general.text);
+    assert!(
+        general.text.contains("the session's page"),
+        "{}",
+        general.text
+    );
+    assert!(turn.rows.is_empty() && turn.written.is_none());
+    assert_eq!(fake.calls.get(), 0, "code says it; no engine call");
+}
+
 /// R2 and D-148: a question with no records gets the model's short
 /// answer, labelled general, with the scope line, never "nothing
 /// matches"; it claims no records.
@@ -174,9 +195,13 @@ fn a_general_question_gets_a_general_answer_with_the_scope_line() {
     );
     assert!(!grounded(&fake.requests.borrow()[0]));
     // Kept, it reads back the same.
-    let page = crate::features::bot::commands::bot_page_impl(&state, None, 5).unwrap();
-    assert_eq!(page.turns[0].general.as_ref().unwrap().text, "8.");
-    assert_eq!(page.turns[0].outcome, BotOutcome::General);
+    let page = crate::features::bot::commands::bot_page_impl(
+        &state,
+        &crate::paging::PageRequest::first(5),
+    )
+    .unwrap();
+    assert_eq!(page.turns.items[0].general.as_ref().unwrap().text, "8.");
+    assert_eq!(page.turns.items[0].outcome, BotOutcome::General);
 }
 
 /// R3: "which model are you" is answered from the engine's own name and
@@ -187,12 +212,13 @@ fn which_model_comes_from_the_engine() {
     let fake = Fake::new();
     let turn = ask_with(&state, &fake, "what LLM model are you");
     assert_eq!(turn.outcome, BotOutcome::General);
-    assert!(
-        turn.general
-            .as_ref()
-            .unwrap()
-            .text
-            .contains("Apple's on-device model")
+    // Code's fact line: no version said as the model's.
+    assert_eq!(
+        turn.general.as_ref().unwrap().text,
+        format!(
+            "I'm Bot, running on Apple's on-device model on this {}.",
+            juggler_platform::system::computer_noun().0
+        )
     );
     assert!(!turn.general.as_ref().unwrap().off_topic);
     let sent = &fake.requests.borrow()[0];
@@ -487,8 +513,12 @@ fn a_memory_is_a_record_an_answer_can_cite() {
     let kept = storage.chat().turn(&turn.id).unwrap().unwrap();
     assert!(!kept.cites.contains("payments"), "{}", kept.cites);
     drop(storage);
-    let page = crate::features::bot::commands::bot_page_impl(&state, None, 20).unwrap();
-    let shown = page.turns.iter().find(|t| t.id == turn.id).unwrap();
+    let page = crate::features::bot::commands::bot_page_impl(
+        &state,
+        &crate::paging::PageRequest::first(20),
+    )
+    .unwrap();
+    let shown = page.turns.items.iter().find(|t| t.id == turn.id).unwrap();
     assert!(
         shown
             .rows
@@ -977,6 +1007,7 @@ fn a_post_s_ask_looks_up_its_record_by_its_key() {
             question: asked.into(),
             scope: Some(super::super::tests::session_chip("s-api")),
             again: None,
+            refs: Vec::new(),
         },
         &fake,
     )
@@ -1259,4 +1290,74 @@ fn a_flagged_plain_answer_stays_general_and_a_look_goes_grounded() {
     assert_eq!(sum.outcome, BotOutcome::General, "{sum:?}");
     let going = ask_with(&state, &flagging, "how are things going?");
     assert_ne!(going.outcome, BotOutcome::General, "{going:?}");
+}
+
+/// J22's follow-up (the German reminder how-to and a cap answer came back
+/// empty): a time with its minutes that a guide passage states ("Reminder
+/// set for 3:30 PM") and a cap line's level in brackets ("(80 % or
+/// more)") may be said as the reads say them; others may not.
+#[test]
+fn a_time_or_level_the_reads_state_may_be_said() {
+    let also = super::also_of(&[
+        "AI Juggler says \"Reminder set for 3:30 PM\", with Open reminder.".to_owned(),
+        "Tomorrow at 9 AM.".to_owned(),
+        "- Monthly cap \u{201c}Work\u{201d}: $0.04 of $0.05 this month, near the cap (80 % or more)"
+            .to_owned(),
+    ]);
+    assert_eq!(also.clock, [15 * 60 + 30, 9 * 60]);
+    assert_eq!(also.percents, [80]);
+    let env = crate::features::bot::environment::tests::sunday();
+    for (text, ok) in [
+        (
+            "AI Juggler says 'Reminder set for 3:30 PM', with Open reminder.",
+            true,
+        ),
+        ("AI Juggler says 'Reminder set for 4:30 PM'.", false),
+        (
+            "The monthly cap Work used $0.04 of $0.05, near the cap (80 % or more).",
+            true,
+        ),
+        ("The monthly cap Work is at 95 %.", false),
+    ] {
+        assert_eq!(
+            crate::features::bot::environment::check(text, &env, "", &also).is_ok(),
+            ok,
+            "{text}"
+        );
+    }
+}
+
+/// J22's second read: a duration said from the reads is one they hold.
+#[test]
+fn a_duration_the_reads_dont_hold_is_made_up() {
+    let guide = vec!["In 30 minutes, In 1 hour, In 3 hours or Tomorrow at 9 AM.".to_owned()];
+    assert!(super::unread_amount(
+        "Die Erinnerung wird für 15 Minuten ab jetzt gesetzt.",
+        &guide,
+        "Wie kann ich eine Erinnerung setzen?"
+    ));
+    assert!(!super::unread_amount(
+        "Wähle „Erinnere mich“, dann in 30 Minuten oder in 1 Stunde.",
+        &guide,
+        "Wie kann ich eine Erinnerung setzen?"
+    ));
+}
+
+/// J22's second read: a size the reads don't hold ("4 MB" of 3 MB).
+#[test]
+fn a_size_the_reads_dont_hold_is_made_up() {
+    let read = vec![
+        "- Move backups kept (Undo works from them): 2, taking 3 MB in all".to_owned(),
+        "- Of those 2, made more than a day ago: 1, taking 1 MB of the 3 MB".to_owned(),
+    ];
+    assert!(super::unread_amount(
+        "Backups take 4 MB total.",
+        &read,
+        "How much space?"
+    ));
+    assert!(!super::unread_amount(
+        "Backups take 3 MB, 1 MB of it more than a day old.",
+        &read,
+        "How much space?"
+    ));
 }

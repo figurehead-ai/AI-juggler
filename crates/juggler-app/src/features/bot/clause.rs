@@ -60,6 +60,22 @@ pub(super) fn fragment(text: &str) -> Option<String> {
         .cloned()
 }
 
+/// 0.5.5 (the accuracy round: "You have. You have. You have.", "You are
+/// waiting on you in “api”."): a sentence that says nothing a reader can
+/// use. Outside its quoted names it has fewer than three words and names
+/// nothing and no number; or it puts the user in a record's place ("You
+/// are waiting on you"): "you" both the subject and the object.
+pub(super) fn says_nothing(text: &str) -> bool {
+    let (quoted, rest) = super::check::split_quotes(text);
+    let said = words(&rest);
+    if quoted.is_empty() && said.len() < 3 && !text.chars().any(|c| c.is_ascii_digit()) {
+        return true;
+    }
+    let you_are = matches!(said.as_slice(), [a, b, ..] if a == "you" && b == "are")
+        || said.first().is_some_and(|w| w == "you're");
+    you_are && said.iter().skip(2).any(|w| w == "you")
+}
+
 /// 0.5.2 G57: the words a quoted name is a place after ("in “web”", "in
 /// project “web”", "on branch “main”", "held by “Ana”"): where a record is,
 /// never the record it names. English and German.

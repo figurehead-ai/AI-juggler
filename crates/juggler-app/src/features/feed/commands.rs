@@ -23,7 +23,7 @@ pub fn feed_page_impl(
     request: &PageRequest,
     filters: &FeedFiltersInfo,
 ) -> AppResult<Page<FeedItemInfo>> {
-    let limit = request.limit.map_or(page::FEED_PAGE, |_| request.limit());
+    let limit = request.limit_or(page::FEED_PAGE);
     let before = request.cursor.as_deref().map(page::key_of).transpose()?;
     // AJ-E3713 R5: Running keeps the items of the sessions running now
     // (the read model's rows, read before the storage lock below).

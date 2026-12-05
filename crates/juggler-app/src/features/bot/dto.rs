@@ -28,6 +28,12 @@ pub enum BotRowKind {
     FeedItem,
     /// ADR-0040 §3.4: a pool (its board), read by the `pools` tool.
     Pool,
+    /// 0.5.5 J22: an App (a desktop app or profile, a CLI folder): its
+    /// link opens the Apps page on it. Its id is the App's.
+    App,
+    /// 0.5.5 J22: a project (a code folder): its link opens the project's
+    /// page. Its id is the project's.
+    Project,
 }
 
 /// A row's state, from the owning module's facts. Never merged: each row
@@ -244,6 +250,79 @@ pub enum BotScopeKind {
     Account,
 }
 
+/// ADR-0040 §7 (D-162): a reference chip in the question: a record by
+/// its kind and id, never its words pasted as text. The composer holds
+/// the text and the chips apart; `at` is the chip's place in the question,
+/// in characters. The name is as the chip shows it, never sent to the
+/// model as an instruction.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ts_rs::TS)]
+#[ts(export, export_to = "../../../ui/src/types/generated/")]
+pub struct BotRef {
+    /// What it names.
+    pub kind: crate::features::ai::tools::RefKind,
+    /// The owning module's id (a feed post's `n:12`, a session's id, …).
+    pub id: String,
+    /// Its name, as the chip shows it.
+    pub name: String,
+    /// Its place in the question, in characters.
+    pub at: u32,
+}
+
+/// The most chips one question carries.
+pub const REFS_MAX: usize = 5;
+
+impl BotRef {
+    /// The ref an older window's scope chip stands for (read as one ref
+    /// for one release, ADR-0040 §7).
+    #[must_use]
+    pub fn of_scope(scope: &BotScope) -> Self {
+        use crate::features::ai::tools::RefKind;
+        Self {
+            kind: match scope.kind {
+                BotScopeKind::Session => RefKind::Session,
+                BotScopeKind::App => RefKind::App,
+                BotScopeKind::Project => RefKind::Project,
+                BotScopeKind::Pool => RefKind::Pool,
+                BotScopeKind::Account => RefKind::Account,
+            },
+            id: scope.id.clone(),
+            name: scope.name.clone(),
+            at: 0,
+        }
+    }
+
+    /// The scope today's look-up reads for this ref, when it has one (a
+    /// feed post, a task or a memory has none).
+    #[must_use]
+    pub fn as_scope(&self) -> Option<BotScope> {
+        use crate::features::ai::tools::RefKind;
+        let kind = match self.kind {
+            RefKind::Session => BotScopeKind::Session,
+            RefKind::App => BotScopeKind::App,
+            RefKind::Project => BotScopeKind::Project,
+            RefKind::Pool => BotScopeKind::Pool,
+            RefKind::Account => BotScopeKind::Account,
+            RefKind::FeedItem | RefKind::Task | RefKind::Memory => return None,
+        };
+        Some(BotScope {
+            kind,
+            id: self.id.clone(),
+            name: self.name.clone(),
+            sessions: Vec::new(),
+        })
+    }
+
+    /// As the run's ref table holds a chip.
+    #[must_use]
+    pub fn issued(&self) -> crate::features::ai::tools::Issued {
+        crate::features::ai::tools::Issued {
+            kind: self.kind,
+            id: self.id.clone(),
+            name: self.name.clone(),
+        }
+    }
+}
+
 /// How a turn ended.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, ts_rs::TS)]
 #[serde(rename_all = "snake_case")]
@@ -359,13 +438,37 @@ pub enum BotShortcut {
 #[ts(export, export_to = "../../../ui/src/types/generated/")]
 pub struct BotLooked {
     /// `everything` (every session, task and pool), `accounts`, `scope`
-    /// (the chip's), `subject` (the record the question named).
+    /// (the chip's), `subject` (the record the question named), `run`
+    /// (ADR-0040 §10: the agent loop's own reads), `counted` (0.5.5 J16:
+    /// a count over every record, `counted` says of what).
     pub reach: String,
     /// The scope or the subject, by kind and name.
     pub scope: Option<BotScope>,
     /// Memories used (the receipt's count).
     #[serde(default)]
     pub memories: u32,
+    /// ADR-0040 §6.1: the run that answered, by id (its steps are read
+    /// with it).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional = nullable)]
+    pub run: Option<String>,
+    /// The run's steps that read or delegated (its tools, sub-agents and
+    /// notes), counted by code.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional = nullable)]
+    pub steps: Option<u32>,
+    /// ADR-0040 §2.6: the distinct records the run's tools returned
+    /// ("Checked against N records"), counted by code.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional = nullable)]
+    pub records: Option<u32>,
+    /// 0.5.5 J16: what a count counted over every record (`accounts`,
+    /// `sessions`, `tasks`, `records`, `apps`, `projects`, `pools`), with
+    /// `reach` `counted`: "Looked at" says what was counted and as of
+    /// when, never an age.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional = nullable)]
+    pub counted: Option<String>,
 }
 
 /// A written answer (Beta, ADR-0034 §6.5): shown only when every name,
@@ -548,6 +651,9 @@ pub struct BotMemoryInfo {
 pub struct BotTurnInfo {
     /// Its id.
     pub id: String,
+    /// 0.5.5 J20: its place in the conversation's pages: `bot_page` from
+    /// this cursor reads the turns before it (opaque, as every cursor).
+    pub cursor: String,
     /// When it was asked.
     #[ts(type = "number")]
     pub at_ms: i64,
@@ -559,6 +665,10 @@ pub struct BotTurnInfo {
     pub outcome: BotOutcome,
     /// The chip it was asked with.
     pub scope: Option<BotScope>,
+    /// ADR-0040 §7: the chips it was asked with (read again by id).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<BotRef>>", optional)]
+    pub refs: Vec<BotRef>,
     /// The found rows, at most eight.
     pub rows: Vec<BotRowInfo>,
     /// How many matched in all ("and 4 more").
@@ -609,6 +719,84 @@ pub struct BotTurnInfo {
     #[serde(default)]
     #[ts(optional = nullable)]
     pub past_reminder: Option<BotPastReminder>,
+    /// ADR-0040 §3.3: the card the answer offers for the user's click (a
+    /// run's draft, checked by code); nothing happens until they click.
+    #[serde(default)]
+    #[ts(optional = nullable)]
+    pub card: Option<BotCard>,
+}
+
+/// ADR-0040 §3.3 and §6.3, ADR-0042 §6.2: a run's draft, carried to the
+/// window as its confirm card. It writes nothing: only the user's click
+/// runs the existing command (`bot_job_start`, `reports_prefs_save`).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, ts_rs::TS)]
+#[serde(rename_all = "snake_case", tag = "card")]
+#[ts(export, export_to = "../../../ui/src/types/generated/")]
+pub enum BotCard {
+    /// "This needs longer. Keep working on it in the background?": the
+    /// job's goal is the turn's question, never model text.
+    BackgroundJob,
+    /// Report preferences, each change checked by code
+    /// (`reports::prefs::check`) before the card is shown.
+    ReportPrefs {
+        /// The changes, as Save sends them.
+        changes: Vec<crate::features::reports::prefs::ReportPrefChange>,
+        /// Each change's setting name, code's words ("Reports only about
+        /// web-app").
+        labels: Vec<String>,
+    },
+}
+
+/// ADR-0040 §6, §10: a background job the user started, as its topic and
+/// Bot's header show it (`bot_jobs_live`). Ids, states and numbers; its
+/// goal is the user's own question.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, ts_rs::TS)]
+#[ts(export, export_to = "../../../ui/src/types/generated/")]
+pub struct BotJobInfo {
+    /// Its id (Stop names it).
+    pub id: String,
+    /// The turn it was started from.
+    pub turn: String,
+    /// Its topic.
+    pub conversation_id: String,
+    /// The user's question.
+    pub goal: String,
+    /// `queued`, `running` or `paused`.
+    pub state: String,
+    /// When it was started.
+    #[ts(type = "number")]
+    pub started_ms: i64,
+    /// Model steps taken so far.
+    pub steps: u32,
+    /// Its budget's model steps.
+    pub steps_max: u32,
+    /// Distinct records read so far.
+    pub records: u32,
+}
+
+/// ADR-0040 §7: one line of the `＠` picker: a record a chip can name,
+/// by kind and id, with the words that place it ("Session · Claude app ·
+/// web-app").
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, ts_rs::TS)]
+#[ts(export, export_to = "../../../ui/src/types/generated/")]
+pub struct BotMentionInfo {
+    /// What it names.
+    pub kind: crate::features::ai::tools::RefKind,
+    /// Its id.
+    pub id: String,
+    /// Its name, as the chip shows it.
+    pub name: String,
+    /// Where it is, code's words (its App and project; an Account's
+    /// room), when known.
+    pub place: Option<String>,
+    /// Suggested: already in this topic, or needing the user now.
+    pub suggested: bool,
+    /// A session's App, for its own logo read at run time.
+    pub app_id: Option<String>,
+    /// A session's tool (`claude`, `codex`, …).
+    pub provider: Option<String>,
+    /// A session in a desktop app (else a CLI).
+    pub desktop: bool,
 }
 
 /// 0.5.2 G30: a reminder turn as it ended: the reminder set from it (its
@@ -648,15 +836,14 @@ pub struct BotTopicInfo {
 }
 
 /// One page of the conversation, newest first.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, ts_rs::TS)]
+#[derive(Clone, Debug, PartialEq, Serialize, ts_rs::TS)]
 #[ts(export, export_to = "../../../ui/src/types/generated/")]
 pub struct BotPageInfo {
-    /// The turns, newest first.
-    pub turns: Vec<BotTurnInfo>,
+    /// The turns, newest first (a [`Page`](crate::paging::Page): its
+    /// cursor reads the older ones).
+    pub turns: crate::paging::Page<BotTurnInfo>,
     /// The topics that begin within the page.
     pub topics: Vec<BotTopicInfo>,
-    /// Older turns remain.
-    pub more: bool,
 }
 
 /// What the clear sheet says goes and what stays.
@@ -691,8 +878,14 @@ pub struct BotFoundInfo {
 pub struct BotAskInput {
     /// The user's words.
     pub question: String,
-    /// The chip, when one rides on it.
+    /// The chip, when one rides on it (an older window's; read as one
+    /// ref for one release).
     pub scope: Option<BotScope>,
+    /// ADR-0040 §7: the question's reference chips, at most
+    /// [`REFS_MAX`].
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<BotRef>>", optional)]
+    pub refs: Vec<BotRef>,
     /// AJ-E1548 #2: Ask again: the turn whose answer was marked wrong
     /// (its question asked again with a note saying so).
     #[serde(default)]

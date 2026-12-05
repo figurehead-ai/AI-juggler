@@ -1,4 +1,4 @@
-<!-- captures: 98447a585e22 -->
+<!-- captures: 60bdd690fa2c -->
 # 83-account-settings: copying one account's settings into another or a new account
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design passes.
@@ -57,3 +57,15 @@ Re-captured on the host from a clean export of HEAD (the shared tree held anothe
 | 19 | Rich-mode colour | 4 | Before (42aab7661): 2, monochrome rows, bare checkboxes, a dot or a ✓ alone for chosen. Now every row and choice its icon, on and chosen in the accent's soft step, chosen a fill. |
 
 The other lines are as the 0.5.1 critique scored them (unchanged by this work; lowest 4).
+
+## 0.5.5 round (2026-12-04)
+
+Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; the coordinator checked each one by eye, and Opus opened old, new and diff side by side for its most-changed captures.
+
+**What changed.** The step labels "Name the app · Sign in where needed" are "Name it · Sign in"; the not-signed-in state carries its amber dot.
+
+| # | Line | Score | Note |
+|---|---|---|---|
+| 19 | Rich-mode colour | 4 | Unchanged: the add flow's chips and cards as before. |
+
+The other lines are as the sections above scored them.

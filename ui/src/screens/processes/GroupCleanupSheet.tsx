@@ -5,6 +5,11 @@
  * sighting), then stopped one at a time, this process only, with each
  * outcome shown. A process that fails its check is listed with why, and
  * left alone.
+ *
+ * 0.5.5 J25: it says first why they still run, and suggests by it:
+ * a session paused at its usage limit, keep them (its work goes on after
+ * the reset: Keep them leads, Stop is there but quiet); orphaned, stopped
+ * by you or crashed, clean them up. The choice stays the user's.
  */
 import { useEffect, useState, type JSX } from "react";
 import { Modal } from "../../components/form";
@@ -18,6 +23,7 @@ import {
   type ProcessGraphRowInfo,
 } from "../../lib/ipc/processes";
 import { checkedWords, outcomeWords, portWords } from "../../lib/process-states";
+import { leftSuggestion, leftWhyLabel, leftWhySentence } from "../../lib/left-behind";
 import { IconBroom, IconInfo } from "../../components/icons-actions";
 
 type Line = {
@@ -89,15 +95,25 @@ export function GroupCleanupSheet({ session, onClose }: { session: ProcessGraphR
 
   const ready = lines?.filter((line) => line.check === "ok").length ?? 0;
   const checking = lines?.some((line) => line.check === "checking") ?? true;
+  const why = leftWhyLabel(info.left_why);
+  const sentence = leftWhySentence(info.left_why, info.paused);
+  const keep = leftSuggestion(info.left_why) === "keep";
+  const suggest = leftSuggestion(info.left_why);
   return (
     <Modal icon={IconBroom} title={`Clean up what ${info.title || "this session"} left`} subtitle="Each one is checked now, then stopped on its own: asked politely first, forced after 5 s only if it ignores that." onClose={() => onClose(done)} wide testId="group-cleanup"
       footer={
         <>
-            <Button variant="ghost" onClick={() => onClose(done)}>
-              {done ? "Close" : "Cancel"}
-            </Button>
+            {keep && !done ? (
+              <Button variant="primary" onClick={() => onClose(false)} data-testid="group-cleanup-keep" data-autofocus>
+                Keep them
+              </Button>
+            ) : (
+              <Button variant="ghost" onClick={() => onClose(done)}>
+                {done ? "Close" : "Cancel"}
+              </Button>
+            )}
             {!done && (
-              <Button variant="danger" disabled={running || checking || ready === 0} onClick={() => void stopAll()} data-testid="group-cleanup-stop" data-autofocus>
+              <Button variant={keep ? "secondary" : "danger"} disabled={running || checking || ready === 0} onClick={() => void stopAll()} data-testid="group-cleanup-stop" {...(keep ? {} : { "data-autofocus": true })}>
                 {ready === 1 ? "Stop 1 checked process" : `Stop ${ready} checked processes`}
               </Button>
             )}
@@ -107,6 +123,13 @@ export function GroupCleanupSheet({ session, onClose }: { session: ProcessGraphR
       {/* AJ-E3614 (D-117): rows apart by space, no rules; a process the
           check won't touch is a note (L1: the safety check working, nothing
           lost), its quiet glyph beside ink-2 words, never amber on every row. */}
+      {why && sentence && (
+        <div className="flex flex-col gap-0.5 pb-2" data-testid="group-cleanup-why" data-why={info.left_why}>
+          <span className="text-body font-medium text-ink">{`Why they still run: ${why}`}</span>
+          <span className="text-meta text-ink-2">{sentence}</span>
+          {suggest && <span className="text-meta text-muted" data-testid="group-cleanup-suggest">{suggest === "keep" ? "Suggested: keep them." : "Suggested: clean them up."}</span>}
+        </div>
+      )}
       <ul className="flex flex-col gap-1" data-testid="group-cleanup-lines">
         {(lines ?? []).map((line) => {
           const proc = line.row.process!;

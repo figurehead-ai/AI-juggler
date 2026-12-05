@@ -18,6 +18,7 @@ import { appName, cliAppWord, desktopAppWord, profileWords, type ProfileSource }
 import { toolSpec } from "./tools";
 import { clock } from "./time-words";
 import { durationWords } from "./feed-words";
+import { fidelityWords } from "./switch-words";
 import { endFactsWords, gapSentence } from "./feed-gap-words";
 import { fallbackStory, isTurnPost, turnLine, turnStory } from "./feed-standup";
 import { commitsStory, noteOf, prStory } from "./feed-shipped";
@@ -108,6 +109,17 @@ function settled(item: FeedItemInfo): StoryPart[] {
   return [subject(item.subject), words(ANSWERED[need] ?? " no longer needs you.")];
 }
 
+/** What a switch took along, by its fidelity label (deep/09 §H6); the
+ * label's code ("F1") is never shown (0.5.5 smoke walk). */
+const CARRIED: Record<string, string> = {
+  full: " It took the whole conversation along.",
+  F0: " It took handover notes along.",
+  F1: " It took the full story along, as a fresh start.",
+  F2: " It took the same conversation along; a check on it failed.",
+  F3: " It took the same conversation along.",
+  F4: " It carries on exactly where it was.",
+};
+
 /** A switch: the conversation is copied, so it never says "moved" (the
  * 0.5.0 walk, F9); a switch back takes the original back. */
 function switched(item: FeedItemInfo): StoryPart[] {
@@ -115,7 +127,7 @@ function switched(item: FeedItemInfo): StoryPart[] {
   const to = appWords(facts.to_provider, facts.to_label);
   if (item.kind === "switch_failed") return [words("AI Juggler couldn't copy "), subject(item.subject), words(` to ${to}${facts.detail ? ` (${facts.detail})` : ""}. The original is untouched.`)];
   if (facts.mechanism === "native-resume") return [subject(item.subject), words(` is back in ${to}.`)];
-  const carried = facts.fidelity === "full" ? " It took the whole conversation along." : facts.fidelity ? ` It carried: ${facts.fidelity}.` : "";
+  const carried = facts.fidelity ? CARRIED[facts.fidelity] ?? ` It carried: ${fidelityWords(facts.fidelity)}.` : "";
   // AJ-E3704 G2: how long it took, only when its finish was measured.
   const took = facts.duration_ms !== null ? ` in ${durationWords(facts.duration_ms)}` : "";
   return [subject(item.subject), words(` carries on in ${to}: AI Juggler copied it over from ${appWords(facts.from_provider, facts.from_label)}${took}.${carried}`)];
@@ -333,8 +345,12 @@ export function attachmentOf(item: FeedItemInfo, follow: readonly FeedItemInfo[]
 /** AJ-E3708 R2: a turn post's excerpt of the agent's own words (its
  * opening, a caveat it states, git's line), quoted beside the story as the
  * mock's "last reply", unless the story already quotes those very words
- * (an answer's "replied “…”", a question's "Needs your call: “…”"). */
+ * (an answer's "replied “…”", a question's "Needs your call: “…”"), or
+ * the turn stopped at a limit (its story says the stop). */
 export function excerptOf(item: FeedItemInfo, parts: readonly StoryPart[]): Attachment | null {
+  // 0.5.5 J18: a turn its tool stopped at a limit has no last reply: the
+  // story says the stop, never words said on the way as the turn's answer.
+  if (item.facts.turn?.limit) return null;
   const text = item.facts.turn?.excerpt?.trim();
   if (!text) return null;
   const told = storyText(parts);

@@ -460,9 +460,7 @@ fn wizard_reasons_of(
     // switch the user turned on in Settings › Switching › Beta gets here
     // unvalidated, and it says so in plain words.
     if !validated {
-        reasons.push(
-            "This switch is in beta: AI Juggler is still testing it with these tools.".to_owned(),
-        );
+        reasons.push("This switch is in beta with these tools.".to_owned());
     }
     if !carry.dropped.is_empty() {
         reasons.push(format!("Doesn't carry: {}.", carry.dropped.join(", ")));

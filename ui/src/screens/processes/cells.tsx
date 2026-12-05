@@ -11,6 +11,9 @@ import { memorySize } from "../../lib/compact";
 import { ageWords, cpuWords, portWords, processState, roleWords, sessionState, ZOMBIE_WORDS, type ProcessTone } from "../../lib/process-states";
 import type { ProcessGraphRowInfo } from "../../lib/ipc/processes";
 import { untitledName } from "../../lib/session-titles";
+import { leftWhyLabel, leftWhySentence, pausedWord } from "../../lib/left-behind";
+import { IconPause } from "../../components/icons-controls";
+import type { PausedInfo } from "../../types/generated/PausedInfo";
 
 /** The table's columns: Process, State, CPU, Memory, Ports, Age, Owner,
  * and the row's actions. The table is a container: Age and CPU's line
@@ -37,11 +40,13 @@ const TONE: Record<ProcessTone, string> = {
  * words too: a narrow table ends a long one with "…"). Every row says its
  * state, so no row's words are loud: the page's tallies say what needs
  * you, once. */
-export function StateChip({ word, session = false }: { word: string; session?: boolean }): JSX.Element {
-  const state = session ? sessionState(word) : processState(word);
+export function StateChip({ word, session = false, paused }: { word: string; session?: boolean; paused?: PausedInfo | null }): JSX.Element {
+  // 0.5.5 J25: a session paused at its usage limit says so, never "Ended":
+  // a calm word (it waits for its reset, nothing to do now).
+  const state = session && paused ? { label: "Paused: out of usage", hint: `${pausedWord(paused)}.`, Icon: IconPause, tone: "neutral" as const, level: 0 } : session ? sessionState(word) : processState(word);
   const Icon = state.Icon;
   return (
-    <span className="inline-flex min-w-0 max-w-full items-center gap-1.5 text-meta font-medium text-ink-2" title={`${state.label}: ${state.hint}`} data-testid="process-state" data-state={word} data-level={state.level}>
+    <span className="inline-flex min-w-0 max-w-full items-center gap-1.5 text-meta font-medium text-ink-2" title={`${state.label}: ${state.hint}`} data-testid="process-state" data-state={session && paused ? "paused" : word} data-level={state.level}>
       <Icon width={14} height={14} aria-hidden="true" className={`shrink-0 ${TONE[state.tone]}`} />
       <span className="truncate">{state.label}</span>
     </span>
@@ -165,18 +170,22 @@ export function NameCell({
     const shared = session.shared_by > 0;
     const itself = !shared && session.app_itself;
     const own = !shared && session.alive && (row.rollup?.processes ?? 0) === 0 ? "nothing of its own running" : rollupWords(row);
+    // 0.5.5 J25: why what it left still runs, first: the news.
+    const why = leftWhyLabel(session.left_why);
     const second = shared
       ? [`Shared by its ${session.shared_by} sessions`, rollupWords(row)].join(" · ")
       : itself
         ? // An AI app's own tree no session holds (D1 on rc29).
           ["Not started by AI Juggler", rollupWords(row)].join(" · ")
-        : [session.title ? session.folder_name : null, own].filter(Boolean).join(" · ");
+        : [why ? `Left behind: ${why}` : null, session.title ? session.folder_name : null, own].filter(Boolean).join(" · ");
     return (
       <div role="gridcell" className="flex min-w-0 items-center gap-2" style={indent}>
         <Chevron row={row} open={open} onToggle={onToggle} />
         <span className="flex min-w-0 flex-col leading-tight">
           <span className="truncate text-body font-medium text-ink" data-testid="process-session-title">{sessionTitle(row)}</span>
-          <span className="truncate text-label text-muted">{second}</span>
+          <span className="truncate text-label text-muted" title={leftWhySentence(session.left_why, session.paused) ?? undefined} data-testid={why ? "process-left-why" : undefined} data-why={session.left_why ?? undefined}>
+            {second}
+          </span>
         </span>
       </div>
     );

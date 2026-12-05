@@ -46,7 +46,9 @@ while IFS='=' read -r name _; do
   case "$name" in
     # AIJ_DEV_APP: which Dev bundle lab_scenario.sh opens (0.5.1 F96: a
     # walk wrapping it in lab_env lost a custom bundle); a path, no secret.
-    CARGO_*|RUSTUP_*|AIJ_LAB_*|AIJ_QA_*|AIJ_DEV_BRIDGE|AIJ_DEV_BRIDGE_ORIGIN|AIJ_DEV_APP) args+=("$name=${!name}") ;;
+    # AIJ_NO_RESTORE: the walk protocol starts every run with it (0.5.4
+    # V-LAB2-2: lab_env dropped it); a switch, no secret.
+    CARGO_*|RUSTUP_*|AIJ_LAB_*|AIJ_QA_*|AIJ_DEV_BRIDGE|AIJ_DEV_BRIDGE_ORIGIN|AIJ_DEV_APP|AIJ_NO_RESTORE) args+=("$name=${!name}") ;;
     # 0.4.7: the lab's stand-ins for the tools (lab_standin.sh), which
     # lab_scenario.sh names: a lab never runs the real ones.
     AI_JUGGLER_CLAUDE_BIN|AI_JUGGLER_CODEX_BIN|AI_JUGGLER_OPENCODE_BIN|AI_JUGGLER_KIMI_BIN|AI_JUGGLER_GROK_BIN) args+=("$name=${!name}") ;;

@@ -82,13 +82,13 @@ function wayLabel(way: Exclude<EndedWay, null>): string {
   return ENDED.renew;
 }
 
-export function WatchEndedRow({ info, book, now, way, actions }: { info: WatchInfo; book: Map<string, TargetOption>; now: number; way: EndedWay; actions: EndedActions }): JSX.Element {
+export function WatchEndedRow({ info, book, now, way, actions, rowKey }: { info: WatchInfo; book: Map<string, TargetOption>; now: number; way: EndedWay; actions: EndedActions; /** J20: its row's key in the list's window. */ rowKey?: string }): JSX.Element {
   const options = info.watch.targets.map((target) => optionOf(book, target));
   const Icon = REASON_ICONS[info.ended ?? ""] ?? IconInfoCircle;
   const fact = factOf(info, book);
   const gone = info.ended === "target_gone";
   return (
-    <li className="grid grid-cols-[44px_minmax(0,1fr)_minmax(112px,132px)_auto] items-center gap-x-3.5 px-3 py-3 [&+&]:border-t [&+&]:border-divider" data-testid="watch-ended-row" data-watch-id={info.watch.id} data-reason={info.ended ?? ""}>
+    <li className="grid grid-cols-[44px_minmax(0,1fr)_minmax(112px,132px)_auto] items-center gap-x-3.5 px-3 py-3 [&+&]:border-t [&+&]:border-divider" data-row-key={rowKey} data-testid="watch-ended-row" data-watch-id={info.watch.id} data-reason={info.ended ?? ""}>
       <WatchMarks options={options} ghost={gone} />
       <div className="min-w-0">
         <p className="text-body text-muted" data-testid="watch-echo">

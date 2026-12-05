@@ -414,6 +414,20 @@ const RECALL_CUES: &[&str] = &[
     "gemerkt",
     "gesagt",
     "wie nenne ich",
+    // 0.5.5 (the round: "which session matters most to me?" found nothing):
+    // what the user said matters most.
+    "matters most",
+    "matter most",
+    "most to me",
+    "am wichtigsten",
+];
+
+/// The words of "what matters most to me".
+const FOCUS_CUES: &[&str] = &[
+    "matters most",
+    "matter most",
+    "most to me",
+    "am wichtigsten",
 ];
 
 /// The question asks what the user told Bot (not a "Remember …" itself).
@@ -465,6 +479,147 @@ pub fn rows_for(storage: &juggler_core::storage::Storage, keys: &[String]) -> Ve
         .into_iter()
         .filter(|r| !r.untrusted && matches!(r.kind, Kind::Preference | Kind::Note))
         .filter(|r| seen.insert(r.subject_id.clone()))
+        .take(MEMORY_ROWS)
+        .map(|r| row_of(&r))
+        .collect()
+}
+
+/// The words that ask for the user's own name for a record.
+const NAME_CUES: &[&str] = &[
+    "what do i call",
+    "what did i call",
+    "my name for",
+    "wie nenne ich",
+];
+
+/// AJ-E3819 R8 (0.5.5's accuracy round: "what do I call web?" was
+/// answered "You call web the payments agent", the user's name for api):
+/// a question naming the record it asks about gets only the memories
+/// about that record. A question asking for the user's name for a record
+/// they gave none gets no memory at all, so no other record's name can be
+/// said as this one's.
+#[must_use]
+pub fn about_named(rows: Vec<BotRowInfo>, question: &str) -> Vec<BotRowInfo> {
+    let lower = question.to_lowercase();
+    // "Which session matters most to me?": what the user said matters.
+    if FOCUS_CUES.iter().any(|cue| lower.contains(cue)) {
+        let focus: Vec<BotRowInfo> = rows
+            .iter()
+            .filter(|r| {
+                r.memory_key
+                    .as_deref()
+                    .is_some_and(|k| k.starts_with("focus:"))
+            })
+            .cloned()
+            .collect();
+        if !focus.is_empty() {
+            return focus;
+        }
+    }
+    let said = super::check::words(&lower);
+    let named = |about: &str| {
+        let about = about.to_lowercase();
+        let words = super::check::words(&about);
+        !words.is_empty() && said.windows(words.len()).any(|w| w == words.as_slice())
+    };
+    // A name question takes only the user's names for records (the
+    // round's "what do I call web?" was answered with web's focus).
+    let asks_name = NAME_CUES.iter().any(|cue| lower.contains(cue));
+    let about_this: Vec<&BotRowInfo> = rows
+        .iter()
+        .filter(|r| r.about.as_deref().is_some_and(named))
+        .filter(|r| {
+            !asks_name
+                || r.memory_key
+                    .as_deref()
+                    .is_none_or(|k| k.starts_with("alias:"))
+        })
+        .collect();
+    if !about_this.is_empty() {
+        let keep: Vec<String> = about_this.iter().map(|r| r.id.clone()).collect();
+        return rows.into_iter().filter(|r| keep.contains(&r.id)).collect();
+    }
+    if asks_name {
+        return Vec::new();
+    }
+    rows
+}
+
+/// 0.5.5 (the round: "which session matters most to me?" found nothing,
+/// then the model couldn't word it): what the user said matters most, in
+/// code's sentence citing that memory.
+#[must_use]
+pub fn focus_told(question: &str, memories: &[BotRowInfo]) -> Option<super::direct::Direct> {
+    let lower = question.to_lowercase();
+    if !FOCUS_CUES.iter().any(|cue| lower.contains(cue)) {
+        return None;
+    }
+    let focus = memories.iter().find(|r| {
+        r.memory_key
+            .as_deref()
+            .is_some_and(|k| k.starts_with("focus:"))
+    })?;
+    let what = focus.about.as_deref().unwrap_or(focus.title.as_str());
+    Some(super::direct::Direct {
+        rows: vec![focus.clone()],
+        sentence: format!("You told me \u{201c}{what}\u{201d} matters most."),
+    })
+}
+
+/// 0.5.5 (the round: "what did I ask you to remember?" with nothing kept
+/// was answered "“api …” is waiting on you in “api”."): a question about
+/// what the user told Bot, with nothing told that answers it, is code's
+/// plain sentence: no record stands in for a memory.
+#[must_use]
+pub fn nothing_told(question: &str, memories: &[BotRowInfo]) -> Option<super::direct::Direct> {
+    if !memories.is_empty() || !asks_about_memory(question) {
+        return None;
+    }
+    let lower = question.to_lowercase();
+    let sentence = if NAME_CUES.iter().any(|cue| lower.contains(cue)) {
+        "You haven't told me a name for that."
+    } else {
+        "You haven't asked me to remember anything about that."
+    };
+    Some(super::direct::Direct {
+        rows: Vec::new(),
+        sentence: sentence.to_owned(),
+    })
+}
+
+/// Words too common to tie a question to a note.
+const COMMON: &[&str] = &[
+    "what", "when", "where", "which", "does", "have", "about", "with", "that", "this", "your",
+    "from", "they", "there", "their", "will", "would", "should", "could", "were", "been",
+];
+
+/// 0.5.5 (the round: "when do I review pull requests?" found nothing,
+/// though the user had said "Remember: I review pull requests on
+/// Fridays"): the user's own notes that share two of the question's words
+/// (four letters or more, none of the commonest), as citable records. Only
+/// notes: a name for a record is found by its record's name.
+#[must_use]
+pub fn notes_matching(storage: &juggler_core::storage::Storage, question: &str) -> Vec<BotRowInfo> {
+    let content = |text: &str| -> Vec<String> {
+        super::check::words(text)
+            .into_iter()
+            .filter(|w| w.chars().count() >= 4 && !COMMON.contains(&w.as_str()))
+            .collect()
+    };
+    let asked = content(question);
+    if asked.len() < 2 {
+        return Vec::new();
+    }
+    storage
+        .memory()
+        .current_of_kind(Kind::Note, None, LISTED)
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|r| !r.untrusted)
+        .filter(|r| {
+            let said = content(&r.text);
+            asked.iter().filter(|w| said.contains(w)).count() >= 2
+        })
         .take(MEMORY_ROWS)
         .map(|r| row_of(&r))
         .collect()
@@ -536,3 +691,7 @@ pub fn forget(state: &Arc<AppState>, key: &str) -> AppResult<()> {
     crate::features::ai::memory::forget(state, key, &Actor::User)?;
     Ok(())
 }
+
+#[cfg(test)]
+#[path = "memory_tests.rs"]
+mod tests;

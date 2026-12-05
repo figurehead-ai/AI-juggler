@@ -32,6 +32,8 @@ pub const GROUPS: &[(&str, &str)] = &[
     ("pool", "pool"),
     ("mac", "this computer"),
     ("digest", "digest"),
+    // ADR-0042 §5.4: Less like this on a Bot report.
+    ("report", "Bot report"),
     ("watch", "watch"),
 ];
 
@@ -259,13 +261,41 @@ pub async fn feed_lean(
     crate::ipc::blocking(state.inner(), "feed", move |state| {
         let storage = state.storage.lock().map_err(|_| AppError::StatePoisoned)?;
         let now = juggler_core::model::Timestamp::now().millis();
-        state
+        let kept = state
             .memory_writers
             .with_memory(|writer| prefer_in(&storage, writer, &ask, now))
             .ok_or_else(|| AppError::Validation {
                 subject: "memory",
                 message: "unavailable".to_owned(),
-            })?
+            })??;
+        // ADR-0042 §7.1: the lean is a stated preference and an
+        // observation: on its project when it names one, else its group.
+        if kept.is_some() {
+            let signal = if ask.lean == "more" {
+                "more_like"
+            } else {
+                "less_like"
+            };
+            let (kind, id) = ask
+                .project
+                .as_deref()
+                .map_or(("group", ask.group.as_str()), |project| {
+                    ("project", project)
+                });
+            crate::features::learning::record_in(
+                &storage,
+                &crate::features::learning::Act {
+                    signal,
+                    surface: "feed",
+                    subject_kind: kind,
+                    subject_id: id,
+                    grp: Some(ask.group.as_str()),
+                    report_id: None,
+                },
+                now,
+            );
+        }
+        Ok(kept)
     })
     .await
 }

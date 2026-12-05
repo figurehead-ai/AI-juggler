@@ -16,7 +16,7 @@ const DRAFT: WatchDraftInfo = { targets: [{ kind: "session", id: "s-api" }], mat
 
 function turn(over: Partial<BotTurnInfo>): BotTurnInfo {
   return {
-    id: "t1", at_ms: NOW - 60_000, question: "Let me know when api finishes.", lang: "en", outcome: "watch_draft", scope: null, rows: [], total: 0, tallies: [], unknown: null, shortcut: null,
+    id: "t1", cursor: "t1", at_ms: NOW - 60_000, question: "Let me know when api finishes.", lang: "en", outcome: "watch_draft", scope: null, rows: [], total: 0, tallies: [], unknown: null, shortcut: null,
     looked: { reach: "everything", scope: null, memories: 0 }, written: null, memory: null, used: [], live: true, redacted: false, flagged: false,
     ...over,
   };

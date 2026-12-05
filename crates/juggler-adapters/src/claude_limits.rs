@@ -432,14 +432,7 @@ pub fn limit_hit_sample(line: &serde_json::Value) -> Option<(WindowKind, QuotaSa
     if line.get("error").and_then(serde_json::Value::as_str) != Some("rate_limit") {
         return None;
     }
-    let info = line
-        .get("quotaLimits")
-        .filter(|v| v.is_object())
-        .or_else(|| {
-            line.get("apiErrorParams")
-                .and_then(|params| params.get("rate_limit_info"))
-                .filter(|v| v.is_object())
-        })?;
+    let info = rate_limit_record(line)?;
     if info.get("status").and_then(serde_json::Value::as_str) != Some("rejected") {
         return None;
     }
@@ -468,6 +461,57 @@ pub fn limit_hit_sample(line: &serde_json::Value) -> Option<(WindowKind, QuotaSa
             held_until: None,
         },
     ))
+}
+
+/// A rate-limit error line's own record of its limit: `quotaLimits`, or
+/// (older lines) `apiErrorParams.rate_limit_info`.
+fn rate_limit_record(line: &serde_json::Value) -> Option<&serde_json::Value> {
+    line.get("quotaLimits")
+        .filter(|v| v.is_object())
+        .or_else(|| {
+            line.get("apiErrorParams")
+                .and_then(|params| params.get("rate_limit_info"))
+                .filter(|v| v.is_object())
+        })
+}
+
+/// 0.5.5 J18: a turn stopped by a limit, from one transcript line: the
+/// line Claude Code (and the Claude app's Code tab, the same transcripts)
+/// writes in place of the model's reply when a limit refuses the request,
+/// `type: "assistant"` with `error: "rate_limit"` (its words, "You've hit
+/// your weekly limit · resets …", are the tool's, never the agent's). The
+/// window from `rateLimitType` (`five_hour` the session's 5 hours, any
+/// `seven_day…` the week, a model's week too), the reset from `resetsAt`,
+/// in `quotaLimits` or `apiErrorParams.rate_limit_info`; a line naming
+/// neither is a stop of no known window. Only those fields, `type`,
+/// `error` and `timestamp` are read.
+#[must_use]
+pub fn limit_stop(line: &serde_json::Value) -> Option<juggler_adapter::live::LimitHit> {
+    if line.get("type").and_then(serde_json::Value::as_str) != Some("assistant")
+        || line.get("error").and_then(serde_json::Value::as_str) != Some("rate_limit")
+    {
+        return None;
+    }
+    let info = rate_limit_record(line);
+    let window = info
+        .and_then(|info| info.get("rateLimitType"))
+        .and_then(serde_json::Value::as_str)
+        .and_then(|kind| match kind {
+            "five_hour" => Some(WindowKind::FiveHour),
+            kind if kind.starts_with("seven_day") => Some(WindowKind::Weekly { anchor_ms: None }),
+            _ => None,
+        });
+    Some(juggler_adapter::live::LimitHit {
+        at_ms: line
+            .get("timestamp")
+            .and_then(serde_json::Value::as_str)
+            .and_then(juggler_core::time::timestamp_ms)
+            .unwrap_or_default(),
+        resets_at_ms: info
+            .and_then(|info| info.get("resetsAt"))
+            .and_then(crate::quota_ingest::reset_ms),
+        window,
+    })
 }
 
 /// The limit hits in one transcript line's bytes: parsed only when the

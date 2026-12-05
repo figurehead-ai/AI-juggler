@@ -225,6 +225,12 @@ pub struct FeedTurnInfo {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional = nullable)]
     pub shipped: Option<FeedShippedInfo>,
+    /// 0.5.5 J18: the tool stopped the turn at a limit (its own record,
+    /// read by its adapter): a stop, said as a state ("stopped: hit its
+    /// weekly limit"), never a reply; none when it didn't.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional = nullable)]
+    pub limit: Option<crate::features::conversations::feed::dto::TurnLimitInfo>,
 }
 
 /// AJ-E3706: what a turn shipped: the commits it made and the pull
@@ -496,6 +502,9 @@ pub struct FeedItemInfo {
     pub target: NoticeTarget,
     /// AJ-E3712: an agent digest's lines (`agent_digest` only).
     pub digest: Option<crate::features::digest::rollup::DigestInfo>,
+    /// ADR-0042: Bot's report (`bot_report` only).
+    #[ts(optional = nullable)]
+    pub report: Option<crate::features::reports::source::BotReportInfo>,
 }
 
 /// What the feed is narrowed to (the window's filters).

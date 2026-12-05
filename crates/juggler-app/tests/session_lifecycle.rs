@@ -287,14 +287,22 @@ fn search_finds_the_session_with_a_snippet_over_1000_sessions_and_replay_is_byte
     history::instance_archive_impl(&state, "s-777").unwrap();
     let replay = history::instance_replay_impl(&state, "s-777").unwrap();
     let file = std::fs::read(work.path().join("s-777.jsonl")).unwrap();
-    assert_eq!(replay.transcript.as_bytes(), &file[..], "byte-identical");
+    assert_eq!(replay.bytes, file.len() as u64);
     let sha: String = Sha256::digest(&file)
         .iter()
         .map(|b| format!("{b:02x}"))
         .collect();
-    assert_eq!(replay.sha256.as_deref(), Some(sha.as_str()));
-    assert_eq!(replay.entries.len(), 2);
-    assert_eq!(replay.entries[1].role, "assistant");
+    assert_eq!(
+        replay.sha256.as_deref(),
+        Some(sha.as_str()),
+        "the stored transcript, byte for byte"
+    );
+    // 0.5.5 J20: its conversation comes a page of turns at a time, never
+    // the whole file in the answer.
+    let page = history::instance_replay_page_impl(&state, "s-777", None, None).unwrap();
+    assert_eq!(page.state, "shown");
+    assert!(!page.turns.is_empty());
+    assert!(page.turns.iter().all(|turn| turn.speaker == "assistant"));
     assert!(replay.history.iter().any(|event| event.what == "archived"));
 }
 

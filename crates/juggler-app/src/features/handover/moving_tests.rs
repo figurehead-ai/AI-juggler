@@ -950,7 +950,7 @@ fn a_terminal_session_on_either_account_refuses_the_move() {
     let error = run(&lab.state, &lab.sides, &system)
         .unwrap_err()
         .to_string();
-    assert!(error.contains("open outside the app"), "{error}");
+    assert!(error.contains("running outside the app"), "{error}");
     assert!(system.quits.lock().unwrap().is_empty());
     assert!(unchanged(&lab));
 }
@@ -973,7 +973,7 @@ fn a_session_open_elsewhere_is_named_with_its_door() {
         .unwrap();
     assert_eq!(
         block.words,
-        "“Fix the login test 0” in Terminal is open outside the app; Move becomes available once you end it"
+        "“Fix the login test 0” in Terminal is running outside the app; Move becomes available once you end it"
     );
     let door = MoveHolder {
         name: "“Fix the login test 0” in Terminal".into(),
@@ -1382,6 +1382,8 @@ fn an_undone_move_lets_its_backups_go() {
     assert!(unchanged(&lab));
 }
 
+#[path = "moving_compat_tests.rs"]
+mod compat_file;
 #[path = "moving_fault_tests.rs"]
 mod faults;
 #[path = "moving_open_tests.rs"]

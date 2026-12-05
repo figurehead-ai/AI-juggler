@@ -61,10 +61,13 @@ pub fn working_impl(state: &Arc<AppState>, now_ms: i64) -> AppResult<Vec<Convers
                 ))
         })?,
     )?;
-    Ok(working(
+    let mut rows = working(
         crate::features::subagents::count::counted_conversations(state, rows),
         now_ms,
-    ))
+    );
+    // 0.5.5 J25: a row stopped at a usage limit says it's paused.
+    crate::features::sessions::paused::attach(state, &mut rows);
+    Ok(rows)
 }
 
 /// [`list_impl`]'s rows as the index has them now, without reading any
@@ -142,6 +145,10 @@ pub fn live_rows(state: &Arc<AppState>) -> AppResult<Vec<ConversationInfo>> {
     Ok(rows)
 }
 
+#[allow(
+    clippy::too_many_lines,
+    reason = "one row per conversation, every field in one literal"
+)]
 fn rows_of(
     state: &Arc<AppState>,
     conversations: Vec<super::Conversation>,
@@ -217,6 +224,7 @@ fn rows_of(
                     &conversation.tool,
                     &summary.id,
                 ),
+                paused: None, // 0.5.5 J25: the working set's rows only (`working_impl`)
             };
             let live = state.conversations.live_entry(
                 &conversation.account_id,
@@ -1193,6 +1201,7 @@ mod tests {
             archived_here: false,
             app_unlisted: false,
             resume_refusal: None,
+            paused: None,
         }
     }
 

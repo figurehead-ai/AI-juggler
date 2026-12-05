@@ -86,7 +86,7 @@ export function Compose({
               <span aria-hidden="true">To</span>
               <Picker
                 ariaLabel="To"
-                groups={members.some((member) => member.live) ? [{ label: "Open now", values: members.filter((member) => member.live).map((member) => member.session_id) }] : []}
+                groups={members.some((member) => member.live) ? [{ label: "Running", values: members.filter((member) => member.live).map((member) => member.session_id) }] : []}
                 size="sm"
                 value={to}
                 onChange={(next) => setTo(next)}

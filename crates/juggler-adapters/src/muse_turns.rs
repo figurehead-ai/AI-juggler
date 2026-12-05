@@ -40,23 +40,22 @@
 //! nor failed.
 //!
 //! **Bounded and read-only.** The index through `open_tool_store`; the log
-//! opened read-only and read from its end in [`CHUNK`]s, up to
-//! [`STORED_MESSAGES_MAX`] requests, replies and call batches and
-//! [`READ_BYTES_MAX`] bytes; a line still being written (no newline yet)
+//! opened read-only and read from its end in `common::log_back`'s steps, up to
+//! [`juggler_adapter::stored_turns::STORED_MESSAGES_MAX`] requests, replies and call batches and
+//! 32 MB; a line still being written (no newline yet)
 //! is left for the next read.
 
 use std::collections::HashMap;
-use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 
 use juggler_adapter::stored_turns::{
-    STORED_MESSAGES_MAX, STORED_TEXT_CHARS, StoreStamp, StoredCall, StoredPart, StoredSpeaker,
-    StoredTurn, StoredTurns, StoredWindow, store_parts,
+    STORED_TEXT_CHARS, StoreStamp, StoredCall, StoredPart, StoredSpeaker, StoredTurn, StoredTurns,
+    StoredWindow, store_parts,
 };
 use juggler_adapter::subagents::LinesChanged;
 use serde_json::Value;
 
-use crate::common::store_turns::{end_of, input};
+use crate::common::store_turns::{args_of, end_of, input, input_json};
 use crate::stored_turns::TurnStore;
 
 /// The envelope schema read.
@@ -67,12 +66,6 @@ pub const PAYLOAD_SCHEMA: i64 = 1;
 
 /// The retained frame schema read.
 pub const FRAME_SCHEMA: i64 = 1;
-
-/// The most bytes one read takes from a log's end.
-pub const READ_BYTES_MAX: u64 = 32 * 1024 * 1024;
-
-/// How much of a log one step back reads.
-pub const CHUNK: u64 = 1024 * 1024;
 
 /// The session log's file name.
 pub const LOG_FILE: &str = "session.jsonl";
@@ -86,7 +79,7 @@ const READ_EVENTS: &[&str] = &[
     "terminal",
 ];
 
-/// The lines a window counts toward [`STORED_MESSAGES_MAX`]: requests,
+/// The lines a window counts toward [`juggler_adapter::stored_turns::STORED_MESSAGES_MAX`]: requests,
 /// replies and call batches (a cheap look at the bytes; the line is
 /// parsed after).
 const COUNTED: &[&[u8]] = &[
@@ -139,134 +132,19 @@ impl MuseLogs {
     }
 }
 
-/// A log's stamp: its length standing for the message count (it only
-/// grows), its last change.
-fn stamp_of(meta: &std::fs::Metadata) -> StoreStamp {
-    let changed_ms = meta
-        .modified()
-        .ok()
-        .and_then(crate::common::file_time::epoch_ms)
-        .unwrap_or_default();
-    StoreStamp {
-        messages: meta.len(),
-        changed_ms,
-        parts: 0,
-    }
-}
-
 impl TurnStore for MuseLogs {
     fn owns(&self, reference: &Path) -> bool {
         self.parts(reference).is_some()
     }
 
     fn stamp(&self, reference: &Path) -> Option<StoreStamp> {
-        let log = self.log_of(reference)?;
-        std::fs::metadata(log).ok().map(|meta| stamp_of(&meta))
+        crate::common::log_back::stamp(&self.log_of(reference)?)
     }
 
     fn read(&self, reference: &Path, window: StoredWindow) -> Option<StoredTurns> {
         let log = self.log_of(reference)?;
-        let mut file = std::fs::File::open(&log).ok()?;
-        let meta = file.metadata().ok()?;
-        let stamp = stamp_of(&meta);
-        let len = meta.len();
-        let (floor, to) = match window {
-            StoredWindow::Last => (0, len),
-            StoredWindow::Before(key) => (0, key.min(len)),
-            StoredWindow::From(key) => (key.min(len), len),
-        };
-        let lines = lines_back(&mut file, floor, to).ok()?;
-        let earlier = lines.first().map(|(at, _)| *at).filter(|at| *at > 0);
-        let mut facts = Vec::new();
-        for (at, bytes) in &lines {
-            let value: Value = serde_json::from_slice(bytes).ok()?;
-            record(&value, *at, &mut facts)?;
-        }
-        Some(StoredTurns {
-            stamp,
-            turns: turns_of(facts),
-            earlier,
-        })
+        crate::common::log_back::read_turns(&log, window, COUNTED, |_| Some(0), record, turns_of)
     }
-}
-
-/// Whether a line counts toward a window's messages.
-fn counted(line: &[u8]) -> bool {
-    COUNTED
-        .iter()
-        .any(|needle| line.windows(needle.len()).any(|at| at == *needle))
-}
-
-/// The whole lines of `file` in `[floor, to)` (each with where it
-/// starts), oldest first: read back from `to` until
-/// [`STORED_MESSAGES_MAX`] counted lines, [`READ_BYTES_MAX`] bytes or
-/// `floor`. A last line with no newline yet is left out.
-fn lines_back(
-    file: &mut std::fs::File,
-    floor: u64,
-    to: u64,
-) -> std::io::Result<Vec<(u64, Vec<u8>)>> {
-    let mut out: Vec<(u64, Vec<u8>)> = Vec::new();
-    let mut tail: Vec<u8> = Vec::new();
-    let mut pos = to;
-    let mut first = true;
-    let mut taken = 0usize;
-    let mut read = 0u64;
-    'back: while pos > floor && read < READ_BYTES_MAX {
-        let start = pos.saturating_sub(CHUNK).max(floor);
-        let mut data = vec![0u8; usize::try_from(pos - start).unwrap_or(0)];
-        file.seek(SeekFrom::Start(start))?;
-        file.read_exact(&mut data)?;
-        read += pos - start;
-        data.extend_from_slice(&tail);
-        let mut end = if first {
-            first = false;
-            // A line still being written waits for the next read.
-            data.iter()
-                .rposition(|b| *b == b'\n')
-                .map_or(0, |at| at + 1)
-        } else {
-            data.len()
-        };
-        loop {
-            if end == 0 {
-                tail.clear();
-                break;
-            }
-            match data[..end - 1].iter().rposition(|b| *b == b'\n') {
-                Some(at) => {
-                    let line = &data[at + 1..end];
-                    let line = line.strip_suffix(b"\n").unwrap_or(line);
-                    if !line.is_empty() {
-                        if counted(line) {
-                            taken += 1;
-                        }
-                        out.push((start + at as u64 + 1, line.to_vec()));
-                    }
-                    end = at + 1;
-                    if taken >= STORED_MESSAGES_MAX {
-                        break 'back;
-                    }
-                }
-                None if start == floor => {
-                    let line = &data[..end];
-                    let line = line.strip_suffix(b"\n").unwrap_or(line);
-                    if !line.is_empty() {
-                        out.push((start, line.to_vec()));
-                    }
-                    tail.clear();
-                    break;
-                }
-                None => {
-                    tail = data[..end].to_vec();
-                    break;
-                }
-            }
-        }
-        pos = start;
-    }
-    out.reverse();
-    Ok(out)
 }
 
 /// One fact a record gives.
@@ -416,14 +294,7 @@ fn session_event(kind: &str, event: &Value) -> Option<Fact> {
                 if ids.is_empty() {
                     return None;
                 }
-                let args = match call.get("args") {
-                    Some(Value::String(json)) => serde_json::from_str::<Value>(json)
-                        .ok()
-                        .and_then(|value| value.as_object().cloned())
-                        .unwrap_or_default(),
-                    Some(Value::Object(map)) => map.clone(),
-                    _ => serde_json::Map::new(),
-                };
+                let args = args_of(call.get("args"));
                 calls.push(Call {
                     ids,
                     name: call.get("name")?.as_str()?.to_owned(),
@@ -543,11 +414,7 @@ fn call_of(call: &Call, at_ms: i64) -> StoredCall {
         ("url", input(string(&["url"]))),
         ("input", input(string(&["patch", "input"]))),
     ];
-    let json: serde_json::Map<String, Value> = fields
-        .iter()
-        .filter_map(|(key, value)| Some(((*key).to_owned(), Value::from(value.clone()?))))
-        .collect();
-    let json = Value::Object(json);
+    let json = input_json(&fields);
     let [command, description, file_path, path, pattern, query, _, _] =
         fields.map(|(_, value)| value);
     StoredCall {
@@ -600,7 +467,7 @@ fn turns_of(facts: Vec<Placed>) -> Vec<StoredTurn> {
                         call.outcome_unknown = true;
                     }
                 }
-                touch(&mut turns, at_ms);
+                crate::common::log_back::touch(&mut turns, at_ms);
                 continue;
             }
             Fact::Change(change) => {
@@ -622,7 +489,7 @@ fn turns_of(facts: Vec<Placed>) -> Vec<StoredTurn> {
                 continue;
             }
             Fact::End => {
-                touch(&mut turns, at_ms);
+                crate::common::log_back::touch(&mut turns, at_ms);
                 continue;
             }
             _ => {}
@@ -661,16 +528,6 @@ fn turns_of(facts: Vec<Placed>) -> Vec<StoredTurn> {
     turns
 }
 
-/// The agent's turn under way ends no earlier than `at_ms`.
-fn touch(turns: &mut [StoredTurn], at_ms: i64) {
-    if let Some(turn) = turns
-        .last_mut()
-        .filter(|turn| turn.speaker == StoredSpeaker::Assistant)
-    {
-        turn.at_ms = Some(turn.at_ms.map_or(at_ms, |was| was.max(at_ms)));
-    }
-}
-
 /// An edit's change on its call: the files Muse names, else the call's
 /// own (its path, a patch's files), and the lines.
 fn apply(call: &mut StoredCall, change: &Change) {
@@ -700,24 +557,5 @@ mod tests {
         assert!(!owns("/h/.local/share/other/session-index.db#01a2"));
         assert!(!owns("/h/.local/share/muse/db.sqlite#01a2"));
         assert!(!owns("/h/.local/share/muse/session-index.db#"));
-    }
-
-    #[test]
-    fn lines_are_read_back_whole_and_a_line_being_written_waits() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("log.jsonl");
-        std::fs::write(&path, b"{\"a\":1}\n{\"b\":2}\n{\"c\":").unwrap();
-        let mut file = std::fs::File::open(&path).unwrap();
-        let lines = lines_back(&mut file, 0, 21).unwrap();
-        assert_eq!(
-            lines,
-            vec![(0, b"{\"a\":1}".to_vec()), (8, b"{\"b\":2}".to_vec())]
-        );
-        assert_eq!(lines_back(&mut file, 8, 21).unwrap().len(), 1, "from a key");
-        assert_eq!(
-            lines_back(&mut file, 0, 8).unwrap().len(),
-            1,
-            "before a key"
-        );
     }
 }

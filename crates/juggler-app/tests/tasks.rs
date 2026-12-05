@@ -146,7 +146,7 @@ fn item(lab: &Lab, title: &str, kind: &str, parent: Option<&str>) -> String {
 }
 
 fn status_of(lab: &Lab, id: &str) -> String {
-    views::detail(&lab.state, id, None).unwrap().task.status
+    views::detail(&lab.state, id).unwrap().task.status
 }
 
 #[test]
@@ -178,11 +178,12 @@ fn n_fake_agents_claim_one_task_and_exactly_one_wins() {
             "{lost:?}"
         );
     }
-    let detail = views::detail(&lab.state, &id, None).unwrap();
+    let detail = views::detail(&lab.state, &id).unwrap();
     assert_eq!(detail.task.status, "in_progress");
     assert_eq!(
         detail
             .history
+            .items
             .iter()
             .filter(|e| e.what == "took it")
             .count(),
@@ -364,7 +365,7 @@ fn the_lead_plans_and_gives_tasks_out_and_members_work_what_they_hold() {
         "the ask names the task by its title"
     );
     let named = "give “Build the API” to Builder".to_owned();
-    let history = views::detail(&lab.state, &id, None).unwrap().history;
+    let history = views::detail(&lab.state, &id).unwrap().history.items;
     assert!(
         history.iter().any(|e| e.what.contains(&named)),
         "the history names the member"
@@ -539,7 +540,7 @@ fn an_agent_asks_for_a_session_and_only_the_user_starts_it() {
         started.task.holder_session_id.as_deref(),
         Some(session.as_str())
     );
-    let detail = views::detail(&lab.state, &id, None).unwrap();
+    let detail = views::detail(&lab.state, &id).unwrap();
     assert!(
         detail
             .sessions
@@ -549,6 +550,7 @@ fn an_agent_asks_for_a_session_and_only_the_user_starts_it() {
     assert!(
         detail
             .history
+            .items
             .iter()
             .any(|e| e.what.starts_with("started a session"))
     );
@@ -649,7 +651,7 @@ fn the_lead_plans_an_epic_with_stories_and_the_user_sees_the_tree() {
     );
     let plan = views::plan(&lab.state, &lab.pool, &first_page()).unwrap();
     assert_eq!(plan.items.len(), 4);
-    let detail = views::detail(&lab.state, &epic, None).unwrap();
+    let detail = views::detail(&lab.state, &epic).unwrap();
     assert_eq!(detail.children.len(), 3);
     assert_eq!((detail.task.items, detail.task.items_done), (3, 0));
     let under = views::children(&lab.state, &lab.pool, &stories[0], &first_page()).unwrap();
@@ -860,7 +862,7 @@ fn the_issue_is_looked_up_only_on_a_click_and_offline_says_so() {
         )
     };
     // Nothing is looked up by itself.
-    let detail = views::detail(&lab.state, &id, None).unwrap();
+    let detail = views::detail(&lab.state, &id).unwrap();
     let issue = detail.issue.unwrap();
     assert_eq!(issue.label.as_deref(), Some("figurehead/shop#42"));
     assert_eq!((issue.title, issue.checked_at_ms), (None, None));
@@ -869,11 +871,7 @@ fn the_issue_is_looked_up_only_on_a_click_and_offline_says_so() {
     let offline = issues::look_up(&lab.state, &id).unwrap_err().to_string();
     assert!(offline.contains("offline"), "{offline}");
     assert_eq!(
-        views::detail(&lab.state, &id, None)
-            .unwrap()
-            .issue
-            .unwrap()
-            .title,
+        views::detail(&lab.state, &id).unwrap().issue.unwrap().title,
         None
     );
     // Online: its title and state, kept with when.
@@ -899,7 +897,7 @@ fn the_issue_is_looked_up_only_on_a_click_and_offline_says_so() {
     let refused = issues::look_up(&lab.state, &id).unwrap_err().to_string();
     assert!(refused.contains("won't run it") && refused.contains("other users can change"));
     assert!(!refused.contains(issues::NO_GH), "it isn't missing");
-    let issue = views::detail(&lab.state, &id, None).unwrap().issue.unwrap();
+    let issue = views::detail(&lab.state, &id).unwrap().issue.unwrap();
     assert!(!issue.can_look_up);
     assert!(issue.look_up_note.unwrap().contains("won't run it"));
     std::fs::set_permissions(shared.path(), std::fs::Permissions::from_mode(0o700)).unwrap();
@@ -911,7 +909,7 @@ fn the_issue_is_looked_up_only_on_a_click_and_offline_says_so() {
     assert!(missing.contains(issues::NO_GH));
     // A Linear link names its issue from the link, and isn't looked up.
     relink("https://linear.app/acme/issue/ENG-123/cart").unwrap();
-    let issue = views::detail(&lab.state, &id, None).unwrap().issue.unwrap();
+    let issue = views::detail(&lab.state, &id).unwrap().issue.unwrap();
     assert_eq!(issue.label.as_deref(), Some("ENG-123"));
     assert!(!issue.can_look_up);
     assert!(issues::look_up(&lab.state, &id).is_err());
@@ -1260,5 +1258,56 @@ fn the_project_filter_s_no_project_lists_the_tasks_with_no_project() {
             .map(|row| (row.project_id.as_str(), row.counts.ready))
             .collect::<Vec<_>>(),
         [("", 2), (shop.as_str(), 1), (blog.as_str(), 2)]
+    );
+}
+
+/// 0.5.5 J20 (W13): a task's history reads a page at a time, newest
+/// first: the task holds the first page, `tasks_history` the older ones
+/// from its cursor, every event once, to the first.
+#[test]
+fn a_tasks_older_history_reads_a_page_at_a_time() {
+    let lab = Lab::new();
+    let id = task(&lab, "Keep the log", &[]);
+    {
+        let storage = lab.state.storage.lock().unwrap();
+        for n in 0..45 {
+            storage
+                .tasks()
+                .log(
+                    &lab.pool,
+                    &id,
+                    ("user", "You"),
+                    "noted",
+                    Some(&format!("step {n}")),
+                )
+                .unwrap();
+        }
+    }
+    let detail = views::detail(&lab.state, &id).unwrap();
+    assert_eq!(
+        detail.history.items.len(),
+        20,
+        "the task holds its first page"
+    );
+    let mut seen: Vec<i64> = detail.history.items.iter().map(|e| e.id).collect();
+    let mut cursor = detail.history.next_cursor.clone();
+    while let Some(after) = cursor {
+        let page = views::history(&lab.state, &id, &PageRequest::after(&after, 20)).unwrap();
+        assert!(page.items.len() <= 20);
+        seen.extend(page.items.iter().map(|e| e.id));
+        cursor = page.next_cursor;
+    }
+    assert!(
+        seen.len() > 45,
+        "every event, its creation too: {}",
+        seen.len()
+    );
+    assert!(
+        seen.windows(2).all(|w| w[0] > w[1]),
+        "newest first, never twice"
+    );
+    assert!(
+        views::history(&lab.state, &id, &PageRequest::after("not ours", 20)).is_err(),
+        "a cursor this app didn't make is refused"
     );
 }

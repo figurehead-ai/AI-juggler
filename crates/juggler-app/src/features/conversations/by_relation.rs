@@ -168,6 +168,7 @@ mod tests {
             archived_here: false,
             app_unlisted: false,
             resume_refusal: None,
+            paused: None,
         }
     }
 

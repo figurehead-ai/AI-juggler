@@ -1,4 +1,4 @@
-<!-- captures: 4d346c48b588 -->
+<!-- captures: 9a81042102f2 -->
 # 81-this-mac: the This Mac page in both densities and under memory pressure
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design passes.
@@ -40,3 +40,11 @@ Re-captured (comfortable and compact, both themes, and the other-apps pressure p
 | 18 | Usability | 4 | As 72-this-mac. Match. |
 
 Lowest: 4 (every line 4 or 5).
+
+## 0.5.5 round (2026-12-04)
+
+Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; the coordinator checked each one by eye, and Opus opened old, new and diff side by side for its most-changed captures.
+
+**What changed.** "2 open" is "2 sessions"; What's using it shows the app marks. The rest is unchanged.
+
+Scores stand.

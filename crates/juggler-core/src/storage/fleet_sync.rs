@@ -247,6 +247,93 @@ impl FleetSyncRepo<'_> {
             .map_err(CoreError::Storage)
     }
 
+    /// AJ-E1705: drops this node's unsent outbox entries of `kind` for
+    /// the record `id` and every record under it (`<id>/…`): a pool
+    /// switched off sends nothing it queued. Returns how many went.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CoreError::Storage`] on SQLite failures.
+    pub fn outbox_drop(&self, kind: &str, id: &str) -> Result<usize, CoreError> {
+        Ok(self.conn.execute(
+            "DELETE FROM fleet_outbox WHERE kind = ?1
+              AND (record_id = ?2 OR substr(record_id, 1, length(?2) + 1) = ?2 || '/')",
+            params![kind, id],
+        )?)
+    }
+
+    /// AJ-E1705: this node's latest outbox entry of every record of
+    /// `kind` (what it has said of each, and not withdrawn).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CoreError::Storage`] on SQLite failures.
+    pub fn outbox_of_kind(&self, kind: &str) -> Result<Vec<SyncEntry>, CoreError> {
+        let mut statement = self.conn.prepare(
+            "SELECT seq, kind, record_id, payload, wall_ms FROM fleet_outbox
+              WHERE kind = ?1 ORDER BY seq",
+        )?;
+        let rows = statement.query_map(params![kind], entry_from_row)?;
+        rows.collect::<Result<Vec<_>, _>>()
+            .map_err(CoreError::Storage)
+    }
+
+    /// AJ-E1705: one replicated record, with when it arrived.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CoreError::Storage`] on SQLite failures.
+    pub fn replica_get(
+        &self,
+        origin: &str,
+        kind: &str,
+        record_id: &str,
+    ) -> Result<Option<(SyncEntry, i64)>, CoreError> {
+        self.conn
+            .query_row(
+                "SELECT seq, kind, record_id, payload, wall_ms, received_ms FROM fleet_replica
+                  WHERE origin = ?1 AND kind = ?2 AND record_id = ?3",
+                params![origin, kind, record_id],
+                |row| Ok((entry_from_row(row)?, row.get::<_, i64>(5)?)),
+            )
+            .optional()
+            .map_err(CoreError::Storage)
+    }
+
+    /// AJ-E1705: every replicated record of `kind`, from every origin, as
+    /// `(origin, entry)` (newest sequence first within each origin).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CoreError::Storage`] on SQLite failures.
+    pub fn replica_of_kind(&self, kind: &str) -> Result<Vec<(String, SyncEntry)>, CoreError> {
+        let mut statement = self.conn.prepare(
+            "SELECT seq, kind, record_id, payload, wall_ms, origin FROM fleet_replica
+              WHERE kind = ?1 ORDER BY origin, seq DESC",
+        )?;
+        let rows = statement.query_map(params![kind], |row| {
+            Ok((row.get::<_, String>(5)?, entry_from_row(row)?))
+        })?;
+        rows.collect::<Result<Vec<_>, _>>()
+            .map_err(CoreError::Storage)
+    }
+
+    /// AJ-E1705: forgets every origin's replicated records of `kind` for
+    /// the record `id` and every record under it (`<id>/…`): a pool its
+    /// owner switched off leaves nothing of it here. The high-water marks
+    /// stay (what was received stays received). Returns how many went.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CoreError::Storage`] on SQLite failures.
+    pub fn replica_drop(&self, kind: &str, id: &str) -> Result<usize, CoreError> {
+        Ok(self.conn.execute(
+            "DELETE FROM fleet_replica WHERE kind = ?1
+              AND (record_id = ?2 OR substr(record_id, 1, length(?2) + 1) = ?2 || '/')",
+            params![kind, id],
+        )?)
+    }
+
     /// Forgets everything replicated from `origin` (unpaired).
     ///
     /// # Errors
@@ -377,5 +464,58 @@ mod tests {
         );
         sync.replica_forget("mac-a").unwrap();
         assert!(sync.replica_list("mac-a", "instance").unwrap().is_empty());
+    }
+
+    fn of(kind: &str, seq: u64, id: &str) -> SyncEntry {
+        SyncEntry {
+            kind: kind.into(),
+            ..entry(seq, id, "x")
+        }
+    }
+
+    /// AJ-E1705: a pool's records go by its id, and only its own: a pool
+    /// whose id another's starts with (`p1` and `p10`) keeps everything.
+    #[test]
+    fn a_pools_records_are_dropped_by_its_id_and_nothing_else() {
+        let storage = Storage::open_in_memory().unwrap();
+        let sync = storage.fleet_sync();
+        for id in ["mac-a/p1", "mac-a/p1/m1", "mac-a/p1/m2", "mac-a/p10/m1"] {
+            sync.outbox_append("pool_message", id, b"x", 0).unwrap();
+        }
+        sync.outbox_append("instance", "mac-a/p1", b"x", 0).unwrap();
+        assert_eq!(sync.outbox_of_kind("pool_message").unwrap().len(), 4);
+        assert_eq!(sync.outbox_drop("pool_message", "mac-a/p1").unwrap(), 3);
+        let left: Vec<String> = sync
+            .outbox_since(0, 100)
+            .unwrap()
+            .into_iter()
+            .map(|entry| format!("{}:{}", entry.kind, entry.record_id))
+            .collect();
+        assert_eq!(left, ["pool_message:mac-a/p10/m1", "instance:mac-a/p1"]);
+
+        for (origin, seq, id) in [
+            ("mac-a", 1, "mac-a/p1/m1"),
+            ("mac-b", 2, "mac-a/p1/m2"),
+            ("mac-b", 3, "mac-a/p10/m1"),
+        ] {
+            sync.replica_set_epoch(origin, "e").unwrap();
+            sync.replica_apply(origin, &of("pool_message", seq, id), 9)
+                .unwrap();
+        }
+        assert_eq!(sync.replica_of_kind("pool_message").unwrap().len(), 3);
+        assert!(
+            sync.replica_get("mac-b", "pool_message", "mac-a/p1/m2")
+                .unwrap()
+                .is_some()
+        );
+        assert_eq!(sync.replica_drop("pool_message", "mac-a/p1").unwrap(), 2);
+        let left = sync.replica_of_kind("pool_message").unwrap();
+        assert_eq!(left.len(), 1);
+        assert_eq!(left[0].1.record_id, "mac-a/p10/m1");
+        assert_eq!(
+            sync.replica_high_water("mac-b", "e").unwrap(),
+            3,
+            "what was received stays received"
+        );
     }
 }

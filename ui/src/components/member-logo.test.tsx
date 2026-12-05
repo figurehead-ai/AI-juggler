@@ -22,12 +22,16 @@ describe("a member's logo", () => {
     expect(logoOf("app:cli:work", { apps, sessions })).toEqual({ kind: "tool", tool: "claude-code", look: "cli", name: "Claude Code" });
     expect(logoOf("app:app:codex-app:/p", { apps, sessions })).toMatchObject({ kind: "tool", tool: "codex", look: "desktop", appId: "codex-app" });
     expect(logoOf("session:s1", { apps, sessions })).toMatchObject({ kind: "tool", tool: "claude-code", look: "cli" });
+    // 0.5.5 J9: a session whose App isn't listed, and a Tool member, are
+    // named by the tool's name (the Pools card's diagram read "claude-code").
+    expect(logoOf("session:s1", { apps, sessions })).toMatchObject({ name: "Claude Code" });
+    expect(logoOf("tool:claude-code", { apps, sessions })).toMatchObject({ name: "Claude Code" });
     for (const ref of ["all", "account:a", "mac:m", "session:gone"]) expect(logoOf(ref, { apps, sessions }).kind).toBe("tile");
   });
 
   it("a desktop session whose App isn't listed still looks like its desktop app (the diagram's nodes; was a CLI's)", () => {
     const desk: InstanceInfo = { ...sessions[0]!, id: "d1", provider: "codex", kind: "desktop" };
-    expect(logoOf("session:d1", { apps: [], sessions: [desk] })).toEqual({ kind: "tool", tool: "codex", look: "desktop", name: "codex" });
+    expect(logoOf("session:d1", { apps: [], sessions: [desk] })).toEqual({ kind: "tool", tool: "codex", look: "desktop", name: "Codex" });
   });
 
   it("carries the lead's crown or a reviewer's shield at its corner, and nothing for a member", () => {

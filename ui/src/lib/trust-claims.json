@@ -1,5 +1,4 @@
 {
-  "checked": "Every line here is checked by the tests named under it, on every change to AI Juggler. A line without a test can't be added.",
   "groups": [
     {
       "id": "reads",
@@ -21,7 +20,7 @@
         },
         {
           "id": "settings-parts",
-          "text": "From Claude Code's settings.json it reads only the settings it needs, each one named in its code and checked.",
+          "text": "From Claude Code's settings.json it reads only the settings it needs, each one named in its code.",
           "tests": [
             "crates/juggler-app/tests/no_bare_tools.rs::no_sign_in_file_is_read"
           ]
@@ -579,7 +578,7 @@
         },
         {
           "id": "no-test-bridge",
-          "text": "The test bridge the developers use is not in the app you download.",
+          "text": "The bridge the developers use to drive the app while they build it is not in the app you download.",
           "tests": [
             "crates/juggler-app/tests/dev_bridge_feature.rs::the_dev_bridge_is_not_a_default_feature"
           ]

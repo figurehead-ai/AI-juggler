@@ -19,6 +19,7 @@ import { lazyNamed } from "../lib/lazy";
 import { GRID, SPAN, UsageDashboard } from "../components/usage/Dashboard";
 import { CostByAccount, CostCutTiles, priceListWords, useCostCuts } from "../components/usage/CostCuts";
 import { RunwayCards } from "../components/usage/RunwayCards";
+import { UnlinkedHits } from "../components/usage/UnlinkedHits";
 import { IconMoney } from "../components/usage/controls";
 import { Segmented } from "../components/controls";
 import { useRange } from "../components/usage/useUsage";
@@ -123,6 +124,10 @@ export function UsageScreen({
           <MachineUsageCard />
         </div>
       )}
+
+      {/* 0.5.5 J26 (D-171): limits hit that no record ties to one
+          account, counted toward none; shown only when there are any. */}
+      {profiles > 0 && <UnlinkedHits className="mt-4" />}
 
       {review && <CostReview onClose={() => setReview(false)} />}
 

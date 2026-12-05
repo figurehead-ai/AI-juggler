@@ -30,7 +30,7 @@ function prefill(over: Partial<WatchPrefill>): WatchPrefill {
 
 function turn(p: WatchPrefill, over: Partial<BotTurnInfo> = {}): BotTurnInfo {
   return {
-    id: "t1", at_ms: NOW - 60_000, question: "Let me know when api finishes.", lang: "en", outcome: "watch_draft", scope: null, rows: [], total: 0, tallies: [], unknown: null, shortcut: null,
+    id: "t1", cursor: "t1", at_ms: NOW - 60_000, question: "Let me know when api finishes.", lang: "en", outcome: "watch_draft", scope: null, rows: [], total: 0, tallies: [], unknown: null, shortcut: null,
     looked: { reach: "everything", scope: null, memories: 0 }, written: null, memory: null, used: [], live: true, redacted: false, flagged: false,
     watch_draft: { kind: "prefilled", prefill: p },
     ...over,

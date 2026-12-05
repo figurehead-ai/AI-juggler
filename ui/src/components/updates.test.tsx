@@ -186,7 +186,7 @@ describe("AJ-E1010 updates", () => {
     const radio = (id: string) =>
       container.querySelector<HTMLInputElement>(`[data-testid='update-channel-${id}'] input`)!;
     expect(radio("beta").checked).toBe(true);
-    expect(container.textContent).toContain("Well-tested releases");
+    expect(container.textContent).toContain("The steadiest releases");
     expect(container.querySelector("[data-testid='update-channel-nightly']")).toBeNull();
     expect(container.querySelector("[data-testid='update-edition-note']")).toBeNull();
     expect(container.textContent).toContain("A steadier channel never installs an older version");

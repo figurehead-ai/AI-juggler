@@ -85,14 +85,15 @@ export function BotMemoryEcho({ turn }: { turn: BotTurnInfo }): JSX.Element {
   );
 }
 
-/** The receipt under "Looked at": memories used, and the records read. */
+/** The receipt under "Looked at": memories used, and the records read.
+ * 0.5.5 J23: inside the status line's inset, so no second box (CRD-2). */
 export function BotUsedMemories({ turn }: { turn: BotTurnInfo }): JSX.Element {
   const [now] = useState(() => Date.now());
   const sessions = turn.rows.filter((r) => r.kind === "session").length;
   const tasks = turn.rows.filter((r) => r.kind === "task").length;
   const read = [sessions ? `${sessions} ${sessions === 1 ? "session" : "sessions"}` : null, tasks ? `${tasks} ${tasks === 1 ? "task" : "tasks"}` : null].filter(Boolean).join(" and ");
   return (
-    <div className="flex flex-col gap-px rounded-xl bg-surface-2 px-1.5 py-2" data-testid="bot-receipt">
+    <div className="-mx-2 flex flex-col gap-px" data-testid="bot-receipt">
       {turn.used.map((memory) => (
         <div key={memory.key} className="flex items-start gap-2.5 px-2 py-1 text-meta leading-snug text-ink-2">
           <IconBookmark width={14} height={14} aria-hidden="true" className="mt-px shrink-0 text-faint" />

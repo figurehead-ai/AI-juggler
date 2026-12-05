@@ -72,6 +72,10 @@ juggler-core → (external crates only; knows nothing about app/UI)
 
 ### Visual checks: which mode when (D-21)
 
+Since 0.5.5, which check runs where (lints, local gate on affected specs,
+Happo, the gallery regenerated once on GitHub) is in
+[visual-checks.md](visual-checks.md).
+
 There are two visual checks, and the maintainer picks per change:
 
 - **Core** (`visual`, required): every UI pull request is compared with

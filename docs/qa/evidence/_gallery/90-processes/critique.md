@@ -1,4 +1,4 @@
-<!-- captures: 259589920aa9 -->
+<!-- captures: 063fdd17c4c4 -->
 # 90-processes: the Processes page, what sessions and apps run and left behind, ports, cleanup history, automatic cleanup and stopping, at 1280, 1680 and 2000
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design passes.
@@ -22,3 +22,11 @@ Re-captured on 0.5.1; only the shared chrome changed in these screens. The rail'
 ## 0.5.1 final round (2026-11-24)
 
 Re-captured once on the release HEAD after the last fixes. What changed: Needs you's cards are tone fills with their level's mark (a stopped one in the broken tone), the most urgent first (F53, F66, F80); the lens switch's chosen segment is a solid fill; rail rows carry a model mark where the model changed (F77); on the session tab the rail holds Needs you's late rows behind its "new above" pill (nothing moves after it appears). Every state was compared with its last capture (the sweep's pixel diff, a Sonnet checker opening base, head and diff; Opus checked each suspect: none broken). Scores unchanged.
+
+## 0.5.5 round (2026-12-04)
+
+Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; the coordinator checked each one by eye, and Opus opened old, new and diff side by side for its most-changed captures.
+
+**What changed.** The Stop dialog in the new style (as 20-kill: Checked / Stops / How rows, What to stop as icon cards, Details folded, "Stop vite and free :5173"); the process rows windowed (J20, J25).
+
+Scores stand: the change follows the design system's patterns and opens no new weakness.

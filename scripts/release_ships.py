@@ -54,7 +54,8 @@ RULES: tuple[tuple[str, bool, str], ...] = (
     ("ui/playwright*.config.ts", False, "Playwright's configuration"),
     ("ui/vitest.config.ts", False, "Vitest's configuration"),
     ("plugins/claude-code/ai-juggler/skills/*/SKILL.md", True, "the plugin's skill: the plugin's zip carries it, and the app writes it into a Claude app profile with its connector (AJ-E3013)"),
-    ("**/*.md", False, "documentation: the app includes none but the plugin's skill above (the self-test checks)"),
+    ("docs/guide/**", True, "the user guide, built into the app for Bot's guide tool (0.5.5 J22)"),
+    ("**/*.md", False, "documentation: the app includes none but the plugin's skill and the user guide above (the self-test checks)"),
     ("config/remote/**", False, "the remote configuration's sources and schema: publish-config.yml signs and uploads them; the app build includes none (ADR-0035)"),
     # The app.
     ("crates/**", True, "the app: Rust code, build scripts, the Tauri configuration, capabilities, icons, Info.plist, entitlements"),

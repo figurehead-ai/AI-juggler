@@ -4,6 +4,7 @@
 
 use std::sync::Mutex;
 
+use super::test_kit::{feed_key, same};
 use super::watch::{Debounce, SETTLE_MAX};
 use super::*;
 use crate::test_support::append_lines as append;
@@ -48,15 +49,7 @@ fn write(path: &Path, turns: usize) {
 }
 
 fn key(id: &str) -> FeedKey {
-    FeedKey {
-        account: "acc".to_owned(),
-        conversation: id.to_owned(),
-        subagent: None,
-    }
-}
-
-fn same(path: &Path) -> impl Fn(&FeedKey, &Path) -> Option<PathBuf> + '_ {
-    move |_, _| Some(path.to_path_buf())
+    feed_key("acc", id)
 }
 
 struct Setup {

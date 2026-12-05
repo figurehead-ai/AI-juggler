@@ -85,6 +85,21 @@ pub fn due_in(debounce: &Debounce, passed_at: Option<Instant>, now: Instant) -> 
     }
 }
 
+/// The file names whose change in a followed file's folder wakes the
+/// thread: the file's own; for a store's link (`<store>#<id>`, AJ-E1620)
+/// the store's and its write-ahead log's (a store whose session keeps its
+/// own log elsewhere, Muse Code's, is checked by the fallback).
+#[must_use]
+pub fn watched_names(path: &std::path::Path) -> Vec<std::ffi::OsString> {
+    let Some(name) = path.file_name() else {
+        return Vec::new();
+    };
+    match name.to_str().and_then(|text| text.rsplit_once('#')) {
+        Some((store, _)) => vec![store.into(), format!("{store}-wal").into()],
+        None => vec![name.to_os_string()],
+    }
+}
+
 /// Starts the thread unless it runs; wakes it either way.
 pub(crate) fn ensure(feeds: &Arc<Feeds>, state: &Arc<AppState>) {
     let mut wake = lock(&feeds.wake);
@@ -179,7 +194,7 @@ fn run(
         let followed = feeds_now.followed_paths();
         names = followed
             .iter()
-            .filter_map(|path| path.file_name().map(std::ffi::OsStr::to_os_string))
+            .flat_map(|path| watched_names(path))
             .collect();
         let parents: BTreeSet<PathBuf> = followed
             .iter()

@@ -187,7 +187,10 @@ fn ready_vault(m: &Mac) {
 fn try_everything(m: &Mac) {
     let _ = cloud_backup::cloud_backup_now_impl(&m.state, &m.vault);
     let _ = cloud_backup::cloud_backup_tick(&m.state, &m.vault);
-    let _ = cloud_backup::cloud_backup_list_impl(&m.state);
+    let _ = cloud_backup::cloud_backup_list_impl(
+        &m.state,
+        &juggler_app::paging::PageRequest::default(),
+    );
     let _ = cloud_backup::cloud_backup_prepare_restore_impl(&m.state, &m.vault, "bak_1", None);
     let _ = fleet_account::fleet_account_macs_impl(&m.state);
     let _ = fleet_account::fleet_account_pin_impl(&m.state, "dev_x", "fp");

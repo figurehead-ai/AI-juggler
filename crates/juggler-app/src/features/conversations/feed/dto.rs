@@ -80,6 +80,31 @@ pub struct PlanItemInfo {
     pub doing: bool,
 }
 
+/// 0.5.5 J18: the tool stopped an agent turn at a limit, as its own
+/// record says (the adapter's reading: never the limit's words).
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, ts_rs::TS)]
+#[ts(export, export_to = "../../../ui/src/types/generated/")]
+pub struct TurnLimitInfo {
+    /// The window that ran out: `five_hour` (the session's 5 hours),
+    /// `weekly` or `monthly`; none when the record doesn't name it.
+    #[ts(optional = nullable)]
+    pub window: Option<String>,
+    /// When it resets, epoch ms, when the record names it.
+    #[ts(type = "number | null")]
+    pub resets_at_ms: Option<i64>,
+}
+
+impl TurnLimitInfo {
+    /// The wire form of an adapter's limit stop.
+    #[must_use]
+    pub fn of(hit: &juggler_adapter::live::LimitHit) -> Self {
+        Self {
+            window: hit.window.map(|window| window.as_str().to_owned()),
+            resets_at_ms: hit.resets_at_ms,
+        }
+    }
+}
+
 /// AJ-E3401: the tokens an assistant turn used, and their price when
 /// its model is priced (millionths of a dollar).
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, ts_rs::TS)]
@@ -238,6 +263,11 @@ pub struct TurnInfo {
     #[serde(skip)]
     #[ts(skip)]
     pub linked_prs: Vec<juggler_adapter::shipped::PullRequest>,
+    /// 0.5.5 J18: the tool stopped it at a limit (an agent turn): drawn
+    /// as a stop, its words never shown as a reply.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional = nullable)]
+    pub limit: Option<TurnLimitInfo>,
 }
 
 /// What a page is given when it starts following a conversation.
@@ -370,6 +400,7 @@ pub fn turn_info(turn: &FeedTurn, generation: u32, open: bool, layout: Layout) -
             cost_micros: None,
         }),
         linked_prs: turn.linked_prs.clone(),
+        limit: turn.limit.as_ref().map(TurnLimitInfo::of),
     }
 }
 

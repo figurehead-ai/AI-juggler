@@ -12,6 +12,7 @@ import { memo, type JSX } from "react";
 import { ToolMark } from "../../components/ToolMark";
 import type { TurnInfo } from "../../lib/ipc/conversations";
 import { agoWords } from "../../lib/time-words";
+import { limitStopSentence } from "../../lib/limit-stop-words";
 import { ConversationImage } from "./ConversationImage";
 import { Markdown } from "./Markdown";
 import { TurnUsage } from "./TurnParts";
@@ -86,7 +87,16 @@ function TurnView({ turn, tool, speaker, layout, asks, asker, startedMs, working
         {/* AJ-E3401: what the turn cost, muted, its breakdown on hover. */}
         {turn.usage && <TurnUsage usage={turn.usage} />}
       </div>
-      <div className="flex min-w-0 flex-col gap-3 pl-9">{layout === "folded" ? <Folded turn={turn} startedMs={startedMs} working={working} /> : <Stretches turn={turn} working={working} />}</div>
+      <div className="flex min-w-0 flex-col gap-3 pl-9">
+        {layout === "folded" ? <Folded turn={turn} startedMs={startedMs} working={working} /> : <Stretches turn={turn} working={working} />}
+        {/* 0.5.5 J18: its tool stopped it at a limit: the stop, said as a
+            state, in place of the limit's message (never a reply). */}
+        {turn.limit && (
+          <p className="text-body font-medium text-ink-2" data-testid="last-turn-limit">
+            {limitStopSentence(turn.limit)}
+          </p>
+        )}
+      </div>
     </li>
   );
 }

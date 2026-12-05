@@ -25,7 +25,9 @@ pub const TIER2_CRASH_GRACE_MS: i64 = 5 * 60_000;
 /// source is the LEDGER's orphaned rows (the E504 reconciler's
 /// verdict — the same authority the Cleanup Centre lists; the E410
 /// tracker deliberately drops clean exits and cannot serve Tier 1).
-/// Gates, in order: the global pause; the 24 h crash suspension; the
+/// Gates, in order: the global pause; the 24 h crash suspension; a
+/// session paused at its usage limit (0.5.5 J25: its processes are kept
+/// for its work, the user's choice alone, at every tier); the
 /// per-candidate evaluator (roles/roots/containment/machine/exit
 /// kind); pacing (the auto grace; Tier 2's 5 min + ONE notification +
 /// the Undo window); same-tick re-verification (a failure DEMOTES to
@@ -89,6 +91,9 @@ pub fn auto_cleanup_sweep(state: &Arc<AppState>, now: i64) {
     }
     for (session_id, (candidates, root)) in by_session {
         let Some(root_row) = root else { continue };
+        if candidates.is_empty() || paused_at_limit(state, &session_id) {
+            continue;
+        }
         // The root's last tick while alive ≈ its exit time (its
         // last_seen stops refreshing at death).
         let parent_exit_ms = root_row.last_seen;
@@ -279,6 +284,20 @@ fn demote_with_audit_note(state: &Arc<AppState>, row: &juggler_core::storage::Le
             None,
             now_millis(),
         );
+    }
+}
+
+/// 0.5.5 J25: whether `session` is paused at its usage limit (its limit
+/// mark: open at it, ended there, or reset since and not carried on).
+/// A record that can't be read is paused (fail closed: never a signal).
+pub(crate) fn paused_at_limit(state: &Arc<AppState>, session: &str) -> bool {
+    let Ok(storage) = state.storage.lock() else {
+        return true;
+    };
+    match storage.sessions().get(&SessionId::new(session.to_owned())) {
+        Ok(record) => crate::features::sessions::paused::is_paused(&record),
+        Err(juggler_core::error::CoreError::NotFound { .. }) => false,
+        Err(_) => true,
     }
 }
 

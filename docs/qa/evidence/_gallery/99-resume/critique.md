@@ -1,4 +1,4 @@
-<!-- captures: a478b32437c5 -->
+<!-- captures: d42920590fa0 -->
 <!-- captures: pending -->
 # 99-resume: an ended session's Resume
 
@@ -66,3 +66,30 @@ Re-captured (release-04-screens' Resume, 1280×800 and 1024×700, both themes); 
 | 18 | Usability | 4 | AJ-E2908's intent (Resume first on an ended session) holds. Match. |
 
 Lowest: 4 (every line 4 or 5).
+
+## 0.5.5 round (2026-12-04)
+
+Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; the coordinator checked each one by eye, and Opus opened old, new and diff side by side for its most-changed captures.
+
+**What changed.** The ended page's conversation opens on its last turns (J20) with a find icon; under it "It ended, and its tool can't go on with it from here." with Continue here… and What does this mean?; the header's pane toggle; the account chip shows the account only ("Work Max").
+
+**Weak.** The reply area is taller than its line needs (J32, open).
+
+| # | Line | Score | Note |
+|---|---|---|---|
+| 6 | Areas | 3 | Was 4: the reply area takes room from the conversation (J32). |
+| 12 | Words | 4 | "It ended, and its tool can't go on with it from here": plain. |
+
+The other lines are as the sections above scored them.
+
+## 0.5.5 fix round (2026-12-04)
+
+Re-captured on HEAD 2ae5e8010 after the fix round for J32 to J39 (gate 354 passed). Every changed capture was diffed against the last round's and classified by cause; the coordinator checked each one by eye, and Opus opened old and new side by side for the family's most-changed captures.
+
+**What changed.** Under the conversation, the reply area is one compact row: the sentence, then Go to it or Continue here… beside it, and What does this mean? under it (J32). The conversation keeps its room.
+
+| # | Line | Score | Note |
+|---|---|---|---|
+| 6 | Areas | 4 | Was 3: one compact reply row (J32 fixed). |
+
+The other lines are as the sections above scored them.

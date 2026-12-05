@@ -73,7 +73,7 @@ describe("AJ-E1505 Settings › Sessions", () => {
     await act(async () => {
       fireEvent.blur(scrollback);
     });
-    await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("use 500 to 100000"));
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("use 500 to 10000"));
     expect(stored()).toBeUndefined();
   });
 
@@ -81,7 +81,7 @@ describe("AJ-E1505 Settings › Sessions", () => {
     const seen: SessionPrefsInfo[] = [];
     const follow = (event: Event) => seen.push((event as CustomEvent<SessionPrefsInfo>).detail);
     window.addEventListener(SESSION_PREFS_EVENT, follow);
-    await sessionPrefsSet({ ...SESSION_PREFS_DEFAULT, terminal_font_size: 16, terminal_scrollback_lines: 20_000 });
+    await sessionPrefsSet({ ...SESSION_PREFS_DEFAULT, terminal_font_size: 16, terminal_scrollback_lines: 8_000 });
     window.removeEventListener(SESSION_PREFS_EVENT, follow);
     expect(seen).toHaveLength(1);
     const term = { options: { fontSize: 12.5, scrollback: 5_000 } };
@@ -89,7 +89,15 @@ describe("AJ-E1505 Settings › Sessions", () => {
     applyTerminalPrefs(term, seen[0]!, () => {
       refits += 1;
     });
-    expect(term.options).toEqual({ fontSize: 16, scrollback: 20_000 });
+    expect(term.options).toEqual({ fontSize: 16, scrollback: 8_000 });
     expect(refits).toBe(1);
+  });
+
+  it("0.5.5 J20: a terminal never keeps more than the 10,000-line maximum, and the setting says so", async () => {
+    const term = { options: { fontSize: 12.5, scrollback: 5_000 } };
+    applyTerminalPrefs(term, { terminal_font_size: 12.5, terminal_scrollback_lines: 100_000 });
+    expect(term.options.scrollback).toBe(10_000);
+    await renderLoaded();
+    expect(screen.getByText(/at most 10,000/)).toBeTruthy();
   });
 });

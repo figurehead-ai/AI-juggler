@@ -1,4 +1,4 @@
-<!-- captures: db32a2a168b6 -->
+<!-- captures: b230a380f2dd -->
 # 90-outside-search: searching the words of sessions started outside AI Juggler, the setting and a History result
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design passes.
@@ -41,3 +41,19 @@ Re-captured (History with an outside session's result, the Privacy setting on an
 | 18 | Usability | 4 | Re-read against PAT-USE: the size and what it reads named before the tick. Match. |
 
 Lowest: 4 (every line 4 or 5).
+
+## 0.5.5 round (2026-12-04)
+
+Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; the coordinator checked each one by eye, and Opus opened old, new and diff side by side for its most-changed captures.
+
+**What changed.** Settings › Privacy: Crash reports and Search the words of every session are icon rows, the search one with a switch (was a checkbox). The Settings navigation's icons are one muted tone (no coloured squares).
+
+Scores stand. The same page's testing line noted in 62-privacy applies here.
+
+## 0.5.5 fix round (2026-12-04)
+
+Re-captured on HEAD 2ae5e8010 after the fix round for J32 to J39 (gate 354 passed). Every changed capture was diffed against the last round's and classified by cause; the coordinator checked each one by eye, and Opus opened old and new side by side for the family's most-changed captures.
+
+**What changed.** Settings › Privacy without the tests paragraph; its claims are plain sentences (J38).
+
+Scores stand; the testing line the last section pointed to is gone.

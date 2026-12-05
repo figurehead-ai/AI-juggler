@@ -2,7 +2,7 @@
  * AJ-E3812 — what Settings › AI › Models shows, worked out from its three
  * reads (the list, the models on this Mac, the AI jobs' answer), with no
  * drawing: which model is recommended and what its button does, the
- * other tested models smallest first with at most one tag each, and each
+ * other models smallest first with at most one tag each, and each
  * job's row. Pure, so each state is a test of data.
  */
 import type { AiJob, AiJobInfo } from "../../../lib/ipc/ai";
@@ -15,18 +15,29 @@ import { toolSpec } from "../../../lib/tools";
 
 /** The jobs a model card lists (attention is code, never the model's:
  * it shows only in Each job uses): the routed jobs. */
-const MODEL_JOBS: readonly AiJob[] = ["review", "chat", "feed", "digest", "watches"];
+const MODEL_JOBS: readonly CardJob[] = ["review", "chat", "feed", "digest", "watches"];
+
+/** A job a model card lists: every routed job but Bot reports, which
+ * rides the digest's verdict (ADR-0042 §3). */
+type CardJob = Exclude<AiJob, "report">;
 
 /** Every job's row in Each job uses, in the mock's order: AJ-E3826
  * (D-149 #4) shows each job's real state, attention hints included (on,
  * built from the facts), never only the jobs a model passes. */
 export const JOB_ROWS: readonly ModelJob[] = ["review", "chat", "attention", "feed", "digest", "watches"];
 
-export function verdictOf(model: CatalogModel, job: ModelJob) {
+/** The verdict a job is routed on: Bot reports ride the digest's
+ * (ADR-0042 §3). */
+function verdictJob(job: ModelJob | "report"): ModelJob {
+  return job === "report" ? "digest" : job;
+}
+
+export function verdictOf(model: CatalogModel, of: ModelJob | "report") {
+  const job = verdictJob(of);
   return model.verdicts.find((verdict) => verdict.job === job) ?? { job, verdict: "not_tested" as const, note: null };
 }
 
-function passed(model: CatalogModel, job: ModelJob): boolean {
+function passed(model: CatalogModel, job: ModelJob | "report"): boolean {
   const { verdict } = verdictOf(model, job);
   return verdict === "beta" || verdict === "ships";
 }
@@ -34,7 +45,7 @@ function passed(model: CatalogModel, job: ModelJob): boolean {
 /** The jobs it passed, and the ones it didn't yet (attention aside).
  * AJ-E3826: a job this version doesn't have (`absent`, off) is in
  * neither: a card never offers what Use it can't turn on. */
-export function jobsOf(model: CatalogModel, absent: readonly AiJob[] = []): { passed: AiJob[]; notYet: AiJob[] } {
+export function jobsOf(model: CatalogModel, absent: readonly AiJob[] = []): { passed: CardJob[]; notYet: CardJob[] } {
   const here = MODEL_JOBS.filter((job) => !absent.includes(job));
   return {
     passed: here.filter((job) => passed(model, job)),
@@ -49,7 +60,7 @@ export function absentJobs(jobs: readonly AiJobInfo[] | null): AiJob[] {
 }
 
 /** A verdict's word for a job (D-157, amended: every job is on by
- * default, so a model that passed one as `beta` is "Tested", its note
+ * default, so a model that passed one as `beta` is "Works", its note
  * saying how often it was wrong; Beta is never said). */
 export function verdictWord(verdict: ModelVerdict): string {
   return VERDICT_WORDS[verdict];
@@ -63,13 +74,13 @@ function present(jobs: readonly AiJobInfo[] | null | undefined, job: AiJob): boo
 
 /** The jobs it passed whose switch the user turned off: what Use it turns
  * back on (D-157: none needs turning on otherwise). */
-export function offJobs(model: CatalogModel, jobs?: readonly AiJobInfo[] | null): AiJob[] {
+export function offJobs(model: CatalogModel, jobs?: readonly AiJobInfo[] | null): CardJob[] {
   return MODEL_JOBS.filter((job) => job !== "watches" && passed(model, job) && present(jobs, job) && jobs?.find((info) => info.job === job)?.beta_on === false);
 }
 
 /** D-157: the jobs it runs once it is here (its passed ones, not Watches,
  * which rides Bot's AI): what a Download starts, so its line names them. */
-function defaultJobs(model: CatalogModel, jobs?: readonly AiJobInfo[] | null): AiJob[] {
+function defaultJobs(model: CatalogModel, jobs?: readonly AiJobInfo[] | null): CardJob[] {
   return MODEL_JOBS.filter((job) => job !== "watches" && passed(model, job) && present(jobs, job));
 }
 
@@ -151,7 +162,7 @@ export function recommended(catalog: ModelsCatalog, installed: ModelsInfo | null
   return { model, turnsOn: offJobs(model, jobs), runs: defaultJobs(model, jobs), absent: absentJobs(jobs), action, smallest: model.id === smallestId };
 }
 
-/** The other tested models: offered downloads not on this Mac and not
+/** The other models: offered downloads not on this Mac and not
  * the recommended one, smallest first. */
 export function others(catalog: ModelsCatalog, installed: ModelsInfo | null, recommendedId: string | null): CatalogModel[] {
   const here = installedIds(installed);
@@ -198,7 +209,7 @@ export function dayOf(ms: number): string {
 
 /** The models a job may be picked for: on this Mac (Apple's, when it's
  * shown) and passed for that job (D-127). */
-export function pickable(catalog: ModelsCatalog | null, installed: ModelsInfo | null, job: ModelJob): CatalogModel[] {
+export function pickable(catalog: ModelsCatalog | null, installed: ModelsInfo | null, job: ModelJob | "report"): CatalogModel[] {
   const here = installedIds(installed);
   return (catalog?.models ?? []).filter((model) => (model.built_in || here.has(model.id)) && passed(model, job));
 }

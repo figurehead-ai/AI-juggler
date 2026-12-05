@@ -1,4 +1,4 @@
-<!-- captures: 14c1f5e6f72a -->
+<!-- captures: 49acc166ef2f -->
 # 56-history: History of ended and archived sessions, its search, a read-only replay, delete, and the retention dry run
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design fixes.
@@ -47,3 +47,16 @@ Re-captured (search, archived, replay, delete, dry run, retention at 1280 and 10
 Lowest: 3, each line under 4 logged (F79); the rest 4 or 5. After F79: lowest 4.
 
 **Fixed after the critique (F79), re-captured (every state at 1280 and 1024, both themes; opened replay-1280x800-dark and replay-1024x680-light):** the replay is "Replay · Read-only: the conversation as it was stored · 48 KB" with Close (the kit's secondary), the conversation on a tone panel as the session page draws it ("The start of the conversation", your words in bubbles on the right, Claude's under its mark and name), and beside it What happened (Working, Ended, Marked reviewed, each "… ago"), Switches and Processes in words (it was "user" / "assistant" over monospace on black, a sha256, "root 48211 · exited · clean", "· reviewed", "confirmed · F1", an outlined Close). Lines 12 and 14 3 → 4; lowest now 4.
+
+## 0.5.5 round (2026-12-04)
+
+Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; the coordinator checked each one by eye, and Opus opened old, new and diff side by side for its most-changed captures.
+
+**What changed.** Settings › Advanced: the cleanup switches are rows; "Data: storage & retention" has an icon row per app (Keep 90 days / Keep forever) and Review cleanup…; a new "Data: backup & restore" group (Back up now, Restore from a backup). The Settings navigation's icons are one muted tone (no coloured squares).
+
+| # | Line | Score | Note |
+|---|---|---|---|
+| 6 | Areas | 4 | Retention and backup as two named groups; unchanged score. |
+| 14 | Consistency | 4 | The same rich rows as every Settings page now. |
+
+The other lines are as the sections above scored them.

@@ -71,7 +71,7 @@ let threads: number;
 beforeEach(() => {
   localStorage.clear();
   threads = 1;
-  vi.spyOn(messages, "messagesThreads").mockImplementation(async () => ({ threads: Array.from({ length: threads }, () => ({})), next_cursor: null }) as never);
+  vi.spyOn(messages, "messagesThreads").mockImplementation(async () => ({ threads: { items: Array.from({ length: threads }, () => ({})), next_cursor: null, total: null }, paused: null }) as never);
   vi.spyOn(tasks, "tasksOfSession").mockResolvedValue({ items: [{}], next_cursor: null, total: 1 } as never);
 });
 afterEach(() => {

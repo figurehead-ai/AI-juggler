@@ -16,7 +16,9 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use juggler_adapter::ToolTranscripts;
-use juggler_adapter::stored_turns::{StoredPart, StoredSpeaker, StoredTurns, StoredWindow};
+use juggler_adapter::stored_turns::{
+    StoredCall, StoredPart, StoredSpeaker, StoredTurns, StoredWindow,
+};
 use juggler_adapters::{OpenCodeAdapter, ZCodeAdapter, stored_turns};
 use rusqlite::{Connection, params};
 
@@ -222,6 +224,7 @@ fn words(read: &StoredTurns) -> Vec<(StoredSpeaker, String)> {
                         call.line,
                         if call.failed { " failed" } else { "" }
                     ),
+                    StoredPart::Limit(_) => "[limit]".to_owned(),
                 })
                 .collect::<Vec<_>>()
                 .join(" ");
@@ -385,7 +388,8 @@ fn a_record_in_another_shape_is_refused_whole() {
         &[],
     );
     assert_eq!(stored_turns::read(&reference, StoredWindow::Last), None);
-    // A store without the turn tables (a 2.x OpenCode store) reads none.
+    // A store without the turn tables in the shape known (a 2.x table
+    // without its `type` and `seq`) reads none.
     let v2 = dir.path().join("v2/opencode.db");
     std::fs::create_dir_all(v2.parent().unwrap()).unwrap();
     Connection::open(&v2)
@@ -475,6 +479,300 @@ fn an_opencode_sessions_turns_come_from_its_1x_store() {
         stored_turns::read(&reference, StoredWindow::Last),
         Some(read)
     );
+}
+
+/// AJ-E1620: a 2.x `OpenCode` store (`session_v2`, `session_message`,
+/// `packages/core/src/session/sql.ts` and `packages/schema/src/
+/// session-message.ts` at f993a89d), no 1.x tables.
+fn v2_store(path: &Path) -> Connection {
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    let conn = Connection::open(path).unwrap();
+    conn.pragma_update(None, "journal_mode", "WAL").unwrap();
+    conn.execute_batch(
+        "CREATE TABLE session_v2 (id TEXT PRIMARY KEY, directory TEXT NOT NULL, title TEXT,
+             time_created INTEGER NOT NULL, time_updated INTEGER NOT NULL);
+         CREATE TABLE session_message (id TEXT PRIMARY KEY, session_id TEXT NOT NULL,
+             type TEXT NOT NULL, seq INTEGER NOT NULL, time_created INTEGER NOT NULL,
+             time_updated INTEGER NOT NULL, data TEXT NOT NULL);
+         CREATE UNIQUE INDEX session_message_seq ON session_message(session_id, seq);
+         INSERT INTO session_v2 VALUES ('ses_2', '/w', 'Cart', 10, 10);",
+    )
+    .unwrap();
+    conn
+}
+
+/// A 2.x row: `type` and `id` in their columns, the rest in `data`.
+fn v2_row(conn: &Connection, seq: i64, kind: &str, at: i64, data: &serde_json::Value) {
+    conn.execute(
+        "INSERT INTO session_message (id, session_id, type, seq, time_created, time_updated, data)
+         VALUES (?1, 'ses_2', ?2, ?3, ?4, ?4, ?5)",
+        params![format!("msg_{seq}"), kind, seq, at, data.to_string()],
+    )
+    .unwrap();
+}
+
+fn v2_tool(name: &str, state: serde_json::Value, at: i64) -> serde_json::Value {
+    serde_json::json!({"type": "tool", "id": format!("call_{name}_{at}"), "name": name,
+        "state": state, "time": {"created": at, "ran": at + 1, "completed": at + 5}})
+}
+
+fn v2_answer(conn: &Connection, seq: i64, at: i64, content: &[serde_json::Value]) {
+    v2_row(
+        conn,
+        seq,
+        "assistant",
+        at,
+        &serde_json::json!({"agent": "build", "model": {"id": "kimi-k3", "providerID": "opencode-go"},
+            "content": content, "finish": "stop", "time": {"created": at, "completed": at + 50}}),
+    );
+}
+
+/// Two turns: a fix (a failed build, an edit with its lines, a passing
+/// test run, a task list, a commit, a write still streaming), then a push.
+fn v2_session(db: &Path) -> Connection {
+    let conn = v2_store(db);
+    v2_row(
+        &conn,
+        0,
+        "user",
+        100,
+        &serde_json::json!({"text": "Fix the cart total", "time": {"created": 100}}),
+    );
+    // The engine's own notes: no request, no answer.
+    v2_row(
+        &conn,
+        1,
+        "synthetic",
+        110,
+        &serde_json::json!({"text": "<reminder>", "time": {"created": 110}}),
+    );
+    v2_answer(
+        &conn,
+        2,
+        200,
+        &[
+            serde_json::json!({"type": "reasoning", "text": "thinking"}),
+            v2_tool(
+                "bash",
+                serde_json::json!({"status": "error", "input": {"command": "cargo build"},
+                    "error": {"type": "ToolError", "message": "exit 101"}}),
+                210,
+            ),
+            v2_tool(
+                "edit",
+                serde_json::json!({"status": "completed",
+                    "input": {"filePath": "/w/src/cart.rs", "oldString": "a", "newString": "b"},
+                    "content": [{"type": "text", "text": "never read"}],
+                    "metadata": {"filediff": {"additions": 4, "deletions": 1}}}),
+                220,
+            ),
+            v2_tool(
+                "bash",
+                serde_json::json!({"status": "completed", "input": {"command": "cargo test"},
+                    "content": [{"type": "text", "text": "never read"}], "metadata": {"exit": 0}}),
+                230,
+            ),
+            serde_json::json!({"type": "text", "text": "Fixed the cart total."}),
+        ],
+    );
+    v2_answer(
+        &conn,
+        3,
+        300,
+        &[
+            v2_tool(
+                "todowrite",
+                serde_json::json!({"status": "completed", "input": {"todos": [
+                    {"content": "a", "status": "completed"}, {"content": "b", "status": "pending"}]},
+                    "content": [{"type": "text", "text": "ok"}]}),
+                310,
+            ),
+            v2_tool(
+                "bash",
+                serde_json::json!({"status": "completed",
+                    "input": {"command": "git commit -m 'Fix the cart total'"},
+                    "content": [{"type": "text", "text": "[main a1b2c3d] Fix the cart total\n 1 file changed\n"}],
+                    "metadata": {"exit": 0}}),
+                320,
+            ),
+            v2_tool(
+                "write",
+                serde_json::json!({"status": "streaming", "input": "{\"filePath\": \"/w/NO"}),
+                330,
+            ),
+        ],
+    );
+    v2_row(
+        &conn,
+        4,
+        "idle",
+        400,
+        &serde_json::json!({"outcome": "succeeded", "time": {"created": 400}}),
+    );
+    v2_row(
+        &conn,
+        5,
+        "user",
+        10_000,
+        &serde_json::json!({"text": "Push it", "time": {"created": 10_000}}),
+    );
+    v2_row(
+        &conn,
+        6,
+        "system",
+        10_010,
+        &serde_json::json!({"text": "update", "time": {"created": 10_010}}),
+    );
+    v2_answer(
+        &conn,
+        7,
+        10_100,
+        &[serde_json::json!({"type": "text", "text": "Pushed."})],
+    );
+    conn
+}
+
+#[test]
+fn an_opencode_sessions_turns_come_from_its_2x_store_read_only() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = dir.path().join("opencode/opencode.db");
+    drop(v2_session(&db));
+    let before = std::fs::read(&db).unwrap();
+    let reference = juggler_adapters::opencode_store::session_ref(&db, "ses_2");
+    let adapter = OpenCodeAdapter::new();
+    let read = adapter
+        .stored_turns(&reference, StoredWindow::Last)
+        .unwrap();
+    assert_eq!(
+        words(&read),
+        [
+            (StoredSpeaker::You, "Fix the cart total".to_owned()),
+            (
+                StoredSpeaker::Assistant,
+                "[ran \"cargo build\" failed] [Edit src/cart.rs] [ran \"cargo test\"] Fixed the cart total. [updated the task list] [ran \"git commit -m 'Fix the cart total'\"] [Write a file]"
+                    .to_owned()
+            ),
+            (StoredSpeaker::You, "Push it".to_owned()),
+            (StoredSpeaker::Assistant, "Pushed.".to_owned()),
+        ],
+        "the engine's notes, the idle mark and reasoning are no turn's words"
+    );
+    let keys: Vec<u64> = read.turns.iter().map(|turn| turn.key).collect();
+    assert_eq!(keys, [0, 2, 5, 7], "keyed by their first row's seq");
+    let calls: Vec<&StoredCall> = read.turns[1]
+        .parts
+        .iter()
+        .filter_map(|part| match part {
+            StoredPart::Call(call) => Some(&**call),
+            StoredPart::Words(_) | StoredPart::Limit(_) => None,
+        })
+        .collect();
+    assert!(calls[0].failed && calls[0].done, "an error state");
+    assert_eq!(calls[1].changed, ["/w/src/cart.rs"]);
+    assert_eq!(calls[1].lines.map(|l| (l.added, l.removed)), Some((4, 1)));
+    assert!(!calls[2].failed && calls[2].done && !calls[2].outcome_unknown);
+    assert_eq!(calls[3].tasks.map(|t| (t.done, t.total)), Some((1, 2)));
+    assert_eq!(calls[4].shipped.len(), 1, "the commit, by the one parser");
+    assert!(!calls[5].done, "a call still streaming");
+    assert_eq!(read.turns[1].model.as_deref(), Some("kimi-k3"));
+    assert_eq!(
+        read.turns[1].at_ms,
+        Some(350),
+        "its last answer's completion"
+    );
+    assert_eq!(read.earlier, None);
+    let stamp = adapter.stored_turns_stamp(&reference).unwrap();
+    assert_eq!(stamp, read.stamp);
+    assert_eq!(
+        stored_turns::read(&reference, StoredWindow::Last),
+        Some(read.clone())
+    );
+    let last = stored_turns::changes(&reference, Some(400))
+        .unwrap()
+        .unwrap();
+    assert_eq!(last.names, ["src/cart.rs"]);
+    // From and before a turn's key, as a page asks.
+    let from = adapter
+        .stored_turns(&reference, StoredWindow::From(5))
+        .unwrap();
+    assert_eq!(from.turns.len(), 2);
+    assert_eq!(from.earlier, Some(5));
+    let earlier = adapter
+        .stored_turns(&reference, StoredWindow::Before(5))
+        .unwrap();
+    assert_eq!(earlier.turns.len(), 2);
+    assert_eq!(earlier.earlier, None);
+    assert_eq!(std::fs::read(&db).unwrap(), before, "read-only");
+
+    // The engine settles the streaming call in its row: the count is the
+    // same, the stamp moves, and the call reads done.
+    let conn = Connection::open(&db).unwrap();
+    conn.execute(
+        "UPDATE session_message SET time_updated = 20000,
+             data = json_set(data, '$.content[2].state', json(?1)) WHERE seq = 3",
+        [
+            serde_json::json!({"status": "completed", "input": {"filePath": "/w/NOTES.md"},
+            "content": [{"type": "text", "text": "ok"}]})
+            .to_string(),
+        ],
+    )
+    .unwrap();
+    let moved = adapter.stored_turns_stamp(&reference).unwrap();
+    assert_eq!(moved.messages, stamp.messages);
+    assert_ne!(moved, stamp);
+    let read = adapter
+        .stored_turns(&reference, StoredWindow::Last)
+        .unwrap();
+    let StoredPart::Call(write) = read.turns[1].parts.last().unwrap() else {
+        panic!()
+    };
+    assert!(write.done);
+    assert_eq!(
+        write.changed,
+        ["/w/NOTES.md"],
+        "a write that doesn't say its lines"
+    );
+    assert_eq!(write.lines, None);
+}
+
+#[test]
+fn a_2x_row_in_another_shape_is_refused_whole() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = dir.path().join("opencode/opencode.db");
+    let reference = juggler_adapters::opencode_store::session_ref(&db, "ses_2");
+    // An answer whose parts aren't a list.
+    let conn = v2_session(&db);
+    v2_row(
+        &conn,
+        8,
+        "assistant",
+        700,
+        &serde_json::json!({"content": "Pushed.", "time": {"created": 700}}),
+    );
+    assert_eq!(stored_turns::read(&reference, StoredWindow::Last), None);
+    conn.execute("DELETE FROM session_message WHERE seq = 8", [])
+        .unwrap();
+    assert!(stored_turns::read(&reference, StoredWindow::Last).is_some());
+    // A part without its type.
+    v2_answer(&conn, 8, 700, &[serde_json::json!({"text": "Pushed."})]);
+    assert_eq!(stored_turns::read(&reference, StoredWindow::Last), None);
+    conn.execute("DELETE FROM session_message WHERE seq = 8", [])
+        .unwrap();
+    // A request without its words.
+    v2_row(
+        &conn,
+        8,
+        "user",
+        700,
+        &serde_json::json!({"time": {"created": 700}}),
+    );
+    assert_eq!(stored_turns::read(&reference, StoredWindow::Last), None);
+    // ZCode's fork has no 2.x line: a `session_message` table there is
+    // never read.
+    let zdb = zcode_db(dir.path());
+    drop(v2_store(&zdb));
+    let zref = juggler_adapters::zcode_sessions::session_ref(&zdb, "ses_2");
+    assert_eq!(stored_turns::read(&zref, StoredWindow::Last), None);
 }
 
 /// R6's budget for a store: the newest 600 messages of a long session,
@@ -574,7 +872,7 @@ fn a_stored_todo_list_is_read_as_its_count() {
         .iter()
         .filter_map(|part| match part {
             StoredPart::Call(call) => Some((call.tool.clone(), call.tasks)),
-            StoredPart::Words(_) => None,
+            StoredPart::Words(_) | StoredPart::Limit(_) => None,
         })
         .collect();
     assert_eq!(
@@ -648,7 +946,7 @@ fn a_stored_commands_commit_and_pull_request_are_read_from_its_output() {
         .iter()
         .filter_map(|part| match part {
             StoredPart::Call(call) => Some(call.shipped.clone()),
-            StoredPart::Words(_) => None,
+            StoredPart::Words(_) | StoredPart::Limit(_) => None,
         })
         .flatten()
         .collect();

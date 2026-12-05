@@ -5,15 +5,23 @@
  *
  * Lazy (lazy-load-everywhere): nothing is read until Bot first opens;
  * then the newest page, and "Earlier" loads the page above, 20 at a time,
- * never all (instant-and-paged). The width is a per-viewer convenience,
+ * never all (instant-and-paged). 0.5.5 J20: at most 10 pages are kept,
+ * around where the reader is (`bot-kept.ts`); the ones let go are read
+ * again as the reader comes back to them. The width is a per-viewer convenience,
  * kept in local storage.
  */
 import { useSyncExternalStore } from "react";
 import { readKept, keep } from "./local-store";
 import { listeners } from "./listeners";
-import { botAsk, botClear, botFind, botNewTopic, botPage, botStop, previewScope, type BotTopicInfo, type BotTurnInfo } from "./ipc/bot";
+import { botAsk, botClear, botNewTopic, botPage, botStop, previewScope, type BotTopicInfo, type BotTurnInfo } from "./ipc/bot";
 import { errorText } from "./bridge";
+import { scopeRef, type BotRef } from "./bot-refs";
+import { forgetSteps } from "./bot-harness";
 import type { BotScope } from "../types/generated/BotScope";
+import { moreAbove, trimmedBot, type BotGapPage } from "./bot-kept";
+import { loadEarlier, loadLater, showNewestBot } from "./bot-reread";
+
+export { loadEarlier, loadLater };
 
 export type { BotScope };
 
@@ -46,6 +54,8 @@ interface BotFind {
   words: string;
   /** Matching turns, oldest first. */
   matches: string[];
+  /** When each was asked (J20: which way to read to reach it). */
+  stamps: number[];
   /** The current match (an index into `matches`). */
   at: number;
 }
@@ -57,6 +67,8 @@ export interface BotPending {
   ask: string;
   question: string;
   scope: BotScope | null;
+  /** ADR-0040 §7: its chips. */
+  refs: BotRef[];
   at_ms: number;
   /** Stop was pressed; the answer is ending. */
   stopping: boolean;
@@ -69,10 +81,18 @@ export interface BotState {
   docking: BotDocking | null;
   draft: string;
   scope: BotScope | null;
+  /** ADR-0040 §7: the box's chips, by kind and id (a door's scope too). */
+  refs: BotRef[];
   /** Oldest first. */
   turns: BotTurnInfo[];
   topics: BotTopicInfo[];
   more: boolean;
+  /** J20: turns let go above the kept ones (read again by Earlier). */
+  above: number;
+  /** J20: pages let go below the kept ones, oldest first. */
+  gap: BotGapPage[];
+  /** J20: a page let go below is being read again. */
+  loadingLater: boolean;
   loaded: boolean;
   loading: boolean;
   asking: boolean;
@@ -97,9 +117,13 @@ const INITIAL: BotState = {
   docking: null,
   draft: "",
   scope: null,
+  refs: [],
   turns: [],
   topics: [],
   more: false,
+  above: 0,
+  gap: [],
+  loadingLater: false,
   loaded: false,
   loading: false,
   asking: false,
@@ -134,7 +158,7 @@ export function resetBot(): void {
   notify();
 }
 
-function merge(older: BotTopicInfo[], newer: BotTopicInfo[]): BotTopicInfo[] {
+export function mergeTopics(older: BotTopicInfo[], newer: BotTopicInfo[]): BotTopicInfo[] {
   const byId = new Map([...older, ...newer].map((t) => [t.id, t]));
   return [...byId.values()].sort((a, b) => a.started_ms - b.started_ms);
 }
@@ -146,23 +170,9 @@ async function loadNewest(): Promise<void> {
     const page = await botPage(null);
     // 0.5.2 G31: a New topic with nothing asked yet opens empty, as it
     // started; Earlier reads the turns before it.
-    const newest = page.turns[0];
+    const newest = page.turns.items[0];
     const fresh = newest !== undefined && page.topics.some((t) => !t.first && t.started_ms > newest.at_ms);
-    set({ turns: fresh ? [] : [...page.turns].reverse(), topics: merge([], page.topics), more: fresh || page.more, loaded: true, loading: false });
-  } catch (cause) {
-    set({ loading: false, error: errorText(cause) });
-  }
-}
-
-/** The page above the oldest turn shown. */
-export async function loadEarlier(): Promise<void> {
-  const oldest = state.turns[0];
-  if (!state.more || state.loading) return;
-  set({ loading: true });
-  try {
-    // A New topic shows none at first: Earlier reads the newest kept.
-    const page = await botPage(oldest ? { atMs: oldest.at_ms, id: oldest.id } : null);
-    set({ turns: [...[...page.turns].reverse(), ...state.turns], topics: merge(state.topics, page.topics), more: page.more, loading: false });
+    set({ turns: fresh ? [] : [...page.turns.items].reverse(), topics: mergeTopics([], page.topics), more: fresh || page.turns.next_cursor !== null, loaded: true, loading: false });
   } catch (cause) {
     set({ loading: false, error: errorText(cause) });
   }
@@ -174,6 +184,7 @@ export function openBot(scope?: BotScope | null): void {
   const next: Partial<BotState> = { mode: state.mode === "page" ? "page" : "panel", focusKey: state.focusKey + 1 };
   if (scope !== undefined) next.scope = scope;
   else if (!state.loaded && state.scope === null) next.scope = previewScope();
+  if (next.scope !== undefined) next.refs = next.scope ? [scopeRef(next.scope)] : [];
   set(next);
   void loadNewest();
 }
@@ -231,7 +242,7 @@ export function startDraft(draft: string): void {
 
 /** × on the chip: ask about everything. */
 export function widenScope(): void {
-  set({ scope: null, focusKey: state.focusKey + 1 });
+  set({ scope: null, refs: [], focusKey: state.focusKey + 1 });
 }
 
 export function setWidth(width: number): void {
@@ -294,21 +305,29 @@ export async function ask(question?: string, again?: AskAgain): Promise<BotTurnI
   const words = (question ?? state.draft).trim();
   if (!words || state.asking) return null;
   const scope = again ? again.scope : state.scope;
-  const pending: BotPending = { ask: askId(), question: words, scope, at_ms: Date.now(), stopping: false };
-  set({ asking: true, pending, error: null, draft: question === undefined ? "" : state.draft });
+  const refs = again ? (again.scope ? [scopeRef(again.scope)] : []) : state.refs;
+  const pending: BotPending = { ask: askId(), question: words, scope, refs, at_ms: Date.now(), stopping: false };
+  // ADR-0040 §7: the chips go with the question (its bubble shows them).
+  set({ asking: true, pending, error: null, draft: question === undefined ? "" : state.draft, refs: again ? state.refs : [] });
   try {
-    const turn = await botAsk(again ? { question: words, scope: again.scope, again: again.turn } : { question: words, scope }, pending.ask);
+    const turn = await botAsk(again ? { question: words, scope: again.scope, refs, again: again.turn } : { question: words, scope, refs }, pending.ask);
+    forgetSteps(pending.ask);
     // 0.5.2 G31: the chip goes with this ask (the turn keeps it); a
     // follow-up that refers back keeps it on the backend's side, any other
     // question asks about everything (a reminder was drafted about the
     // chip's post long after it was set).
-    set({ turns: [...state.turns, turn], asking: false, pending: null, loaded: true, scope: null });
+    // J20: read far back, the newest come back first (the answer is newest).
+    if (state.gap.length > 0) await showNewestBot().catch(() => undefined);
+    const turns = state.turns.some((one) => one.id === turn.id) ? state.turns : [...state.turns, turn];
+    const kept = trimmedBot({ turns, above: state.above, gap: state.gap }, null);
+    set({ ...kept, more: moreAbove(state.more, kept), asking: false, pending: null, loaded: true, scope: null, anchor: null });
     // "What Bot remembers" reads again at once (the 0.5 walk's N-03: it
     // said 0 beside a note just kept until the tab was opened).
     if (turn.memory) window.dispatchEvent(new Event(MEMORY_CHANGED));
     return turn;
   } catch (cause) {
-    set({ asking: false, pending: null, error: errorText(cause), draft: question === undefined ? words : state.draft });
+    forgetSteps(pending.ask);
+    set({ asking: false, pending: null, error: errorText(cause), draft: question === undefined ? words : state.draft, refs: again ? state.refs : refs });
     return null;
   }
 }
@@ -344,7 +363,7 @@ export function markWrong(id: string, flagged: boolean): void {
 export async function newTopic(): Promise<void> {
   try {
     const topic = await botNewTopic();
-    set({ topics: merge(state.topics, [topic]), turns: [], more: state.more || state.turns.length > 0, anchor: null, find: null, scope: null, focusKey: state.focusKey + 1 });
+    set({ topics: mergeTopics(state.topics, [topic]), turns: [], gap: [], above: 0, more: state.more || state.turns.length > 0 || state.gap.length > 0, anchor: null, find: null, scope: null, refs: [], focusKey: state.focusKey + 1 });
   } catch (cause) {
     set({ error: errorText(cause) });
   }
@@ -353,45 +372,13 @@ export async function newTopic(): Promise<void> {
 /** Clears the conversation from this Mac. */
 export async function clearConversation(): Promise<void> {
   await botClear();
-  set({ turns: [], topics: [], more: false, find: null, anchor: null });
+  set({ turns: [], topics: [], more: false, above: 0, gap: [], find: null, anchor: null });
 }
 
-/** Find in the conversation: the matches, the newest current. */
-export async function findWords(words: string): Promise<void> {
-  if (!words.trim()) {
-    set({ find: { words, matches: [], at: 0 } });
-    return;
-  }
-  const found = await botFind(words);
-  set({ find: { words, matches: found.map((f) => f.id), at: Math.max(0, found.length - 1) } });
-  await reachMatch();
+/** Bot's state changed from the find (`bot-find.ts`). */
+export function patchBot(next: Partial<BotState>): void {
+  set(next);
 }
 
-/** Loads earlier pages until the current match is shown. */
-async function reachMatch(): Promise<void> {
-  const find = state.find;
-  const id = find?.matches[find.at];
-  if (!id) return;
-  let guard = 0;
-  while (!state.turns.some((t) => t.id === id) && state.more && guard < 50) {
-    guard += 1;
-    await loadEarlier();
-  }
-}
-
-/** ↑ ↓ between matches. */
-export async function stepMatch(by: 1 | -1): Promise<void> {
-  const find = state.find;
-  if (!find || find.matches.length === 0) return;
-  const at = (find.at + by + find.matches.length) % find.matches.length;
-  set({ find: { ...find, at } });
-  await reachMatch();
-}
-
-export function openFind(): void {
-  set({ find: state.find ?? { words: "", matches: [], at: 0 } });
-}
-
-export function closeFind(): void {
-  set({ find: null });
-}
+export { closeFind, findWords, openFind, stepMatch } from "./bot-find";
+export { attachRef, removeRef } from "./bot-chips";

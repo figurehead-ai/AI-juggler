@@ -106,6 +106,8 @@ fn row_line(row: &BotRowInfo) -> String {
         BotRowKind::Memory => "memory",
         BotRowKind::FeedItem => "feed post",
         BotRowKind::Pool => "pool",
+        BotRowKind::App => "App",
+        BotRowKind::Project => "project",
     };
     let mut line = format!("{kind} {}", quoted(&row.title));
     if let Some(state) = row.state {

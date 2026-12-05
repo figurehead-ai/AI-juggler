@@ -1,0 +1,322 @@
+//! The report writer (ADR-0042 §4 and §5): one report per window, its
+//! needs lines code-written from the rollup, its summary Bot's words from
+//! a [`Drafter`] (the agent loop in the app, a fake in tests), every
+//! sentence checked ([`super::check`]) before anything is shown.
+//!
+//! **An unchecked report is never posted** (§5.3): a draft that fails is
+//! retried once with the reasons in plain words; sentences that still
+//! fail are dropped, never rewritten; when no sentence passes, more than
+//! half were dropped, the emphasis asked for isn't held, or the engine
+//! fails, the report is refused. A refused report keeps none of its words:
+//! the Bot reports filter shows the quiet gap line in its place, written
+//! by code ("No report for 1:00 PM · what happened is under All"), and the
+//! window carries forward. The refusal is logged with codes and counts.
+
+use jiff::tz::TimeZone;
+use juggler_core::error::CoreError;
+use juggler_core::storage::Storage;
+use juggler_core::storage::memory::reports::{NewReport, PostedReport};
+use juggler_core::storage::memory::{Actor, NewEvent, SecretScan, Stream};
+use serde::Serialize;
+
+use super::check::{self, Rules, Verdict};
+use super::model::kept;
+pub use super::model::{
+    Draft, Drafted, Drafter, NeedLine, PROMPT_VERSION, ReportCite, ReportSentence, Seed, Store,
+    Written,
+};
+
+/// Writes one report for `seed` as `id`: drafted, checked, retried once,
+/// then posted or refused. Never posts what didn't pass.
+///
+/// # Errors
+///
+/// Storage.
+#[allow(
+    clippy::too_many_arguments,
+    reason = "the report's parts, each named at the call"
+)]
+pub fn write(
+    store: &dyn Store,
+    drafter: &dyn Drafter,
+    seed: &Seed,
+    zone: &TimeZone,
+    secrets: &dyn SecretScan,
+    id: &str,
+    now_ms: i64,
+) -> Result<Written, CoreError> {
+    // §2.1 (amended): the delta against the previous report; nothing new,
+    // no report at all.
+    let mut seed = seed.clone().since(previous(store, now_ms)?);
+    seed.openers.extend(openers_today(store, now_ms, zone)?);
+    let seed = &seed;
+    if !seed.outcomes.is_empty() && seed.news().is_empty() {
+        return Ok(Written::Nothing);
+    }
+    begin(store, seed, id, now_ms)?;
+    let rules = Rules {
+        window: (seed.due.start_ms, seed.due.end_ms),
+        zone,
+        scope: &seed.scope,
+        failure_first: seed.failure_first(),
+        secrets,
+        outcomes: &seed.outcomes,
+        needs: seed.needs().len(),
+    };
+    let (tries, last) = match drafted(drafter, seed, &rules) {
+        Ok(tried) => tried,
+        Err((code, failed_at)) => return refuse(store, id, code, failed_at, &[], now_ms),
+    };
+    let dropped = drop_codes(last.as_ref());
+    let Some((draft, verdict)) = last.filter(|(_, verdict)| verdict.posted) else {
+        return refuse(store, id, "check", tries, &dropped, now_ms);
+    };
+    post(store, seed, id, &draft, &verdict, tries, now_ms)
+}
+
+/// What the newest posted report told, as `(record id, its state then)`:
+/// its needs lines and its cited records.
+///
+/// # Errors
+///
+/// Storage.
+pub fn previous(store: &dyn Store, now_ms: i64) -> Result<Vec<(String, String)>, CoreError> {
+    let mut out = Vec::new();
+    store.with(&mut |storage| {
+        let newest = storage
+            .bot_reports()
+            .page(None, now_ms, 20)?
+            .into_iter()
+            .filter(|row| row.state == "posted")
+            .max_by_key(|row| row.window_end_ms);
+        let Some(newest) = newest else {
+            return Ok(());
+        };
+        let needs: Vec<NeedLine> = serde_json::from_str(&newest.needs).unwrap_or_default();
+        let cites: Vec<ReportCite> = serde_json::from_str(&newest.cites).unwrap_or_default();
+        out = needs
+            .into_iter()
+            .filter(|n| n.key != "working")
+            .map(|n| (n.session_id, n.key))
+            .chain(cites.into_iter().filter_map(|c| Some((c.id, c.state?))))
+            .collect();
+        Ok(())
+    })?;
+    Ok(out)
+}
+
+/// The openers of the sentences posted today, before `now_ms`.
+///
+/// # Errors
+///
+/// Storage.
+pub fn openers_today(
+    store: &dyn Store,
+    now_ms: i64,
+    zone: &TimeZone,
+) -> Result<Vec<String>, CoreError> {
+    let day = crate::features::digest::clock::day_start(now_ms, zone);
+    let mut out = Vec::new();
+    store.with(&mut |storage| {
+        for row in storage.bot_reports().page(None, now_ms, 50)? {
+            if row.state != "posted" || row.window_end_ms < day {
+                continue;
+            }
+            let said: Vec<ReportSentence> =
+                serde_json::from_str(&row.sentences).unwrap_or_default();
+            out.extend(said.iter().map(|s| super::outcome::opener(&s.text)));
+        }
+        Ok(())
+    })?;
+    Ok(out)
+}
+
+/// The report's row, `writing`, in the Reports topic.
+fn begin(store: &dyn Store, seed: &Seed, id: &str, now_ms: i64) -> Result<(), CoreError> {
+    let trigger_ids = serde_json::to_string(&seed.due.important).unwrap_or_else(|_| "[]".into());
+    store.with(&mut |storage| {
+        let topic = storage
+            .chat()
+            .reports_topic(now_ms)
+            .map_err(|error| CoreError::Io(error.to_string()))?;
+        storage.bot_reports().insert_writing(&NewReport {
+            id,
+            conversation_id: &topic,
+            job_id: None,
+            trigger: seed.due.trigger.word(),
+            trigger_ids: &trigger_ids,
+            window_start_ms: seed.due.start_ms,
+            window_end_ms: seed.due.end_ms,
+            prompt_version: PROMPT_VERSION,
+            now_ms,
+        })
+    })
+}
+
+/// The tries made and the last draft with its verdict.
+type Tried = (u32, Option<(Draft, Verdict)>);
+
+/// Drafts, checks, and drafts once more with the reasons when the first
+/// doesn't pass (§5.3); the tries and the last draft with its verdict, or
+/// the drafter's failure code.
+fn drafted(
+    drafter: &dyn Drafter,
+    seed: &Seed,
+    rules: &Rules<'_>,
+) -> Result<Tried, (&'static str, u32)> {
+    let mut tries = 0_u32;
+    let mut told: Option<String> = None;
+    let mut last: Option<(Draft, Verdict)> = None;
+    for _ in 0..2 {
+        tries += 1;
+        let draft = match drafter.draft(seed, told.as_deref()) {
+            Drafted::Draft(draft) => draft,
+            Drafted::Failed(code) => return Err((code, tries)),
+        };
+        let mut verdict = check::check(&draft.sentences, rules);
+        if !draft.fallbacks.is_empty() {
+            verdict = fall_back(&draft, &verdict, rules);
+        }
+        // §5.3: more than half dropped, by either check, posts nothing.
+        let total = draft.sentences.len() + draft.unchecked;
+        if (verdict.dropped.len() + draft.unchecked) * 2 > total {
+            verdict.posted = false;
+        }
+        let posted = verdict.posted;
+        told = Some(verdict.told());
+        last = Some((draft, verdict));
+        if posted {
+            break;
+        }
+    }
+    Ok((tries, last))
+}
+
+/// D-172: each sentence that failed the check replaced by its draft line
+/// (true of its records by construction), then the whole checked again.
+fn fall_back(draft: &Draft, verdict: &Verdict, rules: &Rules<'_>) -> Verdict {
+    let merged: Vec<check::Sentence> = draft
+        .sentences
+        .iter()
+        .enumerate()
+        .map(|(at, sentence)| {
+            let failed = verdict.dropped.iter().any(|(d, _)| *d == at);
+            match draft.fallbacks.get(at) {
+                Some(line) if failed => line.clone(),
+                _ => sentence.clone(),
+            }
+        })
+        .collect();
+    let mut again = check::check(&merged, rules);
+    again.fell_back = verdict.dropped.len();
+    again
+}
+
+/// Why the last draft didn't pass, as codes for the log.
+fn drop_codes(last: Option<&(Draft, Verdict)>) -> Vec<&'static str> {
+    last.map_or_else(Vec::new, |(_, verdict)| {
+        let mut codes: Vec<&'static str> =
+            verdict.dropped.iter().map(|(_, why)| why.code()).collect();
+        if verdict.kept.is_empty() && verdict.dropped.is_empty() {
+            codes.push("no_sentence");
+        }
+        if verdict.emphasis_missed {
+            codes.push("emphasis");
+        }
+        codes
+    })
+}
+
+/// Posts the checked report: its code-written lines, its sentences and
+/// cites, logged with codes and counts.
+fn post(
+    store: &dyn Store,
+    seed: &Seed,
+    id: &str,
+    draft: &Draft,
+    verdict: &Verdict,
+    tries: u32,
+    now_ms: i64,
+) -> Result<Written, CoreError> {
+    let (sentences, cites) = kept(&verdict.kept, seed);
+    let lines = seed.lines();
+    let mut posted = false;
+    store.with(&mut |storage| {
+        if let Some(job) = &draft.job_id {
+            storage.bot_reports().set_job(id, job)?;
+        }
+        posted = storage.bot_reports().post(
+            id,
+            &PostedReport {
+                needs: &json(&lines),
+                sentences: &json(&sentences),
+                cites: &json(&cites),
+                digest_subject: seed.digest_subject.as_deref(),
+                records_checked: i64::from(draft.records_checked),
+                engine: draft.model.as_deref(),
+                prefs_rev: None,
+                has_agent_words: draft.has_agent_words,
+                now_ms,
+            },
+        )?;
+        log(
+            storage,
+            "posted",
+            serde_json::json!({
+                "drafts": tries,
+                "kept": verdict.kept.len(),
+                "dropped": verdict.dropped.len(),
+                "drop_codes": verdict.dropped.iter().map(|(_, why)| why.code()).collect::<Vec<_>>(),
+                "fell_back": verdict.fell_back,
+            }),
+            now_ms,
+        );
+        Ok(())
+    })?;
+    Ok(if posted {
+        Written::Posted(id.to_owned())
+    } else {
+        Written::Refused(id.to_owned(), "interrupted")
+    })
+}
+
+fn refuse(
+    store: &dyn Store,
+    id: &str,
+    code: &'static str,
+    tries: u32,
+    dropped: &[&'static str],
+    now_ms: i64,
+) -> Result<Written, CoreError> {
+    store.with(&mut |storage| {
+        storage.bot_reports().refuse(id, code, now_ms)?;
+        log(
+            storage,
+            "refused",
+            serde_json::json!({ "code": code, "drafts": tries, "drop_codes": dropped }),
+            now_ms,
+        );
+        Ok(())
+    })?;
+    Ok(Written::Refused(id.to_owned(), code))
+}
+
+/// `report.posted` or `report.refused` on the AI log, codes and counts
+/// only (§5.3).
+fn log(storage: &Storage, verb: &'static str, payload: serde_json::Value, now_ms: i64) {
+    let mut event = NewEvent::new(now_ms, Stream::Digest, verb, Actor::App);
+    event.subject = Some(("report", "bot_report".to_owned()));
+    event.payload = payload;
+    if let Err(error) = storage.ai_log().append(&event, None) {
+        tracing::debug!(%error, "reports: the log event wasn't kept");
+    }
+}
+
+/// A kept part as its JSON column.
+fn json<T: Serialize>(value: &T) -> String {
+    serde_json::to_string(value).unwrap_or_else(|_| "[]".to_owned())
+}
+
+#[cfg(test)]
+#[path = "writer_tests.rs"]
+mod tests;

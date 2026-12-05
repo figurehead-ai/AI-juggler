@@ -69,7 +69,7 @@ function NameReviewer({ draft, onDraft, nameOf, candidates }: { draft: Draft; on
       </span>
       {options.length > 0 && (
         <Picker
-          groups={[{ label: "In the pool", values: named.map((member) => member.ref) }, { label: "Open now", values: open.map((row) => row.ref) }]}
+          groups={[{ label: "In the pool", values: named.map((member) => member.ref) }, { label: "Running", values: open.map((row) => row.ref) }]}
           size="sm"
           ariaLabel="The Reviewer"
           heading="Who checks the work"

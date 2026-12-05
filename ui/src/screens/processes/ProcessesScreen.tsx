@@ -95,6 +95,9 @@ export function ProcessesScreen({
       )}
       <div className="flex flex-wrap gap-3" data-testid="processes-tallies">
         <Tally value={counts?.to_clean ?? 0} label="to clean up" level={processState("left_behind").level} testId="tally-clean" />
+        {/* 0.5.5 J25: what paused sessions keep for their work, apart from
+            what to clean up, calm (nothing to do until their reset). */}
+        {(counts?.paused ?? 0) > 0 && <Tally value={counts?.paused ?? 0} label={`kept for ${counts?.paused_sessions === 1 ? "1 paused session" : `${counts?.paused_sessions ?? 0} paused sessions`} (out of usage)`} level={0} testId="tally-paused" />}
         <Tally value={counts?.didnt_stop ?? 0} label="didn't stop" level={processState("didnt_stop").level} testId="tally-didnt-stop" />
         <Tally value={counts?.zombies ?? 0} label="waiting for their parent" level={0} testId="tally-zombies" />
         <Tally value={counts?.processes ?? 0} label={`running in ${counts?.sessions ?? 0} sessions`} level={0} testId="tally-running" />

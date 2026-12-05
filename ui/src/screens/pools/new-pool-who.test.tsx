@@ -191,8 +191,8 @@ describe("Who's in without a kind switch (the rc3 critique)", () => {
     expect(screen.queryByRole("radiogroup", { name: "Kind of member" })).toBeNull();
     expect(screen.queryByTestId("new-pool-kind-line")).toBeNull();
     const yours = screen.getByRole("region", { name: /^Your apps/ });
-    const open = screen.getByRole("region", { name: "Sessions open now in web" });
-    expect(within(open).getByRole("heading").textContent).toBe("Sessions open now in web2");
+    const open = screen.getByRole("region", { name: "Sessions running in web" });
+    expect(within(open).getByRole("heading").textContent).toBe("Sessions running in web2");
     const more = screen.getByRole("button", { name: "More ways to add: a Mac, an account or a tool · for bigger setups" });
     expect(yours.compareDocumentPosition(open) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(open.compareDocumentPosition(more) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

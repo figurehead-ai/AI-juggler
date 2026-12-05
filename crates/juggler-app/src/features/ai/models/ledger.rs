@@ -216,10 +216,12 @@ fn every_channel_source_passes_the_ledger() {
 
 /// D-157: the list the app ships and the published one say the same of
 /// Apple's model, and every passing note of a job on by default (the feed
-/// summary, the review, the digest, Bot's answers) says how often it was wrong in plain
-/// numbers, never only how often it was preferred.
+/// summary, the review, the digest, Bot's answers) says how often it is
+/// wrong in plain words ("about 1 in 7 has a wrong detail", "rarely has a
+/// wrong detail"), never only how good it is. D-168: never how it was
+/// tested ("blind checks", "preferred in 81 %").
 #[test]
-fn the_built_in_list_matches_the_published_one_and_its_notes_say_how_often_it_was_wrong() {
+fn the_built_in_list_matches_the_published_one_and_its_notes_say_how_often_it_is_wrong() {
     let built_in: Value = serde_json::from_str(include_str!("builtin.json")).unwrap();
     let nightly = channel_section("nightly").unwrap();
     let apple = |items: &Value| {
@@ -239,9 +241,16 @@ fn the_built_in_list_matches_the_published_one_and_its_notes_say_how_often_it_wa
                     continue;
                 }
                 let note = item[format!("{job}_note")].as_str().unwrap_or_default();
+                let how_often = note.contains("rarely") || note.chars().any(|c| c.is_ascii_digit());
                 assert!(
-                    note.contains('%') && note.contains("wrong"),
+                    note.contains("wrong") && how_often,
                     "{}: {job}_note {note:?}",
+                    item["id"]
+                );
+                let lower = note.to_lowercase();
+                assert!(
+                    !lower.contains("blind") && !lower.contains("preferred") && !note.contains('%'),
+                    "{}: {job}_note says how it was tested: {note:?}",
                     item["id"]
                 );
             }

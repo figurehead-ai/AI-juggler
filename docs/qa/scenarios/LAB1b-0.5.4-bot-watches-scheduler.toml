@@ -1,0 +1,67 @@
+id = "LAB1b"
+title = "0.5.4 LAB1b: Bot, watches, the AI broker and the one scheduler on the release candidate"
+epic = "E38"
+decisions = ["D-136", "D-151", "D-157", "D-163"]
+layers = ["L4"]
+exercises = ["Bot's icon, panel, thinking and stopped states (AJ-E3804)", "the watch model: finish, stuck, expiry, idle CPU with 50 watches (AJ-E3814)", "expired and orphaned watches (AJ-E3816)", "RW1's rows again and the text-input orb (AJ-E3833)", "the AI broker seen in the app (AJ-E3835 R5)", "reminders and watches through a restart (AJ-E2027 R6)"]
+needs = ["lab"]
+sheet = "docs/qa/0.5-walks/0.5.4-LAB1b.md"
+
+# RW1's lab (0.5.2), with one session whose last turn never ended (K3's
+# "may be stuck", for a Looks stuck watch):
+#
+# - Claude Code, live: every session from New session runs the lab's
+#   stand-in (scripts/qa/lab_standin.sh): `lab: edits | revert | question |
+#   fail | notebook` plays one whole turn; `/exit` ends it Finished.
+# - Codex, a fixture: scripts/qa/lab_turns.py seed (two Codex CLI threads).
+# - Bot, the turn review's lines, the feed's summaries and the digest run
+#   on Apple's on-device model through Dev's own signed helper; nothing
+#   is downloaded, Apple Intelligence is never toggled.
+# - Project docs: the stuck session (open_turn) and the outside session the
+#   sheet starts (idle at its prompt) live there.
+[setup]
+replica = false
+projects = ["web", "api", "docs"]
+
+[[setup.apps]]
+id = "cc-work"
+tool = "claude-code"
+account = "Work"
+profile = "work"
+
+[[setup.apps]]
+id = "cc-personal"
+tool = "claude-code"
+account = "Personal"
+profile = "personal"
+
+[[setup.apps]]
+id = "cx-chatgpt"
+tool = "codex"
+account = "ChatGPT"
+profile = "default"
+
+[[setup.sessions]]
+id = "stuck"
+app = "cc-personal"
+project = "docs"
+state = "stuck"
+# A turn that started and never ended, quiet for 10 min: "may be stuck"
+# once the lab opens (AJ-E2312 SK48-7's seed, as K3's).
+open_turn = true
+
+[[steps]]
+do = "After setup: scripts/qa/lab_turns.py seed --home <lab> (--dry-run first), then open Dev"
+expect = "Home's feed shows the two Codex threads; the rail shows the docs session as probably stuck"
+
+[[steps]]
+do = "Bot: open it from its icon, ask, Stop a running answer"
+expect = "Thinking… then Stop; Stopped. You stopped this answer, so nothing from it was kept."
+
+[[steps]]
+do = "Watches: an Until… watch five minutes out, a watch on a pool that is then deleted"
+expect = "Ended: its time was up. / Ended: what it watched was removed., each with Renew or Pick a new target…"
+
+[[steps]]
+do = "Bot: remind me in 3 minutes; quit Dev through its Quit and open it again"
+expect = "The reminder fires once at its time after the relaunch"

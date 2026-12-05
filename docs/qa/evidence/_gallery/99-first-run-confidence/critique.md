@@ -1,4 +1,4 @@
-<!-- captures: 66cd2de5f8d7 -->
+<!-- captures: 94f3e5af570e -->
 <!-- captures: pending -->
 # 99-first-run-confidence: first run says how sure it is
 
@@ -69,3 +69,11 @@ This is Add an app's Look again (the standalone first run, mode add), not the se
 | 18 | Usability | 4 | AJ-E1545 step 1 (1) "people think in apps, not setups": the heading, groups and links say apps (F52). Match. |
 
 Re-scored after F52 (2026-11-24, Opus): found and details opened again at 1280 and 1024, both themes. Lowest: 4.
+
+## 0.5.5 round (2026-12-04)
+
+Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; the coordinator checked each one by eye, and Opus opened old, new and diff side by side for its most-changed captures.
+
+**What changed.** Bring in your apps in the new row style (marks, Select all, "Terminal · Signed in · Used yesterday", Details opening Name and Sign-in rows in place), footer Other ways to add ▾.
+
+Scores stand: the change follows the design system's patterns and opens no new weakness.

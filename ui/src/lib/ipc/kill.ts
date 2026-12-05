@@ -3,6 +3,9 @@
  * liveness, and the port inventory.
  */
 import { call, liveBackend as hasBackend } from "./transport";
+import type { Page } from "../../types/generated/Page";
+import type { PageRequest } from "../../types/generated/PageRequest";
+import { previewPage } from "../preview-page";
 import type { KillExecuteData, KillScope, KillVerifyData } from "../../components/KillSheet";
 
 /** AJ-E505: one port-inventory row (classification is the key). */
@@ -20,9 +23,10 @@ export interface PortRowInfo {
   killable: boolean;
 }
 
-/** AJ-E505: the inventory response (honest probe note + hog facts). */
+/** AJ-E505: the inventory response (honest probe note + hog facts); a
+ * page of its rows, by port (0.5.5 J20, W16). */
 export interface PortInventoryInfo {
-  rows: PortRowInfo[];
+  rows: Page<PortRowInfo>;
   note: string | null;
   hogs: Array<{
     pid: number;
@@ -120,13 +124,20 @@ export async function killLiveness(pids: number[]): Promise<boolean[]> {
   return call("kill_liveness", { pids });
 }
 
-/** AJ-E505: the port occupancy map. */
-export async function portInventory(): Promise<PortInventoryInfo> {
-  if (!hasBackend) {
-    return (window as unknown as { __AIJ_PORTS__?: PortInventoryInfo }).__AIJ_PORTS__
-      ?? { rows: [], note: null, hogs: [] };
-  }
-  return call("port_inventory");
+/** A preview's whole inventory (the seam's `__AIJ_PORTS__`), every row. */
+export type PortsSeed = Omit<PortInventoryInfo, "rows"> & { rows: PortRowInfo[] };
+
+/** A page of a preview's inventory, as the backend pages it (by port,
+ * then process; the cursor names the next row's place). */
+export function portsPage(seed: PortsSeed, page: PageRequest | null): PortInventoryInfo {
+  const rows = [...seed.rows].sort((a, b) => a.port - b.port || a.pid - b.pid);
+  return { ...seed, rows: previewPage(rows, page, "p") };
+}
+
+/** AJ-E505: a page of the port occupancy map (`page` none: the first). */
+export async function portInventory(page: PageRequest | null = null): Promise<PortInventoryInfo> {
+  if (!hasBackend) return portsPage((window as unknown as { __AIJ_PORTS__?: PortsSeed }).__AIJ_PORTS__ ?? { rows: [], note: null, hogs: [] }, page);
+  return call("port_inventory", { page });
 }
 
 /** AJ-E505: the launch pre-check — a warning NEVER blocks launch. */

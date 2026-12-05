@@ -9,6 +9,7 @@
 //! - [`home`]: scanning, inspecting, copying and adopting a config home.
 //! - [`jsonl`]: reading a file one bounded line at a time.
 //! - [`launch`]: the folder a launch runs in; a running tool's command.
+//! - [`log_back`]: a session log read back from a point, whole lines only.
 //! - [`prelude`]: the traits and types every tool's adapter module names.
 //! - [`probe`]: finding an installed tool and asking its version.
 //! - [`rpc_codec`]: what the JSON-RPC driven codecs read alike.
@@ -26,6 +27,7 @@ pub(crate) mod inventory_sample;
 pub(crate) mod jsonl;
 pub(crate) mod launch;
 pub(crate) mod layout;
+pub(crate) mod log_back;
 pub(crate) mod prelude;
 pub(crate) mod probe;
 pub(crate) mod rpc_codec;

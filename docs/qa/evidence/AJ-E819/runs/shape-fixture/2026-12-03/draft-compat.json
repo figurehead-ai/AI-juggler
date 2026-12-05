@@ -1,0 +1,12 @@
+{
+  "_note": "A draft only: merge into config/remote/<channel>.json's compat values and publish through the Publish config workflow after review (AJ-E2022).",
+  "compat": {
+    "schema": 1,
+    "values": {
+      "claude_app_move_versions": {
+        "min": "4.0.0",
+        "max": "5.11492.5"
+      }
+    }
+  }
+}

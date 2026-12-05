@@ -7,9 +7,10 @@
  *   records-only answer in its place.
  * - **Search** (AJ-E3805 R4, D-144): when the look-ups found nothing,
  *   finding records yourself is Search's (⌘K), one click away.
- * - **Details**: a small, calm line under each answer: the model, tokens
- *   in and out (the engine's own counts; an estimate says "≈ … est."),
- *   how long it took, and the records it rested on when grounded.
+ * - **Details** (0.5.5 J23: inside the answer's status line, its first
+ *   line; D-172: no "Written by AI" label): the model, tokens in and out (the engine's own
+ *   counts; an estimate says "≈ … est.") and how long it took; the
+ *   records it rested on are the status line's own.
  */
 import type { JSX } from "react";
 import { ask, closeBot } from "../../lib/bot-store";
@@ -17,6 +18,7 @@ import { focusRailSearch } from "../../lib/rail-view";
 import { keysOf } from "../../lib/shortcuts";
 import { WORDS } from "../../lib/bot-words";
 import { useBotNav } from "./bot-nav";
+import { IconSearch } from "./bot-icons";
 import { GENERAL_LABEL, SCOPE_LINE, countWords, failureWords, modelName, secondsWords } from "../../lib/bot-engine-words";
 import { useBotEngine } from "../../lib/bot-engine";
 import type { BotTurnInfo } from "../../types/generated/BotTurnInfo";
@@ -62,11 +64,10 @@ export function BotDetailsLine({ turn }: { turn: BotTurnInfo }): JSX.Element | n
     `${countWords(details.tokens_in)} in · ${countWords(details.tokens_out)} out`,
     secondsWords(details.ms),
   ];
-  if (turn.outcome === "answered" && details.records > 0) parts.push(`${details.records} ${details.records === 1 ? "record" : "records"}`);
   return (
-    <p className="text-label text-faint tabular-nums" data-testid="bot-details">
+    <span className="tabular-nums" data-testid="bot-details">
       {parts.join(" · ")}
-    </p>
+    </span>
   );
 }
 
@@ -82,15 +83,28 @@ function openSearch(): void {
   }
 }
 
-/** AJ-E3805 R4: under an answer whose look-ups found nothing. */
+/** AJ-E3805 R4: finding records is Search's. 0.5.5 J23: a line inside
+ * every answer's status line. */
 export function BotSearchPointer(): JSX.Element {
   const keys = keysOf("palette")[0] ?? "⌘K";
   return (
-    <p className="text-meta text-muted" data-testid="bot-search-pointer">
+    <span data-testid="bot-search-pointer">
       {WORDS.findYourself}{" "}
       <button type="button" className="rounded-md font-medium text-accent-hi outline-none hover:underline focus-visible:ring-2 focus-visible:ring-accent/60" aria-keyshortcuts="Meta+K" onClick={openSearch} data-testid="bot-open-search">
         {WORDS.searchButton(keys)}
       </button>
-    </p>
+    </span>
+  );
+}
+
+/** AJ-E3805 R4, 0.5.5 J23: when the look-ups found nothing, Search is
+ * the answer's action (row 3), one click away. */
+export function BotSearchAction({ className }: { className: string }): JSX.Element {
+  const keys = keysOf("palette")[0] ?? "⌘K";
+  return (
+    <button type="button" className={className} aria-keyshortcuts="Meta+K" onClick={openSearch} data-testid="bot-search-action">
+      <IconSearch width={13} height={13} aria-hidden="true" />
+      {WORDS.searchButton(keys)}
+    </button>
   );
 }

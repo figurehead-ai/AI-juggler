@@ -1,0 +1,32 @@
+[
+  {
+    "tool": "claude-code",
+    "probes": {
+      "claude-code app": "5.11492.5"
+    },
+    "verdict": "FAIL",
+    "summary": "parsers pass (324 tests), shapes FAIL (claude_app_move), switch routes pass (none due)",
+    "parts": [
+      {
+        "name": "parsers",
+        "verdict": "PASS",
+        "words": "parsers pass (324 tests)",
+        "failing": []
+      },
+      {
+        "name": "shapes",
+        "verdict": "FAIL",
+        "words": "shapes FAIL (claude_app_move)",
+        "failing": [
+          "claude_app_move: a file beside the records AI Juggler doesn't know (sessions.db)"
+        ]
+      },
+      {
+        "name": "switch routes",
+        "verdict": "PASS",
+        "words": "switch routes pass (none due)",
+        "failing": []
+      }
+    ]
+  }
+]

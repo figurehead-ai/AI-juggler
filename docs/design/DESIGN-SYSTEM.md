@@ -142,6 +142,21 @@ All values below are the real tokens in `styles.css` (`@theme` and `:root`), unl
 | `--color-muted` | `#b0b8c5` | `#424958` (D-142; was `#4f5767`) | Labels, column heads, captions, meta, help (two lines at most). | Body sentences. |
 | `--color-faint` | `#8e97a6` | `#5d6575` | Placeholders, disabled words, tertiary times. | Anything the user must read to act. |
 
+**The reading surface (0.5.5, D-169; ADR-0042's amendment, option A).** Where big chunks of text are read (the feed column on Home, Bot's thread, a conversation page) the background is the reading surface: darker and neutral in dark (not black), plain white against the grey window in light, with its own four text levels. It is applied only through the `.reading` scope (`styles.css`), which lays the reading tone down and re-points `surface` → `reading`, `surface-2` → `reading-2`, `ink`, `ink-2`, `muted`, `faint` → their reading steps and `border-subtle` (and `hairline`) → `reading-rule`, so every component inside follows without class names of its own. Nothing outside a reading area uses these tokens. Ratios are WCAG 2 contrast, computed from the token values by `ui/src/lib/reading-contrast.test.ts`:
+
+| Token | Dark | Light | Job | On `reading` (dark / light) | On `reading-2` (dark / light) |
+|---|---|---|---|---|---|
+| `--color-reading` | `#0d1014` | `#ffffff` | The reading area's background | | |
+| `--color-reading-2` | `#171a20` | `#f3f4f7` | An inset inside it: your message, code, cited records, an open status line, an attachment | | |
+| `--color-reading-ink` | `#f4f5f7` | `#0b0f16` | Names, headings, values | 17.48 / 19.19 | 15.98 / 17.45 |
+| `--color-reading-ink-2` | `#e3e6eb` | `#1d222c` | Body (needs 7:1) | **15.24 / 15.94** | 13.93 / 14.49 |
+| `--color-reading-muted` | `#b4bbc6` | `#3d4452` | Secondary: the App, meta, labels (needs 4.5:1; keeps COL-8's 7:1) | **9.86 / 9.78** | 9.02 / 8.89 |
+| `--color-reading-faint` | `#9aa1ad` | `#555d6b` | Times, the status line (needs 4.5:1) | 7.33 / 6.64 | 6.70 / 6.03 |
+| `--color-reading-rule` | ink 8 % | ink 10 % | The post divider; faint under Increase Contrast | | |
+| `--color-accent-hi` (unchanged) | `#a9a9ff` | `#4646e0` | Links and cites on it | 8.90 / 6.54 | 8.14 / 5.94 |
+
+Before and after, a feed post's body: dark 12.17:1 (`#d2d8e1` on the card `#151a23`) → 15.24:1; light 12.67:1 → 15.94:1. Secondary: dark 8.73 → 9.86, light 9.03 → 9.78. The status words (warning, danger, success, live) and the section label stay ≥ 4.5:1 on both reading steps.
+
 **Accent:**
 
 | Token | Dark | Light | Job |
@@ -175,6 +190,7 @@ All values below are the real tokens in `styles.css` (`@theme` and `:root`), unl
 - **COL-8.** `muted` text reaches 7:1 on every surface (the maintainer's decided scale). Dark passes (≥ 7.28:1). Light `muted` moves to `#424958` (7.29–9.03:1) in 0.5.0. (M:readability-and-visuals; D-142, `GAPS.md` B1)
 - **COL-9.** Increase Contrast (`prefers-contrast: more`) raises the divider, `border-subtle` and the hairline to faint, gives cards and filled controls their frame (`--color-frame`), what is selected its ring (`--color-selected-edge` → `selected-ring`), the section label ink-2, and ghost buttons an edge. In `styles.css`. (D-117 point 4, AJ-E1550)
 - **COL-11.** One hue, one meaning, a soft and a strong step each (PAT-COLOR, §5.13). (AJ-E1550)
+- **COL-12.** Where big chunks of text are read (the feed column, Bot's thread, a conversation page) the area is the reading surface, through the `.reading` scope only: body text 7:1 or more and secondary text 4.5:1 or more on both reading steps (`muted` keeps COL-8's 7:1), in both themes. A new reading area takes the scope, never its own colours. (D-169, ADR-0042's amendment; `reading-contrast.test.ts`)
 - **COL-10.** Charts keep categorical colours (that is data, not status), the same colour per Account everywhere, and each has a table fallback. (CALM §b, M:readability-and-visuals, ADR-0021)
 
 ### 3.2 Type
@@ -355,6 +371,7 @@ Each component lists its anatomy, when to use it, do's and don'ts, accessibility
 - **DLG-8.** An invalid entry keeps the dialog open, marks the field and says how to fix it. A backdrop click doesn't close a dialog with unsaved input; closing one asks first. (Carbon, Primer, HIG Sheets)
 - **DLG-9.** No modal for information only. Modals are for wizards, decisions the user asked for, and destructive confirms. (DEEP §3 disclosure rules, HIG Alerts)
 - **DLG-10.** While a long action runs inside the dialog, the body shows determinate progress (steps done, the current one) and the footer is replaced by its one honest option ("Runs in the background" or none, never a dead Cancel). (HIG Progress, `MoveChoice` phases)
+- **DLG-11.** A confirm names one target. Its title, the from → to strip's destination and its primary button say the same App (or Account) in the same terms: the strip gives its full name ("Claude app · Personal"), the title and the button its short name, the profile as the rail shortens it ("Switch to Personal", "Move to Personal"); a title that names it whole ("Continue on Claude app · Personal") ends in that same name. Never the kind of place on the button ("Switch to CLI", "Switch to Desktop"): where it continues is the body's Continues in. A switch to another Mac adds the Mac to both ("Switch to Personal on Studio"). (J36, 0.5.5; CNT-6, BTN-2; `switchTarget` in `switch/SwitchHeader.tsx`, `switch-where.test.tsx`)
 
 ### 4.3 Wizard and FlowSteps
 
@@ -583,7 +600,7 @@ A serious choice changes what happens to the user's work, money, data or another
 - **PAT-HIDE-2.** Disabled only when the user can unblock it, with how, in plain words ("4 sessions are working in this profile; Move becomes available once they finish"). (D-127)
 - **PAT-HIDE-3.** No unfinished feature is visible outside its flag, and no "Beta · Not proven yet" on a route the product offers. (D-127 extension)
 - **PAT-HIDE-4.** Version gates are watched; when a tool updates past one, the release scope check lists it. (D-127 §2)
-- **PAT-HIDE-5.** Bot is AI and conversation only. With its AI ready, Bot is a conversation whose answers are the AI's, citing AI Juggler's records; with none, its icon stays and its panel shows only "Set up Bot" (`EngineSetup`: what this computer can do, Apple's built-in AI first, the downloadable AI named, sized and explained), never a question box or results. Every "Ask Bot" door shows only while its AI is ready. Finding records is Search's (⌘K). No "look-ups" on screen (`plain_words_lint.py`). (D-144, AJ-E3823)
+- **PAT-HIDE-5.** Bot is AI and conversation only. With its AI ready, Bot is a conversation whose answers are the AI's, citing AI Juggler's records; with none, its icon stays and its panel shows only "Set up Bot" (`EngineSetup`: what this computer can do, Apple's on-device model first, the downloadable AI named, sized and explained), never a question box or results. Every "Ask Bot" door shows only while its AI is ready. Finding records is Search's (⌘K). No "look-ups" on screen (`plain_words_lint.py`). (D-144, AJ-E3823)
 
 ### 5.5 View and edit in place (PAT-INP)
 
@@ -688,6 +705,7 @@ The common answer: three or four tone steps carry the hierarchy; lines are alpha
 - **PAT-SURF-6.** Inputs, picker fields and secondary buttons are a fill (`control`), not a bright stroke; the ring comes on focus. Tags and status pills are their tint, no edge.
 - **PAT-SURF-7.** Increase Contrast (`prefers-contrast: more`) brings the lines back: `border-subtle` and `frame` to faint, selection's ring. (COL-9)
 - **PAT-SURF-8.** `scripts/design_tokens_lint.py` (in `just verify-static`) fails a component that draws a bright line (the accent or a bright neutral as a border, ring, outline or divider) outside a focus or hover variant; its allowlist only shrinks.
+- **PAT-SURF-9.** A stream of posts on a reading surface (Home's feed, 0.5.5 D-169) has no panel behind each post: the column itself is the surface (COL-12), posts are told apart by a `reading-rule` divider under each, hover is one fill step (`hover`), and an attachment is a `reading-2` inset or a left rule (a quote), never a card. Each post is one self-contained row (its look never depends on its neighbours), so a windowed list can draw any slice of the stream. Pinned needs above the stream are calm rows too: no tint; the red word only on what broke (L3), the amber word and dot only on what needs you (L2).
 
 ### 5.13 Colour that always means one thing (PAT-COLOR)
 
@@ -743,6 +761,8 @@ The soft and the text colours are the AA tokens of §3.1 (4.5:1 on every surface
 - **CNT-8. Tone.** Calm, direct, no blame, no "oops", no exclamation marks. Errors say what happened and what to do. Inferred states say "probably" or end with "?". (HIG Writing, DEEP §2.4)
 - **CNT-9. Generic examples.** Fixtures, previews and screenshots use generic names (Work, Personal, payments-api), never real people's names, emails or home paths. (D-101, M:no-real-names-in-outputs)
 - **CNT-10. Numbers and time.** Tabular; relative plus absolute on hover; units spelled ("1.2 GB", "12 min ago"). (DEEP §1.2)
+- **CNT-11. No testing provenance.** No screen or guide line says how, where or whether something was tested ("tested on sample work", "not tested with AI Juggler yet", "our tests show…"). Words that describe the thing itself stay: This is wrong, estimate, as of …, not measured yet, a plain Beta tag, real errors and limits; what isn't ready stays hidden or behind Beta without saying why. (D-168, `testing_provenance_lint.py`)
+- **CNT-12. No AI label.** Bot is a bot and AI Juggler manages AI agents: every Bot answer, Bot report, feed summary and digest line is AI's by what it is, so none says "Written by AI", "AI-written" or "Summary by <model>", or carries an "AI" chip or tag. A status line reads "✓ checked · 6 records · 1.8 s"; its expansion names the model as plain information ("Apple's on-device model") and keeps the on-device privacy line where there is one. A feed summary's face carries nothing about its model (no name, no mark): the model is a line inside Show its words ("Apple's on-device model, on this Mac."), a turn review's is inside its opened source, and a digest line's is its words' tooltip; never "Written by", "Lines by" or "Summary by" before a model's name. This is wrong, the reactions and "Checked against N records" stay. Apple's model has one name, "Apple's on-device model", and "Apple on-device" only where room is short (Bot's header); `machine-words.ts` holds it, equal to the built-in model list's. (D-172, `testing_provenance_lint.py`)
 
 ---
 

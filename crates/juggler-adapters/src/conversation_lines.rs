@@ -28,8 +28,16 @@ pub(crate) enum Said {
     Model(String),
     /// A message.
     Message(Message),
-    /// AJ-E3401: tokens a reply used (a rollout's `token_count`).
-    Usage(TokenCounts),
+    /// AJ-E3401: tokens a reply used (a rollout's `token_count`); 0.5.5
+    /// J18: with the limit its reading found used up, when one is (the
+    /// window the runway reads from the same line, the one resetting
+    /// last), so a stop after it names its window and reset.
+    Usage {
+        /// The reply's tokens, when the line counts them.
+        usage: Option<TokenCounts>,
+        /// A limit used up at the reading, else `None`.
+        spent: Option<juggler_adapter::live::LimitHit>,
+    },
     /// Results of earlier calls (a Claude Code `tool_result` line, a
     /// rollout's call output).
     Results {
@@ -37,6 +45,17 @@ pub(crate) enum Said {
         results: Vec<CallResult>,
         /// A subagent's line.
         sidechain: bool,
+    },
+    /// 0.5.5 J18: the tool stopped the turn at a limit, in its own record
+    /// (Claude Code's `error: "rate_limit"` line; a rollout's limit
+    /// reading at 100%): a stop, never the agent's words.
+    Limit {
+        /// The limit, its window and reset when the record names them.
+        hit: juggler_adapter::live::LimitHit,
+        /// A subagent's line.
+        sidechain: bool,
+        /// The line's own id (a repeated line is read once).
+        uuid: Option<String>,
     },
     /// AJ-E3706: a pull request the tool linked the session to (Claude
     /// Code's `pr-link` line), and when the line says it was written.
@@ -204,6 +223,8 @@ pub(crate) fn claude(value: &Value) -> Said {
     }
     let sidechain = value.get("isSidechain").and_then(Value::as_bool) == Some(true);
     match kind.as_deref() {
+        // 0.5.5 J18: a limit's refusal is the tool's own line, not a reply.
+        Some("assistant") if value.get("error").is_some() => return claude_stop(value, sidechain),
         Some("user" | "assistant") => {}
         Some("attachment") => return queued_prompt(value, sidechain),
         // AJ-E3706: the pull request it opened, in its known shape only.
@@ -217,6 +238,11 @@ pub(crate) fn claude(value: &Value) -> Said {
         }
         _ => return Said::Nothing,
     }
+    claude_message(value, kind.as_deref(), sidechain)
+}
+
+/// A Claude Code `user` or `assistant` line's message (`kind`, its type).
+fn claude_message(value: &Value, kind: Option<&str>, sidechain: bool) -> Said {
     let Some(message) = value.get("message") else {
         return Said::Nothing;
     };
@@ -224,7 +250,7 @@ pub(crate) fn claude(value: &Value) -> Said {
         Some("user" | "human") => Speaker::You,
         Some("assistant") => Speaker::Assistant,
         Some(_) => return Said::Nothing,
-        None if kind.as_deref() == Some("user") => Speaker::You,
+        None if kind == Some("user") => Speaker::You,
         None => Speaker::Assistant,
     };
     let mut parts: Vec<Part> = Vec::new();
@@ -301,6 +327,21 @@ pub(crate) fn claude(value: &Value) -> Said {
     })
 }
 
+/// 0.5.5 J18: a Claude Code line a limit wrote in place of a reply (its
+/// words, "You've hit your weekly limit · resets …", are the tool's), as
+/// a stop ([`crate::claude_limits::limit_stop`]).
+/// Another error line is read as any line is.
+fn claude_stop(value: &Value, sidechain: bool) -> Said {
+    match crate::claude_limits::limit_stop(value) {
+        Some(hit) => Said::Limit {
+            hit,
+            sidechain,
+            uuid: string(value, "uuid"),
+        },
+        None => claude_message(value, Some("assistant"), sidechain),
+    }
+}
+
 /// A Claude Code message's `usage`.
 fn claude_usage(usage: Option<&Value>) -> Option<TokenCounts> {
     let usage = usage?.as_object()?;
@@ -326,6 +367,50 @@ fn codex_usage(payload: &Value) -> Option<TokenCounts> {
         cache_read: cached,
         cache_write: 0,
         reasoning: read("reasoning_output_tokens"),
+    })
+}
+
+/// 0.5.5 J18: the limit a rollout's `token_count` reading found used up:
+/// its windows read by the runway's own parser
+/// ([`crate::quota_ingest::codex_rate_limits`]), the one at 100% that
+/// resets last (the one that holds the stop); `None` when none is.
+fn codex_spent(value: &Value, payload: &Value) -> Option<juggler_adapter::live::LimitHit> {
+    let limits = payload
+        .get("rate_limits")
+        .filter(|limits| !limits.is_null())?;
+    let at = at_ms(value)?;
+    let (samples, _) = crate::quota_ingest::codex_rate_limits(at, limits);
+    samples
+        .into_iter()
+        .filter(|(_, sample)| sample.used_pct >= 100.0)
+        .max_by_key(|(_, sample)| sample.resets_at.unwrap_or(i64::MIN))
+        .map(|(window, sample)| juggler_adapter::live::LimitHit {
+            at_ms: at,
+            resets_at_ms: sample.resets_at,
+            window: Some(window),
+        })
+}
+
+/// 0.5.5 J18: a rollout's turn end Codex stopped at a limit:
+/// `task_complete` whose `error.codex_error_info` is
+/// `usage_limit_exceeded` (or `rate_limit_exceeded`; the word, or an
+/// object keyed by it). Its message ("You've hit your usage limit…") is
+/// the tool's, never read; the window and reset come from the reading
+/// before it (the log's, [`codex_spent`]).
+fn codex_stop(value: &Value, payload: &Value) -> Option<juggler_adapter::live::LimitHit> {
+    let info = payload.get("error")?.get("codex_error_info")?;
+    let word = info.as_str().or_else(|| {
+        info.as_object()
+            .and_then(|map| map.keys().next().map(String::as_str))
+    })?;
+    matches!(
+        word,
+        "usage_limit_exceeded" | "usageLimitExceeded" | "rate_limit_exceeded" | "rateLimitExceeded"
+    )
+    .then(|| juggler_adapter::live::LimitHit {
+        at_ms: at_ms(value).unwrap_or_default(),
+        resets_at_ms: None,
+        window: None,
     })
 }
 
@@ -462,7 +547,25 @@ pub(crate) fn codex(value: &Value, model: Option<&str>) -> Said {
         Some("turn_context") => string(payload, "model").map_or(Said::Nothing, Said::Model),
         // AJ-E3401: the tokens the reply before it used.
         Some("event_msg") if string(payload, "type").as_deref() == Some("token_count") => {
-            codex_usage(payload).map_or(Said::Nothing, Said::Usage)
+            let usage = codex_usage(payload);
+            let spent = codex_spent(value, payload);
+            // A reading of the limits (even an empty one) replaces the last.
+            let read = payload
+                .get("rate_limits")
+                .is_some_and(|limits| !limits.is_null());
+            if usage.is_none() && !read {
+                Said::Nothing
+            } else {
+                Said::Usage { usage, spent }
+            }
+        }
+        // 0.5.5 J18: a turn Codex ended at a limit (its own error record).
+        Some("event_msg") if string(payload, "type").as_deref() == Some("task_complete") => {
+            codex_stop(value, payload).map_or(Said::Nothing, |hit| Said::Limit {
+                hit,
+                sidechain: false,
+                uuid: None,
+            })
         }
         Some("response_item") => match string(payload, "type").as_deref() {
             Some("message") => codex_message(value, payload, model),

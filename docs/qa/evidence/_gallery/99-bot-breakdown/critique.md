@@ -1,4 +1,4 @@
-<!-- captures: 115689279bd6 -->
+<!-- captures: 18e65013b066 -->
 <!-- captures: pending -->
 # 99-bot-breakdown: Bot's context and memory breakdown, and a memory as a record
 
@@ -169,3 +169,25 @@ Re-captured from a clean export of 0fd6b8528, both themes; the frames that chang
 | 19 | Rich-mode colour | 4 | Unchanged colour; calm. |
 
 The other lines are as the sections above scored them.
+
+## 0.5.5 round (2026-12-04)
+
+Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; the coordinator checked each one by eye, and Opus opened old, new and diff side by side for its most-changed captures.
+
+**What changed.** The Bot panel sits beside the page (Home is no longer dimmed) with a "Pin to keep Bot beside the page." hint; "New topic" sits in its header; the Looked at line says "looked at every session, task and pool" (no age). The context breakdown popover is unchanged. New status-line captures show an answer's line as "✓ checked · 6 records · 3 steps · 1.8 s", the model only inside the opened details ("Apple's on-device model · 812 in · ≈ 18 est. out", D-172).
+
+| # | Line | Score | Note |
+|---|---|---|---|
+| 6 | Areas | 5 | Bot beside the page, not over it; the page stays readable. |
+| 12 | Words | 4 | The status line counts what Bot did, in plain words; the model inside details. |
+| 19 | Rich-mode colour | 4 | Unchanged: one accent for the send action and the chosen topic. |
+
+The other lines are as the sections above scored them.
+
+## 0.5.5 fix round (2026-12-04)
+
+Re-captured on HEAD 2ae5e8010 after the fix round for J32 to J39 (gate 354 passed). Every changed capture was diffed against the last round's and classified by cause; the coordinator checked each one by eye, and Opus opened old and new side by side for the family's most-changed captures.
+
+**What changed.** The Bot panel, its status line and the context breakdown are unchanged. Home's reading column now runs edge to edge up to the right column, with its title and "N sessions" inside the column (J33), and Home looks the same behind dialogs.
+
+Only the backdrop changed. Scores stand.

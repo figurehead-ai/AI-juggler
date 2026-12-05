@@ -33,7 +33,7 @@ function listen(): void {
 
 /** Whether a job's feature is shown: it runs, or waits a moment for its
  * model. Every other state hides it (never shown broken). */
-export function isShown(info: AiJobInfo | null | undefined): boolean {
+export function isShown(info: Pick<AiJobInfo, "state"> | null | undefined): boolean {
   return info?.state === "ready" || info?.state === "waiting";
 }
 

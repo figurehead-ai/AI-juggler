@@ -76,7 +76,7 @@ let galleryReady = false;
 test.beforeEach(() => {
   if (galleryReady) return;
   mkdirSync(GALLERY, { recursive: true });
-  for (const screen of ["01-rail", "01-rail-density", "01-rail-sort", "05-session-panel", "06-inspector", "07-inspector-content", "08-inspector-aggregate", "09-quality", "10-processes", "11-renewal", "12-model", "13-desktop", "14-focus", "15-preview", "17-ledger", "18-ports", "19-cleanup", "20-kill", "21-tiers", "22-recovery", "23-alerts", "24-fleet", "25-costs", "26-quota", "27-ranking", "28-switch", "29-door", "30-switchback", "31-redaction", "32-graph", "33-beta", "37-flows", "38-flows-cde", "39-import", "40-login", "41-policy", "42-fleet", "43-pairing", "44-settings", "45-remote", "46-fleet-board", "47-remote-focus", "48-remote-cleanup", "49-fleet-sync", "50-cross-switch", "51-identity", "52-worktree", "53-parked", "54-summary", "55-triage", "56-history", "57-backup", "58-updates", "59-vault", "60-cloud-backup", "61-account-macs", "71-add-account", "72-tool-view", "75-feedback", "76-keys"]) {
+  for (const screen of ["01-rail", "01-rail-density", "01-rail-sort", "05-session-panel", "06-inspector", "07-inspector-content", "08-inspector-aggregate", "09-quality", "11-renewal", "12-model", "13-desktop", "14-focus", "15-preview", "17-ledger", "18-ports", "20-kill", "21-tiers", "22-recovery", "23-alerts", "24-fleet", "25-costs", "26-quota", "27-ranking", "28-switch", "29-door", "30-switchback", "31-redaction", "32-graph", "33-beta", "37-flows", "38-flows-cde", "39-import", "40-login", "41-policy", "42-fleet", "43-pairing", "44-settings", "45-remote", "46-fleet-board", "47-remote-focus", "48-remote-cleanup", "49-fleet-sync", "50-cross-switch", "51-identity", "52-worktree", "53-parked", "54-summary", "55-triage", "56-history", "57-backup", "58-updates", "59-vault", "60-cloud-backup", "61-account-macs", "71-add-account", "72-tool-view", "75-feedback", "76-keys"]) {
     mkdirSync(resolve(GALLERY, screen), { recursive: true });
   }
   writeFileSync(NOT_CAPTURETED, "# Not captured (explicit omissions)\n\n| Screen | State | Reason |\n|---|---|---|\n");
@@ -2434,6 +2434,41 @@ for (const theme of THEMES) {
       await page.screenshot({ path: resolve(GALLERY, `28-switch/move-waits-${vp.name}-${theme}.png`) });
     });
 
+    // AJ-E2022 V1 (D-127, D-128): the configuration file turned Move off
+    // for this version of the Claude app (the offer's block, as the Rust
+    // test `moving::tests::compat_file` builds it from a signed file). The
+    // user can't clear it, so the switch screen is Copy alone, as it always
+    // was: no Move, and no word about why.
+    test(`switch — Move turned off by the configuration file: Copy alone (AJ-E2022) — ${vp.name} — ${theme}`, async ({ page }) => {
+      const offer = {
+        ...EXAMPLE_MOVE_OFFER,
+        blocks: [{ kind: "setup", words: "Move for Claude app 5.11492.5 is turned off for now while AI Juggler checks a problem with it. Copy still works" }],
+      };
+      await page.addInitScript(
+        ({ fixture, t0, theme: themeName, offer: o }) => {
+          const w = window as unknown as Record<string, unknown>;
+          w.__AIJ_FIXTURE__ = fixture;
+          w.__AIJ_SWITCH_PREFLIGHT__ = fixture.doorFixture;
+          w.__AIJ_MOVE_OFFER__ = o;
+          localStorage.setItem("aij.theme", themeName);
+          localStorage.setItem("aij.onboarding.dismissed", "1");
+          sessionStorage.setItem("aij.ready.skipped", "1");
+          Date.now = () => t0;
+        },
+        { fixture: { ...allStatuses, doorFixture: { ...SWITCH_WIZARD_FIXTURE, door: "one-click", wizard_steps: [], wizard_reasons: [] } }, t0: T0, theme, offer },
+      );
+      await page.emulateMedia({ reducedMotion: "reduce", colorScheme: theme });
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+      await page.goto("/");
+      await openDialog(page);
+      await expect(page.getByTestId("switch-confirm")).toBeVisible();
+      await expect(page.getByTestId("switch-how")).toHaveCount(0);
+      await expect(page.getByTestId("switch-move-title")).toHaveCount(0);
+      await expect(page.getByTestId("switch-flow")).not.toContainText(/turned off|5\.11492/);
+      await page.mouse.move(0, 0);
+      await page.screenshot({ path: resolve(GALLERY, `28-switch/move-hidden-${vp.name}-${theme}.png`) });
+    });
+
     test(`switch — freeze stop-now + warnings on Confirm — ${vp.name} — ${theme}`, async ({ page }) => {
       await page.addInitScript(
         ({ fixture, t0, theme: themeName }) => {
@@ -3306,7 +3341,7 @@ const MATRIX_FAILED: import("../../src/lib/ipc/validation").ValidationCellData[]
       at: "2026-10-16", project_shape: "monorepo", verdict: "fail",
       source_sha256: "aa", target_sha256: "bb", note: "S-F4: rules ring lost",
     },
-    status: "Failed when tried by hand 2026-10-16: the rules didn't carry. It promises one level less until fixed",
+    status: "In beta",
     notes: [],
   },
 ];
@@ -3321,15 +3356,15 @@ const MATRIX_MIXED: import("../../src/lib/ipc/validation").ValidationCellData[] 
       source_sha256: "aa", target_sha256: "bb",
       note: "target answered the pre-switch question",
     },
-    status: "Proven: tried by hand 2026-10-17 on a tiny project",
+    status: "Ready",
     notes: [],
   },
   {
     from: "claude-code", to: "codex", mechanism: "replay",
     researched_ceiling: "F1", advertised: "F1", badge: "Full story, fresh start · Beta",
     validated: false, mechanism_green: true, ci_green: false, dogfood: null,
-    status: "Automatic tests with the real tools aren't in place; not tried by hand yet",
-    notes: ["Replays the story into a new Codex session; tested with stand-in tools"],
+    status: "In beta",
+    notes: ["Replays the story into a new Codex session"],
   },
 ];
 
@@ -3369,11 +3404,9 @@ for (const theme of THEMES) {
       // E16 brings tools more (OpenCode, AJ-E1602; ZCode, AJ-E1605), so
       // the fixture's matrix has ten switches.
       await expect(page.getByTestId("beta-matrix-summary")).toContainText(
-        "None of the 10 switches is tested in every part yet",
+        "All 10 switches are in beta",
       );
-      await expect(page.getByTestId("beta-matrix-row").first()).toContainText(
-        "Beta: still being tested",
-      );
+      await expect(page.getByTestId("beta-matrix-row").first()).toContainText("Beta");
       // Ten rows are taller than the screen: the matrix's top (its summary
       // line) in view, not its middle, so no sentence is cut.
       await page.getByTestId("beta-matrix").evaluate((matrix) => matrix.scrollIntoView({ block: "start" }));
@@ -3386,7 +3419,7 @@ for (const theme of THEMES) {
     test(`beta — failed cell lowers the ceiling — ${vp.name} — ${theme}`, async ({ page }) => {
       await openProfiles(page, MATRIX_FAILED);
       await expect(page.getByTestId("beta-matrix-row").first()).toContainText(
-        "one level less — a hand check failed",
+        "one level less until a known problem is fixed",
       );
       await page.screenshot({
         path: resolve(GALLERY, `33-beta/matrix-failed-${vp.name}-${theme}.png`),
@@ -3396,9 +3429,9 @@ for (const theme of THEMES) {
     test(`beta — validated pair graduates — ${vp.name} — ${theme}`, async ({ page }) => {
       await openProfiles(page, MATRIX_MIXED);
       await expect(page.getByTestId("beta-matrix-summary")).toContainText(
-        "1 of 2 switches tested", // D-127: "proven" is never said on screen
+        "1 of 2 switches ready", // D-127: "proven" is never said on screen; D-168: nor "tested"
       );
-      await expect(page.getByTestId("beta-matrix-row").first()).toContainText("Tested ✓");
+      await expect(page.getByTestId("beta-matrix-row").first()).toContainText("Ready ✓");
       await page.screenshot({
         path: resolve(GALLERY, `33-beta/matrix-validated-${vp.name}-${theme}.png`),
       });
@@ -3967,9 +4000,14 @@ for (const theme of THEMES) {
 
 // AJ-E1022 — 71-add-account: Add account with nothing new on this Mac
 // opens at a fresh account (its name filled in), then its sign-in —
-// 1280×800 + 390×844 × light+dark.
+// 1280×800 + 1024×680 × light+dark. J39 (F51's rule): at the window's
+// sizes only; 390×844 is below its minimum (1024×680), a layout no one gets.
+const ADD_ACCOUNT_VP = [
+  { name: "1280x800", width: 1280, height: 800 },
+  { name: "1024x680", width: 1024, height: 680 },
+] as const;
 for (const theme of THEMES) {
-  for (const vp of CDE_VP) {
+  for (const vp of ADD_ACCOUNT_VP) {
     test(`71 add account — fresh, then its sign-in — ${vp.name} — ${theme}`, gate("71-add-account"), async ({ page }) => {
       await page.addInitScript(
         ({ fixture, t }) => {
@@ -4920,7 +4958,8 @@ for (const theme of THEMES) {
     await expect(page.getByTestId("switch-carry-stays")).toContainText("The task list");
     await page.screenshot({ path: resolve(GALLERY, `50-cross-switch/carried-1280x800-${theme}.png`) });
     await page.getByTestId("cross-switch-next").click();
-    await expect(page.getByTestId("cross-switch-go")).toHaveText(/^Switch to CLI on /);
+    // J36 (DLG-11): the button names the target the title names.
+    await expect(page.getByTestId("cross-switch-go")).toHaveText((await page.getByTestId("cross-switch-title").textContent())!);
     await page.screenshot({ path: resolve(GALLERY, `50-cross-switch/confirm-1280x800-${theme}.png`) });
     // The push, held: Esc says it's still sending, and only Stop sending stops it.
     await page.evaluate(() => {
@@ -5417,6 +5456,50 @@ for (const theme of THEMES) {
       await page.getByTestId("storage-review").first().click();
       await expect(page.getByTestId("dry-run-deletes")).toBeVisible();
       await page.screenshot({ path: resolve(GALLERY, `56-history/dry-run-${vp.name}-${theme}.png`) });
+    });
+  }
+}
+
+// 0.5.5 J26 (D-171): History's Ended list ends with "Not linked to an
+// account" (limits hit that no record ties to one account): none (the
+// section hidden) and a few. 1280×800, both themes.
+const UNLINKED_HITS = [
+  { at_ms: T0 - 2 * 3_600_000, window: "five_hour", resets_at_ms: null },
+  { at_ms: T0 - 26 * 3_600_000, window: "weekly", resets_at_ms: null },
+  { at_ms: T0 - 9 * 86_400_000, window: "five_hour", resets_at_ms: null },
+];
+
+for (const theme of THEMES) {
+  for (const { state, hits } of [{ state: "none", hits: [] }, { state: "few", hits: UNLINKED_HITS }]) {
+    test(`56 history — not linked to an account, ${state} — 1280x800 — ${theme}`, async ({ page }) => {
+      await page.addInitScript(
+        ({ fixture, t, t0, rows }) => {
+          const w = window as unknown as Record<string, unknown>;
+          w.__AIJ_FIXTURE__ = fixture;
+          w.__AIJ_UNLINKED_HITS__ = rows;
+          localStorage.setItem("aij.theme", t);
+          localStorage.setItem("aij.onboarding.dismissed", "1");
+          sessionStorage.setItem("aij.ready.skipped", "1");
+          Date.now = () => t0;
+        },
+        { fixture: historyFixture, t: theme, t0: T0, rows: hits },
+      );
+      await page.emulateMedia({ reducedMotion: "reduce", colorScheme: theme });
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await page.goto("/");
+      await page.locator("header").getByRole("button", { name: "History", exact: true }).click();
+      await expect(page.getByTestId("page-session-item").first()).toBeVisible();
+      const section = page.getByTestId("unlinked-hits");
+      if (hits.length === 0) {
+        await expect(section).toHaveCount(0);
+        await page.getByTestId("page-session-item").last().scrollIntoViewIfNeeded();
+      } else {
+        await expect(section.getByTestId("unlinked-hit")).toHaveCount(hits.length);
+        await expect(section.getByTestId("unlinked-hit").nth(1)).toContainText("a weekly limit was hit · account unknown");
+        await section.scrollIntoViewIfNeeded();
+      }
+      await page.mouse.move(0, 0);
+      await page.screenshot({ path: resolve(GALLERY, `56-history/unlinked-${state}-1280x800-${theme}.png`) });
     });
   }
 }
@@ -6319,7 +6402,7 @@ for (const theme of THEMES) {
     await openSwitchWith(page, theme, roomSeams);
     await pickTarget(page, /Personal/);
     await expect(page.getByTestId("switch-summary-room")).toHaveText("Personal is out of room: see above before you switch.");
-    await expect(page.getByTestId("switch-confirm")).toHaveText("Switch to CLI anyway");
+    await expect(page.getByTestId("switch-confirm")).toHaveText("Switch to Personal anyway");
     await page.mouse.move(0, 0);
     await page.screenshot({ path: resolve(GALLERY, `28-switch/switch-anyway-1280x900-${theme}.png`) });
   });

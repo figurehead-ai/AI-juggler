@@ -44,7 +44,7 @@ export interface ClearedPick {
   why: string;
 }
 
-/** What's in a project now, in a line: "2 sessions open now · Claude
+/** What's in a project now, in a line: "2 sessions now · Claude
  * Code, Codex", else "No sessions now · last used 3 h ago". */
 export function projectLine(id: string | null, sessions: readonly InstanceInfo[], now: number): string {
   const here = sessions.filter((session) => session.project_id === id);
@@ -179,7 +179,7 @@ export function NewPoolWhere({
             <Picker
               ariaLabel="Add another project"
               value={null}
-              groups={[{ label: "Open now", values: others.filter((project) => project.open).map((project) => project.id) }]}
+              groups={[{ label: "Running", values: others.filter((project) => project.open).map((project) => project.id) }]}
               allHeading="All projects"
               searchLabel="Search projects"
               size="sm"

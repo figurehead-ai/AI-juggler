@@ -20,6 +20,7 @@
 //! only when `state.json` changes, so a total there would miss the turn
 //! still running.
 
+pub mod turns;
 pub mod wire;
 
 use std::path::{Path, PathBuf};

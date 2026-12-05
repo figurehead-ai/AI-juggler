@@ -37,7 +37,7 @@ import { Section } from "../Section";
 import { LogoTile, ToolLogo } from "../ToolLogo";
 import { Explain } from "./Explain";
 import { Fact, FactPanel } from "../FactPanel";
-import { SwitchHeader } from "./SwitchHeader";
+import { placeNames, SwitchHeader } from "./SwitchHeader";
 import { HolderDoors } from "./HolderDoors";
 
 export type How = "move" | "copy";
@@ -63,14 +63,6 @@ function size(bytes: number): string {
 /** What the user can clear before Move can happen, each saying how. */
 function waits(offer: MoveOfferInfo): string[] {
   return offer.blocks.filter((block) => block.kind === "user_can_clear").map((block) => block.words);
-}
-
-/** The two Apps by name ("Claude app · Work"), where the offer names both
- * (it lists the one the conversation is on, then the other); else the
- * switch's own labels. */
-function placeNames(offer: MoveOfferInfo, source: string, target: string): { from: string; to: string } {
-  const [from, to] = offer.restarts.length === 2 ? offer.restarts : [];
-  return { from: from ?? source, to: to ?? target };
 }
 
 /** The header: icon tile, title, where it is now, from → to, step marks. */

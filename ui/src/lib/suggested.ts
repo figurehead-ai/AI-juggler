@@ -20,7 +20,7 @@ const countsOf = sharedReads<RelationCountsInfo[]>(async (key) => {
   return relationsCounts(ids.map((id) => ({ kind: kind as EntityKind, id })));
 });
 
-/** Open now, then the most used of the rest, of `ids` (each a `kind`). */
+/** Running (its sessions run now), then the most used of the rest, of `ids` (each a `kind`). */
 export function useSuggested(kind: EntityKind, ids: readonly string[]): PickerGroup<string>[] {
   const key = hasLiveBackend() && ids.length > 0 ? [kind, ...[...ids].sort()].join("\n") : null;
   const counts = useSharedRead(key ? countsOf(key) : null, { maxAgeMs: 30_000 });
@@ -36,7 +36,7 @@ export function suggestedGroups(counts: readonly RelationCountsInfo[]): PickerGr
     .sort((a, b) => b.sessions.all - a.sessions.all || a.id.localeCompare(b.id))
     .slice(0, MOST_USED);
   return [
-    ...(open.length > 0 ? [{ label: "Open now", values: open.map((row) => row.id) }] : []),
+    ...(open.length > 0 ? [{ label: "Running", values: open.map((row) => row.id) }] : []),
     ...(used.length > 0 ? [{ label: "Most used", values: used.map((row) => row.id) }] : []),
   ];
 }

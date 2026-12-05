@@ -19,6 +19,17 @@ export function IconBot(props: P): JSX.Element {
   );
 }
 
+/** 0.5.5 (D-169): Bot's reports, the feed's Bot reports filter (a
+ * bubble with its lines: a written report). */
+export function IconReports(props: P): JSX.Element {
+  return (
+    <svg {...base(props)}>
+      <path d="M4 5h16v11H8l-4 4V5Z" />
+      <path d="M8 9h8M8 12h5" />
+    </svg>
+  );
+}
+
 export function IconExpand(props: P): JSX.Element {
   return (
     <svg {...base(props)}>

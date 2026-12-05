@@ -24,6 +24,8 @@ pub mod dto;
 mod service;
 mod snapshot;
 
+#[cfg(test)]
+pub(crate) use service::pass_with_test_file;
 pub use service::{CHECK_KEY, STATE_FILE, registry, spawn};
 #[cfg(test)]
 pub(crate) use snapshot::fixtures as snapshot_fixtures;

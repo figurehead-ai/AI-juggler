@@ -138,11 +138,15 @@ fn the_question_s_numbers_and_the_also_list_stand() {
         weekdays: vec![1],
         dates: vec![(12, 1)],
         percents: vec![100],
+        sizes: vec![0.34],
     };
     assert!(check("It resets Tuesday, 1 December at 7:00 PM.", &env, "", &also).is_ok());
     assert!(check("It's at 100 % now.", &env, "", &also).is_ok());
     assert!(check("It's at 100% now.", &env, "", &also).is_ok());
     assert!(check("It resets at 8:00 PM.", &env, "", &also).is_err());
+    // J22's follow-up: a size the reads stated, and no other.
+    assert!(check("Your backups take 0.34 GB.", &env, "", &also).is_ok());
+    assert!(check("Your backups take 9 GB.", &env, "", &also).is_err());
 }
 
 /// The summary carries its cause, as This Mac's line does, so "Getting

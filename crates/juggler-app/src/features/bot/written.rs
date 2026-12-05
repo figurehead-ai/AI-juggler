@@ -275,6 +275,8 @@ pub fn frame(rows: &[BotRowInfo]) -> String {
             BotRowKind::Account => "account",
             BotRowKind::FeedItem => "feed post",
             BotRowKind::Pool => "pool",
+            BotRowKind::App => "App",
+            BotRowKind::Project => "project",
             BotRowKind::Memory => {
                 out.push_str(&memory_line(i + 1, row));
                 out.push('\n');
@@ -1028,6 +1030,21 @@ pub fn decide_parts(
     absent: &super::check::Absent,
 ) -> Decided {
     let parts: Vec<BotWrittenPart> = parts.into_iter().map(|p| kind_quotes(p, rows)).collect();
+    // 0.5.5: a sentence that says nothing is dropped, and so is a repeat;
+    // an answer left with nothing is refused.
+    let mut seen: Vec<Vec<String>> = Vec::new();
+    let parts: Vec<BotWrittenPart> = parts
+        .into_iter()
+        .filter(|p| {
+            let key = super::check::words(&p.text);
+            let keep = !super::clause::says_nothing(&p.text) && !seen.contains(&key);
+            seen.push(key);
+            keep
+        })
+        .collect();
+    if parts.is_empty() {
+        return Decided::Records("empty");
+    }
     // ADR-0034 §7.2 step 8: the secret-hiding pass leaves it unchanged.
     if holds_secret(&parts) {
         return Decided::Records("secret");
@@ -1045,6 +1062,56 @@ mod tests {
 
     use super::*;
     use crate::features::bot::world::tests_support::row;
+
+    /// 0.5.5's round: "You have. You have. You have." and "You are waiting
+    /// on you in “api”." say nothing: dropped, and the answer left with
+    /// nothing is refused; a repeated sentence is shown once.
+    #[test]
+    fn a_sentence_that_says_nothing_is_dropped() {
+        let api = row(BotRowKind::Session, "api", Some(BotState::AsksYou));
+        let rows = [api];
+        let part = |text: &str| BotWrittenPart {
+            text: text.into(),
+            cites: vec![1],
+        };
+        let empty = vec![part("You have."), part("You have."), part("You have.")];
+        assert_eq!(
+            decide_parts(
+                empty,
+                &rows,
+                "list my sessions",
+                &[],
+                &super::super::check::Absent::default()
+            ),
+            Decided::Records("empty")
+        );
+        let garbled = vec![part("You are waiting on you in \u{201c}api\u{201d}.")];
+        assert_eq!(
+            decide_parts(
+                garbled,
+                &rows,
+                "what needs me",
+                &[],
+                &super::super::check::Absent::default()
+            ),
+            Decided::Records("empty")
+        );
+        let twice = vec![
+            part("\u{201c}api\u{201d} is waiting on you."),
+            part("\u{201c}api\u{201d} is waiting on you."),
+        ];
+        let shown = decide_parts(
+            twice,
+            &rows,
+            "what needs me",
+            &[],
+            &super::super::check::Absent::default(),
+        );
+        assert!(
+            matches!(&shown, Decided::Shown(parts) if parts.len() == 1),
+            "{shown:?}"
+        );
+    }
 
     /// 0.5.2 G57 (RW1 R33 on Apple's model): a sentence opening on the
     /// project of the one record it cites names that record by its own

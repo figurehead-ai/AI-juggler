@@ -12,12 +12,14 @@
  * move ("Undo the move of “Fix the parser” from … to …"), the words on
  * them unchanged, so a screen reader tells the rows apart.
  */
-import { useCallback, useEffect, useState, type JSX } from "react";
+import { useCallback, useState, type JSX } from "react";
 import { Modal } from "../form";
 import { Button } from "../primitives";
 import { errorText } from "../../lib/bridge";
 import { memorySize } from "../../lib/compact";
-import { askFirst, switchMoveDeleteBackup, switchMoveFinish, switchMoveUndo, switchMoves, type MoveRecordInfo } from "../../lib/ipc/switch-move";
+import { askFirst, switchMoveDeleteBackup, switchMoveFinish, switchMoveUndo, switchMovesPage, type MoveRecordInfo } from "../../lib/ipc/switch-move";
+import { useWindowedPages, type PagedList, type PageRequest } from "../../lib/paged";
+import { WindowedRows } from "../WindowedRows";
 import { IconTrash } from "../icons-actions";
 import { IconUndo } from "../bot/bot-icons";
 
@@ -67,18 +69,15 @@ export function detailsOf(move: MoveRecordInfo): string {
   ].join("\n");
 }
 
-/** The moves (of `conversation`, when given), newest first; `reload`
- * reads them again after an action. */
-export function useMoves(conversation: string | null = null): [MoveRecordInfo[] | null, () => void] {
-  const [moves, setMoves] = useState<MoveRecordInfo[] | null>(null);
-  const reload = useCallback(() => {
-    void switchMoves().then(
-      (all) => setMoves(conversation === null ? all : all.filter((m) => m.conversation === conversation)),
-      () => setMoves([]),
-    );
-  }, [conversation]);
-  useEffect(reload, [reload]);
-  return [moves, reload];
+/** The moves (of `conversation`, when given, read so on the backend),
+ * newest first, a page at a time (0.5.5 J20: at most 10 pages kept, the
+ * rest read as the list scrolls); `reload` reads them again after an
+ * action. The rows are null until the first page is read (or it failed). */
+export function useMoves(conversation: string | null = null): [MoveRecordInfo[] | null, () => void, PagedList<MoveRecordInfo>] {
+  const fetchPage = useCallback((page: PageRequest) => switchMovesPage(conversation, page), [conversation]);
+  const list = useWindowedPages(`switch-moves:${conversation ?? ""}`, fetchPage, { keyOf: (move) => move.move_id });
+  const moves = list.loading ? null : list.error !== null && list.items.length === 0 ? [] : list.items;
+  return [moves, list.refresh, list];
 }
 
 /** The Undo sheet's line under its title: what it puts back. 0.5.3 (the
@@ -175,7 +174,7 @@ function DeleteSheet({ move, busy, onCancel, onConfirm }: { move: MoveRecordInfo
   );
 }
 
-function MoveRow({ move, onChanged }: { move: MoveRecordInfo; onChanged: () => void }): JSX.Element {
+function MoveRow({ move, onChanged, rowKey }: { move: MoveRecordInfo; onChanged: () => void; /** J20: its row's key in the list's window. */ rowKey?: string }): JSX.Element {
   const [asking, setAsking] = useState<"undo" | "delete" | null>(null);
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<{ words: string; failed: boolean } | null>(null);
@@ -195,7 +194,7 @@ function MoveRow({ move, onChanged }: { move: MoveRecordInfo; onChanged: () => v
   };
   const copy = () => void navigator.clipboard?.writeText(detailsOf(move)).catch(() => {});
   return (
-    <li className="flex flex-col gap-1.5 py-2.5" data-testid="move-row" data-state={move.state} data-move-id={move.move_id}>
+    <li className="flex flex-col gap-1.5 py-2.5" data-row-key={rowKey} data-testid="move-row" data-state={move.state} data-move-id={move.move_id}>
       <span className="text-body font-medium text-ink">{moveTitle(move)}</span>
       <span className="text-meta text-ink-2" data-testid="move-row-state">
         {`${dayOf(move.at_ms)} · ${stateWords(move)}`}
@@ -255,7 +254,19 @@ function MoveRow({ move, onChanged }: { move: MoveRecordInfo; onChanged: () => v
 }
 
 /** The moves as rows, each with its actions. */
-export function MoveRows({ moves, onChanged }: { moves: MoveRecordInfo[]; onChanged: () => void }): JSX.Element {
+export function MoveRows({ moves, onChanged, list }: { moves: MoveRecordInfo[]; onChanged: () => void; /** J20: the paged list behind them: only the rows in view are drawn. */ list?: PagedList<MoveRecordInfo> }): JSX.Element {
+  if (list) {
+    return (
+      <WindowedRows
+        list={list}
+        keyOf={(move) => move.move_id}
+        rowHeight={120}
+        className="flex flex-col divide-y divide-hairline"
+        testId="moves-door"
+        render={(move, rowKey) => <MoveRow key={rowKey} rowKey={rowKey} move={move} onChanged={onChanged} />}
+      />
+    );
+  }
   return (
     <ul className="flex flex-col divide-y divide-hairline" data-testid="moves-door">
       {moves.map((move) => (

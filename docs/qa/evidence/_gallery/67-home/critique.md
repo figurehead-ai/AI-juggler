@@ -1,4 +1,4 @@
-<!-- captures: 0a19285c6b6b -->
+<!-- captures: 303c0f6cbbf9 -->
 # 67-home: Home in its states (welcome, no sessions, all clear, sessions that need you) with the legend, the account menu and the rail's View menu
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design passes.
@@ -11,8 +11,8 @@ The Needs you, Runway by account and Pick up where you left off cards stand off 
 
 - rail-filters-open-1280x800-dark/light: the View menu covers the lower half of the "5 sessions need you" heading; it shows no checked state for its Show items.
 - no-accounts-*, welcome-*: three solid violet buttons (header New session, Find my accounts, Allow) on one screen.
-- needs-you-390x844-*: the Needs you rows cut their status to a few letters ("Limit reach…", "Stopped wi…").
-- all-clear-390x844-*: the permission card's title wraps word by word ("Jump to a / session's own / window").
+- needs-you-390x844-*: the Needs you rows cut their status to a few letters ("Limit reach…", "Stopped wi…"). (Capture retired in the 0.5.5 fix round, J39.)
+- all-clear-390x844-*: the permission card's title wraps word by word ("Jump to a / session's own / window"). (Capture retired in the 0.5.5 fix round, J39.)
 - welcome-how-1280x800-*: the first card's title ("Jump to a session's own window") is cut under the top bar.
 
 ## 0.4, AJ-E3103: the one row on Home
@@ -154,3 +154,36 @@ Re-captured: the whole family, both themes, all 28. A Sonnet checker opened ever
 | 13 | States | 5 | No separator ends or starts a line, at 1024, 1280 or 1440 (checked geometrically too). |
 
 The other lines are as the sections above scored them (lowest 4).
+
+## 0.5.5 round (2026-12-04)
+
+Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; the coordinator checked each one by eye, and Opus opened old, new and diff side by side for its most-changed captures.
+
+**What changed.** Needs you sits flat on the reading column (D-169); the header counts sessions; the lens row is All · Needs you · Sessions · Tasks · Pools · More with Running/Finished/Failed chips; Your apps says Go to with "N sessions · M working"; feed rows are narrated with the app's mark. At 1024 and up the right column folds to an "Apps and runway" strip when narrow.
+
+**Weak.**
+- needs-you-390x844: the folded right strip plus the column's inset leave about 280 px. Titles wrap to three lines ("Rename the photo / exports × stopped / with an error"), the app line cuts to "fake-desktop CLI · …", and "See what happened" wraps onto two lines inside its button. 390 is below §3.8's 1024 minimum, but the family captures it, so it counts.
+- At 390 the lens row is All · More ▾ and the Running/Finished/Failed chips wrap to a second line.
+- The reading column is framed as an inset, not edge-to-edge as the mock draws it (J33, open).
+
+| # | Line | Score | Note |
+|---|---|---|---|
+| 6 | Areas | 4 | Was 5: at 1024 and up one flat column and its strip; at 390 the strip and inset squeeze the column until a button label wraps. |
+| 5 | Mock-up | 4 | The flat column is the mock's; its inset framing is not (J33). |
+| 19 | Rich-mode colour | 4 | Unchanged: calm Home, the accent kept for actions. |
+
+The other lines are as the sections above scored them.
+
+## 0.5.5 fix round (2026-12-04)
+
+Re-captured on HEAD 2ae5e8010 after the fix round for J32 to J39 (gate 354 passed). Every changed capture was diffed against the last round's and classified by cause; the coordinator checked each one by eye, and Opus opened old and new side by side for the family's most-changed captures.
+
+**What changed.** Home's reading column now runs edge to edge up to the right column, with its title and "N sessions" inside the column (J33), and Home looks the same behind dialogs. The 390×844 captures retire (J39: the window's minimum is 1024×680, so no one gets that layout); all-clear, needs-you, no-accounts and no-sessions are captured at 1024×680 and 1280×800 instead. At 1024 the two columns hold: Needs you, the lens row and the feed in the column, Your apps and Runway beside it. The apps-out crop changed size (316×220 to 280×237) with the column.
+
+| # | Line | Score | Note |
+|---|---|---|---|
+| 5 | Mock-up | 5 | Was 4: the column is edge to edge, title inside, as the mock (J33 fixed). |
+| 6 | Areas | 5 | Back to 5: the 390 squeeze is gone with its captures; at 1024 and 1280 one column and its side. |
+| 19 | Rich-mode colour | 4 | Unchanged. |
+
+The other lines are as the sections above scored them.

@@ -32,7 +32,7 @@ pub struct OpenApp {
 /// menu-bar item lists it).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct OpenNowInput {
-    /// Sessions open now.
+    /// Sessions running now (the tray says "N sessions").
     pub total: u32,
     /// …of them working.
     pub working: u32,

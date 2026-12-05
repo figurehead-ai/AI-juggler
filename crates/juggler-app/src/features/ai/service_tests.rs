@@ -482,3 +482,36 @@ fn the_query_on_this_mac() {
         }
     }
 }
+
+/// ADR-0042 §3 (amended): the `report` job follows the digest's route,
+/// so the filter appears wherever an engine writes reports, and not
+/// where none can.
+#[test]
+fn the_report_job_follows_the_digest_route() {
+    let digest = AiJobInfo {
+        job: AiJob::Digest,
+        state: AiJobState::Ready,
+        beta: false,
+        beta_on: true,
+        model_id: Some("apple-on-device".to_owned()),
+        model_name: Some("Apple on-device".to_owned()),
+        why: None,
+        pick: None,
+        covers: Vec::new(),
+    };
+    let mut ready = vec![digest.clone()];
+    super::with_report(&mut ready);
+    let report = ready.iter().find(|info| info.job == AiJob::Report).unwrap();
+    assert_eq!(report.state, AiJobState::Ready);
+    assert_eq!(report.model_id.as_deref(), Some("apple-on-device"));
+    let mut none = vec![AiJobInfo {
+        state: AiJobState::NoEngine,
+        model_id: None,
+        ..digest
+    }];
+    super::with_report(&mut none);
+    assert_eq!(none[1].state, AiJobState::NoEngine);
+    let mut empty = Vec::new();
+    super::with_report(&mut empty);
+    assert!(empty.is_empty(), "no digest route, no report job");
+}

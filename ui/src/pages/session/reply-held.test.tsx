@@ -95,7 +95,10 @@ function seed({ apps = ["cli:lab"], reach = CLAUDE_LINE }: { apps?: string[]; re
 
 describe("AJ-E3404 why it can't be answered here", () => {
   it("says the desktop app's own line from its adapter's data, else a plain one", () => {
-    expect(heldOf(model(), "Claude app", place(CLAUDE_LINE))).toMatchObject({ kind: "desktop", why: CLAUDE_LINE, goTo: "Go to Claude app" });
+    expect(heldOf(model(), "Claude app", place(CLAUDE_LINE))).toMatchObject({ kind: "desktop", why: CLAUDE_LINE });
+    // J32: Go to it's hint is in its tips (the gallery's place picks in the
+    // sidebar), never a line of its own above the choice.
+    expect(heldOf(model(), "Claude app", place(CLAUDE_LINE)).tips[1]).toMatch(/^For example: Go to it copies what you typed and brings Claude app forward/);
     // An app whose data declares a reply route has no such line: no
     // promise, no per-app branch.
     expect(heldOf(model(), "Hermes Desktop", place(null)).why).toBe("AI Juggler can't send to Hermes Desktop yet, so answer it there.");
@@ -108,14 +111,14 @@ describe("AJ-E3404 why it can't be answered here", () => {
     // app", Window "Claude · Work"; its place names the tool's own app
     // with no `kind`, and nothing else says desktop.
     const window = model({ places: [{ ...model().places[0]!, kind: null }], desktop: false, startedIn: null, owner: null });
-    expect(heldOf(window, "Claude app", place(CLAUDE_LINE))).toMatchObject({ kind: "desktop", why: CLAUDE_LINE, goTo: "Go to Claude app" });
+    expect(heldOf(window, "Claude app", place(CLAUDE_LINE))).toMatchObject({ kind: "desktop", why: CLAUDE_LINE });
     // A terminal it runs in is never the app's.
     expect(heldOf({ ...window, places: [terminalPlace] }, "Claude Code", undefined).kind).toBe("terminal");
   });
 
   it("tells another terminal and an ended session apart", () => {
     const outside = model({ places: [terminalPlace], owner: null });
-    expect(heldOf(outside, "Claude Code", undefined)).toMatchObject({ kind: "terminal", why: "It runs in a terminal AI Juggler didn't start, so answer it there.", goTo: "Go to its terminal" });
+    expect(heldOf(outside, "Claude Code", undefined)).toMatchObject({ kind: "terminal", why: "It runs in a terminal AI Juggler didn't start, so answer it there." });
     expect(heldOf({ ...outside, sessionId: "s1" }, "Claude Code", undefined).why).toBe("Its terminal doesn't take a reply from here, so answer it there.");
     expect(heldOf({ ...outside, live: false, places: [] }, "Claude Code", undefined)).toMatchObject({ kind: "ended", why: "It ended outside AI Juggler, so nothing here can send to it." });
     expect(heldOf({ ...outside, live: false, places: [], sessionId: "s1" }, "Claude Code", undefined).why).toBe("It ended, and its tool can't go on with it from here.");
@@ -191,7 +194,7 @@ describe("AJ-E3404 the reply area's choice", () => {
     caps = NO_ROUTE;
     rerender(<ReplyArea sessionId="s1" model={own} onGoTo={goTo} speaker="Claude" stateKey="b" />);
     await screen.findByTestId("reply-held");
-    expect(screen.getByTestId("reply-held-copied").textContent).toBe("Go to copies what you typed, to paste there.");
+    expect(screen.getByTestId("reply-held-copied").textContent).toBe("Go to it copies what you typed, to paste there.");
     await act(async () => {
       fireEvent.click(screen.getByTestId("reply-held-go-to"));
     });
@@ -247,7 +250,9 @@ describe("AJ-E3404 one place says where to answer it", () => {
     const idle = model({ places: asking.places });
     render(<LastMessages model={idle} visible onGoTo={vi.fn()} />);
     expect((await screen.findByTestId("reply-held-why")).textContent).toBe(CLAUDE_LINE);
-    expect(screen.getByTestId("reply-held-go-to").textContent).toBe("Go to Claude app");
+    // J32: the header's words for the same action, and no hint line above.
+    expect(screen.getByTestId("reply-held-go-to").textContent).toBe("Go to it");
+    expect(screen.queryByTestId("last-messages-answer")).toBeNull();
     cleanup();
     // Typed while it had a route, then the route went away: Go to's copy stays.
     let caps: ReplyCapsInfo = { ...NO_ROUTE, route: "terminal", voice: "Typed into its terminal as your message" };
@@ -259,6 +264,6 @@ describe("AJ-E3404 one place says where to answer it", () => {
     rerender(<ReplyArea sessionId="s1" model={own} onGoTo={vi.fn()} answeredAbove speaker="Claude" stateKey="b" />);
     expect((await screen.findByTestId("reply-held")).dataset.folded).toBeUndefined();
     expect(screen.getByTestId("reply-held-go-to")).toBeTruthy();
-    expect(screen.getByTestId("reply-held-copied").textContent).toBe("Go to copies what you typed, to paste there.");
+    expect(screen.getByTestId("reply-held-copied").textContent).toBe("Go to it copies what you typed, to paste there.");
   });
 });

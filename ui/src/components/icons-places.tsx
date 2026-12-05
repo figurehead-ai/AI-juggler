@@ -64,6 +64,16 @@ export function IconWindow(props: SVGProps<SVGSVGElement>) {
   );
 }
 
+/** ADR-0040 §7: a post in Home's feed, as a Bot chip names it. */
+export function IconPost(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg {...base(props)}>
+      <rect x="4" y="4.5" width="16" height="15" rx="2.5" />
+      <path d="M8 9.5h8M8 13h5" />
+    </svg>
+  );
+}
+
 /** Open: up and out, to the app. */
 export function IconUpRight(props: SVGProps<SVGSVGElement>) {
   return (

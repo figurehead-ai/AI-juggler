@@ -17,14 +17,14 @@ const TURN: Duration = Duration::from_secs(240);
 /// The thread page of the pool's newest thread.
 fn newest_thread(rig: &Rig, pool: &str) -> Option<messages::dto::ThreadPage> {
     let threads = messages::views::threads(&rig.state, Some(pool), None, None).ok()?;
-    let newest = threads.threads.first()?;
+    let newest = threads.threads.items.first()?;
     messages::views::thread(&rig.state, &newest.id, None).ok()
 }
 
 /// The newest message in the pool, and its recipient named `name`.
 fn last_to(rig: &Rig, pool: &str, name: &str) -> Option<(Value, Value)> {
     let page = newest_thread(rig, pool)?;
-    let message = page.messages.last()?;
+    let message = page.messages.items.last()?;
     let recipient = message.recipients.iter().find(|r| r.name == name)?;
     Some((
         serde_json::to_value(message).unwrap(),
@@ -37,7 +37,7 @@ fn last_to(rig: &Rig, pool: &str, name: &str) -> Option<(Value, Value)> {
 /// then its answer).
 fn recipient_of(rig: &Rig, pool: &str, id: &str, name: &str) -> Option<Value> {
     let page = newest_thread(rig, pool)?;
-    let message = page.messages.iter().find(|message| {
+    let message = page.messages.items.iter().find(|message| {
         serde_json::to_value(message)
             .ok()
             .is_some_and(|m| m["id"] == id)
@@ -93,7 +93,7 @@ pub fn run(rig: &mut Rig) {
     let same_pool = rig.pool_of(&builder).as_deref() == Some(pool.as_str());
     let info = rig.pool_info(&pool);
     let threads = messages::views::threads(&rig.state, Some(&pool), None, None)
-        .map(|page| page.threads.len())
+        .map(|page| page.threads.items.len())
         .unwrap_or(usize::MAX);
     rig.step(
         "1 two sessions, one pool",
@@ -410,7 +410,9 @@ pub fn run(rig: &mut Rig) {
     );
     let shared = rig.wait_call("share_doc", shares, Duration::from_secs(30));
     let docs = messages::docs::list(&rig.state, &pool, None).ok();
-    let doc = docs.as_ref().and_then(|page| page.docs.first().cloned());
+    let doc = docs
+        .as_ref()
+        .and_then(|page| page.docs.items.first().cloned());
     let content = doc
         .as_ref()
         .and_then(|d| messages::docs::content(&rig.state, &pool, &d.id).ok());

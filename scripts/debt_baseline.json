@@ -51,10 +51,10 @@
   "jscpd:lines": 20
  },
  "crates/components/SwitchGraph.tsx": {
-  "jscpd:lines": 7
+  "jscpd:lines": 6
  },
  "crates/components/SwitchTargetRows.tsx": {
-  "jscpd:lines": 7
+  "jscpd:lines": 6
  },
  "crates/components/WorkflowRail.tsx": {
   "jscpd:lines": 6
@@ -638,9 +638,6 @@
  "crates/pages/messages/Compose.tsx": {
   "jscpd:lines": 8
  },
- "crates/pages/messages/useSessionMessages.ts": {
-  "jscpd:lines": 9
- },
  "crates/pages/pool/CanvasNode.tsx": {
   "jscpd:lines": 14
  },
@@ -663,15 +660,12 @@
   "jscpd:lines": 6
  },
  "crates/pages/subagents/SubagentTree.tsx": {
-  "jscpd:lines": 28
+  "jscpd:lines": 15
  },
  "crates/pages/subscription/SubscriptionPage.tsx": {
   "jscpd:lines": 17
  },
  "crates/pages/tasks/TaskView.tsx": {
-  "jscpd:lines": 8
- },
- "crates/pages/tasks/useSessionTasks.ts": {
   "jscpd:lines": 8
  },
  "crates/preview/fixtures.ts": {
@@ -681,7 +675,7 @@
   "jscpd:lines": 6
  },
  "crates/screens/processes/ProcessTree.tsx": {
-  "jscpd:lines": 30
+  "jscpd:lines": 16
  },
  "ui/src/components/AppIcon.tsx": {
   "knip:exports": 1
@@ -810,9 +804,6 @@
  },
  "ui/src/components/switch/StepBodies.tsx": {
   "knip:exports": 2
- },
- "ui/src/components/switch/WhereChoice.tsx": {
-  "knip:exports": 1
  },
  "ui/src/components/this-mac-memory.tsx": {
   "knip:exports": 1

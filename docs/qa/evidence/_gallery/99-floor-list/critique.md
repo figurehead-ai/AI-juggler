@@ -1,4 +1,4 @@
-<!-- captures: c264f1c45f3b -->
+<!-- captures: 8eccfffef49c -->
 <!-- captures: pending -->
 # 99-floor-list: the Floor list
 
@@ -54,3 +54,11 @@ Re-captured on 0.5.1; only the shared chrome changed in these screens. The rail'
 ## 0.5.1 final round (2026-11-24)
 
 Re-captured once on the release HEAD after the last fixes. What changed: The lens switch's chosen segment is a solid fill. Every state was compared with its last capture (the sweep's pixel diff, a Sonnet checker opening base, head and diff; Opus checked each suspect: none broken). Scores unchanged.
+
+## 0.5.5 round (2026-12-04)
+
+Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; the coordinator checked each one by eye, and Opus opened old, new and diff side by side for its most-changed captures.
+
+**What changed.** The header line drops "5 sessions waiting" ("2 floors · 5 Apps · 1 needs you"); Waiting on you reads 4 (was 5); state words carry their colour (Asks you and Probably stuck amber, Stopped with an error red with its ×); groups reorder so the busier app comes first.
+
+Scores stand: the change follows the design system's patterns and opens no new weakness.

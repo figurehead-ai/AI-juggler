@@ -125,7 +125,7 @@ describe("Move to account", () => {
     expect(view.getByTestId("switch-move-restart").textContent).toContain("Claude app · Work and Claude app · Personal quit and start again. Anything running in them stops");
     expect(view.getByTestId("switch-move-model").textContent).toContain("AI Juggler sends no message");
     expect(view.getByTestId("switch-move-outputs").textContent).toContain("2 folders of tool output stay");
-    expect(view.getByTestId("switch-move-confirm").textContent).toBe("Move to Personal");
+    expect([view.getByTestId("switch-move-title").textContent, view.getByTestId("switch-move-confirm").textContent]).toEqual(["Continue on Claude app · Personal", "Move to Personal"]); // J36 (DLG-11): one target
     expect(view.queryByTestId("switch-confirm")).toBeNull();
     expect(executed).toHaveLength(0);
   });

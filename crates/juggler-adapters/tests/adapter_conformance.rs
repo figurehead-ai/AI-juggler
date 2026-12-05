@@ -574,7 +574,10 @@ impl Subject for Kimi {
 
     fn write_session(&self, state_dir: &Path, cwd: &Path, n: u32) -> String {
         let id = format!("kit-kimi-session-{n}");
-        kimi_fixture::add_session(state_dir, &id, cwd, "kit session");
+        let state = kimi_fixture::add_session(state_dir, &id, cwd, "kit session");
+        // AJ-E1617: its event log opens with its version, as Kimi Code
+        // writes it (check 16 reads its turns: none yet).
+        kimi_fixture::append_wire(&state, "main", &[kimi_fixture::WIRE_META.to_owned()]);
         id
     }
 
@@ -936,6 +939,17 @@ impl Subject for Hermes {
 
     fn credential_files(&self) -> &'static [&'static str] {
         &["auth.json", ".env"]
+    }
+
+    /// AJ-E1619: Hermes' `todo_list` call, replacing the list.
+    fn task_list_call(&self) -> Option<(&'static str, serde_json::Value)> {
+        Some((
+            "todo_list",
+            serde_json::json!({"todos": [
+                {"id": "1", "content": "a", "status": "completed"},
+                {"id": "2", "content": "b", "status": "pending"},
+            ]}),
+        ))
     }
 
     fn session_record(&self, state_dir: &Path, id: &str) -> Option<PathBuf> {

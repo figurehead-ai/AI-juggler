@@ -284,10 +284,10 @@ function recordRows(input: PaletteInputs, sessions: PaletteRow[], accounts: Pale
 export function buildGroups(input: PaletteInputs): PaletteGroup[] {
   const selected = group("selected", input.selectedHeading ? `Actions for ${input.selectedHeading}` : "Selected", input.actions.map((action) => ({ where: "action", action, id: `action::${action.id}` })), false);
   if (!typedAnything(input.query)) {
-    // Once each: a session under Recent isn't listed again under Open now.
+    // Once each: a session under Recent isn't listed again under Running.
     const recent = recentRows(input);
     const inRecent = new Set(recent.map((row) => row.id));
-    return [...selected, ...group("recent", "Recent", recent, false), ...group("actions", "Actions", topActions(input), false), ...suggested(input), ...group("open", "Open now", sessionRows(input).filter((row) => !inRecent.has(row.id)), false)];
+    return [...selected, ...group("recent", "Recent", recent, false), ...group("actions", "Actions", topActions(input), false), ...suggested(input), ...group("open", "Running", sessionRows(input).filter((row) => !inRecent.has(row.id)), false)];
   }
   const text = input.query.text;
   const shown = input.app ? commandsFor(input.commands, text, input.app) : [];

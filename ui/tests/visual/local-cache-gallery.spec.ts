@@ -191,7 +191,8 @@ for (const theme of ["dark", "light"] as const) {
           },
         ],
       }, "disk");
-      await expect(page.getByTestId("cache-switch-row").locator('[data-tone="warning"]')).toContainText("Your disk is nearly full");
+      // AJ-E3612: a fact about a setting is a note (L1), never amber.
+      await expect(page.getByTestId("cache-switch-row").locator('[data-tone="note"]')).toContainText("Your disk is nearly full");
       // This Mac (in the header from 1280) says the same disk is short,
       // never "Plenty of room".
       await expect(page.getByText("Plenty of room")).toHaveCount(0);

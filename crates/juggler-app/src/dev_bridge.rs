@@ -91,6 +91,10 @@ pub const FORWARDED_EVENTS: &[&str] = &[
 pub const NOT_FORWARDED_EVENTS: &[(&str, &str)] = &[
     (AppEvent::TerminalOutput.name(), "a terminal's output"),
     (
+        AppEvent::BotRunChanged.name(),
+        "Bot's run steps: the bridge doesn't serve Bot's ask (the AI engine runs in the app's own helper)",
+    ),
+    (
         AppEvent::FeedLine.name(),
         "a feed summary landing late: the bridge doesn't serve feed_line (the AI engine runs in the app's own helper)",
     ),

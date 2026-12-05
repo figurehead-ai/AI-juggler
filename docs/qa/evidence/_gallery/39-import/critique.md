@@ -1,4 +1,4 @@
-<!-- captures: d2ad53815c61 -->
+<!-- captures: 885c8e417882 -->
 # 39-import: bringing in a Claude Code folder, its problem states, and the sign-in step after
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design fixes.
@@ -46,3 +46,11 @@ The folder check now opens inside the setup wizard (Your apps › Add from anoth
 | 18 | Usability | 4 | AJ-E1545 step 1 (5): reading the folder is primed by the user's own pick. Match. AJ-E1553: f-signin's one row keeps its filled Sign in. Match. |
 
 Lowest: 4 (1280×800; no 390×844 captures since F51).
+
+## 0.5.5 round (2026-12-04)
+
+Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; the coordinator checked each one by eye, and Opus opened old, new and diff side by side for its most-changed captures.
+
+**What changed.** Bring in this folder? gains a Preview column (how it will show: named, signs in once more, in the rail and Accounts) and a Copied / Never touched summary; its actions sit in the bottom bar.
+
+Scores stand: the change follows the design system's patterns and opens no new weakness.

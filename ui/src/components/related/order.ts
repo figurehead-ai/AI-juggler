@@ -2,7 +2,7 @@
  * E31 (AJ-E3103, D-62 decision 21) — the order every related list opens
  * on, and what its filters narrow by, as the UI draws them:
  *
- * 1. Needs you, 2. Working, 3. Open, 4. Active in the last 7 days,
+ * 1. Needs you, 2. Working, 3. Idle, 4. Active in the last 7 days,
  * 5. Earlier — each by last activity, newest first.
  *
  * The backend orders a live list the same way (`sessions::rows::Rank`);
@@ -18,10 +18,12 @@ export type Band = "needs" | "working" | "open" | "recent" | "earlier";
 /** The order's sections, in order. */
 export const BANDS: readonly Band[] = ["needs", "working", "open", "recent", "earlier"];
 
-const BAND_WORDS: Record<Band, string> = {
+export const BAND_WORDS: Record<Band, string> = {
   needs: "Needs you",
   working: "Working",
-  open: "Open",
+  // J37 follow-up (0.5.5, H12): sessions run, never "open"; a live one
+  // that is quiet is Idle, as the rail says it.
+  open: "Idle",
   recent: "Last 7 days",
   earlier: "Earlier",
 };
@@ -53,13 +55,13 @@ export function ordered<T>(rows: readonly T[], itemOf: (row: T) => RailItem, key
   });
 }
 
-/** A list's state filter: everything, what's open now, what was active in
+/** A list's state filter: everything, what's running now, what was active in
  * the last 7 days but has ended, or everything that has ended. */
 export type StateFilter = "all" | "open" | "recent" | "ended";
 
 export const STATE_WORDS: Record<StateFilter, string> = {
   all: "All",
-  open: "Open now",
+  open: "Running",
   recent: "Recent",
   ended: "Ended",
 };

@@ -188,7 +188,7 @@ for (const theme of THEMES) {
       await expect(page.getByTestId("provider-update-check")).toHaveCount(1);
       await expect(page.getByTestId("settings-tool").filter({ hasText: tool.name }).getByTestId("provider-update-available")).toHaveCount(tool.id === "opencode" ? 1 : 0);
       if (tool.id === "opencode") {
-        await expect(page.getByTestId("provider-update-available")).toContainText("OpenCode 1.19.4 is out; not tested with AI Juggler yet.");
+        await expect(page.getByTestId("provider-update-available")).toContainText("OpenCode 1.19.4 is out.");
       }
       // One picture: the section is the same for each tool (0.3.2).
       if (tool.id === "opencode") await shoot(page, "tools-on-this-mac", theme);

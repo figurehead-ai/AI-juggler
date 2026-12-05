@@ -14,6 +14,11 @@ things stand in for the old version lists, and both are data this reads:
   that one option and AI Juggler keeps it, with the tool and its version,
   in <data>/compat/shape-mismatches.json; this lists what the installed
   app and the Dev build kept.
+- The last lab compatibility run (AJ-E819): the versions it checked, in
+  docs/qa/evidence/AJ-E819/last-run.json. Each installed tool whose
+  version differs from the one recorded there (or every one, before the
+  first run) is listed for `scripts/qa/compat_run.sh`, which starts from
+  this list (`--json`'s `compat_due`).
 
 Installed versions are read read-only, as each adapter's spec says
 (`version_probes`: a command run with `--version` in a clean environment,
@@ -44,6 +49,8 @@ SUPPORT = Path.home() / "Library/Application Support"
 # AI Juggler's data folders on a Mac: the installed app's and the Dev build's.
 DATA_DIRS = [SUPPORT / "AI Juggler", SUPPORT / "AI Juggler Dev"]
 SHAPE_FILE = "compat/shape-mismatches.json"
+# AJ-E819: what the last lab compatibility run checked (compat_run.sh writes it).
+COMPAT_RECORD = ROOT / "docs/qa/evidence/AJ-E819/last-run.json"
 THROUGH_SERVICE = "+service"
 # Where an installer puts a command when PATH (a GUI's) doesn't have it.
 COMMAND_PLACES = [Path.home() / ".local/bin", Path("/opt/homebrew/bin"), Path("/usr/local/bin")]
@@ -64,6 +71,8 @@ class Report:
     due: list[str] = field(default_factory=list)
     shapes: list[str] = field(default_factory=list)
     unwatched: list[str] = field(default_factory=list)
+    # AJ-E819: installed versions the last compatibility run didn't check.
+    compat: list[dict[str, str | None]] = field(default_factory=list)
 
     def lines(self) -> list[str]:
         out = ["gate watch (D-127/D-128): what moved past what was checked, on this Mac"]
@@ -74,7 +83,10 @@ class Report:
         out += [f"  DUE        {d}: re-run AJ-E808 for it in the lab" for d in self.due]
         out += [f"  SHAPE      {s}" for s in self.shapes]
         out += [f"  UNWATCHED  {u}" for u in self.unwatched]
-        if not (self.due or self.shapes or self.unwatched):
+        out += [f"  COMPAT     {c['probe']} {c['version']}: "
+                + (f"the last compat run checked {c['last']}" if c["last"] else "no compat run recorded")
+                + "; run scripts/qa/compat_run.sh" for c in self.compat]
+        if not (self.due or self.shapes or self.unwatched or self.compat):
             out.append("  nothing due: every decided route ran on the installed majors, and no shape check failed")
         return out
 
@@ -163,9 +175,27 @@ def shape_records(data_dirs: list[Path]) -> list[str]:
     return sorted(set(out))
 
 
+def compat_due(installed: dict[str, str], record_path: Path = COMPAT_RECORD) -> list[dict[str, str | None]]:
+    """AJ-E819 R1: each installed probe ("<tool>" or "<tool> app") whose
+    version differs from the last compatibility run's, sorted. No record
+    (or one that doesn't read) means no run yet: every installed one."""
+    try:
+        recorded = json.loads(record_path.read_text(encoding="utf-8")).get("versions", {})
+    except (OSError, ValueError, AttributeError):
+        recorded = {}
+    if not isinstance(recorded, dict):
+        recorded = {}
+    out: list[dict[str, str | None]] = []
+    for probe, version in sorted(installed.items()):
+        last = recorded.get(probe)
+        if last != version:
+            out.append({"probe": probe, "version": version, "last": last if isinstance(last, str) else None})
+    return out
+
+
 def watch(register_path: Path = REGISTER, found: list[Probe] | None = None,
           read: Callable[[Probe], str | None] = read_version,
-          data_dirs: list[Path] | None = None) -> Report:
+          data_dirs: list[Path] | None = None, compat_record: Path = COMPAT_RECORD) -> Report:
     report = Report()
     found = probes() if found is None else found
     commands: dict[str, str] = {}
@@ -200,6 +230,7 @@ def watch(register_path: Path = REGISTER, found: list[Probe] | None = None,
             report.due.append(f"{pair['from']}→{pair['to']}: {tool} is {now}, the runs used {recorded} "
                               f"({len(areas)} area{'' if len(areas) == 1 else 's'})")
     report.shapes = shape_records(DATA_DIRS if data_dirs is None else data_dirs)
+    report.compat = compat_due(report.installed, compat_record)
     return report
 
 
@@ -225,7 +256,10 @@ def selftest() -> int:
     made_up = [Probe("claude-code", "command", "claude"), Probe("claude-code", "app", "Claude"),
                Probe("codex", "command", "codex")]
     versions = {"claude": "2.4.1", "Claude": "6.0.1", "codex": "1.2.0"}
-    report = watch(register, made_up, lambda probe: versions.get(probe.ref), [data])
+    record = tmp / "last-run.json"
+    record.write_text(json.dumps({"at": "2026-12-01", "versions": {
+        "claude-code": "2.4.1", "claude-code app": "6.0.0"}}), encoding="utf-8")
+    report = watch(register, made_up, lambda probe: versions.get(probe.ref), [data], record)
     # A patch or minor update (2.1.310 → 2.4.1) is never due; a major
     # (0.163.0 → 1.2.0) is; a side through another service is its tool's
     # version (1.0.0 → 2.4.1).
@@ -236,11 +270,22 @@ def selftest() -> int:
     assert report.installed == {"claude-code": "2.4.1", "claude-code app": "6.0.1", "codex": "1.2.0"}, report.installed
     assert report.shapes and "sessions.db" in report.shapes[0] and "6.0.1" in report.shapes[0], report.shapes
     assert report.unwatched == ["zcode: decided routes, and no adapter says how to read its version"], report.unwatched
+    # AJ-E819: a version the last compat run didn't check is listed (the
+    # app moved 6.0.0 → 6.0.1, codex was never run); one it did isn't.
+    assert report.compat == [
+        {"probe": "claude-code app", "version": "6.0.1", "last": "6.0.0"},
+        {"probe": "codex", "version": "1.2.0", "last": None},
+    ], report.compat
     text = "\n".join(report.lines())
+    assert "COMPAT     claude-code app 6.0.1: the last compat run checked 6.0.0; run scripts/qa/compat_run.sh" in text, text
+    assert "COMPAT     codex 1.2.0: no compat run recorded" in text, text
+    # No record: every installed one is due.
+    assert [c["probe"] for c in compat_due(report.installed, tmp / "none.json")] == \
+        ["claude-code", "claude-code app", "codex"]
     assert "DUE        claude-code→codex" in text and "SHAPE      move on claude-code (desktop app) 6.0.1" in text, text
     # Nothing installed: nothing compared, nothing due.
-    empty = watch(register, made_up, lambda probe: None, [tmp / "none"])
-    assert not empty.due and not empty.shapes and "none of the tools is installed here" in "\n".join(empty.lines())
+    empty = watch(register, made_up, lambda probe: None, [tmp / "none"], record)
+    assert not empty.due and not empty.shapes and not empty.compat and "none of the tools is installed here" in "\n".join(empty.lines())
     # The real adapters name their probes, and every tool with a decided
     # route in the committed register has a command probe.
     real = probes()
@@ -270,7 +315,7 @@ def main() -> int:
     report = watch()
     if args == ["--json"]:
         print(json.dumps({"installed": report.installed, "due": report.due, "shapes": report.shapes,
-                          "unwatched": report.unwatched}, indent=2))
+                          "unwatched": report.unwatched, "compat_due": report.compat}, indent=2))
     else:
         print("\n".join(report.lines()))
     return 0

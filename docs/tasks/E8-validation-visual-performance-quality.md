@@ -304,7 +304,7 @@ Since D-127/D-128 (0.4.6), a switch is offered only when every fidelity area is 
 - Done when each `+service` pair the product offers is validated live or stays Beta-only by an explicit, logged choice.
 **Handover note**: Mapped and verified 2026-11-30 (`docs/plan/0.5.4-task-fit.md`): STANDS: nothing newer validates a `+service` pair (the register hard-codes `ci_green: false`); the maintainer's answer to Q2 decides a live check or Beta-only by a logged choice.
 
-### AJ-E819 The lab-Mac compatibility run: the adapters' suite on the installed tool versions (D-128 point 2) | Status: PLANNED (0.5) | Priority P1 | Effort M | Depends: AJ-E808, AJ-E2022
+### AJ-E819 The lab-Mac compatibility run: the adapters' suite on the installed tool versions (D-128 point 2) | Status: IN-PROGRESS (2026-12-03, the 0.5.5 builder C, Opus: R1–R4 built and passing on this Mac: `scripts/qa/compat_run.sh` ran every installed tool's adapter suites (792 tests) and the move's shape check on the aij-test profile, all pass, the record moved; a changed-shape fixture fails, files the bug and drafts the compat entry; left for the sign-in sitting: the switch routes once one is due (none today) and a shape check on a freshly made profile; `docs/qa/evidence/AJ-E819/manifest.md`) | Priority P1 | Effort M | Depends: AJ-E808, AJ-E2022
 **Goal**: When a tool updates, one run on the lab Mac says whether AI Juggler still reads and switches it correctly, and posts the result where the update was noticed.
 **User story**: As the maintainer, I get one issue per tool update with "parsers pass, shapes match, switch routes pass" or the failing line, so a patch is a queue item, not a surprise.
 **Requirements**:

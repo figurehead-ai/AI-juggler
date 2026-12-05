@@ -130,6 +130,14 @@ pub fn rebuild(state: &Arc<AppState>) -> AppResult<Arc<FloorSnapshot>> {
     Ok(snapshot)
 }
 
+/// 0.5.5 J22's follow-up (Bot's read): the snapshot as last built, if
+/// the Floor was built since AI Juggler started; builds and starts
+/// nothing.
+#[must_use]
+pub fn kept(state: &AppState) -> Option<Arc<FloorSnapshot>> {
+    state.floor.last.read().ok().and_then(|last| last.clone())
+}
+
 /// The snapshot as it is (built now the first time, which also starts
 /// keeping it current). At most one pass (250 ms) behind what changed.
 ///

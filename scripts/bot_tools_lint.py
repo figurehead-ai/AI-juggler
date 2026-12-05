@@ -60,6 +60,9 @@ ALLOWED = (
     "crate::features::bot::question",
     "crate::features::bot::environment",
     "crate::features::bot::usage",
+    # 0.5.5 J16, J21: the count and the kind registry, pure reads.
+    "crate::features::bot::count",
+    "crate::features::ai::kinds",
     "crate::features::bot::clean",
     "crate::features::bot::guard",
     "crate::features::bot::check",
@@ -69,8 +72,24 @@ ALLOWED = (
     "crate::features::bot::general",
     "crate::features::bot::model",
     "crate::features::bot::tools",
+    # The report card's sentence to the user: words from its labels, no read.
+    "crate::features::bot::report_card::said",
     "crate::features::bot::agent",
     "crate::features::feed::dto",
+    # ADR-0042 §6.2: the report preferences' closed sets and their pure
+    # field check, for `draft_report_prefs` (it writes nothing).
+    "crate::features::reports::prefs::ReportPrefChange",
+    "crate::features::reports::prefs::ReportSubject",
+    "crate::features::reports::prefs::SLOTS",
+    "crate::features::reports::prefs::EMPHASIS",
+    "crate::features::reports::prefs::check",
+    # 0.5.5 J22's follow-up: `status_read`'s closed list of areas and the
+    # area a question's words name (pure, on the words).
+    "crate::features::bot::status::AREAS",
+    "crate::features::bot::status::area_of",
+    # J22's follow-up: how much of a quoted text the planned writer reads
+    # (a number), so the guide gives the passage that answers within it.
+    "crate::features::bot::planned::EXTRA_WORDS",
 )
 READER_ALLOWED = ALLOWED + (
     "crate::state::AppState",
@@ -82,6 +101,19 @@ READER_ALLOWED = ALLOWED + (
     "crate::features::ai::world::assemble::assemble",
     "crate::features::ai::world::assemble::Ask",
     "crate::features::bot::memory::row_of",
+    # ADR-0042 §6.2: the stated report preferences, a pure read.
+    "crate::features::reports::prefs::read",
+    # 0.5.5 J22: a pool's messages read without marking any read, and the
+    # settings' allowed list (each a read of its own module).
+    "crate::features::messages::views::peek",
+    "crate::settings_policy::notification_prefs_get_impl",
+    "crate::features::conversations::last_messages::enabled",
+    "crate::features::learning::enabled",
+    "crate::features::ai::service::jobs_now",
+    "crate::features::ai::dto::AiJobState",
+    # 0.5.5 J22's follow-up: the figures by area, each from its screen's
+    # own read (`features/bot/status.rs`, read-only).
+    "crate::features::bot::status::lines",
 )
 
 WRITES = re.compile(

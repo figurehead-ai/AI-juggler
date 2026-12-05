@@ -182,7 +182,7 @@ export function RemoveAccountModal({
     >
       <div className="flex flex-col gap-4" data-testid="remove-account" data-kind={account.in_place ? "in-place" : "copy"}>
         {blocked ? (
-          <Alert level="needs-you" title={`${open.length === 1 ? "A session is" : `${open.length} sessions are`} open`} testId="remove-account-open">
+          <Alert level="needs-you" title={`${open.length === 1 ? "A session is" : `${open.length} sessions are`} running`} testId="remove-account-open">
             <span className="text-ink" data-testid="remove-account-open-names">
               {moreNames > 0 ? shownNames.join(", ") : listWords(shownNames)}
             </span>

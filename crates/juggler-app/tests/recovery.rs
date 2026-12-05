@@ -91,6 +91,30 @@ fn tick_until_helpers(state: &Arc<AppState>, session: &str, helpers: usize) -> b
     false
 }
 
+/// J15: ticks until one session has a live helper row whose recorded
+/// command line holds `needle`. Under load the first sighting can be the
+/// helper before its exec, or a tick that couldn't read its arguments
+/// (the bare name recorded); the true line lands a tick later, inside the
+/// exec-settle window. A bounded poll on the row itself, never a sleep.
+fn tick_until_helper_named(state: &Arc<AppState>, session: &str, needle: &str) -> bool {
+    let id = juggler_core::model::SessionId::new(session.to_string());
+    let deadline = std::time::Instant::now() + Duration::from_secs(15);
+    while std::time::Instant::now() < deadline {
+        if let Ok(mut collector) = state.resources.lock() {
+            collector.tick(&state.supervisor, Timestamp::now().millis());
+        }
+        if let Ok(rows) = state.ledger.session_rows(&id)
+            && rows.iter().any(|row| {
+                row.role == "helper" && row.state == "running" && row.cmdline_trunc.contains(needle)
+            })
+        {
+            return true;
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    false
+}
+
 #[test]
 fn crash_drill_readopts_verifies_and_reports() {
     let dir = tempfile::tempdir().unwrap();
@@ -144,8 +168,9 @@ fn crash_drill_readopts_verifies_and_reports() {
         .unwrap();
     reaper.group(spawned_c.pid);
     assert!(
-        tick_until_helpers(&state1, "sess-c", 1),
-        "C's dev-server helper landed"
+        tick_until_helper_named(&state1, "sess-c", "http.server"),
+        "C's dev-server helper landed with its command line: {:#?}",
+        state1.ledger.session_rows(&c)
     );
 
     // The FORGED row (unverifiable = 1): a ledger helper row for a
@@ -312,17 +337,31 @@ fn crash_drill_readopts_verifies_and_reports() {
 
     // Req.2: the down-period helper is `orphaned` with the distinct
     // label; the forged row is `unverifiable`, listed, still alive.
-    let inventory = juggler_app::features::cleanup::inventory::cleanup_inventory_inner(
-        &state2,
-        "all-managed",
-        false,
-    );
-    let c_row = inventory
-        .groups
-        .iter()
-        .flat_map(|group| group.rows.iter())
-        .find(|row| row.cmdline.contains("http.server"))
-        .expect("C's helper listed");
+    // J15: read until C's helper row is listed, within a deadline (as
+    // the tree's death is waited for above); the rows say why if not.
+    let deadline = std::time::Instant::now() + Duration::from_secs(10);
+    let (inventory, c_row) = loop {
+        let inventory = juggler_app::features::cleanup::inventory::cleanup_inventory_inner(
+            &state2,
+            "all-managed",
+            false,
+        );
+        let found = inventory
+            .groups
+            .iter()
+            .flat_map(|group| group.rows.iter())
+            .find(|row| row.cmdline.contains("http.server"))
+            .cloned();
+        if let Some(row) = found {
+            break (inventory, row);
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "C's helper listed: {:#?}",
+            state2.ledger.session_rows(&c)
+        );
+        std::thread::sleep(Duration::from_millis(100));
+    };
     assert_eq!(c_row.state, "orphaned");
     assert!(c_row.down_period, "the down-period marker is set");
     assert_eq!(c_row.state_label, "left behind while Juggler was closed");

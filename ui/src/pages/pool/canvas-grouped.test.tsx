@@ -102,7 +102,7 @@ describe("a big pool's canvas and Now agree with its header (F-rc3g-8)", () => {
     await openBig(0, 88);
     expect(await screen.findByTestId("planned-team")).toBeTruthy();
     expect(screen.queryByTestId("canvas-rules-only")).toBeNull();
-    expect(screen.getByTestId("planned-team-next").textContent).toContain("Your team is drawn. None of its sessions is open.");
+    expect(screen.getByTestId("planned-team-next").textContent).toContain("Your team is drawn. None of its sessions is running.");
     expect(screen.queryByText("Your team is drawn. No one has joined yet.")).toBeNull();
     expect(now()).toBe("No sessions now");
   });

@@ -12,7 +12,7 @@
  *   fold closed unless the pool starts with one. The rc3 critique: the
  *   "Apps | Sessions | More" switch read as cryptic; every kind is on the
  *   page now, in the mock-up's order.
- * - Each list: Open now first, then Recent, then All; search past 8; each
+ * - Each list: Running first, then Recent, then All; search past 8; each
  *   group paged. A row that can't join says why and offers the step that
  *   would let it in. Who's in is said by the preview beside, in words.
  * - Calm (D-117): surface tone, no row dividers; colour only for what
@@ -64,7 +64,7 @@ const MORE_KINDS: readonly MemberKind[] = ["account", "tool", "mac"];
 const isMore = (kind: MemberKind | undefined) => kind !== undefined && MORE_KINDS.includes(kind);
 
 const GROUPS: { id: Candidate["group"]; label: string }[] = [
-  { id: "open", label: "Open now" },
+  { id: "open", label: "Running" },
   { id: "recent", label: "Recent" },
   { id: "all", label: "All" },
 ];
@@ -136,11 +136,11 @@ export function NewPoolWho({
       <section aria-labelledby={`${ids}-open`} className="flex min-w-0 flex-col gap-2.5" data-testid="new-pool-sessions">
         <h4 className="flex items-baseline gap-2.5">
           <span id={`${ids}-open`} className="section-label">
-            Sessions open now in {where}
+            Sessions running in {where}
           </span>
           <span className="text-label text-faint">{open.length}</span>
         </h4>
-        <CandidateList rows={open} kind="session" search="Search sessions open now" none={`No sessions in ${where} now.`} labelled={false} by={by} testId="new-pool-sessions-open" {...list} />
+        <CandidateList rows={open} kind="session" search="Search running sessions" none={`No sessions in ${where} now.`} labelled={false} by={by} testId="new-pool-sessions-open" {...list} />
         {other.length > 0 && (
           <Disclosure
             summary={
@@ -185,7 +185,7 @@ export function NewPoolWho({
   );
 }
 
-/** A kind's rows by group (Open now, Recent, All), searched past 8, each
+/** A kind's rows by group (Running, Recent, All), searched past 8, each
  * group paged. `labelled`: each group says its name (one group: none);
  * `by`: who brings a session in already ("In, with Work Max"). */
 function CandidateList({

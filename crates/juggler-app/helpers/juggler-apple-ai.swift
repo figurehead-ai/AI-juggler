@@ -12,11 +12,17 @@
 //   failed check may send "sampling" {temperature_milli, seed}: a seeded sample, top-k 40 (D-149, harness v6's values);
 // - utility quality of service; exits when stdin closes, and after 60 s with nothing to do.
 //
-// Protocol 2: one JSON object per line each way.
-//   out first: {"hello":true,"protocol":2,"available":<state>,"context_size":<int>}
+// Protocol 3 (ADR-0040 §4.2: native tools; protocol 2's requests and answers unchanged): one JSON object per line each way.
+//   out first: {"hello":true,"protocol":3,"available":<state>,"context_size":<int>}
 //     state: available | device_not_eligible | apple_intelligence_not_enabled | model_not_ready | not_this_os | unknown
-//   in:  {"id":<int>,"op":"respond","instructions":<text>,"prompt":<text>,"max_tokens":<int>,"schema":<shape>?}
-//   out: {"id":<int>,"text":<text>,"finish":"stop"|"length","error":null|"refused"|"too_long"|"unavailable"|"failed"}
+//   in:  {"id":<int>,"op":"respond","instructions":<text>,"prompt":<text>,"max_tokens":<int>,"schema":<shape>?,
+//         "tools":[{"name":<text>,"description":<text>,"schema":<object shape>}]?}
+//   out: {"id":<int>,"text":<text>,"finish":"stop"|"length"|"calls","calls":[{"name","arguments":<object>}]?,
+//         "error":null|"refused"|"too_long"|"unavailable"|"failed"}
+//     With "tools" (protocol 3) the framework's own tool selection and argument decoding choose the calls, and the step
+//     ends at them: each offered tool's `call` records its call and throws a step-end marker, so the session's own loop
+//     is cut there ("finish":"calls", every call recorded before the marker surfaced). The helper never runs a tool: the
+//     app runs them and asks the next step as a new request. A model that answers in text instead ends "stop".
 //     "stop" only when the answer is known whole: counted under the limit, or guided output that decoded. Where tokens
 //     can't be counted (FoundationModels 1.x, macOS 26), a plain request runs as guided output with one field, `text`.
 //   in:  {"id":<int>,"op":"network"}   (any macOS: the network path, for the model download's pause, AJ-E3813)
@@ -28,7 +34,7 @@ import Foundation
 import FoundationModels
 import Network
 
-let protocolVersion = 2
+let protocolVersion = 3
 let idleSeconds = 60.0
 
 func emit(_ object: [String: Any]) {
@@ -84,9 +90,15 @@ func shape(_ json: [String: Any], _ name: String) -> DynamicGenerationSchema {
         let low = json["min"] as? Int ?? 0, high = json["max"] as? Int ?? 1000
         return DynamicGenerationSchema(type: Int.self, guides: [.range(low...max(low, high))])
     case "array":
+        // The framework refuses a list with `minimumElements: 0`, and one with at most 1 element and no minimum
+        // (every "zero or one call" list of the agent's step shape failed on the real model, AJ-E3836): a minimum
+        // of 0 is no minimum, and "at most 1" with none is sent as at most 2 (the app reads only the first; a
+        // second call of the same tool in one step is dropped there).
         let items = shapeOf(json["items"])
-        return DynamicGenerationSchema(arrayOf: shape(items, name + "Item"), minimumElements: json["min"] as? Int,
-                                       maximumElements: json["max"] as? Int)
+        let least = (json["min"] as? Int).flatMap { $0 > 0 ? $0 : nil }
+        let most = (json["max"] as? Int).map { least == nil && $0 < 2 ? 2 : $0 }
+        return DynamicGenerationSchema(arrayOf: shape(items, name + "Item"), minimumElements: least,
+                                       maximumElements: most)
     case "object":
         let properties = (json["properties"] as? [[String: Any]] ?? []).map { property -> DynamicGenerationSchema.Property in
             let field = property["name"] as? String ?? "field"
@@ -142,10 +154,56 @@ func typedJSON(_ text: String, _ root: [String: Any]) -> String {
     return string
 }
 
+/// The calls one step made (the framework may call several tools concurrently).
+final class CallBox: @unchecked Sendable {
+    private let lock = NSLock()
+    private var calls: [[String: Any]] = []
+    func add(_ call: [String: Any]) { lock.lock(); calls.append(call); lock.unlock() }
+    func all() -> [[String: Any]] { lock.lock(); defer { lock.unlock() }; return calls }
+}
+
+/// Thrown by every offered tool once its call is recorded: the step ends at the call (ADR-0040 §4.2).
+struct StepEnd: Error {}
+
+/// One offered tool: its arguments decoded by the framework against the app's shape, recorded, never run here.
 @available(macOS 26.0, *)
-func generate(_ request: [String: Any], permissive: Bool) async throws -> (String, String) {
+struct OfferedTool: Tool {
+    typealias Arguments = GeneratedContent
+    typealias Output = String
+    let name: String
+    let description: String
+    let parameters: GenerationSchema
+    /// The arguments' shape as JSON text, to give each field back its type.
+    let root: String
+    let box: CallBox
+    func call(arguments: GeneratedContent) async throws -> String {
+        let shape = (try? JSONSerialization.jsonObject(with: Data(root.utf8))) as? [String: Any] ?? [:]
+        let text = typedJSON(arguments.jsonString, shape)
+        let decoded = (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [String: Any] ?? [:]
+        box.add(["name": name, "arguments": decoded])
+        throw StepEnd()
+    }
+}
+
+/// The request's offered tools, each over `box`; none when it offers none.
+@available(macOS 26.0, *)
+func offeredTools(_ request: [String: Any], _ box: CallBox) throws -> [OfferedTool] {
+    try (request["tools"] as? [[String: Any]] ?? []).map { offered in
+        let name = offered["name"] as? String ?? "tool"
+        let root = shapeOf(offered["schema"])
+        let text = (try? JSONSerialization.data(withJSONObject: root)).flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
+        return OfferedTool(name: name, description: offered["description"] as? String ?? "",
+                           parameters: try GenerationSchema(root: shape(root, name), dependencies: []),
+                           root: text, box: box)
+    }
+}
+
+@available(macOS 26.0, *)
+func generate(_ request: [String: Any], permissive: Bool) async throws -> (String, String, [[String: Any]]) {
     let model = permissive ? SystemLanguageModel(guardrails: .permissiveContentTransformations) : SystemLanguageModel.default
-    let session = LanguageModelSession(model: model, instructions: request["instructions"] as? String ?? "")
+    let box = CallBox()
+    let tools = try offeredTools(request, box)
+    let session = LanguageModelSession(model: model, tools: tools, instructions: request["instructions"] as? String ?? "")
     let limit = max(1, request["max_tokens"] as? Int ?? 60)
     // Built against both SDKs: FoundationModels 2.x (macOS 27's SDK) calls it `samplingMode:`, 1.x (macOS 26's, which
     // CI's runners build with) `sampling:`. The same greedy sampling either way, and either build runs on macOS 26.
@@ -163,17 +221,28 @@ func generate(_ request: [String: Any], permissive: Bool) async throws -> (Strin
         : GenerationOptions(sampling: .random(top: 40, seed: seed), temperature: heat, maximumResponseTokens: limit)
     #endif
     let prompt = request["prompt"] as? String ?? ""
+    if !tools.isEmpty {
+        // Native tools: the step ends at the calls (each tool throws StepEnd once recorded), or in text.
+        do {
+            let response = try await session.respond(to: prompt, options: options)
+            return (response.content, "stop", [])
+        } catch {
+            let calls = box.all()
+            if !calls.isEmpty { return ("", "calls", calls) }
+            throw error
+        }
+    }
     if let root = request["schema"] as? [String: Any] {
         let schema = try GenerationSchema(root: shape(root, root["name"] as? String ?? "Answer"), dependencies: [])
         let response = try await session.respond(to: prompt, schema: schema, includeSchemaInPrompt: true, options: options)
         // Guided output that decoded is whole: a cut one fails to decode (decodingFailure, sent as "length").
-        return (typedJSON(response.content.jsonString, root), "stop")
+        return (typedJSON(response.content.jsonString, root), "stop", [])
     }
     #if canImport(FoundationModels, _version: 2.0)
     if #available(macOS 27.0, *) {
         // Counted: "length" at the token limit, "stop" before it.
         let response = try await session.respond(to: prompt, options: options)
-        return (response.content, response.usage.output.totalTokenCount >= limit ? "length" : "stop")
+        return (response.content, response.usage.output.totalTokenCount >= limit ? "length" : "stop", [])
     }
     #endif
     // No token count here (FoundationModels 1.x, macOS 26): the plain request runs as guided output with one field,
@@ -182,7 +251,7 @@ func generate(_ request: [String: Any], permissive: Bool) async throws -> (Strin
     let plain = try GenerationSchema(root: DynamicGenerationSchema(name: "Answer", description: nil, properties: [text]),
                                      dependencies: [])
     let response = try await session.respond(to: prompt, schema: plain, includeSchemaInPrompt: true, options: options)
-    return (try response.content.value(String.self, forProperty: "text"), "stop")
+    return (try response.content.value(String.self, forProperty: "text"), "stop", [])
 }
 
 /// The protocol's error word for `error`, and whether a permissive retry may help.
@@ -205,9 +274,10 @@ func answer(_ request: [String: Any]) async -> [String: Any] {
     var reply: [String: Any] = ["id": request["id"] ?? NSNull(), "text": "", "finish": "stop", "error": NSNull()]
     for permissive in [false, true] {
         do {
-            let (text, ended) = try await generate(request, permissive: permissive)
+            let (text, ended, calls) = try await generate(request, permissive: permissive)
             reply["text"] = text
             reply["finish"] = ended
+            if !calls.isEmpty { reply["calls"] = calls }
             reply["error"] = NSNull()
             return reply
         } catch {

@@ -109,10 +109,10 @@ impl Look {
         }
         match (self.runs, self.listed.unwrap_or(0)) {
             (true, 0) => format!(
-                "None of its sessions is open and its app lists none yet, so AI Juggler can't tell which {tool} folder it uses."
+                "None of its sessions is running and its app lists none yet, so AI Juggler can't tell which {tool} folder it uses."
             ),
             (true, _) => format!(
-                "None of its sessions is open, and the sessions its app lists aren't in any {tool} folder AI Juggler can find."
+                "None of its sessions is running, and the sessions its app lists aren't in any {tool} folder AI Juggler can find."
             ),
             (false, 0) => format!(
                 "It isn't running and its app lists no sessions yet, so AI Juggler can't tell which {tool} folder it uses."

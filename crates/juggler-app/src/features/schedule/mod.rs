@@ -43,6 +43,10 @@ pub fn handlers() -> registry::Registry {
     let mut registry = registry::Registry::default();
     let _ = registry.register(Arc::new(reminder::Reminder));
     let _ = registry.register(crate::features::watches::durable::handler());
+    // ADR-0040 §6.3 (AJ-E3836): Bot's background jobs, one slice a run.
+    let _ = registry.register(Arc::new(crate::features::bot::background::BotJob));
+    // ADR-0042 §2.4: Bot reports' times of day.
+    crate::features::reports::slots::register(&mut registry);
     upkeep::register(&mut registry);
     registry
 }
@@ -60,5 +64,6 @@ pub fn transient(state: &Arc<AppState>, key: &'static str) {
 pub fn start(state: &Arc<AppState>) {
     let registry = handlers();
     upkeep::ensure_all(state, &registry);
+    crate::features::reports::slots::ensure_from_prefs(state, &registry);
     service::start(state, registry);
 }

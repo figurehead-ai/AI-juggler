@@ -1,4 +1,4 @@
-<!-- captures: 415d4d4cd858 -->
+<!-- captures: 579db4ab83af -->
 # 92-session-pages: a session's page, for each kind of session
 
 Design critique (D-57, AJ-E2814) against the reference screens: the row menus (77-menus), the rail's order menu, Usage and Processes. The baseline note says what changed on purpose; this says whether it is good.
@@ -81,3 +81,32 @@ Re-captured on 0.5.1; only the shared chrome changed in these screens. The rail'
 ## 0.5.1 final round (2026-11-24)
 
 Re-captured once on the release HEAD after the last fixes. What changed: Claude's question is a tone card (F66); the top bar folds Usage and History into More where it is narrow. Every state was compared with its last capture (the sweep's pixel diff, a Sonnet checker opening base, head and diff; Opus checked each suspect: none broken). Scores unchanged.
+
+## 0.5.5 round (2026-12-04)
+
+Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; the coordinator checked each one by eye, and Opus opened old, new and diff side by side for its most-changed captures.
+
+**What changed.** The session's side column folds to a strip ("About this session") so the conversation takes the width; the header's Go to it is an outlined button while the inline ask keeps the filled one (one primary); the conversation is windowed to its last turns (J20); "Continue here…" sits under it; the App-lens rail groups Needs you under state headings.
+
+**Weak.**
+- The reply area under an ended or outside conversation is taller than it needs to be (J32, open).
+- outside-working at 2000×1100 and 200 % zoom: the reply area fills the conversation box, so the turn itself isn't visible (J34, open).
+
+| # | Line | Score | Note |
+|---|---|---|---|
+| 2 | Prominence | 5 | One filled Go to it, in the ask; the header's is outlined. |
+| 6 | Areas | 3 | The folded side strip gives the conversation its width, but the reply area takes too much of the box (J32). |
+| 15 | Accessibility | 3 | At 200 % zoom the reply area hides the conversation (J34). |
+
+## 0.5.5 fix round (2026-12-04)
+
+Re-captured on HEAD 2ae5e8010 after the fix round for J32 to J39 (gate 354 passed). Every changed capture was diffed against the last round's and classified by cause; the coordinator checked each one by eye, and Opus opened old and new side by side for the family's most-changed captures.
+
+**What changed.** Under the conversation, the reply area is one compact row: the sentence, then Go to it or Continue here… beside it, and What does this mean? under it (J32). The conversation keeps its room. outside-asks at 2000×1100 and 200 % zoom: the conversation keeps about 250 px, and the question card ("Claude asks you", Go to it) sits in a foot that shrinks to fit; at that zoom the foot's last line reaches below the fold, where the page scrolls (J34). The line under the page starts with a capital ("From the apps' own session files and the end of its transcript").
+
+| # | Line | Score | Note |
+|---|---|---|---|
+| 6 | Areas | 4 | Was 3: the reply area takes one row; the conversation keeps its room (J32 fixed). |
+| 15 | Accessibility | 4 | Was 3: at 200 % zoom the turn stays visible over the question card (J34 fixed). |
+
+The other lines are as the sections above scored them.

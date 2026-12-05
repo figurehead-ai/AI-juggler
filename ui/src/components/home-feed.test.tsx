@@ -77,26 +77,46 @@ describe("D-118 — the feed", () => {
     expect(articles[0]!.getAttribute("aria-labelledby")).toMatch(/-who .*-what$/);
   });
 
-  it("pages three times by itself as its end comes into view, then waits for Load more: one page a request", async () => {
+  // 0.5.5 J20: only the posts around the view are drawn (jsdom: a 768 px
+  // view), every post read is kept (at most 10 pages); the next page is
+  // read as the end nears, Load more is the keyboard's way.
+  const kept = () => Number(screen.getByTestId("feed").getAttribute("data-posts-kept"));
+  it("reads a page at a time, draws only the posts around the view, and Load more reads the next: one page a request", async () => {
     seed(many(200));
     feed();
-    await waitFor(() => expect(screen.getAllByTestId("feed-card")).toHaveLength(90));
+    await waitFor(() => expect(kept()).toBe(30));
+    expect(screen.getAllByTestId("feed-card").length).toBeLessThan(30);
     expect(await screen.findByTestId("feed-load-more")).toBeTruthy();
-    expect(calls()).toHaveLength(3);
+    expect(calls()).toHaveLength(1);
     expect(limits().every((limit) => limit === 30)).toBe(true);
     fireEvent.click(screen.getByTestId("feed-load-more"));
-    await waitFor(() => expect(screen.getAllByTestId("feed-card")).toHaveLength(120));
-    expect(calls()).toHaveLength(4);
+    await waitFor(() => expect(kept()).toBe(60));
+    expect(screen.getAllByTestId("feed-card").length).toBeLessThan(30);
+    expect(calls()).toHaveLength(2);
+  });
+
+  it("keeps at most 10 pages however far it is read, and under 60 posts are ever drawn", async () => {
+    seed(many(400));
+    feed();
+    await waitFor(() => expect(kept()).toBe(30));
+    for (let page = 2; page <= 12; page += 1) {
+      const before = calls().length;
+      fireEvent.click(screen.getByTestId("feed-load-more"));
+      await waitFor(() => expect(calls().length).toBeGreaterThan(before));
+      await waitFor(() => expect(screen.getByTestId("feed-load-more").hasAttribute("disabled")).toBe(false));
+      expect(kept()).toBeLessThanOrEqual(300);
+      expect(screen.getAllByTestId("feed-card").length).toBeLessThan(60);
+    }
+    expect(kept()).toBeLessThanOrEqual(300);
   });
 
   it("stacked: one page's first 12 cards, then Show more; never paging by itself", async () => {
     seed(many(200));
     feed({ stacked: true });
     await waitFor(() => expect(screen.getAllByTestId("feed-card")).toHaveLength(12));
-    expect(screen.queryByTestId("feed-sentinel")).toBeNull();
     expect(calls()).toHaveLength(1);
     fireEvent.click(screen.getByTestId("feed-show-more"));
-    await waitFor(() => expect(screen.getAllByTestId("feed-card")).toHaveLength(30));
+    await waitFor(() => expect(kept()).toBe(30));
     expect(screen.getByTestId("feed-load-more")).toBeTruthy();
     expect(calls()).toHaveLength(1);
   });
@@ -138,14 +158,14 @@ describe("D-118 — the feed", () => {
   });
 
   it("keeps what was loaded when a read fails, says when, and retries", async () => {
-    seed(many(40));
+    seed(many(25));
     feed();
-    await waitFor(() => expect(screen.getAllByTestId("feed-card")).toHaveLength(40));
+    await waitFor(() => expect(kept()).toBe(25));
     Reflect.set(window, "__AIJ_FEED_FAILS__", true);
     const { refreshPaged } = await import("../lib/paged");
     await act(async () => refreshPaged("home-feed:"));
     await waitFor(() => expect(screen.getByTestId("feed-error").textContent).toMatch(/^Showing what was loaded at .+Retry$/));
-    expect(screen.getAllByTestId("feed-card")).toHaveLength(40);
+    expect(kept()).toBe(25);
     Reflect.deleteProperty(window, "__AIJ_FEED_FAILS__");
     fireEvent.click(within(screen.getByTestId("feed-error")).getByRole("button", { name: "Retry" }));
     await waitFor(() => expect(screen.queryByTestId("feed-error")).toBeNull());
@@ -192,6 +212,29 @@ describe("D-118 — the feed", () => {
       fireEvent.click(within(away).getByTestId("feed-digest-seen"));
     });
     expect(within(away).getByTestId("feed-digest-seen").textContent).toBe("Seen");
+  });
+
+  it("counts today's failures in the away digest too, and says no zero (0.5.5 J8)", async () => {
+    // A clock at 15:00 today, so "today" never depends on when the test runs.
+    const day = new Date(NOW);
+    day.setHours(15, 0, 0, 0);
+    const now = day.getTime();
+    const failed = (id: string, ms: number) => feedItem({ id, at_ms: ms, kind: "failed", category: "needs", level: 3, coalesce: `s:${id}`, subject: id, target: { session_id: id } });
+    // Away from 5 h ago until Home opened 30 min ago: one failure while away, one yesterday.
+    Reflect.set(window, "__AIJ_SUMMARY__", { since_ms: now - 5 * HOUR, generated_ms: now - HOUR / 2, default_window: false, rows: [], counts: {}, leftovers: 0 });
+    seed([failed("away", now - 2 * HOUR), failed("yesterday", now - 26 * HOUR)]);
+    const props = { stacked: false, nameOf: () => null, quiet: true, onNewSession: vi.fn(), onOpenApp: vi.fn(), toReview: 0, onReviewAll: vi.fn(), scroller: () => null, facets: { projects: [], accounts: [], subscriptions: [], pools: null }, actions: { open: vi.fn(() => true), review: vi.fn(), railOf: () => null } };
+    const view = render(<HomeFeed now={now} {...props} />);
+    await screen.findByTestId("feed-away");
+    await waitFor(() => expect(screen.getByTestId("feed-state-failed").textContent).toBe("Failed 1"));
+    view.unmount();
+    Reflect.deleteProperty(window, "__AIJ_SUMMARY__");
+    // Only yesterday's: no "Failed 0" beside it; the title says none today.
+    seed([failed("yesterday", now - 26 * HOUR)]);
+    render(<HomeFeed now={now} {...props} />);
+    await screen.findAllByTestId("feed-card");
+    await waitFor(() => expect(screen.getByTestId("feed-state-failed").getAttribute("title")).toBe("None today"));
+    expect(screen.getByTestId("feed-state-failed").textContent).toBe("Failed");
   });
 
   it("never shows an item both as a card and in the digest (the 54-summary capture showed three twice)", async () => {

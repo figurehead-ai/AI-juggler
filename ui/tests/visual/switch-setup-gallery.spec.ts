@@ -132,15 +132,20 @@ const FROM_DESKTOP = {
   source_outside: true,
   source_app: "Claude",
   experimental_copy: "Beta: the whole session is carried over, with its subagents and file history. The source stays resumable.",
+  // J36 follow-up: one source and one target throughout, as the backend
+  // answers: the conversation is on Work Max, the profile row picked below
+  // (Personal) is the App it continues in, and the set-up check
+  // (NOTES_ONLY) is from Work Max to Personal.
+  source_account: "Work Max",
   destinations: EXAMPLE_DESTINATIONS_DESKTOP,
 };
-/** AJ-E213: the Claude app profile Work Max as a row of its own (its
- * place id): a switch from it continues in Desktop. */
+/** AJ-E213: the Claude app profile Personal as a row of its own (its
+ * place id): a switch to it continues in Desktop. */
 const PROFILE_ROW = {
-  recipe_id: "recipe-work-max", provider: "claude-code", account_id: "claude-work", account_label: "Work Max",
+  recipe_id: "recipe-personal", provider: "claude-code", account_id: "claude-personal", account_label: "Personal",
   badge: "Same conversation, another app · Beta", validated: false, cross_provider: false, drops: [], score: 0.62,
   top_factors: ["80% headroom"], factors: [["80% headroom", 0.36]], confidence: "Computed", tte_min: 262, filtered_reason: null, suggested: true,
-  place_id: "app:claude-app:/Users/you/Profiles/Work", app_id: "app:claude-app:/Users/you/Profiles/Work",
+  place_id: "app:claude-app:/Users/you/Profiles/Personal", app_id: "app:claude-app:/Users/you/Profiles/Personal",
 };
 const NOTES_ONLY = { ...EXAMPLE_SETUP_NOTES, offers: EXAMPLE_SETUP_NOTES.offers.filter((offer) => offer.kind === "memory").map((offer) => ({ ...offer, note: null })) };
 
@@ -162,7 +167,13 @@ for (const theme of ["dark", "light"] as const) {
     await page.getByTestId("switch-continue").click();
     await expect(page.getByTestId("switch-step-confirm")).toBeVisible();
     await expect(page.getByTestId("switch-where-desktop")).toBeVisible();
-    await expect(page.getByTestId("switch-confirm")).toHaveText("Switch to Desktop");
+    await expect(page.getByTestId("switch-confirm")).toHaveText("Switch to Personal");
+    // J36 follow-up: the set-up block names the same target the other way
+    // round from the source, as the title and the button do.
+    await expect(page.getByTestId("switch-title")).toHaveText("Switch to Personal");
+    await expect(page.getByTestId("switch-setup-summary")).toHaveText("Personal has everything else Work Max has set up.");
+    await expect(page.getByTestId("switch-notes-question")).toHaveText("Work Max's notes for this project (3) aren't on Personal: copy them?");
+    await expect(page.getByTestId("switch-step-confirm")).toContainText("from Work Max");
     await expect(page.getByTestId("switch-details")).not.toHaveAttribute("data-open", "true");
     await page.mouse.move(0, 0);
     await page.getByTestId("switch-flow").screenshot({ path: resolve(OUT, `where-desktop-${theme}.png`) });
@@ -175,7 +186,7 @@ for (const theme of ["dark", "light"] as const) {
   test(`AJ-E213 confirm — a CLI App's row continues in a terminal — ${theme}`, async ({ page }) => {
     await openWith(page, theme, { ...EXAMPLE_SETUP, offers: [] }, { ...ONE_CLICK, source_live: true, destinations: EXAMPLE_DESTINATIONS_NO_DESKTOP });
     await expect(page.getByTestId("switch-where-cli")).toBeVisible();
-    await expect(page.getByTestId("switch-confirm")).toHaveText("Switch to CLI");
+    await expect(page.getByTestId("switch-confirm")).toHaveText("Switch to Personal");
     await page.mouse.move(0, 0);
     await page.getByTestId("switch-flow").screenshot({ path: resolve(OUT, `where-cli-row-${theme}.png`) });
     await axeClean(page, "a CLI row");

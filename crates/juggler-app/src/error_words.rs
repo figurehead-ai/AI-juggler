@@ -109,7 +109,7 @@ fn adapter_words(error: &AdapterError) -> String {
                 .to_owned()
         }
         AdapterError::VersionDrift { version, .. } => {
-            format!("This version of the tool ({version}) hasn't been checked with AI Juggler yet.")
+            format!("AI Juggler doesn't support this version of the tool ({version}) yet.")
         }
         // Adapters write a plain reason here ("not a Codex home");
         // an OS string never shows.

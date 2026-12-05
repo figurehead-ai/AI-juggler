@@ -46,6 +46,8 @@ export function ProcessTree({
   onActivate,
   hasMore,
   onNearEnd,
+  skipped = 0,
+  onNearStart,
   height = "calc(100vh - 19rem)",
   empty,
   ended = false,
@@ -69,6 +71,10 @@ export function ProcessTree({
   onActivate?: (row: ProcessGraphRowInfo) => void;
   hasMore: boolean;
   onNearEnd: () => void;
+  /** 0.5.5 J20 (W14): rows let go above (read far down), drawn as room. */
+  skipped?: number;
+  /** Their page is read again as the start nears. */
+  onNearStart?: () => void;
   height?: string;
   empty?: ReactNode;
   /** The Ended view: Age reads as how long each ran. */
@@ -94,7 +100,8 @@ export function ProcessTree({
   const [scroll, setScroll] = useState({ top: 0, height: 800 });
   const [focus, setFocus] = useState(0);
   const at = Math.min(focus, Math.max(0, shown.length - 1));
-  const [start, end] = windowRows(shown.length, ROW_HEIGHT, scroll.top, scroll.height);
+  const lead = skipped * ROW_HEIGHT;
+  const [start, end] = windowRows(shown.length, ROW_HEIGHT, Math.max(0, scroll.top - lead), scroll.height);
 
   useEffect(() => {
     const element = scroller.current;
@@ -109,6 +116,9 @@ export function ProcessTree({
   useEffect(() => {
     if (hasMore && end >= shown.length - 20) onNearEnd();
   }, [end, shown.length, hasMore, onNearEnd]);
+  useEffect(() => {
+    if (skipped > 0 && start < 20 && scroll.top < lead + 20 * ROW_HEIGHT) onNearStart?.();
+  }, [skipped, start, scroll.top, lead, onNearStart]);
 
   // A row asked for (a subagent's process): selected once it's here.
   useEffect(() => {
@@ -117,9 +127,9 @@ export function ProcessTree({
     if (index < 0) return;
     setFocus(index);
     const element = scroller.current;
-    if (element) element.scrollTop = Math.max(0, index * ROW_HEIGHT - element.clientHeight / 2);
+    if (element) element.scrollTop = Math.max(0, lead + index * ROW_HEIGHT - element.clientHeight / 2);
     onSelected?.();
-  }, [select, shown, onSelected]);
+  }, [select, shown, onSelected, lead]);
 
   const toggle = useCallback(
     (row: ProcessGraphRowInfo, next: boolean) => {
@@ -133,7 +143,7 @@ export function ProcessTree({
     setFocus(index);
     const element = scroller.current;
     if (!element) return;
-    const top = index * ROW_HEIGHT;
+    const top = lead + index * ROW_HEIGHT;
     if (top < element.scrollTop) element.scrollTop = top;
     else if (top + ROW_HEIGHT > element.scrollTop + element.clientHeight) element.scrollTop = top + ROW_HEIGHT - element.clientHeight;
     requestAnimationFrame(() => element.querySelector<HTMLElement>(`[data-row-index="${index}"]`)?.focus());
@@ -183,7 +193,7 @@ export function ProcessTree({
           {shown.length === 0 ? (
             <div className="px-4 py-10 text-center text-body text-muted">{empty}</div>
           ) : (
-            <div style={{ height: shown.length * ROW_HEIGHT }} className="relative">
+            <div style={{ height: lead + shown.length * ROW_HEIGHT }} className="relative">
               {shown.slice(start, end).map((row, offset) => {
                 const index = start + offset;
                 const rowOpen = open(row);
@@ -191,7 +201,7 @@ export function ProcessTree({
                   <div
                     key={row.key}
                     role="row"
-                    aria-rowindex={index + 2}
+                    aria-rowindex={skipped + index + 2}
                     aria-level={row.depth + 1}
                     aria-expanded={row.has_children ? rowOpen : undefined}
                     aria-selected={index === at}
@@ -206,12 +216,12 @@ export function ProcessTree({
                     className={`absolute inset-x-0 grid ${COLUMNS} cursor-pointer items-center px-3 outline-none focus-visible:bg-accent-soft/40 focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-accent/60 ${
                       row.kind === "app" ? "bg-surface-2/60" : "hover:bg-surface-2/50"
                     }`}
-                    style={{ top: index * ROW_HEIGHT, height: ROW_HEIGHT }}
+                    style={{ top: lead + index * ROW_HEIGHT, height: ROW_HEIGHT }}
                   >
                     <NameCell row={row} open={rowOpen} onToggle={() => toggle(row, !rowOpen)} onSubagent={onSubagent} />
                     {row.kind !== "app" && (
                       <div role="gridcell" className="min-w-0">
-                        {row.kind !== "program" && <StateChip word={row.state} session={row.kind === "session"} />}
+                        {row.kind !== "program" && <StateChip word={row.state} session={row.kind === "session"} paused={row.session?.paused} />}
                       </div>
                     )}
                     <NumberCells row={row} />

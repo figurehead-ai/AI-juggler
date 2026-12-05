@@ -70,7 +70,7 @@ const PROVIDER_INSTALLS = [
 
 /** A Claude app profile open now whose folder isn't known (a row of its own). */
 const PAIRINGS = [
-  { id: "app:claude-app:design", label: "Claude app · design", added: false, certain: false, tool: "claude-code", path: null, running: true, folder: { tool: "Claude Code", name: null, path: null, by: null, why: "None of its sessions is open." } },
+  { id: "app:claude-app:design", label: "Claude app · design", added: false, certain: false, tool: "claude-code", path: null, running: true, folder: { tool: "Claude Code", name: null, path: null, by: null, why: "None of its sessions is running." } },
 ];
 
 const prompt = (id: string, title: string, why: string, says: string, ifDeclined: string, status = "not_asked") => ({

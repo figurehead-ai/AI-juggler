@@ -98,11 +98,45 @@ pub trait Reads: Send + Sync {
     /// The pools can't be read.
     fn pools(&self) -> Result<Vec<PoolBrief>, ToolError>;
 
+    /// 0.5.5 J16, J21: what a count reads beyond the records (the
+    /// user's Apps, watches, reminders, moves, processes, paired Macs),
+    /// from its own page's source (`bot::world::listed`).
+    ///
+    /// # Errors
+    ///
+    /// It can't be read.
+    fn listed(
+        &self,
+        of: crate::features::bot::count::Of,
+    ) -> Result<crate::features::bot::world::Listed, ToolError> {
+        let _ = of;
+        Err(ToolError::Failed("that couldn't be read"))
+    }
+
     /// D-160's `clock_env`: now and what this computer is.
     fn clock(&self) -> ClockEnv;
 
     /// D-160's `machine_status`: how this computer is doing now.
     fn machine(&self) -> MachineStatus;
+
+    /// One record of `kind` by its id, read alone where the service can
+    /// (0.5.5: a record tool reads only what it needs); by default from
+    /// [`Self::world`]'s snapshot. `None`: no such record now.
+    ///
+    /// # Errors
+    ///
+    /// The records can't be read.
+    fn record(&self, kind: super::RefKind, id: &str) -> Result<Option<Row>, ToolError> {
+        let world = self.world()?;
+        let rows = match kind {
+            super::RefKind::Session => &world.sessions,
+            super::RefKind::Task => &world.tasks,
+            super::RefKind::Account => &world.accounts,
+            super::RefKind::Pool => &world.pools,
+            _ => return Ok(None),
+        };
+        Ok(rows.iter().find(|row| row.id == id).cloned())
+    }
 
     /// Something the user told Bot to remember, as rows: current records
     /// only, untrusted ones never (ADR-0037 §4's retriever).
@@ -130,6 +164,68 @@ pub trait Reads: Send + Sync {
     ) -> Result<Option<Vec<TurnBrief>>, ToolError> {
         let _ = (session, last, words);
         Ok(None)
+    }
+
+    /// ADR-0042 §6.2: the report preferences the user stated and the ones
+    /// Bot noticed (labels only), as lines; none by default.
+    ///
+    /// # Errors
+    ///
+    /// The store can't be read.
+    fn report_prefs(&self) -> Result<(Vec<String>, Vec<String>), ToolError> {
+        Ok((Vec::new(), Vec::new()))
+    }
+
+    /// J22's follow-up ("What did the last report say?" read only the
+    /// preferences): the newest posted Bot report, when it was posted (in
+    /// words) and its sentences; none by default.
+    ///
+    /// # Errors
+    ///
+    /// The store can't be read.
+    fn last_report(&self) -> Result<Option<(String, Vec<String>)>, ToolError> {
+        Ok(None)
+    }
+
+    /// 0.5.5 J22: a pool's newest messages, newest first, at most
+    /// `limit`: (thread, sender, epoch ms, words), read without marking
+    /// anything read (`messages::views::peek`). None by default.
+    ///
+    /// # Errors
+    ///
+    /// The messages can't be read.
+    fn pool_messages(
+        &self,
+        pool: &str,
+        limit: u32,
+    ) -> Result<Vec<(String, String, i64, String)>, ToolError> {
+        let _ = (pool, limit);
+        Ok(Vec::new())
+    }
+
+    /// 0.5.5 J22: an allowed list of the user's settings in `area`
+    /// (`notifications`, `privacy`, `ai` or `all`), one code-written line
+    /// each: switches, hours and levels; never a path, a key or anything
+    /// secret (the maintainer, 2026-12-03). None by default.
+    ///
+    /// # Errors
+    ///
+    /// The settings can't be read.
+    fn settings(&self, area: &str) -> Result<Vec<String>, ToolError> {
+        let _ = area;
+        Ok(Vec::new())
+    }
+
+    /// 0.5.5 J22's follow-up: `status_read`'s lines for `area`
+    /// (`bot::status::AREAS`), code-written from each screen's own read.
+    /// None by default.
+    ///
+    /// # Errors
+    ///
+    /// The area can't be read.
+    fn status(&self, area: &str) -> Result<Vec<String>, ToolError> {
+        let _ = area;
+        Ok(Vec::new())
     }
 
     /// What the world model connects to `query` and the records `about`

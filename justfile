@@ -47,6 +47,12 @@ verify-static:
     python3 scripts/cleartext_lint.py
     python3 scripts/env_read_lint.py --selftest
     python3 scripts/env_read_lint.py
+    python3 -I scripts/growing_list_lint.py --selftest
+    python3 -I scripts/growing_list_lint.py
+    python3 -I scripts/testing_provenance_lint.py --selftest
+    python3 -I scripts/testing_provenance_lint.py
+    python3 -I scripts/kill_by_port_lint.py --selftest
+    python3 -I scripts/kill_by_port_lint.py
     scripts/heavy.sh --selftest
     python3 scripts/helper_identity_lint.py --selftest
     python3 scripts/helper_identity_lint.py
@@ -170,6 +176,7 @@ release-selftest:
     python3 scripts/plugin_package.py --selftest
     python3 scripts/release_scope.py --selftest
     python3 scripts/gate_watch.py --selftest
+    python3 -I scripts/qa/compat_run.py --selftest
     python3 scripts/release_scope.py report 0.4 >/dev/null
     python3 scripts/signoff_record.py --selftest
 
@@ -182,6 +189,8 @@ dogfood-report:
 # writes docs/qa/evidence/AJ-E805/ui-load.json and the load captures.
 load-gate:
     cd ui && AJ_LOAD_GATE=1 pnpm exec playwright test tests/visual/load.spec.ts
+    # 0.5.5 J20: the growing lists' fps, rows mounted and heap (docs/qa/evidence/0.5.5-J20/stress-*.json)
+    cd ui && AJ_LOAD_GATE=1 AJ_STRESS=1 pnpm exec playwright test tests/visual/growing-lists-stress.spec.ts --grep-invert bot-thread
     # AJ-E1906: 200 task rows in under 100 ms (a wall clock, so timed here only).
     cd ui && AJ_LOAD_GATE=1 pnpm exec vitest run src/pages/tasks/tasks.test.tsx -t "200 tasks"
     # AJ-E817: the palette's open and keystroke budgets (AJ-E2901).

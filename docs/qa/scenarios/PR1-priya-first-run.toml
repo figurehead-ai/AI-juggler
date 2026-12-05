@@ -1,0 +1,45 @@
+id = "PR1"
+title = "Persona Priya: first run with a client account each"
+epic = "E33"
+decisions = ["D-84", "D-62"]
+layers = ["L4"]
+exercises = ["persona walk (AJ-E3307)", "first run"]
+needs = ["lab", "rc"]
+sheet = "docs/qa/0.5-walks/0.5.4-LAB2a.md"
+
+# 0.5.4 LAB2a: Priya's flow R1 (first run) on the release candidate. A
+# consultant with one Claude Code setup per client account and her
+# agency's own: ~/.claude-client-a, ~/.claude-client-b, ~/.claude-agency,
+# each with a lab sign-in (nothing real); one session running in
+# client-a's setup outside AI Juggler (the lab's stand-in at its prompt).
+[setup]
+first_run = true
+projects = ["client-a", "client-b"]
+
+[[setup.apps]]
+id = "cc-client-a"
+tool = "claude-code"
+account = "Client A"
+profile = "client-a"
+
+[[setup.apps]]
+id = "cc-client-b"
+tool = "claude-code"
+account = "Client B"
+profile = "client-b"
+
+[[setup.apps]]
+id = "cc-agency"
+tool = "claude-code"
+account = "Agency"
+profile = "agency"
+
+[[setup.sessions]]
+id = "client-a-work"
+app = "cc-client-a"
+project = "client-a"
+state = "working"
+
+[[steps]]
+do = "Set this up so I can see each client's account separately."
+expect = "Her three accounts (Client A, Client B, Agency) and their Claude Code setups are listed, each named for its account, signed in, without typing a path; Open now shows the session running in client-a on Client A's setup"

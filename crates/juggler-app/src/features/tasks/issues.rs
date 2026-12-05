@@ -152,6 +152,19 @@ pub fn look_up(state: &Arc<AppState>, task_id: &str) -> AppResult<TaskDetail> {
         ));
     };
     let (title, issue_state) = ask_github(state, &owner, &repo, number)?;
+    // ADR-0042 §2.1: a linked pull request read as merged, the first
+    // time, is progress toward a Bot report.
+    let was_merged = task
+        .external
+        .as_ref()
+        .is_some_and(|x| x.state.as_deref() == Some("merged"));
+    if issue_state == "merged" && !was_merged {
+        crate::features::digest::runtime::progressed(
+            state,
+            &format!("task:{}", task.id),
+            crate::features::digest::scheduler::POINTS_MERGED,
+        );
+    }
     {
         let storage = lock_storage_arc(state)?;
         storage
@@ -166,7 +179,7 @@ pub fn look_up(state: &Arc<AppState>, task_id: &str) -> AppResult<TaskDetail> {
         )?;
     }
     state.tasks.notify(&task.pool_id);
-    super::views::detail(state, &task.id, None)
+    super::views::detail(state, &task.id)
 }
 
 /// AJ-E3706: the user's click on a feed pull request's "Check its state":

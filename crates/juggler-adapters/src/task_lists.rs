@@ -42,21 +42,19 @@ pub fn tally(tool: &str, input: &Value) -> Option<TaskTally> {
 /// sources and the calls of its tool that write a task list
 /// (`excerpt_sources`, `task_tally`), so each adapter states it in one
 /// line and reads every list through [`tally`]; with `SHIPPED`, what its
-/// commands shipped through the one parser (`shipped`, AJ-E3706).
+/// commands shipped through the one parser (`shipped`, AJ-E3706). A tool
+/// whose list is read its own way names its reader (`tally = path`).
 macro_rules! declare_excerpts {
-    ($sources:expr, [$($tool:literal),*]) => {
+    (@tally $sources:expr, |$tool:ident, $input:ident| $tally:expr) => {
         fn excerpt_sources(&self) -> juggler_adapter::excerpts::ExcerptSources {
             $sources
         }
         fn task_tally(
             &self,
-            tool: &str,
-            input: &serde_json::Value,
+            $tool: &str,
+            $input: &serde_json::Value,
         ) -> Option<juggler_adapter::excerpts::TaskTally> {
-            [$($tool),*]
-                .contains(&tool)
-                .then(|| crate::task_lists::tally(tool, input))
-                .flatten()
+            $tally
         }
         fn shipped(
             &self,
@@ -70,6 +68,18 @@ macro_rules! declare_excerpts {
                 Vec::new()
             }
         }
+    };
+    ($sources:expr, [$($tool:literal),*]) => {
+        crate::task_lists::declare_excerpts!(@tally $sources, |tool, input| {
+            let tools: &[&str] = &[$($tool),*];
+            tools
+                .contains(&tool)
+                .then(|| crate::task_lists::tally(tool, input))
+                .flatten()
+        });
+    };
+    ($sources:expr, tally = $tally:path) => {
+        crate::task_lists::declare_excerpts!(@tally $sources, |tool, input| $tally(tool, input));
     };
 }
 pub(crate) use declare_excerpts;

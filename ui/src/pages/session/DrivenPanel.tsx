@@ -16,7 +16,10 @@
  */
 import { useActionHost } from "../../components/ItemMenu";
 import { useMemo, useRef, useState, type JSX, type RefObject } from "react";
-import type { FeedState } from "../../lib/conversation-feed-state";
+import { newestTurn, type FeedState } from "../../lib/conversation-feed-state";
+import { showLater } from "../../lib/conversation-store";
+import { rowKey, useTurnWindow } from "./useTurnWindow";
+import { LaterTurns } from "./LaterTurns";
 import { FeedRefContext } from "./feed-ref";
 import { Turn } from "./ConversationTurn";
 import { speakerName } from "./model";
@@ -36,6 +39,9 @@ import { runtimeEnd, runtimeHandover, runtimeInterrupt, runtimeResume, useRuntim
 import { useFolderTrust } from "../../components/FolderTrustAsk";
 import { resetsWords } from "../../lib/time-words";
 import { noteStop, turnNotes } from "../../lib/turn-words";
+
+/** The space between two turns here (`gap-5`, px). */
+const DRIVEN_GAP = 20;
 
 const ITEM_WORDS: Record<string, string> = {
   user_message: "You",
@@ -106,8 +112,9 @@ export function DrivenPanel({
   const fromFeed = chat.status === "shown" && chat.turns.length > 0;
   // AJ-E3402: ⌘F and Find over the same turns the session page draws.
   const card = useRef<HTMLDivElement | null>(null);
-  const list = useRef<HTMLOListElement | null>(null);
-  const find = useConversationFind({ feedKey: source?.key ?? null, chat, card, scroller: list, enabled: fromFeed && chat.subscription !== null });
+  const list = useRef<HTMLElement | null>(null);
+  const reveal = useRef<((id: string) => void) | null>(null);
+  const find = useConversationFind({ feedKey: source?.key ?? null, chat, card, scroller: list, enabled: fromFeed && chat.subscription !== null, reveal });
   const cutOff = runtime?.cut_off ?? null;
   const state = cutOff ? "cut_off" : runtime?.state ?? null;
   // Ended, or cut off: nothing to send to until Resume.
@@ -188,7 +195,7 @@ export function DrivenPanel({
         <AskCard key={ask.id} ask={ask} />
       ))}
       {fromFeed ? (
-        <DrivenTurns chat={chat} tool={session.provider} working={runtime?.state === "working"} streaming={view?.streaming ?? null} list={list} find={find} />
+        <DrivenTurns chat={chat} tool={session.provider} working={runtime?.state === "working"} streaming={view?.streaming ?? null} list={list} find={find} feedKey={source?.key ?? null} reveal={reveal} />
       ) : (
         <DrivenItems items={notes.items} streaming={view?.streaming ?? null} />
       )}
@@ -227,33 +234,37 @@ export function DrivenPanel({
 /** AJ-E3401 R5: the conversation as the session page draws it (one
  * renderer), following the newest turn unless the reader scrolled up;
  * the words still streaming in, which the tool hasn't written yet, under
- * the turns. */
-export function DrivenTurns({ chat, tool, working, streaming, list: given, find }: { chat: FeedState; tool: string; working: boolean; streaming: string | null; list?: RefObject<HTMLOListElement | null>; find?: ConversationFind }): JSX.Element {
-  const own = useRef<HTMLOListElement | null>(null);
-  const list = given ?? own;
-  const turns = chat.turns;
-  const last = turns[turns.length - 1];
-  const { onScroll, pill, toBottom } = useStickToBottom(list, {
-    firstId: turns[0]?.id ?? null,
-    lastKey: last ? `${last.id}:${last.revision}:${turns.length}:${streaming?.length ?? 0}` : null,
-  });
+ * the turns. 0.5.5 J20: windowed as the session page's (`useTurnWindow`):
+ * only the turns in view mounted, at most 10 pages kept. */
+export function DrivenTurns({ chat, tool, working, streaming, list: given, find, feedKey = null, reveal }: { chat: FeedState; tool: string; working: boolean; streaming: string | null; list?: RefObject<HTMLElement | null>; find?: ConversationFind; feedKey?: string | null; reveal?: RefObject<((id: string) => void) | null> }): JSX.Element {
+  const own = useRef<HTMLElement | null>(null);
+  const box = given ?? own;
+  const rowsRef = useRef<HTMLOListElement | null>(null);
+  const last = newestTurn(chat);
+  const { rows, win, toNewest, newestId } = useTurnWindow({ chat, feedKey, box, list: rowsRef, gap: DRIVEN_GAP, lastKey: last ? `${last.id}:${last.revision}:${streaming?.length ?? 0}` : null, reveal });
   const feedRef = useMemo(() => (chat.subscription === null ? null : { subscription: chat.subscription, generation: chat.generation }), [chat.subscription, chat.generation]);
   const speaker = speakerName(tool);
+  const shown: JSX.Element[] = [];
+  for (let index = win.from; index < win.to; index += 1) {
+    const row = rows[index]!;
+    if (row.kind === "gap") shown.push(<LaterTurns key={rowKey(row)} rowKey={rowKey(row)} count={row.count} height={win.offsets[index + 1]! - win.offsets[index]! - DRIVEN_GAP} loading={chat.loadingLater} onShow={() => feedKey && void showLater(feedKey)} />);
+    else shown.push(<Turn key={row.turn.id} turn={row.turn} tool={tool} speaker={speaker} layout={chat.layout} asks={false} startedMs={row.before?.at_ms ?? null} working={working && row.turn.id === newestId} />);
+  }
   return (
     <FeedRefContext.Provider value={feedRef}>
       <div className="relative flex min-h-0 flex-col">
         {find?.open && <FindBar find={find} />}
-        <ol ref={list} onScroll={onScroll} className="flex max-h-[420px] flex-col gap-5 overflow-y-auto pr-1" aria-label="Recent conversation" data-testid="driven-turns">
-          {turns.map((turn, index) => (
-            <Turn key={turn.id} turn={turn} tool={tool} speaker={speaker} layout={chat.layout} asks={false} startedMs={turns[index - 1]?.at_ms ?? null} working={working && index === turns.length - 1} />
-          ))}
+        <section ref={box} onScroll={win.onScroll} className="flex max-h-[420px] flex-col overflow-y-auto pr-1" aria-label="Recent conversation" data-testid="driven-turns">
+          <ol ref={rowsRef} className="flex flex-col gap-5" style={{ paddingTop: win.padTop, paddingBottom: win.padBottom }} aria-label="Turns">
+            {shown}
+          </ol>
           {streaming && (
-            <li className="pl-9 text-meta whitespace-pre-wrap break-words text-muted" aria-live="polite" data-testid="driven-streaming">
+            <p className="pl-9 pt-5 text-meta whitespace-pre-wrap break-words text-muted" aria-live="polite" data-testid="driven-streaming">
               {streaming}
-            </li>
+            </p>
           )}
-        </ol>
-        {pill && <NewMessagesPill onClick={toBottom} testId="driven-new" className="bottom-2" />}
+        </section>
+        {win.pill && <NewMessagesPill onClick={toNewest} testId="driven-new" className="bottom-2" />}
       </div>
     </FeedRefContext.Provider>
   );

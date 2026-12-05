@@ -133,6 +133,9 @@ pub enum StoredPart {
     Words(String),
     /// A tool call.
     Call(Box<StoredCall>),
+    /// 0.5.5 J18: the tool stopped the agent's turn at a limit (its own
+    /// record of it, never its words): the turn's last part.
+    Limit(crate::live::LimitHit),
 }
 
 /// One turn: one speaker's messages in a row.

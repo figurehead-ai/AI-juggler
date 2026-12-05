@@ -13,6 +13,7 @@ import { conversationsCallDetail, type CallDetailInfo, type TurnCallInfo } from 
 import { useFeedRef } from "./feed-ref";
 import { Markdown } from "./Markdown";
 import { LoadingState } from "../../components/LoadingState";
+import { runsByLine, WindowedLines } from "./WindowedLines";
 
 /** Lines shown at each end of a long output before Show all. */
 const OUTPUT_ENDS = 40;
@@ -125,7 +126,10 @@ const OutputBlock = memo(function OutputBlock({ text, sans = false }: { text: st
   const pre = `block max-h-[480px] overflow-auto whitespace-pre-wrap rounded-lg border border-hairline bg-surface-2 px-3 py-2 text-meta leading-[1.5] text-ink [overflow-wrap:anywhere] ${sans ? "font-sans" : "font-mono"}`;
   return (
     <span className="flex flex-col gap-1" data-testid="output-block">
-      {shown !== null ? (
+      {all && long ? (
+        // J20 (S4): every line, only the ones in view drawn.
+        <AllLines text={text} className={pre} count={lines.length} />
+      ) : shown !== null ? (
         <code className={pre}>
           <Coloured text={shown} />
         </code>
@@ -146,6 +150,24 @@ const OutputBlock = memo(function OutputBlock({ text, sans = false }: { text: st
     </span>
   );
 });
+
+/** Show all's output: every line, its colours kept, only the ones in
+ * view drawn (J20). */
+function AllLines({ text, className, count }: { text: string; className: string; count: number }): JSX.Element {
+  const lines = useMemo(() => runsByLine(ansiRuns(text.replace(/\n$/, ""))), [text]);
+  return (
+    <WindowedLines
+      count={Math.min(count, lines.length)}
+      className={className.replace("whitespace-pre-wrap", "")}
+      lineClass={() => "block whitespace-pre-wrap"}
+      testId="output-all"
+      line={(index) => {
+        const runs = lines[index] ?? [];
+        return runs.length === 0 ? " " : runs.map((run, at) => (run.className ? <span key={at} className={run.className}>{run.text}</span> : run.text));
+      }}
+    />
+  );
+}
 
 function Coloured({ text }: { text: string }): JSX.Element {
   const runs = useMemo(() => ansiRuns(text), [text]);
@@ -182,13 +204,24 @@ const DiffView = memo(function DiffView({ text }: { text: string }): JSX.Element
   const shown = all ? lines : lines.slice(0, DIFF_SHOWN);
   return (
     <span className="flex flex-col gap-1" data-testid="diff-view">
-      <code className="block max-h-[480px] overflow-auto rounded-lg border border-hairline bg-surface-2 py-1.5 font-mono text-meta leading-[1.5]">
-        {shown.map((line, index) => (
-          <span key={index} className={`block whitespace-pre-wrap px-3 [overflow-wrap:anywhere] ${diffLine(line)}`} data-diff={line.startsWith("+") && !line.startsWith("+++") ? "add" : line.startsWith("-") && !line.startsWith("---") ? "del" : undefined}>
-            {line || " "}
-          </span>
-        ))}
-      </code>
+      {all && lines.length > DIFF_SHOWN ? (
+        // J20 (S4): every line, only the ones in view drawn.
+        <WindowedLines
+          count={lines.length}
+          className="block max-h-[480px] overflow-auto rounded-lg border border-hairline bg-surface-2 py-1.5 font-mono text-meta leading-[1.5]"
+          lineClass={(index) => `block whitespace-pre-wrap px-3 [overflow-wrap:anywhere] ${diffLine(lines[index] ?? "")}`}
+          testId="diff-all"
+          line={(index) => lines[index] || " "}
+        />
+      ) : (
+        <code className="block max-h-[480px] overflow-auto rounded-lg border border-hairline bg-surface-2 py-1.5 font-mono text-meta leading-[1.5]">
+          {shown.map((line, index) => (
+            <span key={index} className={`block whitespace-pre-wrap px-3 [overflow-wrap:anywhere] ${diffLine(line)}`} data-diff={line.startsWith("+") && !line.startsWith("+++") ? "add" : line.startsWith("-") && !line.startsWith("---") ? "del" : undefined}>
+              {line || " "}
+            </span>
+          ))}
+        </code>
+      )}
       {lines.length > DIFF_SHOWN && (
         <button type="button" onClick={() => setAll((now) => !now)} className="w-fit text-label font-medium text-muted underline decoration-hairline underline-offset-2 hover:text-ink" data-testid="diff-show-all">
           {all ? `Show the first ${DIFF_SHOWN} lines` : `Show all ${lines.length.toLocaleString()} lines`}

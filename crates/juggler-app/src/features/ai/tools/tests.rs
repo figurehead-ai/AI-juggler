@@ -54,7 +54,7 @@ fn an_unknown_handle_is_said_back_without_the_models_text() {
     assert_eq!(shown_handle("@3"), "@3");
     assert_eq!(
         ToolError::UnknownRef(shown_handle("r77")).told(),
-        "unknown_ref: `r77` was not given in this conversation"
+        "unknown_ref: `r77` was not given in this conversation; use only handles a result gave, or leave the argument blank"
     );
 }
 

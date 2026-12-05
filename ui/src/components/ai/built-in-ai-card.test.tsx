@@ -49,8 +49,8 @@ describe("0.5.4 B9 — Home's one-time card", () => {
     seed("unchecked");
     render(<BuiltInAiHome />);
     const card = await screen.findByTestId("built-in-ai-card");
-    expect(card.textContent).toContain("Use this Mac’s built-in AI");
-    expect(card.textContent).toContain("AI Juggler can use your Mac’s built-in Apple AI for summaries and Bot. macOS may ask once.");
+    expect(card.textContent).toContain("Use Apple's on-device model");
+    expect(card.textContent).toContain("AI Juggler can use Apple's on-device model, part of macOS, for summaries and Bot. macOS may ask once.");
     expect(primariesIn(card).map((b) => b.textContent)).toEqual(["Turn on"]);
     expect(screen.getByRole("button", { name: "Not now" })).toBeTruthy();
   });
@@ -101,7 +101,7 @@ describe("0.5.4 B9 — Home's one-time card", () => {
     expect(screen.getByTestId("checking-mark").className).toContain("dot-live");
     const result = await screen.findByTestId("built-in-ai-result");
     expect(result.dataset.apple).toBe("ready");
-    expect(result.textContent).toBe("Turned on: summaries and Bot use Apple’s built-in AI.");
+    expect(result.textContent).toBe("Turned on: summaries and Bot use Apple's on-device model.");
     expect(window.__AIJ_AI_JOBS__?.find((job) => job.job === "chat")?.beta_on).toBe(true);
     expect(localStorage.getItem("aij.ai.firstCheck")).toBe("on");
     fireEvent.click(screen.getByTestId("built-in-ai-done"));

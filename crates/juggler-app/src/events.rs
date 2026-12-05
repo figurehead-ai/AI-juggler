@@ -90,6 +90,11 @@ pub enum AppEvent {
     /// What the AI broker runs or waits on changed (ADR-0041 §7, at most
     /// four a second): ask `ai_broker_status` again.
     AiBrokerChanged,
+    /// ADR-0040 §6.5: one of Bot's runs took a step or changed state (at
+    /// most four a second per run; carries
+    /// `features::bot::background::BotRunChanged`): the window reads the
+    /// run's steps with `bot_run_steps`.
+    BotRunChanged,
     /// The AI models on this Mac or the download changed (AJ-E3803,
     /// AJ-E3813): ask `ai_models_installed` again.
     AiModelsChanged,
@@ -121,7 +126,7 @@ pub enum AppEvent {
 
 impl AppEvent {
     /// Every event, in declaration order.
-    pub const ALL: [Self; 44] = [
+    pub const ALL: [Self; 45] = [
         Self::AppReady,
         Self::SessionsUpdated,
         Self::SessionsResources,
@@ -157,6 +162,7 @@ impl AppEvent {
         Self::RemoteConfigChanged,
         Self::AiJobsChanged,
         Self::AiBrokerChanged,
+        Self::BotRunChanged,
         Self::AiModelsChanged,
         Self::AiModelsProgress,
         Self::GoToLate,
@@ -207,6 +213,7 @@ impl AppEvent {
             Self::RemoteConfigChanged => "remote-config://changed",
             Self::AiJobsChanged => "ai://jobs-changed",
             Self::AiBrokerChanged => "ai://broker-changed",
+            Self::BotRunChanged => "bot://run-changed",
             Self::AiModelsChanged => "ai-models://changed",
             Self::AiModelsProgress => "ai-models://progress",
             Self::GoToLate => "go-to://late",

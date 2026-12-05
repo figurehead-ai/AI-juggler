@@ -324,6 +324,14 @@ pub fn look_up(state: &Arc<AppState>, url: &str) -> crate::error::AppResult<Feed
     let mut info = FeedPrInfo::from(&pr);
     info.title = Some(title);
     info.state = Some(found.clone());
+    if found == "merged" {
+        // ADR-0042 §2.1: a pull request seen merged is progress.
+        crate::features::digest::runtime::progressed(
+            state,
+            &format!("pr:{}/{}#{}", pr.host, pr.repo, pr.number),
+            crate::features::digest::scheduler::POINTS_MERGED,
+        );
+    }
     if found != "open" {
         let note = pr_note(
             &info,

@@ -26,7 +26,7 @@ import { API_PRICE, exact, short } from "./charts/scale";
 import { IconMoney, IconTokens } from "./usage/controls";
 import { costCsvExport, costRollups, type CostRollupRow, type CostRollupsData } from "../lib/ipc/costs";
 import { costRowsKey, costRowsPage, costSessionName, type CostRow } from "../lib/ipc/costs";
-import { usePagedList } from "../lib/paged";
+import { useWindowedPages } from "../lib/paged";
 import { newTokens } from "../lib/usage/tokens";
 
 /** An estimate at API prices: "~$12.40" (§10: "~" on every estimate). */
@@ -174,7 +174,7 @@ function Row({ row, credits }: { row: CostRow; credits: boolean }): JSX.Element 
 export function CostMatrix(): JSX.Element {
   const [data, setData] = useState<CostRollupsData | null>(null);
   const [csvPath, setCsvPath] = useState("");
-  const list = usePagedList(costRowsKey(null), (page) => costRowsPage(null, page), { pageSize: 50, keyOf });
+  const list = useWindowedPages(costRowsKey(null), (page) => costRowsPage(null, page), { pageSize: 50, keyOf });
 
   useEffect(() => {
     let alive = true;

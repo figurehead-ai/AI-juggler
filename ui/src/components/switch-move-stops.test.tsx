@@ -245,12 +245,12 @@ describe("Move's refusals, by class", () => {
 
 /** 0.5.1 F72 (PL1 S-I4-refused): Move faded for something the user can
  * clear names what holds the files and offers its door, as a stop does
- * (AJ-E2319), never only "1 session … is open outside the app". */
+ * (AJ-E2319), never only "1 session … is running outside the app". */
 describe("Move waiting on what holds the files", () => {
   const TERMINAL = { name: "“Fix the login test” in Terminal", place_id: null, account_id: "acct-work", conversation: "term-1" };
   const blocked = (holders: MoveOfferInfo["holders"]): MoveOfferInfo => ({
     ...OFFER,
-    blocks: [{ kind: "user_can_clear", words: "“Fix the login test” in Terminal is open outside the app; Move becomes available once you end it" }],
+    blocks: [{ kind: "user_can_clear", words: "“Fix the login test” in Terminal is running outside the app; Move becomes available once you end it" }],
     holders,
   });
 
@@ -258,7 +258,7 @@ describe("Move waiting on what holds the files", () => {
     window.__AIJ_MOVE_OFFER__ = blocked([TERMINAL]);
     const view = mount();
     await waitFor(() => expect(view.getByTestId("switch-how-move")).toBeTruthy());
-    expect(view.getByTestId("switch-how-move").textContent).toContain("“Fix the login test” in Terminal is open outside the app; Move becomes available once you end it.");
+    expect(view.getByTestId("switch-how-move").textContent).toContain("“Fix the login test” in Terminal is running outside the app; Move becomes available once you end it.");
     const door = view.getByTestId("switch-how-holders").querySelector("button")!;
     expect(door.textContent).toBe("Go to “Fix the login test” in Terminal");
     fireEvent.click(door);

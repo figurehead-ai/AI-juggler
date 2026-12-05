@@ -51,7 +51,7 @@
   },
   {
     "kind": "preflight-version-drift",
-    "words": "Personal's version of its tool hasn't been checked with this kind of switch yet, so nothing moved. Pick another account.",
+    "words": "Personal's version of its tool isn't supported for this kind of switch yet, so nothing moved. Pick another account.",
     "retryable": false
   },
   {

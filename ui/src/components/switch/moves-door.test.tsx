@@ -53,6 +53,15 @@ afterEach(() => {
 });
 
 describe("Moves door", () => {
+  // 0.5.5 J20: a conversation's page read the newest 50 moves of every
+  // conversation and filtered them, so an older one of its own never showed.
+  it("a conversation's moves are its own, read past the newest 50 of every conversation", async () => {
+    const others = Array.from({ length: 60 }, (_, n) => move({ move_id: `m-${n}`, conversation: `other-${n}`, at_ms: 1_700_000_100_000 - n * 1_000 }));
+    window.__AIJ_MOVES__ = [...others, move({ move_id: "mine", conversation: "conv-mine", at_ms: 1_699_000_000_000, title: "Mine, long ago" })];
+    render(<MovesDoor conversation="conv-mine" />);
+    expect((await screen.findByTestId("move-row")).getAttribute("data-move-id")).toBe("mine");
+  });
+
   it("shows nothing when there are no moves", async () => {
     window.__AIJ_MOVES__ = [];
     const { container } = render(<MovesDoor />);

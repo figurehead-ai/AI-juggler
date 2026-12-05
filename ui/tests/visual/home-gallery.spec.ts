@@ -28,9 +28,12 @@ const STATES: Array<{ name: string; fixture: FixtureSet; expect: string }> = [
   // you set up" with Get started (the old "one calm place" words are gone).
   { name: "no-accounts", fixture: honestEmpty, expect: "Let's get you set up" },
 ];
+// J39 (F51's rule): Home at the window's sizes only. 390×844 is below the
+// window's minimum (1024×680, tauri.conf.json), a layout no one can get;
+// 1024×680 is the narrowest Home there is (the rail folded to icons).
 const VIEWPORTS = [
   { name: "1280x800", width: 1280, height: 800 },
-  { name: "390x844", width: 390, height: 844 },
+  { name: "1024x680", width: 1024, height: 680 },
 ] as const;
 
 /** Happo's targets (happo.config.ts) at their sizes. Happo renders a
@@ -109,7 +112,7 @@ for (const theme of ["dark", "light"] as const) {
     }
   }
 
-  // AJ-E1524: the welcome for a new install, 390 px to 1440 px, both
+  // AJ-E1524: the welcome for a new install, 1024 px to 1440 px, both
   // densities, and with How it works open.
   for (const vp of [
     { name: "1440x900", width: 1440, height: 900 },

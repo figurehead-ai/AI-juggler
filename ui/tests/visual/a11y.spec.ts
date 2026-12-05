@@ -1069,9 +1069,7 @@ for (const theme of ["dark", "light"] as const) {
     const rowHeader = page.getByTestId("beta-matrix-row").first().locator("th[scope='row']");
     await expect(rowHeader).toContainText("→");
     // Status in text, never colour-only.
-    await expect(page.getByTestId("beta-matrix-row").first()).toContainText(
-      "Beta: still being tested",
-    );
+    await expect(page.getByTestId("beta-matrix-row").first()).toContainText("Beta");
     const scan = await new AxeBuilder({ page })
       .include("[data-testid='beta-matrix']")
       .analyze();

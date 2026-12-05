@@ -1,4 +1,4 @@
-<!-- captures: 3a6dd29ea2bb -->
+<!-- captures: 6b0f0bc7450f -->
 # 92-agent-tools: agent tools, the question on a pool's canvas and the setting with where they are off
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design passes.
@@ -53,3 +53,11 @@ Section titles re-rendered (6db085536): a colour token named like a type size (`
 Re-captured against 0.5.1: the pool setup panel and Settings > Agent access use tonal cards with filled checkboxes (F53's chosen fill) and soft shadows in light; the ring is only on focus. Layout did not change.
 
 Nothing broken (checked both themes).
+
+## 0.5.5 fix round (2026-12-04)
+
+Re-captured on HEAD 2ae5e8010 after the fix round for J32 to J39 (gate 354 passed). Every changed capture was diffed against the last round's and classified by cause; the coordinator checked each one by eye, and Opus opened old and new side by side for the family's most-changed captures.
+
+**What changed (since its 0.5.1 stamp, both 0.5.5 rounds).** Settings › Agent access: the projects and apps that get the agent tools are rows with an icon and a switch (were checkboxes), grouped under PROJECTS and APPS inside "Where they're off"; the Settings navigation's icons are one muted tone; the rule note sits above the section. agent-tools-question shows Home in its 0.5.5 style behind.
+
+Scores stand.

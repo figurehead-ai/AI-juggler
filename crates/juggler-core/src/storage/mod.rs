@@ -116,8 +116,8 @@ pub use transcript_index::{
     IndexState, IndexedLine, SearchIndexFile, TranscriptIndexRepo, fts_expression, line_text,
 };
 pub use usage::{
-    CostDay, HitMove, RepriceCursor, SignedInAs, SignedSamples, Stored, UsageRepo,
-    anchor_settings_key, cap_settings_key,
+    CostDay, HitHolders, HitMove, HitRow, RepriceCursor, SignedInAs, SignedSamples, Stored,
+    UnlinkedHit, UsageRepo, anchor_settings_key, cap_settings_key,
 };
 pub use usage_history::{
     DayUsage, GroupCost, HOUR_MS, HourRow, ModelRow, Replace, Rollup, SETTLED_MS, SwitchRow,
@@ -844,12 +844,17 @@ const V56: &str = memory::world::V56;
 /// 0.5.2 (AJ-E2027, ADR-0039 §3): the one table of schedules
 /// ([`schedules::MIGRATION`]).
 const V57: &str = schedules::MIGRATION;
+/// 0.5.5 J26 (D-171): a limit hit two folders held that no move record
+/// attributes is kept, linked to no Account: `unlinked_at` (epoch ms) on its
+/// rows; `NULL` for every other reading. A columns-only step (H51).
+const V61: &str = "ALTER TABLE quota_samples ADD COLUMN unlinked_at INTEGER;";
 
-/// The runner's list: a version is its index + 1. 0.5's `memory::V54` (the
-/// memory store and the AI log, ADR-0037 §1.7) follows 0.4.6's V53, its L1
-/// pieces in place (`scripts/migration_clash.py`'s `V54_GATE`); V55 is
-/// AJ-E3210's per-App Account; V56 is Bot's world model (AJ-E3832); V57
-/// is the scheduler's table (AJ-E2027); `feed::V58` the feed's (AJ-E3704).
+/// The runner's list: a version is its index + 1. 0.5's `memory::V54` (the memory store and the AI
+/// log, ADR-0037 §1.7) follows 0.4.6's V53, its L1 pieces in place (`scripts/migration_clash.py`'s
+/// `V54_GATE`); V55 is AJ-E3210's per-App Account; V56 is Bot's world model (AJ-E3832); V57 is the
+/// scheduler's table (AJ-E2027); `feed::V58` the feed's (AJ-E3704); `memory::V59` Bot's runs;
+/// `memory::V60` Bot's reports and the observations it learns from (ADR-0042 §8); V61 the
+/// limit hits linked to no Account (D-171).
 const MIGRATIONS: &[&str] = &[
     V1,
     V2,
@@ -909,6 +914,9 @@ const MIGRATIONS: &[&str] = &[
     V56,
     V57,
     feed::V58,
+    memory::V59,
+    memory::V60,
+    V61,
 ];
 
 /// Owner-only (`0600`) on Unix: AI Juggler's data and its copies are no one

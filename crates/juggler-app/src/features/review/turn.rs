@@ -390,6 +390,9 @@ pub struct TurnRead {
     pub reply: Option<String>,
     /// Its calls, from their results.
     pub runs: Runs,
+    /// 0.5.5 J18: the tool stopped it at a limit (its last agent turn's
+    /// stop): it has no reply then, only the stop.
+    pub limit: Option<crate::features::conversations::feed::dto::TurnLimitInfo>,
 }
 
 /// Reads the turn that ended by `until` (the last one when `None`).
@@ -473,10 +476,12 @@ pub fn ends_in(turns: &[TurnInfo]) -> Vec<TurnEnd> {
             start,
             end,
             last: end + 1 == turns.len(),
-            on_words: turns[end]
-                .blocks
-                .last()
-                .is_some_and(|block| block.kind == "text" && !block.text.trim().is_empty()),
+            // J18: a turn the tool stopped at a limit ended there too.
+            on_words: turns[end].limit.is_some()
+                || turns[end]
+                    .blocks
+                    .last()
+                    .is_some_and(|block| block.kind == "text" && !block.text.trim().is_empty()),
         });
     }
     out
@@ -506,10 +511,12 @@ pub fn read_in(turns: &[TurnInfo], start: Option<usize>, end: usize) -> TurnRead
         .iter()
         .rev()
         .find(|block| block.kind == "text" && block.final_answer);
+    // J18: a turn the tool stopped at a limit has no reply: the words
+    // before the stop were said on the way, not as the turn's answer.
     let reply = marked
         .or_else(|| last.blocks.last().filter(|block| block.kind == "text"))
         .map(|block| block.text.trim().to_owned())
-        .filter(|text| !text.is_empty());
+        .filter(|text| !text.is_empty() && last.limit.is_none());
     let opening = turns
         .iter()
         .position(asked)
@@ -521,6 +528,7 @@ pub fn read_in(turns: &[TurnInfo], start: Option<usize>, end: usize) -> TurnRead
         messages,
         reply,
         runs: runs_of(&agent),
+        limit: last.limit.clone(),
     }
 }
 

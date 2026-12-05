@@ -5,8 +5,11 @@
 import { call, liveBackend as hasBackend } from "./transport";
 import type { HandoverSummaryInfo } from "../../types/generated/HandoverSummaryInfo";
 import type { LaunchResult } from "../../types/generated/LaunchResult";
+import type { Page } from "../../types/generated/Page";
+import type { PageRequest } from "../../types/generated/PageRequest";
 import type { SavedHandoverInfo } from "../../types/generated/SavedHandoverInfo";
 import { previewHooks } from "../preview-hooks";
+import { previewPage } from "../preview-page";
 import { noteSwitchTargets } from "../switch-not-yet";
 
 /** AJ-E209: one ranked, badged switch destination (the handover
@@ -109,16 +112,14 @@ export interface WorkGraphData {
   hop_note?: string | null;
 }
 
-/** AJ-E209 Req.4: the per-Work Switch Graph timelines for one
- * project. Read-only. */
-export async function switchGraphOverview(projectId: string): Promise<WorkGraphData[]> {
+/** AJ-E209 Req.4: a page of the per-Work Switch Graph timelines for
+ * one project, newest first (0.5.5 J20, U7). Read-only. */
+export async function switchGraphOverview(projectId: string, page: PageRequest | null = null): Promise<Page<WorkGraphData>> {
   if (!hasBackend) {
-    return (
-      (window as unknown as { __AIJ_SWITCH_GRAPH__?: WorkGraphData[] })
-        .__AIJ_SWITCH_GRAPH__ ?? previewHooks().switching.DEFAULT_SWITCH_GRAPH
-    );
+    const all = (window as unknown as { __AIJ_SWITCH_GRAPH__?: WorkGraphData[] }).__AIJ_SWITCH_GRAPH__ ?? previewHooks().switching.DEFAULT_SWITCH_GRAPH;
+    return previewPage(all, page, "w");
   }
-  return call("switch_graph_overview", { projectId });
+  return call("switch_graph_overview", { projectId, page });
 }
 
 /** AJ-E209 Req.5: resumes an epoch's native session (the graph's

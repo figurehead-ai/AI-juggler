@@ -76,6 +76,32 @@ case "$lab" in
   *) echo "lab-scenario: $lab isn't a lab (under /tmp, named aij-lab…) — refusing" >&2; exit 1 ;;
 esac
 data="$lab/Library/Application Support/AI Juggler Dev"
+# 0.5.5 J1: a lab-owned Dev copy signed again, as build_dev_app.sh lab
+# signs its copy: each helper that doesn't verify by its own recipe (the
+# agent bridge as the app's edition's identifier; the AI helpers with
+# their runtime and entitlements), then the app sealed over them without
+# --deep, verified strictly and each helper checked.
+sign_lab_copy() {
+  local app="$1" macos="$1/Contents/MacOS"
+  # shellcheck source=scripts/helper_identity.sh
+  . "$root/scripts/helper_identity.sh"
+  local agent
+  agent="$(helper_identifier_for_app "$app" agent)" || return 1
+  if [ -e "$macos/juggler-agent" ] && ! codesign --verify --strict "$macos/juggler-agent" 2>/dev/null; then
+    codesign --force --sign - --identifier "$agent" "$macos/juggler-agent" 2>/dev/null || return 1
+  fi
+  if [ -e "$macos/juggler-apple-ai" ] && ! codesign --verify --strict "$macos/juggler-apple-ai" 2>/dev/null; then
+    "$root/scripts/build_apple_ai_helper.sh" sign "$macos/juggler-apple-ai" >/dev/null || return 1
+  fi
+  if [ -e "$macos/juggler-local-ai" ] && ! codesign --verify --strict "$macos/juggler-local-ai" 2>/dev/null; then
+    "$root/scripts/build_local_ai_helper.sh" sign "$macos/juggler-local-ai" >/dev/null || return 1
+  fi
+  codesign --force --sign - "$app" >/dev/null 2>&1 || return 1
+  codesign --verify --strict --deep "$app" || return 1
+  [ ! -e "$macos/juggler-apple-ai" ] || "$root/scripts/build_apple_ai_helper.sh" check "$macos/juggler-apple-ai" "$app" >/dev/null || return 1
+  [ ! -e "$macos/juggler-local-ai" ] || "$root/scripts/build_local_ai_helper.sh" check "$macos/juggler-local-ai" "$app" >/dev/null || return 1
+  [ ! -e "$macos/juggler-agent" ] || codesign --verify --strict -R="identifier \"$agent\"" "$macos/juggler-agent" || return 1
+}
 # The scenario's own switches (`lab_sign_ins`), read from its seed.
 lab_sign_ins=0
 python3 -I "$root/scripts/qa/scenario.py" seed "$id" 2>/dev/null | grep -q '"lab_sign_ins": true' && lab_sign_ins=1
@@ -209,11 +235,21 @@ json.dump(seed, open(path, "w"), indent=2)' "$lab/scenario-seed.json" "$hermes"
     # A bundle whose signature doesn't hold (a debug build's linker-only
     # signature: "code has no resources but signature indicates they must be
     # present") is what made macOS call a replica app damaged and offer the
-    # Trash (2026-11-13): signed ad hoc as a whole, then verified strictly,
+    # Trash (2026-11-13): signed ad hoc again, then verified strictly,
     # before it runs. Launched only by its binary, never through `open`.
+    # 0.5.5 J1: only a bundle the lab owns (under its HOME or the lab's Dev
+    # place) is signed again, never a shared one in place (a CI release
+    # candidate's linker-only signature fails --strict, and `--deep` over
+    # it stripped juggler-apple-ai's sandbox and runtime for every later
+    # walk). And never with --deep: each helper that doesn't verify is
+    # signed as build_dev_app.sh lab signs it (its own identifier, runtime
+    # and entitlements), then the app is sealed over them.
     if ! codesign --verify --strict "$app" 2>/dev/null; then
-      codesign --force --deep --sign - "$app" >/dev/null 2>&1 || true
-      codesign --verify --strict "$app" || { echo "lab-scenario: $app doesn't verify after an ad-hoc signature" >&2; exit 1; }
+      if ! python3 -I "$root/scripts/qa/lab_dev_place.py" owns "$lab" "$app"; then
+        echo "lab-scenario: $app doesn't verify (codesign --verify --strict) and isn't the lab's to sign: build the lab's own copy with scripts/build_dev_app.sh lab, or copy the bundle into $(dirname "$(python3 -I "$root/scripts/qa/lab_dev_place.py" path)") and set AIJ_DEV_APP to the copy" >&2
+        exit 1
+      fi
+      sign_lab_copy "$app" || { echo "lab-scenario: $app doesn't verify after signing the lab's copy" >&2; exit 1; }
     fi
     # Its own HOME: the data folder, the vendors' folders and the sign-ins are the lab's;
     # its tools are the lab's stand-ins when `setup` put them there. 0.4.9:

@@ -78,7 +78,7 @@ export function ScopeSheet({ pool, projects, open, onClose }: { pool: PoolInfo; 
               value={null}
               size="sm"
               placeholder="+ Add a project"
-              groups={[{ label: "Open now", values: addable.filter((one) => open.has(one.id)).map((one) => one.id) }]}
+              groups={[{ label: "Running", values: addable.filter((one) => open.has(one.id)).map((one) => one.id) }]}
               allHeading="All projects"
               searchLabel="Search projects"
               options={[...projectChoices(addable).map((one) => ({ ...one, icon: IconProjects })), ...(picked.includes(null) ? [] : [{ value: "__none", label: "Sessions with no project", icon: IconSessions }])]}

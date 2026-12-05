@@ -191,6 +191,8 @@ PairingStateInfo.expires_at_ms                     # ms epoch, < 2^53 until year
 ParkedInfo.parked_at_ms                            # ms epoch, < 2^53 until year 287396
 ParkedInfo.resets_at_ms                            # ms epoch, < 2^53 until year 287396
 PauseInfo.at_ms                                    # ms epoch, < 2^53 until year 287396
+PausedInfo.at_ms                                   # ms epoch, < 2^53 until year 287396
+PausedInfo.resets_at_ms                            # ms epoch, < 2^53 until year 287396
 PendingInfo.at_ms                                  # ms epoch, < 2^53 until year 287396
 PoolCanvasInfo.since_ms                            # ms epoch, < 2^53 until year 287396
 PoolRuleInfo.joined_at                             # ms epoch, < 2^53 until year 287396
@@ -361,7 +363,10 @@ TurnBlockInfo.at_ms                                # ms epoch, < 2^53 until year
 TurnCallInfo.at_ms                                 # ms epoch, < 2^53 until year 287396
 TurnInfo.at_ms                                     # ms epoch, < 2^53 until year 287396
 TurnInfo.offset                                    # a transcript offset (lines/bytes), < 2^53
+TurnLimitInfo.resets_at_ms                         # ms epoch, < 2^53 until year 287396
 TurnOnInfo.at_ms                                   # ms epoch, < 2^53 until year 287396
+UnlinkedHitInfo.at_ms                              # ms epoch, < 2^53 until year 287396
+UnlinkedHitInfo.resets_at_ms                       # ms epoch, < 2^53 until year 287396
 UpdateStatusInfo.checked_at_ms                     # ms epoch, < 2^53 until year 287396
 UsageAccountCostInfo.cache                         # tokens, < 2^53 is 9e15 tokens
 UsageAccountCostInfo.io                            # tokens, < 2^53 is 9e15 tokens
@@ -414,6 +419,7 @@ command conversations_call_detail(result_line)     # a transcript offset (lines/
 command conversations_call_detail(subscription)    # in-process counter, fetch_add from 0/1: one per event, never near 2^53
 command conversations_earlier(before)              # a transcript offset (lines/bytes), < 2^53
 command conversations_earlier(subscription)        # in-process counter, fetch_add from 0/1: one per event, never near 2^53
+command instance_replay_page(before)                # a transcript offset (lines/bytes), < 2^53
 command conversations_image(line)                 # a transcript offset (lines/bytes), < 2^53
 command conversations_image(subscription)         # in-process counter, fetch_add from 0/1: one per event, never near 2^53
 command conversations_image_save(line)            # a transcript offset (lines/bytes), < 2^53
@@ -463,7 +469,6 @@ BotRowInfo.resets_at_ms                            # ms epoch, < 2^53 until year
 BotRowInfo.started_ms                              # ms epoch, < 2^53 until year 287396
 BotTopicInfo.started_ms                            # ms epoch, < 2^53 until year 287396
 BotTurnInfo.at_ms                                  # ms epoch, < 2^53 until year 287396
-command bot_page(before_ms)                        # ms epoch, < 2^53 until year 287396
 MoveProgressInfo.done                              # a move's bytes (or steps) so far, < 2^53 (9 PB); 0.4.9's move progress
 MoveProgressInfo.total                             # a move's total bytes (or steps), < 2^53 (9 PB); 0.4.9's move progress
 AiEngineStatusInfo.started_ms                     # ms epoch, < 2^53 until year 287396 (AJ-E3825)
@@ -487,3 +492,8 @@ command conversations_find(before)                 # a transcript offset (lines/
 command conversations_find(subscription)           # in-process counter, fetch_add from 0/1: one per event, never near 2^53 (AJ-E3402)
 AiBrokerRunInfo.since_ms                           # ms epoch, < 2^53 until year 287396 (AJ-E3835)
 AiBrokerWaitInfo.since_ms                          # ms epoch, < 2^53 until year 287396 (AJ-E3835)
+BotReportInfo.window_start_ms                      # ms epoch, < 2^53 until year 287396 (ADR-0042)
+BotReportInfo.window_end_ms                        # ms epoch, < 2^53 until year 287396 (ADR-0042)
+NeedLine.at_ms                                     # ms epoch, < 2^53 until year 287396 (ADR-0042)
+ObservedItemInfo.at_ms                             # ms epoch, < 2^53 until year 287396 (ADR-0042)
+BotJobInfo.started_ms                              # ms epoch, < 2^53 until year 287396 (AJ-E3836 step 19)

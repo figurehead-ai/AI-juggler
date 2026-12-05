@@ -31,7 +31,7 @@ import type { InstanceInfo } from "../types/generated/InstanceInfo";
 import type { ProjectInfo } from "../types/generated/ProjectInfo";
 import type { ConversationInfo } from "../lib/ipc/conversations";
 import { sessionsCounts, sessionsPage, type SessionRowInfo, type SessionsCountsInfo, type SessionsQuery } from "../lib/ipc/sessions";
-import { pageOf, refreshPaged, usePagedList, type PageRequest } from "../lib/paged";
+import { pageOf, refreshPaged, useWindowedPages, type PageRequest } from "../lib/paged";
 import { PagedList } from "../components/PagedList";
 import type { ActionHost } from "../lib/actions";
 
@@ -291,7 +291,7 @@ export function PagedSessions({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [live, listKey],
   );
-  const read = usePagedList<SessionRowInfo>(listKey, fetchPage, {
+  const read = useWindowedPages<SessionRowInfo>(listKey, fetchPage, {
     keyOf: (info) => info.key,
     seed: live ? undefined : (size) => pageOf(local().map(infoOfRow), { cursor: null, limit: size }),
   });

@@ -2,9 +2,10 @@
  * AJ-E3402 — find in a conversation (⌘F): the whole conversation is
  * searched on the backend (`conversations_find`, newest first, a bounded
  * read at a time, asked again from where it stopped), not only the turns
- * loaded; going to a match pages earlier turns in through the
- * conversation store until its turn is shown, opens a fold that holds
- * it, marks it and scrolls it to the middle. Matches are numbered newest
+ * loaded; going to a match reads the turns around it through the
+ * conversation store (0.5.5 J20: a page at a time, the pages furthest
+ * from it let go, never every page read), draws its turn, opens a fold
+ * that holds it, marks it and scrolls it to the middle. Matches are numbered newest
  * first: Enter goes to the next older one, Shift+Enter back.
  *
  * ⌘F reaches the conversation whose card holds the focus, else the only
@@ -12,14 +13,12 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { conversationsFind, type FindHitInfo } from "../../lib/ipc/conversations";
-import { showEarlier, stateOf } from "../../lib/conversation-store";
-import type { FeedState } from "../../lib/conversation-feed-state";
+import { reach, stateOf } from "../../lib/conversation-store";
+import { outsideKept, type FeedState } from "../../lib/conversation-feed-state";
 import { matchesIn, needleOf, paint, revealIn, scrollToMatch, unpaint } from "./find-text";
 
 /** How much of the transcript is read before "Search further back". */
 const AUTO_BYTES = 256 * 1024 * 1024;
-/** Earlier pages read at most to reach one match. */
-const PAGES_MAX = 400;
 /** Typing settles this long before a find starts. */
 const SETTLE_MS = 150;
 
@@ -82,6 +81,7 @@ export function useConversationFind({
   card,
   scroller,
   enabled,
+  reveal,
 }: {
   /** The conversation store's key for these turns. */
   feedKey: string | null;
@@ -92,6 +92,8 @@ export function useConversationFind({
   scroller: RefObject<HTMLElement | null>;
   /** Something to search (shown turns of a followed read). */
   enabled: boolean;
+  /** J20: draws a turn by its id (the list mounts only the turns in view). */
+  reveal?: RefObject<((id: string) => void) | null>;
 }): ConversationFind {
   const [open, setOpen] = useState(false);
   const [query, setQueryState] = useState("");
@@ -171,19 +173,16 @@ export function useConversationFind({
     if (!shown || !target || !needle || !feedKey) return;
     const mine = ++going.current;
     void (async () => {
-      for (let page = 0; page < PAGES_MAX; page += 1) {
-        const now = stateOf(feedKey);
-        if (now.earlier === null || (now.turns[0] && now.turns[0].offset <= target.offset)) break;
+      if (outsideKept(stateOf(feedKey), target.offset)) {
         setPaging(true);
-        await showEarlier(feedKey);
-        const after = stateOf(feedKey);
+        await reach(feedKey, target.offset, () => mine === going.current);
         if (mine !== going.current) return;
-        if (after.earlier === now.earlier && after.turns.length === now.turns.length) break;
       }
       setPaging(false);
       await nextFrame();
       if (mine !== going.current) return;
-      const turns = stateOf(feedKey).turns;
+      const now = stateOf(feedKey);
+      const turns = [...now.turns, ...now.tail];
       let at = -1;
       turns.forEach((one, n) => {
         if (one.offset <= target.offset) at = n;
@@ -192,6 +191,13 @@ export function useConversationFind({
       const root = card.current;
       if (!turn || !root) return;
       const nextStart = turns[at + 1]?.offset ?? Number.POSITIVE_INFINITY;
+      // J20: its turn drawn first (only the turns in view are mounted).
+      if (!root.querySelector(turnSelector(turn.id)) && reveal?.current) {
+        reveal.current(turn.id);
+        await nextFrame();
+        await nextFrame();
+        if (mine !== going.current) return;
+      }
       const element = root.querySelector(turnSelector(turn.id));
       if (!element) return;
       const inTurn = hits.filter((hit) => hit.offset >= turn.offset && hit.offset < nextStart);
@@ -222,7 +228,7 @@ export function useConversationFind({
       if (scroller.current && shownAt.current !== where) scrollToMatch(scroller.current, current ?? element);
       shownAt.current = where;
     })();
-  }, [shown, index, occurrences, hits, query, feedKey, card, scroller]);
+  }, [shown, index, occurrences, hits, query, feedKey, card, scroller, reveal]);
 
   // Said at once as it's typed: what is shown is no longer this query's.
   const setQuery = (next: string) => {

@@ -85,9 +85,11 @@
 //!     `a_restore_drops_the_forgotten_and_keeps_no_copy_holding_it`.
 
 pub mod backup;
+pub mod bot_jobs;
 pub mod chat;
 mod erase;
 pub mod log;
+pub mod reports;
 mod retrieval;
 pub mod schema;
 mod secure;
@@ -98,9 +100,11 @@ pub mod world;
 #[cfg(test)]
 mod tests;
 
+pub use bot_jobs::MIGRATION as V59;
 pub use chat::{ChatCount, ChatHistory, ChatPage, Cleared, NewTurn, Topic, Turn};
 pub use erase::NEUTRAL_TITLE;
 pub use log::{Actor, AiLog, Event, NewEvent, NewSidecar, Sidecar, Stream};
+pub use reports::MIGRATION as V60;
 pub use retrieval::{KeywordRetriever, RecallQuery, RecallReason, Recalled, Retriever, fts_query};
 pub use schema::{V54, installed};
 pub use secure::retry_pending_fold;

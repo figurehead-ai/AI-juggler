@@ -8,9 +8,9 @@ use std::cell::Cell;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use crate::features::ai::broker::{AiRequest, Work, lane_of};
+use crate::features::ai::broker::{AiRequest, Lane, Work, lane_of};
 use crate::features::ai::dto::AiJob;
-use crate::features::ai::engine::{Request, Stop};
+use crate::features::ai::engine::{Request, Stop, ToolProtocol};
 use crate::features::ai::run::{self, AiEngineStatusInfo, AiFailure, Generated};
 use crate::features::ai::service::Service;
 use crate::state::AppState;
@@ -26,7 +26,59 @@ pub trait BotModel {
     ///
     /// The [`AiFailure`], logged by kind.
     fn generate(&self, request: &Request, stop: &Stop) -> Result<Generated, AiFailure>;
+
+    /// ADR-0040 §1: one agent step in `lane` (a sub-agent's in lane 2, a
+    /// background job's in lane 4); `None` keeps the question's own rule
+    /// (its first generation in lane 1, the rest in lane 2).
+    ///
+    /// # Errors
+    ///
+    /// As [`BotModel::generate`].
+    fn generate_in(
+        &self,
+        request: &Request,
+        stop: &Stop,
+        lane: Option<Lane>,
+    ) -> Result<Generated, AiFailure> {
+        let _ = lane;
+        self.generate(request, stop)
+    }
+
+    /// ADR-0040 §4.2: how this model's agent steps are offered tools (the
+    /// `models` entry's `tools`): JSON unless the real-model gate set
+    /// native for it. An engine that can't take native tools ignores the
+    /// offer and answers the step's guided output instead.
+    fn tool_protocol(&self) -> ToolProtocol {
+        ToolProtocol::Json
+    }
+
+    /// ADR-0040 §8: the engine runs the agent loop's guided steps (every
+    /// engine with guided output can). One that can't answers single-shot,
+    /// as does a window under 4,096 tokens (no `BotStep` row fits).
+    fn runs_steps(&self) -> bool {
+        false
+    }
 }
+
+/// A model that wraps another (`self.$inner`) answers as it does on the
+/// engine: its status, how its steps are offered tools and whether it runs
+/// them; only its generations are its own.
+macro_rules! inner_model_answers {
+    ($inner:ident) => {
+        fn status(&self) -> crate::features::ai::run::AiEngineStatusInfo {
+            self.$inner.status()
+        }
+
+        fn tool_protocol(&self) -> crate::features::ai::engine::ToolProtocol {
+            self.$inner.tool_protocol()
+        }
+
+        fn runs_steps(&self) -> bool {
+            self.$inner.runs_steps()
+        }
+    };
+}
+pub(crate) use inner_model_answers;
 
 /// The app's model: Bot's job through `service`'s broker, for one
 /// question.
@@ -63,11 +115,31 @@ impl BotModel for Live<'_> {
     }
 
     fn generate(&self, request: &Request, stop: &Stop) -> Result<Generated, AiFailure> {
+        self.generate_in(request, stop, None)
+    }
+
+    fn tool_protocol(&self) -> ToolProtocol {
+        crate::features::ai::service::route_on(self.service, self.state, AiJob::Bot.job())
+            .map_or(ToolProtocol::Planned, |routed| routed.tools)
+    }
+
+    /// Both engines AI Juggler runs (Apple's model, the local helper) hold
+    /// a generation to a guided shape.
+    fn runs_steps(&self) -> bool {
+        true
+    }
+
+    fn generate_in(
+        &self,
+        request: &Request,
+        stop: &Stop,
+        lane: Option<Lane>,
+    ) -> Result<Generated, AiFailure> {
         self.service.ensure_probed(&self.state.data_dir);
         let asked_before = self.steps.get();
         self.steps.set(asked_before.saturating_add(1));
         let asked = AiRequest::new(AiJob::Bot, Work::Generate(request.clone()), stop.deadline())
-            .in_lane(lane_of(AiJob::Bot, asked_before))
+            .in_lane(lane.unwrap_or_else(|| lane_of(AiJob::Bot, asked_before)))
             .owned_by(&self.owner);
         self.service
             .client(self.state)
@@ -107,6 +179,7 @@ pub fn ask_for_check(
             question: question.to_owned(),
             scope: None,
             again: None,
+            refs: Vec::new(),
         },
         &live,
     )?;

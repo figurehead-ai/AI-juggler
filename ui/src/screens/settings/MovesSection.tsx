@@ -47,13 +47,13 @@ function KeepRow({ onChange }: { onChange: () => void }): JSX.Element {
 }
 
 export function MovesSection(): JSX.Element | null {
-  const [moves, reload] = useMoves();
+  const [moves, reload, list] = useMoves();
   if (!moves || moves.length === 0) return null;
   return (
     <PaneSection id="moves" title="Moves" footer="Each conversation moved to another App. Undo puts one back; Finish completes one AI Juggler stopped part way.">
       <KeepRow onChange={reload} />
       <li className="list-none">
-        <MovesPanel moves={moves} onChanged={reload} />
+        <MovesPanel moves={moves} onChanged={reload} list={list} />
       </li>
     </PaneSection>
   );

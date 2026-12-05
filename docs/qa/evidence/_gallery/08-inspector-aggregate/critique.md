@@ -1,4 +1,4 @@
-<!-- captures: f4cd6bac2bed -->
+<!-- captures: 62417e20e800 -->
 # 08-inspector-aggregate: an account's overview (limits and usage), a signed-out account, and a project's overview
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design fixes.
@@ -43,3 +43,11 @@ Re-captured (three states); opened at full size: project-overview-1440x900 and a
 Lowest: 3, each line under 4 logged (F76); the rest 4 or 5. After F76: lowest 4.
 
 **Fixed after the critique (F76), re-captured (the three states; opened project-overview-1440x900):** the project header's "1 stuck" is amber words on the grey neutral pill, beside "1 failed" (red tint) and "2 working" (teal tint); no amber fill behind words. Line 7 3 → 4; lowest now 4.
+
+## 0.5.5 round (2026-12-04)
+
+Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; the coordinator checked each one by eye, and Opus opened old, new and diff side by side for its most-changed captures.
+
+**What changed.** The app page's tab row and a few row details moved by a pixel or two; the signed-out banner, Open now, Last used and Projects read as before.
+
+Scores stand.

@@ -73,7 +73,7 @@ const WIZARD: PreflightInfoData = {
   fidelity_words: "Same conversation, another app",
   door: "wizard",
   wizard_steps: ["Target", "What's carried", "Confirm"],
-  wizard_reasons: ["This switch is in beta: AI Juggler is still testing it with these tools."],
+  wizard_reasons: ["This switch is in beta with these tools."],
   usual_account: false,
   carry: {
     carried: ["The whole conversation"],
@@ -273,8 +273,10 @@ describe("AJ-E2108 a session another app runs", () => {
     const view = mount(OUTSIDE, vi.fn());
     await waitFor(() => expect(view.getByTestId("switch-oneclick")).toBeTruthy());
     expect(view.getByTestId("switch-outside").textContent).toBe("The original stays open in Claude, untouched. It continues in a terminal (CLI).");
-    // 0.3.5: the button says where it goes on, Desktop or CLI.
-    expect(view.getByTestId("switch-confirm").textContent).toBe("Switch to CLI");
+    // J36 (DLG-11): the button names the target the title names; where it
+    // continues is said above.
+    expect(view.getByTestId("switch-title").textContent).toBe("Switch to Personal");
+    expect(view.getByTestId("switch-confirm").textContent).toBe("Switch to Personal");
     expect(view.queryByRole("radio", { name: /Stop it now/ })).toBeNull();
   });
 

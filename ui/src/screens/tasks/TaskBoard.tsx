@@ -6,7 +6,8 @@
  */
 import { useMemo, type JSX, type KeyboardEvent } from "react";
 import { Button } from "../../components/primitives";
-import { usePagedList } from "../../lib/paged";
+import { useWindowedPages } from "../../lib/paged";
+import { WindowedRows } from "../../components/WindowedRows";
 import { usePagedState } from "../../lib/paged-state";
 import { LoadingState } from "../../components/LoadingState";
 import { tasksAcross, type TaskBoardRow, type TasksFilterInput } from "../../lib/ipc/tasks-across";
@@ -76,7 +77,7 @@ function Skeleton({ rows }: { rows: number }): JSX.Element {
 }
 
 function Column({ status, count, needs, ...shared }: Shared & { status: string; count: number | null; needs: ReadonlyMap<string, CardNeed> }): JSX.Element {
-  const list = usePagedList(`tasks-across:${status}:${shared.filterKey}`, (page) => tasksAcross({ ...shared.filter, status }, page), { pageSize: COLUMN_PAGE, keyOf: (row) => row.task.id });
+  const list = useWindowedPages(`tasks-across:${status}:${shared.filterKey}`, (page) => tasksAcross({ ...shared.filter, status }, page), { pageSize: COLUMN_PAGE, keyOf: (row) => row.task.id });
   const id = `tasks-column-${status}`;
   // AJ-E1552: its skeleton only while its first page is read.
   const shown = usePagedState(list, `the ${STATUS_WORDS[status]!.toLowerCase()} tasks`);
@@ -108,10 +109,19 @@ function Column({ status, count, needs, ...shared }: Shared & { status: string; 
         }
         onRetry={list.refresh}
       >
-        <ul className="flex flex-col gap-2" aria-label={STATUS_WORDS[status]}>
-          {list.items.map((row) => (
+        {/* J20 (W9): only the cards around the view are drawn, at most 10 pages kept. */}
+        <WindowedRows
+          list={list}
+          keyOf={(row) => row.task.id}
+          rowHeight={88}
+          gap={8}
+          auto={false}
+          className="flex flex-col gap-2"
+          label={STATUS_WORDS[status]}
+          render={(row, rowKey) => (
             <TaskCard
-              key={row.task.id}
+              key={rowKey}
+              rowKey={rowKey}
               row={row}
               projectName={shared.projectName(row.project_id)}
               selected={shared.open?.id === row.task.id}
@@ -122,8 +132,8 @@ function Column({ status, count, needs, ...shared }: Shared & { status: string; 
               onOpenTask={(id) => shared.onOpen({ id, projectId: row.project_id })}
               onOpenProject={shared.onOpenProject}
             />
-          ))}
-        </ul>
+          )}
+        />
       </LoadingState>
       {list.hasMore && (
         <Button size="sm" variant="ghost" onClick={list.loadMore} disabled={list.loadingMore} className="self-start">
@@ -166,7 +176,7 @@ export function Board({ counts, narrow, more = [], ...shared }: Shared & { count
 
 /** The plan: each pool's tree, the pools in the order their items come. */
 export function Plan({ now, ...shared }: Shared & { now: number }): JSX.Element {
-  const list = usePagedList(`tasks-across-plan:${shared.filterKey}`, (page) => tasksAcross({ ...shared.filter, kind: "plan", status: "open" }, page), { pageSize: PLAN_PAGE, keyOf: (row) => row.task.id });
+  const list = useWindowedPages(`tasks-across-plan:${shared.filterKey}`, (page) => tasksAcross({ ...shared.filter, kind: "plan", status: "open" }, page), { pageSize: PLAN_PAGE, keyOf: (row) => row.task.id });
   const pools = useMemo(() => {
     const byPool = new Map<string, TaskBoardRow[]>();
     for (const row of list.items) byPool.set(row.task.pool_id, [...(byPool.get(row.task.pool_id) ?? []), row]);

@@ -6,7 +6,8 @@
  */
 import { useState, type JSX, type ReactNode, type SVGProps } from "react";
 import type { PreflightInfoData } from "../../lib/ipc/switch-preflight";
-import { cliAppName, sessionAppName } from "../../lib/app-name";
+import type { MoveOfferInfo } from "../../lib/ipc/switch-move";
+import { appShortOf, cliAppName, sessionAppName } from "../../lib/app-name";
 import { IconProfiles, IconStateHandover } from "../icons";
 import { LogoTile, ToolLogo } from "../ToolLogo";
 import { toolSpec } from "../../lib/tools";
@@ -92,19 +93,50 @@ function sourceSideOf(preflight: PreflightInfoData | null): { sourceTool: string
   return { sourceTool, sourceDesktop, sourceHost: sourceDesktop && sourceId ? sourceId.split(":")[1] : undefined, fromName };
 }
 
+/** The two Apps by name ("Claude app · Work"), where a Move offer names
+ * both (it lists the one the conversation is on, then the other); else
+ * the switch's own labels. */
+export function placeNames(offer: Pick<MoveOfferInfo, "restarts">, source: string, target: string): { from: string; to: string } {
+  const [from, to] = offer.restarts.length === 2 ? offer.restarts : [];
+  return { from: from ?? source, to: to ?? target };
+}
+
+/** J36 (0.5.5, DLG-11): where a switch goes, named once for the whole
+ * dialog: the App by its full name (the strip's chip, Move's title) and
+ * by its short name, its profile as the rail shortens it (the copy's
+ * title, "Ready to switch to …" and the last button), so the title, the
+ * chip and the button name one target in the same terms. Move names the
+ * App its offer restarts (`moveTo`); a copy the App picked in the list
+ * (AJ-E213): a desktop App's own name, else the tool's CLI App on the
+ * target's folder. Before the check answers, the target alone. */
+export function switchTarget(preflight: Pick<PreflightInfoData, "target_tool" | "destinations"> | null, target: string, destination: Destination, moveTo?: string | null): { app: string; name: string } {
+  const desktop = preflight && destination === "desktop" ? destinationsOf(preflight).desktop : null;
+  const tool = preflight?.target_tool || null;
+  const app = moveTo || desktop?.name || (tool ? cliAppName(tool, target) : target);
+  return { app, name: appShortOf(app) || target };
+}
+
+/** The switch dialog's target (`switchTarget`) and its title: Move's
+ * "Continue on <App>" where moving applies, else "Switch to <name>", as
+ * `FlowHeader` draws it. */
+export function flowTarget(offer: Pick<MoveOfferInfo, "restarts"> | null, preflight: PreflightInfoData | null, target: string, destination: Destination): { app: string; name: string; title: string } {
+  const moveTo = offer && preflight ? placeNames(offer, "", target).to : null;
+  const named = switchTarget(preflight, target, destination, moveTo);
+  return { ...named, title: moveTo ? `Continue on ${named.app}` : `Switch to ${named.name}` };
+}
+
 /** A copy switch's header (the switch's own, where Move doesn't apply):
  * "Switch to Personal", the conversation and the account it is on now,
- * and from → to, the App it continues in: the row picked in the list
- * (AJ-E213). Before the check answers, the target alone. */
+ * and from → to, the App it continues in (`switchTarget`). */
 function CopyHeader({ preflight, target, destination, marks }: { preflight: PreflightInfoData | null; target: string; destination: Destination; marks?: ReactNode }): JSX.Element {
   const desktop = preflight && destination === "desktop" ? destinationsOf(preflight).desktop : null;
   const tool = preflight?.target_tool ?? null;
-  const to = desktop?.name ?? (tool ? cliAppName(tool, target) : target);
+  const { app: to, name } = switchTarget(preflight, target, destination);
   const { sourceTool, sourceDesktop, sourceHost, fromName } = sourceSideOf(preflight);
   return (
     <SwitchHeader
       icon={IconStateHandover}
-      title={`Switch to ${target}`}
+      title={`Switch to ${name}`}
       sub={`${preflight?.source_title ?? "This conversation"} · now on ${fromName}`}
       from={{ name: fromName, logo: sourceTool ? <ToolLogo tool={sourceTool} kind={sourceDesktop ? "desktop" : "cli"} appId={sourceHost} size={24} /> : <LogoTile icon={IconProfiles} size={24} /> }}
       to={{ name: to, logo: tool ? <ToolLogo tool={tool} kind={destination === "desktop" ? "desktop" : "cli"} appId={desktop?.app_id} size={24} /> : <LogoTile icon={IconProfiles} size={24} on /> }}

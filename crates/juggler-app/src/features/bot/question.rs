@@ -5,6 +5,7 @@
 //! "I don't know", never a nearby answer.
 
 use super::dto::{BotLang, BotState, BotUnknown};
+use crate::features::ai::kinds::Kind;
 
 /// What a question asks.
 #[allow(
@@ -52,6 +53,13 @@ pub struct Reading {
     /// AJ-E3829: an Accounts question about usage, answered by code from
     /// the Account rows ([`super::usage`]).
     pub usage: Option<Usage>,
+    /// 0.5.5 J16: it asks how many ("how many accounts are there in
+    /// total?"): the number is code's, from every match
+    /// ([`super::count`]), never the model's.
+    pub count: bool,
+    /// 0.5.5 J21 (J22 §3.2): the kinds it names, by the one kind
+    /// registry, in the order named (empty: none, the look-up's reach).
+    pub asked: Vec<Kind>,
 }
 
 /// AJ-E3829: what an Accounts question asks about their usage.
@@ -69,6 +77,10 @@ pub enum Usage {
 }
 
 /// The kinds of record named.
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "each says whether the question names one kind of record"
+)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Kinds {
     /// Sessions (agents).
@@ -77,6 +89,8 @@ pub struct Kinds {
     pub tasks: bool,
     /// Accounts, usage and runway.
     pub accounts: bool,
+    /// 0.5.5 J21: pools, their own kind (their tasks with them).
+    pub pools: bool,
 }
 
 impl Kinds {
@@ -84,7 +98,7 @@ impl Kinds {
     /// pool" reach).
     #[must_use]
     pub const fn any(self) -> bool {
-        self.sessions || self.tasks || self.accounts
+        self.sessions || self.tasks || self.accounts || self.pools
     }
 }
 
@@ -128,6 +142,39 @@ fn tokens(text: &str) -> Vec<String> {
 }
 
 const GERMAN: &[&str] = &[
+    // J22's follow-up: "Wie viele belegte ports gibt es?", "Wie kann ich
+    // eine Erinnerung setzen?" read as English with only "wie" known.
+    "viele",
+    "wieviele",
+    "gibt",
+    "es",
+    "zeige",
+    "zeig",
+    "meine",
+    "meinen",
+    "mein",
+    "kann",
+    "ich",
+    "eine",
+    "einen",
+    "setzen",
+    "alle",
+    // A German reply's own words (`general::in_german` reads them too).
+    "du",
+    "hast",
+    "deine",
+    "dein",
+    "keine",
+    "kein",
+    "für",
+    "auf",
+    "mit",
+    "von",
+    "dann",
+    "oder",
+    "wähle",
+    "wird",
+    "werden",
     "was",
     "welche",
     "welcher",
@@ -176,6 +223,16 @@ const GERMAN: &[&str] = &[
     "diese",
     "woche",
 ];
+
+/// Whether `word` (lower case) is one of German's own words.
+#[must_use]
+pub fn is_german_word(word: &str) -> bool {
+    (word != "was" && GERMAN.contains(&word))
+        || matches!(
+            word,
+            "sie" | "wurde" | "wurden" | "nach" | "bei" | "eines" | "einem"
+        )
+}
 
 /// The question's language, from its words (German when two or more of
 /// its words are German's own).
@@ -321,6 +378,18 @@ const STOP: &[&str] = &[
     "something",
     "everything",
     "list",
+    // The capability matrix's run (2026-12-03): "Find the session called
+    // web." looked for "find called web", "Zeige meine pools." for "zeige
+    // meine".
+    "find",
+    "called",
+    "named",
+    "zeige",
+    "zeig",
+    "meine",
+    "mein",
+    "liste",
+    "finde",
     "give",
     "get",
     "got",
@@ -443,21 +512,15 @@ const STOP: &[&str] = &[
     "gibt",
 ];
 
-const SESSION_WORDS: &[&str] = &[
-    "session",
-    "sessions",
-    "agent",
-    "agents",
-    "sitzung",
-    "sitzungen",
-    "agenten",
-];
-const TASK_WORDS: &[&str] = &[
-    "task", "tasks", "aufgabe", "aufgaben", "pool", "pools", "ticket", "tickets",
-];
+/// 0.5.5 J21: a kind's words, from the one kind registry
+/// ([`crate::features::ai::kinds`]): "pool" is a pool's, never a task's.
+fn kind_words(kind: Kind) -> &'static [&'static str] {
+    crate::features::ai::kinds::spec(kind).words
+}
+
+/// Words asking about an Account's usage besides its name ("how much
+/// room is left").
 const ACCOUNT_WORDS: &[&str] = &[
-    "account",
-    "accounts",
     "usage",
     "runway",
     "room",
@@ -566,7 +629,49 @@ const STATE_CUES: &[(&[&str], &[BotState])] = &[
     ),
     // 0.5.2 G45: open, between turns (the rail's Idle).
     (&["idle", "inaktiv", "leerlauf"], &[BotState::Idle]),
+    // 0.5.5 (the accuracy round: "which sessions are open right now" and
+    // "which task is ready" matched "open" and "ready" as names): an open
+    // session is one not ended; a ready task is Ready.
+    (
+        &["open", "offen", "offene", "offenen"],
+        &[
+            BotState::Working,
+            BotState::AsksYou,
+            BotState::Stuck,
+            BotState::Limit,
+            BotState::Idle,
+        ],
+    ),
+    (&["ready", "bereit"], &[BotState::Ready]),
 ];
+
+/// 0.5.5: words of an order ("which session started first"), never a
+/// record's name.
+const ORDER_WORDS: &[&str] = &[
+    "first", "earliest", "oldest", "newest", "latest", "recently", "recent", "started", "last",
+    "zuerst", "zuletzt", "neueste", "älteste",
+];
+
+/// A count, or a whole list of one kind (code's, as a count's).
+fn counts(words: &[String], lower: &str, reading: &Reading) -> bool {
+    asks_count(words, lower) || asks_list(words, reading)
+}
+
+/// 0.5.5: "list my pools": a list of a kind, nothing narrowing it, is
+/// code's whole list (the count's), so every one is named and no other
+/// kind is (the round listed tasks for pools, and two of three tasks).
+fn asks_list(words: &[String], reading: &Reading) -> bool {
+    let first = words.first().map(String::as_str);
+    // J22's follow-up: German's "Zeige meine pools." too (answered with
+    // tasks, in English).
+    let lists = matches!(first, Some("list" | "zeige" | "zeig" | "liste"))
+        || (first == Some("show") && words.iter().any(|w| w == "all" || w == "every"));
+    lists
+        && reading.subject.is_empty()
+        && reading.states.is_empty()
+        && reading.when == When::Any
+        && crate::features::ai::kinds::asked(words).len() == 1
+}
 
 /// AJ-E3829: words asking the time or the date.
 const NOW_WORDS: &[&str] = &[
@@ -1059,6 +1164,37 @@ fn read_environment(reading: &mut Reading, words: &[String], text: &str) {
     }
 }
 
+/// 0.5.5 J16: the words of a count ("how many", "in total", "number
+/// of", "wie viele", "Anzahl").
+fn asks_count(words: &[String], lower: &str) -> bool {
+    [
+        "how many",
+        "in total",
+        "number of",
+        "total number",
+        "wie viele",
+        "wieviele",
+        "insgesamt",
+    ]
+    .iter()
+    .any(|phrase| lower.contains(phrase))
+        || ["count my", "count the", "count of", "count all"]
+            .iter()
+            .any(|phrase| lower.contains(phrase))
+        || has(words, &["anzahl", "wieviele"])
+}
+
+/// The kinds of record a question's words name (the kind registry's
+/// words; an Account's usage words too).
+fn kinds_of(words: &[String]) -> Kinds {
+    Kinds {
+        sessions: has(words, kind_words(Kind::Session)),
+        tasks: has(words, kind_words(Kind::Task)),
+        accounts: has(words, kind_words(Kind::Account)) || has(words, ACCOUNT_WORDS),
+        pools: has(words, kind_words(Kind::Pool)),
+    }
+}
+
 /// Reads a question.
 #[must_use]
 pub fn read(text: &str) -> Reading {
@@ -1092,14 +1228,15 @@ pub fn read(text: &str) -> Reading {
     // "needs me" is Home's Needs you; "asks" alone is only asks.
     reading.states = states;
     reading.needs = has(&words, &["needs", "need", "braucht", "brauchen"]);
-    reading.kinds = Kinds {
-        sessions: has(&words, SESSION_WORDS),
-        tasks: has(&words, TASK_WORDS),
-        accounts: has(&words, ACCOUNT_WORDS),
-    };
+    reading.kinds = kinds_of(&words);
+    // 0.5.5 J21 (J22 §3.2): the kinds asked about, read by code first.
+    reading.asked = crate::features::ai::kinds::asked(&words);
     // AJ-E3829: an Accounts question about usage is read by code.
     let lower = text.to_lowercase();
-    let accounts_only = reading.kinds.accounts && !reading.kinds.sessions && !reading.kinds.tasks;
+    let accounts_only = reading.kinds.accounts
+        && !reading.kinds.sessions
+        && !reading.kinds.tasks
+        && !reading.kinds.pools;
     reading.usage = usage(&words, &lower, reading.most_room).filter(|_| accounts_only);
     if reading.usage.is_some() {
         // "running low", "blocked by its limit": the Account's usage, no
@@ -1110,14 +1247,17 @@ pub fn read(text: &str) -> Reading {
     let cue_words: Vec<&str> = STATE_CUES
         .iter()
         .flat_map(|(cues, _)| cues.iter().copied())
-        .chain(SESSION_WORDS.iter().copied())
-        .chain(TASK_WORDS.iter().copied())
+        .chain(kind_words(Kind::Session).iter().copied())
+        .chain(kind_words(Kind::Task).iter().copied())
+        .chain(kind_words(Kind::Pool).iter().copied())
+        .chain(kind_words(Kind::Account).iter().copied())
         .chain(ACCOUNT_WORDS.iter().copied())
         .chain(HELP.iter().copied())
         .chain([
             "tests", "test", "long", "lange", "much", "most", "meisten", "did", "dauer",
             "duration", "else", "sonst",
         ])
+        .chain(ORDER_WORDS.iter().copied())
         .chain(QUESTION_WORDS.iter().copied())
         .chain(USAGE_WORDS.iter().copied())
         .collect();
@@ -1130,6 +1270,7 @@ pub fn read(text: &str) -> Reading {
         .cloned()
         .collect();
     read_environment(&mut reading, &words, text);
+    reading.count = !reading.environment && counts(&words, &lower, &reading);
     let asks_anything = !reading.states.is_empty()
         || reading.kinds.any()
         || reading.when != When::Any
@@ -1167,6 +1308,29 @@ pub fn read(text: &str) -> Reading {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 0.5.5's round: "open" and "ready" are states, an order word is no
+    /// name, and "list my pools" is code's whole list.
+    #[test]
+    fn open_ready_order_and_list_are_read_by_code() {
+        let open = read("which sessions are open right now");
+        assert!(
+            open.states.contains(&BotState::Working) && open.states.contains(&BotState::AsksYou)
+        );
+        assert!(!open.states.contains(&BotState::Ended));
+        assert!(open.subject.is_empty(), "{:?}", open.subject);
+        let ready = read("which task is ready");
+        assert_eq!(ready.states, vec![BotState::Ready]);
+        assert!(ready.subject.is_empty());
+        assert!(read("which session started first").subject.is_empty());
+        assert!(read("list my pools").count);
+        assert!(read("list my tasks").count);
+        assert!(
+            !read("list the tasks in web").count,
+            "narrowed: not the whole list"
+        );
+        assert!(!read("which pools are there").count);
+    }
 
     /// 0.5.2 G16: a question is a follow-up only when its words point back
     /// at the conversation; "3+5" after a question about sessions isn't.

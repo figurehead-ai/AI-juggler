@@ -84,7 +84,7 @@ export function drawnMembers(items: readonly PoolMemberRow[], live: ReadonlyMap<
     .filter(({ row }) => !row.held_by)
     .filter(({ row, session }) => isActiveStatus(session.status) || own(row));
   // AJ-E3008 R2: past GROUP_PAST sessions to draw, a broad member's are its
-  // group node ("N open now · new ones join"), not a node each; only the
+  // group node ("N sessions now · new ones join"), not a node each; only the
   // sessions named on their own, and watched ones, are drawn. F-rc3g-8: the
   // ended ones aren't drawn, so they don't count (88 in a pool, 85 ended,
   // drew none of its 3 open ones: "No one has joined yet").

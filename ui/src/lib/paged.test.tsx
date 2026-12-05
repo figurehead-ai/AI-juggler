@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { forgetPaged, pageOf, prefetchPaged, refreshPaged, rememberedPage, usePagedList, type FetchPage, type PagedList as Paged } from "./paged";
+import { forgetPaged, KEEP_PAGES, pageOf, prefetchPaged, refreshPaged, rememberedPage, usePagedList, type FetchPage, type PagedList as Paged } from "./paged";
 import { PagedList } from "../components/PagedList";
 
 afterEach(() => {
@@ -28,8 +28,8 @@ function backend(all: () => Row[]) {
   return { asked, fetchPage, release };
 }
 
-function Probe({ listKey, fetchPage, pageSize, shared, out }: { listKey: string | null; fetchPage: FetchPage<Row>; pageSize?: number; shared?: boolean; out: { list?: Paged<Row> } }) {
-  out.list = usePagedList(listKey, fetchPage, { pageSize, keyOf: (row) => row.id, shared });
+function Probe({ listKey, fetchPage, pageSize, shared, maxPages, out }: { listKey: string | null; fetchPage: FetchPage<Row>; pageSize?: number; shared?: boolean; maxPages?: number; out: { list?: Paged<Row> } }) {
+  out.list = usePagedList(listKey, fetchPage, { pageSize, keyOf: (row) => row.id, shared, maxPages });
   return null;
 }
 
@@ -179,6 +179,92 @@ describe("usePagedList", () => {
   });
 });
 
+// 0.5.5 J20: a windowed list keeps at most KEEP_PAGES pages; the far ones
+// are let go and read again by cursor; a refresh never shrinks it.
+describe("useWindowedPages (J20)", () => {
+  const Windowed = ({ fetchPage, out }: { fetchPage: FetchPage<Row>; out: { list?: Paged<Row> } }) => <Probe listKey="windowed" fetchPage={fetchPage} pageSize={20} maxPages={KEEP_PAGES} out={out} />;
+
+  it("keeps at most KEEP_PAGES pages, letting go of the ones above, and reads them again by cursor", async () => {
+    const all = rows(1_000);
+    const api = backend(() => all);
+    const out: { list?: Paged<Row> } = {};
+    render(<Windowed fetchPage={api.fetchPage} out={out} />);
+    await api.release();
+    for (let page = 1; page < KEEP_PAGES + 5; page += 1) {
+      act(() => out.list!.loadMore());
+      await api.release();
+    }
+    const list = out.list!;
+    expect(list.pagesKept).toBe(KEEP_PAGES);
+    expect(list.items).toHaveLength(KEEP_PAGES * 20);
+    expect(list.skipped).toBe(5 * 20);
+    expect(list.items[0]!.id).toBe("r100");
+    // Back up: the page let go just above is read again by its cursor,
+    // and the furthest one below is let go instead.
+    act(() => out.list!.loadBefore!());
+    await api.release();
+    expect(out.list!.items[0]!.id).toBe("r80");
+    expect(out.list!.skipped).toBe(80);
+    expect(out.list!.skippedAfter).toBe(20);
+    expect(out.list!.items).toHaveLength(KEEP_PAGES * 20);
+    expect(api.asked[api.asked.length - 1]).toEqual({ cursor: "80", limit: 20 });
+    // Down again: the page let go below comes back from the last kept page.
+    act(() => out.list!.loadMore());
+    await api.release();
+    expect(out.list!.items[out.list!.items.length - 1]!.id).toBe("r299");
+    expect(out.list!.skippedAfter).toBe(0);
+  });
+
+  it("a page read again meets the rows kept even when rows were put in above meanwhile", async () => {
+    let all = rows(400);
+    // The backend's cursors are keyset ones: the last row's key.
+    const keyset: FetchPage<Row> = async (request) => {
+      const start = request.cursor === null ? 0 : all.findIndex((row) => row.id === request.cursor) + 1;
+      const items = all.slice(start, start + (request.limit ?? 50));
+      const last = items[items.length - 1];
+      return { items, next_cursor: last && start + items.length < all.length ? last.id : null, total: all.length };
+    };
+    const api = { ...backend(() => all), fetchPage: keyset };
+    const out: { list?: Paged<Row> } = {};
+    render(<Windowed fetchPage={api.fetchPage} out={out} />);
+    await api.release();
+    for (let page = 1; page < KEEP_PAGES + 1; page += 1) {
+      act(() => out.list!.loadMore());
+      await api.release();
+    }
+    expect(out.list!.items[0]!.id).toBe("r20");
+    // Three rows put in at r10: the page let go (r0–r19) now ends at r16.
+    all = [...all.slice(0, 10), ...rows(3, "x"), ...all.slice(10)];
+    act(() => out.list!.loadBefore!());
+    await api.release();
+    await api.release();
+    const ids = out.list!.items.map((row) => row.id);
+    expect(ids.slice(0, 3)).toEqual(["r0", "r1", "r2"]);
+    expect(ids).toContain("r19");
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it("a refresh reads again the rows shown (past 200), from the first kept page, and never snaps back", async () => {
+    let all = rows(600);
+    const api = backend(() => all);
+    const out: { list?: Paged<Row> } = {};
+    render(<Probe listKey="long" fetchPage={api.fetchPage} pageSize={100} out={out} />);
+    await api.release();
+    for (let page = 1; page < 4; page += 1) {
+      act(() => out.list!.loadMore());
+      await api.release();
+    }
+    expect(out.list!.items).toHaveLength(400);
+    all = [{ id: "new", title: "New" }, ...all];
+    act(() => refreshPaged("long"));
+    await api.release();
+    await api.release();
+    // Before J20 it read 200 again and the list shrank to 200.
+    expect(out.list!.items.length).toBeGreaterThanOrEqual(400);
+    expect(out.list!.items[0]!.id).toBe("new");
+  });
+});
+
 describe("PagedList", () => {
   function List({ fetchPage, listKey = "list" }: { fetchPage: FetchPage<Row>; listKey?: string }) {
     const list = usePagedList(listKey, fetchPage, { keyOf: (row) => row.id });
@@ -210,9 +296,10 @@ describe("PagedList", () => {
     render(<List fetchPage={(request) => api.fetchPage({ ...request, limit: 200 })} />);
     await api.release();
     const drawn = screen.getAllByTestId("row");
-    // jsdom's view is 768 px: 20 rows of 40 px and the overscan, not 200.
+    // jsdom's view is 768 px: 20 rows of 40 px, one view of overscan
+    // below and 6 rows more (J20), not 200.
     expect(drawn.length).toBeGreaterThan(10);
-    expect(drawn.length).toBeLessThan(40);
+    expect(drawn.length).toBeLessThan(60);
     const first = screen.getAllByRole("listitem")[0]!;
     expect(first.getAttribute("aria-setsize")).toBe("200");
     expect(first.getAttribute("aria-posinset")).toBe("1");

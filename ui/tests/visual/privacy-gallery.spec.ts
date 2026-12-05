@@ -1,6 +1,6 @@
 /**
- * AJ-E1518 gallery: the Privacy page (from More; a line opened to its
- * tests; the tools' terms at the end) and the terms line while an account
+ * AJ-E1518 gallery: the Privacy page (from More; the tools' terms at
+ * the end) and the terms line while an account
  * is added. Both themes, axe 0 critical/serious on each.
  */
 import AxeBuilder from "@axe-core/playwright";
@@ -50,15 +50,9 @@ for (const theme of ["dark", "light"] as const) {
     await page.screenshot({ path: resolve(OUT, `page-${theme}.png`) });
     await axeClean(page, "the Privacy page");
 
-    // A line opened: the tests that check it, each linked.
-    const line = page.getByTestId("privacy-claim").filter({ hasText: "no requests to" });
-    await line.getByRole("button", { expanded: false }).click();
-    await expect(line.getByTestId("privacy-tests")).toContainText("only_the_listed_crates_can_reach_the_network");
-    await line.scrollIntoViewIfNeeded();
-    await expect(line.getByTestId("privacy-tests")).toBeInViewport();
-    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
-    await page.screenshot({ path: resolve(OUT, `tests-open-${theme}.png`) });
-    await axeClean(page, "a line opened to its tests");
+    // J38 (D-168): the lines only; no line about tests, no test shown.
+    await expect(page.getByTestId("privacy-page")).not.toContainText(/checked by|\btests?\b/i);
+    await expect(page.getByTestId("privacy-tests")).toHaveCount(0);
 
     // The tools' terms, at the end.
     const terms = page.getByTestId("privacy-terms");

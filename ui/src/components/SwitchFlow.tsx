@@ -21,7 +21,7 @@ import { CarryChoice, useCarryChoice } from "./switch/CarryChoice";
 import { showToast } from "./Toast";
 import { ConfirmBody, SwitchPoolLines, useSealOwed } from "./switch/ConfirmBody";
 import { CarriedStep } from "./switch/CarrySummary";
-import { Checking, FlowHeader, useLastCheck } from "./switch/SwitchHeader";
+import { Checking, FlowHeader, flowTarget, useLastCheck } from "./switch/SwitchHeader";
 import { DoneStep, familyOf, type FamilyMoved } from "./switch/DoneStep";
 import { Executing, OtherStep, risky, TargetStep, useTargetRoom } from "./switch/StepBodies";
 import { keysChoice, KeysQuestion, keysRequired, type KeysAnswer } from "./switch/KeysQuestion";
@@ -92,6 +92,8 @@ export function SwitchFlow({
   // read the stale "confirm" and start another (review of #132).
   const started = useRef(false);
   const shownCheck = useLastCheck(checkOf(phase)); // the header keeps it while the switch runs
+  // J36 (DLG-11): one name for the target: the title, the chip, the button.
+  const named = flowTarget(move.offer, shownCheck, targetLabel, destination);
   const running = phase.kind === "executing" || move.running;
   // Set the moment the switch starts: an Esc before the next render is held too.
   const runningRef = useRef(false);
@@ -210,7 +212,7 @@ export function SwitchFlow({
   const confirmBody = (preflight: PreflightInfoData) => (
     <ConfirmBody
       preflight={preflight}
-      target={targetLabel}
+      target={targetLabel} name={named.name}
       room={room}
       freeze={freeze}
       onFreeze={setFreeze}
@@ -242,8 +244,8 @@ export function SwitchFlow({
       data-testid="switch-confirm"
       aria-keyshortcuts="Enter"
     >
-      {/* 0.3.5: the button says where it goes on: Desktop or CLI (the row picked, AJ-E213). */}
-      {switchLabel(destination, risky(room))}
+      {/* J36: the target the title names (DLG-11). */}
+      {switchLabel(named.name, risky(room))}
     </Button>
   );
   const cancelButton = <CancelButton onClick={cancel} testId="switch-cancel" />;
@@ -300,7 +302,7 @@ export function SwitchFlow({
           return (
             <>
               {cancelButton}
-              {move.moving ? move.button(targetLabel) : switchButton(phase.preflight)}
+              {move.moving ? move.button(named.name) : switchButton(phase.preflight)}
             </>
           );
         }
@@ -351,7 +353,7 @@ export function SwitchFlow({
 
   const shown = move.frame({ body, footer }, targetLabel, holding, cancel, cancelButton, checkOf(phase)?.source_account ?? null); // once Move started, its own screens
   return (
-    <SwitchDialogFrame dialogRef={dialogRef} label={`Switch to ${targetLabel}`} testId="switch-flow" header={header} footer={shown.footer} onClose={running ? null : cancel}>
+    <SwitchDialogFrame dialogRef={dialogRef} label={named.title} testId="switch-flow" header={header} footer={shown.footer} onClose={running ? null : cancel}>
       {shown.body}
     </SwitchDialogFrame>
   );

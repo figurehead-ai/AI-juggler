@@ -683,7 +683,8 @@ fn delivery_waits_for_the_users_click_at_work_together() {
     // The user's Deliver: its next prompt, labelled.
     let recipient = views::thread(&lab.state, &field(&sent, "/thread"), None)
         .unwrap()
-        .messages[0]
+        .messages
+        .items[0]
         .recipients[0]
         .clone();
     assert!(recipient.deliverable, "{recipient:?}");
@@ -1054,6 +1055,7 @@ fn resume_at_the_hop_limit_lets_its_message_wait_as_usual() {
     assert_eq!((page.thread.state.as_str(), page.thread.hop), ("open", 0));
     let copy = &page
         .messages
+        .items
         .iter()
         .find(|m| m.id == chain.third)
         .unwrap()
@@ -1087,6 +1089,7 @@ fn pause_or_stop_at_the_hop_limit_takes_the_ask_off_home_and_deliver_never_reope
         let page = views::thread(&lab.state, &chain.thread, None).unwrap();
         let copy = page
             .messages
+            .items
             .iter()
             .find(|m| m.id == chain.third)
             .unwrap()
@@ -1245,7 +1248,7 @@ fn the_user_writes_with_deliver_and_a_terminal_session_is_never_typed_into() {
         },
     )
     .unwrap();
-    let message = &page.messages[0];
+    let message = &page.messages.items[0];
     assert_eq!(message.from_name, "You");
     let builder_row = message
         .recipients
@@ -1436,7 +1439,7 @@ fn shared_docs_are_redacted_content_addressed_and_only_the_pools() {
     );
     assert!(field(&kept, "/secrets").contains("your choice"));
     let page = messages::docs::list(&lab.state, &lab.pool, None).unwrap();
-    assert_eq!(page.docs.len(), 2);
+    assert_eq!(page.docs.items.len(), 2);
     // Another pool's agent can't read it.
     let other = pools::pool_create_impl(&lab.state, "Elsewhere", None).unwrap();
     let elsewhere = other
@@ -1521,15 +1524,27 @@ fn a_thousand_messages_open_quickly_and_page() {
     }
     let started = Instant::now();
     let page = views::threads(&lab.state, Some(&lab.pool), None, None).unwrap();
-    let thread = views::thread(&lab.state, &page.threads[0].id, None).unwrap();
+    let thread = views::thread(&lab.state, &page.threads.items[0].id, None).unwrap();
     let took = started.elapsed();
     println!("the pool's messages opened in {took:?}");
-    assert_eq!(page.threads.len(), 30);
-    assert!(page.next.is_some(), "paged, never all at once");
-    assert_eq!(thread.messages.len(), 25, "this thread's 25");
+    assert_eq!(page.threads.items.len(), 30);
+    assert!(
+        page.threads.next_cursor.is_some(),
+        "paged, never all at once"
+    );
+    assert_eq!(thread.messages.items.len(), 25, "this thread's 25");
     assert!(took < Duration::from_millis(200), "{took:?}");
-    let rest = views::threads(&lab.state, Some(&lab.pool), None, page.next.as_deref()).unwrap();
-    assert_eq!(rest.threads.len(), 10);
+    let rest = views::threads(
+        &lab.state,
+        Some(&lab.pool),
+        None,
+        Some(&juggler_app::paging::PageRequest {
+            cursor: page.threads.next_cursor.clone(),
+            limit: None,
+        }),
+    )
+    .unwrap();
+    assert_eq!(rest.threads.items.len(), 10);
     let found = views::search(&lab.state, &lab.pool, "update 999").unwrap();
     assert!(found.iter().any(|m| m.body == "update 999"));
 }

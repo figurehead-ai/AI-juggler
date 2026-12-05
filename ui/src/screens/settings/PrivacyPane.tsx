@@ -62,7 +62,7 @@ export function PrivacyPane({ anchor }: { anchor?: string }): JSX.Element {
       <PaneSection
         id="reads"
         title="What AI Juggler reads"
-        footer="All of it on this computer. Every line below names the tests that check it."
+        footer="All of it on this computer."
       >
         <SettingRow icon={IconSessions}
           title="To know what's open"

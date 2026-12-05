@@ -430,6 +430,7 @@ fn the_app_writes_no_task() {
             "tasks_detail",
             "tasks_dismiss",
             "tasks_free",
+            "tasks_history",
             "tasks_list",
             "tasks_look_up",
             "tasks_needs",

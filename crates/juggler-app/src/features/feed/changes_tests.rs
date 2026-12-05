@@ -50,6 +50,7 @@ fn item(session: &str, provider: &str, kind: &str, at_ms: i64) -> FeedItemInfo {
             ..NoticeTarget::default()
         },
         digest: None,
+        report: None,
     }
 }
 

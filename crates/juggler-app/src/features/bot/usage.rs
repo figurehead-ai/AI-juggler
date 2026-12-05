@@ -294,12 +294,47 @@ pub fn account_usage(
                     "AI Juggler weiß noch für kein Konto, wann dieses Fenster zurückgesetzt wird.",
                 );
             }
+            let said: Vec<&str> = resets.iter().map(|(row, _)| row.id.as_str()).collect();
             for (row, window) in resets.into_iter().take(MOST) {
                 add(&mut out, row, &window, false);
+            }
+            // J22's second read ("When does my weekly usage reset?" named
+            // one Account of three): the Accounts without that window say
+            // so, each citing its row.
+            if let Some(name) = asked {
+                without_window(&mut out, &known, &said, name, lang);
             }
         }
     }
     out
+}
+
+/// The Accounts of `known` not in `said`: each one says it has no `name`
+/// window tracked, citing its row.
+fn without_window(
+    out: &mut Verdict,
+    known: &[(&BotRowInfo, BotWindow)],
+    said: &[&str],
+    name: &str,
+    lang: BotLang,
+) {
+    for (row, _) in known
+        .iter()
+        .filter(|(row, _)| !said.contains(&row.id.as_str()))
+    {
+        let title = super::written::neutral(&row.title);
+        let words = window_words(name, lang);
+        out.rows.push((*row).clone());
+        out.marks.push((Status::Room, false));
+        let n = u32::try_from(out.rows.len()).unwrap_or(u32::MAX);
+        out.sentences.push((
+            match lang {
+                BotLang::En => format!("\u{201c}{title}\u{201d} has no {words} tracked."),
+                BotLang::De => format!("\u{201e}{title}\u{201c} hat kein {words} erfasst."),
+            },
+            vec![n],
+        ));
+    }
 }
 
 /// The rows whose window `asked` (or fullest window) has a known reset,
@@ -469,6 +504,27 @@ pub fn check(
         .collect()
 }
 
+/// The closing quote of the note's own sentence, echoed after the
+/// sentence's end ("… at 12:18 AM.”." from "Say only this sentence: “…”"),
+/// taken off; any other unbalanced quote stays, and is refused.
+fn stray_close_out(text: &str) -> String {
+    if super::check::well_quoted(text) {
+        return text.to_owned();
+    }
+    let trimmed = text.trim_end_matches([' ', ',', '.', ';']);
+    match trimmed.strip_suffix('\u{201d}') {
+        Some(cut) if super::check::well_quoted(cut) => {
+            let cut = cut.trim_end();
+            if cut.ends_with(['.', '!', '?']) {
+                cut.to_owned()
+            } else {
+                format!("{cut}.")
+            }
+        }
+        _ => text.to_owned(),
+    }
+}
+
 /// [`check`] for one sentence.
 fn check_part(
     part: &BotWrittenPart,
@@ -479,10 +535,22 @@ fn check_part(
 ) -> Result<BotWrittenPart, Refused> {
     // A sentence's own citation written into its text ("… (record 1)") is
     // its cite, not words it says (Apple's model writes one).
+    // A mark naming a row the draft didn't list ("… (record 1)" with no
+    // records) is a cite all the same: the rows a verdict holds, 1 to 9.
+    let marks: Vec<u32> = if part.cites.is_empty() {
+        (1..=9).collect()
+    } else {
+        part.cites.clone()
+    };
     let part = &BotWrittenPart {
-        text: super::written::cite_marks_out(&part.text, &part.cites),
+        text: stray_close_out(&super::written::cite_marks_out(&part.text, &marks)),
         cites: part.cites.clone(),
     };
+    // 0.5.5 (the round showed "… at 12:18 AM.”."): every quote opened and
+    // closed in turn, as Bot's other answers are checked.
+    if !super::check::well_quoted(&part.text) {
+        return Err(Refused("shape".to_owned()));
+    }
     if !super::general::plain(&part.text, &[]) {
         return Err(Refused("shape".to_owned()));
     }

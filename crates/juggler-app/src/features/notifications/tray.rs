@@ -192,6 +192,22 @@ fn tooltip_of(count: u32, broken: &[&'static str]) -> String {
     format!("AI Juggler · {head}: {}{rest}", broken_parts(broken))
 }
 
+/// The Open now heading. H12/J37: the count is of sessions, so it says so
+/// ("Open now · 10 sessions · 4 working"; "10 open" read as nothing).
+fn open_now_heading(open: &OpenNowInput) -> String {
+    let noun = if open.total == 1 {
+        "session"
+    } else {
+        "sessions"
+    };
+    let working = if open.working > 0 {
+        format!(" · {} working", open.working)
+    } else {
+        String::new()
+    };
+    format!("Open now · {} {noun}{working}", open.total)
+}
+
 /// The menu for `count` needs (the open ones in `needs`, the counted ones
 /// first listed) and what is open now. 0.5 (D-117): the count and its
 /// lines are what waits on the user or broke (attention level 2 or 3);
@@ -262,13 +278,8 @@ pub fn build(
         });
     }
     lines.push(TrayLine::Separator);
-    let working = if open.working > 0 {
-        format!(" · {} working", open.working)
-    } else {
-        String::new()
-    };
     lines.push(TrayLine::Heading {
-        text: format!("Open now · {}{working}", open.total),
+        text: open_now_heading(open),
     });
     let apps: Vec<String> = open
         .apps
@@ -623,7 +634,7 @@ mod tests {
                 "[tray:notice:2] Work Max is almost out of room · 7%",
                 "[tray:centre] To review · 1",
                 "---",
-                "# Open now · 10 · 4 working",
+                "# Open now · 10 sessions · 4 working",
                 "(Claude app · 6 · Codex in ChatGPT · 3 · Terminal · 1)",
                 "---",
                 "[tray:open] Open AI Juggler",

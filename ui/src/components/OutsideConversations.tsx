@@ -22,7 +22,7 @@ import type { ConversationInfo } from "../lib/ipc/conversations";
 import type { ProjectInfo } from "../types/generated/ProjectInfo";
 import type { ChipFilters, RowGroup } from "../lib/railview";
 import { ago, agoWords } from "../lib/time-words";
-import { conversationAppKey, conversationItem, goToWhere, stateWord as railStateWord } from "../lib/rail-items";
+import { conversationAppKey, conversationItem, goToWhere, needWord } from "../lib/rail-items";
 import { ProfileBadge } from "./ProfileBadge";
 import { SELECTED_FILL } from "./controls/selected";
 
@@ -43,8 +43,9 @@ export function openNow(conversation: ConversationInfo): boolean {
 /** E21's words for its state: the rail's (AJ-E2104 Req.3), never a word
  * of its own. */
 export function stateWord(conversation: ConversationInfo): string {
-  const item = conversationItem(conversation, () => null, null);
-  return railStateWord(item.state, item.probably);
+  // 0.5.5 J25: the rail's own words, a stop at a usage limit's included
+  // ("Paused: out of usage, resets …", never "Ended").
+  return needWord(conversationItem(conversation, () => null, null));
 }
 
 

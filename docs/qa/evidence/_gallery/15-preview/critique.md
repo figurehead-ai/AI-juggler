@@ -1,4 +1,4 @@
-<!-- captures: 4dd5e985b2d2 -->
+<!-- captures: 2195debe7ec8 -->
 # 15-preview: a desktop session's live window preview: live, paused, screen-recording permission denied, and app exited
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design fixes.
@@ -20,3 +20,11 @@ Re-captured on 0.5.1; only the shared chrome changed in these screens. The rail'
 ## 0.5.1 final round (2026-11-24)
 
 Re-captured once on the release HEAD after the last fixes. What changed: An exited desktop session's panel offers only what works (F81): Relaunch as its one primary, no Resume or Open / Focus window, and says one account at a time. Every state was compared with its last capture (the sweep's pixel diff, a Sonnet checker opening base, head and diff; Opus checked each suspect: none broken). Scores unchanged.
+
+## 0.5.5 round (2026-12-04)
+
+Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; the coordinator checked each one by eye, and Opus opened old, new and diff side by side for its most-changed captures.
+
+**What changed.** The session page's header gains a pane toggle at its right end, the state chip carries its mark ("× Stopped with an error"), and the conversation box has a find icon. The terminal preview is unchanged.
+
+Only the backdrop changed; the family's own screen did not. Scores stand.

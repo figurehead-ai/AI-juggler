@@ -50,9 +50,9 @@ AI providers' API list prices.
 ### Monthly caps
 
 If you work for clients, or keep an eye on what an API key costs, set a
-monthly cap: **Usage** › **Set a monthly cap**. Give it a name, an amount
-in US dollars, and what it counts: **One app**, or **A group of projects,
-in any app**.
+monthly cap: open **Usage** and choose **Set a monthly cap**. Give it a
+name, an amount in US dollars, and what it counts: **One app**, or **A
+group of projects, in any app**.
 
 - **Needs you** on Home tells you when this month reaches 80 % of the cap,
   and again at 100 %. **Got it** hides the warning until the next one, or
@@ -143,6 +143,28 @@ Out mark and its notices show it, named by where it came from: "64% left
 · from Claude Code's run in AI Juggler, 1 min ago". Only the account's
 5-hour and weekly windows count; a week on one model shows on the
 session's own page.
+
+## Runway by account, on Home
+
+Home's **Runway by account** shows, for each account, how much room is
+left at a glance: its name, the room left in the tighter of its windows
+("42% left"), a thin meter, and one line under it. All the apps signed in
+to one account share one row; point at its name for its plan and its
+apps.
+
+- **The line under the meter** says when it resets, how old the reading
+  is when it isn't fresh, and how many sessions use it now: "Low · resets
+  3:13 PM · 2 sessions on it". **Low** means 25% or less is left.
+- **On credits** means its window is used up and its credits carry the
+  work on.
+- **Not measured yet**, with **Measure its limits ›**, means the tool
+  hasn't reported this account's limits. AI Juggler never guesses a
+  percentage.
+
+Click a row to open the account's page. The Accounts page sums the rows
+up in one line, such as "Best for new work: Personal, 62% left.", and
+**New session** ranks apps by the same room; see
+[Sessions and the terminal](sessions-and-the-terminal.md).
 
 ## How long a limit will last
 

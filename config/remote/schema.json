@@ -85,6 +85,18 @@
             "remote": "off_only"
           }
         },
+        "bot_agent": {
+          "switch": {
+            "default": false,
+            "remote": "off_only"
+          }
+        },
+        "bot_agent_planned": {
+          "switch": {
+            "default": true,
+            "remote": "off_only"
+          }
+        },
         "local_models_on": {
           "switch": {
             "default": true,
@@ -349,6 +361,18 @@
               "count": {
                 "max": 2000,
                 "min": 0
+              }
+            },
+            "optional": true
+          },
+          "tools": {
+            "kind": {
+              "choice": {
+                "options": [
+                  "native",
+                  "json",
+                  "planned"
+                ]
               }
             },
             "optional": true

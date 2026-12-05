@@ -261,31 +261,9 @@ mod tests {
     #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
     use super::*;
-    use crate::features::processes::model::{AppNode, Origin, Rollup, SessionNode};
+    use crate::features::processes::model::tests_support::session;
+    use crate::features::processes::model::{AppNode, Rollup, SessionNode};
     use juggler_supervisor::LiveProcessStats;
-
-    fn session(tool: &str, title: &str, root: u32, alive: bool) -> SessionNode {
-        SessionNode {
-            key: format!("s:theirs:{tool}:{root}"),
-            origin: Origin::Theirs,
-            session_id: format!("{root}"),
-            tool: tool.into(),
-            account_id: None,
-            project_id: None,
-            title: title.into(),
-            folder: None,
-            alive,
-            state: if alive { "working" } else { "ended" },
-            processes: Vec::new(),
-            rollup: Rollup::default(),
-            spark: Vec::new(),
-            root_pid: Some(root),
-            busy: None,
-            shared_by: 0,
-            sharers: Vec::new(),
-            app_itself: false,
-        }
-    }
 
     fn app(name: &str, kind: &str, sessions: Vec<SessionNode>) -> AppNode {
         AppNode {

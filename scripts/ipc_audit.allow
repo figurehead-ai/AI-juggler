@@ -21,12 +21,20 @@ uncalled scan_cancel
 uncalled sessions_list_alias
 uncalled usage_source_health
 uncalled validation_dogfood_record
+unbounded learning_get  # bounded: at most 200 observed preferences (one per subject and group the derivation supports)
+unbounded learning_forget  # bounded: as learning_get
+unbounded learning_forget_all  # bounded: as learning_get (empty after it)
+unbounded learning_set  # bounded: as learning_get
+unbounded reports_prefs_get  # bounded: one per report-preference slot and scope (8 slots; the scopes the user named)
+unbounded reports_prefs_save  # bounded: as reports_prefs_get
+unbounded reports_prefs_forget  # bounded: as reports_prefs_get
 unbounded bot_ask  # bounded: one turn, at most 8 rows (ADR-0034 §6.2) and the memories it used
 unbounded feed_leans  # bounded: at most 200 (the store's one read), one per kind of event, App and project a reader leaned (AJ-E3713)
 unbounded bot_find  # bounded: at most 500 turn ids (FIND_MAX), the find bar's matches
 unbounded bot_memories  # bounded: at most 200 stated memories a kind (LISTED), the user's own words
-unbounded bot_page  # paged by its own keyset: at most 50 turns a page, before the oldest shown
+unbounded bot_page  # bounded: a Page of turns (PageRequest, 20 unless asked, at most 50 as storage reads them) and the topics that begin within it
 unbounded ai_broker_status  # bounded: at most 20 waiters listed (WAITING_SHOWN, the rest a count) and at most two paused lanes (AJ-E3835)
+unbounded bot_jobs_live  # bounded: at most 20 live background jobs (job_list::LIVE_LISTED), each one started by the user's Start
 unbounded bot_search  # bounded: at most 8 rows in all (lookup::SHOWN), split by kind; its pools only those rows' own
 unbounded account_import  # bounded: one import's notes and top-level folders
 unbounded sign_ins_list  # bounded: at most 16 sign-ins (sign_ins::MOST), the newest kept
@@ -68,7 +76,6 @@ unbounded cleanup_pause_set  # bounded: a fixed set (settings, checks, choices o
 unbounded cleanup_resume_after_crash  # bounded: a fixed set (settings, checks, choices or tools)
 unbounded cleanup_status  # bounded: a fixed set (settings, checks, choices or tools)
 unbounded cleanup_tier2_decide  # bounded: a fixed set (settings, checks, choices or tools)
-unbounded cloud_backup_list  # TO PAGE: every cloud backup
 unbounded cloud_backup_prepare_restore  # bounded: a fixed set (settings, checks, choices or tools)
 unbounded connector_add  # bounded: the connector's few files (two for the Claude app, one for the Codex app)
 unbounded connector_desktop_sessions  # bounded: the connected desktop sessions of one pool (each a Code-tab conversation the user runs)
@@ -120,7 +127,8 @@ unbounded harnesses_list_alias  # bounded: one row per account, tool, launch set
 unbounded identity_check  # bounded: a fixed set (settings, checks, choices or tools)
 unbounded instance_delete_preview  # bounded: a fixed set (settings, checks, choices or tools)
 unbounded instance_quality  # bounded: a fixed set (settings, checks, choices or tools)
-unbounded instance_replay  # bounded: the transcript is cut at its size limit (truncated)
+unbounded instance_replay  # bounded: one session's status steps, switches and processes; its conversation comes a page at a time (instance_replay_page, J20)
+unbounded instance_replay_page  # bounded: one page of at most 60 turns (feed::PAGE_MAX), keyset-paged by the offset where a turn starts, as conversations_earlier
 unbounded instances_list  # bounded: the working set (open, pinned, the newest 200 ended this week); History and the Sessions tabs page the rest
 unbounded isolation_check  # bounded: a fixed set (settings, checks, choices or tools)
 unbounded isolation_offer  # bounded: a fixed set (settings, checks, choices or tools)
@@ -132,18 +140,15 @@ unbounded launch_recipe_env_set  # bounded: one row per account, tool, launch se
 unbounded launch_recipes_list  # bounded: one row per account, tool, launch setting or paired Mac
 unbounded machine_advice  # bounded: a fixed set (settings, checks, choices or tools)
 unbounded machine_health  # bounded: a fixed set (settings, checks, choices or tools)
-unbounded messages_deliver  # bounded: a page of 30 messages (its own cursor: views::MESSAGES_PAGE)
+unbounded messages_deliver  # bounded: one thread (its people: the pool's members and You) and a Page of its messages (PageRequest, 30 unless asked)
 unbounded messages_doc  # bounded: one shared doc, read in 24 KB chunks
-unbounded messages_docs  # bounded: a page of 20 docs (its own cursor: docs::PAGE)
 unbounded messages_link  # bounded: the pools linked with one pool (one per pool)
 unbounded messages_links  # bounded: the pools linked with one pool (one per pool)
 unbounded messages_needs  # bounded: at most 20 of each kind of need (needs::EACH)
 unbounded messages_search  # bounded: at most 30 hits
-unbounded messages_send  # bounded: a page of 30 messages (its own cursor: views::MESSAGES_PAGE)
-unbounded messages_set_pool  # bounded: a page of 30 threads (its own cursor: views::THREADS_PAGE)
-unbounded messages_set_thread  # bounded: a page of 30 messages (its own cursor: views::MESSAGES_PAGE)
-unbounded messages_thread  # bounded: a page of 30 messages (its own cursor: views::MESSAGES_PAGE)
-unbounded messages_threads  # bounded: a page of 30 threads (its own cursor: views::THREADS_PAGE)
+unbounded messages_send  # bounded: one thread (its people: the pool's members and You) and a Page of its messages (PageRequest, 30 unless asked)
+unbounded messages_set_thread  # bounded: one thread (its people: the pool's members and You) and a Page of its messages (PageRequest, 30 unless asked)
+unbounded messages_thread  # bounded: one thread (its people: the pool's members and You) and a Page of its messages (PageRequest, 30 unless asked)
 unbounded notices_dismiss  # bounded: at most 16 notices in a file (notices::MAX_NOTICES)
 unbounded notices_list  # bounded: at most 16 notices in a file (notices::MAX_NOTICES)
 unbounded notification_prefs_get  # bounded: a fixed set (settings, checks, choices or tools)
@@ -152,7 +157,7 @@ unbounded os_access_list  # bounded: one row per account, tool, launch setting o
 unbounded os_access_request  # bounded: one row per account, tool, launch setting or paired Mac
 unbounded os_prompts_list  # bounded: one row per system prompt in the registry (16, os_prompts::registry::ENTRIES)
 unbounded os_prompt_status  # bounded: one entry; its dialog's buttons are at most three
-unbounded overnight_summary  # TO PAGE: what happened while away (grows with sessions)
+unbounded overnight_summary  # bounded: a Page of the away rows (PageRequest; Home reads one) and a count per group (a handful of groups)
 unbounded packs_open_preview  # bounded: a fixed set (settings, checks, choices or tools)
 unbounded parked_list  # bounded: the parked sessions (one per waiting session)
 unbounded parked_offers  # bounded: one per parked session
@@ -183,7 +188,7 @@ unbounded pools_set_talk  # bounded: one pool's member rules, each one the user 
 unbounded pools_switch_lines  # bounded: one line per pool the one session is in or joins
 unbounded pools_watched  # bounded: the Watched members the user added to one pool by hand
 unbounded pools_of_session  # bounded: one session's pools and the ones that left it out: at most the user's own pools plus its project's
-unbounded port_inventory  # TO PAGE: every listening port
+unbounded port_inventory  # bounded: a Page of the listening ports (PageRequest) and the hogs over their limits now (one a process tree)
 unbounded pricing_catalog_info  # bounded: a fixed set (settings, checks, choices or tools)
 unbounded processes_dry_run  # bounded: one account's left-behind processes
 unbounded processes_observed_stop  # bounded: one process
@@ -193,7 +198,7 @@ unbounded profiles_list_alias  # bounded: one row per account, tool, launch sett
 unbounded project_sync_diff  # bounded: a fixed set (settings, checks, choices or tools)
 unbounded project_sync_rules  # bounded: a fixed set (settings, checks, choices or tools)
 unbounded project_sync_servers  # bounded: a fixed set (settings, checks, choices or tools)
-unbounded projects_list  # TO PAGE: every project (the rail; hundreds at most today)
+unbounded projects_list  # bounded: every project, for the rail and the pickers that hold them all (hundreds at most); the lists that draw them page through projects_page or the shared window
 unbounded providers_capabilities  # bounded: one row per account, tool, launch setting or paired Mac
 unbounded providers_discover  # bounded: one row per account, tool, launch setting or paired Mac
 unbounded providers_list  # bounded: one row per account, tool, launch setting or paired Mac
@@ -224,7 +229,6 @@ unbounded subagents_project  # paged: rows are a Page; besides it only one line 
 unbounded subscriptions_list  # bounded: one row per account, tool, launch setting or paired Mac
 unbounded switch_back_plan  # bounded: a fixed set (settings, checks, choices or tools)
 unbounded switch_back_suggestions  # bounded: a fixed set (settings, checks, choices or tools)
-unbounded switch_graph_overview  # TO PAGE: a project's switch history
 unbounded switch_move_execute  # bounded: one move's family (its conversations) and a few notes
 unbounded switch_move_offer  # bounded: one conversation's family, the two profiles and a few notes
 unbounded switch_move_undo  # bounded: one Undo's notes, what of its two profiles kept running (a few lines)
@@ -236,13 +240,13 @@ unbounded switch_setup_check  # bounded: a fixed set (settings, checks, choices 
 unbounded switch_setup_list  # bounded: a fixed set (settings, checks, choices or tools)
 unbounded switch_setup_turn_ons  # bounded: one row per account and thing it still has to turn on; each leaves once there
 unbounded switch_targets  # bounded: one row per account, tool, launch setting or paired Mac
-unbounded tasks_approve  # bounded: one task: a page of 40 items under it (views::PAGE), 20 history events (views::HISTORY, its own cursor), its first 100 links (LINKS_READ), 50 sessions, 10 threads, 20 blockers named (BLOCKERS_SHOWN)
-unbounded tasks_cancel  # bounded: one task: a page of 40 items under it (views::PAGE), 20 history events (views::HISTORY, its own cursor), its first 100 links (LINKS_READ), 50 sessions, 10 threads, 20 blockers named (BLOCKERS_SHOWN)
-unbounded tasks_detail  # bounded: one task: a page of 40 items under it (views::PAGE), 20 history events (views::HISTORY, its own cursor), its first 100 links (LINKS_READ), 50 sessions, 10 threads, 20 blockers named (BLOCKERS_SHOWN)
-unbounded tasks_free  # bounded: one task: a page of 40 items under it (views::PAGE), 20 history events (views::HISTORY, its own cursor), its first 100 links (LINKS_READ), 50 sessions, 10 threads, 20 blockers named (BLOCKERS_SHOWN)
-unbounded tasks_look_up  # bounded: one task: a page of 40 items under it (views::PAGE), 20 history events (views::HISTORY, its own cursor), its first 100 links (LINKS_READ), 50 sessions, 10 threads, 20 blockers named (BLOCKERS_SHOWN)
+unbounded tasks_approve  # bounded: one task: a page of 40 items under it (views::PAGE), the first page of its history (a Page of 20: tasks_history reads the older ones), its first 100 links (LINKS_READ), 50 sessions, 10 threads, 20 blockers named (BLOCKERS_SHOWN)
+unbounded tasks_cancel  # bounded: one task: a page of 40 items under it (views::PAGE), the first page of its history (a Page of 20: tasks_history reads the older ones), its first 100 links (LINKS_READ), 50 sessions, 10 threads, 20 blockers named (BLOCKERS_SHOWN)
+unbounded tasks_detail  # bounded: one task: a page of 40 items under it (views::PAGE), the first page of its history (a Page of 20: tasks_history reads the older ones), its first 100 links (LINKS_READ), 50 sessions, 10 threads, 20 blockers named (BLOCKERS_SHOWN)
+unbounded tasks_free  # bounded: one task: a page of 40 items under it (views::PAGE), the first page of its history (a Page of 20: tasks_history reads the older ones), its first 100 links (LINKS_READ), 50 sessions, 10 threads, 20 blockers named (BLOCKERS_SHOWN)
+unbounded tasks_look_up  # bounded: one task: a page of 40 items under it (views::PAGE), the first page of its history (a Page of 20: tasks_history reads the older ones), its first 100 links (LINKS_READ), 50 sessions, 10 threads, 20 blockers named (BLOCKERS_SHOWN)
 unbounded tasks_needs  # bounded: the oldest 40 open needs (needs::EACH)
-unbounded tasks_send_back  # bounded: one task: a page of 40 items under it (views::PAGE), 20 history events (views::HISTORY, its own cursor), its first 100 links (LINKS_READ), 50 sessions, 10 threads, 20 blockers named (BLOCKERS_SHOWN)
+unbounded tasks_send_back  # bounded: one task: a page of 40 items under it (views::PAGE), the first page of its history (a Page of 20: tasks_history reads the older ones), its first 100 links (LINKS_READ), 50 sessions, 10 threads, 20 blockers named (BLOCKERS_SHOWN)
 unbounded tasks_start  # bounded: one task, its blockers named up to 20 (BLOCKERS_SHOWN)
 unbounded terminal_windows  # bounded: one row per account, tool, launch setting or paired Mac
 unbounded this_mac  # bounded: a fixed set (settings, checks, choices or tools)
@@ -301,3 +305,16 @@ unbounded review_turn_ai  # bounded: the same review, with at most 5 model notes
 unbounded conversations_find  # bounded: at most 500 lines a call (find::HITS_MAX), each with a snippet of at most 160 characters; the next call goes on from `further` (AJ-E3402)
 unbounded reply_caps  # bounded: one session's caps; its `/` list at most 200 commands a folder, four folders (claude_commands::PER_FOLDER) (AJ-E3403)
 unbounded reply_files  # bounded: at most 30 files (files::HITS_MAX) (AJ-E3403)
+# 0.5.5 J20: a `Page` command some UI caller reads only the first page of, and why one page is all it shows.
+first-page bot_mention  # the ＠ picker shows one page of at most 8 lines; typing narrows it ("N more: type to find them", the pickers rule)
+first-page notifications_mutes  # a pool's inspector counts the mutes in one page of 200; the list itself pages (NoticeMutes)
+first-page notifications_page  # the notice openers find a need in the one shared page of 200 needs (A1, A3)
+first-page pools_members  # the Pools screen's cards show a pool's first CARD_MEMBERS members (W19)
+first-page processes_page  # the cleanup sheet reads one session's first 200, and Processes' first view is read ahead after first paint (one page); the list itself pages by cursor, at most 10 kept (J20 W14)
+first-page schedule_list  # Settings › Scheduled work shows the app's first 50 (A8: few)
+first-page switch_graph_overview  # a project's Overview reads one work to know whether its work moved; the graph itself pages by cursor (J20 U7)
+first-page sessions_history  # whether a session has any history: one row
+first-page sessions_page  # the app's last used session: one row
+first-page tasks_session  # whether a session has tasks (one row); a pool member's first TASKS_SHOWN
+first-page usage_history_sessions  # a pool's usage by member: one page of 200, a row a member
+first-page watches_list  # the live watches: at most 50 active (MAX_ACTIVE), one page; every watch for the watches page, one page of 200

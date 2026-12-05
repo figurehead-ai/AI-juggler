@@ -52,11 +52,12 @@ pub struct HogFactInfo {
 }
 
 /// The inventory response: rows + the honest probe note + hog facts.
-#[derive(Clone, Debug, serde::Serialize, PartialEq, Default, ts_rs::TS)]
+#[derive(Clone, Debug, serde::Serialize, PartialEq, ts_rs::TS)]
 #[ts(export, export_to = "../../../ui/src/types/generated/")]
 pub struct PortInventoryInfo {
-    /// Rows sorted by port.
-    pub rows: Vec<PortRowInfo>,
+    /// Rows sorted by port, then process: a page of them (0.5.5 J20,
+    /// W16), the rest from its cursor.
+    pub rows: crate::paging::Page<PortRowInfo>,
     /// `Some` when the platform has no probe or the OS call failed —
     /// the honest note, never an empty map presented as truth.
     pub note: Option<String>,

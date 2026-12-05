@@ -112,6 +112,26 @@ for (const theme of ["dark", "light"] as const) {
     await shoot(page, "settings-your-apps", theme);
   });
 
+  // 0.5.5 (D-168): Moving conversations says what the Claude app's moves
+  // are on its version, never whether they were checked: ready on a
+  // version AI Juggler knows, after an update on a newer one.
+  for (const { state, version, checked, words } of [
+    { state: "ready", version: "5.11492.5", checked: true, words: "Claude app 5.11492.5 · moves ready" },
+    { state: "after-update", version: "5.11610.2", checked: false, words: "Claude app 5.11610.2 · moves after an update" },
+  ]) {
+    test(`Settings › Desktop apps: Moving conversations, moves ${state} — ${theme}`, async ({ page }) => {
+      await page.addInitScript((row) => {
+        (window as unknown as Record<string, unknown>).__AIJ_OWNERSHIP__ = { apps: [row], findings: [], tidied: [], watches: [], unreadable: null };
+      }, { app_id: "claude-app", app: "Claude app", version, checked });
+      await seed(page, theme);
+      await page.evaluate(() => window.dispatchEvent(new CustomEvent("aij:open-settings", { detail: { section: "keep-alive" } })));
+      const row = page.getByTestId("moving-app-claude-app");
+      await expect(row).toContainText(words);
+      await row.scrollIntoViewIfNeeded();
+      await shoot(page, `settings-moving-${state}`, theme);
+    });
+  }
+
   test(`An ended session: Open in Claude — ${theme}`, async ({ page }) => {
     await seed(page, theme);
     await page.getByRole("searchbox").fill("is:ended pagination");

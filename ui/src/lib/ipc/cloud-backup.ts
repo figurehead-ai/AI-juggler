@@ -4,10 +4,13 @@
 import { call, liveBackend as hasBackend } from "./transport";
 import type { AccountMacsInfo } from "../../types/generated/AccountMacsInfo";
 import type { CloudBackupInfo } from "../../types/generated/CloudBackupInfo";
+import type { Page } from "../../types/generated/Page";
+import type { PageRequest } from "../../types/generated/PageRequest";
 import type { CloudBackupStatusInfo } from "../../types/generated/CloudBackupStatusInfo";
 import type { LastBackupInfo } from "../../types/generated/LastBackupInfo";
 import type { RestorePlanInfo } from "../../types/generated/RestorePlanInfo";
 import { previewHooks } from "../preview-hooks";
+import { previewPage } from "../preview-page";
 
 
 interface CloudBackupSeams {
@@ -55,13 +58,13 @@ export async function cloudBackupNow(): Promise<LastBackupInfo> {
   return call("cloud_backup_now");
 }
 
-/** The account's backups, newest first. */
-export async function cloudBackupList(): Promise<CloudBackupInfo[]> {
+/** A page of the account's backups, newest first (0.5.5 J20, U8). */
+export async function cloudBackupList(page: PageRequest): Promise<Page<CloudBackupInfo>> {
   if (!hasBackend) {
     cloudCall("list");
-    return [...(cloudSeams().__AIJ_CLOUD_BACKUPS__ ?? [])];
+    return previewPage(cloudSeams().__AIJ_CLOUD_BACKUPS__ ?? [], page, "c");
   }
-  return call("cloud_backup_list");
+  return call("cloud_backup_list", { page });
 }
 
 /** Downloads and opens one backup; returns the verified restore plan. */

@@ -98,6 +98,11 @@ fn drop_tombstoned(conn: &Connection) -> rusqlite::Result<usize> {
 /// (each table by name: the cascades aren't relied on).
 fn empty_memory(conn: &Connection) -> rusqlite::Result<usize> {
     let records = conn.execute("DELETE FROM memory_records", [])?;
+    // ADR-0040 §6.1: Bot's runs go with the conversations they belong to.
+    super::bot_jobs::empty_in(conn)?;
+    // ADR-0042 §8: Bot's reports go as conversations; the observations
+    // never leave this Mac's live database (§7.5).
+    super::reports::empty_in(conn)?;
     conn.execute_batch(
         "DELETE FROM memory_entities;
          DELETE FROM memory_forgotten;

@@ -59,9 +59,27 @@ impl ScheduleHandler for Maintain {
         empty(payload)
     }
     fn run(&self, _payload: &Value, ctx: &RunCtx<'_>) -> Outcome {
+        fold_pending(ctx.state);
         let _ = crate::features::ai::world::maintain::pass(ctx.state, ctx.busy);
+        // ADR-0042 §7.2: what the user does, derived into preferences.
+        if !(ctx.busy)() {
+            let _ = crate::features::learning::pass(ctx.state);
+        }
         Outcome::Done
     }
+}
+
+/// AJ-E3819 R7 (the memory security review's L1): a forget whose WAL fold
+/// another reader blocked is folded at the next idle pass, so the
+/// forgotten words leave the WAL even when no memory write follows. `true`
+/// when nothing is pending.
+pub fn fold_pending(state: &Arc<AppState>) -> bool {
+    state
+        .storage
+        .lock()
+        .ok()
+        .and_then(|storage| storage.memory().retry_pending_fold().ok())
+        .unwrap_or(false)
 }
 
 /// Cloud backup's hourly check (AJ-E1205).
@@ -238,6 +256,47 @@ mod tests {
                 .last
                 .is_none()
         );
+    }
+
+    /// AJ-E3819 R7 (L1): a forget's fold blocked by another reader is
+    /// done by maintenance's idle pass, with no memory write after it: the
+    /// WAL is folded in and truncated.
+    #[test]
+    fn maintenance_folds_a_forgets_blocked_wal() {
+        let dir = tempfile::tempdir().unwrap();
+        let state = crate::test_support::bare_state(dir.path().join("data"));
+        let db = dir.path().join("data").join("juggler.sqlite");
+        let wal = dir.path().join("data").join("juggler.sqlite-wal");
+        {
+            let storage = state.storage.lock().unwrap();
+            storage
+                .raw_conn()
+                .execute(
+                    "INSERT INTO memory_records (id, subject_key, subject_id, version, kind,
+                         scope_kind, tier, priority, authority, untrusted, source_kind,
+                         confidence, as_of_ms, text, created_ms)
+                     VALUES ('m1', 'note:fold', 'sub-fold', 1, 'note', 'global', 'long', 1,
+                             'user', 0, 'settings', 1, 0, 'qzxfoldcanary', 0)",
+                    [],
+                )
+                .unwrap();
+        }
+        let reader = juggler_core::storage::open_hardened(&db).unwrap();
+        reader
+            .execute_batch("BEGIN; SELECT COUNT(*) FROM memory_records;")
+            .unwrap();
+        let gone = crate::features::ai::memory::forget(
+            &state,
+            "note:fold",
+            &juggler_core::storage::memory::Actor::User,
+        )
+        .unwrap();
+        assert!(!gone.wal_folded, "the open read blocks the fold");
+        reader.execute_batch("COMMIT;").unwrap();
+        drop(reader);
+        assert!(std::fs::metadata(&wal).unwrap().len() > 0);
+        assert!(fold_pending(&state), "the idle pass folds it");
+        assert_eq!(std::fs::metadata(&wal).unwrap().len(), 0, "truncated");
     }
 
     #[test]

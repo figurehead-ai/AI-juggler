@@ -10,9 +10,10 @@
  *        [▣] docs · finished · tests passed (52)
  *        and 2 more agents · 3 quiet
  *
- * D-157: a line the model wrote (where an engine runs the digest job) is
- * tagged AI, with "This is wrong" and its Undo beside it; under the lines,
- * once, which model wrote them ("Summary by Apple's on-device model").
+ * D-157: a line the model wrote (where an engine runs the digest job) has
+ * "This is wrong" and its Undo beside it. D-172: nothing about the model
+ * on the post's face (the eye check, 2026-12-04); the model that picked a
+ * line is plain information on that line's words (their tooltip).
  *
  * Calm (D-126): normal ink, no amber or red, even for a need (its loud
  * copy is the pinned zone's, D-117). Each name opens its session. The
@@ -26,7 +27,6 @@
  */
 import { useState, type JSX } from "react";
 import { CliAppMark } from "./PlaceMarks";
-import { AiTag } from "./TurnReview";
 import { REVIEW } from "../lib/review-words";
 import { digestLineWrong } from "../lib/ipc/digest-line";
 import { IconJuggler } from "./icons";
@@ -59,9 +59,10 @@ export interface LiveSession {
 
 const LINK = "rounded text-label text-muted outline-none hover:text-ink hover:underline focus-visible:ring-1 focus-visible:ring-accent/60";
 
-/** D-157: a line the model wrote (the map step's pick), tagged AI, with
- * "This is wrong" and its Undo, kept on this Mac only. */
-function Picked({ digest, line }: { digest: string; line: DigestLineInfo & { picked: string } }): JSX.Element {
+/** D-157: a line the model wrote (the map step's pick), with "This is
+ * wrong" and its Undo, kept on this Mac only; `model` names who picked it
+ * on hover (D-172: never on the face). */
+function Picked({ digest, line, model }: { digest: string; line: DigestLineInfo & { picked: string }; model: string | null }): JSX.Element {
   const [wrong, setWrong] = useState(false);
   const mark = (on: boolean) => {
     setWrong(on);
@@ -70,7 +71,7 @@ function Picked({ digest, line }: { digest: string; line: DigestLineInfo & { pic
   return (
     <span data-testid="digest-line-ai">
       <span className="text-muted"> · </span>
-      <AiTag /> <span className="text-muted">{line.picked}</span>{" "}
+      <span className="text-muted" title={model ? REVIEW.model(model) : undefined} data-testid="digest-line-model">{line.picked}</span>{" "}
       {wrong ? (
         <output data-testid="digest-line-wrong-kept" className="text-label text-faint">
           {REVIEW.wrongKept}{" "}
@@ -85,7 +86,7 @@ function Picked({ digest, line }: { digest: string; line: DigestLineInfo & { pic
   );
 }
 
-function Line({ digest, line, name, now, onOpen }: { digest: string; line: DigestLineInfo; name: string; now: LiveSession | null; onOpen: (sessionId: string) => void }): JSX.Element {
+function Line({ digest, line, name, now, model, onOpen }: { digest: string; line: DigestLineInfo; name: string; now: LiveSession | null; model: string | null; onOpen: (sessionId: string) => void }): JSX.Element {
   const words = digestLineWords(line);
   if (now) words.state = ` · ${now.state.charAt(0).toLowerCase()}${now.state.slice(1)}`;
   return (
@@ -96,14 +97,14 @@ function Line({ digest, line, name, now, onOpen }: { digest: string; line: Diges
         <span>{words.state}</span>
         {words.said && <span>{words.said}</span>}
         {words.facts && <span className="text-muted">{words.facts}</span>}
-        {line.picked ? <Picked digest={digest} line={{ ...line, picked: line.picked }} /> : words.last && <span className="text-muted">{words.last}</span>}
+        {line.picked ? <Picked digest={digest} line={{ ...line, picked: line.picked }} model={model} /> : words.last && <span className="text-muted">{words.last}</span>}
       </span>
     </li>
   );
 }
 
 /** The digest's body: its header, its first lines, the rest folded. */
-export function HomeFeedDigest({ item, digest, when, pos, onOpen, live = () => null }: { item: FeedItemInfo; digest: DigestInfo; when: string; pos?: number; onOpen: (sessionId: string) => void; /** The rail's name and state now of a session it holds. */ live?: (sessionId: string) => LiveSession | null }): JSX.Element {
+export function HomeFeedDigest({ item, digest, when, pos, rowKey, onOpen, live = () => null }: { item: FeedItemInfo; digest: DigestInfo; when: string; pos?: number; /** J20: its row's key in the feed's window. */ rowKey?: string; onOpen: (sessionId: string) => void; /** The rail's name and state now of a session it holds. */ live?: (sessionId: string) => LiveSession | null }): JSX.Element {
   const [all, setAll] = useState(false);
   const shown = all ? digest.lines : digest.lines.slice(0, digest.shown);
   const more = digestMoreWords(all ? 0 : digest.lines.length - digest.shown, digest.quiet);
@@ -114,6 +115,7 @@ export function HomeFeedDigest({ item, digest, when, pos, onOpen, live = () => n
   const names = tellApart(digest.lines.filter((line) => !now.get(line)), (line) => line.name, (line) => [line.at_ms, line.session_id]);
   return (
     <article
+      data-row-key={rowKey}
       aria-labelledby={`${id}-who ${id}-what`}
       aria-describedby={`${id}-lines`}
       aria-posinset={pos}
@@ -129,20 +131,15 @@ export function HomeFeedDigest({ item, digest, when, pos, onOpen, live = () => n
       {/* AJ-E3713: AI Juggler's own post, its mark on its tile. */}
       <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-[11px] bg-surface-3"><IconJuggler width={26} height={26} /></span>
       <div className="flex min-w-0 flex-col gap-0.5">
-        <p className="flex min-w-0 items-baseline gap-1.5 text-meta text-muted">
+        {/* 0.5.5 (D-169): the head as every post's, its time faint. */}
+        <p className="flex min-w-0 items-baseline gap-1.5 text-body text-muted">
           <span id={`${id}-who`} className="truncate"><b className="font-semibold text-ink">AI Juggler</b> · Digest</span>
-          <time className="shrink-0" dateTime={new Date(item.at_ms).toISOString()} title={exactWhen(item.at_ms)} aria-label={exactWhen(item.at_ms)}>· {when}</time>
+          <time className="shrink-0 text-faint" dateTime={new Date(item.at_ms).toISOString()} title={exactWhen(item.at_ms)} aria-label={exactWhen(item.at_ms)}>· {when}</time>
         </p>
         <p id={`${id}-what`} className="mt-[3px] text-body leading-normal text-ink" data-testid="digest-header">{digestStory(digest)}</p>
         <ul id={`${id}-lines`} className="mt-1 flex flex-col gap-1" data-testid="digest-lines">
-          {shown.map((line) => <Line key={line.session_id} digest={item.id} line={line} name={now.get(line)?.name ?? names.get(line) ?? line.name} now={now.get(line) ?? null} onOpen={onOpen} />)}
+          {shown.map((line) => <Line key={line.session_id} digest={item.id} line={line} name={now.get(line)?.name ?? names.get(line) ?? line.name} now={now.get(line) ?? null} model={digest.model ?? null} onOpen={onOpen} />)}
         </ul>
-        {/* D-157: whose the AI lines are, said once, plainly; never a Beta chip. */}
-        {digest.model && shown.some((line) => line.picked) && (
-          <p className="text-label text-faint" data-testid="digest-ai-by">
-            {REVIEW.summaryBy(digest.model)}
-          </p>
-        )}
         {more && (
           digest.lines.length > digest.shown && !all ? (
             <button type="button" aria-expanded={false} onClick={() => setAll(true)} className="self-start rounded text-label text-ink-2 outline-none hover:underline focus-visible:ring-1 focus-visible:ring-accent/60" data-testid="digest-more">{more}</button>

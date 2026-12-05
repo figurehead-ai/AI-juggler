@@ -310,7 +310,12 @@ export function HomeScreen({
   // AJ-E1524: a new install is welcomed — what it's for, what's on this
   // Mac, the way in.
   if (accounts.length === 0) {
-    return <Welcome onGetStarted={onAddAccounts} onFreshAccount={onFreshAccount ?? onAddAccounts} />;
+    // J33: Home's scroller runs edge to edge; the welcome keeps its room.
+    return (
+      <div className="p-5">
+        <Welcome onGetStarted={onAddAccounts} onFreshAccount={onFreshAccount ?? onAddAccounts} />
+      </div>
+    );
   }
 
   const allNeeds = homeNeedsOf(needsNow.rows, items, accounts, sessions, macLevel, now, known ?? []);
@@ -369,15 +374,10 @@ export function HomeScreen({
     signingIn, signInError, act, startSignIn, onOpenSession, onNewSession, onLimit, onChanged, onOpenThisMac, onOpenCleanup,
   };
 
-  return (
-    <div
-      ref={(node) => {
-        keys.attach(node);
-        return measure(node);
-      }}
-      onKeyDown={keys.onKeyDown}
-      onFocus={keys.onFocus}
-      className="mx-auto flex h-full min-h-0 w-full max-w-content flex-col gap-4" data-testid="home" data-layout={layout}>
+  // J33 (D-169's mock): title, counts and a page banner sit inside the
+  // reading column, at its top; edge to edge by its scroller (pages.tsx).
+  const head = (
+    <>
       <header className="flex shrink-0 flex-col gap-1">
         {/* The side panel's toggle keeps the first line's end; a long title
             (six needs and more, named by kind) wraps beside it, never
@@ -412,11 +412,22 @@ export function HomeScreen({
         </div>
         <ListBuilding place="home" />
       </header>
-
       <HomeCards area="top" ctx={cards} />
+    </>
+  );
 
+  return (
+    <div
+      ref={(node) => {
+        keys.attach(node);
+        return measure(node);
+      }}
+      onKeyDown={keys.onKeyDown}
+      onFocus={keys.onFocus}
+      className="flex h-full min-h-0 w-full flex-col" data-testid="home" data-layout={layout}>
       <HomeColumns
         layout={layout}
+        head={head}
         feed={
           <>
             <HomeCards area="left" ctx={cards} />

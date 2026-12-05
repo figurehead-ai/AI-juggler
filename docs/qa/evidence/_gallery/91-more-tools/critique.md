@@ -1,4 +1,4 @@
-<!-- captures: 77a2198b9f56 -->
+<!-- captures: 310897c51769 -->
 # 91-more-tools: adding accounts for more tools, the tool chooser and first run finding four setups
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design passes.
@@ -19,3 +19,11 @@ add-account-chooser lists four installed tools (Claude Code, OpenCode, Kimi Code
 Re-captured against 0.5.1: the Add an app chooser and the setup step keep their rows as tonal cards, the ticked rows use the F53 fill, and the Tools on this computer card is calm in both themes. Content did not change.
 
 Nothing broken (checked both themes).
+
+## 0.5.5 round (2026-12-04)
+
+Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; the coordinator checked each one by eye, and Opus opened old, new and diff side by side for its most-changed captures.
+
+**What changed.** Add an app as choice cards (Claude Code chosen, OpenCode, Kimi Code, Grok Build, More tools · 2 services), "AI Juggler never sees your password", Cancel · Continue with Claude Code → (was a list with per-row buttons and Close).
+
+Scores stand: the change follows the design system's patterns and opens no new weakness.

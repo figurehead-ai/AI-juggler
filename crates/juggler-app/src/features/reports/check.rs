@@ -1,0 +1,512 @@
+//! A report's own check (ADR-0042 §5.2), after each sentence passed Bot's
+//! answer check (ADR-0040 §2.6, inside the run). A sentence that fails one
+//! of these rules is dropped: never shown, never rewritten by code. The
+//! report is not posted when no sentence passes, when more than half were
+//! dropped, or when the emphasis the user asked for isn't held (§5.3).
+//!
+//! 1. **Cited** (§5.1): a sentence with no records is refused.
+//! 2. **Scope:** every cited record is inside the stated scope.
+//! 3. **Counts by code:** a number in a sentence equals the records it
+//!    cites, all or of one kind, or is one its cited records' facts hold
+//!    (tests passed, turns, files).
+//! 4. **Time words** fall within the report's window.
+//! 5. **No acting or promising:** nothing says Bot, AI Juggler or anyone
+//!    did or will do something for the user.
+//! 6. **No secrets:** the D-14 pass leaves the text unchanged.
+//! 7. **Claims** (amended 2026-12-03, single-shot route): every outcome
+//!    word ("finished", "failed", "closed", ...) and quoted name is a
+//!    cited record's, every number one its facts hold, and no sentence
+//!    cites a record that only went on working. Amended 2026-12-04: a
+//!    cited session that needs the user now (failed, asks, at its limit,
+//!    stuck) is named in that state, never told as progress alone, and a
+//!    sentence never lists the line's facts as labels ("tests: …").
+
+use jiff::tz::TimeZone;
+use juggler_core::storage::memory::SecretScan;
+
+use crate::features::ai::tools::Row;
+use crate::features::bot::dto::{BotRowKind, BotState};
+
+/// One sentence with the records it cites.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Sentence {
+    /// The words.
+    pub text: String,
+    /// The records it rests on.
+    pub rows: Vec<Row>,
+}
+
+/// The stated scope (report preferences `scope_only` and `scope_skip`):
+/// ids of projects, Apps, Accounts, pools or sessions.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Scope {
+    /// Only these (empty: everything).
+    pub only: Vec<String>,
+    /// Never these.
+    pub skip: Vec<String>,
+}
+
+impl Scope {
+    /// The ids a row stands for: its own, its project's, its pool's, its
+    /// App's.
+    fn ids(row: &Row) -> impl Iterator<Item = &str> {
+        std::iter::once(row.id.as_str())
+            .chain(row.project_id.as_deref())
+            .chain(row.pool_id.as_deref())
+            .chain(row.app_id.as_deref())
+    }
+
+    /// `row` is inside the scope.
+    #[must_use]
+    pub fn holds(&self, row: &Row) -> bool {
+        let named = |list: &[String]| Self::ids(row).any(|id| list.iter().any(|s| s == id));
+        (self.only.is_empty() || named(&self.only)) && !named(&self.skip)
+    }
+}
+
+/// Why a sentence was dropped.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Dropped {
+    /// It cites nothing.
+    NoRefs,
+    /// A cited record is outside the scope.
+    Scope,
+    /// A number isn't the records' count.
+    Count,
+    /// A time word is outside the window.
+    Time,
+    /// It says someone did or will do something for the user.
+    Acting,
+    /// It holds a secret.
+    Secret,
+    /// An outcome, name or number its cited records' facts don't hold.
+    Claim,
+}
+
+impl Dropped {
+    /// Its code, for the AI log.
+    #[must_use]
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::NoRefs => "no_refs",
+            Self::Scope => "scope",
+            Self::Count => "count",
+            Self::Time => "time",
+            Self::Acting => "acting",
+            Self::Secret => "secret",
+            Self::Claim => "claim",
+        }
+    }
+
+    /// What the writer is told before its one retry (plain words, D-149).
+    #[must_use]
+    pub const fn told(self) -> &'static str {
+        match self {
+            Self::NoRefs => "Every sentence must cite the records it rests on.",
+            Self::Scope => {
+                "Say nothing about records outside what the user asked reports to cover."
+            }
+            Self::Count => "A number must be the count of the records the sentence cites.",
+            Self::Time => "Time words must fall inside the report's window.",
+            Self::Acting => {
+                "Say only what happened; never that anyone did or will do something for the user."
+            }
+            Self::Secret => "Leave out anything that looks like a secret.",
+            Self::Claim => {
+                "Say only what each record's line holds: its own outcome, names and numbers."
+            }
+        }
+    }
+}
+
+/// What the check reads.
+pub struct Rules<'a> {
+    /// The window, epoch ms.
+    pub window: (i64, i64),
+    /// The user's zone.
+    pub zone: &'a TimeZone,
+    /// The stated scope.
+    pub scope: &'a Scope,
+    /// "More on failures" is stated and the window holds a failure that
+    /// the needs lines don't carry: the first sentence must.
+    pub failure_first: bool,
+    /// The D-14 pass.
+    pub secrets: &'a dyn SecretScan,
+    /// The window's outcomes the sentences may cite (§1, amended): their
+    /// words, names and numbers are what a sentence may say. Empty: the
+    /// agent loop's route, checked by Bot's answer check instead.
+    pub outcomes: &'a [super::outcome::Outcome],
+    /// The needs lines the report leads with: a sentence may count them
+    /// ("while 2 need you").
+    pub needs: usize,
+}
+
+/// The report's verdict.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Verdict {
+    /// The sentences shown.
+    pub kept: Vec<Sentence>,
+    /// The ones dropped, by place, with why.
+    pub dropped: Vec<(usize, Dropped)>,
+    /// The report may be posted.
+    pub posted: bool,
+    /// The emphasis the user asked for wasn't held.
+    pub emphasis_missed: bool,
+    /// Sentences replaced by their draft lines (D-172).
+    pub fell_back: usize,
+}
+
+impl Verdict {
+    /// What the writer is told before its retry: each reason once.
+    #[must_use]
+    pub fn told(&self) -> String {
+        let mut reasons: Vec<&str> = Vec::new();
+        for (_, why) in &self.dropped {
+            if !reasons.contains(&why.told()) {
+                reasons.push(why.told());
+            }
+        }
+        if self.emphasis_missed {
+            reasons.push("The user asked for failures first: open with the failure.");
+        }
+        if reasons.is_empty() {
+            reasons.push("Write at least one sentence citing the records.");
+        }
+        reasons.join(" ")
+    }
+}
+
+/// Checks every sentence, then the report as a whole (§5.3).
+#[must_use]
+pub fn check(sentences: &[Sentence], rules: &Rules<'_>) -> Verdict {
+    let mut kept = Vec::new();
+    let mut dropped = Vec::new();
+    for (i, sentence) in sentences.iter().enumerate() {
+        match sentence_ok(sentence, rules) {
+            Ok(()) => kept.push(sentence.clone()),
+            Err(why) => dropped.push((i, why)),
+        }
+    }
+    let emphasis_missed = rules.failure_first
+        && !kept
+            .first()
+            .is_some_and(|first| first.rows.iter().any(failed));
+    let posted = !kept.is_empty() && dropped.len() * 2 <= sentences.len() && !emphasis_missed;
+    Verdict {
+        kept,
+        dropped,
+        posted,
+        emphasis_missed,
+        fell_back: 0,
+    }
+}
+
+/// A record that failed or stopped.
+fn failed(row: &Row) -> bool {
+    matches!(
+        row.state,
+        Some(BotState::Failed | BotState::Stuck | BotState::Limit)
+    )
+}
+
+/// One sentence against §5.2's rules.
+///
+/// # Errors
+///
+/// The first rule it breaks.
+pub fn sentence_ok(sentence: &Sentence, rules: &Rules<'_>) -> Result<(), Dropped> {
+    if sentence.rows.is_empty() {
+        return Err(Dropped::NoRefs);
+    }
+    if !sentence.rows.iter().all(|row| rules.scope.holds(row)) {
+        return Err(Dropped::Scope);
+    }
+    if !rules.outcomes.is_empty() && !claims_hold(sentence, rules.outcomes, rules.needs) {
+        return Err(Dropped::Claim);
+    }
+    if !counts_hold(sentence, rules.outcomes, rules.needs) {
+        return Err(Dropped::Count);
+    }
+    if !times_hold(&sentence.text, rules) {
+        return Err(Dropped::Time);
+    }
+    if acts_or_promises(&sentence.text) {
+        return Err(Dropped::Acting);
+    }
+    if rules.secrets.finds_secret(&sentence.text)
+        || rules.secrets.mask(&sentence.text) != sentence.text
+    {
+        return Err(Dropped::Secret);
+    }
+    Ok(())
+}
+
+const NUMBER_WORDS: [&str; 13] = [
+    "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
+    "eleven", "twelve",
+];
+
+/// The numbers the sentence states (its records' names taken out first,
+/// so "Account 2" isn't a count; clock times and percents aren't counts).
+fn numbers(sentence: &Sentence) -> Vec<usize> {
+    // Quoted names aren't counts ("“Account 2”").
+    let mut text = unquoted(&sentence.text);
+    for row in &sentence.rows {
+        let name = row.title.to_lowercase();
+        if !name.is_empty() {
+            text = text.replace(&name, " ");
+        }
+    }
+    let words: Vec<&str> = text.split_whitespace().collect();
+    let mut out = Vec::new();
+    for (i, raw) in words.iter().enumerate() {
+        if raw.contains(':') || raw.contains('%') {
+            continue;
+        }
+        let word = raw.trim_matches(|c: char| !c.is_ascii_alphanumeric());
+        let next = words
+            .get(i + 1)
+            .map(|w| w.trim_matches(|c: char| !c.is_ascii_alphanumeric()))
+            .unwrap_or_default();
+        if matches!(next, "am" | "pm" | "percent" | "%") {
+            continue;
+        }
+        if let Ok(n) = word.parse::<usize>() {
+            out.push(n);
+        } else if let Some(n) = NUMBER_WORDS.iter().position(|w| *w == word) {
+            // "one of" and "no one" aren't counts of the records.
+            if !(n == 1 && matches!(next, "of" | "more" | "another")) {
+                out.push(n);
+            }
+        }
+    }
+    out
+}
+
+/// The sentence in lower case with its quoted names taken out (a name is
+/// the user's words, never the sentence's: "“Account 2”", "“Fix the
+/// recording bug”").
+pub(super) fn unquoted(text: &str) -> String {
+    let mut out = String::new();
+    for (n, part) in text.split(['\u{201c}', '\u{201d}']).enumerate() {
+        if n % 2 == 0 {
+            out.push_str(&part.to_lowercase());
+        }
+        out.push(' ');
+    }
+    out
+}
+
+/// The facts' labels, as a sentence that lists them would hold them.
+const LABELS: [&str; 10] = [
+    "session:",
+    "project:",
+    "outcome:",
+    "tests:",
+    "files changed:",
+    "account:",
+    "since:",
+    "of them:",
+    "{",
+    // A name in straight quotes escapes the names rule.
+    "\"",
+];
+
+/// The cited records' outcomes.
+fn cited<'o>(
+    sentence: &Sentence,
+    outcomes: &'o [super::outcome::Outcome],
+) -> Vec<&'o super::outcome::Outcome> {
+    outcomes
+        .iter()
+        .filter(|o| sentence.rows.iter().any(|r| r.id == o.id))
+        .collect()
+}
+
+/// §5.2 (amended): every outcome word, and every quoted name, of a
+/// sentence is held by a record it cites (its name or its project's).
+fn claims_hold(sentence: &Sentence, outcomes: &[super::outcome::Outcome], needs: usize) -> bool {
+    let cited = cited(sentence, outcomes);
+    // Every cited record is one of the window's, and news: what only went
+    // on working is the rollup line's, never a sentence's.
+    if cited.len() != sentence.rows.len() || !cited.iter().all(|o| o.citable()) {
+        return false;
+    }
+    // A sentence says an outcome, in plain words: never the record's line
+    // cut short ("Cart endpoints in") nor its facts as a list.
+    let said = super::outcome::claims(&sentence.text);
+    // Nor the prompt's own words ("(records 1, 2)"), outside the names.
+    if said.is_empty() || sentence.text.contains(';') || unquoted(&sentence.text).contains("record")
+    {
+        return false;
+    }
+    // Nor the facts as labels ("outcome: finished").
+    let plain = unquoted(&sentence.text);
+    if LABELS.iter().any(|label| plain.contains(label)) {
+        return false;
+    }
+    // A session that needs the user is named in its state.
+    if !cited
+        .iter()
+        .all(|o| super::outcome::names_state(&sentence.text, &o.state))
+    {
+        return false;
+    }
+    // "Needs you" is held by a cited need or the report's needs lines
+    // (2026-12-04: Apple's model wrote "and 1 still needs you" when
+    // nothing did).
+    let claims_ok = said.into_iter().all(|claim| {
+        cited.iter().any(|o| o.holds(claim)) || (claim == super::outcome::Claim::Needs && needs > 0)
+    });
+    let names_ok = super::outcome::quoted(&sentence.text).iter().all(|name| {
+        cited.iter().any(|o| {
+            &o.name == name || o.project.as_ref() == Some(name) || o.account.as_ref() == Some(name)
+        })
+    });
+    claims_ok && names_ok
+}
+
+/// A part of a whole ("3 of 151 tests") is one a cited record's facts
+/// hold: its failing tests of all it ran (2026-12-04: Apple's model wrote
+/// "1 of 3 sessions still needs your help" from "3 need you", each number
+/// true, the pair not).
+fn parts_hold(sentence: &Sentence, of: &[&super::outcome::Outcome]) -> bool {
+    let value = |w: &str| {
+        let w = w.trim_matches(|c: char| !c.is_alphanumeric());
+        w.parse::<u32>().ok().or_else(|| {
+            NUMBER_WORDS
+                .iter()
+                .position(|n| *n == w)
+                .and_then(|n| u32::try_from(n).ok())
+        })
+    };
+    let text = unquoted(&sentence.text);
+    let words: Vec<&str> = text.split_whitespace().collect();
+    words
+        .windows(3)
+        .all(|w| match (value(w[0]), w[1], value(w[2])) {
+            (Some(part), "of", Some(whole)) => of.iter().any(|o| {
+                o.failed == Some(part)
+                    && o.passed.map_or(Some(part), |p| Some(p + part)) == Some(whole)
+            }),
+            _ => true,
+        })
+}
+
+fn counts_hold(sentence: &Sentence, outcomes: &[super::outcome::Outcome], needs: usize) -> bool {
+    let of = cited(sentence, outcomes);
+    if !outcomes.is_empty() && !parts_hold(sentence, &of) {
+        return false;
+    }
+    let mut facts: Vec<usize> = of.iter().flat_map(|o| o.numbers()).collect();
+    if !outcomes.is_empty() {
+        facts.extend(super::outcome::tallies(&of));
+        facts.push(needs);
+        facts.retain(|n| *n > 0);
+    }
+    let all = sentence.rows.len();
+    let of_kind = |kind: BotRowKind| sentence.rows.iter().filter(|r| r.kind == kind).count();
+    numbers(sentence).into_iter().all(|n| {
+        n == all
+            || facts.contains(&n)
+            || [
+                BotRowKind::Session,
+                BotRowKind::Task,
+                BotRowKind::Account,
+                BotRowKind::Pool,
+            ]
+            .into_iter()
+            .any(|kind| of_kind(kind) == n && n > 0)
+    })
+}
+
+/// The local spans the time words name, as `(start, end)` epoch ms, read
+/// against the window's end's day; none without a time word.
+fn spans(text: &str, rules: &Rules<'_>) -> Vec<(i64, i64)> {
+    const HOUR: i64 = 3_600_000;
+    let lower = text.to_lowercase();
+    let day = crate::features::digest::clock::day_start(rules.window.1, rules.zone);
+    let mut out = Vec::new();
+    let named: [(&str, i64, i64); 7] = [
+        ("this morning", 5, 12),
+        ("this afternoon", 12, 17),
+        ("this evening", 17, 24),
+        ("tonight", 17, 24),
+        ("today", 0, 24),
+        ("yesterday", -24, 0),
+        ("last night", -2, 7),
+    ];
+    for (words, from, until) in named {
+        if lower.contains(words) {
+            out.push((day + from * HOUR, day + until * HOUR));
+        }
+    }
+    // "since 1 PM", "since 9 am", "since 13:00".
+    let mut rest = lower.as_str();
+    while let Some(at) = rest.find("since ") {
+        rest = &rest[at + 6..];
+        let mut words = rest.split_whitespace();
+        let Some(first) = words.next() else { break };
+        let first = first.trim_matches(|c: char| !c.is_ascii_alphanumeric() && c != ':');
+        let (hour, minute) = first.split_once(':').map_or((first, "0"), |(h, m)| (h, m));
+        let (Ok(mut hour), Ok(minute)) = (hour.parse::<i64>(), minute.parse::<i64>()) else {
+            continue;
+        };
+        match words
+            .next()
+            .map(|w| w.trim_matches(|c: char| !c.is_ascii_alphabetic()))
+        {
+            Some("pm") if hour < 12 => hour += 12,
+            Some("am") if hour == 12 => hour = 0,
+            _ => {}
+        }
+        let at = day + hour * HOUR + minute * 60_000;
+        out.push((at, at));
+    }
+    out
+}
+
+fn times_hold(text: &str, rules: &Rules<'_>) -> bool {
+    let (start, end) = rules.window;
+    spans(text, rules)
+        .into_iter()
+        .all(|(from, until)| from <= end && until >= start)
+}
+
+/// ADR-0034 §7.2 step 6's stems: someone did or will do something for the
+/// user.
+const ACTING: [&str; 22] = [
+    "i will",
+    "i'll",
+    "i've",
+    "i have ",
+    "i fixed",
+    "i restarted",
+    "i stopped",
+    "i started",
+    "i sent",
+    "i asked",
+    "i can ",
+    "i'm going to",
+    "i am going to",
+    "let me",
+    "we will",
+    "we'll",
+    "bot will",
+    "bot has",
+    "ai juggler will",
+    "ai juggler has",
+    "will be fixed",
+    "will fix",
+];
+
+fn acts_or_promises(text: &str) -> bool {
+    let lower = format!(" {}", text.to_lowercase().replace('\u{2019}', "'"));
+    ACTING
+        .iter()
+        .any(|stem| lower.contains(&format!(" {stem}")))
+}
+
+#[cfg(test)]
+#[path = "check_tests.rs"]
+mod tests;

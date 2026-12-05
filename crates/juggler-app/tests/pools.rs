@@ -803,13 +803,28 @@ fn a_pool_spans_paired_macs_only_when_the_user_turns_it_on() {
 
 /// D-31: what decides pools and agent access never reads quota, so no
 /// pool, level or rule can route work by an account's remaining limit.
+/// Every source file of the pools feature, its folders' too (AJ-E1705's
+/// `across_macs/`).
+fn pool_files(root: &Path) -> Vec<std::path::PathBuf> {
+    let mut files = Vec::new();
+    let mut folders = vec![root.join("src/features/pools")];
+    while let Some(folder) = folders.pop() {
+        for entry in std::fs::read_dir(folder).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                folders.push(path);
+            } else if path.extension().is_some_and(|ext| ext == "rs") {
+                files.push(path);
+            }
+        }
+    }
+    files
+}
+
 #[test]
 fn pools_and_agent_access_never_read_quota() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let mut files: Vec<std::path::PathBuf> = std::fs::read_dir(root.join("src/features/pools"))
-        .unwrap()
-        .map(|entry| entry.unwrap().path())
-        .collect();
+    let mut files = pool_files(root);
     files.extend([
         root.join("../juggler-core/src/storage/pools.rs"),
         root.join("../juggler-core/src/storage/agent_access.rs"),
@@ -1233,10 +1248,7 @@ fn pool_operations_never_start_stop_or_type_into_a_session() {
 #[test]
 fn the_pool_code_has_no_path_to_a_session() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let mut files: Vec<std::path::PathBuf> = std::fs::read_dir(root.join("src/features/pools"))
-        .unwrap()
-        .map(|entry| entry.unwrap().path())
-        .collect();
+    let mut files = pool_files(root);
     files.push(root.join("../juggler-core/src/storage/pools.rs"));
     assert!(files.len() >= 5, "the pools module's files: {files:?}");
     for file in files {

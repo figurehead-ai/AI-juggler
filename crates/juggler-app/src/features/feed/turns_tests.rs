@@ -23,14 +23,14 @@ use crate::paging::{Page, PageRequest};
 use crate::state::AppState;
 use crate::test_support::append_lines as append;
 
-const SESSION: &str = "0a1b2c3d-0000-4000-8000-0000000000e1";
+pub(crate) const SESSION: &str = "0a1b2c3d-0000-4000-8000-0000000000e1";
 
-struct Lab {
-    _dir: tempfile::TempDir,
-    state: Arc<AppState>,
-    account: String,
-    transcript: PathBuf,
-    cwd: PathBuf,
+pub(crate) struct Lab {
+    pub(crate) _dir: tempfile::TempDir,
+    pub(crate) state: Arc<AppState>,
+    pub(crate) account: String,
+    pub(crate) transcript: PathBuf,
+    pub(crate) cwd: PathBuf,
 }
 
 pub(crate) fn line(kind: &str, at: &str, content: &Value, cwd: &Path) -> String {
@@ -123,7 +123,7 @@ pub(crate) fn write_lines(path: &Path, lines: &[String]) {
 /// transcript; the Claude app's own record beside it in a lab instance
 /// folder (the app's link to the transcript: `cliSessionId`); indexed by
 /// the real adapter.
-fn lab(lines: impl FnOnce(&Path) -> Vec<String>) -> Lab {
+pub(crate) fn lab(lines: impl FnOnce(&Path) -> Vec<String>) -> Lab {
     let (dir, root, cwd) = crate::test_support::lab_folder();
     let config = root.join("setup");
     std::fs::create_dir_all(&config).unwrap();
@@ -160,7 +160,11 @@ fn lab(lines: impl FnOnce(&Path) -> Vec<String>) -> Lab {
     }
 }
 
-fn page(state: &Arc<AppState>, cursor: Option<String>, limit: u32) -> Page<FeedItemInfo> {
+pub(crate) fn page(
+    state: &Arc<AppState>,
+    cursor: Option<String>,
+    limit: u32,
+) -> Page<FeedItemInfo> {
     let request = PageRequest {
         cursor,
         limit: Some(limit),
@@ -168,7 +172,7 @@ fn page(state: &Arc<AppState>, cursor: Option<String>, limit: u32) -> Page<FeedI
     super::super::commands::feed_page_impl(state, &request, &FeedFiltersInfo::default()).unwrap()
 }
 
-fn mine(items: &[FeedItemInfo]) -> Vec<&FeedItemInfo> {
+pub(crate) fn mine(items: &[FeedItemInfo]) -> Vec<&FeedItemInfo> {
     items
         .iter()
         .filter(|item| item.target.conversation_id.as_deref() == Some(SESSION))
@@ -546,6 +550,7 @@ fn a_sessions_turn_post_gets_the_same_facts_from_its_transcript() {
             ..Default::default()
         },
         digest: None,
+        report: None,
     };
     // The first turn's end, told live a moment after its last line.
     let mut items = vec![

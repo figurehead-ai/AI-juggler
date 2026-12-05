@@ -266,15 +266,11 @@ fn identities_of(
     state: &Arc<AppState>,
     places: &BTreeMap<String, KnownPlace>,
 ) -> BTreeMap<String, AppIdentity> {
-    let accounts: std::collections::HashMap<String, String> = state
-        .storage
-        .lock()
-        .ok()
-        .and_then(|storage| storage.accounts().list().ok())
-        .unwrap_or_default()
-        .into_iter()
-        .map(|account| (account.id.to_string(), account.label))
-        .collect();
+    let accounts: std::collections::HashMap<String, String> =
+        crate::features::account::every_account(state)
+            .into_iter()
+            .map(|account| (account.id.to_string(), account.label))
+            .collect();
     // A folder two desktop Apps share (a test profile linked to the
     // default one's `~/.claude`) names neither: each goes by its own
     // instance, so two never read as one ("Claude app · Default" twice).
@@ -576,7 +572,7 @@ pub fn pairings(state: &Arc<AppState>) -> AppResult<Vec<PlacePairingInfo>> {
                 folder: paired.as_ref().map(|(folder, _, _)| folder.clone()),
                 by: paired.as_ref().map(|(_, by, _)| *by),
                 why: paired.is_none().then(|| {
-                    "AI Juggler can't tell which folder it uses yet: none of its sessions is open and its app lists none it can find.".to_owned()
+                    "AI Juggler can't tell which folder it uses yet: none of its sessions is running and its app lists none it can find.".to_owned()
                 }),
             });
             PlacePairingInfo {
