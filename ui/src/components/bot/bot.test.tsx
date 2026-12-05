@@ -262,7 +262,7 @@ describe("every state of the mock-up", () => {
     expect(await screen.findAllByTestId("bot-turn")).toHaveLength(2);
     expect(screen.queryByText(/Longer tasks/)).toBeNull();
     fireEvent.click(screen.getByRole("radio", { name: /What Bot remembers/ }));
-    expect((await screen.findByTestId("bot-memories"))?.textContent ?? '').toContain("You call “web” the api agent");
+    await waitFor(() => expect(screen.getByTestId("bot-memories").textContent ?? "").toContain("You call “web” the api agent"));
   });
 
   it("AJ-E1548 #1: the remembers tab's count is its list's, after Remember too (one read for the page)", async () => {
