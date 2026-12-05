@@ -500,7 +500,7 @@ fn notifications(state: &Arc<AppState>, now_ms: i64) -> Vec<String> {
                     "Before it: "
                 },
                 super::listed_more::without_marks(&n.title),
-                super::direct::time_words(n.created_ms, now_ms)
+                super::environment::time_words(n.created_ms, now_ms)
             ));
         }
     }

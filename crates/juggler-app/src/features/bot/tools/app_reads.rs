@@ -372,7 +372,7 @@ impl Reads for AppReads {
             .collect();
         let at = row.posted_ms.unwrap_or(row.created_ms);
         Ok(Some((
-            crate::features::bot::direct::time_words(at, self.now_ms),
+            crate::features::bot::environment::time_words(at, self.now_ms),
             sentences,
         )))
     }
