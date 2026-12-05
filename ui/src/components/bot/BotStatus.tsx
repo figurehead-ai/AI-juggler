@@ -81,16 +81,14 @@ function Line({ icon, children, testId }: { icon: ReactNode; children: ReactNode
   );
 }
 
-/** The records a written answer rests on, numbered as its citations;
- * each opens its record by id. */
+/** The records a written answer rests on; each opens its record by id. */
 function Cites({ rows }: { rows: readonly BotRowInfo[] }): JSX.Element {
   const nav = useBotNav();
   return (
     <ol className="flex flex-wrap gap-x-3 gap-y-1" aria-label={STATUS.cites} data-testid="bot-cites">
-      {rows.map((row, i) => (
+      {rows.map((row) => (
         <li key={`${row.kind}:${row.id}`} className="min-w-0">
           <button type="button" className="inline-flex max-w-full items-center gap-1.5 rounded-md text-left text-ink outline-none hover:underline focus-visible:ring-2 focus-visible:ring-accent/60 aria-disabled:text-muted aria-disabled:no-underline" aria-disabled={row.gone || undefined} onClick={() => !row.gone && nav.openRow(row)} data-testid="bot-cite">
-            <span className="inline-grid size-[18px] shrink-0 place-items-center rounded-md bg-accent-soft text-label font-semibold text-accent-hi tabular-nums">{i + 1}</span>
             <span className="truncate">{row.name_hidden ? "A record with a hidden name" : row.title}</span>
             {row.gone && <span className="text-faint">· {WORDS.gone}</span>}
           </button>

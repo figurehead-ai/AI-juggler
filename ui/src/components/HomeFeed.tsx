@@ -35,7 +35,14 @@ import { LoadingState } from "./LoadingState";
 import { useFeedStream, type FeedStream } from "../lib/use-feed-stream";
 import { feedPlaces } from "../lib/feed-places";
 import { reportsFilters, useReportsView } from "../lib/bot-reports";
+import { HERE_MAX, hereRef, useBotHere } from "../lib/bot-here";
 import { learningOpened } from "../lib/ipc/learning";
+
+/** 0.5.6: Home's filter as Bot is told it (its tab, its state), or none. */
+function homeFilter(tab: string, state: string | null): string | null {
+  const words = [tab !== "all" ? TABS.find((one) => one.value === tab)?.label : null, state ? STATES.find((one) => one.value === state)?.label : null].filter(Boolean);
+  return words.length > 0 ? words.join(" \u00b7 ") : null;
+}
 
 /** The stream as data: its live region's ref is drawn apart (AJ-E3707 R4). */
 type FeedData = Omit<FeedStream, "live">;
@@ -286,6 +293,14 @@ export function HomeFeed({ stacked, now, actions, nameOf, facets, toReview, onRe
   const empty = feedIsEmpty(stream, view, away !== null);
   const counts = countsOf(all, now, stream.list.hasMore, chipOf(filters), running, stream.list.skipped ?? 0);
   const seen = useMemo(() => seenOf(stream.shown), [stream.shown]);
+  // 0.5.6: Bot is told this screen (its filter, the posts it shows); it
+  // reads anything beyond it too.
+  useBotHere({
+    screen: "Home",
+    filter: reports.chosen ? "Bot reports" : homeFilter(tabOf(filters), chipOf(filters)),
+    about: null,
+    visible: all.slice(0, HERE_MAX).map((card) => hereRef("feed_item", card.head.id, card.head.subject)),
+  });
   // AJ-E805 R3: the posts' handlers stay the same from draw to draw (the
   // posts are memoised), and each calls Home's latest; an agent digest,
   // which names its sessions as the rail does now while it draws, has

@@ -9,6 +9,7 @@
  * shown read their positions and tasks.
  */
 import { useEffect, useMemo, useState, type JSX } from "react";
+import { HERE_MAX, hereRef, useBotHere } from "../../lib/bot-here";
 
 import { Page, PageGrid } from "../../components/Page";
 import { Button } from "../../components/primitives";
@@ -187,6 +188,8 @@ export function PoolsScreen({ sessions, projects, accounts }: { sessions: Instan
   const [deleting, setDeleting] = useState<PoolInfo | null>(null);
   const cardHost = { renamePool: setRenaming, deletePool: setDeleting };
   const visible = ordered.slice(0, shown);
+  // 0.5.6: Bot is told this screen and the pools it lists, in its order.
+  useBotHere({ screen: "Pools", filter: null, about: null, visible: ordered.slice(0, HERE_MAX).map((pool) => hereRef("pool", pool.id, pool.name)) });
   const visibleKey = visible.map((pool) => pool.id).join("|");
   // Positions and tasks moving, for the cards shown; again when tasks move.
   useEffect(() => {

@@ -125,7 +125,7 @@ describe("every state of the mock-up", () => {
   it("beta: the model as plain information (no AI label), checked, How this was made, This is wrong kept on this Mac", async () => {
     seed("beta");
     panel();
-    const card = await screen.findByTestId("bot-written");
+    await screen.findByTestId("bot-written");
     // J23: the rest is inside the status line. D-172: no AI label, never Beta.
     fireEvent.click(screen.getByTestId("bot-status-toggle"));
     expect(screen.getByTestId("bot-answer").textContent ?? "").not.toContain("Beta");
@@ -133,10 +133,10 @@ describe("every state of the mock-up", () => {
     expect(screen.getByTestId("bot-checked").textContent).toContain("Checked against 2 records");
     fireEvent.click(screen.getByTestId("bot-how-made"));
     expect((screen.getByTestId("bot-made"))?.textContent ?? '').toContain("Apple's on-device model, on this Mac.");
-    // D-144: cited answers, never a records-only mode; the records numbered.
+    // D-144: never a records-only mode; 0.5.6: its records as rows, never numbered.
     expect(screen.queryByTestId("bot-records-only")).toBeNull();
-    expect(screen.getAllByTestId("bot-cite").map((c) => c.textContent)).toEqual(["1Fix the login redirect", "2Wire the export button"]);
-    expect(card.querySelectorAll("[aria-label^='record ']")).toHaveLength(2);
+    expect(screen.getAllByTestId("bot-cite").map((c) => c.textContent)).toEqual(["Fix the login redirect", "Wire the export button"]);
+    expect(screen.getByRole("list", { name: "What the answer rests on" }).querySelectorAll("li")).toHaveLength(2);
     expect(screen.getByTestId("bot-input")).toBeTruthy();
     fireEvent.click(screen.getByTestId("bot-wrong"));
     await waitFor(() => expect(window.__AIJ_BOT__?.calls?.some(([c]) => c === "bot_wrong")).toBe(true));

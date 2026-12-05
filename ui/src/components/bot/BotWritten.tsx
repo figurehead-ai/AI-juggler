@@ -60,8 +60,9 @@ function MarkedWrong({ turn, onUndo }: { turn: BotTurnInfo; onUndo: () => void }
   );
 }
 
-/** Row 1 of a written answer: its sentences, each with its numbered
- * citations; marked wrong, the line saying what that does. */
+/** Row 1 of a written answer: its sentences (0.5.6: no numbered
+ * citations; its records are listed under it); marked wrong, the line
+ * saying what that does. */
 export function BotWrittenText({ written, turn, said, onUndo }: { written: BotWritten; turn: BotTurnInfo; said: boolean; onUndo: () => void }): JSX.Element {
   if (said) return <MarkedWrong turn={turn} onUndo={onUndo} />;
   return (
@@ -71,11 +72,6 @@ export function BotWrittenText({ written, turn, said, onUndo }: { written: BotWr
           <span key={i}>
             {i > 0 ? " " : ""}
             {part.text}
-            {part.cites.map((c) => (
-              <span key={c} className="mx-px inline-grid h-[18px] min-w-[18px] place-items-center rounded-md bg-accent-soft px-1 align-[1px] text-label font-semibold text-accent-hi tabular-nums" aria-label={`record ${c}`}>
-                {c}
-              </span>
-            ))}
           </span>
         ))}
       </p>

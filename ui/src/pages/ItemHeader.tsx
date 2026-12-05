@@ -3,6 +3,7 @@
  * PageHeader): its mark and name, its parent as the crumb,
  * its state, two or three facts, and its actions with its ⋯ menu.
  */
+import { hereRef, useBotHere } from "../lib/bot-here";
 import { keysOf } from "../lib/shortcuts";
 import { useOwnRoom } from "../lib/own-room-notices";
 import { ownRoomWantsSwitch } from "../components/SwitchAccountButton";
@@ -112,6 +113,9 @@ export function InspectorHeader({
   // rc33 M4: why its switch would refuse, said on its doors here too.
   // D-143: out of room or low, the side column's Switch account… is the primary.
   const ownRoom = useOwnRoom(kind === "instance" ? (instance?.account_id ?? null) : null);
+  // 0.5.6: Bot is told which session's or project's page this is.
+  const hereAbout = remote ? null : kind === "instance" && instance ? hereRef("session", instance.id, shownTitle) : kind === "project" && data.project ? hereRef("project", data.project.id, data.project.name) : null;
+  useBotHere(hereAbout ? { screen: hereAbout.kind === "session" ? "Session" : "Project", filter: null, about: hereAbout, visible: [] } : null);
 
   if (remote) {
     const crumbs: Crumb[] = [{ label: "Fleet", onOpen: onRemoteBack }];
