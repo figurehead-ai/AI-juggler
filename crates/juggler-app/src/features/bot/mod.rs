@@ -14,6 +14,7 @@ pub mod clause;
 pub mod clean;
 pub mod commands;
 pub mod count;
+pub mod dream_log;
 pub mod dto;
 pub mod environment;
 #[cfg(test)]
@@ -34,6 +35,9 @@ pub(crate) mod matrix_facts;
 #[cfg(test)]
 pub(crate) mod matrix_score;
 pub mod memory;
+pub mod memory_commands;
+pub mod memory_map;
+pub mod memory_screen;
 pub mod mention;
 pub mod model;
 pub mod question;

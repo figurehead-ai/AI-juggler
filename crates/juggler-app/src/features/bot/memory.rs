@@ -472,7 +472,82 @@ pub fn list(state: &Arc<AppState>) -> AppResult<BotMemoriesInfo> {
 /// The keys "What Bot remembers" may forget: what the user stated to Bot
 /// (an alias, a focus, a note) and the feed's More or Less like this
 /// (`feed:`, AJ-E3713: the user's own preference, kept from Home's feed).
-const FORGETTABLE: &[&str] = &["alias:", "focus:", "note:", "feed:"];
+pub(super) const FORGETTABLE: &[&str] = &["alias:", "focus:", "note:", "feed:"];
+
+/// What Forget everything forgot.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, ts_rs::TS)]
+#[ts(export, export_to = "../../../ui/src/types/generated/")]
+pub struct BotForgotAllInfo {
+    /// What the user told Bot.
+    pub told: u32,
+    /// What Bot noticed.
+    pub noticed: u32,
+}
+
+/// The told memories a page at a time (one transaction and one index
+/// rebuild per page, never one per record).
+const FORGET_PAGE: u32 = 200;
+
+/// Forget everything (the memory screen's footer, 0.5.6): every memory the
+/// user told Bot (names, what matters, notes, the feed's More or Less
+/// like this) through the store's one forget, the world model's nodes with
+/// them; then everything Bot noticed and its observations
+/// ([`crate::features::learning::forget_learned`]); then the staged
+/// backup is dropped, as every forget drops it. The conversation, watches,
+/// sessions and tasks stay.
+///
+/// # Errors
+///
+/// Storage failures (each page is all or nothing).
+pub fn forget_everything(state: &Arc<AppState>) -> AppResult<BotForgotAllInfo> {
+    let storage = crate::commands::lock_storage_arc(state)?;
+    let now = crate::commands::now_millis();
+    let store = storage.memory();
+    let mut out = BotForgotAllInfo::default();
+    // What Bot noticed is forgotten here with its world nodes too (so the
+    // screen's counts drop at once), then learning's own forget clears the
+    // observations it was derived from.
+    for kind in [Kind::Preference, Kind::Note, Kind::Observed] {
+        let told = kind != Kind::Observed;
+        let mut after: Option<(i64, String)> = None;
+        loop {
+            let page = store
+                .current_of_kind(
+                    kind,
+                    after.as_ref().map(|(at, id)| (*at, id.as_str())),
+                    FORGET_PAGE,
+                )
+                .map_err(memory_error)?;
+            let Some(last) = page.last() else {
+                break;
+            };
+            after = Some((last.created_ms, last.id.clone()));
+            let keys: Vec<&str> = page
+                .iter()
+                .map(|r| r.subject_key.as_str())
+                .filter(|key| !told || FORGETTABLE.iter().any(|p| key.starts_with(p)))
+                .collect();
+            if !keys.is_empty() {
+                let forgotten = store
+                    .forget_many_with_world(&keys, &Actor::User, now, state.world.graph())
+                    .map_err(memory_error)?;
+                let n = u32::try_from(forgotten.subjects).unwrap_or(u32::MAX);
+                if told {
+                    out.told += n;
+                } else {
+                    out.noticed += n;
+                }
+            }
+            if page.len() < usize::try_from(FORGET_PAGE).unwrap_or(usize::MAX) {
+                break;
+            }
+        }
+    }
+    let noticed = crate::features::learning::forget_learned(&storage, now)?;
+    out.noticed += u32::try_from(noticed).unwrap_or(u32::MAX);
+    crate::backup::drop_staged(&storage, &state.data_dir)?;
+    Ok(out)
+}
 
 /// Whether `key` is a memory the user stated (Forget's own rule).
 #[must_use]

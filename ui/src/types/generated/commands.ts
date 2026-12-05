@@ -24,9 +24,15 @@ import type { BackupExportInfo } from "./BackupExportInfo";
 import type { BotAskInput } from "./BotAskInput";
 import type { BotCard } from "./BotCard";
 import type { BotCountInfo } from "./BotCountInfo";
+import type { BotDreamInfo } from "./BotDreamInfo";
+import type { BotForgotAllInfo } from "./BotForgotAllInfo";
 import type { BotFoundInfo } from "./BotFoundInfo";
 import type { BotJobInfo } from "./BotJobInfo";
 import type { BotMemoriesInfo } from "./BotMemoriesInfo";
+import type { BotMemoryDetailInfo } from "./BotMemoryDetailInfo";
+import type { BotMemoryItemInfo } from "./BotMemoryItemInfo";
+import type { BotMemoryMapInfo } from "./BotMemoryMapInfo";
+import type { BotMemorySummaryInfo } from "./BotMemorySummaryInfo";
 import type { BotMentionInfo } from "./BotMentionInfo";
 import type { BotPageInfo } from "./BotPageInfo";
 import type { BotStepLineInfo } from "./BotStepLineInfo";
@@ -468,6 +474,14 @@ export interface Commands {
   bot_jobs_live: { args: Record<string, never>; result: BotJobInfo[] };
   /** Read features::bot::commands::bot_memories */
   bot_memories: { args: Record<string, never>; result: BotMemoriesInfo };
+  /** Read features::bot::memory_commands::bot_memory_detail */
+  bot_memory_detail: { args: { key: string }; result: BotMemoryDetailInfo | null };
+  /** Write features::bot::memory_commands::bot_memory_forget_all */
+  bot_memory_forget_all: { args: Record<string, never>; result: BotForgotAllInfo };
+  /** Read features::bot::memory_commands::bot_memory_page */
+  bot_memory_page: { args: { tier?: string | null; source?: string | null; words?: string | null; page: PageRequest }; result: Page<BotMemoryItemInfo> };
+  /** Read features::bot::memory_commands::bot_memory_summary */
+  bot_memory_summary: { args: Record<string, never>; result: BotMemorySummaryInfo };
   /** Read features::bot::mention::bot_mention */
   bot_mention: { args: { query: string; page: PageRequest }; result: Page<BotMentionInfo> };
   /** Write features::bot::commands::bot_new_topic */
@@ -608,6 +622,8 @@ export interface Commands {
   desktop_launch: { args: { accountId: string }; result: DesktopLaunchInfo };
   /** Write features::digest::wrong::digest_line_wrong */
   digest_line_wrong: { args: { digest: string; session: string; line: string; wrong?: boolean | null }; result: void };
+  /** Read features::bot::memory_commands::dream_log_page */
+  dream_log_page: { args: { changes: boolean; page: PageRequest }; result: Page<BotDreamInfo> };
   /** Read manage::editor_choices */
   editor_choices: { args: Record<string, never>; result: EditorChoicesInfo };
   /** Write manage::editor_set */
@@ -1522,4 +1538,6 @@ export interface Commands {
   worktree_removal_preview: { args: { path: string }; result: WorktreeRemovalInfo };
   /** Write worktree::worktree_remove */
   worktree_remove: { args: { path: string; confirm?: string | null }; result: void };
+  /** Read features::bot::memory_commands::world_neighbourhood */
+  world_neighbourhood: { args: { focus: string; hops?: number | null; perHop?: number | null }; result: BotMemoryMapInfo };
 }
