@@ -499,11 +499,35 @@ pub fn with_guide_lead(question: &str, extra: &[String], reply: &str) -> Option<
                     .next()
                     .map(|c| c.to_uppercase().chain(chars).collect())
                     .unwrap_or_default();
-                return Some(format!("{lead} {reply}"));
+                // Nor does the reply then say the lead's own sentence again
+                // ("… set a monthly cap: open Usage and choose Set a
+                // monthly cap. Open Usage and choose Set a monthly cap.").
+                let lead_words = super::check::words(&lead);
+                let rest: String = sentences(reply)
+                    .into_iter()
+                    .filter(|said| !restates(said, &lead_words))
+                    .collect();
+                let rest = rest.trim();
+                return Some(if rest.is_empty() {
+                    lead
+                } else {
+                    format!("{lead} {rest}")
+                });
             }
         }
     }
     None
+}
+
+/// Whether `sentence` says again what `lead` says: four in five of its
+/// longer words are the lead's.
+fn restates(sentence: &str, lead: &[String]) -> bool {
+    let content: Vec<String> = super::check::words(sentence)
+        .into_iter()
+        .filter(|w| w.chars().count() > 3)
+        .collect();
+    let held = content.iter().filter(|w| lead.contains(w)).count();
+    content.len() >= 3 && held * 5 >= content.len() * 4
 }
 
 /// `text`'s sentences, each with its end mark and the space after it.
@@ -844,6 +868,34 @@ mod tests {
                 "The pull requests agents opened are shown in the Home's feed."
             ),
             None
+        );
+        assert_eq!(
+            with_guide_lead(
+                "How do I set a monthly cap on spending?",
+                &[
+                    "\u{201c}Caps".to_owned(),
+                    String::new(),
+                    "If you work for clients, or keep an eye on what an API key costs, set a monthly cap: open Usage and choose Set a monthly cap.\u{201d}".to_owned()
+                ],
+                "Open Usage and choose Set a monthly cap. Give it a name and an amount."
+            )
+            .as_deref(),
+            Some("If you work for clients, or keep an eye on what an API key costs, set a monthly cap: open Usage and choose Set a monthly cap. Give it a name and an amount.")
+        );
+        // The ports how-to, as the 0.5.5 gate drafted it: the lead, then
+        // the model's own retelling of it, said once.
+        assert_eq!(
+            with_guide_lead(
+                "How do I see which ports are in use?",
+                &[
+                    "\u{201c}Find something".to_owned(),
+                    String::new(),
+                    "To see which ports are in use, open the Ports view; port:5173 finds what listens on port 5173, and pid:4242 finds one process.\u{201d}".to_owned()
+                ],
+                "Open the Ports view and use port:5173 to find what listens on port 5173."
+            )
+            .as_deref(),
+            Some("To see which ports are in use, open the Ports view; port:5173 finds what listens on port 5173, and pid:4242 finds one process.")
         );
         assert_eq!(guide_lead_answer("Add a mac", &extra), None);
     }

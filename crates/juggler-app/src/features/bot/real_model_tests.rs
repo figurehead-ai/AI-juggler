@@ -544,7 +544,15 @@ fn bot_answers_the_capability_matrix_on_the_real_model() {
     };
     let mut passed = 0;
     let mut changed = 0;
+    // `AIJ_MATRIX_ONLY="question|question"` reruns just those cells.
+    let only = std::env::var("AIJ_MATRIX_ONLY").ok();
     for cell in &cells {
+        if only
+            .as_deref()
+            .is_some_and(|only| !only.split('|').any(|q| q == cell.question))
+        {
+            continue;
+        }
         let asked = ask(&state, &service, &cell.question);
         // A record's name in quotation marks is its name, not a kind
         // ("api · all sessions" is a pool), as the runtime check reads it.
