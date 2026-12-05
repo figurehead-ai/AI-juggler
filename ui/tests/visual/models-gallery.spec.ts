@@ -108,7 +108,7 @@ for (const theme of ["dark", "light"] as const) {
         if (!FIXED.has(name)) await wholePage(page, width, name === "installed" ? 260 : 0);
         if (name === "approval") await toTop(page);
         await AFTER[name]?.(page);
-        if (OUT) await page.screenshot({ path: `${OUT}/${name}-${theme}-${width}.png` });
+        if (OUT) await page.screenshot({ path: `${OUT}/${name}-${width}-${theme}.png` });
         if (width === 1280) await axeClean(page, `${name} ${theme}`);
       });
     }

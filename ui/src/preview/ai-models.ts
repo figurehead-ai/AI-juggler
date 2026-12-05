@@ -1,5 +1,5 @@
 /**
- * AJ-E3812 — the Models screen's preview data: the tested models as the
+ * AJ-E3812 — the Models screen's preview data: the listed models as the
  * nightly list carries them (config/remote/nightly.json), three Macs, and
  * each state of the approved mock-up (`?s=`): Apple recommended, a
  * download recommended, downloading, the second-model approval, not
@@ -16,6 +16,7 @@ import type { CatalogModel, ModelsCatalog, ModelsInfo, StartInfo } from "../lib/
 import type { MacInfo } from "../types/generated/MacInfo";
 import type { ModelJobVerdict } from "../types/generated/ModelJobVerdict";
 import type { RecommendationInfo } from "../types/generated/RecommendationInfo";
+import { SYSTEM_MODEL, SYSTEM_MODEL_SHORT } from "../lib/machine-words";
 
 const GB = 1_000_000_000;
 const GIB = 2 ** 30;
@@ -53,19 +54,19 @@ function model(spec: {
 
 const APPLE: CatalogModel = model({
   id: "apple-on-device",
-  name: "Apple's on-device model",
+  name: SYSTEM_MODEL,
   size: null,
   licence: null,
   memory: 8,
   speed: null,
   verdicts: [
     // AJ-E3826: as builtin.json has them (D-157's notes).
-    v("feed", "beta", "Preferred in 69 % of blind checks; about 1 line in 5 got something wrong."),
-    v("review", "beta", "Preferred over the plain review in 81 % of blind checks; about 1 in 7 had a wrong detail."),
-    v("attention", "ships", "Built from the facts; no misses in testing."),
-    v("chat", "beta", "Preferred over the plain answer in 75 % of blind checks; about 1 in 50 had a wrong detail."),
-    v("digest", "beta", "Preferred over the plain roundup in 64 % of blind checks; none of the 17 tested had a wrong detail."),
-    v("watches", "not_yet", "Fills in only what it understands, and you save. In testing it filled no field wrong."),
+    v("feed", "beta", "Often better than the plain line; about 1 line in 5 has something wrong."),
+    v("review", "beta", "Usually better than the plain review; about 1 in 7 has a wrong detail."),
+    v("attention", "ships", "Built from the facts."),
+    v("chat", "beta", "Usually better than the plain answer; about 1 in 50 has a wrong detail."),
+    v("digest", "beta", "Often better than the plain roundup; rarely has a wrong detail."),
+    v("watches", "not_yet", "Fills in only what it understands, and you save."),
   ],
 });
 
@@ -77,12 +78,12 @@ const QWEN: CatalogModel = model({
   memory: 8,
   speed: "quick",
   verdicts: [
-    v("feed", "beta", "Preferred in 65 % of blind checks; about 3 lines in 10 got something wrong."),
-    v("review", "beta", "Preferred over the plain review in 89 % of blind checks; about 1 in 12 had a wrong detail."),
-    v("attention", "ships", "Built from the facts; no misses in testing."),
-    v("chat", "beta", "Answers in about half a second; preferred in 76 % of blind checks; about 1 in 16 had a wrong detail."),
-    v("digest", "not_yet", "Not tested in its current form on this model yet, so the plain roundup shows."),
-    v("watches", "not_yet", "Fills in only what it understands, and you save. In testing it filled no field wrong."),
+    v("feed", "beta", "Often better than the plain line; about 3 lines in 10 have something wrong."),
+    v("review", "beta", "Usually better than the plain review; about 1 in 12 has a wrong detail."),
+    v("attention", "ships", "Built from the facts."),
+    v("chat", "beta", "Answers in about half a second; usually better than the plain answer; about 1 in 16 has a wrong detail."),
+    v("digest", "not_yet", "Not on this model yet, so the plain roundup shows."),
+    v("watches", "not_yet", "Fills in only what it understands, and you save."),
   ],
 });
 
@@ -94,11 +95,11 @@ const NEMOTRON: CatalogModel = model({
   memory: 8,
   speed: "moderate",
   verdicts: [
-    v("feed", "not_yet", "Not tested in its current form on this model yet, so the plain line shows."),
-    v("review", "beta", "Preferred over the plain review in 71 % of blind checks; about 1 in 8 had a wrong detail."),
-    v("attention", "ships", "Built from the facts; no misses in testing."),
-    v("chat", "beta", "Preferred over the plain answer in 80 % of blind checks; about 1 in 50 had a wrong detail."),
-    v("digest", "not_yet", "Not tested in its current form on this model yet, so the plain roundup shows."),
+    v("feed", "not_yet", "Not on this model yet, so the plain line shows."),
+    v("review", "beta", "Often better than the plain review; about 1 in 8 has a wrong detail."),
+    v("attention", "ships", "Built from the facts."),
+    v("chat", "beta", "Usually better than the plain answer; about 1 in 50 has a wrong detail."),
+    v("digest", "not_yet", "Not on this model yet, so the plain roundup shows."),
     v("watches", "not_yet", "Fills in what it understands from your words; you check the form and save."),
   ],
 });
@@ -111,12 +112,12 @@ const GRANITE: CatalogModel = model({
   memory: 8,
   speed: "quick",
   verdicts: [
-    v("feed", "beta", "Preferred in 59 % of blind checks; about 1 line in 3 got something wrong."),
-    v("review", "beta", "Preferred over the plain review in 77 % of blind checks; about 1 in 8 had a wrong detail."),
-    v("attention", "ships", "Built from the facts; no misses in testing."),
-    v("chat", "beta", "Preferred over the plain answer in 79 % of blind checks; about 1 in 25 had a wrong detail."),
-    v("digest", "not_yet", "Not tested in its current form on this model yet, so the plain roundup shows."),
-    v("watches", "not_yet", "Fills in only what it understands, and you save. In testing it filled no field wrong."),
+    v("feed", "beta", "Often better than the plain line; about 1 line in 3 has something wrong."),
+    v("review", "beta", "Usually better than the plain review; about 1 in 8 has a wrong detail."),
+    v("attention", "ships", "Built from the facts."),
+    v("chat", "beta", "Usually better than the plain answer; about 1 in 25 has a wrong detail."),
+    v("digest", "not_yet", "Not on this model yet, so the plain roundup shows."),
+    v("watches", "not_yet", "Fills in only what it understands, and you save."),
   ],
 });
 
@@ -128,11 +129,11 @@ export const GEMMA: CatalogModel = model({
   memory: 16,
   speed: "moderate",
   verdicts: [
-    v("feed", "not_yet", "Not tested in its current form on this model yet, so the plain line shows."),
-    v("review", "beta", "Preferred over the plain review in 74 % of blind checks; about 1 in 12 had a wrong detail."),
-    v("attention", "ships", "Built from the facts; no misses in testing."),
-    v("chat", "beta", "Preferred over the plain answer in 89 % of blind checks; none of the 50 tested had a wrong detail."),
-    v("digest", "not_yet", "Not tested in its current form on this model yet, so the plain roundup shows."),
+    v("feed", "not_yet", "Not on this model yet, so the plain line shows."),
+    v("review", "beta", "Often better than the plain review; about 1 in 12 has a wrong detail."),
+    v("attention", "ships", "Built from the facts."),
+    v("chat", "beta", "Usually better than the plain answer; rarely has a wrong detail."),
+    v("digest", "not_yet", "Not on this model yet, so the plain roundup shows."),
     v("watches", "not_yet", "Fills in what it understands from your words; you check the form and save."),
   ],
 });
@@ -242,7 +243,7 @@ export const STATES: Record<string, ModelsState> = {
     catalog: catalog(MAC_AI, rec({ model_id: APPLE.id, why: "built_in" }), [APPLE, ...DOWNLOADS]),
     models: NO_MODELS,
     jobs: jobs({ chat: on(APPLE.id, APPLE.name) }, APPLE),
-    engine: running(APPLE.id, APPLE.name, "Apple on-device"),
+    engine: running(APPLE.id, APPLE.name, SYSTEM_MODEL_SHORT),
   },
   /** `busy` (AJ-E3835): the model writes a feed summary while two more
    * and the digest wait, and Bot's question waits behind it. */
@@ -250,7 +251,7 @@ export const STATES: Record<string, ModelsState> = {
     catalog: catalog(MAC_AI, rec({ model_id: APPLE.id, why: "built_in" }), [APPLE, ...DOWNLOADS]),
     models: NO_MODELS,
     jobs: jobs({ chat: on(APPLE.id, APPLE.name) }, APPLE),
-    engine: running(APPLE.id, APPLE.name, "Apple on-device", { state: "answering" }),
+    engine: running(APPLE.id, APPLE.name, SYSTEM_MODEL_SHORT, { state: "answering" }),
     broker: {
       running: { job: "feed", starting: false, since_ms: NOW - 900 },
       waiting: [
@@ -267,7 +268,7 @@ export const STATES: Record<string, ModelsState> = {
     catalog: catalog(MAC_AI, rec({ model_id: APPLE.id, why: "built_in" }), [APPLE, ...DOWNLOADS]),
     models: NO_MODELS,
     jobs: jobs({ chat: on(APPLE.id, APPLE.name) }, APPLE),
-    engine: running(APPLE.id, APPLE.name, "Apple on-device", { state: "failed", failure: "timed_out", today: { answers: 3, tokens_in: { n: 2_480, estimated: false }, tokens_out: { n: 640, estimated: true } } }),
+    engine: running(APPLE.id, APPLE.name, SYSTEM_MODEL_SHORT, { state: "failed", failure: "timed_out", today: { answers: 3, tokens_in: { n: 2_480, estimated: false }, tokens_out: { n: 640, estimated: true } } }),
   },
   noapple: { catalog: catalog(MAC_PLAIN, rec({ model_id: QWEN.id, why: "fits" }), DOWNLOADS), models: NO_MODELS, jobs: jobs(NONE) },
   downloading: {
@@ -291,7 +292,7 @@ export const STATES: Record<string, ModelsState> = {
     catalog: catalog(MAC_AI, rec({ model_id: APPLE.id, why: "built_in" }), [APPLE, { ...QWEN, offered: false }], false),
     models: installed([QWEN, NOV_12, "unknown"]),
     jobs: jobs({ chat: on(APPLE.id, APPLE.name) }, APPLE),
-    engine: running(APPLE.id, APPLE.name, "Apple on-device", { state: "idle", answered_ms: null, today: { answers: 0, tokens_in: { n: 0, estimated: false }, tokens_out: { n: 0, estimated: false } } }),
+    engine: running(APPLE.id, APPLE.name, SYSTEM_MODEL_SHORT, { state: "idle", answered_ms: null, today: { answers: 0, tokens_in: { n: 0, estimated: false }, tokens_out: { n: 0, estimated: false } } }),
   },
   installed: {
     catalog: catalog({ ...MAC_AI, free_disk_bytes: 207 * GB }, rec({ model_id: APPLE.id, why: "built_in" }), [APPLE, QWEN, GRANITE, GEMMA, { ...NEMOTRON, offered: false }]),

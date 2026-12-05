@@ -34,7 +34,7 @@ export function FilterChip({
   /** The words for no filter ("All", "Any"). */
   all?: string;
   /** Its values with the most rows lead ("Most here"); not a short,
-   * fixed list's, as State's (Open now, Recent, Ended). */
+   * fixed list's, as State's (Running, Recent, Ended). */
   ranked?: boolean;
 }): JSX.Element | null {
   if (options.length < 2 && value === null) return null;

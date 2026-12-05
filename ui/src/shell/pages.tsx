@@ -31,7 +31,14 @@ type PageEntry = (shell: Shell, selection: Selection, extra: Extra) => JSX.Eleme
 
 const PAGES: Partial<Record<Selection["kind"], PageEntry>> = {
   none: (shell, _selection, { homeScroll }) => (
-    <div ref={homeScroll} className="relative min-h-0 flex-1 overflow-y-auto" data-testid="home-scroll">
+    // J33: Home runs edge to edge, out over the work area's padding. Its
+    // own box does, not the work area's: a box every page shares moved by
+    // the padding when a session opened from Home (a 0.0115 layout shift).
+    // Over a notification or the offline banner it keeps its top room
+    // (styles.css); the welcome keeps its padding inside (Home.tsx). Its
+    // own key: React would otherwise reuse the page's box before it (a
+    // session's), and that box moving out to the edge is a shift too.
+    <div key="home-scroll" ref={homeScroll} className="relative -m-5 min-h-0 flex-1 overflow-y-auto" data-testid="home-scroll">
       <ScreenBoundary key="home" screen="home" label="Home">
         <HomeScreen
           loading={!shell.loaded}

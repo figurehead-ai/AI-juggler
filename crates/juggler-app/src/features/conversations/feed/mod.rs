@@ -21,21 +21,32 @@
 //! writes a new rollout) is read again from its end and sent as a
 //! `reset`; one stored compressed now has ended; a file gone keeps what
 //! the page shows and says so.
+//!
+//! AJ-E1620: a conversation a tool keeps in a store (its link,
+//! `<store>#<id>`, ADR-0024's amendment) is followed the same way through
+//! `juggler_adapters::stored_turns`: read from its end once, then, each
+//! time its stamp (`TurnStore::stamp`, one small query or a file's
+//! metadata) moves, read again from its last turn on, the turns new or
+//! grown sent under the same ids. A read that no longer starts at that
+//! turn (the store rewritten) is a `reset`; a session gone keeps what the
+//! page shows and says so.
 
 pub mod dto;
+pub mod file_page;
 pub mod find;
 pub mod media;
 #[cfg(test)]
 pub(crate) mod test_kit;
 pub(crate) mod watch;
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-use juggler_adapters::conversation_feed::{FeedTurn, Layout, Lines, Scrub, TurnLog};
+use juggler_adapter::stored_turns::{StoreStamp, StoredWindow};
+use juggler_adapters::conversation_feed::{FeedTurn, Layout, Limits, Lines, Scrub, TurnLog};
 use juggler_adapters::last_turns::{Back, scan_back};
 use juggler_adapters::transcript::is_compressed;
 use juggler_adapters::transcript_tail::TranscriptTail;
@@ -60,6 +71,10 @@ pub const READ_BUDGET: u64 = 16 * 1024 * 1024;
 /// Past this much unread (a long sleep), the file is read again from
 /// its end instead of caught up with.
 pub const RESEED_GAP: u64 = 64 * 1024 * 1024;
+
+/// AJ-E1620: the most turns a store's followed conversation holds (as a
+/// transcript's log keeps, [`Limits`]).
+pub const STORE_TURNS_HELD: usize = Limits::DEFAULT_TURNS;
 
 /// How long a follow lasts unless the page says it still follows.
 pub const LEASE: Duration = Duration::from_secs(90);
@@ -141,7 +156,7 @@ pub struct Feed {
     generation: u32,
     resets: u32,
     revision: u64,
-    tail: TranscriptTail<TurnLog>,
+    source: Source,
     status: Option<&'static str>,
     subscribers: Vec<Subscriber>,
     idle_since: Option<Instant>,
@@ -177,17 +192,143 @@ pub(crate) fn template(lines: Lines) -> TurnLog {
     TurnLog::new(lines).with_scrub(Arc::new(Redactor))
 }
 
+/// What a feed reads.
+enum Source {
+    /// A transcript file, read as it grows.
+    File(Box<TranscriptTail<TurnLog>>),
+    /// AJ-E1620: a conversation a tool keeps in a store.
+    Store(StoreRead),
+}
+
+/// AJ-E1620: a store's conversation as followed: its turns read so far
+/// (redacted), where they start and its stamp when read.
+struct StoreRead {
+    turns: VecDeque<FeedTurn>,
+    earlier: Option<u64>,
+    stamp: StoreStamp,
+}
+
+impl Source {
+    fn turns(&self) -> &VecDeque<FeedTurn> {
+        match self {
+            Self::File(tail) => tail.log().turns(),
+            Self::Store(store) => &store.turns,
+        }
+    }
+
+    fn layout(&self) -> Layout {
+        match self {
+            Self::File(tail) => tail.log().layout(),
+            // A store's turns are given as a transcript's in the
+            // stretches layout (`stored_feed_turns`).
+            Self::Store(_) => Layout::Stretches,
+        }
+    }
+
+    /// The last turn may still grow (nothing has ended the conversation).
+    fn last_open(&self) -> bool {
+        match self {
+            Self::File(tail) => tail.log().last_open(),
+            Self::Store(store) => !store.turns.is_empty(),
+        }
+    }
+
+    fn earlier(&self) -> Option<u64> {
+        match self {
+            Self::File(tail) => tail.log().earlier(),
+            Self::Store(store) => store.earlier,
+        }
+    }
+
+    fn skipped(&self) -> u32 {
+        match self {
+            Self::File(tail) => tail.log().skipped(),
+            Self::Store(_) => 0,
+        }
+    }
+}
+
+/// AJ-E1620: a read of a store's conversation, as a transcript's gives
+/// its turns.
+pub(crate) struct StoredPage {
+    /// Its turns, oldest first, redacted.
+    pub(crate) turns: Vec<FeedTurn>,
+    /// Where they start when earlier ones are left.
+    pub(crate) earlier: Option<u64>,
+    /// The session's stamp when read.
+    pub(crate) stamp: StoreStamp,
+}
+
+/// AJ-E1620: the turns `window` names of the conversation a tool keeps in
+/// a store at `path` (its link), through the feed's bounds and redaction
+/// (`lines`' template), at most `max`: the first ones when following
+/// along (`From`, the rest the next read's), else the newest. `None` when
+/// `path` is no store read here or it can't be read in the shape known.
+pub(crate) fn stored_page(
+    path: &Path,
+    window: StoredWindow,
+    max: usize,
+    lines: Lines,
+) -> Option<StoredPage> {
+    let read = juggler_adapters::stored_turns::read(path, window)?;
+    let mut turns = juggler_adapters::conversation_feed::stored_feed_turns(&read, &template(lines));
+    let mut earlier = read.earlier;
+    if turns.len() > max {
+        if matches!(window, StoredWindow::From(_)) {
+            turns.truncate(max);
+        } else {
+            turns.drain(..turns.len() - max);
+            earlier = turns.first().map(|turn| turn.offset);
+        }
+    }
+    Some(StoredPage {
+        turns,
+        earlier,
+        stamp: read.stamp,
+    })
+}
+
+/// Whether the store a link names is gone (its file; a session's record
+/// file, for a store whose record is one), not merely unreadable.
+fn store_gone(path: &Path) -> bool {
+    let text = path.to_string_lossy();
+    match text.rsplit_once('#') {
+        Some((store, _)) => !Path::new(store).exists(),
+        None => !path.exists(),
+    }
+}
+
 impl Feed {
     /// Reads `path`'s latest turns for `key`; why not, when it can't.
     fn open(key: FeedKey, path: PathBuf, resets: u32, now: Instant) -> Result<Self, &'static str> {
-        let page = match scan_back(&path, None, PAGE_MAX, &template(key.lines())) {
-            Ok(Back::Page(page)) => page,
-            Ok(Back::Compressed) => return Err("compressed"),
-            Err(_) => return Err("unreadable"),
+        let (generation, source) = if juggler_adapters::stored_turns::is_store(&path) {
+            // AJ-E1620: a store's conversation, its newest turns.
+            let page = stored_page(&path, StoredWindow::Last, STORE_TURNS_HELD, key.lines())
+                .ok_or("unreadable")?;
+            let store = StoreRead {
+                turns: page.turns.into(),
+                earlier: page.earlier,
+                stamp: page.stamp,
+            };
+            (generation_of(&path, 0, resets), Source::Store(store))
+        } else {
+            let page = match scan_back(&path, None, PAGE_MAX, &template(key.lines())) {
+                Ok(Back::Page(page)) => page,
+                Ok(Back::Compressed) => return Err("compressed"),
+                Err(_) => return Err("unreadable"),
+            };
+            (
+                generation_of(&path, page.file, resets),
+                Source::File(Box::new(TranscriptTail::resume(
+                    page.log,
+                    page.end,
+                    Some(page.file),
+                ))),
+            )
         };
         Ok(Self {
-            generation: generation_of(&path, page.file, resets),
-            tail: TranscriptTail::resume(page.log, page.end, Some(page.file)),
+            generation,
+            source,
             key,
             path,
             resets,
@@ -202,7 +343,7 @@ impl Feed {
     }
 
     fn layout(&self) -> &'static str {
-        layout_name(self.tail.log().layout())
+        layout_name(self.source.layout())
     }
 
     /// A turn on the wire, its tokens priced (AJ-E3401).
@@ -216,21 +357,21 @@ impl Feed {
 
     /// The latest `max` turns on the wire, and where they start.
     fn latest(&self, max: usize) -> (Vec<dto::TurnInfo>, Option<u64>) {
-        let log = self.tail.log();
-        let turns = log.turns();
+        let source = &self.source;
+        let turns = source.turns();
         let skip = turns.len().saturating_sub(max);
-        let layout = log.layout();
+        let layout = source.layout();
         let last = turns.len().saturating_sub(1);
         let shown: Vec<dto::TurnInfo> = turns
             .iter()
             .enumerate()
             .skip(skip)
-            .map(|(index, turn)| self.info(turn, index == last && log.last_open(), layout))
+            .map(|(index, turn)| self.info(turn, index == last && source.last_open(), layout))
             .collect();
         let earlier = if skip > 0 {
             shown.first().map(|turn| turn.offset)
         } else {
-            log.earlier()
+            source.earlier()
         };
         (shown, earlier)
     }
@@ -246,7 +387,7 @@ impl Feed {
             turns,
             earlier,
             status: self.status.map(str::to_owned),
-            skipped: self.tail.log().skipped(),
+            skipped: self.source.skipped(),
         }
     }
 
@@ -269,7 +410,7 @@ impl Feed {
             earlier,
             layout: self.layout().to_owned(),
             status: self.status.map(str::to_owned),
-            skipped: self.tail.log().skipped(),
+            skipped: self.source.skipped(),
         }
     }
 
@@ -288,7 +429,7 @@ impl Feed {
                 self.path = fresh.path;
                 self.generation = fresh.generation;
                 self.resets = fresh.resets;
-                self.tail = fresh.tail;
+                self.source = fresh.source;
                 self.status = None;
                 // `price` stays: the same app's rates.
                 self.behind = false;
@@ -316,6 +457,17 @@ impl Feed {
         if path != self.path {
             return self.reseed(path, now);
         }
+        match &self.source {
+            Source::File(_) => self.refresh_file(path, now),
+            Source::Store(_) => self.refresh_store(path, now),
+        }
+    }
+
+    /// A transcript's changes since the last read.
+    fn refresh_file(&mut self, path: PathBuf, now: Instant) -> Option<ConversationDeltaInfo> {
+        let Source::File(tail) = &self.source else {
+            return None;
+        };
         if is_compressed(&path) {
             return self.set_status(Some("ended"));
         }
@@ -326,36 +478,112 @@ impl Feed {
             }
             Err(_) => return self.set_status(Some("unreadable")),
         };
-        if self.tail.replaced_by(&metadata)
-            || metadata.len().saturating_sub(self.tail.offset()) > RESEED_GAP
+        if tail.replaced_by(&metadata) || metadata.len().saturating_sub(tail.offset()) > RESEED_GAP
         {
             return self.reseed(path, now);
         }
+        let caught_up = metadata.len() == tail.offset();
         let back = self.set_status(None);
-        if metadata.len() == self.tail.offset() {
+        if caught_up {
             return back;
         }
-        match self.tail.read_within(&path, READ_BUDGET) {
+        let Source::File(tail) = &mut self.source else {
+            return back;
+        };
+        match tail.read_within(&path, READ_BUDGET) {
             Ok((caught_up, _)) => self.behind = !caught_up,
             Err(_) => return self.set_status(Some("unreadable")),
         }
-        let delta = self.tail.log_mut().take_delta();
+        let delta = tail.log_mut().take_delta();
         if delta.is_empty() {
             return back;
         }
-        if delta.upserts.len() > DELTA_MAX {
-            let (turns, earlier) = self.latest(PAGE_MAX);
-            return Some(self.change("reset", turns, None, earlier));
+        Some(self.send_changes(&delta.upserts, delta.dropped_before))
+    }
+
+    /// AJ-E1620: a store's conversation's changes since the last read:
+    /// nothing while its stamp is the same; else its turns from the last
+    /// one read on, those new or grown sent (a read that no longer starts
+    /// there, the store rewritten, is read again from its end).
+    fn refresh_store(&mut self, path: PathBuf, now: Instant) -> Option<ConversationDeltaInfo> {
+        let Some(stamp) = juggler_adapters::stored_turns::stamp(&path) else {
+            let why = if store_gone(&path) {
+                "gone"
+            } else {
+                "unreadable"
+            };
+            return self.set_status(Some(why));
+        };
+        let Source::Store(store) = &self.source else {
+            return None;
+        };
+        if store.stamp == stamp {
+            return self.set_status(None);
         }
-        let log = self.tail.log();
-        let last = log.turns().back().map(|turn| turn.offset);
-        let layout = log.layout();
-        let upserts = delta
-            .upserts
+        let from = store.turns.back().map(|turn| turn.offset);
+        let window = from.map_or(StoredWindow::Last, StoredWindow::From);
+        let Some(page) = stored_page(&path, window, usize::MAX, self.key.lines()) else {
+            return self.set_status(Some("unreadable"));
+        };
+        if from.is_some() && page.turns.first().map(|turn| turn.offset) != from {
+            return self.reseed(path, now);
+        }
+        let back = self.set_status(None);
+        let Source::Store(store) = &mut self.source else {
+            return back;
+        };
+        store.stamp = page.stamp;
+        let mut upserts = Vec::new();
+        for mut turn in page.turns {
+            match store
+                .turns
+                .iter_mut()
+                .find(|held| held.offset == turn.offset)
+            {
+                Some(held) => {
+                    turn.revision = held.revision;
+                    if *held == turn {
+                        continue;
+                    }
+                    turn.revision = held.revision.saturating_add(1);
+                    held.clone_from(&turn);
+                }
+                None => store.turns.push_back(turn.clone()),
+            }
+            upserts.push(turn);
+        }
+        let mut dropped = None;
+        while store.turns.len() > STORE_TURNS_HELD {
+            store.turns.pop_front();
+            dropped = store.turns.front().map(|turn| turn.offset);
+            store.earlier = dropped;
+        }
+        if upserts.is_empty() && dropped.is_none() {
+            return back;
+        }
+        Some(self.send_changes(&upserts, dropped))
+    }
+
+    /// The turns new or grown (`upserts`) and where turns were dropped,
+    /// as one change: an `append`, or a `reset` past [`DELTA_MAX`].
+    fn send_changes(
+        &mut self,
+        upserts: &[FeedTurn],
+        dropped: Option<u64>,
+    ) -> ConversationDeltaInfo {
+        if upserts.len() > DELTA_MAX {
+            let (turns, earlier) = self.latest(PAGE_MAX);
+            return self.change("reset", turns, None, earlier);
+        }
+        let source = &self.source;
+        let last = source.turns().back().map(|turn| turn.offset);
+        let layout = source.layout();
+        let open = source.last_open();
+        let upserts = upserts
             .iter()
-            .map(|turn| self.info(turn, Some(turn.offset) == last && log.last_open(), layout))
+            .map(|turn| self.info(turn, Some(turn.offset) == last && open, layout))
             .collect();
-        Some(self.change("append", upserts, delta.dropped_before, None))
+        self.change("append", upserts, dropped, None)
     }
 
     /// Sends `delta` to every follower; drops those that can't be reached.
@@ -530,37 +758,42 @@ impl Feeds {
         // changes.
         let (path, generation, log, price) = {
             let feed = lock(&feed);
-            (
-                feed.path.clone(),
-                feed.generation,
-                feed.tail.log().fresh(),
-                feed.price.clone(),
-            )
+            let log = match &feed.source {
+                Source::File(tail) => Some(tail.log().fresh()),
+                Source::Store(_) => None,
+            };
+            (feed.path.clone(), feed.generation, log, feed.price.clone())
         };
-        match scan_back(&path, Some(before), max.clamp(1, PAGE_MAX), &log) {
-            Ok(Back::Page(page)) => {
-                let layout = page.log.layout();
-                EarlierPageInfo {
+        let priced = |turn: &FeedTurn, layout: Layout| {
+            let mut info = turn_info(turn, generation, false, layout);
+            if let Some(price) = &price {
+                dto::priced(&mut info, turn, price.as_ref());
+            }
+            info
+        };
+        let Some(log) = log else {
+            // AJ-E1620: a store's earlier turns, by their keys.
+            let lines = lock(&feed).key.lines();
+            let window = StoredWindow::Before(before);
+            return match stored_page(&path, window, max.clamp(1, PAGE_MAX), lines) {
+                Some(page) => EarlierPageInfo {
                     state: "shown".to_owned(),
                     generation,
                     turns: page
-                        .log
-                        .turns()
+                        .turns
                         .iter()
-                        .map(|turn| {
-                            let mut info = turn_info(turn, generation, false, layout);
-                            if let Some(price) = &price {
-                                dto::priced(&mut info, turn, price.as_ref());
-                            }
-                            info
-                        })
+                        .map(|turn| priced(turn, Layout::Stretches))
                         .collect(),
-                    earlier: page.log.earlier(),
-                }
-            }
-            Ok(Back::Compressed) => EarlierPageInfo::without("compressed"),
-            Err(_) => EarlierPageInfo::without("unreadable"),
-        }
+                    earlier: page.earlier,
+                },
+                None => EarlierPageInfo::without("unreadable"),
+            };
+        };
+        file_page::from_back(
+            scan_back(&path, Some(before), max.clamp(1, PAGE_MAX), &log),
+            |_| generation,
+            |turn, _, _, layout| priced(turn, layout),
+        )
     }
 
     /// One pass: each followed feed's changes read and sent, leases that
@@ -762,3 +995,6 @@ pub fn without(state: &str) -> ConversationSnapshotInfo {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod store_tests;

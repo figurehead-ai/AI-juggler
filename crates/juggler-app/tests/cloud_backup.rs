@@ -184,7 +184,13 @@ fn off_or_unsaved_code_means_no_backups_request_at_all() {
     let a = mac(&work.path().join("a"), &server, "dev_a");
     // Linked, Cloud backup off.
     assert!(cloud_backup::cloud_backup_now_impl(&a.state, &a.vault).is_err());
-    assert!(cloud_backup::cloud_backup_list_impl(&a.state).is_err());
+    assert!(
+        cloud_backup::cloud_backup_list_impl(
+            &a.state,
+            &juggler_app::paging::PageRequest::default()
+        )
+        .is_err()
+    );
     assert!(
         cloud_backup::cloud_backup_prepare_restore_impl(&a.state, &a.vault, "bak_1", None).is_err()
     );
@@ -242,7 +248,12 @@ fn round_trip_two_macs_with_the_recovery_code() {
     // A new Mac: linked, Cloud backup on, only the recovery code.
     let b = mac(&work.path().join("b"), &server, "dev_b");
     turn_on(&b, true);
-    let list = cloud_backup::cloud_backup_list_impl(&b.state).unwrap();
+    let list = cloud_backup::cloud_backup_list_impl(
+        &b.state,
+        &juggler_app::paging::PageRequest::default(),
+    )
+    .unwrap()
+    .items;
     assert_eq!(list.len(), 1);
     assert!(!list[0].this_mac);
     let refused =

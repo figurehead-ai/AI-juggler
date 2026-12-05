@@ -22,10 +22,14 @@ import type { ApprovalInfo } from "./ApprovalInfo";
 import type { AskInfo } from "./AskInfo";
 import type { BackupExportInfo } from "./BackupExportInfo";
 import type { BotAskInput } from "./BotAskInput";
+import type { BotCard } from "./BotCard";
 import type { BotCountInfo } from "./BotCountInfo";
 import type { BotFoundInfo } from "./BotFoundInfo";
+import type { BotJobInfo } from "./BotJobInfo";
 import type { BotMemoriesInfo } from "./BotMemoriesInfo";
+import type { BotMentionInfo } from "./BotMentionInfo";
 import type { BotPageInfo } from "./BotPageInfo";
+import type { BotStepLineInfo } from "./BotStepLineInfo";
 import type { BotTopicInfo } from "./BotTopicInfo";
 import type { BotTopicUsageInfo } from "./BotTopicUsageInfo";
 import type { BotTurnInfo } from "./BotTurnInfo";
@@ -119,6 +123,7 @@ import type { LastMessagesInfo } from "./LastMessagesInfo";
 import type { LaunchMachineInfo } from "./LaunchMachineInfo";
 import type { LaunchRecipeInfo } from "./LaunchRecipeInfo";
 import type { LaunchResult } from "./LaunchResult";
+import type { LearningInfo } from "./LearningInfo";
 import type { LedgerPriceRow } from "./LedgerPriceRow";
 import type { LinkStatusInfo } from "./LinkStatusInfo";
 import type { ListBuildInfo } from "./ListBuildInfo";
@@ -207,6 +212,8 @@ import type { ReplayInfo } from "./ReplayInfo";
 import type { ReplyCapsInfo } from "./ReplyCapsInfo";
 import type { ReplyImageInput } from "./ReplyImageInput";
 import type { ReplySentInfo } from "./ReplySentInfo";
+import type { ReportPrefChange } from "./ReportPrefChange";
+import type { ReportPrefInfo } from "./ReportPrefInfo";
 import type { ResetQueueInfo } from "./ResetQueueInfo";
 import type { RestorePlanInfo } from "./RestorePlanInfo";
 import type { RestoreResultInfo } from "./RestoreResultInfo";
@@ -262,6 +269,7 @@ import type { SystemPage } from "./SystemPage";
 import type { TaskBoardRow } from "./TaskBoardRow";
 import type { TaskCounts } from "./TaskCounts";
 import type { TaskDetail } from "./TaskDetail";
+import type { TaskEventInfo } from "./TaskEventInfo";
 import type { TaskInfo } from "./TaskInfo";
 import type { TaskNeedInfo } from "./TaskNeedInfo";
 import type { TaskStartedInfo } from "./TaskStartedInfo";
@@ -277,6 +285,7 @@ import type { TranscriptHitInfo } from "./TranscriptHitInfo";
 import type { TurnOnInfo } from "./TurnOnInfo";
 import type { TurnReviewInfo } from "./TurnReviewInfo";
 import type { UninstallPrepInfo } from "./UninstallPrepInfo";
+import type { UnlinkedHitInfo } from "./UnlinkedHitInfo";
 import type { UpdateStatusInfo } from "./UpdateStatusInfo";
 import type { UsageCostCutsInfo } from "./UsageCostCutsInfo";
 import type { UsageHistoryInfo } from "./UsageHistoryInfo";
@@ -451,12 +460,24 @@ export interface Commands {
   bot_find: { args: { words: string }; result: BotFoundInfo[] };
   /** Write features::bot::commands::bot_forget */
   bot_forget: { args: { key: string }; result: void };
+  /** Write features::bot::commands::bot_job_start */
+  bot_job_start: { args: { turn: string }; result: string };
+  /** Write features::bot::commands::bot_job_stop */
+  bot_job_stop: { args: { job: string }; result: boolean };
+  /** Read features::bot::job_list::bot_jobs_live */
+  bot_jobs_live: { args: Record<string, never>; result: BotJobInfo[] };
   /** Read features::bot::commands::bot_memories */
   bot_memories: { args: Record<string, never>; result: BotMemoriesInfo };
+  /** Read features::bot::mention::bot_mention */
+  bot_mention: { args: { query: string; page: PageRequest }; result: Page<BotMentionInfo> };
   /** Write features::bot::commands::bot_new_topic */
   bot_new_topic: { args: Record<string, never>; result: BotTopicInfo };
   /** Read features::bot::commands::bot_page */
-  bot_page: { args: { beforeMs?: number | null; beforeId?: string | null; limit?: number | null }; result: BotPageInfo };
+  bot_page: { args: { page: PageRequest }; result: BotPageInfo };
+  /** Read features::bot::report_card::bot_report_rule */
+  bot_report_rule: { args: { key: string }; result: BotCard | null };
+  /** Read features::bot::commands::bot_run_steps */
+  bot_run_steps: { args: { run: string; page: PageRequest }; result: Page<BotStepLineInfo> };
   /** Read features::bot::search::bot_search */
   bot_search: { args: { text: string }; result: SearchRecordsInfo };
   /** Write features::bot::commands::bot_stop */
@@ -502,7 +523,7 @@ export interface Commands {
   /** Write features::cleanup::commands::cleanup_tiers_set */
   cleanup_tiers_set: { args: { accountId: string; tier1OptIn: boolean; tier2OptIn: boolean }; result: CleanupTierSettings };
   /** Write cloud_backup::cloud_backup_list */
-  cloud_backup_list: { args: Record<string, never>; result: CloudBackupInfo[] };
+  cloud_backup_list: { args: { page: PageRequest }; result: Page<CloudBackupInfo> };
   /** Write cloud_backup::cloud_backup_now */
   cloud_backup_now: { args: Record<string, never>; result: LastBackupInfo };
   /** Write cloud_backup::cloud_backup_prepare_restore */
@@ -749,6 +770,8 @@ export interface Commands {
   instance_quality: { args: { sessionId: string }; result: QualitySignalsInfo };
   /** Read history::instance_replay */
   instance_replay: { args: { sessionId: string }; result: ReplayInfo };
+  /** Read history::instance_replay_page */
+  instance_replay_page: { args: { sessionId: string; before?: number | null; max?: number | null }; result: EarlierPageInfo };
   /** Write history::instance_unarchive */
   instance_unarchive: { args: { sessionId: string }; result: number };
   /** Write lifecycle::instance_unmark_reviewed */
@@ -781,6 +804,16 @@ export interface Commands {
   launch_recipes_list: { args: Record<string, never>; result: LaunchRecipeInfo[] };
   /** Write features::launch::commands::launch_session */
   launch_session: { args: { profileId: string; cwd?: string | null; runtime?: string | null }; result: LaunchResult };
+  /** Write features::learning::commands::learning_forget */
+  learning_forget: { args: { key: string }; result: LearningInfo };
+  /** Write features::learning::commands::learning_forget_all */
+  learning_forget_all: { args: Record<string, never>; result: LearningInfo };
+  /** Read features::learning::commands::learning_get */
+  learning_get: { args: Record<string, never>; result: LearningInfo };
+  /** Write features::learning::commands::learning_opened */
+  learning_opened: { args: { kind: string; project?: string | null }; result: boolean };
+  /** Write features::learning::commands::learning_set */
+  learning_set: { args: { on: boolean; forget: boolean }; result: LearningInfo };
   /** Write link::link_set_enabled */
   link_set_enabled: { args: { enabled: boolean }; result: LinkStatusInfo };
   /** Read link::link_status */
@@ -800,7 +833,7 @@ export interface Commands {
   /** Read features::messages::commands::messages_doc */
   messages_doc: { args: { poolId: string; docId: string }; result: DocContent };
   /** Read features::messages::commands::messages_docs */
-  messages_docs: { args: { poolId: string; cursor?: string | null }; result: DocsPage };
+  messages_docs: { args: { poolId: string; page?: PageRequest | null }; result: DocsPage };
   /** Write features::messages::commands::messages_link */
   messages_link: { args: { poolId: string; other: string; on: boolean }; result: string[] };
   /** Read features::messages::commands::messages_links */
@@ -816,9 +849,9 @@ export interface Commands {
   /** Write features::messages::commands::messages_set_thread */
   messages_set_thread: { args: { threadId: string; to: string }; result: ThreadPage };
   /** Write features::messages::commands::messages_thread */
-  messages_thread: { args: { threadId: string; cursor?: string | null }; result: ThreadPage };
+  messages_thread: { args: { threadId: string; page?: PageRequest | null }; result: ThreadPage };
   /** Read features::messages::commands::messages_threads */
-  messages_threads: { args: { poolId?: string | null; sessionId?: string | null; cursor?: string | null }; result: ThreadsPage };
+  messages_threads: { args: { poolId?: string | null; sessionId?: string | null; page?: PageRequest | null }; result: ThreadsPage };
   /** Write features::messages::commands::messages_typing */
   messages_typing: { args: { sessionId: string; typing: boolean }; result: void };
   /** Write features::notices::commands::notices_dismiss */
@@ -878,7 +911,7 @@ export interface Commands {
   /** Read features::outside_search::commands::outside_search_status */
   outside_search_status: { args: Record<string, never>; result: OutsideSearchInfo };
   /** Read overnight::overnight_summary */
-  overnight_summary: { args: { sinceMs?: number | null }; result: OvernightSummaryInfo };
+  overnight_summary: { args: { sinceMs?: number | null; page?: PageRequest | null }; result: OvernightSummaryInfo };
   /** Write overnight::overnight_summary_seen */
   overnight_summary_seen: { args: Record<string, never>; result: void };
   /** Write features::packs::commands::pack_export */
@@ -1000,7 +1033,7 @@ export interface Commands {
   /** Read features::pools::commands::pools_watched */
   pools_watched: { args: { poolId: string }; result: WatchedMemberInfo[] };
   /** Read features::port::commands::port_inventory */
-  port_inventory: { args: Record<string, never>; result: PortInventoryInfo };
+  port_inventory: { args: { page?: PageRequest | null }; result: PortInventoryInfo };
   /** Write features::preview::commands::preview_start */
   preview_start: { args: { sessionId: string }; result: void };
   /** Write features::preview::commands::preview_stop */
@@ -1073,6 +1106,8 @@ export interface Commands {
   projects_list: { args: Record<string, never>; result: ProjectInfo[] };
   /** Write features::projects::mark::projects_mark_set */
   projects_mark_set: { args: { projectId: string; choice: MarkChoice }; result: void };
+  /** Read features::projects::commands::projects_page */
+  projects_page: { args: { words?: string | null; page: PageRequest }; result: Page<ProjectInfo> };
   /** Read features::providers::commands::providers_capabilities */
   providers_capabilities: { args: Record<string, never>; result: ProviderCapabilityInfo[] };
   /** Write features::providers::commands::providers_discover */
@@ -1101,6 +1136,8 @@ export interface Commands {
   quota_probe_turn_off: { args: { accountId: string }; result: ProbeStatusInfo };
   /** Write features::quota::probe::quota_probe_turn_on */
   quota_probe_turn_on: { args: { accountId: string }; result: ProbeStatusInfo };
+  /** Read features::quota::unlinked::quota_unlinked_hits */
+  quota_unlinked_hits: { args: { page: PageRequest }; result: Page<UnlinkedHitInfo> };
   /** Read features::ranking::commands::ranking_rows */
   ranking_rows: { args: { project?: string | null }; result: RankedRowInfo[] };
   /** Write features::environment::commands::recommendation_for */
@@ -1131,6 +1168,22 @@ export interface Commands {
   reply_files: { args: { sessionId: string; query: string }; result: FileHitInfo[] };
   /** Write features::reply::commands::reply_send */
   reply_send: { args: { sessionId: string; text: string; images: ReplyImageInput[] }; result: ReplySentInfo };
+  /** Write features::reports::commands::reports_opened */
+  reports_opened: { args: { id: string; kind: string; record: string }; result: boolean };
+  /** Write features::reports::commands::reports_pin */
+  reports_pin: { args: { id: string; pinned: boolean }; result: boolean };
+  /** Write features::reports::commands::reports_prefs_forget */
+  reports_prefs_forget: { args: { key: string }; result: ReportPrefInfo[] };
+  /** Read features::reports::commands::reports_prefs_get */
+  reports_prefs_get: { args: Record<string, never>; result: ReportPrefInfo[] };
+  /** Write features::reports::commands::reports_prefs_save */
+  reports_prefs_save: { args: { changes: ReportPrefChange[] }; result: ReportPrefInfo[] };
+  /** Write features::reports::commands::reports_react */
+  reports_react: { args: { id: string; reaction?: string | null }; result: boolean };
+  /** Write features::reports::commands::reports_seen */
+  reports_seen: { args: { id: string }; result: boolean };
+  /** Write features::reports::commands::reports_wrong */
+  reports_wrong: { args: { id: string; sentence: number; text: string; wrong?: boolean | null }; result: void };
   /** Write features::reset_queue::commands::reset_queue_dismiss */
   reset_queue_dismiss: { args: { id: string }; result: void };
   /** Read features::reset_queue::commands::reset_queue_list */
@@ -1270,7 +1323,7 @@ export interface Commands {
   /** Write features::switch::commands::switch_execute */
   switch_execute: { args: { sessionId: string; targetProfileId: string; freezeChoice: string; redactionChoice?: string | null; redactionUnredact?: number[] | null; trigger?: string | null; approved?: string[] | null; destination?: string | null; targetPlaceId?: string | null; cut?: SwitchCutArgs | null }; result: SwitchExecutedInfo };
   /** Read features::switch::commands::switch_graph_overview */
-  switch_graph_overview: { args: { projectId: string }; result: WorkGraphInfo[] };
+  switch_graph_overview: { args: { projectId: string; page?: PageRequest | null }; result: Page<WorkGraphInfo> };
   /** Read features::switch::moves::switch_move_backups */
   switch_move_backups: { args: Record<string, never>; result: MoveBackupsInfo };
   /** Write features::switch::moves::switch_move_clear_old */
@@ -1286,7 +1339,7 @@ export interface Commands {
   /** Write features::switch::moves::switch_move_undo */
   switch_move_undo: { args: { moveId: string }; result: MoveUndoneInfo };
   /** Read features::switch::moves::switch_moves */
-  switch_moves: { args: { page?: PageRequest | null }; result: Page<MoveRecordInfo> };
+  switch_moves: { args: { page?: PageRequest | null; conversation?: string | null }; result: Page<MoveRecordInfo> };
   /** Read features::switch::moves::switch_ownership */
   switch_ownership: { args: Record<string, never>; result: OwnershipInfo };
   /** Write features::switch::moves::switch_ownership_repair */
@@ -1330,11 +1383,13 @@ export interface Commands {
   /** Read features::tasks::commands::tasks_counts */
   tasks_counts: { args: { poolId: string }; result: TaskCounts };
   /** Read features::tasks::commands::tasks_detail */
-  tasks_detail: { args: { taskId: string; cursor?: string | null }; result: TaskDetail };
+  tasks_detail: { args: { taskId: string }; result: TaskDetail };
   /** Write features::tasks::commands::tasks_dismiss */
   tasks_dismiss: { args: { needId: string }; result: void };
   /** Write features::tasks::commands::tasks_free */
   tasks_free: { args: { taskId: string }; result: TaskDetail };
+  /** Read features::tasks::commands::tasks_history */
+  tasks_history: { args: { taskId: string; page: PageRequest }; result: Page<TaskEventInfo> };
   /** Read features::tasks::commands::tasks_list */
   tasks_list: { args: { poolId: string; filter?: string | null; words?: string | null; page: PageRequest }; result: Page<TaskInfo> };
   /** Write features::tasks::commands::tasks_look_up */

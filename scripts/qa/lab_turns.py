@@ -43,6 +43,15 @@ edits, a test run and its result as Claude Code writes them:
   question);
 - personal: Release steps (docs: an answer, no edits).
 
+Seed right before the walk (0.5.5 J4), in the same sitting as the lab's
+own setup: every time written here is relative to the moment it runs (the
+Gallery thread 5½ hours back, the others minutes back), so fixtures written
+hours ahead have aged out of the windows the walk reads; and the setup's
+running and stuck sessions (`qa_scenario_seed.rs`, `LIVE_SECS`) live at
+most 60 minutes. A stand-in started by hand (a sheet's outside-session
+line) lives `AIJ_LAB_STANDIN_SECS` (lab_standin.sh; default 3600): set it to
+the walk's span.
+
   lab_turns.py seed --home /tmp/aij-lab-rw1 [--dry-run]
   lab_turns.py seed-app --home /tmp/aij-lab-su1 [--work work-max] [--personal personal] [--dry-run]
   lab_turns.py --selftest

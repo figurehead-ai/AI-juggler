@@ -12,7 +12,7 @@ import { Button } from "../../components/primitives";
 import { IconHistory } from "../../components/icons-places";
 import { IconReplay } from "../../components/icons-actions";
 import { isActiveStatus } from "../../components/indicator";
-import { usePagedList } from "../../lib/paged";
+import { useWindowedPages } from "../../lib/paged";
 import { sessionsHistory, type SessionEventInfo } from "../../lib/ipc/sessions";
 import { historyWhen, historyWords } from "../../lib/session-history-words";
 import { rememberTab } from "../registry";
@@ -32,7 +32,7 @@ function showGraphWhenDrawn(started = Date.now()): void {
 
 export function SessionHistoryTab({ session, onOpenProject }: { session: InstanceInfo; onOpenProject: (id: string) => void }): JSX.Element {
   const fetchPage = useCallback((request: { cursor: string | null; limit: number | null }) => sessionsHistory(session.id, request), [session.id]);
-  const list = usePagedList<SessionEventInfo>(`session-history:${session.id}`, fetchPage);
+  const list = useWindowedPages<SessionEventInfo>(`session-history:${session.id}`, fetchPage);
   const [replay, setReplay] = useState(false);
   const origin = { provider: session.provider, account: session.account_label };
   const switched = list.items.some((event) => event.kind === "switch");

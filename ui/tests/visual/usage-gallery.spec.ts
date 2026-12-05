@@ -137,6 +137,42 @@ for (const viewport of VIEWPORTS) {
   }
 }
 
+/** 0.5.5 J26 (D-171): limits hit that no record ties to one account,
+ * listed at Usage's end under "Not linked to an account": none (the
+ * section is hidden, PAT-HIDE) and a few. 1280, both themes, axe. */
+const UNLINKED = [
+  { at_ms: T0 - 2 * 3_600_000, window: "five_hour", resets_at_ms: null },
+  { at_ms: T0 - 26 * 3_600_000, window: "weekly", resets_at_ms: null },
+  { at_ms: T0 - 9 * 86_400_000, window: "five_hour", resets_at_ms: null },
+];
+for (const theme of ["dark", "light"] as const) {
+  for (const { state, hits } of [{ state: "none", hits: [] }, { state: "few", hits: UNLINKED }]) {
+    test(`Usage — not linked to an account, ${state} — 1280 — ${theme}`, async ({ page }) => {
+      await page.addInitScript((rows) => {
+        (window as unknown as Record<string, unknown>).__AIJ_UNLINKED_HITS__ = rows;
+      }, hits);
+      const viewport = VIEWPORTS[0];
+      await seed(page, theme, viewport);
+      await goTo(page, "Usage");
+      await settled(page, "usage-dashboard");
+      const section = page.getByTestId("unlinked-hits");
+      if (hits.length === 0) {
+        await expect(section).toHaveCount(0);
+        await page.getByTestId("usage-caps-row").scrollIntoViewIfNeeded();
+      } else {
+        await expect(section.getByTestId("unlinked-hit")).toHaveCount(hits.length);
+        await expect(section.getByTestId("unlinked-hit").first()).toContainText("a 5-hour limit was hit · account unknown");
+        await section.scrollIntoViewIfNeeded();
+      }
+      await page.mouse.move(0, 0);
+      await page.screenshot({ path: resolve(OUT, `unlinked-${state}-${viewport.width}x${viewport.height}-${theme}.png`) });
+      const results = await new AxeBuilder({ page }).analyze();
+      const bad = results.violations.filter((v) => v.impact === "critical" || v.impact === "serious");
+      expect(bad.map((v) => `${v.id}: ${v.nodes[0]?.target}`), `axe on unlinked ${state}`).toEqual([]);
+    });
+  }
+}
+
 test.describe("200 % zoom", () => {
   test.use({ viewport: { width: 640, height: 400 }, deviceScaleFactor: 2 });
   for (const theme of ["dark", "light"] as const) {

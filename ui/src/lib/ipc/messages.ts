@@ -14,6 +14,7 @@ import { useEffect, useMemo, useState } from "react";
 import { call } from "./transport";
 import { listenWhileShown } from "../shown-window";
 import { hasLiveBackend, refused } from "../bridge";
+import { previewPage } from "../preview-page";
 import type { ThreadsPage } from "../../types/generated/ThreadsPage";
 import type { ThreadInfo } from "../../types/generated/ThreadInfo";
 import type { ThreadPage } from "../../types/generated/ThreadPage";
@@ -25,6 +26,7 @@ import type { DocsPage } from "../../types/generated/DocsPage";
 import type { DocContent } from "../../types/generated/DocContent";
 import type { MessageNeedInfo } from "../../types/generated/MessageNeedInfo";
 import type { PauseInfo } from "../../types/generated/PauseInfo";
+import type { PageRequest } from "../../types/generated/PageRequest";
 
 export type { ThreadsPage, ThreadInfo, ThreadPage, MessageInfo, RecipientInfo, ComposeInput, DocInfo, DocsPage, DocContent, MessageNeedInfo, PauseInfo };
 
@@ -91,37 +93,38 @@ function involves(thread: ThreadInfo, sessionId: string): boolean {
   );
 }
 
-function previewPage(threadId: string): ThreadPage {
+function previewThread(threadId: string, page: PageRequest | null = null): ThreadPage {
   const data = preview();
   const thread = data.threads.find((t) => t.id === threadId);
   if (!thread) throw refused("That thread isn't there any more");
   const all = data.messages[threadId] ?? [];
   for (const m of all) for (const r of m.recipients) if (r.id === "user" && r.state === "unread") r.state = "read";
   thread.unread = 0;
-  return { thread: { ...thread }, messages: all.slice(-PAGE), earlier: all.length > PAGE ? `m${all.length - PAGE}` : null };
+  // Newest first to page, oldest first on the page (as the backend).
+  const messages = previewPage([...all].reverse(), page, "m", PAGE);
+  return { thread: { ...thread }, messages: { ...messages, items: messages.items.reverse() } };
 }
 
 /** One page of a pool's threads, or a session's, newest first. */
-export async function messagesThreads(scope: { poolId?: string; sessionId?: string }, cursor: string | null = null): Promise<ThreadsPage> {
+export async function messagesThreads(scope: { poolId?: string; sessionId?: string }, page: PageRequest | null = null): Promise<ThreadsPage> {
   if (!hasLiveBackend()) {
     const data = preview();
     const rows = data.threads
       .filter((t) => (!scope.poolId || t.pool_id === scope.poolId) && (!scope.sessionId || involves(t, scope.sessionId)))
       .sort((a, b) => b.updated_at_ms - a.updated_at_ms);
-    const from = cursor ? Number(cursor.slice(1)) : 0;
+    const threads = previewPage(rows, page, "t", PAGE);
     return {
-      threads: rows.slice(from, from + PAGE).map((t) => ({ ...t })),
-      next: rows.length > from + PAGE ? `t${from + PAGE}` : null,
+      threads: { ...threads, items: threads.items.map((t) => ({ ...t })) },
       paused: data.paused.find((p) => p.pool_id === scope.poolId) ?? null,
     };
   }
-  return call("messages_threads", { poolId: scope.poolId ?? null, sessionId: scope.sessionId ?? null, cursor });
+  return call("messages_threads", { poolId: scope.poolId ?? null, sessionId: scope.sessionId ?? null, page });
 }
 
 /** One page of a thread, oldest message first (yours are marked read). */
-export async function messagesThread(threadId: string, cursor: string | null = null): Promise<ThreadPage> {
-  if (!hasLiveBackend()) return previewPage(threadId);
-  return call("messages_thread", { threadId, cursor });
+export async function messagesThread(threadId: string, page: PageRequest | null = null): Promise<ThreadPage> {
+  if (!hasLiveBackend()) return previewThread(threadId, page);
+  return call("messages_thread", { threadId, page });
 }
 
 /** As the backend's `messaging::subject_from`: a body's first line as a
@@ -154,7 +157,7 @@ export async function messagesSend(input: ComposeInput): Promise<ThreadPage> {
     const message: MessageInfo = { id: `msg-preview-${now}`, thread_id: thread.id, from_name: "You", from_kind: "user", from_session_id: null, kind: input.kind ?? "note", subject: thread.subject, body, hop: 0, redacted: 0, to_all: input.to === "pool", at_ms: now, recipients: [] };
     (data.messages[thread.id] ??= []).push(message);
     changed();
-    return previewPage(thread.id);
+    return previewThread(thread.id);
   }
   return call("messages_send", { input });
 }
@@ -169,7 +172,7 @@ export async function messagesDeliver(messageId: string, recipient: string): Pro
     if (!threadId || !row) throw refused("It wasn't sent to them");
     Object.assign(row, { state: "queued", deliverable: false, how: "Goes in at its next turn" });
     changed();
-    return previewPage(threadId);
+    return previewThread(threadId);
   }
   return call("messages_deliver", { messageId, recipient });
 }
@@ -217,7 +220,7 @@ export async function messagesSetThread(threadId: string, to: "open" | "paused" 
     const thread = preview().threads.find((t) => t.id === threadId);
     if (thread) Object.assign(thread, { state: to, state_reason: to === "open" ? null : `you ${to} it`, hop: to === "open" ? 0 : thread.hop });
     changed();
-    return previewPage(threadId);
+    return previewThread(threadId);
   }
   return call("messages_set_thread", { threadId, to });
 }
@@ -256,13 +259,12 @@ export async function messagesAnswer(askId: string, answer: "deliver" | "once" |
 }
 
 /** One page of a pool's shared documents. */
-export async function messagesDocs(poolId: string, cursor: string | null = null): Promise<DocsPage> {
+export async function messagesDocs(poolId: string, page: PageRequest | null = null): Promise<DocsPage> {
   if (!hasLiveBackend()) {
     const docs = preview().docs.filter((d) => d.pool_id === poolId).sort((a, b) => b.at_ms - a.at_ms);
-    const from = cursor ? Number(cursor.slice(1)) : 0;
-    return { docs: docs.slice(from, from + 20), next: docs.length > from + 20 ? `d${from + 20}` : null };
+    return { docs: previewPage(docs, page, "d", 20) };
   }
-  return call("messages_docs", { poolId, cursor });
+  return call("messages_docs", { poolId, page });
 }
 
 /** One shared document's text. */

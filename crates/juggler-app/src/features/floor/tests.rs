@@ -77,6 +77,7 @@ fn talk(id: &str, state: &str, last: i64) -> ConversationInfo {
         archived_here: false,
         app_unlisted: false,
         resume_refusal: None,
+        paused: None,
     }
 }
 

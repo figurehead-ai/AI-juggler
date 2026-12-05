@@ -1,4 +1,4 @@
-<!-- captures: 03268568bf4f -->
+<!-- captures: 9d6b80afd180 -->
 # 96-notification-centre: notifications, banners, toasts and your menu
 
 Design critique (D-57, AJ-E2814) against the reference screens: the row menus (77-menus), the rail's order menu, Usage and Processes. The baseline note says what changed on purpose; this says whether it is good.
@@ -99,3 +99,19 @@ Re-captured from the worktree at HEAD (ea6bda3e2) with the family's own spec; ea
 | 11 | Plain words | 4 | The time reads as the system writes it. |
 | 14 | Consistency | 4 | Same time rule as Settings' quiet hours. |
 | 19 | Rich-mode colour | 4 | Unchanged panel: the needs' icon tiles, Open in the accent, the muted line calm; no bright edge. |
+
+## 0.5.5 round (2026-12-04)
+
+Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; the coordinator checked each one by eye, and Opus opened old, new and diff side by side for its most-changed captures.
+
+**What changed.** The user menu is unchanged. Home's heading names the counts ("6 need you: 2 stopped with an error, 1 asks, 1 probably stuck, 1 limit, …"), and the App-lens rail groups Needs you under small state headings. Home behind it is in its 0.5.5 style: Needs you sits flat on the reading column with no tinted cards (D-169), the header counts sessions ("6 sessions", was "6 open"), the lens row reads All · Needs you · Sessions · Tasks · Pools · More with Running, Finished and Failed chips, Your apps' rows say Go to (was Open) over "N sessions · M working", and feed rows are narrated with the app's mark.
+
+Only the backdrop changed; the family's own screen did not. Scores stand.
+
+## 0.5.5 fix round (2026-12-04)
+
+Re-captured on HEAD 2ae5e8010 after the fix round for J32 to J39 (gate 354 passed). Every changed capture was diffed against the last round's and classified by cause; the coordinator checked each one by eye, and Opus opened old and new side by side for the family's most-changed captures.
+
+**What changed.** The user menu, the badge and the offline banner are unchanged. Home's reading column now runs edge to edge up to the right column, with its title and "N sessions" inside the column (J33), and Home looks the same behind dialogs.
+
+Only the backdrop changed. Scores stand.

@@ -108,15 +108,10 @@ describe("0.5.1 F80: a stopped session stays pinned in Needs you now", () => {
     expect(screen.getByTestId("home-needs-more").textContent).toBe("+2 more need you");
   });
 
-  it("the stopped ones sit together as one tinted block (at most one per area): they touch, square where they meet", () => {
+  it("0.5.5 (D-169): every pinned need is a calm row, no tint; the red word alone says what broke", () => {
     render(<HomeNeeds needs={homeOwn()} now={NOW} handlers={{ onOpenSession: vi.fn() }} />);
-    const [a, b, limit] = [...screen.getByTestId("home-needs").querySelectorAll<HTMLElement>("[data-home-item]")];
-    expect(a!.className).toContain("bg-danger-soft");
-    expect(a!.className).toContain("rounded-b-none");
-    expect(a!.className).not.toContain("-mt-2");
-    expect(b!.className).toContain("bg-danger-soft");
-    expect(b!.className).toContain("-mt-2 rounded-t-none");
-    expect(b!.className).not.toContain("rounded-b-none");
-    expect(limit!.className).not.toMatch(/bg-danger-soft|-mt-2|rounded-[tb]-none/);
+    const rows = [...screen.getByTestId("home-needs").querySelectorAll<HTMLElement>("[data-home-item]")];
+    for (const row of rows) expect(row.className).not.toMatch(/bg-danger-soft|bg-warning-soft|-mt-2|rounded-[tb]-none/);
+    expect(rows[0]!.querySelector(".text-danger")).not.toBeNull();
   });
 });

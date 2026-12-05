@@ -6,12 +6,16 @@
  * kept sending past its limit) says so at the top, with Resume.
  *
  * The same rows and fold patterns as the rest of the app; nothing here
- * reaches a session but your own Deliver.
+ * reaches a session but your own Deliver. 0.5.5 J20 (S7): the threads
+ * are read through the shared windowed list (only the threads in view
+ * drawn, at most 10 pages kept, read again by cursor).
  */
-import { useEffect, useState, type JSX } from "react";
+import { useCallback, useEffect, useState, type JSX } from "react";
 import { Button } from "../../components/primitives";
 import { errorText } from "../../lib/bridge";
-import { useReadState, useRetry } from "../../lib/loading";
+import { usePagedState } from "../../lib/paged-state";
+import { useWindowedPages, type PageRequest } from "../../lib/paged";
+import { WindowedList } from "../../components/WindowedList";
 import { LoadingState } from "../../components/LoadingState";
 import { ago } from "../../lib/time-words";
 import {
@@ -23,7 +27,7 @@ import {
   takeFocusedThread,
   type MessageInfo,
   type ThreadInfo,
-  type ThreadsPage,
+  type PauseInfo,
 } from "../../lib/ipc/messages";
 import { Compose, type Member } from "./Compose";
 import { ThreadView } from "./ThreadView";
@@ -32,7 +36,6 @@ import { SELECTED } from "../../components/controls/selected";
 
 function ThreadRow({ thread, selected, now, onOpen }: { thread: ThreadInfo; selected: boolean; now: number; onOpen: () => void }): JSX.Element {
   return (
-    <li>
       <button
         type="button"
         onClick={onOpen}
@@ -60,7 +63,6 @@ function ThreadRow({ thread, selected, now, onOpen }: { thread: ThreadInfo; sele
           )}
         </span>
       </button>
-    </li>
   );
 }
 
@@ -92,9 +94,6 @@ export function threadToShow(open: string | null, listed: readonly ThreadInfo[],
 }
 
 function ScopedMessages({ poolId, sessionId, members, now, composeTo }: ViewProps): JSX.Element {
-  const [page, setPage] = useState<ThreadsPage | null>(null);
-  const [more, setMore] = useState<ThreadInfo[]>([]);
-  const [next, setNext] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(takeFocusedThread);
   // The thread asked for by name, shown even before a list holds it.
   const [asked, setAsked] = useState(open);
@@ -104,33 +103,22 @@ function ScopedMessages({ poolId, sessionId, members, now, composeTo }: ViewProp
   };
   const [writing, setWriting] = useState(false);
   const [query, setQuery] = useState("");
-  const [found, setFound] = useState<MessageInfo[] | null>(null);
+  const [hitsFor, setFound] = useState<{ words: string; hits: MessageInfo[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  // AJ-E1552: the list's own read failure, and its Retry.
-  const { failed, setFailed, round, retry } = useRetry();
-  const scope = sessionId ? { sessionId } : { poolId };
-
-  useEffect(() => {
-    let alive = true;
-    const read = () =>
-      void messagesThreads(scope).then(
-        (first) => {
-          if (!alive) return;
-          setFailed(undefined);
-          setPage(first);
-          // Pages shown beyond the first stay; their cursor stays too.
-          setNext((was) => was ?? first.next);
-        },
-        (cause: unknown) => alive && setFailed(cause),
-      );
-    read();
-    const off = onMessagesChanged(read);
-    return () => {
-      alive = false;
-      off();
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [poolId, sessionId, round]);
+  // The pool's paused state rides on the first page of its threads.
+  const [paused, setPaused] = useState<PauseInfo | null>(null);
+  const fetchPage = useCallback(
+    (request: PageRequest) =>
+      messagesThreads(sessionId ? { sessionId } : { poolId }, request).then((page) => {
+        if (request.cursor === null) setPaused(page.paused);
+        return page.threads;
+      }),
+    [poolId, sessionId],
+  );
+  const list = useWindowedPages<ThreadInfo>(`messages-threads:${poolId}:${sessionId ?? ""}`, fetchPage, { pageSize: 30, keyOf: (thread) => thread.id });
+  const { refresh } = list;
+  useEffect(() => onMessagesChanged(refresh), [refresh]);
+  const setPool = (pause: boolean) => void messagesSetPool(poolId, pause).then((page) => (setPaused(page.paused), refresh()), (cause) => setError(errorText(cause)));
 
   // E19: a task's thread, asked for while this tab is already open. Taken
   // a moment later, once a link that also opens another page has: that
@@ -156,27 +144,25 @@ function ScopedMessages({ poolId, sessionId, members, now, composeTo }: ViewProp
 
   useEffect(() => {
     const words = query.trim();
-    if (!words) {
-      setFound(null);
-      return;
-    }
+    if (!words) return undefined;
     let alive = true;
-    const timer = window.setTimeout(() => void messagesSearch(poolId, words).then((hits) => alive && setFound(hits), () => undefined), 200);
+    const timer = window.setTimeout(() => void messagesSearch(poolId, words).then((hits) => alive && setFound({ words, hits }), () => undefined), 200);
     return () => {
       alive = false;
       window.clearTimeout(timer);
     };
   }, [query, poolId]);
+  // The hits are the words typed now's, or none.
+  const found = query.trim() && hitsFor?.words === query.trim() ? hitsFor.hits : null;
 
-  const threads = [...(page?.threads ?? []), ...more.filter((t) => !page?.threads.some((p) => p.id === t.id))];
+  const threads = list.items;
   // Once its list is read, the open thread is one it holds.
-  const selected = page ? threadToShow(open, threads, asked) : open;
-  useEffect(() => {
-    if (selected !== open) setOpen(selected);
-  }, [selected, open]);
+  const selected = list.loading ? open : threadToShow(open, threads, asked);
+  // The open thread follows what is shown (state set while drawing: React
+  // draws again at once, before anything is painted).
+  if (selected !== open) setOpen(selected);
   const shown = found ? threads.filter((t) => found.some((m) => m.thread_id === t.id)) : threads;
-  const paused = page?.paused ?? null;
-  const read = useReadState(page, "the threads", { error: failed, round, isEmpty: () => shown.length === 0 });
+  const read = usePagedState({ ...list, items: shown }, "the threads");
   return (
     <div className="flex w-full min-w-0 max-w-[1440px] flex-col gap-4" data-testid="messages-view">
       {paused && (
@@ -184,7 +170,7 @@ function ScopedMessages({ poolId, sessionId, members, now, composeTo }: ViewProp
           <p className="min-w-0 flex-1 text-body text-ink">
             <span className="font-semibold">Messages in this pool are paused</span> — {paused.reason}. No agent can send or be woken until you resume them.
           </p>
-          <Button size="sm" variant="primary" onClick={() => void messagesSetPool(poolId, false).then(setPage, (cause) => setError(errorText(cause)))} data-testid="messages-resume">
+          <Button size="sm" variant="primary" onClick={() => setPool(false)} data-testid="messages-resume">
             Resume messages
           </Button>
         </div>
@@ -220,21 +206,22 @@ function ScopedMessages({ poolId, sessionId, members, now, composeTo }: ViewProp
                 {found ? "No message has those words." : sessionId ? "No messages to or from this session yet." : "No messages yet. When agents here write to each other or to you, their threads show here."}
               </p>
             }
-            onRetry={retry}
+            onRetry={refresh}
           >
-            <ul className="flex flex-col gap-0.5" data-testid="thread-list">
-              {shown.map((thread) => (
-                <ThreadRow key={thread.id} thread={thread} now={now} selected={!writing && thread.id === selected} onOpen={() => (setOpen(thread.id), setWriting(false))} />
-              ))}
-            </ul>
+            <WindowedList
+              list={{ ...list, items: shown, hasMore: list.hasMore && !found }}
+              keyOf={(thread) => thread.id}
+              label="Threads"
+              empty={null}
+              rowHeight={58}
+              maxHeight="min(36rem, 70vh)"
+              bare
+              testId="thread-list"
+              renderRow={(thread) => <ThreadRow thread={thread} now={now} selected={!writing && thread.id === selected} onOpen={() => (setOpen(thread.id), setWriting(false))} />}
+            />
           </LoadingState>
-          {next && !found && (
-            <Button size="sm" variant="ghost" onClick={() => void messagesThreads(scope, next).then((older) => (setMore((was) => [...was, ...older.threads]), setNext(older.next)))} data-testid="threads-more">
-              Show more threads
-            </Button>
-          )}
           {!paused && !sessionId && (
-            <button type="button" className="self-start text-label text-muted underline decoration-hairline underline-offset-2 hover:text-ink" onClick={() => void messagesSetPool(poolId, true).then(setPage)} data-testid="messages-pause">
+            <button type="button" className="self-start text-label text-muted underline decoration-hairline underline-offset-2 hover:text-ink" onClick={() => setPool(true)} data-testid="messages-pause">
               Pause this pool's messages
             </button>
           )}
@@ -245,7 +232,7 @@ function ScopedMessages({ poolId, sessionId, members, now, composeTo }: ViewProp
           )}
         </aside>
         <div className="min-w-0 rounded-xl border border-hairline bg-surface p-4">
-          {writing || (selected === null && page !== null) ? (
+          {writing || (selected === null && !list.loading) ? (
             <div className="flex flex-col gap-3">
               <h3 className="text-[16px] font-semibold text-ink">New message</h3>
               <Compose

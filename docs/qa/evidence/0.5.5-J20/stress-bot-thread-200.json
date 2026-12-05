@@ -1,0 +1,103 @@
+{
+  "case": "bot-thread",
+  "rows": 1000,
+  "scrolls": 10,
+  "most_rows_mounted": 30,
+  "per_scroll_most": [
+    30,
+    30,
+    30,
+    30,
+    30,
+    30,
+    30,
+    30,
+    30,
+    30
+  ],
+  "heap_after_scroll_1": 13311516,
+  "heap_after_scroll_last": 13580684,
+  "reached_both_ends_every_scroll": true,
+  "passes": [
+    {
+      "down_or_up_first": true,
+      "then": true,
+      "end": [
+        "firstkey=d-t1 lastkey=d-t14 btns= passes_ms 1239/1249/1248 reached true/true/true ends d-t1..d-t14 ; t187..t200 ; d-t1..d-t14 | clicked bot-earlier | text Skip to page\nPersonal needs you — waiting for your reply. Work Max needs you — no output for a while. Personal needs you — hit its usage limit. Work Max needs y | pass true/true end: top=0 h=30245 ch=638 rows=18"
+      ]
+    },
+    {
+      "down_or_up_first": true,
+      "then": true,
+      "end": [
+        "firstkey=d-t1 lastkey=d-t14 btns= passes_ms 287/1248/1249 reached true/true/true ends d-t1..d-t14 ; t187..t200 ; d-t1..d-t14 | clicked  | text Skip to page\nPersonal needs you — waiting for your reply. Work Max needs you — no output for a while. Personal needs you — hit its usage limit. Work Max needs y | pass true/true end: top=0 h=30245 ch=638 rows=18"
+      ]
+    },
+    {
+      "down_or_up_first": true,
+      "then": true,
+      "end": [
+        "firstkey=d-t1 lastkey=d-t14 btns= passes_ms 283/1249/1248 reached true/true/true ends d-t1..d-t14 ; t187..t200 ; d-t1..d-t14 | clicked  | text Skip to page\nPersonal needs you — waiting for your reply. Work Max needs you — no output for a while. Personal needs you — hit its usage limit. Work Max needs y | pass true/true end: top=0 h=30245 ch=638 rows=18"
+      ]
+    },
+    {
+      "down_or_up_first": true,
+      "then": true,
+      "end": [
+        "firstkey=d-t1 lastkey=d-t14 btns= passes_ms 287/1245/1249 reached true/true/true ends d-t1..d-t14 ; t187..t200 ; d-t1..d-t14 | clicked  | text Skip to page\nPersonal needs you — waiting for your reply. Work Max needs you — no output for a while. Personal needs you — hit its usage limit. Work Max needs y | pass true/true end: top=0 h=30245 ch=638 rows=18"
+      ]
+    },
+    {
+      "down_or_up_first": true,
+      "then": true,
+      "end": [
+        "firstkey=d-t1 lastkey=d-t14 btns= passes_ms 286/1246/1247 reached true/true/true ends d-t1..d-t14 ; t187..t200 ; d-t1..d-t14 | clicked  | text Skip to page\nPersonal needs you — waiting for your reply. Work Max needs you — no output for a while. Personal needs you — hit its usage limit. Work Max needs y | pass true/true end: top=0 h=30245 ch=638 rows=18"
+      ]
+    },
+    {
+      "down_or_up_first": true,
+      "then": true,
+      "end": [
+        "firstkey=d-t1 lastkey=d-t14 btns= passes_ms 285/1248/1249 reached true/true/true ends d-t1..d-t14 ; t187..t200 ; d-t1..d-t14 | clicked  | text Skip to page\nPersonal needs you — waiting for your reply. Work Max needs you — no output for a while. Personal needs you — hit its usage limit. Work Max needs y | pass true/true end: top=0 h=30245 ch=638 rows=18"
+      ]
+    },
+    {
+      "down_or_up_first": true,
+      "then": true,
+      "end": [
+        "firstkey=d-t1 lastkey=d-t14 btns= passes_ms 286/1248/1249 reached true/true/true ends d-t1..d-t14 ; t187..t200 ; d-t1..d-t14 | clicked  | text Skip to page\nPersonal needs you — waiting for your reply. Work Max needs you — no output for a while. Personal needs you — hit its usage limit. Work Max needs y | pass true/true end: top=0 h=30245 ch=638 rows=18"
+      ]
+    },
+    {
+      "down_or_up_first": true,
+      "then": true,
+      "end": [
+        "firstkey=d-t1 lastkey=d-t14 btns= passes_ms 286/1248/1248 reached true/true/true ends d-t1..d-t14 ; t187..t200 ; d-t1..d-t14 | clicked  | text Skip to page\nPersonal needs you — waiting for your reply. Work Max needs you — no output for a while. Personal needs you — hit its usage limit. Work Max needs y | pass true/true end: top=0 h=30245 ch=638 rows=18"
+      ]
+    },
+    {
+      "down_or_up_first": true,
+      "then": true,
+      "end": [
+        "firstkey=d-t1 lastkey=d-t14 btns= passes_ms 285/1248/1248 reached true/true/true ends d-t1..d-t14 ; t187..t200 ; d-t1..d-t14 | clicked  | text Skip to page\nPersonal needs you — waiting for your reply. Work Max needs you — no output for a while. Personal needs you — hit its usage limit. Work Max needs y | pass true/true end: top=0 h=30245 ch=638 rows=18"
+      ]
+    },
+    {
+      "down_or_up_first": true,
+      "then": true,
+      "end": [
+        "firstkey=d-t1 lastkey=d-t14 btns= passes_ms 282/1247/1249 reached true/true/true ends d-t1..d-t14 ; t187..t200 ; d-t1..d-t14 | clicked  | text Skip to page\nPersonal needs you — waiting for your reply. Work Max needs you — no output for a while. Personal needs you — hit its usage limit. Work Max needs y | pass true/true end: top=0 h=30245 ch=638 rows=18"
+      ]
+    }
+  ],
+  "fps": {
+    "frames": 1267,
+    "wheel_events": 600,
+    "p50_ms": 16,
+    "p95_ms": 18,
+    "max_ms": 20,
+    "over_16_7_pct": 30.3,
+    "fps_median": 62.5
+  },
+  "page_errors": []
+}

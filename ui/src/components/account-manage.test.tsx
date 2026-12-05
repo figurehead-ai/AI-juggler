@@ -180,7 +180,7 @@ describe("AJ-E1501 the remove sheet", () => {
       session("s3", "acc-copy", "finished", "old"),
     ]);
     fireEvent.click((await openMenu(view, 1)).querySelector("[data-testid='action-remove']")!);
-    expect(view.getByTestId("remove-account-open").textContent).toContain("2 sessions are open");
+    expect(view.getByTestId("remove-account-open").textContent).toContain("2 sessions are running");
     expect(view.getByTestId("remove-account-open").textContent).toContain("api and web. Stop them first");
     expect(view.queryByTestId("remove-account-confirm")).toBeNull();
     expect(remove).not.toHaveBeenCalled();
@@ -194,7 +194,7 @@ describe("AJ-E1501 the remove sheet", () => {
     const view = mount([titled("s1", "Refactor the read model"), titled("s2", "Fix the flaky login test"), titled("s3", "Write the migration")]);
     fireEvent.click((await openMenu(view, 1)).querySelector("[data-testid='action-remove']")!);
     expect(view.getByTestId("remove-account-open").textContent).toContain(
-      "3 sessions are open Refactor the read model, Fix the flaky login test and Write the migration.",
+      "3 sessions are running Refactor the read model, Fix the flaky login test and Write the migration.",
     );
   });
 
@@ -202,7 +202,7 @@ describe("AJ-E1501 the remove sheet", () => {
     const branches = ["api", "web", "docs", "cli", "infra"];
     const view = mount(branches.map((branch, at) => session(`s${at}`, "acc-copy", "running", branch)));
     fireEvent.click((await openMenu(view, 1)).querySelector("[data-testid='action-remove']")!);
-    expect(view.getByTestId("remove-account-open").textContent).toContain("5 sessions are open api, web, docs and 2 more.");
+    expect(view.getByTestId("remove-account-open").textContent).toContain("5 sessions are running api, web, docs and 2 more.");
     fireEvent.click(view.getByTestId("remove-account-open-more"));
     expect(view.getByTestId("remove-account-open-names").textContent).toBe("api, web, docs, cli and infra");
     expect(view.queryByTestId("remove-account-open-more")).toBeNull();

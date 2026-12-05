@@ -203,6 +203,7 @@ read_routes! {
     "sessions_history" => async_result features::sessions::commands::sessions_history(state; session_id: String, page: crate::paging::PageRequest);
     "transcript_search" => async_result history::transcript_search(state; query: String);
     "projects_list" => async_result features::projects::commands::projects_list(state);
+    "projects_page" => async_result features::projects::commands::projects_page(state; words: Option<String>, page: crate::paging::PageRequest);
     "remote_config_values" => async_result features::remote_config::commands::remote_config_values(; section: crate::features::remote_config::dto::RemoteSection);
     "remote_config_about" => async_result features::remote_config::commands::remote_config_about();
     "notices_list" => async_result features::notices::commands::notices_list(state);
@@ -222,14 +223,14 @@ read_routes! {
     // AJ-E2325: the backups kept for Undo, together (reads only).
     "switch_move_backups" => async_result features::switch::moves::switch_move_backups(state);
     // The moves AI Juggler knows of (for Undo), a page at a time.
-    "switch_moves" => async_result features::switch::moves::switch_moves(state; page: Option<crate::paging::PageRequest>);
+    "switch_moves" => async_result features::switch::moves::switch_moves(state; page: Option<crate::paging::PageRequest>, conversation: Option<String>);
     // AJ-E2328: the worktree ownership check (reads only).
     "switch_ownership" => async_result features::switch::moves::switch_ownership(state);
     "switch_setup_check" => async_result features::switch_setup::switch_setup_check(state; session_id: String, target_profile_id: String);
     "switch_space_check" => async_result features::switch_space::switch_space_check(state; session_id: String, target_profile_id: String);
     "switch_cut_preview" => async_result features::switch_cut::switch_cut_preview(state; session_id: String, target_profile_id: String, cut: Option<features::switch_cut::SwitchCutArgs>);
     "parked_list" => async_result parked::parked_list(state);
-    "overnight_summary" => async_result overnight::overnight_summary(state; since_ms: Option<i64>);
+    "overnight_summary" => async_result overnight::overnight_summary(state; since_ms: Option<i64>, page: Option<crate::paging::PageRequest>);
     "dashboard_stats" => async_result features::dashboard::commands::dashboard_stats(state);
     "quota_display" => async_result features::quota::commands::quota_display(state; account: String);
     "quota_display_all" => async_result features::quota::commands::quota_display_all(state);
@@ -240,11 +241,13 @@ read_routes! {
     "cost_rows_page" => async_result features::cost::commands::cost_rows_page(state; account: Option<String>, page: crate::paging::PageRequest);
     "pricing_catalog_info" => async_result features::pricing::commands::pricing_catalog_info(state);
     "usage_source_health" => async_result features::quota::commands::usage_source_health(state);
+    // 0.5.5 J26: limit hits no Account could be tied to, a page at a time.
+    "quota_unlinked_hits" => async_result features::quota::unlinked::quota_unlinked_hits(state; page: crate::paging::PageRequest);
     "reset_queue_list" => async_result features::reset_queue::commands::reset_queue_list(state);
     "this_mac" => async_result machine_health::this_mac(state);
     "machine_health" => async_result machine_health::machine_health(state);
     "machine_advice" => async_result machine_health::machine_advice(state);
-    "port_inventory" => async_result features::port::commands::port_inventory(state);
+    "port_inventory" => async_result features::port::commands::port_inventory(state; page: Option<crate::paging::PageRequest>);
     "cleanup_status" => async_result features::cleanup::commands::cleanup_status(state);
     "cleanup_tiers_get" => async_result features::cleanup::commands::cleanup_tiers_get(state; account_id: String);
     "recovery_summary_get" => async_result features::recovery::commands::recovery_summary_get(state);
@@ -342,7 +345,7 @@ read_routes! {
     "cache_status" => async_result features::cache::commands::cache_status(state);
     "switch_setup_list" => async_result features::switch_setup::switch_setup_list(state);
     "switch_back_plan" => async_result features::switch::commands::switch_back_plan(state; session_id: String, to_epoch: Option<String>);
-    "switch_graph_overview" => async_result features::switch::commands::switch_graph_overview(state; project_id: String);
+    "switch_graph_overview" => async_result features::switch::commands::switch_graph_overview(state; project_id: String, page: Option<crate::paging::PageRequest>);
     "staging_ready" => async_result features::staging::staging_ready(state; session_id: String);
     "app_quit_plan" => async_result quit::app_quit_plan(state);
     "fleet_launch_options" => async_result features::fleet::fleet_launch_options(state);
@@ -363,9 +366,9 @@ read_routes! {
     "pools_canvas" => async_result features::pools::commands::pools_canvas(state; pool_id: String, session_ids: Vec<String>);
     "pools_canvas_previews" => async_result features::pools::commands::pools_canvas_previews(state; pool_ids: Vec<String>);
     // E18: messages' lists (reads only; opening a thread marks it read).
-    "messages_threads" => async_result features::messages::commands::messages_threads(state; pool_id: Option<String>, session_id: Option<String>, cursor: Option<String>);
+    "messages_threads" => async_result features::messages::commands::messages_threads(state; pool_id: Option<String>, session_id: Option<String>, page: Option<crate::paging::PageRequest>);
     "messages_needs" => async_result features::messages::commands::messages_needs(state);
-    "messages_docs" => async_result features::messages::commands::messages_docs(state; pool_id: String, cursor: Option<String>);
+    "messages_docs" => async_result features::messages::commands::messages_docs(state; pool_id: String, page: Option<crate::paging::PageRequest>);
     "messages_links" => async_result features::messages::commands::messages_links(state; pool_id: String);
     // E17 and E23: the agent tools' settings, and the runtimes' reads.
     "agent_bridge_get" => async_result features::agent_bridge::commands::agent_bridge_get(state);
@@ -394,11 +397,15 @@ read_routes! {
     "tasks_across_counts" => async_result features::tasks::commands::tasks_across_counts(state; filter: features::tasks::dto::TasksFilterInput);
     // AJ-E3824: Search's records (reads only, at most 8 rows).
     "bot_search" => async_result features::bot::search::bot_search(state; text: String);
+    // 0.5.5: what each report is set to, and what Bot has learned (settings reads).
+    "reports_prefs_get" => async_result features::reports::commands::reports_prefs_get(state);
+    "learning_get" => async_result features::learning::commands::learning_get(state);
     "tasks_project_counts" => async_result features::tasks::commands::tasks_project_counts(state; project_ids: Vec<String>, page: crate::paging::PageRequest);
     "tasks_plan" => async_result features::tasks::commands::tasks_plan(state; pool_id: String, page: crate::paging::PageRequest);
     "tasks_children" => async_result features::tasks::commands::tasks_children(state; pool_id: String, parent: String, page: crate::paging::PageRequest);
     "tasks_session" => async_result features::tasks::commands::tasks_session(state; session_id: String, page: crate::paging::PageRequest);
-    "tasks_detail" => async_result features::tasks::commands::tasks_detail(state; task_id: String, cursor: Option<String>);
+    "tasks_detail" => async_result features::tasks::commands::tasks_detail(state; task_id: String);
+    "tasks_history" => async_result features::tasks::commands::tasks_history(state; task_id: String, page: crate::paging::PageRequest);
     "tasks_needs" => async_result features::tasks::commands::tasks_needs(state);
 }
 
@@ -409,8 +416,28 @@ read_routes! {
 #[cfg(test)]
 pub const NOT_SERVED: &[(&str, &str)] = &[
     (
+        "features::bot::job_list::bot_jobs_live",
+        "Bot's jobs as they run, read live from the app's own AI helper and its events (as ai_broker_status); the real window walks it",
+    ),
+    (
+        "features::bot::mention::bot_mention",
+        "the @ picker of Bot's message box, part of Bot's conversation, which stays in the app's window (ADR-0037 §9, as bot_find); the real window walks it",
+    ),
+    (
+        "features::bot::report_card::bot_report_rule",
+        "a rule Bot noticed, from Bot's memory, which stays in the app's window (ADR-0037 §9, as bot_memories); the real window walks it",
+    ),
+    (
+        "history::instance_replay_page",
+        "a page of an ended session's conversation for Replay (0.5.5 J20): message text, which the bridge never serves (AJ-E2108, as conversations_earlier); the real window walks it",
+    ),
+    (
         "features::ai::commands::ai_broker_status",
         "what the AI broker runs and waits for (AJ-E3835), read live from the app's own broker and its events; the design preview shows its words from fixtures and the real window walks it",
+    ),
+    (
+        "features::bot::commands::bot_run_steps",
+        "a Bot run's steps, part of Bot's conversation (its tools' arguments are the user's words), which stays in the app's window (ADR-0037 §9, as bot_page); the real window walks it",
     ),
     (
         "features::bot::commands::bot_topic_usage",

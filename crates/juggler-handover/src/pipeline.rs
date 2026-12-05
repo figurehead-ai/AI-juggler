@@ -308,7 +308,7 @@ impl SwitchFailure {
                 "{target} has no usage left and doesn't reset before you'd need it, so nothing moved. Pick another account."
             ),
             Self::Preflight(PreflightStop::VersionDrift) => format!(
-                "{target}'s version of its tool hasn't been checked with this kind of switch yet, so nothing moved. Pick another account."
+                "{target}'s version of its tool isn't supported for this kind of switch yet, so nothing moved. Pick another account."
             ),
             Self::Adapter(error) => adapter_words(error, source, target),
         }

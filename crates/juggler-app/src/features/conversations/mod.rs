@@ -582,6 +582,71 @@ impl ConversationIndex {
         found
     }
 
+    /// 0.5.5 J25: the file that stands for each of these conversations
+    /// (`(account, id)`, the newest of its files, as [`Self::path_of`]
+    /// finds one), in one pass over the index.
+    #[must_use]
+    pub fn paths_of(
+        &self,
+        wanted: &std::collections::HashSet<(String, String)>,
+    ) -> HashMap<(String, String), PathBuf> {
+        self.newest_by(|c| {
+            let key = (c.account_id.clone(), c.summary.id.clone());
+            wanted.contains(&key).then_some(key)
+        })
+        .into_iter()
+        .map(|(key, (_, path))| (key, path))
+        .collect()
+    }
+
+    /// 0.5.5 J25: each of these conversations by `(tool, id)` (another
+    /// app's session, as the Processes view knows it): its account and the
+    /// file that stands for it, in one pass over the index.
+    #[must_use]
+    pub fn files_of(
+        &self,
+        wanted: &std::collections::HashSet<(String, String)>,
+    ) -> HashMap<(String, String), (String, PathBuf)> {
+        if wanted.is_empty() {
+            return HashMap::new();
+        }
+        self.newest_by(|c| {
+            let key = (c.tool.clone(), c.summary.id.clone());
+            wanted.contains(&key).then_some(key)
+        })
+    }
+
+    /// The newest file of each conversation `key` picks (its account and
+    /// path), by `(last activity, path)` as [`Self::path_of`] orders them.
+    fn newest_by<K: std::hash::Hash + Eq>(
+        &self,
+        key: impl Fn(&Conversation) -> Option<K>,
+    ) -> HashMap<K, (String, PathBuf)> {
+        let Ok(files) = self.files.lock() else {
+            return HashMap::new();
+        };
+        let mut found: HashMap<K, (Option<i64>, &Conversation)> = HashMap::new();
+        for conversation in files
+            .values()
+            .filter_map(|entry| entry.conversation.as_ref())
+        {
+            let Some(key) = key(conversation) else {
+                continue;
+            };
+            let rank = conversation.summary.last_ms;
+            let newer = found
+                .get(&key)
+                .is_none_or(|(known, kept)| (rank, &conversation.path) > (*known, &kept.path));
+            if newer {
+                found.insert(key, (rank, conversation));
+            }
+        }
+        found
+            .into_iter()
+            .map(|(key, (_, c))| (key, (c.account_id.clone(), c.path.clone())))
+            .collect()
+    }
+
     /// Whether a running session is on `account`'s `(tool, id)`.
     #[must_use]
     pub fn is_live(&self, account: &str, tool: &str, id: &str) -> bool {

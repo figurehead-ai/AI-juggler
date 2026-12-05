@@ -277,6 +277,14 @@ fn service() -> &'static Service {
     SERVICE.get_or_init(|| Service::new(Registry::new()))
 }
 
+/// J22's follow-up: a real-model test's own service as the app's, so
+/// Settings › AI › Models reads the engine that answers (the gate's
+/// "No AI is set up" while Apple's model answered). The first call wins.
+#[cfg(test)]
+pub(crate) fn share_for_test(made: Service) {
+    let _ = SERVICE.set(made);
+}
+
 /// The app's one service (AJ-E3825: Bot's engine runs on it; a test
 /// makes its own over fake helpers).
 #[must_use]
@@ -321,7 +329,24 @@ fn answer_now(state: &AppState, probe: Probe) -> AppResult<(Vec<AiJobInfo>, bool
     let (mut jobs, changed) = service().answer(&snapshot, &beta, &picks, &state.data_dir, probe);
     with_covers(state, &mut jobs);
     with_watch_help(&mut jobs);
+    with_report(&mut jobs);
     Ok((jobs, changed))
+}
+
+/// ADR-0042 §3 (amended 2026-12-03): Bot reports are written by one
+/// model call a report (the single-shot writer, the agent loop once
+/// `bot_agent` passes its gate), on the digest's verdict and the user's
+/// switch for it, so the `report` job follows the digest's route: ready
+/// or waiting wherever an engine can write reports, and the window then
+/// offers the Bot reports filter (D-127: not before).
+pub fn with_report(jobs: &mut Vec<AiJobInfo>) {
+    let Some(digest) = jobs.iter().find(|info| info.job == AiJob::Digest).cloned() else {
+        return;
+    };
+    jobs.push(AiJobInfo {
+        job: AiJob::Report,
+        ..digest
+    });
 }
 
 /// AJ-E3830 (0.5.2): Bot pre-fills the Watches form on Bot's own model,
@@ -508,6 +533,9 @@ pub struct Routed {
     pub short_name: String,
     /// The engine that runs it, when its model is listed.
     pub engine: Option<models::Engine>,
+    /// ADR-0040 §4.2: how Bot's agent steps are offered tools on it (the
+    /// `models` entry's `tools`; JSON when unlisted).
+    pub tools: super::engine::ToolProtocol,
 }
 
 /// See [`Routed`].
@@ -593,6 +621,7 @@ pub fn route_in(
         name: entry.map_or_else(|| card.model.clone(), |m| m.name.clone()),
         short_name: entry.map_or_else(|| card.model.clone(), ModelEntry::short_name),
         engine: entry.map(|m| m.engine),
+        tools: entry.map_or(super::engine::ToolProtocol::Planned, |m| m.tools),
         card,
     })
 }

@@ -308,7 +308,9 @@ export function releaseWalkFeed(now: number): FeedItemInfo[] {
  * the transcripts (`facts.turn`): a done report whose lead says the title
  * (the chip on the meta line), a morning's thread of three turns ending
  * on a question, an answer quoted, three sessions of one App rolled up
- * (finished, stopped halfway, an error), an error on a failed command.
+ * (finished, stopped halfway, an error), an error on a failed command,
+ * and (0.5.5 J18) a conversation its tool stopped at the weekly limit
+ * twice: one post, the stop said once as a state, L2, Limit reached.
  * `off`: Last messages off, so the backend tells each conversation only
  * by the fallback (how long it was busy), and the feed's one note shows.
  * Generic names only. `now` is 15:00 (UTC in the gallery).
@@ -320,10 +322,10 @@ export function standupHome(now: number, off = false) {
   const PERSONAL_APP = { kind: "app", name: null, provider: "claude-code", folder: "claude-personal", folder_label: "personal", desktop: true, turn_ends: true, app: "app:claude-app:personal" } as const;
   type Turn = NonNullable<FeedItemInfo["facts"]["turn"]>;
   const TURN: Turn = { request: null, excerpt: null, question: null, said: null, not_done: null, undone: false, failed_command: null, tests_count: null, tools: [], commands: 0, commands_failed: 0, tests: null, test_runs: 0 };
-  const turn = (id: string, ago: number, subject: string, project: string, over: Partial<Turn>, files: [number, number, number] | null = null, author: FeedItemInfo["author"] = WORK_MAX) =>
+  const turn = (id: string, ago: number, subject: string, project: string, over: Partial<Turn>, files: [number, number, number] | null = null, author: FeedItemInfo["author"] = WORK_MAX, level = 1) =>
     feedItem({
-      id: `c:${author.folder}:${subject}:${ago}`, at_ms: at(ago), kind: "finished", category: "finished", level: 1, coalesce: `c:${author.folder}:${id}`,
-      rollup: `v:finished:${author.folder}:${project}:L1`, rollup_window_ms: 2 * HOUR, scope: `f:${author.folder}`, subject, author,
+      id: `c:${author.folder}:${subject}:${ago}`, at_ms: at(ago), kind: "finished", category: "finished", level, coalesce: `c:${author.folder}:${id}`,
+      rollup: `v:finished:${author.folder}:${project}:L${level}`, rollup_window_ms: 2 * HOUR, scope: `f:${author.folder}`, subject, author,
       facts: { project, project_id: `proj-${project}`, turn: { ...TURN, ...over }, changes: files ? changed(`${id}:${ago}`, ...files) : null },
       target: { conversation_id: id, account_id: author.folder, project_id: `proj-${project}` },
     });
@@ -342,6 +344,9 @@ export function standupHome(now: number, off = false) {
       ]
     : [
         turn("parser", 12, "Date parser", "api", { said: "I rewrote the date parser so it reads ISO week dates.", tests: "passed", tests_count: 92, commands: 1, test_runs: 1, tools: [{ tool: "Edit", calls: 4 }, { tool: "Bash", calls: 1 }] }, [4, 118, 41]),
+        // J18: stopped at the weekly limit, twice (its tool's own record).
+        turn("notes", 24, "Release notes", "docs", { request: "continue", limit: { window: "weekly", resets_at_ms: now + 3 * 24 * HOUR } }, null, PERSONAL_APP, 2),
+        turn("notes", 33, "Release notes", "docs", { request: "Draft the release notes", limit: { window: "weekly", resets_at_ms: now + 3 * 24 * HOUR } }, null, PERSONAL_APP),
         turn("steps", 41, "Release steps", "docs", { said: "Tag first, then run the Nightly job; Promote moves it to Beta.", tools: [{ tool: "Read", calls: 5 }] }, null, PERSONAL_APP),
         turn("checks", 70, "Release checks", "shop", { said: "I ran every release check and they all pass.", tests: "passed", commands: 3, test_runs: 1 }, [2, 12, 3]),
         turn("cart", 95, "Cart endpoints", "shop", { said: "I added the cart endpoints, but the refund one isn't done.", not_done: "I added the cart endpoints, but the refund one isn't done." }, [3, 64, 8]),

@@ -111,7 +111,8 @@ for (const theme of ["dark", "light"] as const) {
     await page.getByRole("menuitem", { name: "Remove…" }).click();
     const sheet = page.getByTestId("remove-account");
     await expect(sheet).toHaveAttribute("data-kind", "in-place");
-    await expect(sheet).toContainText("Your folder stays exactly as it is");
+    // AJ-E3619: What happens says it (Its folder · Stays exactly as it is).
+    await expect(sheet).toContainText("Stays exactly as it is: nothing in it is moved or changed");
     await expect(page.getByTestId("remove-folder-trash")).toHaveCount(0);
     await page.screenshot({ path: resolve(OUT, `remove-in-place-1280x800-${theme}.png`) });
     await axeClean(page, "remove sheet (in place)");
@@ -133,11 +134,11 @@ for (const theme of ["dark", "light"] as const) {
     await expect(page.getByTestId("accounts-notice")).toHaveText("Removed Claude Code CLI · acme-max. Its folder is in the Trash.");
   });
 
-  test(`remove — refused while sessions are open — ${theme}`, async ({ page }) => {
+  test(`remove — refused while sessions run — ${theme}`, async ({ page }) => {
     await seed(page, theme);
     await card(page, "Work Max").click();
     await page.getByRole("menuitem", { name: "Remove…" }).click();
-    await expect(page.getByTestId("remove-account-open")).toContainText("sessions open");
+    await expect(page.getByTestId("remove-account-open")).toContainText("3 sessions are running");
     await expect(page.getByTestId("remove-account-confirm")).toHaveCount(0);
     await page.screenshot({ path: resolve(OUT, `remove-refused-1280x800-${theme}.png`) });
     await axeClean(page, "remove sheet (refused)");

@@ -135,8 +135,10 @@ describe("AJ-E3402 find in the conversation", () => {
     await openAndType("webhook");
     await waitFor(() => expect(document.querySelector("[data-find-current]")?.getAttribute("data-turn-id")).toBe("7:100"));
     expect(earlier).toHaveBeenCalledTimes(2);
-    expect(earlier).toHaveBeenNthCalledWith(1, 1, 500, 30);
-    expect(earlier).toHaveBeenNthCalledWith(2, 1, 300, 30);
+    // J20: a match far back is reached 60 turns a read (the backend's
+    // most), the pages furthest from it let go as it goes.
+    expect(earlier).toHaveBeenNthCalledWith(1, 1, 500, 60);
+    expect(earlier).toHaveBeenNthCalledWith(2, 1, 300, 60);
     expect(screen.getByTestId("conversation-find-count").textContent).toBe("1 of 1");
   });
 

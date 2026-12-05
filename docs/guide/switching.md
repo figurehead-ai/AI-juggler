@@ -116,7 +116,7 @@ Move shows what it carries before you confirm:
 Move can't start while a session in either profile is working (it would
 stop it): the screen says which, and **Check again** looks once it's done.
 It's also not offered between the Claude app and a terminal, across two
-disks, or on a Claude app version that hasn't been checked yet; **Copy**
+disks, or on a Claude app version AI Juggler doesn't support yet; **Copy**
 works in each of those cases.
 
 When it's done, the screen shows four things separately:

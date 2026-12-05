@@ -215,18 +215,19 @@ fn a_switch_keeps_its_task_and_the_history_shows_each_sessions() {
     // AJ-E1904 (the 2026-10-28 lab, step 6): the switch is a line of the
     // task's own history, and the new session is one of its sessions,
     // before it has done anything with the task.
-    let detail = views::detail(&state, &id, None).unwrap();
+    let detail = views::detail(&state, &id).unwrap();
     let line = detail
         .history
+        .items
         .iter()
         .find(|event| event.what.starts_with("continued on"))
-        .unwrap_or_else(|| panic!("no switch line: {:?}", detail.history));
+        .unwrap_or_else(|| panic!("no switch line: {:?}", detail.history.items));
     assert_eq!(line.what, "continued on Personal (from Work Max)");
     assert!(line.by_agent, "the holder's line, not the user's");
     assert_eq!(
-        detail.history[0].id, line.id,
+        detail.history.items[0].id, line.id,
         "the newest line: {:?}",
-        detail.history
+        detail.history.items
     );
     let how: Vec<(&str, &str)> = detail
         .sessions
@@ -293,14 +294,14 @@ fn a_switch_keeps_its_task_and_the_history_shows_each_sessions() {
         let node = nodes
             .iter()
             .find(|n| n.session_id.as_deref() == Some(session.as_str()))
-            .unwrap_or_else(|| panic!("no node for {session}: {nodes:?}"));
+            .unwrap_or_else(|| panic!("a switched session has no node ({} nodes)", nodes.len()));
         assert_eq!(
             node.task.as_deref(),
             // D-25: its title, never its id.
             Some("Build the API")
         );
     }
-    let detail = views::detail(&state, &id, None).unwrap();
+    let detail = views::detail(&state, &id).unwrap();
     let worked: Vec<&str> = detail
         .sessions
         .iter()

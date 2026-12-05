@@ -1,4 +1,4 @@
-<!-- captures: 0c00adf41030 -->
+<!-- captures: 5e1a9dad85a4 -->
 # 59-vault: the Cloud backup recovery code: saving it before backups start, and the waiting state in Settings
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design fixes.
@@ -19,3 +19,11 @@ Re-captured on 0.5.1; only the shared chrome changed in these screens. The rail'
 ## 0.5.1 final round (2026-11-24)
 
 Re-captured once on the release HEAD after the last fixes. What changed: Behind the dialog the rail and Needs you are in their 0.5.1 style; the dialog itself is unchanged. Every state was compared with its last capture (the sweep's pixel diff, a Sonnet checker opening base, head and diff; Opus checked each suspect: none broken). Scores unchanged.
+
+## 0.5.5 round (2026-12-04)
+
+Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; the coordinator checked each one by eye, and Opus opened old, new and diff side by side for its most-changed captures.
+
+**What changed.** "Save your recovery code": icon title with a subtitle, the amber "Keep it somewhere safe" note above the code, Copy · Save to a file… with "A password manager or a printed copy works.", the confirmation as a check row ("Start backups waits for this").
+
+Scores stand: the change follows the design system's patterns and opens no new weakness.

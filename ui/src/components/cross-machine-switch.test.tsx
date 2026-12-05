@@ -86,7 +86,9 @@ describe("AJ-E706 wizard", () => {
     // LST-3: the "Goes along" heading says it; no row repeats "It goes to …".
     expect(q("switch-carry-moves")!.textContent).not.toContain("It goes to");
     fireEvent.click(q("cross-switch-next")!);
-    expect(q("cross-switch-go")!.textContent).toBe("Switch to CLI on Studio Mac");
+    // J36 (DLG-11): the button names the target the title names.
+    expect(q("cross-switch-title")!.textContent).toBe("Switch to Desktop Max on Studio Mac");
+    expect(q("cross-switch-go")!.textContent).toBe("Switch to Desktop Max on Studio Mac");
     expect(calls()).toEqual([]);
     await act(async () => {
       fireEvent.click(q("cross-switch-go")!);
@@ -191,7 +193,7 @@ describe("AJ-E706 the shared switch frame", () => {
       }
       if (next) fireEvent.click(next);
     }
-    expect(q("cross-switch-go")!.textContent).toBe("Switch to CLI on Studio Mac");
+    expect(q("cross-switch-go")!.textContent).toBe("Switch to Desktop Max on Studio Mac");
     fireEvent.click(q("cross-switch-cancel")!);
     expect(onClose).toHaveBeenCalledTimes(1);
   });

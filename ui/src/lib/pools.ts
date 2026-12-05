@@ -15,7 +15,7 @@ import { onSessionsUpdated } from "./ipc/instances";
 import type { InstanceInfo } from "../types/generated/InstanceInfo";
 import type { ProjectInfo } from "../types/generated/ProjectInfo";
 import { ALL_SESSIONS, NO_PROJECT_POOL_ID, defaultPoolIdOf, poolMembers, poolPlace, poolsList, type PoolInfo, type PoolMemberInfo, type PoolMemberRow, type PoolRole, type PoolsInfo } from "./ipc/pools";
-import { refreshPaged, usePagedList, type PagedList } from "./paged";
+import { refreshPaged, useWindowedPages, type PagedList } from "./paged";
 import type { MessageNeedInfo } from "./ipc/messages";
 import type { TaskNeedInfo } from "./ipc/tasks";
 import { sessionState } from "./rail-items";
@@ -311,7 +311,7 @@ export const POOL_MEMBERS = "pool-members:";
 /** A pool's members, a page at a time: its lead first, then the most
  * recently active. The pool page and the pool sheet share it. */
 export function usePoolMembers(poolId: string | null): PagedList<PoolMemberRow> {
-  return usePagedList(poolId === null ? null : `${POOL_MEMBERS}${poolId}`, (page) => poolMembers(poolId!, page), { keyOf: (row) => row.session.id });
+  return useWindowedPages(poolId === null ? null : `${POOL_MEMBERS}${poolId}`, (page) => poolMembers(poolId!, page), { keyOf: (row) => row.session.id });
 }
 
 /** X2: reads a pool's members and canvas ahead (`prefetchPool`, its code on first use) so its page paints at once. */

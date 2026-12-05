@@ -20,6 +20,10 @@ use juggler_core::storage::memory::Turn;
 pub struct Meta {
     /// The chip.
     pub scope: Option<BotScope>,
+    /// ADR-0040 §7: the question's reference chips (ids, kinds and the
+    /// chips' names; read again by id when shown).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub refs: Vec<super::dto::BotRef>,
     /// The question's language.
     #[serde(default)]
     pub lang: BotLang,
@@ -65,6 +69,28 @@ pub struct Meta {
     /// it once the user sets it (no words: the reminder keeps its own).
     #[serde(default)]
     pub remind: Option<BotPastReminder>,
+    /// ADR-0040 §3.3: the card the answer offered (checked by code; ids,
+    /// codes and code's labels, no model words).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub card: Option<super::dto::BotCard>,
+}
+
+impl Meta {
+    /// The models that wrote the answer, and each checked sentence's
+    /// cites.
+    pub(super) fn answered_by(
+        &mut self,
+        written: Option<&BotWritten>,
+        general: Option<&BotGeneral>,
+    ) {
+        if let Some(written) = written {
+            self.written_model = Some(written.model_name.clone());
+            self.written_cites = written.parts.iter().map(|p| p.cites.clone()).collect();
+        }
+        if let Some(general) = general {
+            self.general_model = Some(general.model_name.clone());
+        }
+    }
 }
 
 /// A row as kept: no agent words, no then/now marks.
@@ -103,6 +129,13 @@ pub fn shown_text(written: Option<&BotWritten>) -> Option<String> {
 }
 
 /// A kept turn as the window shows it, its rows looked up again in
+/// 0.5.5 J20: the cursor `bot_page` reads the turns before a turn from
+/// (its keyset: when it was asked, then its id).
+#[must_use]
+pub fn turn_cursor(at_ms: i64, id: &str) -> String {
+    crate::paging::SortKey::new([at_ms], id).cursor()
+}
+
 /// `world` (`None`: show them as kept, the turn just asked), its memories
 /// read now through `memory` (a forgotten one reads as none).
 #[must_use]
@@ -164,11 +197,13 @@ pub fn turn_info(
     };
     BotTurnInfo {
         id: turn.id.clone(),
+        cursor: turn_cursor(turn.at_ms, &turn.id),
         at_ms: turn.at_ms,
         question: turn.question.clone(),
         lang: meta.lang,
         outcome: BotOutcome::parse(&turn.outcome),
         scope: meta.scope,
+        refs: meta.refs,
         total: meta.total.max(u32::try_from(rows.len()).unwrap_or(0)),
         tallies: meta.tallies,
         rows,
@@ -178,6 +213,10 @@ pub fn turn_info(
             reach: "everything".to_owned(),
             scope: None,
             memories: 0,
+            run: None,
+            steps: None,
+            records: None,
+            counted: None,
         }),
         written,
         memory: if turn.redacted {
@@ -198,5 +237,6 @@ pub fn turn_info(
         details: meta.details,
         watch_draft: None,
         past_reminder: meta.remind,
+        card: meta.card.filter(|_| !turn.redacted),
     }
 }

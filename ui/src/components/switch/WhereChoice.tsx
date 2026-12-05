@@ -4,8 +4,8 @@
  * a row of its own in the switch list (a Claude app profile, a CLI
  * folder), so the App picked there decides it: a desktop App's row
  * continues in that App, a CLI App's in a terminal. This step only says
- * where (one line, the App's logo and name), and the last button names it
- * ("Switch to Desktop").
+ * where (one line, the App's logo and name); the last button names the
+ * target the title names (J36).
  */
 import type { JSX } from "react";
 import type { PreflightInfoData, SwitchExecutedData } from "../../lib/ipc/switch-preflight";
@@ -32,15 +32,12 @@ export function destinationOf(targetPlaceId: string | null | undefined): Destina
   return targetPlaceId ? "desktop" : "cli";
 }
 
-/** The user-facing name of a destination. */
-export function destinationName(destination: Destination): string {
-  return destination === "desktop" ? "Desktop" : "CLI";
-}
-
-/** The last button: where it goes ("Switch to CLI anyway" when the
- * target is out of room or low). */
-export function switchLabel(destination: Destination, risky: boolean): string {
-  return `Switch to ${destinationName(destination)}${risky ? " anyway" : ""}`;
+/** The last button: the target the title names ("Switch to Personal",
+ * "Switch to Personal anyway" when it is out of room or low). J36
+ * (DLG-11): never the kind of place ("Switch to CLI" under "Switch to
+ * Personal"); where it continues is said under Continues in. */
+export function switchLabel(name: string, risky: boolean): string {
+  return `Switch to ${name}${risky ? " anyway" : ""}`;
 }
 
 /** AJ-E213 R3: where it continues, said (never chosen here): the App

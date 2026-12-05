@@ -1,4 +1,4 @@
-<!-- captures: c806e44973f3 -->
+<!-- captures: 78e593645d0a -->
 # 18-ports: the Processes page's Ports tab (port inventory and automatic cleanup), and the sheet warning that a port is already held
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design passes.
@@ -18,3 +18,19 @@ Re-captured on 0.5.1; only the shared chrome changed in these screens. The rail'
 ## 0.5.1 final round (2026-11-24)
 
 Re-captured once on the release HEAD after the last fixes. What changed: The lens switch's chosen segment is a solid fill; rail rows carry a model mark where the model changed (F77). Every state was compared with its last capture (the sweep's pixel diff, a Sonnet checker opening base, head and diff; Opus checked each suspect: none broken). Scores unchanged.
+
+## 0.5.5 round (2026-12-04)
+
+Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; the coordinator checked each one by eye, and Opus opened old, new and diff side by side for its most-changed captures.
+
+**What changed.** Processes' "Needs you" tab is "To look at"; Automatic cleanup is a card per app with icon rows (Tidy left-behind dev servers, Also after a crash) and switches, with Preview buttons. In the inventory the port rows' order flipped (:8000 now above :8080), a fixture ordering change review.md flags, not a design change.
+
+Scores stand: the change follows the design system's patterns and opens no new weakness.
+
+## 0.5.5 fix round (2026-12-04)
+
+Re-captured on HEAD 2ae5e8010 after the fix round for J32 to J39 (gate 354 passed). Every changed capture was diffed against the last round's and classified by cause; the coordinator checked each one by eye, and Opus opened old and new side by side for the family's most-changed captures.
+
+**What changed.** The port warning sheet is unchanged. Behind it, the session page's reply area is one compact row (J32).
+
+Only the backdrop changed. Scores stand.

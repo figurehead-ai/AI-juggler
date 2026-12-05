@@ -18,6 +18,10 @@ pub const TEXT_MAX_CHARS: usize = 280;
 pub const PAYLOAD_MAX_BYTES: usize = 16 * 1024;
 /// The versions kept per subject key; older superseded ones are removed.
 pub const KEPT_VERSIONS: i64 = 20;
+/// The most confidence an observed preference has (ADR-0042 §7.2: a
+/// stated one is 1).
+pub const OBSERVED_CONFIDENCE_MAX: f64 = 0.9;
+
 /// A model-inferred record's least confidence (ADR-0037 §2.4).
 pub const MODEL_CONFIDENCE_GATE: f64 = 0.8;
 /// The longest subject key.
@@ -285,6 +289,9 @@ fn gate(
     let confident = c.is_finite()
         && (0.0..=1.0).contains(&c)
         && match record.authority {
+            // ADR-0042 §7.2 (amends §1.3): a preference code derived from
+            // what the user does is never as sure as a stated one.
+            Authority::App if record.kind == Kind::Observed => c <= OBSERVED_CONFIDENCE_MAX,
             Authority::User | Authority::App => (c - 1.0).abs() < f64::EPSILON,
             Authority::Model => c >= MODEL_CONFIDENCE_GATE,
             Authority::Agent | Authority::Bot => true,
@@ -592,13 +599,48 @@ impl<'c> MemoryStore<'c> {
         now_ms: i64,
         graph: Option<&gyrus::Graph>,
     ) -> Result<Forgotten, MemoryError> {
+        self.forget_many_with_world(&[subject_key], actor, now_ms, graph)
+    }
+
+    /// [`Self::forget`] for many subjects at once (AJ-E3819 R7, the
+    /// carried N7): every subject erased in **one** transaction, the index
+    /// rebuilt **once** and the WAL folded once, so forgetting 50 subjects
+    /// costs one rebuild, not 50 (each rebuild reads the whole index under
+    /// the storage lock). Each subject still gets its tombstone and its
+    /// `memory.forgot` event. Keys with nothing stored are skipped.
+    ///
+    /// # Errors
+    ///
+    /// Storage failures (nothing is removed unless all of it is).
+    pub fn forget_many(
+        &self,
+        subject_keys: &[&str],
+        actor: &Actor,
+        now_ms: i64,
+    ) -> Result<Forgotten, MemoryError> {
+        self.forget_many_with_world(subject_keys, actor, now_ms, None)
+    }
+
+    /// [`Self::forget_many`], reaching Bot's world model as
+    /// [`Self::forget_with_world`] does.
+    ///
+    /// # Errors
+    ///
+    /// Storage failures (nothing is removed unless all of it is).
+    pub fn forget_many_with_world(
+        &self,
+        subject_keys: &[&str],
+        actor: &Actor,
+        now_ms: i64,
+        graph: Option<&gyrus::Graph>,
+    ) -> Result<Forgotten, MemoryError> {
         let mut out = Forgotten::default();
         let mut world = None;
         {
             let _hold = SecureHold::on(self.conn)?;
             let tx = write_transaction(self.conn)?;
             let mut forgotten_subjects: Vec<String> = Vec::new();
-            for key in linked_keys(subject_key) {
+            for key in subject_keys.iter().flat_map(|key| linked_keys(key)) {
                 let subjects: Vec<String> = tx
                     .prepare_cached(
                         "SELECT DISTINCT subject_id FROM memory_records WHERE subject_key = ?1",
@@ -642,6 +684,18 @@ impl<'c> MemoryStore<'c> {
             graph.publish(&pending);
         }
         Ok(out)
+    }
+
+    /// Folds the WAL again if a forget's fold was blocked by another
+    /// reader (the security review's L1): maintenance's idle pass calls it,
+    /// so a pending fold lands even when no memory write follows. `true`
+    /// when nothing is pending any more.
+    ///
+    /// # Errors
+    ///
+    /// The checkpoint's storage failure.
+    pub fn retry_pending_fold(&self) -> Result<bool, MemoryError> {
+        Ok(super::secure::retry_pending_fold(self.conn)?)
     }
 
     /// Links a Chat turn to a subject it used (the turn's receipt, ADR-0037

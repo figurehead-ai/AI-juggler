@@ -293,18 +293,23 @@ fn a_bot_reminder_turn_read_back_says_whether_it_was_set() {
             question: "remind me in 3 minutes to check api".into(),
             scope: None,
             again: None,
+            refs: Vec::new(),
         },
         &crate::features::bot::fake::Fake::new(),
     )
     .unwrap();
     assert_eq!(asked.outcome, BotOutcome::WatchDraft);
     let page = || {
-        crate::features::bot::commands::bot_page_impl(&state, None, 10)
-            .unwrap()
-            .turns
-            .into_iter()
-            .find(|turn| turn.id == asked.id)
-            .unwrap()
+        crate::features::bot::commands::bot_page_impl(
+            &state,
+            &crate::paging::PageRequest::first(10),
+        )
+        .unwrap()
+        .turns
+        .items
+        .into_iter()
+        .find(|turn| turn.id == asked.id)
+        .unwrap()
     };
     let before = page();
     assert!(

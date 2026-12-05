@@ -117,7 +117,7 @@ for (const theme of ["dark", "light"] as const) {
     // counted): the rail's Needs you lists it, Home's title stays all
     // clear, and its Clean up leads to Processes.
     await expect(page.getByTestId("home-heading")).toHaveText("All clear — nothing needs you");
-    const note = page.getByTestId("rail").getByRole("button", { name: /^1 process left running, after their sessions closed/ });
+    const note = page.getByTestId("rail").getByRole("button", { name: /^1 process left behind, after their sessions closed/ });
     await expect(note).toBeVisible();
     await note.click();
     await expect(page.getByRole("heading", { name: "Processes", exact: false }).first()).toBeVisible();

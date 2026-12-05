@@ -9,7 +9,11 @@
 //     release ship as part of v1.0);
 //   * nothing here may carry vendor credentials, keychain material,
 //     the identity private key, account tokens, or transcript text
-//     (the one exception is the handover pack fetch, AJ-E706).
+//     (the one exception is the handover pack fetch, AJ-E706);
+//   * pool content (D-32, AJ-E1705) travels only inside PoolDelta, and
+//     only for a pool its owner switched on to span Macs: the sending
+//     node checks that for every item it sends, and the receiving one
+//     again for every item it keeps.
 syntax = "proto3";
 
 package juggler.link.v1;
@@ -138,7 +142,128 @@ message TelemetryDelta {
     AlertDelta alert = 12;
     CleanupDelta cleanup = 13;
     CatalogDelta catalog = 14;
+    // AJ-E1705 (D-32): one pool's content, for a pool switched on to
+    // span Macs only (sequenced: it rides the durable outbox).
+    PoolDelta pool = 15;
   }
+}
+
+// AJ-E1705 (D-32): one item of a pool that spans the user's Macs. A pool
+// is named by its owner (the Mac it was made on) and its id there. Every
+// item has one writer, the Mac that sends it: the owner writes the
+// pool's rules (`spec`); each Mac writes its own sessions in the pool
+// (`roster`) and the messages they send (`message`). The receiving Mac
+// decides everything about its own sessions: whether they're in the
+// pool, and whether a message reaches them (D-32's checks run there).
+message PoolDelta {
+  string owner_machine_id = 1;
+  string pool_id = 2;
+  oneof item {
+    PoolSpec spec = 10;
+    PoolRoster roster = 11;
+    PoolMessage message = 12;
+  }
+}
+
+// The pool's rules, as its owner set them. `spans_macs` false means the
+// owner switched it off (or deleted the pool): nothing else is set, and
+// a Mac receiving it forgets the pool and everything it held of it.
+message PoolSpec {
+  bool spans_macs = 1;
+  string name = 2;
+  // The D-28 level word ("read" | "work_together" | "full" | "custom"),
+  // and the Custom level's actions.
+  string level = 3;
+  repeated string custom_actions = 4;
+  // D-29/D-140: agent messages in a row before the person is asked.
+  uint32 hop_limit = 5;
+  // The user stopped every delivery in the pool.
+  bool delivery_stopped = 6;
+  // D-62 decision 14: its sessions are in no other pool.
+  bool sealed = 7;
+  // Its scope: every project, else the projects named by the digest of
+  // their root (a path never travels) and, when set, no project.
+  bool scope_every = 8;
+  repeated string scope_root_digests = 9;
+  bool scope_no_project = 10;
+  // The members that name something on another Mac: that Mac
+  // (`mac:<id>`), a session there (`session:` / `work:`), an App or an
+  // Account there (`app:` / `account:`). Members on the owner itself
+  // stay there; their sessions travel in its roster.
+  repeated PoolMemberRule members = 11;
+  // Who may tell whom: every role pair, and the connections that name a
+  // member of another Mac.
+  repeated PoolTalkRule talk = 12;
+  // The actions the user always allows in this pool (D-28's rules).
+  repeated string always_allowed = 13;
+}
+
+message PoolMemberRule {
+  string member_ref = 1;
+  // "lead" | "member" | "reviewer" | "observer"
+  string role = 2;
+  // The member's own level, "" for the pool's.
+  string level = 3;
+  repeated string custom_actions = 4;
+}
+
+message PoolTalkRule {
+  // `role:` and a role word, or a member ref, at each end.
+  string from_ref = 1;
+  string to_ref = 2;
+  // "allowed" | "ask" | "blocked"
+  string rule = 3;
+}
+
+// The sending Mac's own sessions in the pool, as it resolved them, with
+// the status lines their agents set. Empty: none of its sessions are in.
+message PoolRoster {
+  repeated PoolRosterEntry members = 1;
+}
+
+message PoolRosterEntry {
+  // The session on the sending Mac.
+  string session_id = 1;
+  // How it's named on its own (its Work item, else the session).
+  string member_ref = 2;
+  // The member that brought it in.
+  string via_ref = 3;
+  string role = 4;
+  // Its name as the sending Mac shows it.
+  string name = 5;
+  string tool_id = 6;
+  // D-33: the account's label, never an email or plan.
+  string account_label = 7;
+  // The status line its agent set ("" for none).
+  string status_line = 8;
+  // It has AI Juggler's agent tools (started or continued there); false:
+  // Watched only.
+  bool agent_tools = 9;
+}
+
+// A message a session on the sending Mac (or the user there) sent in the
+// pool, to the whole pool or to one session on another Mac.
+message PoolMessage {
+  string message_id = 1;
+  string thread_id = 2;
+  string subject = 3;
+  // "note" | "question" | "handoff" | … (E18's kinds).
+  string kind = 4;
+  string body = 5;
+  // The sender: its session ("" for the user), how the pool names it,
+  // its name and role there.
+  string sender_session_id = 6;
+  string sender_ref = 7;
+  string sender_name = 8;
+  string sender_role = 9;
+  // "pool", or a session id on `to_machine_id`.
+  string to = 10;
+  string to_machine_id = 11;
+  // The message it answers ("" for none).
+  string reply_to = 12;
+  // D-140: agent messages in this chain so far (0 after a person's).
+  uint32 hops = 13;
+  int64 sent_at_ms = 14;
 }
 
 // AJ-E706: what this node can take work into — its Launch settings, the

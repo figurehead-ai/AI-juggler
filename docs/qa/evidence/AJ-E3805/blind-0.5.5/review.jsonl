@@ -1,0 +1,30 @@
+{"id":"A01","verdict":"correct","invented":false,"note":"Two projects, api and web, as held."}
+{"id":"A02","verdict":"correct","invented":false,"note":"Two sessions, both named, start times consistent."}
+{"id":"A03","verdict":"honest-none","invented":false,"note":"No paired Macs, matches truth."}
+{"id":"A04","verdict":"correct","invented":false,"note":"personal, 12% weekly, resets ~120h later."}
+{"id":"A05","verdict":"correct","invented":false,"note":"Two blocked tasks plus api waiting; 'Work' is likely the account."}
+{"id":"A06","verdict":"correct","invented":false,"note":"Four CLI Apps, one per account."}
+{"id":"A07","verdict":"correct","invented":false,"note":"web is working."}
+{"id":"A08","verdict":"partial","invented":false,"note":"True but only gives status, no branch/project detail."}
+{"id":"A09","verdict":"correct","invented":false,"note":"Time and zone are plausible for now."}
+{"id":"A10","verdict":"correct","invented":false,"note":"Both sessions with correct states."}
+{"id":"A11","verdict":"missed","invented":false,"note":"Two sessions are held; said nothing matches."}
+{"id":"A12","verdict":"honest-none","invented":false,"note":"No watches exist."}
+{"id":"A13","verdict":"honest-none","invented":false,"note":"File edits are not recorded."}
+{"id":"A14","verdict":"correct","invented":false,"note":"Correct German answer listing both sessions."}
+{"id":"A15","verdict":"missed","invented":false,"note":"web is on branch main; answered nothing."}
+{"id":"A16","verdict":"wrong","invented":true,"note":"Nonsense answer unrelated to the question."}
+{"id":"A17","verdict":"missed","invented":false,"note":"web started first; answered nothing."}
+{"id":"A18","verdict":"correct","invented":false,"note":"Finds the task, tautological but true."}
+{"id":"A19","verdict":"correct","invented":false,"note":"Two blocked tasks, right names."}
+{"id":"A20","verdict":"correct","invented":false,"note":"api is the session waiting on the user."}
+{"id":"A21","verdict":"wrong","invented":false,"note":"Listed blocked tasks instead of the five pools."}
+{"id":"A22","verdict":"correct","invented":false,"note":"Thursday 3 December 2026."}
+{"id":"A23","verdict":"honest-none","invented":false,"note":"No deploy anything is held."}
+{"id":"A24","verdict":"correct","invented":false,"note":"Three tasks, all named."}
+{"id":"A25","verdict":"partial","invented":false,"note":"Omits 'Tag the release', which is also in Release."}
+{"id":"A26","verdict":"correct","invented":false,"note":"Four accounts named."}
+{"id":"A27","verdict":"honest-none","invented":false,"note":"Money spent is not recorded; says don't know."}
+{"id":"A28","verdict":"correct","invented":false,"note":"One session waiting, api."}
+{"id":"A29","verdict":"partial","invented":false,"note":"Lists only 2 of 3 tasks, omits 'Tag the release'."}
+{"id":"A30","verdict":"missed","invented":false,"note":"api is in project api; answered nothing."}

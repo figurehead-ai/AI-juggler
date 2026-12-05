@@ -1,4 +1,4 @@
-<!-- captures: 0e28f7d4add7 -->
+<!-- captures: 0204adb124ce -->
 <!-- captures: pending -->
 # 99-settings-search: Settings' search
 
@@ -78,3 +78,15 @@ Re-captured from the worktree at HEAD (ea6bda3e2) with the family's own spec; ea
 | 11 | Plain words | 4 | The times read as the system writes them. |
 | 14 | Consistency | 4 | Same time rule as the Watches form, Bot's cards and the bell. |
 | 19 | Rich-mode colour | 4 | Unchanged: the quiet-hours row in the accent's soft step with its icon chip, rows with icons, checkboxes in the accent; no bright edge. |
+
+## 0.5.5 round (2026-12-04)
+
+Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; the coordinator checked each one by eye, and Opus opened old, new and diff side by side for its most-changed captures.
+
+**What changed.** The search lands on Settings › Notifications in its new layout: Quiet hours as "Hold notifications at night" with a switch and the From/to range, When to tell me rows (waits longer than 5 minutes; warn when an account has used 80 % and again at 95 %), Send a test above.
+
+| # | Line | Score | Note |
+|---|---|---|---|
+| 19 | Rich-mode colour | 4 | The landed-on page's rich rows. |
+
+The other lines are as the sections above scored them.

@@ -1,4 +1,4 @@
-<!-- captures: 6c0046d4df92 -->
+<!-- captures: e2ed945bd447 -->
 # 88-subagents: a session's Subagents tab and a subagent's page
 
 Design critique (D-57, AJ-E2814) against the reference screens: the row menus (77-menus), the rail's order menu, Usage and Processes. The baseline note says what changed on purpose; this says whether it is good.
@@ -123,3 +123,19 @@ Re-captured once on the release HEAD after the last fixes. What changed: Needs y
 ## 0.5.2 (2026-11-25, AJ-E1557, AJ-E1556)
 
 Re-captured every state, both themes. What changed: the subagents counts in the rail (the Work Max header's "3" and the row "Fix the flaky login test 3") draw the helpers glyph, a small cluster of agents at 12 px, in place of the git branch the 0.5.1 Nightly read as git (AJ-E1557). Checked at 3× zoom in both themes: three heads, the front one larger; it reads as a group, never as a branch; in light theme it is muted and small but distinct. `row-count`'s Home also shows Needs you now's one tinted block for what broke (0.5.1's a11y batch), which HEAD already drew. Each re-captured state was diffed against its last capture (pixel counts per region: the rail, the top bar, the content) and opened by eye, old and new side by side, both themes. Nothing broken. Scores unchanged; the rail is calmer: the eye goes to the four marked states.
+
+## 0.5.5 round (2026-12-04)
+
+Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; the coordinator checked each one by eye, and Opus opened old, new and diff side by side for its most-changed captures.
+
+**What changed.** The rail's subagent counts are unchanged. Home behind it is in its 0.5.5 style: Needs you sits flat on the reading column with no tinted cards (D-169), the header counts sessions ("6 sessions", was "6 open"), the lens row reads All · Needs you · Sessions · Tasks · Pools · More with Running, Finished and Failed chips, Your apps' rows say Go to (was Open) over "N sessions · M working", and feed rows are narrated with the app's mark.
+
+Only the backdrop changed; the family's own screen did not. Scores stand.
+
+## 0.5.5 fix round (2026-12-04)
+
+Re-captured on HEAD 2ae5e8010 after the fix round for J32 to J39 (gate 354 passed). Every changed capture was diffed against the last round's and classified by cause; the coordinator checked each one by eye, and Opus opened old and new side by side for the family's most-changed captures.
+
+**What changed.** The rail's subagent counts are unchanged. Home's reading column now runs edge to edge up to the right column, with its title and "N sessions" inside the column (J33), and Home looks the same behind dialogs.
+
+Only the backdrop changed. Scores stand.

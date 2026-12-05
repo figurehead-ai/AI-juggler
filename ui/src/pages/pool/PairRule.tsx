@@ -19,7 +19,7 @@ export function PairRule({ members, names, onSelect }: { members: readonly Membe
   const [to, setTo] = useState<string | null>(null);
   const options = members.map((member) => ({ value: member.id, label: names.get(member.id) ?? member.name }));
   const open = members.filter((member) => isActiveStatus(member.session.status)).map((member) => member.id);
-  const groups = [{ label: "Open now", values: open }];
+  const groups = [{ label: "Running", values: open }];
   const ready = from !== null && to !== null && from !== to;
   return (
     <div className="flex flex-col gap-2 rounded-card bg-surface px-4 py-3" data-testid="pool-list-pair">

@@ -159,6 +159,7 @@ fn recorded(v: &Value) -> Option<TurnView> {
         reply: messages.last().cloned(),
         messages,
         runs,
+        limit: None,
     };
     line::assemble(turn, changes, v["failed"].as_bool().unwrap_or(false))
 }

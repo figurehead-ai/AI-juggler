@@ -9,6 +9,7 @@
  */
 import { call, listen } from "./transport";
 import { hasLiveBackend } from "../bridge";
+import { pageOf, type Page, type PageRequest } from "../paged";
 import { osPromptRequest } from "./os-prompts";
 import type { MoveBackupsInfo } from "../../types/generated/MoveBackupsInfo";
 import type { MoveDoneInfo } from "../../types/generated/MoveDoneInfo";
@@ -122,11 +123,15 @@ export async function switchMoveUndo(moveId: string): Promise<MoveUndoneInfo> {
   return changingBackups(call("switch_move_undo", { moveId }));
 }
 
-/** The newest moves AI Juggler knows of (the first page, newest first). */
-export async function switchMoves(): Promise<MoveRecordInfo[]> {
-  if (!hasLiveBackend()) return window.__AIJ_MOVES__ ?? [];
-  const page = await call("switch_moves", { page: null });
-  return page.items;
+/** The moves AI Juggler knows of, newest first, a page at a time;
+ * `conversation`'s only when given (0.5.5 J20: filtered on the backend,
+ * so a conversation's older moves are reached too). */
+export async function switchMovesPage(conversation: string | null, page: PageRequest): Promise<Page<MoveRecordInfo>> {
+  if (!hasLiveBackend()) {
+    const all = window.__AIJ_MOVES__ ?? [];
+    return pageOf(conversation === null ? all : all.filter((move) => move.conversation === conversation), page);
+  }
+  return call("switch_moves", { page, conversation });
 }
 
 /** AJ-E2321: finishes an interrupted move that passed its checks (the

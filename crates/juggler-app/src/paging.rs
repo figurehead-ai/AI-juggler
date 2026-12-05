@@ -60,6 +60,48 @@ impl PageRequest {
             .clamp(1, MAX_LIMIT)
     }
 
+    /// The rows to read when a list has its own page size: `default`
+    /// unless asked, then between 1 and [`MAX_LIMIT`] (0.5.5 J20: a
+    /// command never reads `limit` raw; `ipc_audit.py` checks).
+    #[must_use]
+    pub fn limit_or(&self, default: usize) -> usize {
+        self.limit.map_or(default, |_| self.limit())
+    }
+
+    /// For a list stored by one sequence number, read newest first
+    /// (0.5.5 J20: a pool's threads and messages, its docs, a task's
+    /// history): the number the page starts before, and its rows
+    /// (`default` unless asked).
+    ///
+    /// # Errors
+    ///
+    /// [`AppError::Validation`] for a cursor this app didn't make.
+    pub fn before_seq(&self, default: usize) -> AppResult<(Option<i64>, usize)> {
+        let before = self.after_ranked()?.map(|(rank, _)| rank);
+        Ok((before, self.limit_or(default)))
+    }
+
+    /// The key the page starts after, as its one number and its id (a
+    /// list keyed by a time or a sequence, then an id: Bot's turns).
+    ///
+    /// # Errors
+    ///
+    /// [`AppError::Validation`] for a cursor this app didn't make.
+    pub fn after_ranked(&self) -> AppResult<Option<(i64, String)>> {
+        let Some(key) = self.start_after()? else {
+            return Ok(None);
+        };
+        let rank = key
+            .ranks
+            .first()
+            .copied()
+            .ok_or_else(|| AppError::Validation {
+                subject: "page",
+                message: "That list moved on; read it again from the top.".to_owned(),
+            })?;
+        Ok(Some((rank, key.id)))
+    }
+
     /// The key the page starts after.
     ///
     /// # Errors
@@ -71,7 +113,7 @@ impl PageRequest {
 }
 
 /// One page of a list.
-#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
 #[ts(export, export_to = "../../../ui/src/types/generated/")]
 pub struct Page<T> {
     /// The page's rows, in the list's order.
@@ -208,6 +250,29 @@ pub fn page<T>(
     })
 }
 
+/// Rows to ask storage for: one past `limit`, to know whether another
+/// page follows.
+#[must_use]
+pub fn fetch_limit(limit: usize) -> u32 {
+    u32::try_from(limit.saturating_add(1)).unwrap_or(u32::MAX)
+}
+
+/// A page from rows storage read by sequence number before the cursor
+/// ([`PageRequest::before_seq`]), one more than the page holds, each
+/// turned into what the page shows.
+pub fn page_by_seq<T, U>(
+    rows: Vec<T>,
+    limit: usize,
+    seq: impl Fn(&T) -> i64,
+    info: impl FnMut(T) -> U,
+) -> Page<U> {
+    let keyed = rows
+        .into_iter()
+        .map(|row| (SortKey::new([seq(&row)], ""), row))
+        .collect();
+    page_of_fetched(keyed, limit, None).map(info)
+}
+
 /// A page from rows a query read in key order after the cursor, one more
 /// than the page holds (that one only says another page follows).
 #[must_use]
@@ -260,6 +325,10 @@ mod tests {
         assert_eq!(PageRequest::default().limit(), DEFAULT_LIMIT);
         assert_eq!(PageRequest::first(0).limit(), 1);
         assert_eq!(PageRequest::first(10_000).limit(), MAX_LIMIT);
+        // J20: a list with its own page size, the same ceiling.
+        assert_eq!(PageRequest::default().limit_or(30), 30);
+        assert_eq!(PageRequest::first(12).limit_or(30), 12);
+        assert_eq!(PageRequest::first(10_000).limit_or(30), MAX_LIMIT);
     }
 
     #[test]

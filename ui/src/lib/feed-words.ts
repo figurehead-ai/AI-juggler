@@ -16,6 +16,7 @@ import type { DigestInfo } from "../types/generated/DigestInfo";
 import type { DigestLineInfo } from "../types/generated/DigestLineInfo";
 import { endAfter } from "./feed-gap-words";
 import { commitsRollup, factSentence } from "./feed-shipped";
+import { switchFacts } from "./switch-words";
 
 /** A sentence in parts: `strong` is the value (the object's name, a number), drawn semibold; the object's name is its link. */
 export interface Part {
@@ -242,8 +243,7 @@ export function factsLine(item: FeedItemInfo, restart?: FeedItemInfo | null): st
   const parts: string[] = [];
   if (restart) parts.push(`AI Juggler restarted it${restart.facts.attempt && restart.facts.tries ? ` (try ${restart.facts.attempt} of ${restart.facts.tries})` : ""}`);
   if (item.kind === "switch") {
-    if (facts.fidelity) parts.push(`carried: ${facts.fidelity}`);
-    if (facts.mechanism) parts.push(`by ${facts.mechanism}`);
+    parts.push(...switchFacts(facts.fidelity, facts.mechanism));
   }
   if (item.kind === "switch_failed" && facts.detail) parts.push(facts.detail);
   if (item.kind.startsWith("task_") && facts.change) parts.push(facts.change);

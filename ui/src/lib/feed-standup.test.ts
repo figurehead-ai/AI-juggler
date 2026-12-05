@@ -13,7 +13,7 @@ import { describe, expect, it } from "vitest";
 import { feedItem } from "../preview/feed";
 import { followUp, storyText, templateStory, type StoryPart } from "./feed-story";
 import { coversTitle, doneLead, fallbackStory, periodOf, periodWords, rollupStory, statusOf, threadStory, turnLine, turnStory } from "./feed-standup";
-import { cardsOf, threadOf } from "./feed-rollup";
+import { cardsOf, stateOf, threadOf } from "./feed-rollup";
 import type { FeedItemInfo } from "./ipc/feed";
 
 const NOW = new Date(2026, 10, 28, 15, 0).getTime();
@@ -205,5 +205,67 @@ describe("AJ-E3705 Part B — the stand-up's rules", () => {
     const night = { ...long!, at_ms: new Date(2026, 10, 28, 1, 53).getTime() };
     expect(text(fallbackStory(night, NOW))).toMatch(/^Long run was busy overnight, until 1:53\s?(AM)?\. Open it to see what changed\.$/u);
     expect(text(fallbackStory({ ...night, at_ms: night.at_ms - 86_400_000 }, NOW))).toMatch(/^Long run was busy overnight yesterday, until 1:53\s?(AM)?\./u);
+  });
+});
+
+describe("0.5.5 J2 — one conversation is one thread across clock boundaries; a rollup counts sessions", () => {
+  const at = (day: number, hour: number, minute: number) => new Date(2026, 10, day, hour, minute).getTime();
+  const newestFirst = (items: FeedItemInfo[]) => [...items].sort((x, y) => y.at_ms - x.at_ms);
+  const SAME_PROJECT = "v:finished:acc-lab:p-api:L1";
+
+  it("keeps a session's turns one thread across midnight, 05:00, 12:00 and 17:00 while each follows the last within 2 h", () => {
+    // 11:00 → 12:30 → … → 17:30 → … → 00:40 → … → 05:50: every gap under 2 h.
+    const times = [at(27, 11, 0), at(27, 12, 30), at(27, 14, 20), at(27, 16, 0), at(27, 17, 30), at(27, 19, 20), at(27, 21, 10), at(27, 23, 0), at(28, 0, 40), at(28, 2, 30), at(28, 4, 20), at(28, 5, 50)];
+    const turns = times.map((ms, i) => post("Long refactor", { said: `I moved part ${i + 1} of the refactor.` }, { files: 1, at_ms: ms, rollup: SAME_PROJECT }));
+    const cards = cardsOf(newestFirst(turns));
+    expect(cards).toHaveLength(1);
+    expect(cards[0]!.rolled).toBe(false);
+    expect(cards[0]!.things).toHaveLength(1);
+    expect(threadOf(cards[0]!.things[0]!).follow).toHaveLength(11);
+  });
+
+  it("tells LAB1a's turns at 23:59, 00:18 and 00:27 as one post, not \"2 sessions overnight\"", () => {
+    const setUp = at(28, 5, 47);
+    const turns = [
+      post("Gallery lazy loading", { said: "I tried lazy loading on the gallery, but 2 of the 48 tests fail now.", tests: "failed", commands: 1, commands_failed: 1, failed_command: "npm test" }, { files: 6, at_ms: at(27, 23, 59), rollup: SAME_PROJECT }),
+      post("Gallery lazy loading", { said: "I rolled the lazy loading back and kept the alt-text fixes.", tests: "passed", tests_count: 48 }, { files: 5, at_ms: at(28, 0, 18), rollup: SAME_PROJECT }),
+      post("Gallery lazy loading", { said: "Should I try again with a batch of 10 images?", question: "Should I try again with a batch of 10 images?" }, { at_ms: at(28, 0, 27), rollup: SAME_PROJECT }),
+    ];
+    const cards = cardsOf(newestFirst(turns));
+    expect(cards).toHaveLength(1);
+    expect(cards[0]!.rolled).toBe(false);
+    const thread = threadOf(cards[0]!.things[0]!);
+    const told = threadStory(thread.post, thread.follow, setUp);
+    expect(text([...told.lead, ...told.rest])).toBe("Yesterday evening, 3 turns on Gallery lazy loading: tried lazy loading on the gallery, but 2 of the 48 tests fail now. Needs your call: “Should I try again with a batch of 10 images?”");
+  });
+
+  it("starts a new post after a gap over 2 h, and never rolls the two posts of one session together", () => {
+    const turns = [
+      post("Date parser", { said: "I rewrote the date parser." }, { files: 2, at_ms: at(28, 9, 0), rollup: SAME_PROJECT }),
+      post("Date parser", { said: "I added week numbers to the date parser." }, { files: 1, at_ms: at(28, 11, 1), rollup: SAME_PROJECT }),
+    ];
+    const cards = cardsOf(newestFirst(turns));
+    expect(cards).toHaveLength(2);
+    expect(cards.every((card) => !card.rolled && card.things.length === 1)).toBe(true);
+    expect(new Set(cards.map((card) => card.key)).size).toBe(2);
+  });
+
+  it("counts distinct sessions: two items of one conversation say 1 session; three conversations, one across midnight, say 3, each named once", () => {
+    const first = post("Gallery lazy loading", { said: "I rolled the lazy loading back.", tests: "passed" }, { at_ms: at(28, 0, 18) });
+    const second = post("Gallery lazy loading", { said: "Should I try again?", question: "Should I try again?" }, { at_ms: at(28, 0, 27) });
+    expect(text(rollupStory("work-max", [second, first], at(28, 5, 47)))).toBe("work-max had 1 session overnight: Gallery lazy loading asks you.");
+
+    const night = [
+      post("Gallery lazy loading", { said: "I tried lazy loading.", tests: "failed", failed_command: "npm test" }, { files: 6, at_ms: at(27, 23, 59), rollup: SAME_PROJECT }),
+      post("Gallery lazy loading", { said: "Should I try again?", question: "Should I try again?" }, { at_ms: at(28, 0, 27), rollup: SAME_PROJECT }),
+      post("Date parser", { said: "I rewrote the date parser.", tests: "passed", tests_count: 92 }, { files: 4, at_ms: at(28, 0, 40), rollup: SAME_PROJECT }),
+      post("Migrations", { said: "I couldn't run the migration.", failed_command: "npm run migrate" }, { at_ms: at(28, 1, 5), rollup: SAME_PROJECT }),
+    ];
+    const cards = cardsOf(newestFirst(night));
+    expect(cards).toHaveLength(1);
+    expect(cards[0]!.rolled).toBe(true);
+    const parts = rollupStory("work-max", cards[0]!.things.map(stateOf), at(28, 5, 47));
+    expect(text(parts)).toBe("work-max had 3 sessions overnight: Migrations hit an error and stopped, Date parser finished with its tests passing, and Gallery lazy loading asks you.");
+    expect(parts.filter((part) => part.chip === "subject").map((part) => part.text)).toEqual(["Migrations", "Date parser", "Gallery lazy loading"]);
   });
 });

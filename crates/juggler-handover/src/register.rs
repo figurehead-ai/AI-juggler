@@ -476,7 +476,7 @@ fn render_matrix(out: &mut String, register: &Register, matrix: &[crate::validat
     use std::fmt::Write as _;
     let _ = writeln!(
         out,
-        "| Pair | Switch rows show | Accounts › Which switches are tested shows | {} |",
+        "| Pair | Switch rows show | Accounts › Which switches are ready shows | {} |",
         AREAS.join(" | ")
     );
     let _ = writeln!(
@@ -495,12 +495,9 @@ fn render_matrix(out: &mut String, register: &Register, matrix: &[crate::validat
             crate::validation::PairCell::badge,
         );
         let (switch_rows, settings) = if validated {
-            (badge, "Tested ✓")
+            (badge, "Ready ✓")
         } else {
-            (
-                format!("hidden; with beta switches on: {badge}"),
-                "Beta: still being tested",
-            )
+            (format!("hidden; with beta switches on: {badge}"), "Beta")
         };
         let cells: Vec<String> = AREAS
             .iter()

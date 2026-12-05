@@ -1,4 +1,4 @@
-<!-- captures: 243f232170b6 -->
+<!-- captures: 4a02fa376b86 -->
 # 75-account-manage: renaming and removing accounts on the Accounts page
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design passes.
@@ -22,3 +22,11 @@ Only the captures that showed the old fixture folder name were re-shot: the copy
 Re-captured against 0.5.1: the remove, rename and refused dialogs are tonal panels with soft shadows, the chosen Trash radio row has the F53 fill, and Remove is red words on a faint red tone. Then F86 (67149141a): remove-refused-* names all three open sessions ("Set up the billing webhooks, Fix the flaky login test and Refactor the read model"), so the count matches the names (past three it says "and N more", which opens the rest in place); rename-duplicate-* is the red ✕ mark beside words in ink.
 
 Nothing broken (checked both themes).
+
+## 0.5.5 fix round (2026-12-04)
+
+Re-captured on HEAD 2ae5e8010 after the fix round for J32 to J39 (gate 354 passed). Every changed capture was diffed against the last round's and classified by cause; the coordinator checked each one by eye, and Opus opened old and new side by side for the family's most-changed captures.
+
+**What changed (since its 0.5.1 stamp, both 0.5.5 rounds).** Remove refused is in the dialog style: an icon title with "Its folder is in AI Juggler's data" and an amber note "3 sessions are running: Set up the billing webhooks, Fix the flaky login test and Refactor the read model. Stop them first, then remove the app." (J37, was "has 3 sessions open"). Remove copy offers Keep the folder or Move to the Trash as choice cards, then Forgets / Its folder / Original / History rows, and a button that says what happens ("Remove acme-max, folder to Trash"). Accounts' rows say "1 session now" and "No sessions" (were "1 open now", "Nothing open"); the rail's Needs you rows drop their leading colour dot. Home's reading column now runs edge to edge up to the right column, with its title and "N sessions" inside the column (J33), and Home looks the same behind dialogs.
+
+Scores stand: each change follows the design system's dialog and wording rules.

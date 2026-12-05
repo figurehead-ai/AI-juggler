@@ -20,7 +20,7 @@ describe("AJ-E3105 a picker of things: open now, then the most used", () => {
   it("lists the open ones first, the most used of the rest next, and never one twice", () => {
     const groups = suggestedGroups([row("a", 3, 0), row("b", 9, 2), row("c", 0, 0), row("d", 7, 0), row("e", 7, 1)]);
     expect(groups).toEqual([
-      { label: "Open now", values: ["b", "e"] },
+      { label: "Running", values: ["b", "e"] },
       { label: "Most used", values: ["d", "a"] },
     ]);
   });

@@ -41,7 +41,7 @@ fn qwen() -> Value {
         "speed": "quick",
         "feed": "not_yet",
         "review": "beta",
-        "review_note": "Preferred over the plain review in 89 % of blind checks.",
+        "review_note": "Usually better than the plain review.",
         "attention": "ships",
         "chat": "beta",
         "digest": "not_yet",
@@ -103,7 +103,7 @@ fn a_valid_entry_of_each_engine_is_read_typed() {
     assert_eq!(qwen.verdict(Job::Feed), Verdict::NotYet);
     assert_eq!(
         qwen.verdicts[&Job::Review].note.as_deref(),
-        Some("Preferred over the plain review in 89 % of blind checks.")
+        Some("Usually better than the plain review.")
     );
     assert!(qwen.passes_any_job());
 }
@@ -222,6 +222,12 @@ fn the_built_in_list_is_apple_only_through_the_same_reader() {
     assert_eq!(built_in[0].verdict(Job::Digest), Verdict::Beta);
     assert_eq!(built_in[0].verdict(Job::Feed), Verdict::Beta);
     assert_eq!(built_in[0].verdict(Job::Watches), Verdict::NotYet);
+    // ADR-0040's amendment (2026-12-03): Apple's agent mode is
+    // code-planned (the free-choice loop passed 0–1 of 26 on it).
+    assert_eq!(
+        built_in[0].tools,
+        crate::features::ai::engine::ToolProtocol::Planned
+    );
     let raw: Value = serde_json::from_str(include_str!("builtin.json")).unwrap();
     assert!(
         raw["items"]

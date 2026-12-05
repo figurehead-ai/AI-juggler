@@ -15,7 +15,7 @@
  *   was loaded, with Retry.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { usePagedList, type PagedList } from "./paged";
+import { KEEP_PAGES, usePagedList, type PagedList } from "./paged";
 import { cachedAt, cachedFirst, keepFirst } from "./feed-state";
 import { FEED_PAGE, feedPage, type FeedFiltersInfo, type FeedItemInfo } from "./ipc/feed";
 import type { PageRequest } from "./paged";
@@ -60,7 +60,9 @@ export function newWords(count: number): string {
 export function useFeedStream(filters: FeedFiltersInfo, scroller: () => HTMLElement | null): FeedStream {
   const key = `home-feed:${JSON.stringify(filters)}`;
   const fetch = useCallback((request: PageRequest) => feedPage(request, filters), [filters]);
-  const list = usePagedList(key, fetch, { pageSize: FEED_PAGE, keyOf: (item) => item.id, seed: () => cachedFirst(key) });
+  // 0.5.5 J20: at most 10 pages kept around the view (HomeFeedList draws
+  // only the posts in view and reads the pages let go again by cursor).
+  const list = usePagedList(key, fetch, { pageSize: FEED_PAGE, keyOf: (item) => item.id, seed: () => cachedFirst(key), maxPages: KEEP_PAGES });
   const { items } = list;
   // The top item when the reader scrolled down; `null` at the top.
   const [heldTop, setHeldTop] = useState<string | null>(null);

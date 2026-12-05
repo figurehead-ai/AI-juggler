@@ -1,6 +1,6 @@
 /**
  * AJ-E3823 (D-144, rich mode) — the one engine-setup guide for Bot: what
- * this Mac can do, Apple's built-in AI first, the downloadable AI named
+ * this Mac can do, Apple's on-device model first, the downloadable AI named
  * and explained. One component, used as "Set up Bot" (Bot's panel and
  * page, with no AI ready), in the wizard's Meet Bot step, and at the top
  * of Settings › AI › Models while Apple's AI is off, getting ready or

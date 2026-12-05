@@ -47,7 +47,7 @@ pub(super) fn words_of(turn: &crate::features::bot::dto::BotTurnInfo) -> String 
 }
 
 /// A service on the built helper (`AIJ_APPLE_AI_HELPER`).
-pub(super) fn service() -> Service {
+pub(crate) fn service() -> Service {
     let helper = std::env::var_os("AIJ_APPLE_AI_HELPER")
         .map(std::path::PathBuf::from)
         .expect("AIJ_APPLE_AI_HELPER names the built helper");
@@ -58,7 +58,7 @@ pub(super) fn service() -> Service {
 }
 
 /// Bot's Beta on.
-pub(super) fn beta_on(storage: &juggler_core::storage::Storage) {
+pub(crate) fn beta_on(storage: &juggler_core::storage::Storage) {
     storage
         .app_settings()
         .set(
@@ -71,6 +71,13 @@ pub(super) fn beta_on(storage: &juggler_core::storage::Storage) {
 /// Two fixture sessions ("web" running, "api" waiting on the user) in a
 /// temporary data folder, Bot's Beta on, and a service on the built helper.
 fn fixture() -> (tempfile::TempDir, Arc<crate::state::AppState>, Service) {
+    let (dir, state) = fixture_state();
+    (dir, state, service())
+}
+
+/// [`fixture`]'s data folder and state, with no service (read by code
+/// alone, J22's follow-up).
+pub(super) fn fixture_state() -> (tempfile::TempDir, Arc<crate::state::AppState>) {
     let dir = tempfile::tempdir().unwrap();
     let state: Arc<crate::state::AppState> =
         crate::test_support::bare_state(dir.path().join("data"));
@@ -100,7 +107,7 @@ fn fixture() -> (tempfile::TempDir, Arc<crate::state::AppState>, Service) {
         storage.sessions().insert(&api).unwrap();
         beta_on(&storage);
     }
-    (dir, state, service())
+    (dir, state)
 }
 
 /// The fixtures' Accounts (`(id, tool, label)`), each on its own folder
@@ -146,6 +153,48 @@ struct Asked {
     outcome: BotOutcome,
     words: String,
     cites: Vec<u32>,
+    /// What the model was given (its prompts), to tell a name it read
+    /// from one it made up; empty when code wrote the answer.
+    read: String,
+}
+
+/// `text` without code's line about the model Bot runs on
+/// ([`crate::features::bot::general::which_model_line`]).
+fn without_codes_model_line(text: &str) -> String {
+    // The shown words come lower-cased, the apostrophe either way.
+    let mut out = text.to_lowercase().replace('\u{2019}', "'");
+    for start in ["i'm bot, running on ", "ich bin bot und laufe auf "] {
+        if let Some(i) = out.find(start) {
+            let rest = &out[i..];
+            let end = rest.find(". ").map_or(rest.len(), |e| e + 1);
+            out.replace_range(i..i + end, "");
+        }
+    }
+    out
+}
+
+/// `text` without its names in single quotes ('web-app PR 8'): a quote
+/// that opens after a space (or at the start) and closes before one, a
+/// stop or the end; an apostrophe inside a word ("I'm") is neither.
+fn without_single_quoted(text: &str) -> String {
+    let mut kept: Vec<&str> = Vec::new();
+    let mut inside = false;
+    for word in text.split(' ') {
+        let opens = word.trim_start_matches('(').starts_with('\'');
+        if !inside && opens {
+            inside = true;
+        }
+        if inside {
+            // Its last word ends the quote, before any stop after it.
+            let bare = word.trim_end_matches(['.', ',', ';', ':', '!', '?', ')']);
+            if (bare.len() > 1 && bare.ends_with('\'')) || bare == "'" {
+                inside = false;
+            }
+            continue;
+        }
+        kept.push(word);
+    }
+    kept.join(" ")
 }
 
 /// Asks `question` in a topic of its own (no answer leans on the last).
@@ -164,15 +213,56 @@ fn run(
     let mut fails = Vec::new();
     for question in questions {
         let asked = ask(state, service, question);
-        if !ok(question, &asked) {
+        // J22's follow-up: no record it didn't read, whatever else.
+        let unread = super::matrix_facts::unread(&asked.words, &asked.read, true);
+        if !ok(question, &asked) || !unread.is_empty() {
             fails.push(format!(
-                "{question}: {:?} {:?} cites {:?}",
+                "{question}: {:?} {:?} cites {:?} {unread:?}",
                 asked.outcome, asked.words, asked.cites
             ));
         }
     }
     service.release();
+    // The gate's loop run (ADR-0040 §11): counted and printed, never a
+    // failed test (the single-shot run is the gate's verdict).
+    let counted = LOOP_RUN.with(|run| {
+        run.get().map(|(passed, asked)| {
+            let n = questions.len();
+            run.set(Some((passed + n - fails.len(), asked + n)));
+        })
+    });
+    if counted.is_some() {
+        for fail in &fails {
+            println!("agent-fail: {fail}");
+        }
+        return;
+    }
     assert!(fails.is_empty(), "not real answers:\n{}", fails.join("\n"));
+}
+
+thread_local! {
+    /// The loop run's (passed, asked), while it runs.
+    static LOOP_RUN: std::cell::Cell<Option<(usize, usize)>> = const { std::cell::Cell::new(None) };
+}
+
+/// ADR-0040 §11 and its amendment "Apple's agent mode is code-planned"
+/// (2026-12-03): the gate's three sets (the first five, D-160's seven,
+/// the fourteen counts) asked with `bot_agent` on, so on Apple's model
+/// (`tools: planned`) through the planned path, with the same pass rules.
+/// `bot_agent` turns on by default for planned models only when every one
+/// passes; the count is the report's.
+#[test]
+#[ignore = "needs the built helper and Apple Intelligence on; ADR-0040's agent run"]
+fn bot_answers_the_gate_through_the_agent_path_on_the_real_model() {
+    crate::features::bot::run_turn::force_loop();
+    LOOP_RUN.with(|run| run.set(Some((0, 0))));
+    bot_answers_real_questions_through_the_real_model();
+    bot_answers_now_this_computer_and_usage_on_the_real_model();
+    bot_counts_every_kind_on_the_real_model();
+    let (passed, asked) = LOOP_RUN.with(std::cell::Cell::get).unwrap_or_default();
+    println!(
+        "case agent: {passed} of {asked} gate answers passed with bot_agent on (Apple's model: the planned path)"
+    );
 }
 
 #[test]
@@ -203,20 +293,11 @@ fn bot_answers_real_questions_through_the_real_model() {
     });
 }
 
-/// AJ-E3829 (D-160): the maintainer's 0.5.3 questions on the real engine.
-/// The time and the day come from the facts every request carries, this
-/// computer's memory and load from AI Juggler's own readings, and the
-/// Accounts' usage from code's reading of the fixture Accounts ("work" out
-/// on its weekly window, "team-a" near, "personal" with the most room):
-/// none refused, none made up (a wrong fact is never shown).
-#[test]
-#[ignore = "needs the built helper and Apple Intelligence on; AJ-E3829 runs it"]
-fn bot_answers_now_this_computer_and_usage_on_the_real_model() {
-    let (dir, state, service) = fixture();
-    crate::features::bot::usage::tests::seed_usage(&state, dir.path());
-    // The monitor's own CPU and memory sampler, twice a second apart (its
-    // CPU share needs two readings), as the running app's tick does; no
-    // process is read.
+/// The monitor's own CPU and memory sampler ticked twice a second apart
+/// (its CPU share needs two readings), as the running app's tick does (no
+/// process is read); today's weekday and this computer's memory in whole
+/// GB, as an answer must say them.
+pub(super) fn this_computer(state: &Arc<crate::state::AppState>) -> (String, String) {
     for _ in 0..2 {
         state
             .machine
@@ -239,6 +320,21 @@ fn bot_answers_now_this_computer_and_usage_on_the_real_model() {
         .memory_bytes
         .map(|b| (b / 1_073_741_824).to_string())
         .unwrap_or_default();
+    (weekday, memory_gb)
+}
+
+/// AJ-E3829 (D-160): the maintainer's 0.5.3 questions on the real engine.
+/// The time and the day come from the facts every request carries, this
+/// computer's memory and load from AI Juggler's own readings, and the
+/// Accounts' usage from code's reading of the fixture Accounts ("work" out
+/// on its weekly window, "team-a" near, "personal" with the most room):
+/// none refused, none made up (a wrong fact is never shown).
+#[test]
+#[ignore = "needs the built helper and Apple Intelligence on; AJ-E3829 runs it"]
+fn bot_answers_now_this_computer_and_usage_on_the_real_model() {
+    let (dir, state, service) = fixture();
+    crate::features::bot::usage::tests::seed_usage(&state, dir.path());
+    let (weekday, memory_gb) = this_computer(&state);
     let questions = [
         "what time is it",
         "what day is it",
@@ -264,10 +360,249 @@ fn bot_answers_now_this_computer_and_usage_on_the_real_model() {
                         .any(|w| a.words.contains(w))
             }
             "which accounts are out of usage" => grounded && a.words.contains("work"),
-            "which account has the most room" => grounded && a.words.contains("personal"),
+            // 0.5.5: no citation mark in the words shown ("… (1)").
+            "which account has the most room" => {
+                grounded
+                    && a.words.contains("personal")
+                    && !a.words.contains('(')
+                    && !a.words.contains('[')
+            }
             _ => grounded && a.words.contains("work") && a.words.contains("reset"),
         }
     });
+}
+
+/// 0.5.5 J16 and J21: the counting questions, verbatim, the maintainer's
+/// first ("How many accounts are there in total?", refused on the 0.5.4
+/// Nightly; "How many pools are there?", answered "You have no tasks."),
+/// then one per kind the kind registry counts. Every question the
+/// maintainer reports joins this list verbatim. With the expected count
+/// each must say, from this fixture.
+pub(super) const COUNT_QUESTIONS: [(&str, crate::features::bot::count::Of); 14] = {
+    use crate::features::bot::count::Of;
+    [
+        ("How many accounts are there in total?", Of::Accounts),
+        ("how many sessions are open", Of::Sessions),
+        ("how many apps do I have", Of::Apps),
+        ("how many tasks are blocked", Of::Tasks),
+        ("how many sessions are waiting on me", Of::Sessions),
+        ("How many pools are there?", Of::Pools),
+        ("how many projects do I have", Of::Projects),
+        ("how many watches do I have", Of::Watches),
+        ("how many reminders do I have", Of::Reminders),
+        ("how many moves have I made", Of::Moves),
+        ("how many processes are running", Of::Processes),
+        ("how many Macs are paired", Of::Macs),
+        ("how many sessions do I have", Of::Sessions),
+        ("how many tasks do I have", Of::Tasks),
+    ]
+};
+
+/// What the store holds, read from it directly: its Accounts, every pool
+/// (a project's own and "No project" too) and its projects not forgotten.
+fn held_counts(state: &crate::state::AppState) -> (usize, usize, usize) {
+    let storage = state.storage.lock().unwrap();
+    (
+        storage.accounts().list().unwrap().len(),
+        storage.pools().list().unwrap().len(),
+        storage
+            .projects()
+            .list()
+            .unwrap()
+            .iter()
+            .filter(|p| p.forgotten_at.is_none())
+            .count(),
+    )
+}
+
+/// The counting fixture: [`fixture`]'s two sessions ("web" running, "api"
+/// waiting on the user), the usage fixture's Accounts, a CLI App on
+/// each Account's folder, two pools ("Release", "Team") with two blocked
+/// tasks and one ready; no watch, reminder, move, process or paired Mac.
+fn count_fixture() -> (tempfile::TempDir, Arc<crate::state::AppState>, Service) {
+    let (dir, state) = count_state();
+    (dir, state, service())
+}
+
+/// [`count_fixture`]'s data folder and state, with no service.
+pub(super) fn count_state() -> (tempfile::TempDir, Arc<crate::state::AppState>) {
+    use juggler_core::tasks::TaskStatus;
+    let (dir, state) = fixture_state();
+    crate::features::bot::usage::tests::seed_usage(&state, dir.path());
+    {
+        let storage = state.storage.lock().unwrap();
+        let now = crate::commands::now_millis();
+        for folder in storage.accounts().list().unwrap() {
+            storage
+                .apps()
+                .upsert_cli(folder.harness.as_str(), folder.id.as_str(), now)
+                .unwrap();
+        }
+        storage.pools().create("Team", None).unwrap();
+    }
+    super::tests::seed_tasks_in(
+        &state,
+        "Release",
+        &[
+            ("t-notes", "Write the release notes", TaskStatus::Blocked),
+            ("t-sign", "Sign the build", TaskStatus::Blocked),
+            ("t-tag", "Tag the release", TaskStatus::Ready),
+        ],
+    );
+    (dir, state)
+}
+
+/// Whether `words` say `n` (digits or the number word).
+fn says_number(words: &str, n: usize) -> bool {
+    const WORDS: [&str; 11] = [
+        "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
+    ];
+    let said = crate::features::bot::check::words(words);
+    said.iter().any(|w| *w == n.to_string())
+        || WORDS.get(n).is_some_and(|w| said.iter().any(|s| s == w))
+        || (n == 0 && said.iter().any(|w| w == "no" || w == "none"))
+        || (n == 2 && said.iter().any(|w| w == "both"))
+}
+
+/// 0.5.5 J16 and J21 on the real engine: each count answered, with the
+/// fixture's own number (read from its store, not from Bot's count), never
+/// refused, never about another kind.
+#[test]
+#[ignore = "needs the built helper and Apple Intelligence on; 0.5.5 J16, J21"]
+fn bot_counts_every_kind_on_the_real_model() {
+    let (_dir, state, service) = count_fixture();
+    // What the fixture's store holds, read from it directly: its Accounts
+    // (one CLI App on each one's folder), every pool (a project's own and
+    // "No project" too, as the Pools page lists them) and its projects.
+    let (accounts, pools, projects) = held_counts(&state);
+    let expected = |question: &str| -> usize {
+        match question {
+            "How many accounts are there in total?" | "how many apps do I have" => accounts,
+            "How many pools are there?" => pools,
+            "how many sessions are open"
+            | "how many tasks are blocked"
+            | "how many sessions do I have" => 2,
+            "how many sessions are waiting on me" => 1,
+            "how many tasks do I have" => 3,
+            "how many projects do I have" => projects,
+            _ => 0,
+        }
+    };
+    let questions: Vec<&str> = COUNT_QUESTIONS.iter().map(|(q, _)| *q).collect();
+    run(&state, &service, &questions, |question, a| {
+        let other_kind = question.contains("pools") && a.words.contains("task");
+        // A pool by its name on screen, never a bare group label; a kind
+        // at work in the registry's own verb.
+        let bare_label = question.contains("pools")
+            && (a.words.contains("\"no project\"")
+                || a.words.contains("\u{201c}no project\u{201d}"));
+        let wrong_verb = question.contains("processes") && a.words.contains("working");
+        a.outcome == BotOutcome::Answered
+            && says_number(&a.words, expected(question))
+            && !other_kind
+            && !bare_label
+            && !wrong_verb
+    });
+}
+
+/// 0.5.5 J22 (§5): the capability-coverage matrix on the real engine,
+/// on the counting fixture: each cell asked in a topic of its own and
+/// scored by code: an answer (not refused, not failed), and for a
+/// wrong-kind negative, no sentence naming a kind it forbids. Printed one
+/// JSON line a cell and counted; the count is the report's (the bar is
+/// research §5.3's 95 %, measured here first, never lowered).
+#[test]
+#[ignore = "needs the built helper and Apple Intelligence on; 0.5.5 J22's matrix"]
+fn bot_answers_the_capability_matrix_on_the_real_model() {
+    // Through the path Bot takes with `bot_agent` on (Apple's model:
+    // code-planned, the 2026-12-03 amendment).
+    crate::features::bot::run_turn::force_loop();
+    let (dir, state, service) = count_fixture();
+    // Settings › AI › Models reads the engine that answers.
+    crate::features::ai::service::share_for_test(super::real_model_tests::service());
+    // The subagent count's own tick, as the app runs it from its start
+    // (before its first pass the count is unknown, never a guessed 0).
+    crate::features::subagents::count::tick(&state);
+    // J22's follow-up (the coordinator's review): the new kinds and areas
+    // asked over records that are there, each answer checked for them.
+    super::capability_fixture::seed(&state, dir.path());
+    let cells = crate::features::bot::matrix::cells();
+    // How many of each kind the fixture holds, counted by code (processes
+    // are this computer's own: unknown).
+    let world = {
+        let mut world = crate::features::bot::world::gather(&state).unwrap();
+        world.listed = None;
+        world
+    };
+    let held = |key: &str| -> Option<u32> {
+        let question = format!("how many {key} do I have");
+        let reading = crate::features::bot::question::read(&question);
+        let ask = crate::features::bot::count::ask_of(&question, &reading)?;
+        let mut world = world.clone();
+        world.listed = crate::features::bot::world::listed(&state, ask.of);
+        crate::features::bot::count::count(&ask, &world, None).map(|c| c.total)
+    };
+    let mut passed = 0;
+    let mut changed = 0;
+    // `AIJ_MATRIX_ONLY="question|question"` reruns just those cells.
+    let only = std::env::var("AIJ_MATRIX_ONLY").ok();
+    for cell in &cells {
+        if only
+            .as_deref()
+            .is_some_and(|only| !only.split('|').any(|q| q == cell.question))
+        {
+            continue;
+        }
+        let asked = ask(&state, &service, &cell.question);
+        // A record's name in quotation marks is its name, not a kind
+        // ("api · all sessions" is a pool), as the runtime check reads it.
+        // So is one in single quotes ('web-app PR 8' is no App), and
+        // code's own line about the model Bot runs on ("on this Mac" is no
+        // Mac of the fleet).
+        let unquoted: String = without_single_quoted(&without_codes_model_line(&asked.words))
+            .split(['\u{201c}', '\u{201d}', '"'])
+            .step_by(2)
+            .collect::<Vec<_>>()
+            .join(" ");
+        let named =
+            crate::features::ai::kinds::named(&crate::features::bot::check::words(&unquoted));
+        let strays: Vec<&str> = named
+            .iter()
+            .map(|k| crate::features::ai::kinds::spec(*k).key)
+            .filter(|k| cell.forbidden.contains(k))
+            .collect();
+        // The lenient rule (not refused), kept to mark the cells the
+        // tightened one changes.
+        let lenient = matches!(
+            asked.outcome,
+            BotOutcome::Answered | BotOutcome::General | BotOutcome::Rows
+        ) || (asked.outcome == BotOutcome::DontKnow && !asked.words.is_empty());
+        let answers = crate::features::bot::matrix_score::answers(
+            cell,
+            asked.outcome.code(),
+            &asked.words,
+            held(cell.kind),
+        );
+        // J22's follow-up: the cell's expected facts, in its language,
+        // and no record it didn't read.
+        let missing = super::matrix_facts::missing(cell, &asked.words, &asked.read);
+        let ok = answers && strays.is_empty() && missing.is_empty();
+        if ok {
+            passed += 1;
+        }
+        if ok != lenient {
+            changed += 1;
+        }
+        println!(
+            "{}",
+            serde_json::json!({ "cell": cell.kind, "type": cell.qtype, "matrix": cell.question, "verdict": if ok { "pass" } else { "fail" }, "strays": strays, "missing": missing, "lenient": if lenient { "pass" } else { "fail" }, "held": held(cell.kind), "words": asked.words })
+        );
+    }
+    service.release();
+    println!(
+        "case matrix: {passed} of {} capability cells answered (the tightened scorer; {changed} cells scored otherwise than the lenient rule)",
+        cells.len()
+    );
 }
 
 /// AJ-E3832 R6 (ADR-0038 §5): the world model on the real engine. A name
@@ -321,11 +656,33 @@ impl crate::features::bot::model::BotModel for Recording<'_> {
         request: &crate::features::ai::engine::Request,
         stop: &crate::features::ai::engine::Stop,
     ) -> Result<crate::features::ai::run::Generated, crate::features::ai::run::AiFailure> {
-        let generated = self.live.generate(request, stop)?;
-        self.seen
-            .borrow_mut()
-            .push((request.clone(), generated.draft.text.clone()));
+        self.generate_in(request, stop, None)
+    }
+
+    // ADR-0040 step 15: the gate asks through the agent loop as Bot does,
+    // each step kept like any generation.
+    fn generate_in(
+        &self,
+        request: &crate::features::ai::engine::Request,
+        stop: &crate::features::ai::engine::Stop,
+        lane: Option<crate::features::ai::broker::Lane>,
+    ) -> Result<crate::features::ai::run::Generated, crate::features::ai::run::AiFailure> {
+        let generated = self.live.generate_in(request, stop, lane)?;
+        let written = if generated.draft.calls.is_empty() {
+            generated.draft.text.clone()
+        } else {
+            serde_json::to_string(&generated.draft.calls).unwrap_or_default()
+        };
+        self.seen.borrow_mut().push((request.clone(), written));
         Ok(generated)
+    }
+
+    fn tool_protocol(&self) -> crate::features::ai::engine::ToolProtocol {
+        self.live.tool_protocol()
+    }
+
+    fn runs_steps(&self) -> bool {
+        self.live.runs_steps()
     }
 }
 
@@ -524,6 +881,7 @@ pub(super) fn recorded(
             question: question.to_owned(),
             scope,
             again: None,
+            refs: Vec::new(),
         },
         &model,
     )
@@ -561,10 +919,16 @@ fn ask_recorded(
             "generations": generations,
         })
     );
+    let read = generations
+        .iter()
+        .filter_map(|g| g.get("prompt").and_then(serde_json::Value::as_str))
+        .collect::<Vec<_>>()
+        .join("\n");
     Asked {
         outcome: turn.outcome,
         words: words.to_lowercase(),
         cites,
+        read,
     }
 }
 
@@ -1035,3 +1399,8 @@ fn bot_answers_with_the_labs_outside_session_open_on_the_real_model() {
 /// 0.5.2 G57–G59: the RW1 re-walk's exact states.
 #[path = "real_model_rw1_tests.rs"]
 mod rw1;
+
+/// AJ-E3805 R5 and AJ-E3819 R8: the accuracy round's question set and
+/// memory recall set on the real engine.
+#[path = "real_model_quality_tests.rs"]
+mod quality;

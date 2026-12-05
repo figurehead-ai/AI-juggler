@@ -1,0 +1,292 @@
+#![allow(
+    clippy::unwrap_used,
+    clippy::indexing_slicing,
+    reason = "a test: a failed step fails the test"
+)]
+
+use proptest::prelude::*;
+
+use super::*;
+
+const MIN: i64 = 60_000;
+const HOUR: i64 = 60 * MIN;
+
+#[test]
+fn nothing_changed_nothing_due_and_no_timer() {
+    let mut s = Scheduler::default();
+    assert_eq!(s.due_at(0), None);
+    assert_eq!(s.take(10 * HOUR, 0), None);
+    s.slot(9 * HOUR);
+    assert_eq!(
+        s.due_at(0),
+        None,
+        "a time of day with nothing new posts nothing"
+    );
+}
+
+#[test]
+fn calm_news_waits_for_a_time_of_day_or_progress() {
+    let mut s = Scheduler::default();
+    s.heard("a", Heard::Change, 0);
+    assert_eq!(s.due_at(0), None, "no cadence of its own");
+    s.slot(2 * HOUR);
+    assert_eq!(s.due_at(0), Some((2 * HOUR, Trigger::Scheduled)));
+    let due = s.take(2 * HOUR, 0).unwrap();
+    assert_eq!(due.trigger, Trigger::Scheduled);
+    assert_eq!(due.agents, ["a"]);
+    assert_eq!(
+        due.start_ms, 0,
+        "the first reaches back to its first change"
+    );
+    assert!(!due.long);
+}
+
+#[test]
+fn an_important_burst_is_one_report_a_minute_later_and_five_after_the_last() {
+    let mut s = Scheduler::default();
+    s.heard("a", Heard::Stopped, 0);
+    s.heard("b", Heard::Stopped, 20_000);
+    s.heard("c", Heard::Change, 40_000);
+    assert_eq!(s.due_at(0), Some((MIN, Trigger::Important)));
+    let first = s.take(MIN, 0).unwrap();
+    assert_eq!(first.agents.len(), 3);
+    assert_eq!(first.important, ["a", "b"]);
+    assert_eq!(
+        first.trigger.lane(),
+        crate::features::ai::broker::Lane::Attention
+    );
+    s.heard("d", Heard::Stopped, 2 * MIN);
+    assert_eq!(
+        s.due_at(0),
+        Some((MIN + IMPORTANT_GAP_MS, Trigger::Important))
+    );
+    let second = s.take(MIN + IMPORTANT_GAP_MS, 0).unwrap();
+    assert_eq!(second.start_ms, MIN, "it covers from the last report's end");
+}
+
+#[test]
+fn a_need_is_important_after_ten_minutes_unanswered_or_at_once_when_cared_about() {
+    let mut s = Scheduler::default();
+    s.heard("a", Heard::Need { cared: false }, 0);
+    assert_eq!(s.due_at(0), Some((NEED_WAIT_MS, Trigger::Important)));
+    s.heard("a", Heard::Answered, 5 * MIN);
+    assert_eq!(s.due_at(0), None, "answered in time: no report for it");
+    let mut cared = Scheduler::default();
+    cared.heard("web", Heard::Need { cared: true }, 0);
+    assert_eq!(
+        cared.due_at(0),
+        Some((NOTABLE_DELAY_MS, Trigger::Important))
+    );
+}
+
+#[test]
+fn progress_settles_three_minutes_and_waits_at_most_fifteen_after_crossing() {
+    let mut s = Scheduler::default();
+    for i in 0..9 {
+        s.heard("a", Heard::Progress(1), i * MIN);
+    }
+    assert_eq!(s.due_at(0), None, "9 points");
+    s.heard("b", Heard::Progress(3), 10 * MIN);
+    assert_eq!(s.due_at(0), Some((13 * MIN, Trigger::Progress)));
+    // Work keeps finishing every 2 minutes: at most 15 after crossing.
+    for i in 1..10 {
+        s.heard("a", Heard::Progress(1), 10 * MIN + i * 2 * MIN);
+    }
+    assert_eq!(s.due_at(0), Some((25 * MIN, Trigger::Progress)));
+    let due = s.take(25 * MIN, 0).unwrap();
+    assert_eq!(
+        due.trigger.lane(),
+        crate::features::ai::broker::Lane::Background
+    );
+    assert_eq!(s.points(), 0);
+}
+
+#[test]
+fn a_time_of_day_soon_after_a_report_folds_into_it() {
+    let mut s = Scheduler::default();
+    s.heard("a", Heard::Stopped, 0);
+    s.take(MIN, 0).unwrap();
+    s.heard("a", Heard::Change, 10 * MIN);
+    s.slot(40 * MIN);
+    assert_eq!(s.due_at(0), None, "within 45 minutes: folded");
+    s.slot(MIN + SLOT_FOLD_MS);
+    assert_eq!(s.due_at(0), Some((MIN + SLOT_FOLD_MS, Trigger::Scheduled)));
+}
+
+#[test]
+fn away_stops_reports_and_the_return_makes_one_at_once() {
+    let mut s = Scheduler::default();
+    s.heard("a", Heard::Change, 0);
+    s.set_away(true, MIN);
+    s.heard("b", Heard::Stopped, 2 * MIN);
+    s.slot(3 * HOUR);
+    assert_eq!(s.due_at(0), None, "nothing is written for no one");
+    s.set_away(false, 4 * HOUR);
+    let (at, trigger) = s.due_at(0).unwrap();
+    assert!(at <= 4 * HOUR);
+    assert!(matches!(trigger, Trigger::Important | Trigger::Returned));
+    let due = s.take(4 * HOUR, 0).unwrap();
+    assert_eq!(due.agents, ["a", "b"], "the whole window in one");
+}
+
+#[test]
+fn quiet_hours_hold_every_report_until_they_end() {
+    let mut s = Scheduler::default();
+    s.set_quiet(Some(7 * HOUR));
+    s.heard("a", Heard::Stopped, 2 * HOUR);
+    assert_eq!(s.due_at(0), Some((7 * HOUR, Trigger::Important)));
+    assert_eq!(s.take(6 * HOUR, 0), None);
+    s.set_quiet(None);
+    assert!(
+        s.take(7 * HOUR, 0).is_some(),
+        "the first report after covers the night"
+    );
+}
+
+#[test]
+fn past_the_daily_cap_only_important_reports_are_written() {
+    let mut s = Scheduler::new(Prefs {
+        daily_cap: 2,
+        ..Prefs::default()
+    });
+    for n in 0..2 {
+        let at = n * HOUR;
+        s.heard("a", Heard::Change, at);
+        s.slot(at);
+        assert!(s.take(at, 0).is_some());
+    }
+    s.heard("a", Heard::Progress(20), 3 * HOUR);
+    s.slot(3 * HOUR);
+    assert_eq!(s.due_at(0), None, "capped");
+    s.heard("b", Heard::Stopped, 3 * HOUR + MIN);
+    assert_eq!(s.due_at(0).unwrap().1, Trigger::Important);
+    assert_eq!(
+        s.due_at(DAY_MS).map(|(_, t)| t),
+        Some(Trigger::Scheduled),
+        "a new day lifts the cap: the time of day, earlier, fires first"
+    );
+}
+
+#[test]
+fn a_trigger_turned_off_never_fires() {
+    let mut s = Scheduler::new(Prefs {
+        important: false,
+        progress: false,
+        ..Prefs::default()
+    });
+    s.heard("a", Heard::Stopped, 0);
+    s.heard("a", Heard::Progress(50), 0);
+    assert_eq!(s.due_at(0), None);
+    s.slot(HOUR);
+    assert_eq!(s.due_at(0), Some((HOUR, Trigger::Scheduled)));
+}
+
+#[test]
+fn a_window_over_36_hours_is_long() {
+    let mut s = Scheduler::default();
+    s.resume_from(Some(0));
+    s.heard("a", Heard::Change, 40 * HOUR);
+    s.slot(40 * HOUR);
+    assert!(s.take(40 * HOUR, 0).unwrap().long);
+}
+
+#[test]
+fn a_skip_keeps_what_changed_for_the_next_report() {
+    let mut s = Scheduler::default();
+    s.heard("a", Heard::Stopped, 0);
+    s.defer(MIN);
+    assert_eq!(
+        s.due_at(0),
+        Some((MIN + IMPORTANT_GAP_MS, Trigger::Important))
+    );
+    s.heard("b", Heard::Change, 3 * MIN);
+    let due = s.take(MIN + IMPORTANT_GAP_MS, 0).unwrap();
+    assert_eq!(due.agents, ["a", "b"]);
+}
+
+#[derive(Clone, Debug)]
+enum Op {
+    Heard(u8, u8),
+    Slot,
+    Away(bool),
+    Quiet(Option<u8>),
+    Tick,
+}
+
+fn op() -> impl Strategy<Value = (u16, Op)> {
+    (
+        0u16..90,
+        prop_oneof![
+            4 => (0u8..4, 0u8..6).prop_map(|(a, k)| Op::Heard(a, k)),
+            1 => Just(Op::Slot),
+            1 => any::<bool>().prop_map(Op::Away),
+            1 => proptest::option::of(0u8..120).prop_map(Op::Quiet),
+            3 => Just(Op::Tick),
+        ],
+    )
+}
+
+fn heard_of(kind: u8) -> Heard {
+    match kind {
+        0 => Heard::Change,
+        1 => Heard::Stopped,
+        2 => Heard::Need { cared: false },
+        3 => Heard::Need { cared: true },
+        4 => Heard::Answered,
+        _ => Heard::Progress(3),
+    }
+}
+
+proptest! {
+    /// §2's rules over any sequence: whichever comes first, never sooner
+    /// than the gaps allow, never while away or quiet, at most the cap a
+    /// day besides Important ones, and every window follows the last.
+    #[test]
+    fn the_triggers_keep_their_rules(ops in proptest::collection::vec(op(), 1..80), cap in 1u32..6) {
+        let mut s = Scheduler::new(Prefs { daily_cap: cap, ..Prefs::default() });
+        let mut now = 0i64;
+        let mut away = false;
+        let mut quiet: Option<i64> = None;
+        let mut last: Option<(i64, Trigger)> = None;
+        // The calm reports' times: the cap holds over any 24 hours (the
+        // day passed to `take` stays at 0, so a run longer than a day is
+        // capped by the scheduler's own 24-hour memory, not by the day).
+        let mut calm_made: Vec<i64> = Vec::new();
+        for (step, op) in ops {
+            now += i64::from(step) * MIN;
+            match op {
+                Op::Heard(agent, kind) => s.heard(&format!("s{agent}"), heard_of(kind), now),
+                Op::Slot => s.slot(now),
+                Op::Away(a) => { away = a; s.set_away(a, now); }
+                Op::Quiet(q) => {
+                    quiet = q.map(|m| now + i64::from(m) * MIN);
+                    s.set_quiet(quiet);
+                }
+                Op::Tick => {}
+            }
+            if let Some((at, _)) = s.due_at(0) {
+                prop_assert!(!away, "never due while away");
+                prop_assert!(quiet.is_none_or(|q| at >= q), "never inside quiet hours");
+            }
+            if let Some(due) = s.take(now, 0) {
+                prop_assert!(due.start_ms <= due.end_ms);
+                if let Some((end, _)) = last {
+                    prop_assert_eq!(due.start_ms, end, "each window follows the last");
+                    let least = match due.trigger {
+                        Trigger::Important | Trigger::Returned => IMPORTANT_GAP_MS,
+                        Trigger::Scheduled | Trigger::Progress => MIN_GAP_MS,
+                    };
+                    prop_assert!(due.end_ms - end >= least, "{:?} too soon", due.trigger);
+                }
+                if matches!(due.trigger, Trigger::Scheduled | Trigger::Progress) {
+                    calm_made.push(due.end_ms);
+                }
+                last = Some((due.end_ms, due.trigger));
+            }
+        }
+        for at in &calm_made {
+            let within = calm_made.iter().filter(|t| **t <= *at && at - **t < 24 * 60 * MIN).count();
+            prop_assert!(within <= cap as usize, "the cap holds for calm reports");
+        }
+    }
+}

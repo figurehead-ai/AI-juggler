@@ -8,14 +8,27 @@
 //! | [`records`] | `search_records`, `get_record`, `tasks`, `pools` |
 //! | [`feed`] | `feed_item`, `history` |
 //! | [`facts`] | D-160's `clock_env`, `machine_status`, `account_usage` |
+//! | [`count`] | 0.5.5 J16's `count`: how many, counted by code |
+//! | [`guide`] | 0.5.5 J22's `guide`: the user guide's sections |
+//! | [`settings`], [`pool_messages`], [`status`] | J22's `settings_read`, `pool_messages` and `status_read` |
 //! | [`app_reads`] | the app's `Reads`, over its read models |
 
 pub mod app_reads;
+pub mod count;
 pub mod facts;
 pub mod feed;
+pub mod guide;
 pub mod more;
+pub mod pool_messages;
 pub mod records;
+pub mod report_draft;
+pub mod reports;
+pub mod settings;
+pub mod status;
 
+/// AJ-E3805 R7: each read tool's cost in rows read on the 5,000-event fixture.
+#[cfg(test)]
+mod cost_tests;
 #[cfg(test)]
 pub(crate) mod tests;
 
@@ -38,6 +51,8 @@ pub fn contribute(registry: &mut ToolRegistry) -> Result<(), String> {
     registry.add(records::Tasks)?;
     registry.add(records::Pools)?;
     registry.add(facts::AccountUsage)?;
+    registry.add(count::CountTool)?;
+    registry.add(guide::Guide)?;
     registry.add(facts::MachineStatusTool)?;
     registry.add(facts::ClockEnvTool)?;
     registry.add(more::SessionTurns)?;
@@ -46,7 +61,102 @@ pub fn contribute(registry: &mut ToolRegistry) -> Result<(), String> {
     registry.add(more::DraftWatch)?;
     registry.add(more::DraftReminder)?;
     registry.add(more::Remember)?;
+    // ADR-0042 §4.2: the report writer's reads.
+    registry.add(reports::WindowFacts)?;
+    registry.add(reports::ReportPrefsTool)?;
+    // ADR-0042 §6.2: how Bot reports, drafted for the user's Save.
+    registry.add(report_draft::DraftReportPrefs)?;
+    // 0.5.5 J22: an allowed list of the user's settings.
+    registry.add(settings::SettingsRead)?;
+    registry.add(pool_messages::PoolMessages)?;
+    // 0.5.5 J22's follow-up: the figures by area.
+    registry.add(status::StatusRead)?;
     Ok(())
+}
+
+/// An on-device read's subject: the issued record `handle` names, which
+/// must be of `kind` (`field` and `why` say so when it isn't).
+///
+/// # Errors
+///
+/// Off this computer, an unissued handle, or another kind.
+pub fn on_device_ref(
+    cx: &crate::features::ai::tools::ToolCx<'_>,
+    handle: &str,
+    kind: crate::features::ai::tools::RefKind,
+    (field, why): (&str, &'static str),
+) -> Result<crate::features::ai::tools::Issued, crate::features::ai::tools::ToolError> {
+    use crate::features::ai::tools::ToolError;
+    if !cx.on_device {
+        return Err(ToolError::NotOffered);
+    }
+    let issued = cx.resolve(handle)?.clone();
+    if issued.kind != kind {
+        return Err(ToolError::BadArgs {
+            field: field.to_owned(),
+            why,
+        });
+    }
+    Ok(issued)
+}
+
+/// The issued record `issued` as `rows` hold it now, else a row of
+/// `kind` with only its id and name.
+#[must_use]
+pub fn row_now(
+    rows: &[BotRowInfo],
+    issued: &crate::features::ai::tools::Issued,
+    kind: crate::features::bot::dto::BotRowKind,
+) -> BotRowInfo {
+    rows.iter()
+        .find(|r| r.id == issued.id)
+        .cloned()
+        .unwrap_or_else(|| {
+            crate::features::bot::world::empty_row(kind, issued.id.clone(), issued.name.clone())
+        })
+}
+
+/// Words a person or an agent wrote, as a result quotes them (ADR-0040
+/// §9): cleaned and guarded, at most `max` characters, the guard's
+/// removed sentences kept in `removed` for the answer's echo check; none
+/// when nothing is left.
+pub fn quote(
+    text: &str,
+    by: &'static str,
+    max: usize,
+    removed: &mut Vec<String>,
+) -> Option<crate::features::ai::tools::Quoted> {
+    let guarded = crate::features::bot::guard::guard(&crate::features::bot::clean::clean(text));
+    removed.extend(guarded.removed);
+    crate::features::ai::tools::given(&guarded.cleaned).map(|words| {
+        crate::features::ai::tools::Quoted {
+            row: Some(0),
+            by,
+            text: words.chars().take(max).collect(),
+        }
+    })
+}
+
+/// A quoting read's result: its one record, its facts and the quoted
+/// words, marked untrusted when it quotes any.
+#[must_use]
+pub fn quoted_output(
+    row: BotRowInfo,
+    quoted: Vec<crate::features::ai::tools::Quoted>,
+    facts: Vec<String>,
+    removed: Vec<String>,
+    line: crate::features::ai::tools::StepLine,
+) -> crate::features::ai::tools::ToolOutput {
+    crate::features::ai::tools::ToolOutput {
+        rows: vec![row],
+        total: 1,
+        untrusted: !quoted.is_empty(),
+        quoted,
+        facts,
+        removed,
+        line,
+        ..crate::features::ai::tools::ToolOutput::default()
+    }
 }
 
 /// The record a handle argument names, as a row (blank: none): an issued
@@ -279,6 +389,56 @@ fn since_shape() -> serde_json::Value {
 /// A handle argument's shape: blank for none.
 fn handle_shape() -> serde_json::Value {
     shape::text()
+}
+
+/// A query argument of at most 200 characters.
+///
+/// # Errors
+///
+/// A longer one.
+pub fn query_within(query: &str) -> Result<(), crate::features::ai::tools::ToolError> {
+    if query.chars().count() > 200 {
+        return Err(crate::features::ai::tools::ToolError::BadArgs {
+            field: "query".to_owned(),
+            why: "must be at most 200 characters",
+        });
+    }
+    Ok(())
+}
+
+/// An area tool's step (`settings_read`, `status_read`): `given` checked
+/// against `areas`, then that area's code-written lines read and said
+/// under `key`.
+///
+/// # Errors
+///
+/// An area not offered, or the read's own.
+pub fn area_read(
+    areas: &[&'static str],
+    given: &str,
+    why: &'static str,
+    key: &'static str,
+    read: impl FnOnce(&'static str) -> Result<Vec<String>, crate::features::ai::tools::ToolError>,
+) -> Result<crate::features::ai::tools::ToolOutput, crate::features::ai::tools::ToolError> {
+    use crate::features::ai::tools::{StepLine, ToolError, ToolOutput};
+    let area = areas
+        .iter()
+        .find(|a| **a == given.trim())
+        .copied()
+        .ok_or(ToolError::BadArgs {
+            field: "area".to_owned(),
+            why,
+        })?;
+    let facts = read(area)?;
+    Ok(ToolOutput {
+        total: u32::try_from(facts.len()).unwrap_or(0),
+        facts,
+        line: StepLine {
+            key,
+            args: vec![area.to_owned()],
+        },
+        ..ToolOutput::default()
+    })
 }
 
 /// The most rows a tool returns in one call (ADR-0034 §6.2).

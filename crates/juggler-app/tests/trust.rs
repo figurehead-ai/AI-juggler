@@ -1,7 +1,8 @@
 //! AJ-E1518: the Privacy page's own checks.
 //!
 //! Every line on the Privacy page (`ui/src/lib/trust-claims.json`, drawn by
-//! the app and by `docs/guide/trust.md`) names the tests that prove it. The
+//! the app and by `docs/guide/trust.md`) is bound there to the tests that
+//! prove it; neither the page nor the guide shows them (J38, D-168). The
 //! first test here proves each named test exists. The others are the
 //! guarantees no earlier test made:
 //! - where the network can be reached from, and which addresses;
@@ -166,10 +167,6 @@ fn every_trust_claim_names_tests_that_exist() {
                     defines_test(path, &source, name),
                     "{:?} names {name}, which isn't a running test in {path}",
                     claim.id
-                );
-                assert!(
-                    doc.contains(name),
-                    "docs/guide/trust.md doesn't cite {name}"
                 );
             }
         }

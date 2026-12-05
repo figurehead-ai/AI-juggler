@@ -7,6 +7,7 @@ import { useMemo, type JSX, type ReactNode } from "react";
 import { lazyNamed } from "../../lib/lazy";
 import { expandBot, useBot } from "../../lib/bot-store";
 import { focusMemory } from "../../lib/bot-memory-focus";
+import { openApp } from "../../lib/apps";
 import { useActionHost } from "../ItemMenu";
 import { BotNavContext, type BotNav } from "./bot-nav";
 import type { InstanceInfo } from "../../types/generated/InstanceInfo";
@@ -36,7 +37,12 @@ export function BotNavProvider({
       openRow: (row) => {
         if (row.kind === "session") openSession(row.id);
         else if (row.kind === "task" && row.pool_id) openPool(row.pool_id);
+        // 0.5.5 J21: a pool counted by "how many pools" opens its board.
+        else if (row.kind === "pool") openPool(row.id);
         else if (row.kind === "account") openAccount(row.id);
+        // 0.5.5 J22: an App opens its page; a project its page.
+        else if (row.kind === "app") openApp(row.id);
+        else if (row.kind === "project") host.openProjectById?.(row.id);
         else if (row.kind === "memory") {
           // AJ-E3832 G9: a memory's chip opens What Bot remembers on it.
           focusMemory(row.memory_key ?? null);

@@ -58,6 +58,8 @@ impl RefKind {
             BotRowKind::Memory => Self::Memory,
             BotRowKind::FeedItem => Self::FeedItem,
             BotRowKind::Pool => Self::Pool,
+            BotRowKind::App => Self::App,
+            BotRowKind::Project => Self::Project,
         }
     }
 }

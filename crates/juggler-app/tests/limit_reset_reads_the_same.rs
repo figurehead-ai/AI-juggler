@@ -143,9 +143,15 @@ fn bell(rows: &[InstanceInfo], id: &str, now: i64) -> Option<String> {
 
 /// The summary's group and words for session `id`.
 fn summary(state: &Arc<AppState>, id: &str) -> (String, String) {
-    let summary = overnight::overnight_summary_impl(state, Some(0)).unwrap();
+    let summary = overnight::overnight_summary_impl(
+        state,
+        Some(0),
+        &juggler_app::paging::PageRequest::first(200),
+    )
+    .unwrap();
     let row = summary
         .rows
+        .items
         .into_iter()
         .find(|row| row.session_id == id)
         .unwrap();

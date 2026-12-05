@@ -89,9 +89,10 @@ fn got(lab: &Lab, key: &str, id: &str) -> serde_json::Value {
 
 /// The newest event of the task's history, in the app's words.
 fn newest(lab: &Lab, id: &str) -> (String, String) {
-    let event = views::detail(&lab.state, id, None)
+    let event = views::detail(&lab.state, id)
         .unwrap()
         .history
+        .items
         .remove(0);
     (event.who, event.what)
 }
@@ -109,7 +110,7 @@ fn approve_only_a_task_in_review_and_it_is_logged_as_yours() {
     let (_b, builder) = lab.agent("s-b", "Builder");
     let id = task(&lab, "Shipping rates");
     claim(&lab, &builder, &id);
-    let detail = views::detail(&lab.state, &id, None).unwrap();
+    let detail = views::detail(&lab.state, &id).unwrap();
     assert!(!detail.actions.review, "in progress: nothing to review");
     assert!(detail.actions.cancel);
     assert!(
@@ -117,11 +118,11 @@ fn approve_only_a_task_in_review_and_it_is_logged_as_yours() {
         "only a task in review is approved"
     );
     assert_eq!(
-        views::detail(&lab.state, &id, None).unwrap().task.status,
+        views::detail(&lab.state, &id).unwrap().task.status,
         "in_progress"
     );
     assert!(mark(&lab, &builder, &id, "in_review").result.is_some());
-    assert!(views::detail(&lab.state, &id, None).unwrap().actions.review);
+    assert!(views::detail(&lab.state, &id).unwrap().actions.review);
     let done = oversight::approve(&lab.state, &id).unwrap();
     assert_eq!(done.task.status, "done");
     assert!(!done.actions.review && !done.actions.cancel && !done.actions.free);
@@ -205,7 +206,7 @@ fn a_sent_back_task_keeps_its_holder_and_the_note_reaches_it() {
         "the agent still gets the id for its tool"
     );
     // On screen, the message names the task by its title, never its id.
-    let thread = views::detail(&lab.state, &id, None).unwrap().threads[0]
+    let thread = views::detail(&lab.state, &id).unwrap().threads[0]
         .thread_id
         .clone();
     let shown = messages::views::thread(&lab.state, &thread, None);
@@ -216,7 +217,7 @@ fn a_sent_back_task_keeps_its_holder_and_the_note_reaches_it() {
     );
     assert!(shown.contains("“Shipping rates”"), "named by its title");
     // The task's page shows the thread that names it.
-    let threads = views::detail(&lab.state, &id, None).unwrap().threads;
+    let threads = views::detail(&lab.state, &id).unwrap().threads;
     assert_eq!(threads.len(), 1);
     // In progress again: the holder can say where it is, as before.
     assert_eq!(
@@ -238,7 +239,7 @@ fn a_holder_run_in_ai_juggler_gets_the_note_at_its_next_turn() {
     let thread = back.threads[0].thread_id.clone();
     let delivered = || {
         let page = messages::views::thread(&lab.state, &thread, None).unwrap();
-        let message = &page.messages[0];
+        let message = &page.messages.items[0];
         assert!(message.body.contains(note), "the note is the message");
         message.recipients.iter().all(|r| r.state == "delivered")
     };
@@ -258,14 +259,14 @@ fn free_only_a_task_whose_holders_session_ended_and_another_agent_takes_it() {
     let id = task(&lab, "Flaky test in cart.spec");
     assert!(oversight::free(&lab.state, &id).is_err(), "no one holds it");
     claim(&lab, &builder, &id);
-    assert!(!views::detail(&lab.state, &id, None).unwrap().actions.free);
+    assert!(!views::detail(&lab.state, &id).unwrap().actions.free);
     assert!(
         oversight::free(&lab.state, &id).is_err(),
         "its holder's session still runs"
     );
     // Its session crashed (as its record says): now it may be freed.
     end_session(&lab, &b_id, SessionStatus::Failed);
-    let detail = views::detail(&lab.state, &id, None).unwrap();
+    let detail = views::detail(&lab.state, &id).unwrap();
     assert!(detail.actions.free);
     assert_eq!(detail.task.holder_session_id, None);
     let freed = oversight::free(&lab.state, &id).unwrap();
@@ -282,7 +283,7 @@ fn free_only_a_task_whose_holders_session_ended_and_another_agent_takes_it() {
     // Another agent takes it.
     claim(&lab, &reviewer, &id);
     assert_eq!(
-        views::detail(&lab.state, &id, None)
+        views::detail(&lab.state, &id)
             .unwrap()
             .task
             .holder
@@ -346,19 +347,19 @@ fn a_renamed_session_is_named_as_the_rail_names_it() {
         .sessions()
         .set_label(&b_id, Some("p1-writer"))
         .unwrap();
-    let detail = views::detail(&lab.state, &id, None).unwrap();
+    let detail = views::detail(&lab.state, &id).unwrap();
     assert_eq!(detail.task.holder.as_deref(), Some("p1-writer"));
     assert_eq!(newest(&lab, &id).0, "p1-writer", "its history");
     let page = messages::views::thread(&lab.state, &thread, None).unwrap();
     assert_eq!(
-        page.messages[0].from_name, "p1-writer",
+        page.messages.items[0].from_name, "p1-writer",
         "a message's sender"
     );
 
     // A namesake joins: the agents' roster tells them apart; the person's
     // words keep the rail's name.
     lab.agent("s-o", "p1-writer");
-    let detail = views::detail(&lab.state, &id, None).unwrap();
+    let detail = views::detail(&lab.state, &id).unwrap();
     assert_eq!(detail.task.holder.as_deref(), Some("p1-writer"));
 }
 
@@ -479,7 +480,7 @@ fn a_reviewer_at_its_own_read_level_waits_on_the_person_for_its_verdict() {
             "asked to mark “Refunds in cents” approved (waits on your OK)".to_owned()
         )
     );
-    let detail = views::detail(&lab.state, &id, None).unwrap();
+    let detail = views::detail(&lab.state, &id).unwrap();
     assert_eq!(detail.task.status, "in_review");
     let waiting = needs::needs(&lab.state).unwrap();
     let ask = waiting
@@ -497,7 +498,7 @@ fn a_reviewer_at_its_own_read_level_waits_on_the_person_for_its_verdict() {
             "reviewed it: looks right (waits on your Approve)".to_owned()
         )
     );
-    let detail = views::detail(&lab.state, &id, None).unwrap();
+    let detail = views::detail(&lab.state, &id).unwrap();
     assert_eq!(detail.task.status, "in_review");
     assert!(
         detail.actions.review,

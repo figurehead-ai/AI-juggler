@@ -1,14 +1,14 @@
-//! The digest at run time: the scheduler fed by the observation bus, its
-//! next due time published to the one scheduler as a transient `At`
-//! (ADR-0039 §11.4, AJ-E2027: no clock of its own), and a digest made when
-//! that fires: the rollup over the window's facts, stored, told to the
-//! views (Home's feed reads it), and its calm news handed to the
-//! notification path as one notification.
+//! The digest at run time: the report's trigger state (ADR-0042 §2) fed by
+//! the observation bus and the report's times of day, its next due time
+//! published to the one scheduler as a transient `At` (ADR-0039 §11.4,
+//! AJ-E2027: no clock of its own), and a digest made when that fires: the
+//! rollup over the window's facts, stored, told to the views (Home's feed
+//! reads it), and its calm news handed to the notification path as one
+//! notification.
 //!
-//! Where the router serves the digest job (on by default wherever an
-//! engine runs, D-157), [`super::lines`] has the model pick each calm
-//! line's words from the agent's own checked clauses; otherwise the
-//! rollup writes every line, and the log says why.
+//! Where reports are written (ADR-0042 §3), the window's report is
+//! written through Bot's agent loop ([`crate::features::reports::runtime`]);
+//! otherwise the rollup writes every line, and the log says why.
 //!
 //! Lock order: the digest's own lock is taken alone, or before the
 //! machine's; never with the store's, and let go before the scheduler is
@@ -21,7 +21,7 @@ use juggler_core::storage::Storage;
 use juggler_core::storage::memory::KindWriter;
 
 use super::rollup::{AgentFacts, DigestAuthorInfo, Window, notice_words, rollup};
-use super::scheduler::{Due, Scheduler};
+use super::scheduler::{Due, Heard, Scheduler};
 use super::store::{self, Why};
 use super::turn_facts;
 use crate::features::notifications::batch::Item;
@@ -82,33 +82,61 @@ impl Digests {
         self.shared.lock().map_or(0, |inner| inner.made)
     }
 
+    /// The agents heard since the last report.
+    #[must_use]
+    pub fn changed(&self) -> usize {
+        self.shared
+            .lock()
+            .map_or(0, |inner| inner.scheduler.changed())
+    }
+
     /// When the next digest is due, if one is.
     #[must_use]
     pub fn due_at(&self) -> Option<i64> {
+        let now = crate::commands::now_millis();
+        let day = super::clock::day_start(now, &crate::features::schedule::zone::local());
         self.shared
             .lock()
             .ok()
-            .and_then(|inner| inner.scheduler.due_at())
+            .and_then(|inner| inner.scheduler.due_at(day))
+            .map(|(at, _)| at)
     }
 }
 
-/// A new need, a session's ending, a crash or a task it says is blocked
-/// brings the digest forward.
-const fn notable(event: &Observed) -> bool {
-    matches!(
-        event,
+/// What an observation is to the report's triggers (ADR-0042 §2.1):
+/// work stopped (a failure, stuck, an Account out, an error ending, a
+/// crash) is Important; a need (an agent asks, a task blocked) is
+/// Important after 10 minutes unanswered; a finished turn, a session done
+/// and a task closed are progress; anything else is a change.
+const fn heard_as(event: &Observed) -> Heard {
+    use crate::features::observe::{EndKind, TaskState, TurnOutcome};
+    match event {
         Observed::StateEntered {
-            state: SessionState::AsksYou
-                | SessionState::Stuck
-                | SessionState::LimitHit
-                | SessionState::Failed
-        } | Observed::Ended { .. }
-            | Observed::Restarted
-            | Observed::AskOpened
-            | Observed::TaskMoved {
-                to: crate::features::observe::TaskState::Blocked
-            }
-    )
+            state: SessionState::Stuck | SessionState::LimitHit | SessionState::Failed,
+        }
+        | Observed::Ended {
+            how: EndKind::Error,
+        }
+        | Observed::Restarted => Heard::Stopped,
+        Observed::StateEntered {
+            state: SessionState::AsksYou,
+        }
+        | Observed::AskOpened
+        | Observed::TaskMoved {
+            to: TaskState::Blocked,
+        } => Heard::Need { cared: false },
+        Observed::AskResolved => Heard::Answered,
+        Observed::TurnEnded {
+            outcome: TurnOutcome::Completed,
+        } => Heard::Progress(super::scheduler::POINTS_TURN),
+        Observed::Ended {
+            how: EndKind::Clean,
+        } => Heard::Progress(super::scheduler::POINTS_SESSION),
+        Observed::TaskMoved {
+            to: TaskState::Done,
+        } => Heard::Progress(super::scheduler::POINTS_TASK),
+        _ => Heard::Change,
+    }
 }
 
 /// What the bus just fanned out (resolved): each session's observation
@@ -128,7 +156,7 @@ pub fn heard(state: &Arc<AppState>, observations: &[Observation]) {
             }
             inner
                 .scheduler
-                .heard(session, notable(&obs.event), obs.at_ms);
+                .heard(session, heard_as(&obs.event), obs.at_ms);
             let events = inner.window.entry(session.to_owned()).or_default();
             if events.len() >= EVENTS_KEPT {
                 events.remove(0);
@@ -142,21 +170,53 @@ pub fn heard(state: &Arc<AppState>, observations: &[Observation]) {
     }
 }
 
+/// ADR-0042 §2.1: progress heard outside the bus (a linked pull request
+/// read as merged, 5 points) about `subject` (a task's or a pull
+/// request's key), then the next due time published.
+pub fn progressed(state: &AppState, subject: &str, points: u32) {
+    let now = crate::commands::now_millis();
+    if let Ok(mut inner) = state.digests.shared.lock() {
+        inner.scheduler.heard(subject, Heard::Progress(points), now);
+    }
+    publish(state);
+}
+
 /// AI Juggler came to the front or left it: a return from away makes the
 /// digest due at once.
 pub fn presence_changed(state: &Arc<AppState>) {
     publish(state);
 }
 
-/// The next digest's due time now (away read fresh), told to the one
-/// scheduler; none with nothing changed or while the user is away.
+/// The next report's due time now (away and quiet hours read fresh),
+/// told to the one scheduler; none with nothing due or while the user is
+/// away.
 pub fn publish(state: &AppState) {
     let now = crate::commands::now_millis();
+    let clock = super::clock::Clock::now(state, now);
     let due = state.digests.shared.lock().ok().and_then(|mut inner| {
         inner.scheduler.set_away(state.notifier.away(now), now);
-        inner.scheduler.due_at()
+        inner.scheduler.set_quiet(clock.quiet_until);
+        inner.scheduler.set_prefs(clock.prefs);
+        inner.scheduler.due_at(clock.day_start_ms)
     });
-    state.schedules.set_transient(TRANSIENT, due);
+    state
+        .schedules
+        .set_transient(TRANSIENT, due.map(|(at, _)| at));
+}
+
+/// A report time of day came (its `Calendar` row ran, ADR-0042 §2.4): a
+/// report is due at once when something is new and the last one is more
+/// than 45 minutes old.
+pub fn slot_now(state: &Arc<AppState>) {
+    slot_at(state, crate::commands::now_millis());
+}
+
+/// [`slot_now`] at `now` (a test's clock).
+pub fn slot_at(state: &Arc<AppState>, now: i64) {
+    if let Ok(mut inner) = state.digests.shared.lock() {
+        inner.scheduler.slot(now);
+    }
+    due_now_at(state, now);
 }
 
 /// The battery is critical: on battery and low, or in Low Power Mode on
@@ -181,16 +241,23 @@ pub fn due_now(state: &Arc<AppState>) {
 
 /// [`due_now`] at `now` (a test's clock).
 pub fn due_now_at(state: &Arc<AppState>, now: i64) {
+    let clock = super::clock::Clock::now(state, now);
     let taken: Option<Taken> = state.digests.shared.lock().ok().and_then(|mut inner| {
         inner.scheduler.set_away(state.notifier.away(now), now);
-        if inner.scheduler.due_at().is_none_or(|at| at > now) {
+        inner.scheduler.set_quiet(clock.quiet_until);
+        inner.scheduler.set_prefs(clock.prefs);
+        if inner
+            .scheduler
+            .due_at(clock.day_start_ms)
+            .is_none_or(|(at, _)| at > now)
+        {
             return None;
         }
         if battery_critical(state) {
             inner.scheduler.defer(now);
             return None;
         }
-        let due = inner.scheduler.take(now)?;
+        let due = inner.scheduler.take(now, clock.day_start_ms)?;
         let events = due
             .agents
             .iter()
@@ -207,6 +274,14 @@ pub fn due_now_at(state: &Arc<AppState>, now: i64) {
     publish(state);
 }
 
+/// The report taken at `end_ms` posted nothing, as nothing was new: it
+/// doesn't count against the daily cap.
+pub fn nothing_new(state: &Arc<AppState>, end_ms: i64) {
+    if let Ok(mut inner) = state.digests.shared.lock() {
+        inner.scheduler.nothing_new(end_ms);
+    }
+}
+
 /// Why the rollup writes this digest alone: the AI digest's flag, else
 /// its verdict (D-149). Asking the router starts no engine.
 fn why_rollup() -> Why {
@@ -216,9 +291,6 @@ fn why_rollup() -> Why {
         Why::FlagOff
     }
 }
-
-/// How long the map step may take for one digest.
-const MAP_WAIT: std::time::Duration = std::time::Duration::from_secs(60);
 
 /// The facts of the agents that changed in `window`, and how many open
 /// agents didn't: what the bus heard, the session rows, and each one's
@@ -342,35 +414,21 @@ pub fn make_with(
         end_ms: due.end_ms,
     };
     let (agents, quiet) = gather(state, events, window);
-    let mut digest = rollup(window, &agents, quiet);
+    let digest = rollup(window, &agents, quiet);
     if digest.lines.is_empty() {
         return false;
     }
-    // D-149: when the router serves the digest job, its calm lines are the
-    // model's picks; the order and counts stay the rollup's.
-    let live = crate::features::ai::run::LiveJob {
-        service: crate::features::ai::service::shared(),
-        state,
-        job: crate::features::ai::dto::AiJob::Digest,
-    };
-    let routed = crate::features::ai::service::route_on(
-        live.service,
-        state,
-        crate::features::ai::models::Job::Digest,
-    )
-    .ok();
-    let why = if let Some(routed) = routed {
-        let stop = crate::features::ai::engine::Stop::at(std::time::Instant::now() + MAP_WAIT);
-        if super::lines::map(&live, &agents, &mut digest, &stop) > 0 {
-            // D-157: the post says which model wrote its AI lines.
-            digest.model = Some(routed.name);
-            Why::Mapped
-        } else {
-            why_rollup()
-        }
-    } else {
-        why_rollup()
-    };
+    // ADR-0042 §3: where reports are written (an engine routed for them
+    // and Bot's agent loop on), the window's report is Bot's, written and
+    // checked through the loop; its rollup is its facts and needs lines.
+    if crate::features::reports::runtime::writes(state) {
+        return crate::features::reports::runtime::report(state, writer, due, digest);
+    }
+    // §3.1: otherwise (no engine, or the loop off, its compiled default
+    // until the real-model gate passes through it) the rollup is posted
+    // under All as AI Juggler's summary, never labelled Bot or AI. The
+    // model's picked lines (the digest's map step) are retired with it.
+    let why = why_rollup();
     let now = crate::commands::now_millis();
     let stored = state.storage.lock().is_ok_and(|storage| {
         store::remember(

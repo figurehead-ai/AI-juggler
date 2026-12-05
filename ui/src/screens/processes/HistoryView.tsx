@@ -3,7 +3,7 @@
  * another app's session, or an automatic rule) and how it ended, newest
  * first, a page at a time; one session's or one project's on request.
  */
-import { useEffect, useState, type JSX } from "react";
+import { useCallback, useMemo, useRef, useState, type JSX } from "react";
 import { Button } from "../../components/primitives";
 import { agoWords } from "../../lib/time-words";
 import { actorWords, outcomeWords } from "../../lib/process-states";
@@ -11,8 +11,13 @@ import { processesHistory, type CleanupEventInfo } from "../../lib/ipc/processes
 import { cleanupAuditExport } from "../../lib/ipc/cleanup";
 import { Picker } from "../../components/controls";
 import { LoadingState } from "../../components/LoadingState";
-import { logLoadFailure, useReadState } from "../../lib/loading";
+import { usePagedState } from "../../lib/paged-state";
+import { useWindowedPages, type PageRequest } from "../../lib/paged";
+import { useListWindow } from "../../lib/use-list-window";
 import type { Choice } from "./Toolbar";
+
+/** A row's height before it's drawn (px). */
+const ROW_PX = 40;
 
 /** The filter's "every project" value. */
 const ALL = "__all__";
@@ -42,43 +47,20 @@ export function HistoryView({
 }): JSX.Element {
   const [picked, setPicked] = useState<string | null>(null);
   const projectId = fixedProject ?? picked;
-  const [items, setItems] = useState<CleanupEventInfo[] | null>(null);
-  const [next, setNext] = useState<string | null>(null);
-  // AJ-E1552: a failed read is an error with Retry; `round` reads again.
-  const [failed, setFailed] = useState<unknown>(undefined);
-  const [round, setRound] = useState(0);
   const [saved, setSaved] = useState<string | null>(null);
-
-  useEffect(() => {
-    let alive = true;
-    setItems(null);
-    setFailed(undefined);
-    void processesHistory(sessionId, projectId, { cursor: null, limit: null }).then(
-      (page) => {
-        if (!alive) return;
-        setItems(page.items);
-        setNext(page.next_cursor);
-      },
-      (failure: unknown) => {
-        if (!alive) return;
-        logLoadFailure("the history", failure);
-        setFailed(failure);
-      },
-    );
-    return () => {
-      alive = false;
-    };
-    // `round` is a Retry: it reads again.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sessionId, projectId, round]);
-  const read = useReadState(items, "the history", { error: failed, round });
-
-  const more = async () => {
-    if (!next) return;
-    const page = await processesHistory(sessionId, projectId, { cursor: next, limit: null });
-    setItems((now) => [...(now ?? []), ...page.items]);
-    setNext(page.next_cursor);
-  };
+  // Its times are said against when it opened.
+  const [now] = useState(() => Date.now());
+  // 0.5.5 J20 (W15): a page at a time, at most 10 kept, only the rows in
+  // view drawn (Show older reads the next).
+  const fetchPage = useCallback((request: PageRequest) => processesHistory(sessionId, projectId, request), [sessionId, projectId]);
+  const list = useWindowedPages<CleanupEventInfo>(`cleanup-history:${sessionId ?? ""}:${projectId ?? ""}`, fetchPage, { keyOf: (event) => String(event.id) });
+  const read = usePagedState(list, "the history");
+  const items = list.loading ? null : list.items;
+  const body = useRef<HTMLTableSectionElement | null>(null);
+  const box = useRef<HTMLElement | null>(null);
+  const keys = useMemo(() => list.items.map((event) => String(event.id)), [list.items]);
+  const estimate = useCallback(() => ROW_PX, []);
+  const win = useListWindow({ keys, estimate, edge: "top", box, own: false, list: body, keyAttr: "rowKey", before: (list.skipped ?? 0) * ROW_PX });
 
   // The whole history (not one session's or project's) filters by project.
   const filter =
@@ -111,7 +93,7 @@ export function HistoryView({
               {picked ? "Nothing of this project's was stopped in the last 7 days." : "Nothing was stopped in the last 7 days."} What you or AI Juggler stops shows up here.
             </p>
           }
-          onRetry={() => setRound((n) => n + 1)}
+          onRetry={list.refresh}
         >
           {null}
         </LoadingState>
@@ -133,10 +115,11 @@ export function HistoryView({
               <th className="px-3 py-2 font-medium">Ports</th>
             </tr>
           </thead>
-          <tbody className="text-body">
-            {items.map((event) => (
-              <tr key={event.id} data-testid={`history-${event.id}`}>
-                <td className="whitespace-nowrap px-3 py-2 text-muted">{agoWords(event.at_ms, Date.now())}</td>
+          <tbody ref={body} className="text-body">
+            {win.padTop > 0 && <tr aria-hidden="true" style={{ height: win.padTop }} />}
+            {items.slice(win.from, win.to).map((event) => (
+              <tr key={event.id} data-row-key={String(event.id)} data-testid={`history-${event.id}`}>
+                <td className="whitespace-nowrap px-3 py-2 text-muted">{agoWords(event.at_ms, now)}</td>
                 <td className="px-3 py-2 text-ink">
                   {event.name} <span className="text-label text-muted">PID {event.pid}</span>
                 </td>
@@ -149,12 +132,18 @@ export function HistoryView({
                 </td>
               </tr>
             ))}
+            {win.padBottom > 0 && <tr aria-hidden="true" style={{ height: win.padBottom }} />}
           </tbody>
         </table>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        {next && (
-          <Button variant="secondary" size="sm" onClick={() => void more()}>
+        {(list.skipped ?? 0) > 0 && list.loadBefore && (
+          <Button variant="ghost" size="sm" onClick={list.loadBefore} disabled={list.loadingBefore}>
+            Show newer
+          </Button>
+        )}
+        {list.hasMore && (
+          <Button variant="secondary" size="sm" onClick={list.loadMore} disabled={list.loadingMore}>
             Show older
           </Button>
         )}

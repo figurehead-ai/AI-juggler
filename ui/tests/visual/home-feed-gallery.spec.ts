@@ -198,11 +198,11 @@ for (const size of [{ width: 1024, height: 680 }, { width: 1280, height: 800 }])
         const at = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`)!;
         const outer = at("home-scroll");
         const work = outer.parentElement!.closest("main")!;
-        const pad = parseFloat(getComputedStyle(work).paddingBottom);
         const box = (node: HTMLElement) => node.getBoundingClientRect();
         return {
           outer: { scroll: outer.scrollHeight, client: outer.clientHeight, top: outer.scrollTop },
-          foot: box(work).bottom - pad,
+          // J33: Home runs edge to edge, over the work area's padding.
+          foot: box(work).bottom,
           main: { top: box(at("home-main")).top, bottom: box(at("home-main")).bottom, scroll: at("home-main").scrollHeight, client: at("home-main").clientHeight },
           side: { top: box(at("home-side-scroll")).top, bottom: box(at("home-side-scroll")).bottom },
           sideFirst: box(at("home-side")).top,
@@ -218,7 +218,7 @@ for (const size of [{ width: 1024, height: 680 }, { width: 1280, height: 800 }])
     expect(before.outer.scroll, "the page has no scroll of its own").toBe(before.outer.client);
     expect(Math.abs(before.main.bottom - before.foot), "the feed column reaches the work area's foot").toBeLessThanOrEqual(1);
     expect(Math.abs(before.side.bottom - before.foot), "the right column reaches the work area's foot").toBeLessThanOrEqual(1);
-    expect(before.main.bottom, "…which is the window's foot, less the work area's padding").toBeGreaterThan(size.height - 32);
+    expect(before.main.bottom, "…which is the window's foot").toBeGreaterThan(size.height - 1);
     expect(before.main.scroll, "busy's feed is longer than its column").toBeGreaterThan(before.main.client);
     // Scroll the feed to its end: the page and the right column stay put.
     await page.getByTestId("home-main").evaluate((node) => node.scrollTo(0, node.scrollHeight));
@@ -286,14 +286,16 @@ test("home feed — the toolbar keeps the ⋯ on the chips' row — 1200 rail op
 });
 
 /**
- * AJ-E3702's quality gate (R8): 5,000 items, each its own card, in the two
- * columns (1440 wide; stacked, the feed pages differently: one page, then
- * Show more). Reaching
- * the end of the feed column loads exactly three pages by itself, then
- * "Load more"; no request ever asks for more than one page (30); Load more
- * makes the fourth.
+ * AJ-E3702's quality gate (R8), as 0.5.5 J20 step 3 (153b0e925) reads it:
+ * 5,000 items, each its own card, in the two columns (1440 wide; stacked,
+ * the feed pages differently: one page, then Show more). The feed no
+ * longer stops after three pages: each time the reader reaches the end of
+ * what is kept, the next page is read by itself, one page (30) a request,
+ * and nothing more while the reader stays; no page is ever read twice
+ * (only the first may be, AJ-E3712's notices re-read); Load more (the
+ * keyboard's way, J29: it goes to the end first) reads exactly one more.
  */
-test("home feed paging — 5,000 items: three pages by themselves, then Load more, a page a request", async ({ page }) => {
+test("home feed paging — 5,000 items: the next page as the end nears, a page a request, none read twice, then Load more", async ({ page }) => {
   await seed(page, allStatuses, "dark", { width: 1440, height: 900 }, { feed: manyFeed(T0, 5_000) });
   await expect(page.getByTestId("home")).toHaveAttribute("data-layout", "columns");
   const main = page.getByTestId("home-main");
@@ -303,22 +305,32 @@ test("home feed paging — 5,000 items: three pages by themselves, then Load mor
   // counted as one more page.
   const asked = () => page.evaluate(() => (window as unknown as { __AIJ_FEED_CALLS__?: Array<{ cursor: string | null; limit: number }> }).__AIJ_FEED_CALLS__ ?? []);
   const pages = async () => new Set((await asked()).map((call) => call.cursor)).size;
+  // Every page after the first asked once: a second read of one is waste.
+  const readTwice = async () => {
+    const later = (await asked()).map((call) => call.cursor).filter((cursor) => cursor !== null);
+    return later.filter((cursor, at) => later.indexOf(cursor) !== at);
+  };
   await expect(page.getByTestId("feed-card").first()).toBeVisible();
-  // Scroll to the end until the button shows (each page that lands moves the end further).
-  await expect(async () => {
+  await page.waitForTimeout(300);
+  expect(await pages()).toBe(1);
+  // The reader at the end of what is kept: the next page, one, each time.
+  for (let n = 2; n <= 4; n++) {
     await main.evaluate((node) => node.scrollTo(0, node.scrollHeight));
-    await expect(page.getByTestId("feed-load-more")).toBeVisible({ timeout: 500 });
-  }).toPass({ timeout: 15_000 });
-  // More scrolling asks for nothing more: the three pages were the automatic ones.
-  for (let n = 0; n < 4; n++) {
-    await main.evaluate((node) => node.scrollTo(0, node.scrollHeight));
-    await page.waitForTimeout(150);
+    await expect.poll(pages).toBe(n);
+    // Staying there asks for nothing more (the page that landed moved the end on).
+    await page.waitForTimeout(300);
+    expect(await pages()).toBe(n);
   }
-  expect(await pages()).toBe(3);
+  await expect(page.getByTestId("feed-load-more")).toBeAttached();
   for (const call of await asked()) expect(call.limit).toBe(30);
-  await page.getByTestId("feed-load-more").click();
-  await expect.poll(pages).toBe(4);
+  // Load more, pressed from up the list (J29), reads exactly one more page.
+  await main.evaluate((node) => node.scrollTo(0, 0));
+  await page.getByTestId("feed-load-more").evaluate((button) => (button as HTMLButtonElement).click());
+  await expect.poll(pages).toBe(5);
+  await page.waitForTimeout(300);
+  expect(await pages()).toBe(5);
   expect(Math.max(...(await asked()).map((call) => call.limit))).toBe(30);
+  expect(await readTwice()).toEqual([]);
 });
 
 /**
@@ -405,10 +417,10 @@ test.describe("the story mock's data", () => {
  */
 test.describe("the stand-up feed", () => {
   test.use({ locale: "en-US", timezoneId: "UTC" });
-  const AI = modelJobs({ feed: { state: "ready", beta: true, beta_on: true, model_id: "apple-on-device", model_name: "Apple’s built-in AI", why: "recommended" } });
+  const AI = modelJobs({ feed: { state: "ready", beta: true, beta_on: true, model_id: "apple-on-device", model_name: "Apple's on-device model", why: "recommended" } });
   const LINES = {
-    parser: { state: "shown", turn: "t-parser", line: "Done: the date parser reads ISO week dates, and the old formats still work", excerpt: "I rewrote the date parser so it reads ISO week dates.", model: "Apple’s built-in AI" },
-    steps: { state: "shown", turn: "t-steps", line: "Answered: tag first, run the Nightly job, then Promote moves it to Beta", excerpt: "Tag first, then run the Nightly job; Promote moves it to Beta.", model: "Apple’s built-in AI" },
+    parser: { state: "shown", turn: "t-parser", line: "Done: the date parser reads ISO week dates, and the old formats still work", excerpt: "I rewrote the date parser so it reads ISO week dates.", model: "Apple's on-device model" },
+    steps: { state: "shown", turn: "t-steps", line: "Answered: tag first, run the Nightly job, then Promote moves it to Beta", excerpt: "Tag first, then run the Nightly job; Promote moves it to Beta.", model: "Apple's on-device model" },
   };
   const STATES = [
     { name: "standup-template", off: false, jobs: modelJobs(), lines: {} },
@@ -436,18 +448,31 @@ test.describe("the stand-up feed", () => {
         for (const line of [...sentences, ...followups]) expect(line).not.toMatch(/\bworked on\b|\bwas active\b|\bactivity in\b/iu);
         if (state.off) {
           await expect(page.getByTestId("feed-read-note")).toHaveCount(1);
-          for (const line of sentences) expect(line).toMatch(/ was busy ((for \d+ minutes|until [^.]+) [a-z ]+|overnight[^,.]*, until [^.]+)\. Open it to see what changed\.$/u);
+          // 0.5.5 D-169 (8803a0dc0): each session's name leads its post's
+          // head, so the words start at "Was busy".
+          for (const line of sentences) expect(line).toMatch(/^Was busy ((for \d+ minutes|until [^.]+) [a-z ]+|overnight[^,.]*, until [^.]+)\. Open it to see what changed\.$/u);
+          expect(await page.getByTestId("feed-head-name").allTextContents()).toEqual(["Date parser", "Release steps", "Gallery lazy loading"]);
         } else {
           await expect(page.getByTestId("feed-read-note")).toHaveCount(0);
           // 0.5.3 H14: the rollup's three sessions are named once, in its
           // sentence (chips that open them): no list under it.
           await expect(page.getByTestId("feed-rollup")).toHaveCount(0);
           await expect(page.getByTestId("feed-sentence").filter({ hasText: /had 3 sessions/u })).toHaveCount(1);
-          await expect(page.getByTestId("feed-thread")).toHaveCount(1);
+          // Two threads, each one conversation's, under its one post: the
+          // gallery's morning (three turns), and (0.5.5 J18, 9e9d7169f)
+          // Release notes stopped at its weekly limit twice (the older stop
+          // under the newer). Never a conversation posted twice.
+          await expect(page.getByTestId("feed-thread")).toHaveCount(2);
+          for (const title of ["Gallery lazy loading", "Release notes"]) {
+            const post = posts.filter({ hasText: title });
+            await expect(post, title).toHaveCount(1);
+            await expect(post.getByTestId("feed-thread"), title).toHaveCount(1);
+          }
           if (state.name === "standup-ai") {
             await expect(page.getByTestId("feed-summary-line").first()).toHaveText(LINES.parser.line);
           } else {
-            await expect(page.getByTestId("feed-meta-title").first()).toHaveText("Date parser");
+            // 0.5.5 (D-169): the title the lead said is the head's name.
+            await expect(page.getByTestId("feed-head-name").first()).toHaveText("Date parser");
             expect(sentences[0]).toBe("Rewrote the date parser so it reads ISO week dates. 4 files changed, and all 92 tests pass. Finished; nothing waits on you.");
           }
         }
@@ -537,13 +562,13 @@ for (const theme of ["dark", "light"] as const) {
     const cli = { kind: "app", name: null, provider: "claude-code", folder: "claude-work", folder_label: "Work Max", desktop: false } as const;
     const post = (id: string, ago: number, subject: string, project: string) =>
       feedItem({ id: `l:${id}`, at_ms: T0 - ago, kind: "finished", category: "finished", level: 1, coalesce: `s:${id}`, subject, author: cli, facts: { project, duration_ms: 14 * 60_000 }, target: { session_id: id } });
-    const ready = { state: "ready", beta: true, beta_on: true, model_id: "apple-on-device", model_name: "Apple’s built-in AI", why: "recommended" } as const;
+    const ready = { state: "ready", beta: true, beta_on: true, model_id: "apple-on-device", model_name: "Apple's on-device model", why: "recommended" } as const;
     await seed(page, allStatuses, theme, { width: 1280, height: 900 }, {
       feed: [post("sum-1", 3 * 60_000, "Add priorities and calendar sync", "kestrel"), post("sum-2", 25 * 60_000, "Fix the cron range end", "fennel")],
       globals: {
         __AIJ_AI_JOBS__: modelJobs({ feed: ready, chat: ready }),
         __AIJ_FEED_LINES__: {
-          "sum-1": { state: "shown", turn: "t-sum-1", line: "Partly done: added the priority option and due-date checks · open: calendar sync · 6 tests pass", excerpt: "Two of the three are done, and the 6 tests pass. I haven't done the calendar sync.", model: "Apple’s built-in AI" },
+          "sum-1": { state: "shown", turn: "t-sum-1", line: "Partly done: added the priority option and due-date checks · open: calendar sync · 6 tests pass", excerpt: "Two of the three are done, and the 6 tests pass. I haven't done the calendar sync.", model: "Apple's on-device model" },
           "sum-2": { state: "plain", turn: "t-sum-2", line: null, excerpt: "I fixed the bug, but I couldn't run the tests.", model: null },
         },
       },
@@ -711,7 +736,11 @@ test.describe("what agents shipped", () => {
       ];
       await seed(page, allStatuses, theme, { width: 1280, height: 1000 }, { feed });
       const sentences = page.getByTestId("feed-sentence");
-      await expect(page.locator('[id="feed-c_claude-work_conv-export-what"]')).toContainText("Export button: opened PR #142 “Add the export button” in web-app, and committed a1b2c3d “Fix the login race”. All 12 tests pass.");
+      // 0.5.5 D-169 (8803a0dc0): the session's name leads the post's head, so
+      // the words start at what it shipped (no title said twice).
+      const turnPost = page.getByTestId("feed-card").filter({ has: page.locator('[id="feed-c_claude-work_conv-export-what"]') });
+      await expect(turnPost.getByTestId("feed-head-name")).toHaveText("Export button");
+      await expect(page.locator('[id="feed-c_claude-work_conv-export-what"]')).toHaveText("Opened PR #142 “Add the export button” in web-app, and committed a1b2c3d “Fix the login race”. All 12 tests pass. Finished; nothing waits on you.");
       // One card per pull request: the merge newest, its opening as its thread.
       const prCard = page.getByTestId("feed-card").filter({ hasText: "PR #142 in web-app is merged." });
       await expect(prCard).toHaveCount(1);

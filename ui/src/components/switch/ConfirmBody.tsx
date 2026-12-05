@@ -56,6 +56,7 @@ export function needsYouCount(setup: SetupCheckInfo | null): number {
 export function ConfirmBody({
   preflight,
   target,
+  name = target,
   targetFolder,
   room = null,
   freeze,
@@ -74,6 +75,9 @@ export function ConfirmBody({
 }: {
   preflight: PreflightInfoData;
   target: string;
+  /** J36 (DLG-11): the target as the title and the last button name it
+   * (`switchTarget`); the account's own lines keep `target`. */
+  name?: string;
   /** The target's folder (its desktop app is offered AI Juggler's
    * connector, AJ-E3013). */
   targetFolder?: string;
@@ -114,7 +118,7 @@ export function ConfirmBody({
   return (
     <div className="flex flex-col gap-6" data-testid="switch-step-confirm">
       <div className="flex flex-col gap-1">
-        <h3 className="type-section">Ready to switch to {target}</h3>
+        <h3 className="type-section">Ready to switch to {name}</h3>
         <p className="type-help">Check where it continues and what happens. Nothing changes until you switch.</p>
       </div>
 

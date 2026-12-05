@@ -77,14 +77,14 @@ describe("AJ-E1510 — Settings › Notifications", () => {
     const { findByTestId, getByTestId } = render(<SettingsScreen focusSection="notifications" />);
     const group = await findByTestId("system-notifications");
     expect(within(group).getByLabelText("Watches and reminders").getAttribute("aria-checked")).toBe("true");
-    expect(within(group).getByLabelText("The digest").getAttribute("aria-checked")).toBe("false");
+    expect(within(group).getByLabelText("Bot reports").getAttribute("aria-checked")).toBe("false");
     await act(async () => {
       fireEvent.click(within(group).getByLabelText("Watches and reminders"));
     });
     expect(w().__AIJ_NOTIFY__).toMatchObject({ watch: false, digest: false });
     await waitFor(() => expect(getByTestId("settings-notifications").textContent).toContain("No notification when a watch you set is met or a reminder comes due."));
     await act(async () => {
-      fireEvent.click(within(group).getByLabelText("The digest"));
+      fireEvent.click(within(group).getByLabelText("Bot reports"));
     });
     expect(w().__AIJ_NOTIFY__).toMatchObject({ watch: false, digest: true });
     expect(group.textContent).toContain("Several within a minute come as one notification");
@@ -104,7 +104,7 @@ describe("AJ-E1510 — Settings › Notifications", () => {
 
   it("says the quiet hours and the Accounts left out apply to notifications too", async () => {
     const { findByTestId } = render(<SettingsScreen focusSection="notifications" />);
-    expect((await findByTestId("quiet-hours")).textContent).toContain("The digest and notifications wait until the quiet hours end");
+    expect((await findByTestId("quiet-hours")).textContent).toContain("Bot reports and notifications wait until the quiet hours end");
     expect((await findByTestId("digest-accounts")).textContent).toContain("In the digest and notifications");
   });
 });

@@ -266,17 +266,23 @@ describe("Home, desktop first", () => {
     expect(view.queryByTestId("home-recent")).toBeNull();
   });
 
-  it("lays the two columns out as AJ-E3701 R1 sizes them: the feed minmax(480px, 1fr) read at 720 px at most, the right clamp(320px, 30%, 400px), 24 px apart, each its own scroller with the scroll-edge line", async () => {
+  it("lays the two columns out as AJ-E3701 R1 sizes them: the feed minmax(480px, 1fr) read at 720 px at most, the right clamp(320px, 30%, 400px), each its own scroller with the scroll-edge line; the title inside the edge-to-edge reading column (J33)", async () => {
     const spy = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ width: 1016, height: 800, top: 0, left: 0, right: 1016, bottom: 800, x: 0, y: 0, toJSON: () => ({}) });
     const view = home([], placesConversations(NOW));
     expect((await view.findByTestId("home")).dataset.layout).toBe("columns");
     const columns = view.getByTestId("home-columns");
     const classes = (node: Element) => (node.getAttribute("class") ?? "").split(/\s+/);
-    expect(classes(columns)).toEqual(expect.arrayContaining(["grid", "gap-6", "grid-cols-[minmax(480px,1fr)_clamp(320px,30%,400px)]"]));
+    expect(classes(columns)).toEqual(expect.arrayContaining(["grid", "grid-cols-[minmax(480px,1fr)_clamp(320px,30%,400px)]"]));
     const main = view.getByTestId("home-main");
     const side = view.getByTestId("home-side-scroll");
     for (const column of [main, side]) expect(classes(column)).toEqual(expect.arrayContaining(["overflow-y-auto", "overscroll-contain", "scroll-edge", "min-h-0"]));
     expect(classes(main.firstElementChild!)).toContain("max-w-[720px]");
+    // J33 (the approved mock): the reading column holds the title over the
+    // feed, at the same measure; Home asks for the work area's whole room.
+    const reading = view.getByTestId("home-reading");
+    expect(classes(reading).filter((name) => name === "reading" || name.startsWith("rounded"))).toEqual(["reading"]);
+    expect(reading.contains(view.getByTestId("home-heading")) && reading.contains(main)).toBe(true);
+    expect(classes(view.getByTestId("home-head").firstElementChild!)).toContain("max-w-[720px]");
     expect(side.contains(view.getByTestId("home-side"))).toBe(true);
     spy.mockRestore();
   });

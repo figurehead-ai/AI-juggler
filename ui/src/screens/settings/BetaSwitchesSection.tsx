@@ -23,11 +23,11 @@ export function BetaSwitchesSection(): JSX.Element {
     );
   }, []);
   return (
-    <PaneSection id="beta" title="Beta" footer="Accounts lists which switches are tested and how far each one is.">
+    <PaneSection id="beta" title="Beta" footer="Accounts lists which switches are ready and which are in beta.">
       {on !== null && (
         <SwitchRow icon={IconFlask}
           title="Show switches still in beta"
-          description="Switches AI Juggler is still testing with these tools. Each one is marked Beta and says what it carries; some parts may not carry yet."
+          description="Switches still in beta with these tools. Each one is marked Beta and says what it carries; some parts may not carry yet."
           checked={on}
           note={note}
           testId="switching-beta"
@@ -36,7 +36,7 @@ export function BetaSwitchesSection(): JSX.Element {
             void appSettingSet(BETA_SWITCHES_KEY, next ? "1" : "").then(
               () => {
                 setOn(next);
-                setNote(next ? "Switches still in beta are listed, marked Beta." : "Only tested switches are listed.");
+                setNote(next ? "Switches still in beta are listed, marked Beta." : "Only ready switches are listed.");
               },
               (cause) => setNote(errorText(cause)),
             );

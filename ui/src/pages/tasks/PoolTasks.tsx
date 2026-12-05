@@ -19,7 +19,8 @@ import { usePagedState } from "../../lib/paged-state";
 import { errorText } from "../../lib/bridge";
 import type { InstanceInfo } from "../../types/generated/InstanceInfo";
 import type { ProjectInfo } from "../../types/generated/ProjectInfo";
-import { refreshPaged, usePagedList } from "../../lib/paged";
+import { refreshPaged, useWindowedPages } from "../../lib/paged";
+import { WindowedRows } from "../../components/WindowedRows";
 import { usePoolPlace, usePools } from "../../lib/pools";
 import { rememberTab } from "../registry";
 import { useActionHost } from "../../components/ItemMenu";
@@ -65,9 +66,9 @@ export function PoolTasks({ poolId, sessions, projects, now }: { poolId: string;
   useTasksRefresh();
   const { words, setWords, query } = useTaskSearch();
   const counts = useTaskCounts(poolId).counts;
-  const list = usePagedList(`tasks:${poolId}:${filter}:${query}`, (page) => tasksList(poolId, filter, query || null, page), { pageSize: LIST_PAGE, keyOf: (task) => task.id });
+  const list = useWindowedPages(`tasks:${poolId}:${filter}:${query}`, (page) => tasksList(poolId, filter, query || null, page), { pageSize: LIST_PAGE, keyOf: (task) => task.id });
   // The plan's folds.
-  const plan = usePagedList(`tasks-plan:${poolId}`, (page) => tasksPlan(poolId, page), { pageSize: PLAN_PAGE, keyOf: (task) => task.id });
+  const plan = useWindowedPages(`tasks-plan:${poolId}`, (page) => tasksPlan(poolId, page), { pageSize: PLAN_PAGE, keyOf: (task) => task.id });
   // SK-14: what waits on you here; the open task's own show on its page.
   const asks = useTaskAsks({ poolId }).filter((need) => need.task_id === null || need.task_id !== open);
   const first = list.items[0]?.id ?? null;
@@ -149,11 +150,21 @@ export function PoolTasks({ poolId, sessions, projects, now }: { poolId: string;
               }
               onRetry={list.refresh}
             >
-              <ul className="flex flex-col gap-0.5" data-testid="task-list">
-                {rows.map((task) => (
-                  <TaskRow key={task.id} task={task} now={now} selected={task.id === open} onOpen={() => setOpen(task.id)} />
-                ))}
-              </ul>
+              {/* J20 (W11): only the tasks around the view are drawn, at most 10 pages kept. */}
+              <WindowedRows
+                list={list}
+                keyOf={(task) => task.id}
+                rowHeight={56}
+                gap={2}
+                auto={false}
+                className="flex flex-col gap-0.5"
+                testId="task-list"
+                render={(task, rowKey) => (
+                  <li key={rowKey} data-row-key={rowKey}>
+                    <TaskRow bare task={task} now={now} selected={task.id === open} onOpen={() => setOpen(task.id)} />
+                  </li>
+                )}
+              />
             </LoadingState>
           )}
           {view === "list" && list.hasMore && (
@@ -189,7 +200,7 @@ export function SessionTasks({ session, now }: { session: InstanceInfo; now: num
   const host = useActionHost();
   const poolId = usePoolPlace(session.id)?.pool_id;
   useTasksRefresh();
-  const tasks = usePagedList(`tasks-session:${session.id}`, (page) => tasksOfSession(session.id, page), { keyOf: (task) => task.id });
+  const tasks = useWindowedPages(`tasks-session:${session.id}`, (page) => tasksOfSession(session.id, page), { keyOf: (task) => task.id });
   const shown = usePagedState(tasks, "its tasks");
   const open = (task: TaskInfo) => {
     focusTask(task.id);
@@ -211,11 +222,20 @@ export function SessionTasks({ session, now }: { session: InstanceInfo; now: num
         }
         onRetry={tasks.refresh}
       >
-        <ul className="flex flex-col gap-0.5">
-          {tasks.items.map((task) => (
-            <TaskRow key={task.id} task={task} now={now} selected={false} onOpen={() => open(task)} />
-          ))}
-        </ul>
+        {/* J20 (W12): only the tasks around the view are drawn, at most 10 pages kept. */}
+        <WindowedRows
+          list={tasks}
+          keyOf={(task) => task.id}
+          rowHeight={56}
+          gap={2}
+          auto={false}
+          className="flex flex-col gap-0.5"
+          render={(task, rowKey) => (
+            <li key={rowKey} data-row-key={rowKey}>
+              <TaskRow bare task={task} now={now} selected={false} onOpen={() => open(task)} />
+            </li>
+          )}
+        />
       </LoadingState>
       {tasks.hasMore && (
         <Button size="sm" variant="ghost" onClick={tasks.loadMore} disabled={tasks.loadingMore} className="self-start">

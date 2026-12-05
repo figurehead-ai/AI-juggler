@@ -410,6 +410,60 @@ fn a_kept_process_is_never_tidied() {
     kill9(mcp_pid);
 }
 
+/// 0.5.5 J25: a session paused at its usage limit (it ended at its
+/// limit, the work to go on after the reset) keeps what it left: neither
+/// tier signals it, with both on and past every wait, and no audit row is
+/// written; once it isn't paused (it went on and finished) the same sweep
+/// proceeds.
+#[test]
+fn a_paused_sessions_leftovers_are_never_tidied() {
+    let mut reaper = fixtures::Reaper::default();
+    let dir = tempfile::tempdir().unwrap();
+    let state = app_state(dir.path());
+    seed_account(&state, dir.path(), "acc-t1", true, true);
+    let session = drill_tree(
+        &state,
+        dir.path(),
+        "sess-limit",
+        "acc-t1",
+        true,
+        &mut reaper,
+    );
+    let (root_exit, rows) =
+        wait_ledger_orphans(&state, "sess-limit").expect("orphans never surfaced");
+    let (dev, mcp) = split_roles(&rows);
+    let (dev_pid, mcp_pid) = (dev.pid.unwrap(), mcp.pid.unwrap());
+    let set_status = |status: SessionStatus, rule: Option<&str>| {
+        let storage = state.storage.lock().unwrap();
+        let mut record = storage.sessions().get(&session).unwrap();
+        record.status = status;
+        record.attention = rule.map(|rule| juggler_core::model::AttentionReason {
+            rule: rule.to_owned(),
+            inputs: vec!["weekly limit".to_owned()],
+            since_ms: root_exit,
+        });
+        storage.sessions().update(&record).unwrap();
+    };
+    for rule in [
+        juggler_app::features::sessions::limits::EXIT_RULE,
+        juggler_app::features::sessions::limits::RESET_RULE,
+    ] {
+        set_status(SessionStatus::QuotaBlocked, Some(rule));
+        for later in [61_000, 10 * 60_000, 24 * 3_600_000] {
+            juggler_app::features::cleanup::sweep::auto_cleanup_sweep(&state, root_exit + later);
+        }
+        assert!(alive(dev_pid), "paused ({rule}): zero signals");
+        assert!(
+            state.audit.history(0).unwrap().is_empty(),
+            "paused ({rule}): no audit row"
+        );
+    }
+    set_status(SessionStatus::Finished, None);
+    juggler_app::features::cleanup::sweep::auto_cleanup_sweep(&state, root_exit + 61_000);
+    assert!(wait_gone(dev_pid), "not paused: the sweep proceeds");
+    kill9(mcp_pid);
+}
+
 /// Per-Account isolation: an opt-in on Account A never cleans Account
 /// B's equally-eligible orphan.
 #[test]

@@ -297,16 +297,9 @@ pub fn reminded(
         action: target.map(|_| "open".to_owned()),
         ..NewNotice::default()
     };
-    let now = crate::commands::now_millis();
-    let told = state
-        .storage
-        .lock()
-        .ok()
-        .and_then(|storage| centre::record(&storage, &notice, now).ok().flatten());
-    if told.is_none() {
+    if !super::record_new(state, &notice) {
         return false;
     }
-    super::changed(state);
     let body = detail.join(" · ");
     super::hand_over(
         state,

@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AiJobInfo } from "../../lib/ipc/ai";
 import { BOT_NOW, STATES } from "../../preview/bot";
 import { openBot, resetBot } from "../../lib/bot-store";
+import { scopeRefs } from "../../lib/bot-refs";
 
 let job: AiJobInfo | null = null;
 const ready = (info: AiJobInfo | null | undefined) => info?.state === "ready" || info?.state === "waiting";
@@ -47,23 +48,25 @@ describe("This is wrong", () => {
     panel();
     await screen.findByTestId("bot-written");
     const asked = window.__AIJ_BOT__!.turns![0]!;
-    fireEvent.click(screen.getByTestId("bot-how-made"));
+    // J23: This is wrong is inside the answer's status line.
+    fireEvent.click(screen.getByTestId("bot-status-toggle"));
     fireEvent.click(screen.getByTestId("bot-wrong"));
     const marked = await screen.findByTestId("bot-wrong-marked");
     expect(marked.textContent).toBe("Marked wrong: Bot won’t use it in this conversation.");
     expect(screen.getByTestId("bot-written").querySelectorAll("[aria-label^='record ']")).toHaveLength(0);
-    // the records it rests on stay below
-    expect(screen.getAllByTestId("bot-row")).toHaveLength(2);
+    // the records it rests on stay, in the status line
+    expect(screen.getAllByTestId("bot-cite")).toHaveLength(2);
+    expect(screen.queryByTestId("bot-wrong")).toBeNull();
     expect(window.__AIJ_BOT__?.calls).toContainEqual(["bot_wrong", { turn: asked.id, wrong: true }]);
     // Undo brings the answer back
     fireEvent.click(screen.getByTestId("bot-wrong-undo"));
     await waitFor(() => expect(screen.queryByTestId("bot-wrong-marked")).toBeNull());
     expect(window.__AIJ_BOT__?.calls).toContainEqual(["bot_wrong", { turn: asked.id, wrong: false }]);
     expect(screen.getByTestId("bot-written").querySelectorAll("[aria-label^='record ']")).toHaveLength(2);
-    // marked again (How this was made is still open), Ask again asks the
+    // marked again (the status line is still open), Ask again asks the
     // same question with its chip, naming it
     fireEvent.click(screen.getByTestId("bot-wrong"));
     fireEvent.click(await screen.findByTestId("bot-ask-again"));
-    await waitFor(() => expect(window.__AIJ_BOT__?.calls).toContainEqual(["bot_ask", { question: asked.question, scope: asked.scope, again: asked.id }]));
+    await waitFor(() => expect(window.__AIJ_BOT__?.calls).toContainEqual(["bot_ask", { question: asked.question, scope: asked.scope, refs: scopeRefs(asked.scope ?? null), again: asked.id }]));
   });
 });

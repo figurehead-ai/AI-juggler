@@ -50,6 +50,7 @@ fn entry(id: &str, engine: Engine, verdict: Verdict) -> ModelEntry {
             })
             .collect(),
         withdrawn: false,
+        tools: crate::features::ai::engine::ToolProtocol::Json,
     }
 }
 

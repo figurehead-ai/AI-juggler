@@ -40,7 +40,7 @@ export function QuietHours({ prefs, save, icon }: { prefs: NotificationPrefsInfo
           <ToggleRow
             icon={icon}
             title="Hold notifications at night"
-            help={on ? "The digest and notifications wait until the quiet hours end." : "No quiet hours: the digest comes every hour, notifications any time."}
+            help={on ? "Bot reports and notifications wait until the quiet hours end." : "No quiet hours: Bot reports and notifications come any time."}
             checked={on}
             onChange={(next) =>
               next

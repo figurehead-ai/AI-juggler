@@ -6,6 +6,9 @@
  */
 import { call } from "./transport";
 import { hasLiveBackend } from "../bridge";
+import type { Page } from "../../types/generated/Page";
+import type { PageRequest } from "../../types/generated/PageRequest";
+import type { UnlinkedHitInfo } from "../../types/generated/UnlinkedHitInfo";
 
 /** AJ-E610: one window clock's typed rendered state. */
 export interface WindowDisplay {
@@ -178,4 +181,25 @@ export async function quotaDisplayAll(): Promise<QuotaDisplayData[]> {
       .__AIJ_QUOTA_DISPLAY__ ?? [];
   }
   return call("quota_display_all");
+}
+
+declare global {
+  interface Window {
+    /** The preview's limit hits linked to no Account (none by default). */
+    __AIJ_UNLINKED_HITS__?: UnlinkedHitInfo[];
+  }
+}
+
+/** 0.5.5 J26 (D-171): a page of the limit hits linked to no Account
+ * (History and Usage's "Not linked to an account"), newest first. The
+ * preview reads `__AIJ_UNLINKED_HITS__`, none by default. */
+export async function limitHitsUnlinked(page: PageRequest): Promise<Page<UnlinkedHitInfo>> {
+  if (!hasLiveBackend()) {
+    const items = window.__AIJ_UNLINKED_HITS__ ?? [];
+    const from = page.cursor ? Number(page.cursor) : 0;
+    const size = page.limit ?? 20;
+    const shown = items.slice(from, from + size);
+    return { items: shown, next_cursor: from + size < items.length ? String(from + size) : null, total: items.length };
+  }
+  return call("quota_unlinked_hits", { page });
 }

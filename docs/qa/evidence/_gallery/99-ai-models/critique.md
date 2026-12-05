@@ -1,4 +1,4 @@
-<!-- captures: 3ecc3b2cd856 -->
+<!-- captures: 1023004619a9 -->
 # 99-ai-models: Settings › AI › Models
 
 Design critique (D-57) of Settings › AI › Models in every state of `ui/tests/visual/models-gallery.spec.ts` (`ui/src/preview/ai-models.ts` `STATES`), against the approved mock-up (`~/Dev/AIJuggler-design-refs/models-screen/`, AJ-E3812), the D-126 rich mode, PAT-SURF, PAT-COLOR and the critique checklist (VALIDATION §5). New family (AJ-E3826): the gallery's captures were written only to a scratch folder before.
@@ -110,5 +110,18 @@ Captured with `AIJ_MODELS_OUT` from the working tree on 68667de09's code (13 sta
 | 13 | States | 4 | On, switched off, no engine, paused: each row says which, the switch agreeing. |
 | 14 | Consistency | 4 | Every job row the same shape: state and model, note, cover, switch, picker. |
 | 19 | Rich-mode colour | 4 | Icon chips lit while on; the accent only on switches, "Tested" and links; notes in the muted step; no bright edge; both themes axe AA clean. |
+
+The other lines are as the sections above scored them.
+
+## 0.5.5 round (2026-12-04)
+
+Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; the coordinator checked each one by eye, and Opus opened old, new and diff side by side for its most-changed captures.
+
+**What changed.** The approval line "Passed our tests for Turn reviews, Bot's AI and AI summaries in the feed" reads "Covers Turn reviews, Bot's AI and AI summaries in the feed." (D-168). The models list uses "Works" chips, "Usually better than the plain review; about 1 in N has a wrong detail", "What the figures mean", and "Other models · Each does at least one job".
+
+| # | Line | Score | Note |
+|---|---|---|---|
+| 12 | Words | 4 | What each model covers and how often it's wrong, with no test talk (D-168). |
+| 19 | Rich-mode colour | 4 | Unchanged: icon rows, the accent for chosen. |
 
 The other lines are as the sections above scored them.

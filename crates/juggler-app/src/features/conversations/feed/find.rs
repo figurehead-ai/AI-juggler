@@ -18,6 +18,10 @@
 //!   (a hit is never a line the page doesn't show the words of). The
 //!   index holds words, not a step's command line, and matches words by
 //!   their start, so a find there finds a little less than a read.
+//! - **A store's conversation** (AJ-E1620, its link): its turns before
+//!   where the last call stopped, read through the feed's store reader
+//!   (the newest 600 messages at most per call), each turn whose shown
+//!   words hold the query a hit at the turn's key.
 //! - **Kept nowhere** (D-37): nothing is written; the words are read
 //!   when asked and sent to the page only.
 
@@ -127,6 +131,9 @@ pub fn find_impl(
         return FindPageInfo::without("shown", generation);
     };
     let lines = key.lines();
+    if juggler_adapters::stored_turns::is_store(&path) {
+        return find_in_store(&path, lines, &needle, before, generation);
+    }
     if let Some(before) = before
         && lines == Lines::Session
         && let Some(page) = from_index(state, &key, &path, &needle, query, before)
@@ -152,6 +159,39 @@ pub fn find_impl(
             FindPageInfo::without("gone", generation)
         }
         Err(_) => FindPageInfo::without("unreadable", generation),
+    }
+}
+
+/// AJ-E1620: `needle` in a store's conversation, in its turns before
+/// `before` (its end when `None`): one read through the feed's store
+/// reader, newest first, at most [`HITS_MAX`] turns; `further` the turns'
+/// start when earlier ones are left.
+fn find_in_store(
+    path: &std::path::Path,
+    lines: Lines,
+    needle: &Needle,
+    before: Option<u64>,
+    generation: u32,
+) -> FindPageInfo {
+    use juggler_adapter::stored_turns::StoredWindow;
+    let window = before.map_or(StoredWindow::Last, StoredWindow::Before);
+    let Some(page) = super::stored_page(path, window, usize::MAX, lines) else {
+        return FindPageInfo::without("unreadable", generation);
+    };
+    let mut hits = juggler_adapters::conversation_find::find_in_turns(&page.turns, needle);
+    let further = if hits.len() > HITS_MAX {
+        hits.truncate(HITS_MAX);
+        hits.last().map(|hit| hit.offset)
+    } else {
+        page.earlier
+    };
+    FindPageInfo {
+        state: "shown".to_owned(),
+        generation,
+        hits: hits.into_iter().map(hit_info).collect(),
+        further,
+        read: 0,
+        from_index: false,
     }
 }
 

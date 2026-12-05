@@ -68,6 +68,7 @@ pub(crate) fn world() -> World {
         tasks: vec![task],
         accounts: vec![account("work", 100), account("team", 42)],
         removed: Vec::new(),
+        ..World::default()
     }
 }
 
@@ -98,6 +99,7 @@ pub(crate) fn post(id: &str, kind: &str, subject: &str, ago_min: i64) -> FeedIte
             ..NoticeTarget::default()
         },
         digest: None,
+        report: None,
     }
 }
 
@@ -168,7 +170,7 @@ pub(crate) fn stop() -> Stop {
     Stop::at(Instant::now() + Duration::from_secs(5))
 }
 
-fn cx<'a>(
+pub(crate) fn cx<'a>(
     reads: &'a dyn Reads,
     refs: &'a RefTable,
     stop: &'a Stop,
@@ -237,6 +239,21 @@ fn the_registry_holds_each_tool_once_read_or_draft_only() {
     assert!(again.add(super::records::SearchRecords).is_err());
 }
 
+/// An object shape's sample: each property's own, by `each`.
+fn object_of(
+    schema: &serde_json::Value,
+    each: fn(&serde_json::Value) -> serde_json::Value,
+) -> serde_json::Value {
+    let mut map = serde_json::Map::new();
+    for prop in schema["properties"].as_array().unwrap() {
+        map.insert(
+            prop["name"].as_str().unwrap().to_owned(),
+            each(&prop["schema"]),
+        );
+    }
+    serde_json::Value::Object(map)
+}
+
 /// The small form's sample for a shape: blank text, the first enum value,
 /// the least integer, an empty list, no.
 fn sample(schema: &serde_json::Value) -> serde_json::Value {
@@ -247,16 +264,7 @@ fn sample(schema: &serde_json::Value) -> serde_json::Value {
             "enum" => schema["values"][0].clone(),
             "integer" => schema["min"].clone(),
             "array" => serde_json::json!([]),
-            "object" => {
-                let mut map = serde_json::Map::new();
-                for prop in schema["properties"].as_array().unwrap() {
-                    map.insert(
-                        prop["name"].as_str().unwrap().to_owned(),
-                        sample(&prop["schema"]),
-                    );
-                }
-                serde_json::Value::Object(map)
-            }
+            "object" => object_of(schema, sample),
             _ => serde_json::json!(""),
         },
     }
@@ -302,6 +310,113 @@ fn every_tools_shape_and_its_arguments_agree() {
         for name in shape::property_names(&shape) {
             assert!(!name.is_empty());
         }
+    }
+}
+
+/// The Apple helper's source: the shape kinds its `shape()` builds.
+const APPLE_HELPER: &str = include_str!("../../../../helpers/juggler-apple-ai.swift");
+
+/// The fullest sample the Apple helper can decode for a shape, after its
+/// `typed()`: blank text (a blank is "none" in the small form), every
+/// list at its fullest (at most two items), the largest integer, the last
+/// enum value, yes.
+fn full_sample(schema: &serde_json::Value) -> serde_json::Value {
+    match schema {
+        serde_json::Value::String(word) if word == "bool" => serde_json::json!(true),
+        serde_json::Value::String(_) => serde_json::json!(""),
+        _ => match schema["type"].as_str().unwrap_or("string") {
+            "enum" => schema["values"].as_array().unwrap().last().unwrap().clone(),
+            "integer" => schema["max"].clone(),
+            "array" => {
+                let max = schema["max"].as_u64().unwrap_or(2).min(2);
+                let item = full_sample(&schema["items"]);
+                serde_json::Value::Array((0..max).map(|_| item.clone()).collect())
+            }
+            "object" => object_of(schema, full_sample),
+            _ => serde_json::json!(""),
+        },
+    }
+}
+
+/// Every kind a shape uses, depth first.
+fn kinds(schema: &serde_json::Value, out: &mut Vec<String>) {
+    let kind = match schema {
+        serde_json::Value::String(word) => word.clone(),
+        _ => schema["type"].as_str().unwrap_or("?").to_owned(),
+    };
+    if kind == "array" {
+        kinds(&schema["items"], out);
+    }
+    if kind == "object" {
+        for prop in schema["properties"].as_array().unwrap() {
+            assert!(prop["name"].as_str().is_some_and(|n| !n.is_empty()));
+            kinds(&prop["schema"], out);
+        }
+    }
+    out.push(kind);
+}
+
+/// ADR-0040 §3.1 and §4.2 (step 14): the Swift side and the Rust side
+/// agree for every tool. Each offered shape (the registry's and the
+/// control tools') uses only kinds the Apple helper's `shape()` builds
+/// (anything else would decode as free text there); and the fullest
+/// arguments that helper can decode for it, typed back by its `typed()`,
+/// read as that tool's `Args` without a bad-arguments error.
+#[test]
+fn the_apple_helper_decodes_every_tools_arguments_as_the_rust_side_reads_them() {
+    let built: Vec<&str> = APPLE_HELPER
+        .split("func shape(")
+        .nth(1)
+        .and_then(|body| body.split("\n}\n").next())
+        .unwrap()
+        .lines()
+        .filter_map(|line| line.trim().strip_prefix("case \""))
+        .filter_map(|rest| rest.split('"').next())
+        .collect();
+    assert_eq!(built, ["enum", "bool", "integer", "array", "object"]);
+    let registry = registry();
+    let holds = crate::features::bot::agent::protocol::Holds {
+        window: 8192,
+        on_device: true,
+        delegate: true,
+        start_job: true,
+        answer_only: false,
+        drafts: true,
+        ..crate::features::bot::agent::protocol::Holds::default()
+    };
+    // J22 §3.3: a step offers at most six tools, so every registered
+    // tool's shape is read from the registry, the controls from the offer.
+    let offered =
+        crate::features::bot::agent::protocol::offer(&registry, &RefTable::default(), holds, &[]);
+    let shapes: Vec<(&str, serde_json::Value)> = registry
+        .specs()
+        .map(|spec| (spec.name, (spec.args)()))
+        .chain(offered.iter().map(|tool| (tool.name, tool.args.clone())))
+        .collect();
+    for (name, args) in &shapes {
+        let mut used = Vec::new();
+        kinds(args, &mut used);
+        for kind in used {
+            assert!(
+                kind == "string" || built.contains(&kind.as_str()),
+                "{name}: the helper can't build a {kind}"
+            );
+        }
+    }
+    let fixture = Fixture::new();
+    let stop = stop();
+    let refs = RefTable::default();
+    for spec in registry.specs() {
+        let args = full_sample(&(spec.args)());
+        let result = registry
+            .get(spec.name)
+            .unwrap()
+            .call(&args, &cx(&fixture, &refs, &stop, true));
+        assert!(
+            !matches!(result, Err(ToolError::BadArgs { .. })),
+            "{}: {args} gave {result:?}",
+            spec.name
+        );
     }
 }
 
@@ -574,4 +689,36 @@ fn draft_tools_take_only_the_users_words_and_issued_handles() {
             .unwrap_err(),
         ToolError::NotOffered
     );
+}
+
+/// AJ-E3819 R4: `memory_recall`'s rows fit its result size (ADR-0040
+/// §3.4, 250 tokens) as the step shows them: a page of the longest
+/// memories (280 characters each) is cut to what fits, the first always
+/// kept, `more` set; a page of short ones is kept whole.
+#[test]
+fn memory_recall_fits_its_result_size() {
+    let memory = |n: usize, words: &str| {
+        let mut row = row(BotRowKind::Memory, words, None);
+        row.id = format!("m{n}");
+        row.at_ms = Some(NOW - 3 * 86_400_000);
+        row
+    };
+    let long = "a".repeat(40) + &" and the longer part of the note".repeat(8);
+    let long = long.chars().take(280).collect::<String>();
+    let longs: Vec<BotRowInfo> = (0..8).map(|n| memory(n, &long)).collect();
+    let kept = super::more::within_result(longs, 250);
+    assert!(!kept.is_empty() && kept.len() < 8, "{}", kept.len());
+    let shown: Vec<String> = kept
+        .iter()
+        .enumerate()
+        .map(|(n, row)| {
+            crate::features::bot::agent::prompt::row_line(&format!("r{n}"), row, NOW, 0)
+        })
+        .collect();
+    let tokens = crate::features::ai::run::estimate(&shown.join("\n"));
+    assert!(tokens <= 250, "{tokens} tokens for {} rows", kept.len());
+    let shorts: Vec<BotRowInfo> = (0..8)
+        .map(|n| memory(n, "call api the payments agent"))
+        .collect();
+    assert_eq!(super::more::within_result(shorts, 250).len(), 8);
 }

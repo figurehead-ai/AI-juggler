@@ -1,16 +1,29 @@
 /**
- * D-136 — the question box: the scope chip ("About: api ×", one click
- * widens to everything), the question, + (Remember this…, Watch a
- * session…, New topic) and Ask. ↩ asks; ⇧↩ is a new line. The box stays
- * even with no model on this Mac (ADR-0034 §6.8 as amended): look-ups
- * need none.
+ * D-136 — the question box: the chips (ADR-0040 §7: each a record by kind
+ * and id, × removes it), the question, + (Remember this…, Watch a
+ * session…, New topic) and Ask. ↩ asks; ⇧↩ is a new line. `＠` opens the
+ * entity picker (`BotRefPicker`): the name goes into the sentence as
+ * plain words and the chip carries the record. The box stays even with
+ * no model on this Mac (ADR-0034 §6.8 as amended): look-ups need none.
  */
-import { useEffect, useRef, useState, type JSX } from "react";
-import { IconClose } from "../icons-controls";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type JSX } from "react";
 import { IconPlus, IconStop } from "../icons-actions";
 import { IconBookmark, IconEye, IconLock, IconUp } from "./bot-icons";
+import { RefChipRow } from "./BotRefChip";
+import { BotRefPicker, PICKER, chipOf, useMentions } from "./BotRefPicker";
 import { WORDS } from "../../lib/bot-words";
-import { ask, newTopic, setDraft, startDraft, stopAnswer, useBot, widenScope } from "../../lib/bot-store";
+import { ask, attachRef, newTopic, removeRef, setDraft, startDraft, stopAnswer, useBot } from "../../lib/bot-store";
+import { refKey } from "../../lib/bot-refs";
+import type { BotMentionInfo } from "../../lib/ipc/bot-jobs";
+
+/** The `＠` being typed before the caret, and where it starts ("…in
+ * ＠we" → "we"). Either at sign opens it. */
+function mentionAt(text: string, caret: number): { start: number; query: string } | null {
+  const before = text.slice(0, caret);
+  const m = /(^|\s)([@＠])([^\s@＠]{0,40})$/.exec(before);
+  if (!m) return null;
+  return { start: before.length - m[3]!.length - 1, query: m[3]! };
+}
 import { useMenuCloses } from "../../lib/use-menu-closes";
 
 function PlusMenu({ onClose }: { onClose: () => void }): JSX.Element {
@@ -75,28 +88,85 @@ export function BotComposer({ footnote }: { footnote?: string }): JSX.Element {
     return () => window.removeEventListener("keydown", onKey, { capture: true });
   }, [running]);
   const typed = bot.draft.trim().length > 0;
-  const placeholder = bot.scope ? WORDS.placeholderAbout(bot.scope.name) : WORDS.placeholder;
+  const lead = bot.refs[0];
+  const placeholder = bot.refs.length > 1 ? WORDS.placeholderThese : lead ? (lead.kind === "feed_item" ? WORDS.placeholderPost : WORDS.placeholderAbout(lead.name)) : WORDS.placeholder;
+  // ADR-0040 §7: ＠ and its picker.
+  const pickerId = useId();
+  const hintId = useId();
+  const [mention, setMention] = useState<{ start: number; query: string } | null>(null);
+  const [active, setActive] = useState<string | null>(null);
+  const taken = useMemo(() => new Set(bot.refs.map(refKey)), [bot.refs]);
+  const found = useMentions(mention?.query ?? null, taken);
+  const activeLine = found.lines.find((l) => l.key === active) ?? found.lines[0] ?? null;
+  // The caret after the picked name, in the same paint as the new words.
+  const [caret, setCaret] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (caret === null || !el) return;
+    el.focus();
+    el.setSelectionRange(caret, caret);
+    setCaret(null);
+  }, [caret]);
+  const pick = (line: BotMentionInfo) => {
+    if (!mention) return;
+    // The name stays in the sentence as plain words; the chip carries the id.
+    const end = mention.start + 1 + mention.query.length;
+    setDraft(`${bot.draft.slice(0, mention.start)}${line.name} ${bot.draft.slice(end)}`);
+    attachRef(chipOf(line, mention.start));
+    setMention(null);
+    setActive(null);
+    setCaret(mention.start + line.name.length + 1);
+  };
   return (
     <div className="relative shrink-0 px-3 pt-2 pb-3">
+      <span id={hintId} className="sr-only">
+        {PICKER.hint}
+      </span>
       <div className="relative flex flex-col gap-2 rounded-[14px] bg-fill py-[11px] pr-2.5 pl-3.5 inset-ring-1 inset-ring-hairline/75 focus-within:inset-ring-accent/70" data-testid="bot-composer">
-        {bot.scope && (
-          <div>
-            <span className="inline-flex h-[26px] max-w-full items-center gap-1.5 rounded-full bg-accent-soft pr-1 pl-2.5 text-meta font-medium whitespace-nowrap text-accent-hi" data-testid="bot-scope-chip">
-              <span className="truncate">{WORDS.aboutChip} {bot.scope.name}</span>
-              <button type="button" className="grid size-[18px] shrink-0 place-items-center rounded-full outline-none hover:bg-accent/20 focus-visible:ring-2 focus-visible:ring-accent/60" title={WORDS.widen} aria-label={`${WORDS.widen} (remove “${bot.scope.name}”)`} onClick={widenScope} data-testid="bot-scope-x">
-                <IconClose width={12} height={12} aria-hidden="true" />
-              </button>
-            </span>
-          </div>
-        )}
+        {mention && found.ready && <BotRefPicker id={pickerId} query={mention.query} lines={found.lines} more={found.more} active={activeLine?.key ?? null} onPick={pick} onHover={setActive} />}
+        <RefChipRow chips={bot.refs} onRemove={removeRef} />
         <textarea
           ref={box}
           rows={1}
           value={bot.draft}
           placeholder={placeholder}
           aria-label={placeholder}
-          onChange={(event) => setDraft(event.target.value)}
+          aria-describedby={hintId}
+          aria-controls={mention ? pickerId : undefined}
+          onChange={(event) => {
+            setDraft(event.target.value);
+            setMention(mentionAt(event.target.value, event.target.selectionStart ?? event.target.value.length));
+            setActive(null);
+          }}
           onKeyDown={(event) => {
+            if (mention) {
+              const lines = found.lines;
+              if ((event.key === "ArrowDown" || event.key === "ArrowUp") && lines.length > 0) {
+                event.preventDefault();
+                const at = lines.findIndex((l) => l.key === activeLine?.key);
+                const next = lines[(at + (event.key === "ArrowDown" ? 1 : -1) + lines.length) % lines.length];
+                if (next) setActive(next.key);
+                return;
+              }
+              if ((event.key === "Enter" || event.key === "Tab") && activeLine) {
+                event.preventDefault();
+                pick(activeLine.line);
+                return;
+              }
+              if (event.key === "Escape") {
+                event.preventDefault();
+                event.stopPropagation();
+                setMention(null);
+                return;
+              }
+            }
+            // Backspace in an empty box steps onto the last chip.
+            if (event.key === "Backspace" && bot.draft === "" && bot.refs.length > 0) {
+              event.preventDefault();
+              const xs = event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>("[data-ref-x]");
+              xs?.[xs.length - 1]?.focus();
+              return;
+            }
             if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
               event.preventDefault();
               void ask();

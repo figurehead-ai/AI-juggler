@@ -1,0 +1,25 @@
+{
+  "case": "bot-thread",
+  "rows": 1000,
+  "scrolls": 1,
+  "most_rows_mounted": 28,
+  "per_scroll_most": [
+    28
+  ],
+  "heap_after_scroll_1": 13273312,
+  "heap_after_scroll_last": 13273312,
+  "reached_both_ends_every_scroll": false,
+  "passes": [
+    {
+      "down_or_up_first": false,
+      "then": false,
+      "end": [
+        "firstkey=undefined lastkey=undefined btns= passes_ms 20010/20001/20032 reached false/false/false ends undefined..undefined ; undefined..undefined ; undefined..undefined | clicked bot-earlier | text Skip to page\nPersonal needs you — waiting for your reply. Work Max needs you — no output for a while. Personal needs you — hit its usage limit. Work Max needs y | pass false/false end: top=undefined h=undefined ch=undefined rows=0"
+      ]
+    }
+  ],
+  "fps": null,
+  "page_errors": [
+    "Error: Minified React error #185; visit https://react.dev/errors/185 for the full message or use the non-minified dev environment for full errors and additional helpful warnings.\n    at Ei (http://localhost:4392/assets/index-7XGzn5NU.js:9:28291)\n    at Ci (http://localhost:4392/assets/index-7XGzn5NU.js:9:27816)\n    at ac (http://localhost:4392/assets/index-7XGzn5NU.js:9:60376)\n    at ic (http://localhost:4392/assets/index-7XGzn5NU.js:9:59997)\n    at http://localhost:4392/assets/use-list-window-BNC8IHYp.js:1:4186\n    at vl (http://localhost:4392/assets/index-7XGzn5NU.js:9:95153)\n    at pu (http"
+  ]
+}

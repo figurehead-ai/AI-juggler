@@ -114,8 +114,8 @@ describe("AJ-E1554 R4 a group's footer", () => {
     render(<GroupFooter label="Work" hidden={12} words="more" total={17} recent={{ count: 3, open: false }} onMore={onMore} onRecent={onRecent} />);
     expect(screen.getByTestId("rail-group-footer").textContent).toBe("+12 more·3 recent");
     const more = screen.getByTestId("rail-more-quiet");
-    // It agrees with the list it opens: its page's Open now lists all 17.
-    expect(more.getAttribute("title")).toBe("Opens Work's page on Open now: all 17 sessions");
+    // It agrees with the list it opens: its page's Running lists all 17.
+    expect(more.getAttribute("title")).toBe("Opens Work's page on its 17 running sessions");
     fireEvent.click(more);
     expect(onMore).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByTestId("place-recent"));

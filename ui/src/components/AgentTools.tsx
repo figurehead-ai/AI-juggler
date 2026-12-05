@@ -8,10 +8,12 @@
  *   every session, and behind a fold the switches per project and per
  *   profile, read only when the fold opens.
  */
-import { useState, type JSX } from "react";
+import { useCallback, useState, type JSX } from "react";
 import { accountsList } from "../lib/ipc/accounts";
 import { errorText } from "../lib/bridge";
-import { projectsList } from "../lib/ipc/project-folders";
+import { projectsPage } from "../lib/ipc/project-folders";
+import { useWindowedPages, type PageRequest } from "../lib/paged";
+import { WindowedList } from "./WindowedList";
 import type { AccountInfo } from "../types/generated/AccountInfo";
 import type { ProjectInfo } from "../types/generated/ProjectInfo";
 import { cliAppName } from "../lib/app-name";
@@ -75,13 +77,13 @@ const appLine = (on: boolean) => (on ? "Sessions in this app get the agent tools
 
 /** The switches per project and profile, read when the fold opens. */
 function OffWhere({ info, busy, run }: { info: AgentBridgeInfo; busy: boolean; run: (work: () => Promise<AgentBridgeInfo>) => void }): JSX.Element {
-  const [rows, setRows] = useState<{ projects: ProjectInfo[]; profiles: AccountInfo[] } | null>(null);
+  const [rows, setRows] = useState<{ profiles: AccountInfo[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const off = info.off_projects.length + info.off_profiles.length;
   const load = (open: boolean) => {
     if (!open || rows !== null) return;
-    Promise.all([projectsList(), accountsList()]).then(
-      ([projects, profiles]) => setRows({ projects: projects.filter((project) => !project.forgotten), profiles }),
+    accountsList().then(
+      (profiles) => setRows({ profiles }),
       (cause) => setError(errorText(cause)),
     );
   };
@@ -105,19 +107,7 @@ function OffWhere({ info, busy, run }: { info: AgentBridgeInfo; busy: boolean; r
       {rows === null && !error && <p className="mt-2 text-xs text-ink-2">Loading…</p>}
       {rows !== null && (
         <div className="mt-2.5 flex flex-col gap-3">
-          <Group title="Projects" empty="No projects yet.">
-            {rows.projects.map((project) => (
-              <SettingSwitch icon={IconProjects}
-                key={project.id}
-                id={`agent-tools-project-${project.id}`}
-                label={project.name}
-                hint={projectLine(!info.off_projects.includes(project.id))}
-                checked={!info.off_projects.includes(project.id)}
-                disabled={busy}
-                onChange={(on) => toggle("project", project.id, on)}
-              />
-            ))}
-          </Group>
+          <ProjectSwitches info={info} busy={busy} toggle={toggle} />
           <Group title="Apps" empty="No apps yet.">
             {rows.profiles.map((profile) => (
               <SettingSwitch icon={<ToolMark tool={profile.provider} size={20} />}
@@ -137,11 +127,45 @@ function OffWhere({ info, busy, run }: { info: AgentBridgeInfo; busy: boolean; r
   );
 }
 
-function Group({ title, empty, children }: { title: string; empty: string; children: JSX.Element[] }): JSX.Element {
+/** Each project's switch, a page of projects at a time, the ones in view
+ * drawn (0.5.5 J20, W20: hundreds of projects). */
+function ProjectSwitches({ info, busy, toggle }: { info: AgentBridgeInfo; busy: boolean; toggle: (scope: AgentToolsScope, id: string, on: boolean) => void }): JSX.Element {
+  const fetchPage = useCallback((request: PageRequest) => projectsPage(null, request), []);
+  const list = useWindowedPages<ProjectInfo>("agent-tools-projects", fetchPage, { pageSize: 50, keyOf: (project) => project.id });
+  return (
+    // A group, as Apps' is (J20 made it a section, a region, and the
+    // Projects switches left their group); the list says when it's empty.
+    <Group title="Projects">
+      <WindowedList
+        list={list}
+        keyOf={(project) => project.id}
+        label="Projects"
+        empty={<p className="text-xs text-ink-2">No projects yet.</p>}
+        rowHeight={52}
+        maxHeight="min(24rem, 50vh)"
+        bare
+        testId="agent-tools-projects"
+        renderRow={(project) => (
+          <SettingSwitch icon={IconProjects}
+            id={`agent-tools-project-${project.id}`}
+            label={project.name}
+            hint={projectLine(!info.off_projects.includes(project.id))}
+            checked={!info.off_projects.includes(project.id)}
+            disabled={busy}
+            onChange={(on) => toggle("project", project.id, on)}
+          />
+        )}
+      />
+    </Group>
+  );
+}
+
+/** A titled group of switches; `empty` stands in for an empty list. */
+function Group({ title, empty, children }: { title: string; empty?: string; children: JSX.Element | JSX.Element[] }): JSX.Element {
   return (
     <div className="flex flex-col gap-1.5" role="group" aria-label={title}>
       <p className="text-label font-medium uppercase tracking-wide text-faint">{title}</p>
-      {children.length === 0 ? <p className="text-xs text-ink-2">{empty}</p> : children}
+      {Array.isArray(children) && children.length === 0 && empty ? <p className="text-xs text-ink-2">{empty}</p> : children}
     </div>
   );
 }

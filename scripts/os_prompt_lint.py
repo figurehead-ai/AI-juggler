@@ -63,7 +63,9 @@ RULES: list[tuple[str, re.Pattern[str], tuple[str, ...]]] = [
     ("login-item", re.compile(r"\bSMAppService\b|registerAndReturnError"), ("crates/juggler-login-item/src/lib.rs",)),
     ("login-item", re.compile(r"\bjuggler_login_item::set\s*\("), (GATE,)),
     ("screen-read", re.compile(r"SCShareableContent::get"), ("crates/juggler-app/src/preview.rs",)),
-    ("network", re.compile(r"bind\(\(\s*\"0\.0\.0\.0\"|ServiceDaemon::new"), ("crates/juggler-app/src/link.rs", "crates/juggler-link/src/discovery.rs")),
+    # link/listener.rs binds for link.rs (0.5.5 J19), whose start passes the
+    # LOCAL_NETWORK gate first; the companion rule stays on link.rs.
+    ("network", re.compile(r"bind\(\(\s*\"0\.0\.0\.0\"|ServiceDaemon::new"), ("crates/juggler-app/src/link.rs", "crates/juggler-app/src/link/listener.rs", "crates/juggler-link/src/discovery.rs")),
     ("tcc-reset", re.compile(r"\btccutil\b"), ()),
 ]
 

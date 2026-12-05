@@ -194,6 +194,10 @@ fn each_job_has_its_lane() {
     assert_eq!(lane_of(AiJob::Review, 0), Lane::Attention);
     assert_eq!(lane_of(AiJob::Feed, 0), Lane::Background);
     assert_eq!(lane_of(AiJob::Digest, 0), Lane::Background);
+    // ADR-0042 §3: a report's steps in lane 4; an Important one asks for
+    // lane 3 (`Trigger::lane`).
+    assert_eq!(lane_of(AiJob::Report, 0), Lane::Background);
+    assert_eq!(lane_of(AiJob::Report, 5), Lane::Background);
 }
 
 #[test]

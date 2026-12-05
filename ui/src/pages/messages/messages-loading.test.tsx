@@ -33,7 +33,7 @@ describe("the thread list", () => {
     await expectSlowSkeleton("threads-skeleton");
   });
   it("empty", async () => {
-    vi.spyOn(ipc, "messagesThreads").mockResolvedValue({ threads: [], next: null, paused: null });
+    vi.spyOn(ipc, "messagesThreads").mockResolvedValue({ threads: { items: [], next_cursor: null, total: null }, paused: null });
     list();
     await expectEmpty("messages-empty", "No messages yet.", "threads-skeleton");
   });
@@ -66,7 +66,7 @@ describe("the shared documents", () => {
     await expectSlowSkeleton("shared-docs-skeleton");
   });
   it("empty", async () => {
-    vi.spyOn(ipc, "messagesDocs").mockResolvedValue({ docs: [], next: null });
+    vi.spyOn(ipc, "messagesDocs").mockResolvedValue({ docs: { items: [], next_cursor: null, total: null } });
     docs();
     await expectEmpty("shared-docs-empty", "None yet.", "shared-docs-skeleton");
   });

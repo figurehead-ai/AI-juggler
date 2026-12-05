@@ -78,6 +78,8 @@ fn row_key(row: &BotRowInfo) -> String {
         BotRowKind::Account => "account",
         BotRowKind::FeedItem => "feed_item",
         BotRowKind::Pool => "pool",
+        BotRowKind::App => "app",
+        BotRowKind::Project => "project",
         BotRowKind::Memory => {
             return juggler_core::storage::memory::world::memory_key(&row.id);
         }

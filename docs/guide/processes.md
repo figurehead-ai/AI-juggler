@@ -69,9 +69,10 @@ nothing left says which session started it. A tool's own background tasks
 
 ## Find something
 
-Type in the search box to find a process by its name, what it probably
-is, its session or its app. `port:5173` finds what listens on port 5173,
-and `pid:4242` finds one process.
+Type in the search box on the Processes page to find a process by its
+name, what it probably is, its session or its app. To see which ports are
+in use, open the **Ports** view; `port:5173` finds what listens on port
+5173, and `pid:4242` finds one process.
 
 **Filters** narrows the list by state, **Runs in** (the program it runs
 in, such as Terminal), **App** (such as Claude Code · Work Max) or

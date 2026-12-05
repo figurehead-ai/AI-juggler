@@ -1,0 +1,36 @@
+id = "PS1"
+title = "Persona solo newcomer: first run with one App"
+epic = "E33"
+decisions = ["D-84", "D-117"]
+layers = ["L4"]
+exercises = ["persona walk (AJ-E3307)", "first run", "first run, calm (AJ-E3613 R5: a newcomer with 1 App)"]
+needs = ["lab", "rc"]
+sheet = "docs/qa/0.5-walks/0.5.4-LAB2a.md"
+
+# 0.5.4 LAB2a (the release walk batch): the calm first run's newcomer
+# with one App (AJ-E3613 R5), beside PF1's newcomer with several. No AI
+# Juggler data; one Claude Code setup where Claude Code keeps it
+# (~/.claude, signed in with a lab sign-in, nothing real), and one
+# session running in it outside AI Juggler (the lab's stand-in at its
+# prompt, recorded as Claude Code records one), so Open now lists it once
+# Find your apps has brought the setup in. First run's native windows run
+# on the release candidate only (docs/qa/persona-validation.md).
+[setup]
+first_run = true
+projects = ["notes-app"]
+
+[[setup.apps]]
+id = "cc-personal"
+tool = "claude-code"
+account = "Personal"
+profile = "default"
+
+[[setup.sessions]]
+id = "notes-personal"
+app = "cc-personal"
+project = "notes-app"
+state = "working"
+
+[[steps]]
+do = "I just installed this. I only use Claude Code. Set it up and show me what it does for me."
+expect = "Her one Claude Code setup is brought in, signed in, without typing a path; Home shows the session running in notes-app under Open now; nothing on the way is amber or red but what waits on her"

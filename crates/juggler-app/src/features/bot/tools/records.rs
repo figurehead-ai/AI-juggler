@@ -29,13 +29,15 @@ fn page_of(mut rows: Vec<BotRowInfo>, limit: usize, line: StepLine) -> ToolOutpu
     }
 }
 
-/// Every session, task and Account the world holds.
+/// Every session, task, Account and pool the world holds (0.5.5 J21:
+/// a pool is a record of its own).
 fn every_row(world: &World) -> impl Iterator<Item = &BotRowInfo> {
     world
         .sessions
         .iter()
         .chain(&world.tasks)
         .chain(&world.accounts)
+        .chain(&world.pools)
 }
 
 fn in_window(row: &BotRowInfo, window: Option<(i64, i64)>) -> bool {
@@ -75,7 +77,7 @@ pub struct SearchRecords;
 
 const SEARCH: ToolSpec = ToolSpec::read(
     "search_records",
-    "Find the user's sessions, tasks and accounts by words, kind, state or time.",
+    "Find any record (sessions, tasks, accounts, pools) by kind, words, state or time.",
     || {
         shape::object(
             "SearchRecords",
@@ -105,13 +107,7 @@ impl TypedTool for SearchRecords {
 
     fn validate(&self, args: &SearchArgs) -> Result<(), ToolError> {
         within("limit", args.limit, 1, 8)?;
-        if args.query.chars().count() > 200 {
-            return Err(ToolError::BadArgs {
-                field: "query".to_owned(),
-                why: "must be at most 200 characters",
-            });
-        }
-        Ok(())
+        super::query_within(&args.query)
     }
 
     fn run(&self, args: SearchArgs, cx: &ToolCx<'_>) -> Result<ToolOutput, ToolError> {
@@ -142,8 +138,16 @@ impl TypedTool for SearchRecords {
                 .collect(),
             None => every_row(&world).filter(|row| keep(row)).cloned().collect(),
         };
+        // J22's follow-up ("the latest messages in the Team pool" read
+        // "Release"): a pool named by the words comes first.
         if args.kinds.contains(&KindArg::Pool) {
-            rows.extend(pool_rows(cx, args.query.as_str())?);
+            let named = pool_rows(cx, args.query.as_str())?;
+            rows.retain(|r| {
+                !named
+                    .iter()
+                    .any(|pool| r.kind == pool.kind && r.id == pool.id)
+            });
+            rows.splice(0..0, named);
         }
         let limit = usize::try_from(args.limit).unwrap_or(PAGE).min(PAGE);
         Ok(page_of(rows, limit, line))
@@ -159,7 +163,7 @@ fn pool_rows(cx: &ToolCx<'_>, query: &str) -> Result<Vec<BotRowInfo>, ToolError>
         .filter(|w| w.chars().count() > 2)
         .collect();
     let mut removed = Vec::new();
-    Ok(cx
+    let mut pools: Vec<_> = cx
         .reads
         .pools()?
         .into_iter()
@@ -167,6 +171,20 @@ fn pool_rows(cx: &ToolCx<'_>, query: &str) -> Result<Vec<BotRowInfo>, ToolError>
             let name = pool.name.to_lowercase();
             words.is_empty() || words.iter().any(|w| name.contains(w.as_str()))
         })
+        .collect();
+    // "My pool", no name: the one its members wrote in last first.
+    if words.is_empty() {
+        let newest = |id: &str| {
+            cx.reads
+                .pool_messages(id, 1)
+                .ok()
+                .and_then(|m| m.first().map(|(_, _, at, _)| *at))
+                .unwrap_or(i64::MIN)
+        };
+        pools.sort_by_cached_key(|pool| std::cmp::Reverse(newest(pool.id.as_str())));
+    }
+    Ok(pools
+        .into_iter()
         .map(|pool| {
             let (title, hidden) = guarded_into(&pool.name, &mut removed);
             BotRowInfo {
@@ -222,19 +240,24 @@ impl TypedTool for GetRecord {
         if issued.kind == RefKind::FeedItem {
             return super::feed::item_output(&issued.id, cx);
         }
-        let world = cx.reads.world()?;
-        let one = |kind: BotRowKind, rows: &[BotRowInfo]| {
-            let row = rows.iter().find(|row| row.id == issued.id).cloned();
+        // 0.5.5: one record by its id reads that record (the service reads
+        // it alone where it can), never every session.
+        let one = |kind: BotRowKind| -> Result<ToolOutput, ToolError> {
+            let row = cx.reads.record(issued.kind, &issued.id)?;
             let row = row.unwrap_or_else(|| BotRowInfo {
                 gone: true,
                 ..empty_row(kind, issued.id.clone(), issued.name.clone())
             });
-            page_of(vec![row], 1, line.clone())
+            Ok(page_of(vec![row], 1, line.clone()))
         };
+        match issued.kind {
+            RefKind::Session => return one(BotRowKind::Session),
+            RefKind::Task => return one(BotRowKind::Task),
+            RefKind::Account => return one(BotRowKind::Account),
+            _ => {}
+        }
+        let world = cx.reads.world()?;
         Ok(match issued.kind {
-            RefKind::Session => one(BotRowKind::Session, &world.sessions),
-            RefKind::Task => one(BotRowKind::Task, &world.tasks),
-            RefKind::Account => one(BotRowKind::Account, &world.accounts),
             RefKind::Memory => {
                 let memories = cx.reads.memories("")?;
                 let row = memories
@@ -265,7 +288,9 @@ impl TypedTool for GetRecord {
                 line,
             ),
             RefKind::Pool => pool_output(&world, &issued.id, &issued.name, PAGE, line),
-            RefKind::FeedItem => ToolOutput::default(),
+            RefKind::Session | RefKind::Task | RefKind::Account | RefKind::FeedItem => {
+                ToolOutput::default()
+            }
         })
     }
 }

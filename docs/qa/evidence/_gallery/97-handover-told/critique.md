@@ -1,4 +1,4 @@
-<!-- captures: 2a5e1b3ba3ab -->
+<!-- captures: 66de7874677e -->
 # 97-handover-told: what the other tool was told
 
 Design critique (D-57, AJ-E2814) against the reference screens: the row menus (77-menus), the rail's order menu, Usage and Processes. The baseline note says what changed on purpose; this says whether it is good.
@@ -76,3 +76,11 @@ Lowest: 4. graph-edge's element crop still catches the footer cut at "ed 1s ago"
 ## 0.5.1 final round (2026-11-24)
 
 Re-captured once on the release HEAD after the last fixes. What changed: The switch graph is the session list with each edge's handover told under it (D-142's kit); its capture now scrolls the page to its end so the footer sits below the last row. Every state was compared with its last capture (the sweep's pixel diff, a Sonnet checker opening base, head and diff; Opus checked each suspect: none broken). Scores unchanged.
+
+## 0.5.5 round (2026-12-04)
+
+Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; the coordinator checked each one by eye, and Opus opened old, new and diff side by side for its most-changed captures.
+
+**What changed.** A few pixels of the graph edge's "Full story, fresh start · what Codex was told" underline; nothing else.
+
+Scores stand.

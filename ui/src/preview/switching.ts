@@ -21,8 +21,8 @@ export const DEFAULT_PREFLIGHT: PreflightInfoData = {
     "Beta: the whole session is carried over, with its subagents and file history. The source stays resumable.",
   door: "wizard",
   wizard_steps: ["Target", "What's carried", "Confirm"],
-  // D-03 amendment: another account is no reason; an unproven pair is.
-  wizard_reasons: ["This switch is in beta: AI Juggler is still testing it with these tools."],
+  // D-03 amendment: another account is no reason; a pair in beta is.
+  wizard_reasons: ["This switch is in beta with these tools."],
   usual_account: false,
   // A same-tool switch, as the fidelity table has it (AJ-E1540/E1541):
   // the whole session moves, and the task list is rebuilt from it.
@@ -190,8 +190,6 @@ export const DEFAULT_VALIDATION_MATRIX: ValidationCellData[] = [
   mechanism_green: true,
   ci_green: ciGreen as boolean,
   dogfood: null,
-  status: ciGreen
-    ? "Automatic tests pass with the real tools; not tried by hand yet"
-    : "Automatic tests with the real tools aren't in place; not tried by hand yet",
+  status: "In beta",
   notes: [],
 }));

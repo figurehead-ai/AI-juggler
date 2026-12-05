@@ -5,7 +5,8 @@
  */
 import { useState, type JSX } from "react";
 import { Button } from "../primitives";
-import { usePagedList } from "../../lib/paged";
+import { useWindowedPages } from "../../lib/paged";
+import { WindowedRows } from "../WindowedRows";
 import { useLoadDeadline, type LoadState } from "../../lib/loading";
 import { LoadingState } from "../LoadingState";
 import { watchesPage, type WatchInfo } from "../../lib/ipc/watch-view";
@@ -89,7 +90,7 @@ export function WatchingSection(props: {
 }
 
 export function EndedSection({ count, open, onToggle, book, now, appOf, actions }: { count: number; open: boolean; onToggle: () => void; book: Map<string, TargetOption>; now: number; appOf: (sessionId: string) => { id: string; name: string } | null; actions: EndedActions }): JSX.Element {
-  const ended = usePagedList<WatchInfo>(open ? "watches:ended" : null, (request) => watchesPage("ended", request), { pageSize: ENDED_PAGE, keyOf: (row) => row.watch.id });
+  const ended = useWindowedPages<WatchInfo>(open ? "watches:ended" : null, (request) => watchesPage("ended", request), { pageSize: ENDED_PAGE, keyOf: (row) => row.watch.id });
   // AJ-E1552: a skeleton only while the first page is read.
   const { slow } = useLoadDeadline(ended.loading, "the ended watches", { timeoutMs: Number.POSITIVE_INFINITY });
   const endedState: LoadState = ended.loading ? "loading" : ended.items.length > 0 ? "ready" : ended.error !== null ? "error" : "empty";
@@ -110,11 +111,16 @@ export function EndedSection({ count, open, onToggle, book, now, appOf, actions 
             }
             onRetry={ended.refresh}
           >
-            <ul data-testid="watches-ended">
-              {ended.items.map((info) => (
-                <WatchEndedRow key={info.watch.id} info={info} book={book} now={now} way={wayOf(info, appOf)} actions={actions} />
-              ))}
-            </ul>
+            {/* J20 (A6): only the rows around the view are drawn, at most 10 pages kept. */}
+            <WindowedRows
+              list={ended}
+              keyOf={(info) => info.watch.id}
+              rowHeight={64}
+              auto={false}
+              className=""
+              testId="watches-ended"
+              render={(info, rowKey) => <WatchEndedRow key={rowKey} rowKey={rowKey} info={info} book={book} now={now} way={wayOf(info, appOf)} actions={actions} />}
+            />
           </LoadingState>
           {ended.hasMore && (
             <div className="border-t border-divider px-4 py-2.5">

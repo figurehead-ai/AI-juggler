@@ -337,6 +337,13 @@ fn feed_range(
 ///
 /// The file's metadata can't be read.
 pub fn stamp(path: &Path) -> std::io::Result<String> {
+    // AJ-E1617: a session's record whose turns a log beside it holds is
+    // stamped by that log, not by the record.
+    if path.is_file() && crate::stored_turns::is_store(path) {
+        return crate::stored_turns::stamp(path)
+            .map(|stamp| stamp.text())
+            .ok_or_else(|| std::io::Error::other("its log can't be read"));
+    }
     let meta = match std::fs::metadata(path) {
         Ok(meta) => meta,
         // AJ-E3705 Part C: a link into a store whose turns are read is

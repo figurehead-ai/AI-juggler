@@ -679,7 +679,7 @@ lab_routes! {
     "notifications_send_test" => features::notifications::commands::notifications_send_test(state);
     // Opening a thread marks it read: the window's own click (the P9 walk
     // couldn't open a moved 0.3 thread on the read-only bridge).
-    "messages_thread" => features::messages::commands::messages_thread(state; thread_id: String, cursor: Option<String>);
+    "messages_thread" => features::messages::commands::messages_thread(state; thread_id: String, page: Option<crate::paging::PageRequest>);
     // The pool page's own question, "Let agents … work together?": a
     // lab setting in its store (the live steps: without it no agent gets
     // its tools).

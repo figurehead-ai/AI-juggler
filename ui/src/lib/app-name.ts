@@ -48,6 +48,14 @@ export function appShortName(words: AppWords): string {
   return words.profile ?? words.app;
 }
 
+/** An App's short name from its full name ("Claude app · Work Max" →
+ * "Work Max", "ChatGPT" → "ChatGPT"): [`appShortName`] for a name that
+ * arrives whole (an app word never holds " · "). */
+export function appShortOf(name: string): string {
+  const at = name.indexOf(" · ");
+  return at < 0 ? name : name.slice(at + 3);
+}
+
 /** A CLI App: tool `tool` on the folder labelled `folder`. */
 /** ADR-0032 (D-100): a CLI App's word says it's the terminal tool
  * ("Claude Code CLI"), so it never reads as the desktop App on the same

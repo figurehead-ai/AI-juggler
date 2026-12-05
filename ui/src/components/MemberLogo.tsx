@@ -19,6 +19,7 @@ import { IconView } from "./icons-places";
 import { IconProfiles, IconSessions, IconShield, IconTerminal } from "./icons";
 import { LogoTile, ToolLogo, type ToolLogoSize } from "./ToolLogo";
 import type { AppModel } from "../lib/apps";
+import { providerDisplayName } from "../lib/providers";
 import type { PoolRole } from "../lib/ipc/pools";
 import type { InstanceInfo } from "../types/generated/InstanceInfo";
 
@@ -55,11 +56,13 @@ export function logoOf(ref: string, { apps, sessions }: LogoSources): LogoSpec {
       if (!session) return { kind: "tile", icon: IconSessions };
       const app = session.app_id ? apps.find((one) => one.id === session.app_id) : undefined;
       if (app) return app.kind === "desktop" ? { kind: "tool", tool: session.provider, look: "desktop", appId: app.appId, name: app.app } : { kind: "tool", tool: session.provider, look: "cli", name: app.app };
-      // Its App not listed: its own kind still says which look.
-      return { kind: "tool", tool: session.provider, look: session.kind === "desktop" ? "desktop" : "cli", name: session.provider };
+      // Its App not listed: its own kind still says which look, and the
+      // tool its name ("Claude Code", never the raw id: 0.5.5 J9, the
+      // Pools card's diagram read the tool's id).
+      return { kind: "tool", tool: session.provider, look: session.kind === "desktop" ? "desktop" : "cli", name: providerDisplayName(session.provider) };
     }
     case "tool":
-      return { kind: "tool", tool: id, look: "desktop", name: id };
+      return { kind: "tool", tool: id, look: "desktop", name: providerDisplayName(id) };
     case "account":
       return { kind: "tile", icon: IconProfiles };
     case "mac":

@@ -258,9 +258,23 @@ fn hit_of(
     scrub: Option<&dyn Scrub>,
 ) -> Option<(Option<String>, FoundLine)> {
     let (uuid, words) = shown_words(lines, bytes, scrub)?;
+    let (count, snippet) = found_in(&words, needle)?;
+    Some((
+        uuid,
+        FoundLine {
+            offset,
+            count,
+            snippet,
+        },
+    ))
+}
+
+/// How many times `words` hold `needle`, and the words around the first
+/// match; `None` when they don't.
+fn found_in(words: &[String], needle: &Needle) -> Option<(u32, String)> {
     let mut count = 0u32;
     let mut snippet = None;
-    for text in &words {
+    for text in words {
         let folded = fold(text);
         let (found, first) = needle.count_in(&folded);
         count += found;
@@ -270,16 +284,7 @@ fn hit_of(
             snippet = Some(snippet_of(&folded, text, at, needle.folded.len()));
         }
     }
-    (count > 0).then(|| {
-        (
-            uuid,
-            FoundLine {
-                offset,
-                count,
-                snippet: snippet.unwrap_or_default(),
-            },
-        )
-    })
+    (count > 0).then(|| (count, snippet.unwrap_or_default()))
 }
 
 /// The words around the match at `at` (in `folded`, `size` long), with
@@ -501,6 +506,44 @@ pub fn find_line(
     }
     // No newline: still being written, or longer than looked at.
     Ok(None)
+}
+
+/// AJ-E1620: `needle` in turns a store gave (they have no lines): each
+/// turn whose shown words hold it (its words, the agent's as the page
+/// reads markdown, and each call's line), newest first, by the turn's own
+/// key, its count and the words around its first.
+#[must_use]
+pub fn find_in_turns(
+    turns: &[crate::conversation_feed::FeedTurn],
+    needle: &Needle,
+) -> Vec<FoundLine> {
+    use crate::conversation_feed::{Block, Speaker};
+    turns
+        .iter()
+        .rev()
+        .filter_map(|turn| {
+            let agent = turn.speaker == Speaker::Assistant;
+            let mut words: Vec<String> = Vec::new();
+            for block in &turn.blocks {
+                match block {
+                    Block::Text(text) | Block::Narration(text) => {
+                        let text = text.text();
+                        words.push(if agent { shown_text(&text) } else { text });
+                    }
+                    Block::Steps(run) => {
+                        words.extend(run.steps.iter().map(|step| step.line.clone()));
+                    }
+                    Block::Image(_) => {}
+                }
+            }
+            let (count, snippet) = found_in(&words, needle)?;
+            Some(FoundLine {
+                offset: turn.offset,
+                count,
+                snippet,
+            })
+        })
+        .collect()
 }
 
 #[cfg(test)]

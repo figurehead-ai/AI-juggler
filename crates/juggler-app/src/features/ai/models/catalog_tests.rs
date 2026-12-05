@@ -60,7 +60,13 @@ fn a_16_gb_mac_with_apple_intelligence_sees_every_model_and_apple_is_recommended
         .find(|v| v.job == ModelJob::Review)
         .unwrap();
     assert_eq!(review.verdict, ModelVerdict::Beta);
-    assert!(review.note.as_deref().unwrap().contains("blind checks"));
+    assert!(
+        review
+            .note
+            .as_deref()
+            .unwrap()
+            .contains("better than the plain review")
+    );
     assert_eq!(shown.models[1].verdicts.len(), 6);
 }
 

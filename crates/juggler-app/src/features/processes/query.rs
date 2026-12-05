@@ -239,6 +239,8 @@ fn session_row(
                 .map(|node| node.start_time)
                 .filter(|start| *start > 0)
                 .map(|start| start.saturating_mul(1000)),
+            paused: session.paused.clone(),
+            left_why: session.left.map(|why| why.word().to_owned()),
         }),
         process: None,
         rollup: Some(rollup_info(&session.rollup)),
@@ -444,7 +446,15 @@ pub fn rows(graph: &Graph, input: &ProcessQueryInput) -> Vec<ProcessGraphRowInfo
                 .iter()
                 .filter(|node| passes(input, node, &states))
                 .filter(|node| search.is_empty() || search.matches(app, session, node))
-                .filter(|node| scoped || view == View::Running || node.attention)
+                .filter(|node| {
+                    scoped
+                        || view == View::Running
+                        || node.attention
+                        // 0.5.5 J25: what a paused session keeps is still
+                        // to look at (Needs you's line opens here), calm.
+                        || (session.left == Some(super::model::LeftWhy::Paused)
+                            && node.state.to_clean())
+                })
                 .collect();
             // A live session whose processes are all its app's (a desktop
             // app's session) still has its line in Everything running.
@@ -500,6 +510,7 @@ pub fn rows(graph: &Graph, input: &ProcessQueryInput) -> Vec<ProcessGraphRowInfo
             rollup.ports.extend(session.rollup.ports.iter().copied());
             rollup.attention += session.rollup.attention;
             rollup.to_clean += session.rollup.to_clean;
+            rollup.paused += session.rollup.paused;
             rollup.worst = match (rollup.worst, session.rollup.worst) {
                 (Some(a), Some(b)) => Some(a.min(b)),
                 (a, b) => a.or(b),

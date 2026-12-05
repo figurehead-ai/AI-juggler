@@ -1,7 +1,7 @@
 /**
  * AJ-E1518 vitest — the Privacy page and the tools' terms line: every
- * line from the one claims list, each with its tests behind the line's
- * disclosure and linked to their source; what each tool's terms say about
+ * line from the one claims list, each bound to its tests in the list but
+ * never showing them (J38, D-168); what each tool's terms say about
  * several accounts, linked, on the page and while accounts are added.
  */
 import { cleanup, fireEvent, render, waitFor, within } from "@testing-library/react";
@@ -28,26 +28,20 @@ describe("AJ-E1518 the Privacy page", () => {
       const section = view.getByTestId(`privacy-${group.id}`);
       expect(within(section).getByRole("heading").textContent).toBe(group.title);
       const rows = within(section).getAllByTestId("privacy-claim");
-      // Each line is its disclosure's button (an accessibility press opens it).
-      expect(rows.map((row) => within(row).getByRole("button", { expanded: false }).textContent)).toEqual(group.claims.map((claim) => claim.text));
+      expect(rows.map((row) => row.textContent)).toEqual(group.claims.map((claim) => claim.text));
     }
   });
 
-  it("keeps each claim's tests behind it, each linked to its file", () => {
+  it("J38 (D-168): says no line about tests and shows no test, while each line stays bound to its tests", () => {
     const view = render(<PrivacyScreen />);
-    const claim = claims.groups.flatMap((group) => group.claims).find((entry) => entry.id === "no-ai-provider")!;
-    const row = view.getAllByTestId("privacy-claim").find((entry) => entry.textContent?.startsWith(claim.text))!;
-    const fold = within(row).getByRole("button", { name: claim.text });
-    expect(fold.getAttribute("aria-expanded")).toBe("false");
-    fireEvent.click(fold);
-    expect(fold.getAttribute("aria-expanded")).toBe("true");
-    const tests = within(row).getByTestId("privacy-tests");
-    expect(tests.textContent).toContain(`Checked by these ${claim.tests.length} tests:`);
-    const links = within(tests).getAllByRole("button");
-    expect(links.map((link) => link.textContent)).toEqual(claim.tests.map((reference) => reference.split("::")[1]));
-    // The page names the file; the app picks the address (trust_open).
-    fireEvent.click(links[0]!);
-    expect(opened()).toEqual([{ kind: "source", id: claim.tests[0]!.split("::")[0] }]);
+    const page = view.getByTestId("privacy-page").textContent ?? "";
+    expect(page).not.toMatch(/\bchecked by\b|\btests?\b|\btested\b/i);
+    expect(view.queryByTestId("privacy-tests")).toBeNull();
+    for (const claim of claims.groups.flatMap((group) => group.claims)) {
+      for (const reference of claim.tests) expect(page, reference).not.toContain(reference.split("::")[1]!);
+    }
+    // The list carries no line about its checking.
+    expect(Object.keys(claims)).toEqual(["groups"]);
   });
 
   it("says what the agent tools expose, per pool level, each line with its tests", () => {

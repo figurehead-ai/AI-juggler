@@ -208,15 +208,11 @@ describe("AJ-E408 Provider (§5.3, Req.1-2)", () => {
 
   it("says what's installed in plain words", () => {
     const base = { provider: "claude-code", display_name: "Claude Code", install_url: "", binary: null, notes: [], kind: "terminal", single_instance_note: null } as const;
-    expect(installWords({ ...base, status: "installed", version: "2.1.296", verified_against: ["2.1.x"] } as never)).toBe("Version 2.1.296 · tested with 2.1.x");
+    // D-168: the version alone, never which versions AI Juggler was tested with.
+    expect(installWords({ ...base, status: "installed", version: "2.1.296", verified_against: ["2.1.x"] } as never)).toBe("Version 2.1.296");
     expect(installWords({ ...base, status: "installed", version: null, verified_against: [] } as never)).toBe("Installed");
-    expect(installWords({ ...base, status: "unverified", version: "3.0.0", verified_against: ["2.1.x"] } as never)).toBe(
-      "Version 3.0.0 · newer than AI Juggler has been tested with",
-    );
-    // A tool no version of which was tried yet isn't "newer" than one.
-    expect(installWords({ ...base, status: "unverified", version: "1.19.3", verified_against: [] } as never)).toBe(
-      "Version 1.19.3 · not tested with AI Juggler yet",
-    );
+    expect(installWords({ ...base, status: "unverified", version: "3.0.0", verified_against: ["2.1.x"] } as never)).toBe("Version 3.0.0");
+    expect(installWords({ ...base, status: "unverified", version: "1.19.3", verified_against: [] } as never)).toBe("Version 1.19.3");
     expect(installWords({ ...base, status: "not_installed", version: null, verified_against: [] } as never)).toBe("Not installed on this computer");
     expect(installWords({ ...base, status: "error", version: null, verified_against: [] } as never)).toBe("Couldn't check what's installed");
   });

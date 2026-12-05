@@ -14,6 +14,7 @@ import { Button } from "../primitives";
 import { errorText } from "../../lib/bridge";
 import { switchMoveClearOld, type MoveBackupsInfo, type MoveRecordInfo } from "../../lib/ipc/switch-move";
 import { useMoveBackups } from "../../lib/move-backups";
+import type { PagedList } from "../../lib/paged";
 import { MoveRows, freesWords } from "./MovesDoor";
 import { IconBroom } from "../icons-actions";
 
@@ -92,16 +93,16 @@ function BackupsFoot({ info, onChanged }: { info: MoveBackupsInfo; onChanged: ()
 }
 
 /** Settings' Moves, rich: a sticky header, the rows, a sticky footer. */
-export function MovesPanel({ moves, onChanged }: { moves: MoveRecordInfo[]; onChanged: () => void }): JSX.Element {
+export function MovesPanel({ moves, onChanged, list }: { moves: MoveRecordInfo[]; onChanged: () => void; /** J20: the paged list behind them. */ list?: PagedList<MoveRecordInfo> }): JSX.Element {
   const info = useMoveBackups();
   return (
     <div className="max-h-[32rem] overflow-y-auto" data-testid="moves-panel">
       <div className="sticky top-0 z-20 flex items-baseline justify-between gap-3 bg-surface px-4 py-2.5 shadow-[0_1px_0_var(--color-hairline)]" data-testid="moves-head">
-        <span className="text-body font-medium text-ink">{`${moves.length} move${moves.length === 1 ? "" : "s"}`}</span>
+        <span className="text-body font-medium text-ink">{`${list?.total ?? moves.length} move${(list?.total ?? moves.length) === 1 ? "" : "s"}`}</span>
         {info && info.count > 0 && <span className="text-meta text-ink-2">{backupsWords(info.count)}</span>}
       </div>
       <div className="px-4">
-        <MoveRows moves={moves} onChanged={onChanged} />
+        <MoveRows moves={moves} onChanged={onChanged} list={list} />
       </div>
       {info && <BackupsFoot info={info} onChanged={onChanged} />}
     </div>

@@ -13,6 +13,7 @@ import { IconPlus, IconTrash } from "../icons-actions";
 import { IconBookmark, IconBot, IconExpand, IconEye, IconGrid, IconSearch, IconSparkle } from "./bot-icons";
 import { useBotEngine } from "../../lib/bot-engine";
 import { useBroker, useNowWhile } from "../../lib/ai-broker";
+import { BotJobsChip } from "./BotJob";
 import { botWaitingLine } from "../../lib/broker-words";
 import { engineLabel, engineStateWords, failureWords, modelName } from "../../lib/bot-engine-words";
 import { useBotNav } from "./bot-nav";
@@ -241,6 +242,7 @@ export function BotHead({ job, onClear, onMemories, setup = false }: { job: AiJo
         {/* D-144: "Set up Bot" has no conversation to start, search or count in. */}
         {!setup && (
           <>
+            <BotJobsChip />
             <WatchCount />
             <TopicButton />
             <button type="button" className={ICON_BUTTON + (bot.find ? " bg-surface-3 text-ink" : "")} title={`${WORDS.searchLabel} (⌘F)`} aria-label={WORDS.searchLabel} aria-pressed={bot.find !== null} onClick={() => (bot.find ? closeFind() : openFind())} data-testid="bot-search">

@@ -242,6 +242,11 @@ pub struct DigestInfo {
     #[serde(default)]
     #[ts(optional = nullable)]
     pub model: Option<String>,
+    /// ADR-0042 §3: the Bot report whose window's facts this is; such a
+    /// digest is the report's evidence, never a feed post of its own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional = nullable)]
+    pub report_id: Option<String>,
 }
 
 /// The rollup over `agents` (the changed ones; an agent with no event
@@ -271,6 +276,7 @@ pub fn rollup(window: Window, agents: &[AgentFacts], quiet: u32) -> DigestInfo {
         quiet: quiet + idle,
         ai: false,
         model: None,
+        report_id: None,
     }
 }
 

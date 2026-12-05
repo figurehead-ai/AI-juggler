@@ -1,0 +1,377 @@
+//! Deriving preferences from observations (ADR-0042 §7.2): code, not a
+//! model. Deterministic: the same observations at the same time give the
+//! same preferences.
+//!
+//! - **Engagement per (subject, group):** each signal's compiled weight
+//!   ([`weight`]), decayed with a 21-day half-life.
+//! - **A preference** when the evidence is clear: |score| ≥ 6 from at least
+//!   5 signals on at least 3 different days. Its stance: **likes** or
+//!   **dislikes** a feed group (its sign), **cares about** an entity (a
+//!   positive score with `asked` among its signals), or a timing **rule**
+//!   (70 % of `opened` in one part of the day over at least 10 days).
+//! - **Confidence** from the count and the consistency, at most 0.9: Clear
+//!   pattern from 0.75, Early sign from 0.6; below 0.6 nothing is written;
+//!   one that falls below 0.45 is forgotten.
+//! - **Unlearned:** a subject and group the user forgot isn't learned
+//!   again for 90 days.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use juggler_core::storage::memory::reports::Observation;
+use serde::{Deserialize, Serialize};
+
+/// The decay's half-life.
+pub const HALF_LIFE_DAYS: f64 = 21.0;
+/// The least |score| for a preference.
+pub const SCORE_MIN: f64 = 6.0;
+/// The fewest signals.
+pub const SIGNALS_MIN: usize = 5;
+/// The fewest different days.
+pub const DAYS_MIN: usize = 3;
+/// The most confidence an observed preference has (a stated one is 1).
+pub const CONFIDENCE_MAX: f64 = 0.9;
+/// Clear pattern from here.
+pub const CLEAR: f64 = 0.75;
+/// Early sign from here; nothing is written below.
+pub const EARLY: f64 = 0.6;
+/// A written preference whose confidence falls below this is forgotten.
+pub const FORGET_BELOW: f64 = 0.45;
+/// How long an `unlearn` holds.
+pub const UNLEARN_MS: i64 = 90 * DAY_MS;
+/// The fewest days for a timing rule.
+pub const RULE_DAYS_MIN: usize = 10;
+/// The share of opens in one part of the day for a timing rule.
+pub const RULE_SHARE: f64 = 0.7;
+
+const DAY_MS: i64 = 24 * 3_600_000;
+
+/// A signal's compiled weight (§7.2); a signal that isn't engagement
+/// (`unpinned`, `pref_saved`, `pref_removed`, `unlearn`) weighs nothing.
+#[must_use]
+pub fn weight(signal: &str) -> f64 {
+    match signal {
+        "pinned" | "more_like" => 3.0,
+        "useful" => 2.0,
+        "opened" | "asked" | "wrong" => 1.0,
+        "dismissed" => -1.0,
+        "ignored" => -0.5,
+        "not_useful" => -2.0,
+        "less_like" => -3.0,
+        _ => 0.0,
+    }
+}
+
+/// What a preference says.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Stance {
+    /// The user reads this group closely.
+    Likes,
+    /// The user skips this group.
+    Dislikes,
+    /// The user follows this entity.
+    CaresAbout,
+    /// The user reads reports at one part of the day.
+    Rule,
+}
+
+/// A derived preference: ids, codes and numbers only, its label code's.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Derived {
+    /// Its stance.
+    pub stance: Stance,
+    /// `group`, `project`, `app`, `account`, `pool`, `session`, `task`.
+    pub subject_kind: String,
+    /// The id or the group's code.
+    pub subject_id: String,
+    /// The feed group, when one.
+    pub grp: Option<String>,
+    /// The decayed score.
+    pub score: f64,
+    /// 0.6 to 0.9.
+    pub confidence: f64,
+    /// Signals by kind.
+    pub counts: BTreeMap<String, u32>,
+    /// Different days seen.
+    pub days: u32,
+    /// The first and last signal, epoch ms.
+    pub first_ms: i64,
+    /// The last.
+    pub last_ms: i64,
+    /// The part of the day, for a rule (`morning`, `afternoon`, `evening`).
+    pub part: Option<String>,
+}
+
+impl Derived {
+    /// The record's subject key: one per subject and group.
+    #[must_use]
+    pub fn key(&self) -> String {
+        format!(
+            "observed:{}:{}:{}",
+            self.subject_kind,
+            self.subject_id,
+            self.grp.as_deref().unwrap_or("-")
+        )
+    }
+
+    /// The confidence words (§7.2).
+    #[must_use]
+    pub fn band(&self) -> &'static str {
+        if self.confidence >= CLEAR {
+            "clear"
+        } else {
+            "early"
+        }
+    }
+}
+
+#[derive(Default)]
+struct Aggregate {
+    score: f64,
+    counts: BTreeMap<String, u32>,
+    days: BTreeSet<i64>,
+    first: i64,
+    last: i64,
+    agreeing: f64,
+    signals: u32,
+}
+
+/// The local day number of `at_ms` with `offset_ms` added.
+const fn day_of(at_ms: i64, offset_ms: i64) -> i64 {
+    (at_ms + offset_ms).div_euclid(DAY_MS)
+}
+
+/// The confidence of an aggregate: its count and how consistent its signs
+/// are, at most [`CONFIDENCE_MAX`].
+fn confidence(signals: u32, consistency: f64) -> f64 {
+    let n = f64::from(signals.min(10));
+    (consistency * (0.5 + 0.04 * n)).min(CONFIDENCE_MAX)
+}
+
+/// Every aggregate's confidence and score, unfiltered (the decay pass
+/// reads it for what is already written).
+fn aggregates(
+    observations: &[Observation],
+    now_ms: i64,
+    offset_ms: i64,
+) -> BTreeMap<(String, String, Option<String>), Aggregate> {
+    let mut out: BTreeMap<(String, String, Option<String>), Aggregate> = BTreeMap::new();
+    for obs in observations {
+        let w = weight(&obs.signal);
+        if w == 0.0 {
+            continue;
+        }
+        let age_min = i32::try_from((now_ms - obs.at_ms).max(0) / 60_000).unwrap_or(i32::MAX);
+        let age_days = f64::from(age_min) / 1_440.0;
+        let decayed = w * 0.5_f64.powf(age_days / HALF_LIFE_DAYS);
+        let key = (
+            obs.subject_kind.clone(),
+            obs.subject_id.clone(),
+            obs.grp.clone(),
+        );
+        let agg = out.entry(key).or_default();
+        if agg.signals == 0 {
+            agg.first = obs.at_ms;
+        }
+        agg.score += decayed;
+        agg.signals += 1;
+        agg.agreeing += w.signum();
+        *agg.counts.entry(obs.signal.clone()).or_default() += 1;
+        agg.days.insert(day_of(obs.at_ms, offset_ms));
+        agg.first = agg.first.min(obs.at_ms);
+        agg.last = agg.last.max(obs.at_ms);
+    }
+    out
+}
+
+fn unlearned(
+    observations: &[Observation],
+    now_ms: i64,
+) -> BTreeSet<(String, String, Option<String>)> {
+    observations
+        .iter()
+        .filter(|obs| obs.signal == "unlearn" && now_ms - obs.at_ms < UNLEARN_MS)
+        .map(|obs| {
+            (
+                obs.subject_kind.clone(),
+                obs.subject_id.clone(),
+                obs.grp.clone(),
+            )
+        })
+        .collect()
+}
+
+/// The preferences the observations support at `now_ms` (`offset_ms`:
+/// local time minus UTC, for days and parts of the day).
+#[must_use]
+pub fn derive(observations: &[Observation], now_ms: i64, offset_ms: i64) -> Vec<Derived> {
+    let forgotten = unlearned(observations, now_ms);
+    let mut out = Vec::new();
+    for ((kind, id, grp), agg) in aggregates(observations, now_ms, offset_ms) {
+        if forgotten.contains(&(kind.clone(), id.clone(), grp.clone())) {
+            continue;
+        }
+        if agg.score.abs() < SCORE_MIN
+            || (agg.signals as usize) < SIGNALS_MIN
+            || agg.days.len() < DAYS_MIN
+        {
+            continue;
+        }
+        let stance = if kind == "group" {
+            if agg.score > 0.0 {
+                Stance::Likes
+            } else {
+                Stance::Dislikes
+            }
+        } else if agg.score > 0.0 && agg.counts.contains_key("asked") {
+            Stance::CaresAbout
+        } else {
+            continue;
+        };
+        let consistency = (agg.agreeing * agg.score.signum()).max(0.0) / f64::from(agg.signals);
+        let confidence = confidence(agg.signals, consistency);
+        if confidence < EARLY {
+            continue;
+        }
+        out.push(Derived {
+            stance,
+            subject_kind: kind,
+            subject_id: id,
+            grp,
+            score: (agg.score * 100.0).round() / 100.0,
+            confidence: (confidence * 100.0).round() / 100.0,
+            counts: agg.counts,
+            days: u32::try_from(agg.days.len()).unwrap_or(u32::MAX),
+            first_ms: agg.first,
+            last_ms: agg.last,
+            part: None,
+        });
+    }
+    if let Some(rule) = timing_rule(observations, &forgotten, offset_ms) {
+        out.push(rule);
+    }
+    out
+}
+
+/// The part of the day of a local hour.
+const fn part_of(hour: i64) -> &'static str {
+    match hour {
+        5..=11 => "morning",
+        12..=16 => "afternoon",
+        17..=21 => "evening",
+        _ => "night",
+    }
+}
+
+/// §7.2's timing rule: at least 70 % of the report opens in one part of
+/// the day, over at least 10 days.
+fn timing_rule(
+    observations: &[Observation],
+    forgotten: &BTreeSet<(String, String, Option<String>)>,
+    offset_ms: i64,
+) -> Option<Derived> {
+    let key = (
+        "group".to_owned(),
+        "report".to_owned(),
+        Some("time".to_owned()),
+    );
+    if forgotten.contains(&key) {
+        return None;
+    }
+    let opens: Vec<&Observation> = observations
+        .iter()
+        .filter(|obs| obs.signal == "opened" && obs.surface == "report")
+        .collect();
+    let days: BTreeSet<i64> = opens.iter().map(|o| day_of(o.at_ms, offset_ms)).collect();
+    if days.len() < RULE_DAYS_MIN {
+        return None;
+    }
+    let mut parts: BTreeMap<&str, u32> = BTreeMap::new();
+    for open in &opens {
+        let hour = (open.at_ms + offset_ms).rem_euclid(DAY_MS) / 3_600_000;
+        *parts.entry(part_of(hour)).or_default() += 1;
+    }
+    let total = u32::try_from(opens.len()).unwrap_or(u32::MAX);
+    let (part, n) = parts.into_iter().max_by_key(|(_, n)| *n)?;
+    let share = f64::from(n) / f64::from(total);
+    if share < RULE_SHARE {
+        return None;
+    }
+    Some(Derived {
+        stance: Stance::Rule,
+        subject_kind: key.0,
+        subject_id: key.1,
+        grp: key.2,
+        score: f64::from(n),
+        confidence: (confidence(total, share) * 100.0).round() / 100.0,
+        counts: BTreeMap::from([("opened".to_owned(), total)]),
+        days: u32::try_from(days.len()).unwrap_or(u32::MAX),
+        first_ms: opens.iter().map(|o| o.at_ms).min().unwrap_or(0),
+        last_ms: opens.iter().map(|o| o.at_ms).max().unwrap_or(0),
+        part: Some(part.to_owned()),
+    })
+    .filter(|rule| rule.confidence >= EARLY)
+}
+
+/// The current confidence of an already-written preference's subject
+/// (the decay pass): `None` when nothing supports it any more.
+#[must_use]
+pub fn confidence_now(
+    observations: &[Observation],
+    key: &(String, String, Option<String>),
+    now_ms: i64,
+    offset_ms: i64,
+) -> Option<f64> {
+    let aggs = aggregates(observations, now_ms, offset_ms);
+    let agg = aggs.get(key)?;
+    let consistency = (agg.agreeing * agg.score.signum()).max(0.0) / f64::from(agg.signals);
+    Some(confidence(agg.signals, consistency))
+}
+
+/// The code-written label (§7.2's examples), at most 280 characters, no
+/// user or agent words: a group's own name, an entity's by `name`.
+#[must_use]
+pub fn label(derived: &Derived, name: &str) -> String {
+    let group = derived.grp.as_deref().unwrap_or("these");
+    let words = match derived.stance {
+        Stance::Likes => format!("You read {group} posts closely"),
+        Stance::Dislikes => format!("You skip {group} posts"),
+        Stance::CaresAbout => format!("You follow {name}"),
+        Stance::Rule => format!(
+            "You read reports in the {}",
+            derived.part.as_deref().unwrap_or("morning")
+        ),
+    };
+    words.chars().take(280).collect()
+}
+
+/// Why, in plain numbers (§7.4): "You pinned 4 and opened 11 … in the
+/// last 3 weeks".
+#[must_use]
+pub fn why(derived: &Derived) -> String {
+    let verbs = [
+        ("pinned", "pinned"),
+        ("opened", "opened"),
+        ("useful", "marked useful"),
+        ("asked", "asked about"),
+        ("more_like", "asked for more like"),
+        ("dismissed", "dismissed"),
+        ("ignored", "left unread"),
+        ("not_useful", "marked not useful"),
+        ("less_like", "asked for less like"),
+    ];
+    let said: Vec<String> = verbs
+        .iter()
+        .filter_map(|(signal, verb)| derived.counts.get(*signal).map(|n| format!("{verb} {n}")))
+        .collect();
+    let weeks = ((derived.last_ms - derived.first_ms) / (7 * DAY_MS)).max(1);
+    format!(
+        "You {} in the last {weeks} {}",
+        said.join(" and "),
+        if weeks == 1 { "week" } else { "weeks" }
+    )
+}
+
+#[cfg(test)]
+#[path = "derive_tests.rs"]
+mod tests;

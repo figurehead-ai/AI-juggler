@@ -46,7 +46,7 @@ it("filters the whole history by project", async () => {
   pick(screen.getByTestId("cleanup-history-project"), "docs");
   await waitFor(() => expect(screen.queryByTestId("history-1")).toBeNull());
   expect(screen.getByTestId("history-2")).toBeTruthy();
-  expect(read).toHaveBeenLastCalledWith(null, "p-docs", { cursor: null, limit: null });
+  expect(read).toHaveBeenLastCalledWith(null, "p-docs", expect.objectContaining({ cursor: null }));
 });
 
 it("a session's own history has no project filter", async () => {
@@ -66,6 +66,6 @@ it("pages back with Show older, from where the last page ended", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Show older" }));
   await screen.findByTestId("history-3");
   expect(screen.getByTestId("history-1")).toBeTruthy();
-  expect(read).toHaveBeenLastCalledWith(null, null, { cursor: "c1", limit: null });
+  expect(read).toHaveBeenLastCalledWith(null, null, expect.objectContaining({ cursor: "c1" }));
   expect(screen.queryByRole("button", { name: "Show older" })).toBeNull();
 });

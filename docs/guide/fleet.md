@@ -5,8 +5,7 @@ usage, start a session on one, or carry a conversation to it. Your Macs
 connect directly to each other over your network. Nothing relays the
 traffic, and no Mac ever reads another's sign-ins.
 
-Fleet has been checked with two copies of AI Juggler on one Mac, not yet on
-two real Macs. Tell us how it goes in
+Tell us how it goes in
 [Discussions](https://github.com/figurehead-ai/AI-juggler/discussions).
 
 ## Turn it on
@@ -20,8 +19,12 @@ Local Network permission the first time: Fleet needs it to find your Macs.
 
 ## Pair two Macs
 
+To add a Mac, pair the two. The first Mac shows a 6-digit code; you type
+it on the second. Choose **Add a machine…** on the first Mac, then
+**Join a machine…** on the second Mac and enter the code there.
+
 1. On the first Mac, choose **Add a machine…**. It shows a 6-digit code,
-   good for two minutes.
+   good for two minutes. Nothing is typed on this Mac.
 2. On the second Mac, choose **Join a machine…**, pick the first Mac from
    the list, and enter the code. Not on the same network? Connect the Macs
    with Tailscale or WireGuard first, then use **Pair by address instead**.

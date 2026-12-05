@@ -1,10 +1,12 @@
 /**
  * AJ-E1518 — the Privacy page: what AI Juggler reads, changes and sends,
  * and what it never does. Every line comes from `lib/trust-claims.json`,
- * the same list `docs/guide/trust.md` carries, and names the tests that
- * prove it (`crates/juggler-app/tests/trust.rs` checks each one exists).
- * The tests stay behind each line's disclosure (D-25). Below, what each
- * tool's own terms say about several accounts, from its adapter.
+ * the same list `docs/guide/trust.md` carries. Each line is bound to the
+ * tests that prove it in that file (`crates/juggler-app/tests/trust.rs`
+ * checks each one exists, and a line without one can't be added); J38
+ * (D-168): the page shows the lines only, never the tests or that they
+ * are tested. Below, what each tool's own terms say about several
+ * accounts, from its adapter.
  */
 import type { JSX, ReactNode } from "react";
 import { ToolMark } from "../components/ToolMark";
@@ -43,46 +45,26 @@ function Section({ id, title, children }: { id: string; title: string; children:
   );
 }
 
-function ClaimRow({ text, tests }: { text: string; tests: string[] }): JSX.Element {
+/** One line, as it reads, a body sentence (COL-2; J38: its tests stay in the claims file). */
+function ClaimRow({ text }: { text: string }): JSX.Element {
   return (
-    <li className="py-2" data-testid="privacy-claim">
-      {/* The app's disclosure: a button an accessibility press opens. A
-          long line wraps beside its chevron, both at the top. */}
-      <Disclosure summary={<span className="text-body text-ink">{text}</span>} summaryClassName="items-start">
-        <div className="ml-5 mt-1.5 flex flex-col gap-1 text-meta text-muted" data-testid="privacy-tests">
-          <span>{tests.length === 1 ? "Checked by this test:" : `Checked by these ${tests.length} tests:`}</span>
-          <ul className="flex flex-col gap-0.5">
-            {tests.map((reference) => {
-              const [path, name] = reference.split("::");
-              return (
-                <li key={reference}>
-                  <OutLink to={{ kind: "source", id: path! }} className="font-mono text-label">
-                    {name}
-                  </OutLink>
-                  <span className="text-muted"> · {path}</span>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      </Disclosure>
+    <li className="py-2 text-body text-ink-2" data-testid="privacy-claim">
+      {text}
     </li>
   );
 }
 
-/** Every line of what AI Juggler reads, changes and sends, each with the
- * tests that check it; the tools' terms; the way to report a line that
- * isn't true. It lives in Settings › Privacy (one place, the review of
+/** Every line of what AI Juggler reads, changes and sends; the tools'
+ * terms; the way to report a line that isn't true. It lives in Settings › Privacy (one place, the review of
  * 0.1.4); `PrivacyScreen` titles it on its own. */
 export function PrivacyClaims(): JSX.Element {
   const tools = useTools().filter((tool) => tool.terms !== null);
   return (
     <div className="flex flex-col gap-7" data-testid="privacy-page">
-      <p className="px-1 text-meta text-ink-2">{claims.checked}</p>
       {claims.groups.map((group) => (
         <Section key={group.id} id={group.id} title={group.title}>
           {group.claims.map((claim) => (
-            <ClaimRow key={claim.id} text={claim.text} tests={claim.tests} />
+            <ClaimRow key={claim.id} text={claim.text} />
           ))}
         </Section>
       ))}

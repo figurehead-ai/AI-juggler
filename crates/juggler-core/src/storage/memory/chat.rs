@@ -32,6 +32,12 @@ pub const PAGE_MAX: u32 = 50;
 /// The most matches a search gives.
 pub const FIND_MAX: u32 = 500;
 
+/// ADR-0042 §4.1: Bot's Reports topic, one per Mac, made with the first
+/// report. Its id is fixed, so Bot's own topics never take it as the
+/// current one, the cap never removes it and the stream never draws it as
+/// a divider; Clear chat history removes it with every report in it.
+pub const REPORTS_TOPIC: &str = "reports";
+
 /// A turn to keep.
 #[derive(Clone, Debug)]
 pub struct NewTurn<'a> {
@@ -156,7 +162,7 @@ impl<'c> ChatHistory<'c> {
 
     fn current_topic(conn: &Connection) -> rusqlite::Result<Option<(String, Option<String>)>> {
         conn.query_row(
-            "SELECT id, title_turn FROM chat_conversations ORDER BY started_ms DESC, id DESC LIMIT 1",
+            "SELECT id, title_turn FROM chat_conversations WHERE id != 'reports' ORDER BY started_ms DESC, id DESC LIMIT 1",
             [],
             |row| Ok((row.get(0)?, row.get(1)?)),
         )
@@ -179,9 +185,33 @@ impl<'c> ChatHistory<'c> {
     ///
     /// Storage failures.
     pub fn append(&self, turn: &NewTurn<'_>) -> Result<Turn, MemoryError> {
+        self.append_to(None, turn)
+    }
+
+    /// ADR-0040 §6.6: keeps one turn in the topic `topic` (a background
+    /// job posts its result into the topic it was started in, whichever
+    /// topic is current now). `NotFound` when that topic is gone.
+    ///
+    /// # Errors
+    ///
+    /// Storage failures; the topic is gone.
+    pub fn append_in(&self, topic: &str, turn: &NewTurn<'_>) -> Result<Turn, MemoryError> {
+        self.append_to(Some(topic), turn)
+    }
+
+    fn append_to(&self, topic: Option<&str>, turn: &NewTurn<'_>) -> Result<Turn, MemoryError> {
         let _hold = SecureHold::on(self.conn)?;
         let tx = write_transaction(self.conn)?;
-        let (topic, titled) = match Self::current_topic(&tx)? {
+        let found = match topic {
+            None => Self::current_topic(&tx)?,
+            // A gone topic is an error, never a new one opened.
+            Some(id) => Some(tx.query_row(
+                "SELECT id, title_turn FROM chat_conversations WHERE id = ?1",
+                [id],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )?),
+        };
+        let (topic, titled) = match found {
             Some((id, title_turn)) => (id, title_turn.is_some()),
             None => (Self::open_topic(&tx, turn.at_ms)?, false),
         };
@@ -240,7 +270,7 @@ impl<'c> ChatHistory<'c> {
             }
             let oldest: Option<String> = conn
                 .query_row(
-                    "SELECT id FROM chat_conversations WHERE id != ?1 ORDER BY started_ms, id LIMIT 1",
+                    "SELECT id FROM chat_conversations WHERE id != ?1 AND id != 'reports' ORDER BY started_ms, id LIMIT 1",
                     [current],
                     |row| row.get(0),
                 )
@@ -259,6 +289,20 @@ impl<'c> ChatHistory<'c> {
             }
             pruned = true;
         }
+    }
+
+    /// Bot's Reports topic ([`REPORTS_TOPIC`]), made the first time.
+    ///
+    /// # Errors
+    ///
+    /// Storage failures.
+    pub fn reports_topic(&self, at_ms: i64) -> Result<String, MemoryError> {
+        self.conn.execute(
+            "INSERT OR IGNORE INTO chat_conversations (id, started_ms, last_ms, title)
+             VALUES (?1, ?2, ?2, 'Reports')",
+            params![REPORTS_TOPIC, at_ms],
+        )?;
+        Ok(REPORTS_TOPIC.to_owned())
     }
 
     /// Starts a new topic: follow-ups stop drawing on what came before,
@@ -292,7 +336,7 @@ impl<'c> ChatHistory<'c> {
         )?;
         let first_id: Option<String> = conn
             .query_row(
-                "SELECT id FROM chat_conversations ORDER BY started_ms, id LIMIT 1",
+                "SELECT id FROM chat_conversations WHERE id != 'reports' ORDER BY started_ms, id LIMIT 1",
                 [],
                 |row| row.get(0),
             )
@@ -355,14 +399,15 @@ impl<'c> ChatHistory<'c> {
         let first_id: Option<String> = self
             .conn
             .query_row(
-                "SELECT id FROM chat_conversations ORDER BY started_ms, id LIMIT 1",
+                "SELECT id FROM chat_conversations WHERE id != 'reports' ORDER BY started_ms, id LIMIT 1",
                 [],
                 |row| row.get(0),
             )
             .optional()?;
         let mut stmt = self.conn.prepare_cached(
             "SELECT id, started_ms FROM chat_conversations
-             WHERE started_ms >= ?1 AND started_ms <= ?2 ORDER BY started_ms DESC, id DESC",
+             WHERE started_ms >= ?1 AND started_ms <= ?2 AND id != 'reports'
+             ORDER BY started_ms DESC, id DESC",
         )?;
         let topics = stmt
             .query_map(params![low, high], |row| {

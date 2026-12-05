@@ -1,0 +1,17 @@
+# 0.5.5 J20 (docs/design/growing-lists.md §5.5): the lists still drawn whole.
+# One line a list, `path:receiver  # why`: the J20 inventory row (and its
+# conversion step) that moves it onto WindowedList, or why it stays small.
+# It only shrinks: a converted list's line must leave (a stale line fails).
+ui/src/components/AgentTools.tsx:rows.profiles  # bounded: the app profiles set up on this Mac (§4, checked and bounded)
+ui/src/components/HomeFeedAway.tsx:things  # bounded: the feed items kept (at most 10 pages, J20 step 3) that came while away; three until Show all
+ui/src/components/NoticeMutes.tsx:list.items  # J20 A2: muted senders, set by the user one by one (dozens), Load more
+ui/src/components/SwitchGraph.tsx:trailingFailed  # bounded: one step's failed switches, in one work of a page (works page by cursor, J20 U7)
+ui/src/components/switch/MovesDoor.tsx:moves  # bounded: MoveRows' plain-array form, for a few rows a caller holds; the Moves screens pass the paged list and draw through WindowedRows (J20 U6)
+ui/src/pages/SessionsList.tsx:shown  # bounded: the plain list a page holds whole (LIST_SHOWN until Show all); the paged one draws through WindowedList
+ui/src/pages/messages/ThreadView.tsx:asks  # bounded: the asks that hold one message (one per ask); the thread's messages draw through the shared window
+ui/src/pages/pool/InspectNode.tsx:tasks.tasks  # bounded: a member's first TASKS_SHOWN tasks, one page
+ui/src/pages/pool/PoolUsage.tsx:used.rows  # bounded: a pool's members' usage this week, a row a member
+ui/src/pages/tasks/PoolTasks.tsx:asks  # bounded: a pool's task asks (tasks_needs, at most 20)
+ui/src/screens/processes/GroupCleanupSheet.tsx:lines  # bounded: one session's processes to stop, one page of 200
+ui/src/screens/settings/ScheduledWorkSection.tsx:rows  # bounded: the app's scheduled work, its first page of 50 (A8)
+ui/src/screens/tasks/TaskBoard.tsx:pools  # bounded: one plan a pool (the pools there are); each plan's tree is windowed (J20 W10)

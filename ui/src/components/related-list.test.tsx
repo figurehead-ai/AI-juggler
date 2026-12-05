@@ -196,7 +196,7 @@ describe("AJ-E3103 the one list", () => {
   it("heads its sections once there's more than one, in order", async () => {
     renderList("app", 12);
     const heads = await screen.findAllByTestId("page-sessions-group");
-    expect(heads.map((head) => head.textContent)).toEqual(["Needs you", "Working", "Open", "Last 7 days", "Earlier"]);
+    expect(heads.map((head) => head.textContent)).toEqual(["Needs you", "Working", "Idle", "Last 7 days", "Earlier"]);
   });
 
   it("heads its first page when more is to come, as the same rows read with a filter on (SK48-9)", async () => {
@@ -279,7 +279,7 @@ describe("AJ-E3103 the one list", () => {
     renderList("app", 20);
     const want = (filter: string) => expected("app", 20, filter, "").length;
     fireEvent.click(screen.getByTestId("related-filter-state"));
-    expect((await screen.findByTestId("related-filter-state-open")).textContent).toContain(`Open now · ${want("open")}`);
+    expect((await screen.findByTestId("related-filter-state-open")).textContent).toContain(`Running · ${want("open")}`);
     expect(screen.getByTestId("related-filter-state-recent").textContent).toContain(`Recent · ${want("recent")}`);
     expect(screen.getByTestId("related-filter-state-ended").textContent).toContain(`Ended · ${want("ended")}`);
   });

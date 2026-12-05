@@ -4,7 +4,10 @@
  */
 import { call, liveBackend as hasBackend, pickPath, readOnlyBackend } from "./transport";
 import type { ProjectInfo } from "../../types/generated/ProjectInfo";
+import type { Page } from "../../types/generated/Page";
+import type { PageRequest } from "../../types/generated/PageRequest";
 import { previewHooks } from "../preview-hooks";
+import { previewPage } from "../preview-page";
 
 /** Tracked projects — the juggling anchor (which instance is on each directory). */
 export async function projectsList(): Promise<ProjectInfo[]> {
@@ -16,6 +19,20 @@ export async function projectsList(): Promise<ProjectInfo[]> {
     return structuredClone(previewHooks().fixtures.MOCK_PROJECTS);
   }
   return call("projects_list");
+}
+
+/** 0.5.5 J20 (W20): a page of the projects not forgotten, the most
+ * recently worked first, those whose name or folder holds `words`. */
+export async function projectsPage(words: string | null, page: PageRequest): Promise<Page<ProjectInfo>> {
+  if (!hasBackend) {
+    const needle = (words ?? "").trim().toLowerCase();
+    const worked = (project: ProjectInfo) => project.history_last_used_ms ?? project.last_activity_ms ?? 0;
+    const rows = structuredClone(previewHooks().fixtures.MOCK_PROJECTS)
+      .filter((project) => project.forgotten !== true && (!needle || project.name.toLowerCase().includes(needle) || project.root.toLowerCase().includes(needle)))
+      .sort((a, b) => worked(b) - worked(a) || a.id.localeCompare(b.id));
+    return previewPage(rows, page, "p");
+  }
+  return call("projects_page", { words, page });
 }
 
 

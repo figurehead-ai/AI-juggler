@@ -33,6 +33,15 @@ Leak list (grows as runs show more): place, instance, harness, provider, recipe,
 - **First run (M1, D1, R1) and other native windows** (the main session's ruling, 2026-11-06): the lab bridge doesn't serve first run's scan or in-place import, and isn't widened for it. These flows run on the release candidate's real AI Juggler Dev window, started with `HOME` set to a lab whose tools' folders are made-up fixtures (no keychain there), driven by `osascript` and `screencapture` on that process's pid only. Testers get a click-and-screenshot tool for that one window; where that's impractical, the Builder walks them as a scripted persona walk on the same sheet and protocol, and the report says so. The Floor's 3D window is the same kind of step. The lab is torn down after.
 - **What an agent can't drive** is said, not skipped: the installer, macOS permission prompts, the menu bar, notifications. The maintainer's calibration runs cover those, and the report lists them as not walked by an agent.
 
+## Dev in front: the maintainer's one click (0.5.5 J13)
+
+A lab walk drives AI Juggler Dev's window, and every walker keystroke passes the frontmost-and-topmost check, so Dev must be in front. With the maintainer at the Mac it never was in 0.5.4's LAB1a, and bringing it forward from a script (`AIJ_DRIVE_MAY_ACTIVATE`) is refused by the permission classifier. So a walk plans for it:
+
+- **One click per Dev launch, by the maintainer** (the 0.5.5 plan's M8). After each launch the walker says in one line which window to click ("AI Juggler Dev, pid N, on lab <ID>: please click its window once") and asks nothing else.
+- **Poll every 60 s** for Dev frontmost (its pid, never its name: the installed app has the same process name), and go on by itself the moment it is.
+- **Report after 10 minutes** without it: to the coordinator, with the step it waits at; then keep polling. Steps that don't need the window (reads, captures of files, the next lab's seed) go on meanwhile.
+- **Never wait silently** and never work around it: no `AIJ_DRIVE_MAY_ACTIVATE`, no `osascript activate`, no clicking the maintainer's other windows. A keystroke that finds another app in front is not sent (the guard), and the step waits.
+
 ## Never, in any walk or persona run
 
 No connectors, no artifacts, no Docs, no sharing: a tester, a driver and every session it starts use the app, the lab's own folders and the pool's own tools only, never a claude.ai connector, an artifact, Docs or any way of sharing outside AI Juggler. Every brief says so, and every prompt that asks a session to message or share names the pool's tool (`send_message`, `share_doc`). The Lab App's sessions run with claude.ai's connectors off ([7b sheet](0.4-walks/7b-live-claude.md)). The rc5 walk's P8 scout made a private artifact on the maintainer's account; this rule is why.

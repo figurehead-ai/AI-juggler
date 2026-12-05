@@ -110,8 +110,10 @@ fn upgrading_from_messages_keeps_a_copy_and_everything_as_it_was() {
     // session to lead, AJ-E3011) and v54 (the memory store) and v55 (each
     // App's own Account, AJ-E3210) and v56 (Bot's world model, AJ-E3832)
     // and v57 (the scheduler's table, AJ-E2027) and v58 (the feed's
-    // measured times and counts, AJ-E3704) came after E19's tables.
-    assert_eq!(Storage::schema_version(), 58);
+    // measured times and counts, AJ-E3704) and v59 (Bot's runs, AJ-E3836)
+    // and v60 (Bot's reports and observations, ADR-0042) and v61 (limit
+    // hits linked to no Account, D-171) came after E19's tables.
+    assert_eq!(Storage::schema_version(), 61);
     let copies = pre_migration_copies(&db);
     assert_eq!(copies[0].0, 34);
     assert_eq!(tables(&copies[0].1), before);

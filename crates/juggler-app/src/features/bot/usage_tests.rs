@@ -108,7 +108,13 @@ fn usage_is_read_from_every_window() {
             .iter()
             .map(|r| r.title.as_str())
             .collect::<Vec<_>>(),
-        ["work", "personal"]
+        ["work", "personal", "team-a"]
+    );
+    // J22's second read: an Account without the window asked says so.
+    assert!(
+        said(&weekly).contains(&"\u{201c}team-a\u{201d} has no weekly window tracked."),
+        "{:?}",
+        said(&weekly)
     );
     let five = account_usage(
         Usage::Resets(Some("five_hour")),
@@ -121,8 +127,9 @@ fn usage_is_read_from_every_window() {
             .iter()
             .map(|r| r.title.as_str())
             .collect::<Vec<_>>(),
-        ["team-a", "work"]
+        ["team-a", "work", "personal"]
     );
+    assert!(said(&five).contains(&"\u{201c}personal\u{201d} has no five-hour window tracked."));
 }
 
 #[test]
@@ -159,6 +166,11 @@ fn only_what_code_found_is_shown() {
         "\u{201c}work\u{201d} is out of usage.",
         "\u{201c}work\u{201d} is out of usage; its weekly window resets on Tuesday at 7:00 PM.",
         "Your \u{201c}work\u{201d} account has used 100 % of its weekly window.",
+        // The note's closing quote echoed after the end is taken off, and
+        // a mark naming a row the draft didn't list is a cite.
+        "\u{201c}work\u{201d} is out of usage.\u{201d}.",
+        "\u{201c}work\u{201d} is out of usage.\u{201d}, ",
+        "\u{201c}work\u{201d} is out of usage. (record 1)",
     ] {
         let checked = check(
             &[part(good, &[])],
@@ -177,6 +189,8 @@ fn only_what_code_found_is_shown() {
         "\u{201c}work\u{201d} is not out of usage.",
         "\u{201c}work\u{201d} has the most room.",
         "All your accounts are out of usage.",
+        // 0.5.5's round: a stray quote inside is never shown.
+        "\u{201c}work\u{201d} is \u{201d}out of usage.",
     ] {
         assert!(
             check(

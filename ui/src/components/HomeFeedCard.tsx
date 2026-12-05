@@ -1,15 +1,22 @@
 /**
- * D-118, AJ-E3713 — one post of Home's feed, as the approved story-feed
- * mock draws it (`AIJuggler-design-refs/story-feed`), calm (round 2): a
- * surface on the canvas, no border, no shadow (PAT-SURF-1, -2).
+ * D-118, AJ-E3713 — one post of Home's feed. 0.5.5 (D-169), X-style, as
+ * the approved mock draws it (`feed-x-reports-055/1-home-feed`): no panel
+ * behind it, the feed column is the reading surface and a thin rule ends
+ * each post (PAT-SURF-9); hover is one fill step.
  *
- *   [icon]  Claude app · work-max · 9 min
- *           work-max finished [Release checks] in web-app in 42 min.
- *           ┌ an attachment: a switch's before → after, the agent's
- *           └ reply quoted, the room an Account has left
- *           │ ↳ 2 min later · [Login refactor] finished.
- *           ─────────────────────────────────────────────────
+ *   [logo]  Release checks · Claude app · Work Max · web-app · 9 min
+ *           Finished in 42 min. Rewrote the redirect; Login refactor …
+ *           │ an attachment: the agent's reply quoted (a left rule), the
+ *           │ files changed, a switch's before → after, an Account's room
+ *           │ ↳ 2 min later · Login refactor finished.
  *           ↑  ↓  ⏰  +  💬                              ↗ Open
+ *           ───────────────────────────────────────────────── (the rule)
+ *
+ * The head is "name · app · project · time" (`lib/feed-post-head`): the
+ * session's name first when the story leads with it, else the author.
+ * Names in the words are plain links. Each post is one self-contained row
+ * (its look never depends on a neighbour), so a windowed list can draw
+ * any slice of the feed.
  *
  * The author is the App's own icon (read at run time) or AI Juggler's
  * mark for its own posts. The story is `lib/feed-story`'s, its things
@@ -18,18 +25,20 @@
  * its things in place. The unread dot (6 px, ink-2, never the accent)
  * clears once it's read.
  */
-import { memo, useState, type JSX, type ReactNode } from "react";
-import { HomeFeedDigest } from "./HomeFeedDigest";
+import { memo, useState, type JSX } from "react";
+import { ownPost } from "./HomeFeedOwnPost";
 import { PrActions } from "./HomeFeedShipped";
 import { POST, PostAttachment, PostAvatar, PostThread, Story } from "./HomeFeedParts";
 import { GestureBar, WhyPanel } from "./HomeFeedGestures";
-import { AiTag, TurnReview } from "./TurnReview";
+import { TurnReview } from "./TurnReview";
 import { FeedSummary } from "./FeedSummary";
 import { exactWhen, feedWhen, rollupSentence, said, sentence } from "../lib/feed-words";
 import { attachmentOf, changesOf, excerptOf, postAuthor, story, type Attachment, type PostAuthor, type StoryPart } from "../lib/feed-story";
 import { stateOf, threadOf, type FeedCard, type FeedThing } from "../lib/feed-rollup";
-import { isTurnPost, ROLLUP_NAMED, rollupStory, threadStory, turnStory, type Told } from "../lib/feed-standup";
-import { needWord, type RailItem } from "../lib/rail-items";
+import { isTurnPost, limitOnly, ROLLUP_NAMED, rollupStory, statusOf, threadStory, turnStory, type Told } from "../lib/feed-standup";
+import { LimitChoices } from "./HomeFeedLimit";
+import type { RailItem } from "../lib/rail-items";
+import { postHead } from "../lib/feed-post-head";
 import type { FeedItemInfo } from "../lib/ipc/feed";
 import type { ReviewAsk } from "../lib/ipc/turn-review";
 import { useAiJob } from "../lib/ai-availability";
@@ -46,6 +55,11 @@ export interface CardActions {
   /** The rail's row for a session it lists, live or ended (a digest's
    * lines name each as the rail does, in its state now: 0.5.2 G21). */
   sessionOf?: (sessionId: string) => RailItem | null;
+  /** 0.5.5 J18: the reader chose to wait for a limit's reset: the post
+   * is read (its dot clears). */
+  waited?: (item: FeedItemInfo) => void;
+  /** ADR-0042 §5.3: the feed shows All (a report's gap line). */
+  showAll?: () => void;
 }
 
 /** The kinds that are a session's ending (Home's e archives one). */
@@ -77,11 +91,13 @@ function asStory(parts: ReturnType<typeof sentence>, author: PostAuthor): StoryP
   return /^[a-z]/.test(first) ? [{ text: `${author.name} ` }, ...told] : told;
 }
 
-/** The calm line: the author in bold, its profile, when (the exact
- * time in its name). */
-function Who({ id, author, at, when, unread, meta }: { id: string; author: PostAuthor; at: number; when: string; unread: boolean; meta?: ReactNode }): JSX.Element {
+/** The head, "name · app · project · time" (D-169): the thing's name in
+ * bold when the story led with it (it opens the thing), then the App and
+ * its profile and place, muted; else the author in bold. The time faint,
+ * its exact time in its name. */
+function Who({ id, author, name, onOpen, at, when, unread, where }: { id: string; author: PostAuthor; name: string | null; onOpen: () => void; at: number; when: string; unread: boolean; where: string | null }): JSX.Element {
   return (
-    <p className="flex min-w-0 items-start gap-1.5 text-meta text-muted">
+    <p className="flex min-w-0 items-start gap-1.5 text-body text-muted">
       {/* 0.5.3 H18: at 390 px the meta ran over the time, then (clipped)
           lost its words. Its parts wrap as wholes on `.meta-line` (the
           rail's and Your apps' pattern: the "·" a wrapped part would start
@@ -89,13 +105,20 @@ function Who({ id, author, at, when, unread, meta }: { id: string; author: PostA
           spoken name keeps its separators (sr-only). */}
       <span id={`${id}-who`} className="block min-w-0 flex-1 overflow-hidden">
         <span className="meta-line items-baseline">
-          <b className="shrink-0 whitespace-nowrap font-semibold text-ink">{author.name}</b>
+          {name ? (
+            <button type="button" title={name} onClick={onOpen} className="max-w-full truncate rounded text-left font-semibold text-ink outline-none hover:underline focus-visible:ring-1 focus-visible:ring-accent/60" data-testid="feed-head-name">
+              {name}
+            </button>
+          ) : (
+            <b className="shrink-0 whitespace-nowrap font-semibold text-ink">{author.name}</b>
+          )}
+          {name && <span className="min-w-0 max-w-full truncate" data-testid="feed-head-app"><span className="sr-only">, </span>{author.name}</span>}
           {author.place && <span className="min-w-0 max-w-full truncate"><span className="sr-only">, </span>{author.place}</span>}
-          {meta}
+          {where && <span className="min-w-0 max-w-full truncate" data-testid="feed-meta-where"><span className="sr-only">, </span>{where}</span>}
         </span>
         {unread && <span className="sr-only">, unread</span>}
       </span>
-      <time className="shrink-0" dateTime={new Date(at).toISOString()} title={exactWhen(at)} aria-label={exactWhen(at)}>· {when}</time>
+      <time className="shrink-0 text-faint" dateTime={new Date(at).toISOString()} title={exactWhen(at)} aria-label={exactWhen(at)}>· {when}</time>
     </p>
   );
 }
@@ -110,36 +133,22 @@ function viewOf(card: FeedCard, post: FeedItemInfo, follow: readonly FeedItemInf
   return { parts, meta: told?.meta ?? null, rest: told?.rest ?? [], single: told !== null && (follow?.length ?? 0) === 0 };
 }
 
+/** D-169: the post's head (`lib/feed-post-head`): one session's or
+ * conversation's post leads with its name when its story did. */
+function headOf(card: FeedCard, post: FeedItemInfo, view: { parts: StoryPart[]; meta: string | null; single: boolean }): ReturnType<typeof postHead> {
+  return postHead(view.parts, view.meta, !card.rolled && (view.single || Boolean(post.target.session_id ?? post.target.conversation_id)));
+}
+
 /** A post's sentence: its story, or (AJ-E3705 Part B, D-157) the AI
- * summary's line in its lead's place, tagged AI, then the facts and the
- * status, which stay code's. */
+ * summary's line in its lead's place (D-172: no AI tag), then the facts
+ * and the status, which stay code's. */
 function Sentence({ parts, ai, single, rest, onOpen, onPool, onItem }: { parts: readonly StoryPart[]; ai: string | null; single: boolean; rest: readonly StoryPart[]; onOpen: () => void; onPool: () => void; onItem: (item: FeedItemInfo) => void }): JSX.Element {
   if (ai === null || !single) return <Story parts={parts} onOpen={onOpen} onPool={onPool} onItem={onItem} />;
   return (
     <>
-      <AiTag /> <span data-testid="feed-summary-line">{ai}</span>
+      <span data-testid="feed-summary-line">{ai}</span>
       {/[.!?…”]$/u.test(ai) ? "" : "."}
       <Story parts={rest} onOpen={onOpen} onPool={onPool} />
-    </>
-  );
-}
-
-/** The meta line's place and, when the lead said the title, the
- * title's chip ("· api · Date parser"). */
-function Meta({ post, title, onOpen }: { post: FeedItemInfo; title: string | null; onOpen: () => void }): JSX.Element | null {
-  const where = whereOf(post);
-  if (!where && !title) return null;
-  return (
-    <>
-      {where && <span className="min-w-0 max-w-full truncate" data-testid="feed-meta-where"><span className="sr-only">, </span>{where}</span>}
-      {title && (
-        <span className="min-w-0 max-w-full">
-          <span className="sr-only">, </span>
-          <button type="button" title={title} onClick={onOpen} className="max-w-full truncate rounded-md bg-accent-soft px-1.5 text-left align-baseline font-semibold text-accent-hi outline-none hover:bg-accent/20 focus-visible:ring-1 focus-visible:ring-accent/60" data-testid="feed-meta-title">
-            {title}
-          </button>
-        </span>
-      )}
     </>
   );
 }
@@ -167,6 +176,9 @@ function reviewAskOf(card: Pick<FeedCard, "rolled">, post: FeedItemInfo, covers:
   const provider = post.author.provider;
   const seen = post.author.turn_ends ?? !post.author.desktop;
   if (card.rolled || !TURN_ENDS.has(post.kind) || !provider || !seen || !covers?.includes(provider)) return null;
+  // 0.5.5 J18: a turn its tool stopped at a limit before it did anything
+  // has nothing to review or summarise: its post says the stop.
+  if (limitOnly(post)) return null;
   const { session_id, account_id, conversation_id } = post.target;
   if (!session_id && !(account_id && conversation_id)) return null;
   return { session_id, account_id, conversation_id, until_ms: post.at_ms, ended: post.kind };
@@ -254,9 +266,11 @@ function excerptOfCard(card: FeedCard, post: FeedItemInfo, view: { parts: StoryP
 }
 
 /** A post's own action before Open: Mark reviewed on a finished
- * session's, a pull request card's link and look-up (AJ-E3706). */
+ * session's, a pull request card's link and look-up (AJ-E3706); a turn
+ * stopped at a limit, its choices (0.5.5 J18). */
 function extraOf(card: FeedCard, finished: string | null, actions: CardActions): JSX.Element | null {
   const item = card.head;
+  if (!card.rolled && item.level >= 2 && isTurnPost(item) && statusOf(item) === "limit") return <LimitChoices item={item} actions={actions} />;
   if (finished) return <Review sessionId={finished} subject={item.subject} onReview={actions.review} />;
   return !card.rolled && item.kind === "pr" ? <PrActions item={item} /> : null;
 }
@@ -274,6 +288,8 @@ interface HomeFeedCardProps {
   /** Its why was closed: the lean now acts on it too (0.5.2 G24: a
    * "less" post folds, a "more" one rises). */
   onSettled?: (key: string) => void;
+  /** J20: its row's key in the feed's window. */
+  rowKey?: string;
 }
 
 /** AJ-E805 R3 (idle CPU): a post draws again only when what it shows can
@@ -285,29 +301,25 @@ interface HomeFeedCardProps {
 function samePost(a: HomeFeedCardProps, b: HomeFeedCardProps): boolean {
   if (a.card.head.kind === "agent_digest" || b.card.head.kind === "agent_digest") return false;
   return a.card === b.card && a.pos === b.pos && a.now === b.now && a.unread === b.unread && a.fresh === b.fresh
-    && a.actions === b.actions && a.onLeaned === b.onLeaned && a.onSettled === b.onSettled;
+    && a.actions === b.actions && a.onLeaned === b.onLeaned && a.onSettled === b.onSettled && a.rowKey === b.rowKey;
 }
 
-export const HomeFeedCard = memo(function HomeFeedCard({ card, pos, now, unread, fresh, actions, onLeaned, onSettled }: HomeFeedCardProps): JSX.Element {
+export const HomeFeedCard = memo(function HomeFeedCard({ card, pos, now, unread, fresh, actions, onLeaned, onSettled, rowKey }: HomeFeedCardProps): JSX.Element {
   const [why, setWhy] = useState(false);
   const [allThread, setAllThread] = useState(false);
   const [ai, setAi] = useState<string | null>(null);
   // H16: profiles in the rail's words ("Work Max"), from the remembered places.
   const places = useKnownPlaces();
   const item = card.head;
-  // AJ-E3712: the agent digest, its own post: a line per session.
-  if (item.kind === "agent_digest" && item.digest) {
-    const live = (sessionId: string) => {
-      const row = actions.sessionOf?.(sessionId);
-      return row ? { name: row.title, state: needWord(row) } : null;
-    };
-    return <HomeFeedDigest item={item} digest={item.digest} when={feedWhen(item.at_ms, now)} pos={pos} live={live} onOpen={(sessionId) => void actions.open({ ...item, target: { ...item.target, session_id: sessionId } })} />;
-  }
+  // AJ-E3712's digest and ADR-0042's Bot report are their own posts.
+  const own = ownPost(item, actions, now, pos, rowKey);
+  if (own) return own;
   const id = `feed-${item.id.replace(/[^a-zA-Z0-9_-]/g, "_")}`;
   const thread = card.rolled ? null : threadOf(card.things[0]!);
   const post = thread?.post ?? item;
   const author = postAuthor(post, places);
   const view = viewOf(card, post, thread?.follow, author, now);
+  const head = headOf(card, post, view);
   const attachment = attachmentOfCard(card, post, thread?.follow);
   const excerpt = excerptOfCard(card, post, view, ai);
   const open = () => void actions.open(item);
@@ -320,6 +332,7 @@ export const HomeFeedCard = memo(function HomeFeedCard({ card, pos, now, unread,
       aria-posinset={pos}
       aria-setsize={-1}
       tabIndex={-1}
+      data-row-key={rowKey}
       data-feed-item
       data-home-item
       data-session-id={card.rolled ? undefined : (item.target.session_id ?? undefined)}
@@ -335,9 +348,9 @@ export const HomeFeedCard = memo(function HomeFeedCard({ card, pos, now, unread,
       {unread && <span aria-hidden="true" className="absolute left-1.5 top-5 size-1.5 rounded-full bg-ink-2" data-testid="feed-unread" />}
       <PostAvatar item={post} author={author} />
       <div className="min-w-0">
-        <Who id={id} author={author} at={post.at_ms} when={when} unread={unread} meta={<Meta post={post} title={view.meta} onOpen={open} />} />
-        <p id={`${id}-what`} className="mb-2 mt-[3px] text-body leading-normal text-ink" data-testid="feed-sentence">
-          <Sentence parts={view.parts} ai={ai} single={view.single} rest={view.rest} onOpen={open} onPool={() => void actions.open(poolOf(post))} onItem={(one) => void actions.open(one)} />
+        <Who id={id} author={author} name={head.name} onOpen={open} at={post.at_ms} when={when} unread={unread} where={whereOf(post)} />
+        <p id={`${id}-what`} className="mb-2 mt-0.5 text-body leading-normal text-ink-2" data-testid="feed-sentence">
+          <Sentence parts={head.parts} ai={ai} single={view.single} rest={view.rest} onOpen={open} onPool={() => void actions.open(poolOf(post))} onItem={(one) => void actions.open(one)} />
         </p>
         {/* AJ-E3707: the post's description, its quote and facts (its AI
             line, what it shows beside its words, its review). */}

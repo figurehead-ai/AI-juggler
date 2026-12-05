@@ -29,9 +29,9 @@ import { PaneSection, RowNote, SettingRow } from "./parts";
 import { IconDone } from "../../components/icons-menu";
 import { IconGitBranch } from "../../components/icons";
 
-/** "Claude app 5.11492.5 · moves checked". */
+/** "Claude app 5.11492.5 · moves ready" (D-168: what it is, never whether it was checked). */
 export function checkedWords(app: string, version: string | null, checked: boolean): string {
-  return `${app}${version ? ` ${version}` : ""} · ${checked ? "moves checked" : "not yet checked"}`;
+  return `${app}${version ? ` ${version}` : ""} · ${checked ? "moves ready" : "moves after an update"}`;
 }
 
 /** Names in words: "a", "a and b", "a, b and c". */
@@ -171,13 +171,13 @@ export function MovingSection(): JSX.Element | null {
     <PaneSection
       id="moving"
       title="Moving conversations"
-      footer="A move takes a conversation to another App with its history and its worktree. AI Juggler moves only on app versions it has checked, and checks that each worktree belongs to the App that holds its conversation."
+      footer="A move takes a conversation to another App with its history and its worktree. AI Juggler moves only on app versions it knows how to move, and checks that each worktree belongs to the App that holds its conversation."
     >
       {info.apps.map((app) => (
         <SettingRow
           key={app.app_id}
           title={checkedWords(app.app, app.version, app.checked)}
-          description={app.checked ? "Move and Repair are available." : "Move and Repair wait for an AI Juggler update that checks this version; Copy still works."}
+          description={app.checked ? "Move and Repair are available." : "Move and Repair come with an AI Juggler update for this version; Copy still works now."}
           icon={<AppIcon appId={app.app_id} name={app.app} size={24} />}
           testId={`moving-app-${app.app_id}`}
           // AJ-E3612 (D-117 L1): checked is a fact, its ✓ quiet in the
@@ -185,7 +185,7 @@ export function MovingSection(): JSX.Element | null {
           control={
             <Chip tone="neutral">
               {app.checked && <span aria-hidden="true" className="text-success">✓</span>}
-              {app.checked ? "Checked" : "Not yet"}
+              {app.checked ? "Ready" : "Not yet"}
             </Chip>
           }
         />

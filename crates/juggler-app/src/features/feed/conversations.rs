@@ -123,6 +123,7 @@ fn base(row: &ConversationInfo, turn_ends: bool, kind: &str, at_ms: i64) -> Feed
             ..NoticeTarget::default()
         },
         digest: None,
+        report: None,
     }
 }
 
@@ -156,7 +157,10 @@ pub fn item_of(row: &ConversationInfo, turn_ends: bool) -> Option<Placed> {
 }
 
 /// One of the conversation's turns that ended, as a `finished` item (an
-/// AI Juggler session's turn end is one too: a note, level 1).
+/// AI Juggler session's turn end is one too: a note, level 1). 0.5.5
+/// J18: the conversation's newest turn, stopped by its tool at a limit,
+/// waits on the user (level 2: switch, or wait for the reset); an older
+/// stop is history, a note.
 #[must_use]
 pub fn turn_item(row: &ConversationInfo, end: &TurnEnd) -> Placed {
     let key = FeedKey {
@@ -166,8 +170,9 @@ pub fn turn_item(row: &ConversationInfo, end: &TurnEnd) -> Placed {
     };
     let mut item = base(row, true, "finished", end.at_ms);
     item.id = format!("c:{}:{}:{}", row.account_id, row.id, end.offset);
-    item.level = 1;
-    item.rollup = Some(rollup("finished", row, 1));
+    let waits = end.last && end.facts.limit.is_some();
+    item.level = if waits { 2 } else { 1 };
+    item.rollup = Some(rollup("finished", row, item.level));
     item.facts.turn = Some(end.facts.clone());
     (key, item)
 }
@@ -319,5 +324,55 @@ pub fn read(
     items.retain(|(key, _)| before.is_none_or(|start| *key < start));
     items.sort_by_key(|(key, _)| std::cmp::Reverse(*key));
     items.truncate(limit);
+    with_runway(state, &mut items);
     Ok(Read { items, full })
+}
+
+/// 0.5.5 J18: a stop whose tool's record names no reset (Codex writes
+/// none beside its error, and its reading at the stop is empty) takes the
+/// Account's runway's, where the runway already has it: the window its
+/// newest reading at or before the stop (within the week) found used up,
+/// resetting after the stop (the later of the two when both are). Only
+/// a waiting stop (L2) is looked up; nothing is guessed.
+fn with_runway(state: &AppState, items: &mut [Placed]) {
+    let wanted = |item: &FeedItemInfo| {
+        item.level >= 2
+            && item
+                .facts
+                .turn
+                .as_ref()
+                .and_then(|turn| turn.limit.as_ref())
+                .is_some_and(|limit| limit.resets_at_ms.is_none())
+    };
+    if !items.iter().any(|(_, item)| wanted(item)) {
+        return;
+    }
+    let Ok(storage) = state.storage.lock() else {
+        return;
+    };
+    for (_, item) in items.iter_mut().filter(|(_, item)| wanted(item)) {
+        let stopped = item.at_ms;
+        let Some(account) = item.target.account_id.clone() else {
+            continue;
+        };
+        let Some(limit) = item
+            .facts
+            .turn
+            .as_mut()
+            .and_then(|turn| turn.limit.as_mut())
+        else {
+            continue;
+        };
+        // 0.5.5 J25: the one rule a paused session's reset is read by too.
+        let spent = crate::features::sessions::paused::runway_reset(
+            &storage,
+            &account,
+            limit.window.as_deref(),
+            stopped,
+        );
+        if let Some((kind, reset)) = spent {
+            limit.window = Some(kind.as_str().to_owned());
+            limit.resets_at_ms = Some(reset);
+        }
+    }
 }

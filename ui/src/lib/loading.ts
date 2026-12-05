@@ -126,7 +126,7 @@ export function useReadState<T>(
  * last read's cause (cleared with `setFailed(undefined)` on an answer),
  * `round` a count a read's effect depends on, so `retry` clears the
  * failure and reads again. */
-export function useRetry(): { failed: unknown; setFailed: (cause: unknown) => void; round: number; retry: () => void } {
+function useRetry(): { failed: unknown; setFailed: (cause: unknown) => void; round: number; retry: () => void } {
   const [failed, setFailed] = useState<unknown>(undefined);
   const [round, setRound] = useState(0);
   const retry = useCallback(() => {

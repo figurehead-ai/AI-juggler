@@ -355,6 +355,18 @@ impl TextBlock {
         }
     }
 
+    /// 0.5.5 J18: its last message's words are `words` (a message said
+    /// again right after: joined, it read twice).
+    fn ends_with(&self, words: &str) -> bool {
+        let words = words.trim();
+        !words.is_empty()
+            && (self.kept.trim() == words
+                || self
+                    .kept
+                    .strip_suffix(words)
+                    .is_some_and(|head| head.ends_with("\n\n")))
+    }
+
     fn push(&mut self, words: &str, max: usize) {
         if !self.kept.is_empty() {
             self.kept.push_str("\n\n");
@@ -433,6 +445,10 @@ pub struct FeedTurn {
     /// AJ-E3706: the pull requests the tool linked the session to while
     /// this turn ran (Claude Code's `pr-link` lines), each once.
     pub linked_prs: Vec<juggler_adapter::shipped::PullRequest>,
+    /// 0.5.5 J18: the tool stopped this agent turn at a limit (its own
+    /// record of it, read line by line), and nothing of the
+    /// model's came after: a stop with its window and reset, never words.
+    pub limit: Option<juggler_adapter::live::LimitHit>,
     /// The last message counted into `usage` (Claude Code repeats a
     /// message's usage on each of its lines: counted once, its latest).
     usage_last: Option<(Option<String>, TokenCounts)>,
@@ -454,6 +470,7 @@ impl FeedTurn {
             redacted: 0,
             usage: None,
             linked_prs: Vec::new(),
+            limit: None,
             usage_last: None,
             bytes: 0,
         }
@@ -534,10 +551,15 @@ pub struct Limits {
     pub bytes: usize,
 }
 
+impl Limits {
+    /// The turns a log keeps unless told otherwise.
+    pub const DEFAULT_TURNS: usize = 300;
+}
+
 impl Default for Limits {
     fn default() -> Self {
         Self {
-            turns: 300,
+            turns: Self::DEFAULT_TURNS,
             bytes: 4 * 1024 * 1024,
         }
     }
@@ -592,6 +614,9 @@ pub struct TurnLog {
     /// AJ-E3706: the pull requests a `pr-link` line named so far (the
     /// tool writes a link more than once: told once).
     linked: HashSet<String>,
+    /// 0.5.5 J18: the limit the last reading found used up (a rollout's
+    /// `token_count`), for a stop whose record names none.
+    spent: Option<juggler_adapter::live::LimitHit>,
 }
 
 impl std::fmt::Debug for TurnLog {
@@ -758,14 +783,76 @@ impl TurnLog {
             Said::Nothing => {}
             Said::Model(model) => self.model = Some(model),
             Said::Message(message) => self.message(at, end, message),
-            Said::Usage(usage) => self.usage(usage),
+            Said::Usage { usage, spent } => {
+                if let Some(usage) = usage {
+                    self.usage(usage);
+                }
+                self.spent = spent;
+            }
             Said::Results { results, sidechain } => {
                 if !(sidechain && self.lines == Lines::Session) {
                     self.results(at, results);
                 }
             }
             Said::PrLink { pr, at_ms } => self.pr_link(pr, at_ms),
+            Said::Limit {
+                hit,
+                sidechain,
+                uuid,
+            } => {
+                if !(sidechain && self.lines == Lines::Session) {
+                    self.limit(at, end, hit, uuid.as_deref());
+                }
+            }
         }
+    }
+
+    /// 0.5.5 J18: the tool stopped the turn at a limit: the agent's turn
+    /// (a new one after the person's request) holds the stop. Another stop
+    /// before anything of the model's replaces it (each retry at the limit
+    /// writes one): said once, never as words.
+    fn limit(
+        &mut self,
+        at: u64,
+        end: u64,
+        mut hit: juggler_adapter::live::LimitHit,
+        uuid: Option<&str>,
+    ) {
+        if let Some(uuid) = uuid
+            && !self.first_sight(uuid)
+        {
+            return;
+        }
+        // A stop that names no window (Codex's) takes the reading's before it.
+        if hit.window.is_none()
+            && hit.resets_at_ms.is_none()
+            && let Some(spent) = self.spent
+        {
+            hit.window = spent.window;
+            hit.resets_at_ms = spent.resets_at_ms;
+        }
+        let new_turn = std::mem::take(&mut self.ended)
+            || self
+                .turns
+                .back()
+                .is_none_or(|last| last.speaker != Speaker::Assistant);
+        if new_turn {
+            if let Some(last) = self.turns.back() {
+                self.changed.insert(last.offset);
+            }
+            self.turns
+                .push_back(FeedTurn::starting(Speaker::Assistant, at, end));
+        }
+        let Some(turn) = self.turns.back_mut() else {
+            return;
+        };
+        turn.end = end;
+        if hit.at_ms > 0 {
+            turn.at_ms = Some(hit.at_ms);
+        }
+        turn.limit = Some(hit);
+        self.thinking = false;
+        self.touched_last();
     }
 
     /// AJ-E3706: a pull request the tool linked the session to, kept on
@@ -854,12 +941,20 @@ impl TurnLog {
                 self.changed.insert(last.offset);
             }
             self.turns.push_back(FeedTurn::starting(speaker, at, end));
+            // J18: a reading from before the person's request is the last turn's.
+            if speaker == Speaker::You {
+                self.spent = None;
+            }
         }
         let Some(turn) = self.turns.back_mut() else {
             return;
         };
         turn.end = end;
         turn.at_ms = at_ms.or(turn.at_ms);
+        // J18: the model wrote after a stop: the turn carried on.
+        if speaker == Speaker::Assistant {
+            turn.limit = None;
+        }
         if model.is_some() {
             turn.model = model;
         }
@@ -1110,6 +1205,11 @@ fn push_text(turn: &mut FeedTurn, text: &str, thought: bool, said: &Origin) {
     if let Some(Block::Text(last)) = turn.blocks.last_mut()
         && last.final_answer == said.final_answer
     {
+        // 0.5.5 J18: the same words again, right after (a retry's), once.
+        if last.ends_with(text) {
+            last.at_ms = said.at_ms.or(last.at_ms);
+            return;
+        }
         last.push(text, BLOCK_CHARS);
         last.at_ms = said.at_ms.or(last.at_ms);
         return;
@@ -1263,12 +1363,17 @@ pub fn stored_feed_turns(
     read.turns
         .iter()
         .map(|turn| {
-            let parts: Vec<Part> = turn
+            // 0.5.5 J18: a stop is the turn's state, never a part drawn.
+            let stored: Vec<&StoredPart> = turn
                 .parts
                 .iter()
-                .map(|part| match part {
-                    StoredPart::Words(text) => Part::Text(text.clone()),
-                    StoredPart::Call(call) => Part::Call(Call {
+                .filter(|part| !matches!(part, StoredPart::Limit(_)))
+                .collect();
+            let parts: Vec<Part> = stored
+                .iter()
+                .filter_map(|part| match part {
+                    StoredPart::Words(text) => Some(Part::Text(text.clone())),
+                    StoredPart::Call(call) => Some(Part::Call(Call {
                         line: call.line.clone(),
                         tool: call.tool.clone(),
                         call_id: None,
@@ -1286,7 +1391,8 @@ pub fn stored_feed_turns(
                         detail: None,
                         plan: None,
                         images: Vec::new(),
-                    }),
+                    })),
+                    StoredPart::Limit(_) => None,
                 })
                 .collect();
             let (parts, redacted) = log.scrubbed(parts);
@@ -1306,7 +1412,11 @@ pub fn stored_feed_turns(
                 at_ms: turn.at_ms,
                 final_answer: false,
             };
-            for (part, stored) in parts.into_iter().zip(&turn.parts) {
+            out.limit = match turn.parts.last() {
+                Some(StoredPart::Limit(hit)) => Some(*hit),
+                _ => None,
+            };
+            for (part, stored) in parts.into_iter().zip(stored) {
                 match (part, stored) {
                     (Part::Text(text), _) => push_text(&mut out, &text, false, &said),
                     (Part::Call(call), StoredPart::Call(stored)) => {
@@ -1383,3 +1493,7 @@ mod tests;
 #[cfg(test)]
 #[path = "conversation_feed_shipped_tests.rs"]
 mod shipped_tests;
+
+#[cfg(test)]
+#[path = "conversation_feed_limit_tests.rs"]
+mod limit_tests;

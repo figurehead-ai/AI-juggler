@@ -1,7 +1,7 @@
 /**
- * AJ-E3812 — Other tested models: one card per model this Mac can run
+ * AJ-E3812 — Other models: one card per model this Mac can run
  * (D-127), smallest first. The facts first (download, the Mac it needs,
- * speed on our test Mac), then each job it handles with its verdict in
+ * speed), then each job it handles with its verdict in
  * words and the list's line, the jobs not yet folded into one line, at
  * most one tag, its licence, and Download with its size. Short of free
  * disk, the card stays and says what it needs, its Download held.
@@ -15,7 +15,7 @@ import type { AiJob } from "../../../lib/ipc/ai";
 import type { CatalogModel, ModelsCatalog } from "../../../lib/ipc/models";
 import { trustOpen } from "../../../lib/ipc/trust";
 import { IconDisk, IconDownload, IconLock, IconOffline } from "./model-icons";
-import { CARD, HonestyLine, ModelJobRow, ModelFacts, ModelTile, ModelsSection } from "./ModelParts";
+import { CARD, ModelJobRow, ModelFacts, ModelTile, ModelsSection } from "./ModelParts";
 import { jobsOf, type ModelTag } from "./models-view";
 import { DISK, DOWNLOAD, JOB_NAMES, OTHERS, listWords } from "./models-words";
 
@@ -159,7 +159,6 @@ export function OthersSection({
       ) : (
         <Unread builtIn={catalog.models.some((model) => model.built_in)} />
       )}
-      {catalog.listed && <HonestyLine />}
     </ModelsSection>
   );
 }

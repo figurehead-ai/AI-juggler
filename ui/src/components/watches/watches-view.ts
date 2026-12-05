@@ -203,7 +203,7 @@ export function targetBook(sources: TargetSources): Map<string, TargetOption> {
 
 export const KIND_ORDER: readonly Exclude<WatchTarget["kind"], "any">[] = ["session", "app", "project", "pool", "account"];
 
-/** The picker's lists: Open now (open sessions, newest first), Recent
+/** The picker's lists: Running (running sessions, newest first), Recent
  * (the current project and the account in use), and All
  * by kind with counts. With `query`, one list of what matches. */
 export function pickerLists(book: Map<string, TargetOption>, query: string): { openNow: TargetOption[]; recent: TargetOption[]; counts: Record<WatchTarget["kind"], number>; matches: TargetOption[] | null } {

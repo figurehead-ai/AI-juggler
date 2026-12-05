@@ -32,8 +32,8 @@ type Kind = BotRowInfo["kind"];
 const ORDER: BotState[] = ["asks_you", "stuck", "limit", "failed", "blocked", "in_review", "working", "idle", "finished", "done", "ended", "ready", "todo", "cancelled"];
 
 const NOUN: Record<BotLang, Record<Kind, [string, string]>> = {
-  en: { session: ["session", "sessions"], task: ["task", "tasks"], account: ["account", "accounts"], memory: ["memory", "memories"], feed_item: ["post", "posts"], pool: ["pool", "pools"] },
-  de: { session: ["Sitzung", "Sitzungen"], task: ["Aufgabe", "Aufgaben"], account: ["Konto", "Konten"], memory: ["Erinnerung", "Erinnerungen"], feed_item: ["Beitrag", "Beiträge"], pool: ["Pool", "Pools"] },
+  en: { session: ["session", "sessions"], task: ["task", "tasks"], account: ["account", "accounts"], memory: ["memory", "memories"], feed_item: ["post", "posts"], pool: ["pool", "pools"], app: ["App", "Apps"], project: ["project", "projects"] },
+  de: { session: ["Sitzung", "Sitzungen"], task: ["Aufgabe", "Aufgaben"], account: ["Konto", "Konten"], memory: ["Erinnerung", "Erinnerungen"], feed_item: ["Beitrag", "Beiträge"], pool: ["Pool", "Pools"], app: ["App", "Apps"], project: ["Projekt", "Projekte"] },
 };
 
 /** Each state's verb phrase, one and many. */
@@ -196,6 +196,10 @@ export function rowPlace(row: BotRowInfo): string {
   if (row.kind === "task") return ["Task", row.pool, row.holder].filter(Boolean).join(" · ");
   // AJ-E3832 G9: something the user told Bot, in their own words.
   if (row.kind === "memory") return row.about ? `What Bot remembers · your name for ${row.about}` : "What Bot remembers · your note";
+  // 0.5.5 J22: a pool, an App or a project a count named: its kind.
+  if (row.kind === "pool") return "Pool";
+  if (row.kind === "app") return "App";
+  if (row.kind === "project") return "Project";
   return ["Account", row.window === "weekly" ? "this week" : row.window === "five_hour" ? "5-hour window" : null].filter(Boolean).join(" · ");
 }
 
@@ -207,8 +211,36 @@ export function rowLabel(row: BotRowInfo, now: number): string {
   return [shown, gone || state, stateSub(row, now)].filter(Boolean).join(", ");
 }
 
+/** 0.5.5 J16, J21: what a count counted ("every account"), by its kind. */
+const COUNTED: Record<string, string> = {
+  accounts: "every account",
+  sessions: "every session",
+  tasks: "every task",
+  records: "every session and task",
+  apps: "every App",
+  projects: "every project",
+  pools: "every pool",
+  watches: "every watch",
+  reminders: "every reminder",
+  moves: "every move",
+  processes: "every process",
+  macs: "every paired computer",
+};
+
+/** "as of 10:42", or "as of yesterday 10:42" on another day. */
+function asOf(atMs: number, now: number): string {
+  const day = dayWords(atMs, now);
+  if (day === "Today") return `as of ${clock(atMs)}`;
+  return `as of ${day === "Yesterday" ? "yesterday" : day} ${clock(atMs)}`;
+}
+
 /** The words after "Looked at ·". */
 export function lookedWords(looked: BotLooked, atMs: number, now: number): string {
+  // 0.5.5 J16: a count says what it counted and as of when, never an age.
+  if (looked.reach === "counted") {
+    const what = looked.scope ? scopeWords(looked.scope, true) : (COUNTED[looked.counted ?? ""] ?? "every record");
+    return `${what} · ${asOf(atMs, now)}`;
+  }
   const when = now - atMs < 90_000 ? "just now" : agoWords(atMs, now);
   const scope = looked.scope;
   const memory = looked.memories > 0 ? `, and ${looked.memories === 1 ? "1 memory" : `${looked.memories} memories`}` : "";
@@ -223,6 +255,13 @@ export function lookedWords(looked: BotLooked, atMs: number, now: number): strin
       break;
     case "searched":
       return "sessions, tasks, pools and usage";
+    case "run": {
+      // ADR-0040 §10: the loop's own reads, counted by code.
+      const records = looked.records ?? 0;
+      const steps = looked.steps ?? 0;
+      what = `${records === 1 ? "1 record" : `${records} records`} in ${steps === 1 ? "1 step" : `${steps} steps`}`;
+      break;
+    }
     default:
       what = "every session, task and pool";
   }

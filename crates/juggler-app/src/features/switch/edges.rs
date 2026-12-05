@@ -128,6 +128,13 @@ pub(crate) fn record_edge_staged(
 )> {
     use juggler_core::model::{Epoch, EpochId, SwitchEdge, SwitchEdgeId};
 
+    // 0.5.5 smoke walk: the Work item is named after the session it starts
+    // from (the feed's "… carries on in …" line names it), never "Work".
+    let title = reference
+        .native_id
+        .as_deref()
+        .and_then(|id| crate::features::conversations::title_of(state, account_a.id.as_str(), id))
+        .unwrap_or_else(|| "A session".to_owned());
     let storage = lock_storage_arc(state)?;
     let graph = storage.switch_graph();
     let Some(project) = source.project.as_ref() else {
@@ -159,7 +166,7 @@ pub(crate) fn record_edge_staged(
     } else {
         // AJ-E1702: a session's first switch starts its own Work item, so
         // what hangs off it (a pool) follows this line of work only.
-        let work = graph.create_work(project, "Work")?;
+        let work = graph.create_work(project, &title)?;
         let from = Epoch {
             id: EpochId::new(format!("ep-{}", unique_suffix())),
             work: work.id.clone(),

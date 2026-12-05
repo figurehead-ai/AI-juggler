@@ -1,13 +1,13 @@
 /**
  * AJ-E3812 (D-131, D-126 rich mode) — Settings › AI › Models, to the
  * approved mock-up: one page, three groups in order — Recommended for
- * this Mac, Other tested models, Installed — then Each job uses. One
+ * this Mac, Other models, Installed — then Each job uses. One
  * answer first, the choices next, management last.
  *
- * AJ-E3823: while Apple's built-in AI is off, getting ready or couldn't
+ * AJ-E3823: while Apple's on-device model is off, getting ready or couldn't
  * be checked, the top group is the engine-setup guide (the same one as
  * "Set up Bot"): it takes the Recommended card's place, and the AI it
- * names leaves Other tested models, so nothing shows twice.
+ * names leaves Other models, so nothing shows twice.
  *
  * AJ-E3826: once a model is in use, the page opens on Bot's AI (which
  * model writes Bot's answers, whether it runs, today's use) and
@@ -34,7 +34,7 @@ import { IconChip, IconOffline } from "./model-icons";
 import { useModelActions, type ModelActions } from "./models-actions";
 import { absentJobs, fitRows, modelInUse, nameOf, others, recommended, tags, waitsForCheck, type ModelTag, type Recommended } from "./models-view";
 import { BotAiSection } from "./ModelsBotCard";
-import { HonestyLine, HowWeTest } from "./ModelParts";
+import { FiguresMean } from "./ModelParts";
 import { ApprovalDialog } from "./ModelsApproval";
 import { InstalledSection } from "./ModelsInstalled";
 import { JobsTable } from "./ModelsJobs";
@@ -85,7 +85,7 @@ function Head({ catalog }: { catalog: ModelsCatalog | null }): JSX.Element {
         </span>
         <h2 className="text-title text-ink">{PAGE.title}</h2>
         <p className="max-w-[62ch] text-meta text-muted">
-          {PAGE.lead} <HowWeTest />
+          {PAGE.lead} <FiguresMean />
         </p>
       </div>
       <MacStrip catalog={catalog} />
@@ -136,7 +136,6 @@ function RecommendedGroup({ catalog, read, installed, pick, act }: { catalog: Mo
         <NothingCard catalog={catalog} />
       )}
       {catalog.mac?.apple_ai === "off" && !pick?.model.built_in && <AppleTip onOpen={act.openAppleIntelligence} />}
-      {!catalog.listed && pick && <HonestyLine />}
     </RecommendedSection>
   );
 }

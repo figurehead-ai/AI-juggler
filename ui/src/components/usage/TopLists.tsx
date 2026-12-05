@@ -11,7 +11,7 @@ import { appOfConversation, appOfTool } from "../../lib/app-of";
 import { PagedList } from "../PagedList";
 import { useActionHost } from "../ItemMenu";
 import { useConversations } from "../../lib/conversations";
-import { usePagedList } from "../../lib/paged";
+import { useWindowedPages } from "../../lib/paged";
 import { usageHistorySessions, type UsageHistoryInfo, type UsageSessionInfo, type UsageShareInfo } from "../../lib/ipc/usageHistory";
 import { RANGES, type RangeId } from "../../lib/usage/range";
 import { appColor } from "../../lib/marks";
@@ -229,7 +229,7 @@ function AllSessions({ data, range, scope, projects, labels, total, onClose }: {
   const edges = data.edges_ms;
   const input = { edges_ms: edges, group_by: data.group_by, profile: scope.profile ?? null, project: scope.project ?? null, top: 0 };
   const key = `usage-sessions:${JSON.stringify([edges[0], edges[edges.length - 1], input.profile, input.project])}`;
-  const list = usePagedList(key, (request) => usageHistorySessions(input, request), { pageSize: 50 });
+  const list = useWindowedPages(key, (request) => usageHistorySessions(input, request), { pageSize: 50 });
   const spoken = RANGES.find((entry) => entry.id === range)?.spoken ?? "";
   return (
     <Modal title="Every session, by usage" subtitle={`${data.session_count} sessions in ${spoken}`} wide onClose={onClose} testId="all-sessions">

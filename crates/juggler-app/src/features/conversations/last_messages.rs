@@ -298,24 +298,12 @@ fn read_stored(path: &Path, ask: &Ask, lines: Lines) -> LastMessagesInfo {
         (None, Some(from)) => StoredWindow::From(from),
         (None, None) => StoredWindow::Last,
     };
-    let Some(read) = juggler_adapters::stored_turns::read(path, window) else {
+    // The feed's own store reader (AJ-E1620): following along, the turns
+    // from where it asked, the rest the next read's.
+    let Some(page) = super::feed::stored_page(path, window, max, lines) else {
         return LastMessagesInfo::without("unreadable");
     };
-    let mut turns = juggler_adapters::conversation_feed::stored_feed_turns(
-        &read,
-        &super::feed::template(lines),
-    );
-    let mut earlier = read.earlier;
-    if turns.len() > max {
-        if ask.from.is_some() {
-            // Following along: the turns from where it asked, the rest
-            // the next read's.
-            turns.truncate(max);
-        } else {
-            turns.drain(..turns.len() - max);
-            earlier = turns.first().map(|turn| turn.offset);
-        }
-    }
+    let (turns, earlier) = (page.turns, page.earlier);
     let generation = super::feed::generation_of(path, 0, 0);
     let last = turns.len().saturating_sub(1);
     let open = ask.before.is_none();

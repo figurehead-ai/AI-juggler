@@ -31,7 +31,11 @@ export function applyTerminalPrefs(
   refit?: () => void,
 ): void {
   if (term.options.fontSize !== prefs.terminal_font_size) term.options.fontSize = prefs.terminal_font_size;
-  if (term.options.scrollback !== prefs.terminal_scrollback_lines) term.options.scrollback = prefs.terminal_scrollback_lines;
+  // 0.5.5 J20: never past the setting's maximum (10,000 lines), whatever
+  // reached here (a value saved when the range went higher).
+  const [fewest, most] = SESSION_PREFS_RANGE.terminal_scrollback_lines;
+  const scrollback = Math.min(Math.max(prefs.terminal_scrollback_lines, fewest), most);
+  if (term.options.scrollback !== scrollback) term.options.scrollback = scrollback;
   try {
     refit?.();
   } catch {

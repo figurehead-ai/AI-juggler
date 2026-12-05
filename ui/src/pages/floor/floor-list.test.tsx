@@ -8,6 +8,7 @@
 import { act, cleanup, fireEvent, render, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { FloorList, floorColumns, floorRows, GLYPH, groups, summary, waitingFirst } from "./FloorList";
+import { waitingCount } from "./floor-list-model";
 import { forgetPaged } from "../../lib/paged";
 import { FloorPane } from "../../screens/settings/FloorPane";
 import { FloorButton } from "../../components/FloorButton";
@@ -50,10 +51,12 @@ describe("AJ-E3512 the Floor list", () => {
   it("groups by floor in the Floor's order, and sums it up", () => {
     const list = groups(SNAPSHOT, PLACES);
     expect(list.map((g) => [g.floor, g.apps.map((a) => a.id)])).toEqual([[0, ["a", "b"]], [1, ["c"]]]);
-    expect(summary(list, 0)).toBe("2 floors · 3 Apps · 1 session waiting");
-    // AJ-E2502: Needs you's one count leads, as Home and the bell say it
-    expect(summary(list, 4)).toBe("2 floors · 3 Apps · 4 need you · 1 session waiting");
-    expect(summary(list, 1)).toBe("2 floors · 3 Apps · 1 needs you · 1 session waiting");
+    // AJ-E2502: Needs you's one count, as Home and the bell say it; 0.5.5
+    // J10: the sessions waiting are the chip's count, not a second one here.
+    expect(summary(list, 0)).toBe("2 floors · 3 Apps");
+    expect(summary(list, 4)).toBe("2 floors · 3 Apps · 4 need you");
+    expect(summary(list, 1)).toBe("2 floors · 3 Apps · 1 needs you");
+    expect(waitingCount(list)).toBe(1);
     expect(GLYPH.asks).toBe("!");
     expect(waitingFirst(SNAPSHOT.apps[1]!.sessions.slice().reverse()).map((s) => s.key)).toEqual(["s1", "s2"]);
   });
@@ -288,7 +291,8 @@ describe("AJ-E3616 the Floor list, calm", () => {
     // the crash, the ask and the stuck one; not the note, not the parked one
     expect(chip.textContent).toBe("Waiting on you 3");
     expect(chip.querySelector("span")!.className).toContain("text-danger");
-    expect(view.getByTestId("floor-list-summary").textContent).toContain("3 sessions waiting");
+    // 0.5.5 J10: said once, by the chip; the head keeps Needs you's count.
+    expect(view.getByTestId("floor-list-summary").textContent).not.toContain("waiting");
     cleanup();
     forgetPaged();
     const calm = await shown(SNAPSHOT);

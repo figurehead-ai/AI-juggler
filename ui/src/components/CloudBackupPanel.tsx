@@ -7,7 +7,7 @@
  * to Backup & restore's dialog, so a cloud restore is confirmed exactly
  * like a local one.
  */
-import { useEffect, useState, type JSX } from "react";
+import { useCallback, useEffect, useState, type JSX } from "react";
 import { cloudBackupList, cloudBackupNow, cloudBackupPrepareRestore, cloudBackupSetSchedule, cloudBackupStatus } from "../lib/ipc/cloud-backup";
 import { errorText } from "../lib/bridge";
 import { vaultStatus } from "../lib/ipc/vault";
@@ -16,6 +16,8 @@ import type { CloudBackupStatusInfo } from "../types/generated/CloudBackupStatus
 import { byteSize } from "../lib/compact";
 import { Picker, PickRow, RowChip } from "./controls";
 import { Button } from "./primitives";
+import { WindowedList } from "./WindowedList";
+import { useWindowedPages, type PageRequest } from "../lib/paged";
 import { IconCloud, IconClock } from "./icons-menu";
 
 function ago(ms: number): string {
@@ -29,9 +31,11 @@ function ago(ms: number): string {
 
 export function CloudBackupPanel(): JSX.Element | null {
   const [status, setStatus] = useState<CloudBackupStatusInfo | null>(null);
-  const [busy, setBusy] = useState<"uploading" | "listing" | "opening" | null>(null);
+  const [busy, setBusy] = useState<"uploading" | "opening" | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [list, setList] = useState<CloudBackupInfo[] | null>(null);
+  // Restore from Cloud…'s list is open (its read counted, for a fresh one each time).
+  const [opened, setOpened] = useState(0);
+  const [listOpen, setListOpen] = useState(false);
   const [needsCode, setNeedsCode] = useState(false);
   const [code, setCode] = useState("");
   useEffect(() => {
@@ -51,23 +55,17 @@ export function CloudBackupPanel(): JSX.Element | null {
       setStatus(await cloudBackupStatus());
     }
   };
-  const openList = async () => {
-    setBusy("listing");
+  const openList = () => {
     setError(null);
-    try {
-      setList(await cloudBackupList());
-    } catch (cause) {
-      setError(errorText(cause));
-    } finally {
-      setBusy(null);
-    }
+    setOpened((n) => n + 1);
+    setListOpen(true);
   };
   const restore = async (row: CloudBackupInfo) => {
     setBusy("opening");
     setError(null);
     try {
       const plan = await cloudBackupPrepareRestore(row.id, needsCode ? code : null);
-      setList(null);
+      setListOpen(false);
       // The same confirm step as a local restore (Backup & restore).
       window.dispatchEvent(new CustomEvent("aij:restore-plan", { detail: plan }));
     } catch (cause) {
@@ -99,7 +97,7 @@ export function CloudBackupPanel(): JSX.Element | null {
                 : "No backup yet."}
           </span>
         </span>
-        <Button size="sm" variant="ghost" disabled={busy !== null} onClick={() => void openList()} data-testid="cloud-backup-restore">
+        <Button size="sm" variant="ghost" disabled={busy !== null} onClick={openList} data-testid="cloud-backup-restore">
           Restore from Cloud…
         </Button>
         <Button size="sm" variant="secondary" disabled={busy !== null} onClick={() => void backUp()} data-testid="cloud-backup-now">
@@ -127,52 +125,62 @@ export function CloudBackupPanel(): JSX.Element | null {
           {error}
         </p>
       )}
-      {list && (
-        <div className="flex flex-col gap-1.5 border-t border-hairline pt-2" data-testid="cloud-backup-list">
-          {list.length === 0 ? (
-            <p className="text-ink-2">No backups on Figurehead yet.</p>
-          ) : (
-            <>
-              {needsCode && (
-                <label className="flex flex-col gap-1 text-ink">
-                  This computer doesn't have your vault key yet — enter your recovery code
-                  <input autoCorrect="off" autoCapitalize="off"
-                    value={code}
-                    onChange={(event) => setCode(event.target.value)}
-                    className="rounded border border-hairline bg-canvas px-2 py-1 font-mono text-label text-ink"
-                    aria-label="Recovery code"
-                    data-testid="cloud-backup-code"
-                    autoComplete="off"
-                    spellCheck={false}
-                  />
-                </label>
-              )}
-              <ul className="flex flex-col gap-1">
-                {list.map((row) => (
-                  <li key={row.id} className="flex items-center gap-2" data-testid="cloud-backup-row">
-                    <span className="min-w-0 flex-1 truncate text-ink">
-                      {new Date(row.created_at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}
-                      <span className="text-muted">
-                        {" "}
-                        · {byteSize(row.size_bytes)} · {row.this_mac ? "this computer" : (row.label ?? "another computer")}
-                      </span>
-                    </span>
-                    <button
-                      type="button"
-                      disabled={busy !== null || (needsCode && code.trim().length < 20)}
-                      onClick={() => void restore(row)}
-                      className="rounded border border-hairline px-2 py-0.5 text-label text-ink disabled:text-muted"
-                      data-testid="cloud-backup-pick"
-                    >
-                      {busy === "opening" ? "Opening…" : "Restore…"}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-        </div>
-      )}
+      {listOpen && <CloudBackupList read={opened} busy={busy} needsCode={needsCode} code={code} onCode={setCode} onRestore={(row) => void restore(row)} />}
     </section>
+  );
+}
+
+/** Restore from Cloud…'s list: a page of backups at a time, the rows in
+ * view drawn (0.5.5 J20, U8). `read` names this opening (a fresh read). */
+function CloudBackupList({ read, busy, needsCode, code, onCode, onRestore }: { read: number; busy: string | null; needsCode: boolean; code: string; onCode: (code: string) => void; onRestore: (row: CloudBackupInfo) => void }): JSX.Element {
+  const fetchPage = useCallback((request: PageRequest) => cloudBackupList(request), []);
+  const list = useWindowedPages<CloudBackupInfo>(`cloud-backups:${read}`, fetchPage, { pageSize: 50, keyOf: (row) => row.id });
+  return (
+    <div className="flex flex-col gap-1.5 border-t border-hairline pt-2" data-testid="cloud-backup-list">
+      {needsCode && list.items.length > 0 && (
+        <label className="flex flex-col gap-1 text-ink">
+          This computer doesn't have your vault key yet — enter your recovery code
+          <input autoCorrect="off" autoCapitalize="off"
+            value={code}
+            onChange={(event) => onCode(event.target.value)}
+            className="rounded border border-hairline bg-canvas px-2 py-1 font-mono text-label text-ink"
+            aria-label="Recovery code"
+            data-testid="cloud-backup-code"
+            autoComplete="off"
+            spellCheck={false}
+          />
+        </label>
+      )}
+      <WindowedList
+        list={list}
+        keyOf={(row) => row.id}
+        label="Cloud backups"
+        empty={<p className="text-ink-2">No backups on Figurehead yet.</p>}
+        rowHeight={30}
+        maxHeight="min(20rem, 50vh)"
+        bare
+        testId="cloud-backup-rows"
+        renderRow={(row) => (
+          <div className="flex items-center gap-2 pb-1" data-testid="cloud-backup-row">
+            <span className="min-w-0 flex-1 truncate text-ink">
+              {new Date(row.created_at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}
+              <span className="text-muted">
+                {" "}
+                · {byteSize(row.size_bytes)} · {row.this_mac ? "this computer" : (row.label ?? "another computer")}
+              </span>
+            </span>
+            <button
+              type="button"
+              disabled={busy !== null || (needsCode && code.trim().length < 20)}
+              onClick={() => onRestore(row)}
+              className="rounded border border-hairline px-2 py-0.5 text-label text-ink disabled:text-muted"
+              data-testid="cloud-backup-pick"
+            >
+              {busy === "opening" ? "Opening…" : "Restore…"}
+            </button>
+          </div>
+        )}
+      />
+    </div>
   );
 }

@@ -64,7 +64,7 @@ const PAIRINGS = [
   { id: "app:claude-app:work-a", label: "Claude app · work-a", added: false, certain: true, tool: "claude-code", path: `${PROFILES}/work-a`, running: true,
     folder: { tool: "Claude Code", name: "work-a", path: "~/Library/Application Support/ClaudeCodeProfiles/work-a", by: "running", why: null } },
   { id: "app:claude-app:design", label: "Claude app · design", added: false, certain: false, tool: "claude-code", path: null, running: true,
-    folder: { tool: "Claude Code", name: null, path: null, by: null, why: "None of its sessions is open." } },
+    folder: { tool: "Claude Code", name: null, path: null, by: null, why: "None of its sessions is running." } },
 ];
 
 // AJ-E1545 (D-127): what the system says of the permissions this setup

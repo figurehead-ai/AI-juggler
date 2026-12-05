@@ -226,6 +226,79 @@ fn pass(state: &Arc<AppState>, fetcher: &Fetcher, registry: &Registry, run: Run)
     snapshot::install(snapshot)
 }
 
+/// AJ-E2022 V1 (J5): the app's own [`pass`] over a file carrying `compat`'s
+/// values, signed with a key made here and pinned for this call only, then
+/// served as the configuration host would: verified, merged, the compat
+/// gate and the snapshot put in effect as at run time. The key exists only
+/// in a test build; no build has a key or endpoint override.
+#[cfg(test)]
+pub(crate) fn pass_with_test_file(
+    state: &Arc<AppState>,
+    compat_values: serde_json::Value,
+) -> Arc<Snapshot> {
+    use base64::Engine as _;
+    use juggler_remote_config::publish::{self, Source, Stamp};
+    use juggler_remote_config::{
+        ConfigRequest, ConfigResponse, KeyRole, MemoryStore, NetworkError, PinnedKey, Transport,
+    };
+
+    /// The host, serving the one signed file.
+    struct Serves(Vec<u8>);
+    impl Transport for Serves {
+        fn get(&self, _: &ConfigRequest) -> Result<ConfigResponse, NetworkError> {
+            Ok(ConfigResponse {
+                status: 200,
+                etag: None,
+                body: self.0.clone(),
+            })
+        }
+    }
+
+    let registry = registry(&state.registry).unwrap();
+    let channel = facts(state, app_version()).channel;
+    let mut seed = [0u8; 32];
+    getrandom::fill(&mut seed).unwrap();
+    let key =
+        publish::signing_key(&base64::engine::general_purpose::STANDARD.encode(seed)).unwrap();
+    let ring = KeyRing::new(vec![
+        PinnedKey::new(
+            "rc-test-v1",
+            KeyRole::Current,
+            &key.verifying_key().to_bytes(),
+        )
+        .unwrap(),
+    ])
+    .unwrap();
+    let now = crate::commands::now_millis().max(0).unsigned_abs() / 1000;
+    let source = Source {
+        channel,
+        min_app: None,
+        max_app: None,
+        sections: [(
+            compat::SECTION.to_owned(),
+            serde_json::json!({"schema": 1, "values": compat_values}),
+        )]
+        .into(),
+    };
+    let file = publish::sign(&source, &Stamp::new(1, now, 14).unwrap(), &key, &ring, &[]).unwrap();
+    let fetcher = Fetcher::new(
+        Arc::new(Serves(file)),
+        Endpoints::compiled().unwrap(),
+        ring,
+        Arc::new(MemoryStore::default()),
+        FetchPolicy {
+            enabled: true,
+            ..FetchPolicy::default()
+        },
+    );
+    let run = Run {
+        checking: true,
+        keys_pinned: true,
+    };
+    pass(state, &fetcher, &registry, run);
+    snapshot::current()
+}
+
 /// The snapshot a pass puts in effect.
 fn applied(
     registry: &Registry,

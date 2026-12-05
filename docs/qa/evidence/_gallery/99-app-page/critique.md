@@ -1,4 +1,4 @@
-<!-- captures: f92d35e8b25a -->
+<!-- captures: 2e120f8b3275 -->
 # 99-app-page: an App's own page (0.4, D-62, AJ-E3204)
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at 0.4 from its captures.
@@ -84,3 +84,19 @@ Re-captured in the visual gate's container (`visual_gate.sh -c playwright.config
 
 - The switch belongs to the App's config folder, not the App: on a folder two desktop Apps share, the row says it covers the other App too (a test checks the words); this fixture has no shared folder, so no capture shows that line.
 - Turning it on doesn't say when the system's Screen Recording prompt will come (on the first preview, the session panel's own state says if it's denied).
+
+## 0.5.5 round (2026-12-04)
+
+Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; the coordinator checked each one by eye, and Opus opened old, new and diff side by side for its most-changed captures.
+
+**What changed.** The app's Settings rows are in the icon-row style: Name with Rename, the Show in the rail switch, Start and keep alive with Open and the Keep alive switch, the Live preview switch, Plan, renewal and fee.
+
+Scores stand (0.5.4 H48's Live preview row reads the same).
+
+## 0.5.5 fix round (2026-12-04)
+
+Re-captured on HEAD 2ae5e8010 after the fix round for J32 to J39 (gate 354 passed). Every changed capture was diffed against the last round's and classified by cause; the coordinator checked each one by eye, and Opus opened old and new side by side for the family's most-changed captures.
+
+**What changed.** The app page is unchanged. In app-cli the rail's list is scrolled a little, so its first visible row is cut at the top edge, a scroll position in the capture, not the page's design.
+
+Scores stand.

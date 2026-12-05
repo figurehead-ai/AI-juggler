@@ -108,7 +108,7 @@ pub const fn lane_of(job: AiJob, step: u32) -> Lane {
         AiJob::Bot => Lane::Agent,
         AiJob::Watches => Lane::Interactive,
         AiJob::Review => Lane::Attention,
-        AiJob::Feed | AiJob::Digest => Lane::Background,
+        AiJob::Feed | AiJob::Digest | AiJob::Report => Lane::Background,
     }
 }
 
@@ -622,6 +622,7 @@ fn fixed_route(model: &str) -> Routed {
         name: model.to_owned(),
         short_name: model.to_owned(),
         engine: None,
+        tools: crate::features::ai::engine::ToolProtocol::Json,
     }
 }
 

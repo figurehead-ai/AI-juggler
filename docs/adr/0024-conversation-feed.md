@@ -67,7 +67,9 @@ ZCode and OpenCode keep every session in one SQLite store, not a transcript file
 - **The path readers:** `last_messages::read`, `last_turns::stamp` and `turn_changes` take a store's link (`<store>#<id>`) as they take a file, through `juggler_adapters::stored_turns`. That is the same reader the adapters answer with, and conformance check 16 holds the two alike.
 - **Paging:** a store's turns are keyed by their first message's row. "Earlier" and "from" are rows, and the stamp is the session's message count and newest change.
 
-The followed page (this ADR's `Feed`, `scan_back` on a file) still opens transcripts only. A store's conversation page is the one-shot read until the feed follows a store (filed with the 0.5.4 readers, AJ-E1616..AJ-E1620). Research: `docs/research/tool-turn-history.md`.
+The followed page (this ADR's `Feed`, `scan_back` on a file) opened transcripts only until 0.5.5; a store's page was the one-shot read. Research: `docs/research/tool-turn-history.md`.
+
+**0.5.5 (AJ-E1620): the followed page follows a store.** A `Feed` reads either a transcript file or a store's conversation (`Source::Store`). A store's is read once through `stored_turns` (its newest turns, at most 300 held, as a transcript's log keeps), then, each time `TurnStore::stamp` moves (one small query, or a log's `stat`, within the one-second fallback check; a store's `-wal` change wakes it sooner), read again from the last turn held on: turns new or grown go out under the same ids (a grown turn's revision one more), a read that no longer starts at that turn (the store rewritten) is a `reset`, a session gone keeps what the page shows and says so. Earlier turns are a store read before a turn's key, and find on the page searches the store's turns (each hit at its turn's key). A store's record may itself be a file whose log sits beside it (Kimi Code's `state.json`, Grok Build's `summary.json`, AJ-E1617/AJ-E1618); it is read as a store, stamped by its log.
 
 ## Amendment (2026-11-30, AJ-E3401): the typed conversation
 

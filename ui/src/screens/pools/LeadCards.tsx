@@ -50,10 +50,10 @@ export function LeadCards({
     <fieldset className="flex min-w-0 flex-col gap-3.5" data-testid={testId}>
       <legend className="sr-only">Who leads</legend>
       <RadioCards label="Who leads" value={leadValue(value)} onChange={(next) => onChange(choiceOf(next))} columns={2}>
-        {label("Open now")}
+        {label("Running")}
         {sessions.length === 0 ? (
           <p className="text-meta text-muted @xl:col-span-2" data-testid={`${testId}-none-open`}>
-            No session is open in these projects now.
+            No session is running in these projects now.
           </p>
         ) : (
           sessions.map((session) => (

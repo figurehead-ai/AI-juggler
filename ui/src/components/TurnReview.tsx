@@ -9,8 +9,9 @@
  * own edit calls and the agent's own sentences, never git). With the
  * review job on (by default where an engine runs, D-157) and its model
  * ready, opening it asks for the model's lines after the facts are on screen (never blocking them): a short
- * description per changed file, each tagged AI, with whose lines they
- * are, the source one tap away (on the feed) and "This is wrong". While
+ * description per changed file, the source one tap away (on the feed)
+ * with the model that wrote them inside it (D-172: no AI tag and no model
+ * on the face), and "This is wrong". While
  * they are written (a draft takes Apple's model about 2 s, the router's
  * budget at most 6 s, 0.5.2 G28) a quiet line says so.
  *
@@ -79,10 +80,6 @@ function Row({ label, children, testId }: { label: string; children: ReactNode; 
   );
 }
 
-export function AiTag(): JSX.Element {
-  return <span className="shrink-0 rounded-[5px] bg-accent-soft px-1.5 text-label font-semibold text-accent-hi">{REVIEW.aiTag}</span>;
-}
-
 function Files({ review }: { review: TurnReviewInfo }): JSX.Element {
   return (
     <ul className="flex flex-col gap-1">
@@ -99,7 +96,6 @@ function Files({ review }: { review: TurnReviewInfo }): JSX.Element {
           )}
           {file.about && (
             <span className="col-span-2 mb-0.5 flex items-baseline gap-1.5 text-meta text-muted" data-testid="turn-review-about">
-              <AiTag />
               {file.about}
             </span>
           )}
@@ -109,7 +105,10 @@ function Files({ review }: { review: TurnReviewInfo }): JSX.Element {
   );
 }
 
-/** Whose the model's lines are, the source, and "This is wrong". */
+/** The source, "This is wrong", and (D-172: never on the face) the model
+ * that wrote the lines, as plain information once the source is opened:
+ * on the lines' own row, above the agent's words (J35: under the quote it
+ * read as if the model wrote them). */
 function AiFoot({ review, quote }: { review: TurnReviewInfo; quote: boolean }): JSX.Element | null {
   const [source, setSource] = useState(false);
   const [wrong, setWrong] = useState(false);
@@ -123,9 +122,9 @@ function AiFoot({ review, quote }: { review: TurnReviewInfo; quote: boolean }): 
   return (
     <div className="flex flex-col gap-2 border-t border-divider pt-2" data-testid="turn-review-ai">
       <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-label text-faint">
-        <AiTag />
-        <span>{REVIEW.aiBy(ai.model)}</span>
-        <span className="flex-1" />
+        <span className="min-w-0 flex-1">
+          {source && <span data-testid="turn-review-model">{REVIEW.model(ai.model)}</span>}
+        </span>
         {quote && ai.source && (
           <button type="button" aria-expanded={source} onClick={() => setSource((was) => !was)} className={link} data-testid="turn-review-source-toggle">
             {source ? REVIEW.hideWords : REVIEW.showWords}
@@ -155,19 +154,18 @@ function AiFoot({ review, quote }: { review: TurnReviewInfo; quote: boolean }): 
 /** 0.5.2 G28: the model's lines are on their way (they come after the
  * code-only review, never in its place; a refused draft never shows, so
  * this goes without a word when none passes). */
-function Writing({ model }: { model: string | null }): JSX.Element {
+function Writing(): JSX.Element {
   return (
     <output className="flex items-center gap-2 border-t border-divider pt-2 text-label text-faint" data-testid="turn-review-writing">
-      <AiTag />
       <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-accent motion-safe:animate-pulse" />
-      <span>{REVIEW.writing(model)}</span>
+      <span>{REVIEW.writing}</span>
     </output>
   );
 }
 
 /** The opened review. `quote`: the agent's sentences are quoted (the
  * feed); on the session page the reply is right above, so they're named. */
-function Panel({ review, quote, writing }: { review: TurnReviewInfo; quote: boolean; /** The model's lines are on their way, by this model. */ writing: string | false | null }): JSX.Element {
+function Panel({ review, quote, writing }: { review: TurnReviewInfo; quote: boolean; /** The model's lines are on their way. */ writing: boolean }): JSX.Element {
   const risk = riskKey(review);
   const tests = review.tests ? TESTS_LOOK[review.tests] : undefined;
   const why = whyWords(review);
@@ -180,7 +178,6 @@ function Panel({ review, quote, writing }: { review: TurnReviewInfo; quote: bool
         {review.ai?.risk && <span className="text-muted"> · {REVIEW.aiRisk(review.ai.risk)}</span>}
         {review.ai?.risk_reason && (
           <span className="mt-0.5 flex items-baseline gap-1.5 text-muted" data-testid="turn-review-risk-reason">
-            <AiTag />
             {review.ai.risk_reason}
           </span>
         )}
@@ -223,7 +220,7 @@ function Panel({ review, quote, writing }: { review: TurnReviewInfo; quote: bool
         </Row>
       )}
       </dl>
-      {writing !== false && !review.ai && <Writing model={writing} />}
+      {writing && !review.ai && <Writing />}
       <AiFoot review={review} quote={quote} />
     </div>
   );
@@ -318,7 +315,7 @@ export function TurnReview({ ask, quote, card = false }: { ask: ReviewAsk; quote
       <FoldRow open={open} onToggle={() => setOpen((was) => !was)} testId="turn-review-toggle">
         {foldWords(review)} · <span className={"font-semibold " + RISK_LOOK[risk].words}>{REVIEW.risk[risk]}</span>
       </FoldRow>
-      {open && <Panel review={review} quote={quote} writing={writing === review.turn ? job?.model_name ?? null : false} />}
+      {open && <Panel review={review} quote={quote} writing={writing === review.turn} />}
     </div>
   );
 }

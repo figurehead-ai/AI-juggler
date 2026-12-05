@@ -28,6 +28,12 @@ pub struct Fake {
     pub calls: Cell<u32>,
     /// The requests, in order.
     pub requests: RefCell<Vec<Request>>,
+    /// The lane each agent step asked for, in order (`None`: the
+    /// question's own rule).
+    pub lanes: RefCell<Vec<Option<crate::features::ai::broker::Lane>>>,
+    /// Its agent mode: code-planned (ADR-0040's 2026-12-03 amendment),
+    /// a real model's single-shot writer answering every request.
+    pub planned: bool,
 }
 
 /// The first record's name in a grounded request's frame.
@@ -82,6 +88,18 @@ impl Fake {
             window: 4096,
             calls: Cell::new(0),
             requests: RefCell::new(Vec::new()),
+            lanes: RefCell::new(Vec::new()),
+            planned: false,
+        }
+    }
+
+    /// The same fake on a code-planned model (Apple's agent mode, the
+    /// 2026-12-03 amendment): it runs steps, and code plans them.
+    #[must_use]
+    pub fn planned(self) -> Self {
+        Self {
+            planned: true,
+            ..self
         }
     }
 
@@ -112,6 +130,7 @@ impl BotModel for Fake {
     fn status(&self) -> AiEngineStatusInfo {
         AiEngineStatusInfo {
             state: AiEngineState::Running,
+            model_id: Some("apple-on-device".to_owned()),
             model_name: Some("Apple's on-device model".to_owned()),
             short_name: Some("Apple on-device".to_owned()),
             engine: Some("apple_builtin".to_owned()),
@@ -119,6 +138,30 @@ impl BotModel for Fake {
             context_tokens: Some(self.window),
             ..AiEngineStatusInfo::default()
         }
+    }
+
+    /// In step mode only: the rule answers as an engine without guided
+    /// steps does (the single-shot path, ADR-0040 §8).
+    fn runs_steps(&self) -> bool {
+        self.planned || !self.script.is_empty()
+    }
+
+    fn tool_protocol(&self) -> crate::features::ai::engine::ToolProtocol {
+        if self.planned {
+            crate::features::ai::engine::ToolProtocol::Planned
+        } else {
+            crate::features::ai::engine::ToolProtocol::Json
+        }
+    }
+
+    fn generate_in(
+        &self,
+        request: &Request,
+        stop: &Stop,
+        lane: Option<crate::features::ai::broker::Lane>,
+    ) -> Result<Generated, AiFailure> {
+        self.lanes.borrow_mut().push(lane);
+        self.generate(request, stop)
     }
 
     fn generate(&self, request: &Request, _stop: &Stop) -> Result<Generated, AiFailure> {

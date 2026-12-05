@@ -1,4 +1,4 @@
-<!-- captures: e180d5b4b364 -->
+<!-- captures: f07965d1736e -->
 # 31-redaction: the switch wizard's What's carried step when the target is another tool: keys and passwords found (hide or leave in), none found, and the same-tool case
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design passes.
@@ -42,3 +42,11 @@ Lowest: 4. No fix; nothing logged.
 ## 0.5.1 final round (2026-11-24)
 
 Re-captured once on the release HEAD after the last fixes. What changed: Behind the dialog the rail and Needs you are in their 0.5.1 style; the dialog itself is unchanged. Every state was compared with its last capture (the sweep's pixel diff, a Sonnet checker opening base, head and diff; Opus checked each suspect: none broken). Scores unchanged.
+
+## 0.5.5 round (2026-12-04)
+
+Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; the coordinator checked each one by eye, and Opus opened old, new and diff side by side for its most-changed captures.
+
+**What changed.** The dialog is unchanged; only the session page's header behind the blur moved a few pixels (the new pane toggle).
+
+Only the backdrop changed; the family's own screen did not. Scores stand.

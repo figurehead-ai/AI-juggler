@@ -207,6 +207,16 @@ pub struct LinkAuditEvent {
     pub count: Option<u64>,
 }
 
+/// AJ-E1705 (D-32): whether a delta carries a pool's content, which
+/// travels only for a pool switched on to span Macs.
+#[must_use]
+pub const fn carries_pool_content(delta: &proto::TelemetryDelta) -> bool {
+    matches!(
+        delta.payload,
+        Some(proto::telemetry_delta::Payload::Pool(_))
+    )
+}
+
 /// What the node actually does — implemented by the app.
 pub trait NodeHandler: Send + Sync + 'static {
     /// This node's `MachineId`.
@@ -224,6 +234,14 @@ pub trait NodeHandler: Send + Sync + 'static {
     fn telemetry_since(&self, since: u64) -> Vec<proto::TelemetryDelta>;
     /// Live telemetry after the backlog.
     fn telemetry_live(&self) -> tokio::sync::broadcast::Receiver<proto::TelemetryDelta>;
+    /// AJ-E1705 (D-32): whether `delta` may go to `peer` now. Asked for
+    /// every item a telemetry stream sends, the backlog's and the live
+    /// ones alike, so a pool switched off stops at its very next item.
+    /// The default sends everything but pool content: a handler that
+    /// knows nothing of pools never lets one out.
+    fn may_send(&self, _peer: &PeerAccess, delta: &proto::TelemetryDelta) -> bool {
+        !carries_pool_content(delta)
+    }
     /// Executes an authorised command. Must accept only ids that already
     /// exist on the node.
     ///
@@ -1124,7 +1142,10 @@ impl<H: NodeHandler, D: PeerDirectory, R: ReplayStore, P: PairingHost> proto::li
         let sent = if access.permission == Permission::NoAccess {
             0
         } else {
-            backlog.iter().filter(|delta| delta.sequence > 0).count()
+            backlog
+                .iter()
+                .filter(|delta| delta.sequence > 0 && self.handler.may_send(&access, delta))
+                .count()
         };
         self.handler.audit(LinkAuditEvent {
             peer: access.machine_id.clone(),
@@ -1138,19 +1159,24 @@ impl<H: NodeHandler, D: PeerDirectory, R: ReplayStore, P: PairingHost> proto::li
         let handler = self.handler.clone();
         let peer = access.machine_id;
         // Per-item permission re-check: an unpair or NoAccess ends the
-        // stream at the next item.
+        // stream at the next item. Then the handler's say for this peer
+        // (AJ-E1705: a pool's content only while it spans Macs).
         let stream = tokio_stream::iter(backlog)
             .chain(live)
-            .take_while(move |_| {
-                directory
-                    .lookup(&key)
+            .map(move |delta| (directory.lookup(&key), delta))
+            .take_while(|(access, _)| {
+                access
+                    .as_ref()
                     .is_some_and(|access| access.permission != Permission::NoAccess)
             })
-            .map(move |delta| {
+            .filter_map(move |(access, delta)| {
+                if !handler.may_send(&access?, &delta) {
+                    return None;
+                }
                 if delta.sequence > 0 {
                     handler.delivered(&peer, delta.sequence);
                 }
-                Ok(delta)
+                Some(Ok(delta))
             });
         Ok(Response::new(Box::pin(stream)))
     }
@@ -1482,5 +1508,71 @@ mod listener_hygiene {
         assert!((0..ACCEPT_RATE).all(|_| rate.allow(start)));
         assert!(!rate.allow(start));
         assert!(rate.allow(start + Duration::from_secs(1)));
+    }
+}
+
+#[cfg(test)]
+mod pool_content {
+    use super::*;
+
+    /// A handler that knows nothing of pools (it keeps every default).
+    struct Plain;
+
+    impl NodeHandler for Plain {
+        fn local_machine_id(&self) -> String {
+            "node-a".into()
+        }
+        fn telemetry_since(&self, _since: u64) -> Vec<proto::TelemetryDelta> {
+            Vec::new()
+        }
+        fn telemetry_live(&self) -> tokio::sync::broadcast::Receiver<proto::TelemetryDelta> {
+            tokio::sync::broadcast::channel(1).1
+        }
+        fn execute(
+            &self,
+            _peer: &PeerAccess,
+            _action: &proto::control_command::Action,
+        ) -> Result<CommandDone, CommandRejection> {
+            Err(CommandRejection {
+                reason_code: "unknown_record".into(),
+                message: String::new(),
+            })
+        }
+        fn audit(&self, _event: LinkAuditEvent) {}
+    }
+
+    fn with(payload: proto::telemetry_delta::Payload) -> proto::TelemetryDelta {
+        proto::TelemetryDelta {
+            origin_machine_id: "node-a".into(),
+            sequence: 1,
+            hlc_ms: 0,
+            hlc_counter: 0,
+            payload: Some(payload),
+        }
+    }
+
+    /// AJ-E1705 (D-32): pool content is held back unless the handler
+    /// says the pool spans Macs; everything else goes as before.
+    #[test]
+    fn a_handler_that_knows_nothing_of_pools_never_sends_one() {
+        let peer = PeerAccess {
+            machine_id: "console-b".into(),
+            permission: Permission::Control,
+        };
+        let pool = with(proto::telemetry_delta::Payload::Pool(proto::PoolDelta {
+            owner_machine_id: "node-a".into(),
+            pool_id: "pool-1".into(),
+            item: Some(proto::pool_delta::Item::Spec(proto::PoolSpec {
+                spans_macs: true,
+                ..Default::default()
+            })),
+        }));
+        let numbers = with(proto::telemetry_delta::Payload::Resources(
+            proto::MachineResources::default(),
+        ));
+        assert!(carries_pool_content(&pool));
+        assert!(!carries_pool_content(&numbers));
+        assert!(!Plain.may_send(&peer, &pool));
+        assert!(Plain.may_send(&peer, &numbers));
     }
 }

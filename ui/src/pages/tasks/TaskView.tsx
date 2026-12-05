@@ -36,6 +36,7 @@ import { PlaceMark, markPlace } from "../../components/PlaceMarks";
 import { showTab } from "../PageShell";
 import { StartSession } from "./StartSession";
 import { TaskAsk, useTaskAsks } from "../../components/TaskNeeds";
+import { TaskHistory } from "./TaskHistory";
 import { TaskLinks } from "./TaskLinks";
 import { PriorityWords, TaskRow, TaskStatus } from "./TaskRow";
 import { HOW_WORDS, KIND_WORDS, STATUS_WORDS, waitsOnWords } from "./words";
@@ -378,16 +379,7 @@ export function TaskView({
         </Section>
       )}
       <Section title="History" testId="task-history">
-        <ol className="flex flex-col gap-1">
-          {detail.history.map((event) => (
-            <li key={event.id} className="flex gap-2 text-meta">
-              <span className="w-16 shrink-0 text-muted">{ago(event.at_ms, now)}</span>
-              <span className="min-w-0 flex-1 text-ink">
-                <span className="font-medium">{event.who}</span> {event.what}
-              </span>
-            </li>
-          ))}
-        </ol>
+        <TaskHistory taskId={taskId} first={detail.history} now={now} />
       </Section>
       {error && (
         <p role="alert" className="text-meta text-danger">

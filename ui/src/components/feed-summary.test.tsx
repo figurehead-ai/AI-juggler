@@ -46,20 +46,31 @@ afterEach(() => {
 });
 
 describe("AJ-E3831 — the feed's AI summary on a finished turn's post", () => {
-  it("shows the line tagged AI (D-157: never Beta), the agent's words one tap away, and keeps 'This is wrong'", async () => {
+  it("shows the line with no AI tag (D-157: never Beta), the agent's words and the model one tap away, and keeps 'This is wrong'", async () => {
     Reflect.set(window, "__AIJ_FEED__", [done("s1")]);
     window.__AIJ_AI_JOBS__ = [job({})];
     window.__AIJ_FEED_LINES__ = { s1: SHOWN };
     feed();
     expect((await screen.findByTestId("feed-summary-line")).textContent).toBe(SHOWN.line);
     const summary = screen.getByTestId("feed-summary");
-    expect(summary.textContent).toContain("Summary by Apple's on-device model");
+    // D-172: nothing about the model on the card's face (no "Summary by",
+    // no AI label, no model name); it is information inside Show its words.
+    expect(screen.queryByTestId("feed-summary-model")).toBeNull();
+    expect(summary.textContent).not.toContain("Apple's on-device model");
+    expect(summary.textContent).not.toMatch(/Summary by|Written by AI/u);
     expect(summary.textContent).not.toContain("Beta");
-    expect(within(summary).getAllByText("AI").length).toBeGreaterThan(0);
+    expect(within(summary).queryByText("AI")).toBeNull();
     expect(summary.textContent).toContain("This is wrong");
     expect(screen.queryByTestId("feed-summary-words")).toBeNull();
     fireEvent.click(screen.getByTestId("feed-summary-words-toggle"));
     expect(screen.getByTestId("feed-summary-words").textContent).toContain(SHOWN.excerpt!);
+    const model = screen.getByTestId("feed-summary-model");
+    expect(model.textContent).toBe("Apple's on-device model, on this Mac.");
+    // J35: the model goes with the summary line, above the agent's words,
+    // never under the quote (where it read as the quote's author).
+    const words = screen.getByTestId("feed-summary-words");
+    expect(words.contains(model)).toBe(false);
+    expect(model.compareDocumentPosition(words) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     fireEvent.click(screen.getByTestId("feed-summary-wrong"));
     await waitFor(() => expect(window.__AIJ_FEED_LINE_WRONG__).toEqual(["t1"]));
     expect(screen.getByTestId("feed-summary-wrong-kept")).toBeTruthy();
@@ -138,7 +149,8 @@ describe("AJ-E3831 — the feed's AI summary on a finished turn's post", () => {
       await screen.findAllByTestId("feed-card");
       const template = screen.getByTestId("feed-sentence").textContent ?? "";
       expect(template).toBe("Rewrote the date parser so it reads ISO week dates. 4 files changed, and all 92 tests pass. Finished; nothing waits on you.");
-      expect(screen.getByTestId("feed-meta-title").textContent).toBe("Date parser");
+      // D-169: the title the lead said is the head's name.
+      expect(screen.getByTestId("feed-head-name").textContent).toBe("Date parser");
       expect(bannedIn(template)).toBe(false);
       cleanup();
       forgetSharedReads();

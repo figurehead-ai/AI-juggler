@@ -113,7 +113,21 @@ struct Ended {
 /// error, its window unknown); `None` when it is no hit.
 #[must_use]
 pub fn hit_in(line: &[u8]) -> Option<Option<WindowKind>> {
-    let error = serde_json::from_slice::<Ended>(line).ok()?.error?;
+    hit_from(serde_json::from_slice::<Ended>(line).ok()?)
+}
+
+/// [`hit_in`] for a line already parsed (0.5.5 J18: the turn reader's).
+#[must_use]
+pub fn hit_of(line: &serde_json::Value) -> Option<Option<WindowKind>> {
+    hit_from(<Ended as serde::Deserialize>::deserialize(line).ok()?)
+}
+
+#[allow(
+    clippy::option_option,
+    reason = "the public answer's shape: a hit, its window maybe unknown"
+)]
+fn hit_from(ended: Ended) -> Option<Option<WindowKind>> {
+    let error = ended.error?;
     let window = error.message.and_then(|named| named.0);
     if error.name.as_deref() == Some(QUOTA_ERROR) {
         return Some(window);

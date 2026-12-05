@@ -64,7 +64,7 @@ fn to_everyone(lab: &Lab, body: &str) -> String {
         },
     )
     .unwrap();
-    page.messages[0].id.clone()
+    page.messages.items[0].id.clone()
 }
 
 #[test]

@@ -52,6 +52,7 @@ fn job_of(kind: &str) -> &str {
         "feed_line" => "feed",
         "turn_review" => "review",
         "digest_line" => "digest",
+        "report_sentence" => "report",
         "chat_turn" => "chat",
         other => other,
     }

@@ -143,11 +143,16 @@ describe("a pool's tasks", () => {
   it("reads a page at a time: Show more reads the next, none twice", async () => {
     seams().__AIJ_TASKS__!.tasks = Array.from({ length: 45 }, (_, n) => task({ id: `aj-${(0x2000 + n).toString(16)}`, title: `Task ${n}` }));
     const { findAllByTestId, findByTestId, queryByTestId } = render(<PoolTasks poolId="pool-team" sessions={MOCK_SESSIONS} projects={[project]} now={NOW} />);
-    expect(await findAllByTestId("task-row")).toHaveLength(40);
+    // J20: every task read is kept (data-rows-kept); only those around the
+    // view are drawn (jsdom: a 768 px view).
+    const kept = () => Number(document.querySelector("[data-testid='task-list']")?.getAttribute("data-rows-kept"));
+    await findAllByTestId("task-row");
+    await waitFor(() => expect(kept()).toBe(40));
+    expect(document.querySelectorAll("[data-testid='task-row']").length).toBeLessThanOrEqual(40);
     fireEvent.click(await findByTestId("tasks-more"));
-    await waitFor(() => expect(document.querySelectorAll("[data-testid='task-row']")).toHaveLength(45));
+    await waitFor(() => expect(kept()).toBe(45));
     const ids = [...document.querySelectorAll<HTMLElement>("[data-testid='task-row']")].map((row) => row.textContent);
-    expect(new Set(ids).size).toBe(45);
+    expect(new Set(ids).size).toBe(ids.length);
     expect(queryByTestId("tasks-more")).toBeNull();
   });
 
@@ -248,7 +253,8 @@ describe("a pool's tasks", () => {
     fireEvent.click(getByTestId("task-free"));
     await waitFor(() => expect(calls()).toContain("free:aj-3f88"));
     await waitFor(() => expect(queryByTestId("task-holder-ended")).toBeNull());
-    expect(getByTestId("task-history").textContent).toContain("You freed it");
+    // J20 (W13): the history reads its new first page as the task is read again.
+    await waitFor(() => expect(getByTestId("task-history").textContent).toContain("You freed it"));
   });
 
   it("cancels an open task only after you say so; a closed one offers nothing", async () => {

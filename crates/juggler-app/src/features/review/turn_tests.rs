@@ -69,6 +69,7 @@ fn agent(calls: Vec<TurnCallInfo>) -> TurnInfo {
         redacted: 0,
         usage: None,
         linked_prs: Vec::new(),
+        limit: None,
     }
 }
 

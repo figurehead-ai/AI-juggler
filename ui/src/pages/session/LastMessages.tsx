@@ -10,18 +10,20 @@
  * waits at the bottom with Go to it. A chat its app keeps on its servers
  * has no transcript on this Mac: its title is all there is.
  */
-import { useEffect, useLayoutEffect, useMemo, useRef, type JSX, type ReactNode, type RefObject } from "react";
+import { useEffect, useMemo, useRef, type JSX, type ReactNode, type RefObject } from "react";
 import { Button, Card } from "../../components/primitives";
 import { IconGoTo } from "../../components/icons-actions";
 import type { TurnInfo } from "../../lib/ipc/conversations";
-import type { FeedState } from "../../lib/conversation-feed-state";
+import { newestTurn, type FeedState } from "../../lib/conversation-feed-state";
+import { showLater } from "../../lib/conversation-store";
 import { useLoadDeadline } from "../../lib/loading";
 import { LoadingState } from "../../components/LoadingState";
 import { plainWords } from "./Markdown";
 import { foldOf } from "./TurnWork";
 import { Turn } from "./ConversationTurn";
 import { sessionSource, useConversation, type FeedSource } from "./useConversation";
-import { useStickToBottom } from "./useStickToBottom";
+import { rowKey, useTurnWindow } from "./useTurnWindow";
+import { LaterTurns } from "./LaterTurns";
 import { NewMessagesPill } from "./NewMessagesPill";
 import { TurnReview } from "../../components/TurnReview";
 import { useAiJob } from "../../lib/ai-availability";
@@ -64,6 +66,9 @@ function reviewAskOf(model: SessionModel, last: TurnInfo | undefined, covers: re
     ended: model.state.tone === "danger" ? "failed" : null,
   };
 }
+
+/** The space between two turns (`gap-6`, px). */
+const TURN_GAP = 24;
 
 /** Meta text: 7:1 or better on every surface, both themes. */
 const META = "text-meta text-muted";
@@ -108,7 +113,7 @@ export function LastMessages({
   const speaker = speakerName(model.tool);
   const following = chat.status === "shown" && chat.subscription !== null && model.live && visible;
   // AJ-E3402: ⌘F and the Find button, while there is something to search.
-  const { card, scroller, searchable, find } = useCardFind(chat, (source ?? own)?.key ?? null, !remoteMac && visible);
+  const { card, scroller, searchable, find, reveal } = useCardFind(chat, (source ?? own)?.key ?? null, !remoteMac && visible);
   return (
     // Sized to what it holds, at most the column's height (then its
     // messages scroll): a short conversation has its question card right
@@ -141,7 +146,7 @@ export function LastMessages({
       ) : model.conversationId === null ? (
         <Quiet>It hasn't written anything yet.</Quiet>
       ) : (
-        <Body chat={chat} model={model} speaker={speaker} onShowEarlier={showEarlier} onRetry={retry} asker={asker} scroller={scroller} find={find} />
+        <Body chat={chat} model={model} speaker={speaker} onShowEarlier={showEarlier} onRetry={retry} asker={asker} scroller={scroller} find={find} feedKey={(source ?? own)?.key ?? null} reveal={reveal} />
       )}
       {!remoteMac && !source && <Foot chat={chat} model={model} speaker={speaker} onGoTo={onGoTo} />}
     </Card>
@@ -153,9 +158,10 @@ export function LastMessages({
 function useCardFind(chat: FeedState, feedKey: string | null, enabled: boolean) {
   const card = useRef<HTMLDivElement | null>(null);
   const scroller = useRef<HTMLDivElement | null>(null);
+  const reveal = useRef<((id: string) => void) | null>(null);
   const searchable = enabled && chat.status === "shown" && chat.subscription !== null && chat.turns.length > 0;
-  const find = useConversationFind({ feedKey, chat, card, scroller, enabled: searchable });
-  return { card, scroller, searchable, find };
+  const find = useConversationFind({ feedKey, chat, card, scroller, enabled: searchable, reveal });
+  return { card, scroller, searchable, find, reveal };
 }
 
 /** Under the turns: the question or the working line, then (AJ-E3403)
@@ -166,12 +172,16 @@ function Foot({ chat, model, speaker, onGoTo }: { chat: FeedState; model: Sessio
   // the choice under it doesn't say so again (one place says where).
   const answeredAbove = model.live && model.state.asks && onGoTo !== undefined && appWords(model.places[0], model.tool) !== null;
   return (
-    <>
+    // J32, J34 (0.5.5): the turns keep their room. The question card and
+    // the reply area take what they need up to what the turns leave
+    // (`Body`'s floor), then scroll here, never squeezing the turns to a
+    // sliver (22 px at 2000×1100 and 200 % zoom).
+    <div className="flex min-h-0 shrink flex-col overflow-y-auto" data-testid="last-messages-foot">
       <Bottom chat={chat} model={model} speaker={speaker} onGoTo={onGoTo} />
       {/* AJ-E3404: a session AI Juggler can't send to (one it didn't
           start too) has its choice in the same spot. */}
       <ReplyArea className="mx-auto w-full max-w-[800px] px-5 pb-4 pt-2" sessionId={model.sessionId} model={model} onGoTo={onGoTo} answeredAbove={answeredAbove} speaker={speaker} stateKey={`${model.live}:${model.state.working}:${model.state.asks}:${model.state.words}`} />
-    </>
+    </div>
   );
 }
 
@@ -190,15 +200,12 @@ function Quiet({ children, testId, state }: { children: ReactNode; testId?: stri
   );
 }
 
-function Body({ chat, model, speaker, onShowEarlier, onRetry, asker, scroller, find }: { chat: FeedState; model: SessionModel; speaker: string; onShowEarlier: () => void; onRetry: () => void; asker?: string; scroller: RefObject<HTMLDivElement | null>; find: ConversationFind }): JSX.Element {
+function Body({ chat, model, speaker, onShowEarlier, onRetry, asker, scroller, find, feedKey, reveal }: { chat: FeedState; model: SessionModel; speaker: string; onShowEarlier: () => void; onRetry: () => void; asker?: string; scroller: RefObject<HTMLDivElement | null>; find: ConversationFind; feedKey: string | null; reveal: RefObject<((id: string) => void) | null> }): JSX.Element {
   const turns = chat.turns;
-  const last = turns[turns.length - 1];
-  const { onScroll, pill, toBottom, keep } = useStickToBottom(scroller, {
-    firstId: turns[0]?.id ?? null,
-    lastKey: last ? `${last.id}:${last.revision}:${turns.length}` : null,
-  });
-  // A line over the turns takes room from them: the bottom stays in view.
-  useLayoutEffect(keep, [chat.banner, keep]);
+  const last = newestTurn(chat);
+  const list = useRef<HTMLOListElement | null>(null);
+  // J20: the turns around the view only, the newest at the bottom.
+  const { rows, win, toNewest, newestId } = useTurnWindow({ chat, feedKey, box: scroller, list, gap: TURN_GAP, lastKey: last ? `${last.id}:${last.revision}` : null, reveal });
   // A first read that passed a long stretch with no turn: read on.
   const further = chat.status === "shown" && turns.length === 0 && chat.earlier !== null;
   useEffect(() => {
@@ -211,16 +218,29 @@ function Body({ chat, model, speaker, onShowEarlier, onRetry, asker, scroller, f
   const feedRef = useMemo(() => (chat.subscription === null ? null : { subscription: chat.subscription, generation: chat.generation }), [chat.subscription, chat.generation]);
   if (turns.length === 0) return <Empty chat={chat} further={further} onRetry={onRetry} />;
   const reviewAsk = asker ? null : reviewAskOf(model, last, covers);
-  const asksAt = model.state.asks && last?.speaker === "assistant" ? turns.length - 1 : -1;
+  const asksId = model.state.asks && last?.speaker === "assistant" ? last.id : null;
+  const shown: JSX.Element[] = [];
+  const draw = (index: number) => {
+    const row = rows[index]!;
+    if (row.kind === "gap") {
+      shown.push(<LaterTurns key={rowKey(row)} rowKey={rowKey(row)} count={row.count} height={win.offsets[index + 1]! - win.offsets[index]! - (index < rows.length - 1 ? TURN_GAP : 0)} loading={chat.loadingLater} onShow={() => feedKey && void showLater(feedKey)} />);
+      return;
+    }
+    const { turn } = row;
+    shown.push(<Turn key={turn.id} turn={turn} tool={model.tool} speaker={speaker} layout={chat.layout} asks={turn.id === asksId} asker={asker} startedMs={row.before?.at_ms ?? null} working={model.live && model.state.working && turn.id === newestId} />);
+  };
+  for (let index = win.from; index < win.to; index += 1) draw(index);
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col">
+    // J34: a floor for the turns (about five lines), so the question card
+    // and the reply area under them scroll before the turns go.
+    <div className="relative flex min-h-32 flex-1 flex-col" data-testid="last-messages-body">
       {chat.banner && BANNER[chat.banner] && (
         <p className={"border-b border-hairline bg-surface-2 px-5 py-2 " + META} role="status" data-testid="last-messages-banner" data-banner={chat.banner}>
           {BANNER[chat.banner]}
         </p>
       )}
       {find.open && <FindBar find={find} />}
-      <div ref={scroller} onScroll={onScroll} className="min-h-0 flex-1 overflow-y-auto outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-accent/60" tabIndex={0} role="region" aria-label="Messages" data-testid="last-messages-scroll">
+      <div ref={scroller} onScroll={win.onScroll} className="min-h-0 flex-1 overflow-y-auto outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-accent/60" tabIndex={0} role="region" aria-label="Messages" data-testid="last-messages-scroll">
         <div className="mx-auto flex w-full max-w-[760px] flex-col gap-6 px-5 py-5">
           {chat.earlier !== null ? (
             <div className="flex justify-center">
@@ -234,20 +254,8 @@ function Body({ chat, model, speaker, onShowEarlier, onRetry, asker, scroller, f
             </p>
           )}
           <FeedRefContext.Provider value={feedRef}>
-          <ol className="flex flex-col gap-6" data-testid="last-messages-turns">
-            {turns.map((turn, index) => (
-              <Turn
-                key={turn.id}
-                turn={turn}
-                tool={model.tool}
-                speaker={speaker}
-                layout={chat.layout}
-                asks={index === asksAt}
-                asker={asker}
-                startedMs={turns[index - 1]?.at_ms ?? null}
-                working={model.live && model.state.working && index === turns.length - 1}
-              />
-            ))}
+          <ol ref={list} className="flex flex-col gap-6" style={{ paddingTop: win.padTop, paddingBottom: win.padBottom }} data-testid="last-messages-turns" data-turns-kept={turns.length + chat.tail.length} data-pages-below={chat.gap.length}>
+            {shown}
           </ol>
           </FeedRefContext.Provider>
           {reviewAsk && (
@@ -257,7 +265,7 @@ function Body({ chat, model, speaker, onShowEarlier, onRetry, asker, scroller, f
           )}
         </div>
       </div>
-      {pill && <NewMessagesPill onClick={toBottom} testId="last-messages-new" />}
+      {win.pill && <NewMessagesPill onClick={toNewest} testId="last-messages-new" />}
     </div>
   );
 }
@@ -330,15 +338,15 @@ function Bottom({ chat, model, speaker, onGoTo }: { chat: FeedState; model: Sess
   if (!model.live) return null;
   const place = model.places[0];
   const app = appWords(place, model.tool);
-  // "Answer it" only while it asks (the backlog: a working session's
-  // page said "Answer it in ChatGPT" with nothing to answer).
-  const answer = app ? (
+  // Said only while it asks (the backlog: a working session's page said
+  // "Answer it in ChatGPT" with nothing to answer).
+  const answer = app && model.state.asks ? (
     <p className={META} data-testid="last-messages-answer">
-      {model.state.asks ? `Answer it in ${app}. ` : ""}Go to it brings {place?.label || app} to the front
+      Answer it in {app}. Go to it brings {place?.label || app} to the front
       {picksInSidebar(place, model.tool) ? "; if another session is showing there, pick this one in its sidebar." : "."}
     </p>
   ) : null;
-  const last = chat.turns[chat.turns.length - 1];
+  const last = newestTurn(chat);
   const question = model.state.asks ? questionOf(last) : null;
   if (model.state.asks) {
     return (
@@ -369,19 +377,20 @@ function Bottom({ chat, model, speaker, onGoTo }: { chat: FeedState; model: Sess
       </div>
     );
   }
+  // J32 (0.5.5): not asking, Go to it's hint isn't said here: the header
+  // has Go to it, and the reply area's choice has it with its hint in
+  // "What does this mean?". Only the working line stays.
+  if (!model.state.working) return null;
   return (
-    <div className="border-t border-hairline px-5 py-3" data-testid={model.state.working ? "last-messages-working" : "last-messages-open"}>
+    <div className="border-t border-hairline px-5 py-3" data-testid="last-messages-working">
       <div className="mx-auto flex w-full max-w-[760px] flex-col gap-1">
-        {model.state.working && (
-          // AJ-E3611 (D-117 rule 6): working is the calm picture (L0): a
-          // teal dot that breathes as it arrives, then holds still; the
-          // words in ink-2. Nothing loops while it runs.
-          <p className="inline-flex items-center gap-2 text-body font-medium text-ink-2" role="status">
-            <span aria-hidden="true" className="dot-live size-1.5 rounded-full bg-live" />
-            {speaker} is working
-          </p>
-        )}
-        {answer}
+        {/* AJ-E3611 (D-117 rule 6): working is the calm picture (L0): a
+            teal dot that breathes as it arrives, then holds still; the
+            words in ink-2. Nothing loops while it runs. */}
+        <p className="inline-flex items-center gap-2 text-body font-medium text-ink-2" role="status">
+          <span aria-hidden="true" className="dot-live size-1.5 rounded-full bg-live" />
+          {speaker} is working
+        </p>
       </div>
     </div>
   );

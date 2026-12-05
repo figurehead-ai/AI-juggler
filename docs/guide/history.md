@@ -1,0 +1,52 @@
+# History
+
+**History** in the header (⌘⇧Y) lists every session that has ended, in AI
+Juggler and in your other apps, by day. Each is named by what it was
+about: its title, or else the first thing asked. Click one to open its
+page.
+
+## Search History
+
+One search box finds a session by its title, project, app, tool, model,
+branch, date (as `2026-11-30`) or what was said in it. The words around a
+match show under the session.
+
+- **What was said** is searched in the sessions AI Juggler started. For
+  the ones started elsewhere, turn on **Search the words of every
+  session** in Settings › Privacy. See
+  [Searching what was said](sessions-and-the-terminal.md#searching-what-was-said).
+- **Project**, **App** and **Tool** narrow the list to one of each.
+- From ⌘K, **See all results →** opens History searched for what you
+  typed. See [Search (⌘K)](search.md).
+
+## Ended and Archived
+
+History has two lists:
+
+- **Ended:** every session that has ended.
+- **Archived:** the ones you archived, to tidy the list on the left.
+  Nothing is deleted, and **Unarchive** brings one back.
+
+A session from another app that you archived in AI Juggler is hidden here
+but still listed in its own app; its mark says so. One archived in its own
+app says **Archived in its app**.
+
+## A session's menu
+
+The **⋯** on a row (or a right-click) has what you can do with it:
+
+- **Replay:** the session read-only: its conversation, what happened to it
+  (started, resumed, ended), the switches it took part in, and its
+  processes.
+- **Archive** or **Unarchive**.
+- **Switch account…:** carry the conversation to another app. See
+  [Switch account](switching.md).
+- **Delete…:** asks first, and says what it deletes and what it keeps.
+  **Archive instead** is offered there: archived, it leaves the list and
+  can come back.
+
+On Home, **E** archives an ended row. How long AI Juggler keeps its own
+records of ended sessions is set in Settings › Advanced › **Data: storage
+& retention** (see
+[Settings › Advanced](settings-advanced.md#data-storage-and-retention)).
+Your tools' own files are never deleted by it.

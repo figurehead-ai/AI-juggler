@@ -7,6 +7,7 @@
 //! redacted as Home shows it), the pools' repository's list, and D-160's
 //! functions.
 
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, OnceLock};
 
 use crate::features::ai::tools::reads::{FeedAsk, FeedWindow, PoolBrief, Reads, TurnBrief};
@@ -25,6 +26,9 @@ pub struct AppReads {
     state: Arc<AppState>,
     now_ms: i64,
     world: OnceLock<Arc<World>>,
+    /// The feed posts this run's reads walked (AJ-E3805 R7: a tool's cost
+    /// in rows read).
+    walked: AtomicUsize,
 }
 
 impl AppReads {
@@ -35,12 +39,26 @@ impl AppReads {
             state: Arc::clone(state),
             now_ms,
             world: OnceLock::new(),
+            walked: AtomicUsize::new(0),
         }
     }
 
+    /// Whether this run's snapshot of the records has been read.
+    #[must_use]
+    pub fn world_read(&self) -> bool {
+        self.world.get().is_some()
+    }
+
+    /// How many feed posts this run's reads have walked so far.
+    #[must_use]
+    pub fn walked(&self) -> usize {
+        self.walked.load(Ordering::Relaxed)
+    }
+
     /// Walks the feed newest first, page by page, handing each post to
-    /// `visit` until it says stop or the pages run out.
-    fn walk(
+    /// `visit` until it says stop or the pages run out (also Bot's count
+    /// of pull requests, `bot::listed_more`).
+    pub(crate) fn walk(
         &self,
         category: Option<&str>,
         mut visit: impl FnMut(FeedItemInfo) -> bool,
@@ -55,6 +73,7 @@ impl AppReads {
                 crate::features::feed::commands::feed_page_impl(&self.state, &request, &filters)
                     .map_err(|_| ToolError::Failed("the feed couldn't be read"))?;
             for item in page.items {
+                self.walked.fetch_add(1, Ordering::Relaxed);
                 if !visit(item) {
                     return Ok(());
                 }
@@ -93,6 +112,35 @@ impl Reads for AppReads {
             gather(&self.state).map_err(|_| ToolError::Failed("the records couldn't be read"))?,
         );
         Ok(Arc::clone(self.world.get_or_init(|| world)))
+    }
+
+    fn record(
+        &self,
+        kind: RefKind,
+        id: &str,
+    ) -> Result<Option<crate::features::ai::tools::Row>, ToolError> {
+        // A session read alone, unless this run's snapshot is already read
+        // (then it is free) or it isn't a stored one (one AI Juggler didn't
+        // start is in the snapshot only).
+        if self.world.get().is_none() {
+            let alone = match kind {
+                RefKind::Session => crate::features::bot::world::session_one(&self.state, id),
+                RefKind::Task => crate::features::bot::world::task_one(&self.state, id),
+                _ => None,
+            };
+            if alone.is_some() {
+                return Ok(alone);
+            }
+        }
+        let world = self.world()?;
+        let rows = match kind {
+            RefKind::Session => &world.sessions,
+            RefKind::Task => &world.tasks,
+            RefKind::Account => &world.accounts,
+            RefKind::Pool => &world.pools,
+            _ => return Ok(None),
+        };
+        Ok(rows.iter().find(|row| row.id == id).cloned())
     }
 
     fn feed_item(&self, id: &str) -> Result<Option<FeedItemInfo>, ToolError> {
@@ -161,8 +209,43 @@ impl Reads for AppReads {
             .collect())
     }
 
+    fn listed(
+        &self,
+        of: crate::features::bot::count::Of,
+    ) -> Result<crate::features::bot::world::Listed, ToolError> {
+        crate::features::bot::world::listed(&self.state, of)
+            .ok_or(ToolError::Failed("that couldn't be read"))
+    }
+
     fn clock(&self) -> ClockEnv {
         clock_env(self.now_ms)
+    }
+
+    fn pool_messages(
+        &self,
+        pool: &str,
+        limit: u32,
+    ) -> Result<Vec<(String, String, i64, String)>, ToolError> {
+        crate::features::messages::views::peek(&self.state, pool, limit)
+            .map(|messages| {
+                messages
+                    .into_iter()
+                    .map(|m| (m.thread, m.sender, m.at_ms, m.body))
+                    .collect()
+            })
+            .map_err(|_| ToolError::Failed("the pool's messages couldn't be read"))
+    }
+
+    fn settings(&self, area: &str) -> Result<Vec<String>, ToolError> {
+        Ok(allowed_settings(&self.state, area))
+    }
+
+    fn status(&self, area: &str) -> Result<Vec<String>, ToolError> {
+        Ok(crate::features::bot::status::lines(
+            &self.state,
+            area,
+            self.now_ms,
+        ))
     }
 
     fn machine(&self) -> MachineStatus {
@@ -267,6 +350,57 @@ impl Reads for AppReads {
         ))
     }
 
+    fn last_report(&self) -> Result<Option<(String, Vec<String>)>, ToolError> {
+        let failed = |_| ToolError::Failed("the last report couldn't be read");
+        let storage = self
+            .state
+            .storage
+            .lock()
+            .map_err(|_| ToolError::Failed("the last report couldn't be read"))?;
+        let rows = storage
+            .bot_reports()
+            .page(None, self.now_ms, 5)
+            .map_err(failed)?;
+        drop(storage);
+        let Some(row) = rows.into_iter().find(|r| r.state == "posted") else {
+            return Ok(None);
+        };
+        let sentences: Vec<String> = serde_json::from_str::<Vec<serde_json::Value>>(&row.sentences)
+            .unwrap_or_default()
+            .iter()
+            .filter_map(|s| s.get("text").and_then(|t| t.as_str()).map(str::to_owned))
+            .collect();
+        let at = row.posted_ms.unwrap_or(row.created_ms);
+        Ok(Some((
+            crate::features::bot::environment::time_words(at, self.now_ms),
+            sentences,
+        )))
+    }
+
+    fn report_prefs(&self) -> Result<(Vec<String>, Vec<String>), ToolError> {
+        use juggler_core::storage::memory::Kind;
+        let failed = |_| ToolError::Failed("the report preferences couldn't be read");
+        let storage = self
+            .state
+            .storage
+            .lock()
+            .map_err(|_| ToolError::Failed("the report preferences couldn't be read"))?;
+        let stated = crate::features::reports::prefs::read(&storage)
+            .map_err(failed)?
+            .rows
+            .into_iter()
+            .map(|(_, label)| label)
+            .collect();
+        let noticed = storage
+            .memory()
+            .current_of_kind(Kind::Observed, None, 50)
+            .map_err(failed)?
+            .into_iter()
+            .map(|record| record.text)
+            .collect();
+        Ok((stated, noticed))
+    }
+
     fn world_model(
         &self,
         query: &str,
@@ -289,4 +423,98 @@ impl Reads for AppReads {
             .map(|item| format!("{} \u{201c}{}\u{201d}: {}", item.kind, item.name, item.why))
             .collect())
     }
+}
+
+fn on_off(on: bool) -> &'static str {
+    if on { "on" } else { "off" }
+}
+
+/// "9 PM", "7 AM".
+fn hour(h: u32) -> String {
+    match h {
+        0 => "12 AM".to_owned(),
+        1..=11 => format!("{h} AM"),
+        12 => "12 PM".to_owned(),
+        _ => format!("{} PM", h - 12),
+    }
+}
+
+/// 0.5.5 J22 `settings_read`: the allowed settings in `area`, one line each (the allowlist: nothing
+/// else is ever read here).
+#[must_use]
+fn allowed_settings(state: &Arc<AppState>, area: &str) -> Vec<String> {
+    let all = area == "all";
+    let mut out = Vec::new();
+    if (all || area == "notifications")
+        && let Ok(prefs) = crate::settings_policy::notification_prefs_get_impl(state)
+    {
+        out.push(if prefs.quiet_start == prefs.quiet_end {
+            "- Quiet hours: none".to_owned()
+        } else {
+            format!(
+                "- Quiet hours: {} to {}",
+                hour(prefs.quiet_start),
+                hour(prefs.quiet_end)
+            )
+        });
+        out.push(format!(
+            "- A session waiting on you is notified after: {} min",
+            prefs.wait_after_min
+        ));
+        out.push(format!(
+            "- Usage warnings at: {}% and {}% of a window",
+            prefs.quota_first_pct, prefs.quota_last_pct
+        ));
+    }
+    if all || area == "privacy" {
+        out.push(format!(
+            "- Last messages (agents' words in the feed and Bot): {}",
+            on_off(crate::features::conversations::last_messages::enabled(
+                state
+            ))
+        ));
+        if let Ok(storage) = state.storage.lock() {
+            out.push(format!(
+                "- Learn from what I do: {}",
+                on_off(crate::features::learning::enabled(&storage))
+            ));
+        }
+    }
+    if (all || area == "ai")
+        && let Ok((jobs, _)) = crate::features::ai::service::jobs_now(state)
+    {
+        // J22's follow-up ("ai job feed summaries, ai job turn reviews"
+        // said as is): one heading, each job by its name.
+        out.push("- The AI jobs, as Settings › AI › Models has them:".to_owned());
+        for info in jobs {
+            let state_word = match info.state {
+                crate::features::ai::dto::AiJobState::Ready
+                | crate::features::ai::dto::AiJobState::Waiting => "on",
+                crate::features::ai::dto::AiJobState::NoEngine => "no AI set up",
+                _ => "off",
+            };
+            let key = serde_json::to_value(info.job)
+                .ok()
+                .and_then(|v| v.as_str().map(str::to_owned))
+                .unwrap_or_default();
+            // J22's follow-up: each job as Settings › AI › Models names
+            // it, so a reply says "Bot's answers" and not "chat".
+            let job = match key.as_str() {
+                "chat" => "Bot's answers (Bot)",
+                "feed" => "Feed summaries",
+                "review" => "Turn reviews",
+                "digest" => "The digest",
+                "watches" => "Watches",
+                "report" => "Bot reports",
+                other => other,
+            };
+            let model = info
+                .model_name
+                .filter(|_| state_word == "on")
+                .map(|m| format!(", on {m}"))
+                .unwrap_or_default();
+            out.push(format!("- {job}: {state_word}{model}"));
+        }
+    }
+    out
 }

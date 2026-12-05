@@ -15,7 +15,7 @@ import { Button } from "../../components/primitives";
 import { openApp } from "../../lib/apps";
 import { appOfTool } from "../../lib/app-of";
 import type { FloorApp, FloorSession, FloorSnapshot } from "../../lib/ipc/floor";
-import { pageOf, usePagedList } from "../../lib/paged";
+import { pageOf, useWindowedPages } from "../../lib/paged";
 import { levelTone } from "../../lib/attention";
 import { appNote, appParts, columnTemplate, floorAccounts, floorColumns, floorRows, GLYPH, levelOf, type FloorColumns, type FloorGroup, type FloorRow } from "./floor-list-model";
 
@@ -113,7 +113,7 @@ export function FloorSection({ group, snapshot, now, query, waitingOnly, onShow,
   const rows = useMemo(() => floorRows(group, query, waitingOnly), [group, query, waitingOnly]);
   // The rows are the UI's (the Floor's snapshot): paged as every growing
   // list is, the first page in the first render.
-  const list = usePagedList<FloorRow>(`floor-list:${group.floor}:${waitingOnly ? "waiting" : "all"}:${query.trim().toLowerCase()}`, async (page) => pageOf(rows, page), {
+  const list = useWindowedPages<FloorRow>(`floor-list:${group.floor}:${waitingOnly ? "waiting" : "all"}:${query.trim().toLowerCase()}`, async (page) => pageOf(rows, page), {
     pageSize: FLOOR_PAGE,
     keyOf: (row) => row.key,
     seed: (size) => pageOf(rows, { cursor: null, limit: size }),

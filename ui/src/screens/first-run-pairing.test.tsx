@@ -25,7 +25,7 @@ const pairing = (name: string, folder: string | null, extra: Partial<PlacePairin
   label: `Claude app · ${name}`,
   added: false,
   certain: false,
-  folder: { tool: "Claude Code", name: folder?.split("/").pop() ?? null, path: folder?.replace("/Users/you", "~") ?? null, by: folder ? "named" : null, why: folder ? null : "None of its sessions is open." },
+  folder: { tool: "Claude Code", name: folder?.split("/").pop() ?? null, path: folder?.replace("/Users/you", "~") ?? null, by: folder ? "named" : null, why: folder ? null : "None of its sessions is running." },
   tool: "claude-code",
   path: folder,
   running: true,

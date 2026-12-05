@@ -6,7 +6,7 @@
 import type { JSX } from "react";
 import { Modal } from "../form";
 import { PagedList } from "../PagedList";
-import { usePagedList } from "../../lib/paged";
+import { useWindowedPages } from "../../lib/paged";
 import { usageHistoryWasted, type UsageQueryInput } from "../../lib/ipc/usageHistory";
 import { SessionRow, SessionsHeader } from "./TopLists";
 import { attentionLevel } from "../../lib/attention";
@@ -16,7 +16,7 @@ const STATE = "w-32 shrink-0 whitespace-nowrap px-2";
 
 export function WastedSheet({ input, count, projects = new Map(), labels = new Map(), onClose }: { input: UsageQueryInput; count: number; projects?: Map<string, string>; labels?: Map<string, string>; onClose: () => void }): JSX.Element {
   const key = `usage-wasted:${input.edges_ms.join(":")}`;
-  const list = usePagedList(key, (request) => usageHistoryWasted(input, request), { pageSize: 50 });
+  const list = useWindowedPages(key, (request) => usageHistoryWasted(input, request), { pageSize: 50 });
   return (
     <Modal title="Crashed or probably stuck" subtitle={`${count} ${count === 1 ? "session" : "sessions"} in this range, the costliest first`} wide onClose={onClose} testId="usage-wasted">
       {/* Plain rows under their headings, what happened in a column of

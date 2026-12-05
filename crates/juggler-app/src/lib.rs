@@ -182,6 +182,7 @@ macro_rules! app_commands {
             Read  features::pricing::commands::pricing_catalog_info,
             Read  features::quota::commands::quota_display,
             Read  features::quota::commands::quota_display_all,
+            Read  features::quota::unlinked::quota_unlinked_hits,
             Read  features::quota::capture::quota_capture_status,
             Read  features::quota::capture::quota_capture_preview,
             Write features::quota::capture::quota_capture_turn_on,
@@ -258,11 +259,30 @@ macro_rules! app_commands {
             Read  features::feed::summary::feed_line,
             Write features::feed::summary::feed_line_wrong,
             Write features::digest::wrong::digest_line_wrong,
+            Write features::reports::commands::reports_react,
+            Write features::reports::commands::reports_pin,
+            Write features::reports::commands::reports_seen,
+            Write features::reports::commands::reports_wrong,
+            Write features::reports::commands::reports_opened,
+            Write features::learning::commands::learning_opened,
+            Read  features::reports::commands::reports_prefs_get,
+            Write features::reports::commands::reports_prefs_save,
+            Write features::reports::commands::reports_prefs_forget,
+            Read  features::learning::commands::learning_get,
+            Write features::learning::commands::learning_forget,
+            Write features::learning::commands::learning_forget_all,
+            Write features::learning::commands::learning_set,
             Read  features::review::commands::review_turn,
             Read  features::review::commands::review_turn_ai,
             Write features::review::commands::review_wrong,
             Write features::bot::commands::bot_ask,
             Write features::bot::commands::bot_stop,
+            Write features::bot::commands::bot_job_start,
+            Write features::bot::commands::bot_job_stop,
+            Read  features::bot::commands::bot_run_steps,
+            Read  features::bot::job_list::bot_jobs_live,
+            Read  features::bot::mention::bot_mention,
+            Read  features::bot::report_card::bot_report_rule,
             Read  features::bot::commands::bot_page,
             Read  features::bot::commands::bot_find,
             Read  features::bot::commands::bot_count,
@@ -322,6 +342,7 @@ macro_rules! app_commands {
             Write history::instance_delete,
             Read  history::transcript_search,
             Read  history::instance_replay,
+            Read  history::instance_replay_page,
             Read  features::sessions::commands::sessions_history,
             Read  history::account_storage,
             Write history::retention_set,
@@ -361,6 +382,7 @@ macro_rules! app_commands {
             Read  features::sessions::commands::sessions_list,
             Read  features::sessions::commands::sessions_list_alias,
             Read  features::projects::commands::projects_list,
+            Read  features::projects::commands::projects_page,
             Write features::projects::commands::projects_backfill,
             Write features::handover::commands::session_handover,
             Read  features::switch::commands::switch_preflight,
@@ -452,6 +474,7 @@ macro_rules! app_commands {
             Read  features::tasks::commands::tasks_children,
             Read  features::tasks::commands::tasks_session,
             Read  features::tasks::commands::tasks_detail,
+            Read  features::tasks::commands::tasks_history,
             Write features::tasks::commands::tasks_approve,
             Write features::tasks::commands::tasks_send_back,
             Write features::tasks::commands::tasks_free,
@@ -1180,9 +1203,17 @@ pub fn run() {
             );
             // AJ-E3814: the watches hear the observation bus from here on.
             features::watches::runtime::start(&tauri::Manager::state::<Arc<state::AppState>>(app));
+            // ADR-0040 §6.2 (AJ-E3836): a question's run a closed app left
+            // is marked interrupted; background jobs resume on the scheduler.
+            features::bot::jobs::at_start(&tauri::Manager::state::<Arc<state::AppState>>(app));
             // AJ-E2027 (ADR-0039): the one scheduler; what came due while
             // AI Juggler was closed runs under its policy now.
             features::schedule::start(&tauri::Manager::state::<Arc<state::AppState>>(app));
+            // ADR-0040 §6.4 (AJ-E3836): a background job left without its
+            // next slice gets one now.
+            features::bot::background::resume_orphans(
+                &tauri::Manager::state::<Arc<state::AppState>>(app),
+            );
             // 0.5.2 G30: each run ends with the window's lists read again.
             {
                 let handle = app.handle().clone();

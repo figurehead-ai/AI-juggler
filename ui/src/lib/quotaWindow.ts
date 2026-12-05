@@ -19,7 +19,7 @@
  */
 import type { QuotaDisplayData, WindowDisplay } from "./ipc/quota";
 import { compactCount } from "./compact";
-import { clock, resetsWords, whenWords } from "./time-words";
+import { clock, pastWhen, resetsWords, whenWords } from "./time-words";
 
 export type WindowTone = "ok" | "low" | "out" | "none";
 
@@ -203,6 +203,14 @@ export function measured(window: WindowDisplay | null | undefined): window is Wi
   );
 }
 
+/** When a limit was hit: "Hit its limit at 7:41 PM" today, and on another
+ * day its day too ("Hit its limit Sat 7:41 PM"), never a bare clock that
+ * reads as today's (0.5.5 J24: a five-day-old hit read "at 7:41 PM"). */
+function hitWords(hitMs: number, now: number = Date.now()): string {
+  const when = pastWhen(hitMs, now);
+  return `Hit its limit ${when === clock(hitMs) ? `at ${when}` : when}`;
+}
+
 /** One window, in words. `omitted` is the backend's reason when this
  * plan has no such window; `refreshing`, this start's first read runs
  * (an old reading says so). */
@@ -231,8 +239,7 @@ export function windowView(held: WindowDisplay | null | undefined, omitted?: str
   if (window.state === "exhausted") {
     // Claude Code's own record of hitting the limit: when, and the reset.
     if (window.source === "api_retry" && window.measured_at_ms != null) {
-      const hit = clock(window.measured_at_ms);
-      return { left: 0, words: `Hit its limit at ${hit}${resets ? ` · ${resets}` : ""}`, tone: "out", resets };
+      return { left: 0, words: `${hitWords(window.measured_at_ms, now)}${resets ? ` · ${resets}` : ""}`, tone: "out", resets };
     }
     const until = window.resets_at_ms != null ? ` until ${whenWords(window.resets_at_ms, now)}` : "";
     return { left: 0, words: `Used up${until}${asOf}`, tone: "out", resets };

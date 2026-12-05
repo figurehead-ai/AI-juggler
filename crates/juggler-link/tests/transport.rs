@@ -54,6 +54,8 @@ struct Handler {
     executed: Mutex<Vec<String>>,
     /// Handovers the handler took (their bytes).
     taken: Mutex<Vec<Vec<u8>>>,
+    /// AJ-E1705: the one pool these tests send spans Macs.
+    pool_spans: std::sync::atomic::AtomicBool,
 }
 
 impl Handler {
@@ -63,6 +65,7 @@ impl Handler {
             audit: Mutex::default(),
             executed: Mutex::default(),
             taken: Mutex::default(),
+            pool_spans: std::sync::atomic::AtomicBool::new(false),
         }
     }
 }
@@ -92,6 +95,10 @@ impl NodeHandler for Handler {
     }
     fn telemetry_live(&self) -> tokio::sync::broadcast::Receiver<proto::TelemetryDelta> {
         self.live.subscribe()
+    }
+    fn may_send(&self, _peer: &PeerAccess, delta: &proto::TelemetryDelta) -> bool {
+        !juggler_link::node::carries_pool_content(delta)
+            || self.pool_spans.load(std::sync::atomic::Ordering::SeqCst)
     }
     fn execute(
         &self,
@@ -897,4 +904,76 @@ async fn a_view_peers_launch_is_refused_at_the_node_and_nothing_starts() {
     assert_eq!(codes(&results), ["permission_denied"]);
     assert_eq!(results[0].started_instance_id, None);
     assert!(f.handler.executed.lock().unwrap().is_empty(), "nothing ran");
+}
+
+/// AJ-E1705: one message of a pool, sequenced as the outbox sends it.
+fn pool_delta(sequence: u64) -> proto::TelemetryDelta {
+    proto::TelemetryDelta {
+        origin_machine_id: "node-a".into(),
+        sequence,
+        hlc_ms: 1,
+        hlc_counter: 0,
+        payload: Some(proto::telemetry_delta::Payload::Pool(proto::PoolDelta {
+            owner_machine_id: "node-a".into(),
+            pool_id: "pool-backend".into(),
+            item: Some(proto::pool_delta::Item::Message(proto::PoolMessage {
+                message_id: format!("msg-{sequence}"),
+                body: "Run the full suite".into(),
+                to: "pool".into(),
+                ..Default::default()
+            })),
+        })),
+    }
+}
+
+/// AJ-E1705 R3/R5 (D-32): a pool's content reaches a paired Mac only
+/// while the pool spans Macs. The node asks for every item it sends, so
+/// switching the pool off stops it at the very next item on a stream
+/// already open, and nothing of a pool switched off travels at all.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_pools_content_travels_only_while_it_spans_macs_and_stops_at_once() {
+    use std::sync::atomic::Ordering::SeqCst;
+    let f = fixture(Permission::View).await;
+    let mut peer = f.connect().await;
+    let mut telemetry = peer
+        .client
+        .telemetry(proto::TelemetryRequest { since_sequence: 0 })
+        .await
+        .unwrap()
+        .into_inner();
+    assert_eq!(telemetry.message().await.unwrap().unwrap().sequence, 1);
+    assert_eq!(telemetry.message().await.unwrap().unwrap().sequence, 2);
+    // Switched off (as every pool starts): nothing of it travels; the
+    // next item the peer gets is the one after it.
+    f.handler.live.send(pool_delta(3)).unwrap();
+    f.handler.live.send(delta(4)).unwrap();
+    let got = telemetry.message().await.unwrap().unwrap();
+    assert_eq!(got.sequence, 4, "a pool switched off sends nothing");
+    // Switched on: its message travels, even to a View-only peer (what a
+    // message may do there is that Mac's own decision).
+    f.handler.pool_spans.store(true, SeqCst);
+    f.handler.live.send(pool_delta(5)).unwrap();
+    let got = telemetry.message().await.unwrap().unwrap();
+    assert_eq!(got.sequence, 5);
+    assert!(juggler_link::node::carries_pool_content(&got));
+    // Switched off again, on the same open stream: stopped at once.
+    f.handler.pool_spans.store(false, SeqCst);
+    f.handler.live.send(pool_delta(6)).unwrap();
+    f.handler.live.send(delta(7)).unwrap();
+    assert_eq!(telemetry.message().await.unwrap().unwrap().sequence, 7);
+    // A catch-up from the start holds none of it either.
+    let mut again = peer
+        .client
+        .telemetry(proto::TelemetryRequest { since_sequence: 0 })
+        .await
+        .unwrap()
+        .into_inner();
+    f.handler.live.send(pool_delta(8)).unwrap();
+    f.handler.live.send(delta(9)).unwrap();
+    let mut seen = Vec::new();
+    while seen.last() != Some(&9) {
+        let got = again.message().await.unwrap().unwrap();
+        assert!(!juggler_link::node::carries_pool_content(&got));
+        seen.push(got.sequence);
+    }
 }

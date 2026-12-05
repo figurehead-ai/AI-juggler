@@ -18,9 +18,18 @@ sessions: number,
 attention: number, 
 /**
  * To clean up: left behind or didn't stop, not kept or snoozed (the
- * top bar's and This Mac's count).
+ * top bar's and This Mac's count); a paused session's left out.
  */
 to_clean: number, 
+/**
+ * 0.5.5 J25: left behind by sessions paused at a usage limit, kept
+ * for their work (not kept or snoozed).
+ */
+paused: number, 
+/**
+ * 0.5.5 J25: the paused sessions that left them.
+ */
+paused_sessions: number, 
 /**
  * Left behind.
  */

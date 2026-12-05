@@ -16,6 +16,7 @@ use std::sync::Arc;
 use juggler_core::model::{SessionId, Timestamp};
 
 use crate::error::AppResult;
+use crate::paging::{Page, PageRequest, SortKey};
 use crate::state::AppState;
 
 /// The app setting holding when the user last looked at the summary.
@@ -111,9 +112,10 @@ pub struct OvernightSummaryInfo {
     /// When this was built, epoch ms.
     #[ts(type = "number")]
     pub generated_ms: i64,
-    /// Severity-ordered rows.
-    pub rows: Vec<SummaryRowInfo>,
-    /// Count per group (the headline).
+    /// Severity-ordered rows: a page of them (0.5.5 J20, A4), the rest
+    /// from its cursor (with the same `since_ms`).
+    pub rows: Page<SummaryRowInfo>,
+    /// Count per group (the headline), over every row.
     pub counts: BTreeMap<String, u32>,
     /// Leftover processes in all.
     pub leftovers: u32,
@@ -274,6 +276,7 @@ fn summary_row(
 pub fn overnight_summary_impl(
     state: &Arc<AppState>,
     since_ms: Option<i64>,
+    page: &PageRequest,
 ) -> AppResult<OvernightSummaryInfo> {
     let now = Timestamp::now().millis();
     let rows = crate::features::sessions::list::instances_shared_snapshot(state)?;
@@ -345,18 +348,34 @@ pub fn overnight_summary_impl(
     }
     // Needs you: the one waiting longest first (deep/11 §4.1, "Waiting
     // longest"; §6.1: oldest first). The rest: the latest first.
-    out.sort_by_key(|(rank, row)| {
-        let at = row
-            .at_ms
-            .unwrap_or_else(|| row.transitions.last().map_or(0, |t| t.at_ms));
-        (*rank, if *rank == NEEDS_YOU { at } else { -at })
-    });
-    let rows: Vec<SummaryRowInfo> = out.into_iter().map(|(_, row)| row).collect();
     let mut counts = BTreeMap::new();
-    for row in &rows {
+    for (_, row) in &out {
         *counts.entry(row.group.clone()).or_insert(0) += 1;
     }
-    let leftovers = rows.iter().map(|row| row.leftovers).sum();
+    let leftovers = out.iter().map(|(_, row)| row.leftovers).sum();
+    // The order as a keyset (a page at a time): rank, then its time,
+    // then the session.
+    let rows = crate::paging::page(
+        out,
+        |(rank, row)| {
+            let at = row
+                .at_ms
+                .unwrap_or_else(|| row.transitions.last().map_or(0, |t| t.at_ms));
+            SortKey::new(
+                [
+                    i64::from(*rank),
+                    if *rank == NEEDS_YOU {
+                        at
+                    } else {
+                        at.saturating_neg()
+                    },
+                ],
+                row.session_id.clone(),
+            )
+        },
+        page,
+    )?
+    .map(|(_, row)| row);
     Ok(OvernightSummaryInfo {
         since_ms: since,
         default_window,
@@ -380,7 +399,8 @@ pub fn overnight_summary_seen_impl(state: &Arc<AppState>) -> AppResult<()> {
     Ok(())
 }
 
-/// AJ-E1004: the summary since the user's last look.
+/// AJ-E1004: the summary since the user's last look: a page of its rows
+/// (`page` none: the first; the next ones with the first's `since_ms`).
 ///
 /// # Errors
 ///
@@ -390,9 +410,10 @@ pub fn overnight_summary_seen_impl(state: &Arc<AppState>) -> AppResult<()> {
 pub async fn overnight_summary(
     state: tauri::State<'_, Arc<AppState>>,
     since_ms: Option<i64>,
+    page: Option<PageRequest>,
 ) -> AppResult<OvernightSummaryInfo> {
     crate::ipc::blocking(state.inner(), "overnight summary", move |state| {
-        overnight_summary_impl(state, since_ms)
+        overnight_summary_impl(state, since_ms, &page.unwrap_or_default())
     })
     .await
 }

@@ -279,6 +279,8 @@ impl ToolIdentity for GrokBuildAdapter {
             | Capabilities::RESUME
             | Capabilities::TRANSCRIPT_WATCH
             | Capabilities::AGENT_BRIDGE
+            // AJ-E1618: each turn from its session updates, beside its record.
+            | Capabilities::STORED_TURNS
     }
     fn verified_against(&self) -> &'static [&'static str] {
         VERIFIED_AGAINST
@@ -529,6 +531,18 @@ impl ToolInventory for GrokBuildAdapter {
 }
 
 impl ToolTranscripts for GrokBuildAdapter {
+    // AJ-E1618: each turn's words from its session updates
+    // (`STORED_TURNS`), and what its commands shipped from their output
+    // (`tool_call_update`'s text, its exit in `rawOutput`), by the one
+    // parser. Not `TASK_LIST`: its todo call's `plan` update isn't read.
+    crate::task_lists::declare_excerpts!(
+        juggler_adapter::excerpts::ExcerptSources::HISTORY
+            .union(juggler_adapter::excerpts::ExcerptSources::SHIPPED),
+        []
+    );
+    // AJ-E1618: a session's turns from `updates.jsonl` beside its record
+    // (`grok_turns`), read only.
+    crate::stored_turns::declare_stored_turns!(crate::grok_turns::TURNS);
     fn watcher(&self, transcript_root: &Path) -> Result<Box<dyn SessionWatcher>, AdapterError> {
         crate::claude_code::ClaudeTranscriptWatcher::with_ids(
             transcript_root,

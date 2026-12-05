@@ -67,8 +67,8 @@ describe("a topic and a scope of their own", () => {
     seed("lookup");
     act(() => openBot({ kind: "session", id: "s-api", name: "api", sessions: [] }));
     render(<BotPanelBody onClear={() => undefined} onMemories={() => undefined} />);
-    fireEvent.click(screen.getByTestId("bot-scope-x"));
-    expect(screen.queryByTestId("bot-scope-chip")).toBeNull();
+    fireEvent.click(screen.getByTestId("bot-ref-x"));
+    expect(screen.queryByTestId("bot-ref-chip")).toBeNull();
     await act(async () => {
       await ask("Anything stuck?");
     });
@@ -77,7 +77,7 @@ describe("a topic and a scope of their own", () => {
   });
 
   /** AJ-E3804 R7 (D-136 point 3): a question asked from a session, App
-   * or project page carries that page's chip ("About: api ×"), by the
+   * or project page carries that page's chip ("api ×"), by the
    * record's id; one click on × widens it to everything. */
   it.each([
     ["session", { kind: "session" as const, id: "s-api", name: "api", sessions: [] }],
@@ -92,11 +92,12 @@ describe("a topic and a scope of their own", () => {
       </>,
     );
     fireEvent.click(screen.getByTestId("ask-bot"));
-    expect(screen.getByTestId("bot-scope-chip").textContent).toBe(`About: ${scope.name}`);
+    expect(screen.getByTestId("bot-ref-chip").textContent).toContain(scope.name);
+    expect(screen.getByTestId("bot-ref-chip").getAttribute("data-ref")).toBe(`${scope.kind}:${scope.id}`);
     expect(screen.getByTestId("bot-input").getAttribute("placeholder")).toBe(`Ask about ${scope.name}…`);
     expect(botState().scope?.id).toBe(scope.id);
-    fireEvent.click(screen.getByTestId("bot-scope-x"));
-    expect(screen.queryByTestId("bot-scope-chip")).toBeNull();
+    fireEvent.click(screen.getByTestId("bot-ref-x"));
+    expect(screen.queryByTestId("bot-ref-chip")).toBeNull();
     expect(botState().scope).toBeNull();
   });
 

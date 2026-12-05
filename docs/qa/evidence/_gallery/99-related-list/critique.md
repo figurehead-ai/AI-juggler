@@ -1,4 +1,4 @@
-<!-- captures: 30c7cff2b5cf -->
+<!-- captures: 4b451c35deac -->
 # 99-related-list: the one related list and the one session row (0.4, E31, AJ-E3103)
 
 Design critique (D-57, AJ-E2814). First critique of this family, written from its captures (`ui/tests/visual/related-list-gallery.spec.ts`).
@@ -73,3 +73,13 @@ Re-captured on the host; every changed capture opened (contact sheets, four to a
 **What changed (AJ-E3713).** Home's feed below the pinned needs is the story feed now: the tabs All · Needs you · Sessions · Tasks · Pools · Switches & limits · This Mac (the chosen one the accent's soft fill), the state chips Running / Finished / Failed in their soft tints with today's counts, Showing: Every app at that row's end, and posts in place of log rows: a tone card each with the App's own icon (or AI Juggler's mark), the calm line "**Claude Code CLI** · Work Max · 10 min", the story with its thing as an accent-soft chip, a quiet gesture bar (↑ ↓ + … Mark reviewed · ↗ Open). Nothing else on these screens moved. Finished on: the finished posts by day (This morning, Yesterday, Thu Oct 29, Sun Oct 25), each with its gesture bar.
 
 Scores unchanged but for: line 5 (Mock-up) 4: the feed follows the approved story mock (68-home-feed's 0.5.2 section lists the deviations); line 19 (Rich-mode colour) **4**: the feed's filters are choices, the chosen tab a soft accent fill, the state chips their own hues with a ✓ when on, the Showing picker's options with their icons; nothing chosen by a ring.
+
+## 0.5.5 fix round (2026-12-04)
+
+Re-captured on HEAD 2ae5e8010 after the fix round for J32 to J39 (gate 354 passed). Every changed capture was diffed against the last round's and classified by cause; the coordinator checked each one by eye, and Opus opened old and new side by side for the family's most-changed captures.
+
+**What changed (since its 0.5.2 stamp, both 0.5.5 rounds).** The App page's Sessions list says "2 sessions · 2 running" (J37, was "2 open"); the group labels Needs you, Working, Open and Last 7 days are small capitals; each row's state is a word with its dot at the row's end, and the app mark no longer carries a state badge. home-feed-finished shows Home in its 0.5.5 style. Home's reading column now runs edge to edge up to the right column, with its title and "N sessions" inside the column (J33), and Home looks the same behind dialogs.
+
+**Weak.** One group is still labelled "Open" (idle sessions still open), and the State filter's choice reads "Open now": the word J37 retired as a count survives as a state name. Left for a later round.
+
+Scores stand.

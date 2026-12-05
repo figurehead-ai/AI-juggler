@@ -188,8 +188,9 @@ fn preflight_opens_the_wizard_until_the_pair_is_proven_then_one_click() {
         assert_eq!(info.fidelity, "F1", "the door keeps the honesty cap");
         assert!(info.experimental_copy.starts_with("Beta: "));
         assert!(
-            info.wizard_reasons.iter().any(|reason| reason
-                == "This switch is in beta: AI Juggler is still testing it with these tools."),
+            info.wizard_reasons
+                .iter()
+                .any(|reason| reason == "This switch is in beta with these tools."),
             "{:?}",
             info.wizard_reasons
         );

@@ -3,15 +3,20 @@
  * mark, then who and where ("Claude app · Work Max  payments-api", the
  * wait at the right), the sentence (the thing's name, what it needs in
  * its level's colour, what it asks), then its actions. The same anatomy
- * as the feed's cards (HomeFeedCard), on the surface; what broke (L3)
- * tinted. Session needs (HomeNeeds) and agents' messages (MessageNeeds)
- * both draw it.
+ * as the feed's cards (HomeFeedCard), on the surface. Session needs
+ * (HomeNeeds) and agents' messages (MessageNeeds) both draw it.
+ *
+ * 0.5.5 (D-169, PAT-SURF-9): a calm row, no tint, on the feed column's
+ * reading surface (its `surface` is the column's own tone there): the red
+ * word alone says what broke (L3), the amber word and dot what needs you
+ * (L2).
  */
 import type { JSX, ReactNode } from "react";
 
-/** A card's box: the surface, or the danger tint for what broke (L3). */
-export function needCardClass(level: number): string {
-  return "flex min-w-0 gap-3 rounded-xl px-3.5 py-3 " + (level >= 3 ? "bg-danger-soft" : "bg-surface");
+/** A need's row: the surface, never a tint (`level` stays for callers
+ * that tell the levels apart by their words). */
+export function needCardClass(_level: number): string {
+  return "flex min-w-0 gap-3 rounded-xl bg-surface px-3.5 py-3";
 }
 
 /** Who acted and where, then the time at the right (muted). */

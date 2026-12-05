@@ -86,26 +86,26 @@ describe("AJ-E3823 the guide on screen", () => {
     expect(screen.getByRole("status").textContent).toBe("Checking what this Mac can do…");
   });
 
-  it("ready: Apple's recommended with Use Apple's AI; Qwen named, sized, with the free disk; one primary", async () => {
+  it("ready: Apple's recommended with Use Apple's on-device model; Qwen named, sized, with the free disk; one primary", async () => {
     const setup = await show(withApple("on", STATES.models));
-    expect(screen.getByTestId("setup-recommendation").textContent).toBe("Recommended: Apple’s built-in AI. It’s ready, with nothing to download.");
-    const apple = screen.getByRole("article", { name: "Apple’s built-in AI" });
+    expect(screen.getByTestId("setup-recommendation").textContent).toBe("Recommended: Apple's on-device model. It’s ready, with nothing to download.");
+    const apple = screen.getByRole("article", { name: "Apple's on-device model" });
     expect(apple.dataset.recommended).toBe("");
     expect(within(apple).getByText("Recommended")).toBeTruthy();
     expect(screen.getByTestId("setup-apple-state").textContent).toBe("Ready");
-    expect(within(apple).getByRole("button", { name: "Use Apple’s AI" })).toBeTruthy();
+    expect(within(apple).getByRole("button", { name: "Use Apple's on-device model" })).toBeTruthy();
     const qwen = screen.getByRole("article", { name: "Qwen3 1.7B" });
     expect(qwen.dataset.recommended).toBeUndefined();
     expect(qwen.textContent).toContain("A small AI from the Qwen team, 1.8 GB, runs only on this Mac");
     expect(qwen.textContent).toContain("Not downloaded yet · 212 GB free on this Mac");
     expect(within(qwen).getByRole("button", { name: "Download Qwen3 1.7B · 1.8 GB" })).toBeTruthy();
     expect(primariesIn(setup)).toHaveLength(1);
-    expect(primariesIn(setup)[0]!.textContent).toBe("Use Apple’s AI");
+    expect(primariesIn(setup)[0]!.textContent).toBe("Use Apple's on-device model");
   });
 
-  it("Use Apple's AI turns on Bot's answers only", async () => {
+  it("Use Apple's on-device model turns on Bot's answers only", async () => {
     await show(withApple("on", STATES.models));
-    fireEvent.click(screen.getByRole("button", { name: "Use Apple’s AI" }));
+    fireEvent.click(screen.getByRole("button", { name: "Use Apple's on-device model" }));
     await waitFor(() => expect(window.__AIJ_AI_JOBS__?.find((j) => j.job === "chat")?.beta_on).toBe(true));
     expect(window.__AIJ_AI_JOBS__?.find((j) => j.job === "review")?.beta_on).toBe(false);
   });
@@ -182,9 +182,9 @@ describe("AJ-E3823 the guide on screen", () => {
 
   it("this Mac can't run Apple's: one line says so; Qwen recommended; Download starts only on its click", async () => {
     const setup = await show(STATES.noapple!);
-    expect(screen.getByTestId("setup-apple-state").textContent).toContain("Apple’s built-in AI: This Mac can’t run it.");
-    expect(screen.queryByRole("article", { name: "Apple’s built-in AI" })).toBeNull();
-    expect(screen.getByTestId("setup-recommendation").textContent).toBe("Recommended: Qwen3 1.7B. Apple’s built-in AI can’t run on this Mac.");
+    expect(screen.getByTestId("setup-apple-state").textContent).toContain("Apple's on-device model: This Mac can’t run it.");
+    expect(screen.queryByRole("article", { name: "Apple's on-device model" })).toBeNull();
+    expect(screen.getByTestId("setup-recommendation").textContent).toBe("Recommended: Qwen3 1.7B. Apple's on-device model can’t run on this Mac.");
     const qwen = screen.getByRole("article", { name: "Qwen3 1.7B" });
     expect(qwen.dataset.recommended).toBe("");
     expect(window.__AIJ_AI_MODELS__?.download).toBeNull();

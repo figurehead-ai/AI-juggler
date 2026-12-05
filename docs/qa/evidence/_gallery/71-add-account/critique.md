@@ -1,4 +1,4 @@
-<!-- captures: dcf90343dca0 -->
+<!-- captures: 6479fdb4fff2 -->
 # 71-add-account: adding a fresh account: name it, then its sign-in step
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design fixes.
@@ -13,8 +13,8 @@ In fresh, the page reads top to bottom: stepper, heading, a brighter semibold in
 
 ## Weak
 
-- fresh-signin-390x844-dark/light: the account name is cut to "Cla…", the one word that says which account it is.
-- fresh-signin-390x844-dark/light: the stepper wraps after step 1; the connector line sits alone at the start of the second row, before "2 Sign in where needed".
+- fresh-signin-390x844-dark/light: the account name is cut to "Cla…", the one word that says which account it is. (Capture retired in the 0.5.5 fix round, J39.)
+- fresh-signin-390x844-dark/light: the stepper wraps after step 1; the connector line sits alone at the start of the second row, before "2 Sign in where needed". (Capture retired in the 0.5.5 fix round, J39.)
 - fresh-signin-*: the stepper names step 1 "Bring in your accounts", but this flow's first step is "Name the account".
 - fresh-*: the expander for "Its MCP servers, permissions and status line" is a tiny trailing triangle.
 
@@ -44,3 +44,30 @@ The captures from d86510acc (this batch's capture left them byte-identical), bot
 | 18 | Usability | 4 | |
 
 Lowest: 4.
+
+## 0.5.5 round (2026-12-04)
+
+Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; the coordinator checked each one by eye, and Opus opened old, new and diff side by side for its most-changed captures.
+
+**What changed.** The add sheet is rebuilt: a header with the tool's mark and the steps Name it · Sign in, a summary row of the chosen tool, STEP 1 OF 2 "A fresh Claude Code app", the tool as a card (CLI · installed on this Mac), Name, then "Start with the same settings as Work Max" with COPIED / NEVER COPIED lists.
+
+**Weak.** fresh-390: the header's title cuts to "A…"; "Start with the same settings as" wraps into four short lines; the footer squeezes "Import from a folder instead… Look again" into four lines between Cancel and Add, sign in later. (390 is under §3.8's 1024 minimum; at 1280 the sheet reads well.)
+
+| # | Line | Score | Note |
+|---|---|---|---|
+| 6 | Areas | 3 | Was 4: at 390 the header, the copy line and the footer each break up (DEN-1: the title cut to one letter). |
+| 12 | Words | 4 | COPIED / NEVER COPIED say what moves and what doesn't. |
+
+The other lines are as the sections above scored them.
+
+## 0.5.5 fix round (2026-12-04)
+
+Re-captured on HEAD 2ae5e8010 after the fix round for J32 to J39 (gate 354 passed). Every changed capture was diffed against the last round's and classified by cause; the coordinator checked each one by eye, and Opus opened old and new side by side for the family's most-changed captures.
+
+**What changed.** The 390×844 captures retire (J39: below the window's 1024×680 minimum); fresh and fresh-signin are captured at 1024×680 and 1280×800. At 1024 the sheet reads in full: "Add a fresh app" with Name it · Sign in, STEP 1 OF 2, the tool card, Name, Start with the same settings as (COPIED / NEVER COPIED), and the Preview column beside it; the footer holds Cancel, Import from a folder instead…, Look again, Add, sign in later and Create and sign in on one row.
+
+| # | Line | Score | Note |
+|---|---|---|---|
+| 6 | Areas | 4 | Back to 4: at the window's sizes nothing breaks up; the 390 captures are gone. |
+
+The other lines are as the sections above scored them.

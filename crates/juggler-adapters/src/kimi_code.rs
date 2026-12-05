@@ -259,6 +259,8 @@ impl ToolIdentity for KimiCodeAdapter {
             // D-106: the windows `kimi web` reports, and only those.
             | Capabilities::USAGE_QUOTA_FEED
             | Capabilities::LIMIT_WINDOWS_REPORTED
+            // AJ-E1617: each turn from its event log, beside its record.
+            | Capabilities::STORED_TURNS
     }
     fn verified_against(&self) -> &'static [&'static str] {
         VERIFIED_AGAINST
@@ -476,6 +478,17 @@ impl ToolInventory for KimiCodeAdapter {
 }
 
 impl ToolTranscripts for KimiCodeAdapter {
+    // AJ-E1617: each turn's words from its event log (`STORED_TURNS`), and
+    // what its commands shipped from their results' output, by the one
+    // parser. Not `TASK_LIST`: its `TodoList` call's input isn't read.
+    crate::task_lists::declare_excerpts!(
+        juggler_adapter::excerpts::ExcerptSources::HISTORY
+            .union(juggler_adapter::excerpts::ExcerptSources::SHIPPED),
+        []
+    );
+    // AJ-E1617: a session's turns from its main agent's event log beside
+    // its record (`kimi_sessions::turns`), read only.
+    crate::stored_turns::declare_stored_turns!(crate::kimi_sessions::turns::TURNS);
     fn watcher(&self, transcript_root: &Path) -> Result<Box<dyn SessionWatcher>, AdapterError> {
         crate::claude_code::ClaudeTranscriptWatcher::with_ids(
             transcript_root,

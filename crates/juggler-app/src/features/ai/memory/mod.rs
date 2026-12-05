@@ -39,6 +39,7 @@ struct Slots {
     chat: Option<KindWriter>,
     digest: Option<KindWriter>,
     world: Option<KindWriter>,
+    learning: Option<KindWriter>,
 }
 
 impl MemoryWriters {
@@ -53,6 +54,7 @@ impl MemoryWriters {
                 chat,
                 digest,
                 world,
+                learning,
             } = writers;
             Slots {
                 memory: Some(memory),
@@ -60,6 +62,7 @@ impl MemoryWriters {
                 chat: Some(chat),
                 digest: Some(digest),
                 world: Some(world),
+                learning: Some(learning),
             }
         });
         Self(std::sync::Mutex::new(slots))
@@ -96,6 +99,14 @@ impl MemoryWriters {
     /// takes it when its index is first built).
     pub fn take_world(&self) -> Option<KindWriter> {
         self.0.lock().ok().and_then(|mut slots| slots.world.take())
+    }
+
+    /// ADR-0042 §7.2: the learning module's own writer, once.
+    pub fn take_learning(&self) -> Option<KindWriter> {
+        self.0
+            .lock()
+            .ok()
+            .and_then(|mut slots| slots.learning.take())
     }
 }
 

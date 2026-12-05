@@ -347,7 +347,7 @@ impl UsageHistoryRepo<'_> {
             .prepare_cached(&format!(
                 "SELECT q.account, q.window, q.used_pct FROM (SELECT id FROM accounts{narrowed}) f
                  JOIN quota_samples q ON q.account = f.id AND q.ts >= ?1 AND q.ts < ?2
-                 WHERE q.confidence IN ('measured', 'computed')
+                 WHERE q.confidence IN ('measured', 'computed') AND q.unlinked_at IS NULL
                  ORDER BY q.used_pct DESC, q.ts DESC LIMIT 1"
             ))?
             .query_row(bound(), |row| {
@@ -568,7 +568,7 @@ impl UsageHistoryRepo<'_> {
             "SELECT ts, used_pct, resets_at, last_seen
              FROM quota_samples
              WHERE account = ?1 AND window = ?2 AND ts < ?4
-               AND COALESCE(last_seen, ts) >= ?3
+               AND COALESCE(last_seen, ts) >= ?3 AND unlinked_at IS NULL
              ORDER BY ts DESC
              LIMIT ?5",
         )?;
@@ -610,7 +610,7 @@ impl UsageHistoryRepo<'_> {
         let mut stmt = self.conn.prepare_cached(
             "SELECT ts, used_pct, resets_at, last_seen
              FROM quota_samples
-             WHERE account = ?1 AND window = ?2 AND ts <= ?3
+             WHERE account = ?1 AND window = ?2 AND ts <= ?3 AND unlinked_at IS NULL
              ORDER BY ts DESC
              LIMIT 1",
         )?;

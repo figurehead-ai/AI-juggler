@@ -1,0 +1,88 @@
+id = "LAB1a"
+title = "0.5.4 LAB1a: Home and the feed on the release candidate"
+epic = "E37"
+decisions = ["D-118", "D-132", "D-137", "D-157"]
+layers = ["L4"]
+exercises = ["Home's calm pass (AJ-E3701 R6)", "the feed's captures and persona glance (AJ-E3702)", "the journal gaps on a real run (AJ-E3704 R6)", "other apps' turns and live states while closed (AJ-E3705 R1, SU1 again)", "a failed turn's excerpt (AJ-E3708 R6d)", "the digest on a lab fleet (AJ-E3712)", "0.4.8's walk findings on the 0.5 build (AJ-E2312 R3, R5, R6, R7, R10)"]
+needs = ["lab"]
+sheet = "docs/qa/0.5-walks/0.5.4-LAB1a.md"
+
+# RW1's stand-ins and SU1's Claude app sessions in one lab (the hand sheet
+# holds the walk; these steps are its spine):
+#
+# - Claude Code, live: every session from New session runs the lab's
+#   stand-in (scripts/qa/lab_standin.sh): `lab: edits | revert | question |
+#   fail | notebook` plays one whole turn in Claude Code's own format;
+#   `/exit` ends it Finished.
+# - Codex, a fixture: scripts/qa/lab_turns.py seed writes two Codex CLI
+#   threads in cx-chatgpt's folder (web: 2 files +11 −1; api: 2 files, no
+#   line counts).
+# - The Claude app's Code tab, a fixture: scripts/qa/lab_turns.py seed-app
+#   writes SU1's seven conversations into app-work (work-max) and
+#   app-personal (personal).
+# - Runway: cc-personal's five-hour window is 80 % used (a "dropped to"
+#   crossing) and cc-max's 100 % (out of room: a "ran out" crossing, and
+#   New session's warning for AJ-E2312 R5).
+# - Twelve ended sessions over two days on the terminal Apps (a feed with
+#   history behind today, and the usage the "Yesterday" item reads, if the
+#   seeded conversations carry it).
+[setup]
+replica = false
+projects = ["web", "api", "docs", "shop", "db"]
+ended_sessions = 12
+ended_over_days = 2
+ended_conversations = true
+
+[[setup.apps]]
+id = "cc-work"
+tool = "claude-code"
+account = "Work"
+profile = "work"
+
+[[setup.apps]]
+id = "cc-personal"
+tool = "claude-code"
+account = "Personal"
+profile = "personal"
+room_used = 80
+
+[[setup.apps]]
+id = "cx-chatgpt"
+tool = "codex"
+account = "ChatGPT"
+profile = "default"
+
+[[setup.apps]]
+id = "cc-max"
+tool = "claude-code"
+account = "Max"
+profile = "max"
+room_used = 100
+
+[[setup.apps]]
+id = "app-work"
+tool = "claude-desktop"
+account = "Work"
+profile = "work-max"
+
+[[setup.apps]]
+id = "app-personal"
+tool = "claude-desktop"
+account = "Personal"
+profile = "personal-app"
+
+[[steps]]
+do = "After setup: scripts/qa/lab_turns.py seed and seed-app --home <lab> (--dry-run first), then open Dev and go Home"
+expect = "Home's feed shows the two Codex threads with their diff stats and the Claude app's conversations as stand-up posts; Runway by account shows Personal at 20 % left and Max out; no post says \"worked on\""
+
+[[steps]]
+do = "Seven sessions from New session within two minutes (cc-work and cc-personal in web, api and docs, one more on cc-work in shop), lab: edits in each, /exit in each"
+expect = "Each ends Finished; about a minute after the first end, one digest item on Home's feed names them, with one bell entry, never seven"
+
+[[steps]]
+do = "Quit Dev; start a lab terminal session outside AI Juggler that asks; open Dev again"
+expect = "The rail says it asks you (the live state); the feed tells no turn that didn't end"
+
+[[steps]]
+do = "Switch account… on a finished cc-work session to cc-personal"
+expect = "The feed's post: \"… carries on in Claude Code CLI · Personal · personal: AI Juggler copied it over from Claude Code CLI · Work · work in …\""

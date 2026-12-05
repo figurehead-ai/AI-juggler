@@ -1,4 +1,4 @@
-<!-- captures: e099b22a7ea5 -->
+<!-- captures: eaeab1ccb37d -->
 # 98-local-cache: Settings › Advanced › Local cache, and Privacy's line about it
 
 Design critique (D-57, AJ-E2814) against the reference screens: the row menus (77-menus), the rail's order menu, Usage and Processes. The baseline note says what changed on purpose; this says whether it is good. New family (ADR-0023, D-58).
@@ -83,3 +83,16 @@ Re-captured on the host from a clean export of HEAD (the shared tree held anothe
 | 19 | Rich-mode colour | 4 | Before (42aab7661): 2, monochrome rows, bare checkboxes, a dot or a ✓ alone for chosen. Now every row and choice its icon, on and chosen in the accent's soft step, chosen a fill. |
 
 The other lines are as the 0.5.1 critique scored them (unchanged by this work; lowest 4).
+
+## 0.5.5 fix round (2026-12-04)
+
+Re-captured on HEAD 2ae5e8010 after the fix round for J32 to J39 (gate 354 passed). Every changed capture was diffed against the last round's and classified by cause; the coordinator checked each one by eye, and Opus opened old and new side by side for the family's most-changed captures.
+
+**What changed (since its 0.5.2 stamp, both 0.5.5 rounds).** Settings › Advanced: Back up now and Restore from a backup are icon rows with their buttons at the end; Local cache's low-disk note sits inside the cache row as a quiet line with an info mark ("Your disk is nearly full, so the cache keeps to 64 MB…"), no longer amber; the note under the cache says everything can be rebuilt "except Bot's conversation, which is your own words"; Diagnostics is two icon rows (Report a bug, Export diagnostics). The navigation's icons are one muted tone. Wording follows D-172 and J38.
+
+| # | Line | Score | Note |
+|---|---|---|---|
+| 7 | Colour | 4 | Amber kept for what needs you; the cache handles a full disk itself, so its note is neutral. |
+| 19 | Rich-mode colour | 4 | Icon rows and switches; the accent for on. |
+
+The other lines are as the sections above scored them.

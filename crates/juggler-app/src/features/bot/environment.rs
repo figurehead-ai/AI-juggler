@@ -424,6 +424,48 @@ fn weekday_index(day: jiff::civil::Weekday) -> usize {
     usize::try_from(day.to_monday_zero_offset()).unwrap_or(0)
 }
 
+/// "7:44 PM today", "7:44 PM yesterday", "7:44 PM on 1 Dec", in this
+/// computer's own time zone (the gate's run said UTC from the clock's
+/// offset, which a test clock doesn't hold).
+#[must_use]
+pub fn time_words(at_ms: i64, now_ms: i64) -> String {
+    let zone = crate::features::schedule::zone::local();
+    let zoned = |ms: i64| {
+        jiff::Timestamp::from_millisecond(ms)
+            .ok()
+            .map(|t| t.to_zoned(zone.clone()))
+    };
+    let (Some(at), Some(now)) = (zoned(at_ms), zoned(now_ms)) else {
+        return String::new();
+    };
+    let h = i64::from(at.hour());
+    let (h12, half) = match h {
+        0 => (12, "AM"),
+        1..=11 => (h, "AM"),
+        12 => (12, "PM"),
+        _ => (h - 12, "PM"),
+    };
+    let clock = format!("{h12}:{:02} {half}", at.minute());
+    let days = at
+        .date()
+        .until(now.date())
+        .map_or(i32::MAX, |span| span.get_days());
+    match days {
+        0 => format!("{clock} today"),
+        1 => format!("{clock} yesterday"),
+        _ => format!("{clock} on {} {}", at.day(), month_short(at.month())),
+    }
+}
+
+fn month_short(m: i8) -> &'static str {
+    [
+        "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+    ]
+    .get(usize::try_from(m - 1).unwrap_or(0))
+    .copied()
+    .unwrap_or("")
+}
+
 /// A weekday's name in `lang`.
 #[must_use]
 pub fn weekday_name(day: jiff::civil::Weekday, lang: BotLang) -> String {
@@ -475,6 +517,9 @@ pub struct Also {
     pub dates: Vec<(i8, i8)>,
     /// Percentages.
     pub percents: Vec<u32>,
+    /// J22's follow-up: sizes the reads stated (move backups' "340 MB"),
+    /// in GB.
+    pub sizes: Vec<f64>,
 }
 
 /// A token of a reply: a word (lower case) or a number with what follows.
@@ -694,6 +739,10 @@ pub fn check(text: &str, env: &Environment, question: &str, also: &Also) -> Resu
                     ]
                     .iter()
                     .any(|(fact, slack)| fact.is_some_and(|f| (f - gb).abs() <= *slack))
+                        || also
+                            .sizes
+                            .iter()
+                            .any(|s| (s - gb).abs() <= (s * 0.05).max(0.001))
                         || env.machine.disks.iter().any(|d| {
                             [d.total_bytes, d.available_bytes].iter().any(|b| {
                                 (gb_decimal(*b) - gb).abs() <= 2.0

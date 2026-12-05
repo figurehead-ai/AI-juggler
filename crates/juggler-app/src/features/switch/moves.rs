@@ -170,7 +170,9 @@ pub async fn switch_move_clear_old(state: tauri::State<'_, Arc<AppState>>) -> Ap
 }
 
 /// Tauri: the moves AI Juggler knows of (Undo, and one left part way),
-/// newest first, a page at a time.
+/// newest first, a page at a time; `conversation`'s only when given
+/// (0.5.5 J20: a conversation's page read the newest 50 of every
+/// conversation and filtered them, so its older moves never showed).
 ///
 /// # Errors
 ///
@@ -179,11 +181,12 @@ pub async fn switch_move_clear_old(state: tauri::State<'_, Arc<AppState>>) -> Ap
 pub async fn switch_moves(
     state: tauri::State<'_, Arc<AppState>>,
     page: Option<PageRequest>,
+    conversation: Option<String>,
 ) -> AppResult<Page<MoveRecordInfo>> {
     let page = page.unwrap_or_default();
     crate::ipc::blocking(state.inner(), "list moves", move |state| {
         crate::paging::page(
-            moves(state),
+            moves_of(state, conversation.as_deref()),
             |row| SortKey::new(vec![-row.at_ms], row.move_id.clone()),
             &page,
         )
@@ -231,4 +234,16 @@ pub async fn switch_ownership_repair(
         Ok(done)
     })
     .await
+}
+
+/// The moves `conversation` took part in (every move when `None`).
+pub(crate) fn moves_of(state: &Arc<AppState>, conversation: Option<&str>) -> Vec<MoveRecordInfo> {
+    let all = moves(state);
+    match conversation {
+        Some(id) => all
+            .into_iter()
+            .filter(|row| row.conversation == id)
+            .collect(),
+        None => all,
+    }
 }

@@ -1,0 +1,5 @@
+error: missing documentation for a struct field
+error: missing documentation for a struct field
+error: missing documentation for a struct field
+error: could not compile `juggler-core` (lib) due to 3 previous errors
+error: command `~/.rustup/toolchains/1.99.0-aarch64-apple-darwin/bin/cargo '--color=auto' test --no-run --message-format json-render-diagnostics --package juggler-adapters --locked --offline` exited with code 101

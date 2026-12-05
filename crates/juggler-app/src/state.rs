@@ -401,6 +401,9 @@ impl AppState {
         // usage, limit hits an earlier version credited to the wrong
         // Account go back to the one each happened on.
         let _ = crate::features::quota::past_hits::once_at_start(&storage, &data_dir, &registry);
+        // 0.5.5 J26: then, once, a hit two folders hold (a transcript seen
+        // in both) is kept only where it was spent, or on no one.
+        let _ = crate::features::quota::copied_hits::once_at_start(&storage, &data_dir, &registry);
         // An Account that never had launch settings starts with "Main".
         if let Err(error) = crate::features::profile::ensure_defaults(&storage) {
             tracing::warn!("default launch settings weren't made: {error}");

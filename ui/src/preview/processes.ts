@@ -244,6 +244,9 @@ export function previewCounts(source: PreviewMac = mac()): ProcessCountsInfo {
     sessions: source.apps.reduce((sum, app) => sum + app.sessions.length, 0),
     attention: count((node) => attention(node, source.now)),
     to_clean: count((node) => CLEAN.has(node.state) && unmarked(node, source.now)),
+    // 0.5.5 J25: the design preview has no session paused at its limit.
+    paused: 0,
+    paused_sessions: 0,
     left_behind: count((node) => node.state === "left_behind" || node.state === "left_behind_closed"),
     zombies: count((node) => node.state === "zombie"),
     didnt_stop: count((node) => node.state === "didnt_stop"),

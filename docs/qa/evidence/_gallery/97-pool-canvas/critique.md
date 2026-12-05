@@ -1,4 +1,4 @@
-<!-- captures: 67b1ae99adde -->
+<!-- captures: debd81fadec8 -->
 # 97-pool-canvas: the Pools screen and a pool's canvas
 
 Design critique (D-57, AJ-E2814) against the reference screens: the row menus (77-menus), the rail's order menu, Usage and Processes. The baseline note says what changed on purpose; this says whether it is good.
@@ -62,6 +62,7 @@ Design critique (D-57, AJ-E2814) against the reference screens: the row menus (7
 | list-1280x800 | The List view: six member rows and seven lines of who talks to whom. | New. |
 | messages-panel-1280x800 | Messages over the canvas, the page's width. | New; re-render fix. |
 | new-pool-1280x800 | A new, empty pool: its name field focused ("New pool"), "No one in this pool yet". | New. |
+| list-names-1280x800, -1024x700 | The List view beside the inspector, both themes: six member rows, each name whole or cut with an ellipsis after at least its first 8 characters (the whole name on hover), its state word whole, the tool's mark, the time and the role menu in one column each. | New in 0.5.5 (H44, 38f4b0305); the test measures each row. |
 
 ## 0.3.2
 
@@ -160,3 +161,21 @@ Re-captured on 0.5.1; only the shared chrome changed in these screens. The rail'
 ## 0.5.1 final round (2026-11-24)
 
 Re-captured once on the release HEAD after the last fixes. What changed: The diagram is unchanged; the lens switch's chosen segment is a solid fill; the waiting-on-you card is a tone card. Every state was compared with its last capture (the sweep's pixel diff, a Sonnet checker opening base, head and diff; Opus checked each suspect: none broken). Scores unchanged.
+
+## 0.5.5 baseline round: the List view's names (H44)
+
+list-names-1280x800 and -1024x700, dark and light, opened by eye (2026-12-04). The row is its own container since 38f4b0305: under 40rem the tool is its mark alone and the gaps close, so a name keeps about 95–140 px at 1024.
+
+- Good: no name is cut to a letter any more (was "Pl…", "F"). At 1280 four of six names read whole and the two long ones keep most of their words ("Review the checkou…", "Spike: payment sandb…"). Every state word reads whole, in its colour ("Asks you" amber). The tool's mark, the time and the role menu each line up in one column, and the role column holds Reviewer and Observer as well as the shown Lead and Member. Nothing spills off a row. Both themes read the same.
+- Weak: at 1024 five of six names are cut ("Fix the cart t…", "Checkout co…", "Review the …", "Tax rules rese…", "Spike: payme…"), so telling members apart takes the hover or the second line. Where a name is cut, its "· State" keeps a gap after the ellipsis ("Spike: payme…  · Ended"), which reads as a separate column. The times ("just now", "2 min ago", "5 h ago") are still in the monospace face, as in list-1280x800.
+- Score: works; the H44 fix holds. Pass, with the Weak items above for a later polish (a name could take the role menu's room on a narrow row, the role shown as its icon).
+
+**0.5.5: retired captures removed.** new-pool-1280x800-* (the removed "by hand" path) and new-pool-roles-* (the old four-step wizard) are gone: no spec writes them. The wizard's steps are new-pool-<step>-*. AJ-E2807's manifest cites new-pool-1280x800 at its commit, and git history keeps them.
+
+## 0.5.5 round (2026-12-04)
+
+Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; the coordinator checked each one by eye, and Opus opened old, new and diff side by side for its most-changed captures.
+
+**What changed.** New pool at 1024: the live diagram preview no longer squeezes in; a one-line summary strip of the pool sits on top instead ("storefront team · Claude Code CLI, and every new session in storefront · No lead yet", the FlowLayout fold rule), so the four role cards read in full and each member row shows Member · Reviewer · Observer on one line. The List view's names are the section above (H44).
+
+Scores stand; line 6 gains at 1024.

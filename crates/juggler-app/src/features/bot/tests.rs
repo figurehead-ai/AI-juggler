@@ -16,7 +16,7 @@ use super::dto::{
 use super::lookup::look_up;
 use super::question::read;
 use super::world::World;
-use super::world::tests_support::row;
+use super::world::tests_support::{account, row};
 use crate::state::AppState;
 
 /// 2026-11-19 12:00 UTC.
@@ -92,17 +92,9 @@ fn world() -> World {
                 NOW - 90 * MIN,
             ),
         ],
-        accounts: vec![
-            BotRowInfo {
-                used_percent: Some(54),
-                ..row(BotRowKind::Account, "Work", None)
-            },
-            BotRowInfo {
-                used_percent: Some(36),
-                ..row(BotRowKind::Account, "Personal", None)
-            },
-        ],
+        accounts: vec![account("Work", 54), account("Personal", 36)],
         removed: Vec::new(),
+        ..World::default()
     }
 }
 
@@ -363,11 +355,23 @@ pub(super) fn seed_tasks(
     state: &Arc<AppState>,
     tasks: &[(&str, &str, juggler_core::tasks::TaskStatus)],
 ) {
+    seed_tasks_in(state, "Team", tasks);
+}
+
+/// A pool named `pool` holding these tasks (id, title, status).
+pub(super) fn seed_tasks_in(
+    state: &Arc<AppState>,
+    pool: &str,
+    tasks: &[(&str, &str, juggler_core::tasks::TaskStatus)],
+) {
     use juggler_core::storage::{NewTask, TASK_USER};
     use juggler_core::tasks::{Priority, TaskKind};
     let storage = state.storage.lock().unwrap();
-    let pool = storage.pools().create("Team", None).unwrap().id;
+    let pool = storage.pools().create(pool, None).unwrap().id;
     for &(id, title, status) in tasks {
+        // Each a millisecond apart at least, so the newest is the last
+        // given (a which or when answer has one newest, never a tie).
+        std::thread::sleep(std::time::Duration::from_millis(2));
         storage
             .tasks()
             .create(&NewTask {
@@ -393,6 +397,14 @@ pub(super) fn seed_tasks(
 
 /// AJ-E3825: every question goes to the model; the tests' model is the
 /// fake ([`super::fake`]).
+/// The conversation's newest `n` turns, newest first (`bot_page`'s first page).
+pub(super) fn newest_turns(state: &Arc<AppState>, n: usize) -> Vec<super::dto::BotTurnInfo> {
+    bot_page_impl(state, &crate::paging::PageRequest::first(n))
+        .unwrap()
+        .turns
+        .items
+}
+
 pub(super) fn ask(state: &Arc<AppState>, question: &str) -> super::dto::BotTurnInfo {
     super::commands::bot_ask_with(
         state,
@@ -400,6 +412,7 @@ pub(super) fn ask(state: &Arc<AppState>, question: &str) -> super::dto::BotTurnI
             question: question.into(),
             scope: None,
             again: None,
+            refs: Vec::new(),
         },
         &super::fake::Fake::new(),
     )
@@ -433,22 +446,26 @@ fn asking_keeps_turns_that_page_find_and_clear() {
     );
     bot_new_topic_impl(&state).unwrap();
     ask(&state, "What needs me?");
-    let page = bot_page_impl(&state, None, 2).unwrap();
-    assert_eq!(page.turns.len(), 2);
-    assert!(page.more);
+    let page = bot_page_impl(&state, &crate::paging::PageRequest::first(2)).unwrap();
+    assert_eq!(page.turns.items.len(), 2);
+    assert!(page.turns.next_cursor.is_some());
     assert_eq!(
         page.topics.iter().filter(|t| !t.first).count(),
         1,
         "the New topic divider"
     );
-    let oldest = page.turns.last().unwrap();
-    let rest = bot_page_impl(&state, Some((oldest.at_ms, oldest.id.as_str())), 20).unwrap();
-    assert_eq!(rest.turns.len(), 2);
+    let oldest = page.turns.items.last().unwrap();
+    let rest = bot_page_impl(
+        &state,
+        &crate::paging::PageRequest::after(&oldest.cursor, 20),
+    )
+    .unwrap();
+    assert_eq!(rest.turns.items.len(), 2);
     assert_eq!(bot_find_impl(&state, "staging").unwrap().len(), 1);
     let count = bot_count_impl(&state).unwrap();
     assert_eq!(count.questions, 4);
     assert_eq!(bot_clear_impl(&state).unwrap(), 4);
-    assert!(bot_page_impl(&state, None, 20).unwrap().turns.is_empty());
+    assert!(newest_turns(&state, 20).is_empty());
 }
 
 /// D-144: Bot takes a question only while its AI is ready (here there is
@@ -459,7 +476,7 @@ fn without_an_ai_bot_takes_no_question_and_search_writes_nothing() {
     assert!(super::commands::ai_ready_or_refuse(&state).is_err());
     let found = super::lookup::find_records(&state, "What needs me?", None).unwrap();
     assert!(found.unknown.is_none() || found.rows.is_empty());
-    assert!(bot_page_impl(&state, None, 20).unwrap().turns.is_empty());
+    assert!(newest_turns(&state, 20).is_empty());
 }
 
 /// AJ-E3815 Req 1 and 2: asking never writes a watch (or anything but the
@@ -488,8 +505,8 @@ fn a_secret_in_a_question_is_kept_masked() {
     let key = "sk-ant-api03-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
     let turn = ask(&state, &format!("is {key} still used by api?"));
     assert!(!turn.question.contains(key));
-    let page = bot_page_impl(&state, None, 5).unwrap();
-    assert!(!page.turns[0].question.contains(key));
+    let page = bot_page_impl(&state, &crate::paging::PageRequest::first(5)).unwrap();
+    assert!(!page.turns.items[0].question.contains(key));
 }
 
 /// AJ-E3819 (UI part): "Remember: call web the api agent" keeps a name for
@@ -655,9 +672,10 @@ fn forget_reaches_every_turn_the_memory_was_said_or_used_in() {
     let note_key = note.memory.as_ref().unwrap().key.clone();
     let used = ask(&state, &format!("Is the {NAME} working?"));
     assert_eq!(used.used.len(), 1, "the alias was used");
-    let page = bot_page_impl(&state, None, 20).unwrap();
+    let page = bot_page_impl(&state, &crate::paging::PageRequest::first(20)).unwrap();
     assert!(
         page.turns
+            .items
             .iter()
             .any(|t| t.used.iter().any(|m| m.text.contains(NAME))),
         "shown while remembered"
@@ -665,8 +683,8 @@ fn forget_reaches_every_turn_the_memory_was_said_or_used_in() {
 
     super::memory::forget(&state, &key).unwrap();
     super::memory::forget(&state, &note_key).unwrap();
-    let page = bot_page_impl(&state, None, 20).unwrap();
-    for turn in &page.turns {
+    let page = bot_page_impl(&state, &crate::paging::PageRequest::first(20)).unwrap();
+    for turn in &page.turns.items {
         let shown = serde_json::to_string(turn).unwrap();
         assert!(
             !shown.contains(NAME) && !shown.contains(NOTE),
@@ -674,7 +692,7 @@ fn forget_reaches_every_turn_the_memory_was_said_or_used_in() {
         );
     }
     assert!(
-        page.turns.iter().filter(|t| t.redacted).count() >= 3,
+        page.turns.items.iter().filter(|t| t.redacted).count() >= 3,
         "the turns it came from and was used in are cleared"
     );
     assert!(
@@ -689,7 +707,7 @@ fn forget_reaches_every_turn_the_memory_was_said_or_used_in() {
     );
     drop(state);
     let again = crate::test_support::bare_state(data.clone());
-    let page = bot_page_impl(&again, None, 20).unwrap();
+    let page = bot_page_impl(&again, &crate::paging::PageRequest::first(20)).unwrap();
     let shown = serde_json::to_string(&page).unwrap();
     assert!(
         !shown.contains(NAME) && !shown.contains(NOTE),
@@ -749,10 +767,8 @@ fn this_is_wrong_marks_the_answer_undo_clears_it_and_ask_again_asks_once_more() 
     let (_dir, state) = state();
     let asked = ask(&state, "Did the deploy to staging work?");
     let flagged = |state: &Arc<AppState>| {
-        bot_page_impl(state, None, 20)
-            .unwrap()
-            .turns
-            .iter()
+        newest_turns(state, 20)
+            .into_iter()
             .find(|t| t.id == asked.id)
             .unwrap()
             .flagged
@@ -769,6 +785,7 @@ fn this_is_wrong_marks_the_answer_undo_clears_it_and_ask_again_asks_once_more() 
             question: asked.question.clone(),
             scope: None,
             again: Some(asked.id.clone()),
+            refs: Vec::new(),
         },
         &super::fake::Fake::new(),
     )
@@ -854,6 +871,7 @@ fn a_scope_goes_with_its_ask_and_a_follow_up_that_refers_back() {
             question: "What did api change today?".into(),
             scope: Some(scope.clone()),
             again: None,
+            refs: Vec::new(),
         },
         &super::fake::Fake::new(),
     )
@@ -869,6 +887,7 @@ fn a_scope_goes_with_its_ask_and_a_follow_up_that_refers_back() {
             question: "What did api change today?".into(),
             scope: Some(scope),
             again: None,
+            refs: Vec::new(),
         },
         &super::fake::Fake::new(),
     )
@@ -926,6 +945,7 @@ fn what_are_my_sessions_names_the_open_ones_first_then_the_recent_ones() {
         tasks: Vec::new(),
         accounts: Vec::new(),
         removed: Vec::new(),
+        ..World::default()
     };
     let mine = look_up(&read("what are my sessions"), &world, None);
     assert_eq!(

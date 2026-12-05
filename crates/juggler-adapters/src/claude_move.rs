@@ -1513,4 +1513,30 @@ mod tests {
         );
         assert!(ClaudeMove.resume_link("x&y=z").is_none());
     }
+
+    /// AJ-E819 R1 (D-128): the lab compatibility run's shape check for
+    /// [`COMPAT_APP_MOVE`], on a lab profile's folder as the installed
+    /// Claude app wrote it (`scripts/qa/compat_run.sh --shape
+    /// claude_app_move=<folder>` passes it in `AIJ_COMPAT_SHAPE_DIR`).
+    /// Reads only. Each part that doesn't fit fails the check, as a
+    /// `SHAPE` line of its message, in the gate watch's words.
+    #[test]
+    #[ignore = "the lab compatibility run's: reads a lab profile's folder"]
+    fn compat_shape_check_claude_app_move() {
+        let dir = PathBuf::from(
+            std::env::var_os("AIJ_COMPAT_SHAPE_DIR")
+                .expect("AIJ_COMPAT_SHAPE_DIR: a lab profile's folder"),
+        );
+        assert!(
+            crate::claude_live::app_root(&dir).is_dir(),
+            "the lab profile has no session records to check"
+        );
+        let mismatches = shape::app_mismatches(&dir);
+        assert!(
+            mismatches.is_empty(),
+            "{} part(s) don't fit the move's shape check:\nSHAPE {}",
+            mismatches.len(),
+            mismatches.join("\nSHAPE ")
+        );
+    }
 }

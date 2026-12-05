@@ -500,8 +500,9 @@ pub fn decide(
     })
 }
 
-/// Lower-cased words, for [`repeats`].
-fn plain_words(text: &str) -> Vec<String> {
+/// Lower-cased runs of letters and digits (an apostrophe splits a word),
+/// for [`repeats`], a report's claims and Bot's amounts.
+pub(crate) fn plain_words(text: &str) -> Vec<String> {
     text.to_lowercase()
         .split(|c: char| !c.is_alphanumeric())
         .filter(|w| !w.is_empty())

@@ -50,11 +50,11 @@ pub struct Outcome {
 /// A limit hit in a moved conversation: as its transcript records it, the
 /// Account it was spent on (`None`: removed) and those a move carried it
 /// into, where it was read (none: it was written where it is).
-struct MovedHit {
-    kind: WindowKind,
-    hit: QuotaSample,
-    spent: Option<String>,
-    read_in: Vec<String>,
+pub(crate) struct MovedHit {
+    pub(crate) kind: WindowKind,
+    pub(crate) hit: QuotaSample,
+    pub(crate) spent: Option<String>,
+    pub(crate) read_in: Vec<String>,
 }
 
 impl MovedHit {
@@ -77,26 +77,9 @@ pub fn once_at_start(
     data_dir: &Path,
     registry: &AdapterRegistry,
 ) -> Option<Outcome> {
-    let settings = storage.app_settings();
-    match settings.get(RECORD_KEY) {
-        Ok(None) => {}
-        Ok(Some(_)) => return None,
-        Err(error) => {
-            tracing::warn!("past limit hits weren't checked: {error}");
-            return None;
-        }
-    }
-    let outcome = match give_back(storage, &Moves::read_at(data_dir), registry) {
-        Ok(outcome) => outcome,
-        Err(error) => {
-            tracing::warn!("past limit hits weren't given back: {error}");
-            return None;
-        }
-    };
-    let record = serde_json::to_string(&outcome).ok()?;
-    if let Err(error) = settings.set(RECORD_KEY, &record) {
-        tracing::warn!("past limit hits: the counts weren't kept: {error}");
-    }
+    let outcome = run_once(storage, RECORD_KEY, "past limit hits", || {
+        give_back(storage, &Moves::read_at(data_dir), registry)
+    })?;
     tracing::info!(
         wrong_before = outcome.wrong_before,
         moved = outcome.moved,
@@ -105,6 +88,39 @@ pub fn once_at_start(
         wrong_after = outcome.wrong_after,
         "past limit hits given back"
     );
+    Some(outcome)
+}
+
+/// A data repair run once at start (0.5.5 J26 shares it): `pass`, when
+/// `key` keeps no counts yet, its counts then kept under `key`. `None` when
+/// it ran before or couldn't run now (noted under `what`: nothing changed,
+/// and the next start tries again).
+pub(crate) fn run_once<T: serde::Serialize>(
+    storage: &Storage,
+    key: &str,
+    what: &str,
+    pass: impl FnOnce() -> Result<T, CoreError>,
+) -> Option<T> {
+    let settings = storage.app_settings();
+    match settings.get(key) {
+        Ok(None) => {}
+        Ok(Some(_)) => return None,
+        Err(error) => {
+            tracing::warn!("{what} weren't checked: {error}");
+            return None;
+        }
+    }
+    let outcome = match pass() {
+        Ok(outcome) => outcome,
+        Err(error) => {
+            tracing::warn!("{what} weren't repaired: {error}");
+            return None;
+        }
+    };
+    let record = serde_json::to_string(&outcome).ok()?;
+    if let Err(error) = settings.set(key, &record) {
+        tracing::warn!("{what}: the counts weren't kept: {error}");
+    }
     Some(outcome)
 }
 
@@ -159,7 +175,7 @@ pub fn give_back(
 /// Every limit hit in what the moves brought in (a hit written after the
 /// move too, read in none but where it is), read by its tool's adapter,
 /// each once.
-fn carried_hits(
+pub(crate) fn carried_hits(
     moves: &Moves,
     folders: &[(PathBuf, String)],
     registry: &AdapterRegistry,

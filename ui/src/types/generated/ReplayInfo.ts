@@ -2,7 +2,6 @@
 import type { HistoryEventInfo } from "./HistoryEventInfo";
 import type { LineageStepInfo } from "./LineageStepInfo";
 import type { ProcessRecordInfo } from "./ProcessRecordInfo";
-import type { ReplayEntryInfo } from "./ReplayEntryInfo";
 
 /**
  * A read-only replay of an ended or archived Instance.
@@ -17,14 +16,6 @@ session_id: string,
  */
 transcript_path: string | null, 
 /**
- * The transcript exactly as stored (the last 16 MiB when larger).
- */
-transcript: string, 
-/**
- * Whether the start of a large transcript was left out.
- */
-truncated: boolean, 
-/**
  * Its size in bytes.
  */
 bytes: number, 
@@ -32,10 +23,6 @@ bytes: number,
  * sha256 of the whole file — proof it is the stored transcript.
  */
 sha256: string | null, 
-/**
- * The messages, for display.
- */
-entries: Array<ReplayEntryInfo>, 
 /**
  * Status changes and lifecycle steps, oldest first.
  */

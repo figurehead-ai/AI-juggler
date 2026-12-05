@@ -51,6 +51,11 @@ pub fn app_setting_set_impl(state: &Arc<AppState>, key: &str, value: &str) -> Ap
     // ADR-0023: cache entries the setting shaped go at once (last
     // messages turned off: the subagent lists' prompts and results).
     crate::features::cache::setting_changed(state, key);
+    // ADR-0040 §6.1: Last messages off deletes Bot's runs that read
+    // agents' words.
+    if key == crate::features::conversations::last_messages::SETTING_KEY && value == "0" {
+        crate::features::bot::jobs::last_messages_off(state);
+    }
     Ok(())
 }
 
@@ -313,8 +318,11 @@ pub const TERMINAL_SCROLLBACK_DEFAULT: u32 = 5_000;
 pub const STUCK_AFTER_RANGE: (u32, u32) = (1, 120);
 /// Readable to roomy.
 pub const TERMINAL_FONT_RANGE: (f64, f64) = (9.0, 24.0);
-/// A screenful to a long day.
-pub const TERMINAL_SCROLLBACK_RANGE: (u32, u32) = (500, 100_000);
+/// A screenful to a long day. 0.5.5 J20: at most 10,000 lines (about
+/// 20 MB for each terminal at 160 columns); past that the 512 KB output
+/// ring can't restore them anyway, so a higher setting only promised
+/// memory, not history.
+pub const TERMINAL_SCROLLBACK_RANGE: (u32, u32) = (500, 10_000);
 
 /// Settings › Sessions.
 #[derive(Clone, PartialEq, Debug, serde::Serialize, serde::Deserialize, ts_rs::TS)]
@@ -415,6 +423,16 @@ pub fn with_stored_stuck_after(
     })
 }
 
+/// 0.5.5 J20: the stored scrollback within today's range: one saved
+/// above the 10,000-line maximum (the range went up to 100,000 before)
+/// reads as the maximum, so no terminal keeps more than the setting says.
+#[must_use]
+pub fn scrollback_in_range(stored: Option<u32>) -> u32 {
+    stored.map_or(TERMINAL_SCROLLBACK_DEFAULT, |lines| {
+        lines.clamp(TERMINAL_SCROLLBACK_RANGE.0, TERMINAL_SCROLLBACK_RANGE.1)
+    })
+}
+
 /// Core: Settings › Sessions as it applies now. "Stuck after" is the
 /// engine's own window (so a `heuristics.json` value shows as it is).
 ///
@@ -427,8 +445,7 @@ pub fn session_prefs_get_impl(state: &Arc<AppState>) -> AppResult<SessionPrefsIn
     Ok(SessionPrefsInfo {
         stuck_after_minutes: u32::try_from(secs.div_ceil(60)).unwrap_or(u32::MAX),
         terminal_font_size: stored(&storage, TERMINAL_FONT_KEY).unwrap_or(TERMINAL_FONT_DEFAULT),
-        terminal_scrollback_lines: stored(&storage, TERMINAL_SCROLLBACK_KEY)
-            .unwrap_or(TERMINAL_SCROLLBACK_DEFAULT),
+        terminal_scrollback_lines: scrollback_in_range(stored(&storage, TERMINAL_SCROLLBACK_KEY)),
         ..always_on(&storage)
     })
 }

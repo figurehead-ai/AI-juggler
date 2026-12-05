@@ -9,6 +9,8 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 
 use juggler_core::storage::{LedgerRow, MarkKind, Sighting};
 
+pub use super::left_why::{LeftWhy, SessionEnd, left_why};
+use super::order::tree_order;
 use super::roles::{Role, role_of, short_name};
 
 /// A process's state, in the one vocabulary every surface uses.
@@ -312,6 +314,9 @@ pub struct Inputs {
     pub others: Vec<OtherProgram>,
     /// The AI tools AI Juggler didn't start, whole trees (This Mac's).
     pub tools: Vec<ToolTreeInput>,
+    /// 0.5.5 J25: how each session stopped, by its node's key
+    /// (`s:ours:<id>`, `s:theirs:<tool>:<id>`), when known.
+    pub ends: HashMap<String, SessionEnd>,
 }
 
 /// One process in the graph.
@@ -412,14 +417,18 @@ pub struct Rollup {
     pub ports: BTreeSet<u16>,
     /// Processes that need the user.
     pub attention: u32,
-    /// Processes to clean up.
+    /// Processes to clean up (a paused session's included: its own
+    /// Clean up stays offered).
     pub to_clean: u32,
+    /// 0.5.5 J25: of those, the ones a session paused at its usage limit
+    /// left (kept for its work: never counted as to clean up above it).
+    pub paused: u32,
     /// The most urgent state among them.
     pub worst: Option<ProcState>,
 }
 
 impl Rollup {
-    fn add(&mut self, node: &ProcNode, attention: bool, now_ms: i64) {
+    fn add(&mut self, node: &ProcNode, attention: bool, now_ms: i64, paused: bool) {
         if node.role.ours_internal() {
             return;
         }
@@ -432,6 +441,7 @@ impl Rollup {
         }
         if node.state.to_clean() && node.unmarked(now_ms) {
             self.to_clean += 1;
+            self.paused += u32::from(paused);
         }
         self.worst = Some(self.worst.map_or(node.state, |worst| worst.min(node.state)));
     }
@@ -443,6 +453,7 @@ impl Rollup {
         self.ports.extend(other.ports.iter().copied());
         self.attention += other.attention;
         self.to_clean += other.to_clean;
+        self.paused += other.paused;
         self.worst = match (self.worst, other.worst) {
             (Some(a), Some(b)) => Some(a.min(b)),
             (a, b) => a.or(b),
@@ -493,6 +504,12 @@ pub struct SessionNode {
     /// Not a session: the app's own processes (shared by its sessions, or
     /// an AI app's tree no listed session holds, D1 on rc29).
     pub app_itself: bool,
+    /// 0.5.5 J25: paused at a usage limit (its processes alive or left
+    /// behind): said "Paused: out of usage", never "Ended".
+    pub paused: Option<crate::features::sessions::paused::PausedInfo>,
+    /// 0.5.5 J25: why what it left behind is still running, when it left
+    /// any.
+    pub left: Option<LeftWhy>,
 }
 
 impl SessionNode {
@@ -533,8 +550,14 @@ pub struct Counts {
     pub sessions: u32,
     /// Processes needing the user.
     pub attention: u32,
-    /// Processes to clean up (the top bar's count).
+    /// Processes to clean up (the top bar's count): a paused session's
+    /// left out (0.5.5 J25: kept for its work).
     pub to_clean: u32,
+    /// 0.5.5 J25: processes left behind by sessions paused at a usage
+    /// limit (not kept or snoozed).
+    pub paused: u32,
+    /// 0.5.5 J25: the sessions paused at a usage limit that left them.
+    pub paused_sessions: u32,
     /// Left behind (ours and theirs).
     pub left_behind: u32,
     /// Zombies.
@@ -665,55 +688,6 @@ fn busy_or_quiet(cpu: Option<f64>) -> ProcState {
     } else {
         ProcState::Idle
     }
-}
-
-/// Orders `nodes` as a tree (parents before children, depth set), each
-/// node's children by pid; nodes whose parent isn't among them start at
-/// depth 0 (or under `root`, when one is given and alive).
-fn tree_order(mut nodes: Vec<ProcNode>, root: Option<u32>) -> Vec<ProcNode> {
-    let pids: HashSet<u32> = nodes.iter().map(|node| node.pid).collect();
-    let mut children: HashMap<Option<u32>, Vec<usize>> = HashMap::new();
-    nodes.sort_by_key(|node| (node.start_time, node.pid));
-    for (index, node) in nodes.iter().enumerate() {
-        let parent = node
-            .parent_pid
-            .filter(|parent| pids.contains(parent) && Some(node.pid) != root)
-            .or_else(|| root.filter(|root| *root != node.pid && pids.contains(root)));
-        children.entry(parent).or_default().push(index);
-    }
-    let mut order: Vec<(usize, u8)> = Vec::with_capacity(nodes.len());
-    let mut seen: HashSet<usize> = HashSet::new();
-    let mut stack: Vec<(usize, u8)> = children
-        .get(&None)
-        .map(|tops| tops.iter().rev().map(|index| (*index, 0)).collect())
-        .unwrap_or_default();
-    while let Some((index, depth)) = stack.pop() {
-        if !seen.insert(index) {
-            continue;
-        }
-        order.push((index, depth));
-        if let Some(kids) = children.get(&Some(nodes[index].pid)) {
-            for kid in kids.iter().rev() {
-                stack.push((*kid, depth.saturating_add(1)));
-            }
-        }
-    }
-    // A cycle in stale parent links: whatever wasn't reached goes last.
-    for index in 0..nodes.len() {
-        if !seen.contains(&index) {
-            order.push((index, 0));
-        }
-    }
-    let mut slots: Vec<Option<ProcNode>> = nodes.into_iter().map(Some).collect();
-    order
-        .into_iter()
-        .filter_map(|(index, depth)| {
-            slots[index].take().map(|mut node| {
-                node.depth = depth;
-                node
-            })
-        })
-        .collect()
 }
 
 #[allow(clippy::too_many_lines)] // one session's rows, the ledger's then the tree's
@@ -926,6 +900,8 @@ fn ours_session(ctx: &Ctx<'_>, session: &OursInput) -> SessionNode {
             shared_by: 0,
             sharers: Vec::new(),
             app_itself: false,
+            paused: None,
+            left: None,
         },
         inputs,
     )
@@ -1010,6 +986,8 @@ fn theirs_session(ctx: &Ctx<'_>, session: &TheirsInput) -> SessionNode {
             shared_by: 0,
             sharers: Vec::new(),
             app_itself: false,
+            paused: None,
+            left: None,
         },
         inputs,
     )
@@ -1101,6 +1079,8 @@ fn share_app_processes(app: &mut AppNode, inputs: &Inputs) {
             shared_by: u32::try_from(sharers.len()).unwrap_or(u32::MAX),
             sharers,
             app_itself: true,
+            paused: None,
+            left: None,
         },
         inputs,
     ));
@@ -1288,6 +1268,8 @@ fn leftover_sessions(ctx: &Ctx<'_>) -> Vec<(AppRef, SessionNode)> {
                     shared_by: 0,
                     sharers: Vec::new(),
                     app_itself: false,
+                    paused: None,
+                    left: None,
                 },
                 inputs,
             ),
@@ -1297,6 +1279,14 @@ fn leftover_sessions(ctx: &Ctx<'_>) -> Vec<(AppRef, SessionNode)> {
 }
 
 fn finish_session(mut session: SessionNode, inputs: &Inputs) -> SessionNode {
+    let end = (!session.is_shared())
+        .then(|| inputs.ends.get(&session.key))
+        .flatten();
+    session.paused = end.and_then(|end| end.paused.clone());
+    session.left = left_why(&session, end, inputs);
+    // 0.5.5 J25: a paused session's leftovers are kept for its work: not
+    // something to clean up, and no attention unless heavy.
+    let kept = session.left == Some(LeftWhy::Paused);
     let mut rollup = Rollup::default();
     for node in &mut session.processes {
         node.attention = node.needs_attention(
@@ -1305,8 +1295,8 @@ fn finish_session(mut session: SessionNode, inputs: &Inputs) -> SessionNode {
                 .zombie_since
                 .get(&(node.pid, node.start_time))
                 .copied(),
-        );
-        rollup.add(node, node.attention, inputs.now_ms);
+        ) && !(kept && node.state.to_clean() && !node.heavy);
+        rollup.add(node, node.attention, inputs.now_ms, kept);
     }
     session.rollup = rollup;
     session
@@ -1438,9 +1428,10 @@ pub fn scoped(mut graph: Graph, keep: &dyn Fn(u32) -> bool) -> Graph {
     for app in &mut graph.apps {
         for session in &mut app.sessions {
             session.processes.retain(|node| keep(node.pid));
+            let kept = session.left == Some(LeftWhy::Paused);
             let mut rollup = Rollup::default();
             for node in &session.processes {
-                rollup.add(node, node.attention, now);
+                rollup.add(node, node.attention, now, kept);
             }
             session.rollup = rollup;
         }
@@ -1464,6 +1455,7 @@ fn tally(apps: &mut [AppNode]) -> Counts {
         for session in &app.sessions {
             rollup.merge(&session.rollup);
             counts.sessions += u32::from(!session.is_shared());
+            counts.paused_sessions += u32::from(session.rollup.paused > 0);
             for node in &session.processes {
                 if node.role.ours_internal() {
                     continue;
@@ -1479,8 +1471,43 @@ fn tally(apps: &mut [AppNode]) -> Counts {
             }
         }
         counts.attention += rollup.attention;
-        counts.to_clean += rollup.to_clean;
+        counts.to_clean += rollup.to_clean - rollup.paused;
+        counts.paused += rollup.paused;
         app.rollup = rollup;
     }
     counts
+}
+
+/// Graph parts for tests.
+#[cfg(test)]
+pub mod tests_support {
+    use super::{Origin, Rollup, SessionNode};
+
+    /// Another app's session of `tool` titled `title`, its own process
+    /// `root`: working while `alive`, else ended; no processes of its own.
+    #[must_use]
+    pub fn session(tool: &str, title: &str, root: u32, alive: bool) -> SessionNode {
+        SessionNode {
+            key: format!("s:theirs:{tool}:{root}"),
+            origin: Origin::Theirs,
+            session_id: format!("{root}"),
+            tool: tool.into(),
+            account_id: None,
+            project_id: None,
+            title: title.into(),
+            folder: None,
+            alive,
+            state: if alive { "working" } else { "ended" },
+            processes: Vec::new(),
+            rollup: Rollup::default(),
+            spark: Vec::new(),
+            root_pid: Some(root),
+            busy: None,
+            shared_by: 0,
+            sharers: Vec::new(),
+            app_itself: false,
+            paused: None,
+            left: None,
+        }
+    }
 }

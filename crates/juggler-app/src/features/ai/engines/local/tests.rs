@@ -58,6 +58,7 @@ fn entry(min_memory_gb: u64) -> ModelEntry {
             })
             .collect(),
         withdrawn: false,
+        tools: crate::features::ai::engine::ToolProtocol::Json,
     }
 }
 

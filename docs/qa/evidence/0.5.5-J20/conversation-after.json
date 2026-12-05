@@ -1,0 +1,10 @@
+{
+  "label": "after",
+  "turns": 2000,
+  "scrolls": 10,
+  "most_turns_mounted": 20,
+  "turns_kept_at_end": 300,
+  "heap_after_scroll_1": 15802520,
+  "heap_after_scroll_10": 16207176,
+  "reached_both_ends": true
+}

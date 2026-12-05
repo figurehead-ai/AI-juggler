@@ -21,6 +21,7 @@ const DOING: Record<AiJob, string> = {
   review: "Reviewing a turn",
   digest: "Writing the digest",
   watches: "Drafting a watch for Bot",
+  report: "Writing a Bot report",
 };
 
 /** Each job waiting, one and several. */
@@ -30,6 +31,7 @@ const WAITING: Record<AiJob, { one: string; many: (n: number) => string }> = {
   review: { one: "a turn review", many: (n) => `${n} turn reviews` },
   digest: { one: "the digest", many: (n) => `${n} digest lines` },
   watches: { one: "a watch draft", many: (n) => `${n} watch drafts` },
+  report: { one: "a Bot report", many: (n) => `${n} Bot reports` },
 };
 
 /** Each job as the thing Bot waits for. */
@@ -39,6 +41,7 @@ const THE: Record<AiJob, string> = {
   review: "the turn review",
   digest: "the digest",
   watches: "the watch draft",
+  report: "the Bot report",
 };
 
 /** Why background work waits. */

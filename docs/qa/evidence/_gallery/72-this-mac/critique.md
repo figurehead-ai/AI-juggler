@@ -1,4 +1,4 @@
-<!-- captures: 22ac17804eea -->
+<!-- captures: 617f2cbdd3eb -->
 # 72-this-mac: This Mac: memory, processor and swap now, what's using them, and the pressure states
 
 Design critique (D-57, AJ-E2814). First critique of this family, written at the 0.3.2 re-render from its captures as they are now; updated after the 0.3.2 design passes.
@@ -43,3 +43,11 @@ Re-captured at the window's sizes: 1280×800 and, in place of 390×844 (below th
 | 18 | Usability | 4 | Re-read against PAT-USE: memory is measured where it runs, nothing sent, said on the page. Match. |
 
 Lowest: 4 (every line 4 or 5).
+
+## 0.5.5 round (2026-12-04)
+
+Re-captured on HEAD 2dc2fab4d in 0.5.5's baseline round (gate 354 passed). Every changed capture was diffed against its HEAD image and classified by cause; the coordinator checked each one by eye, and Opus opened old, new and diff side by side for its most-changed captures.
+
+**What changed.** The This Mac header says "6 sessions" (was "6 open"); the App-lens rail groups Needs you under small state headings. The page body is unchanged.
+
+Scores stand.

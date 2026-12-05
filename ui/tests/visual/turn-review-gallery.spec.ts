@@ -135,6 +135,8 @@ for (const theme of ["dark", "light"] as const) {
     await toggles.nth(0).click();
     await toggles.nth(1).click();
     await expect(page.getByTestId("turn-review-ai")).toBeVisible();
+    // D-172: nothing on the face says which model wrote the lines.
+    await expect(page.getByTestId("turn-review-ai")).not.toContainText(/Lines by|on-device model/u);
     await expect(page.getByTestId("turn-review-panel")).toHaveCount(2);
     await page.mouse.move(0, 0);
     await page.getByTestId("feed-card").first().scrollIntoViewIfNeeded();

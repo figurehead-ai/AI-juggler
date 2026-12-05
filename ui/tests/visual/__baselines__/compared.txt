@@ -194,7 +194,6 @@ linux/gallery/84-notifications/settings-chosen-1280x800-dark.png
 linux/gallery/84-notifications/settings-off-1280x800-dark.png
 linux/gallery/84-privacy/page-dark.png
 linux/gallery/84-privacy/terms-dark.png
-linux/gallery/84-privacy/tests-open-dark.png
 linux/gallery/85-diagnostics/preview-1280x800-dark.png
 linux/gallery/85-diagnostics/saved-1280x800-dark.png
 linux/gallery/86-open-pack/summary-1280x800-dark.png

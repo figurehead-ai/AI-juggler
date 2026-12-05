@@ -210,6 +210,14 @@ pub struct AiEngineStatusInfo {
     pub today: AiUsageInfo,
 }
 
+impl AiEngineStatusInfo {
+    /// Its engine runs on this computer.
+    #[must_use]
+    pub fn on_this_computer(&self) -> bool {
+        crate::features::ai::models::Engine::named_on_this_computer(self.engine.as_deref())
+    }
+}
+
 fn status_of(
     service: &Service,
     state: &AppState,

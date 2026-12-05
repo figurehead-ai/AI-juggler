@@ -13,7 +13,7 @@
  * each for the page shown) and the tokens (this week's usage summary,
  * read once) fill in as they come.
  */
-import { useEffect, useMemo, useRef, useState, type JSX, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type JSX, type KeyboardEvent } from "react";
 import { Page } from "../../components/Page";
 import { LoadingState } from "../../components/LoadingState";
 import { useLoadDeadline } from "../../lib/loading";
@@ -33,9 +33,14 @@ import { keysOf } from "../../lib/palette-commands";
 import type { InstanceInfo } from "../../types/generated/InstanceInfo";
 import type { ProjectInfo } from "../../types/generated/ProjectInfo";
 import { ProjectRow, ProjectRowsHead, ProjectRowSkeleton } from "./ProjectRow";
+import { WindowedRows } from "../../components/WindowedRows";
+import { useWindowedPages, type PageRequest } from "../../lib/paged";
+import { previewPage } from "../../lib/preview-page";
 
-/** Rows a page shows (another page on Show more). */
+/** Rows a page holds (0.5.5 J20, W20: the shared window draws the ones
+ * in view, read a page at a time from the projects the window holds). */
 export const PROJECTS_PAGE = 40;
+
 
 /** The projects that match what's typed, the most recently worked first. */
 export function projectsShown(projects: ProjectInfo[], words: string): ProjectInfo[] {
@@ -70,10 +75,19 @@ function useProjectTasks(ids: string[]): Map<string, TaskCounts> {
 export function ProjectsScreen({ projects, sessions, loading, now, onNewProject }: { projects: ProjectInfo[]; sessions: InstanceInfo[]; loading: boolean; now: number; onNewProject: () => void }): JSX.Element {
   const host = useActionHost();
   const [words, setWords] = useState("");
-  const [pages, setPages] = useState(1);
-  const listRef = useRef<HTMLUListElement | null>(null);
+  const listRef = useRef<HTMLElement | null>(null);
   const shown = useMemo(() => projectsShown(projects, words), [projects, words]);
-  const page = shown.slice(0, pages * PROJECTS_PAGE);
+  const fetchPage = useCallback((request: PageRequest) => Promise.resolve(previewPage(shown, request, "h", PROJECTS_PAGE)), [shown]);
+  const list = useWindowedPages<ProjectInfo>(`projects-screen:${words}`, fetchPage, { pageSize: PROJECTS_PAGE, keyOf: (project) => project.id, seed: (size) => previewPage(shown, { cursor: null, limit: size }, "h", PROJECTS_PAGE) });
+  const { refresh } = list;
+  // The held projects changed (a new one, a mark): the kept pages again.
+  const shownBefore = useRef(shown);
+  useEffect(() => {
+    if (shownBefore.current === shown) return;
+    shownBefore.current = shown;
+    refresh();
+  }, [shown, refresh]);
+  const page = list.items;
   const tasks = useProjectTasks(page.map((project) => project.id));
   const needs = useBackendNeeds();
   const { all: conversations } = useConversations();
@@ -86,12 +100,11 @@ export function ProjectsScreen({ projects, sessions, loading, now, onNewProject 
   const totalOf = (id: string): number | null => (held ? (held.get(id) ?? 0) : counted ? (counted.get(id)?.sessions.all ?? 0) : null);
   const week = useUsageHistory("7d", "profile", {}, 0);
   const tokens = useMemo(() => new Map((week.data?.by_project ?? []).map((share) => [share.key, share.io])), [week.data]);
-  useEffect(() => setPages(1), [words]);
   const firstLoad = loading && projects.length === 0;
   const { slow: firstLoadSlow } = useLoadDeadline(firstLoad, "your projects", { timeoutMs: Number.POSITIVE_INFINITY });
 
   // ↑ and ↓ move between rows; Home and End to the first and last.
-  const onKeyDown = (event: KeyboardEvent<HTMLUListElement>) => {
+  const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     const rows = [...(listRef.current?.querySelectorAll<HTMLElement>("[data-project-row]") ?? [])];
     const at = rows.indexOf(document.activeElement as HTMLElement);
     if (at < 0) return;
@@ -158,27 +171,32 @@ export function ProjectsScreen({ projects, sessions, loading, now, onNewProject 
           // never asked for: the shell's banner has the Retry (see above)
           onRetry={() => undefined}
         >
-          <ul ref={listRef} className="flex flex-col" aria-label="Projects" onKeyDown={onKeyDown} data-testid="projects-list">
-            {page.map((project) => (
-              <ProjectRow
-                key={project.id}
-                project={project}
-                now={now}
-                needs={byNeeds.get(project.id)}
-                open={byOpen.get(project.id)}
-                total={totalOf(project.id)}
-                tasks={tasks.get(project.id) ?? null}
-                tokens={week.data ? (tokens.get(project.id) ?? 0) : null}
-                onOpen={() => host.openProjectById?.(project.id)}
-              />
-            ))}
-          </ul>
+          {/* J20 (W20): only the rows around the view are drawn, at most 10 pages kept. */}
+          <section ref={listRef} aria-label="Projects" onKeyDown={onKeyDown}>
+            <WindowedRows
+              list={list}
+              keyOf={(project) => project.id}
+              rowHeight={56}
+              className="flex flex-col"
+              label="Projects"
+              testId="projects-list"
+              render={(project, rowKey) => (
+                <ProjectRow
+                  key={rowKey}
+                  rowKey={rowKey}
+                  project={project}
+                  now={now}
+                  needs={byNeeds.get(project.id)}
+                  open={byOpen.get(project.id)}
+                  total={totalOf(project.id)}
+                  tasks={tasks.get(project.id) ?? null}
+                  tokens={week.data ? (tokens.get(project.id) ?? 0) : null}
+                  onOpen={() => host.openProjectById?.(project.id)}
+                />
+              )}
+            />
+          </section>
         </LoadingState>
-        {shown.length > page.length && (
-          <Button size="sm" variant="ghost" className="mt-3 self-center" onClick={() => setPages((n) => n + 1)} data-testid="projects-more">
-            Show more projects ({shown.length - page.length} more)
-          </Button>
-        )}
       </div>
     </Page>
   );

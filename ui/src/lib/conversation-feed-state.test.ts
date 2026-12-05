@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
 import type { ConversationDeltaInfo } from "../types/generated/ConversationDeltaInfo";
 import type { ConversationSnapshotInfo } from "../types/generated/ConversationSnapshotInfo";
 import type { TurnInfo } from "../types/generated/TurnInfo";
-import { applyDelta, applyEarlier, applySnapshot, INITIAL, TURNS_KEPT, upsert } from "./conversation-feed-state";
+import { applyDelta, applyEarlier, applyLater, applySnapshot, atNewest, belowCount, FEED_PAGE, INITIAL, laterBefore, newestTurn, toNewest, TURNS_KEPT, upsert } from "./conversation-feed-state";
 
 const turn = (offset: number, words = `turn ${offset}`, revision = 1, generation = 3): TurnInfo => ({
   id: `${generation}:${offset}`,
@@ -84,10 +84,10 @@ describe("0.3.5 a followed conversation's state", () => {
     expect(state.earlier).toBeNull();
   });
 
-  it("turns let go by the feed's bound go here too, and earlier ones are a page away", () => {
+  it("turns let go by the feed's own bound stay shown: the page keeps its own bound (J20)", () => {
     const { state } = applyDelta(shown, delta({ dropped_before: 20 }));
-    expect(state.turns.map((one) => one.offset)).toEqual([20, 30]);
-    expect(state.earlier).toBe(20);
+    expect(state.turns.map((one) => one.offset)).toEqual([10, 20, 30]);
+    expect(state.earlier).toBe(10);
   });
 
   it("a status is a line over the turns, which stay", () => {
@@ -132,5 +132,60 @@ describe("0.3.5 a followed conversation's state", () => {
     expect(next.turns.length).toBe(TURNS_KEPT);
     expect(next.turns[next.turns.length - 1]!.offset).toBe(5_000);
     expect(next.earlier).toBe(next.turns[0]!.offset);
+  });
+});
+
+// 0.5.5 J20: at most TURNS_KEPT turns, around the reader; Show earlier is
+// never undone by the next change (0.5.4: it was, the cut to the newest 400).
+describe("J20 a long conversation's turns, kept around the reader", () => {
+  const range = (from: number, count: number) => Array.from({ length: count }, (_, index) => turn(from + index));
+  /** A conversation at its newest, TURNS_KEPT turns from offset 1000. */
+  const full = () => applySnapshot(INITIAL, snapshot(range(1_000, TURNS_KEPT), { earlier: 1_000 }));
+  const earlierPage = (from: number) => ({ state: "shown", generation: 3, turns: range(from, FEED_PAGE), earlier: from });
+
+  it("Show earlier read far back is not undone by the next change: the newest kept go instead, still followed", () => {
+    const top = full();
+    const older = applyEarlier(top, earlierPage(1_000 - FEED_PAGE), 1_000 - FEED_PAGE);
+    expect(older.turns[0]!.offset).toBe(1_000 - FEED_PAGE);
+    expect(older.turns.length).toBeLessThanOrEqual(TURNS_KEPT);
+    expect(atNewest(older)).toBe(false);
+    expect(older.tail.length).toBe(FEED_PAGE);
+    // A new turn arrives while the reader is up there.
+    const { state } = applyDelta(older, delta({ revision: 6, upserts: [turn(5_000)] }), 1_000 - FEED_PAGE);
+    expect(state.turns[0]!.offset).toBe(1_000 - FEED_PAGE);
+    expect(newestTurn(state)!.offset).toBe(5_000);
+    expect(state.turns.length + state.tail.length).toBeLessThanOrEqual(TURNS_KEPT + 2 * FEED_PAGE);
+  });
+
+  it("reads back far, then down again: each page let go below is read again by its end and the turns join the newest", () => {
+    let state = full();
+    for (let page = 1; page <= 12; page += 1) state = applyEarlier(state, earlierPage(1_000 - page * FEED_PAGE), 1_000 - page * FEED_PAGE);
+    expect(state.turns.length).toBeLessThanOrEqual(TURNS_KEPT);
+    expect(state.turns[0]!.offset).toBe(1_000 - 12 * FEED_PAGE);
+    const below = belowCount(state);
+    expect(below).toBeGreaterThan(0);
+    // Down again: the first page let go is read before the next one's start.
+    for (let guard = 0; guard < 40 && !atNewest(state); guard += 1) {
+      const wanted = state.gap[0]!;
+      const end = laterBefore(state)!;
+      const turns = range(wanted.from, wanted.count).filter((one) => one.offset < end);
+      state = applyLater(state, { state: "shown", generation: 3, turns, earlier: wanted.from }, wanted.from);
+      expect(state.turns.length).toBeLessThanOrEqual(TURNS_KEPT);
+    }
+    expect(atNewest(state)).toBe(true);
+    expect(state.tail).toEqual([]);
+    expect(state.turns[state.turns.length - 1]!.offset).toBe(1_000 + TURNS_KEPT - 1);
+    const offsets = state.turns.map((one) => one.offset);
+    expect(offsets).toEqual([...offsets].sort((a, b) => a - b));
+    expect(new Set(offsets).size).toBe(offsets.length);
+  });
+
+  it("back to the newest lets go of the turns read far back", () => {
+    let state = full();
+    for (let page = 1; page <= 3; page += 1) state = applyEarlier(state, earlierPage(1_000 - page * FEED_PAGE), 1_000 - page * FEED_PAGE);
+    const newest = toNewest(state);
+    expect(atNewest(newest)).toBe(true);
+    expect(newest.turns).toBe(state.tail);
+    expect(newest.earlier).toBe(state.tail[0]!.offset);
   });
 });

@@ -5,8 +5,15 @@
  * runs it (D-157); switched off ("AI summaries in the feed" in Settings ›
  * AI › Models), nothing here shows or runs.
  *
- *   [AI] Partly done: added the priority option · open: calendar sync
- *   Summary by Apple's on-device model   Show its words · This is wrong
+ *   Partly done: added the priority option · open: calendar sync
+ *                                Show its words · This is wrong
+ *
+ * D-172: no AI label and no "Summary by", and nothing about the model on
+ * the card's face (the eye check, 2026-12-04: "✧ <model>" under every
+ * line was the AI label again under another name). The model is plain
+ * information shown with Show its words, as Bot's answers keep theirs in
+ * their opened status line: on the summary's own row, above the agent's
+ * words (J35), never under the quote.
  *
  * The agent's own words are one tap away ("Show its words"), and stand in
  * the line's place when every draft was refused. Asked once the post is
@@ -19,7 +26,7 @@ import { feedLine, feedLineWrong, onFeedLine, type FeedLineInfo } from "../lib/i
 import type { ReviewAsk } from "../lib/ipc/turn-review";
 import { REVIEW } from "../lib/review-words";
 import { onceByTurn } from "../lib/turn-asks";
-import { AiTag, useNear } from "./TurnReview";
+import { useNear } from "./TurnReview";
 import { ClampedQuote } from "./ClampedQuote";
 
 /** AJ-E805 R3: a turn's summary, asked once (an answer saying why there
@@ -28,6 +35,7 @@ const lineOnce = onceByTurn(feedLine, (got) => got.state === "shown" || got.stat
 
 const LINK = "rounded text-label text-muted outline-none hover:text-ink hover:underline focus-visible:ring-1 focus-visible:ring-accent/60";
 
+/** The agent's words, quoted under their label. */
 function Words({ text, label }: { text: string; label: string }): JSX.Element {
   return (
     <figure className="m-0" data-testid="feed-summary-words">
@@ -53,14 +61,17 @@ function Line({ info, inline = false }: { info: FeedLineInfo; inline?: boolean }
     <div className="mb-2 flex flex-col gap-1.5" data-testid="feed-summary">
       {!inline && (
         <p className="flex items-baseline gap-2 text-body text-ink">
-          <AiTag />
           <span data-testid="feed-summary-line">{info.line}</span>
         </p>
       )}
       <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-label text-faint">
-        {/* D-157: on by default: a plain attribution, never a Beta chip. */}
-        {info.model && <span>{REVIEW.summaryBy(info.model)}</span>}
-        <span className="flex-1" />
+        {/* D-157: on by default, never a Beta chip. D-172: the model is
+            named only once Show its words is open, as plain information on
+            the summary's own row, so it reads as the line's (J35: under the
+            quote it read as if the model wrote the agent's words). */}
+        <span className="min-w-0 flex-1">
+          {words && info.model && <span data-testid="feed-summary-model">{REVIEW.model(info.model)}</span>}
+        </span>
         {info.excerpt && (
           <button type="button" aria-expanded={words} onClick={() => setWords((was) => !was)} className={LINK} data-testid="feed-summary-words-toggle">
             {words ? REVIEW.hideWords : REVIEW.showWords}

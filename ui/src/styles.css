@@ -53,6 +53,24 @@
   --color-muted: #b0b8c5;
   --color-faint: #8e97a6;
 
+  /* 0.5.5 (D-169, ADR-0042's amendment: option A) — the reading surface,
+     where big chunks of text are read: the feed column, Bot's thread, a
+     conversation page. Darker and neutral in dark (not black), plain
+     white in light, with its own four text levels; applied through the
+     `.reading` scope below, never one by one. Body (reading-ink-2) is
+     ≥ 7:1 on both reading steps, secondary (muted, faint) ≥ 4.5:1, and
+     muted keeps COL-8's 7:1 (reading-contrast.test.ts measures them):
+     on reading / reading-2, ink 17.48 / 15.98, ink-2 15.24 / 13.93,
+     muted 9.86 / 9.02, faint 7.33 / 6.70. reading-rule is the post
+     divider, the ink at 8 %. */
+  --color-reading: #0d1014;
+  --color-reading-2: #171a20;
+  --color-reading-ink: #f4f5f7;
+  --color-reading-ink-2: #e3e6eb;
+  --color-reading-muted: #b4bbc6;
+  --color-reading-faint: #9aa1ad;
+  --color-reading-rule: #f4f5f714;
+
   /* Identity: electric violet primary, cyan for live data */
   /* 0.3.2: #8787f6 (was #7c7cf4: 4.19:1 on surface-3 once the surfaces lifted) — ≥ 4.7:1 on every surface. */
   --color-accent: #8787f6;
@@ -283,6 +301,18 @@ body {
   --color-ink-2: #2c3341;
   --color-muted: #424958; /* D-142 (GAPS B1): 7:1 on every surface (was #4f5767) */
   --color-faint: #5d6575; /* 0.5.1: 4.55:1 on a chosen card's selected fill too (was #5f6777, 4.42:1) */
+
+  /* 0.5.5 (D-169): the reading surface, plain white against the grey
+     window, with darker body and secondary words: on reading / reading-2,
+     ink 19.19 / 17.45, ink-2 15.94 / 14.49, muted 9.78 / 8.89, faint
+     6.64 / 6.03; the rule is the ink at 10 %. */
+  --color-reading: #ffffff;
+  --color-reading-2: #f3f4f7;
+  --color-reading-ink: #0b0f16;
+  --color-reading-ink-2: #1d222c;
+  --color-reading-muted: #3d4452;
+  --color-reading-faint: #555d6b;
+  --color-reading-rule: #0b0f161a;
 
   --color-accent: #4747d1; /* AJ-E804: ≥ 4.5:1 on every surface */
   --color-accent-hi: #4646e0;
@@ -595,29 +625,36 @@ body {
   color: transparent;
 }
 
-/* A conversation to read (a session's or a subagent's, 0.3.4): long
-   text on a near-black, neutral surface in the dark theme, as the tools'
-   own windows show it, never white on blue-grey. The theme's tokens are
-   redefined inside it, so every chip, line and word in it follows; each
-   pair keeps its contrast (muted on the darkest step 8:1, on surface-2
-   7:1). */
-.reading {
-  --color-surface: #0d0d0e;
-  --color-surface-2: #1b1b1d;
-  --color-surface-3: #242427;
-  --color-ink: #f2f2f0;
-  --color-ink-2: #e2e2de;
-  --color-muted: #ababa6;
-  --color-faint: #8f8f8a;
+/* 0.5.5 (D-169) — the reading surface's scope: where big chunks of text
+   are read (the feed column, Bot's thread, a conversation page, 0.3.4's
+   conversation first). It lays the reading tone down and re-points the
+   text, inset and rule tokens to the reading ones, so every chip, line
+   and word inside follows without class names of its own: a card's
+   `bg-surface` is the reading tone, an inset's `bg-surface-2` the
+   reading step, a rule the reading rule. Both themes through the tokens
+   themselves (they change with [data-theme]). In the components layer,
+   so a utility on the same element (a transparent background) wins. */
+@layer components {
+  .reading {
+    background-color: var(--color-reading);
+    --color-surface: var(--color-reading);
+    --color-surface-2: var(--color-reading-2);
+    --color-ink: var(--color-reading-ink);
+    --color-ink-2: var(--color-reading-ink-2);
+    --color-muted: var(--color-reading-muted);
+    --color-faint: var(--color-reading-faint);
+    --color-border-subtle: var(--color-reading-rule);
+    --color-hairline: var(--color-reading-rule);
+  }
 }
-[data-theme="light"] .reading {
-  --color-surface: #ffffff;
-  --color-surface-2: #f4f4f3;
-  --color-surface-3: #e8e8e6;
-  --color-ink: #141414;
-  --color-ink-2: #2e2e2c;
-  --color-muted: #55554f;
-  --color-faint: #66665f;
+/* Increase Contrast (COL-9): the reading rule rises to faint as every
+   other line does. */
+@media (prefers-contrast: more) {
+  .reading {
+    --color-border-subtle: var(--color-faint);
+    --color-hairline: var(--color-faint);
+    --color-reading-rule: var(--color-reading-faint);
+  }
 }
 
 /* Card sheen: 1px top light edge — the "material" read. */
@@ -700,6 +737,18 @@ main::-webkit-scrollbar-track,
 .scroll-edge[data-more] {
   -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 20px), transparent);
   mask-image: linear-gradient(to bottom, #000 calc(100% - 20px), transparent);
+}
+
+/* J33 (D-169, the approved home-feed mock): Home's reading column runs
+   edge to edge, from the header to the window's foot and from the rail to
+   the right column. Home's own scroller reaches out over the work area's
+   padding (pages.tsx, `-m-5`); the work area itself never changes, so
+   nothing every page shares moves when a page opens from Home. Under a
+   notification or the offline banner it keeps its top room. Outside any
+   layer, so it wins over the utility. */
+[data-testid="notification-band"]:has(> :not(:empty)) + [data-testid="home-scroll"],
+main:has(> [data-offline]) [data-testid="home-scroll"] {
+  margin-top: 0;
 }
 
 /* D-118 (AJ-E3702 R6): a feed item that arrives while the reader is at

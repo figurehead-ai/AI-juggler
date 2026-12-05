@@ -108,7 +108,7 @@ export function homeNeeds({ items, signIns, signInDetail, mac, heavy, leftovers 
     out.push({ key: `heavy:${tree.sessionId}`, kind: "heavy", title: `Working your Mac hard — ${tree.title}`, detail: tree.detail, severe: false, sessionId: tree.sessionId });
   }
   if (leftovers > 0) {
-    out.push({ key: "leftovers", kind: "leftovers", title: leftovers === 1 ? "1 process left running" : `${leftovers} processes left running`, detail: "after their sessions closed", severe: false });
+    out.push({ key: "leftovers", kind: "leftovers", title: leftovers === 1 ? "1 process left behind" : `${leftovers} processes left behind`, detail: "after their sessions closed" /* 0.5.5 J25: the backend's words (`left_behind_title`) */, severe: false });
   }
   return out.sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));
 }

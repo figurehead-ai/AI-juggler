@@ -137,13 +137,13 @@ for (const theme of ["dark", "light"] as const) {
       // filter's rows (the 0.4 design review, 45).
       await expect(page.getByRole("tab", { name: /^Sessions/ })).toHaveText("Sessions 11");
       await expect(page.getByTestId("page-sessions-count")).toHaveCount(0);
-      expect(await page.getByTestId("page-sessions-group").allTextContents()).toEqual(["Needs you", "Working", "Open", "Last 7 days", "Earlier"]);
+      expect(await page.getByTestId("page-sessions-group").allTextContents()).toEqual(["Needs you", "Working", "Idle", "Last 7 days", "Earlier"]);
       expect((await keys(page)).slice(0, 4)).toEqual(["s/rel-1", "s/rel-2", "s/rel-3", "s/rel-4"]);
       await shoot(page, "app-sessions-long", theme, width);
     });
   }
 
-  test(`its Project filter's menu, then Open now — ${theme}`, async ({ page }) => {
+  test(`its Project filter's menu, then Running — ${theme}`, async ({ page }) => {
     await seed(page, theme);
     await openSessions(page, "Claude Code CLI · Work Max");
     await page.getByTestId("related-filter-project").click();
@@ -153,7 +153,7 @@ for (const theme of ["dark", "light"] as const) {
     await page.getByTestId("related-filter-project-proj-ai-juggler").click();
     await page.getByTestId("related-filter-state").click();
     await page.getByTestId("related-filter-state-open").click();
-    await expect(page.getByTestId("page-sessions-count")).toHaveText("2 sessions · 2 open");
+    await expect(page.getByTestId("page-sessions-count")).toHaveText("2 sessions · 2 running");
     await shoot(page, "filtered", theme);
   });
 

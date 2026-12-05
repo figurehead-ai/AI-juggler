@@ -228,7 +228,7 @@ describe("F1 the switch dialog says the target's room", () => {
     return render(<SwitchFlow sessionId="s-1" targetProfileId="r-f" targetLabel="Account F" onClose={vi.fn()} onSwitched={vi.fn()} />);
   };
 
-  it("an account out of room: Confirm says so, explained, never 'Nothing needs you', and the button is Switch to CLI anyway", async () => {
+  it("an account out of room: Confirm says so, explained, never 'Nothing needs you', and the button is Switch to Account F anyway", async () => {
     open(ONECLICK);
     const room = await screen.findByTestId("switch-room");
     expect(room.dataset.room).toBe("out");
@@ -238,7 +238,7 @@ describe("F1 the switch dialog says the target's room", () => {
     expect(screen.getByTestId("switch-summary-room").textContent).toBe("Account F is out of room: see above before you switch.");
     // 0.3.5: nothing needing you says nothing (no "Nothing needs you" beside the warning).
     expect(screen.getByTestId("switch-step-confirm").textContent).not.toContain("Nothing needs you");
-    expect(screen.getByTestId("switch-confirm").textContent).toBe("Switch to CLI anyway");
+    expect(screen.getByTestId("switch-confirm").textContent).toBe("Switch to Account F anyway");
   });
 
   it("D-62: the room is the Account's, so the warning names the Account; the target stays the App", async () => {
@@ -257,7 +257,7 @@ describe("F1 the switch dialog says the target's room", () => {
     expect(screen.getByTestId("switch-step-confirm").textContent).toContain("Ready to switch to Account F");
   });
 
-  it("an account with room: its room in words on the Target step, and Switch to CLI", async () => {
+  it("an account with room: its room in words on the Target step, and Switch to Account F", async () => {
     open({ ...ONECLICK, door: "wizard", wizard_steps: ["Target", "Confirm"], target_account: "b" } as PreflightInfoData);
     const room = await screen.findByTestId("switch-room");
     // 0.5.0: a fact row of the Target step's panel, "Room" its label.
@@ -275,7 +275,7 @@ describe("F1 the switch dialog says the target's room", () => {
     await waitFor(() => expect(screen.getByTestId("switch-step-confirm")).toBeTruthy());
     await waitFor(() => expect(inBody()).toBe(true));
 
-    expect(screen.getByTestId("switch-confirm").textContent).toBe("Switch to CLI");
+    expect(screen.getByTestId("switch-confirm").textContent).toBe("Switch to Account F");
   });
 });
 

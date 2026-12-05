@@ -29,9 +29,7 @@ impl FeedSource for Digests {
         ask: &Ask,
         limit: usize,
     ) -> AppResult<Read> {
-        let scoped =
-            ask.scope.project.is_some() || ask.scope.pool.is_some() || ask.scope.folders.is_some();
-        if scoped || ask.category.is_some() {
+        if ask.scoped() || ask.category.is_some() {
             return Ok(Read::default());
         }
         let now = crate::commands::now_millis();
@@ -40,7 +38,8 @@ impl FeedSource for Digests {
         let items = rows
             .iter()
             .filter_map(|row| {
-                let digest = store::read(&row.payload)?;
+                // A report's window facts are its evidence, not a post.
+                let digest = store::read(&row.payload).filter(|d| d.report_id.is_none())?;
                 Some((
                     row.key,
                     FeedItemInfo {
@@ -64,6 +63,7 @@ impl FeedSource for Digests {
                         facts: crate::features::feed::dto::FeedFactsInfo::default(),
                         target: NoticeTarget::default(),
                         digest: Some(digest),
+                        report: None,
                     },
                 ))
             })

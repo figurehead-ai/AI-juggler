@@ -53,6 +53,8 @@ use juggler_remote_config::list::{Field, FieldKind, ListSpec};
 use juggler_remote_config::{Channel, Facts, InstallId, Item, Lists, Os, Registry, SectionSpec};
 use serde_json::Value;
 
+use crate::features::ai::engine::ToolProtocol;
+
 /// The section's name in the file.
 pub const SECTION: &str = "models";
 
@@ -99,6 +101,23 @@ impl Engine {
             .iter()
             .find(|(_, known)| *known == name)
             .map(|(engine, _)| *engine)
+    }
+
+    /// ADR-0040 §9 (D-160): it runs on this computer, so on-device-only
+    /// tools may be offered to it. Both engines this build runs do.
+    #[must_use]
+    pub const fn on_this_computer(self) -> bool {
+        match self {
+            Self::GgufLocal | Self::AppleBuiltin => true,
+        }
+    }
+
+    /// Whether the engine an engine status names runs on this computer
+    /// (`None`, or a name this build doesn't run: not known to, so no).
+    #[must_use]
+    pub fn named_on_this_computer(name: Option<&str>) -> bool {
+        name.and_then(Self::from_name)
+            .is_some_and(Self::on_this_computer)
     }
 
     /// Its name in the file (AJ-E3825: the engine status names it so).
@@ -349,6 +368,12 @@ pub struct ModelEntry {
     pub verdicts: BTreeMap<Job, JobVerdict>,
     /// No longer offered (§11.4).
     pub withdrawn: bool,
+    /// ADR-0040 §4.2 and its 2026-12-03 amendment: how Bot's agent steps
+    /// run on it: [`ToolProtocol::Planned`] (code plans the reads, the
+    /// model writes) unless the entry names the free-choice loop's
+    /// protocol, `native` or `json`, which the real-model gate passed on
+    /// this model.
+    pub tools: ToolProtocol,
 }
 
 impl ModelEntry {
@@ -446,6 +471,11 @@ impl ModelEntry {
         if self.withdrawn {
             put("withdrawn", Value::from(true));
         }
+        match self.tools {
+            ToolProtocol::Native => put("tools", Value::from(TOOLS[0])),
+            ToolProtocol::Json => put("tools", Value::from(TOOLS[1])),
+            ToolProtocol::Planned => {}
+        }
         Value::Object(record)
     }
 }
@@ -457,6 +487,9 @@ fn name_in<T: PartialEq + Copy>(all: &[(T, &'static str)], value: T) -> &'static
         .find(|(known, _)| *known == value)
         .map_or("", |(_, name)| name)
 }
+
+/// The `tools` field's words (ADR-0040 §4.2): native first, then JSON.
+const TOOLS: [&str; 3] = ["native", "json", "planned"];
 
 /// The `models` section, to register with the app's remote-config
 /// registry.
@@ -499,7 +532,8 @@ pub fn section() -> SectionSpec {
         .field("presence_milli", Field::optional(count(0, 2_000)))
         .field("context_tokens", Field::optional(count(1_024, 32_768)))
         .field("datamark", Field::optional(FieldKind::Flag))
-        .field("withdrawn", Field::optional(FieldKind::Flag));
+        .field("withdrawn", Field::optional(FieldKind::Flag))
+        .field("tools", Field::optional(choice(&TOOLS)));
     let verdicts = Verdict::ALL.map(|(_, name)| name);
     for (_, job) in Job::ALL {
         list = list.field(job, Field::optional(choice(&verdicts))).field(
@@ -571,6 +605,13 @@ pub fn entry(item: &Item) -> Result<ModelEntry, String> {
         },
         verdicts,
         withdrawn: item.flag("withdrawn").unwrap_or(false),
+        // The amendment (2026-12-03): code plans unless the entry names
+        // the free-choice loop's protocol the gate passed on this model.
+        tools: match item.choice("tools") {
+            Some(word) if word == TOOLS[0] => ToolProtocol::Native,
+            Some(word) if word == TOOLS[1] => ToolProtocol::Json,
+            _ => ToolProtocol::Planned,
+        },
     })
 }
 
