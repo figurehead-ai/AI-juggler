@@ -83,11 +83,11 @@ export function fidelityWords(fidelity: string): string {
   return FIDELITY_WORDS[fidelity] ?? fidelity;
 }
 
-export function mechanismWords(mechanism: string): string {
+function feedMechanismWords(mechanism: string): string {
   return MECHANISM_WORDS[mechanism] ?? `by ${mechanism}`;
 }
 
 /** The facts line's switch parts: what it carried, then how. */
 export function switchFacts(fidelity: string | null | undefined, mechanism: string | null | undefined): string[] {
-  return [...(fidelity ? [`carried: ${fidelityWords(fidelity)}`] : []), ...(mechanism ? [mechanismWords(mechanism)] : [])];
+  return [...(fidelity ? [`carried: ${fidelityWords(fidelity)}`] : []), ...(mechanism ? [feedMechanismWords(mechanism)] : [])];
 }
