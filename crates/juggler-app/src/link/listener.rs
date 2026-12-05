@@ -62,6 +62,10 @@ mod tests {
     }
 
     /// This app's own wildcard listener doesn't count as another app's.
+    /// macOS only: Linux refuses an exact loopback bind while any wildcard
+    /// listener holds the port. `bind_listener` checks before it binds, so
+    /// it never meets its own listener there (CI's Linux run, 0.5.5).
+    #[cfg(target_os = "macos")]
     #[test]
     fn this_apps_wildcard_listener_doesnt_hold_its_port() {
         let ours = std::net::TcpListener::bind((std::net::Ipv4Addr::UNSPECIFIED, 0)).unwrap();

@@ -602,8 +602,7 @@ fn a_state_a_kind_doesnt_hold_is_answered_as_none() {
         accounts
             .sentence
             .starts_with("AI Juggler doesn't record whether your 3 accounts are stuck"),
-        "{}",
-        accounts.sentence
+        "the accounts' stuck answer says AI Juggler doesn't record it"
     );
 }
 

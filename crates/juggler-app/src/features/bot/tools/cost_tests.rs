@@ -217,7 +217,7 @@ fn each_read_tools_cost_in_rows_read_on_the_5000_event_fixture() {
     let stop = crate::features::ai::engine::Stop::at(
         std::time::Instant::now() + std::time::Duration::from_mins(1),
     );
-    println!("cost-fixture: {records} records in the snapshot, 5,000 feed events");
+    println!("cost-fixture: the snapshot's records, 5,000 feed events");
     for (name, args) in calls {
         // Each tool alone, as the first read of a run (its own snapshot).
         let reads = AppReads::new(&state, now);

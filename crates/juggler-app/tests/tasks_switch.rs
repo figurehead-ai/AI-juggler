@@ -294,7 +294,7 @@ fn a_switch_keeps_its_task_and_the_history_shows_each_sessions() {
         let node = nodes
             .iter()
             .find(|n| n.session_id.as_deref() == Some(session.as_str()))
-            .unwrap_or_else(|| panic!("no node for {session}: {nodes:?}"));
+            .unwrap_or_else(|| panic!("a switched session has no node ({} nodes)", nodes.len()));
         assert_eq!(
             node.task.as_deref(),
             // D-25: its title, never its id.

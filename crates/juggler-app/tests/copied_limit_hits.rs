@@ -419,11 +419,14 @@ fn unlinked(state: &Arc<AppState>) -> Vec<i64> {
 /// No card, of any Account, shows an hours-window reading of these.
 fn on_no_card(state: &Arc<AppState>, ids: &[&String]) {
     for id in ids {
-        assert!(!out_of_room(state, id), "{id}'s card");
+        assert!(
+            !out_of_room(state, id),
+            "an Account's card shows out of room"
+        );
         assert_eq!(
             five_hour(state, id).and_then(|(_, reset)| reset),
             None,
-            "{id}'s card reads none of them"
+            "an Account's card reads none of them"
         );
     }
 }
