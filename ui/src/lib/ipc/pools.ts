@@ -94,11 +94,11 @@ const seams = () => window as unknown as Seams;
 const record = (called: string) => (seams().__AIJ_POOL_CALLS__ ??= []).push(called);
 
 /** The preview's own pools and every preview session's place. */
-type Store = { pools: PoolInfo[]; places: PoolMemberInfo[] };
+type Store = { pools: Omit<PoolInfo, "listed">[]; places: PoolMemberInfo[] }; // `preview()` adds `listed`
 let store: Store | null = null;
 let counter = 0;
 
-const defaultPool = (projectId: string | null, name: string | null): PoolInfo => ({
+const defaultPool = (projectId: string | null, name: string | null): Omit<PoolInfo, "listed"> => ({
   id: defaultPoolIdOf(projectId),
   name: defaultPoolName(name),
   kind: "default",
@@ -116,7 +116,7 @@ const defaultPool = (projectId: string | null, name: string | null): PoolInfo =>
 function previewStore(): Store {
   if (store === null) {
     const seeded = seams().__AIJ_POOLS__;
-    const pools: PoolInfo[] = [
+    const pools: Omit<PoolInfo, "listed">[] = [
       ...(seeded?.pools ?? [])
         .filter((pool) => !pool.id?.startsWith("pool-default:"))
         .map((pool, index) => ({
@@ -156,15 +156,13 @@ function preview(): PoolsInfo {
   const placed = state.places.filter((row) => sessionOf(row.session_id) !== undefined);
   // D-33: a pool's scopes are its projects, whatever the account.
   const inPool = (poolId: string) =>
-    placed
-      .filter((row) => row.pool_id === poolId)
-      .map((row) => sessionOf(row.session_id))
-      .filter((session): session is InstanceInfo => session !== undefined);
+    placed.filter((row) => row.pool_id === poolId).map((row) => sessionOf(row.session_id)).filter((session): session is InstanceInfo => session !== undefined);
+  const membersOf = (poolId: string) => inPool(poolId).filter((session) => session.lifecycle !== "archived").length;
   return {
     pools: state.pools.map((pool) => ({
       ...pool,
       scopes: new Set(inPool(pool.id).map((session) => session.project_id ?? "")).size,
-      members: inPool(pool.id).filter((session) => session.lifecycle !== "archived").length,
+      members: membersOf(pool.id), listed: pool.kind === "user" || membersOf(pool.id) > 0, // `pools::is_listed`
       access: { ...pool.access },
       rules: pool.rules.map((rule) => ({ ...rule })),
     })),
@@ -184,7 +182,7 @@ function checkedName(name: string, except: string | null): string {
   return trimmed;
 }
 
-function livePool(poolId: string): PoolInfo {
+function livePool(poolId: string): Store["pools"][number] {
   const pool = previewStore().pools.find((row) => row.id === poolId);
   if (!pool) throw refused("That pool isn't there any more");
   return pool;
@@ -385,7 +383,7 @@ function previewCard(session: InstanceInfo, role: string): ContextCard {
 /** The preview's pools as the backend answers them, and one pool to
  * change in place (for `pool-model.ts`). */
 export const previewPoolsInfo = (): PoolsInfo => preview();
-export const previewPoolToChange = (poolId: string): PoolInfo => livePool(poolId);
+export const previewPoolToChange = (poolId: string): PoolInfo => preview().pools.find((pool) => pool.id === poolId) ?? { ...livePool(poolId), listed: false };
 /** D-62: a session named in a pool in the preview (its other pools stay). */
 export function previewPlaceSession(sessionId: string, poolId: string, role: string): void {
   preview();

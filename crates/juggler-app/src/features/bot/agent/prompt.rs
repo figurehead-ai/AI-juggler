@@ -95,6 +95,13 @@ pub fn row_line(handle: &str, row: &Row, now_ms: i64, offset_hours: i64) -> Stri
     if let Some(state) = row.state {
         let _ = write!(line, ", {}", state_words(state));
     }
+    // 0.5.6: what it is and whether its screen lists it, as facts.
+    if row.made_by_app {
+        line.push_str(", made by AI Juggler");
+    }
+    if let Some(why) = &row.unlisted {
+        let _ = write!(line, ", not on its screen: {}", quoted_line(why));
+    }
     if let Some(at) = row.at_ms {
         let _ = write!(line, ", {}", time_words(at, now_ms, offset_hours));
     }

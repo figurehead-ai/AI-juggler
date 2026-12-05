@@ -25,6 +25,7 @@ const pool = (id: string, kind: string, members = 0): PoolInfo => ({
   spans_macs: false,
   scopes: 1,
   members,
+  listed: kind === "user" || members > 0,
   ...scopeOf(kind, kind === "default" ? "p1" : null),
 });
 

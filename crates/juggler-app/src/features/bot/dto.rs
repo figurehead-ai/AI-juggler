@@ -125,6 +125,7 @@ pub struct BotTally {
 /// these, never from text), its name, its state and AI Juggler's facts.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, ts_rs::TS)]
 #[ts(export, export_to = "../../../ui/src/types/generated/")]
+#[allow(clippy::struct_excessive_bools)] // wire DTO: each flag is its own fact a row shows
 pub struct BotRowInfo {
     /// What it is.
     pub kind: BotRowKind,
@@ -183,6 +184,17 @@ pub struct BotRowInfo {
     /// History: it no longer exists.
     #[serde(default)]
     pub gone: bool,
+    /// 0.5.6: AI Juggler made it, not the user (a project's "· all
+    /// sessions" pool).
+    #[serde(default)]
+    #[ts(as = "Option<bool>", optional)]
+    pub made_by_app: bool,
+    /// 0.5.6: why its own screen doesn't list it, in words Bot can say
+    /// (an empty project pool, an archived session); `None` when listed.
+    /// Bot still knows and answers about it.
+    #[serde(default)]
+    #[ts(optional = nullable)]
+    pub unlisted: Option<String>,
     /// A memory: the record it names (a name the user gave to "api").
     #[serde(default)]
     #[ts(optional = nullable)]

@@ -302,6 +302,9 @@ pub struct Count {
     pub cites: Vec<u32>,
     /// The chip it was asked within.
     pub scope: Option<BotScope>,
+    /// 0.5.6: of `total`, how many its screen doesn't list (empty project
+    /// pools AI Juggler keeps): said apart, never hidden.
+    pub unlisted: u32,
     /// The sentence code wrote.
     pub sentence: String,
 }
@@ -566,8 +569,10 @@ fn listed(
             rows = projects.into_iter().take(SHOWN).collect();
         }
         Of::Pools => {
+            // 0.5.6: the pools the screen lists first (the user's, and the
+            // projects' pools in use), then the empty ones AI Juggler keeps.
             let mut pools = world.pools.clone();
-            pools.sort_by_key(|p| p.title.to_lowercase());
+            pools.sort_by_key(|p| (p.unlisted.is_some(), p.title.to_lowercase()));
             total = pools.len();
             names = pools.iter().map(|p| p.title.clone()).collect();
             rows = pools.into_iter().take(SHOWN).collect();
@@ -837,7 +842,18 @@ fn counted(ask: &Ask, world: &World, scope: Option<&BotScope>) -> Option<Count> 
             .filter(|r| !r.name_hidden && !r.title.trim().is_empty())
             .map(|r| r.title.clone())
             .collect();
-        (names, found.rows, found.total, by_kind)
+        // 0.5.6: every task, those beyond the newest read included.
+        let every = ask.of == Of::Tasks
+            && ask.said == Said::Any
+            && ask.when == When::Any
+            && ask.subject.is_empty()
+            && scope.is_none();
+        let total = if every {
+            found.total + world.tasks_beyond
+        } else {
+            found.total
+        };
+        (names, found.rows, total, by_kind)
     } else {
         let (names, rows, total) = listed(ask, world, scope)?;
         (names, rows, total, Vec::new())
@@ -857,8 +873,26 @@ fn counted(ask: &Ask, world: &World, scope: Option<&BotScope>) -> Option<Count> 
         named: said,
         cites,
         scope: scope.cloned(),
+        unlisted: 0,
         sentence: String::new(),
     };
+    if ask.of == Of::Pools && ask.said == Said::Any && scope.is_none() && ask.subject.is_empty() {
+        count.unlisted = u32::try_from(world.pools.iter().filter(|p| p.unlisted.is_some()).count())
+            .unwrap_or(u32::MAX);
+        count.named.retain(|name| {
+            world
+                .pools
+                .iter()
+                .any(|p| p.unlisted.is_none() && &p.title == name)
+        });
+        count.cites = count
+            .rows
+            .iter()
+            .zip(1_u32..)
+            .filter(|(row, _)| count.named.contains(&row.title))
+            .map(|(_, n)| n)
+            .collect();
+    }
     count.sentence = sentence(&count);
     Some(count)
 }
@@ -955,12 +989,65 @@ fn sentence(count: &Count) -> String {
         [(kind, n)] => format!("{n} {}", noun(ask.of, Some(*kind), *n, lang)),
         _ => format!("{} {}", count.total, noun(ask.of, None, count.total, lang)),
     };
+    if count.unlisted > 0 {
+        return pools_sentence(count, lang);
+    }
     let names = list(&count.named, more(count), lang);
     if names.is_empty() {
         format!("{have} {counted}{tail}.")
     } else {
         format!("{have} {counted}{tail}: {names}.")
     }
+}
+
+/// 0.5.6 (finding 4a): pools said apart, the user's and those in use
+/// first, then the empty ones AI Juggler keeps per project ("You haven't
+/// made any pools. AI Juggler keeps 82 empty project pools…").
+fn pools_sentence(count: &Count, lang: BotLang) -> String {
+    let empty = count.unlisted;
+    let shown = count.total.saturating_sub(empty);
+    let more = shown.saturating_sub(u32::try_from(count.named.len()).unwrap_or(u32::MAX));
+    let names = list(&count.named, more, lang);
+    let first = match (shown, lang) {
+        (0, BotLang::En) => "You haven't made any pools.".to_owned(),
+        (0, BotLang::De) => "Du hast noch keine Pools angelegt.".to_owned(),
+        (n, _) => {
+            let noun = noun(Of::Pools, None, n, lang);
+            let have = if lang == BotLang::De {
+                "Du hast"
+            } else {
+                "You have"
+            };
+            if names.is_empty() {
+                format!("{have} {n} {noun}.")
+            } else {
+                format!("{have} {n} {noun}: {names}.")
+            }
+        }
+    };
+    let (also, kept) = match lang {
+        BotLang::En if shown == 0 => ("", "AI Juggler keeps"),
+        BotLang::En => (" also", "AI Juggler"),
+        BotLang::De if shown == 0 => ("", "AI Juggler hält"),
+        BotLang::De => (" außerdem", "AI Juggler hält"),
+    };
+    let rest = match lang {
+        BotLang::En => {
+            let pools = if empty == 1 { "pool" } else { "pools" };
+            let keeps = if shown == 0 {
+                kept.to_owned()
+            } else {
+                format!("{kept}{also} keeps")
+            };
+            format!(
+                "{keeps} {empty} empty project {pools} (one per project); they show on Pools once a session joins."
+            )
+        }
+        BotLang::De => format!(
+            "{kept}{also} {empty} leere Projekt-Pools (einen pro Projekt); sie erscheinen unter Pools, sobald eine Sitzung beitritt."
+        ),
+    };
+    format!("{first} {rest}")
 }
 
 /// Plain words a reply saying a count may add to the sentence's own.

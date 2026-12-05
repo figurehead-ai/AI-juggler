@@ -239,7 +239,7 @@ describe("R10 — a post's time", () => {
 });
 
 describe("R7 (AJ-E3713 R5) — Showing: one App, Account, project or pool", () => {
-  const pool: PoolInfo = { id: "pool-rel", name: "release", kind: "user", project_id: null, access: { level: "work_together", actions: [], hop_limit: 0, delivery_stopped: false }, rules: [], spans_macs: false, scopes: 1, members: 2, ...scopeOf("user", null) };
+  const pool: PoolInfo = { id: "pool-rel", name: "release", kind: "user", project_id: null, access: { level: "work_together", actions: [], hop_limit: 0, delivery_stopped: false }, rules: [], spans_macs: false, scopes: 1, members: 2, listed: true, ...scopeOf("user", null) };
   const projects = Array.from({ length: 8 }, (_, n) => project({ id: `p${n}`, name: `project-${n}`, last_activity_ms: NOW - n * HOUR }));
   const facets = {
     projects,

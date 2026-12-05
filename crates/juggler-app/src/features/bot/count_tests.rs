@@ -653,3 +653,34 @@ fn a_rewording_that_changes_the_kind_is_told_apart() {
     );
     assert!(!stuck.sentence.contains("None of"), "{}", stuck.sentence);
 }
+
+/// 0.5.6 (finding 4a): the empty pools AI Juggler keeps per project are
+/// counted and said apart, never as the user's ("82 pools: aij-lab-0.2 ·
+/// all sessions, …" where the Pools screen showed none).
+#[test]
+fn empty_project_pools_are_said_apart_from_the_users() {
+    let empty = |name: &str| BotRowInfo {
+        made_by_app: true,
+        unlisted: Some(crate::features::bot::world::EMPTY_PROJECT_POOL.to_owned()),
+        ..row(BotRowKind::Pool, name, None)
+    };
+    let mut world = World {
+        pools: vec![empty("lab · all sessions"), empty("web · all sessions")],
+        ..World::default()
+    };
+    let c = counted("How many pools are there?", &world);
+    assert_eq!((c.total, c.unlisted), (2, 2));
+    assert!(c.cites.is_empty(), "no empty pool is named as the user's");
+    assert_eq!(
+        c.sentence,
+        "You haven't made any pools. AI Juggler keeps 2 empty project pools (one per project); they show on Pools once a session joins."
+    );
+    world.pools.push(row(BotRowKind::Pool, "Release", None));
+    let c = counted("How many pools are there?", &world);
+    assert_eq!(c.rows[0].title, "Release", "the listed pools come first");
+    assert_eq!(c.cites, [1]);
+    assert_eq!(
+        c.sentence,
+        "You have 1 pool: \u{201c}Release\u{201d}. AI Juggler also keeps 2 empty project pools (one per project); they show on Pools once a session joins."
+    );
+}

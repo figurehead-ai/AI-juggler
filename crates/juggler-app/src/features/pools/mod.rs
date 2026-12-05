@@ -139,6 +139,54 @@ pub fn shown_pools(storage: &Storage) -> AppResult<Vec<(Pool, String)>> {
     Ok(listed)
 }
 
+/// 0.5.6 (finding 4a): the pools the Pools screen lists, the one rule
+/// Bot and the screen share: the user's own pools, and a project's pool
+/// only while it holds a session (archived ones aside) or a watched
+/// session. Each project's "· all sessions" pool exists from the start,
+/// so a Mac with 82 projects has 82 of them, empty; the screen never
+/// showed those, and Bot counted them ("82 pools"). A pool looked up by
+/// its id (a task's, a session's) still reads [`shown_pools`].
+///
+/// # Errors
+///
+/// Returns the typed [`AppError`] on storage failures.
+pub fn listed_pools(storage: &Storage) -> AppResult<Vec<(Pool, String)>> {
+    let members = Members::read(storage)?;
+    Ok(shown_pools(storage)?
+        .into_iter()
+        .filter(|(pool, _)| is_listed(pool, members.of(&pool.id)))
+        .collect())
+}
+
+/// Whether a pool with `members` sessions is listed ([`listed_pools`]).
+#[must_use]
+pub fn is_listed(pool: &Pool, members: u32) -> bool {
+    pool.kind == PoolKind::User || members > 0
+}
+
+/// Each pool's sessions as its card counts them: its sessions, archived
+/// ones aside, and the sessions it watches.
+struct Members {
+    memberships: Arc<juggler_core::pools::Memberships>,
+    tally: members::Tally,
+    watched: HashMap<String, u32>,
+}
+
+impl Members {
+    fn read(storage: &Storage) -> AppResult<Self> {
+        let memberships = members::memberships(storage)?;
+        Ok(Self {
+            tally: members::Tally::read(storage, &memberships)?,
+            watched: watched::counts(storage)?,
+            memberships,
+        })
+    }
+
+    fn of(&self, pool_id: &str) -> u32 {
+        self.tally.members(pool_id) + self.watched.get(pool_id).copied().unwrap_or(0)
+    }
+}
+
 /// Two projects' default pools with one name (two folders called `app`)
 /// are told apart by the folders each project is in, as few as tell them
 /// apart: "app · all sessions (in work)", "egret · all sessions (in
@@ -247,17 +295,17 @@ pub fn pool_names(storage: &Storage) -> AppResult<HashMap<String, String>> {
 ///
 /// Returns the typed [`AppError`] on storage failures.
 pub fn pools_info(storage: &Storage) -> AppResult<PoolsInfo> {
-    let memberships = members::memberships(storage)?;
-    let tally = members::Tally::read(storage, &memberships)?;
-    let watched = watched::counts(storage)?;
+    let counted = Members::read(storage)?;
     let mut pools = Vec::new();
     for (pool, name) in shown_pools(storage)? {
         let (access, rules) = access::info(storage, &pool.id)?;
+        let members = counted.of(&pool.id);
         pools.push(PoolInfo {
             name,
             // How many projects its sessions come from (D-33).
-            scopes: tally.scopes(&pool.id),
-            members: tally.members(&pool.id) + watched.get(&pool.id).copied().unwrap_or(0),
+            scopes: counted.tally.scopes(&pool.id),
+            members,
+            listed: is_listed(&pool, members),
             kind: pool.kind.as_str().to_owned(),
             project_id: pool.project.map(|project| project.as_str().to_owned()),
             access,
@@ -278,7 +326,7 @@ pub fn pools_info(storage: &Storage) -> AppResult<PoolsInfo> {
     }
     Ok(PoolsInfo {
         pools,
-        placements: members::placements(storage, &memberships)?,
+        placements: members::placements(storage, &counted.memberships)?,
     })
 }
 

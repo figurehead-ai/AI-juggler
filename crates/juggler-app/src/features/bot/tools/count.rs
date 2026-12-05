@@ -129,6 +129,7 @@ impl TypedTool for CountTool {
             verdict: Some(serde_json::json!({
                 "of": counted.ask.of.word(),
                 "total": counted.total,
+                "empty_project_pools": counted.unlisted,
                 "sentences": [{
                     "text": counted.sentence,
                     "rows": counted.cites.iter().map(|n| n.saturating_sub(1)).collect::<Vec<u32>>(),
@@ -190,6 +191,17 @@ pub fn card(
         let beside = match of {
             Of::Sessions => counted(of, Said::Open, &world).map(|n| format!(" ({n} open)")),
             Of::Tasks => counted(of, Said::Blocked, &world).map(|n| format!(" ({n} blocked)")),
+            // 0.5.6: the pools the screen lists apart from the empty ones
+            // AI Juggler keeps per project.
+            Of::Pools => {
+                let empty = world.pools.iter().filter(|p| p.unlisted.is_some()).count();
+                (empty > 0).then(|| {
+                    format!(
+                        " ({} on Pools, {empty} empty project pools)",
+                        world.pools.len() - empty
+                    )
+                })
+            }
             _ => None,
         };
         said.push(format!(

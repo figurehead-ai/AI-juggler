@@ -121,7 +121,7 @@ const labels = <K extends ItemKind>(kind: K, item: ItemOf[K], host: ActionHost =
   resolveActions(kind, item, host).map((action) => (action.reason ? `${action.label} (${action.reason})` : action.label));
 
 function poolSample(id: string, kind: string, projectId: string | null): PoolInfo {
-  return { id, name: id, kind, project_id: projectId, access: { level: "work_together", actions: [], hop_limit: 5, delivery_stopped: false }, rules: [], spans_macs: false, scopes: 1, members: 2, ...scopeOf(kind, projectId) };
+  return { id, name: id, kind, project_id: projectId, access: { level: "work_together", actions: [], hop_limit: 5, delivery_stopped: false }, rules: [], spans_macs: false, scopes: 1, members: 2, listed: true, ...scopeOf(kind, projectId) };
 }
 
 const SAMPLES: { [K in ItemKind]: ItemOf[K][] } = {

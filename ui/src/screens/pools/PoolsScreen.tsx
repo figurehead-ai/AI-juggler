@@ -56,7 +56,7 @@ export function newPoolName(taken: string[]): string {
 /** The cards and their order (AJ-E2807 R2): the pools that ask you
  * first, then by their latest activity; then your pools, the projects'
  * pools with open sessions, the rest that hold any. A project's pool with
- * no one in it waits until it has someone. */
+ * no one in it waits until it has someone: the list's `listed` flag. */
 export function cardOrder(
   pools: PoolInfo[],
   open: ReadonlyMap<string, number>,
@@ -67,7 +67,9 @@ export function cardOrder(
   const asking = (pool: PoolInfo) => ((asks.get(pool.id) ?? 0) > 0 ? 0 : 1);
   return pools
     .map((pool, index) => ({ pool, index }))
-    .filter(({ pool }) => pool.kind === "user" || pool.members > 0 || (open.get(pool.id) ?? 0) > 0)
+    // 0.5.6: the app's one rule (`pools::is_listed`), shared with Bot; a
+    // session opened since the list was read shows its pool at once.
+    .filter(({ pool }) => pool.listed || (open.get(pool.id) ?? 0) > 0)
     .sort((a, b) => asking(a.pool) - asking(b.pool) || (recent.get(b.pool.id) ?? 0) - (recent.get(a.pool.id) ?? 0) || rank(a.pool) - rank(b.pool) || a.index - b.index)
     .map(({ pool }) => pool);
 }
