@@ -653,6 +653,8 @@ mod tests {
             ],
             leftover_processes: 0,
             leftover_ports: 0,
+            outsized: Vec::new(),
+            outsized_total: 0,
             alerts: Vec::new(),
             recommendations: Vec::new(),
             awake: crate::features::app::awake::AwakeInfo::default(),

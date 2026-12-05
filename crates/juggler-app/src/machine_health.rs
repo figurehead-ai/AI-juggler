@@ -970,6 +970,12 @@ pub struct ThisMacInfo {
     pub leftover_processes: u32,
     /// Ports those leftovers hold.
     pub leftover_ports: u32,
+    /// 0.5.6 finding 6: the outsized processes, biggest first (at most
+    /// [`OUTSIZED_SHOWN`]): over 10 GB or 15 % of this Mac's memory, or
+    /// several cores busy for ten minutes, whoever started them.
+    pub outsized: Vec<crate::features::processes::dto::OutsizedInfo>,
+    /// How many outsized processes there are in all.
+    pub outsized_total: u32,
     /// Overload alerts active now (AJ-E1408; Home's Needs you).
     pub alerts: Vec<crate::machine_alerts::OverloadAlertInfo>,
     /// Advice from this Mac's own history (AJ-E1409); empty until there
@@ -1174,6 +1180,8 @@ pub fn assemble(
         other_apps: Vec::new(),
         leftover_processes: leftovers.0,
         leftover_ports: leftovers.1,
+        outsized: Vec::new(),
+        outsized_total: 0,
         alerts: Vec::new(),
         recommendations: Vec::new(),
         awake: crate::features::app::awake::AwakeInfo::default(),
@@ -1339,6 +1347,7 @@ pub fn this_mac_impl(state: &Arc<AppState>, now_ms: i64) -> AppResult<ThisMacInf
         .unwrap_or_default();
     info.other_apps =
         crate::machine_memory::other_apps(&processes, crate::machine_memory::OTHER_APPS_SHOWN);
+    (info.outsized, info.outsized_total) = state.processes.outsized(OUTSIZED_SHOWN);
     info.recommendations =
         crate::machine_recommendations::recommendations_for(state, &info, now_ms);
     info.awake = crate::features::app::awake::current(&state.awake);
@@ -1353,6 +1362,10 @@ pub fn this_mac_impl(state: &Arc<AppState>, now_ms: i64) -> AppResult<ThisMacInf
     align_with_alerts(&mut info.machine.summary, &info.alerts);
     Ok(info)
 }
+
+/// 0.5.6 finding 6: the outsized processes This Mac lists (the rest are in
+/// Clean up).
+pub const OUTSIZED_SHOWN: usize = 20;
 
 /// The words This Mac uses while the memory-pressure alert is on.
 pub const UNDER_MEMORY_PRESSURE: &str = "Under memory pressure";

@@ -105,6 +105,24 @@ pub fn owner_words(origin: Origin, app: &str) -> String {
     }
 }
 
+/// 0.5.6 finding 6: the owner words of a process outside every session.
+pub const OUTSIDE_OWNER: &str = "Outside a session";
+
+/// 0.5.6 finding 6: how a row of processes outside every session is tied
+/// to its session, in words (and how sure that is).
+#[must_use]
+pub fn likely_words(session: &SessionNode) -> Option<&'static str> {
+    use super::adopt::Likely;
+    Some(match session.likely? {
+        Likely::Ancestry => "Started in this session",
+        Likely::Folder if !session.session_id.is_empty() => {
+            "Probably this session's: it runs in its folder"
+        }
+        Likely::Folder => "Runs in this project's folder; no session found",
+        Likely::Unknown => "No session AI Juggler knows started it",
+    })
+}
+
 /// The owner words of an app's own processes (not a session's), as This
 /// Mac says them.
 pub const NOT_OURS: &str = "Not started by AI Juggler";
@@ -112,7 +130,9 @@ pub const NOT_OURS: &str = "Not started by AI Juggler";
 /// Whose a row in `session` is: an app's own processes are the app's, not
 /// "in a session" (D1 on rc29).
 fn owner_in(session: &SessionNode, origin: Origin, app: &str) -> String {
-    if session.is_shared() && origin == Origin::Theirs {
+    if session.likely.is_some() {
+        OUTSIDE_OWNER.to_owned()
+    } else if session.is_shared() && origin == Origin::Theirs {
         NOT_OURS.to_owned()
     } else {
         owner_words(origin, app)
@@ -188,6 +208,7 @@ pub fn process_row(
             heavy: node.heavy,
             failed: node.failed.clone(),
             internal: node.role.ours_internal(),
+            outsized: None,
         }),
         rollup: None,
         session_key: Some(session.key.clone()),
@@ -241,6 +262,7 @@ fn session_row(
                 .map(|start| start.saturating_mul(1000)),
             paused: session.paused.clone(),
             left_why: session.left.map(|why| why.word().to_owned()),
+            likely: likely_words(session).map(str::to_owned),
         }),
         process: None,
         rollup: Some(rollup_info(&session.rollup)),
@@ -503,9 +525,9 @@ pub fn rows(graph: &Graph, input: &ProcessQueryInput) -> Vec<ProcessGraphRowInfo
                 .iter()
                 .filter(|node| shown.contains(node.key.as_str()))
                 .collect();
-            sessions += u32::from(!session.is_shared());
+            sessions += u32::from(!session.is_shared() && session.likely.is_none());
             rollup.processes += session.rollup.processes;
-            rollup.rss_bytes += session.rollup.rss_bytes;
+            rollup.rss_bytes = rollup.rss_bytes.saturating_add(session.rollup.rss_bytes);
             rollup.cpu_pct += session.rollup.cpu_pct;
             rollup.ports.extend(session.rollup.ports.iter().copied());
             rollup.attention += session.rollup.attention;
@@ -523,7 +545,14 @@ pub fn rows(graph: &Graph, input: &ProcessQueryInput) -> Vec<ProcessGraphRowInfo
                 let has_children = listed
                     .get(index + 1)
                     .is_some_and(|next| next.depth > node.depth);
-                app_rows.push(process_row(app, session, node, has_children));
+                let mut row = process_row(app, session, node, has_children);
+                // 0.5.6 finding 6: why it is outsized, first on its line.
+                if let (Some(why), Some(process)) =
+                    (graph.outsized.get(&node.key), row.process.as_mut())
+                {
+                    process.outsized = Some(why.words(graph.built_ms));
+                }
+                app_rows.push(row);
             }
         }
         if app_rows.is_empty() {

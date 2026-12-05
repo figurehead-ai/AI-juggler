@@ -150,6 +150,24 @@ impl Memory {
         self.known.get(&(pid, start)).map(|(sighting, _)| sighting)
     }
 
+    /// Every held sighting.
+    pub fn all(&self) -> impl Iterator<Item = &Sighting> {
+        self.known.values().map(|(sighting, _)| sighting)
+    }
+
+    /// 0.5.6 finding 6: a process picked up again by its parent chain (its
+    /// chain reaches a sighted process of `sighting`'s session) is sighted
+    /// under that session, so the leftover rules and every later restart
+    /// know it. `true` when it is new (the caller writes it).
+    pub fn adopt(&mut self, sighting: Sighting, now_ms: i64) -> bool {
+        let identity = (sighting.pid, sighting.start_time);
+        if self.known.contains_key(&identity) {
+            return false;
+        }
+        self.known.insert(identity, (sighting, now_ms));
+        true
+    }
+
     /// Notes this tick's sessions. `commands` names each process's program
     /// and command line (hashed here, never kept); `alive` is every
     /// process's live facts (the table); `live_sessions` the `(tool, id)`

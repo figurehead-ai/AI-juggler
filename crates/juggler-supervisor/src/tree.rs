@@ -1085,6 +1085,27 @@ pub fn live_details(pid: u32) -> Option<(String, String)> {
     Some((cmdline, cwd))
 }
 
+/// 0.5.6 finding 6: one process's working folder and start time (its
+/// identity with the pid), from one targeted read: never its command line
+/// or environment (D-37), never a scan. `None` when it's gone or the folder
+/// can't be read (another user's process).
+#[must_use]
+pub fn live_cwd(pid: u32) -> Option<(i64, std::path::PathBuf)> {
+    use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, UpdateKind};
+    let mut system = crate::new_system();
+    let target = sysinfo::Pid::from_u32(pid);
+    system.refresh_processes_specifics(
+        ProcessesToUpdate::Some(&[target]),
+        true,
+        ProcessRefreshKind::nothing()
+            .without_tasks()
+            .with_cwd(UpdateKind::Always),
+    );
+    let process = system.process(target)?;
+    let cwd = process.cwd()?.to_path_buf();
+    Some((i64::try_from(process.start_time()).unwrap_or_default(), cwd))
+}
+
 /// Production PGID membership: every pid whose live PGID matches,
 /// from one full-table scan (the kill path may scan; the tick's
 /// construction gate does not apply to it).

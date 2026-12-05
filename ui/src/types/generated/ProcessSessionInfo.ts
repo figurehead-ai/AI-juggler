@@ -74,4 +74,10 @@ paused?: PausedInfo,
  * `stopped` (by you), `crashed`, `orphaned` or `ended`; left out when
  * it left nothing.
  */
-left_why?: string, };
+left_why?: string, 
+/**
+ * 0.5.6 finding 6: not a session's tree: processes outside every
+ * session, and how they are tied to this one, in words ("Probably this
+ * session's: it runs in its folder"); left out for a session.
+ */
+likely?: string, };

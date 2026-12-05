@@ -54,6 +54,11 @@ pub mod refusal {
         "It has already finished and waits for its parent; only the parent can clear it.";
     /// Gone.
     pub const GONE: &str = "It has already ended.";
+    /// 0.5.6 finding 6: another user's process (or one whose owner can't
+    /// be told).
+    pub const NOT_MINE: &str = "This process isn't yours, so AI Juggler won't touch it.";
+    /// 0.5.6 finding 6: a program of macOS itself.
+    pub const SYSTEM: &str = "This is part of macOS, so AI Juggler won't stop it.";
     /// R11: a lab's AI Juggler, a process of the Mac it runs on.
     pub const OUTSIDE_LAB: &str =
         "This process isn't part of this lab, so this lab's AI Juggler won't touch it.";
@@ -94,6 +99,11 @@ pub struct Facts {
     pub own_pid: u32,
     /// R11: a lab's AI Juggler, and the process isn't the lab's.
     pub outside_lab: bool,
+    /// 0.5.6 finding 6: a process outside every session (an outsized one,
+    /// or a port holder picked up again): `Some` with what blocks its stop,
+    /// if anything (`Some(None)`: nothing). Its "sighting" is the graph's
+    /// own identity of it, so the same identity legs hold.
+    pub outside: Option<Option<super::adopt::Blocked>>,
 }
 
 /// D-41b's identity and safety check, pure: `Ok` only when every leg
@@ -116,6 +126,9 @@ pub fn check(pid: u32, facts: &Facts) -> Result<(), &'static str> {
     }
     if facts.is_app {
         return Err(refusal::APP);
+    }
+    if let Some(Some(blocked)) = facts.outside {
+        return Err(blocked.refusal());
     }
     let Some(sighting) = facts.sighting.as_ref() else {
         return Err(refusal::UNSEEN);
@@ -184,10 +197,16 @@ pub fn read_now(pid: u32) -> Option<Now> {
 pub fn facts_now(state: &Arc<AppState>, pid: u32, start: Option<i64>) -> Facts {
     let boot_id = state.ledger.boot_id().to_owned();
     let mut sighting = start.and_then(|start| state.processes.sighting(pid, start));
+    // 0.5.6 finding 6: a process outside every session, as the graph
+    // lists it (never sighted in a session: its identity is the graph's).
+    let outside = sighting
+        .is_none()
+        .then(|| start.and_then(|start| state.processes.outside(pid, start)))
+        .flatten();
     let mut roots: Vec<Sighting> = Vec::new();
     if let Ok(storage) = state.storage.lock() {
         let repo = storage.sightings();
-        if sighting.is_none() {
+        if sighting.is_none() && outside.is_none() {
             sighting = match start {
                 Some(start) => repo.get(pid, start, &boot_id).ok().flatten(),
                 None => repo.latest_of(pid, &boot_id).ok().flatten(),
@@ -214,6 +233,24 @@ pub fn facts_now(state: &Arc<AppState>, pid: u32, start: Option<i64>) -> Facts {
                     && !entry.places.is_empty()
             })
     });
+    let now = read_now(pid);
+    let outside_blocked = outside.as_ref().map(|outside| {
+        let exe = now
+            .as_ref()
+            .map(|now| now.exe.clone().unwrap_or_else(|| now.name.clone()))
+            .unwrap_or_default();
+        super::adopt::blocked(
+            pid,
+            &exe,
+            super::adopt::mine(pid),
+            now.as_ref().is_some_and(|now| now.zombie),
+            outside.their_session_runs,
+            std::process::id(),
+        )
+    });
+    if let Some(outside) = outside.as_ref() {
+        sighting = Some(outside.identity(&boot_id));
+    }
     let machine = crate::commands::local_machine_id(state);
     let in_ledger = state
         .ledger
@@ -234,7 +271,7 @@ pub fn facts_now(state: &Arc<AppState>, pid: u32, start: Option<i64>) -> Facts {
         });
     Facts {
         sighting,
-        now: read_now(pid),
+        now,
         boot_id,
         session_alive,
         session_listed,
@@ -242,6 +279,7 @@ pub fn facts_now(state: &Arc<AppState>, pid: u32, start: Option<i64>) -> Facts {
         is_app,
         own_pid: std::process::id(),
         outside_lab: super::lab_scope::outside(pid),
+        outside: outside_blocked,
     }
 }
 
@@ -313,7 +351,12 @@ pub fn verify(state: &Arc<AppState>, pid: u32, start: Option<i64>) -> KillVerify
 
 /// The audit record for this path: the program's name and the keyed hash
 /// stand in for the command line (D-41: the line is never stored).
-fn record(state: &Arc<AppState>, sighting: &Sighting, ports: Option<&str>) -> CleanupAuditRecord {
+fn record(
+    state: &Arc<AppState>,
+    sighting: &Sighting,
+    ports: Option<&str>,
+    outside: bool,
+) -> CleanupAuditRecord {
     CleanupAuditRecord {
         id: 0,
         at_ms: crate::commands::now_millis(),
@@ -328,10 +371,17 @@ fn record(state: &Arc<AppState>, sighting: &Sighting, ports: Option<&str>) -> Cl
         account_id: None,
         project_id: None,
         machine_id: crate::commands::local_machine_id(state).as_str().to_owned(),
-        identity: format!(
-            "sighting: pid {} start {} program {} boot {} — matched; session ended",
-            sighting.pid, sighting.start_time, sighting.exe_name, sighting.boot_id
-        ),
+        identity: if outside {
+            format!(
+                "outside a session: pid {} start {} program {} boot {} — matched; yours, not macOS's or an app's",
+                sighting.pid, sighting.start_time, sighting.exe_name, sighting.boot_id
+            )
+        } else {
+            format!(
+                "sighting: pid {} start {} program {} boot {} — matched; session ended",
+                sighting.pid, sighting.start_time, sighting.exe_name, sighting.boot_id
+            )
+        },
         scope: "pid".to_owned(),
         outcome: OUTCOME_PENDING.to_owned(),
         ports_before: ports.map(str::to_owned),
@@ -358,12 +408,17 @@ pub fn execute(
     if let Err(copy) = check(pid, &facts) {
         return Ok(crate::features::kill::refused_kill(pid, copy));
     }
-    let Some(sighting) = facts.sighting else {
+    let Some(sighting) = facts.sighting.clone() else {
         return Ok(crate::features::kill::refused_kill(pid, refusal::UNSEEN));
     };
     let ports_before = crate::features::port::ports_held_by(pid);
     let intent = audit
-        .intent(&record(state, &sighting, ports_before.as_deref()))
+        .intent(&record(
+            state,
+            &sighting,
+            ports_before.as_deref(),
+            facts.outside.is_some(),
+        ))
         .map_err(|_| AppError::AuditUnavailable)?;
     let cancel = Arc::clone(cancel_flag);
     // The last check, a moment before the first signal.

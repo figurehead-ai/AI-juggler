@@ -52,6 +52,38 @@ impl ProcessCountsInfo {
     }
 }
 
+/// 0.5.6 finding 6: one outsized process, as This Mac lists it.
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+#[ts(export, export_to = "../../../ui/src/types/generated/")]
+pub struct OutsizedInfo {
+    /// Its row's key in the Processes view (`p:<pid>:<start>`).
+    pub key: String,
+    /// Its pid.
+    pub pid: u32,
+    /// Its start time, epoch seconds (with the pid, its identity).
+    #[ts(type = "number")]
+    pub start_time: i64,
+    /// Its short name.
+    pub name: String,
+    /// Memory now, bytes.
+    #[ts(type = "number")]
+    pub rss_bytes: u64,
+    /// CPU now, percent of one core, when measured.
+    pub cpu_pct: Option<f64>,
+    /// Why it is outsized, in words ("Using 27 GB of memory").
+    pub why: String,
+    /// Where it runs, in words: its session and app, or the session it is
+    /// likely from and how sure that is.
+    pub place: String,
+    /// Its project, when known.
+    pub project_id: Option<String>,
+    /// Counted in "to clean up" (not kept or snoozed, and AI Juggler can act
+    /// on it).
+    pub counted: bool,
+    /// Why it can't be stopped here, when it can't.
+    pub stop_reason: Option<String>,
+}
+
 /// Totals over a session's or an app's processes.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, TS)]
 #[ts(export, export_to = "../../../ui/src/types/generated/")]
@@ -140,6 +172,12 @@ pub struct ProcessSessionInfo {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub left_why: Option<String>,
+    /// 0.5.6 finding 6: not a session's tree: processes outside every
+    /// session, and how they are tied to this one, in words ("Probably this
+    /// session's: it runs in its folder"); left out for a session.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub likely: Option<String>,
 }
 
 /// A process's row.
@@ -197,6 +235,11 @@ pub struct ProcRowInfo {
     pub failed: Option<String>,
     /// AI Juggler's own (a hook, its tools): hidden unless asked for.
     pub internal: bool,
+    /// 0.5.6 finding 6: outsized, and why in words ("Using 27 GB of
+    /// memory"); left out when it isn't.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub outsized: Option<String>,
 }
 
 /// One row of the page: an app, a session or a process.
