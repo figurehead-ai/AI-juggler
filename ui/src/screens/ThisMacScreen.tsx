@@ -19,6 +19,7 @@ import { Button } from "../components/primitives";
 import { ToolMark } from "../components/ToolMark";
 import { AwakeLine, MachineState, OwnLine, TreeRow, cpuWords } from "../components/this-mac-parts";
 import { MemoryMeter, OtherAppsGroup, ROW_FOLD } from "../components/this-mac-memory";
+import { OutsizedList } from "../components/this-mac-outsized";
 import { Disclosure } from "../components/controls";
 import { RowPlaceholders } from "../components/Placeholder";
 import { LoadingState } from "../components/LoadingState";
@@ -298,6 +299,13 @@ export function ThisMacOverview({ nameOf, onOpenSession, onOpenCleanup }: Overvi
                   <TreeRow key={tree.root_pid !== null ? `pid-${tree.root_pid}` : (tree.session_id ?? `${tree.place}-${tree.rss_bytes}`)} tree={tree} nameOf={nameOf} onOpenSession={onOpenSession} loud />
                 ))}
               </ul>
+            </Section>
+          )}
+
+          {/* 0.5.6 finding 6: any one process over the size limits, whoever started it. */}
+          {info.outsized.length > 0 && (
+            <Section id="this-mac-outsized" title="Too big">
+              <OutsizedList rows={info.outsized} total={info.outsized_total} onOpenCleanup={onOpenCleanup} />
             </Section>
           )}
 

@@ -157,10 +157,15 @@ export function NameCell({
     return (
       <div role="gridcell" aria-colspan={2} className="col-span-2 flex min-w-0 items-center gap-2" style={indent}>
         <Chevron row={row} open={open} onToggle={onToggle} />
-        <AppIcon appId={row.app.ours ? OWN_APP_ID : row.app.app_id} appPid={row.app.pid} name={row.app.name} size={20} />
+        {/* 0.5.6 finding 6: processes no session holds have no app icon. */}
+        {row.app.kind === "outside" ? (
+          <IconComputer width={20} height={20} aria-hidden="true" className="shrink-0 text-muted" />
+        ) : (
+          <AppIcon appId={row.app.ours ? OWN_APP_ID : row.app.app_id} appPid={row.app.pid} name={row.app.name} size={20} />
+        )}
         <span className="shrink-0 text-body font-semibold text-ink">{row.app.name}</span>
         <span className="min-w-0 truncate text-meta text-muted">
-          {row.app.sessions} {row.app.sessions === 1 ? "session" : "sessions"} · {rollupWords(row)}
+          {row.app.kind === "outside" ? rollupWords(row) : `${row.app.sessions} ${row.app.sessions === 1 ? "session" : "sessions"} · ${rollupWords(row)}`}
         </span>
       </div>
     );
@@ -177,7 +182,8 @@ export function NameCell({
       : itself
         ? // An AI app's own tree no session holds (D1 on rc29).
           ["Not started by AI Juggler", rollupWords(row)].join(" · ")
-        : [why ? `Left behind: ${why}` : null, session.title ? session.folder_name : null, own].filter(Boolean).join(" · ");
+        : // 0.5.6 finding 6: a group outside every session says how sure its tie is.
+          [session.likely ?? null, why ? `Left behind: ${why}` : null, session.title ? session.folder_name : null, own].filter(Boolean).join(" · ");
     return (
       <div role="gridcell" className="flex min-w-0 items-center gap-2" style={indent}>
         <Chevron row={row} open={open} onToggle={onToggle} />
@@ -196,7 +202,8 @@ export function NameCell({
     ? `Finished; only ${proc.waits_for_name ?? "its parent"}${proc.waits_for_pid ? ` (${proc.waits_for_pid})` : ""} can clear it`
     : // 0.3: the useful part first (what failed, what started it), the
       // guess at its role last: a narrow column cuts the end, not the news.
-      [proc.failed, proc.subagent_title ? null : proc.label, roleWords(proc.role, proc.role_words, proc.role_sure)].filter(Boolean).join(" · ");
+      // 0.5.6 finding 6: too big comes first of all.
+      [proc.outsized, proc.failed, proc.subagent_title ? null : proc.label, roleWords(proc.role, proc.role_words, proc.role_sure)].filter(Boolean).join(" · ");
   const by = proc.subagent_title && proc.subagent_id ? { id: proc.subagent_id, words: `probably started by subagent ‘${proc.subagent_title}’` } : null;
   return (
     <div role="gridcell" className="flex min-w-0 items-center gap-2" style={indent}>
