@@ -159,7 +159,7 @@ struct Asked {
 }
 
 /// `text` without code's line about the model Bot runs on
-/// ([`crate::features::bot::general::which_model_line`]).
+/// (the `about_bot` model line).
 fn without_codes_model_line(text: &str) -> String {
     // The shown words come lower-cased, the apostrophe either way.
     let mut out = text.to_lowercase().replace('\u{2019}', "'");
@@ -245,24 +245,18 @@ thread_local! {
     static LOOP_RUN: std::cell::Cell<Option<(usize, usize)>> = const { std::cell::Cell::new(None) };
 }
 
-/// ADR-0040 §11 and its amendment "Apple's agent mode is code-planned"
-/// (2026-12-03): the gate's three sets (the first five, D-160's seven,
-/// the fourteen counts) asked with `bot_agent` on, so on Apple's model
-/// (`tools: planned`) through the planned path, with the same pass rules.
-/// `bot_agent` turns on by default for planned models only when every one
-/// passes; the count is the report's.
+/// ADR-0040 §11: the gate's three sets (the first five, D-160's seven,
+/// the fourteen counts) asked through the agent loop (0.5.6: Bot's only
+/// path), with the same pass rules; the count is the report's.
 #[test]
 #[ignore = "needs the built helper and Apple Intelligence on; ADR-0040's agent run"]
 fn bot_answers_the_gate_through_the_agent_path_on_the_real_model() {
-    crate::features::bot::run_turn::force_loop();
     LOOP_RUN.with(|run| run.set(Some((0, 0))));
     bot_answers_real_questions_through_the_real_model();
     bot_answers_now_this_computer_and_usage_on_the_real_model();
     bot_counts_every_kind_on_the_real_model();
     let (passed, asked) = LOOP_RUN.with(std::cell::Cell::get).unwrap_or_default();
-    println!(
-        "case agent: {passed} of {asked} gate answers passed with bot_agent on (Apple's model: the planned path)"
-    );
+    println!("case agent: {passed} of {asked} gate answers passed through the agent loop");
 }
 
 #[test]
@@ -514,9 +508,7 @@ fn bot_counts_every_kind_on_the_real_model() {
 #[test]
 #[ignore = "needs the built helper and Apple Intelligence on; 0.5.5 J22's matrix"]
 fn bot_answers_the_capability_matrix_on_the_real_model() {
-    // Through the path Bot takes with `bot_agent` on (Apple's model:
-    // code-planned, the 2026-12-03 amendment).
-    crate::features::bot::run_turn::force_loop();
+    // Through Bot's one path, the agent loop.
     let (dir, state, service) = count_fixture();
     // Settings › AI › Models reads the engine that answers.
     crate::features::ai::service::share_for_test(super::real_model_tests::service());
@@ -535,9 +527,9 @@ fn bot_answers_the_capability_matrix_on_the_real_model() {
         world
     };
     let held = |key: &str| -> Option<u32> {
-        let question = format!("how many {key} do I have");
-        let reading = crate::features::bot::question::read(&question);
-        let ask = crate::features::bot::count::ask_of(&question, &reading)?;
+        use crate::features::bot::count::{Ask, Of, Said};
+        let of = Of::of_kind(crate::features::ai::kinds::of_word(key)?);
+        let ask = Ask::any_time(of, Said::Any, crate::features::bot::dto::BotLang::En);
         let mut world = world.clone();
         world.listed = crate::features::bot::world::listed(&state, ask.of);
         crate::features::bot::count::count(&ask, &world, None).map(|c| c.total)
@@ -638,15 +630,50 @@ fn bot_reasons_over_the_world_model_on_the_real_model() {
     });
 }
 
-/// A Bot model that hands each generation to the real one and keeps what
-/// was sent and what came back, so a refused draft can be read with the
-/// exact rule that refused it (0.5.2 G15, G16).
-struct Recording<'a> {
-    live: crate::features::bot::model::Live<'a>,
-    seen: std::cell::RefCell<Vec<(crate::features::ai::engine::Request, String)>>,
+/// `question` as the window asks it, with `scope` (no chips, no place).
+pub(super) fn input(
+    question: &str,
+    scope: Option<crate::features::bot::dto::BotScope>,
+) -> crate::features::bot::dto::BotAskInput {
+    crate::features::bot::dto::BotAskInput {
+        question: question.to_owned(),
+        scope,
+        again: None,
+        refs: Vec::new(),
+        here: None,
+    }
 }
 
-impl crate::features::bot::model::BotModel for Recording<'_> {
+/// A Bot model that hands each generation to the real one and keeps what
+/// was sent, when it came back (ms since the ask) and what it wrote, so a
+/// refused draft can be read with the exact rule that refused it (0.5.2
+/// G15, G16) and a step's latency read (0.5.6).
+pub(super) struct Watched<'a> {
+    pub live: crate::features::bot::model::Live<'a>,
+    pub started: std::time::Instant,
+    pub seen: std::cell::RefCell<Vec<Seen>>,
+}
+
+/// One generation a [`Watched`] model kept.
+pub(super) struct Seen {
+    pub request: crate::features::ai::engine::Request,
+    pub ms: u128,
+    /// Its text, its calls as JSON, or "failed: …".
+    pub written: String,
+    pub failed: bool,
+}
+
+impl<'a> Watched<'a> {
+    pub(super) fn new(service: &'a Service, state: &'a Arc<crate::state::AppState>) -> Self {
+        Self {
+            live: crate::features::bot::model::Live::new(service, state),
+            started: std::time::Instant::now(),
+            seen: std::cell::RefCell::default(),
+        }
+    }
+}
+
+impl crate::features::bot::model::BotModel for Watched<'_> {
     fn status(&self) -> crate::features::ai::run::AiEngineStatusInfo {
         self.live.status()
     }
@@ -667,14 +694,19 @@ impl crate::features::bot::model::BotModel for Recording<'_> {
         stop: &crate::features::ai::engine::Stop,
         lane: Option<crate::features::ai::broker::Lane>,
     ) -> Result<crate::features::ai::run::Generated, crate::features::ai::run::AiFailure> {
-        let generated = self.live.generate_in(request, stop, lane)?;
-        let written = if generated.draft.calls.is_empty() {
-            generated.draft.text.clone()
-        } else {
-            serde_json::to_string(&generated.draft.calls).unwrap_or_default()
+        let generated = self.live.generate_in(request, stop, lane);
+        let written = match &generated {
+            Ok(g) if g.draft.calls.is_empty() => g.draft.text.clone(),
+            Ok(g) => serde_json::to_string(&g.draft.calls).unwrap_or_default(),
+            Err(failure) => format!("failed: {failure:?}"),
         };
-        self.seen.borrow_mut().push((request.clone(), written));
-        Ok(generated)
+        self.seen.borrow_mut().push(Seen {
+            request: request.clone(),
+            ms: self.started.elapsed().as_millis(),
+            written,
+            failed: generated.is_err(),
+        });
+        generated
     }
 
     fn tool_protocol(&self) -> crate::features::ai::engine::ToolProtocol {
@@ -778,15 +810,15 @@ fn lab_fixture() -> (tempfile::TempDir, Arc<crate::state::AppState>, Service) {
 }
 
 /// Each generation of one turn, with the verdict code would give it: the
-/// general route's guard, or the grounded check's rule and words.
+/// usage check's or the grounded check's rule and words.
 fn verdicts(
     state: &Arc<crate::state::AppState>,
     question: &str,
     turn: &crate::features::bot::dto::BotTurnInfo,
-    seen: &[(crate::features::ai::engine::Request, String)],
+    seen: &[Seen],
 ) -> Vec<serde_json::Value> {
     use crate::features::ai::engine::{Draft, Finish, Usage};
-    use crate::features::bot::{check, general, written};
+    use crate::features::bot::{check, written};
     let world = crate::features::bot::world::gather(state).unwrap();
     // AJ-E3829: a usage question's drafts are read by the usage check.
     let env = crate::features::bot::environment::Environment::gather(state, world.now_ms);
@@ -795,68 +827,65 @@ fn verdicts(
         crate::features::bot::usage::account_usage(usage, reading.lang, &world.accounts, &env.clock)
     });
     seen.iter()
-        .map(|(request, text)| {
-            let draft = Draft {
-                text: text.clone(),
-                finish: Finish::Stop,
-                usage: Usage::default(),
-                calls: Vec::new(),
-            };
-            let route = request
-                .shape
-                .as_ref()
-                .and_then(|s| s.get("name"))
-                .and_then(serde_json::Value::as_str)
-                .unwrap_or_default()
-                .to_owned();
-            let verdict = if route == "Reply" {
-                general::parse(&draft).map_or_else(
-                    || "shape".to_owned(),
-                    |(text, about)| {
-                        format!(
-                            "about_their_work {about}, guard {:?}",
-                            general::guard(&text, &general::record_names(&world, question))
-                        )
-                    },
-                )
-            } else if let Some(verdict) = &usage {
-                written::parse(&draft).map_or_else(
-                    || "shape".to_owned(),
-                    |parts| {
-                        format!(
-                            "usage check {:?}",
-                            crate::features::bot::usage::check(&parts, verdict, &env, question)
-                                .map(|_| ())
-                        )
-                    },
-                )
-            } else {
-                written::parse(&draft).map_or_else(
-                    || "shape".to_owned(),
-                    |parts| {
-                        // As decide reads it: a quoted kind word first (G19).
-                        let parts: Vec<_> = parts
-                            .into_iter()
-                            .map(|p| written::kind_quotes(p, &turn.rows))
-                            .collect();
-                        format!(
-                            "{:?}",
-                            check::check_with(
-                                &parts,
-                                &turn.rows,
-                                question,
-                                &world.removed,
-                                &crate::features::bot::answer::absent(&world),
+        .filter(|one| !one.failed)
+        .map(
+            |Seen {
+                 request,
+                 written: text,
+                 ..
+             }| {
+                let draft = Draft {
+                    text: text.clone(),
+                    finish: Finish::Stop,
+                    usage: Usage::default(),
+                    calls: Vec::new(),
+                };
+                let route = request
+                    .shape
+                    .as_ref()
+                    .and_then(|s| s.get("name"))
+                    .and_then(serde_json::Value::as_str)
+                    .unwrap_or_default()
+                    .to_owned();
+                let verdict = if let Some(verdict) = &usage {
+                    written::parse(&draft).map_or_else(
+                        || "shape".to_owned(),
+                        |parts| {
+                            format!(
+                                "usage check {:?}",
+                                crate::features::bot::usage::check(&parts, verdict, &env, question)
+                                    .map(|_| ())
                             )
-                        )
-                    },
-                )
-            };
-            serde_json::json!({
-                "route": route, "prompt": request.prompt,
-                "draft": text, "verdict": verdict,
-            })
-        })
+                        },
+                    )
+                } else {
+                    written::parse(&draft).map_or_else(
+                        || "shape".to_owned(),
+                        |parts| {
+                            // As decide reads it: a quoted kind word first (G19).
+                            let parts: Vec<_> = parts
+                                .into_iter()
+                                .map(|p| written::kind_quotes(p, &turn.rows))
+                                .collect();
+                            format!(
+                                "{:?}",
+                                check::check_with(
+                                    &parts,
+                                    &turn.rows,
+                                    question,
+                                    &world.removed,
+                                    &check::Absent::default(),
+                                )
+                            )
+                        },
+                    )
+                };
+                serde_json::json!({
+                    "route": route, "prompt": request.prompt,
+                    "draft": text, "verdict": verdict,
+                })
+            },
+        )
         .collect()
 }
 
@@ -871,21 +900,9 @@ pub(super) fn recorded(
     crate::features::bot::dto::BotTurnInfo,
     Vec<serde_json::Value>,
 ) {
-    let model = Recording {
-        live: crate::features::bot::model::Live::new(service, state),
-        seen: std::cell::RefCell::default(),
-    };
-    let turn = crate::features::bot::commands::bot_ask_with(
-        state,
-        &crate::features::bot::dto::BotAskInput {
-            question: question.to_owned(),
-            scope,
-            again: None,
-            refs: Vec::new(),
-        },
-        &model,
-    )
-    .unwrap();
+    let model = Watched::new(service, state);
+    let turn = crate::features::bot::commands::bot_ask_with(state, &input(question, scope), &model)
+        .unwrap();
     let generations = verdicts(state, question, &turn, &model.seen.borrow());
     (turn, generations)
 }

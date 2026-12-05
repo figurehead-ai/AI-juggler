@@ -2,8 +2,8 @@
 //!
 //! - **AJ-E3805 R5, the answer-quality set:** sixty questions over the
 //!   counting fixture (generic names only) with known answers, each asked
-//!   in a topic of its own on both shipped paths (the code-planned path,
-//!   Apple's default, and the single-shot writer), scored by code on a
+//!   in a topic of its own through the agent loop (0.5.6: Bot's only
+//!   path), scored by code on a
 //!   correct answer, a cited one where it is about records, "I don't know"
 //!   (or none) where the fixture holds nothing, and any quoted name that
 //!   is no record of the fixture's (an invented source, read by eye).
@@ -305,8 +305,7 @@ fn bot_answers_the_quality_set_on_the_real_model() {
     let set = questions(held, (&weekday, &memory_gb));
     assert_eq!(set.len(), 60, "the set is sixty questions");
     let known = known_names(&state);
-    for path in ["planned", "single_shot"] {
-        crate::features::bot::planned::force_single_shot(path == "single_shot");
+    for path in ["loop"] {
         let (mut correct, mut cited, mut records, mut unknown, mut nothing, mut strange, mut stray) =
             (0, 0, 0, 0, 0, 0, 0);
         for (n, (question, expect)) in set.iter().enumerate() {
@@ -340,7 +339,6 @@ fn bot_answers_the_quality_set_on_the_real_model() {
             set.len()
         );
     }
-    crate::features::bot::planned::force_single_shot(false);
     service.release();
 }
 
@@ -458,8 +456,7 @@ fn bot_recalls_what_it_was_told_on_the_real_model() {
 /// 0.5.5: every question the accuracy round failed, verbatim, joins the
 /// gate (the coordinator's standing rule for reported questions applies
 /// to the round's failures too), each with what the counting fixture
-/// says, on both shipped paths: the planned path and the single-shot
-/// writer.
+/// says, through the agent loop.
 #[test]
 #[ignore = "needs the built helper and Apple Intelligence on; the gate's round questions"]
 fn bot_answers_the_rounds_misses_on_the_real_model() {
@@ -518,8 +515,7 @@ fn bot_answers_the_rounds_misses_on_the_real_model() {
         }
     };
     let mut fails = Vec::new();
-    for path in ["planned", "single_shot"] {
-        crate::features::bot::planned::force_single_shot(path == "single_shot");
+    for path in ["loop"] {
         for question in questions {
             let a = super::ask(&state, &service, question);
             if !ok(question, &a) {
@@ -530,7 +526,6 @@ fn bot_answers_the_rounds_misses_on_the_real_model() {
             }
         }
     }
-    crate::features::bot::planned::force_single_shot(false);
     // What the user told Bot, found by its own words.
     for told in [
         "Remember: web matters most",

@@ -284,6 +284,21 @@ pub struct Ask {
     pub lang: BotLang,
 }
 
+impl Ask {
+    /// `of` in state `said`, at any time, about everything, in `lang`
+    /// (as the `count` tool asks it: the model names the kind and state).
+    #[must_use]
+    pub const fn any_time(of: Of, said: Said, lang: BotLang) -> Self {
+        Self {
+            of,
+            said,
+            when: When::Any,
+            subject: Vec::new(),
+            lang,
+        }
+    }
+}
+
 /// A count, made by code.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Count {
@@ -352,187 +367,6 @@ impl Count {
             self.sentence
         )
     }
-}
-
-/// The question's state, by its own words (the first one it says).
-fn said_of(words: &[String], reading: &Reading) -> Said {
-    let has = |any: &[&str]| words.iter().any(|w| any.contains(&w.as_str()));
-    if has(&["open", "offen", "offene", "offenen"]) {
-        Said::Open
-    } else if has(&[
-        "waiting", "waits", "wait", "needs", "need", "braucht", "brauchen", "wartet", "warten",
-    ]) {
-        Said::WaitingOnYou
-    } else if has(&["ask", "asks", "asking", "fragt", "fragen"]) {
-        Said::AsksYou
-    } else if has(&["stuck", "hung", "hängt", "hängen", "festgefahren"]) {
-        Said::Stuck
-    } else if has(&["blocked", "blockiert"]) {
-        Said::Blocked
-    } else if reading.states == [BotState::Failed] {
-        Said::Failed
-    } else if reading.states == [BotState::Finished, BotState::Done] {
-        Said::Finished
-    } else if reading.states == [BotState::Working] {
-        Said::Working
-    } else if reading.states == [BotState::InReview] {
-        Said::InReview
-    } else if reading.states == [BotState::Idle] {
-        Said::Idle
-    } else {
-        Said::Any
-    }
-}
-
-/// What the question counts, by the kind it names (the one kind
-/// registry: [`kinds::asked`]); sessions and tasks together, or neither
-/// with a state ("how many are waiting on me"), are what Home's Needs you
-/// reads.
-fn of_words(words: &[String], reading: &Reading) -> Option<Of> {
-    let has = |any: &[&str]| words.iter().any(|w| any.contains(&w.as_str()));
-    // A count of something no record is ("how many tokens did I use").
-    if has(&[
-        "token",
-        "tokens",
-        "message",
-        "messages",
-        "turn",
-        "turns",
-        "file",
-        "files",
-        "line",
-        "lines",
-        "hour",
-        "hours",
-        "minute",
-        "minutes",
-        "percent",
-        "commit",
-        "commits",
-        "time",
-        "times",
-        "words",
-        "nachrichten",
-        "dateien",
-        "stunden",
-        "minuten",
-        "prozent",
-    ]) {
-        return None;
-    }
-    let asked = kinds::asked(words);
-    match asked.as_slice() {
-        [] if !reading.states.is_empty() || reading.needs => Some(Of::Records),
-        [one] => Some(Of::of_kind(*one)),
-        [a, b] if [*a, *b].contains(&Kind::Session) && [*a, *b].contains(&Kind::Task) => {
-            Some(Of::Records)
-        }
-        _ => None,
-    }
-}
-
-/// The words a count reads itself, never a name to match.
-const COUNT_WORDS: &[&str] = &[
-    "total",
-    "totals",
-    "count",
-    "number",
-    "altogether",
-    "overall",
-    "exist",
-    "open",
-    "offen",
-    "offene",
-    "offenen",
-    "insgesamt",
-    "anzahl",
-    "gesamt",
-    "viele",
-    "wieviele",
-    "project",
-    "projects",
-    "projekt",
-    "projekte",
-    "projekten",
-    "pool",
-    "pools",
-    "app",
-    "apps",
-    "watch",
-    "watches",
-    "reminder",
-    "reminders",
-    "move",
-    "moves",
-    "process",
-    "processes",
-    "mac",
-    "macs",
-    "machine",
-    "machines",
-    "fleet",
-    "paired",
-    "connected",
-    "subagent",
-    "subagents",
-    "port",
-    "ports",
-    "signin",
-    "signins",
-    "login",
-    "logins",
-    "notification",
-    "notifications",
-    "cap",
-    "caps",
-    "budget",
-    "budgets",
-    "pr",
-    "prs",
-    "pullrequest",
-    "pullrequests",
-    "added",
-    "there",
-    "thing",
-    "things",
-    "records",
-    "items",
-    "habe",
-    "hast",
-    "gibt",
-    "waiting",
-    "waits",
-    "wait",
-    "wartet",
-    "warten",
-];
-
-/// The count a how-many question asks, when it is one code can count
-/// (`None`: the question's other routes answer it).
-#[must_use]
-pub fn ask_of(question: &str, reading: &Reading) -> Option<Ask> {
-    if !reading.count || reading.usage.is_some() || reading.unknown.is_some() {
-        return None;
-    }
-    // J22's follow-up: "how many unread notifications", "how many
-    // processes are left behind": an area's figures answer it, not a count.
-    if super::status::area_of(question).is_some() || super::agent::asked::about_models(question) {
-        return None;
-    }
-    let words = words(question);
-    let of = of_words(&words, reading)?;
-    Some(Ask {
-        of,
-        said: said_of(&words, reading),
-        when: reading.when,
-        subject: reading
-            .subject
-            .iter()
-            .filter(|w| !COUNT_WORDS.contains(&w.as_str()))
-            .cloned()
-            .collect(),
-        lang: reading.lang,
-    })
 }
 
 /// The things counted from a list (Apps, projects, pools, and the rest
@@ -1128,45 +962,6 @@ fn allowed(count: &Count, says_more: bool, named: usize, question: &str) -> Vec<
         out.extend(numbers_in(&count.sentence));
     }
     out
-}
-
-/// Whether a reply that passed [`check`] still means code's sentence: it
-/// says the kind as code named it ("Apps to sign in", not "sign-ins";
-/// "running subagents", not "subagents"), singular or plural, whenever
-/// code's sentence does.
-#[must_use]
-pub fn keeps_meaning(parts: &[BotWrittenPart], count: &Count) -> bool {
-    let Some(kind) = count.ask.of.kind() else {
-        return true;
-    };
-    let spec = kinds::spec(kind);
-    let (one, many) = match count.ask.lang {
-        BotLang::De => spec.de,
-        BotLang::En => spec.en,
-    };
-    let code = count.sentence.to_lowercase();
-    let nouns: Vec<String> = [one, many]
-        .iter()
-        .map(|n| n.to_lowercase())
-        .filter(|n| code.contains(n.as_str()))
-        .collect();
-    let said = parts
-        .iter()
-        .map(|p| p.text.to_lowercase())
-        .collect::<Vec<_>>()
-        .join(" ");
-    // J22's follow-up (the third gate's read): "None of your 2 running
-    // subagents is stuck" without code's "AI Juggler doesn't record that"
-    // states a fact Bot doesn't hold.
-    let unrecorded = [
-        ("doesn't record", "record"),
-        ("doesn't mark", "mark"),
-        ("erfasst ", "erfasst"),
-        ("markiert prozesse nicht", "markiert"),
-    ]
-    .iter()
-    .all(|(code_says, reply_says)| !code.contains(code_says) || said.contains(reply_says));
-    unrecorded && (nouns.is_empty() || nouns.iter().any(|n| said.contains(n.as_str())))
 }
 
 /// Checks a reply to a count: every number one code counted, every quoted

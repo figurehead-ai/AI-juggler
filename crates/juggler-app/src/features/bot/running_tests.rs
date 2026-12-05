@@ -84,6 +84,7 @@ fn input(question: &str) -> BotAskInput {
         scope: None,
         again: None,
         refs: Vec::new(),
+        here: None,
     }
 }
 

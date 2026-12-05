@@ -4,21 +4,20 @@
 //! code, links every row to its source, says "I don't know" rather than
 //! answering a nearby question, and acts only through a confirm card.
 
-pub mod acts;
+pub mod about;
 pub mod agent;
-pub mod answer;
 pub mod background;
 mod bind;
-mod by_code;
 pub mod check;
 pub mod claims;
 pub mod clause;
 pub mod clean;
 pub mod commands;
 pub mod count;
-pub mod direct;
 pub mod dto;
 pub mod environment;
+#[cfg(test)]
+pub(crate) mod gate_words;
 pub mod general;
 pub mod guard;
 pub mod history;
@@ -28,7 +27,8 @@ pub mod jobs;
 pub mod ledger;
 pub mod listed_more;
 pub mod lookup;
-pub mod matrix;
+#[cfg(test)]
+pub(crate) mod matrix;
 #[cfg(test)]
 pub(crate) mod matrix_facts;
 #[cfg(test)]
@@ -36,8 +36,6 @@ pub(crate) mod matrix_score;
 pub mod memory;
 pub mod mention;
 pub mod model;
-pub mod planned;
-pub mod planned_job;
 pub mod question;
 pub mod report_card;
 pub mod run_turn;
@@ -56,6 +54,8 @@ mod capability_fixture;
 pub(crate) mod fake;
 #[cfg(test)]
 mod real_model_guard_tests;
+#[cfg(test)]
+mod real_model_loop_tests;
 #[cfg(test)]
 pub(crate) mod real_model_tests;
 #[cfg(test)]

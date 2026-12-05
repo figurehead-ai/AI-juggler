@@ -178,6 +178,14 @@ impl Environment {
         }
     }
 
+    /// 0.5.6: the local zone's whole hours from UTC now, so a record's
+    /// time reads in the same clock as the line of now.
+    #[must_use]
+    pub fn offset_hours(&self) -> Option<i64> {
+        self.local()
+            .map(|local| i64::from(local.offset().seconds()).div_euclid(3600))
+    }
+
     /// The local date and time now.
     fn local(&self) -> Option<jiff::Zoned> {
         Timestamp::from_millisecond(self.clock.now_ms)
@@ -578,7 +586,31 @@ pub struct Wrong(pub String);
 #[must_use]
 pub fn states_a_fact(text: &str) -> bool {
     let tokens = tokenize(text);
-    tokens.iter().enumerate().any(|(i, t)| match t {
+    (0..tokens.len()).any(|i| fact_at(&tokens, i))
+}
+
+/// 0.5.6: whether every fact `text` states (its clock times, weekdays,
+/// months, amounts) is quoted from `read`, what the step's tools and
+/// context gave besides now: a session's start time or a report's hour
+/// said back is that record's, not a claim about now.
+#[must_use]
+pub fn quotes_read(text: &str, read: &str) -> bool {
+    let tokens = tokenize(text);
+    let held = tokenize(read);
+    let mut any = false;
+    for (i, t) in tokens.iter().enumerate() {
+        if fact_at(&tokens, i) {
+            any = true;
+            if !held.contains(t) {
+                return false;
+            }
+        }
+    }
+    any
+}
+
+fn fact_at(tokens: &[Token], i: usize) -> bool {
+    match &tokens[i] {
         Token::Number(n) => {
             n.contains(':')
                 || n.matches('.').count() >= 2
@@ -595,7 +627,7 @@ pub fn states_a_fact(text: &str) -> bool {
                 )
         }
         Token::Punct(_) => false,
-    })
+    }
 }
 
 /// GB per unit.

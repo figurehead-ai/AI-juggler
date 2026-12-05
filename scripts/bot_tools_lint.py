@@ -83,13 +83,8 @@ ALLOWED = (
     "crate::features::reports::prefs::SLOTS",
     "crate::features::reports::prefs::EMPHASIS",
     "crate::features::reports::prefs::check",
-    # 0.5.5 J22's follow-up: `status_read`'s closed list of areas and the
-    # area a question's words name (pure, on the words).
+    # 0.5.5 J22's follow-up: `status_read`'s closed list of areas.
     "crate::features::bot::status::AREAS",
-    "crate::features::bot::status::area_of",
-    # J22's follow-up: how much of a quoted text the planned writer reads
-    # (a number), so the guide gives the passage that answers within it.
-    "crate::features::bot::planned::EXTRA_WORDS",
 )
 READER_ALLOWED = ALLOWED + (
     "crate::state::AppState",
@@ -100,6 +95,7 @@ READER_ALLOWED = ALLOWED + (
     "crate::features::conversations::last_messages::Ask",
     "crate::features::ai::world::assemble::assemble",
     "crate::features::ai::world::assemble::Ask",
+    "crate::features::ai::world::assemble::WorldContext",
     "crate::features::bot::memory::row_of",
     # ADR-0042 §6.2: the stated report preferences, a pure read.
     "crate::features::reports::prefs::read",
@@ -114,6 +110,10 @@ READER_ALLOWED = ALLOWED + (
     # 0.5.5 J22's follow-up: the figures by area, each from its screen's
     # own read (`features/bot/status.rs`, read-only).
     "crate::features::bot::status::lines",
+    # 0.5.6: what Bot itself is (`about_bot`'s lines and the smart
+    # context's about-Bot retrieval), read-only.
+    "crate::features::bot::about::lines",
+    "crate::features::bot::about::retrieved",
 )
 
 WRITES = re.compile(

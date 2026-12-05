@@ -662,5 +662,34 @@ pub(crate) fn forget_in(tx: &Connection, ids: &[&str]) -> rusqlite::Result<usize
     Ok(n)
 }
 
+/// A Forget's redacted turns (ADR-0037 §1.5, the Bot review's H1): the
+/// runs kept with a turn that `subject_id` came from or was used in, and
+/// their sub-runs, keep none of its words: the goal (the question as
+/// asked), the arguments, summaries, scratchpad and result are emptied.
+/// Run inside the erase's transaction, before its turn links go.
+///
+/// # Errors
+///
+/// Storage.
+pub(crate) fn forget_turns_in(conn: &Connection, subject_id: &str) -> rusqlite::Result<usize> {
+    if !installed(conn)? {
+        return Ok(0);
+    }
+    let runs = "SELECT id FROM bot_jobs
+                WHERE turn_id IN (SELECT turn_id FROM chat_turn_memory WHERE subject_id = ?1)
+                   OR parent_id IN (SELECT id FROM bot_jobs WHERE turn_id IN
+                       (SELECT turn_id FROM chat_turn_memory WHERE subject_id = ?1))";
+    conn.execute(
+        &format!("UPDATE bot_job_steps SET args = NULL, summary = NULL WHERE job_id IN ({runs})"),
+        [subject_id],
+    )?;
+    conn.execute(
+        &format!(
+            "UPDATE bot_jobs SET goal = '', scratchpad = '[]', result = NULL WHERE id IN ({runs})"
+        ),
+        [subject_id],
+    )
+}
+
 #[cfg(test)]
 mod tests;

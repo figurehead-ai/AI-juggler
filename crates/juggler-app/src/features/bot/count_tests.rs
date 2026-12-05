@@ -9,8 +9,9 @@
 )]
 
 use super::*;
-use crate::features::bot::check::{Absent, Verified, says_none_in, says_only_verified};
-use crate::features::bot::question::read;
+use crate::features::bot::commands::bot_ask_with;
+use crate::features::bot::dto::{BotAskInput, BotOutcome};
+use crate::features::bot::fake::{Fake, ScriptStep};
 use crate::features::bot::world::tests_support::row;
 use crate::features::bot::world::{Listed, Named};
 
@@ -29,15 +30,20 @@ fn listed(of: Of, total: u32, names: Vec<String>) -> Listed {
     }
 }
 
-fn ask(question: &str) -> Ask {
-    let asked = ask_of(question, &read(question));
-    assert!(asked.is_some(), "not a count: {question}");
-    asked.unwrap()
+/// The `records` tool's count of `of` in state `said`, in English.
+fn asked(of: Of, said: Said) -> Ask {
+    Ask {
+        of,
+        said,
+        when: crate::features::bot::question::When::Any,
+        subject: Vec::new(),
+        lang: BotLang::En,
+    }
 }
 
-fn counted(question: &str, world: &World) -> Count {
-    let made = count(&ask(question), world, None);
-    assert!(made.is_some(), "not counted: {question}");
+fn counted(of: Of, said: Said, world: &World) -> Count {
+    let made = count(&asked(of, said), world, None);
+    assert!(made.is_some(), "not counted: {of:?} {said:?}");
     made.unwrap()
 }
 
@@ -90,58 +96,6 @@ fn says(count: &Count) -> Vec<BotWrittenPart> {
     }]
 }
 
-/// The maintainer's questions (and one per kind J21 names) are read as
-/// counts of the kind they name; a how-many of something no record is,
-/// or a question that isn't a count, is not.
-#[test]
-fn each_kind_s_how_many_is_read_as_its_count() {
-    for (question, of, said) in [
-        (
-            "How many accounts are there in total?",
-            Of::Accounts,
-            Said::Any,
-        ),
-        ("how many sessions are open", Of::Sessions, Said::Open),
-        ("how many apps do I have", Of::Apps, Said::Any),
-        ("how many tasks are blocked", Of::Tasks, Said::Blocked),
-        (
-            "how many sessions are waiting on me",
-            Of::Sessions,
-            Said::WaitingOnYou,
-        ),
-        ("How many pools are there?", Of::Pools, Said::Any),
-        ("how many projects do I have", Of::Projects, Said::Any),
-        ("how many watches do I have", Of::Watches, Said::Any),
-        ("how many reminders do I have", Of::Reminders, Said::Any),
-        ("how many moves have I made", Of::Moves, Said::Any),
-        (
-            "how many processes are running",
-            Of::Processes,
-            Said::Working,
-        ),
-        ("how many Macs are paired", Of::Macs, Said::Any),
-        (
-            "how many things are waiting on me",
-            Of::Records,
-            Said::WaitingOnYou,
-        ),
-        ("Wie viele Konten habe ich?", Of::Accounts, Said::Any),
-    ] {
-        let asked = ask(question);
-        assert_eq!((asked.of, asked.said), (of, said), "{question}");
-        assert!(asked.subject.is_empty(), "{question}: {:?}", asked.subject);
-    }
-    for not_a_count in [
-        "how many tokens did I use this week",
-        "what is 3+5",
-        "which accounts are out of usage",
-        "how many apps and pools do I have",
-    ] {
-        let r = read(not_a_count);
-        assert!(ask_of(not_a_count, &r).is_none(), "{not_a_count}");
-    }
-}
-
 /// J16: the maintainer's question over more Accounts than an answer
 /// shows: the total is every Account, the sentence names five and "7
 /// more", the rows are the first eight, and the sentence cites the five
@@ -152,7 +106,7 @@ fn a_total_over_more_than_shown_names_the_first_and_counts_the_rest() {
         accounts: accounts(12),
         ..World::default()
     };
-    let c = counted("How many accounts are there in total?", &world);
+    let c = counted(Of::Accounts, Said::Any, &world);
     assert_eq!(c.total, 12);
     assert_eq!(c.rows.len(), SHOWN);
     assert_eq!(c.cites, [1, 2, 3, 4, 5]);
@@ -185,29 +139,29 @@ fn a_total_over_more_than_shown_names_the_first_and_counts_the_rest() {
 #[test]
 fn each_count_kind_is_counted_by_code() {
     let mut world = world();
-    let c = counted("how many sessions are open", &world);
+    let c = counted(Of::Sessions, Said::Open, &world);
     assert_eq!(c.total, 3, "{c:?}");
     assert!(
         c.sentence.starts_with("You have 3 sessions open: "),
         "{}",
         c.sentence
     );
-    let c = counted("how many sessions are waiting on me", &world);
+    let c = counted(Of::Sessions, Said::WaitingOnYou, &world);
     assert_eq!(c.total, 1);
     assert_eq!(
         c.sentence,
         "You have 1 session waiting on you: \u{201c}api\u{201d}."
     );
-    let c = counted("how many sessions do I have", &world);
+    let c = counted(Of::Sessions, Said::Any, &world);
     assert_eq!(c.total, 5, "every session, not only the open ones");
-    let c = counted("how many tasks are blocked", &world);
+    let c = counted(Of::Tasks, Said::Blocked, &world);
     assert_eq!(c.total, 2);
     assert!(
         c.sentence.starts_with("You have 2 tasks blocked: "),
         "{}",
         c.sentence
     );
-    let c = counted("how many things are waiting on me", &world);
+    let c = counted(Of::Records, Said::WaitingOnYou, &world);
     assert_eq!(c.total, 2, "{c:?}");
     assert_eq!(c.by_kind, [(BotRowKind::Session, 1), (BotRowKind::Task, 1)]);
     assert!(
@@ -216,14 +170,14 @@ fn each_count_kind_is_counted_by_code() {
         "{}",
         c.sentence
     );
-    let c = counted("How many pools are there?", &world);
+    let c = counted(Of::Pools, Said::Any, &world);
     assert_eq!(c.total, 2);
     assert_eq!(c.rows.len(), 2, "a pool is a row its link opens");
     assert_eq!(
         c.sentence,
         "You have 2 pools: \u{201c}Release\u{201d} and \u{201c}Team\u{201d}."
     );
-    let c = counted("how many projects do I have", &world);
+    let c = counted(Of::Projects, Said::Any, &world);
     assert_eq!(c.total, 2);
     // 0.5.5 J22: a project is a row an answer cites and links (its page).
     assert_eq!(c.cites, [1, 2]);
@@ -238,7 +192,7 @@ fn each_count_kind_is_counted_by_code() {
     );
     // What isn't a record is read only when asked for, from its page's
     // own source: not read, not counted.
-    assert!(count(&ask("how many apps do I have"), &world, None).is_none());
+    assert!(count(&asked(Of::Apps, Said::Any), &world, None).is_none());
     world.listed = Some(listed(
         Of::Apps,
         3,
@@ -248,7 +202,7 @@ fn each_count_kind_is_counted_by_code() {
             "Grok".into(),
         ],
     ));
-    let c = counted("how many apps do I have", &world);
+    let c = counted(Of::Apps, Said::Any, &world);
     assert_eq!(c.total, 3);
     assert!(
         c.sentence.starts_with("You have 3 Apps: "),
@@ -257,12 +211,13 @@ fn each_count_kind_is_counted_by_code() {
     );
     world.listed = Some(listed(Of::Watches, 4, Vec::new()));
     assert_eq!(
-        counted("how many watches do I have", &world).sentence,
+        counted(Of::Watches, Said::Any, &world).sentence,
         "You have 4 watches."
     );
     // None: said with "no", and a reply saying so passes.
     let c = counted(
-        "how many reminders do I have",
+        Of::Reminders,
+        Said::Any,
         &World {
             listed: Some(listed(Of::Reminders, 0, Vec::new())),
             ..World::default()
@@ -282,7 +237,7 @@ fn a_reply_is_shown_only_with_code_s_number() {
         ..World::default()
     };
     let q = "How many accounts are there in total?";
-    let c = counted(q, &world);
+    let c = counted(Of::Accounts, Said::Any, &world);
     let part = |text: &str, cites: &[u32]| {
         vec![BotWrittenPart {
             text: text.to_owned(),
@@ -326,13 +281,10 @@ fn a_reply_is_shown_only_with_code_s_number() {
     );
 }
 
-/// The real path: a model that says code's sentence is shown, answered
-/// and cited; one that adds its own number is refused (asked twice).
+/// The loop: a model that says code's number is shown, answered and
+/// cited; one that adds its own number is refused.
 #[test]
 fn a_count_is_answered_through_the_model_with_code_s_number() {
-    use crate::features::bot::commands::bot_ask_with;
-    use crate::features::bot::dto::{BotAskInput, BotOutcome};
-    use crate::features::bot::fake::Fake;
     let (dir, state) = crate::features::bot::tests::state();
     {
         let storage = state.storage.lock().unwrap();
@@ -354,93 +306,39 @@ fn a_count_is_answered_through_the_model_with_code_s_number() {
         scope: None,
         again: None,
         refs: Vec::new(),
+        here: None,
     };
-    // Says the sentence it was given, citing the first five rows.
-    let echo = Fake::with(Box::new(|request| {
-        let prompt = &request.prompt;
-        let start = prompt.find("over every record: \u{201c}").unwrap()
-            + "over every record: \u{201c}".len();
-        let end = prompt.find("\u{201d} Say exactly").unwrap();
-        Ok(serde_json::json!({"sentences": [{"text": &prompt[start..end], "records": [1, 2, 3, 4, 5]}]}).to_string())
-    }));
+    // The loop's `records` count, then the model's answer.
+    let counts = |said: &str| {
+        Fake::steps(vec![
+            ScriptStep::call(
+                "records",
+                serde_json::json!({"action": "count", "kind": "accounts"}),
+            ),
+            ScriptStep::answer(&[(said, &["r1"])], true),
+        ])
+    };
+    let right = counts("You have 10 accounts.");
     let turn = bot_ask_with(
         &state,
         &input("How many accounts are there in total?"),
-        &echo,
+        &right,
     )
     .unwrap();
     assert_eq!(turn.outcome, BotOutcome::Answered, "{turn:?}");
     let words = turn.written.as_ref().unwrap().parts[0].text.clone();
-    assert!(words.starts_with("You have 10 accounts: "), "{words}");
-    assert!(words.ends_with(" and 5 more."), "{words}");
-    assert_eq!(turn.rows.len(), SHOWN);
-    assert_eq!(turn.looked.reach, "counted");
-    assert_eq!(turn.looked.counted.as_deref(), Some("accounts"));
-    // A model that counts for itself is never shown: code's sentence is
-    // (J22's second read), with no retry.
-    let adds = Fake::with(Box::new(|_| {
-        Ok(r#"{"sentences":[{"text":"You have 8 accounts.","records":[]}]}"#.to_owned())
-    }));
+    assert_eq!(words, "You have 10 accounts.");
+    assert_eq!(turn.looked.reach, "run");
+    // A model that counts for itself is never shown.
+    let adds = counts("You have 8 accounts.");
     let turn = bot_ask_with(
         &state,
         &input("How many accounts are there in total?"),
         &adds,
     )
     .unwrap();
-    assert_eq!(turn.outcome, BotOutcome::Answered, "{turn:?}");
-    let shown = turn.written.as_ref().unwrap().parts[0].text.clone();
-    assert!(shown.starts_with("You have 10 accounts: "), "{shown}");
-    assert!(!shown.contains(" 8 "), "{shown}");
-    assert_eq!(adds.calls.get(), 1, "the reply, never retried");
-}
-
-/// J21: "How many pools are there?" was answered "You have no tasks.": a
-/// sentence about a kind the question didn't ask about is never what code
-/// verified, the absence path included; and an absence is said only when
-/// the store holds none (no false "no tasks" while there are tasks).
-#[test]
-fn an_absence_of_another_kind_is_refused() {
-    let none_stored = Verified {
-        no_tasks: true,
-        no_sessions: true,
-        ..Verified::default()
-    };
-    assert!(!says_only_verified(
-        "You have no tasks.",
-        "How many pools are there?",
-        &none_stored
-    ));
-    assert!(says_only_verified(
-        "You have no tasks.",
-        "what are my tasks",
-        &none_stored
-    ));
-    // Tasks there: "no tasks" is never verified.
-    let tasks_there = Verified {
-        no_tasks: false,
-        ..none_stored
-    };
-    assert!(!says_only_verified(
-        "You have no tasks.",
-        "what are my tasks",
-        &tasks_there
-    ));
-    let absent = Absent {
-        states: vec![BotState::Blocked],
-        nothing_needs: false,
-    };
-    let pools_words = crate::features::bot::check::words("How many pools are there?");
-    assert!(!says_none_in("No task is blocked.", &absent, &pools_words));
-}
-
-/// J22 §5's model-free check, in CI: every counting question of the
-/// real-model gate resolves, by code alone, to the kind it asks about
-/// (the maintainer's verbatim ones included).
-#[test]
-fn every_gate_question_resolves_to_its_kind() {
-    for (question, of) in crate::features::bot::real_model_tests::COUNT_QUESTIONS {
-        assert_eq!(ask(question).of, of, "{question}");
-    }
+    assert_ne!(turn.outcome, BotOutcome::Answered, "{turn:?}");
+    assert!(turn.written.is_none(), "{turn:?}");
 }
 
 /// The gate's run (2026-12-03): "how many watches do I have" and "how
@@ -449,9 +347,6 @@ fn every_gate_question_resolves_to_its_kind() {
 /// answered, never drafted.
 #[test]
 fn a_count_question_never_drafts_a_watch() {
-    use crate::features::bot::commands::bot_ask_with;
-    use crate::features::bot::dto::{BotAskInput, BotOutcome};
-    use crate::features::bot::fake::Fake;
     let (_dir, state) = crate::features::bot::tests::state();
     // 0.5.5 J22's matrix run: a how-to question asks the guide.
     for question in [
@@ -466,6 +361,7 @@ fn a_count_question_never_drafts_a_watch() {
                 scope: None,
                 again: None,
                 refs: Vec::new(),
+                here: None,
             },
             &Fake::new(),
         )
@@ -479,20 +375,26 @@ fn a_count_question_never_drafts_a_watch() {
 /// carry the citations, so no mark is ever in the words shown.
 #[test]
 fn a_citation_mark_is_never_in_the_words_shown() {
-    use crate::features::bot::commands::bot_ask_with;
-    use crate::features::bot::dto::{BotAskInput, BotOutcome};
-    use crate::features::bot::fake::Fake;
     let (dir, state) = crate::features::bot::tests::state();
     crate::features::bot::usage::tests::seed_usage(&state, dir.path());
+    // What `records` most_room reads: code's sentence about the Account.
+    let world = crate::features::bot::world::gather(&state).unwrap();
+    let env = crate::features::bot::environment::Environment::gather(&state, world.now_ms);
+    let verdict = crate::features::bot::usage::account_usage(
+        crate::features::bot::question::Usage::MostRoom,
+        crate::features::bot::dto::BotLang::En,
+        &world.accounts,
+        &env.clock,
+    );
+    let sentence = verdict.sentences[0].0.clone();
     for mark in ["(1)", "[1]", "(record 1)"] {
-        let fake = Fake::with(Box::new(move |request| {
-            let name = crate::features::bot::fake::first_record(request).unwrap_or_default();
-            Ok(serde_json::json!({"sentences": [{
-                "text": format!("\u{201c}{name}\u{201d} has the most room: 12% of its weekly window is used. {mark}"),
-                "records": [1],
-            }]})
-            .to_string())
-        }));
+        let fake = Fake::steps(vec![
+            ScriptStep::call(
+                "records",
+                serde_json::json!({"action": "most_room", "kind": "accounts"}),
+            ),
+            ScriptStep::answer(&[(&format!("{sentence} {mark}"), &["r1"])], true),
+        ]);
         let turn = bot_ask_with(
             &state,
             &BotAskInput {
@@ -500,6 +402,7 @@ fn a_citation_mark_is_never_in_the_words_shown() {
                 scope: None,
                 again: None,
                 refs: Vec::new(),
+                here: None,
             },
             &fake,
         )
@@ -580,7 +483,7 @@ fn each_kind_s_sentence_uses_its_registry_words() {
          1 left behind and 1 that didn't stop. They are “node · left behind” and \
          “vite · didn't stop”. The Processes page offers to clean them up."
     );
-    let c = counted("how many sessions are working", &world());
+    let c = counted(Of::Sessions, Said::Working, &world());
     assert!(c.sentence.contains(" working"), "{}", c.sentence);
 }
 
@@ -591,67 +494,19 @@ fn each_kind_s_sentence_uses_its_registry_words() {
 #[test]
 fn a_state_a_kind_doesnt_hold_is_answered_as_none() {
     let world = world();
-    let stuck = counted("how many projects are stuck", &world);
+    let stuck = counted(Of::Projects, Said::Stuck, &world);
     assert_eq!(
         stuck.sentence,
         "AI Juggler doesn't record whether your 2 projects are stuck."
     );
     assert!(check(&says(&stuck), &stuck, "how many projects are stuck", &[]).is_ok());
-    let accounts = counted("how many accounts are stuck", &world);
+    let accounts = counted(Of::Accounts, Said::Stuck, &world);
     assert!(
         accounts
             .sentence
             .starts_with("AI Juggler doesn't record whether your 3 accounts are stuck"),
         "the accounts' stuck answer says AI Juggler doesn't record it"
     );
-}
-
-/// The coordinator's read of the J22 gate: "There are no sign-ins." for
-/// code's "You have no Apps to sign in." passes the word check but means
-/// something else; it is told apart, and code's sentence kept.
-#[test]
-fn a_rewording_that_changes_the_kind_is_told_apart() {
-    let mut world = world();
-    world.listed = Some(listed(Of::Signins, 0, Vec::new()));
-    let count = counted("How many sign-ins are there?", &world);
-    assert!(
-        count.sentence.contains("Apps to sign in"),
-        "{}",
-        count.sentence
-    );
-    let part = |text: &str| BotWrittenPart {
-        text: text.to_owned(),
-        cites: Vec::new(),
-    };
-    assert!(!keeps_meaning(&[part("There are no sign-ins.")], &count));
-    assert!(keeps_meaning(
-        &[part("You have no Apps to sign in.")],
-        &count
-    ));
-    assert!(keeps_meaning(
-        &[part("There are no apps to sign in.")],
-        &count
-    )); // A state the kind doesn't record, said as a fact without code's
-    // "doesn't record", changes what code's sentence means.
-    world.listed = Some(listed(Of::Signins, 1, vec!["team-a".to_owned()]));
-    let stuck = counted("How many sign-ins are stuck?", &world);
-    assert!(
-        stuck.sentence.contains("doesn't record"),
-        "{}",
-        stuck.sentence
-    );
-    assert!(!keeps_meaning(
-        &[part("None of your 1 app to sign in is stuck.")],
-        &stuck
-    ));
-    assert!(keeps_meaning(&[part(&stuck.sentence)], &stuck));
-    // What a sign-in does hold is said: it waits on its sign-in.
-    assert!(
-        stuck.sentence.ends_with("“team-a” needs a sign-in."),
-        "{}",
-        stuck.sentence
-    );
-    assert!(!stuck.sentence.contains("None of"), "{}", stuck.sentence);
 }
 
 /// 0.5.6 (finding 4a): the empty pools AI Juggler keeps per project are
@@ -668,7 +523,7 @@ fn empty_project_pools_are_said_apart_from_the_users() {
         pools: vec![empty("lab · all sessions"), empty("web · all sessions")],
         ..World::default()
     };
-    let c = counted("How many pools are there?", &world);
+    let c = counted(Of::Pools, Said::Any, &world);
     assert_eq!((c.total, c.unlisted), (2, 2));
     assert!(c.cites.is_empty(), "no empty pool is named as the user's");
     assert_eq!(
@@ -676,7 +531,7 @@ fn empty_project_pools_are_said_apart_from_the_users() {
         "You haven't made any pools. AI Juggler keeps 2 empty project pools (one per project); they show on Pools once a session joins."
     );
     world.pools.push(row(BotRowKind::Pool, "Release", None));
-    let c = counted("How many pools are there?", &world);
+    let c = counted(Of::Pools, Said::Any, &world);
     assert_eq!(c.rows[0].title, "Release", "the listed pools come first");
     assert_eq!(c.cites, [1]);
     assert_eq!(

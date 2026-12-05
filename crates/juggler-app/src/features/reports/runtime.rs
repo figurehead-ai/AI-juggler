@@ -166,8 +166,8 @@ impl Drafter for AgentDrafter<'_> {
     }
 }
 
-/// Writes the report for `due`: single-shot by default, through the
-/// agent loop while `bot_agent` is on; `true` when one was posted (a
+/// Writes the report for `due` through the agent loop (0.5.6: on every
+/// engine); `true` when one was posted (a
 /// refused one leaves its gap line). The window's rollup is kept as the
 /// report's evidence (its digest record, linked by `digest_subject`) and
 /// a posted report is told through the notifications' own path, in
@@ -201,16 +201,9 @@ pub fn report(
     let service = crate::features::ai::service::shared();
     let model = crate::features::bot::model::Live::new(service, state);
     let lane = due.trigger.lane();
-    let looped = crate::features::flags::is_on(&crate::features::bot::agent::BOT_AGENT);
-    let agent;
-    let single;
-    let drafter: &dyn Drafter = if looped {
-        agent = AgentDrafter::new(state, &model, lane, now);
-        &agent
-    } else {
-        single = super::single::SingleShot::new(&model, lane);
-        &single
-    };
+    // 0.5.6: a report is drafted through Bot's loop on every engine.
+    let agent = AgentDrafter::new(state, &model, lane, now);
+    let drafter: &dyn Drafter = &agent;
     let written = super::writer::write(
         &Locked(state),
         drafter,

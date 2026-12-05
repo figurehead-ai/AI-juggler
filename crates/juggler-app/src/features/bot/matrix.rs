@@ -556,32 +556,6 @@ pub fn cells() -> Vec<Cell> {
     out
 }
 
-/// Whether code reads `cell`'s question as the cell says: its kind is
-/// among the asked kinds, or its words route in its tool.
-#[must_use]
-pub fn resolves(cell: &Cell) -> bool {
-    match &cell.resolves {
-        Resolves::Kind(key) => {
-            crate::features::ai::kinds::asked(&crate::features::bot::check::words(&cell.question))
-                .iter()
-                .any(|k| crate::features::ai::kinds::spec(*k).key == *key)
-        }
-        // J22's follow-up: an area is read as that area; a request to act
-        // as one.
-        Resolves::Route("status_read") => {
-            super::status::area_of(&cell.question) == Some(cell.kind)
-                && !super::tools::guide::asks_how(&cell.question)
-        }
-        Resolves::Route("acts") => super::acts::asked(&cell.question).is_some(),
-        Resolves::Route(tool) => {
-            let routes = super::agent::asked::routes(&cell.question);
-            routes.contains(&Some(*tool))
-                || (*tool == "guide" && super::tools::guide::asks_how(&cell.question))
-                || (*tool == "machine_status" && super::question::read(&cell.question).environment)
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -589,19 +563,12 @@ mod tests {
     /// The matrix's file, beside the gate's fixtures.
     const FILE: &str = "src/features/bot/fixtures/capability-matrix.json";
 
-    /// J22 §5.2, on every push with no model: every cell's question
-    /// resolves by code to its kind or its route (J21's class caught
-    /// without the Mac), every kind has its cells, and the file the gate
-    /// reads is the matrix as generated.
+    /// J22 §5.2: every kind has its cells, and the file the gate reads
+    /// is the matrix as generated (0.5.6: no cell is routed by code; the
+    /// loop reads every question).
     #[test]
-    fn every_capability_cell_resolves_by_code_and_the_file_is_current() {
+    fn every_kind_has_its_cells_and_the_file_is_current() {
         let cells = cells();
-        let wrong: Vec<&Cell> = cells.iter().filter(|c| !resolves(c)).collect();
-        assert!(
-            wrong.is_empty(),
-            "{} cells don't resolve: {wrong:#?}",
-            wrong.len()
-        );
         for spec in KINDS {
             assert!(
                 cells.iter().filter(|c| c.kind == spec.key).count() >= 5,

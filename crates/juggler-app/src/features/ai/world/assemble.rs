@@ -54,6 +54,10 @@ pub struct WorldContext {
     pub memory: Vec<(Kind, String, u32)>,
     /// The index wasn't ready (it is warming up).
     pub warming: bool,
+    /// Each item's line as the model reads it (beside [`Self::items`],
+    /// one for one): the loop sends each with its why (0.5.6: which
+    /// matcher brought it in).
+    pub lines: Vec<String>,
 }
 
 /// What the section is assembled from.
@@ -69,6 +73,10 @@ pub struct Ask<'a> {
     /// The topic's last exchanges, already sent as the history (not
     /// repeated as earlier questions).
     pub recent: &'a [(String, String)],
+    /// What Bot noticed from what the user does is recalled too: an
+    /// on-device engine only (§7.5; north star §3, memories stated and
+    /// observed reach answers).
+    pub observed: bool,
 }
 
 fn row_key(row: &BotRowInfo) -> String {
@@ -98,6 +106,7 @@ fn why(via: Via, hops: usize, seed: Option<&str>) -> String {
         Via::Given => "named in your question",
         Via::Alias => "your own name for it",
         Via::Keyword => "matches your words",
+        Via::Phrase => "matches a phrase of yours",
         Via::Vector => "close in meaning",
     }
     .to_owned()
@@ -129,6 +138,15 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
     // ADR-0037's retrieval for the words: each recalled memory's node.
     let mut matched: Vec<(String, f32)> = Vec::new();
     let memories = storage.memory();
+    let mut kinds = vec![
+        Kind::Note,
+        Kind::Preference,
+        Kind::Asked,
+        Kind::StandingRequest,
+    ];
+    if ask.observed {
+        kinds.push(Kind::Observed);
+    }
     let recalled = KeywordRetriever
         .recall(
             &memories,
@@ -136,12 +154,7 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
                 text: ask.question,
                 entities: &[],
                 scopes: &[Scope::Global],
-                kinds: &[
-                    Kind::Note,
-                    Kind::Preference,
-                    Kind::Asked,
-                    Kind::StandingRequest,
-                ],
+                kinds: &kinds,
                 min_authority: Authority::Model,
                 limit: 6,
             },
@@ -258,6 +271,7 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
         }
     }
     out.text = text;
+    out.lines = lines;
     out
 }
 

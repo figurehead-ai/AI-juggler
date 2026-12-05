@@ -10,7 +10,6 @@ use crate::features::ai::tools::{
     Cost, StepLine, ToolCx, ToolError, ToolOutput, ToolSpec, TypedTool, shape,
 };
 use crate::features::bot::count::{Ask, Count, Of, Said, count};
-use crate::features::bot::question::When;
 
 /// `count`'s arguments.
 #[derive(Debug, Deserialize)]
@@ -97,13 +96,7 @@ pub fn verdict(args: &CountArgs, cx: &ToolCx<'_>) -> Result<Count, ToolError> {
     if args.of.kinds_read().is_none() && !matches!(args.of, Of::Projects | Of::Pools) {
         world.listed = Some(cx.reads.listed(args.of)?);
     }
-    let ask = Ask {
-        of: args.of,
-        said: args.state,
-        when: When::Any,
-        subject: Vec::new(),
-        lang: cx.lang,
-    };
+    let ask = Ask::any_time(args.of, args.state, cx.lang);
     count(&ask, &world, None).ok_or(ToolError::BadArgs {
         field: "state".to_owned(),
         why: "can't be counted for that kind",
@@ -162,13 +155,7 @@ pub fn card(
     let mut said: Vec<String> = Vec::new();
     let mut counts: Vec<Count> = Vec::new();
     let mut counted = |of: Of, state: Said, world: &crate::features::bot::world::World| {
-        let ask = Ask {
-            of,
-            said: state,
-            when: When::Any,
-            subject: Vec::new(),
-            lang,
-        };
+        let ask = Ask::any_time(of, state, lang);
         let made = count(&ask, world, None);
         if let Some(c) = &made {
             counts.push(c.clone());

@@ -890,21 +890,28 @@ mod tests {
         crate::features::subagents::count::tick(&state);
         seed(&state, dir.path());
         let world = crate::features::bot::world::gather(&state).unwrap();
-        for q in [
-            "How many subagents do I have?",
-            "How many notifications are there?",
-            "How many pull requests do I have?",
-            "Is any process stuck right now?",
-            "How many ports do I have?",
-            "How many monthly caps do I have?",
-            "How many sign-ins do I have?",
-            "How many moves do I have?",
+        use crate::features::bot::count::{Ask, Of, Said};
+        for (q, of, said) in [
+            ("How many subagents do I have?", Of::Subagents, Said::Any),
+            (
+                "How many notifications are there?",
+                Of::Notifications,
+                Said::Any,
+            ),
+            ("How many pull requests do I have?", Of::Prs, Said::Any),
+            (
+                "Is any process stuck right now?",
+                Of::Processes,
+                Said::Stuck,
+            ),
+            ("How many ports do I have?", Of::Ports, Said::Any),
+            ("How many monthly caps do I have?", Of::Caps, Said::Any),
+            ("How many sign-ins do I have?", Of::Signins, Said::Any),
+            ("How many moves do I have?", Of::Moves, Said::Any),
         ] {
-            // As the planner asks it: a yes-no "is any …" read as a count
-            // with its state kept (`commands::counted_reading`).
-            let mut reading = crate::features::bot::question::read(q);
-            reading.count = true;
-            let ask = crate::features::bot::count::ask_of(q, &reading).expect(q);
+            // As the `count` tool asks it (0.5.6: the model names the
+            // kind and the state; no words are parsed for it).
+            let ask = Ask::any_time(of, said, crate::features::bot::dto::BotLang::En);
             let mut seen = world.clone();
             seen.listed = crate::features::bot::world::listed(&state, ask.of);
             let count = crate::features::bot::count::count(&ask, &seen, None).unwrap();

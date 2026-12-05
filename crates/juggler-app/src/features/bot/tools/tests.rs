@@ -185,6 +185,7 @@ pub(crate) fn cx<'a>(
         now_ms: NOW,
         lang: BotLang::En,
         user_words: &[],
+        model: None,
     }
 }
 
@@ -386,8 +387,7 @@ fn the_apple_helper_decodes_every_tools_arguments_as_the_rust_side_reads_them() 
     };
     // J22 §3.3: a step offers at most six tools, so every registered
     // tool's shape is read from the registry, the controls from the offer.
-    let offered =
-        crate::features::bot::agent::protocol::offer(&registry, &RefTable::default(), holds, &[]);
+    let offered = crate::features::bot::agent::protocol::offer(&registry, holds, &[]);
     let shapes: Vec<(&str, serde_json::Value)> = registry
         .specs()
         .map(|spec| (spec.name, (spec.args)()))
@@ -647,6 +647,7 @@ fn draft_tools_take_only_the_users_words_and_issued_handles() {
     let registry = registry();
     let said_cx = ToolCx {
         user_words: &said,
+        model: None,
         ..cx(&fixture, &refs, &stop, true)
     };
     let out = registry

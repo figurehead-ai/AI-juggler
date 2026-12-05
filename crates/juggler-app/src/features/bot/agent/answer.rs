@@ -36,6 +36,10 @@ struct AnswerArgs {
     sentences: Vec<SentenceArg>,
     #[serde(default)]
     about_their_work: bool,
+    /// 0.5.6: a native engine's plain reply (no tool's shape): held to
+    /// the step's context ([`super::given`]), its records cited by code.
+    #[serde(default)]
+    plain: bool,
 }
 
 /// A checked answer: its sentences with their cites (1-based into
@@ -67,6 +71,8 @@ pub enum Refusal {
     Secret,
     /// The records' check refused it (its code).
     Check(&'static str),
+    /// 0.5.6: a plain reply said a number or a name nothing given holds.
+    Ungrounded,
 }
 
 impl Refusal {
@@ -80,6 +86,7 @@ impl Refusal {
             Self::Fact => "fact",
             Self::Secret => "secret",
             Self::Check(code) => code,
+            Self::Ungrounded => "ungrounded",
         }
     }
 
@@ -102,6 +109,9 @@ impl Refusal {
             Self::Secret => "Your answer held something that looks like a secret. Leave it out.",
             Self::Check(_) => {
                 "Your answer said something the cited records don't hold. Say only what the results say, citing them."
+            }
+            Self::Ungrounded => {
+                "Your reply said a number or a record's name that nothing given here holds. Say only what the context or a tool's result holds, or call a tool to read it first."
             }
         }
     }
@@ -132,6 +142,13 @@ pub struct CheckCx<'a> {
     /// and its fact is held to what that tool read by
     /// [`environment::check`].
     pub facts_read: &'a [String],
+    /// 0.5.6: everything the step was given (context and results), that
+    /// a plain reply's numbers and names are held to.
+    pub given: &'a str,
+    /// 0.5.6: what the step was given besides now (the context and the
+    /// results): a clock time or a date a plain reply quotes from it is a
+    /// record's, not now's.
+    pub read: &'a str,
 }
 
 fn cleaned(text: &str) -> String {
@@ -193,15 +210,35 @@ fn cite(
 /// # Errors
 ///
 /// The first [`Refusal`].
+#[expect(
+    clippy::too_many_lines,
+    reason = "the answer's checks in order, each refusing on its own"
+)]
 pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refusal> {
     let args: AnswerArgs = serde_json::from_value(args.clone()).map_err(|_| Refusal::Shape)?;
-    let sentences: Vec<(String, Vec<String>)> = args
+    let mut sentences: Vec<(String, Vec<String>)> = args
         .sentences
         .into_iter()
         .map(|s| (cleaned(&s.text), s.refs))
         .filter(|(text, _)| !text.is_empty())
         .collect();
-    if sentences.is_empty() || sentences.len() > 3 {
+    if args.plain {
+        let text: Vec<&str> = sentences.iter().map(|(t, _)| t.as_str()).collect();
+        let text = super::given::tidy(&text.join("\n"));
+        let mut split = super::given::sentences(&text);
+        split.truncate(super::given::PLAIN_MAX);
+        let text = split.join(" ");
+        if super::given::ungrounded(&text, cx.given, cx.question, cx.names).is_some() {
+            return Err(Refusal::Ungrounded);
+        }
+        sentences = super::given::attributed(&split, cx.refs);
+    }
+    let most = if args.plain {
+        super::given::PLAIN_MAX
+    } else {
+        3
+    };
+    if sentences.is_empty() || sentences.len() > most {
         return Err(Refusal::Shape);
     }
     let all: String = sentences
@@ -221,6 +258,29 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
         .filter_map(|h| cx.refs.row(h).cloned())
         .collect();
     let general = cited.is_empty();
+    if args.plain {
+        // 0.5.6 (north star §5): a plain reply was held to what the step
+        // was given (its numbers and names, above); the route-era checks
+        // (asked kinds, a sentence per record's facts) don't apply. It is
+        // still Bot's plain words (no link, no markup, no echo of what the
+        // guard removed) and says the facts of now as they are.
+        for part in &parts {
+            if !plain_words(&part.text, cx.removed) {
+                return Err(Refusal::Check("general"));
+            }
+            if environment::states_a_fact(&part.text)
+                && !environment::quotes_read(&part.text, cx.read)
+                && environment::check(&part.text, cx.env, cx.question, &Also::default()).is_err()
+            {
+                return Err(Refusal::Fact);
+            }
+        }
+        return Ok(Checked {
+            parts,
+            rows,
+            general,
+        });
+    }
     kinds_checked(&parts, &rows, cx)?;
     // 0.5.5 J16: an answer saying a count `count` made is checked against
     // that count (its number code's, never one the model added up).
@@ -263,9 +323,11 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
     let mut grounded_iter = shown_grounded.into_iter();
     for part in parts {
         if part.cites.is_empty() {
-            if general::guard(&part.text, cx.names).is_err()
-                || !general::plain(&part.text, cx.removed)
-                || crate::features::bot::check::echoes(&part.text, cx.removed)
+            // A plain reply's names and numbers were held to the context
+            // above; the general guard (no name, no count) is for an
+            // answer that chose to cite nothing.
+            if (!args.plain && general::guard(&part.text, cx.names).is_err())
+                || !plain_words(&part.text, cx.removed)
             {
                 return Err(Refusal::Check("general"));
             }
@@ -394,4 +456,10 @@ fn kinds_checked(parts: &[BotWrittenPart], rows: &[Row], cx: &CheckCx<'_>) -> Re
         }
     }
     Ok(())
+}
+
+/// Bot's plain words: no link, no markup, no echo of what the guard
+/// removed.
+fn plain_words(text: &str, removed: &[String]) -> bool {
+    general::plain(text, removed) && !crate::features::bot::check::echoes(text, removed)
 }

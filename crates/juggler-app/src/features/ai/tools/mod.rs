@@ -323,6 +323,9 @@ pub struct ToolCx<'a> {
     /// The user's own words in this topic, newest last (a Draft tool's
     /// text must come from them, ADR-0040 §3.3).
     pub user_words: &'a [String],
+    /// 0.5.6: the model this run is on, as its engine names it (none in a
+    /// test): `about_bot` says it ahead of the settings.
+    pub model: Option<&'a str>,
 }
 
 impl ToolCx<'_> {
@@ -401,7 +404,8 @@ impl<T: TypedTool> AgentTool for T {
 }
 
 /// serde's error as [`ToolError::BadArgs`]: the field it names, if any.
-fn bad_args(error: &serde_json::Error) -> ToolError {
+#[must_use]
+pub fn bad_args(error: &serde_json::Error) -> ToolError {
     let text = error.to_string();
     let field = text
         .split('`')

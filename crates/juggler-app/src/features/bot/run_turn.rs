@@ -5,16 +5,13 @@
 //! and the records they cite, or what was checked when no answer could
 //! be), and the run is kept with its steps ([`super::jobs::keep_run`]).
 //!
-//! **What stays code** (§12): "Remember …", and the requests code drafts
-//! ahead of the loop (a watch, a reminder: AJ-E3830's checked flow).
-//! **The single-shot path** (§8) answers when the engine can't run guided
-//! steps ([`BotModel::runs_steps`]), when no `BotStep` row fits its
-//! window, or with `bot_agent` turned off.
+//! **What stays code** (§12): "Remember …". 0.5.6: the loop is the only
+//! path; a question whose first step fits no `BotStep` row fails as too
+//! long, and nothing answers in its place.
 //!
-//! **A run's draft is its turn's card** (ADR-0040 §3.3): a Draft tool is
-//! offered only when the question routes it in (ADR-0042 §6.2's
-//! `draft_report_prefs` for a question about Bot's reports); a watch or
-//! a reminder is still drafted by code before the loop. When a run's
+//! **A run's draft is its turn's card** (ADR-0040 §3.3): the `draft`
+//! tool's watch or reminder opens the Watches form or the reminder draft
+//! (`watch_draft::of_loop`), a report preference its card. When a run's
 //! budget runs out on long work, its card offers the background job.
 
 use std::sync::Arc;
@@ -22,7 +19,7 @@ use std::sync::Arc;
 use juggler_core::storage::memory::{Actor, NewEvent, NewTurn, Stream};
 
 use super::agent::budget::RunKind;
-use super::agent::{BOT_AGENT, GOAL_MAX, Goal, NoSink, Outcome, RunCx, RunEnd, StepKind, run};
+use super::agent::{GOAL_MAX, Goal, NoSink, Outcome, RunCx, RunEnd, StepKind, run};
 use super::dto::{
     BotGeneral, BotLooked, BotOutcome, BotRef, BotRowInfo, BotScope, BotTurnInfo, BotUnknown,
     BotWritten,
@@ -37,23 +34,6 @@ use crate::state::AppState;
 
 /// The most records a turn shows as "what I checked".
 const SHOWN: usize = 8;
-
-/// Whether this question goes through the free-choice loop: `bot_agent`
-/// on and an engine that runs guided steps whose agent mode isn't
-/// code-planned (ADR-0040's 2026-12-03 amendment: `planned` models take
-/// [`super::planned`]).
-#[must_use]
-pub fn on(model: &dyn BotModel) -> bool {
-    flag_on()
-        && model.runs_steps()
-        && model.tool_protocol() != crate::features::ai::engine::ToolProtocol::Planned
-}
-
-/// `bot_agent` is on (a test's own thread may force it).
-#[must_use]
-pub fn flag_on() -> bool {
-    crate::features::flags::is_on(&BOT_AGENT) || tests::forced()
-}
 
 /// What one question brings to its run.
 pub struct Ask<'a> {
@@ -80,6 +60,8 @@ pub struct Ask<'a> {
     /// in: each step is told to the window as it ends, so the working row
     /// lists them (none: nothing is told).
     pub live: Option<(String, String)>,
+    /// 0.5.6: the screen it was asked from.
+    pub here: Option<super::dto::BotHere>,
 }
 
 /// 0.5.5 J23: a foreground run's steps, told to the window as they end
@@ -197,9 +179,10 @@ pub(super) fn card_of(end: &RunEnd) -> Option<super::dto::BotCard> {
     }
 }
 
-/// Answers `ask` through the loop: the turn as the window shows it, or
-/// `None` when the single-shot path should answer (no `BotStep` row fits
-/// the engine's window).
+/// Answers `ask` through the loop (0.5.6: Bot's only path): the turn as
+/// the window shows it. An engine whose window holds no `BotStep` row
+/// can't run Bot's steps: the turn says so (too long), nothing else
+/// answers.
 ///
 /// # Errors
 ///
@@ -209,23 +192,26 @@ pub fn answer(
     model: &dyn BotModel,
     stop: &Stop,
     ask: Ask<'_>,
-) -> AppResult<Option<BotTurnInfo>> {
+) -> AppResult<BotTurnInfo> {
     let now = ask.world.now_ms;
+    let status = model.status();
+    let mut chips: Vec<_> = ask.refs.iter().map(BotRef::issued).collect();
+    // 0.5.6: the screen first; its records are chips a tool may open.
+    let here = ask.here.as_ref().map_or_else(Vec::new, |here| {
+        super::agent::given::here_lines(here, &mut chips, status.on_this_computer())
+    });
     let goal = Goal {
         question: ask.asked.trim().chars().take(GOAL_MAX).collect(),
         lang: ask.meta.lang,
-        chips: ask.refs.iter().map(BotRef::issued).collect(),
+        chips,
         // AJ-E3819 R1: ADR-0037 §5.4's ledger, built by code from the
-        // topic's kept turns, when the question refers back to them.
-        conversation: if super::question::refers_back(ask.asked) {
-            super::ledger::lines(
-                &super::commands::topic_turns(state, super::ledger::TURNS).unwrap_or_default(),
-            )
-        } else {
-            Vec::new()
-        },
+        // topic's kept turns; 0.5.6: on every question (the short-term
+        // tier), never gated by the question's words.
+        conversation: super::ledger::lines(
+            &super::commands::topic_turns(state, super::ledger::TURNS).unwrap_or_default(),
+        ),
+        here,
     };
-    let status = model.status();
     let reads_now = super::tools::app_reads::AppReads::new(state, now);
     let registry = crate::features::ai::tools::registry::shared();
     let cx = RunCx {
@@ -243,17 +229,28 @@ pub fn answer(
         drafts: true,
         budget: None,
     };
-    let end = match ask.live.clone() {
+    let mut end = match ask.live.clone() {
         Some((ask_id, topic)) => run(&cx, &goal, model, &mut AskSink { ask: ask_id, topic }),
         None => run(&cx, &goal, model, &mut NoSink),
     };
     if end.outcome == Outcome::NoRow {
-        return Ok(None);
+        end.outcome = Outcome::Failed(crate::features::ai::run::AiFailure::TooLong);
     }
     if end.outcome == Outcome::Stopped || stop.stopped() {
         let info = super::commands::stopped_turn(state, ask.world, ask.question, ask.scope)?;
         keep(state, &info.id, &goal, &end);
-        return Ok(Some(info));
+        return Ok(info);
+    }
+    // 0.5.6: a watch or a reminder the loop drafted opens its form (or
+    // its confirm card); only the user's click adds it.
+    if let Some(drafted) = end
+        .draft
+        .as_ref()
+        .and_then(|draft| super::watch_draft::of_loop(state, ask.world, ask.asked, draft))
+    {
+        let info = super::commands::watch_turn(state, ask.world, ask.question, drafted)?;
+        keep(state, &info.id, &goal, &end);
+        return Ok(info);
     }
     let model_name = end
         .model_name
@@ -288,7 +285,7 @@ pub fn answer(
     info.written = shown.written;
     info.general = shown.general;
     info.live = true;
-    Ok(Some(info))
+    Ok(info)
 }
 
 /// The turn kept for a run's answer, the AI log's event, the memories it
@@ -404,37 +401,9 @@ fn keep(state: &Arc<AppState>, turn_id: &str, goal: &Goal, end: &RunEnd) {
     }
 }
 
-/// The real-model gate's loop run: `bot_agent` on for this thread only
-/// (tests only).
-#[cfg(test)]
-pub(crate) fn force_loop() {
-    tests::force();
-}
-
-#[cfg(not(test))]
-mod tests {
-    /// Never outside the tests.
-    pub const fn forced() -> bool {
-        false
-    }
-}
-
 #[cfg(test)]
 mod tests {
     #![allow(clippy::unwrap_used, reason = "a test: a failed step fails the test")]
-
-    thread_local! {
-        static FORCED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
-    }
-
-    /// A test's `bot_agent` on, on its own thread only.
-    pub fn forced() -> bool {
-        FORCED.with(std::cell::Cell::get)
-    }
-
-    pub(super) fn force() {
-        FORCED.with(|f| f.set(true));
-    }
 
     use crate::features::bot::dto::{BotAskInput, BotOutcome, BotUnknown};
     use crate::features::bot::fake::{Fake, ScriptStep};
@@ -445,6 +414,7 @@ mod tests {
             scope: None,
             again: None,
             refs: Vec::new(),
+            here: None,
         }
     }
 
@@ -453,17 +423,19 @@ mod tests {
     /// the run, counted by code) and the run is kept beside it.
     #[test]
     fn a_question_is_answered_through_the_loop_and_its_run_kept() {
-        force();
         let (_dir, state) = crate::features::bot::tests::state();
         let fake = Fake::steps(vec![
-            ScriptStep::call("clock_env", serde_json::json!({})),
+            ScriptStep::call(
+                "records",
+                serde_json::json!({"action": "count", "kind": "sessions"}),
+            ),
             ScriptStep::answer(&[("Hello, how can I help?", &[])], false),
         ]);
         let turn =
             crate::features::bot::commands::bot_ask_with(&state, &input("hello"), &fake).unwrap();
         assert_eq!(turn.outcome, BotOutcome::General, "{turn:?}");
         assert_eq!(turn.looked.reach, "run");
-        assert_eq!(turn.looked.steps, Some(1), "one read: the clock");
+        assert_eq!(turn.looked.steps, Some(1), "one read: the count");
         assert_eq!(fake.calls.get(), 2, "two steps, each one generation");
         assert_eq!(
             turn.general.as_ref().map(|g| g.text.as_str()),
@@ -477,7 +449,7 @@ mod tests {
         assert_eq!(kept.turn_id.as_deref(), Some(turn.id.as_str()));
         let steps = storage.bot_jobs().steps(&run, 0, 100).unwrap();
         let tools: Vec<_> = steps.iter().filter_map(|s| s.tool.as_deref()).collect();
-        assert_eq!(tools, ["clock_env", "answer"]);
+        assert_eq!(tools, ["records", "answer"]);
         // Read back, the turn keeps the run it came from.
         let page = storage.chat().page(None, 5).unwrap();
         let meta: crate::features::bot::history::Meta =
@@ -489,7 +461,6 @@ mod tests {
     /// issued fails its check, once more, and is never shown.
     #[test]
     fn an_answer_it_cant_check_is_never_shown() {
-        force();
         let (_dir, state) = crate::features::bot::tests::state();
         let fake = Fake::steps(vec![ScriptStep::answer(
             &[("\u{201c}api\u{201d} finished.", &["r9"])],
@@ -504,30 +475,17 @@ mod tests {
         assert_eq!(fake.calls.get(), 2, "the answer and its one retry");
     }
 
-    /// `bot_agent` off (its default until the real-model gate passes
-    /// through the loop): even an engine that runs guided steps answers
-    /// single-shot.
+    /// §8 (0.5.6: the loop is the only path): a window under 4,096
+    /// tokens has no `BotStep` row; the turn fails as too long, and no
+    /// other path answers.
     #[test]
-    fn with_bot_agent_off_the_single_shot_path_answers() {
-        let (_dir, state) = crate::features::bot::tests::state();
-        let fake = Fake::steps(vec![ScriptStep::answer(&[("8.", &[])], false)]);
-        let turn =
-            crate::features::bot::commands::bot_ask_with(&state, &input("what is 3+5"), &fake)
-                .unwrap();
-        assert_ne!(turn.looked.reach, "run", "{turn:?}");
-    }
-
-    /// §8: a window under 4,096 tokens has no `BotStep` row: the
-    /// single-shot path answers, and no run is kept.
-    #[test]
-    fn a_small_window_answers_single_shot() {
-        force();
+    fn a_small_window_fails_as_too_long() {
         let (_dir, state) = crate::features::bot::tests::state();
         let fake = Fake::steps(vec![ScriptStep::answer(&[("8.", &[])], false)]).with_window(2048);
         let turn =
             crate::features::bot::commands::bot_ask_with(&state, &input("what is 3+5"), &fake)
                 .unwrap();
-        assert_ne!(turn.looked.reach, "run", "{turn:?}");
-        assert!(turn.looked.run.is_none());
+        assert_eq!(turn.outcome, BotOutcome::Failed, "{turn:?}");
+        assert_eq!(fake.calls.get(), 0);
     }
 }

@@ -368,11 +368,9 @@ pub struct ModelEntry {
     pub verdicts: BTreeMap<Job, JobVerdict>,
     /// No longer offered (§11.4).
     pub withdrawn: bool,
-    /// ADR-0040 §4.2 and its 2026-12-03 amendment: how Bot's agent steps
-    /// run on it: [`ToolProtocol::Planned`] (code plans the reads, the
-    /// model writes) unless the entry names the free-choice loop's
-    /// protocol, `native` or `json`, which the real-model gate passed on
-    /// this model.
+    /// ADR-0040 §4.2: how Bot's agent steps run on it: the entry's
+    /// protocol (`native`), else guided-JSON steps (0.5.6: the model
+    /// reasons and picks its tools on every engine).
     pub tools: ToolProtocol,
 }
 
@@ -474,7 +472,6 @@ impl ModelEntry {
         match self.tools {
             ToolProtocol::Native => put("tools", Value::from(TOOLS[0])),
             ToolProtocol::Json => put("tools", Value::from(TOOLS[1])),
-            ToolProtocol::Planned => {}
         }
         Value::Object(record)
     }
@@ -489,7 +486,7 @@ fn name_in<T: PartialEq + Copy>(all: &[(T, &'static str)], value: T) -> &'static
 }
 
 /// The `tools` field's words (ADR-0040 §4.2): native first, then JSON.
-const TOOLS: [&str; 3] = ["native", "json", "planned"];
+const TOOLS: [&str; 2] = ["native", "json"];
 
 /// The `models` section, to register with the app's remote-config
 /// registry.
@@ -605,12 +602,12 @@ pub fn entry(item: &Item) -> Result<ModelEntry, String> {
         },
         verdicts,
         withdrawn: item.flag("withdrawn").unwrap_or(false),
-        // The amendment (2026-12-03): code plans unless the entry names
-        // the free-choice loop's protocol the gate passed on this model.
+        // 0.5.6 (the maintainer's ruling: model reasoning on every
+        // engine): the entry's protocol, else the guided-JSON steps every
+        // engine with guided output runs.
         tools: match item.choice("tools") {
             Some(word) if word == TOOLS[0] => ToolProtocol::Native,
-            Some(word) if word == TOOLS[1] => ToolProtocol::Json,
-            _ => ToolProtocol::Planned,
+            _ => ToolProtocol::Json,
         },
     })
 }

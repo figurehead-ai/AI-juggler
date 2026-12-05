@@ -228,6 +228,33 @@ pub trait Reads: Send + Sync {
         Ok(Vec::new())
     }
 
+    /// 0.5.6 `about_bot`: what Bot itself is on `topic` (`memory`,
+    /// `reports`, `model` or `all`), one code-written line each, read
+    /// from the app now; what Bot noticed only `on_device`. None by
+    /// default.
+    ///
+    /// # Errors
+    ///
+    /// It can't be read.
+    fn about_bot(&self, topic: &str, on_device: bool) -> Result<Vec<String>, ToolError> {
+        let _ = (topic, on_device);
+        Ok(Vec::new())
+    }
+
+    /// 0.5.6 smart context (`docs/design/bot-north-star.md` §2): what
+    /// the world model, the memories (stated, and noticed `on_device`)
+    /// and Bot's own facts connect to `question`, one line each ending
+    /// with why it came in (the matcher). Read once a run, sent on every
+    /// step beside the tools' results. None by default.
+    ///
+    /// # Errors
+    ///
+    /// It can't be read.
+    fn smart_context(&self, question: &str, on_device: bool) -> Result<Vec<String>, ToolError> {
+        let _ = (question, on_device);
+        Ok(Vec::new())
+    }
+
     /// What the world model connects to `query` and the records `about`
     /// (ADR-0038: gyrus seed, expand, rank), one line each: kind, name,
     /// why.

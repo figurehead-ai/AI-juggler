@@ -101,37 +101,6 @@ fn the_card_needs_the_beta_and_the_form_s_check() {
     assert_eq!(prefill.card, check.is_none(), "{prefill:?} {check:?}");
 }
 
-/// With no model served (the Watches verdict stays `not_yet`), a watch
-/// request still opens the pre-filled form: code alone fills what it reads.
-#[test]
-fn with_no_model_a_watch_request_opens_the_pre_filled_form() {
-    let (_dir, state) = crate::features::bot::tests::state();
-    let turn = crate::features::bot::tests::ask(&state, "Let me know when api finishes.");
-    assert_eq!(turn.outcome, BotOutcome::WatchDraft);
-    assert!(
-        matches!(turn.watch_draft, Some(WatchDrafted::Prefilled { .. })),
-        "{:?}",
-        turn.watch_draft
-    );
-    let storage = state.storage.lock().unwrap();
-    assert_eq!(crate::features::bot::commands::kept_watches(&storage), 0);
-}
-
-/// "When did api finish?" is a question, never a watch.
-#[test]
-fn a_question_about_the_past_is_no_watch() {
-    for q in [
-        "Tell me when did api finish?",
-        "Let me know when was the web session started",
-        "Sag mir, wann hat api geendet?",
-    ] {
-        assert!(asks_when_it_happened(q), "{q}");
-    }
-    for q in ["Tell me when api finishes", "Sag mir, wenn api fertig ist"] {
-        assert!(!asks_when_it_happened(q), "{q}");
-    }
-}
-
 fn prefill_with(left: Vec<PrefillField>, why: PrefillWhy, asked: Option<&str>) -> WatchPrefill {
     WatchPrefill {
         draft: crate::features::watches::commands::WatchDraftInfo {
@@ -315,6 +284,31 @@ fn rw1_world() -> World {
     ])
 }
 
+/// What the loop's watch draft opens on `scope`'s session (the record the
+/// model chose), over the user's own words of `asked` (never a post's).
+fn drafted(
+    state: &Arc<AppState>,
+    world: &World,
+    asked: &str,
+    scope: Option<&BotScope>,
+) -> Option<WatchDrafted> {
+    drafted_with(
+        &NoModel,
+        state,
+        world,
+        crate::features::bot::question::after_post(asked),
+        card_on(state),
+        chip_target(scope).as_ref(),
+    )
+}
+
+/// `scope`'s session as a watch target.
+fn chip_target(scope: Option<&BotScope>) -> Option<WatchTarget> {
+    scope
+        .filter(|s| s.kind == BotScopeKind::Session)
+        .map(|s| WatchTarget::Session(s.id.clone()))
+}
+
 fn chip(kind: BotScopeKind, id: &str, name: &str) -> BotScope {
     BotScope {
         kind,
@@ -356,13 +350,15 @@ fn a_post_scoped_watch_takes_its_target_from_the_chip_never_the_post() {
             .schedules
             .install(crate::features::schedule::handlers())
     );
-    let remind = drafted(
+    let remind = reminder_about(
         &state,
         &rw1_world(),
-        "About this post: \u{201c}Claude Code CLI finished in api.\u{201d} remind me in an hour",
-        Some(&scope),
+        crate::features::bot::question::after_post(
+            "About this post: \u{201c}Claude Code CLI finished in api.\u{201d} remind me in an hour",
+        ),
+        chip_target(Some(&scope)).map(|target| (target, scope.name.clone())),
     );
-    let Some(WatchDrafted::Remind { reminder }) = remind else {
+    let WatchDrafted::Remind { reminder } = remind else {
         unreachable!("{remind:?}")
     };
     assert_eq!(reminder.about, Some(WatchTarget::Session("s-open".into())));
@@ -418,15 +414,51 @@ fn words_naming_another_target_than_the_chip_leave_the_target_with_both() {
 }
 
 /// D-157: Bot's confirm card is on by default and the user's switch alone
-/// turns it off; either way a watch request saves nothing until the
-/// user's click (D-153).
+/// turns it off; either way a watch the loop drafts (its `draft` tool on
+/// the session it found) saves nothing until the user's click (D-153).
 #[test]
 fn the_confirm_card_is_on_by_default_and_saves_nothing_without_a_click() {
-    let (_dir, state) = crate::features::bot::tests::state();
+    use crate::features::bot::fake::{Fake, ScriptStep};
+    let (dir, state) = crate::features::bot::tests::state();
+    crate::features::bot::tests::seed_session(&state, dir.path(), "s-api", "api", "main");
     assert!(card_on(&state), "never touched: on (D-157)");
-    let ask = || crate::features::bot::tests::ask(&state, "Let me know when api finishes.");
+    let ask = || {
+        let fake = Fake::steps(vec![
+            ScriptStep::call(
+                "records",
+                serde_json::json!({"action": "find", "words": "api"}),
+            ),
+            ScriptStep::call(
+                "draft",
+                serde_json::json!({"what": "watch", "ref": "r1", "words": "finishes"}),
+            ),
+            ScriptStep::answer(
+                &[("I drafted a watch on \u{201c}api\u{201d}.", &["r1"])],
+                true,
+            ),
+        ]);
+        crate::features::bot::commands::bot_ask_with(
+            &state,
+            &crate::features::bot::dto::BotAskInput {
+                question: "Let me know when api finishes.".into(),
+                scope: None,
+                again: None,
+                refs: Vec::new(),
+                here: None,
+            },
+            &fake,
+        )
+        .unwrap()
+    };
     let turn = ask();
-    assert_eq!(turn.outcome, BotOutcome::WatchDraft);
+    assert_eq!(turn.outcome, BotOutcome::WatchDraft, "{turn:?}");
+    let Some(WatchDrafted::Prefilled { prefill }) = &turn.watch_draft else {
+        unreachable!("{:?}", turn.watch_draft)
+    };
+    assert_eq!(
+        prefill.draft.targets,
+        vec![WatchTarget::Session("s-api".into())]
+    );
     {
         let storage = state.storage.lock().unwrap();
         assert_eq!(crate::features::bot::commands::kept_watches(&storage), 0);

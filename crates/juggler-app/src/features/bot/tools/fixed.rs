@@ -1,0 +1,463 @@
+//! 0.5.6 (`docs/design/bot-north-star.md` §4, the coordinator's ruling):
+//! **one fixed, small tool set on every step**, whatever the question
+//! says. Code never chooses which tools exist by the question's words
+//! (the old `asked::routes`); the model chooses, and the arguments name
+//! what to read. Each tool here is a thin front over the reads that were
+//! already built and checked (`records`, `count`, `session_turns`, …), so
+//! the checks, refs and rows stay theirs.
+//!
+//! | Tool | What it reads |
+//! |---|---|
+//! | `records` | counts, finds and opens the user's records; usage, settings, status, history, a pool's messages |
+//! | `world` | what Bot knows and was told (memories, facts, rules), by relevance; "Remember …" |
+//! | `draft` | a watch, a reminder or a report setting for the user's confirm (their own words only) |
+//!
+//! `about_bot` and `guide` are their own tools ([`super::about`],
+//! [`super::guide`]).
+
+use serde::Deserialize;
+use serde_json::{Value, json};
+
+use crate::features::ai::tools::{
+    AgentTool, Cost, RefKind, ToolCx, ToolError, ToolOutput, ToolSpec, shape,
+};
+
+/// What `records` may do.
+pub const ACTIONS: [&str; 11] = [
+    "count",
+    "find",
+    "open",
+    "out_of_usage",
+    "near_limit",
+    "resets",
+    "most_room",
+    "settings",
+    "status",
+    "history",
+    "messages",
+];
+
+/// The kinds `records` reads (the kind registry's words, `count`'s).
+pub const KINDS: [&str; 18] = [
+    "records",
+    "sessions",
+    "tasks",
+    "accounts",
+    "apps",
+    "projects",
+    "pools",
+    "watches",
+    "reminders",
+    "moves",
+    "processes",
+    "macs",
+    "subagents",
+    "ports",
+    "signins",
+    "notifications",
+    "caps",
+    "prs",
+];
+
+/// The states `records` narrows by.
+pub const STATES: [&str; 12] = [
+    "any",
+    "needs_you",
+    "open",
+    "waiting_on_you",
+    "asks_you",
+    "working",
+    "stuck",
+    "blocked",
+    "failed",
+    "finished",
+    "in_review",
+    "idle",
+];
+
+/// `records`' arguments.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct RecordsArgs {
+    /// One of [`ACTIONS`].
+    pub action: String,
+    /// One of [`KINDS`].
+    pub kind: String,
+    /// One of [`STATES`].
+    pub state: String,
+    /// Words to match, or an area (settings, status, history).
+    pub words: String,
+    /// A record's handle (r1, @1), or blank.
+    #[serde(rename = "ref")]
+    pub handle: String,
+}
+
+impl Default for RecordsArgs {
+    fn default() -> Self {
+        Self {
+            action: "find".to_owned(),
+            kind: "records".to_owned(),
+            state: "any".to_owned(),
+            words: String::new(),
+            handle: String::new(),
+        }
+    }
+}
+
+const RECORDS: ToolSpec = ToolSpec::read(
+    "records",
+    "Read the user's records: count or find a kind, open one by its handle (a session's last turns, a post, a pool's messages), accounts' usage, settings, status or history.",
+    || {
+        shape::object(
+            "Records",
+            &[
+                ("action", "What to do.", shape::one_of("Action", &ACTIONS)),
+                ("kind", "Which kind.", shape::one_of("Kind", &KINDS)),
+                (
+                    "state",
+                    "Which state, or any; needs_you: what needs the user.",
+                    shape::one_of("State", &STATES),
+                ),
+                (
+                    "words",
+                    "Words to match, or the area of settings, status or history; else blank.",
+                    shape::text(),
+                ),
+                (
+                    "ref",
+                    "A record's handle (r1, @1) to open; else blank.",
+                    shape::text(),
+                ),
+            ],
+        )
+    },
+    Cost::Cheap,
+    400,
+);
+
+/// `records`.
+pub struct Records;
+
+/// The search's kind for `kind` (none: a kind only counted and named).
+fn row_kind(kind: &str) -> Option<&'static str> {
+    Some(match kind {
+        "sessions" => "session",
+        "tasks" => "task",
+        "accounts" => "account",
+        "pools" => "pool",
+        "projects" => "project",
+        "apps" => "app",
+        _ => return None,
+    })
+}
+
+/// The search's state for `state` (none: any).
+fn row_state(state: &str) -> Option<&'static str> {
+    Some(match state {
+        "needs_you" => "needs_you",
+        "asks_you" | "waiting_on_you" => "asks_you",
+        "working" => "working",
+        "stuck" => "stuck",
+        "blocked" => "blocked",
+        "failed" => "failed",
+        "finished" => "finished",
+        "in_review" => "in_review",
+        "idle" => "idle",
+        _ => return None,
+    })
+}
+
+fn bad(field: &str, why: &'static str) -> ToolError {
+    ToolError::BadArgs {
+        field: field.to_owned(),
+        why,
+    }
+}
+
+impl Records {
+    fn open(args: &RecordsArgs, cx: &ToolCx<'_>) -> Result<ToolOutput, ToolError> {
+        let handle = args.handle.trim();
+        if handle.is_empty() {
+            return Err(bad("ref", "open needs a record's handle"));
+        }
+        let kind = cx.resolve(handle)?.kind;
+        match kind {
+            RefKind::Session => super::more::SessionTurns.call(&json!({ "ref": handle }), cx),
+            RefKind::FeedItem => super::feed::FeedItem.call(&json!({ "ref": handle }), cx),
+            RefKind::Pool => {
+                super::pool_messages::PoolMessages.call(&json!({ "pool": handle }), cx)
+            }
+            _ => super::records::GetRecord.call(&json!({ "ref": handle }), cx),
+        }
+    }
+
+    fn find(args: &RecordsArgs, cx: &ToolCx<'_>) -> Result<ToolOutput, ToolError> {
+        let Some(kind) = row_kind(&args.kind).or_else(|| (args.kind == "records").then_some(""))
+        else {
+            // A kind only counted and named (watches, processes, …): its
+            // count names them.
+            return Self::count(args, cx);
+        };
+        let mut search = json!({
+            "query": args.words.trim(),
+            "limit": 8,
+        });
+        if !kind.is_empty() {
+            search["kinds"] = json!([kind]);
+        }
+        if let Some(state) = row_state(&args.state) {
+            search["state"] = json!(state);
+        }
+        super::records::SearchRecords.call(&search, cx)
+    }
+
+    fn count(args: &RecordsArgs, cx: &ToolCx<'_>) -> Result<ToolOutput, ToolError> {
+        if args.state == "needs_you" && (args.kind == "records" || row_kind(&args.kind).is_some()) {
+            // What needs the user is a search across states; its total is
+            // the count.
+            return Self::find(args, cx);
+        }
+        let state = if args.state.is_empty() {
+            "any"
+        } else {
+            args.state.as_str()
+        };
+        super::count::CountTool.call(&json!({ "of": args.kind, "state": state }), cx)
+    }
+
+    fn usage(ask: &str, args: &RecordsArgs, cx: &ToolCx<'_>) -> Result<ToolOutput, ToolError> {
+        super::facts::AccountUsage.call(&usage_of(ask, &args.handle), cx)
+    }
+}
+
+fn usage_of(ask: &str, handle: &str) -> Value {
+    json!({ "account": handle.trim(), "ask": ask })
+}
+
+/// `account_usage`'s arguments for a `records` call that reads usage
+/// (none for any other call): the loop keeps that read's verdict, so an
+/// answer about Accounts is checked against it (D-160).
+#[must_use]
+pub fn usage_args(args: &Value) -> Option<Value> {
+    let ask = match args.get("action")?.as_str()? {
+        "out_of_usage" => "out",
+        "near_limit" => "near",
+        "resets" => "resets",
+        "most_room" => "most_room",
+        _ => return None,
+    };
+    Some(usage_of(
+        ask,
+        args.get("ref").and_then(Value::as_str).unwrap_or(""),
+    ))
+}
+
+impl AgentTool for Records {
+    fn spec(&self) -> &ToolSpec {
+        &RECORDS
+    }
+
+    fn call(&self, args: &Value, cx: &ToolCx<'_>) -> Result<ToolOutput, ToolError> {
+        let args: RecordsArgs = if args.is_null() {
+            RecordsArgs::default()
+        } else {
+            serde_json::from_value(args.clone())
+                .map_err(|e| crate::features::ai::tools::bad_args(&e))?
+        };
+        if !KINDS.contains(&args.kind.as_str()) {
+            return Err(bad("kind", "one of the kinds"));
+        }
+        match args.action.as_str() {
+            "count" => Self::count(&args, cx),
+            "find" => Self::find(&args, cx),
+            "open" => Self::open(&args, cx),
+            "out_of_usage" => Self::usage("out", &args, cx),
+            "near_limit" => Self::usage("near", &args, cx),
+            "resets" => Self::usage("resets", &args, cx),
+            "most_room" => Self::usage("most_room", &args, cx),
+            "settings" => super::settings::SettingsRead.call(&json!({ "area": args.words.trim() }), cx),
+            "status" => super::status::StatusRead.call(&json!({ "area": args.words.trim() }), cx),
+            "history" => super::feed::History.call(&json!({ "about": args.handle.trim() }), cx),
+            "messages" => super::pool_messages::PoolMessages
+                .call(&json!({ "pool": if args.handle.trim().is_empty() { args.words.trim() } else { args.handle.trim() } }), cx),
+            _ => Err(bad("action", "one of the actions")),
+        }
+    }
+}
+
+/// `world`'s arguments.
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct WorldArgs {
+    /// `recall` or `remember`.
+    pub action: String,
+    /// What to recall, or what to remember in the user's own words.
+    pub words: String,
+    /// A record's handle it is about, or blank.
+    #[serde(rename = "ref")]
+    pub handle: String,
+}
+
+const WORLD: ToolSpec = ToolSpec::read(
+    "world",
+    "What Bot knows beyond the records: memories the user gave, what Bot learned, facts and rules, by relevance; or remember what the user asks you to, in their own words.",
+    || {
+        shape::object(
+            "World",
+            &[
+                (
+                    "action",
+                    "recall, or remember (only when the user asks you to remember).",
+                    shape::one_of("WorldAction", &["recall", "remember"]),
+                ),
+                (
+                    "words",
+                    "What to recall, or the user's words to remember.",
+                    shape::text(),
+                ),
+                (
+                    "ref",
+                    "A record's handle it is about, or blank.",
+                    shape::text(),
+                ),
+            ],
+        )
+    },
+    Cost::Cheap,
+    320,
+);
+
+/// `world`.
+pub struct World;
+
+impl AgentTool for World {
+    fn spec(&self) -> &ToolSpec {
+        &WORLD
+    }
+
+    fn call(&self, args: &Value, cx: &ToolCx<'_>) -> Result<ToolOutput, ToolError> {
+        let args: WorldArgs = if args.is_null() {
+            WorldArgs::default()
+        } else {
+            serde_json::from_value(args.clone())
+                .map_err(|e| crate::features::ai::tools::bad_args(&e))?
+        };
+        // The user's own words only (`remember` refuses a model's).
+        if args.action == "remember" {
+            return super::more::Remember.call(
+                &json!({ "text": args.words.trim(), "about": args.handle.trim() }),
+                cx,
+            );
+        }
+        let mut out = super::more::WorldTool.call(
+            &json!({ "query": args.words.trim(), "about": args.handle.trim() }),
+            cx,
+        )?;
+        // Stated and observed memories by relevance, beside the graph's
+        // nodes (north star §3: memories reach answers).
+        if let Ok(memories) = super::more::MemoryRecall.call(
+            &json!({ "query": args.words.trim(), "about": args.handle.trim() }),
+            cx,
+        ) {
+            out.rows.extend(memories.rows);
+            out.total = out.total.saturating_add(memories.total);
+            if out.verdict.is_none() {
+                out.verdict = memories.verdict;
+            }
+        }
+        Ok(out)
+    }
+}
+
+/// `draft`'s arguments.
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct DraftArgs {
+    /// `watch`, `reminder` or `report`.
+    pub what: String,
+    /// A report's setting to change (`reports::prefs::SLOTS`), or blank.
+    pub slot: String,
+    /// The record it's on (a watch's session), or blank.
+    #[serde(rename = "ref")]
+    pub handle: String,
+    /// What to watch for or to be reminded of, in the user's words.
+    pub words: String,
+    /// When, in the user's words (a reminder).
+    pub when: String,
+}
+
+const DRAFT: ToolSpec = ToolSpec::draft(
+    "draft",
+    "Offer the user a watch on a session, a reminder, or a change to how Bot's reports work; they confirm it on a card. Use the user's own words.",
+    || {
+        let mut slots = vec!["none"];
+        slots.extend(crate::features::reports::prefs::SLOTS);
+        shape::object(
+            "Draft",
+            &[
+                (
+                    "what",
+                    "watch, reminder or report.",
+                    shape::one_of("DraftWhat", &["watch", "reminder", "report"]),
+                ),
+                (
+                    "ref",
+                    "The session's handle (a watch); a report setting's project, App, Account or pool; else blank.",
+                    shape::text(),
+                ),
+                (
+                    "words",
+                    "What to watch for or be reminded of, in the user's words; a report setting's value (short, normal or detailed; a number; 09:00-19:00; 09:00,17:00); else blank.",
+                    shape::text(),
+                ),
+                (
+                    "when",
+                    "When, in the user's words (a reminder); else blank.",
+                    shape::text(),
+                ),
+                (
+                    "slot",
+                    "The report setting to change (a report), else none.",
+                    shape::one_of("ReportSlot", &slots),
+                ),
+            ],
+        )
+    },
+);
+
+/// `draft`.
+pub struct Draft;
+
+impl AgentTool for Draft {
+    fn spec(&self) -> &ToolSpec {
+        &DRAFT
+    }
+
+    fn call(&self, args: &Value, cx: &ToolCx<'_>) -> Result<ToolOutput, ToolError> {
+        let args: DraftArgs = if args.is_null() {
+            DraftArgs::default()
+        } else {
+            serde_json::from_value(args.clone())
+                .map_err(|e| crate::features::ai::tools::bad_args(&e))?
+        };
+        match args.what.as_str() {
+            "watch" => super::more::DraftWatch.call(
+                &json!({ "target": args.handle.trim(), "condition": args.words.trim() }),
+                cx,
+            ),
+            "reminder" => super::more::DraftReminder.call(
+                &json!({ "when_words": args.when.trim(), "about": args.handle.trim(), "what": args.words.trim() }),
+                cx,
+            ),
+            "report" => super::report_draft::DraftReportPrefs.call(
+                &json!({ "slot": args.slot.trim(), "subject": args.handle.trim(), "value": args.words.trim() }),
+                cx,
+            ),
+            _ => Err(bad("what", "watch, reminder or report")),
+        }
+    }
+}
+
+/// The fixed set's names, in the order a step offers them (the read
+/// tools, then the Draft tools where drafts may be offered).
+pub const FIXED: [&str; 5] = ["records", "world", "about_bot", "guide", "draft"];

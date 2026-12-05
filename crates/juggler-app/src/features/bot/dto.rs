@@ -125,7 +125,10 @@ pub struct BotTally {
 /// these, never from text), its name, its state and AI Juggler's facts.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, ts_rs::TS)]
 #[ts(export, export_to = "../../../ui/src/types/generated/")]
-#[allow(clippy::struct_excessive_bools)] // wire DTO: each flag is its own fact a row shows
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "wire DTO: each flag is its own fact a row shows"
+)]
 pub struct BotRowInfo {
     /// What it is.
     pub kind: BotRowKind,
@@ -903,4 +906,32 @@ pub struct BotAskInput {
     #[serde(default)]
     #[ts(optional = nullable)]
     pub again: Option<String>,
+    /// 0.5.6: where the user asked from (north star §2): data Bot reads
+    /// first, never a limit on what it reads.
+    #[serde(default)]
+    #[ts(optional = nullable)]
+    pub here: Option<BotHere>,
+}
+
+/// 0.5.6 (`docs/design/bot-north-star.md` §2): the screen a question was
+/// asked from. Bot reads it first and says things as that screen shows
+/// them; it never narrows what Bot may read.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, ts_rs::TS)]
+#[ts(export, export_to = "../../../ui/src/types/generated/")]
+pub struct BotHere {
+    /// The screen, as the app names it ("Home", "Pools", "Pool", …).
+    pub screen: String,
+    /// Its filter or view, in the words the screen shows ("Bot reports").
+    #[serde(default)]
+    #[ts(optional = nullable)]
+    pub filter: Option<String>,
+    /// The record the screen is about (a pool's page, a session's).
+    #[serde(default)]
+    #[ts(optional = nullable)]
+    pub about: Option<BotRef>,
+    /// The records it shows, in its order, at most
+    /// [`super::agent::given::HERE_MAX`] (more are dropped).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<BotRef>>", optional)]
+    pub visible: Vec<BotRef>,
 }

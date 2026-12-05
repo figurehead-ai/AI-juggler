@@ -313,6 +313,7 @@ fn ask(state: &Arc<AppState>, question: &str) -> crate::features::bot::dto::BotT
             scope: None,
             again: None,
             refs: Vec::new(),
+            here: None,
         },
         &crate::features::bot::fake::Fake::new(),
     )
@@ -345,6 +346,7 @@ fn agent11(state: &Arc<AppState>, world: &World) -> super::assemble::WorldContex
             rows: &[world.sessions[1].clone()],
             topic: None,
             recent: &[],
+            observed: false,
         },
     )
 }
@@ -442,6 +444,7 @@ fn a_topics_context_seeds_from_its_own_turns() {
                 rows: &[],
                 topic: Some(topic),
                 recent: &[],
+                observed: false,
             },
         )
         .text
@@ -453,31 +456,41 @@ fn a_topics_context_seeds_from_its_own_turns() {
     assert!(b.contains("docs site") && !b.contains("cart review"), "{b}");
 }
 
-/// Bot's breakdown (AJ-E3825 R9) is built on the world model: its part of
-/// the context, what went in and why, and the memories by kind, once each.
+/// 0.5.6: the world model reaches the loop's answers: a note said in Bot
+/// is what the `world` tool recalls by the question's words, kept on the
+/// run's step (its records counted).
 #[test]
-fn bots_breakdown_shows_what_the_world_model_put_in() {
+fn the_loops_world_tool_recalls_a_note_said_in_bot() {
+    use crate::features::bot::fake::{Fake, ScriptStep};
     let (_dir, state) = state();
     ask(&state, "remember the release goes out on fridays");
-    let turn = ask(&state, "when does the release go out");
-    let details = turn.details.unwrap();
-    let world_part = details
-        .context
-        .parts
+    let fake = Fake::steps(vec![
+        ScriptStep::call(
+            "world",
+            serde_json::json!({"action": "recall", "words": "release"}),
+        ),
+        ScriptStep::answer(&[("8.", &[])], false),
+    ]);
+    let turn = crate::features::bot::commands::bot_ask_with(
+        &state,
+        &crate::features::bot::dto::BotAskInput {
+            question: "when does the release go out".into(),
+            scope: None,
+            again: None,
+            refs: Vec::new(),
+            here: None,
+        },
+        &fake,
+    )
+    .unwrap();
+    let run = turn.looked.run.clone().unwrap();
+    let storage = state.storage.lock().unwrap();
+    let steps = storage.bot_jobs().steps(&run, 0, 100).unwrap();
+    let world = steps
         .iter()
-        .find(|p| p.part == crate::features::bot::dto::BotContextPart::World)
+        .find(|s| s.tool.as_deref() == Some("world"))
         .unwrap();
-    assert!(world_part.tokens.n > 0);
-    assert!(
-        details
-            .world
-            .iter()
-            .any(|w| w.memory && w.why == "matches your words"),
-        "{:?}",
-        details.world
-    );
-    let notes = details.memory.iter().find(|m| m.kind == "notes").unwrap();
-    assert_eq!(notes.n, 1);
+    assert!(world.count.unwrap_or(0) >= 1, "{world:?}");
 }
 
 /// ADR-0038 §6's permanent check: 27 canaries planted in every place a

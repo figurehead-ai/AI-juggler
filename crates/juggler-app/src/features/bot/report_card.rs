@@ -40,21 +40,6 @@ pub fn said(labels: &[String]) -> String {
     format!("Here's the {change}, {named}, so you can check it. Nothing changes until you save it.")
 }
 
-/// A turn whose reply is the card's sentence, written by code (no model
-/// step: the card says what it changes).
-#[must_use]
-pub fn answered(labels: &[String], model: &dyn super::model::BotModel) -> super::answer::Answer {
-    super::answer::Answer {
-        outcome: Some(super::dto::BotOutcome::General),
-        general: Some(super::dto::BotGeneral {
-            text: said(labels),
-            model_name: model.status().model_name.unwrap_or_default(),
-            off_topic: false,
-        }),
-        ..super::answer::Answer::default()
-    }
-}
-
 /// What an observed preference (`observed:<kind>:<id>:<group>`) says, as a
 /// stated one would: a group read closely or skipped as more or less of
 /// it; a project, App, Account or pool followed as reports only about it;

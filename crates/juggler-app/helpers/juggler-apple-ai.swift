@@ -18,7 +18,7 @@
 //   in:  {"id":<int>,"op":"respond","instructions":<text>,"prompt":<text>,"max_tokens":<int>,"schema":<shape>?,
 //         "tools":[{"name":<text>,"description":<text>,"schema":<object shape>}]?}
 //   out: {"id":<int>,"text":<text>,"finish":"stop"|"length"|"calls","calls":[{"name","arguments":<object>}]?,
-//         "error":null|"refused"|"too_long"|"unavailable"|"failed"}
+//         "error":null|"refused"|"too_long"|"unavailable"|"busy"|"failed"}
 //     With "tools" (protocol 3) the framework's own tool selection and argument decoding choose the calls, and the step
 //     ends at them: each offered tool's `call` records its call and throws a step-end marker, so the session's own loop
 //     is cut there ("finish":"calls", every call recorded before the marker surfaced). The helper never runs a tool: the
@@ -199,7 +199,7 @@ func offeredTools(_ request: [String: Any], _ box: CallBox) throws -> [OfferedTo
 }
 
 @available(macOS 26.0, *)
-func generate(_ request: [String: Any], permissive: Bool) async throws -> (String, String, [[String: Any]]) {
+func generate(_ request: [String: Any], permissive: Bool, resample: Bool = false) async throws -> (String, String, [[String: Any]]) {
     let model = permissive ? SystemLanguageModel(guardrails: .permissiveContentTransformations) : SystemLanguageModel.default
     let box = CallBox()
     let tools = try offeredTools(request, box)
@@ -208,7 +208,9 @@ func generate(_ request: [String: Any], permissive: Bool) async throws -> (Strin
     // Built against both SDKs: FoundationModels 2.x (macOS 27's SDK) calls it `samplingMode:`, 1.x (macOS 26's, which
     // CI's runners build with) `sampling:`. The same greedy sampling either way, and either build runs on macOS 26.
     // D-149: a job's retry samples, seeded, so a rejected draft isn't written again word for word.
-    let sampled = request["sampling"] as? [String: Any]
+    // 0.5.6: a greedy step whose output can't be completed into JSON is asked once more sampled (seeded), so the
+    // same dead end isn't decoded again.
+    let sampled = request["sampling"] as? [String: Any] ?? (resample ? ["temperature_milli": 700, "seed": 7] as [String: Any] : nil)
     let heat = Double(min(max(sampled?["temperature_milli"] as? Int ?? 0, 0), 2000)) / 1000
     let seed = UInt64(max(sampled?["seed"] as? Int ?? 0, 0))
     #if canImport(FoundationModels, _version: 2.0)
@@ -263,6 +265,9 @@ func word(_ error: Error) -> (String, Bool) {
         case .exceededContextWindowSize: return ("too_long", false)
         case .decodingFailure: return ("length", false)
         case .assetsUnavailable: return ("unavailable", false)
+        // 0.5.6: the framework's rate limit (a run of quick steps) is a
+        // wait, not a failure: one retry after a pause, then "busy".
+        case .rateLimited, .concurrentRequests: return ("busy", true)
         default: return ("failed", false)
         }
     }
@@ -272,9 +277,12 @@ func word(_ error: Error) -> (String, Bool) {
 @available(macOS 26.0, *)
 func answer(_ request: [String: Any]) async -> [String: Any] {
     var reply: [String: Any] = ["id": request["id"] ?? NSNull(), "text": "", "finish": "stop", "error": NSNull()]
-    for permissive in [false, true] {
+    var attempts: [(Bool, Bool)] = [(false, false), (true, false)]
+    var resampled = false
+    while !attempts.isEmpty {
+        let (permissive, resample) = attempts.removeFirst()
         do {
-            let (text, ended, calls) = try await generate(request, permissive: permissive)
+            let (text, ended, calls) = try await generate(request, permissive: permissive, resample: resample)
             reply["text"] = text
             reply["finish"] = ended
             if !calls.isEmpty { reply["calls"] = calls }
@@ -288,7 +296,17 @@ func answer(_ request: [String: Any]) async -> [String: Any] {
                 return reply
             }
             reply["error"] = what
+            // 0.5.6: the framework's own words for an unmapped error, for the app's log only (never shown).
+            if what == "failed" { reply["detail"] = String(String(describing: error).prefix(300)) }
+            // 0.5.6: a greedy step that failed (its output couldn't be completed into JSON) is asked once more,
+            // sampled; then it fails as before.
+            if what == "failed" && !resampled && request["sampling"] == nil {
+                resampled = true
+                attempts.insert((permissive, true), at: 0)
+                continue
+            }
             if !retry { return reply }
+            if what == "busy" { try? await Task.sleep(nanoseconds: 2_000_000_000) }
         }
     }
     return reply

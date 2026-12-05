@@ -147,8 +147,8 @@ function BotRow({ row, now, find, onWatch, alias }: { row: BotRowInfo; now: numb
 }
 
 /** The rows a list shows first; "Show all" pages the rest by `ROWS_PAGE`. */
-export const ROWS_FIRST = 5;
-export const ROWS_PAGE = 20;
+const ROWS_FIRST = 5;
+const ROWS_PAGE = 20;
 
 type RowsProps = { rows: readonly BotRowInfo[]; now: number; find?: string; onWatch?: (row: BotRowInfo) => void; label: string; aliases?: ReadonlyMap<string, string> };
 

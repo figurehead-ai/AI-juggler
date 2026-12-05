@@ -403,7 +403,7 @@ pub(crate) fn missing(cell: &Cell, text: &str, read: &str) -> Vec<String> {
                 .map(|t| format!("says {t:?}")),
         );
     }
-    if german(cell) && !super::general::in_german(text) {
+    if german(cell) && !super::gate_words::in_german(text) {
         out.push("not in German".to_owned());
     }
     // J22's second read (the coordinator): a record's id is never said
@@ -435,7 +435,7 @@ pub(crate) fn missing(cell: &Cell, text: &str, read: &str) -> Vec<String> {
 pub(crate) fn unread(text: &str, read: &str, quotes: bool) -> Vec<String> {
     let lower = text.to_lowercase().replace('\u{2019}', "'");
     let mut out = Vec::new();
-    if super::general::names_unnamed(text) {
+    if super::gate_words::names_unnamed(text) {
         out.push("speaks of a record it doesn't name".to_owned());
     }
     if quotes && !read.is_empty() {
@@ -477,39 +477,6 @@ mod tests {
         let cells = super::super::matrix::cells();
         assert!(cells.len() >= 185, "{}", cells.len());
         assert_eq!(without_facts(&cells), Vec::<String>::new());
-    }
-
-    /// Code's which, when and find answers over the seeded records say
-    /// each cell's facts (no model: these are code's sentences).
-    #[test]
-    fn codes_which_when_and_find_say_the_facts() {
-        let (dir, state) = super::super::real_model_tests::count_state();
-        crate::features::subagents::count::tick(&state);
-        super::super::capability_fixture::seed(&state, dir.path());
-        let world = crate::features::bot::world::gather(&state).unwrap();
-        let mut fails = Vec::new();
-        for cell in super::super::matrix::cells() {
-            if !matches!(cell.qtype, "which" | "when" | "find") || german(&cell) {
-                continue;
-            }
-            let mut seen = world.clone();
-            if let Some(of) = super::super::direct::listed_asked(&cell.question) {
-                seen.listed = crate::features::bot::world::listed(&state, of);
-            }
-            let lang = super::super::dto::BotLang::En;
-            let said = super::super::direct::when_last(&cell.question, &seen, lang)
-                .or_else(|| super::super::direct::find_named(&cell.question, &seen, lang));
-            let Some(said) = said else {
-                // Not code's (a notification centre's "latest", a model's).
-                continue;
-            };
-            let missed = missing(&cell, &said.sentence, "");
-            if !missed.is_empty() {
-                fails.push(format!("{}: {:?} {missed:?}", cell.question, said.sentence));
-            }
-        }
-        *crate::features::port::LISTENERS_FOR_TEST.lock().unwrap() = None;
-        assert!(fails.is_empty(), "{}", fails.join("\n"));
     }
 
     /// The coordinator's reads, each scored as they read them by hand.

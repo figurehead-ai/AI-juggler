@@ -12,6 +12,10 @@ use crate::features::ai::tools::{
     Cost, Quoted, StepLine, ToolCx, ToolError, ToolOutput, ToolSpec, TypedTool, line_quote, shape,
 };
 
+/// The most characters of one quoted passage a step is shown at once:
+/// an excerpt keeps its matching passage within them.
+pub(crate) const EXTRA_WORDS: usize = 600;
+
 /// The guide's pages, by name, as this version ships them.
 pub const PAGES: &[(&str, &str)] = &[
     (
@@ -300,7 +304,7 @@ fn terms(text: &str) -> Vec<String> {
 
 /// At most [`SECTION_CHARS`] of `section` for `query`: from its start,
 /// or, when the passage that says the most of the question ends past
-/// what the planned writer reads of it (Usage's "Monthly caps", the
+/// what the model reads of it (Usage's "Monthly caps", the
 /// feed's "Commits and pull requests"), its heading's line and the text
 /// from that passage on.
 #[must_use]
@@ -336,13 +340,13 @@ pub fn excerpt(section: &Section, query: &str) -> String {
             best = (score, from, to);
         }
     }
-    // The start holds that passage whole where the planned writer reads
+    // The start holds that passage whole where the model reads
     // (its first `EXTRA_WORDS` characters): kept as it is.
     let (score, from, to) = best;
     let read = section
         .text
         .char_indices()
-        .nth(crate::features::bot::planned::EXTRA_WORDS)
+        .nth(EXTRA_WORDS)
         .map_or(section.text.len(), |(at, _)| at);
     if score == 0 || to <= read {
         return start;
@@ -461,29 +465,6 @@ pub fn search(query: &str, n: usize) -> Vec<Section> {
         .take(n)
         .filter_map(|(_, i)| all.get(i).cloned())
         .collect()
-}
-
-/// Whether a question asks how to do something (the `guide` is routed
-/// in for it, J22 §3.3).
-#[must_use]
-pub fn asks_how(question: &str) -> bool {
-    let lower = question.trim().to_lowercase();
-    [
-        "how do i ",
-        "how can i ",
-        "how to ",
-        "how does ",
-        "where do i ",
-        "where can i ",
-        "can i ",
-        "what is a ",
-        "wie kann ich ",
-        "wie mache ich ",
-        "wo finde ich ",
-        "was ist ein ",
-    ]
-    .iter()
-    .any(|cue| lower.starts_with(cue))
 }
 
 /// `guide`'s arguments.
@@ -636,10 +617,7 @@ mod tests {
         ] {
             let found = search(query, SECTIONS);
             let first = found.first().unwrap();
-            let read: String = excerpt(first, query)
-                .chars()
-                .take(crate::features::bot::planned::EXTRA_WORDS)
-                .collect();
+            let read: String = excerpt(first, query).chars().take(EXTRA_WORDS).collect();
             assert!(read.contains(said), "{query}: {read}");
             assert!(excerpt(first, query).chars().count() <= SECTION_CHARS);
         }
@@ -690,25 +668,6 @@ mod tests {
                 (page, heading),
                 "{query}"
             );
-        }
-    }
-
-    /// Only a how-to question routes the guide in.
-    #[test]
-    fn only_a_how_to_asks_the_guide() {
-        for how in [
-            "How do I create a pool?",
-            "how can I set a reminder",
-            "Wie kann ich einen Pool anlegen?",
-        ] {
-            assert!(asks_how(how), "{how}");
-        }
-        for not in [
-            "what are my sessions",
-            "what is api doing",
-            "How many pools are there?",
-        ] {
-            assert!(!asks_how(not), "{not}");
         }
     }
 }

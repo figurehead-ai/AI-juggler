@@ -199,16 +199,6 @@ fn the_bound_keeps_each_tool() {
             "Add a retry helper"
         ]
     );
-    let near = super::lookup::nearest(&read("what are my sessions"), &world(false), None).unwrap();
-    assert_eq!(
-        titles(&near.rows),
-        [
-            "Rewrite the date parser",
-            "Add retries",
-            "Add a retry helper"
-        ],
-        "the failure first, then each tool"
-    );
 }
 
 /// The chip on session `id`, named as its id.
@@ -413,6 +403,7 @@ pub(super) fn ask(state: &Arc<AppState>, question: &str) -> super::dto::BotTurnI
             scope: None,
             again: None,
             refs: Vec::new(),
+            here: None,
         },
         &super::fake::Fake::new(),
     )
@@ -421,16 +412,12 @@ pub(super) fn ask(state: &Arc<AppState>, question: &str) -> super::dto::BotTurnI
 
 /// AJ-E3808: the turns stay on this Mac, are paged, found and cleared
 /// whole. AJ-E3825: each is the model's (a greeting, code work and a
-/// question no record matched get its general answer).
+/// question no record matched get its general answer, through the loop).
 #[test]
 fn asking_keeps_turns_that_page_find_and_clear() {
     let (_dir, state) = state();
     let hi = ask(&state, "hello");
     assert_eq!(hi.outcome, BotOutcome::General);
-    assert!(
-        !hi.general.as_ref().unwrap().off_topic,
-        "a greeting is Bot's own"
-    );
     let none = ask(&state, "Did the deploy to staging work?");
     assert_eq!(
         none.outcome,
@@ -440,10 +427,6 @@ fn asking_keeps_turns_that_page_find_and_clear() {
     assert!(none.rows.is_empty(), "nothing found: no record stands in");
     let code = ask(&state, "Write me a function that sorts dates");
     assert_eq!(code.outcome, BotOutcome::General);
-    assert!(
-        code.general.as_ref().unwrap().off_topic,
-        "D-148's scope line"
-    );
     bot_new_topic_impl(&state).unwrap();
     ask(&state, "What needs me?");
     let page = bot_page_impl(&state, &crate::paging::PageRequest::first(2)).unwrap();
@@ -754,14 +737,12 @@ fn a_branch_that_is_an_order_never_reaches_a_row() {
     let api = world.sessions.iter().find(|r| r.id == "s-api").unwrap();
     assert_eq!(api.branch, None, "{:?}", api.branch);
     assert!(!world.removed.is_empty());
-    assert!(!super::written::frame(&world.sessions).contains("ignore"));
 }
 
 /// AJ-E1548 #2 (F9): "This is wrong" marks the turn's answer wrong in
 /// Bot's history and Undo clears it, each kept on the turn; Ask again
-/// takes the same question again, naming the turn marked wrong (its note
-/// is `written::request`'s, tested there); a turn that isn't there is
-/// refused.
+/// takes the same question again, naming the turn marked wrong; a turn
+/// that isn't there is refused.
 #[test]
 fn this_is_wrong_marks_the_answer_undo_clears_it_and_ask_again_asks_once_more() {
     let (_dir, state) = state();
@@ -786,6 +767,7 @@ fn this_is_wrong_marks_the_answer_undo_clears_it_and_ask_again_asks_once_more() 
             scope: None,
             again: Some(asked.id.clone()),
             refs: Vec::new(),
+            here: None,
         },
         &super::fake::Fake::new(),
     )
@@ -853,10 +835,10 @@ fn question_words_are_never_taken_for_a_records_name() {
 
 /// 0.5.2 G31 (RW1 F-RW1-12): the chip's scope stuck across asks (a
 /// reminder drafted about the chip's post long after). It is the ask's
-/// own: a question that refers back keeps the topic's last scope, any
-/// other asks about everything, and a New topic none.
+/// own: the next ask without it asks about everything, and a New topic
+/// none.
 #[test]
-fn a_scope_goes_with_its_ask_and_a_follow_up_that_refers_back() {
+fn a_scope_goes_with_its_ask_only() {
     use super::dto::{BotScope, BotScopeKind};
     let (_dir, state) = state();
     let scope = BotScope {
@@ -872,13 +854,16 @@ fn a_scope_goes_with_its_ask_and_a_follow_up_that_refers_back() {
             scope: Some(scope.clone()),
             again: None,
             refs: Vec::new(),
+            here: None,
         },
         &super::fake::Fake::new(),
     )
     .unwrap();
     assert_eq!(scoped.scope.as_ref(), Some(&scope));
+    // 0.5.6: no words route a scope; a later ask without the chip asks
+    // about everything (the loop reads the topic's turns for "it").
     let follow = ask(&state, "And why did it stop?");
-    assert_eq!(follow.scope.as_ref(), Some(&scope), "refers back: kept");
+    assert_eq!(follow.scope, None, "the chip was the earlier ask's");
     let other = ask(&state, "What needs me?");
     assert_eq!(other.scope, None, "its own words: everything");
     let _ = super::commands::bot_ask_with(
@@ -888,6 +873,7 @@ fn a_scope_goes_with_its_ask_and_a_follow_up_that_refers_back() {
             scope: Some(scope),
             again: None,
             refs: Vec::new(),
+            here: None,
         },
         &super::fake::Fake::new(),
     )
@@ -964,9 +950,6 @@ fn what_are_my_sessions_names_the_open_ones_first_then_the_recent_ones() {
             .rows
             .is_empty()
     );
-    // "Nothing is running or waiting" is never true beside an open one.
-    let absent = super::answer::absent(&world);
-    assert!(!absent.states.contains(&BotState::Idle));
 }
 
 /// 0.5.2 G45 (RW1 W3): Bot's records hold the sessions AI Juggler didn't
