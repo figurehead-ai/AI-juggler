@@ -15,9 +15,9 @@
 //! bundle: its bundle id is from the vendor's docs or source (Cursor's,
 //! Kiro's and Antigravity's from their Homebrew casks; OpenCode's from its
 //! build config; Hermes' from its docs) and is to be confirmed on a real
-//! install (AJ-E1612). The Claude app's and the Codex app's rows were
-//! read from installed bundles. Kimi Code publishes no bundle id: its app is known
-//! by its own state folder, `kimi-code-app`.
+//! install (AJ-E1612). The Claude app's, the Codex app's and the `ZCode`
+//! app's rows were read from installed bundles. Kimi Code publishes no
+//! bundle id: its app is known by its own state folder, `kimi-code-app`.
 //!
 //! Nothing here reads inside an app's data folder or its sign-in: the
 //! install folder is only looked at, and sessions are read by each tool's
@@ -83,7 +83,7 @@ mod tests {
     #[test]
     fn the_table_reads_and_every_id_is_once() {
         let apps = all();
-        assert_eq!(apps.len(), 9, "{apps:?}");
+        assert_eq!(apps.len(), 10, "{apps:?}");
         let mut ids: Vec<&str> = apps.iter().map(|app| app.id.as_str()).collect();
         ids.sort_unstable();
         ids.dedup();
@@ -119,6 +119,7 @@ mod tests {
             ("opencode-app", Some("ai.opencode.desktop")),
             ("kimi-code-app", None),
             ("hermes-app", Some("com.nousresearch.hermes")),
+            ("zcode-app", Some("dev.zcode.app")),
         ] {
             assert!(
                 ids.contains(&(id.to_owned(), bundle_id.map(str::to_owned))),
@@ -285,6 +286,21 @@ mod tests {
             cursor.folder_link.as_deref(),
             Some("cursor://file/{folder}")
         );
+    }
+
+    /// 0.5.6: `ZCode`'s own desktop app (bundle id read from an installed
+    /// `Info.plist`), one row, on the engine's default folder.
+    #[test]
+    fn zcode_has_one_desktop_app_found_by_its_bundle_id() {
+        let apps = for_tool("zcode");
+        assert_eq!(apps.len(), 1, "{apps:?}");
+        let zcode = &apps[0];
+        assert_eq!(zcode.id, "zcode-app");
+        assert_eq!(zcode.kind, HostKind::Desktop);
+        assert_eq!(zcode.bundle, "ZCode.app");
+        assert!(zcode.has_bundle_id("dev.zcode.app"));
+        assert_eq!(zcode.default_folder.as_deref(), Some(".zcode"));
+        assert_eq!(zcode.instance_arg, None, "it runs one instance");
     }
 
     #[test]

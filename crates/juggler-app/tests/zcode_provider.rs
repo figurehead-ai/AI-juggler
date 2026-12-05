@@ -100,6 +100,18 @@ fn zcode_is_listed_isolated_and_offers_no_terminal_line() {
     assert_eq!(expert.shell_snippet, None);
 }
 
+/// 0.5.6: a running `ZCode.app` is `ZCode`'s own desktop App (it was listed
+/// as an inactive CLI App): the adapter declares it, so a session the app
+/// runs belongs to it.
+#[test]
+fn its_desktop_app_is_its_own_host() {
+    let registry = juggler_app::state::default_registry();
+    assert_eq!(
+        juggler_app::features::presence::tool_hosts(&registry, ZCODE_ID),
+        ["zcode-app"]
+    );
+}
+
 #[test]
 fn its_sessions_become_projects_and_the_store_is_left_unchanged() {
     let work = tempfile::tempdir().unwrap();

@@ -34,10 +34,9 @@ import { useClosedSections } from "./rail-groups";
 import { buildLines, foldSections, lineHeights, lineKey, shownOrder, VIRTUALISE_AT, type Line } from "../lib/rail-lines";
 import { offsetOf, windowOf } from "../lib/rail-window";
 import { headerActions, keepAliveOf } from "./place-actions";
-import { appPageOfGroup, groupApp, recentOfGroup, groupClosed, openAppSessions, openGroupApp } from "./rail-group-app";
+import { appPageOfGroup, groupApp, groupPage, recentOfGroup, groupClosed, openAppSessions, openGroupApp } from "./rail-group-app";
 import { openApp, useApps, useCliApps } from "../lib/apps";
 import { openAccount } from "../lib/accounts-page";
-import { accountOfProfile, cachedSubscriptions } from "../lib/subscriptions";
 import { renamedPlaces, type RailGroup } from "../lib/rail-places";
 import { dayOf, lensOf, LONG_GROUP, rankOf } from "../lib/rail-order";
 import { useOffRail } from "../lib/rail-shown";
@@ -153,21 +152,15 @@ export function PlaceBoard({ sessions, projects, accounts, snooze, now, selected
   // Account lens, a pool's in the Pool lens); AI Juggler's own place is Home.
   const host = useActionHost();
   const pageOf = (group: RailGroup): (() => void) | undefined => {
-    if (lens === "pool") {
-      const pool = group.poolId;
-      return pool !== null && host.openPool ? () => host.openPool!(pool) : undefined;
-    }
-    // D-62: grouped by App, the App's own page.
-    if (lens === "place" && group.place) {
-      const app = appPageOfGroup(lens, group, places);
-      if (app !== null) return () => openApp(app);
-    }
+    // D-62: grouped by App, the App's own page; by Account, the Account's.
+    const page = groupPage(lens, group, places);
+    if (lens === "pool") return page && host.openPool ? () => host.openPool!(page.id) : undefined;
+    if (page) return () => (page.kind === "app" ? openApp(page.id) : openAccount(page.id));
     const id = group.accountId ?? group.items[0]?.accountId ?? null;
-    // D-62: grouped by Account, the Account's own page.
-    const account = lens === "account" && id !== null ? accountOfProfile(cachedSubscriptions() ?? [], id)?.account_id : null;
-    if (account) return () => openAccount(account);
     return id !== null && host.openAccountById ? () => host.openAccountById!(id) : undefined;
   };
+  // 0.5.6: a header (or an Inactive app) whose page is the one shown is the current one.
+  const isCurrent = (page: string | null | undefined): boolean => selectedId !== null && page === selectedId;
   const knownOf = (group: RailGroup) => groupApp(lens, group, places); // 0.4.1: by key, running or not
   const openPlace = (group: RailGroup) => {
     // A pool's header (and its ⌘ digit) opens the pool's page.
@@ -307,7 +300,7 @@ export function PlaceBoard({ sessions, projects, accounts, snooze, now, selected
             place={lens === "account" || lens === "pool" ? null : group.place}
             label={group.label}
             count={group.items.length}
-            needs={line.needs} level={line.level} probably={line.probably} broken={line.broken} lit={group.items.some((item) => selectedId !== null && selectedId === (item.session?.id ?? item.conversation?.id))} /* D-117 */
+            needs={line.needs} level={line.level} probably={line.probably} broken={line.broken} lit={group.items.some((item) => selectedId !== null && selectedId === (item.session?.id ?? item.conversation?.id))} /* D-117 */ current={isCurrent(groupPage(lens, group, places)?.id)}
             folded={line.folded}
             // Your order and Name remember a fold; Latest activity's is this visit's.
             onToggle={() => (stable ? toggleFold(orderLens, group.key) : toggle(group.key))}
@@ -346,7 +339,7 @@ export function PlaceBoard({ sessions, projects, accounts, snooze, now, selected
       case "all": return <RailAllSessions page={line.group ? appPageOfGroup(lens, line.group, places) : line.idle ? idleAppPage(line.idle) : null} loaded={line.count} onOpen={openAppSessions} />; // 0.4.3 (D-64): its page
       case "idle": {
         const known = line.app.placeId !== null ? (places?.find((place) => place.id === line.app.placeId) ?? null) : null;
-        return <RailIdleApp app={line.app} open={line.open} onToggle={() => toggle(`${line.app.key}#recent`)} now={now} keepAlive={keepAliveOf(known)} roomWork={{ sessions }} />;
+        return <RailIdleApp app={line.app} open={line.open} onToggle={() => toggle(`${line.app.key}#recent`)} now={now} keepAlive={keepAliveOf(known)} roomWork={{ sessions }} current={isCurrent(idleAppPage(line.app))} />;
       }
       case "idle-more":
         return <RailLink onClick={() => toggle("idle#all")} testId="rail-idle-more">{`Show ${line.hidden} more`}</RailLink>;
