@@ -87,7 +87,7 @@ describe("D-118 R10 — the feed's sentences", () => {
   it("says a crash's restart and what a switch carried in the facts line", () => {
     const restart = item({ kind: "restarted" }, { attempt: 1, tries: 3 });
     expect(factsLine(item({ kind: "failed" }), restart)).toBe("AI Juggler restarted it (try 1 of 3)");
-    expect(factsLine(item({ kind: "switch" }, { fidelity: "history, 2 tasks", mechanism: "pack" }))).toBe("carried: history, 2 tasks · by pack");
+    expect(factsLine(item({ kind: "switch" }, { fidelity: "history, 2 tasks", mechanism: "pack" }))).toBe("carried: history, 2 tasks · as a handover");
     expect(factsLine(item({ kind: "finished" }))).toBeNull();
   });
 

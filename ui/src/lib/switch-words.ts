@@ -76,7 +76,7 @@ const MECHANISM_WORDS: Record<string, string> = {
   "native-resume": "resumed in place",
   transplant: "copied as is",
   replay: "retold from the start",
-  pack: "by pack",
+  pack: "as a handover",
   copy: "by copy",
 };
 export function fidelityWords(fidelity: string): string {
