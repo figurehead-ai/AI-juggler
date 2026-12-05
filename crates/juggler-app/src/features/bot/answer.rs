@@ -23,6 +23,7 @@
 use std::fmt::Write as _;
 use std::time::Instant;
 
+use super::by_code;
 use super::dto::{
     BotContext, BotContextPart, BotContextShare, BotDetails, BotGeneral, BotLang, BotMemoryInfo,
     BotMemoryShare, BotOutcome, BotScope, BotState, BotUnknown, BotWritten,
@@ -272,7 +273,7 @@ fn share(part: BotContextPart, text: &str) -> BotContextShare {
 }
 
 /// The details line and breakdowns for one generation.
-fn details(
+pub(super) fn details(
     generated: &Generated,
     request: &Request,
     parts: &Parts,
@@ -403,13 +404,13 @@ fn generate(
     Ok((generated, ms))
 }
 
-fn failed(answer: &mut Answer, failure: AiFailure) {
+pub(super) fn failed(answer: &mut Answer, failure: AiFailure) {
     answer.outcome = Some(BotOutcome::Failed);
     answer.failure = Some(failure);
 }
 
 /// D-144: an answer that couldn't be checked: said so, never shown.
-fn unchecked(answer: &mut Answer) {
+pub(super) fn unchecked(answer: &mut Answer) {
     answer.outcome = Some(BotOutcome::DontKnow);
     answer.unknown = Some(BotUnknown::Unverified);
 }
@@ -685,7 +686,7 @@ fn only_cited(
 /// A request over records: `rows` framed with `note`, the user's memory,
 /// the topic's history and the world section, and (D-160) the facts of now
 /// and this computer after the instructions.
-fn records_request(
+pub(super) fn records_request(
     asked: &Asked<'_>,
     rows: &[super::dto::BotRowInfo],
     note: Option<String>,
@@ -710,7 +711,7 @@ fn records_request(
 /// One generation, and once more, sampled (D-149), with `retry` after the
 /// prompt when the first doesn't `pass` its check; the second stands
 /// whatever it is (its own check decides what is shown).
-fn generate_checked(
+pub(super) fn generate_checked(
     model: &dyn BotModel,
     (asked, request, answer): (&Asked<'_>, &Request, &mut Answer),
     retry: &str,
@@ -957,7 +958,7 @@ pub fn answer(model: &dyn BotModel, asked: &Asked<'_>) -> Answer {
     let mut answer = Answer::default();
     // Code's own sentences first (where a session is, what changed last,
     // what the user said matters most, nothing told): the model says them.
-    if direct_answer(model, asked, &mut answer) {
+    if by_code::direct_answer(model, asked, &mut answer) {
         return answer;
     }
     let mut found = look_up(asked.reading, asked.world, asked.scope);
@@ -975,11 +976,11 @@ pub fn answer(model: &dyn BotModel, asked: &Asked<'_>) -> Answer {
     }
     // AJ-E3829: a usage question is answered from what code reads of the
     // Account rows.
-    if usage_answer(model, asked, &mut answer) {
+    if by_code::usage_answer(model, asked, &mut answer) {
         return answer;
     }
     // 0.5.5 J16: a count is code's, over every record; the model says it.
-    if count_answer(model, asked, &mut answer) {
+    if by_code::count_answer(model, asked, &mut answer) {
         return answer;
     }
     // Rows its own words matched, or something AI Juggler knows it
@@ -1127,13 +1128,12 @@ pub fn answer(model: &dyn BotModel, asked: &Asked<'_>) -> Answer {
         && !asked.from_reads
     {
         let again = general_request("", 1);
-        if let Ok((second, second_ms)) = generate(model, &again, &mut answer)
-            && let Some((second_text, second_about)) = general::parse(&second.draft)
-        {
-            parts.world.clear();
-            answer.details = Some(details(&second, &again, &parts, asked, 0, second_ms));
-            claim = general::guard(&second_text, &names);
-            (text, about_work, generated) = (second_text, second_about, second);
+        let mut bare = parts.clone();
+        bare.world.clear();
+        if let Some(second) = general_again(model, (&again, &bare, asked), &mut answer, &|_| true) {
+            parts = bare;
+            (generated, text, about_work) = second;
+            claim = general::guard(&text, &names);
         }
     }
     // J22's follow-up ("'web-app PR 7' and another one", where one was
@@ -1141,23 +1141,15 @@ pub fn answer(model: &dyn BotModel, asked: &Asked<'_>) -> Answer {
     // name is asked once more, sampled; never shown.
     if asked.from_reads && general::names_unnamed(&text) {
         let again = general_request(&world, 1);
-        match generate(model, &again, &mut answer) {
-            Ok((second, second_ms))
-                if general::parse(&second.draft)
-                    .is_some_and(|(t, _)| !general::names_unnamed(&t)) =>
-            {
-                if let Some((second_text, second_about)) = general::parse(&second.draft) {
-                    answer.details = Some(details(&second, &again, &parts, asked, 0, second_ms));
-                    claim = general::guard(&second_text, &names);
-                    (text, about_work, generated) = (second_text, second_about, second);
-                }
-            }
-            _ => {
-                answer.rerouted = Some("unnamed");
-                unchecked(&mut answer);
-                return answer;
-            }
-        }
+        let all_named = |t: &str| !general::names_unnamed(t);
+        let Some(second) = general_again(model, (&again, &parts, asked), &mut answer, &all_named)
+        else {
+            answer.rerouted = Some("unnamed");
+            unchecked(&mut answer);
+            return answer;
+        };
+        (generated, text, about_work) = second;
+        claim = general::guard(&text, &names);
     }
     // J22's second read: a setting asked on or off, which model does which
     // AI job, and a report choice Bot doesn't draft are code's sentences.
@@ -1277,6 +1269,21 @@ pub fn answer(model: &dyn BotModel, asked: &Asked<'_>) -> Answer {
 /// ([`super::usage::verdict`]); the model says it; the reply is shown only
 /// when [`super::usage::check`] finds all of it in what code decided
 /// (asked once more, sampled, when it doesn't).
+/// A general reply asked once more, sampled, as `parts` frame it: taken
+/// when it parses and `keep` takes its text, with its details written to
+/// `answer`. The reply, its text and its about-their-work flag.
+fn general_again(
+    model: &dyn BotModel,
+    (again, parts, asked): (&Request, &Parts, &Asked<'_>),
+    answer: &mut Answer,
+    keep: &dyn Fn(&str) -> bool,
+) -> Option<(Generated, String, bool)> {
+    let (second, ms) = generate(model, again, answer).ok()?;
+    let (text, about) = general::parse(&second.draft).filter(|(text, _)| keep(text))?;
+    answer.details = Some(details(&second, again, parts, asked, 0, ms));
+    Some((second, text, about))
+}
+
 /// Whether the model's about-their-work flag counts. AJ-E3829 (the real
 /// Apple model flagged "what is 3+5" and "how busy is my Mac" as the
 /// user's work, answering them in full): it counts when the question names
@@ -1339,15 +1346,11 @@ fn unread_amount(text: &str, extra: &[String], question: &str) -> bool {
     for part in extra {
         held.extend(numbers(part));
     }
-    let lower = text.to_lowercase();
-    let words: Vec<&str> = lower
-        .split(|c: char| !c.is_alphanumeric())
-        .filter(|w| !w.is_empty())
-        .collect();
+    let words = crate::features::review::lines::plain_words(text);
     words.windows(2).any(|pair| {
         pair[0].chars().all(|c| c.is_ascii_digit())
-            && AMOUNT_WORDS.contains(&pair[1])
-            && !held.iter().any(|n| n == pair[0])
+            && AMOUNT_WORDS.contains(&pair[1].as_str())
+            && !held.contains(&pair[0])
     })
 }
 
@@ -1416,200 +1419,6 @@ fn also_of(extra: &[String]) -> super::environment::Also {
         }
     }
     also
-}
-
-/// Whether the question was a usage question, answered here.
-fn usage_answer(model: &dyn BotModel, asked: &Asked<'_>, answer: &mut Answer) -> bool {
-    let (Some(usage), Some(env)) = (asked.reading.usage, asked.environment) else {
-        return false;
-    };
-    if asked
-        .scope
-        .is_some_and(|s| s.kind != super::dto::BotScopeKind::Account)
-    {
-        return false;
-    }
-    let accounts: Vec<super::dto::BotRowInfo> = asked
-        .world
-        .accounts
-        .iter()
-        .filter(|row| asked.scope.is_none_or(|s| s.id == row.id))
-        .cloned()
-        .collect();
-    let verdict = super::usage::account_usage(usage, asked.reading.lang, &accounts, &env.clock);
-    let found = Found {
-        total: u32::try_from(verdict.rows.len()).unwrap_or(u32::MAX),
-        tallies: super::lookup::tally(&verdict.rows.iter().collect::<Vec<_>>()),
-        rows: verdict.rows.clone(),
-        unknown: None,
-        shortcut: Some(super::dto::BotShortcut::Runway),
-        looked: super::dto::BotLooked {
-            reach: if asked.scope.is_some() {
-                "scope"
-            } else {
-                "accounts"
-            }
-            .to_owned(),
-            scope: asked.scope.cloned(),
-            memories: 0,
-            run: None,
-            steps: None,
-            records: None,
-            counted: None,
-        },
-    };
-    let said = super::usage::note(&verdict, asked.reading.lang);
-    said_by_code(
-        model,
-        (asked, answer),
-        found,
-        &said,
-        // J22's second read ("When does my weekly usage reset?" said one
-        // Account of the three code decided): code's sentences are shown,
-        // every one, as a count's are.
-        ("usage", &|_: &Generated| {
-            Some(
-                verdict
-                    .sentences
-                    .iter()
-                    .map(|(text, cites)| super::dto::BotWrittenPart {
-                        text: text.clone(),
-                        cites: cites.clone(),
-                    })
-                    .collect(),
-            )
-        }),
-    );
-    true
-}
-
-/// A reply's check against what code decided: the parts shown, or none.
-type Checked<'a> = dyn Fn(&Generated) -> Option<Vec<super::dto::BotWrittenPart>> + 'a;
-
-/// What code decided (a usage verdict, a count), said by the model: the
-/// rows framed with `note` (the sentence to say), asked once more,
-/// sampled, when the reply doesn't pass `checked`; shown only when it
-/// does, otherwise the "didn't check out" ladder with `code` logged.
-fn said_by_code(
-    model: &dyn BotModel,
-    (asked, answer): (&Asked<'_>, &mut Answer),
-    found: Found,
-    note: &str,
-    (code, checked): (&'static str, &Checked<'_>),
-) {
-    let (request, parts) = records_request(asked, &found.rows, Some(note.to_owned()));
-    let drafted = generate_checked(model, (asked, &request, answer), note, &|generated| {
-        checked(generated).is_some()
-    });
-    match drafted {
-        Err(failure) => failed(answer, failure),
-        Ok((generated, ms)) => {
-            let records = u32::try_from(found.rows.len()).unwrap_or(u32::MAX);
-            answer.details = Some(details(&generated, &request, &parts, asked, records, ms));
-            if let Some(parts) = checked(&generated) {
-                answer.outcome = Some(BotOutcome::Answered);
-                answer.written = Some(BotWritten {
-                    parts,
-                    model_name: generated.model_name,
-                    on_this_mac: true,
-                });
-            } else {
-                answer.rerouted = Some(code);
-                unchecked(answer);
-            }
-        }
-    }
-    answer.found = Some(found);
-}
-
-/// 0.5.5 J16: a how-many question code can count ([`super::count`]):
-/// code counts every record and writes the sentence, which is shown
-/// whole (J22's second read: the model's rewordings only lost or garbled
-/// it). Whether the question was one, answered here.
-fn count_answer(model: &dyn BotModel, asked: &Asked<'_>, answer: &mut Answer) -> bool {
-    let Some(count) = super::count::ask_of(asked.question, asked.reading)
-        .and_then(|ask| super::count::count(&ask, asked.world, asked.scope))
-    else {
-        return false;
-    };
-    let found = count.found();
-    let note = count.note();
-    said_by_code(
-        model,
-        (asked, answer),
-        found,
-        &note,
-        // J22's second read ("du hast 4 apps: … du hast 4 apps: …", a list
-        // cut to one of three, a list refused and none shown): what the
-        // model may say of a count is code's sentence and nothing else, so
-        // code's sentence is shown, whole, citing the records it names.
-        ("count", &|_: &Generated| {
-            Some(vec![super::dto::BotWrittenPart {
-                text: count.sentence.clone(),
-                cites: count.cites.clone(),
-            }])
-        }),
-    );
-    true
-}
-
-/// A when-last or find-by-name question ([`super::direct`]): code finds
-/// the newest change or the names and writes the sentence, the model says
-/// it, and the reply is shown only when it holds code's names and time and
-/// nothing else. Whether the question was one, answered here.
-fn direct_answer(model: &dyn BotModel, asked: &Asked<'_>, answer: &mut Answer) -> bool {
-    if asked.scope.is_some() {
-        return false;
-    }
-    let lang = asked.reading.lang;
-    let Some(direct) = super::direct::any(asked.question, asked.world, lang)
-        .or_else(|| super::memory::focus_told(asked.question, asked.memories))
-        .or_else(|| super::memory::nothing_told(asked.question, asked.memories))
-    else {
-        return false;
-    };
-    let found = Found {
-        total: u32::try_from(direct.rows.len()).unwrap_or(u32::MAX),
-        tallies: super::lookup::tally(&direct.rows.iter().collect::<Vec<_>>()),
-        rows: direct.rows.clone(),
-        unknown: None,
-        shortcut: None,
-        looked: super::dto::BotLooked {
-            reach: "records".to_owned(),
-            scope: None,
-            memories: 0,
-            run: None,
-            steps: None,
-            records: None,
-            counted: None,
-        },
-    };
-    let cite = if direct.rows.is_empty() {
-        "citing no record"
-    } else {
-        "citing the records it names by their numbers"
-    };
-    let note = format!(
-        "Say only this sentence, {cite}, with each name in quotation marks and the time as written: \u{201c}{}\u{201d}",
-        direct.sentence
-    );
-    said_by_code(
-        model,
-        (asked, answer),
-        found,
-        &note,
-        // J22's second read ("““work → personal” changed last…”" quoted
-        // twice, then refused): code's sentence is shown as it is, citing
-        // every row it names, as a count's is.
-        ("direct", &|_: &Generated| {
-            let rows = u32::try_from(direct.rows.len()).unwrap_or(u32::MAX);
-            Some(vec![super::dto::BotWrittenPart {
-                text: direct.sentence.clone(),
-                cites: (1..=rows).collect(),
-            }])
-        }),
-    );
-    true
 }
 
 /// A general reply shown as Bot's own (D-148), only as plain words (the
