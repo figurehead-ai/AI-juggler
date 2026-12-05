@@ -718,15 +718,11 @@ pub fn listed(state: &Arc<AppState>, of: super::count::Of) -> Option<Listed> {
             // whose folder it is (J22's second read: "acc-work →
             // acc-personal" said the folders' ids), else the folder's own
             // name, never its full path.
-            let accounts: Vec<(std::path::PathBuf, String)> = state
-                .storage
-                .lock()
-                .ok()
-                .and_then(|storage| storage.accounts().list().ok())
-                .unwrap_or_default()
-                .into_iter()
-                .map(|account| (account.state_dir, account.label))
-                .collect();
+            let accounts: Vec<(std::path::PathBuf, String)> =
+                crate::features::account::every_account(state)
+                    .into_iter()
+                    .map(|account| (account.state_dir, account.label))
+                    .collect();
             let side = |name: &str| {
                 let path = std::path::Path::new(name);
                 if let Some((_, label)) = accounts.iter().find(|(dir, _)| dir.as_path() == path) {

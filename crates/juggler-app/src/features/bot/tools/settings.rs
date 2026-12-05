@@ -247,6 +247,17 @@ const JOBS: [&str; 6] = [
     "Bot reports",
 ];
 
+/// The read's listed lines ("- …", each without its mark) that start with
+/// one of `starts`.
+#[must_use]
+pub fn listed_lines<'a>(read: &'a [String], starts: &[&str]) -> Vec<&'a str> {
+    read.iter()
+        .flat_map(|part| part.lines())
+        .filter_map(|line| line.strip_prefix("- "))
+        .filter(|line| starts.iter().any(|start| line.starts_with(start)))
+        .collect()
+}
+
 /// The AI jobs' lines after their heading (each read line is its own
 /// string): a job Settings names, or a job's key (J22's second read: a
 /// cost read's lines after them were taken for jobs).
@@ -322,12 +333,7 @@ pub fn settings_answer(question: &str, read: &[String], lang: BotLang) -> Option
     if !every {
         return None;
     }
-    let lines: Vec<&str> = read
-        .iter()
-        .flat_map(|part| part.lines())
-        .filter_map(|line| line.strip_prefix("- "))
-        .filter(|line| SETTING_LABELS.iter().any(|label| line.starts_with(label)))
-        .collect();
+    let lines = listed_lines(read, &SETTING_LABELS);
     let jobs = job_lines(read);
     if lines.is_empty() && jobs.is_empty() {
         return None;

@@ -489,14 +489,10 @@ const WORDS: [(&str, Claim); 26] = [
 /// The claims a sentence makes.
 #[must_use]
 pub fn claims(text: &str) -> Vec<Claim> {
-    let lower = text.to_lowercase();
-    let words: Vec<&str> = lower
-        .split(|c: char| !c.is_alphanumeric())
-        .filter(|w| !w.is_empty())
-        .collect();
+    let words = crate::features::review::lines::plain_words(text);
     let mut out = Vec::new();
     for (word, claim) in WORDS {
-        if words.contains(&word) && !out.contains(&claim) {
+        if words.iter().any(|w| w == word) && !out.contains(&claim) {
             out.push(claim);
         }
     }

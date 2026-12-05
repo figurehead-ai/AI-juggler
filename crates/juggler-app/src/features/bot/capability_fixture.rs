@@ -397,6 +397,7 @@ fn shipped(state: &AppState, now: i64) {
 fn processes(state: &AppState, now: i64) {
     use crate::features::processes::model::{
         AppNode, Counts, Graph, Origin, ProcNode, ProcState, Rollup, SessionNode, StopPath,
+        tests_support,
     };
     use crate::features::processes::roles::Role;
     // web: its tool, 2 running helpers, 3 left behind; api: its tool, 1
@@ -428,27 +429,14 @@ fn processes(state: &AppState, now: i64) {
         failed: None,
         attention: false,
     };
+    // Ours, working, with these processes and no root of its own.
     let session = |id: &str, nodes: Vec<ProcNode>| SessionNode {
         key: format!("s:ours:{id}"),
         origin: Origin::Ours,
         session_id: id.to_owned(),
-        tool: "claude-code".to_owned(),
-        account_id: None,
-        project_id: None,
-        title: id.trim_start_matches("s-").to_owned(),
-        folder: None,
-        alive: true,
-        state: "working",
         processes: nodes,
-        rollup: Rollup::default(),
-        spark: Vec::new(),
         root_pid: None,
-        busy: None,
-        shared_by: 0,
-        sharers: Vec::new(),
-        app_itself: false,
-        paused: None,
-        left: None,
+        ..tests_support::session("claude-code", id.trim_start_matches("s-"), 0, true)
     };
     use ProcState::{DidntStop, Idle, LeftBehind, Working};
     let web = session(

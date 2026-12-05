@@ -261,12 +261,7 @@ fn floor(state: &Arc<AppState>) -> Vec<String> {
 /// Automatic cleanup as the Accounts' settings have it: "off (no
 /// Account's settings turn it on)" or "on for “work”".
 fn automatic_cleanup(state: &Arc<AppState>) -> String {
-    let accounts = state
-        .storage
-        .lock()
-        .ok()
-        .and_then(|storage| storage.accounts().list().ok())
-        .unwrap_or_default();
+    let accounts = crate::features::account::every_account(state);
     let on: Vec<String> = accounts
         .iter()
         .filter(|account| {
@@ -524,12 +519,7 @@ pub fn alerts_said(question: &str, read: &[String], lang: super::dto::BotLang) -
     if area_of(question) != Some("alerts") {
         return None;
     }
-    let lines: Vec<&str> = read
-        .iter()
-        .flat_map(|part| part.lines())
-        .filter_map(|line| line.strip_prefix("- "))
-        .filter(|line| ALERT_LINES.iter().any(|start| line.starts_with(start)))
-        .collect();
+    let lines = super::tools::settings::listed_lines(read, &ALERT_LINES);
     if lines.is_empty() {
         return None;
     }

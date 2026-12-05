@@ -1477,3 +1477,37 @@ fn tally(apps: &mut [AppNode]) -> Counts {
     }
     counts
 }
+
+/// Graph parts for tests.
+#[cfg(test)]
+pub mod tests_support {
+    use super::{Origin, Rollup, SessionNode};
+
+    /// Another app's session of `tool` titled `title`, its own process
+    /// `root`: working while `alive`, else ended; no processes of its own.
+    #[must_use]
+    pub fn session(tool: &str, title: &str, root: u32, alive: bool) -> SessionNode {
+        SessionNode {
+            key: format!("s:theirs:{tool}:{root}"),
+            origin: Origin::Theirs,
+            session_id: format!("{root}"),
+            tool: tool.into(),
+            account_id: None,
+            project_id: None,
+            title: title.into(),
+            folder: None,
+            alive,
+            state: if alive { "working" } else { "ended" },
+            processes: Vec::new(),
+            rollup: Rollup::default(),
+            spark: Vec::new(),
+            root_pid: Some(root),
+            busy: None,
+            shared_by: 0,
+            sharers: Vec::new(),
+            app_itself: false,
+            paused: None,
+            left: None,
+        }
+    }
+}

@@ -43,6 +43,15 @@ pub fn accounts_info(state: &Arc<AppState>) -> AppResult<Vec<AccountInfo>> {
     Ok(out)
 }
 
+/// Every account, or none when the store can't be read: for a read that
+/// only names accounts and goes on without them.
+pub(crate) fn every_account(state: &Arc<AppState>) -> Vec<Account> {
+    lock_storage_arc(state)
+        .ok()
+        .and_then(|storage| storage.accounts().list().ok())
+        .unwrap_or_default()
+}
+
 /// An Account a person makes (Accounts › Add, a service account):
 /// startable at once with "Main" launch settings, as an import makes it
 /// (the go sitting's 7b run: an App with none couldn't start). Not in

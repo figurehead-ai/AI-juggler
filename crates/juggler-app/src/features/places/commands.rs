@@ -266,15 +266,11 @@ fn identities_of(
     state: &Arc<AppState>,
     places: &BTreeMap<String, KnownPlace>,
 ) -> BTreeMap<String, AppIdentity> {
-    let accounts: std::collections::HashMap<String, String> = state
-        .storage
-        .lock()
-        .ok()
-        .and_then(|storage| storage.accounts().list().ok())
-        .unwrap_or_default()
-        .into_iter()
-        .map(|account| (account.id.to_string(), account.label))
-        .collect();
+    let accounts: std::collections::HashMap<String, String> =
+        crate::features::account::every_account(state)
+            .into_iter()
+            .map(|account| (account.id.to_string(), account.label))
+            .collect();
     // A folder two desktop Apps share (a test profile linked to the
     // default one's `~/.claude`) names neither: each goes by its own
     // instance, so two never read as one ("Claude app · Default" twice).

@@ -14,6 +14,21 @@ use crate::features::bot::question::read;
 use crate::features::bot::world::tests_support::row;
 use crate::features::bot::world::{Listed, Named};
 
+/// A list read of `of`: `total` in all, `names` named, none stuck, left
+/// behind or not stopped.
+fn listed(of: Of, total: u32, names: Vec<String>) -> Listed {
+    Listed {
+        of,
+        stuck: 0,
+        left_behind: 0,
+        didnt_stop: 0,
+        newest: None,
+        rows: Vec::new(),
+        total,
+        names,
+    }
+}
+
 fn ask(question: &str) -> Ask {
     let asked = ask_of(question, &read(question));
     assert!(asked.is_some(), "not a count: {question}");
@@ -224,20 +239,15 @@ fn each_count_kind_is_counted_by_code() {
     // What isn't a record is read only when asked for, from its page's
     // own source: not read, not counted.
     assert!(count(&ask("how many apps do I have"), &world, None).is_none());
-    world.listed = Some(Listed {
-        of: Of::Apps,
-        stuck: 0,
-        left_behind: 0,
-        didnt_stop: 0,
-        newest: None,
-        rows: Vec::new(),
-        total: 3,
-        names: vec![
+    world.listed = Some(listed(
+        Of::Apps,
+        3,
+        vec![
             "Claude Code · work".into(),
             "Codex · team-a".into(),
             "Grok".into(),
         ],
-    });
+    ));
     let c = counted("how many apps do I have", &world);
     assert_eq!(c.total, 3);
     assert!(
@@ -245,16 +255,7 @@ fn each_count_kind_is_counted_by_code() {
         "{}",
         c.sentence
     );
-    world.listed = Some(Listed {
-        of: Of::Watches,
-        stuck: 0,
-        left_behind: 0,
-        didnt_stop: 0,
-        newest: None,
-        rows: Vec::new(),
-        total: 4,
-        names: Vec::new(),
-    });
+    world.listed = Some(listed(Of::Watches, 4, Vec::new()));
     assert_eq!(
         counted("how many watches do I have", &world).sentence,
         "You have 4 watches."
@@ -263,16 +264,7 @@ fn each_count_kind_is_counted_by_code() {
     let c = counted(
         "how many reminders do I have",
         &World {
-            listed: Some(Listed {
-                of: Of::Reminders,
-                stuck: 0,
-                left_behind: 0,
-                didnt_stop: 0,
-                newest: None,
-                rows: Vec::new(),
-                total: 0,
-                names: Vec::new(),
-            }),
+            listed: Some(listed(Of::Reminders, 0, Vec::new())),
             ..World::default()
         },
     );
@@ -542,16 +534,7 @@ fn each_kind_s_sentence_uses_its_registry_words() {
         let of = Of::of_kind(spec.kind);
         let mut counted_in = world();
         if of.kinds_read().is_none() && !matches!(of, Of::Projects | Of::Pools) {
-            counted_in.listed = Some(Listed {
-                of,
-                stuck: 0,
-                left_behind: 0,
-                didnt_stop: 0,
-                newest: None,
-                rows: Vec::new(),
-                total: 2,
-                names: Vec::new(),
-            });
+            counted_in.listed = Some(listed(of, 2, Vec::new()));
         }
         let made = count(&ask(of, Said::Any), &counted_in, None);
         assert!(made.is_some(), "{:?}", spec.kind);
@@ -564,16 +547,7 @@ fn each_kind_s_sentence_uses_its_registry_words() {
         );
     }
     let none_running = World {
-        listed: Some(Listed {
-            of: Of::Processes,
-            stuck: 0,
-            left_behind: 0,
-            didnt_stop: 0,
-            newest: None,
-            rows: Vec::new(),
-            total: 0,
-            names: Vec::new(),
-        }),
+        listed: Some(listed(Of::Processes, 0, Vec::new())),
         ..World::default()
     };
     let c = count(&ask(Of::Processes, Said::Working), &none_running, None).unwrap();
@@ -586,18 +560,18 @@ fn each_kind_s_sentence_uses_its_registry_words() {
     );
     let mut some_left = none_running.clone();
     some_left.listed = Some(Listed {
-        of: Of::Processes,
         stuck: 2,
         left_behind: 1,
         didnt_stop: 1,
-        newest: None,
-        rows: Vec::new(),
-        total: 12,
-        names: vec![
-            "node · left behind".to_owned(),
-            "vite · didn't stop".to_owned(),
-            "zsh · running".to_owned(),
-        ],
+        ..listed(
+            Of::Processes,
+            12,
+            vec![
+                "node · left behind".to_owned(),
+                "vite · didn't stop".to_owned(),
+                "zsh · running".to_owned(),
+            ],
+        )
     });
     let c = count(&ask(Of::Processes, Said::Stuck), &some_left, None).unwrap();
     assert_eq!(
@@ -639,16 +613,7 @@ fn a_state_a_kind_doesnt_hold_is_answered_as_none() {
 #[test]
 fn a_rewording_that_changes_the_kind_is_told_apart() {
     let mut world = world();
-    world.listed = Some(Listed {
-        of: Of::Signins,
-        total: 0,
-        names: Vec::new(),
-        stuck: 0,
-        left_behind: 0,
-        didnt_stop: 0,
-        newest: None,
-        rows: Vec::new(),
-    });
+    world.listed = Some(listed(Of::Signins, 0, Vec::new()));
     let count = counted("How many sign-ins are there?", &world);
     assert!(
         count.sentence.contains("Apps to sign in"),
@@ -669,16 +634,7 @@ fn a_rewording_that_changes_the_kind_is_told_apart() {
         &count
     )); // A state the kind doesn't record, said as a fact without code's
     // "doesn't record", changes what code's sentence means.
-    world.listed = Some(Listed {
-        of: Of::Signins,
-        total: 1,
-        names: vec!["team-a".to_owned()],
-        stuck: 0,
-        left_behind: 0,
-        didnt_stop: 0,
-        newest: None,
-        rows: Vec::new(),
-    });
+    world.listed = Some(listed(Of::Signins, 1, vec!["team-a".to_owned()]));
     let stuck = counted("How many sign-ins are stuck?", &world);
     assert!(
         stuck.sentence.contains("doesn't record"),

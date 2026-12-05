@@ -355,22 +355,12 @@ pub fn without_sentences(text: &str, drop: impl Fn(&str) -> bool) -> String {
 
 /// The guide passages the reads quote, each without its heading line.
 fn guide_passages(extra: &[String]) -> Vec<String> {
-    let all = extra.join("\n");
-    let mut out = Vec::new();
-    let mut rest = all.as_str();
-    while let Some(open) = rest.find('\u{201c}') {
-        let after = &rest[open + '\u{201c}'.len_utf8()..];
-        let Some(close) = after.find('\u{201d}') else {
-            break;
-        };
-        let passage = &after[..close];
+    crate::features::reports::outcome::quoted(&extra.join("\n"))
+        .iter()
         // A passage is a heading, a blank line, then its text.
-        if let Some((_, body)) = passage.split_once("\n\n") {
-            out.push(body.split_whitespace().collect::<Vec<_>>().join(" "));
-        }
-        rest = &after[close + '\u{201d}'.len_utf8()..];
-    }
-    out
+        .filter_map(|passage| passage.split_once("\n\n"))
+        .map(|(_, body)| body.split_whitespace().collect::<Vec<_>>().join(" "))
+        .collect()
 }
 
 /// J22's second read (Add a Mac said "on the first Mac … enter the
@@ -483,10 +473,7 @@ pub fn with_guide_lead(question: &str, extra: &[String], reply: &str) -> Option<
                 // The reply says it already, in its own words (J22's second
                 // read: "… are in Home's feed. … are shown in the Home's
                 // feed.").
-                let content: Vec<String> = super::check::words(sentence)
-                    .into_iter()
-                    .filter(|w| w.chars().count() > 3)
-                    .collect();
+                let content = long_words(sentence);
                 let held = content
                     .iter()
                     .filter(|w| reply_words.split(' ').any(|r| r == w.as_str()))
@@ -522,12 +509,17 @@ pub fn with_guide_lead(question: &str, extra: &[String], reply: &str) -> Option<
 /// Whether `sentence` says again what `lead` says: four in five of its
 /// longer words are the lead's.
 fn restates(sentence: &str, lead: &[String]) -> bool {
-    let content: Vec<String> = super::check::words(sentence)
-        .into_iter()
-        .filter(|w| w.chars().count() > 3)
-        .collect();
+    let content = long_words(sentence);
     let held = content.iter().filter(|w| lead.contains(w)).count();
     content.len() >= 3 && held * 5 >= content.len() * 4
+}
+
+/// A sentence's words longer than three letters (the ones that carry it).
+fn long_words(sentence: &str) -> Vec<String> {
+    super::check::words(sentence)
+        .into_iter()
+        .filter(|w| w.chars().count() > 3)
+        .collect()
 }
 
 /// `text`'s sentences, each with its end mark and the space after it.
