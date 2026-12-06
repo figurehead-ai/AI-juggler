@@ -6,7 +6,7 @@
   "jscpd:lines": 21
  },
  "crates/components/DeleteInstanceDialog.tsx": {
-  "jscpd:lines": 13
+  "jscpd:lines": 6
  },
  "crates/components/LimitDialog.tsx": {
   "jscpd:lines": 7
@@ -25,9 +25,6 @@
  },
  "crates/components/RailSections.tsx": {
   "jscpd:lines": 8
- },
- "crates/components/RecoveryCodeSheet.tsx": {
-  "jscpd:lines": 7
  },
  "crates/components/RemoteTabs.tsx": {
   "jscpd:lines": 24

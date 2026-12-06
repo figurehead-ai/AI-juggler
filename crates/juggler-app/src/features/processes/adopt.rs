@@ -680,12 +680,12 @@ mod tests {
             blocked(4242, "/opt/tools/node", None, false, false, 99),
             Some(Blocked::NotMine)
         );
-        assert_eq!(
-            ok(
-                "/System/Library/Frameworks/Virtualization.framework/Versions/A/XPCServices/vm.xpc/Contents/MacOS/vm"
-            ),
-            Some(Blocked::System)
+        // The OS's own folder on the platform the tests run on (Linux has no /System).
+        let vm = format!(
+            "{}vm",
+            juggler_adapter::system_tools::SYSTEM_PROGRAM_DIRS[0]
         );
+        assert_eq!(ok(&vm), Some(Blocked::System));
         assert_eq!(
             ok("/Applications/A Browser.app/Contents/MacOS/helper"),
             Some(Blocked::App)

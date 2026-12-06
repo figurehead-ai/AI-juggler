@@ -7,6 +7,7 @@
  */
 import { useEffect, useRef, useState, type JSX } from "react";
 import { errorText } from "../lib/bridge";
+import { useEscapeCloses } from "../lib/use-escape-closes";
 import { vaultConfirmSaved, vaultSaveCode, vaultSetup } from "../lib/ipc/vault";
 import { CheckRow } from "./controls";
 import { Alert } from "./Alert";
@@ -27,14 +28,13 @@ export function RecoveryCodeSheet({ onClose }: { onClose: (saved: boolean) => vo
       .then((info) => setCode(info.code))
       .catch((cause) => setError(errorText(cause)));
   }, []);
+  // Focus starts on the code once, when the sheet opens. Refocusing on
+  // every change (the code arriving, the parent's new `onClose`) pulled a
+  // keyboard user back from Copy or Save (0.5.6, PR #278's a11y run).
   useEffect(() => {
     codeRef.current?.focus();
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose(false);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [code, onClose]);
+  }, []);
+  useEscapeCloses(() => onClose(false));
   const copy = async () => {
     if (!code) return;
     try {

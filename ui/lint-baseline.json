@@ -325,8 +325,7 @@
  },
  "src/components/RecoveryCodeSheet.tsx": {
   "jsx-a11y(no-noninteractive-tabindex)": 1,
-  "jsx-a11y(prefer-tag-over-role)": 1,
-  "react(exhaustive-effect-dependencies)": 1
+  "jsx-a11y(prefer-tag-over-role)": 1
  },
  "src/components/RecoverySummaryDialog.tsx": {
   "jsx-a11y(prefer-tag-over-role)": 1,

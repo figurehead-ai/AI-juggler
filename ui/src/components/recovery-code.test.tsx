@@ -43,6 +43,17 @@ describe("AJ-E1204 recovery code", () => {
     expect(closed).toBe(true);
   });
 
+  it("keeps the keyboard where the user moved it when the code arrives or the parent re-renders", async () => {
+    const { rerender } = render(<RecoveryCodeSheet onClose={() => undefined} />);
+    const code = document.body.querySelector<HTMLElement>("[data-testid='recovery-code']")!;
+    expect(document.activeElement).toBe(code);
+    await waitFor(() => expect(code.textContent).toBe(CODE));
+    const copy = document.body.querySelector<HTMLButtonElement>("[data-testid='recovery-copy']")!;
+    copy.focus();
+    rerender(<RecoveryCodeSheet onClose={() => undefined} />);
+    expect(document.activeElement).toBe(copy);
+  });
+
   it("Later confirms nothing", async () => {
     let closed: boolean | null = null;
     const { getByText } = render(<RecoveryCodeSheet onClose={(saved) => (closed = saved)} />);

@@ -2304,6 +2304,8 @@ for (const theme of ["dark", "light"] as const) {
     await goTo(page, "Settings");
     await settingsPane(page, "Advanced");
     await expect(page.getByTestId("recovery-code")).toBeFocused();
+    // Copy waits for the code; a Tab before it arrives skips the disabled button.
+    await expect(page.getByTestId("recovery-copy")).toBeEnabled();
     await page.keyboard.press("Tab");
     await expect(page.getByTestId("recovery-copy")).toBeFocused();
     await page.keyboard.press("Tab");

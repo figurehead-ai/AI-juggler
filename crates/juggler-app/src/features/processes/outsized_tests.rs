@@ -145,11 +145,12 @@ fn an_outsized_process_outside_every_session_is_listed_with_a_safe_stop() {
 #[test]
 fn what_ai_juggler_cant_act_on_is_listed_but_never_counted() {
     let mut inputs = base();
-    let system = stray(
-        600,
-        "/System/Library/Frameworks/Virtualization.framework/XPCServices/vm.xpc/Contents/MacOS/vm",
-        Likely::Unknown,
+    // The OS's own folder on the platform the tests run on (Linux has no /System).
+    let vm = format!(
+        "{}vm",
+        juggler_adapter::system_tools::SYSTEM_PROGRAM_DIRS[0]
     );
+    let system = stray(600, &vm, Likely::Unknown);
     let mut theirs = stray(601, "/opt/tools/node", Likely::Unknown);
     theirs.owned = Some(false);
     let mut unknown_owner = stray(602, "/opt/tools/node", Likely::Unknown);
