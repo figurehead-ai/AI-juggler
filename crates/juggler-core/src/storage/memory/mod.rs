@@ -92,6 +92,7 @@ pub mod log;
 pub mod reports;
 mod retrieval;
 pub mod schema;
+pub mod screen;
 mod secure;
 mod store;
 mod types;
@@ -145,5 +146,11 @@ impl super::Storage {
     #[must_use]
     pub fn world(&self) -> world::WorldReader<'_> {
         world::WorldReader::new(&self.conn)
+    }
+
+    /// The Bot memory screen's reads (0.5.6; V54's and V56's tables).
+    #[must_use]
+    pub fn memory_screen(&self) -> screen::MemoryScreen<'_> {
+        screen::MemoryScreen::new(&self.conn)
     }
 }

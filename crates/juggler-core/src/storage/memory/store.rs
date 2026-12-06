@@ -156,6 +156,10 @@ pub struct Forgotten {
     /// Bot's world-model nodes removed with it (its `memory` node, the
     /// nodes of the turns it redacted; ADR-0038 §6).
     pub world_nodes: usize,
+    /// Subjects the user stated, kept: only the user forgets those (the
+    /// maintainer's rule, 2026-12-06), so the app's or a model's forget
+    /// passes them by.
+    pub kept_stated: usize,
 }
 
 pub(super) const RECORD_COLUMNS: &str = "id, subject_key, subject_id, version, kind, scope_kind, \
@@ -648,6 +652,10 @@ impl<'c> MemoryStore<'c> {
                     .query_map([&key], |row| row.get(0))?
                     .collect::<rusqlite::Result<_>>()?;
                 for subject in subjects {
+                    if *actor != Actor::User && stated_in(&tx, &subject)? {
+                        out.kept_stated += 1;
+                        continue;
+                    }
                     forgotten_subjects.push(subject.clone());
                     let erased = erase_subject(&tx, &subject)?;
                     out.subjects += 1;
@@ -838,6 +846,15 @@ fn link_turn_in(conn: &Connection, turn_id: &str, subject_id: &str) -> rusqlite:
         params![turn_id, subject_id],
     )
     .map(drop)
+}
+
+/// A subject the user stated (any version): permanent, only the user's
+/// own forget removes it.
+fn stated_in(conn: &Connection, subject_id: &str) -> rusqlite::Result<bool> {
+    conn.prepare_cached(
+        "SELECT EXISTS (SELECT 1 FROM memory_records WHERE subject_id = ?1 AND authority = 'user')",
+    )?
+    .query_row([subject_id], |row| row.get(0))
 }
 
 fn current_in(conn: &Connection, subject_key: &str) -> rusqlite::Result<Option<Record>> {

@@ -15,6 +15,7 @@ import { appOfSession } from "../../lib/app-of";
 import { RowView, rowApp } from "./RowView";
 import { Preview, type Previewable } from "./Preview";
 import type { PaletteRow } from "./rows";
+import type { AppModel } from "../../lib/apps";
 
 afterEach(() => {
   cleanup();
@@ -55,5 +56,22 @@ describe("⌘K's preview (0.4 design review, 72)", () => {
     const account = () => [...view.container.querySelectorAll("dt")].find((term) => term.textContent === "Account")!.nextElementSibling!.textContent;
     await waitFor(() => expect(account()).toBe("Claude Max 20x"));
     expect(view.getByTestId("goto-preview-continue").textContent).toBe("Switch account…");
+  });
+});
+
+describe("⌘K's App row (0.5.6)", () => {
+  const cliApp = (tool: string, app: string): PaletteRow => {
+    const model: AppModel = { id: `cli:${tool}-f1`, kind: "cli", tool, appId: null, app, profile: "Work", name: `${app} · Work`, defaultName: `${app} · Work`, named: false, railKey: `cli|${tool}|f1`, folder: null, accountId: null, place: null, slot: 0 };
+    return { where: "app", app: model, id: `app::cli:${tool}-f1`, open: false, ranges: [] };
+  };
+
+  it("says Desktop for a tool with no terminal (ZCode), as its badge does; CLI for the rest", () => {
+    const zcode = render(<RowView entry={cliApp("zcode", "ZCode")} />);
+    expect(zcode.getByTestId("goto-app-state").textContent).toBe("Desktop · not running");
+    expect(zcode.getByTestId("app-kind").dataset.kind).toBe("desktop");
+    cleanup();
+    const claude = render(<RowView entry={cliApp("claude-code", "Claude Code CLI")} />);
+    expect(claude.getByTestId("goto-app-state").textContent).toBe("CLI · not running");
+    expect(claude.getByTestId("app-kind").dataset.kind).toBe("cli");
   });
 });

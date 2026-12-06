@@ -20,6 +20,9 @@ use juggler_core::storage::memory::Turn;
 pub struct Meta {
     /// The chip.
     pub scope: Option<BotScope>,
+    /// 0.5.6: the screen it was asked from, kept with the turn.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub here: Option<super::dto::BotHere>,
     /// ADR-0040 §7: the question's reference chips (ids, kinds and the
     /// chips' names; read again by id when shown).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]

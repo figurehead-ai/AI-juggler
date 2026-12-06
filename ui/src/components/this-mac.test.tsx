@@ -92,6 +92,8 @@ function info(level: "plenty" | "tight" | "pressure", trees: ToolTreeInfo[], lef
     other_apps: [],
     leftover_processes: leftovers[0],
     leftover_ports: leftovers[1],
+    outsized: [],
+    outsized_total: 0,
     scanned: true,
     alerts: [],
     recommendations: [],

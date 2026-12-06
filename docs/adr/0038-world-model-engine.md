@@ -265,3 +265,22 @@ Nothing here is macOS-only: it is SQLite and pure Rust. The on-device embedder i
 1. **The name is `gyrus`:** the folds of the brain's cortex. It is free on crates.io, and no software project of that name is on GitHub. The other two names proposed were `cogmap` and `lociweave`.
 2. **The repository goes public after the first version works inside Bot** (§7). It is not public from the first commit.
 3. **D-150 is accepted as this ADR.** AJ-E3832 is built in 0.5.2, as D-150 placed it. Topics as separate chats and the context and memory breakdown (AJ-E3825 R9) are built on it, not on a store to port later.
+
+## Amendment (2026-12-06): what the user stated is permanent (D-174, 0.5.6)
+
+The maintainer's rule: what the user told Bot is permanent, and only the user changes or removes it. Dreaming (§4) followed it only in part:
+- a long User node was never archived, but its priority still sank when idle;
+- a User node could be merged into a more-used model or app node and vanish into something Bot made;
+- a User child could be folded into its parent.
+
+Now:
+- **Dreaming** (`gyrus::dream::plan`) never merges, folds, archives, demotes or lowers the priority of a node with `Authority::User`, at any tier.
+- **Salience** is still recomputed for ranking, but floored at the highest of its kind's other nodes (`floors`), so a permanent node never ranks below what Bot made for an equal match.
+- **Near-duplicates** involving a User node are proposed as `same_as` for the user to resolve, and never merged. Two User nodes are treated the same way.
+- **The store** (`gyrus::store`) refuses those ops on a User node whoever plans them (`stated_stays`): Archive, Fold, Merge from or into it, and a Maintain that lowers its tier or priority. Raising either, or only its salience, is allowed. The upsert's authority rank already refused a lower authority's overwrite.
+
+Tests (`crates/gyrus/tests/dream.rs`):
+- `a_node_the_user_stated_is_never_lowered_or_archived_however_idle` (365 days idle);
+- `a_node_the_user_stated_is_proposed_as_a_duplicate_never_merged` (a more-used Model twin, same words);
+- `a_node_the_user_stated_is_never_folded`;
+- `the_store_refuses_to_merge_fold_archive_lower_or_overwrite_a_stated_node`.

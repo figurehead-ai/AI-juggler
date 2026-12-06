@@ -28,6 +28,8 @@ const BY_DESIGN: Record<string, string> = {
   "screens/projects/ProjectRow.tsx": "ProjectRowSkeleton, the row skeleton itself (drawn by ProjectsScreen through LoadingState)",
   "components/SignInCard.tsx": "the sign-in terminal's list skeleton, drawn only as the lazy TerminalView's fallback while its code loads, so the frame is never blank (AJ-E1549 R3, F13)",
   "pages/pool/PoolPanel.tsx": "the Tasks and Messages tabs' list skeletons, drawn only as a lazy part's fallback while its code loads (AJ-E1552)",
+  "components/bot/BotPage.tsx": "What Bot remembers' list skeleton, drawn only as the lazy memory screen's fallback while its code loads (0.5.6)",
+  "components/bot/BotMemories.tsx": "the Map and Upkeep views' skeletons, drawn only as their lazy parts' fallbacks while their code loads (0.5.6)",
 };
 
 /** Before the primitive (AJ-E1552): the skeletons each draws today. Only

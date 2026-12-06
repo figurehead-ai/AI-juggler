@@ -17,6 +17,7 @@ import { botAsk, botClear, botNewTopic, botPage, botStop, previewScope, type Bot
 import { errorText } from "./bridge";
 import { scopeRef, type BotRef } from "./bot-refs";
 import { forgetSteps } from "./bot-harness";
+import { botHere } from "./bot-here";
 import type { BotScope } from "../types/generated/BotScope";
 import { moreAbove, trimmedBot, type BotGapPage } from "./bot-kept";
 import { loadEarlier, loadLater, showNewestBot } from "./bot-reread";
@@ -310,7 +311,9 @@ export async function ask(question?: string, again?: AskAgain): Promise<BotTurnI
   // ADR-0040 §7: the chips go with the question (its bubble shows them).
   set({ asking: true, pending, error: null, draft: question === undefined ? "" : state.draft, refs: again ? state.refs : [] });
   try {
-    const turn = await botAsk(again ? { question: words, scope: again.scope, refs, again: again.turn } : { question: words, scope, refs }, pending.ask);
+    // 0.5.6: where the user asks from goes with every question.
+    const here = botHere();
+    const turn = await botAsk(again ? { question: words, scope: again.scope, refs, again: again.turn, here } : { question: words, scope, refs, here }, pending.ask);
     forgetSteps(pending.ask);
     // 0.5.2 G31: the chip goes with this ask (the turn keeps it); a
     // follow-up that refers back keeps it on the backend's side, any other

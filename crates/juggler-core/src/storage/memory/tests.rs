@@ -676,3 +676,40 @@ mod forget_many;
 mod logged;
 /// Bot's world model on this store: its gate, its forget, its copies (ADR-0038).
 mod world;
+
+/// What the user told Bot is permanent (the maintainer's rule,
+/// 2026-12-06): neither the app nor a model supersedes it, the app's or a
+/// model's forget passes it by, and only the user's own forget removes it.
+#[test]
+fn what_the_user_stated_only_the_user_changes_or_forgets() {
+    let storage = installed_storage();
+    let memory = storage.memory();
+    remember(
+        &storage,
+        &record(
+            "note:fridays",
+            Kind::Note,
+            "I review pull requests on Fridays",
+        ),
+    );
+    for authority in [Authority::App, Authority::Model] {
+        let mut over = record("note:fridays", Kind::Note, "reviews on Mondays");
+        over.authority = authority;
+        over.confidence = 1.0;
+        assert_eq!(
+            refusal(memory.remember(&all(), &Secrets, &over, NOW + 1)),
+            Some(Refusal::LowerAuthority),
+            "{authority:?} superseded the user"
+        );
+    }
+    for actor in [Actor::App, Actor::Model("apple".into())] {
+        let kept = memory.forget("note:fridays", &actor, NOW + 2).unwrap();
+        assert_eq!((kept.subjects, kept.kept_stated), (0, 1), "{actor:?}");
+        assert!(memory.current("note:fridays").unwrap().is_some());
+    }
+    let gone = memory
+        .forget("note:fridays", &Actor::User, NOW + 3)
+        .unwrap();
+    assert_eq!((gone.subjects, gone.kept_stated), (1, 0));
+    assert!(memory.current("note:fridays").unwrap().is_none());
+}

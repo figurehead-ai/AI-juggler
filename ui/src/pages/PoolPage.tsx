@@ -1,15 +1,14 @@
 /**
- * A pool's page (redesign §5): one live canvas you watch and change in
- * place — its members as nodes, who talks to whom as edges, what waits on
- * you where it concerns — with an inspector that follows the selection.
- * Tasks and Messages open over the canvas; View as list shows the same as
+ * A pool's page (redesign §5): one live canvas you watch and change in place — its members as
+ * nodes, who talks to whom as edges, what waits on you where it concerns — with an inspector that
+ * follows the selection. Tasks and Messages open over the canvas; View as list shows the same as
  * rows. Nothing about a pool is on another page.
  *
- * Links in still land where they meant to: a Needs you card's Messages or
- * Tasks (the remembered tab, `focusThread`, `focusTask`) opens that panel;
- * Agent access opens the pool's settings in the inspector.
+ * Links in still land where they meant to: a Needs you card's Messages or Tasks (the remembered
+ * tab, `focusThread`, `focusTask`) opens that panel; Agent access opens its settings.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from "react";
+import { hereRef, useBotHere } from "../lib/bot-here";
 import { Card } from "../components/primitives";
 import type { AccountInfo } from "../types/generated/AccountInfo";
 import type { InstanceInfo } from "../types/generated/InstanceInfo";
@@ -69,6 +68,7 @@ function arrival(): { panel: Panel; settings: boolean } {
 export function PoolPage({ poolId, sessions, projects, accounts, now }: { poolId: string; sessions: InstanceInfo[]; projects: ProjectInfo[]; accounts: AccountInfo[]; now: number }): JSX.Element {
   const pools = usePools();
   const pool = poolById(pools, poolId);
+  useBotHere(pool ? { screen: "Pool", filter: null, about: hereRef("pool", pool.id, pool.name), visible: [] } : null);
   if (pools !== null && !pool) {
     return (
       <Card className="m-6 p-6 text-sm text-muted" data-testid="pool-gone">

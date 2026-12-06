@@ -33,6 +33,7 @@ fn ask(state: &Arc<AppState>, question: &str) -> BotOutcome {
             scope: None,
             again: None,
             refs: Vec::new(),
+            here: None,
         },
         &Fake::new(),
     )
@@ -62,8 +63,13 @@ fn the_conversation_is_listed_cleared_by_clear_cache_and_nothing_else() {
     cache::register_defaults(&state);
     assert_eq!(ask(&state, "what is 3+5"), BotOutcome::General);
     assert_eq!(
-        ask(&state, "Remember: api is the payments agent"),
-        BotOutcome::Remembered
+        crate::features::bot::tests::told(
+            &state,
+            "Remember: api is the payments agent",
+            "api is the payments agent"
+        )
+        .outcome,
+        BotOutcome::General
     );
     assert_eq!(bot_count_impl(&state).unwrap().questions, 2);
 

@@ -13,7 +13,7 @@ use super::dto::{
     BotAskInput, BotCountInfo, BotFoundInfo, BotOutcome, BotPageInfo, BotPastReminder,
     BotTopicInfo, BotTopicUsageInfo, BotTurnInfo,
 };
-use super::history::{Meta, cites_json, shown_text, turn_cursor, turn_info};
+use super::history::{Meta, turn_cursor, turn_info};
 use super::question::read;
 use super::world::{World, gather};
 use crate::error::{AppError, AppResult};
@@ -100,24 +100,6 @@ fn refs_of(input: &BotAskInput) -> Vec<super::dto::BotRef> {
     refs
 }
 
-/// 0.5.2 G31: the scope the topic's newest turn was asked with (`None`
-/// in a New topic, or when it was asked about everything).
-fn last_scope(state: &AppState) -> Option<super::dto::BotScope> {
-    let newest = topic_turns(state, 1).ok()?.into_iter().next()?;
-    serde_json::from_str::<Meta>(&newest.entities).ok()?.scope
-}
-
-/// ADR-0040 §7: the chips the topic's newest turn was asked with, for a
-/// follow-up that refers back ("is it done yet?"), read again by id.
-fn last_refs(state: &AppState) -> Vec<super::dto::BotRef> {
-    topic_turns(state, 1)
-        .ok()
-        .and_then(|turns| turns.into_iter().next())
-        .and_then(|newest| serde_json::from_str::<Meta>(&newest.entities).ok())
-        .map(|meta| meta.refs)
-        .unwrap_or_default()
-}
-
 /// The topic's questions as kept, oldest first.
 fn topic_questions(state: &AppState) -> Vec<String> {
     let mut words: Vec<String> = topic_turns(state, 12)
@@ -144,26 +126,9 @@ pub(super) fn current_topic(state: &AppState) -> Option<String> {
     started.or_else(|| newest.map(|t| t.topic.clone()))
 }
 
-/// The topic's last two exchanges Bot answered, oldest first (ADR-0034
-/// §6.7): never a redacted turn, never an answer marked wrong
-/// (AJ-E1548 #2).
-fn history(state: &AppState) -> AppResult<Vec<(String, String)>> {
-    let mut out: Vec<(String, String)> = topic_turns(state, 12)?
-        .into_iter()
-        .filter(|turn| !turn.redacted)
-        .filter_map(|turn| {
-            let meta: Meta = serde_json::from_str(&turn.entities).unwrap_or_default();
-            let shown = turn.shown.filter(|s| !s.is_empty())?;
-            (!meta.flagged).then_some((turn.question, shown))
-        })
-        .take(2)
-        .collect();
-    out.reverse();
-    Ok(out)
-}
-
 /// Asks Bot a question (D-144 in full, AJ-E3825): the model answers every
-/// question ([`super::answer`]), through the app's started engine.
+/// question through the agent loop ([`super::run_turn::answer`]), on the
+/// app's started engine.
 ///
 /// # Errors
 ///
@@ -218,10 +183,6 @@ pub fn bot_stop_impl(ask: &str) -> bool {
     super::running::shared().stop(ask)
 }
 
-#[expect(
-    clippy::too_many_lines,
-    reason = "one turn in order: read, remember or answer, keep, link (AJ-E3832 added the world model's two steps)"
-)]
 fn ask_turn(
     state: &Arc<AppState>,
     input: &BotAskInput,
@@ -235,523 +196,57 @@ fn ask_turn(
             message: "empty".to_owned(),
         });
     }
-    // A key in "Remember …" is refused on the user's own words, before
-    // they are masked (the Bot review's L1: the mask hid it from the check).
-    let secret = read(&question)
-        .remember
-        .is_some_and(|words| RedactionSecrets.finds_secret(&words));
+    // 0.5.6: "remember …" is the model's `remember` call; a key or
+    // password the user typed is masked here, and a masked span is never
+    // kept (the tool refuses it).
     let question = RedactionSecrets.mask(&question);
-    let mut world = gather(state)?;
-    // 0.5.5 J16: "how many watches do I have" counts them; it never drafts
-    // one (the gate's run drafted a watch for it).
-    let counting = read(super::question::after_post(&question)).count;
-    // 0.5.5 J22 (the capability matrix's run): "How do I add a watch?" asks
-    // how, from the guide; it never drafts a watch.
-    let how = super::tools::guide::asks_how(super::question::after_post(&question));
-    // The matrix's run on the planned path (2026-12-03): "List my watches",
-    // "Which watch changed…", "Find the reminder called web" were drafted
-    // as watches. A question that asks about what exists never drafts one.
-    let asks = super::planned::asks_about(super::question::after_post(&question));
-    if let Some(drafted) = (!counting && !how && !asks)
-        .then(|| {
-            super::watch_draft::drafted_until(state, &world, &question, input.scope.as_ref(), stop)
-        })
-        .flatten()
-    {
-        if stop.stopped() {
-            return stopped_turn(state, &world, &question, input.scope.clone());
-        }
-        return watch_turn(state, &world, &question, drafted);
-    }
+    let world = gather(state)?;
+    // 0.5.6 (north star §4): no code route ahead of the loop. A watch or a
+    // reminder is the model's `draft` call, confirmed by the user.
     // 0.5.2 G59: from a post, the user's own words are asked (the turn
     // keeps all it said); the post's record is the chip's, by its key.
     let asked = super::question::after_post(&question);
     let (read_as, used) = super::memory::with_aliases(state, &world, asked);
     let reading = read(&read_as);
-    // 0.5.5 J16, J21: what a count reads beyond the records (Apps,
-    // watches, reminders, moves, processes, Macs) is read only for a
-    // question counting it.
-    if let Some(ask) = super::count::ask_of(&read_as, &reading) {
-        world.listed = super::world::listed(state, ask.of);
-    }
     // 0.5.2 G31: the chip is the ask's own (the window drops it once
-    // asked); a question that refers back keeps the topic's last scope
-    // ("and why did it fail?"), one that doesn't asks about everything.
-    // ADR-0040 §7: the chips ride as refs; an older window's scope is
-    // read as one ref for one release, and a ref with a scope's kind is
-    // the scope today's look-up reads.
+    // asked). ADR-0040 §7: the chips ride as refs; an older window's scope
+    // is read as one ref for one release. 0.5.6: no word decides what a
+    // question carries: the topic's last turns go with every question (the
+    // conversation's ledger), and the model reads on from there.
     let refs = refs_of(input);
     let scope = input
         .scope
         .clone()
-        .or_else(|| refs.iter().find_map(super::dto::BotRef::as_scope))
-        .or_else(|| {
-            super::question::refers_back(asked)
-                .then(|| last_scope(state))
-                .flatten()
-        });
-    let mut meta = Meta {
+        .or_else(|| refs.iter().find_map(super::dto::BotRef::as_scope));
+    let meta = Meta {
         refs: refs.clone(),
         scope: scope.clone(),
+        here: input.here.clone(),
         lang: reading.lang,
         used: used.iter().map(|(info, _)| info.key.clone()).collect(),
         ..Meta::default()
     };
-    // 0.5.2 G29: "call api the payments agent" is a Remember too.
-    let alias = (reading.remember.is_none() && super::memory::names_alias(&world, asked))
-        .then(|| asked.to_owned());
-    if let Some(words) = reading.remember.as_deref().or(alias.as_deref()) {
-        return remember_turn(state, &world, &question, words, secret, meta);
-    }
-    // J22's follow-up: a request to act (stop, clean up, switch, sign in…)
-    // is answered by code with what Bot can't do yet and where to do it;
-    // nothing is read for it (D-123: acting comes in a later version).
-    let act = super::acts::asked(asked);
-    // ADR-0040 §13 step 15: Bot answers through the agent loop. The
-    // single-shot path below answers when the engine can't run guided
-    // steps, no `BotStep` row fits its window, or `bot_agent` is off.
-    if act.is_none() && super::run_turn::on(model) {
-        let follow_up = super::question::refers_back(asked);
-        let mut user_words = topic_questions(state);
-        user_words.push(question.clone());
-        let ask = super::run_turn::Ask {
-            question: &question,
-            asked,
-            refs: if refs.is_empty() && follow_up {
-                last_refs(state)
-            } else {
-                refs.clone()
-            },
-            scope: scope.clone(),
-            meta: meta.clone(),
-            world: &world,
-            user_words,
-            linked: used.iter().map(|(_, subject)| subject.clone()).collect(),
-            live: ask_id.map(|id| (id.to_owned(), current_topic(state).unwrap_or_default())),
-        };
-        if let Some(info) = super::run_turn::answer(state, model, stop, ask)? {
-            return Ok(info);
-        }
-    }
-    let memory: Vec<_> = used.iter().map(|(info, _)| info.clone()).collect();
-    // 0.5.2 G16: the topic's last exchanges, and the topic's seed for the
-    // world model, go only with a question that refers back to them; one
-    // that doesn't is read on its own, so a refusal or a grounded answer
-    // before it never makes it grounded ("3+5" after "what needs me").
-    let follow_up = super::question::refers_back(asked);
-    let history = if follow_up {
-        history(state)?
-    } else {
-        Vec::new()
-    };
-    // ADR-0038 §5: the world model's section, rebuilt for this question,
-    // seeded from what the look-up finds, the words and (for a follow-up)
-    // this topic.
-    let topic = current_topic(state).filter(|_| follow_up);
-    let looked = super::lookup::look_up(&reading, &world, scope.as_ref());
-    // 0.5.2 G53 (RW1 W4): only what the question names seeds it. A
-    // question that names nothing gets every open record from the look-up
-    // (those aren't matches, as `answer` reads them); seeded with them, a
-    // plain "what is 3+5" carried an open session into its prompt and the
-    // model took it for a question about the user's work.
-    let seeds: &[super::dto::BotRowInfo] = if scope.is_some() || reading.names_work() {
-        &looked.rows
-    } else {
-        &[]
-    };
-    let connected = crate::features::ai::world::assemble::assemble(
-        state,
-        &crate::features::ai::world::assemble::Ask {
-            question: asked,
-            world: &world,
-            rows: seeds,
-            topic: topic.as_deref(),
-            recent: &history,
-        },
-    );
-    // AJ-E3832 G9: a question about what the user told Bot gets those
-    // memories as records it can cite (the ones the world model linked to
-    // it, else the newest), read through ADR-0037's store.
-    let memories = if super::memory::asks_about_memory(asked) {
-        let keys: Vec<String> = connected
-            .memory
-            .iter()
-            .map(|(_, key, _)| key.clone())
-            .chain(memory.iter().map(|m| m.key.clone()))
-            .collect();
-        let storage = state.storage.lock().map_err(|_| AppError::StatePoisoned)?;
-        super::memory::about_named(super::memory::rows_for(&storage, &keys), asked)
-    } else {
-        let storage = state.storage.lock().map_err(|_| AppError::StatePoisoned)?;
-        super::memory::notes_matching(&storage, asked)
-    };
-    // D-160: the facts of now and this computer, with every request.
-    let environment = super::environment::Environment::gather(state, world.now_ms);
-    // ADR-0040's amendment (2026-12-03): on a code-planned model, code
-    // chooses and runs the question's reads; the model writes from them.
-    let live = ask_id.map(|id| (id.to_owned(), current_topic(state).unwrap_or_default()));
-    let planned = if act.is_some() {
-        super::planned::Gathered::default()
-    } else {
-        planned_reads(
-            state,
-            model,
-            (asked, &reading),
-            &refs,
-            follow_up,
-            live.as_ref(),
-            stop,
-        )
-    };
-    let (counted, reading) = counted_reading(
-        state,
+    // 0.5.6 (the maintainer's ruling, docs/design/bot-north-star.md):
+    // every question goes through the agent loop, on every engine.
+    let mut user_words = topic_questions(state);
+    user_words.push(question.clone());
+    let ask = super::run_turn::Ask {
+        question: &question,
         asked,
-        reading,
-        (planned.as_count, planned.count_of.as_deref()),
-        &mut world,
-    );
-    // J22's follow-up: a which, when or find question about a kind read
-    // from its own page (moves, Apps, watches…) reads it, as a count does.
-    if world.listed.is_none()
-        && let Some(of) = super::direct::listed_asked(asked)
-    {
-        world.listed = super::world::listed(state, of);
-    }
-    // A report preference code drafted from the user's words is the
-    // turn's card (ADR-0042 §6.2): only the user's Save writes it, and the
-    // reply is code's calm sentence to the user (the gate's run had the
-    // model reword it into advice).
-    let card = match &planned.draft {
-        Some(crate::features::ai::tools::ConfirmDraft::ReportPrefs { changes }) => {
-            super::report_card::card(changes.clone())
-        }
-        _ => None,
+        refs,
+        scope,
+        meta,
+        world: &world,
+        user_words,
+        linked: used.iter().map(|(_, subject)| subject.clone()).collect(),
+        live: ask_id.map(|id| (id.to_owned(), current_topic(state).unwrap_or_default())),
+        here: input.here.clone(),
     };
-    let answered = if let Some(super::dto::BotCard::ReportPrefs { labels, .. }) = &card {
-        super::report_card::answered(labels, model)
-    } else if let Some(act) = &act {
-        super::acts::answered(act, model)
-    } else {
-        super::answer::answer(
-            model,
-            &super::answer::Asked {
-                question: counted.as_deref().unwrap_or(asked),
-                reading: &reading,
-                world: &world,
-                scope: scope.as_ref(),
-                again: marked_wrong(state, input.again.as_deref()),
-                memory: &memory,
-                history: &history,
-                connected: &connected,
-                memories: &memories,
-                environment: Some(&environment),
-                extra: &planned.extra,
-                from_reads: planned.from_reads,
-            },
-        )
-    };
-    // AJ-E3804 R3: a stopped answer keeps nothing the model wrote.
-    if stop.stopped() {
-        return stopped_turn(state, &world, &question, scope);
-    }
-    let outcome = answered.outcome.unwrap_or(BotOutcome::Failed);
-    let rows = answered
-        .found
-        .as_ref()
-        .map(|found| found.rows.clone())
-        .unwrap_or_default();
-    keep_in_meta(&mut meta, &answered);
-    if card.is_some() {
-        meta.card = card;
-    }
-    // More was found than a turn reads (each session of a summary): the
-    // turn answers with what it read and offers to keep working on it in
-    // the background, where each one is read (`planned_job`).
-    if planned.offer_job && meta.card.is_none() && outcome == BotOutcome::Answered {
-        meta.card = Some(super::dto::BotCard::BackgroundJob);
-    }
-    let run_id = (!planned.steps.is_empty()).then(|| super::jobs::fresh_id(world.now_ms));
-    if let Some(run) = &run_id {
-        meta.looked = Some(super::dto::BotLooked {
-            reach: "run".to_owned(),
-            scope: None,
-            memories: u32::try_from(meta.used.len()).unwrap_or(0),
-            run: Some(run.clone()),
-            steps: Some(planned.reads()),
-            records: Some(planned.records()),
-            counted: None,
-        });
-    }
-    let written = answered.written.clone();
-    let general = answered.general.clone();
-    // Today's answers and tokens are counted by the broker, once per
-    // generation (ADR-0041 §7).
-    let entities = serde_json::to_string(&meta).unwrap_or_else(|_| "{}".to_owned());
-    // A general answer's rows aren't its grounding: none are kept with it.
-    let rows = if outcome == BotOutcome::Answered || outcome == BotOutcome::DontKnow {
-        rows
-    } else {
-        Vec::new()
-    };
-    let cites = cites_json(&rows);
-    let shown = shown_text(written.as_ref()).or_else(|| general.as_ref().map(|g| g.text.clone()));
-    let kept = {
-        let storage = state.storage.lock().map_err(|_| AppError::StatePoisoned)?;
-        let kept = storage
-            .chat()
-            .append(&NewTurn {
-                at_ms: world.now_ms,
-                question: &question,
-                outcome: outcome.code(),
-                shown: shown.as_deref(),
-                cites: &cites,
-                entities: &entities,
-                has_agent_words: rows.iter().any(|r| r.quote.is_some()),
-            })
-            .map_err(memory_error)?;
-        let mut event = NewEvent::new(world.now_ms, Stream::Chat, "turn", Actor::User);
-        event.subject = Some(("chat_turn", kept.id.clone()));
-        event.payload = serde_json::json!({
-            "outcome": outcome.code(),
-            "rows": rows.len(),
-            "calls": answered.calls,
-            "failure": answered.failure.map(crate::features::ai::run::AiFailure::code),
-            "rerouted": answered.rerouted,
-        });
-        let _ = storage.ai_log().append(&event, None);
-        // ADR-0042 §7.1: what the question was about is observed (its
-        // scope and the projects of the records cited), never its words.
-        crate::features::learning::asked(&storage, meta.scope.as_ref(), &rows, world.now_ms);
-        // Each memory the question used is linked to the turn, so its
-        // forget reaches this turn too (ADR-0037 §1.5 step 3).
-        for (_, subject) in &used {
-            storage
-                .memory()
-                .link_turn(&kept.id, subject)
-                .map_err(memory_error)?;
-        }
-        // A memory shown as a record is linked too: its forget redacts the
-        // turn that showed it.
-        for row in rows
-            .iter()
-            .filter(|r| r.kind == super::dto::BotRowKind::Memory)
-        {
-            storage
-                .memory()
-                .link_turn(&kept.id, &row.id)
-                .map_err(memory_error)?;
-        }
-        // The turn in the world model, part of its topic, about the records
-        // its answer rested on (ADR-0038 §5); then the uses its context
-        // queued, in this same hold.
-        let about: Vec<(super::dto::BotRowKind, String)> =
-            rows.iter().map(|r| (r.kind, r.id.clone())).collect();
-        super::run_turn::in_world(state, &storage, &kept, &about, world.now_ms);
-        kept
-    };
-    if let Some(run) = &run_id {
-        keep_planned(
-            state,
-            run,
-            &kept,
-            (&question, reading.lang),
-            planned,
-            &answered,
-        );
-    }
-    let mut info = turn_info(&kept, None, &|_| None);
+    let mut info = super::run_turn::answer(state, model, stop, ask)?;
+    // The memories the question used, shown on the turn just asked (the
+    // page reads them back from the store).
     info.used = used.into_iter().map(|(info, _)| info).collect();
-    // The turn just asked shows its rows as found, agent words included.
-    info.rows = rows;
-    info.written = written;
-    info.general = general;
-    info.live = true;
     Ok(info)
-}
-
-/// A list, which, state or find question about a kind code only counts
-/// and names (Apps, watches, reminders, projects, Accounts…) is answered by
-/// the count's code-made sentence over all of them: states and times don't
-/// apply to those kinds. A state asked of such a kind ("Is any app stuck
-/// right now?") keeps its state: the count answers it ("None of your 4
-/// Apps is stuck"). Its count is asked of code in code's own words ("how
-/// many apps do I have"), so a time or a name the list can't narrow can't
-/// make the count refuse; the list it counts is read into `world`. The
-/// question the writer is asked, when it's code's, and the reading.
-pub(super) fn counted_reading(
-    state: &Arc<AppState>,
-    asked: &str,
-    reading: super::question::Reading,
-    (as_count, count_of): (bool, Option<&str>),
-    world: &mut super::world::World,
-) -> (Option<String>, super::question::Reading) {
-    let stated = as_count && !reading.states.is_empty();
-    let reading = if as_count {
-        super::question::Reading {
-            count: true,
-            states: if stated { reading.states } else { Vec::new() },
-            needs: stated && reading.needs,
-            when: super::question::When::Any,
-            ..reading
-        }
-    } else {
-        reading
-    };
-    let counted = count_of
-        .filter(|_| as_count && !stated)
-        .map(|of| format!("how many {of} do I have"));
-    if let Some(ask) =
-        super::count::ask_of(counted.as_deref().unwrap_or(asked), &reading).filter(|_| as_count)
-    {
-        world.listed = super::world::listed(state, ask.of);
-    }
-    (counted, reading)
-}
-
-/// ADR-0040's amendment "code-planned": the question's reads, planned and
-/// run by code on a `planned` model (none on another, or for a question
-/// about no records). A follow-up with no chips of its own takes the
-/// topic's newest turn's.
-fn planned_reads(
-    state: &Arc<AppState>,
-    model: &dyn super::model::BotModel,
-    (asked, reading): (&str, &super::question::Reading),
-    refs: &[super::dto::BotRef],
-    follow_up: bool,
-    live: Option<&(String, String)>,
-    stop: &crate::features::ai::engine::Stop,
-) -> super::planned::Gathered {
-    let planned = super::planned::on(model);
-    // Off the planned path, a settings or pool-messages question still has
-    // code read them for the writer (the single-shot path answered
-    // "Nothing matches" for the quiet hours): no step list, no run kept.
-    if !planned
-        && !super::agent::asked::about_settings(asked)
-        && !super::agent::asked::about_messages(asked)
-        // 0.5.5 (the round: "how do I add a pool?" answered "Nothing
-        // matches “add”" on the single-shot path): a how-to reads the guide.
-        && !super::tools::guide::asks_how(asked)
-        // J22's follow-up: an area's figures and the models' jobs too.
-        && super::status::area_of(asked).is_none()
-        && !super::agent::asked::about_models(asked)
-    {
-        return super::planned::Gathered::default();
-    }
-    let chips: Vec<_> = if refs.is_empty() && follow_up {
-        last_refs(state)
-    } else {
-        refs.to_vec()
-    }
-    .iter()
-    .map(super::dto::BotRef::issued)
-    .collect();
-    let on_device = crate::features::ai::models::Engine::named_on_this_computer(
-        model.status().engine.as_deref(),
-    );
-    // A follow-up in the same topic: the model may add two reads from a
-    // set code narrowed (the amendment, point 2).
-    let picker = (planned && follow_up).then_some(model);
-    let mut gathered = super::planned::gather(
-        state,
-        (asked, reading),
-        chips,
-        on_device,
-        live.filter(|_| planned),
-        stop,
-        picker,
-    )
-    .unwrap_or_default();
-    if !planned {
-        gathered.steps.clear();
-        gathered.as_count = false;
-    }
-    gathered
-}
-
-/// The planned run kept with its turn (§6.1): its steps (the step list a
-/// past turn opens), what it read, how it ended.
-fn keep_planned(
-    state: &Arc<AppState>,
-    run: &str,
-    turn: &juggler_core::storage::memory::Turn,
-    (question, lang): (&str, super::dto::BotLang),
-    planned: super::planned::Gathered,
-    answered: &super::answer::Answer,
-) {
-    use super::agent::{Goal, Outcome, RunEnd, answer::Checked};
-    let outcome = match (&answered.written, &answered.general, answered.failure) {
-        (_, _, Some(failure)) => Outcome::Failed(failure),
-        (Some(written), _, _) => Outcome::Answered(Checked {
-            parts: written.parts.clone(),
-            rows: planned.refs.rows().cloned().collect(),
-            general: false,
-        }),
-        (None, Some(general), _) => Outcome::Answered(Checked {
-            parts: vec![super::dto::BotWrittenPart {
-                text: general.text.clone(),
-                cites: Vec::new(),
-            }],
-            rows: Vec::new(),
-            general: true,
-        }),
-        _ => Outcome::Unchecked("planned"),
-    };
-    let goal = Goal {
-        question: question.chars().take(super::agent::GOAL_MAX).collect(),
-        lang,
-        chips: planned.refs.chips().to_vec(),
-        conversation: Vec::new(),
-    };
-    let end = RunEnd {
-        outcome,
-        used: super::agent::budget::Used {
-            tools: planned.reads(),
-            steps: answered.calls,
-            ..super::agent::budget::Used::default()
-        },
-        records_checked: planned.records(),
-        model_name: answered.written.as_ref().map(|w| w.model_name.clone()),
-        steps: planned.steps,
-        refs: planned.refs,
-        draft: None,
-        notes: Vec::new(),
-    };
-    if let Err(error) = super::jobs::keep_run(
-        state,
-        run,
-        &turn.topic,
-        Some(&turn.id),
-        super::agent::budget::RunKind::Turn,
-        &goal,
-        &end,
-    ) {
-        tracing::warn!(?error, "bot planned run: couldn't keep it");
-    }
-}
-
-/// What a turn keeps of its answer beside its question (no words: the
-/// shown answer is the `shown` column).
-pub(super) fn keep_in_meta(meta: &mut Meta, answered: &super::answer::Answer) {
-    if let Some(found) = &answered.found {
-        meta.shortcut = found.shortcut;
-        meta.looked = Some(super::dto::BotLooked {
-            memories: u32::try_from(meta.used.len()).unwrap_or(0),
-            ..found.looked.clone()
-        });
-        meta.total = found.total;
-        meta.tallies.clone_from(&found.tallies);
-    }
-    meta.unknown = answered.unknown;
-    meta.failure = answered.failure;
-    meta.details.clone_from(&answered.details);
-    if let Some(written) = &answered.written {
-        meta.written_model = Some(written.model_name.clone());
-        meta.written_cites = written.parts.iter().map(|p| p.cites.clone()).collect();
-    }
-    if let Some(general) = &answered.general {
-        meta.general_model = Some(general.model_name.clone());
-        meta.off_topic = general.off_topic;
-    }
 }
 
 /// The topic's running totals (AJ-E3825 R8): tokens this topic, and the
@@ -826,8 +321,9 @@ pub(super) fn stopped_turn(
 }
 
 /// AJ-E3830: the turn that opens the Watches form filled in (nothing is
-/// added: the user's click in the form adds the watch).
-fn watch_turn(
+/// added: the user's click in the form adds the watch); 0.5.6: from the
+/// loop's `draft` call ([`super::watch_draft::of_loop`]).
+pub(super) fn watch_turn(
     state: &Arc<AppState>,
     world: &World,
     question: &str,
@@ -855,41 +351,6 @@ fn watch_turn(
     let mut info = turn_info(&kept, None, &|_| None);
     info.live = true;
     super::watch_draft::attach(&mut info, drafted);
-    Ok(info)
-}
-
-/// "Remember …": the turn kept, then the memory written from it (so a
-/// forget clears the message it came from), then its echo noted.
-fn remember_turn(
-    state: &Arc<AppState>,
-    world: &World,
-    question: &str,
-    words: &str,
-    secret: bool,
-    mut meta: Meta,
-) -> AppResult<BotTurnInfo> {
-    let secret = secret || RedactionSecrets.finds_secret(words);
-    let outcome = if secret {
-        BotOutcome::Refused
-    } else {
-        BotOutcome::Remembered
-    };
-    let kept = keep_turn(state, world, question, outcome, None, &meta)?;
-    let mut kept_memory = None;
-    if !secret {
-        kept_memory = super::memory::remember(state, world, words, &kept.id)?;
-        meta.memory = kept_memory.as_ref().map(|m| m.key.clone());
-        let storage = state.storage.lock().map_err(|_| AppError::StatePoisoned)?;
-        storage
-            .chat()
-            .annotate(
-                &kept.id,
-                &serde_json::to_string(&meta).unwrap_or_else(|_| "{}".to_owned()),
-            )
-            .map_err(memory_error)?;
-    }
-    let mut info = turn_info(&kept, None, &|_| None);
-    info.memory = kept_memory;
     Ok(info)
 }
 
@@ -1026,21 +487,6 @@ pub fn bot_clear_impl(state: &Arc<AppState>) -> AppResult<u32> {
     // A backup staged before the clear would bring the words back.
     crate::backup::drop_staged(&storage, &state.data_dir)?;
     Ok(cleared.turns)
-}
-
-/// AJ-E1548 #2: whether Ask again's `turn` has its answer marked wrong
-/// now (the request says so only then).
-fn marked_wrong(state: &AppState, turn: Option<&str>) -> bool {
-    let (Some(turn), Ok(storage)) = (turn, state.storage.lock()) else {
-        return false;
-    };
-    storage
-        .chat()
-        .turn(turn)
-        .ok()
-        .flatten()
-        .and_then(|kept| serde_json::from_str::<Meta>(&kept.entities).ok())
-        .is_some_and(|meta| meta.flagged)
 }
 
 /// "This is wrong" about a turn's written answer (`wrong`), or its Undo:

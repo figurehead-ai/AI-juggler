@@ -549,6 +549,12 @@ impl ToolDiscovery for ZCodeAdapter {
             crate::zcode_environment::scan_zcode_environment(home, env, &scan_probe)
         })
     }
+    /// 0.5.6: its own desktop app (`desktop_apps.json`), on the same
+    /// default folder (`~/.zcode`) as the engine it ships, so a running
+    /// `ZCode.app` is its App and its sessions are this adapter's.
+    fn host_apps(&self) -> Vec<juggler_adapter::live::HostApp> {
+        crate::desktop_apps::for_tool(ZCODE_ID)
+    }
     fn vendor_default_dir(&self) -> Option<PathBuf> {
         self.default_tree()
     }

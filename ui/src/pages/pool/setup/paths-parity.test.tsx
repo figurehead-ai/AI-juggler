@@ -50,7 +50,7 @@ const draft: Draft = {
 };
 const nameOf = (ref: string, text: string) => (ref === "all" ? "Everyone in web" : text);
 
-const pool: PoolInfo = { id: "pool-web", name: "web team", kind: "user", project_id: null, access: { level: "work_together", actions: [], hop_limit: 5, delivery_stopped: false }, rules: [], spans_macs: false, scopes: 1, members: 0, ...scopeOf("user", null), scope_all: false, scope: ["p-web"] };
+const pool: PoolInfo = { id: "pool-web", name: "web team", kind: "user", project_id: null, access: { level: "work_together", actions: [], hop_limit: 5, delivery_stopped: false }, rules: [], spans_macs: false, scopes: 1, members: 0, listed: true, ...scopeOf("user", null), scope_all: false, scope: ["p-web"] };
 const rule = (member: string, kind: string): PoolRuleInfo => ({ member, kind, role: "member", level: null, joined_at: 1, sessions: 0, session_ids: [] });
 const rulesInfo: PoolRulesInfo = {
   pool_id: pool.id,

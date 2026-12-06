@@ -284,6 +284,21 @@ pub struct Ask {
     pub lang: BotLang,
 }
 
+impl Ask {
+    /// `of` in state `said`, at any time, about everything, in `lang`
+    /// (as the `count` tool asks it: the model names the kind and state).
+    #[must_use]
+    pub const fn any_time(of: Of, said: Said, lang: BotLang) -> Self {
+        Self {
+            of,
+            said,
+            when: When::Any,
+            subject: Vec::new(),
+            lang,
+        }
+    }
+}
+
 /// A count, made by code.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Count {
@@ -302,8 +317,48 @@ pub struct Count {
     pub cites: Vec<u32>,
     /// The chip it was asked within.
     pub scope: Option<BotScope>,
+    /// 0.5.6: of `total`, how many its screen doesn't list (empty project
+    /// pools AI Juggler keeps): said apart, never hidden.
+    pub unlisted: u32,
+    /// 0.5.6 (north star §6, the real-install check): for every kind
+    /// whose records say why their screen leaves them out (an empty
+    /// project pool, an archived session), how many of `total` its screen
+    /// lists: an answer saying `total` alone is sent back (`split_of`).
+    pub split: Option<Split>,
     /// The sentence code wrote.
     pub sentence: String,
+}
+
+/// How many of a count its screen lists, and why the rest aren't.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Split {
+    /// How many its screen lists.
+    pub listed: u32,
+    /// Why the rest aren't listed, as Bot says it (the first one's).
+    pub why: String,
+}
+
+/// The listed/hidden split of a whole count (any state, no chip, no
+/// subject) of a kind with rows of its own: how many of `total` its
+/// screen lists, and why the first left out is, when `total` counted
+/// every row of the kind and some say why their screen leaves them out.
+fn split_of(ask: &Ask, world: &World, scope: Option<&BotScope>, total: u32) -> Option<Split> {
+    if ask.said != Said::Any || ask.when != When::Any || scope.is_some() || !ask.subject.is_empty()
+    {
+        return None;
+    }
+    let rows = match ask.of {
+        Of::Pools => &world.pools,
+        Of::Sessions => &world.sessions,
+        Of::Tasks => &world.tasks,
+        _ => return None,
+    };
+    let why = rows.iter().find_map(|r| r.unlisted.clone())?;
+    let hidden = rows.iter().filter(|r| r.unlisted.is_some()).count();
+    (usize::try_from(total).ok()? == rows.len()).then(|| Split {
+        listed: u32::try_from(rows.len() - hidden).unwrap_or(0),
+        why,
+    })
 }
 
 /// How many beyond the names said.
@@ -351,187 +406,6 @@ impl Count {
     }
 }
 
-/// The question's state, by its own words (the first one it says).
-fn said_of(words: &[String], reading: &Reading) -> Said {
-    let has = |any: &[&str]| words.iter().any(|w| any.contains(&w.as_str()));
-    if has(&["open", "offen", "offene", "offenen"]) {
-        Said::Open
-    } else if has(&[
-        "waiting", "waits", "wait", "needs", "need", "braucht", "brauchen", "wartet", "warten",
-    ]) {
-        Said::WaitingOnYou
-    } else if has(&["ask", "asks", "asking", "fragt", "fragen"]) {
-        Said::AsksYou
-    } else if has(&["stuck", "hung", "hängt", "hängen", "festgefahren"]) {
-        Said::Stuck
-    } else if has(&["blocked", "blockiert"]) {
-        Said::Blocked
-    } else if reading.states == [BotState::Failed] {
-        Said::Failed
-    } else if reading.states == [BotState::Finished, BotState::Done] {
-        Said::Finished
-    } else if reading.states == [BotState::Working] {
-        Said::Working
-    } else if reading.states == [BotState::InReview] {
-        Said::InReview
-    } else if reading.states == [BotState::Idle] {
-        Said::Idle
-    } else {
-        Said::Any
-    }
-}
-
-/// What the question counts, by the kind it names (the one kind
-/// registry: [`kinds::asked`]); sessions and tasks together, or neither
-/// with a state ("how many are waiting on me"), are what Home's Needs you
-/// reads.
-fn of_words(words: &[String], reading: &Reading) -> Option<Of> {
-    let has = |any: &[&str]| words.iter().any(|w| any.contains(&w.as_str()));
-    // A count of something no record is ("how many tokens did I use").
-    if has(&[
-        "token",
-        "tokens",
-        "message",
-        "messages",
-        "turn",
-        "turns",
-        "file",
-        "files",
-        "line",
-        "lines",
-        "hour",
-        "hours",
-        "minute",
-        "minutes",
-        "percent",
-        "commit",
-        "commits",
-        "time",
-        "times",
-        "words",
-        "nachrichten",
-        "dateien",
-        "stunden",
-        "minuten",
-        "prozent",
-    ]) {
-        return None;
-    }
-    let asked = kinds::asked(words);
-    match asked.as_slice() {
-        [] if !reading.states.is_empty() || reading.needs => Some(Of::Records),
-        [one] => Some(Of::of_kind(*one)),
-        [a, b] if [*a, *b].contains(&Kind::Session) && [*a, *b].contains(&Kind::Task) => {
-            Some(Of::Records)
-        }
-        _ => None,
-    }
-}
-
-/// The words a count reads itself, never a name to match.
-const COUNT_WORDS: &[&str] = &[
-    "total",
-    "totals",
-    "count",
-    "number",
-    "altogether",
-    "overall",
-    "exist",
-    "open",
-    "offen",
-    "offene",
-    "offenen",
-    "insgesamt",
-    "anzahl",
-    "gesamt",
-    "viele",
-    "wieviele",
-    "project",
-    "projects",
-    "projekt",
-    "projekte",
-    "projekten",
-    "pool",
-    "pools",
-    "app",
-    "apps",
-    "watch",
-    "watches",
-    "reminder",
-    "reminders",
-    "move",
-    "moves",
-    "process",
-    "processes",
-    "mac",
-    "macs",
-    "machine",
-    "machines",
-    "fleet",
-    "paired",
-    "connected",
-    "subagent",
-    "subagents",
-    "port",
-    "ports",
-    "signin",
-    "signins",
-    "login",
-    "logins",
-    "notification",
-    "notifications",
-    "cap",
-    "caps",
-    "budget",
-    "budgets",
-    "pr",
-    "prs",
-    "pullrequest",
-    "pullrequests",
-    "added",
-    "there",
-    "thing",
-    "things",
-    "records",
-    "items",
-    "habe",
-    "hast",
-    "gibt",
-    "waiting",
-    "waits",
-    "wait",
-    "wartet",
-    "warten",
-];
-
-/// The count a how-many question asks, when it is one code can count
-/// (`None`: the question's other routes answer it).
-#[must_use]
-pub fn ask_of(question: &str, reading: &Reading) -> Option<Ask> {
-    if !reading.count || reading.usage.is_some() || reading.unknown.is_some() {
-        return None;
-    }
-    // J22's follow-up: "how many unread notifications", "how many
-    // processes are left behind": an area's figures answer it, not a count.
-    if super::status::area_of(question).is_some() || super::agent::asked::about_models(question) {
-        return None;
-    }
-    let words = words(question);
-    let of = of_words(&words, reading)?;
-    Some(Ask {
-        of,
-        said: said_of(&words, reading),
-        when: reading.when,
-        subject: reading
-            .subject
-            .iter()
-            .filter(|w| !COUNT_WORDS.contains(&w.as_str()))
-            .cloned()
-            .collect(),
-        lang: reading.lang,
-    })
-}
-
 /// The things counted from a list (Apps, projects, pools, and the rest
 /// read from their own pages: [`World::listed`]): their names sorted (none
 /// where only a number is kept); `None` when the ask narrows what such a
@@ -566,8 +440,10 @@ fn listed(
             rows = projects.into_iter().take(SHOWN).collect();
         }
         Of::Pools => {
+            // 0.5.6: the pools the screen lists first (the user's, and the
+            // projects' pools in use), then the empty ones AI Juggler keeps.
             let mut pools = world.pools.clone();
-            pools.sort_by_key(|p| p.title.to_lowercase());
+            pools.sort_by_key(|p| (p.unlisted.is_some(), p.title.to_lowercase()));
             total = pools.len();
             names = pools.iter().map(|p| p.title.clone()).collect();
             rows = pools.into_iter().take(SHOWN).collect();
@@ -837,7 +713,18 @@ fn counted(ask: &Ask, world: &World, scope: Option<&BotScope>) -> Option<Count> 
             .filter(|r| !r.name_hidden && !r.title.trim().is_empty())
             .map(|r| r.title.clone())
             .collect();
-        (names, found.rows, found.total, by_kind)
+        // 0.5.6: every task, those beyond the newest read included.
+        let every = ask.of == Of::Tasks
+            && ask.said == Said::Any
+            && ask.when == When::Any
+            && ask.subject.is_empty()
+            && scope.is_none();
+        let total = if every {
+            found.total + world.tasks_beyond
+        } else {
+            found.total
+        };
+        (names, found.rows, total, by_kind)
     } else {
         let (names, rows, total) = listed(ask, world, scope)?;
         (names, rows, total, Vec::new())
@@ -857,8 +744,27 @@ fn counted(ask: &Ask, world: &World, scope: Option<&BotScope>) -> Option<Count> 
         named: said,
         cites,
         scope: scope.cloned(),
+        unlisted: 0,
+        split: split_of(ask, world, scope, total),
         sentence: String::new(),
     };
+    if ask.of == Of::Pools && ask.said == Said::Any && scope.is_none() && ask.subject.is_empty() {
+        count.unlisted = u32::try_from(world.pools.iter().filter(|p| p.unlisted.is_some()).count())
+            .unwrap_or(u32::MAX);
+        count.named.retain(|name| {
+            world
+                .pools
+                .iter()
+                .any(|p| p.unlisted.is_none() && &p.title == name)
+        });
+        count.cites = count
+            .rows
+            .iter()
+            .zip(1_u32..)
+            .filter(|(row, _)| count.named.contains(&row.title))
+            .map(|(_, n)| n)
+            .collect();
+    }
     count.sentence = sentence(&count);
     Some(count)
 }
@@ -955,12 +861,65 @@ fn sentence(count: &Count) -> String {
         [(kind, n)] => format!("{n} {}", noun(ask.of, Some(*kind), *n, lang)),
         _ => format!("{} {}", count.total, noun(ask.of, None, count.total, lang)),
     };
+    if count.unlisted > 0 {
+        return pools_sentence(count, lang);
+    }
     let names = list(&count.named, more(count), lang);
     if names.is_empty() {
         format!("{have} {counted}{tail}.")
     } else {
         format!("{have} {counted}{tail}: {names}.")
     }
+}
+
+/// 0.5.6 (finding 4a): pools said apart, the user's and those in use
+/// first, then the empty ones AI Juggler keeps per project ("You haven't
+/// made any pools. AI Juggler keeps 82 empty project pools…").
+fn pools_sentence(count: &Count, lang: BotLang) -> String {
+    let empty = count.unlisted;
+    let shown = count.total.saturating_sub(empty);
+    let more = shown.saturating_sub(u32::try_from(count.named.len()).unwrap_or(u32::MAX));
+    let names = list(&count.named, more, lang);
+    let first = match (shown, lang) {
+        (0, BotLang::En) => "You haven't made any pools.".to_owned(),
+        (0, BotLang::De) => "Du hast noch keine Pools angelegt.".to_owned(),
+        (n, _) => {
+            let noun = noun(Of::Pools, None, n, lang);
+            let have = if lang == BotLang::De {
+                "Du hast"
+            } else {
+                "You have"
+            };
+            if names.is_empty() {
+                format!("{have} {n} {noun}.")
+            } else {
+                format!("{have} {n} {noun}: {names}.")
+            }
+        }
+    };
+    let (also, kept) = match lang {
+        BotLang::En if shown == 0 => ("", "AI Juggler keeps"),
+        BotLang::En => (" also", "AI Juggler"),
+        BotLang::De if shown == 0 => ("", "AI Juggler hält"),
+        BotLang::De => (" außerdem", "AI Juggler hält"),
+    };
+    let rest = match lang {
+        BotLang::En => {
+            let pools = if empty == 1 { "pool" } else { "pools" };
+            let keeps = if shown == 0 {
+                kept.to_owned()
+            } else {
+                format!("{kept}{also} keeps")
+            };
+            format!(
+                "{keeps} {empty} empty project {pools} (one per project); they show on Pools once a session joins."
+            )
+        }
+        BotLang::De => format!(
+            "{kept}{also} {empty} leere Projekt-Pools (einen pro Projekt); sie erscheinen unter Pools, sobald eine Sitzung beitritt."
+        ),
+    };
+    format!("{first} {rest}")
 }
 
 /// Plain words a reply saying a count may add to the sentence's own.
@@ -1041,45 +1000,6 @@ fn allowed(count: &Count, says_more: bool, named: usize, question: &str) -> Vec<
         out.extend(numbers_in(&count.sentence));
     }
     out
-}
-
-/// Whether a reply that passed [`check`] still means code's sentence: it
-/// says the kind as code named it ("Apps to sign in", not "sign-ins";
-/// "running subagents", not "subagents"), singular or plural, whenever
-/// code's sentence does.
-#[must_use]
-pub fn keeps_meaning(parts: &[BotWrittenPart], count: &Count) -> bool {
-    let Some(kind) = count.ask.of.kind() else {
-        return true;
-    };
-    let spec = kinds::spec(kind);
-    let (one, many) = match count.ask.lang {
-        BotLang::De => spec.de,
-        BotLang::En => spec.en,
-    };
-    let code = count.sentence.to_lowercase();
-    let nouns: Vec<String> = [one, many]
-        .iter()
-        .map(|n| n.to_lowercase())
-        .filter(|n| code.contains(n.as_str()))
-        .collect();
-    let said = parts
-        .iter()
-        .map(|p| p.text.to_lowercase())
-        .collect::<Vec<_>>()
-        .join(" ");
-    // J22's follow-up (the third gate's read): "None of your 2 running
-    // subagents is stuck" without code's "AI Juggler doesn't record that"
-    // states a fact Bot doesn't hold.
-    let unrecorded = [
-        ("doesn't record", "record"),
-        ("doesn't mark", "mark"),
-        ("erfasst ", "erfasst"),
-        ("markiert prozesse nicht", "markiert"),
-    ]
-    .iter()
-    .all(|(code_says, reply_says)| !code.contains(code_says) || said.contains(reply_says));
-    unrecorded && (nouns.is_empty() || nouns.iter().any(|n| said.contains(n.as_str())))
 }
 
 /// Checks a reply to a count: every number one code counted, every quoted

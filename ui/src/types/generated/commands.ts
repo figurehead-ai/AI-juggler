@@ -24,9 +24,15 @@ import type { BackupExportInfo } from "./BackupExportInfo";
 import type { BotAskInput } from "./BotAskInput";
 import type { BotCard } from "./BotCard";
 import type { BotCountInfo } from "./BotCountInfo";
+import type { BotDreamInfo } from "./BotDreamInfo";
+import type { BotForgotAllInfo } from "./BotForgotAllInfo";
 import type { BotFoundInfo } from "./BotFoundInfo";
 import type { BotJobInfo } from "./BotJobInfo";
 import type { BotMemoriesInfo } from "./BotMemoriesInfo";
+import type { BotMemoryDetailInfo } from "./BotMemoryDetailInfo";
+import type { BotMemoryItemInfo } from "./BotMemoryItemInfo";
+import type { BotMemoryMapInfo } from "./BotMemoryMapInfo";
+import type { BotMemorySummaryInfo } from "./BotMemorySummaryInfo";
 import type { BotMentionInfo } from "./BotMentionInfo";
 import type { BotPageInfo } from "./BotPageInfo";
 import type { BotStepLineInfo } from "./BotStepLineInfo";
@@ -456,6 +462,8 @@ export interface Commands {
   bot_clear: { args: Record<string, never>; result: number };
   /** Read features::bot::commands::bot_count */
   bot_count: { args: Record<string, never>; result: BotCountInfo };
+  /** Read features::bot::memory_commands::bot_dream_log_page */
+  bot_dream_log_page: { args: { changes: boolean; page: PageRequest }; result: Page<BotDreamInfo> };
   /** Read features::bot::commands::bot_find */
   bot_find: { args: { words: string }; result: BotFoundInfo[] };
   /** Write features::bot::commands::bot_forget */
@@ -468,6 +476,14 @@ export interface Commands {
   bot_jobs_live: { args: Record<string, never>; result: BotJobInfo[] };
   /** Read features::bot::commands::bot_memories */
   bot_memories: { args: Record<string, never>; result: BotMemoriesInfo };
+  /** Read features::bot::memory_commands::bot_memory_detail */
+  bot_memory_detail: { args: { key: string }; result: BotMemoryDetailInfo | null };
+  /** Write features::bot::memory_commands::bot_memory_forget_all */
+  bot_memory_forget_all: { args: Record<string, never>; result: BotForgotAllInfo };
+  /** Read features::bot::memory_commands::bot_memory_page */
+  bot_memory_page: { args: { tier?: string | null; origin?: string | null; words?: string | null; page: PageRequest }; result: Page<BotMemoryItemInfo> };
+  /** Read features::bot::memory_commands::bot_memory_summary */
+  bot_memory_summary: { args: Record<string, never>; result: BotMemorySummaryInfo };
   /** Read features::bot::mention::bot_mention */
   bot_mention: { args: { query: string; page: PageRequest }; result: Page<BotMentionInfo> };
   /** Write features::bot::commands::bot_new_topic */
@@ -484,6 +500,8 @@ export interface Commands {
   bot_stop: { args: { ask: string }; result: boolean };
   /** Read features::bot::commands::bot_topic_usage */
   bot_topic_usage: { args: Record<string, never>; result: BotTopicUsageInfo };
+  /** Read features::bot::memory_commands::bot_world_neighbourhood */
+  bot_world_neighbourhood: { args: { focus: string; hops?: number | null; perHop?: number | null }; result: BotMemoryMapInfo };
   /** Write features::bot::commands::bot_wrong */
   bot_wrong: { args: { turn: string; wrong?: boolean | null }; result: void };
   /** Read features::budgets::commands::budgets_list */

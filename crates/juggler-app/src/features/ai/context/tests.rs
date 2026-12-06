@@ -50,7 +50,7 @@ fn a_core_section_past_its_share_overflows() {
     let long = "word ".repeat(400);
     let error = assemble(row, &[piece("goal", &[&long])]).unwrap_err();
     assert_eq!(error.section, "goal");
-    assert_eq!(error.share, 250);
+    assert_eq!(error.share, 200);
     assert!(assemble(row, &[piece("goal", &["What time is it now?"])]).is_ok());
 }
 

@@ -104,7 +104,7 @@ describe("AJ-E3013: a session another app runs, on the canvas", () => {
 });
 
 describe("AJ-E3013: the inspector", () => {
-  const pool: PoolInfo = { id: POOL, name: "web team", kind: "user", project_id: null, access: { level: "work_together", actions: [], hop_limit: 5, delivery_stopped: false }, rules: [], spans_macs: false, scopes: 1, members: 0, ...scopeOf("user", null) };
+  const pool: PoolInfo = { id: POOL, name: "web team", kind: "user", project_id: null, access: { level: "work_together", actions: [], hop_limit: 5, delivery_stopped: false }, rules: [], spans_macs: false, scopes: 1, members: 0, listed: true, ...scopeOf("user", null) };
 
   it("Watched: why, the consent card, and no Continue button", async () => {
     seed([member("conversation:claude-work/c1", {})]);
@@ -134,7 +134,7 @@ describe("AJ-E3013: the inspector", () => {
 // The aij-test proof: after Remove, the App's card and inspector still said
 // "Its sessions talk … through the connector. Wakes on new messages".
 describe("AJ-E3013: the words follow the connector", () => {
-  const pool: PoolInfo = { id: POOL, name: "web team", kind: "user", project_id: null, access: { level: "full", actions: [], hop_limit: 5, delivery_stopped: false }, rules: [], spans_macs: false, scopes: 1, members: 0, ...scopeOf("user", null) };
+  const pool: PoolInfo = { id: POOL, name: "web team", kind: "user", project_id: null, access: { level: "full", actions: [], hop_limit: 5, delivery_stopped: false }, rules: [], spans_macs: false, scopes: 1, members: 0, listed: true, ...scopeOf("user", null) };
   const ref = `app:${WORK}`;
   const appRule = { member: ref, kind: "app", role: "member", level: null, joined_at: 1, sessions: 1, session_ids: [] };
 
@@ -187,7 +187,7 @@ describe("D-119: Deliver wakes a desktop member at any level", () => {
   it("a member that reads on its next turn says Deliver wakes it; one that wakes says nothing more", async () => {
     const { deliverWakes } = await import("../../lib/connector");
     seed([member("conversation:claude-work/c1", { connector: "current", connected: true, wake: "next_turn" })], { [WORK]: { state: "current" } });
-    const pool: PoolInfo = { id: POOL, name: "web team", kind: "user", project_id: null, access: { level: "work_together", actions: [], hop_limit: 5, delivery_stopped: false }, rules: [], spans_macs: false, scopes: 1, members: 0, ...scopeOf("user", null) };
+    const pool: PoolInfo = { id: POOL, name: "web team", kind: "user", project_id: null, access: { level: "work_together", actions: [], hop_limit: 5, delivery_stopped: false }, rules: [], spans_macs: false, scopes: 1, members: 0, listed: true, ...scopeOf("user", null) };
     render(<InspectRule pool={pool} rule={undefined} watched={watched("c1", "Fix sign-in copy")} label="Fix sign-in copy" onChanged={() => undefined} onGone={() => undefined} />);
     await waitFor(() => expect(screen.getByTestId("inspect-rule-reach").textContent).toBe("It talks in this pool through AI Juggler's connector. Reads messages on its next turn. A message you send with Deliver wakes it, whatever the pool's level."));
     expect(deliverWakes("next_turn", false)).toBe(" A message you send with Deliver wakes it, whatever the pool's level.");

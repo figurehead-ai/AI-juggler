@@ -154,11 +154,17 @@ impl ToolShapes {
         out
     }
 
-    /// The app whose main executable `exe` is: directly in its bundle's
-    /// `Contents/MacOS` (its helpers, and a tool's command line it ships,
-    /// sit deeper).
-    fn app_main(&self, exe: &str) -> Option<&AppShape> {
-        let exe = Path::new(exe);
+    /// The app whose main executable `process` runs: directly in its
+    /// bundle's `Contents/MacOS` (its helpers, and a tool's command line it
+    /// ships, sit deeper).
+    fn app_main(&self, process: &ProcFacts) -> Option<&AppShape> {
+        // 0.5.6: its program run as Node.js on a script (the `ZCode` engine's
+        // `app-server`) is a tool's run, never the app (`runs_a_script`).
+        let args: Vec<&str> = process.cmd.split_whitespace().collect();
+        if crate::features::conversations::places::runs_a_script(&args) {
+            return None;
+        }
+        let exe = Path::new(process.exe.as_deref()?);
         let (dir, bundle) = outer_bundle(exe)?;
         if exe.parent() != Some(dir.join("Contents/MacOS").as_path()) {
             return None;
@@ -268,34 +274,34 @@ pub fn tools(processes: &[ProcFacts], shapes: &ToolShapes, home: &Path) -> Vec<R
     let in_app = |process: &ProcFacts| process.exe.as_deref().is_some_and(|exe| shapes.in_app(exe));
     let mut out = Vec::new();
     for process in processes {
-        let (place, tool, group, label, who, app_name) =
-            if let Some(app) = process.exe.as_deref().and_then(|exe| shapes.app_main(exe)) {
-                (
-                    "desktop",
-                    app.tool.clone(),
-                    app.app.id.clone(),
-                    app.label.clone(),
-                    app.who.clone(),
-                    app.app.name.clone(),
-                )
-            } else if let Some(cli) = shapes.cli(process).filter(|_| {
-                !in_app(process)
-                    && !has_ancestor(process, &in_app)
-                    && !has_ancestor(process, &|parent| {
-                        shapes.cli(parent).is_some() && !in_app(parent)
-                    })
-            }) {
-                (
-                    "terminal",
-                    cli.tool.clone(),
-                    format!("terminal:{}", cli.tool),
-                    cli.label.clone(),
-                    cli.label.clone(),
-                    cli.label.clone(),
-                )
-            } else {
-                continue;
-            };
+        let (place, tool, group, label, who, app_name) = if let Some(app) = shapes.app_main(process)
+        {
+            (
+                "desktop",
+                app.tool.clone(),
+                app.app.id.clone(),
+                app.label.clone(),
+                app.who.clone(),
+                app.app.name.clone(),
+            )
+        } else if let Some(cli) = shapes.cli(process).filter(|_| {
+            !in_app(process)
+                && !has_ancestor(process, &in_app)
+                && !has_ancestor(process, &|parent| {
+                    shapes.cli(parent).is_some() && !in_app(parent)
+                })
+        }) {
+            (
+                "terminal",
+                cli.tool.clone(),
+                format!("terminal:{}", cli.tool),
+                cli.label.clone(),
+                cli.label.clone(),
+                cli.label.clone(),
+            )
+        } else {
+            continue;
+        };
         let config_dir = process
             .config_dir
             .as_deref()
@@ -387,12 +393,7 @@ pub fn with_folders(
     let parents: HashMap<u32, Option<u32>> = processes.iter().map(|p| (p.pid, p.ppid)).collect();
     let mains: Vec<u32> = processes
         .iter()
-        .filter(|process| {
-            process
-                .exe
-                .as_deref()
-                .is_some_and(|exe| shapes.app_main(exe).is_some())
-        })
+        .filter(|process| shapes.app_main(process).is_some())
         .map(|process| process.pid)
         .collect();
     let mut desktop: HashMap<u32, String> = HashMap::new();
@@ -609,6 +610,28 @@ mod tests {
             )
             .is_empty()
         );
+    }
+
+    /// 0.5.6: the `ZCode` app on This Mac is its main process, never the
+    /// same program run on its engine (`zcode.cjs app-server`: the app's
+    /// own child, or one AI Juggler started).
+    #[test]
+    fn the_zcode_app_is_its_main_process_never_its_engine_run() {
+        let home = Path::new("/Users/you");
+        let zcode = "/Applications/ZCode.app/Contents/MacOS/ZCode";
+        let engine = format!(
+            "{zcode} /Applications/ZCode.app/Contents/Resources/glm/zcode.cjs app-server --stdio"
+        );
+        let mut app_child = proc(21, 20, "ZCode", zcode, None);
+        app_child.cmd.clone_from(&engine);
+        let mut ours = proc(31, 30, "ZCode", zcode, None);
+        ours.cmd = engine;
+        let processes = vec![proc(20, 1, "ZCode", zcode, None), app_child, ours];
+        let found: Vec<(u32, &str, String)> = tools(&processes, &shapes(), home)
+            .into_iter()
+            .map(|tool| (tool.pid, tool.place, tool.label))
+            .collect();
+        assert_eq!(found, [(20, "desktop", "ZCode app".to_owned())]);
     }
 
     /// AJ-E2101: a session file counts only for the process that wrote it
@@ -952,6 +975,7 @@ mod every_tools_app {
                 "ChatGPT.app",
                 "OpenCode.app",
                 "Kimi Code.app",
+                "ZCode.app",
                 "Hermes.app",
                 "Antigravity.app"
             ]

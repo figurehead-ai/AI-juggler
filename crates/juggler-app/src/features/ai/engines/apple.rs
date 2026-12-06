@@ -690,7 +690,25 @@ fn draft(answer: &serde_json::Value) -> Result<Draft, EngineError> {
         Some("refused") => Err(EngineError::Refused),
         Some("too_long") => Err(EngineError::TooLong),
         Some("unavailable") => Err(EngineError::NotHere(Reason::Unknown)),
-        Some(_) => Err(EngineError::Crashed),
+        // 0.5.6: the framework's rate limit, still on after the helper's
+        // one retry: a wait, never a crash (the helper is kept).
+        Some("busy") => Err(EngineError::TimedOut),
+        Some(_) => {
+            // 0.5.6: the framework's words for an error the helper doesn't
+            // map, kept in the log to find its cause (never shown).
+            tracing::warn!(
+                detail = answer["detail"].as_str().unwrap_or_default(),
+                "the Apple helper's step failed"
+            );
+            #[cfg(test)]
+            if std::env::var_os("AIJ_APPLE_AI_DETAIL").is_some() {
+                eprintln!(
+                    "apple-ai detail: {}",
+                    answer["detail"].as_str().unwrap_or_default()
+                );
+            }
+            Err(EngineError::Crashed)
+        }
     }
 }
 

@@ -731,17 +731,13 @@ for (const theme of ["dark", "light"] as const) {
         const { filled, loudSelected } = await fillsAndSelection(page, "main");
         expect(filled.map((words) => words.replace(/[^A-Za-z ]/g, "").trim()), "filled accent buttons").toEqual(scene.fill);
         expect(loudSelected, "a chosen tab or segment with a loud fill").toEqual([]);
-        // (vii) every fold keeps its chevron, at rest and focused.
-        const folds = page.locator(`${body} button[aria-expanded]:not([aria-haspopup]):visible`);
-        for (let i = 0; i < (await folds.count()); i++) {
-          const fold = folds.nth(i);
-          const chevron = fold.locator("svg").first();
-          if ((await chevron.count()) === 0) continue;
-          await expect(chevron, `chevron of ${(await fold.textContent())?.trim().slice(0, 30)}`).toBeVisible();
-          expect(await chevron.evaluate((svg) => Number(getComputedStyle(svg).opacity))).toBeGreaterThan(0.3);
-          await fold.focus();
-          await expect(chevron).toBeVisible();
-        }
+        // (vii) every fold keeps its chevron, at rest and focused. 0.5.6: the
+        // folds are snapshotted first, as handles with their names read then.
+        // A live `:visible` list indexed past a count read once waited 30 s
+        // for a fold the settling page no longer showed (CI, cb2e99da9 and
+        // cf78d54e2). One gone from the page since (a lazy area settling) is
+        // skipped; one still there but hidden once focused is a product bug.
+        await foldsKeepChevronsFocused(page, body);
         expect(await axeOn(page, HEAD), "axe on the head").toEqual([]);
         expect(await axeOn(page, body), "axe on the tab").toEqual([]);
       });
@@ -764,6 +760,31 @@ function rings(page: Page, area: string): Promise<{ tone: string; stroke: string
       return { tone: (svg as SVGElement).dataset.tone ?? "", stroke: fill?.getAttribute("stroke") ?? null, whole: Math.abs(drawn! - length!) < 0.01 };
     }),
   );
+}
+
+/** (vii) for a session's page (0.5.6): each fold in `area` shown when
+ * snapshotted keeps its chevron at rest and focused, and stays shown when
+ * focused. Handles, never a live list: a fold detached since (the page
+ * settling) is skipped, at rest or after focus; each message names the
+ * fold by the label read in the snapshot, so a failure never waits on a
+ * fold that has gone. */
+async function foldsKeepChevronsFocused(page: Page, area: string): Promise<void> {
+  const folds = await page.locator(`${area} button[aria-expanded]:not([aria-haspopup])`).elementHandles();
+  const labels = await Promise.all(folds.map((fold) => fold.evaluate((el) => (el.textContent ?? "").trim().slice(0, 30) || el.getAttribute("aria-label") || "a fold")));
+  const attached = (fold: (typeof folds)[number]) => fold.evaluate((el) => el.isConnected);
+  for (const [i, fold] of folds.entries()) {
+    const label = labels[i]!;
+    if (!(await attached(fold)) || !(await fold.isVisible())) continue;
+    const chevron = await fold.$("svg");
+    if (!chevron) continue;
+    expect(await chevron.isVisible(), `chevron of ${label}, at rest`).toBe(true);
+    expect(await chevron.evaluate((svg) => Number(getComputedStyle(svg).opacity)), `chevron of ${label}, at rest`).toBeGreaterThan(0.3);
+    await fold.focus();
+    if (!(await attached(fold))) continue;
+    expect(await fold.isVisible(), `${label}: a fold disappears when focused`).toBe(true);
+    expect(await chevron.isVisible(), `chevron of ${label}, focused`).toBe(true);
+  }
+  await Promise.all(folds.map((fold) => fold.dispose()));
 }
 
 /** The chevron of every fold in `area` stays seen at rest and focused (D-117 point 3). */

@@ -17,7 +17,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const pool: PoolInfo = { id: "careful", name: "Careful", kind: "user", project_id: null, access: { level: "work_together", actions: [], hop_limit: 5, delivery_stopped: false }, rules: [], spans_macs: false, scopes: 1, members: 2, scope_all: true, scope: [], sealed: false, skip_held: false };
+const pool: PoolInfo = { id: "careful", name: "Careful", kind: "user", project_id: null, access: { level: "work_together", actions: [], hop_limit: 5, delivery_stopped: false }, rules: [], spans_macs: false, scopes: 1, members: 2, listed: true, scope_all: true, scope: [], sealed: false, skip_held: false };
 
 describe("D-62 a session's own level in a pool", () => {
   it("names a session on its own at the level picked, over its Account's Read", async () => {

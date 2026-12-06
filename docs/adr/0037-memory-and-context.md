@@ -595,3 +595,11 @@ The store, the log, the retriever, the assembler and the ledger are OS-neutral S
 1. ~~**Should memory travel in your backups?**~~ **Decided** (the coordinating session, 2026-11-18, D-133's backup ruling): the stated watches and preferences travel as settings, locally and to the encrypted cloud backup; Chat's history, remembered answers, notes and inferred memories go to local backups only; Forget reaches the next backup and the backup page says so (§1.8).
 
 For the coordinating session: ADR-0036's seams (§1.2's `memory` section, §1.9's digest records, §2.4's assembler, §2.7's watch records and log, §4's untrusted marking) are all met here as written, so ADR-0036 needs no change. Two task-file notes: AJ-E3712, AJ-E3814 and AJ-E3817 should depend on AJ-E3819's step 1 (and AJ-E3815 on its step 2), and ADR-0036's order of work still names "AJ-E3713: job (e)", which has no task file; job (e)'s run is AJ-E3818.
+
+## Amendment (2026-12-06): what the user stated, only the user changes or forgets (D-174, 0.5.6)
+
+§1.3's authority order (user > app > model > agent) already refused a lower authority's supersede. Forget had no such check: any actor could erase what the user stated. Now:
+- `forget` passes a subject the user stated by (`Forgotten.kept_stated`) unless the actor is the user. Bot's `forget` tool is the user's own request, so it runs as the user. The learning pass's decay runs as the app and only ever names `observed` keys.
+- The Memory screen marks what the user told Bot as **Permanent**: the item's tier mark, with the tip "You told Bot this. It stays until you change or forget it." Its detail says so. Edit and Forget stay where they were.
+
+Test: `what_the_user_stated_only_the_user_changes_or_forgets`. The world model's side is ADR-0038's amendment of the same day.

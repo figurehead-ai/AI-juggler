@@ -24,6 +24,31 @@ pub const TRUE: &str = "/usr/bin/true";
 pub const TASKPOLICY: &str = "/usr/sbin/taskpolicy";
 /// The freedesktop "open with the default app".
 pub const XDG_OPEN: &str = "/usr/bin/xdg-open";
+/// The folders whose programs are the operating system's own: never
+/// stopped, never counted as anyone's (0.5.6 finding 6).
+#[cfg(target_os = "macos")]
+pub const SYSTEM_PROGRAM_DIRS: &[&str] = &[
+    "/System/",
+    "/usr/libexec/",
+    "/usr/sbin/",
+    "/usr/bin/",
+    "/sbin/",
+    "/bin/",
+    "/Library/Apple/",
+];
+/// The folders whose programs are the operating system's own.
+#[cfg(all(unix, not(target_os = "macos")))]
+pub const SYSTEM_PROGRAM_DIRS: &[&str] = &[
+    "/usr/libexec/",
+    "/usr/sbin/",
+    "/usr/bin/",
+    "/sbin/",
+    "/bin/",
+];
+/// The folders whose programs are the operating system's own.
+#[cfg(windows)]
+pub const SYSTEM_PROGRAM_DIRS: &[&str] = &["C:\\Windows\\"];
+
 /// Where git may be, in order: Homebrew's (Apple silicon, then Intel),
 /// `MacPorts`', then the system's (Apple's command-line tools shim on macOS,
 /// the distribution's on Linux). Fixed places only, never a `PATH` search:

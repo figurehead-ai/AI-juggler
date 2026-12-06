@@ -20,7 +20,7 @@ use crate::features::ai::engine::{
     Draft, Finish, OfferedTool, ToolCallDraft, ToolOffer, ToolProtocol,
 };
 use crate::features::ai::tools::registry::ToolRegistry;
-use crate::features::ai::tools::{EngineReach, RefKind, RefTable, ToolSpec, shape};
+use crate::features::ai::tools::{EngineReach, ToolSpec, shape};
 
 /// The most calls one step runs.
 pub const PARALLEL_CALLS: usize = 3;
@@ -63,24 +63,6 @@ pub fn answer_shape() -> Value {
                 "about_their_work",
                 "True when the answer is about the user's sessions, tasks, accounts or other work.",
                 shape::yes_no(),
-            ),
-        ],
-    )
-}
-
-fn note_shape() -> Value {
-    shape::object(
-        "Note",
-        &[
-            (
-                "text",
-                "What you learned or plan, at most 200 characters.",
-                shape::text(),
-            ),
-            (
-                "refs",
-                "Handles it came from.",
-                shape::list(shape::text(), 0, 5),
             ),
         ],
     )
@@ -151,94 +133,63 @@ pub struct Holds {
     pub answer_only: bool,
     /// Draft tools may be offered (never to a sub-agent, §5).
     pub drafts: bool,
-    /// 0.5.5 J22 §3.3: the specialist tools the asked kinds route in
-    /// (the kind registry's `routes`), in the order the question named
-    /// them.
-    pub routes: [Option<&'static str>; 3],
+    /// `note` is offered: a background job's working notes, which its
+    /// next slice resumes from (§6.3); a question's run has none.
+    pub note: bool,
 }
 
-/// J22 §3.3: the reads every step offers.
-pub const CORE: [&str; 3] = ["search_records", "count", "get_record"];
+fn note_shape() -> Value {
+    shape::object(
+        "Note",
+        &[
+            (
+                "text",
+                "What you learned or plan, at most 200 characters.",
+                shape::text(),
+            ),
+            (
+                "refs",
+                "Handles it came from.",
+                shape::list(shape::text(), 0, 5),
+            ),
+        ],
+    )
+}
 
-/// The routed tools a question's own words ask for, offered ahead of
-/// the ones its chips bring in.
-pub const ASKED_FIRST: [&str; 3] = ["pool_messages", "settings_read", "draft_report_prefs"];
-
-/// J22 §3.3: the most tools routed in besides [`CORE`].
-pub const ROUTED_MAX: usize = 2;
-
-/// The tools a step offers (J22 §3.3, replacing ADR-0040 §4.3's "every
-/// tool from 8,192"): [`CORE`] and at most [`ROUTED_MAX`] routed by code,
-/// on every window; never an on-device-only tool to an engine off this
-/// computer, never a tool taken out (`out`).
+/// The tools a step offers (0.5.6, `docs/design/bot-north-star.md` §4,
+/// replacing J22 §3.3's routing): the one fixed set
+/// ([`crate::features::bot::tools::fixed::FIXED`]) on every step,
+/// whatever the question says; never an on-device-only tool to an engine
+/// off this computer, never a Draft tool where drafts can't be offered,
+/// never a tool taken out (`out`). `answer` closes the offer; a native
+/// engine is never shown it (a plain reply is its answer, [`shown`]).
 #[must_use]
-pub fn offer(
-    registry: &ToolRegistry,
-    refs: &RefTable,
-    holds: Holds,
-    out: &[String],
-) -> Vec<Offered> {
+pub fn offer(registry: &ToolRegistry, holds: Holds, out: &[String]) -> Vec<Offered> {
     let mut offered = Vec::new();
     if !holds.answer_only {
-        let has = |kind: RefKind| {
-            refs.chips().iter().any(|c| c.kind == kind)
-                || refs.rows().any(|r| RefKind::of_row(r.kind) == kind)
-        };
-        // 0.5.5 J22 §3.3: at most six tools a step on every window: the
-        // core reads, at most two routed by code (the refs held first,
-        // then the asked kinds' own tools), and `answer`.
-        let mut routed: Vec<&str> = Vec::new();
-        // What the question's own words ask for comes first: a pool's
-        // messages, the settings, a report setting to draft.
-        routed.extend(
-            holds
-                .routes
-                .iter()
-                .flatten()
-                .copied()
-                .filter(|name| ASKED_FIRST.contains(name)),
-        );
-        if has(RefKind::FeedItem) {
-            routed.extend(["feed_item", "history"]);
-        }
-        if has(RefKind::Session) {
-            routed.push("session_turns");
-        }
-        if has(RefKind::Pool) || has(RefKind::Task) {
-            routed.extend(["pools", "tasks"]);
-        }
-        routed.extend(holds.routes.iter().flatten().copied());
-        let usable = |name: &str| {
-            registry.get(name).is_some_and(|tool| {
-                let spec = tool.spec();
-                !(out.iter().any(|o| o == spec.name)
-                    || (spec.engines == EngineReach::OnDeviceOnly && !holds.on_device)
-                    || (spec.access == crate::features::ai::tools::Access::Draft && !holds.drafts))
-            })
-        };
-        let mut chosen: Vec<&str> = Vec::new();
-        for name in routed {
-            if chosen.len() < ROUTED_MAX && usable(name) && !chosen.contains(&name) {
-                chosen.push(name);
-            }
-        }
-        for spec in registry.specs() {
-            // A Draft tool only when routed in (ADR-0042 §6.2: a question
-            // about how Bot reports), never all of them on every step.
-            let wanted = CORE.contains(&spec.name) || chosen.contains(&spec.name);
-            if wanted && usable(spec.name) {
+        for name in crate::features::bot::tools::fixed::FIXED {
+            let Some(tool) = registry.get(name) else {
+                continue;
+            };
+            let spec = tool.spec();
+            let usable = !(out.iter().any(|o| o == spec.name)
+                || (spec.engines == EngineReach::OnDeviceOnly && !holds.on_device)
+                || (spec.access == crate::features::ai::tools::Access::Draft && !holds.drafts));
+            if usable {
                 offered.push(of_spec(spec));
             }
         }
-        offered.push(Offered {
-            name: NOTE,
-            summary: "Keep what you learned or your plan for the next steps (working notes, never shown as fact).",
-            args: note_shape(),
-        });
+        if holds.note {
+            offered.push(Offered {
+                name: NOTE,
+                summary: "Keep what you learned or your plan for the next steps (working notes, never shown as fact).",
+                args: note_shape(),
+            });
+        }
         if holds.delegate {
             offered.push(Offered {
                 name: DELEGATE,
-                summary: "Ask a sub-agent to read and answer one sub-question in its own context (one per session when many).",
+                summary: "Ask a sub-agent to answer one part of a question with several parts, or long background work, in its own context. Never to read a record already in your context.",
                 args: delegate_shape(),
             });
         }
@@ -262,8 +213,7 @@ pub fn offer(
 #[must_use]
 pub fn tool_offer(offered: &[Offered], protocol: ToolProtocol) -> ToolOffer {
     ToolOffer {
-        tools: offered
-            .iter()
+        tools: shown(offered, protocol)
             .map(|o| OfferedTool {
                 name: o.name.to_owned(),
                 summary: o.summary.to_owned(),
@@ -284,11 +234,19 @@ pub fn step_shape(offered: &[Offered]) -> Value {
     shape::object("Step", &properties)
 }
 
-/// The tools section's lines: one per tool, name, line and arguments.
-#[must_use]
-pub fn tool_lines(offered: &[Offered]) -> Vec<String> {
+/// The offered tools a model is shown: under the native protocol every
+/// one but `answer` (0.5.6: a plain reply is the answer, so the model never
+/// retypes records into an answer's shape; the 12-03 amendment's cause).
+pub fn shown(offered: &[Offered], protocol: ToolProtocol) -> impl Iterator<Item = &Offered> {
     offered
         .iter()
+        .filter(move |o| !(protocol == ToolProtocol::Native && o.name == ANSWER))
+}
+
+/// The tools section's lines: one per tool, name, line and arguments.
+#[must_use]
+pub fn tool_lines(offered: &[Offered], protocol: ToolProtocol) -> Vec<String> {
+    shown(offered, protocol)
         .map(|o| {
             let args = shape::property_names(&o.args);
             if args.is_empty() {
@@ -325,8 +283,9 @@ impl Malformed {
 
 /// A native step that ended in plain words instead of a call (Apple's
 /// framework lets the model reply; guided output never writes anything
-/// but JSON): read as `answer` with those words and no record, so the
-/// general route's checks decide whether it is shown (§2.6).
+/// but JSON): read as `answer` with those words, marked `plain` (0.5.6:
+/// the reply is the native answer; it is held to the step's context and
+/// its records are cited by code, `super::given`).
 fn replied(draft: &Draft, offered: &[Offered]) -> Result<Vec<ToolCallDraft>, Malformed> {
     let text = draft.text.trim();
     if text.is_empty() || draft.finish != Finish::Stop || !offered.iter().any(|o| o.name == ANSWER)
@@ -338,8 +297,53 @@ fn replied(draft: &Draft, offered: &[Offered]) -> Result<Vec<ToolCallDraft>, Mal
         arguments: json!({
             "sentences": [{ "text": text, "refs": [] }],
             "about_their_work": false,
+            "plain": true,
         }),
     }])
+}
+
+/// 0.5.6 (the gate's runs 7 to 10): under the native protocol `answer` is
+/// never shown, so an answer object a model writes as text is its reply
+/// retyped: its words are read as a plain reply (cites by code,
+/// [`super::given`]), the small model's own handles set aside.
+#[must_use]
+pub fn as_reply(calls: Vec<ToolCallDraft>) -> Vec<ToolCallDraft> {
+    calls
+        .into_iter()
+        .map(|call| {
+            if call.name != ANSWER || call.arguments["plain"].as_bool() == Some(true) {
+                return call;
+            }
+            let said: Vec<String> = call.arguments["sentences"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|s| s["text"].as_str())
+                .map(str::trim)
+                .filter(|t| !t.is_empty())
+                .map(|t| {
+                    // A quote that ends the sentence ends it ("…production?'").
+                    let closed = t.trim_end_matches(['\'', '"', '\u{201d}', '\u{2019}', ')']);
+                    if closed.ends_with(['.', '!', '?']) {
+                        t.to_owned()
+                    } else {
+                        format!("{t}.")
+                    }
+                })
+                .collect();
+            if said.is_empty() {
+                return call;
+            }
+            ToolCallDraft {
+                name: ANSWER.to_owned(),
+                arguments: json!({
+                    "sentences": [{ "text": said.join(" "), "refs": [] }],
+                    "about_their_work": false,
+                    "plain": true,
+                }),
+            }
+        })
+        .collect()
 }
 
 /// A step's calls: native ones from [`Draft::calls`], else the JSON
@@ -431,6 +435,24 @@ mod parse_tests {
                 args: json!({}),
             })
             .collect()
+    }
+
+    /// 0.5.6 (run 21): a native answer becomes plain words, each sentence
+    /// ended once: a quote that ends one gets no extra period.
+    #[test]
+    fn a_native_answer_reads_as_plain_words_ended_once() {
+        let calls = as_reply(vec![ToolCallDraft {
+            name: ANSWER.to_owned(),
+            arguments: json!({"sentences": [
+                {"text": "The api session asks: 'Should I run it on staging?'", "refs": ["@1"]},
+                {"text": "2 tasks are blocked", "refs": []},
+            ]}),
+        }]);
+        assert_eq!(
+            calls[0].arguments["sentences"][0]["text"],
+            "The api session asks: 'Should I run it on staging?' 2 tasks are blocked."
+        );
+        assert_eq!(calls[0].arguments["plain"], true);
     }
 
     /// The gate's loop run (2026-12-03): Apple's model wrote one call as an

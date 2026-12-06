@@ -6,7 +6,7 @@
   "jscpd:lines": 21
  },
  "crates/components/DeleteInstanceDialog.tsx": {
-  "jscpd:lines": 13
+  "jscpd:lines": 6
  },
  "crates/components/LimitDialog.tsx": {
   "jscpd:lines": 7
@@ -25,9 +25,6 @@
  },
  "crates/components/RailSections.tsx": {
   "jscpd:lines": 8
- },
- "crates/components/RecoveryCodeSheet.tsx": {
-  "jscpd:lines": 7
  },
  "crates/components/RemoteTabs.tsx": {
   "jscpd:lines": 24
@@ -72,7 +69,7 @@
   "jscpd:lines": 20
  },
  "crates/juggler-account/src/vault.rs": {
-  "jscpd:lines": 23
+  "jscpd:lines": 14
  },
  "crates/juggler-adapter/src/handover.rs": {
   "jscpd:lines": 20
@@ -372,10 +369,7 @@
   "jscpd:lines": 12
  },
  "crates/juggler-app/src/features/processes/model.rs": {
-  "jscpd:lines": 124
- },
- "crates/juggler-app/src/features/processes/sightings.rs": {
-  "jscpd:lines": 18
+  "jscpd:lines": 74
  },
  "crates/juggler-app/src/features/runtime/commands.rs": {
   "jscpd:lines": 7
@@ -432,7 +426,7 @@
   "jscpd:lines": 12
  },
  "crates/juggler-app/src/history.rs": {
-  "jscpd:lines": 49
+  "jscpd:lines": 40
  },
  "crates/juggler-app/src/lifecycle.rs": {
   "jscpd:lines": 24
@@ -443,11 +437,8 @@
  "crates/juggler-app/src/link/pairing.rs": {
   "jscpd:lines": 18
  },
- "crates/juggler-app/src/machine_alerts.rs": {
-  "jscpd:lines": 6
- },
  "crates/juggler-app/src/machine_health.rs": {
-  "jscpd:lines": 49
+  "jscpd:lines": 25
  },
  "crates/juggler-app/src/machine_tools.rs": {
   "jscpd:lines": 35
@@ -591,7 +582,7 @@
   "jscpd:lines": 151
  },
  "crates/juggler-supervisor/src/tree.rs": {
-  "jscpd:lines": 38
+  "jscpd:lines": 25
  },
  "crates/juggler-supervisor/src/zombies.rs": {
   "jscpd:lines": 8

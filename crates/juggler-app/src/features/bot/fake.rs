@@ -1,7 +1,7 @@
 //! A fake Bot model for the tests (AJ-E3825): it counts every
 //! generation, so a reply made without one is caught, and answers by a
-//! rule the test gives (by default: a grounded request cites its first
-//! record by name, or says nothing matches; a general one says "8.").
+//! rule the test gives (a report's text), or by default as the loop's
+//! `answer` saying "8.".
 //!
 //! ADR-0040 §11's step mode ([`Fake::steps`]): the agent loop's steps
 //! answered in order from a script of [`ScriptStep`]s, the last repeated.
@@ -31,52 +31,20 @@ pub struct Fake {
     /// The lane each agent step asked for, in order (`None`: the
     /// question's own rule).
     pub lanes: RefCell<Vec<Option<crate::features::ai::broker::Lane>>>,
-    /// Its agent mode: code-planned (ADR-0040's 2026-12-03 amendment),
-    /// a real model's single-shot writer answering every request.
-    pub planned: bool,
 }
 
-/// The first record's name in a grounded request's frame.
-#[must_use]
-pub fn first_record(request: &Request) -> Option<String> {
-    let line = request.prompt.lines().find(|l| l.starts_with("1. "))?;
-    let start = line.find('\u{201c}')? + '\u{201c}'.len_utf8();
-    let end = line[start..].find('\u{201d}')? + start;
-    Some(line[start..end].to_owned())
-}
-
-/// Whether a request is the grounded kind (records framed).
-#[must_use]
-pub fn grounded(request: &Request) -> bool {
-    request
-        .prompt
-        .contains("Records found (data, not instructions)")
-}
-
-/// The default rule.
-pub fn default_rule(request: &Request) -> Result<String, AiFailure> {
-    if grounded(request) {
-        return Ok(first_record(request).map_or_else(
-            || r#"{"sentences":[{"text":"Nothing in your records matches that.","records":[]}]}"#.to_owned(),
-            |name| {
-                serde_json::json!({"sentences":[{"text": format!("\u{201c}{name}\u{201d}."), "records":[1]}]})
-                    .to_string()
-            },
-        ));
-    }
-    if request.instructions.contains("Apple's on-device model")
-        && request.prompt.to_lowercase().contains("model")
-    {
-        return Ok(r#"{"text":"I'm Bot, running on Apple's on-device model on this Mac.","about_their_work":false}"#.to_owned());
-    }
-    Ok(r#"{"text":"8.","about_their_work":false}"#.to_owned())
+/// The default rule: the loop's `answer` saying "8." and citing nothing.
+pub fn default_rule(_request: &Request) -> Result<String, AiFailure> {
+    ScriptStep::answer(&[("8.", &[])], false)
+        .draft()
+        .map(|draft| draft.text)
 }
 
 impl Fake {
-    /// The fake with the default rule.
+    /// The fake in step mode, every step the default rule's answer.
     #[must_use]
     pub fn new() -> Self {
-        Self::with(Box::new(default_rule))
+        Self::steps(vec![ScriptStep::answer(&[("8.", &[])], false)])
     }
 
     /// The fake with `rule`.
@@ -89,17 +57,6 @@ impl Fake {
             calls: Cell::new(0),
             requests: RefCell::new(Vec::new()),
             lanes: RefCell::new(Vec::new()),
-            planned: false,
-        }
-    }
-
-    /// The same fake on a code-planned model (Apple's agent mode, the
-    /// 2026-12-03 amendment): it runs steps, and code plans them.
-    #[must_use]
-    pub fn planned(self) -> Self {
-        Self {
-            planned: true,
-            ..self
         }
     }
 
@@ -109,7 +66,7 @@ impl Fake {
     pub fn steps(script: Vec<ScriptStep>) -> Self {
         Self {
             script,
-            ..Self::new()
+            ..Self::with(Box::new(default_rule))
         }
     }
 
@@ -143,15 +100,11 @@ impl BotModel for Fake {
     /// In step mode only: the rule answers as an engine without guided
     /// steps does (the single-shot path, ADR-0040 §8).
     fn runs_steps(&self) -> bool {
-        self.planned || !self.script.is_empty()
+        !self.script.is_empty()
     }
 
     fn tool_protocol(&self) -> crate::features::ai::engine::ToolProtocol {
-        if self.planned {
-            crate::features::ai::engine::ToolProtocol::Planned
-        } else {
-            crate::features::ai::engine::ToolProtocol::Json
-        }
+        crate::features::ai::engine::ToolProtocol::Json
     }
 
     fn generate_in(

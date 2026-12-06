@@ -53,17 +53,39 @@ fn a_clear_pattern_on_a_group_is_a_like_and_a_negative_one_a_dislike() {
     assert_eq!(label(dislike, "usage"), "You skip usage posts");
 }
 
+/// D-173: three acts about one thing on one day are a preference at
+/// once: short tier, low confidence (Early sign), however busy the day.
 #[test]
-fn too_little_evidence_writes_nothing() {
-    // A burst in one session: many signals, one day.
+fn three_acts_on_one_day_are_a_short_low_confidence_preference() {
+    let three: Vec<Observation> = (0..3)
+        .map(|i| obs("opened", "group", "task", Some("task"), NOW - HOUR + i))
+        .collect();
+    let derived = derive(&three, NOW, 0);
+    assert_eq!(derived.len(), 1, "{derived:?}");
+    assert_eq!(derived[0].stance, Stance::Likes);
+    assert!(!derived[0].long(), "short until it recurs");
+    assert_eq!(derived[0].band(), "early");
     let burst: Vec<Observation> = (0..12)
         .map(|i| obs("pinned", "group", "task", Some("task"), NOW - HOUR + i))
         .collect();
-    assert!(derive(&burst, NOW, 0).is_empty(), "fewer than 3 days");
-    // Four signals on four days.
+    let derived = derive(&burst, NOW, 0);
+    assert!(!derived[0].long());
+    assert!(
+        derived[0].confidence <= RECENT_CONFIDENCE_MAX,
+        "one busy day stays an Early sign: {derived:?}"
+    );
+}
+
+#[test]
+fn too_little_evidence_writes_nothing() {
+    // Two acts on one day, or one on each of two days.
+    let two: Vec<Observation> = (0..2)
+        .map(|i| obs("pinned", "group", "task", Some("task"), NOW - HOUR + i))
+        .collect();
+    assert!(derive(&two, NOW, 0).is_empty());
     assert!(
         derive(
-            &daily("pinned", "group", "task", Some("task"), 4, 6),
+            &daily("pinned", "group", "task", Some("task"), 2, 6),
             NOW,
             0
         )
@@ -73,6 +95,41 @@ fn too_little_evidence_writes_nothing() {
     let mut mixed = daily("pinned", "group", "pool", Some("pool"), 4, 10);
     mixed.extend(daily("less_like", "group", "pool", Some("pool"), 4, 9));
     assert!(derive(&mixed, NOW, 0).is_empty());
+}
+
+/// D-173: seen again on 3 different days, it is promoted to long (and
+/// may be a Clear pattern); acts spread over 3 days count too.
+#[test]
+fn recurring_on_three_days_promotes_it_to_long() {
+    let day_one: Vec<Observation> = (0..3)
+        .map(|i| obs("opened", "group", "task", Some("task"), NOW - 2 * DAY + i))
+        .collect();
+    assert!(!derive(&day_one, NOW - 2 * DAY + HOUR, 0)[0].long());
+    let mut three_days = day_one.clone();
+    three_days.extend(daily("opened", "group", "task", Some("task"), 2, 1));
+    let promoted = derive(&three_days, NOW, 0);
+    assert_eq!(promoted.len(), 1);
+    assert!(promoted[0].long(), "{promoted:?}");
+    assert_eq!(promoted[0].days, 3);
+    let spread = derive(
+        &daily("pinned", "group", "task", Some("task"), 3, 6),
+        NOW,
+        0,
+    );
+    assert!(spread[0].long());
+}
+
+/// D-173: without recurrence it is never promoted, and its score fades
+/// below the bar within two weeks; the written record is then lowered and
+/// archived by dreaming (`learning_tests`).
+#[test]
+fn without_recurrence_it_stays_short_and_fades() {
+    let day_one: Vec<Observation> = (0..3)
+        .map(|i| obs("opened", "group", "task", Some("task"), NOW + i))
+        .collect();
+    let a_week_on = derive(&day_one, NOW + 7 * DAY, 0);
+    assert!(a_week_on.is_empty() || !a_week_on[0].long());
+    assert!(derive(&day_one, NOW + 14 * DAY, 0).is_empty(), "faded");
 }
 
 #[test]
@@ -91,7 +148,7 @@ fn old_signals_decay_with_a_21_day_half_life() {
     let fresh = daily("pinned", "group", "failure", Some("failure"), 5, 6);
     let stale = daily("pinned", "group", "failure", Some("failure"), 5, 120);
     assert!(!derive(&fresh, NOW, 0).is_empty());
-    assert!(derive(&stale, NOW, 0).is_empty(), "|score| fell under 6");
+    assert!(derive(&stale, NOW, 0).is_empty(), "|score| fell under 2.5");
     assert!((weight("ignored") + 0.5).abs() < f64::EPSILON);
     assert!(weight("unlearn").abs() < f64::EPSILON);
 }

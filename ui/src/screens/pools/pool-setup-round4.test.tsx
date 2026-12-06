@@ -147,7 +147,7 @@ describe("AJ-E3011 round 4", () => {
   });
 
   it("Take out of the pool is held, like Stop: Undo in time keeps the member, letting it run takes it out", async () => {
-    const pool: PoolInfo = { id: "pool-x", name: "web team", kind: "user", project_id: null, access: { level: "work_together", actions: [], hop_limit: 5, delivery_stopped: false }, rules: [], spans_macs: false, scopes: 1, members: 0, ...scopeOf("user", null) };
+    const pool: PoolInfo = { id: "pool-x", name: "web team", kind: "user", project_id: null, access: { level: "work_together", actions: [], hop_limit: 5, delivery_stopped: false }, rules: [], spans_macs: false, scopes: 1, members: 0, listed: true, ...scopeOf("user", null) };
     const rule = { member: "app:cli:codex", kind: "app", role: "reviewer", level: null, joined_at: 1, sessions: 0, session_ids: [] };
     Object.assign(window, { __AIJ_POOLS__: { pools: [{ id: "pool-x", name: "web team" }] } });
     resetPreviewPools();
@@ -170,7 +170,7 @@ describe("AJ-E3011 round 4", () => {
   });
 
   it("#6: the rarer settings are under one More settings, closed at first", () => {
-    const pool: PoolInfo = { id: "p", name: "web team", kind: "user", project_id: null, access: { level: "work_together", actions: [], hop_limit: 5, delivery_stopped: false }, rules: [], spans_macs: false, scopes: 1, members: 0, ...scopeOf("user", null) };
+    const pool: PoolInfo = { id: "p", name: "web team", kind: "user", project_id: null, access: { level: "work_together", actions: [], hop_limit: 5, delivery_stopped: false }, rules: [], spans_macs: false, scopes: 1, members: 0, listed: true, ...scopeOf("user", null) };
     render(<InspectPool pool={pool} project={undefined} now={0} onDeleted={() => undefined} />);
     const more = screen.getByTestId("pool-more-fold");
     expect(more.hasAttribute("open")).toBe(false);

@@ -156,5 +156,21 @@
         { "part": "session_link", "why": "Hermes Desktop has no link that opens one session, so it comes forward and you pick the session." }
       ]
     }
+  },
+  {
+    "id": "zcode-app", "name": "ZCode", "bundle": "ZCode.app", "bundle_id": "dev.zcode.app", "kind": "desktop",
+    "shown": "ZCode app", "default_folder": ".zcode",
+    "desktop": {
+      "tool": "zcode", "seen": "installed",
+      "routes": [
+        { "action": "read_sessions", "status": "documented",
+          "source": "docs/research/zcode.md B3 (the app and its engine share one ~/.zcode, read by the ZCode adapter)" }
+      ],
+      "track_only": [
+        { "part": "account", "why": "The ZCode app runs on one data folder, so it opens on the account that folder holds." },
+        { "part": "session_link", "why": "ZCode has no known link that opens one session, so it comes forward and you pick the session." },
+        { "part": "reply", "why": "A reply sent from outside doesn't show in ZCode's open window, so answer it in ZCode." }
+      ]
+    }
   }
 ]

@@ -201,14 +201,6 @@ pub enum ToolProtocol {
     /// One guided-output object, `{"calls": [{"name", "arguments"}]}`, in
     /// [`Draft::text`]: every engine with guided output can run it.
     Json,
-    /// ADR-0040's amendment "Apple's agent mode is code-planned"
-    /// (2026-12-03): code chooses and runs a question's tool steps from its
-    /// asked kinds and question type, and the model writes the answer from
-    /// what they gathered (`features::bot::planned`). A model is offered the
-    /// free-choice loop only where its `models` entry says `native` or
-    /// `json` (it passed the real-model gate through that loop); an engine
-    /// offered a step anyway reads it as JSON.
-    Planned,
 }
 
 /// One tool call a model made: data the loop validates before anything

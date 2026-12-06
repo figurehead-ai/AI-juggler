@@ -72,9 +72,13 @@ describe("the rail's mark for an App whose tool has no terminal", () => {
     render(<RailIdleApp app={idle("zcode", "ZCode")} open={false} onToggle={() => undefined} now={0} />);
     expect(screen.getByTestId("app-kind").dataset.kind).toBe("desktop");
     expect(screen.getByTestId("rail-idle-app").textContent).toContain("Desktop app");
+    // 0.5.6: the visible line says what the badge and the sr-only text say
+    // (it read "CLI" under a Desktop mark).
+    expect(screen.getByTestId("rail-idle-when").textContent).toMatch(/^Desktop\b/);
     cleanup();
     render(<RailIdleApp app={idle("claude-code", "Claude Code CLI")} open={false} onToggle={() => undefined} now={0} />);
     expect(screen.getByTestId("app-kind").dataset.kind).toBe("cli");
+    expect(screen.getByTestId("rail-idle-when").textContent).toMatch(/^CLI\b/);
   });
 
   it("a place header reads its tool from its key", () => {

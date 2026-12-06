@@ -388,6 +388,12 @@ pub fn running_apps(table: &Table, hosts: &HostRegistry, home: &Path) -> Vec<Run
         if exe.parent() != Some(&dir.join("Contents/MacOS")) {
             continue;
         }
+        // 0.5.6: the app's own program run as Node.js on a script (the
+        // `ZCode` engine's `app-server`, as the app and AI Juggler start it)
+        // is a tool's run, never the app.
+        if runs_a_script(&process.args) {
+            continue;
+        }
         let Some(app) = hosts.by_bundle_dir(&dir) else {
             continue;
         };
@@ -419,6 +425,20 @@ pub fn running_apps(table: &Table, hosts: &HostRegistry, home: &Path) -> Vec<Run
     }
     found.sort_by(|a, b| (&a.app_id, &a.instance).cmp(&(&b.app_id, &b.instance)));
     found
+}
+
+/// Whether a process given `args` (the program first) runs a JavaScript
+/// script as its first argument (`ZCode <…>/zcode.cjs app-server`): an
+/// app's own program running a script as Node.js, never the app itself.
+/// Any app's: the rule names no tool.
+#[must_use]
+pub fn runs_a_script<S: AsRef<str>>(args: &[S]) -> bool {
+    args.get(1).is_some_and(|first| {
+        Path::new(first.as_ref())
+            .extension()
+            .and_then(|ext| ext.to_str())
+            .is_some_and(|ext| matches!(ext, "js" | "cjs" | "mjs"))
+    })
 }
 
 /// The instances of each app that runs several, from its running main
@@ -676,6 +696,45 @@ mod tests {
         table.extend([proc(41, 40, "/usr/local/bin/claude", &["claude"])]);
         let host = host_of(41, &table, &hosts(), home).unwrap();
         assert_eq!((host.pid, host.instance_dir), (40, None));
+    }
+
+    /// 0.5.6: the `ZCode` app's main process is the app running; the same
+    /// program run as Node.js on its engine (`zcode.cjs app-server`, as
+    /// the app and AI Juggler start it) is not, whoever started it.
+    #[test]
+    fn an_apps_program_running_a_script_is_not_the_app() {
+        let home = Path::new("/Users/you");
+        let zcode = "/Applications/ZCode.app/Contents/MacOS/ZCode";
+        let engine = "/Applications/ZCode.app/Contents/Resources/glm/zcode.cjs";
+        let ours = "/Applications/AI Juggler.app/Contents/MacOS/juggler-app";
+        let registry = HostRegistry::new(Vec::new());
+        let only_runs: Table = [
+            proc(1, 0, "/sbin/launchd", &[]),
+            proc(30, 1, ours, &[ours]),
+            proc(31, 30, zcode, &[zcode, engine, "app-server", "--stdio"]),
+        ]
+        .into_iter()
+        .collect();
+        assert!(
+            running_apps(&only_runs, &registry, home).is_empty(),
+            "AI Juggler's own ZCode run is not the app"
+        );
+        let mut with_app = only_runs;
+        with_app.extend([
+            proc(20, 1, zcode, &[zcode]),
+            // The app's own engine, its child.
+            proc(21, 20, zcode, &[zcode, engine, "app-server", "--stdio"]),
+        ]);
+        let running = running_apps(&with_app, &registry, home);
+        let found: Vec<(&str, u32)> = running
+            .iter()
+            .map(|app| (app.app_id.as_str(), app.pid))
+            .collect();
+        assert_eq!(found, [("zcode-app", 20)], "{running:?}");
+        assert!(runs_a_script(&["node", "/x/cli.mjs"]));
+        assert!(runs_a_script(&["ZCode", "/x/zcode.js", "tui"]));
+        assert!(!runs_a_script(&["ZCode", "--type=renderer"]));
+        assert!(!runs_a_script::<&str>(&[]));
     }
 
     #[test]

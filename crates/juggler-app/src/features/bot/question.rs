@@ -38,18 +38,10 @@ pub struct Reading {
     /// record, a time, something AI Juggler doesn't record, "my …"): it
     /// always goes the grounded route, never a general answer.
     pub work: bool,
-    /// AJ-E3825: "which model are you": answered from the engine's own
-    /// name and version.
-    pub which_model: bool,
     /// 0.5.2 G18: it asks what needs the user ("what needs me"): a
     /// session by Home's Needs you (a failure included), a task by the
     /// states it waits in.
     pub needs: bool,
-    /// AJ-E3829 (D-160): it asks about now or this computer ("what time is
-    /// it", "how much memory does this Mac have", "how busy is my Mac"):
-    /// answered from the environment's facts on the general route, never
-    /// a search of the records.
-    pub environment: bool,
     /// AJ-E3829: an Accounts question about usage, answered by code from
     /// the Account rows ([`super::usage`]).
     pub usage: Option<Usage>,
@@ -141,7 +133,7 @@ fn tokens(text: &str) -> Vec<String> {
     out
 }
 
-const GERMAN: &[&str] = &[
+pub(crate) const GERMAN: &[&str] = &[
     // J22's follow-up: "Wie viele belegte ports gibt es?", "Wie kann ich
     // eine Erinnerung setzen?" read as English with only "wie" known.
     "viele",
@@ -223,16 +215,6 @@ const GERMAN: &[&str] = &[
     "diese",
     "woche",
 ];
-
-/// Whether `word` (lower case) is one of German's own words.
-#[must_use]
-pub fn is_german_word(word: &str) -> bool {
-    (word != "was" && GERMAN.contains(&word))
-        || matches!(
-            word,
-            "sie" | "wurde" | "wurden" | "nach" | "bei" | "eines" | "einem"
-        )
-}
 
 /// The question's language, from its words (German when two or more of
 /// its words are German's own).
@@ -673,76 +655,6 @@ fn asks_list(words: &[String], reading: &Reading) -> bool {
         && crate::features::ai::kinds::asked(words).len() == 1
 }
 
-/// AJ-E3829: words asking the time or the date.
-const NOW_WORDS: &[&str] = &[
-    "time",
-    "clock",
-    "date",
-    "day",
-    "weekday",
-    "month",
-    "year",
-    "timezone",
-    "zone",
-    "today",
-    "today's",
-    "uhr",
-    "uhrzeit",
-    "datum",
-    "tag",
-    "wochentag",
-    "monat",
-    "jahr",
-    "zeitzone",
-    "spät",
-    "heute",
-];
-
-/// AJ-E3829: words naming the computer's own parts and system.
-const HARDWARE_WORDS: &[&str] = &[
-    "cpu",
-    "cpus",
-    "processor",
-    "chip",
-    "ram",
-    "memory",
-    "macos",
-    "cores",
-    "gpu",
-    "specs",
-    "hardware",
-    "speicher",
-    "arbeitsspeicher",
-    "prozessor",
-    "region",
-    "country",
-    "located",
-];
-
-/// AJ-E3829: the computer itself.
-const COMPUTER_WORDS: &[&str] = &[
-    "mac", "macbook", "imac", "computer", "machine", "laptop", "rechner", "juggler",
-];
-
-/// AJ-E3829: what is asked of the computer (its load, model, version).
-const LOAD_WORDS: &[&str] = &[
-    "busy",
-    "load",
-    "loaded",
-    "fast",
-    "slow",
-    "hot",
-    "model",
-    "version",
-    "doing",
-    "pressure",
-    "free",
-    "auslastung",
-    "ausgelastet",
-    "beschäftigt",
-    "much",
-];
-
 /// AJ-E3829: words of a usage question, never part of an Account's name.
 const USAGE_WORDS: &[&str] = &[
     "reset",
@@ -896,37 +808,6 @@ const CODE_WORK: &[&str] = &[
 /// "My …": the user's own things (AJ-E3825: the grounded route).
 const MINE: &[&str] = &["my", "mine", "mein", "meine", "meinen", "meiner", "meinem"];
 
-/// Words that point back at the conversation (0.5.2 G16): "it", "that
-/// one", "why", "what about …", "and …", "more". English and German.
-const BACK: &[&str] = &[
-    "it", "its", "it's", "that", "this", "those", "these", "they", "them", "their", "theirs",
-    "then", "one", "ones", "same", "again", "more", "else", "too", "other", "others", "another",
-    "instead", "why", "previous", "last", "earlier", "before", "above", "just", "former", "latter",
-    "first", "second", "es", "das", "dies", "diese", "dieser", "dieses", "denen", "dort", "dann",
-    "ihn", "ihm", "warum", "wieso", "weshalb", "nochmal", "wieder", "mehr", "sonst", "andere",
-    "anderen", "erste", "letzte", "vorhin", "oben", "beide",
-];
-
-/// 0.5.2 G16: whether a question refers back to the conversation, so the
-/// topic's last exchanges and what it connects to go with it. One that
-/// doesn't ("3+5" after a question about sessions) is read on its own:
-/// its grounding is decided by its own words, never inherited from the
-/// topic's last answer.
-#[must_use]
-pub fn refers_back(text: &str) -> bool {
-    let words = tokens(text);
-    words.iter().any(|w| BACK.contains(&w.as_str()))
-        || words
-            .first()
-            .is_some_and(|w| matches!(w.as_str(), "and" | "und" | "or" | "oder" | "also" | "so"))
-        || words
-            .windows(2)
-            .any(|pair| matches!(pair, [a, b] if (a == "what" || a == "how") && b == "about"))
-        || words
-            .windows(2)
-            .any(|pair| matches!(pair, [a, b] if a == "und" && b == "was"))
-}
-
 /// 0.5.2 G59: the user's own words after the feed's "About this post:
 /// “…”" (Ask Bot on a post starts the question with the post's sentence;
 /// the post's record rides on the chip, by its key). The sentence's
@@ -957,33 +838,6 @@ pub fn after_post(text: &str) -> &str {
     }
     text
 }
-
-impl Reading {
-    /// 0.5.2 G53, G58: the question names the user's work: a record by its
-    /// words, a state, a kind, a time, something not recorded or a work
-    /// word. "What is 3+5" names none of it (D-144: never refused by the
-    /// records; [`super::answer`]).
-    #[must_use]
-    pub fn names_work(&self) -> bool {
-        self.work
-            || !self.subject.is_empty()
-            || !self.states.is_empty()
-            || self.kinds.any()
-            || self.when != When::Any
-            || self.unknown.is_some()
-    }
-}
-
-/// A model, as "which model are you" names it.
-const MODEL_WORDS: &[&str] = &[
-    "model",
-    "llm",
-    "ai",
-    "engine",
-    "modell",
-    "ki",
-    "sprachmodell",
-];
 
 const REMEMBER: &[&str] = &[
     "remember",
@@ -1096,74 +950,6 @@ fn remember(text: &str) -> Option<String> {
     })
 }
 
-/// AJ-E3829 (D-160): whether the question asks about now or this
-/// computer, with nothing else named (no record kind, no word left that
-/// could name one): then it is asked of the facts, its words name no
-/// subject and its state words ("busy") are the computer's.
-fn read_environment(reading: &mut Reading, words: &[String], text: &str) {
-    let lower = text.to_lowercase();
-    // AJ-E3829 (D-160): now, or this computer, asked of the facts.
-    let bot_memory = super::memory::asks_about_memory(text);
-    let hardware = words
-        .iter()
-        .any(|w| HARDWARE_WORDS.contains(&w.as_str()) && !(w == "memory" && bot_memory));
-    let machine = hardware || (has(words, COMPUTER_WORDS) && has(words, LOAD_WORDS));
-    let now = reading.unknown.is_none()
-        && reading.states.is_empty()
-        && (has(
-            words,
-            &[
-                "date",
-                "datum",
-                "uhrzeit",
-                "timezone",
-                "zeitzone",
-                "weekday",
-                "wochentag",
-                "clock",
-            ],
-        ) || [
-            "what time",
-            "time is it",
-            "the time",
-            "what day",
-            "which day is",
-            "day is it",
-            "day of the week",
-            "what year",
-            "which year",
-            "what month",
-            "which month",
-            "time zone",
-            "wie spät",
-            "welcher tag",
-            "welches datum",
-        ]
-        .iter()
-        .any(|phrase| lower.contains(phrase)));
-    // Now or this computer, when nothing else is named: no record kind,
-    // and no word left that could name one.
-    let env_words = |w: &String| {
-        NOW_WORDS.contains(&w.as_str())
-            || HARDWARE_WORDS.contains(&w.as_str())
-            || COMPUTER_WORDS.contains(&w.as_str())
-            || LOAD_WORDS.contains(&w.as_str())
-            || MINE.contains(&w.as_str())
-            || matches!(w.as_str(), "ai" | "much" | "free" | "use" | "left" | "late")
-    };
-    if (now || machine)
-        && !reading.kinds.any()
-        && reading.unknown.is_none()
-        && reading.subject.iter().all(env_words)
-    {
-        reading.environment = true;
-        reading.subject.clear();
-        reading.states.clear();
-        reading.needs = false;
-        reading.when = When::Any;
-    }
-}
-
 /// 0.5.5 J16: the words of a count ("how many", "in total", "number
 /// of", "wie viele", "Anzahl").
 fn asks_count(words: &[String], lower: &str) -> bool {
@@ -1269,24 +1055,13 @@ pub fn read(text: &str) -> Reading {
         .filter(|w| !w.chars().all(|c| c.is_ascii_digit()))
         .cloned()
         .collect();
-    read_environment(&mut reading, &words, text);
-    reading.count = !reading.environment && counts(&words, &lower, &reading);
+    reading.count = counts(&words, &lower, &reading);
     let asks_anything = !reading.states.is_empty()
         || reading.kinds.any()
         || reading.when != When::Any
         || reading.unknown.is_some();
-    reading.work =
-        !reading.environment && (asks_anything || reading.most_room || has(&words, MINE));
-    reading.which_model = !reading.kinds.any()
-        && has(&words, MODEL_WORDS)
-        && has(
-            &words,
-            &[
-                "you", "your", "yourself", "du", "dich", "dein", "deine", "bist",
-            ],
-        );
+    reading.work = asks_anything || reading.most_room || has(&words, MINE);
     if !asks_anything
-        && !reading.environment
         && words.iter().all(|w| {
             HELP.contains(&w.as_str())
                 || STOP.contains(&w.as_str())
@@ -1330,34 +1105,6 @@ mod tests {
             "narrowed: not the whole list"
         );
         assert!(!read("which pools are there").count);
-    }
-
-    /// 0.5.2 G16: a question is a follow-up only when its words point back
-    /// at the conversation; "3+5" after a question about sessions isn't.
-    #[test]
-    fn a_follow_up_is_known_by_its_own_words() {
-        for standalone in [
-            "3+5",
-            "what is 3+5",
-            "what needs me",
-            "what are my sessions",
-            "Is the front agent working?",
-            "Welche Sitzungen laufen gerade?",
-        ] {
-            assert!(!refers_back(standalone), "{standalone}");
-        }
-        for follow_up in [
-            "and api?",
-            "what about api?",
-            "why is it waiting?",
-            "tell me more",
-            "which one?",
-            "And is the front agent working?",
-            "und was ist mit api?",
-            "warum hängt es?",
-        ] {
-            assert!(refers_back(follow_up), "{follow_up}");
-        }
     }
 
     /// 0.5.2 G59: Ask Bot on a post asks the user's own words; the post's
@@ -1413,11 +1160,10 @@ mod tests {
         );
     }
 
-    /// AJ-E3825: a question about the user's own work always goes the
-    /// grounded route; "which model are you" is told apart; a general
-    /// question is neither.
+    /// AJ-E3825: a question about the user's own work is read as one; a
+    /// general question isn't.
     #[test]
-    fn work_and_which_model_are_told_apart() {
+    fn work_and_general_are_told_apart() {
         for work in [
             "Tell me about my session",
             "What needs me?",
@@ -1429,23 +1175,14 @@ mod tests {
         }
         for general in ["what is 3+5", "What is the capital of France?", "Hi!"] {
             let r = read(general);
-            assert!(!r.work && !r.which_model, "{general}");
+            assert!(!r.work, "{general}");
         }
-        for which in [
-            "what LLM model are you",
-            "Which model are you?",
-            "Welches Modell bist du?",
-        ] {
-            assert!(read(which).which_model, "{which}");
-        }
-        assert!(!read("Which model does my api session use?").which_model);
     }
 
     /// AJ-E3829: the maintainer's 0.5.3 questions. "out" and "of" never
-    /// name an Account; a usage question is read as one; now and this
-    /// computer are asked of the facts, never searched for.
+    /// name an Account; a usage question is read as one.
     #[test]
-    fn usage_now_and_this_computer_are_read() {
+    fn usage_questions_are_read() {
         let r = read("Which accounts are out of usage?");
         assert_eq!(r.usage, Some(Usage::Out));
         assert!(r.subject.is_empty(), "{:?}", r.subject);
@@ -1469,33 +1206,6 @@ mod tests {
             Some(Usage::Out)
         );
         assert_eq!(read("How much of work did I use?").usage, None);
-        for asked in [
-            "What time is it?",
-            "what day is it",
-            "What's the date today?",
-            "How much memory does this Mac have?",
-            "How busy is my Mac?",
-            "How is my Mac doing?",
-            "Which chip does this computer have?",
-            "Wie spät ist es?",
-        ] {
-            let r = read(asked);
-            assert!(r.environment, "{asked}");
-            assert!(!r.work && !r.help, "{asked}");
-            assert!(
-                r.subject.is_empty() && r.states.is_empty(),
-                "{asked}: {r:?}"
-            );
-        }
-        for work in [
-            "What happened today?",
-            "Which day had the most failures?",
-            "What's running on my Mac?",
-            "What did I ask you to remember?",
-            "What time did the api session finish?",
-        ] {
-            assert!(!read(work).environment, "{work}");
-        }
         assert_eq!(read("what's out of date in api").subject, ["date", "api"]);
     }
 

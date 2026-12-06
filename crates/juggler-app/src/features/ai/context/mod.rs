@@ -88,41 +88,45 @@ pub const BOT_STEP: [BudgetRow; 2] = [
     BudgetRow {
         name: "bot_step",
         window: 4096,
-        // 0.5.5 J22 §3.4: the capability card (counts only) is core; it
-        // is paid for by shorter instructions and scratchpad and smaller
-        // earlier results, and the last result grows.
+        // 0.5.6 (north star §2): `here` first and core; the smart context
+        // (`world`) beside the results, dropped only after the older
+        // sections; the scratchpad is small (no `note` tool is offered).
+        // A native engine's tool shapes are counted by its framework
+        // inside the `tools` share (its tools section stays empty).
         shares: &[
-            core("instructions", 650),
+            core("here", 150),
+            core("instructions", 600),
             core("card", 200),
             core("tools", 450),
-            core("goal", 250),
-            core("scratchpad", 250),
-            droppable("last_result", 4, 1200),
-            droppable("ledger", 3, 250),
-            droppable("earlier_results", 2, 200),
+            core("goal", 200),
+            core("scratchpad", 100),
+            droppable("world", 4, 450),
+            droppable("last_result", 5, 1000),
+            droppable("ledger", 3, 200),
+            droppable("earlier_results", 2, 150),
             droppable("conversation", 1, 150),
         ],
         output: 250,
-        margin: 246,
+        margin: 196,
     },
     BudgetRow {
         name: "bot_step",
         window: 8192,
-        // J22 §3.4: the card, paid for by a smaller tool offer (at most
-        // six tools), shorter instructions, scratchpad and earlier results.
         shares: &[
-            core("instructions", 750),
+            core("here", 300),
+            core("instructions", 700),
             core("card", 350),
             core("tools", 650),
             core("goal", 300),
-            core("scratchpad", 500),
-            droppable("last_result", 4, 3300),
+            core("scratchpad", 200),
+            droppable("world", 4, 900),
+            droppable("last_result", 5, 2700),
             droppable("ledger", 3, 500),
-            droppable("earlier_results", 2, 700),
+            droppable("earlier_results", 2, 600),
             droppable("conversation", 1, 400),
         ],
         output: 300,
-        margin: 442,
+        margin: 292,
     },
 ];
 

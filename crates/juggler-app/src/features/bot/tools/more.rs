@@ -272,6 +272,57 @@ pub(super) fn within_result(rows: Vec<Row>, tokens: u32) -> Vec<Row> {
 
 /// Whether `text` is a span of the user's own words in this topic
 /// (ADR-0037 §9's rule): a draft's words never come from a tool result.
+/// 0.5.6: the model's rephrasing of the user's words ("You review pull
+/// requests on Fridays" for "don't forget I review pull requests on
+/// Fridays"): every word but the pronouns and small words is one the
+/// user said, so nothing a result planted is kept.
+fn words_from_the_user(text: &str, cx: &ToolCx<'_>) -> bool {
+    const SMALL: [&str; 9] = [
+        "you", "your", "you're", "yours", "are", "that", "the", "and", "was",
+    ];
+    let said: std::collections::HashSet<String> = cx
+        .user_words
+        .iter()
+        .flat_map(|said| words_of(said))
+        .collect();
+    let wanted: Vec<String> = words_of(text)
+        .into_iter()
+        .filter(|w| w.chars().count() > 2 && !SMALL.contains(&w.as_str()))
+        .collect();
+    !wanted.is_empty() && wanted.iter().all(|w| said.contains(w))
+}
+
+/// Whether `text` is the user's whole latest message and that message
+/// asks nothing kept (the real-install check: "what needs me" was kept as
+/// a memory). The model passes the whole message ("keep in mind that I
+/// like short answers", the tool asks for their exact words), so the
+/// message's own keeping words decide; checked in English only, the
+/// language the keeping words are known in (gate runs 55 and 56: a rule
+/// on the whole message alone refused every real request).
+fn is_the_whole_message(text: &str, cx: &ToolCx<'_>) -> bool {
+    let Some(latest) = cx.user_words.last() else {
+        return false;
+    };
+    if crate::features::bot::question::language(latest) != crate::features::bot::dto::BotLang::En
+        || crate::features::bot::memory::asks_to_keep(latest)
+    {
+        return false;
+    }
+    let kept: std::collections::HashSet<String> = words_of(text).into_iter().collect();
+    let said: Vec<String> = words_of(latest)
+        .into_iter()
+        .filter(|w| w.chars().count() > 2)
+        .collect();
+    !said.is_empty() && said.iter().all(|w| kept.contains(w))
+}
+
+fn words_of(text: &str) -> Vec<String> {
+    text.split(|c: char| !(c.is_alphanumeric() || c == '\'' || c == '\u{2019}'))
+        .filter(|w| !w.is_empty())
+        .map(str::to_lowercase)
+        .collect()
+}
+
 fn from_the_user(text: &str, cx: &ToolCx<'_>) -> bool {
     let wanted = text.trim().to_lowercase();
     !wanted.is_empty()
@@ -434,16 +485,22 @@ impl TypedTool for DraftReminder {
 pub struct RememberArgs {
     /// The words, a span of the user's messages.
     pub text: String,
-    /// A record's handle (blank: none).
+    /// A record's handle it is about (blank, or one no result gave:
+    /// none; the 0.5.6 gate: Apple's model put a sentence here, and a
+    /// stray link never costs the user what they asked Bot to keep).
     pub about: String,
 }
 
-/// `remember`: "Remember this?"; the write gate runs on the user's yes.
+/// `remember` (0.5.6, the coordinator's ruling): the user asked Bot to
+/// keep something in mind ("remember …", "note that …", "don't forget
+/// …"); kept through the memory write gate when the turn is kept, so the
+/// answer says what was kept. Never a key or password (a masked span is
+/// refused), never words the user didn't say.
 pub struct Remember;
 
 const REMEMBER: ToolSpec = ToolSpec::draft(
     "remember",
-    "Offer to remember something the user said (they confirm it); their words exactly.",
+    "The user asks you to keep something in mind: remember, note that, keep in mind, don't forget, please know. Call this first with their exact words, then say what you kept.",
     || {
         shape::object(
             "Remember",
@@ -459,6 +516,9 @@ const REMEMBER: ToolSpec = ToolSpec::draft(
     },
 );
 
+/// What the secret pass leaves in place of a key or password.
+const MASKED: &str = "\u{2022}\u{2022}\u{2022}";
+
 impl TypedTool for Remember {
     type Args = RememberArgs;
 
@@ -467,20 +527,160 @@ impl TypedTool for Remember {
     }
 
     fn run(&self, args: RememberArgs, cx: &ToolCx<'_>) -> Result<ToolOutput, ToolError> {
-        if !from_the_user(&args.text, cx) {
+        if args.text.contains(MASKED) {
+            return Err(ToolError::Refused("a key or password is never kept"));
+        }
+        if !from_the_user(&args.text, cx) && !words_from_the_user(&args.text, cx) {
             return Err(ToolError::Refused("the words aren't the user's"));
         }
-        let about = given(&args.about)
-            .map(|h| cx.resolve(h).cloned())
-            .transpose()?;
-        let text: String = args.text.trim().chars().take(300).collect();
-        Ok(draft_out(
+        if is_the_whole_message(&args.text, cx) {
+            // What the model is told to do instead (it narrated "I forgot
+            // the words you gave me" after a bare refusal).
+            return Err(ToolError::Refused(
+                "not a request to keep anything: answer the question from what you were given, and say nothing about remembering",
+            ));
+        }
+        let about = given(&args.about).and_then(|h| cx.resolve(h).ok().cloned());
+        // The fact, in Bot's words to the user: "keep in mind that I like
+        // short answers" keeps "You like short answers".
+        let world = cx.reads.world()?;
+        let text: String = crate::features::bot::memory::fact_of(&world, &args.text)
+            .chars()
+            .take(300)
+            .collect();
+        Ok(kept_out(
             ConfirmDraft::Remember {
                 text: text.clone(),
                 about,
             },
-            "drafted_memory",
+            "remembered",
+            format!(
+                "- Kept: \u{201c}{text}\u{201d}. Answer in one sentence, such as: Got it, I'll remember that {}.",
+                lowered(&text)
+            ),
             &text,
         ))
+    }
+}
+
+/// `forget`'s arguments: the memory's handle when a result gave one, else
+/// the user's words about it.
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct ForgetArgs {
+    /// A memory row's handle (from a result), or blank.
+    #[serde(rename = "ref")]
+    pub handle: String,
+    /// The user's words about the memory ("that I like short answers").
+    pub words: String,
+}
+
+/// `forget` (0.5.6): the user asked Bot to forget something it was told;
+/// the memory (by its handle, or the one of the user's own that best
+/// matches their words) is forgotten, every version, when the turn is
+/// kept, and the answer says which one.
+pub struct Forget;
+
+const FORGET: ToolSpec = ToolSpec::draft(
+    "forget",
+    "The user asks you to forget something they told you (forget, remove, stop remembering). Pass their words about it, or its handle if a result gave one; say which memory you forgot. \"Don't forget\" is remember, never this.",
+    || {
+        shape::object(
+            "Forget",
+            &[
+                ("words", "The user's words about the memory.", shape::text()),
+                ("ref", "The memory's handle, or blank.", handle_shape()),
+            ],
+        )
+    },
+);
+
+impl TypedTool for Forget {
+    type Args = ForgetArgs;
+
+    fn spec(&self) -> &ToolSpec {
+        &FORGET
+    }
+
+    fn run(&self, args: ForgetArgs, cx: &ToolCx<'_>) -> Result<ToolOutput, ToolError> {
+        let by_handle = given(&args.handle).and_then(|handle| {
+            let issued = cx.resolve(handle).ok()?;
+            let key = cx.refs.row(handle)?.memory_key.clone()?;
+            (issued.kind == crate::features::ai::tools::RefKind::Memory
+                && crate::features::bot::memory::forgettable(&key))
+            .then(|| (key, issued.name.clone()))
+        });
+        let (key, text) = match by_handle {
+            Some(found) => found,
+            None => best_memory(&args.words, cx)?.ok_or(ToolError::Refused(FORGET_NONE))?,
+        };
+        Ok(kept_out(
+            ConfirmDraft::Forget {
+                key,
+                text: text.clone(),
+            },
+            "forgot",
+            format!(
+                "- Forgotten: \u{201c}{text}\u{201d}. Answer in one sentence, such as: Done, I've forgotten that {}.",
+                lowered(&text)
+            ),
+            &text,
+        ))
+    }
+}
+
+/// `forget`'s refusal when nothing matches: it also says what "don't
+/// forget" asks (the gate: the model took it for forget).
+pub(super) const FORGET_NONE: &str = "no memory the user gave matches those words; \"don't forget X\" asks you to keep X: call remember with their words";
+
+/// The user's own memory (key and words) sharing the most words with
+/// `words` (the first read on a tie); `None` when none shares one.
+fn best_memory(words: &str, cx: &ToolCx<'_>) -> Result<Option<(String, String)>, ToolError> {
+    let wanted: Vec<String> = words
+        .split(|c: char| !c.is_alphanumeric())
+        .map(str::to_lowercase)
+        .filter(|w| w.chars().count() > 2)
+        .collect();
+    if wanted.is_empty() {
+        return Ok(None);
+    }
+    let mut best: Option<(usize, String, String)> = None;
+    for row in cx.reads.memories(words)? {
+        let Some(key) = row.memory_key.clone() else {
+            continue;
+        };
+        if !crate::features::bot::memory::forgettable(&key) {
+            continue;
+        }
+        let title = row.title.to_lowercase();
+        let shared = wanted.iter().filter(|w| title.contains(w.as_str())).count();
+        if shared > 0 && best.as_ref().is_none_or(|(most, ..)| shared > *most) {
+            best = Some((shared, key, row.title.clone()));
+        }
+    }
+    Ok(best.map(|(_, key, text)| (key, text)))
+}
+
+/// `text` with its first letter lowered, to follow "that" in a sentence
+/// (a word in capitals, "API", stays as it is).
+fn lowered(text: &str) -> String {
+    let mut chars = text.chars();
+    match (chars.next(), chars.clone().next()) {
+        (Some(first), Some(second)) if !second.is_uppercase() => {
+            first.to_lowercase().chain(chars).collect()
+        }
+        _ => text.to_owned(),
+    }
+}
+
+fn kept_out(card: ConfirmDraft, key: &'static str, fact: String, name: &str) -> ToolOutput {
+    ToolOutput {
+        draft: Some(card),
+        facts: vec![fact],
+        line: StepLine {
+            key,
+            args: vec![line_quote(name)],
+        },
+        ..ToolOutput::default()
     }
 }

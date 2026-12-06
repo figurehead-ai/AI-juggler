@@ -18,6 +18,7 @@ import type { BotRowInfo } from "../types/generated/BotRowInfo";
 import type { BotTurnInfo } from "../types/generated/BotTurnInfo";
 import { FORGET_AND_BACKUPS } from "../lib/bot-backup-words";
 import { STATES as MODEL_STATES, jobs as modelJobs } from "./ai-models";
+import { memoryWorld } from "./bot-memory";
 
 const MIN = 60_000;
 const DAY = 86_400_000;
@@ -90,8 +91,9 @@ export interface BotPreviewState {
   open: "panel" | "page" | "closed";
   /** The window's width. */
   width: 1280 | 1024;
-  /** The Bot page's tab. */
+  /** The Bot page's tab, and (0.5.6) the memory screen's view. */
   tab?: "memory";
+  view?: "Map" | "Upkeep";
 }
 
 const memories = { items: MEMORIES, forget_and_backups: FORGET_AND_BACKUPS, watches: 5, questions: 38 };
@@ -217,6 +219,8 @@ export const STATES: Record<string, BotPreviewState> = {
   clear: { name: "clear", bot: { turns: newest(BLOCKED_NOW), count: COUNT }, jobs: BETA_ON, open: "panel", width: 1280 },
   menu: { name: "menu", bot: { turns: newest(BLOCKED_NOW), count: COUNT }, jobs: BETA_ON, open: "panel", width: 1280 },
   full: { name: "full", bot: { turns: newest(BLOCKED, SHOP_YESTERDAY), count: COUNT, memories }, jobs: BETA_ON, watches: WATCHES, open: "page", width: 1280 },
-  memories: { name: "memories", bot: { turns: newest(BLOCKED), count: COUNT, memories }, jobs: BETA_ON, open: "page", tab: "memory", width: 1280 },
+  memories: { name: "memories", bot: { turns: newest(BLOCKED), count: COUNT, memories, ...memoryWorld(MEMORIES, BOT_NOW) }, jobs: BETA_ON, open: "page", tab: "memory", width: 1280 },
   forget: { name: "forget", bot: { turns: newest(BLOCKED), count: COUNT, memories }, jobs: BETA_ON, open: "page", tab: "memory", width: 1280 },
+  memorymap: { name: "memorymap", bot: { turns: newest(BLOCKED), count: COUNT, memories, ...memoryWorld(MEMORIES, BOT_NOW) }, jobs: BETA_ON, open: "page", tab: "memory", view: "Map", width: 1280 },
+  upkeep: { name: "upkeep", bot: { turns: newest(BLOCKED), count: COUNT, memories, ...memoryWorld(MEMORIES, BOT_NOW) }, jobs: BETA_ON, open: "page", tab: "memory", view: "Upkeep", width: 1280 },
 };

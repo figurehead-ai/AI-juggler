@@ -7,7 +7,7 @@
  * shows how a row stands now beside how it stood then, and a record
  * since removed as "No longer here".
  */
-import { useId, type JSX, type ReactNode } from "react";
+import { useId, useState, type JSX, type ReactNode } from "react";
 import { RowMarkFor } from "./BotRowMark";
 import { RUNWAY_FILL, runwayState } from "../../lib/runway-look";
 import { IconArrowRight, IconBookmark, IconEye } from "./bot-icons";
@@ -79,7 +79,7 @@ function Facts({ row, alias }: { row: BotRowInfo; alias?: string }): JSX.Element
 }
 
 /** One row, its source link. */
-function BotRow({ row, n, now, find, onWatch, alias }: { row: BotRowInfo; n?: number; now: number; find?: string; onWatch?: (row: BotRowInfo) => void; alias?: string }): JSX.Element {
+function BotRow({ row, now, find, onWatch, alias }: { row: BotRowInfo; now: number; find?: string; onWatch?: (row: BotRowInfo) => void; alias?: string }): JSX.Element {
   const nav = useBotNav();
   const stateId = useId();
   const live = row.kind === "session" && (row.state === "working" || row.state === "asks_you" || row.state === "stuck" || row.state === "limit");
@@ -106,9 +106,6 @@ function BotRow({ row, n, now, find, onWatch, alias }: { row: BotRowInfo; n?: nu
             title truncates before the state cell ("…module and tes[Working]"
             drew under it: the column's items sized to their content). */}
         <span className={"flex w-full min-w-0 items-center gap-1.5 text-body " + (row.gone ? "text-muted" : "font-medium text-ink")} data-testid="bot-row-title">
-          {n !== undefined && (
-            <span className="inline-grid size-[18px] shrink-0 place-items-center rounded-md bg-accent-soft text-label font-semibold text-accent-hi">{n}</span>
-          )}
           <span className="truncate">{row.name_hidden ? "A record with a hidden name" : <Marked text={row.title} words={find} />}</span>
         </span>
         <span className="max-w-full text-meta text-muted">
@@ -149,12 +146,37 @@ function BotRow({ row, n, now, find, onWatch, alias }: { row: BotRowInfo; n?: nu
   );
 }
 
-/** The rows, as one card; numbered when a written answer cites them. */
-export function BotRows({ rows, numbered = false, now, find, onWatch, label, aliases }: { rows: readonly BotRowInfo[]; numbered?: boolean; now: number; find?: string; onWatch?: (row: BotRowInfo) => void; label: string; aliases?: ReadonlyMap<string, string> }): JSX.Element {
+/** The rows a list shows first; "Show all" pages the rest by `ROWS_PAGE`. */
+const ROWS_FIRST = 5;
+const ROWS_PAGE = 20;
+
+type RowsProps = { rows: readonly BotRowInfo[]; now: number; find?: string; onWatch?: (row: BotRowInfo) => void; label: string; aliases?: ReadonlyMap<string, string> };
+
+/** 0.5.6: an answer's records as linked rows: the first five, then
+ * "Show all N", then twenty more at a time (never all at once). */
+export function BotRowsPaged(props: RowsProps): JSX.Element | null {
+  const [shown, setShown] = useState(ROWS_FIRST);
+  const { rows } = props;
+  if (rows.length === 0) return null;
+  const left = rows.length - shown;
+  return (
+    <div className="flex flex-col gap-1.5">
+      <BotRows {...props} rows={rows.slice(0, shown)} />
+      {left > 0 && (
+        <button type="button" className="self-start rounded-md px-1 text-meta font-medium text-accent-hi outline-none hover:underline focus-visible:ring-2 focus-visible:ring-accent/60" onClick={() => setShown((n) => (n === ROWS_FIRST ? ROWS_FIRST + ROWS_PAGE : n + ROWS_PAGE))} data-testid="bot-rows-more">
+          {shown === ROWS_FIRST ? WORDS.showAll(rows.length) : WORDS.showMore(Math.min(ROWS_PAGE, left))}
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** The rows, as one card. */
+export function BotRows({ rows, now, find, onWatch, label, aliases }: RowsProps): JSX.Element {
   return (
     <ul className="flex flex-col rounded-[14px] bg-surface p-1 inset-ring-1 inset-ring-hairline/75 [[data-theme=dark]_&]:bg-surface [&>li+li]:before:absolute [&>li+li]:before:inset-x-2.5 [&>li+li]:before:-top-px [&>li+li]:before:h-px [&>li+li]:before:bg-divider" aria-label={label} data-testid="bot-rows">
-      {rows.map((row, i) => (
-        <BotRow key={`${row.kind}:${row.id}`} row={row} n={numbered ? i + 1 : undefined} now={now} find={find} onWatch={onWatch} alias={aliases?.get(`${row.kind}:${row.id}`)} />
+      {rows.map((row) => (
+        <BotRow key={`${row.kind}:${row.id}`} row={row} now={now} find={find} onWatch={onWatch} alias={aliases?.get(`${row.kind}:${row.id}`)} />
       ))}
     </ul>
   );

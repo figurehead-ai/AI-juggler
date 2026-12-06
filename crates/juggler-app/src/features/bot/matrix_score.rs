@@ -70,7 +70,7 @@ fn gives_up(outcome: &str, text: &str) -> bool {
 pub fn answers(cell: &Cell, outcome: &str, text: &str, held: Option<u32>) -> bool {
     // The reply format's own fields in a shown answer fail it, whatever
     // else it says.
-    if super::general::has_protocol(text) {
+    if super::gate_words::has_protocol(text) {
         return false;
     }
     let said = words(text);

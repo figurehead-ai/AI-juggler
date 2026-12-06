@@ -125,6 +125,10 @@ pub struct BotTally {
 /// these, never from text), its name, its state and AI Juggler's facts.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, ts_rs::TS)]
 #[ts(export, export_to = "../../../ui/src/types/generated/")]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "wire DTO: each flag is its own fact a row shows"
+)]
 pub struct BotRowInfo {
     /// What it is.
     pub kind: BotRowKind,
@@ -183,6 +187,17 @@ pub struct BotRowInfo {
     /// History: it no longer exists.
     #[serde(default)]
     pub gone: bool,
+    /// 0.5.6: AI Juggler made it, not the user (a project's "· all
+    /// sessions" pool).
+    #[serde(default)]
+    #[ts(as = "Option<bool>", optional)]
+    pub made_by_app: bool,
+    /// 0.5.6: why its own screen doesn't list it, in words Bot can say
+    /// (an empty project pool, an archived session); `None` when listed.
+    /// Bot still knows and answers about it.
+    #[serde(default)]
+    #[ts(optional = nullable)]
+    pub unlisted: Option<String>,
     /// A memory: the record it names (a name the user gave to "api").
     #[serde(default)]
     #[ts(optional = nullable)]
@@ -430,6 +445,11 @@ pub enum BotShortcut {
     Running,
     /// Usage.
     Usage,
+    /// 0.5.6: Bot's memory screen, under an answer about what Bot keeps.
+    Memory,
+    /// 0.5.6: how Bot reports (its settings, on the memory screen), under
+    /// an answer about Bot's reports.
+    HowReports,
 }
 
 /// What a turn looked at (the "Looked at" line), from the scope's kind
@@ -891,4 +911,32 @@ pub struct BotAskInput {
     #[serde(default)]
     #[ts(optional = nullable)]
     pub again: Option<String>,
+    /// 0.5.6: where the user asked from (north star §2): data Bot reads
+    /// first, never a limit on what it reads.
+    #[serde(default)]
+    #[ts(optional = nullable)]
+    pub here: Option<BotHere>,
+}
+
+/// 0.5.6 (`docs/design/bot-north-star.md` §2): the screen a question was
+/// asked from. Bot reads it first and says things as that screen shows
+/// them; it never narrows what Bot may read.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, ts_rs::TS)]
+#[ts(export, export_to = "../../../ui/src/types/generated/")]
+pub struct BotHere {
+    /// The screen, as the app names it ("Home", "Pools", "Pool", …).
+    pub screen: String,
+    /// Its filter or view, in the words the screen shows ("Bot reports").
+    #[serde(default)]
+    #[ts(optional = nullable)]
+    pub filter: Option<String>,
+    /// The record the screen is about (a pool's page, a session's).
+    #[serde(default)]
+    #[ts(optional = nullable)]
+    pub about: Option<BotRef>,
+    /// The records it shows, in its order, at most
+    /// [`super::agent::given::HERE_MAX`] (more are dropped).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<BotRef>>", optional)]
+    pub visible: Vec<BotRef>,
 }

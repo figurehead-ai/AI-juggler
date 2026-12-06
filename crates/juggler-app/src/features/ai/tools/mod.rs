@@ -54,6 +54,22 @@ pub enum Access {
     Draft,
 }
 
+impl Access {
+    /// Whether a tool of this access acts in the user's apps (runs,
+    /// changes, stops something) on its own. None does in 0.5.6: Bot
+    /// reads, and a draft only fills a card the user confirms. While no
+    /// offered tool acts, "I can't run X" in an answer is a disclaimer
+    /// the Check step leaves out; once one does (0.6), the same sentence
+    /// may be true and goes back to the model instead. An access added
+    /// later must say here whether it acts.
+    #[must_use]
+    pub const fn acts(self) -> bool {
+        match self {
+            Self::Read | Self::Draft => false,
+        }
+    }
+}
+
 /// What a call costs against the run's tool budget.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Cost {
@@ -208,6 +224,14 @@ pub enum ConfirmDraft {
         /// What it is about.
         about: Option<Issued>,
     },
+    /// 0.5.6: forget a memory the user stated, by its key; applied when
+    /// the turn is kept (the user asked for it in this turn).
+    Forget {
+        /// The memory's key.
+        key: String,
+        /// Its words, said back.
+        text: String,
+    },
     /// "Work on this in the background?": the goal is the user's
     /// question, never model text.
     BackgroundJob,
@@ -323,6 +347,9 @@ pub struct ToolCx<'a> {
     /// The user's own words in this topic, newest last (a Draft tool's
     /// text must come from them, ADR-0040 §3.3).
     pub user_words: &'a [String],
+    /// 0.5.6: the model this run is on, as its engine names it (none in a
+    /// test): `about_bot` says it ahead of the settings.
+    pub model: Option<&'a str>,
 }
 
 impl ToolCx<'_> {
@@ -401,7 +428,8 @@ impl<T: TypedTool> AgentTool for T {
 }
 
 /// serde's error as [`ToolError::BadArgs`]: the field it names, if any.
-fn bad_args(error: &serde_json::Error) -> ToolError {
+#[must_use]
+pub fn bad_args(error: &serde_json::Error) -> ToolError {
     let text = error.to_string();
     let field = text
         .split('`')

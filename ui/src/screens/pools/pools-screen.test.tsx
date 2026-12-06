@@ -30,6 +30,8 @@ const pool = (id: string, kind: string, members: number): PoolInfo => ({
   spans_macs: false,
   scopes: 1,
   members,
+  // The backend's `pools::is_listed`.
+  listed: kind === "user" || members > 0,
   ...scopeOf(kind, kind === "default" ? id : null),
 });
 
@@ -318,5 +320,17 @@ describe("the Pools screen (AJ-E2807)", () => {
     fireEvent.click(more);
     await waitFor(() => expect(view.getAllByTestId("pool-card-tile")).toHaveLength(32));
     expect(view.queryByTestId("pools-more")).toBeNull();
+  });
+});
+
+describe("0.5.6 (finding 4a): the cards follow the app's one listed rule", () => {
+  it("shows what the backend lists, and a pool whose session opened since; never an empty project pool", () => {
+    const empty = pool("p-empty", "default", 0);
+    const inUse = { ...pool("p-web", "default", 0), listed: true };
+    const opened = pool("p-new", "default", 0);
+    const mine = pool("mine", "user", 0);
+    const order = cardOrder([empty, inUse, opened, mine], new Map([["p-new", 1]]));
+    expect(order.map((card) => card.id).sort()).toEqual(["mine", "p-new", "p-web"]);
+    expect(empty.listed).toBe(false);
   });
 });

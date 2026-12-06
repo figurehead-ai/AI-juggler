@@ -8,6 +8,7 @@
  * with `feed_item` and cites it. Shown only while reports are written
  * (D-127). The mock: `AIJuggler-design-refs/feed-x-reports-055/2-bot-report`.
  */
+import { HERE_MAX, hereRef, useBotHere } from "../../lib/bot-here";
 import { useCallback, type JSX } from "react";
 import { HomeFeedReport } from "../HomeFeedReport";
 import { WindowedList } from "../WindowedList";
@@ -73,6 +74,8 @@ function Report({ item, now, onReply }: { item: FeedItemInfo; now: number; onRep
 export function BotReports({ now, onReply }: { now: number; onReply: () => void }): JSX.Element {
   const fetchPage = useCallback((request: PageRequest) => feedPage(request, FILTERS), []);
   const list = useWindowedPages<FeedItemInfo>("bot-reports", fetchPage, { keyOf: (item) => item.id });
+  // 0.5.6: Bot is told this is Bot's reports and which reports it lists.
+  useBotHere({ screen: "Bot reports", filter: null, about: null, visible: list.items.slice(0, HERE_MAX).map((item) => hereRef("feed_item", item.id, chipName(item))) });
   const reply = (item: FeedItemInfo) => {
     attachRef({ kind: "feed_item", id: item.id, name: chipName(item), at: 0 });
     onReply();

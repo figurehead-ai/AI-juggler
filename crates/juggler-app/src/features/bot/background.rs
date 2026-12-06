@@ -550,6 +550,8 @@ pub fn slice(state: &Arc<AppState>, job_id: &str, model: &dyn BotModel, now: i64
         lang: super::question::read(&job.goal).lang,
         chips: carried.refs.chips().to_vec(),
         conversation: Vec::new(),
+        here: Vec::new(),
+        place: super::agent::Place::default(),
     };
     {
         let storage = state.storage.lock().map_err(|_| AppError::StatePoisoned)?;
@@ -561,11 +563,6 @@ pub fn slice(state: &Arc<AppState>, job_id: &str, model: &dyn BotModel, now: i64
         state: "running".to_owned(),
         step: None,
     });
-    // A code-planned model's job runs as planned slices (code's reads, the
-    // model writing at the end), never the free loop it can't drive.
-    if super::planned::on(model) {
-        return super::planned_job::slice(state, &job, model, &world, carried);
-    }
     let asking = super::running::shared().begin(Some(&job.id));
     let slice_ends = Instant::now() + SLICE_WALL;
     let stop = asking.stop().until(slice_ends);
@@ -711,6 +708,8 @@ pub(super) fn post(
     event.payload =
         serde_json::json!({ "outcome": outcome.code(), "run": code, "rows": rows.len() });
     let _ = storage.ai_log().append(&event, None);
+    // ADR-0042 §7.1: a background answer's question is observed too.
+    crate::features::learning::asked(&storage, meta.scope.as_ref(), rows, now);
     drop(storage);
     tell(&BotRunChanged {
         run_id: job.id.clone(),

@@ -12,7 +12,7 @@
           "id": "apple-on-device",
           "name": "Apple's on-device model",
           "engine": "apple_builtin",
-          "tools": "planned",
+          "tools": "native",
           "min_chip": "m1",
           "min_memory_gb": 8,
           "feed": "beta",

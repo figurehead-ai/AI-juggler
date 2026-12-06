@@ -90,6 +90,8 @@ function measured(scanned: boolean): ThisMacInfo {
     other_apps: [],
     leftover_processes: 0,
     leftover_ports: 0,
+    outsized: [],
+    outsized_total: 0,
     scanned,
     alerts: [],
     recommendations: [],

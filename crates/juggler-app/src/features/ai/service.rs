@@ -334,8 +334,8 @@ fn answer_now(state: &AppState, probe: Probe) -> AppResult<(Vec<AiJobInfo>, bool
 }
 
 /// ADR-0042 §3 (amended 2026-12-03): Bot reports are written by one
-/// model call a report (the single-shot writer, the agent loop once
-/// `bot_agent` passes its gate), on the digest's verdict and the user's
+/// model call a report (the single-shot writer; the agent-loop drafter
+/// is the other route), on the digest's verdict and the user's
 /// switch for it, so the `report` job follows the digest's route: ready
 /// or waiting wherever an engine can write reports, and the window then
 /// offers the Bot reports filter (D-127: not before).
@@ -621,7 +621,7 @@ pub fn route_in(
         name: entry.map_or_else(|| card.model.clone(), |m| m.name.clone()),
         short_name: entry.map_or_else(|| card.model.clone(), ModelEntry::short_name),
         engine: entry.map(|m| m.engine),
-        tools: entry.map_or(super::engine::ToolProtocol::Planned, |m| m.tools),
+        tools: entry.map_or(super::engine::ToolProtocol::Json, |m| m.tools),
         card,
     })
 }

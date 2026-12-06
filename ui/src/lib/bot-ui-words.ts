@@ -45,6 +45,9 @@ export const WORDS = {
   now: "now",
   gone: "No longer here",
   more: (n: number) => `and ${n} more`,
+  /** 0.5.6: an answer's records past its first five. */
+  showAll: (n: number) => `Show all ${n}`,
+  showMore: (n: number) => `Show ${n} more`,
   footnote: `Your questions stay on ${THIS_MACHINE_IN_TEXT}.`,
   /** D-144: the records an answer it couldn't check looked at. */
   checkedRecords: "What I checked",

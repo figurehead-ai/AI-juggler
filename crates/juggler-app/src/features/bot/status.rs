@@ -18,7 +18,6 @@
 
 use std::sync::Arc;
 
-use crate::features::ai::kinds::Kind;
 use crate::paging::PageRequest;
 use crate::state::AppState;
 
@@ -34,98 +33,6 @@ pub const AREAS: [&str; 7] = [
 ];
 
 const DAY_MS: i64 = 86_400_000;
-
-/// The area `question` asks about, by its words (none: not one).
-#[must_use]
-pub fn area_of(question: &str) -> Option<&'static str> {
-    let words = crate::features::ai::kinds::joined(&super::check::words(question));
-    let has = |any: &[&str]| words.iter().any(|w| any.contains(&w.as_str()));
-    let kinds = crate::features::ai::kinds::asked(&words);
-    if has(&["floor", "floors"]) {
-        return Some("floor");
-    }
-    if has(&[
-        "cost",
-        "costs",
-        "costing",
-        "spent",
-        "spend",
-        "spending",
-        "money",
-        "dollars",
-        "dollar",
-        "usd",
-        "price",
-        "prices",
-        "expensive",
-        "kosten",
-        "ausgegeben",
-        "geld",
-    ]) || (kinds.contains(&Kind::Cap)
-        && has(&[
-            "much",
-            "left",
-            "over",
-            "used",
-            "remaining",
-            "near",
-            "reached",
-        ]))
-    {
-        return Some("cost");
-    }
-    if has(&["backup", "backups", "sicherung", "sicherungen"]) {
-        return Some("backups");
-    }
-    if has(&[
-        "cleanup",
-        "clean",
-        "cleaning",
-        "tidy",
-        "behind",
-        "aufräumen",
-        "zurückgeblieben",
-    ]) {
-        return Some("cleanup");
-    }
-    if has(&["commit", "commits", "shipped", "ship"])
-        || (kinds.contains(&Kind::Pr) && has(&["merged", "closed", "open", "state", "status"]))
-    {
-        return Some("shipped");
-    }
-    if has(&[
-        "alert",
-        "alerts",
-        "notice",
-        "notices",
-        "warning",
-        "warnings",
-        "warnung",
-        "warnungen",
-        "hinweis",
-        "hinweise",
-    ]) {
-        return Some("alerts");
-    }
-    if kinds.contains(&Kind::Notification)
-        && has(&[
-            "unread",
-            "snoozed",
-            "muted",
-            "quiet",
-            "newest",
-            "latest",
-            "last",
-            "recent",
-            "ungelesen",
-            "ungelesene",
-            "neueste",
-        ])
-    {
-        return Some("notification_centre");
-    }
-    None
-}
 
 /// `area`'s lines now (none for an area it doesn't know).
 #[must_use]
@@ -502,34 +409,6 @@ fn notifications(state: &Arc<AppState>, now_ms: i64) -> Vec<String> {
     out
 }
 
-/// The lines of the alerts read.
-const ALERT_LINES: [&str; 5] = [
-    "AI Juggler's own notices",
-    "Notice \u{201c}",
-    "This ",
-    "Usage warnings needing you",
-    "Cleanup alerts",
-];
-
-/// J22's second read ("There is a usage warning about memory pressure",
-/// where the reads said the Mac's memory is getting tight and one usage
-/// warning needs you): the alerts are said by code, each as read.
-#[must_use]
-pub fn alerts_said(question: &str, read: &[String], lang: super::dto::BotLang) -> Option<String> {
-    if area_of(question) != Some("alerts") {
-        return None;
-    }
-    let lines = super::tools::settings::listed_lines(read, &ALERT_LINES);
-    if lines.is_empty() {
-        return None;
-    }
-    let lead = match lang {
-        super::dto::BotLang::En => "Right now",
-        super::dto::BotLang::De => "Gerade jetzt",
-    };
-    Some(format!("{lead}: {}.", lines.join("; ")))
-}
-
 /// Move backups.
 fn backups(state: &Arc<AppState>, now_ms: i64) -> Vec<String> {
     let b = crate::features::handover::moving::retention::backups(state, now_ms);
@@ -554,66 +433,10 @@ fn backups(state: &Arc<AppState>, now_ms: i64) -> Vec<String> {
 }
 
 #[cfg(test)]
-mod alerts_tests {
-    use super::alerts_said;
-    use crate::features::bot::dto::BotLang;
-
-    #[test]
-    fn the_alerts_are_said_as_read() {
-        let read: Vec<String> = [
-            "- AI Juggler's own notices: none now",
-            "- This Mac: Getting tight (memory pressure)",
-            "- Usage warnings needing you: 1",
-            "- Cleanup alerts: 0",
-        ]
-        .iter()
-        .map(|l| (*l).to_owned())
-        .collect();
-        assert_eq!(
-            alerts_said("What alerts are there right now?", &read, BotLang::En).as_deref(),
-            Some(
-                "Right now: AI Juggler's own notices: none now; This Mac: Getting tight (memory pressure); Usage warnings needing you: 1; Cleanup alerts: 0."
-            )
-        );
-        assert!(alerts_said("How many sessions are there?", &read, BotLang::En).is_none());
-    }
-}
-
-#[cfg(test)]
 mod tests {
     #![allow(clippy::unwrap_used, reason = "a test: a failed step fails the test")]
 
     use super::*;
-
-    /// Each area is told apart by its words, and a question with none of
-    /// them is no area's (it is counted, or answered generally).
-    #[test]
-    fn each_area_is_read_by_its_words() {
-        for (question, area) in [
-            ("How much have I spent on AI this month?", Some("cost")),
-            ("Am I near my monthly cap?", Some("cost")),
-            ("What's on the Floor?", Some("floor")),
-            ("Is anything left behind to clean up?", Some("cleanup")),
-            ("What shipped this week?", Some("shipped")),
-            ("Which pull requests were merged?", Some("shipped")),
-            ("Any alerts right now?", Some("alerts")),
-            (
-                "Which notifications are unread?",
-                Some("notification_centre"),
-            ),
-            ("How much room do my move backups take?", Some("backups")),
-            // The guide's examples (docs/guide/bot.md, What you can ask Bot).
-            ("How full is the Floor?", Some("floor")),
-            ("Is cleanup paused?", Some("cleanup")),
-            ("What did agents ship this week?", Some("shipped")),
-            ("How many sessions are open?", None),
-            ("List my monthly caps.", None),
-            ("How many pull requests are there?", None),
-            ("what is 3+5", None),
-        ] {
-            assert_eq!(area_of(question), area, "{question}");
-        }
-    }
 
     /// On a fresh install every area answers in code's lines, a figure it
     /// can't read said as such, never an error and never a made-up figure.

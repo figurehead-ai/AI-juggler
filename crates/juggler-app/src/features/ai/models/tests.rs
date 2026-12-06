@@ -222,11 +222,11 @@ fn the_built_in_list_is_apple_only_through_the_same_reader() {
     assert_eq!(built_in[0].verdict(Job::Digest), Verdict::Beta);
     assert_eq!(built_in[0].verdict(Job::Feed), Verdict::Beta);
     assert_eq!(built_in[0].verdict(Job::Watches), Verdict::NotYet);
-    // ADR-0040's amendment (2026-12-03): Apple's agent mode is
-    // code-planned (the free-choice loop passed 0–1 of 26 on it).
+    // 0.5.6 (the maintainer's ruling, docs/design/bot-north-star.md):
+    // model reasoning on every engine, Apple's included: native tools.
     assert_eq!(
         built_in[0].tools,
-        crate::features::ai::engine::ToolProtocol::Planned
+        crate::features::ai::engine::ToolProtocol::Native
     );
     let raw: Value = serde_json::from_str(include_str!("builtin.json")).unwrap();
     assert!(

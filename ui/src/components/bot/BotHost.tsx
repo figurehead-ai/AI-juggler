@@ -56,7 +56,15 @@ export function BotNavProvider({
             if (session) void host.focusSession?.(session);
           }
         : null,
-      openShortcut: (shortcut) => (shortcut === "usage" ? openUsage() : openHome()),
+      openShortcut: (shortcut) => {
+        if (shortcut === "usage") return openUsage();
+        // 0.5.6: Bot's memory screen (How Bot reports sits at its top).
+        if (shortcut === "memory" || shortcut === "how_reports") {
+          window.dispatchEvent(new Event("aij:bot-memories"));
+          return;
+        }
+        openHome();
+      },
       openSettings: () => window.dispatchEvent(new CustomEvent("aij:open-settings", { detail: { section: "ai-models" } })),
     }),
     [host, sessions, openSession, openPool, openAccount, openHome, openUsage],

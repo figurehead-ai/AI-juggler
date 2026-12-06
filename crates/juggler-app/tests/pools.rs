@@ -1787,3 +1787,59 @@ fn a_left_out_pool_says_why_in_plain_words() {
         );
     }
 }
+
+/// 0.5.6 (finding 4a): Bot knows every pool and says which the Pools
+/// screen lists. A project's "· all sessions" pool exists from the start,
+/// so a Mac with many projects holds many empty ones: Bot said "82 pools"
+/// where the screen showed none. The user's pools and a project's pool
+/// with a session are listed; an empty project pool is known as one and
+/// said apart; a deleted pool is gone.
+#[test]
+fn bot_knows_every_pool_and_which_the_pools_screen_lists() {
+    let dir = tempfile::tempdir().unwrap();
+    let state = app_state(dir.path());
+    account(&state, "work");
+    let shop_root = dir.path().join("shop");
+    let shop = project(&state, &shop_root, "shop");
+    project(&state, &dir.path().join("empty"), "empty");
+    session(&state, "s-shop", "work", Some(&shop), &shop_root);
+    pools::pool_create_impl(&state, "Reviews", None).unwrap();
+    let old = pools::pool_create_impl(&state, "Old", None).unwrap();
+    pools::pool_delete_impl(&state, &pool_id(&old, "Old")).unwrap();
+
+    let info = pools::pools_list_impl(&state).unwrap();
+    let screen: Vec<&str> = info
+        .pools
+        .iter()
+        .filter(|pool| pool.listed)
+        .map(|pool| pool.name.as_str())
+        .collect();
+    assert_eq!(screen, ["Reviews", "shop · all sessions"]);
+    let listed: Vec<String> = {
+        let storage = state.storage.lock().unwrap();
+        pools::listed_pools(&storage)
+            .unwrap()
+            .into_iter()
+            .map(|(_, name)| name)
+            .collect()
+    };
+    assert_eq!(listed, screen);
+
+    let world = juggler_app::features::bot::world::gather(&state).unwrap();
+    let mut bots: Vec<(&str, bool, bool)> = world
+        .pools
+        .iter()
+        .map(|row| (row.title.as_str(), row.made_by_app, row.unlisted.is_none()))
+        .collect();
+    bots.sort_unstable();
+    assert_eq!(
+        bots,
+        [
+            ("No project · all sessions", true, false),
+            ("Reviews", false, true),
+            ("empty · all sessions", true, false),
+            ("shop · all sessions", true, true),
+        ],
+        "every pool, each saying whose it is and whether Pools lists it"
+    );
+}

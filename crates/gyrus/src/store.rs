@@ -648,6 +648,26 @@ fn upsert(conn: &Connection, pack: &Pack, node: &NewNode, now: i64) -> Result<No
     Ok(id)
 }
 
+/// A node the user stated: its tier and priority (`None` for any other).
+fn stated(conn: &Connection, id: NodeId) -> Result<Option<(Tier, u8)>> {
+    let row: (String, String, u8) = conn
+        .prepare_cached("SELECT authority, tier, priority FROM gyrus_nodes WHERE id = ?1")?
+        .query_row([id], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?;
+    Ok((Authority::parse(&row.0) == Some(Authority::User))
+        .then(|| Tier::parse(&row.1).map(|tier| (tier, row.2)))
+        .flatten())
+}
+
+/// What the user stated is permanent (the maintainer's rule, 2026-12-06):
+/// no batch archives, folds or merges it. Only the user's own forget
+/// removes it (`forget`, not an op).
+fn stated_stays(conn: &Connection, id: NodeId) -> Result<()> {
+    if stated(conn, id)?.is_some() {
+        return refuse(Refusal::LowerAuthority);
+    }
+    Ok(())
+}
+
 fn kind_of(conn: &Connection, id: NodeId) -> Result<String> {
     Ok(conn
         .prepare_cached("SELECT kind FROM gyrus_nodes WHERE id = ?1")?
@@ -823,6 +843,7 @@ pub fn stage(conn: &Connection, pack: &Pack, batch: &Batch, now: i64) -> Result<
             }
             Op::Archive { key } => {
                 let id = need(conn, key)?;
+                stated_stays(conn, id)?;
                 conn.prepare_cached(
                     "UPDATE gyrus_nodes SET archived_at = ?2 WHERE id = ?1 AND archived_at IS NULL",
                 )?
@@ -831,6 +852,7 @@ pub fn stage(conn: &Connection, pack: &Pack, batch: &Batch, now: i64) -> Result<
             }
             Op::Fold { child, parent } => {
                 let (c, p) = (need(conn, child)?, need(conn, parent)?);
+                stated_stays(conn, c)?;
                 conn.prepare_cached(
                     "UPDATE gyrus_nodes SET archived_at = COALESCE(archived_at, ?2) WHERE id = ?1",
                 )?
@@ -856,6 +878,11 @@ pub fn stage(conn: &Connection, pack: &Pack, batch: &Batch, now: i64) -> Result<
                 salience,
             } => {
                 let id = need(conn, key)?;
+                if let Some((was_tier, was_priority)) = stated(conn, id)?
+                    && (*tier < was_tier || *priority < was_priority)
+                {
+                    return refuse(Refusal::LowerAuthority);
+                }
                 conn.prepare_cached(
                     "UPDATE gyrus_nodes SET tier = ?2, priority = ?3, salience = ?4 WHERE id = ?1",
                 )?
@@ -872,6 +899,8 @@ pub fn stage(conn: &Connection, pack: &Pack, batch: &Batch, now: i64) -> Result<
                 if kind_of(conn, f)? != kind_of(conn, i)? {
                     return refuse(Refusal::Key);
                 }
+                stated_stays(conn, f)?;
+                stated_stays(conn, i)?;
                 let mut merged = Pending::default();
                 merge(conn, f, i, &mut merged)?;
                 nodes.remove(&f);

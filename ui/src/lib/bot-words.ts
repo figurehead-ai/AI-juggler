@@ -326,6 +326,8 @@ export const SHORTCUTS: Record<BotShortcut, { title: string; where: string }> = 
   runway: { title: "Runway by account", where: "Home’s Runway column" },
   running: { title: "What’s running", where: "Open now" },
   usage: { title: "Usage", where: "Every account’s usage and costs" },
+  memory: { title: "What Bot remembers", where: "See, edit or forget it in Memory" },
+  how_reports: { title: "How Bot reports", where: "Its times and settings, in Memory" },
 };
 
 export { HELP, OUT_OF_SCOPE, WORDS } from "./bot-ui-words";

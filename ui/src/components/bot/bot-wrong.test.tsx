@@ -62,11 +62,12 @@ describe("This is wrong", () => {
     fireEvent.click(screen.getByTestId("bot-wrong-undo"));
     await waitFor(() => expect(screen.queryByTestId("bot-wrong-marked")).toBeNull());
     expect(window.__AIJ_BOT__?.calls).toContainEqual(["bot_wrong", { turn: asked.id, wrong: false }]);
-    expect(screen.getByTestId("bot-written").querySelectorAll("[aria-label^='record ']")).toHaveLength(2);
+    // 0.5.6: its records are linked rows under the words, never numbered
+    expect(screen.getByRole("list", { name: "What the answer rests on" }).querySelectorAll("li")).toHaveLength(2);
     // marked again (the status line is still open), Ask again asks the
     // same question with its chip, naming it
     fireEvent.click(screen.getByTestId("bot-wrong"));
     fireEvent.click(await screen.findByTestId("bot-ask-again"));
-    await waitFor(() => expect(window.__AIJ_BOT__?.calls).toContainEqual(["bot_ask", { question: asked.question, scope: asked.scope, refs: scopeRefs(asked.scope ?? null), again: asked.id }]));
+    await waitFor(() => expect(window.__AIJ_BOT__?.calls).toContainEqual(["bot_ask", { question: asked.question, scope: asked.scope, refs: scopeRefs(asked.scope ?? null), again: asked.id, here: null }]));
   });
 });

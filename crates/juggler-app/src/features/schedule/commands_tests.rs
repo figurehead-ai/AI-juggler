@@ -286,6 +286,7 @@ fn a_bad_reminder_is_refused_in_plain_words() {
 #[test]
 fn a_bot_reminder_turn_read_back_says_whether_it_was_set() {
     use crate::features::bot::dto::{BotAskInput, BotOutcome};
+    use crate::features::bot::fake::ScriptStep;
     let (_dir, state) = state();
     let asked = crate::features::bot::commands::bot_ask_with(
         &state,
@@ -294,11 +295,19 @@ fn a_bot_reminder_turn_read_back_says_whether_it_was_set() {
             scope: None,
             again: None,
             refs: Vec::new(),
+            here: None,
         },
-        &crate::features::bot::fake::Fake::new(),
+        // The loop's `draft` call: a reminder, its time in the user's words.
+        &crate::features::bot::fake::Fake::steps(vec![
+            ScriptStep::call(
+                "draft",
+                serde_json::json!({"what": "reminder", "when": "in 3 minutes", "words": "check api"}),
+            ),
+            ScriptStep::answer(&[("I drafted the reminder.", &[])], false),
+        ]),
     )
     .unwrap();
-    assert_eq!(asked.outcome, BotOutcome::WatchDraft);
+    assert_eq!(asked.outcome, BotOutcome::WatchDraft, "{asked:?}");
     let page = || {
         crate::features::bot::commands::bot_page_impl(
             &state,

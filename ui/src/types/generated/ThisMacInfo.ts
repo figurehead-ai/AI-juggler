@@ -2,6 +2,7 @@
 import type { AwakeInfo } from "./AwakeInfo";
 import type { MachineHealthInfo } from "./MachineHealthInfo";
 import type { OtherAppInfo } from "./OtherAppInfo";
+import type { OutsizedInfo } from "./OutsizedInfo";
 import type { OverloadAlertInfo } from "./OverloadAlertInfo";
 import type { OwnInfo } from "./OwnInfo";
 import type { ToolGroupInfo } from "./ToolGroupInfo";
@@ -61,6 +62,16 @@ leftover_processes: number,
  * Ports those leftovers hold.
  */
 leftover_ports: number, 
+/**
+ * 0.5.6 finding 6: the outsized processes, biggest first (at most
+ * [`OUTSIZED_SHOWN`]): over 10 GB or 15 % of this Mac's memory, or
+ * several cores busy for ten minutes, whoever started them.
+ */
+outsized: Array<OutsizedInfo>, 
+/**
+ * How many outsized processes there are in all.
+ */
+outsized_total: number, 
 /**
  * Overload alerts active now (AJ-E1408; Home's Needs you).
  */

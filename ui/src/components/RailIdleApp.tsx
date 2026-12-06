@@ -31,6 +31,7 @@ import { hasLiveBackend } from "../lib/bridge";
 import { useRelationCounts } from "../lib/relation-counts";
 import { RoomChip, useRoomLive, useRoomMark, type RoomWork } from "./RoomChip";
 import { RailLink } from "./PlaceBoardParts";
+import { SELECTED } from "./controls/selected";
 
 /** A running desktop app restarts (after the confirm) from its row too. */
 const restartable = (app: IdleApp): boolean => app.kind === "desktop" && app.appPid !== null && app.placeId !== null;
@@ -90,6 +91,13 @@ export function RailAllSessions({ page, loaded, onOpen }: { page: string | null;
   );
 }
 
+/** 0.5.6: its look as the current App (its page shown): SELECTED on the
+ * row and `aria-current` (`mark`), no hover tone over the fill, its app
+ * word in ink; else as before. */
+function idleLook(current: boolean): { row: string; hover: string; word: string; mark: "true" | undefined } {
+  return current ? { row: " " + SELECTED, hover: "", word: "text-ink", mark: "true" } : { row: "", hover: " hover:bg-surface/60", word: "text-ink-2", mark: undefined };
+}
+
 export function RailIdleApp({
   app,
   open,
@@ -97,6 +105,7 @@ export function RailIdleApp({
   now,
   keepAlive = null,
   roomWork,
+  current,
 }: {
   app: IdleApp;
   /** Its last ones show under it. */
@@ -109,8 +118,12 @@ export function RailIdleApp({
    * runs on its Account (another App on it), a quiet note with nothing
    * running. Unset: red, as before. */
   roomWork?: RoomWork;
+  /** 0.5.6: its App's page is the one shown: SELECTED and `aria-current`,
+   * as an Open now App's header. */
+  current?: boolean;
 }): JSX.Element {
   const [menu, setMenu] = useState<MenuAt | null>(null);
+  const look = idleLook(current === true);
   const { words, Icon } = idleAction(app);
   const blocked = app.kind === "desktop" && app.appPid === null ? app.cannotStart : null;
   const act = () => {
@@ -150,8 +163,9 @@ export function RailIdleApp({
           setMenu({ x: box.left + 8, y: box.bottom + 4 });
         }
       }}
-      className="flex min-h-[44px] min-w-0 items-center gap-0.5 rounded-md pr-1"
+      className={"flex min-h-[44px] min-w-0 items-center gap-0.5 rounded-md pr-1" + look.row}
       data-testid="rail-idle-app"
+      data-rail-selected={look.mark}
       data-app={app.key}
       data-kind={app.kind}
     >
@@ -161,15 +175,16 @@ export function RailIdleApp({
         onClick={openPage ?? (has ? onToggle : act)}
         data-rail-nav
         aria-expanded={openPage === null && has ? open : undefined}
+        aria-current={look.mark}
         title={openPage ? `Open ${app.name}'s page` : undefined}
-        className="relative flex min-h-10 min-w-0 flex-1 flex-col justify-center gap-0.5 rounded-md px-1 py-0.5 text-left outline-none hover:bg-surface/60 focus-visible:ring-1 focus-visible:ring-accent/60"
+        className={"relative flex min-h-10 min-w-0 flex-1 flex-col justify-center gap-0.5 rounded-md px-1 py-0.5 text-left outline-none focus-visible:ring-1 focus-visible:ring-accent/60" + look.hover}
       >
         <span className="sr-only">{[app.name, appKindWords(shownAppKind(app.kind, app.tool)).name, when, mark?.title].filter(Boolean).join(", ")}</span>
         <span aria-hidden="true" className="flex min-w-0 items-center gap-1">
           <AppIcon appId={app.appId} appPid={app.appPid} name={app.app} size={16} />
           {/* AJ-E1605 R7: a CLI App of a tool with no terminal (ZCode) gets the Desktop mark. */}
           <AppKindBadge kind={app.kind} tool={app.tool} />
-          <span className="ml-0.5 shrink-0 truncate text-label font-semibold text-ink-2">{app.app}</span>
+          <span className={"ml-0.5 shrink-0 truncate text-label font-semibold " + look.word}>{app.app}</span>
           {app.profile && (
             <span className="flex min-w-[4ch] shrink items-center gap-[3px] text-label font-medium text-muted">
               <ProfileBadge app={app.key} name={app.profile} size={6} />
@@ -178,7 +193,7 @@ export function RailIdleApp({
           )}
         </span>
         <span aria-hidden="true" className="truncate pl-[40px] text-label text-muted" data-testid="rail-idle-when">
-          {[appKindWords(app.kind).word, when].filter(Boolean).join(" · ")}
+          {[appKindWords(shownAppKind(app.kind, app.tool)).word, when].filter(Boolean).join(" · ")}
         </span>
       </button>
       {/* 0.4.3: its Account out or low, as an Open now App's header marks it

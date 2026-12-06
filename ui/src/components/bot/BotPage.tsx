@@ -17,16 +17,20 @@ import { BotEmpty, BotSetup } from "./BotEmpty";
 import { BotEngineBadge, BotFindBar, BotMenu } from "./BotHead";
 import { useRunChanges } from "../../lib/bot-harness";
 import { useBotEngine } from "../../lib/bot-engine";
-import { BotMemories } from "./BotMemories";
+import { lazyNamed } from "../../lib/lazy";
+import { ListSkeleton } from "../ListSkeleton";
 import { BotClearSheet, BotForgetHost } from "./BotSheets";
 import { IconBookmark, IconBot, IconCollapse, IconEye, IconFolder, IconSearch } from "./bot-icons";
 import { WORDS } from "../../lib/bot-words";
 import { backToPanel, leftPage, openFind, pageOpened, useBot } from "../../lib/bot-store";
-import { useMemories } from "../../lib/bot-memory";
+import { keptCount, useMemories, useMemorySummary } from "../../lib/bot-memory";
 import { isShown, useAiJob, useAiJobs } from "../../lib/ai-availability";
 import { reportsState } from "../../lib/bot-reports";
 import { BotReports, REPORTS } from "./BotReports";
 import { watchesNewest, type WatchLine } from "../../lib/ipc/watches";
+
+/** 0.5.6: the memory screen, its code loaded when the tab first opens. */
+const BotMemories = lazyNamed(() => import("./BotMemories"), "BotMemories", false, () => <ListSkeleton label={WORDS.tabMemory} rows={5} />);
 
 type Tab = "conversation" | "reports" | "memory";
 
@@ -99,7 +103,7 @@ export function BotPage({ onBack }: { onBack: () => void }): JSX.Element {
   const [now] = useState(() => Date.now());
   const [menu, setMenu] = useState(false);
   const [clearing, setClearing] = useState(false);
-  const { info } = useMemories();
+  const kept = keptCount(useMemorySummary());
   const ready = isShown(job);
   // AJ-E3825: the engine starts lazily when Bot opens with an AI chosen.
   useBotEngine(ready);
@@ -148,7 +152,7 @@ export function BotPage({ onBack }: { onBack: () => void }): JSX.Element {
           segments={[
             { value: "conversation", label: WORDS.tabConversation },
             ...(reports ? [{ value: "reports" as const, label: REPORTS.tab }] : []),
-            { value: "memory", label: `${WORDS.tabMemory} ${info?.items.length ?? ""}`.trim() },
+            { value: "memory", label: `${WORDS.tabMemory} ${kept ?? ""}`.trim() },
           ]}
           testId="bot-tabs"
         />

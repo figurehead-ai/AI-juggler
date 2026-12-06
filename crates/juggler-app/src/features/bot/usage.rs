@@ -5,8 +5,9 @@
 //!
 //! Code reads every Account row's tracked windows (`used_percent`,
 //! `window`, `resets_at`: the usage pipeline's own numbers), decides the
-//! answer and writes it as sentences citing those rows ([`verdict`]). The
-//! model is asked to say only that ([`super::answer`]); its reply is shown
+//! answer and writes it as sentences citing those rows
+//! ([`account_usage`]). The model says only that (the loop's `records`
+//! reads); its reply is shown
 //! only when [`check`] finds every name, number, time and claim in it in
 //! what code decided for the rows it names. Out of usage means a window at
 //! 100 %; near the limit, one at [`NEAR`] % or more.
@@ -19,7 +20,6 @@ use super::check::{quoted, words};
 use super::dto::{BotLang, BotRowInfo, BotWindow, BotWrittenPart};
 use super::environment::{Also, ClockEnv, Environment, month_name, weekday_name};
 use super::question::Usage;
-use super::world::World;
 
 /// A window this full or more is near its limit.
 pub const NEAR: u32 = 80;
@@ -187,12 +187,6 @@ fn lead(status: Status, most_room: bool, lang: BotLang) -> &'static str {
         (Status::Room, _, BotLang::En) => "has room",
         (Status::Room, _, BotLang::De) => "hat Platz",
     }
-}
-
-/// What code finds for `usage` over every Account row.
-#[must_use]
-pub fn verdict(usage: Usage, lang: BotLang, world: &World, env: &Environment) -> Verdict {
-    account_usage(usage, lang, &world.accounts, &env.clock)
 }
 
 /// D-162's `account_usage` (AJ-E3829): which of `accounts` are out of
@@ -688,32 +682,6 @@ fn claims_held(
         return Err(Refused("claim most room".to_owned()));
     }
     Ok(())
-}
-
-/// The note the model reads: what code found, to say and nothing else.
-#[must_use]
-pub fn note(verdict: &Verdict, lang: BotLang) -> String {
-    let said = verdict
-        .sentences
-        .iter()
-        .map(|(s, cites)| {
-            if cites.is_empty() {
-                format!("\u{201c}{s}\u{201d} (citing no record)")
-            } else {
-                let cites: Vec<String> = cites.iter().map(u32::to_string).collect();
-                format!("\u{201c}{s}\u{201d} (record {})", cites.join(", "))
-            }
-        })
-        .collect::<Vec<_>>()
-        .join(" ");
-    match lang {
-        BotLang::En => format!(
-            "AI Juggler worked this out from the Account records below (checked by code). Say only that, one sentence each, keeping every name, number and time as written: {said}"
-        ),
-        BotLang::De => format!(
-            "AI Juggler hat das aus den Konto-Einträgen unten ermittelt (von Code geprüft). Sag nur das, je ein Satz, mit jedem Namen, jeder Zahl und Zeit wie geschrieben: {said}"
-        ),
-    }
 }
 
 #[cfg(test)]

@@ -12,6 +12,7 @@
  * Its sessions are the rail's under this App (lib/app-items.ts), so a
  * page and the rail never disagree.
  */
+import { hereRef, useBotHere } from "../../lib/bot-here";
 import { ProfileRoomChip } from "../../components/RoomChip";
 import { useMemo, type JSX } from "react";
 import { AppIcon } from "../../components/AppIcon";
@@ -116,6 +117,8 @@ function AppBody({
   onOpenProject: (id: string) => void;
 }): JSX.Element {
   const host = useActionHost();
+  // 0.5.6: Bot is told which App's page this is.
+  useBotHere({ screen: "App", filter: null, about: hereRef("app", app.id, app.name), visible: [] });
   const { conversations } = useShownConversations();
   const seen = useSeen();
   const places = useMemo(() => apps.flatMap((one) => (one.place ? [one.place] : [])), [apps]);

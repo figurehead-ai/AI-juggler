@@ -10,7 +10,6 @@ use crate::features::ai::tools::{
     Cost, StepLine, ToolCx, ToolError, ToolOutput, ToolSpec, TypedTool, shape,
 };
 use crate::features::bot::count::{Ask, Count, Of, Said, count};
-use crate::features::bot::question::When;
 
 /// `count`'s arguments.
 #[derive(Debug, Deserialize)]
@@ -97,13 +96,7 @@ pub fn verdict(args: &CountArgs, cx: &ToolCx<'_>) -> Result<Count, ToolError> {
     if args.of.kinds_read().is_none() && !matches!(args.of, Of::Projects | Of::Pools) {
         world.listed = Some(cx.reads.listed(args.of)?);
     }
-    let ask = Ask {
-        of: args.of,
-        said: args.state,
-        when: When::Any,
-        subject: Vec::new(),
-        lang: cx.lang,
-    };
+    let ask = Ask::any_time(args.of, args.state, cx.lang);
     count(&ask, &world, None).ok_or(ToolError::BadArgs {
         field: "state".to_owned(),
         why: "can't be counted for that kind",
@@ -129,6 +122,9 @@ impl TypedTool for CountTool {
             verdict: Some(serde_json::json!({
                 "of": counted.ask.of.word(),
                 "total": counted.total,
+                "empty_project_pools": counted.unlisted,
+                // Any kind with a split: how many its screen lists.
+                "listed": counted.split.as_ref().map(|s| s.listed),
                 "sentences": [{
                     "text": counted.sentence,
                     "rows": counted.cites.iter().map(|n| n.saturating_sub(1)).collect::<Vec<u32>>(),
@@ -161,13 +157,7 @@ pub fn card(
     let mut said: Vec<String> = Vec::new();
     let mut counts: Vec<Count> = Vec::new();
     let mut counted = |of: Of, state: Said, world: &crate::features::bot::world::World| {
-        let ask = Ask {
-            of,
-            said: state,
-            when: When::Any,
-            subject: Vec::new(),
-            lang,
-        };
+        let ask = Ask::any_time(of, state, lang);
         let made = count(&ask, world, None);
         if let Some(c) = &made {
             counts.push(c.clone());
@@ -190,6 +180,18 @@ pub fn card(
         let beside = match of {
             Of::Sessions => counted(of, Said::Open, &world).map(|n| format!(" ({n} open)")),
             Of::Tasks => counted(of, Said::Blocked, &world).map(|n| format!(" ({n} blocked)")),
+            // 0.5.6: the pools the screen lists apart from the empty ones
+            // AI Juggler keeps per project.
+            Of::Pools => {
+                let empty = world.pools.iter().filter(|p| p.unlisted.is_some()).count();
+                (empty > 0).then(|| {
+                    format!(
+                        " ({} on Pools, {empty} empty project pool{})",
+                        world.pools.len() - empty,
+                        if empty == 1 { "" } else { "s" }
+                    )
+                })
+            }
             _ => None,
         };
         said.push(format!(
@@ -200,6 +202,220 @@ pub fn card(
     }
     let lines = said.chunks(4).map(|chunk| chunk.join(" \u{b7} ")).collect();
     (lines, counts)
+}
+
+/// What needs the user, as a smart context section (the coordinator's
+/// ruling: seeded like every section, never by a word list of its own):
+/// its label's words, and Home, where Needs you is, ranking it first.
+pub const NEEDS_SECTION: crate::features::bot::seed::Section =
+    crate::features::bot::seed::Section {
+        key: "needs",
+        label: "What needs you: asking, waiting, blocked, stuck, failed, running low, attention",
+        screens: &["Home"],
+    };
+
+/// The most records the needs line names.
+const NEEDS_NAMED: usize = 4;
+
+/// A needs-line group: (noun, its state for one, for many) and the
+/// titles in that state.
+type NeedsGroup<'a> = ((&'a str, &'a str, &'a str), Vec<String>);
+
+/// 0.5.6 ("what needs me" in one step, under ~8 s): what needs the user
+/// now, read by code from the world (sessions, tasks, Accounts, pools in
+/// a state that waits on them: asks, stuck, at its limit, failed,
+/// blocked), the first few named; "nothing" when none. A session that is
+/// only working is never in it. In the goal of a question that asks it
+/// (0.5.6, the coordinator's ruling: in every question's smart context,
+/// never gated on the question's words), so the model answers from it instead of reading
+/// every kind.
+#[must_use]
+pub fn needs_line(
+    reads: &dyn crate::features::ai::tools::reads::Reads,
+    last_messages: bool,
+) -> Option<String> {
+    reads.world().ok()?;
+    Some(needs_line_of(&needing(reads, last_messages), &[]))
+}
+
+/// The needs line of `needs`, each named record with its handle from
+/// `handles` (in the same order) so an answer cites it without a read.
+#[must_use]
+pub fn needs_line_of(
+    needs: &[crate::features::bot::dto::BotRowInfo],
+    handles: &[String],
+) -> String {
+    use crate::features::bot::dto::BotState;
+    if needs.is_empty() {
+        return "What needs you now (read by code, complete): nothing.".to_owned();
+    }
+    // 0.5.6 (the gate): sentences in Bot's words, an asking session named
+    // with what it asks, alike states grouped ("2 tasks are blocked: …"),
+    // no record field (no time, no pool) to paste.
+    let mut said: Vec<String> = Vec::new();
+    let mut groups: Vec<NeedsGroup<'_>> = Vec::new();
+    for (at, row) in needs.iter().take(NEEDS_NAMED).enumerate() {
+        let cite = handles.get(at).map_or(String::new(), |h| format!(" [{h}]"));
+        // The name alone: a row's title carries its detail after " · "
+        // ("api · started 10:21 PM"), which the model then pasted.
+        let name = row.title.split(" \u{b7} ").next().unwrap_or(&row.title);
+        let title: String = name.chars().take(48).collect();
+        let noun = kind_noun(row.kind);
+        if row.state == Some(BotState::AsksYou) {
+            said.push(row.quote.as_deref().map_or_else(
+                || format!("The {title} {noun}{cite} is waiting on you."),
+                |quote| format!("The {title} {noun}{cite} asks: \u{201c}{quote}\u{201d}"),
+            ));
+            continue;
+        }
+        let (one, many) = match row.state {
+            Some(BotState::Stuck) => ("looks stuck", "look stuck"),
+            Some(BotState::Limit) => ("reached its limit", "reached their limit"),
+            Some(BotState::Failed) => ("failed", "failed"),
+            _ if row.kind == crate::features::bot::dto::BotRowKind::Account => {
+                ("runs low", "run low")
+            }
+            _ => ("is blocked", "are blocked"),
+        };
+        let key = (noun, one, many);
+        match groups.iter_mut().find(|(k, _)| *k == key) {
+            Some((_, titles)) => titles.push(format!("{title}\u{201d}{cite}")),
+            None => groups.push((key, vec![format!("{title}\u{201d}{cite}")])),
+        }
+    }
+    for ((noun, one, many), titles) in groups {
+        let quoted: Vec<String> = titles.iter().map(|t| format!("\u{201c}{t}")).collect();
+        said.push(match quoted.as_slice() {
+            [only] => format!("The {noun} {only} {one}."),
+            [head @ .., last] => format!(
+                "{} {noun}s {many}: {} and {last}.",
+                quoted.len(),
+                head.join(", ")
+            ),
+            [] => continue,
+        });
+    }
+    let more = needs.len().saturating_sub(NEEDS_NAMED);
+    if more > 0 {
+        said.push(format!("And {more} more."));
+    }
+    format!(
+        "What needs you now (read by code, complete): {}",
+        said.join(" ")
+    )
+}
+
+/// What needs the user now (the needs line's records, at most 8): the
+/// rows a "what needs me" answer shows under it.
+#[must_use]
+pub fn needs_rows(
+    reads: &dyn crate::features::ai::tools::reads::Reads,
+    last_messages: bool,
+) -> Vec<crate::features::bot::dto::BotRowInfo> {
+    let mut rows = needing(reads, last_messages);
+    rows.truncate(8);
+    rows
+}
+
+/// Every record whose state waits on the user, sessions first, an asking
+/// session with what it asks ([`waiting_on`]).
+pub(crate) fn needing(
+    reads: &dyn crate::features::ai::tools::reads::Reads,
+    last_messages: bool,
+) -> Vec<crate::features::bot::dto::BotRowInfo> {
+    let Ok(world) = reads.world() else {
+        return Vec::new();
+    };
+    world
+        .sessions
+        .iter()
+        .chain(&world.tasks)
+        .chain(&world.accounts)
+        .chain(&world.pools)
+        .filter(|row| super::StateArg::NeedsYou.holds(row))
+        .cloned()
+        .map(|mut row| {
+            if row.quote.is_none() {
+                row.quote = waiting_on(reads, &row, last_messages);
+            }
+            row
+        })
+        .collect()
+}
+
+/// The most characters of what an asking session asks.
+const ASKS_MAX: usize = 160;
+
+/// 0.5.6 (the gate: the model reopened an asking session to learn what it
+/// asks): what a session asking the user waits on, its agent's last turn:
+/// the question it ends on, else its last sentence, short. Only while
+/// Last messages is on, and none when the guard removed anything (agent
+/// words are quoted data, never an order).
+#[must_use]
+pub fn waiting_on(
+    reads: &dyn crate::features::ai::tools::reads::Reads,
+    row: &crate::features::bot::dto::BotRowInfo,
+    last_messages: bool,
+) -> Option<String> {
+    use crate::features::bot::dto::{BotRowKind, BotState};
+    if !last_messages || row.kind != BotRowKind::Session || row.state != Some(BotState::AsksYou) {
+        return None;
+    }
+    let turns = reads.session_turns(&row.id, 2, true).ok().flatten()?;
+    let said = turns
+        .iter()
+        .rev()
+        .find(|t| t.speaker == "assistant" && !t.words.trim().is_empty())?;
+    let guarded = crate::features::bot::guard::guard(&said.words);
+    if !guarded.removed.is_empty() {
+        return None;
+    }
+    let text = guarded
+        .cleaned
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
+    let mut parts: Vec<&str> = Vec::new();
+    let mut start = 0;
+    for (at, c) in text.char_indices() {
+        let end = at + c.len_utf8();
+        if matches!(c, '.' | '!' | '?') && (end == text.len() || text[end..].starts_with(' ')) {
+            parts.push(text[start..end].trim());
+            start = end;
+        }
+    }
+    if start < text.len() {
+        parts.push(text[start..].trim());
+    }
+    let at = parts
+        .iter()
+        .rposition(|p| p.ends_with('?'))
+        .or_else(|| parts.len().checked_sub(1))?;
+    // The sentence before it too, when both fit: "Should I run it?" says
+    // what "it" is only after "I drafted the migration."
+    let picked = match at
+        .checked_sub(1)
+        .map(|before| format!("{} {}", parts[before], parts[at]))
+    {
+        Some(both) if both.chars().count() <= ASKS_MAX => both,
+        _ => parts[at].to_owned(),
+    };
+    let mut short: String = picked.chars().take(ASKS_MAX).collect();
+    if picked.chars().count() > ASKS_MAX {
+        short.push('\u{2026}');
+    }
+    (!short.is_empty()).then_some(short)
+}
+
+fn kind_noun(kind: crate::features::bot::dto::BotRowKind) -> &'static str {
+    use crate::features::bot::dto::BotRowKind;
+    match kind {
+        BotRowKind::Session => "session",
+        BotRowKind::Task => "task",
+        BotRowKind::Account => "account",
+        BotRowKind::Pool => "pool",
+        _ => "record",
+    }
 }
 
 #[cfg(test)]

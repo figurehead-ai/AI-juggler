@@ -93,4 +93,9 @@ failed: string | null,
 /**
  * AI Juggler's own (a hook, its tools): hidden unless asked for.
  */
-internal: boolean, };
+internal: boolean, 
+/**
+ * 0.5.6 finding 6: outsized, and why in words ("Using 27 GB of
+ * memory"); left out when it isn't.
+ */
+outsized?: string, };
