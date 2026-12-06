@@ -376,11 +376,28 @@ impl NamesNow {
         let Ok(rows) = crate::features::sessions::list::instances_shared_snapshot(state) else {
             return Self::default();
         };
-        let works = crate::commands::lock_storage_arc(state)
+        let (works, conversations) = crate::commands::lock_storage_arc(state)
             .ok()
-            .and_then(|storage| storage.switch_graph().works_by_session().ok())
+            .map(|storage| {
+                (
+                    storage
+                        .switch_graph()
+                        .works_by_session()
+                        .unwrap_or_default(),
+                    Self::conversation_refs(&storage),
+                )
+            })
             .unwrap_or_default();
-        let mut by_ref = HashMap::new();
+        // 0.5.7 (D-TBD): a session in the user's own app (a pool's
+        // `conversation:` member, a sender through AI Juggler's connector)
+        // is named as the rail names it now, as every session is.
+        let keys: Vec<String> = conversations.keys().cloned().collect();
+        let named =
+            crate::features::sessions::names::names_of(state, &keys, crate::commands::now_millis());
+        let mut by_ref: HashMap<String, String> = conversations
+            .into_iter()
+            .filter_map(|(key, member)| Some((member, named.get(&key)?.clone())))
+            .collect();
         // A Work item's sessions: its newest names it (as `live_session_of`).
         let mut newest: HashMap<String, i64> = HashMap::new();
         for row in rows {
@@ -397,6 +414,34 @@ impl NamesNow {
             }
         }
         Self { by_ref }
+    }
+
+    /// The `conversation:` member refs the store knows (the pools' members
+    /// and the sessions attested through AI Juggler's connector), by the
+    /// key their session goes by (`sessions::seen::source_key`).
+    fn conversation_refs(storage: &Storage) -> HashMap<String, String> {
+        let attested = storage
+            .attested()
+            .fresh()
+            .into_iter()
+            .filter_map(|facts| facts.conversation);
+        storage
+            .pools()
+            .members()
+            .unwrap_or_default()
+            .into_iter()
+            .filter_map(|row| match row.member {
+                MemberRef::Conversation { folder, id } => Some((folder, id)),
+                _ => None,
+            })
+            .chain(attested)
+            .map(|(folder, id)| {
+                (
+                    crate::features::sessions::seen::source_key(&folder, &id),
+                    MemberRef::Conversation { folder, id }.to_wire(),
+                )
+            })
+            .collect()
     }
 
     /// `member_ref`'s name now; `stored` (the name it was written with)
@@ -416,4 +461,44 @@ impl NamesNow {
 /// A pool's name as the app shows it.
 pub(crate) fn pool_name(storage: &Storage, pool_id: &str) -> AppResult<String> {
     crate::features::pools::named_pool(storage, pool_id).map(|(_, name)| name)
+}
+
+#[cfg(test)]
+mod names_now_tests {
+    use juggler_core::storage::{MemberRef, PoolRole};
+
+    /// 0.5.7 (D-TBD): a pool member in the user's own app (its terminal)
+    /// is named in Tasks and messages as the rail names it now, as a
+    /// session AI Juggler runs is, never by the name it was written with.
+    #[test]
+    fn a_member_in_the_users_own_app_is_named_as_the_rail_names_it_now() {
+        let (dir, state) = crate::test_support::temp_state();
+        crate::test_support::own_app_sessions(
+            &state,
+            dir.path(),
+            dir.path(),
+            crate::commands::now_millis(),
+        );
+        let [(folder, id), _] = crate::test_support::OWN_APP_SESSIONS;
+        let member = MemberRef::Conversation {
+            folder: folder.into(),
+            id: id.into(),
+        };
+        {
+            let storage = state.storage.lock().unwrap();
+            let pool = storage.pools().create("Team", None).unwrap();
+            storage
+                .pools()
+                .join(&pool.id, &member, &[], PoolRole::Member, None)
+                .unwrap();
+        }
+        let names = super::NamesNow::read(&state);
+        let now = names.of(&member.to_wire(), "writer · started 11:17 AM");
+        assert!(now.contains(id), "its rail name: {now}");
+        assert_eq!(
+            names.of("conversation:acct-gone/c-gone", "writer · started 11:17 AM"),
+            "writer",
+            "no session stands for it: its stored name"
+        );
+    }
 }

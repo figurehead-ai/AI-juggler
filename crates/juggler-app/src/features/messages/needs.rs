@@ -10,8 +10,8 @@
 //!   the inbox.
 //! - **A question to the user** (`question`), **a paused pool or thread**
 //!   (`pool_paused`, `thread_paused`), and **messages waiting for a
-//!   session that runs in AI Juggler** (`waiting`, one row a session: the
-//!   user's Deliver is one click).
+//!   session the user's Deliver can reach now** (`waiting`, one row a
+//!   session, however it started: the user's Deliver is one click).
 //!
 //! The answers are the user's only: [`answer`] runs from the app's own
 //! command.
@@ -351,12 +351,7 @@ pub fn needs(state: &Arc<AppState>) -> AppResult<Vec<MessageNeedInfo>> {
         });
     }
     let asked = asked_messages(&repo)?;
-    let live = storage.sessions().live().unwrap_or_default();
-    for record in live.into_iter().filter(|r| super::is_live(r.status)) {
-        if !super::reachable(state, &storage, &record.id) {
-            continue;
-        }
-        let refs = super::refs_of(&storage, &record.id);
+    for (session, refs) in waiting_for(state, &storage) {
         let mut rows = repo.inbox(&refs, &[RecipientState::Unread], None, None, 50)?;
         // A message with its own ask (a paused chain) is that card's, once.
         rows.retain(|row| !asked.contains(&row.message.id) && shown(&row.message.pool_id));
@@ -366,7 +361,7 @@ pub fn needs(state: &Arc<AppState>) -> AppResult<Vec<MessageNeedInfo>> {
         let name = newest.recipient.recipient_name.clone();
         let count = rows.len();
         out.push(MessageNeedInfo {
-            key: format!("waiting:{}", record.id.as_str()),
+            key: format!("waiting:{session}"),
             kind: "waiting".to_owned(),
             delivers_now: None,
             pool_name: name_of(&newest.message.pool_id),
@@ -380,7 +375,7 @@ pub fn needs(state: &Arc<AppState>) -> AppResult<Vec<MessageNeedInfo>> {
             pool_id: newest.message.pool_id.clone(),
             thread_id: Some(newest.message.thread_id.clone()),
             message_id: Some(newest.message.id.clone()),
-            session_id: Some(record.id.to_string()),
+            session_id: Some(session),
             ask_id: None,
             offer_always: false,
             preview: Some(preview(&crate::features::tasks::words::name_tasks(
@@ -397,6 +392,58 @@ pub fn needs(state: &Arc<AppState>) -> AppResult<Vec<MessageNeedInfo>> {
         });
     }
     Ok(out)
+}
+
+/// The sessions open now that the user's Deliver can put a waiting
+/// message into, each with the refs its inbox is under: a session AI
+/// Juggler can type into or drive; and (0.5.7, D-TBD) a session in the
+/// user's own app reached through AI Juggler's connector whose App can be
+/// woken (the Deliver wakes it), by its attested id. Every session alike;
+/// only what its App kind can take decides.
+pub(crate) fn waiting_for(state: &Arc<AppState>, storage: &Storage) -> Vec<(String, Vec<String>)> {
+    let mut out: Vec<(String, Vec<String>)> = storage
+        .sessions()
+        .live()
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|r| super::is_live(r.status) && super::reachable(state, storage, &r.id))
+        .map(|r| (r.id.as_str().to_owned(), super::refs_of(storage, &r.id)))
+        .collect();
+    let apps = storage.apps().list().unwrap_or_default();
+    for facts in storage.attested().fresh() {
+        let Some(member) = desktop_member(&facts) else {
+            continue;
+        };
+        let wakes = facts
+            .app
+            .as_deref()
+            .and_then(|id| apps.iter().find(|app| app.id == id))
+            .is_some_and(|app| crate::features::connector::reach::can_wake(state, app));
+        if wakes {
+            out.push((facts.session.as_str().to_owned(), vec![member]));
+        }
+    }
+    out
+}
+
+/// The member ref an attested desktop session's messages are under
+/// (`conversation:<folder>/<id>`).
+fn desktop_member(facts: &juggler_core::pools::SessionFacts) -> Option<String> {
+    let (folder, id) = facts.conversation.clone()?;
+    Some(juggler_core::storage::MemberRef::Conversation { folder, id }.to_wire())
+}
+
+/// The refs a waiting-message Deliver for `session_id` moves, when the user
+/// can deliver into it now ([`waiting_for`]); `None` when it can't.
+pub(crate) fn waiting_refs(
+    state: &Arc<AppState>,
+    storage: &Storage,
+    session_id: &str,
+) -> Option<Vec<String>> {
+    waiting_for(state, storage)
+        .into_iter()
+        .find(|(session, _)| session == session_id)
+        .map(|(_, refs)| refs)
 }
 
 /// The user's answer to a held ask: `deliver` (D-139: "Allow and

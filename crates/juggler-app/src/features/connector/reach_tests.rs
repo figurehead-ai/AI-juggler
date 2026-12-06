@@ -296,6 +296,40 @@ fn an_attested_desktop_member_reads_and_writes_as_a_full_member() {
     assert_eq!(lab.copy(&by_id, MEMBER), RecipientState::Unread);
 }
 
+/// 0.5.7 (D-TBD): every session alike, however it started. A session in
+/// the user's own Claude app, reached through AI Juggler's connector (its
+/// App can be woken), has its waiting messages in Needs you as a session
+/// AI Juggler hosts does; the Deliver queues them, which wakes it.
+#[test]
+fn a_connected_desktop_sessions_waiting_messages_are_a_need_like_any_sessions() {
+    let lab = lab();
+    lab.attest();
+    let sent = lab.send("s-cli", "session:s-cli", MEMBER, 1).unwrap();
+    assert_eq!(lab.copy(&sent, MEMBER), RecipientState::Unread);
+    let desk = desktop_id(FOLDER, CONVERSATION);
+    let waiting = crate::features::messages::needs::needs(&lab.state)
+        .unwrap()
+        .into_iter()
+        .find(|need| need.kind == "waiting" && need.session_id.as_deref() == Some(desk.as_str()))
+        .expect("its waiting message needs the user");
+    assert_eq!(
+        waiting.message_id.as_deref(),
+        Some(sent.message.id.as_str())
+    );
+    assert_eq!(
+        crate::features::messages::views::deliver_waiting(&lab.state, desk.as_str()).unwrap(),
+        1
+    );
+    assert_eq!(lab.copy(&sent, MEMBER), RecipientState::Queued);
+    assert!(
+        !crate::features::messages::needs::needs(&lab.state)
+            .unwrap()
+            .iter()
+            .any(|need| need.kind == "waiting"),
+        "delivered: nothing waits"
+    );
+}
+
 /// Item 1: a message held for another reason (the pool asks first) and
 /// then allowed once in Needs you goes to a connected member's inbox; a
 /// Watched member's copy goes on waiting.
