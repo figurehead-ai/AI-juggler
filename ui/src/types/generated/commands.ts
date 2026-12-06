@@ -220,6 +220,7 @@ import type { ReplyImageInput } from "./ReplyImageInput";
 import type { ReplySentInfo } from "./ReplySentInfo";
 import type { ReportPrefChange } from "./ReportPrefChange";
 import type { ReportPrefInfo } from "./ReportPrefInfo";
+import type { ReportsNextInfo } from "./ReportsNextInfo";
 import type { ResetQueueInfo } from "./ResetQueueInfo";
 import type { RestorePlanInfo } from "./RestorePlanInfo";
 import type { RestoreResultInfo } from "./RestoreResultInfo";
@@ -1186,6 +1187,8 @@ export interface Commands {
   reply_files: { args: { sessionId: string; query: string }; result: FileHitInfo[] };
   /** Write features::reply::commands::reply_send */
   reply_send: { args: { sessionId: string; text: string; images: ReplyImageInput[] }; result: ReplySentInfo };
+  /** Read features::reports::next::reports_next */
+  reports_next: { args: Record<string, never>; result: ReportsNextInfo };
   /** Write features::reports::commands::reports_opened */
   reports_opened: { args: { id: string; kind: string; record: string }; result: boolean };
   /** Write features::reports::commands::reports_pin */

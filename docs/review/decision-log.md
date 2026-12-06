@@ -4144,3 +4144,23 @@ With an AI ready, a question with no AI Juggler records in it ("what is 3+5") ge
   - no model or app write supersedes it, and no forget but the user's removes it;
   - the Memory screen marks it **Permanent**.
 - **Where:** ADR-0038's and ADR-0037's amendments of 2026-12-06.
+
+### D-175 — Bot reports cover every session, away means away from the Mac, and an empty Bot reports says why (2026-12-06)
+
+- **Why** (a maintainer-reported blocker, 0.5.7 item 1): on Nightly 0.5.5 and 0.5.6, run for over a day, no Bot report was ever written. Home › Bot reports said "No report yet". The read-only check of that install found `bot_reports` empty, while the `bot_report` times of day ran (`ok`, 0 ms) and did nothing. Three causes:
+  1. the report's trigger state skipped every session AI Juggler didn't start (0.5.2 G45), and the maintainer works only in their own apps, so nothing was ever "changed" and no report could be due;
+  2. "away" was AI Juggler's window out of the front for two hours, so a user at their Mac with AI Juggler behind their apps was away most of the day, and nothing is written while away;
+  3. the empty state never said why, or when the next report comes.
+- **What it decides** (the coordinator's design call, by the goal "one report across your accounts"):
+  - **Reports cover every session**, including those in the user's own apps. They are named as their rail rows name them, attributed to their app and account, and read for their turns behind the same gates (Last messages on, turn ends declared). The open ones that didn't change count as quiet. The feed's conversation items stay as they are.
+  - **Away means away from the Mac**: no keyboard or mouse input for two hours (`HIDIdleTime` through `ioreg`: no permission, no system prompt), the screen locked or the Mac asleep. AI Juggler's window coming to the front is input too. The return rule is unchanged: the first input after two hours or more makes one report cover the window. The 30 s app tick reads it; no new timer.
+  - **Bot reports with none yet says when the next report comes and what it waits for**: "The next one comes at 6:00 PM, once something changes", "…covering 3 sessions that changed", "…when something breaks or a lot gets done". When none can come it says why (reports turned off, Bot's reports off in AI settings, the model getting ready, the battery low, away, quiet hours), with a button to the setting where there is one. The backend read is `reports_next`.
+  - **No compiled default or flag turns the report loop off.** `reports::runtime::writes` is the router's answer for the report job: its flag is on by default (remote may only stop it), the user's switch is on by default, and the model's verdict decides. Two stale comments that said "the loop off, its compiled default" are corrected.
+- **Usability reasoning (PAT-USE), for the empty state:**
+  1. *Who and when:* anyone on Home's Bot reports before the day's first report, most of all a new user, and the maintainer, who saw it for a day.
+  2. *What they need:* to know whether reports work, when the next one comes, and what to do if one never will.
+  3. *Why this shape:* one sentence in the empty state's existing row, plus the existing secondary button for a fix and Show All. It reuses D-169's row and no new surface.
+  4. *Without it:* "No report yet" reads as broken, and was.
+  5. *What it costs:* one cheap read on show, then once a minute while the row shows.
+  6. *How it is checked:* every reason's words are tested (`reports-next.test.ts`), and the empty-state test is updated; a live run on AI Juggler Dev reads the posted report.
+- **Where:** ADR-0042's amendment of 2026-12-06 (0.5.7); `features/notifications/presence.rs`, `features/digest/outside.rs`, `features/reports/next.rs`; `ui/src/lib/reports-next.ts`.

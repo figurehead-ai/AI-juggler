@@ -506,3 +506,4 @@ ObservedItemInfo.at_ms                             # ms epoch, < 2^53 until year
 BotJobInfo.started_ms                              # ms epoch, < 2^53 until year 287396 (AJ-E3836 step 19)
 OutsizedInfo.rss_bytes                             # bytes, < 2^53 is 8 PiB (0.5.6 finding 6)
 OutsizedInfo.start_time                            # epoch seconds, < 2^53 (0.5.6 finding 6)
+ReportsNextInfo.next_ms                            # ms epoch, < 2^53 until year 287396 (D-175)

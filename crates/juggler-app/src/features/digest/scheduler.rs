@@ -258,9 +258,17 @@ impl Scheduler {
     /// (one report covers the whole window, at once).
     pub fn set_away(&mut self, away: bool, now_ms: i64) {
         if self.away && !away {
-            self.returned_ms = Some(now_ms);
+            self.back(now_ms);
         }
         self.away = away;
+    }
+
+    /// The user came back after an absence (D-175: input at the Mac after
+    /// two hours without, seen even when no look fell inside the absence:
+    /// a Mac asleep runs nothing): one report covers the whole window.
+    pub const fn back(&mut self, now_ms: i64) {
+        self.returned_ms = Some(now_ms);
+        self.away = false;
     }
 
     /// Inside quiet hours or outside active hours until `until` (none:

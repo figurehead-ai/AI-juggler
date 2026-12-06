@@ -547,3 +547,38 @@ ADR-0040's 0.5.6 amendment makes the loop the only path on every engine and remo
    - **Seen on 3 different days** (`DAYS_MIN`), it is **promoted to long**. The pass writes a new version when the tier changes. Acts spread over 3 days, however few on each day, make a long item directly, as the old rule's cases did.
    - **Not reinforced, dreaming lowers it and then archives it** under the `memory` node kind's existing tier rules (ADR-0038 §4, `ASKED`): priority one step down after 30 idle days, archived after 60. No new timer or mechanism. A later act re-states the record, and gyrus's upsert brings the node back and never lowers its tier.
    - Tests: `three_acts_on_one_day_are_a_short_low_confidence_preference`, `recurring_on_three_days_promotes_it_to_long`, `without_recurrence_it_stays_short_and_fades`, and `a_busy_day_is_noticed_at_once_then_firmed_up_or_let_go` (short, lowered, archived, promoted back on the app's own graph). The item still reaches the Memory screen and the next on-device answer (`acts_become_an_observed_item_on_the_memory_screen_and_in_the_next_answer`).
+
+## Amendment (2026-12-06): every session, away from the Mac, and an empty Bot reports that says why (0.5.7, D-175)
+
+**Why.** Nightly 0.5.5 and 0.5.6 wrote no report in a day of the maintainer's use: `bot_reports` was empty, and the `bot_report` times of day ran and found nothing changed. D-175 records the three causes and the ruling.
+
+1. **§1, amended: one report covers every session.** The trigger state no longer skips a session AI Juggler didn't start (0.5.2 G45 had kept those to the feed's conversation items, which stay as they are). `digest::outside` gives such a session's facts from the conversation index:
+   - its rail name;
+   - its app and account;
+   - its turns ended in the window, behind the same gates as AI Juggler's own (Last messages, turn ends declared);
+   - the open ones that didn't change, counted quiet.
+
+   The report's cites carry its account for the App facet.
+2. **§2, amended: away is away from the Mac.** It was AI Juggler's window out of the front for two hours. It is now no input for two hours (`notifications::presence`):
+   - `HIDIdleTime` read through `ioreg` on the app's 30 s tick, which needs no permission and causes no prompt;
+   - input counted only on an unlocked screen;
+   - AI Juggler's window coming to the front counted as input.
+
+   A Mac asleep or locked becomes away once the gap reaches two hours. The first input after the gap is the return: `Scheduler::back`, so one report covers the window. The return is seen even when no look fell inside the absence.
+3. **§10, amended: Bot reports with none yet says when and why.** `reports_next` reads:
+   - the user's switch;
+   - the battery;
+   - presence;
+   - quiet hours;
+   - the trigger state's due time and changed count;
+   - the next live `bot_report` time.
+
+   The empty row says, for example, "The next one comes at 6:00 PM, once something changes". When none can come it says why, with a button to the setting where there is one. It also reads the router's report job, for "Bot's reports are turned off in AI settings" and "the model is getting ready".
+4. **§3.1, restated:** the rollup is posted instead of Bot's report only when no engine routes the report job: none set up, the user's switch off, or the model's verdict. Nothing compiled, and no flag, turns the loop off.
+5. **Tests:**
+   - `sessions_in_the_users_own_apps_mark_changed_and_a_time_of_day_makes_a_report_due`;
+   - `coming_back_to_the_mac_makes_one_report_covering_the_time_away`;
+   - `the_user_at_the_mac_with_ai_juggler_behind_is_not_away`;
+   - `two_idle_hours_are_away_and_the_first_input_after_is_one_return`;
+   - `the_next_time_of_day_and_what_it_waits_for` and `why_no_report_comes_off_away`;
+   - the UI's `reports-next.test.ts`.

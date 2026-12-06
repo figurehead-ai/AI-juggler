@@ -146,14 +146,12 @@ pub fn heard(state: &Arc<AppState>, observations: &[Observation]) {
     let mut any = false;
     if let Ok(mut inner) = state.digests.shared.lock() {
         for obs in observations.iter().filter(|obs| !obs.replayed) {
+            // D-175: every session, those in the user's own apps too (a
+            // report is across their accounts; the feed's conversation
+            // items stay as they are).
             let Some(session) = obs.subject.session.as_deref() else {
                 continue;
             };
-            // 0.5.2 G45: a session AI Juggler didn't start is the feed's
-            // own conversation item (D-118 R1), never a digest's line.
-            if crate::features::sessions::seen::parse_source_key(session).is_some() {
-                continue;
-            }
             inner
                 .scheduler
                 .heard(session, heard_as(&obs.event), obs.at_ms);
@@ -181,9 +179,18 @@ pub fn progressed(state: &AppState, subject: &str, points: u32) {
     publish(state);
 }
 
-/// AI Juggler came to the front or left it: a return from away makes the
-/// digest due at once.
+/// AI Juggler came to the front or left it: the due time read again.
 pub fn presence_changed(state: &Arc<AppState>) {
+    publish(state);
+}
+
+/// D-175: the user came back to the Mac at `now` after two hours or more
+/// away ([`crate::features::notifications::presence`]): with something
+/// new, one report covers the whole window, at once.
+pub fn returned(state: &AppState, now: i64) {
+    if let Ok(mut inner) = state.digests.shared.lock() {
+        inner.scheduler.back(now);
+    }
     publish(state);
 }
 
@@ -221,7 +228,7 @@ pub fn slot_at(state: &Arc<AppState>, now: i64) {
 
 /// The battery is critical: on battery and low, or in Low Power Mode on
 /// battery (ADR-0036 §1.6: no digest, AI or rollup; what changed waits).
-fn battery_critical(state: &AppState) -> bool {
+pub(crate) fn battery_critical(state: &AppState) -> bool {
     state
         .machine
         .lock()
@@ -304,6 +311,7 @@ pub fn gather(
     let rows = crate::features::conversations::titled_snapshot(state);
     let transcripts = transcripts_of(state, events.keys());
     let budget = crate::features::feed::turns::Budget::of(turn_facts::READ_BUDGET);
+    let outside = super::outside::rows_of(state, &events);
     let quiet = rows
         .iter()
         .filter(|row| {
@@ -312,11 +320,16 @@ pub fn gather(
                 "starting" | "running" | "waiting_user" | "stuck"
             ) && !events.contains_key(&row.id)
         })
-        .count();
+        .count()
+        + super::outside::quiet(state, &events);
     let now = crate::commands::now_millis();
     let agents = events
         .into_iter()
         .map(|(session, events)| {
+            // D-175: a session in the user's own apps, by its source key.
+            if let Some(row) = outside.get(&session) {
+                return super::outside::facts(state, row, session, events, window, &budget);
+            }
             let row = rows.iter().find(|row| row.id == session);
             AgentFacts {
                 // 0.5.2 G21: as the rail names it (its title, never its
@@ -424,10 +437,10 @@ pub fn make_with(
     if crate::features::reports::runtime::writes(state) {
         return crate::features::reports::runtime::report(state, writer, due, digest);
     }
-    // §3.1: otherwise (no engine, or the loop off, its compiled default
-    // until the real-model gate passes through it) the rollup is posted
-    // under All as AI Juggler's summary, never labelled Bot or AI. The
-    // model's picked lines (the digest's map step) are retired with it.
+    // §3.1: otherwise (no engine routes the report job: none set up, the
+    // user's switch off, or the model's verdict `not_yet`) the rollup is
+    // posted under All as AI Juggler's summary, never labelled Bot or AI.
+    // No compiled default or flag turns Bot's loop off (D-144, D-175).
     let why = why_rollup();
     let now = crate::commands::now_millis();
     let stored = state.storage.lock().is_ok_and(|storage| {

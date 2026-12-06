@@ -2,8 +2,9 @@
 //! report due and the report job runs (an engine routed for it and Bot's
 //! agent loop on), the report is written through the loop
 //! ([`AgentDrafter`]) and checked ([`super::writer`]); otherwise the
-//! digest's rollup is posted under All as AI Juggler's summary (§3.1),
-//! which is what happens while the loop's compiled default is off.
+//! digest's rollup is posted under All as AI Juggler's summary (§3.1):
+//! no engine routes the report job (none set up, the user's switch off, or
+//! the model's verdict). Nothing compiled turns the loop off (D-175).
 //!
 //! The run: a background run's kind (no Draft tools, never started by a
 //! model), its goal the app's own words for the window, its steps in lane
@@ -286,6 +287,11 @@ fn seed_for(
         folders: crate::features::conversations::titled_snapshot(state)
             .into_iter()
             .filter_map(|row| Some((row.id, row.account_id?)))
+            // D-175: a session in the user's own apps, by its key's account.
+            .chain(due.agents.iter().filter_map(|key| {
+                let (account, _) = crate::features::sessions::seen::parse_source_key(key)?;
+                Some((key.clone(), account.to_owned()))
+            }))
             .collect(),
         outcomes,
         before: Vec::new(),

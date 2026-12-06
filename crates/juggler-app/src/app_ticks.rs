@@ -104,6 +104,9 @@ pub(crate) fn spawn_read_model_ticks(
         features::staging::tick(&quota_state, commands::now_millis());
         // AJ-E1907 R2: a task brief is gone within a tick of its hour.
         features::tasks::launch::sweep_briefs(&quota_state, commands::now_millis());
+        // D-175: whether the user is at this Mac (input, the lock), for
+        // the reports' away and return.
+        features::notifications::presence::tick(&quota_state);
     });
     let live_app = conversations_app.clone();
     features::conversations::spawn_tick(conversations_app, index_state.clone());

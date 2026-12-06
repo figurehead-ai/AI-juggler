@@ -80,8 +80,9 @@ filter, and the feed opens on All.
 
 A Bot report is one post that sums up, across every account, app and
 project, what happened since the last one: what needs you, what stopped,
-what finished, what moved. Seven agents and three accounts are one report,
-not ten posts.
+what finished, what moved. It covers every session: the ones you work in
+your own apps (Claude, Codex, a terminal) as well as the ones AI Juggler
+started. Seven agents and three accounts are one report, not ten posts.
 
 **When a report is written:** whichever comes first:
 
@@ -97,6 +98,15 @@ not ten posts.
 There are at least 20 minutes between two reports (5 for something
 important), and at most 12 a day. No reports are written in your quiet
 hours or while you're away: the first one after covers the whole time.
+Away means away from your Mac: no keyboard or mouse for two hours, the
+screen locked, or the Mac asleep. AI Juggler sitting behind your other
+apps isn't away.
+
+**Before the first report**, Bot reports says when the next one comes and
+what it waits for, for example "No report yet. The next one comes at
+6:00 PM, once something changes." When none can come, it says why
+(reports turned off, the battery low, the model still getting ready) with
+a button to the setting that changes it.
 
 **What a report says:** first what needs you, in AI Juggler's own words
 ("web-app asks you: which migration to keep"). Then Bot's sentences, each

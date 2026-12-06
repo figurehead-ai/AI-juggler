@@ -29,7 +29,9 @@ import { IconRead } from "./icons-menu";
 import { cliAppName } from "../lib/app-name";
 import { MARK_HINTS } from "../lib/feed-words";
 import { STATES, TABS, tabsOf, type StateChip, type Tab } from "../lib/feed-chips";
-import type { ReportsState } from "../lib/bot-reports";
+import { REPORT_JOB, type ReportsState } from "../lib/bot-reports";
+import { useAiJobs } from "../lib/ai-availability";
+import { nextReportWords, useReportsNext } from "../lib/reports-next";
 import { openBot } from "../lib/bot-store";
 import type { FeedFiltersInfo } from "../lib/ipc/feed";
 import type { AccountInfo } from "../types/generated/AccountInfo";
@@ -124,12 +126,18 @@ interface ReportsChoice {
 }
 
 /** 0.5.5 (D-169): Bot reports with none written yet: the way to what
- * happened (All). */
+ * happened (All). D-175: and when the next report comes and what it waits
+ * for, or why none comes and where that is changed. */
 export function ReportsEmpty({ onShowAll }: { onShowAll: () => void }): JSX.Element {
+  const job = useAiJobs()?.find((info) => info.job === REPORT_JOB);
+  const { line, fix } = nextReportWords(useReportsNext(), job);
   return (
     <div className="flex flex-wrap items-center gap-2 py-3" data-testid="feed-empty" data-reports="yes">
-      <p className="text-body text-ink-2">No report yet. What happened is under All.</p>
-      <Button size="sm" variant="secondary" onClick={onShowAll} data-testid="feed-show-all">Show All</Button>
+      <p className="min-w-0 flex-1 basis-64 text-body text-ink-2" data-testid="feed-reports-next">No report yet.{line ? ` ${line}` : ""}</p>
+      {fix && (
+        <Button size="sm" variant="secondary" onClick={() => window.dispatchEvent(new CustomEvent("aij:open-settings", { detail: { section: fix.section } }))} data-testid="feed-reports-fix">{fix.label}</Button>
+      )}
+      <Button size="sm" variant={fix ? "ghost" : "secondary"} onClick={onShowAll} data-testid="feed-show-all">Show All</Button>
     </div>
   );
 }

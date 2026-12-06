@@ -123,7 +123,10 @@ describe("the filter bar", () => {
     expect(screen.queryByTestId("feed-facet")).toBeNull();
     const empty = await screen.findByTestId("feed-empty");
     expect(empty.dataset["reports"]).toBe("yes");
-    expect(empty.textContent).toContain("No report yet. What happened is under All.");
+    // D-175: why none comes, and where that's changed (Bot's switch for
+    // reports is off in AI settings).
+    expect(screen.getByTestId("feed-reports-next").textContent).toBe("No report yet. Bot's reports are turned off in AI settings; AI Juggler's summary shows under All.");
+    expect(screen.getByTestId("feed-reports-fix").textContent).toBe("AI settings");
     expect(screen.queryAllByTestId("feed-card")).toHaveLength(0);
     // Never remembered: the reader's filters are as they were.
     expect(keptFilters().category ?? null).toBeNull();

@@ -27,6 +27,7 @@
 //! while Last messages is on. What isn't known is left out.
 
 pub mod clock;
+mod outside;
 pub mod rollup;
 pub mod runtime;
 pub mod scheduler;

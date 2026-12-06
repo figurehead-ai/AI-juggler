@@ -399,6 +399,7 @@ read_routes! {
     "bot_search" => async_result features::bot::search::bot_search(state; text: String);
     // 0.5.5: what each report is set to, and what Bot has learned (settings reads).
     "reports_prefs_get" => async_result features::reports::commands::reports_prefs_get(state);
+    "reports_next" => async_result features::reports::next::reports_next(state);
     "learning_get" => async_result features::learning::commands::learning_get(state);
     "tasks_project_counts" => async_result features::tasks::commands::tasks_project_counts(state; project_ids: Vec<String>, page: crate::paging::PageRequest);
     "tasks_plan" => async_result features::tasks::commands::tasks_plan(state; pool_id: String, page: crate::paging::PageRequest);

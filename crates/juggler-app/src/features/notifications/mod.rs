@@ -22,6 +22,7 @@ mod consolidation_tests;
 pub mod engine;
 pub mod needs;
 pub mod prefs;
+pub mod presence;
 pub mod runway;
 pub mod sources;
 pub mod tray;
@@ -31,7 +32,7 @@ pub mod watch_alerts;
 
 use crate::events::{AppEvent, EmitEvent as _};
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicBool, AtomicI32, AtomicI64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 
 use engine::{Due, Engine, Gate, Kind, Target};
@@ -88,8 +89,8 @@ type Told = (String, String, u8);
 /// item, the window).
 type OnChange = Box<dyn Fn() + Send + Sync>;
 
-/// AJ-E3712: away after AI Juggler's window has been out of the front
-/// this long (D-118's two hours).
+/// AJ-E3712: away after no input at this Mac this long (D-118's two
+/// hours; D-175: input at the Mac, not AI Juggler's window in front).
 pub const AWAY_MS: i64 = 2 * 3_600_000;
 
 /// No offset known yet (the UI tells it within its first tick).
@@ -112,8 +113,8 @@ pub struct Notifier {
     next_id: AtomicI32,
     /// AI Juggler's main window has focus.
     in_front: AtomicBool,
-    /// When it last left the front (0: in front, or never left).
-    left_front_ms: AtomicI64,
+    /// Whether the user is at this Mac (D-175).
+    presence: presence::Presence,
     /// Local time minus UTC, in whole hours (the webview knows the
     /// local hour; the backend keeps no time zone).
     utc_offset_hours: AtomicI32,
@@ -161,7 +162,7 @@ impl Default for Notifier {
             flush_at: Mutex::new(None),
             next_id: AtomicI32::new(1),
             in_front: AtomicBool::new(false),
-            left_front_ms: AtomicI64::new(0),
+            presence: presence::Presence::new(crate::commands::now_millis()),
             utc_offset_hours: AtomicI32::new(UNKNOWN_OFFSET),
             mac_words: Mutex::new(None),
             mac_critical: AtomicBool::new(false),
@@ -323,24 +324,21 @@ impl Notifier {
 
     /// AI Juggler's main window gained or lost focus.
     pub fn set_in_front(&self, in_front: bool) {
-        let was = self.in_front.swap(in_front, Ordering::Relaxed);
-        if was && !in_front {
-            self.left_front_ms
-                .store(crate::commands::now_millis(), Ordering::Relaxed);
-        }
-        if in_front {
-            self.left_front_ms.store(0, Ordering::Relaxed);
-        }
+        self.in_front.store(in_front, Ordering::Relaxed);
     }
 
-    /// AJ-E3712 (ADR-0036 §1.6): the user is away: AI Juggler's window
-    /// left the front [`AWAY_MS`] ago or more and hasn't come back. Its
-    /// window's focus is the presence the app knows; a window never in
-    /// front since start isn't counted away.
+    /// Whether the user is at this Mac ([`presence`], D-175).
+    #[must_use]
+    pub const fn presence(&self) -> &presence::Presence {
+        &self.presence
+    }
+
+    /// AJ-E3712 (ADR-0036 §1.6), D-175: the user is away from this Mac: no
+    /// input for [`AWAY_MS`], the screen locked or the Mac asleep
+    /// ([`presence`]); never just AI Juggler's window behind others.
     #[must_use]
     pub fn away(&self, now_ms: i64) -> bool {
-        let left = self.left_front_ms.load(Ordering::Relaxed);
-        !self.in_front.load(Ordering::Relaxed) && left > 0 && now_ms - left >= AWAY_MS
+        self.presence.away(now_ms)
     }
 
     /// The UI's local hour, as it ticks: the offset from UTC follows.

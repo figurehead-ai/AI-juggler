@@ -1,0 +1,40 @@
+/**
+ * D-175 — Home's Bot reports with none yet says when the next report
+ * comes and what it waits for, or why none comes and where that is
+ * changed; never a bare "No report yet" (the maintainer's day of it).
+ */
+import { describe, expect, it } from "vitest";
+import { nextReportWords } from "./reports-next";
+import { REPORT_JOB, type JobAnswer } from "./bot-reports";
+import { clock } from "./time-words";
+import type { ReportsNextInfo } from "./ipc/reports-next";
+
+const NOW = new Date(2026, 11, 6, 12, 0, 0, 0).getTime();
+const SIX_PM = new Date(2026, 11, 6, 18, 0, 0, 0).getTime();
+const NINE_AM = new Date(2026, 11, 7, 9, 0, 0, 0).getTime();
+const ready: JobAnswer = { job: REPORT_JOB, state: "ready", beta: true, beta_on: true, model_id: "apple-on-device", model_name: "Apple's on-device model", why: null, pick: null, covers: [] };
+const at = (over: Partial<ReportsNextInfo>): ReportsNextInfo => ({ state: "on", next_ms: SIX_PM, waits: "change", changed: 0, ...over });
+const words = (info: ReportsNextInfo | null, job: JobAnswer | null = ready) => nextReportWords(info, job, NOW);
+
+describe("D-175: the next report, said", () => {
+  it("names the next time and what it waits for", () => {
+    expect(words(at({})).line).toBe(`The next one comes at ${clock(SIX_PM)}, once something changes.`);
+    expect(words(at({ waits: "slot", changed: 3 })).line).toBe(`The next one comes at ${clock(SIX_PM)}, covering 3 sessions that changed.`);
+    expect(words(at({ waits: "slot", changed: 1 })).line).toBe(`The next one comes at ${clock(SIX_PM)}, covering 1 session that changed.`);
+    expect(words(at({ waits: "due", next_ms: NOW + 60_000 })).line).toBe(`The next one comes at ${clock(NOW + 60_000)}.`);
+    expect(words(at({ next_ms: NINE_AM })).line).toBe(`The next one comes at ${clock(NINE_AM)} tomorrow, once something changes.`);
+    expect(words(at({ next_ms: null, waits: "event" })).line).toBe("The next one comes when something breaks or a lot gets done.");
+    expect(words(at({})).fix).toBeNull();
+  });
+
+  it("says why none comes, and offers the fix where the user can make one", () => {
+    expect(words(at({ state: "off", next_ms: null }))).toEqual({ line: "Reports are turned off.", fix: { label: "Turn on", section: "notifications" } });
+    expect(words(at({ state: "away", next_ms: null })).line).toBe("The next one comes when you're back at your Mac, covering the time away.");
+    expect(words(at({ state: "battery", next_ms: null })).line).toBe("Reports wait while the battery is low.");
+    expect(words(at({ state: "quiet", next_ms: NINE_AM })).line).toBe(`Reports wait for quiet hours to end at ${clock(NINE_AM)} tomorrow.`);
+    expect(words(at({}), { ...ready, state: "waiting" })).toEqual({ line: "Reports start once Apple's on-device model is ready.", fix: { label: "AI settings", section: "ai-models" } });
+    expect(words(at({}), { ...ready, state: "beta_off" }).fix).toEqual({ label: "AI settings", section: "ai-models" });
+    // Not read yet: nothing guessed.
+    expect(words(null)).toEqual({ line: "", fix: null });
+  });
+});
