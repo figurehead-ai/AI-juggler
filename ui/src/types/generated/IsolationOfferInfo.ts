@@ -2,7 +2,7 @@
 import type { BusySessionInfo } from "./BusySessionInfo";
 
 /**
- * The isolation offer for a launch into a folder another Instance is
+ * The isolation offer for a launch into a folder another session is
  * already working in.
  */
 export type IsolationOfferInfo = { 

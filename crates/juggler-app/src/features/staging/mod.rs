@@ -5,7 +5,9 @@
 //! account the limit dialog would suggest and writes a redacted pack of
 //! the conversation under `data_dir/staged/<session>/` — so the dialog
 //! can say "Ready to continue on Work" and the switch has nothing left
-//! to work out.
+//! to work out. Every session is prepared for, in a desktop app or a
+//! terminal (0.5.7): a conversation's folder is named by a digest of its
+//! key.
 //!
 //! Nothing here switches. It runs the switch check (a pure read since
 //! #153) and writes the pack; it never freezes, launches or executes a
@@ -100,6 +102,87 @@ fn plain(id: &str) -> bool {
         && id
             .bytes()
             .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_')
+}
+
+/// The folder a session's staged switch lives in: a plain session id is
+/// its own name; any other id (a conversation's key,
+/// `conversation:<account>:<id>`, holds `:`) is named by a digest of it,
+/// so every session has one plain folder and no id leaves its folder.
+fn folder_of(id: &str) -> Option<String> {
+    use sha2::Digest as _;
+    if id.is_empty() {
+        return None;
+    }
+    if plain(id) {
+        return Some(id.to_owned());
+    }
+    let digest = sha2::Sha256::digest(id.as_bytes());
+    Some(
+        digest[..16]
+            .iter()
+            .fold(String::from("k-"), |mut out, byte| {
+                use std::fmt::Write as _;
+                let _ = write!(out, "{byte:02x}");
+                out
+            }),
+    )
+}
+
+/// A session a switch may be staged for: live, or stopped by its limit.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Live {
+    /// Its id where a session id goes: an AI Juggler session's id, or a
+    /// conversation's key.
+    id: String,
+    /// Its account, when known.
+    account: Option<String>,
+}
+
+/// Whether a conversation keeps its staged switch, by the same rule as
+/// [`keeps`]: open (its tool runs it), or paused at its usage limit.
+fn keeps_conversation(row: &crate::features::conversations::dto::ConversationInfo) -> bool {
+    crate::features::sessions::seen::open(row) || row.paused.is_some()
+}
+
+/// Every session a switch may be staged for, in a desktop app or a
+/// terminal alike (the maintainer's ruling, 2026-12-06): the sessions read
+/// model's live ones, and the conversation index's open or paused ones
+/// (a conversation an AI Juggler session runs is that session's).
+fn live_now(state: &Arc<AppState>, now_ms: i64) -> Vec<Live> {
+    // Read before the storage lock: the index takes it for a moment.
+    let conversations = crate::features::sessions::seen::outside(state, now_ms);
+    let mut live: Vec<Live> = state
+        .storage
+        .lock()
+        .ok()
+        .map(|storage| {
+            storage
+                .sessions()
+                .list(None)
+                .unwrap_or_default()
+                .into_iter()
+                .filter(|record| keeps(record.status))
+                .map(|record| Live {
+                    account: storage
+                        .profiles()
+                        .get(&record.profile)
+                        .ok()
+                        .map(|profile| profile.account.as_str().to_owned()),
+                    id: record.id.as_str().to_owned(),
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    live.extend(
+        conversations
+            .iter()
+            .filter(|row| keeps_conversation(row))
+            .map(|row| Live {
+                id: crate::features::sessions::seen::key_of(row),
+                account: Some(row.account_id.clone()),
+            }),
+    );
+    live
 }
 
 /// A crossed quota warning.
@@ -253,7 +336,9 @@ fn sessions(state: &AppState) -> Vec<InstanceRecord> {
 }
 
 /// At startup: drops what a crash left for sessions that are no longer
-/// live.
+/// live. The conversation index isn't read yet, so a conversation's
+/// staged switch goes too; the next tick stages it again while its
+/// account is over the warning.
 pub fn sweep_at_startup(state: &AppState) {
     let live: std::collections::BTreeSet<String> = sessions(state)
         .into_iter()
@@ -269,52 +354,51 @@ pub fn sweep_at_startup(state: &AppState) {
 
 /// One pass, from the background quota tick: drops what ended or reset,
 /// then stages (or refreshes) a switch for every live session whose
-/// account crossed the warning. Returns how many it staged. Failures
-/// only mean nothing is ready; the switch itself still works.
+/// account crossed the warning, in a desktop app or a terminal. Returns
+/// how many it staged. Failures only mean nothing is ready; the switch
+/// itself still works.
 pub fn tick(state: &Arc<AppState>, now_ms: i64) -> usize {
-    let live: Vec<InstanceRecord> = sessions(state)
-        .into_iter()
-        .filter(|record| keeps(record.status))
-        .collect();
+    let live = live_now(state, now_ms);
     let root = root(state);
-    sweep(
-        &root,
-        &|id| live.iter().any(|record| record.id.as_str() == id),
-        now_ms,
-    );
+    let folders: std::collections::BTreeSet<String> = live
+        .iter()
+        .filter_map(|session| folder_of(&session.id))
+        .collect();
+    sweep(&root, &|name| folders.contains(name), now_ms);
     crossed(state, &live, now_ms)
         .into_iter()
-        .filter(|(record, crossed)| {
-            matches!(stage_one(state, &root, record, *crossed, now_ms), Ok(true))
+        .filter(|(session, crossed)| {
+            matches!(
+                stage_one(state, &root, &session.id, *crossed, now_ms),
+                Ok(true)
+            )
         })
         .count()
 }
 
 /// The live sessions whose account crossed the warning: each account's
 /// quota is read once, and nothing else is looked at for the rest.
-fn crossed<'a>(
-    state: &AppState,
-    live: &'a [InstanceRecord],
-    now_ms: i64,
-) -> Vec<(&'a InstanceRecord, Crossed)> {
+fn crossed<'a>(state: &AppState, live: &'a [Live], now_ms: i64) -> Vec<(&'a Live, Crossed)> {
     let Ok(storage) = state.storage.lock() else {
         return Vec::new();
     };
     let mut by_account: std::collections::BTreeMap<String, Option<Crossed>> =
         std::collections::BTreeMap::new();
     live.iter()
-        .filter_map(|record| {
-            let profile = storage.profiles().get(&record.profile).ok()?;
-            let key = profile.account.as_str().to_owned();
+        .filter_map(|session| {
+            let key = session.account.clone()?;
             let crossed = if let Some(known) = by_account.get(&key) {
                 *known
             } else {
-                let account = storage.accounts().get(&profile.account).ok()?;
+                let account = storage
+                    .accounts()
+                    .get(&juggler_core::model::AccountId::new(key.as_str()))
+                    .ok()?;
                 let crossed = warning(&storage, &account, now_ms);
                 by_account.insert(key, crossed);
                 crossed
             };
-            crossed.map(|crossed| (record, crossed))
+            crossed.map(|crossed| (session, crossed))
         })
         .collect()
 }
@@ -324,15 +408,14 @@ fn crossed<'a>(
 fn stage_one(
     state: &Arc<AppState>,
     root: &Path,
-    record: &InstanceRecord,
+    id: &str,
     crossed: Crossed,
     now_ms: i64,
 ) -> AppResult<bool> {
-    let id = record.id.as_str();
-    if !plain(id) {
+    let Some(folder) = folder_of(id) else {
         return Ok(false);
-    }
-    let dir = root.join(id);
+    };
+    let dir = root.join(folder);
     let previous = read_meta(&dir);
     if previous
         .as_ref()
@@ -428,10 +511,7 @@ fn stage_one(
 /// The staged switch for `session_id`, when one is ready.
 #[must_use]
 pub fn ready_impl(state: &AppState, session_id: &str, now_ms: i64) -> Option<StagedSwitchInfo> {
-    if !plain(session_id) {
-        return None;
-    }
-    let dir = root(state).join(session_id);
+    let dir = root(state).join(folder_of(session_id)?);
     let meta = read_meta(&dir)?;
     let reset = meta.window_resets_at_ms.is_some_and(|at| now_ms >= at);
     (!reset && dir.join(PACK).is_dir()).then_some(meta.ready)
@@ -456,4 +536,80 @@ pub async fn staging_ready(
         ))
     })
     .await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::features::conversations::scan::State;
+
+    #[test]
+    fn every_session_id_has_one_plain_folder() {
+        assert_eq!(folder_of("s-1").as_deref(), Some("s-1"));
+        let key = crate::features::sessions::seen::source_key("acct-work", "c-1");
+        let folder = folder_of(&key).unwrap();
+        assert!(plain(&folder), "{folder}");
+        assert_eq!(folder_of(&key), Some(folder.clone()), "the same each time");
+        assert_ne!(
+            folder_of(&crate::features::sessions::seen::source_key(
+                "acct-work",
+                "c-2"
+            )),
+            Some(folder)
+        );
+        assert_eq!(folder_of(""), None);
+        assert!(folder_of("../x").is_some_and(|name| plain(&name)));
+    }
+
+    /// 2026-12-06 ruling: a session open in the user's own terminal is
+    /// prepared for, as one in AI Juggler's terminal is: it is live on its
+    /// account, and a pack staged for it is read back by its key.
+    #[test]
+    fn a_session_in_the_users_own_terminal_is_prepared_for() {
+        let dir = tempfile::tempdir().unwrap();
+        let (state, _, now) = crate::test_support::with_own_session(dir.path(), 5_000);
+        let key = crate::features::sessions::seen::source_key("acct-work", "c-1");
+        assert!(
+            live_now(&state, now).is_empty(),
+            "closed: nothing to prepare"
+        );
+        crate::test_support::own_session_is(&state, "acct-work", State::Working);
+        assert_eq!(
+            live_now(&state, now),
+            [Live {
+                id: key.clone(),
+                account: Some("acct-work".into()),
+            }]
+        );
+        // A pack staged under its folder is its own, by its key.
+        let folder = root(&state).join(folder_of(&key).unwrap());
+        std::fs::create_dir_all(folder.join(PACK)).unwrap();
+        let meta = Meta {
+            ready: StagedSwitchInfo {
+                session_id: key.clone(),
+                target_recipe_id: "r-home".into(),
+                target_account_id: "acct-home".into(),
+                target_account_label: "home".into(),
+                prepared_at_ms: now,
+                fidelity_words: String::new(),
+            },
+            transcript: Fingerprint {
+                len: 1,
+                modified_ms: now,
+            },
+            window_resets_at_ms: None,
+        };
+        std::fs::write(folder.join(META), serde_json::to_vec(&meta).unwrap()).unwrap();
+        assert_eq!(
+            ready_impl(&state, &key, now).map(|ready| ready.session_id),
+            Some(key.clone())
+        );
+        // The tick keeps it while the session is open, and drops it once
+        // it closes, as for a session AI Juggler runs.
+        tick(&state, now);
+        assert!(folder.is_dir());
+        crate::test_support::live_look(&state, &[]);
+        tick(&state, now);
+        assert!(!folder.exists());
+    }
 }

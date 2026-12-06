@@ -402,7 +402,7 @@ pub fn is_linked_worktree(dir: &Path) -> bool {
 
 // ------------------------------------------------------------- the offer
 
-/// The isolation offer for a launch into a folder another Instance is
+/// The isolation offer for a launch into a folder another session is
 /// already working in.
 #[derive(Clone, PartialEq, Eq, Debug, serde::Serialize, ts_rs::TS)]
 #[ts(export, export_to = "../../../ui/src/types/generated/")]
@@ -468,6 +468,48 @@ impl BusySessionInfo {
             started_at_ms: row.started_at_ms,
         }
     }
+
+    /// An open session from the conversation index (a `claude` in the
+    /// user's terminal, a desktop app's session), named by the same
+    /// short-name rule from the same facts; it stands by its key.
+    fn of_conversation(row: &crate::features::conversations::dto::ConversationInfo) -> Self {
+        Self {
+            id: crate::features::sessions::seen::key_of(row),
+            label: None,
+            title: row.title.clone(),
+            git_branch: row.git_branch.clone(),
+            cwd: row.cwd.clone().unwrap_or_default(),
+            account_label: row.account_label.clone(),
+            kind: if row.in_a_terminal() {
+                "terminal"
+            } else {
+                "desktop"
+            }
+            .to_owned(),
+            provider: row.tool.clone(),
+            started_at_ms: row.started_ms.or(row.last_activity_ms).unwrap_or(0),
+        }
+    }
+}
+
+/// The open sessions in the conversation index working in `target` (its
+/// canonical form): every session counts in a folder, in a desktop app or
+/// a terminal (the maintainer's ruling, 2026-12-06). A conversation an AI
+/// Juggler session runs is that session's row (`seen::outside_open`
+/// leaves it out), so it isn't counted twice. Takes the storage lock for
+/// a moment; the caller holds none.
+fn open_conversations_in(
+    state: &Arc<AppState>,
+    target: &Path,
+) -> Vec<crate::features::conversations::dto::ConversationInfo> {
+    crate::features::sessions::seen::outside_open(state)
+        .into_iter()
+        .filter(|row| {
+            row.cwd
+                .as_deref()
+                .is_some_and(|cwd| canonical(Path::new(cwd)) == target)
+        })
+        .collect()
 }
 
 /// How long a launch may stand `starting` before its process is spawned
@@ -560,7 +602,7 @@ fn short_id() -> String {
 }
 
 /// Core: the isolation offer for launching into `cwd`, or `None` when no
-/// live Instance works there.
+/// session works there (in a desktop app or a terminal).
 ///
 /// # Errors
 ///
@@ -580,6 +622,11 @@ pub fn isolation_offer_impl(
                 && really_runs(state, row, here.as_str(), now_ms)
         })
         .map(BusySessionInfo::of)
+        .chain(
+            open_conversations_in(state, &target)
+                .iter()
+                .map(BusySessionInfo::of_conversation),
+        )
         .collect();
     if in_use.is_empty() {
         return Ok(None);
@@ -749,7 +796,7 @@ pub struct WorktreeRemovalInfo {
     pub needs_confirmation: bool,
     /// Plain words: what is discarded, what is kept.
     pub summary: String,
-    /// An Instance still runs in it (removal refused).
+    /// A session still runs in it (removal refused).
     pub in_use: bool,
 }
 
@@ -765,7 +812,8 @@ fn removal_info(state: &Arc<AppState>, path: &str) -> AppResult<WorktreeRemovalI
         .any(|instance| {
             juggler_core::model::SessionStatus::parse(&instance.status).is_some_and(is_live)
                 && canonical(Path::new(&instance.cwd)) == target
-        });
+        })
+        || !open_conversations_in(state, &target).is_empty();
     let lost = status.changed + status.untracked;
     let summary = if lost == 0 {
         format!(
@@ -814,7 +862,7 @@ pub fn worktree_removal_preview_impl(
 ///
 /// # Errors
 ///
-/// Returns [`AppError::Validation`] when an Instance still runs in it or
+/// Returns [`AppError::Validation`] when a session still runs in it or
 /// the confirmation is missing; [`AppError::Io`] when git refuses.
 pub fn worktree_remove_impl(
     state: &Arc<AppState>,
@@ -1102,5 +1150,53 @@ mod tests {
         let detached = parse_porcelain("# branch.head (detached)\n");
         assert_eq!(detached.branch, None);
         assert_eq!(detached.ahead, None, "no upstream → unknown, never 0");
+    }
+
+    /// 2026-12-06 ruling: a `claude` open in the user's own terminal in a
+    /// folder is a session working there, as one in AI Juggler's terminal
+    /// is: the launch is offered its own worktree, and the worktree isn't
+    /// removed from under it.
+    #[test]
+    fn a_session_in_the_users_own_terminal_holds_its_folder() {
+        use crate::features::conversations::scan::State;
+        let dir = tempfile::tempdir().unwrap();
+        let state = crate::test_support::claude_state(dir.path(), true);
+        let folder = dir.path().join("repo.juggler").join("a1b2c3");
+        std::fs::create_dir_all(&folder).unwrap();
+        let path = folder.to_string_lossy().into_owned();
+        save_created(
+            &state,
+            &[JugglerWorktree {
+                path: path.clone(),
+                branch: "juggler/a1b2c3".into(),
+                repo_root: dir.path().join("repo").to_string_lossy().into_owned(),
+                created_at_ms: 1,
+            }],
+        )
+        .unwrap();
+        crate::test_support::own_session(
+            &state,
+            "acct-work",
+            &folder,
+            crate::commands::now_millis() - 5_000,
+        );
+        // Closed: nobody works there.
+        assert!(isolation_offer_impl(&state, &path).unwrap().is_none());
+        assert!(!removal_info(&state, &path).unwrap().in_use);
+        crate::test_support::own_session_is(&state, "acct-work", State::Working);
+        let offer = isolation_offer_impl(&state, &path).unwrap().unwrap();
+        let busy: Vec<(&str, &str)> = offer
+            .in_use
+            .iter()
+            .map(|s| (s.id.as_str(), s.kind.as_str()))
+            .collect();
+        let key = crate::features::sessions::seen::source_key("acct-work", "c-1");
+        assert_eq!(busy, [(key.as_str(), "terminal")]);
+        assert_eq!(
+            offer.in_use[0].title.as_deref(),
+            Some("Tidy the build script")
+        );
+        assert!(removal_info(&state, &path).unwrap().in_use);
+        assert!(worktree_remove_impl(&state, &path, None).is_err());
     }
 }

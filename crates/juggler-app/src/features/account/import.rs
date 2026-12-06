@@ -73,6 +73,21 @@ pub fn account_use_original_impl(
     };
     let canonical =
         |path: &std::path::Path| path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
+    // Every session on the account counts, in a desktop app or a terminal
+    // (the maintainer's ruling, 2026-12-06): the conversation index's
+    // open ones, and the ones paused at a usage limit (they'd resume
+    // against the original too). Read before the storage lock (the index
+    // takes it for a moment); a conversation an AI Juggler session runs
+    // is that session's record below.
+    let open_in_an_app = crate::features::sessions::seen::outside(
+        state,
+        juggler_core::model::Timestamp::now().millis(),
+    )
+    .iter()
+    .any(|row| {
+        row.account_id == account.id.as_str()
+            && (crate::features::sessions::seen::open(row) || row.paused.is_some())
+    });
     {
         let storage = lock_storage_arc(state)?;
         let profiles: Vec<ProfileId> = storage
@@ -84,17 +99,18 @@ pub fn account_use_original_impl(
         // Anything that may still run or resume in the copy (stuck,
         // waiting for its limit to reset) would resume against the
         // original, which doesn't have its history.
-        let open = storage.sessions().list(None)?.into_iter().any(|record| {
-            profiles.contains(&record.profile)
-                && matches!(
-                    record.status,
-                    SessionStatus::Starting
-                        | SessionStatus::Running
-                        | SessionStatus::WaitingUser
-                        | SessionStatus::Stuck
-                        | SessionStatus::QuotaBlocked
-                )
-        });
+        let open = open_in_an_app
+            || storage.sessions().list(None)?.into_iter().any(|record| {
+                profiles.contains(&record.profile)
+                    && matches!(
+                        record.status,
+                        SessionStatus::Starting
+                            | SessionStatus::Running
+                            | SessionStatus::WaitingUser
+                            | SessionStatus::Stuck
+                            | SessionStatus::QuotaBlocked
+                    )
+            });
         if open {
             return Err(AppError::Validation {
                 subject: "account",
@@ -313,4 +329,61 @@ fn bring_in_setup(
             .collect(),
         degraded: outcome.degraded,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::features::conversations::scan::State;
+
+    /// 2026-12-06 ruling: a session open in the user's own terminal on a
+    /// copied account keeps it on its copy, as one in AI Juggler's
+    /// terminal does (it would resume against the original, which
+    /// doesn't have its history).
+    #[test]
+    fn a_session_in_the_users_own_terminal_keeps_the_copy() {
+        let dir = tempfile::tempdir().unwrap();
+        let state = crate::test_support::claude_state(dir.path(), false);
+        let original = dir.path().join("original");
+        std::fs::create_dir_all(&original).unwrap();
+        let mut copy = crate::test_support::account(
+            "acct-copy",
+            juggler_adapters::CLAUDE_CODE_ID,
+            "work",
+            dir.path().join("copy"),
+        );
+        copy.import_source_path = Some(original.to_string_lossy().into_owned());
+        state
+            .storage
+            .lock()
+            .unwrap()
+            .accounts()
+            .insert(&copy)
+            .unwrap();
+        let repo = dir.path().join("repo");
+        std::fs::create_dir_all(&repo).unwrap();
+        crate::test_support::own_session(
+            &state,
+            "acct-copy",
+            &repo,
+            crate::commands::now_millis() - 5_000,
+        );
+        crate::test_support::own_session_is(&state, "acct-copy", State::Idle);
+        let refused = account_use_original_impl(&state, "acct-copy").unwrap_err();
+        assert!(
+            refused.wire().user_message.contains("still open"),
+            "{refused:?}"
+        );
+        // Closed: the open-session check passes (what the adapter says of
+        // a folder that isn't a setup is another matter).
+        crate::test_support::live_look(&state, &[]);
+        let after = account_use_original_impl(&state, "acct-copy");
+        assert!(
+            after
+                .as_ref()
+                .err()
+                .is_none_or(|error| !error.wire().user_message.contains("still open")),
+            "{after:?}"
+        );
+    }
 }

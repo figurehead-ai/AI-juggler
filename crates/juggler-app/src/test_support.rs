@@ -508,6 +508,90 @@ pub(crate) fn outside_conversation(
         });
 }
 
+/// 0.5.7 (the 2026-12-06 ruling's tests: every session alike): an app
+/// state with Claude Code registered (no binary on disk), and Account
+/// "work" (`acct-work`, its files under `dir/work`) unless `with_account`
+/// is false.
+pub(crate) fn claude_state(
+    dir: &std::path::Path,
+    with_account: bool,
+) -> std::sync::Arc<crate::state::AppState> {
+    let mut registry = juggler_adapter::AdapterRegistry::new();
+    registry.register(std::sync::Arc::new(
+        juggler_adapters::ClaudeCodeAdapter::with_bin(dir.join("no-claude")),
+    ));
+    let state = std::sync::Arc::new(
+        crate::state::AppState::init_with_registry(dir.join("data"), registry)
+            .expect("an app state"),
+    );
+    if with_account {
+        state
+            .storage
+            .lock()
+            .unwrap()
+            .accounts()
+            .insert(&account(
+                "acct-work",
+                juggler_adapters::CLAUDE_CODE_ID,
+                "work",
+                dir.join("work"),
+            ))
+            .unwrap();
+    }
+    state
+}
+
+/// 0.5.7: a session in the user's own CLI app: Claude Code conversation
+/// `c-1` ("Tidy the build script") on `account`, run in `cwd`, last active
+/// at `last_ms`, closed until [`own_session_is`] opens it.
+pub(crate) fn own_session(
+    state: &std::sync::Arc<crate::state::AppState>,
+    account: &str,
+    cwd: &std::path::Path,
+    last_ms: i64,
+) {
+    outside_conversation(
+        state,
+        (account, juggler_adapters::CLAUDE_CODE_ID),
+        "c-1",
+        "Tidy the build script",
+        cwd,
+        last_ms,
+    );
+}
+
+/// 0.5.7: [`claude_state`] with Account "work", and [`own_session`] on it
+/// in `dir/repo`, last active `ago_ms` before now. Returns the state, the
+/// repo folder and now.
+pub(crate) fn with_own_session(
+    dir: &std::path::Path,
+    ago_ms: i64,
+) -> (
+    std::sync::Arc<crate::state::AppState>,
+    std::path::PathBuf,
+    i64,
+) {
+    let state = claude_state(dir, true);
+    let repo = dir.join("repo");
+    std::fs::create_dir_all(&repo).unwrap();
+    let now = crate::commands::now_millis();
+    own_session(&state, "acct-work", &repo, now - ago_ms);
+    (state, repo, now)
+}
+
+/// 0.5.7: [`own_session`] open in the user's terminal, in `now` (a live
+/// look with it alone open).
+pub(crate) fn own_session_is(
+    state: &std::sync::Arc<crate::state::AppState>,
+    account: &str,
+    now: crate::features::conversations::scan::State,
+) {
+    live_look(
+        state,
+        &[(account, juggler_adapters::CLAUDE_CODE_ID, "c-1", now)],
+    );
+}
+
 /// 0.5.2 G45: one live look, as the live thread makes one: these
 /// conversations open in a terminal (`(account, tool, id, state)`, each on
 /// its own made-up pid), every other one closed.

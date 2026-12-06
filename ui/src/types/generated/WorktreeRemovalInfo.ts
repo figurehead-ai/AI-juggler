@@ -33,6 +33,6 @@ needs_confirmation: boolean,
  */
 summary: string, 
 /**
- * An Instance still runs in it (removal refused).
+ * A session still runs in it (removal refused).
  */
 in_use: boolean, };
