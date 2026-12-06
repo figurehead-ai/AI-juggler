@@ -550,6 +550,13 @@ pub fn route_on(
     state: &AppState,
     job: Job,
 ) -> Result<Routed, super::engine::EngineError> {
+    // 0.5.7 (item 1): a job asked for before anyone opened Bot or its AI
+    // settings (a report slot, the feed's lines, a turn's review) read
+    // every engine as "not asked yet" and never ran: the maintainer's
+    // Nightly had Bot's helper primed and no report in its history. The
+    // one probe is the helper's hello, and the helper's start gate (its
+    // `helper` prompt primed) still decides whether it may start.
+    service.ensure_probed(&state.data_dir);
     route_in(&service.core, state, job)
 }
 
