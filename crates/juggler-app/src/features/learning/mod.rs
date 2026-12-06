@@ -223,9 +223,21 @@ pub fn pass_in(
     now_ms: i64,
     offset_ms: i64,
 ) -> Result<Passed, juggler_core::error::CoreError> {
+    pass_keys(storage, writer, now_ms, offset_ms).map(|(passed, _)| passed)
+}
+
+/// [`pass_in`], and the subject keys it wrote (for the world model's
+/// link, [`pass`]).
+fn pass_keys(
+    storage: &Storage,
+    writer: &KindWriter,
+    now_ms: i64,
+    offset_ms: i64,
+) -> Result<(Passed, Vec<String>), juggler_core::error::CoreError> {
     let mut out = Passed::default();
+    let mut keys: Vec<String> = Vec::new();
     if !enabled(storage) {
-        return Ok(out);
+        return Ok((out, keys));
     }
     for report in storage.bot_reports().ignored(now_ms - IGNORED_AFTER_MS)? {
         // Once each: the report counts as opened after it.
@@ -274,6 +286,7 @@ pub fn pass_in(
             )
             .map_err(io)?;
         out.written += 1;
+        keys.push(key);
     }
     // Decay: what no longer holds is forgotten (it was never the user's).
     let written = memory
@@ -304,7 +317,7 @@ pub fn pass_in(
             .map_err(io)?;
         out.decayed += decayed.len();
     }
-    Ok(out)
+    Ok((out, keys))
 }
 
 /// The learning module's writer, taken from the app's writers once.
@@ -354,11 +367,46 @@ pub fn pass(state: &Arc<AppState>) -> Passed {
     state.storage.lock().map_or_else(
         |_| Passed::default(),
         |storage| {
-            pass_in(&storage, writer, now, offset_ms(now))
+            let (passed, keys) = pass_keys(&storage, writer, now, offset_ms(now))
                 .inspect_err(|error| tracing::debug!(%error, "learning: the pass stopped"))
-                .unwrap_or_default()
+                .unwrap_or_default();
+            link_written(state, &storage, &keys, now);
+            passed
         },
     )
+}
+
+/// 0.5.6 (the coordinator's proof): each record the pass wrote, linked
+/// into the world model by its writer as the one-time link does
+/// (`ai::world::link`), so the Memory screen counts it as Noticed and the
+/// walk reaches it. The pass wrote unlinked, and the one-time link of
+/// older records had already run, so neither ever saw one.
+fn link_written(state: &AppState, storage: &Storage, keys: &[String], now: i64) {
+    let (Some(graph), Some(writer)) = (state.world.graph(), state.world.writer(state)) else {
+        return;
+    };
+    if keys.is_empty() || !storage.world().installed() {
+        return;
+    }
+    let mut batch = gyrus::Batch::new();
+    for key in keys {
+        if let Ok(Some(record)) = storage.memory().current(key)
+            && let Some(part) = crate::features::ai::world::link::stored_batch(&record, &[])
+        {
+            batch.ops.extend(part.ops);
+        }
+    }
+    if !batch.is_empty()
+        && let Err(error) = storage.memory().write_world(
+            writer,
+            &crate::features::ai::memory::RedactionSecrets,
+            graph,
+            &batch,
+            now,
+        )
+    {
+        tracing::debug!(%error, "learning: the link stopped");
+    }
 }
 
 /// One observed preference forgotten (§7.4): its record (every version),

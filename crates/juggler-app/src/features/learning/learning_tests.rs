@@ -113,7 +113,7 @@ fn a_pass_writes_the_derived_preferences_with_their_why() {
         .unwrap();
     let cares = records
         .iter()
-        .find(|r| r.subject_key == format!("observed:project:{CANARY}:failure"))
+        .find(|r| r.subject_key == format!("observed:project:{CANARY}:-"))
         .unwrap();
     assert_eq!(cares.text, format!("You follow {CANARY}"));
     assert_eq!(cares.authority, Authority::App);
@@ -180,7 +180,7 @@ fn a_decayed_preference_is_forgotten() {
 fn one_items_forget_holds_for_90_days() {
     let storage = Storage::open_in_memory().unwrap();
     let writers = learned(&storage);
-    let key = format!("observed:project:{CANARY}:failure");
+    let key = format!("observed:project:{CANARY}:-");
     assert!(forget_one(&storage, &key, NOW).unwrap());
     assert!(storage.memory().current(&key).unwrap().is_none());
     three_weeks(&storage);
@@ -298,4 +298,108 @@ fn questions_posts_and_notices_are_observed_by_their_entities() {
         ]
     );
     assert_eq!(kept[3].grp.as_deref(), Some("failure"));
+}
+
+/// The coordinator's proof on the dev build (the maintainer's complaint:
+/// "bot is supposed to be collecting memory and behaviours about user"):
+/// a pin, an open, a dismissal and a question each write an observation
+/// through the path the app takes; over three days the pass turns them
+/// into an Observed item; the Memory screen's Noticed count moves from 0
+/// to 1 once it is linked; and the next answer's smart context carries it
+/// (on-device, §7.5).
+#[test]
+fn acts_become_an_observed_item_on_the_memory_screen_and_in_the_next_answer() {
+    use crate::features::ai::tools::reads::Reads;
+    use crate::features::bot::dto::BotRowKind;
+    let (_dir, state) = crate::test_support::temp_state();
+    let now = crate::commands::now_millis();
+    let project = "p-canary-web";
+    let mut cited =
+        crate::features::bot::world::tests_support::row(BotRowKind::Session, "web", None);
+    cited.project_id = Some(project.into());
+    let noticed = |state: &std::sync::Arc<crate::state::AppState>| {
+        let storage = state.storage.lock().unwrap();
+        storage.memory_screen().counts().unwrap().noticed
+    };
+    assert_eq!(noticed(&state), 0);
+    {
+        let storage = state.storage.lock().unwrap();
+        // Each act as its app path records it (`reports::commands`'s pin
+        // and cite open, the notice centre's dismissal, a Bot turn's
+        // `asked`), on three days.
+        for day in 0..3 {
+            let at = now - (2 - day) * DAY - HOUR;
+            let pinned = Act {
+                signal: "pinned",
+                surface: "report",
+                subject_kind: "group",
+                subject_id: "report",
+                grp: Some("report"),
+                report_id: Some("r-1"),
+            };
+            assert!(record_in(&storage, &pinned, at));
+            for open in 0..2 {
+                let opened = Act {
+                    signal: "opened",
+                    surface: "report",
+                    subject_kind: "project",
+                    subject_id: project,
+                    grp: Some("report"),
+                    report_id: Some("r-1"),
+                };
+                assert!(record_in(&storage, &opened, at + 1 + open));
+            }
+            assert!(record_about(
+                &storage,
+                "dismissed",
+                "notification",
+                "quota",
+                None,
+                at + 3
+            ));
+            assert_eq!(
+                asked(&storage, None, std::slice::from_ref(&cited), at + 4),
+                1
+            );
+        }
+        let kept = storage.observations().since(0, 100).unwrap();
+        let by_signal = |signal: &str| kept.iter().filter(|o| o.signal == signal).count();
+        assert_eq!(
+            ["pinned", "opened", "dismissed", "asked"].map(by_signal),
+            [3, 6, 3, 3]
+        );
+    }
+    let passed = pass(&state);
+    assert_eq!(passed.written, 1, "{passed:?}");
+    let text = {
+        let storage = state.storage.lock().unwrap();
+        let observed = storage
+            .memory()
+            .current_of_kind(Kind::Observed, None, 10)
+            .unwrap();
+        assert_eq!(observed.len(), 1);
+        observed[0].text.clone()
+    };
+    assert_eq!(text, format!("You follow {project}"));
+    assert_eq!(
+        noticed(&state),
+        1,
+        "the Memory screen's Noticed count moved"
+    );
+    let reads = crate::features::bot::tools::app_reads::AppReads::new(&state, now);
+    let context = reads
+        .smart_context(&format!("anything new on {project}?"), true)
+        .unwrap();
+    assert!(
+        context.iter().any(|line| line.contains(&text)),
+        "{context:#?}"
+    );
+    // A cloud engine is never given it (§7.5).
+    let context = reads
+        .smart_context(&format!("anything new on {project}?"), false)
+        .unwrap();
+    assert!(
+        !context.iter().any(|line| line.contains(&text)),
+        "{context:#?}"
+    );
 }

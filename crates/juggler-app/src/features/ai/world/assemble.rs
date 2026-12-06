@@ -212,6 +212,16 @@ pub fn assemble(state: &Arc<AppState>, ask: &Ask<'_>) -> WorldContext {
         ) else {
             continue;
         };
+        // What Bot noticed goes to an on-device engine only (§7.5), the
+        // walk's reach included.
+        if !ask.observed
+            && resolved
+                .record
+                .as_ref()
+                .is_some_and(|(kind, _)| *kind == Kind::Observed)
+        {
+            continue;
+        }
         names.insert(why_it.node, resolved.name.clone());
         // Topics are separate chats: another topic's questions stay there,
         // and the last exchanges already went as the history.

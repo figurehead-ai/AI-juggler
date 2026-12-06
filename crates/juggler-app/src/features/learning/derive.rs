@@ -167,7 +167,7 @@ fn aggregates(
         let key = (
             obs.subject_kind.clone(),
             obs.subject_id.clone(),
-            obs.grp.clone(),
+            grp_key(obs),
         );
         let agg = out.entry(key).or_default();
         if agg.signals == 0 {
@@ -184,6 +184,18 @@ fn aggregates(
     out
 }
 
+/// The group an observation is aggregated in: a feed group's own, but an
+/// entity's acts together whatever post or surface they came through.
+/// 0.5.6 (the coordinator's proof): a question is recorded with no group
+/// and a pin, an open or a dismissal with its post's, so keyed by group
+/// they never met, and "cares about" (a positive score with `asked`
+/// among its signals) was never learned from them together.
+fn grp_key(obs: &Observation) -> Option<String> {
+    (obs.subject_kind == "group")
+        .then(|| obs.grp.clone())
+        .flatten()
+}
+
 fn unlearned(
     observations: &[Observation],
     now_ms: i64,
@@ -195,7 +207,7 @@ fn unlearned(
             (
                 obs.subject_kind.clone(),
                 obs.subject_id.clone(),
-                obs.grp.clone(),
+                grp_key(obs),
             )
         })
         .collect()
