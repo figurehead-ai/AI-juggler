@@ -4184,3 +4184,16 @@ With an AI ready, a question with no AI Juggler records in it ("what is 3+5") ge
   5. *What it costs:* one settings write per Home visit of 10 s in front.
   6. *How it is checked:* `home-feed-look.test.tsx` (10 s in front keeps it; behind the user's apps it doesn't; the card's own rule while it shows), `tests/overnight_summary.rs`.
 - **Where:** `overnight.rs`, `ui/src/components/HomeFeedAway.tsx`, `features/outside_search/mod.rs`, `features/quality/conversations.rs`, `features/conversations/source_key_guard_tests.rs`.
+
+### D-177 — What's new in Home's feed is one "New since" line, not a dot on each post (2026-12-06)
+
+- **Why** (the maintainer): the white unread dots left of each post were ugly and unexplained, and in practice piled up on every post not opened, since the read horizon moved only on the feed's first open and on "Mark all read".
+- **What it decides** (the coordinator's design call): no dot on any post. One quiet line, "↑ New since 2:41 PM" in the user's clock, in the day labels' style (not an accent colour), sits right after the last new post. New posts keep their own sections, so no lean lifts a seen post above it. Screen readers still hear ", unread" on new posts not opened. The avatar status marks stay. The line never shows with "While you were away" (its divider is the boundary then), nor when nothing is new. Seen moves by the away card's rule: 10 s in front moves the horizon to the newest post shown; the line takes its new place on the next visit; "Mark all read" moves it at once. The "↑" (the feed's own new-updates glyph) keeps it from reading as a header for the older posts below.
+- **Usability reasoning (PAT-USE):**
+  1. *Who and when:* the multi-subscription user coming back to Home: everything above the line came after what they last saw.
+  2. *What a newcomer sees:* nothing on the first open (everything counts as seen), later plain words in their own clock; no symbol to decode.
+  3. *Why this shape:* one glance shows where you left off instead of a dot on every post; it never repeats the away digest (long absences) and never shows with it.
+  4. *Empty or unavailable:* nothing new, no line; every loaded post new, the line appears once older posts load; without storage, no line.
+  5. *System prompts:* none.
+  6. *What could surprise:* the line doesn't move while you read (next visit, or "Mark all read"); its time is the newest post you saw, not when you looked.
+- **Where:** `ui/src/lib/feed-new-since.ts`, `HomeFeedList.tsx`, `HomeFeedCard.tsx`, `feed-state.ts` (`keepSeen`); `docs/guide/home-feed.md`.
