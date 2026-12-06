@@ -1,8 +1,9 @@
 /**
  * AJ-E1528 vitest — the This Mac page: the Mac's state in words and
- * meters, what's using it by tool and then by session or window (tools AI
- * observed, with no controls), what's working it hard
- * with links, alerts in the one subject's words, advice and leftovers.
+ * meters, what's using it by tool and then by session (each with its
+ * page, in any terminal) or window (a desktop app's, with no controls),
+ * what's working it hard with links, alerts in the one subject's words,
+ * advice and leftovers.
  */
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -99,7 +100,7 @@ describe("the This Mac page", () => {
     expect(screen.getByTestId("this-mac-memory-card").textContent).toContain("in use of 32 GB");
   });
 
-  it("groups what's using it by tool, then session or window; another tool's windows are marked and have no controls", () => {
+  it("groups what's using it by tool, then session or window; an app's windows have no controls", () => {
     const trees = [ours("a"), ours("b"), tree({ root_pid: 501 }), tree({ root_pid: 502, rss_bytes: 900_000_000 })];
     const value = info(trees);
     expect(treesOf(value.by_tool[0]!, value).map((t) => t.session_id)).toEqual(["a", "b"]);
@@ -110,10 +111,34 @@ describe("the This Mac page", () => {
     expect(groups[0]!.textContent).toContain("2 sessions");
     expect(foldOf(groups[0]!).getAttribute("aria-expanded")).toBe("true");
     expect(groups[1]!.textContent).toContain("2 windows");
+    expect(groups[1]!.textContent).not.toContain("AI Juggler");
     expect(foldOf(groups[1]!).getAttribute("aria-expanded")).toBe("false");
-    // D-08: an observed window is shown, never offered.
+    // An app's windows: no session of their own to act on.
     const theirs = within(groups[1]!).getAllByTestId("this-mac-tree");
     for (const row of theirs) expect(within(row).queryByRole("button")).toBeNull();
+  });
+
+  // 2026-12-06 ruling: a `claude` in the user's own terminal is a session
+  // like one in AI Juggler's terminal: in the tool's group, by its own
+  // name, its page one click away, with its actions; never marked by who
+  // started it.
+  it("lists a session in the user's own terminal with the tool's other sessions, linked", () => {
+    const key = "conversation:acct-work:c-1";
+    const theirs = ours(key, { root_pid: 501, place: "terminal", title: "Tidy the build script", account_label: "Work", memory_estimate: true });
+    const value = info([ours("a"), theirs, tree({ root_pid: 600 })]);
+    expect(treesOf(value.by_tool[0]!, value).map((t) => t.session_id)).toEqual(["a", key]);
+    const open = vi.fn();
+    renderPage(value, { open });
+    const group = screen.getAllByTestId("this-mac-group")[0]!;
+    expect(foldOf(group).textContent).toContain("2 sessions");
+    const rows = within(group).getAllByTestId("this-mac-tree");
+    expect(rows.map((row) => row.getAttribute("data-ours"))).toEqual(["true", "true"]);
+    expect(rows[1]!.textContent).toContain("Tidy the build script");
+    expect(rows[1]!.textContent).toContain("Work");
+    expect(rows[1]!.textContent).not.toContain("AI Juggler");
+    expect(within(rows[1]!).getByRole("button", { name: /Actions for Tidy the build script/ })).toBeTruthy();
+    fireEvent.click(within(rows[1]!).getByText("Tidy the build script"));
+    expect(open).toHaveBeenCalledWith(key);
   });
 
   // The maintainer's report (0.1.6): the Codex app was running and This
@@ -156,6 +181,7 @@ describe("the This Mac page", () => {
     const groups = screen.getAllByTestId("this-mac-group");
     expect(groups[1]!.textContent).toContain("ChatGPT");
     expect(groups[1]!.textContent).toContain("1 session");
+    expect(groups[1]!.textContent).not.toContain("AI Juggler");
     expect(within(groups[1]!).getByTestId("this-mac-tree").textContent).toContain("Landing page");
     cleanup();
     const alert = {

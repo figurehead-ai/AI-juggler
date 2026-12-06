@@ -762,27 +762,30 @@ const HEAVY_EXIT_RATIO: f64 = 0.8;
 /// leave Needs you, the rail and the header and come back a minute later.
 const HEAVY_EXIT_MS: i64 = 45_000;
 
-/// The tool a session of ours is listed under while its own isn't known
-/// yet (its spawn context not read). Observed trees carry
-/// their tool from the adapters' shapes (`running_setups`).
+/// The tool a session in AI Juggler's terminal is listed under while its
+/// own isn't known yet (its spawn context not read). Trees measured from
+/// outside carry their tool from the adapters' shapes (`running_setups`)
+/// or the conversation index.
 pub(crate) const OBSERVED_TOOL: &str = "claude-code";
 
-/// One process tree on This Mac: a session with a session id, or an
-/// observed AI tool (read-only; no actions).
+/// One process tree on This Mac: a session (a CLI app's, in AI Juggler's
+/// terminal or the user's own), or an app whose sessions share its
+/// process (a desktop app: one entry for its windows).
 #[derive(Clone, PartialEq, Debug, serde::Serialize, ts_rs::TS)]
 #[ts(export, export_to = "../../../ui/src/types/generated/")]
 pub struct ToolTreeInfo {
     /// The tree's root process: what identifies the row while it lives.
     /// `null` for a group of trees.
     pub root_pid: Option<u32>,
-    /// The session id for a session that has one; `null` for an observed
-    /// tool.
+    /// The session it is, where a session id goes (an AI Juggler
+    /// session's id, or a conversation's key); `null` for an app's tree.
     pub session_id: Option<String>,
-    /// For an observed tool: `desktop` (its desktop app) or `terminal`
-    /// (the tool in a terminal).
+    /// Where a tree measured from outside runs: `desktop` (its desktop
+    /// app), `terminal` or `editor`; `null` for one AI Juggler's terminal
+    /// runs.
     pub place: Option<String>,
-    /// For an observed tool: it in words ("Claude app",
-    /// `ChatGPT (Codex)`, "claude in a terminal"), from its adapter.
+    /// For an app's tree: it in words ("Claude app", `ChatGPT (Codex)`,
+    /// "claude in a terminal"), from its adapter.
     pub label: Option<String>,
     /// The tool's id, for its mark (AJ-E1526); `null` when it isn't known.
     pub tool: Option<String>,
@@ -802,14 +805,16 @@ pub struct ToolTreeInfo {
     pub helpers: u32,
     /// "CPU 95%", "3.2 GB" — only when the tree is heavy.
     pub heavy_note: Option<String>,
-    /// For another app's session the Processes view found (AJ-E2407): its
-    /// title, else its app's name; for a whole group, the group's words.
+    /// A session's name as its row says it, when This Mac knows it (a
+    /// CLI app's session in the user's terminal; another app's session the
+    /// Processes view found, AJ-E2407: its title, else its app's name);
+    /// for a whole group, the group's words.
     #[ts(optional = nullable)]
     pub title: Option<String>,
     /// The memory is an estimate: helper RSS summed, so memory those
-    /// helpers share is counted once per helper (an observed tool,
-    /// whose exact footprint needs an unsafe OS call). Show it as
-    /// "about".
+    /// helpers share is counted once per helper (a tree measured from
+    /// outside, whose exact footprint needs an unsafe OS call). Show it
+    /// as "about".
     pub memory_estimate: bool,
 }
 
@@ -821,12 +826,12 @@ pub struct ThisMacInfo {
     pub machine: MachineHealthInfo,
     /// Every AI tool together.
     pub tools: ToolTotalsInfo,
-    /// The sessions with a session id.
+    /// The trees that are sessions (CLI apps' sessions, in any terminal).
     pub ours: ToolTotalsInfo,
-    /// The observed AI tools (each tool's desktop app, each tool
-    /// in a terminal).
+    /// The apps' trees (each tool's desktop app, whose sessions share its
+    /// process; a tool in a terminal no open session is known for).
     pub theirs: ToolTotalsInfo,
-    /// Each AI tool on its own (the menu bar's per-tool lines): our
+    /// Each AI tool on its own (the menu bar's per-tool lines): the
     /// sessions by Provider, heaviest first, then each tool's desktop app,
     /// then each tool in a terminal. Only tools that are running.
     pub by_tool: Vec<ToolGroupInfo>,
@@ -897,9 +902,10 @@ impl ThisMacInfo {
 pub struct TreeInput {
     /// The tree's root process, when known.
     pub root_pid: Option<u32>,
-    /// Session id (ours) or `None` (observed).
+    /// The session it is (an AI Juggler session's id, or a CLI app's
+    /// session's key), or `None` (an app's tree).
     pub session_id: Option<String>,
-    /// `desktop` | `terminal` for observed trees.
+    /// `desktop` | `terminal` | `editor` for trees measured from outside.
     pub place: Option<&'static str>,
     /// For observed trees: the group they're listed under (an app's id,
     /// `terminal:<tool>`), it in words, and how an alert names it.
@@ -993,10 +999,11 @@ pub fn heavy_note(tree: &TreeInput) -> Option<String> {
                     .is_none_or(|cpu| cpu < HEAVY_CPU_PCT * HEAVY_EXIT_RATIO)
             },
         );
-    // An observed tool (the Claude app: Electron helpers that
-    // share pages) is summed RSS, an overcount — so its heaviness is CPU
-    // only, never a memory figure that flags every window.
-    let rss_heavy = tree.place.is_none()
+    // An app's tree (the Claude app: Electron helpers that share pages) is
+    // summed RSS, an overcount — so its heaviness is CPU only, never a
+    // memory figure that flags every window. A session's tree is judged on
+    // both, in any terminal.
+    let rss_heavy = (tree.place.is_none() || tree.session_id.is_some())
         && (rss_hog
             || heavy_with_hysteresis(
                 &tree.ring,
@@ -1096,14 +1103,19 @@ fn spawn_contexts(
         .collect()
 }
 
-/// Every tree This Mac shows: our live sessions' and the observed tools'.
+/// Every tree This Mac shows: the live sessions' and the observed tools'.
+/// A tool's tree in a terminal that runs an open CLI-app session (`cli`)
+/// is that session's (`machine_tools::as_sessions`).
 fn tree_inputs(
     state: &Arc<AppState>,
     now_ms: i64,
     tools: &[RunningTool],
     accounts: &[juggler_core::model::Account],
-    live: &std::collections::HashSet<String>,
-    labels: &std::collections::HashMap<String, String>,
+    (live, labels): (
+        &std::collections::HashSet<String>,
+        &std::collections::HashMap<String, String>,
+    ),
+    cli: &std::collections::HashMap<u32, crate::machine_tools::CliSession>,
 ) -> AppResult<Vec<TreeInput>> {
     let mut hogs: std::collections::HashMap<String, Vec<String>> = std::collections::HashMap::new();
     for hog in crate::features::port::hog_facts(state, now_ms) {
@@ -1178,11 +1190,19 @@ fn tree_inputs(
         }
         // AJ-E2407: every other app's AI session the Processes view found
         // (any tool, any app), unless a row above already counts its tree.
+        let extra = collector.observed_extra_snapshot();
         trees.extend(crate::machine_tools::graph_trees(
             &state.processes.graph(),
             &observed,
-            &collector.observed_extra_snapshot(),
+            &extra,
         ));
+        crate::machine_tools::as_sessions(&mut trees, cli, |root| {
+            observed
+                .get(&root)
+                .or_else(|| extra.get(&root))
+                .map(|tree| tree.pids.clone())
+                .unwrap_or_default()
+        });
     }
     Ok(trees)
 }
@@ -1217,7 +1237,8 @@ pub fn this_mac_impl(state: &Arc<AppState>, now_ms: i64) -> AppResult<ThisMacInf
             .collect();
         (accounts, live, labels)
     };
-    let trees = tree_inputs(state, now_ms, &tools, &accounts, &live, &labels)?;
+    let cli = crate::machine_tools::cli_sessions(state, now_ms);
+    let trees = tree_inputs(state, now_ms, &tools, &accounts, (&live, &labels), &cli)?;
     let rows = crate::features::port::local_ledger_rows(state);
     let orphaned: Vec<_> = rows
         .iter()

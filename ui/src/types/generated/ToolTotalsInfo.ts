@@ -9,7 +9,8 @@ export type ToolTotalsInfo = {
  */
 count: number, 
 /**
- * The memory includes estimates (an observed tool).
+ * The memory includes estimates (a tree measured by summing its
+ * processes' memory).
  */
 memory_estimate: boolean, 
 /**

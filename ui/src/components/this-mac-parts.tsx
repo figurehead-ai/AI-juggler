@@ -9,7 +9,7 @@ import { useItemMenu } from "./ItemMenu";
 import { Disclosure } from "./controls";
 import { bytesWords, machineStatus, reasonSentence, type ThisMacInfo, type ToolTreeInfo } from "../lib/machine";
 
-/** Why an observed tool shows "about": its helpers share
+/** Why a tree measured from outside shows "about": its helpers share
  * memory, and the sum counts that once per helper. */
 const ESTIMATE_WORDS =
   "An estimate: the sum of each helper's memory, so memory they share is counted more than once";
@@ -23,8 +23,8 @@ export function memoryBasisWords(basis: string | null): string {
       : "not measured";
 }
 
-/** An observed tool, in words: the backend's, from its
- * adapter ("Claude app", "ChatGPT (Codex)", "codex in a terminal"). */
+/** An app's tree in words: the backend's, from its adapter ("Claude
+ * app", "ChatGPT (Codex)", "codex in a terminal"). */
 export function observedWords(tree: ToolTreeInfo): string {
   return tree.label ?? "An AI tool";
 }
@@ -48,9 +48,12 @@ export function TreeRow({
    * the same figure stays in ink. */
   loud?: boolean;
 }): JSX.Element {
-  const ours = tree.session_id !== null;
-  // Another app's session (AJ-E2407) carries its own title.
-  const title = ours ? nameOf(tree.session_id!) : (tree.title ?? observedWords(tree));
+  // A session (a CLI app's, in any terminal) has its page; a desktop
+  // app's sessions share its process, so its tree is the app's windows.
+  const session = tree.session_id !== null;
+  // A session This Mac names (one in the user's terminal; another app's,
+  // AJ-E2407) carries its own name.
+  const title = tree.title ?? (session ? nameOf(tree.session_id!) : observedWords(tree));
   const detail = tree.account_label ?? "";
   const numbers = (
     <span className="ml-auto flex shrink-0 flex-col items-end gap-0.5 tabular-nums">
@@ -79,20 +82,20 @@ export function TreeRow({
       {numbers}
     </>
   );
-  // AJ-E1537: right-click, ⋯ or Shift+F10 — go to the session, or say
-  // it isn't AI Juggler's.
+  // AJ-E1537: right-click, ⋯ or Shift+F10 — go to the session; an app's
+  // windows have no page of their own.
   const menu = useItemMenu("this-mac", tree, title, { openSessionById: onOpenSession });
   return (
-    <li className="group relative" data-testid="this-mac-tree" data-ours={ours ? "true" : "false"} {...menu.triggerProps}>
-      {ours ? (
+    <li className="group relative" data-testid="this-mac-tree" data-ours={session ? "true" : "false"} {...menu.triggerProps}>
+      {session ? (
         <button type="button" className="-mx-2 flex w-[calc(100%+1rem)] flex-wrap items-center gap-x-3 gap-y-1 rounded-lg px-2 py-2 text-left hover:bg-surface-2" onClick={() => onOpenSession(tree.session_id!)}>
           {body}
         </button>
       ) : (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">{body}</div>
       )}
-      {/* D-08: an observed tool has no controls at all. */}
-      {ours && menu.button({ label: `Actions for ${title}`, className: "absolute -left-6 top-1/2 -translate-y-1/2" })}
+      {/* An app's windows: no session to act on, so no controls. */}
+      {session && menu.button({ label: `Actions for ${title}`, className: "absolute -left-6 top-1/2 -translate-y-1/2" })}
       {menu.element}
     </li>
   );
@@ -145,9 +148,8 @@ export function MachineState({ info, reasonsShown = 2 }: { info: ThisMacInfo; re
 export function AwakeLine({ info }: { info: ThisMacInfo }): JSX.Element | null {
   const { working, kept_awake: kept, on_battery: battery } = info.awake;
   if (working === 0) return null;
-  // Only the sessions AI Juggler runs keep the Mac awake: said so, beside
-  // a Home that also lists other tools' conversations as running.
-  const sessions = working === 1 ? "1 AI Juggler session works" : `${working} AI Juggler sessions work`;
+  // Every working session counts, in a desktop app or a terminal.
+  const sessions = working === 1 ? "1 session works" : `${working} sessions work`;
   const words = kept
     ? `Kept awake while ${sessions}`
     : battery

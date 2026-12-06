@@ -6,9 +6,9 @@ import type { ToolTotalsInfo } from "./ToolTotalsInfo";
  */
 export type ToolGroupInfo = { 
 /**
- * The tool's id (its adapter's) for sessions with a session id; for
- * observed tools, the group's key: an app's id (`claude-app`,
- * `codex-app`) or `terminal:<tool>`.
+ * The tool's id (its adapter's) for a group of sessions; for an
+ * app's group, its key: an app's id (`claude-app`, `codex-app`) or
+ * `terminal:<tool>`.
  */
 tool: string, 
 /**
@@ -17,12 +17,15 @@ tool: string,
  */
 label: string, 
 /**
- * How an alert names an observed tool ("The Claude
- * app"); `null` for our sessions (each is named by its own name).
+ * How an alert names an app's group ("The Claude app"); `null` for
+ * a group of sessions (each is named by its own name).
  */
 who: string | null, 
 /**
- * Whether these are sessions with a session id.
+ * Its trees are sessions, one each, with a page: a CLI app's
+ * sessions, in AI Juggler's terminal or the user's own. Otherwise an
+ * app's group: a desktop app's sessions share its process, so they
+ * are its windows, one entry per app.
  */
 ours: boolean, 
 /**

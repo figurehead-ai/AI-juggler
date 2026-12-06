@@ -72,9 +72,9 @@ describe("This Mac: what keeps it awake", () => {
 
   it("says it's kept awake, or why not", () => {
     const { rerender } = render(<AwakeLine info={info({ working: 2, kept_awake: true, on_battery: false })} />);
-    expect(screen.getByTestId("this-mac-awake").textContent).toContain("Kept awake while 2 AI Juggler sessions work");
+    expect(screen.getByTestId("this-mac-awake").textContent).toContain("Kept awake while 2 sessions work");
     rerender(<AwakeLine info={info({ working: 1, kept_awake: false, on_battery: true })} />);
-    expect(screen.getByTestId("this-mac-awake").textContent).toContain("On battery, so not kept awake while 1 AI Juggler session works");
+    expect(screen.getByTestId("this-mac-awake").textContent).toContain("On battery, so not kept awake while 1 session works");
     rerender(<AwakeLine info={info({ working: 1, kept_awake: false, on_battery: false })} />);
     expect(screen.getByTestId("this-mac-awake").textContent).toContain("(off in Settings)");
   });

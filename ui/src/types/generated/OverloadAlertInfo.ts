@@ -27,15 +27,18 @@ detail: string,
  */
 session_id: string | null, 
 /**
- * … or an observed tool: its This Mac group (an app's
- * id, `terminal:<tool>`, or `app:<app>:<tool>` for another app's
- * sessions the Processes view found, AJ-E2407).
+ * … or an app's tree: its This Mac group (an app's id,
+ * `terminal:<tool>`, or `app:<app>:<tool>` for another app's sessions
+ * the Processes view found, AJ-E2407). With a session id: where that
+ * session runs when AI Juggler's terminal doesn't run it (`terminal`,
+ * `editor`), so the next step says to close it there.
  */
 place: string | null, 
 /**
- * That tool, named as the alert says it ("The Claude app",
+ * That app, named as the alert says it ("The Claude app",
  * `ChatGPT (Codex)`, "claude in a terminal", `ChatGPT`), from its
- * adapter or the Processes graph.
+ * adapter or the Processes graph; or that session's name, when This
+ * Mac names it (a CLI app's session in the user's terminal).
  */
 subject_name: string | null, 
 /**
@@ -43,8 +46,8 @@ subject_name: string | null,
  */
 subject_bytes: number | null, 
 /**
- * Whether `subject_bytes` is an estimate (an observed tool:
- * its helpers share memory the sum counts more than once).
+ * Whether `subject_bytes` is an estimate (a tree measured from
+ * outside: its helpers share memory the sum counts more than once).
  */
 subject_estimate: boolean, 
 /**
@@ -53,7 +56,7 @@ subject_estimate: boolean,
  */
 subject_cpu: number | null, 
 /**
- * For an observed tool: how many windows (trees) the
+ * For an app's group: how many windows (trees) the
  * figure sums — "the Claude app is using about 16 GB across 3
  * windows" (the 0.0.12 report: one window's figure read as the app's).
  */

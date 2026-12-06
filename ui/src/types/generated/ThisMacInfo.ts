@@ -22,16 +22,16 @@ machine: MachineHealthInfo,
  */
 tools: ToolTotalsInfo, 
 /**
- * The sessions with a session id.
+ * The trees that are sessions (CLI apps' sessions, in any terminal).
  */
 ours: ToolTotalsInfo, 
 /**
- * The observed AI tools (each tool's desktop app, each tool
- * in a terminal).
+ * The apps' trees (each tool's desktop app, whose sessions share its
+ * process; a tool in a terminal no open session is known for).
  */
 theirs: ToolTotalsInfo, 
 /**
- * Each AI tool on its own (the menu bar's per-tool lines): our
+ * Each AI tool on its own (the menu bar's per-tool lines): the
  * sessions by Provider, heaviest first, then each tool's desktop app,
  * then each tool in a terminal. Only tools that are running.
  */
