@@ -1338,6 +1338,12 @@ impl Run<'_, '_> {
     /// model's own draft quoted with what to change, so the retry gives
     /// the same answer without it instead of starting over.
     fn told(&self, args: &serde_json::Value, refusal: Refusal) -> String {
+        if let Some(split) = (refusal == Refusal::Unlisted)
+            .then(|| answer::unlisted_said(&answer::draft_words(args), &self.counts))
+            .flatten()
+        {
+            return split;
+        }
         let reason = refusal.told();
         let tone = matches!(
             refusal,

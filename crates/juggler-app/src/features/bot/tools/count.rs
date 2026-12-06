@@ -123,6 +123,8 @@ impl TypedTool for CountTool {
                 "of": counted.ask.of.word(),
                 "total": counted.total,
                 "empty_project_pools": counted.unlisted,
+                // Any kind with a split: how many its screen lists.
+                "listed": counted.split.as_ref().map(|s| s.listed),
                 "sentences": [{
                     "text": counted.sentence,
                     "rows": counted.cites.iter().map(|n| n.saturating_sub(1)).collect::<Vec<u32>>(),

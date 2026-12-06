@@ -91,6 +91,9 @@ pub enum Refusal {
     AfterAsk,
     /// 0.5.6: Bot spoke of itself as "Bot" (runs 43 to 46).
     ThirdPerson,
+    /// 0.5.6 (north star §6): it said a kind's total as if its screen
+    /// listed them all ("You have 82 pools." while Pools lists none).
+    Unlisted,
 }
 
 impl Refusal {
@@ -112,6 +115,7 @@ impl Refusal {
             Self::Zero => "zero",
             Self::AfterAsk => "after_ask",
             Self::ThirdPerson => "third_person",
+            Self::Unlisted => "unlisted",
         }
     }
 
@@ -156,6 +160,9 @@ impl Refusal {
             }
             Self::ThirdPerson => {
                 "You are Bot: speak as \u{201c}I\u{201d} (such as: I post a report at 9:00 AM.), never as \u{201c}Bot\u{201d}."
+            }
+            Self::Unlisted => {
+                "Your answer said a total as if its screen listed them all. Say how many it lists and how many it doesn't, and why."
             }
         }
     }
@@ -365,7 +372,7 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
     // its count stand alone.
     let cites_its_count = !rows.is_empty()
         && !counts_said(&crate::features::bot::check::words(&all)).is_empty()
-        && !miscounted_in(&all, &rows, cx.given);
+        && !miscounted_in(&all, &rows, cx.given, cx.counts);
     if args.plain && !cites_its_count && (rows.is_empty() || !cx.listed.is_empty()) {
         // The records a list's lead rests on show as linked rows under it:
         // those it named, then the last result's list. The real-install
@@ -391,10 +398,13 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
             .cloned()
             .collect();
         rows.extend(if stated.is_empty() { more } else { stated });
-        if miscounted_in(&all, &rows, cx.given) {
+        if miscounted_in(&all, &rows, cx.given, cx.counts) {
             return Err(Refusal::Miscount);
         }
         rows.truncate(LISTED_MAX);
+    }
+    if unlisted_said(&all, cx.counts).is_some() {
+        return Err(Refusal::Unlisted);
     }
     let general = rows.is_empty();
     if args.plain {
@@ -1212,16 +1222,81 @@ fn a_code_total(given: &str, noun: &str, said: usize) -> bool {
         .any(|part| part.trim().starts_with(&key))
 }
 
-#[cfg(test)]
-fn miscounted(text: &str, rows: &[Row]) -> bool {
-    miscounted_in(text, rows, "")
+/// The whole counts of `kind` this run made that have a listed/hidden
+/// split: `(total, listed)`.
+fn split_counts(
+    counts: &[count::Count],
+    kind: BotRowKind,
+) -> impl Iterator<Item = (u32, u32)> + '_ {
+    use crate::features::bot::count::Of;
+    counts.iter().filter_map(move |c| {
+        let of = match kind {
+            BotRowKind::Pool => Of::Pools,
+            BotRowKind::Session => Of::Sessions,
+            BotRowKind::Task => Of::Tasks,
+            _ => return None,
+        };
+        (c.ask.of == of).then_some(())?;
+        Some((
+            c.total,
+            c.split
+                .as_ref()
+                .map(|s| s.listed)
+                .filter(|l| *l < c.total)?,
+        ))
+    })
 }
 
-/// [`miscounted`], a code total in `given` aside.
-fn miscounted_in(text: &str, rows: &[Row], given: &str) -> bool {
+/// 0.5.6 (north star §6; the maintainer's own complaint, word for word:
+/// "You have 82 pools." while Pools lists none): a kind's total said as
+/// a bare count, when its screen lists fewer, and the answer doesn't
+/// also say how many it lists. Keyed on the counts code made, never the
+/// question's words. The send-back: how many are listed, how many not,
+/// and why, from the records' own words.
+#[must_use]
+pub fn unlisted_said(text: &str, counts: &[count::Count]) -> Option<String> {
+    let words = crate::features::bot::check::words(text);
+    let said = counted_nouns(&words);
+    said.iter().find_map(|(n, kind, noun)| {
+        let (total, listed) =
+            split_counts(counts, *kind).find(|(total, _)| usize::try_from(*total).ok() == Some(*n))?;
+        let apart = listed > 0
+            && said
+                .iter()
+                .any(|(m, k, _)| k == kind && usize::try_from(listed).ok() == Some(*m));
+        if apart {
+            return None;
+        }
+        let why = counts
+            .iter()
+            .find(|c| c.total == total && c.split.as_ref().is_some_and(|s| s.listed == listed))
+            .and_then(|c| c.split.as_ref().map(|s| s.why.clone()))
+            .unwrap_or_default();
+        let noun = noun.trim_end_matches(|c: char| !c.is_alphanumeric());
+        Some(format!(
+            "Your answer said {total} {noun} as if all were listed. Its screen lists {listed} of them; the other {} aren't listed ({why}). Say both: how many are listed, and the {} that aren't and why.",
+            total - listed,
+            total - listed
+        ))
+    })
+}
+
+#[cfg(test)]
+fn miscounted(text: &str, rows: &[Row]) -> bool {
+    miscounted_in(text, rows, "", &[])
+}
+
+/// [`miscounted`], a code total in `given` aside, and a kind's listed or
+/// hidden part a count gave ("4 on Pools, 1 empty project pool").
+fn miscounted_in(text: &str, rows: &[Row], given: &str, counts: &[count::Count]) -> bool {
     let words = crate::features::bot::check::words(text);
     for (said, kind, noun) in counted_nouns(&words) {
-        if a_code_total(given, &noun, said) {
+        if a_code_total(given, &noun, said)
+            || split_counts(counts, kind).any(|(total, listed)| {
+                said == usize::try_from(listed).unwrap_or(usize::MAX)
+                    || said == usize::try_from(total - listed).unwrap_or(usize::MAX)
+            })
+        {
             continue;
         }
         let of_kind: Vec<&Row> = rows.iter().filter(|r| r.kind == kind).collect();
@@ -1246,6 +1321,90 @@ fn miscounted_in(text: &str, rows: &[Row], given: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// North star §6, the maintainer's complaint word for word: "You have
+    /// 82 pools." while Pools lists none is sent back, with the split; an
+    /// answer saying it apart stands, and the listed or hidden part said
+    /// over the rows is no miscount. Any kind with a split, sessions too.
+    #[test]
+    fn a_total_said_as_if_all_were_listed_is_sent_back() {
+        use crate::features::bot::count::{Ask, Of, Said};
+        use crate::features::bot::dto::BotLang;
+        use crate::features::bot::world::{EMPTY_PROJECT_POOL, World, empty_row};
+        let pool = |id: &str, hidden: bool| {
+            let mut row = empty_row(BotRowKind::Pool, id.to_owned(), id.to_owned());
+            row.unlisted = hidden.then(|| EMPTY_PROJECT_POOL.to_owned());
+            row
+        };
+        let counted = |world: &World, of: Of| {
+            count::count(&Ask::any_time(of, Said::Any, BotLang::En), world, None).unwrap()
+        };
+        // None listed (the install: 82 empty project pools).
+        let none = World {
+            pools: vec![pool("api", true), pool("web", true)],
+            ..World::default()
+        };
+        let c = counted(&none, Of::Pools);
+        assert_eq!((c.total, c.split.as_ref().map(|s| s.listed)), (2, Some(0)));
+        let told = unlisted_said("You have 2 pools.", std::slice::from_ref(&c)).unwrap();
+        assert!(
+            told.contains("lists 0 of them; the other 2 aren't listed (empty;"),
+            "{told}"
+        );
+        assert!(unlisted_said("You have 2 pools, all empty.", std::slice::from_ref(&c)).is_some());
+        assert!(
+            unlisted_said(
+                "You haven't made any pools; AI Juggler keeps 2 empty project pools until a session joins.",
+                std::slice::from_ref(&c)
+            )
+            .is_none()
+        );
+        // Some listed: the total alone is sent back, said apart it stands.
+        let some = World {
+            pools: vec![pool("Release", false), pool("api", true), pool("web", true)],
+            ..World::default()
+        };
+        let c = counted(&some, Of::Pools);
+        assert_eq!((c.total, c.split.as_ref().map(|s| s.listed)), (3, Some(1)));
+        assert!(unlisted_said("You have 3 pools.", std::slice::from_ref(&c)).is_some());
+        assert!(
+            unlisted_said(
+                "You have 3 pools: 1 pool on Pools and 2 empty project pools.",
+                std::slice::from_ref(&c)
+            )
+            .is_none()
+        );
+        let three = [pool("Release", false), pool("api", true), pool("web", true)];
+        assert!(!miscounted_in(
+            "You have 1 pool on Pools.",
+            &three,
+            "",
+            std::slice::from_ref(&c)
+        ));
+        // No split: nothing to say apart.
+        let all = World {
+            pools: vec![pool("Release", false)],
+            ..World::default()
+        };
+        let c = counted(&all, Of::Pools);
+        assert_eq!(c.split, None);
+        assert!(unlisted_said("You have 1 pool.", &[c]).is_none());
+        // Sessions: an archived one the rail leaves out.
+        let mut archived = empty_row(BotRowKind::Session, "s3".to_owned(), "docs".to_owned());
+        archived.unlisted = Some("archived; History keeps it".to_owned());
+        let sessions = World {
+            sessions: vec![
+                empty_row(BotRowKind::Session, "s1".to_owned(), "web".to_owned()),
+                empty_row(BotRowKind::Session, "s2".to_owned(), "api".to_owned()),
+                archived,
+            ],
+            ..World::default()
+        };
+        let c = counted(&sessions, Of::Sessions);
+        assert_eq!((c.total, c.split.as_ref().map(|s| s.listed)), (3, Some(2)));
+        let told = unlisted_said("You have 3 sessions.", &[c]).unwrap();
+        assert!(told.contains("(archived; History keeps it)"), "{told}");
+    }
 
     /// The real-install check: a reply citing both accounts it counts
     /// keeps its two rows; a third the last result listed is not added
@@ -1272,11 +1431,12 @@ mod tests {
         // A total the counts line holds stands beside the cited rows.
         let given = "accounts 13 \u{b7} apps 13 \u{b7} projects 81";
         let both = "2 accounts run low. You have 13 accounts.";
-        assert!(!miscounted_in(both, &[row("a"), row("b")], given));
+        assert!(!miscounted_in(both, &[row("a"), row("b")], given, &[]));
         assert!(miscounted_in(
             "2 accounts run low. You have 12 accounts.",
             &[row("a"), row("b")],
-            given
+            given,
+            &[]
         ));
     }
 

@@ -320,8 +320,45 @@ pub struct Count {
     /// 0.5.6: of `total`, how many its screen doesn't list (empty project
     /// pools AI Juggler keeps): said apart, never hidden.
     pub unlisted: u32,
+    /// 0.5.6 (north star §6, the real-install check): for every kind
+    /// whose records say why their screen leaves them out (an empty
+    /// project pool, an archived session), how many of `total` its screen
+    /// lists: an answer saying `total` alone is sent back ([`split_of`]).
+    pub split: Option<Split>,
     /// The sentence code wrote.
     pub sentence: String,
+}
+
+/// How many of a count its screen lists, and why the rest aren't.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Split {
+    /// How many its screen lists.
+    pub listed: u32,
+    /// Why the rest aren't listed, as Bot says it (the first one's).
+    pub why: String,
+}
+
+/// The listed/hidden split of a whole count (any state, no chip, no
+/// subject) of a kind with rows of its own: how many of `total` its
+/// screen lists, and why the first left out is, when `total` counted
+/// every row of the kind and some say why their screen leaves them out.
+fn split_of(ask: &Ask, world: &World, scope: Option<&BotScope>, total: u32) -> Option<Split> {
+    if ask.said != Said::Any || ask.when != When::Any || scope.is_some() || !ask.subject.is_empty()
+    {
+        return None;
+    }
+    let rows = match ask.of {
+        Of::Pools => &world.pools,
+        Of::Sessions => &world.sessions,
+        Of::Tasks => &world.tasks,
+        _ => return None,
+    };
+    let why = rows.iter().find_map(|r| r.unlisted.clone())?;
+    let hidden = rows.iter().filter(|r| r.unlisted.is_some()).count();
+    (usize::try_from(total).ok()? == rows.len()).then(|| Split {
+        listed: u32::try_from(rows.len() - hidden).unwrap_or(0),
+        why,
+    })
 }
 
 /// How many beyond the names said.
@@ -708,6 +745,7 @@ fn counted(ask: &Ask, world: &World, scope: Option<&BotScope>) -> Option<Count> 
         cites,
         scope: scope.cloned(),
         unlisted: 0,
+        split: split_of(ask, world, scope, total),
         sentence: String::new(),
     };
     if ask.of == Of::Pools && ask.said == Said::Any && scope.is_none() && ask.subject.is_empty() {
