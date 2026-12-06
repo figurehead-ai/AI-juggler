@@ -16,13 +16,12 @@ History holds every session that has ended, and you can search it.
 ### Searching what was said
 
 History finds a session by what it was about, its project, app, tool,
-model, branch or date, and by the words said in it. To search the words of
-every session, turn on **Search the words of every session** in Settings ›
-Privacy:
+model, branch or date, and by the words said in it, in every session.
+**Search the words of every session** in Settings › Privacy controls that:
 
-- **Off by default.** It builds an index of those sessions' words on your
-  Mac, and the setting says how much room the index would take before you
-  turn it on.
+- **On by default.** It builds an index of every session's words on your
+  Mac; the setting shows how much room the index takes, and, once turned
+  off, how much it would take before you turn it back on.
 - **Built in the background**, newest first, from the tools' own files,
   which AI Juggler only reads. The setting shows how far it has got.
 - **The index holds the words to search, not the conversations.** A match
