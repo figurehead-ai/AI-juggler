@@ -20,6 +20,8 @@ use std::sync::Arc;
 use juggler_core::pools::{Placement, SessionFacts};
 use juggler_core::storage::{Storage, SyncEntry};
 use juggler_link::proto;
+
+use crate::features::conversations::by_relation::ByRelation;
 use prost::Message as _;
 
 use super::{MESSAGE, ROSTER, RemotePool, SPEC, keyed, record_id, spans, spec};
@@ -67,43 +69,118 @@ fn decoded(entry: &SyncEntry) -> Option<proto::PoolDelta> {
 }
 
 /// What this Mac's sessions are called and the account each runs on,
-/// for its rosters (read before the store is locked).
+/// for its rosters, and (0.5.7, D-TBD) the sessions in the user's own
+/// apps here, from the conversation index (read before the store is
+/// locked).
 #[derive(Default)]
 pub struct Shown {
     names: HashMap<String, (String, String)>,
+    index: Arc<ByRelation>,
 }
 
 impl Shown {
-    /// The sessions as the rail names them.
+    /// The sessions as the rail names them, however each started.
     #[must_use]
     pub fn read(state: &Arc<AppState>) -> Self {
         let rows =
             crate::features::sessions::list::instances_shared_snapshot(state).unwrap_or_default();
-        Self {
-            names: rows
-                .iter()
-                .map(|row| {
+        let mut names: HashMap<String, (String, String)> = rows
+            .iter()
+            .map(|row| {
+                (
+                    row.id.clone(),
                     (
-                        row.id.clone(),
-                        (
-                            crate::features::pools::cards::name_of(row),
-                            row.account_label.clone(),
-                        ),
-                    )
-                })
-                .collect(),
+                        crate::features::pools::cards::name_of(row),
+                        row.account_label.clone(),
+                    ),
+                )
+            })
+            .collect();
+        let index = crate::features::relations::conversation_index(state).unwrap_or_default();
+        let keys: Vec<(String, String)> = index
+            .facets()
+            .iter()
+            .map(|facet| (facet.folder.clone(), facet.id.clone()))
+            .collect();
+        let ids: Vec<String> = keys
+            .iter()
+            .map(|(folder, id)| crate::features::sessions::seen::source_key(folder, id))
+            .collect();
+        let rail =
+            crate::features::sessions::names::names_of(state, &ids, crate::commands::now_millis());
+        for row in
+            crate::features::conversations::commands::rows_by_key(state, &keys).unwrap_or_default()
+        {
+            let key = crate::features::sessions::seen::key_of(&row);
+            let name = rail.get(&key).cloned().unwrap_or_else(|| row.id.clone());
+            names.insert(key, (name, row.account_label));
         }
+        Self { names, index }
+    }
+
+    /// The sessions in the user's own apps on this Mac, as the resolver
+    /// reads them (`relations::build::facts_of`), but for one the
+    /// connector already holds as an attested session (in `stored`).
+    fn index_facts(
+        &self,
+        storage: &Storage,
+        this_mac: &str,
+        stored: &[SessionFacts],
+    ) -> AppResult<Vec<SessionFacts>> {
+        let attested: HashSet<(String, String)> = stored
+            .iter()
+            .filter_map(|facts| facts.conversation.clone())
+            .collect();
+        let accounts: HashMap<String, String> = storage
+            .subscriptions()
+            .folders()?
+            .into_iter()
+            .filter_map(|(folder, account)| Some((folder, account?)))
+            .collect();
+        Ok(self
+            .index
+            .facets()
+            .iter()
+            .filter(|facet| !attested.contains(&(facet.folder.clone(), facet.id.clone())))
+            .map(|facet| {
+                crate::features::relations::build::facts_of(
+                    facet,
+                    accounts.get(&facet.folder).cloned(),
+                    this_mac,
+                )
+            })
+            .collect())
     }
 }
 
-/// One roster entry: a session of this Mac and how it's in the pool.
+/// What a roster entry's session is addressed by, and whether AI
+/// Juggler's tools reach it (one the store holds: a session AI Juggler
+/// runs, or one its connector attested): a capability, never who started
+/// it. One only the conversation index holds is addressed by its
+/// conversation, as a pool names it.
+fn reach(facts: &SessionFacts, stored: bool) -> (juggler_core::storage::MemberRef, bool) {
+    match (&facts.conversation, stored) {
+        (Some((folder, id)), false) => (
+            juggler_core::storage::MemberRef::Conversation {
+                folder: folder.clone(),
+                id: id.clone(),
+            },
+            false,
+        ),
+        _ => (facts.session_ref(), true),
+    }
+}
+
+/// One roster entry: a session of this Mac and how it's in the pool
+/// (`stored`: the store holds it, [`reach`]).
 fn entry(
     shown: &Shown,
     state: Option<&Arc<AppState>>,
-    facts: &SessionFacts,
+    (facts, stored): (&SessionFacts, bool),
     place: &Placement,
 ) -> proto::PoolRosterEntry {
-    let anchor = facts.session_ref().to_wire();
+    let (anchor, agent_tools) = reach(facts, stored);
+    let anchor = anchor.to_wire();
     let (name, account_label) = shown
         .names
         .get(facts.session.as_str())
@@ -122,8 +199,7 @@ fn entry(
         name,
         tool_id: facts.tool.clone().unwrap_or_default(),
         account_label,
-        // Every session this Mac lists is one it runs, with its tools.
-        agent_tools: true,
+        agent_tools,
     }
 }
 
@@ -171,25 +247,29 @@ pub fn sync_with(
             sent.extend(withdraw(storage, this_mac, &pool.pool_id)?);
         }
     }
-    // This Mac's own sessions in every spanning pool it knows.
+    // This Mac's sessions in every spanning pool it knows, however each
+    // started (0.5.7, D-TBD): the store's, then the conversation index's.
     let mut rostered = HashSet::new();
     let resolver = storage.memberships()?;
-    let facts = super::own_facts(storage, this_mac)?;
+    let mut facts = super::own_facts(storage, this_mac)?;
+    let stored = facts.len();
+    let indexed = shown.index_facts(storage, this_mac, &facts)?;
+    facts.extend(indexed);
+    let of = |at: usize| (&facts[at], at < stored);
     for pool in own.iter().filter(|pool| pool.spans_macs) {
-        let members = facts
-            .iter()
-            .filter_map(|facts| {
-                let place = resolver.resolve(facts).in_pool(&pool.id).cloned()?;
-                Some(entry(shown, state, facts, &place))
+        let members = (0..facts.len())
+            .filter_map(|at| {
+                let place = resolver.resolve(&facts[at]).in_pool(&pool.id).cloned()?;
+                Some(entry(shown, state, of(at), &place))
             })
             .collect();
         rostered.insert(record_id(this_mac, &pool.id));
         sent.extend(roster(storage, this_mac, this_mac, &pool.id, members)?);
     }
     for pool in super::remote_pools(storage)? {
-        let members = super::places(storage, this_mac, &pool)?
+        let members = super::places(storage, &pool, &facts)?
             .iter()
-            .map(|(facts, place)| entry(shown, state, facts, place))
+            .map(|(at, place)| entry(shown, state, of(*at), place))
             .collect();
         rostered.insert(record_id(&pool.owner, &pool.pool_id));
         sent.extend(roster(
