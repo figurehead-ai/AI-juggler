@@ -102,6 +102,17 @@ pub fn tell(state: &Arc<AppState>, changes: Vec<(Live, Vec<Observed>)>, at_ms: i
         };
     for ((account, tool, id), events) in changes {
         let live = state.conversations.live_entry(&account, &tool, &id);
+        // 0.5.7: a switch's original handed over while open rests once it
+        // closes, and is back in the lists if it opens again.
+        if events
+            .iter()
+            .any(|event| matches!(event, Observed::Ended { .. }))
+        {
+            crate::features::switch::rest::on_closed(state, &account, &id);
+        }
+        if events.contains(&Observed::Started) {
+            crate::features::switch::rest::on_opened(state, &account, &id);
+        }
         let run = links.get(&(account.clone(), id.clone()));
         if super::commands::stands_for(run, live.as_ref()).is_some() {
             continue;

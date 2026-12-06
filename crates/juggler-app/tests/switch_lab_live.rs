@@ -2414,8 +2414,7 @@ struct Forward {
 
 /// The preflight (what the screen lists), the set-up step, the switch, the
 /// launch, the graph's edge and manifest, the handover, the new session's
-/// row, the source left as it was, and (for a source another app runs)
-/// undo refusing in words.
+/// row, and the source left as it was.
 fn switch_forward(
     s: &Suite,
     lab: &mut Lab,
@@ -2455,14 +2454,6 @@ fn switch_forward(
     let row = session_row(state, &done.session_id);
     let edge = edge_facts(state, &done.edge_id);
     let read_only = original.unchanged();
-    // Undo after a switch from a session another app runs: nothing of
-    // ours to resume, said in words, and the original untouched.
-    let undo = juggler_app::features::conversations::switch_source::is_source_key(source).then(|| {
-        let refused = juggler_app::features::switch::undo::switch_undo_impl(state, &done.edge_id);
-        json!({"refused": refused.is_err(),
-               "says_another_app": refused.as_ref().err().is_some_and(|e| e.to_string().contains("The original is still there, untouched")),
-               "original_unchanged": original.unchanged()})
-    });
     let prompt = primed_prompt(&argv);
     let facts = json!({
         "offered": offered,
@@ -2475,7 +2466,6 @@ fn switch_forward(
         "row": row.as_ref().map(|r| json!({"profile": r.profile.to_string(), "cwd": r.cwd.display().to_string(),
                                             "same_folder": r.cwd == lab.project, "status": r.status.as_str()})),
         "source_read_only": read_only,
-        "undo": undo,
     });
     Ok(Forward { done, argv, facts })
 }

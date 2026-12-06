@@ -267,7 +267,7 @@ describe("AJ-E1540 a source AI Juggler can't stop", () => {
   });
 });
 
-describe("AJ-E2108 a session another app runs", () => {
+describe("AJ-E2108 a session in the user's own app", () => {
   const OUTSIDE: PreflightInfoData = { ...ONECLICK, source_keeps_running: true, source_outside: true, source_app: "Claude" };
 
   it("says the original stays open in its app, untouched, and where the new session runs", async () => {
@@ -281,7 +281,7 @@ describe("AJ-E2108 a session another app runs", () => {
     expect(view.queryByRole("radio", { name: /Stop it now/ })).toBeNull();
   });
 
-  it("ends on the done step that says so, with no undo window (nothing of ours to go back to)", async () => {
+  it("ends on the done step that says so while the original goes on running in its app", async () => {
     const onSwitched = vi.fn();
     const view = mount(OUTSIDE, onSwitched);
     await waitFor(() => expect(view.getByTestId("switch-oneclick")).toBeTruthy());
@@ -291,6 +291,18 @@ describe("AJ-E2108 a session another app runs", () => {
     expect(onSwitched).not.toHaveBeenCalled();
     fireEvent.click(view.getByRole("button", { name: /Go to the new session/ }));
     expect(onSwitched.mock.calls[0]![1]).toBeNull();
+  });
+
+  it("0.5.7: an original at rest in the user's own app gets the undo window, as any session does", async () => {
+    for (const preflight of [ONECLICK, { ...OUTSIDE, source_live: false, source_keeps_running: false, source_app: null }]) {
+      const onSwitched = vi.fn();
+      const view = mount(preflight, onSwitched);
+      await waitFor(() => expect(view.getByTestId("switch-oneclick")).toBeTruthy());
+      fireEvent.click(view.getByTestId("switch-confirm"));
+      await waitFor(() => expect(onSwitched).toHaveBeenCalledTimes(1));
+      expect(onSwitched.mock.calls[0]![1]?.edgeId).toMatch(/^edge-preview-/);
+      view.unmount();
+    }
   });
 
   it("says so from the wizard's first step", async () => {

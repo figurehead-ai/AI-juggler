@@ -2,8 +2,10 @@
 //! Juggler never started) continues on another account or another tool
 //! through the same switch as one AI Juggler runs: the same targets across
 //! tools, the same checks and preflight, the same switch, and one lineage.
-//! Its conversation is only read: its file stays byte for byte, it gets no
-//! session row, and it stays listed as the other app's.
+//! Its conversation is only read: its file stays byte for byte and it gets
+//! no session row. 0.5.7 (every session alike): it rests as a handed-over
+//! session does (AI Juggler's own archive, never the app's records), and
+//! undo brings it back.
 
 // Test crates are pragmatic by policy (QUALITY.md §2: tests excepted).
 #![allow(
@@ -358,6 +360,10 @@ fn switching_it_continues_the_conversation_and_leaves_the_original_alone() {
         .find(|c| c.id == NATIVE && c.account_id == w.work.0)
         .expect("the original stays listed");
     assert!(original.session_id.is_none());
+    assert!(
+        original.archived_here,
+        "it rests, as a handed-over session does (here only)"
+    );
 
     // Going back reaches the original conversation on Work.
     let plan =
@@ -366,13 +372,21 @@ fn switching_it_continues_the_conversation_and_leaves_the_original_alone() {
     assert_eq!(plan.original_account, "Work");
     assert!(plan.original_alive, "its conversation is there to resume");
 
-    // Undo has nothing of ours to resume: it says so, and stops nothing.
-    let undo = juggler_app::features::switch::undo::switch_undo_impl(&w.state, &to_codex.edge_id)
-        .unwrap_err();
-    assert!(
-        undo.to_string()
-            .contains("The original is still there, untouched"),
-        "undo says the original is still there"
+    // Undo goes back to the original, as for any session: its page, back
+    // in the lists; its file still untouched.
+    let undo =
+        juggler_app::features::switch::undo::switch_undo_impl(&w.state, &to_codex.edge_id).unwrap();
+    assert_eq!(undo.session_id, key, "undo lands on the original's page");
+    let listed = list_impl(&w.state).unwrap();
+    let original = listed
+        .iter()
+        .find(|c| c.id == NATIVE && c.account_id == w.work.0)
+        .unwrap();
+    assert!(!original.archived_here, "undo takes the rest away");
+    assert_eq!(
+        sha256_hex(&std::fs::read(&w.transcript).unwrap()),
+        before,
+        "the original's file is still untouched"
     );
 }
 

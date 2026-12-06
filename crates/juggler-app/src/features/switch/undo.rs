@@ -21,7 +21,11 @@ use crate::state::AppState;
 pub fn switch_undo_impl(state: &Arc<AppState>, edge_id: &str) -> AppResult<LaunchResult> {
     let context = undo_edge_context(state, edge_id)?;
     stop_continuation(state, context.target_session.clone())?;
-    let resumed = undo_resume_source(state, &context)?;
+    let resumed = if context.from_epoch.session_ref.is_some() {
+        undo_resume_source(state, &context)?
+    } else {
+        undo_back_to_conversation(state, &context)?
+    };
     // 0.4.1: a Desktop copy leaves the pools it stayed in, watched.
     if let Some(copy) = &context.target_session
         && let Err(error) = crate::features::pools::switching::leave_watched(state, copy.as_str())
@@ -84,18 +88,13 @@ fn undo_edge_context(state: &Arc<AppState>, edge_id: &str) -> AppResult<UndoCont
         })?
         .clone();
     let target_session = find(&to_epoch_id).and_then(|epoch| epoch.session_ref.clone());
-    if from_epoch.session_ref.is_none() {
-        // AJ-E2108: a switch from a conversation-index session left that
-        // session as it was: there is nothing here to go back to.
-        let message = if from_epoch.native_id.is_some() {
-            "The original is still there, untouched: \
-             stop the new session from its page if you don't want it"
-        } else {
-            "The switch's source session is missing — resume it from Sessions"
-        };
+    // 0.5.7 (every session alike): a switch from a conversation the index
+    // holds (no row: its account and the tool's id) undoes too; only one
+    // with neither is missing.
+    if from_epoch.session_ref.is_none() && from_epoch.native_id.is_none() {
         return Err(AppError::Io {
             context: "undo switch",
-            message: message.to_owned(),
+            message: "The switch's source session is missing — resume it from Sessions".to_owned(),
         });
     }
     let Some(native_id) = from_epoch.native_id.clone().filter(|id| !id.is_empty()) else {
@@ -197,7 +196,7 @@ fn undo_resume_source(state: &Arc<AppState>, context: &UndoContext) -> AppResult
     };
     let (new_session, pid) = crate::features::switch::resume::relaunch(state, &again)?;
 
-    record_compensating_edge(state, context, &new_session)?;
+    record_compensating_edge(state, context, Some(&new_session))?;
     // AJ-E1904: the task's history says the work came back.
     crate::features::tasks::switched::after_switch(
         state,
@@ -212,7 +211,36 @@ fn undo_resume_source(state: &Arc<AppState>, context: &UndoContext) -> AppResult
     })
 }
 
-/// Records the undo: the resumed source instance's epoch, and
+/// 0.5.7 (the maintainer's ruling, 2026-12-06: every session alike):
+/// undoing a switch from a conversation the index holds, in the user's
+/// Desktop or CLI app. The continuation is stopped (as for any session)
+/// and the original is back in the lists, no longer resting
+/// (`rest::unrest_original`). It goes on in its own app: one still open
+/// there never stopped (a Desktop app's session can't be stopped from
+/// outside, and a session in the user's own terminal is the user's), and
+/// a closed one resumes from its page. The result names its page.
+///
+/// # Errors
+///
+/// Returns the typed [`AppError`] when the graph write fails.
+fn undo_back_to_conversation(
+    state: &Arc<AppState>,
+    context: &UndoContext,
+) -> AppResult<LaunchResult> {
+    let account = context.from_epoch.account.as_str();
+    crate::features::switch::rest::unrest_original(state, account, &context.native_id);
+    record_compensating_edge(state, context, None)?;
+    Ok(LaunchResult {
+        session_id: crate::features::conversations::switch_source::source_key(
+            account,
+            &context.native_id,
+        ),
+        pid: 0,
+    })
+}
+
+/// Records the undo: the resumed source instance's epoch (no row for a
+/// conversation the index holds), and
 /// the compensating edge (`parent_edge_a` = the original; launched +
 /// confirmed in one motion — the supervisor accepting the spawn is
 /// the proof we can record today).
@@ -223,7 +251,7 @@ fn undo_resume_source(state: &Arc<AppState>, context: &UndoContext) -> AppResult
 fn record_compensating_edge(
     state: &Arc<AppState>,
     context: &UndoContext,
-    new_session: &SessionId,
+    new_session: Option<&SessionId>,
 ) -> AppResult<()> {
     use juggler_core::model::{Epoch, EpochId, SwitchEdge, SwitchEdgeId, SwitchMechanism};
     let UndoContext {
@@ -239,7 +267,7 @@ fn record_compensating_edge(
     graph.insert_epoch(&Epoch {
         id: epoch_undo.clone(),
         work: work.clone(),
-        session_ref: Some(new_session.clone()),
+        session_ref: new_session.cloned(),
         native_id: Some(native_id.to_owned()),
         account: edge.from_account.clone(),
         provider: edge.from_provider.clone(),

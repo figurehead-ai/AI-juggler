@@ -11,6 +11,7 @@ pub mod graph;
 pub mod moves;
 pub mod preflight;
 pub mod replay;
+pub(crate) mod rest;
 pub mod resume;
 pub(crate) mod source_app;
 pub mod targets;

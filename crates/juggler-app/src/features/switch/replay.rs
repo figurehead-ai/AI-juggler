@@ -404,7 +404,8 @@ fn work_state_note(
 /// Records a succeeded replay: the source rests (`HandedOver`), the
 /// target epoch starts (no native id yet — the vendor assigns it), the
 /// edge launches and confirms, and the source's hash lands as a
-/// `replay` manifest row.
+/// `replay` manifest row. A conversation the index holds rests after
+/// (`rest::rest_original`).
 fn record_replay_succeeded(
     state: &Arc<AppState>,
     sides: &SwitchSides,
@@ -432,6 +433,8 @@ fn record_replay_succeeded(
             disposition: "replay".to_owned(),
         }],
     )?;
+    drop(storage);
+    super::rest::rest_original(state, &sides.source);
     Ok(())
 }
 
