@@ -367,15 +367,16 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
         && !counts_said(&crate::features::bot::check::words(&all)).is_empty()
         && !miscounted_in(&all, &rows, cx.given);
     if args.plain && !cites_its_count && (rows.is_empty() || !cx.listed.is_empty()) {
-        // The records a list's lead rests on show as linked rows under it,
-        // those it named first: the result's list, else what it named.
-        let under = if cx.listed.is_empty() {
-            &named
-        } else {
-            cx.listed
-        };
+        // The records a list's lead rests on show as linked rows under it:
+        // those it named, then the last result's list. The real-install
+        // check: "Two accounts run low: “A” and “B”" read each account in
+        // its own call, the last list held B alone, and only B was shown
+        // (from Home; from a Session page the reads came in the other
+        // order): the same data, different rows.
+        let mut under: Vec<&String> = named.iter().collect();
+        under.extend(cx.listed.iter().filter(|h| !named.contains(h)));
         let more: Vec<Row> = under
-            .iter()
+            .into_iter()
             .filter_map(|h| cx.refs.row(h).cloned())
             .filter(|row| !rows.iter().any(|r| r.kind == row.kind && r.id == row.id))
             .collect();

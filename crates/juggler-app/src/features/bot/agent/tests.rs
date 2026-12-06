@@ -397,6 +397,40 @@ fn what_needs_the_user_is_seeded_by_words_or_home_with_handles() {
     assert!(told.contains(", in What needs you now"), "{told}");
 }
 
+/// The real-install check: "what needs me" read each account in its own
+/// call and named both; the last read's list held one, and only that one
+/// showed under the answer (from another screen the reads came the other
+/// way round). The records a reply names show, whatever list came last.
+#[test]
+fn the_records_a_reply_names_show_whatever_list_came_last() {
+    let all = || records(serde_json::json!({"action": "count", "kind": "accounts"}));
+    let low =
+        || records(serde_json::json!({"action": "find", "kind": "accounts", "state": "needs_you"}));
+    for reads in [[all(), low()], [low(), all()]] {
+        let [first, last] = reads;
+        let fake = Fake::steps(vec![
+            first,
+            last,
+            ScriptStep::Text(
+                "Two accounts run low: \u{201c}work\u{201d} and \u{201c}team\u{201d}. Both used most of their window.".to_owned(),
+            ),
+        ]);
+        let end = ask(&goal("which accounts"), &fake, RunKind::Turn);
+        let Outcome::Answered(checked) = &end.outcome else {
+            panic!("{:?} {:#?}", end.outcome, end.steps);
+        };
+        let mut shown: Vec<&str> = checked.rows.iter().map(|r| r.title.as_str()).collect();
+        shown.sort_unstable();
+        let read: Vec<usize> = end
+            .steps
+            .iter()
+            .filter(|s| s.tool.as_deref() == Some("records"))
+            .map(|s| s.refs.len())
+            .collect();
+        assert_eq!(shown, ["team", "work"], "rows read {read:?}");
+    }
+}
+
 /// Runs 42 to 46: a read that finds nothing after one that answered
 /// points back to it, so the model answers instead of pasting "Nothing
 /// found." beside what it read.
