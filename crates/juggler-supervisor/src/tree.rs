@@ -1065,6 +1065,7 @@ pub fn live_details(pid: u32) -> Option<(String, String)> {
     let system = one_process(
         pid,
         ProcessRefreshKind::nothing()
+            .without_tasks()
             .with_cmd(UpdateKind::Always)
             .with_cwd(UpdateKind::Always),
     );
@@ -1102,7 +1103,9 @@ pub fn live_cwd(pid: u32) -> Option<(i64, std::path::PathBuf)> {
     use sysinfo::{ProcessRefreshKind, UpdateKind};
     let system = one_process(
         pid,
-        ProcessRefreshKind::nothing().with_cwd(UpdateKind::Always),
+        ProcessRefreshKind::nothing()
+            .without_tasks()
+            .with_cwd(UpdateKind::Always),
     );
     let process = system.process(sysinfo::Pid::from_u32(pid))?;
     let cwd = process.cwd()?.to_path_buf();
