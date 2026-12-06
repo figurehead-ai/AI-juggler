@@ -150,6 +150,12 @@ fn the_upkeep_log_links_what_a_pass_put_away() {
     remember(&state, "the release goes out on fridays");
     let told = first_page(&state, None).items[0].key.clone();
     let storage = state.storage.lock().unwrap();
+    let log = storage.ai_log();
+    let pass = |at: i64, archived: u32| {
+        let mut event = NewEvent::new(at, Stream::Memory, "maintained", Actor::App);
+        event.payload = serde_json::json!({ "world": { "archived": archived, "stopped": false } });
+        log.append(&event, None).unwrap();
+    };
     // What the user told Bot is never put away (D-174); something Bot
     // noticed is.
     let mut refused = gyrus::Batch::new();
@@ -170,12 +176,6 @@ fn the_upkeep_log_links_what_a_pass_put_away() {
         .world
         .write(&state, &storage, &noticed, NOW - 10)
         .unwrap();
-    let log = storage.ai_log();
-    let pass = |at: i64, archived: u32| {
-        let mut event = NewEvent::new(at, Stream::Memory, "maintained", Actor::App);
-        event.payload = serde_json::json!({ "world": { "archived": archived, "stopped": false } });
-        log.append(&event, None).unwrap();
-    };
     pass(NOW - 10, 0);
     let mut away = gyrus::Batch::new();
     away.op(gyrus::Op::Archive { key: key.clone() });
