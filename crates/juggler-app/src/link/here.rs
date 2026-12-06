@@ -141,6 +141,15 @@ pub(super) fn session_row(
         .find(|row| row.id == id)
 }
 
+/// 0.5.7: the session in the user's own Desktop or CLI app that `id` (its
+/// key) names, read through the index (`sessions::seen::outside_of`).
+pub(super) fn in_own_app(
+    state: &Arc<AppState>,
+    id: &str,
+) -> Option<crate::features::conversations::dto::ConversationInfo> {
+    crate::features::sessions::seen::outside_of(state, [id]).remove(id)
+}
+
 /// Plain words for a command, as the prompt shows it.
 pub(super) fn describe_action(
     state: &Arc<AppState>,
@@ -179,7 +188,22 @@ pub(super) fn describe_action(
 /// says it, in its App (“Fix the flaky login test” in Claude Code CLI ·
 /// Work Max); never the tool's id.
 fn session_label(state: &Arc<AppState>, id: &str) -> Option<String> {
-    let row = session_row(state, id)?;
+    let Some(row) = session_row(state, id) else {
+        // 0.5.7: a session in the user's own Desktop or CLI app, by its
+        // key, named as any session is.
+        let row = in_own_app(state, id)?;
+        let tool = state
+            .registry
+            .get(&juggler_core::model::HarnessId::new(row.tool.as_str()))
+            .map(|adapter| adapter.spec().display_name);
+        let name = crate::features::notifications::needs::conversation_name(&row, super::now_ms());
+        return Some(session_words(
+            &name,
+            tool.as_deref(),
+            !row.in_a_terminal(),
+            &row.account_label,
+        ));
+    };
     let tool = state
         .registry
         .get(&juggler_core::model::HarnessId::new(row.provider.as_str()))
@@ -220,12 +244,16 @@ pub(super) fn focus_here(
     let here = crate::fleet::fleet_self_impl(state)
         .map_or_else(|_| "this Mac".to_owned(), |info| info.label);
     let known = session_row(state, instance_id).is_some();
-    if !known {
-        return Err(reject(
-            "unknown_record",
-            "No such session on this computer.".to_owned(),
-        ));
-    }
+    let own_app = if known {
+        None
+    } else {
+        Some(in_own_app(state, instance_id).ok_or_else(|| {
+            reject(
+                "unknown_record",
+                "No such session on this computer.".to_owned(),
+            )
+        })?)
+    };
     match crate::focus::screen_locked() {
         Ok(false) => {}
         Ok(true) => {
@@ -240,6 +268,21 @@ pub(super) fn focus_here(
                 format!("Couldn't tell whether {here} is locked — nothing was focused."),
             ));
         }
+    }
+    // 0.5.7: a session in the user's own app goes forward as a local Go to
+    // it does (its app, its window or tab), never asking for a permission.
+    if let Some(row) = own_app {
+        return crate::features::conversations::goto::go_to_impl(
+            state,
+            &row.account_id,
+            &row.id,
+            None,
+            false,
+            Arc::new(crate::features::conversations::goto::MacDesktop),
+            None,
+        )
+        .map(|outcome| outcome.outcome)
+        .map_err(|error| reject("focus_failed", error.wire().user_message));
     }
     let outcome = crate::features::desktop::desktop_focus_with(
         state,
