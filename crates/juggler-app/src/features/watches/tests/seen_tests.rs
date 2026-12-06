@@ -143,6 +143,45 @@ fn a_session_started_outside_is_open_in_its_project_and_app_and_a_target_of_its_
     );
 }
 
+/// 0.5.7 (D-TBD): every session is treated alike, however it started. A
+/// session in the user's own app can be a pool member and hold tasks, so
+/// AI Juggler observes its pool messages and task moves as it does a
+/// launched session's; and what it does in a pool through AI Juggler's
+/// connector (its attested id) is about it, by its key.
+#[test]
+fn a_session_in_the_users_own_app_is_observed_in_its_pools_like_any() {
+    let dir = tempfile::tempdir().unwrap();
+    let (state, project) = lab(dir.path());
+    look(&state, Some(State::Idle));
+    {
+        let storage = state.storage.lock().unwrap();
+        let observes = Facts::new(&storage, &state).observes(&WatchTarget::Session(key()));
+        assert!(
+            observes.contains(juggler_adapter::Observes::AI_JUGGLER_OWN),
+            "{observes:?}"
+        );
+    }
+    {
+        let storage = state.storage.lock().unwrap();
+        storage.attested().put(crate::test_support::desktop_facts(
+            &juggler_core::storage::cli_app_id(ACCOUNT),
+            ACCOUNT,
+            CONVERSATION,
+        ));
+    }
+    let open = seen::outside_open(&state);
+    let storage = state.storage.lock().unwrap();
+    let facts = Facts::new(&storage, &state).with_outside(open);
+    let attested = juggler_core::storage::attested::desktop_id(ACCOUNT, CONVERSATION);
+    let subject = facts.session_subject(attested.as_str());
+    assert_eq!(subject.session.as_deref(), Some(key().as_str()));
+    assert_eq!(subject.project.as_deref(), Some(project.as_str()));
+    assert!(super::super::engine::covers(
+        &WatchTarget::Session(key()),
+        &subject
+    ));
+}
+
 #[test]
 fn what_the_live_look_sees_it_do_reaches_a_watch_on_it_and_is_told_by_its_name() {
     let dir = tempfile::tempdir().unwrap();
