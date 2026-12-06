@@ -83,14 +83,26 @@ impl Ask {
                 item.category == chip || (chip != "needs" && in_chip(&item.kind, chip))
             })
             && self.state.as_deref().is_none_or(|state| match state {
-                "running" => item.target.session_id.as_ref().is_some_and(|id| {
+                "running" => session_of(&item.target).is_some_and(|id| {
                     self.running
                         .as_ref()
-                        .is_some_and(|running| running.contains(id))
+                        .is_some_and(|running| running.contains(&id))
                 }),
                 state => in_state(&item.kind, state),
             })
     }
+}
+
+/// The session an item is about, as the Running chip's set names it: its
+/// session id, or (0.5.7, D-TBD) a session in the user's own app by its key
+/// (`sessions::seen::source_key`).
+fn session_of(target: &crate::features::notifications::centre::NoticeTarget) -> Option<String> {
+    target.session_id.clone().or_else(|| {
+        Some(crate::features::sessions::seen::source_key(
+            target.account_id.as_deref()?,
+            target.conversation_id.as_deref()?,
+        ))
+    })
 }
 
 /// An item with its place in the feed.
@@ -355,3 +367,42 @@ pub fn page_for(
 
 /// The rank of the conversation index's items (after every journal).
 pub const CONVERSATIONS: i64 = feed_rank::MESSAGES + 1;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::features::notifications::centre::NoticeTarget;
+
+    /// 0.5.7 (D-TBD): the Running chip keeps a post about a session in the
+    /// user's own app (Desktop or CLI, by its key) as it keeps one about a
+    /// session AI Juggler launched; one not running is left out either way.
+    #[test]
+    fn running_keeps_every_working_session_however_it_started() {
+        let launched = NoticeTarget {
+            session_id: Some("s-run".to_owned()),
+            ..NoticeTarget::default()
+        };
+        let own = |account: &str, id: &str| NoticeTarget {
+            conversation_id: Some(id.to_owned()),
+            account_id: Some(account.to_owned()),
+            ..NoticeTarget::default()
+        };
+        let (cli, desktop) = (own("acct-cli", "c-cli"), own("acct-desk", "c-desk"));
+        let key = crate::features::sessions::seen::source_key;
+        let running: std::collections::HashSet<String> = [
+            "s-run".to_owned(),
+            key("acct-cli", "c-cli"),
+            key("acct-desk", "c-desk"),
+        ]
+        .into();
+        for target in [&launched, &cli, &desktop] {
+            assert!(
+                session_of(target).is_some_and(|id| running.contains(&id)),
+                "{target:?}"
+            );
+        }
+        let idle = own("acct-cli", "c-idle");
+        assert!(!session_of(&idle).is_some_and(|id| running.contains(&id)));
+        assert_eq!(session_of(&NoticeTarget::default()), None);
+    }
+}
