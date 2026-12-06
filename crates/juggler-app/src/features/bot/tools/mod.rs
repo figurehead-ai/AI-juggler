@@ -64,6 +64,7 @@ pub fn contribute(registry: &mut ToolRegistry) -> Result<(), String> {
     registry.add(more::DraftWatch)?;
     registry.add(more::DraftReminder)?;
     registry.add(more::Remember)?;
+    registry.add(more::Forget)?;
     // ADR-0042 §4.2: the report writer's reads.
     registry.add(reports::WindowFacts)?;
     registry.add(reports::ReportPrefsTool)?;

@@ -131,6 +131,8 @@ const STEP_WORDS: Record<string, (args: Args) => string> = {
   drafted_watch: ([name]) => `Drafted a watch for ${quoted(name)}`,
   drafted_reminder: ([name]) => `Drafted a reminder for ${quoted(name)}`,
   drafted_memory: () => "Drafted something to remember",
+  remembered: ([text]) => `Kept ${quoted(text)} in mind`,
+  forgot: ([text]) => `Forgot ${quoted(text)}`,
   drafted_report_prefs: ([label]) => (label ? `Drafted a report setting: ${quoted(label)}` : "Drafted a report setting"),
   asked_helper: ([task]) => `Looked into ${quoted(task)} on its own`,
   noted: () => "Noted something",

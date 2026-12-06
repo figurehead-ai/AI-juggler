@@ -59,4 +59,4 @@ mod real_model_loop_tests;
 #[cfg(test)]
 pub(crate) mod real_model_tests;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

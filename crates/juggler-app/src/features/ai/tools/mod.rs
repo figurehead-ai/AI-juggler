@@ -208,6 +208,14 @@ pub enum ConfirmDraft {
         /// What it is about.
         about: Option<Issued>,
     },
+    /// 0.5.6: forget a memory the user stated, by its key; applied when
+    /// the turn is kept (the user asked for it in this turn).
+    Forget {
+        /// The memory's key.
+        key: String,
+        /// Its words, said back.
+        text: String,
+    },
     /// "Work on this in the background?": the goal is the user's
     /// question, never model text.
     BackgroundJob,

@@ -278,14 +278,45 @@ pub fn answer(
     };
     meta.answered_by(shown.written.as_ref(), shown.general.as_ref());
     meta.card = card_of(&end);
+    // 0.5.6: the memory the user asked to keep is named by the turn as it
+    // is kept (one write), then written from it.
+    if let Some(crate::features::ai::tools::ConfirmDraft::Remember { text, .. }) = &end.draft {
+        meta.memory = Some(super::memory::key_for(ask.world, text));
+    }
     let kept = keep_turn(state, ask.question, &ask.linked, &shown, &end, &meta, now)?;
     keep_as(state, &run_id, &kept, &goal, &end);
+    let memory = kept_memory(state, ask.world, &end, &kept.id)?;
     let mut info = turn_info(&kept, None, &|_| None);
+    info.memory = memory;
     info.rows = shown.rows;
     info.written = shown.written;
     info.general = shown.general;
     info.live = true;
     Ok(info)
+}
+
+/// 0.5.6: what the user asked Bot to remember or forget in this turn (the
+/// `remember` and `forget` tools' drafts), applied once the turn is kept:
+/// the memory is written from this turn (so forgetting it clears the
+/// message it came from) through the store's write gate, or forgotten,
+/// every version. The memory kept, for the turn's receipt.
+fn kept_memory(
+    state: &Arc<AppState>,
+    world: &super::world::World,
+    end: &RunEnd,
+    turn: &str,
+) -> AppResult<Option<super::dto::BotMemoryInfo>> {
+    use crate::features::ai::tools::ConfirmDraft;
+    match &end.draft {
+        Some(ConfirmDraft::Remember { text, .. }) => {
+            super::memory::remember(state, world, text, turn)
+        }
+        Some(ConfirmDraft::Forget { key, .. }) => {
+            super::memory::forget(state, key)?;
+            Ok(None)
+        }
+        _ => Ok(None),
+    }
 }
 
 /// The turn kept for a run's answer, the AI log's event, the memories it

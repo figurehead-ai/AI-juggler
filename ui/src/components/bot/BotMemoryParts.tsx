@@ -37,12 +37,7 @@ export function memoryWords(memory: BotMemoryInfo, start = false): JSX.Element {
 
 export function BotMemoryEcho({ turn }: { turn: BotTurnInfo }): JSX.Element {
   const memory = turn.memory;
-  const [, redraw] = useState(0);
-  useEffect(() => {
-    const on = () => redraw((n) => n + 1);
-    window.addEventListener(MEMORY_CHANGED, on);
-    return () => window.removeEventListener(MEMORY_CHANGED, on);
-  }, []);
+  useMemoryChanged();
   if (memory && wasUndone(memory.key)) {
     return <p className="text-meta text-muted" data-testid="bot-memory-undone">Undone: I won’t remember that.</p>;
   }
@@ -82,6 +77,45 @@ export function BotMemoryEcho({ turn }: { turn: BotTurnInfo }): JSX.Element {
         </button>
       </div>
     </div>
+  );
+}
+
+/** Redrawn when a memory changes (Undo, Forget elsewhere). */
+function useMemoryChanged(): void {
+  const [, redraw] = useState(0);
+  useEffect(() => {
+    const on = () => redraw((n) => n + 1);
+    window.addEventListener(MEMORY_CHANGED, on);
+    return () => window.removeEventListener(MEMORY_CHANGED, on);
+  }, []);
+}
+
+/** 0.5.6: under an answer whose turn kept a memory (the model's
+ * `remember`; its words say what): where it is kept, Edit and Undo. */
+export function BotMemoryKept({ turn }: { turn: BotTurnInfo }): JSX.Element | null {
+  useMemoryChanged();
+  const memory = turn.memory;
+  if (!memory) return null;
+  if (wasUndone(memory.key)) {
+    return <p className="text-meta text-muted" data-testid="bot-memory-undone">Undone: I won’t remember that.</p>;
+  }
+  const action = "rounded-md font-medium text-accent-hi outline-none hover:underline focus-visible:ring-2 focus-visible:ring-accent/60";
+  return (
+    <p className="flex flex-wrap items-center gap-x-2 text-meta text-muted" data-testid="bot-memory-kept">
+      <IconBookmark width={13} height={13} aria-hidden="true" className="shrink-0 text-faint" />
+      <span>
+        Kept in{" "}
+        <button type="button" className={action} onClick={() => window.dispatchEvent(new Event("aij:bot-memories"))}>
+          {WORDS.whatBotRemembers}
+        </button>
+      </span>
+      <button type="button" className={action} onClick={() => editMemory(memory)} data-testid="bot-memory-edit">
+        Edit
+      </button>
+      <button type="button" className={action} onClick={() => void undoMemory(turn)} data-testid="bot-memory-undo">
+        Undo
+      </button>
+    </p>
   );
 }
 

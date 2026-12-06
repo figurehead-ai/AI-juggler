@@ -9,8 +9,9 @@
 //! | Tool | What it reads |
 //! |---|---|
 //! | `records` | counts, finds and opens the user's records; usage, settings, status, history, a pool's messages |
-//! | `world` | what Bot knows and was told (memories, facts, rules), by relevance; "Remember …" |
+//! | `world` | what Bot knows and was told (memories, facts, rules), by relevance |
 //! | `draft` | a watch, a reminder or a report setting for the user's confirm (their own words only) |
+//! | `remember`, `forget` | keep in mind, or forget, what the user asks to (their words; a memory's handle) |
 //!
 //! `about_bot` and `guide` are their own tools ([`super::about`],
 //! [`super::guide`]).
@@ -289,9 +290,7 @@ impl AgentTool for Records {
 #[derive(Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields, default)]
 pub struct WorldArgs {
-    /// `recall` or `remember`.
-    pub action: String,
-    /// What to recall, or what to remember in the user's own words.
+    /// What to recall.
     pub words: String,
     /// A record's handle it is about, or blank.
     #[serde(rename = "ref")]
@@ -300,21 +299,12 @@ pub struct WorldArgs {
 
 const WORLD: ToolSpec = ToolSpec::read(
     "world",
-    "What Bot knows beyond the records: memories the user gave, what Bot learned, facts and rules, by relevance; or remember what the user asks you to, in their own words.",
+    "What Bot knows beyond the records: memories the user gave, what Bot learned, facts and rules, by relevance.",
     || {
         shape::object(
             "World",
             &[
-                (
-                    "action",
-                    "recall, or remember (only when the user asks you to remember).",
-                    shape::one_of("WorldAction", &["recall", "remember"]),
-                ),
-                (
-                    "words",
-                    "What to recall, or the user's words to remember.",
-                    shape::text(),
-                ),
+                ("words", "What to recall.", shape::text()),
                 (
                     "ref",
                     "A record's handle it is about, or blank.",
@@ -342,13 +332,6 @@ impl AgentTool for World {
             serde_json::from_value(args.clone())
                 .map_err(|e| crate::features::ai::tools::bad_args(&e))?
         };
-        // The user's own words only (`remember` refuses a model's).
-        if args.action == "remember" {
-            return super::more::Remember.call(
-                &json!({ "text": args.words.trim(), "about": args.handle.trim() }),
-                cx,
-            );
-        }
         let mut out = super::more::WorldTool.call(
             &json!({ "query": args.words.trim(), "about": args.handle.trim() }),
             cx,
@@ -460,4 +443,12 @@ impl AgentTool for Draft {
 
 /// The fixed set's names, in the order a step offers them (the read
 /// tools, then the Draft tools where drafts may be offered).
-pub const FIXED: [&str; 5] = ["records", "world", "about_bot", "guide", "draft"];
+pub const FIXED: [&str; 7] = [
+    "records",
+    "world",
+    "about_bot",
+    "guide",
+    "draft",
+    "remember",
+    "forget",
+];

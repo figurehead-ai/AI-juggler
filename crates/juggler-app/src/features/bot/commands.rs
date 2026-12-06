@@ -196,11 +196,9 @@ fn ask_turn(
             message: "empty".to_owned(),
         });
     }
-    // A key in "Remember …" is refused on the user's own words, before
-    // they are masked (the Bot review's L1: the mask hid it from the check).
-    let secret = read(&question)
-        .remember
-        .is_some_and(|words| RedactionSecrets.finds_secret(&words));
+    // 0.5.6: "remember …" is the model's `remember` call; a key or
+    // password the user typed is masked here, and a masked span is never
+    // kept (the tool refuses it).
     let question = RedactionSecrets.mask(&question);
     let world = gather(state)?;
     // 0.5.6 (north star §4): no code route ahead of the loop. A watch or a
@@ -228,12 +226,6 @@ fn ask_turn(
         used: used.iter().map(|(info, _)| info.key.clone()).collect(),
         ..Meta::default()
     };
-    // 0.5.2 G29: "call api the payments agent" is a Remember too.
-    let alias = (reading.remember.is_none() && super::memory::names_alias(&world, asked))
-        .then(|| asked.to_owned());
-    if let Some(words) = reading.remember.as_deref().or(alias.as_deref()) {
-        return remember_turn(state, &world, &question, words, secret, meta);
-    }
     // 0.5.6 (the maintainer's ruling, docs/design/bot-north-star.md):
     // every question goes through the agent loop, on every engine.
     let mut user_words = topic_questions(state);
@@ -359,41 +351,6 @@ pub(super) fn watch_turn(
     let mut info = turn_info(&kept, None, &|_| None);
     info.live = true;
     super::watch_draft::attach(&mut info, drafted);
-    Ok(info)
-}
-
-/// "Remember …": the turn kept, then the memory written from it (so a
-/// forget clears the message it came from), then its echo noted.
-fn remember_turn(
-    state: &Arc<AppState>,
-    world: &World,
-    question: &str,
-    words: &str,
-    secret: bool,
-    mut meta: Meta,
-) -> AppResult<BotTurnInfo> {
-    let secret = secret || RedactionSecrets.finds_secret(words);
-    let outcome = if secret {
-        BotOutcome::Refused
-    } else {
-        BotOutcome::Remembered
-    };
-    let kept = keep_turn(state, world, question, outcome, None, &meta)?;
-    let mut kept_memory = None;
-    if !secret {
-        kept_memory = super::memory::remember(state, world, words, &kept.id)?;
-        meta.memory = kept_memory.as_ref().map(|m| m.key.clone());
-        let storage = state.storage.lock().map_err(|_| AppError::StatePoisoned)?;
-        storage
-            .chat()
-            .annotate(
-                &kept.id,
-                &serde_json::to_string(&meta).unwrap_or_else(|_| "{}".to_owned()),
-            )
-            .map_err(memory_error)?;
-    }
-    let mut info = turn_info(&kept, None, &|_| None);
-    info.memory = kept_memory;
     Ok(info)
 }
 

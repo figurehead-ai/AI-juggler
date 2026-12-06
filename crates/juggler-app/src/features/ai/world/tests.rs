@@ -463,12 +463,13 @@ fn a_topics_context_seeds_from_its_own_turns() {
 fn the_loops_world_tool_recalls_a_note_said_in_bot() {
     use crate::features::bot::fake::{Fake, ScriptStep};
     let (_dir, state) = state();
-    ask(&state, "remember the release goes out on fridays");
+    crate::features::bot::tests::told(
+        &state,
+        "remember the release goes out on fridays",
+        "the release goes out on fridays",
+    );
     let fake = Fake::steps(vec![
-        ScriptStep::call(
-            "world",
-            serde_json::json!({"action": "recall", "words": "release"}),
-        ),
+        ScriptStep::call("world", serde_json::json!({"words": "release"})),
         ScriptStep::answer(&[("8.", &[])], false),
     ]);
     let turn = crate::features::bot::commands::bot_ask_with(
@@ -510,7 +511,11 @@ fn forget_leaves_none_of_27_canaries_anywhere() {
     // 0..9: notes said in Bot ("remember …"): the record, its index entry,
     // the turn's question and Bot's echo.
     for c in &canaries[0..9] {
-        ask(&state, &format!("remember the {c} release note"));
+        crate::features::bot::tests::told(
+            &state,
+            &format!("remember the {c} release note"),
+            &format!("the {c} release note"),
+        );
     }
     // 9..15: names the user gave a session: the record, the memory node's
     // alias, the turn they were said in.

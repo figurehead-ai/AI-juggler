@@ -229,6 +229,7 @@ fn the_registry_holds_each_tool_once_read_or_draft_only() {
         "draft_watch",
         "draft_reminder",
         "remember",
+        "forget",
     ] {
         assert!(names.contains(&expected), "{expected} in {names:?}");
     }
@@ -669,6 +670,23 @@ fn draft_tools_take_only_the_users_words_and_issued_handles() {
             &said_cx
         ),
         Err(ToolError::Refused(_))
+    ));
+    // 0.5.6: a key or password the user typed reaches the model masked,
+    // and a masked span is never kept.
+    assert_eq!(
+        registry.get("remember").unwrap().call(
+            &serde_json::json!({"text": "my key is \u{2022}\u{2022}\u{2022}", "about": ""}),
+            &said_cx
+        ),
+        Err(ToolError::Refused("a key or password is never kept"))
+    );
+    // `forget` takes only a memory the user gave: a session's handle isn't.
+    assert!(matches!(
+        registry
+            .get("forget")
+            .unwrap()
+            .call(&serde_json::json!({"ref": "r1"}), &said_cx),
+        Err(ToolError::BadArgs { ref field, .. }) if field == "ref"
     ));
     assert!(matches!(
         registry.get("draft_watch").unwrap().call(

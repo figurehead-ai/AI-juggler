@@ -395,6 +395,27 @@ pub(super) fn newest_turns(state: &Arc<AppState>, n: usize) -> Vec<super::dto::B
         .items
 }
 
+/// 0.5.6: `question` asked, the model keeping `words` with its
+/// `remember` tool (the user asked to), then saying so.
+pub(crate) fn told(state: &Arc<AppState>, question: &str, words: &str) -> super::dto::BotTurnInfo {
+    use super::fake::{Fake, ScriptStep};
+    super::commands::bot_ask_with(
+        state,
+        &BotAskInput {
+            question: question.into(),
+            scope: None,
+            again: None,
+            refs: Vec::new(),
+            here: None,
+        },
+        &Fake::steps(vec![
+            ScriptStep::call("remember", serde_json::json!({"text": words, "about": ""})),
+            ScriptStep::answer(&[("I\u{2019}ll keep that in mind.", &[])], true),
+        ]),
+    )
+    .unwrap()
+}
+
 pub(super) fn ask(state: &Arc<AppState>, question: &str) -> super::dto::BotTurnInfo {
     super::commands::bot_ask_with(
         state,
@@ -648,10 +669,17 @@ fn forget_reaches_every_turn_the_memory_was_said_or_used_in() {
     let data = dir.path().join("data");
     let state = crate::test_support::bare_state(data.clone());
     seed_session(&state, dir.path(), "s-web", "web", "main");
-    let kept = ask(&state, &format!("Remember: call web the {NAME}"));
-    assert_eq!(kept.outcome, BotOutcome::Remembered);
+    let kept = told(
+        &state,
+        &format!("Remember: call web the {NAME}"),
+        &format!("call web the {NAME}"),
+    );
     let key = kept.memory.as_ref().unwrap().key.clone();
-    let note = ask(&state, &format!("Remember: {NOTE} matters to me"));
+    let note = told(
+        &state,
+        &format!("Please keep in mind {NOTE} matters to me"),
+        &format!("{NOTE} matters to me"),
+    );
     let note_key = note.memory.as_ref().unwrap().key.clone();
     let used = ask(&state, &format!("Is the {NAME} working?"));
     assert_eq!(used.used.len(), 1, "the alias was used");
@@ -698,8 +726,46 @@ fn forget_reaches_every_turn_the_memory_was_said_or_used_in() {
     );
 }
 
-/// L1: a key in "Remember …" is refused on the user's own words, never
-/// kept masked.
+/// 0.5.6 (the coordinator's ruling): "note that …" and "forget …" are
+/// the model's `remember` and `forget` calls, not words code looks for;
+/// the memory found with `world` is forgotten when the turn is kept, and
+/// the step says which.
+#[test]
+fn remember_and_forget_are_the_models_calls() {
+    use super::fake::{Fake, ScriptStep};
+    let (_dir, state) = state();
+    let kept = told(
+        &state,
+        "Note that the release goes out on fridays",
+        "the release goes out on fridays",
+    );
+    assert!(kept.memory.is_some(), "kept: {kept:?}");
+    assert_eq!(super::memory::list(&state).unwrap().items.len(), 1);
+    let fake = Fake::steps(vec![
+        ScriptStep::call("world", serde_json::json!({"words": "release"})),
+        ScriptStep::call("forget", serde_json::json!({"ref": "r1"})),
+        ScriptStep::answer(&[("I\u{2019}ve forgotten it.", &[])], true),
+    ]);
+    let gone = super::commands::bot_ask_with(
+        &state,
+        &BotAskInput {
+            question: "Forget what I said about the release".into(),
+            scope: None,
+            again: None,
+            refs: Vec::new(),
+            here: None,
+        },
+        &fake,
+    )
+    .unwrap();
+    assert!(
+        super::memory::list(&state).unwrap().items.is_empty(),
+        "forgotten: {gone:?}"
+    );
+}
+
+/// L1: a key in "Remember …" is masked before the model reads it, and a
+/// masked span is never kept (0.5.6: the `remember` tool refuses it).
 #[test]
 fn a_key_after_remember_is_refused_not_kept_masked() {
     let (_dir, state) = state();
@@ -712,9 +778,12 @@ fn a_key_after_remember_is_refused_not_kept_masked() {
     .into_iter()
     .enumerate()
     {
-        let turn = ask(&state, &format!("Remember: my key is {secret}"));
-        assert_eq!(turn.outcome, BotOutcome::Refused, "key {case}");
-        assert!(turn.memory.is_none());
+        let turn = told(
+            &state,
+            &format!("Remember: my key is {secret}"),
+            "my key is \u{2022}\u{2022}\u{2022}",
+        );
+        assert!(turn.memory.is_none(), "key {case}");
     }
     let listed = super::memory::list(&state).unwrap();
     assert!(listed.items.is_empty(), "kept: {:?}", listed.items);

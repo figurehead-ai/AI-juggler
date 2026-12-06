@@ -15,7 +15,7 @@ import { useEffect, useState, type JSX, type SVGProps } from "react";
 import { BotRows, BotRowsPaged } from "./BotRows";
 import { BotWrittenText, useWrong } from "./BotWritten";
 import { BotFailedAnswer, BotGeneralAnswer } from "./BotAnswerParts";
-import { BotMemoryEcho } from "./BotMemoryParts";
+import { BotMemoryEcho, BotMemoryKept } from "./BotMemoryParts";
 import { BotActions, BotStatusLine, BotWorkingLine } from "./BotStatus";
 import { RefChipsSent } from "./BotRefChip";
 import { BotJobRow, JOB } from "./BotJob";
@@ -240,6 +240,7 @@ function ThreeRows({ turn, now, latest, find, onWatch }: { turn: BotTurnInfo; no
       ) : (
         <Response turn={turn} now={now} latest={latest} find={find} onWatch={onWatch} said={wrong.said} onUndo={() => void wrong.mark(false)} />
       )}
+      <BotMemoryKept turn={turn} />
       <BotStatusLine turn={turn} now={now} latest={latest} wrong={wrong} />
       {offersJob ? <BotJobRow turn={turn} latest={latest} /> : <CardOrActions turn={turn} latest={latest} said={wrong.said} onWatch={onWatch} />}
     </div>

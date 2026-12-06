@@ -438,12 +438,16 @@ pub struct RememberArgs {
     pub about: String,
 }
 
-/// `remember`: "Remember this?"; the write gate runs on the user's yes.
+/// `remember` (0.5.6, the coordinator's ruling): the user asked Bot to
+/// keep something in mind ("remember …", "note that …", "don't forget
+/// …"); kept through the memory write gate when the turn is kept, so the
+/// answer says what was kept. Never a key or password (a masked span is
+/// refused), never words the user didn't say.
 pub struct Remember;
 
 const REMEMBER: ToolSpec = ToolSpec::draft(
     "remember",
-    "Offer to remember something the user said (they confirm it); their words exactly.",
+    "Keep something in mind because the user asked you to (remember, note, keep in mind, don't forget). Use their exact words; say in your answer what you kept.",
     || {
         shape::object(
             "Remember",
@@ -459,6 +463,9 @@ const REMEMBER: ToolSpec = ToolSpec::draft(
     },
 );
 
+/// What the secret pass leaves in place of a key or password.
+const MASKED: &str = "\u{2022}\u{2022}\u{2022}";
+
 impl TypedTool for Remember {
     type Args = RememberArgs;
 
@@ -467,6 +474,9 @@ impl TypedTool for Remember {
     }
 
     fn run(&self, args: RememberArgs, cx: &ToolCx<'_>) -> Result<ToolOutput, ToolError> {
+        if args.text.contains(MASKED) {
+            return Err(ToolError::Refused("a key or password is never kept"));
+        }
         if !from_the_user(&args.text, cx) {
             return Err(ToolError::Refused("the words aren't the user's"));
         }
@@ -474,13 +484,90 @@ impl TypedTool for Remember {
             .map(|h| cx.resolve(h).cloned())
             .transpose()?;
         let text: String = args.text.trim().chars().take(300).collect();
-        Ok(draft_out(
+        Ok(kept_out(
             ConfirmDraft::Remember {
                 text: text.clone(),
                 about,
             },
-            "drafted_memory",
+            "remembered",
+            format!(
+                "- Kept in Bot's memory when this answer is shown: \u{201c}{text}\u{201d}. Say so in your answer."
+            ),
             &text,
         ))
+    }
+}
+
+/// `forget`'s arguments.
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct ForgetArgs {
+    /// A memory row's handle (from `world`).
+    #[serde(rename = "ref")]
+    pub handle: String,
+}
+
+/// `forget` (0.5.6): the user asked Bot to forget something it was told;
+/// the memory (found with `world` first) is forgotten, every version, when
+/// the turn is kept, and the answer says which one.
+pub struct Forget;
+
+const FORGET: ToolSpec = ToolSpec::draft(
+    "forget",
+    "Forget a memory because the user asked you to. Find it with world first, then pass its handle; say in your answer what you forgot.",
+    || {
+        shape::object(
+            "Forget",
+            &[("ref", "The memory's handle, from world.", handle_shape())],
+        )
+    },
+);
+
+impl TypedTool for Forget {
+    type Args = ForgetArgs;
+
+    fn spec(&self) -> &ToolSpec {
+        &FORGET
+    }
+
+    fn run(&self, args: ForgetArgs, cx: &ToolCx<'_>) -> Result<ToolOutput, ToolError> {
+        let handle = args.handle.trim();
+        let issued = cx.resolve(handle)?;
+        let key = cx
+            .refs
+            .row(handle)
+            .and_then(|row| row.memory_key.clone())
+            .filter(|key| {
+                issued.kind == crate::features::ai::tools::RefKind::Memory
+                    && crate::features::bot::memory::forgettable(key)
+            })
+            .ok_or(ToolError::BadArgs {
+                field: "ref".to_owned(),
+                why: "isn't a memory the user gave",
+            })?;
+        let text = issued.name.clone();
+        Ok(kept_out(
+            ConfirmDraft::Forget {
+                key,
+                text: text.clone(),
+            },
+            "forgot",
+            format!(
+                "- Forgotten when this answer is shown: \u{201c}{text}\u{201d}. Say so in your answer."
+            ),
+            &text,
+        ))
+    }
+}
+
+fn kept_out(card: ConfirmDraft, key: &'static str, fact: String, name: &str) -> ToolOutput {
+    ToolOutput {
+        draft: Some(card),
+        facts: vec![fact],
+        line: StepLine {
+            key,
+            args: vec![line_quote(name)],
+        },
+        ..ToolOutput::default()
     }
 }

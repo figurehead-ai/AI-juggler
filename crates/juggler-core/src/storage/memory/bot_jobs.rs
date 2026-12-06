@@ -17,6 +17,7 @@
 
 use rusqlite::{Connection, OptionalExtension, Row, params};
 
+use super::secure::SecureHold;
 use crate::error::CoreError;
 
 /// V59: `bot_jobs` and `bot_job_steps` (ADR-0040 §6.1); safe to run again.
@@ -247,7 +248,11 @@ impl crate::storage::Storage {
     }
 }
 
-/// The `bot_jobs` and `bot_job_steps` repository.
+/// The `bot_jobs` and `bot_job_steps` repository. 0.5.6: every question is
+/// a run and its goal, arguments and summaries are the user's words, so
+/// every write runs inside a `SecureHold` as the memory store's do: a
+/// row a later update or a forget replaces is freed zeroed, never left in
+/// the file for a forget to miss.
 pub struct BotJobsRepo<'a> {
     conn: &'a Connection,
 }
@@ -313,6 +318,7 @@ impl<'a> BotJobsRepo<'a> {
     ///
     /// A constraint (an unknown topic or turn, a bad kind); storage.
     pub fn insert(&self, job: &NewBotJob<'_>) -> Result<(), CoreError> {
+        let _hold = SecureHold::on(self.conn)?;
         self.conn.execute(
             "INSERT INTO bot_jobs (id, kind, parent_id, conversation_id, turn_id, state, goal, refs,
                 model, budget, created_ms, updated_ms)
@@ -357,6 +363,7 @@ impl<'a> BotJobsRepo<'a> {
     ///
     /// A scratchpad over 8 KB; storage.
     pub fn progress(&self, id: &str, now: &BotJobProgress<'_>) -> Result<bool, CoreError> {
+        let _hold = SecureHold::on(self.conn)?;
         Ok(self.conn.execute(
             "UPDATE bot_jobs SET state = ?2, issued = ?3, scratchpad = ?4, used_steps = ?5,
                 used_tools = ?6, used_tokens = ?7, used_ms = ?8, records_checked = ?9,
@@ -384,6 +391,7 @@ impl<'a> BotJobsRepo<'a> {
     ///
     /// An unknown turn; storage.
     pub fn set_turn(&self, id: &str, turn_id: &str) -> Result<(), CoreError> {
+        let _hold = SecureHold::on(self.conn)?;
         self.conn.execute(
             "UPDATE bot_jobs SET turn_id = ?2 WHERE id = ?1",
             params![id, turn_id],
@@ -397,6 +405,7 @@ impl<'a> BotJobsRepo<'a> {
     ///
     /// Storage.
     pub fn set_schedule(&self, id: &str, schedule_id: &str) -> Result<(), CoreError> {
+        let _hold = SecureHold::on(self.conn)?;
         self.conn.execute(
             "UPDATE bot_jobs SET schedule_id = ?2 WHERE id = ?1",
             params![id, schedule_id],
@@ -411,6 +420,7 @@ impl<'a> BotJobsRepo<'a> {
     ///
     /// Storage.
     pub fn set_state(&self, id: &str, state: &str, now_ms: i64) -> Result<bool, CoreError> {
+        let _hold = SecureHold::on(self.conn)?;
         Ok(self.conn.execute(
             "UPDATE bot_jobs SET state = ?2, updated_ms = ?3
              WHERE id = ?1 AND state IN ('queued', 'running', 'paused')",
@@ -433,6 +443,7 @@ impl<'a> BotJobsRepo<'a> {
         result: Option<&str>,
         now_ms: i64,
     ) -> Result<(), CoreError> {
+        let _hold = SecureHold::on(self.conn)?;
         let tx = crate::storage::write_transaction(self.conn)?;
         tx.execute(
             "UPDATE bot_jobs SET state = ?2, outcome = ?3, result = ?4, scratchpad = '[]',
@@ -455,6 +466,7 @@ impl<'a> BotJobsRepo<'a> {
     /// The job is full, a step already holds its place, a field is over
     /// its size; storage.
     pub fn append_step(&self, step: &BotStepRow) -> Result<(), CoreError> {
+        let _hold = SecureHold::on(self.conn)?;
         if step.seq < 1 || step.seq > i64::from(STEPS_MAX) {
             return Err(CoreError::Validation {
                 subject: "bot step",
@@ -547,6 +559,7 @@ impl<'a> BotJobsRepo<'a> {
     ///
     /// Storage.
     pub fn interrupt_foreground(&self, now_ms: i64) -> Result<usize, CoreError> {
+        let _hold = SecureHold::on(self.conn)?;
         let tx = crate::storage::write_transaction(self.conn)?;
         tx.execute(
             "UPDATE bot_job_steps SET summary = NULL
@@ -571,6 +584,7 @@ impl<'a> BotJobsRepo<'a> {
     ///
     /// Storage.
     pub fn prune_background(&self, keep: usize) -> Result<usize, CoreError> {
+        let _hold = SecureHold::on(self.conn)?;
         let keep = i64::try_from(keep).unwrap_or(i64::MAX);
         Ok(self.conn.execute(
             "DELETE FROM bot_jobs WHERE id IN (
@@ -587,6 +601,7 @@ impl<'a> BotJobsRepo<'a> {
     ///
     /// Storage.
     pub fn delete_with_agent_words(&self) -> Result<usize, CoreError> {
+        let _hold = SecureHold::on(self.conn)?;
         Ok(self
             .conn
             .execute("DELETE FROM bot_jobs WHERE has_agent_words = 1", [])?)
@@ -600,10 +615,7 @@ impl<'a> BotJobsRepo<'a> {
     ///
     /// Storage.
     pub fn forget(&self, ids: &[&str]) -> Result<usize, CoreError> {
-        let tx = crate::storage::write_transaction(self.conn)?;
-        let n = forget_in(&tx, ids)?;
-        tx.commit()?;
-        Ok(n)
+        super::secure::forget_held(self.conn, ids, forget_in)
     }
 }
 

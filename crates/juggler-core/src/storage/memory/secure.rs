@@ -78,6 +78,20 @@ impl Drop for SecureHold<'_> {
 /// the file is then marked, and the next write of the store or the log on
 /// it, or [`retry_pending_fold`], folds it again. An in-memory database
 /// has no WAL: `true`.
+/// A store's Forget: `forget_in` over `ids` in one write transaction inside
+/// a [`SecureHold`] (the freed bytes zeroed). How many rows it changed.
+pub(super) fn forget_held(
+    conn: &Connection,
+    ids: &[&str],
+    forget_in: fn(&Connection, &[&str]) -> rusqlite::Result<usize>,
+) -> Result<usize, crate::error::CoreError> {
+    let _hold = SecureHold::on(conn)?;
+    let tx = crate::storage::write_transaction(conn)?;
+    let n = forget_in(&tx, ids)?;
+    tx.commit()?;
+    Ok(n)
+}
+
 pub(super) fn fold_wal(conn: &Connection) -> rusqlite::Result<bool> {
     let folded = conn
         .query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |row| {

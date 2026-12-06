@@ -138,6 +138,15 @@ pub fn names_alias(world: &World, text: &str) -> bool {
 }
 
 /// What "Remember …" keeps, before it is written.
+/// The key `words` would be kept under (an alias's, the focus, or a
+/// note's), before anything is written: a turn names its memory when it is
+/// kept, never by rewriting it after (a rewritten row's old bytes would
+/// outlive a forget in the file's free space).
+#[must_use]
+pub fn key_for(world: &World, words: &str) -> String {
+    record_for(world, words, "", world.now_ms).subject_key
+}
+
 fn record_for(world: &World, words: &str, turn: &str, now_ms: i64) -> NewRecord {
     let base = |kind: Kind,
                 key: String,
@@ -465,6 +474,12 @@ pub fn list(state: &Arc<AppState>) -> AppResult<BotMemoriesInfo> {
 /// (`feed:`, AJ-E3713: the user's own preference, kept from Home's feed).
 const FORGETTABLE: &[&str] = &["alias:", "focus:", "note:", "feed:"];
 
+/// Whether `key` is a memory the user stated (Forget's own rule).
+#[must_use]
+pub fn forgettable(key: &str) -> bool {
+    FORGETTABLE.iter().any(|prefix| key.starts_with(prefix))
+}
+
 /// Forgets one memory, every version of it (ADR-0037 §1.5), through the
 /// store's one forget.
 ///
@@ -472,7 +487,7 @@ const FORGETTABLE: &[&str] = &["alias:", "focus:", "note:", "feed:"];
 ///
 /// Not a memory the user stated; the store's refusal; storage.
 pub fn forget(state: &Arc<AppState>, key: &str) -> AppResult<()> {
-    if !FORGETTABLE.iter().any(|prefix| key.starts_with(prefix)) {
+    if !forgettable(key) {
         return Err(AppError::Validation {
             subject: "memory",
             message: "not_a_memory".to_owned(),

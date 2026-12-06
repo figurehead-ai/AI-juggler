@@ -85,6 +85,8 @@ ALLOWED = (
     "crate::features::reports::prefs::check",
     # 0.5.5 J22's follow-up: `status_read`'s closed list of areas.
     "crate::features::bot::status::AREAS",
+    # 0.5.6: `forget`'s rule of which memories are the user's (a key test).
+    "crate::features::bot::memory::forgettable",
 )
 READER_ALLOWED = ALLOWED + (
     "crate::state::AppState",

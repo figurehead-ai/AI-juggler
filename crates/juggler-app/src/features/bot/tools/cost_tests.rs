@@ -207,7 +207,7 @@ fn each_read_tools_cost_in_rows_read_on_the_5000_event_fixture() {
         ("machine_status", json!({})),
         ("clock_env", json!({})),
         ("session_turns", json!({ "ref": session_handle, "last": 5 })),
-        ("world", json!({ "action": "recall", "words": "web" })),
+        ("world", json!({ "words": "web" })),
         ("records", json!({ "action": "count", "kind": "sessions" })),
         ("about_bot", json!({ "topic": "all" })),
         ("memory_recall", json!({})),

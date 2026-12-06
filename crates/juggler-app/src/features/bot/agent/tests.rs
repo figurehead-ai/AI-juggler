@@ -485,7 +485,7 @@ proptest::proptest! {
                 5 => ScriptStep::calls(&[
                     ("records", serde_json::json!({"action": "find", "words": format!("a{i}")})),
                     ("records", serde_json::json!({"action": "history"})),
-                    ("world", serde_json::json!({"action": "recall", "words": "web"})),
+                    ("world", serde_json::json!({"words": "web"})),
                 ]),
                 6 => ScriptStep::call("note", serde_json::json!({"text": format!("n{i}"), "refs": []})),
                 7 => web_asks(),

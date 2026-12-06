@@ -566,11 +566,7 @@ impl BotReportsRepo<'_> {
     ///
     /// Storage.
     pub fn forget(&self, ids: &[&str]) -> Result<usize, CoreError> {
-        let _hold = SecureHold::on(self.conn)?;
-        let tx = crate::storage::write_transaction(self.conn)?;
-        let n = forget_in(&tx, ids)?;
-        tx.commit()?;
-        Ok(n)
+        super::secure::forget_held(self.conn, ids, forget_in)
     }
 }
 
