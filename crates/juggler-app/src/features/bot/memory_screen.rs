@@ -15,15 +15,19 @@
 //! when an item moved between tiers isn't recorded (the idle pass changes
 //! the tier in place), so the screen says how it moves, not when it did.
 
+use std::sync::Arc;
+
 use juggler_core::storage::Storage;
 use juggler_core::storage::memory::screen::{ItemRow, ScreenFilter, ScreenTier, Source};
-use juggler_core::storage::memory::{Kind, Record};
+use juggler_core::storage::memory::{Actor, Kind, Record};
 use serde::Serialize;
 
 use super::dto::BotMemoryInfo;
 use super::memory_map::BotMemoryMapInfo;
 use crate::error::{AppError, AppResult};
+use crate::features::ai::memory::memory_error;
 use crate::paging::{Page, PageRequest, SortKey};
+use crate::state::AppState;
 
 /// Rows in a page unless asked (the mock: "Show 20 more").
 pub const PAGE: usize = 20;
@@ -211,9 +215,7 @@ pub fn filter_of<'a>(
 
 fn is_told(record: &Record) -> bool {
     matches!(record.kind, Kind::Preference | Kind::Note)
-        && super::memory::FORGETTABLE
-            .iter()
-            .any(|prefix| record.subject_key.starts_with(prefix))
+        && super::memory::forgettable(&record.subject_key)
 }
 
 /// A stored row as the list shows it; `None` when what it points at is
@@ -513,6 +515,79 @@ pub fn detail(
         versions,
         map,
     }))
+}
+
+/// What Forget everything forgot.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, ts_rs::TS)]
+#[ts(export, export_to = "../../../ui/src/types/generated/")]
+pub struct BotForgotAllInfo {
+    /// What the user told Bot.
+    pub told: u32,
+    /// What Bot noticed.
+    pub noticed: u32,
+}
+
+/// The memories forgotten a page at a time (one transaction and one index
+/// rebuild per page, never one per record).
+const FORGET_PAGE: u32 = 200;
+
+/// Forget everything (the memory screen's footer): every memory the user
+/// told Bot (names, what matters, notes, the feed's More or Less like
+/// this; [`super::memory::forgettable`]) and everything Bot noticed,
+/// through the store's one forget, the world model's nodes with them; then
+/// learning's own forget clears the observations they came from
+/// ([`crate::features::learning::forget_learned`]), and the staged backup
+/// is dropped, as every forget drops it. The conversation, watches,
+/// sessions and tasks stay.
+///
+/// # Errors
+///
+/// Storage failures (each page is all or nothing).
+pub fn forget_everything(state: &Arc<AppState>) -> AppResult<BotForgotAllInfo> {
+    let storage = crate::commands::lock_storage_arc(state)?;
+    let now = crate::commands::now_millis();
+    let store = storage.memory();
+    let mut out = BotForgotAllInfo::default();
+    for kind in [Kind::Preference, Kind::Note, Kind::Observed] {
+        let told = kind != Kind::Observed;
+        let mut after: Option<(i64, String)> = None;
+        loop {
+            let page = store
+                .current_of_kind(
+                    kind,
+                    after.as_ref().map(|(at, id)| (*at, id.as_str())),
+                    FORGET_PAGE,
+                )
+                .map_err(memory_error)?;
+            let Some(last) = page.last() else {
+                break;
+            };
+            after = Some((last.created_ms, last.id.clone()));
+            let keys: Vec<&str> = page
+                .iter()
+                .map(|r| r.subject_key.as_str())
+                .filter(|key| !told || super::memory::forgettable(key))
+                .collect();
+            if !keys.is_empty() {
+                let forgotten = store
+                    .forget_many_with_world(&keys, &Actor::User, now, state.world.graph())
+                    .map_err(memory_error)?;
+                let n = u32::try_from(forgotten.subjects).unwrap_or(u32::MAX);
+                if told {
+                    out.told += n;
+                } else {
+                    out.noticed += n;
+                }
+            }
+            if page.len() < usize::try_from(FORGET_PAGE).unwrap_or(usize::MAX) {
+                break;
+            }
+        }
+    }
+    let noticed = crate::features::learning::forget_learned(&storage, now)?;
+    out.noticed += u32::try_from(noticed).unwrap_or(u32::MAX);
+    crate::backup::drop_staged(&storage, &state.data_dir)?;
+    Ok(out)
 }
 
 #[cfg(test)]

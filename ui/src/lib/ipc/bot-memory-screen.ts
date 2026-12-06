@@ -75,7 +75,7 @@ export async function memorySummary(): Promise<BotMemorySummaryInfo> {
 export async function memoryPage(filter: MemoryFilter, page: PageRequest): Promise<Page<BotMemoryItemInfo>> {
   if (!hasLiveBackend()) return pageOf(previewItems().filter((i) => matches(i, filter)), page);
   const words = filter.words.trim();
-  return call("bot_memory_page", { tier: filter.tier, source: filter.source, words: words === "" ? null : words, page });
+  return call("bot_memory_page", { tier: filter.tier, origin: filter.source, words: words === "" ? null : words, page });
 }
 
 /** One item opened (`key`: its node key, or a memory's own key from a
@@ -93,7 +93,7 @@ export async function memoryDetail(key: string): Promise<BotMemoryDetailInfo | n
 /** The map around `focus` ("": the item Bot used last). */
 export async function worldNeighbourhood(focus: string, hops: number, perHop: number): Promise<BotMemoryMapInfo> {
   if (!hasLiveBackend()) return window.__AIJ_BOT__?.memoryMap ?? EMPTY_MAP;
-  return call("world_neighbourhood", { focus, hops, perHop });
+  return call("bot_world_neighbourhood", { focus, hops, perHop });
 }
 
 export async function dreamLogPage(changes: boolean, page: PageRequest): Promise<Page<BotDreamInfo>> {
@@ -101,7 +101,7 @@ export async function dreamLogPage(changes: boolean, page: PageRequest): Promise
     const dreams = (window.__AIJ_BOT__?.dreams ?? []).filter((d) => !changes || d.promoted + d.decayed + d.archived + d.folded + d.merged + d.proposed + d.pruned > 0);
     return pageOf(dreams, page);
   }
-  return call("dream_log_page", { changes, page });
+  return call("bot_dream_log_page", { changes, page });
 }
 
 /** Forget everything (the sheet asked first). */

@@ -7,9 +7,10 @@
 use std::sync::Arc;
 
 use super::dream_log::{self, BotDreamInfo};
-use super::memory::BotForgotAllInfo;
 use super::memory_map::{self, BotMemoryMapInfo, Namer};
-use super::memory_screen::{self, BotMemoryDetailInfo, BotMemoryItemInfo, BotMemorySummaryInfo};
+use super::memory_screen::{
+    self, BotForgotAllInfo, BotMemoryDetailInfo, BotMemoryItemInfo, BotMemorySummaryInfo,
+};
 use crate::error::{AppError, AppResult};
 use crate::paging::{Page, PageRequest};
 use crate::state::AppState;
@@ -83,7 +84,7 @@ pub async fn bot_memory_summary(
 }
 
 /// One page of what Bot keeps, newest use first: one tier (`short`,
-/// `mid`, `long`, `away`) or all, one source (`told`, `noticed`, `asked`,
+/// `mid`, `long`, `away`) or all, one origin (where it came from: `told`, `noticed`, `asked`,
 /// `facts`) or all, the words an item holds.
 ///
 /// # Errors
@@ -93,13 +94,13 @@ pub async fn bot_memory_summary(
 pub async fn bot_memory_page(
     state: tauri::State<'_, Arc<AppState>>,
     tier: Option<String>,
-    source: Option<String>,
+    origin: Option<String>,
     words: Option<String>,
     page: PageRequest,
 ) -> AppResult<Page<BotMemoryItemInfo>> {
     crate::ipc::blocking(state.inner(), "Bot memory", move |state| {
         let filter =
-            memory_screen::filter_of(tier.as_deref(), source.as_deref(), words.as_deref())?;
+            memory_screen::filter_of(tier.as_deref(), origin.as_deref(), words.as_deref())?;
         let storage = crate::commands::lock_storage_arc(state)?;
         memory_screen::page(&storage, &filter, &page)
     })
@@ -138,7 +139,7 @@ pub async fn bot_memory_detail(
 ///
 /// Storage failures.
 #[tauri::command]
-pub async fn world_neighbourhood(
+pub async fn bot_world_neighbourhood(
     state: tauri::State<'_, Arc<AppState>>,
     focus: String,
     hops: Option<u32>,
@@ -157,7 +158,7 @@ pub async fn world_neighbourhood(
 ///
 /// A cursor this app didn't make; storage failures.
 #[tauri::command]
-pub async fn dream_log_page(
+pub async fn bot_dream_log_page(
     state: tauri::State<'_, Arc<AppState>>,
     changes: bool,
     page: PageRequest,
@@ -169,11 +170,11 @@ pub async fn dream_log_page(
     .await
 }
 
-/// Forget everything (see [`super::memory::forget_everything`]).
+/// Forget everything (see [`super::memory_screen::forget_everything`]).
 ///
 /// # Errors
 ///
-/// As [`super::memory::forget_everything`].
+/// As [`super::memory_screen::forget_everything`].
 #[tauri::command]
 pub async fn bot_memory_forget_all(
     state: tauri::State<'_, Arc<AppState>>,
@@ -181,7 +182,7 @@ pub async fn bot_memory_forget_all(
     crate::ipc::blocking(
         state.inner(),
         "Bot memory",
-        super::memory::forget_everything,
+        super::memory_screen::forget_everything,
     )
     .await
 }

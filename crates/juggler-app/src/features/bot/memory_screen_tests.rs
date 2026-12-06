@@ -16,14 +16,10 @@ use crate::features::bot::world::World;
 use crate::features::bot::world::tests_support::row;
 use crate::state::AppState;
 
-/// 2026-11-19 12:00 UTC.
-const NOW: i64 = 1_795_521_600_000;
+use crate::test_support::temp_state as state;
 
-fn state() -> (tempfile::TempDir, Arc<AppState>) {
-    let dir = tempfile::tempdir().unwrap();
-    let data = dir.path().to_path_buf();
-    (dir, crate::test_support::bare_state(data))
-}
+/// The world's clock: 2026-11-19, noon UTC.
+const NOW: i64 = 1_795_521_600_000;
 
 /// Generic names only.
 fn world() -> World {
@@ -185,7 +181,7 @@ fn forget_everything_empties_the_tiles() {
     let (_dir, state) = state();
     remember(&state, "call web the payments agent");
     remember(&state, "shop matters most");
-    let done = super::super::memory::forget_everything(&state).unwrap();
+    let done = forget_everything(&state).unwrap();
     assert_eq!(done.told, 2);
     let storage = state.storage.lock().unwrap();
     let counts = summary(&storage).unwrap();

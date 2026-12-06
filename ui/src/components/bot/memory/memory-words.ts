@@ -3,6 +3,7 @@
  * tests and the gallery read them).
  */
 import type { MemorySource, MemoryTier } from "../../../lib/ipc/bot-memory-screen";
+import { THIS_MACHINE_IN_TEXT } from "../../../lib/machine-words";
 
 export const MEMORY = {
   lede: "What Bot keeps, where each item came from, why it’s kept and when it was last used. Facts about your sessions and usage are read fresh for each question, never stored.",
@@ -59,7 +60,7 @@ export const MEMORY = {
   forgetAllDone: (n: number) => (n === 1 ? "Forgot 1 memory." : `Forgot ${n} memories.`),
   learning: (on: boolean) => `Learning from what you do: ${on ? "on" : "off"}`,
   learningWhere: "(switch below, in What Bot noticed)",
-  privacy: "On this Mac only · never synced, never sent",
+  privacy: `On ${THIS_MACHINE_IN_TEXT} only · never synced, never sent`,
 } as const;
 
 const TIER_WORDS: Record<Exclude<MemoryTier, "away">, string> = { short: MEMORY.short, mid: MEMORY.mid, long: MEMORY.long };

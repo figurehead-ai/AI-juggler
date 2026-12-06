@@ -20,7 +20,7 @@ export function whenAt(ms: number, now: number): string {
 /** The detail's small map: the item in the middle, its neighbours round
  * it, each link's words on its line. A picture for the eye; the list
  * under it is what the keyboard and a screen reader use. */
-export function MiniMap({ map, onOpen }: { map: BotMemoryMapInfo; onOpen?: (key: string) => void }): JSX.Element {
+function MiniMap({ map, onOpen }: { map: BotMemoryMapInfo; onOpen?: (key: string) => void }): JSX.Element {
   const centre = map.nodes[0];
   const around = map.nodes.slice(1, 7);
   if (!centre || around.length === 0) return <p className="text-meta text-muted">{MEMORY.connectedNone}</p>;

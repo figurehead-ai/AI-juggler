@@ -7,6 +7,9 @@ ui/src/components/HomeFeedAway.tsx:things  # bounded: the feed items kept (at mo
 ui/src/components/NoticeMutes.tsx:list.items  # J20 A2: muted senders, set by the user one by one (dozens), Load more
 ui/src/components/SwitchGraph.tsx:trailingFailed  # bounded: one step's failed switches, in one work of a page (works page by cursor, J20 U7)
 ui/src/components/switch/MovesDoor.tsx:moves  # bounded: MoveRows' plain-array form, for a few rows a caller holds; the Moves screens pass the paged list and draw through WindowedRows (J20 U6)
+ui/src/components/bot/memory/MemoryMap.tsx:map.edges  # bounded: the links among a map's nodes (bot_world_neighbourhood: at most 60 nodes, 12 links each per step)
+ui/src/components/bot/memory/MemoryMap.tsx:map.nodes  # bounded: one map's nodes (bot_world_neighbourhood: at most 60, never the whole graph)
+ui/src/components/bot/memory/MemoryMap.tsx:shown  # bounded: Find's matches, one page of 6
 ui/src/pages/SessionsList.tsx:shown  # bounded: the plain list a page holds whole (LIST_SHOWN until Show all); the paged one draws through WindowedList
 ui/src/pages/messages/ThreadView.tsx:asks  # bounded: the asks that hold one message (one per ask); the thread's messages draw through the shared window
 ui/src/pages/pool/InspectNode.tsx:tasks.tasks  # bounded: a member's first TASKS_SHOWN tasks, one page

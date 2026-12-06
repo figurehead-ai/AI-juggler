@@ -23,7 +23,7 @@ import { DetailBody, MemoryDetail } from "./MemoryDetail";
 import { MEMORY, sourceWords, tierWords, usesWords } from "./memory-words";
 
 /** Rows a page holds (the mock: "Show 20 more"). */
-export const MEMORY_PAGE = 20;
+const MEMORY_PAGE = 20;
 
 const BUTTON = "inline-flex h-7 items-center gap-1.5 rounded-lg px-2.5 text-meta font-medium text-ink-2 outline-none hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent/60";
 
@@ -52,7 +52,7 @@ function Meta({ item, now }: { item: BotMemoryItemInfo; now: number }): JSX.Elem
 }
 
 /** One item: its words, where from, its tier; opens in place. */
-export function MemoryRow({ item, detail, now, open, current, rowKey, onToggle, onMap, onChanged }: { item: BotMemoryItemInfo; detail?: BotMemoryDetailInfo; now: number; open: boolean; current?: boolean; rowKey: string; onToggle: () => void; onMap?: (key: string) => void; onChanged: () => void }): JSX.Element {
+function MemoryRow({ item, detail, now, open, current, rowKey, onToggle, onMap, onChanged }: { item: BotMemoryItemInfo; detail?: BotMemoryDetailInfo; now: number; open: boolean; current?: boolean; rowKey: string; onToggle: () => void; onMap?: (key: string) => void; onChanged: () => void }): JSX.Element {
   const words = item.memory && item.memory.slot !== "note" ? memoryWords(item.memory, true) : <>{item.text}</>;
   const forgetNoticed = () => {
     if (item.noticed_key) void learningForget(item.noticed_key).then(onChanged);
@@ -140,7 +140,7 @@ export function MemoryList({ filter, setFilter, summary, now, door, onMap, onCha
         {findable && (
           <label className="ml-auto flex h-8 w-[220px] items-center gap-2 rounded-[10px] bg-fill px-2.5 text-meta inset-ring-1 inset-ring-hairline/75 focus-within:ring-2 focus-within:ring-accent/60">
             <IconSearch width={14} height={14} aria-hidden="true" className="text-faint" />
-            <input type="search" className="min-w-0 grow bg-transparent text-ink outline-none placeholder:text-faint" placeholder={MEMORY.find} aria-label={MEMORY.find} value={typed} onChange={(e) => setTyped(e.target.value)} data-testid="bot-memory-find" />
+            <input type="search" autoCorrect="off" autoCapitalize="off" spellCheck={false} className="min-w-0 grow bg-transparent text-ink outline-none placeholder:text-faint" placeholder={MEMORY.find} aria-label={MEMORY.find} value={typed} onChange={(e) => setTyped(e.target.value)} data-testid="bot-memory-find" />
           </label>
         )}
       </div>

@@ -50,7 +50,7 @@ function Find({ onPick }: { onPick: (key: string) => void }): JSX.Element {
     <div className="relative">
       <label className="flex h-8 w-[240px] items-center gap-2 rounded-[10px] bg-fill px-2.5 text-meta inset-ring-1 inset-ring-hairline/75 focus-within:ring-2 focus-within:ring-accent/60">
         <IconSearch width={14} height={14} aria-hidden="true" className="text-faint" />
-        <input type="search" className="min-w-0 grow bg-transparent text-ink outline-none placeholder:text-faint" placeholder="Find a node" aria-label="Find a node on the map" value={words} onChange={(e) => setWords(e.target.value)} data-testid="bot-map-find" />
+        <input type="search" autoCorrect="off" autoCapitalize="off" spellCheck={false} className="min-w-0 grow bg-transparent text-ink outline-none placeholder:text-faint" placeholder="Find a node" aria-label="Find a node on the map" value={words} onChange={(e) => setWords(e.target.value)} data-testid="bot-map-find" />
       </label>
       {shown.length > 0 && (
         <ul className="absolute top-9 right-0 z-40 flex w-[320px] flex-col rounded-[14px] bg-overlay p-1 shadow-card inset-ring-1 inset-ring-hairline/75" aria-label="Found">

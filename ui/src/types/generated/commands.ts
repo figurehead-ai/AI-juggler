@@ -462,6 +462,8 @@ export interface Commands {
   bot_clear: { args: Record<string, never>; result: number };
   /** Read features::bot::commands::bot_count */
   bot_count: { args: Record<string, never>; result: BotCountInfo };
+  /** Read features::bot::memory_commands::bot_dream_log_page */
+  bot_dream_log_page: { args: { changes: boolean; page: PageRequest }; result: Page<BotDreamInfo> };
   /** Read features::bot::commands::bot_find */
   bot_find: { args: { words: string }; result: BotFoundInfo[] };
   /** Write features::bot::commands::bot_forget */
@@ -479,7 +481,7 @@ export interface Commands {
   /** Write features::bot::memory_commands::bot_memory_forget_all */
   bot_memory_forget_all: { args: Record<string, never>; result: BotForgotAllInfo };
   /** Read features::bot::memory_commands::bot_memory_page */
-  bot_memory_page: { args: { tier?: string | null; source?: string | null; words?: string | null; page: PageRequest }; result: Page<BotMemoryItemInfo> };
+  bot_memory_page: { args: { tier?: string | null; origin?: string | null; words?: string | null; page: PageRequest }; result: Page<BotMemoryItemInfo> };
   /** Read features::bot::memory_commands::bot_memory_summary */
   bot_memory_summary: { args: Record<string, never>; result: BotMemorySummaryInfo };
   /** Read features::bot::mention::bot_mention */
@@ -498,6 +500,8 @@ export interface Commands {
   bot_stop: { args: { ask: string }; result: boolean };
   /** Read features::bot::commands::bot_topic_usage */
   bot_topic_usage: { args: Record<string, never>; result: BotTopicUsageInfo };
+  /** Read features::bot::memory_commands::bot_world_neighbourhood */
+  bot_world_neighbourhood: { args: { focus: string; hops?: number | null; perHop?: number | null }; result: BotMemoryMapInfo };
   /** Write features::bot::commands::bot_wrong */
   bot_wrong: { args: { turn: string; wrong?: boolean | null }; result: void };
   /** Read features::budgets::commands::budgets_list */
@@ -622,8 +626,6 @@ export interface Commands {
   desktop_launch: { args: { accountId: string }; result: DesktopLaunchInfo };
   /** Write features::digest::wrong::digest_line_wrong */
   digest_line_wrong: { args: { digest: string; session: string; line: string; wrong?: boolean | null }; result: void };
-  /** Read features::bot::memory_commands::dream_log_page */
-  dream_log_page: { args: { changes: boolean; page: PageRequest }; result: Page<BotDreamInfo> };
   /** Read manage::editor_choices */
   editor_choices: { args: Record<string, never>; result: EditorChoicesInfo };
   /** Write manage::editor_set */
@@ -1538,6 +1540,4 @@ export interface Commands {
   worktree_removal_preview: { args: { path: string }; result: WorktreeRemovalInfo };
   /** Write worktree::worktree_remove */
   worktree_remove: { args: { path: string; confirm?: string | null }; result: void };
-  /** Read features::bot::memory_commands::world_neighbourhood */
-  world_neighbourhood: { args: { focus: string; hops?: number | null; perHop?: number | null }; result: BotMemoryMapInfo };
 }

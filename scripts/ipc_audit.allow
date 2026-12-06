@@ -32,6 +32,8 @@ unbounded bot_ask  # bounded: one turn, at most 8 rows (ADR-0034 §6.2) and the 
 unbounded feed_leans  # bounded: at most 200 (the store's one read), one per kind of event, App and project a reader leaned (AJ-E3713)
 unbounded bot_find  # bounded: at most 500 turn ids (FIND_MAX), the find bar's matches
 unbounded bot_memories  # bounded: at most 200 stated memories a kind (LISTED), the user's own words
+unbounded bot_memory_detail  # bounded: one item's last 3 uses (USES_SHOWN), its versions (at most the store's twenty) and 6 neighbours (DETAIL_NEIGHBOURS)
+unbounded bot_world_neighbourhood  # bounded: at most 60 nodes (NODES_MAX), 12 links a node a step, 3 steps; never the whole graph (0.5.6)
 unbounded bot_page  # bounded: a Page of turns (PageRequest, 20 unless asked, at most 50 as storage reads them) and the topics that begin within it
 unbounded ai_broker_status  # bounded: at most 20 waiters listed (WAITING_SHOWN, the rest a count) and at most two paused lanes (AJ-E3835)
 unbounded bot_jobs_live  # bounded: at most 20 live background jobs (job_list::LIVE_LISTED), each one started by the user's Start
@@ -306,6 +308,7 @@ unbounded conversations_find  # bounded: at most 500 lines a call (find::HITS_MA
 unbounded reply_caps  # bounded: one session's caps; its `/` list at most 200 commands a folder, four folders (claude_commands::PER_FOLDER) (AJ-E3403)
 unbounded reply_files  # bounded: at most 30 files (files::HITS_MAX) (AJ-E3403)
 # 0.5.5 J20: a `Page` command some UI caller reads only the first page of, and why one page is all it shows.
+first-page bot_memory_page  # the memory map's Find shows the 6 best matches; typing narrows it (the list itself pages on)
 first-page bot_mention  # the ＠ picker shows one page of at most 8 lines; typing narrows it ("N more: type to find them", the pickers rule)
 first-page notifications_mutes  # a pool's inspector counts the mutes in one page of 200; the list itself pages (NoticeMutes)
 first-page notifications_page  # the notice openers find a need in the one shared page of 200 needs (A1, A3)

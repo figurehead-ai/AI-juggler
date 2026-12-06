@@ -476,11 +476,11 @@ pub const NOT_SERVED: &[(&str, &str)] = &[
         "one memory opened: the user's own words and questions (ADR-0037 §9, as bot_memories); the real window walks it",
     ),
     (
-        "features::bot::memory_commands::world_neighbourhood",
+        "features::bot::memory_commands::bot_world_neighbourhood",
         "the map of Bot's world model names the user's memories and records (ADR-0037 §9, as bot_memories); the real window walks it",
     ),
     (
-        "features::bot::memory_commands::dream_log_page",
+        "features::bot::memory_commands::bot_dream_log_page",
         "the memory upkeep log lists the memories it put away (ADR-0037 §9, as bot_memories); the real window walks it",
     ),
     (
