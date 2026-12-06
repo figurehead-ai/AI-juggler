@@ -556,3 +556,35 @@ The design in `docs/research/bot-capability-context.md`, verified by the coordin
 6. **How an answer shows its records.** As linked rows under its words: the first five, then "Show all N", then 20 at a time. No numbered chips.
 7. **Apple's helper** retries a generation that could not complete into valid output once with sampling (temperature 0.7, fixed seed) before it reports a failure, and says the engine's own reason when it fails.
 8. **The gate** is the maintainer's own questions and the real-model set, asked through the loop on the real Mac and read by hand, also with the screen set to Bot reports. How long an answer takes is part of the gate.
+
+## Amendment (2026-12-06): the Check step, retrieval-only sections, and where the question's words may be read (0.5.6)
+
+**Why:** the gate on Apple's on-device model (runs 39 to 59) and the real-install check on the maintainer's own data (2026-12-06) showed answers that were true but not what a colleague would say, a classifier that had come back in as "what needs you", and failures that only real data brings out. The coordinator's rulings of 2026-12-05 and 2026-12-06, recorded here. Gate notes: `0.5.6-apple-gate.md`; the real-install evidence: `0.5.6-real-install-check.md` (side notes, not in the repo: they hold real names).
+
+1. **The Check step sends back, it doesn't rewrite.** An answer's accuracy checks (numbers, names, counts held to rows, claims about acting or memory) and its tone checks (a hedge, a recited zero, a question asked back and then answered, the third person, a narrated plan, an opener before the answer) each send the draft back once, quoting it, with the reason. Code edits only punctuation and spacing, the pronoun normaliser, and presentation: a list is shown as its lead sentence with its records as rows, and fields pasted from a record's line are removed.
+2. **B and C.** A lone disclaimer of acting is left out while no tool acts (Bot can't act yet). The tone checks are off on the forced last step. Never nothing when a checked answer exists:
+   - a send-back that fails, an engine failure on the retry, or a budget that runs out shows the first draft, checked with the tone checks off;
+   - with no first draft that passed, the second is shown if it passes the same check and says more than a hedge.
+
+   In that fallback only, an opener of six words or fewer ("I …:", "Here …:", no number or quote) is dropped. A list's lead is cut only where every item is a row shown under it.
+3. **Retrieval, never a classifier.** What needs the user is a smart-context section like any other (`bot/seed.rs`):
+   - **When it comes in:** when its label (which lives with its data, `tools/count.rs` `NEEDS_SECTION`) matches the question's words, or when `here` ranks it first (asked from Home, or about one of its records).
+   - **What it gives:** each item comes with its handle. Handles given this way count as records checked only once a tool reads them.
+   - **What Bot looked at** shows the section and why it came in, and so does the model's line ("(why: asked from Home)"). Without it, Apple's greedy step asked "what needs me" back or pasted the counts line (gate runs 57 and 58).
+   - **When retrieval misses,** the model still has `records(state: needs_you)`.
+
+   Bot's own topics (memory, reports, model) use the same path. Removed: `asks_what_needs`, the unnamed-session check, `kinds_checked` and the question-kind block in `bot/check.rs`, `speaks_within` and `may_cite`. No check or path is chosen by the question's words.
+4. **Where the question's words may be read.** `bot/question.rs` (`read`, `asks_list`, `asks_count`, `kinds_of`) and `bot/search.rs` (`asks_for_records`) parse a tool's own query and ⌘K's search. They stay inside the tools, the count engine, the usage tool, search and the look-up those share. Elsewhere the app takes from a question only:
+   - its language,
+   - the words after a post's quote,
+   - the user's aliases.
+
+   Bot's loop (`bot/agent/`) reads none of it. `bot/router_boundary_tests.rs` enforces this. Open: `asked::line` ("Asked about:") still adds a goal line from the question's words; it is context, not a path, and is the next to go.
+5. **What the real data showed (fixed in 0.5.6):**
+   - **`here` fills its share.** It is core: the Pools screen's 50 named pools overflowed Apple's 150-token share, and the goal repeated every chip, so the run ended before its first step. `here` now gives each visible record one line and fills only its share, saying the rest as "and N more". A record with no name is counted, not listed. The goal no longer lists a record `here` names.
+   - **`remember` never keeps a question.** On an English message with no words asking to keep something ("keep in mind", "note that", "remember", …), it refuses text that holds every word of the message, and the refusal tells the model to answer instead. The model had kept "what needs me". A message that asks to keep something, or one in another language, keeps working as before: Apple passes the whole sentence, and a first version that refused every whole message broke every real request (gate runs 55 and 56).
+   - **Counts are held to the right number.** Rows an answer cites that already hold its count stand alone (a find's extra row is not added). A number equal to a total in the counts line ("accounts 13") is a code count, not a row count.
+6. **Measured, not tuned** (the time-box). On Apple's model with the maintainer's data:
+   - **Latency:** the first step takes 3–6 s and most answers 4–9 s; one send-back brings it to 12–15 s; "what needs me" takes 7–13 s.
+   - **Remaining tone misses:** listed in the 0.5.6 release notes.
+   - **Fragile tool choice:** Apple's greedy first step is sensitive to small context changes in which tool it picks. On the real data it tries `remember` on "what needs me" (refused, about 3 s). The fixed tool set and the tools' own refusals carry this; a prompt change is not the fix.
