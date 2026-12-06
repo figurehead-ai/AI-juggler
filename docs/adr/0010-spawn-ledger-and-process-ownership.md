@@ -129,3 +129,13 @@ main session logs it as a D-number.
   `tier_tests::a_group_is_the_sessions_only_when_its_own_helper_leads_it`;
   the dry run says "Its session started it in a group of its own: only
   after a crash (the second rule)".
+
+## Amendment (2026-12-06 — words, not who started a session)
+
+The ledger rule stands: only a process in the spawn ledger, checked again
+just before, is ever signalled. What changes is how it is said. There is no
+"started by AI Juggler / didn't start" distinction between sessions (the
+maintainer's permanent ruling): only Desktop apps and CLI apps. Screens and
+messages word this rule by what can be verified ("left running: not
+verified safe to stop", "The app itself", "Close it in its app"), never by
+who started a session.

@@ -41,8 +41,8 @@ Each process shows:
   Activity Monitor counts it);
 - its memory now (point at it for the most it has used), the ports it
   listens on, and how long it has run;
-- whose it is: "Started by AI Juggler", or "In a session ChatGPT runs" for
-  a session another app runs.
+- whose it is: the session and the App it runs in ("In a CLI app
+  session", "In a session in ChatGPT").
 
 AI Juggler's own helpers, such as the hook that tells it what a session is
 doing, are hidden. **Filters › Show AI Juggler's own** shows them.
@@ -95,8 +95,8 @@ such. Nothing happens until you confirm. Stopping asks the process
 politely first, and forces it after 5 seconds only if it ignored that.
 
 For one of AI Juggler's own processes you can stop more at once: **This
-process and its helpers** (the ones AI Juggler started; any other process
-in its group keeps running) or **Whole session tree**. Each process is
+process and its helpers** (the ones AI Juggler can verify; any other
+process in its group keeps running) or **Whole session tree**. Each process is
 checked the same way just before it is stopped, and one that isn't the
 process AI Juggler recorded is left alone; the report says so. Every stop
 is saved in **Cleanup history**, which the report links to.
@@ -124,7 +124,7 @@ one it saw in that session (same process number, start time and program,
 since this Mac last started). It stops only that process: never the app,
 never the session itself, and never anything else of it. No automatic rule
 ever stops another app's process. Each stop is in Cleanup history, as
-"You (another app's session)".
+"You (a leftover)".
 
 ## Automatic cleanup
 
@@ -132,7 +132,7 @@ Under the list, **Automatic cleanup** shows each app's setting. It is
 off until you turn it on, for each app:
 
 - **Tidy left-behind dev servers** stops dev servers and watchers AI
-  Juggler started, after their session ended.
+  Juggler can verify, after their session ended.
 - **Also after a crash** does the same for what a session left when its
   tool crashed (its own process ended with an error or was killed), five
   minutes later, after telling you, with a moment to undo. It is the only
@@ -145,7 +145,7 @@ off until you turn it on, for each app:
 **Preview** shows what a setting would stop right now, and what it would
 leave alone, before you turn it on. **Pause all** stops every automatic
 rule until you resume it. Automatic rules only ever stop what AI Juggler
-started.
+can verify.
 
 To be told when a session leaves something running, turn on **A session
 leaves something running** in Settings › Notifications.
@@ -159,7 +159,8 @@ lines or environments.
 
 ## What AI Juggler keeps
 
-For sessions other apps run, AI Juggler keeps each process's program name,
+For a session in a desktop app or another terminal, AI Juggler keeps each
+process's program name,
 start time, the session it was in, when it was seen, and a hash of its
 command line, on your Mac only, for 7 days. Never its environment, and
 never the command line itself. See [What AI Juggler touches](trust.md).

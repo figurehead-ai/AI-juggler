@@ -116,8 +116,8 @@ says so ("Fable: 8% left this week"). The Claude app's meter shows only the
 all-models windows, so until Claude Code's `/usage` has run, the week says
 that the meter shows no all-models week and when the rest will show.
 
-Sessions AI Juggler starts report their limits through Claude Code's status
-line. For sessions you start with `claude` in a terminal, there's an option
+Sessions you start from AI Juggler report their limits through Claude
+Code's status line. For sessions you start with `claude` in a terminal, there's an option
 per app, off by default. The Claude app never runs a status line, so its
 sessions don't need it:
 
@@ -134,9 +134,9 @@ file since, it removes only AI Juggler's part.
 Because a limit belongs to the account, one measured session counts for
 every app signed in to that account.
 
-### Sessions AI Juggler runs
+### Sessions driven without a terminal
 
-A session AI Juggler runs itself (Codex, and Claude Code without a
+A session driven without a terminal (Codex, and Claude Code without a
 terminal, a Beta) tells AI Juggler its account's limits as it works. Each
 new reading counts for the account at once, so the account's runway, its
 Out mark and its notices show it, named by where it came from: "64% left

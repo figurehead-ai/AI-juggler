@@ -25,7 +25,7 @@ Claude Squad runs each session in its own git worktree, under
   setups it finds, to bring in as an app in AI Juggler.
 - **What doesn't come across:** Claude Squad's tmux sessions. A session
   still running there keeps running. To carry it on in AI Juggler, stop it
-  in Claude Squad, then choose **Continue in AI Juggler** on its row.
+  in Claude Squad, then choose **Continue as CLI** on its row.
 
 From Claude Squad's files, AI Juggler reads only each worktree's folder
 and repository (`state.json`) and the commands its profiles start

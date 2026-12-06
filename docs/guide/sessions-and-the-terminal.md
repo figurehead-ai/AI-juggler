@@ -16,9 +16,9 @@ History holds every session that has ended, and you can search it.
 ### Searching what was said
 
 History finds a session by what it was about, its project, app, tool,
-model, branch or date, and by the words said in it. For sessions AI Juggler
-started, words are searched as they are. For the ones started outside it,
-turn on **Search the words of every session** in Settings › Privacy:
+model, branch or date, and by the words said in it. To search the words of
+every session, turn on **Search the words of every session** in Settings ›
+Privacy:
 
 - **Off by default.** It builds an index of those sessions' words on your
   Mac, and the setting says how much room the index would take before you
@@ -47,13 +47,13 @@ when; **Use … anyway** keeps it. Picking a row of the ranking makes it the
 pick. "Used most here" is said only of the app that ran most sessions
 in that folder.
 
-A session you started elsewhere can be picked up with **Continue in AI
-Juggler**. To carry one to another app or tool, see
+A session in a desktop app or another terminal can be picked up with
+**Continue as CLI**. To carry one to another app or tool, see
 [Switch account](switching.md).
 
 ## The terminal
 
-A session AI Juggler started in a terminal shows it inside its page (how
+A session in AI Juggler's own terminal shows it inside its page (how
 else a session can run is [below](#how-a-session-runs)). The strip
 above it says whether it's **Live**, **Reconnecting** (while it catches up
 after the window reopens) or **Ended**, and holds its tools. Each tool's key
@@ -85,7 +85,8 @@ Keeping sessions going when they crash or the Mac would sleep is in
 
 ## How a session runs
 
-A session AI Juggler starts runs one of two ways, and its page says which:
+A session you start from AI Juggler runs one of two ways, and its page says
+which:
 
 - **In a terminal**, the tool's own screen, as when you run it yourself.
   This is how Claude Code and the other tools run.
@@ -173,7 +174,8 @@ one line says why, with the way to answer:
   another app for you. **Go to Claude app** brings it forward on that
   session; anything you had typed is copied first, so you paste it there
   with ⌘V.
-- **It runs in a terminal AI Juggler didn't start.** **Go to its terminal**
+- **It runs in another terminal app** (Terminal, iTerm, an editor). **Go to
+  its terminal**
   brings that window forward.
 - **It ended, and nothing here can go on with it.**
 

@@ -177,7 +177,7 @@ does:
 It doesn't tie the project to one account: sessions there can still start
 on any of your apps. It starts or stops nothing, and what each agent may
 change in your files stays with its own app's settings. Claude Code
-sessions AI Juggler starts there also leave Claude's own messages between
+sessions you start there also leave Claude's own messages between
 sessions, from their next start, and a switch into or out of the pool asks
 first.
 
@@ -262,8 +262,8 @@ the top of its panel, and in the List view behind its row's arrow.
 
 The pool's members work as a team through AI Juggler's team tools: they
 message each other and share notes and tasks (Claude sees that Codex is
-reviewing, say, and sends it a note). They cover the sessions AI Juggler
-starts or connects in your pools, never a session outside a pool, and
+reviewing, say, and sends it a note). They cover the sessions in your
+pools, never a session outside a pool, and
 cost nothing extra: your assistants use their own turns only when they
 act. It's a setting in AI Juggler and changes nothing in your apps.
 Without them, a pool is set up, but nobody in it can message.
@@ -383,8 +383,8 @@ it has any.
   chooses (with AI Juggler's agent tools). A Claude Code session in a
   terminal is told "2 unread messages from Planner" when it starts a turn
   or finishes a step, never the messages' words.
-- **Deliver** puts a message into a session AI Juggler runs as that
-  session's next prompt, between turns: never while its turn runs, while
+- **Deliver** puts a message into a session that takes a reply from here
+  as its next prompt, between turns: never while its turn runs, while
   the tool is asking you something, or while you're typing in its box. A
   session in a terminal is never typed into, so it has no Deliver: it reads
   its messages itself. For a session that isn't running, Deliver gives it
@@ -396,7 +396,7 @@ it has any.
   messages itself.
 - **New message** writes to one member or to everyone in the pool.
   **Deliver to their sessions** (on by default) also puts it into the
-  sessions AI Juggler runs. Your message starts the thread's count of
+  sessions that take a reply from here. Your message starts the thread's count of
   agent messages in a row from 0.
 - **Pause** and **Stop** on a thread hold it, or end it for agents;
   **Resume** opens it again from 0. On a chain paused at the hop limit,
@@ -424,7 +424,7 @@ Home's **Needs you** shows, beside your sessions' questions:
   from 0). The same two answers are on the message in its thread; a rule
   never lifts the hop limit;
 - a question an agent asked you (**Reply**), and messages waiting for a
-  session AI Juggler runs (**Deliver**: one click for all of them);
+  session that takes a reply from here (**Deliver**: one click for all of them);
 - a paused thread or pool (**Resume**).
 
 ### Loops stay small
@@ -558,14 +558,14 @@ itself.
 
 ### The Claude Code plugin
 
-You don't need it: a session AI Juggler starts for a pool already has the
-pool's tools. The optional **AI Juggler** plugin for Claude Code adds the
+You don't need it: a session you start from AI Juggler for a pool already
+has the pool's tools. The optional **AI Juggler** plugin for Claude Code adds the
 same tools and a skill that teaches an agent to take, work and give back a
 pool's tasks.
 
-It works only while AI Juggler runs, and only in sessions AI Juggler
-started. In any other session each tool says why it can't help (the
-session wasn't started by AI Juggler, or AI Juggler isn't running), so it
+It works only while AI Juggler runs, and only in a session that has an AI
+Juggler key. In any other session each tool says why it can't help (the
+session has no AI Juggler key, or AI Juggler isn't running), so it
 never acts for a session AI Juggler doesn't know. The plugin holds no key
 and reads none.
 

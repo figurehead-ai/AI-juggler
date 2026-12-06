@@ -11,9 +11,8 @@ One search box finds a session by its title, project, app, tool, model,
 branch, date (as `2026-11-30`) or what was said in it. The words around a
 match show under the session.
 
-- **What was said** is searched in the sessions AI Juggler started. For
-  the ones started elsewhere, turn on **Search the words of every
-  session** in Settings › Privacy. See
+- **What was said** is searched in every session once **Search the
+  words of every session** is on in Settings › Privacy. See
   [Searching what was said](sessions-and-the-terminal.md#searching-what-was-said).
 - **Project**, **App** and **Tool** narrow the list to one of each.
 - From ⌘K, **See all results →** opens History searched for what you

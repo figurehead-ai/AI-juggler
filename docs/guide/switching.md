@@ -229,9 +229,9 @@ time.
 - **Stop it now and switch.** An unfinished reply is marked as cut off, so
   the new session knows to pick it up again.
 
-AI Juggler can stop only sessions it started. A session you started in a
-terminal or in the Claude app keeps going there if it's still open, and the
-switch starts a separate continuation. The screen says so.
+A session in the Claude app or another terminal can't be stopped from here:
+it keeps going there if it's still open, and the switch starts a separate
+continuation. The screen says so.
 
 ### Keys and passwords in this conversation
 

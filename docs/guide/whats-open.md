@@ -24,10 +24,10 @@ forgets the profiles it found that way.
 
 A Claude Code or Codex session sits under its tool and folder, such as
 **Claude Code · Work Max**. The terminal it runs in is a detail on its row
-("in Terminal"), not a group of its own, so the sessions AI Juggler runs
-and the ones in your terminals on the same folder are one app.
+("in Terminal"), not a group of its own, so every session of a tool on
+the same folder is one app.
 
-A session AI Juggler started shows once, under its app, even for a
+Each session shows once, under its app, even for a
 tool that doesn't report to AI Juggler (OpenCode, Grok Build, Kimi Code):
 AI Juggler tells which conversation the session started from the tool's
 own records, or from the process it runs in. When more than one
@@ -51,7 +51,7 @@ The list has three parts:
   now, its state in amber.
 - **Open now:** every session that is running, grouped by app. An app's
   header has **↗** (**Bring it forward**), which brings that app's window
-  forward, or opens the first of its sessions AI Juggler runs. Click an
+  forward, or opens its first session. Click an
   app's chevron to fold it; it stays folded until you open it again.
 - **One line under them,** such as "Also: 3 ended today · 2 inactive · 1
   background · History ›". Each part shows those sessions, and the list
@@ -131,7 +131,8 @@ to the front, and then says what it did, for example "Brought Claude app ·
 Work forward; pick the session in its sidebar". An app header's **↗**
 brings it forward too.
 
-Sessions AI Juggler runs itself have no ↗: their page is where they run.
+Sessions in AI Juggler's own terminal have no ↗: their page is where they
+run.
 Ended sessions have none either. An ended session's page has **Open in
 {app}** instead, for the app it was last open in: AI Juggler starts that
 app if it isn't running, in its own profile (the Codex app

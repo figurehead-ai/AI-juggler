@@ -90,9 +90,8 @@ filter, and the feed opens on All.
 
 A Bot report is one post that sums up, across every account, app and
 project, what happened since the last one: what needs you, what stopped,
-what finished, what moved. It covers every session: the ones you work in
-your own apps (Claude, Codex, a terminal) as well as the ones AI Juggler
-started. Seven agents and three accounts are one report, not ten posts.
+what finished, what moved. It covers every session, in desktop apps and
+terminals alike. Seven agents and three accounts are one report, not ten posts.
 
 **When a report is written:** whichever comes first:
 

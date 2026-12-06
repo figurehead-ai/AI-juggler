@@ -31,8 +31,8 @@ Click a project's name anywhere to open its page. Its tabs:
   upstream), whether its tools' rules files agree (**Show rules**), how the
   work travelled between apps and accounts (with every move), and who did
   the work, day by day.
-- **Sessions:** every session in this folder, AI Juggler's and the ones
-  you started elsewhere, what needs you first.
+- **Sessions:** every session in this folder, in every App, what needs
+  you first.
 - **Apps**, **Tasks**, **Pools**, **Subagents**, **Usage** (tokens by app
   and by day) and **History** (its ended sessions).
 
