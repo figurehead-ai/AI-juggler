@@ -27,7 +27,14 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("AJ-E1538 Settings › Privacy", () => {
-  it("is off by default and says how big its index would be", async () => {
+  it("is on by default (0.5.7, D-176)", async () => {
+    Reflect.deleteProperty(window, "__AIJ_OUTSIDE_SEARCH__");
+    const view = render(<OutsideSearchSetting />);
+    await waitFor(() => expect(view.getByTestId("outside-search-switch")).toHaveProperty("checked", true));
+    expect(view.getByTestId("privacy-outside-search").textContent).not.toMatch(/outside AI Juggler|Off by default/);
+  });
+
+  it("turned off, says how big its index would be", async () => {
     seams().__AIJ_OUTSIDE_SEARCH__ = { enabled: false, size_bytes: null, sessions: 3400, indexed: 0 };
     seams().__AIJ_OUTSIDE_SEARCH_ESTIMATE__ = { size_bytes: 640_000_000, sessions: 3400 };
     const view = render(<OutsideSearchSetting />);
@@ -37,7 +44,7 @@ describe("AJ-E1538 Settings › Privacy", () => {
       ),
     );
     expect((view.getByTestId("outside-search-switch") as HTMLInputElement).checked).toBe(false);
-    expect(view.getByTestId("privacy-outside-search").textContent).toContain("Off by default; turning it off deletes the index.");
+    expect(view.getByTestId("privacy-outside-search").textContent).toContain("Turning it off deletes the index.");
   });
 
   it("turns on, then off, and says where the index stands", async () => {
@@ -57,7 +64,7 @@ describe("AJ-E1538 Settings › Privacy", () => {
     expect(indexWords(on(900), null)).toBe("Index: 210 MB so far · 900 of 3400 sessions. It builds in the background.");
     expect(indexWords(on(3400), null)).toBe("Index: 210 MB · all 3400 sessions.");
     expect(indexWords({ enabled: false, size_bytes: null, sessions: 0, indexed: 0 }, { size_bytes: 0, sessions: 0 })).toBe(
-      "There are no sessions started outside AI Juggler to index yet.",
+      "There are no sessions to index yet.",
     );
     expect(indexWords({ enabled: false, size_bytes: null, sessions: 5, indexed: 0 }, null)).toBe(
       "Working out how big its index would be…",

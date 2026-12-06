@@ -51,7 +51,20 @@ struct Lab {
     _dir: tempfile::TempDir,
 }
 
+/// A lab whose search is on, as it is by default (0.5.7, D-176).
+fn lab_on() -> Lab {
+    lab_built()
+}
+
+/// A lab whose user turned search off (most cases start there, then
+/// turn it on, to see the estimate and the build).
 fn lab() -> Lab {
+    let lab = lab_built();
+    outside_search::set_impl(&lab.state, false).unwrap();
+    lab
+}
+
+fn lab_built() -> Lab {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path().canonicalize().unwrap();
     let cwd = root.join("Dev/shop");
@@ -137,7 +150,15 @@ fn outside_hits(state: &Arc<AppState>, query: &str) -> Vec<history::TranscriptHi
 }
 
 #[test]
-fn off_by_default_nothing_is_indexed_or_found() {
+fn on_by_default_every_sessions_words_are_found() {
+    let lab = lab_on();
+    assert!(outside_search::status_impl(&lab.state).unwrap().enabled);
+    build(&lab.state);
+    assert!(!outside_hits(&lab.state, "webhook").is_empty());
+}
+
+#[test]
+fn turned_off_nothing_is_indexed_or_found() {
     let lab = lab();
     let status = outside_search::status_impl(&lab.state).unwrap();
     assert!(!status.enabled);

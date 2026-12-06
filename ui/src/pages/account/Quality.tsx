@@ -19,7 +19,6 @@ import { tokenWords } from "../../lib/quotaWindow";
  * come from the files; that's said once, under the section's title, and
  * a row says its own only where it differs (the 0.4 review). */
 export const FROM_FILES = "read from each session's own files when it ended";
-const FROM_STATES = "from the states AI Juggler recorded; sessions it didn't run aren't counted";
 const WORKED_OUT = "worked out from what's measured";
 
 export interface QualityLine {
@@ -47,7 +46,8 @@ export function qualityLines(info: AccountQualityInfo): QualityView {
   const unrecorded: string[] = [];
   if (info.errors_measured) lines.push({ key: "errors", label: "Errors and retries", value: `${info.errors.toLocaleString("en-US")} in ${plural(info.turns, "turn", "turns")}`, source: FROM_FILES });
   else unrecorded.push("errors");
-  lines.push({ key: "stuck", label: "Probably stuck", value: info.stuck_episodes === 0 ? "Not once" : plural(info.stuck_episodes, "time", "times"), source: FROM_STATES });
+  // 0.5.7 (D-176): "Probably stuck" is gone: it counted only the runs
+  // AI Juggler launched, and every figure here covers every session.
   if (info.context_avg_pct != null) lines.push({ key: "context", label: "Context at finish", value: `${Math.round(info.context_avg_pct)}% on average, over ${plural(info.context_sessions, "session", "sessions")}`, source: FROM_FILES });
   else unrecorded.push("context");
   const noTasks = info.tokens_per_finished == null;
@@ -77,7 +77,7 @@ export function AccountQuality({ folders }: { folders: string[] }): JSX.Element 
   const { lines, leftOut } = qualityLines(info);
   // The files' source once, under the title, where a row comes from them.
   const fromFiles = lines.some((line) => line.source === FROM_FILES);
-  const sub = `the last 7 days, ${info.sessions} ${info.sessions === 1 ? "session" : "sessions"} AI Juggler ran${fromFiles ? `, ${FROM_FILES}` : ""}`;
+  const sub = `the last 7 days, ${info.sessions} ${info.sessions === 1 ? "session" : "sessions"}${fromFiles ? `, ${FROM_FILES}` : ""}`;
   return (
     <Section title="How its sessions went" icon={<IconGauge />} sub={sub} testId="account-quality">
       {leftOut && (

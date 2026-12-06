@@ -3,8 +3,8 @@
 //! three minutes after the lab opened; past it, the session's header kept
 //! "Limit reached · 4 min", Home's summary "Needs you — quota reached"
 //! under a heading of "All clear". One state, read from one record: the
-//! row every view reads (header, rail, Home), the bell's Needs you and the
-//! summary agree. Every value is invented.
+//! row every view reads (header, rail, Home) and the bell's Needs you
+//! agree (0.5.7: the morning summary's rows are gone, D-176). Every value is invented.
 
 #![allow(
     clippy::unwrap_used,
@@ -22,7 +22,6 @@ use juggler_adapter::AdapterRegistry;
 use juggler_app::features::notifications::needs::{NeedSources, work_out};
 use juggler_app::features::sessions::dto::{InstanceInfo, NeedsAttention};
 use juggler_app::features::sessions::{limits, read_model};
-use juggler_app::overnight;
 use juggler_app::state::AppState;
 use juggler_core::model::{
     Account, AccountId, AttentionReason, Confidence, HarnessId, InstanceKind, InstanceRecord,
@@ -141,23 +140,6 @@ fn bell(rows: &[InstanceInfo], id: &str, now: i64) -> Option<String> {
         .map(|need| need.kind)
 }
 
-/// The summary's group and words for session `id`.
-fn summary(state: &Arc<AppState>, id: &str) -> (String, String) {
-    let summary = overnight::overnight_summary_impl(
-        state,
-        Some(0),
-        &juggler_app::paging::PageRequest::first(200),
-    )
-    .unwrap();
-    let row = summary
-        .rows
-        .items
-        .into_iter()
-        .find(|row| row.session_id == id)
-        .unwrap();
-    (row.group, row.words)
-}
-
 #[test]
 fn past_its_reset_a_session_that_stopped_at_its_limit_reads_room_again_everywhere() {
     let dir = tempfile::tempdir().unwrap();
@@ -193,22 +175,18 @@ fn past_its_reset_a_session_that_stopped_at_its_limit_reads_room_again_everywher
         "it waits since its reset"
     );
     assert_eq!(bell(&all, "s-work", now).as_deref(), Some("resume"));
-    let (group, words) = summary(&state, "s-work");
-    assert_eq!(group, "needs_you", "it waits on you: to resume it");
-    assert!(!words.contains("quota reached"), "{words}");
 
     // Before its reset: still at its limit, everywhere.
     let spare = row(&all, "s-spare");
     assert_eq!(spare.needs_attention, Some(NeedsAttention::QuotaBlocked));
     assert_eq!(bell(&all, "s-spare", now).as_deref(), Some("limit"));
-    assert_eq!(summary(&state, "s-spare").1, "Needs you — quota reached");
 
     // Seen once: the next tick changes nothing.
     assert!(!limits::tick(&state));
 }
 
 #[test]
-fn a_parked_session_waits_apart_from_needs_you_in_the_summary_as_on_home() {
+fn a_parked_session_waits_apart_from_needs_you_as_on_home() {
     let dir = tempfile::tempdir().unwrap();
     let state = Arc::new(
         AppState::init_with_registry(dir.path().join("app-data"), AdapterRegistry::new()).unwrap(),
@@ -238,6 +216,4 @@ fn a_parked_session_waits_apart_from_needs_you_in_the_summary_as_on_home() {
         None,
         "Needs you leaves a parked one out"
     );
-    // The summary said "Needs you (1)" under Home's "All clear".
-    assert_eq!(summary(&state, "s-parked").0, "parked");
 }

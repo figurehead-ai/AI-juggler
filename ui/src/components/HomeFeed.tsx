@@ -19,7 +19,7 @@
  */
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type JSX } from "react";
 import { type CardActions } from "./HomeFeedCard";
-import { useLastLook } from "./HomeFeedAway";
+import { useLastLook, useLookedAt } from "./HomeFeedAway";
 import { HomeFeedList, type PlanRow } from "./HomeFeedList";
 import { HomeFeedReadNote } from "./HomeFeedReadNote";
 import { HomeFeedFilters, ReportsEmpty, stateOf as chipOf, tabOf, type Facets } from "./HomeFeedFilters";
@@ -283,6 +283,7 @@ export function HomeFeed({ stacked, now, actions, nameOf, facets, toReview, onRe
   }))), [keptCards, stream.shown, nameOf]);
   // R5: what happened while away is the digest's, never a card as well.
   const { stream: cards, away } = useMemo(() => splitAway(all, lastLook, stream.list.hasMore), [all, lastLook, stream.list.hasMore]);
+  useLookedAt(away === null);
   // AJ-E3713 R3: ranked by the leans within each section (the part since
   // the return apart from the part before the last look, so nothing
   // crosses the away divider).

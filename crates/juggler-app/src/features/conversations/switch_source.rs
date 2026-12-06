@@ -269,3 +269,7 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+#[path = "source_key_guard_tests.rs"]
+mod source_key_guard;

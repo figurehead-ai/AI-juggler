@@ -4164,3 +4164,23 @@ With an AI ready, a question with no AI Juggler records in it ("what is 3+5") ge
   5. *What it costs:* one cheap read on show, then once a minute while the row shows.
   6. *How it is checked:* every reason's words are tested (`reports-next.test.ts`), and the empty-state test is updated; a live run on AI Juggler Dev reads the posted report.
 - **Where:** ADR-0042's amendment of 2026-12-06 (0.5.7); `features/notifications/presence.rs`, `features/digest/outside.rs`, `features/reports/next.rs`; `ui/src/lib/reports-next.ts`.
+
+### D-176 — No "started by AI Juggler" distinction: every session is treated alike (2026-12-06)
+
+- **Why** (the maintainer's permanent ruling, stated many times and on 2026-12-06 angrily): there are only Desktop apps and CLI apps. A CLI app wraps a terminal CLI; AI Juggler has no harness of its own, and even when it has one it manages every app the same way however a session was started or wrapped. Yet features kept branching on who started a session, and the ones that read only the runs AI Juggler launched (its instance table) silently produced nothing for a user who works in their own apps: no Bot report (D-175), no "While you were away", transcript search off for most sessions, an Account's quality counting nothing, This Mac lumping them per tool.
+- **What it decides:**
+  - Every session gets equal treatment. The only allowed split is the App kind (Desktop or CLI) and what that kind can technically do, kept in adapters, and said in those words ("close it in the Claude app"), never by who started it.
+  - A source key (`conversation:<account>:<id>`) only addresses a session in the conversations index. Its helpers may be used only where a session is keyed, reached or resolved to its store. A guard test (`conversations/source_key_guard_tests.rs`) holds every non-test use to the addressing sites, at most as many uses as each has, and fails CI citing this ruling.
+  - No words anywhere say or imply "started by AI Juggler" or "not started here".
+- **First fixes in 0.5.7 (by the builder):**
+  - "While you were away" never showed: Home kept no last look (`summary_seen_at_ms` absent on the maintainer's Nightly) because only the away card wrote one, and the card needs one to show. Home now keeps the look after 10 s in front (focused, not just open behind the user's apps). The morning summary's rows, built only from AI Juggler's instance journal and shown nowhere any more, are removed; `overnight_summary` returns the boundary alone.
+  - Searching what was said covers every session and is on by default; the user can turn it off, which deletes its index. (Merging its index file with AI Juggler's own transcript index is a storage change, proposed separately.)
+  - An Account's "How its sessions went" counts every session on it, each read from its conversation's file once per change. "Probably stuck" left that section: it counted only the runs AI Juggler launched.
+- **Usability reasoning (PAT-USE), for the last look:**
+  1. *Who and when:* anyone who leaves the Mac or AI Juggler for two hours or more and comes back to Home.
+  2. *What they need:* what happened while they were away, in one place, once.
+  3. *Why this shape:* D-118's divider and digest card, unchanged; only when the boundary is kept changes.
+  4. *Without it:* the card never appears (the maintainer never saw it).
+  5. *What it costs:* one settings write per Home visit of 10 s in front.
+  6. *How it is checked:* `home-feed-look.test.tsx` (10 s in front keeps it; behind the user's apps it doesn't; the card's own rule while it shows), `tests/overnight_summary.rs`.
+- **Where:** `overnight.rs`, `ui/src/components/HomeFeedAway.tsx`, `features/outside_search/mod.rs`, `features/quality/conversations.rs`, `features/conversations/source_key_guard_tests.rs`.

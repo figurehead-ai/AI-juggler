@@ -76,15 +76,14 @@ export async function parkedResume(sessionId: string): Promise<{ session_id: str
 }
 
 
-/** When the user last looked, and what happened since by kind (the
- * counts). Home reads the window and the counts only: one row of the
- * severity-ordered rows (0.5.5 J20, A4: they're a page at a time). */
+/** When the user last looked at Home: the boundary of "While you were
+ * away" (what happened since is the feed's own cards). */
 export async function overnightSummary(): Promise<OvernightSummaryInfo> {
   if (!hasBackend) {
-    const seeded = (window as unknown as { __AIJ_SUMMARY__?: OvernightSummaryInfo }).__AIJ_SUMMARY__;
-    return seeded ?? { since_ms: Date.now(), generated_ms: Date.now(), default_window: false, rows: { items: [], next_cursor: null, total: 0 }, counts: {}, leftovers: 0 };
+    const seeded: OvernightSummaryInfo | undefined = Reflect.get(window, "__AIJ_SUMMARY__");
+    return seeded ?? { since_ms: Date.now(), generated_ms: Date.now(), default_window: false };
   }
-  return call("overnight_summary", { sinceMs: null, page: { cursor: null, limit: 1 } });
+  return call("overnight_summary", { sinceMs: null });
 }
 
 /** The user looked: the next summary starts from now. */

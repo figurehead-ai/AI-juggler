@@ -930,7 +930,7 @@ export interface Commands {
   /** Read features::outside_search::commands::outside_search_status */
   outside_search_status: { args: Record<string, never>; result: OutsideSearchInfo };
   /** Read overnight::overnight_summary */
-  overnight_summary: { args: { sinceMs?: number | null; page?: PageRequest | null }; result: OvernightSummaryInfo };
+  overnight_summary: { args: { sinceMs?: number | null }; result: OvernightSummaryInfo };
   /** Write overnight::overnight_summary_seen */
   overnight_summary_seen: { args: Record<string, never>; result: void };
   /** Write features::packs::commands::pack_export */

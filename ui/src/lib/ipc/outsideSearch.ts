@@ -1,6 +1,6 @@
 /**
- * AJ-E1538 — searching the words of sessions started outside AI Juggler,
- * opt-in. The index is built in the background from the tools' own files
+ * AJ-E1538 — searching the words of every session, on unless the user
+ * turned it off (0.5.7, D-176). The index is built in the background from the tools' own files
  * and deleted when it's turned off. The preview keeps its state in
  * `__AIJ_OUTSIDE_SEARCH__` and records turns of the switch in
  * `__AIJ_OUTSIDE_SEARCH_CALLS__`.
@@ -18,11 +18,12 @@ type Preview = {
   __AIJ_OUTSIDE_SEARCH_CALLS__?: boolean[];
 };
 const preview = () => window as unknown as Preview;
-const OFF: OutsideSearchInfo = { enabled: false, size_bytes: null, sessions: 0, indexed: 0 };
+/** The preview's default, as the app's: on. */
+const ON: OutsideSearchInfo = { enabled: true, size_bytes: 0, sessions: 0, indexed: 0 };
 
 /** Whether it's on, and how far the index has got. */
 export async function outsideSearchStatus(): Promise<OutsideSearchInfo> {
-  if (!hasLiveBackend()) return preview().__AIJ_OUTSIDE_SEARCH__ ?? OFF;
+  if (!hasLiveBackend()) return preview().__AIJ_OUTSIDE_SEARCH__ ?? ON;
   return call("outside_search_status");
 }
 
@@ -36,7 +37,7 @@ export async function outsideSearchEstimate(): Promise<OutsideSearchEstimateInfo
 export async function outsideSearchSet(on: boolean): Promise<OutsideSearchInfo> {
   if (!hasLiveBackend()) {
     (preview().__AIJ_OUTSIDE_SEARCH_CALLS__ ??= []).push(on);
-    const now = preview().__AIJ_OUTSIDE_SEARCH__ ?? OFF;
+    const now = preview().__AIJ_OUTSIDE_SEARCH__ ?? ON;
     const next: OutsideSearchInfo = on
       ? { ...now, enabled: true, size_bytes: now.size_bytes ?? 0 }
       : { ...now, enabled: false, size_bytes: null, indexed: 0 };

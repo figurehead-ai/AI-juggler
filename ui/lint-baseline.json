@@ -1233,7 +1233,7 @@
   "typescript(no-unsafe-type-assertion)": 1
  },
  "src/lib/ipc/park.ts": {
-  "typescript(no-unsafe-type-assertion)": 5
+  "typescript(no-unsafe-type-assertion)": 4
  },
  "src/lib/ipc/places.ts": {
   "typescript(no-unsafe-type-assertion)": 1

@@ -230,7 +230,7 @@ read_routes! {
     "switch_space_check" => async_result features::switch_space::switch_space_check(state; session_id: String, target_profile_id: String);
     "switch_cut_preview" => async_result features::switch_cut::switch_cut_preview(state; session_id: String, target_profile_id: String, cut: Option<features::switch_cut::SwitchCutArgs>);
     "parked_list" => async_result parked::parked_list(state);
-    "overnight_summary" => async_result overnight::overnight_summary(state; since_ms: Option<i64>, page: Option<crate::paging::PageRequest>);
+    "overnight_summary" => async_result overnight::overnight_summary(state; since_ms: Option<i64>);
     "dashboard_stats" => async_result features::dashboard::commands::dashboard_stats(state);
     "quota_display" => async_result features::quota::commands::quota_display(state; account: String);
     "quota_display_all" => async_result features::quota::commands::quota_display_all(state);

@@ -16,7 +16,7 @@
 //! ([`crate::features::conversations::switch_source::source_key`]), as the
 //! switch and the window already read it.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 pub use crate::features::conversations::switch_source::{parse_source_key, source_key};
@@ -33,6 +33,22 @@ pub const MOST: usize = 200;
 #[must_use]
 pub fn key_of(row: &ConversationInfo) -> String {
     source_key(&row.account_id, &row.id)
+}
+
+/// The conversations an AI Juggler session runs, by the tool's id: each
+/// is that session's row, so a reader of the conversations index counts
+/// it once, by its session (dedupe, not a difference in treatment).
+///
+/// # Errors
+///
+/// Storage errors; a poisoned lock.
+pub fn run_by_sessions(state: &Arc<AppState>) -> crate::error::AppResult<HashSet<String>> {
+    Ok(crate::commands::lock_storage_arc(state)?
+        .sessions()
+        .list(None)?
+        .into_iter()
+        .filter_map(|record| Some(record.conversation?.as_str().to_owned()))
+        .collect())
 }
 
 /// A conversation the window lists as a session of its own, by the rail's

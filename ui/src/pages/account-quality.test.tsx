@@ -24,14 +24,15 @@ describe("AJ-E2903 How its sessions went", () => {
     await waitFor(() => expect(view.getByTestId("account-quality")).toBeTruthy());
     // The 0.4 review (44): the figure alone, its label not said again in it.
     expect(view.getByTestId("account-quality-errors").textContent).toBe("Errors and retries9 in 300 turns");
-    expect(view.getByTestId("account-quality-stuck").textContent).toContain("Probably stuck2 times");
+    // 0.5.7 (D-176): no figure that counts only the runs AI Juggler launched.
+    expect(view.queryByTestId("account-quality-stuck")).toBeNull();
     expect(view.getByTestId("account-quality-context").textContent).toBe("Context at finish71% on average, over 11 sessions");
     expect(view.getByTestId("account-quality-per-task").textContent).toContain("412k, over 9 tasks");
     // The files' source said once, under the title; a row says its own only where it differs.
     const section = view.getByTestId("account-quality").textContent!;
     expect(section.split("read from each session's own files").length - 1).toBe(1);
-    expect(section).toContain("14 sessions AI Juggler ran, read from each session's own files when it ended");
-    expect(view.getByTestId("account-quality-stuck").textContent).toContain("sessions it didn't run aren't counted");
+    expect(section).toContain("14 sessions, read from each session's own files when it ended");
+    expect(section).not.toMatch(/AI Juggler ran|didn't run/);
     expect(view.queryByTestId("account-quality-left-out")).toBeNull();
     expect(view.getByTestId("account-quality-pending").textContent).toBe("1 session just ended: its figures come in a moment.");
     // D-07: no composite score, and errors never a bare percentage.
@@ -42,7 +43,7 @@ describe("AJ-E2903 How its sessions went", () => {
   it("a tool without an error feed or context leaves those rows out, said once (the 0.4 review, 80)", async () => {
     const bare = { ...INFO, tool: "codex", errors_measured: false, errors: 0, turns: 0, context_avg_pct: null, context_sessions: 0, stuck_episodes: 0 };
     const { lines, leftOut } = qualityLines(bare);
-    expect(lines.map((line) => [line.key, line.value])).toEqual([["stuck", "Not once"], ["per-task", "412k, over 9 tasks"]]);
+    expect(lines.map((line) => [line.key, line.value])).toEqual([["per-task", "412k, over 9 tasks"]]);
     expect(leftOut).toBe("Codex doesn't record errors or context, so those rows are left out.");
     // No finished task is left out too, in the same line.
     expect(qualityLines({ ...bare, finished: 0, tokens_per_finished: null }).leftOut).toBe("Codex doesn't record errors or context, and no task finished in these 7 days, so those rows are left out.");

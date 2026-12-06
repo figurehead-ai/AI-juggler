@@ -1,5 +1,7 @@
-//! AJ-E1538: searching the words of sessions started outside AI Juggler,
-//! for people who turn it on (Settings › Privacy; off by default).
+//! AJ-E1538: searching the words of every session in the conversations
+//! index (Settings › Privacy). 0.5.7 (D-176): on by default, as search
+//! over every session is (the maintainer's ruling: no "started by AI
+//! Juggler" distinction); the user can turn it off, which deletes it.
 //!
 //! - **Its own file.** The index is `outside-search.sqlite` in AI
 //!   Juggler's data folder, readable by the user only, with the main
@@ -66,7 +68,8 @@ fn index_path(state: &Arc<AppState>) -> PathBuf {
     state.data_dir.join(FILE)
 }
 
-/// The user turned it on.
+/// It is on: unless the user turned it off (0.5.7, D-176: on by
+/// default; an empty value is an earlier build's "off").
 ///
 /// # Errors
 ///
@@ -75,7 +78,7 @@ pub fn enabled(state: &Arc<AppState>) -> AppResult<bool> {
     Ok(lock_storage_arc(state)?
         .app_settings()
         .get(SETTING)?
-        .is_some_and(|value| value == "on"))
+        .is_none_or(|value| value == "on"))
 }
 
 /// One outside conversation's file.
@@ -88,12 +91,7 @@ struct Source {
 
 /// The conversations no AI Juggler session owns, newest first.
 fn sources(state: &Arc<AppState>) -> AppResult<Vec<Source>> {
-    let owned: HashSet<String> = lock_storage_arc(state)?
-        .sessions()
-        .list(None)?
-        .into_iter()
-        .filter_map(|record| Some(record.conversation?.as_str().to_owned()))
-        .collect();
+    let owned = crate::features::sessions::seen::run_by_sessions(state)?;
     let mut conversations: Vec<_> = state
         .conversations
         .all()?
@@ -155,7 +153,7 @@ pub fn set_impl(state: &Arc<AppState>, on: bool) -> AppResult<OutsideSearchInfo>
             .map_err(|_| AppError::StatePoisoned)?;
         lock_storage_arc(state)?
             .app_settings()
-            .set(SETTING, if on { "on" } else { "" })?;
+            .set(SETTING, if on { "on" } else { "off" })?;
         if on {
             if index.is_none() {
                 *index = Some(SearchIndexFile::open(&index_path(state))?);
