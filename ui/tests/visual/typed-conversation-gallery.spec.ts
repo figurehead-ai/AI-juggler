@@ -20,39 +20,13 @@ import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { allStatuses } from "./fixtures";
 import { typedTurns } from "./fixtures/typed-conversation";
+import { FIXTURE, T0, open, picturesDrawn, session } from "./typed-conversation-page";
 
 const DIR = resolve(process.cwd(), "../docs/qa/evidence/_gallery/99-typed-conversation");
-const T0 = 1_728_800_000_000;
 
 test.beforeAll(() => mkdirSync(DIR, { recursive: true }));
 
-const session = {
-  id: "typed-1",
-  tool: "claude-code",
-  account_id: "claude-work",
-  account_label: "Work Max",
-  project_id: "proj-1",
-  cwd: "/Users/you/Dev/web-app",
-  title: "Fix the checkout total",
-  git_branch: "main",
-  started_ms: T0 - 3_600_000,
-  last_activity_ms: T0 - 60_000,
-  tokens: { input: 52_000, output: 9_400, cache_read: 210_000, cache_write: 4_100 },
-  live: true,
-  session_id: null,
-  places: [{ app: "Claude", app_id: "claude-app", profile: "Work Max", instance: "Work", pid: 4242, label: "Claude · Work" }],
-  pid: 4242,
-  state: "idle",
-  viewed_ms: T0 - 120_000,
-  background: false,
-  inactive: false,
-};
 
-const FIXTURE = {
-  ...allStatuses,
-  conversations: [session],
-  last_messages: { "typed-1": { state: "shown", redacted: 0, turns: typedTurns(T0) } },
-};
 
 /** AJ-E3403: a session AI Juggler drives (the fixture's running one, its
  * runtime seeded for the preview), whose composer can answer it. */
@@ -133,27 +107,6 @@ async function openDriven(page: Page, theme: "dark" | "light") {
  * place says so), which AI Juggler can't send to. */
 const HELD = { ...FIXTURE, conversations: [{ ...session, places: [{ ...session.places[0], kind: "desktop", shown: "Claude app" }] }] };
 
-async function open(page: Page, theme: "dark" | "light", width: number, fixture: typeof FIXTURE = FIXTURE) {
-  await page.addInitScript(
-    ({ fixture, theme, t0 }) => {
-      const w = window as unknown as Record<string, unknown>;
-      w.__AIJ_FIXTURE__ = fixture;
-      w.__AIJ_APP_SETTINGS__ = {};
-      localStorage.setItem("aij.theme", theme);
-      localStorage.setItem("aij.onboarding.dismissed", "1");
-      sessionStorage.setItem("aij.ready.skipped", "1");
-      Date.now = () => t0;
-    },
-    { fixture, theme, t0: T0 },
-  );
-  await page.emulateMedia({ reducedMotion: "reduce", colorScheme: theme });
-  await page.setViewportSize({ width, height: 800 });
-  await page.goto("/");
-  await expect(page.getByTestId("rail")).toBeVisible();
-  await page.getByTestId("rail").locator("[data-conversation-id]").filter({ hasText: "Fix the checkout total" }).first().click();
-  await expect(page.getByTestId("conversation-page")).toBeVisible();
-  await expect(page.getByTestId("last-turn")).toHaveCount(2);
-}
 
 async function axe(page: Page, name: string) {
   const results = await new AxeBuilder({ page }).analyze();
@@ -167,17 +120,6 @@ async function shoot(page: Page, name: string) {
   await axe(page, name);
 }
 
-/** Every picture in view drawn (the preview draws them on a canvas). */
-async function picturesDrawn(page: Page) {
-  const scroll = page.getByTestId("last-messages-scroll");
-  for (const at of [0, 0.5, 1]) {
-    await scroll.evaluate((box, at) => {
-      box.scrollTop = (box.scrollHeight - box.clientHeight) * at;
-    }, at);
-    await page.waitForTimeout(150);
-  }
-  await expect(page.locator("[data-testid='conversation-image'][data-state='shown']")).toHaveCount(2);
-}
 
 for (const theme of ["dark", "light"] as const) {
   for (const width of [1280, 1024]) {
@@ -309,3 +251,4 @@ for (const theme of ["dark", "light"] as const) {
     await axe(page, `open-link-${theme}`);
   });
 }
+
