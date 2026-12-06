@@ -101,6 +101,19 @@ pub fn outside_open(state: &Arc<AppState>) -> Vec<ConversationInfo> {
         .collect()
 }
 
+/// 0.5.7 (D-TBD): [`outside_open`] counted by the folder each runs on, for
+/// a count of every open session on an Account (a stored session's own
+/// record counts the rest). Takes the storage lock for a moment; the
+/// caller holds none.
+#[must_use]
+pub fn open_by_folder(state: &Arc<AppState>) -> HashMap<String, u32> {
+    let mut out: HashMap<String, u32> = HashMap::new();
+    for row in outside_open(state) {
+        *out.entry(row.account_id).or_default() += 1;
+    }
+    out
+}
+
 /// The conversation-index sessions among `ids` (each a key; any
 /// other id is a session id and left out), by key, open or not. Takes
 /// the storage lock for a moment; the caller holds none.

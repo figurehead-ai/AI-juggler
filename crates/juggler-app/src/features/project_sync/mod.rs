@@ -51,6 +51,18 @@ struct Project {
 }
 
 fn project(state: &Arc<AppState>, project_id: &str) -> AppResult<Project> {
+    // 0.5.7 (D-TBD): every session that worked here, however it started:
+    // the conversation index's (the user's own apps, Desktop and CLI; the
+    // ones AI Juggler runs are its session records), read before storage
+    // is locked.
+    let indexed: HashSet<String> = crate::features::relations::conversation_index(state)
+        .map(|index| {
+            index
+                .of_project(project_id)
+                .map(|facet| facet.tool.clone())
+                .collect()
+        })
+        .unwrap_or_default();
     let storage = crate::commands::lock_storage_arc(state)?;
     let record = storage
         .projects()
@@ -67,6 +79,7 @@ fn project(state: &Arc<AppState>, project_id: &str) -> AppResult<Project> {
         .iter()
         .filter(|account| record.history.accounts.contains(&account.label))
         .map(|account| account.harness.to_string())
+        .chain(indexed)
         .collect();
     // Each launch setting's tool, through its account.
     let mut harness_of: HashMap<String, String> = HashMap::new();
@@ -713,4 +726,35 @@ pub fn servers_apply_impl(
     .into_iter()
     .next()
     .ok_or_else(|| AppError::Refused("nothing was copied".to_owned()))
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used, reason = "a test: a failed step fails the test")]
+
+    /// 0.5.7 (D-TBD): the tools that worked in a project are every
+    /// session's, however it started: a session in the user's own app
+    /// (Desktop or CLI) counts as one AI Juggler launched does.
+    #[test]
+    fn the_tools_used_here_are_every_sessions_however_it_started() {
+        let (dir, state) = crate::test_support::temp_state();
+        let (docs, project) = crate::test_support::launched_in_docs(&state, dir.path());
+        let tools = super::project(&state, project.as_str()).unwrap().tools_used;
+        assert!(
+            !tools.contains(juggler_adapters::CLAUDE_CODE_ID),
+            "{tools:?}"
+        );
+        crate::test_support::own_app_sessions(
+            &state,
+            dir.path(),
+            &docs,
+            crate::commands::now_millis(),
+        );
+        let tools = super::project(&state, project.as_str()).unwrap().tools_used;
+        assert!(tools.contains("codex"), "{tools:?}");
+        assert!(
+            tools.contains(juggler_adapters::CLAUDE_CODE_ID),
+            "{tools:?}"
+        );
+    }
 }

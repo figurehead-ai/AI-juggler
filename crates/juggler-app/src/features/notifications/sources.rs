@@ -102,7 +102,11 @@ fn reset_since(display: &crate::features::quota::QuotaDisplayInfo) -> Option<&'s
     .map(|(slot, _)| window_words(slot))
 }
 
-fn live_sessions_on(storage: &Storage, account_id: &str) -> u32 {
+/// The sessions open on folder `account_id`, however they started (0.5.7,
+/// D-TBD): the stored live ones and `others`, the conversation index's
+/// open ones by folder (`sessions::seen::outside_open`, read before the
+/// storage lock).
+fn live_sessions_on(storage: &Storage, others: &IndexedOpen, account_id: &str) -> u32 {
     let live = storage
         .sessions()
         .live()
@@ -115,8 +119,13 @@ fn live_sessions_on(storage: &Storage, account_id: &str) -> u32 {
                 .is_ok_and(|profile| profile.account.as_str() == account_id)
         })
         .count();
-    u32::try_from(live).unwrap_or(u32::MAX)
+    u32::try_from(live)
+        .unwrap_or(u32::MAX)
+        .saturating_add(others.get(account_id).copied().unwrap_or(0))
 }
+
+/// The index's open sessions by folder (`sessions::seen::open_by_folder`).
+type IndexedOpen = std::collections::HashMap<String, u32>;
 
 /// Who a quota notice is about (D-62): limits belong to the Account, so
 /// the folders signed in to one share one notice, named by the Account
@@ -466,6 +475,8 @@ struct AccountPass<'a> {
     storage: &'a Storage,
     emitted: &'a [crate::features::alerts::dto::AlertEventInfo],
     open: &'a [String],
+    /// The index's open sessions by folder ([`live_sessions_on`]).
+    others: &'a IndexedOpen,
     now: i64,
 }
 
@@ -527,7 +538,7 @@ impl AccountPass<'_> {
             let sessions = *live.get_or_insert_with(|| {
                 folders
                     .iter()
-                    .map(|folder| live_sessions_on(self.storage, folder))
+                    .map(|folder| live_sessions_on(self.storage, self.others, folder))
                     .fold(0_u32, u32::saturating_add)
             });
             let subject = QuotaSubject {
@@ -592,7 +603,7 @@ impl AccountPass<'_> {
         };
         let live: Vec<u32> = folders
             .iter()
-            .map(|folder| live_sessions_on(self.storage, folder))
+            .map(|folder| live_sessions_on(self.storage, self.others, folder))
             .collect();
         let sessions = live
             .iter()
@@ -1008,10 +1019,13 @@ pub fn quota_pass_at(
 ) {
     let mut told = Vec::new();
     let renewals = emitted.iter().any(|event| event.kind == "digest");
-    let accounts = if renewals || quota_work(state, emitted) {
-        crate::features::subscriptions::folder_accounts(state)
+    let (accounts, others) = if renewals || quota_work(state, emitted) {
+        (
+            crate::features::subscriptions::folder_accounts(state),
+            crate::features::sessions::seen::open_by_folder(state),
+        )
     } else {
-        std::collections::BTreeMap::new()
+        (std::collections::BTreeMap::new(), IndexedOpen::new())
     };
     // Subjects with room again, told once the work that can switch back to
     // each is known (it reads storage itself).
@@ -1052,6 +1066,7 @@ pub fn quota_pass_at(
             storage: &storage,
             emitted,
             open: &open,
+            others: &others,
             now,
         };
         for group in groups(&folders, &accounts, |tool| {

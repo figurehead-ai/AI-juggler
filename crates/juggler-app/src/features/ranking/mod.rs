@@ -109,6 +109,12 @@ pub(crate) fn rank_candidates_for(
     // 0.4: the folders a desktop app profile signs in for, read before
     // storage is locked (the book loads from storage).
     let through_app = crate::features::places::handoff::folders_signed_in_through_apps(state);
+    // 0.5.7 (D-TBD): every session counts, however it started: the
+    // project's sessions in the conversation index (the user's own apps,
+    // Desktop and CLI) and the ones open now, read before storage is
+    // locked.
+    let index = project.and_then(|_| crate::features::relations::conversation_index(state).ok());
+    let open_on = crate::features::sessions::seen::open_by_folder(state);
     let storage = lock_storage_arc(state)?;
     let accounts = storage.accounts().list()?;
     let now = juggler_core::model::Timestamp::now().millis();
@@ -125,9 +131,11 @@ pub(crate) fn rank_candidates_for(
                 .unwrap_or_default()
         })
         .collect();
+    // Usage is kept by the tool's conversation id: a stored session by its
+    // id and its conversation's, an indexed one by its own (each once).
     let project_sessions: Vec<String> = project
         .map(|project_id| {
-            sessions
+            let stored = sessions
                 .iter()
                 .filter(|record| {
                     record
@@ -135,12 +143,29 @@ pub(crate) fn rank_candidates_for(
                         .as_ref()
                         .is_some_and(|p| p.as_str() == project_id)
                 })
-                .map(|record| record.id.as_str().to_owned())
+                .flat_map(|record| {
+                    std::iter::once(record.id.as_str().to_owned())
+                        .chain(record.conversation.as_ref().map(ToString::to_string))
+                });
+            let indexed = index
+                .iter()
+                .flat_map(|index| index.of_project(project_id).map(|facet| facet.id.clone()));
+            stored
+                .chain(indexed)
+                .collect::<std::collections::BTreeSet<String>>()
+                .into_iter()
                 .collect()
         })
         .unwrap_or_default();
     let project_counts = project.map(|project_id| {
-        project_account_counts(&storage, &juggler_core::model::ProjectId::new(project_id))
+        let indexed = index.as_ref().map_or_else(Default::default, |index| {
+            crate::features::switch::preflight::project_counts_in(index, project_id)
+        });
+        project_account_counts(
+            &storage,
+            &juggler_core::model::ProjectId::new(project_id),
+            &indexed,
+        )
     });
 
     let mut candidates: Vec<juggler_core::ranking::Candidate> = Vec::new();
@@ -230,7 +255,9 @@ pub(crate) fn rank_candidates_for(
                     })
             })
             .count();
-        let active_sessions = u32::try_from(active_sessions).unwrap_or(u32::MAX);
+        let active_sessions = u32::try_from(active_sessions)
+            .unwrap_or(u32::MAX)
+            .saturating_add(open_on.get(account.id.as_str()).copied().unwrap_or(0));
         // AJ-E209/E210: with a switch context the pair's ADVERTISED
         // fidelity (the E203 ceiling, lowered one level per FAILED
         // live cell — D-04) rides the 0.15 slot, a replay pair pays
