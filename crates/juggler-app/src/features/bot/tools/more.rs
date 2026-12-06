@@ -292,6 +292,30 @@ fn words_from_the_user(text: &str, cx: &ToolCx<'_>) -> bool {
     !wanted.is_empty() && wanted.iter().all(|w| said.contains(w))
 }
 
+/// Whether `text` is the user's whole latest message and that message
+/// asks nothing kept (the real-install check: "what needs me" was kept as
+/// a memory). The model passes the whole message ("keep in mind that I
+/// like short answers", the tool asks for their exact words), so the
+/// message's own keeping words decide; checked in English only, the
+/// language the keeping words are known in (gate runs 55 and 56: a rule
+/// on the whole message alone refused every real request).
+fn is_the_whole_message(text: &str, cx: &ToolCx<'_>) -> bool {
+    let Some(latest) = cx.user_words.last() else {
+        return false;
+    };
+    if crate::features::bot::question::language(latest) != crate::features::bot::dto::BotLang::En
+        || crate::features::bot::memory::asks_to_keep(latest)
+    {
+        return false;
+    }
+    let kept: std::collections::HashSet<String> = words_of(text).into_iter().collect();
+    let said: Vec<String> = words_of(latest)
+        .into_iter()
+        .filter(|w| w.chars().count() > 2)
+        .collect();
+    !said.is_empty() && said.iter().all(|w| kept.contains(w))
+}
+
 fn words_of(text: &str) -> Vec<String> {
     text.split(|c: char| !(c.is_alphanumeric() || c == '\'' || c == '\u{2019}'))
         .filter(|w| !w.is_empty())
@@ -508,6 +532,13 @@ impl TypedTool for Remember {
         }
         if !from_the_user(&args.text, cx) && !words_from_the_user(&args.text, cx) {
             return Err(ToolError::Refused("the words aren't the user's"));
+        }
+        if is_the_whole_message(&args.text, cx) {
+            // What the model is told to do instead (it narrated "I forgot
+            // the words you gave me" after a bare refusal).
+            return Err(ToolError::Refused(
+                "not a request to keep anything: answer the question from what you were given, and say nothing about remembering",
+            ));
         }
         let about = given(&args.about).and_then(|h| cx.resolve(h).ok().cloned());
         // The fact, in Bot's words to the user: "keep in mind that I like

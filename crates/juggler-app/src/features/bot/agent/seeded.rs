@@ -70,6 +70,9 @@ impl Run<'_, '_> {
             .take(8)
             .map(|row| self.refs.issue(row))
             .collect();
+        // Why it came in, beside it, as What Bot looked at shows it (the
+        // accepted gate, runs 51 to 54; without it Apple's greedy step
+        // asked "what needs me" back, runs 57 and 58).
         let line = format!(
             "{} (why: {})",
             count::needs_line_of(&needs, &handles),
@@ -97,5 +100,22 @@ impl Run<'_, '_> {
             },
         );
         self.pre_issued = handles;
+    }
+
+    /// After a second failed check, the draft shown: the first, checked
+    /// as the fallback is, else this one if it passes that check and says
+    /// more than a hedge (never no words when a checked draft exists; the
+    /// real-install check, ADR-0040 2026-12-06).
+    pub(super) fn kept_draft(
+        &mut self,
+        args: &serde_json::Value,
+    ) -> Option<(super::answer::Checked, &'static str)> {
+        if let Some(first) = self.fallback.take() {
+            return Some((first, "answer_first_draft"));
+        }
+        self.with_cx(false, true, |cx| super::answer::check(args, cx))
+            .ok()
+            .filter(|c| c.parts.iter().any(|p| !super::answer::hedges(&p.text)))
+            .map(|second| (second, "answer_second_draft"))
     }
 }

@@ -23,7 +23,7 @@
 use std::sync::Arc;
 
 use crate::features::ai::service::Service;
-use crate::features::bot::dto::BotOutcome;
+use crate::features::bot::dto::{BotHere, BotOutcome, BotRef};
 
 /// The maintainer's own four, word for word (typos kept), in order: the
 /// second asked from the Bot reports feed (`here` = that screen), the
@@ -83,15 +83,29 @@ fn ask(
     service: &Service,
     (question, here, follow_up): (&str, Option<&str>, bool),
 ) -> serde_json::Value {
+    let place = here.map(|screen| BotHere {
+        screen: screen.to_owned(),
+        ..BotHere::default()
+    });
+    ask_at(state, service, (question, place, follow_up))
+}
+
+/// [`ask`] from a full place (a screen's filter, the record it is about,
+/// the records it shows).
+fn ask_at(
+    state: &Arc<crate::state::AppState>,
+    service: &Service,
+    (question, here, follow_up): (&str, Option<BotHere>, bool),
+) -> serde_json::Value {
     if !follow_up {
         crate::features::bot::commands::bot_new_topic_impl(state).unwrap();
     }
     let model = super::real_model_tests::Watched::new(service, state);
     let mut input = super::real_model_tests::input(question, None);
-    input.here = here.map(|screen| crate::features::bot::dto::BotHere {
-        screen: screen.to_owned(),
-        ..crate::features::bot::dto::BotHere::default()
+    let place = here.as_ref().map(|h| {
+        serde_json::json!({"screen": h.screen, "filter": h.filter, "about": h.about.as_ref().map(|a| a.id.clone()), "visible": h.visible.len()})
     });
+    input.here = here;
     let turn = crate::features::bot::commands::bot_ask_with(state, &input, &model).unwrap();
     let answer_ms = model.started.elapsed().as_millis();
     let steps = model.seen.borrow();
@@ -107,7 +121,7 @@ fn ask(
         .collect();
     serde_json::json!({
         "question": question,
-        "here": here,
+        "here": place,
         "follow_up": follow_up,
         "outcome": turn.outcome.code(),
         "words": super::real_model_tests::words_of(&turn),
@@ -171,4 +185,115 @@ fn bot_answers_through_the_loop_on_the_real_model() {
         "loop: {answered} of {} answered (read each by hand)",
         questions.len()
     );
+}
+
+/// The real-install check (0.5.6, the coordinator's): the maintainer's
+/// own questions, word for word, each asked from two screens (Home and
+/// the screen it is about), on a copy of an install's data folder
+/// (`AIJ_REAL_COPY`, made read-only from the install by the walker; the
+/// copy is migrated, never the install). The Session page "what needs
+/// me" is asked from is about the first session needing the user. Prints one JSON
+/// line each; the words are read by hand beside the install's screens.
+#[test]
+#[ignore = "needs a copy of a real install's data, the built helper and Apple Intelligence"]
+fn bot_answers_on_a_copy_of_a_real_install() {
+    let Some(data) = std::env::var_os("AIJ_REAL_COPY") else {
+        return;
+    };
+    let state = crate::test_support::bare_state(data.into());
+    let service = super::real_model_tests::service();
+    super::real_model_tests::beta_on(&state.storage.lock().unwrap());
+    crate::features::ai::service::share_for_test(super::real_model_tests::service());
+    let at = |screen: &str, filter: Option<&str>| BotHere {
+        screen: screen.to_owned(),
+        filter: filter.map(str::to_owned),
+        ..BotHere::default()
+    };
+    let max = crate::features::bot::agent::given::HERE_MAX;
+    let pools: Vec<BotRef> = crate::features::pools::listed_pools(&state.storage.lock().unwrap())
+        .unwrap()
+        .into_iter()
+        .take(max)
+        .map(|(pool, _)| BotRef {
+            kind: crate::features::ai::tools::RefKind::Pool,
+            id: pool.id,
+            name: pool.name,
+            at: 0,
+        })
+        .collect();
+    // Home sends the posts it shows (`HomeFeed`), up to the cap.
+    let posts: Vec<BotRef> = crate::features::feed::commands::feed_page_impl(
+        &state,
+        &crate::paging::PageRequest::first(max),
+        &crate::features::feed::dto::FeedFiltersInfo::default(),
+    )
+    .map(|page| page.items)
+    .unwrap_or_default()
+    .into_iter()
+    .take(max)
+    .map(|item| BotRef {
+        kind: crate::features::ai::tools::RefKind::FeedItem,
+        id: item.id,
+        name: item.subject,
+        at: 0,
+    })
+    .collect();
+    // The Session page a needs record is on: the first session in what
+    // needs the user, as the install's own reads give it.
+    let reads = crate::features::bot::tools::app_reads::AppReads::new(
+        &state,
+        crate::commands::now_millis(),
+    );
+    let needs = crate::features::bot::tools::count::needing(&reads, true);
+    for row in &needs {
+        println!("needs: {:?} {} {:?}", row.kind, row.title, row.state);
+    }
+    let session = needs
+        .iter()
+        .find(|row| row.kind == crate::features::bot::dto::BotRowKind::Session)
+        .map(|row| row.id.clone());
+    let on_session = BotHere {
+        screen: "Session".to_owned(),
+        about: session.map(|id| BotRef {
+            kind: crate::features::ai::tools::RefKind::Session,
+            id,
+            name: String::new(),
+            at: 0,
+        }),
+        ..BotHere::default()
+    };
+    let home = BotHere {
+        visible: posts,
+        ..at("Home", None)
+    };
+    let pools_screen = BotHere {
+        visible: pools,
+        ..at("Pools", None)
+    };
+    let [pools_q, reports_q, memory_q, meant_q] = MAINTAINER.map(|(q, _, _)| q);
+    let asks: Vec<(&str, Option<BotHere>, bool)> = vec![
+        (pools_q, Some(home.clone()), false),
+        (pools_q, Some(pools_screen), false),
+        (reports_q, Some(home.clone()), false),
+        (reports_q, Some(at("Bot reports", None)), false),
+        (memory_q, Some(home.clone()), false),
+        (meant_q, Some(home.clone()), true),
+        (memory_q, Some(at("Bot", None)), false),
+        (meant_q, Some(at("Bot", None)), true),
+        ("what needs me", Some(home), false),
+        ("what needs me", Some(on_session), false),
+    ];
+    for one in asks {
+        println!("loop: {}", ask_at(&state, &service, one));
+    }
+    // What needs the user read again after the questions, beside the
+    // first read (the walk compares the two and the screens).
+    let reads = crate::features::bot::tools::app_reads::AppReads::new(
+        &state,
+        crate::commands::now_millis(),
+    );
+    for row in crate::features::bot::tools::count::needing(&reads, true) {
+        println!("needs after: {:?} {} {:?}", row.kind, row.title, row.state);
+    }
+    service.release();
 }

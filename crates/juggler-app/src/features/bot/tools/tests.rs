@@ -680,6 +680,61 @@ fn draft_tools_take_only_the_users_words_and_issued_handles() {
         ),
         Err(ToolError::Refused("a key or password is never kept"))
     );
+    // The real-install check: "what needs me" (the whole message, a
+    // question) was kept as a memory; a request to keep something says
+    // more than what it keeps.
+    let asked = vec!["what needs me".to_owned()];
+    let asked_cx = ToolCx {
+        user_words: &asked,
+        ..cx(&fixture, &refs, &stop, true)
+    };
+    for text in ["what needs me", "What needs you"] {
+        assert!(matches!(
+            registry
+                .get("remember")
+                .unwrap()
+                .call(&serde_json::json!({"text": text, "about": ""}), &asked_cx),
+            Err(ToolError::Refused(_))
+        ));
+    }
+    // Gate runs 55 and 56: the model passes the whole message, and a
+    // request to keep something is kept, its keeping words anywhere.
+    for (message, text) in [
+        (
+            "keep in mind that I like short answers",
+            "I like short answers",
+        ),
+        (
+            "keep in mind that I like short answers",
+            "keep in mind that I like short answers",
+        ),
+        (
+            "note that the staging pool is only for experiments",
+            "note that the staging pool is only for experiments",
+        ),
+        (
+            "I review pull requests on Fridays, remember that",
+            "I review pull requests on Fridays, remember that",
+        ),
+        (
+            "merk dir, dass ich kurze Antworten mag",
+            "merk dir, dass ich kurze Antworten mag",
+        ),
+    ] {
+        let keep = vec![message.to_owned()];
+        let keep_cx = ToolCx {
+            user_words: &keep,
+            ..cx(&fixture, &refs, &stop, true)
+        };
+        assert!(
+            registry
+                .get("remember")
+                .unwrap()
+                .call(&serde_json::json!({"text": text, "about": ""}), &keep_cx)
+                .is_ok(),
+            "{message}"
+        );
+    }
     // `forget` takes only a memory the user gave: a session's handle isn't
     // one, and with no words of theirs nothing is matched.
     assert_eq!(

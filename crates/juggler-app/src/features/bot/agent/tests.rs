@@ -380,12 +380,13 @@ fn what_needs_the_user_is_seeded_by_words_or_home_with_handles() {
         },
         ..goal("anything for me to look at?")
     };
-    let _ = ask(&home, &fake, RunKind::Turn);
+    let end = ask(&home, &fake, RunKind::Turn);
     assert!(
         fake.requests.borrow()[0]
             .prompt
             .contains("(why: asked from Home)")
     );
+    assert_eq!(end.steps[0].line.args, ["asked from Home"]);
     let fake = Fake::steps(vec![
         records(serde_json::json!({"action": "find", "words": "web"})),
         web_asks(),
@@ -750,6 +751,27 @@ fn a_failed_retry_shows_the_checked_first_draft() {
         !matches!(end.outcome, Outcome::Answered(_)),
         "{:?}",
         end.outcome
+    );
+    // The real-install check: a first draft that miscounts, then a true
+    // one sent back for a hedge, shows the second (never nothing).
+    let second = Fake::steps(vec![
+        ScriptStep::Text("You have 4321 pools.".to_owned()),
+        ScriptStep::Text(
+            "Short term, I keep this conversation. I can't confirm what else.".to_owned(),
+        ),
+    ]);
+    let end = ask(&goal("whats in your memory"), &second, RunKind::Turn);
+    match &end.outcome {
+        Outcome::Answered(checked) => assert!(
+            checked.parts[0].text.starts_with("Short term"),
+            "{:?}",
+            checked.parts
+        ),
+        other => panic!("{other:?} {:#?}", end.steps),
+    }
+    assert_eq!(
+        end.steps.last().map(|s| s.outcome.as_str()),
+        Some("answer_second_draft")
     );
 }
 

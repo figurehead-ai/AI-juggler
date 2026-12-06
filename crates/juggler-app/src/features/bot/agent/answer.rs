@@ -359,7 +359,14 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
         .iter()
         .filter_map(|h| cx.refs.row(h).cloned())
         .collect();
-    if args.plain && (rows.is_empty() || !cx.listed.is_empty()) {
+    // The real-install check: a reply citing both accounts it counted
+    // ("2 accounts run low: … [r1] and … [r2]") had a find's third row
+    // added, and "2" was held against 3; rows it cites that already hold
+    // its count stand alone.
+    let cites_its_count = !rows.is_empty()
+        && !counts_said(&crate::features::bot::check::words(&all)).is_empty()
+        && !miscounted_in(&all, &rows, cx.given);
+    if args.plain && !cites_its_count && (rows.is_empty() || !cx.listed.is_empty()) {
         // The records a list's lead rests on show as linked rows under it,
         // those it named first: the result's list, else what it named.
         let under = if cx.listed.is_empty() {
@@ -383,7 +390,7 @@ pub fn check(args: &serde_json::Value, cx: &CheckCx<'_>) -> Result<Checked, Refu
             .cloned()
             .collect();
         rows.extend(if stated.is_empty() { more } else { stated });
-        if miscounted(&all, &rows) {
+        if miscounted_in(&all, &rows, cx.given) {
             return Err(Refusal::Miscount);
         }
         rows.truncate(LISTED_MAX);
@@ -813,7 +820,7 @@ fn says_nothing(text: &str) -> bool {
 /// The question back an unclear question gets.
 const CLARIFY: &str = "can you say more?";
 
-fn hedges(text: &str) -> bool {
+pub(super) fn hedges(text: &str) -> bool {
     let lower = text.to_lowercase().replace('\u{2019}', "'");
     HEDGES.iter().any(|h| lower.contains(h))
 }
@@ -1164,20 +1171,58 @@ fn kind_of_noun(word: &str) -> Option<BotRowKind> {
 /// ("2 blocked tasks", "You have 5 pools") against the rows shown of that
 /// kind (those in a state the sentence names, when any): a mismatch is
 /// sent back as a step. A list the result cut short isn't counted here.
+/// The counts `text` says: each number and the kind of record it counts
+/// ("2 accounts").
+fn counts_said(words: &[String]) -> Vec<(usize, BotRowKind)> {
+    counted_nouns(words)
+        .into_iter()
+        .map(|(said, kind, _)| (said, kind))
+        .collect()
+}
+
+/// [`counts_said`] with the noun said ("accounts").
+fn counted_nouns(words: &[String]) -> Vec<(usize, BotRowKind, String)> {
+    words
+        .iter()
+        .enumerate()
+        .filter_map(|(at, word)| {
+            let said = word.parse::<usize>().ok()?;
+            let (kind, noun) = words
+                .iter()
+                .skip(at + 1)
+                .take(2)
+                .find_map(|w| kind_of_noun(w).map(|k| (k, w.clone())))?;
+            Some((said, kind, noun))
+        })
+        .collect()
+}
+
+/// Whether the counts line the step was given says `said` for `noun`'s
+/// kind ("accounts 13"): a total counted by code, not the rows' count
+/// (the real-install check: "You have 13 accounts." beside two cited
+/// accounts that run low was refused, and nothing was shown).
+fn a_code_total(given: &str, noun: &str, said: usize) -> bool {
+    let stem = noun
+        .trim_end_matches(|c: char| !c.is_alphanumeric())
+        .trim_end_matches('s');
+    let key = format!("{stem}s {said}");
+    given
+        .split(['\n', '\u{b7}'])
+        .any(|part| part.trim().starts_with(&key))
+}
+
+#[cfg(test)]
 fn miscounted(text: &str, rows: &[Row]) -> bool {
+    miscounted_in(text, rows, "")
+}
+
+/// [`miscounted`], a code total in `given` aside.
+fn miscounted_in(text: &str, rows: &[Row], given: &str) -> bool {
     let words = crate::features::bot::check::words(text);
-    for (at, word) in words.iter().enumerate() {
-        let Ok(said) = word.parse::<usize>() else {
+    for (said, kind, noun) in counted_nouns(&words) {
+        if a_code_total(given, &noun, said) {
             continue;
-        };
-        let Some(kind) = words
-            .iter()
-            .skip(at + 1)
-            .take(2)
-            .find_map(|w| kind_of_noun(w))
-        else {
-            continue;
-        };
+        }
         let of_kind: Vec<&Row> = rows.iter().filter(|r| r.kind == kind).collect();
         if of_kind.is_empty() || of_kind.len() >= LISTED_MAX {
             continue;
@@ -1200,6 +1245,39 @@ fn miscounted(text: &str, rows: &[Row]) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The real-install check: a reply citing both accounts it counts
+    /// keeps its two rows; a third the last result listed is not added
+    /// and "2" isn't held against 3.
+    #[test]
+    fn rows_a_reply_cites_that_hold_its_count_stand_alone() {
+        let row = |id: &str| {
+            crate::features::bot::world::empty_row(
+                BotRowKind::Account,
+                id.to_owned(),
+                id.to_owned(),
+            )
+        };
+        let text = "2 accounts run low: \u{201c}a\u{201d} and \u{201c}b\u{201d}.";
+        assert!(!miscounted(text, &[row("a"), row("b")]));
+        assert!(miscounted(text, &[row("a"), row("b"), row("c")]));
+        assert_eq!(
+            counts_said(&crate::features::bot::check::words(text)),
+            [(2, BotRowKind::Account)]
+        );
+        assert!(
+            counts_said(&crate::features::bot::check::words("The api session asks.")).is_empty()
+        );
+        // A total the counts line holds stands beside the cited rows.
+        let given = "accounts 13 \u{b7} apps 13 \u{b7} projects 81";
+        let both = "2 accounts run low. You have 13 accounts.";
+        assert!(!miscounted_in(both, &[row("a"), row("b")], given));
+        assert!(miscounted_in(
+            "2 accounts run low. You have 12 accounts.",
+            &[row("a"), row("b")],
+            given
+        ));
+    }
 
     /// 0.5.6: Bot can't act; the tone checks run.
     const TODAY: Judge = Judge {

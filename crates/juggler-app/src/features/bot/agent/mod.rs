@@ -651,7 +651,7 @@ impl Run<'_, '_> {
     )]
     fn request(&self, offered: &[Offered]) -> Result<Request, context::CoreOverflow> {
         let sub = self.cx.kind == RunKind::Sub;
-        let mut goal = prompt::goal(&self.goal.question, &self.refs, sub);
+        let mut goal = prompt::goal(&self.goal.question, &self.refs, sub, &self.goal.here);
         goal.extend(asked::line(&self.goal.question));
         // Now beside every question (the coordinator's call: a word list
         // misses "is it Friday?", "how long until my 6pm reset" and every
@@ -674,7 +674,10 @@ impl Run<'_, '_> {
             .collect();
         notes.truncate(8);
         let pieces = [
-            given::here_piece(&self.goal.here),
+            given::here_piece(
+                &self.goal.here,
+                self.row.share("here").map_or(0, |s| s.tokens),
+            ),
             given::world_piece(&self.world),
             Piece {
                 section: "instructions",
@@ -1278,11 +1281,10 @@ impl Run<'_, '_> {
             Err(refusal) => {
                 self.record_answer(sink, args, refusal.code(), &[]);
                 if self.answer_failed {
-                    // Never no words when a checked draft exists.
-                    if let Some(first) = self.fallback.take() {
-                        let refs = self.checked_refs(&first);
-                        self.record_answer(sink, args, "answer_first_draft", &refs);
-                        return Next::Done(Outcome::Answered(first));
+                    if let Some((kept, code)) = self.kept_draft(args) {
+                        let refs = self.checked_refs(&kept);
+                        self.record_answer(sink, args, code, &refs);
+                        return Next::Done(Outcome::Answered(kept));
                     }
                     return Next::Done(Outcome::Unchecked(refusal.code()));
                 }
