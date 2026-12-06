@@ -136,11 +136,18 @@ describe("the filter bar", () => {
     expect(await screen.findAllByTestId("feed-card")).toHaveLength(2);
   });
 
-  it("with reports written it is Home's default; Change in Bot is there; All and every other filter stay", async () => {
+  it("with reports written it is Home's default; Report settings is there; All and every other filter stay", async () => {
     seedJobs([CHAT, REPORT]);
     feed();
     await waitFor(() => expect(pressed()).toBe("reports"));
-    expect(screen.getByTestId("feed-reports-change").textContent).toBe("Change in Bot");
+    expect(screen.getByTestId("feed-reports-change").textContent).toBe("Report settings");
+    // It opens the reports' own switch (Bot has no report setting).
+    const opened: unknown[] = [];
+    const onOpen = (event: Event) => opened.push(event instanceof CustomEvent ? event.detail : null);
+    window.addEventListener("aij:open-settings", onOpen);
+    fireEvent.click(screen.getByTestId("feed-reports-change"));
+    window.removeEventListener("aij:open-settings", onOpen);
+    expect(opened).toEqual([{ section: "notifications" }]);
     expect(screen.queryByTestId("feed-states")).toBeNull();
     fireEvent.click(screen.getByTestId("feed-chip-all"));
     await waitFor(() => expect(pressed()).toBe("all"));
